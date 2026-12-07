@@ -2,6 +2,8 @@
 import { JSDOM } from 'jsdom';
 const dom = new JSDOM('<!doctype html><div id="root"></div>', { pretendToBeVisual: true });
 Object.assign(globalThis, { window: dom.window, document: dom.window.document, HTMLElement: dom.window.HTMLElement });
+// Node 20 has no global navigator (21+ does, read-only); react-dom reads it.
+if (!('navigator' in globalThis)) Object.defineProperty(globalThis, 'navigator', { value: dom.window.navigator, configurable: true });
 const React = await import('react');
 const { createRoot } = await import('react-dom/client');
 const { act } = await import('react');
