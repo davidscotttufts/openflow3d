@@ -1,31 +1,51 @@
-name: Publish to npm
+name: Publish
 
-# Runs only when started by hand (Actions → Publish to npm → Run workflow).
-# Needs a repository secret NPM_TOKEN (an npm automation token).
+# Publishes openflow3d to npm when a maintainer pushes a tag vX.Y.Z (or
+# vX.Y.Z-pre.N) that matches package.json, after `npm run check` passes.
+# Pre-releases go to the `next` dist-tag, releases to `latest`.
+#
+# Auth is npm Trusted Publishing (OIDC): no token secret. The publish is
+# idempotent: a re-pushed tag whose version is already on npm is skipped.
+#
+# One-time setup, before the first tag:
+#   npmjs.com → package openflow3d → Settings → Trusted Publisher →
+#     GitHub Actions, repository davidscotttufts/openflow3d, workflow publish.yml
+
 on:
-  workflow_dispatch:
-    inputs:
-      tag:
-        description: 'npm dist-tag ("next" for a pre-release, "latest" for a release)'
-        required: true
-        default: next
+  push:
+    tags: ['v*']
 
 permissions:
   contents: read
-  id-token: write # npm provenance
 
 jobs:
   publish:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # npm Trusted Publishing (OIDC) and provenance
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
           registry-url: https://registry.npmjs.org
           cache: npm
+      - name: Tag matches package.json
+        run: test "v$(node -p 'require("./package.json").version')" = "$GITHUB_REF_NAME"
       - run: npm ci
       - run: npm run check
-      - run: npm publish --provenance --access public --tag "${{ inputs.tag }}"
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+      - run: npm install -g npm@latest # Trusted Publishing needs npm >= 11.5.1
+      # setup-node writes an .npmrc whose _authToken line holds a placeholder
+      # token; npm would use it instead of OIDC. Keep only the registry line.
+      - name: Publish to npm (skip if already published)
+        run: |
+          : "${NPM_CONFIG_USERCONFIG:?expected setup-node to set NPM_CONFIG_USERCONFIG}"
+          printf 'registry=https://registry.npmjs.org/\n' > "$NPM_CONFIG_USERCONFIG"
+          VER=$(node -p "require('./package.json').version")
+          case "$VER" in *-*) TAG=next ;; *) TAG=latest ;; esac
+          if npm view "openflow3d@$VER" version >/dev/null 2>&1; then
+            echo "openflow3d@$VER is already on npm: skipping."
+          else
+            npm publish --access public --provenance --tag "$TAG"
+          fi
