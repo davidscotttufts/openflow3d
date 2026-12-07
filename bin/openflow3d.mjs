@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // openflow3d command line: validate, run and compare scenario files.
-import { readFileSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { readFileSync, statSync, writeFileSync } from 'node:fs';
 import { basename } from 'node:path';
 import {
   KpiRecorder,
@@ -14,6 +15,7 @@ import {
   validateScenario,
   VERSION,
 } from '../dist/core/index.js';
+import { formatReport, inspectGltf } from '../dist/assets/index.js';
 
 const HELP = `openflow3d ${VERSION}
 
@@ -22,18 +24,22 @@ Usage:
   openflow3d run <scenario.json> [--duration s] [--seed n] [--every s] [--csv kpis.csv] [--history loads.csv] [--json]
   openflow3d compare <a.json> <b.json>... [--duration s] [--seed n]
   openflow3d schema            print the scenario JSON Schema
+  openflow3d assets inspect <model.glb>... [--json]
+  openflow3d assets optimize <in.glb> <out.glb> [--simplify 0.5] [--ktx2] [--keep-names]
+                               (runs gltfpack, which you install separately)
 
 Times are in simulated seconds. Without --duration, a scenario's own "duration" is used (else 3600).`;
 
 const args = process.argv.slice(2);
 const cmd = args.shift();
 const flags = {};
+const BOOL = new Set(['json', 'ktx2', 'keep-names']);
 const files = [];
 for (let i = 0; i < args.length; i++) {
   const a = args[i];
   if (a.startsWith('--')) {
     const key = a.slice(2);
-    if (key === 'json') flags.json = true;
+    if (BOOL.has(key)) flags[key] = true;
     else flags[key] = args[++i];
   } else files.push(a);
 }
@@ -118,6 +124,47 @@ switch (cmd) {
     const cmp = compareScenarios(variants, { duration: num('duration'), seed: num('seed') });
     if (flags.json) console.log(JSON.stringify({ kpis: cmp.kpis, runs: cmp.runs }, null, 2));
     else console.log(cmp.table());
+    break;
+  }
+  case 'assets': {
+    const sub = files.shift();
+    if (sub === 'inspect') {
+      if (!files.length) fail(HELP);
+      for (const f of files) {
+        let report;
+        try {
+          report = inspectGltf(readFileSync(f));
+        } catch (e) {
+          fail(`${f}: ${e.message}`);
+        }
+        if (flags.json) console.log(JSON.stringify({ file: f, ...report }, null, 2));
+        else console.log(`${f}\n${formatReport(report)
+          .split('\n')
+          .map((l) => `  ${l}`)
+          .join('\n')}`);
+      }
+    } else if (sub === 'optimize') {
+      if (files.length !== 2) fail(HELP);
+      const [input, output] = files;
+      // meshopt geometry compression (-cc), quantised attributes; optional simplify and KTX2 textures.
+      const args = ['-i', input, '-o', output, '-cc'];
+      if (flags.simplify !== undefined) args.push('-si', String(Number(flags.simplify)));
+      if (flags.ktx2) args.push('-tc');
+      if (flags['keep-names']) args.push('-kn', '-km');
+      const found = spawnSync('gltfpack', ['-h'], { stdio: 'ignore' });
+      if (found.error) {
+        console.error('gltfpack is not installed. Install it (npm install -g gltfpack, or a release from');
+        console.error('https://github.com/zeux/meshoptimizer/releases), then run again. The command is:');
+        console.error(`  gltfpack ${args.join(' ')}`);
+        process.exit(1);
+      }
+      const r = spawnSync('gltfpack', args, { stdio: 'inherit' });
+      if (r.status !== 0) process.exit(r.status ?? 1);
+      const a = statSync(input).size;
+      const b = statSync(output).size;
+      console.log(`${input} ${Math.round(a / 1024)} KB → ${output} ${Math.round(b / 1024)} KB (${Math.round((1 - b / a) * 100)}% smaller)`);
+      console.log('Load it with loadModels(): the meshopt decoder is built in.');
+    } else fail(HELP);
     break;
   }
   case 'schema':

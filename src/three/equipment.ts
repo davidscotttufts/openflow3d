@@ -16,6 +16,7 @@ import type { FlowNode } from '../core/load.js';
 import type { Simulation } from '../core/simulation.js';
 import { Track } from '../core/track.js';
 import { applyYawPitch, boxMatrix, rectProfile, sweep, unitBox } from './geometry.js';
+import { ModelAnimator, type ModelLibrary, type PreparedModel } from './models.js';
 import type { Theme } from './theme.js';
 
 /** What an equipment renderer gives back: a static object, and optionally a per-frame update. */
@@ -28,6 +29,8 @@ export interface EquipmentVisual {
 export interface BuildContext {
   theme: Theme;
   material(color: number, opts?: { side?: typeof DoubleSide; roughness?: number; metalness?: number }): Material;
+  /** Models that replace built-in shapes, by slot. */
+  models?: ModelLibrary | null;
 }
 
 /** Builds the visual for one node, or returns null if it does not handle that node. */
@@ -149,12 +152,9 @@ export const storageRenderer: EquipmentRenderer = (node, ctx) => {
   root.add(instanced(masts, ctx.material(t.lift, { metalness: 0.5 })));
 
   // Moving parts: one shuttle per level and one carriage per lift.
-  const shuttleMat = ctx.material(t.shuttle, { metalness: 0.3, roughness: 0.4 });
-  const shuttles = new InstancedMesh(unitBox(), shuttleMat, a.levels);
-  shuttles.name = `aisle:${a.id}:shuttles`;
-  const carriages = new InstancedMesh(unitBox(), ctx.material(t.lift, { metalness: 0.4 }), lifts.length);
-  carriages.name = `aisle:${a.id}:lifts`;
-  root.add(shuttles, carriages);
+  const shuttles = new PartSet(ctx.models?.get('aisle.shuttle'), ctx.material(t.shuttle, { metalness: 0.3, roughness: 0.4 }), a.levels, `aisle:${a.id}:shuttles`);
+  const carriages = new PartSet(ctx.models?.get('aisle.lift'), ctx.material(t.lift, { metalness: 0.4 }), lifts.length, `aisle:${a.id}:lifts`);
+  root.add(shuttles.group, carriages.group);
 
   const update = (n: FlowNode) => {
     const aisle = n as StorageAisle;
@@ -162,17 +162,15 @@ export const storageRenderer: EquipmentRenderer = (node, ctx) => {
     for (let l = 0; l < xs.length; l++) {
       const x = xs[l]!;
       const y = aisle.levelY(l);
-      shuttles.setMatrixAt(l, boxMatrix(x - 0.42, y - 0.14, -0.38, x + 0.42, y - 0.01, 0.38));
+      shuttles.set(l, boxMatrix(x - 0.42, y - 0.14, -0.38, x + 0.42, y - 0.01, 0.38));
     }
-    shuttles.instanceMatrix.needsUpdate = true;
+    shuttles.done();
     const ls = aisle.liftStates();
     for (let i = 0; i < ls.length; i++) {
       const s = ls[i]!;
-      carriages.setMatrixAt(i, boxMatrix(-0.4, s.y - 0.1, s.z - 0.33, 0.4, s.y - 0.01, s.z + 0.33));
+      carriages.set(i, boxMatrix(-0.4, s.y - 0.1, s.z - 0.33, 0.4, s.y - 0.01, s.z + 0.33));
     }
-    carriages.instanceMatrix.needsUpdate = true;
-    shuttles.computeBoundingSphere();
-    carriages.computeBoundingSphere();
+    carriages.done();
   };
   update(a);
   return { object: shadow(root), update };
@@ -188,11 +186,24 @@ export const stationRenderer: EquipmentRenderer = (node, ctx) => {
   g.name = `station:${s.id}`;
   g.position.set(s.frame.origin.x, 0, s.frame.origin.z);
   applyYawPitch(g, s.frame.yaw);
+  const animators: ModelAnimator[] = [];
+  const whole = ctx.models?.get('station');
+  if (whole) {
+    g.add(place(whole, animators));
+    return { object: shadow(g), update: animators.length ? (n, sim) => animators.forEach((x) => x.update(n, sim)) : undefined };
+  }
   const h = s.frame.origin.y;
   const span = Math.max(1, s.capacity) * 0.7 + 0.3;
   const table = instanced([boxMatrix(-0.45, 0, -span / 2, 0.45, Math.max(0.05, h), span / 2)], ctx.material(t.station));
   g.add(table);
-  // A simple operator figure on the far side.
+  // The operator on the far side: a model, or a simple figure.
+  const op = ctx.models?.get('operator');
+  if (op) {
+    const o = place(op, animators);
+    o.position.x += 0.95;
+    g.add(o);
+    return { object: shadow(g), update: animators.length ? (n, sim) => animators.forEach((x) => x.update(n, sim)) : undefined };
+  }
   const mat = ctx.material(t.operator);
   const legs = new Mesh(new CylinderGeometry(0.13, 0.11, 0.85, 14), mat);
   legs.position.set(0.95, 0.425, 0);
@@ -204,10 +215,83 @@ export const stationRenderer: EquipmentRenderer = (node, ctx) => {
   return { object: shadow(g) };
 };
 
-export const defaultRenderers: EquipmentRenderer[] = [trackRenderer, storageRenderer, stationRenderer];
+// ---------------------------------------------------------------- whole-node models
+
+/** Uses the `node:<id>` model slot, if there is one, in place of the built-in visual. */
+export const modelRenderer: EquipmentRenderer = (node, ctx) => {
+  const model = ctx.models?.get(`node:${node.id}`);
+  if (!model) return null;
+  const g = new Group();
+  g.name = `model:${node.id}`;
+  const frame = (node as { frame?: { origin: { x: number; y: number; z: number }; yaw: number } }).frame;
+  if (frame) {
+    g.position.set(frame.origin.x, frame.origin.y, frame.origin.z);
+    applyYawPitch(g, frame.yaw);
+  } else if (node instanceof Track) {
+    const p = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 };
+    node.path.pointAt(0, p);
+    g.position.set(p.x, p.y, p.z);
+    applyYawPitch(g, p.yaw);
+  }
+  const animators: ModelAnimator[] = [];
+  g.add(place(model, animators));
+  return { object: shadow(g), update: animators.length ? (n, sim) => animators.forEach((x) => x.update(n, sim)) : undefined };
+};
+
+/** A placed copy of a model; registers its animator if the model is animated. */
+function place(model: PreparedModel, animators: ModelAnimator[]): Object3D {
+  const o = model.instantiate();
+  if (model.spec.animation && model.animations.length) animators.push(new ModelAnimator(o, model));
+  return o;
+}
+
+/**
+ * Instanced copies of a part (a model's meshes, or a plain box), each placed
+ * by a unit-box matrix.
+ */
+class PartSet {
+  readonly group = new Group();
+  private readonly meshes: InstancedMesh[];
+  private readonly parts: { matrix: Matrix4 | null }[];
+  private readonly tmp: Matrix4 | null;
+
+  constructor(model: PreparedModel | undefined, fallback: Material, count: number, name: string) {
+    this.group.name = name;
+    if (model) {
+      this.parts = model.parts.map((p) => ({ matrix: p.matrix }));
+      this.meshes = model.parts.map((p) => new InstancedMesh(p.geometry, p.material, Math.max(1, count)));
+      this.tmp = model.parts[0]!.matrix.clone();
+    } else {
+      this.parts = [{ matrix: null }];
+      this.meshes = [new InstancedMesh(unitBox(), fallback, Math.max(1, count))];
+      this.tmp = null;
+    }
+    for (const m of this.meshes) {
+      m.count = count;
+      m.frustumCulled = false;
+      this.group.add(m);
+    }
+  }
+
+  set(i: number, m: Matrix4): void {
+    for (let k = 0; k < this.meshes.length; k++) {
+      const pm = this.parts[k]!.matrix;
+      this.meshes[k]!.setMatrixAt(i, pm && this.tmp ? this.tmp.multiplyMatrices(m, pm) : m);
+    }
+  }
+
+  done(): void {
+    for (const m of this.meshes) {
+      m.instanceMatrix.needsUpdate = true;
+      m.computeBoundingSphere();
+    }
+  }
+}
+
+export const defaultRenderers: EquipmentRenderer[] = [modelRenderer, trackRenderer, storageRenderer, stationRenderer];
 
 /** A cache of standard materials keyed by colour and options. */
-export function materialCache(): BuildContext['material'] & { dispose(): void } {
+export function materialCache(): BuildContext['material'] & { dispose(): void; owns(m: unknown): boolean } {
   const cache = new Map<string, Material>();
   const fn = ((color: number, opts: Parameters<BuildContext['material']>[1] = {}) => {
     const key = `${color}|${opts.side ?? 0}|${opts.roughness ?? 0.7}|${opts.metalness ?? 0.05}`;
@@ -222,7 +306,8 @@ export function materialCache(): BuildContext['material'] & { dispose(): void } 
       cache.set(key, m);
     }
     return m;
-  }) as BuildContext['material'] & { dispose(): void };
+  }) as BuildContext['material'] & { dispose(): void; owns(m: unknown): boolean };
+  fn.owns = (m) => [...cache.values()].includes(m as Material);
   fn.dispose = () => {
     for (const m of cache.values()) m.dispose();
     cache.clear();

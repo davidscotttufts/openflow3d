@@ -26,6 +26,7 @@ jobs:
       - run: node bin/openflow3d.mjs validate examples/scenarios/*.json
       - run: node bin/openflow3d.mjs compare examples/scenarios/goods-to-person.json examples/scenarios/goods-to-person-failures.json --duration 1800
       - name: Generated scenario files are up to date
-        run: npm run scenarios && git diff --exit-code examples/scenarios schema
+        run: npm run scenarios && npm run models && git diff --exit-code examples/scenarios schema examples/assets
+      - run: node bin/openflow3d.mjs assets inspect examples/assets/*.glb
       - run: npm run demo
       - run: npm run check:react18

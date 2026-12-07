@@ -4,13 +4,17 @@ import {
   Color,
   DynamicDrawUsage,
   Euler,
+  Group,
   InstancedMesh,
+  type Material,
   Matrix4,
   MeshStandardMaterial,
   Quaternion,
+  type Object3D,
   type Raycaster,
   Vector3,
 } from 'three';
+import type { ModelLibrary, PreparedModel } from './models.js';
 import type { Load } from '../core/load.js';
 import type { Pose } from '../core/math.js';
 import type { Simulation } from '../core/simulation.js';
@@ -18,7 +22,7 @@ import type { Theme } from './theme.js';
 
 /** Geometry for a load: an open-top tote with walls, base at y = 0, 1 × 1 × 1 before scaling. */
 export function toteGeometry(): BufferGeometry {
-  // A box is cheap and reads well at a distance; v0.5 swaps in real models.
+  // A box is cheap and reads well at a distance. Real models come in through model slots.
   const g = new BoxGeometry(1, 1, 1);
   g.translate(0, 0.5, 0);
   return g;
@@ -31,15 +35,30 @@ const _s = new Vector3();
 const _e = new Euler(0, 0, 0, 'YZX');
 const _c = new Color();
 
+interface Batch {
+  /** null: the built-in box. */
+  model: PreparedModel | null;
+  meshes: InstancedMesh[];
+  ids: Int32Array;
+  count: number;
+}
+
+const WHITE = 0xffffff;
+const _cam = new Vector3();
+const _pm = new Matrix4();
+
 /**
- * Draws every placed load as one instance of a single InstancedMesh, so thousands
- * of loads cost one draw call. Keeps a map from instance index to load id for picking.
+ * Draws every placed load with instancing, so thousands of loads cost a few
+ * draw calls: one batch for the built-in box, and one per model (each model
+ * part is an InstancedMesh). With models that have `lod`, each load uses the
+ * version for its distance from the camera. Keeps instance → load id maps for picking.
  */
 export class LoadLayer {
-  mesh: InstancedMesh;
-  private ids: Int32Array;
+  /** Everything the layer draws; add this to the scene once. */
+  readonly object = new Group();
   private readonly geometry: BufferGeometry;
   private readonly material: MeshStandardMaterial;
+  private readonly batches = new Map<PreparedModel | null, Batch>();
   /** Optional colour rule; return a colour, or undefined for the default. */
   colorOf: ((load: Load) => number | undefined) | undefined;
   selectedId: number | null = null;
@@ -49,92 +68,178 @@ export class LoadLayer {
 
   constructor(
     private theme: Theme,
-    capacity = 1024,
+    private readonly capacity = 1024,
+    private models: ModelLibrary | null = null,
   ) {
+    this.object.name = 'loads';
     this.geometry = toteGeometry();
     this.material = new MeshStandardMaterial({ roughness: 0.55, metalness: 0.05 });
-    this.ids = new Int32Array(capacity);
-    this.mesh = this.makeMesh(capacity);
+    this.batch(null);
   }
 
   setTheme(theme: Theme): void {
     this.theme = theme;
   }
 
-  private makeMesh(capacity: number): InstancedMesh {
-    const mesh = new InstancedMesh(this.geometry, this.material, capacity);
-    mesh.name = 'loads';
-    mesh.instanceMatrix.setUsage(DynamicDrawUsage);
-    mesh.castShadow = this.theme.shadows;
-    mesh.receiveShadow = false;
-    mesh.frustumCulled = false;
-    mesh.count = 0;
-    // Allocate the colour buffer up front.
-    mesh.setColorAt(0, _c.setHex(this.theme.load));
-    return mesh;
+  /** Use other models (or none) from the next sync. */
+  setModels(models: ModelLibrary | null): void {
+    for (const [key, b] of this.batches) {
+      if (key === null) continue;
+      for (const m of b.meshes) {
+        this.object.remove(m);
+        m.dispose();
+      }
+      this.batches.delete(key);
+    }
+    this.models = models;
   }
 
-  /** Grow capacity; returns the old mesh so the caller can swap it in the scene. */
-  private grow(min: number): InstancedMesh | null {
-    let cap = this.ids.length;
-    if (min <= cap) return null;
-    while (cap < min) cap *= 2;
-    const old = this.mesh;
-    this.ids = new Int32Array(cap);
-    this.mesh = this.makeMesh(cap);
-    return old;
+  /** The built-in box mesh. */
+  get mesh(): InstancedMesh {
+    return this.batches.get(null)!.meshes[0]!;
+  }
+
+  private batch(model: PreparedModel | null): Batch {
+    let b = this.batches.get(model);
+    if (!b) {
+      b = { model, meshes: [], ids: new Int32Array(0), count: 0 };
+      this.batches.set(model, b);
+      this.allocate(b, this.capacity);
+    }
+    return b;
+  }
+
+  private allocate(b: Batch, capacity: number): InstancedMesh | null {
+    const old = b.meshes[0] ?? null;
+    for (const m of b.meshes) {
+      this.object.remove(m);
+      if (b.model) m.dispose();
+    }
+    b.ids = new Int32Array(capacity);
+    const parts = b.model ? b.model.parts : [{ geometry: this.geometry, material: this.material as Material }];
+    b.meshes = parts.map((p, i) => {
+      const mesh = new InstancedMesh(p.geometry, p.material, capacity);
+      mesh.name = b.model ? `loads:model:${i}` : 'loads';
+      mesh.instanceMatrix.setUsage(DynamicDrawUsage);
+      mesh.castShadow = this.theme.shadows;
+      mesh.receiveShadow = false;
+      mesh.frustumCulled = false;
+      mesh.count = 0;
+      mesh.setColorAt(0, _c.setHex(this.theme.load));
+      this.object.add(mesh);
+      return mesh;
+    });
+    return b.model ? null : old;
   }
 
   /**
-   * Write every placed load's pose into the instance buffers.
-   * Returns the previous mesh if it had to grow (replace it in the scene), else null.
+   * Write every placed load's pose into the instance buffers. Pass the camera
+   * to use level-of-detail models. Returns the old box mesh if it had to grow
+   * (already swapped inside `object`), else null.
    */
-  sync(sim: Simulation): InstancedMesh | null {
-    const replaced = this.grow(sim.loadCount);
-    const mesh = this.mesh;
-    const ids = this.ids;
+  sync(sim: Simulation, camera?: Object3D): InstancedMesh | null {
+    let replaced: InstancedMesh | null = null;
+    for (const b of this.batches.values()) b.count = 0;
     const theme = this.theme;
-    let i = 0;
+    const models = this.models;
+    if (camera) camera.getWorldPosition(_cam);
+    let n = 0;
+    let restart = false;
     sim.forEachLoad((load, pose) => {
+      if (restart) return;
+      let model: PreparedModel | null = models?.forLoad(load.kind) ?? null;
+      if (model && model.far.length && camera) {
+        const dx = pose.x - _cam.x;
+        const dy = pose.y - _cam.y;
+        const dz = pose.z - _cam.z;
+        model = model.atDistance(Math.sqrt(dx * dx + dy * dy + dz * dz));
+      }
+      const b = this.batch(model);
+      if (b.count >= b.ids.length) {
+        // Grow: keep what is written so far by re-running this sync with room.
+        const r = this.allocate(b, Math.max(b.ids.length * 2, sim.loadCount));
+        if (r) replaced = r;
+        restart = true;
+        return;
+      }
       writeMatrix(load, pose, _m);
-      mesh.setMatrixAt(i, _m);
       let color: number;
       if (load.id === this.selectedId) color = theme.highlight;
       else if (load.id === this.hoveredId) color = theme.hover;
-      else color = this.colorOf?.(load) ?? load.color ?? theme.load;
-      mesh.setColorAt(i, _c.setHex(color));
-      ids[i] = load.id;
-      i++;
+      else color = b.model && !b.model.tint ? WHITE : (this.colorOf?.(load) ?? load.color ?? theme.load);
+      _c.setHex(color);
+      const i = b.count;
+      if (b.model) {
+        const parts = b.model.parts;
+        for (let k = 0; k < parts.length; k++) {
+          const mesh = b.meshes[k]!;
+          mesh.setMatrixAt(i, _pm.multiplyMatrices(_m, parts[k]!.matrix));
+          mesh.setColorAt(i, _c);
+        }
+      } else {
+        const mesh = b.meshes[0]!;
+        mesh.setMatrixAt(i, _m);
+        mesh.setColorAt(i, _c);
+      }
+      b.ids[i] = load.id;
+      b.count++;
+      n++;
     });
-    mesh.count = i;
-    this.count = i;
-    // Loads moved: let the next raycast recompute bounds (three caches them).
-    mesh.boundingSphere = null;
-    mesh.boundingBox = null;
-    mesh.instanceMatrix.needsUpdate = true;
-    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    if (restart) {
+      // A batch grew mid-way: write everything again with the new capacity.
+      const again = this.sync(sim, camera);
+      return replaced ?? again;
+    }
+    for (const b of this.batches.values()) {
+      for (const mesh of b.meshes) {
+        mesh.count = b.count;
+        mesh.visible = b.count > 0;
+        // Loads moved: let the next raycast recompute bounds (three caches them).
+        mesh.boundingSphere = null;
+        mesh.boundingBox = null;
+        mesh.instanceMatrix.needsUpdate = true;
+        if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+      }
+    }
+    this.count = n;
     return replaced;
   }
 
-  /** Load id drawn by instance `i` in the last sync, or null. */
+  /** Load id drawn by instance `i` of the built-in box mesh in the last sync, or null. */
   idAt(i: number | undefined): number | null {
-    return i !== undefined && i >= 0 && i < this.count ? this.ids[i]! : null;
+    const b = this.batches.get(null)!;
+    return i !== undefined && i >= 0 && i < b.count ? b.ids[i]! : null;
+  }
+
+  /** Load id drawn by instance `i` of any of the layer's meshes, or null. */
+  idOf(object: Object3D, i: number | undefined): number | null {
+    if (i === undefined) return null;
+    for (const b of this.batches.values()) {
+      if (b.meshes.includes(object as InstancedMesh)) return i >= 0 && i < b.count ? b.ids[i]! : null;
+    }
+    return null;
   }
 
   /** Id of the load under the ray, or null. */
   pick(raycaster: Raycaster): number | null {
     if (!this.count) return null;
-    const hits = raycaster.intersectObject(this.mesh, false);
+    const hits = raycaster.intersectObjects(
+      this.object.children.filter((c) => c.visible),
+      false,
+    );
     for (const h of hits) {
-      if (h.instanceId !== undefined && h.instanceId < this.count) return this.ids[h.instanceId]!;
+      const id = this.idOf(h.object, h.instanceId);
+      if (id !== null) return id;
     }
     return null;
   }
 
   dispose(): void {
+    for (const b of this.batches.values()) for (const m of b.meshes) m.dispose();
+    this.batches.clear();
     this.geometry.dispose();
     this.material.dispose();
-    this.mesh.dispose();
+    this.object.removeFromParent();
   }
 }
 

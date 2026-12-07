@@ -1,0 +1,90 @@
+# Using your own 3D models
+
+openflow3d draws every piece of equipment and every load with built-in shapes. Model slots swap any of them for your own glTF/GLB models, so the scene can look like the real equipment.
+
+## Slots
+
+| Slot | Replaces | Default fit |
+|---|---|---|
+| `load` | every load | `unit` |
+| `load:<kind>` | loads of one kind, such as `load:tote` (wins over `load`) | `unit` |
+| `node:<id>` | the whole visual of one node, placed at its position and heading | `none` |
+| `station` | each station's table and operator | `none` |
+| `operator` | the operator figure only | `none` |
+| `aisle.shuttle` | the shuttle on every level of every storage aisle | `unit` |
+| `aisle.lift` | lift carriages | `unit` |
+
+```ts
+import { FlowView, loadModels } from 'openflow3d/three';
+
+const models = await loadModels({
+  'load:tote': { src: '/models/tote.glb', lod: [{ distance: 45, src: null }] },
+  operator: { src: '/models/picker.glb', animation: { clip: 'pick' } },
+  'aisle.shuttle': '/models/shuttle.glb',
+});
+const view = new FlowView({ container, source, models, lighting: 'studio' });
+// Later: view.setModels(null) goes back to built-in shapes.
+```
+
+A slot takes a URL, the file's bytes (`ArrayBuffer`) or a three.js `Object3D`. `modelLibrary()` wraps ready `Object3D`s without loading anything.
+
+## Conventions
+
+- **Facing:** the model's length runs along **+x**, up is **+y**, and it stands on **y = 0**. Use `rotateY` (degrees) if yours faces another way.
+- **Units:** metres. Exports from tools that work in centimetres need `scale: 0.01`; `openflow3d assets inspect` warns when a model looks too big.
+- **Fit `unit`** (loads, shuttles, lifts): the model is scaled to a 1 × 1 × 1 box, base centred on the origin, then stretched to each load's `length × height × width` or to the part's size. One tote model serves every tote size.
+- **Fit `none`** (stations, operators, whole nodes): the model is used at its own size, placed at the node's frame. `offset` shifts it.
+- **Colour:** loads are tinted by their colour (`colorOf`, `load.color` or the theme), by multiplying the model's colours. Make tintable parts light grey. For textured models set `tint: false`: they keep their look, and only selection and hover tint them.
+
+## Animation
+
+A model with animation clips can play one, driven by simulation time rather than the wall clock, so seeking and frame-by-frame video show the same pose for the same time:
+
+```ts
+operator: { src: '/models/picker.glb', animation: { clip: 'pick', drive: (node, sim, duration) => sim.time % duration } }
+```
+
+Without `drive`, a station's model loops while the station has loads and rests on the first frame when it is empty. Skinned (rigged) models work too: each placed copy gets its own skeleton.
+
+## Level of detail
+
+`lod` lists simpler versions for distant views. Each entry applies beyond its `distance` from the camera, in metres; `src: null` means the built-in box. Loads switch per load, every frame, and are still drawn with instancing: one draw call per model part. Keep load models small (hundreds of triangles), because thousands of them can be on screen.
+
+## Preparing files
+
+1. Export glTF binary (`.glb`) with only what the scene needs. Leave out hidden meshes, cameras and lights.
+2. Check it:
+
+   ```sh
+   npx openflow3d assets inspect tote.glb
+   ```
+
+   This reports size, triangles, meshes, materials, embedded textures, animations, extensions and bounds, with advice (compression, texture format, LOD, units).
+3. Compress it with [gltfpack](https://github.com/zeux/meshoptimizer) (install it separately):
+
+   ```sh
+   npx openflow3d assets optimize tote.glb tote.web.glb              # meshopt geometry compression
+   npx openflow3d assets optimize rack.glb rack.web.glb --simplify 0.5 --ktx2
+   ```
+
+   `--simplify 0.5` keeps about half the triangles; use it to make `lod` versions. `--ktx2` converts textures to KTX2/Basis, which use much less GPU memory.
+4. Load the compressed files with `loadModels`. The meshopt decoder is built in and needs no network. For KTX2 textures pass `ktx2: { transcoderPath, renderer }`, and for Draco geometry (for example from `gltf-transform draco`) pass `dracoDecoderPath`. Both point at decoder files that you host.
+
+**Budgets that work well in the browser:** loads under 1,000 triangles and no textures, or one small texture; equipment under 50,000 triangles each; the whole scene under 1–2 million triangles and 100 MB of GPU texture memory.
+
+## Lighting and materials
+
+`lighting` on `FlowView` picks a preset. All presets are built in code and need no files.
+
+| Preset | Use |
+|---|---|
+| `daylight` (default) | Sky light and a sun with soft shadows |
+| `studio` | An indoor environment map, so metal and glossy PBR materials reflect properly |
+| `warehouse` | Cooler, flatter overhead light |
+| `flat` | No shadows or reflections: the fastest, for very large sites |
+
+`PBR` holds material settings for common surfaces, such as `galvanised`, `paintedSteel`, `rubberBelt`, `plasticTote` and `cardboard`, for your own renderers: `new MeshStandardMaterial({ ...PBR.galvanised })`.
+
+## Writing simple models in code
+
+`openflow3d/assets` has `writeGlb` and `boxMesh`. They write small untextured GLB files, optionally with keyframe animation. `scripts/make-sample-models.mjs` uses them to build the demo's tote, picker, shuttle and lift.

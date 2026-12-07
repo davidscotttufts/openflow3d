@@ -9,8 +9,27 @@ export {
   storageRenderer,
   stationRenderer,
   materialCache,
+  modelRenderer,
   DEFAULT_BELT_WIDTH,
 } from './equipment.js';
 export { sweep, rectProfile, unitBox, boxMatrix, applyYawPitch } from './geometry.js';
 export { type Theme, defaultTheme, darkTheme } from './theme.js';
 export { HeatLayer, heatColor, heatGradientCSS, HEAT_RAMP, HEAT_DOWN, HEAT_NONE } from './heat.js';
+export {
+  loadModels,
+  modelLibrary,
+  fitModel,
+  defaultFit,
+  defaultDrive,
+  ModelLibrary,
+  PreparedModel,
+  ModelAnimator,
+  type ModelSource,
+  type ModelSpec,
+  type ModelSlots,
+  type ModelFit,
+  type ModelPart,
+  type ModelLoaderOptions,
+  type AnimationDrive,
+} from './models.js';
+export { applyLighting, PBR, type LightingPreset, type Lighting } from './lighting.js';

@@ -1,0 +1,334 @@
+import {
+  type AnimationClip,
+  AnimationMixer,
+  Box3,
+  type BufferGeometry,
+  type Material,
+  Matrix4,
+  Mesh,
+  Object3D,
+  type Texture,
+  Vector3,
+  type WebGLRenderer,
+} from 'three';
+import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
+import type { FlowNode } from '../core/load.js';
+import type { Simulation } from '../core/simulation.js';
+
+/** A model: a URL to a .glb/.gltf file, the file's bytes, or a ready three.js object. */
+export type ModelSource = string | ArrayBuffer | Object3D;
+
+/**
+ * How a model is fitted to what it stands for.
+ * - 'unit': scaled to a 1 × 1 × 1 box with its base at y = 0, centred in x and z.
+ *   The renderer then stretches it to the load's or part's size. The default for
+ *   loads, shuttles and lift carriages.
+ * - 'none': used at its own size in metres (after `scale`). The default for
+ *   whole equipment, stations and operators.
+ */
+export type ModelFit = 'unit' | 'none';
+
+/** Seconds into a clip to show, as a function of the simulation (deterministic: no wall clock). */
+export type AnimationDrive = (node: FlowNode, sim: Simulation, clipDuration: number) => number;
+
+export interface ModelSpec {
+  src: ModelSource;
+  fit?: ModelFit;
+  /** Uniform scale, or per axis, applied before fitting. */
+  scale?: number | [number, number, number];
+  /** Turn about y, in degrees. Models should face +x (length along x) and stand on y = 0. */
+  rotateY?: number;
+  /** Shift after fitting, in metres (or unit-box units with fit 'unit'). */
+  offset?: [number, number, number];
+  /** Multiply the model's colours by the load colour. Default true; turn off for textured models. */
+  tint?: boolean;
+  /** Simpler versions for far away: used beyond `distance` metres from the camera. */
+  lod?: { distance: number; src: ModelSource | null }[];
+  /** Animation to play, driven by simulation time. */
+  animation?: { clip?: string; drive?: AnimationDrive };
+}
+
+/**
+ * Model slots: which model replaces which built-in shape.
+ * - `load`: every load; `load:<kind>`: loads of one kind (wins over `load`)
+ * - `node:<id>`: the whole visual of one node, placed at its frame
+ * - `station`: every station's table and operator; `operator`: the operator only
+ * - `aisle.shuttle`, `aisle.lift`: the moving parts of storage aisles
+ */
+export type ModelSlots = Record<string, ModelSpec | ModelSource>;
+
+/** One mesh of a model, flattened for instancing. */
+export interface ModelPart {
+  geometry: BufferGeometry;
+  material: Material;
+  /** The part's place inside the fitted model. */
+  matrix: Matrix4;
+}
+
+/** A model, loaded and fitted, ready to place or instance. */
+export class PreparedModel {
+  /** Flattened meshes, for instanced drawing (loads, shuttles, lifts). */
+  readonly parts: ModelPart[] = [];
+  readonly size = new Vector3();
+  readonly far: { distance: number; model: PreparedModel | null }[] = [];
+
+  constructor(
+    /** The fitted model; clone it with `instantiate()` to place it. */
+    readonly root: Object3D,
+    readonly spec: ModelSpec,
+    readonly animations: AnimationClip[],
+  ) {
+    root.updateMatrixWorld(true);
+    new Box3().setFromObject(root).getSize(this.size);
+    root.traverse((o) => {
+      const m = o as Mesh;
+      if (!m.isMesh) return;
+      const mats = Array.isArray(m.material) ? m.material : [m.material];
+      for (const material of mats) this.parts.push({ geometry: m.geometry, material, matrix: m.matrixWorld.clone() });
+    });
+  }
+
+  get tint(): boolean {
+    return this.spec.tint ?? true;
+  }
+
+  /** A copy to place in a scene (skinned meshes get their own skeleton). Geometry and materials are shared. */
+  instantiate(): Object3D {
+    const c = this.animations.length ? cloneSkinned(this.root) : this.root.clone(true);
+    c.userData.ownsResources = false;
+    return c;
+  }
+
+  /** The model to draw at a distance from the camera (this one, a simpler one, or null for the built-in box). */
+  atDistance(d: number): PreparedModel | null {
+    let m: PreparedModel | null = this;
+    for (const f of this.far) if (d >= f.distance) m = f.model;
+    return m;
+  }
+}
+
+/**
+ * Drives a placed model's animation from simulation time, so the same time
+ * always shows the same pose (needed for seeking and video rendering).
+ */
+export class ModelAnimator {
+  private readonly mixer: AnimationMixer;
+  private readonly duration: number;
+  private readonly drive: AnimationDrive;
+  private readonly action;
+
+  constructor(object: Object3D, model: PreparedModel) {
+    const want = model.spec.animation?.clip;
+    const clip = (want ? model.animations.find((c) => c.name === want) : model.animations[0]) ?? null;
+    if (!clip) throw new Error(`Model has no animation${want ? ` named "${want}"` : ''}`);
+    this.mixer = new AnimationMixer(object);
+    this.action = this.mixer.clipAction(clip);
+    this.action.play();
+    this.duration = clip.duration || 1;
+    this.drive = model.spec.animation?.drive ?? defaultDrive;
+  }
+
+  update(node: FlowNode, sim: Simulation): void {
+    const t = this.drive(node, sim, this.duration);
+    this.action.time = Math.max(0, Math.min(this.duration, t));
+    this.mixer.update(0);
+  }
+}
+
+/** Default animation drive: loop while the node is busy (stations: while processing), else hold the first frame. */
+export const defaultDrive: AnimationDrive = (node, sim, d) => {
+  const busy = (node as { busy?: { busyTime(t: number): number; isBusy?: boolean } }).busy;
+  const occupancy = (node as { occupancy?: number }).occupancy;
+  if (occupancy !== undefined && occupancy === 0) return 0;
+  if (busy && occupancy === undefined) return busy.busyTime(sim.time) % d;
+  return sim.time % d;
+};
+
+/** Options for loading model files. */
+export interface ModelLoaderOptions {
+  /** Your own configured GLTFLoader, if you need more control. */
+  loader?: GLTFLoader;
+  /** Decode meshopt-compressed geometry (EXT_meshopt_compression). Default true; the decoder is inline, no network. */
+  meshopt?: boolean;
+  /** Folder with the Draco decoder files, to load Draco-compressed geometry. */
+  dracoDecoderPath?: string;
+  /** Folder with the Basis transcoder files and a renderer, to load KTX2 textures. */
+  ktx2?: { transcoderPath: string; renderer: WebGLRenderer };
+}
+
+function normalise(spec: ModelSpec | ModelSource): ModelSpec {
+  return typeof spec === 'string' || spec instanceof ArrayBuffer || spec instanceof Object3D ? { src: spec } : spec;
+}
+
+/** The default fit for a slot. */
+export function defaultFit(slot: string): ModelFit {
+  return slot === 'load' || slot.startsWith('load:') || slot === 'aisle.shuttle' || slot === 'aisle.lift' ? 'unit' : 'none';
+}
+
+/** Fit a raw model into a new root, per the spec. */
+export function fitModel(raw: Object3D, spec: ModelSpec, fit: ModelFit): Object3D {
+  const inner = new Object3D();
+  inner.add(raw);
+  const s = spec.scale ?? 1;
+  if (typeof s === 'number') inner.scale.setScalar(s);
+  else inner.scale.set(s[0], s[1], s[2]);
+  inner.rotation.y = ((spec.rotateY ?? 0) * Math.PI) / 180;
+  inner.updateMatrixWorld(true);
+  const root = new Object3D();
+  root.add(inner);
+  if (fit === 'unit') {
+    const box = new Box3().setFromObject(inner);
+    const size = box.getSize(new Vector3());
+    const c = box.getCenter(new Vector3());
+    const k = new Vector3(1 / (size.x || 1), 1 / (size.y || 1), 1 / (size.z || 1));
+    // Move base-centre to the origin, then scale to a unit box.
+    const wrap = new Object3D();
+    root.remove(inner);
+    wrap.add(inner);
+    inner.position.sub(new Vector3(c.x, box.min.y, c.z));
+    wrap.scale.copy(k);
+    root.add(wrap);
+  }
+  const o = spec.offset;
+  if (o) root.position.set(o[0], o[1], o[2]);
+  const holder = new Object3D();
+  holder.add(root);
+  holder.updateMatrixWorld(true);
+  return holder;
+}
+
+/** Models by slot, loaded and fitted. Pass it to FlowView (`models`). */
+export class ModelLibrary {
+  private readonly bySlot = new Map<string, PreparedModel>();
+
+  set(slot: string, model: PreparedModel): void {
+    this.owned = null;
+    this.bySlot.set(slot, model);
+  }
+
+  get(slot: string): PreparedModel | undefined {
+    return this.bySlot.get(slot);
+  }
+
+  has(slot: string): boolean {
+    return this.bySlot.has(slot);
+  }
+
+  get slots(): string[] {
+    return [...this.bySlot.keys()];
+  }
+
+  /** The model for a load of a kind: `load:<kind>`, else `load`. */
+  forLoad(kind: string): PreparedModel | undefined {
+    return this.bySlot.get(`load:${kind}`) ?? this.bySlot.get('load');
+  }
+
+  /** True if a geometry, material or texture belongs to one of the models (views must not free it). */
+  owns(resource: unknown): boolean {
+    if (!this.owned) {
+      this.owned = new Set();
+      const all = new Set<PreparedModel>();
+      for (const m of this.bySlot.values()) {
+        all.add(m);
+        for (const f of m.far) if (f.model) all.add(f.model);
+      }
+      for (const m of all)
+        for (const p of m.parts) {
+          this.owned.add(p.geometry);
+          this.owned.add(p.material);
+          for (const v of Object.values(p.material)) if (v && (v as Texture).isTexture) this.owned.add(v);
+        }
+    }
+    return this.owned.has(resource);
+  }
+  private owned: Set<unknown> | null = null;
+
+  /** Free geometries, materials and textures of every model. Only when no view uses them any more. */
+  dispose(): void {
+    const seen = new Set<unknown>();
+    const free = (x: { dispose(): void } | null | undefined) => {
+      if (!x || seen.has(x)) return;
+      seen.add(x);
+      x.dispose();
+    };
+    const all = new Set<PreparedModel>();
+    for (const m of this.bySlot.values()) {
+      all.add(m);
+      for (const f of m.far) if (f.model) all.add(f.model);
+    }
+    for (const m of all)
+      for (const p of m.parts) {
+        free(p.geometry);
+        for (const v of Object.values(p.material)) if (v && (v as Texture).isTexture) free(v as Texture);
+        free(p.material);
+      }
+    this.bySlot.clear();
+  }
+}
+
+/**
+ * Load and fit models for slots. Files are fetched once even when several slots use them.
+ *
+ * ```ts
+ * const models = await loadModels({ load: '/models/tote.glb', operator: { src: '/models/picker.glb', animation: {} } });
+ * new FlowView({ container, source, models });
+ * ```
+ */
+export async function loadModels(slots: ModelSlots, opts: ModelLoaderOptions = {}): Promise<ModelLibrary> {
+  const loader = opts.loader ?? new GLTFLoader();
+  if (!opts.loader) {
+    if (opts.meshopt ?? true) loader.setMeshoptDecoder(MeshoptDecoder);
+    if (opts.dracoDecoderPath) loader.setDRACOLoader(new DRACOLoader().setDecoderPath(opts.dracoDecoderPath));
+    if (opts.ktx2) loader.setKTX2Loader(new KTX2Loader().setTranscoderPath(opts.ktx2.transcoderPath).detectSupport(opts.ktx2.renderer));
+  }
+  const files = new Map<ModelSource, Promise<{ scene: Object3D; animations: AnimationClip[] }>>();
+  const read = (src: ModelSource) => {
+    let p = files.get(src);
+    if (!p) {
+      if (src instanceof Object3D) p = Promise.resolve({ scene: src, animations: (src.animations ?? []) as AnimationClip[] });
+      else if (typeof src === 'string') p = loader.loadAsync(src).then((g) => ({ scene: g.scene, animations: g.animations }));
+      else p = loader.parseAsync(src, '').then((g) => ({ scene: g.scene, animations: g.animations }));
+      files.set(src, p);
+    }
+    return p;
+  };
+  const prepare = async (spec: ModelSpec, fit: ModelFit, src: ModelSource): Promise<PreparedModel> => {
+    const raw = await read(src);
+    // Each slot fits its own copy: the same file can be fitted differently.
+    const copy = raw.animations.length ? cloneSkinned(raw.scene) : raw.scene.clone(true);
+    return new PreparedModel(fitModel(copy, spec, fit), spec, raw.animations);
+  };
+
+  const lib = new ModelLibrary();
+  await Promise.all(
+    Object.entries(slots).map(async ([slot, given]) => {
+      const spec = normalise(given);
+      const fit = spec.fit ?? defaultFit(slot);
+      const model = await prepare(spec, fit, spec.src);
+      for (const f of [...(spec.lod ?? [])].sort((a, b) => a.distance - b.distance)) {
+        model.far.push({ distance: f.distance, model: f.src === null ? null : await prepare({ ...spec, lod: undefined }, fit, f.src) });
+      }
+      lib.set(slot, model);
+    }),
+  );
+  return lib;
+}
+
+/** Wrap ready three.js objects as a library without any loading (synchronous). */
+export function modelLibrary(slots: Record<string, ModelSpec & { src: Object3D }>): ModelLibrary {
+  const lib = new ModelLibrary();
+  for (const [slot, spec] of Object.entries(slots)) {
+    const fit = spec.fit ?? defaultFit(slot);
+    const model = new PreparedModel(fitModel(spec.src.clone(true), spec, fit), spec, (spec.src.animations ?? []) as AnimationClip[]);
+    for (const f of [...(spec.lod ?? [])].sort((a, b) => a.distance - b.distance)) {
+      if (f.src !== null && !(f.src instanceof Object3D)) throw new Error('modelLibrary: LOD sources must be Object3D or null');
+      model.far.push({ distance: f.distance, model: f.src === null ? null : new PreparedModel(fitModel(f.src.clone(true), spec, fit), spec, []) });
+    }
+    lib.set(slot, model);
+  }
+  return lib;
+}

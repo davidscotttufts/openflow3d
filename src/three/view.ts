@@ -34,6 +34,8 @@ import { Simulation } from '../core/simulation.js';
 import { Timeline } from '../core/timeline.js';
 import { type BuildContext, type EquipmentRenderer, type EquipmentVisual, defaultRenderers, materialCache } from './equipment.js';
 import { HeatLayer, heatGradientCSS } from './heat.js';
+import { type Lighting, type LightingPreset, applyLighting } from './lighting.js';
+import type { ModelLibrary } from './models.js';
 import { LoadLayer } from './loads.js';
 import type { HeatKind } from '../core/monitor.js';
 import { type Theme, defaultTheme } from './theme.js';
@@ -43,6 +45,10 @@ export type ViewMode = 'orbit' | 'plan' | 'ride';
 export interface FlowViewOptions {
   /** Element the canvas is added to. It should have a size; the view follows it. */
   container: HTMLElement;
+  /** Models that replace built-in shapes (see `loadModels`). */
+  models?: ModelLibrary | null;
+  /** Lighting preset. Default 'daylight'. */
+  lighting?: LightingPreset;
   /** Start with a heat map shown: 'congestion' (conveyors) or 'utilisation' (stations, shuttles, lifts). */
   heat?: HeatKind | null;
   /** What to show: a simulation, or a seekable timeline. */
@@ -115,6 +121,9 @@ export class FlowView {
   private listeners: { select: Listener<Load | null>[]; frame: Listener<FlowView>[] } = { select: [], frame: [] };
   private readonly scratchPose = newPose();
   private readonly heatLayer: HeatLayer;
+  private readonly lighting: Lighting;
+  private readonly renderers: EquipmentRenderer[];
+  private models: ModelLibrary | null;
   private readonly legendEl: HTMLDivElement;
   private disposed = false;
 
@@ -153,29 +162,14 @@ export class FlowView {
 
     // Scene
     this.scene.background = new Color(this.theme.background);
-    const hemi = new HemisphereLight(0xffffff, 0x8d8d8d, 1.6);
-    const sun = new DirectionalLight(0xffffff, 2.2);
-    sun.castShadow = this.theme.shadows;
-    sun.shadow.mapSize.set(2048, 2048);
-    sun.shadow.bias = -0.0004;
-    sun.name = 'sun';
-    this.scene.add(hemi, sun, sun.target, this.equipment);
+    this.lighting = applyLighting(this.scene, this.renderer, opts.lighting ?? 'daylight', this.theme.shadows);
+    const sun = this.lighting.sun;
+    this.scene.add(this.equipment);
 
     // Equipment
-    const ctx: BuildContext = { theme: this.theme, material: this.materials };
-    const renderers = [...(opts.renderers ?? []), ...defaultRenderers];
-    for (const node of this.sim.nodes) {
-      for (const r of renderers) {
-        const v = r(node, ctx);
-        if (v) {
-          this.visuals.set(node.id, v);
-          v.object.userData.nodeId = node.id;
-          this.equipment.add(v.object);
-          break;
-        }
-      }
-    }
-    this.equipment.updateMatrixWorld(true);
+    this.renderers = [...(opts.renderers ?? []), ...defaultRenderers];
+    this.models = opts.models ?? null;
+    this.buildEquipment();
     this.bounds.setFromObject(this.equipment);
     if (this.bounds.isEmpty()) this.bounds.set(new Vector3(-5, 0, -5), new Vector3(5, 2, 5));
 
@@ -197,21 +191,12 @@ export class FlowView {
 
     // Sun covers the layout
     const r = Math.max(size.x, size.z) / 2 + 4;
-    sun.position.set(centre.x + r * 0.6, Math.max(size.y, 4) + r, centre.z + r * 0.4);
-    sun.target.position.copy(centre);
-    const sc = sun.shadow.camera;
-    sc.left = -r;
-    sc.right = r;
-    sc.top = r;
-    sc.bottom = -r;
-    sc.near = 0.5;
-    sc.far = r * 4 + size.y;
-    sc.updateProjectionMatrix();
+    if (sun) this.placeSun(sun, centre, size, r);
 
     // Loads
-    this.loads = new LoadLayer(this.theme);
+    this.loads = new LoadLayer(this.theme, 1024, this.models);
     this.loads.colorOf = opts.colorOf;
-    this.scene.add(this.loads.mesh);
+    this.scene.add(this.loads.object);
 
     // Selection marker: a ring on the floor under the selected load
     this.marker = new Mesh(
@@ -475,12 +460,8 @@ export class FlowView {
       }
       v.update(node, sim);
     }
-    const old: InstancedMesh | null = this.loads.sync(sim);
-    if (old) {
-      this.scene.remove(old);
-      this.scene.add(this.loads.mesh);
-      old.dispose();
-    }
+    const old: InstancedMesh | null = this.loads.sync(sim, this.camera);
+    old?.dispose();
     this.heatLayer.update(sim);
     this.updateHover();
     this.updateSelection();
@@ -635,6 +616,62 @@ export class FlowView {
     return null;
   }
 
+  // ------------------------------------------------------------ equipment and models
+
+  private buildEquipment(): void {
+    const ctx: BuildContext = { theme: this.theme, material: this.materials, models: this.models };
+    for (const node of this.sim.nodes) {
+      for (const r of this.renderers) {
+        const v = r(node, ctx);
+        if (v) {
+          this.visuals.set(node.id, v);
+          v.object.userData.nodeId = node.id;
+          this.equipment.add(v.object);
+          break;
+        }
+      }
+    }
+    this.equipment.updateMatrixWorld(true);
+  }
+
+  private placeSun(sun: DirectionalLight, centre: Vector3, size: Vector3, r: number): void {
+    sun.position.set(centre.x + r * 0.6, Math.max(size.y, 4) + r, centre.z + r * 0.4);
+    sun.target.position.copy(centre);
+    const sc = sun.shadow.camera;
+    sc.left = -r;
+    sc.right = r;
+    sc.top = r;
+    sc.bottom = -r;
+    sc.near = 0.5;
+    sc.far = r * 4 + size.y;
+    sc.updateProjectionMatrix();
+  }
+
+  /** Free an object's geometries and materials, except those owned by the model library. */
+  private freeObject(root: Object3D): void {
+    const lib = this.models;
+    root.traverse((o) => {
+      const m = o as Mesh;
+      if (m.geometry && !lib?.owns(m.geometry)) m.geometry.dispose();
+      const mats = Array.isArray(m.material) ? m.material : m.material ? [m.material] : [];
+      for (const x of mats) if (!lib?.owns(x) && !this.materials.owns(x)) x.dispose();
+    });
+  }
+
+  /** Swap the models in use (or go back to built-in shapes with null). The library stays yours to dispose. */
+  setModels(models: ModelLibrary | null): void {
+    for (const v of this.visuals.values()) {
+      this.equipment.remove(v.object);
+      this.freeObject(v.object);
+    }
+    this.visuals.clear();
+    this.models = models;
+    this.buildEquipment();
+    this.loads.setModels(models);
+    this.syncFrame();
+    if (!this.running) this.render();
+  }
+
   // ------------------------------------------------------------ heat map
 
   /** The heat map shown, or null. */
@@ -692,15 +729,10 @@ export class FlowView {
     canvas.removeEventListener('pointerup', this.onPointerUp);
     this.resizeObserver?.disconnect();
     this.controls.dispose();
-    this.scene.traverse((o) => {
-      const m = o as Mesh;
-      if (m.geometry) m.geometry.dispose();
-      const mat = m.material;
-      if (Array.isArray(mat)) mat.forEach((x) => x.dispose());
-      else if (mat) mat.dispose();
-    });
-    this.materials.dispose();
+    this.lighting.dispose();
     this.loads.dispose();
+    this.freeObject(this.scene);
+    this.materials.dispose();
     this.heatLayer.dispose();
     this.labelEl.remove();
     this.legendEl.remove();

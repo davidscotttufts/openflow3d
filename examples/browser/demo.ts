@@ -1,5 +1,5 @@
 import { type HeatKind, type Load, Timeline, failures } from '../../src/core/index.js';
-import { FlowView, formatDuration } from '../../src/three/index.js';
+import { FlowView, type LightingPreset, type ModelLibrary, formatDuration, loadModels } from '../../src/three/index.js';
 import { goodsToPerson } from '../scenarios/goods-to-person.js';
 
 const STATION_COLORS = [0x2f6fd6, 0x0f9d8a, 0x8a4fd1, 0xd1662f, 0xc23b6c];
@@ -20,6 +20,7 @@ const view = new FlowView({
   container,
   source: timeline,
   speed: 1,
+  lighting: (q.get('lighting') as LightingPreset | null) ?? 'daylight',
   colorOf: (l: Load) => {
     if (!l.dest) return l.holder && l.holder.id.startsWith('aisle') ? undefined : 0x9aa3ad;
     const i = Number(l.dest.replace(/\D/g, '')) - 1;
@@ -27,6 +28,21 @@ const view = new FlowView({
   },
 });
 (globalThis as unknown as { view: FlowView }).view = view;
+
+// Detailed models (sample GLBs made by scripts/make-sample-models.mjs), loaded after the view starts.
+let models: ModelLibrary | null = null;
+let detailed = q.get('models') !== '0';
+const modelsReady = loadModels({
+  'load:tote': { src: 'assets/tote.glb', lod: [{ distance: 45, src: null }] },
+  operator: { src: 'assets/picker.glb', animation: { clip: 'pick' } },
+  'aisle.shuttle': 'assets/shuttle.glb',
+  'aisle.lift': 'assets/lift.glb',
+}).then((lib) => {
+  models = lib;
+  if (detailed) view.setModels(lib);
+  sync();
+});
+void modelsReady;
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const playBtn = $('play');
@@ -57,6 +73,11 @@ for (const b of document.querySelectorAll<HTMLButtonElement>('[data-heat]')) {
     sync();
   };
 }
+$('models').onclick = () => {
+  detailed = !detailed;
+  if (models) view.setModels(detailed ? models : null);
+  sync();
+};
 $('fail').onclick = () => {
   const f = failures(view.sim);
   if (![...view.sim.nodes].some((n) => n.id === 'pick2')) return;
@@ -97,6 +118,8 @@ function sync() {
   for (const b of document.querySelectorAll<HTMLButtonElement>('[data-heat]')) {
     b.classList.toggle('on', (b.dataset.heat || null) === view.heat);
   }
+  $('models').textContent = detailed ? 'Detailed' : 'Simple';
+  $('models').classList.toggle('on', detailed);
   const down = [...view.sim.nodes].some((n) => n.id === 'pick2') && failures(view.sim).isDown('pick2');
   $('fail').textContent = down ? 'Repair pick2' : 'Fail pick2';
   $('fail').classList.toggle('on', down);

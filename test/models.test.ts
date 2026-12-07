@@ -1,0 +1,143 @@
+import { Box3, BoxGeometry, Group, Mesh, MeshStandardMaterial, PerspectiveCamera, Raycaster, Vector2, Vector3 } from 'three';
+import { describe, expect, it } from 'vitest';
+import { boxMesh, inspectGltf, writeGlb } from '../src/assets/index.js';
+import { Path, Simulation, Sink, Station, StorageAisle, vec3 } from '../src/core/index.js';
+import { LoadLayer, ModelAnimator, defaultRenderers, defaultTheme, loadModels, materialCache, modelLibrary } from '../src/three/index.js';
+
+/** A tote-like model in centimetres: a base and two walls, 60 × 32 × 40 cm. */
+function toteGlb(): ArrayBuffer {
+  const bytes = writeGlb([
+    boxMesh('base', [-30, 0, -20], [30, 3, 20], { color: [0.2, 0.4, 0.8] }),
+    boxMesh('wallA', [-30, 0, -20], [30, 32, -18], { color: [0.2, 0.4, 0.8] }),
+    boxMesh('wallB', [-30, 0, 18], [30, 32, 20], { color: [0.9, 0.5, 0.1] }),
+  ]);
+  return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
+}
+
+/** A box that slides 1 m along x over 2 s. */
+function sliderGlb(): ArrayBuffer {
+  const bytes = writeGlb([boxMesh('slider', [0, 0, 0], [0.2, 0.2, 0.2])], [{ name: 'slide', channels: [{ mesh: 0, path: 'translation', times: [0, 2], values: [0, 0, 0, 1, 0, 0] }] }]);
+  return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
+}
+
+function line(sim: Simulation, kind = 'tote') {
+  const sink = new Sink(sim, { id: 'sink' });
+  const t = sim.track({ id: 't', path: Path.line(vec3(0, 0, 0), vec3(20, 0, 0)) }).connect(sink);
+  const loads = [0, 1, 2].map(() => sim.createLoad({ kind }));
+  for (const l of loads) {
+    t.accept(l);
+    sim.run(1.2);
+  }
+  return loads;
+}
+
+describe('assets', () => {
+  it('writeGlb output is read back by the inspector', () => {
+    const r = inspectGltf(new Uint8Array(toteGlb()));
+    expect(r.meshes.length).toBe(3);
+    expect(r.triangles).toBe(36);
+    expect(r.vertices).toBe(72);
+    expect(r.size).toEqual([60, 32, 40]);
+    expect(r.advice.join(' ')).not.toMatch(/centimetres/);
+    const a = inspectGltf(new Uint8Array(sliderGlb()));
+    expect(a.animations).toEqual([{ name: 'slide', channels: 1, duration: 2 }]);
+  });
+});
+
+describe('model slots', () => {
+  it('loads a GLB and fits it to a unit box for loads', async () => {
+    const lib = await loadModels({ load: toteGlb() });
+    const m = lib.forLoad('anything')!;
+    expect(m.parts.length).toBe(3);
+    expect(m.size.x).toBeCloseTo(1);
+    expect(m.size.y).toBeCloseTo(1);
+    expect(m.size.z).toBeCloseTo(1);
+    const box = new Box3().setFromObject(m.root);
+    expect(box.min.y).toBeCloseTo(0);
+    expect(box.min.x).toBeCloseTo(-0.5);
+  });
+
+  it('keeps real size with fit none, after scale and rotation', async () => {
+    const lib = await loadModels({ operator: { src: toteGlb(), scale: 0.01, rotateY: 90 } });
+    const m = lib.get('operator')!;
+    expect(m.size.x).toBeCloseTo(0.4); // turned: width now along x
+    expect(m.size.z).toBeCloseTo(0.6);
+    expect(m.size.y).toBeCloseTo(0.32);
+  });
+
+  it('LoadLayer draws loads with a kind model as instanced parts, and picks them', async () => {
+    const sim = new Simulation();
+    const loads = line(sim);
+    const lib = await loadModels({ 'load:tote': toteGlb() });
+    const layer = new LoadLayer(defaultTheme, 2, lib); // small: forces growth
+    layer.sync(sim);
+    expect(layer.count).toBe(3);
+    const modelMeshes = layer.object.children.filter((c) => c.name.startsWith('loads:model'));
+    expect(modelMeshes.length).toBe(3);
+    expect(modelMeshes.every((m) => (m as unknown as { count: number }).count === 3)).toBe(true);
+    expect(layer.mesh.count).toBe(0); // nothing drawn as a box
+
+    const target = sim.poseOf(loads[1]!)!;
+    const cam = new PerspectiveCamera(30, 1, 0.1, 100);
+    cam.position.set(target.x, 10, target.z);
+    cam.lookAt(target.x, 0, target.z);
+    cam.updateMatrixWorld();
+    const ray = new Raycaster();
+    ray.setFromCamera(new Vector2(0, 0), cam);
+    expect(layer.pick(ray)).toBe(loads[1]!.id);
+  });
+
+  it('switches to the far version by distance from the camera', async () => {
+    const sim = new Simulation();
+    line(sim);
+    const lib = await loadModels({ load: { src: toteGlb(), lod: [{ distance: 50, src: null }] } });
+    const layer = new LoadLayer(defaultTheme, 8, lib);
+    const cam = new PerspectiveCamera();
+    cam.position.set(5, 5, 5);
+    cam.updateMatrixWorld();
+    layer.sync(sim, cam);
+    expect(layer.mesh.count).toBe(0);
+    cam.position.set(500, 5, 5);
+    cam.updateMatrixWorld();
+    layer.sync(sim, cam);
+    expect(layer.mesh.count).toBe(3); // far away: plain boxes
+  });
+
+  it('animations follow simulation time, not the wall clock', async () => {
+    const lib = await loadModels({ 'node:st': { src: sliderGlb(), animation: { drive: (_n, s, d) => s.time % d } } });
+    const sim = new Simulation();
+    const st = new Station(sim, { id: 'st', position: vec3(0, 0, 0), processTime: 1 });
+    const v = defaultRenderers.map((r) => r(st, { theme: defaultTheme, material: materialCache(), models: lib })).find(Boolean)!;
+    expect(v.object.name).toBe('model:st');
+    const slider = v.object.getObjectByName('slider')!;
+    sim.run(0.5);
+    v.update!(st, sim);
+    const a = slider.position.x;
+    sim.run(1.0); // t = 1.5
+    v.update!(st, sim);
+    expect(a).toBeCloseTo(0.25, 2);
+    expect(slider.position.x).toBeCloseTo(0.75, 2);
+  });
+
+  it('station, operator and aisle part slots replace the built-in shapes', () => {
+    const figure = new Group();
+    figure.add(new Mesh(new BoxGeometry(0.5, 1.8, 0.3), new MeshStandardMaterial()));
+    const shuttle = new Group();
+    shuttle.add(new Mesh(new BoxGeometry(1, 0.2, 0.8), new MeshStandardMaterial()), new Mesh(new BoxGeometry(0.2, 0.1, 0.1), new MeshStandardMaterial()));
+    const lib = modelLibrary({ operator: { src: figure }, 'aisle.shuttle': { src: shuttle } });
+    expect(lib.get('aisle.shuttle')!.size.x).toBeCloseTo(1); // unit fit by default
+
+    const sim = new Simulation();
+    const st = new Station(sim, { id: 'st', position: vec3(0, 0.8, 0), processTime: 1 });
+    const aisle = new StorageAisle(sim, { id: 'a', position: vec3(5, 0, 0), levels: 3, bays: 4 });
+    const ctx = { theme: defaultTheme, material: materialCache(), models: lib };
+    const sv = defaultRenderers.map((r) => r(st, ctx)).find(Boolean)!;
+    const sz = new Box3().setFromObject(sv.object).getSize(new Vector3());
+    expect(sz.y).toBeCloseTo(1.8, 1); // the operator model is the tallest thing
+    const av = defaultRenderers.map((r) => r(aisle, ctx)).find(Boolean)!;
+    const parts = av.object.getObjectByName('aisle:a:shuttles')!;
+    expect(parts.children.length).toBe(2); // one InstancedMesh per model part
+    av.update!(aisle, sim);
+    expect(lib.owns((parts.children[0] as Mesh).geometry)).toBe(true);
+  });
+});

@@ -1,11 +1,12 @@
 import { type ThreeEvent, useFrame } from '@react-three/fiber';
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Group, type InstancedMesh } from 'three';
+import { useEffect, useMemo, useRef } from 'react';
+import { Group } from 'three';
 import type { Load } from '../core/load.js';
 import type { Simulation } from '../core/simulation.js';
 import { Timeline } from '../core/timeline.js';
 import { type EquipmentRenderer, type EquipmentVisual, defaultRenderers, materialCache } from '../three/equipment.js';
 import { LoadLayer } from '../three/loads.js';
+import type { ModelLibrary } from '../three/models.js';
 import { type Theme, defaultTheme } from '../three/theme.js';
 
 export interface FlowSceneProps {
@@ -19,6 +20,8 @@ export interface FlowSceneProps {
   maxStepsPerFrame?: number;
   theme?: Partial<Theme>;
   renderers?: EquipmentRenderer[];
+  /** Models that replace built-in shapes (see `loadModels`). */
+  models?: ModelLibrary | null;
   colorOf?: (load: Load) => number | undefined;
   /** The highlighted load id. */
   selectedId?: number | null;
@@ -44,7 +47,7 @@ export function FlowScene(props: FlowSceneProps) {
     const renderers = [...(props.renderers ?? []), ...defaultRenderers];
     for (const node of sim().nodes) {
       for (const r of renderers) {
-        const v = r(node, { theme, material: materials });
+        const v = r(node, { theme, material: materials, models: props.models ?? null });
         if (v) {
           visuals.set(node.id, v);
           group.add(v.object);
@@ -52,18 +55,17 @@ export function FlowScene(props: FlowSceneProps) {
         }
       }
     }
-    const layer = new LoadLayer(theme);
+    const layer = new LoadLayer(theme, 1024, props.models ?? null);
     return { materials, group, visuals, layer };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [source, theme]);
+  }, [source, theme, props.models]);
 
-  const [mesh, setMesh] = useState<InstancedMesh>(built.layer.mesh);
-  useEffect(() => setMesh(built.layer.mesh), [built]);
   useEffect(
     () => () => {
+      const lib = props.models;
       built.group.traverse((o) => {
         const m = o as { geometry?: { dispose(): void } };
-        m.geometry?.dispose();
+        if (m.geometry && !lib?.owns(m.geometry)) m.geometry.dispose();
       });
       built.materials.dispose();
       built.layer.dispose();
@@ -72,7 +74,7 @@ export function FlowScene(props: FlowSceneProps) {
   );
 
   const wanted = useRef<number | null>(null);
-  useFrame((_, delta) => {
+  useFrame((state, delta) => {
     const s = sim();
     if (props.playing ?? true) {
       if (wanted.current === null || wanted.current < s.time - s.dt) wanted.current = s.time;
@@ -90,18 +92,18 @@ export function FlowScene(props: FlowSceneProps) {
     }
     built.layer.colorOf = props.colorOf;
     built.layer.selectedId = props.selectedId ?? null;
-    if (built.layer.sync(s)) setMesh(built.layer.mesh);
+    built.layer.sync(s, state.camera)?.dispose();
   });
 
   const onClick = (e: ThreeEvent<MouseEvent>) => {
     e.stopPropagation();
-    props.onSelectLoad?.(built.layer.idAt(e.instanceId));
+    props.onSelectLoad?.(built.layer.idOf(e.object, e.instanceId));
   };
 
   return (
     <group>
       <primitive object={built.group} />
-      <primitive object={mesh} onClick={onClick} />
+      <primitive object={built.layer.object} onClick={onClick} />
     </group>
   );
 }

@@ -1,6 +1,6 @@
 // Bundles the browser demo into one self-contained HTML file (no network needed).
 import { build } from 'esbuild';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -31,3 +31,8 @@ for (const [name, file] of pages) {
   writeFileSync(join(out, file), html);
   console.log(`site/${file}  ${(html.length / 1024).toFixed(0)} KiB`);
 }
+
+// Sample models used by the demos.
+mkdirSync(join(out, 'assets'), { recursive: true });
+for (const f of readdirSync(join(root, 'examples/assets'))) if (f.endsWith('.glb')) copyFileSync(join(root, 'examples/assets', f), join(out, 'assets', f));
+console.log('site/assets/*.glb');

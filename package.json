@@ -1,6 +1,6 @@
 {
   "name": "openflow3d",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Deterministic, interactive 3D material-flow simulation for the browser: conveyors, storage aisles, shuttles, lifts and workstations.",
   "license": "Apache-2.0",
   "author": "David Tufts",
@@ -23,6 +23,10 @@
     "./r3f": {
       "types": "./dist/r3f/index.d.ts",
       "import": "./dist/r3f/index.js"
+    },
+    "./assets": {
+      "types": "./dist/assets/index.d.ts",
+      "import": "./dist/assets/index.js"
     }
   },
   "files": [
@@ -42,7 +46,8 @@
     "example": "npm run build && node examples/headless.mjs",
     "demo": "node scripts/build-demo.mjs",
     "check:react18": "node scripts/check-react18.mjs",
-    "scenarios": "node scripts/gen-scenarios.mjs"
+    "scenarios": "node scripts/gen-scenarios.mjs",
+    "models": "node scripts/make-sample-models.mjs"
   },
   "keywords": [
     "simulation",

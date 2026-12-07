@@ -87,11 +87,13 @@ openflow3d is an open-source library for **deterministic, interactive 3D materia
 
 *Why: let teams swap procedural shapes for their own equipment models.*
 
-- [ ] glTF/GLB model slots that replace any procedural mesh
-- [ ] Level of detail for large sites
-- [ ] Asset pipeline guide and CLI: gltfpack, meshopt or Draco geometry, KTX2 textures
-- [ ] Hooks to play baked or skinned animations in sync with the simulation
-- [ ] PBR material and lighting presets
+**Done in 0.5.0.** See [docs/assets.md](docs/assets.md). Conveyors are still drawn procedurally from their paths: they bend to fit any layout, so they have no model slot.
+
+- [x] glTF/GLB model slots that replace any procedural mesh
+- [x] Level of detail for large sites
+- [x] Asset pipeline guide and CLI: gltfpack, meshopt or Draco geometry, KTX2 textures
+- [x] Hooks to play baked or skinned animations in sync with the simulation
+- [x] PBR material and lighting presets
 
 ## v0.6: Deterministic rendering and embedding
 

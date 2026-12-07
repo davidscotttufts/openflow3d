@@ -94,6 +94,19 @@ If your app already uses react-three-fiber, drop `<FlowScene source={sim} />` fr
 
 `examples/headless.mjs` runs a fuller system: a storage aisle feeding two pick stations, with returning totes. Run it with `npm run build && node examples/headless.mjs`.
 
+## Your own 3D models
+
+Swap built-in shapes for glTF/GLB models through model slots, such as `load:tote`, `operator`, `aisle.shuttle` or `node:<id>`. Slots support level of detail and animations that follow simulation time, and the view has lighting presets:
+
+```ts
+import { loadModels } from 'openflow3d/three';
+
+const models = await loadModels({ 'load:tote': '/models/tote.glb', operator: { src: '/models/picker.glb', animation: {} } });
+new FlowView({ container, source, models, lighting: 'studio' });
+```
+
+`npx openflow3d assets inspect model.glb` checks a file and `assets optimize` compresses it. See [docs/assets.md](docs/assets.md).
+
 ## Scenarios and what-ifs
 
 A scenario is a JSON file: the layout (conveyors, stations, storage aisles, sources, sinks), the demand, planned or random failures, and the KPIs to report. `schema/scenario-v1.json` gives editors completion and checks; `validateScenario` reports every problem with the path to it:
@@ -159,6 +172,7 @@ npm install
 npm run check      # typecheck + tests + build
 npm run demo       # browser demos into site/
 npm run scenarios  # regenerate examples/scenarios/*.json and schema/
+npm run models     # regenerate the sample models in examples/assets/
 ```
 
 ## Licence
