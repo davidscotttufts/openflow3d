@@ -68,6 +68,10 @@ interface VehicleInternal extends Vehicle {
   handleUntil: number;
   waitingSince: number | null;
   busy: BusyTracker;
+  /** Waypoint of the refuge this vehicle is using to let another pass, or −1. */
+  yieldAt: number;
+  /** Index of the vehicle it is letting pass, or null. */
+  yieldTo: number | null;
 }
 
 /**
@@ -157,6 +161,8 @@ export class Fleet implements FlowNode, BusySource, FailableParts {
         handleUntil: 0,
         waitingSince: null,
         busy: new BusyTracker(sim.time),
+        yieldAt: -1,
+        yieldTo: null,
       });
     }
     sim.add(this);
@@ -288,26 +294,29 @@ export class Fleet implements FlowNode, BusySource, FailableParts {
     return true;
   }
 
+  /** Give waiting loads to idle vehicles, oldest load first, each to the nearest idle vehicle. */
   private assign(): void {
-    for (const p of this.pickupList) {
-      let open = p.waiting.length - p.claimed;
-      while (open > 0) {
-        let best: VehicleInternal | null = null;
-        let bestD = Infinity;
-        for (const v of this.vehicleList) {
-          if (v.down || v.load || (v.state !== 'idle' && v.state !== 'parking')) continue;
-          const d = this.distance(v.moving ? v.segTo : v.node, p.waypoint);
-          if (d < bestD) {
-            best = v;
-            bestD = d;
-          }
-        }
-        if (!best || !this.go(best, p.waypoint, 'toPickup')) return;
-        best.pickup = p;
-        best.busy.set(this.sim.time, true);
-        p.claimed++;
-        open--;
+    for (;;) {
+      let pick: FleetPickup | null = null;
+      for (const p of this.pickupList) {
+        const next = p.waiting[p.claimed];
+        if (next && (!pick || next.createdAt < pick.waiting[pick.claimed]!.createdAt)) pick = p;
       }
+      if (!pick) return;
+      let best: VehicleInternal | null = null;
+      let bestD = Infinity;
+      for (const v of this.vehicleList) {
+        if (v.down || v.load || (v.state !== 'idle' && v.state !== 'parking')) continue;
+        const d = this.distance(v.moving ? v.segTo : v.node, pick.waypoint);
+        if (d < bestD) {
+          best = v;
+          bestD = d;
+        }
+      }
+      if (!best || !this.go(best, pick.waypoint, 'toPickup')) return;
+      best.pickup = pick;
+      best.busy.set(this.sim.time, true);
+      pick.claimed++;
     }
   }
 
@@ -346,6 +355,101 @@ export class Fleet implements FlowNode, BusySource, FailableParts {
     }
   }
 
+  /**
+   * A way out of `other`'s path for `v`: the shortest route over free
+   * waypoints to the nearest waypoint that `other` doesn't need. Null if none.
+   */
+  private refuge(v: VehicleInternal, other: VehicleInternal): number[] | null {
+    const avoid = new Set([other.node, ...(other.moving ? [other.segTo] : []), ...other.route]);
+    const prev = new Map<number, number>([[v.node, -1]]);
+    const queue = [v.node];
+    for (let i = 0; i < queue.length; i++) {
+      const u = queue[i] as number;
+      if (u !== v.node && !avoid.has(u)) {
+        const out: number[] = [];
+        for (let x = u; x !== v.node; x = prev.get(x)!) out.push(x);
+        return out.reverse();
+      }
+      for (const e of this.adj[u]!) {
+        if (prev.has(e.to) || e.to === other.node || (this.owner[e.to] !== -1 && this.owner[e.to] !== v.index)) continue;
+        prev.set(e.to, u);
+        queue.push(e.to);
+      }
+    }
+    return null;
+  }
+
+  /**
+   * Break a standoff with the vehicle in the way (when it is waiting too):
+   * the one without priority (priority: carrying a load, then the lower
+   * index) steps into a refuge off the other's path and waits there until
+   * the other has gone by. If it has no refuge, the one with priority does.
+   */
+  private evade(v: VehicleInternal, holder: number, goal: number): void {
+    const b = this.vehicleList[holder];
+    if (!b || b.moving || b.waitingSince === null || v.yieldTo !== null) return;
+    const bFirst = this.outranks(b, v);
+    const mine = this.refuge(v, b);
+    if (!mine || (!bFirst && this.refuge(b, v))) return;
+    const back = this.path(mine.at(-1) as number, goal);
+    if (!back) return;
+    v.route = [...mine, ...back];
+    v.yieldAt = mine.at(-1) as number;
+    v.yieldTo = b.index;
+    this.sim.metrics.inc(`${this.id}.evasions`);
+  }
+
+  /** Priority in standoffs: carrying a load first, then the lower index. */
+  private outranks(a: VehicleInternal, b: VehicleInternal): boolean {
+    if ((a.load === null) !== (b.load === null)) return a.load !== null;
+    return a.index < b.index;
+  }
+
+  /** Shortest path from `a` to `b` that passes through none of `avoid` (except b). */
+  private pathAvoiding(a: number, b: number, avoid: Set<number>): number[] | null {
+    const n = this.waypoints.length;
+    const dist = new Float64Array(n).fill(Infinity);
+    const prev = new Int32Array(n).fill(-1);
+    const done = new Uint8Array(n);
+    dist[a] = 0;
+    for (;;) {
+      let u = -1;
+      for (let i = 0; i < n; i++) if (!done[i] && dist[i]! < Infinity && (u < 0 || dist[i]! < dist[u]!)) u = i;
+      if (u < 0 || u === b) break;
+      done[u] = 1;
+      for (const e of this.adj[u]!) {
+        if (e.to !== b && avoid.has(e.to)) continue;
+        const d = dist[u]! + e.len;
+        if (d < dist[e.to]!) {
+          dist[e.to] = d;
+          prev[e.to] = u;
+        }
+      }
+    }
+    if (a !== b && prev[b] === -1) return null;
+    const out: number[] = [];
+    for (let u = b; u !== a; u = prev[u]!) out.push(u);
+    return out.reverse();
+  }
+
+  /** True while `v` waits in its refuge for the vehicle it gave way to. */
+  private yielding(v: VehicleInternal): boolean {
+    if (v.yieldTo === null) return false;
+    if (v.node !== v.yieldAt || v.moving) return v.node !== v.yieldAt;
+    const o = this.vehicleList[v.yieldTo]!;
+    const mine = new Set(v.route);
+    const inWay = mine.has(o.node) || (o.moving && mine.has(o.segTo)) || o.route.some((w) => mine.has(w));
+    const waited = v.waitingSince !== null && this.sim.time - v.waitingSince > 4 * this.patience;
+    if (inWay && !waited && !o.down) {
+      if (v.waitingSince === null) v.waitingSince = this.sim.time;
+      return true;
+    }
+    v.yieldTo = null;
+    v.yieldAt = -1;
+    v.waitingSince = null;
+    return false;
+  }
+
   // ------------------------------------------------------------ motion
 
   step(): void {
@@ -374,6 +478,7 @@ export class Fleet implements FlowNode, BusySource, FailableParts {
         }
       }
       if (v.route.length) {
+        if (v.yieldTo !== null && v.node === v.yieldAt && this.yielding(v)) continue;
         const next = v.route[0] as number;
         const holder = this.owner[next]!;
         if (holder === -1 || holder === v.index) {
@@ -395,11 +500,19 @@ export class Fleet implements FlowNode, BusySource, FailableParts {
             sim.metrics.inc(`${this.id}.blockedWaits`);
           }
           this.nudge(next, v.node);
-          if (sim.time - v.waitingSince > this.patience) {
-            const goal = v.route.at(-1) as number;
-            const around = goal === next ? null : this.path(v.node, goal, next);
-            if (around) v.route = around;
-            v.waitingSince = sim.time;
+          const waited = sim.time - v.waitingSince;
+          if (waited > this.patience) {
+            const b = this.vehicleList[holder] as VehicleInternal;
+            // In a standoff the vehicle without priority acts first; the other waits a while longer.
+            const standoff = !b.moving && b.waitingSince !== null;
+            if (!standoff || !this.outranks(v, b) || waited > 3 * this.patience) {
+              const goal = v.route.at(-1) as number;
+              const parked = new Set(this.vehicleList.filter((o) => o !== v && !o.moving).map((o) => o.node));
+              const around = goal === next ? null : this.pathAvoiding(v.node, goal, parked);
+              if (around) v.route = around;
+              else this.evade(v, holder, goal);
+              v.waitingSince = sim.time;
+            }
           }
         }
         continue;

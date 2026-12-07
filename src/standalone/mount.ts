@@ -142,7 +142,7 @@ export function mountScene(data: SceneData, opts: MountOptions = {}): FlowView {
   let last = 0;
   view.on('frame', () => {
     const now = performance.now();
-    if (now - last < 250) return;
+    if (view.playing && now - last < 250) return;
     last = now;
     const sim = view.sim;
     time.textContent = clock(sim.time);

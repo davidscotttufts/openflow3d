@@ -156,11 +156,15 @@ Status: v0.8.0 has all of these except walking operators. See [docs/equipment.md
 
 *Why: whole-site twins need headroom.*
 
-- [ ] Run the simulation in a Web Worker, with shared or transferable buffers for poses
-- [ ] WebGPU renderer path, with WebGL2 fallback
-- [ ] Spatial culling and batching for large layouts
-- [ ] 20,000+ loads
-- [ ] Profiling overlay (simulation time, render time, load count)
+Status: v0.9.0. Measured on an Apple-silicon laptop in Chrome, the stress page (`stress.html?loops=200&per=100`) runs 20,000 moving loads at about 120 fps. Per frame, the simulation takes 0.07 ms, sync 3.9 ms and rendering 1.2 ms, with 261 draw calls after batching (1,974 before). Headless, a simulation step with about 12,800 loads takes 0.2 ms. See [docs/performance.md](docs/performance.md).
+
+- [x] Profiling overlay and `view.stats` (frame rate, simulation, sync and render times, steps, loads, draw calls, triangles)
+- [x] Spatial batching: static equipment is merged by material within 40 m cells (frustum culling still works per cell), and picking still names the right node
+- [x] 20,000+ loads at interactive frame rates
+- [x] Headless runs in Web Workers: `ScenarioPool` (`openflow3d/worker`) runs scenarios, sweeps and seed replications in parallel without blocking the page; `worker.js` bundle (24 KiB gzipped)
+- [x] Fleet traffic: standoffs resolve by stepping into a refuge, and loads are served oldest first
+- [ ] Live view with the simulation in a worker: not needed at measured costs (the simulation is under 1% of the frame); revisit if a model's step cost grows
+- [ ] WebGPU renderer path: deferred. WebGL2 has the headroom measured above, and three.js's WebGPU build would roughly double the bundle
 
 ## v1.0: Stable release
 

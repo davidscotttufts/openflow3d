@@ -179,6 +179,10 @@ Besides conveyors, stations and storage aisles, scenarios can use:
 
 `examples/scenarios/distribution-centre.json` uses them all. See [docs/equipment.md](docs/equipment.md).
 
+## Performance
+
+20,000 moving loads run at about 120 fps on a laptop. Static equipment is batched into a few draw calls, and `stats: true` shows a profiling overlay. `ScenarioPool` from `openflow3d/worker` runs scenarios, sweeps and replications in Web Workers. See [docs/performance.md](docs/performance.md).
+
 ## Concepts
 
 | Piece | What it does |

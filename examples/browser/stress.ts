@@ -1,14 +1,14 @@
 import { Path, Simulation, vec3 } from '../../src/core/index.js';
 import { FlowView } from '../../src/three/index.js';
 
-// 50 closed conveyor loops, 100 loads each: 5,000 loads, all moving.
+// Closed conveyor loops full of moving loads: ?loops=50&per=100 (5,000 loads) by default; ?loops=200&per=100 for 20,000.
 const q = new URLSearchParams(location.search);
 const loops = Number(q.get('loops') ?? 50);
 const perLoop = Number(q.get('per') ?? 100);
 const sim = new Simulation({ seed: 1 });
 for (let i = 0; i < loops; i++) {
-  const x = (i % 10) * 14;
-  const z = Math.floor(i / 10) * 30;
+  const x = (i % 20) * 14;
+  const z = Math.floor(i / 20) * 30;
   const path = Path.from(vec3(x, 0.8, z), 90).straight(20).arc(3, 180).straight(20).arc(3, 180).build();
   const t = sim.track({ id: `loop${i}`, path, speed: 1 + (i % 5) * 0.2, spacing: 0.02 });
   t.connect(t);
@@ -22,7 +22,7 @@ for (let i = 0; i < loops; i++) {
   }
   t.loads.reverse();
 }
-const view = new FlowView({ container: document.getElementById('view')!, source: sim, speed: 1 });
+const view = new FlowView({ container: document.getElementById('view')!, source: sim, speed: Number(q.get('speed') ?? 1), stats: true });
 (globalThis as unknown as { view: FlowView }).view = view;
 const hud = document.getElementById('hud')!;
 let frames = 0;

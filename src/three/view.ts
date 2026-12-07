@@ -1,3 +1,4 @@
+import { batchHitId, batchStatic } from './batch.js';
 import {
   ACESFilmicToneMapping,
   Box3,
@@ -72,6 +73,13 @@ export interface FlowViewOptions {
   colorOf?: (load: Load) => number | undefined;
   /** Tooltip text for a piece of equipment. Default: id, type and live figures. Return null for none. */
   describeNode?: (node: FlowNode, sim: Simulation) => string | null;
+  /** Show a profiling overlay (frame rate, simulation, sync and render times, loads, draw calls). Default false. */
+  stats?: boolean;
+  /**
+   * Merge static equipment meshes into a few draw calls per 40 m cell.
+   * "auto" (the default) batches layouts with more than 150 pieces of equipment.
+   */
+  batch?: boolean | 'auto';
 }
 
 type Listener<T> = (value: T) => void;
@@ -169,6 +177,7 @@ export class FlowView {
     // Equipment
     this.renderers = [...(opts.renderers ?? []), ...defaultRenderers];
     this.models = opts.models ?? null;
+    this.batchMode = opts.batch ?? 'auto';
     this.buildEquipment();
     // Only what is shown counts (a truck away from its dock door is hidden).
     this.bounds.makeEmpty();
@@ -224,6 +233,7 @@ export class FlowView {
     this.labelEl = overlay(this.container, 'of3d-label', this.theme);
     this.labelEl.style.borderLeft = `3px solid #${this.theme.highlight.toString(16).padStart(6, '0')}`;
     this.tooltipEl = opts.tooltip === false ? null : overlay(this.container, 'of3d-tooltip', this.theme);
+    if (opts.stats) this.showStats(true);
 
     // Events
     canvas.addEventListener('pointermove', this.onPointerMove);
@@ -447,15 +457,64 @@ export class FlowView {
     // shorter than a simulation step.
     if (this.wanted < sim.time - sim.dt) this.wanted = sim.time;
     this.wanted += realDt * this.speed;
+    const t0 = performance.now();
+    const steps = sim.stepCount;
     sim.advanceTo(this.wanted, this.maxStepsPerFrame);
     this.lagging = sim.time + sim.dt < this.wanted;
     if (this.lagging) this.wanted = sim.time; // don't build up a backlog
+    const t1 = performance.now();
     this.syncFrame();
     this.controls.update();
     this.updateFollow(1 - Math.exp(-realDt * 6));
+    const t2 = performance.now();
     this.render();
+    const t3 = performance.now();
+    this.measure(realDt, t1 - t0, t2 - t1, t3 - t2, sim.stepCount - steps);
     this.raf = requestAnimationFrame(this.tick);
   };
+
+  /** Smoothed frame timings and scene counts (updated every frame while playing). */
+  readonly stats = { fps: 0, simMs: 0, syncMs: 0, renderMs: 0, steps: 0, loads: 0, drawCalls: 0, triangles: 0 };
+  private statsEl: HTMLElement | null = null;
+  private statsShownAt = 0;
+
+  private measure(realDt: number, simMs: number, syncMs: number, renderMs: number, steps: number): void {
+    const st = this.stats;
+    const a = 0.1;
+    st.fps += ((realDt > 0 ? 1 / realDt : 0) - st.fps) * a;
+    st.simMs += (simMs - st.simMs) * a;
+    st.syncMs += (syncMs - st.syncMs) * a;
+    st.renderMs += (renderMs - st.renderMs) * a;
+    st.steps += (steps - st.steps) * a;
+    st.loads = this.sim.loadCount;
+    st.drawCalls = this.renderer.info.render.calls;
+    st.triangles = this.renderer.info.render.triangles;
+    const el = this.statsEl;
+    const now = performance.now();
+    if (el && now - this.statsShownAt > 250) {
+      this.statsShownAt = now;
+      el.textContent =
+        `${st.fps.toFixed(0)} fps · ${st.loads.toLocaleString('en')} loads\n` +
+        `sim ${st.simMs.toFixed(1)} ms (${st.steps.toFixed(0)} steps) · sync ${st.syncMs.toFixed(1)} ms · render ${st.renderMs.toFixed(1)} ms\n` +
+        `${st.drawCalls} draw calls · ${(st.triangles / 1000).toFixed(0)}k triangles${this.lagging ? ' · behind' : ''}`;
+    }
+  }
+
+  /** Show or hide the profiling overlay. */
+  showStats(show: boolean): void {
+    if (show && !this.statsEl) {
+      const el = document.createElement('div');
+      el.className = 'of3d-stats';
+      el.setAttribute('aria-hidden', 'true');
+      el.style.cssText =
+        'position:absolute;left:12px;bottom:12px;padding:6px 9px;border-radius:6px;background:rgba(17,22,28,0.78);color:#e9eef3;font:11px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace;white-space:pre;pointer-events:none;z-index:3';
+      this.container.append(el);
+      this.statsEl = el;
+    } else if (!show && this.statsEl) {
+      this.statsEl.remove();
+      this.statsEl = null;
+    }
+  }
 
   /** Copy the simulation state into the scene (equipment, loads, labels). */
   private syncFrame(): void {
@@ -618,6 +677,8 @@ export class FlowView {
   private pickNode(): string | null {
     const hits = this.raycaster.intersectObject(this.equipment, true);
     for (const h of hits) {
+      const batched = batchHitId(h.object, h.faceIndex, h.instanceId);
+      if (batched) return batched;
       for (let o: Object3D | null = h.object; o; o = o.parent) {
         const id = o.userData.nodeId as string | undefined;
         if (id) return id;
@@ -660,7 +721,18 @@ export class FlowView {
       }
     }
     this.equipment.updateMatrixWorld(true);
+    const want = this.batchMode === 'auto' ? this.visuals.size > 150 : this.batchMode;
+    if (want) {
+      const lib = this.models;
+      const roots = [...this.visuals].map(([id, v]) => ({ id, object: v.object, static: !v.update }));
+      const res = batchStatic(roots, { keep: (g) => !!lib?.owns(g) });
+      this.batchGroup = res.group;
+      this.equipment.add(res.group);
+    }
   }
+
+  private batchGroup: Group | null = null;
+  private batchMode: boolean | 'auto' = 'auto';
 
   private placeSun(sun: DirectionalLight, centre: Vector3, size: Vector3, r: number): void {
     sun.position.set(centre.x + r * 0.6, Math.max(size.y, 4) + r, centre.z + r * 0.4);
@@ -691,6 +763,16 @@ export class FlowView {
     for (const v of this.visuals.values()) {
       this.equipment.remove(v.object);
       this.freeObject(v.object);
+    }
+    if (this.batchGroup) {
+      this.equipment.remove(this.batchGroup);
+      // Merged geometries belong to the batch; instanced ones may be the model library's.
+      const lib = this.models;
+      this.batchGroup.traverse((o) => {
+        const m = o as Mesh;
+        if (m.geometry && !lib?.owns(m.geometry)) m.geometry.dispose();
+      });
+      this.batchGroup = null;
     }
     this.visuals.clear();
     this.models = models;

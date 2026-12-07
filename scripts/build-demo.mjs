@@ -1,6 +1,6 @@
 // Bundles the browser demo into one self-contained HTML file (no network needed).
 import { build } from 'esbuild';
-import { copyFileSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -36,11 +36,11 @@ for (const [name, file] of pages) {
 
 // Sample models used by the demos.
 mkdirSync(join(out, 'assets'), { recursive: true });
+if (existsSync(join(root, 'dist/standalone/worker.js'))) copyFileSync(join(root, 'dist/standalone/worker.js'), join(out, 'openflow3d-worker.js'));
 for (const f of readdirSync(join(root, 'examples/assets'))) if (f.endsWith('.glb')) copyFileSync(join(root, 'examples/assets', f), join(out, 'assets', f));
 console.log('site/assets/*.glb');
 
 // A self-contained scene page made by the offline builder (needs npm run build first).
-import { existsSync } from 'node:fs';
 if (existsSync(join(root, 'dist/standalone/scene.js'))) {
   const { buildScenePage } = await import('../bin/build-scene.mjs');
   const scenario = JSON.parse(readFileSync(join(root, 'examples/scenarios/goods-to-person-failures.json'), 'utf8'));

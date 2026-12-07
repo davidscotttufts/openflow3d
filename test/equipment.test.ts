@@ -226,3 +226,36 @@ describe('spiral conveyors', () => {
     expect(p.length).toBeLessThan(Math.hypot(flat, 6) * 1.01);
   });
 });
+
+describe('fleet standoffs', () => {
+  it('two vehicles meeting head-on in a corridor get past each other', () => {
+    const sim = new Simulation({ seed: 1 });
+    // A corridor w0–w1–w2–w3 with a side pocket p at w1.
+    const fleet = new Fleet(sim, {
+      id: 'agv',
+      waypoints: { w0: vec3(0, 0, 0), w1: vec3(3, 0, 0), w2: vec3(6, 0, 0), w3: vec3(9, 0, 0), p: vec3(3, 0, 3) },
+      lanes: [['w0', 'w1'], ['w1', 'w2'], ['w2', 'w3'], ['w1', 'p']],
+      vehicles: 2,
+      homes: ['w0', 'w3'],
+      patience: 3,
+    });
+    const east = fleet.addPickup({ id: 'east-in', at: 'w3' });
+    const west = fleet.addPickup({ id: 'west-in', at: 'w0' });
+    fleet.addDropoff({ id: 'to-west', at: 'w0', output: new Sink(sim, { id: 'west' }) });
+    fleet.addDropoff({ id: 'to-east', at: 'w3', output: new Sink(sim, { id: 'east' }) });
+    new Source(sim, { id: 's1', output: west, interval: 20, make: () => ({ dest: 'east' }) });
+    new Source(sim, { id: 's2', output: east, interval: 20, make: () => ({ dest: 'west' }) });
+    sim.run(1200);
+    expect(sim.metrics.count('east.consumed')).toBeGreaterThan(15);
+    expect(sim.metrics.count('west.consumed')).toBeGreaterThan(15);
+  });
+
+  it('the distribution centre never stalls, whatever the seed', async () => {
+    const { distributionCentreSpec } = await import('../examples/scenarios/distribution-centre.js');
+    const { runScenario } = await import('../src/core/index.js');
+    for (const seed of [1, 9, 10, 11]) {
+      const { sim } = runScenario({ ...distributionCentreSpec(), seed }, { duration: 3 * 3600 });
+      expect(sim.metrics.count('sorter.rejected'), `seed ${seed}`).toBe(0);
+    }
+  });
+});
