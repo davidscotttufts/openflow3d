@@ -1,0 +1,690 @@
+import {
+  ACESFilmicToneMapping,
+  Box3,
+  Color,
+  DirectionalLight,
+  Group,
+  HemisphereLight,
+  type InstancedMesh,
+  Mesh,
+  MeshStandardMaterial,
+  OrthographicCamera,
+  PerspectiveCamera,
+  PlaneGeometry,
+  Raycaster,
+  RingGeometry,
+  Scene,
+  SRGBColorSpace,
+  Vector2,
+  Vector3,
+  WebGLRenderer,
+  GridHelper,
+  PCFSoftShadowMap,
+  MeshBasicMaterial,
+  DoubleSide,
+  type Object3D,
+} from 'three';
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import type { FlowNode, Load } from '../core/load.js';
+import { Station } from '../core/equipment/station.js';
+import { StorageAisle } from '../core/equipment/storage.js';
+import { Track } from '../core/track.js';
+import { pose as newPose } from '../core/math.js';
+import { Simulation } from '../core/simulation.js';
+import { Timeline } from '../core/timeline.js';
+import { type BuildContext, type EquipmentRenderer, type EquipmentVisual, defaultRenderers, materialCache } from './equipment.js';
+import { LoadLayer } from './loads.js';
+import { type Theme, defaultTheme } from './theme.js';
+
+export type ViewMode = 'orbit' | 'plan' | 'ride';
+
+export interface FlowViewOptions {
+  /** Element the canvas is added to. It should have a size; the view follows it. */
+  container: HTMLElement;
+  /** What to show: a simulation, or a seekable timeline. */
+  source: Simulation | Timeline<unknown>;
+  theme?: Partial<Theme>;
+  /** Simulated seconds per real second. Default 1. */
+  speed?: number;
+  /** Start playing straight away. Default true. */
+  autoplay?: boolean;
+  /** Cap on simulation steps per frame, so a fast speed can't freeze the page. Default 5000. */
+  maxStepsPerFrame?: number;
+  /** Extra equipment renderers, tried before the built-in ones. */
+  renderers?: EquipmentRenderer[];
+  /** Use this WebGL renderer instead of creating one. */
+  renderer?: WebGLRenderer;
+  /** Show the hover tooltip. Default true. */
+  tooltip?: boolean;
+  /** Text for the tooltip and selection label. Default: id, kind, destination and location. */
+  describe?: (load: Load, sim: Simulation) => string;
+  /** Colour rule for loads. */
+  colorOf?: (load: Load) => number | undefined;
+  /** Tooltip text for a piece of equipment. Default: id, type and live figures. Return null for none. */
+  describeNode?: (node: FlowNode, sim: Simulation) => string | null;
+}
+
+type Listener<T> = (value: T) => void;
+
+/**
+ * Renders a simulation in 3D and runs it in real time: play, pause, speed, seek,
+ * click a load to select it, follow it with the camera, and switch views.
+ */
+export class FlowView {
+  readonly scene = new Scene();
+  readonly renderer: WebGLRenderer;
+  readonly perspective: PerspectiveCamera;
+  readonly plan: OrthographicCamera;
+  readonly controls: OrbitControls;
+  readonly theme: Theme;
+  readonly loads: LoadLayer;
+  readonly equipment = new Group();
+  /** Simulated seconds per real second. */
+  speed: number;
+  maxStepsPerFrame: number;
+  /** Keep the camera on the selected load. */
+  follow = true;
+  /** True when the last frame could not keep up with the requested speed. */
+  lagging = false;
+
+  private readonly container: HTMLElement;
+  private readonly source: Simulation | Timeline<unknown>;
+  private readonly visuals = new Map<string, EquipmentVisual>();
+  private readonly materials = materialCache();
+  private readonly raycaster = new Raycaster();
+  private readonly pointer = new Vector2();
+  private pointerInside = false;
+  private readonly marker: Mesh;
+  private readonly tooltipEl: HTMLDivElement | null;
+  private readonly labelEl: HTMLDivElement;
+  private readonly describe: (load: Load, sim: Simulation) => string;
+  private readonly describeNode: (node: FlowNode, sim: Simulation) => string | null;
+  private pointerMoved = false;
+  private readonly resizeObserver: ResizeObserver | null;
+  private readonly ownsRenderer: boolean;
+  private mode: ViewMode = 'orbit';
+  private running = false;
+  private raf = 0;
+  private lastFrame = 0;
+  /** Simulation time the clock wants to be at; carries fractions of a step between frames. */
+  private wanted = 0;
+  private bounds = new Box3();
+  private listeners: { select: Listener<Load | null>[]; frame: Listener<FlowView>[] } = { select: [], frame: [] };
+  private readonly scratchPose = newPose();
+  private disposed = false;
+
+  constructor(opts: FlowViewOptions) {
+    this.container = opts.container;
+    this.source = opts.source;
+    this.theme = { ...defaultTheme, ...opts.theme };
+    this.speed = opts.speed ?? 1;
+    this.maxStepsPerFrame = opts.maxStepsPerFrame ?? 5000;
+    this.describe = opts.describe ?? defaultDescribe;
+    this.describeNode = opts.describeNode ?? defaultDescribeNode;
+
+    // Renderer
+    this.ownsRenderer = !opts.renderer;
+    this.renderer = opts.renderer ?? new WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+    this.renderer.setPixelRatio(Math.min(2, globalThis.devicePixelRatio ?? 1));
+    this.renderer.outputColorSpace = SRGBColorSpace;
+    this.renderer.toneMapping = ACESFilmicToneMapping;
+    this.renderer.shadowMap.enabled = this.theme.shadows;
+    this.renderer.shadowMap.type = PCFSoftShadowMap;
+    const canvas = this.renderer.domElement;
+    canvas.style.display = 'block';
+    canvas.style.width = '100%';
+    canvas.style.height = '100%';
+    canvas.style.touchAction = 'none';
+    if (getComputedStyle(this.container).position === 'static') this.container.style.position = 'relative';
+    this.container.appendChild(canvas);
+
+    // Cameras and controls
+    this.perspective = new PerspectiveCamera(45, 1, 0.05, 2000);
+    this.plan = new OrthographicCamera(-10, 10, 10, -10, 0.1, 2000);
+    this.plan.up.set(0, 0, -1);
+    this.controls = new OrbitControls(this.perspective, canvas);
+    this.controls.enableDamping = true;
+    this.controls.maxPolarAngle = Math.PI * 0.495;
+
+    // Scene
+    this.scene.background = new Color(this.theme.background);
+    const hemi = new HemisphereLight(0xffffff, 0x8d8d8d, 1.6);
+    const sun = new DirectionalLight(0xffffff, 2.2);
+    sun.castShadow = this.theme.shadows;
+    sun.shadow.mapSize.set(2048, 2048);
+    sun.shadow.bias = -0.0004;
+    sun.name = 'sun';
+    this.scene.add(hemi, sun, sun.target, this.equipment);
+
+    // Equipment
+    const ctx: BuildContext = { theme: this.theme, material: this.materials };
+    const renderers = [...(opts.renderers ?? []), ...defaultRenderers];
+    for (const node of this.sim.nodes) {
+      for (const r of renderers) {
+        const v = r(node, ctx);
+        if (v) {
+          this.visuals.set(node.id, v);
+          v.object.userData.nodeId = node.id;
+          this.equipment.add(v.object);
+          break;
+        }
+      }
+    }
+    this.equipment.updateMatrixWorld(true);
+    this.bounds.setFromObject(this.equipment);
+    if (this.bounds.isEmpty()) this.bounds.set(new Vector3(-5, 0, -5), new Vector3(5, 2, 5));
+
+    // Floor sized to the layout
+    const size = this.bounds.getSize(new Vector3());
+    const centre = this.bounds.getCenter(new Vector3());
+    const span = Math.max(size.x, size.z) * 4 + 60;
+    const floor = new Mesh(new PlaneGeometry(span, span), new MeshStandardMaterial({ color: this.theme.floor, roughness: 1 }));
+    floor.rotation.x = -Math.PI / 2;
+    floor.position.set(centre.x, -0.001, centre.z);
+    floor.receiveShadow = true;
+    floor.name = 'floor';
+    const gridSpan = Math.ceil(Math.max(size.x, size.z) + 20);
+    const grid = new GridHelper(gridSpan, gridSpan, this.theme.grid, this.theme.grid);
+    grid.position.set(centre.x, 0, centre.z);
+    grid.material.transparent = true;
+    grid.material.opacity = 0.5;
+    this.scene.add(floor, grid);
+
+    // Sun covers the layout
+    const r = Math.max(size.x, size.z) / 2 + 4;
+    sun.position.set(centre.x + r * 0.6, Math.max(size.y, 4) + r, centre.z + r * 0.4);
+    sun.target.position.copy(centre);
+    const sc = sun.shadow.camera;
+    sc.left = -r;
+    sc.right = r;
+    sc.top = r;
+    sc.bottom = -r;
+    sc.near = 0.5;
+    sc.far = r * 4 + size.y;
+    sc.updateProjectionMatrix();
+
+    // Loads
+    this.loads = new LoadLayer(this.theme);
+    this.loads.colorOf = opts.colorOf;
+    this.scene.add(this.loads.mesh);
+
+    // Selection marker: a ring on the floor under the selected load
+    this.marker = new Mesh(
+      new RingGeometry(0.5, 0.62, 40),
+      new MeshBasicMaterial({ color: this.theme.highlight, side: DoubleSide, transparent: true, opacity: 0.9, depthTest: false }),
+    );
+    this.marker.rotation.x = -Math.PI / 2;
+    this.marker.visible = false;
+    this.marker.renderOrder = 10;
+    this.scene.add(this.marker);
+
+    // Overlay
+    this.labelEl = overlay(this.container, 'of3d-label', this.theme);
+    this.labelEl.style.borderLeft = `3px solid #${this.theme.highlight.toString(16).padStart(6, '0')}`;
+    this.tooltipEl = opts.tooltip === false ? null : overlay(this.container, 'of3d-tooltip', this.theme);
+
+    // Events
+    canvas.addEventListener('pointermove', this.onPointerMove);
+    canvas.addEventListener('pointerleave', this.onPointerLeave);
+    canvas.addEventListener('pointerdown', this.onPointerDown);
+    canvas.addEventListener('pointerup', this.onPointerUp);
+    this.resizeObserver = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => this.resize()) : null;
+    this.resizeObserver?.observe(this.container);
+    this.resize();
+    this.frameAll();
+    this.syncFrame();
+    if (opts.autoplay ?? true) this.play();
+    else this.render();
+  }
+
+  // ------------------------------------------------------------ simulation
+
+  /** The current simulation (a timeline replaces it when seeking backward). */
+  get sim(): Simulation {
+    return this.source instanceof Timeline ? this.source.sim : this.source;
+  }
+
+  get time(): number {
+    return this.sim.time;
+  }
+
+  get playing(): boolean {
+    return this.running;
+  }
+
+  play(): void {
+    if (this.running || this.disposed) return;
+    this.running = true;
+    this.lastFrame = performance.now();
+    this.wanted = this.sim.time;
+    this.raf = requestAnimationFrame(this.tick);
+  }
+
+  pause(): void {
+    this.running = false;
+  }
+
+  /**
+   * Show simulation time `t`. With a Timeline source, seeking backward rebuilds
+   * the run; with a plain Simulation, only forward seeks are possible.
+   */
+  seek(t: number): void {
+    if (this.source instanceof Timeline) this.source.seek(t);
+    else this.sim.advanceTo(t);
+    this.wanted = this.sim.time;
+    this.syncFrame();
+    if (!this.running) this.render();
+  }
+
+  /**
+   * Seek to `t` and draw one frame synchronously. Same `t`, same picture: use it
+   * for frame-by-frame video capture (pause first).
+   */
+  renderAt(t: number): void {
+    this.seek(t);
+    this.controls.update();
+    this.updateFollow(1);
+    this.render();
+  }
+
+  // ------------------------------------------------------------ selection
+
+  /** The selected load, if it is still in the system. */
+  get selected(): Load | null {
+    const id = this.loads.selectedId;
+    return id === null ? null : (this.sim.getLoad(id) ?? null);
+  }
+
+  /** Select a load by id (or null to clear). */
+  select(id: number | null): void {
+    this.loads.selectedId = id;
+    if (id === null && this.mode === 'ride') this.setView('orbit');
+    this.emit('select', this.selected);
+    this.syncFrame();
+    if (!this.running) this.render();
+  }
+
+  /** Id of the load at a canvas pixel position, or null. */
+  pickAt(clientX: number, clientY: number): number | null {
+    const rect = this.renderer.domElement.getBoundingClientRect();
+    this.pointer.set(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1);
+    this.raycaster.setFromCamera(this.pointer, this.camera);
+    return this.loads.pick(this.raycaster);
+  }
+
+  on(event: 'select', fn: Listener<Load | null>): () => void;
+  on(event: 'frame', fn: Listener<FlowView>): () => void;
+  on(event: 'select' | 'frame', fn: Listener<never>): () => void {
+    const list = this.listeners[event] as Listener<unknown>[];
+    list.push(fn as Listener<unknown>);
+    return () => {
+      const i = list.indexOf(fn as Listener<unknown>);
+      if (i >= 0) list.splice(i, 1);
+    };
+  }
+
+  private emit(event: 'select', v: Load | null): void;
+  private emit(event: 'frame', v: FlowView): void;
+  private emit(event: 'select' | 'frame', v: unknown): void {
+    for (const fn of this.listeners[event] as Listener<unknown>[]) fn(v);
+  }
+
+  // ------------------------------------------------------------ cameras
+
+  get camera(): PerspectiveCamera | OrthographicCamera {
+    return this.mode === 'plan' ? this.plan : this.perspective;
+  }
+
+  get view(): ViewMode {
+    return this.mode;
+  }
+
+  /** Orbit (free 3D), plan (top-down) or ride (behind the selected load). */
+  setView(mode: ViewMode): void {
+    if (mode === 'ride' && !this.selected) mode = 'orbit';
+    const prev = this.mode;
+    this.mode = mode;
+    const target = this.controls.target.clone();
+    this.controls.object = this.camera;
+    this.controls.enableRotate = mode === 'orbit';
+    this.controls.enabled = mode !== 'ride';
+    if (mode === 'plan') {
+      this.controls.screenSpacePanning = true;
+      this.fitPlan(target);
+    } else if (mode === 'orbit' && prev !== 'orbit') {
+      this.controls.screenSpacePanning = true;
+      this.frameAll();
+    }
+    this.resize();
+    if (!this.running) this.render();
+  }
+
+  /** Point the camera so the whole layout is in view. */
+  frameAll(): void {
+    const centre = this.bounds.getCenter(new Vector3());
+    const size = this.bounds.getSize(new Vector3());
+    const radius = Math.max(size.length() / 2, 3);
+    if (this.mode === 'plan') {
+      this.fitPlan(centre);
+      return;
+    }
+    const dist = radius / Math.tan((this.perspective.fov * Math.PI) / 360);
+    this.perspective.position.set(centre.x + dist * 0.55, centre.y + dist * 0.6, centre.z + dist * 0.6);
+    this.controls.target.copy(centre);
+    this.controls.update();
+  }
+
+  private fitPlan(centre: Vector3): void {
+    const size = this.bounds.getSize(new Vector3());
+    const aspect = this.aspect();
+    const half = Math.max(size.x / aspect, size.z) / 2 + 1.5;
+    this.plan.zoom = 1;
+    this.plan.top = half;
+    this.plan.bottom = -half;
+    this.plan.left = -half * aspect;
+    this.plan.right = half * aspect;
+    this.plan.position.set(centre.x, this.bounds.max.y + 50, centre.z);
+    this.plan.lookAt(centre.x, 0, centre.z);
+    this.plan.updateProjectionMatrix();
+    this.controls.target.set(centre.x, 0, centre.z);
+    this.controls.update();
+  }
+
+  private aspect(): number {
+    const w = this.container.clientWidth || 1;
+    const h = this.container.clientHeight || 1;
+    return w / h;
+  }
+
+  resize(): void {
+    const w = this.container.clientWidth || 1;
+    const h = this.container.clientHeight || 1;
+    this.renderer.setSize(w, h, false);
+    this.perspective.aspect = w / h;
+    this.perspective.updateProjectionMatrix();
+    const half = (this.plan.top - this.plan.bottom) / 2;
+    this.plan.left = -half * (w / h);
+    this.plan.right = half * (w / h);
+    this.plan.updateProjectionMatrix();
+    if (!this.running) this.render();
+  }
+
+  // ------------------------------------------------------------ frame loop
+
+  private readonly tick = (now: number) => {
+    if (!this.running || this.disposed) return;
+    const realDt = Math.min(0.1, (now - this.lastFrame) / 1000);
+    this.lastFrame = now;
+    const sim = this.sim;
+    // Accumulate wanted time across frames: at high frame rates one frame is
+    // shorter than a simulation step.
+    if (this.wanted < sim.time - sim.dt) this.wanted = sim.time;
+    this.wanted += realDt * this.speed;
+    sim.advanceTo(this.wanted, this.maxStepsPerFrame);
+    this.lagging = sim.time + sim.dt < this.wanted;
+    if (this.lagging) this.wanted = sim.time; // don't build up a backlog
+    this.syncFrame();
+    this.controls.update();
+    this.updateFollow(1 - Math.exp(-realDt * 6));
+    this.render();
+    this.raf = requestAnimationFrame(this.tick);
+  };
+
+  /** Copy the simulation state into the scene (equipment, loads, labels). */
+  private syncFrame(): void {
+    const sim = this.sim;
+    for (const [id, v] of this.visuals) {
+      if (!v.update) continue;
+      let node;
+      try {
+        node = sim.node(id);
+      } catch {
+        continue;
+      }
+      v.update(node, sim);
+    }
+    const old: InstancedMesh | null = this.loads.sync(sim);
+    if (old) {
+      this.scene.remove(old);
+      this.scene.add(this.loads.mesh);
+      old.dispose();
+    }
+    this.updateHover();
+    this.updateSelection();
+    this.emit('frame', this);
+  }
+
+  private updateSelection(): void {
+    const load = this.selected;
+    if (!load) {
+      if (this.loads.selectedId !== null) {
+        // It has left the system.
+        this.loads.selectedId = null;
+        this.emit('select', null);
+        if (this.mode === 'ride') this.setView('orbit');
+      }
+      this.marker.visible = false;
+      this.labelEl.style.display = 'none';
+      return;
+    }
+    const p = this.sim.poseOf(load, this.scratchPose);
+    if (!p) return;
+    this.marker.visible = true;
+    this.marker.position.set(p.x, 0.005, p.z);
+    const s = Math.max(load.length, load.width) * 0.9;
+    this.marker.scale.set(s, s, s);
+    this.labelEl.textContent = this.describe(load, this.sim);
+    this.labelEl.style.display = 'block';
+  }
+
+  private updateFollow(alpha: number): void {
+    const load = this.selected;
+    if (!load) return;
+    const p = this.sim.poseOf(load, this.scratchPose);
+    if (!p) return;
+    if (this.mode === 'ride') {
+      const back = 2.4;
+      const cam = this.perspective;
+      const want = new Vector3(p.x - Math.cos(p.yaw) * back, p.y + 1.3, p.z - Math.sin(p.yaw) * back);
+      cam.position.lerp(want, alpha);
+      cam.lookAt(p.x + Math.cos(p.yaw) * 2, p.y + 0.3, p.z + Math.sin(p.yaw) * 2);
+      return;
+    }
+    if (!this.follow) return;
+    const target = new Vector3(p.x, p.y + load.height / 2, p.z);
+    const delta = target.sub(this.controls.target).multiplyScalar(alpha);
+    this.controls.target.add(delta);
+    if (this.mode === 'orbit') this.perspective.position.add(delta);
+    else {
+      this.plan.position.x += delta.x;
+      this.plan.position.z += delta.z;
+    }
+  }
+
+  private render(): void {
+    this.renderer.render(this.scene, this.camera);
+    this.placeLabel();
+  }
+
+  private placeLabel(): void {
+    const load = this.selected;
+    if (!load || this.labelEl.style.display === 'none') return;
+    const p = this.sim.poseOf(load, this.scratchPose);
+    if (!p) return;
+    const v = new Vector3(p.x, p.y + load.height + 0.15, p.z).project(this.camera);
+    const w = this.container.clientWidth;
+    const h = this.container.clientHeight;
+    const x = (v.x * 0.5 + 0.5) * w;
+    const y = (-v.y * 0.5 + 0.5) * h;
+    const off = v.z > 1 || x < 0 || y < 0 || x > w || y > h;
+    this.labelEl.style.visibility = off ? 'hidden' : 'visible';
+    this.labelEl.style.transform = `translate(${Math.round(x + 14)}px, ${Math.round(y - 14)}px) translateY(-100%)`;
+  }
+
+  // ------------------------------------------------------------ pointer
+
+  private downAt: [number, number] | null = null;
+
+  private readonly onPointerMove = (e: PointerEvent) => {
+    this.pointerInside = true;
+    this.lastPointer = [e.clientX, e.clientY];
+    this.pointerMoved = true;
+    if (!this.running) {
+      this.updateHover();
+      this.render();
+    }
+  };
+  private lastPointer: [number, number] = [0, 0];
+
+  private readonly onPointerLeave = () => {
+    this.pointerInside = false;
+    this.loads.hoveredId = null;
+    if (this.tooltipEl) this.tooltipEl.style.display = 'none';
+  };
+
+  private readonly onPointerDown = (e: PointerEvent) => {
+    this.downAt = [e.clientX, e.clientY];
+  };
+
+  private readonly onPointerUp = (e: PointerEvent) => {
+    if (!this.downAt) return;
+    const moved = Math.hypot(e.clientX - this.downAt[0], e.clientY - this.downAt[1]);
+    this.downAt = null;
+    if (moved > 5) return; // a drag, not a click
+    this.select(this.pickAt(e.clientX, e.clientY));
+  };
+
+  private hoveredNode: string | null = null;
+
+  private updateHover(): void {
+    if (!this.pointerInside || this.mode === 'ride') return;
+    const id = this.pickAt(this.lastPointer[0], this.lastPointer[1]);
+    this.loads.hoveredId = id;
+    const tip = this.tooltipEl;
+    if (!tip) return;
+    let text: string | null = null;
+    const load = id === null ? null : this.sim.getLoad(id);
+    if (load) {
+      this.hoveredNode = null;
+      if (id !== this.loads.selectedId) text = this.describe(load, this.sim);
+    } else {
+      // Equipment: only re-raycast when the pointer has moved.
+      if (this.pointerMoved) this.hoveredNode = this.pickNode();
+      if (this.hoveredNode) {
+        try {
+          text = this.describeNode(this.sim.node(this.hoveredNode), this.sim);
+        } catch {
+          text = null;
+        }
+      }
+    }
+    this.pointerMoved = false;
+    if (!text) {
+      tip.style.display = 'none';
+      return;
+    }
+    const rect = this.container.getBoundingClientRect();
+    tip.textContent = text;
+    tip.style.display = 'block';
+    tip.style.visibility = 'visible';
+    tip.style.transform = `translate(${Math.round(this.lastPointer[0] - rect.left + 14)}px, ${Math.round(this.lastPointer[1] - rect.top + 14)}px)`;
+  }
+
+  /** Id of the equipment under the pointer (the raycaster is already set by pickAt). */
+  private pickNode(): string | null {
+    const hits = this.raycaster.intersectObject(this.equipment, true);
+    for (const h of hits) {
+      for (let o: Object3D | null = h.object; o; o = o.parent) {
+        const id = o.userData.nodeId as string | undefined;
+        if (id) return id;
+      }
+    }
+    return null;
+  }
+
+  // ------------------------------------------------------------ cleanup
+
+  dispose(): void {
+    if (this.disposed) return;
+    this.disposed = true;
+    this.running = false;
+    cancelAnimationFrame(this.raf);
+    const canvas = this.renderer.domElement;
+    canvas.removeEventListener('pointermove', this.onPointerMove);
+    canvas.removeEventListener('pointerleave', this.onPointerLeave);
+    canvas.removeEventListener('pointerdown', this.onPointerDown);
+    canvas.removeEventListener('pointerup', this.onPointerUp);
+    this.resizeObserver?.disconnect();
+    this.controls.dispose();
+    this.scene.traverse((o) => {
+      const m = o as Mesh;
+      if (m.geometry) m.geometry.dispose();
+      const mat = m.material;
+      if (Array.isArray(mat)) mat.forEach((x) => x.dispose());
+      else if (mat) mat.dispose();
+    });
+    this.materials.dispose();
+    this.loads.dispose();
+    this.labelEl.remove();
+    this.tooltipEl?.remove();
+    if (this.ownsRenderer) {
+      this.renderer.dispose();
+      canvas.remove();
+    }
+  }
+}
+
+function overlay(container: HTMLElement, cls: string, theme: Theme): HTMLDivElement {
+  const el = document.createElement('div');
+  el.className = cls;
+  Object.assign(el.style, {
+    position: 'absolute',
+    left: '0',
+    top: '0',
+    display: 'none',
+    pointerEvents: 'none',
+    whiteSpace: 'pre',
+    font: '12px/1.4 system-ui, -apple-system, Segoe UI, sans-serif',
+    color: theme.labelText,
+    background: theme.labelBackground,
+    padding: '6px 9px',
+    borderRadius: '6px',
+    boxShadow: '0 2px 10px rgba(0,0,0,0.18)',
+    zIndex: '2',
+  } satisfies Partial<CSSStyleDeclaration>);
+  container.appendChild(el);
+  return el;
+}
+
+/** Default label: id, kind, destination and where the load is now. */
+export function defaultDescribe(load: Load, sim: Simulation): string {
+  const lines = [`${load.kind} #${load.id}`];
+  if (load.holder) lines.push(`at ${load.holder.id}`);
+  if (load.dest) lines.push(`to ${load.dest}`);
+  lines.push(`in system ${formatDuration(sim.time - load.createdAt)}`);
+  return lines.join('\n');
+}
+
+/** Default equipment tooltip: id, type and a live figure or two. */
+export function defaultDescribeNode(node: FlowNode, sim: Simulation): string | null {
+  const pct = (x: number) => `${Math.round(x * 100)}%`;
+  if (node instanceof Station) {
+    return `${node.id} · station\nbusy ${pct(node.utilisation())} · ${node.occupancy}/${node.capacity} here\n${node.open ? 'open' : 'closed'}`;
+  }
+  if (node instanceof StorageAisle) {
+    const lifts = node.liftStates().map((_, i) => pct(node.liftUtilisation(i)));
+    return `${node.id} · storage aisle\n${node.stored} / ${node.slotCount} slots used\n${node.levels} levels · lifts busy ${lifts.join(' / ')}`;
+  }
+  if (node instanceof Track) {
+    return `${node.id} · conveyor ${node.length.toFixed(1)} m\n${node.loads.length} load${node.loads.length === 1 ? '' : 's'} · ${node.speed} m/s${node.blocked ? ' · blocked' : ''}${node.running ? '' : ' · stopped'}`;
+  }
+  void sim;
+  return node.id;
+}
+
+export function formatDuration(s: number): string {
+  if (s < 60) return `${s.toFixed(0)} s`;
+  const m = Math.floor(s / 60);
+  if (m < 60) return `${m} min ${Math.floor(s % 60)} s`;
+  return `${Math.floor(m / 60)} h ${m % 60} min`;
+}

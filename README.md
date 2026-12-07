@@ -4,7 +4,7 @@
 
 openflow3d simulates conveyors, automated storage aisles, shuttles, lifts, workstations and the loads moving between them. It's built for digital twins, sales demos, training tools and sizing studies that run in a web page.
 
-> **Status: v0.1, core engine.** The simulation engine is usable and tested. The three.js renderer (v0.2) and the React wrapper (v0.3) come next. See the [roadmap](ROADMAP.md).
+> **Status: v0.2.** The simulation engine and the three.js renderer are usable and tested. The React wrapper (v0.3) comes next. See the [roadmap](ROADMAP.md).
 
 ## Why
 
@@ -45,6 +45,27 @@ sim.forEachLoad((load, pose) => {
 });
 ```
 
+## See it in 3D
+
+```ts
+import { FlowView } from 'openflow3d/three'; // three.js is a peer dependency
+
+const view = new FlowView({ container: document.getElementById('app')!, source: sim, speed: 10 });
+view.on('select', (load) => console.log('selected', load?.id));
+view.setView('plan'); // 'orbit' | 'plan' | 'ride'
+view.speed = 100;     // simulated seconds per real second
+```
+
+The renderer draws conveyors, racks, shuttles, lifts and stations from the simulation itself, with no separate layout file. Every load is one instance of a single instanced mesh, so 5,000 moving loads still render at full frame rate. You can:
+
+- click a load to select it, and the camera follows it;
+- hover over a load or a piece of equipment for a tooltip;
+- switch views with `setView`, using `ride` to travel along with the selected load.
+
+Pass a `Timeline` as the `source` to make `seek(t)` work in both directions. `renderAt(t)` draws an exact frame for video capture.
+
+**Demos:** `npm run demo` writes a single-file goods-to-person demo to `site/index.html`, plus `site/stress.html` with 5,000 moving loads. The demo accepts `?levels=20&bays=150&stations=5` in its URL.
+
 `examples/headless.mjs` runs a fuller system: a storage aisle feeding two pick stations, with returning totes. Run it with `npm run build && node examples/headless.mjs`.
 
 ## Concepts
@@ -60,6 +81,7 @@ sim.forEachLoad((load, pose) => {
 | `StorageAisle` | A rack on both sides of an aisle, with one shuttle per level, one or two lifts, in-rack buffers, and infeed and outfeed queues. Moves use acceleration-aware travel times. Call `retrieve(load)` or `retrieveWhere(fn)` to request loads out. |
 | `Timeline` | Seekable playback: `seek(t)` steps forward, or rebuilds from the seed to go backward. Gives the same state for the same `t`, which frame-by-frame video rendering needs. |
 | `Metrics` | Counters, rolling rates per hour, running statistics and utilisation. |
+| `FlowView` (`openflow3d/three`) | Real-time 3D view: play, pause, speed, seek, selection, follow camera, plan/orbit/ride views, tooltips. Custom equipment visuals plug in through `renderers`. |
 
 **Coordinates:** y is up, units are metres, and `yaw` is in radians from +x toward +z.
 

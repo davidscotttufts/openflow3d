@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>openflow3d demo: goods-to-person</title>
+<style>
+  :root { color-scheme: light; --ink: #11161c; --muted: #5b6673; --panel: rgba(255,255,255,0.92); --line: #d6dbe1; --accent: #2f6fd6; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; font: 13px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); }
+  #view { position: fixed; inset: 0; }
+  .panel { position: fixed; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; box-shadow: 0 4px 18px rgba(0,0,0,0.08); z-index: 3; }
+  #bar { top: 12px; left: 12px; display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+  #bar .group { display: flex; gap: 4px; align-items: center; }
+  #bar .label { color: var(--muted); margin-right: 4px; }
+  button { font: inherit; border: 1px solid var(--line); background: #fff; color: var(--ink); border-radius: 6px; padding: 4px 10px; cursor: pointer; }
+  button:hover { border-color: #aab3bd; }
+  button.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+  #play { min-width: 64px; font-weight: 600; }
+  #clock { font: 600 15px ui-monospace, SFMono-Regular, Menlo, monospace; min-width: 9ch; }
+  #kpis { top: 70px; left: 12px; display: grid; gap: 4px; min-width: 200px; }
+  #kpis div { display: flex; justify-content: space-between; gap: 16px; }
+  #kpis span { color: var(--muted); }
+  #info { top: 70px; right: 12px; width: 280px; }
+  #info h3 { margin: 0 0 4px; font-size: 14px; }
+  #info small { color: var(--muted); font-weight: 400; }
+  #info p { margin: 0 0 6px; }
+  #info ol { margin: 0; padding-left: 0; list-style: none; color: var(--muted); }
+  #info time { font-family: ui-monospace, Menlo, monospace; color: var(--ink); margin-right: 6px; }
+  #help { bottom: 12px; left: 12px; color: var(--muted); padding: 6px 10px; }
+</style>
+</head>
+<body>
+<div id="view"></div>
+<div id="bar" class="panel">
+  <div class="group"><button id="play">Pause</button><span id="clock">00:00:00</span></div>
+  <div class="group"><span class="label">Speed</span>
+    <button data-speed="1">1×</button><button data-speed="10">10×</button><button data-speed="50">50×</button><button data-speed="200">200×</button>
+  </div>
+  <div class="group"><span class="label">View</span>
+    <button data-view="orbit">3D</button><button data-view="plan">Plan</button><button data-view="ride">Ride</button>
+  </div>
+  <div class="group"><button id="follow-random">Follow a tote</button><button id="restart">Restart</button></div>
+</div>
+<div id="kpis" class="panel"></div>
+<div id="info" class="panel" hidden></div>
+<div id="help" class="panel">Click a tote to follow it · drag to orbit · scroll to zoom · Space play/pause · 1–4 speed · F follow · Esc clear</div>
+<script type="module">/*__DEMO__*/</script>
+</body>
+</html>

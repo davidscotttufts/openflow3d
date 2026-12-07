@@ -42,16 +42,18 @@ openflow3d is an open-source library for **deterministic, interactive 3D materia
 
 *Why: make the engine visible and explorable.*
 
-- [ ] Build a scene from a layout: floor, grid and lighting
-- [ ] Procedural meshes for conveyors (frames and rollers), racks, shuttles, lifts and stations
-- [ ] Loads drawn as instanced meshes with per-load colour
-- [ ] Click any load to select it (instance → load id)
-- [ ] Highlight the selected load and follow it with the camera
-- [ ] Camera views: top-down plan, free orbit, and riding a piece of equipment
-- [ ] Speed control from pause to 100×, with sub-stepping so fast mode stays smooth
-- [ ] Labels and tooltips for equipment and loads
-- [ ] Performance budget: 5,000 moving loads at 60 fps on a typical laptop
-- [ ] Clean disposal of GPU resources when a view is removed
+**Done in 0.2.0.** Import from `openflow3d/three`.
+
+- [x] Build a scene from a layout: floor, grid and lighting
+- [x] Procedural meshes for conveyors (belt, side frames and legs), racks, shuttles, lifts, buffers and stations
+- [x] Loads drawn as instanced meshes with per-load colour
+- [x] Click any load to select it (instance → load id)
+- [x] Highlight the selected load and follow it with the camera
+- [x] Camera views: top-down plan, free orbit, and riding along with the selected load
+- [x] Speed control from pause to 200× and beyond, with sub-stepping and a per-frame step cap so fast mode stays smooth
+- [x] Labels and tooltips for equipment and loads
+- [x] Performance budget: 5,000 moving loads at 60 fps on a typical laptop (measured: 5,000 moving loads at 120 fps, the display's refresh rate, at 100× on an Apple-silicon laptop; `site/stress.html`)
+- [x] Clean disposal of GPU resources when a view is removed
 
 ## v0.3: React wrapper and UI kit
 

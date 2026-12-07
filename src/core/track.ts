@@ -23,6 +23,8 @@ export interface TrackOptions {
   spacing?: number;
   /** Behaviour when the preferred exit is full. Default "wait". */
   policy?: BlockedPolicy;
+  /** Conveyor width in metres, for display. Default 0.56. */
+  width?: number;
   /** Optional custom routing for this track's exits. */
   router?: Router;
 }
@@ -41,6 +43,8 @@ export class Track implements FlowNode {
   spacing: number;
   policy: BlockedPolicy;
   router: Router | undefined;
+  /** Conveyor width in metres, for display. */
+  width: number;
   /** Loads on the track, front (furthest along) first. */
   readonly loads: Load[] = [];
   /** Downstream nodes, in priority order. The first exit is the default route. */
@@ -59,6 +63,7 @@ export class Track implements FlowNode {
     this.speed = opts.speed ?? 0.8;
     this.spacing = opts.spacing ?? 0.05;
     this.policy = opts.policy ?? 'wait';
+    this.width = opts.width ?? 0.56;
     this.router = opts.router;
     sim.add(this);
   }

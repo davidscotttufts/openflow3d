@@ -23,3 +23,4 @@ jobs:
       - run: npm ci
       - run: npm run check
       - run: node examples/headless.mjs
+      - run: npm run demo
