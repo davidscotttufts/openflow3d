@@ -1,4 +1,5 @@
 import { EventQueue, type ScheduledEvent } from './events.js';
+import type { HistoryEntry } from './load.js';
 import { Load, type FlowNode, type LoadInit } from './load.js';
 import { type Pose, pose } from './math.js';
 import { Metrics } from './metrics.js';
@@ -8,8 +9,24 @@ import { Track, type TrackOptions } from './track.js';
 export interface SimulationOptions {
   /** Seed for the random number generator. Default 1. */
   seed?: number;
+  /** Keep every load's history in `sim.historyLog`, even after loads leave. Default false. */
+  recordHistory?: boolean;
   /** Fixed simulation step in seconds. Default 0.02 (50 steps per simulated second). */
   dt?: number;
+}
+
+/** Events the simulation announces to listeners. */
+export interface SimEvents {
+  /** A failure target went down or came back. */
+  availability: { target: string; down: boolean };
+  /** A station finished processing a load (before it is released). */
+  processed: { station: string; load: Load };
+}
+
+/** One row of the global history log. */
+export interface HistoryRow extends HistoryEntry {
+  load: number;
+  kind: string;
 }
 
 /** Equipment that needs to act every step (release finished loads, poll queues). */
@@ -42,12 +59,35 @@ export class Simulation {
   private nextLoadId = 1;
   private routeCache = new Map<string, Map<FlowNode, number>>();
   private readonly scratch: Pose = pose();
+  private readonly listeners = new Map<keyof SimEvents, ((e: never) => void)[]>();
+  /** Every history entry of every load, when `recordHistory` is on. */
+  readonly historyLog: HistoryRow[] = [];
+  readonly recordHistory: boolean;
 
   constructor(opts: SimulationOptions = {}) {
     this.dt = opts.dt ?? 0.02;
     if (!(this.dt > 0)) throw new Error('dt must be positive');
     this.seed = opts.seed ?? 1;
     this.rng = new Rng(this.seed);
+    this.recordHistory = opts.recordHistory ?? false;
+  }
+
+  /** Listen for a simulation event. Returns a function that stops listening. */
+  on<K extends keyof SimEvents>(event: K, fn: (e: SimEvents[K]) => void): () => void {
+    let list = this.listeners.get(event);
+    if (!list) {
+      list = [];
+      this.listeners.set(event, list);
+    }
+    list.push(fn as (e: never) => void);
+    return () => {
+      const i = list.indexOf(fn as (e: never) => void);
+      if (i >= 0) list.splice(i, 1);
+    };
+  }
+
+  emit<K extends keyof SimEvents>(event: K, e: SimEvents[K]): void {
+    for (const fn of this.listeners.get(event) ?? []) (fn as (x: SimEvents[K]) => void)(e);
   }
 
   // ---------------------------------------------------------------- registry
@@ -98,6 +138,10 @@ export class Simulation {
   createLoad(init: LoadInit = {}, createdBy = 'sim'): Load {
     const load = new Load(this.nextLoadId++, this.time, init);
     this.loadMap.set(load.id, load);
+    if (this.recordHistory) {
+      const log = this.historyLog;
+      load.onLog = (e) => log.push({ load: load.id, kind: load.kind, ...e });
+    }
     load.log(this.time, createdBy, 'created');
     return load;
   }
@@ -219,6 +263,7 @@ export class Simulation {
         const n = queue[i] as FlowNode;
         const d = dist.get(n) as number;
         for (const prev of into.get(n) ?? []) {
+          if (prev.down) continue;
           if (!dist.has(prev)) {
             dist.set(prev, d + 1);
             queue.push(prev);
@@ -235,12 +280,18 @@ export class Simulation {
     const exits = track.exits;
     if (exits.length === 0) return null;
     if (track.router) return track.router(load, track, this);
-    if (exits.length === 1 || !load.dest) return exits[0] as FlowNode;
+    if (exits.length === 1) return exits[0] as FlowNode;
+    if (!load.dest) {
+      // No destination: the first exit that is up.
+      for (const e of exits) if (!e.down) return e;
+      return exits[0] as FlowNode;
+    }
 
     const dist = this.distancesTo(load.dest);
     let best: FlowNode | null = null;
     let bestD = Infinity;
     for (const e of exits) {
+      if (e.down) continue;
       const d = dist.get(e);
       if (d !== undefined && d < bestD) {
         best = e;
@@ -249,7 +300,8 @@ export class Simulation {
     }
     if (!best) {
       this.metrics.inc('route.unreachable');
-      return exits[0] as FlowNode;
+      for (const e of exits) if (!e.down) return e;
+      return null;
     }
     if (track.policy === 'wait' || best.canAccept(load)) return best;
 
@@ -257,7 +309,7 @@ export class Simulation {
     let alt: FlowNode | null = null;
     let altD = Infinity;
     for (const e of exits) {
-      if (e === best) continue;
+      if (e === best || e.down) continue;
       const d = dist.get(e);
       if (d !== undefined && d < altD && e.canAccept(load)) {
         alt = e;

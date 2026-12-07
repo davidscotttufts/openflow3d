@@ -94,6 +94,45 @@ If your app already uses react-three-fiber, drop `<FlowScene source={sim} />` fr
 
 `examples/headless.mjs` runs a fuller system: a storage aisle feeding two pick stations, with returning totes. Run it with `npm run build && node examples/headless.mjs`.
 
+## Scenarios and what-ifs
+
+A scenario is a JSON file: the layout (conveyors, stations, storage aisles, sources, sinks), the demand, planned or random failures, and the KPIs to report. `schema/scenario-v1.json` gives editors completion and checks; `validateScenario` reports every problem with the path to it:
+
+```text
+nodes[3].exits[1]: unknown node "mian2" (did you mean "main2"?)
+failures[0].target: "aisle" has levels 0–7
+```
+
+```ts
+import { runScenario, compareScenarios } from 'openflow3d';
+
+const { sim, built } = runScenario(json, { duration: 3600 });
+for (const k of built.kpis) console.log(k.name, k.value(sim));
+
+// Same seed and duration for every variant, so differences come from the design.
+console.log(compareScenarios([{ name: 'A', scenario: a }, { name: 'B', scenario: b }]).table());
+```
+
+From the command line (after `npm run build`):
+
+```sh
+npx openflow3d validate examples/scenarios/*.json
+npx openflow3d run examples/scenarios/goods-to-person.json --csv kpis.csv --history loads.csv
+npx openflow3d compare examples/scenarios/goods-to-person.json examples/scenarios/goods-to-person-5-stations.json
+```
+
+The building blocks are also usable from code:
+
+| Piece | What it does |
+|---|---|
+| `Dist` | A number or a distribution: `{ uniform }`, `{ exp }`, `{ normal }`, `{ triangular }`, `{ lognormal }`, `{ choice }`. |
+| `RateProfile` | Arrivals per hour over the day (points joined by straight lines), sampled as a Poisson process. |
+| `OrderStream` | Orders over time, with lines per order and a Zipf SKU mix. |
+| `PickRelease` | Goods-to-person release: sends a tote with the line's SKU to the open station with the least work, up to a WIP cap. Redirects work when a station or shuttle level fails. |
+| `failures(sim)` | `schedule(target, at, duration)`, `random(target, { mtbf, mttr })` or `set(target, down)` for any node, `"aisle/shuttle/3"` or `"aisle/lift/0"`. Routing avoids failed conveyors; a surviving lift serves both directions. |
+| `monitor(sim)` | Moving-average congestion (conveyors) and utilisation (stations, shuttles, lifts) for heat maps. `view.setHeat('congestion' \| 'utilisation' \| null)` draws them. |
+| `KpiRecorder`, `toCSV`, `historyCSV`, `summary` | KPI time series and load histories as CSV or JSON (`recordHistory: true` keeps every load event). |
+
 ## Concepts
 
 | Piece | What it does |
@@ -107,7 +146,7 @@ If your app already uses react-three-fiber, drop `<FlowScene source={sim} />` fr
 | `StorageAisle` | A rack on both sides of an aisle, with one shuttle per level, one or two lifts, in-rack buffers, and infeed and outfeed queues. Moves use acceleration-aware travel times. Call `retrieve(load)` or `retrieveWhere(fn)` to request loads out. |
 | `Timeline` | Seekable playback: `seek(t)` steps forward, or rebuilds from the seed to go backward. Gives the same state for the same `t`, which frame-by-frame video rendering needs. |
 | `Metrics` | Counters, rolling rates per hour, running statistics and utilisation. |
-| `FlowView` (`openflow3d/three`) | Real-time 3D view: play, pause, speed, seek, selection, follow camera, plan/orbit/ride views, tooltips. Custom equipment visuals plug in through `renderers`. |
+| `FlowView` (`openflow3d/three`) | Real-time 3D view: play, pause, speed, seek, selection, follow camera, plan/orbit/ride views, tooltips, heat maps. Custom equipment visuals plug in through `renderers`. |
 
 **Coordinates:** y is up, units are metres, and `yaw` is in radians from +x toward +z.
 
@@ -117,7 +156,9 @@ If your app already uses react-three-fiber, drop `<FlowScene source={sim} />` fr
 
 ```sh
 npm install
-npm run check   # typecheck + tests + build
+npm run check      # typecheck + tests + build
+npm run demo       # browser demos into site/
+npm run scenarios  # regenerate examples/scenarios/*.json and schema/
 ```
 
 ## Licence

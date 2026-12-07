@@ -33,7 +33,9 @@ import { pose as newPose } from '../core/math.js';
 import { Simulation } from '../core/simulation.js';
 import { Timeline } from '../core/timeline.js';
 import { type BuildContext, type EquipmentRenderer, type EquipmentVisual, defaultRenderers, materialCache } from './equipment.js';
+import { HeatLayer, heatGradientCSS } from './heat.js';
 import { LoadLayer } from './loads.js';
+import type { HeatKind } from '../core/monitor.js';
 import { type Theme, defaultTheme } from './theme.js';
 
 export type ViewMode = 'orbit' | 'plan' | 'ride';
@@ -41,6 +43,8 @@ export type ViewMode = 'orbit' | 'plan' | 'ride';
 export interface FlowViewOptions {
   /** Element the canvas is added to. It should have a size; the view follows it. */
   container: HTMLElement;
+  /** Start with a heat map shown: 'congestion' (conveyors) or 'utilisation' (stations, shuttles, lifts). */
+  heat?: HeatKind | null;
   /** What to show: a simulation, or a seekable timeline. */
   source: Simulation | Timeline<unknown>;
   theme?: Partial<Theme>;
@@ -110,6 +114,8 @@ export class FlowView {
   private bounds = new Box3();
   private listeners: { select: Listener<Load | null>[]; frame: Listener<FlowView>[] } = { select: [], frame: [] };
   private readonly scratchPose = newPose();
+  private readonly heatLayer: HeatLayer;
+  private readonly legendEl: HTMLDivElement;
   private disposed = false;
 
   constructor(opts: FlowViewOptions) {
@@ -217,6 +223,12 @@ export class FlowView {
     this.marker.renderOrder = 10;
     this.scene.add(this.marker);
 
+    // Heat map overlay and its legend
+    this.heatLayer = new HeatLayer(this.sim.nodes);
+    this.scene.add(this.heatLayer.group);
+    this.legendEl = overlay(this.container, 'of3d-heat-legend', this.theme);
+    Object.assign(this.legendEl.style, { left: '12px', bottom: '12px', top: 'auto', pointerEvents: 'none', minWidth: '180px' });
+
     // Overlay
     this.labelEl = overlay(this.container, 'of3d-label', this.theme);
     this.labelEl.style.borderLeft = `3px solid #${this.theme.highlight.toString(16).padStart(6, '0')}`;
@@ -231,6 +243,7 @@ export class FlowView {
     this.resizeObserver?.observe(this.container);
     this.resize();
     this.frameAll();
+    this.setHeat(opts.heat ?? null);
     this.syncFrame();
     if (opts.autoplay ?? true) this.play();
     else this.render();
@@ -468,6 +481,7 @@ export class FlowView {
       this.scene.add(this.loads.mesh);
       old.dispose();
     }
+    this.heatLayer.update(sim);
     this.updateHover();
     this.updateSelection();
     this.emit('frame', this);
@@ -621,6 +635,49 @@ export class FlowView {
     return null;
   }
 
+  // ------------------------------------------------------------ heat map
+
+  /** The heat map shown, or null. */
+  get heat(): HeatKind | null {
+    return this.heatLayer.kind;
+  }
+
+  /**
+   * Show a heat map over the equipment: 'congestion' colours each conveyor by
+   * how full it is; 'utilisation' colours stations, shuttle levels and lifts by
+   * how busy they are (both as moving averages). Null hides it.
+   */
+  setHeat(kind: HeatKind | null): void {
+    this.heatLayer.show(kind);
+    if (kind) {
+      const title = kind === 'congestion' ? 'Conveyor congestion' : 'Equipment utilisation';
+      const lo = kind === 'congestion' ? 'empty' : 'idle';
+      const hi = kind === 'congestion' ? 'full' : 'busy';
+      this.legendEl.innerHTML = '';
+      const h = document.createElement('div');
+      h.textContent = title;
+      h.style.fontWeight = '600';
+      h.style.marginBottom = '4px';
+      const bar = document.createElement('div');
+      Object.assign(bar.style, { height: '8px', borderRadius: '4px', background: heatGradientCSS() });
+      const ends = document.createElement('div');
+      Object.assign(ends.style, { display: 'flex', justifyContent: 'space-between', marginTop: '3px', opacity: '0.8' });
+      const a = document.createElement('span');
+      a.textContent = `0% ${lo}`;
+      const b = document.createElement('span');
+      b.textContent = `100% ${hi}`;
+      ends.append(a, b);
+      const down = document.createElement('div');
+      Object.assign(down.style, { marginTop: '3px', opacity: '0.8' });
+      down.innerHTML = '<span style="display:inline-block;width:10px;height:8px;border-radius:2px;background:#5b6170;margin-right:5px"></span>down';
+      this.legendEl.append(h, bar, ends, down);
+      this.legendEl.style.display = 'block';
+      this.heatLayer.update(this.sim);
+    } else this.legendEl.style.display = 'none';
+    this.notify();
+    if (!this.running) this.render();
+  }
+
   // ------------------------------------------------------------ cleanup
 
   dispose(): void {
@@ -644,7 +701,9 @@ export class FlowView {
     });
     this.materials.dispose();
     this.loads.dispose();
+    this.heatLayer.dispose();
     this.labelEl.remove();
+    this.legendEl.remove();
     this.tooltipEl?.remove();
     if (this.ownsRenderer) {
       this.renderer.dispose();

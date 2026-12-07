@@ -1,0 +1,516 @@
+{
+  "$schema": "../../schema/scenario-v1.json",
+  "version": 1,
+  "name": "Goods-to-person, 3 stations",
+  "seed": 7,
+  "duration": 3600,
+  "nodes": [
+    {
+      "type": "aisle",
+      "id": "aisle",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "levels": 8,
+      "bays": 24,
+      "lifts": 2,
+      "lift": {
+        "speed": 5,
+        "accel": 4,
+        "handlingTime": 0.8
+      },
+      "output": "out",
+      "fill": {
+        "share": 0.85,
+        "skus": 300,
+        "load": {
+          "kind": "tote",
+          "length": 0.6,
+          "width": 0.4,
+          "height": 0.32
+        }
+      }
+    },
+    {
+      "type": "track",
+      "id": "out",
+      "speed": 1.2,
+      "path": {
+        "start": [
+          -2.6,
+          0.8,
+          0.4
+        ],
+        "heading": 180,
+        "segments": [
+          {
+            "straight": 1.4
+          },
+          {
+            "arc": [
+              1,
+              -90
+            ]
+          },
+          {
+            "straight": 1.1
+          }
+        ]
+      },
+      "exits": [
+        "spur1",
+        "main2"
+      ]
+    },
+    {
+      "type": "track",
+      "id": "main2",
+      "speed": 1.2,
+      "path": {
+        "start": [
+          -5,
+          0.8,
+          2.5
+        ],
+        "heading": 90,
+        "segments": [
+          {
+            "straight": 3
+          }
+        ]
+      },
+      "exits": [
+        "spur2",
+        "main3"
+      ]
+    },
+    {
+      "type": "track",
+      "id": "main3",
+      "speed": 1.2,
+      "path": {
+        "start": [
+          -5,
+          0.8,
+          5.5
+        ],
+        "heading": 90,
+        "segments": [
+          {
+            "straight": 3
+          }
+        ]
+      },
+      "exits": [
+        "spur3",
+        "tail"
+      ]
+    },
+    {
+      "type": "track",
+      "id": "tail",
+      "speed": 1.2,
+      "path": {
+        "start": [
+          -5,
+          0.8,
+          8.5
+        ],
+        "heading": 90,
+        "segments": [
+          {
+            "straight": 1.5
+          },
+          {
+            "arc": [
+              1.5,
+              180
+            ]
+          }
+        ]
+      },
+      "exits": [
+        "ret0"
+      ]
+    },
+    {
+      "type": "track",
+      "id": "ret0",
+      "speed": 1.2,
+      "path": {
+        "start": [
+          -8,
+          0.8,
+          10
+        ],
+        "heading": 270,
+        "segments": [
+          {
+            "straight": 1.5
+          }
+        ]
+      },
+      "exits": [
+        "ret1"
+      ]
+    },
+    {
+      "type": "track",
+      "id": "ret1",
+      "speed": 1.2,
+      "path": {
+        "start": [
+          -8,
+          0.8,
+          8.5
+        ],
+        "heading": 270,
+        "segments": [
+          {
+            "straight": 3
+          }
+        ]
+      },
+      "exits": [
+        "ret2"
+      ]
+    },
+    {
+      "type": "track",
+      "id": "ret2",
+      "speed": 1.2,
+      "path": {
+        "start": [
+          -8,
+          0.8,
+          5.5
+        ],
+        "heading": 270,
+        "segments": [
+          {
+            "straight": 3
+          }
+        ]
+      },
+      "exits": [
+        "home"
+      ]
+    },
+    {
+      "type": "track",
+      "id": "home",
+      "speed": 1.2,
+      "path": {
+        "start": [
+          -8,
+          0.8,
+          2.5
+        ],
+        "heading": 270,
+        "segments": [
+          {
+            "straight": 1.9
+          },
+          {
+            "arc": [
+              1,
+              90
+            ]
+          },
+          {
+            "straight": 4.4
+          }
+        ]
+      },
+      "exits": [
+        "aisle"
+      ]
+    },
+    {
+      "type": "track",
+      "id": "spur1",
+      "speed": 1.2,
+      "path": {
+        "start": [
+          -5,
+          0.8,
+          2.5
+        ],
+        "heading": 90,
+        "segments": [
+          {
+            "arc": [
+              1,
+              90
+            ]
+          },
+          {
+            "straight": 0.5
+          }
+        ]
+      },
+      "exits": [
+        "pick1"
+      ]
+    },
+    {
+      "type": "station",
+      "id": "pick1",
+      "position": [
+        -6.5,
+        0.8,
+        3.5
+      ],
+      "yaw": 90,
+      "processTime": {
+        "uniform": [
+          6,
+          10
+        ]
+      },
+      "output": "exit1"
+    },
+    {
+      "type": "track",
+      "id": "exit1",
+      "speed": 1.2,
+      "path": {
+        "start": [
+          -6.5,
+          0.8,
+          3.5
+        ],
+        "heading": 180,
+        "segments": [
+          {
+            "straight": 0.5
+          },
+          {
+            "arc": [
+              1,
+              90
+            ]
+          }
+        ]
+      },
+      "exits": [
+        "home"
+      ]
+    },
+    {
+      "type": "track",
+      "id": "spur2",
+      "speed": 1.2,
+      "path": {
+        "start": [
+          -5,
+          0.8,
+          5.5
+        ],
+        "heading": 90,
+        "segments": [
+          {
+            "arc": [
+              1,
+              90
+            ]
+          },
+          {
+            "straight": 0.5
+          }
+        ]
+      },
+      "exits": [
+        "pick2"
+      ]
+    },
+    {
+      "type": "station",
+      "id": "pick2",
+      "position": [
+        -6.5,
+        0.8,
+        6.5
+      ],
+      "yaw": 90,
+      "processTime": {
+        "uniform": [
+          6,
+          10
+        ]
+      },
+      "output": "exit2"
+    },
+    {
+      "type": "track",
+      "id": "exit2",
+      "speed": 1.2,
+      "path": {
+        "start": [
+          -6.5,
+          0.8,
+          6.5
+        ],
+        "heading": 180,
+        "segments": [
+          {
+            "straight": 0.5
+          },
+          {
+            "arc": [
+              1,
+              90
+            ]
+          }
+        ]
+      },
+      "exits": [
+        "ret2"
+      ]
+    },
+    {
+      "type": "track",
+      "id": "spur3",
+      "speed": 1.2,
+      "path": {
+        "start": [
+          -5,
+          0.8,
+          8.5
+        ],
+        "heading": 90,
+        "segments": [
+          {
+            "arc": [
+              1,
+              90
+            ]
+          },
+          {
+            "straight": 0.5
+          }
+        ]
+      },
+      "exits": [
+        "pick3"
+      ]
+    },
+    {
+      "type": "station",
+      "id": "pick3",
+      "position": [
+        -6.5,
+        0.8,
+        9.5
+      ],
+      "yaw": 90,
+      "processTime": {
+        "uniform": [
+          6,
+          10
+        ]
+      },
+      "output": "exit3"
+    },
+    {
+      "type": "track",
+      "id": "exit3",
+      "speed": 1.2,
+      "path": {
+        "start": [
+          -6.5,
+          0.8,
+          9.5
+        ],
+        "heading": 180,
+        "segments": [
+          {
+            "straight": 0.5
+          },
+          {
+            "arc": [
+              1,
+              90
+            ]
+          }
+        ]
+      },
+      "exits": [
+        "ret1"
+      ]
+    }
+  ],
+  "demand": [
+    {
+      "type": "orders",
+      "rate": 700,
+      "lines": {
+        "choice": [
+          [
+            1,
+            5
+          ],
+          [
+            2,
+            3
+          ],
+          [
+            3,
+            2
+          ]
+        ]
+      },
+      "skus": {
+        "count": 300,
+        "zipf": 0.8
+      },
+      "release": {
+        "from": [
+          "aisle"
+        ],
+        "to": [
+          "pick1",
+          "pick2",
+          "pick3"
+        ],
+        "wip": 4
+      }
+    }
+  ],
+  "kpis": [
+    {
+      "name": "Lines picked / h",
+      "rate": "release.lines"
+    },
+    {
+      "name": "Orders completed",
+      "count": "orders.completed"
+    },
+    {
+      "name": "Order cycle time (s)",
+      "mean": "orders.cycleTime"
+    },
+    {
+      "name": "pick1 busy",
+      "utilisation": "pick1"
+    },
+    {
+      "name": "pick2 busy",
+      "utilisation": "pick2"
+    },
+    {
+      "name": "pick3 busy",
+      "utilisation": "pick3"
+    },
+    {
+      "name": "Lift in busy",
+      "utilisation": "aisle/lift/0"
+    },
+    {
+      "name": "Lift out busy",
+      "utilisation": "aisle/lift/1"
+    }
+  ]
+}

@@ -41,6 +41,8 @@ export interface FlowNode {
   accept(load: Load): void;
   /** Write the world pose of a load this node holds into `out`. */
   poseOf(load: Load, out: Pose): Pose;
+  /** True while the node is failed; routing avoids it. */
+  down?: boolean;
 }
 
 export class Load {
@@ -60,6 +62,8 @@ export class Load {
   /** Step counter of the last time this load moved, to avoid double moves in one step. */
   movedStep = -1;
   readonly history: HistoryEntry[] = [];
+  /** Called for every history entry (set by the simulation when it records history). */
+  onLog: ((e: HistoryEntry) => void) | undefined;
 
   constructor(id: number, createdAt: number, init: LoadInit = {}) {
     this.id = id;
@@ -74,6 +78,8 @@ export class Load {
   }
 
   log(t: number, at: string, event: string): void {
-    this.history.push({ t, at, event });
+    const e = { t, at, event };
+    this.history.push(e);
+    this.onLog?.(e);
   }
 }

@@ -1,4 +1,4 @@
-import { type Load, Timeline } from '../../src/core/index.js';
+import { type HeatKind, type Load, Timeline, failures } from '../../src/core/index.js';
 import { FlowView, formatDuration } from '../../src/three/index.js';
 import { goodsToPerson } from '../scenarios/goods-to-person.js';
 
@@ -51,6 +51,18 @@ for (const b of document.querySelectorAll<HTMLButtonElement>('[data-view]')) {
     sync();
   };
 }
+for (const b of document.querySelectorAll<HTMLButtonElement>('[data-heat]')) {
+  b.onclick = () => {
+    view.setHeat((b.dataset.heat || null) as HeatKind | null);
+    sync();
+  };
+}
+$('fail').onclick = () => {
+  const f = failures(view.sim);
+  if (![...view.sim.nodes].some((n) => n.id === 'pick2')) return;
+  f.set('pick2', !f.isDown('pick2'));
+  sync();
+};
 $('follow-random').onclick = () => {
   const moving = [...view.sim.loads].filter((l) => l.dest && l.holder && !l.holder.id.startsWith('pick'));
   const pick = moving[Math.floor(Math.random() * moving.length)];
@@ -66,6 +78,11 @@ document.addEventListener('keydown', (e) => {
     playBtn.click();
   } else if (e.key === 'Escape') view.select(null);
   else if (e.key === 'f') $('follow-random').click();
+  else if (e.key === 'h') {
+    const order: (HeatKind | null)[] = [null, 'congestion', 'utilisation'];
+    view.setHeat(order[(order.indexOf(view.heat) + 1) % order.length]!);
+    sync();
+  }
   else if (['1', '2', '3', '4'].includes(e.key)) document.querySelectorAll<HTMLButtonElement>('[data-speed]')[Number(e.key) - 1]?.click();
 });
 
@@ -77,6 +94,12 @@ function sync() {
   for (const b of document.querySelectorAll<HTMLButtonElement>('[data-view]')) {
     b.classList.toggle('on', b.dataset.view === view.view);
   }
+  for (const b of document.querySelectorAll<HTMLButtonElement>('[data-heat]')) {
+    b.classList.toggle('on', (b.dataset.heat || null) === view.heat);
+  }
+  const down = [...view.sim.nodes].some((n) => n.id === 'pick2') && failures(view.sim).isDown('pick2');
+  $('fail').textContent = down ? 'Repair pick2' : 'Fail pick2';
+  $('fail').classList.toggle('on', down);
 }
 sync();
 
@@ -90,7 +113,7 @@ view.on('frame', (v) => {
   clock.textContent = `${formatClock(sim.time)}${v.lagging ? '  (max speed)' : ''}`;
   const pct = (x: number) => `${Math.round(x * 100)}%`;
   kpis.innerHTML = [
-    ['Picks / hour', sim.metrics.ratePerHour('picks', sim.time, 900).toFixed(0)],
+    ['Lines / hour', sim.metrics.ratePerHour('release.lines', sim.time, 900).toFixed(0)],
     ['Totes moving', String(v.loads.count - ctx.aisle.stored)],
     ['Stored', String(ctx.aisle.stored)],
     ...ctx.stations.map((s) => [`${s.id} busy`, pct(s.utilisation())]),

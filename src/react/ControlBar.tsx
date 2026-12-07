@@ -1,4 +1,5 @@
 import type { CSSProperties } from 'react';
+import type { HeatKind } from '../core/monitor.js';
 import type { ViewMode } from '../three/view.js';
 import { type ViewLike, formatClock, useFrameValue, useView } from './context.js';
 import { button, muted, panel } from './styles.js';
@@ -13,6 +14,8 @@ export interface ControlBarProps {
   duration?: number;
   /** Show a restart button (seeks to 0; needs a Timeline source to go backward). */
   restart?: boolean;
+  /** Show heat-map buttons (off / conveyors / equipment). Default true when the view supports them. */
+  heat?: boolean;
   className?: string;
   style?: CSSProperties;
 }
@@ -23,14 +26,20 @@ const DEFAULT_VIEWS: { mode: ViewMode; label: string }[] = [
   { mode: 'ride', label: 'Ride' },
 ];
 
+const HEATS: { kind: HeatKind | null; label: string }[] = [
+  { kind: null, label: 'Off' },
+  { kind: 'congestion', label: 'Conveyors' },
+  { kind: 'utilisation', label: 'Equipment' },
+];
+
 /** Play, pause, clock, speed, seek, restart and camera view. */
 export function ControlBar(props: ControlBarProps) {
   const view = useView(props.view);
   const state = useFrameValue(
     view,
-    (v) => ({ playing: v.playing, time: Math.floor(v.time), speed: v.speed, mode: v.view, lagging: v.lagging }),
+    (v) => ({ playing: v.playing, time: Math.floor(v.time), speed: v.speed, mode: v.view, lagging: v.lagging, heat: v.heat ?? null }),
     100,
-    (a, b) => a.playing === b.playing && a.time === b.time && a.speed === b.speed && a.mode === b.mode && a.lagging === b.lagging,
+    (a, b) => a.playing === b.playing && a.time === b.time && a.speed === b.speed && a.mode === b.mode && a.lagging === b.lagging && a.heat === b.heat,
   );
   if (!view || !state) return null;
   const speeds = props.speeds ?? [1, 10, 50, 200];
@@ -80,6 +89,16 @@ export function ControlBar(props: ControlBarProps) {
           <span style={{ ...muted, marginRight: 4 }}>View</span>
           {views.map((o) => (
             <button key={o.mode} type="button" aria-pressed={state.mode === o.mode} style={button(state.mode === o.mode)} onClick={() => view.setView(o.mode)}>
+              {o.label}
+            </button>
+          ))}
+        </div>
+      ) : null}
+      {view.setHeat && props.heat !== false ? (
+        <div role="group" aria-label="Heat map" style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
+          <span style={{ ...muted, marginRight: 4 }}>Heat</span>
+          {HEATS.map((o) => (
+            <button key={o.label} type="button" aria-pressed={state.heat === o.kind} style={button(state.heat === o.kind)} onClick={() => view.setHeat?.(o.kind)}>
               {o.label}
             </button>
           ))}

@@ -1,0 +1,339 @@
+import { type Dist, sample } from './dist.js';
+import type { Station } from './equipment/station.js';
+import type { StorageAisle } from './equipment/storage.js';
+import type { Load } from './load.js';
+import type { Rng } from './rng.js';
+import type { Simulation } from './simulation.js';
+
+// ---------------------------------------------------------------- rate profile
+
+/**
+ * An arrival rate that changes over the day: points of [hour, rate per hour],
+ * joined by straight lines and repeated every `period` hours (default 24).
+ * A single number is a constant rate.
+ */
+export class RateProfile {
+  private readonly pts: [number, number][];
+  readonly period: number;
+  readonly peak: number;
+
+  constructor(points: number | [number, number][], period = 24) {
+    this.period = period;
+    if (typeof points === 'number') this.pts = [[0, points]];
+    else {
+      if (!points.length) throw new Error('RateProfile needs at least one point');
+      this.pts = [...points].sort((a, b) => a[0] - b[0]);
+    }
+    this.peak = Math.max(...this.pts.map((p) => p[1]));
+  }
+
+  /** Arrivals per hour at simulation time `t` (seconds). */
+  rateAt(t: number): number {
+    const pts = this.pts;
+    if (pts.length === 1) return pts[0]![1];
+    const h = (((t / 3600) % this.period) + this.period) % this.period;
+    // The last point at or before h; before the first point, wrap to the previous day's last.
+    let i = pts.length - 1;
+    while (i >= 0 && pts[i]![0] > h) i--;
+    if (i < 0) i = pts.length - 1;
+    const a = pts[i]!;
+    const b = pts[(i + 1) % pts.length]!;
+    let span = b[0] - a[0];
+    let into = h - a[0];
+    if (span <= 0) span += this.period; // wraps past midnight
+    if (into < 0) into += this.period;
+    return a[1] + ((b[1] - a[1]) * into) / span;
+  }
+
+  /** Time of the next arrival after `t` (a Poisson process with this rate), or Infinity. */
+  next(t: number, rng: Rng): number {
+    if (this.peak <= 0) return Infinity;
+    const meanGap = 3600 / this.peak;
+    let x = t;
+    for (let guard = 0; guard < 100000; guard++) {
+      x += rng.exp(meanGap);
+      if (rng.next() * this.peak <= this.rateAt(x)) return x;
+    }
+    return Infinity;
+  }
+}
+
+// ---------------------------------------------------------------- SKU mix
+
+export interface SkuMix {
+  /** Number of SKUs. */
+  count: number;
+  /** Zipf exponent: 0 = all equally popular, 1 = classic long tail. Default 1. */
+  zipf?: number;
+}
+
+/** Draws SKU indexes (0-based) with a Zipf popularity curve. */
+export class SkuSampler {
+  private readonly cdf: Float64Array;
+  constructor(readonly mix: SkuMix) {
+    const n = Math.max(1, Math.floor(mix.count));
+    const s = mix.zipf ?? 1;
+    this.cdf = new Float64Array(n);
+    let total = 0;
+    for (let i = 0; i < n; i++) {
+      total += 1 / (i + 1) ** s;
+      this.cdf[i] = total;
+    }
+    for (let i = 0; i < n; i++) this.cdf[i]! /= total;
+  }
+
+  draw(rng: Rng): number {
+    const u = rng.next();
+    let lo = 0;
+    let hi = this.cdf.length - 1;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (this.cdf[mid]! < u) lo = mid + 1;
+      else hi = mid;
+    }
+    return lo;
+  }
+}
+
+/** The default SKU name for index i: SKU-0001, SKU-0002, ... */
+export const skuName = (i: number): string => `SKU-${String(i + 1).padStart(4, '0')}`;
+
+// ---------------------------------------------------------------- orders
+
+export interface OrderLine {
+  order: Order;
+  sku: string;
+  /** When the line was picked, once it has been. */
+  pickedAt?: number;
+}
+
+export interface Order {
+  id: number;
+  createdAt: number;
+  lines: OrderLine[];
+  completedAt?: number;
+}
+
+export interface OrderStreamOptions {
+  id?: string;
+  /** Orders per hour: a constant or a daily profile of [hour, orders per hour]. */
+  rate: number | [number, number][];
+  /** Lines per order. Default 1. */
+  lines?: Dist;
+  skus: SkuMix;
+  /** SKU name for an index. Default SKU-0001 style. */
+  skuName?: (i: number) => string;
+  /** Called with each new order. */
+  onOrder: (order: Order, sim: Simulation) => void;
+  /** Stop after this many orders. */
+  limit?: number;
+}
+
+/** Creates customer orders over time, each with lines drawn from a SKU mix. */
+export class OrderStream {
+  readonly id: string;
+  readonly profile: RateProfile;
+  private readonly sampler: SkuSampler;
+  private n = 0;
+
+  constructor(
+    readonly sim: Simulation,
+    private readonly opts: OrderStreamOptions,
+  ) {
+    this.id = opts.id ?? 'orders';
+    this.profile = new RateProfile(opts.rate);
+    this.sampler = new SkuSampler(opts.skus);
+    this.scheduleNext();
+  }
+
+  get count(): number {
+    return this.n;
+  }
+
+  private scheduleNext(): void {
+    if (this.n >= (this.opts.limit ?? Infinity)) return;
+    const t = this.profile.next(this.sim.time, this.sim.rng);
+    if (!Number.isFinite(t)) return;
+    this.sim.at(t, () => {
+      this.create();
+      this.scheduleNext();
+    });
+  }
+
+  private create(): void {
+    const sim = this.sim;
+    const name = this.opts.skuName ?? skuName;
+    const lineCount = Math.max(1, Math.round(sample(this.opts.lines ?? 1, sim.rng)));
+    const order: Order = { id: ++this.n, createdAt: sim.time, lines: [] };
+    for (let i = 0; i < lineCount; i++) order.lines.push({ order, sku: name(this.sampler.draw(sim.rng)) });
+    sim.metrics.mark(`${this.id}.created`, sim.time);
+    sim.metrics.inc(`${this.id}.lines`, lineCount);
+    this.opts.onOrder(order, sim);
+  }
+}
+
+// ---------------------------------------------------------------- pick release
+
+export interface PickReleaseOptions {
+  id?: string;
+  /** Where totes are stored. */
+  storage: StorageAisle[];
+  /** Pick stations to send totes to. */
+  stations: Station[];
+  /** Totes sent to a station and not yet picked (on the way or there), at most. Default 3. */
+  wip?: number;
+  /** SKU of a tote. Default `load.data.sku`. */
+  skuOf?: (load: Load) => string | undefined;
+  /** How many lines from the front of the backlog to consider each time (avoids head-of-line blocking). Default 20. */
+  lookahead?: number;
+  /** Seconds between release passes. Default 1. */
+  every?: number;
+}
+
+/**
+ * Turns order lines into tote retrievals for goods-to-person picking: each
+ * line asks for a tote with its SKU, which is sent to the open station with the
+ * fewest totes assigned. Picked totes go back to storage (their destination is
+ * cleared). Work is redirected when a station or a shuttle level fails.
+ *
+ * Metrics: `<id>.lines` (picked), `orders.completed`, stat `orders.cycleTime`.
+ */
+export class PickRelease {
+  readonly id: string;
+  readonly backlog: OrderLine[] = [];
+  private readonly wip = new Map<string, number>();
+  private readonly lineOf = new Map<Load, OrderLine>();
+  private readonly stationOf = new Map<Load, Station>();
+  private readonly aisleOf = new Map<Load, StorageAisle>();
+  private readonly cap: number;
+  private readonly skuOf: (l: Load) => string | undefined;
+
+  constructor(
+    readonly sim: Simulation,
+    private readonly opts: PickReleaseOptions,
+  ) {
+    this.id = opts.id ?? 'release';
+    this.cap = opts.wip ?? 3;
+    this.skuOf = opts.skuOf ?? ((l) => l.data.sku as string | undefined);
+    for (const st of opts.stations) this.wip.set(st.id, 0);
+    sim.on('processed', ({ station, load }) => this.onProcessed(station, load));
+    sim.on('availability', ({ target, down }) => {
+      if (down) this.onFailure(target);
+      this.pass();
+    });
+    const tick = () => {
+      this.pass();
+      sim.schedule(opts.every ?? 1, tick);
+    };
+    sim.schedule(0, tick);
+  }
+
+  /** Add an order's lines to the backlog. */
+  add(order: Order): void {
+    for (const line of order.lines) this.backlog.push(line);
+    this.pass();
+  }
+
+  /** Totes assigned to a station and not yet picked. */
+  assigned(stationId: string): number {
+    return this.wip.get(stationId) ?? 0;
+  }
+
+  private openStations(): Station[] {
+    return this.opts.stations.filter((s) => !s.down && s.open);
+  }
+
+  /** Release as many lines as station capacity allows. */
+  pass(): void {
+    const stations = this.openStations();
+    if (!stations.length || !this.backlog.length) return;
+    const look = this.opts.lookahead ?? 20;
+    for (let i = 0; i < Math.min(look, this.backlog.length); ) {
+      // The open station with the fewest assigned totes.
+      let st: Station | null = null;
+      let least = Infinity;
+      for (const s of stations) {
+        const w = this.wip.get(s.id) ?? 0;
+        if (w < this.cap && w < least) {
+          least = w;
+          st = s;
+        }
+      }
+      if (!st) return;
+      const line = this.backlog[i]!;
+      if (this.request(line, st)) this.backlog.splice(i, 1);
+      else i++;
+    }
+  }
+
+  private request(line: OrderLine, st: Station): boolean {
+    // The aisle with the shortest retrieval queue that has the SKU.
+    const aisles = [...this.opts.storage].filter((a) => !a.down).sort((a, b) => a.pendingRetrievals().length - b.pendingRetrievals().length);
+    for (const a of aisles) {
+      const tote = a.retrieveWhere((l) => this.skuOf(l) === line.sku, st.id);
+      if (tote) {
+        this.lineOf.set(tote, line);
+        this.stationOf.set(tote, st);
+        this.aisleOf.set(tote, a);
+        this.wip.set(st.id, (this.wip.get(st.id) ?? 0) + 1);
+        return true;
+      }
+    }
+    return false;
+  }
+
+  private release(tote: Load): void {
+    const st = this.stationOf.get(tote);
+    if (st) this.wip.set(st.id, Math.max(0, (this.wip.get(st.id) ?? 0) - 1));
+    this.stationOf.delete(tote);
+    this.lineOf.delete(tote);
+    this.aisleOf.delete(tote);
+  }
+
+  private onProcessed(stationId: string, tote: Load): void {
+    const line = this.lineOf.get(tote);
+    if (!line || this.stationOf.get(tote)?.id !== stationId) return;
+    const sim = this.sim;
+    line.pickedAt = sim.time;
+    tote.dest = null;
+    this.release(tote);
+    sim.metrics.mark(`${this.id}.lines`, sim.time);
+    const order = line.order;
+    if (order.completedAt === undefined && order.lines.every((l) => l.pickedAt !== undefined)) {
+      order.completedAt = sim.time;
+      sim.metrics.mark('orders.completed', sim.time);
+      sim.metrics.stat('orders.cycleTime').add(sim.time - order.createdAt);
+    }
+    this.pass();
+  }
+
+  private onFailure(target: string): void {
+    const sim = this.sim;
+    const [id, part, idx] = target.split('/');
+    for (const [tote, st] of [...this.stationOf]) {
+      const line = this.lineOf.get(tote)!;
+      const aisle = this.aisleOf.get(tote)!;
+      const stationDown = st.id === id && !part;
+      const levelDown = part === 'shuttle' && aisle.id === id && aisle.levelOf(tote) === Number(idx);
+      const aisleDown = !part && aisle.id === id;
+      if (stationDown) {
+        // Send it to another open station, if one has room; it keeps its place.
+        if (tote.holder === st) continue; // already there: it finishes
+        const alt = this.openStations().find((s) => (this.wip.get(s.id) ?? 0) < this.cap);
+        if (alt) {
+          this.wip.set(st.id, Math.max(0, (this.wip.get(st.id) ?? 0) - 1));
+          this.wip.set(alt.id, (this.wip.get(alt.id) ?? 0) + 1);
+          this.stationOf.set(tote, alt);
+          tote.dest = alt.id;
+          sim.metrics.inc(`${this.id}.redirected`);
+        }
+      } else if ((levelDown || aisleDown) && aisle.cancelRetrieve(tote)) {
+        // Not started yet: ask again for the same SKU elsewhere.
+        tote.dest = null;
+        this.release(tote);
+        this.backlog.unshift(line);
+        sim.metrics.inc(`${this.id}.reissued`);
+      }
+    }
+  }
+}

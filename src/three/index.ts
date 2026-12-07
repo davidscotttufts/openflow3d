@@ -13,3 +13,4 @@ export {
 } from './equipment.js';
 export { sweep, rectProfile, unitBox, boxMatrix, applyYawPitch } from './geometry.js';
 export { type Theme, defaultTheme, darkTheme } from './theme.js';
+export { HeatLayer, heatColor, heatGradientCSS, HEAT_RAMP, HEAT_DOWN, HEAT_NONE } from './heat.js';

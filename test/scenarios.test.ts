@@ -1,0 +1,352 @@
+import { describe, expect, it } from 'vitest';
+import {
+  type Load,
+  OrderStream,
+  Path,
+  PickRelease,
+  RateProfile,
+  Rng,
+  Simulation,
+  Sink,
+  SkuSampler,
+  Station,
+  StorageAisle,
+  buildScenario,
+  compareScenarios,
+  failures,
+  historyCSV,
+  KpiRecorder,
+  monitor,
+  runScenario,
+  sample,
+  toCSV,
+  validateScenario,
+  vec3,
+} from '../src/core/index.js';
+import { goodsToPersonSpec } from '../examples/scenarios/goods-to-person.js';
+
+describe('distributions', () => {
+  it('samples within bounds and near the mean', () => {
+    const rng = new Rng(3);
+    const n = 20000;
+    let su = 0;
+    let se = 0;
+    let st = 0;
+    for (let i = 0; i < n; i++) {
+      const u = sample({ uniform: [2, 4] }, rng);
+      expect(u >= 2 && u < 4).toBe(true);
+      su += u;
+      se += sample({ exp: 5 }, rng);
+      const t = sample({ triangular: [1, 2, 6] }, rng);
+      expect(t >= 1 && t <= 6).toBe(true);
+      st += t;
+    }
+    expect(su / n).toBeCloseTo(3, 1);
+    expect(se / n).toBeCloseTo(5, 0);
+    expect(st / n).toBeCloseTo(3, 1);
+    expect(sample({ choice: [[7, 1]] }, rng)).toBe(7);
+  });
+});
+
+describe('RateProfile', () => {
+  it('interpolates and wraps over midnight', () => {
+    const p = new RateProfile([
+      [6, 100],
+      [12, 400],
+      [22, 100],
+    ]);
+    expect(p.rateAt(9 * 3600)).toBeCloseTo(250);
+    expect(p.rateAt(12 * 3600)).toBeCloseTo(400);
+    // 22:00 -> 06:00 is flat at 100 (both ends 100).
+    expect(p.rateAt(2 * 3600)).toBeCloseTo(100);
+    expect(p.rateAt(26 * 3600)).toBeCloseTo(100);
+  });
+
+  it('produces about the right number of arrivals', () => {
+    const p = new RateProfile(600);
+    const rng = new Rng(5);
+    let t = 0;
+    let n = 0;
+    while ((t = p.next(t, rng)) < 10 * 3600) n++;
+    expect(n / 10).toBeGreaterThan(560);
+    expect(n / 10).toBeLessThan(640);
+  });
+
+  it('follows a peak', () => {
+    const p = new RateProfile([
+      [0, 0],
+      [12, 1200],
+      [23.99, 0],
+    ]);
+    const rng = new Rng(1);
+    const byHour = new Array(24).fill(0);
+    let t = 0;
+    while ((t = p.next(t, rng)) < 24 * 3600) byHour[Math.floor(t / 3600)]++;
+    expect(byHour[12]).toBeGreaterThan(byHour[3] * 3);
+  });
+});
+
+describe('SkuSampler', () => {
+  it('zipf makes the first SKUs the most popular', () => {
+    const s = new SkuSampler({ count: 100, zipf: 1 });
+    const rng = new Rng(2);
+    const c = new Array(100).fill(0);
+    for (let i = 0; i < 20000; i++) c[s.draw(rng)]++;
+    expect(c[0]).toBeGreaterThan(c[9] * 5);
+    expect(c[0] / 20000).toBeCloseTo(1 / 5.187, 1); // 1 / H(100)
+  });
+});
+
+describe('failures and rerouting', () => {
+  function fork() {
+    const sim = new Simulation();
+    const sink = new Sink(sim, { id: 'sink' });
+    const join = sim.track({ id: 'join', path: Path.line(vec3(6, 0, 0), vec3(8, 0, 0)) }).connect(sink);
+    const a = sim.track({ id: 'a', path: Path.line(vec3(2, 0, 0), vec3(6, 0, 0)) }).connect(join);
+    const b = sim.track({ id: 'b', path: Path.from(vec3(2, 0, 0)).straight(1).arc(1, 90).arc(1, -90).straight(1).build() }).connect(join);
+    const head = sim.track({ id: 'head', path: Path.line(vec3(0, 0, 0), vec3(2, 0, 0)) }).connect(a, b);
+    return { sim, head, a, b };
+  }
+
+  it('routes around a failed conveyor and back when repaired', () => {
+    const { sim, head, a, b } = fork();
+    const f = failures(sim);
+    f.schedule('a', 0, 30);
+    const seen = { a: 0, b: 0 };
+    for (let i = 0; i < 20; i++)
+      sim.schedule(i * 3, () => {
+        if (head.canAccept({ length: 0.6 })) head.accept(sim.createLoad({ dest: 'sink' }));
+      });
+    const watch = () => {
+      for (const l of a.loads) l.data.via = 'a';
+      for (const l of b.loads) l.data.via = 'b';
+      sim.schedule(0.5, watch);
+    };
+    sim.on('availability', () => {});
+    watch();
+    const via: string[] = [];
+    (sim.node('sink') as Sink as unknown as { opts: { onConsume?: (l: Load) => void } }).opts.onConsume = (l) => {
+      via.push(String(l.data.via));
+      seen[l.data.via as 'a' | 'b']++;
+    };
+    sim.run(120);
+    expect(via.length).toBe(20);
+    expect(seen.b).toBeGreaterThan(0); // used the detour while a was down
+    expect(via.slice(-3)).toEqual(['a', 'a', 'a']); // back on the short route after repair
+    expect(f.downtime('a')).toBeCloseTo(30);
+    expect(f.log.map((e) => e.down)).toEqual([true, false]);
+  });
+
+  it('rejects unknown targets', () => {
+    const { sim } = fork();
+    expect(() => failures(sim).set('nope', true)).toThrow(/unknown node/);
+  });
+});
+
+function gtpRig(opts: { stations?: number; levels?: number; depth?: 1 | 2; lifts?: 1 | 2 } = {}) {
+  const sim = new Simulation({ seed: 4 });
+  const sink = new Sink(sim, { id: 'sink' });
+  const back = sim.track({ id: 'back', path: Path.line(vec3(20, 0.8, 3), vec3(-4, 0.8, -0.4)), speed: 2 });
+  const aisle = new StorageAisle(sim, { id: 'aisle', position: vec3(), levels: opts.levels ?? 4, bays: 10, depth: opts.depth, lifts: opts.lifts ?? 2 });
+  back.connect(aisle);
+  const stations = Array.from({ length: opts.stations ?? 2 }, (_, i) => new Station(sim, { id: `st${i + 1}`, position: vec3(6 + i * 3, 0.8, 2), processTime: 5, output: back }));
+  const spurs = stations.map((s, i) => sim.track({ id: `spur${i + 1}`, path: Path.line(vec3(6 + i * 3, 0.8, 0.4), vec3(6 + i * 3, 0.8, 2)) }).connect(s));
+  let prev = sim.track({ id: 'out', path: Path.line(vec3(-1, 0.8, 0.4), vec3(6, 0.8, 0.4)), speed: 2 });
+  aisle.output = prev;
+  for (let i = 0; i < stations.length; i++) {
+    const next = i + 1 < stations.length ? sim.track({ id: `main${i + 2}`, path: Path.line(vec3(6 + i * 3, 0.8, 0.4), vec3(9 + i * 3, 0.8, 0.4)), speed: 2 }) : null;
+    prev.connect(spurs[i]!, ...(next ? [next] : [sink]));
+    if (next) prev = next;
+  }
+  aisle.fill(Math.floor(aisle.slotCount * 0.6), (i) => ({ kind: 'tote', data: { sku: `S${i % 20}` } }));
+  const release = new PickRelease(sim, { storage: [aisle], stations, wip: 2 });
+  return { sim, aisle, stations, release };
+}
+
+describe('PickRelease and orders', () => {
+  it('picks every line and completes orders', () => {
+    const { sim, release } = gtpRig();
+    new OrderStream(sim, { rate: 300, lines: 2, skus: { count: 20 }, skuName: (i) => `S${i}`, onOrder: (o) => release.add(o), limit: 40 });
+    sim.run(3600);
+    expect(sim.metrics.count('release.lines')).toBe(80);
+    expect(sim.metrics.count('orders.completed')).toBe(40);
+    expect(sim.metrics.stat('orders.cycleTime').mean).toBeGreaterThan(5);
+  });
+
+  it('redirects work away from a failed station', () => {
+    const { sim, release, stations } = gtpRig();
+    new OrderStream(sim, { rate: 600, lines: 1, skus: { count: 20 }, skuName: (i) => `S${i}`, onOrder: (o) => release.add(o) });
+    failures(sim).schedule('st1', 600, 1200);
+    sim.run(600);
+    const before = sim.metrics.count('st1.processed');
+    sim.run(1200);
+    // Down: st1 only finishes totes already on its spur; st2 carries the rest.
+    expect(sim.metrics.count('st1.processed') - before).toBeLessThanOrEqual(3);
+    expect(stations[1]!.utilisation()).toBeGreaterThan(stations[0]!.utilisation());
+    sim.run(600);
+    expect(sim.metrics.count('st1.processed')).toBeGreaterThan(before + 10); // back after repair
+  });
+
+  it('a failed shuttle level stops only that level; queued retrievals are reissued', () => {
+    const { sim, aisle, release } = gtpRig();
+    new OrderStream(sim, { rate: 900, lines: 1, skus: { count: 20 }, skuName: (i) => `S${i}`, onOrder: (o) => release.add(o) });
+    sim.run(300);
+    failures(sim).set('aisle/shuttle/1', true);
+    const busyBefore = aisle.shuttleBusyTime(1);
+    sim.run(900);
+    expect(aisle.shuttleBusyTime(1) - busyBefore).toBeLessThan(30); // at most its last task
+    expect(aisle.pendingRetrievals().every((l) => aisle.levelOf(l) !== 1)).toBe(true);
+    expect(sim.metrics.ratePerHour('release.lines', sim.time, 600)).toBeGreaterThan(300); // still picking
+  });
+
+  it('when a lift fails the other serves both directions', () => {
+    const { sim, aisle, release } = gtpRig();
+    new OrderStream(sim, { rate: 600, lines: 1, skus: { count: 20 }, skuName: (i) => `S${i}`, onOrder: (o) => release.add(o) });
+    failures(sim).set('aisle/lift/0', true); // the inbound lift
+    sim.run(1800);
+    expect(aisle.liftStates()[1]!.role).toBe('both');
+    expect(sim.metrics.count('aisle.stored')).toBeGreaterThan(20); // totes still get back in
+    expect(sim.metrics.count('release.lines')).toBeGreaterThan(50);
+    expect(aisle.liftStates()[0]!.y).toBeCloseTo(0); // parked
+  });
+});
+
+describe('double-deep storage', () => {
+  it('never stores behind an occupied front slot, and relocates to reach a deep load', () => {
+    const sim = new Simulation({ seed: 9 });
+    const sink = new Sink(sim, { id: 'sink' });
+    const out = sim.track({ id: 'out', path: Path.line(vec3(-1, 0.8, 0.4), vec3(-4, 0.8, 0.4)) }).connect(sink);
+    const aisle = new StorageAisle(sim, { id: 'a', position: vec3(), levels: 1, bays: 4, depth: 2, output: out });
+    // Fill the front of bay 0 on the left, deep behind it.
+    const deep = sim.createLoad();
+    const front = sim.createLoad();
+    aisle.place(deep, aisle.slotIndex({ level: 0, side: -1, bay: 0, deep: 1 }));
+    aisle.place(front, aisle.slotIndex({ level: 0, side: -1, bay: 0, deep: 0 }));
+    expect(aisle.retrieve(deep)).toBe(true);
+    sim.run(120);
+    expect(sim.metrics.count('sink.consumed')).toBe(1);
+    expect(sim.metrics.count('a.relocations')).toBe(1);
+    expect(front.history.some((h) => h.event === 'relocated')).toBe(true);
+    const at = aisle.locate(front);
+    expect(at?.at).toBe('slot');
+  });
+
+  it('stores into the deep position first, only past an empty front', () => {
+    const sim = new Simulation();
+    const aisle = new StorageAisle(sim, { id: 'a', position: vec3(), levels: 1, bays: 2, depth: 2 });
+    const t = sim.track({ id: 'in', path: Path.line(vec3(-4, 0.8, -0.4), vec3(-1, 0.8, -0.4)) }).connect(aisle);
+    for (let i = 0; i < 8; i++) sim.schedule(i * 2, () => t.canAccept({ length: 0.6 }) && t.accept(sim.createLoad()));
+    sim.run(600);
+    expect(aisle.stored).toBe(8);
+    // In every bay side, deep filled whenever front is.
+    for (let bay = 0; bay < 2; bay++)
+      for (const side of [-1, 1] as const) {
+        const f = aisle.slots[aisle.slotIndex({ level: 0, side, bay, deep: 0 })];
+        const d = aisle.slots[aisle.slotIndex({ level: 0, side, bay, deep: 1 })];
+        if (f) expect(d).toBeTruthy();
+      }
+  });
+});
+
+describe('scenario JSON', () => {
+  it('the goods-to-person example validates and runs', () => {
+    const spec = goodsToPersonSpec({ stations: 2 });
+    expect(validateScenario(spec)).toEqual([]);
+    const { sim, built } = runScenario(spec, { duration: 1800 });
+    expect(built.stations.length).toBe(2);
+    expect(sim.metrics.count('release.lines')).toBeGreaterThan(150);
+    const k = Object.fromEntries(built.kpis.map((d) => [d.name, d.value(sim)]));
+    expect(k['pick1 busy']).toBeGreaterThan(0.3);
+    expect(k['Lines picked / h']).toBeGreaterThan(300);
+  });
+
+  it('survives a JSON round trip', () => {
+    const spec = JSON.parse(JSON.stringify(goodsToPersonSpec()));
+    expect(validateScenario(spec)).toEqual([]);
+  });
+
+  it('points at problems precisely', () => {
+    const spec = goodsToPersonSpec({ stations: 2 }) as unknown as { nodes: Record<string, unknown>[]; failures?: unknown[] };
+    const track = spec.nodes.find((n) => n.id === 'out')!;
+    track.exits = ['spur1', 'mian2'];
+    track.sped = 3;
+    const station = spec.nodes.find((n) => n.id === 'pick1')!;
+    station.processTime = { uniform: [10, 2] };
+    spec.failures = [{ target: 'aisle/shuttle/99', at: 10 }, { target: 'pick2' }];
+    const issues = validateScenario(spec);
+    const byPath = Object.fromEntries(issues.map((i) => [i.path, i.message]));
+    const ti = spec.nodes.indexOf(track);
+    const si = spec.nodes.indexOf(station);
+    expect(byPath[`nodes[${ti}].exits[1]`]).toMatch(/unknown node "mian2" \(did you mean "main2"\?\)/);
+    expect(byPath[`nodes[${ti}].sped`]).toMatch(/did you mean "speed"/);
+    expect(byPath[`nodes[${si}].processTime`]).toMatch(/min ≤ max/);
+    expect(byPath['failures[0].target']).toMatch(/levels 0–7/);
+    expect(byPath['failures[1]']).toMatch(/either at/);
+  });
+
+  it('rejects duplicate ids and bad types', () => {
+    const issues = validateScenario({
+      version: 1,
+      nodes: [
+        { type: 'sink', id: 'x' },
+        { type: 'sink', id: 'x' },
+        { type: 'conveyer', id: 'y' },
+      ],
+    });
+    expect(issues.map((i) => i.message).join('\n')).toMatch(/duplicate id "x"/);
+    expect(issues.map((i) => i.message).join('\n')).toMatch(/did you mean "track"|must be one of/);
+  });
+});
+
+describe('compare, monitor and export', () => {
+  it('compares variants on the same seed', () => {
+    const cmp = compareScenarios(
+      [
+        { name: '2 stations', scenario: goodsToPersonSpec({ stations: 2 }) },
+        { name: '4 stations', scenario: goodsToPersonSpec({ stations: 4 }) },
+      ],
+      { duration: 1800 },
+    );
+    expect(cmp.kpis).toContain('Lines picked / h');
+    const i = cmp.kpis.indexOf('Orders completed');
+    expect(cmp.runs[1]!.values[i]!).toBeGreaterThanOrEqual(cmp.runs[0]!.values[i]!);
+    const table = cmp.table();
+    expect(table).toMatch(/2 stations \(baseline\)/);
+    expect(table).toMatch(/%\)/);
+  });
+
+  it('same scenario, same numbers', () => {
+    const a = runScenario(goodsToPersonSpec(), { duration: 900 }).sim.metrics.snapshot();
+    const b = runScenario(goodsToPersonSpec(), { duration: 900 }).sim.metrics.snapshot();
+    expect(a).toEqual(b);
+  });
+
+  it('monitor gives heat values in [0, 1]', () => {
+    const sim = new Simulation({ seed: 7 });
+    const built = buildScenario(sim, goodsToPersonSpec());
+    const m = monitor(sim, { every: 5, window: 120 });
+    sim.run(1200);
+    const cong = m.heat('congestion');
+    const util = m.heat('utilisation');
+    expect(cong.size).toBe(built.tracks.length);
+    for (const v of [...cong.values(), ...util.values()]) expect(v >= 0 && v <= 1).toBe(true);
+    expect(util.get('pick1')).toBeGreaterThan(0.2);
+    expect(util.has('aisle/lift/1')).toBe(true);
+    expect(util.has('aisle/shuttle/7')).toBe(true);
+  });
+
+  it('records KPIs and exports CSV, with load histories', () => {
+    const sim = new Simulation({ seed: 7, recordHistory: true });
+    const built = buildScenario(sim, goodsToPersonSpec());
+    const rec = new KpiRecorder(sim, built.kpis, 300);
+    sim.run(1800);
+    expect(rec.rows.length).toBe(6);
+    const csv = rec.toCSV();
+    expect(csv.split('\n')[0]).toBe(['t', ...built.kpis.map((k) => k.name)].join(','));
+    expect(csv.split('\n').length).toBe(8); // header + 6 rows + trailing newline
+    const hist = historyCSV(sim);
+    expect(hist.startsWith('t,load,kind,at,event\n')).toBe(true);
+    expect(hist).toMatch(/,retrieved\n/);
+    expect(toCSV([{ a: 'x,"y"', b: 1 }])).toBe('a,b\n"x,""y""",1\n');
+  });
+});

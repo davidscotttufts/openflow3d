@@ -1,0 +1,39 @@
+// Writes the example scenario JSON files and the JSON Schema from their TypeScript sources.
+import { build } from 'esbuild';
+import { writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const out = join(root, 'node_modules/.cache/gen-scenarios.mjs');
+await build({
+  stdin: {
+    contents: `export { goodsToPersonSpec } from './examples/scenarios/goods-to-person.ts';
+               export { scenarioJsonSchema } from './src/scenario/schema.ts';`,
+    resolveDir: root,
+    loader: 'ts',
+  },
+  bundle: true,
+  platform: 'node',
+  format: 'esm',
+  outfile: out,
+  logLevel: 'error',
+});
+const { goodsToPersonSpec, scenarioJsonSchema } = await import(pathToFileURL(out).href);
+const schemaRef = '../../schema/scenario-v1.json';
+const write = (file, spec) => writeFileSync(join(root, file), `${JSON.stringify({ $schema: schemaRef, ...spec }, null, 2)}\n`);
+
+write('examples/scenarios/goods-to-person.json', goodsToPersonSpec());
+write('examples/scenarios/goods-to-person-5-stations.json', { ...goodsToPersonSpec({ stations: 5 }), name: 'Goods-to-person, 5 stations' });
+write('examples/scenarios/goods-to-person-failures.json', {
+  ...goodsToPersonSpec({
+    failures: [
+      { target: 'pick2', at: 900, duration: 600 },
+      { target: 'aisle/shuttle/3', at: 1200, duration: 900 },
+      { target: 'aisle/lift/0', mtbf: { exp: 1800 }, mttr: { uniform: [120, 300] } },
+    ],
+  }),
+  name: 'Goods-to-person, with failures',
+});
+writeFileSync(join(root, 'schema/scenario-v1.json'), `${JSON.stringify(scenarioJsonSchema, null, 2)}\n`);
+console.log('wrote examples/scenarios/*.json and schema/scenario-v1.json');

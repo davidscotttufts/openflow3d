@@ -27,6 +27,7 @@
   #info p { margin: 0 0 6px; }
   #info ol { margin: 0; padding-left: 0; list-style: none; color: var(--muted); }
   #info time { font-family: ui-monospace, Menlo, monospace; color: var(--ink); margin-right: 6px; }
+  .of3d-heat-legend { bottom: 48px !important; }
   #help { bottom: 12px; left: 12px; color: var(--muted); padding: 6px 10px; }
 </style>
 </head>
@@ -40,11 +41,15 @@
   <div class="group"><span class="label">View</span>
     <button data-view="orbit">3D</button><button data-view="plan">Plan</button><button data-view="ride">Ride</button>
   </div>
+  <div class="group"><span class="label">Heat</span>
+    <button data-heat="">Off</button><button data-heat="congestion">Conveyors</button><button data-heat="utilisation">Equipment</button>
+  </div>
+  <div class="group"><button id="fail">Fail pick2</button></div>
   <div class="group"><button id="follow-random">Follow a tote</button><button id="restart">Restart</button></div>
 </div>
 <div id="kpis" class="panel"></div>
 <div id="info" class="panel" hidden></div>
-<div id="help" class="panel">Click a tote to follow it · drag to orbit · scroll to zoom · Space play/pause · 1–4 speed · F follow · Esc clear</div>
+<div id="help" class="panel">Click a tote to follow it · drag to orbit · scroll to zoom · Space play/pause · 1–4 speed · H heat map · F follow · Esc clear</div>
 <script type="module">/*__DEMO__*/</script>
 </body>
 </html>

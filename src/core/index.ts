@@ -19,4 +19,23 @@ export {
   type SlotAddress,
 } from './equipment/storage.js';
 
-export const VERSION = '0.3.0';
+export { type Dist, sample, mean as distMean, checkDist } from './dist.js';
+export {
+  RateProfile,
+  SkuSampler,
+  skuName,
+  OrderStream,
+  PickRelease,
+  type SkuMix,
+  type Order,
+  type OrderLine,
+  type OrderStreamOptions,
+  type PickReleaseOptions,
+} from './demand.js';
+export { Failures, failures, type FailureTarget, type FailureEvent, type RandomFailureOptions } from './failures.js';
+export { Monitor, monitor, type HeatKind, type MonitorOptions } from './monitor.js';
+export { KpiRecorder, toCSV, historyCSV, summary, type KpiDef, type KpiRow } from './export.js';
+export type { SimEvents, HistoryRow } from './simulation.js';
+export * from '../scenario/index.js';
+
+export const VERSION = '0.4.0';

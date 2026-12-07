@@ -75,6 +75,7 @@ interface Lift {
   readonly busy: BusyTracker;
   active: boolean;
   preferOut: boolean;
+  down: boolean;
 }
 
 interface Shuttle {
@@ -83,6 +84,7 @@ interface Shuttle {
   readonly retrieveQueue: Load[];
   active: boolean;
   preferRetrieve: boolean;
+  down: boolean;
 }
 
 /** Location of a storage slot. */
@@ -106,8 +108,13 @@ const SIDE_OFFSET = 0.4;
  * Storing: infeed → lift → level in-buffer → shuttle → slot.
  * Retrieving (`retrieve`): slot → shuttle → level out-buffer → lift → outfeed → `output`.
  *
- * Simplification in v0.1: in double-deep racks, a deep load can be retrieved
- * without first relocating the load in front of it.
+ * Double-deep racks: a load is stored in the deep position only when the front
+ * one is free, and retrieving a deep load first moves the load in front of it
+ * to another slot on the same level (counted in `<id>.relocations`).
+ *
+ * Failures: `setShuttleDown(level)` stops one level (the others carry on);
+ * `setLiftDown(i)` parks a lift at the bottom and any remaining lift serves
+ * both directions on every level.
  */
 export class StorageAisle implements FlowNode {
   readonly id: string;
@@ -124,6 +131,8 @@ export class StorageAisle implements FlowNode {
   readonly bufferCapacity: number;
   /** Where retrieved loads are sent. Can be set after construction. */
   output: FlowNode | undefined;
+  /** True while the whole aisle is failed. */
+  down = false;
   readonly queueCapacity: number;
   readonly shuttleSpec: HandlerSpec;
   readonly liftSpec: HandlerSpec;
@@ -188,6 +197,7 @@ export class StorageAisle implements FlowNode {
       busy: new BusyTracker(sim.time),
       active: false,
       preferOut: false,
+      down: false,
     });
     this.liftList =
       liftCount === 2 ? [mkLift('in', -SIDE_OFFSET), mkLift('out', SIDE_OFFSET)] : [mkLift('both', 0)];
@@ -197,6 +207,7 @@ export class StorageAisle implements FlowNode {
       retrieveQueue: [],
       active: false,
       preferRetrieve: true,
+      down: false,
     }));
     sim.add(this);
   }
@@ -248,15 +259,87 @@ export class StorageAisle implements FlowNode {
   }
 
   /** Lift states for rendering: local z and current height. */
-  liftStates(): { z: number; y: number; role: string }[] {
+  liftStates(): { z: number; y: number; role: string; down: boolean }[] {
     const t = this.sim.time;
-    return this.liftList.map((l) => ({ z: l.z, y: l.mover.positionAt(t), role: l.role }));
+    return this.liftList.map((l) => ({ z: l.z, y: l.mover.positionAt(t), role: this.roleOf(l), down: l.down }));
+  }
+
+  get liftCount(): number {
+    return this.liftList.length;
+  }
+
+  /** The role a lift is playing now: if another lift is down, the rest serve both directions. */
+  private roleOf(lift: Lift): Lift['role'] {
+    if (lift.role !== 'both' && this.liftList.some((l) => l !== lift && l.down)) return 'both';
+    return lift.role;
+  }
+
+  isLiftDown(i: number): boolean {
+    return this.liftList[i]?.down ?? false;
+  }
+
+  isShuttleDown(level: number): boolean {
+    return this.shuttleList[level]?.down ?? false;
+  }
+
+  /** Take a lift out of service (it finishes its current move, then parks at the bottom) or back in. */
+  setLiftDown(i: number, down: boolean): void {
+    const l = this.liftList[i];
+    if (!l || l.down === down) return;
+    l.down = down;
+    if (down && !l.active) this.park(l);
+    this.dispatch();
+  }
+
+  /** Take a level's shuttle out of service (it finishes its current task first) or back in. */
+  setShuttleDown(level: number, down: boolean): void {
+    const sh = this.shuttleList[level];
+    if (!sh || sh.down === down) return;
+    sh.down = down;
+    this.dispatch();
+  }
+
+  /** Withdraw a retrieval request that has not started yet. Returns true if it was withdrawn. */
+  cancelRetrieve(load: Load): boolean {
+    const s = this.spot.get(load);
+    if (!s || s.k !== 'slot' || !this.requested.has(load)) return false;
+    const q = (this.shuttleList[this.slotAddress(s.slot).level] as Shuttle).retrieveQueue;
+    const i = q.indexOf(load);
+    if (i < 0) return false;
+    q.splice(i, 1);
+    this.requested.delete(load);
+    return true;
+  }
+
+  /** Requested loads still waiting in their level's queue. */
+  pendingRetrievals(): Load[] {
+    return this.shuttleList.flatMap((s) => s.retrieveQueue);
+  }
+
+  /** Level a stored load is on, or -1. */
+  levelOf(load: Load): number {
+    const s = this.spot.get(load);
+    return s && s.k === 'slot' ? this.slotAddress(s.slot).level : -1;
+  }
+
+  private park(l: Lift): void {
+    l.mover.start(this.sim.time, 0);
   }
 
   /** Current position of each level's shuttle along the aisle (local x). */
   shuttlePositions(): number[] {
     const t = this.sim.time;
     return this.shuttleList.map((s) => s.mover.positionAt(t));
+  }
+
+  /** Seconds a lift has been busy so far. */
+  liftBusyTime(i: number): number {
+    return this.liftList[i]?.busy.busyTime(this.sim.time) ?? 0;
+  }
+
+  /** Seconds a level's shuttle has been busy so far. */
+  shuttleBusyTime(level: number): number {
+    return this.shuttleList[level]?.busy.busyTime(this.sim.time) ?? 0;
   }
 
   liftUtilisation(i: number): number {
@@ -387,7 +470,10 @@ export class StorageAisle implements FlowNode {
       const l = this.slots[i];
       if (!l || this.requested.has(l) || !match(l)) continue;
       const a = this.slotAddress(i);
-      const score = (this.shuttleList[a.level] as Shuttle).retrieveQueue.length * 1000 + a.bay;
+      const sh = this.shuttleList[a.level] as Shuttle;
+      if (sh.down) continue;
+      // Prefer quiet levels, then front positions (no relocation), then near bays.
+      const score = sh.retrieveQueue.length * 1000 + a.deep * 100 + a.bay;
       if (score < bestScore) {
         bestScore = score;
         best = l;
@@ -397,15 +483,21 @@ export class StorageAisle implements FlowNode {
     return best;
   }
 
-  private chooseFreeSlot(level: number | null): number | null {
+  private chooseFreeSlot(level: number | null, exclude?: { bay: number; side: number }): number | null {
     const levels = level === null ? [...Array(this.levels).keys()] : [level];
     for (const lv of levels) {
       for (let bay = 0; bay < this.bays; bay++) {
         for (const side of [-1, 1] as const) {
-          for (let deep = this.depth - 1; deep >= 0; deep--) {
-            const i = this.slotIndex({ level: lv, side, bay, deep });
-            if (!this.slots[i] && !this.reserved[i]) return i;
-          }
+          if (exclude && exclude.bay === bay && exclude.side === side) continue;
+          const front = this.slotIndex({ level: lv, side, bay, deep: 0 });
+          const frontFree = !this.slots[front] && !this.reserved[front];
+          if (this.depth === 2) {
+            const back = this.slotIndex({ level: lv, side, bay, deep: 1 });
+            // The deep position is reachable only past an empty front position.
+            if (frontFree && !this.slots[back] && !this.reserved[back]) return back;
+            // Don't block a load that is on its way to the deep position.
+            if (frontFree && !this.reserved[back]) return front;
+          } else if (frontFree) return front;
         }
       }
     }
@@ -415,6 +507,7 @@ export class StorageAisle implements FlowNode {
   // ------------------------------------------------------------ FlowNode
 
   canAccept(_load: LoadSize): boolean {
+    if (this.liftList.every((l) => l.down)) return false;
     return this.infeed.length < this.queueCapacity && this.freeUnreserved() - this.infeed.length > 0;
   }
 
@@ -450,10 +543,10 @@ export class StorageAisle implements FlowNode {
   // ------------------------------------------------------------ dispatching
 
   private dispatch(): void {
-    for (const lift of this.liftList) if (!lift.active) this.dispatchLift(lift);
+    for (const lift of this.liftList) if (!lift.active && !lift.down) this.dispatchLift(lift);
     for (let lv = 0; lv < this.levels; lv++) {
       const sh = this.shuttleList[lv] as Shuttle;
-      if (!sh.active) this.dispatchShuttle(sh, lv);
+      if (!sh.active && !sh.down) this.dispatchShuttle(sh, lv);
     }
   }
 
@@ -470,6 +563,7 @@ export class StorageAisle implements FlowNode {
     let best: { level: number; slot: number } | null = null;
     let bestLoad = Infinity;
     for (let lv = 0; lv < this.levels; lv++) {
+      if ((this.shuttleList[lv] as Shuttle).down) continue;
       const queued = (this.inBuf[lv] as Load[]).length + (this.inBufReserved[lv] as number);
       if (queued >= this.bufferCapacity) continue;
       const slot = this.chooseFreeSlot(lv);
@@ -486,10 +580,11 @@ export class StorageAisle implements FlowNode {
 
   private dispatchLift(lift: Lift): void {
     const liftIdx = this.liftList.indexOf(lift);
-    const inLoad = lift.role !== 'out' ? this.infeed.find((l) => !this.claimed.has(l)) : undefined;
+    const role = this.roleOf(lift);
+    const inLoad = role !== 'out' ? this.infeed.find((l) => !this.claimed.has(l)) : undefined;
     const inTarget = inLoad ? this.pickInboundLevel() : null;
     let outLevel = -1;
-    if (lift.role !== 'in' && this.outfeed.length + this.outfeedReserved < this.queueCapacity) {
+    if (role !== 'in' && this.outfeed.length + this.outfeedReserved < this.queueCapacity) {
       // Nearest level (to the lift's current height) with an unclaimed load waiting.
       const y = lift.mover.positionAt(this.sim.time);
       let bestDist = Infinity;
@@ -562,6 +657,7 @@ export class StorageAisle implements FlowNode {
   private liftDone(lift: Lift): void {
     lift.active = false;
     lift.busy.set(this.sim.time, false);
+    if (lift.down) this.park(lift);
     this.dispatch();
   }
 
@@ -617,6 +713,60 @@ export class StorageAisle implements FlowNode {
       return;
     }
     const slot = s.slot;
+    const addr = this.slotAddress(slot);
+    if (addr.deep === 1) {
+      const front = this.slotIndex({ ...addr, deep: 0 });
+      const blocker = this.slots[front];
+      if (blocker) {
+        if (this.requested.has(blocker)) {
+          // Take the front load first; it was asked for too.
+          const q = sh.retrieveQueue;
+          const bi = q.indexOf(blocker);
+          if (bi >= 0) q.splice(bi, 1);
+          q.unshift(blocker, load);
+          sh.active = false;
+          sh.busy.set(this.sim.time, false);
+          this.dispatchShuttle(sh, level);
+          return;
+        }
+        const to = this.chooseFreeSlot(level, { bay: addr.bay, side: addr.side });
+        if (to !== null) {
+          this.relocate(sh, level, front, to, () => this.retrieveFrom(sh, level, load, slot));
+          return;
+        }
+        this.sim.metrics.inc(`${this.id}.relocationBlocked`);
+      }
+    }
+    this.retrieveFrom(sh, level, load, slot);
+  }
+
+  /** Move the load in `from` to the free slot `to` on the same level, then continue. */
+  private relocate(sh: Shuttle, level: number, from: number, to: number, then: () => void): void {
+    const h = this.shuttleSpec.handlingTime;
+    const blocker = this.slots[from] as Load;
+    this.reserved[to] = true;
+    this.reservedCount++;
+    this.moveThen(sh.mover, this.slotLocal(from)[0], () =>
+      this.after(h, () => {
+        this.slots[from] = null;
+        this.spot.set(blocker, { k: 'shuttle', level });
+        this.moveThen(sh.mover, this.slotLocal(to)[0], () =>
+          this.after(h, () => {
+            this.slots[to] = blocker;
+            this.reserved[to] = false;
+            this.reservedCount--;
+            this.spot.set(blocker, { k: 'slot', slot: to });
+            blocker.log(this.sim.time, this.id, 'relocated');
+            this.sim.metrics.inc(`${this.id}.relocations`);
+            then();
+          }),
+        );
+      }),
+    );
+  }
+
+  private retrieveFrom(sh: Shuttle, level: number, load: Load, slot: number): void {
+    const h = this.shuttleSpec.handlingTime;
     this.outBufReserved[level] = (this.outBufReserved[level] as number) + 1;
     this.moveThen(sh.mover, this.slotLocal(slot)[0], () =>
       this.after(h, () => {

@@ -1,0 +1,68 @@
+import type { KpiDef } from '../core/export.js';
+import { Simulation } from '../core/simulation.js';
+import { type BuiltScenario, buildScenario } from './build.js';
+import { assertScenario } from './validate.js';
+
+export interface Variant {
+  name: string;
+  /** A scenario (JSON object). */
+  scenario: unknown;
+}
+
+export interface Comparison {
+  kpis: string[];
+  runs: { name: string; values: number[] }[];
+  /** A plain-text table, the first run as the baseline with % changes. */
+  table(format?: (kpi: string, v: number) => string): string;
+}
+
+export interface CompareOptions {
+  /** Seconds to run each variant. Default: the first scenario's duration, else 3600. */
+  duration?: number;
+  /** Seed for every run (the default is the first scenario's seed), so the comparison is fair. */
+  seed?: number;
+  /** KPIs to compare. Default: the first scenario's `kpis`. */
+  kpis?: (built: BuiltScenario) => KpiDef[];
+}
+
+/** Run each variant on the same seed and duration and collect the same KPIs. */
+export function compareScenarios(variants: Variant[], opts: CompareOptions = {}): Comparison {
+  if (!variants.length) throw new Error('compareScenarios: no variants');
+  const first = assertScenario(variants[0]!.scenario);
+  const seed = opts.seed ?? first.seed ?? 1;
+  const duration = opts.duration ?? first.duration ?? 3600;
+  let names: string[] | null = null;
+  const runs = variants.map((v) => {
+    const spec = assertScenario(v.scenario);
+    const sim = new Simulation({ seed, dt: spec.dt });
+    const built = buildScenario(sim, spec);
+    const defs = opts.kpis ? opts.kpis(built) : built.kpis;
+    sim.run(duration);
+    if (!names) names = defs.map((d) => d.name);
+    const byName = new Map(defs.map((d) => [d.name, d.value(sim)]));
+    return { name: v.name, values: names.map((n) => byName.get(n) ?? Number.NaN) };
+  });
+  const kpis = names ?? [];
+  return {
+    kpis,
+    runs,
+    table(format = (_k, v) => (Math.abs(v) < 10 && v % 1 !== 0 ? v.toFixed(2) : Math.round(v).toLocaleString('en-US'))) {
+      const head = ['KPI', ...runs.map((r, i) => (i === 0 ? `${r.name} (baseline)` : r.name))];
+      const rows = kpis.map((k, ki) => {
+        const base = runs[0]!.values[ki]!;
+        return [
+          k,
+          ...runs.map((r, ri) => {
+            const v = r.values[ki]!;
+            if (ri === 0 || !Number.isFinite(v)) return Number.isFinite(v) ? format(k, v) : '—';
+            const pct = base !== 0 ? ((v - base) / Math.abs(base)) * 100 : 0;
+            return `${format(k, v)} (${pct >= 0 ? '+' : ''}${pct.toFixed(1)}%)`;
+          }),
+        ];
+      });
+      const widths = head.map((_, c) => Math.max(...[head, ...rows].map((r) => r[c]!.length)));
+      const line = (r: string[]) => r.map((x, c) => (c === 0 ? x.padEnd(widths[c]!) : x.padStart(widths[c]!))).join('  ');
+      return [line(head), widths.map((w) => '-'.repeat(w)).join('  '), ...rows.map(line)].join('\n');
+    },
+  };
+}

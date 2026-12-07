@@ -20,7 +20,7 @@ function App() {
         style={{ position: 'absolute', top: 70, left: 12 }}
         sampleEvery={30}
         kpis={[
-          { label: 'Picks / hour', value: (s) => s.metrics.ratePerHour('picks', s.time, 900), chart: true },
+          { label: 'Lines / hour', value: (s) => s.metrics.ratePerHour('release.lines', s.time, 900), chart: true },
           { label: 'Totes moving', value: (s) => s.loadCount - ctx().aisle.stored },
           { label: 'Lift out busy', value: () => ctx().aisle.liftUtilisation(1), format: pct },
           ...Array.from({ length: scenario.values.stations ?? 3 }, (_, i) => ({

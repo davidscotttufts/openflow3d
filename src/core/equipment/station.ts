@@ -33,8 +33,12 @@ export class Station implements FlowNode {
   private readonly processing: Load[] = [];
   private readonly finished: Load[] = [];
   readonly busy: BusyTracker;
-  /** When false the station takes no new loads (for example, staff on a break or a fault). */
+  /** When false the station takes no new loads (for example, staff on a break). */
   open = true;
+  /** True while failed: takes no new loads; loads already here finish. */
+  down = false;
+  /** Where finished loads go (can be set after construction). Without one, they are removed. */
+  output: FlowNode | undefined;
 
   constructor(
     readonly sim: Simulation,
@@ -43,6 +47,7 @@ export class Station implements FlowNode {
     this.id = opts.id;
     this.frame = { origin: { ...opts.position }, yaw: opts.yaw ?? 0 };
     this.capacity = opts.capacity ?? 1;
+    this.output = opts.output;
     this.busy = new BusyTracker(sim.time);
     sim.add(this);
   }
@@ -53,7 +58,7 @@ export class Station implements FlowNode {
   }
 
   canAccept(_load: LoadSize): boolean {
-    return this.open && this.occupancy < this.capacity;
+    return this.open && !this.down && this.occupancy < this.capacity;
   }
 
   accept(load: Load): void {
@@ -75,12 +80,13 @@ export class Station implements FlowNode {
     load.log(sim.time, this.id, 'processed');
     sim.metrics.mark(`${this.id}.processed`, sim.time);
     this.opts.onDone?.(load, sim);
+    sim.emit('processed', { station: this.id, load });
     this.finished.push(load);
     this.release();
   }
 
   private release(): void {
-    const out = this.opts.output;
+    const out = this.output;
     while (this.finished.length) {
       const load = this.finished[0] as Load;
       if (!out) {

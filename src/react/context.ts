@@ -1,3 +1,4 @@
+import type { HeatKind } from '../core/monitor.js';
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import type { Load } from '../core/load.js';
 import type { Simulation } from '../core/simulation.js';
@@ -20,6 +21,9 @@ export interface ViewLike {
   seek(t: number): void;
   select(id: number | null): void;
   setView(mode: ViewMode): void;
+  /** Heat map shown, if the view supports heat maps. */
+  readonly heat?: HeatKind | null;
+  setHeat?(kind: HeatKind | null): void;
   on(event: 'frame', fn: (v: never) => void): () => void;
   on(event: 'select', fn: (l: Load | null) => void): () => void;
 }

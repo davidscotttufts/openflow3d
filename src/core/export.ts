@@ -1,0 +1,63 @@
+import type { HistoryRow, Simulation, Stepper } from './simulation.js';
+
+export interface KpiDef {
+  name: string;
+  value: (sim: Simulation) => number;
+}
+
+export interface KpiRow {
+  t: number;
+  [kpi: string]: number;
+}
+
+/** Samples KPIs every `every` simulated seconds into rows, for charts and export. */
+export class KpiRecorder implements Stepper {
+  readonly rows: KpiRow[] = [];
+  private next: number;
+
+  constructor(
+    readonly sim: Simulation,
+    readonly kpis: KpiDef[],
+    readonly every = 60,
+  ) {
+    this.next = sim.time + every;
+    sim.add(this);
+  }
+
+  step(): void {
+    const sim = this.sim;
+    if (sim.time + 1e-9 < this.next) return;
+    this.next += this.every;
+    const row: KpiRow = { t: Math.round(sim.time * 1000) / 1000 };
+    for (const k of this.kpis) row[k.name] = k.value(sim);
+    this.rows.push(row);
+  }
+
+  toCSV(): string {
+    return toCSV(this.rows, ['t', ...this.kpis.map((k) => k.name)]);
+  }
+}
+
+/** Rows of objects as CSV (RFC 4180 quoting). Columns default to the first row's keys. */
+export function toCSV(rows: readonly object[], columns?: string[]): string {
+  const cols = columns ?? (rows[0] ? Object.keys(rows[0]) : []);
+  const cell = (v: unknown) => {
+    if (v === undefined || v === null) return '';
+    const s = typeof v === 'number' ? String(Math.round(v * 1e6) / 1e6) : String(v);
+    return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  };
+  const lines = [cols.map(cell).join(',')];
+  for (const r of rows) lines.push(cols.map((c) => cell((r as Record<string, unknown>)[c])).join(','));
+  return `${lines.join('\n')}\n`;
+}
+
+/** Every recorded load history entry as CSV (needs `recordHistory: true`). */
+export function historyCSV(sim: Simulation): string {
+  if (!sim.recordHistory) throw new Error('historyCSV: create the Simulation with recordHistory: true');
+  return toCSV(sim.historyLog as readonly HistoryRow[], ['t', 'load', 'kind', 'at', 'event']);
+}
+
+/** A JSON-ready summary of a run: time, seed, every counter and every statistic. */
+export function summary(sim: Simulation): { time: number; seed: number; counters: Record<string, number> } {
+  return { time: sim.time, seed: sim.seed, counters: sim.metrics.snapshot() };
+}

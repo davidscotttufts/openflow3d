@@ -53,6 +53,8 @@ export class Track implements FlowNode {
   blocked = false;
   /** When false, nothing on this track moves (a stopped or failed conveyor). */
   running = true;
+  /** True while failed: stopped, and routing sends loads around it. */
+  down = false;
 
   constructor(
     readonly sim: Simulation,
@@ -80,6 +82,7 @@ export class Track implements FlowNode {
   }
 
   canAccept(load: LoadSize): boolean {
+    if (this.down) return false;
     const last = this.loads[this.loads.length - 1];
     if (!last) return true;
     return last.s - last.length / 2 - this.spacing >= load.length / 2 - EPS;

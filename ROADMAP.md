@@ -21,7 +21,7 @@ openflow3d is an open-source library for **deterministic, interactive 3D materia
 
 *Why: everything else depends on a correct, repeatable engine.*
 
-**Done in 0.1.0.** In double-deep racks, a deep load can still be retrieved without first moving the load in front of it; full handling of this comes in v0.4.
+**Done in 0.1.0.** Full double-deep handling (moving the front load out of the way) followed in 0.4.0.
 
 - [x] Fixed-step simulation clock, independent of frame rate
 - [x] Event queue for timed work (stable ordering for equal times)
@@ -72,12 +72,16 @@ openflow3d is an open-source library for **deterministic, interactive 3D materia
 
 *Why: turn a demo into a decision tool.*
 
-- [ ] Declarative scenario and layout format (JSON), with a schema and validation errors that point at the problem
-- [ ] Order and arrival generators: profiles, mixes, daily peaks
-- [ ] Failure and repair injection for any equipment, with automatic rerouting
-- [ ] Heat maps for congestion and utilisation
-- [ ] Scenario comparison: run A and B on the same seed and compare KPIs side by side
-- [ ] Export KPIs and load histories as CSV or JSON
+**Done in 0.4.0.** Order release (`PickRelease`) covers goods-to-person picking; other release strategies (batch, wave, zone) are left to user code.
+
+- [x] Declarative scenario and layout format (JSON), with a schema and validation errors that point at the problem
+- [x] Order and arrival generators: profiles, mixes, daily peaks
+- [x] Failure and repair injection for any equipment, with automatic rerouting
+- [x] Heat maps for congestion and utilisation
+- [x] Scenario comparison: run A and B on the same seed and compare KPIs side by side
+- [x] Export KPIs and load histories as CSV or JSON
+- [x] Double-deep storage: store deep first; move the front load to reach a deep one
+- [x] Command line: `openflow3d validate | run | compare | schema`
 
 ## v0.5: Real 3D assets
 

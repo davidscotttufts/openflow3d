@@ -7,7 +7,7 @@ describe('goods-to-person example', () => {
     const sim = new Simulation({ seed: 7 });
     const g = goodsToPerson(sim, { stations: 3 });
     sim.run(3600);
-    const picks = sim.metrics.count('picks');
+    const picks = sim.metrics.count('release.lines');
     expect(picks).toBeGreaterThan(500);
     for (const s of g.stations) expect(s.utilisation()).toBeGreaterThan(0.4);
     // Every tote is either stored or somewhere in the system with a pose.

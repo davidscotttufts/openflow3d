@@ -1,0 +1,113 @@
+import type { Rng } from './rng.js';
+
+/**
+ * A random quantity, written as plain data so it can live in JSON scenarios.
+ * - a number: always that value
+ * - { const: x }
+ * - { uniform: [min, max] }
+ * - { exp: mean } (exponential; Poisson arrivals)
+ * - { normal: [mean, sd] } (truncated at 0)
+ * - { triangular: [min, mode, max] }
+ * - { lognormal: [mean, sd] } (of the value itself, not of its log)
+ * - { choice: [[value, weight], ...] }
+ */
+export type Dist =
+  | number
+  | { const: number }
+  | { uniform: [number, number] }
+  | { exp: number }
+  | { normal: [number, number] }
+  | { triangular: [number, number, number] }
+  | { lognormal: [number, number] }
+  | { choice: [number, number][] };
+
+export function sample(d: Dist, rng: Rng): number {
+  if (typeof d === 'number') return d;
+  if ('const' in d) return d.const;
+  if ('uniform' in d) return rng.range(d.uniform[0], d.uniform[1]);
+  if ('exp' in d) return rng.exp(d.exp);
+  if ('normal' in d) return Math.max(0, d.normal[0] + d.normal[1] * gauss(rng));
+  if ('triangular' in d) {
+    const [a, c, b] = d.triangular;
+    const u = rng.next();
+    const f = (c - a) / (b - a || 1);
+    return u < f ? a + Math.sqrt(u * (b - a) * (c - a)) : b - Math.sqrt((1 - u) * (b - a) * (b - c));
+  }
+  if ('lognormal' in d) {
+    const [m, s] = d.lognormal;
+    const sigma2 = Math.log(1 + (s * s) / (m * m));
+    const mu = Math.log(m) - sigma2 / 2;
+    return Math.exp(mu + Math.sqrt(sigma2) * gauss(rng));
+  }
+  if ('choice' in d) {
+    let total = 0;
+    for (const [, w] of d.choice) total += w;
+    let u = rng.next() * total;
+    for (const [v, w] of d.choice) {
+      u -= w;
+      if (u < 0) return v;
+    }
+    return d.choice[d.choice.length - 1]?.[0] ?? 0;
+  }
+  throw new Error(`Unknown distribution ${JSON.stringify(d)}`);
+}
+
+/** The mean of a distribution (for sizing and labels). */
+export function mean(d: Dist): number {
+  if (typeof d === 'number') return d;
+  if ('const' in d) return d.const;
+  if ('uniform' in d) return (d.uniform[0] + d.uniform[1]) / 2;
+  if ('exp' in d) return d.exp;
+  if ('normal' in d) return d.normal[0];
+  if ('triangular' in d) return (d.triangular[0] + d.triangular[1] + d.triangular[2]) / 3;
+  if ('lognormal' in d) return d.lognormal[0];
+  if ('choice' in d) {
+    let t = 0;
+    let s = 0;
+    for (const [v, w] of d.choice) {
+      t += w;
+      s += v * w;
+    }
+    return t ? s / t : 0;
+  }
+  return NaN;
+}
+
+/** Check a value is a valid distribution; returns an error message or null. */
+export function checkDist(d: unknown): string | null {
+  if (typeof d === 'number') return Number.isFinite(d) && d >= 0 ? null : 'must be a non-negative number';
+  if (!d || typeof d !== 'object' || Array.isArray(d)) return 'must be a number or a distribution object';
+  const keys = Object.keys(d);
+  if (keys.length !== 1) return `must have exactly one of const, uniform, exp, normal, triangular, lognormal, choice (got ${keys.join(', ') || 'none'})`;
+  const k = keys[0]!;
+  const v = (d as Record<string, unknown>)[k];
+  const nums = (n: number) => Array.isArray(v) && v.length === n && v.every((x) => typeof x === 'number' && Number.isFinite(x));
+  switch (k) {
+    case 'const':
+    case 'exp':
+      return typeof v === 'number' && v >= 0 ? null : `${k} must be a non-negative number`;
+    case 'uniform':
+      return nums(2) && (v as number[])[0]! <= (v as number[])[1]! ? null : 'uniform must be [min, max] with min ≤ max';
+    case 'normal':
+    case 'lognormal':
+      return nums(2) && (v as number[])[1]! >= 0 ? null : `${k} must be [mean, sd] with sd ≥ 0`;
+    case 'triangular': {
+      if (!nums(3)) return 'triangular must be [min, mode, max]';
+      const [a, c, b] = v as number[];
+      return a! <= c! && c! <= b! ? null : 'triangular must have min ≤ mode ≤ max';
+    }
+    case 'choice':
+      return Array.isArray(v) && v.length > 0 && v.every((p) => Array.isArray(p) && p.length === 2 && p.every((x) => typeof x === 'number'))
+        ? null
+        : 'choice must be a non-empty list of [value, weight]';
+    default:
+      return `unknown distribution "${k}"`;
+  }
+}
+
+function gauss(rng: Rng): number {
+  // Box-Muller
+  const u = 1 - rng.next();
+  const v = rng.next();
+  return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+}

@@ -1,0 +1,129 @@
+#!/usr/bin/env node
+// openflow3d command line: validate, run and compare scenario files.
+import { readFileSync, writeFileSync } from 'node:fs';
+import { basename } from 'node:path';
+import {
+  KpiRecorder,
+  Simulation,
+  assertScenario,
+  buildScenario,
+  compareScenarios,
+  historyCSV,
+  scenarioJsonSchema,
+  summary,
+  validateScenario,
+  VERSION,
+} from '../dist/core/index.js';
+
+const HELP = `openflow3d ${VERSION}
+
+Usage:
+  openflow3d validate <scenario.json>...
+  openflow3d run <scenario.json> [--duration s] [--seed n] [--every s] [--csv kpis.csv] [--history loads.csv] [--json]
+  openflow3d compare <a.json> <b.json>... [--duration s] [--seed n]
+  openflow3d schema            print the scenario JSON Schema
+
+Times are in simulated seconds. Without --duration, a scenario's own "duration" is used (else 3600).`;
+
+const args = process.argv.slice(2);
+const cmd = args.shift();
+const flags = {};
+const files = [];
+for (let i = 0; i < args.length; i++) {
+  const a = args[i];
+  if (a.startsWith('--')) {
+    const key = a.slice(2);
+    if (key === 'json') flags.json = true;
+    else flags[key] = args[++i];
+  } else files.push(a);
+}
+const num = (k) => (flags[k] !== undefined ? Number(flags[k]) : undefined);
+
+function read(file) {
+  let text;
+  try {
+    text = readFileSync(file, 'utf8');
+  } catch (e) {
+    fail(`${file}: ${e.message}`);
+  }
+  try {
+    return JSON.parse(text);
+  } catch (e) {
+    fail(`${file}: not valid JSON (${e.message})`);
+  }
+}
+
+function fail(msg) {
+  console.error(msg);
+  process.exit(1);
+}
+
+function fmt(v) {
+  if (!Number.isFinite(v)) return '—';
+  return Math.abs(v) < 10 && v % 1 !== 0 ? v.toFixed(2) : Math.round(v).toLocaleString('en-US');
+}
+
+switch (cmd) {
+  case 'validate': {
+    if (!files.length) fail(HELP);
+    let bad = 0;
+    for (const f of files) {
+      const issues = validateScenario(read(f));
+      if (!issues.length) console.log(`✓ ${f}`);
+      else {
+        bad++;
+        console.log(`✗ ${f}`);
+        for (const i of issues) console.log(`  ${i.path}: ${i.message}`);
+      }
+    }
+    process.exit(bad ? 1 : 0);
+    break;
+  }
+  case 'run': {
+    if (files.length !== 1) fail(HELP);
+    const spec = read(files[0]);
+    const issues = validateScenario(spec);
+    if (issues.length) fail(issues.map((i) => `${i.path}: ${i.message}`).join('\n'));
+    const sim = new Simulation({ seed: num('seed') ?? spec.seed, dt: spec.dt, recordHistory: !!flags.history });
+    const built = buildScenario(sim, spec);
+    const rec = flags.csv ? new KpiRecorder(sim, built.kpis, num('every') ?? 60) : null;
+    const duration = num('duration') ?? spec.duration ?? 3600;
+    const t0 = performance.now();
+    sim.run(duration);
+    const ms = performance.now() - t0;
+    const kpis = Object.fromEntries(built.kpis.map((k) => [k.name, k.value(sim)]));
+    if (rec) writeFileSync(flags.csv, rec.toCSV());
+    if (flags.history) writeFileSync(flags.history, historyCSV(sim));
+    if (flags.json) console.log(JSON.stringify({ scenario: spec.name ?? basename(files[0]), kpis, ...summary(sim) }, null, 2));
+    else {
+      console.log(`${spec.name ?? basename(files[0])}: ${duration} s simulated in ${(ms / 1000).toFixed(2)} s (seed ${sim.seed})`);
+      const w = Math.max(...Object.keys(kpis).map((k) => k.length), 4);
+      for (const [k, v] of Object.entries(kpis)) console.log(`  ${k.padEnd(w)}  ${fmt(v)}`);
+      if (flags.csv) console.log(`KPIs every ${num('every') ?? 60} s → ${flags.csv}`);
+      if (flags.history) console.log(`Load history → ${flags.history}`);
+    }
+    break;
+  }
+  case 'compare': {
+    if (files.length < 2) fail(HELP);
+    const variants = files.map((f) => {
+      const s = read(f);
+      try {
+        assertScenario(s);
+      } catch (e) {
+        fail(`${f}:\n${e.message}`);
+      }
+      return { name: s.name ?? basename(f, '.json'), scenario: s };
+    });
+    const cmp = compareScenarios(variants, { duration: num('duration'), seed: num('seed') });
+    if (flags.json) console.log(JSON.stringify({ kpis: cmp.kpis, runs: cmp.runs }, null, 2));
+    else console.log(cmp.table());
+    break;
+  }
+  case 'schema':
+    console.log(JSON.stringify(scenarioJsonSchema, null, 2));
+    break;
+  default:
+    console.log(HELP);
+    process.exit(cmd && cmd !== 'help' && cmd !== '--help' ? 1 : 0);
+}
