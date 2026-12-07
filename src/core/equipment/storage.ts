@@ -39,6 +39,14 @@ export interface StorageAisleOptions {
   lift?: Partial<HandlerSpec>;
   /** 1 lift serving both directions, or 2 lifts (one inbound, one outbound). Default 1. */
   lifts?: 1 | 2;
+  /**
+   * Loads a lift carries per trip (load-handling devices × loads each). Default 1.
+   * With more than one, an inbound trip drops loads at each of their levels on
+   * the way, and an outbound trip collects from several levels before
+   * returning; `lift.handlingTime` is spent once per stop (the devices work
+   * in parallel).
+   */
+  liftLoads?: number;
   /** In-rack buffer positions per level, each direction. Default 2. */
   bufferCapacity?: number;
   /** Infeed and outfeed queue positions at the front. Default 3. */
@@ -62,7 +70,7 @@ export type AisleSpot =
 type Spot =
   | { k: 'infeed' }
   | { k: 'outfeed' }
-  | { k: 'lift'; lift: number }
+  | { k: 'lift'; lift: number; i: number }
   | { k: 'inBuffer'; level: number }
   | { k: 'outBuffer'; level: number }
   | { k: 'shuttle'; level: number }
@@ -129,6 +137,8 @@ export class StorageAisle implements FlowNode {
   readonly transferHeight: number;
   readonly frontLength: number;
   readonly bufferCapacity: number;
+  /** Loads a lift carries per trip. */
+  readonly liftLoads: number;
   /** Where retrieved loads are sent. Can be set after construction. */
   output: FlowNode | undefined;
   /** True while the whole aisle is failed. */
@@ -174,6 +184,7 @@ export class StorageAisle implements FlowNode {
     this.levelHeight = opts.levelHeight ?? 0.5;
     this.transferHeight = opts.transferHeight ?? 0.8;
     this.bufferCapacity = opts.bufferCapacity ?? 2;
+    this.liftLoads = Math.max(1, Math.floor(opts.liftLoads ?? 1));
     this.queueCapacity = opts.queueCapacity ?? 3;
     this.output = opts.output;
     this.handoverX = 0.8 + this.bufferCapacity * BUFFER_PITCH;
@@ -385,7 +396,9 @@ export class StorageAisle implements FlowNode {
         return toWorld(this.frame, -0.8 - this.outfeed.indexOf(load) * BUFFER_PITCH, this.transferHeight, SIDE_OFFSET, out);
       case 'lift': {
         const l = this.liftList[s.lift] as Lift;
-        return toWorld(this.frame, 0, l.mover.positionAt(t), l.z, out);
+        // Several loads ride side by side along the aisle.
+        const x = this.liftLoads > 1 ? (s.i - (this.liftLoads - 1) / 2) * BUFFER_PITCH : 0;
+        return toWorld(this.frame, x, l.mover.positionAt(t), l.z, out);
       }
       case 'inBuffer': {
         const i = (this.inBuf[s.level] as Load[]).indexOf(load);
@@ -581,24 +594,25 @@ export class StorageAisle implements FlowNode {
   private dispatchLift(lift: Lift): void {
     const liftIdx = this.liftList.indexOf(lift);
     const role = this.roleOf(lift);
-    const inLoad = role !== 'out' ? this.infeed.find((l) => !this.claimed.has(l)) : undefined;
-    const inTarget = inLoad ? this.pickInboundLevel() : null;
-    let outLevel = -1;
-    if (role !== 'in' && this.outfeed.length + this.outfeedReserved < this.queueCapacity) {
-      // Nearest level (to the lift's current height) with an unclaimed load waiting.
-      const y = lift.mover.positionAt(this.sim.time);
-      let bestDist = Infinity;
-      for (let lv = 0; lv < this.levels; lv++) {
-        if (!(this.outBuf[lv] as Load[]).some((l) => !this.claimed.has(l))) continue;
-        const d = Math.abs(this.levelY(lv) - y);
-        if (d < bestDist) {
-          bestDist = d;
-          outLevel = lv;
-        }
-      }
+    const cap = this.liftLoads;
+    const y = lift.mover.positionAt(this.sim.time);
+
+    // Inbound: the first unclaimed infeed loads that have a level to go to.
+    const inbound: { load: Load; level: number; slot: number }[] = [];
+    let inProbe = false;
+    if (role !== 'out') {
+      const first = this.infeed.find((l) => !this.claimed.has(l));
+      inProbe = !!(first && this.pickInboundLevel());
     }
-    const canIn = !!(inLoad && inTarget);
-    const canOut = outLevel >= 0;
+    // Outbound: the nearest levels (to the lift's height) with unclaimed loads, up to the room left at the outfeed.
+    const outRoom = role !== 'in' ? this.queueCapacity - this.outfeed.length - this.outfeedReserved : 0;
+    const outLevels: number[] = [];
+    if (outRoom > 0) {
+      for (let lv = 0; lv < this.levels; lv++) if ((this.outBuf[lv] as Load[]).some((l) => !this.claimed.has(l))) outLevels.push(lv);
+      outLevels.sort((p, q) => Math.abs(this.levelY(p) - y) - Math.abs(this.levelY(q) - y));
+    }
+    const canIn = inProbe;
+    const canOut = outLevels.length > 0;
     if (!canIn && !canOut) return;
     const doOut = canOut && (!canIn || lift.preferOut);
     lift.preferOut = !doOut;
@@ -606,52 +620,95 @@ export class StorageAisle implements FlowNode {
     lift.busy.set(this.sim.time, true);
     const h = this.liftSpec.handlingTime;
 
-    if (!doOut && inLoad && inTarget) {
-      const { level, slot } = inTarget;
-      this.claimed.add(inLoad);
-      this.reserved[slot] = true;
-      this.reservedCount++;
-      this.targetSlot.set(inLoad, slot);
-      this.inBufReserved[level] = (this.inBufReserved[level] as number) + 1;
+    if (!doOut) {
+      for (const l of this.infeed) {
+        if (inbound.length >= cap) break;
+        if (this.claimed.has(l)) continue;
+        const target = this.pickInboundLevel();
+        if (!target) break;
+        const { level, slot } = target;
+        this.claimed.add(l);
+        this.reserved[slot] = true;
+        this.reservedCount++;
+        this.targetSlot.set(l, slot);
+        this.inBufReserved[level] = (this.inBufReserved[level] as number) + 1;
+        inbound.push({ load: l, level, slot });
+      }
       this.moveThen(lift.mover, this.transferHeight, () =>
         this.after(h, () => {
-          this.infeed.splice(this.infeed.indexOf(inLoad), 1);
-          this.spot.set(inLoad, { k: 'lift', lift: liftIdx });
-          this.moveThen(lift.mover, this.levelY(level), () =>
-            this.after(h, () => {
-              this.inBufReserved[level] = (this.inBufReserved[level] as number) - 1;
-              (this.inBuf[level] as Load[]).push(inLoad);
-              this.spot.set(inLoad, { k: 'inBuffer', level });
-              this.claimed.delete(inLoad);
-              this.liftDone(lift);
-            }),
-          );
+          inbound.forEach(({ load }, i) => {
+            this.infeed.splice(this.infeed.indexOf(load), 1);
+            this.spot.set(load, { k: 'lift', lift: liftIdx, i });
+          });
+          // Drop off level by level, upward from the transfer height.
+          const stops = [...new Set(inbound.map((x) => x.level))].sort((p, q) => this.levelY(p) - this.levelY(q));
+          const next = (k: number): void => {
+            if (k >= stops.length) return this.liftDone(lift);
+            const level = stops[k] as number;
+            this.moveThen(lift.mover, this.levelY(level), () =>
+              this.after(h, () => {
+                for (const { load } of inbound.filter((x) => x.level === level)) {
+                  this.inBufReserved[level] = (this.inBufReserved[level] as number) - 1;
+                  (this.inBuf[level] as Load[]).push(load);
+                  this.spot.set(load, { k: 'inBuffer', level });
+                  this.claimed.delete(load);
+                }
+                next(k + 1);
+              }),
+            );
+          };
+          next(0);
         }),
       );
       return;
     }
 
-    const level = outLevel;
-    const load = (this.outBuf[level] as Load[]).find((l) => !this.claimed.has(l)) as Load;
-    this.claimed.add(load);
-    this.outfeedReserved++;
-    this.moveThen(lift.mover, this.levelY(level), () =>
-      this.after(h, () => {
-        const buf = this.outBuf[level] as Load[];
-        buf.splice(buf.indexOf(load), 1);
-        this.spot.set(load, { k: 'lift', lift: liftIdx });
+    // Outbound: claim loads level by level, nearest level first, up to the lift's capacity and the outfeed's room.
+    const take = Math.min(cap, outRoom);
+    const picks: { load: Load; level: number }[] = [];
+    for (const level of outLevels) {
+      for (const l of this.outBuf[level] as Load[]) {
+        if (picks.length >= take) break;
+        if (this.claimed.has(l)) continue;
+        this.claimed.add(l);
+        this.outfeedReserved++;
+        picks.push({ load: l, level });
+      }
+      if (picks.length >= take) break;
+    }
+    // Visit the levels in one sweep: from the nearest, away from the transfer height, then back down.
+    const stops = [...new Set(picks.map((x) => x.level))].sort((p, q) => this.levelY(q) - this.levelY(p));
+    if (stops.length > 1 && Math.abs(this.levelY(stops.at(-1) as number) - y) < Math.abs(this.levelY(stops[0] as number) - y)) stops.reverse();
+    let carried = 0;
+    const next = (k: number): void => {
+      if (k >= stops.length) {
         this.moveThen(lift.mover, this.transferHeight, () =>
           this.after(h, () => {
-            this.outfeedReserved--;
-            this.outfeed.push(load);
-            this.spot.set(load, { k: 'outfeed' });
-            this.claimed.delete(load);
+            for (const { load } of picks) {
+              this.outfeedReserved--;
+              this.outfeed.push(load);
+              this.spot.set(load, { k: 'outfeed' });
+              this.claimed.delete(load);
+            }
             this.liftDone(lift);
             this.releaseOutfeed();
           }),
         );
-      }),
-    );
+        return;
+      }
+      const level = stops[k] as number;
+      this.moveThen(lift.mover, this.levelY(level), () =>
+        this.after(h, () => {
+          const buf = this.outBuf[level] as Load[];
+          for (const { load } of picks.filter((x) => x.level === level)) {
+            buf.splice(buf.indexOf(load), 1);
+            this.spot.set(load, { k: 'lift', lift: liftIdx, i: carried++ });
+          }
+          next(k + 1);
+        }),
+      );
+    };
+    next(0);
   }
 
   private liftDone(lift: Lift): void {

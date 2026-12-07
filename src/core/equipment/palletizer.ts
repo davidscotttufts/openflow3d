@@ -81,7 +81,7 @@ export class Palletizer implements FlowNode, BusySource {
     sim.schedule(this.opts.cycleTime ?? 6, () => {
       this.placing = false;
       this.busy.set(sim.time, false);
-      sim.metrics.inc(`${this.id}.cases`);
+      sim.metrics.mark(`${this.id}.cases`, sim.time);
       if (this.stack.length >= this.size) this.close();
     });
   }
@@ -99,7 +99,7 @@ export class Palletizer implements FlowNode, BusySource {
     const pallet = sim.createLoad(init, this.id);
     pallet.holder = this;
     this.finished = pallet;
-    sim.metrics.inc(`${this.id}.pallets`);
+    sim.metrics.mark(`${this.id}.pallets`, sim.time);
     this.release();
   }
 
@@ -239,7 +239,7 @@ export class Depalletizer implements FlowNode, BusySource {
     const init: LoadInit = { kind: 'case', length: 0.4, width: 0.3, height: 0.25, dest: p.dest, ...(this.opts.make ? this.opts.make(sim, p) : this.opts.case) };
     if (out && !out.canAccept({ length: init.length ?? 0.4 })) return;
     const c = sim.createLoad(init, this.id);
-    sim.metrics.inc(`${this.id}.cases`);
+    sim.metrics.mark(`${this.id}.cases`, sim.time);
     if (out) out.accept(c);
     else sim.removeLoad(c);
     this.left--;
@@ -247,7 +247,7 @@ export class Depalletizer implements FlowNode, BusySource {
     if (this.left <= 0) {
       this.pallet = null;
       this.busy.set(sim.time, false);
-      sim.metrics.inc(`${this.id}.pallets`);
+      sim.metrics.mark(`${this.id}.pallets`, sim.time);
       p.log(sim.time, this.id, 'emptied');
       this.empty = p;
     }

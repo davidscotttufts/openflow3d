@@ -1,6 +1,6 @@
 import { EventQueue, type ScheduledEvent } from './events.js';
 import type { HistoryEntry } from './load.js';
-import { Load, type BusySource, type FlowNode, type LoadInit } from './load.js';
+import { Load, type BusySource, type Failable, type FlowNode, type LoadInit } from './load.js';
 import { type Pose, pose } from './math.js';
 import { Metrics } from './metrics.js';
 import { Rng } from './rng.js';
@@ -104,13 +104,18 @@ export class Simulation {
       return item;
     }
     if (isFlowNode(item)) this.registerNode(item);
+    else if (typeof (item as Partial<Failable>).setDown === 'function' && typeof (item as Partial<Failable>).id === 'string') {
+      const f = item as unknown as Failable;
+      if (this.nodeMap.has(f.id) || this.failableMap.has(f.id)) throw new Error(`Duplicate node id "${f.id}"`);
+      this.failableMap.set(f.id, f);
+    }
     if (isStepper(item)) this.steppers.push(item);
     if (typeof (item as Partial<BusySource>).busyTimes === 'function') this.busyList.push(item as BusySource);
     return item;
   }
 
   private registerNode(node: FlowNode): void {
-    if (this.nodeMap.has(node.id)) throw new Error(`Duplicate node id "${node.id}"`);
+    if (this.nodeMap.has(node.id) || this.failableMap.has(node.id)) throw new Error(`Duplicate node id "${node.id}"`);
     this.nodeMap.set(node.id, node);
     this.invalidateRoutes();
   }
@@ -125,6 +130,13 @@ export class Simulation {
     if (!n) throw new Error(`Unknown node "${id}"`);
     return n as T;
   }
+
+  /** Equipment that can fail as a whole but isn't a FlowNode (e.g. a workstation), by id. */
+  failable(id: string): Failable | undefined {
+    return this.failableMap.get(id);
+  }
+
+  private readonly failableMap = new Map<string, Failable>();
 
   get nodes(): IterableIterator<FlowNode> {
     return this.nodeMap.values();

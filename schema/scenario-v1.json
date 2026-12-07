@@ -387,6 +387,11 @@
                   2
                 ]
               },
+              "liftLoads": {
+                "type": "integer",
+                "minimum": 1,
+                "description": "Loads per lift trip (load-handling devices × loads each). Default 1."
+              },
               "bayPitch": {
                 "type": "number"
               },
@@ -964,6 +969,15 @@
               "orderPorts": {
                 "type": "integer",
                 "minimum": 1
+              },
+              "holdSource": {
+                "type": "boolean",
+                "description": "Keep a source load while an order that needs its SKU is on its way. Default false."
+              },
+              "maxHold": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "description": "Longest a source is held for an inbound order, in seconds. Default 120."
               },
               "sourcePorts": {
                 "type": "integer",

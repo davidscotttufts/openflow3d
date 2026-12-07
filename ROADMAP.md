@@ -170,7 +170,7 @@ Status: v0.9.0. Measured on an Apple-silicon laptop in Chrome, the stress page (
 
 *Why: a dependable API others can build on.*
 
-Status: 1.0.0-rc.1. Everything is done except publishing to npm, which waits for the maintainer.
+Status: 1.0.0-rc.2. Everything is done except publishing to npm, which waits for the maintainer.
 
 - [x] API freeze and semantic versioning: the policy is in [docs/api.md](docs/api.md), every export is listed in `api/exports.json`, and CI checks it
 - [x] Documentation site with live examples: `npm run docs` builds `site/docs/` and the examples gallery

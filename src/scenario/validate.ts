@@ -25,13 +25,13 @@ const KNOWN: Record<string, string[]> = {
   scenario: ['version', 'name', 'description', 'seed', 'dt', 'duration', 'nodes', 'demand', 'failures', 'kpis', '$schema'],
   track: ['type', 'id', 'path', 'speed', 'spacing', 'width', 'policy', 'exits', 'style'],
   sorter: ['type', 'id', 'path', 'carriers', 'pitch', 'speed', 'style', 'maxLaps', 'inducts', 'chutes'],
-  workstation: ['type', 'id', 'position', 'yaw', 'orderPorts', 'sourcePorts', 'pickTime', 'sourceOutput', 'orderOutput', 'operator'],
+  workstation: ['type', 'id', 'position', 'yaw', 'orderPorts', 'sourcePorts', 'holdSource', 'maxHold', 'pickTime', 'sourceOutput', 'orderOutput', 'operator'],
   fleet: ['type', 'id', 'kind', 'vehicles', 'speed', 'handlingTime', 'patience', 'waypoints', 'lanes', 'homes', 'pickups', 'dropoffs'],
   palletizer: ['type', 'id', 'position', 'yaw', 'perLayer', 'layers', 'cycleTime', 'output', 'pallet'],
   depalletizer: ['type', 'id', 'position', 'yaw', 'cycleTime', 'cases', 'case', 'output', 'palletOutput'],
   dock: ['type', 'id', 'position', 'yaw', 'mode', 'interval', 'firstAt', 'capacity', 'handlingTime', 'load', 'output', 'maxDwell', 'maneuverTime'],
   station: ['type', 'id', 'position', 'yaw', 'capacity', 'processTime', 'output'],
-  aisle: ['type', 'id', 'position', 'yaw', 'levels', 'bays', 'depth', 'lifts', 'bayPitch', 'levelHeight', 'firstLevel', 'transferHeight', 'shuttle', 'lift', 'output', 'fill'],
+  aisle: ['type', 'id', 'position', 'yaw', 'levels', 'bays', 'depth', 'lifts', 'liftLoads', 'bayPitch', 'levelHeight', 'firstLevel', 'transferHeight', 'shuttle', 'lift', 'output', 'fill'],
   source: ['type', 'id', 'output', 'interval', 'rate', 'limit', 'load'],
   sink: ['type', 'id', 'position'],
   orders: ['type', 'id', 'rate', 'lines', 'skus', 'release'],
@@ -218,6 +218,7 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
         positive(n, 'bays', p, { int: true, min: 1 });
         if (n.depth !== undefined && n.depth !== 1 && n.depth !== 2) err(`${p}.depth`, 'must be 1 or 2');
         if (n.lifts !== undefined && n.lifts !== 1 && n.lifts !== 2) err(`${p}.lifts`, 'must be 1 or 2');
+        if (n.liftLoads !== undefined && !(Number.isInteger(n.liftLoads) && (n.liftLoads as number) >= 1)) err(`${p}.liftLoads`, 'must be a whole number, 1 or more');
         for (const k of ['bayPitch', 'levelHeight', 'firstLevel', 'transferHeight']) positive(n, k, p);
         for (const h of ['shuttle', 'lift']) {
           const v = n[h];
@@ -274,6 +275,8 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
         placed(n, p);
         positive(n, 'orderPorts', p, { int: true, min: 1 });
         positive(n, 'sourcePorts', p, { int: true, min: 1 });
+        positive(n, 'maxHold', p);
+        if (n.holdSource !== undefined && typeof n.holdSource !== 'boolean') err(`${p}.holdSource`, 'must be true or false');
         if (n.pickTime !== undefined) dist(n.pickTime, `${p}.pickTime`);
         out(n, 'sourceOutput', p);
         out(n, 'orderOutput', p);

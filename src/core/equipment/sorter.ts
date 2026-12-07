@@ -235,10 +235,10 @@ export class LoopSorter implements FlowNode, BusySource, FailableParts {
           c.load = null;
           c.target = null;
           load.log(sim.time, this.id, chute.reject ? 'rejected' : 'sorted');
-          sim.metrics.inc(chute.reject ? `${this.id}.rejected` : `${this.id}.sorted`);
+          sim.metrics.mark(chute.reject ? `${this.id}.rejected` : `${this.id}.sorted`, sim.time);
           chute.node.accept(load);
         } else if (!chute.reject) {
-          sim.metrics.inc(`${this.id}.recirculated`);
+          sim.metrics.mark(`${this.id}.recirculated`, sim.time);
         }
       }
     }
@@ -269,7 +269,7 @@ export class LoopSorter implements FlowNode, BusySource, FailableParts {
         c.inductAt = induct.at;
         load.holder = this;
         load.log(sim.time, this.id, 'inducted');
-        sim.metrics.inc(`${this.id}.inducted`);
+        sim.metrics.mark(`${this.id}.inducted`, sim.time);
         if (!c.target) sim.metrics.inc('route.unreachable');
       }
     }

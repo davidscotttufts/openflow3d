@@ -65,6 +65,8 @@ export interface AisleSpec {
   bays?: number;
   depth?: 1 | 2;
   lifts?: 1 | 2;
+  /** Loads per lift trip (load-handling devices × loads each). Default 1. */
+  liftLoads?: number;
   bayPitch?: number;
   levelHeight?: number;
   firstLevel?: number;
@@ -117,6 +119,10 @@ export interface WorkstationSpec {
   position: Point;
   yaw?: number;
   orderPorts?: number;
+  /** Keep a source load while an order that needs its SKU is on its way here. Default false. */
+  holdSource?: boolean;
+  /** Longest a source is held for an inbound order, in seconds. Default 120. */
+  maxHold?: number;
   sourcePorts?: number;
   /** Seconds per unit picked. */
   pickTime?: Dist;

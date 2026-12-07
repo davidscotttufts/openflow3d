@@ -64,6 +64,17 @@ export interface FailableParts {
   setPartDown(part: string, index: number, down: boolean): void;
 }
 
+/**
+ * Equipment that isn't a FlowNode but can fail as a whole (its id is a
+ * failure target). Registered by `sim.add`.
+ */
+export interface Failable {
+  readonly id: string;
+  readonly down: boolean;
+  /** Fail or repair. Resume work on repair. */
+  setDown(down: boolean): void;
+}
+
 export class Load {
   readonly id: number;
   readonly kind: string;

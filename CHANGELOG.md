@@ -2,6 +2,14 @@
 
 All notable changes. Versions follow [semantic versioning](docs/api.md).
 
+## 1.0.0-rc.2
+
+Engine gaps found while building a full goods-to-person site on 1.0.0-rc.1:
+- **Multi-load lifts:** `StorageAisle` `liftLoads`. A lift carries several loads per trip, dropping them level by level on the way in and collecting from several levels on the way out. The default of 1 leaves results unchanged.
+- **Workstation failures:** a `Workstation` can now be a failure target, through the new `Failable` hook (`setDown`), which other non-node equipment can use too.
+- **Holding a source:** `Workstation` `holdSource` and `maxHold` keep a source load while an order that needs it is on its way.
+- **Hourly rates:** sorter, dock, palletizer and workstation counters are recorded with timestamps, so `ratePerHour` works on them. Counts are unchanged. `Metrics.mark` takes an optional count.
+
 ## 1.0.0-rc.1
 
 Release candidate for the first stable release.

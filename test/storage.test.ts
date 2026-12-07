@@ -100,3 +100,33 @@ describe('StorageAisle', () => {
     }
   });
 });
+
+describe('multi-load lifts', () => {
+  const timeToRetrieve = (liftLoads: number) => {
+    const { sim, aisle } = build({ levels: 8, liftLoads, queueCapacity: 6 });
+    const loads = aisle.fill(40);
+    for (const l of loads.slice(0, 24)) aisle.retrieve(l);
+    let t = 0;
+    while (sim.time < 3000 && sim.metrics.count('out.consumed') < 24) sim.advanceTo(sim.time + 1);
+    t = sim.time;
+    return { t, out: sim.metrics.count('out.consumed'), stored: aisle.stored };
+  };
+
+  it('carries several loads per trip and finishes sooner, losing none', () => {
+    const one = timeToRetrieve(1);
+    const three = timeToRetrieve(3);
+    expect(one.out).toBe(24);
+    expect(three.out).toBe(24);
+    expect(three.stored).toBe(16);
+    expect(three.t).toBeGreaterThan(0);
+    expect(three.t).toBeLessThan(one.t);
+  });
+
+  it('stores inbound loads on several levels in one trip', () => {
+    const { sim, aisle, inTrack } = build({ levels: 6, liftLoads: 2 });
+    for (let i = 0; i < 10; i++) sim.schedule(i * 1.5, () => inTrack.canAccept({ length: 0.6 }) && inTrack.accept(sim.createLoad()));
+    sim.run(600);
+    expect(aisle.stored).toBe(sim.loadCount);
+    expect(aisle.stored).toBeGreaterThanOrEqual(8);
+  });
+});

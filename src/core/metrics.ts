@@ -63,14 +63,14 @@ export class Metrics {
   }
 
   /** Record that an event in series `name` happened at `t` (and bump its counter). */
-  mark(name: string, t: number): void {
-    this.inc(name);
+  mark(name: string, t: number, n = 1): void {
+    this.inc(name, n);
     let s = this.series.get(name);
     if (!s) {
       s = [];
       this.series.set(name, s);
     }
-    s.push(t);
+    for (let i = 0; i < n; i++) s.push(t);
     // Prune occasionally; timestamps are pushed in time order.
     if (s.length > 4096 && (s[0] as number) < t - this.maxWindow) {
       const cut = t - this.maxWindow;

@@ -75,7 +75,7 @@ export class TruckDock implements FlowNode, BusySource {
     sim.add(this);
     const arrive = () => {
       this.yard++;
-      sim.metrics.inc(`${this.id}.arrivals`);
+      sim.metrics.mark(`${this.id}.arrivals`, sim.time);
       sim.metrics.stat(`${this.id}.yardMax`).add(this.yard);
       sim.schedule(Math.max(1, sample(opts.interval, sim.rng)), arrive);
     };
@@ -103,7 +103,7 @@ export class TruckDock implements FlowNode, BusySource {
     load.holder = this;
     load.log(this.sim.time, this.id, 'loaded');
     this.loads.push(load);
-    this.sim.metrics.inc(`${this.id}.loads`);
+    this.sim.metrics.mark(`${this.id}.loads`, this.sim.time);
   }
 
   step(): void {
@@ -144,7 +144,7 @@ export class TruckDock implements FlowNode, BusySource {
           if (next && t + 1e-9 >= this.nextHandle && !this.down && (!out || out.canAccept(next))) {
             this.loads.pop();
             this.toUnload--;
-            sim.metrics.inc(`${this.id}.loads`);
+            sim.metrics.mark(`${this.id}.loads`, sim.time);
             next.log(t, this.id, 'unloaded');
             if (out) out.accept(next);
             else sim.removeLoad(next);
@@ -174,7 +174,7 @@ export class TruckDock implements FlowNode, BusySource {
     this.docked = false;
     this.phase = 'leaving';
     this.phaseUntil = t + (this.opts.maneuverTime ?? 60);
-    sim.metrics.inc(`${this.id}.trucks`);
+    sim.metrics.mark(`${this.id}.trucks`, sim.time);
     sim.metrics.stat(`${this.id}.dwell`).add(t - this.dockedAt);
     if (this.mode === 'outbound') {
       sim.metrics.stat(`${this.id}.fill`).add(this.loads.length / this.capacity);

@@ -48,7 +48,8 @@ export class Failures {
     try {
       node = this.sim.node(id ?? '');
     } catch {
-      return `unknown node "${id}"`;
+      if (!this.sim.failable(id ?? '')) return `unknown node "${id}"`;
+      return part === undefined ? null : `"${id}" has no parts that fail on their own`;
     }
     if (part === undefined) return null;
     const i = Number(idx);
@@ -78,6 +79,17 @@ export class Failures {
     return (this.downTotal.get(target) ?? 0) + (since !== undefined ? this.sim.time - since : 0);
   }
 
+  private record(target: FailureTarget, down: boolean): void {
+    const t = this.sim.time;
+    if (down) this.downSince.set(target, t);
+    else {
+      const since = this.downSince.get(target) ?? t;
+      this.downTotal.set(target, (this.downTotal.get(target) ?? 0) + t - since);
+      this.downSince.delete(target);
+    }
+    this.log.push({ t, target, down });
+  }
+
   /** Fail (`down = true`) or repair (`false`) a target now. */
   set(target: FailureTarget, down: boolean): void {
     const err = this.check(target);
@@ -85,6 +97,13 @@ export class Failures {
     if (down === this.isDown(target)) return;
     const sim = this.sim;
     const [id, part, idx] = target.split('/') as [string, string | undefined, string | undefined];
+    const whole = sim.failable(id);
+    if (whole) {
+      whole.setDown(down);
+      this.record(target, down);
+      sim.invalidateRoutes();
+      return;
+    }
     const node = sim.node(id);
     if (part !== undefined && isFailableParts(node)) node.setPartDown(part, Number(idx), down);
     else if (part === 'shuttle') (node as StorageAisle).setShuttleDown(Number(idx), down);
@@ -100,14 +119,8 @@ export class Failures {
       node.down = down;
     } else node.down = down;
 
-    if (down) this.downSince.set(target, sim.time);
-    else {
-      const since = this.downSince.get(target) ?? sim.time;
-      this.downTotal.set(target, (this.downTotal.get(target) ?? 0) + sim.time - since);
-      this.downSince.delete(target);
-    }
+    this.record(target, down);
     if (!part) sim.invalidateRoutes();
-    this.log.push({ t: sim.time, target, down });
     sim.metrics.inc(down ? 'failures' : 'repairs');
     sim.emit('availability', { target, down });
   }

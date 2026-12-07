@@ -26,6 +26,7 @@
     "DockSpec": "interface",
     "DropoffOptions": "interface",
     "EventQueue": "class",
+    "Failable": "interface",
     "FailableParts": "interface",
     "FailureEvent": "interface",
     "failures": "function",

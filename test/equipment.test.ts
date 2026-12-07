@@ -259,3 +259,72 @@ describe('fleet standoffs', () => {
     }
   });
 });
+
+describe('workstation failures, holding and rates', () => {
+  const station = (opts: Partial<ConstructorParameters<typeof Workstation>[1]> = {}) => {
+    const sim = new Simulation({ seed: 3 });
+    const ws = new Workstation(sim, { id: 'ws', position: vec3(), pickTime: 2, ...opts });
+    const give = (port: 'source' | 'order', data: Record<string, unknown>, dest = 'ws') => {
+      const l = sim.createLoad({ data, dest });
+      const p = port === 'source' ? ws.sourcePort : ws.orderPort;
+      expect(p.canAccept(l)).toBe(true);
+      p.accept(l);
+      return l;
+    };
+    return { sim, ws, give };
+  };
+
+  it('a workstation is a failure target: no picks while down, picking resumes on repair', () => {
+    const { sim, ws, give } = station();
+    const f = failures(sim);
+    give('order', { need: { a: 1, b: 1 } });
+    give('source', { sku: 'a' }); // first pick starts now
+    f.set('ws', true);
+    expect(ws.down).toBe(true);
+    expect(ws.orderPort.canAccept({ length: 0.6 })).toBe(false);
+    sim.run(30);
+    expect(sim.metrics.count('ws.picks')).toBe(1); // the pick under way finished; nothing new started
+    expect(ws.sourcePort.loads).toHaveLength(1); // a station that is down releases nothing
+    f.set('ws', false);
+    give('source', { sku: 'b' });
+    sim.run(30);
+    expect(sim.metrics.count('ws.picks')).toBe(2);
+    expect(sim.metrics.count('ws.orders')).toBe(1);
+    expect(f.downtime('ws')).toBeCloseTo(30, 0);
+    expect(f.check('ws/port/0')).toMatch(/no parts/);
+  });
+
+  it('holdSource keeps a source for an order that is on its way', () => {
+    for (const hold of [false, true]) {
+      const { sim, ws, give } = station({ holdSource: hold, maxHold: 60 });
+      // The matching order exists already (in transit) and arrives 20 s later.
+      const order = sim.createLoad({ data: { need: { a: 2 } }, dest: 'ws.order' });
+      give('source', { sku: 'a' });
+      sim.schedule(20, () => ws.orderPort.accept(order));
+      sim.run(25);
+      expect(ws.holding).toBe(false);
+      sim.run(60);
+      if (hold) expect(sim.metrics.count('ws.picks')).toBe(2);
+      else expect(sim.metrics.count('ws.picks')).toBe(0);
+    }
+  });
+
+  it('holding gives up after maxHold', () => {
+    const { sim, ws, give } = station({ holdSource: true, maxHold: 10 });
+    sim.createLoad({ data: { need: { a: 1 } }, dest: 'ws' }); // never arrives
+    give('source', { sku: 'a' });
+    sim.run(5);
+    expect(ws.holding).toBe(true);
+    sim.run(10);
+    expect(ws.holding).toBe(false);
+    expect(sim.metrics.count('ws.sources')).toBe(1);
+  });
+
+  it('sorter, dock and palletizer counts have hourly rates', async () => {
+    const { distributionCentreSpec } = await import('../examples/scenarios/distribution-centre.js');
+    const { runScenario } = await import('../src/core/index.js');
+    const { sim } = runScenario(distributionCentreSpec(), { duration: 3600 });
+    expect(sim.metrics.ratePerHour('sorter.sorted', sim.time, 1800)).toBeGreaterThan(0);
+    expect(sim.metrics.ratePerHour('depal.cases', sim.time, 3600) + sim.metrics.ratePerHour('pal-1.cases', sim.time, 3600)).toBeGreaterThan(0);
+  });
+});

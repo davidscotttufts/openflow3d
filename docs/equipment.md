@@ -70,6 +70,8 @@ Utilisation is the share of carriers that are loaded.
 - **Without data:** each pair gets one pick.
 - **In code:** the matching rules can be replaced with the `picks` and `orderDone` options.
 - **Robot arm:** `operator: "robot"` draws a robot arm, and the arm swings while picking.
+- **Holding a source:** with `holdSource: true`, a source that no order at the station needs stays put while an order that needs its SKU is on its way (any load whose `dest` is the station, or `<id>.order`, and whose `need` lists the SKU). It is held for at most `maxHold` seconds (default 120). In code, `holdSource` can also be a function.
+- **Failures:** the station's id is a failure target. While it is down, no new pick starts and the ports take nothing; a pick under way finishes. Picking resumes on repair.
 
 ## Fleet (AMRs, AGVs, forklifts)
 
@@ -117,6 +119,22 @@ Utilisation is the share of carriers that are loaded.
 - **Positioning:** trucks back up to the door along the dock's −x direction, so use `yaw` to point them out of the building.
 - **Statistics:** `<id>.trucks`, `<id>.loads`, `<id>.fill` and `<id>.dwell`.
 
+## Storage aisle: multi-load lifts
+
+`liftLoads` (default 1) is how many loads a lift carries per trip: load-handling devices × loads each.
+
+- **Inbound:** a trip drops loads at each of their levels on the way up.
+- **Outbound:** a trip collects from several levels, nearest first, before returning to the transfer level.
+- **Timing:** `lift.handlingTime` is spent once per stop, because the devices work in parallel.
+
+## Rates
+
+Throughput counters are recorded with timestamps, so `sim.metrics.ratePerHour(name, now, window)` works on them:
+- the sorter's `sorted`, `rejected`, `recirculated` and `inducted`;
+- the dock's `arrivals`, `loads` and `trucks`;
+- the palletizer's `cases` and `pallets`;
+- the workstation's `picks`, `lines`, `orders` and `sources`.
+
 ## Writing your own
 
 A custom component is a class that implements `FlowNode` (`canAccept`, `accept`, `poseOf`) and, if it moves over time, `step()`. Register it with `sim.add(...)`. Three optional hooks connect it to the rest of the library:
@@ -126,5 +144,6 @@ A custom component is a class that implements `FlowNode` (`canAccept`, `accept`,
 | `outlets()`: the nodes it passes loads to | routing by destination (`sim.closestTo`) |
 | `busyTimes(now)`: `[key, busy seconds]` per part | utilisation heat and `utilisation` KPIs |
 | `checkPart` / `setPartDown`: named parts that fail on their own | `failures(sim)` and scenario `failures` |
+| `Failable` (`id`, `down`, `setDown(down)`): equipment that isn't a `FlowNode` but fails as a whole | `failures(sim)` and scenario `failures` |
 
 To draw it, add an `EquipmentRenderer` through the view's `renderers` option.
