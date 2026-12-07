@@ -11,10 +11,14 @@ mkdirSync(out, { recursive: true });
 const pages = [
   ['demo', 'index.html'],
   ['stress', 'stress.html'],
+  ['react', 'react.html'],
+  ['r3f', 'r3f.html'],
 ];
 for (const [name, file] of pages) {
   const result = await build({
-    entryPoints: [join(root, `examples/browser/${name}.ts`)],
+    entryPoints: [join(root, `examples/browser/${name}.${name === 'react' || name === 'r3f' ? 'tsx' : 'ts'}`)],
+    jsx: 'automatic',
+    define: { 'process.env.NODE_ENV': '"production"' },
     bundle: true,
     format: 'esm',
     minify: true,

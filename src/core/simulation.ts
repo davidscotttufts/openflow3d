@@ -153,7 +153,8 @@ export class Simulation {
 
   /** Advance the simulation by one fixed step. */
   step(): void {
-    const end = this.time + this.dt;
+    // Derive time from the step count so it never drifts (20 ms × 1,000 is exactly 20 s).
+    const end = (this.stepCount + 1) * this.dt;
     const ev = this.events;
     while (ev.peekTime() <= end) {
       const e = ev.pop();

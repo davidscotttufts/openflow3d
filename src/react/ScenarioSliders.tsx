@@ -1,0 +1,95 @@
+import { type CSSProperties, useMemo, useState } from 'react';
+import type { Simulation, SimulationOptions } from '../core/simulation.js';
+import { Timeline } from '../core/timeline.js';
+import { muted, panel } from './styles.js';
+
+export interface ScenarioParam {
+  key: string;
+  label: string;
+  min: number;
+  max: number;
+  step?: number;
+  /** Format the value for display. */
+  format?: (value: number) => string;
+}
+
+export type ScenarioValues = Record<string, number>;
+
+/**
+ * A timeline built from parameter values. Changing a value rebuilds the
+ * scenario from time 0 with the same seed, so runs compare fairly.
+ */
+export function useScenario<T>(
+  build: (sim: Simulation, values: ScenarioValues) => T,
+  initial: ScenarioValues,
+  options: SimulationOptions = {},
+): { timeline: Timeline<T>; values: ScenarioValues; set: (key: string, value: number) => void; reset: () => void } {
+  const [values, setValues] = useState(initial);
+  const seed = options.seed;
+  const dt = options.dt;
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const timeline = useMemo(() => new Timeline((sim) => build(sim, values), { seed, dt }), [values, seed, dt]);
+  return {
+    timeline,
+    values,
+    set: (key, value) => setValues((v) => (v[key] === value ? v : { ...v, [key]: value })),
+    reset: () => setValues(initial),
+  };
+}
+
+export interface ScenarioSlidersProps {
+  params: ScenarioParam[];
+  values: ScenarioValues;
+  /** Called when a slider is released (not on every move, so the scenario rebuilds once). */
+  onChange: (key: string, value: number) => void;
+  title?: string;
+  className?: string;
+  style?: CSSProperties;
+}
+
+/** One slider per scenario parameter. */
+export function ScenarioSliders(props: ScenarioSlidersProps) {
+  const [draft, setDraft] = useState<ScenarioValues>({});
+  return (
+    <section
+      aria-label={props.title ?? 'Scenario'}
+      className={props.className}
+      style={props.className ? props.style : { ...panel, display: 'grid', gap: 8, minWidth: 220, ...props.style }}
+    >
+      {props.title ? <h3 style={{ margin: 0, fontSize: 14 }}>{props.title}</h3> : null}
+      {props.params.map((p) => {
+        const value = draft[p.key] ?? props.values[p.key] ?? p.min;
+        const fmt = p.format ?? ((x: number) => String(x));
+        const commit = () => {
+          const d = draft[p.key];
+          if (d === undefined) return;
+          setDraft(({ [p.key]: _, ...rest }) => rest);
+          props.onChange(p.key, d);
+        };
+        return (
+          <label key={p.key} style={{ display: 'grid', gap: 2 }}>
+            <span style={{ display: 'flex', justifyContent: 'space-between' }}>
+              <span style={muted}>{p.label}</span>
+              <b style={{ fontVariantNumeric: 'tabular-nums' }}>{fmt(value)}</b>
+            </span>
+            <input
+              type="range"
+              min={p.min}
+              max={p.max}
+              step={p.step ?? 1}
+              value={value}
+              onChange={(e) => {
+                // Read now: React clears currentTarget before a state updater runs.
+                const next = Number(e.currentTarget.value);
+                setDraft((d) => ({ ...d, [p.key]: next }));
+              }}
+              onPointerUp={commit}
+              onKeyUp={commit}
+              onBlur={commit}
+            />
+          </label>
+        );
+      })}
+    </section>
+  );
+}

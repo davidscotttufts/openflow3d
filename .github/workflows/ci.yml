@@ -24,3 +24,4 @@ jobs:
       - run: npm run check
       - run: node examples/headless.mjs
       - run: npm run demo
+      - run: npm run check:react18

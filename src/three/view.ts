@@ -79,8 +79,7 @@ export class FlowView {
   readonly theme: Theme;
   readonly loads: LoadLayer;
   readonly equipment = new Group();
-  /** Simulated seconds per real second. */
-  speed: number;
+  private speedValue: number;
   maxStepsPerFrame: number;
   /** Keep the camera on the selected load. */
   follow = true;
@@ -117,7 +116,7 @@ export class FlowView {
     this.container = opts.container;
     this.source = opts.source;
     this.theme = { ...defaultTheme, ...opts.theme };
-    this.speed = opts.speed ?? 1;
+    this.speedValue = opts.speed ?? 1;
     this.maxStepsPerFrame = opts.maxStepsPerFrame ?? 5000;
     this.describe = opts.describe ?? defaultDescribe;
     this.describeNode = opts.describeNode ?? defaultDescribeNode;
@@ -252,16 +251,35 @@ export class FlowView {
     return this.running;
   }
 
+  /** Simulated seconds per real second. */
+  get speed(): number {
+    return this.speedValue;
+  }
+
+  set speed(v: number) {
+    if (v === this.speedValue) return;
+    this.speedValue = v;
+    this.notify();
+  }
+
+  /** Tell listeners the view's state changed, even with no new frame (paused, speed, view). */
+  private notify(): void {
+    if (!this.disposed) this.emit('frame', this);
+  }
+
   play(): void {
     if (this.running || this.disposed) return;
     this.running = true;
+    this.notify();
     this.lastFrame = performance.now();
     this.wanted = this.sim.time;
     this.raf = requestAnimationFrame(this.tick);
   }
 
   pause(): void {
+    if (!this.running) return;
     this.running = false;
+    this.notify();
   }
 
   /**
@@ -357,6 +375,7 @@ export class FlowView {
     }
     this.resize();
     if (!this.running) this.render();
+    this.notify();
   }
 
   /** Point the camera so the whole layout is in view. */

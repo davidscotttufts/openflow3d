@@ -19,4 +19,4 @@ export {
   type SlotAddress,
 } from './equipment/storage.js';
 
-export const VERSION = '0.2.0';
+export const VERSION = '0.3.0';

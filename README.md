@@ -4,7 +4,7 @@
 
 openflow3d simulates conveyors, automated storage aisles, shuttles, lifts, workstations and the loads moving between them. It's built for digital twins, sales demos, training tools and sizing studies that run in a web page.
 
-> **Status: v0.2.** The simulation engine and the three.js renderer are usable and tested. The React wrapper (v0.3) comes next. See the [roadmap](ROADMAP.md).
+> **Status: v0.3.** The engine, the three.js renderer and the React kit are usable and tested. Scenarios and what-ifs (v0.4) come next. See the [roadmap](ROADMAP.md).
 
 ## Why
 
@@ -64,7 +64,33 @@ The renderer draws conveyors, racks, shuttles, lifts and stations from the simul
 
 Pass a `Timeline` as the `source` to make `seek(t)` work in both directions. `renderAt(t)` draws an exact frame for video capture.
 
-**Demos:** `npm run demo` writes a single-file goods-to-person demo to `site/index.html`, plus `site/stress.html` with 5,000 moving loads. The demo accepts `?levels=20&bays=150&stations=5` in its URL.
+## React
+
+```tsx
+import { ControlBar, KpiPanel, LoadInspector, OpenFlowView, ScenarioSliders, useScenario } from 'openflow3d/react';
+
+function Twin() {
+  const scenario = useScenario((sim, v) => buildMyLayout(sim, v), { stations: 3 }, { seed: 7 });
+  return (
+    <OpenFlowView source={scenario.timeline} speed={10} style={{ height: 600 }}>
+      <ControlBar restart style={{ position: 'absolute', top: 12, left: 12 }} />
+      <KpiPanel style={{ position: 'absolute', top: 70, left: 12 }}
+        kpis={[{ label: 'Picks / hour', value: (s) => s.metrics.ratePerHour('picks', s.time), chart: true }]} />
+      <div style={{ position: 'absolute', top: 12, right: 12, width: 280 }}>
+        <ScenarioSliders params={[{ key: 'stations', label: 'Stations', min: 1, max: 6 }]}
+          values={scenario.values} onChange={scenario.set} />
+        <LoadInspector />
+      </div>
+    </OpenFlowView>
+  );
+}
+```
+
+`<OpenFlowView>` works with React 18 and 19 and doesn't need react-three-fiber. Components inside it find the view through context. Each one also takes a `view` prop, and can be restyled with `--of3d-*` CSS variables or your own `className`.
+
+If your app already uses react-three-fiber, drop `<FlowScene source={sim} />` from `openflow3d/r3f` into your own `<Canvas>`.
+
+**Demos:** `npm run demo` writes a single-file goods-to-person demo to `site/index.html`, plus `site/stress.html` with 5,000 moving loads, `site/react.html` (the React kit) and `site/r3f.html` (react-three-fiber). The demo accepts `?levels=20&bays=150&stations=5` in its URL.
 
 `examples/headless.mjs` runs a fuller system: a storage aisle feeding two pick stations, with returning totes. Run it with `npm run build && node examples/headless.mjs`.
 

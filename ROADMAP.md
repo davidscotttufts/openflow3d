@@ -59,12 +59,14 @@ openflow3d is an open-source library for **deterministic, interactive 3D materia
 
 *Why: most host apps are React; give them a drop-in component.*
 
-- [ ] `<OpenFlowView>` component that works with React 18 and 19, with no react-three-fiber requirement
-- [ ] Optional react-three-fiber adapter for apps that already use it
-- [ ] Control bar: play, pause, speed, seek, reset
-- [ ] Load inspector card: what it is, where it's going, where it has been, time in system
-- [ ] KPI panel with live charts
-- [ ] Scenario sliders bound to engine parameters
+**Done in 0.3.0.** Import from `openflow3d/react` and `openflow3d/r3f`. CI renders the kit with React 18 (`npm run check:react18`); the tests use React 19.
+
+- [x] `<OpenFlowView>` component that works with React 18 and 19, with no react-three-fiber requirement
+- [x] Optional react-three-fiber adapter for apps that already use it
+- [x] Control bar: play, pause, speed, seek, reset
+- [x] Load inspector card: what it is, where it's going, where it has been, time in system
+- [x] KPI panel with live charts (SVG, no chart library; crosshair and tooltip on hover)
+- [x] Scenario sliders bound to engine parameters (`useScenario` rebuilds the run with the same seed, so runs compare fairly)
 
 ## v0.4: Scenarios and what-ifs
 

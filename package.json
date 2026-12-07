@@ -1,6 +1,6 @@
 {
   "name": "openflow3d",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Deterministic, interactive 3D material-flow simulation for the browser: conveyors, storage aisles, shuttles, lifts and workstations.",
   "license": "Apache-2.0",
   "author": "David Tufts",
@@ -15,6 +15,14 @@
     "./three": {
       "types": "./dist/three/index.d.ts",
       "import": "./dist/three/index.js"
+    },
+    "./react": {
+      "types": "./dist/react/index.d.ts",
+      "import": "./dist/react/index.js"
+    },
+    "./r3f": {
+      "types": "./dist/r3f/index.d.ts",
+      "import": "./dist/r3f/index.js"
     }
   },
   "files": [
@@ -30,7 +38,8 @@
     "test": "vitest run",
     "check": "npm run typecheck && npm test && npm run build",
     "example": "npm run build && node examples/headless.mjs",
-    "demo": "node scripts/build-demo.mjs"
+    "demo": "node scripts/build-demo.mjs",
+    "check:react18": "node scripts/check-react18.mjs"
   },
   "keywords": [
     "simulation",
@@ -55,17 +64,32 @@
     "node": ">=18"
   },
   "devDependencies": {
+    "@react-three/fiber": "^9.8.2",
+    "@testing-library/react": "^16.3.3",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
     "@types/three": "^0.187.0",
     "esbuild": "^0.28.2",
+    "jsdom": "^29.1.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "three": "^0.187.0",
     "typescript": "^5.6.0",
     "vitest": "^3.2.0"
   },
   "peerDependencies": {
-    "three": ">=0.160.0"
+    "three": ">=0.160.0",
+    "react": ">=18",
+    "@react-three/fiber": ">=8"
   },
   "peerDependenciesMeta": {
     "three": {
+      "optional": true
+    },
+    "react": {
+      "optional": true
+    },
+    "@react-three/fiber": {
       "optional": true
     }
   }

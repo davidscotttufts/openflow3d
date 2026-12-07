@@ -1,0 +1,114 @@
+import type { CSSProperties } from 'react';
+import type { ViewMode } from '../three/view.js';
+import { type ViewLike, formatClock, useFrameValue, useView } from './context.js';
+import { button, muted, panel } from './styles.js';
+
+export interface ControlBarProps {
+  view?: ViewLike | null;
+  /** Speed choices, in simulated seconds per real second. */
+  speeds?: number[];
+  /** Camera views to offer; empty to hide. */
+  views?: { mode: ViewMode; label: string }[];
+  /** Length of the seek slider in seconds; omit to hide the slider. */
+  duration?: number;
+  /** Show a restart button (seeks to 0; needs a Timeline source to go backward). */
+  restart?: boolean;
+  className?: string;
+  style?: CSSProperties;
+}
+
+const DEFAULT_VIEWS: { mode: ViewMode; label: string }[] = [
+  { mode: 'orbit', label: '3D' },
+  { mode: 'plan', label: 'Plan' },
+  { mode: 'ride', label: 'Ride' },
+];
+
+/** Play, pause, clock, speed, seek, restart and camera view. */
+export function ControlBar(props: ControlBarProps) {
+  const view = useView(props.view);
+  const state = useFrameValue(
+    view,
+    (v) => ({ playing: v.playing, time: Math.floor(v.time), speed: v.speed, mode: v.view, lagging: v.lagging }),
+    100,
+    (a, b) => a.playing === b.playing && a.time === b.time && a.speed === b.speed && a.mode === b.mode && a.lagging === b.lagging,
+  );
+  if (!view || !state) return null;
+  const speeds = props.speeds ?? [1, 10, 50, 200];
+  const views = props.views ?? DEFAULT_VIEWS;
+  return (
+    <div
+      className={props.className}
+      role="toolbar"
+      aria-label="Simulation controls"
+      style={props.className ? props.style : { ...panel, display: 'flex', gap: 14, alignItems: 'center', flexWrap: 'wrap', ...props.style }}
+    >
+      <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+        <button
+          type="button"
+          style={{ ...button(), minWidth: 64, fontWeight: 600 }}
+          onClick={() => {
+            if (view.playing) view.pause();
+            else view.play();
+          }}
+        >
+          {state.playing ? 'Pause' : 'Play'}
+        </button>
+        <span aria-label="Simulation time" style={{ font: '600 15px ui-monospace, SFMono-Regular, Menlo, monospace', minWidth: '9ch' }}>
+          {formatClock(state.time)}
+        </span>
+        {state.lagging ? <span style={muted}>max speed</span> : null}
+      </div>
+      <div role="group" aria-label="Speed" style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
+        <span style={{ ...muted, marginRight: 4 }}>Speed</span>
+        {speeds.map((s) => (
+          <button
+            key={s}
+            type="button"
+            aria-pressed={state.speed === s}
+            style={button(state.speed === s)}
+            onClick={() => {
+              view.speed = s;
+              if (!view.playing) view.play();
+            }}
+          >
+            {s}×
+          </button>
+        ))}
+      </div>
+      {views.length ? (
+        <div role="group" aria-label="Camera" style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
+          <span style={{ ...muted, marginRight: 4 }}>View</span>
+          {views.map((o) => (
+            <button key={o.mode} type="button" aria-pressed={state.mode === o.mode} style={button(state.mode === o.mode)} onClick={() => view.setView(o.mode)}>
+              {o.label}
+            </button>
+          ))}
+        </div>
+      ) : null}
+      {props.duration ? (
+        <input
+          type="range"
+          aria-label="Seek"
+          min={0}
+          max={props.duration}
+          step={1}
+          value={Math.min(state.time, props.duration)}
+          onChange={(e) => view.seek(Number(e.currentTarget.value))}
+          style={{ flex: '1 1 160px' }}
+        />
+      ) : null}
+      {props.restart ? (
+        <button
+          type="button"
+          style={button()}
+          onClick={() => {
+            view.select(null);
+            view.seek(0);
+          }}
+        >
+          Restart
+        </button>
+      ) : null}
+    </div>
+  );
+}

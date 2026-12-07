@@ -108,15 +108,22 @@ export class LoadLayer {
     });
     mesh.count = i;
     this.count = i;
+    // Loads moved: let the next raycast recompute bounds (three caches them).
+    mesh.boundingSphere = null;
+    mesh.boundingBox = null;
     mesh.instanceMatrix.needsUpdate = true;
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     return replaced;
   }
 
+  /** Load id drawn by instance `i` in the last sync, or null. */
+  idAt(i: number | undefined): number | null {
+    return i !== undefined && i >= 0 && i < this.count ? this.ids[i]! : null;
+  }
+
   /** Id of the load under the ray, or null. */
   pick(raycaster: Raycaster): number | null {
     if (!this.count) return null;
-    this.mesh.computeBoundingSphere();
     const hits = raycaster.intersectObject(this.mesh, false);
     for (const h of hits) {
       if (h.instanceId !== undefined && h.instanceId < this.count) return this.ids[h.instanceId]!;

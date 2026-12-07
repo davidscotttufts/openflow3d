@@ -90,3 +90,14 @@ describe('Path.tangentAt', () => {
     expect(Math.hypot(b.x, b.y, b.z)).toBeCloseTo(1);
   });
 });
+
+describe('Simulation clock', () => {
+  it('does not drift', async () => {
+    const { Simulation } = await import('../src/core/index.js');
+    const sim = new Simulation();
+    sim.run(20);
+    expect(sim.time).toBe(20);
+    sim.run(3580);
+    expect(sim.time).toBe(3600);
+  });
+});

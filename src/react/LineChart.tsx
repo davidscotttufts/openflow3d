@@ -1,0 +1,95 @@
+import { type CSSProperties, useId, useState } from 'react';
+import { v } from './styles.js';
+
+export interface LineChartProps {
+  /** Sample times (x) and values (y), same length, x increasing. */
+  xs: readonly number[];
+  ys: readonly number[];
+  width?: number;
+  height?: number;
+  /** Line colour (a CSS colour). Default the accent. */
+  color?: string;
+  /** Format a value for the axis and tooltip. */
+  format?: (y: number) => string;
+  /** Format an x value (time) for the tooltip. */
+  formatX?: (x: number) => string;
+  /** Accessible name. */
+  label: string;
+  style?: CSSProperties;
+}
+
+/**
+ * A small single-series line chart: 2px line, a light baseline and top gridline,
+ * the latest value labelled, and a crosshair with a tooltip on hover.
+ */
+export function LineChart(props: LineChartProps) {
+  const { xs, ys } = props;
+  const w = props.width ?? 220;
+  const h = props.height ?? 56;
+  const fmt = props.format ?? ((y: number) => y.toFixed(0));
+  const fmtX = props.formatX ?? ((x: number) => x.toFixed(0));
+  const color = props.color ?? v.accent;
+  const [hover, setHover] = useState<number | null>(null);
+  const titleId = useId();
+  const pad = { l: 2, r: 2, t: 6, b: 4 };
+  if (xs.length < 2) {
+    return (
+      <svg width={w} height={h} role="img" aria-label={`${props.label}: collecting data`} style={props.style}>
+        <line x1={0} x2={w} y1={h - pad.b} y2={h - pad.b} stroke={v.line} />
+      </svg>
+    );
+  }
+  const x0 = xs[0]!;
+  const x1 = xs[xs.length - 1]!;
+  let yMax = 0;
+  for (const y of ys) if (y > yMax) yMax = y;
+  yMax = niceCeil(yMax || 1);
+  const sx = (x: number) => pad.l + ((x - x0) / (x1 - x0 || 1)) * (w - pad.l - pad.r);
+  const sy = (y: number) => pad.t + (1 - y / yMax) * (h - pad.t - pad.b);
+  let d = '';
+  for (let i = 0; i < xs.length; i++) d += `${i ? 'L' : 'M'}${sx(xs[i]!).toFixed(1)},${sy(ys[i]!).toFixed(1)}`;
+  const hi = hover;
+  return (
+    <svg
+      width={w}
+      height={h}
+      role="img"
+      aria-labelledby={titleId}
+      style={{ display: 'block', overflow: 'visible', ...props.style }}
+      onPointerMove={(e) => {
+        const r = e.currentTarget.getBoundingClientRect();
+        const x = x0 + ((e.clientX - r.left - pad.l) / (w - pad.l - pad.r)) * (x1 - x0);
+        let best = 0;
+        for (let i = 1; i < xs.length; i++) if (Math.abs(xs[i]! - x) < Math.abs(xs[best]! - x)) best = i;
+        setHover(best);
+      }}
+      onPointerLeave={() => setHover(null)}
+    >
+      <title id={titleId}>{`${props.label}: latest ${fmt(ys[ys.length - 1]!)}, peak ${fmt(Math.max(...ys))}`}</title>
+      <line x1={pad.l} x2={w - pad.r} y1={sy(yMax)} y2={sy(yMax)} stroke={v.line} strokeDasharray="2 3" />
+      <line x1={pad.l} x2={w - pad.r} y1={sy(0)} y2={sy(0)} stroke={v.line} />
+      <text x={w - pad.r} y={sy(yMax) - 2} textAnchor="end" fontSize={9} fill={v.muted}>
+        {fmt(yMax)}
+      </text>
+      <path d={d} fill="none" stroke={color} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
+      {hi !== null ? (
+        <g pointerEvents="none">
+          <line x1={sx(xs[hi]!)} x2={sx(xs[hi]!)} y1={pad.t} y2={h - pad.b} stroke={v.muted} strokeWidth={1} />
+          <circle cx={sx(xs[hi]!)} cy={sy(ys[hi]!)} r={4} fill={color} stroke="#fff" strokeWidth={2} />
+          <g transform={`translate(${Math.min(Math.max(sx(xs[hi]!), 40), w - 40)}, ${h + 4})`}>
+            <rect x={-40} y={0} width={80} height={18} rx={4} fill={v.ink} />
+            <text x={0} y={12.5} textAnchor="middle" fontSize={10} fill="#fff">
+              {fmtX(xs[hi]!)} · {fmt(ys[hi]!)}
+            </text>
+          </g>
+        </g>
+      ) : null}
+    </svg>
+  );
+}
+
+function niceCeil(x: number): number {
+  const p = 10 ** Math.floor(Math.log10(x));
+  for (const m of [1, 2, 2.5, 5, 10]) if (m * p >= x) return m * p;
+  return 10 * p;
+}
