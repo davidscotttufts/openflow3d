@@ -16,6 +16,7 @@ import {
   VERSION,
 } from '../dist/core/index.js';
 import { formatReport, inspectGltf } from '../dist/assets/index.js';
+import { buildScenePage } from './build-scene.mjs';
 
 const HELP = `openflow3d ${VERSION}
 
@@ -24,6 +25,10 @@ Usage:
   openflow3d run <scenario.json> [--duration s] [--seed n] [--every s] [--csv kpis.csv] [--history loads.csv] [--json]
   openflow3d compare <a.json> <b.json>... [--duration s] [--seed n]
   openflow3d schema            print the scenario JSON Schema
+  openflow3d build <scenario.json> -o <scene.html> [--models models.json] [--title text]
+                   [--lighting daylight|studio|warehouse|flat] [--heat congestion|utilisation]
+                   [--speed n] [--plan] [--dark] [--budget KiB]
+                               one self-contained HTML file: no network, window.render(t) for video
   openflow3d assets inspect <model.glb>... [--json]
   openflow3d assets optimize <in.glb> <out.glb> [--simplify 0.5] [--ktx2] [--keep-names]
                                (runs gltfpack, which you install separately)
@@ -33,13 +38,15 @@ Times are in simulated seconds. Without --duration, a scenario's own "duration" 
 const args = process.argv.slice(2);
 const cmd = args.shift();
 const flags = {};
-const BOOL = new Set(['json', 'ktx2', 'keep-names']);
+const BOOL = new Set(['json', 'ktx2', 'keep-names', 'plan', 'dark']);
 const files = [];
 for (let i = 0; i < args.length; i++) {
   const a = args[i];
-  if (a.startsWith('--')) {
+  if (a === '-o') flags.out = args[++i];
+  else if (a.startsWith('--')) {
     const key = a.slice(2);
     if (BOOL.has(key)) flags[key] = true;
+    else if (key === 'o') flags.out = args[++i];
     else flags[key] = args[++i];
   } else files.push(a);
 }
@@ -165,6 +172,35 @@ switch (cmd) {
       console.log(`${input} ${Math.round(a / 1024)} KB → ${output} ${Math.round(b / 1024)} KB (${Math.round((1 - b / a) * 100)}% smaller)`);
       console.log('Load it with loadModels(): the meshopt decoder is built in.');
     } else fail(HELP);
+    break;
+  }
+  case 'build': {
+    if (files.length !== 1 || !flags.out) fail(HELP);
+    const scenario = read(files[0]);
+    let page;
+    try {
+      page = buildScenePage({
+        scenario,
+        modelsFile: flags.models,
+        title: flags.title,
+        view: {
+          lighting: flags.lighting,
+          heat: flags.heat ?? null,
+          speed: num('speed'),
+          view: flags.plan ? 'plan' : 'orbit',
+          dark: !!flags.dark,
+        },
+      });
+    } catch (e) {
+      fail(`${files[0]}:\n${e.message}`);
+    }
+    writeFileSync(flags.out, page.html);
+    const kib = Buffer.byteLength(page.html) / 1024;
+    const budget = num('budget') ?? 2048;
+    for (const r of page.report) console.log(`  ${r}`);
+    console.log(`${flags.out}: ${kib.toFixed(0)} KiB (budget ${budget} KiB)${kib > budget ? '  OVER BUDGET' : ''}`);
+    console.log('Open it in a browser, or capture it frame by frame with window.render(t) (add ?capture to hide the controls).');
+    if (kib > budget) process.exit(1);
     break;
   }
   case 'schema':

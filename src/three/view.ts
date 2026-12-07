@@ -37,7 +37,7 @@ import { HeatLayer, heatGradientCSS } from './heat.js';
 import { type Lighting, type LightingPreset, applyLighting } from './lighting.js';
 import type { ModelLibrary } from './models.js';
 import { LoadLayer } from './loads.js';
-import type { HeatKind } from '../core/monitor.js';
+import { type HeatKind, monitor } from '../core/monitor.js';
 import { type Theme, defaultTheme } from './theme.js';
 
 export type ViewMode = 'orbit' | 'plan' | 'ride';
@@ -230,6 +230,10 @@ export class FlowView {
     this.frameAll();
     this.setHeat(opts.heat ?? null);
     this.syncFrame();
+    // Heat maps must sample from time 0 in every run, or seeking would change them.
+    if (this.source instanceof Timeline) this.source.onBuild((sim) => monitor(sim));
+    else monitor(this.sim);
+    this.scheduleWarm();
     if (opts.autoplay ?? true) this.play();
     else this.render();
   }
@@ -616,6 +620,24 @@ export class FlowView {
     return null;
   }
 
+  // ------------------------------------------------------------ checkpoints
+
+  private warmHandle = 0;
+
+  /** Prepare timeline checkpoints when the browser is idle (Timeline sources with `checkpoints` only). */
+  private scheduleWarm(): void {
+    const src = this.source;
+    if (!(src instanceof Timeline) || this.disposed) return;
+    const idle = (globalThis as { requestIdleCallback?: (cb: (d: { timeRemaining(): number }) => void, o?: { timeout: number }) => number })
+      .requestIdleCallback;
+    const run = (budget: number) => {
+      if (this.disposed) return;
+      src.warm(Math.max(2, Math.min(12, budget)));
+      this.warmHandle = idle ? idle((d) => run(d.timeRemaining()), { timeout: 1000 }) : (setTimeout(() => run(6), 200) as unknown as number);
+    };
+    this.warmHandle = idle ? idle((d) => run(d.timeRemaining()), { timeout: 1000 }) : (setTimeout(() => run(6), 200) as unknown as number);
+  }
+
   // ------------------------------------------------------------ equipment and models
 
   private buildEquipment(): void {
@@ -722,6 +744,9 @@ export class FlowView {
     this.disposed = true;
     this.running = false;
     cancelAnimationFrame(this.raf);
+    const cancelIdle = (globalThis as { cancelIdleCallback?: (h: number) => void }).cancelIdleCallback;
+    if (cancelIdle) cancelIdle(this.warmHandle);
+    else clearTimeout(this.warmHandle);
     const canvas = this.renderer.domElement;
     canvas.removeEventListener('pointermove', this.onPointerMove);
     canvas.removeEventListener('pointerleave', this.onPointerLeave);

@@ -33,3 +33,4 @@ export {
   type AnimationDrive,
 } from './models.js';
 export { applyLighting, PBR, type LightingPreset, type Lighting } from './lighting.js';
+export { installRenderHook, type RenderHookOptions } from './render-hook.js';

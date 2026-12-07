@@ -10,7 +10,7 @@ import { failures } from '../core/failures.js';
 import type { FlowNode, LoadInit } from '../core/load.js';
 import { Path } from '../core/path.js';
 import { Simulation, type SimulationOptions } from '../core/simulation.js';
-import { Timeline } from '../core/timeline.js';
+import { Timeline, type TimelineOptions } from '../core/timeline.js';
 import type { Track } from '../core/track.js';
 import type { KpiSpec, LoadSpec, PathSpec, ScenarioSpec } from './spec.js';
 import { assertScenario } from './validate.js';
@@ -184,7 +184,7 @@ export function kpiDef(k: KpiSpec, nodes: Map<string, FlowNode>): KpiDef {
 }
 
 /** A seekable timeline for a scenario (seed and dt from the scenario unless overridden). */
-export function scenarioTimeline(input: unknown, opts: SimulationOptions = {}): Timeline<BuiltScenario> {
+export function scenarioTimeline(input: unknown, opts: TimelineOptions = {}): Timeline<BuiltScenario> {
   const spec = assertScenario(input);
   return new Timeline((sim) => buildScenario(sim, spec), { seed: spec.seed, dt: spec.dt, ...opts });
 }

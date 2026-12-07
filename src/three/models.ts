@@ -11,10 +11,7 @@ import {
   Vector3,
   type WebGLRenderer,
 } from 'three';
-import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js';
-import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import type { FlowNode } from '../core/load.js';
 import type { Simulation } from '../core/simulation.js';
@@ -152,7 +149,12 @@ export const defaultDrive: AnimationDrive = (node, sim, d) => {
 export interface ModelLoaderOptions {
   /** Your own configured GLTFLoader, if you need more control. */
   loader?: GLTFLoader;
-  /** Decode meshopt-compressed geometry (EXT_meshopt_compression). Default true; the decoder is inline, no network. */
+  /**
+   * Decode meshopt-compressed geometry (EXT_meshopt_compression). Default true;
+   * the decoder is inline (no network) and only starts when this is on. It uses
+   * WebAssembly, so pages with a strict content security policy need
+   * 'wasm-unsafe-eval', or turn this off and use uncompressed files.
+   */
   meshopt?: boolean;
   /** Folder with the Draco decoder files, to load Draco-compressed geometry. */
   dracoDecoderPath?: string;
@@ -281,9 +283,19 @@ export class ModelLibrary {
 export async function loadModels(slots: ModelSlots, opts: ModelLoaderOptions = {}): Promise<ModelLibrary> {
   const loader = opts.loader ?? new GLTFLoader();
   if (!opts.loader) {
-    if (opts.meshopt ?? true) loader.setMeshoptDecoder(MeshoptDecoder);
-    if (opts.dracoDecoderPath) loader.setDRACOLoader(new DRACOLoader().setDecoderPath(opts.dracoDecoderPath));
-    if (opts.ktx2) loader.setKTX2Loader(new KTX2Loader().setTranscoderPath(opts.ktx2.transcoderPath).detectSupport(opts.ktx2.renderer));
+    if (opts.meshopt ?? true) {
+      const { MeshoptDecoder } = await import('three/examples/jsm/libs/meshopt_decoder.module.js');
+      loader.setMeshoptDecoder(MeshoptDecoder);
+    }
+    // Loaded only when asked for: these modules need decoder files and do work at import time.
+    if (opts.dracoDecoderPath) {
+      const { DRACOLoader } = await import('three/examples/jsm/loaders/DRACOLoader.js');
+      loader.setDRACOLoader(new DRACOLoader().setDecoderPath(opts.dracoDecoderPath));
+    }
+    if (opts.ktx2) {
+      const { KTX2Loader } = await import('three/examples/jsm/loaders/KTX2Loader.js');
+      loader.setKTX2Loader(new KTX2Loader().setTranscoderPath(opts.ktx2.transcoderPath).detectSupport(opts.ktx2.renderer));
+    }
   }
   const files = new Map<ModelSource, Promise<{ scene: Object3D; animations: AnimationClip[] }>>();
   const read = (src: ModelSource) => {

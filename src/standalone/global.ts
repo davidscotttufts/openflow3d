@@ -1,0 +1,4 @@
+// Everything in one global, `OpenFlow3D`, for pages without a bundler.
+export * from '../core/index.js';
+export * from '../three/index.js';
+export * from '../assets/index.js';

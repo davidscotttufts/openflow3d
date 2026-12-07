@@ -1,5 +1,5 @@
 export { Simulation, type SimulationOptions, type Stepper } from './simulation.js';
-export { Timeline, type ScenarioBuilder } from './timeline.js';
+export { Timeline, type ScenarioBuilder, type TimelineOptions, type CheckpointOptions } from './timeline.js';
 export { Track, type TrackOptions, type BlockedPolicy, type Router } from './track.js';
 export { Path, PathBuilder } from './path.js';
 export { Load, type LoadInit, type LoadSize, type FlowNode, type HistoryEntry } from './load.js';
@@ -38,4 +38,4 @@ export { KpiRecorder, toCSV, historyCSV, summary, type KpiDef, type KpiRow } fro
 export type { SimEvents, HistoryRow } from './simulation.js';
 export * from '../scenario/index.js';
 
-export const VERSION = '0.5.0';
+export const VERSION = '0.6.0';

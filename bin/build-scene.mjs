@@ -1,0 +1,106 @@
+// `openflow3d build`: scenario JSON (+ models) → one self-contained HTML file.
+import { existsSync, readFileSync } from 'node:fs';
+import { basename, dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { inspectGltf } from '../dist/assets/index.js';
+import { validateScenario } from '../dist/core/index.js';
+
+const here = dirname(fileURLToPath(import.meta.url));
+
+const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+// JSON inside <script>: neutralise "</script" and HTML comment openers.
+const safeJson = (v) => JSON.stringify(v).replace(/</g, '\\u003c').replace(/>/g, '\\u003e').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
+
+/**
+ * @param {object} o
+ * @param {object} o.scenario  validated scenario
+ * @param {string} [o.modelsFile]  models.json: { slot: "file.glb" | { src: "file.glb", ... } }
+ * @param {string} [o.title]
+ * @param {object} [o.view]
+ * @returns {{ html: string, report: string[] }}
+ */
+export function buildScenePage(o) {
+  const issues = validateScenario(o.scenario);
+  if (issues.length) throw new Error(issues.map((i) => `${i.path}: ${i.message}`).join('\n'));
+  const report = [];
+  const files = {};
+  let meshopt = false;
+  let models;
+  if (o.modelsFile) {
+    const base = dirname(resolve(o.modelsFile));
+    const raw = JSON.parse(readFileSync(o.modelsFile, 'utf8'));
+    const embed = (src) => {
+      if (src === null) return null;
+      const path = resolve(base, src);
+      const name = basename(path);
+      if (!files[name]) {
+        const buf = readFileSync(path);
+        const r = inspectGltf(new Uint8Array(buf));
+        if (r.extensionsUsed.includes('EXT_meshopt_compression')) meshopt = true;
+        if (r.extensionsRequired.includes('KHR_draco_mesh_compression')) throw new Error(`${src}: Draco files need decoder files and can't be embedded offline; use meshopt (assets optimize)`);
+        if (r.extensionsUsed.includes('KHR_texture_basisu')) throw new Error(`${src}: KTX2 textures need transcoder files and can't be embedded offline`);
+        files[name] = buf.toString('base64');
+        report.push(`model ${name}: ${Math.round(buf.length / 1024)} KiB, ${r.triangles.toLocaleString('en-US')} triangles`);
+      }
+      return name;
+    };
+    models = {};
+    for (const [slot, given] of Object.entries(raw)) {
+      const spec = typeof given === 'string' ? { src: given } : { ...given };
+      spec.src = embed(spec.src);
+      if (spec.lod) spec.lod = spec.lod.map((l) => ({ distance: l.distance, src: embed(l.src) }));
+      models[slot] = spec;
+    }
+  }
+  const data = { title: o.title ?? o.scenario.name ?? 'openflow3d scene', scenario: o.scenario, models, files, meshopt, view: o.view ?? {} };
+  const runtimePath = join(here, '../dist/standalone/scene.js');
+  if (!existsSync(runtimePath)) throw new Error('dist/standalone/scene.js is missing: run npm run build');
+  const runtime = readFileSync(runtimePath, 'utf8').replace(/<\/script/gi, '<\\/script');
+  // Everything is inline; nothing may be fetched. WebAssembly only when meshopt models need it.
+  const csp = [
+    "default-src 'none'",
+    `script-src 'unsafe-inline'${meshopt ? " 'wasm-unsafe-eval'" : ''}`,
+    "style-src 'unsafe-inline'",
+    'img-src data: blob:',
+    'connect-src data: blob:',
+  ].join('; ');
+  const dark = !!o.view?.dark;
+  const html = `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="${csp}">
+<meta name="generator" content="openflow3d build">
+<title>${esc(data.title)}</title>
+<style>
+  :root { --ink: ${dark ? '#eef2f6' : '#11161c'}; --muted: ${dark ? '#9aa4b0' : '#5d6773'}; --panel: ${dark ? 'rgba(24,28,34,.94)' : 'rgba(255,255,255,.94)'}; --line: ${dark ? '#39404a' : '#d5dae0'}; }
+  html, body { margin: 0; height: 100%; overflow: hidden; font: 13px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); background: ${dark ? '#15181d' : '#eef1f4'}; }
+  #view { position: absolute; inset: 0; }
+  #bar, #kpis { position: absolute; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,.08); }
+  #bar { top: 12px; left: 12px; right: 12px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 8px 12px; }
+  #bar input[type=range] { flex: 1 1 140px; min-width: 100px; }
+  #clock { font-variant-numeric: tabular-nums; min-width: 64px; }
+  .group { display: inline-flex; gap: 4px; align-items: center; }
+  .label { color: var(--muted); margin-right: 2px; }
+  button { font: inherit; color: var(--ink); background: transparent; border: 1px solid var(--line); border-radius: 6px; padding: 3px 9px; cursor: pointer; }
+  button.on { background: var(--ink); color: ${dark ? '#15181d' : '#fff'}; border-color: var(--ink); }
+  button:focus-visible, input:focus-visible { outline: 2px solid #ffb000; outline-offset: 1px; }
+  #kpis { top: 70px; right: 12px; display: grid; gap: 3px; padding: 10px 12px; min-width: 220px; }
+  #kpis div { display: flex; justify-content: space-between; gap: 18px; }
+  #kpis span { color: var(--muted); }
+  #kpis b { font-variant-numeric: tabular-nums; }
+  .of3d-heat-legend { bottom: 12px !important; }
+  body.capture #bar, body.capture #kpis, body.capture .of3d-tooltip { display: none !important; }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<div id="view" role="img" aria-label="${esc(`3D simulation: ${data.title}`)}"></div>
+<script type="application/json" id="of3d-scene">${safeJson(data)}</script>
+<script>${runtime}</script>
+</body>
+</html>
+`;
+  return { html, report };
+}

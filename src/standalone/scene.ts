@@ -1,0 +1,155 @@
+// Runtime for pages made by `openflow3d build`: reads the embedded scene, shows
+// it, and installs window.render(t) for frame-by-frame capture. No network.
+import { scenarioTimeline } from '../scenario/build.js';
+import type { HeatKind } from '../core/monitor.js';
+import { FlowView } from '../three/view.js';
+import { installRenderHook } from '../three/render-hook.js';
+import { type ModelLibrary, type ModelSource, loadModels } from '../three/models.js';
+import { darkTheme } from '../three/theme.js';
+import type { SceneData } from './scene-data.js';
+
+const PALETTE = [0x2f6fd6, 0x0f9d8a, 0x8a4fd1, 0xd1662f, 0xc23b6c, 0x5c8a1f, 0x1f7a9c, 0xa8781a];
+
+function bytes(b64: string): ArrayBuffer {
+  const s = atob(b64);
+  const out = new Uint8Array(s.length);
+  for (let i = 0; i < s.length; i++) out[i] = s.charCodeAt(i);
+  return out.buffer;
+}
+
+function el<K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Record<string, string> = {}, text?: string): HTMLElementTagNameMap[K] {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+
+const fmt = (v: number) => (!Number.isFinite(v) ? '—' : Math.abs(v) <= 1 && v % 1 !== 0 ? `${Math.round(v * 100)}%` : Math.round(v).toLocaleString('en-US'));
+const clock = (t: number) => [Math.floor(t / 3600), Math.floor((t % 3600) / 60), Math.floor(t % 60)].map((x) => String(x).padStart(2, '0')).join(':');
+
+function main(): void {
+  const node = document.getElementById('of3d-scene');
+  if (!node?.textContent) throw new Error('openflow3d: no embedded scene');
+  const data = JSON.parse(node.textContent) as SceneData;
+  const capture = new URLSearchParams(location.search).has('capture');
+  if (capture) document.body.classList.add('capture');
+  const spec = data.scenario;
+  const duration = spec.duration ?? 3600;
+  const timeline = scenarioTimeline(spec, { checkpoints: { every: Math.max(60, duration / 8), keep: 8, horizon: duration } });
+
+  // Colour loads by destination: one colour per destination id.
+  const colours = new Map<string, number>();
+  const view = new FlowView({
+    container: document.getElementById('view')!,
+    source: timeline,
+    speed: data.view?.speed ?? 10,
+    lighting: data.view?.lighting,
+    heat: data.view?.heat ?? null,
+    autoplay: !capture && (data.view?.autoplay ?? true),
+    theme: data.view?.dark ? darkTheme : undefined,
+    colorOf: (l) => {
+      if (!l.dest) return undefined;
+      let c = colours.get(l.dest);
+      if (c === undefined) {
+        c = PALETTE[colours.size % PALETTE.length]!;
+        colours.set(l.dest, c);
+      }
+      return c;
+    },
+  });
+  if (data.view?.view === 'plan') view.setView('plan');
+  (globalThis as unknown as { view: FlowView }).view = view;
+
+  // Models, from embedded files.
+  let ready: Promise<unknown> = Promise.resolve();
+  if (data.models && Object.keys(data.models).length) {
+    const files = new Map<string, ArrayBuffer>();
+    const file = (name: string): ModelSource => {
+      let b = files.get(name);
+      if (!b) {
+        const b64 = data.files?.[name];
+        if (!b64) throw new Error(`openflow3d: missing embedded file ${name}`);
+        b = bytes(b64);
+        files.set(name, b);
+      }
+      return b;
+    };
+    const slots = Object.fromEntries(
+      Object.entries(data.models).map(([slot, m]) => [slot, { ...m, src: file(m.src), lod: m.lod?.map((x) => ({ distance: x.distance, src: x.src === null ? null : file(x.src) })) }]),
+    );
+    ready = loadModels(slots, { meshopt: !!data.meshopt })
+      .then((lib: ModelLibrary) => view.setModels(lib))
+      .catch((e) => console.error('openflow3d: models failed to load', e));
+  }
+  installRenderHook(view, { ready: capture ? ready : undefined, duration });
+
+  // Interface: title, controls, KPIs.
+  document.title = data.title;
+  const bar = el('div', { id: 'bar', role: 'toolbar', 'aria-label': 'Simulation controls' });
+  const title = el('strong', {}, data.title);
+  const play = el('button', { type: 'button' }, 'Pause');
+  const time = el('span', { id: 'clock' }, '00:00:00');
+  const seek = el('input', { type: 'range', min: '0', max: String(duration), step: '1', value: '0', 'aria-label': 'Seek' });
+  const group = (label: string, items: [string, () => void, () => boolean][]) => {
+    const g = el('span', { class: 'group', role: 'group', 'aria-label': label });
+    g.append(el('span', { class: 'label' }, label));
+    const buttons = items.map(([text, fn, on]) => {
+      const b = el('button', { type: 'button' }, text);
+      b.onclick = () => {
+        fn();
+        sync();
+      };
+      return { b, on };
+    });
+    for (const x of buttons) g.append(x.b);
+    return { g, buttons };
+  };
+  const speeds = group(
+    'Speed',
+    [1, 10, 50, 200].map((s) => [`${s}×`, () => ((view.speed = s), view.playing || view.play()), () => view.speed === s]),
+  );
+  const views = group('View', [
+    ['3D', () => view.setView('orbit'), () => view.view === 'orbit'],
+    ['Plan', () => view.setView('plan'), () => view.view === 'plan'],
+  ]);
+  const heats = group(
+    'Heat',
+    ([null, 'congestion', 'utilisation'] as (HeatKind | null)[]).map((k) => [k === null ? 'Off' : k === 'congestion' ? 'Conveyors' : 'Equipment', () => view.setHeat(k), () => view.heat === k]),
+  );
+  play.onclick = () => {
+    view.playing ? view.pause() : view.play();
+    sync();
+  };
+  seek.oninput = () => view.seek(Number(seek.value));
+  bar.append(title, play, time, seek, speeds.g, views.g, heats.g);
+  const kpis = el('div', { id: 'kpis', 'aria-live': 'off' });
+  document.body.append(bar, kpis);
+  const all = [...speeds.buttons, ...views.buttons, ...heats.buttons];
+  function sync() {
+    play.textContent = view.playing ? 'Pause' : 'Play';
+    for (const x of all) x.b.classList.toggle('on', x.on());
+  }
+  sync();
+
+  const kpiDefs = timeline.context.kpis;
+  let last = 0;
+  view.on('frame', () => {
+    const now = performance.now();
+    if (now - last < 250) return;
+    last = now;
+    const sim = view.sim;
+    time.textContent = clock(sim.time);
+    if (document.activeElement !== seek) seek.value = String(Math.min(duration, Math.floor(sim.time)));
+    kpis.replaceChildren(
+      ...timeline.context.kpis.map((k) => {
+        const row = el('div');
+        row.append(el('span', {}, k.name), el('b', {}, fmt(k.value(sim))));
+        return row;
+      }),
+    );
+    kpis.hidden = !kpiDefs.length;
+    sync();
+  });
+}
+
+main();

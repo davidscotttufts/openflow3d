@@ -95,3 +95,41 @@ describe('Timeline', () => {
     expect(tl.rebuilds).toBe(1);
   });
 });
+
+describe('timeline checkpoints', async () => {
+  const { goodsToPersonSpec } = await import('../examples/scenarios/goods-to-person.js');
+  const { buildScenario } = await import('../src/core/index.js');
+  const spec = goodsToPersonSpec();
+
+  it('backward seeks continue from a checkpoint and give the same state as a fresh run', () => {
+    const tl = new Timeline((sim) => buildScenario(sim, spec), { seed: 7, checkpoints: { every: 600, keep: 8 } });
+    tl.seek(3000);
+    tl.warmAll();
+    expect(tl.checkpoints).toEqual([600, 1200, 1800, 2400, 3000]);
+    tl.seek(2500);
+    expect(tl.rebuilds).toBe(1); // no replay from zero
+    expect(tl.restores).toBe(1);
+    const fresh = new Timeline((sim) => buildScenario(sim, spec), { seed: 7 });
+    fresh.seek(2500);
+    expect(tl.sim.metrics.snapshot()).toEqual(fresh.sim.metrics.snapshot());
+    expect(tl.sim.loadCount).toBe(fresh.sim.loadCount);
+    // The used checkpoint is rebuilt by the next warm.
+    expect(tl.checkpoints).not.toContain(2400);
+    tl.warmAll();
+    expect(tl.checkpoints).toContain(2400);
+  });
+
+  it('spaces checkpoints further apart to stay within keep', () => {
+    const tl = new Timeline((sim) => buildScenario(sim, spec), { seed: 7, checkpoints: { every: 60, keep: 4, horizon: 1200 } });
+    tl.warmAll();
+    expect(tl.checkpoints.length).toBeLessThanOrEqual(4);
+    expect(tl.checkpoints).toEqual([480, 960]);
+  });
+
+  it('warm respects its time budget', () => {
+    const tl = new Timeline((sim) => buildScenario(sim, spec), { seed: 7, checkpoints: { every: 900, horizon: 7200 } });
+    const t0 = performance.now();
+    tl.warm(5);
+    expect(performance.now() - t0).toBeLessThan(80);
+  });
+});

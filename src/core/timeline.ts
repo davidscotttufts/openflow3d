@@ -3,23 +3,58 @@ import { Simulation, type SimulationOptions } from './simulation.js';
 /** Builds a scenario into a fresh simulation. Must be deterministic: no Math.random, no wall-clock time. */
 export type ScenarioBuilder<T = void> = (sim: Simulation) => T;
 
+export interface CheckpointOptions {
+  /** Seconds between checkpoints. */
+  every: number;
+  /** Checkpoints kept at most; beyond this they are spaced further apart. Default 8. */
+  keep?: number;
+  /** Prepare checkpoints up to this time even before playback gets there. Default: the furthest time seen. */
+  horizon?: number;
+}
+
+export interface TimelineOptions extends SimulationOptions {
+  /**
+   * Make backward seeks fast on long runs. A simulation's pending work holds
+   * closures, so it cannot be copied; instead the timeline keeps spare runs
+   * parked at checkpoint times, prepared with `warm()` (FlowView calls it when
+   * the browser is idle). A backward seek continues from the nearest parked
+   * run at or before the target instead of replaying from zero.
+   */
+  checkpoints?: CheckpointOptions;
+}
+
+interface Parked<T> {
+  at: number;
+  sim: Simulation;
+  ctx: T;
+}
+
 /**
  * Seekable playback of a deterministic scenario. Seeking forward steps the
- * current run; seeking backward rebuilds from the seed and runs forward again.
- * Because runs are deterministic, `seek(t)` always shows the same state for the
- * same `t`, which is what frame-by-frame video rendering needs.
+ * current run; seeking backward continues from a checkpoint, or rebuilds from
+ * the seed and runs forward again. Because runs are deterministic, `seek(t)`
+ * always shows the same state for the same `t`, which is what frame-by-frame
+ * video rendering needs.
  */
 export class Timeline<T = void> {
   private current!: Simulation;
   private ctx!: T;
-  /** Number of times the scenario has been rebuilt (for diagnostics). */
+  /** Number of times the scenario has been rebuilt from time 0 by a seek (for diagnostics). */
   rebuilds = 0;
+  /** Number of backward seeks served from a checkpoint (for diagnostics). */
+  restores = 0;
+  private readonly parked: Parked<T>[] = [];
+  /** Runs being advanced toward a checkpoint by warm(). */
+  private readonly warming: Parked<T>[] = [];
+  private furthest = 0;
+  private readonly setups: ((sim: Simulation) => void)[] = [];
 
   constructor(
     private readonly build: ScenarioBuilder<T>,
-    private readonly opts: SimulationOptions = {},
+    private readonly opts: TimelineOptions = {},
   ) {
     this.reset();
+    this.rebuilds = 1;
   }
 
   /** The live simulation. Replaced on a backward seek, so don't hold on to it. */
@@ -36,17 +71,118 @@ export class Timeline<T = void> {
     return this.current.time;
   }
 
+  /** Times of the checkpoints ready to use. */
+  get checkpoints(): number[] {
+    return this.parked.map((p) => p.at).sort((a, b) => a - b);
+  }
+
+  private fresh(): { sim: Simulation; ctx: T } {
+    const { checkpoints: _c, ...simOpts } = this.opts;
+    const sim = new Simulation(simOpts);
+    const ctx = this.build(sim);
+    for (const f of this.setups) f(sim);
+    return { sim, ctx };
+  }
+
+  /**
+   * Run `fn` on every simulation this timeline builds from now on (including
+   * spare runs for checkpoints), right after the scenario is built. Use it for
+   * observers that must start at time 0 to be reproducible, such as monitors.
+   * Also runs on the current simulation if it is still at time 0.
+   */
+  onBuild(fn: (sim: Simulation) => void): void {
+    this.setups.push(fn);
+    if (this.current.time === 0) fn(this.current);
+    // Spare runs built before this hook don't have it: rebuild them.
+    this.parked.length = 0;
+    this.warming.length = 0;
+  }
+
   /** Rebuild from scratch at time 0. */
   reset(): void {
-    this.current = new Simulation(this.opts);
-    this.ctx = this.build(this.current);
+    const f = this.fresh();
+    this.current = f.sim;
+    this.ctx = f.ctx;
     this.rebuilds++;
   }
 
   /** Move to simulation time `t` (in seconds). */
   seek(t: number): Simulation {
-    if (t < this.current.time - this.current.dt / 2) this.reset();
+    if (t < this.current.time - this.current.dt / 2) {
+      // Backward: the latest parked run at or before t, else from zero.
+      let best = -1;
+      for (let i = 0; i < this.parked.length; i++) {
+        const p = this.parked[i]!;
+        if (p.at <= t + 1e-9 && (best < 0 || p.at > this.parked[best]!.at)) best = i;
+      }
+      if (best >= 0) {
+        const [p] = this.parked.splice(best, 1);
+        this.current = p!.sim;
+        this.ctx = p!.ctx;
+        this.restores++;
+      } else this.reset();
+    }
     this.current.advanceTo(t);
+    this.furthest = Math.max(this.furthest, this.current.time);
     return this.current;
+  }
+
+  /** The checkpoint times wanted now. */
+  private wanted(): number[] {
+    const c = this.opts.checkpoints;
+    if (!c || !(c.every > 0)) return [];
+    const horizon = Math.max(this.furthest, c.horizon ?? 0);
+    const keep = Math.max(1, c.keep ?? 8);
+    let every = c.every;
+    while (Math.floor(horizon / every) > keep) every *= 2;
+    const out: number[] = [];
+    for (let at = every; at <= horizon + 1e-9; at += every) out.push(Math.round(at * 1e6) / 1e6);
+    return out;
+  }
+
+  /**
+   * Prepare checkpoints for a while: advances spare runs toward the wanted
+   * checkpoint times, for at most `budgetMs` milliseconds. Returns true when
+   * every wanted checkpoint is ready. Cheap to call often.
+   */
+  warm(budgetMs = 8): boolean {
+    const wanted = this.wanted();
+    if (!wanted.length) return true;
+    const want = new Set(wanted);
+    // Drop parked runs no longer wanted (spacing changed).
+    for (let i = this.parked.length - 1; i >= 0; i--) if (!want.has(this.parked[i]!.at)) this.parked.splice(i, 1);
+    const have = new Set([...this.parked, ...this.warming].map((p) => p.at));
+    for (const at of wanted) {
+      if (!have.has(at)) {
+        const f = this.fresh();
+        this.warming.push({ at, sim: f.sim, ctx: f.ctx });
+      }
+    }
+    const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
+    const end = now() + budgetMs;
+    while (this.warming.length && now() < end) {
+      // Nearest checkpoint first: short backward seeks are the common case.
+      this.warming.sort((a, b) => a.at - b.at);
+      const w = this.warming[0]!;
+      if (!want.has(w.at)) {
+        this.warming.shift();
+        continue;
+      }
+      // Run in slices so the budget is respected.
+      const slice = Math.min(w.at, w.sim.time + Math.max(w.sim.dt, 30));
+      w.sim.advanceTo(slice);
+      if (w.sim.time >= w.at - w.sim.dt / 2) {
+        this.warming.shift();
+        this.parked.push(w);
+      }
+    }
+    return this.warming.length === 0;
+  }
+
+  /** Prepare every wanted checkpoint now (blocking). */
+  warmAll(): void {
+    while (!this.warm(1000)) {
+      /* keep going */
+    }
   }
 }

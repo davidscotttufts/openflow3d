@@ -1,0 +1,6 @@
+{
+  "load:tote": { "src": "tote.glb", "lod": [{ "distance": 45, "src": null }] },
+  "operator": { "src": "picker.glb", "animation": { "clip": "pick" } },
+  "aisle.shuttle": "shuttle.glb",
+  "aisle.lift": "lift.glb"
+}

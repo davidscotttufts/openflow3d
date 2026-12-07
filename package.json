@@ -1,6 +1,6 @@
 {
   "name": "openflow3d",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "Deterministic, interactive 3D material-flow simulation for the browser: conveyors, storage aisles, shuttles, lifts and workstations.",
   "license": "Apache-2.0",
   "author": "David Tufts",
@@ -39,7 +39,7 @@
   ],
   "sideEffects": false,
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
+    "build": "tsc -p tsconfig.build.json && node scripts/build-standalone.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
     "check": "npm run typecheck && npm test && npm run build",

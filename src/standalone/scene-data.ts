@@ -1,0 +1,24 @@
+import type { HeatKind } from '../core/monitor.js';
+import type { ScenarioSpec } from '../scenario/spec.js';
+import type { LightingPreset } from '../three/lighting.js';
+import type { ModelSpec } from '../three/models.js';
+
+/** What the offline scene builder embeds in a page (as JSON in a script tag). */
+export interface SceneData {
+  title: string;
+  scenario: ScenarioSpec;
+  /** Model slots; `src` is the name of an entry in `files`. */
+  models?: Record<string, Omit<ModelSpec, 'src' | 'lod'> & { src: string; lod?: { distance: number; src: string | null }[] }>;
+  /** Embedded files, base64. */
+  files?: Record<string, string>;
+  /** Decode meshopt-compressed models (needs WebAssembly). */
+  meshopt?: boolean;
+  view?: {
+    lighting?: LightingPreset;
+    heat?: HeatKind | null;
+    speed?: number;
+    autoplay?: boolean;
+    view?: 'orbit' | 'plan';
+    dark?: boolean;
+  };
+}

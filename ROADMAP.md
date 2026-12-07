@@ -99,11 +99,13 @@ openflow3d is an open-source library for **deterministic, interactive 3D materia
 
 *Why: the same scene should drive a live demo, an embed, and a rendered video.*
 
-- [ ] Frame-by-frame render contract: `window.render(t)` draws exactly time `t`
-- [ ] Checkpoint snapshots so seeking far into a run is fast
-- [ ] Single-file inline bundle: no network requests, works under strict inline-only content security policies, with a size budget
-- [ ] Offline scene builder: layout JSON → one self-contained HTML file
-- [ ] Headless capture example: Playwright frame capture piped to ffmpeg
+**Done in 0.6.0.** See [docs/embedding.md](docs/embedding.md). Checkpoints are spare runs parked at checkpoint times, not snapshots: a simulation's pending work holds closures and can't be serialised.
+
+- [x] Frame-by-frame render contract: `window.render(t)` draws exactly time `t`
+- [x] Checkpoints so seeking far into a run is fast
+- [x] Single-file inline bundle: no network requests, works under strict inline-only content security policies, with a size budget
+- [x] Offline scene builder: layout JSON → one self-contained HTML file
+- [x] Headless capture example: Playwright frame capture piped to ffmpeg
 
 ## v0.7: Host integrations
 

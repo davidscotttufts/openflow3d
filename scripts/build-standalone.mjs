@@ -1,0 +1,44 @@
+// Builds the no-bundler files: dist/standalone/openflow3d.js (global OpenFlow3D)
+// and dist/standalone/scene.js (runtime for `openflow3d build` pages). Checks size budgets.
+import { build } from 'esbuild';
+import { mkdirSync, readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { gzipSync } from 'node:zlib';
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const outdir = join(root, 'dist/standalone');
+mkdirSync(outdir, { recursive: true });
+// Gzipped size budgets (KiB). three.js is most of it.
+const budgets = { 'openflow3d.js': 260, 'scene.js': 260 };
+const entries = [
+  ['src/standalone/global.ts', 'openflow3d.js', 'OpenFlow3D'],
+  ['src/standalone/scene.ts', 'scene.js', undefined],
+];
+let over = false;
+for (const [entry, file, globalName] of entries) {
+  await build({
+    entryPoints: [join(root, entry)],
+    outfile: join(outdir, file),
+    bundle: true,
+    format: 'iife',
+    globalName,
+    minify: true,
+    target: 'es2022',
+    legalComments: 'none',
+    logLevel: 'error',
+    // Not an ES module: give modules that resolve files against their own URL the page's URL.
+    define: { 'import.meta.url': 'document.baseURI' },
+  });
+  const text = readFileSync(join(outdir, file));
+  const gz = gzipSync(text).length / 1024;
+  const budget = budgets[file];
+  const ok = gz <= budget;
+  if (!ok) over = true;
+  console.log(`dist/standalone/${file}  ${(text.length / 1024).toFixed(0)} KiB, ${gz.toFixed(0)} KiB gzipped (budget ${budget}) ${ok ? 'ok' : 'OVER'}`);
+  if (/\beval\(|new Function\(/.test(text.toString())) {
+    console.error(`${file} uses eval or new Function: not allowed under a strict content security policy`);
+    over = true;
+  }
+}
+if (over) process.exit(1);

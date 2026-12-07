@@ -28,5 +28,9 @@ jobs:
       - name: Generated scenario files are up to date
         run: npm run scenarios && npm run models && git diff --exit-code examples/scenarios schema examples/assets
       - run: node bin/openflow3d.mjs assets inspect examples/assets/*.glb
+      - name: Offline scene page builds within budget
+        run: node bin/openflow3d.mjs build examples/scenarios/goods-to-person.json -o scene.html --models examples/assets/models.json
+      - name: Scene builder tests (need the built runtime)
+        run: npx vitest run test/embed.test.ts
       - run: npm run demo
       - run: npm run check:react18

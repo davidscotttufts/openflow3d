@@ -36,3 +36,13 @@ for (const [name, file] of pages) {
 mkdirSync(join(out, 'assets'), { recursive: true });
 for (const f of readdirSync(join(root, 'examples/assets'))) if (f.endsWith('.glb')) copyFileSync(join(root, 'examples/assets', f), join(out, 'assets', f));
 console.log('site/assets/*.glb');
+
+// A self-contained scene page made by the offline builder (needs npm run build first).
+import { existsSync } from 'node:fs';
+if (existsSync(join(root, 'dist/standalone/scene.js'))) {
+  const { buildScenePage } = await import('../bin/build-scene.mjs');
+  const scenario = JSON.parse(readFileSync(join(root, 'examples/scenarios/goods-to-person-failures.json'), 'utf8'));
+  const { html } = buildScenePage({ scenario, modelsFile: join(root, 'examples/assets/models.json'), view: { heat: 'utilisation', lighting: 'studio' } });
+  writeFileSync(join(out, 'scene.html'), html);
+  console.log(`site/scene.html  ${(html.length / 1024).toFixed(0)} KiB`);
+}
