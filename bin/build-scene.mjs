@@ -64,7 +64,12 @@ export function buildScenePage(o) {
     'img-src data: blob:',
     'connect-src data: blob:',
   ].join('; ');
-  const dark = !!o.view?.dark;
+  const html = pageShell({ title: data.title, csp, dark: !!o.view?.dark, runtime, sceneJson: safeJson(data) });
+  return { html, report };
+}
+
+/** The HTML around a runtime: styles, the #view element, optional embedded scene JSON. */
+function pageShell({ title, csp, dark, runtime, sceneJson }) {
   const html = `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -72,7 +77,7 @@ export function buildScenePage(o) {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="${csp}">
 <meta name="generator" content="openflow3d build">
-<title>${esc(data.title)}</title>
+<title>${esc(title)}</title>
 <style>
   :root { --ink: ${dark ? '#eef2f6' : '#11161c'}; --muted: ${dark ? '#9aa4b0' : '#5d6773'}; --panel: ${dark ? 'rgba(24,28,34,.94)' : 'rgba(255,255,255,.94)'}; --line: ${dark ? '#39404a' : '#d5dae0'}; }
   html, body { margin: 0; height: 100%; overflow: hidden; font: 13px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); background: ${dark ? '#15181d' : '#eef1f4'}; }
@@ -96,11 +101,23 @@ export function buildScenePage(o) {
 </style>
 </head>
 <body>
-<div id="view" role="img" aria-label="${esc(`3D simulation: ${data.title}`)}"></div>
-<script type="application/json" id="of3d-scene">${safeJson(data)}</script>
-<script>${runtime}</script>
+<div id="view" role="img" aria-label="${esc(`3D simulation: ${title}`)}"></div>
+${sceneJson ? `<script type="application/json" id="of3d-scene">${sceneJson}</script>\n` : ''}<script>${runtime}</script>
 </body>
 </html>
 `;
-  return { html, report };
+  return html;
+}
+
+/**
+ * The entry page of an OpenWOP frontend-plugin pack (surface "artifact-viewer"):
+ * no scene inside; it reads the artifact from the host over ui-plugin/1.
+ */
+export function buildOpenwopViewer() {
+  const runtimePath = join(here, '../dist/standalone/openwop-viewer.js');
+  if (!existsSync(runtimePath)) throw new Error('dist/standalone/openwop-viewer.js is missing: run npm run build');
+  const runtime = readFileSync(runtimePath, 'utf8').replace(/<\/script/gi, '<\\/script');
+  // The host applies its own policy too; this one only narrows it.
+  const csp = ["default-src 'none'", "script-src 'unsafe-inline' 'wasm-unsafe-eval'", "style-src 'unsafe-inline'", 'img-src data: blob:', 'connect-src data: blob:'].join('; ');
+  return pageShell({ title: 'openflow3d viewer', csp, dark: false, runtime, sceneJson: null });
 }

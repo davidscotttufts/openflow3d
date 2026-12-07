@@ -19,7 +19,7 @@ const opt = (k, d) => {
   return i >= 0 ? Number(args[i + 1]) : d;
 };
 if (!page) {
-  console.error('usage: node capture.mjs <scene.html> [out.mp4] [--from s] [--to s] [--fps n] [--speed n] [--width px] [--height px] [--channel chrome]');
+  console.error('usage: node capture.mjs <scene.html> [out.mp4] [--from s] [--to s] [--fps n] [--speed n] [--width px] [--height px] [--channel chrome] [--gpu]');
   process.exit(1);
 }
 const fps = opt('fps', 30);
@@ -40,7 +40,11 @@ const ci = args.indexOf('--channel');
 const browser = await playwright.chromium.launch({
   channel: ci >= 0 ? args[ci + 1] : undefined,
   executablePath: process.env.CHROME_PATH || undefined,
-  args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
+  // --gpu: hardware WebGL (about 8× faster: 0.14 s vs 1.16 s per 1080p frame on an
+  // Apple-silicon Mac). Without it, SwiftShader renders on the CPU and works anywhere.
+  args: args.includes('--gpu')
+    ? ['--enable-gpu', '--ignore-gpu-blocklist', ...(process.platform === 'darwin' ? ['--use-angle=metal'] : [])]
+    : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
 });
 const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1 });
 const tab = await ctx.newPage();

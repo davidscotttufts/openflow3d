@@ -38,4 +38,4 @@ export { KpiRecorder, toCSV, historyCSV, summary, type KpiDef, type KpiRow } fro
 export type { SimEvents, HistoryRow } from './simulation.js';
 export * from '../scenario/index.js';
 
-export const VERSION = '0.6.0';
+export const VERSION = '0.7.0';

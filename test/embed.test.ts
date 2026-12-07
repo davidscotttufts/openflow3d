@@ -67,4 +67,16 @@ describe('offline scene builder', async () => {
     const { buildScenePage } = await import('../bin/build-scene.mjs');
     expect(() => buildScenePage({ scenario: { version: 1, nodes: [{ type: 'sink' }] } })).toThrow(/nodes\[0\]\.id/);
   });
+
+  it.skipIf(!built)('makes an OpenWOP plugin entry: no scene inside, under 2 MiB, no network', async () => {
+    // @ts-expect-error plain JS module
+    const { buildOpenwopViewer } = await import('../bin/build-scene.mjs');
+    const html: string = buildOpenwopViewer();
+    expect(new TextEncoder().encode(html).length).toBeLessThan(2_097_152); // UI_PLUGIN_MAX_ENTRY_BYTES
+    expect(html).not.toContain('id="of3d-scene"');
+    expect(html).toContain("default-src 'none'");
+    expect(html).toContain('ui-plugin/1');
+    expect(html).not.toMatch(/<script[^>]+src=/);
+    expect(html).not.toMatch(/https?:\/\/(?!www\.w3\.org)/);
+  });
 });

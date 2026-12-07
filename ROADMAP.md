@@ -111,18 +111,27 @@ openflow3d is an open-source library for **deterministic, interactive 3D materia
 
 *Why: make openflow3d available inside the tools that will use it first.*
 
+Status: the openflow3d side is done (v0.7.0). The host-side changes are drafted in each host's own repository and wait for its maintainers' review.
+
+**Embedding protocol (in openflow3d)**
+
+- [x] `openflow3d/embed`: `connectScene(iframe)` controls a scene page in a sandboxed iframe over `postMessage` (play, pause, seek, speed, view, heat, select, controls, `render(t)` with a promise, frame and KPI updates, errors)
+- [x] Scene pages answer it by default; `?embed` hides their own controls
+
 **OpenWOP**
 
-- [ ] Architecture decision record for adding three.js as a lazily loaded dependency
-- [ ] Lazy-loaded chunk with a bundle-budget override
-- [ ] Artifact type `canvas.twin3d` and a renderer for it in the artifact workbench
-- [ ] Node pack that emits simulation scenes as artifacts
-- [ ] Sandboxed frontend-plugin viewer (single inline file, ≤ 2 MiB, no network)
+- [x] Decision: deliver the viewer as a sandboxed frontend-plugin pack rather than a lazy app chunk, so three.js never enters the app bundle (decision record drafted; no bundle-budget override needed)
+- [x] `openflow3d build --target openwop-plugin`: plugin entry page that reads the artifact over `ui-plugin/1` `artifact.read` (about 830 KiB, under the 2 MiB limit, no network)
+- [x] Mock host page (`examples/browser/openwop-host.html`) that exercises the handshake
+- [x] Artifact type `canvas.twin3d` (schema) and a node pack that emits it (drafted in the host repository)
+- [ ] Packs signed, registered and witnessed in a running host (host maintainers)
 - [ ] Optional: power the existing CAD canvas's 3D view with the openflow3d renderer
 
 **DeckTalk**
 
-- [ ] Film scene type that renders through `window.render(t)`
+- [x] Decision record drafted: a `simulation` scene renderer in the reviewed renderer catalog, driven by the element's phase through `render(t)`
+- [x] Measured capture speed at 1920×1080: 1.16 s per frame on SwiftShader, 0.14 s with hardware WebGL; `capture.mjs --gpu`
+- [ ] Renderer implemented after review (host maintainers)
 - [ ] Interactive simulation embeds in decks and presentations
 
 ## v0.8: Equipment library

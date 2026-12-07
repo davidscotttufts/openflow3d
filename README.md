@@ -113,7 +113,21 @@ new FlowView({ container, source, models, lighting: 'studio' });
 npx openflow3d build scenario.json -o scene.html --models models.json
 ```
 
-This writes one HTML file that works offline under a strict content security policy. Its `window.render(t)` draws exactly time `t`, so `examples/capture/capture.mjs` can turn it into a video with Playwright and ffmpeg. Timelines can keep checkpoints, so seeking backward is fast. See [docs/embedding.md](docs/embedding.md).
+This writes one HTML file that works offline under a strict content security policy. Its `window.render(t)` draws exactly time `t`, so `examples/capture/capture.mjs` can turn it into a video with Playwright and ffmpeg. Timelines can keep checkpoints, so seeking backward is fast.
+
+To control a scene inside your own page, frame it and use `openflow3d/embed`:
+
+```ts
+import { connectScene } from 'openflow3d/embed';
+
+const scene = connectScene(document.querySelector('iframe')!);
+const { title, duration } = await scene.ready;
+scene.setHeat('utilisation');
+await scene.render(600); // draws exactly t = 600 s
+scene.onFrame((f) => console.log(f.time, f.kpis), 500);
+```
+
+See [docs/embedding.md](docs/embedding.md).
 
 ## Scenarios and what-ifs
 

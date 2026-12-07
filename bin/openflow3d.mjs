@@ -16,7 +16,7 @@ import {
   VERSION,
 } from '../dist/core/index.js';
 import { formatReport, inspectGltf } from '../dist/assets/index.js';
-import { buildScenePage } from './build-scene.mjs';
+import { buildOpenwopViewer, buildScenePage } from './build-scene.mjs';
 
 const HELP = `openflow3d ${VERSION}
 
@@ -29,6 +29,8 @@ Usage:
                    [--lighting daylight|studio|warehouse|flat] [--heat congestion|utilisation]
                    [--speed n] [--plan] [--dark] [--budget KiB]
                                one self-contained HTML file: no network, window.render(t) for video
+  openflow3d build --target openwop-plugin -o entry.html
+                               viewer page for an OpenWOP frontend-plugin pack (reads canvas.twin3d artifacts)
   openflow3d assets inspect <model.glb>... [--json]
   openflow3d assets optimize <in.glb> <out.glb> [--simplify 0.5] [--ktx2] [--keep-names]
                                (runs gltfpack, which you install separately)
@@ -175,6 +177,13 @@ switch (cmd) {
     break;
   }
   case 'build': {
+    if (flags.target === 'openwop-plugin') {
+      if (!flags.out) fail(HELP);
+      const html = buildOpenwopViewer();
+      writeFileSync(flags.out, html);
+      console.log(`${flags.out}: ${(Buffer.byteLength(html) / 1024).toFixed(0)} KiB: OpenWOP frontend-plugin entry (surface artifact-viewer, hostApi artifact.read)`);
+      break;
+    }
     if (files.length !== 1 || !flags.out) fail(HELP);
     const scenario = read(files[0]);
     let page;

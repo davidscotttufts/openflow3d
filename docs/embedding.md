@@ -48,6 +48,40 @@ A simulation can't be copied, because its pending work holds closures. Instead, 
 
 `timeline.onBuild(fn)` runs `fn` on every simulation the timeline creates, including the spare runs. Use it for observers that must start at time 0.
 
+## Controlling a framed scene
+
+A page made by `openflow3d build` answers `postMessage` commands from the page that frames it. It works in a sandboxed frame (`sandbox="allow-scripts"`, opaque origin): messages are matched by their source window, not their origin.
+
+```html
+<iframe id="scene" src="scene.html?embed" sandbox="allow-scripts"></iframe>
+```
+
+```ts
+import { connectScene } from 'openflow3d/embed';
+
+const scene = connectScene(document.getElementById('scene') as HTMLIFrameElement);
+await scene.ready;                 // { title, duration, kpis }
+scene.play();
+scene.setSpeed(20);
+scene.setView('plan');
+scene.setHeat('congestion');       // or 'utilisation', or null
+await scene.render(900);           // pause and draw exactly t = 900 s
+const stop = scene.onFrame((f) => updateKpis(f.kpis), 500);
+scene.onError((message) => console.warn(message));
+```
+
+`?embed` hides the scene's own controls; `showControls(true)` brings them back. Commands sent before the scene is ready are queued. Every message carries `of3d: 1`, and the types are exported from `openflow3d/embed` for hosts that speak the protocol without this helper. `examples/browser/embed.html` is a working host page.
+
+To answer the protocol in a page of your own, call `serveEmbed(view, { title, duration, kpis })`.
+
+## As an OpenWOP plugin
+
+```sh
+npx openflow3d build --target openwop-plugin -o entry.html
+```
+
+This writes the entry page of an OpenWOP `frontend-plugin` pack (`surface: "artifact-viewer"`, `hostApi: ["artifact.read"]`). It holds no scene. On `host.init` it reads the artifact over `ui-plugin/1`, expects a payload of `{ scenario, title?, view?, models?, files? }`, validates the scenario, and shows it. If the scenario is invalid, it shows the problems in the frame. It makes no network requests and is about 830 KiB, under the 2 MiB entry limit. `examples/browser/openwop-host.html` is a stand-in host that runs the handshake.
+
 ## Capturing video
 
 [`examples/capture/capture.mjs`](../examples/capture/capture.mjs) opens a page with Playwright, blocks every request except the page itself, calls `render(t)` for each frame, and pipes the frames into ffmpeg:
@@ -57,7 +91,7 @@ npm install playwright && npx playwright install chromium
 node examples/capture/capture.mjs scene.html out.mp4 --from 0 --to 600 --fps 30 --speed 20
 ```
 
-`--speed` is simulated seconds per video second. Headless Chrome renders on the CPU, at about 1 frame per second at 1280×720. Capture is deterministic, so it can run on any machine and be split across several.
+`--speed` is simulated seconds per video second. By default headless Chrome renders on the CPU (SwiftShader): about 1.2 s per 1080p frame. `--gpu` uses hardware WebGL instead: about 0.14 s per frame on an Apple-silicon Mac. Capture is deterministic, so it can run on any machine and be split across several.
 
 ## Without a bundler
 

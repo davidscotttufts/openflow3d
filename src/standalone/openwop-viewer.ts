@@ -1,0 +1,49 @@
+// Viewer for an OpenWOP `kind:"frontend-plugin"` pack (surface "artifact-viewer"):
+// runs in the host's sandboxed iframe, reads the artifact over ui-plugin/1
+// postMessage RPC (`artifact.read`), and shows it. The artifact payload is a
+// scene: { scenario, title?, view?, models?, files? } (see SceneData).
+import { validateScenario } from '../scenario/validate.js';
+import { mountScene } from './mount.js';
+import type { SceneData } from './scene-data.js';
+
+const PROTO = 'ui-plugin/1';
+let nextId = 1;
+const pending = new Map<number, (msg: { ok: boolean; result?: { payload?: unknown }; error?: { code: string; message?: string } }) => void>();
+
+function callHost(method: string, params: unknown) {
+  return new Promise<Parameters<NonNullable<ReturnType<typeof pending.get>>>[0]>((resolve) => {
+    const id = nextId++;
+    pending.set(id, resolve);
+    parent.postMessage({ openwop: PROTO, id, type: 'request', method, params }, '*');
+  });
+}
+
+function fail(message: string): void {
+  const box = document.createElement('div');
+  box.setAttribute('role', 'alert');
+  box.style.cssText = 'position:absolute;inset:auto 16px 16px 16px;padding:12px 14px;border-radius:8px;background:#b4232318;color:#b42323;font:13px system-ui';
+  box.textContent = message;
+  document.body.append(box);
+}
+
+let mounted = false;
+window.addEventListener('message', async (ev) => {
+  const msg = ev.data as { openwop?: string; type?: string; event?: string; id?: number; data?: { artifactId?: string } };
+  if (ev.source !== parent || !msg || msg.openwop !== PROTO) return;
+  if (msg.type === 'response' && typeof msg.id === 'number') {
+    pending.get(msg.id)?.(msg as never);
+    pending.delete(msg.id);
+    return;
+  }
+  if (msg.type === 'event' && msg.event === 'host.init' && !mounted) {
+    const res = await callHost('artifact.read', { artifactId: msg.data?.artifactId ?? '' });
+    if (!res.ok) return fail(`Could not read the artifact (${res.error?.code ?? 'error'}).`);
+    const payload = res.result?.payload as Partial<SceneData> | undefined;
+    if (!payload || typeof payload !== 'object' || !payload.scenario) return fail('This artifact has no scenario to show.');
+    const issues = validateScenario(payload.scenario);
+    if (issues.length) return fail(`The scenario is not valid: ${issues.slice(0, 3).map((i) => `${i.path}: ${i.message}`).join('; ')}`);
+    mounted = true;
+    mountScene({ title: payload.title ?? payload.scenario.name ?? 'Simulation', scenario: payload.scenario, models: payload.models, files: payload.files, meshopt: payload.meshopt, view: payload.view }, { embed: false });
+  }
+});
+parent.postMessage({ openwop: PROTO, type: 'event', event: 'plugin.ready' }, '*');

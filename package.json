@@ -1,6 +1,6 @@
 {
   "name": "openflow3d",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "Deterministic, interactive 3D material-flow simulation for the browser: conveyors, storage aisles, shuttles, lifts and workstations.",
   "license": "Apache-2.0",
   "author": "David Tufts",
@@ -27,6 +27,10 @@
     "./assets": {
       "types": "./dist/assets/index.d.ts",
       "import": "./dist/assets/index.js"
+    },
+    "./embed": {
+      "types": "./dist/embed/index.d.ts",
+      "import": "./dist/embed/index.js"
     }
   },
   "files": [

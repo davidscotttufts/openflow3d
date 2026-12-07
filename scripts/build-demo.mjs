@@ -13,6 +13,8 @@ const pages = [
   ['stress', 'stress.html'],
   ['react', 'react.html'],
   ['r3f', 'r3f.html'],
+  ['embed', 'embed.html'],
+  ['openwop-host', 'openwop-host.html'],
 ];
 for (const [name, file] of pages) {
   const result = await build({
@@ -45,4 +47,7 @@ if (existsSync(join(root, 'dist/standalone/scene.js'))) {
   const { html } = buildScenePage({ scenario, modelsFile: join(root, 'examples/assets/models.json'), view: { heat: 'utilisation', lighting: 'studio' } });
   writeFileSync(join(out, 'scene.html'), html);
   console.log(`site/scene.html  ${(html.length / 1024).toFixed(0)} KiB`);
+  const { buildOpenwopViewer } = await import('../bin/build-scene.mjs');
+  writeFileSync(join(out, 'openwop-entry.html'), buildOpenwopViewer());
+  console.log('site/openwop-entry.html');
 }

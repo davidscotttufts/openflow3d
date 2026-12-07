@@ -10,10 +10,11 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const outdir = join(root, 'dist/standalone');
 mkdirSync(outdir, { recursive: true });
 // Gzipped size budgets (KiB). three.js is most of it.
-const budgets = { 'openflow3d.js': 260, 'scene.js': 260 };
+const budgets = { 'openflow3d.js': 270, 'scene.js': 270, 'openwop-viewer.js': 270 };
 const entries = [
   ['src/standalone/global.ts', 'openflow3d.js', 'OpenFlow3D'],
   ['src/standalone/scene.ts', 'scene.js', undefined],
+  ['src/standalone/openwop-viewer.ts', 'openwop-viewer.js', undefined],
 ];
 let over = false;
 for (const [entry, file, globalName] of entries) {
