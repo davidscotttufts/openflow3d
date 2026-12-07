@@ -1,0 +1,56 @@
+{
+  "name": "openflow3d",
+  "version": "0.1.0",
+  "description": "Deterministic, interactive 3D material-flow simulation for the browser: conveyors, storage aisles, shuttles, lifts and workstations.",
+  "license": "Apache-2.0",
+  "author": "David Tufts",
+  "type": "module",
+  "main": "./dist/core/index.js",
+  "types": "./dist/core/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/core/index.d.ts",
+      "import": "./dist/core/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "LICENSE",
+    "NOTICE",
+    "README.md"
+  ],
+  "sideEffects": false,
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "check": "npm run typecheck && npm test && npm run build",
+    "example": "npm run build && node examples/headless.mjs"
+  },
+  "keywords": [
+    "simulation",
+    "digital-twin",
+    "material-flow",
+    "conveyor",
+    "warehouse",
+    "asrs",
+    "intralogistics",
+    "discrete-event",
+    "three.js"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/davidscotttufts/openflow3d.git"
+  },
+  "homepage": "https://github.com/davidscotttufts/openflow3d#readme",
+  "bugs": {
+    "url": "https://github.com/davidscotttufts/openflow3d/issues"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "devDependencies": {
+    "typescript": "^5.6.0",
+    "vitest": "^3.2.0"
+  }
+}

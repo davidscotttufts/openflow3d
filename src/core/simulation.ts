@@ -1,0 +1,281 @@
+import { EventQueue, type ScheduledEvent } from './events.js';
+import { Load, type FlowNode, type LoadInit } from './load.js';
+import { type Pose, pose } from './math.js';
+import { Metrics } from './metrics.js';
+import { Rng } from './rng.js';
+import { Track, type TrackOptions } from './track.js';
+
+export interface SimulationOptions {
+  /** Seed for the random number generator. Default 1. */
+  seed?: number;
+  /** Fixed simulation step in seconds. Default 0.02 (50 steps per simulated second). */
+  dt?: number;
+}
+
+/** Equipment that needs to act every step (release finished loads, poll queues). */
+export interface Stepper {
+  step(): void;
+}
+
+/**
+ * The simulation kernel: a fixed-step clock, a timed event queue, a seeded RNG,
+ * the registry of nodes and loads, and routing over the track graph.
+ *
+ * Each step runs, in order: due events → equipment steppers → track movement.
+ * Everything is deterministic for a given seed and build order.
+ */
+export class Simulation {
+  readonly dt: number;
+  readonly seed: number;
+  readonly rng: Rng;
+  readonly metrics = new Metrics();
+  /** Current simulation time in seconds. */
+  time = 0;
+  /** Number of completed steps. */
+  stepCount = 0;
+
+  private readonly events = new EventQueue();
+  private readonly nodeMap = new Map<string, FlowNode>();
+  private readonly trackList: Track[] = [];
+  private readonly steppers: Stepper[] = [];
+  private readonly loadMap = new Map<number, Load>();
+  private nextLoadId = 1;
+  private routeCache = new Map<string, Map<FlowNode, number>>();
+  private readonly scratch: Pose = pose();
+
+  constructor(opts: SimulationOptions = {}) {
+    this.dt = opts.dt ?? 0.02;
+    if (!(this.dt > 0)) throw new Error('dt must be positive');
+    this.seed = opts.seed ?? 1;
+    this.rng = new Rng(this.seed);
+  }
+
+  // ---------------------------------------------------------------- registry
+
+  /**
+   * Register a node and/or stepper. Equipment constructors call this for you;
+   * call it yourself only for custom components.
+   */
+  add<T extends object>(item: T): T {
+    if (item instanceof Track) {
+      this.registerNode(item);
+      this.trackList.push(item);
+      return item;
+    }
+    if (isFlowNode(item)) this.registerNode(item);
+    if (isStepper(item)) this.steppers.push(item);
+    return item;
+  }
+
+  private registerNode(node: FlowNode): void {
+    if (this.nodeMap.has(node.id)) throw new Error(`Duplicate node id "${node.id}"`);
+    this.nodeMap.set(node.id, node);
+    this.invalidateRoutes();
+  }
+
+  /** Create and register a conveyor track. */
+  track(opts: TrackOptions): Track {
+    return new Track(this, opts);
+  }
+
+  node<T extends FlowNode = FlowNode>(id: string): T {
+    const n = this.nodeMap.get(id);
+    if (!n) throw new Error(`Unknown node "${id}"`);
+    return n as T;
+  }
+
+  get nodes(): IterableIterator<FlowNode> {
+    return this.nodeMap.values();
+  }
+
+  get tracks(): readonly Track[] {
+    return this.trackList;
+  }
+
+  // ---------------------------------------------------------------- loads
+
+  /** Create a load. It exists but is not placed anywhere until a node accepts it. */
+  createLoad(init: LoadInit = {}, createdBy = 'sim'): Load {
+    const load = new Load(this.nextLoadId++, this.time, init);
+    this.loadMap.set(load.id, load);
+    load.log(this.time, createdBy, 'created');
+    return load;
+  }
+
+  /** Remove a load from the system (for example, after it is consumed). */
+  removeLoad(load: Load): void {
+    this.loadMap.delete(load.id);
+    load.holder = null;
+  }
+
+  getLoad(id: number): Load | undefined {
+    return this.loadMap.get(id);
+  }
+
+  get loads(): IterableIterator<Load> {
+    return this.loadMap.values();
+  }
+
+  get loadCount(): number {
+    return this.loadMap.size;
+  }
+
+  /** World pose of a load (or null if it is not held by any node). */
+  poseOf(load: Load, out: Pose = pose()): Pose | null {
+    return load.holder ? load.holder.poseOf(load, out) : null;
+  }
+
+  /** Call `fn` for every placed load with its current world pose. The pose object is reused. */
+  forEachLoad(fn: (load: Load, pose: Pose) => void): void {
+    const p = this.scratch;
+    for (const load of this.loadMap.values()) {
+      if (!load.holder) continue;
+      load.holder.poseOf(load, p);
+      fn(load, p);
+    }
+  }
+
+  // ---------------------------------------------------------------- time
+
+  /** Run `fn` after `delay` seconds of simulation time. */
+  schedule(delay: number, fn: () => void): ScheduledEvent {
+    return this.events.push(this.time + Math.max(0, delay), fn);
+  }
+
+  /** Run `fn` at absolute simulation time `t` (or immediately if `t` has passed). */
+  at(t: number, fn: () => void): ScheduledEvent {
+    return this.events.push(Math.max(this.time, t), fn);
+  }
+
+  cancel(ev: ScheduledEvent): void {
+    ev.cancelled = true;
+  }
+
+  /** Advance the simulation by one fixed step. */
+  step(): void {
+    const end = this.time + this.dt;
+    const ev = this.events;
+    while (ev.peekTime() <= end) {
+      const e = ev.pop();
+      if (!e) break;
+      if (e.cancelled) continue;
+      this.time = Math.max(this.time, e.time);
+      e.fn();
+    }
+    this.time = end;
+    this.stepCount++;
+    for (const s of this.steppers) s.step();
+    for (const t of this.trackList) t.step();
+  }
+
+  /**
+   * Step until simulation time reaches `t`. Returns the number of steps taken.
+   * `maxSteps` caps the work done in one call (useful to keep a frame responsive).
+   */
+  advanceTo(t: number, maxSteps = Infinity): number {
+    let n = 0;
+    while (this.time + this.dt / 2 < t && n < maxSteps) {
+      this.step();
+      n++;
+    }
+    return n;
+  }
+
+  /** Run for `duration` seconds of simulation time. */
+  run(duration: number): number {
+    return this.advanceTo(this.time + duration);
+  }
+
+  // ---------------------------------------------------------------- routing
+
+  /** Forget cached routes; called automatically when the graph changes. */
+  invalidateRoutes(): void {
+    this.routeCache = new Map();
+  }
+
+  /** Number of hops from each node to `destId` (only nodes that can reach it). */
+  distancesTo(destId: string): Map<FlowNode, number> {
+    const cached = this.routeCache.get(destId);
+    if (cached) return cached;
+    const dist = new Map<FlowNode, number>();
+    const dest = this.nodeMap.get(destId);
+    if (dest) {
+      // Reverse adjacency: which tracks lead into each node.
+      const into = new Map<FlowNode, Track[]>();
+      for (const t of this.trackList) {
+        for (const e of t.exits) {
+          let list = into.get(e);
+          if (!list) {
+            list = [];
+            into.set(e, list);
+          }
+          list.push(t);
+        }
+      }
+      dist.set(dest, 0);
+      const queue: FlowNode[] = [dest];
+      for (let i = 0; i < queue.length; i++) {
+        const n = queue[i] as FlowNode;
+        const d = dist.get(n) as number;
+        for (const prev of into.get(n) ?? []) {
+          if (!dist.has(prev)) {
+            dist.set(prev, d + 1);
+            queue.push(prev);
+          }
+        }
+      }
+    }
+    this.routeCache.set(destId, dist);
+    return dist;
+  }
+
+  /** Choose the exit a load should take from the end of `track`; null means wait. */
+  route(track: Track, load: Load): FlowNode | null {
+    const exits = track.exits;
+    if (exits.length === 0) return null;
+    if (track.router) return track.router(load, track, this);
+    if (exits.length === 1 || !load.dest) return exits[0] as FlowNode;
+
+    const dist = this.distancesTo(load.dest);
+    let best: FlowNode | null = null;
+    let bestD = Infinity;
+    for (const e of exits) {
+      const d = dist.get(e);
+      if (d !== undefined && d < bestD) {
+        best = e;
+        bestD = d;
+      }
+    }
+    if (!best) {
+      this.metrics.inc('route.unreachable');
+      return exits[0] as FlowNode;
+    }
+    if (track.policy === 'wait' || best.canAccept(load)) return best;
+
+    // Recirculate: the closest other exit that still reaches the destination and has room.
+    let alt: FlowNode | null = null;
+    let altD = Infinity;
+    for (const e of exits) {
+      if (e === best) continue;
+      const d = dist.get(e);
+      if (d !== undefined && d < altD && e.canAccept(load)) {
+        alt = e;
+        altD = d;
+      }
+    }
+    if (alt) {
+      this.metrics.inc('route.recirculated');
+      return alt;
+    }
+    return best;
+  }
+}
+
+function isFlowNode(x: object): x is FlowNode {
+  const n = x as Partial<FlowNode>;
+  return typeof n.id === 'string' && typeof n.canAccept === 'function' && typeof n.accept === 'function';
+}
+
+function isStepper(x: object): x is Stepper {
+  return typeof (x as Partial<Stepper>).step === 'function';
+}

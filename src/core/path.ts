@@ -1,0 +1,156 @@
+import { DEG, type Pose, type Vec3, vec3 } from './math.js';
+
+/**
+ * A 3D polyline with a precomputed length table. Arcs are sampled finely, so
+ * `pointAt` is accurate to well under a millimetre for typical conveyor radii.
+ */
+export class Path {
+  readonly points: readonly Vec3[];
+  /** Cumulative distance at each point; cum[0] = 0. */
+  private readonly cum: Float64Array;
+  readonly length: number;
+
+  constructor(points: Vec3[]) {
+    if (points.length < 2) throw new Error('Path needs at least two points');
+    this.points = points;
+    this.cum = new Float64Array(points.length);
+    for (let i = 1; i < points.length; i++) {
+      const a = points[i - 1] as Vec3;
+      const b = points[i] as Vec3;
+      this.cum[i] = (this.cum[i - 1] as number) + Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z);
+    }
+    this.length = this.cum[points.length - 1] as number;
+    if (!(this.length > 0)) throw new Error('Path has zero length');
+  }
+
+  /** Start building a path at `start`, heading `headingDeg` degrees from +x toward +z. */
+  static from(start: Vec3, headingDeg = 0): PathBuilder {
+    return new PathBuilder(start, headingDeg * DEG);
+  }
+
+  /** A straight path between two points. */
+  static line(a: Vec3, b: Vec3): Path {
+    return new Path([{ ...a }, { ...b }]);
+  }
+
+  get start(): Vec3 {
+    return this.points[0] as Vec3;
+  }
+
+  get end(): Vec3 {
+    return this.points[this.points.length - 1] as Vec3;
+  }
+
+  /** Unit direction of travel at distance `s` along the path. */
+  tangentAt(s: number, out: Vec3 = vec3()): Vec3 {
+    const p = this.pointAt(s, { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 });
+    const c = Math.cos(p.pitch);
+    out.x = Math.cos(p.yaw) * c;
+    out.y = Math.sin(p.pitch);
+    out.z = Math.sin(p.yaw) * c;
+    return out;
+  }
+
+  /** Position and heading at distance `s` along the path (clamped to [0, length]). */
+  pointAt(s: number, out: Pose): Pose {
+    const cum = this.cum;
+    const n = this.points.length;
+    const d = s <= 0 ? 0 : s >= this.length ? this.length : s;
+    // Binary search for the segment containing d.
+    let lo = 0;
+    let hi = n - 1;
+    while (hi - lo > 1) {
+      const mid = (lo + hi) >> 1;
+      if ((cum[mid] as number) <= d) lo = mid;
+      else hi = mid;
+    }
+    const a = this.points[lo] as Vec3;
+    const b = this.points[hi] as Vec3;
+    const segLen = (cum[hi] as number) - (cum[lo] as number);
+    const f = segLen > 0 ? (d - (cum[lo] as number)) / segLen : 0;
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const dz = b.z - a.z;
+    out.x = a.x + dx * f;
+    out.y = a.y + dy * f;
+    out.z = a.z + dz * f;
+    out.yaw = Math.atan2(dz, dx);
+    out.pitch = Math.atan2(dy, Math.hypot(dx, dz));
+    return out;
+  }
+}
+
+/** Fluent builder: chain straights, arcs and climbs, then `build()`. */
+export class PathBuilder {
+  private readonly pts: Vec3[];
+  private heading: number;
+  private cur: Vec3;
+
+  constructor(start: Vec3, heading: number) {
+    this.cur = { ...start };
+    this.pts = [{ ...start }];
+    this.heading = heading;
+  }
+
+  /** Current end point of the path being built. */
+  get position(): Vec3 {
+    return { ...this.cur };
+  }
+
+  /** Current heading in degrees. */
+  get headingDeg(): number {
+    return this.heading / DEG;
+  }
+
+  /** Go straight for `length` metres. */
+  straight(length: number): this {
+    return this.climb(length, 0);
+  }
+
+  /** Go straight for `length` metres (measured horizontally) while rising `rise` metres. */
+  climb(length: number, rise: number): this {
+    const c = this.cur;
+    this.cur = vec3(c.x + Math.cos(this.heading) * length, c.y + rise, c.z + Math.sin(this.heading) * length);
+    this.pts.push({ ...this.cur });
+    return this;
+  }
+
+  /**
+   * Turn along a circular arc of `radius` metres through `angleDeg` degrees.
+   * Positive angles turn from +x toward +z; negative angles turn the other way.
+   */
+  arc(radius: number, angleDeg: number): this {
+    if (radius <= 0) throw new Error('arc radius must be positive');
+    const theta = angleDeg * DEG;
+    const sign = Math.sign(theta) || 1;
+    const h = this.heading;
+    const p = this.cur;
+    // Centre of the turn, perpendicular to the heading on the turning side.
+    const cx = p.x - sign * radius * Math.sin(h);
+    const cz = p.z + sign * radius * Math.cos(h);
+    const steps = Math.max(2, Math.ceil(Math.abs(angleDeg) / 3));
+    for (let i = 1; i <= steps; i++) {
+      const phi = (theta * i) / steps;
+      const a = h + phi;
+      this.cur = vec3(cx + sign * radius * Math.sin(a), p.y, cz - sign * radius * Math.cos(a));
+      this.pts.push({ ...this.cur });
+    }
+    this.heading = h + theta;
+    return this;
+  }
+
+  /** Go straight to an absolute point (the heading becomes the direction of travel). */
+  to(point: Vec3): this {
+    const c = this.cur;
+    const dx = point.x - c.x;
+    const dz = point.z - c.z;
+    if (dx !== 0 || dz !== 0) this.heading = Math.atan2(dz, dx);
+    this.cur = { ...point };
+    this.pts.push({ ...point });
+    return this;
+  }
+
+  build(): Path {
+    return new Path(this.pts);
+  }
+}

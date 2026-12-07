@@ -1,0 +1,165 @@
+# openflow3d roadmap
+
+openflow3d is an open-source library for **deterministic, interactive 3D material-flow simulation in the browser**: conveyors, storage systems, shuttles, lifts, robots, workstations and the loads moving between them, rendered in real time with three.js. Use it to build digital twins, sales demos, training tools and sizing studies that run from a single web page.
+
+## Principles
+
+- **Deterministic and seedable.** The same scenario and seed always produce the same run, so demos repeat exactly, scenarios can be compared fairly, and any moment can be rendered frame by frame.
+- **Framework-agnostic core.** The simulation engine has no rendering or UI dependencies. The three.js renderer and the React wrapper are separate, optional layers, and the wrapper works with React 18 and 19.
+- **Flow logic, not physics.** Loads follow conveyor paths and equipment rules, the way real material-handling controls behave. Rigid-body physics is for effects, never for flow.
+- **Thousands of loads at 60 fps.** Instanced rendering, cheap per-step updates, and a fast mode that runs many simulation steps per frame.
+- **Embeddable anywhere.** It ships as an npm package, as a single self-contained HTML file with no network access, and as a frame-by-frame render target for video pipelines.
+- **Apache-2.0**, with no vendor-specific content. Equipment is generic; brand-specific models plug in as assets.
+
+## Status
+
+`[ ]` planned · `[~]` in progress · `[x]` done
+
+---
+
+## v0.1: Core simulation engine
+
+*Why: everything else depends on a correct, repeatable engine.*
+
+**Done in 0.1.0.** In double-deep racks, a deep load can still be retrieved without first moving the load in front of it; full handling of this comes in v0.4.
+
+- [x] Fixed-step simulation clock, independent of frame rate
+- [x] Event queue for timed work (stable ordering for equal times)
+- [x] Seeded random number generator; every random choice goes through it
+- [x] Path builder: straight runs, arcs, inclines and declines; length lookup table; `pointAt(s)` and `tangentAt(s)`
+- [x] Track graph: connected conveyor segments with speed and minimum gap
+- [x] Accumulation: loads queue behind each other and never overlap
+- [x] Merges, diverts and junctions, with a recirculate-if-blocked policy for loops
+- [x] Routing: next hop toward a destination, computed over the track graph
+- [x] Load model: id, kind, dimensions, custom data, and a history of where it has been
+- [x] Source (arrival process), Sink (consumption) and Station (process time, capacity, output routing)
+- [x] Storage aisle: rack slots by level, side and depth; one shuttle per level; lifts; in-rack buffers; store and retrieve tasks; acceleration-aware travel times
+- [x] Metrics: counters, equipment utilisation, rolling throughput, time-in-system
+- [x] `seek(t)` and replay: rebuild from the seed and run to any time
+- [x] Tests: determinism (same seed, same result), no overlaps, throughput within expected bounds, routing correctness
+
+## v0.2: three.js renderer
+
+*Why: make the engine visible and explorable.*
+
+- [ ] Build a scene from a layout: floor, grid and lighting
+- [ ] Procedural meshes for conveyors (frames and rollers), racks, shuttles, lifts and stations
+- [ ] Loads drawn as instanced meshes with per-load colour
+- [ ] Click any load to select it (instance → load id)
+- [ ] Highlight the selected load and follow it with the camera
+- [ ] Camera views: top-down plan, free orbit, and riding a piece of equipment
+- [ ] Speed control from pause to 100×, with sub-stepping so fast mode stays smooth
+- [ ] Labels and tooltips for equipment and loads
+- [ ] Performance budget: 5,000 moving loads at 60 fps on a typical laptop
+- [ ] Clean disposal of GPU resources when a view is removed
+
+## v0.3: React wrapper and UI kit
+
+*Why: most host apps are React; give them a drop-in component.*
+
+- [ ] `<OpenFlowView>` component that works with React 18 and 19, with no react-three-fiber requirement
+- [ ] Optional react-three-fiber adapter for apps that already use it
+- [ ] Control bar: play, pause, speed, seek, reset
+- [ ] Load inspector card: what it is, where it's going, where it has been, time in system
+- [ ] KPI panel with live charts
+- [ ] Scenario sliders bound to engine parameters
+
+## v0.4: Scenarios and what-ifs
+
+*Why: turn a demo into a decision tool.*
+
+- [ ] Declarative scenario and layout format (JSON), with a schema and validation errors that point at the problem
+- [ ] Order and arrival generators: profiles, mixes, daily peaks
+- [ ] Failure and repair injection for any equipment, with automatic rerouting
+- [ ] Heat maps for congestion and utilisation
+- [ ] Scenario comparison: run A and B on the same seed and compare KPIs side by side
+- [ ] Export KPIs and load histories as CSV or JSON
+
+## v0.5: Real 3D assets
+
+*Why: let teams swap procedural shapes for their own equipment models.*
+
+- [ ] glTF/GLB model slots that replace any procedural mesh
+- [ ] Level of detail for large sites
+- [ ] Asset pipeline guide and CLI: gltfpack, meshopt or Draco geometry, KTX2 textures
+- [ ] Hooks to play baked or skinned animations in sync with the simulation
+- [ ] PBR material and lighting presets
+
+## v0.6: Deterministic rendering and embedding
+
+*Why: the same scene should drive a live demo, an embed, and a rendered video.*
+
+- [ ] Frame-by-frame render contract: `window.render(t)` draws exactly time `t`
+- [ ] Checkpoint snapshots so seeking far into a run is fast
+- [ ] Single-file inline bundle: no network requests, works under strict inline-only content security policies, with a size budget
+- [ ] Offline scene builder: layout JSON → one self-contained HTML file
+- [ ] Headless capture example: Playwright frame capture piped to ffmpeg
+
+## v0.7: Host integrations
+
+*Why: make openflow3d available inside the tools that will use it first.*
+
+**OpenWOP**
+
+- [ ] Architecture decision record for adding three.js as a lazily loaded dependency
+- [ ] Lazy-loaded chunk with a bundle-budget override
+- [ ] Artifact type `canvas.twin3d` and a renderer for it in the artifact workbench
+- [ ] Node pack that emits simulation scenes as artifacts
+- [ ] Sandboxed frontend-plugin viewer (single inline file, ≤ 2 MiB, no network)
+- [ ] Optional: power the existing CAD canvas's 3D view with the openflow3d renderer
+
+**DeckTalk**
+
+- [ ] Film scene type that renders through `window.render(t)`
+- [ ] Interactive simulation embeds in decks and presentations
+
+## v0.8: Equipment library
+
+*Why: cover the common building blocks of modern warehouses and factories.*
+
+- [ ] Roller and belt conveyor variants; spirals, inclines and declines
+- [ ] Tilt-tray and cross-belt loop sorters
+- [ ] Mobile robots (AMRs and AGVs) with path planning and traffic rules
+- [ ] Robot-arm pick cell
+- [ ] Palletizer and depalletizer
+- [ ] Forklifts and pallet handling
+- [ ] Truck docks, loading and unloading
+- [ ] Workstations with paired ports (source load and order load)
+- [ ] Human operator agents with walking and task times
+
+## v0.9: Performance and scale
+
+*Why: whole-site twins need headroom.*
+
+- [ ] Run the simulation in a Web Worker, with shared or transferable buffers for poses
+- [ ] WebGPU renderer path, with WebGL2 fallback
+- [ ] Spatial culling and batching for large layouts
+- [ ] 20,000+ loads
+- [ ] Profiling overlay (simulation time, render time, load count)
+
+## v1.0: Stable release
+
+*Why: a dependable API others can build on.*
+
+- [ ] API freeze and semantic versioning
+- [ ] Documentation site with live examples
+- [ ] Accessibility: keyboard control, reduced-motion mode, screen-reader summaries of what's happening
+- [ ] Translatable UI strings
+- [ ] CI: type check, tests, build and bundle-size checks
+- [ ] npm package `openflow3d` with `openflow3d/three` and `openflow3d/react` entry points
+- [ ] Contribution guide and examples gallery
+
+## Later and ideas
+
+- Live data connectors (WebSocket, MQTT) for true digital-twin mode
+- VR/XR walkthroughs
+- Shared multiplayer viewing
+- AI scenario assistant ("what happens if order volume doubles at 2 pm?")
+- Drag-and-drop layout editor
+- Energy and CO₂ model
+
+## Non-goals
+
+- Rigid-body physics as the basis for material flow
+- CAD-grade modelling or engineering drawings
+- Replacing a full game engine
