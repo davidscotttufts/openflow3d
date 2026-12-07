@@ -35,3 +35,4 @@ export {
 export { applyLighting, PBR, type LightingPreset, type Lighting } from './lighting.js';
 export { installRenderHook, type RenderHookOptions } from './render-hook.js';
 export { sorterRenderer, workstationRenderer, fleetRenderer, palletizerRenderer, dockRenderer, handlingRenderers, orientedBox } from './handling.js';
+export { type Strings, defaultStrings, clock } from './strings.js';

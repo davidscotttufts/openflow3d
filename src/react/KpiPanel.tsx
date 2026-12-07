@@ -1,3 +1,4 @@
+import { type Strings, defaultStrings } from '../three/strings.js';
 import { type CSSProperties, useEffect, useRef, useState } from 'react';
 import type { Simulation } from '../core/simulation.js';
 import { type ViewLike, formatClock, useView } from './context.js';
@@ -83,7 +84,7 @@ export function KpiPanel(props: KpiPanelProps) {
   const sim = view.sim;
   return (
     <section
-      aria-label="Key figures"
+      aria-label={((view as { strings?: Strings } | null)?.strings ?? defaultStrings).keyFigures}
       className={props.className}
       style={props.className ? props.style : { ...panel, display: 'grid', gap: 6, minWidth: 220, ...props.style }}
     >

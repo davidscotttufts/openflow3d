@@ -1,4 +1,5 @@
 import { batchHitId, batchStatic } from './batch.js';
+import { type Strings, clock, defaultStrings } from './strings.js';
 import {
   ACESFilmicToneMapping,
   Box3,
@@ -80,6 +81,15 @@ export interface FlowViewOptions {
    * "auto" (the default) batches layouts with more than 150 pieces of equipment.
    */
   batch?: boolean | 'auto';
+  /** Text shown or announced by the view, for translation. Unset entries stay English. */
+  strings?: Partial<Strings>;
+  /**
+   * Reduce motion: no autoplay (unless `autoplay` is set), no camera easing.
+   * Default: the user's `prefers-reduced-motion` setting.
+   */
+  reducedMotion?: boolean;
+  /** Keyboard control when the canvas has focus (see `strings.keyboardHelp`). Default true. */
+  keyboard?: boolean;
 }
 
 type Listener<T> = (value: T) => void;
@@ -134,6 +144,13 @@ export class FlowView {
   private models: ModelLibrary | null;
   private readonly legendEl: HTMLDivElement;
   private disposed = false;
+  /** The text in use (English unless `strings` was given). */
+  readonly strings: Strings;
+  /** True when motion is reduced (no camera easing; no autoplay by default). */
+  readonly reducedMotion: boolean;
+  private readonly liveEl: HTMLDivElement;
+  private readonly helpEl: HTMLDivElement;
+  private readonly keyboard: boolean;
 
   constructor(opts: FlowViewOptions) {
     this.container = opts.container;
@@ -143,6 +160,9 @@ export class FlowView {
     this.maxStepsPerFrame = opts.maxStepsPerFrame ?? 5000;
     this.describe = opts.describe ?? defaultDescribe;
     this.describeNode = opts.describeNode ?? defaultDescribeNode;
+    this.strings = { ...defaultStrings, ...opts.strings };
+    this.reducedMotion = opts.reducedMotion ?? !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    this.keyboard = opts.keyboard ?? true;
 
     // Renderer
     this.ownsRenderer = !opts.renderer;
@@ -159,13 +179,26 @@ export class FlowView {
     canvas.style.touchAction = 'none';
     if (getComputedStyle(this.container).position === 'static') this.container.style.position = 'relative';
     this.container.appendChild(canvas);
+    // Accessibility: a focusable, named canvas with keyboard help and a live region for announcements.
+    this.helpEl = hidden(this.container, `of3d-help-${++viewCount}`);
+    this.helpEl.textContent = this.strings.keyboardHelp;
+    this.liveEl = hidden(this.container);
+    this.liveEl.setAttribute('aria-live', 'polite');
+    this.liveEl.setAttribute('role', 'status');
+    canvas.setAttribute('aria-label', this.strings.canvasLabel);
+    if (this.keyboard) {
+      canvas.tabIndex = 0;
+      canvas.setAttribute('role', 'application');
+      canvas.setAttribute('aria-describedby', this.helpEl.id);
+      canvas.addEventListener('keydown', this.onKeyDown);
+    } else canvas.setAttribute('role', 'img');
 
     // Cameras and controls
     this.perspective = new PerspectiveCamera(45, 1, 0.05, 2000);
     this.plan = new OrthographicCamera(-10, 10, 10, -10, 0.1, 2000);
     this.plan.up.set(0, 0, -1);
     this.controls = new OrbitControls(this.perspective, canvas);
-    this.controls.enableDamping = true;
+    this.controls.enableDamping = !this.reducedMotion;
     this.controls.maxPolarAngle = Math.PI * 0.495;
 
     // Scene
@@ -250,9 +283,127 @@ export class FlowView {
     if (this.source instanceof Timeline) this.source.onBuild((sim) => monitor(sim));
     else monitor(this.sim);
     this.scheduleWarm();
-    if (opts.autoplay ?? true) this.play();
+    if (opts.autoplay ?? !this.reducedMotion) this.play();
     else this.render();
   }
+
+  // ------------------------------------------------------------ accessibility
+
+  /** A one-paragraph description of what is on screen now, for screen readers. */
+  summary(): string {
+    const t = this.strings;
+    const sim = this.sim;
+    const parts = [t.time(clock(sim.time)), this.running ? `${t.playing}, ${t.speed(this.speedValue)}` : t.paused, t.loadsInSystem(sim.loadCount)];
+    const down = [...sim.nodes].filter((n) => n.down).map((n) => n.id);
+    if (down.length) parts.push(t.equipmentDown(down));
+    const sel = this.selected;
+    if (sel) parts.push(t.selected(this.describe(sel, sim).replace(/\n/g, ', ')));
+    return `${parts.join('. ')}.`;
+  }
+
+  /** Say something through the view's live region (screen readers read it out). */
+  announce(text: string): void {
+    // Clearing first makes a repeat of the same text be read again.
+    this.liveEl.textContent = '';
+    queueMicrotask(() => (this.liveEl.textContent = text));
+  }
+
+  private readonly onKeyDown = (e: KeyboardEvent) => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const t = this.strings;
+    const speeds = [1, 2, 5, 10, 20, 50, 100, 200, 500];
+    const step = (dir: 1 | -1) => {
+      const i = speeds.findIndex((x) => x >= this.speedValue);
+      const at = i < 0 ? speeds.length - 1 : i;
+      const next = speeds[Math.max(0, Math.min(speeds.length - 1, speeds[at] === this.speedValue ? at + dir : dir > 0 ? at : at - 1))]!;
+      this.speed = next;
+      this.announce(t.speed(next));
+    };
+    const pan = (dx: number, dz: number) => {
+      const size = this.bounds.getSize(new Vector3());
+      const d = Math.max(size.x, size.z, 10) * 0.05;
+      const off = new Vector3(dx * d, 0, dz * d);
+      if (this.mode !== 'plan') off.applyAxisAngle(new Vector3(0, 1, 0), Math.atan2(this.perspective.position.x - this.controls.target.x, this.perspective.position.z - this.controls.target.z));
+      this.controls.target.add(off);
+      this.camera.position.add(off);
+      this.controls.update();
+    };
+    let handled = true;
+    switch (e.key) {
+      case ' ':
+      case 'k':
+        if (this.running) this.pause();
+        else this.play();
+        this.announce(this.running ? t.playing : t.paused);
+        break;
+      case '+':
+      case '=':
+        step(1);
+        break;
+      case '-':
+      case '_':
+        step(-1);
+        break;
+      case ',':
+      case '.':
+        this.seek(Math.max(0, this.sim.time + (e.key === '.' ? 10 : -10)));
+        this.announce(t.time(clock(this.sim.time)));
+        break;
+      case 'n':
+      case 'p': {
+        const ids = [...this.sim.loads].map((l) => l.id).sort((a, b) => a - b);
+        if (!ids.length) break;
+        const cur = this.loads.selectedId;
+        let i = cur === null ? -1 : ids.findIndex((x) => x >= cur);
+        if (e.key === 'n') i = cur === null || i < 0 ? 0 : ids[i] === cur ? (i + 1) % ids.length : i;
+        else i = cur === null || i < 0 ? ids.length - 1 : (i - 1 + ids.length) % ids.length;
+        this.select(ids[i]!);
+        const l = this.selected;
+        if (l) this.announce(t.selected(this.describe(l, this.sim).replace(/\n/g, ', ')));
+        break;
+      }
+      case 'Escape':
+        if (this.loads.selectedId === null) handled = false;
+        else this.select(null);
+        break;
+      case '1':
+      case '2':
+      case '3': {
+        const mode = (['orbit', 'plan', 'ride'] as const)[Number(e.key) - 1]!;
+        this.setView(mode);
+        this.announce(this.mode === 'plan' ? t.viewPlan : this.mode === 'ride' ? t.viewRide : t.viewOrbit);
+        break;
+      }
+      case 'h': {
+        const kinds: (HeatKind | null)[] = [null, 'congestion', 'utilisation'];
+        const next = kinds[(kinds.indexOf(this.heat) + 1) % kinds.length] ?? null;
+        this.setHeat(next);
+        this.announce(next === 'congestion' ? t.heatCongestion : next === 'utilisation' ? t.heatUtilisation : t.heatOff);
+        break;
+      }
+      case 's':
+        this.announce(this.summary());
+        break;
+      case 'ArrowLeft':
+        pan(-1, 0);
+        break;
+      case 'ArrowRight':
+        pan(1, 0);
+        break;
+      case 'ArrowUp':
+        pan(0, -1);
+        break;
+      case 'ArrowDown':
+        pan(0, 1);
+        break;
+      default:
+        handled = false;
+    }
+    if (handled) {
+      e.preventDefault();
+      if (!this.running) this.render();
+    }
+  };
 
   // ------------------------------------------------------------ simulation
 
@@ -465,7 +616,7 @@ export class FlowView {
     const t1 = performance.now();
     this.syncFrame();
     this.controls.update();
-    this.updateFollow(1 - Math.exp(-realDt * 6));
+    this.updateFollow(this.reducedMotion ? 1 : 1 - Math.exp(-realDt * 6));
     const t2 = performance.now();
     this.render();
     const t3 = performance.now();
@@ -797,9 +948,10 @@ export class FlowView {
   setHeat(kind: HeatKind | null): void {
     this.heatLayer.show(kind);
     if (kind) {
-      const title = kind === 'congestion' ? 'Conveyor congestion' : 'Equipment utilisation';
-      const lo = kind === 'congestion' ? 'empty' : 'idle';
-      const hi = kind === 'congestion' ? 'full' : 'busy';
+      const t = this.strings;
+      const title = kind === 'congestion' ? t.heatCongestion : t.heatUtilisation;
+      const lo = kind === 'congestion' ? t.heatEmpty : t.heatIdle;
+      const hi = kind === 'congestion' ? t.heatFull : t.heatBusy;
       this.legendEl.innerHTML = '';
       const h = document.createElement('div');
       h.textContent = title;
@@ -816,7 +968,8 @@ export class FlowView {
       ends.append(a, b);
       const down = document.createElement('div');
       Object.assign(down.style, { marginTop: '3px', opacity: '0.8' });
-      down.innerHTML = '<span style="display:inline-block;width:10px;height:8px;border-radius:2px;background:#5b6170;margin-right:5px"></span>down';
+      down.innerHTML = '<span style="display:inline-block;width:10px;height:8px;border-radius:2px;background:#5b6170;margin-right:5px"></span>';
+      down.append(t.heatDown);
       this.legendEl.append(h, bar, ends, down);
       this.legendEl.style.display = 'block';
       this.heatLayer.update(this.sim);
@@ -840,6 +993,7 @@ export class FlowView {
     canvas.removeEventListener('pointerleave', this.onPointerLeave);
     canvas.removeEventListener('pointerdown', this.onPointerDown);
     canvas.removeEventListener('pointerup', this.onPointerUp);
+    canvas.removeEventListener('keydown', this.onKeyDown);
     this.resizeObserver?.disconnect();
     this.controls.dispose();
     this.lighting.dispose();
@@ -850,11 +1004,25 @@ export class FlowView {
     this.labelEl.remove();
     this.legendEl.remove();
     this.tooltipEl?.remove();
+    this.liveEl.remove();
+    this.helpEl.remove();
+    this.statsEl?.remove();
     if (this.ownsRenderer) {
       this.renderer.dispose();
       canvas.remove();
     }
   }
+}
+
+let viewCount = 0;
+
+/** Text for screen readers only (visually hidden). */
+function hidden(container: HTMLElement, id?: string): HTMLDivElement {
+  const el = document.createElement('div');
+  if (id) el.id = id;
+  el.style.cssText = 'position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0';
+  container.appendChild(el);
+  return el;
 }
 
 function overlay(container: HTMLElement, cls: string, theme: Theme): HTMLDivElement {

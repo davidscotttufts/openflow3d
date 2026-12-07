@@ -1,0 +1,51 @@
+# API and versioning
+
+openflow3d follows [semantic versioning](https://semver.org) from 1.0.0.
+
+## What is public
+
+The public API is everything exported from the package's entry points, and nothing else:
+
+| Entry point | What it holds |
+|---|---|
+| `openflow3d` | Simulation engine, equipment, scenarios (spec, validation, builder, comparison), metrics and export |
+| `openflow3d/three` | `FlowView`, renderers, models, lighting, themes, heat maps, strings, render hook |
+| `openflow3d/react` | `<OpenFlowView>` and the UI kit (React 18 and 19) |
+| `openflow3d/r3f` | `<FlowScene>` for react-three-fiber |
+| `openflow3d/assets` | GLB writing and inspection |
+| `openflow3d/embed` | The `of3d:1` iframe protocol (`connectScene`, `serveEmbed`) |
+| `openflow3d/worker` | `ScenarioPool` and the worker side |
+
+Every export and its kind is listed in [`api/exports.json`](../api/exports.json). CI fails if the built package differs from that file (`npm run api -- --check`). A change to the API therefore always shows up in review.
+
+These are also part of the contract and change only with a major version:
+- the scenario format (`version: 1`) and its JSON Schema;
+- the `window.render(t)` capture contract;
+- the `of3d:1` embed messages;
+- the `ui-plugin/1` OpenWOP viewer;
+- the CLI's commands and flags.
+
+**Determinism is part of the contract.** Within a major version, the same scenario and seed give the same results. If a fix changes results (for example, a routing or traffic fix), it is released as a minor version and listed under "Changed results" in the changelog.
+
+## What isn't
+
+Anything reached by a deep import (`openflow3d/dist/...`), private or `#`-prefixed members, and the exact look of rendered frames (colours, meshes, lighting). Pixel-identical frames are guaranteed for a given version, not across versions.
+
+## Experimental
+
+These may change in a minor version. Each change is noted in the changelog:
+- `openflow3d/r3f`;
+- `openflow3d/worker`;
+- the renderer toolkit in `openflow3d/three` for writing your own `EquipmentRenderer`: `sweep`, `rectProfile`, `orientedBox`, `writeMatrix`, `boxMatrix`, `unitBox` and `applyYawPitch`.
+
+## Deprecation
+
+Something to be removed is first marked `@deprecated` in a minor release, with the replacement named in its doc comment and in the changelog. It is removed no sooner than the next major release.
+
+## Changing the API (contributors)
+
+1. Make the change.
+2. Run `npm run build && npm run api -- --write`.
+3. Commit the updated `api/exports.json` with an entry in `CHANGELOG.md`:
+   - an addition is a minor version;
+   - a removal or a changed signature is a major version.

@@ -1,3 +1,4 @@
+import { type Strings, defaultStrings } from '../three/strings.js';
 import type { CSSProperties, ReactNode } from 'react';
 import type { Load } from '../core/load.js';
 import type { Simulation } from '../core/simulation.js';
@@ -47,7 +48,7 @@ export function LoadInspector(props: LoadInspectorProps) {
         <h3 style={{ margin: 0, fontSize: 14 }}>
           {load.kind} #{load.id}
         </h3>
-        <button type="button" style={{ ...button(), padding: '1px 8px' }} onClick={() => view.select(null)} aria-label="Clear selection">
+        <button type="button" style={{ ...button(), padding: '1px 8px' }} onClick={() => view.select(null)} aria-label={((view as { strings?: Strings }).strings ?? defaultStrings).clearSelection}>
           ×
         </button>
       </header>

@@ -7,6 +7,7 @@ import { installRenderHook } from '../three/render-hook.js';
 import { serveEmbed } from '../embed/scene-side.js';
 import { type ModelLibrary, type ModelSource, loadModels } from '../three/models.js';
 import { darkTheme } from '../three/theme.js';
+import { type Strings, clock } from '../three/strings.js';
 import type { SceneData } from './scene-data.js';
 
 const PALETTE = [0x2f6fd6, 0x0f9d8a, 0x8a4fd1, 0xd1662f, 0xc23b6c, 0x5c8a1f, 0x1f7a9c, 0xa8781a];
@@ -26,7 +27,6 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Record<string,
 }
 
 const fmt = (v: number) => (!Number.isFinite(v) ? '—' : Math.abs(v) <= 1 && v % 1 !== 0 ? `${Math.round(v * 100)}%` : Math.round(v).toLocaleString('en-US'));
-const clock = (t: number) => [Math.floor(t / 3600), Math.floor((t % 3600) / 60), Math.floor(t % 60)].map((x) => String(x).padStart(2, '0')).join(':');
 
 export interface MountOptions {
   /** Hide the controls and wait for models before render(t) (video capture). */
@@ -53,6 +53,7 @@ export function mountScene(data: SceneData, opts: MountOptions = {}): FlowView {
     heat: data.view?.heat ?? null,
     autoplay: !capture && (data.view?.autoplay ?? true),
     theme: data.view?.dark ? darkTheme : undefined,
+    strings: textStrings(data.strings),
     colorOf: (l) => {
       if (!l.dest) return undefined;
       let c = colours.get(l.dest);
@@ -92,16 +93,18 @@ export function mountScene(data: SceneData, opts: MountOptions = {}): FlowView {
 
   // Interface: title, controls, KPIs.
   document.title = data.title;
-  const bar = el('div', { id: 'bar', role: 'toolbar', 'aria-label': 'Simulation controls' });
+  if (data.lang) document.documentElement.lang = data.lang;
+  const t = view.strings;
+  const bar = el('div', { id: 'bar', role: 'toolbar', 'aria-label': t.controls });
   const title = el('strong', {}, data.title);
-  const play = el('button', { type: 'button' }, 'Pause');
+  const play = el('button', { type: 'button' }, t.pause);
   const time = el('span', { id: 'clock' }, '00:00:00');
-  const seek = el('input', { type: 'range', min: '0', max: String(duration), step: '1', value: '0', 'aria-label': 'Seek' });
+  const seek = el('input', { type: 'range', min: '0', max: String(duration), step: '1', value: '0', 'aria-label': t.seek });
   const group = (label: string, items: [string, () => void, () => boolean][]) => {
     const g = el('span', { class: 'group', role: 'group', 'aria-label': label });
     g.append(el('span', { class: 'label' }, label));
     const buttons = items.map(([text, fn, on]) => {
-      const b = el('button', { type: 'button' }, text);
+      const b = el('button', { type: 'button', 'aria-pressed': 'false' }, text);
       b.onclick = () => {
         fn();
         sync();
@@ -112,16 +115,16 @@ export function mountScene(data: SceneData, opts: MountOptions = {}): FlowView {
     return { g, buttons };
   };
   const speeds = group(
-    'Speed',
+    t.speedGroup,
     [1, 10, 50, 200].map((s) => [`${s}×`, () => ((view.speed = s), view.playing || view.play()), () => view.speed === s]),
   );
-  const views = group('View', [
-    ['3D', () => view.setView('orbit'), () => view.view === 'orbit'],
-    ['Plan', () => view.setView('plan'), () => view.view === 'plan'],
+  const views = group(t.viewGroup, [
+    [t.view3D, () => view.setView('orbit'), () => view.view === 'orbit'],
+    [t.viewPlanShort, () => view.setView('plan'), () => view.view === 'plan'],
   ]);
   const heats = group(
-    'Heat',
-    ([null, 'congestion', 'utilisation'] as (HeatKind | null)[]).map((k) => [k === null ? 'Off' : k === 'congestion' ? 'Conveyors' : 'Equipment', () => view.setHeat(k), () => view.heat === k]),
+    t.heatGroup,
+    ([null, 'congestion', 'utilisation'] as (HeatKind | null)[]).map((k) => [k === null ? t.heatOff : k === 'congestion' ? t.heatConveyors : t.heatEquipment, () => view.setHeat(k), () => view.heat === k]),
   );
   play.onclick = () => {
     view.playing ? view.pause() : view.play();
@@ -129,12 +132,15 @@ export function mountScene(data: SceneData, opts: MountOptions = {}): FlowView {
   };
   seek.oninput = () => view.seek(Number(seek.value));
   bar.append(title, play, time, seek, speeds.g, views.g, heats.g);
-  const kpis = el('div', { id: 'kpis', 'aria-live': 'off' });
+  const kpis = el('div', { id: 'kpis', role: 'region', 'aria-label': t.keyFigures });
   document.body.append(bar, kpis);
   const all = [...speeds.buttons, ...views.buttons, ...heats.buttons];
   function sync() {
-    play.textContent = view.playing ? 'Pause' : 'Play';
-    for (const x of all) x.b.classList.toggle('on', x.on());
+    play.textContent = view.playing ? t.pause : t.play;
+    for (const x of all) {
+      x.b.classList.toggle('on', x.on());
+      x.b.setAttribute('aria-pressed', String(x.on()));
+    }
   }
   sync();
 
@@ -158,4 +164,12 @@ export function mountScene(data: SceneData, opts: MountOptions = {}): FlowView {
     sync();
   });
   return view;
+}
+
+/** The plain-text entries of a page's `strings` (functions can't travel in JSON). */
+function textStrings(given: Record<string, string> | undefined): Partial<Strings> | undefined {
+  if (!given) return undefined;
+  const out: Record<string, string> = {};
+  for (const [k, v] of Object.entries(given)) if (typeof v === 'string') out[k] = v;
+  return out as Partial<Strings>;
 }

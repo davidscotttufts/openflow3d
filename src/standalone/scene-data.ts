@@ -21,4 +21,8 @@ export interface SceneData {
     view?: 'orbit' | 'plan';
     dark?: boolean;
   };
+  /** Page language (the html lang attribute), e.g. "de". */
+  lang?: string;
+  /** Translated interface text: any plain-text entry of `Strings` (see openflow3d/three). */
+  strings?: Record<string, string>;
 }

@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react';
 import type { HeatKind } from '../core/monitor.js';
 import type { ViewMode } from '../three/view.js';
+import { type Strings, defaultStrings } from '../three/strings.js';
 import { type ViewLike, formatClock, useFrameValue, useView } from './context.js';
 import { button, muted, panel } from './styles.js';
 
@@ -20,16 +21,16 @@ export interface ControlBarProps {
   style?: CSSProperties;
 }
 
-const DEFAULT_VIEWS: { mode: ViewMode; label: string }[] = [
-  { mode: 'orbit', label: '3D' },
-  { mode: 'plan', label: 'Plan' },
-  { mode: 'ride', label: 'Ride' },
+const defaultViews = (t: Strings): { mode: ViewMode; label: string }[] => [
+  { mode: 'orbit', label: t.view3D },
+  { mode: 'plan', label: t.viewPlanShort },
+  { mode: 'ride', label: t.viewRideShort },
 ];
 
-const HEATS: { kind: HeatKind | null; label: string }[] = [
-  { kind: null, label: 'Off' },
-  { kind: 'congestion', label: 'Conveyors' },
-  { kind: 'utilisation', label: 'Equipment' },
+const heats = (t: Strings): { kind: HeatKind | null; label: string }[] => [
+  { kind: null, label: t.heatOff },
+  { kind: 'congestion', label: t.heatConveyors },
+  { kind: 'utilisation', label: t.heatEquipment },
 ];
 
 /** Play, pause, clock, speed, seek, restart and camera view. */
@@ -43,12 +44,13 @@ export function ControlBar(props: ControlBarProps) {
   );
   if (!view || !state) return null;
   const speeds = props.speeds ?? [1, 10, 50, 200];
-  const views = props.views ?? DEFAULT_VIEWS;
+  const t = (view as { strings?: Strings }).strings ?? defaultStrings;
+  const views = props.views ?? defaultViews(t);
   return (
     <div
       className={props.className}
       role="toolbar"
-      aria-label="Simulation controls"
+      aria-label={t.controls}
       style={props.className ? props.style : { ...panel, display: 'flex', gap: 14, alignItems: 'center', flexWrap: 'wrap', ...props.style }}
     >
       <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
@@ -60,15 +62,15 @@ export function ControlBar(props: ControlBarProps) {
             else view.play();
           }}
         >
-          {state.playing ? 'Pause' : 'Play'}
+          {state.playing ? t.pause : t.play}
         </button>
-        <span aria-label="Simulation time" style={{ font: '600 15px ui-monospace, SFMono-Regular, Menlo, monospace', minWidth: '9ch' }}>
+        <span aria-label={t.timeLabel} style={{ font: '600 15px ui-monospace, SFMono-Regular, Menlo, monospace', minWidth: '9ch' }}>
           {formatClock(state.time)}
         </span>
-        {state.lagging ? <span style={muted}>max speed</span> : null}
+        {state.lagging ? <span style={muted}>{t.maxSpeed}</span> : null}
       </div>
-      <div role="group" aria-label="Speed" style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
-        <span style={{ ...muted, marginRight: 4 }}>Speed</span>
+      <div role="group" aria-label={t.speedGroup} style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
+        <span style={{ ...muted, marginRight: 4 }}>{t.speedGroup}</span>
         {speeds.map((s) => (
           <button
             key={s}
@@ -85,8 +87,8 @@ export function ControlBar(props: ControlBarProps) {
         ))}
       </div>
       {views.length ? (
-        <div role="group" aria-label="Camera" style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
-          <span style={{ ...muted, marginRight: 4 }}>View</span>
+        <div role="group" aria-label={t.viewGroup} style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
+          <span style={{ ...muted, marginRight: 4 }}>{t.viewGroup}</span>
           {views.map((o) => (
             <button key={o.mode} type="button" aria-pressed={state.mode === o.mode} style={button(state.mode === o.mode)} onClick={() => view.setView(o.mode)}>
               {o.label}
@@ -95,9 +97,9 @@ export function ControlBar(props: ControlBarProps) {
         </div>
       ) : null}
       {view.setHeat && props.heat !== false ? (
-        <div role="group" aria-label="Heat map" style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
-          <span style={{ ...muted, marginRight: 4 }}>Heat</span>
-          {HEATS.map((o) => (
+        <div role="group" aria-label={t.heatGroup} style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
+          <span style={{ ...muted, marginRight: 4 }}>{t.heatGroup}</span>
+          {heats(t).map((o) => (
             <button key={o.label} type="button" aria-pressed={state.heat === o.kind} style={button(state.heat === o.kind)} onClick={() => view.setHeat?.(o.kind)}>
               {o.label}
             </button>
@@ -107,7 +109,7 @@ export function ControlBar(props: ControlBarProps) {
       {props.duration ? (
         <input
           type="range"
-          aria-label="Seek"
+          aria-label={t.seek}
           min={0}
           max={props.duration}
           step={1}

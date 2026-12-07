@@ -4,7 +4,7 @@
 
 openflow3d simulates conveyors, automated storage aisles, shuttles, lifts, workstations and the loads moving between them. It's built for digital twins, sales demos, training tools and sizing studies that run in a web page.
 
-> **Status: v0.3.** The engine, the three.js renderer and the React kit are usable and tested. Scenarios and what-ifs (v0.4) come next. See the [roadmap](ROADMAP.md).
+> **Status: 1.0 release candidate.** The public API is frozen (see [API and versioning](docs/api.md)). Changes are listed in the [changelog](CHANGELOG.md), and later plans in the [roadmap](ROADMAP.md).
 
 ## Why
 
@@ -183,6 +183,10 @@ Besides conveyors, stations and storage aisles, scenarios can use:
 
 20,000 moving loads run at about 120 fps on a laptop. Static equipment is batched into a few draw calls, and `stats: true` shows a profiling overlay. `ScenarioPool` from `openflow3d/worker` runs scenarios, sweeps and replications in Web Workers. See [docs/performance.md](docs/performance.md).
 
+## Accessibility and translation
+
+The view can be used from the keyboard: play, speed, step, select loads, switch views and pan. It announces what happens to screen readers, and S reads a summary. It also respects reduced-motion settings. All of its text can be translated through `strings`. See [docs/accessibility.md](docs/accessibility.md).
+
 ## Concepts
 
 | Piece | What it does |
@@ -206,11 +210,14 @@ Besides conveyors, stations and storage aisles, scenarios can use:
 
 ```sh
 npm install
-npm run check      # typecheck + tests + build
+npm run check      # typecheck + tests + build + API check
 npm run demo       # browser demos into site/
+npm run docs       # documentation site into site/docs/ and the gallery
 npm run scenarios  # regenerate examples/scenarios/*.json and schema/
 npm run models     # regenerate the sample models in examples/assets/
 ```
+
+See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Licence
 

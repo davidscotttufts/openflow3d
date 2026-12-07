@@ -1,0 +1,147 @@
+// Builds the documentation site into site/docs/ (Markdown → HTML) and the
+// examples gallery into site/gallery.html. Run `npm run demo` too, for the
+// example pages the gallery links to.
+import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { basename, dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { Marked } from 'marked';
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const out = join(root, 'site/docs');
+mkdirSync(out, { recursive: true });
+const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
+const REPO = 'https://github.com/davidscotttufts/openflow3d';
+
+// Pages, in menu order: [source, output, menu title].
+const pages = [
+  ['README.md', 'index.html', 'Overview'],
+  ['docs/equipment.md', 'equipment.html', 'Equipment'],
+  ['docs/assets.md', 'assets.html', '3D models'],
+  ['docs/embedding.md', 'embedding.html', 'Embedding and video'],
+  ['docs/performance.md', 'performance.html', 'Performance'],
+  ['docs/accessibility.md', 'accessibility.html', 'Accessibility and translation'],
+  ['docs/api.md', 'api.html', 'API and versioning'],
+  ['ROADMAP.md', 'roadmap.html', 'Roadmap'],
+  ['CHANGELOG.md', 'changelog.html', 'Changelog'],
+  ['CONTRIBUTING.md', 'contributing.html', 'Contributing'],
+];
+const known = new Map(pages.map(([src, html]) => [src, html]));
+for (const f of readdirSync(join(root, 'docs'))) if (f.endsWith('.md') && !known.has(`docs/${f}`)) console.warn(`docs/${f} is not in the docs site menu`);
+
+const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const slug = (s) => s.toLowerCase().replace(/<[^>]+>/g, '').replace(/[^\w\s-]/g, '').trim().replace(/\s+/g, '-');
+
+function render(src) {
+  const here = dirname(src);
+  const toc = [];
+  const marked = new Marked({
+    gfm: true,
+    renderer: {
+      heading({ tokens, depth }) {
+        const text = this.parser.parseInline(tokens);
+        const id = slug(text);
+        if (depth === 2) toc.push([id, text.replace(/<[^>]+>/g, '')]);
+        return `<h${depth} id="${id}"><a class="anchor" href="#${id}" aria-hidden="true">#</a>${text}</h${depth}>\n`;
+      },
+      link({ href, title, tokens }) {
+        const text = this.parser.parseInline(tokens);
+        let url = href;
+        if (!/^[a-z]+:|^#/.test(href)) {
+          const [path, hash] = href.split('#');
+          const target = join(here, path).replace(/^\.\//, '');
+          if (known.has(target)) url = known.get(target) + (hash ? `#${hash}` : '');
+          else url = `${REPO}/blob/main/${target}${hash ? `#${hash}` : ''}`;
+        }
+        return `<a href="${esc(url)}"${title ? ` title="${esc(title)}"` : ''}>${text}</a>`;
+      },
+    },
+  });
+  const html = marked.parse(readFileSync(join(root, src), 'utf8'));
+  return { html, toc };
+}
+
+const css = `
+:root { --ink:#141a21; --muted:#5b6672; --line:#dde2e8; --soft:#f4f6f8; --accent:#2f6fd6; color-scheme: light dark; }
+@media (prefers-color-scheme: dark) { :root { --ink:#e8edf2; --muted:#9aa5b1; --line:#2c333c; --soft:#1a1f26; --accent:#7aa7f0; } body { background:#12161b; } }
+* { box-sizing: border-box; }
+body { margin:0; font:16px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif; color:var(--ink); }
+a { color:var(--accent); }
+.skip { position:absolute; left:-999px; } .skip:focus { left:12px; top:12px; background:var(--soft); padding:6px 10px; z-index:9; }
+header { display:flex; align-items:center; gap:18px; padding:12px 24px; border-bottom:1px solid var(--line); }
+header .brand { font-weight:700; color:var(--ink); text-decoration:none; }
+header .ver { color:var(--muted); font-size:13px; }
+header nav { margin-left:auto; display:flex; gap:16px; font-size:14px; }
+.wrap { display:grid; grid-template-columns: 240px minmax(0, 1fr); max-width:1180px; margin:0 auto; }
+aside { padding:24px 16px; border-right:1px solid var(--line); font-size:14px; position:sticky; top:0; align-self:start; max-height:100vh; overflow:auto; }
+aside ul { list-style:none; padding:0; margin:0 0 18px; } aside li { margin:2px 0; }
+aside a { color:var(--ink); text-decoration:none; display:block; padding:3px 8px; border-radius:6px; }
+aside a[aria-current] { background:var(--soft); font-weight:600; }
+aside .toc a { color:var(--muted); padding-left:16px; font-size:13px; }
+main { padding:28px 40px 80px; min-width:0; }
+h1 { font-size:32px; line-height:1.2; margin-top:0; } h2 { margin-top:2em; padding-top:.4em; border-top:1px solid var(--line); } h1,h2,h3 { position:relative; }
+.anchor { position:absolute; left:-1em; opacity:0; text-decoration:none; color:var(--muted); } h1:hover .anchor,h2:hover .anchor,h3:hover .anchor { opacity:1; }
+code { font:0.88em ui-monospace,SFMono-Regular,Menlo,monospace; background:var(--soft); padding:.1em .3em; border-radius:4px; }
+pre { background:var(--soft); padding:14px 16px; border-radius:8px; overflow:auto; border:1px solid var(--line); } pre code { background:none; padding:0; }
+table { border-collapse:collapse; display:block; overflow:auto; } th,td { border:1px solid var(--line); padding:6px 10px; text-align:left; vertical-align:top; } th { background:var(--soft); }
+img { max-width:100%; }
+:focus-visible { outline:2px solid #ffb000; outline-offset:2px; }
+@media (max-width: 800px) { .wrap { grid-template-columns: 1fr; } aside { position:static; max-height:none; border-right:0; border-bottom:1px solid var(--line); } main { padding:20px; } }
+.cards { display:grid; grid-template-columns:repeat(auto-fill, minmax(260px, 1fr)); gap:16px; margin-top:20px; }
+.card { border:1px solid var(--line); border-radius:10px; padding:16px 18px; display:flex; flex-direction:column; gap:6px; }
+.card h2 { margin:0; padding:0; border:0; font-size:18px; } .card p { margin:0; color:var(--muted); font-size:14px; flex:1; }
+.card .tags { font-size:12px; color:var(--muted); } .card a.open { font-weight:600; }
+`;
+
+function shell({ title, body, current, toc = [], base = '' }) {
+  const menu = pages.map(([, html, name]) => `<li><a href="${base}${html}"${html === current ? ' aria-current="page"' : ''}>${esc(name)}</a></li>`).join('');
+  const tocHtml = toc.length ? `<ul class="toc" aria-label="On this page">${toc.map(([id, t]) => `<li><a href="#${id}">${esc(t)}</a></li>`).join('')}</ul>` : '';
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${esc(title)} · openflow3d</title>
+<style>${css}</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header><a class="brand" href="${base}index.html">openflow3d</a><span class="ver">v${esc(pkg.version)}</span>
+<nav aria-label="Site"><a href="${base}../gallery.html">Examples</a><a href="${base}../index.html">Live demo</a><a href="${REPO}">GitHub</a></nav></header>
+<div class="wrap">
+<aside><nav aria-label="Documentation"><ul>${menu}</ul></nav>${tocHtml}</aside>
+<main id="main">${body}</main>
+</div>
+</body>
+</html>
+`;
+}
+
+for (const [src, html, name] of pages) {
+  const { html: body, toc } = render(src);
+  writeFileSync(join(out, html), shell({ title: name, body, current: html, toc }));
+  console.log(`site/docs/${html}`);
+}
+
+// Examples gallery.
+const examples = [
+  ['index.html', 'Goods-to-person', 'Storage aisle with shuttles and lifts, a loop conveyor and pick stations. Click a tote to follow it; try the ride view.', 'FlowView · React-free'],
+  ['distribution-centre.html', 'Distribution centre', 'Inbound trucks, depalletizing, a tilt-tray sorter, palletizers, a forklift fleet and outbound trucks: one offline page.', 'Scenario JSON · openflow3d build'],
+  ['scene.html', 'Failures and heat map', 'The goods-to-person scenario with shuttle and lift failures, sample 3D models and the utilisation heat map.', 'Models · failures · heat'],
+  ['stress.html?loops=200&per=100', 'Stress test: 20,000 loads', '200 conveyor loops with 100 loads each, with the profiling overlay. Static equipment is batched.', 'Performance'],
+  ['react.html', 'React UI kit', '<OpenFlowView> with the control bar, KPI panel, load inspector and scenario sliders.', 'openflow3d/react'],
+  ['r3f.html', 'react-three-fiber', 'The simulation as a component inside an r3f <Canvas>.', 'openflow3d/r3f'],
+  ['embed.html', 'Embedding', 'A host page controlling a scene in a sandboxed iframe through the of3d:1 protocol.', 'openflow3d/embed'],
+  ['openwop-host.html', 'OpenWOP plugin viewer', 'A mock host driving the ui-plugin/1 viewer made by build --target openwop-plugin.', 'Integration'],
+];
+const cards = examples
+  .map(([href, title, text, tags]) => `<article class="card"><h2>${esc(title)}</h2><p>${esc(text)}</p><div class="tags">${esc(tags)}</div><a class="open" href="${esc(href)}">Open example<span class="skip"> ${esc(title)}</span> →</a></article>`)
+  .join('\n');
+const gallery = shell({
+  title: 'Examples',
+  current: '',
+  base: 'docs/',
+  body: `<h1>Examples</h1><p>Every example runs in the browser with no server. Sources are in <a href="${REPO}/tree/main/examples">examples/</a>. With the canvas focused, press S for a spoken summary, or see the <a href="docs/accessibility.html">keyboard controls</a>.</p><div class="cards">${cards}</div>`,
+}).replace(`href="docs/../gallery.html"`, `href="gallery.html" aria-current="page"`).replace(/href="docs\/\.\.\//g, 'href="');
+writeFileSync(join(root, 'site/gallery.html'), gallery);
+console.log('site/gallery.html');
+void basename;

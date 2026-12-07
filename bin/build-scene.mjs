@@ -52,7 +52,7 @@ export function buildScenePage(o) {
       models[slot] = spec;
     }
   }
-  const data = { title: o.title ?? o.scenario.name ?? 'openflow3d scene', scenario: o.scenario, models, files, meshopt, view: o.view ?? {} };
+  const data = { title: o.title ?? o.scenario.name ?? 'openflow3d scene', scenario: o.scenario, models, files, meshopt, view: o.view ?? {}, ...(o.lang ? { lang: o.lang } : {}), ...(o.strings ? { strings: o.strings } : {}) };
   const runtimePath = join(here, '../dist/standalone/scene.js');
   if (!existsSync(runtimePath)) throw new Error('dist/standalone/scene.js is missing: run npm run build');
   const runtime = readFileSync(runtimePath, 'utf8').replace(/<\/script/gi, '<\\/script');
@@ -64,14 +64,14 @@ export function buildScenePage(o) {
     'img-src data: blob:',
     'connect-src data: blob:',
   ].join('; ');
-  const html = pageShell({ title: data.title, csp, dark: !!o.view?.dark, runtime, sceneJson: safeJson(data) });
+  const html = pageShell({ title: data.title, csp, dark: !!o.view?.dark, runtime, sceneJson: safeJson(data), lang: o.lang });
   return { html, report };
 }
 
 /** The HTML around a runtime: styles, the #view element, optional embedded scene JSON. */
-function pageShell({ title, csp, dark, runtime, sceneJson }) {
+function pageShell({ title, csp, dark, runtime, sceneJson, lang = 'en' }) {
   const html = `<!DOCTYPE html>
-<html lang="en">
+<html lang="${esc(lang)}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -90,7 +90,9 @@ function pageShell({ title, csp, dark, runtime, sceneJson }) {
   .label { color: var(--muted); margin-right: 2px; }
   button { font: inherit; color: var(--ink); background: transparent; border: 1px solid var(--line); border-radius: 6px; padding: 3px 9px; cursor: pointer; }
   button.on { background: var(--ink); color: ${dark ? '#15181d' : '#fff'}; border-color: var(--ink); }
-  button:focus-visible, input:focus-visible { outline: 2px solid #ffb000; outline-offset: 1px; }
+  button:focus-visible, input:focus-visible, canvas:focus-visible { outline: 2px solid #ffb000; outline-offset: 1px; }
+  canvas:focus-visible { outline-offset: -3px; }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
   #kpis { top: 70px; right: 12px; display: grid; gap: 3px; padding: 10px 12px; min-width: 220px; }
   #kpis div { display: flex; justify-content: space-between; gap: 18px; }
   #kpis span { color: var(--muted); }

@@ -33,4 +33,5 @@ jobs:
       - name: Scene builder tests (need the built runtime)
         run: npx vitest run test/embed.test.ts
       - run: npm run demo
+      - run: npm run docs
       - run: npm run check:react18

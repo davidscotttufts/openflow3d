@@ -25,7 +25,7 @@ Usage:
   openflow3d run <scenario.json> [--duration s] [--seed n] [--every s] [--csv kpis.csv] [--history loads.csv] [--json]
   openflow3d compare <a.json> <b.json>... [--duration s] [--seed n]
   openflow3d schema            print the scenario JSON Schema
-  openflow3d build <scenario.json> -o <scene.html> [--models models.json] [--title text]
+  openflow3d build <scenario.json> -o <scene.html> [--models models.json] [--title text] [--strings strings.json]
                    [--lighting daylight|studio|warehouse|flat] [--heat congestion|utilisation]
                    [--speed n] [--plan] [--dark] [--budget KiB]
                                one self-contained HTML file: no network, window.render(t) for video
@@ -192,6 +192,10 @@ switch (cmd) {
         scenario,
         modelsFile: flags.models,
         title: flags.title,
+        ...(flags.strings ? (() => {
+          const { lang, ...strings } = read(flags.strings);
+          return { lang, strings };
+        })() : {}),
         view: {
           lighting: flags.lighting,
           heat: flags.heat ?? null,
