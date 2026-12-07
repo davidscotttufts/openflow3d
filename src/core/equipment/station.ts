@@ -19,6 +19,15 @@ export interface StationOptions {
   onDone?: (load: Load, sim: Simulation) => void;
   /** Spacing between load positions at the station, in metres. Default 0.7. */
   slotPitch?: number;
+  /**
+   * Load positions across the station (local x); the rest go in rows along
+   * local z. Use more than 1 for a buffer area. Default 1 (one line).
+   */
+  columns?: number;
+  /** Who works here, for display: a person, or "none" for a machine. Default "human". */
+  operator?: 'human' | 'none';
+  /** Where the operator stands, in the station's frame as [x, z]. Default: just behind the table, on +x. */
+  operatorAt?: [number, number];
 }
 
 /**
@@ -39,6 +48,16 @@ export class Station implements FlowNode {
   down = false;
   /** Where finished loads go (can be set after construction). Without one, they are removed. */
   output: FlowNode | undefined;
+  /** Spacing between load positions, in metres. */
+  readonly slotPitch: number;
+  /** Load positions across the station (local x). */
+  readonly columns: number;
+  /** Rows of load positions along local z. */
+  readonly rows: number;
+  /** Who works here, for display. */
+  readonly operator: 'human' | 'none';
+  /** Where the operator stands, in the station's frame as [x, z]. */
+  readonly operatorAt: readonly [number, number];
 
   constructor(
     readonly sim: Simulation,
@@ -48,6 +67,11 @@ export class Station implements FlowNode {
     this.frame = { origin: { ...opts.position }, yaw: opts.yaw ?? 0 };
     this.capacity = opts.capacity ?? 1;
     this.output = opts.output;
+    this.slotPitch = opts.slotPitch ?? 0.7;
+    this.columns = Math.max(1, Math.min(this.capacity, Math.floor(opts.columns ?? 1)));
+    this.rows = Math.ceil(this.capacity / this.columns);
+    this.operator = opts.operator ?? 'human';
+    this.operatorAt = opts.operatorAt ?? [Math.max(0.95, (this.columns * this.slotPitch) / 2 + 0.5), 0];
     this.busy = new BusyTracker(sim.time);
     sim.add(this);
   }
@@ -111,8 +135,11 @@ export class Station implements FlowNode {
   poseOf(load: Load, out: Pose): Pose {
     let idx = this.processing.indexOf(load);
     if (idx < 0) idx = this.processing.length + this.finished.indexOf(load);
-    const pitch = this.opts.slotPitch ?? 0.7;
-    const offset = (idx - (this.capacity - 1) / 2) * pitch;
-    return toWorld(this.frame, 0, 0, offset, out);
+    // A grid: `columns` across (x), rows along z.
+    const pitch = this.slotPitch;
+    const cols = this.columns;
+    const x = ((idx % cols) - (cols - 1) / 2) * pitch;
+    const z = (Math.floor(idx / cols) - (this.rows - 1) / 2) * pitch;
+    return toWorld(this.frame, x, 0, z, out);
   }
 }

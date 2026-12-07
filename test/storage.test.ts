@@ -80,7 +80,7 @@ describe('StorageAisle', () => {
     const { sim, aisle, inTrack } = build({ levels: 2, bays: 3 });
     // 12 slots; push 20 loads in, only 12 can be stored.
     for (let i = 0; i < 20; i++)
-      sim.schedule(i, () => inTrack.canAccept({ length: 0.6 }) && inTrack.accept(sim.createLoad()));
+      sim.schedule(i * 1.5, () => inTrack.canAccept({ length: 0.6 }) && inTrack.accept(sim.createLoad()));
     sim.run(900);
     expect(aisle.stored).toBe(12);
     const inSlots = aisle.slots.filter(Boolean) as Load[];

@@ -41,6 +41,8 @@ export interface WorkstationOptions {
   maxHold?: number;
   /** Who picks, for display. Default "human". */
   operator?: 'human' | 'robot';
+  /** Where the operator (or robot) stands, in the station's frame as [x, z]. Default [0.95, 0] ([0.75, 0] for a robot). */
+  operatorAt?: [number, number];
 }
 
 type Need = Record<string, number>;
@@ -66,6 +68,8 @@ export class Workstation implements BusySource, Failable {
   readonly frame: Frame;
   readonly busy: BusyTracker;
   readonly operator: 'human' | 'robot';
+  /** Where the operator (or robot) stands, in the station's frame as [x, z]. */
+  readonly operatorAt: readonly [number, number];
   readonly sourcePort: WorkstationPort;
   readonly orderPort: WorkstationPort;
   /** True while failed: no new picks start, ports take no new loads (a pick under way finishes). */
@@ -89,6 +93,7 @@ export class Workstation implements BusySource, Failable {
     this.frame = { origin: { ...opts.position }, yaw: opts.yaw ?? 0 };
     this.busy = new BusyTracker(sim.time);
     this.operator = opts.operator ?? 'human';
+    this.operatorAt = opts.operatorAt ?? [this.operator === 'robot' ? 0.75 : 0.95, 0];
     this.sourcePort = new WorkstationPort(this, `${opts.id}.source`, opts.sourcePorts ?? 1, 'source');
     this.orderPort = new WorkstationPort(this, `${opts.id}.order`, opts.orderPorts ?? 1, 'order');
     sim.add(this.sourcePort);

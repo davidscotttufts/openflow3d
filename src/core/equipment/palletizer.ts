@@ -8,7 +8,10 @@ export interface PalletizerOptions {
   position: Vec3;
   /** Heading in radians. Default 0. */
   yaw?: number;
-  /** Cases per layer. Default 4. */
+  /**
+   * Cases per layer. Default 4. The layer pattern follows the cases' own
+   * size on the pallet; if fewer fit on one layer, the stack gets more layers.
+   */
   perLayer?: number;
   /** Layers per pallet. Default 3. */
   layers?: number;
@@ -89,7 +92,9 @@ export class Palletizer implements FlowNode, BusySource {
   private close(): void {
     const sim = this.sim;
     const cases = this.stack.splice(0);
-    const top = cases.reduce((h, c) => Math.max(h, c.height), 0) * this.layers;
+    const first = cases[0];
+    const layers = first ? Math.ceil(cases.length / this.pattern(first).count) : this.layers;
+    const top = cases.reduce((h, c) => Math.max(h, c.height), 0) * layers;
     const init: LoadInit = { kind: 'pallet', length: 1.2, width: 0.8, height: 0.15 + top, dest: cases[0]?.dest ?? null, ...this.opts.pallet };
     init.data = { ...(this.opts.pallet?.data ?? {}), cases: cases.map((c) => c.id) };
     for (const c of cases) {
@@ -128,16 +133,34 @@ export class Palletizer implements FlowNode, BusySource {
     return this.busy.utilisation(this.sim.time);
   }
 
+  /**
+   * The layer pattern for cases of this size on the pallet: a grid of
+   * `cols` × `rows`, lengthwise or turned, whichever fits more (at most `perLayer`).
+   */
+  pattern(c: { length: number; width: number }): { cols: number; rows: number; turned: boolean; count: number } {
+    const PL = this.opts.pallet?.length ?? 1.2;
+    const PW = this.opts.pallet?.width ?? 0.8;
+    const n = (a: number, b: number) => Math.max(0, Math.floor((b + 1e-6) / a));
+    const straight = n(c.length, PL) * n(c.width, PW);
+    const turned = n(c.width, PL) * n(c.length, PW) > straight;
+    const cols = Math.max(1, turned ? n(c.width, PL) : n(c.length, PL));
+    const rows = Math.max(1, turned ? n(c.length, PW) : n(c.width, PW));
+    return { cols, rows, turned, count: Math.max(1, Math.min(this.perLayer, cols * rows)) };
+  }
+
   poseOf(load: Load, out: Pose): Pose {
     if (load === this.finished) return toWorld(this.frame, 0, 0, 0, out);
     const i = Math.max(0, this.stack.indexOf(load));
-    const layer = Math.floor(i / this.perLayer);
-    const k = i % this.perLayer;
-    // Cases in a 2-wide grid on a 1.2 × 0.8 m pallet, layers rotated 90° in turn.
-    const cols = Math.max(1, Math.ceil(this.perLayer / 2));
-    const lx = ((k % cols) - (cols - 1) / 2) * (1.2 / cols);
-    const lz = (Math.floor(k / cols) - 0.5) * 0.4;
-    return toWorld(this.frame, layer % 2 ? lz : lx, 0.15 + layer * load.height, layer % 2 ? lx : lz, out, layer % 2 ? Math.PI / 2 : 0);
+    const first = this.stack[0] ?? load;
+    const p = this.pattern(first);
+    const layer = Math.floor(i / p.count);
+    const k = i % p.count;
+    // Each case in its own cell of the grid, centred on the pallet.
+    const PL = this.opts.pallet?.length ?? 1.2;
+    const PW = this.opts.pallet?.width ?? 0.8;
+    const lx = ((k % p.cols) - (p.cols - 1) / 2) * (PL / p.cols);
+    const lz = ((Math.floor(k / p.cols) % p.rows) - (p.rows - 1) / 2) * (PW / p.rows);
+    return toWorld(this.frame, lx, 0.15 + layer * first.height, lz, out, p.turned ? Math.PI / 2 : 0);
   }
 }
 

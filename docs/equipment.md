@@ -30,6 +30,8 @@ Give their ids wherever a node id is expected.
 ```
 
 - `style`: `roller` (the default) or `belt`.
+- `supports`: `legs` (the default), `hangers` (up to the view's `ceiling`, 6 m by default) or `none`. Legs that would hit a lower belt, a table, an operator or a vehicle lane are moved along the belt, or left out.
+- **Junctions:** a track takes a load only when the whole load fits, plus what it needs to clear a divert or merge at its start. Loads near a junction move only where they are clear in 3D, and approaches to a merge take turns through the crossing.
 - An `arc` takes an optional third number, a rise: a spiral is one arc of several turns.
 - `climb` makes inclines and declines.
 
@@ -73,6 +75,15 @@ Utilisation is the share of carriers that are loaded.
 - **Holding a source:** with `holdSource: true`, a source that no order at the station needs stays put while an order that needs its SKU is on its way (any load whose `dest` is the station, or `<id>.order`, and whose `need` lists the SKU). It is held for at most `maxHold` seconds (default 120). In code, `holdSource` can also be a function.
 - **Failures:** the station's id is a failure target. While it is down, no new pick starts and the ports take nothing; a pick under way finishes. Picking resumes on repair.
 
+## Station
+
+```json
+{ "type": "station", "id": "buffer", "position": [20, 0, 5], "capacity": 40, "columns": 4, "slotPitch": 1.3, "processTime": 600, "operator": "none" }
+```
+
+- `columns` lays the loads out in a grid: that many across, the rest in rows.
+- `operator: "none"` is a machine, drawn closed with no person. `operatorAt: [x, z]` places the operator in the station's frame. Workstations take `operatorAt` too.
+
 ## Fleet (AMRs, AGVs, forklifts)
 
 ```json
@@ -104,6 +115,7 @@ Utilisation is the share of carriers that are loaded.
 
 - **Palletizer:** builds a pallet from `perLayer × layers` cases, then sends it on as one load. The pallet's `data.cases` lists the case ids.
 - **Depalletizer:** sends a pallet's cases on one by one. Then the empty pallet leaves through `palletOutput`, or is removed.
+- **Layers:** the palletizer lays each layer out to suit the case size. If `perLayer` cases don't fit on one layer, the stack gets more layers.
 - **Random destinations:** a `dest` given as a list draws one entry at random for each load.
 
 ## Truck dock
@@ -116,6 +128,7 @@ Utilisation is the share of carriers that are loaded.
 - **Arrivals:** trucks arrive every `interval` seconds. If the door is busy, they wait in the yard.
 - **Inbound:** a truck is unloaded one load every `handlingTime` seconds.
 - **Outbound:** a truck takes loads until it is full, or until `maxDwell` seconds have passed.
+- **Packing:** loads are packed inside the trailer (`trailer`, default 13.6 × 2.45 × 2.6 m) by their own size: across, then up in layers, then deeper. A truck never takes more than fits.
 - **Positioning:** trucks back up to the door along the dock's −x direction, so use `yaw` to point them out of the building.
 - **Statistics:** `<id>.trucks`, `<id>.loads`, `<id>.fill` and `<id>.dwell`.
 
@@ -147,3 +160,19 @@ A custom component is a class that implements `FlowNode` (`canAccept`, `accept`,
 | `Failable` (`id`, `down`, `setDown(down)`): equipment that isn't a `FlowNode` but fails as a whole | `failures(sim)` and scenario `failures` |
 
 To draw it, add an `EquipmentRenderer` through the view's `renderers` option.
+
+## Collision checks
+
+`CollisionWorld` answers "would this hit anything?" for placement and clearance. It handles oriented boxes (heading and pitch), upright cylinders, points and segments, and it is deterministic, with no dynamics.
+
+```ts
+import { CollisionWorld, box, cylinder, simulationWorld, loadOverlaps } from 'openflow3d';
+
+const world = new CollisionWorld();
+world.add('table', box(1.2, 0.8, 0.9), { x: 0, y: 0, z: 0, yaw: Math.PI / 4 });
+world.overlaps(cylinder(0.3, 1.75), { x: 0.5, y: 0, z: 0 }); // ['table']
+world.pairs(); // overlapping pairs, in the order bodies were added
+
+simulationWorld(sim); // belts, tables, operators and vehicle lanes as bodies, tagged by node id
+loadOverlaps(sim); // pairs of loads that overlap right now: [] in a sound layout
+```

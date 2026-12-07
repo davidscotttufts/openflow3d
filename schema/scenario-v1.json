@@ -178,6 +178,14 @@
                   "roller",
                   "belt"
                 ]
+              },
+              "supports": {
+                "enum": [
+                  "legs",
+                  "hangers",
+                  "none"
+                ],
+                "description": "How a raised conveyor is held up. Default \"legs\"."
               }
             }
           },
@@ -337,6 +345,30 @@
               },
               "output": {
                 "type": "string"
+              },
+              "slotPitch": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "columns": {
+                "type": "integer",
+                "minimum": 1,
+                "description": "Load positions across the station; the rest go in rows. Default 1."
+              },
+              "operator": {
+                "enum": [
+                  "human",
+                  "none"
+                ],
+                "description": "\"none\" for a machine. Default \"human\"."
+              },
+              "operatorAt": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 2,
+                "maxItems": 2
               }
             }
           },
@@ -1116,6 +1148,14 @@
                   "human",
                   "robot"
                 ]
+              },
+              "operatorAt": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 2,
+                "maxItems": 2
               }
             }
           },
@@ -1602,6 +1642,24 @@
               "capacity": {
                 "type": "integer",
                 "minimum": 1
+              },
+              "trailer": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "length": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "width": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "height": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  }
+                }
               },
               "handlingTime": {
                 "type": "number",

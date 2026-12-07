@@ -170,7 +170,7 @@ Status: v0.9.0. Measured on an Apple-silicon laptop in Chrome, the stress page (
 
 *Why: a dependable API others can build on.*
 
-Status: 1.0.0-rc.2, published to npm. Pushing a `vX.Y.Z` tag publishes a release from GitHub Actions (trusted publishing).
+Status: 1.0.0-rc.3 (1.0.0-rc.2 is on npm). Pushing a `vX.Y.Z` tag publishes a release from GitHub Actions (trusted publishing).
 
 - [x] API freeze and semantic versioning: the policy is in [docs/api.md](docs/api.md), every export is listed in `api/exports.json`, and CI checks it
 - [x] Documentation site with live examples: `npm run docs` builds `site/docs/` and the examples gallery

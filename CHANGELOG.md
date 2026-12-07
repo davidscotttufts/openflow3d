@@ -2,6 +2,28 @@
 
 All notable changes. Versions follow [semantic versioning](docs/api.md).
 
+## 1.0.0-rc.3
+
+Geometry fixes, so nothing floats, stands inside equipment or passes through anything else, found by checking a full site for overlaps:
+- **Collision module:** `CollisionWorld` (a floor grid with exact tests behind it) for placement and clearance checks. It handles oriented boxes against each other (separating axes, with heading and pitch), upright cylinders (people, legs), points and segments. It is deterministic and has no dynamics. `simulationWorld(sim)` holds a simulation's equipment as collision bodies; `loadOverlaps(sim)` lists loads that overlap right now.
+- **Conveyor junctions:**
+  - A track takes a load only when it has room for the whole load, plus whatever it needs to clear a divert or merge at its start (`junctionClear`).
+  - Near the end, a load moves only where it is clear in 3D of the loads at the start of the exits.
+  - Approaches to a merge whose paths cross take turns through the crossing (`mergeEntry`), so they can't deadlock.
+  - Throughput at tight merges and diverts can drop a little, and a conveyor holds up to one load fewer.
+- **Truck dock:** loads are packed inside the trailer by their own size: across, then up, then deeper. A truck never carries more than fits (`fits`). There is a new `trailer` size option.
+- **Palletizer:** the layer pattern follows the case size; if `perLayer` cases don't fit on one layer, the stack gets more layers.
+- **Station:**
+  - `columns` lays a buffer out in a grid.
+  - `operator: "none"` makes a machine, drawn closed with no person.
+  - `operatorAt` places the operator.
+  - Workstations take `operatorAt` too.
+- **Fleet pickups:** waiting loads queue by their own lengths.
+- **Conveyor supports:**
+  - Track `supports`: `"legs"` (the default), `"hangers"` up to the view's `ceiling` (default 6 m), or `"none"`.
+  - Legs that would hit a lower belt, a table, an operator or a vehicle lane are moved along the belt, or left out.
+- **Scenario files:** they accept the new options (`supports`, `columns`, `slotPitch`, `operator`, `operatorAt`, `trailer`).
+
 ## 1.0.0-rc.2
 
 Engine gaps found while building a full goods-to-person site on 1.0.0-rc.1:

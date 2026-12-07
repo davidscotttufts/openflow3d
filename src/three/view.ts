@@ -39,6 +39,7 @@ import { HeatLayer, heatGradientCSS } from './heat.js';
 import { type Lighting, type LightingPreset, applyLighting } from './lighting.js';
 import type { ModelLibrary } from './models.js';
 import { LoadLayer } from './loads.js';
+import { floorCheck } from './obstacles.js';
 import { type HeatKind, monitor } from '../core/monitor.js';
 import { type Theme, defaultTheme } from './theme.js';
 
@@ -64,6 +65,8 @@ export interface FlowViewOptions {
   maxStepsPerFrame?: number;
   /** Extra equipment renderers, tried before the built-in ones. */
   renderers?: EquipmentRenderer[];
+  /** Height in metres that conveyor hangers (`supports: "hangers"`) reach up to. Default 6. */
+  ceiling?: number;
   /** Use this WebGL renderer instead of creating one. */
   renderer?: WebGLRenderer;
   /** Show the hover tooltip. Default true. */
@@ -141,6 +144,7 @@ export class FlowView {
   private readonly heatLayer: HeatLayer;
   private readonly lighting: Lighting;
   private readonly renderers: EquipmentRenderer[];
+  private readonly ceiling: number | undefined;
   private models: ModelLibrary | null;
   private readonly legendEl: HTMLDivElement;
   private disposed = false;
@@ -209,6 +213,7 @@ export class FlowView {
 
     // Equipment
     this.renderers = [...(opts.renderers ?? []), ...defaultRenderers];
+    this.ceiling = opts.ceiling;
     this.models = opts.models ?? null;
     this.batchMode = opts.batch ?? 'auto';
     this.buildEquipment();
@@ -859,7 +864,7 @@ export class FlowView {
   // ------------------------------------------------------------ equipment and models
 
   private buildEquipment(): void {
-    const ctx: BuildContext = { theme: this.theme, material: this.materials, models: this.models };
+    const ctx: BuildContext = { theme: this.theme, material: this.materials, models: this.models, blocked: floorCheck(this.sim), ceiling: this.ceiling };
     for (const node of this.sim.nodes) {
       for (const r of this.renderers) {
         const v = r(node, ctx);

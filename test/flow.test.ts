@@ -32,8 +32,8 @@ describe('Track', () => {
       assertNoOverlap(t);
     }
     // Loads are placed by their centre: front at s = 5, then every 0.7 m (0.6 m load + 0.1 m gap)
-    // down to s = 0.1 -> 8 loads.
-    expect(t.loads.length).toBe(8);
+    // down to s = 0.8. A ninth would not fit wholly on the track, so it is not taken -> 7 loads.
+    expect(t.loads.length).toBe(7);
     expect(t.blocked).toBe(true);
     expect(t.loads[0]!.s).toBeCloseTo(5, 5);
   });

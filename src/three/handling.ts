@@ -96,6 +96,21 @@ export const sorterRenderer: EquipmentRenderer = (node, ctx) => {
   return { object: shadow(g), update };
 };
 
+/** A simple standing figure at (x, z). */
+export function operatorFigure(ctx: BuildContext, x: number, z: number): Group {
+  const f = new Group();
+  f.position.set(x, 0, z);
+  const mat = ctx.material(ctx.theme.operator);
+  const legs = new Mesh(new CylinderGeometry(0.13, 0.11, 0.85, 14), mat);
+  legs.position.set(0, 0.425, 0);
+  const torso = new Mesh(new CylinderGeometry(0.2, 0.16, 0.62, 16), mat);
+  torso.position.set(0, 1.16, 0);
+  const head = new Mesh(new SphereGeometry(0.12, 16, 12), ctx.material(0xe2c4a8));
+  head.position.set(0, 1.62, 0);
+  f.add(legs, torso, head);
+  return f;
+}
+
 // ---------------------------------------------------------------- workstation (drawn once, on its source port)
 
 export const workstationRenderer: EquipmentRenderer = (node, ctx) => {
@@ -118,9 +133,9 @@ export const workstationRenderer: EquipmentRenderer = (node, ctx) => {
   if (ws.operator === 'robot') {
     // A robot arm on a pedestal between the two sides; it swings while picking.
     const base = new Mesh(new CylinderGeometry(0.22, 0.28, h + 0.1, 20), ctx.material(t.lift, { metalness: 0.4 }));
-    base.position.set(0.75, (h + 0.1) / 2, 0);
+    base.position.set(ws.operatorAt[0], (h + 0.1) / 2, ws.operatorAt[1]);
     const arm = new Group();
-    arm.position.set(0.75, h + 0.1, 0);
+    arm.position.set(ws.operatorAt[0], h + 0.1, ws.operatorAt[1]);
     const link = ctx.material(0xe0882f, { metalness: 0.2, roughness: 0.45 });
     const upper = new Mesh(unitBox(), link);
     upper.scale.set(0.14, 0.7, 0.14);
@@ -138,18 +153,12 @@ export const workstationRenderer: EquipmentRenderer = (node, ctx) => {
   const op = ctx.models?.get('operator');
   if (op) {
     const o = op.instantiate();
-    o.position.x += 0.95;
+    o.position.x += ws.operatorAt[0];
+    o.position.z += ws.operatorAt[1];
     g.add(o);
     return { object: shadow(g) };
   }
-  const mat = ctx.material(t.operator);
-  const legs = new Mesh(new CylinderGeometry(0.13, 0.11, 0.85, 14), mat);
-  legs.position.set(0.95, 0.425, 0);
-  const torso = new Mesh(new CylinderGeometry(0.2, 0.16, 0.62, 16), mat);
-  torso.position.set(0.95, 1.16, 0);
-  const head = new Mesh(new SphereGeometry(0.12, 16, 12), ctx.material(0xe2c4a8));
-  head.position.set(0.95, 1.62, 0);
-  g.add(legs, torso, head);
+  g.add(operatorFigure(ctx, ws.operatorAt[0], ws.operatorAt[1]));
   return { object: shadow(g) };
 };
 
@@ -271,14 +280,16 @@ export const dockRenderer: EquipmentRenderer = (node, ctx) => {
   );
   const trailer = new Group();
   const glass = new MeshStandardMaterial({ color: 0xdfe6ee, transparent: true, opacity: 0.28, roughness: 0.4, depthWrite: false, side: DoubleSide });
-  const L = 13.6;
+  const L = d.trailer.length;
+  const w = d.trailer.width / 2;
+  const top = 1.2 + d.trailer.height;
   trailer.add(
-    instanced([boxMatrix(-L, 1.0, -1.3, 0, 1.2, 1.3)], ctx.material(0x5b6673, { metalness: 0.3 })),
+    instanced([boxMatrix(-L, 1.0, -w - 0.05, 0, 1.2, w + 0.05)], ctx.material(0x5b6673, { metalness: 0.3 })),
     instanced([boxMatrix(-L, 0, -1.1, -L + 0.3, 1.0, 1.1), boxMatrix(-1.6, 0, -1.1, -1.3, 1.0, 1.1)], ctx.material(0x23272d)),
     instanced([boxMatrix(-L - 2.4, 0.4, -1.25, -L - 0.2, 3.3, 1.25)], ctx.material(d.mode === 'inbound' ? 0x3d7cc9 : 0xc0392b, { roughness: 0.5 })),
   );
   const walls = new InstancedMesh(unitBox(), glass, 3);
-  [boxMatrix(-L, 1.2, -1.32, 0, 3.9, -1.28), boxMatrix(-L, 1.2, 1.28, 0, 3.9, 1.32), boxMatrix(-L, 3.88, -1.3, 0, 3.92, 1.3)].forEach((m, i) => walls.setMatrixAt(i, m));
+  [boxMatrix(-L, 1.2, -w - 0.07, 0, top + 0.1, -w - 0.03), boxMatrix(-L, 1.2, w + 0.03, 0, top + 0.1, w + 0.07), boxMatrix(-L, top + 0.08, -w - 0.05, 0, top + 0.12, w + 0.05)].forEach((m, i) => walls.setMatrixAt(i, m));
   trailer.add(walls);
   g.add(trailer);
   const update = (n: FlowNode) => {

@@ -66,7 +66,7 @@ export function buildScenario(sim: Simulation, input: unknown): BuiltScenario {
   for (const n of spec.nodes) {
     switch (n.type) {
       case 'track': {
-        const t = sim.track({ id: n.id, path: buildPath(n.path), speed: n.speed, spacing: n.spacing, width: n.width, policy: n.policy, style: n.style });
+        const t = sim.track({ id: n.id, path: buildPath(n.path), speed: n.speed, spacing: n.spacing, width: n.width, policy: n.policy, style: n.style, supports: n.supports });
         nodes.set(n.id, t);
         out.tracks.push(t);
         break;
@@ -79,6 +79,10 @@ export function buildScenario(sim: Simulation, input: unknown): BuiltScenario {
           yaw: (n.yaw ?? 0) * DEG,
           capacity: n.capacity,
           processTime: () => sample(pt, sim.rng),
+          slotPitch: n.slotPitch,
+          columns: n.columns,
+          operator: n.operator,
+          operatorAt: n.operatorAt,
         });
         nodes.set(n.id, st);
         out.stations.push(st);
@@ -131,6 +135,7 @@ export function buildScenario(sim: Simulation, input: unknown): BuiltScenario {
           sourcePorts: n.sourcePorts,
           pickTime: pt === undefined ? undefined : () => sample(pt, sim.rng),
           operator: n.operator,
+          operatorAt: n.operatorAt,
         });
         nodes.set(ws.sourcePort.id, ws.sourcePort);
         nodes.set(ws.orderPort.id, ws.orderPort);
@@ -185,6 +190,7 @@ export function buildScenario(sim: Simulation, input: unknown): BuiltScenario {
           make: n.load ? () => loadInit(n.load, sim) : undefined,
           maxDwell: n.maxDwell,
           maneuverTime: n.maneuverTime,
+          trailer: n.trailer,
         });
         nodes.set(n.id, dk);
         later.push(() => {

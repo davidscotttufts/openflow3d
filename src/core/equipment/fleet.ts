@@ -601,8 +601,11 @@ export class FleetPickup implements FlowNode {
 
   poseOf(load: Load, out: Pose): Pose {
     const p = this.fleet.waypoints[this.waypoint] as Vec3;
+    // Waiting loads queue behind each other along −x, by their own lengths.
     const i = Math.max(0, this.waiting.indexOf(load));
-    return setPose(out, p.x - i * 0.8, p.y + 0.38, p.z);
+    let x = 0;
+    for (let j = 1; j <= i; j++) x += (this.waiting[j - 1] as Load).length / 2 + (this.waiting[j] as Load).length / 2 + 0.1;
+    return setPose(out, p.x - x, p.y + 0.38, p.z);
   }
 }
 

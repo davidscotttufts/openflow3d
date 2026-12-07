@@ -36,6 +36,8 @@ export interface TrackSpec {
   exits?: string[];
   /** How it looks. Default "roller". */
   style?: 'roller' | 'belt';
+  /** How a raised conveyor is held up: floor legs (kept clear of equipment below), ceiling hangers, or none. Default "legs". */
+  supports?: 'legs' | 'hangers' | 'none';
 }
 
 export interface StationSpec {
@@ -48,6 +50,14 @@ export interface StationSpec {
   /** Seconds per load. */
   processTime: Dist;
   output?: string;
+  /** Spacing between load positions in metres. Default 0.7. */
+  slotPitch?: number;
+  /** Load positions across the station; the rest go in rows. Default 1. */
+  columns?: number;
+  /** "none" for a machine (drawn closed, with no person). Default "human". */
+  operator?: 'human' | 'none';
+  /** Where the operator stands, [x, z] in the station's frame. */
+  operatorAt?: [number, number];
 }
 
 export interface HandlerSpec {
@@ -129,6 +139,8 @@ export interface WorkstationSpec {
   sourceOutput?: string;
   orderOutput?: string;
   operator?: 'human' | 'robot';
+  /** Where the operator (or robot) stands, [x, z] in the station's frame. */
+  operatorAt?: [number, number];
 }
 /** Mobile robots on a waypoint graph. Its pickups are nodes that tracks lead into. */
 export interface FleetSpec {
@@ -184,6 +196,8 @@ export interface DockSpec {
   output?: string;
   maxDwell?: number;
   maneuverTime?: number;
+  /** Inside of the trailer in metres. Default 13.6 × 2.45 × 2.6. */
+  trailer?: { length?: number; width?: number; height?: number };
 }
 export type NodeSpec =
   | TrackSpec

@@ -16,8 +16,13 @@ export interface TruckDockOptions {
   interval: Dist;
   /** Time of the first arrival. Default 0. */
   firstAt?: number;
-  /** Loads per truck. Default 26 (pallets in a 13.6 m trailer). */
+  /**
+   * Loads per truck. Default 26 (pallets in a 13.6 m trailer). A truck never
+   * takes more than fit in its trailer, packed by the loads' own size.
+   */
   capacity?: number;
+  /** Inside of the trailer in metres. Default 13.6 × 2.45 × 2.6. */
+  trailer?: { length?: number; width?: number; height?: number };
   /** Inbound: seconds to unload one load. Default 30. */
   handlingTime?: number;
   /** Inbound: the loads to create. Default: a pallet, 1.2 × 0.8 × 1.2 m. */
@@ -55,6 +60,8 @@ export class TruckDock implements FlowNode, BusySource {
   yard = 0;
   /** True while a truck is at the door (docked, not maneuvering). */
   docked = false;
+  /** Inside of the trailer in metres. */
+  readonly trailer: { readonly length: number; readonly width: number; readonly height: number };
   /** 0 = no truck, 1 = truck at the door; in between while docking or pulling away. */
   truckPosition = 0;
   private phase: 'empty' | 'arriving' | 'docked' | 'leaving' = 'empty';
@@ -71,6 +78,7 @@ export class TruckDock implements FlowNode, BusySource {
     this.frame = { origin: { ...opts.position }, yaw: opts.yaw ?? 0 };
     this.mode = opts.mode;
     this.capacity = opts.capacity ?? 26;
+    this.trailer = { length: opts.trailer?.length ?? 13.6, width: opts.trailer?.width ?? 2.45, height: opts.trailer?.height ?? 2.6 };
     this.busy = new BusyTracker(sim.time);
     sim.add(this);
     const arrive = () => {
@@ -95,8 +103,37 @@ export class TruckDock implements FlowNode, BusySource {
     return this.opts.output ? [this.opts.output] : [];
   }
 
-  canAccept(_load: LoadSize): boolean {
-    return this.mode === 'outbound' && this.docked && !this.down && this.loads.length < this.capacity;
+  canAccept(load: LoadSize): boolean {
+    return this.mode === 'outbound' && this.docked && !this.down && this.loads.length < Math.min(this.capacity, this.fits(load));
+  }
+
+  /** How loads of this size are packed: across the trailer, then up in layers, then deeper. */
+  packing(load: LoadSize): { across: number; up: number; deep: number; turned: boolean; pitchAcross: number; pitchDeep: number; height: number } {
+    const L = load.length;
+    const W = (load as Partial<Load>).width ?? L;
+    const H = (load as Partial<Load>).height ?? 1;
+    const T = this.trailer;
+    const count = (a: number, n: number) => Math.max(0, Math.floor((n + 1e-6) / a));
+    // Lengthwise along the trailer, or turned across it: whichever gets more on the floor.
+    const along = count(W, T.width) * count(L, T.length);
+    const turned = count(L, T.width) * count(W, T.length) > along;
+    const wide = turned ? L : W;
+    const deepDim = turned ? W : L;
+    return {
+      across: Math.max(1, count(wide, T.width)),
+      up: Math.max(1, count(H, T.height)),
+      deep: Math.max(1, count(deepDim, T.length)),
+      turned,
+      pitchAcross: wide,
+      pitchDeep: deepDim,
+      height: H,
+    };
+  }
+
+  /** How many loads of this size fit in the trailer. */
+  fits(load: LoadSize): number {
+    const p = this.packing(load);
+    return p.across * p.up * p.deep;
   }
 
   accept(load: Load): void {
@@ -118,12 +155,15 @@ export class TruckDock implements FlowNode, BusySource {
           this.phaseUntil = t + man;
           this.busy.set(t, true);
           if (this.mode === 'inbound') {
-            this.toUnload = this.capacity;
-            for (let i = 0; i < this.capacity; i++) {
+            // As many as the truck carries and the trailer holds.
+            let room = this.capacity;
+            for (let i = 0; i < room; i++) {
               const l = sim.createLoad({ kind: 'pallet', length: 1.2, width: 0.8, height: 1.2, ...(this.opts.make ? this.opts.make(sim) : this.opts.load) }, this.id);
               l.holder = this;
               this.loads.push(l);
+              if (i === 0) room = Math.min(room, this.fits(l));
             }
+            this.toUnload = this.loads.length;
           }
         }
         this.truckPosition = 0;
@@ -190,14 +230,20 @@ export class TruckDock implements FlowNode, BusySource {
     return this.busy.utilisation(this.sim.time);
   }
 
-  /** Loads stand in two rows inside the trailer, filling from the front (far end). */
+  /**
+   * Loads are packed inside the trailer by their own size: across it, then up
+   * in layers, then deeper toward the door, starting at the front (far end).
+   */
   poseOf(load: Load, out: Pose): Pose {
     const i = Math.max(0, this.loads.indexOf(load));
-    const rows = 2;
-    const depth = Math.floor(i / rows);
-    const side = (i % rows) - 0.5;
-    const trailer = 13.6;
-    const away = (1 - this.truckPosition) * (trailer + 4);
-    return toWorld(this.frame, -(trailer - 0.7 - depth * 1.0) - away, 1.2, side * 1.2, out, Math.PI / 2);
+    const p = this.packing(load);
+    const a = i % p.across;
+    const u = Math.floor(i / p.across) % p.up;
+    const d = Math.min(p.deep - 1, Math.floor(i / (p.across * p.up)));
+    const T = this.trailer;
+    const away = (1 - this.truckPosition) * (T.length + 4);
+    const x = -(T.length - (d + 0.5) * p.pitchDeep) - away;
+    const z = (a - (p.across - 1) / 2) * p.pitchAcross;
+    return toWorld(this.frame, x, 1.2 + u * p.height, z, out, p.turned ? Math.PI / 2 : 0);
   }
 }

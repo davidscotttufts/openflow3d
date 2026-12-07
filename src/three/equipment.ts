@@ -15,7 +15,7 @@ import { StorageAisle } from '../core/equipment/storage.js';
 import type { FlowNode } from '../core/load.js';
 import type { Simulation } from '../core/simulation.js';
 import { Track } from '../core/track.js';
-import { handlingRenderers, orientedBox } from './handling.js';
+import { handlingRenderers, operatorFigure, orientedBox } from './handling.js';
 import { applyYawPitch, boxMatrix, rectProfile, sweep, unitBox } from './geometry.js';
 import { ModelAnimator, type ModelLibrary, type PreparedModel } from './models.js';
 import type { Theme } from './theme.js';
@@ -32,6 +32,10 @@ export interface BuildContext {
   material(color: number, opts?: { side?: typeof DoubleSide; roughness?: number; metalness?: number }): Material;
   /** Models that replace built-in shapes, by slot. */
   models?: ModelLibrary | null;
+  /** True when a floor support at (x, z) up to `top` would pass through other equipment. */
+  blocked?: (x: number, z: number, top: number, self: string) => boolean;
+  /** Height that conveyor hangers reach up to, in metres. Default 6. */
+  ceiling?: number;
 }
 
 /** Builds the visual for one node, or returns null if it does not handle that node. */
@@ -85,19 +89,34 @@ export const trackRenderer: EquipmentRenderer = (node, ctx) => {
     }
     if (rollers.length) g.add(instanced(rollers, ctx.material(ctx.theme.frame, { metalness: 0.6, roughness: 0.35 })));
   }
-  // Legs about every 1.5 m when the conveyor is off the floor.
+  // Supports about every 1.5 m when the conveyor is off the floor: legs down
+  // to the floor (moved along the belt, or left out, where they would hit
+  // something below), or hangers up to the ceiling.
   const legs: Matrix4[] = [];
   const p = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 };
   const count = Math.max(1, Math.round(node.length / 1.5));
-  for (let i = 0; i <= count; i++) {
-    node.path.pointAt((i / count) * node.length, p);
-    if (p.y < 0.25) continue;
+  const ceiling = ctx.ceiling ?? 6;
+  const pair = (s: number): [number, number][] => {
+    node.path.pointAt(Math.max(0, Math.min(node.length, s)), p);
     const lx = Math.sin(p.yaw) * (width / 2);
     const lz = -Math.cos(p.yaw) * (width / 2);
-    for (const k of [-1, 1]) {
-      const x = p.x + lx * k;
-      const z = p.z + lz * k;
-      legs.push(boxMatrix(x - 0.025, 0, z - 0.025, x + 0.025, p.y - 0.14, z + 0.025));
+    return [-1, 1].map((k) => [p.x + lx * k, p.z + lz * k]);
+  };
+  for (let i = 0; node.supports !== 'none' && i <= count; i++) {
+    const s0 = (i / count) * node.length;
+    node.path.pointAt(s0, p);
+    if (p.y < 0.25) continue;
+    if (node.supports === 'hangers') {
+      if (p.y + 0.05 >= ceiling) continue;
+      for (const [x, z] of pair(s0)) legs.push(boxMatrix(x - 0.015, p.y + 0.05, z - 0.015, x + 0.015, ceiling, z + 0.015));
+      continue;
+    }
+    for (const ds of [0, 0.3, -0.3, 0.6, -0.6]) {
+      const at = pair(s0 + ds);
+      const top = p.y - 0.14;
+      if (ctx.blocked && at.some(([x, z]) => ctx.blocked!(x, z, p.y, node.id))) continue;
+      for (const [x, z] of at) legs.push(boxMatrix(x - 0.025, 0, z - 0.025, x + 0.025, top, z + 0.025));
+      break;
     }
   }
   if (legs.length) g.add(instanced(legs, ctx.material(ctx.theme.frame, { metalness: 0.3 })));
@@ -204,25 +223,36 @@ export const stationRenderer: EquipmentRenderer = (node, ctx) => {
     return { object: shadow(g), update: animators.length ? (n, sim) => animators.forEach((x) => x.update(n, sim)) : undefined };
   }
   const h = s.frame.origin.y;
-  const span = Math.max(1, s.capacity) * 0.7 + 0.3;
-  const table = instanced([boxMatrix(-0.45, 0, -span / 2, 0.45, Math.max(0.05, h), span / 2)], ctx.material(t.station));
+  const span = s.rows * s.slotPitch + 0.3;
+  const half = Math.max(0.45, (s.columns * s.slotPitch) / 2 + 0.1);
+  const table = instanced([boxMatrix(-half, 0, -span / 2, half, Math.max(0.05, h), span / 2)], ctx.material(t.station));
   g.add(table);
-  // The operator on the far side: a model, or a simple figure.
+  if (s.operator === 'none') {
+    // A machine: the base, closed end walls and a roof over the load area; open on the ±x sides.
+    const top = Math.max(0.05, h) + 0.9;
+    g.add(
+      instanced(
+        [
+          boxMatrix(-half, 0, -span / 2 - 0.06, half, top, -span / 2),
+          boxMatrix(-half, 0, span / 2, half, top, span / 2 + 0.06),
+          boxMatrix(-half, top - 0.06, -span / 2 - 0.06, half, top, span / 2 + 0.06),
+        ],
+        ctx.material(t.frame, { metalness: 0.3 }),
+      ),
+    );
+    return { object: shadow(g) };
+  }
+  const [ox, oz] = s.operatorAt;
+  // The operator: a model, or a simple figure.
   const op = ctx.models?.get('operator');
   if (op) {
     const o = place(op, animators);
-    o.position.x += 0.95;
+    o.position.x += ox;
+    o.position.z += oz;
     g.add(o);
     return { object: shadow(g), update: animators.length ? (n, sim) => animators.forEach((x) => x.update(n, sim)) : undefined };
   }
-  const mat = ctx.material(t.operator);
-  const legs = new Mesh(new CylinderGeometry(0.13, 0.11, 0.85, 14), mat);
-  legs.position.set(0.95, 0.425, 0);
-  const torso = new Mesh(new CylinderGeometry(0.2, 0.16, 0.62, 16), mat);
-  torso.position.set(0.95, 1.16, 0);
-  const head = new Mesh(new SphereGeometry(0.12, 16, 12), ctx.material(0xe2c4a8));
-  head.position.set(0.95, 1.62, 0);
-  g.add(legs, torso, head);
+  g.add(operatorFigure(ctx, ox, oz));
   return { object: shadow(g) };
 };
 
