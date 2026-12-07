@@ -9,6 +9,7 @@ const out = join(root, 'node_modules/.cache/gen-scenarios.mjs');
 await build({
   stdin: {
     contents: `export { goodsToPersonSpec } from './examples/scenarios/goods-to-person.ts';
+               export { distributionCentreSpec } from './examples/scenarios/distribution-centre.ts';
                export { scenarioJsonSchema } from './src/scenario/schema.ts';`,
     resolveDir: root,
     loader: 'ts',
@@ -19,7 +20,7 @@ await build({
   outfile: out,
   logLevel: 'error',
 });
-const { goodsToPersonSpec, scenarioJsonSchema } = await import(pathToFileURL(out).href);
+const { goodsToPersonSpec, distributionCentreSpec, scenarioJsonSchema } = await import(pathToFileURL(out).href);
 const schemaRef = '../../schema/scenario-v1.json';
 const write = (file, spec) => writeFileSync(join(root, file), `${JSON.stringify({ $schema: schemaRef, ...spec }, null, 2)}\n`);
 
@@ -34,6 +35,16 @@ write('examples/scenarios/goods-to-person-failures.json', {
     ],
   }),
   name: 'Goods-to-person, with failures',
+});
+write('examples/scenarios/distribution-centre.json', distributionCentreSpec());
+write('examples/scenarios/distribution-centre-failures.json', {
+  ...distributionCentreSpec({
+    failures: [
+      { target: 'sorter/chute/1', at: 1800, duration: 900 },
+      { target: 'forklifts/vehicle/0', mtbf: { exp: 3600 }, mttr: { uniform: [300, 600] } },
+    ],
+  }),
+  name: 'Distribution centre, with failures',
 });
 writeFileSync(join(root, 'schema/scenario-v1.json'), `${JSON.stringify(scenarioJsonSchema, null, 2)}\n`);
 console.log('wrote examples/scenarios/*.json and schema/scenario-v1.json');

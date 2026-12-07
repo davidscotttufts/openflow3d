@@ -1,3 +1,4 @@
+import type { FailableParts } from './load.js';
 import { type Dist, sample } from './dist.js';
 import { Station } from './equipment/station.js';
 import { StorageAisle } from './equipment/storage.js';
@@ -50,8 +51,12 @@ export class Failures {
       return `unknown node "${id}"`;
     }
     if (part === undefined) return null;
-    if (!(node instanceof StorageAisle)) return `"${id}" is not a storage aisle, so it has no ${part}`;
     const i = Number(idx);
+    if (isFailableParts(node)) {
+      if (!Number.isInteger(i)) return `"${target}": index must be a whole number`;
+      return node.checkPart(part, i);
+    }
+    if (!(node instanceof StorageAisle)) return `"${id}" has no parts that fail on their own`;
     if (!Number.isInteger(i)) return `"${target}": index must be a whole number`;
     if (part === 'shuttle') return i >= 0 && i < node.levels ? null : `"${id}" has levels 0–${node.levels - 1}`;
     if (part === 'lift') return i >= 0 && i < node.liftCount ? null : `"${id}" has lifts 0–${node.liftCount - 1}`;
@@ -81,7 +86,8 @@ export class Failures {
     const sim = this.sim;
     const [id, part, idx] = target.split('/') as [string, string | undefined, string | undefined];
     const node = sim.node(id);
-    if (part === 'shuttle') (node as StorageAisle).setShuttleDown(Number(idx), down);
+    if (part !== undefined && isFailableParts(node)) node.setPartDown(part, Number(idx), down);
+    else if (part === 'shuttle') (node as StorageAisle).setShuttleDown(Number(idx), down);
     else if (part === 'lift') (node as StorageAisle).setLiftDown(Number(idx), down);
     else if (node instanceof StorageAisle) {
       for (let i = 0; i < node.liftCount; i++) node.setLiftDown(i, down);
@@ -140,4 +146,8 @@ export function failures(sim: Simulation): Failures {
     registry.set(sim, f);
   }
   return f;
+}
+
+function isFailableParts(n: unknown): n is FailableParts {
+  return typeof (n as Partial<FailableParts>).setPartDown === 'function';
 }

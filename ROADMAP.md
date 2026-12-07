@@ -138,14 +138,18 @@ Status: the openflow3d side is done (v0.7.0). The host-side changes are drafted 
 
 *Why: cover the common building blocks of modern warehouses and factories.*
 
-- [ ] Roller and belt conveyor variants; spirals, inclines and declines
-- [ ] Tilt-tray and cross-belt loop sorters
-- [ ] Mobile robots (AMRs and AGVs) with path planning and traffic rules
-- [ ] Robot-arm pick cell
-- [ ] Palletizer and depalletizer
-- [ ] Forklifts and pallet handling
-- [ ] Truck docks, loading and unloading
-- [ ] Workstations with paired ports (source load and order load)
+Status: v0.8.0 has all of these except walking operators. See [docs/equipment.md](docs/equipment.md).
+
+- [x] Roller and belt conveyor variants (`style`); spirals (`arc` with a rise), inclines and declines (`climb`)
+- [x] Tilt-tray and cross-belt loop sorters: inducts, chutes, recirculation, lap limit and reject chute, chute failures
+- [x] Mobile robots (AMRs, AGVs) on a waypoint graph: shortest paths, waypoint reservation, rerouting when blocked, idle robots moving aside, vehicle failures
+- [x] Robot-arm pick cell (workstation with `operator: "robot"`)
+- [x] Palletizer and depalletizer
+- [x] Forklifts and pallet handling (fleet `kind: "forklift"`)
+- [x] Truck docks, inbound and outbound: arrivals, yard queue, unloading, loading, dwell limit
+- [x] Workstations with paired ports (source load and order load), picking by each order's `need`
+- [x] Generic hooks for new equipment: `outlets()` for routing, `busyTimes()` for heat and KPIs, `checkPart`/`setPartDown` for part failures
+- [x] Example: a distribution centre from inbound truck to outbound truck
 - [ ] Human operator agents with walking and task times
 
 ## v0.9: Performance and scale

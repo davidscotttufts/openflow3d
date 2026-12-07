@@ -168,6 +168,17 @@ The building blocks are also usable from code:
 | `monitor(sim)` | Moving-average congestion (conveyors) and utilisation (stations, shuttles, lifts) for heat maps. `view.setHeat('congestion' \| 'utilisation' \| null)` draws them. |
 | `KpiRecorder`, `toCSV`, `historyCSV`, `summary` | KPI time series and load histories as CSV or JSON (`recordHistory: true` keeps every load event). |
 
+## Equipment
+
+Besides conveyors, stations and storage aisles, scenarios can use:
+- loop sorters (tilt-tray and cross-belt);
+- goods-to-person workstations with paired ports;
+- fleets of AMRs, AGVs or forklifts on a waypoint graph;
+- palletizers and depalletizers;
+- inbound and outbound truck docks.
+
+`examples/scenarios/distribution-centre.json` uses them all. See [docs/equipment.md](docs/equipment.md).
+
 ## Concepts
 
 | Piece | What it does |

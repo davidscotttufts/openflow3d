@@ -19,9 +19,17 @@ const isObj = (v: unknown): v is Obj => !!v && typeof v === 'object' && !Array.i
 const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 const isPoint = (v: unknown) => Array.isArray(v) && v.length === 3 && v.every(isNum);
 
+const NODE_TYPES = ['track', 'station', 'aisle', 'source', 'sink', 'sorter', 'workstation', 'fleet', 'palletizer', 'depalletizer', 'dock'];
+
 const KNOWN: Record<string, string[]> = {
   scenario: ['version', 'name', 'description', 'seed', 'dt', 'duration', 'nodes', 'demand', 'failures', 'kpis', '$schema'],
-  track: ['type', 'id', 'path', 'speed', 'spacing', 'width', 'policy', 'exits'],
+  track: ['type', 'id', 'path', 'speed', 'spacing', 'width', 'policy', 'exits', 'style'],
+  sorter: ['type', 'id', 'path', 'carriers', 'pitch', 'speed', 'style', 'maxLaps', 'inducts', 'chutes'],
+  workstation: ['type', 'id', 'position', 'yaw', 'orderPorts', 'sourcePorts', 'pickTime', 'sourceOutput', 'orderOutput', 'operator'],
+  fleet: ['type', 'id', 'kind', 'vehicles', 'speed', 'handlingTime', 'patience', 'waypoints', 'lanes', 'homes', 'pickups', 'dropoffs'],
+  palletizer: ['type', 'id', 'position', 'yaw', 'perLayer', 'layers', 'cycleTime', 'output', 'pallet'],
+  depalletizer: ['type', 'id', 'position', 'yaw', 'cycleTime', 'cases', 'case', 'output', 'palletOutput'],
+  dock: ['type', 'id', 'position', 'yaw', 'mode', 'interval', 'firstAt', 'capacity', 'handlingTime', 'load', 'output', 'maxDwell', 'maneuverTime'],
   station: ['type', 'id', 'position', 'yaw', 'capacity', 'processTime', 'output'],
   aisle: ['type', 'id', 'position', 'yaw', 'levels', 'bays', 'depth', 'lifts', 'bayPitch', 'levelHeight', 'firstLevel', 'transferHeight', 'shuttle', 'lift', 'output', 'fill'],
   source: ['type', 'id', 'output', 'interval', 'rate', 'limit', 'load'],
@@ -63,8 +71,39 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
     if (!isObj(v)) return err(path, 'must be an object');
     unknownKeys(v, 'load', path);
     for (const k of ['length', 'width', 'height']) positive(v, k, path);
+    if (v.dest !== undefined) {
+      if (Array.isArray(v.dest)) {
+        if (!v.dest.length) err(`${path}.dest`, 'must list at least one node id');
+        v.dest.forEach((d, j) => ref(d, `${path}.dest[${j}]`));
+      } else ref(v.dest, `${path}.dest`);
+    }
     if (v.color !== undefined && !(isNum(v.color) || (typeof v.color === 'string' && /^#[0-9a-f]{6}$/i.test(v.color))))
       err(`${path}.color`, 'must be "#rrggbb" or a number');
+  };
+
+  const pathSpec = (path: unknown, pp: string) => {
+        if (!isObj(path)) err(pp, 'must be { start, heading?, segments }');
+        else {
+          if (!isPoint(path.start)) err(`${pp}.start`, 'must be [x, y, z]');
+          if (path.heading !== undefined && !isNum(path.heading)) err(`${pp}.heading`, 'must be degrees');
+          if (!Array.isArray(path.segments) || !path.segments.length) err(`${pp}.segments`, 'must be a non-empty list');
+          else
+            path.segments.forEach((seg, j) => {
+              const sp = `${pp}.segments[${j}]`;
+              if (!isObj(seg) || Object.keys(seg).length !== 1) return err(sp, 'must be one of { straight }, { arc: [r, deg] }, { climb: [len, rise] }, { to: [x, y, z] }');
+              if ('straight' in seg) {
+                if (!isNum(seg.straight) || seg.straight <= 0) err(`${sp}.straight`, 'must be a length > 0');
+              } else if ('arc' in seg) {
+                const a = seg.arc;
+                if (!(Array.isArray(a) && (a.length === 2 || (a.length === 3 && isNum(a[2]))) && isNum(a[0]) && a[0] > 0 && isNum(a[1]) && a[1] !== 0)) err(`${sp}.arc`, 'must be [radius > 0, degrees ≠ 0] or [radius, degrees, rise] (a spiral)');
+              } else if ('climb' in seg) {
+                const c = seg.climb;
+                if (!(Array.isArray(c) && c.length === 2 && isNum(c[0]) && c[0] > 0 && isNum(c[1]))) err(`${sp}.climb`, 'must be [length > 0, rise]');
+              } else if ('to' in seg) {
+                if (!isPoint(seg.to)) err(`${sp}.to`, 'must be [x, y, z]');
+              } else err(sp, `unknown segment "${Object.keys(seg)[0]}"`);
+            });
+        }
   };
 
   if (!isObj(input)) {
@@ -86,6 +125,7 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
   const ids = new Map<string, string>(); // id -> type
   const levelsOf = new Map<string, number>();
   const liftsOf = new Map<string, number>();
+  const partsOf = new Map<string, [string, number]>();
   s.nodes.forEach((n, i) => {
     const p = `nodes[${i}]`;
     if (!isObj(n)) return err(p, 'must be an object');
@@ -97,6 +137,31 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
       levelsOf.set(n.id, isNum(n.levels) ? n.levels : 8);
       liftsOf.set(n.id, isNum(n.lifts) ? n.lifts : 1);
     }
+    const sub = (list: unknown, key: string, type: string) => {
+      if (!Array.isArray(list)) return;
+      list.forEach((x, j) => {
+        if (!isObj(x) || typeof x.id !== 'string' || !x.id) return err(`${p}.${key}[${j}].id`, 'must be a non-empty string');
+        if (x.id.includes('/')) err(`${p}.${key}[${j}].id`, 'must not contain "/"');
+        if (ids.has(x.id)) err(`${p}.${key}[${j}].id`, `duplicate id "${x.id}"`);
+        ids.set(x.id, type);
+      });
+    };
+    if (n.type === 'sorter') {
+      sub(n.inducts, 'inducts', 'induct');
+      partsOf.set(n.id, ['chute', Array.isArray(n.chutes) ? n.chutes.length : 0]);
+    }
+    if (n.type === 'fleet') {
+      sub(n.pickups, 'pickups', 'pickup');
+      sub(n.dropoffs, 'dropoffs', 'dropoff');
+      partsOf.set(n.id, ['vehicle', isNum(n.vehicles) ? n.vehicles : 0]);
+    }
+    if (n.type === 'workstation') {
+      for (const port of ['source', 'order']) {
+        const pid = `${n.id}.${port}`;
+        if (ids.has(pid)) err(`${p}.id`, `"${pid}" (its ${port} port) is already an id`);
+        ids.set(pid, 'port');
+      }
+    }
   });
   const ref = (v: unknown, path: string, types?: string[]) => {
     if (typeof v !== 'string') return err(path, 'must be a node id');
@@ -104,7 +169,21 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
     if (!t) return err(path, `unknown node "${v}"${suggest(v, [...ids.keys()])}`);
     if (types && !types.includes(t)) err(path, `"${v}" is a ${t}; expected ${types.join(' or ')}`);
   };
-  const flowTargets = ['track', 'station', 'aisle', 'sink'];
+  const flowTargets = ['track', 'station', 'aisle', 'sink', 'induct', 'port', 'pickup', 'palletizer', 'depalletizer', 'dock'];
+  const out = (o: Obj, key: string, path: string) => {
+    if (o[key] !== undefined) ref(o[key], `${path}.${key}`, flowTargets);
+  };
+  const placed = (n: Obj, p: string) => {
+    if (!isPoint(n.position)) err(`${p}.position`, 'must be [x, y, z]');
+    if (n.yaw !== undefined && !isNum(n.yaw)) err(`${p}.yaw`, 'must be degrees');
+  };
+  const list = (v: unknown, path: string, what: string): Obj[] => {
+    if (!Array.isArray(v) || !v.length) {
+      err(path, `must be a non-empty list of ${what}`);
+      return [];
+    }
+    return v.filter((x, j) => (isObj(x) ? true : (err(`${path}[${j}]`, 'must be an object'), false))) as Obj[];
+  };
 
   s.nodes.forEach((n, i) => {
     const p = `nodes[${i}]`;
@@ -112,33 +191,12 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
     switch (n.type) {
       case 'track': {
         unknownKeys(n, 'track', p);
-        const path = n.path;
-        if (!isObj(path)) err(`${p}.path`, 'must be { start, heading?, segments }');
-        else {
-          if (!isPoint(path.start)) err(`${p}.path.start`, 'must be [x, y, z]');
-          if (path.heading !== undefined && !isNum(path.heading)) err(`${p}.path.heading`, 'must be degrees');
-          if (!Array.isArray(path.segments) || !path.segments.length) err(`${p}.path.segments`, 'must be a non-empty list');
-          else
-            path.segments.forEach((seg, j) => {
-              const sp = `${p}.path.segments[${j}]`;
-              if (!isObj(seg) || Object.keys(seg).length !== 1) return err(sp, 'must be one of { straight }, { arc: [r, deg] }, { climb: [len, rise] }, { to: [x, y, z] }');
-              if ('straight' in seg) {
-                if (!isNum(seg.straight) || seg.straight <= 0) err(`${sp}.straight`, 'must be a length > 0');
-              } else if ('arc' in seg) {
-                const a = seg.arc;
-                if (!(Array.isArray(a) && a.length === 2 && isNum(a[0]) && a[0] > 0 && isNum(a[1]) && a[1] !== 0)) err(`${sp}.arc`, 'must be [radius > 0, degrees ≠ 0]');
-              } else if ('climb' in seg) {
-                const c = seg.climb;
-                if (!(Array.isArray(c) && c.length === 2 && isNum(c[0]) && c[0] > 0 && isNum(c[1]))) err(`${sp}.climb`, 'must be [length > 0, rise]');
-              } else if ('to' in seg) {
-                if (!isPoint(seg.to)) err(`${sp}.to`, 'must be [x, y, z]');
-              } else err(sp, `unknown segment "${Object.keys(seg)[0]}"`);
-            });
-        }
+        pathSpec(n.path, `${p}.path`);
         positive(n, 'speed', p);
         positive(n, 'spacing', p, { min: 0 });
         positive(n, 'width', p);
         if (n.policy !== undefined && n.policy !== 'wait' && n.policy !== 'recirculate') err(`${p}.policy`, 'must be "wait" or "recirculate"');
+        if (n.style !== undefined && n.style !== 'roller' && n.style !== 'belt') err(`${p}.style`, 'must be "roller" or "belt"');
         if (n.exits !== undefined) {
           if (!Array.isArray(n.exits)) err(`${p}.exits`, 'must be a list of node ids');
           else n.exits.forEach((e, j) => ref(e, `${p}.exits[${j}]`, flowTargets));
@@ -192,8 +250,103 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
         unknownKeys(n, 'sink', p);
         if (n.position !== undefined && !isPoint(n.position)) err(`${p}.position`, 'must be [x, y, z]');
         break;
+      case 'sorter': {
+        unknownKeys(n, 'sorter', p);
+        pathSpec(n.path, `${p}.path`);
+        positive(n, 'carriers', p, { int: true, min: 1 });
+        for (const k of ['pitch', 'speed']) positive(n, k, p);
+        positive(n, 'maxLaps', p, { int: true, min: 1 });
+        if (n.style !== undefined && n.style !== 'tilt-tray' && n.style !== 'cross-belt') err(`${p}.style`, 'must be "tilt-tray" or "cross-belt"');
+        list(n.inducts, `${p}.inducts`, 'inducts { id, at, capacity? }').forEach((x, j) => {
+          positive(x, 'at', `${p}.inducts[${j}]`, { min: 0 });
+          if (x.at === undefined) err(`${p}.inducts[${j}].at`, 'is required (metres along the loop)');
+          positive(x, 'capacity', `${p}.inducts[${j}]`, { int: true, min: 1 });
+        });
+        list(n.chutes, `${p}.chutes`, 'chutes { at, to, reject? }').forEach((x, j) => {
+          positive(x, 'at', `${p}.chutes[${j}]`, { min: 0 });
+          if (x.at === undefined) err(`${p}.chutes[${j}].at`, 'is required (metres along the loop)');
+          ref(x.to, `${p}.chutes[${j}].to`, flowTargets);
+        });
+        break;
+      }
+      case 'workstation':
+        unknownKeys(n, 'workstation', p);
+        placed(n, p);
+        positive(n, 'orderPorts', p, { int: true, min: 1 });
+        positive(n, 'sourcePorts', p, { int: true, min: 1 });
+        if (n.pickTime !== undefined) dist(n.pickTime, `${p}.pickTime`);
+        out(n, 'sourceOutput', p);
+        out(n, 'orderOutput', p);
+        if (n.operator !== undefined && n.operator !== 'human' && n.operator !== 'robot') err(`${p}.operator`, 'must be "human" or "robot"');
+        break;
+      case 'fleet': {
+        unknownKeys(n, 'fleet', p);
+        if (n.kind !== undefined && !['amr', 'agv', 'forklift'].includes(String(n.kind))) err(`${p}.kind`, 'must be "amr", "agv" or "forklift"');
+        if (n.vehicles === undefined) err(`${p}.vehicles`, 'is required');
+        positive(n, 'vehicles', p, { int: true, min: 1 });
+        for (const k of ['speed', 'handlingTime', 'patience']) positive(n, k, p, k === 'speed' ? {} : { min: 0 });
+        const wp = isObj(n.waypoints) ? n.waypoints : null;
+        if (!wp || !Object.keys(wp).length) err(`${p}.waypoints`, 'must map waypoint names to [x, y, z]');
+        else for (const [k, v] of Object.entries(wp)) if (!isPoint(v)) err(`${p}.waypoints.${k}`, 'must be [x, y, z]');
+        const names = wp ? Object.keys(wp) : [];
+        const way = (v: unknown, path: string) => {
+          if (typeof v !== 'string' || !names.includes(v)) err(path, `must be a waypoint name${typeof v === 'string' ? suggest(v, names) : ''}`);
+        };
+        if (!Array.isArray(n.lanes) || !n.lanes.length) err(`${p}.lanes`, 'must be a non-empty list of [from, to] or [from, to, "one-way"]');
+        else
+          n.lanes.forEach((l, j) => {
+            if (!Array.isArray(l) || l.length < 2 || l.length > 3 || (l.length === 3 && l[2] !== 'one-way')) return err(`${p}.lanes[${j}]`, 'must be [from, to] or [from, to, "one-way"]');
+            way(l[0], `${p}.lanes[${j}][0]`);
+            way(l[1], `${p}.lanes[${j}][1]`);
+          });
+        if (isNum(n.vehicles) && n.vehicles > names.length) err(`${p}.vehicles`, `${n.vehicles} vehicles need at least as many waypoints (there are ${names.length})`);
+        if (n.homes !== undefined) {
+          if (!Array.isArray(n.homes)) err(`${p}.homes`, 'must be a list of waypoint names');
+          else n.homes.forEach((h, j) => way(h, `${p}.homes[${j}]`));
+        }
+        list(n.pickups, `${p}.pickups`, 'pickups { id, at, capacity? }').forEach((x, j) => {
+          way(x.at, `${p}.pickups[${j}].at`);
+          positive(x, 'capacity', `${p}.pickups[${j}]`, { int: true, min: 1 });
+        });
+        list(n.dropoffs, `${p}.dropoffs`, 'drop-offs { id, at, output }').forEach((x, j) => {
+          way(x.at, `${p}.dropoffs[${j}].at`);
+          ref(x.output, `${p}.dropoffs[${j}].output`, flowTargets);
+        });
+        break;
+      }
+      case 'palletizer':
+        unknownKeys(n, 'palletizer', p);
+        placed(n, p);
+        positive(n, 'perLayer', p, { int: true, min: 1 });
+        positive(n, 'layers', p, { int: true, min: 1 });
+        positive(n, 'cycleTime', p, { min: 0 });
+        out(n, 'output', p);
+        load(n.pallet, `${p}.pallet`);
+        break;
+      case 'depalletizer':
+        unknownKeys(n, 'depalletizer', p);
+        placed(n, p);
+        positive(n, 'cycleTime', p, { min: 0 });
+        positive(n, 'cases', p, { int: true, min: 1 });
+        load(n.case, `${p}.case`);
+        out(n, 'output', p);
+        out(n, 'palletOutput', p);
+        break;
+      case 'dock':
+        unknownKeys(n, 'dock', p);
+        placed(n, p);
+        if (n.mode !== 'inbound' && n.mode !== 'outbound') err(`${p}.mode`, 'must be "inbound" or "outbound"');
+        if (n.interval === undefined) err(`${p}.interval`, 'is required (seconds between trucks)');
+        else dist(n.interval, `${p}.interval`);
+        positive(n, 'firstAt', p, { min: 0 });
+        positive(n, 'capacity', p, { int: true, min: 1 });
+        for (const k of ['handlingTime', 'maxDwell', 'maneuverTime']) positive(n, k, p, { min: 0 });
+        load(n.load, `${p}.load`);
+        out(n, 'output', p);
+        if (n.mode === 'outbound' && (n.output !== undefined || n.load !== undefined)) err(p, 'an outbound dock takes loads; output and load are for inbound docks');
+        break;
       default:
-        err(`${p}.type`, `must be one of track, station, aisle, source, sink${typeof n.type === 'string' ? suggest(n.type, ['track', 'station', 'aisle', 'source', 'sink']) : ''}`);
+        err(`${p}.type`, `must be one of ${NODE_TYPES.join(', ')}${typeof n.type === 'string' ? suggest(n.type, NODE_TYPES) : ''}`);
     }
   });
 
@@ -232,7 +385,12 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
         else {
           const [id, part, idx] = f.target.split('/');
           ref(id, `${p}.target`);
-          if (part !== undefined) {
+          const parts = partsOf.get(id ?? '');
+          if (part !== undefined && parts) {
+            const n = Number(idx);
+            if (part !== parts[0]) err(`${p}.target`, `expected "${id}/${parts[0]}/<index>"`);
+            else if (!Number.isInteger(n) || n < 0 || n >= parts[1]) err(`${p}.target`, `"${id}" has ${parts[0]}s 0–${parts[1] - 1}`);
+          } else if (part !== undefined) {
             const n = Number(idx);
             if (ids.get(id ?? '') !== 'aisle') err(`${p}.target`, `"${id}" is not an aisle, so it has no ${part}`);
             else if (part === 'shuttle') {
@@ -271,7 +429,7 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
         else if (typeof k[kinds[0]!] !== 'string') err(`${p}.${kinds[0]}`, 'must be a string');
         else if (kinds[0] === 'utilisation') {
           const [id] = String(k.utilisation).split('/');
-          ref(id, `${p}.utilisation`, ['station', 'aisle']);
+          ref(id, `${p}.utilisation`, ['station', 'aisle', 'workstation', 'sorter', 'fleet', 'palletizer', 'depalletizer', 'dock']);
         }
       });
   }

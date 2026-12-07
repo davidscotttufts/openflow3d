@@ -101,8 +101,8 @@
                                 "type": "number"
                               },
                               "minItems": 2,
-                              "maxItems": 2,
-                              "description": "[radius, degrees]"
+                              "maxItems": 3,
+                              "description": "[radius, degrees] or [radius, degrees, rise] for a spiral"
                             }
                           },
                           "additionalProperties": false
@@ -172,6 +172,12 @@
                 "items": {
                   "type": "string"
                 }
+              },
+              "style": {
+                "enum": [
+                  "roller",
+                  "belt"
+                ]
               }
             }
           },
@@ -463,7 +469,19 @@
                         "exclusiveMinimum": 0
                       },
                       "dest": {
-                        "type": "string"
+                        "oneOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            },
+                            "minItems": 1
+                          }
+                        ],
+                        "description": "A node id; a list draws one at random per load."
                       },
                       "color": {
                         "oneOf": [
@@ -670,7 +688,19 @@
                     "exclusiveMinimum": 0
                   },
                   "dest": {
-                    "type": "string"
+                    "oneOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        },
+                        "minItems": 1
+                      }
+                    ],
+                    "description": "A node id; a list draws one at random per load."
                   },
                   "color": {
                     "oneOf": [
@@ -712,6 +742,917 @@
                 "minItems": 3,
                 "maxItems": 3,
                 "description": "[x, y, z] in metres, y up"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Closed-loop tilt-tray or cross-belt sorter. Inducts are node ids that tracks lead into.",
+            "required": [
+              "type",
+              "id",
+              "path",
+              "inducts",
+              "chutes"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "const": "sorter"
+              },
+              "id": {
+                "type": "string"
+              },
+              "path": {
+                "type": "object",
+                "required": [
+                  "start",
+                  "segments"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "start": {
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    },
+                    "minItems": 3,
+                    "maxItems": 3,
+                    "description": "[x, y, z] in metres, y up"
+                  },
+                  "heading": {
+                    "type": "number"
+                  },
+                  "segments": {
+                    "type": "array",
+                    "items": {
+                      "oneOf": [
+                        {
+                          "type": "object",
+                          "required": [
+                            "straight"
+                          ],
+                          "properties": {
+                            "straight": {
+                              "type": "number",
+                              "exclusiveMinimum": 0
+                            }
+                          },
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "required": [
+                            "arc"
+                          ],
+                          "properties": {
+                            "arc": {
+                              "type": "array",
+                              "items": {
+                                "type": "number"
+                              },
+                              "minItems": 2,
+                              "maxItems": 3,
+                              "description": "[radius, degrees] or [radius, degrees, rise] for a spiral"
+                            }
+                          },
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "required": [
+                            "climb"
+                          ],
+                          "properties": {
+                            "climb": {
+                              "type": "array",
+                              "items": {
+                                "type": "number"
+                              },
+                              "minItems": 2,
+                              "maxItems": 2,
+                              "description": "[length, rise]"
+                            }
+                          },
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "required": [
+                            "to"
+                          ],
+                          "properties": {
+                            "to": {
+                              "type": "array",
+                              "items": {
+                                "type": "number"
+                              },
+                              "minItems": 3,
+                              "maxItems": 3,
+                              "description": "[x, y, z] in metres, y up"
+                            }
+                          },
+                          "additionalProperties": false
+                        }
+                      ]
+                    },
+                    "minItems": 1
+                  }
+                }
+              },
+              "carriers": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "pitch": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "speed": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "style": {
+                "enum": [
+                  "tilt-tray",
+                  "cross-belt"
+                ]
+              },
+              "maxLaps": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "inducts": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "id",
+                    "at"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "at": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "capacity": {
+                      "type": "integer",
+                      "minimum": 1
+                    }
+                  }
+                }
+              },
+              "chutes": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "at",
+                    "to"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "at": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "to": {
+                      "type": "string"
+                    },
+                    "reject": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Goods-to-person workstation. Tracks lead into \"<id>.source\" and \"<id>.order\".",
+            "required": [
+              "type",
+              "id",
+              "position"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "const": "workstation"
+              },
+              "id": {
+                "type": "string"
+              },
+              "position": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 3,
+                "maxItems": 3,
+                "description": "[x, y, z] in metres, y up"
+              },
+              "yaw": {
+                "type": "number"
+              },
+              "orderPorts": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "sourcePorts": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "pickTime": {
+                "description": "Seconds (or a count): a number, or a distribution object.",
+                "oneOf": [
+                  {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "const"
+                    ],
+                    "properties": {
+                      "const": {
+                        "type": "number"
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "uniform"
+                    ],
+                    "properties": {
+                      "uniform": {
+                        "type": "array",
+                        "items": {
+                          "type": "number"
+                        },
+                        "minItems": 2,
+                        "maxItems": 2
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "exp"
+                    ],
+                    "properties": {
+                      "exp": {
+                        "type": "number",
+                        "minimum": 0
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "normal"
+                    ],
+                    "properties": {
+                      "normal": {
+                        "type": "array",
+                        "items": {
+                          "type": "number"
+                        },
+                        "minItems": 2,
+                        "maxItems": 2
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "triangular"
+                    ],
+                    "properties": {
+                      "triangular": {
+                        "type": "array",
+                        "items": {
+                          "type": "number"
+                        },
+                        "minItems": 3,
+                        "maxItems": 3
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "lognormal"
+                    ],
+                    "properties": {
+                      "lognormal": {
+                        "type": "array",
+                        "items": {
+                          "type": "number"
+                        },
+                        "minItems": 2,
+                        "maxItems": 2
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "choice"
+                    ],
+                    "properties": {
+                      "choice": {
+                        "type": "array",
+                        "items": {
+                          "type": "array",
+                          "items": {
+                            "type": "number"
+                          },
+                          "minItems": 2,
+                          "maxItems": 2
+                        }
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                ]
+              },
+              "sourceOutput": {
+                "type": "string"
+              },
+              "orderOutput": {
+                "type": "string"
+              },
+              "operator": {
+                "enum": [
+                  "human",
+                  "robot"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Mobile robots on a waypoint graph. Pickups are node ids that tracks lead into.",
+            "required": [
+              "type",
+              "id",
+              "vehicles",
+              "waypoints",
+              "lanes",
+              "pickups",
+              "dropoffs"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "const": "fleet"
+              },
+              "id": {
+                "type": "string"
+              },
+              "kind": {
+                "enum": [
+                  "amr",
+                  "agv",
+                  "forklift"
+                ]
+              },
+              "vehicles": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "speed": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "handlingTime": {
+                "type": "number",
+                "minimum": 0
+              },
+              "patience": {
+                "type": "number",
+                "minimum": 0
+              },
+              "waypoints": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  },
+                  "minItems": 3,
+                  "maxItems": 3,
+                  "description": "[x, y, z] in metres, y up"
+                }
+              },
+              "lanes": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "array",
+                  "minItems": 2,
+                  "maxItems": 3,
+                  "prefixItems": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "const": "one-way"
+                    }
+                  ]
+                }
+              },
+              "homes": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "pickups": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "id",
+                    "at"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "at": {
+                      "type": "string"
+                    },
+                    "capacity": {
+                      "type": "integer",
+                      "minimum": 1
+                    }
+                  }
+                }
+              },
+              "dropoffs": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "id",
+                    "at",
+                    "output"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "at": {
+                      "type": "string"
+                    },
+                    "output": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "id",
+              "position"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "const": "palletizer"
+              },
+              "id": {
+                "type": "string"
+              },
+              "position": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 3,
+                "maxItems": 3,
+                "description": "[x, y, z] in metres, y up"
+              },
+              "yaw": {
+                "type": "number"
+              },
+              "perLayer": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "layers": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "cycleTime": {
+                "type": "number",
+                "minimum": 0
+              },
+              "output": {
+                "type": "string"
+              },
+              "pallet": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "kind": {
+                    "type": "string"
+                  },
+                  "length": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "width": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "height": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "dest": {
+                    "oneOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        },
+                        "minItems": 1
+                      }
+                    ],
+                    "description": "A node id; a list draws one at random per load."
+                  },
+                  "color": {
+                    "oneOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^#[0-9a-fA-F]{6}$"
+                      },
+                      {
+                        "type": "number"
+                      }
+                    ]
+                  },
+                  "data": {
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "id",
+              "position"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "const": "depalletizer"
+              },
+              "id": {
+                "type": "string"
+              },
+              "position": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 3,
+                "maxItems": 3,
+                "description": "[x, y, z] in metres, y up"
+              },
+              "yaw": {
+                "type": "number"
+              },
+              "cycleTime": {
+                "type": "number",
+                "minimum": 0
+              },
+              "cases": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "case": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "kind": {
+                    "type": "string"
+                  },
+                  "length": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "width": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "height": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "dest": {
+                    "oneOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        },
+                        "minItems": 1
+                      }
+                    ],
+                    "description": "A node id; a list draws one at random per load."
+                  },
+                  "color": {
+                    "oneOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^#[0-9a-fA-F]{6}$"
+                      },
+                      {
+                        "type": "number"
+                      }
+                    ]
+                  },
+                  "data": {
+                    "type": "object"
+                  }
+                }
+              },
+              "output": {
+                "type": "string"
+              },
+              "palletOutput": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Truck dock door: inbound trucks are unloaded onto output; outbound trucks take loads.",
+            "required": [
+              "type",
+              "id",
+              "position",
+              "mode",
+              "interval"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "const": "dock"
+              },
+              "id": {
+                "type": "string"
+              },
+              "position": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 3,
+                "maxItems": 3,
+                "description": "[x, y, z] in metres, y up"
+              },
+              "yaw": {
+                "type": "number"
+              },
+              "mode": {
+                "enum": [
+                  "inbound",
+                  "outbound"
+                ]
+              },
+              "interval": {
+                "description": "Seconds (or a count): a number, or a distribution object.",
+                "oneOf": [
+                  {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "const"
+                    ],
+                    "properties": {
+                      "const": {
+                        "type": "number"
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "uniform"
+                    ],
+                    "properties": {
+                      "uniform": {
+                        "type": "array",
+                        "items": {
+                          "type": "number"
+                        },
+                        "minItems": 2,
+                        "maxItems": 2
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "exp"
+                    ],
+                    "properties": {
+                      "exp": {
+                        "type": "number",
+                        "minimum": 0
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "normal"
+                    ],
+                    "properties": {
+                      "normal": {
+                        "type": "array",
+                        "items": {
+                          "type": "number"
+                        },
+                        "minItems": 2,
+                        "maxItems": 2
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "triangular"
+                    ],
+                    "properties": {
+                      "triangular": {
+                        "type": "array",
+                        "items": {
+                          "type": "number"
+                        },
+                        "minItems": 3,
+                        "maxItems": 3
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "lognormal"
+                    ],
+                    "properties": {
+                      "lognormal": {
+                        "type": "array",
+                        "items": {
+                          "type": "number"
+                        },
+                        "minItems": 2,
+                        "maxItems": 2
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "choice"
+                    ],
+                    "properties": {
+                      "choice": {
+                        "type": "array",
+                        "items": {
+                          "type": "array",
+                          "items": {
+                            "type": "number"
+                          },
+                          "minItems": 2,
+                          "maxItems": 2
+                        }
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                ]
+              },
+              "firstAt": {
+                "type": "number",
+                "minimum": 0
+              },
+              "capacity": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "handlingTime": {
+                "type": "number",
+                "minimum": 0
+              },
+              "load": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "kind": {
+                    "type": "string"
+                  },
+                  "length": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "width": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "height": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "dest": {
+                    "oneOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        },
+                        "minItems": 1
+                      }
+                    ],
+                    "description": "A node id; a list draws one at random per load."
+                  },
+                  "color": {
+                    "oneOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^#[0-9a-fA-F]{6}$"
+                      },
+                      {
+                        "type": "number"
+                      }
+                    ]
+                  },
+                  "data": {
+                    "type": "object"
+                  }
+                }
+              },
+              "output": {
+                "type": "string"
+              },
+              "maxDwell": {
+                "type": "number",
+                "minimum": 0
+              },
+              "maneuverTime": {
+                "type": "number",
+                "minimum": 0
               }
             }
           }
@@ -938,7 +1879,7 @@
         "properties": {
           "target": {
             "type": "string",
-            "description": "\"<node>\", \"<aisle>/shuttle/<level>\" or \"<aisle>/lift/<i>\""
+            "description": "\"<node>\", \"<aisle>/shuttle/<level>\", \"<aisle>/lift/<i>\", \"<sorter>/chute/<i>\" or \"<fleet>/vehicle/<i>\""
           },
           "at": {
             "type": "number",

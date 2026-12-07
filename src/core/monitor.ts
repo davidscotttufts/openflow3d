@@ -103,6 +103,9 @@ export class Monitor implements Stepper {
         }
       }
     }
+    for (const src of sim.busySources) {
+      for (const [k, total] of src.busyTimes(sim.time)) put(this.ema.utilisation, k, busyShare(k, total));
+    }
   }
 }
 

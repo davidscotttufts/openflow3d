@@ -2,7 +2,7 @@ export { Simulation, type SimulationOptions, type Stepper } from './simulation.j
 export { Timeline, type ScenarioBuilder, type TimelineOptions, type CheckpointOptions } from './timeline.js';
 export { Track, type TrackOptions, type BlockedPolicy, type Router } from './track.js';
 export { Path, PathBuilder } from './path.js';
-export { Load, type LoadInit, type LoadSize, type FlowNode, type HistoryEntry } from './load.js';
+export { Load, type LoadInit, type LoadSize, type FlowNode, type HistoryEntry, type BusySource, type FailableParts } from './load.js';
 export { Metrics, Stat, BusyTracker } from './metrics.js';
 export { Rng } from './rng.js';
 export { EventQueue, type ScheduledEvent } from './events.js';
@@ -18,6 +18,21 @@ export {
   type AisleSpot,
   type SlotAddress,
 } from './equipment/storage.js';
+export { LoopSorter, SorterInduct, type LoopSorterOptions, type InductOptions, type ChuteOptions } from './equipment/sorter.js';
+export { Workstation, WorkstationPort, type WorkstationOptions } from './equipment/workstation.js';
+export {
+  Fleet,
+  FleetPickup,
+  FleetDropoff,
+  type FleetOptions,
+  type PickupOptions,
+  type DropoffOptions,
+  type Vehicle,
+  type VehicleKind,
+  type VehicleState,
+} from './equipment/fleet.js';
+export { Palletizer, Depalletizer, type PalletizerOptions, type DepalletizerOptions } from './equipment/palletizer.js';
+export { TruckDock, type TruckDockOptions } from './equipment/dock.js';
 
 export { type Dist, sample, mean as distMean, checkDist } from './dist.js';
 export {
@@ -38,4 +53,4 @@ export { KpiRecorder, toCSV, historyCSV, summary, type KpiDef, type KpiRow } fro
 export type { SimEvents, HistoryRow } from './simulation.js';
 export * from '../scenario/index.js';
 
-export const VERSION = '0.7.0';
+export const VERSION = '0.8.0';

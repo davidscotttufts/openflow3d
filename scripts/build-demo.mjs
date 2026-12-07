@@ -47,6 +47,9 @@ if (existsSync(join(root, 'dist/standalone/scene.js'))) {
   const { html } = buildScenePage({ scenario, modelsFile: join(root, 'examples/assets/models.json'), view: { heat: 'utilisation', lighting: 'studio' } });
   writeFileSync(join(out, 'scene.html'), html);
   console.log(`site/scene.html  ${(html.length / 1024).toFixed(0)} KiB`);
+  const dc = JSON.parse(readFileSync(join(root, 'examples/scenarios/distribution-centre.json'), 'utf8'));
+  writeFileSync(join(out, 'distribution-centre.html'), buildScenePage({ scenario: dc, view: { heat: 'utilisation', lighting: 'studio', speed: 20 } }).html);
+  console.log('site/distribution-centre.html');
   const { buildOpenwopViewer } = await import('../bin/build-scene.mjs');
   writeFileSync(join(out, 'openwop-entry.html'), buildOpenwopViewer());
   console.log('site/openwop-entry.html');

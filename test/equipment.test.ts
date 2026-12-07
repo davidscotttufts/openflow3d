@@ -1,0 +1,228 @@
+import { describe, expect, it } from 'vitest';
+import {
+  Depalletizer,
+  Fleet,
+  type Load,
+  LoopSorter,
+  Palletizer,
+  Path,
+  Simulation,
+  Sink,
+  Source,
+  Station,
+  TruckDock,
+  Workstation,
+  failures,
+  monitor,
+  vec3,
+} from '../src/core/index.js';
+
+/** A 40 m oval: two 10 m straights joined by half circles of radius 3.18 m. */
+const oval = () => Path.from(vec3(0, 0.8, 0)).straight(10).arc(10 / Math.PI, 180).straight(10).arc(10 / Math.PI, 180).build();
+
+function sorterLine(sim: Simulation, opts: { slowChute?: boolean } = {}) {
+  const sorter = new LoopSorter(sim, { id: 'sorter', path: oval(), carriers: 40, speed: 2 });
+  const induct = sorter.addInduct({ id: 'induct', at: 1 });
+  const feed = sim.track({ id: 'feed', path: Path.line(vec3(-6, 0.8, -2), vec3(-0.5, 0.8, -2)) }).connect(induct);
+  const got = new Map<string, string[]>();
+  const sink = (id: string) => new Sink(sim, { id, onConsume: (l) => got.set(id, [...(got.get(id) ?? []), l.dest ?? '']) });
+  const chuteTo = (id: string, at: number, node: ReturnType<typeof sink> | Station) => {
+    const t = sim.track({ id: `chute-${id}`, path: Path.line(vec3(at, 0.6, 1), vec3(at, 0.4, 3)) }).connect(node);
+    sorter.addChute({ at, node: t });
+  };
+  chuteTo('a', 4, sink('a'));
+  chuteTo('b', 8, opts.slowChute ? new Station(sim, { id: 'b', position: vec3(8, 0, 4), processTime: 400, output: sink('b-out') }) : sink('b'));
+  chuteTo('c', 24, sink('c'));
+  const reject = sink('reject');
+  sorter.addChute({ at: 30, node: sim.track({ id: 'chute-reject', path: Path.line(vec3(0, 0.6, 7), vec3(0, 0.4, 9)) }).connect(reject), reject: true });
+  const dests = ['a', 'b', 'c'];
+  new Source(sim, { id: 'src', output: feed, interval: 2, make: (s) => ({ dest: dests[s.rng.int(0, 2)] }) });
+  return { sorter, got };
+}
+
+describe('LoopSorter', () => {
+  it('sends every load down the chute that leads to its destination', () => {
+    const sim = new Simulation({ seed: 3 });
+    const { sorter, got } = sorterLine(sim);
+    sim.run(600);
+    for (const id of ['a', 'b', 'c']) {
+      expect(got.get(id)?.length).toBeGreaterThan(50);
+      expect(new Set(got.get(id))).toEqual(new Set([id]));
+    }
+    expect(sim.metrics.count('sorter.sorted')).toBe(sim.metrics.count('sorter.inducted') - Math.round(sorter.fill * 40));
+    expect(sim.metrics.count('route.unreachable')).toBe(0);
+    expect(got.get('reject')).toBeUndefined();
+  });
+
+  it('recirculates loads whose chute is full, and rejects them after the lap limit', () => {
+    const sim = new Simulation({ seed: 3 });
+    const { got } = sorterLine(sim, { slowChute: true });
+    sim.run(900);
+    expect(sim.metrics.count('sorter.recirculated')).toBeGreaterThan(0);
+    expect(got.get('reject')?.length).toBeGreaterThan(0);
+    expect(new Set(got.get('reject'))).toEqual(new Set(['b']));
+  });
+
+  it('a failed chute sends its loads round until it is repaired', () => {
+    const sim = new Simulation({ seed: 3 });
+    const { got } = sorterLine(sim);
+    failures(sim).schedule('sorter/chute/0', 100, 1000);
+    sim.run(300);
+    const before = got.get('a')?.length ?? 0;
+    sim.run(30);
+    expect(got.get('a')?.length ?? 0).toBe(before);
+    expect(new Set(got.get('reject'))).toEqual(new Set(['a']));
+  });
+});
+
+describe('Workstation', () => {
+  it('picks each order from the source totes it needs, then sends both on', () => {
+    const sim = new Simulation({ seed: 1 });
+    const ws = new Workstation(sim, { id: 'ws', position: vec3(), orderPorts: 2, pickTime: 3 });
+    const done: Load[] = [];
+    ws.orderOutput = new Sink(sim, { id: 'orders-out', onConsume: (l) => done.push(l) });
+    ws.sourceOutput = new Sink(sim, { id: 'totes-out' });
+    const skus = ['A', 'B', 'C'];
+    new Source(sim, { id: 'orders', output: ws.orderPort, interval: 1, limit: 10, make: () => ({ kind: 'order', data: { need: { A: 2, C: 1 } } }) });
+    new Source(sim, { id: 'totes', output: ws.sourcePort, interval: 1, make: (_s, i) => ({ kind: 'tote', data: { sku: skus[(i - 1) % 3] } }) });
+    sim.run(600);
+    expect(done).toHaveLength(10);
+    for (const o of done) expect(o.data.need).toEqual({});
+    expect(sim.metrics.count('ws.picks')).toBe(30);
+    expect(sim.metrics.count('ws.lines')).toBe(20);
+    expect(ws.utilisation()).toBeGreaterThan(0.1);
+  });
+});
+
+describe('Fleet', () => {
+  /** A 4 × 3 grid of waypoints 3 m apart, lanes both ways. */
+  function grid() {
+    const waypoints: Record<string, ReturnType<typeof vec3>> = {};
+    const lanes: [string, string][] = [];
+    for (let x = 0; x < 4; x++)
+      for (let z = 0; z < 3; z++) {
+        waypoints[`w${x}${z}`] = vec3(x * 3, 0, z * 3);
+        if (x > 0) lanes.push([`w${x - 1}${z}`, `w${x}${z}`]);
+        if (z > 0) lanes.push([`w${x}${z - 1}`, `w${x}${z}`]);
+      }
+    return { waypoints, lanes };
+  }
+
+  it('carries every load to the drop-off for its destination, never sharing a waypoint', () => {
+    const sim = new Simulation({ seed: 5 });
+    monitor(sim);
+    const fleet = new Fleet(sim, { id: 'amr', ...grid(), vehicles: 3, homes: ['w01', 'w11', 'w21'], speed: 1.5, handlingTime: 2 });
+    const got = new Map<string, string[]>();
+    const sink = (id: string) => new Sink(sim, { id, onConsume: (l) => got.set(id, [...(got.get(id) ?? []), l.dest ?? '']) });
+    const pick = fleet.addPickup({ id: 'in', at: 'w00' });
+    fleet.addDropoff({ id: 'to-a', at: 'w32', output: sink('a') });
+    fleet.addDropoff({ id: 'to-b', at: 'w30', output: sink('b') });
+    new Source(sim, { id: 'src', output: pick, interval: 15, make: (s) => ({ dest: s.rng.next() < 0.5 ? 'a' : 'b' }) });
+    let minGap = Infinity;
+    while (sim.time < 1800) {
+      sim.step();
+      const v = fleet.vehicles;
+      for (let a = 0; a < v.length; a++)
+        for (let b = a + 1; b < v.length; b++) minGap = Math.min(minGap, Math.hypot(v[a]!.pos.x - v[b]!.pos.x, v[a]!.pos.z - v[b]!.pos.z));
+    }
+    expect(got.get('a')!.length + got.get('b')!.length).toBeGreaterThan(100);
+    expect(new Set(got.get('a'))).toEqual(new Set(['a']));
+    expect(new Set(got.get('b'))).toEqual(new Set(['b']));
+    expect(minGap).toBeGreaterThan(1);
+    const heat = monitor(sim).heat('utilisation');
+    expect(heat.get('amr/vehicle/0')).toBeGreaterThan(0);
+  });
+
+  it('a failed vehicle stops; the others carry on', () => {
+    const sim = new Simulation({ seed: 5 });
+    const fleet = new Fleet(sim, { id: 'amr', ...grid(), vehicles: 2, homes: ['w01', 'w11'] });
+    const pick = fleet.addPickup({ id: 'in', at: 'w00' });
+    fleet.addDropoff({ id: 'out', at: 'w32', output: new Sink(sim, { id: 'sink' }) });
+    new Source(sim, { id: 'src', output: pick, interval: 30 });
+    failures(sim).schedule('amr/vehicle/0', 0);
+    sim.run(1800);
+    expect(sim.metrics.count('sink.consumed')).toBeGreaterThan(30);
+    expect(fleet.vehicles[0]!.pos).toEqual(vec3(0, 0, 3));
+  });
+});
+
+describe('pallets and trucks', () => {
+  it('inbound trucks → depalletizer → palletizer → outbound trucks keeps every case', () => {
+    const sim = new Simulation({ seed: 2 });
+    const outbound = new TruckDock(sim, { id: 'out-dock', position: vec3(30, 0, 0), mode: 'outbound', interval: 1800, capacity: 10 });
+    const pal = new Palletizer(sim, { id: 'pal', position: vec3(20, 0, 0), perLayer: 4, layers: 3, cycleTime: 4, output: outbound });
+    const belt = sim.track({ id: 'belt', path: Path.line(vec3(5, 0.8, 0), vec3(19, 0.8, 0)) }).connect(pal);
+    const depal = new Depalletizer(sim, { id: 'depal', position: vec3(3, 0, 0), cycleTime: 4, output: belt });
+    new TruckDock(sim, { id: 'in-dock', position: vec3(0, 0, 0), mode: 'inbound', interval: 3600, capacity: 4, handlingTime: 20, output: depal, load: { data: { cases: Array(12).fill(0) } } });
+    sim.run(4 * 3600);
+    const cases = sim.metrics.count('depal.cases');
+    expect(cases).toBeGreaterThan(100);
+    expect(sim.metrics.count('pal.cases')).toBeLessThanOrEqual(cases);
+    expect(sim.metrics.count('pal.pallets')).toBe(Math.floor(sim.metrics.count('pal.cases') / 12));
+    expect(sim.metrics.count('out-dock.loads')).toBeLessThanOrEqual(sim.metrics.count('pal.pallets'));
+    expect(sim.metrics.count('out-dock.trucks')).toBeGreaterThan(0);
+    expect(sim.metrics.count('in-dock.loads')).toBe(4 * sim.metrics.count('in-dock.trucks') + (sim.metrics.count('in-dock.loads') % 4));
+  });
+});
+
+describe('determinism with the new equipment', () => {
+  it('two runs with one seed give identical counters', () => {
+    const run = () => {
+      const sim = new Simulation({ seed: 9 });
+      sorterLine(sim, { slowChute: true });
+      sim.run(400);
+      return JSON.stringify(sim.metrics.snapshot());
+    };
+    expect(run()).toBe(run());
+  });
+});
+
+describe('distribution centre scenario', async () => {
+  const { distributionCentreSpec } = await import('../examples/scenarios/distribution-centre.js');
+  const { runScenario, validateScenario, scenarioTimeline } = await import('../src/core/index.js');
+
+  it('is valid and keeps every case, from inbound truck to outbound pallet', () => {
+    const spec = distributionCentreSpec();
+    expect(validateScenario(spec)).toEqual([]);
+    const { sim } = runScenario(spec, { duration: 3 * 3600 });
+    const m = (k: string) => sim.metrics.count(k);
+    expect(m('depal.cases')).toBeGreaterThan(1000);
+    expect(m('sorter.inducted') - m('sorter.sorted')).toBeLessThan(20); // only cases riding the loop
+    const palletized = m('pal-1.cases') + m('pal-2.cases') + m('pal-3.cases');
+    expect(palletized).toBeLessThanOrEqual(m('sorter.sorted'));
+    expect(m('sorter.sorted') - palletized).toBeLessThan(40); // only cases still on the chutes
+    expect(m('out-1.loads') + m('out-2.loads') + m('out-3.loads')).toBeGreaterThan(60);
+  });
+
+  it('reports field paths for mistakes in the new node types', () => {
+    const spec = distributionCentreSpec() as unknown as { nodes: Record<string, unknown>[] };
+    const fleet = spec.nodes.find((n) => n.type === 'fleet') as { lanes: unknown[]; dropoffs: { output: string }[] };
+    fleet.lanes.push(['a0', 'zz']);
+    fleet.dropoffs[0]!.output = 'out-9';
+    const sorter = spec.nodes.find((n) => n.type === 'sorter') as { stlye?: string };
+    sorter.stlye = 'cross-belt';
+    const issues = validateScenario(spec).map((i) => `${i.path}: ${i.message}`);
+    expect(issues.some((i) => /lanes\[\d+\]\[1\]: must be a waypoint name/.test(i))).toBe(true);
+    expect(issues.some((i) => /dropoffs\[0\]\.output: unknown node "out-9"/.test(i))).toBe(true);
+    expect(issues.some((i) => /\.stlye: unknown field for sorter \(did you mean "style"\?\)/.test(i))).toBe(true);
+  });
+
+  it('seeks backward to identical state', () => {
+    const tl = scenarioTimeline(distributionCentreSpec({ failures: [{ target: 'sorter/chute/1', at: 600, duration: 300 }] }), { checkpoints: { every: 600 } });
+    tl.seek(1500);
+    const a = JSON.stringify(tl.sim.metrics.snapshot());
+    tl.seek(200);
+    tl.seek(1500);
+    expect(JSON.stringify(tl.sim.metrics.snapshot())).toBe(a);
+  });
+});
+
+describe('spiral conveyors', () => {
+  it('an arc with a rise climbs evenly and has the helix length', () => {
+    const p = Path.from(vec3(0, 0.5, 0)).arc(1.5, 3 * 360, 6).build();
+    expect(p.end.y).toBeCloseTo(6.5, 6);
+    const flat = 2 * Math.PI * 1.5 * 3;
+    expect(p.length).toBeGreaterThan(Math.hypot(flat, 6) * 0.99);
+    expect(p.length).toBeLessThan(Math.hypot(flat, 6) * 1.01);
+  });
+});

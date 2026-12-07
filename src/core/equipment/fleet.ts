@@ -1,0 +1,521 @@
+import type { BusySource, FailableParts, FlowNode, Load, LoadSize } from '../load.js';
+import { type Pose, type Vec3, setPose } from '../math.js';
+import { BusyTracker } from '../metrics.js';
+import type { Simulation } from '../simulation.js';
+
+export type VehicleKind = 'amr' | 'agv' | 'forklift';
+
+export interface FleetOptions {
+  id: string;
+  /** Waypoints by id, in metres. */
+  waypoints: Record<string, Vec3>;
+  /** Lanes between waypoints, usable both ways unless marked "one-way" (from → to). */
+  lanes: [from: string, to: string, oneWay?: 'one-way'][];
+  /** Number of vehicles. */
+  vehicles: number;
+  /** Waypoints where vehicles start and wait when idle. Default: the first waypoints. */
+  homes?: string[];
+  /** Travel speed in m/s. Default 1.5. */
+  speed?: number;
+  /** Seconds to pick up or set down a load. Default 4. */
+  handlingTime?: number;
+  /** How vehicles look. Default "amr". */
+  kind?: VehicleKind;
+  /** Seconds a vehicle waits for a blocked waypoint before it tries another route. Default 8. */
+  patience?: number;
+}
+
+export interface PickupOptions {
+  id: string;
+  /** Waypoint where vehicles collect loads. */
+  at: string;
+  /** Loads that can wait here. Default 4. */
+  capacity?: number;
+}
+
+export interface DropoffOptions {
+  id: string;
+  /** Waypoint where vehicles set loads down. */
+  at: string;
+  /** Where loads go from here. */
+  output: FlowNode;
+}
+
+export type VehicleState = 'idle' | 'toPickup' | 'loading' | 'toDropoff' | 'unloading' | 'parking';
+
+export interface Vehicle {
+  readonly index: number;
+  /** Current position and heading. */
+  readonly pos: Vec3;
+  yaw: number;
+  state: VehicleState;
+  load: Load | null;
+  down: boolean;
+  /** Waypoint index the vehicle is at, or last left. */
+  node: number;
+}
+
+interface VehicleInternal extends Vehicle {
+  pos: Vec3;
+  route: number[];
+  moving: boolean;
+  segTo: number;
+  segS: number;
+  segLen: number;
+  from: Vec3;
+  pickup: FleetPickup | null;
+  dropoff: FleetDropoff | null;
+  handleUntil: number;
+  waitingSince: number | null;
+  busy: BusyTracker;
+}
+
+/**
+ * A fleet of mobile robots (AMRs, AGVs or forklifts) that carry loads
+ * between pickup and drop-off points over a graph of waypoints and lanes.
+ *
+ * - Tasks: a load waiting at a pickup is assigned to the nearest idle
+ *   vehicle; it is carried to the drop-off whose output is fewest hops from
+ *   the load's destination.
+ * - Paths: shortest path over the lanes (Dijkstra).
+ * - Traffic: a vehicle reserves the next waypoint before it drives to it, so
+ *   two vehicles never share a waypoint. A vehicle blocked for `patience`
+ *   seconds tries a route around; an idle vehicle in the way moves aside.
+ *   Speed is constant (no acceleration), and turns take no time.
+ *
+ * Counters: `<id>.moves`, `<id>.blockedWaits`. Utilisation per vehicle: `<id>/vehicle/<i>`.
+ */
+export class Fleet implements FlowNode, BusySource, FailableParts {
+  readonly id: string;
+  readonly kind: VehicleKind;
+  speed: number;
+  readonly handlingTime: number;
+  readonly patience: number;
+  readonly waypointIds: readonly string[];
+  readonly waypoints: readonly Vec3[];
+  /** Lanes as [from, to, oneWay] waypoint indices. */
+  readonly lanes: readonly [number, number, boolean][];
+  down = false;
+  private readonly adj: { to: number; len: number }[][];
+  private readonly owner: Int32Array;
+  private readonly vehicleList: VehicleInternal[] = [];
+  private readonly pickupList: FleetPickup[] = [];
+  private readonly dropoffList: FleetDropoff[] = [];
+  private readonly homes: number[];
+  private readonly tree = new Map<number, { dist: Float64Array; prev: Int32Array }>();
+
+  constructor(
+    readonly sim: Simulation,
+    opts: FleetOptions,
+  ) {
+    this.id = opts.id;
+    this.kind = opts.kind ?? 'amr';
+    this.speed = opts.speed ?? 1.5;
+    this.handlingTime = opts.handlingTime ?? 4;
+    this.patience = opts.patience ?? 8;
+    this.waypointIds = Object.keys(opts.waypoints);
+    this.waypoints = this.waypointIds.map((k) => ({ ...(opts.waypoints[k] as Vec3) }));
+    const index = new Map(this.waypointIds.map((k, i) => [k, i]));
+    const idx = (k: string, what: string) => {
+      const i = index.get(k);
+      if (i === undefined) throw new Error(`${this.id}: ${what} names unknown waypoint "${k}"`);
+      return i;
+    };
+    this.adj = this.waypoints.map(() => []);
+    this.lanes = opts.lanes.map(([a, b, one]) => {
+      const ia = idx(a, 'a lane');
+      const ib = idx(b, 'a lane');
+      const len = Math.hypot(this.waypoints[ib]!.x - this.waypoints[ia]!.x, this.waypoints[ib]!.y - this.waypoints[ia]!.y, this.waypoints[ib]!.z - this.waypoints[ia]!.z);
+      this.adj[ia]!.push({ to: ib, len });
+      if (one !== 'one-way') this.adj[ib]!.push({ to: ia, len });
+      return [ia, ib, one === 'one-way'] as [number, number, boolean];
+    });
+    this.owner = new Int32Array(this.waypoints.length).fill(-1);
+    this.homes = (opts.homes ?? this.waypointIds.slice(0, opts.vehicles)).map((h) => idx(h, 'homes'));
+    if (opts.vehicles > this.waypoints.length) throw new Error(`${this.id}: ${opts.vehicles} vehicles need at least as many waypoints`);
+    const start = [...this.homes, ...this.waypoints.map((_, i) => i).filter((i) => !this.homes.includes(i))];
+    for (let v = 0; v < opts.vehicles; v++) {
+      const node = start[v] as number;
+      this.owner[node] = v;
+      const p = this.waypoints[node] as Vec3;
+      this.vehicleList.push({
+        index: v,
+        pos: { ...p },
+        yaw: 0,
+        state: 'idle',
+        load: null,
+        down: false,
+        node,
+        route: [],
+        moving: false,
+        segTo: node,
+        segS: 0,
+        segLen: 0,
+        from: { ...p },
+        pickup: null,
+        dropoff: null,
+        handleUntil: 0,
+        waitingSince: null,
+        busy: new BusyTracker(sim.time),
+      });
+    }
+    sim.add(this);
+  }
+
+  /** The vehicles, for display. */
+  get vehicles(): readonly Vehicle[] {
+    return this.vehicleList;
+  }
+
+  waypointIndex(id: string): number {
+    const i = this.waypointIds.indexOf(id);
+    if (i < 0) throw new Error(`${this.id}: unknown waypoint "${id}"`);
+    return i;
+  }
+
+  /** Add a pickup point; returns the node that conveyors lead into. */
+  addPickup(opts: PickupOptions): FlowNode {
+    const p = new FleetPickup(this, opts.id, this.waypointIndex(opts.at), opts.capacity ?? 4);
+    this.pickupList.push(p);
+    this.sim.add(p);
+    return p;
+  }
+
+  /** Add a drop-off point. Returns its node (it only passes loads on to `output`). */
+  addDropoff(opts: DropoffOptions): FlowNode {
+    const d = new FleetDropoff(this, opts.id, this.waypointIndex(opts.at), opts.output);
+    this.dropoffList.push(d);
+    this.sim.add(d);
+    return d;
+  }
+
+  get pickups(): readonly FlowNode[] {
+    return this.pickupList;
+  }
+
+  get dropoffs(): readonly FlowNode[] {
+    return this.dropoffList;
+  }
+
+  canAccept(_load: LoadSize): boolean {
+    return false;
+  }
+
+  accept(_load: Load): void {
+    throw new Error(`${this.id}: loads join a fleet at a pickup`);
+  }
+
+  poseOf(load: Load, out: Pose): Pose {
+    const v = this.vehicleList.find((x) => x.load === load);
+    if (!v) return setPose(out, 0, 0, 0);
+    const deck = this.kind === 'forklift' ? 0.15 : 0.38;
+    const ahead = this.kind === 'forklift' ? 1.1 : 0;
+    return setPose(out, v.pos.x + Math.cos(v.yaw) * ahead, v.pos.y + deck, v.pos.z + Math.sin(v.yaw) * ahead, v.yaw);
+  }
+
+  *busyTimes(now: number): Iterable<[string, number]> {
+    for (const v of this.vehicleList) yield [`${this.id}/vehicle/${v.index}`, v.busy.busyTime(now)];
+  }
+
+  checkPart(part: string, index: number): string | null {
+    if (part !== 'vehicle') return `"${this.id}" parts are vehicle/<index>`;
+    return index >= 0 && index < this.vehicleList.length ? null : `"${this.id}" has vehicles 0–${this.vehicleList.length - 1}`;
+  }
+
+  /** A failed vehicle stops where it is, keeping its waypoints and any load. */
+  setPartDown(_part: string, index: number, down: boolean): void {
+    const v = this.vehicleList[index];
+    if (v) v.down = down;
+  }
+
+  // ------------------------------------------------------------ paths
+
+  /** Shortest-path tree from waypoint `a` (cached). */
+  private treeFrom(a: number): { dist: Float64Array; prev: Int32Array } {
+    let t = this.tree.get(a);
+    if (t) return t;
+    t = this.dijkstra(a, -1);
+    this.tree.set(a, t);
+    return t;
+  }
+
+  private dijkstra(a: number, avoid: number): { dist: Float64Array; prev: Int32Array } {
+    const n = this.waypoints.length;
+    const dist = new Float64Array(n).fill(Infinity);
+    const prev = new Int32Array(n).fill(-1);
+    const done = new Uint8Array(n);
+    dist[a] = 0;
+    for (;;) {
+      let u = -1;
+      for (let i = 0; i < n; i++) if (!done[i] && dist[i]! < Infinity && (u < 0 || dist[i]! < dist[u]!)) u = i;
+      if (u < 0) break;
+      done[u] = 1;
+      for (const e of this.adj[u]!) {
+        if (e.to === avoid) continue;
+        const d = dist[u]! + e.len;
+        if (d < dist[e.to]!) {
+          dist[e.to] = d;
+          prev[e.to] = u;
+        }
+      }
+    }
+    return { dist, prev };
+  }
+
+  /** Waypoints after `a` on the shortest path to `b` (empty if a = b, null if unreachable). */
+  private path(a: number, b: number, avoid = -1): number[] | null {
+    const t = avoid < 0 ? this.treeFrom(a) : this.dijkstra(a, avoid);
+    if (a !== b && t.prev[b] === -1) return null;
+    const out: number[] = [];
+    for (let u = b; u !== a; u = t.prev[u]!) out.push(u);
+    return out.reverse();
+  }
+
+  /** Length of the shortest path between two waypoints. */
+  distance(a: number, b: number): number {
+    return this.treeFrom(a).dist[b]!;
+  }
+
+  // ------------------------------------------------------------ tasks
+
+  private go(v: VehicleInternal, target: number, state: VehicleState): boolean {
+    const from = v.moving ? v.segTo : v.node;
+    const route = this.path(from, target);
+    if (!route) return false;
+    v.route = route;
+    v.state = state;
+    v.waitingSince = null;
+    return true;
+  }
+
+  private assign(): void {
+    for (const p of this.pickupList) {
+      let open = p.waiting.length - p.claimed;
+      while (open > 0) {
+        let best: VehicleInternal | null = null;
+        let bestD = Infinity;
+        for (const v of this.vehicleList) {
+          if (v.down || v.load || (v.state !== 'idle' && v.state !== 'parking')) continue;
+          const d = this.distance(v.moving ? v.segTo : v.node, p.waypoint);
+          if (d < bestD) {
+            best = v;
+            bestD = d;
+          }
+        }
+        if (!best || !this.go(best, p.waypoint, 'toPickup')) return;
+        best.pickup = p;
+        best.busy.set(this.sim.time, true);
+        p.claimed++;
+        open--;
+      }
+    }
+  }
+
+  private park(v: VehicleInternal): void {
+    v.busy.set(this.sim.time, false);
+    const here = v.moving ? v.segTo : v.node;
+    const taken = new Set(this.vehicleList.filter((o) => o !== v && o.state === 'parking').map((o) => o.route.at(-1)));
+    let best = -1;
+    let bestD = Infinity;
+    for (const h of this.homes) {
+      if (taken.has(h) || (this.owner[h] !== -1 && this.owner[h] !== v.index)) continue;
+      const d = this.distance(here, h);
+      if (d < bestD) {
+        best = h;
+        bestD = d;
+      }
+    }
+    if (best < 0 || best === here) {
+      v.state = 'idle';
+      v.route = [];
+      return;
+    }
+    this.go(v, best, 'parking');
+  }
+
+  /** Ask an idle vehicle at waypoint `w` to move to a free neighbour that `except` doesn't need next. */
+  private nudge(w: number, except: number): void {
+    const v = this.vehicleList[this.owner[w]!];
+    if (!v || v.down || v.moving || v.state !== 'idle') return;
+    for (const e of this.adj[w]!) {
+      if (this.owner[e.to] === -1 && e.to !== except) {
+        v.route = [e.to];
+        v.state = 'parking';
+        return;
+      }
+    }
+  }
+
+  // ------------------------------------------------------------ motion
+
+  step(): void {
+    const sim = this.sim;
+    if (this.down) return;
+    this.assign();
+    const adv = this.speed * sim.dt;
+    for (const v of this.vehicleList) {
+      if (v.down) continue;
+      if (v.moving) {
+        v.segS += adv;
+        const to = this.waypoints[v.segTo] as Vec3;
+        if (v.segS >= v.segLen) {
+          v.pos.x = to.x;
+          v.pos.y = to.y;
+          v.pos.z = to.z;
+          if (this.owner[v.node] === v.index) this.owner[v.node] = -1;
+          v.node = v.segTo;
+          v.moving = false;
+        } else {
+          const f = v.segS / v.segLen;
+          v.pos.x = v.from.x + (to.x - v.from.x) * f;
+          v.pos.y = v.from.y + (to.y - v.from.y) * f;
+          v.pos.z = v.from.z + (to.z - v.from.z) * f;
+          continue;
+        }
+      }
+      if (v.route.length) {
+        const next = v.route[0] as number;
+        const holder = this.owner[next]!;
+        if (holder === -1 || holder === v.index) {
+          this.owner[next] = v.index;
+          v.route.shift();
+          const a = this.waypoints[v.node] as Vec3;
+          const b = this.waypoints[next] as Vec3;
+          v.from = { ...a };
+          v.segTo = next;
+          v.segS = 0;
+          v.segLen = Math.max(1e-6, Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z));
+          v.yaw = Math.atan2(b.z - a.z, b.x - a.x);
+          v.moving = true;
+          v.waitingSince = null;
+          sim.metrics.inc(`${this.id}.moves`);
+        } else {
+          if (v.waitingSince === null) {
+            v.waitingSince = sim.time;
+            sim.metrics.inc(`${this.id}.blockedWaits`);
+          }
+          this.nudge(next, v.node);
+          if (sim.time - v.waitingSince > this.patience) {
+            const goal = v.route.at(-1) as number;
+            const around = goal === next ? null : this.path(v.node, goal, next);
+            if (around) v.route = around;
+            v.waitingSince = sim.time;
+          }
+        }
+        continue;
+      }
+      this.arrive(v);
+    }
+  }
+
+  /** At the end of a route: pick up, set down, or rest. */
+  private arrive(v: VehicleInternal): void {
+    const sim = this.sim;
+    switch (v.state) {
+      case 'toPickup':
+        v.state = 'loading';
+        v.handleUntil = sim.time + this.handlingTime;
+        return;
+      case 'loading': {
+        if (sim.time + 1e-9 < v.handleUntil) return;
+        const p = v.pickup as FleetPickup;
+        const load = p.waiting.shift();
+        p.claimed--;
+        v.pickup = null;
+        if (!load) return this.park(v);
+        v.load = load;
+        load.holder = this;
+        load.log(sim.time, this.id, 'picked-up');
+        const node = sim.closestTo(this.dropoffList, load.dest) ?? this.dropoffList[0];
+        if (!node) throw new Error(`${this.id}: no drop-off`);
+        v.dropoff = node as FleetDropoff;
+        if (!this.go(v, v.dropoff.waypoint, 'toDropoff')) throw new Error(`${this.id}: no lane leads to drop-off "${node.id}"`);
+        return;
+      }
+      case 'toDropoff': {
+        const load = v.load as Load;
+        if (!(v.dropoff as FleetDropoff).output.canAccept(load)) return;
+        v.state = 'unloading';
+        v.handleUntil = sim.time + this.handlingTime;
+        return;
+      }
+      case 'unloading': {
+        const load = v.load as Load;
+        const out = (v.dropoff as FleetDropoff).output;
+        if (sim.time + 1e-9 < v.handleUntil || !out.canAccept(load)) return;
+        v.load = null;
+        v.dropoff = null;
+        load.log(sim.time, this.id, 'set-down');
+        out.accept(load);
+        this.park(v);
+        return;
+      }
+      case 'parking':
+        v.state = 'idle';
+        return;
+      default:
+        return;
+    }
+  }
+}
+
+/** Where vehicles collect loads. */
+export class FleetPickup implements FlowNode {
+  readonly waiting: Load[] = [];
+  /** Waiting loads already promised to a vehicle. */
+  claimed = 0;
+
+  constructor(
+    readonly fleet: Fleet,
+    readonly id: string,
+    readonly waypoint: number,
+    readonly capacity: number,
+  ) {}
+
+  outlets(): readonly FlowNode[] {
+    return this.fleet.dropoffs;
+  }
+
+  canAccept(_load: LoadSize): boolean {
+    return this.waiting.length < this.capacity;
+  }
+
+  accept(load: Load): void {
+    load.holder = this;
+    load.log(this.fleet.sim.time, this.id, 'enter');
+    this.waiting.push(load);
+  }
+
+  poseOf(load: Load, out: Pose): Pose {
+    const p = this.fleet.waypoints[this.waypoint] as Vec3;
+    const i = Math.max(0, this.waiting.indexOf(load));
+    return setPose(out, p.x - i * 0.8, p.y + 0.38, p.z);
+  }
+}
+
+/** Where vehicles set loads down; it passes them straight to its output. */
+export class FleetDropoff implements FlowNode {
+  constructor(
+    readonly fleet: Fleet,
+    readonly id: string,
+    readonly waypoint: number,
+    readonly output: FlowNode,
+  ) {}
+
+  outlets(): readonly FlowNode[] {
+    return [this.output];
+  }
+
+  canAccept(_load: LoadSize): boolean {
+    return false;
+  }
+
+  accept(_load: Load): void {
+    throw new Error(`${this.id}: drop-offs only pass loads on`);
+  }
+
+  poseOf(_load: Load, out: Pose): Pose {
+    const p = this.fleet.waypoints[this.waypoint] as Vec3;
+    return setPose(out, p.x, p.y, p.z);
+  }
+}

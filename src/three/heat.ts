@@ -1,6 +1,10 @@
 import { Color, DoubleSide, Group, Mesh, MeshBasicMaterial, RingGeometry } from 'three';
 import { Station } from '../core/equipment/station.js';
 import { StorageAisle } from '../core/equipment/storage.js';
+import { LoopSorter } from '../core/equipment/sorter.js';
+import { WorkstationPort } from '../core/equipment/workstation.js';
+import { Depalletizer, Palletizer } from '../core/equipment/palletizer.js';
+import { TruckDock } from '../core/equipment/dock.js';
 import { failures } from '../core/failures.js';
 import type { FlowNode } from '../core/load.js';
 import { type HeatKind, monitor } from '../core/monitor.js';
@@ -58,7 +62,18 @@ export class HeatLayer {
       if (node instanceof Track) this.addTrack(node);
       else if (node instanceof Station) this.addStation(node);
       else if (node instanceof StorageAisle) this.addAisle(node);
+      else if (node instanceof LoopSorter) this.patch(node.id, 'utilisation', new Mesh(sweep(node.path, rectProfile(1.4, -0.6, -0.56, 0)), this.mat()));
+      else if (node instanceof WorkstationPort && node.role === 'source') this.addRing(node.station.id, node.station.frame.origin, 1.6);
+      else if (node instanceof Palletizer || node instanceof Depalletizer) this.addRing(node.id, node.frame.origin, 1.5);
+      else if (node instanceof TruckDock) this.addRing(node.id, node.frame.origin, 1.9);
     }
+  }
+
+  private addRing(key: string, at: { x: number; z: number }, r: number): void {
+    const m = new Mesh(new RingGeometry(r - 0.35, r, 48), this.mat());
+    m.rotation.x = -Math.PI / 2;
+    m.position.set(at.x, 0.01, at.z);
+    this.patch(key, 'utilisation', m);
   }
 
   private patch(key: string, kind: HeatKind, mesh: Mesh, parent: Group = this.group): void {

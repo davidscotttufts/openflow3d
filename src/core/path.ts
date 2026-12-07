@@ -118,8 +118,10 @@ export class PathBuilder {
   /**
    * Turn along a circular arc of `radius` metres through `angleDeg` degrees.
    * Positive angles turn from +x toward +z; negative angles turn the other way.
+   * With `rise`, the arc climbs (or falls) that many metres on the way: a
+   * spiral conveyor is one arc of several turns, e.g. `arc(1.2, 3 * 360, 6)`.
    */
-  arc(radius: number, angleDeg: number): this {
+  arc(radius: number, angleDeg: number, rise = 0): this {
     if (radius <= 0) throw new Error('arc radius must be positive');
     const theta = angleDeg * DEG;
     const sign = Math.sign(theta) || 1;
@@ -132,7 +134,7 @@ export class PathBuilder {
     for (let i = 1; i <= steps; i++) {
       const phi = (theta * i) / steps;
       const a = h + phi;
-      this.cur = vec3(cx + sign * radius * Math.sin(a), p.y, cz - sign * radius * Math.cos(a));
+      this.cur = vec3(cx + sign * radius * Math.sin(a), p.y + (rise * i) / steps, cz - sign * radius * Math.cos(a));
       this.pts.push({ ...this.cur });
     }
     this.heading = h + theta;

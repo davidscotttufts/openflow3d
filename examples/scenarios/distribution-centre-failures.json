@@ -1,0 +1,505 @@
+{
+  "$schema": "../../schema/scenario-v1.json",
+  "version": 1,
+  "name": "Distribution centre, with failures",
+  "description": "Inbound trucks → depalletizer → tilt-tray sorter → palletizers → forklifts → outbound trucks.",
+  "seed": 11,
+  "duration": 14400,
+  "nodes": [
+    {
+      "type": "dock",
+      "id": "in-dock",
+      "position": [
+        0,
+        0,
+        -4
+      ],
+      "mode": "inbound",
+      "interval": 1800,
+      "capacity": 20,
+      "handlingTime": 45,
+      "output": "depal"
+    },
+    {
+      "type": "depalletizer",
+      "id": "depal",
+      "position": [
+        2.5,
+        0,
+        -4
+      ],
+      "cycleTime": 5,
+      "cases": 12,
+      "case": {
+        "kind": "case",
+        "length": 0.5,
+        "width": 0.4,
+        "height": 0.3,
+        "dest": [
+          "pal-1",
+          "pal-2",
+          "pal-3"
+        ]
+      },
+      "output": "in-belt"
+    },
+    {
+      "type": "track",
+      "id": "in-belt",
+      "path": {
+        "start": [
+          4,
+          0.8,
+          -4
+        ],
+        "segments": [
+          {
+            "straight": 21.4
+          }
+        ]
+      },
+      "speed": 1,
+      "style": "belt",
+      "exits": [
+        "induct"
+      ]
+    },
+    {
+      "type": "sorter",
+      "id": "sorter",
+      "path": {
+        "start": [
+          25,
+          0.8,
+          -4
+        ],
+        "heading": 0,
+        "segments": [
+          {
+            "straight": 35
+          },
+          {
+            "arc": [
+              5,
+              180
+            ]
+          },
+          {
+            "straight": 35
+          },
+          {
+            "arc": [
+              5,
+              180
+            ]
+          }
+        ]
+      },
+      "pitch": 1.2,
+      "speed": 2,
+      "style": "tilt-tray",
+      "maxLaps": 3,
+      "inducts": [
+        {
+          "id": "induct",
+          "at": 1,
+          "capacity": 2
+        }
+      ],
+      "chutes": [
+        {
+          "at": 56.70796326794897,
+          "to": "chute-1"
+        },
+        {
+          "at": 64.70796326794897,
+          "to": "chute-2"
+        },
+        {
+          "at": 72.70796326794897,
+          "to": "chute-3"
+        },
+        {
+          "at": 83.70796326794897,
+          "to": "chute-reject",
+          "reject": true
+        }
+      ]
+    },
+    {
+      "type": "track",
+      "id": "chute-1",
+      "path": {
+        "start": [
+          54,
+          0.8,
+          6.6
+        ],
+        "segments": [
+          {
+            "to": [
+              54,
+              0.5,
+              10
+            ]
+          }
+        ]
+      },
+      "speed": 0.8,
+      "exits": [
+        "pal-1"
+      ]
+    },
+    {
+      "type": "palletizer",
+      "id": "pal-1",
+      "position": [
+        54,
+        0,
+        11
+      ],
+      "perLayer": 4,
+      "layers": 3,
+      "cycleTime": 4,
+      "output": "pick-1",
+      "pallet": {
+        "dest": "out-1"
+      }
+    },
+    {
+      "type": "dock",
+      "id": "out-1",
+      "position": [
+        54,
+        0,
+        20
+      ],
+      "yaw": -90,
+      "mode": "outbound",
+      "interval": 2700,
+      "firstAt": 0,
+      "capacity": 26,
+      "maxDwell": 2400
+    },
+    {
+      "type": "track",
+      "id": "chute-2",
+      "path": {
+        "start": [
+          46,
+          0.8,
+          6.6
+        ],
+        "segments": [
+          {
+            "to": [
+              46,
+              0.5,
+              10
+            ]
+          }
+        ]
+      },
+      "speed": 0.8,
+      "exits": [
+        "pal-2"
+      ]
+    },
+    {
+      "type": "palletizer",
+      "id": "pal-2",
+      "position": [
+        46,
+        0,
+        11
+      ],
+      "perLayer": 4,
+      "layers": 3,
+      "cycleTime": 4,
+      "output": "pick-2",
+      "pallet": {
+        "dest": "out-2"
+      }
+    },
+    {
+      "type": "dock",
+      "id": "out-2",
+      "position": [
+        46,
+        0,
+        20
+      ],
+      "yaw": -90,
+      "mode": "outbound",
+      "interval": 2700,
+      "firstAt": 300,
+      "capacity": 26,
+      "maxDwell": 2400
+    },
+    {
+      "type": "track",
+      "id": "chute-3",
+      "path": {
+        "start": [
+          38,
+          0.8,
+          6.6
+        ],
+        "segments": [
+          {
+            "to": [
+              38,
+              0.5,
+              10
+            ]
+          }
+        ]
+      },
+      "speed": 0.8,
+      "exits": [
+        "pal-3"
+      ]
+    },
+    {
+      "type": "palletizer",
+      "id": "pal-3",
+      "position": [
+        38,
+        0,
+        11
+      ],
+      "perLayer": 4,
+      "layers": 3,
+      "cycleTime": 4,
+      "output": "pick-3",
+      "pallet": {
+        "dest": "out-3"
+      }
+    },
+    {
+      "type": "dock",
+      "id": "out-3",
+      "position": [
+        38,
+        0,
+        20
+      ],
+      "yaw": -90,
+      "mode": "outbound",
+      "interval": 2700,
+      "firstAt": 600,
+      "capacity": 26,
+      "maxDwell": 2400
+    },
+    {
+      "type": "track",
+      "id": "chute-reject",
+      "path": {
+        "start": [
+          27,
+          0.8,
+          6.6
+        ],
+        "segments": [
+          {
+            "to": [
+              27,
+              0.5,
+              9
+            ]
+          }
+        ]
+      },
+      "exits": [
+        "reject"
+      ]
+    },
+    {
+      "type": "sink",
+      "id": "reject"
+    },
+    {
+      "type": "fleet",
+      "id": "forklifts",
+      "kind": "forklift",
+      "vehicles": 2,
+      "speed": 2,
+      "handlingTime": 8,
+      "waypoints": {
+        "a0": [
+          32,
+          0,
+          13.5
+        ],
+        "b0": [
+          32,
+          0,
+          18
+        ],
+        "a1": [
+          38,
+          0,
+          13.5
+        ],
+        "b1": [
+          38,
+          0,
+          18
+        ],
+        "a2": [
+          46,
+          0,
+          13.5
+        ],
+        "b2": [
+          46,
+          0,
+          18
+        ],
+        "a3": [
+          54,
+          0,
+          13.5
+        ],
+        "b3": [
+          54,
+          0,
+          18
+        ]
+      },
+      "lanes": [
+        [
+          "a0",
+          "b0"
+        ],
+        [
+          "a1",
+          "b1"
+        ],
+        [
+          "a0",
+          "a1"
+        ],
+        [
+          "b0",
+          "b1"
+        ],
+        [
+          "a2",
+          "b2"
+        ],
+        [
+          "a1",
+          "a2"
+        ],
+        [
+          "b1",
+          "b2"
+        ],
+        [
+          "a3",
+          "b3"
+        ],
+        [
+          "a2",
+          "a3"
+        ],
+        [
+          "b2",
+          "b3"
+        ]
+      ],
+      "homes": [
+        "a0",
+        "b0"
+      ],
+      "pickups": [
+        {
+          "id": "pick-1",
+          "at": "a3",
+          "capacity": 2
+        },
+        {
+          "id": "pick-2",
+          "at": "a2",
+          "capacity": 2
+        },
+        {
+          "id": "pick-3",
+          "at": "a1",
+          "capacity": 2
+        }
+      ],
+      "dropoffs": [
+        {
+          "id": "drop-1",
+          "at": "b3",
+          "output": "out-1"
+        },
+        {
+          "id": "drop-2",
+          "at": "b2",
+          "output": "out-2"
+        },
+        {
+          "id": "drop-3",
+          "at": "b1",
+          "output": "out-3"
+        }
+      ]
+    }
+  ],
+  "failures": [
+    {
+      "target": "sorter/chute/1",
+      "at": 1800,
+      "duration": 900
+    },
+    {
+      "target": "forklifts/vehicle/0",
+      "mtbf": {
+        "exp": 3600
+      },
+      "mttr": {
+        "uniform": [
+          300,
+          600
+        ]
+      }
+    }
+  ],
+  "kpis": [
+    {
+      "name": "Cases sorted / h",
+      "rate": "sorter.sorted"
+    },
+    {
+      "name": "Recirculations",
+      "count": "sorter.recirculated"
+    },
+    {
+      "name": "Sorter loaded",
+      "utilisation": "sorter"
+    },
+    {
+      "name": "Pallets built",
+      "count": "pal-1.pallets"
+    },
+    {
+      "name": "Inbound trucks unloaded",
+      "count": "in-dock.trucks"
+    },
+    {
+      "name": "Outbound trucks shipped",
+      "count": "out-1.trucks"
+    },
+    {
+      "name": "Forklifts busy",
+      "utilisation": "forklifts"
+    },
+    {
+      "name": "Depalletizer busy",
+      "utilisation": "depal"
+    }
+  ]
+}

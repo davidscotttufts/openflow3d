@@ -27,6 +27,8 @@ export interface TrackOptions {
   width?: number;
   /** Optional custom routing for this track's exits. */
   router?: Router;
+  /** How it looks: rollers or a belt. Default "roller". */
+  style?: 'roller' | 'belt';
 }
 
 const EPS = 1e-9;
@@ -45,6 +47,8 @@ export class Track implements FlowNode {
   router: Router | undefined;
   /** Conveyor width in metres, for display. */
   width: number;
+  /** How it looks. */
+  readonly style: 'roller' | 'belt';
   /** Loads on the track, front (furthest along) first. */
   readonly loads: Load[] = [];
   /** Downstream nodes, in priority order. The first exit is the default route. */
@@ -66,6 +70,7 @@ export class Track implements FlowNode {
     this.spacing = opts.spacing ?? 0.05;
     this.policy = opts.policy ?? 'wait';
     this.width = opts.width ?? 0.56;
+    this.style = opts.style ?? 'roller';
     this.router = opts.router;
     sim.add(this);
   }

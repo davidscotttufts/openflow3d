@@ -1,6 +1,6 @@
 import { EventQueue, type ScheduledEvent } from './events.js';
 import type { HistoryEntry } from './load.js';
-import { Load, type FlowNode, type LoadInit } from './load.js';
+import { Load, type BusySource, type FlowNode, type LoadInit } from './load.js';
 import { type Pose, pose } from './math.js';
 import { Metrics } from './metrics.js';
 import { Rng } from './rng.js';
@@ -54,6 +54,7 @@ export class Simulation {
   private readonly events = new EventQueue();
   private readonly nodeMap = new Map<string, FlowNode>();
   private readonly trackList: Track[] = [];
+  private readonly busyList: BusySource[] = [];
   private readonly steppers: Stepper[] = [];
   private readonly loadMap = new Map<number, Load>();
   private nextLoadId = 1;
@@ -104,6 +105,7 @@ export class Simulation {
     }
     if (isFlowNode(item)) this.registerNode(item);
     if (isStepper(item)) this.steppers.push(item);
+    if (typeof (item as Partial<BusySource>).busyTimes === 'function') this.busyList.push(item as BusySource);
     return item;
   }
 
@@ -130,6 +132,11 @@ export class Simulation {
 
   get tracks(): readonly Track[] {
     return this.trackList;
+  }
+
+  /** Equipment that reports busy time per part (see BusySource). */
+  get busySources(): readonly BusySource[] {
+    return this.busyList;
   }
 
   // ---------------------------------------------------------------- loads
@@ -246,15 +253,17 @@ export class Simulation {
     const dest = this.nodeMap.get(destId);
     if (dest) {
       // Reverse adjacency: which tracks lead into each node.
-      const into = new Map<FlowNode, Track[]>();
-      for (const t of this.trackList) {
-        for (const e of t.exits) {
+      const into = new Map<FlowNode, FlowNode[]>();
+      for (const n of this.nodeMap.values()) {
+        const outs = n instanceof Track ? n.exits : n.outlets?.();
+        if (!outs) continue;
+        for (const e of outs) {
           let list = into.get(e);
           if (!list) {
             list = [];
             into.set(e, list);
           }
-          list.push(t);
+          list.push(n);
         }
       }
       dist.set(dest, 0);
@@ -273,6 +282,27 @@ export class Simulation {
     }
     this.routeCache.set(destId, dist);
     return dist;
+  }
+
+  /**
+   * Of `candidates`, the one that is up and fewest hops from `dest`
+   * (ties: the earlier candidate). Null if none reaches it. Without a
+   * destination, the first candidate that is up.
+   */
+  closestTo(candidates: readonly FlowNode[], dest: string | null): FlowNode | null {
+    if (!dest) return candidates.find((c) => !c.down) ?? null;
+    const dist = this.distancesTo(dest);
+    let best: FlowNode | null = null;
+    let bestD = Infinity;
+    for (const c of candidates) {
+      if (c.down) continue;
+      const d = dist.get(c);
+      if (d !== undefined && d < bestD) {
+        best = c;
+        bestD = d;
+      }
+    }
+    return best;
   }
 
   /** Choose the exit a load should take from the end of `track`; null means wait. */

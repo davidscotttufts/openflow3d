@@ -1,0 +1,130 @@
+# Equipment
+
+Each type of equipment is a class in `openflow3d` (core) and a node `type` in scenario files. All of them are deterministic: the same seed gives the same run.
+
+| Scenario `type` | Class | What it does |
+|---|---|---|
+| `track` | `Track` | Conveyor: accumulation, merges, diverts, routing by destination |
+| `station` | `Station` | Processes one load at a time (or `capacity`) |
+| `aisle` | `StorageAisle` | Shuttle storage with lifts and double-deep slots |
+| `sorter` | `LoopSorter` | Tilt-tray or cross-belt loop sorter |
+| `workstation` | `Workstation` | Goods-to-person pick station with paired ports |
+| `fleet` | `Fleet` | AMRs, AGVs or forklifts on a waypoint graph |
+| `palletizer` / `depalletizer` | `Palletizer` / `Depalletizer` | Build pallets from cases, or break them into cases |
+| `dock` | `TruckDock` | Inbound or outbound truck door |
+| `source` / `sink` | `Source` / `Sink` | Where loads enter and leave |
+
+Some equipment exposes **sub-nodes** that conveyors lead into:
+- sorter inducts;
+- workstation ports `<id>.source` and `<id>.order`;
+- fleet pickups.
+
+Give their ids wherever a node id is expected.
+
+## Conveyors
+
+```json
+{ "type": "track", "id": "spiral", "style": "belt",
+  "path": { "start": [0, 0.8, 0], "segments": [{ "arc": [1.5, 1080, 6] }, { "climb": [4, -0.5] }] },
+  "exits": ["next"] }
+```
+
+- `style`: `roller` (the default) or `belt`.
+- An `arc` takes an optional third number, a rise: a spiral is one arc of several turns.
+- `climb` makes inclines and declines.
+
+## Loop sorter
+
+```json
+{ "type": "sorter", "id": "sorter", "style": "tilt-tray", "speed": 2, "pitch": 1.2, "maxLaps": 3,
+  "path": { "start": [25, 0.8, -4], "segments": [{ "straight": 35 }, { "arc": [5, 180] }, { "straight": 35 }, { "arc": [5, 180] }] },
+  "inducts": [{ "id": "induct", "at": 1, "capacity": 2 }],
+  "chutes": [{ "at": 46, "to": "chute-1" }, { "at": 86, "to": "chute-reject", "reject": true }] }
+```
+
+How it works:
+- Carriers are evenly spaced round the loop.
+- A load waits at its induct until an empty carrier passes.
+- At induction it is given the chute fewest hops from its destination.
+- If that chute is full as the load passes, it goes round again (`<id>.recirculated`).
+- After `maxLaps` laps, or if no chute reaches its destination, it goes to the reject chute.
+
+Failures:
+- `"<sorter>/chute/<i>"` fails one chute.
+- The sorter's own id stops the loop.
+
+Utilisation is the share of carriers that are loaded.
+
+## Workstation
+
+```json
+{ "type": "workstation", "id": "ws1", "position": [10, 0.9, 4], "orderPorts": 2, "pickTime": { "triangular": [3, 4, 7] },
+  "sourceOutput": "tote-return", "orderOutput": "orders-out", "operator": "human" }
+```
+
+- **Ports:** source loads (product totes) arrive at `ws1.source`, order loads at `ws1.order`.
+- **Picking:** the operator picks from the source into each order that needs it. Each order's `data.need` is a map of SKU to units; the source's SKU is `data.sku`.
+- **Leaving:**
+  - A source leaves when no order at the station needs it.
+  - An order leaves when its `need` is empty.
+- **Without data:** each pair gets one pick.
+- **In code:** the matching rules can be replaced with the `picks` and `orderDone` options.
+- **Robot arm:** `operator: "robot"` draws a robot arm, and the arm swings while picking.
+
+## Fleet (AMRs, AGVs, forklifts)
+
+```json
+{ "type": "fleet", "id": "amr", "kind": "amr", "vehicles": 4, "speed": 1.5, "handlingTime": 4,
+  "waypoints": { "a": [0, 0, 0], "b": [5, 0, 0], "c": [5, 0, 5] },
+  "lanes": [["a", "b"], ["b", "c", "one-way"]],
+  "homes": ["a"],
+  "pickups": [{ "id": "in", "at": "a", "capacity": 4 }],
+  "dropoffs": [{ "id": "out", "at": "c", "output": "sink" }] }
+```
+
+- **Tasks:** a load waiting at a pickup is assigned to the nearest idle vehicle. The vehicle carries it to the drop-off whose output is fewest hops from the load's destination.
+- **Paths:** the shortest path over the lanes.
+- **Traffic:** a vehicle reserves the next waypoint before driving to it, so two vehicles never share a waypoint.
+  - A vehicle blocked for `patience` seconds looks for a route around.
+  - An idle vehicle in the way moves aside.
+- **Simplifications:** speed is constant, and turns take no time.
+- **Failures:** `"<fleet>/vehicle/<i>"` stops one vehicle where it is.
+- **Utilisation:** per vehicle under `"<fleet>/vehicle/<i>"`; the fleet's id gives the average.
+
+## Palletizer and depalletizer
+
+```json
+{ "type": "palletizer", "id": "pal-1", "position": [30, 0, 11], "perLayer": 4, "layers": 3, "cycleTime": 4,
+  "output": "pick-1", "pallet": { "dest": "out-1" } }
+{ "type": "depalletizer", "id": "depal", "position": [2.5, 0, -4], "cycleTime": 5, "cases": 12,
+  "case": { "kind": "case", "dest": ["pal-1", "pal-2", "pal-3"] }, "output": "in-belt" }
+```
+
+- **Palletizer:** builds a pallet from `perLayer × layers` cases, then sends it on as one load. The pallet's `data.cases` lists the case ids.
+- **Depalletizer:** sends a pallet's cases on one by one. Then the empty pallet leaves through `palletOutput`, or is removed.
+- **Random destinations:** a `dest` given as a list draws one entry at random for each load.
+
+## Truck dock
+
+```json
+{ "type": "dock", "id": "in-dock", "position": [0, 0, -4], "mode": "inbound", "interval": 1800, "capacity": 20, "handlingTime": 45, "output": "depal" }
+{ "type": "dock", "id": "out-1", "position": [30, 0, 20], "yaw": -90, "mode": "outbound", "interval": 2700, "capacity": 26, "maxDwell": 2400 }
+```
+
+- **Arrivals:** trucks arrive every `interval` seconds. If the door is busy, they wait in the yard.
+- **Inbound:** a truck is unloaded one load every `handlingTime` seconds.
+- **Outbound:** a truck takes loads until it is full, or until `maxDwell` seconds have passed.
+- **Positioning:** trucks back up to the door along the dock's −x direction, so use `yaw` to point them out of the building.
+- **Statistics:** `<id>.trucks`, `<id>.loads`, `<id>.fill` and `<id>.dwell`.
+
+## Writing your own
+
+A custom component is a class that implements `FlowNode` (`canAccept`, `accept`, `poseOf`) and, if it moves over time, `step()`. Register it with `sim.add(...)`. Three optional hooks connect it to the rest of the library:
+
+| Hook | Used by |
+|---|---|
+| `outlets()`: the nodes it passes loads to | routing by destination (`sim.closestTo`) |
+| `busyTimes(now)`: `[key, busy seconds]` per part | utilisation heat and `utilisation` KPIs |
+| `checkPart` / `setPartDown`: named parts that fail on their own | `failures(sim)` and scenario `failures` |
+
+To draw it, add an `EquipmentRenderer` through the view's `renderers` option.

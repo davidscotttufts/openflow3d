@@ -43,6 +43,25 @@ export interface FlowNode {
   poseOf(load: Load, out: Pose): Pose;
   /** True while the node is failed; routing avoids it. */
   down?: boolean;
+  /**
+   * Nodes this one can pass loads to, for routing by destination. Tracks use
+   * their exits; equipment with several outlets (sorter chutes, vehicle
+   * drop-offs) lists them here.
+   */
+  outlets?(): readonly FlowNode[];
+}
+
+/** Something with busy time to report per part (for utilisation heat and KPIs). */
+export interface BusySource {
+  /** [key, cumulative busy seconds] for each part, e.g. ["sorter", 812.5]. */
+  busyTimes(now: number): Iterable<[string, number]>;
+}
+
+/** Equipment with parts that can fail on their own ("<id>/<part>/<index>"). */
+export interface FailableParts {
+  /** Null if `<part>/<index>` exists, else a message. */
+  checkPart(part: string, index: number): string | null;
+  setPartDown(part: string, index: number, down: boolean): void;
 }
 
 export class Load {

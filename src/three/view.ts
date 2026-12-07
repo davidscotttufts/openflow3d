@@ -170,7 +170,13 @@ export class FlowView {
     this.renderers = [...(opts.renderers ?? []), ...defaultRenderers];
     this.models = opts.models ?? null;
     this.buildEquipment();
-    this.bounds.setFromObject(this.equipment);
+    // Only what is shown counts (a truck away from its dock door is hidden).
+    this.bounds.makeEmpty();
+    const part = new Box3();
+    this.equipment.updateMatrixWorld(true);
+    this.equipment.traverseVisible((o) => {
+      if ((o as Mesh).isMesh && !o.children.length) this.bounds.union(part.setFromObject(o));
+    });
     if (this.bounds.isEmpty()) this.bounds.set(new Vector3(-5, 0, -5), new Vector3(5, 2, 5));
 
     // Floor sized to the layout

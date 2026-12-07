@@ -3,7 +3,7 @@ import type { Dist } from '../core/dist.js';
 /** A point [x, y, z] in metres (y is up). */
 export type Point = [number, number, number];
 
-export type Segment = { straight: number } | { arc: [radius: number, degrees: number] } | { climb: [length: number, rise: number] } | { to: Point };
+export type Segment = { straight: number } | { arc: [radius: number, degrees: number] | [radius: number, degrees: number, rise: number] } | { climb: [length: number, rise: number] } | { to: Point };
 
 export interface PathSpec {
   start: Point;
@@ -17,7 +17,8 @@ export interface LoadSpec {
   length?: number;
   width?: number;
   height?: number;
-  dest?: string;
+  /** Destination node id; a list draws one at random for each load. */
+  dest?: string | string[];
   /** "#rrggbb" or 0xRRGGBB. */
   color?: string | number;
   data?: Record<string, unknown>;
@@ -33,6 +34,8 @@ export interface TrackSpec {
   policy?: 'wait' | 'recirculate';
   /** Downstream node ids, in priority order. */
   exits?: string[];
+  /** How it looks. Default "roller". */
+  style?: 'roller' | 'belt';
 }
 
 export interface StationSpec {
@@ -91,7 +94,103 @@ export interface SinkSpec {
   position?: Point;
 }
 
-export type NodeSpec = TrackSpec | StationSpec | AisleSpec | SourceSpec | SinkSpec;
+/** A closed-loop tilt-tray or cross-belt sorter. Its inducts are nodes that tracks lead into. */
+export interface SorterSpec {
+  type: 'sorter';
+  id: string;
+  /** The loop; its end should meet its start. */
+  path: PathSpec;
+  carriers?: number;
+  pitch?: number;
+  speed?: number;
+  style?: 'tilt-tray' | 'cross-belt';
+  maxLaps?: number;
+  /** Induct points, each a node id, at a distance along the loop (m). */
+  inducts: { id: string; at: number; capacity?: number }[];
+  /** Discharge chutes: distance along the loop and the node they lead to. */
+  chutes: { at: number; to: string; reject?: boolean }[];
+}
+/** A goods-to-person workstation. Tracks lead into "<id>.source" and "<id>.order". */
+export interface WorkstationSpec {
+  type: 'workstation';
+  id: string;
+  position: Point;
+  yaw?: number;
+  orderPorts?: number;
+  sourcePorts?: number;
+  /** Seconds per unit picked. */
+  pickTime?: Dist;
+  sourceOutput?: string;
+  orderOutput?: string;
+  operator?: 'human' | 'robot';
+}
+/** Mobile robots on a waypoint graph. Its pickups are nodes that tracks lead into. */
+export interface FleetSpec {
+  type: 'fleet';
+  id: string;
+  kind?: 'amr' | 'agv' | 'forklift';
+  vehicles: number;
+  speed?: number;
+  handlingTime?: number;
+  patience?: number;
+  waypoints: Record<string, Point>;
+  /** [from, to] usable both ways, or [from, to, "one-way"]. */
+  lanes: ([string, string] | [string, string, 'one-way'])[];
+  homes?: string[];
+  pickups: { id: string; at: string; capacity?: number }[];
+  dropoffs: { id: string; at: string; output: string }[];
+}
+export interface PalletizerSpec {
+  type: 'palletizer';
+  id: string;
+  position: Point;
+  yaw?: number;
+  perLayer?: number;
+  layers?: number;
+  cycleTime?: number;
+  output?: string;
+  pallet?: LoadSpec;
+}
+export interface DepalletizerSpec {
+  type: 'depalletizer';
+  id: string;
+  position: Point;
+  yaw?: number;
+  cycleTime?: number;
+  cases?: number;
+  case?: LoadSpec;
+  output?: string;
+  palletOutput?: string;
+}
+/** A truck dock door: inbound trucks are unloaded, outbound trucks are loaded. */
+export interface DockSpec {
+  type: 'dock';
+  id: string;
+  position: Point;
+  yaw?: number;
+  mode: 'inbound' | 'outbound';
+  /** Seconds between truck arrivals. */
+  interval: Dist;
+  firstAt?: number;
+  capacity?: number;
+  handlingTime?: number;
+  load?: LoadSpec;
+  output?: string;
+  maxDwell?: number;
+  maneuverTime?: number;
+}
+export type NodeSpec =
+  | TrackSpec
+  | StationSpec
+  | AisleSpec
+  | SourceSpec
+  | SinkSpec
+  | SorterSpec
+  | WorkstationSpec
+  | FleetSpec
+  | PalletizerSpec
+  | DepalletizerSpec
+  | DockSpec;
 
 export interface OrdersSpec {
   type: 'orders';
@@ -107,7 +206,7 @@ export interface OrdersSpec {
 export type DemandSpec = OrdersSpec;
 
 export interface FailureSpec {
-  /** "<node>", "<aisle>/shuttle/<level>" or "<aisle>/lift/<i>". */
+  /** "<node>", "<aisle>/shuttle/<level>", "<aisle>/lift/<i>", "<sorter>/chute/<i>" or "<fleet>/vehicle/<i>". */
   target: string;
   /** A planned failure: start time (s) and, optionally, how long it lasts. */
   at?: number;
@@ -126,7 +225,7 @@ export interface KpiSpec {
   rate?: string;
   /** The mean of a statistic (e.g. "orders.cycleTime"). */
   mean?: string;
-  /** Busy share of a station, "<aisle>/shuttle/<level>" or "<aisle>/lift/<i>". */
+  /** Busy share of a station, workstation, sorter, palletizer, dock, fleet ("<fleet>/vehicle/<i>" for one), "<aisle>/shuttle/<level>" or "<aisle>/lift/<i>". */
   utilisation?: string;
 }
 

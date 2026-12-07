@@ -5,9 +5,14 @@ import { Sink } from '../core/equipment/sink.js';
 import { Source } from '../core/equipment/source.js';
 import { Station } from '../core/equipment/station.js';
 import { StorageAisle } from '../core/equipment/storage.js';
+import { LoopSorter } from '../core/equipment/sorter.js';
+import { Workstation } from '../core/equipment/workstation.js';
+import { Fleet } from '../core/equipment/fleet.js';
+import { Depalletizer, Palletizer } from '../core/equipment/palletizer.js';
+import { TruckDock } from '../core/equipment/dock.js';
 import type { KpiDef } from '../core/export.js';
 import { failures } from '../core/failures.js';
-import type { FlowNode, LoadInit } from '../core/load.js';
+import type { BusySource, FlowNode, LoadInit } from '../core/load.js';
 import { Path } from '../core/path.js';
 import { Simulation, type SimulationOptions } from '../core/simulation.js';
 import { Timeline, type TimelineOptions } from '../core/timeline.js';
@@ -23,6 +28,8 @@ export interface BuiltScenario {
   stations: Station[];
   aisles: StorageAisle[];
   releases: PickRelease[];
+  /** Sorters, workstations, fleets, palletizers and docks. */
+  equipment: (LoopSorter | Workstation | Fleet | Palletizer | Depalletizer | TruckDock)[];
   orders: OrderStream[];
   /** The scenario's KPIs, ready to evaluate or record. */
   kpis: KpiDef[];
@@ -32,30 +39,34 @@ export function buildPath(p: PathSpec): Path {
   const b = Path.from(vec3(...p.start), p.heading ?? 0);
   for (const seg of p.segments) {
     if ('straight' in seg) b.straight(seg.straight);
-    else if ('arc' in seg) b.arc(seg.arc[0], seg.arc[1]);
+    else if ('arc' in seg) b.arc(seg.arc[0], seg.arc[1], seg.arc[2] ?? 0);
     else if ('climb' in seg) b.climb(seg.climb[0], seg.climb[1]);
     else b.to(vec3(...seg.to));
   }
   return b.build();
 }
 
-function loadInit(l: LoadSpec | undefined): LoadInit {
+function loadInit(l: LoadSpec | undefined, sim?: Simulation): LoadInit {
   if (!l) return {};
   const color = typeof l.color === 'string' ? Number.parseInt(l.color.slice(1), 16) : l.color;
-  return { kind: l.kind, length: l.length, width: l.width, height: l.height, dest: l.dest, color, data: l.data ? { ...l.data } : undefined };
+  const dest = Array.isArray(l.dest) ? (sim ? sim.rng.pick(l.dest) : l.dest[0]) : l.dest;
+  return { kind: l.kind, length: l.length, width: l.width, height: l.height, dest, color, data: l.data ? structuredClone(l.data) : undefined };
 }
 
 /** Build a validated scenario into a simulation. Throws a ScenarioError if it is invalid. */
 export function buildScenario(sim: Simulation, input: unknown): BuiltScenario {
   const spec = assertScenario(input);
   const nodes = new Map<string, FlowNode>();
-  const out: BuiltScenario = { spec, nodes, tracks: [], stations: [], aisles: [], releases: [], orders: [], kpis: [] };
+  const out: BuiltScenario = { spec, nodes, tracks: [], stations: [], aisles: [], releases: [], equipment: [], orders: [], kpis: [] };
+  const later: (() => void)[] = [];
+  const node = (id: string) => nodes.get(id) as FlowNode;
+  const pos = (n: { position: [number, number, number]; yaw?: number }) => ({ position: vec3(...n.position), yaw: (n.yaw ?? 0) * DEG });
 
   // Pass 1: create every node.
   for (const n of spec.nodes) {
     switch (n.type) {
       case 'track': {
-        const t = sim.track({ id: n.id, path: buildPath(n.path), speed: n.speed, spacing: n.spacing, width: n.width, policy: n.policy });
+        const t = sim.track({ id: n.id, path: buildPath(n.path), speed: n.speed, spacing: n.spacing, width: n.width, policy: n.policy, style: n.style });
         nodes.set(n.id, t);
         out.tracks.push(t);
         break;
@@ -98,10 +109,92 @@ export function buildScenario(sim: Simulation, input: unknown): BuiltScenario {
         break;
       case 'source':
         break; // after outputs exist
+      case 'sorter': {
+        const so = new LoopSorter(sim, { id: n.id, path: buildPath(n.path), carriers: n.carriers, pitch: n.pitch, speed: n.speed, style: n.style, maxLaps: n.maxLaps });
+        nodes.set(n.id, so);
+        for (const i of n.inducts) nodes.set(i.id, so.addInduct(i));
+        later.push(() => {
+          for (const c of n.chutes) so.addChute({ at: c.at, node: node(c.to), reject: c.reject });
+        });
+        out.equipment.push(so);
+        break;
+      }
+      case 'workstation': {
+        const pt = n.pickTime;
+        const ws = new Workstation(sim, {
+          id: n.id,
+          ...pos(n),
+          orderPorts: n.orderPorts,
+          sourcePorts: n.sourcePorts,
+          pickTime: pt === undefined ? undefined : () => sample(pt, sim.rng),
+          operator: n.operator,
+        });
+        nodes.set(ws.sourcePort.id, ws.sourcePort);
+        nodes.set(ws.orderPort.id, ws.orderPort);
+        later.push(() => {
+          if (n.sourceOutput) ws.sourceOutput = node(n.sourceOutput);
+          if (n.orderOutput) ws.orderOutput = node(n.orderOutput);
+        });
+        out.equipment.push(ws);
+        break;
+      }
+      case 'fleet': {
+        const waypoints = Object.fromEntries(Object.entries(n.waypoints).map(([k, v]) => [k, vec3(...v)]));
+        const f = new Fleet(sim, { id: n.id, kind: n.kind, vehicles: n.vehicles, speed: n.speed, handlingTime: n.handlingTime, patience: n.patience, waypoints, lanes: n.lanes, homes: n.homes });
+        nodes.set(n.id, f);
+        for (const pk of n.pickups) nodes.set(pk.id, f.addPickup(pk));
+        later.push(() => {
+          for (const d of n.dropoffs) nodes.set(d.id, f.addDropoff({ id: d.id, at: d.at, output: node(d.output) }));
+        });
+        out.equipment.push(f);
+        break;
+      }
+      case 'palletizer': {
+        const pz = new Palletizer(sim, { id: n.id, ...pos(n), perLayer: n.perLayer, layers: n.layers, cycleTime: n.cycleTime, pallet: n.pallet ? loadInit(n.pallet) : undefined });
+        nodes.set(n.id, pz);
+        later.push(() => {
+          if (n.output) pz.output = node(n.output);
+        });
+        out.equipment.push(pz);
+        break;
+      }
+      case 'depalletizer': {
+        const cs = n.case;
+        const dz = new Depalletizer(sim, { id: n.id, ...pos(n), cycleTime: n.cycleTime, cases: n.cases, make: cs ? () => loadInit(cs, sim) : undefined });
+        nodes.set(n.id, dz);
+        later.push(() => {
+          if (n.output) dz.output = node(n.output);
+          if (n.palletOutput) dz.palletOutput = node(n.palletOutput);
+        });
+        out.equipment.push(dz);
+        break;
+      }
+      case 'dock': {
+        const iv = n.interval;
+        const dk = new TruckDock(sim, {
+          id: n.id,
+          ...pos(n),
+          mode: n.mode,
+          interval: iv,
+          firstAt: n.firstAt,
+          capacity: n.capacity,
+          handlingTime: n.handlingTime,
+          make: n.load ? () => loadInit(n.load, sim) : undefined,
+          maxDwell: n.maxDwell,
+          maneuverTime: n.maneuverTime,
+        });
+        nodes.set(n.id, dk);
+        later.push(() => {
+          if (n.output) dk.output = node(n.output);
+        });
+        out.equipment.push(dk);
+        break;
+      }
     }
   }
 
   // Pass 2: connections, sources, stock.
+  for (const f of later) f();
   for (const n of spec.nodes) {
     if (n.type === 'track' && n.exits) (nodes.get(n.id) as Track).connect(...n.exits.map((e) => nodes.get(e)!));
     if (n.type === 'station' && n.output) (nodes.get(n.id) as Station).output = nodes.get(n.output);
@@ -124,7 +217,7 @@ export function buildScenario(sim: Simulation, input: unknown): BuiltScenario {
         output: nodes.get(n.output)!,
         limit: n.limit,
         interval: profile ? (s) => profile.next(s.time, s.rng) - s.time : (s) => sample(interval!, s.rng),
-        make: () => loadInit(n.load),
+        make: () => loadInit(n.load, sim),
       });
       nodes.set(n.id, src as unknown as FlowNode);
     }
@@ -171,6 +264,19 @@ export function kpiDef(k: KpiSpec, nodes: Map<string, FlowNode>): KpiDef {
     value: (s) => {
       const n = nodes.get(id!) ?? s.node(id!);
       if (n instanceof Station) return n.utilisation();
+      const busy = n as Partial<BusySource> | undefined;
+      if (busy?.busyTimes && s.time > 0) {
+        // One part ("<fleet>/vehicle/<i>") or, for the whole node, the mean over its parts.
+        let total = 0;
+        let count = 0;
+        for (const [key, t] of busy.busyTimes(s.time)) {
+          if (part === undefined || key === k.utilisation) {
+            total += t;
+            count++;
+          }
+        }
+        return count ? total / count / s.time : 0;
+      }
       if (n instanceof StorageAisle) {
         if (part === 'shuttle') return n.shuttleUtilisation(Number(idx));
         if (part === 'lift') return n.liftUtilisation(Number(idx));

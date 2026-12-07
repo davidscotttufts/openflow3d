@@ -1,0 +1,272 @@
+import type { BusySource, FlowNode, Load, LoadInit, LoadSize } from '../load.js';
+import { type Frame, type Pose, type Vec3, toWorld } from '../math.js';
+import { BusyTracker } from '../metrics.js';
+import type { Simulation } from '../simulation.js';
+
+export interface PalletizerOptions {
+  id: string;
+  position: Vec3;
+  /** Heading in radians. Default 0. */
+  yaw?: number;
+  /** Cases per layer. Default 4. */
+  perLayer?: number;
+  /** Layers per pallet. Default 3. */
+  layers?: number;
+  /** Seconds to place one case. Default 6. */
+  cycleTime?: number;
+  /** Where finished pallets go. Without one, they are removed. */
+  output?: FlowNode;
+  /** The pallet load to create. Default: kind "pallet", 1.2 × 0.8 m, height of the stack. */
+  pallet?: LoadInit;
+}
+
+/**
+ * Stacks incoming cases onto a pallet, `perLayer` × `layers` of them; then
+ * sends the pallet on as one load (its `data.cases` lists the case ids and
+ * its destination is the first case's). The cases leave the simulation.
+ * Counters: `<id>.cases`, `<id>.pallets`.
+ */
+export class Palletizer implements FlowNode, BusySource {
+  readonly id: string;
+  readonly frame: Frame;
+  readonly perLayer: number;
+  readonly layers: number;
+  readonly busy: BusyTracker;
+  down = false;
+  /** Cases on the pallet being built, bottom layer first. */
+  readonly stack: Load[] = [];
+  private placing = false;
+  private finished: Load | null = null;
+
+  constructor(
+    readonly sim: Simulation,
+    private readonly opts: PalletizerOptions,
+  ) {
+    this.id = opts.id;
+    this.frame = { origin: { ...opts.position }, yaw: opts.yaw ?? 0 };
+    this.perLayer = Math.max(1, opts.perLayer ?? 4);
+    this.layers = Math.max(1, opts.layers ?? 3);
+    this.busy = new BusyTracker(sim.time);
+    sim.add(this);
+  }
+
+  get output(): FlowNode | undefined {
+    return this.opts.output;
+  }
+
+  set output(n: FlowNode | undefined) {
+    this.opts.output = n;
+    this.sim.invalidateRoutes();
+  }
+
+  outlets(): readonly FlowNode[] {
+    return this.opts.output ? [this.opts.output] : [];
+  }
+
+  get size(): number {
+    return this.perLayer * this.layers;
+  }
+
+  canAccept(_load: LoadSize): boolean {
+    return !this.down && !this.placing && !this.finished && this.stack.length < this.size;
+  }
+
+  accept(load: Load): void {
+    const sim = this.sim;
+    load.holder = this;
+    load.log(sim.time, this.id, 'enter');
+    this.stack.push(load);
+    this.placing = true;
+    this.busy.set(sim.time, true);
+    sim.schedule(this.opts.cycleTime ?? 6, () => {
+      this.placing = false;
+      this.busy.set(sim.time, false);
+      sim.metrics.inc(`${this.id}.cases`);
+      if (this.stack.length >= this.size) this.close();
+    });
+  }
+
+  private close(): void {
+    const sim = this.sim;
+    const cases = this.stack.splice(0);
+    const top = cases.reduce((h, c) => Math.max(h, c.height), 0) * this.layers;
+    const init: LoadInit = { kind: 'pallet', length: 1.2, width: 0.8, height: 0.15 + top, dest: cases[0]?.dest ?? null, ...this.opts.pallet };
+    init.data = { ...(this.opts.pallet?.data ?? {}), cases: cases.map((c) => c.id) };
+    for (const c of cases) {
+      c.log(sim.time, this.id, 'palletized');
+      sim.removeLoad(c);
+    }
+    const pallet = sim.createLoad(init, this.id);
+    pallet.holder = this;
+    this.finished = pallet;
+    sim.metrics.inc(`${this.id}.pallets`);
+    this.release();
+  }
+
+  private release(): void {
+    const p = this.finished;
+    if (!p) return;
+    const out = this.opts.output;
+    if (!out) {
+      this.finished = null;
+      this.sim.removeLoad(p);
+    } else if (out.canAccept(p)) {
+      this.finished = null;
+      out.accept(p);
+    }
+  }
+
+  step(): void {
+    if (this.finished) this.release();
+  }
+
+  *busyTimes(now: number): Iterable<[string, number]> {
+    yield [this.id, this.busy.busyTime(now)];
+  }
+
+  utilisation(): number {
+    return this.busy.utilisation(this.sim.time);
+  }
+
+  poseOf(load: Load, out: Pose): Pose {
+    if (load === this.finished) return toWorld(this.frame, 0, 0, 0, out);
+    const i = Math.max(0, this.stack.indexOf(load));
+    const layer = Math.floor(i / this.perLayer);
+    const k = i % this.perLayer;
+    // Cases in a 2-wide grid on a 1.2 × 0.8 m pallet, layers rotated 90° in turn.
+    const cols = Math.max(1, Math.ceil(this.perLayer / 2));
+    const lx = ((k % cols) - (cols - 1) / 2) * (1.2 / cols);
+    const lz = (Math.floor(k / cols) - 0.5) * 0.4;
+    return toWorld(this.frame, layer % 2 ? lz : lx, 0.15 + layer * load.height, layer % 2 ? lx : lz, out, layer % 2 ? Math.PI / 2 : 0);
+  }
+}
+
+export interface DepalletizerOptions {
+  id: string;
+  position: Vec3;
+  yaw?: number;
+  /** Seconds to take off one case. Default 5. */
+  cycleTime?: number;
+  /** Cases per pallet when the pallet doesn't list them in `data.cases`. Default 12. */
+  cases?: number;
+  /** The case loads to create. Default: kind "case", 0.4 × 0.3 × 0.25 m. */
+  case?: LoadInit;
+  /** Describe each case (overrides `case`), e.g. to draw a destination at random. */
+  make?: (sim: Simulation, pallet: Load) => LoadInit;
+  /** Where cases go. */
+  output?: FlowNode;
+  /** Where empty pallets go. Without one, they are removed. */
+  palletOutput?: FlowNode;
+}
+
+/**
+ * Takes a pallet and sends its cases on one by one, every `cycleTime`
+ * seconds as the output has room; then the empty pallet leaves.
+ * Counters: `<id>.cases`, `<id>.pallets`.
+ */
+export class Depalletizer implements FlowNode, BusySource {
+  readonly id: string;
+  readonly frame: Frame;
+  readonly busy: BusyTracker;
+  down = false;
+  private pallet: Load | null = null;
+  private left = 0;
+  private readyAt = 0;
+  private empty: Load | null = null;
+
+  constructor(
+    readonly sim: Simulation,
+    private readonly opts: DepalletizerOptions,
+  ) {
+    this.id = opts.id;
+    this.frame = { origin: { ...opts.position }, yaw: opts.yaw ?? 0 };
+    this.busy = new BusyTracker(sim.time);
+    sim.add(this);
+  }
+
+  get output(): FlowNode | undefined {
+    return this.opts.output;
+  }
+
+  set output(n: FlowNode | undefined) {
+    this.opts.output = n;
+    this.sim.invalidateRoutes();
+  }
+
+  get palletOutput(): FlowNode | undefined {
+    return this.opts.palletOutput;
+  }
+
+  set palletOutput(n: FlowNode | undefined) {
+    this.opts.palletOutput = n;
+    this.sim.invalidateRoutes();
+  }
+
+  outlets(): readonly FlowNode[] {
+    return [this.opts.output, this.opts.palletOutput].filter((n): n is FlowNode => !!n);
+  }
+
+  canAccept(_load: LoadSize): boolean {
+    return !this.down && !this.pallet && !this.empty;
+  }
+
+  accept(load: Load): void {
+    const sim = this.sim;
+    load.holder = this;
+    load.log(sim.time, this.id, 'enter');
+    this.pallet = load;
+    const listed = load.data.cases;
+    this.left = Array.isArray(listed) ? listed.length : (this.opts.cases ?? 12);
+    this.readyAt = sim.time + (this.opts.cycleTime ?? 5);
+    this.busy.set(sim.time, true);
+  }
+
+  step(): void {
+    const sim = this.sim;
+    if (this.empty) {
+      const out = this.opts.palletOutput;
+      if (!out) {
+        sim.removeLoad(this.empty);
+        this.empty = null;
+      } else if (out.canAccept(this.empty)) {
+        out.accept(this.empty);
+        this.empty = null;
+      }
+    }
+    const p = this.pallet;
+    if (!p || this.down || sim.time + 1e-9 < this.readyAt) return;
+    const out = this.opts.output;
+    const init: LoadInit = { kind: 'case', length: 0.4, width: 0.3, height: 0.25, dest: p.dest, ...(this.opts.make ? this.opts.make(sim, p) : this.opts.case) };
+    if (out && !out.canAccept({ length: init.length ?? 0.4 })) return;
+    const c = sim.createLoad(init, this.id);
+    sim.metrics.inc(`${this.id}.cases`);
+    if (out) out.accept(c);
+    else sim.removeLoad(c);
+    this.left--;
+    this.readyAt = sim.time + (this.opts.cycleTime ?? 5);
+    if (this.left <= 0) {
+      this.pallet = null;
+      this.busy.set(sim.time, false);
+      sim.metrics.inc(`${this.id}.pallets`);
+      p.log(sim.time, this.id, 'emptied');
+      this.empty = p;
+    }
+  }
+
+  *busyTimes(now: number): Iterable<[string, number]> {
+    yield [this.id, this.busy.busyTime(now)];
+  }
+
+  utilisation(): number {
+    return this.busy.utilisation(this.sim.time);
+  }
+
+  /** Cases still on the pallet being emptied. */
+  get remaining(): number {
+    return this.pallet ? this.left : 0;
+  }
+
+  poseOf(_load: Load, out: Pose): Pose {
+    return toWorld(this.frame, 0, 0, 0, out);
+  }
+}

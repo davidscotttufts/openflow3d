@@ -1,0 +1,249 @@
+import type { BusySource, FlowNode, Load, LoadSize } from '../load.js';
+import { type Frame, type Pose, type Vec3, toWorld } from '../math.js';
+import { BusyTracker } from '../metrics.js';
+import type { Simulation } from '../simulation.js';
+
+export interface WorkstationOptions {
+  id: string;
+  position: Vec3;
+  /** Heading in radians. Default 0. */
+  yaw?: number;
+  /** Order positions (put walls hold several). Default 1. */
+  orderPorts?: number;
+  /** Source loads that can wait at the station, including the one being picked from. Default 1. */
+  sourcePorts?: number;
+  /** Seconds per unit picked: a constant or a function of the pair. Default 4. */
+  pickTime?: number | ((source: Load, order: Load, sim: Simulation) => number);
+  /**
+   * Units to pick from `source` into `order`; 0 means they don't match.
+   * Default: `order.data.need[source.data.sku]` when both are set, else 1.
+   */
+  picks?: (source: Load, order: Load, sim: Simulation) => number;
+  /**
+   * True when an order load is complete and can leave. Default: its
+   * `data.need` is empty, or it has no `need` and has had one pick visit.
+   */
+  orderDone?: (order: Load, sim: Simulation) => boolean;
+  /** Where source loads go when nothing more can be picked from them. Without one, they are removed. */
+  sourceOutput?: FlowNode;
+  /** Where complete order loads go. Without one, they are removed. */
+  orderOutput?: FlowNode;
+  /** Who picks, for display. Default "human". */
+  operator?: 'human' | 'robot';
+}
+
+type Need = Record<string, number>;
+
+const needOf = (l: Load): Need | null => {
+  const n = l.data.need;
+  return n && typeof n === 'object' ? (n as Need) : null;
+};
+
+/**
+ * A goods-to-person workstation with paired ports: source loads (product
+ * totes) arrive at the source port, order loads at the order ports. The
+ * operator picks units from the source into each order that needs them, one
+ * order at a time. A source leaves when no order at the station needs
+ * anything from it; an order leaves when it is complete.
+ *
+ * Ports are separate nodes (`sourcePort`, `orderPort`, ids `<id>.source` and
+ * `<id>.order`), so conveyors can lead into each. Counters: `<id>.picks`
+ * (units), `<id>.lines` (source-order pairs), `<id>.orders`, `<id>.sources`.
+ */
+export class Workstation implements BusySource {
+  readonly id: string;
+  readonly frame: Frame;
+  readonly busy: BusyTracker;
+  readonly operator: 'human' | 'robot';
+  readonly sourcePort: WorkstationPort;
+  readonly orderPort: WorkstationPort;
+  /** True while failed: no picking, ports take no new loads. */
+  down = false;
+  private working = false;
+  private readonly visits = new WeakMap<Load, number>();
+  private readonly leaving: { load: Load; to: FlowNode | undefined }[] = [];
+
+  constructor(
+    readonly sim: Simulation,
+    private readonly opts: WorkstationOptions,
+  ) {
+    this.id = opts.id;
+    this.frame = { origin: { ...opts.position }, yaw: opts.yaw ?? 0 };
+    this.busy = new BusyTracker(sim.time);
+    this.operator = opts.operator ?? 'human';
+    this.sourcePort = new WorkstationPort(this, `${opts.id}.source`, opts.sourcePorts ?? 1, 'source');
+    this.orderPort = new WorkstationPort(this, `${opts.id}.order`, opts.orderPorts ?? 1, 'order');
+    sim.add(this.sourcePort);
+    sim.add(this.orderPort);
+    sim.add(this);
+  }
+
+  get sourceOutput(): FlowNode | undefined {
+    return this.opts.sourceOutput;
+  }
+
+  set sourceOutput(n: FlowNode | undefined) {
+    this.opts.sourceOutput = n;
+    this.sim.invalidateRoutes();
+  }
+
+  get orderOutput(): FlowNode | undefined {
+    return this.opts.orderOutput;
+  }
+
+  set orderOutput(n: FlowNode | undefined) {
+    this.opts.orderOutput = n;
+    this.sim.invalidateRoutes();
+  }
+
+  utilisation(): number {
+    return this.busy.utilisation(this.sim.time);
+  }
+
+  /** True while a pick is under way. */
+  get picking(): boolean {
+    return this.working;
+  }
+
+  *busyTimes(now: number): Iterable<[string, number]> {
+    yield [this.id, this.busy.busyTime(now)];
+  }
+
+  private picksFor(source: Load, order: Load): number {
+    if (this.opts.picks) return this.opts.picks(source, order, this.sim);
+    const need = needOf(order);
+    const sku = source.data.sku;
+    if (need && typeof sku === 'string') return need[sku] ?? 0;
+    return (this.visits.get(order) ?? 0) === 0 ? 1 : 0;
+  }
+
+  private isDone(order: Load): boolean {
+    if (this.opts.orderDone) return this.opts.orderDone(order, this.sim);
+    const need = needOf(order);
+    if (need) return Object.keys(need).length === 0;
+    return (this.visits.get(order) ?? 0) > 0;
+  }
+
+  /** Start the next pick, or send away what is finished. Called when anything changes. */
+  kick(): void {
+    this.release();
+    if (this.working || this.down) return;
+    const source = this.sourcePort.loads[0];
+    if (!source) {
+      // Orders that are already complete (nothing to pick) leave at once.
+      for (const o of [...this.orderPort.loads]) if (this.isDone(o)) this.send(o, 'order');
+      return;
+    }
+    for (const order of this.orderPort.loads) {
+      const n = this.picksFor(source, order);
+      if (n <= 0) continue;
+      const pt = this.opts.pickTime ?? 4;
+      const each = typeof pt === 'number' ? pt : pt(source, order, this.sim);
+      this.working = true;
+      this.busy.set(this.sim.time, true);
+      this.sim.schedule(n * each, () => this.picked(source, order, n));
+      return;
+    }
+    // Nothing at the station needs this source.
+    this.send(source, 'source');
+    this.kick();
+  }
+
+  private picked(source: Load, order: Load, n: number): void {
+    const sim = this.sim;
+    this.working = false;
+    this.busy.set(sim.time, false);
+    const need = needOf(order);
+    const sku = source.data.sku;
+    if (!this.opts.picks && need && typeof sku === 'string') delete need[sku];
+    this.visits.set(order, (this.visits.get(order) ?? 0) + 1);
+    sim.metrics.inc(`${this.id}.picks`, n);
+    sim.metrics.inc(`${this.id}.lines`);
+    order.log(sim.time, this.id, 'picked');
+    sim.emit('processed', { station: this.id, load: order });
+    if (this.isDone(order)) this.send(order, 'order');
+    this.kick();
+  }
+
+  private send(load: Load, from: 'source' | 'order'): void {
+    const port = from === 'source' ? this.sourcePort : this.orderPort;
+    port.take(load);
+    if (from === 'order') this.sim.metrics.inc(`${this.id}.orders`);
+    else this.sim.metrics.inc(`${this.id}.sources`);
+    this.leaving.push({ load, to: from === 'source' ? this.opts.sourceOutput : this.opts.orderOutput });
+    this.release();
+  }
+
+  private release(): void {
+    for (let i = 0; i < this.leaving.length; ) {
+      const { load, to } = this.leaving[i] as { load: Load; to: FlowNode | undefined };
+      if (!to) {
+        this.leaving.splice(i, 1);
+        this.sim.removeLoad(load);
+      } else if (to.canAccept(load)) {
+        this.leaving.splice(i, 1);
+        to.accept(load);
+      } else i++;
+    }
+  }
+
+  /** Loads that are finished but waiting for room downstream. */
+  get waitingToLeave(): readonly Load[] {
+    return this.leaving.map((l) => l.load);
+  }
+
+  step(): void {
+    if (this.leaving.length) this.kick();
+  }
+
+  /** Where a load at this station is shown: the source on one side, orders on the other. */
+  poseIn(load: Load, out: Pose): Pose {
+    const s = this.sourcePort.loads.indexOf(load);
+    if (s >= 0) return toWorld(this.frame, 0, 0, -0.8 - s * 0.7, out);
+    const o = this.orderPort.loads.indexOf(load);
+    if (o >= 0) return toWorld(this.frame, 0, 0, 0.8 + o * 0.7, out);
+    const w = this.leaving.findIndex((l) => l.load === load);
+    return toWorld(this.frame, -0.8, 0, (w - 0.5) * 0.7, out);
+  }
+}
+
+/** One side of a workstation: loads wait here to be picked from or into. */
+export class WorkstationPort implements FlowNode {
+  readonly loads: Load[] = [];
+
+  constructor(
+    readonly station: Workstation,
+    readonly id: string,
+    readonly capacity: number,
+    readonly role: 'source' | 'order',
+  ) {}
+
+  get down(): boolean {
+    return this.station.down;
+  }
+
+  outlets(): readonly FlowNode[] {
+    const out = this.role === 'source' ? this.station.sourceOutput : this.station.orderOutput;
+    return out ? [out] : [];
+  }
+
+  canAccept(_load: LoadSize): boolean {
+    return !this.station.down && this.loads.length < this.capacity;
+  }
+
+  accept(load: Load): void {
+    load.holder = this;
+    load.log(this.station.sim.time, this.id, 'enter');
+    this.loads.push(load);
+    this.station.kick();
+  }
+
+  take(load: Load): void {
+    const i = this.loads.indexOf(load);
+    if (i >= 0) this.loads.splice(i, 1);
+  }
+
+  poseOf(load: Load, out: Pose): Pose {
+    return this.station.poseIn(load, out);
+  }
+}

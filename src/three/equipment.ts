@@ -15,6 +15,7 @@ import { StorageAisle } from '../core/equipment/storage.js';
 import type { FlowNode } from '../core/load.js';
 import type { Simulation } from '../core/simulation.js';
 import { Track } from '../core/track.js';
+import { handlingRenderers, orientedBox } from './handling.js';
 import { applyYawPitch, boxMatrix, rectProfile, sweep, unitBox } from './geometry.js';
 import { ModelAnimator, type ModelLibrary, type PreparedModel } from './models.js';
 import type { Theme } from './theme.js';
@@ -74,6 +75,16 @@ export const trackRenderer: EquipmentRenderer = (node, ctx) => {
     sides.material,
   );
   g.add(belt, sides, sides2);
+  if (node.style === 'roller') {
+    // Rollers across the bed every 0.15 m, standing just proud of it.
+    const rollers: Matrix4[] = [];
+    const rp = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 };
+    for (let s = 0.075; s < node.length; s += 0.15) {
+      node.path.pointAt(s, rp);
+      rollers.push(orientedBox(rp.x, rp.y - 0.035, rp.z, rp.yaw, 0.05, 0.03, width - 0.02));
+    }
+    if (rollers.length) g.add(instanced(rollers, ctx.material(ctx.theme.frame, { metalness: 0.6, roughness: 0.35 })));
+  }
   // Legs about every 1.5 m when the conveyor is off the floor.
   const legs: Matrix4[] = [];
   const p = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 };
@@ -288,7 +299,7 @@ class PartSet {
   }
 }
 
-export const defaultRenderers: EquipmentRenderer[] = [modelRenderer, trackRenderer, storageRenderer, stationRenderer];
+export const defaultRenderers: EquipmentRenderer[] = [modelRenderer, trackRenderer, storageRenderer, stationRenderer, ...handlingRenderers];
 
 /** A cache of standard materials keyed by colour and options. */
 export function materialCache(): BuildContext['material'] & { dispose(): void; owns(m: unknown): boolean } {
