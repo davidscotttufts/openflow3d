@@ -1,8 +1,17 @@
 import type { HistoryRow, Simulation, Stepper } from './simulation.js';
 
+/**
+ * What a KPI value measures, for display: 'percent' is a fraction 0–1 shown
+ * as a percentage; 'count' a whole number; 'perHour' a rate per hour;
+ * 'seconds' a duration. Unset: a plain number (never guessed to be a percentage).
+ */
+export type KpiUnit = 'percent' | 'count' | 'perHour' | 'seconds';
+
 export interface KpiDef {
   name: string;
   value: (sim: Simulation) => number;
+  /** How to show the value (see `KpiUnit`). Optional. */
+  unit?: KpiUnit;
 }
 
 export interface KpiRow {

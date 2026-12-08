@@ -4,6 +4,7 @@
  * are plain objects with `of3d: 1` and a `type`, sent with postMessage.
  */
 import type { HeatKind } from '../core/monitor.js';
+import type { KpiUnit } from '../core/export.js';
 
 /** Host → scene. */
 export type HostMessage =
@@ -30,6 +31,8 @@ export type HostMessage =
 export interface KpiValue {
   name: string;
   value: number;
+  /** The KPI's unit, when it has one ('percent' values are fractions 0–1). */
+  unit?: KpiUnit;
 }
 
 /** Scene → host. */

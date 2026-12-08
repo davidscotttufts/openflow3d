@@ -24,7 +24,7 @@ export function serveEmbed(view: FlowView, info: { title: string; duration: numb
       time: sim.time,
       playing: view.playing,
       speed: view.speed,
-      kpis: info.kpis.map((k) => ({ name: k.name, value: k.value(sim) })),
+      kpis: info.kpis.map((k) => (k.unit ? { name: k.name, value: k.value(sim), unit: k.unit } : { name: k.name, value: k.value(sim) })),
       selected: view.selected?.id ?? null,
     });
   });

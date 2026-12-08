@@ -116,6 +116,7 @@
     "KpiRecorder": "class",
     "KpiRow": "interface",
     "KpiSpec": "interface",
+    "KpiUnit": "type",
     "Layout": "interface",
     "LayoutOptions": "interface",
     "layoutProblems": "function",
