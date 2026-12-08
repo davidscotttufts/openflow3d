@@ -218,6 +218,11 @@ export class ModelAnimator {
   }
 
   update(node: FlowNode, sim: Simulation): void {
+    // A person with nothing in front of them stands at ease (the `idle` clip) instead of
+    // holding the first frame of the work clip.
+    const states = this.model.spec.animation?.states;
+    if (states?.idle && !hasWork(node)) return this.poseState('idle', sim.time);
+    if (states?.working) return this.poseState('working', this.drive(node, sim, this.duration));
     this.pose(this.drive(node, sim, this.duration));
   }
 
@@ -255,6 +260,14 @@ export function keyOf(id: string): number {
   let h = 2166136261;
   for (let i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 16777619);
   return h >>> 0;
+}
+
+/** True while a node has a load to work on: a station's occupancy, or a port's loads. */
+function hasWork(node: FlowNode): boolean {
+  const n = node as { occupancy?: number; loads?: unknown[] };
+  if (n.occupancy !== undefined) return n.occupancy > 0;
+  if (Array.isArray(n.loads)) return n.loads.length > 0;
+  return true;
 }
 
 /** Default animation drive: loop while the node is busy (stations: while processing), else hold the first frame. */

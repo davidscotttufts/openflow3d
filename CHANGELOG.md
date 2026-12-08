@@ -4,6 +4,7 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
 
 ## Unreleased
 
+- **Operators at ease:** with `animation.states`, a station's or workstation's operator who has no load in front stands upright with arms down (the `idle` clip) instead of holding the first frame of the work clip.
 - **Columns out of truck bays:** `layoutProblems(sim, { structure })` takes the building's columns and walls and reports any standing in a truck bay (the doorway, the trailer's place, the leveler inside) or a vehicle lane. The showcase building moves a column that would stand in a dock door to the nearer jamb.
 - **Pick stations:** in the fulfilment centre, each spur now ends half a metre short of its station and the exit starts half a metre past it, so the next tote waits beside the one being picked instead of inside it (`loadOverlaps` finds none at the stations).
 - **Vehicle clearance:** `vehicleClashes(sim)` checks each vehicle's body (forks and carried load not counted; `FORKLIFT_BODY`, `AMR_BODY`) against loads, fixed equipment and other vehicles at an instant; `layoutProblems(sim)` names layout mistakes that make clashes certain (a forklift pickup whose pallets wait under the forklift, a lane through equipment). A test drives the distribution centre for an hour with no clash.

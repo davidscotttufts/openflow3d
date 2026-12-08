@@ -1,4 +1,4 @@
-import { Box3, BoxGeometry, Group, type InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, PerspectiveCamera, Raycaster, Vector2, Vector3 } from 'three';
+import { AnimationClip, Box3, BoxGeometry, NumberKeyframeTrack, Group, type InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, PerspectiveCamera, Raycaster, Vector2, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { boxMesh, inspectGltf, writeGlb } from '../src/assets/index.js';
 import { Path, Simulation, Sink, Station, StorageAisle, vec3 } from '../src/core/index.js';
@@ -164,6 +164,30 @@ describe('model slots', () => {
       return new Box3().setFromObject(defaultRenderers.map((r) => r(st, ctx)).find(Boolean)!.object).getSize(new Vector3()).y.toFixed(2);
     });
     expect(new Set(heights).size).toBeGreaterThan(1);
+  });
+
+  it('an operator with no load in front stands at ease (idle clip), and works when a load arrives', () => {
+    const man = new Group();
+    const arm = new Mesh(new BoxGeometry(0.2, 0.6, 0.2), new MeshStandardMaterial());
+    arm.name = 'arm';
+    man.add(new Mesh(new BoxGeometry(0.5, 1.8, 0.3), new MeshStandardMaterial()), arm);
+    // The arm hangs at y = 0 in the idle clip and reaches out at y = 1 in the work clip.
+    man.animations = [
+      new AnimationClip('Idle', 1, [new NumberKeyframeTrack('arm.position[y]', [0, 1], [0, 0])]),
+      new AnimationClip('Work', 1, [new NumberKeyframeTrack('arm.position[y]', [0, 1], [1, 1])]),
+    ];
+    const lib = modelLibrary({ operator: { src: man, animation: { clip: 'Work', states: { idle: 'Idle', working: 'Work' } } } });
+    const sim = new Simulation();
+    const st = new Station(sim, { id: 'st', position: vec3(0, 0.8, 0), processTime: 100 });
+    const ctx = { theme: defaultTheme, material: materialCache(), models: lib };
+    const v = defaultRenderers.map((r) => r(st, ctx)).find(Boolean)!;
+    const armY = () => v.object.getObjectByName('arm')!.position.y;
+    v.update!(st, sim);
+    expect(armY()).toBeCloseTo(0); // nothing to pick: arms down
+    st.accept(sim.createLoad({ kind: 'tote' }));
+    sim.run(1);
+    v.update!(st, sim);
+    expect(armY()).toBeCloseTo(1); // a tote in front: working
   });
 
   it('conveyor roller and support slots replace the plain rollers and legs', () => {
