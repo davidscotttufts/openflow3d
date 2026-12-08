@@ -4,7 +4,7 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
 
 ## Unreleased
 
-- **README GIF:** four captioned shots of the showcase (the whole site, people and humanoid robots at the pick stations, palletizing robot arms, trucks at the docks) instead of one view of the loop. 2.2 MB.
+- **README GIF:** four captioned shots of the showcase (the whole site, a mixed crew of people and humanoid robots at the pick stations, palletizing robot arms, trucks at the docks) instead of one view of the loop. 2.3 MB.
 - **Humanoid robots:** `peopleSlot(base, { robots })` mixes humanoid robots into the crew and stations (`examples/assets/robot.glb`, CC0, an original design on the MakeHuman rig, in three accent colours). They play the people's Walk, Work and Idle clips at the same pace. `isRobot(key, share)` tells which keys are robots. The showcase makes 30% of its people robots.
 - **Showcase packers** face their benches again (the people model faces +x; the bench code still turned it as the old worker).
 - **Operators at ease:** with `animation.states`, a station's or workstation's operator who has no load in front stands upright with arms down (the `idle` clip) instead of holding the first frame of the work clip.
