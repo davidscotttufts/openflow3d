@@ -150,6 +150,38 @@ export interface DxfOptions {
   stationLayer?: RegExp;
   /** Drawing units to metres. Default: from $INSUNITS (mm, cm, m, in, ft), else 1. */
   scale?: number;
+  /**
+   * Give conveyors and stations ids that survive edits to the drawing:
+   * `conveyor-<handle>` / `station-<handle>` from the DXF entity handle (for a
+   * conveyor joined from several pieces, the handle of its first piece), or,
+   * in a drawing without handles, `conveyor-<hash>` / `station-<hash>` from
+   * the layer and the geometry. Re-importing an edited drawing keeps the ids of
+   * the elements that were not changed (with handles, even of moved ones), so
+   * `node:<id>` models, KPIs and failures that name them keep working.
+   * Default false: no ids, and `layoutToScenario` numbers them in order
+   * (`conveyor1`, `station1`), which renumbers when the drawing changes.
+   */
+  stableIds?: boolean;
+}
+
+/** One layer of a DXF drawing: how many entities of each type it holds. */
+export interface DxfLayer {
+  name: string;
+  entities: number;
+  /** Entity counts by type (LINE, LWPOLYLINE, INSERT, ...). */
+  types: Record<string, number>;
+}
+
+/** The layers that hold entities in a DXF drawing (the ENTITIES section), with counts; most entities first. */
+export function dxfLayers(text: string): DxfLayer[] {
+  const by = new Map<string, DxfLayer>();
+  for (const e of parseDxf(text).entities) {
+    let l = by.get(e.layer);
+    if (!l) by.set(e.layer, (l = { name: e.layer, entities: 0, types: {} }));
+    l.entities++;
+    l.types[e.type] = (l.types[e.type] ?? 0) + 1;
+  }
+  return [...by.values()].sort((a, b) => b.entities - a.entities || (a.name < b.name ? -1 : 1));
 }
 
 interface DxfEntity {
@@ -234,24 +266,58 @@ export function dxfToLayout(text: string, opts: DxfOptions = {}): Layout {
   };
   const pieces: Piece[] = [];
   const stations: Layout['stations'] = [];
+  const stationKeys: string[] = [];
+  // A stable key per entity: its handle, else a hash of its layer and geometry.
+  const key = (e: DxfEntity, pts: [number, number][]) => {
+    const h = e.codes.find((c) => c[0] === 5)?.[1];
+    return h ? h.toUpperCase() : hash(`${e.layer}|${pts.map((p) => `${round(p[0])},${round(p[1])}`).join(';')}`);
+  };
+  const piece = (e: DxfEntity, points: [number, number][], reversible?: boolean) =>
+    pieces.push({ points, ...(reversible ? { reversible } : {}), ...(opts.stableIds ? { key: key(e, points) } : {}) });
+  const station = (e: DxfEntity, s: Layout['stations'][number]) => {
+    stations.push(s);
+    if (opts.stableIds) stationKeys.push(key(e, [s.at]));
+  };
   for (const e of entities) {
     if (convLayer.test(e.layer)) {
-      if (e.type === 'LINE') pieces.push({ points: [[num(e, 10) * k, num(e, 20) * k], [num(e, 11) * k, num(e, 21) * k]] });
-      else if (e.type === 'LWPOLYLINE' || e.type === 'POLYLINE') pieces.push({ points: polyline(e, k) });
+      if (e.type === 'LINE') piece(e, [[num(e, 10) * k, num(e, 20) * k], [num(e, 11) * k, num(e, 21) * k]]);
+      else if (e.type === 'LWPOLYLINE' || e.type === 'POLYLINE') piece(e, polyline(e, k));
       // An ARC is always stored counter-clockwise, whatever way the belt runs: let the join turn it round.
-      else if (e.type === 'ARC') pieces.push({ points: arcPoints(num(e, 10) * k, num(e, 20) * k, num(e, 40) * k, num(e, 50), num(e, 51)), reversible: true });
+      else if (e.type === 'ARC') piece(e, arcPoints(num(e, 10) * k, num(e, 20) * k, num(e, 40) * k, num(e, 50), num(e, 51)), true);
     } else if (stLayer.test(e.layer)) {
       if (e.type === 'INSERT' || e.type === 'CIRCLE' || e.type === 'POINT') {
-        stations.push({ at: [num(e, 10) * k, num(e, 20) * k], yaw: e.type === 'INSERT' ? -num(e, 50) : 0 });
+        station(e, { at: [num(e, 10) * k, num(e, 20) * k], yaw: e.type === 'INSERT' ? -num(e, 50) : 0 });
       } else if (e.type === 'LWPOLYLINE' || e.type === 'POLYLINE') {
         const p = polyline(e, k);
         const cx = p.reduce((s, q) => s + q[0], 0) / p.length;
         const cy = p.reduce((s, q) => s + q[1], 0) / p.length;
-        stations.push({ at: [cx, cy] });
+        station(e, { at: [cx, cy] });
       }
     }
   }
-  return { conveyors: joinPieces(pieces, 0.05).map((points) => ({ points })), stations };
+  const lines = joinPieces(pieces, 0.05);
+  if (!opts.stableIds) return { conveyors: lines.map((l) => ({ points: l.points })), stations };
+  const taken = new Set<string>();
+  const unique = (id: string) => {
+    let out = id;
+    for (let i = 2; taken.has(out); i++) out = `${id}-${i}`;
+    taken.add(out);
+    return out;
+  };
+  return {
+    conveyors: lines.map((l) => ({ id: unique(`conveyor-${l.key}`), points: l.points })),
+    stations: stations.map((s, i) => ({ id: unique(`station-${stationKeys[i]}`), ...s })),
+  };
+}
+
+/** A short, stable hash (FNV-1a, 32 bits, base 36). */
+function hash(text: string): string {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) {
+    h ^= text.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  return (h >>> 0).toString(36);
 }
 
 function polyline(e: DxfEntity, k: number): [number, number][] {
@@ -311,6 +377,8 @@ interface Piece {
   points: [number, number][];
   /** Drawn in a fixed direction that says nothing about flow (an ARC): may be joined reversed. */
   reversible?: boolean;
+  /** Stable key (handle or hash) of the entity. */
+  key?: string;
 }
 
 /**
@@ -319,17 +387,19 @@ interface Piece {
  * turned round to join, so a clockwise bend links up too. A join is only made
  * when it is the only one possible at that end.
  */
-function joinPieces(pieces: Piece[], tol: number): [number, number][][] {
+function joinPieces(pieces: Piece[], tol: number): { points: [number, number][]; key?: string }[] {
   // Seed with directed pieces first, so their direction decides the arcs'.
-  const left = pieces.map((p) => ({ points: [...p.points], reversible: !!p.reversible }));
+  const left = pieces.map((p) => ({ points: [...p.points], reversible: !!p.reversible, key: p.key }));
   left.sort((a, b) => Number(a.reversible) - Number(b.reversible));
-  const out: [number, number][][] = [];
+  const out: { points: [number, number][]; key?: string }[] = [];
   const near = (a: [number, number], b: [number, number]) => dist(a, b) <= tol;
   const first = (p: { points: [number, number][] }) => p.points[0]!;
   const last = (p: { points: [number, number][] }) => p.points[p.points.length - 1]!;
   while (left.length) {
     const seed = left.shift()!;
     let line = seed.points;
+    // The key of the line's first piece, in flow order.
+    let key = seed.key;
     // While the line is a lone arc, its own direction is still open.
     let free = seed.reversible;
     let grown = true;
@@ -354,6 +424,7 @@ function joinPieces(pieces: Piece[], tol: number): [number, number][][] {
         const q = back[0]!;
         const pts = near(last(q), start) ? q.points : [...q.points].reverse();
         line = [...pts, ...line.slice(1)];
+        key = q.key;
         left.splice(left.indexOf(q), 1);
         free = false;
         grown = true;
@@ -370,7 +441,7 @@ function joinPieces(pieces: Piece[], tol: number): [number, number][][] {
         }
       }
     }
-    out.push(line);
+    out.push({ points: line, key });
   }
   return out;
 }

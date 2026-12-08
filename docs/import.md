@@ -22,8 +22,40 @@ saying so: save the drawing as ASCII DXF first. `openflow3d import` exits with
 an error (and lists the problems) when the scenario it wrote does not validate.
 
 Layer patterns can be changed with `--conveyor-layer` and `--station-layer`
-(regular expressions). Units come from the drawing's `$INSUNITS` (mm, cm, m,
-in, ft); `--scale` overrides it (metres per drawing unit).
+(regular expressions, case-insensitive). Units come from the drawing's
+`$INSUNITS` (mm, cm, m, in, ft); `--scale` overrides it (metres per drawing unit).
+
+Every import lists the drawing's layers on stderr, with entity counts and the
+pattern each one matches; `--list-layers` prints just that table. When a layer
+pattern you gave matches no layer, or no conveyor line is found, the import
+stops (exit 1) and shows the layers, so you can pick the right ones:
+
+```sh
+npx openflow3d import plan.dxf --list-layers
+#   A-EQPM-CONV     12  10 LINE, 2 ARC
+#   A-EQPM-STN       3  3 INSERT
+#   A-WALL          40  40 LINE
+npx openflow3d import plan.dxf -o plan.json --conveyor-layer 'eqpm-conv' --station-layer 'eqpm-stn'
+```
+
+### Ids that survive re-imports
+
+The command line gives every conveyor and station an id from the drawing's
+entity **handle** (`conveyor-2F`, `station-4A`): for a conveyor joined from
+several pieces, the handle of its first piece in flow direction. CAD programs
+keep an entity's handle when it is moved or edited, so re-importing an edited
+drawing keeps the ids of everything that is still there, and `node:<id>`
+models, KPIs and failures that name them keep working. A drawing saved
+without handles (some R12 exports) gets `conveyor-<hash>` from the layer and
+the geometry instead: unchanged elements keep their ids, moved ones get new
+ones. `--ids index` numbers them in order (`conveyor1`, `station1`), as before;
+in code, `dxfToLayout(text, { stableIds: true })` gives the stable ids and
+`dxfLayers(text)` the layer table.
+
+After importing, run `openflow3d check plan.json`: it runs the scenario and
+reports overloaded stations (the defaults, 120 an hour per feed and 30 s per
+station, may be more than a station can take), arrivals turned away and loads
+that cannot reach their destination.
 
 ## How the flow is wired
 

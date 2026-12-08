@@ -1,0 +1,44 @@
+# Scenario cookbook
+
+Small, valid scenario files for the layouts that come up again and again. Copy
+the one closest to your plant, change ids, positions, rates and times, and
+check it:
+
+```sh
+npx openflow3d check docs/cookbook/spur-station.json    # validate, run, sanity-check
+npx openflow3d run docs/cookbook/spur-station.json      # KPIs
+npx openflow3d build docs/cookbook/spur-station.json -o spur.html
+```
+
+Every file here passes `openflow3d check` with no failures (a test runs them
+all). Each has a short page saying when to use it and what to change.
+
+| Pattern | File | Use it for |
+|---|---|---|
+| [Spur to a station](spur-station.md) | [spur-station.json](spur-station.json) | A station beside a main line: loads for it turn off, the rest go on |
+| [Merge](merge.md) | [merge.json](merge.json) | Two feeds joining one line |
+| [Divert](divert.md) | [divert.json](divert.json) | One line splitting into lanes by destination |
+| [Recirculating loop](loop.md) | [loop.json](loop.json) | Loads that find their spur full go round again |
+| [Storage aisle](storage-aisle.md) | [storage-aisle.json](storage-aisle.json) | A shuttle aisle feeding a pick station, orders released from stock |
+| [AMR fleet](amr-fleet.md) | [amr-fleet.json](amr-fleet.json) | Mobile robots carrying loads from a conveyor end to a drop point |
+| [Dock](dock.md) | [dock.json](dock.json) | Inbound trucks unloaded onto a conveyor that loads outbound trucks |
+| [Crew and stations](crew-stations.md) | [crew-stations.json](crew-stations.json) | Fewer people than stations: one operator walking between two |
+| [Stations along a line](stations-along-line.md) | [stations-along-line.json](stations-along-line.json) | Several stations along one conveyor, each on its own spur |
+
+## Rules that every pattern follows
+
+- **Units:** metres, seconds, rates per hour; y is up, so conveyors run at
+  `y = 0.8` and floor equipment at `y = 0`.
+- **A track hands loads on at its end.** Everything in `exits` takes loads at
+  the end of the track's path, so put a station (or the start of the next
+  track) there. A station 10 m along a 40 m line is not connected to it: cut
+  the line at the station and add a spur (see
+  [stations along a line](stations-along-line.md)). `openflow3d check` warns
+  ("connected") when a fed station is more than 3 m from the track's end.
+- **Routing:** a load with a `dest` takes the exit fewest hops from it; a load
+  without one takes the first exit that is up. If no exit leads to a load's
+  `dest`, `check` fails ("reachable") and names the track.
+- **KPIs:** give every scenario some (`rate`, `count`, `mean`, `utilisation`);
+  `check` warns when there are none.
+- **Check the counters, not just the KPIs:** `openflow3d run --json` lists every
+  counter (`*.blocked`, `*.unreachable`, `<station>.processed`).

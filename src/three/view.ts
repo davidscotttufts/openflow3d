@@ -37,7 +37,7 @@ import { type BuildContext, type EquipmentRenderer, type EquipmentVisual, defaul
 import { floorCuts, floorMesh, gridLines } from './ground.js';
 import { HeatLayer, heatGradientCSS } from './heat.js';
 import { LIGHTING_PRESETS, type Lighting, type LightingPreset, applyLighting } from './lighting.js';
-import type { ModelLibrary } from './models.js';
+import { checkModelSlots, type ModelLibrary } from './models.js';
 import { LoadLayer } from './loads.js';
 import { floorCheck } from './obstacles.js';
 import { type HeatKind, monitor } from '../core/monitor.js';
@@ -265,6 +265,7 @@ export class FlowView {
     this.renderers = [...(opts.renderers ?? []), ...defaultRenderers];
     this.ceiling = opts.ceiling;
     this.models = opts.models ?? null;
+    this.warnUnusedSlots(this.models);
     this.batchMode = opts.batch ?? 'auto';
     this.buildEquipment();
     // Only what is shown counts (a truck away from its dock door is hidden).
@@ -1134,7 +1135,13 @@ export class FlowView {
     });
   }
 
-  /** Swap the models in use (or go back to built-in shapes with null). The library stays yours to dispose. */
+  /** Console warnings for slots this view never draws: unknown names, and `node:<id>` for ids not in the simulation. */
+  private warnUnusedSlots(models: ModelLibrary | null): void {
+    if (!models) return;
+    for (const i of checkModelSlots(models.slots, [...this.sim.nodes].map((n) => n.id))) console.warn(`openflow3d: ${i.message}`);
+  }
+
+  /** Swap the models in use (or go back to built-in shapes with null). The library stays yours to dispose. A slot it never draws (an unknown name, or `node:<id>` for a node not in the simulation) logs a warning with the likely slot. */
   setModels(models: ModelLibrary | null): void {
     for (const v of this.visuals.values()) {
       this.equipment.remove(v.object);
@@ -1152,6 +1159,7 @@ export class FlowView {
     }
     this.visuals.clear();
     this.models = models;
+    this.warnUnusedSlots(models);
     this.buildEquipment();
     this.loads.setModels(models);
     this.syncFrame();

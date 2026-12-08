@@ -5,16 +5,19 @@ import {
   Box3,
   BufferAttribute,
   BufferGeometry,
+  Euler,
   type Material,
   Matrix4,
   Mesh,
   Object3D,
+  Quaternion,
   type Texture,
   Vector3,
   type WebGLRenderer,
 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
+import { checkModelSlots } from '../assets/slots.js';
 import type { FlowNode } from '../core/load.js';
 import type { Simulation } from '../core/simulation.js';
 
@@ -37,10 +40,20 @@ export type AnimationDrive = (node: FlowNode, sim: Simulation, clipDuration: num
 export interface ModelSpec {
   src: ModelSource;
   fit?: ModelFit;
-  /** Uniform scale, or per axis, applied before fitting. */
+  /** Uniform scale, or per axis, applied before fitting (per axis: after `up` and `rotation`, so y is height). */
   scale?: number | [number, number, number];
   /** Turn about y, in degrees. Models should face +x (length along x) and stand on y = 0. */
   rotateY?: number;
+  /**
+   * The file's up axis. 'z' turns a Z-up model (most CAD, SketchUp, Unreal and IFC
+   * exports) upright: file (x, y, z) becomes (x, z, -y). Default 'y' (glTF's own).
+   */
+  up?: 'y' | 'z';
+  /**
+   * A full turn in degrees, [x, y, z]: about x, then y, then z (fixed axes, like Blender's
+   * "XYZ Euler"). Applied after `up` and before `scale` and `rotateY`.
+   */
+  rotation?: [number, number, number];
   /** Shift after fitting, in metres (or unit-box units with fit 'unit'). */
   offset?: [number, number, number];
   /** Multiply the model's colours by the load colour. Default true; turn off for textured models. */
@@ -163,31 +176,10 @@ function groupGeometry(src: BufferGeometry, start: number, count: number): Buffe
   return g;
 }
 
-/** Slot names the built-in renderers look up. */
-export const MODEL_SLOTS: readonly string[] = [
-  'load',
-  'station',
-  'operator',
-  'vehicle',
-  'aisle.shuttle',
-  'aisle.lift',
-  'lift.vertical',
-  'track.roller',
-  'track.support',
-];
-/** Slot name prefixes: `load:<kind>`, `node:<id>`, `vehicle:<kind>`. */
-export const MODEL_SLOT_PREFIXES: readonly string[] = ['load:', 'node:', 'vehicle:'];
-
-/** True if a renderer looks up this slot name (a misspelt slot is never used). */
-export function isKnownSlot(slot: string): boolean {
-  return MODEL_SLOTS.includes(slot) || MODEL_SLOT_PREFIXES.some((p) => slot.startsWith(p) && slot.length > p.length);
-}
+export { MODEL_SLOTS, MODEL_SLOT_PREFIXES, isKnownSlot, checkModelSlots, type ModelSlotIssue } from '../assets/slots.js';
 
 function checkSlot(slot: string): void {
-  if (!isKnownSlot(slot))
-    console.warn(
-      `openflow3d: unknown model slot "${slot}" is never drawn. Known slots: ${MODEL_SLOTS.join(', ')}, and ${MODEL_SLOT_PREFIXES.map((p) => `${p}<…>`).join(', ')}.`,
-    );
+  for (const i of checkModelSlots([slot])) console.warn(`openflow3d: ${i.message}`);
 }
 
 function describeSource(src: ModelSource): string {
@@ -310,7 +302,16 @@ export function defaultFit(slot: string): ModelFit {
 /** Fit a raw model into a new root, per the spec. */
 export function fitModel(raw: Object3D, spec: ModelSpec, fit: ModelFit): Object3D {
   const inner = new Object3D();
-  inner.add(raw);
+  if (spec.up === 'z' || spec.rotation) {
+    // Turn first, so scale (per axis) and rotateY act on the upright model.
+    const turn = new Object3D();
+    const deg = Math.PI / 180;
+    const r = spec.rotation ?? [0, 0, 0];
+    turn.quaternion.setFromEuler(new Euler(r[0] * deg, r[1] * deg, r[2] * deg, 'ZYX'));
+    if (spec.up === 'z') turn.quaternion.multiply(new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), -Math.PI / 2));
+    turn.add(raw);
+    inner.add(turn);
+  } else inner.add(raw);
   const s = spec.scale ?? 1;
   if (typeof s === 'number') inner.scale.setScalar(s);
   else inner.scale.set(s[0], s[1], s[2]);

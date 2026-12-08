@@ -1,0 +1,125 @@
+{
+  "$schema": "../../schema/scenario-v1.json",
+  "version": 1,
+  "name": "Storage aisle and a pick station",
+  "seed": 1,
+  "duration": 3600,
+  "nodes": [
+    {
+      "type": "aisle",
+      "id": "aisle",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "levels": 6,
+      "bays": 12,
+      "lifts": 1,
+      "output": "out",
+      "fill": {
+        "share": 0.8,
+        "skus": 60,
+        "load": {
+          "kind": "tote",
+          "length": 0.6,
+          "width": 0.4,
+          "height": 0.32
+        }
+      }
+    },
+    {
+      "type": "track",
+      "id": "out",
+      "path": {
+        "start": [
+          -2.6,
+          0.8,
+          0.4
+        ],
+        "heading": 180,
+        "segments": [
+          {
+            "straight": 4
+          }
+        ]
+      },
+      "speed": 1,
+      "exits": [
+        "pick"
+      ]
+    },
+    {
+      "type": "station",
+      "id": "pick",
+      "position": [
+        -7.2,
+        0.8,
+        0
+      ],
+      "yaw": 90,
+      "processTime": {
+        "uniform": [
+          8,
+          14
+        ]
+      },
+      "output": "back"
+    },
+    {
+      "type": "track",
+      "id": "back",
+      "path": {
+        "start": [
+          -7.2,
+          0.8,
+          -0.4
+        ],
+        "heading": 0,
+        "segments": [
+          {
+            "straight": 4.6
+          }
+        ]
+      },
+      "speed": 1,
+      "exits": [
+        "aisle"
+      ]
+    }
+  ],
+  "demand": [
+    {
+      "type": "orders",
+      "rate": 150,
+      "lines": 1,
+      "skus": {
+        "count": 60,
+        "zipf": 0.8
+      },
+      "release": {
+        "from": [
+          "aisle"
+        ],
+        "to": [
+          "pick"
+        ],
+        "wip": 3
+      }
+    }
+  ],
+  "kpis": [
+    {
+      "name": "Lines picked / h",
+      "rate": "release.lines"
+    },
+    {
+      "name": "Orders completed",
+      "count": "orders.completed"
+    },
+    {
+      "name": "Pick busy",
+      "utilisation": "pick"
+    }
+  ]
+}

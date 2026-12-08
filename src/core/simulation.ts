@@ -438,6 +438,8 @@ export class Simulation {
     }
     if (!best) {
       this.metrics.inc('route.unreachable');
+      // No exit leads there even when all are up: a modelling error on this track.
+      if (!exits.some((e) => dist.has(e))) this.metrics.inc(`${track.id}.unreachable`);
       for (const e of exits) if (!e.down) return e;
       return null;
     }

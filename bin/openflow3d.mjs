@@ -1,14 +1,15 @@
 #!/usr/bin/env node
 // openflow3d command line: validate, run and compare scenario files.
 import { spawnSync } from 'node:child_process';
-import { readFileSync, statSync, writeFileSync } from 'node:fs';
-import { basename } from 'node:path';
+import { existsSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs';
+import { basename, dirname, relative, resolve, sep } from 'node:path';
 import {
   KpiRecorder,
   Simulation,
   assertScenario,
   buildScenario,
   compareScenarios,
+  dxfLayers,
   dxfToLayout,
   layoutToScenario,
   historyCSV,
@@ -19,7 +20,8 @@ import {
   validateScenario,
   VERSION,
 } from '../dist/core/index.js';
-import { formatReport, inspectGltf } from '../dist/assets/index.js';
+import { FILE_UNITS, checkModelSlots, formatReport, inspectGltf } from '../dist/assets/index.js';
+import { FlowMonitor, sanityChecks } from '../dist/ai/index.js';
 import { HEAT_KINDS, LIGHTING_PRESETS, buildOpenwopViewer, buildScenePage } from './build-scene.mjs';
 
 const HELP = `openflow3d ${VERSION}
@@ -28,20 +30,34 @@ Usage:
   openflow3d validate <scenario.json>... [--strict]
                                --strict: KPIs that read a counter nothing records are errors, not warnings
   openflow3d run <scenario.json> [--duration s] [--seed n] [--every s] [--csv kpis.csv] [--history loads.csv] [--json] [--strict]
+                               sanity warnings (unreachable routes, overloaded or unused stations…) follow the KPIs, on stderr
+  openflow3d check <scenario.json>... [--duration s] [--seed n] [--json] [--strict]
+                               validate, run, then sanity-check: pass / warn / fail per check;
+                               exits 1 on a fail (and on a warn with --strict)
   openflow3d compare <a.json> <b.json>... [--duration s] [--seed n] [--seeds 1-10|N|1,2,3] [--warmup s] [--json]
                                --seeds: replications paired by seed; each variant against the first
                                (mean difference ± 95% half-width, * when the interval excludes 0)
   openflow3d schema            print the scenario JSON Schema
   openflow3d build <scenario.json> -o <scene.html> [--models models.json] [--title text] [--strings strings.json]
                    [--lighting daylight|studio|warehouse|flat] [--heat congestion|utilisation]
-                   [--speed n] [--plan] [--dark] [--bottlenecks] [--budget KiB]
-                               one self-contained HTML file: no network, window.render(t) for video
+                   [--speed n] [--plan] [--dark] [--bottlenecks] [--budget KiB] [--strict]
+                               one self-contained HTML file: no network, window.render(t) for video;
+                               models.json slots that are never drawn (typos, node:<id> not in the
+                               scenario) are warnings, errors with --strict
   openflow3d build --target openwop-plugin -o entry.html
                                viewer page for an OpenWOP frontend-plugin pack (reads canvas.twin3d artifacts)
   openflow3d import <plan.dxf|layout.json> -o <scenario.json> [--scale m-per-unit] [--process s] [--rate per-hour]
-                   [--conveyor-layer regex] [--station-layer regex]
-                               a runnable scenario from a CAD plan (conveyor centre lines, station blocks)
+                   [--conveyor-layer regex] [--station-layer regex] [--ids stable|index]
+                               a runnable scenario from a CAD plan (conveyor centre lines, station blocks);
+                               lists the drawing's layers on stderr; --ids stable (default) keeps ids across
+                               re-imports (from DXF handles), index numbers them conveyor1, station1…
+  openflow3d import <plan.dxf> --list-layers
+                               the drawing's layers with entity counts, and which ones the patterns match
   openflow3d assets inspect <model.glb>... [--json]
+                               size, bounds, units and up-axis guess, base and origin, and the models.json fix
+  openflow3d models add <slot> <model.glb> [--models models.json] [--scenario s.json] [--scale n | --units mm|cm|in|m] [--up y|z]
+                               inspect the model and write its entry (src, scale, up, offset) into models.json;
+                               the guesses are used unless --scale/--units/--up are given
   openflow3d assets optimize <in.glb> <out.glb> [--simplify 0.5] [--ktx2] [--keep-names]
                                (runs gltfpack, which you install separately)
 
@@ -50,7 +66,7 @@ Times are in simulated seconds. Without --duration, a scenario's own "duration" 
 const args = process.argv.slice(2);
 const cmd = args.shift();
 const flags = {};
-const BOOL = new Set(['json', 'ktx2', 'keep-names', 'plan', 'dark', 'bottlenecks', 'strict']);
+const BOOL = new Set(['json', 'ktx2', 'keep-names', 'plan', 'dark', 'bottlenecks', 'strict', 'list-layers']);
 const files = [];
 for (let i = 0; i < args.length; i++) {
   const a = args[i];
@@ -62,7 +78,7 @@ for (let i = 0; i < args.length; i++) {
     else flags[key] = args[++i];
   } else files.push(a);
 }
-const KNOWN = new Set([...BOOL, 'out', 'duration', 'seed', 'every', 'csv', 'history', 'models', 'title', 'strings', 'lighting', 'heat', 'speed', 'budget', 'target', 'scale', 'process', 'rate', 'conveyor-layer', 'station-layer', 'simplify', 'seeds', 'warmup']);
+const KNOWN = new Set([...BOOL, 'out', 'duration', 'seed', 'every', 'csv', 'history', 'models', 'title', 'strings', 'lighting', 'heat', 'speed', 'budget', 'target', 'scale', 'process', 'rate', 'conveyor-layer', 'station-layer', 'simplify', 'seeds', 'warmup', 'ids', 'scenario', 'units', 'up']);
 for (const k of Object.keys(flags)) {
   if (!KNOWN.has(k)) fail(`unknown option --${k} (see openflow3d --help)`);
   if (!BOOL.has(k) && flags[k] === undefined) fail(`--${k} needs a value`);
@@ -120,6 +136,52 @@ function fail(msg) {
   process.exit(1);
 }
 
+const MARK = { pass: '✓', warn: '⚠', fail: '✗', skip: '-' };
+
+/** Validate, build, run with a FlowMonitor, and sanity-check: every finding as { name, status, detail }. */
+function checkScenario(file, spec) {
+  const checks = [];
+  const issues = validateScenario(spec);
+  if (issues.length) {
+    checks.push({ name: 'valid', status: 'fail', detail: issues.map((i) => `${i.path}: ${i.message}`).join('; ') });
+    return { checks, kpis: {}, seed: undefined, duration: 0 };
+  }
+  checks.push({ name: 'valid', status: 'pass', detail: 'The scenario is valid.' });
+  let sim;
+  let built;
+  try {
+    sim = new Simulation({ seed: num('seed') ?? spec.seed, dt: spec.dt });
+    built = buildScenario(sim, spec);
+  } catch (e) {
+    checks.push({ name: 'builds', status: 'fail', detail: e.message });
+    return { checks, kpis: {}, seed: undefined, duration: 0 };
+  }
+  const kpiIssues = validateKpis(sim, built);
+  checks.push(
+    kpiIssues.length
+      ? { name: 'KPI names', status: 'warn', detail: kpiIssues.map((i) => `${i.path}: ${i.message}`).join('; ') }
+      : { name: 'KPI names', status: 'pass', detail: 'Every KPI reads something the simulation records.' },
+  );
+  const monitor = new FlowMonitor(sim);
+  const duration = num('duration') ?? spec.duration ?? 3600;
+  sim.run(duration);
+  const kpis = Object.fromEntries(built.kpis.map((k) => [k.name, k.value(sim)]));
+  checks.push(...sanityChecks(sim, monitor, kpis));
+  return { checks, kpis, seed: sim.seed, duration };
+}
+
+const worstOf = (checks) => (checks.some((c) => c.status === 'fail') ? 'fail' : checks.some((c) => c.status === 'warn') ? 'warn' : 'pass');
+
+/** The DXF's layers as lines of text, marking which pattern each matches. */
+function layerTable(layers, conv, st) {
+  const w = Math.max(5, ...layers.map((l) => l.name.length));
+  return layers.map((l) => {
+    const role = conv.test(l.name) ? '→ conveyors' : st.test(l.name) ? '→ stations' : '';
+    const types = Object.entries(l.types).map(([t, n]) => `${n} ${t}`).join(', ');
+    return `  ${l.name.padEnd(w)}  ${String(l.entities).padStart(5)}  ${types}${role ? `  ${role}` : ''}`;
+  });
+}
+
 function fmt(v) {
   if (!Number.isFinite(v)) return '—';
   return Math.abs(v) < 10 && v % 1 !== 0 ? v.toFixed(2) : Math.round(v).toLocaleString('en-US');
@@ -127,7 +189,8 @@ function fmt(v) {
 
 switch (cmd) {
   case 'import': {
-    if (files.length !== 1 || !flags.out) fail(HELP);
+    if (files.length !== 1 || (!flags.out && !flags['list-layers'])) fail(HELP);
+    if (flags.ids !== undefined && !['stable', 'index'].includes(flags.ids)) fail(`--ids must be stable or index, not "${flags.ids}"`);
     const f = files[0];
     let layout;
     if (/\.(dxf|dwg)$/i.test(f)) {
@@ -137,16 +200,33 @@ switch (cmd) {
       } catch (e) {
         fail(`${f}: ${e.message}`);
       }
+      // The same defaults as dxfToLayout.
+      const conv = regex('conveyor-layer') ?? /conv|belt|roller/i;
+      const st = regex('station-layer') ?? /stat|pick|pack|work/i;
+      let layers;
       try {
-        layout = dxfToLayout(text, {
-          scale: num('scale'),
-          conveyorLayer: regex('conveyor-layer'),
-          stationLayer: regex('station-layer'),
-        });
+        layers = dxfLayers(text);
+        layout = dxfToLayout(text, { scale: num('scale'), conveyorLayer: conv, stationLayer: st, stableIds: flags.ids !== 'index' });
       } catch (e) {
         fail(`${f}: ${e.message}`);
       }
-    } else layout = read(f);
+      const table = layerTable(layers, conv, st);
+      if (flags['list-layers']) {
+        console.log(`${f}: ${layers.length} layer${layers.length === 1 ? '' : 's'} with entities (conveyors: ${conv}, stations: ${st})`);
+        for (const l of table) console.log(l);
+        break;
+      }
+      const none = [];
+      if (flags['conveyor-layer'] !== undefined && !layers.some((l) => conv.test(l.name))) none.push(`--conveyor-layer ${conv} matches no layer`);
+      if (flags['station-layer'] !== undefined && !layers.some((l) => st.test(l.name))) none.push(`--station-layer ${st} matches no layer`);
+      if (!none.length && !layout.conveyors.length) none.push(`no conveyor lines found (conveyor layers: ${conv})`);
+      if (none.length) fail(`${f}: ${none.join('; ')}. The drawing's layers:\n${table.join('\n')}\nPick them with --conveyor-layer and --station-layer (regular expressions, case-insensitive).`);
+      console.error(`${f}: layers (conveyors: ${conv}, stations: ${st}):`);
+      for (const l of table) console.error(l);
+    } else {
+      if (flags['list-layers']) fail('--list-layers reads a DXF drawing');
+      layout = read(f);
+    }
     if (!layout.conveyors?.length && !layout.stations?.length) fail(`${f}: no conveyors or stations found (check the layer names: --conveyor-layer, --station-layer)`);
     const spec = layoutToScenario(layout, { name: basename(f).replace(/\.[^.]+$/, ''), processTime: num('process'), rate: num('rate') });
     const issues = validateScenario(spec);
@@ -158,7 +238,7 @@ switch (cmd) {
       for (const i of issues) console.error(`  ${i.path}: ${i.message}`);
       process.exit(1);
     }
-    console.log('Next: set rates, times and destinations, then `openflow3d build` it.');
+    console.log(`Next: set rates, times and destinations, check it with \`openflow3d check ${flags.out}\`, then \`openflow3d build\` it.`);
     break;
   }
   case 'validate': {
@@ -201,21 +281,45 @@ switch (cmd) {
     const built = buildScenario(sim, spec);
     if (kpiWarnings(files[0], sim, built) && flags.strict) process.exit(1);
     const rec = flags.csv ? new KpiRecorder(sim, built.kpis, num('every') ?? 60) : null;
+    const monitor = new FlowMonitor(sim);
     const duration = num('duration') ?? spec.duration ?? 3600;
     const t0 = performance.now();
     sim.run(duration);
     const ms = performance.now() - t0;
     const kpis = Object.fromEntries(built.kpis.map((k) => [k.name, k.value(sim)]));
+    const findings = sanityChecks(sim, monitor, kpis).filter((c) => c.status === 'warn' || c.status === 'fail');
     if (rec) writeFileSync(flags.csv, rec.toCSV());
     if (flags.history) writeFileSync(flags.history, historyCSV(sim));
-    if (flags.json) console.log(JSON.stringify({ scenario: spec.name ?? basename(files[0]), kpis, ...summary(sim) }, null, 2));
+    if (flags.json) console.log(JSON.stringify({ scenario: spec.name ?? basename(files[0]), kpis, ...summary(sim), checks: findings }, null, 2));
     else {
       console.log(`${spec.name ?? basename(files[0])}: ${duration} s simulated in ${(ms / 1000).toFixed(2)} s (seed ${sim.seed})`);
       const w = Math.max(...Object.keys(kpis).map((k) => k.length), 4);
       for (const [k, v] of Object.entries(kpis)) console.log(`  ${k.padEnd(w)}  ${fmt(v)}`);
       if (flags.csv) console.log(`KPIs every ${num('every') ?? 60} s → ${flags.csv}`);
       if (flags.history) console.log(`Load history → ${flags.history}`);
+      for (const c of findings) console.error(`${MARK[c.status]} ${c.name}: ${c.detail}`);
+      if (findings.length) console.error(`(sanity checks; \`openflow3d check ${files[0]}\` lists them all)`);
     }
+    break;
+  }
+  case 'check': {
+    if (!files.length) fail(HELP);
+    let bad = 0;
+    const all = [];
+    for (const f of files) {
+      const r = checkScenario(f, read(f));
+      const status = worstOf(r.checks);
+      if (status === 'fail' || (status === 'warn' && flags.strict)) bad++;
+      if (flags.json) {
+        all.push({ file: f, status, seed: r.seed, duration: r.duration, checks: r.checks, kpis: r.kpis });
+        continue;
+      }
+      console.log(`${MARK[status]} ${f}: ${status}${r.seed !== undefined ? ` (${r.duration} s, seed ${r.seed})` : ''}`);
+      const w = Math.max(...r.checks.map((c) => c.name.length));
+      for (const c of r.checks) console.log(`  ${MARK[c.status]} ${c.status.padEnd(4)}  ${c.name.padEnd(w)}  ${c.detail}`);
+    }
+    if (flags.json) console.log(JSON.stringify(files.length === 1 ? all[0] : all, null, 2));
+    process.exit(bad ? 1 : 0);
     break;
   }
   case 'compare': {
@@ -316,6 +420,7 @@ switch (cmd) {
       page = buildScenePage({
         scenario,
         modelsFile: flags.models,
+        strict: !!flags.strict,
         title: flags.title,
         ...(flags.strings ? (() => {
           const { lang, ...strings } = read(flags.strings);
@@ -333,6 +438,8 @@ switch (cmd) {
     } catch (e) {
       fail(`${files[0]}:\n${e.message}`);
     }
+    for (const w of page.warnings) console.error(`⚠ ${w}`);
+    if (page.warnings.length) console.error('(these slots are never drawn; --strict makes this an error)');
     writeFileSync(flags.out, page.html);
     const kib = Buffer.byteLength(page.html) / 1024;
     const budget = num('budget') ?? 2048;
@@ -340,6 +447,73 @@ switch (cmd) {
     console.log(`${flags.out}: ${kib.toFixed(0)} KiB (budget ${budget} KiB)${kib > budget ? '  OVER BUDGET' : ''}`);
     console.log('Open it in a browser, or capture it frame by frame with window.render(t) (add ?capture to hide the controls).');
     if (kib > budget) process.exit(1);
+    break;
+  }
+  case 'models': {
+    const sub = files.shift();
+    if (sub !== 'add' || files.length !== 2) fail(HELP);
+    const [slot, model] = files;
+    if (flags.up !== undefined && !['y', 'z'].includes(flags.up)) fail(`--up must be y or z, not "${flags.up}"`);
+    if (flags.units !== undefined && !(flags.units in FILE_UNITS)) fail(`--units must be one of ${Object.keys(FILE_UNITS).join(', ')}, not "${flags.units}"`);
+    if (flags.units !== undefined && flags.scale !== undefined) fail('give --units or --scale, not both');
+    const out = flags.models ?? 'models.json';
+    const ids = flags.scenario ? (() => {
+      const spec = read(flags.scenario);
+      try {
+        assertScenario(spec);
+      } catch (e) {
+        fail(`${flags.scenario}:\n${e.message}`);
+      }
+      const sim = new Simulation({ seed: spec.seed, dt: spec.dt });
+      buildScenario(sim, spec);
+      return [...sim.nodes].map((n) => n.id);
+    })() : undefined;
+    const issues = checkModelSlots([slot], ids);
+    if (issues.length) fail(issues.map((i) => i.message).join('\n'));
+    let report;
+    try {
+      report = inspectGltf(readFileSync(model));
+    } catch (e) {
+      fail(`${model}: ${e.message}`);
+    }
+    const p = report.placement;
+    const scale = flags.units !== undefined ? FILE_UNITS[flags.units] : flags.scale !== undefined ? num('scale') : p?.scale ?? 1;
+    const up = flags.up ?? p?.up ?? 'y';
+    // Real paths, so a symlinked folder (macOS /var -> /private/var) gives a short relative path.
+    const real = (p) => {
+      try {
+        return realpathSync(p);
+      } catch {
+        return resolve(p);
+      }
+    };
+    const entry = { src: relative(real(dirname(resolve(out))), real(model)).split(sep).join('/') };
+    if (scale !== 1) entry.scale = scale;
+    if (up === 'z') entry.up = 'z';
+    if (p) {
+      // Recentre and put the base on the floor, with the units and up axis chosen.
+      const b = report.bounds;
+      const lo = up === 'z' ? [b.min[0], b.min[2], -b.max[1]] : b.min;
+      const hi = up === 'z' ? [b.max[0], b.max[2], -b.min[1]] : b.max;
+      const r = (x) => Math.round(x * 1000) / 1000 + 0;
+      const off = [r((-(lo[0] + hi[0]) / 2) * scale), r(-lo[1] * scale), r((-(lo[2] + hi[2]) / 2) * scale)];
+      if (Math.abs(off[1]) > 0.01 || Math.hypot(off[0], off[2]) > 0.05) entry.offset = off;
+      const size = [0, 1, 2].map((k) => r((hi[k] - lo[k]) * scale));
+      console.log(`${model}: ${size.join(' × ')} m (x × height × z) with scale ${scale}${flags.units || flags.scale ? '' : ` (${p.unitsReason})`}, ${up === 'z' ? 'Z-up' : 'Y-up'}${flags.up ? '' : ` (${p.upReason})`}`);
+    }
+    let models = {};
+    if (existsSync(out)) {
+      models = read(out);
+      if (!models || typeof models !== 'object' || Array.isArray(models)) fail(`${out}: must be a JSON object of slot: model`);
+    }
+    const had = slot in models;
+    const prev = typeof models[slot] === 'object' && models[slot] ? models[slot] : {};
+    // Keep the slot's other settings (animation, tint, lod...); replace what this command decides.
+    const { src: _s, scale: _k, up: _u, offset: _o, ...keep } = prev;
+    models[slot] = { ...entry, ...keep };
+    writeFileSync(out, `${JSON.stringify(models, null, 2)}\n`);
+    console.log(`${out}: ${had ? 'updated' : 'added'} "${slot}": ${JSON.stringify(models[slot])}`);
+    console.log('Check the picture: `openflow3d build <scenario.json> -o scene.html --models ' + out + '`.');
     break;
   }
   case 'schema':

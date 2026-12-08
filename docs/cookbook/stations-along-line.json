@@ -1,0 +1,257 @@
+{
+  "$schema": "../../schema/scenario-v1.json",
+  "version": 1,
+  "name": "Three stations along a line, each on a spur",
+  "seed": 1,
+  "duration": 7200,
+  "nodes": [
+    {
+      "type": "source",
+      "id": "in",
+      "output": "main1",
+      "rate": 180,
+      "load": {
+        "kind": "carton",
+        "length": 0.6,
+        "width": 0.4,
+        "height": 0.3,
+        "dest": [
+          "pack1",
+          "pack2",
+          "pack3"
+        ]
+      }
+    },
+    {
+      "type": "track",
+      "id": "main1",
+      "path": {
+        "start": [
+          0,
+          0.8,
+          0
+        ],
+        "segments": [
+          {
+            "to": [
+              10,
+              0.8,
+              0
+            ]
+          }
+        ]
+      },
+      "speed": 1,
+      "style": "belt",
+      "exits": [
+        "spur1",
+        "main2"
+      ]
+    },
+    {
+      "type": "track",
+      "id": "spur1",
+      "path": {
+        "start": [
+          10,
+          0.8,
+          0
+        ],
+        "segments": [
+          {
+            "to": [
+              11,
+              0.8,
+              1
+            ]
+          },
+          {
+            "to": [
+              11,
+              0.8,
+              4
+            ]
+          }
+        ]
+      },
+      "speed": 0.5,
+      "style": "belt",
+      "exits": [
+        "pack1"
+      ]
+    },
+    {
+      "type": "station",
+      "id": "pack1",
+      "position": [
+        11,
+        0.8,
+        4.6
+      ],
+      "yaw": 90,
+      "processTime": 45,
+      "output": "ship"
+    },
+    {
+      "type": "track",
+      "id": "main2",
+      "path": {
+        "start": [
+          10,
+          0.8,
+          0
+        ],
+        "segments": [
+          {
+            "to": [
+              20,
+              0.8,
+              0
+            ]
+          }
+        ]
+      },
+      "speed": 1,
+      "style": "belt",
+      "exits": [
+        "spur2",
+        "main3"
+      ]
+    },
+    {
+      "type": "track",
+      "id": "spur2",
+      "path": {
+        "start": [
+          20,
+          0.8,
+          0
+        ],
+        "segments": [
+          {
+            "to": [
+              21,
+              0.8,
+              1
+            ]
+          },
+          {
+            "to": [
+              21,
+              0.8,
+              4
+            ]
+          }
+        ]
+      },
+      "speed": 0.5,
+      "style": "belt",
+      "exits": [
+        "pack2"
+      ]
+    },
+    {
+      "type": "station",
+      "id": "pack2",
+      "position": [
+        21,
+        0.8,
+        4.6
+      ],
+      "yaw": 90,
+      "processTime": 45,
+      "output": "ship"
+    },
+    {
+      "type": "track",
+      "id": "main3",
+      "path": {
+        "start": [
+          20,
+          0.8,
+          0
+        ],
+        "segments": [
+          {
+            "to": [
+              30,
+              0.8,
+              0
+            ]
+          }
+        ]
+      },
+      "speed": 1,
+      "style": "belt",
+      "exits": [
+        "spur3"
+      ]
+    },
+    {
+      "type": "track",
+      "id": "spur3",
+      "path": {
+        "start": [
+          30,
+          0.8,
+          0
+        ],
+        "segments": [
+          {
+            "to": [
+              31,
+              0.8,
+              1
+            ]
+          },
+          {
+            "to": [
+              31,
+              0.8,
+              4
+            ]
+          }
+        ]
+      },
+      "speed": 0.5,
+      "style": "belt",
+      "exits": [
+        "pack3"
+      ]
+    },
+    {
+      "type": "station",
+      "id": "pack3",
+      "position": [
+        31,
+        0.8,
+        4.6
+      ],
+      "yaw": 90,
+      "processTime": 45,
+      "output": "ship"
+    },
+    {
+      "type": "sink",
+      "id": "ship"
+    }
+  ],
+  "kpis": [
+    {
+      "name": "Packed / h",
+      "rate": "ship.consumed"
+    },
+    {
+      "name": "pack1 busy",
+      "utilisation": "pack1"
+    },
+    {
+      "name": "pack2 busy",
+      "utilisation": "pack2"
+    },
+    {
+      "name": "pack3 busy",
+      "utilisation": "pack3"
+    }
+  ]
+}

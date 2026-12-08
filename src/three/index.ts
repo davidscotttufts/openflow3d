@@ -28,6 +28,8 @@ export {
   MODEL_SLOTS,
   MODEL_SLOT_PREFIXES,
   isKnownSlot,
+  checkModelSlots,
+  type ModelSlotIssue,
   type ModelSource,
   type ModelSpec,
   type ModelSlots,

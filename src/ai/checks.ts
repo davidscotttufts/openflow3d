@@ -1,5 +1,7 @@
 import { busyTotals } from '../core/bottleneck.js';
 import { Sink } from '../core/equipment/sink.js';
+import { Station } from '../core/equipment/station.js';
+import { Track } from '../core/track.js';
 import type { Simulation } from '../core/simulation.js';
 
 /**
@@ -62,15 +64,21 @@ export interface SanityCheck {
 }
 
 const r3 = (x: number) => Math.round(x * 1000) / 1000;
+const r1 = (x: number) => Math.round(x * 10) / 10;
 
 /**
  * Sanity checks on a finished run, for people and assistants who build
  * scenarios: are loads conserved, does Little's law hold, is the system
  * keeping up, are utilisations and KPIs in range, does every sink receive
- * anything. Start `monitor` at time 0, before the run, for the conservation and
- * Little's-law checks.
+ * anything, can every load reach where it is sent, is a part saturated while
+ * work piles up. Start `monitor` at time 0, before the run, for the
+ * conservation and Little's-law checks.
+ *
+ * Pass the scenario's KPI values as `kpis` (an empty object when it defines
+ * none, which is a warning: a run with nothing measured proves little). Leave
+ * `kpis` out and the KPI check is not made.
  */
-export function sanityChecks(sim: Simulation, monitor: FlowMonitor, kpis: Record<string, number> = {}): SanityCheck[] {
+export function sanityChecks(sim: Simulation, monitor: FlowMonitor, kpis?: Record<string, number>): SanityCheck[] {
   const out: SanityCheck[] = [];
   const sinks = [...sim.nodes].filter((n): n is Sink => n instanceof Sink);
   const consumed = sinks.reduce((a, s) => a + sim.metrics.count(`${s.id}.consumed`), 0);
@@ -122,12 +130,13 @@ export function sanityChecks(sim: Simulation, monitor: FlowMonitor, kpis: Record
 
   // Keeping up: loads in the system should not keep growing.
   const w = monitor.wip;
+  let growing = false;
   if (w.length >= 9) {
     const third = Math.floor(w.length / 3);
     const mean = (a: [number, number][]) => a.reduce((s, x) => s + x[1], 0) / a.length;
     const mid = mean(w.slice(third, 2 * third));
     const end = mean(w.slice(2 * third));
-    const growing = end > mid * 1.25 && end - mid > 10;
+    growing = end > mid * 1.25 && end - mid > 10;
     out.push({
       name: 'keeping up',
       status: growing ? 'warn' : 'pass',
@@ -160,13 +169,86 @@ export function sanityChecks(sim: Simulation, monitor: FlowMonitor, kpis: Record
       : { name: 'utilisation', status: 'pass', detail: 'Every busy share is between 0 and 100%.' },
   );
 
-  // KPIs finite.
-  const bad = Object.entries(kpis).filter(([, v]) => !Number.isFinite(v));
-  out.push(
-    bad.length
-      ? { name: 'KPIs', status: 'fail', detail: `Not a finite number: ${bad.map(([k]) => k).join(', ')}.` }
-      : { name: 'KPIs', status: 'pass', detail: `${Object.keys(kpis).length} KPIs are finite numbers.` },
-  );
+  // KPIs finite, and some defined.
+  if (kpis) {
+    const bad = Object.entries(kpis).filter(([, v]) => !Number.isFinite(v));
+    const n = Object.keys(kpis).length;
+    out.push(
+      bad.length
+        ? { name: 'KPIs', status: 'fail', detail: `Not a finite number: ${bad.map(([k]) => k).join(', ')}.` }
+        : n
+          ? { name: 'KPIs', status: 'pass', detail: `${n} KPIs are finite numbers.` }
+          : { name: 'KPIs', status: 'warn', detail: 'The scenario defines no KPIs, so nothing is measured: add "kpis" (e.g. { "name": "Throughput", "rate": "<sink>.consumed" }).' },
+    );
+  }
+
+  // Loads sent where they cannot get to: a track whose exits none lead to the
+  // load's destination (`<track>.unreachable`), a fleet that cannot reach a
+  // pickup or drop (`<fleet>.unreachable`). A modelling error, not congestion.
+  const unreachable = Object.entries(snap).filter(([k, v]) => k.endsWith('.unreachable') && k !== 'route.unreachable' && v > 0);
+  const routeOnly = snap['route.unreachable'] ?? 0;
+  if (unreachable.length)
+    out.push({
+      name: 'reachable',
+      status: 'fail',
+      detail: `Loads were sent where they cannot get to: ${unreachable.map(([k, v]) => `${k.slice(0, -12)} (${v.toLocaleString('en-US')} times)`).join(', ')}. No exit of that node leads to the load's destination: check its exits and the destination's id, and that every station on the way has an output.`,
+      values: Object.fromEntries(unreachable),
+    });
+  else if (routeOnly > 0)
+    out.push({
+      name: 'reachable',
+      status: 'warn',
+      detail: `${routeOnly.toLocaleString('en-US')} routing decisions found no working exit towards the load's destination (route.unreachable): the exits that lead there were down at the time.`,
+      values: { 'route.unreachable': routeOnly },
+    });
+  else out.push({ name: 'reachable', status: 'pass', detail: 'Every load could be routed towards its destination.' });
+
+  // Saturated: a part busy all the time while work piles up or arrivals are turned away.
+  const T = sim.time;
+  if (T > 0) {
+    const full = [...busyTotals(sim)].filter(([, total]) => total >= 0.97 * T).map(([id, total]) => [id, total / T] as const);
+    if (full.length && (growing || blocked.length))
+      out.push({
+        name: 'overloaded',
+        status: 'warn',
+        detail: `${full.map(([id, u]) => `${id} (${Math.round(u * 100)}% busy)`).join(', ')} ${full.length > 1 ? 'are' : 'is'} busy all the time while ${growing ? 'loads in the system keep growing' : 'arrivals are turned away'}: demand is above ${full.length > 1 ? 'their' : 'its'} capacity. Add capacity there, shorten its process time, or lower the demand.`,
+        values: Object.fromEntries(full.map(([id, u]) => [id, r3(u)])),
+      });
+  }
+
+  // Stations nothing reached: usually a station no track leads to.
+  const stations = [...sim.nodes].filter((n): n is Station => n instanceof Station);
+  const unused = stations.filter((s) => !sim.metrics.count(`${s.id}.processed`) && s.busy.busyTime(sim.time) <= 0);
+  if (stations.length && T >= 600)
+    out.push(
+      unused.length
+        ? { name: 'stations used', status: 'warn', detail: `No load reached ${unused.map((s) => s.id).join(', ')}: check that a track lists ${unused.length > 1 ? 'each' : 'it'} in its "exits" and that loads are routed there.` }
+        : { name: 'stations used', status: 'pass', detail: stations.length > 1 ? `All ${stations.length} stations processed loads.` : 'The station processed loads.' },
+    );
+
+  // A station a track hands loads to should be at that track's end: loads jump
+  // the gap otherwise (a station drawn along a line it is not connected to).
+  const gaps: string[] = [];
+  const at = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 };
+  let handovers = 0;
+  for (const t of sim.nodes) {
+    if (!(t instanceof Track)) continue;
+    const end = t.path.pointAt(t.length, at);
+    for (const e of t.exits) {
+      if (!(e instanceof Station)) continue;
+      handovers++;
+      const o = e.frame.origin;
+      const d = Math.hypot(o.x - end.x, o.z - end.z);
+      if (d > 3) gaps.push(`${e.id} is ${r1(d)} m from the end of ${t.id}`);
+    }
+  }
+  if (gaps.length)
+    out.push({
+      name: 'connected',
+      status: 'warn',
+      detail: `${gaps.join('; ')}, where loads leave it: loads jump the gap. For stations along a line, cut the line at each station and add a spur to it (see docs/cookbook).`,
+    });
+  else if (handovers) out.push({ name: 'connected', status: 'pass', detail: 'Every station a conveyor feeds is at that conveyor\'s end.' });
 
   // Every sink receives something.
   const idle = sinks.filter((s) => !sim.metrics.count(`${s.id}.consumed`));
