@@ -1,7 +1,7 @@
 import type { FlowNode, LoadInit } from '../load.js';
 import type { Rng } from '../rng.js';
 import type { Simulation } from '../simulation.js';
-import { assertCapacity, assertId, assertInteger, assertNode, assertNonNegative } from './check.js';
+import { assertCapacity, assertId, assertInteger, assertNode, assertNonNegative, warnUnknownKeys } from './check.js';
 
 export interface SourceOptions {
   id: string;
@@ -40,6 +40,7 @@ export class Source {
     private readonly opts: SourceOptions,
   ) {
     this.id = assertId('Source', opts);
+    warnUnknownKeys((m) => sim.warn(m), `Source "${opts.id}"`, opts, ['id', 'output', 'interval', 'make', 'limit', 'startAt']);
     assertNode(opts.id, 'output', opts.output);
     if (typeof opts.interval === 'number') assertCapacity(opts.id, 'interval', opts.interval); // Infinity: one arrival only
     else if (typeof opts.interval !== 'function') throw new TypeError(`"${opts.id}": interval is required: a number of seconds or a function (got ${opts.interval === undefined ? 'nothing' : typeof opts.interval})`);

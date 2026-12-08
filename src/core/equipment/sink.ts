@@ -1,7 +1,7 @@
 import type { FlowNode, Load, LoadSize } from '../load.js';
 import { type Pose, type Vec3, setPose } from '../math.js';
 import type { Simulation } from '../simulation.js';
-import { assertId, assertPoint } from './check.js';
+import { assertId, assertPoint, warnUnknownKeys } from './check.js';
 
 export interface SinkOptions {
   id: string;
@@ -24,6 +24,7 @@ export class Sink implements FlowNode {
     private readonly opts: SinkOptions,
   ) {
     this.id = assertId('Sink', opts);
+    warnUnknownKeys((m) => sim.warn(m), `Sink "${opts.id}"`, opts, ['id', 'position', 'onConsume']);
     assertPoint(opts.id, 'position', opts.position);
     this.position = opts.position ?? { x: 0, y: 0, z: 0 };
     sim.add(this);
