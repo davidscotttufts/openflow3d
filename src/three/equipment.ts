@@ -22,7 +22,7 @@ import type { Simulation } from '../core/simulation.js';
 import { Track } from '../core/track.js';
 import { handlingRenderers, operatorFigure, orientedBox } from './handling.js';
 import { applyYawPitch, boxMatrix, rectProfile, sweep, unitBox } from './geometry.js';
-import { ModelAnimator, type ModelLibrary, type PreparedModel } from './models.js';
+import { keyOf, ModelAnimator, type ModelLibrary, place, type PreparedModel } from './models.js';
 import type { Theme } from './theme.js';
 
 /** What an equipment renderer gives back: a static object, and optionally a per-frame update. */
@@ -331,7 +331,7 @@ export const stationRenderer: EquipmentRenderer = (node, ctx) => {
   // The operator: a model, or a simple figure.
   const op = ctx.models?.get('operator');
   if (op) {
-    const o = place(op, animators);
+    const o = place(op, animators, keyOf(s.id));
     o.position.x += ox;
     o.position.z += oz;
     // Face the load area (models face +x).
@@ -365,13 +365,6 @@ export const modelRenderer: EquipmentRenderer = (node, ctx) => {
   g.add(place(model, animators));
   return { object: shadow(g), update: animators.length ? (n, sim) => animators.forEach((x) => x.update(n, sim)) : undefined };
 };
-
-/** A placed copy of a model; registers its animator if the model is animated. */
-function place(model: PreparedModel, animators: ModelAnimator[]): Object3D {
-  const o = model.instantiate();
-  if (model.spec.animation && model.animations.length) animators.push(new ModelAnimator(o, model));
-  return o;
-}
 
 /**
  * Instanced copies of a part (a model's meshes, or a plain box), each placed

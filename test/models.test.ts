@@ -141,6 +141,31 @@ describe('model slots', () => {
     expect(lib.owns((parts.children[0] as Mesh).geometry)).toBe(true);
   });
 
+  it('varied models: each placement picks a variant and is dressed by its key, the same every time', () => {
+    const man = new Group();
+    man.add(new Mesh(new BoxGeometry(0.5, 1.8, 0.3), new MeshStandardMaterial()));
+    const woman = new Group();
+    woman.add(new Mesh(new BoxGeometry(0.45, 1.6, 0.3), new MeshStandardMaterial()));
+    const lib = modelLibrary({
+      operator: { src: man, variants: [woman], variant: (k) => k % 2, vary: (o, k) => o.scale.setScalar(k > 9 ? 1.1 : 1) },
+    });
+    const op = lib.get('operator')!;
+    const h = (k: number) => new Box3().setFromObject(op.copyFor(k).object).getSize(new Vector3()).y;
+    expect(h(0)).toBeCloseTo(1.8);
+    expect(h(1)).toBeCloseTo(1.6);
+    expect(h(11)).toBeCloseTo(1.76);
+    expect(op.copyFor(1).model).toBe(op.variants[0]);
+    expect(lib.owns((op.variants[0]!.parts[0]!).geometry)).toBe(true);
+    // Stations show different people: the station's id is the key.
+    const sim = new Simulation();
+    const ctx = { theme: defaultTheme, material: materialCache(), models: lib };
+    const heights = ['a', 'b', 'c', 'd', 'e', 'f'].map((id) => {
+      const st = new Station(sim, { id, position: vec3(0, 0.8, 0), processTime: 1 });
+      return new Box3().setFromObject(defaultRenderers.map((r) => r(st, ctx)).find(Boolean)!.object).getSize(new Vector3()).y.toFixed(2);
+    });
+    expect(new Set(heights).size).toBeGreaterThan(1);
+  });
+
   it('conveyor roller and support slots replace the plain rollers and legs', () => {
     const roller = new Group();
     roller.add(new Mesh(new BoxGeometry(0.05, 0.05, 0.4).translate(0, -0.025, 0), new MeshStandardMaterial()));

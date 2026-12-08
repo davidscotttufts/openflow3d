@@ -29,9 +29,11 @@ pallet-rack.glb, pallet-jack.glb, packing-station.glb, and the pallet in pallet-
   (Cole Biesemeyer), Gazebo Fuel, https://fuel.gazebosim.org/1.0/OpenRobotics/models/<name>
   CC BY 4.0. Changes: rotated to Y-up; the pallet resized to 1.2 x 0.8 m.
 
-worker.glb
-  "Worker" by Quaternius, https://poly.pizza/m/Yg2bQZO6Hj, CC0 1.0.
-  Changes: materials merged, unused animations removed.
+human-male.glb, human-female.glb, skin-*.webp
+  Made with MakeHuman / MPFB 2 (makehumancommunity.org): base mesh, body proxies, clothes,
+  hair, eyes, eyebrows and skins from the MakeHuman system assets, CC0 1.0; rig: MakeHuman
+  "game_engine". Idle, Walk and Work motions made for openflow3d (CC0). Changes: simplified,
+  textures resized; the medium skin is the European skin darkened.
 
 case.glb, pallet-load.glb (cartons and stretch wrap)
   Made for openflow3d; cardboard texture "Cardboard004" from ambientCG.com, CC0 1.0.

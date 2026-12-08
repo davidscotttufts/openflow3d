@@ -13,6 +13,7 @@ import { fulfilmentCentreSpec } from '../scenarios/fulfilment-centre.js';
 import { makeBuilding } from './building.js';
 import { makeSkuLabels } from './labels.js';
 import { type PalletLayer, makePalletLayer } from './pallets.js';
+import { peopleSlot } from './people.js';
 import { type Props, makeProps, robotPalletizer } from './props.js';
 
 const q = new URLSearchParams(location.search);
@@ -90,7 +91,7 @@ const modelsReady = loadModels(
     'load:tote': { src: 'assets/eurobox.glb', lod: [{ distance: 14, src: 'assets/tote.glb' }, { distance: 45, src: null }] },
     'load:case': { src: 'assets/case.glb', tint: false, lod: [{ distance: 60, src: null }] },
     'vehicle:forklift': 'assets/forklift.glb',
-    operator: { src: 'assets/worker.glb', rotateY: 90, animation: { clip: 'Interact' } },
+    operator: peopleSlot('assets/'),
     'aisle.shuttle': 'assets/shuttle.glb',
     'aisle.lift': 'assets/lift.glb',
   },
@@ -105,15 +106,21 @@ const skuLabels = makeSkuLabels();
 // Pallets with exactly the cases on them (they grow at palletizers and shrink at depalletizers).
 let pallets: PalletLayer | null = null;
 const gltf = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-const propsReady = Promise.all(['pallet-rack', 'pallet-load', 'pallet-jack', 'packing-station', 'worker', 'case'].map((f) => gltf.loadAsync(`assets/${f}.glb`)))
-  .then(([rack, palletLoad, palletJack, packingStation, worker, carton]) => {
+const propsReady = Promise.all([Promise.all(['pallet-rack', 'pallet-load', 'pallet-jack', 'packing-station', 'case'].map((f) => gltf.loadAsync(`assets/${f}.glb`))), modelsReady])
+  .then(([[rack, palletLoad, palletJack, packingStation, carton], lib]) => {
+    const people = lib?.get('operator');
+    if (!people) throw new Error('no people model');
+    const person = (key: number) => {
+      const { object, model } = people.copyFor(key);
+      return { object, animations: model.animations };
+    };
     // The wooden pallet alone: the pallet-load model without its cartons and wrap.
     const bare = palletLoad!.scene.clone(true);
     for (const name of ['cartons', 'wrap']) bare.getObjectByName(name)?.removeFromParent();
     pallets = makePalletLayer(bare, carton!.scene);
     const z1 = outbound[0]!.position[2];
     props = makeProps(
-      { rack: rack!, palletLoad: palletLoad!, palletJack: palletJack!, packingStation: packingStation!, worker: worker! },
+      { rack: rack!, palletLoad: palletLoad!, palletJack: palletJack!, packingStation: packingStation!, person },
       {
         racks: { x0: 33, x1: 56, z0: 0, rows: 8 },
         packing: { x: -11, z: [31, 36.5, 42, 47.5] },

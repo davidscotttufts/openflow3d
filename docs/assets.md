@@ -48,6 +48,23 @@ operator: { src: '/models/picker.glb', animation: { clip: 'pick', drive: (node, 
 
 Without `drive`, a station's model loops while the station has loads and rests on the first frame when it is empty. Skinned (rigged) models work too: each placed copy gets its own skeleton.
 
+People (crew members) can play a clip per state: `animation: { clip: 'Work', states: { walking: 'Walk', working: 'Work', idle: 'Idle' } }`.
+
+## Varied models (people)
+
+One slot can show different people. `variants` lists other files with the same rig and clip names; `variant(key)` picks one per placement (0 is `src`), and `vary(copy, key)` changes the copy: scale for height, or swap a material for a skin or a shirt. Copies share materials, so replace a material rather than editing it. The key is stable (a station's id, a crew member's index), so a layout always shows the same people.
+
+```ts
+operator: {
+  src: '/models/man.glb',
+  variants: ['/models/woman.glb'],
+  variant: (key) => key % 2,
+  vary: (copy, key) => copy.scale.setScalar([0.96, 1, 1.05][key % 3]),
+}
+```
+
+The showcase's `examples/browser/people.ts` builds this from one MakeHuman figure: two builds, four skins, three heights, hair and clothes shades.
+
 ## Level of detail
 
 `lod` lists simpler versions for distant views. Each entry applies beyond its `distance` from the camera, in metres; `src: null` means the built-in box. Loads switch per load, every frame, and are still drawn with instancing: one draw call per model part. Keep load models small (hundreds of triangles), because thousands of them can be on screen.

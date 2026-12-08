@@ -11,6 +11,7 @@ import type { FlowNode } from '../core/load.js';
 import { type Pose, pose } from '../core/math.js';
 import type { Simulation } from '../core/simulation.js';
 import type { BuildContext, EquipmentRenderer } from './equipment.js';
+import { keyOf, ModelAnimator, place } from './models.js';
 import { applyYawPitch, boxMatrix, rectProfile, sweep, unitBox } from './geometry.js';
 
 const _p = new Vector3();
@@ -155,13 +156,14 @@ export const workstationRenderer: EquipmentRenderer = (node, ctx) => {
   }
   const op = ctx.models?.get('operator');
   if (op) {
-    const o = op.instantiate();
+    const animators: ModelAnimator[] = [];
+    const o = place(op, animators, keyOf(node.id));
     o.position.x += ws.operatorAt[0];
     o.position.z += ws.operatorAt[1];
     // Face the work position (models face +x).
     o.rotation.y += Math.atan2(ws.operatorAt[1], -ws.operatorAt[0]);
     g.add(o);
-    return { object: shadow(g) };
+    return { object: shadow(g), update: animators.length ? (n, sim) => animators.forEach((x) => x.update(n, sim)) : undefined };
   }
   g.add(operatorFigure(ctx, ws.operatorAt[0], ws.operatorAt[1]));
   return { object: shadow(g) };
@@ -408,8 +410,16 @@ export const crewRenderer: EquipmentRenderer = (node, ctx) => {
   const g = new Group();
   g.name = `crew:${node.id}`;
   const model = ctx.models?.get('operator');
-  const figures = node.members.map(() => {
-    const o = model ? model.instantiate() : operatorFigure(ctx, 0, 0);
+  // Each member a different person (the model's variants and `vary`), the same every run.
+  const base = keyOf(node.id);
+  const animators: (ModelAnimator | null)[] = [];
+  const figures = node.members.map((_, i) => {
+    let o: Object3D;
+    if (model) {
+      const { object, model: m } = model.copyFor((base + Math.imul(i + 1, 0x9e3779b1)) >>> 0);
+      o = object;
+      animators.push(m.animations.length && model.spec.animation ? new ModelAnimator(o, m) : null);
+    } else o = operatorFigure(ctx, 0, 0);
     o.traverse((c) => {
       c.castShadow = true;
     });
@@ -441,6 +451,8 @@ export const crewRenderer: EquipmentRenderer = (node, ctx) => {
         if (c && Math.hypot(c.x - m.pos.x, c.z - m.pos.z) > 0.3) yaw = Math.atan2(-(c.z - m.pos.z), c.x - m.pos.x);
       }
       o.rotation.y = yaw;
+      // Walking, working or waiting, each out of step with the others.
+      if (sim) animators[i]?.poseState(m.state, sim.time + i * 0.37);
     });
   };
   update(node);

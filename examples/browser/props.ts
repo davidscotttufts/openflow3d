@@ -4,11 +4,12 @@
 // the engine's gantry and moves with the simulation.
 //
 // Models (examples/assets, credited in NOTICE): pallet racking, pallet jack, packing station
-// and the pallet under each load by Open Robotics (CC BY 4.0); the worker by Quaternius (CC0).
+// and the pallet under each load by Open Robotics (CC BY 4.0); the packers are MakeHuman figures (CC0, see people.ts).
 // Everything else here is drawn in code.
 import { type FlowNode, Palletizer, type Simulation } from '../../src/core/index.js';
 import type { EquipmentRenderer } from '../../src/three/index.js';
 import {
+  type AnimationClip,
   AnimationMixer,
   BoxGeometry,
   CylinderGeometry,
@@ -22,7 +23,6 @@ import {
   Quaternion,
   Vector3,
 } from 'three';
-import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 
 export interface PropModels {
@@ -30,7 +30,8 @@ export interface PropModels {
   palletLoad: GLTF;
   palletJack: GLTF;
   packingStation: GLTF;
-  worker: GLTF;
+  /** The people: a varied copy per key and its clips (the showcase's `operator` model). */
+  person: (key: number) => { object: Object3D; animations: AnimationClip[] };
 }
 
 export interface Props {
@@ -166,9 +167,9 @@ export function makeProps(m: PropModels, layout: PropsLayout): Props {
   const benches = layout.packing.z.map((z) => at(layout.packing.x, 0, z, 0));
   group.add(instances(m.packingStation.scene, benches));
   const mixers: { mixer: AnimationMixer; duration: number; offset: number }[] = [];
-  const clip = m.worker.animations.find((a) => a.name === 'Interact') ?? m.worker.animations[0];
   layout.packing.z.forEach((z, i) => {
-    const w = cloneSkinned(m.worker.scene);
+    const { object: w, animations } = m.person(0x5eed + i);
+    const clip = animations.find((a) => a.name === 'Work') ?? animations[0];
     w.position.set(layout.packing.x + 1.05, 0, z);
     w.rotation.y = -Math.PI / 2; // facing the bench (−x)
     w.traverse((o) => (o.castShadow = true));

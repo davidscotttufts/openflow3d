@@ -1,5 +1,6 @@
 import {
   type AnimationClip,
+  type AnimationAction,
   AnimationMixer,
   Box3,
   type BufferGeometry,
@@ -45,8 +46,17 @@ export interface ModelSpec {
   tint?: boolean;
   /** Simpler versions for far away: used beyond `distance` metres from the camera. */
   lod?: { distance: number; src: ModelSource | null }[];
-  /** Animation to play, driven by simulation time. */
-  animation?: { clip?: string; drive?: AnimationDrive };
+  /**
+   * Animation to play, driven by simulation time. `states` picks a clip by what a person is
+   * doing (crew members: 'walking', 'working', 'idle', ...); others play `clip`.
+   */
+  animation?: { clip?: string; drive?: AnimationDrive; states?: Record<string, string> };
+  /** Other versions of the model (people of another build, say), fitted like `src`; same clip names. */
+  variants?: ModelSource[];
+  /** Which version a placement shows: 0 is `src`, 1 the first of `variants`. `key` is stable per placement. */
+  variant?: (key: number) => number;
+  /** Vary each placed copy (skin, height, clothes). Copies share materials: replace one to change it. */
+  vary?: (copy: Object3D, key: number) => void;
 }
 
 /**
@@ -78,6 +88,8 @@ export class PreparedModel {
   readonly parts: ModelPart[] = [];
   readonly size = new Vector3();
   readonly far: { distance: number; model: PreparedModel | null }[] = [];
+  /** The spec's `variants`, prepared. */
+  readonly variants: PreparedModel[] = [];
 
   constructor(
     /** The fitted model; clone it with `instantiate()` to place it. */
@@ -106,6 +118,18 @@ export class PreparedModel {
     return c;
   }
 
+  /**
+   * The copy for one placement (`key`: a person, a station): the version `spec.variant`
+   * picks, varied by `spec.vary`, with the model it came from (for its clips).
+   */
+  copyFor(key: number): { object: Object3D; model: PreparedModel } {
+    const i = this.spec.variant?.(key) ?? 0;
+    const model = (i > 0 && this.variants[i - 1]) || this;
+    const object = model.instantiate();
+    this.spec.vary?.(object, key);
+    return { object, model };
+  }
+
   /** The model to draw at a distance from the camera (this one, a simpler one, or null for the built-in box). */
   atDistance(d: number): PreparedModel | null {
     let m: PreparedModel | null = this;
@@ -120,11 +144,11 @@ export class PreparedModel {
  */
 export class ModelAnimator {
   private readonly mixer: AnimationMixer;
-  private readonly duration: number;
   private readonly drive: AnimationDrive;
-  private readonly action;
+  private action: AnimationAction;
+  private duration: number;
 
-  constructor(object: Object3D, model: PreparedModel) {
+  constructor(object: Object3D, private readonly model: PreparedModel) {
     const want = model.spec.animation?.clip;
     const clip = (want ? model.animations.find((c) => c.name === want) : model.animations[0]) ?? null;
     if (!clip) throw new Error(`Model has no animation${want ? ` named "${want}"` : ''}`);
@@ -136,10 +160,43 @@ export class ModelAnimator {
   }
 
   update(node: FlowNode, sim: Simulation): void {
-    const t = this.drive(node, sim, this.duration);
+    this.pose(this.drive(node, sim, this.duration));
+  }
+
+  /**
+   * Show the clip for a state (`spec.animation.states`; the default clip if it has none)
+   * at `t` seconds, looping.
+   */
+  poseState(state: string, t: number): void {
+    const name = this.model.spec.animation?.states?.[state];
+    const clip = name ? this.model.animations.find((c) => c.name === name) : undefined;
+    if (clip && clip !== this.action.getClip()) {
+      this.action.stop();
+      this.action = this.mixer.clipAction(clip);
+      this.action.play();
+      this.duration = clip.duration || 1;
+    }
+    this.pose(((t % this.duration) + this.duration) % this.duration);
+  }
+
+  private pose(t: number): void {
     this.action.time = Math.max(0, Math.min(this.duration, t));
     this.mixer.update(0);
   }
+}
+
+/** A placed copy of a model (`key`: which placement, for varied models); registers its animator if animated. */
+export function place(model: PreparedModel, animators: ModelAnimator[], key = 0): Object3D {
+  const { object, model: m } = model.copyFor(key);
+  if (model.spec.animation && m.animations.length) animators.push(new ModelAnimator(object, m));
+  return object;
+}
+
+/** A stable number for a string (an id), to vary placed models. */
+export function keyOf(id: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 16777619);
+  return h >>> 0;
 }
 
 /** Default animation drive: loop while the node is busy (stations: while processing), else hold the first frame. */
@@ -242,10 +299,7 @@ export class ModelLibrary {
     if (!this.owned) {
       this.owned = new Set();
       const all = new Set<PreparedModel>();
-      for (const m of this.bySlot.values()) {
-        all.add(m);
-        for (const f of m.far) if (f.model) all.add(f.model);
-      }
+      for (const m of this.bySlot.values()) for (const x of [m, ...m.variants, ...m.far.map((f) => f.model)]) if (x) all.add(x);
       for (const m of all)
         for (const p of m.parts) {
           this.owned.add(p.geometry);
@@ -266,10 +320,7 @@ export class ModelLibrary {
       x.dispose();
     };
     const all = new Set<PreparedModel>();
-    for (const m of this.bySlot.values()) {
-      all.add(m);
-      for (const f of m.far) if (f.model) all.add(f.model);
-    }
+    for (const m of this.bySlot.values()) for (const x of [m, ...m.variants, ...m.far.map((f) => f.model)]) if (x) all.add(x);
     for (const m of all)
       for (const p of m.parts) {
         free(p.geometry);
@@ -332,6 +383,7 @@ export async function loadModels(slots: ModelSlots, opts: ModelLoaderOptions = {
       for (const f of [...(spec.lod ?? [])].sort((a, b) => a.distance - b.distance)) {
         model.far.push({ distance: f.distance, model: f.src === null ? null : await prepare({ ...spec, lod: undefined }, fit, f.src) });
       }
+      for (const v of spec.variants ?? []) model.variants.push(await prepare(spec, fit, v));
       lib.set(slot, model);
     }),
   );
@@ -347,6 +399,10 @@ export function modelLibrary(slots: Record<string, ModelSpec & { src: Object3D }
     for (const f of [...(spec.lod ?? [])].sort((a, b) => a.distance - b.distance)) {
       if (f.src !== null && !(f.src instanceof Object3D)) throw new Error('modelLibrary: LOD sources must be Object3D or null');
       model.far.push({ distance: f.distance, model: f.src === null ? null : new PreparedModel(fitModel(f.src.clone(true), spec, fit), spec, []) });
+    }
+    for (const v of spec.variants ?? []) {
+      if (!(v instanceof Object3D)) throw new Error('modelLibrary: variants must be Object3D');
+      model.variants.push(new PreparedModel(fitModel(cloneSkinned(v), spec, fit), spec, (v.animations ?? []) as AnimationClip[]));
     }
     lib.set(slot, model);
   }
