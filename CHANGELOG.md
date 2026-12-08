@@ -2,7 +2,7 @@
 
 All notable changes. Versions follow [semantic versioning](docs/api.md).
 
-## Unreleased
+## 1.0.0-rc.4
 
 - **Walking operators:** `Crew` is a pool of people who walk (along aisles by default) to where work is and do it; the nearest free person goes, and waiting work is taken by priority, then age. A `Station` with `crew` waits for a person before processing (`<id>.operatorWait`) and is drawn without its own operator; the crew's people are drawn walking. Walking time and distance are reported (`<crew>.walkTime`, `.walkDistance`, `walkShare()`), and each person is a busy source (`<crew>/person/<i>`). Scenarios: a `crew` node and the station `crew` field.
 - **Fix:** the scenario validator rejected the station fields `slotPitch`, `columns`, `operator` and `operatorAt` that the schema allows.
