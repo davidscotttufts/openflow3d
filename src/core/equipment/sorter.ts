@@ -3,7 +3,7 @@ import type { BusySource, FailableParts, FlowNode, Load, LoadSize } from '../loa
 import { type Pose, pose } from '../math.js';
 import type { Path } from '../path.js';
 import type { Simulation } from '../simulation.js';
-import { assertInteger, assertNode, assertOneOf, assertPositive } from './check.js';
+import { assertId, assertInteger, assertNode, assertOneOf, assertPositive } from './check.js';
 
 /** Closest carriers may be, centre to centre, in metres: closer ones would overlap. */
 const MIN_CARRIER_PITCH = 0.3;
@@ -94,6 +94,9 @@ const EPS = 1e-9;
  * Counters: `<id>.inducted`, `<id>.sorted`, `<id>.recirculated`, `<id>.rejected`.
  * Utilisation is the share of carriers that are loaded.
  */
+/** How far apart, in metres, a sorter loop's end may be from its start. */
+const LOOP_GAP = 0.05;
+
 export class LoopSorter implements FlowNode, BusySource, FailableParts {
   readonly id: string;
   readonly path: Path;
@@ -133,13 +136,20 @@ export class LoopSorter implements FlowNode, BusySource, FailableParts {
     readonly sim: Simulation,
     opts: LoopSorterOptions,
   ) {
-    this.id = opts.id;
+    this.id = assertId('LoopSorter', opts);
     assertPositive(opts.id, 'speed', opts.speed);
     assertPositive(opts.id, 'pitch', opts.pitch);
     if (opts.carriers !== undefined && !(Number.isInteger(opts.carriers) && opts.carriers >= 1)) throw new Error(`"${opts.id}": carriers must be a whole number, 1 or more (got ${opts.carriers})`);
-    if (opts.maxLaps !== undefined && !(opts.maxLaps >= 1)) throw new Error(`"${opts.id}": maxLaps must be 1 or more (got ${opts.maxLaps})`);
+    if (opts.maxLaps !== undefined && opts.maxLaps !== Infinity) assertInteger(opts.id, 'maxLaps', opts.maxLaps);
     if (!opts.path || typeof opts.path.pointAt !== 'function') throw new TypeError(`"${opts.id}": path is required (the closed loop, a Path)`);
     if (!(opts.path.length > 0)) throw new Error(`"${opts.id}": the loop path has no length`);
+    {
+      // Carriers ride round and round: a path that doesn't end where it starts would make them jump the gap.
+      const a0 = opts.path.pointAt(0, { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 });
+      const a1 = opts.path.pointAt(opts.path.length, { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 });
+      const gap = Math.hypot(a1.x - a0.x, a1.y - a0.y, a1.z - a0.z);
+      if (!(gap <= LOOP_GAP)) throw new Error(`"${opts.id}": the loop path must be closed, but it ends ${gap.toFixed(2)} m from where it starts (at most ${LOOP_GAP} m)`);
+    }
     assertOneOf(opts.id, 'style', opts.style, ['tilt-tray', 'cross-belt'] as const);
     const count = opts.carriers ?? Math.floor(opts.path.length / (opts.pitch ?? 1));
     if (count >= 1 && opts.path.length / count < MIN_CARRIER_PITCH - 1e-9)

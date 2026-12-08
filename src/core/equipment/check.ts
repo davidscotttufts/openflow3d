@@ -51,6 +51,25 @@ export function assertNode(id: string, field: string, value: unknown, required =
   if (!n || typeof n.canAccept !== 'function' || typeof n.accept !== 'function') fail(id, field, value === undefined ? 'nothing' : value, required ? 'a node (it is required)' : 'a node');
 }
 
+/**
+ * The options object and its required `id`: a non-empty string. Every piece of
+ * equipment registers under its id (metrics, failures, routing), so a missing
+ * one would leave it out of `sim.nodes` without a word. Returns the id.
+ */
+export function assertId(kind: string, opts: unknown): string {
+  if (opts === null || typeof opts !== 'object') throw new TypeError(`${kind}: options must be an object with an id (got ${opts === null ? 'null' : typeof opts})`);
+  const id = (opts as { id?: unknown }).id;
+  if (typeof id !== 'string' || !id) throw new TypeError(`${kind}: id must be a non-empty string (got ${id === undefined ? 'nothing' : JSON.stringify(id)})`);
+  return id;
+}
+
+/** A load description's sizes (`length`, `width`, `height`, metres): each left out or a finite number above 0. */
+export function assertSizes(id: string, field: string, init: { length?: number; width?: number; height?: number } | undefined): void {
+  if (init === undefined) return;
+  if (init === null || typeof init !== 'object') fail(id, field, init, 'a load description (an object)');
+  for (const k of ['length', 'width', 'height'] as const) assertPositive(id, `${field}.${k}`, init[k]);
+}
+
 /** A number the user's own function returned (a process or pick time): finite and 0 or more. */
 export function checkTime(id: string, field: string, value: unknown, detail = ''): number {
   if (!(typeof value === 'number' && Number.isFinite(value) && value >= 0)) fail(id, field, `${String(value)}${detail}`, 'a finite number of seconds, 0 or more');
