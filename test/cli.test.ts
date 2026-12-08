@@ -1,16 +1,17 @@
 import { describe, expect, it } from 'vitest';
+import { distFresh } from './helpers/dist.js';
 import { goodsToPersonSpec } from '../examples/scenarios/goods-to-person.js';
 
 // Node modules through variables: the project has no Node type declarations.
 const mod = (m: string) => import(m) as Promise<any>;
 const { spawnSync } = await mod('node:child_process');
-const { existsSync, mkdtempSync, writeFileSync, readFileSync } = await mod('node:fs');
+const { mkdtempSync, writeFileSync, readFileSync } = await mod('node:fs');
 const { tmpdir } = await mod('node:os');
 const { join } = await mod('node:path');
 const node = (globalThis as any).process.execPath as string;
 
 // The CLI runs the built library (dist/); CI runs this file again after `npm run build`.
-const built = existsSync(new URL('../dist/core/index.js', import.meta.url));
+const built = distFresh(); // the built library, up to date (see helpers/dist.ts)
 const bin = new URL('../bin/openflow3d.mjs', import.meta.url).pathname;
 const dir: string = mkdtempSync(join(tmpdir(), 'of3d-cli-'));
 const file = (name: string, content: unknown) => {

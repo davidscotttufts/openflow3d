@@ -1,4 +1,5 @@
 import { afterAll, describe, expect, it } from 'vitest';
+import { distFresh } from './helpers/dist.js';
 // Node modules through variables: the project has no Node type declarations.
 const mod_ = (m: string) => import(m) as Promise<any>;
 const { mkdirSync, mkdtempSync, rmSync, writeFileSync } = await mod_('node:fs');
@@ -26,7 +27,7 @@ describe('scene builder', async () => {
   // These need `npm run build` (dist/ and the standalone runtime); skipped before it.
   const mod = await import(/* @vite-ignore */ '../bin/build-scene.mjs' as string).catch(() => null);
   const built = (() => {
-    if (!mod) return false;
+    if (!mod || !distFresh()) return false;
     try {
       mod.buildScenePage({ scenario: goodsToPersonSpec() });
       return true;

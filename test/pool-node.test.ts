@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { distFresh } from './helpers/dist.js';
 import { goodsToPersonSpec } from '../examples/scenarios/goods-to-person.js';
 import { ScenarioPool, type WorkerLike, handleRun, nodeWorker } from '../src/worker/index.js';
 
@@ -49,7 +50,7 @@ describe('ScenarioPool on real worker threads (nodeWorker)', () => {
     pool.close();
   }, 60_000);
 
-  it.skipIf(!existsSync(built))('runs a real scenario in the built worker script, matching a direct run', async () => {
+  it.skipIf(!distFresh())('runs a real scenario in the built worker script, matching a direct run', async () => {
     const pool = new ScenarioPool(nodeWorker(built), 2);
     const spec = goodsToPersonSpec();
     const [r] = await pool.replicate(spec, [3], { duration: 600 });

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { distFresh } from './helpers/dist.js';
 import { goodsToPersonSpec } from '../examples/scenarios/goods-to-person.js';
 import { installRenderHook } from '../src/three/render-hook.js';
 import type { FlowView } from '../src/three/view.js';
@@ -34,7 +35,7 @@ describe('render hook', () => {
 
 describe('offline scene builder', async () => {
   // These need `npm run build` (dist/ and the standalone runtime); skipped before it.
-  const built = await import(/* @vite-ignore */ '../bin/build-scene.mjs' as string)
+  const built = distFresh() && await import(/* @vite-ignore */ '../bin/build-scene.mjs' as string)
     .then((m: { buildScenePage(o: unknown): unknown }) => {
       try {
         m.buildScenePage({ scenario: goodsToPersonSpec() });
