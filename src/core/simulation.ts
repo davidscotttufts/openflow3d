@@ -204,6 +204,11 @@ export class Simulation {
     return this.loadMap.size;
   }
 
+  /** Loads created since the start (ids are given out in order from 1). */
+  get loadsCreated(): number {
+    return this.nextLoadId - 1;
+  }
+
   /** World pose of a load (or null if it is not held by any node). */
   poseOf(load: Load, out: Pose = pose()): Pose | null {
     return load.holder ? load.holder.poseOf(load, out) : null;
