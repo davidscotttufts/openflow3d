@@ -1,6 +1,6 @@
 export { Simulation, type SimulationOptions, type Stepper } from './simulation.js';
 export { Timeline, type ScenarioBuilder, type TimelineOptions, type CheckpointOptions } from './timeline.js';
-export { Track, type TrackOptions, type BlockedPolicy, type Router } from './track.js';
+export { Track, type TrackOptions, type BlockedPolicy, type MergePolicy, type Router } from './track.js';
 export { Path, PathBuilder } from './path.js';
 export { Load, type LoadInit, type LoadSize, type FlowNode, type HistoryEntry, type BusySource, type Failable, type FailableParts } from './load.js';
 export { Metrics, Stat, BusyTracker } from './metrics.js';

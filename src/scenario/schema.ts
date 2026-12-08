@@ -84,6 +84,9 @@ export const scenarioJsonSchema = {
               exits: { type: 'array', items: { type: 'string' } },
               style: { enum: ['roller', 'belt'] },
               supports: { enum: ['legs', 'hangers', 'none'], description: 'How a raised conveyor is held up. Default "legs".' },
+              mergePolicy: { enum: ['first-come', 'alternate', 'priority'], description: 'Where several tracks lead into this one: who goes first when loads wait on two at once. "first-come" (default) keeps the merge for the approach that got there first; "alternate" takes turns by mergeWeight; "priority" lets the higher mergePriority go first.' },
+              mergeWeight: { type: 'number', exclusiveMinimum: 0, description: 'Share of turns at an "alternate" merge this track leads into. Default 1.' },
+              mergePriority: { type: 'number', description: 'Rank at a "priority" merge this track leads into; higher goes first. Default 0.' },
             },
           },
           {

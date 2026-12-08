@@ -37,7 +37,24 @@ export interface TrackOptions {
    * or nothing. Default "legs".
    */
   supports?: 'legs' | 'hangers' | 'none';
+  /**
+   * For a track that several tracks lead into (a merge): who goes first when
+   * loads on two approaches wait to cross at the same time. "first-come"
+   * (default): the approach whose load got there first, which keeps the
+   * merge while its loads keep coming, so on a saturated merge another
+   * approach can wait for long. "alternate": the approaches take turns, in
+   * proportion to their `mergeWeight`. "priority": the approach with the
+   * higher `mergePriority` goes first (ties: first come).
+   */
+  mergePolicy?: MergePolicy;
+  /** This track's share of turns where it leads into an "alternate" merge: a finite number above 0. Default 1. */
+  mergeWeight?: number;
+  /** This track's rank where it leads into a "priority" merge; higher goes first. A finite number. Default 0. */
+  mergePriority?: number;
 }
+
+/** How a merge chooses between approaches whose loads wait to cross at the same time (see `TrackOptions.mergePolicy`). */
+export type MergePolicy = 'first-come' | 'alternate' | 'priority';
 
 const EPS = 1e-9;
 const DEG_RAD = Math.PI / 180;
@@ -60,6 +77,15 @@ export class Track implements FlowNode {
   readonly style: 'roller' | 'belt';
   /** How a raised conveyor is held up, for display. */
   readonly supports: 'legs' | 'hangers' | 'none';
+  /** How this track, as a merge, chooses between approaches waiting at the same time (`TrackOptions.mergePolicy`). */
+  mergePolicy: MergePolicy;
+  /** Share of turns at an "alternate" merge this track leads into (`TrackOptions.mergeWeight`). */
+  mergeWeight: number;
+  /** Rank at a "priority" merge this track leads into (`TrackOptions.mergePriority`). */
+  mergePriority: number;
+  /** "alternate" merges: each approach's finish tag (weighted fair queueing), and the tag of the last one served. */
+  private readonly mergeTags = new Map<Track, number>();
+  private mergeClock = 0;
   /** Loads on the track, front (furthest along) first. */
   readonly loads: Load[] = [];
   /** Downstream nodes, in priority order. The first exit is the default route. */
@@ -94,7 +120,13 @@ export class Track implements FlowNode {
     assertOneOf(opts.id, 'style', opts.style, ['roller', 'belt'] as const);
     assertOneOf(opts.id, 'supports', opts.supports, ['legs', 'hangers', 'none'] as const);
     if (opts.router !== undefined && typeof opts.router !== 'function') throw new TypeError(`Track "${opts.id}": router must be a function`);
-    warnUnknownKeys((m) => sim.warn(m), `Track "${opts.id}"`, opts, ['id', 'path', 'speed', 'spacing', 'policy', 'width', 'router', 'style', 'supports']);
+    warnUnknownKeys((m) => sim.warn(m), `Track "${opts.id}"`, opts, ['id', 'path', 'speed', 'spacing', 'policy', 'width', 'router', 'style', 'supports', 'mergePolicy', 'mergeWeight', 'mergePriority']);
+    assertOneOf(opts.id, 'mergePolicy', opts.mergePolicy, ['first-come', 'alternate', 'priority'] as const);
+    if (opts.mergeWeight !== undefined && !(typeof opts.mergeWeight === 'number' && Number.isFinite(opts.mergeWeight) && opts.mergeWeight > 0)) throw new Error(`Track "${opts.id}": mergeWeight must be a finite number above 0, got ${opts.mergeWeight}`);
+    if (opts.mergePriority !== undefined && !(typeof opts.mergePriority === 'number' && Number.isFinite(opts.mergePriority))) throw new Error(`Track "${opts.id}": mergePriority must be a finite number, got ${opts.mergePriority}`);
+    this.mergePolicy = opts.mergePolicy ?? 'first-come';
+    this.mergeWeight = opts.mergeWeight ?? 1;
+    this.mergePriority = opts.mergePriority ?? 0;
     this.id = opts.id;
     this.path = opts.path;
     this.speed = opts.speed ?? 0.8;
@@ -125,7 +157,7 @@ export class Track implements FlowNode {
     for (const n of nodes) {
       if (n instanceof Track) {
         const turn = this.turnInto(n);
-        if (turn > 150 + 1e-6) this.sim.warn(`Track "${this.id}" joins "${n.id}" at a ${Math.round(turn)}° turn: it runs back over its exit, so its loads can hold up other approaches for long or touch loads on "${n.id}" (keep junctions at 150° or less)`);
+        if (turn > 150 + 1e-6) this.sim.warn(`Track "${this.id}" joins "${n.id}" at a ${Math.round(turn)}° turn: it runs back over its exit, so its loads can hold up other approaches for long or touch loads on "${n.id}". To fix the layout, make "${this.id}" meet "${n.id}" at 150° or less: end it with an arc that turns it toward the direction "${n.id}" runs (90° is a side-on merge), or join it further along "${n.id}" from the side`);
       }
       this.exits.push(n);
       if (n instanceof Track && !n.feeders.includes(this)) n.feeders.push(this);
@@ -312,9 +344,104 @@ export class Track implements FlowNode {
           if (load.s <= entry && target > entry) return false;
         }
       }
+      if (e.mergePolicy !== 'first-come' && !this.winsMerge(e, load, target)) return false;
     }
     return true;
   }
+
+  /**
+   * At an "alternate" or "priority" merge: may `load`, about to cross into
+   * the merge zone, go before the loads waiting at the crossing on the other
+   * approaches? (Under "first-come" it always may.)
+   */
+  private winsMerge(e: Track, load: Load, target: number): boolean {
+    if (e.granted.has(load)) return true;
+    const entry = this.firstEntry(e, load);
+    if (!(target > entry)) return true;
+    // Already in the way of a load on another approach: it goes on, to clear the merge (yielding now could lock up).
+    for (const g of e.feeders) if (g !== this && g.loads.some((o) => load.s > this.mergeEntry(e, load, o))) return true;
+    for (const g of e.feeders) {
+      if (g === this) continue;
+      // The next load on g to take its turn: its furthest load not let in yet.
+      let w: Load | undefined;
+      for (const o of g.loads)
+        if (!e.granted.has(o)) {
+          w = o;
+          break;
+        }
+      if (!w) continue;
+      // Waiting: within a metre of where it would cross this load's way.
+      if (!(w.s >= g.mergeEntry(e, w, load) - Math.max(1, 2 * g.speed * this.sim.dt))) continue;
+      // g can't come yet anyway (another approach holds the merge against its front load or w): no point waiting for it.
+      const lead = g.loads[0] as Load;
+      if (e.feeders.some((h) => h !== g && h !== this && (h.holdsMerge(e, w) || h.holdsMerge(e, lead)))) continue;
+      if (this.yieldsTo(e, g)) return false;
+    }
+    return true;
+  }
+
+  /** Where `load` first enters the merge zone of `e`: the nearest of its entries against its own size and every load now on another approach. */
+  private firstEntry(e: Track, load: Load): number {
+    let entry = this.mergeEntry(e, load);
+    for (const g of e.feeders) {
+      if (g === this) continue;
+      for (const o of g.loads) entry = Math.min(entry, this.mergeEntry(e, load, o));
+    }
+    return entry;
+  }
+
+  /** True if approach `g` goes before this track at merge `e` (by `e.mergePolicy`; never under "first-come"). */
+  private yieldsTo(e: Track, g: Track): boolean {
+    if (e.mergePolicy === 'priority') return g.mergePriority > this.mergePriority;
+    if (e.mergePolicy !== 'alternate') return false;
+    const a = e.mergeTagOf(this);
+    const b = e.mergeTagOf(g);
+    return b < a - 1e-12 || (Math.abs(a - b) <= 1e-12 && e.feeders.indexOf(g) < e.feeders.indexOf(this));
+  }
+
+  /**
+   * At an "alternate" or "priority" merge, when the merge has room: may this
+   * track's front load go, or does another approach whose front load also
+   * waits at the end of its track go first?
+   */
+  private winsHandoff(e: Track): boolean {
+    if (e.mergePolicy === 'first-come' || e.feeders.length < 2) return true;
+    for (const g of e.feeders) {
+      if (g === this || g.down || !g.running) continue;
+      const f = g.loads[0];
+      // "priority": also a front load still coming up to the end (within a metre), as a gap-detecting merge does.
+      const near = e.mergePolicy === 'priority' ? 1 : EPS;
+      if (!f || f.s < g.path.length - near || g.nextFor(f) !== e) continue;
+      if (f.s >= g.path.length - EPS && !e.canAccept(f)) continue;
+      // A load of ours already in the merge zone keeps it: g's load can't come before it anyway.
+      if (f.s < g.path.length - EPS && this.holdsMerge(e, f)) continue;
+      if (this.yieldsTo(e, g)) return false;
+    }
+    return true;
+  }
+
+  /** The start tag of the approach's next turn at this "alternate" merge. */
+  private mergeTagOf(f: Track): number {
+    return Math.max(this.mergeTags.get(f) ?? 0, this.mergeClock);
+  }
+
+  /** Loads let into this merge's zone under "alternate" or "priority" (each takes one turn). */
+  private readonly granted = new WeakSet<Load>();
+
+  /**
+   * Charge approach `f` a turn at this "alternate" merge for `load`: when it
+   * crosses into the merge zone (so the next decision sees it), or at the
+   * hand-over if it never had to cross one.
+   */
+  private chargeMerge(f: Track, load: Load): void {
+    if (this.mergePolicy === 'first-come' || this.feeders.length < 2 || this.granted.has(load)) return;
+    this.granted.add(load);
+    if (this.mergePolicy !== 'alternate') return;
+    const start = this.mergeTagOf(f);
+    this.mergeTags.set(f, start + 1 / f.mergeWeight);
+    this.mergeClock = start;
+  }
+
 
   /**
    * May the load behind the front one move to `target`? Not into where the
@@ -562,7 +689,10 @@ export class Track implements FlowNode {
         }
         if (i === 1 && !this.clearOfTurn(loads[0] as Load, load, target)) continue;
         if (!this.clearOfExitTraffic(load, target, i === 1 ? (loads[0] as Load) : undefined)) continue;
-        if (this.mayEnter(load, target) && this.clearAt(load, this.path.pointAt(target, _at), this.path.pointAt(load.s, _from))) load.s = target;
+        if (this.mayEnter(load, target) && this.clearAt(load, this.path.pointAt(target, _at), this.path.pointAt(load.s, _from))) {
+          load.s = target;
+          for (const e of this.exits) if (e instanceof Track && e.mergePolicy !== 'first-come' && e.feeders.length > 1 && target > this.firstEntry(e, load)) e.chargeMerge(this, load);
+        }
       }
     }
     this.blocked = false;
@@ -570,12 +700,13 @@ export class Track implements FlowNode {
       const front = loads[0] as Load;
       if (front.s < len - EPS) break;
       const next = sim.route(this, front);
-      if (!next || !next.canAccept(front) || (next instanceof Track && (!this.clearAt(front, next.path.pointAt(0, _at), this.path.pointAt(front.s, _from)) || next.feederInTheWay(this, front)))) {
+      if (!next || !next.canAccept(front) || (next instanceof Track && (!this.clearAt(front, next.path.pointAt(0, _at), this.path.pointAt(front.s, _from)) || next.feederInTheWay(this, front) || !this.winsHandoff(next)))) {
         this.blocked = true;
         break;
       }
       loads.shift();
       next.accept(front);
+      if (next instanceof Track) next.chargeMerge(this, front);
     }
   }
 }
