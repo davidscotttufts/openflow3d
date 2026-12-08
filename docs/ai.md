@@ -18,7 +18,7 @@ For other clients, the command is `npx -y -p openflow3d@next openflow3d-mcp`
 | `run_scenario` | KPIs, every counter, and the busiest parts, measured after an optional warm-up |
 | `compare_scenarios` | Variants on the same seed, with % changes against the first |
 | `capacity_sweep` | Throughput at a range of demand rates and seeds: the knee, the capacity and the binding resource |
-| `check_scenario` | Sanity checks on a run: loads conserved, Little's law, no growing backlog, no dropped arrivals, utilisation and KPIs in range (and some defined), every load reachable, no overloaded or unused station, fed stations at their track's end, every sink reached |
+| `check_scenario` | Sanity checks on a run: loads conserved, Little's law, no growing backlog, no dropped arrivals, utilisation and KPIs in range (and some defined), every load destination reachable (also on single-exit tracks), a time step fine for the process times and speeds, no overloaded or unused station, fed stations at their track's end, every sink reached |
 | `explain_bottleneck` | What limits throughput: utilisation, shifting-bottleneck shares, and the next constraint, in a sentence |
 | `kpi_series` | KPIs and loads in the system over time, one row per interval |
 | `diff_scenarios` | What changed between two scenarios, as JSON paths (nodes matched by id) |
@@ -40,12 +40,17 @@ law holds as an exact identity over the run: the load-seconds spent in the
 system must equal the time recorded for each load. It also warns when the
 backlog keeps growing or when sources drop arrivals for lack of room. Both
 make averages depend on run length. It catches modelling errors too: loads
-sent where no exit leads (a failure naming the track, from the counter
-`<track>.unreachable`), a part busy all the time while work piles up, a
-station nothing reaches, a station fed from the far end of a long track, and a
-scenario with no KPIs. In code, use `FlowMonitor` and `sanityChecks` from
-`openflow3d/ai`; on the command line, `openflow3d check scenario.json` (exits 1
-on a failure, and on a warning with `--strict`). `mmcReference` gives Erlang C
+sent where nothing leads (a failure naming the source, where its loads enter
+and the destination, found from the layout graph before the run, so single-exit
+tracks are covered too; and, during the run, `<track>.unreachable` when no exit
+leads there), a time step that is coarse next to the process times or conveyor
+speeds, a part busy all the time while work piles up, a station nothing
+reaches, a station fed from the far end of a long track, settings that are
+valid but probably wrong (`settings`, e.g. crew breaks given in minutes), and a
+scenario with no KPIs. In code, use `staticChecks` from `openflow3d` (no run
+needed) with `FlowMonitor` and `sanityChecks` from `openflow3d/ai`; on the
+command line, `openflow3d check scenario.json` gives all of them (exits 1 on a
+failure, and on a warning with `--strict`). `mmcReference` gives Erlang C
 figures to check a queue against. For layouts that are right from the start,
 copy a pattern from the [scenario cookbook](cookbook/README.md).
 
@@ -79,7 +84,8 @@ capped, with a tool error that names the limit:
 
 | Limit | Default | Environment variable |
 |---|---|---|
-| Simulated seconds per run (`duration`, `horizon`, or the scenario's `duration`) | 604800 (7 days) | `OPENFLOW3D_MCP_MAX_DURATION` |
+| Simulated seconds per run (`duration`, `horizon`, or the scenario's `duration`) | 604800 (7 days); at most 2592000 (30 days, `SCENARIO_LIMITS.maxDuration`) | `OPENFLOW3D_MCP_MAX_DURATION` |
+| Seeds (`seed`, each of `seeds`) | whole numbers 0 to 4294967295 (`SCENARIO_LIMITS.maxSeed`) | — |
 | Seeds per call | 100 | `OPENFLOW3D_MCP_MAX_SEEDS` |
 | Runs per call (rates or candidates × seeds; `optimize` `budget`) | 2000 | `OPENFLOW3D_MCP_MAX_RUNS` |
 | Rates, candidates or variants per call | 200 | `OPENFLOW3D_MCP_MAX_POINTS` |
