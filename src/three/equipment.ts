@@ -16,6 +16,7 @@ import {
 } from 'three';
 import { Station } from '../core/equipment/station.js';
 import { StorageAisle } from '../core/equipment/storage.js';
+import { VerticalLift } from '../core/equipment/lift.js';
 import type { FlowNode } from '../core/load.js';
 import type { Simulation } from '../core/simulation.js';
 import { Track } from '../core/track.js';
@@ -412,7 +413,61 @@ class PartSet {
   }
 }
 
-export const defaultRenderers: EquipmentRenderer[] = [modelRenderer, trackRenderer, storageRenderer, stationRenderer, ...handlingRenderers];
+// ---------------------------------------------------------------- vertical lift
+
+/**
+ * A vertical lift: four mast posts with a top frame round the shaft, and the
+ * carriage (a deck with side rails) that follows the simulation. The slot
+ * `lift.vertical` replaces the mast, placed at the lift's foot in its frame.
+ */
+export const verticalLiftRenderer: EquipmentRenderer = (node, ctx) => {
+  if (!(node instanceof VerticalLift)) return null;
+  const l = node;
+  const t = ctx.theme;
+  const g = new Group();
+  g.name = `lift:${l.id}`;
+  g.position.set(l.frame.origin.x, l.frame.origin.y, l.frame.origin.z);
+  applyYawPitch(g, l.frame.yaw);
+  const half = (l.carriageLoads * l.pitch) / 2 + 0.05;
+  const w = 0.45;
+  const top = Math.max(...l.levels) - l.frame.origin.y + 1.2;
+  const animators: ModelAnimator[] = [];
+  const mast = ctx.models?.get('lift.vertical');
+  if (mast) g.add(place(mast, animators));
+  else {
+    const p = 0.06;
+    const posts: Matrix4[] = [];
+    for (const x of [-half - p, half]) for (const z of [-w - p, w]) posts.push(boxMatrix(x, 0, z, x + p, top, z + p));
+    // Top frame and a cross brace every 2 m on the two closed sides (±z).
+    for (const z of [-w - p, w]) {
+      posts.push(boxMatrix(-half - p, top - 0.08, z, half + p, top, z + p));
+      for (let y = 2; y < top - 0.5; y += 2) posts.push(boxMatrix(-half - p, y, z, half + p, y + 0.05, z + p));
+    }
+    g.add(instanced(posts, ctx.material(t.frame, { metalness: 0.4 })));
+  }
+  const car = new Group();
+  car.name = 'carriage';
+  car.add(
+    instanced(
+      [
+        boxMatrix(-half, -0.1, -w + 0.02, half, -0.02, w - 0.02), // deck under the load's running surface
+        boxMatrix(-half, -0.02, -w + 0.02, half, 0.12, -w + 0.06), // side rails
+        boxMatrix(-half, -0.02, w - 0.06, half, 0.12, w - 0.02),
+      ],
+      ctx.material(t.lift, { metalness: 0.3 }),
+    ),
+  );
+  g.add(car);
+  const update = (n: FlowNode, sim: Simulation) => {
+    const lift = n as VerticalLift;
+    car.position.y = lift.carriageY(sim.time) - lift.frame.origin.y;
+    for (const a of animators) a.update(n, sim);
+  };
+  update(l, l.sim);
+  return { object: shadow(g), update };
+};
+
+export const defaultRenderers: EquipmentRenderer[] = [modelRenderer, trackRenderer, storageRenderer, stationRenderer, verticalLiftRenderer, ...handlingRenderers];
 
 /** A cache of standard materials keyed by colour and options. */
 export function materialCache(): BuildContext['material'] & { dispose(): void; owns(m: unknown): boolean } {

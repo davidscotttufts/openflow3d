@@ -55,6 +55,7 @@ export interface ModelSpec {
  * - `node:<id>`: the whole visual of one node, placed at its frame
  * - `station`: every station's table and operator; `operator`: the operator only
  * - `aisle.shuttle`, `aisle.lift`: the moving parts of storage aisles
+ * - `lift.vertical`: a vertical lift's mast (not the carriage), placed at its foot in its frame
  * - `track.roller`: what repeats every 0.15 m along a roller conveyor, at its real size:
  *   axis along z, centred, the top of the rollers at y = 0 (the running surface);
  *   stretched in z only, to the bed's width

@@ -8,6 +8,7 @@ export {
   trackRenderer,
   storageRenderer,
   stationRenderer,
+  verticalLiftRenderer,
   materialCache,
   modelRenderer,
   DEFAULT_BELT_WIDTH,

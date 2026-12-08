@@ -1,0 +1,330 @@
+import type { BusySource, FlowNode, Load, LoadSize } from '../load.js';
+import { type Frame, type Pose, type Vec3, toWorld } from '../math.js';
+import { BusyTracker } from '../metrics.js';
+import { Mover } from '../motion.js';
+import type { Simulation } from '../simulation.js';
+
+export interface VerticalLiftOptions {
+  id: string;
+  /** Foot of the mast. Loads pass through along the lift's local x. */
+  position: Vec3;
+  /** Heading in radians. Default 0. */
+  yaw?: number;
+  /** Heights of the transfer levels, in metres (world y). */
+  levels: number[];
+  /** Loads the carriage takes at once (1–3), placed along local x. Default 1. */
+  carriage?: { loads?: number; pitch?: number };
+  /** Carriage speed in m/s. Default 2. */
+  speed?: number;
+  /** Carriage acceleration in m/s². Default 2. */
+  accel?: number;
+  /** Seconds to move one load onto or off the carriage. Default 1.5. */
+  transferTime?: number;
+  /** Loads that may wait at each inlet. Default 2. */
+  queueCapacity?: number;
+  /** Where loads leave at each level (by level index); none means no outlet there. */
+  output?: (level: number) => FlowNode | null | undefined;
+  /**
+   * Which level a load leaves at. Default: toward `load.dest` (the outlet
+   * fewest hops from it), else the first outlet that is not the level it came in at.
+   */
+  route?: (load: Load, from: number, lift: VerticalLift) => number | null;
+}
+
+/** Where loads wait to board a vertical lift at one level. Connect tracks to it. */
+export class LiftInlet implements FlowNode {
+  readonly loads: Load[] = [];
+
+  constructor(
+    readonly lift: VerticalLift,
+    readonly id: string,
+    readonly level: number,
+    readonly capacity: number,
+  ) {}
+
+  get down(): boolean {
+    return this.lift.down;
+  }
+
+  outlets(): readonly FlowNode[] {
+    return [this.lift];
+  }
+
+  canAccept(_load: LoadSize): boolean {
+    return !this.lift.down && this.loads.length < this.capacity;
+  }
+
+  accept(load: Load): void {
+    load.holder = this;
+    load.log(this.lift.sim.time, this.id, 'enter');
+    this.loads.push(load);
+    this.lift.arrivedAt(load);
+    this.lift.kick();
+  }
+
+  poseOf(load: Load, out: Pose): Pose {
+    return this.lift.queuePose(this, load, out);
+  }
+}
+
+/**
+ * A vertical conveyor lift: a carriage running up and down a mast between
+ * transfer levels. Loads wait at a level's inlet; the carriage fetches them
+ * (oldest first, up to its capacity when they leave at the same level),
+ * travels with trapezoid motion, and hands them to that level's outlet.
+ */
+export class VerticalLift implements FlowNode, BusySource {
+  readonly id: string;
+  readonly frame: Frame;
+  readonly levels: readonly number[];
+  readonly carriageLoads: number;
+  readonly pitch: number;
+  readonly transferTime: number;
+  readonly busy: BusyTracker;
+  /** True while failed: inlets take nothing and the carriage stops after its current move. */
+  down = false;
+  readonly inlets: LiftInlet[];
+  private readonly outputs: (FlowNode | null)[];
+  private readonly mover: Mover;
+  /** Loads on the carriage, with the level each leaves at. */
+  private readonly carried: { load: Load; to: number }[] = [];
+  private phase: 'idle' | 'moving' | 'transfer' = 'idle';
+  private readonly arrived = new Map<Load, number>();
+  private trips = 0;
+
+  constructor(
+    readonly sim: Simulation,
+    private readonly opts: VerticalLiftOptions,
+  ) {
+    if (!opts.levels.length) throw new Error(`VerticalLift "${opts.id}" needs at least one level`);
+    this.id = opts.id;
+    this.frame = { origin: { ...opts.position }, yaw: opts.yaw ?? 0 };
+    this.levels = [...opts.levels];
+    this.carriageLoads = Math.max(1, Math.min(3, Math.floor(opts.carriage?.loads ?? 1)));
+    this.pitch = opts.carriage?.pitch ?? 0.7;
+    this.transferTime = opts.transferTime ?? 1.5;
+    this.mover = new Mover(this.levels[0] as number, { speed: opts.speed ?? 2, accel: opts.accel ?? 2 });
+    this.busy = new BusyTracker(sim.time);
+    this.outputs = this.levels.map((_, k) => opts.output?.(k) ?? null);
+    sim.add(this);
+    this.inlets = this.levels.map((_, k) => sim.add(new LiftInlet(this, `${opts.id}.in${k}`, k, opts.queueCapacity ?? 2)));
+  }
+
+  /** The inlet at level `k` (connect a track to it). */
+  inlet(level: number): LiftInlet {
+    const i = this.inlets[level];
+    if (!i) throw new Error(`VerticalLift "${this.id}" has no level ${level}`);
+    return i;
+  }
+
+  /** Set (or clear) the outlet at level `k`. */
+  setOutput(level: number, node: FlowNode | null): void {
+    this.outputs[level] = node;
+    this.sim.invalidateRoutes();
+    this.kick();
+  }
+
+  output(level: number): FlowNode | null {
+    return this.outputs[level] ?? null;
+  }
+
+  outlets(): readonly FlowNode[] {
+    return this.outputs.filter((o): o is FlowNode => !!o);
+  }
+
+  /** The carriage never takes loads directly: tracks connect to an inlet. */
+  canAccept(_load: LoadSize): boolean {
+    return false;
+  }
+
+  accept(load: Load): void {
+    throw new Error(`VerticalLift "${this.id}": connect to lift.inlet(level), not to the lift (load ${load.id})`);
+  }
+
+  /** Height of the carriage floor at time `t`. */
+  carriageY(t = this.sim.time): number {
+    return this.mover.positionAt(t);
+  }
+
+  /** Loads on the carriage now. */
+  get onCarriage(): readonly Load[] {
+    return this.carried.map((c) => c.load);
+  }
+
+  /** Loads waiting at level `k`. */
+  queueLength(level: number): number {
+    return this.inlets[level]?.loads.length ?? 0;
+  }
+
+  /** @internal Called by an inlet when a load arrives. */
+  arrivedAt(load: Load): void {
+    this.arrived.set(load, this.sim.time);
+  }
+
+  /** Completed carriage trips with loads. */
+  get tripCount(): number {
+    return this.trips;
+  }
+
+  busyTimes(now: number): Iterable<[string, number]> {
+    return [[this.id, this.busy.busyTime(now)]];
+  }
+
+  utilisation(): number {
+    return this.busy.utilisation(this.sim.time);
+  }
+
+  // ------------------------------------------------------------ control
+
+  private levelOf(load: Load, from: number): number | null {
+    const r = this.opts.route?.(load, from, this);
+    if (r !== undefined && r !== null) return this.outputs[r] ? r : null;
+    if (load.dest) {
+      const d = this.sim.distancesTo(load.dest);
+      let best: number | null = null;
+      let bd = Infinity;
+      this.outputs.forEach((o, k) => {
+        if (!o) return;
+        const v = o.id === load.dest ? 0 : d.get(o);
+        if (v !== undefined && v < bd) {
+          bd = v;
+          best = k;
+        }
+      });
+      if (best !== null) return best;
+    }
+    let first: number | null = null;
+    for (let k = 0; k < this.outputs.length; k++) {
+      if (!this.outputs[k]) continue;
+      if (k !== from) return k;
+      first ??= k;
+    }
+    return first;
+  }
+
+  private atLevel(k: number): boolean {
+    return !this.mover.isMoving(this.sim.time) && Math.abs(this.mover.positionAt(this.sim.time) - (this.levels[k] as number)) < 1e-6;
+  }
+
+  private moveTo(k: number): void {
+    const sim = this.sim;
+    this.phase = 'moving';
+    this.busy.set(sim.time, true);
+    const dur = this.mover.start(sim.time, this.levels[k] as number);
+    sim.schedule(dur, () => {
+      this.phase = 'idle';
+      this.kick();
+    });
+  }
+
+  /** Decide the next action; called whenever something changes. */
+  kick(): void {
+    if (this.phase !== 'idle') return;
+    const sim = this.sim;
+    // Deliver what is on board.
+    const first = this.carried[0];
+    if (first) {
+      if (!this.atLevel(first.to)) {
+        this.moveTo(first.to);
+        return;
+      }
+      const out = this.outputs[first.to];
+      if (!out || out.down || !out.canAccept(first.load)) {
+        this.busy.set(sim.time, false);
+        return; // wait for room (step retries)
+      }
+      this.phase = 'transfer';
+      this.busy.set(sim.time, true);
+      sim.schedule(this.transferTime, () => {
+        this.phase = 'idle';
+        if (!out.canAccept(first.load)) {
+          this.kick();
+          return;
+        }
+        this.carried.shift();
+        out.accept(first.load);
+        sim.metrics.mark(`${this.id}.moved`, sim.time);
+        if (!this.carried.length) this.trips++;
+        this.kick();
+      });
+      return;
+    }
+    if (this.down) {
+      this.busy.set(sim.time, false);
+      return;
+    }
+    // Empty: fetch from the inlet whose front load has waited longest.
+    let pick: LiftInlet | null = null;
+    let since = Infinity;
+    for (const inl of this.inlets) {
+      const l = inl.loads[0];
+      if (!l || this.levelOf(l, inl.level) === null) continue;
+      const t = this.arrived.get(l) ?? sim.time;
+      if (t < since) {
+        since = t;
+        pick = inl;
+      }
+    }
+    if (!pick) {
+      this.busy.set(sim.time, false);
+      return;
+    }
+    if (!this.atLevel(pick.level)) {
+      this.moveTo(pick.level);
+      return;
+    }
+    this.board(pick);
+  }
+
+  /** Take loads from `inl` one by one while they leave at the same level. */
+  private board(inl: LiftInlet): void {
+    const sim = this.sim;
+    const load = inl.loads[0];
+    if (!load) {
+      this.kick();
+      return;
+    }
+    const to = this.levelOf(load, inl.level);
+    if (to === null) {
+      // Nowhere to go: leave it; the carriage serves the other levels.
+      this.busy.set(sim.time, false);
+      return;
+    }
+    const lead = this.carried[0];
+    if (lead && lead.to !== to) {
+      this.kick();
+      return;
+    }
+    this.phase = 'transfer';
+    this.busy.set(sim.time, true);
+    sim.schedule(this.transferTime, () => {
+      inl.loads.shift();
+      this.arrived.delete(load);
+      load.holder = this;
+      load.log(sim.time, this.id, 'enter');
+      this.carried.push({ load, to });
+      this.phase = 'idle';
+      if (this.carried.length < this.carriageLoads && inl.loads.length) this.board(inl);
+      else this.kick();
+    });
+  }
+
+  step(): void {
+    if (this.phase === 'idle') this.kick();
+  }
+
+  // ------------------------------------------------------------ poses
+
+  poseOf(load: Load, out: Pose): Pose {
+    const i = this.carried.findIndex((c) => c.load === load);
+    const lx = ((i < 0 ? 0 : i) - (this.carriageLoads - 1) / 2) * this.pitch;
+    return toWorld(this.frame, lx, this.carriageY() - this.frame.origin.y, 0, out);
+  }
+
+  /** A waiting load: in line before the carriage, on the inlet's level (local −x). */
+  queuePose(inl: LiftInlet, load: Load, out: Pose): Pose {
+    const i = Math.max(0, inl.loads.indexOf(load));
+    const lx = -((this.carriageLoads * this.pitch) / 2 + 0.1 + (i + 0.5) * this.pitch);
+    return toWorld(this.frame, lx, (this.levels[inl.level] as number) - this.frame.origin.y, 0, out);
+  }
+}
