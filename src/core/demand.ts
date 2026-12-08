@@ -215,6 +215,15 @@ export interface PickReleaseOptions {
    * layout with several aisles on one loop needs.
    */
   returnTo?: 'any' | 'origin';
+  /**
+   * How the built-in rule picks among aisles whose retrieval queues are equally
+   * short (usually all of them, as retrievals start at once): `'first'`
+   * (default) takes them in `storage` order, which concentrates work on the
+   * first aisles when every aisle stocks every SKU; `'rotate'` starts each
+   * choice one aisle further on, which spreads the work over all of them. A
+   * `policy.aisles` overrides both.
+   */
+  aisleChoice?: 'first' | 'rotate';
   /** SKU of a tote. Default `load.data.sku`. */
   skuOf?: (load: Load) => string | undefined;
   /** How many lines from the front of the backlog to consider each time (avoids head-of-line blocking): a whole number, 1 or more. Default 20. */
@@ -255,6 +264,8 @@ export class PickRelease {
   private readonly lineOf = new Map<Load, OrderLine>();
   private readonly stationOf = new Map<Load, Station>();
   private readonly aisleOf = new Map<Load, StorageAisle>();
+  /** Where the next aisle choice starts, with `aisleChoice: 'rotate'`. */
+  private turn = 0;
   private readonly cap: number;
   private readonly skuOf: (l: Load) => string | undefined;
   /** The policy in use, if any (`PickReleaseOptions.policy`). */
@@ -269,7 +280,7 @@ export class PickRelease {
     if (opts.id !== undefined && !(typeof opts.id === 'string' && opts.id)) throw new TypeError(`PickRelease: id must be a non-empty string, got ${JSON.stringify(opts.id)}`);
     this.id = opts.id ?? 'release';
     const id = this.id;
-    warnUnknownKeys((m) => sim.warn(m), `PickRelease "${id}"`, opts, ['id', 'storage', 'stations', 'wip', 'returnTo', 'skuOf', 'lookahead', 'every', 'policy']);
+    warnUnknownKeys((m) => sim.warn(m), `PickRelease "${id}"`, opts, ['id', 'storage', 'stations', 'wip', 'returnTo', 'aisleChoice', 'skuOf', 'lookahead', 'every', 'policy']);
     if (!Array.isArray(opts.stations) || !opts.stations.length) throw new TypeError(`PickRelease "${id}": stations must be a non-empty list of stations, got ${opts.stations === undefined ? 'nothing' : JSON.stringify(opts.stations)}`);
     opts.stations.forEach((st, i) => {
       if (!st || typeof st.id !== 'string' || typeof st.canAccept !== 'function') throw new TypeError(`PickRelease "${id}": stations[${i}] is not a station`);
@@ -282,6 +293,7 @@ export class PickRelease {
     assertInteger(id, 'lookahead', opts.lookahead);
     assertPositive(id, 'every', opts.every);
     assertOneOf(id, 'returnTo', opts.returnTo, ['any', 'origin'] as const);
+    assertOneOf(id, 'aisleChoice', opts.aisleChoice, ['first', 'rotate'] as const);
     if (opts.skuOf !== undefined && typeof opts.skuOf !== 'function') throw new TypeError(`PickRelease "${id}": skuOf must be a function (load) => SKU`);
     if (opts.policy !== undefined) {
       const pol = opts.policy as unknown;
@@ -365,8 +377,14 @@ export class PickRelease {
   }
 
   private request(line: OrderLine, st: Station): boolean {
-    // The aisle with the shortest retrieval queue that has the SKU.
-    let aisles = [...this.opts.storage].filter((a) => !a.down).sort((a, b) => a.pendingRetrievals().length - b.pendingRetrievals().length);
+    // The aisle with the shortest retrieval queue that has the SKU; ties in
+    // storage order, or (aisleChoice 'rotate') starting one aisle further on each time.
+    let up = [...this.opts.storage].filter((a) => !a.down);
+    if (this.opts.aisleChoice === 'rotate' && up.length > 1) {
+      const k = this.turn++ % up.length;
+      up = [...up.slice(k), ...up.slice(0, k)];
+    }
+    let aisles = up.sort((a, b) => a.pendingRetrievals().length - b.pendingRetrievals().length);
     const order = this.policy?.aisles?.({ release: this, line, station: st, aisles }, this.context('aisles'));
     if (order !== undefined) aisles = order.map((id) => aisles.find((a) => a.id === id)).filter((a): a is StorageAisle => !!a);
     for (const a of aisles) {

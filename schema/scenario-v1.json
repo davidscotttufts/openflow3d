@@ -2282,6 +2282,12 @@
                   "origin"
                 ]
               },
+              "aisleChoice": {
+                "enum": [
+                  "first",
+                  "rotate"
+                ]
+              },
               "policy": {
                 "description": "A named decision rule (e.g. \"fleet.nearestLoad\"), or { name, params }. Default: the built-in rule. See docs/policies.md.",
                 "oneOf": [
