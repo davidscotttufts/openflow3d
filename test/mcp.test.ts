@@ -33,7 +33,7 @@ describe('MCP server', () => {
       const init = await s.call('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'test', version: '0' } });
       expect(init.result.serverInfo.name).toBe('openflow3d');
       const tools = (await s.call('tools/list')).result.tools.map((t: { name: string }) => t.name);
-      expect(tools).toEqual(['scenario_schema', 'validate_scenario', 'run_scenario', 'compare_scenarios', 'capacity_sweep', 'list_policies', 'diff_scenarios', 'check_scenario', 'explain_bottleneck', 'kpi_series', 'sweep_parameters', 'optimize', 'agent_step']);
+      expect(tools).toEqual(['scenario_schema', 'validate_scenario', 'run_scenario', 'compare_scenarios', 'capacity_sweep', 'show_scenario', 'list_policies', 'diff_scenarios', 'check_scenario', 'explain_bottleneck', 'kpi_series', 'sweep_parameters', 'optimize', 'agent_step']);
       const scenario = goodsToPersonSpec({ stations: 2 });
       const bad = await s.call('tools/call', { name: 'validate_scenario', arguments: { scenario: { ...scenario, nodes: [] } } });
       expect(bad.result.structuredContent.valid).toBe(false);
@@ -95,6 +95,58 @@ describe('MCP server', () => {
       expect(a.structuredContent.decision.owner).toBe('forklifts');
       expect(b.structuredContent).toEqual(a.structuredContent);
       expect((await tool('list_policies', { kind: 'fleet' })).structuredContent.map((p: { name: string }) => p.name)).toContain('fleet.nearestIdle');
+    } finally {
+      s.close();
+    }
+  }, 120_000);
+
+  it.skipIf(!built)('runs long calls as tasks without blocking, cancels them, and serves the MCP Apps view', async () => {
+    const s = server();
+    try {
+      const meta = { _meta: { 'io.modelcontextprotocol/protocolVersion': '2026-07-28', 'io.modelcontextprotocol/clientCapabilities': { extensions: { 'io.modelcontextprotocol/tasks': {} } } } };
+      const d = (await s.call('server/discover', meta)).result;
+      expect(Object.keys(d.capabilities.extensions)).toEqual(['io.modelcontextprotocol/tasks', 'io.modelcontextprotocol/ui']);
+      const queue = {
+        version: 1,
+        dt: 0.5,
+        nodes: [
+          { type: 'source', id: 'in', output: 'q', interval: { exp: 60 } },
+          { type: 'track', id: 'q', path: { start: [0, 0.8, 0], segments: [{ straight: 30 }] }, speed: 1, exits: ['servers'] },
+          { type: 'station', id: 'servers', position: [31, 0.8, 0], capacity: 3, processTime: { exp: 150 }, output: 'out' },
+          { type: 'sink', id: 'out' },
+        ],
+        kpis: [{ name: 'Time in system', mean: 'out.timeInSystem' }],
+      };
+      const variables = [{ name: 'servers', path: 'nodes[id=servers].capacity', type: 'int', min: 1, max: 8 }];
+      const created = (await s.call('tools/call', { name: 'optimize', arguments: { scenario: queue, variables, objective: 'Time in system', costs: { servers: 40 }, duration: 24 * 3600, budget: 45, seed: 2 }, ...meta })).result;
+      expect(created.resultType).toBe('task');
+      expect(created.status).toBe('working');
+      // Another call is answered while the task runs.
+      const quick = (await s.call('tools/call', { name: 'list_policies', arguments: { kind: 'sorter' }, ...meta })).result;
+      expect(quick.structuredContent.length).toBeGreaterThan(0);
+      let got;
+      do {
+        await new Promise((r) => setTimeout(r, 200));
+        got = (await s.call('tasks/get', { taskId: created.taskId, ...meta })).result;
+      } while (got.status === 'working');
+      expect(got.status).toBe('completed');
+      expect(got.result.structuredContent.best.values.servers).toBe(4);
+      // Cancel a long one.
+      const long = (await s.call('tools/call', { name: 'optimize', arguments: { scenario: queue, variables, duration: 500 * 3600, budget: 300 }, ...meta })).result;
+      await s.call('tasks/cancel', { taskId: long.taskId, ...meta });
+      expect((await s.call('tasks/get', { taskId: long.taskId, ...meta })).result.status).toBe('cancelled');
+      expect((await s.call('tasks/get', { taskId: long.taskId })).error.code).toBe(-32021);
+      expect((await s.call('tasks/get', { taskId: 'nope', ...meta })).error.code).toBe(-32602);
+      // MCP Apps: the tool points at a ui:// resource holding the whole view.
+      const tools = (await s.call('tools/list')).result.tools;
+      const show = tools.find((t: { name: string }) => t.name === 'show_scenario');
+      expect(show._meta.ui.resourceUri).toBe('ui://openflow3d/player.html');
+      const res = (await s.call('resources/read', { uri: show._meta.ui.resourceUri })).result.contents[0];
+      expect(res.mimeType).toBe('text/html;profile=mcp-app');
+      expect(res.text).toContain('ui/initialize');
+      expect(res.text).not.toMatch(/<script[^>]+src=/);
+      const shown = (await s.call('tools/call', { name: 'show_scenario', arguments: { scenario: queue, seed: 7 } })).result.structuredContent;
+      expect(shown.scene.scenario.seed).toBe(7);
     } finally {
       s.close();
     }

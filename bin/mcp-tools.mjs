@@ -75,6 +75,13 @@ export const TOOLS = [
     },
   },
   {
+    name: 'show_scenario',
+    description:
+      'Show a scenario as an interactive 3D simulation in the chat (hosts with MCP Apps), with play, speed, seek and heat maps. Elsewhere it returns the scene and a short summary. Use it after building or changing a scenario, so the user can see it work.',
+    inputSchema: { type: 'object', properties: { ...scenarioArg, seed: runArgs.seed, title: { type: 'string', description: 'Title shown above the view.' } } },
+    _meta: { ui: { resourceUri: 'ui://openflow3d/player.html' } },
+  },
+  {
     name: 'list_policies',
     description: 'Named decision policies (fleet dispatch, crew task choice, order release, storage slotting, sorter chutes) that a scenario can set with "policy": name or { name, params }. Optionally of one kind.',
     inputSchema: { type: 'object', properties: { kind: { type: 'string', enum: ['fleet', 'crew', 'release', 'storage', 'sorter'] } } },
@@ -243,6 +250,16 @@ export const handlers = {
         busiest: p.busiest,
         busiestShare: p.busiest ? round(p.utilisation[p.busiest]) : null,
       })),
+    };
+  },
+  show_scenario: (a) => {
+    const spec = checked(load(a));
+    const scenario = a.seed === undefined ? spec : { ...spec, seed: a.seed };
+    const kinds = {};
+    for (const n of scenario.nodes) kinds[n.type] = (kinds[n.type] ?? 0) + 1;
+    return {
+      summary: `${scenario.name ?? 'Scenario'}: ${Object.entries(kinds).map(([k, n]) => `${n} ${k}${n > 1 ? 's' : ''}`).join(', ')}; seed ${scenario.seed ?? 1}.`,
+      scene: { title: a.title ?? scenario.name ?? 'Simulation', scenario, view: { autoplay: true } },
     };
   },
   list_policies: (a) => policyNames(a.kind),

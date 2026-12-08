@@ -10,11 +10,12 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const outdir = join(root, 'dist/standalone');
 mkdirSync(outdir, { recursive: true });
 // Gzipped size budgets (KiB). three.js is most of it.
-const budgets = { 'openflow3d.js': 285, 'scene.js': 270, 'openwop-viewer.js': 270, 'worker.js': 80 };
+const budgets = { 'openflow3d.js': 285, 'scene.js': 270, 'openwop-viewer.js': 270, 'mcp-app.js': 270, 'worker.js': 80 };
 const entries = [
   ['src/standalone/global.ts', 'openflow3d.js', 'OpenFlow3D'],
   ['src/standalone/scene.ts', 'scene.js', undefined],
   ['src/standalone/openwop-viewer.ts', 'openwop-viewer.js', undefined],
+  ['src/standalone/mcp-app.ts', 'mcp-app.js', undefined],
   ['src/standalone/worker.ts', 'worker.js', undefined],
 ];
 // The standalone files are single scripts: leave three's WebGPU build (it would
