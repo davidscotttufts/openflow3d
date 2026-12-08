@@ -10,11 +10,9 @@ const built = new URL('../dist/standalone/worker.js', import.meta.url);
 const tsx = ((): string | null => {
   const env = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env.OF3D_TSX;
   if (env) return env;
-  try {
-    return import.meta.resolve('tsx/esm/api');
-  } catch {
-    return null;
-  }
+  // (import.meta.resolve isn't available under vitest: look in node_modules.)
+  const local = new URL('../node_modules/tsx/dist/esm/api/index.mjs', import.meta.url);
+  return existsSync(local) ? local.href : null;
 })();
 
 // A browser Worker is a WorkerLike (type check only).
