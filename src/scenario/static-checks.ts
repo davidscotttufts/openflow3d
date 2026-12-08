@@ -19,8 +19,8 @@ export interface StaticCheck {
 
 /** dt above this share of the shortest mean process time is coarse. */
 const PROCESS_SHARE = 0.1;
-/** dt above this share of the time a load takes to move its own length plus the gap is coarse. */
-const PITCH_SHARE = 0.25;
+/** dt above the time a load takes to move its own length plus the gap is coarse: it jumps a whole place in one step. */
+const PITCH_SHARE = 1;
 /** Load length when a source does not give one (Load's default). */
 const LOAD_LENGTH = 0.6;
 
@@ -36,8 +36,8 @@ const r3 = (x: number) => Math.round(x * 1000) / 1000;
  *   fail, also on single-exit tracks, where a run never has to choose an exit
  *   and so never counts `<track>.unreachable`.
  * - `time step`: a warn when `dt` is coarse next to the shortest mean process
- *   time (more than 10% of it), or next to the time a load takes to travel its
- *   own length plus the gap on the fastest conveyor or sorter (more than 25%).
+ *   time (more than 10% of it), or longer than the time a load takes to travel
+ *   its own length plus the gap on the fastest conveyor or sorter.
  *
  * Throws a ScenarioError for an invalid scenario.
  */

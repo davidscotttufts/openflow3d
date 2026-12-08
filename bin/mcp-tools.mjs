@@ -11,6 +11,8 @@ import {
   compareScenarios,
   markBusy,
   policyNames,
+  SCENARIO_LIMITS,
+  staticChecks,
   scenarioJsonSchema,
   utilisationReport,
   validateScenario,
@@ -22,15 +24,16 @@ import { runMeasured } from '../dist/scenario/warmup.js';
  * Most work one tool call may ask for. Each can be changed with an environment
  * variable, e.g. OPENFLOW3D_MCP_MAX_DURATION=2592000 for 30 days.
  */
-const limit = (name, dflt) => {
+const limit = (name, dflt, max = Infinity, why = '') => {
   const raw = process.env[`OPENFLOW3D_MCP_MAX_${name}`];
   const v = raw === undefined || raw === '' ? dflt : Number(raw);
   if (!(Number.isFinite(v) && v > 0)) throw new Error(`OPENFLOW3D_MCP_MAX_${name} must be a positive number, not "${raw}"`);
+  if (v > max) throw new Error(`OPENFLOW3D_MCP_MAX_${name} must be at most ${max}${why}, not ${raw}`);
   return v;
 };
 export const LIMITS = {
-  /** Simulated seconds per run (7 days). */
-  duration: limit('DURATION', 7 * 86400),
+  /** Simulated seconds per run (7 days); never more than SCENARIO_LIMITS.maxDuration (30 days), which the library enforces anyway. */
+  duration: limit('DURATION', 7 * 86400, SCENARIO_LIMITS.maxDuration, ' (SCENARIO_LIMITS.maxDuration, 30 days)'),
   /** Seeds per call. */
   seeds: limit('SEEDS', 100),
   /** Runs per call in all (candidates or rates × seeds, the optimiser's budget, variants). */
@@ -347,6 +350,13 @@ const distinctSeeds = (a, problems) => {
   });
 };
 
+/** Every `seed` and `seeds` item is a whole number 0..SCENARIO_LIMITS.maxSeed, as the library requires. */
+const seedRange = (a, problems) => {
+  const ok = (x) => Number.isInteger(x) && x >= 0 && x <= SCENARIO_LIMITS.maxSeed;
+  if (a.seed !== undefined && !ok(a.seed)) problems.push(`seed: must be a whole number from 0 to ${SCENARIO_LIMITS.maxSeed}, got ${a.seed}`);
+  if (Array.isArray(a.seeds)) a.seeds.forEach((x, i) => ok(x) || problems.push(`seeds[${i}]: must be a whole number from 0 to ${SCENARIO_LIMITS.maxSeed}, got ${x}`));
+};
+
 /** Checks beyond the schema: ranges and relations between arguments, by tool. */
 const RANGES = {
   validate_scenario: [scenarioGiven],
@@ -423,10 +433,15 @@ export function checkArguments(name, args) {
     }
     if (v !== undefined) checkValue(v, properties[k], k, problems);
   }
-  if (!problems.length) for (const check of RANGES[name] ?? []) check(args, problems);
+  if (!problems.length) {
+    seedRange(args, problems);
+    for (const check of RANGES[name] ?? []) check(args, problems);
+  }
   if (problems.length) throw new Error(`Invalid arguments for ${name}:\n${problems.join('\n')}`);
   return args;
 }
+
+const RANK = { pass: 0, skip: 0, warn: 1, fail: 2 };
 
 /** Validate a scenario, and set its random streams when the call asks for them. */
 function checked(spec, streams) {
@@ -561,7 +576,13 @@ const toolHandlers = {
     const monitor = new FlowMonitor(sim);
     sim.run(endOf(a.duration, spec));
     const kpis = Object.fromEntries(built.kpis.map((k) => [k.name, k.value(sim)]));
+    // The run's checks, with the static ones (destinations nothing leads to, on any track; a coarse dt) folded in.
     const checks = sanityChecks(sim, monitor, kpis);
+    for (const c of staticChecks(spec)) {
+      const i = checks.findIndex((x) => x.name === c.name);
+      if (i < 0) checks.push(c);
+      else if ((RANK[c.status] ?? 0) > (RANK[checks[i].status] ?? 0)) checks[i] = c;
+    }
     if (built.warnings.length) checks.push(...built.warnings.map((w) => ({ name: 'settings', status: 'warn', detail: w })));
     const worst = checks.some((c) => c.status === 'fail') ? 'fail' : checks.some((c) => c.status === 'warn') ? 'warn' : 'pass';
     return { status: worst, seed: sim.seed, simulated: sim.time, checks, kpis: Object.fromEntries(Object.entries(kpis).map(([k, v]) => [k, round(v)])) };

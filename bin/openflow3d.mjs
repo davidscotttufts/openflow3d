@@ -194,6 +194,8 @@ function checkScenario(file, spec) {
   sim.run(duration);
   const kpis = Object.fromEntries(built.kpis.map((k) => [k.name, k.value(sim)]));
   checks.push(...withStatic(spec, sanityChecks(sim, monitor, kpis)));
+  // Build warnings (settings that are valid but probably wrong, e.g. crew breaks in minutes), as MCP check_scenario gives them.
+  for (const w of built.warnings ?? []) checks.push({ name: 'settings', status: 'warn', detail: w });
   return { checks, kpis, seed: sim.seed, duration };
 }
 

@@ -309,7 +309,9 @@ describe.runIf(built)('MCP server: security, warm-up, limits, tasks, shutdown', 
     const s = server(dir);
     try {
       expect(errorText(await s.tool('run_scenario', { scenario: queue, duration: 1e8 }))).toMatch(/duration: 100000000 s is over this server's limit of 604800 \(set OPENFLOW3D_MCP_MAX_DURATION/);
-      expect(errorText(await s.tool('run_scenario', { scenario: { ...queue, duration: 1e8 } }))).toMatch(/The scenario's duration \(100000000 s\) is over this server's limit/);
+      // Within the library's 30-day maximum but over this server's 7 days (1e8 s is a scenario error: SCENARIO_LIMITS).
+      expect(errorText(await s.tool('run_scenario', { scenario: { ...queue, duration: 1e6 } }))).toMatch(/The scenario's duration \(1000000 s\) is over this server's limit/);
+      expect(errorText(await s.tool('run_scenario', { scenario: { ...queue, duration: 1e8 } }))).toMatch(/\$\.duration: must be ≤ 2,592,000/);
       expect(errorText(await s.tool('agent_step', { scenario: queue, drive: ['x'], horizon: 1e9 }))).toMatch(/horizon: .* over this server's limit/);
       const seeds = Array.from({ length: 101 }, (_, i) => i + 1);
       expect(errorText(await s.tool('capacity_sweep', { scenario: queue, rates: [60], seeds }))).toMatch(/seeds: 101 seeds is over this server's limit of 100/);

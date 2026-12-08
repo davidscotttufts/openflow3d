@@ -16,7 +16,7 @@ import {
   staticChecks,
   validateScenario,
 } from '../src/core/index.js';
-import { ScenarioPool, type WorkerLike } from '../src/worker/index.js';
+import { ScenarioPool, type WorkerLike, handleRun } from '../src/worker/index.js';
 import { distFresh } from './helpers/dist.js';
 
 const mod = (m: string) => import(m) as Promise<any>;
@@ -244,6 +244,24 @@ describe('ScenarioPool checks its size and seeds', () => {
   });
 });
 
+describe('ScenarioPool / worker runs take streams', () => {
+  it('a run request with streams overrides the scenario (same as a direct run with those streams)', () => {
+    const spec = { ...line({ duration: 300 }), demand: undefined } as any;
+    delete spec.demand;
+    const shared = handleRun({ of3dRun: 1, id: 1, scenario: spec, seed: 4 });
+    const separate = handleRun({ of3dRun: 1, id: 2, scenario: spec, seed: 4, streams: 'separate' });
+    const direct = replicateScenario(spec, { seeds: [4], streams: 'separate' });
+    expect(separate.ok && separate.result.kpis.map((k) => k.value)).toEqual(direct.values.map((v) => v[0]));
+    expect(shared.ok && separate.ok).toBe(true);
+  });
+
+  it('rejects a bad streams value', async () => {
+    const pool = new ScenarioPool((() => ({ postMessage() {}, addEventListener() {}, terminate() {} })) as unknown as () => WorkerLike, 1);
+    await expect(pool.run({}, { streams: 'both' as any })).rejects.toThrow(/streams must be "shared" or "separate"/);
+    pool.close();
+  });
+});
+
 describe('staticChecks: reachable destinations and the time step, without a run', () => {
   it('fails a destination nothing leads to, also on single-exit tracks (the run only warned "sinks reached")', () => {
     const s = line();
@@ -363,6 +381,30 @@ describe.skipIf(!built)('CLI: one-line errors, bounds, import, assets, build', (
     const entry = JSON.parse(readFileSync(join(dir, 'models.json'), 'utf8'))['load:tote'];
     expect(entry.scale).toBeUndefined();
     expect(entry.offset).toBeUndefined();
+  }, 60_000);
+
+  it('check lists build warnings (settings) as warn-level checks', () => {
+    const s = line({ duration: 120 }) as any;
+    s.nodes.push({ type: 'crew', id: 'team', home: [0, 0, 2], size: 1, breaks: { after: 60, length: 600 } });
+    s.nodes[2].crew = 'team';
+    const j = JSON.parse(cli('check', file('crew.json', s), '--json').out);
+    expect(j.checks.find((c: any) => c.name === 'settings')).toMatchObject({ status: 'warn', detail: expect.stringMatching(/team: breaks of 600 s/) });
+  }, 60_000);
+
+  it('MCP check_scenario catches an unreachable destination on a single-exit line, and its limits agree with SCENARIO_LIMITS', async () => {
+    const mcp = await import('../bin/mcp-tools.mjs' as string);
+    const s = line({ duration: 120 }) as any;
+    s.nodes[0].load = { dest: 'island' };
+    s.nodes.push({ type: 'sink', id: 'island' });
+    const r = await mcp.handlers.check_scenario({ scenario: s });
+    expect(r.status).toBe('fail');
+    expect(r.checks.find((c: any) => c.name === 'reachable')).toMatchObject({ status: 'fail', detail: expect.stringMatching(/"island"/) });
+    expect(mcp.LIMITS.duration).toBeLessThanOrEqual(SCENARIO_LIMITS.maxDuration);
+    expect(() => mcp.checkArguments('run_scenario', { scenario: line(), seed: 2 ** 32 })).toThrow(/seed: must be a whole number from 0 to 4294967295/);
+    expect(() => mcp.checkArguments('capacity_sweep', { scenario: line(), rates: [10], seeds: [1, -2] })).toThrow(/seeds\[1\]: must be a whole number/);
+    // An environment limit past the library's maximum is refused at start-up.
+    const r2 = spawnSync(node, ['-e', "import('./bin/mcp-tools.mjs').then(() => console.log('loaded'))"], { encoding: 'utf8', cwd: new URL('..', import.meta.url).pathname, env: { ...(globalThis as any).process.env, OPENFLOW3D_MCP_MAX_DURATION: '99999999' } });
+    expect(r2.stderr).toMatch(/OPENFLOW3D_MCP_MAX_DURATION must be at most 2592000/);
   }, 60_000);
 
   it('build attributes models.json problems to models.json, and refuses URLs clearly', () => {

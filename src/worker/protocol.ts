@@ -10,6 +10,8 @@ export interface RunRequest {
   seed?: number;
   /** Seconds at the start that the scenario's KPIs ignore (see `ReplicateOptions.warmup`). Default 0. */
   warmup?: number;
+  /** Random streams, overriding the scenario's `streams`. */
+  streams?: 'shared' | 'separate';
   /** Also return every counter. Default false. */
   counters?: boolean;
 }

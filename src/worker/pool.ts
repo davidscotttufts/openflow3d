@@ -24,6 +24,8 @@ export interface RunOptions {
   counters?: boolean;
   /** Seconds at the start that the scenario's KPIs ignore (see `ReplicateOptions.warmup`). Default 0. */
   warmup?: number;
+  /** Random streams for this run ("separate": demand and failures on their own streams). Default: the scenario's `streams`. */
+  streams?: 'shared' | 'separate';
   /**
    * Wall-clock milliseconds to wait for this run. When it runs out the run is
    * rejected and its worker is stopped and replaced. Default: no limit.
@@ -79,6 +81,7 @@ export class ScenarioPool {
     if (this.closed) return Promise.reject(new Error('ScenarioPool is closed'));
     const { timeout, ...rest } = opts;
     if (timeout !== undefined && !(timeout > 0)) return Promise.reject(new Error(`ScenarioPool: timeout must be a number of milliseconds > 0, not ${timeout}`));
+    if (rest.streams !== undefined && rest.streams !== 'shared' && rest.streams !== 'separate') return Promise.reject(new Error(`ScenarioPool: streams must be "shared" or "separate", not ${String(rest.streams)}`));
     return new Promise((resolve, reject) => {
       this.queue.push({ req: { of3dRun: 1, id: this.nextId++, scenario, ...rest }, timeout, resolve, reject });
       this.pump();
