@@ -9,6 +9,8 @@ import {
   assertScenario,
   buildScenario,
   compareScenarios,
+  dxfToLayout,
+  layoutToScenario,
   historyCSV,
   scenarioJsonSchema,
   summary,
@@ -31,6 +33,9 @@ Usage:
                                one self-contained HTML file: no network, window.render(t) for video
   openflow3d build --target openwop-plugin -o entry.html
                                viewer page for an OpenWOP frontend-plugin pack (reads canvas.twin3d artifacts)
+  openflow3d import <plan.dxf|layout.json> -o <scenario.json> [--scale m-per-unit] [--process s] [--rate per-hour]
+                   [--conveyor-layer regex] [--station-layer regex]
+                               a runnable scenario from a CAD plan (conveyor centre lines, station blocks)
   openflow3d assets inspect <model.glb>... [--json]
   openflow3d assets optimize <in.glb> <out.glb> [--simplify 0.5] [--ktx2] [--keep-names]
                                (runs gltfpack, which you install separately)
@@ -79,6 +84,33 @@ function fmt(v) {
 }
 
 switch (cmd) {
+  case 'import': {
+    if (files.length !== 1 || !flags.out) fail(HELP);
+    const f = files[0];
+    let layout;
+    if (/\.dxf$/i.test(f)) {
+      let text;
+      try {
+        text = readFileSync(f, 'utf8');
+      } catch (e) {
+        fail(`${f}: ${e.message}`);
+      }
+      if (/^AC10\d\d/.test(text.slice(0, 6))) fail(`${f}: a binary DXF; save it as ASCII DXF and try again`);
+      layout = dxfToLayout(text, {
+        scale: num('scale'),
+        conveyorLayer: flags['conveyor-layer'] ? new RegExp(flags['conveyor-layer'], 'i') : undefined,
+        stationLayer: flags['station-layer'] ? new RegExp(flags['station-layer'], 'i') : undefined,
+      });
+    } else layout = read(f);
+    if (!layout.conveyors?.length && !layout.stations?.length) fail(`${f}: no conveyors or stations found (check the layer names: --conveyor-layer, --station-layer)`);
+    const spec = layoutToScenario(layout, { name: basename(f).replace(/\.[^.]+$/, ''), processTime: num('process'), rate: num('rate') });
+    const issues = validateScenario(spec);
+    writeFileSync(flags.out, `${JSON.stringify(spec, null, 2)}\n`);
+    const count = (t) => spec.nodes.filter((n) => n.type === t).length;
+    console.log(`${flags.out}: ${count('track')} conveyors, ${count('station')} stations, ${count('source')} sources${issues.length ? ` (${issues.length} problems: run validate)` : ''}`);
+    console.log('Next: set rates, times and destinations, then `openflow3d build` it.');
+    break;
+  }
   case 'validate': {
     if (!files.length) fail(HELP);
     let bad = 0;

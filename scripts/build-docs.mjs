@@ -22,6 +22,7 @@ const pages = [
   ['docs/ai.md', 'ai.html', 'AI assistants (MCP)'],
   ['docs/assets.md', 'assets.html', '3D models'],
   ['docs/embedding.md', 'embedding.html', 'Embedding and video'],
+  ['docs/import.md', 'import.html', 'Importing a layout'],
   ['docs/validation.md', 'validation.html', 'Validation'],
   ['docs/performance.md', 'performance.html', 'Performance'],
   ['docs/accessibility.md', 'accessibility.html', 'Accessibility and translation'],

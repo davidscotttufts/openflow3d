@@ -186,7 +186,7 @@ Status: 1.0.0-rc.4 is on npm (`next` dist-tag). Pushing a `vX.Y.Z` tag publishes
 - VR/XR walkthroughs
 - Shared multiplayer viewing
 - AI scenario assistant ("what happens if order volume doubles at 2 pm?")
-- Drag-and-drop layout editor
+- Drag-and-drop layout editor (import from DXF and JSON layouts is done: `openflow3d import`)
 - Energy and CO₂ model
 
 ## Non-goals

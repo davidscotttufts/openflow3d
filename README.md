@@ -12,6 +12,7 @@ openflow3d simulates conveyors, automated storage aisles, shuttles, lifts, works
 
 - **Deterministic.** The same scenario and seed always give the same run. Demos repeat exactly, A/B comparisons are fair, and any moment can be rendered frame by frame for video.
 - **Flow logic, not physics.** Loads follow conveyor paths and equipment rules, the way real material-handling controls behave.
+- **Start from your drawing.** `openflow3d import plan.dxf` turns a CAD plan into a runnable scenario: see [Importing a layout](docs/import.md).
 - **Validated.** Waits and utilisations match queueing theory (M/M/1, M/D/1, M/G/1, M/M/2, tandem queues) within 0.5%: see [Validation](docs/validation.md).
 - **No dependencies.** The core is plain TypeScript with no runtime dependencies. It runs in browsers, Node, workers and headless renderers.
 
