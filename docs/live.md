@@ -21,17 +21,26 @@ const conn = connectMqtt('wss://broker.example.com/mqtt', {
 - **LiveFleet** shows vehicles at their reported positions, eased between
   messages; faults get a red beacon, loaded vehicles carry a load, and vehicles
   not heard from for `staleAfter` seconds (default 10) turn grey, then drop out
-  after `dropAfter` (120).
+  after `dropAfter` (120). Bad input is dropped and counted, never thrown:
+  `<id>.outOfOrder` (a report's `seq`, the VDA 5050 `headerId`, is not above
+  the vehicle's last one; a fall of more than 1000 counts as a restart),
+  `<id>.invalid` (position or yaw not finite) and `<id>.dropped` (a new vehicle
+  over `max`, default 64).
 - **vda5050Report** reads a VDA 5050 v2 `state` message: `agvPosition`
   (map y becomes world −z; theta counter-clockwise), `driving`, `loads`,
   `batteryState`, and `errors` (FATAL as a fault; `warnings: true` adds
-  WARNING). `origin` places the vehicle map in the scene. Order, last node,
+  WARNING). `origin` places the vehicle map in the scene. With `mapId` set,
+  messages on another map or with no `mapId` are ignored; a non-finite `theta`
+  is ignored too. Order, last node,
   mode and charging go in `info` for an inspector.
 - **connectMqtt** is a small read-only MQTT 3.1.1 client over WebSocket (QoS 0
   subscriptions, keep-alive, reconnects), with no dependencies. Brokers need
   WebSocket listeners for browsers (Mosquitto `listener 9001` +
   `protocol websockets`; EMQX and HiveMQ have them by default). Put credentials
-  in `username`/`password` only for a broker meant to be reached from the browser.
+  in `username`/`password` only for a broker meant to be reached from the browser
+  (a password needs a username). If the broker refuses the connection (bad
+  credentials, CONNACK code ≠ 0) it reports `error` and stops reconnecting; a
+  corrupt packet is reported through `onStatus` and the stream starts afresh.
 - **connectWebSocket** takes one JSON message per frame from any server: send
   `VehicleReport`s (`{ id, x, z, yaw, driving, loaded, error, battery }`)
   straight to `LiveFleet.report`.

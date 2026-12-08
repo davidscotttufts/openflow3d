@@ -30,7 +30,7 @@ describe('VDA 5050', () => {
     const sim = new Simulation({ seed: 1, dt: 0.05 });
     const fleet = new LiveFleet(sim, { id: 'amrs', staleAfter: 2, dropAfter: 5 });
     fleet.report(vda5050Report(state('1', 0, 0, 0))!);
-    fleet.report(vda5050Report(state('1', 2, 0, 0))!);
+    fleet.report(vda5050Report(state('1', 2, 0, 0, { headerId: 2 }))!);
     sim.run(0.1);
     const x1 = fleet.vehicles[0]!.pos.x;
     expect(x1).toBeGreaterThan(0);

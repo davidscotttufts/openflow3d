@@ -24,6 +24,8 @@ const TASKS = 'io.modelcontextprotocol/tasks';
 const UI = 'io.modelcontextprotocol/ui';
 const CAPABILITIES = { tools: {}, resources: {}, extensions: { [TASKS]: {}, [UI]: {} } };
 // Tool calls that can take long: run as tasks when the client supports them.
+// Cheap tools run on the main thread, so they are never queued behind long runs.
+const CHEAP = new Set(['scenario_schema', 'validate_scenario', 'list_policies', 'diff_scenarios', 'show_scenario']);
 const LONG = new Set(['capacity_sweep', 'compare_scenarios', 'sweep_parameters', 'optimize', 'explain_bottleneck', 'check_scenario', 'kpi_series']);
 const PLAYER = { uri: 'ui://openflow3d/player.html', name: 'openflow3d player', description: 'Interactive 3D playback of a scenario (MCP Apps view for show_scenario).', mimeType: 'text/html;profile=mcp-app' };
 let playerHtml = null;
@@ -37,7 +39,7 @@ const TASK_TTL = 3600_000;
 
 /** Run a tool in the pool and shape a CallToolResult (tool errors are results, not protocol errors). */
 async function callTool(name, args, onJob) {
-  const r = await pool.run(name, args, onJob);
+  const r = CHEAP.has(name) ? runHere(name, args) : await pool.run(name, args, onJob);
   if (r.cancelled) return { cancelled: true };
   if (r.crashed) return { failed: { code: -32603, message: `The tool crashed: ${r.message}` } };
   if (!r.ok) return { result: { content: [{ type: 'text', text: r.message }], isError: true } };
@@ -45,6 +47,15 @@ async function callTool(name, args, onJob) {
   // Provenance: the engine version and the exact scenario behind every figure.
   if (out && typeof out === 'object' && !Array.isArray(out)) out = { ...out, provenance: { engine: VERSION, scenarioHash: scenarioHash(args) } };
   return { result: { content: [{ type: 'text', text: JSON.stringify(out, null, 2) }], structuredContent: out } };
+}
+
+/** Run a cheap tool on the main thread, shaped like a pool result. */
+function runHere(name, args) {
+  try {
+    return { ok: true, out: handlers[name](args) };
+  } catch (e) {
+    return { ok: false, message: e instanceof Error ? e.message : String(e) };
+  }
 }
 
 const taskView = (t) => {
@@ -63,10 +74,25 @@ const send = (m) => process.stdout.write(`${JSON.stringify(m)}\n`);
 const reply = (id, result) => send({ jsonrpc: '2.0', id, result: { resultType: 'complete', ...result, _meta: { ...result._meta, 'io.modelcontextprotocol/serverInfo': SERVER_INFO } } });
 const error = (id, code, message, data) => send({ jsonrpc: '2.0', id, error: data ? { code, message, data } : { code, message } });
 
+const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+const validId = (id) => typeof id === 'string' || (typeof id === 'number' && Number.isFinite(id));
+
 async function onMessage(m) {
-  if (!m || m.jsonrpc !== '2.0' || typeof m.method !== 'string') return;
-  const { id, method, params = {} } = m;
-  if (id === undefined) {
+  if (!isObject(m)) return error(null, -32600, 'Invalid Request: expected a JSON-RPC 2.0 object');
+  const hasId = 'id' in m;
+  // A response from the client (we send no requests): ignore it.
+  if (!('method' in m) && ('result' in m || 'error' in m)) return;
+  if (m.jsonrpc !== '2.0' || typeof m.method !== 'string' || (hasId && !validId(m.id))) {
+    if (hasId) return error(validId(m.id) ? m.id : null, -32600, `Invalid Request: ${m.jsonrpc !== '2.0' ? 'jsonrpc must be "2.0"' : typeof m.method !== 'string' ? 'method must be a string' : 'id must be a string or a number'}`);
+    return; // an invalid notification gets no reply
+  }
+  const { id, method } = m;
+  if (m.params !== undefined && m.params !== null && !isObject(m.params)) {
+    if (!hasId) return;
+    return error(id, -32602, 'Invalid params: params must be an object');
+  }
+  const params = isObject(m.params) ? m.params : {};
+  if (!hasId) {
     // A plain request the client gave up on: stop its run.
     if (method === 'notifications/cancelled') {
       const job = requestJobs.get(params.requestId);
@@ -74,8 +100,9 @@ async function onMessage(m) {
     }
     return;
   }
-  const clientExt = params._meta?.['io.modelcontextprotocol/clientCapabilities']?.extensions ?? {};
-  const asked = params._meta?.['io.modelcontextprotocol/protocolVersion'];
+  const meta = isObject(params._meta) ? params._meta : {};
+  const clientExt = meta['io.modelcontextprotocol/clientCapabilities']?.extensions ?? {};
+  const asked = meta['io.modelcontextprotocol/protocolVersion'];
   if (asked !== undefined && !VERSIONS.includes(asked))
     return send({ jsonrpc: '2.0', id, error: { code: -32022, message: `Unsupported protocol version ${asked}`, data: { supportedVersions: VERSIONS } } });
   switch (method) {
@@ -93,8 +120,10 @@ async function onMessage(m) {
     case 'tools/list':
       return reply(id, { tools: TOOLS });
     case 'tools/call': {
-      if (!handlers[params.name]) return error(id, -32602, `Unknown tool: ${params.name}`);
+      if (typeof params.name !== 'string') return error(id, -32602, 'Invalid params: name must be a string');
+      if (!Object.hasOwn(handlers, params.name)) return error(id, -32602, `Unknown tool: ${params.name}`);
       const args = params.arguments ?? {};
+      if (!isObject(args)) return error(id, -32602, 'Invalid params: arguments must be an object');
       if (clientExt[TASKS] && LONG.has(params.name)) {
         prune();
         const now = new Date().toISOString();
@@ -105,6 +134,8 @@ async function onMessage(m) {
           t.lastUpdatedAt = new Date().toISOString();
           if (r.cancelled) t.status = 'cancelled';
           else if (r.failed) Object.assign(t, { status: 'failed', error: r.failed, statusMessage: r.failed.message });
+          // A tool error (isError) fails the task; its result still says why.
+          else if (r.result.isError) Object.assign(t, { status: 'failed', result: r.result, statusMessage: r.result.content[0]?.text ?? 'The tool reported an error' });
           else Object.assign(t, { status: 'completed', result: r.result });
         });
         return reply(id, { ...taskView(t), resultType: 'task', pollIntervalMs: 1000 });
@@ -122,9 +153,11 @@ async function onMessage(m) {
       const t = tasks.get(params.taskId);
       if (!t) return error(id, -32602, `Unknown or expired task: ${params.taskId}`);
       if (method === 'tasks/get') return reply(id, { ...taskView(t), ...(t.result ? { result: t.result } : {}), ...(t.error ? { error: t.error } : {}) });
-      if (method === 'tasks/cancel' && t.status === 'working') {
+      if (method === 'tasks/cancel') {
+        if (t.status !== 'working') return error(id, -32602, `Task ${t.taskId} is already ${t.status}: it cannot be cancelled`);
         Object.assign(t, { status: 'cancelled', lastUpdatedAt: new Date().toISOString() });
         if (t.job !== null) pool.cancel(t.job);
+        return reply(id, taskView(t));
       }
       return reply(id, {});
     }
@@ -149,7 +182,12 @@ rl.on('line', (line) => {
   } catch {
     return error(null, -32700, 'Parse error');
   }
-  void onMessage(m);
+  // Any bug in a handler answers the request instead of killing the server.
+  onMessage(m).catch((e) => {
+    const id = isObject(m) && validId(m.id) ? m.id : undefined;
+    if (id !== undefined) error(id, -32603, `Internal error: ${e instanceof Error ? e.message : String(e)}`);
+    else process.stderr.write(`openflow3d-mcp: ${e instanceof Error ? e.stack : String(e)}\n`);
+  });
 });
 // The client closed stdin: stop the workers so the process can exit.
 rl.on('close', () => {

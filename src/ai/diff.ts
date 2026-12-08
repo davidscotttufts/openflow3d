@@ -8,10 +8,15 @@ export interface ScenarioChange {
 }
 
 const isObj = (x: unknown): x is Record<string, unknown> => !!x && typeof x === 'object' && !Array.isArray(x);
-const hasIds = (a: unknown[]) => a.length > 0 && a.every((x) => isObj(x) && typeof x.id === 'string') && new Set(a.map((x) => (x as { id: string }).id)).size === a.length;
+const hasIds = (a: unknown[]) => a.every((x) => isObj(x) && typeof x.id === 'string') && new Set(a.map((x) => (x as { id: string }).id)).size === a.length;
+
+/** Keys written bare in a path; any other key (with a dot, bracket, space…) is quoted: `a["b.c"]`. */
+const SIMPLE = /^[A-Za-z_$][\w$-]*$/;
 
 function walk(a: unknown, b: unknown, path: string, out: ScenarioChange[]): void {
-  if (Array.isArray(a) && Array.isArray(b) && hasIds(a) && hasIds(b)) {
+  // Lists of items with unique ids are matched by id; an empty list matches
+  // either way (so [] → [{ id }] is "added [id=…]", not a whole-list change).
+  if (Array.isArray(a) && Array.isArray(b) && (a.length || b.length) && hasIds(a) && hasIds(b)) {
     const ma = new Map(a.map((x) => [(x as { id: string }).id, x]));
     const mb = new Map(b.map((x) => [(x as { id: string }).id, x]));
     for (const [id, x] of ma) {
@@ -33,7 +38,7 @@ function walk(a: unknown, b: unknown, path: string, out: ScenarioChange[]): void
   if (isObj(a) && isObj(b)) {
     const keys = [...new Set([...Object.keys(a), ...Object.keys(b)])];
     for (const k of keys) {
-      const p = path ? `${path}.${k}` : k;
+      const p = SIMPLE.test(k) ? (path ? `${path}.${k}` : k) : `${path}[${JSON.stringify(k)}]`;
       if (!(k in b)) out.push({ path: p, kind: 'removed', before: a[k] });
       else if (!(k in a)) out.push({ path: p, kind: 'added', after: b[k] });
       else walk(a[k], b[k], p, out);
@@ -46,7 +51,9 @@ function walk(a: unknown, b: unknown, path: string, out: ScenarioChange[]): void
 /**
  * What changed between two scenarios, as paths that `applyVariables` and
  * `validateScenario` understand. Lists with ids (nodes, failures) are compared
- * by id, so reordering is not a change.
+ * by id, so reordering is not a change. A key that is not a plain name (it
+ * holds a dot, bracket or space) is quoted, `counters["a.b"]`, so a path never
+ * reads as a different nesting.
  */
 export function diffScenarios(before: unknown, after: unknown): ScenarioChange[] {
   const out: ScenarioChange[] = [];

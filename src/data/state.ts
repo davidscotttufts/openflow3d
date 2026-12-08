@@ -1,8 +1,8 @@
-import type { Fleet } from '../core/equipment/fleet.js';
-import type { StorageAisle } from '../core/equipment/storage.js';
+import { Fleet } from '../core/equipment/fleet.js';
+import { StorageAisle } from '../core/equipment/storage.js';
 import { failures } from '../core/failures.js';
 import { Simulation } from '../core/simulation.js';
-import type { Track } from '../core/track.js';
+import { Track } from '../core/track.js';
 import { type BuiltScenario, buildScenario } from '../scenario/build.js';
 import type { ScenarioSpec } from '../scenario/spec.js';
 import { assertScenario } from '../scenario/validate.js';
@@ -50,24 +50,25 @@ export function startFromState(scenario: unknown, state: ObservedState, opts: { 
   for (const n of spec.nodes as unknown as Record<string, unknown>[]) if (filled.has(n.id as string)) delete n.fill;
   const sim = new Simulation({ seed: opts.seed ?? spec.seed, dt: spec.dt });
   const built = buildScenario(sim, spec);
-  const node = <T>(id: string, what: string): T => {
-    const n = built.nodes.get(id);
+  const node = <T>(id: string, what: string, cls: abstract new (...a: never[]) => T): T => {
+    const n: unknown = built.nodes.get(id);
     if (!n) throw new Error(`startFromState: no ${what} "${id}" in the scenario`);
-    return n as unknown as T;
+    if (!(n instanceof cls)) throw new Error(`startFromState: "${id}" is not a ${what}`);
+    return n;
   };
   for (const [id, loads] of Object.entries(state.storage ?? {})) {
-    const aisle = node<StorageAisle>(id, 'storage aisle');
-    if (typeof aisle.place !== 'function') throw new Error(`startFromState: "${id}" is not a storage aisle`);
+    const aisle = node(id, 'storage aisle', StorageAisle);
     for (const l of loads) aisle.place(sim.createLoad(init(l), id), l.slot);
   }
   for (const [id, loads] of Object.entries(state.tracks ?? {})) {
-    const track = node<Track>(id, 'track');
-    if (typeof track.place !== 'function') throw new Error(`startFromState: "${id}" is not a track`);
+    const track = node(id, 'track', Track);
+    for (const [i, l] of loads.entries())
+      if (!Number.isFinite(l.s) || l.s < 0 || l.s > track.length)
+        throw new Error(`startFromState: tracks.${id}[${i}].s = ${l.s} is outside the track (0 to ${Math.round(track.length * 1000) / 1000} m)`);
     for (const l of [...loads].sort((a, b) => b.s - a.s)) track.place(sim.createLoad(init(l), id), l.s);
   }
   for (const [id, vs] of Object.entries(state.vehicles ?? {})) {
-    const fleet = node<Fleet>(id, 'fleet');
-    if (typeof fleet.placeVehicle !== 'function') throw new Error(`startFromState: "${id}" is not a fleet`);
+    const fleet = node(id, 'fleet', Fleet);
     // Vehicles are placed in the order given: move one off a waypoint before placing another there.
     for (const v of vs) fleet.placeVehicle(v.index, v.at);
   }

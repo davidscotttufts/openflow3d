@@ -18,6 +18,12 @@ export interface VehicleReport {
   battery?: number | null;
   /** Free text for an inspector: the order, the mode, … */
   info?: Record<string, unknown>;
+  /**
+   * Message sequence number per vehicle (VDA 5050 `headerId`). A report whose
+   * number is not above the last one heard is out of order and dropped; a fall
+   * of more than 1000 is taken as a restart of the vehicle's counter.
+   */
+  seq?: number;
 }
 
 /** A vehicle as the view shows it. */
@@ -58,13 +64,16 @@ export interface LiveFleetOptions {
  * FlowView draws it; mix it with simulated equipment to show a live fleet in a
  * modelled building, or compare a plan with what is happening.
  *
- * Counters: `<id>.reports`, `<id>.errors` (reports with a fault).
+ * Counters: `<id>.reports`, `<id>.errors` (reports with a fault),
+ * `<id>.outOfOrder` (dropped: sequence number not above the last),
+ * `<id>.invalid` (dropped: position or yaw not finite) and `<id>.dropped`
+ * (dropped: a new vehicle over `max`).
  */
 export class LiveFleet implements FlowNode {
   readonly id: string;
   readonly kind: 'amr' | 'agv' | 'forklift';
   readonly max: number;
-  private readonly map = new Map<string, LiveVehicle & { target: { x: number; y: number; z: number; yaw: number } }>();
+  private readonly map = new Map<string, LiveVehicle & { target: { x: number; y: number; z: number; yaw: number }; seq?: number }>();
   private readonly staleAfter: number;
   private readonly dropAfter: number;
   private readonly smoothing: number;
@@ -91,13 +100,25 @@ export class LiveFleet implements FlowNode {
   report(r: VehicleReport): void {
     const now = this.sim.time;
     const target = { x: r.x, y: r.y ?? 0, z: r.z, yaw: r.yaw };
+    if (![target.x, target.y, target.z, target.yaw].every(Number.isFinite)) {
+      this.sim.metrics.inc(`${this.id}.invalid`);
+      return;
+    }
     let v = this.map.get(r.id);
+    if (v && r.seq !== undefined && v.seq !== undefined && r.seq <= v.seq && v.seq - r.seq <= 1000) {
+      this.sim.metrics.inc(`${this.id}.outOfOrder`);
+      return;
+    }
     if (!v) {
-      if (this.map.size >= this.max) return;
+      if (this.map.size >= this.max) {
+        this.sim.metrics.inc(`${this.id}.dropped`);
+        return;
+      }
       v = { id: r.id, pos: { x: r.x, y: target.y, z: r.z }, yaw: r.yaw, driving: false, loaded: false, error: null, battery: null, info: {}, seen: now, stale: false, target };
       this.map.set(r.id, v);
     }
     v.target = target;
+    if (r.seq !== undefined && Number.isFinite(r.seq)) v.seq = r.seq;
     v.seen = now;
     v.stale = false;
     if (r.driving !== undefined) v.driving = r.driving;

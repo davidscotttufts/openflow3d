@@ -1,7 +1,7 @@
 // The openflow3d MCP tools: definitions and handlers, shared by the stdio
 // server (bin/openflow3d-mcp.mjs) and its worker threads for long runs.
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { readFileSync, realpathSync } from 'node:fs';
+import { extname, isAbsolute, relative, resolve } from 'node:path';
 import {
   KpiRecorder,
   ShiftingBottleneck,
@@ -49,7 +49,7 @@ export const TOOLS = [
     inputSchema: {
       type: 'object',
       properties: {
-        variants: { type: 'array', description: 'Variants: { name, scenario } or { name, path }.', items: { type: 'object' } },
+        variants: { type: 'array', minItems: 2, description: 'Variants: { name, scenario } or { name, path }.', items: { type: 'object' } },
         seed: runArgs.seed,
         duration: runArgs.duration,
       },
@@ -166,10 +166,139 @@ export const TOOLS = [
     },
   },
 ];
+/**
+ * Read a scenario file named by a tool argument. Only `.json` files under the
+ * server's working directory are read, and errors never quote the file's text.
+ */
+function readScenarioFile(path) {
+  if (extname(path).toLowerCase() !== '.json') throw new Error(`path "${path}": only .json files can be read.`);
+  // One message for "outside" and "missing", so nothing outside can be probed.
+  const refused = () => new Error(`path "${path}": no such .json file under the server's working directory (only files there can be read).`);
+  const root = realpathSync(process.cwd());
+  let full;
+  try {
+    full = realpathSync(resolve(root, path)); // links resolved: a link cannot lead outside
+  } catch {
+    throw refused();
+  }
+  const rel = relative(root, full);
+  if (rel === '' || rel.startsWith('..') || isAbsolute(rel)) throw refused();
+  let text;
+  try {
+    text = readFileSync(full, 'utf8');
+  } catch {
+    throw new Error(`path "${path}": the file could not be read.`);
+  }
+  let spec;
+  try {
+    spec = JSON.parse(text);
+  } catch {
+    throw new Error(`path "${path}": the file is not valid JSON.`);
+  }
+  if (!spec || typeof spec !== 'object' || Array.isArray(spec)) throw new Error(`path "${path}": the file does not hold a scenario object.`);
+  return spec;
+}
+
 function load(args) {
-  if (args.scenario && typeof args.scenario === 'object') return args.scenario;
-  if (typeof args.path === 'string') return JSON.parse(readFileSync(resolve(args.path), 'utf8'));
+  if (args.scenario && typeof args.scenario === 'object' && !Array.isArray(args.scenario)) return args.scenario;
+  if (typeof args.path === 'string') return readScenarioFile(args.path);
   throw new Error('Give `scenario` (an object) or `path` (a .json file).');
+}
+
+// ---------------------------------------------------------------- argument checks
+
+const typeOf = (v) => (v === null ? 'null' : Array.isArray(v) ? 'array' : Number.isInteger(v) ? 'integer' : typeof v);
+function typeOk(v, type) {
+  const t = typeOf(v);
+  if (type === 'number') return (t === 'integer' || t === 'number') && Number.isFinite(v);
+  return t === type;
+}
+const describeType = (v) => (typeof v === 'number' && !Number.isFinite(v) ? String(v) : typeOf(v));
+
+/** Check a value against the small JSON Schema subset the tool schemas use. */
+function checkValue(v, schema, at, problems) {
+  if (schema.type && !typeOk(v, schema.type)) return problems.push(`${at}: expected ${schema.type === 'integer' ? 'an integer' : `a${/^[aeiou]/.test(schema.type) ? 'n' : ''} ${schema.type}`}, got ${describeType(v)}`);
+  if (schema.enum && !schema.enum.includes(v)) return problems.push(`${at}: must be one of ${schema.enum.map((e) => JSON.stringify(e)).join(', ')}, got ${JSON.stringify(v)}`);
+  if (Array.isArray(v)) {
+    if (schema.minItems !== undefined && v.length < schema.minItems) problems.push(`${at}: needs at least ${schema.minItems} item${schema.minItems > 1 ? 's' : ''}`);
+    if (schema.items) v.forEach((x, i) => checkValue(x, schema.items, `${at}[${i}]`, problems));
+  }
+}
+
+const positive = (name) => (a, problems) => {
+  if (a[name] !== undefined && !(a[name] > 0)) problems.push(`${name}: must be greater than 0, got ${a[name]}`);
+};
+const nonNegative = (name) => (a, problems) => {
+  if (a[name] !== undefined && !(a[name] >= 0)) problems.push(`${name}: must be 0 or more, got ${a[name]}`);
+};
+const scenarioGiven = (a, problems) => {
+  if (a.scenario === undefined && a.path === undefined) problems.push('Give `scenario` (an object) or `path` (a .json file).');
+};
+const warmupBeforeEnd = (a, problems) => {
+  if (a.warmup !== undefined && a.duration !== undefined && a.warmup >= a.duration) problems.push(`warmup: must be less than duration (${a.duration}), got ${a.warmup}`);
+};
+const nonEmpty = (name) => (a, problems) => {
+  if (Array.isArray(a[name]) && a[name].length === 0) problems.push(`${name}: must not be empty`);
+};
+const positiveItems = (name) => (a, problems) => {
+  if (Array.isArray(a[name])) a[name].forEach((x, i) => typeof x === 'number' && !(x > 0) && problems.push(`${name}[${i}]: must be greater than 0, got ${x}`));
+};
+const scenarioRefs = (names) => (a, problems) => {
+  for (const name of names) {
+    const v = a[name];
+    if (v && typeof v === 'object' && !Array.isArray(v) && v.path !== undefined && typeof v.path !== 'string') problems.push(`${name}.path: expected a string`);
+  }
+};
+const eachVariant = (a, problems) => {
+  if (!Array.isArray(a.variants)) return;
+  a.variants.forEach((v, i) => {
+    if (!v || typeof v !== 'object') return;
+    if (v.scenario === undefined && v.path === undefined) problems.push(`variants[${i}]: give \`scenario\` or \`path\``);
+    if (v.scenario !== undefined && typeOf(v.scenario) !== 'object') problems.push(`variants[${i}].scenario: expected an object, got ${typeOf(v.scenario)}`);
+    if (v.path !== undefined && typeof v.path !== 'string') problems.push(`variants[${i}].path: expected a string, got ${typeOf(v.path)}`);
+    if (v.name !== undefined && typeof v.name !== 'string') problems.push(`variants[${i}].name: expected a string, got ${typeOf(v.name)}`);
+  });
+};
+
+/** Checks beyond the schema: ranges and relations between arguments, by tool. */
+const RANGES = {
+  validate_scenario: [scenarioGiven],
+  run_scenario: [scenarioGiven, positive('duration'), nonNegative('warmup'), warmupBeforeEnd, nonNegative('top')],
+  compare_scenarios: [eachVariant, positive('duration')],
+  capacity_sweep: [scenarioGiven, nonEmpty('rates'), positiveItems('rates'), nonEmpty('seeds'), nonNegative('demand'), positive('duration'), nonNegative('warmup'), warmupBeforeEnd],
+  show_scenario: [scenarioGiven],
+  diff_scenarios: [scenarioRefs(['before', 'after'])],
+  check_scenario: [scenarioGiven, positive('duration')],
+  explain_bottleneck: [scenarioGiven, positive('duration'), nonNegative('warmup'), warmupBeforeEnd, positive('interval')],
+  kpi_series: [scenarioGiven, positive('duration'), positive('every')],
+  sweep_parameters: [scenarioGiven, nonEmpty('variables'), nonEmpty('candidates'), nonEmpty('seeds'), positive('duration')],
+  optimize: [scenarioGiven, nonEmpty('variables'), nonEmpty('seeds'), positive('duration'), positive('budget')],
+  agent_step: [scenarioGiven, nonEmpty('drive'), positive('horizon'), (a, problems) => {
+    if (Array.isArray(a.actions)) a.actions.forEach((x, i) => Number.isInteger(x) && x < 0 && problems.push(`actions[${i}]: must be 0 or more, got ${x}`));
+  }],
+};
+
+/**
+ * Check a tool's arguments against its inputSchema (required, unknown names,
+ * types, enums, items) and the ranges above. Throws one error listing every problem.
+ */
+export function checkArguments(name, args) {
+  const tool = TOOLS.find((t) => t.name === name);
+  if (!tool) throw new Error(`Unknown tool: ${name}`);
+  if (typeOf(args) !== 'object') throw new Error(`${name}: arguments must be an object, got ${typeOf(args)}`);
+  const { properties = {}, required = [] } = tool.inputSchema;
+  const problems = [];
+  for (const r of required) if (args[r] === undefined) problems.push(`${r}: required`);
+  for (const [k, v] of Object.entries(args)) {
+    if (!(k in properties)) {
+      problems.push(`${k}: unknown argument (${name} takes ${Object.keys(properties).join(', ') || 'none'})`);
+      continue;
+    }
+    if (v !== undefined) checkValue(v, properties[k], k, problems);
+  }
+  if (!problems.length) for (const check of RANGES[name] ?? []) check(args, problems);
+  if (problems.length) throw new Error(`Invalid arguments for ${name}:\n${problems.join('\n')}`);
+  return args;
 }
 
 function checked(spec) {
@@ -178,12 +307,18 @@ function checked(spec) {
   return spec;
 }
 
+/** The warm-up must end before the run does (the duration may come from the scenario). */
+function warmupWithin(w, end) {
+  if (!(w >= 0) || !(w < end)) throw new Error(`warmup (${w} s) must be 0 or more and less than the duration (${end} s).`);
+  return w;
+}
+
 /** Build, warm up, run; measure counters and utilisation after the warm-up. */
 function measure(spec, { seed, duration, warmup }) {
   const sim = new Simulation({ seed: seed ?? spec.seed, dt: spec.dt });
   const built = buildScenario(sim, spec);
   const end = duration ?? spec.duration ?? 3600;
-  const w = Math.min(Math.max(0, warmup ?? spec.warmup ?? 0), end);
+  const w = warmupWithin(warmup ?? spec.warmup ?? 0, end);
   sim.run(w);
   const before = sim.metrics.snapshot();
   const mark = markBusy(sim);
@@ -196,7 +331,7 @@ function measure(spec, { seed, duration, warmup }) {
 
 const round = (x) => (Number.isFinite(x) ? Math.round(x * 1000) / 1000 : x);
 
-export const handlers = {
+const toolHandlers = {
   scenario_schema: () => scenarioJsonSchema,
   validate_scenario: (a) => {
     const issues = validateScenario(load(a));
@@ -262,7 +397,10 @@ export const handlers = {
       scene: { title: a.title ?? scenario.name ?? 'Simulation', scenario, view: { autoplay: true } },
     };
   },
-  list_policies: (a) => policyNames(a.kind),
+  list_policies: (a) => {
+    if (a.kind !== undefined && !['fleet', 'crew', 'release', 'storage', 'sorter'].includes(a.kind)) throw new Error(`Unknown policy kind "${a.kind}" (fleet, crew, release, storage, sorter)`);
+    return policyNames(a.kind);
+  },
   diff_scenarios: (a) => {
     const spec = (x) => (x && typeof x === 'object' && typeof x.path === 'string' && !x.nodes ? load(x) : x && typeof x === 'object' && x.scenario ? x.scenario : x);
     const changes = diffScenarios(spec(a.before), spec(a.after));
@@ -284,7 +422,7 @@ export const handlers = {
     const sim = new Simulation({ seed: a.seed ?? spec.seed, dt: spec.dt });
     const built = buildScenario(sim, spec);
     const end = a.duration ?? spec.duration ?? 3600;
-    const w = Math.min(Math.max(0, a.warmup ?? spec.warmup ?? 0), end);
+    const w = warmupWithin(a.warmup ?? spec.warmup ?? 0, end);
     sim.run(w);
     const mark = markBusy(sim);
     const sb = new ShiftingBottleneck(sim, { interval: a.interval ?? 60 });
@@ -358,6 +496,8 @@ export const handlers = {
     const actions = a.actions ?? [];
     for (const [i, act] of actions.entries()) {
       if (!s.decisions.length) throw new Error(`actions[${i}]: the run had already ended`);
+      const n = s.decisions[0].choices.length;
+      if (!(act >= 0 && act < n)) throw new Error(`actions[${i}]: ${act} is out of range: that decision had ${n} choice${n === 1 ? '' : 's'} (0 to ${n - 1})`);
       s = env.step({ [s.decisions[0].id]: act });
       reward += s.reward;
     }
@@ -373,6 +513,8 @@ export const handlers = {
   },
 };
 
+/** The tool handlers, each checking its arguments first. */
+export const handlers = Object.fromEntries(Object.entries(toolHandlers).map(([name, run]) => [name, (args) => run(checkArguments(name, args))]));
 
 /** FNV-1a hash of a scenario's JSON, so a result can be tied to the exact scenario that produced it. */
 export function scenarioHash(args) {

@@ -16,6 +16,8 @@ export interface Fit extends FitCandidate {
   n: number;
   mean: number;
   sd: number;
+  /** Cautions about the fit, e.g. too few samples to tell the families apart. */
+  warnings: string[];
 }
 
 const erf = (x: number) => {
@@ -28,10 +30,24 @@ const erf = (x: number) => {
 };
 const phi = (z: number) => 0.5 * (1 + erf(z / Math.SQRT2));
 
-function ksP(d: number, n: number): number {
+/**
+ * P(K > λ) for the Kolmogorov distribution at λ = (√n + 0.12 + 0.11/√n)·d
+ * (Stephens' correction). The alternating series converges fast for large λ;
+ * for small λ it does not, so the Jacobi-theta form is used there.
+ */
+export function ksP(d: number, n: number): number {
   const l = (Math.sqrt(n) + 0.12 + 0.11 / Math.sqrt(n)) * d;
-  let p = 0;
-  for (let k = 1; k <= 100; k++) p += 2 * (-1) ** (k - 1) * Math.exp(-2 * k * k * l * l);
+  if (!(l > 0.2)) return 1;
+  let p: number;
+  if (l < 1.18) {
+    // P(K ≤ λ) = √(2π)/λ Σ exp(−(2k−1)² π² / (8λ²)).
+    let cdf = 0;
+    for (let k = 1; k <= 20; k++) cdf += Math.exp(-((2 * k - 1) ** 2) * Math.PI ** 2 / (8 * l * l));
+    p = 1 - (Math.sqrt(2 * Math.PI) / l) * cdf;
+  } else {
+    p = 0;
+    for (let k = 1; k <= 100; k++) p += 2 * (-1) ** (k - 1) * Math.exp(-2 * k * k * l * l);
+  }
   return Math.min(1, Math.max(0, p));
 }
 
@@ -57,14 +73,16 @@ export function fitDistribution(samples: readonly number[]): Fit {
   const min = xs[0]!;
   const max = xs[n - 1]!;
   const r = (x: number) => Math.round(x * 1e4) / 1e4;
+  const warn: string[] = [];
+  if (n < 20) warn.push(`Only ${n} samples: the ranking and the KS p-values are unreliable below about 20.`);
   if (max - min < 1e-12) {
     const c: FitCandidate = { dist: { const: r(min) }, aic: -Infinity, ks: 0, p: 1 };
-    return { ...c, candidates: [c], n, mean, sd: 0 };
+    return { ...c, candidates: [c], n, mean, sd: 0, warnings: warn };
   }
   const fams: Family[] = [];
   if (min >= 0) fams.push({ k: 1, dist: { exp: r(mean) }, logpdf: (x) => -Math.log(mean) - x / mean, cdf: (x) => 1 - Math.exp(-Math.max(0, x) / mean) });
-  const sdMle = sd * Math.sqrt((n - 1) / n);
-  fams.push({ k: 2, dist: { normal: [r(mean), r(sd)] }, logpdf: (x) => -Math.log(sdMle * Math.sqrt(2 * Math.PI)) - ((x - mean) / sdMle) ** 2 / 2, cdf: (x) => phi((x - mean) / sdMle) });
+  // Scored with the parameters it reports (the sample sd), not the MLE.
+  fams.push({ k: 2, dist: { normal: [r(mean), r(sd)] }, logpdf: (x) => -Math.log(sd * Math.sqrt(2 * Math.PI)) - ((x - mean) / sd) ** 2 / 2, cdf: (x) => phi((x - mean) / sd) });
   if (min > 0) {
     const ls = xs.map(Math.log);
     const mu = ls.reduce((a, b) => a + b, 0) / n;
@@ -77,7 +95,9 @@ export function fitDistribution(samples: readonly number[]): Fit {
   const pad = (max - min) / (n - 1);
   const a = min - pad;
   const b = max + pad;
-  fams.push({ k: 2, dist: { uniform: [r(Math.max(min >= 0 ? 0 : -Infinity, a)), r(b)] }, logpdf: () => -Math.log(b - a), cdf: (x) => Math.min(1, Math.max(0, (x - a) / (b - a))) });
+  // Scored on the range it reports (clamped at 0 for non-negative data).
+  const ua = Math.max(min >= 0 ? 0 : -Infinity, a);
+  fams.push({ k: 2, dist: { uniform: [r(ua), r(b)] }, logpdf: () => -Math.log(b - ua), cdf: (x) => Math.min(1, Math.max(0, (x - ua) / (b - ua))) });
   const c = Math.min(b, Math.max(a, 3 * mean - a - b));
   const ta = Math.max(min >= 0 ? 0 : -Infinity, a);
   fams.push({
@@ -100,5 +120,5 @@ export function fitDistribution(samples: readonly number[]): Fit {
     return { dist: f.dist, aic: 2 * f.k - 2 * ll, ks: d, p: ksP(d, n) };
   });
   cands.sort((x, y) => x.aic - y.aic);
-  return { ...cands[0]!, candidates: cands, n, mean, sd };
+  return { ...cands[0]!, candidates: cands, n, mean, sd, warnings: warn };
 }
