@@ -32,17 +32,20 @@ export const fleetNearestIdle: FleetPolicy = {
 /** Each free vehicle, lowest number first, takes the pickup nearest to it. */
 export const fleetNearestLoad: FleetPolicy = {
   assign({ fleet, pickups, vehicles }) {
-    const v = vehicles[0]!;
-    let best = pickups[0]!;
-    let bestD = Infinity;
-    for (const p of pickups) {
-      const d = fleet.distanceTo(v.index, p.waypoint);
-      if (d < bestD) {
-        best = p;
-        bestD = d;
+    // The first free vehicle that can reach any pickup (on a connected graph, always the first).
+    for (const v of vehicles) {
+      let best = pickups[0]!;
+      let bestD = Infinity;
+      for (const p of pickups) {
+        const d = fleet.distanceTo(v.index, p.waypoint);
+        if (d < bestD) {
+          best = p;
+          bestD = d;
+        }
       }
+      if (bestD < Infinity) return { pickup: best.id, vehicle: v.index };
     }
-    return bestD === Infinity ? null : { pickup: best.id, vehicle: v.index };
+    return null;
   },
 };
 

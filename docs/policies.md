@@ -17,7 +17,7 @@ answers. It never moves anything itself.
 | `Fleet` (AMRs, AGVs, forklifts) | `policy: FleetPolicy` | `assign` (which free vehicle goes to which pickup), `dropoff`, `park`, `outranks` (right of way in a standoff) |
 | `Crew` (people) | `policy: CrewPolicy` | `choosePerson` (who takes a new task), `chooseTask` (what a person who just finished does next) |
 | `PickRelease` (goods-to-person orders) | `policy: ReleasePolicy` | `station` (where the next order line goes), `aisles` (which aisles to try for its tote) |
-| `StorageAisle` | `policy: StoragePolicy` | `store` (level and slot for an inbound load), `retrieve` (which matching load to fetch) |
+| `StorageAisle` | `policy: StoragePolicy` | `store` (level and slot for an inbound load), `retrieve` (which matching load to fetch), `lift` (which way an idle lift goes next: `'in'` or `'out'`), `shuttle` (what an idle shuttle does next: `'store'` or a retrieval index) |
 | `LoopSorter` | `policy: SorterPolicy` | `chute` |
 
 Every part is optional. Leave a decision out, or return `undefined` from it, and

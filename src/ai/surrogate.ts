@@ -138,9 +138,20 @@ export interface SurrogateSearchResult {
  */
 export function surrogateSearch(scenario: unknown, vars: readonly DecisionVariable[], opts: SurrogateSearchOptions = {}): SurrogateSearchResult {
   const d = vars.length;
-  for (const v of vars) if (v.type !== 'choice' && (v.min === undefined || v.max === undefined)) throw new Error(`surrogateSearch: ${v.name} needs min and max`);
+  if (!d) throw new Error('surrogateSearch: give at least one variable');
+  for (const v of vars) {
+    if (v.type === 'choice') {
+      if (!v.choices?.length) throw new Error(`surrogateSearch: ${v.name} needs choices`);
+    } else if (v.min === undefined || v.max === undefined || !(v.max >= v.min)) throw new Error(`surrogateSearch: ${v.name} needs min and max (min ≤ max)`);
+  }
   const seeds = opts.seeds ?? [1, 2, 3];
+  if (!seeds.length) throw new Error('surrogateSearch: seeds must list at least one seed');
   const budget = opts.budget ?? 120;
+  // A space of one point (every variable has a single value) needs one candidate; anything else needs two to fit a surrogate.
+  const single = vars.every((v) => (v.type === 'choice' ? v.choices!.length === 1 : v.max === v.min || (v.type === 'int' && Math.round(v.min!) === Math.round(v.max!))));
+  const need = single ? 1 : 2;
+  if (budget < need * seeds.length)
+    throw new Error(`surrogateSearch: a budget of ${budget} runs can't cover ${need} starting candidate${need > 1 ? 's' : ''} × ${seeds.length} seed${seeds.length > 1 ? 's' : ''} (needs at least ${need * seeds.length})`);
   const sign = opts.maximize ? -1 : 1;
   const rng = new Rng(opts.seed ?? 1);
   const toValue = (u: number[]) =>
@@ -151,7 +162,7 @@ export function surrogateSearch(scenario: unknown, vars: readonly DecisionVariab
     });
   const toUnit = (x: number[]) => x.map((xi, i) => {
     const v = vars[i]!;
-    return v.type === 'choice' ? (v.choices!.length > 1 ? xi / (v.choices!.length - 1) : 0.5) : (xi - v.min!) / (v.max! - v.min!);
+    return v.type === 'choice' ? (v.choices!.length > 1 ? xi / (v.choices!.length - 1) : 0.5) : v.max! > v.min! ? (xi - v.min!) / (v.max! - v.min!) : 0.5;
   });
   const seen = new Map<string, Evaluation>();
   const history: Evaluation[] = [];
@@ -182,6 +193,13 @@ export function surrogateSearch(scenario: unknown, vars: readonly DecisionVariab
     return p;
   });
   for (let i = 0; i < n0; i++) simulate(vars.map((_, k) => (perms[k]![i]! + rng.next()) / n0));
+  // Small discrete spaces can repeat a point; try a few random ones to get the two a fit needs.
+  for (let tries = 0; X.length < need && tries < 1000 && runs + seeds.length <= budget; tries++) simulate(vars.map(() => rng.next()));
+  if (single) {
+    const only = { predict: () => ({ mean: history[0]!.objective.mean, sd: 0 }) };
+    return { best: history[0]!, history, surrogate: only, looRmse: null };
+  }
+  if (X.length < 2) throw new Error(`surrogateSearch: only ${X.length} distinct candidate${X.length === 1 ? '' : 's'} could be simulated within the budget of ${budget} runs; a surrogate needs at least 2`);
   const fit = opts.fit ?? fitGaussianProcess;
   let model: Surrogate = fit(X, y);
   let stale = 0;

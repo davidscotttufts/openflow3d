@@ -27,6 +27,13 @@ export interface EnvOptions {
   horizon?: number;
   /** Choices per decision the observation holds; more are cut off. Default 16. */
   maxChoices?: number;
+  /**
+   * What a choice index that is not a real choice (out of range, past the
+   * mask, not an integer) does: 'first' takes the first choice (the default,
+   * so a fixed-size action space always works), 'error' throws, naming the
+   * decision. Use 'error' while developing an agent to catch masking bugs.
+   */
+  invalidAction?: 'first' | 'error';
 }
 
 /** One decision for the agent: every choice with its features, padded to `maxChoices`. */
@@ -76,7 +83,8 @@ export const ENV_FEATURES = Math.max(...Object.values(CHOICE_FEATURES).map((f) =
  * A scenario as a reinforcement-learning environment, stepped decision by
  * decision. `reset(seed)` starts an episode and runs to the first decision;
  * `step({ [decisionId]: choiceIndex })` answers some or all waiting decisions;
- * once all are answered, the simulation runs to the next. Rewards come from
+ * once all are answered, the simulation runs to the next. The reward `reset`
+ * returns is what was earned before the first decision. Rewards come from
  * counters, so the same seed and the same answers always give the same episode.
  * Used by `openflow3d-env` (JSON over stdio) and the Python `openflow3d-gym`.
  */
@@ -96,6 +104,7 @@ export class ScenarioEnv {
   ) {
     this.spec = assertScenario(scenario);
     this.maxChoices = opts.maxChoices ?? 16;
+    if (opts.invalidAction !== undefined && opts.invalidAction !== 'first' && opts.invalidAction !== 'error') throw new Error(`invalidAction must be "first" or "error" (got ${JSON.stringify(opts.invalidAction)})`);
     if (!opts.drive.length) throw new Error('drive: name at least one fleet, crew or order release');
   }
 
@@ -151,11 +160,14 @@ export class ScenarioEnv {
     return this.run();
   }
 
-  /** The answer a choice index stands for (an out-of-range index takes the first choice). */
+  /** The answer a choice index stands for (an invalid index takes the first choice, or throws with `invalidAction: 'error'`). */
   private choice(req: DecisionRequest, i: number): DecisionAnswer {
     const c = choiceFeatures(req.point, req.view);
+    const n = Math.min(c.answers.length, this.maxChoices);
+    const ok = Number.isInteger(i) && i >= 0 && i < n;
+    if (!ok && this.opts.invalidAction === 'error') throw new Error(`Decision ${req.id} (${req.owner} ${req.point} at t=${req.t.toFixed(2)} s): action ${i} is not a valid choice (${n ? `0 to ${n - 1}` : 'there are none'}; see mask)`);
     if (!c.answers.length) return null;
-    return c.answers[Number.isInteger(i) && i >= 0 && i < Math.min(c.answers.length, this.maxChoices) ? i : 0]!;
+    return c.answers[ok ? i : 0]!;
   }
 
   private run(): EnvStep {

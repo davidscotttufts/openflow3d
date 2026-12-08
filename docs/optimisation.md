@@ -46,8 +46,10 @@ are paired: compare `perSeed` values seed by seed, or use `pairedComparison`
 (see [statistics](statistics.md)).
 
 **Objective.** The objective is a KPI name, or a function of the KPIs and the
-candidate's values. It is minimised; pass `maximize: true` to maximise
-instead.
+candidate's values. `evaluateBatch` reports it as computed. `optimize` and
+`surrogateSearch` minimise it; pass `maximize: true` to them to maximise
+instead (`evaluateBatch` ignores `maximize`). `seeds` must list at least one
+seed.
 
 ## The built-in optimiser
 
@@ -120,6 +122,11 @@ r.looRmse;  // leave-one-out error of the last Gaussian process
 
 The surrogate only chooses which candidate to simulate next. Every value
 reported comes from the full simulation.
+
+The budget must cover at least two candidates (2 × seeds runs), because a
+surrogate needs two points to fit; a smaller budget throws. A variable with a
+single choice (or `min` equal to `max`) is held fixed; if every variable is
+fixed, the one candidate is simulated and returned.
 
 On a queue with two variables, server count (integer) and conveyor speed, it
 was tested against a 64-point grid. It found the grid's best server count, at

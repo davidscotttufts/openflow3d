@@ -89,13 +89,14 @@ export function checkMlp(net: MlpSpec, inputs: number): void {
 
 type Scorer = (x: readonly number[]) => number;
 
-/** The highest-scoring choice (the first on a tie), or null if there are none. */
+/** The highest-scoring choice (the first on a tie), or null if there are none. A NaN score counts as -Infinity. */
 function best(point: LearnedPoint, view: AssignView | ChooseTaskView | StationView, score: Scorer): Choices['answers'][number] | null {
   const c = choiceFeatures(point, view);
   let bi = -1;
   let bs = -Infinity;
   for (let i = 0; i < c.features.length; i++) {
-    const s = score(c.features[i]!);
+    const raw = score(c.features[i]!);
+    const s = Number.isNaN(raw) ? -Infinity : raw;
     if (bi < 0 || s > bs) {
       bi = i;
       bs = s;
@@ -120,7 +121,7 @@ const POINT = { fleet: 'assign', crew: 'chooseTask', release: 'station' } as con
 export function linearPolicy(kind: 'fleet' | 'crew' | 'release', weights: readonly number[], scale?: readonly number[]): FleetPolicy | CrewPolicy | ReleasePolicy {
   const n = CHOICE_FEATURES[POINT[kind]].length;
   if (weights.length !== n || !weights.every(Number.isFinite)) throw new Error(`${kind}.linear: weights needs ${n} numbers (${CHOICE_FEATURES[POINT[kind]].join(', ')})`);
-  if (scale && scale.length !== n) throw new Error(`${kind}.linear: scale needs ${n} numbers`);
+  if (scale && (scale.length !== n || !scale.every(Number.isFinite))) throw new Error(`${kind}.linear: scale needs ${n} finite numbers`);
   return scoringPolicy(kind as 'fleet', (x) => {
     let s = 0;
     for (let i = 0; i < n; i++) s += weights[i]! * x[i]! * (scale ? scale[i]! : 1);
@@ -132,7 +133,7 @@ export function linearPolicy(kind: 'fleet' | 'crew' | 'release', weights: readon
 export function mlpPolicy(kind: 'fleet' | 'crew' | 'release', net: MlpSpec, scale?: readonly number[]): FleetPolicy | CrewPolicy | ReleasePolicy {
   const n = CHOICE_FEATURES[POINT[kind]].length;
   checkMlp(net, n);
-  if (scale && scale.length !== n) throw new Error(`${kind}.mlp: scale needs ${n} numbers`);
+  if (scale && (scale.length !== n || !scale.every(Number.isFinite))) throw new Error(`${kind}.mlp: scale needs ${n} finite numbers`);
   return scoringPolicy(kind as 'fleet', (x) => mlpScore(net, scale ? x.map((v, i) => v * scale[i]!) : x));
 }
 

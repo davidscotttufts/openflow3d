@@ -100,7 +100,11 @@ export interface EvaluateOptions {
    * candidate's variable values (by name). Default: the first KPI.
    */
   objective?: string | ((kpis: Record<string, number>, values: Record<string, unknown>) => number);
-  /** Maximise instead. Default false. */
+  /**
+   * Maximise instead. Default false. Used by `optimize` and `surrogateSearch`
+   * to choose the best; `evaluateBatch` ignores it (it only reports the
+   * objective as computed, whichever way it is to be optimised).
+   */
   maximize?: boolean;
   /** Confidence level for the summaries. Default 0.95. */
   level?: number;
@@ -128,10 +132,13 @@ function runOnce(spec: unknown, seed: number, duration?: number): { kpis: Record
 /**
  * Run each candidate over the same seeds and summarise its objective and KPIs.
  * Because every candidate sees the same seeds, differences between candidates
- * are paired: compare `perSeed` values seed by seed.
+ * are paired: compare `perSeed` values seed by seed. The objective is reported
+ * as computed; `maximize` has no effect here.
  */
 export function evaluateBatch(scenario: unknown, vars: readonly DecisionVariable[], candidates: readonly (readonly number[] | Record<string, unknown>)[], opts: EvaluateOptions = {}): Evaluation[] {
   const seeds = opts.seeds ?? [1, 2, 3];
+  if (!Array.isArray(seeds) || !seeds.length) throw new Error('evaluateBatch: seeds must list at least one seed');
+  for (const s of seeds) if (!Number.isFinite(s)) throw new Error(`evaluateBatch: seed ${String(s)} is not a number`);
   return candidates.map((c) => {
     const spec = applyVariables(scenario, vars, c);
     const values = Object.fromEntries(vars.map((v, i) => [v.name, Array.isArray(c) ? (typeof c[i] === 'number' ? decodeValue(v, c[i] as number) : c[i]) : (c as Record<string, unknown>)[v.name]]));
@@ -331,6 +338,7 @@ export interface OptimizeResult {
 export function optimize(scenario: unknown, vars: readonly DecisionVariable[], opts: OptimizeOptions = {}): OptimizeResult {
   const es = new CmaEs(vars, opts);
   const seeds = opts.seeds ?? [1, 2, 3];
+  if (!seeds.length) throw new Error('optimize: seeds must list at least one seed');
   const budget = opts.budget ?? 300;
   const sign = opts.maximize ? -1 : 1;
   const seen = new Map<string, Evaluation>();

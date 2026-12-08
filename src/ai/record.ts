@@ -67,6 +67,8 @@ type AnyPolicy = Record<string, unknown>;
  */
 export function recordPolicy<P extends object>(policy: P, log: DecisionLog): P {
   const out: AnyPolicy = {};
+  // Anything that is not a decision (a name, settings, helpers) is passed through.
+  for (const k of Object.keys(policy)) if (!(DECISION_POINTS as readonly string[]).includes(k)) out[k] = (policy as AnyPolicy)[k];
   for (const [name, fn] of methods(policy)) {
     out[name] = (obs: unknown, ctx: DecisionContext) => {
       const answer = fn.call(policy, obs, ctx);
@@ -141,7 +143,7 @@ export class ReplayCursor {
 }
 
 /** Every decision a policy can make, across all kinds of equipment. */
-export const DECISION_POINTS = ['assign', 'dropoff', 'park', 'outranks', 'choosePerson', 'chooseTask', 'station', 'aisles', 'store', 'retrieve', 'chute'] as const;
+export const DECISION_POINTS = ['assign', 'dropoff', 'park', 'outranks', 'choosePerson', 'chooseTask', 'station', 'aisles', 'store', 'retrieve', 'lift', 'shuttle', 'chute'] as const;
 
 function methods(policy: object): [string, (obs: unknown, ctx: DecisionContext) => unknown][] {
   const out: [string, (obs: unknown, ctx: DecisionContext) => unknown][] = [];
