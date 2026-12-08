@@ -1,0 +1,175 @@
+import type { AssignView, ChooseTaskView, DecisionAnswer, DecisionRequest, StationView } from './driver.js';
+
+/**
+ * A language model, as the adapter needs it: a name (part of the cache key, so
+ * a new model version never reuses old answers) and a function that completes
+ * a prompt. Bring any provider; openflow3d has no SDK dependency.
+ */
+export interface LanguageModel {
+  /** Model name and version, e.g. "provider/model-2026-06". */
+  name: string;
+  complete(prompt: string): string | Promise<string>;
+}
+
+export interface LanguageModelDeciderOptions {
+  model: LanguageModel;
+  /**
+   * Recorded completions by prompt key. Pass the cache of an earlier run to
+   * replay it exactly, without calling the model. Default: a new, empty cache.
+   */
+  cache?: Record<string, string>;
+  /** Only use the cache: a prompt not in it gets the built-in rule. For exact, offline replays. */
+  offline?: boolean;
+  /** Calls allowed in total. Past it, decisions use the built-in rule. Default: no limit. */
+  maxCalls?: number;
+  /** Calls allowed per hour of simulated time. Default: no limit. */
+  maxCallsPerSimHour?: number;
+  /** Extra instructions placed before every question (goals, site rules). */
+  instructions?: string;
+}
+
+/** What a language-model decider has done. */
+export interface DeciderStats {
+  /** Model calls made. */
+  calls: number;
+  /** Decisions answered from the cache. */
+  cacheHits: number;
+  /** Decisions given the built-in rule: over budget, offline miss, or an unusable answer. */
+  fallbacks: number;
+  /** Answers that couldn't be used (not JSON, or not one of the choices). */
+  invalid: number;
+}
+
+export interface LanguageModelDecider {
+  /** Answer one decision (a `Decider` for `runDecisions`). */
+  decide(req: DecisionRequest): Promise<DecisionAnswer>;
+  /** Completions by prompt key: save it with the run to replay it. */
+  readonly cache: Record<string, string>;
+  readonly stats: DeciderStats;
+  /** Calls per hour of simulated time over `simSeconds`. */
+  callsPerSimHour(simSeconds: number): number;
+}
+
+/** The prompt for a decision: plain text with the situation as JSON and the answer format. */
+export function decisionPrompt(req: DecisionRequest, instructions = ''): string {
+  const head = instructions ? `${instructions.trim()}\n\n` : '';
+  const t = `Simulation time: ${req.t.toFixed(1)} s.`;
+  switch (req.point) {
+    case 'assign': {
+      const v = req.view as AssignView;
+      return `${head}You dispatch the vehicles of "${req.owner}". ${t}
+Loads are waiting at pickups and some vehicles are free. Choose one free vehicle to send to one pickup, or wait.
+Pickups: ${JSON.stringify(v.pickups)}
+Free vehicles (distance in metres to each pickup): ${JSON.stringify(v.vehicles)}
+Answer with JSON only: {"pickup": "<pickup id>", "vehicle": <vehicle index>} or {"wait": true}.`;
+    }
+    case 'chooseTask': {
+      const v = req.view as ChooseTaskView;
+      return `${head}You plan the work of person ${v.person.index} of "${req.owner}", who is free. ${t}
+Tasks waiting (seconds waited, metres away): ${JSON.stringify(v.waiting)}
+Answer with JSON only: {"task": <index>} or {"wait": true}.`;
+    }
+    case 'station': {
+      const v = req.view as StationView;
+      return `${head}You release order lines to pick stations for "${req.owner}". ${t}
+Next line: ${JSON.stringify(v.line)}
+Stations with room (totes already assigned): ${JSON.stringify(v.stations)}
+Answer with JSON only: {"station": "<station id>"} or {"wait": true}.`;
+    }
+  }
+}
+
+/** Read a model's reply as an answer to `req`; undefined if it isn't a usable one. */
+export function parseDecision(req: DecisionRequest, text: string): DecisionAnswer | 'invalid' {
+  const m = /\{[\s\S]*\}/.exec(text);
+  if (!m) return 'invalid';
+  let j: Record<string, unknown>;
+  try {
+    j = JSON.parse(m[0]);
+  } catch {
+    return 'invalid';
+  }
+  if (j.wait === true) return null;
+  switch (req.point) {
+    case 'assign': {
+      const v = req.view as AssignView;
+      if (typeof j.pickup === 'string' && typeof j.vehicle === 'number' && v.pickups.some((p) => p.id === j.pickup) && v.vehicles.some((x) => x.index === j.vehicle)) return { pickup: j.pickup, vehicle: j.vehicle };
+      return 'invalid';
+    }
+    case 'chooseTask': {
+      const v = req.view as ChooseTaskView;
+      return typeof j.task === 'number' && Number.isInteger(j.task) && j.task >= 0 && j.task < v.waiting.length ? j.task : 'invalid';
+    }
+    case 'station': {
+      const v = req.view as StationView;
+      return typeof j.station === 'string' && v.stations.some((s) => s.id === j.station) ? j.station : 'invalid';
+    }
+  }
+}
+
+function key(model: string, prompt: string): string {
+  let h1 = 0x811c9dc5;
+  let h2 = 0x01000193;
+  const s = `${model}\n${prompt}`;
+  for (let i = 0; i < s.length; i++) {
+    const c = s.charCodeAt(i);
+    h1 = Math.imul(h1 ^ c, 0x01000193);
+    h2 = Math.imul(h2 ^ c, 0x5bd1e995);
+  }
+  return (h1 >>> 0).toString(16).padStart(8, '0') + (h2 >>> 0).toString(16).padStart(8, '0');
+}
+
+/**
+ * Let a language model make decisions handed out by a `DecisionDriver`.
+ *
+ * Every completion is cached by model and prompt, so agents facing the same
+ * situation share one call, and a saved cache replays a run exactly with no
+ * model at all (`offline: true`). Budget caps and unusable answers fall back to
+ * the built-in rule, which `stats` counts.
+ */
+export function languageModelDecider(opts: LanguageModelDeciderOptions): LanguageModelDecider {
+  const cache = opts.cache ?? {};
+  const stats: DeciderStats = { calls: 0, cacheHits: 0, fallbacks: 0, invalid: 0 };
+  const perHour = new Map<number, number>();
+  const inFlight = new Map<string, Promise<string>>();
+  const fallback = (): DecisionAnswer => {
+    stats.fallbacks++;
+    return undefined;
+  };
+  return {
+    cache,
+    stats,
+    callsPerSimHour: (s) => (s > 0 ? stats.calls / (s / 3600) : 0),
+    async decide(req) {
+      const prompt = decisionPrompt(req, opts.instructions);
+      const k = key(opts.model.name, prompt);
+      let text = cache[k];
+      if (text !== undefined) stats.cacheHits++;
+      else {
+        const hour = Math.floor(req.t / 3600);
+        if (opts.offline) return fallback();
+        if (opts.maxCalls !== undefined && stats.calls >= opts.maxCalls) return fallback();
+        if (opts.maxCallsPerSimHour !== undefined && (perHour.get(hour) ?? 0) >= opts.maxCallsPerSimHour) return fallback();
+        let p = inFlight.get(k);
+        if (!p) {
+          stats.calls++;
+          perHour.set(hour, (perHour.get(hour) ?? 0) + 1);
+          p = Promise.resolve(opts.model.complete(prompt));
+          inFlight.set(k, p);
+        }
+        try {
+          text = await p;
+        } finally {
+          inFlight.delete(k);
+        }
+        cache[k] = text;
+      }
+      const a = parseDecision(req, text);
+      if (a === 'invalid') {
+        stats.invalid++;
+        return fallback();
+      }
+      return a;
+    },
+  };
+}

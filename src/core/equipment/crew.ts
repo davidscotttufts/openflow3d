@@ -38,13 +38,14 @@ export interface WaitingTask {
 export interface CrewPolicy {
   /**
    * A task has come in and people are free: which person goes (a `CrewMember.index`),
-   * or null to queue the task. Built-in: the nearest free person.
+   * or null to queue the task (free people are offered it again each step). Built-in:
+   * the nearest free person.
    */
   choosePerson?(obs: { crew: Crew; task: CrewTask; free: readonly CrewMember[] }, ctx: DecisionContext): number | null | undefined;
   /**
    * A person has finished and tasks are waiting: which one they take (an index
-   * into `waiting`), or null to leave them all waiting. Built-in: highest
-   * priority, then the longest waiting.
+   * into `waiting`), or null to leave them all waiting for now (asked again next
+   * step). Built-in: highest priority, then the longest waiting.
    */
   chooseTask?(obs: { crew: Crew; person: CrewMember; waiting: readonly WaitingTask[] }, ctx: DecisionContext): number | null | undefined;
 }
@@ -272,6 +273,9 @@ export class Crew implements FlowNode, BusySource {
   /** Move walking people along their routes (called every step). */
   step(): void {
     const t = this.sim.time;
+    // With a policy that can say "not now", idle people and waiting tasks can both
+    // exist: ask again each step. (Without one they never do.)
+    if (this.policy && this.queue.length) for (const p of this.people) if (p.state === 'idle' && this.queue.length) this.next(p);
     for (const p of this.people) {
       if (p.state !== 'walking' || p.arriveAt <= p.departAt) continue;
       const f = Math.min(1, Math.max(0, (t - p.departAt) / (p.arriveAt - p.departAt)));

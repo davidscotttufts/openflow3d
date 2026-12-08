@@ -200,9 +200,9 @@ Every item here is opt-in and additive: new entry points (`openflow3d/ai`, `open
 - [x] Optional `policy: {name, params}` in scenario files, with schema and validation
 
 ### Phase 2: people, forklifts and AMRs as agents
-- [ ] `Agent` layer: id, kind, seeded attributes and an own policy per person or vehicle; proposals granted by a deterministic arbiter (default rules reproduce pool mode bit for bit)
-- [ ] Decision driver: advance to the next decision, pending (asynchronous) answers, decision log, replay and divergence detection
-- [ ] Language-model policy adapter: provider-agnostic, shared queries for similar agents, budget caps, recorded answers for exact replay
+- [x] `Agent` layer: id, kind, seeded attributes and an own policy per person or vehicle; proposals granted by a deterministic arbiter (default rules reproduce pool mode bit for bit)
+- [x] Decision driver: advance to the next decision, pending (asynchronous) answers, decision log, replay and divergence detection
+- [x] Language-model policy adapter: provider-agnostic, shared queries for similar agents, budget caps, recorded answers for exact replay
 - [ ] Human factors: shifts, breaks, fatigue and learning curves, skills; a walking graph for people
 - [ ] Near-miss and lane-crossing metrics between people and vehicles
 - [ ] Faster route search and an optional multi-agent traffic planner

@@ -1,0 +1,136 @@
+# Agents, recorded decisions and outside deciders
+
+`openflow3d/ai` builds on [decision policies](policies.md). It does three things:
+
+- It turns each person and vehicle into an **agent** with its own identity, attributes and policy.
+- It **records** every decision a run makes and **replays** it exactly.
+- It hands decisions to a decider **outside** the simulation, such as a person at
+  a keyboard, a language model or a learning agent, without losing reproducibility.
+
+```ts
+import { fleetAgents, crewAgents, recordPolicy, replayPolicy, DecisionDriver, runDecisions, languageModelDecider } from 'openflow3d/ai';
+```
+
+## Agents
+
+```ts
+const forklifts = fleetAgents({
+  attributes: (agent, rng) => ({ experience: rng.range(0, 10) }),
+  policyFor: (agent) => (agent.attrs.experience < 2 ? { propose: ({ oldest, distance }) => ({ pickup: oldest.id, score: distance(oldest) * 1.5 }) } : undefined),
+});
+new Fleet(sim, { id: 'forklifts', kind: 'forklift', vehicles: 6, waypoints, lanes, policy: forklifts });
+```
+
+Free vehicles **propose**: each one names the pickup it would serve and a score.
+An **arbiter** grants the lowest score, and a tie goes to the lower index. The
+default proposal is the oldest waiting load, scored by driving distance, which
+is exactly the fleet's built-in rule. Agents with no policy of their own
+therefore behave bit for bit like the plain fleet, and the tests check this on
+the example layouts. A vehicle can also decline (`null`), choose its own
+drop-off, or choose where it parks.
+
+`crewAgents` works the same way for people. A free person proposes a score for
+a new task (default: walking distance) or declines, and a person who has
+finished picks the next waiting task.
+
+Each agent has:
+
+- `id`, for example `forklifts/2`.
+- `kind` (`person`, `forklift`, `amr` or `agv`).
+- `attrs`, seeded from a stream of its own (`agent-attrs:<id>`). Adding
+  attributes never changes the run.
+- `rng`, its own random stream for decisions.
+
+`granted` counts how often each agent's proposal won.
+
+## Recording and replay
+
+```ts
+const log = emptyLog();
+new Fleet(sim, { ..., policy: recordPolicy(myPolicy, log) });
+sim.run(8 * 3600);
+writeFileSync('decisions.json', JSON.stringify(log));
+```
+
+Each record holds:
+
+- the time;
+- the equipment and the decision point;
+- the answer;
+- a digest of what the policy was shown (`observationDigest`). Equipment and
+  loads appear in the digest by id; everything else is compared by value.
+
+`replayPolicy(log, shape)` answers from the recording. If the replayed run asks
+anything else (a different time, decision or situation), it throws a
+`DivergenceError` that names the decision. Two uses:
+
+- Rerun a model that used a language model or another slow decider, without calling it again.
+- Prove that a model change made no difference to the decisions.
+
+## Outside deciders
+
+A simulation step can't wait for a network call. A `DecisionDriver` gets around
+this:
+
+1. A decision says "not now" and is listed as pending.
+2. The run pauses at the end of the step.
+3. The answer is applied when the equipment asks again on the next step.
+
+The same answers to the same questions always give the same run.
+
+```ts
+const driver = new DecisionDriver(sim);
+new Fleet(sim, { ..., policy: driver.fleet() });
+
+await runDecisions(driver, async (req) => {
+  // req.view is plain JSON: send it to a person, a model, another process.
+  return { pickup: req.view.pickups[0].id, vehicle: req.view.vehicles[0].index };
+}, 3600);
+```
+
+The driver can take over three decisions, all of which the equipment asks again
+until they are answered:
+
+| Decision | Answer |
+|---|---|
+| Fleet `assign` | `{ pickup, vehicle }` |
+| Crew `chooseTask` | an index into `waiting` |
+| Order release `station` | a station id |
+
+Answer `null` for "not now", or `undefined` to use the built-in rule this time.
+If an answer no longer fits by the time it is applied, for example because
+another vehicle took the load, the decision is simply asked again.
+
+Driving a decision through the driver delays it by one step compared with
+answering inside the step. Agents in the same run that are not driven are
+unaffected.
+
+## Language models
+
+```ts
+const llm = languageModelDecider({
+  model: { name: 'provider/model-2026-06', complete: (prompt) => callYourProvider(prompt) },
+  maxCallsPerSimHour: 120,
+  instructions: 'Keep the oldest orders moving; avoid sending the same forklift twice in a row.',
+});
+await runDecisions(driver, llm.decide, 8 * 3600);
+writeFileSync('llm-cache.json', JSON.stringify(llm.cache));
+```
+
+- **No SDK dependency.** You pass in a `complete(prompt)` function, so any
+  provider works and no keys pass through openflow3d.
+- **Cached by model and prompt.** Agents that face the same situation share one
+  call. The model name is part of the key, so a new model version never reuses
+  old answers.
+- **Exact replay.** Pass a saved `cache` with `offline: true` and the run
+  repeats exactly, with no model calls.
+- **Budgets.** Use `maxCalls` and `maxCallsPerSimHour`. Over budget, decisions
+  use the built-in rule.
+- **Unusable answers** (not JSON, or not one of the choices) also fall back to
+  the built-in rule. `stats` counts calls, cache hits, fallbacks and invalid
+  answers; `callsPerSimHour()` gives the call rate.
+
+Language models are slow and costly next to a rule. They suit sparse,
+high-value decisions (which order to release, which task a supervisor takes
+next) rather than every vehicle move. Use agents with rule policies for the
+volume, and give a few agents a model.
