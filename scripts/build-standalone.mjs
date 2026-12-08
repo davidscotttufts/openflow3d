@@ -17,6 +17,21 @@ const entries = [
   ['src/standalone/openwop-viewer.ts', 'openwop-viewer.js', undefined],
   ['src/standalone/worker.ts', 'worker.js', undefined],
 ];
+// The standalone files are single scripts: leave three's WebGPU build (it would
+// more than double them; createFlowView falls back to WebGL) and the USDZ
+// exporter out. Both are in the npm package.
+const noWebGPU = {
+  name: 'no-webgpu',
+  setup(b) {
+    b.onResolve({ filter: /^three\/webgpu$/ }, () => ({ path: 'webgpu', namespace: 'stub' }));
+    b.onResolve({ filter: /USDZExporter\.js$/ }, () => ({ path: 'usdz', namespace: 'stub' }));
+    b.onLoad({ filter: /^webgpu$/, namespace: 'stub' }, () => ({ contents: 'export const WebGPURenderer = undefined;', loader: 'js' }));
+    b.onLoad({ filter: /^usdz$/, namespace: 'stub' }, () => ({
+      contents: 'export class USDZExporter { parseAsync() { return Promise.reject(new Error("USDZ export is in the npm package (openflow3d/three), not the standalone script")); } }',
+      loader: 'js',
+    }));
+  },
+};
 let over = false;
 for (const [entry, file, globalName] of entries) {
   await build({
@@ -31,6 +46,7 @@ for (const [entry, file, globalName] of entries) {
     logLevel: 'error',
     // Not an ES module: give modules that resolve files against their own URL the page's URL.
     define: { 'import.meta.url': 'document.baseURI' },
+    plugins: [noWebGPU],
   });
   const text = readFileSync(join(outdir, file));
   const gz = gzipSync(text).length / 1024;

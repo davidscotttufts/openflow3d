@@ -36,4 +36,4 @@ console.log(view.backend); // 'webgpu' or 'webgl'
 `createFlowView` uses three's WebGPURenderer (loaded on demand from
 `three/webgpu`) where the browser has WebGPU, otherwise WebGL. The view works
 the same way on both; scenes with many draw calls gain the most. `new FlowView`
-stays on WebGL, and video capture (`window.render(t)`) uses WebGL.
+stays on WebGL, and video capture (`window.render(t)`) uses WebGL. The no-bundler script (`dist/standalone/openflow3d.js`) leaves WebGPU and USDZ out to stay small; use the npm package for them.
