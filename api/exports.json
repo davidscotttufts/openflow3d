@@ -487,5 +487,33 @@
     "ScoreModel": "interface",
     "StationView": "interface",
     "VehicleAgentPolicy": "interface"
+  },
+  "./data": {
+    "calibrate": "function",
+    "CalibrateOptions": "interface",
+    "Calibration": "interface",
+    "CalibrationTarget": "interface",
+    "DriftAlarm": "interface",
+    "durations": "function",
+    "eventLog": "function",
+    "EventMatch": "interface",
+    "Fit": "interface",
+    "FitCandidate": "interface",
+    "fitDistribution": "function",
+    "forecast": "function",
+    "Forecast": "interface",
+    "ForecastOptions": "interface",
+    "interarrivals": "function",
+    "LogEvent": "interface",
+    "LogOptions": "interface",
+    "ObservedLoad": "interface",
+    "ObservedState": "interface",
+    "OcelLog": "interface",
+    "readEventLog": "function",
+    "ShadowOptions": "interface",
+    "ShadowTwin": "class",
+    "startFromState": "function",
+    "toOcel": "function",
+    "toXes": "function"
   }
 }

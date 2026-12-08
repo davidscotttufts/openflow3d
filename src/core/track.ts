@@ -288,6 +288,26 @@ export class Track implements FlowNode {
     load.log(this.sim.time, this.id, 'enter');
   }
 
+  /**
+   * Put a load on the track at distance `s` (its centre, metres from the start),
+   * for example to start a run from observed positions. Throws if it would
+   * overlap a load already there.
+   */
+  place(load: Load, s: number): void {
+    const len = this.path.length;
+    const at = Math.min(Math.max(s, 0), len);
+    for (const other of this.loads)
+      if (Math.abs(other.s - at) < (other.length + load.length) / 2 - 1e-9) throw new Error(`${this.id}: a load at ${at.toFixed(2)} m would overlap load ${other.id} at ${other.s.toFixed(2)} m`);
+    load.holder = this;
+    load.s = at;
+    load.movedStep = this.sim.stepCount;
+    // Front (largest s) first, as the track keeps them.
+    let i = 0;
+    while (i < this.loads.length && (this.loads[i] as Load).s > at) i++;
+    this.loads.splice(i, 0, load);
+    load.log(this.sim.time, this.id, 'enter');
+  }
+
   /** Remove a specific load from this track (for example, a manual removal). */
   remove(load: Load): boolean {
     const i = this.loads.indexOf(load);

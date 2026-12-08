@@ -227,10 +227,10 @@ Every item here is opt-in and additive: new entry points (`openflow3d/ai`, `open
 - [ ] A published benchmark of assistant-built scenarios: success and silent-failure rates per release
 
 ### Phase 5: live twin, calibration and alarms
-- [ ] Start a simulation from observed state: vehicles, queues, storage contents
-- [ ] Event-log export (OCEL 2.0, XES)
-- [ ] Log import, distribution fitting and whole-system calibration
-- [ ] Shadow mode: the simulation predicts, live data observes, drift raises an alarm
+- [x] Start a simulation from observed state: vehicles, queues, storage contents (`startFromState`)
+- [x] Event-log export (OCEL 2.0, XES), read back by PM4Py
+- [x] Log import, distribution fitting and whole-system calibration
+- [x] Shadow mode: the simulation predicts, live data observes, drift raises an alarm (`ShadowTwin`)
 
 ### Phase 6: surrogates and synthetic data
 - [ ] Surrogate models trained on runs, ONNX inference, screening inside the optimiser (the full simulation confirms every pick)
