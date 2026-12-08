@@ -51,6 +51,13 @@ export function vda5050Topic(opts: { interfaceName?: string; majorVersion?: stri
  */
 export function vda5050Report(msg: Vda5050State, opts: Vda5050Options = {}): VehicleReport | null {
   if (!msg || typeof msg !== 'object') throw new Error(`vda5050Report: expected a VDA 5050 state message (an object), got ${msg === null ? 'null' : typeof msg}`);
+  if (!opts || typeof opts !== 'object') throw new Error('vda5050Report: options must be an object { mapId, origin, warnings }');
+  if (opts.mapId !== undefined && typeof opts.mapId !== 'string') throw new Error(`vda5050Report: mapId must be a string, got ${typeof opts.mapId}`);
+  if (opts.origin !== undefined) {
+    if (!opts.origin || typeof opts.origin !== 'object') throw new Error('vda5050Report: origin must be an object { x, y, rotation }');
+    for (const k of ['x', 'y', 'rotation'] as const)
+      if (opts.origin[k] !== undefined && !(typeof opts.origin[k] === 'number' && Number.isFinite(opts.origin[k]))) throw new Error(`vda5050Report: origin.${k} must be a finite number, got ${String(opts.origin[k])}`);
+  }
   const p = msg.agvPosition;
   if (!p || !Number.isFinite(p.x) || !Number.isFinite(p.y)) return null;
   if (p.theta !== undefined && !Number.isFinite(p.theta)) return null;
@@ -61,17 +68,19 @@ export function vda5050Report(msg: Vda5050State, opts: Vda5050Options = {}): Veh
   const s = Math.sin(rot);
   const mx = (opts.origin?.x ?? 0) + p.x * c - p.y * s;
   const my = (opts.origin?.y ?? 0) + p.x * s + p.y * c;
-  const fault = (msg.errors ?? []).find((e) => e.errorLevel === 'FATAL' || (opts.warnings && e.errorLevel === 'WARNING'));
+  // Malformed optional parts (errors or loads that are not lists, a battery that is not a number) are ignored, not thrown.
+  const errors = Array.isArray(msg.errors) ? msg.errors.filter((e) => !!e && typeof e === 'object') : [];
+  const fault = errors.find((e) => e.errorLevel === 'FATAL' || (opts.warnings && e.errorLevel === 'WARNING'));
   const id = [msg.manufacturer, msg.serialNumber].filter(Boolean).join('/') || 'vehicle';
   return {
     id,
     x: mx,
     z: -my,
     yaw: -((p.theta ?? 0) + rot),
-    driving: msg.driving ?? false,
-    loaded: (msg.loads?.length ?? 0) > 0,
-    error: fault ? (fault.errorDescription ?? fault.errorType ?? fault.errorLevel ?? 'error') : null,
-    battery: msg.batteryState?.batteryCharge ?? null,
+    driving: msg.driving === true,
+    loaded: Array.isArray(msg.loads) && msg.loads.length > 0,
+    error: fault ? String(fault.errorDescription ?? fault.errorType ?? fault.errorLevel ?? 'error') : null,
+    battery: typeof msg.batteryState?.batteryCharge === 'number' && Number.isFinite(msg.batteryState.batteryCharge) ? msg.batteryState.batteryCharge : null,
     ...(Number.isFinite(msg.headerId) ? { seq: msg.headerId } : {}),
     info: { orderId: msg.orderId, lastNodeId: msg.lastNodeId, operatingMode: msg.operatingMode, paused: msg.paused, mapId: p.mapId, charging: msg.batteryState?.charging },
   };

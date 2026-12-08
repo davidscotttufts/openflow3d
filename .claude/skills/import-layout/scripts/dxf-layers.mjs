@@ -27,7 +27,13 @@ try {
   process.exit(1);
 }
 
-const bytes = readFileSync(file);
+let bytes;
+try {
+  bytes = readFileSync(file);
+} catch (e) {
+  console.error(`${file}: ${e.code === 'ENOENT' ? 'no such file' : e.code === 'EISDIR' ? 'is a directory, not a DXF file' : `cannot be read (${e.code ?? e.message})`}`);
+  process.exit(1);
+}
 const head = bytes.subarray(0, 32).toString('latin1');
 if (/^AC10\d\d/.test(head)) {
   console.error(`${file} is a DWG file (${head.slice(0, 6)}). openflow3d reads ASCII DXF only. Convert it first, for example:
@@ -41,11 +47,31 @@ if (head.startsWith('AutoCAD Binary DXF')) {
   process.exit(2);
 }
 
-const { entities, insunits } = parseDxf(bytes.toString('utf8'));
+// An ASCII DXF is group-code/value line pairs starting with "0 / SECTION" (after any 999 comments).
+const text = bytes.toString('utf8');
+if (!/^(\s*999\s*\r?\n[^\n]*\n)*\s*0\s*\r?\n\s*SECTION\s*\r?\n/.test(text.slice(0, 65536))) {
+  console.error(`${file} is not an ASCII DXF file (it should start with the group code 0 and SECTION). Export the plan from your CAD tool as DXF (ASCII).`);
+  process.exit(1);
+}
+let conv;
+let stat;
+try {
+  conv = new RegExp(flag('--conveyor-layer') ?? 'conv|belt|roller', 'i');
+  stat = new RegExp(flag('--station-layer') ?? 'stat|pick|pack|work', 'i');
+} catch (e) {
+  console.error(`bad layer pattern: ${e.message}`);
+  process.exit(1);
+}
+let parsed;
+try {
+  parsed = parseDxf(text);
+} catch (e) {
+  console.error(`${file}: ${e.message}`);
+  process.exit(1);
+}
+const { entities, insunits } = parsed;
 const UNIT_NAMES = { 0: 'unitless', 1: 'inches', 2: 'feet', 4: 'millimetres', 5: 'centimetres', 6: 'metres' };
 const UNIT_SCALE = { 1: 0.0254, 2: 0.3048, 4: 0.001, 5: 0.01, 6: 1 };
-const conv = new RegExp(flag('--conveyor-layer') ?? 'conv|belt|roller', 'i');
-const stat = new RegExp(flag('--station-layer') ?? 'stat|pick|pack|work', 'i');
 const LINEAR = new Set(['LINE', 'LWPOLYLINE', 'POLYLINE', 'ARC']);
 const POINTY = new Set(['INSERT', 'CIRCLE', 'POINT', 'LWPOLYLINE', 'POLYLINE']);
 

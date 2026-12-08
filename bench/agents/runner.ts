@@ -314,6 +314,9 @@ export async function runBench(tasks: Task[], provider: Provider, opts: RunOptio
       return t;
     },
   };
+  for (const [name, v] of [['tries', opts.tries], ['toolCap', opts.toolCap], ['maxTokens', opts.maxTokens], ['concurrency', opts.concurrency]] as const)
+    if (v !== undefined && !(Number.isSafeInteger(v) && v >= 1)) throw new Error(`runBench: ${name} must be a whole number 1 or more, got ${v}`);
+  if (!(typeof opts.maxUsd === 'number' && opts.maxUsd >= 0)) throw new Error(`runBench: maxUsd must be a number 0 or more, got ${opts.maxUsd}`);
   // Attempts in a fixed order (task by task, try by try); results keep that order.
   const queue = tasks.flatMap((t) => Array.from({ length: opts.tries }, (_, i) => ({ task: t, n: i + 1 })));
   const done: (Attempt | undefined)[] = new Array(queue.length);

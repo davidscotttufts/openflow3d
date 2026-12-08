@@ -101,8 +101,17 @@ export class ShadowTwin {
   private readonly hi = new Map<string, number>();
   private readonly lo = new Map<string, number>();
   private last: Record<string, number> | null = null;
+  /** Per counter: windows since its last usable reading (their means and variances add up). */
+  private readonly open = new Map<string, { mean: number; variance: number }>();
   private window = 0;
   readonly alarms: DriftAlarm[] = [];
+  /**
+   * Readings skipped per counter because they were not finite numbers (NaN,
+   * Infinity, a string). The next good reading is compared with the forecast
+   * for every window since the last good one, so one bad reading neither
+   * raises an alarm nor turns the counter's alarms off.
+   */
+  readonly skipped: Record<string, number> = {};
 
   constructor(
     readonly forecast: Forecast,
@@ -114,22 +123,39 @@ export class ShadowTwin {
       throw new Error('ShadowTwin: needs a Forecast from forecast(scenario, state, opts): { every, counters, windows }');
     this.k = opts.k ?? 1;
     this.h = opts.h ?? 4;
+    if (!(typeof this.k === 'number' && Number.isFinite(this.k) && this.k >= 0)) throw new Error(`ShadowTwin: k (the CUSUM allowance) must be a number 0 or more, got ${String(opts.k)}`);
+    if (!(typeof this.h === 'number' && Number.isFinite(this.h) && this.h > 0)) throw new Error(`ShadowTwin: h (the CUSUM threshold) must be a number greater than 0, got ${String(opts.h)}`);
+    for (const c of forecast.counters)
+      if (start[c] !== undefined && !(typeof start[c] === 'number' && Number.isFinite(start[c])))
+        throw new Error(`ShadowTwin: start.${c} must be a finite number, got ${String(start[c])}`);
     this.last = Object.fromEntries(forecast.counters.map((c) => [c, start[c] ?? 0]));
   }
 
   /** Live (cumulative) counter values at the end of the next window. Returns the alarms it raised. */
   observe(counters: Record<string, number>): DriftAlarm[] {
+    if (!counters || typeof counters !== 'object') throw new Error('ShadowTwin.observe: give the live counters as an object { name: cumulative value }');
     const w = this.forecast.windows[this.window];
     if (!w) throw new Error('ShadowTwin: past the forecast horizon; forecast again from the current state');
     this.window++;
     const raised: DriftAlarm[] = [];
     for (const c of this.forecast.counters) {
+      // This window's forecast, added to any windows whose readings were missing or bad.
+      const acc = this.open.get(c) ?? { mean: 0, variance: 0 };
+      const wm = w.mean[c]!;
+      acc.mean += wm;
+      acc.variance += Math.max(w.sd[c]!, Math.sqrt(wm), 1) ** 2;
+      this.open.set(c, acc);
       const now = counters[c];
       if (now === undefined) continue;
+      if (typeof now !== 'number' || !Number.isFinite(now)) {
+        this.skipped[c] = (this.skipped[c] ?? 0) + 1;
+        continue;
+      }
+      this.open.delete(c);
       const inc = now - this.last![c]!;
       this.last![c] = now;
-      const m = w.mean[c]!;
-      const z = (inc - m) / Math.max(w.sd[c]!, Math.sqrt(m), 1);
+      const m = acc.mean;
+      const z = (inc - m) / Math.sqrt(acc.variance);
       const hi = Math.max(0, (this.hi.get(c) ?? 0) + z - this.k);
       const lo = Math.max(0, (this.lo.get(c) ?? 0) - z - this.k);
       this.hi.set(c, hi > this.h ? 0 : hi);

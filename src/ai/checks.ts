@@ -1,5 +1,6 @@
 import { busyTotals } from '../core/bottleneck.js';
 import { Sink } from '../core/equipment/sink.js';
+import { LoopSorter as Sorter } from '../core/equipment/sorter.js';
 import { Station } from '../core/equipment/station.js';
 import { Track } from '../core/track.js';
 import type { Simulation } from '../core/simulation.js';
@@ -250,14 +251,52 @@ export function sanityChecks(sim: Simulation, monitor: FlowMonitor, kpis?: Recor
     });
   else if (handovers) out.push({ name: 'connected', status: 'pass', detail: 'Every station a conveyor feeds is at that conveyor\'s end.' });
 
-  // Every sink receives something.
-  const idle = sinks.filter((s) => !sim.metrics.count(`${s.id}.consumed`));
+  // Every sink receives something, except one fed only by a sorter's reject
+  // chute: an empty reject sink means nothing was rejected, which is good news.
+  const rejectOnly = rejectOnlySinks(sim);
+  const unreached = sinks.filter((s) => !sim.metrics.count(`${s.id}.consumed`));
+  const idle = unreached.filter((s) => !rejectOnly.has(s));
+  const quiet = unreached.filter((s) => rejectOnly.has(s));
+  const note = quiet.length ? ` ${quiet.map((s) => s.id).join(', ')} (fed only by a sorter's reject chute) received nothing: no load was rejected.` : '';
   if (sinks.length)
     out.push(
       idle.length
-        ? { name: 'sinks reached', status: 'warn', detail: `Nothing reached ${idle.map((s) => s.id).join(', ')}: check routing, demand and the run length.` }
-        : { name: 'sinks reached', status: 'pass', detail: `All ${sinks.length} sinks received loads.` },
+        ? { name: 'sinks reached', status: 'warn', detail: `Nothing reached ${idle.map((s) => s.id).join(', ')}: check routing, demand and the run length.${note}` }
+        : {
+            name: 'sinks reached',
+            status: 'pass',
+            detail: quiet.length ? `${quiet.length < sinks.length ? `The other ${sinks.length - quiet.length} sink${sinks.length - quiet.length > 1 ? 's' : ''} received loads;` : 'No sink but a reject sink:'}${note}` : `All ${sinks.length} sinks received loads.`,
+          },
     );
+  return out;
+}
+
+/**
+ * Sinks that only a sorter's reject chute can reach: every track that leads
+ * into them lies downstream of a reject chute (through tracks only).
+ */
+function rejectOnlySinks(sim: Simulation): Set<Sink> {
+  const fromReject = new Set<unknown>();
+  const stack: unknown[] = [];
+  for (const n of sim.nodes) if (n instanceof Sorter) for (const c of n.chuteList) if (c.reject) stack.push(c.node);
+  while (stack.length) {
+    const n = stack.pop();
+    if (fromReject.has(n)) continue;
+    fromReject.add(n);
+    if (n instanceof Track) stack.push(...n.exits);
+  }
+  const out = new Set<Sink>();
+  for (const n of fromReject) {
+    if (!(n instanceof Sink)) continue;
+    let only = true;
+    for (const t of sim.nodes) {
+      if (t instanceof Track && t.exits.includes(n) && !fromReject.has(t)) only = false;
+      if (t instanceof Sorter && t.chuteList.some((c) => c.node === n && !c.reject)) only = false;
+      // Other equipment handing loads straight to it (a station's output, say).
+      if (!(t instanceof Track) && !(t instanceof Sorter) && !fromReject.has(t) && (t as { output?: unknown }).output === n) only = false;
+    }
+    if (only) out.add(n);
+  }
   return out;
 }
 

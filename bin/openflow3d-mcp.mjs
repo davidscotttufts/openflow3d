@@ -11,7 +11,7 @@ import { createInterface } from 'node:readline';
 import { VERSION } from '../dist/core/index.js';
 import { buildMcpApp } from './build-scene.mjs';
 import { ToolPool } from './mcp-pool.mjs';
-import { TOOLS, checkArguments, handlers, scenarioHash } from './mcp-tools.mjs';
+import { LIMITS, TOOLS, checkArguments, handlers } from './mcp-tools.mjs';
 
 // Stateless 2026-07-28 clients call server/discover and send the version with
 // each request; older clients use initialize. Both are answered.
@@ -24,13 +24,19 @@ const TASKS = 'io.modelcontextprotocol/tasks';
 const UI = 'io.modelcontextprotocol/ui';
 const CAPABILITIES = { tools: {}, resources: {}, extensions: { [TASKS]: {}, [UI]: {} } };
 // Tool calls that can take long: run as tasks when the client supports them.
-// Cheap tools run on the main thread, so they are never queued behind long runs.
-const CHEAP = new Set(['scenario_schema', 'validate_scenario', 'list_policies', 'diff_scenarios', 'show_scenario']);
+// Tools that touch no scenario answer on the main thread. Tools that read a
+// scenario but don't run it go to a pool of their own, so they are never
+// queued behind long runs, and a huge or hostile scenario can't block the
+// protocol (ping, cancel) or take the process down.
+const MAIN = new Set(['scenario_schema', 'list_policies']);
+const QUICK = new Set(['validate_scenario', 'diff_scenarios', 'show_scenario']);
 const LONG = new Set(['run_scenario', 'agent_step', 'capacity_sweep', 'compare_scenarios', 'sweep_parameters', 'optimize', 'explain_bottleneck', 'check_scenario', 'kpi_series']);
 const PLAYER = { uri: 'ui://openflow3d/player.html', name: 'openflow3d player', description: 'Interactive 3D playback of a scenario (MCP Apps view for show_scenario).', mimeType: 'text/html;profile=mcp-app' };
 let playerHtml = null;
 
-const pool = new ToolPool();
+const budget = { timeoutMs: LIMITS.seconds * 1000, maxMemoryMb: LIMITS.memoryMb };
+const pool = new ToolPool(undefined, undefined, budget);
+const quick = new ToolPool(1, undefined, budget);
 /** Tasks by id: { taskId, status, statusMessage, createdAt, lastUpdatedAt, ttlMs, job, result?, error? }. */
 const tasks = new Map();
 /** Jobs of plain (non-task) requests, by request id, for notifications/cancelled. */
@@ -39,20 +45,32 @@ const TASK_TTL = 3600_000;
 
 /** Run a tool in the pool and shape a CallToolResult (tool errors are results, not protocol errors). */
 async function callTool(name, args, onJob) {
-  const r = CHEAP.has(name) ? runHere(name, args) : await pool.run(name, args, onJob);
+  const r = MAIN.has(name) ? await runHere(name, args) : await (QUICK.has(name) ? quick : pool).run(name, args, onJob);
   if (r.cancelled) return { cancelled: true };
-  if (r.crashed) return { failed: { code: -32603, message: `The tool crashed: ${r.message}` } };
+  // Over the wall-clock budget: a tool error the assistant can act on, not a protocol failure.
+  if (r.timedOut)
+    return {
+      result: {
+        content: [
+          {
+            type: 'text',
+            text: `${name} was stopped: it ran over this server's limit of ${LIMITS.seconds} s of wall-clock time per call (set OPENFLOW3D_MCP_MAX_SECONDS to change it). A run this slow usually makes events without end: look for a source or demand with a very high rate or a zero interval, or give a shorter duration.`,
+          },
+        ],
+        isError: true,
+      },
+    };
+  if (r.crashed) return { failed: { code: -32603, message: `The tool crashed: ${r.message}${/memory/i.test(r.message) ? ` (each call may use ${LIMITS.memoryMb} MB; set OPENFLOW3D_MCP_MAX_MEMORY_MB to change it)` : ''}` } };
   if (!r.ok) return { result: { content: [{ type: 'text', text: r.message }], isError: true } };
-  let out = r.out;
-  // Provenance: the engine version and the exact scenario behind every figure.
-  if (out && typeof out === 'object' && !Array.isArray(out)) out = { ...out, provenance: { engine: VERSION, scenarioHash: scenarioHash(args) } };
+  // Provenance (the engine version and the exact scenario behind every figure) is added by the handler.
+  const out = r.out;
   return { result: { content: [{ type: 'text', text: JSON.stringify(out, null, 2) }], structuredContent: out } };
 }
 
-/** Run a cheap tool on the main thread, shaped like a pool result. */
-function runHere(name, args) {
+/** Run a tool on the main thread, shaped like a pool result. */
+async function runHere(name, args) {
   try {
-    return { ok: true, out: handlers[name](args) };
+    return { ok: true, out: await handlers[name](args) };
   } catch (e) {
     return { ok: false, message: e instanceof Error ? e.message : String(e) };
   }
@@ -63,9 +81,18 @@ const taskView = (t) => {
   if (t.statusMessage) v.statusMessage = t.statusMessage;
   return v;
 };
+/** Finished tasks kept for polling at most (the oldest go first); they also expire after their ttlMs. */
+const KEEP_FINISHED = Math.max(256, LIMITS.tasks * 8);
 const prune = () => {
   const now = Date.now();
   for (const [id, t] of tasks) if (t.status !== 'working' && now - Date.parse(t.lastUpdatedAt) > t.ttlMs) tasks.delete(id);
+  const finished = [...tasks.values()].filter((t) => t.status !== 'working');
+  for (const t of finished.slice(0, Math.max(0, finished.length - KEEP_FINISHED))) tasks.delete(t.taskId);
+};
+const working = () => {
+  let n = 0;
+  for (const t of tasks.values()) if (t.status === 'working') n++;
+  return n;
 };
 
 // ---------------------------------------------------------------- JSON-RPC over stdio
@@ -78,6 +105,7 @@ const stopOutput = () => {
   outClosed = true;
   // Nobody can read the answers: stop the work and exit.
   pool.close();
+  quick.close();
   process.exit(0);
 };
 process.stdout.on('error', (e) => {
@@ -113,7 +141,7 @@ async function onMessage(m) {
     // A plain request the client gave up on: stop its run.
     if (method === 'notifications/cancelled') {
       const job = requestJobs.get(params.requestId);
-      if (job !== undefined) pool.cancel(job);
+      if (job !== undefined) job.pool.cancel(job.id);
     }
     return;
   }
@@ -149,6 +177,11 @@ async function onMessage(m) {
           return reply(id, { content: [{ type: 'text', text: e instanceof Error ? e.message : String(e) }], isError: true });
         }
         prune();
+        if (working() >= LIMITS.tasks)
+          return reply(id, {
+            content: [{ type: 'text', text: `This server already has ${LIMITS.tasks} tasks working, its limit (set OPENFLOW3D_MCP_MAX_TASKS to change it): wait for one to finish, or cancel one with tasks/cancel, then try again.` }],
+            isError: true,
+          });
         const now = new Date().toISOString();
         const t = { taskId: randomUUID(), status: 'working', createdAt: now, lastUpdatedAt: now, ttlMs: TASK_TTL, job: null };
         tasks.set(t.taskId, t);
@@ -163,11 +196,17 @@ async function onMessage(m) {
         });
         return reply(id, { ...taskView(t), resultType: 'task', pollIntervalMs: 1000 });
       }
-      const r = await callTool(params.name, args, (job) => requestJobs.set(id, job));
+      const owner = QUICK.has(params.name) ? quick : pool;
+      const r = await callTool(params.name, args, (job) => requestJobs.set(id, { pool: owner, id: job }));
       requestJobs.delete(id);
       if (r.cancelled) return; // the client cancelled: no reply
       if (r.failed) return error(id, r.failed.code, r.failed.message);
       return reply(id, r.result);
+    }
+    case 'tasks/list': {
+      if (!clientExt[TASKS]) return error(id, -32021, `Missing required client capability: ${TASKS}`);
+      prune();
+      return reply(id, { tasks: [...tasks.values()].map(taskView) });
     }
     case 'tasks/get':
     case 'tasks/cancel':
@@ -207,20 +246,42 @@ function shutdown() {
   for (const t of tasks.values()) if (t.status === 'working' && t.job !== null) pool.cancel(t.job);
   void Promise.allSettled([...inFlight]).then(() => {
     pool.close();
+    quick.close();
     if (outClosed) process.exit(0);
     // Exit once everything written so far has been flushed.
     process.stdout.write('', () => process.exit(0));
   });
 }
 
+/**
+ * Nesting depth of a parsed message, counted without recursion (a message
+ * nested 100 000 deep must not overflow the stack), stopping past `max`.
+ */
+function depthOver(v, max) {
+  const stack = [[v, 1]];
+  while (stack.length) {
+    const [x, d] = stack.pop();
+    if (d > max) return true;
+    if (x && typeof x === 'object') for (const y of Array.isArray(x) ? x : Object.values(x)) if (y && typeof y === 'object') stack.push([y, d + 1]);
+  }
+  return false;
+}
+
 const rl = createInterface({ input: process.stdin });
 rl.on('line', (line) => {
   if (!line.trim() || stopping) return;
+  if (line.length > LIMITS.requestMb * 1024 * 1024)
+    return error(null, -32600, `Invalid Request: the message is ${Math.round(line.length / 1048576)} MB, over this server's limit of ${LIMITS.requestMb} MB (set OPENFLOW3D_MCP_MAX_REQUEST_MB to change it)`);
   let m;
   try {
     m = JSON.parse(line);
   } catch {
     return error(null, -32700, 'Parse error');
+  }
+  if (depthOver(m, LIMITS.depth)) {
+    const id = isObject(m) && validId(m.id) ? m.id : null;
+    if (isObject(m) && !('id' in m)) return; // a notification gets no reply
+    return error(id, -32600, `Invalid Request: the message is nested more than ${LIMITS.depth} levels deep (a scenario needs about 10; set OPENFLOW3D_MCP_MAX_DEPTH to change it)`);
   }
   // Any bug in a handler answers the request instead of killing the server.
   const p = onMessage(m).catch((e) => {

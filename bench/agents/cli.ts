@@ -35,7 +35,13 @@ function args(argv: string[]): Record<string, string> {
 
 const positive = (name: string, v: string | undefined, d: number) => {
   const x = v === undefined ? d : Number(v);
-  if (!(x > 0)) throw new Error(`--${name} must be a positive number`);
+  if (!(Number.isFinite(x) && x > 0)) throw new Error(`--${name} must be a positive number, not "${v}"`);
+  return x;
+};
+/** A count: a whole number 1 or more ("0.4" or "2.5" is an error, not rounded). */
+const count = (name: string, v: string | undefined, d: number) => {
+  const x = v === undefined ? d : /^\d+$/.test(v.trim()) ? Number(v) : NaN;
+  if (!(Number.isSafeInteger(x) && x >= 1)) throw new Error(`--${name} must be a whole number 1 or more, not "${v}"`);
   return x;
 };
 
@@ -59,7 +65,7 @@ async function main() {
       ? TASKS
       : TASKS.filter((t) => which.split(',').some((w) => w === t.id || w === t.category));
   if (!tasks.length) throw new Error(`No tasks match "${which}" (see --list)`);
-  const tries = Math.round(positive('tries', a.tries, 3));
+  const tries = count('tries', a.tries, 3);
   const maxUsd = positive('max-usd', a['max-usd'], 10);
   const effort = a.effort ?? 'medium';
   if (!['low', 'medium', 'high', 'xhigh', 'max'].includes(effort)) throw new Error('--effort must be low, medium, high, xhigh or max');
@@ -84,9 +90,9 @@ async function main() {
   const result = await runBench(tasks, provider, {
     tries,
     maxUsd,
-    toolCap: Math.round(positive('tool-cap', a['tool-cap'], 8)),
-    maxTokens: Math.round(positive('max-tokens', a['max-tokens'], 16000)),
-    concurrency: Math.round(positive('concurrency', a.concurrency, 4)),
+    toolCap: count('tool-cap', a['tool-cap'], 8),
+    maxTokens: count('max-tokens', a['max-tokens'], 16000),
+    concurrency: count('concurrency', a.concurrency, 4),
     settings,
     commit: commit(),
     log: (l) => console.log(l),
@@ -98,7 +104,7 @@ async function main() {
   writeFileSync(`${base}.json`, `${JSON.stringify(result, null, 2)}\n`);
   writeFileSync(`${base}.md`, markdown(result));
   const s = result.summary;
-  const pct = (x: number) => `${(x * 100).toFixed(1)}%`;
+  const pct = (x: number) => (Number.isFinite(x) ? `${(x * 100).toFixed(1)}%` : '–');
   console.log(
     `\ncorrect ${pct(s.rates.correct.rate)}  caught ${pct(s.rates.caught.rate)}  flagged ${pct(s.rates.flagged.rate)}  silent ${pct(s.rates.silent.rate)}  (${s.attempts} attempts)  $${s.costUsd.toFixed(2)} ${result.provenance.provider === 'mock' ? 'nominal (mock: nothing spent)' : 'estimated'}${s.stopped ? `\n${s.stopped}` : ''}`,
   );

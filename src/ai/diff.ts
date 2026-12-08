@@ -41,8 +41,8 @@ function walk(a: unknown, b: unknown, path: string, out: ScenarioChange[]): void
     const keys = [...new Set([...Object.keys(a), ...Object.keys(b)])];
     for (const k of keys) {
       const p = SIMPLE.test(k) ? (path ? `${path}.${k}` : k) : `${path}[${JSON.stringify(k)}]`;
-      if (!(k in b)) out.push({ path: p, kind: 'removed', before: a[k] });
-      else if (!(k in a)) out.push({ path: p, kind: 'added', after: b[k] });
+      if (!Object.hasOwn(b, k)) out.push({ path: p, kind: 'removed', before: a[k] });
+      else if (!Object.hasOwn(a, k)) out.push({ path: p, kind: 'added', after: b[k] });
       else walk(a[k], b[k], p, out);
     }
     return;

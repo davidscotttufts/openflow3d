@@ -3578,7 +3578,8 @@
       "new (forecast: Forecast, opts?: ShadowOptions, start?: Record<string, number>) => ShadowTwin",
       "alarms: DriftAlarm[]",
       "forecast: Forecast",
-      "observe: (counters: Record<string, number>) => DriftAlarm[]"
+      "observe: (counters: Record<string, number>) => DriftAlarm[]",
+      "skipped: Record<string, number>"
     ],
     "startFromState": [
       "(scenario: unknown, state: ObservedState, opts?: { seed?: number; }) => { sim: Simulation; built: BuiltScenario; }"

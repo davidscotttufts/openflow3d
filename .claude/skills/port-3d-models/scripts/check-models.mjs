@@ -10,7 +10,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { openflow3d } from './of3d.mjs';
-import { fmt3, readGlb, worldBounds } from './glb.mjs';
+import { fmt3, meshBoundsOf, readGlb, worldBounds } from './glb.mjs';
 
 const argv = process.argv.slice(2);
 const file = argv[0];
@@ -96,8 +96,14 @@ for (const [slot, raw] of Object.entries(models)) {
     } catch (e) {
       return err(`${label}: ${e.message}`);
     }
-    const report = assets.inspectGltf(new Uint8Array(readFileSync(path)));
-    const b = worldBounds(glb.json);
+    const bytes = new Uint8Array(readFileSync(path));
+    let report;
+    try {
+      report = assets.inspectGltf(bytes);
+    } catch (e) {
+      return err(`${label}: ${e.message}`);
+    }
+    const b = worldBounds(glb.json, undefined, meshBoundsOf(assets, bytes));
     const r = { src, triangles: report.triangles, textures: report.textures.length, animations: report.animations.map((a) => a.name), size: b?.size };
     if (!b) err(`${label}: no geometry`);
     if (isLoad && report.triangles > 1000) warn(`${label}: ${report.triangles} triangles; loads should stay under 1,000`);

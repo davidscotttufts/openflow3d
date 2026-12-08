@@ -15,8 +15,10 @@ import {
   staticChecks,
   scenarioJsonSchema,
   utilisationReport,
+  validateKpis,
   validateScenario,
 } from '../dist/core/index.js';
+import { VERSION } from '../dist/core/index.js';
 import { FlowMonitor, ScenarioEnv, diffScenarios, evaluateBatch, optimize, sanityChecks } from '../dist/ai/index.js';
 import { runMeasured } from '../dist/scenario/warmup.js';
 
@@ -42,6 +44,21 @@ export const LIMITS = {
   points: limit('POINTS', 200),
   /** Decisions replayed by one agent_step call. */
   actions: limit('ACTIONS', 100000),
+  /**
+   * Wall-clock seconds one tool call may run in a worker (10 minutes). A call
+   * over it is stopped (its worker is terminated) and answered with an error:
+   * a scenario that makes events without end (a source with a huge rate or a
+   * zero interval) cannot hold a worker. At most 2147483 (the timer's limit).
+   */
+  seconds: limit('SECONDS', 600, 2_147_483, ' (the largest timer Node.js can set)'),
+  /** Heap of each worker thread, in MB: a call that needs more fails alone instead of taking the server down. */
+  memoryMb: limit('MEMORY_MB', 2048),
+  /** Tasks working at once for this server's client (each stdio server has one client). */
+  tasks: limit('TASKS', 32),
+  /** Size of one request line in MB (the scenario is in it). */
+  requestMb: limit('REQUEST_MB', 32),
+  /** Nesting depth of one request's JSON (a scenario needs about 10). */
+  depth: limit('DEPTH', 64, 10_000),
 };
 
 const scenarioArg = {
@@ -526,12 +543,19 @@ const toolHandlers = {
     const di = a.demand ?? 0;
     if (!spec.demand?.[di]) throw new Error(`The scenario has no demand[${di}] to vary.`);
     const counter = a.counter ?? 'orders.completed';
+    let named = false;
     const r = await capacitySweep({
       loads: a.rates,
       seeds: a.seeds,
       run: (rate, seed) => {
         const s = { ...spec, demand: spec.demand.map((d, i) => (i === di ? { ...d, rate } : d)) };
         const m = measure(s, { seed, duration: a.duration, warmup: a.warmup });
+        if (!named) {
+          // A counter nothing records (a typo) would read 0 at every rate: capacity 0 and a "binding" resource that means nothing.
+          const issue = validateKpis(m.sim, { ...m.built, spec: { ...m.built.spec, kpis: [{ name: 'throughput', count: counter }] } })[0];
+          if (issue) throw new Error(`counter: ${issue.message.replace(/^KPI "throughput" reads /, '')}`.replace(/; it will read 0$/, '; the sweep would read 0 at every rate'));
+          named = true;
+        }
         return { throughput: m.perHour(counter), utilisation: Object.fromEntries(m.busiest.slice(0, 12).map((b) => [b.id, b.busy])) };
       },
     });
@@ -562,7 +586,8 @@ const toolHandlers = {
   },
   list_policies: (a) => {
     if (a.kind !== undefined && !['fleet', 'crew', 'release', 'storage', 'sorter'].includes(a.kind)) throw new Error(`Unknown policy kind "${a.kind}" (fleet, crew, release, storage, sorter)`);
-    return policyNames(a.kind);
+    // An object, as MCP structuredContent must be (the list is under `policies`).
+    return { ...(a.kind ? { kind: a.kind } : {}), policies: policyNames(a.kind) };
   },
   diff_scenarios: (a) => {
     const spec = (x) => (x && typeof x === 'object' && typeof x.path === 'string' && !x.nodes ? load(x) : x && typeof x === 'object' && x.scenario ? x.scenario : x);
@@ -573,11 +598,16 @@ const toolHandlers = {
     const spec = checked(load(a));
     const sim = new Simulation({ seed: a.seed ?? spec.seed, dt: spec.dt, streams: spec.streams });
     const built = buildScenario(sim, spec);
+    // KPIs on names nothing records read 0 for ever: a warning, as `openflow3d check` gives it.
+    const kpiIssues = validateKpis(sim, built);
+    const kpiCheck = kpiIssues.length
+      ? { name: 'KPI names', status: 'warn', detail: kpiIssues.map((i) => `${i.path}: ${i.message}`).join('; ') }
+      : { name: 'KPI names', status: 'pass', detail: 'Every KPI reads something the simulation records.' };
     const monitor = new FlowMonitor(sim);
     sim.run(endOf(a.duration, spec));
     const kpis = Object.fromEntries(built.kpis.map((k) => [k.name, k.value(sim)]));
     // The run's checks, with the static ones (destinations nothing leads to, on any track; a coarse dt) folded in.
-    const checks = sanityChecks(sim, monitor, kpis);
+    const checks = [kpiCheck, ...sanityChecks(sim, monitor, kpis)];
     for (const c of staticChecks(spec)) {
       const i = checks.findIndex((x) => x.name === c.name);
       if (i < 0) checks.push(c);
@@ -685,19 +715,47 @@ const toolHandlers = {
   },
 };
 
-/** The tool handlers, each checking its arguments first. */
-export const handlers = Object.fromEntries(Object.entries(toolHandlers).map(([name, run]) => [name, (args) => run(checkArguments(name, args))]));
+/**
+ * Provenance for a result: the engine version, and the hash of each scenario
+ * the call used: `scenarioHash` for tools that take one scenario,
+ * `scenarioHashes` (by variant name, or before/after) for compare_scenarios
+ * and diff_scenarios, and none for tools without a scenario.
+ */
+export function provenance(name, args) {
+  const p = { engine: VERSION, tool: name };
+  if (name === 'compare_scenarios' && Array.isArray(args.variants)) p.scenarioHashes = Object.fromEntries(args.variants.map((v, i) => [v?.name ?? `variant ${i + 1}`, scenarioHash(v ?? {})]));
+  else if (name === 'diff_scenarios') {
+    const one = (x) => (x && typeof x === 'object' && typeof x.path === 'string' && !x.nodes ? scenarioHash(x) : x && typeof x === 'object' && x.scenario ? scenarioHash({ scenario: x.scenario }) : hashOf(x));
+    p.scenarioHashes = { before: one(args.before), after: one(args.after) };
+  } else if (args.scenario !== undefined || args.path !== undefined) p.scenarioHash = scenarioHash(args);
+  return p;
+}
 
-/** FNV-1a hash of a scenario's JSON, so a result can be tied to the exact scenario that produced it. */
-export function scenarioHash(args) {
-  let spec;
-  try {
-    spec = load(args);
-  } catch {
-    return null;
-  }
-  const text = JSON.stringify(spec);
+/** The tool handlers, each checking its arguments first; an object result gets `provenance`. */
+export const handlers = Object.fromEntries(
+  Object.entries(toolHandlers).map(([name, run]) => [
+    name,
+    async (args) => {
+      const out = await run(checkArguments(name, args));
+      return out && typeof out === 'object' && !Array.isArray(out) ? { ...out, provenance: provenance(name, args) } : out;
+    },
+  ]),
+);
+
+/** FNV-1a hash of a value's JSON. */
+function hashOf(v) {
+  if (v === undefined) return null;
+  const text = JSON.stringify(v);
   let h = 0x811c9dc5;
   for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193) >>> 0;
   return h.toString(16).padStart(8, '0');
+}
+
+/** FNV-1a hash of a scenario's JSON, so a result can be tied to the exact scenario that produced it. */
+export function scenarioHash(args) {
+  try {
+    return hashOf(load(args));
+  } catch {
+    return null;
+  }
 }

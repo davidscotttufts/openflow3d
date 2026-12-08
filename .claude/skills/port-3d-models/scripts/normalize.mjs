@@ -12,7 +12,8 @@
 // Needs openflow3d built or installed (it imports openflow3d/assets).
 import { basename } from 'node:path';
 import { openflow3d } from './of3d.mjs';
-import { IDENTITY, compose, fmt, fmt3, multiply, readGlb, worldBounds, writeGlbFile } from './glb.mjs';
+import { IDENTITY, compose, fmt, fmt3, meshBoundsOf, multiply, readGlb, worldBounds as rawBounds, writeGlbFile } from './glb.mjs';
+import { readFileSync } from 'node:fs';
 
 const USAGE = `Usage: node normalize.mjs <in.glb> (-o <out.glb> | --check) [--units auto|m|cm|mm|in|ft] [--scale n]
        [--up y|z] [--forward x|-x|z|-z|auto] [--rotate-y deg] [--origin base|center|keep] [--slot name] [--json]`;
@@ -73,6 +74,14 @@ try {
   die(e.message);
 }
 const { json } = glb;
+// Mesh bounds as openflow3d measures them (quantized positions de-quantized), so sizes are true.
+let meshBounds;
+try {
+  meshBounds = meshBoundsOf(assets, new Uint8Array(readFileSync(input)));
+} catch (e) {
+  die(`${input}: ${e.message}`);
+}
+const worldBounds = (j, root) => rawBounds(j, root, meshBounds);
 
 // Re-running: reuse our root node rather than nesting another one.
 const scene = json.scenes?.[json.scene ?? 0];
@@ -177,7 +186,7 @@ if (!opt.check) {
   json.asset ??= { version: '2.0' };
   outBytes = writeGlbFile(opt.out, glb);
 }
-const r = report(outBytes ?? new Uint8Array(await import('node:fs').then((fs) => fs.readFileSync(input))));
+const r = report(outBytes ?? new Uint8Array(readFileSync(input)));
 await slotAdvice(r);
 
 if (opt.json) {

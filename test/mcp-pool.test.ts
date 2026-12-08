@@ -45,3 +45,37 @@ describe('MCP tool pool', () => {
     }
   }, 30_000);
 });
+
+describe('MCP tool pool: budgets', () => {
+  it('stops a job that runs over its wall-clock limit, replaces the worker and keeps going', async () => {
+    const pool = new ToolPool(1, worker, { timeoutMs: 300 });
+    try {
+      const t0 = Date.now();
+      const r = await pool.run('spin', {});
+      expect(r).toMatchObject({ ok: false, timedOut: true });
+      expect(r.message).toMatch(/0\.3 s of wall-clock time/);
+      expect(Date.now() - t0).toBeLessThan(10_000);
+      expect(await pool.run('echo', 'after')).toMatchObject({ ok: true, out: 'after' });
+      // A job that finishes in time is not touched by its (cleared) timer.
+      expect(await pool.run('sleep', { ms: 50 })).toMatchObject({ ok: true, out: 'slept' });
+    } finally {
+      pool.close();
+    }
+  }, 30_000);
+
+  it('a worker that runs out of its heap fails its job only', async () => {
+    const pool = new ToolPool(1, worker, { maxMemoryMb: 64 });
+    try {
+      const r = await pool.run('oom', {});
+      expect(r).toMatchObject({ ok: false, crashed: true });
+      expect(r.message).toMatch(/memory/i);
+      expect(await pool.run('echo', 1)).toMatchObject({ ok: true, out: 1 });
+    } finally {
+      pool.close();
+    }
+  }, 60_000);
+
+  it('refuses a timeout beyond what a timer can hold', () => {
+    expect(() => new ToolPool(1, worker, { timeoutMs: 1e10 })).toThrow(/timeoutMs must be/);
+  });
+});
