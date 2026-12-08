@@ -42,4 +42,4 @@ export { sorterRenderer, workstationRenderer, fleetRenderer, palletizerRenderer,
 export { type Strings, defaultStrings, clock } from './strings.js';
 export { exportUSDZ, flattenForExport, type UsdzOptions } from './usd.js';
 export { createFlowView, hasWebGPU, type CreateViewOptions } from './webgpu.js';
-export { peopleSlot, dnaOf, type Dna, SEXES, SKINS, HEIGHTS } from './people.js';
+export { peopleSlot, dnaOf, isRobot, type Dna, type PeopleOptions, SEXES, SKINS, HEIGHTS } from './people.js';

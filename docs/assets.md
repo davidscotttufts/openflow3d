@@ -65,7 +65,7 @@ operator: {
 }
 ```
 
-`peopleSlot(base)` (openflow3d/three) builds this from one MakeHuman figure: two builds, four skins, three heights, hair and clothes shades.
+`peopleSlot(base)` (openflow3d/three) builds this from one MakeHuman figure: two builds, four skins, three heights, hair and clothes shades. `peopleSlot(base, { robots: 0.3 })` makes about 30% of them humanoid robots (`robot.glb`, an original design on the same rig): they play the same clips at the same pace, so a robot is never shown slower than a person. Which places get robots follows from the key (`isRobot(key, share)`).
 
 ## Level of detail
 

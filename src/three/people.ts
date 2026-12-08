@@ -45,16 +45,36 @@ export function dnaOf(key: number): Dna {
 const HAIR = [0.22, 0.38, 0.7, 1.0];
 const CLOTHES: [number, number, number][] = [[1, 1, 1], [0.82, 0.88, 0.95], [1, 0.93, 0.82]];
 
+/** Accent colours of the humanoid robots (chest plate, knee caps, ear pods). */
+const ACCENTS: [number, number, number][] = [[0.15, 0.36, 0.85], [0.95, 0.45, 0.08], [0.1, 0.62, 0.42]];
+/** The robot as modelled (soles to top of the head). */
+const ROBOT_HEIGHT = 1.71;
+
+/** Whether the person at `key` is a humanoid robot, when `share` of the crew are robots. */
+export function isRobot(key: number, share: number): boolean {
+  return share > 0 && (mix(key ^ 0x51ed270b) % 1000) / 1000 < share;
+}
+
+export interface PeopleOptions {
+  /**
+   * Fraction of the people who are humanoid robots (robot.glb, on the same rig and clips),
+   * 0 to 1. Default 0. Which ones follows from each person's key, so it is stable.
+   */
+  robots?: number;
+}
+
 /**
  * The `operator` model slot: both builds, varied per person. `base` is where the files are
- * (human-male.glb, human-female.glb and the skin-<sex>-<skin>.webp textures from
+ * (human-male.glb, human-female.glb, robot.glb and the skin-<sex>-<skin>.webp textures from
  * openflow3d's examples/assets; CC0). Clips: Walk, Work and Idle, by what each person is doing.
+ * A robot plays the same clips at the same pace as the people: it is never shown slower.
  *
  * ```ts
- * const models = await loadModels({ operator: peopleSlot('/assets/') });
+ * const models = await loadModels({ operator: peopleSlot('/assets/', { robots: 0.25 }) });
  * ```
  */
-export function peopleSlot(base: string): ModelSpec {
+export function peopleSlot(base: string, opts: PeopleOptions = {}): ModelSpec {
+  const share = Math.min(1, Math.max(0, opts.robots ?? 0));
   const loader = new TextureLoader();
   const skins = new Map<string, Texture>();
   const skinTexture = (sex: string, skin: string) => {
@@ -81,11 +101,22 @@ export function peopleSlot(base: string): ModelSpec {
   };
   return {
     src: `${base}human-male.glb`,
-    variants: [`${base}human-female.glb`],
+    variants: share > 0 ? [`${base}human-female.glb`, `${base}robot.glb`] : [`${base}human-female.glb`],
     rotateY: 90,
     animation: { clip: 'Work', states: { walking: 'Walk', working: 'Work', idle: 'Idle', break: 'Idle', off: 'Idle' } },
-    variant: (key) => (dnaOf(key).sex === 'male' ? 0 : 1),
+    variant: (key) => (isRobot(key, share) ? 2 : dnaOf(key).sex === 'male' ? 0 : 1),
     vary(copy: Object3D, key: number) {
+      if (isRobot(key, share)) {
+        const a = (mix(key) >>> 11) % ACCENTS.length;
+        copy.scale.setScalar(1.75 / ROBOT_HEIGHT);
+        copy.traverse((o) => {
+          const mesh = o as Mesh;
+          if (!mesh.isMesh) return;
+          const m = mesh.material as MeshStandardMaterial;
+          if (m.name === 'accent') mesh.material = variantOf(m, `accent:${a}`, (c) => c.color.setRGB(...ACCENTS[a]!));
+        });
+        return;
+      }
       const d = dnaOf(key);
       copy.scale.setScalar(HEIGHTS[d.sex][d.height] / MODELLED[d.sex]);
       copy.traverse((o) => {

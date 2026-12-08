@@ -90,7 +90,7 @@ const modelsReady = loadModels(
     'load:tote': { src: 'assets/eurobox.glb', lod: [{ distance: 14, src: 'assets/tote.glb' }, { distance: 45, src: null }] },
     'load:case': { src: 'assets/case.glb', tint: false, lod: [{ distance: 60, src: null }] },
     'vehicle:forklift': 'assets/forklift.glb',
-    operator: peopleSlot('assets/'),
+    operator: peopleSlot('assets/', { robots: 0.3 }),
     'aisle.shuttle': 'assets/shuttle.glb',
     'aisle.lift': 'assets/lift.glb',
   },

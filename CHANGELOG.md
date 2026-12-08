@@ -4,6 +4,7 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
 
 ## Unreleased
 
+- **Humanoid robots:** `peopleSlot(base, { robots })` mixes humanoid robots into the crew and stations (`examples/assets/robot.glb`, CC0, an original design on the MakeHuman rig, in three accent colours). They play the people's Walk, Work and Idle clips at the same pace. `isRobot(key, share)` tells which keys are robots. The showcase makes 30% of its people robots.
 - **Showcase packers** face their benches again (the people model faces +x; the bench code still turned it as the old worker).
 - **Operators at ease:** with `animation.states`, a station's or workstation's operator who has no load in front stands upright with arms down (the `idle` clip) instead of holding the first frame of the work clip.
 - **Columns out of truck bays:** `layoutProblems(sim, { structure })` takes the building's columns and walls and reports any standing in a truck bay (the doorway, the trailer's place, the leveler inside) or a vehicle lane. The showcase building moves a column that would stand in a dock door to the nearer jamb.
