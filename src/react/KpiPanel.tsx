@@ -141,7 +141,7 @@ export function KpiPanel(props: KpiPanelProps) {
       ) : null}
       {shown.map((k) => {
         const val = k.value(sim);
-        const fmt = k.format ?? ((x: number) => Math.round(x).toLocaleString());
+        const fmt = k.format ?? ((x: number) => Math.round(x).toLocaleString(strings.locale || undefined));
         const s = series.current.get(k.label);
         return (
           <div key={k.label}>

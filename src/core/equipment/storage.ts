@@ -4,7 +4,7 @@ import { type Frame, type Pose, type Vec3, toWorld } from '../math.js';
 import { BusyTracker } from '../metrics.js';
 import { type MotionLimits, Mover } from '../motion.js';
 import type { Simulation } from '../simulation.js';
-import { assertFinite, assertNonNegative, assertPoint, assertPositive } from './check.js';
+import { assertFinite, assertId, assertNode, assertNonNegative, assertPoint, assertPositive } from './check.js';
 
 export interface HandlerSpec extends MotionLimits {
   /** Seconds to pick up or set down a load. */
@@ -281,9 +281,11 @@ export class StorageAisle implements FlowNode {
     readonly sim: Simulation,
     private readonly opts: StorageAisleOptions,
   ) {
-    this.id = opts.id;
+    this.id = assertId('StorageAisle', opts);
     const id = opts.id;
     assertPoint(id, 'position', opts.position, true);
+    assertFinite(id, 'yaw', opts.yaw);
+    assertNode(id, 'output', opts.output, false);
     for (const k of ['levels', 'bays', 'bufferCapacity', 'queueCapacity', 'liftLoads'] as const) {
       const v = opts[k];
       if (v !== undefined && !(Number.isInteger(v) && v >= 1)) throw new Error(`"${id}": ${k} must be a whole number, 1 or more (got ${v})`);
@@ -317,8 +319,9 @@ export class StorageAisle implements FlowNode {
     this.bufferX = 0.8 + 2 * this.liftX;
     this.handoverX = this.bufferX + this.bufferCapacity * BUFFER_PITCH;
     this.frontLength = Math.max(opts.frontLength ?? 3, this.handoverX + 0.5);
-    this.shuttleSpec = { speed: 2, accel: 2, handlingTime: 2, ...opts.shuttle };
-    this.liftSpec = { speed: 3, accel: 3, handlingTime: 1.5, ...opts.lift };
+    // An option given as undefined keeps its default (spreading it would override the default with undefined).
+    this.shuttleSpec = { speed: opts.shuttle?.speed ?? 2, accel: opts.shuttle?.accel ?? 2, handlingTime: opts.shuttle?.handlingTime ?? 2 };
+    this.liftSpec = { speed: opts.lift?.speed ?? 3, accel: opts.lift?.accel ?? 3, handlingTime: opts.lift?.handlingTime ?? 1.5 };
 
     const n = this.levels * 2 * this.bays * this.depth;
     this.slots = new Array<Load | null>(n).fill(null);
@@ -583,6 +586,10 @@ export class StorageAisle implements FlowNode {
       const k = Math.floor(this.sim.rng.next() * free.length);
       const slot = free.splice(k, 1)[0] as number;
       const load = this.sim.createLoad(make(i), this.id);
+      if (!this.fits(load)) {
+        this.sim.removeLoad(load);
+        throw new RangeError(`"${this.id}": fill: load ${i} is ${load.length} × ${load.width} × ${load.height} m, too big for the slots (${this.bayPitch} × ${this.slotDepth} m, ${this.levelHeight} m high)`);
+      }
       this.place(load, slot);
       out.push(load);
     }
@@ -676,7 +683,34 @@ export class StorageAisle implements FlowNode {
 
   // ------------------------------------------------------------ FlowNode
 
+  /** Load sizes already warned about as too big for the slots. */
+  private readonly tooBig = new Set<string>();
+
+  /**
+   * True if a load of this size fits a storage slot: length and width within
+   * `bayPitch` × `slotDepth` (either way round) and height within
+   * `levelHeight`. Sizes the asker doesn't know are taken to fit.
+   */
+  fits(load: LoadSize): boolean {
+    const L = load.length;
+    const W = load.width ?? 0;
+    const H = load.height ?? 0;
+    const flat = (L <= this.bayPitch + 1e-9 && W <= this.slotDepth + 1e-9) || (W <= this.bayPitch + 1e-9 && L <= this.slotDepth + 1e-9);
+    return flat && H <= this.levelHeight + 1e-9;
+  }
+
   canAccept(_load: LoadSize): boolean {
+    const load = _load;
+    if (!this.fits(load)) {
+      // Turned away for good: count it once per size, with a warning naming the sizes.
+      const key = `${load.length}×${load.width ?? '?'}×${load.height ?? '?'}`;
+      if (!this.tooBig.has(key)) {
+        this.tooBig.add(key);
+        this.sim.metrics.inc(`${this.id}.oversize`);
+        this.sim.warn(`"${this.id}": a ${key} m load doesn't fit its slots (${this.bayPitch} × ${this.slotDepth} m, ${this.levelHeight} m high), so the aisle won't take it; it waits where it is. Make the slots bigger (bayPitch, slotDepth, levelHeight) or send it elsewhere`);
+      }
+      return false;
+    }
     if (this.liftList.every((l) => l.down)) return false;
     return this.infeed.length < this.queueCapacity && this.freeUnreserved() - this.infeed.length > 0;
   }

@@ -2,7 +2,7 @@ import type { FlowNode, Load, LoadSize } from '../load.js';
 import { type Frame, type Pose, type Vec3, toWorld } from '../math.js';
 import { BusyTracker } from '../metrics.js';
 import type { Simulation } from '../simulation.js';
-import { assertFinite, assertInteger, assertNode, assertNonNegative, assertOneOf, assertPoint, assertPositive, checkTime } from './check.js';
+import { assertFinite, assertId, assertInteger, assertNode, assertNonNegative, assertOneOf, assertPoint, assertPositive, checkTime } from './check.js';
 import type { Crew } from './crew.js';
 
 export interface StationOptions {
@@ -104,7 +104,7 @@ export class Station implements FlowNode {
     readonly sim: Simulation,
     private readonly opts: StationOptions,
   ) {
-    this.id = opts.id;
+    this.id = assertId('Station', opts);
     assertPoint(opts.id, 'position', opts.position, true);
     assertFinite(opts.id, 'yaw', opts.yaw);
     assertInteger(opts.id, 'capacity', opts.capacity);

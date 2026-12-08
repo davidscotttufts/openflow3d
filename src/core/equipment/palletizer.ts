@@ -2,7 +2,7 @@ import type { BusySource, FlowNode, Load, LoadInit, LoadSize } from '../load.js'
 import { type Frame, type Pose, type Vec3, pose, toWorld } from '../math.js';
 import { BusyTracker } from '../metrics.js';
 import type { Simulation } from '../simulation.js';
-import { assertFinite, assertInteger, assertNode, assertNonNegative, assertPoint } from './check.js';
+import { assertFinite, assertId, assertInteger, assertNode, assertNonNegative, assertPoint, assertSizes } from './check.js';
 
 /**
  * What is on a pallet, in `pallet.data.stack`, so views can draw it as it is: `cases`
@@ -92,13 +92,14 @@ export class Palletizer implements FlowNode, BusySource {
     readonly sim: Simulation,
     private readonly opts: PalletizerOptions,
   ) {
-    this.id = opts.id;
+    this.id = assertId('Palletizer', opts);
     assertPoint(opts.id, 'position', opts.position, true);
     assertFinite(opts.id, 'yaw', opts.yaw);
     assertInteger(opts.id, 'perLayer', opts.perLayer);
     assertInteger(opts.id, 'layers', opts.layers);
     assertNonNegative(opts.id, 'cycleTime', opts.cycleTime);
     assertNode(opts.id, 'output', opts.output, false);
+    assertSizes(opts.id, 'pallet', opts.pallet);
     this.frame = { origin: { ...opts.position }, yaw: opts.yaw ?? 0 };
     this.perLayer = opts.perLayer ?? 4;
     this.layers = opts.layers ?? 3;
@@ -278,7 +279,7 @@ export class Depalletizer implements FlowNode, BusySource {
     readonly sim: Simulation,
     private readonly opts: DepalletizerOptions,
   ) {
-    this.id = opts.id;
+    this.id = assertId('Depalletizer', opts);
     assertPoint(opts.id, 'position', opts.position, true);
     assertFinite(opts.id, 'yaw', opts.yaw);
     assertNonNegative(opts.id, 'cycleTime', opts.cycleTime);
@@ -286,6 +287,7 @@ export class Depalletizer implements FlowNode, BusySource {
     assertNode(opts.id, 'output', opts.output, false);
     assertNode(opts.id, 'palletOutput', opts.palletOutput, false);
     if (opts.make !== undefined && typeof opts.make !== 'function') throw new TypeError(`"${opts.id}": make must be a function`);
+    assertSizes(opts.id, 'case', opts.case);
     this.frame = { origin: { ...opts.position }, yaw: opts.yaw ?? 0 };
     this.busy = new BusyTracker(sim.time);
     sim.add(this);

@@ -81,6 +81,35 @@ describe('connectScene', () => {
     expect(frames).toEqual([12]);
   });
 
+  it('onFrame: the interval is recomputed when a subscriber leaves, and each subscriber gets frames no faster than it asked', async () => {
+    const c = connectScene(iframe);
+    fromScene({ of3d: 1, type: 'ready', title: 'T', duration: 900, kpis: [] });
+    await c.ready;
+    const subs = () => (sent as { type: string; ms?: number }[]).filter((m) => m.type === 'subscribe').map((m) => m.ms);
+    const fast: number[] = [];
+    const slow: number[] = [];
+    const u1 = c.onFrame((f) => fast.push(f.time), 100);
+    const u2 = c.onFrame((f) => slow.push(f.time), 1000);
+    expect(subs()).toEqual([100]); // the slower one needs no change
+    // Frames every 100 ms for 1.05 s: the fast subscriber gets each, the slow one about one a second.
+    let now = 1000;
+    const clock = globalThis.performance;
+    (globalThis as { performance: unknown }).performance = { now: () => now };
+    try {
+      for (let i = 0; i <= 10; i++, now += 100) fromScene({ of3d: 1, type: 'frame', time: i, playing: true, speed: 1, kpis: [], selected: null });
+    } finally {
+      (globalThis as { performance: unknown }).performance = clock;
+    }
+    expect(fast).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    expect(slow).toEqual([0, 10]);
+    u1();
+    expect(subs()).toEqual([100, 1000]); // back up to the slowest one left
+    u1(); // twice: nothing more
+    u2();
+    expect(subs()).toEqual([100, 1000, 0]);
+    c.disconnect();
+  });
+
   it('render() rejects when the scene reports an error for that request', async () => {
     const c = connectScene(iframe);
     fromScene({ of3d: 1, type: 'ready', title: 'T', duration: 900, kpis: [] });

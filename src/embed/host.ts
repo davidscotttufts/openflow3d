@@ -52,7 +52,13 @@ export interface SceneConnection {
    * answering, or on disconnect.
    */
   render(time: number): Promise<void>;
-  /** Frame updates (time, KPIs), at most every `ms` (a positive number, default 250). Returns an unsubscribe function. */
+  /**
+   * Frame updates (time, KPIs) for this subscriber about every `ms` (a positive
+   * number, default 250), never more often than that less one animation frame
+   * (16 ms). With several subscribers the scene sends at the smallest interval
+   * and each gets frames at its own; when one goes, the interval is recomputed
+   * from those left. Returns an unsubscribe function.
+   */
   onFrame(fn: (f: SceneFrame) => void, ms?: number): () => void;
   onError(fn: (message: string) => void): () => void;
   /** Stop listening; pending `render` promises reject (later ones reject at once). */
@@ -65,7 +71,8 @@ export interface SceneConnection {
  * their source window, not by origin.
  */
 export function connectScene(iframe: HTMLIFrameElement): SceneConnection {
-  const frameFns = new Set<(f: SceneFrame) => void>();
+  /** Frame subscribers, each with its own interval and the time it was last called. */
+  const frameFns = new Map<(f: SceneFrame) => void, { ms: number; last: number }>();
   const errorFns = new Set<(m: string) => void>();
   const readyFns = new Set<(i: SceneInfo) => void>();
   const pending = new Map<number, { resolve: () => void; reject: (e: Error) => void }>();
@@ -118,9 +125,18 @@ export function connectScene(iframe: HTMLIFrameElement): SceneConnection {
         for (const f of readyFns) f(info);
         break;
       }
-      case 'frame':
-        for (const f of frameFns) f(m);
+      case 'frame': {
+        // The scene sends at the fastest subscriber's interval; slower ones get a frame once
+        // their `ms` has passed since the last one they got, less one animation frame (16 ms)
+        // of slack, because the scene can only send on a frame.
+        const now = performance.now();
+        for (const [f, sub] of frameFns) {
+          if (now - sub.last < sub.ms - 16) continue;
+          sub.last = now;
+          f(m);
+        }
         break;
+      }
       case 'rendered':
         pending.get(m.id)?.resolve();
         pending.delete(m.id);
@@ -190,14 +206,18 @@ export function connectScene(iframe: HTMLIFrameElement): SceneConnection {
     },
     onFrame(fn, ms = 250) {
       if (typeof ms !== 'number' || !(ms > 0) || ms === Infinity) throw new RangeError(`connectScene.onFrame: ms must be a positive number, got ${String(ms)}`);
-      frameFns.add(fn);
-      interval = interval ? Math.min(interval, ms) : ms;
-      // Before ready, the ready handler sends the subscription (once).
-      if (isReady) post({ of3d: 1, type: 'subscribe', ms: interval });
+      frameFns.set(fn, { ms, last: -Infinity });
+      // The scene sends at the smallest interval any subscriber asked for.
+      const resubscribe = () => {
+        const next = frameFns.size ? Math.min(...[...frameFns.values()].map((s) => s.ms)) : 0;
+        if (next === interval) return;
+        interval = next;
+        // Before ready, the ready handler sends the subscription (once).
+        if (isReady) post({ of3d: 1, type: 'subscribe', ms: interval });
+      };
+      resubscribe();
       return () => {
-        if (!frameFns.delete(fn) || frameFns.size) return;
-        interval = 0;
-        if (isReady) post({ of3d: 1, type: 'subscribe', ms: 0 });
+        if (frameFns.delete(fn)) resubscribe();
       };
     },
     onError(fn) {

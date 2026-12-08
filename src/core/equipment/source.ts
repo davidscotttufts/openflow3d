@@ -1,7 +1,7 @@
 import type { FlowNode, LoadInit } from '../load.js';
 import type { Rng } from '../rng.js';
 import type { Simulation } from '../simulation.js';
-import { assertCapacity, assertInteger, assertNode, assertNonNegative } from './check.js';
+import { assertCapacity, assertId, assertInteger, assertNode, assertNonNegative } from './check.js';
 
 export interface SourceOptions {
   id: string;
@@ -39,8 +39,7 @@ export class Source {
     readonly sim: Simulation,
     private readonly opts: SourceOptions,
   ) {
-    if (!opts || typeof opts.id !== 'string' || !opts.id) throw new TypeError(`Source: id must be a non-empty string, got ${JSON.stringify(opts?.id)}`);
-    this.id = opts.id;
+    this.id = assertId('Source', opts);
     assertNode(opts.id, 'output', opts.output);
     if (typeof opts.interval === 'number') assertCapacity(opts.id, 'interval', opts.interval); // Infinity: one arrival only
     else if (typeof opts.interval !== 'function') throw new TypeError(`"${opts.id}": interval is required: a number of seconds or a function (got ${opts.interval === undefined ? 'nothing' : typeof opts.interval})`);

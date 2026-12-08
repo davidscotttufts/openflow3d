@@ -103,6 +103,59 @@ describe('serveEmbed (scene side)', () => {
   });
 });
 
+describe('serveEmbed checks what the host sends', () => {
+  it('select, speed, controls and subscribe with the wrong kind of value answer an error and change nothing', async () => {
+    const { view } = fakeView();
+    const selected: unknown[] = [];
+    Object.assign(view, { select: (id: unknown) => selected.push(id) });
+    document.body.classList.remove('capture');
+    const stop = serveEmbed(view, { title: 'T', duration: 600, kpis: [] });
+    await tick();
+    posted.length = 0;
+    for (const m of [
+      { type: 'select', id: 'abc' },
+      { type: 'select', id: { x: 1 } },
+      { type: 'select', id: 1.5 },
+      { type: 'speed', speed: '7' },
+      { type: 'speed', speed: Number.NaN },
+      { type: 'speed' },
+      { type: 'controls' },
+      { type: 'controls', show: 'no' },
+      { type: 'subscribe', ms: -5 },
+      { type: 'subscribe', ms: '100' },
+    ])
+      fromHost({ of3d: 1, ...m });
+    await tick();
+    const errors = posted.filter((m) => m.type === 'error').map((m) => m.message as string);
+    expect(errors).toEqual([
+      'openflow3d: select needs a load id (a whole number >= 0) or null, got "abc"',
+      'openflow3d: select needs a load id (a whole number >= 0) or null, got an object',
+      'openflow3d: select needs a load id (a whole number >= 0) or null, got 1.5',
+      'openflow3d: speed must be a finite number >= 0, got "7"',
+      'openflow3d: speed must be a finite number >= 0, got NaN',
+      'openflow3d: speed must be a finite number >= 0, got undefined',
+      'openflow3d: controls needs show: true or false, got undefined',
+      'openflow3d: controls needs show: true or false, got "no"',
+      'openflow3d: subscribe needs ms, a finite number >= 0 (0 stops frames), got -5',
+      'openflow3d: subscribe needs ms, a finite number >= 0 (0 stops frames), got "100"',
+    ]);
+    expect(selected).toEqual([]);
+    expect(view.speed).toBe(1);
+    expect(document.body.classList.contains('capture')).toBe(false); // controls without show did not hide them
+    // Good values still work.
+    fromHost({ of3d: 1, type: 'select', id: 3 });
+    fromHost({ of3d: 1, type: 'select', id: null });
+    fromHost({ of3d: 1, type: 'speed', speed: 7 });
+    fromHost({ of3d: 1, type: 'controls', show: false });
+    await tick();
+    expect(selected).toEqual([3, null]);
+    expect(view.speed).toBe(7);
+    expect(document.body.classList.contains('capture')).toBe(true);
+    document.body.classList.remove('capture');
+    stop();
+  });
+});
+
 describe('serveEmbed frames', () => {
   it('KPI values carry their unit when the KPI has one', async () => {
     const { view } = fakeView();

@@ -116,3 +116,55 @@ describe('page builder: strings', () => {
     expect(err?.file).toBe('fr.json');
   });
 });
+
+describe('page builder: a malformed strings file is blamed on the strings file', () => {
+  const stringsFile = (name: string, content: string) => {
+    const p = join(dir, name);
+    writeFileSync(p, content);
+    return p;
+  };
+  it.skipIf(!built)('buildScenePage: strings that are not an object, a bad lang or a bad locale name the strings file', async () => {
+    // @ts-expect-error plain JS module
+    const { buildScenePage } = await import('../bin/build-scene.mjs');
+    const fails = (extra: object): Error & { file?: string } => {
+      try {
+        buildScenePage({ scenario: scenario(), stringsFile: 'de.json', ...extra });
+      } catch (e) {
+        return e as Error & { file?: string };
+      }
+      throw new Error('expected the build to fail');
+    };
+    for (const [extra, msg] of [
+      [{ strings: null }, /^de\.json: must be a JSON object of "key": "text" \(with an optional "lang"\), got null/],
+      [{ strings: ['a'] }, /^de\.json: must be a JSON object .*got a list/],
+      [{ strings: 'Lire' }, /^de\.json: must be a JSON object .*got string/],
+      [{ strings: {}, lang: 5 }, /^de\.json: lang must be a language tag such as "de" or "pt-BR", got 5/],
+      [{ strings: {}, lang: 'de"><script>' }, /^de\.json: lang must be a language tag/],
+      [{ strings: { locale: 'xx_bogus!' } }, /^de\.json: strings\.locale must be a BCP 47 language tag such as "de-DE", got "xx_bogus!"/],
+    ] as const) {
+      const e = fails(extra);
+      expect(e.message).toMatch(msg);
+      expect(e.file).toBe('de.json');
+    }
+    expect(buildScenePage({ scenario: scenario(), strings: { play: 'Abspielen', locale: 'de-CH' }, lang: 'de', stringsFile: 'de.json' }).html).toContain('<html lang="de">');
+  });
+
+  it.skipIf(!built)('openflow3d build --strings: {"lang":5}, null and a list fail naming the strings file, not the scenario', () => {
+    const sc = join(dir, 'sc.json');
+    writeFileSync(sc, JSON.stringify(scenario()));
+    for (const [content, msg] of [
+      ['{"lang":5}', /lang must be a language tag/],
+      ['null', /must be a JSON object .*got null/],
+      ['["a"]', /must be a JSON object .*got a list/],
+      ['{"play":5}', /strings\.play must be text/],
+    ] as const) {
+      const f = stringsFile('bad-strings.json', content);
+      const r = spawnSync(node, [new URL('../bin/openflow3d.mjs', import.meta.url).pathname, 'build', sc, '-o', join(dir, 'out.html'), '--strings', f], { encoding: 'utf8', timeout: 55_000 });
+      expect(r.status, content).toBe(1);
+      expect(r.stderr).toMatch(new RegExp(`^${f.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}: `));
+      expect(r.stderr).toMatch(msg);
+      expect(r.stderr).not.toMatch(/sc\.json|is not a function|Cannot destructure/);
+    }
+  }, 60_000);
+});
+

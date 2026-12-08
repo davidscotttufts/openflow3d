@@ -199,3 +199,56 @@ describe('USD export: options, skinned meshes, structure', () => {
     expect(checkUsdz(zipSync({ 'a.usda': layer(mesh(ok)) }, { level: 6 })).join()).toMatch(/uncompressed/);
   });
 });
+
+describe('USD export: bad geometry (round 3)', () => {
+  it('a NaN vertex, NaN transform or NaN instance placement is a RangeError naming the mesh, not an invalid file', async () => {
+    const { exportUSDZ } = await import('../src/three/usd.js');
+    const { BufferGeometry, Scene } = await import('three');
+    const bad = new BoxGeometry(1, 1, 1);
+    (bad.attributes.position!.array as Float32Array)[3] = Number.NaN;
+    const s1 = new Scene();
+    const m1 = new Mesh(bad, new MeshStandardMaterial());
+    m1.name = 'rack-7';
+    s1.add(m1);
+    await expect(exportUSDZ(s1)).rejects.toThrow(/exportUSDZ: mesh "rack-7" has a non-finite vertex \(index 1: NaN, /);
+    // An unnamed mesh is named by its nearest named parent.
+    const s2 = new Scene();
+    const g = new Group();
+    g.name = 'aisle-3';
+    g.add(new Mesh(bad, new MeshStandardMaterial()));
+    s2.add(g);
+    expect(() => flattenForExport(s2)).toThrow(/an unnamed Mesh in "aisle-3" has a non-finite vertex/);
+    // excluding it is the way out
+    expect(flattenForExport(s2, { exclude: /^aisle/ }).children).toHaveLength(0);
+    const s3 = new Scene();
+    const m3 = new Mesh(new BoxGeometry(), new MeshStandardMaterial());
+    m3.name = 'lift';
+    m3.position.x = Number.NaN;
+    s3.add(m3);
+    expect(() => flattenForExport(s3)).toThrow(/mesh "lift" has a non-finite \(NaN or infinite\) position, rotation or scale/);
+    const s4 = new Scene();
+    const im = new InstancedMesh(new BoxGeometry(), new MeshStandardMaterial(), 2);
+    im.name = 'totes';
+    im.setMatrixAt(1, new Matrix4().makeTranslation(Number.NaN, 0, 0));
+    s4.add(im);
+    expect(() => flattenForExport(s4)).toThrow(/instance 1 of mesh "totes" has a non-finite \(NaN or infinite\) placement/);
+    void BufferGeometry;
+  });
+
+  it('empty geometry is skipped (the file stays valid); a null root or options is a TypeError', async () => {
+    const { exportUSDZ } = await import('../src/three/usd.js');
+    const { checkUsdz } = await import('./helpers/usdz-check.js');
+    const { BufferGeometry, Scene } = await import('three');
+    const s = new Scene();
+    s.add(new Mesh(new BufferGeometry(), new MeshStandardMaterial()));
+    s.add(new InstancedMesh(new BufferGeometry(), new MeshStandardMaterial(), 3));
+    const ok = new Mesh(new BoxGeometry(), new MeshStandardMaterial());
+    ok.name = 'box';
+    s.add(ok);
+    expect(flattenForExport(s).children.map((c) => c.name)).toEqual(['box']);
+    const bytes = await exportUSDZ(s);
+    expect(checkUsdz(bytes)).toEqual([]);
+    await expect(exportUSDZ(null as never)).rejects.toThrow(/exportUSDZ: root must be a three.js object \(a Scene, Group or Mesh, such as view.scene\), got null/);
+    expect(() => flattenForExport(new Scene(), null as never)).toThrow(/options must be an object, got null/);
+  });
+});

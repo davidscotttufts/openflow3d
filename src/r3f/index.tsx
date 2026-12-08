@@ -55,6 +55,11 @@ export function FlowScene(props: FlowSceneProps) {
   const { source } = props;
   if (props.speed !== undefined && !(typeof props.speed === 'number' && Number.isFinite(props.speed) && props.speed >= 0))
     throw new RangeError(`FlowScene: speed must be a finite number >= 0, got ${String(props.speed)}`);
+  const sel = props.selectedId;
+  if (sel !== undefined && sel !== null && !(Number.isInteger(sel) && sel >= 0))
+    throw new RangeError(`FlowScene: selectedId must be a load id (a whole number >= 0) or null, got ${String(sel)}`);
+  if (props.colorOf !== undefined && typeof props.colorOf !== 'function')
+    throw new TypeError(`FlowScene: colorOf must be a function (load) => colour number, got ${props.colorOf === null ? 'null' : typeof props.colorOf}`);
   const msf = props.maxStepsPerFrame;
   if (msf !== undefined && !(Number.isInteger(msf) && msf >= 1)) throw new RangeError(`FlowScene: maxStepsPerFrame must be a whole number >= 1, got ${String(msf)}`);
   // Keyed by value, not identity: an inline `theme={{ ... }}` must not rebuild the scene every render.
@@ -105,14 +110,19 @@ export function FlowScene(props: FlowSceneProps) {
   );
 
   const wanted = useRef<number | null>(null);
+  /** The run and time this component last left it at: anything else means someone seeked. */
+  const seen = useRef<{ sim: Simulation; time: number } | null>(null);
   useFrame((state, delta) => {
     const s = sim();
+    // A seek (forward, or backward, when a Timeline swaps in another run) starts playback from there.
+    const moved = !seen.current || seen.current.sim !== s || seen.current.time !== s.time;
     if (props.playing ?? true) {
-      if (wanted.current === null || wanted.current < s.time - s.dt) wanted.current = s.time;
+      if (wanted.current === null || moved) wanted.current = s.time;
       wanted.current += Math.min(0.1, delta) * (props.speed ?? 1);
       s.advanceTo(wanted.current, props.maxStepsPerFrame ?? 5000);
       if (s.time + s.dt < wanted.current) wanted.current = s.time;
     } else wanted.current = s.time;
+    seen.current = { sim: s, time: s.time };
     for (const [id, v] of built.visuals) {
       if (!v.update) continue;
       // A Timeline rebuilds its simulation: a node may not be in this run (until the scene is rebuilt).

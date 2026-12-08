@@ -37,6 +37,8 @@ export function serveEmbed(view: FlowView, info: { title: string; duration: numb
     if (!Number.isFinite(t)) throw new RangeError(`openflow3d: time must be a finite number of seconds, got ${String(v)}`);
     return Math.min(Math.max(0, t), info.duration);
   };
+  /** A value from a message, for an error: strings quoted, objects by kind. */
+  const shown = (v: unknown): string => (typeof v === 'string' ? JSON.stringify(v) : v === null ? 'null' : typeof v === 'object' ? (Array.isArray(v) ? 'a list' : 'an object') : String(v));
   const onMessage = async (e: MessageEvent) => {
     if (e.source !== parent || !isOf3dMessage(e.data)) return;
     const m = e.data as HostMessage;
@@ -52,7 +54,10 @@ export function serveEmbed(view: FlowView, info: { title: string; duration: numb
           view.seek(timeOf(m.time));
           break;
         case 'speed':
-          view.speed = Number(m.speed);
+          // No coercion: "7" is as wrong here as it is for seek.
+          if (typeof m.speed !== 'number' || !Number.isFinite(m.speed) || m.speed < 0)
+            throw new RangeError(`openflow3d: speed must be a finite number >= 0, got ${shown(m.speed)}`);
+          view.speed = m.speed;
           break;
         case 'view':
           view.setView(m.view);
@@ -61,13 +66,18 @@ export function serveEmbed(view: FlowView, info: { title: string; duration: numb
           view.setHeat(m.heat);
           break;
         case 'select':
+          if (m.id !== null && !(Number.isInteger(m.id) && m.id >= 0))
+            throw new RangeError(`openflow3d: select needs a load id (a whole number >= 0) or null, got ${shown(m.id)}`);
           view.select(m.id);
           break;
         case 'controls':
+          if (typeof m.show !== 'boolean') throw new TypeError(`openflow3d: controls needs show: true or false, got ${shown(m.show)}`);
           document.body.classList.toggle('capture', !m.show);
           break;
         case 'subscribe':
-          every = Math.max(0, Number(m.ms) || 0);
+          if (typeof m.ms !== 'number' || !(m.ms >= 0) || m.ms === Infinity)
+            throw new RangeError(`openflow3d: subscribe needs ms, a finite number >= 0 (0 stops frames), got ${shown(m.ms)}`);
+          every = m.ms;
           last = 0;
           break;
         case 'render': {

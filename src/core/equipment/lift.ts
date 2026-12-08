@@ -3,7 +3,7 @@ import { type Frame, type Pose, type Vec3, toWorld } from '../math.js';
 import { BusyTracker } from '../metrics.js';
 import { Mover } from '../motion.js';
 import type { Simulation } from '../simulation.js';
-import { assertFinite, assertInteger, assertNode, assertNonNegative, assertPoint, assertPositive } from './check.js';
+import { assertFinite, assertId, assertInteger, assertNode, assertNonNegative, assertPoint, assertPositive } from './check.js';
 
 export interface VerticalLiftOptions {
   id: string;
@@ -108,6 +108,7 @@ export class VerticalLift implements FlowNode, BusySource {
     readonly sim: Simulation,
     private readonly opts: VerticalLiftOptions,
   ) {
+    assertId('VerticalLift', opts);
     if (!Array.isArray(opts.levels) || !opts.levels.length) throw new Error(`VerticalLift "${opts.id}" needs levels: a list of at least one height in metres (got ${JSON.stringify(opts.levels)})`);
     opts.levels.forEach((y, k) => {
       if (typeof y !== 'number') throw new Error(`"${opts.id}": levels[${k}] must be a finite number (got ${JSON.stringify(y)})`);
@@ -292,7 +293,12 @@ export class VerticalLift implements FlowNode, BusySource {
     let since = Infinity;
     for (const inl of this.inlets) {
       const l = inl.loads[0];
-      if (!l || this.levelOf(l, inl.level) === null) continue;
+      if (!l) continue;
+      if (this.levelOf(l, inl.level) === null) {
+        // Only when the lift has no outlet at all: then nothing can ever leave it.
+        if (!this.outputs.some((o) => o)) this.sim.warn(`VerticalLift "${this.id}" has no outlet at any level, so loads wait at its inlets for good; give it output (or call setOutput)`);
+        continue;
+      }
       const t = this.arrived.get(l) ?? sim.time;
       if (t < since) {
         since = t;

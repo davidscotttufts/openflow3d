@@ -63,6 +63,9 @@ function bakeSkin(o: SkinnedMesh): BufferGeometry {
 
 /** The scene as plain meshes in world space: instances expanded, skinned meshes posed, materials made PBR. Used by `exportUSDZ`. */
 export function flattenForExport(root: Object3D, opts: UsdzOptions = {}): Group {
+  if (!root || typeof (root as Partial<Object3D>).traverse !== 'function')
+    throw new TypeError(`exportUSDZ: root must be a three.js object (a Scene, Group or Mesh, such as view.scene), got ${root === null ? 'null' : typeof root}`);
+  if (opts === null || typeof opts !== 'object') throw new TypeError(`exportUSDZ: options must be an object, got ${opts === null ? 'null' : typeof opts}`);
   const onlyVisible = opts.onlyVisible ?? true;
   const max = opts.maxInstances ?? 20_000;
   if (typeof onlyVisible !== 'boolean') throw new TypeError(`exportUSDZ: onlyVisible must be true or false, got ${String(onlyVisible)}`);
@@ -95,18 +98,23 @@ export function flattenForExport(root: Object3D, opts: UsdzOptions = {}): Group 
     return s;
   };
   root.updateMatrixWorld(true);
+  /** Geometries already checked for non-finite vertices (shared ones are checked once). */
+  const checked = new WeakSet<BufferGeometry>();
   const m = new Matrix4();
   const c = new Color();
   const visit = (o: Object3D) => {
     if (onlyVisible && !o.visible) return;
     if (exclude?.test(o.name)) return;
-    if (o instanceof InstancedMesh) {
+    if (o instanceof InstancedMesh && drawable(o.geometry)) {
       const n = Math.min(o.count, max);
       if (o.count > max)
         console.warn(`exportUSDZ: "${o.name || 'instanced mesh'}" has ${o.count} instances; only the first ${max} are exported (raise maxInstances)`);
       const mat = Array.isArray(o.material) ? o.material[0]! : o.material;
+      checkGeometry(o, o.geometry, checked);
       for (let i = 0; i < n; i++) {
         o.getMatrixAt(i, m);
+        if (!m.elements.every(Number.isFinite))
+          throw new RangeError(`exportUSDZ: instance ${i} of ${nameOf(o)} has a non-finite (NaN or infinite) placement; USD files can't hold it. Fix the instance matrix, or leave the mesh out with exclude`);
         // Hidden instances are scaled to zero.
         if (Math.abs(m.determinant()) < 1e-12) continue;
         if (o.instanceColor) o.getColorAt(i, c);
@@ -117,11 +125,14 @@ export function flattenForExport(root: Object3D, opts: UsdzOptions = {}): Group 
         copy.matrix.decompose(copy.position, copy.quaternion, copy.scale);
         group.add(copy);
       }
-    } else if (o instanceof Mesh) {
+    } else if (o instanceof Mesh && drawable(o.geometry)) {
       const mats = Array.isArray(o.material) ? o.material : [o.material];
       const geometry = o instanceof SkinnedMesh ? bakeSkin(o) : o.geometry;
+      checkGeometry(o, geometry, checked);
       const copy = new Mesh(geometry, mats.length === 1 ? standard(mats[0]!) : mats.map((x) => standard(x)));
       copy.name = o.name;
+      if (!o.matrixWorld.elements.every(Number.isFinite))
+        throw new RangeError(`exportUSDZ: ${nameOf(o)} has a non-finite (NaN or infinite) position, rotation or scale (its own or a parent's); USD files can't hold it. Fix it, or leave the mesh out with exclude`);
       o.matrixWorld.decompose(copy.position, copy.quaternion, copy.scale);
       group.add(copy);
     }
@@ -129,4 +140,34 @@ export function flattenForExport(root: Object3D, opts: UsdzOptions = {}): Group 
   };
   visit(root);
   return group;
+}
+
+/** A mesh's name for messages: its name, else its type and its nearest named parent. */
+function nameOf(o: Object3D): string {
+  if (o.name) return `mesh "${o.name}"`;
+  let p = o.parent;
+  while (p && !p.name) p = p.parent;
+  return `an unnamed ${o.type}${p ? ` in "${p.name}"` : ''}`;
+}
+
+/** True when the geometry has vertices to draw; empty geometry is skipped (USD needs at least one point). */
+function drawable(g: BufferGeometry | undefined): boolean {
+  const pos = g?.getAttribute?.('position');
+  return !!pos && pos.count > 0;
+}
+
+/** Vertex positions must be finite numbers: a NaN makes an invalid USD file. */
+function checkGeometry(o: Object3D, g: BufferGeometry, checked: WeakSet<BufferGeometry>): void {
+  if (checked.has(g)) return;
+  checked.add(g);
+  const pos = g.getAttribute('position');
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    const y = pos.getY(i);
+    const z = pos.getZ(i);
+    if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z))
+      throw new RangeError(
+        `exportUSDZ: ${nameOf(o)} has a non-finite vertex (index ${i}: ${x}, ${y}, ${z}); USD files can't hold NaN or infinite points. Fix the geometry, or leave the mesh out with exclude`,
+      );
+  }
 }

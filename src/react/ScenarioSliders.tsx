@@ -1,7 +1,7 @@
 import { type Strings, defaultStrings } from '../three/strings.js';
 import { type CSSProperties, useMemo, useState } from 'react';
-import type { Simulation, SimulationOptions } from '../core/simulation.js';
-import { Timeline } from '../core/timeline.js';
+import type { Simulation } from '../core/simulation.js';
+import { Timeline, type TimelineOptions } from '../core/timeline.js';
 import { muted, panel } from './styles.js';
 
 export interface ScenarioParam {
@@ -18,18 +18,20 @@ export type ScenarioValues = Record<string, number>;
 
 /**
  * A timeline built from parameter values. Changing a value rebuilds the
- * scenario from time 0 with the same seed, so runs compare fairly.
+ * scenario from time 0 with the same seed, so runs compare fairly. `options`
+ * go to the Timeline as they are (seed, dt, streams, recordHistory,
+ * keepSamples, loadHistory, checkpoints…); changing any of them rebuilds too.
  */
 export function useScenario<T>(
   build: (sim: Simulation, values: ScenarioValues) => T,
   initial: ScenarioValues,
-  options: SimulationOptions = {},
+  options: TimelineOptions = {},
 ): { timeline: Timeline<T>; values: ScenarioValues; set: (key: string, value: number) => void; reset: () => void } {
   const [values, setValues] = useState(initial);
-  const seed = options.seed;
-  const dt = options.dt;
+  // Compared by value: an inline `{ seed: 7 }` must not rebuild on every render.
+  const optionsKey = JSON.stringify(options ?? {});
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const timeline = useMemo(() => new Timeline((sim) => build(sim, values), { seed, dt }), [values, seed, dt]);
+  const timeline = useMemo(() => new Timeline((sim) => build(sim, values), { ...options }), [values, optionsKey]);
   return {
     timeline,
     values,

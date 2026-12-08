@@ -55,4 +55,12 @@ openflow3d build plant.json -o plant.html --strings de.json
 { "lang": "de", "play": "Abspielen", "pause": "Pause", "speedGroup": "Tempo", "heatOff": "Aus" }
 ```
 
-Phrases that take a number (`loadsInSystem`, `speed`, …) can only be translated in code. `build` refuses a strings file that sets one of them, and warns about unknown keys. The time display is always hh:mm:ss.
+Phrases that take a number (`loadsInSystem`, `speed`, …) can only be translated in code. `build` refuses a strings file that sets one of them, and warns about unknown keys. A strings file that isn't a JSON object, or whose `lang` isn't a language tag, is an error naming the strings file. The time display is always hh:mm:ss (negative and NaN times show as 00:00:00, in `clock()` and React's `formatClock` alike).
+
+### Numbers
+
+KPI values are formatted with `Intl.NumberFormat`. The `locale` string (a BCP 47 tag such as `"de-DE"`) sets the locale; it is text, so it works in a strings file too. Left empty (the default), the page made by `build` uses its `lang` (else en-US), so `"lang": "de"` shows `1.234` and `25 %`; React's `KpiPanel` and `CapacityCurve` use the browser's locale. A tag that `Intl` doesn't accept is a `TypeError` naming `strings.locale` (an error naming the file, for `build`).
+
+## Automated checks
+
+`test/page-a11y.test.ts` builds a page with `openflow3d build`'s page shell and runtime in jsdom and runs [axe-core](https://github.com/dequelabs/axe-core) on it (the WCAG 2.0/2.1 A and AA rules and axe's best practices), failing on any violation. Every part of the page sits in a landmark: the scene in `<main>`, the controls in a `<header>`, the key figures in a named region. jsdom does no layout or painting, so colour contrast is not checked there, and neither are the WebGL pixels; check those in a browser (for example with the axe browser extension). The React kit and FlowView have structural tests of their roles, names and keyboard handling (`test/react-view.test.tsx`, `test/view.test.ts`).

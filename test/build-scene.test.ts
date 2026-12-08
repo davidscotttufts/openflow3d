@@ -94,7 +94,7 @@ describe('scene builder', async () => {
 
   it.skipIf(!built)('the page does not hide the interactive view inside role="img"', () => {
     const { html } = mod.buildScenePage({ scenario: goodsToPersonSpec() });
-    expect(html).toContain('<div id="view"></div>');
+    expect(html).toContain('<main id="view"></main>'); // the scene is the page's main landmark
     expect(html).not.toMatch(/id="view"[^>]*role=/);
   });
 

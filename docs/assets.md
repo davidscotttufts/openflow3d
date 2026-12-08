@@ -97,7 +97,7 @@ operator: {
    npx openflow3d assets optimize rack.glb rack.web.glb --simplify 0.5 --ktx2
    ```
 
-   `--simplify 0.5` keeps about half the triangles; use it to make `lod` versions. `--ktx2` converts textures to KTX2/Basis, which use much less GPU memory.
+   `--simplify 0.5` keeps about half the triangles (a number > 0 and <= 1); use it to make `lod` versions. `--ktx2` converts textures to KTX2/Basis, which use much less GPU memory. `--keep-names` keeps node and material names. Before running gltfpack the command checks that the input is an existing `.glb`/`.gltf` file, that the output ends in `.glb` or `.gltf`, is not the input and goes into a folder that exists. Without gltfpack it says how to install it and prints the exact command it would have run. If gltfpack fails, or writes nothing, the command fails too. The tests check all of this with a stand-in gltfpack; the real one isn't installed in CI.
 4. Load the compressed files with `loadModels`. The meshopt decoder is built in and needs no network. For KTX2 textures pass `ktx2: { transcoderPath, renderer }`, and for Draco geometry (for example from `gltf-transform draco`) pass `dracoDecoderPath`. Both point at decoder files that you host. KTX2 needs the npm package: the no-bundler script (`openflow3d.js`) leaves the KTX2 loader out and says so if you pass `ktx2`.
 
 **Budgets that work well in the browser:** loads under 1,000 triangles and no textures, or one small texture; equipment under 50,000 triangles each; the whole scene under 1–2 million triangles and 100 MB of GPU texture memory.
