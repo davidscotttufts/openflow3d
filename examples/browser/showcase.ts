@@ -12,6 +12,7 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import { fulfilmentCentreSpec } from '../scenarios/fulfilment-centre.js';
 import { makeBuilding } from './building.js';
 import { makeSkuLabels } from './labels.js';
+import { type PalletLayer, makePalletLayer } from './pallets.js';
 import { type Props, makeProps, robotPalletizer } from './props.js';
 
 const q = new URLSearchParams(location.search);
@@ -88,7 +89,6 @@ const modelsReady = loadModels(
   {
     'load:tote': { src: 'assets/eurobox.glb', lod: [{ distance: 14, src: 'assets/tote.glb' }, { distance: 45, src: null }] },
     'load:case': { src: 'assets/case.glb', tint: false, lod: [{ distance: 60, src: null }] },
-    'load:pallet': { src: 'assets/pallet-load.glb', tint: false },
     'vehicle:forklift': 'assets/forklift.glb',
     operator: { src: 'assets/worker.glb', rotateY: 90, animation: { clip: 'Interact' } },
     'aisle.shuttle': 'assets/shuttle.glb',
@@ -102,9 +102,15 @@ const modelsReady = loadModels(
 let props: Props | null = null;
 // Each tote's real SKU, printed on its sides when the camera is close.
 const skuLabels = makeSkuLabels();
+// Pallets with exactly the cases on them (they grow at palletizers and shrink at depalletizers).
+let pallets: PalletLayer | null = null;
 const gltf = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-const propsReady = Promise.all(['pallet-rack', 'pallet-load', 'pallet-jack', 'packing-station', 'worker'].map((f) => gltf.loadAsync(`assets/${f}.glb`)))
-  .then(([rack, palletLoad, palletJack, packingStation, worker]) => {
+const propsReady = Promise.all(['pallet-rack', 'pallet-load', 'pallet-jack', 'packing-station', 'worker', 'case'].map((f) => gltf.loadAsync(`assets/${f}.glb`)))
+  .then(([rack, palletLoad, palletJack, packingStation, worker, carton]) => {
+    // The wooden pallet alone: the pallet-load model without its cartons and wrap.
+    const bare = palletLoad!.scene.clone(true);
+    for (const name of ['cartons', 'wrap']) bare.getObjectByName(name)?.removeFromParent();
+    pallets = makePalletLayer(bare, carton!.scene);
     const z1 = outbound[0]!.position[2];
     props = makeProps(
       { rack: rack!, palletLoad: palletLoad!, palletJack: palletJack!, packingStation: packingStation!, worker: worker! },
@@ -153,6 +159,7 @@ function makeView(startAt: number, cam?: number[]) {
     building.group.removeFromParent();
     props?.group.removeFromParent();
     skuLabels.object.removeFromParent();
+    pallets?.object.removeFromParent();
     prev.dispose();
   }
   timeline = new Timeline((sim) => buildScenario(sim, spec), { seed: spec.seed ?? 3 });
@@ -175,6 +182,10 @@ function makeView(startAt: number, cam?: number[]) {
   view.scene.add(building.group);
   if (props) view.scene.add(props.group);
   view.scene.add(skuLabels.object);
+  if (pallets) {
+    view.scene.add(pallets.object);
+    view.loads.skip = pallets.skip;
+  }
   view.setCamera({ x: camPos[0]!, y: camPos[1]!, z: camPos[2]! }, { x: camPos[3]!, y: camPos[4]!, z: camPos[5]! });
   setNav(pan);
   applyRes();
@@ -403,6 +414,7 @@ function onFrame(v: FlowView) {
   building.update(v.camera);
   props?.update(v.sim.time);
   skuLabels.update(v.sim, v.camera);
+  pallets?.update(v.sim);
   stepTour();
   frames++;
   const now = performance.now();

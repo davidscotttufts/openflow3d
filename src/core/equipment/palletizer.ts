@@ -3,6 +3,33 @@ import { type Frame, type Pose, type Vec3, toWorld } from '../math.js';
 import { BusyTracker } from '../metrics.js';
 import type { Simulation } from '../simulation.js';
 
+/**
+ * What is on a pallet, in `pallet.data.stack`, so views can draw it as it is: `cases`
+ * cases of `size` [length, width, height] metres, `cols` × `rows` to a layer (turned a
+ * quarter turn when `turned`), on a deck `deck` metres high. The palletizer writes it when it
+ * closes a pallet; the depalletizer writes it for a pallet that lacks one and counts `cases`
+ * down as it takes them off.
+ */
+export interface PalletStack {
+  cases: number;
+  size: [number, number, number];
+  cols: number;
+  rows: number;
+  turned: boolean;
+  deck: number;
+}
+
+/** Pallet deck height, in metres. */
+const DECK = 0.15;
+
+/** How cases of a size go on a pallet: more per layer wins, straight or turned. */
+export function palletPattern(palletLength: number, palletWidth: number, c: { length: number; width: number }): { cols: number; rows: number; turned: boolean } {
+  const n = (a: number, b: number) => Math.max(0, Math.floor((b + 1e-6) / a));
+  const straight = n(c.length, palletLength) * n(c.width, palletWidth);
+  const turned = n(c.width, palletLength) * n(c.length, palletWidth) > straight;
+  return { cols: Math.max(1, turned ? n(c.width, palletLength) : n(c.length, palletLength)), rows: Math.max(1, turned ? n(c.length, palletWidth) : n(c.width, palletWidth)), turned };
+}
+
 export interface PalletizerOptions {
   id: string;
   position: Vec3;
@@ -97,6 +124,13 @@ export class Palletizer implements FlowNode, BusySource {
     const top = cases.reduce((h, c) => Math.max(h, c.height), 0) * layers;
     const init: LoadInit = { kind: 'pallet', length: 1.2, width: 0.8, height: 0.15 + top, dest: cases[0]?.dest ?? null, ...this.opts.pallet };
     init.data = { ...(this.opts.pallet?.data ?? {}), cases: cases.map((c) => c.id) };
+    if (first) {
+      const p = this.pattern(first);
+      const stack: PalletStack = { cases: cases.length, size: [first.length, first.width, first.height], cols: p.cols, rows: p.rows, turned: p.turned, deck: DECK };
+      // A layer that holds fewer than the grid (perLayer) still spreads over it.
+      if (p.count < p.cols * p.rows) stack.rows = Math.ceil(p.count / p.cols);
+      init.data.stack = stack;
+    }
     for (const c of cases) {
       c.log(sim.time, this.id, 'palletized');
       sim.removeLoad(c);
@@ -140,11 +174,7 @@ export class Palletizer implements FlowNode, BusySource {
   pattern(c: { length: number; width: number }): { cols: number; rows: number; turned: boolean; count: number } {
     const PL = this.opts.pallet?.length ?? 1.2;
     const PW = this.opts.pallet?.width ?? 0.8;
-    const n = (a: number, b: number) => Math.max(0, Math.floor((b + 1e-6) / a));
-    const straight = n(c.length, PL) * n(c.width, PW);
-    const turned = n(c.width, PL) * n(c.length, PW) > straight;
-    const cols = Math.max(1, turned ? n(c.width, PL) : n(c.length, PL));
-    const rows = Math.max(1, turned ? n(c.length, PW) : n(c.width, PW));
+    const { cols, rows, turned } = palletPattern(PL, PW, c);
     return { cols, rows, turned, count: Math.max(1, Math.min(this.perLayer, cols * rows)) };
   }
 
@@ -160,7 +190,7 @@ export class Palletizer implements FlowNode, BusySource {
     const PW = this.opts.pallet?.width ?? 0.8;
     const lx = ((k % p.cols) - (p.cols - 1) / 2) * (PL / p.cols);
     const lz = ((Math.floor(k / p.cols) % p.rows) - (p.rows - 1) / 2) * (PW / p.rows);
-    return toWorld(this.frame, lx, 0.15 + layer * first.height, lz, out, p.turned ? Math.PI / 2 : 0);
+    return toWorld(this.frame, lx, DECK + layer * first.height, lz, out, p.turned ? Math.PI / 2 : 0);
   }
 }
 
@@ -240,6 +270,12 @@ export class Depalletizer implements FlowNode, BusySource {
     this.pallet = load;
     const listed = load.data.cases;
     this.left = Array.isArray(listed) ? listed.length : (this.opts.cases ?? 12);
+    if (!load.data.stack) {
+      const c = { length: this.opts.case?.length ?? 0.4, width: this.opts.case?.width ?? 0.3, height: this.opts.case?.height ?? 0.25 };
+      const p = palletPattern(load.length, load.width, c);
+      // A copy: a dock's pallets may share one data object.
+      load.data = { ...load.data, stack: { cases: this.left, size: [c.length, c.width, c.height], cols: p.cols, rows: p.rows, turned: p.turned, deck: DECK } satisfies PalletStack };
+    }
     this.readyAt = sim.time + (this.opts.cycleTime ?? 5);
     this.busy.set(sim.time, true);
   }
@@ -266,6 +302,8 @@ export class Depalletizer implements FlowNode, BusySource {
     if (out) out.accept(c);
     else sim.removeLoad(c);
     this.left--;
+    const stack = p.data.stack as PalletStack | undefined;
+    if (stack) stack.cases = this.left;
     this.readyAt = sim.time + (this.opts.cycleTime ?? 5);
     if (this.left <= 0) {
       this.pallet = null;

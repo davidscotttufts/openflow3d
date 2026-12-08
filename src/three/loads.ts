@@ -61,6 +61,8 @@ export class LoadLayer {
   private readonly batches = new Map<PreparedModel | null, Batch>();
   /** Optional colour rule; return a colour, or undefined for the default. */
   colorOf: ((load: Load) => number | undefined) | undefined;
+  /** Loads to leave out, because something else draws them (e.g. pallets drawn with their stacks). */
+  skip: ((load: Load) => boolean) | undefined;
   selectedId: number | null = null;
   hoveredId: number | null = null;
   /** Number of loads drawn in the last sync. */
@@ -147,6 +149,7 @@ export class LoadLayer {
     let restart = false;
     sim.forEachLoad((load, pose) => {
       if (restart) return;
+      if (this.skip?.(load)) return;
       let model: PreparedModel | null = models?.forLoad(load.kind) ?? null;
       if (model && model.far.length && camera) {
         const dx = pose.x - _cam.x;

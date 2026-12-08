@@ -166,6 +166,32 @@ describe('pallets and trucks', () => {
   });
 });
 
+describe('pallet stacks', () => {
+  it('a pallet lists what is on it; the depalletizer counts it down', () => {
+    const sim = new Simulation({ seed: 3 });
+    const pal = new Palletizer(sim, { id: 'pal', position: vec3(20, 0, 0), perLayer: 6, layers: 2, cycleTime: 1 });
+    const depal = new Depalletizer(sim, { id: 'depal', position: vec3(0, 0, 0), cycleTime: 2 });
+    const shared = { cases: Array(12).fill(0) };
+    const a = sim.createLoad({ kind: 'pallet', length: 1.2, width: 0.8, height: 1.2, data: shared });
+    depal.accept(a);
+    expect(a.data.stack).toMatchObject({ cases: 12, size: [0.4, 0.3, 0.25], cols: 4, rows: 2, turned: true }); // turned: 8 to a layer, not 6
+    expect(shared).not.toHaveProperty('stack'); // the dock's shared data is left alone
+    sim.run(2 * 5 + 1);
+    expect((a.data.stack as { cases: number }).cases).toBe(depal.remaining);
+    expect((a.data.stack as { cases: number }).cases).toBeLessThan(12);
+    // A finished pallet from the palletizer: 12 cases, 6 to a layer.
+    let made: Load | null = null;
+    pal.output = { id: 'out', canAccept: () => true, accept: (l: Load) => (made = l), outlets: () => [], poseOf: (_l: Load, o: unknown) => o } as unknown as FlowNode;
+    for (let i = 0; i < 12; i++) {
+      const c = sim.createLoad({ kind: 'case', length: 0.4, width: 0.3, height: 0.25 });
+      pal.accept(c);
+      sim.run(1.5);
+    }
+    sim.run(5);
+    expect((made as Load | null)?.data.stack).toMatchObject({ cases: 12, size: [0.4, 0.3, 0.25], cols: 4, rows: 2, turned: true });
+  });
+});
+
 describe('determinism with the new equipment', () => {
   it('two runs with one seed give identical counters', () => {
     const run = () => {

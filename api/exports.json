@@ -161,6 +161,8 @@
     "Palletizer": "class",
     "PalletizerOptions": "interface",
     "PalletizerSpec": "interface",
+    "palletPattern": "function",
+    "PalletStack": "interface",
     "parseDxf": "function",
     "Path": "class",
     "PathBuilder": "class",

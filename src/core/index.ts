@@ -39,7 +39,7 @@ export {
   type FleetPickupView,
   type FleetAssignObservation,
 } from './equipment/fleet.js';
-export { Palletizer, Depalletizer, type PalletizerOptions, type DepalletizerOptions } from './equipment/palletizer.js';
+export { Palletizer, Depalletizer, palletPattern, type PalletStack, type PalletizerOptions, type DepalletizerOptions } from './equipment/palletizer.js';
 export { DOCK_HEIGHT, TruckDock, type TruckDockOptions } from './equipment/dock.js';
 export { VerticalLift, LiftInlet, type VerticalLiftOptions } from './equipment/lift.js';
 export { Crew, type CrewOptions, type CrewTask, type CrewMember, type CrewPolicy, type WaitingTask } from './equipment/crew.js';
