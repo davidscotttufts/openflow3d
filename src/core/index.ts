@@ -17,8 +17,11 @@ export {
   type HandlerSpec,
   type AisleSpot,
   type SlotAddress,
+  type StoragePolicy,
+  type StoreOption,
+  type RetrieveOption,
 } from './equipment/storage.js';
-export { LoopSorter, SorterInduct, type LoopSorterOptions, type InductOptions, type ChuteOptions } from './equipment/sorter.js';
+export { LoopSorter, SorterInduct, type LoopSorterOptions, type InductOptions, type ChuteOptions, type SorterPolicy } from './equipment/sorter.js';
 export { Workstation, WorkstationPort, type WorkstationOptions } from './equipment/workstation.js';
 export {
   Fleet,
@@ -30,11 +33,14 @@ export {
   type Vehicle,
   type VehicleKind,
   type VehicleState,
+  type FleetPolicy,
+  type FleetPickupView,
+  type FleetAssignObservation,
 } from './equipment/fleet.js';
 export { Palletizer, Depalletizer, type PalletizerOptions, type DepalletizerOptions } from './equipment/palletizer.js';
 export { TruckDock, type TruckDockOptions } from './equipment/dock.js';
 export { VerticalLift, LiftInlet, type VerticalLiftOptions } from './equipment/lift.js';
-export { Crew, type CrewOptions, type CrewTask, type CrewMember } from './equipment/crew.js';
+export { Crew, type CrewOptions, type CrewTask, type CrewMember, type CrewPolicy, type WaitingTask } from './equipment/crew.js';
 export { Buffer, type BufferOptions } from './equipment/buffer.js';
 
 export { type Dist, sample, mean as distMean, checkDist } from './dist.js';
@@ -49,6 +55,7 @@ export {
   type OrderLine,
   type OrderStreamOptions,
   type PickReleaseOptions,
+  type ReleasePolicy,
 } from './demand.js';
 export { Failures, failures, type FailureTarget, type FailureEvent, type RandomFailureOptions } from './failures.js';
 export { Monitor, monitor, type HeatKind, type MonitorOptions } from './monitor.js';
@@ -62,3 +69,6 @@ export const VERSION = '1.0.0-rc.5';
 export { LiveFleet, type LiveFleetOptions, type LiveVehicle, type VehicleReport } from './live.js';
 export { vda5050Report, vda5050Topic, type Vda5050State, type Vda5050Options } from './vda5050.js';
 export { connectWebSocket, connectMqtt, mqttConnect, mqttSubscribe, type LiveConnection, type ConnectOptions, type MqttOptions } from './connect.js';
+
+export { decisionContext, registerPolicy, makePolicy, policyNames, hasPolicy, type DecisionContext, type PolicyKind, type PolicyRef } from './policy.js';
+export { fleetNearestIdle, fleetNearestLoad, fleetRandom, crewNearest, crewNearestTask, crewFifo, releaseLeastAssigned, releaseRoundRobin, storageLeastBusy, storageNearFront, sorterNearest, sorterRandom } from './policies.js';

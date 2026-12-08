@@ -12,6 +12,10 @@ const dist = {
     { type: 'object', required: ['choice'], properties: { choice: { type: 'array', items: { type: 'array', items: { type: 'number' }, minItems: 2, maxItems: 2 } } }, additionalProperties: false },
   ],
 };
+const policy = {
+  description: 'A named decision rule (e.g. "fleet.nearestLoad"), or { name, params }. Default: the built-in rule. See docs/policies.md.',
+  oneOf: [{ type: 'string' }, { type: 'object', required: ['name'], additionalProperties: false, properties: { name: { type: 'string' }, params: { type: 'object' } } }],
+};
 const point = { type: 'array', items: { type: 'number' }, minItems: 3, maxItems: 3, description: '[x, y, z] in metres, y up' };
 const rate = {
   description: 'Per hour: a number, or a daily profile of [hour, per hour] points.',
@@ -113,6 +117,7 @@ export const scenarioJsonSchema = {
               speed: { type: 'number', exclusiveMinimum: 0, description: 'Walking speed in m/s. Default 1.2.' },
               route: { enum: ['manhattan', 'straight'] },
               returnHome: { type: 'boolean' },
+              policy,
             },
           },
           {
@@ -137,6 +142,7 @@ export const scenarioJsonSchema = {
               lift: handler,
               output: { type: 'string' },
               fill: { type: 'object', additionalProperties: false, properties: { count: { type: 'integer', minimum: 0 }, share: { type: 'number', minimum: 0, maximum: 1 }, skus: { type: 'integer', minimum: 1 }, load } },
+              policy,
             },
           },
           {
@@ -162,6 +168,7 @@ export const scenarioJsonSchema = {
               maxLaps: { type: 'integer', minimum: 1 },
               inducts: { type: 'array', minItems: 1, items: { type: 'object', required: ['id', 'at'], additionalProperties: false, properties: { id: { type: 'string' }, at: { type: 'number', minimum: 0 }, capacity: { type: 'integer', minimum: 1 }, place: { type: 'array', items: { type: 'number' }, minItems: 2, maxItems: 2 } } } },
               chutes: { type: 'array', minItems: 1, items: { type: 'object', required: ['at', 'to'], additionalProperties: false, properties: { at: { type: 'number', minimum: 0 }, to: { type: 'string' }, reject: { type: 'boolean' } } } },
+              policy,
             },
           },
           {
@@ -204,6 +211,7 @@ export const scenarioJsonSchema = {
               pickups: { type: 'array', minItems: 1, items: { type: 'object', required: ['id', 'at'], additionalProperties: false, properties: { id: { type: 'string' }, at: { type: 'string' }, capacity: { type: 'integer', minimum: 1 }, place: { type: 'array', items: { type: 'number' }, minItems: 2, maxItems: 2 }, queueHeading: { type: 'number' } } } },
               dropoffs: { type: 'array', minItems: 1, items: { type: 'object', required: ['id', 'at', 'output'], additionalProperties: false, properties: { id: { type: 'string' }, at: { type: 'string' }, output: { type: 'string' }, place: { type: 'array', items: { type: 'number' }, minItems: 2, maxItems: 2 } } } },
               carry: { type: 'object', additionalProperties: false, properties: { ahead: { type: 'number' }, height: { type: 'number' } } },
+              policy,
             },
           },
           {
@@ -260,7 +268,7 @@ export const scenarioJsonSchema = {
             type: 'object',
             required: ['from', 'to'],
             additionalProperties: false,
-            properties: { from: { type: 'array', items: { type: 'string' }, minItems: 1 }, to: { type: 'array', items: { type: 'string' }, minItems: 1 }, wip: { type: 'integer', minimum: 1 }, returnTo: { enum: ['any', 'origin'] } },
+            properties: { from: { type: 'array', items: { type: 'string' }, minItems: 1 }, to: { type: 'array', items: { type: 'string' }, minItems: 1 }, wip: { type: 'integer', minimum: 1 }, returnTo: { enum: ['any', 'origin'] }, policy },
           },
         },
       },

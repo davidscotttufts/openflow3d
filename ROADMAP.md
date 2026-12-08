@@ -192,11 +192,12 @@ Every item here is opt-in and additive: new entry points (`openflow3d/ai`, `open
 - [ ] Shifting-bottleneck (active-period) metric
 
 ### Phase 1: every decision point pluggable
-- [ ] `Policy` types, decision-point kinds and a registry of today's heuristics as named defaults
-- [ ] Fleet hooks: which vehicle takes a task, drop-off, parking, yielding, priority
-- [ ] Crew hooks: which person takes a task, which task next
-- [ ] Order release, storage slot and lift/shuttle sequencing, sorter chute hooks
-- [ ] Optional `policy: {name, params}` in scenario files, with schema and validation
+- [x] `Policy` types, decision-point kinds and a registry of today's heuristics as named defaults
+- [x] Fleet hooks: which vehicle takes a task, drop-off, parking, yielding, priority
+- [x] Crew hooks: which person takes a task, which task next
+- [x] Order release, storage slot and retrieval, sorter chute hooks
+- [ ] Lift and shuttle sequencing hooks inside a storage aisle
+- [x] Optional `policy: {name, params}` in scenario files, with schema and validation
 
 ### Phase 2: people, forklifts and AMRs as agents
 - [ ] `Agent` layer: id, kind, seeded attributes and an own policy per person or vehicle; proposals granted by a deterministic arbiter (default rules reproduce pool mode bit for bit)

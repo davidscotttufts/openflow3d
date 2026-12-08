@@ -1,3 +1,4 @@
+import type { PolicyRef } from '../core/policy.js';
 import type { Dist } from '../core/dist.js';
 
 /** A point [x, y, z] in metres (y is up). */
@@ -78,6 +79,8 @@ export interface CrewSpec {
   route?: 'manhattan' | 'straight';
   /** Go home when idle. Default false. */
   returnHome?: boolean;
+  /** A named decision rule (docs/policies.md), e.g. "crew.nearestTask". Default: the built-in rule. */
+  policy?: string | PolicyRef;
 }
 
 export interface HandlerSpec {
@@ -106,6 +109,8 @@ export interface AisleSpec {
   output?: string;
   /** Initial stock: `count` loads or a `share` of the slots, spread over `skus` SKUs. */
   fill?: { count?: number; share?: number; skus?: number; load?: LoadSpec };
+  /** A named decision rule (docs/policies.md), e.g. "crew.nearestTask". Default: the built-in rule. */
+  policy?: string | PolicyRef;
 }
 
 export interface SourceSpec {
@@ -141,6 +146,8 @@ export interface SorterSpec {
   inducts: { id: string; at: number; capacity?: number; place?: [number, number] }[];
   /** Discharge chutes: distance along the loop and the node they lead to. */
   chutes: { at: number; to: string; reject?: boolean }[];
+  /** A named decision rule (docs/policies.md), e.g. "crew.nearestTask". Default: the built-in rule. */
+  policy?: string | PolicyRef;
 }
 /** A goods-to-person workstation. Tracks lead into "<id>.source" and "<id>.order". */
 export interface WorkstationSpec {
@@ -178,6 +185,8 @@ export interface FleetSpec {
   carry?: { ahead?: number; height?: number };
   pickups: { id: string; at: string; capacity?: number; place?: [number, number]; queueHeading?: number }[];
   dropoffs: { id: string; at: string; output: string; place?: [number, number] }[];
+  /** A named decision rule (docs/policies.md), e.g. "crew.nearestTask". Default: the built-in rule. */
+  policy?: string | PolicyRef;
 }
 export interface PalletizerSpec {
   type: 'palletizer';
@@ -243,7 +252,7 @@ export interface OrdersSpec {
   lines?: Dist;
   skus: { count: number; zipf?: number };
   /** Goods-to-person release: from these aisles to these stations. `returnTo: 'origin'` sends picked totes back to their own aisle. */
-  release: { from: string[]; to: string[]; wip?: number; returnTo?: 'any' | 'origin' };
+  release: { from: string[]; to: string[]; wip?: number; returnTo?: 'any' | 'origin'; policy?: string | PolicyRef };
 }
 
 export type DemandSpec = OrdersSpec;

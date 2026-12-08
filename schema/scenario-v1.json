@@ -427,6 +427,29 @@
               },
               "returnHome": {
                 "type": "boolean"
+              },
+              "policy": {
+                "description": "A named decision rule (e.g. \"fleet.nearestLoad\"), or { name, params }. Default: the built-in rule. See docs/policies.md.",
+                "oneOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "name"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "name": {
+                        "type": "string"
+                      },
+                      "params": {
+                        "type": "object"
+                      }
+                    }
+                  }
+                ]
               }
             }
           },
@@ -595,6 +618,29 @@
                     }
                   }
                 }
+              },
+              "policy": {
+                "description": "A named decision rule (e.g. \"fleet.nearestLoad\"), or { name, params }. Default: the built-in rule. See docs/policies.md.",
+                "oneOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "name"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "name": {
+                        "type": "string"
+                      },
+                      "params": {
+                        "type": "object"
+                      }
+                    }
+                  }
+                ]
               }
             }
           },
@@ -1033,6 +1079,29 @@
                     }
                   }
                 }
+              },
+              "policy": {
+                "description": "A named decision rule (e.g. \"fleet.nearestLoad\"), or { name, params }. Default: the built-in rule. See docs/policies.md.",
+                "oneOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "name"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "name": {
+                        "type": "string"
+                      },
+                      "params": {
+                        "type": "object"
+                      }
+                    }
+                  }
+                ]
               }
             }
           },
@@ -1384,6 +1453,29 @@
                     "type": "number"
                   }
                 }
+              },
+              "policy": {
+                "description": "A named decision rule (e.g. \"fleet.nearestLoad\"), or { name, params }. Default: the built-in rule. See docs/policies.md.",
+                "oneOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "name"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "name": {
+                        "type": "string"
+                      },
+                      "params": {
+                        "type": "object"
+                      }
+                    }
+                  }
+                ]
               }
             }
           },
@@ -2044,6 +2136,29 @@
                 "enum": [
                   "any",
                   "origin"
+                ]
+              },
+              "policy": {
+                "description": "A named decision rule (e.g. \"fleet.nearestLoad\"), or { name, params }. Default: the built-in rule. See docs/policies.md.",
+                "oneOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "name"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "name": {
+                        "type": "string"
+                      },
+                      "params": {
+                        "type": "object"
+                      }
+                    }
+                  }
                 ]
               }
             }

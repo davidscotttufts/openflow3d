@@ -1,3 +1,4 @@
+import { type DecisionContext, decisionContext } from '../policy.js';
 import type { BusySource, FailableParts, FlowNode, Load, LoadSize } from '../load.js';
 import { type Pose, type Vec3, setPose } from '../math.js';
 import { BusyTracker } from '../metrics.js';
@@ -29,6 +30,8 @@ export interface FleetOptions {
    * forklift (on the forks), 0 and 0.38 otherwise (on the deck).
    */
   carry?: { ahead?: number; height?: number };
+  /** Decisions to replace (docs/policies.md). Parts left out, or answered with undefined, keep the built-in rules. */
+  policy?: FleetPolicy;
 }
 
 export interface PickupOptions {
@@ -66,6 +69,46 @@ export interface DropoffOptions {
 }
 
 export type VehicleState = 'idle' | 'toPickup' | 'loading' | 'toDropoff' | 'unloading' | 'parking';
+
+/** A pickup as a fleet policy sees it. */
+export interface FleetPickupView {
+  id: string;
+  /** Its waypoint name. */
+  waypoint: string;
+  /** Loads waiting there. */
+  waiting: number;
+  /** Waiting loads not yet promised to a vehicle. */
+  unclaimed: number;
+  /** The next unclaimed load, or null. */
+  next: Load | null;
+}
+
+/** What the fleet's `assign` decision sees: pickups with unclaimed loads and the vehicles free to take them. */
+export interface FleetAssignObservation {
+  fleet: Fleet;
+  pickups: FleetPickupView[];
+  /** Idle or parking, empty, working vehicles. */
+  vehicles: readonly Vehicle[];
+}
+
+/**
+ * Decisions a fleet makes that a policy can take over. Each is optional; return
+ * undefined from any of them to use the built-in rule for that one decision.
+ */
+export interface FleetPolicy {
+  /**
+   * Which free vehicle goes to which pickup. Called repeatedly while loads
+   * wait and vehicles are free; return null to leave the rest waiting for now.
+   * Built-in: the oldest waiting load, by the nearest free vehicle.
+   */
+  assign?(obs: FleetAssignObservation, ctx: DecisionContext): { pickup: string; vehicle: number } | null | undefined;
+  /** Where a vehicle that has just picked up a load sets it down (a drop-off id). Built-in: the drop-off nearest the load's destination. */
+  dropoff?(obs: { fleet: Fleet; vehicle: Vehicle; load: Load; dropoffs: string[] }, ctx: DecisionContext): string | undefined;
+  /** Where a vehicle with nothing to do waits (a waypoint name), or null to stay put. Built-in: the nearest free home. */
+  park?(obs: { fleet: Fleet; vehicle: Vehicle; homes: string[] }, ctx: DecisionContext): string | null | undefined;
+  /** In a standoff, true if `a` has right of way over `b`. Built-in: a loaded vehicle first, then the lower index. */
+  outranks?(obs: { fleet: Fleet; a: Vehicle; b: Vehicle }, ctx: DecisionContext): boolean | undefined;
+}
 
 export interface Vehicle {
   readonly index: number;
@@ -135,6 +178,9 @@ export class Fleet implements FlowNode, BusySource, FailableParts {
   /** Waypoints of pickups and drop-offs: idle vehicles don't stay on them. */
   private readonly service = new Set<number>();
   private readonly tree = new Map<number, { dist: Float64Array; prev: Int32Array }>();
+  /** The policy in use, if any (`FleetOptions.policy`). */
+  readonly policy: FleetPolicy | null;
+  private readonly ctx: Record<string, DecisionContext> = {};
 
   constructor(
     readonly sim: Simulation,
@@ -145,6 +191,7 @@ export class Fleet implements FlowNode, BusySource, FailableParts {
     this.speed = opts.speed ?? 1.5;
     this.handlingTime = opts.handlingTime ?? 4;
     this.patience = opts.patience ?? 8;
+    this.policy = opts.policy ?? null;
     const fork = this.kind === 'forklift';
     this.carry = { ahead: opts.carry?.ahead ?? (fork ? 1.1 : 0), height: opts.carry?.height ?? (fork ? 0.15 : 0.38) };
     this.waypointIds = Object.keys(opts.waypoints);
@@ -308,6 +355,14 @@ export class Fleet implements FlowNode, BusySource, FailableParts {
     return out.reverse();
   }
 
+  /** Distance a vehicle would drive to reach a waypoint (by name), from where its route continues. */
+  distanceTo(vehicle: number, waypoint: string): number {
+    const v = this.vehicleList[vehicle];
+    const w = this.waypointIds.indexOf(waypoint);
+    if (!v || w < 0) return Infinity;
+    return this.distance(v.moving ? v.segTo : v.node, w);
+  }
+
   /** Length of the shortest path between two waypoints. */
   distance(a: number, b: number): number {
     return this.treeFrom(a).dist[b]!;
@@ -327,6 +382,9 @@ export class Fleet implements FlowNode, BusySource, FailableParts {
 
   /** Give waiting loads to idle vehicles, oldest load first, each to the nearest idle vehicle. */
   private assign(): void {
+    if (this.policy?.assign) {
+      if (this.assignByPolicy()) return;
+    }
     for (;;) {
       let pick: FleetPickup | null = null;
       for (const p of this.pickupList) {
@@ -351,7 +409,59 @@ export class Fleet implements FlowNode, BusySource, FailableParts {
     }
   }
 
+  private context(point: string): DecisionContext {
+    let c = this.ctx[point];
+    if (!c) c = this.ctx[point] = decisionContext(this.sim, this.id, point);
+    return c;
+  }
+
+  /** Assignments by the policy. True if it decided (even to assign nothing); false to fall back to the built-in rule. */
+  private assignByPolicy(): boolean {
+    const policy = this.policy!;
+    for (;;) {
+      const pickups: FleetPickupView[] = [];
+      for (const p of this.pickupList) {
+        const unclaimed = p.waiting.length - p.claimed;
+        if (unclaimed > 0) pickups.push({ id: p.id, waypoint: this.waypointIds[p.waypoint]!, waiting: p.waiting.length, unclaimed, next: p.waiting[p.claimed] ?? null });
+      }
+      if (!pickups.length) return true;
+      const free = this.vehicleList.filter((v) => !v.down && !v.load && (v.state === 'idle' || v.state === 'parking'));
+      if (!free.length) return true;
+      const choice = policy.assign!({ fleet: this, pickups, vehicles: free }, this.context('assign'));
+      if (choice === undefined) return false;
+      if (choice === null) return true;
+      const pick = this.pickupList.find((p) => p.id === choice.pickup);
+      const v = free.find((x) => x.index === choice.vehicle);
+      if (!pick || !v || pick.waiting.length - pick.claimed <= 0) throw new Error(`${this.id}: policy assigned vehicle ${choice.vehicle} to "${choice.pickup}", which isn't a free vehicle and a pickup with an unclaimed load`);
+      if (!this.go(v, pick.waypoint, 'toPickup')) return true;
+      v.pickup = pick;
+      v.busy.set(this.sim.time, true);
+      pick.claimed++;
+    }
+  }
+
   private park(v: VehicleInternal): void {
+    if (this.policy?.park) {
+      const here = v.moving ? v.segTo : v.node;
+      const taken = new Set(this.vehicleList.filter((o) => o !== v && o.state === 'parking').map((o) => o.route.at(-1)));
+      const homes = this.homes.filter((h) => !this.service.has(h) && !taken.has(h) && (this.owner[h] === -1 || this.owner[h] === v.index)).map((h) => this.waypointIds[h]!);
+      const to = this.policy.park({ fleet: this, vehicle: v, homes }, this.context('park'));
+      if (to !== undefined) {
+        v.busy.set(this.sim.time, false);
+        const w = to === null ? -1 : this.waypointIds.indexOf(to);
+        if (to !== null && w < 0) throw new Error(`${this.id}: policy parked at unknown waypoint "${to}"`);
+        if (w < 0 || w === here) {
+          v.state = 'idle';
+          v.route = [];
+          return;
+        }
+        if (!this.go(v, w, 'parking')) {
+          v.state = 'idle';
+          v.route = [];
+        }
+        return;
+      }
+    }
     v.busy.set(this.sim.time, false);
     const here = v.moving ? v.segTo : v.node;
     const taken = new Set(this.vehicleList.filter((o) => o !== v && o.state === 'parking').map((o) => o.route.at(-1)));
@@ -462,6 +572,10 @@ export class Fleet implements FlowNode, BusySource, FailableParts {
 
   /** Priority in standoffs: carrying a load first, then the lower index. */
   private outranks(a: VehicleInternal, b: VehicleInternal): boolean {
+    if (this.policy?.outranks) {
+      const r = this.policy.outranks({ fleet: this, a, b }, this.context('outranks'));
+      if (r !== undefined) return r;
+    }
     if ((a.load === null) !== (b.load === null)) return a.load !== null;
     return a.index < b.index;
   }
@@ -618,7 +732,12 @@ export class Fleet implements FlowNode, BusySource, FailableParts {
         v.load = load;
         load.holder = this;
         load.log(sim.time, this.id, 'picked-up');
-        const node = sim.closestTo(this.dropoffList, load.dest) ?? this.dropoffList[0];
+        let node: FlowNode | undefined;
+        const chosen = this.policy?.dropoff?.({ fleet: this, vehicle: v, load, dropoffs: this.dropoffList.map((d) => d.id) }, this.context('dropoff'));
+        if (chosen !== undefined) {
+          node = this.dropoffList.find((d) => d.id === chosen);
+          if (!node) throw new Error(`${this.id}: policy chose unknown drop-off "${chosen}"`);
+        } else node = sim.closestTo(this.dropoffList, load.dest) ?? this.dropoffList[0];
         if (!node) throw new Error(`${this.id}: no drop-off`);
         v.dropoff = node as FleetDropoff;
         if (!this.go(v, v.dropoff.waypoint, 'toDropoff')) throw new Error(`${this.id}: no lane leads to drop-off "${node.id}"`);
