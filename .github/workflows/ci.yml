@@ -31,7 +31,7 @@ jobs:
       - name: Offline scene page builds within budget
         run: node bin/openflow3d.mjs build examples/scenarios/goods-to-person.json -o scene.html --models examples/assets/models.json
       - name: Scene builder tests (need the built runtime)
-        run: npx vitest run test/embed.test.ts
+        run: npx vitest run test/embed.test.ts test/mcp.test.ts
       - run: npm run demo
       - run: npm run docs
       - run: npm run check:react18

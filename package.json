@@ -115,6 +115,7 @@
     }
   },
   "bin": {
-    "openflow3d": "./bin/openflow3d.mjs"
+    "openflow3d": "./bin/openflow3d.mjs",
+    "openflow3d-mcp": "./bin/openflow3d-mcp.mjs"
   }
 }

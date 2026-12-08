@@ -17,6 +17,7 @@ const pages = [
   ['README.md', 'index.html', 'Overview'],
   ['docs/equipment.md', 'equipment.html', 'Equipment'],
   ['docs/capacity.md', 'capacity.html', 'Capacity sweeps'],
+  ['docs/ai.md', 'ai.html', 'AI assistants (MCP)'],
   ['docs/assets.md', 'assets.html', '3D models'],
   ['docs/embedding.md', 'embedding.html', 'Embedding and video'],
   ['docs/performance.md', 'performance.html', 'Performance'],

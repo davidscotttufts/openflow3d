@@ -173,6 +173,8 @@ The building blocks are also usable from code:
 
 **Capacity sweeps:** `capacitySweep` runs a scenario at a range of offered loads and seeds, finds the knee and names the bottleneck; `CapacityCurve` (in `openflow3d/react`) draws it. See [Capacity sweeps](docs/capacity.md).
 
+**AI assistants:** `openflow3d-mcp` is an MCP server, so Claude, Copilot and others can validate, run, compare and size scenarios: `claude mcp add openflow3d -- npx -y -p openflow3d@next openflow3d-mcp`. See [AI assistants](docs/ai.md).
+
 ## Equipment
 
 Besides conveyors, stations and storage aisles, scenarios can use:

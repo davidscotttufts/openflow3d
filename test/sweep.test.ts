@@ -36,3 +36,20 @@ describe('capacitySweep', () => {
     expect(a.binding).not.toBeNull();
   }, 60_000);
 });
+
+describe('utilisationReport', () => {
+  it('ranks parts by busy share, from a mark', async () => {
+    const { Simulation, buildScenario, markBusy, utilisationReport } = await import('../src/core/index.js');
+    const spec = goodsToPersonSpec({ stations: 2, ordersPerHour: 3000 });
+    const sim = new Simulation({ seed: 1 });
+    buildScenario(sim, spec);
+    sim.run(600);
+    const mark = markBusy(sim);
+    sim.run(600);
+    const r = utilisationReport(sim, mark);
+    expect(r.length).toBeGreaterThan(4);
+    for (let i = 1; i < r.length; i++) expect(r[i - 1]!.busy).toBeGreaterThanOrEqual(r[i]!.busy);
+    expect(r.map((x) => x.id)).toContain('aisle/lift/0');
+    expect(r[0]!.busy).toBeGreaterThan(0.5); // overloaded: something is busy most of the time
+  });
+});

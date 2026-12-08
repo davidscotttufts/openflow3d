@@ -4,6 +4,8 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
 
 ## Unreleased
 
+- **MCP server:** `openflow3d-mcp` (stdio) gives AI assistants `scenario_schema`, `validate_scenario`, `run_scenario`, `compare_scenarios` and `capacity_sweep`. See docs/ai.md.
+- **Utilisation report:** `utilisationReport(sim, from?)` ranks every busy-reporting part (stations, shuttles, lifts, workstations, vehicles, sorters…) by busy share since a `markBusy(sim)` mark; `busyTotals(sim)` gives the raw seconds.
 - **Capacity sweeps:** `capacitySweep({ loads, seeds, run })` runs a model at a range of offered loads and seeds (in parallel when `run` uses a `ScenarioPool`), and returns each point's throughput spread, utilisation and busiest resource, the knee, the capacity and the binding resource. `CapacityCurve` in `openflow3d/react` draws it, with a data table. See docs/capacity.md.
 - **Camera:** `FlowView.setCamera(position, target)` places the 3D camera; `frameAll()` now fits the layout to the view's aspect instead of a bounding sphere. The capture example takes `--cam x,y,z,tx,ty,tz`.
 
