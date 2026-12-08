@@ -4,7 +4,7 @@ import type { BusySource, FailableParts, FlowNode, Load, LoadSize } from '../loa
 import { type Pose, type Vec3, setPose } from '../math.js';
 import { BusyTracker } from '../metrics.js';
 import type { Simulation } from '../simulation.js';
-import { assertId, assertInteger, assertNode, assertNonNegative, assertOneOf, assertPoint, assertPositive } from './check.js';
+import { assertId, assertInteger, assertNode, assertNonNegative, assertOneOf, assertPoint, assertPositive, warnUnknownKeys } from './check.js';
 
 export type VehicleKind = 'amr' | 'agv' | 'forklift';
 
@@ -257,6 +257,8 @@ export class Fleet implements FlowNode, BusySource, FailableParts {
     opts: FleetOptions,
   ) {
     this.id = assertId('Fleet', opts);
+    warnUnknownKeys((m) => sim.warn(m), `Fleet "${opts.id}"`, opts, ['id', 'waypoints', 'lanes', 'vehicles', 'homes', 'speed', 'handlingTime', 'kind', 'patience', 'carry', 'policy', 'traffic', 'deadlockAfter', 'untangleAfter']);
+    warnUnknownKeys((m) => sim.warn(m), `Fleet "${opts.id}" carry`, opts.carry, ['ahead', 'height']);
     if (!(Number.isInteger(opts.vehicles) && opts.vehicles >= 0)) throw new Error(`"${opts.id}": vehicles must be a whole number, 0 or more (got ${opts.vehicles})`);
     assertPositive(opts.id, 'speed', opts.speed);
     assertNonNegative(opts.id, 'handlingTime', opts.handlingTime);
@@ -385,6 +387,7 @@ export class Fleet implements FlowNode, BusySource, FailableParts {
 
   addPickup(opts: PickupOptions): FlowNode {
     assertId(`"${this.id}" pickup`, opts);
+    warnUnknownKeys((m) => this.sim.warn(m), `Fleet "${this.id}" pickup "${opts.id}"`, opts, ['id', 'at', 'capacity', 'place', 'queueHeading']);
     assertInteger(opts.id, 'capacity', opts.capacity);
     checkPlace(opts.id, opts.place);
     if (opts.queueHeading !== undefined && !Number.isFinite(opts.queueHeading)) throw new Error(`"${opts.id}": queueHeading must be a finite number of degrees (got ${opts.queueHeading})`);
@@ -398,6 +401,7 @@ export class Fleet implements FlowNode, BusySource, FailableParts {
   /** Add a drop-off point. Returns its node (it only passes loads on to `output`). */
   addDropoff(opts: DropoffOptions): FlowNode {
     assertId(`"${this.id}" drop-off`, opts);
+    warnUnknownKeys((m) => this.sim.warn(m), `Fleet "${this.id}" drop-off "${opts.id}"`, opts, ['id', 'at', 'output', 'place']);
     assertNode(opts.id, 'output', opts.output);
     checkPlace(opts.id, opts.place);
     const d = new FleetDropoff(this, opts.id, this.waypointIndex(opts.at), opts.output, opts.place ?? [0, 0]);

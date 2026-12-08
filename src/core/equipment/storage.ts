@@ -4,7 +4,7 @@ import { type Frame, type Pose, type Vec3, toWorld } from '../math.js';
 import { BusyTracker } from '../metrics.js';
 import { type MotionLimits, Mover } from '../motion.js';
 import type { Simulation } from '../simulation.js';
-import { assertFinite, assertId, assertNode, assertNonNegative, assertPoint, assertPositive } from './check.js';
+import { assertFinite, assertId, assertNode, assertNonNegative, assertPoint, assertPositive, warnUnknownKeys } from './check.js';
 
 export interface HandlerSpec extends MotionLimits {
   /** Seconds to pick up or set down a load. */
@@ -282,6 +282,8 @@ export class StorageAisle implements FlowNode {
     private readonly opts: StorageAisleOptions,
   ) {
     this.id = assertId('StorageAisle', opts);
+    warnUnknownKeys((m) => sim.warn(m), `StorageAisle "${opts.id}"`, opts, ['id', 'position', 'yaw', 'levels', 'bays', 'depth', 'bayPitch', 'slotDepth', 'firstLevel', 'levelHeight', 'transferHeight', 'frontLength', 'shuttle', 'lift', 'lifts', 'liftLoads', 'bufferCapacity', 'queueCapacity', 'output', 'onStored', 'onRetrieved', 'policy']);
+    for (const h of ['shuttle', 'lift'] as const) warnUnknownKeys((m) => sim.warn(m), `StorageAisle "${opts.id}" ${h}`, opts[h], ['speed', 'accel', 'handlingTime']);
     const id = opts.id;
     assertPoint(id, 'position', opts.position, true);
     assertFinite(id, 'yaw', opts.yaw);

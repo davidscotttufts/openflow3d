@@ -2,7 +2,7 @@ import type { BusySource, Failable, FlowNode, Load, LoadSize } from '../load.js'
 import { type Frame, type Pose, type Vec3, toWorld } from '../math.js';
 import { BusyTracker } from '../metrics.js';
 import type { Simulation } from '../simulation.js';
-import { assertFinite, assertId, assertInteger, assertNode, assertNonNegative, assertOneOf, assertPoint, checkTime } from './check.js';
+import { assertFinite, assertId, assertInteger, assertNode, assertNonNegative, assertOneOf, assertPoint, checkTime, warnUnknownKeys } from './check.js';
 
 export interface WorkstationOptions {
   id: string;
@@ -103,6 +103,7 @@ export class Workstation implements BusySource, Failable {
     private readonly opts: WorkstationOptions,
   ) {
     this.id = assertId('Workstation', opts);
+    warnUnknownKeys((m) => sim.warn(m), `Workstation "${opts.id}"`, opts, ['id', 'position', 'yaw', 'orderPorts', 'sourcePorts', 'pickTime', 'picks', 'orderDone', 'sourceOutput', 'orderOutput', 'holdSource', 'maxHold', 'operator', 'operatorAt']);
     assertPoint(opts.id, 'position', opts.position, true);
     assertFinite(opts.id, 'yaw', opts.yaw);
     assertInteger(opts.id, 'orderPorts', opts.orderPorts);

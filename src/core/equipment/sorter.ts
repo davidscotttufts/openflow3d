@@ -3,7 +3,7 @@ import type { BusySource, FailableParts, FlowNode, Load, LoadSize } from '../loa
 import { type Pose, pose } from '../math.js';
 import type { Path } from '../path.js';
 import type { Simulation } from '../simulation.js';
-import { assertId, assertInteger, assertNode, assertOneOf, assertPositive } from './check.js';
+import { assertId, assertInteger, assertNode, assertOneOf, assertPositive, warnUnknownKeys } from './check.js';
 
 /** Closest carriers may be, centre to centre, in metres: closer ones would overlap. */
 const MIN_CARRIER_PITCH = 0.3;
@@ -137,6 +137,7 @@ export class LoopSorter implements FlowNode, BusySource, FailableParts {
     opts: LoopSorterOptions,
   ) {
     this.id = assertId('LoopSorter', opts);
+    warnUnknownKeys((m) => sim.warn(m), `LoopSorter "${opts.id}"`, opts, ['id', 'policy', 'path', 'carriers', 'pitch', 'speed', 'style', 'maxLaps']);
     assertPositive(opts.id, 'speed', opts.speed);
     assertPositive(opts.id, 'pitch', opts.pitch);
     if (opts.carriers !== undefined && !(Number.isInteger(opts.carriers) && opts.carriers >= 1)) throw new Error(`"${opts.id}": carriers must be a whole number, 1 or more (got ${opts.carriers})`);
@@ -172,6 +173,8 @@ export class LoopSorter implements FlowNode, BusySource, FailableParts {
 
   /** Add an induct point; returns the node that conveyors lead into. */
   addInduct(opts: InductOptions): FlowNode {
+    assertId(`LoopSorter "${this.id}" induct`, opts);
+    warnUnknownKeys((m) => this.sim.warn(m), `LoopSorter "${this.id}" induct "${opts.id}"`, opts, ['id', 'at', 'capacity', 'place']);
     this.checkAt(opts.at, 'induct');
     assertInteger(opts.id, 'capacity', opts.capacity);
     if (opts.place !== undefined && !(Array.isArray(opts.place) && opts.place.length === 2 && opts.place.every((v) => Number.isFinite(v)))) throw new Error(`"${opts.id}": place must be [dx, dz] with finite numbers (got ${JSON.stringify(opts.place)})`);
@@ -183,6 +186,7 @@ export class LoopSorter implements FlowNode, BusySource, FailableParts {
 
   /** Add a discharge chute. Returns this sorter for chaining. */
   addChute(opts: ChuteOptions): this {
+    warnUnknownKeys((m) => this.sim.warn(m), `LoopSorter "${this.id}" chute at ${opts.at} m`, opts, ['at', 'node', 'reject']);
     this.checkAt(opts.at, 'chute');
     assertNode(this.id, `chute at ${opts.at} m: node`, opts.node);
     this.chutes.push({ at: opts.at, node: opts.node, reject: !!opts.reject });
