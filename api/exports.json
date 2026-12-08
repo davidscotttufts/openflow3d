@@ -273,6 +273,7 @@
     "TruckDock": "class",
     "TruckDockOptions": "interface",
     "utilisationReport": "function",
+    "validateKpis": "function",
     "validateScenario": "function",
     "Variant": "interface",
     "Vda5050Options": "interface",
@@ -433,12 +434,14 @@
   },
   "./worker": {
     "handleRun": "function",
+    "nodeWorker": "function",
     "RunOptions": "interface",
     "RunReply": "type",
     "RunRequest": "interface",
     "RunResult": "interface",
     "ScenarioPool": "class",
     "serveRuns": "function",
+    "WorkerEventLike": "interface",
     "WorkerLike": "interface"
   },
   "./ai": {

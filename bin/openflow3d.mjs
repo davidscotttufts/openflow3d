@@ -12,8 +12,10 @@ import {
   dxfToLayout,
   layoutToScenario,
   historyCSV,
+  pairedComparison,
   scenarioJsonSchema,
   summary,
+  validateKpis,
   validateScenario,
   VERSION,
 } from '../dist/core/index.js';
@@ -23,9 +25,12 @@ import { HEAT_KINDS, LIGHTING_PRESETS, buildOpenwopViewer, buildScenePage } from
 const HELP = `openflow3d ${VERSION}
 
 Usage:
-  openflow3d validate <scenario.json>...
-  openflow3d run <scenario.json> [--duration s] [--seed n] [--every s] [--csv kpis.csv] [--history loads.csv] [--json]
-  openflow3d compare <a.json> <b.json>... [--duration s] [--seed n]
+  openflow3d validate <scenario.json>... [--strict]
+                               --strict: KPIs that read a counter nothing records are errors, not warnings
+  openflow3d run <scenario.json> [--duration s] [--seed n] [--every s] [--csv kpis.csv] [--history loads.csv] [--json] [--strict]
+  openflow3d compare <a.json> <b.json>... [--duration s] [--seed n] [--seeds 1-10|N|1,2,3] [--warmup s] [--json]
+                               --seeds: replications paired by seed; each variant against the first
+                               (mean difference ± 95% half-width, * when the interval excludes 0)
   openflow3d schema            print the scenario JSON Schema
   openflow3d build <scenario.json> -o <scene.html> [--models models.json] [--title text] [--strings strings.json]
                    [--lighting daylight|studio|warehouse|flat] [--heat congestion|utilisation]
@@ -45,7 +50,7 @@ Times are in simulated seconds. Without --duration, a scenario's own "duration" 
 const args = process.argv.slice(2);
 const cmd = args.shift();
 const flags = {};
-const BOOL = new Set(['json', 'ktx2', 'keep-names', 'plan', 'dark', 'bottlenecks']);
+const BOOL = new Set(['json', 'ktx2', 'keep-names', 'plan', 'dark', 'bottlenecks', 'strict']);
 const files = [];
 for (let i = 0; i < args.length; i++) {
   const a = args[i];
@@ -57,7 +62,7 @@ for (let i = 0; i < args.length; i++) {
     else flags[key] = args[++i];
   } else files.push(a);
 }
-const KNOWN = new Set([...BOOL, 'out', 'duration', 'seed', 'every', 'csv', 'history', 'models', 'title', 'strings', 'lighting', 'heat', 'speed', 'budget', 'target', 'scale', 'process', 'rate', 'conveyor-layer', 'station-layer', 'simplify']);
+const KNOWN = new Set([...BOOL, 'out', 'duration', 'seed', 'every', 'csv', 'history', 'models', 'title', 'strings', 'lighting', 'heat', 'speed', 'budget', 'target', 'scale', 'process', 'rate', 'conveyor-layer', 'station-layer', 'simplify', 'seeds', 'warmup']);
 for (const k of Object.keys(flags)) {
   if (!KNOWN.has(k)) fail(`unknown option --${k} (see openflow3d --help)`);
   if (!BOOL.has(k) && flags[k] === undefined) fail(`--${k} needs a value`);
@@ -91,6 +96,25 @@ function read(file) {
   }
 }
 
+/** "1-10", "5" (1 to 5) or "1,4,9" -> a list of seeds. */
+function seedList(v) {
+  let out;
+  if (/^\d+$/.test(v)) out = Array.from({ length: Number(v) }, (_, i) => i + 1);
+  else if (/^\d+-\d+$/.test(v)) {
+    const [a, b] = v.split('-').map(Number);
+    out = b >= a ? Array.from({ length: b - a + 1 }, (_, i) => a + i) : [];
+  } else if (/^\d+(,\d+)+$/.test(v)) out = v.split(',').map(Number);
+  if (!out || out.length < 2) fail(`--seeds must give two or more seeds, as a count ("10"), a range ("1-10") or a list ("1,2,3"), not "${v}"`);
+  return out;
+}
+
+/** KPI warnings (names nothing records); true when there were any. */
+function kpiWarnings(file, sim, built) {
+  const issues = validateKpis(sim, built);
+  for (const i of issues) console.error(`${flags.strict ? '✗' : '⚠'} ${file}: ${i.path}: ${i.message}`);
+  return issues.length > 0;
+}
+
 function fail(msg) {
   console.error(msg);
   process.exit(1);
@@ -106,26 +130,34 @@ switch (cmd) {
     if (files.length !== 1 || !flags.out) fail(HELP);
     const f = files[0];
     let layout;
-    if (/\.dxf$/i.test(f)) {
+    if (/\.(dxf|dwg)$/i.test(f)) {
       let text;
       try {
         text = readFileSync(f, 'utf8');
       } catch (e) {
         fail(`${f}: ${e.message}`);
       }
-      if (/^AC10\d\d/.test(text.slice(0, 6))) fail(`${f}: a binary DXF; save it as ASCII DXF and try again`);
-      layout = dxfToLayout(text, {
-        scale: num('scale'),
-        conveyorLayer: regex('conveyor-layer'),
-        stationLayer: regex('station-layer'),
-      });
+      try {
+        layout = dxfToLayout(text, {
+          scale: num('scale'),
+          conveyorLayer: regex('conveyor-layer'),
+          stationLayer: regex('station-layer'),
+        });
+      } catch (e) {
+        fail(`${f}: ${e.message}`);
+      }
     } else layout = read(f);
     if (!layout.conveyors?.length && !layout.stations?.length) fail(`${f}: no conveyors or stations found (check the layer names: --conveyor-layer, --station-layer)`);
     const spec = layoutToScenario(layout, { name: basename(f).replace(/\.[^.]+$/, ''), processTime: num('process'), rate: num('rate') });
     const issues = validateScenario(spec);
     writeFileSync(flags.out, `${JSON.stringify(spec, null, 2)}\n`);
     const count = (t) => spec.nodes.filter((n) => n.type === t).length;
-    console.log(`${flags.out}: ${count('track')} conveyors, ${count('station')} stations, ${count('source')} sources${issues.length ? ` (${issues.length} problems: run validate)` : ''}`);
+    console.log(`${flags.out}: ${count('track')} conveyors, ${count('station')} stations, ${count('source')} sources`);
+    if (issues.length) {
+      console.error(`✗ ${flags.out} is not a valid scenario (${issues.length} problem${issues.length > 1 ? 's' : ''}); fix the drawing or the file:`);
+      for (const i of issues) console.error(`  ${i.path}: ${i.message}`);
+      process.exit(1);
+    }
     console.log('Next: set rates, times and destinations, then `openflow3d build` it.');
     break;
   }
@@ -133,9 +165,25 @@ switch (cmd) {
     if (!files.length) fail(HELP);
     let bad = 0;
     for (const f of files) {
-      const issues = validateScenario(read(f));
-      if (!issues.length) console.log(`✓ ${f}`);
-      else {
+      const spec = read(f);
+      const issues = validateScenario(spec);
+      if (!issues.length) {
+        // Valid: also check that every KPI reads something that is recorded.
+        let warned = false;
+        try {
+          const sim = new Simulation({ seed: spec.seed, dt: spec.dt });
+          warned = kpiWarnings(f, sim, buildScenario(sim, spec));
+        } catch (e) {
+          bad++;
+          console.log(`✗ ${f}`);
+          console.log(`  ${e.message}`);
+          continue;
+        }
+        if (warned && flags.strict) {
+          bad++;
+          console.log(`✗ ${f}`);
+        } else console.log(`✓ ${f}${warned ? ' (with warnings)' : ''}`);
+      } else {
         bad++;
         console.log(`✗ ${f}`);
         for (const i of issues) console.log(`  ${i.path}: ${i.message}`);
@@ -151,6 +199,7 @@ switch (cmd) {
     if (issues.length) fail(issues.map((i) => `${i.path}: ${i.message}`).join('\n'));
     const sim = new Simulation({ seed: num('seed') ?? spec.seed, dt: spec.dt, recordHistory: !!flags.history });
     const built = buildScenario(sim, spec);
+    if (kpiWarnings(files[0], sim, built) && flags.strict) process.exit(1);
     const rec = flags.csv ? new KpiRecorder(sim, built.kpis, num('every') ?? 60) : null;
     const duration = num('duration') ?? spec.duration ?? 3600;
     const t0 = performance.now();
@@ -180,7 +229,31 @@ switch (cmd) {
       }
       return { name: s.name ?? basename(f, '.json'), scenario: s };
     });
-    const cmp = compareScenarios(variants, { duration: num('duration'), seed: num('seed') });
+    if (flags.seeds !== undefined) {
+      if (flags.seed !== undefined) fail('give --seed or --seeds, not both');
+      const seeds = seedList(flags.seeds);
+      const base = variants[0];
+      const results = variants.slice(1).map((v) => ({ name: v.name, diffs: pairedComparison(base.scenario, v.scenario, { seeds, duration: num('duration'), warmup: num('warmup') }) }));
+      if (flags.json) {
+        console.log(JSON.stringify({ baseline: base.name, seeds, variants: results }, null, 2));
+        break;
+      }
+      const pm = (s) => (Number.isFinite(s.half) ? `${fmt(s.mean)} ± ${fmt(s.half)}` : fmt(s.mean));
+      console.log(`Baseline ${base.name}; ${seeds.length} seeds (${seeds[0]}–${seeds[seeds.length - 1]}), paired by seed; ± is the 95% half-width; * = the difference's interval excludes 0`);
+      for (const r of results) {
+        console.log(`\n${r.name} vs ${base.name}`);
+        const rows = [['KPI', base.name, r.name, 'difference', '']].concat(
+          r.diffs.map((d) => [d.kpi, pm(d.base), pm(d.variant), `${d.diff.mean >= 0 ? '+' : ''}${pm(d.diff)} (${d.relative >= 0 ? '+' : ''}${(d.relative * 100).toFixed(1)}%)`, d.significant ? '*' : '']),
+        );
+        const w = rows[0].map((_, c) => Math.max(...rows.map((x) => x[c].length)));
+        for (const [i, row] of rows.entries()) {
+          console.log(row.map((x, c) => (c === 0 ? x.padEnd(w[c]) : x.padStart(w[c]))).join('  ').trimEnd());
+          if (i === 0) console.log(w.map((n) => '-'.repeat(n)).join('  ').trimEnd());
+        }
+      }
+      break;
+    }
+    const cmp = compareScenarios(variants, { duration: num('duration'), seed: num('seed'), warmup: num('warmup') });
     if (flags.json) console.log(JSON.stringify({ kpis: cmp.kpis, runs: cmp.runs }, null, 2));
     else console.log(cmp.table());
     break;

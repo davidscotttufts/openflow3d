@@ -54,7 +54,10 @@ pool.close();
 - **Results:** each result has the scenario's KPIs, the simulated time and the run's wall-clock time. Pass `counters: true` to get every counter too.
 - **Determinism:** runs are deterministic, so a seed gives the same KPIs in any worker.
 - **Speed:** in Chrome, four 4-hour runs of the distribution-centre example finished in about 0.6 s in total.
-- **Your own worker script:** call `serveRuns()` from `openflow3d/worker` in it instead of using the bundled one.
+- **Your own worker script:** call `serveRuns()` from `openflow3d/worker` in it instead of using the bundled one. It works in browser workers and in Node `worker_threads`.
+- **In Node:** `new ScenarioPool(nodeWorker(file), 4)` runs the same worker script on `worker_threads` (`file` from `createRequire(import.meta.url).resolve('openflow3d/standalone/worker.js')`).
+- **Failures:** a worker that crashes (an `error` or `messageerror` event, or a Node thread that exits) is replaced, and only the run it had is rejected. `{ timeout: ms }` on a run rejects it after that much wall-clock time and replaces its worker. A hand-written adapter that only forwards `message` events can't report a crash, so give such runs a `timeout`.
+- **Warm-up:** `{ warmup: s }` measures the scenario's KPIs after the first `s` seconds (see [Statistics](statistics.md#warm-up)).
 
 ## Not done, and why
 

@@ -2,6 +2,7 @@ import type { KpiDef } from '../core/export.js';
 import { Simulation } from '../core/simulation.js';
 import { type BuiltScenario, buildScenario } from './build.js';
 import { assertScenario } from './validate.js';
+import { runMeasured } from './warmup.js';
 
 export interface Variant {
   name: string;
@@ -23,6 +24,8 @@ export interface CompareOptions {
   seed?: number;
   /** KPIs to compare. Default: the first scenario's `kpis`. */
   kpis?: (built: BuiltScenario) => KpiDef[];
+  /** Seconds at the start of each run that the scenario's KPIs ignore (see `ReplicateOptions.warmup`). Default 0. */
+  warmup?: number;
 }
 
 /** Run each variant on the same seed and duration and collect the same KPIs. */
@@ -37,9 +40,9 @@ export function compareScenarios(variants: Variant[], opts: CompareOptions = {})
     const sim = new Simulation({ seed, dt: spec.dt });
     const built = buildScenario(sim, spec);
     const defs = opts.kpis ? opts.kpis(built) : built.kpis;
-    sim.run(duration);
+    const measured = runMeasured(sim, built, defs, duration, opts.warmup);
     if (!names) names = defs.map((d) => d.name);
-    const byName = new Map(defs.map((d) => [d.name, d.value(sim)]));
+    const byName = new Map(defs.map((d, i) => [d.name, measured[i]!]));
     return { name: v.name, values: names.map((n) => byName.get(n) ?? Number.NaN) };
   });
   const kpis = names ?? [];

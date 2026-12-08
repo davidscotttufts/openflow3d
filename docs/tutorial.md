@@ -7,8 +7,8 @@ browser with nothing to install:
 
 ## 1. A simulation
 
-```ts
-import { Path, Simulation, Sink, Source, Station, vec3 } from 'openflow3d';
+```ts run
+import { Path, type Router, Simulation, Sink, Source, Station, vec3 } from 'openflow3d';
 const sim = new Simulation({ seed: 1 });
 ```
 
@@ -17,7 +17,7 @@ run, frame for frame.
 
 ## 2. Stations and where totes go after them
 
-```ts
+```ts run
 const H = 0.8; // conveyor height
 const done = new Sink(sim, { id: 'done' });
 const stations = [3, 6, 9].map((x, i) =>
@@ -39,24 +39,24 @@ Conveyors (`Track`s) hand loads over at their ends. To pass three stations, cut
 the main line at each one; at each cut a tote turns into the spur if its
 station has room, or carries on:
 
-```ts
+```ts run
 const xs = [3, 6, 9];
-const spurs = xs.map((x, i) => sim.track({ id: `spur${i + 1}`, path: Path.line(vec3(x, H, 0), vec3(x, H, 1.6)) }).connect(stations[i]));
-const prefersSpur = (load, track) => track.exits.find((e) => e.canAccept(load)) ?? null;
+const spurs = xs.map((x, i) => sim.track({ id: `spur${i + 1}`, path: Path.line(vec3(x, H, 0), vec3(x, H, 1.6)) }).connect(stations[i]!));
+const prefersSpur: Router = (load, track) => track.exits.find((e) => e.canAccept(load)) ?? null;
 const segments = xs.map((x, i) =>
   sim.track({ id: `main${i + 1}`, path: Path.line(vec3(i ? xs[i - 1] : 0, H, 0), vec3(x, H, 0)), speed: 0.6, router: prefersSpur }),
 );
-segments.forEach((seg, i) => seg.connect(spurs[i], ...(segments[i + 1] ? [segments[i + 1]] : [])));
+segments.forEach((seg, i) => seg.connect(spurs[i]!, ...(segments[i + 1] ? [segments[i + 1]!] : [])));
 ```
 
-A `router` decides which exit a load takes at the end of a track; returning
+A `router` (type `Router`) decides which exit a load takes at the end of a track; returning
 `null` makes it wait there. Without a router, a load takes the first exit with
 room.
 
 ## 4. Arrivals
 
-```ts
-new Source(sim, { id: 'arrivals', output: segments[0], interval: (s) => s.rng.exp(8) });
+```ts run
+new Source(sim, { id: 'arrivals', output: segments[0]!, interval: (s) => s.rng.exp(8) });
 ```
 
 A tote every 8 seconds on average (exponential gaps, like real arrivals).

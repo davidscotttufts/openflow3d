@@ -13,9 +13,13 @@ npx -p openflow3d@next openflow3d build plan.json -o plan.html
 
 | In the drawing | Becomes |
 |---|---|
-| Lines, polylines (bulges included) and arcs on a conveyor layer (`conv`, `belt`, `roller` in the name) | Conveyor centre lines, **drawn in flow direction**. Pieces that touch end to start are joined. |
+| Lines, polylines (LWPOLYLINE and R12 POLYLINE/VERTEX, bulges included) and arcs on a conveyor layer (`conv`, `belt`, `roller` in the name) | Conveyor centre lines, **drawn in flow direction**. Pieces that touch end to start are joined. DXF stores every arc counter-clockwise, so an arc takes its direction from the pieces it joins: a clockwise bend joins up too. |
 | Blocks (INSERT), circles, points or closed polylines on a station layer (`stat`, `pick`, `pack`, `work`) | Stations |
 | Everything else | Ignored |
+
+Only ASCII DXF is read. A binary DXF or a DWG file is refused with a message
+saying so: save the drawing as ASCII DXF first. `openflow3d import` exits with
+an error (and lists the problems) when the scenario it wrote does not validate.
 
 Layer patterns can be changed with `--conveyor-layer` and `--station-layer`
 (regular expressions). Units come from the drawing's `$INSUNITS` (mm, cm, m,

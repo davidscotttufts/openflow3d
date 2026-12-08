@@ -8,6 +8,8 @@ export interface RunRequest {
   duration?: number;
   /** Override the scenario's seed (for replications). */
   seed?: number;
+  /** Seconds at the start that the scenario's KPIs ignore (see `ReplicateOptions.warmup`). Default 0. */
+  warmup?: number;
   /** Also return every counter. Default false. */
   counters?: boolean;
 }

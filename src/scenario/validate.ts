@@ -20,18 +20,19 @@ type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => !!v && typeof v === 'object' && !Array.isArray(v);
 const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 const isPoint = (v: unknown) => Array.isArray(v) && v.length === 3 && v.every(isNum);
+const isXZ = (v: unknown) => Array.isArray(v) && v.length === 2 && v.every(isNum);
 
 const NODE_TYPES = ['track', 'station', 'crew', 'aisle', 'source', 'sink', 'sorter', 'workstation', 'fleet', 'palletizer', 'depalletizer', 'dock'];
 
 const KNOWN: Record<string, string[]> = {
   scenario: ['version', 'name', 'description', 'seed', 'dt', 'duration', 'warmup', 'nodes', 'demand', 'failures', 'kpis', '$schema'],
-  track: ['type', 'id', 'path', 'speed', 'spacing', 'width', 'policy', 'exits', 'style'],
+  track: ['type', 'id', 'path', 'speed', 'spacing', 'width', 'policy', 'exits', 'style', 'supports'],
   sorter: ['type', 'id', 'path', 'carriers', 'pitch', 'speed', 'style', 'maxLaps', 'inducts', 'chutes', 'policy'],
-  workstation: ['type', 'id', 'position', 'yaw', 'orderPorts', 'sourcePorts', 'holdSource', 'maxHold', 'pickTime', 'sourceOutput', 'orderOutput', 'operator'],
-  fleet: ['type', 'id', 'kind', 'vehicles', 'speed', 'handlingTime', 'patience', 'traffic', 'waypoints', 'lanes', 'homes', 'pickups', 'dropoffs', 'policy'],
+  workstation: ['type', 'id', 'position', 'yaw', 'orderPorts', 'sourcePorts', 'holdSource', 'maxHold', 'pickTime', 'sourceOutput', 'orderOutput', 'operator', 'operatorAt'],
+  fleet: ['type', 'id', 'kind', 'vehicles', 'speed', 'handlingTime', 'patience', 'traffic', 'waypoints', 'lanes', 'homes', 'pickups', 'dropoffs', 'policy', 'carry'],
   palletizer: ['type', 'id', 'position', 'yaw', 'perLayer', 'layers', 'cycleTime', 'output', 'pallet'],
   depalletizer: ['type', 'id', 'position', 'yaw', 'cycleTime', 'cases', 'case', 'output', 'palletOutput'],
-  dock: ['type', 'id', 'position', 'yaw', 'mode', 'interval', 'firstAt', 'capacity', 'handlingTime', 'load', 'output', 'maxDwell', 'maneuverTime'],
+  dock: ['type', 'id', 'position', 'yaw', 'mode', 'interval', 'firstAt', 'capacity', 'handlingTime', 'load', 'output', 'maxDwell', 'maneuverTime', 'unloadTo', 'trailer'],
   station: ['type', 'id', 'position', 'yaw', 'capacity', 'processTime', 'output', 'slotPitch', 'columns', 'operator', 'operatorAt', 'crew', 'crewPriority', 'crewSkill'],
   crew: ['type', 'id', 'home', 'size', 'speed', 'route', 'returnHome', 'policy', 'shifts', 'breaks', 'fatigue', 'learning', 'skills', 'walkGraph'],
   aisle: ['type', 'id', 'position', 'yaw', 'levels', 'bays', 'depth', 'lifts', 'liftLoads', 'bayPitch', 'levelHeight', 'firstLevel', 'transferHeight', 'slotDepth', 'frontLength', 'bufferCapacity', 'queueCapacity', 'shuttle', 'lift', 'output', 'fill', 'policy'],
@@ -225,6 +226,7 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
         positive(n, 'width', p);
         if (n.policy !== undefined && n.policy !== 'wait' && n.policy !== 'recirculate') err(`${p}.policy`, 'must be "wait" or "recirculate"');
         if (n.style !== undefined && n.style !== 'roller' && n.style !== 'belt') err(`${p}.style`, 'must be "roller" or "belt"');
+        if (n.supports !== undefined && !['legs', 'hangers', 'none'].includes(n.supports as string)) err(`${p}.supports`, 'must be "legs", "hangers" or "none"');
         if (n.exits !== undefined) {
           if (!Array.isArray(n.exits)) err(`${p}.exits`, 'must be a list of node ids');
           else n.exits.forEach((e, j) => ref(e, `${p}.exits[${j}]`, flowTargets));
@@ -240,6 +242,7 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
         if (n.output !== undefined) ref(n.output, `${p}.output`, flowTargets);
         if (n.crew !== undefined) ref(n.crew, `${p}.crew`, ['crew']);
         if (n.operator !== undefined && n.operator !== 'human' && n.operator !== 'none') err(`${p}.operator`, 'must be "human" or "none"');
+        if (n.operatorAt !== undefined && !isXZ(n.operatorAt)) err(`${p}.operatorAt`, 'must be [x, z] in the station frame');
         break;
       case 'crew':
         unknownKeys(n, 'crew', p);
@@ -342,6 +345,7 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
         out(n, 'sourceOutput', p);
         out(n, 'orderOutput', p);
         if (n.operator !== undefined && n.operator !== 'human' && n.operator !== 'robot') err(`${p}.operator`, 'must be "human" or "robot"');
+        if (n.operatorAt !== undefined && !isXZ(n.operatorAt)) err(`${p}.operatorAt`, 'must be [x, z] in the workstation frame');
         break;
       case 'fleet': {
         unknownKeys(n, 'fleet', p);
@@ -349,6 +353,14 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
         if (n.vehicles === undefined) err(`${p}.vehicles`, 'is required');
         positive(n, 'vehicles', p, { int: true, min: 1 });
         for (const k of ['speed', 'handlingTime', 'patience']) positive(n, k, p, k === 'speed' ? {} : { min: 0 });
+        if (n.carry !== undefined) {
+          if (!isObj(n.carry)) err(`${p}.carry`, 'must be { ahead?, height? } in metres');
+          else
+            for (const k of Object.keys(n.carry)) {
+              if (k !== 'ahead' && k !== 'height') err(`${p}.carry.${k}`, 'unknown field (expected ahead, height)');
+              else if (!isNum(n.carry[k])) err(`${p}.carry.${k}`, 'must be a number of metres');
+            }
+        }
         if (n.traffic !== undefined && n.traffic !== 'reserve' && n.traffic !== 'pibt') err(`${p}.traffic`, `traffic must be "reserve" or "pibt", not ${JSON.stringify(n.traffic)}`);
         const wp = isObj(n.waypoints) ? n.waypoints : null;
         if (!wp || !Object.keys(wp).length) err(`${p}.waypoints`, 'must map waypoint names to [x, y, z]');
@@ -408,6 +420,14 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
         for (const k of ['handlingTime', 'maxDwell', 'maneuverTime']) positive(n, k, p, { min: 0 });
         load(n.load, `${p}.load`);
         out(n, 'output', p);
+        if (n.unloadTo !== undefined && !isXZ(n.unloadTo)) err(`${p}.unloadTo`, 'must be [x, z] in the dock frame');
+        if (n.trailer !== undefined) {
+          if (!isObj(n.trailer)) err(`${p}.trailer`, 'must be { length?, width?, height? } in metres');
+          else {
+            for (const k of Object.keys(n.trailer)) if (!['length', 'width', 'height'].includes(k)) err(`${p}.trailer.${k}`, 'unknown field (expected length, width, height)');
+            for (const k of ['length', 'width', 'height']) positive(n.trailer, k, `${p}.trailer`);
+          }
+        }
         if (n.mode === 'outbound' && (n.output !== undefined || n.load !== undefined)) err(p, 'an outbound dock takes loads; output and load are for inbound docks');
         break;
       default:
