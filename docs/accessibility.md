@@ -41,6 +41,8 @@ All the view's text is in `Strings`: the canvas name, keyboard help, heat-map le
 new FlowView({ container, source, strings: { canvasLabel: 'Simulationsansicht', paused: 'Pausiert', loadsInSystem: (n) => `${n} Ladungen im System` } });
 ```
 
+Each entry must be the same kind as the English one: text, or a function for phrases that take values. A wrong kind (text for `loadsInSystem`, say) throws a `TypeError` naming the key when the view is built. A key that isn't a string key (a typo) logs a warning in development, with the closest key.
+
 React components use the strings of the view they control. `LineChart`, `CapacityCurve` and `ScenarioSliders`, which can stand alone, also take a `strings` prop. `defaultDescribe`, `defaultDescribeNode` and `formatDuration` take the strings as an optional last argument.
 
 For pages made with `openflow3d build`, give a JSON file of the plain-text entries. A `lang` key sets the page's language:
@@ -53,4 +55,4 @@ openflow3d build plant.json -o plant.html --strings de.json
 { "lang": "de", "play": "Abspielen", "pause": "Pause", "speedGroup": "Tempo", "heatOff": "Aus" }
 ```
 
-Phrases that take a number (`loadsInSystem`, `speed`, …) can only be translated in code. The time display is always hh:mm:ss.
+Phrases that take a number (`loadsInSystem`, `speed`, …) can only be translated in code. `build` refuses a strings file that sets one of them, and warns about unknown keys. The time display is always hh:mm:ss.

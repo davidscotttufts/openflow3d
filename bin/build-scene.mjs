@@ -9,8 +9,9 @@ function legal(runtimePath) {
 }
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { checkModelSlots, inspectGltf } from '../dist/assets/index.js';
+import { checkModelOptions, checkModelSlots, inspectGltf } from '../dist/assets/index.js';
 import { Simulation, buildScenario, validateScenario } from '../dist/core/index.js';
+import { checkStrings } from '../dist/three/strings.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 
@@ -39,6 +40,8 @@ const safeJson = (v) => JSON.stringify(v).replace(/</g, '\\u003c').replace(/>/g,
  * @param {string} [o.modelsFile]  models.json: { slot: "file.glb" | { src: "file.glb", ... } }
  * @param {string} [o.title]
  * @param {object} [o.view]
+ * @param {object} [o.strings]  translated strings (text entries)
+ * @param {string} [o.stringsFile]  where they came from, for messages
  * @param {boolean} [o.strict]  throw on model slots that are never drawn (else they are returned as warnings)
  * @returns {{ html: string, report: string[], warnings: string[] }}
  */
@@ -48,40 +51,102 @@ export function buildScenePage(o) {
   checkViewOptions(o.view);
   const report = [];
   const warnings = [];
+  if (o.strings !== undefined) {
+    const sf = o.stringsFile ?? 'strings';
+    const { unknown, wrong } = checkStrings(o.strings);
+    if (wrong.length) {
+      // Entries that format values are functions, which JSON can't carry.
+      const hint = wrong.some((w) => w.includes('must be a function')) ? '\n(entries that format numbers or names are functions: set them in code, with FlowView strings)' : '';
+      const e = new Error(`${sf}: ${wrong.join(`\n${sf}: `)}${hint}`);
+      e.file = sf;
+      throw e;
+    }
+    for (const u of unknown) warnings.push(`${sf}: ${u}`);
+  }
   const files = {};
   let meshopt = false;
   let models;
   if (o.modelsFile) {
-    const base = dirname(resolve(o.modelsFile));
-    const raw = JSON.parse(readFileSync(o.modelsFile, 'utf8'));
-    const embed = (src) => {
+    const mf = o.modelsFile;
+    // Errors here are about models.json (or a model file), not the scenario: say so.
+    const fail = (msg) => {
+      const e = new Error(`${mf}: ${msg}`);
+      e.file = mf;
+      throw e;
+    };
+    const base = dirname(resolve(mf));
+    let text;
+    try {
+      text = readFileSync(mf, 'utf8');
+    } catch (e) {
+      fail(e.code === 'ENOENT' ? 'file not found' : e.message);
+    }
+    let raw;
+    try {
+      raw = JSON.parse(text);
+    } catch (e) {
+      fail(`not valid JSON (${e.message})`);
+    }
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) fail('must be a JSON object of slot: model');
+    // Each slot's options, before reading any model file.
+    const problems = [];
+    for (const [slot, given] of Object.entries(raw)) {
+      if (typeof given === 'string') {
+        if (!given) problems.push(`slot "${slot}": the model file name is empty`);
+        continue;
+      }
+      const bad = checkModelOptions(given);
+      if (given && typeof given === 'object' && !Array.isArray(given)) {
+        if (typeof given.src !== 'string' || !given.src) bad.unshift(`src must be a model file name (relative to ${mf}), got ${JSON.stringify(given.src)}`);
+        if (Array.isArray(given.lod))
+          given.lod.forEach((l, i) => {
+            if (l && typeof l === 'object' && l.src !== null && (typeof l.src !== 'string' || !l.src)) bad.push(`lod[${i}].src must be a model file name or null, got ${JSON.stringify(l.src)}`);
+          });
+        if (given.variants !== undefined) bad.push('variants are not supported in models.json (they need code to pick one); use loadModels');
+        for (const k of ['variant', 'vary']) if (k in given) bad.push(`${k} is not supported in models.json (it is a function)`);
+        if (given.animation && typeof given.animation === 'object' && 'drive' in given.animation) bad.push('animation.drive is not supported in models.json (it is a function)');
+      }
+      for (const b of bad) problems.push(`slot "${slot}": ${b}`);
+    }
+    if (problems.length) fail(problems.length === 1 ? problems[0] : `\n  ${problems.join('\n  ')}`);
+    const embed = (slot, src) => {
       if (src === null) return null;
       const path = resolve(base, src);
       // Keyed by path relative to models.json: two files with the same name in different folders stay apart.
       const name = relative(base, path).split(sep).join('/');
       if (!files[name]) {
-        const buf = readFileSync(path);
-        const r = inspectGltf(new Uint8Array(buf));
+        const where = `slot "${slot}" (${src})`;
+        let buf;
+        try {
+          buf = readFileSync(path);
+        } catch (e) {
+          fail(`${where}: ${e.code === 'ENOENT' ? `model file not found (looked for ${path})` : e.message}`);
+        }
+        let r;
+        try {
+          r = inspectGltf(new Uint8Array(buf));
+        } catch (e) {
+          fail(`${where}: ${e.message}`);
+        }
         if (r.extensionsUsed.includes('EXT_meshopt_compression')) meshopt = true;
-        if (r.extensionsRequired.includes('KHR_draco_mesh_compression')) throw new Error(`${src}: Draco files need decoder files and can't be embedded offline; use meshopt (assets optimize)`);
-        if (r.extensionsUsed.includes('KHR_texture_basisu')) throw new Error(`${src}: KTX2 textures need transcoder files and can't be embedded offline`);
+        if (r.extensionsRequired.includes('KHR_draco_mesh_compression')) fail(`${where}: Draco files need decoder files and can't be embedded offline; use meshopt (assets optimize)`);
+        if (r.extensionsUsed.includes('KHR_texture_basisu')) fail(`${where}: KTX2 textures need transcoder files and can't be embedded offline`);
         files[name] = buf.toString('base64');
         report.push(`model ${name}: ${Math.round(buf.length / 1024)} KiB, ${r.triangles.toLocaleString('en-US')} triangles`);
       }
       return name;
     };
-    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error(`${o.modelsFile}: must be a JSON object of slot: model`);
     // Slots that will never be drawn: typos, and node:<id> for nodes not in the scenario.
     const sim = new Simulation({ seed: o.scenario.seed, dt: o.scenario.dt });
     buildScenario(sim, o.scenario);
     const slotIssues = checkModelSlots(Object.keys(raw), [...sim.nodes].map((n) => n.id));
-    if (slotIssues.length && o.strict) throw new Error(slotIssues.map((i) => `${o.modelsFile}: ${i.message}`).join('\n'));
-    for (const i of slotIssues) warnings.push(`${o.modelsFile}: ${i.message}`);
+    if (slotIssues.length && o.strict) fail(slotIssues.map((i) => i.message).join(`\n${mf}: `));
+    for (const i of slotIssues) warnings.push(`${mf}: ${i.message}`);
     models = {};
     for (const [slot, given] of Object.entries(raw)) {
       const spec = typeof given === 'string' ? { src: given } : { ...given };
-      spec.src = embed(spec.src);
-      if (spec.lod) spec.lod = spec.lod.map((l) => ({ distance: l.distance, src: embed(l.src) }));
+      spec.src = embed(slot, spec.src);
+      if (spec.lod) spec.lod = spec.lod.map((l) => ({ distance: l.distance, src: embed(slot, l.src) }));
       models[slot] = spec;
     }
   }

@@ -7,7 +7,7 @@ import { installRenderHook } from '../three/render-hook.js';
 import { serveEmbed } from '../embed/scene-side.js';
 import { type ModelLibrary, type ModelSource, loadModels } from '../three/models.js';
 import { darkTheme } from '../three/theme.js';
-import { type Strings, clock } from '../three/strings.js';
+import { type Strings, clock, defaultStrings } from '../three/strings.js';
 import type { SceneData } from './scene-data.js';
 import type { KpiUnit } from '../core/export.js';
 
@@ -184,6 +184,11 @@ export function mountScene(data: SceneData, opts: MountOptions = {}): FlowView {
 function textStrings(given: Record<string, string> | undefined): Partial<Strings> | undefined {
   if (!given) return undefined;
   const out: Record<string, string> = {};
-  for (const [k, v] of Object.entries(given)) if (typeof v === 'string') out[k] = v;
+  for (const [k, v] of Object.entries(given)) {
+    // Entries that format values are functions: text can't replace them here.
+    if (typeof v === 'string' && typeof (defaultStrings as unknown as Record<string, unknown>)[k] !== 'function') out[k] = v;
+    else if (k in defaultStrings) console.warn(`openflow3d: strings.${k} is formatted by code and can't be set from page JSON; ignored`);
+    else out[k] = v; // unknown: FlowView warns about it
+  }
   return out as Partial<Strings>;
 }

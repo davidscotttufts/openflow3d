@@ -1,6 +1,6 @@
 import { type CSSProperties, useId, useState } from 'react';
 import type { SweepResult } from '../scenario/sweep.js';
-import { type Strings, defaultStrings } from '../three/strings.js';
+import { type Strings, resolveStrings } from '../three/strings.js';
 import { v } from './styles.js';
 
 export interface CapacityCurveProps {
@@ -36,7 +36,7 @@ export function CapacityCurve(props: CapacityCurveProps) {
   const h = props.height ?? 240;
   const unit = props.unit ?? '';
   const fmt = props.format ?? ((x: number) => (Math.abs(x) >= 100 ? Math.round(x).toLocaleString() : x.toFixed(1)));
-  const t = { ...defaultStrings, ...props.strings };
+  const t = resolveStrings(props.strings, '<CapacityCurve> strings');
   const label = props.label ?? t.capacityTitle;
   const [hover, setHover] = useState<number | null>(null);
   const titleId = useId();

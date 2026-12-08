@@ -1,5 +1,5 @@
 import { batchHitId, batchStatic } from './batch.js';
-import { type Strings, clock, defaultStrings } from './strings.js';
+import { type Strings, clock, defaultStrings, resolveStrings } from './strings.js';
 import {
   ACESFilmicToneMapping,
   Box3,
@@ -208,7 +208,7 @@ export class FlowView {
     if (opts.heat != null) checkHeat(opts.heat);
     if (opts.lighting != null && !LIGHTING_PRESETS.includes(opts.lighting))
       throw new RangeError(`FlowView: lighting must be one of ${LIGHTING_PRESETS.join(', ')}, got ${String(opts.lighting)}`);
-    this.strings = { ...defaultStrings, ...opts.strings };
+    this.strings = resolveStrings(opts.strings, 'FlowView strings');
     const strings = this.strings;
     this.describe = opts.describe ?? ((l, s) => defaultDescribe(l, s, strings));
     this.describeNode = opts.describeNode ?? ((n, s) => defaultDescribeNode(n, s, strings));
@@ -488,6 +488,11 @@ export class FlowView {
     this.notify();
   }
 
+  /** Throw a clear error for calls that need the scene after `dispose()` freed it. */
+  private assertLive(what: string): void {
+    if (this.disposed) throw new Error(`FlowView.${what}: the view has been disposed; make a new FlowView`);
+  }
+
   /** Tell listeners the view's state changed, even with no new frame (paused, speed, view). */
   private notify(): void {
     if (!this.disposed) this.emit('frame', this);
@@ -515,6 +520,7 @@ export class FlowView {
    * at most `maxSeekSteps` steps.
    */
   seek(t: number): void {
+    this.assertLive('seek');
     if (typeof t !== 'number' || !Number.isFinite(t)) throw new RangeError(`FlowView.seek: time must be a finite number of seconds, got ${String(t)}`);
     t = Math.max(0, t);
     const sim = this.sim;
@@ -535,6 +541,7 @@ export class FlowView {
    * for frame-by-frame video capture (pause first).
    */
   renderAt(t: number): void {
+    this.assertLive('renderAt');
     this.seek(t);
     this.controls.update();
     this.updateFollow(1);
@@ -551,6 +558,7 @@ export class FlowView {
 
   /** Select a load by id (or null to clear). */
   select(id: number | null): void {
+    this.assertLive('select');
     this.loads.selectedId = id;
     if (id === null && this.mode === 'ride') this.setView('orbit');
     this.emit('select', this.selected);
@@ -595,6 +603,7 @@ export class FlowView {
 
   /** Orbit (free 3D), plan (top-down) or ride (behind the selected load). */
   setView(mode: ViewMode): void {
+    this.assertLive('setView');
     if (!VIEW_MODES.includes(mode)) throw new RangeError(`FlowView.setView: view must be one of ${VIEW_MODES.join(', ')}, got ${String(mode)}`);
     if (mode === 'ride' && !this.selected) mode = 'orbit';
     const prev = this.mode;
@@ -617,6 +626,7 @@ export class FlowView {
 
   /** Point the camera so the whole layout is in view. */
   frameAll(): void {
+    this.assertLive('frameAll');
     const centre = this.bounds.getCenter(new Vector3());
     const size = this.bounds.getSize(new Vector3());
     const radius = Math.max(size.length() / 2, 3);
@@ -1143,6 +1153,7 @@ export class FlowView {
 
   /** Swap the models in use (or go back to built-in shapes with null). The library stays yours to dispose. A slot it never draws (an unknown name, or `node:<id>` for a node not in the simulation) logs a warning with the likely slot. */
   setModels(models: ModelLibrary | null): void {
+    this.assertLive('setModels');
     for (const v of this.visuals.values()) {
       this.equipment.remove(v.object);
       this.freeObject(v.object);
@@ -1179,6 +1190,7 @@ export class FlowView {
    * how busy they are (both as moving averages). Null hides it.
    */
   setHeat(kind: HeatKind | null): void {
+    this.assertLive('setHeat');
     if (kind === undefined) kind = null;
     if (kind !== null) checkHeat(kind);
     this.heatLayer.show(kind);

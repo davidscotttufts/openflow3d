@@ -424,7 +424,7 @@ switch (cmd) {
         title: flags.title,
         ...(flags.strings ? (() => {
           const { lang, ...strings } = read(flags.strings);
-          return { lang, strings };
+          return { lang, strings, stringsFile: flags.strings };
         })() : {}),
         view: {
           lighting: flags.lighting,
@@ -436,10 +436,11 @@ switch (cmd) {
         },
       });
     } catch (e) {
-      fail(`${files[0]}:\n${e.message}`);
+      // Errors that belong to another file (models.json, a model) already name it.
+      fail(e.file ? e.message : `${files[0]}:\n${e.message}`);
     }
     for (const w of page.warnings) console.error(`⚠ ${w}`);
-    if (page.warnings.length) console.error('(these slots are never drawn; --strict makes this an error)');
+    if (page.warnings.some((w) => /model slot/.test(w))) console.error('(these slots are never drawn; --strict makes this an error)');
     writeFileSync(flags.out, page.html);
     const kib = Buffer.byteLength(page.html) / 1024;
     const budget = num('budget') ?? 2048;

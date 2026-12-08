@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act } from 'react';
+import { Component, act } from 'react';
 import { type RootState, advance, createRoot, extend } from '@react-three/fiber';
 import * as THREE from 'three';
 import { type Group, Material, Mesh } from 'three';
@@ -103,5 +103,65 @@ describe('FlowScene (react-three-fiber)', () => {
     roots.length = 0;
     expect(dispose).toHaveBeenCalled();
     expect(own).toBeInstanceOf(Material);
+  });
+
+  it('rejects a bad speed or maxStepsPerFrame instead of freezing silently', async () => {
+    const sim = new Simulation();
+    line(sim);
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+    for (const [props, msg] of [
+      [{ speed: Number.NaN }, /FlowScene: speed must be a finite number >= 0, got NaN/],
+      [{ speed: -2 }, /speed must be a finite number >= 0, got -2/],
+      [{ maxStepsPerFrame: 0 }, /maxStepsPerFrame must be a whole number >= 1, got 0/],
+    ] as const) {
+      let caught: unknown;
+      class Boundary extends Component<{ children: React.ReactNode }, { failed: boolean }> {
+        override state = { failed: false };
+        static getDerivedStateFromError() {
+          return { failed: true };
+        }
+        override componentDidCatch(e: unknown) {
+          caught = e;
+        }
+        override render() {
+          return this.state.failed ? null : this.props.children;
+        }
+      }
+      await mount(
+        <Boundary>
+          <FlowScene source={sim} {...props} />
+        </Boundary>,
+      );
+      expect(String(caught)).toMatch(msg);
+    }
+    err.mockRestore();
+  });
+
+  it('a visual whose update throws is reported (once, or to onError), not swallowed', async () => {
+    const sim = new Simulation();
+    line(sim);
+    const broken: EquipmentRenderer = (n) =>
+      n.id === 'st'
+        ? {
+            object: new Mesh(new BoxGeometry(), new MeshStandardMaterial()),
+            update: () => {
+              throw new Error('boom');
+            },
+          }
+        : null;
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+    await mount(<FlowScene source={sim} renderers={[broken]} />);
+    for (let i = 1; i <= 5; i++) await act(async () => advance(i * 100));
+    const ours = err.mock.calls.filter((c) => String(c[0]).includes('FlowScene'));
+    expect(ours).toHaveLength(1);
+    expect(String(ours[0]![0])).toMatch(/the visual of "st" failed to update/);
+    expect((ours[0]![1] as Error).message).toBe('boom');
+    err.mockRestore();
+
+    const seen: string[] = [];
+    await mount(<FlowScene source={sim} renderers={[broken]} onError={(e, id) => seen.push(`${id}: ${(e as Error).message}`)} />);
+    for (let i = 6; i <= 8; i++) await act(async () => advance(i * 100));
+    expect(seen.length).toBeGreaterThanOrEqual(3);
+    expect(seen[0]).toBe('st: boom');
   });
 });

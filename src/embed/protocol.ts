@@ -37,7 +37,11 @@ export interface KpiValue {
 
 /** Scene → host. */
 export type SceneMessage =
-  | { of3d: 1; type: 'ready'; title: string; duration: number; kpis: string[] }
+  /**
+   * The scene has started. `session` is a random id per page load, so a host can
+   * tell a reloaded (or different) scene from a repeat answer to `hello`.
+   */
+  | { of3d: 1; type: 'ready'; title: string; duration: number; kpis: string[]; session?: string }
   | { of3d: 1; type: 'frame'; time: number; playing: boolean; speed: number; kpis: KpiValue[]; selected: number | null }
   | { of3d: 1; type: 'rendered'; id: number; time: number }
   /** A command failed. `id` is the request's id when it was a `render`. */

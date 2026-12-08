@@ -1,11 +1,11 @@
-import { Color, Group, InstancedMesh, type Material, Matrix4, Mesh, MeshStandardMaterial, type Object3D } from 'three';
+import { BufferAttribute, type BufferGeometry, Color, Group, InstancedMesh, type Material, Matrix4, Mesh, MeshStandardMaterial, type Object3D, SkinnedMesh, Vector3, Vector4 } from 'three';
 
 export interface UsdzOptions {
   /** Leave out hidden objects. Default true. */
   onlyVisible?: boolean;
-  /** Most instances exported per instanced mesh (loads, rollers, …). Default 20,000. */
+  /** Most instances exported per instanced mesh (loads, rollers, …): a whole number >= 0. Default 20,000. */
   maxInstances?: number;
-  /** Leave out objects whose name matches, e.g. /^heat|^label/. */
+  /** Leave out objects whose name matches, e.g. /^heat|^label/ (the `g` and `y` flags are ignored). */
   exclude?: RegExp;
 }
 
@@ -13,8 +13,9 @@ export interface UsdzOptions {
  * The scene as it is now, as a USDZ file (OpenUSD), for NVIDIA Omniverse, Apple
  * Quick Look / Reality Composer, Blender and other USD tools. Instanced meshes
  * are written out one placed copy per instance (sharing geometry), per-instance
- * colours become materials, and non-PBR materials are converted. A snapshot:
- * motion is not exported.
+ * colours become materials, and non-PBR materials are converted. Skinned meshes
+ * (people, robots) are written in their current pose. A snapshot: motion is not
+ * exported.
  *
  * ```ts
  * const bytes = await exportUSDZ(view.scene);
@@ -30,10 +31,47 @@ export async function exportUSDZ(root: Object3D, opts: UsdzOptions = {}): Promis
   return out;
 }
 
-/** The scene as plain meshes in world space: instances expanded, materials made PBR. Used by `exportUSDZ`. */
+/** A skinned mesh's geometry in its current pose (bone transforms applied), without skin attributes. */
+function bakeSkin(o: SkinnedMesh): BufferGeometry {
+  const src = o.geometry;
+  const g = src.clone();
+  g.deleteAttribute('skinIndex');
+  g.deleteAttribute('skinWeight');
+  const pos = src.getAttribute('position');
+  if (!o.skeleton || !pos || !src.getAttribute('skinIndex') || !src.getAttribute('skinWeight')) return g;
+  const out = new Float32Array(pos.count * 3);
+  const v = new Vector3();
+  for (let i = 0; i < pos.count; i++) {
+    o.applyBoneTransform(i, v.fromBufferAttribute(pos, i));
+    v.toArray(out, i * 3);
+  }
+  g.setAttribute('position', new BufferAttribute(out, 3));
+  const nrm = src.getAttribute('normal');
+  if (nrm) {
+    const n = new Float32Array(nrm.count * 3);
+    const d = new Vector4();
+    for (let i = 0; i < nrm.count; i++) {
+      o.applyBoneTransform(i, d.set(nrm.getX(i), nrm.getY(i), nrm.getZ(i), 0));
+      v.set(d.x, d.y, d.z).normalize().toArray(n, i * 3);
+    }
+    g.setAttribute('normal', new BufferAttribute(n, 3));
+  }
+  g.computeBoundingBox();
+  g.computeBoundingSphere();
+  return g;
+}
+
+/** The scene as plain meshes in world space: instances expanded, skinned meshes posed, materials made PBR. Used by `exportUSDZ`. */
 export function flattenForExport(root: Object3D, opts: UsdzOptions = {}): Group {
   const onlyVisible = opts.onlyVisible ?? true;
   const max = opts.maxInstances ?? 20_000;
+  if (typeof onlyVisible !== 'boolean') throw new TypeError(`exportUSDZ: onlyVisible must be true or false, got ${String(onlyVisible)}`);
+  if (typeof max !== 'number' || !Number.isInteger(max) || max < 0)
+    throw new RangeError(`exportUSDZ: maxInstances must be a whole number >= 0, got ${String(opts.maxInstances)}`);
+  if (opts.exclude !== undefined && !(opts.exclude instanceof RegExp))
+    throw new TypeError(`exportUSDZ: exclude must be a RegExp, got ${typeof opts.exclude}`);
+  // A /g or /y regex is stateful (lastIndex): test with a copy without those flags.
+  const exclude = opts.exclude && new RegExp(opts.exclude.source, opts.exclude.flags.replace(/[gy]/g, ''));
   const group = new Group();
   group.name = 'openflow3d';
   const pbr = new Map<string, MeshStandardMaterial>();
@@ -61,7 +99,7 @@ export function flattenForExport(root: Object3D, opts: UsdzOptions = {}): Group 
   const c = new Color();
   const visit = (o: Object3D) => {
     if (onlyVisible && !o.visible) return;
-    if (opts.exclude?.test(o.name)) return;
+    if (exclude?.test(o.name)) return;
     if (o instanceof InstancedMesh) {
       const n = Math.min(o.count, max);
       if (o.count > max)
@@ -81,7 +119,8 @@ export function flattenForExport(root: Object3D, opts: UsdzOptions = {}): Group 
       }
     } else if (o instanceof Mesh) {
       const mats = Array.isArray(o.material) ? o.material : [o.material];
-      const copy = new Mesh(o.geometry, mats.length === 1 ? standard(mats[0]!) : mats.map((x) => standard(x)));
+      const geometry = o instanceof SkinnedMesh ? bakeSkin(o) : o.geometry;
+      const copy = new Mesh(geometry, mats.length === 1 ? standard(mats[0]!) : mats.map((x) => standard(x)));
       copy.name = o.name;
       o.matrixWorld.decompose(copy.position, copy.quaternion, copy.scale);
       group.add(copy);

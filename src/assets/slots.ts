@@ -62,7 +62,7 @@ export function checkModelSlots(slots: Iterable<string>, nodeIds?: Iterable<stri
 }
 
 /** The closest option within a few edits, or null. */
-function closest(word: string, options: string[]): string | null {
+export function closest(word: string, options: string[]): string | null {
   let best: string | null = null;
   let bestD = Infinity;
   for (const o of options) {

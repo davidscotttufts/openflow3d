@@ -4,6 +4,21 @@ import type { Simulation } from '../core/simulation.js';
 import type { Timeline } from '../core/timeline.js';
 import { FlowView, type FlowViewOptions } from '../three/view.js';
 import { FlowViewContext, type ViewLike } from './context.js';
+import { isDev } from '../core/dev.js';
+
+/** Options applied to the live view when they change (the rest are read only when it is built). */
+const LIVE = new Set(['models', 'heat', 'bottlenecks']);
+const plain = (v: unknown): v is Record<string, unknown> =>
+  !!v && typeof v === 'object' && (Array.isArray(v) || Object.getPrototypeOf(v) === Object.prototype || Object.getPrototypeOf(v) === null);
+/** Same value: plain objects and arrays compared deeply, functions ignored (inline callbacks change identity every render), anything else by identity. */
+function sameValue(a: unknown, b: unknown, depth = 0): boolean {
+  if (Object.is(a, b)) return true;
+  if (typeof a === 'function' && typeof b === 'function') return true;
+  if (!plain(a) || !plain(b) || Array.isArray(a) !== Array.isArray(b) || depth > 8) return false;
+  const ka = Object.keys(a);
+  const kb = Object.keys(b);
+  return ka.length === kb.length && ka.every((k) => Object.prototype.hasOwnProperty.call(b, k) && sameValue(a[k], b[k], depth + 1));
+}
 
 /**
  * Props of `<OpenFlowView>`. Changing `source` rebuilds the view. `speed`,
@@ -44,11 +59,17 @@ export const OpenFlowView = forwardRef<FlowView | null, OpenFlowViewProps>(funct
   // What the live view already shows, so the effects below skip a redundant first call.
   const bottleneckKey = JSON.stringify(bottlenecks ?? false);
   const applied = useRef({ models, heat, bottleneckKey, initialView });
+  /** The options the live view was built with, and the props already warned about. */
+  const built = useRef<{ options: Record<string, unknown>; warned: Set<string> } | null>(null);
+  /** The view the build effect made last (effects of a render may still hold a disposed one). */
+  const live = useRef<FlowView | null>(null);
 
   useEffect(() => {
     const el = host.current;
     if (!el) return;
     const fv = new FlowView({ ...optionsRef.current, container: el, source, speed: speed ?? 1 });
+    live.current = fv;
+    built.current = { options: { ...optionsRef.current }, warned: built.current?.warned ?? new Set() };
     if (initialView) fv.setView(initialView);
     const o = optionsRef.current;
     applied.current = { models: o.models, heat: o.heat, bottleneckKey: JSON.stringify(o.bottlenecks ?? false), initialView };
@@ -58,36 +79,51 @@ export const OpenFlowView = forwardRef<FlowView | null, OpenFlowViewProps>(funct
     return () => {
       off();
       fv.dispose();
+      if (live.current === fv) live.current = null;
       setView(null);
     };
     // Rebuild only when the source changes; other options apply on the next rebuild.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [source]);
 
+  // Development: say when a prop that is read only at build time changes without a rebuild.
   useEffect(() => {
-    if (view && speed !== undefined) view.speed = speed;
+    const b = built.current;
+    if (!b || !isDev()) return;
+    const now = optionsRef.current as Record<string, unknown>;
+    for (const k of new Set([...Object.keys(b.options), ...Object.keys(now)])) {
+      if (LIVE.has(k) || b.warned.has(k) || sameValue(b.options[k], now[k])) continue;
+      b.warned.add(k);
+      console.warn(
+        `openflow3d <OpenFlowView>: the "${k}" prop changed, but it is only read when the view is built, so the change is ignored. Give the component a new \`key\` to rebuild it (see docs/react.md).`,
+      );
+    }
+  });
+
+  useEffect(() => {
+    if (view && view === live.current && speed !== undefined) view.speed = speed;
   }, [view, speed]);
 
   useEffect(() => {
-    if (!view || applied.current.models === models) return;
+    if (!view || view !== live.current || applied.current.models === models) return;
     applied.current.models = models;
     view.setModels(models ?? null);
   }, [view, models]);
 
   useEffect(() => {
-    if (!view || applied.current.heat === heat) return;
+    if (!view || view !== live.current || applied.current.heat === heat) return;
     applied.current.heat = heat;
     view.setHeat(heat ?? null);
   }, [view, heat]);
 
   useEffect(() => {
-    if (!view || applied.current.bottleneckKey === bottleneckKey) return;
+    if (!view || view !== live.current || applied.current.bottleneckKey === bottleneckKey) return;
     applied.current.bottleneckKey = bottleneckKey;
     view.setBottlenecks(JSON.parse(bottleneckKey) as boolean | { threshold?: number; max?: number });
   }, [view, bottleneckKey]);
 
   useEffect(() => {
-    if (!view || applied.current.initialView === initialView) return;
+    if (!view || view !== live.current || applied.current.initialView === initialView) return;
     applied.current.initialView = initialView;
     if (initialView) view.setView(initialView);
   }, [view, initialView]);

@@ -85,13 +85,13 @@ describe('connectScene', () => {
     const c = connectScene(iframe);
     fromScene({ of3d: 1, type: 'ready', title: 'T', duration: 900, kpis: [] });
     await c.ready;
-    const p = c.render(Number.NaN);
+    const p = c.render(5);
     const req = sent.at(-1) as { id: number };
     const errors: string[] = [];
     c.onError((m) => errors.push(m));
-    fromScene({ of3d: 1, type: 'error', message: 'time must be finite', id: req.id });
-    await expect(p).rejects.toThrow(/time must be finite/);
-    expect(errors).toEqual(['time must be finite']);
+    fromScene({ of3d: 1, type: 'error', message: 'scene failed to draw', id: req.id });
+    await expect(p).rejects.toThrow(/scene failed to draw/);
+    expect(errors).toEqual(['scene failed to draw']);
     c.disconnect();
   });
 
@@ -103,5 +103,68 @@ describe('connectScene', () => {
     c.disconnect();
     await expect(p).rejects.toThrow(/disconnected/);
     await expect(c.render(11)).rejects.toThrow(/disconnected/);
+  });
+
+  it('a reloaded frame: re-subscribes, refreshes info, and tells onReady (scene without a session id)', async () => {
+    let onload: (() => void) | undefined;
+    const frame = { contentWindow: frameWindow, addEventListener: (e: string, f: () => void) => e === 'load' && (onload = f), removeEventListener: () => {} };
+    const c = connectScene(frame as unknown as HTMLIFrameElement);
+    const readies: string[] = [];
+    c.onReady((i) => readies.push(i.title));
+    c.onFrame(() => {}, 100);
+    fromScene({ of3d: 1, type: 'ready', title: 'T', duration: 100, kpis: [] });
+    await c.ready;
+    expect(sent.filter((m) => (m as { type: string }).type === 'subscribe')).toEqual([{ of3d: 1, type: 'subscribe', ms: 100 }]); // once, not twice
+    const lost = c.render(50); // posted to the old page, which goes away
+    sent.length = 0;
+    onload!();
+    c.play(); // queued until the new page is ready
+    expect(sent).toEqual([{ of3d: 1, type: 'hello' }]);
+    fromScene({ of3d: 1, type: 'ready', title: 'T2', duration: 200, kpis: ['x'] });
+    expect(sent).toEqual([{ of3d: 1, type: 'hello' }, { of3d: 1, type: 'play' }, { of3d: 1, type: 'subscribe', ms: 100 }]);
+    expect(c.info).toEqual({ title: 'T2', duration: 200, kpis: ['x'] });
+    expect(readies).toEqual(['T', 'T2']);
+    await expect(lost).rejects.toThrow(/reloaded/);
+    c.disconnect();
+  });
+
+  it('uses the session id: a repeat ready is ignored, a new session is a new scene even without a load event', async () => {
+    const c = connectScene(iframe);
+    const readies: string[] = [];
+    c.onReady((i) => readies.push(i.title));
+    c.onFrame(() => {}, 250);
+    fromScene({ of3d: 1, type: 'ready', title: 'A', duration: 10, kpis: [], session: 's1' });
+    fromScene({ of3d: 1, type: 'ready', title: 'A', duration: 10, kpis: [], session: 's1' }); // answer to a hello
+    expect(readies).toEqual(['A']);
+    expect(sent.filter((m) => (m as { type: string }).type === 'subscribe').length).toBe(1);
+    fromScene({ of3d: 1, type: 'ready', title: 'B', duration: 20, kpis: [], session: 's2' });
+    expect(readies).toEqual(['A', 'B']);
+    expect(sent.filter((m) => (m as { type: string }).type === 'subscribe').length).toBe(2);
+    await expect(c.ready).resolves.toEqual({ title: 'A', duration: 10, kpis: [] }); // the first one
+    c.disconnect();
+  });
+
+  it('checks command arguments on the host side, before sending', async () => {
+    const c = connectScene(iframe);
+    expect(() => c.seek(Number.NaN)).toThrow(/seek: time must be a finite number, got NaN/);
+    expect(() => c.seek('5' as unknown as number)).toThrow(RangeError);
+    expect(() => c.setSpeed(-3)).toThrow(/speed must be >= 0/);
+    expect(() => c.setSpeed(Number.POSITIVE_INFINITY)).toThrow(RangeError);
+    expect(() => c.setView('top' as 'orbit')).toThrow(/view must be one of orbit, plan, ride, got top/);
+    expect(() => c.setHeat('heat' as 'congestion')).toThrow(/heat must be null/);
+    expect(() => c.select(1.5)).toThrow(/whole number/);
+    expect(() => c.showControls('no' as unknown as boolean)).toThrow(TypeError);
+    expect(() => c.onFrame(() => {}, 0)).toThrow(/ms must be a positive number/);
+    await expect(c.render(Number.NaN)).rejects.toThrow(/render: time must be a finite number/);
+    c.setSpeed(0);
+    c.setHeat(null);
+    c.select(null);
+    fromScene({ of3d: 1, type: 'ready', title: 'T', duration: 9, kpis: [] });
+    expect(sent.slice(1)).toEqual([
+      { of3d: 1, type: 'speed', speed: 0 },
+      { of3d: 1, type: 'heat', heat: null },
+      { of3d: 1, type: 'select', id: null },
+    ]);
+    c.disconnect();
   });
 });

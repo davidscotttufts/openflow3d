@@ -20,6 +20,8 @@ export function hasWebGPU(): boolean {
  */
 export async function createFlowView(opts: CreateViewOptions): Promise<FlowView & { backend: 'webgpu' | 'webgl' }> {
   const want = opts.backend ?? 'auto';
+  if (want !== 'auto' && want !== 'webgpu' && want !== 'webgl')
+    throw new RangeError(`createFlowView: backend must be 'auto', 'webgpu' or 'webgl', got ${JSON.stringify(want)}`);
   if (want === 'webgl' || (want === 'auto' && !hasWebGPU())) return Object.assign(new FlowView(opts), { backend: 'webgl' as const });
   const mod = (await import('three/webgpu')) as unknown as { WebGPURenderer?: new (o: object) => WebGLRenderer & { init(): Promise<void>; backend?: { isWebGPUBackend?: boolean } } };
   // The standalone script leaves the WebGPU build out.

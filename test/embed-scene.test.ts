@@ -61,12 +61,26 @@ describe('serveEmbed (scene side)', () => {
     expect(posted).toEqual([]); // not ready yet: nothing to say
     release();
     await tick();
-    expect(posted).toEqual([{ of3d: 1, type: 'ready', title: 'T', duration: 600, kpis: ['out'] }]);
+    expect(posted).toEqual([{ of3d: 1, type: 'ready', title: 'T', duration: 600, kpis: ['out'], session: expect.any(String) }]);
     // A host that connected after that first ready (its listener missed it):
     fromHost({ of3d: 1, type: 'hello' });
     await tick();
     expect(posted.filter((m) => m.type === 'ready').length).toBe(2);
     stop();
+  });
+
+  it('answers an unknown message type with an error, and each page has its own session id', async () => {
+    const a = serveEmbed(fakeView().view, { title: 'A', duration: 1, kpis: [] });
+    await tick();
+    a();
+    const b = serveEmbed(fakeView().view, { title: 'B', duration: 1, kpis: [] });
+    await tick();
+    const [ra, rb] = posted.filter((m) => m.type === 'ready');
+    expect(ra!.session).not.toBe(rb!.session);
+    fromHost({ of3d: 1, type: 'teleport' });
+    await tick();
+    expect(posted.at(-1)).toEqual({ of3d: 1, type: 'error', message: 'openflow3d: unknown message type "teleport"' });
+    b();
   });
 
   it('clamps seek and render times to the run; rejects non-finite times with the request id', async () => {
