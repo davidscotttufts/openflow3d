@@ -181,12 +181,62 @@ Status: 1.0.0-rc.5 is on npm (`next` dist-tag). Pushing a `vX.Y.Z` tag publishes
 - [x] npm package `openflow3d` with `openflow3d/three` and `openflow3d/react` entry points: `npm install openflow3d`
 - [x] Contribution guide and examples gallery: [CONTRIBUTING.md](CONTRIBUTING.md) and `site/gallery.html`
 
+## v1.x: AI, agents and learning
+
+Every item here is opt-in and additive: new entry points (`openflow3d/ai`, `openflow3d/ml`, `openflow3d/data`, `openflow3d/synth`) and a separate Python package (`openflow3d-gym`), with optional fields on existing classes and scenarios. Each phase must keep every bundled example and the validation script producing identical results, add exports without changing any, stay inside the standalone bundle budgets (the AI entry points are not in them), and leave the determinism tests untouched. The principle: **the simulation owns time; agents own choices.**
+
+### Phase 0: separate randomness and measure properly
+- [ ] Named random streams (`demand`, `failures`, `policy:<id>`) with saved and restored state; the root stream's sequence unchanged
+- [ ] Variance and percentiles in statistics; a per-order cycle-time table
+- [ ] Replication summaries with confidence intervals, and paired differences under common random numbers
+- [ ] Shifting-bottleneck (active-period) metric
+
+### Phase 1: every decision point pluggable
+- [ ] `Policy` types, decision-point kinds and a registry of today's heuristics as named defaults
+- [ ] Fleet hooks: which vehicle takes a task, drop-off, parking, yielding, priority
+- [ ] Crew hooks: which person takes a task, which task next
+- [ ] Order release, storage slot and lift/shuttle sequencing, sorter chute hooks
+- [ ] Optional `policy: {name, params}` in scenario files, with schema and validation
+
+### Phase 2: people, forklifts and AMRs as agents
+- [ ] `Agent` layer: id, kind, seeded attributes and an own policy per person or vehicle; proposals granted by a deterministic arbiter (default rules reproduce pool mode bit for bit)
+- [ ] Decision driver: advance to the next decision, pending (asynchronous) answers, decision log, replay and divergence detection
+- [ ] Language-model policy adapter: provider-agnostic, shared queries for similar agents, budget caps, recorded answers for exact replay
+- [ ] Human factors: shifts, breaks, fatigue and learning curves, skills; a walking graph for people
+- [ ] Near-miss and lane-crossing metrics between people and vehicles
+- [ ] Faster route search and an optional multi-agent traffic planner
+- [ ] Agent labels and decision overlays in the 3D view
+
+### Phase 3: training and optimisation bridges
+- [ ] `openflow3d-env`: a JSON-over-stdio environment server, many instances per process
+- [ ] `openflow3d-gym` (Python): Gymnasium and PettingZoo environments, vectorised, seeded through `reset(seed)`
+- [ ] Policies that cross into workers: rule tables and ONNX models
+- [ ] ONNX policy runtime, CPU-pinned for exact repeats in Node and the browser
+- [ ] Decision-variable schema and batch evaluation for ask-and-tell optimisers (Optuna, pymoo), plus a small in-browser optimiser
+
+### Phase 4: assistant tools (MCP v2)
+- [ ] New tools: parameter sweeps, optimise, explain bottleneck, KPI series, scenario diff, list policies, and step/observe/act for agents
+- [ ] Stateless MCP spec, long runs as tasks, a Node worker pool
+- [ ] Interactive 3D playback inside the chat (MCP Apps)
+- [ ] Built-in sanity checks (conservation, Little's law, queueing references) and a published benchmark of assistant-built scenarios: success and silent-failure rates per release
+
+### Phase 5: live twin, calibration and alarms
+- [ ] Start a simulation from observed state: vehicles, queues, storage contents
+- [ ] Event-log export (OCEL 2.0, XES)
+- [ ] Log import, distribution fitting and whole-system calibration
+- [ ] Shadow mode: the simulation predicts, live data observes, drift raises an alarm
+
+### Phase 6: surrogates and synthetic data
+- [ ] Surrogate models trained on runs, ONNX inference, screening inside the optimiser (the full simulation confirms every pick)
+- [ ] ID render pass and COCO labels for training camera models
+- [ ] Agent trajectory and fault-labelled event export
+
 ## Later and ideas
 
 - Live data connectors (WebSocket, MQTT) for true digital-twin mode: vehicles and VDA 5050 done (`LiveFleet`, `connectMqtt`); conveyor and PLC states next
 - VR/XR walkthroughs
 - Shared multiplayer viewing
-- AI scenario assistant ("what happens if order volume doubles at 2 pm?")
+- AI scenario assistant ("what happens if order volume doubles at 2 pm?"): the MCP server is done; more in v1.x above
 - Drag-and-drop layout editor (import from DXF and JSON layouts is done: `openflow3d import`)
 - Energy and CO₂ model
 
