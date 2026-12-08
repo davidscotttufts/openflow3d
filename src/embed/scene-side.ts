@@ -29,7 +29,8 @@ export function serveEmbed(view: FlowView, info: { title: string; duration: numb
     });
   });
   let isReady = false;
-  const announce = () => post({ of3d: 1, type: 'ready', title: info.title, duration: info.duration, kpis: info.kpis.map((k) => k.name) });
+  const session = Math.random().toString(36).slice(2) + Date.now().toString(36);
+  const announce = () => post({ of3d: 1, type: 'ready', title: info.title, duration: info.duration, kpis: info.kpis.map((k) => k.name), session });
   /** A time from the host: finite, clamped to [0, duration]. */
   const timeOf = (v: unknown): number => {
     const t = typeof v === 'number' ? v : Number.NaN;
@@ -80,6 +81,8 @@ export function serveEmbed(view: FlowView, info: { title: string; duration: numb
         case 'hello':
           if (isReady) announce();
           break;
+        default:
+          throw new Error(`openflow3d: unknown message type ${JSON.stringify((m as { type: string }).type)}`);
       }
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);

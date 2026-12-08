@@ -77,14 +77,44 @@ interface Gltf {
   skins?: unknown[];
 }
 
+/**
+ * What is wrong with a GLB file's container (truncated, a bad chunk), or null
+ * when it looks whole (or is not a GLB at all: JSON glTF is checked elsewhere).
+ */
+export function glbProblem(data: Uint8Array): string | null {
+  const n = data.byteLength;
+  const dv = new DataView(data.buffer, data.byteOffset, n);
+  if (n < 4 || dv.getUint32(0, true) !== 0x46546c67) return null;
+  if (n < 20) return `GLB is truncated: ${n} bytes, too short for its header`;
+  const version = dv.getUint32(4, true);
+  if (version !== 2) return `GLB version ${version} is not supported (glTF 2.0 only)`;
+  const total = dv.getUint32(8, true);
+  if (n < total) return `GLB is truncated: its header says ${total} bytes, the file has ${n}`;
+  const jsonLen = dv.getUint32(12, true);
+  if (dv.getUint32(16, true) !== 0x4e4f534a) return 'GLB: first chunk is not JSON';
+  if (20 + jsonLen > total) return `GLB is corrupt: its JSON chunk (${jsonLen} bytes) runs past the end of the file (${total} bytes)`;
+  let p = 20 + jsonLen + ((4 - (jsonLen % 4)) % 4);
+  while (p + 8 <= total) {
+    const len = dv.getUint32(p, true);
+    if (p + 8 + len > total) return `GLB is truncated: a chunk of ${len} bytes at offset ${p} runs past the end of the file (${total} bytes)`;
+    p += 8 + len;
+  }
+  return null;
+}
+
 /** Read a GLB (binary) or glTF (JSON) file's structure. External buffers and images are not read. */
 export function inspectGltf(data: Uint8Array): AssetReport {
   const dv = new DataView(data.buffer, data.byteOffset, data.byteLength);
   let json: Gltf;
-  if (data.byteLength >= 20 && dv.getUint32(0, true) === 0x46546c67) {
+  const glbBad = glbProblem(data);
+  if (glbBad) throw new Error(glbBad);
+  if (data.byteLength >= 4 && dv.getUint32(0, true) === 0x46546c67) {
     const len = dv.getUint32(12, true);
-    if (dv.getUint32(16, true) !== 0x4e4f534a) throw new Error('GLB: first chunk is not JSON');
-    json = JSON.parse(new TextDecoder().decode(data.subarray(20, 20 + len)));
+    try {
+      json = JSON.parse(new TextDecoder().decode(data.subarray(20, 20 + len)));
+    } catch (e) {
+      throw new Error(`GLB: its JSON chunk is not valid JSON (${e instanceof Error ? e.message : String(e)})`);
+    }
   } else {
     const head = data.byteLength >= 4 ? [...data.subarray(0, 4)].map((b) => b.toString(16).padStart(2, '0')).join(' ') : 'too short';
     try {
@@ -95,6 +125,8 @@ export function inspectGltf(data: Uint8Array): AssetReport {
     if (!json || typeof json !== 'object' || Array.isArray(json) || !('asset' in json))
       throw new Error('not a glTF/GLB file: JSON without the "asset" property every glTF file has');
   }
+  const version = String((json.asset as { version?: unknown } | undefined)?.version ?? '');
+  if (!version.startsWith('2.')) throw new Error(`glTF version ${version || '(missing)'} is not supported (glTF 2.0 only)`);
   const acc = json.accessors ?? [];
   const meshes = (json.meshes ?? []).map((m, i) => {
     let vertices = 0;

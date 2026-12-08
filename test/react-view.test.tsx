@@ -82,6 +82,38 @@ describe('OpenFlowView', () => {
   });
 });
 
+describe('OpenFlowView: build-time props', () => {
+  it('warns (once per prop) when a build-time prop changes without a new key', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { sim } = line();
+    const renderer = stubRenderer();
+    const base = { source: sim, renderer, autoplay: false };
+    const { rerender } = render(<OpenFlowView {...base} theme={{ background: 0x111111 }} lighting="studio" describe={() => 'x'} />);
+    // The same values, as new inline objects and functions: no warning.
+    rerender(<OpenFlowView {...base} theme={{ background: 0x111111 }} lighting="studio" describe={() => 'x'} heat="congestion" />);
+    expect(warn).not.toHaveBeenCalled();
+    rerender(<OpenFlowView {...base} theme={{ background: 0x222222 }} lighting="studio" describe={() => 'y'} heat="congestion" />);
+    rerender(<OpenFlowView {...base} theme={{ background: 0x333333 }} lighting="flat" describe={() => 'z'} heat="congestion" />);
+    const msgs = warn.mock.calls.map((c) => String(c[0]));
+    expect(msgs).toEqual([
+      expect.stringMatching(/<OpenFlowView>: the "theme" prop changed, but it is only read when the view is built.*new `key`/),
+      expect.stringMatching(/the "lighting" prop changed/),
+    ]);
+    warn.mockRestore();
+  });
+
+  it('a new source together with a live prop change does not touch the disposed view', () => {
+    const renderer = stubRenderer();
+    const ref = createRef<FlowView>();
+    const { rerender } = render(<OpenFlowView ref={ref} source={line().sim} renderer={renderer} autoplay={false} />);
+    const first = ref.current!;
+    expect(() => rerender(<OpenFlowView ref={ref} source={line().sim} renderer={renderer} autoplay={false} heat="congestion" initialView="plan" speed={4} />)).not.toThrow();
+    expect(ref.current).not.toBe(first);
+    expect(ref.current!.heat).toBe('congestion');
+    expect(() => first.seek(1)).toThrow(/FlowView\.seek: the view has been disposed/);
+  });
+});
+
 describe('React kit accessibility and text', () => {
   /** A ViewLike over a real FlowView-free simulation. */
   function fake(sim: Simulation, strings?: object) {

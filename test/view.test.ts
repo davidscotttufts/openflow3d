@@ -167,6 +167,45 @@ describe('FlowView (stub renderer)', () => {
   }, 60_000);
 });
 
+describe('FlowView after dispose, and on a warmed-up simulation', () => {
+  it('seek, renderAt, select, setView, setHeat, frameAll and setModels throw a clear error after dispose', () => {
+    const { v } = view();
+    v.dispose();
+    for (const [name, call] of [
+      ['seek', () => v.seek(10)],
+      ['renderAt', () => v.renderAt(10)],
+      ['select', () => v.select(null)],
+      ['setView', () => v.setView('plan')],
+      ['setHeat', () => v.setHeat(null)],
+      ['frameAll', () => v.frameAll()],
+      ['setModels', () => v.setModels(null)],
+    ] as const)
+      expect(call, name).toThrow(new RegExp(`^FlowView\\.${name}: the view has been disposed; make a new FlowView$`));
+    v.pause(); // harmless: no throw
+    expect(v.playing).toBe(false);
+  });
+
+  it('strings: a wrong kind of entry fails at construction with the key name', () => {
+    expect(() => view({ strings: { loadsInSystem: 'x' as never } })).toThrow(/FlowView strings: strings\.loadsInSystem must be a function/);
+  });
+
+  // The view starts its Monitor when it is built; on a Simulation that has already run, the
+  // first samples must not count the run before the view as busy time in the first window.
+  // TODO(r2-engine): enable once the core Monitor fix (busyShare baseline for a late Monitor) is on main.
+  it.skip('a view built on a simulation that has already run shows true utilisation, not ~100%', () => {
+    const sim = new Simulation({ seed: 1 });
+    const k = new Sink(sim, { id: 'k' });
+    const st = new Station(sim, { id: 'st', position: vec3(0, 0.8, 0), processTime: 10, output: k });
+    new Source(sim, { id: 'src', output: st, interval: 40 }); // st is 25% busy
+    sim.run(1000);
+    const { v } = view({ source: sim, bottlenecks: { threshold: 0.5 }, heat: 'utilisation' });
+    v.seek(sim.time + 5.02);
+    expect(v.bottlenecks).toEqual([]);
+    v.seek(sim.time + 300);
+    expect(v.bottlenecks).toEqual([]);
+  });
+});
+
 describe('FlowView input validation', () => {
   it('speed must be finite and >= 0', () => {
     const { v } = view();

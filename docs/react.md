@@ -18,6 +18,8 @@ openflow3d has two React entry points:
 | `onReady`, `onSelect` | The latest callbacks are used; no rebuild. |
 | everything else (`theme`, `lighting`, `quality`, `renderer`, `renderers`, `strings`, `tooltip`, `keyboard`, ...) | Read only when the view is built. To apply a change, give the component a new `key`. |
 
+In development builds (unless your bundler sets `process.env.NODE_ENV` to `'production'`), changing one of these read-at-build props without a new `key` logs a console warning naming the prop, once per prop. Plain objects are compared by value (an inline `theme={{ ... }}` with the same values doesn't warn), and functions are not compared, since inline callbacks change identity on every render.
+
 ```tsx
 import { OpenFlowView, ControlBar } from 'openflow3d/react';
 
@@ -51,6 +53,10 @@ export function Plant({ sim }: { sim: Simulation }) {
   );
 }
 ```
+
+`speed` must be a finite number >= 0 and `maxStepsPerFrame` a whole number >= 1; anything else throws a `RangeError` when the component renders. If a part's visual fails to update (a bug in a custom renderer, say), `onError(error, nodeId)` is called; without `onError`, each failing node is reported once with `console.error`, and the frame carries on.
+
+What `<FlowScene>` does not have, compared with `FlowView` / `<OpenFlowView>`: no heat maps or bottleneck callouts, no load or node labels and tooltips, no keyboard control, focusable canvas, live region or `summary()` (the canvas, and so its accessibility, belongs to your `<Canvas>`), no seeking or timeline checkpoints, and no stats overlay. Use `<OpenFlowView>` when you need those.
 
 What rebuilds the scene: a new `source`, `models` or `ceiling`, or a `theme` with different values. The theme is compared by value, so an inline object does not rebuild the scene on every render. When the scene is rebuilt or unmounted, its geometries and materials are freed, except those that belong to the model library (yours to dispose) and the shared material cache.
 

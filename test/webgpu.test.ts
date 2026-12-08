@@ -51,6 +51,16 @@ afterEach(() => {
 });
 
 describe('createFlowView backend selection', () => {
+  it('a misspelt backend is a RangeError, not a silent WebGPU attempt', async () => {
+    withGpu(true);
+    const container = document.createElement('div');
+    await expect(createFlowView({ container, source: sim(), autoplay: false, backend: 'vulkan' as 'webgpu' })).rejects.toThrow(
+      /createFlowView: backend must be 'auto', 'webgpu' or 'webgl', got "vulkan"/,
+    );
+    await expect(createFlowView({ container, source: sim(), autoplay: false, backend: 'WebGL' as 'webgl' })).rejects.toThrow(RangeError);
+    expect(state.made).toBe(0);
+  });
+
   it('hasWebGPU follows navigator.gpu', () => {
     expect(hasWebGPU()).toBe(false);
     withGpu(true);

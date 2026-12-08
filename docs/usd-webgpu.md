@@ -17,10 +17,17 @@ Houdini and other OpenUSD tools. It's a snapshot; motion isn't exported.
   per instance, sharing geometry, so files stay small: the 5-station
   goods-to-person example is about 3.4 MB.
 - Per-instance colours become materials; basic materials become PBR.
-- Hidden objects are left out; `exclude` drops more by name, and
-  `maxInstances` caps very large instanced meshes (default 20,000; a console
-  warning names each mesh that was cut short).
-- Output passes Apple's `usdchecker`.
+- Skinned meshes (the bundled people and robots) are written in the pose they
+  show at that moment, with the bone transforms applied to their vertices.
+- Hidden objects are left out; `exclude` drops more by name (a `/g` or `/y`
+  regex works too), and `maxInstances` caps very large instanced meshes (a
+  whole number >= 0, default 20,000; a console warning names each mesh that
+  was cut short). Bad options throw a `RangeError` or `TypeError`.
+- Output passes Apple's `usdchecker`: the test suite exports the bundled robot
+  mid-animation and runs `usdchecker` on it where it is installed, and
+  everywhere checks the package structurally (stored 64-byte-aligned zip
+  entries, valid unique prim names, resolving paths and references, consistent
+  finite mesh data).
 
 `flattenForExport(scene)` gives the same flattened scene as plain three.js
 meshes, for any other exporter (GLTFExporter, for example).
@@ -33,6 +40,9 @@ import { createFlowView } from 'openflow3d/three';
 const view = await createFlowView({ source: sim, container, backend: 'auto' });
 console.log(view.backend); // 'webgpu' or 'webgl'
 ```
+
+`backend` is `'auto'` (the default), `'webgpu'` or `'webgl'`; anything else
+rejects with a `RangeError`.
 
 `createFlowView` uses three's WebGPURenderer (loaded on demand from
 `three/webgpu`) where the browser has WebGPU, otherwise WebGL. The view works

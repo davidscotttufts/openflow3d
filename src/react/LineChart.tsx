@@ -1,5 +1,5 @@
 import { type CSSProperties, useId, useState } from 'react';
-import { type Strings, defaultStrings } from '../three/strings.js';
+import { type Strings, resolveStrings } from '../three/strings.js';
 import { v } from './styles.js';
 
 export interface LineChartProps {
@@ -34,7 +34,7 @@ export function LineChart(props: LineChartProps) {
   const color = props.color ?? v.accent;
   const [hover, setHover] = useState<number | null>(null);
   const titleId = useId();
-  const t = { ...defaultStrings, ...props.strings };
+  const t = resolveStrings(props.strings, '<LineChart> strings');
   const pad = { l: 2, r: 2, t: 6, b: 4 };
   if (xs.length < 2) {
     return (

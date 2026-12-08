@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { clock, defaultStrings } from '../src/three/strings.js';
+import { describe, expect, it, vi } from 'vitest';
+import { checkStrings, clock, defaultStrings, resolveStrings } from '../src/three/strings.js';
 
 describe('strings', () => {
   it('formats the clock and plural phrases', () => {
@@ -13,5 +13,21 @@ describe('strings', () => {
 
   it('every entry is text or a function, so translations can replace any of them', () => {
     for (const [k, v] of Object.entries(defaultStrings)) expect(['string', 'function'], k).toContain(typeof v);
+  });
+
+  it('an unknown key warns once (with the closest key); a wrong kind of entry throws naming the key', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const t = resolveStrings({ play: 'Lire', plya: 'x', bogusKey: 'y' } as never, 'FlowView strings');
+    expect(t.play).toBe('Lire');
+    resolveStrings({ plya: 'x' } as never, 'FlowView strings'); // the same mistake again: no second warning
+    expect(warn.mock.calls.map((c) => c[0])).toEqual([
+      'openflow3d FlowView strings: unknown string key "plya" (did you mean "play"?): it is never shown',
+      'openflow3d FlowView strings: unknown string key "bogusKey": it is never shown',
+    ]);
+    warn.mockRestore();
+    expect(() => resolveStrings({ loadsInSystem: 'x' } as never, 'FlowView strings')).toThrow(/^FlowView strings: strings\.loadsInSystem must be a function .*got string$/);
+    expect(() => resolveStrings({ play: (() => 'x') as never }, 'w')).toThrow(/strings\.play must be text, got function/);
+    expect(() => resolveStrings('fr' as never, 'w')).toThrow(/strings must be an object/);
+    expect(checkStrings({ lang: 'fr', play: 'Lire' })).toEqual({ unknown: [], wrong: [] });
   });
 });

@@ -13,11 +13,11 @@ import { type Theme, defaultTheme } from '../three/theme.js';
 export interface FlowSceneProps {
   /** The simulation or timeline to show. */
   source: Simulation | Timeline<unknown>;
-  /** Simulated seconds per real second. Default 1. */
+  /** Simulated seconds per real second: a finite number >= 0 (else RangeError). Default 1. */
   speed?: number;
   /** Advance the simulation each frame. Default true. */
   playing?: boolean;
-  /** Cap on simulation steps per frame. Default 5000. */
+  /** Cap on simulation steps per frame: a whole number >= 1 (else RangeError). Default 5000. */
   maxStepsPerFrame?: number;
   theme?: Partial<Theme>;
   renderers?: EquipmentRenderer[];
@@ -30,6 +30,20 @@ export interface FlowSceneProps {
   selectedId?: number | null;
   /** Called with the clicked load id (or null for a click on empty space in a load miss). */
   onSelectLoad?: (id: number | null) => void;
+  /**
+   * Called when a part's visual fails to update (a bug in a custom renderer, say),
+   * with the node id. Without it, each failing node is reported once with console.error.
+   * The frame goes on either way.
+   */
+  onError?: (error: unknown, nodeId: string) => void;
+}
+
+function findNode(sim: Simulation, id: string) {
+  try {
+    return sim.node(id);
+  } catch {
+    return undefined;
+  }
 }
 
 /**
@@ -39,6 +53,10 @@ export interface FlowSceneProps {
  */
 export function FlowScene(props: FlowSceneProps) {
   const { source } = props;
+  if (props.speed !== undefined && !(typeof props.speed === 'number' && Number.isFinite(props.speed) && props.speed >= 0))
+    throw new RangeError(`FlowScene: speed must be a finite number >= 0, got ${String(props.speed)}`);
+  const msf = props.maxStepsPerFrame;
+  if (msf !== undefined && !(Number.isInteger(msf) && msf >= 1)) throw new RangeError(`FlowScene: maxStepsPerFrame must be a whole number >= 1, got ${String(msf)}`);
   // Keyed by value, not identity: an inline `theme={{ ... }}` must not rebuild the scene every render.
   const themeKey = JSON.stringify(props.theme ?? {});
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -64,7 +82,9 @@ export function FlowScene(props: FlowSceneProps) {
       }
     }
     const layer = new LoadLayer(theme, 1024, props.models ?? null);
-    return { materials, group, visuals, layer };
+    /** Nodes whose update failure was already reported to the console. */
+    const reported = new Set<string>();
+    return { materials, group, visuals, layer, reported };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [source, theme, props.models, props.ceiling]);
 
@@ -95,10 +115,17 @@ export function FlowScene(props: FlowSceneProps) {
     } else wanted.current = s.time;
     for (const [id, v] of built.visuals) {
       if (!v.update) continue;
+      // A Timeline rebuilds its simulation: a node may not be in this run (until the scene is rebuilt).
+      const node = findNode(s, id);
+      if (!node) continue;
       try {
-        v.update(s.node(id), s);
-      } catch {
-        /* node not in this run */
+        v.update(node, s);
+      } catch (err) {
+        if (props.onError) props.onError(err, id);
+        else if (!built.reported.has(id)) {
+          built.reported.add(id);
+          console.error(`openflow3d FlowScene: the visual of "${id}" failed to update (reported once per node; pass onError to handle it)`, err);
+        }
       }
     }
     built.layer.colorOf = props.colorOf;

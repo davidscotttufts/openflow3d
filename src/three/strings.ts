@@ -1,3 +1,6 @@
+import { closest } from '../assets/slots.js';
+import { devWarnOnce } from '../core/dev.js';
+
 /**
  * Every piece of text the viewer shows or announces, so it can be translated.
  * Pass the ones you change as `strings` to FlowView (or `mountScene`); the
@@ -163,6 +166,46 @@ export const defaultStrings: Strings = {
   capacityNeverKeepsUp: (load, unit, binding) => `Does not keep up even at ${load} ${unit}${binding ? `; limited by ${binding}` : ''}.`,
   scenario: 'Scenario',
 };
+
+/**
+ * Problems with a set of strings: keys that aren't string keys (with the closest
+ * one), and entries of the wrong kind (text where a function is expected, or the
+ * other way round). `unknown` are only suspicious; `wrong` would fail when shown.
+ */
+export function checkStrings(given: unknown): { unknown: string[]; wrong: string[] } {
+  const out = { unknown: [] as string[], wrong: [] as string[] };
+  if (given === undefined || given === null) return out;
+  if (typeof given !== 'object' || Array.isArray(given)) {
+    out.wrong.push(`strings must be an object of key: text, got ${Array.isArray(given) ? 'a list' : typeof given}`);
+    return out;
+  }
+  const keys = Object.keys(defaultStrings);
+  for (const [k, v] of Object.entries(given)) {
+    if (k === 'lang') continue; // a strings.json may carry its language
+    if (!Object.prototype.hasOwnProperty.call(defaultStrings, k)) {
+      const near = closest(k, keys);
+      out.unknown.push(`unknown string key "${k}"${near ? ` (did you mean "${near}"?)` : ''}: it is never shown`);
+      continue;
+    }
+    if (v === undefined) continue;
+    const want = typeof defaultStrings[k as keyof Strings];
+    if (typeof v !== want)
+      out.wrong.push(`strings.${k} must be ${want === 'function' ? `a function (it formats values, like the English one: ${String(defaultStrings[k as keyof Strings]).slice(0, 60)})` : 'text'}, got ${v === null ? 'null' : typeof v}`);
+  }
+  return out;
+}
+
+/**
+ * The full set of strings: the English defaults with `given` on top. A wrong
+ * kind of entry throws a TypeError naming the key; an unknown key warns (in
+ * development), naming `where`.
+ */
+export function resolveStrings(given: Partial<Strings> | undefined, where: string): Strings {
+  const { unknown, wrong } = checkStrings(given);
+  if (wrong.length) throw new TypeError(`${where}: ${wrong.join('; ')}`);
+  for (const u of unknown) devWarnOnce(`openflow3d ${where}: ${u}`);
+  return { ...defaultStrings, ...given };
+}
 
 /** Simulation time as hh:mm:ss. */
 export function clock(t: number): string {

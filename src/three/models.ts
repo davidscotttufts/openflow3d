@@ -18,6 +18,8 @@ import {
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { checkModelSlots } from '../assets/slots.js';
+import { checkModelOptions, isModelSource } from '../assets/spec.js';
+import { glbProblem } from '../assets/inspect.js';
 import type { FlowNode } from '../core/load.js';
 import type { Simulation } from '../core/simulation.js';
 
@@ -178,6 +180,12 @@ function groupGeometry(src: BufferGeometry, start: number, count: number): Buffe
 
 export { MODEL_SLOTS, MODEL_SLOT_PREFIXES, isKnownSlot, checkModelSlots, type ModelSlotIssue } from '../assets/slots.js';
 
+/** Throws a TypeError naming the slot (or caller) and every bad option. */
+function assertSpec(spec: unknown, where: string, checkSrc: boolean): void {
+  const bad = checkModelOptions(spec, { checkSrc });
+  if (bad.length) throw new TypeError(`${where}: ${bad.join('; ')}`);
+}
+
 function checkSlot(slot: string): void {
   for (const i of checkModelSlots([slot])) console.warn(`openflow3d: ${i.message}`);
 }
@@ -301,6 +309,8 @@ export function defaultFit(slot: string): ModelFit {
 
 /** Fit a raw model into a new root, per the spec. */
 export function fitModel(raw: Object3D, spec: ModelSpec, fit: ModelFit): Object3D {
+  assertSpec(spec, 'fitModel', false);
+  if (fit !== 'unit' && fit !== 'none') throw new TypeError(`fitModel: fit must be "unit" or "none", got ${String(fit)}`);
   const inner = new Object3D();
   if (spec.up === 'z' || spec.rotation) {
     // Turn first, so scale (per axis) and rotateY act on the upright model.
@@ -429,12 +439,21 @@ export async function loadModels(slots: ModelSlots, opts: ModelLoaderOptions = {
     }
   }
   const files = new Map<ModelSource, Promise<{ scene: Object3D; animations: AnimationClip[] }>>();
+  // The parser's own errors for a damaged file ("Unterminated string in JSON", "offset is out of bounds") don't say so.
+  const corrupt = (e: unknown): never => {
+    if (e instanceof SyntaxError || e instanceof RangeError)
+      throw new Error(`not a valid glTF/GLB file (truncated or corrupt?): ${e.message}`, { cause: e });
+    throw e;
+  };
   const read = (src: ModelSource) => {
     let p = files.get(src);
     if (!p) {
       if (src instanceof Object3D) p = Promise.resolve({ scene: src, animations: (src.animations ?? []) as AnimationClip[] });
-      else if (typeof src === 'string') p = loader.loadAsync(src).then((g) => ({ scene: g.scene, animations: g.animations }));
-      else p = loader.parseAsync(src, '').then((g) => ({ scene: g.scene, animations: g.animations }));
+      else if (typeof src === 'string') p = loader.loadAsync(src).then((g) => ({ scene: g.scene, animations: g.animations }), corrupt);
+      else {
+        const bad = glbProblem(new Uint8Array(src));
+        p = bad ? Promise.reject(new Error(bad)) : loader.parseAsync(src, '').then((g) => ({ scene: g.scene, animations: g.animations }), corrupt);
+      }
       files.set(src, p);
     }
     return p;
@@ -446,6 +465,9 @@ export async function loadModels(slots: ModelSlots, opts: ModelLoaderOptions = {
     return new PreparedModel(fitModel(copy, spec, fit), spec, raw.animations);
   };
 
+  if (!slots || typeof slots !== 'object' || Array.isArray(slots)) throw new TypeError('loadModels: slots must be an object of slot: model');
+  // Check every slot's options before loading anything.
+  for (const [slot, given] of Object.entries(slots)) assertSpec(isModelSource(given) ? { src: given } : given, `model slot "${slot}"`, true);
   const lib = new ModelLibrary();
   await Promise.all(
     Object.entries(slots).map(async ([slot, given]) => {
@@ -475,6 +497,8 @@ export async function loadModels(slots: ModelSlots, opts: ModelLoaderOptions = {
 export function modelLibrary(slots: Record<string, ModelSpec & { src: Object3D }>): ModelLibrary {
   const lib = new ModelLibrary();
   for (const [slot, spec] of Object.entries(slots)) {
+    assertSpec(spec, `modelLibrary slot "${slot}"`, false);
+    if (!(spec.src instanceof Object3D)) throw new TypeError(`modelLibrary slot "${slot}": src must be a three.js Object3D (use loadModels for files), got ${typeof spec.src}`);
     checkSlot(slot);
     const fit = spec.fit ?? defaultFit(slot);
     const model = new PreparedModel(fitModel(spec.src.clone(true), spec, fit), spec, (spec.src.animations ?? []) as AnimationClip[]);
