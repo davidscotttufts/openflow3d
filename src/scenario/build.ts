@@ -190,6 +190,7 @@ export function buildScenario(sim: Simulation, input: unknown): BuiltScenario {
           make: n.load ? () => loadInit(n.load, sim) : undefined,
           maxDwell: n.maxDwell,
           maneuverTime: n.maneuverTime,
+          unloadTo: n.unloadTo,
           trailer: n.trailer,
         });
         nodes.set(n.id, dk);

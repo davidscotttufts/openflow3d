@@ -636,10 +636,11 @@ export class Fleet implements FlowNode, BusySource, FailableParts {
         const load = v.load as Load;
         const out = (v.dropoff as FleetDropoff).output;
         if (sim.time + 1e-9 < v.handleUntil || !out.canAccept(load)) return;
+        load.log(sim.time, this.id, 'set-down');
+        // Hand over while the vehicle still holds it, so the next holder can see where it was.
+        out.accept(load);
         v.load = null;
         v.dropoff = null;
-        load.log(sim.time, this.id, 'set-down');
-        out.accept(load);
         this.park(v);
         return;
       }
@@ -685,7 +686,8 @@ export class FleetPickup implements FlowNode {
 
   poseOf(load: Load, out: Pose): Pose {
     const p = this.fleet.waypoints[this.waypoint] as Vec3;
-    // Waiting loads queue behind each other from the place, by their own lengths.
+    // Waiting loads queue behind each other from the place, by their own lengths: on the floor
+    // for forklifts, on a stand at deck height for other vehicles.
     const i = Math.max(0, this.waiting.indexOf(load));
     let d = 0;
     for (let j = 1; j <= i; j++) d += (this.waiting[j - 1] as Load).length / 2 + (this.waiting[j] as Load).length / 2 + 0.1;
@@ -693,7 +695,7 @@ export class FleetPickup implements FlowNode {
     const h = q === undefined ? 0 : (q * Math.PI) / 180;
     const dx = q === undefined ? -d : Math.cos(h) * d;
     const dz = q === undefined ? 0 : Math.sin(h) * d;
-    return setPose(out, p.x + this.place[0] + dx, p.y + 0.38, p.z + this.place[1] + dz, h);
+    return setPose(out, p.x + this.place[0] + dx, p.y + (this.fleet.kind === 'forklift' ? 0 : 0.38), p.z + this.place[1] + dz, h);
   }
 }
 

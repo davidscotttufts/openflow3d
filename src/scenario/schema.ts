@@ -220,6 +220,7 @@ export const scenarioJsonSchema = {
               output: { type: 'string' },
               maxDwell: { type: 'number', minimum: 0 },
               maneuverTime: { type: 'number', minimum: 0 },
+              unloadTo: { type: 'array', items: { type: 'number' }, minItems: 2, maxItems: 2 },
             },
           },
         ],

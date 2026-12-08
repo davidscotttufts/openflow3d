@@ -1,5 +1,8 @@
 import { CylinderGeometry, DoubleSide, Euler, Group, InstancedMesh, type Material, Matrix4, Mesh, MeshStandardMaterial, type Object3D, Quaternion, SphereGeometry, Vector3 } from 'three';
-import { TruckDock } from '../core/equipment/dock.js';
+import { RAMP_FOOT, TruckDock } from '../core/equipment/dock.js';
+
+/** Height of a trailer floor, in metres (as the dock places loads). */
+const DECK = 1.2;
 import { Fleet } from '../core/equipment/fleet.js';
 import { Depalletizer, Palletizer } from '../core/equipment/palletizer.js';
 import { LoopSorter } from '../core/equipment/sorter.js';
@@ -273,19 +276,33 @@ export const dockRenderer: EquipmentRenderer = (node, ctx) => {
   g.name = `dock:${d.id}`;
   g.position.set(d.frame.origin.x, d.frame.origin.y, d.frame.origin.z);
   applyYawPitch(g, d.frame.yaw);
-  // Door frame and leveller; the trailer backs up along −x.
+  // Door frame, tall enough for the trailer; the trailer backs up along −x.
+  const doorTop = Math.max(3.4, DECK + d.trailer.height + 0.35);
   g.add(
     instanced(
-      [boxMatrix(-0.15, 0, -1.6, 0.05, 3.4, -1.45), boxMatrix(-0.15, 0, 1.45, 0.05, 3.4, 1.6), boxMatrix(-0.15, 3.2, -1.6, 0.05, 3.4, 1.6)],
+      [boxMatrix(-0.15, 0, -1.6, 0.05, doorTop, -1.45), boxMatrix(-0.15, 0, 1.45, 0.05, doorTop, 1.6), boxMatrix(-0.15, doorTop - 0.2, -1.6, 0.05, doorTop, 1.6)],
       ctx.material(t.frame, { metalness: 0.3 }),
     ),
-    instanced([boxMatrix(-0.9, 1.12, -1.1, 0.4, 1.2, 1.1)], ctx.material(0xf2c230, { roughness: 0.8 })),
   );
+  // A shutter that is closed while no truck is docked.
+  const shutter = instanced([boxMatrix(-0.1, 0, -1.45, -0.04, doorTop - 0.2, 1.45)], ctx.material(0x9aa3ad, { roughness: 0.7 }));
+  // While a truck is docked: a ramp from the trailer floor, over the sill, down to the hall floor.
+  // It lies at an angle, so it never shares a surface with the trailer floor (no flicker).
+  const ramp = new Mesh(unitBox(false), ctx.material(0xf2c230, { roughness: 0.8 }));
+  {
+    const x0 = -0.35;
+    const y0 = DECK + 0.02;
+    const run = RAMP_FOOT - x0;
+    ramp.position.set((x0 + RAMP_FOOT) / 2, y0 / 2, 0);
+    ramp.rotation.z = -Math.atan2(y0, run);
+    ramp.scale.set(Math.hypot(run, y0), 0.03, 2.2);
+  }
+  g.add(shutter, ramp);
   const trailer = new Group();
   const glass = new MeshStandardMaterial({ color: 0xdfe6ee, transparent: true, opacity: 0.28, roughness: 0.4, depthWrite: false, side: DoubleSide });
   const L = d.trailer.length;
   const w = d.trailer.width / 2;
-  const top = 1.2 + d.trailer.height;
+  const top = DECK + d.trailer.height;
   trailer.add(
     instanced([boxMatrix(-L, 1.0, -w - 0.05, 0, 1.2, w + 0.05)], ctx.material(0x5b6673, { metalness: 0.3 })),
     instanced([boxMatrix(-L, 0, -1.1, -L + 0.3, 1.0, 1.1), boxMatrix(-1.6, 0, -1.1, -1.3, 1.0, 1.1)], ctx.material(0x23272d)),
@@ -298,6 +315,8 @@ export const dockRenderer: EquipmentRenderer = (node, ctx) => {
   const update = (n: FlowNode) => {
     const dock = n as TruckDock;
     trailer.visible = dock.truckPosition > 0;
+    shutter.visible = !dock.docked;
+    ramp.visible = dock.docked;
     trailer.position.x = -(1 - dock.truckPosition) * (L + 4);
   };
   update(d);

@@ -134,6 +134,11 @@ Utilisation is the share of carriers that are loaded.
 - **Outbound:** a truck takes loads until it is full, or until `maxDwell` seconds have passed.
 - **Packing:** loads are packed inside the trailer (`trailer`, default 13.6 × 2.45 × 2.6 m) by their own size: across, then up in layers, then deeper. A truck never takes more than fits.
 - **Positioning:** trucks back up to the door along the dock's −x direction, so use `yaw` to point them out of the building.
+- **Moving loads:** while a truck is docked, the door's shutter is open and a ramp leads from the trailer floor (1.2 m) down to the hall floor.
+  - An outbound load moves from where it was handed over (the end of a belt, a forklift's forks), over the sill, to its place. The truck leaves only once every load is in place.
+  - The next inbound load moves out over the ramp during the time before it is handed on. It ends at `unloadTo` (an [x, z] offset in the dock's frame, +x into the hall; default the foot of the ramp). Set `unloadTo` to where the output holds it, so it doesn't jump.
+  - `dock.isMoving(load)` is true while a load is on its way in or out, so it may be in the air.
+- **Pallets waiting for forklifts:** they stand on the floor. The forks slide into the pallet's openings, so forks and a waiting pallet overlap while a forklift is loading.
 - **Statistics:** `<id>.trucks`, `<id>.loads`, `<id>.fill` and `<id>.dwell`.
 
 ## Storage aisle: multi-load lifts

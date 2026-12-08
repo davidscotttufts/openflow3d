@@ -25,12 +25,17 @@ Geometry fixes, so nothing floats, stands inside equipment or passes through any
   - Fix: a fleet could deadlock when an idle vehicle stood on a pickup waypoint whose loads were already promised to vehicles it blocked. Now the idle vehicle takes over the job (`<fleet>.handovers`). Idle vehicles leave pickup and drop-off waypoints, and moving one aside prefers other waypoints.
 - **Storage fix:** in double-deep aisles, retrievals leave free deep slots behind front loads, which can't be reached. A level could then look full, and an aisle could stop storing with room left. Now an idle shuttle on a level with no reachable free slot pushes a front load back into the deep slot behind it (`<aisle>.compactions`).
 - **Sorter inducts:** a `place` option holds waiting loads beside the loop, at the end of the feed, instead of on the loop where loaded carriers pass through them.
+- **Truck docks:**
+  - Loads move in and out through the door instead of jumping: outbound loads from where they were handed over to their place in the trailer, and inbound loads over the ramp to `unloadTo`. `isMoving(load)` says when a load is on its way.
+  - An outbound truck leaves only once every load is in place.
+  - Drawing: a shutter closes the door when no truck is there; a ramp replaces the leveller plate, which shared its top with the trailer floor and flickered; the door is tall enough for the trailer.
+- **Fleets:** pallets waiting for forklifts stand on the floor rather than at AMR deck height. A vehicle hands its load on before letting go of it, so the next holder can see where it was.
 - **Workstation fix:** a port counts finished loads still waiting for room downstream, so it no longer takes more than its capacity. Those loads stay in their port's slots.
 - **Collision world:** `simulationWorld` includes palletizer and depalletizer frame posts, and its `vehicles` option sizes a fleet's lane strips to its vehicles.
 - **Conveyor supports:**
   - Track `supports`: `"legs"` (the default), `"hangers"` up to the view's `ceiling` (default 6 m), or `"none"`.
   - Legs that would hit a lower belt, a table, an operator or a vehicle lane are moved along the belt, or left out.
-- **Scenario files:** they accept the new options (`supports`, `columns`, `slotPitch`, `operator`, `operatorAt`, `trailer`, `carry`, `place`, `queueHeading`, induct `place`).
+- **Scenario files:** they accept the new options (`supports`, `columns`, `slotPitch`, `operator`, `operatorAt`, `trailer`, `carry`, `place`, `queueHeading`, induct `place`, dock `unloadTo`).
 
 ## 1.0.0-rc.2
 

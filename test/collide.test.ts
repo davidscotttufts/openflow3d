@@ -364,3 +364,59 @@ describe('sorter induct', () => {
     }
   });
 });
+
+describe('truck loading and unloading move loads through the door', () => {
+  const p = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 };
+  it('outbound loads move from the belt to their place, without jumps or overlaps; the truck waits for them', () => {
+    const sim = new Simulation();
+    const dock = new TruckDock(sim, { id: 'd', position: vec3(0, 0, 0), mode: 'outbound', interval: 400, capacity: 30, maneuverTime: 20 });
+    const belt = sim.track({ id: 'belt', path: Path.line(vec3(6, 0.8, 0), vec3(1, 0.8, 0)) }).connect(dock);
+    new Source(sim, { id: 'src', output: belt, interval: 2, make: () => ({ length: 0.6, width: 0.4, height: 0.4 }) });
+    const last = new Map<unknown, [number, number, number]>();
+    let worst = 0;
+    let overlaps = 0;
+    let sawMoving = false;
+    while (sim.time < 900) {
+      sim.step();
+      for (const l of [...belt.loads, ...dock.loads]) {
+        const h = l.holder!;
+        h.poseOf(l, p);
+        const q = last.get(l);
+        // While docked, a load never jumps (the truck itself moves a whole load in one step only while maneuvering).
+        if (q && dock.docked && last.get(l)) worst = Math.max(worst, Math.hypot(p.x - q[0], p.y - q[1], p.z - q[2]));
+        last.set(l, [p.x, p.y, p.z]);
+        if (h === dock && dock.isMoving(l)) sawMoving = true;
+      }
+      if (loadOverlaps(sim).length) overlaps++;
+    }
+    expect(sim.metrics.count('d.trucks')).toBeGreaterThan(0);
+    expect(sawMoving).toBe(true);
+    expect(worst).toBeLessThan(0.1);
+    expect(overlaps).toBe(0);
+  });
+
+  it('the next inbound load comes out over the ramp and reaches unloadTo as it is handed on', () => {
+    const sim = new Simulation();
+    const dock = new TruckDock(sim, { id: 'd', position: vec3(0, 0, 0), mode: 'inbound', interval: 1e9, capacity: 4, handlingTime: 30, unloadTo: [2, 1.5], load: { kind: 'pallet', length: 1.2, width: 0.8, height: 1.2 } });
+    const seen: [number, number, number][] = [];
+    const sink = new Sink(sim, { id: 'sink', onConsume: () => seen.push([p.x, p.y, p.z]) });
+    dock.output = sink;
+    let prev: { load: unknown; at: [number, number, number] } | null = null;
+    let worst = 0;
+    while (sim.time < 400) {
+      sim.step();
+      const next = dock.loads[dock.loads.length - 1];
+      if (!next || !dock.docked) {
+        prev = null;
+        continue;
+      }
+      dock.poseOf(next, p);
+      if (prev && prev.load === next) worst = Math.max(worst, Math.hypot(p.x - prev.at[0], p.y - prev.at[1], p.z - prev.at[2]));
+      prev = { load: next, at: [p.x, p.y, p.z] };
+    }
+    expect(seen.length).toBe(4);
+    // Each was last seen at unloadTo, on the floor (sampled one step before the hand-over).
+    for (const q of seen) expect(Math.hypot(q[0] - 2, q[1], q[2] - 1.5)).toBeLessThan(0.05);
+    expect(worst).toBeLessThan(0.1);
+  });
+});

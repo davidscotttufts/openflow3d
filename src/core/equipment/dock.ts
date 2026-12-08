@@ -35,6 +35,13 @@ export interface TruckDockOptions {
   maxDwell?: number;
   /** Seconds to dock or pull away. Default 60. */
   maneuverTime?: number;
+  /**
+   * Inbound: where unloaded loads are shown arriving on the hall floor, as an
+   * [x, z] offset from the door in the dock's own frame (+x into the hall).
+   * Set it to where the output holds them, so they move there without a jump.
+   * Default [1.4, 0], the foot of the dock ramp.
+   */
+  unloadTo?: [x: number, z: number];
 }
 
 /**
@@ -69,6 +76,10 @@ export class TruckDock implements FlowNode, BusySource {
   private dockedAt = 0;
   private nextHandle = 0;
   private toUnload = 0;
+  /** Loads moving between the door and their place in the trailer: where they started (local) and when. */
+  private readonly moving = new Map<Load, { from: [number, number, number, number]; t0: number; t1: number }>();
+  /** When the load nearest the door became the next to unload. */
+  private nextSince = 0;
 
   constructor(
     readonly sim: Simulation,
@@ -137,10 +148,49 @@ export class TruckDock implements FlowNode, BusySource {
   }
 
   accept(load: Load): void {
+    // Remember where the load was, so it can be shown moving in through the door to its place.
+    const prev = load.holder;
+    if (prev && prev !== this) {
+      const w = prev.poseOf(load, { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 });
+      const f = this.frame;
+      const c = Math.cos(f.yaw);
+      const sn = Math.sin(f.yaw);
+      const dx = w.x - f.origin.x;
+      const dz = w.z - f.origin.z;
+      this.moving.set(load, { from: [dx * c + dz * sn, w.y - f.origin.y, -dx * sn + dz * c, w.yaw - f.yaw], t0: this.sim.time, t1: this.sim.time });
+    }
     load.holder = this;
     load.log(this.sim.time, this.id, 'loaded');
     this.loads.push(load);
     this.sim.metrics.mark(`${this.id}.loads`, this.sim.time);
+    const m = this.moving.get(load);
+    if (m) m.t1 = m.t0 + length(this.inWay(load, m.from)) / MOVE_SPEED;
+  }
+
+  /** Slot of a load in the trailer at the door, in the dock's frame: x, y, z, yaw, and the point just in front. */
+  private slot(load: Load): { at: Way; front: Way; yaw: number } {
+    const i = Math.max(0, this.loads.indexOf(load));
+    const p = this.packing(load);
+    const a = i % p.across;
+    const u = Math.floor(i / p.across) % p.up;
+    const d = Math.min(p.deep - 1, Math.floor(i / (p.across * p.up)));
+    const x = -(this.trailer.length - (d + 0.5) * p.pitchDeep);
+    const z = (a - (p.across - 1) / 2) * p.pitchAcross;
+    const y = DECK + u * p.height;
+    return { at: [x, y, z], front: [Math.min(x + p.pitchDeep, SILL), y, z], yaw: p.turned ? Math.PI / 2 : 0 };
+  }
+
+  /** The way in for an outbound load: from where it was, over the sill, to the front of its slot, then in. */
+  private inWay(load: Load, from: readonly number[]): Way[] {
+    const s = this.slot(load);
+    return [[from[0] as number, from[1] as number, from[2] as number], [SILL, DECK, 0], s.front, s.at];
+  }
+
+  /** The way out for an inbound load: from its slot to the front, over the sill, down the ramp to the hall floor. */
+  private outWay(load: Load): Way[] {
+    const s = this.slot(load);
+    const to = this.opts.unloadTo ?? [RAMP_FOOT, 0];
+    return [s.at, s.front, [SILL, DECK, 0], [RAMP_FOOT, 0, 0], [to[0], 0, to[1]]];
   }
 
   step(): void {
@@ -174,6 +224,7 @@ export class TruckDock implements FlowNode, BusySource {
         this.phase = 'docked';
         this.docked = true;
         this.dockedAt = t;
+        this.nextSince = t;
         this.nextHandle = t + (this.opts.handlingTime ?? 30);
         this.truckPosition = 1;
         return;
@@ -183,6 +234,8 @@ export class TruckDock implements FlowNode, BusySource {
           const next = this.loads[this.loads.length - 1];
           if (next && t + 1e-9 >= this.nextHandle && !this.down && (!out || out.canAccept(next))) {
             this.loads.pop();
+            this.moving.delete(next);
+            this.nextSince = t;
             this.toUnload--;
             sim.metrics.mark(`${this.id}.loads`, sim.time);
             next.log(t, this.id, 'unloaded');
@@ -194,7 +247,10 @@ export class TruckDock implements FlowNode, BusySource {
         } else {
           const full = this.loads.length >= this.capacity;
           const late = this.opts.maxDwell !== undefined && t - this.dockedAt >= this.opts.maxDwell;
-          if (full || late) this.depart();
+          // Leave only once every load has finished moving into place.
+          let settling = false;
+          for (const m of this.moving.values()) if (m.t1 > t + 1e-9) settling = true;
+          if ((full || late) && !settling) this.depart();
         }
         return;
       case 'leaving':
@@ -210,6 +266,7 @@ export class TruckDock implements FlowNode, BusySource {
 
   private depart(): void {
     const sim = this.sim;
+    this.moving.clear();
     const t = sim.time;
     this.docked = false;
     this.phase = 'leaving';
@@ -235,15 +292,63 @@ export class TruckDock implements FlowNode, BusySource {
    * in layers, then deeper toward the door, starting at the front (far end).
    */
   poseOf(load: Load, out: Pose): Pose {
-    const i = Math.max(0, this.loads.indexOf(load));
-    const p = this.packing(load);
-    const a = i % p.across;
-    const u = Math.floor(i / p.across) % p.up;
-    const d = Math.min(p.deep - 1, Math.floor(i / (p.across * p.up)));
-    const T = this.trailer;
-    const away = (1 - this.truckPosition) * (T.length + 4);
-    const x = -(T.length - (d + 0.5) * p.pitchDeep) - away;
-    const z = (a - (p.across - 1) / 2) * p.pitchAcross;
-    return toWorld(this.frame, x, 1.2 + u * p.height, z, out, p.turned ? Math.PI / 2 : 0);
+    const sl = this.slot(load);
+    if (this.docked) {
+      const t = this.sim.time;
+      const m = this.mode === 'outbound' ? this.moving.get(load) : undefined;
+      if (m && t < m.t1) {
+        const way = this.inWay(load, m.from);
+        const s = (t - m.t0) * MOVE_SPEED;
+        return this.along(way, s, s < seg(way[0] as Way, way[1] as Way) ? m.from[3] : sl.yaw, out);
+      }
+      if (this.mode === 'inbound' && load === this.loads[this.loads.length - 1]) {
+        // The next load to unload moves out and down the ramp, arriving as it is handed on.
+        const way = this.outWay(load);
+        const len = length(way);
+        const start = Math.max(this.nextSince, this.nextHandle - len / MOVE_SPEED);
+        const f = Math.min(1, Math.max(0, (t - start) / Math.max(1e-6, this.nextHandle - start)));
+        if (f > 0) return this.along(way, f * len, sl.yaw, out);
+      }
+    }
+    const away = (1 - this.truckPosition) * (this.trailer.length + 4);
+    return toWorld(this.frame, sl.at[0] - away, sl.at[1], sl.at[2], out, sl.yaw);
+  }
+
+  /** True while `load` is moving between the door and its place in the trailer (it may be in the air). */
+  isMoving(load: Load): boolean {
+    if (!this.docked) return false;
+    const t = this.sim.time;
+    const m = this.moving.get(load);
+    if (m) return t < m.t1;
+    if (this.mode !== 'inbound' || load !== this.loads[this.loads.length - 1]) return false;
+    const start = Math.max(this.nextSince, this.nextHandle - length(this.outWay(load)) / MOVE_SPEED);
+    return t > start;
+  }
+
+  private along(way: Way[], s: number, yaw: number, out: Pose): Pose {
+    for (let k = 1; k < way.length; k++) {
+      const a = way[k - 1] as Way;
+      const b = way[k] as Way;
+      const l = seg(a, b);
+      if (s <= l || k === way.length - 1) {
+        const f = l > 1e-9 ? Math.min(1, s / l) : 1;
+        return toWorld(this.frame, a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f, out, yaw);
+      }
+      s -= l;
+    }
+    return out;
   }
 }
+
+/** Height of the trailer floor above the yard, in metres. */
+const DECK = 1.2;
+/** Where loads cross the door, just inside the trailer (local x). */
+const SILL = -0.3;
+/** Foot of the dock ramp inside the building (local x), where unloaded loads reach the floor. */
+export const RAMP_FOOT = 1.4;
+/** Speed of loads moving in and out of the trailer, in m/s. */
+const MOVE_SPEED = 1.2;
+
+type Way = [number, number, number];
+const seg = (a: Way, b: Way) => Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+const length = (w: Way[]) => w.slice(1).reduce((n, b, k) => n + seg(w[k] as Way, b), 0);

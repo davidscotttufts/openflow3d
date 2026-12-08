@@ -197,6 +197,7 @@ export interface DockSpec {
   output?: string;
   maxDwell?: number;
   maneuverTime?: number;
+  unloadTo?: [number, number];
   /** Inside of the trailer in metres. Default 13.6 × 2.45 × 2.6. */
   trailer?: { length?: number; width?: number; height?: number };
 }
