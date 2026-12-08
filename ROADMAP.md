@@ -196,7 +196,7 @@ Every item here is opt-in and additive: new entry points (`openflow3d/ai`, `open
 - [x] Fleet hooks: which vehicle takes a task, drop-off, parking, yielding, priority
 - [x] Crew hooks: which person takes a task, which task next
 - [x] Order release, storage slot and retrieval, sorter chute hooks
-- [ ] Lift and shuttle sequencing hooks inside a storage aisle
+- [x] Lift and shuttle sequencing hooks inside a storage aisle (`StoragePolicy.lift`, `.shuttle`, `storage.outboundFirst`)
 - [x] Optional `policy: {name, params}` in scenario files, with schema and validation
 
 ### Phase 2: people, forklifts and AMRs as agents

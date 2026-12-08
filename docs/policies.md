@@ -82,6 +82,7 @@ validator checks the name and its kind, and suggests the nearest name on a typo.
 | `release.roundRobin` | release | Stations take turns |
 | `storage.leastBusy` | storage | Least busy level; retrieve from quiet levels, front positions, near bays (**built-in**) |
 | `storage.nearFront` | storage | Store in the bays nearest the lifts first |
+| `storage.outboundFirst` | storage | Lifts and shuttles serve retrievals before storage |
 | `sorter.nearest` | sorter | The chute nearest the load's destination (**built-in**) |
 | `sorter.random` | sorter | A random open chute (a baseline) |
 
@@ -101,3 +102,25 @@ One caution: order arrivals and process times share the simulation's main random
 stream, so a policy that changes the order of events also changes which numbers
 later draws get. The comparison is still fair across many seeds; it's just
 noisier than if every source had its own stream.
+
+## Lift and shuttle sequencing
+
+A storage policy can also decide the order of work inside an aisle:
+
+- **`lift(obs, ctx)`** runs when a lift is idle. It returns `'in'` (take
+  loads up from the infeed), `'out'` (bring loads down to the outfeed) or
+  `null` (wait).
+- **`shuttle(obs, ctx)`** runs when a shuttle is idle. It returns `'store'`,
+  the index of a request in `obs.retrieveQueue` to retrieve, or `null` (wait).
+
+Both see what is possible (`canIn`/`canOut`, `canStore`/`canRetrieve`) and
+what the built-in rule would do (`obs.alternate`). Return `undefined` to use
+the built-in rule. An answer that is not possible throws an error.
+
+`storage.outboundFirst` serves retrievals before storage whenever both are
+possible:
+
+```json
+{ "type": "aisle", "id": "asrs", "policy": "storage.outboundFirst" }
+```
+
