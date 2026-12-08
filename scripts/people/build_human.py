@@ -1,6 +1,10 @@
 # Builds one warehouse worker with MPFB (MakeHuman, CC0 assets), adds three motion clips
 # written here (Idle, Walk, Work) on the game_engine rig, and exports a glTF.
 # Usage: blender -b --python build_human.py -- <male|female> <out.glb>
+#
+# The figure carries every outfit and hairstyle in OUTFITS and HAIRS as separate meshes named
+# outfit_<n> and hair_<n>; peopleSlot shows one of each per person. The body is hidden only where
+# every outfit covers it (and under the shoes), so no outfit leaves a gap.
 import bpy, sys, math
 from mathutils import Vector, Quaternion
 
@@ -8,6 +12,11 @@ argv = sys.argv[sys.argv.index('--') + 1:]
 sex, out = argv[0], argv[1]
 male = sex == 'male'
 from bl_ext.user_default.mpfb.services.humanservice import HumanService
+
+# Work clothes from the MakeHuman system assets, in the order peopleSlot numbers them.
+OUTFITS = ['male_worksuit01', 'male_casualsuit06', 'male_casualsuit01', 'male_casualsuit05'] if male else \
+          ['female_casualsuit01', 'male_worksuit01', 'male_casualsuit06', 'male_casualsuit01']
+HAIRS = ['short02', 'short01', 'short04', 'afro01'] if male else ['ponytail01', 'bob01', 'braid01', 'short01']
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 info = HumanService._create_default_human_info_dict()
@@ -17,28 +26,62 @@ info.update({
     'rig': 'game_engine',
     'proxy': 'male_generic/male_generic.proxy' if male else 'female_generic/female_generic.proxy',
     'eyes': 'low-poly/low-poly.mhclo', 'eyebrows': 'eyebrow001/eyebrow001.mhclo', 'eyelashes': '',
-    'hair': 'short02/short02.mhclo' if male else 'ponytail01/ponytail01.mhclo',
-    'clothes': ['male_worksuit01/male_worksuit01.mhclo' if male else 'female_casualsuit01/female_casualsuit01.mhclo', 'shoes02/shoes02.mhclo'],
+    'hair': f'{HAIRS[0]}/{HAIRS[0]}.mhclo',
+    'clothes': [f'{n}/{n}.mhclo' for n in OUTFITS] + ['shoes02/shoes02.mhclo'],
     'skin_mhmat': ('young_caucasian_male/young_caucasian_male.mhmat' if male else 'young_caucasian_female/young_caucasian_female.mhmat'),
     'skin_material_type': 'MAKESKIN', 'clothes_material_type': 'MAKESKIN', 'eyes_material_type': 'MAKESKIN',
 })
 settings = HumanService.get_default_deserialization_settings()
 settings.update({'subdiv_levels': 0, 'override_skin_model': 'MAKESKIN', 'override_rig': 'game_engine'})
 basemesh = HumanService.deserialize_from_dict(info, settings)
+# The other hairstyles, fitted and rigged like the first.
+from bl_ext.user_default.mpfb.services.assetservice import AssetService
+for h in HAIRS[1:]:
+    HumanService.add_mhclo_asset(AssetService.find_asset_absolute_path(f'{h}/{h}.mhclo', asset_subdir='hair'), basemesh, asset_type='Hair', subdiv_levels=0)
 rig = next(o for o in bpy.data.objects if o.type == 'ARMATURE')
 rig.name = 'human'
 
-# Name the materials by role, so the app can swap the skin and tint clothes and hair.
+# One body mask: hide a body vertex only if every outfit hides it, or the shoes do.
+def masked_union(o):
+    groups = {g.index: g.name for g in o.vertex_groups}
+    outfit_groups = [f'Delete.{n}' for n in OUTFITS]
+    keep = o.vertex_groups.new(name='Delete.common')
+    hide = []
+    for v in o.data.vertices:
+        names = {groups[g.group] for g in v.groups if g.weight > 0.5}
+        if all(n in names for n in outfit_groups) or 'Delete.shoes02' in names:
+            hide.append(v.index)
+    keep.add(hide, 1.0, 'REPLACE')
+    for m in list(o.modifiers):
+        if m.type == 'MASK' and m.vertex_group.startswith('Delete.'):
+            o.modifiers.remove(m)
+    m = o.modifiers.new('Delete.common', 'MASK')
+    m.vertex_group = 'Delete.common'
+    m.invert_vertex_group = True
+    return len(hide)
+
+for o in bpy.data.objects:
+    if o.type == 'MESH' and o != basemesh and any(m.type == 'MASK' for m in o.modifiers):
+        print('hidden body vertices', o.name, masked_union(o))
+
+# Name the meshes and materials by role, so the app can pick an outfit and a hairstyle, swap the
+# skin and tint clothes and hair.
 for o in bpy.data.objects:
     if o.type != 'MESH' or o == basemesh:
         continue
+    item = o.name.split('.', 1)[-1]
+    if item in OUTFITS:
+        role = 'clothes'
+        o.name = f'outfit_{OUTFITS.index(item)}'
+    elif item in HAIRS:
+        role = 'hair'
+        o.name = f'hair_{HAIRS.index(item)}'
+    else:
+        n = item.lower()
+        role = 'skin' if 'generic' in n else 'eyes' if 'low-poly' in n else 'brows' if 'eyebrow' in n else 'shoes' if 'shoes' in n else 'other'
     for slot in o.material_slots:
-        m = slot.material
-        if not m:
-            continue
-        n = o.name.lower()
-        role = 'skin' if ('generic' in n or 'body' in n) else 'hair' if ('short' in n or 'ponytail' in n) else 'eyes' if 'low-poly' in n else 'brows' if 'eyebrow' in n else 'shoes' if 'shoes' in n else 'clothes'
-        m.name = role
+        if slot.material:
+            slot.material.name = role
 
 # ------------------------------------------------------------------ motion clips
 # Each key gives world directions (armature space: +X the figure's left, −Y forward, +Z up)

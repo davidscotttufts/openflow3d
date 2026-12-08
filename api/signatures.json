@@ -2224,7 +2224,9 @@
     "Dna": [
       "clothes: number",
       "hair: number",
+      "hairStyle: number",
       "height: 0 | 2 | 1",
+      "outfit: number",
       "sex: \"male\" | \"female\"",
       "skin: \"african\" | \"asian\" | \"european\" | \"medium\""
     ],
@@ -2371,9 +2373,6 @@
     "isKnownSlot": [
       "(slot: string) => boolean"
     ],
-    "isRobot": [
-      "(key: number, share: number) => boolean"
-    ],
     "Lighting": [
       "dispose: () => void",
       "environment: Texture<unknown, TextureEventMap>",
@@ -2516,6 +2515,9 @@
       "fps?: number",
       "ready?: Promise<unknown>",
       "target?: Record<string, unknown>"
+    ],
+    "robotPicker": [
+      "(share: number) => (key: number) => boolean"
     ],
     "SEXES": [
       "readonly [\"male\", \"female\"]"
