@@ -24,6 +24,12 @@ export interface LanguageModelDeciderOptions {
   maxCalls?: number;
   /** Calls allowed per hour of simulated time. Default: no limit. */
   maxCallsPerSimHour?: number;
+  /**
+   * Milliseconds to wait for one model call. A call that takes longer counts
+   * as a failed call (retried, then the built-in rule), so a provider that
+   * never answers can't stall a run. Default: no timeout.
+   */
+  timeoutMs?: number;
   /** Extra instructions placed before every question (goals, site rules). */
   instructions?: string;
   /** Times a failed model call (thrown error or rejected promise) is retried before falling back to the built-in rule. Default 0. */
@@ -152,13 +158,30 @@ export function languageModelDecider(opts: LanguageModelDeciderOptions): Languag
   const cache = opts.cache ?? {};
   const stats: DeciderStats = { calls: 0, cacheHits: 0, fallbacks: 0, invalid: 0, errors: 0 };
   const retries = opts.retries ?? 0;
+  const m = opts?.model as Partial<LanguageModel> | undefined;
+  if (!m || typeof m !== 'object' || typeof m.complete !== 'function') throw new Error('languageModelDecider: model must be { name, complete(prompt) }');
+  if (typeof m.name !== 'string' || !m.name) throw new Error('languageModelDecider: model.name must be a non-empty string (it is part of the cache key)');
+  for (const k of ['maxCalls', 'maxCallsPerSimHour'] as const) {
+    const v = opts[k];
+    if (v !== undefined && !(Number.isInteger(v) && v >= 0)) throw new Error(`languageModelDecider: ${k} must be a whole number ≥ 0 (got ${v})`);
+  }
+  const timeoutMs = opts.timeoutMs;
+  if (timeoutMs !== undefined && !(timeoutMs > 0 && Number.isFinite(timeoutMs))) throw new Error(`languageModelDecider: timeoutMs must be a positive number of milliseconds (got ${timeoutMs})`);
+  const withTimeout = <T>(p: T | Promise<T>): Promise<T> => {
+    if (timeoutMs === undefined) return Promise.resolve(p);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const late = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new Error(`model call timed out after ${timeoutMs} ms`)), timeoutMs);
+    });
+    return Promise.race([Promise.resolve(p), late]).finally(() => clearTimeout(timer));
+  };
   if (!Number.isInteger(retries) || retries < 0) throw new Error(`languageModelDecider: retries must be a whole number ≥ 0 (got ${retries})`);
   if (opts.timeBucket !== undefined && !(opts.timeBucket > 0 && Number.isFinite(opts.timeBucket))) throw new Error(`languageModelDecider: timeBucket must be a positive number of seconds (got ${opts.timeBucket})`);
   const complete = async (prompt: string): Promise<string | undefined> => {
     for (let attempt = 0; ; attempt++) {
       if (attempt > 0) stats.calls++;
       try {
-        const text = await opts.model.complete(prompt);
+        const text = await withTimeout(opts.model.complete(prompt));
         if (typeof text !== 'string') throw new Error(`model returned ${typeof text}, not a string`);
         return text;
       } catch {

@@ -113,6 +113,13 @@ export function buildScenario(sim: Simulation, input: unknown, options: BuildOpt
     const c = new Crew(sim, { id: n.id, home: vec3(...n.home), size: n.size, speed: n.speed, route: n.route, returnHome: n.returnHome, shifts: n.shifts, breaks: n.breaks, fatigue: n.fatigue, learning: n.learning, skills: n.skills, walkGraph: n.walkGraph ? { waypoints: Object.fromEntries(Object.entries(n.walkGraph.waypoints).map(([k, p]) => [k, vec3(...p)])), lanes: n.walkGraph.lanes } : undefined, policy: pol('crew', n.id, n.policy) });
     crews.set(n.id, c);
     nodes.set(n.id, c);
+    // Human-factor settings that are allowed but almost always a mistake.
+    if (n.breaks && n.breaks.length >= n.breaks.after)
+      out.warnings.push(`${n.id}: breaks of ${n.breaks.length} s after every ${n.breaks.after} s of work leave people on break at least half the time; both are in seconds.`);
+    if (n.skills && n.skills.length !== (n.size ?? 1))
+      out.warnings.push(`${n.id}: skills lists ${n.skills.length} ${n.skills.length === 1 ? 'person' : 'people'} but the crew has ${n.size ?? 1}; the lists repeat in order${n.skills.length > (n.size ?? 1) ? ' and the extra ones are unused' : ''}.`);
+    if (n.learning && n.learning.first > 3)
+      out.warnings.push(`${n.id}: learning.first ${n.learning.first} makes new people ${n.learning.first} times slower at first; typical values are 1.2 to 2.`);
     if (n.walkGraph) {
       const parts = graphParts(Object.keys(n.walkGraph.waypoints), n.walkGraph.lanes);
       if (parts.length > 1)
@@ -376,13 +383,13 @@ export function kpiDef(k: KpiSpec, nodes: Map<string, FlowNode>): KpiDef {
 /** A seekable timeline for a scenario (seed and dt from the scenario unless overridden). */
 export function scenarioTimeline(input: unknown, opts: TimelineOptions = {}): Timeline<BuiltScenario> {
   const spec = assertScenario(input);
-  return new Timeline((sim) => buildScenario(sim, spec), { seed: spec.seed, dt: spec.dt, ...opts });
+  return new Timeline((sim) => buildScenario(sim, spec), { seed: spec.seed, dt: spec.dt, streams: spec.streams, ...opts });
 }
 
 /** Build and run a scenario headless. */
 export function runScenario(input: unknown, opts: SimulationOptions & { duration?: number } = {}): { sim: Simulation; built: BuiltScenario } {
   const spec = assertScenario(input);
-  const sim = new Simulation({ seed: spec.seed, dt: spec.dt, ...opts });
+  const sim = new Simulation({ seed: spec.seed, dt: spec.dt, streams: spec.streams, ...opts });
   const built = buildScenario(sim, spec);
   sim.run(opts.duration ?? spec.duration ?? 3600);
   return { sim, built };

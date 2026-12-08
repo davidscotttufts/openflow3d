@@ -315,6 +315,13 @@ export interface ScenarioSpec {
   duration?: number;
   /** Seconds to run before a view shows the first frame, so it opens on a working system. Default 0. */
   warmup?: number;
+  /**
+   * Random streams (`SimulationOptions.streams`). `"shared"` (default): every
+   * draw comes from one generator. `"separate"`: demand and random failures
+   * draw from their own named streams, so variants that differ in structure
+   * still see the same arrivals and failures (tighter paired comparisons).
+   */
+  streams?: 'shared' | 'separate';
   nodes: NodeSpec[];
   demand?: DemandSpec[];
   failures?: FailureSpec[];

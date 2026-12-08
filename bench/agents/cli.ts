@@ -100,7 +100,7 @@ async function main() {
   const s = result.summary;
   const pct = (x: number) => `${(x * 100).toFixed(1)}%`;
   console.log(
-    `\ncorrect ${pct(s.rates.correct.rate)}  caught ${pct(s.rates.caught.rate)}  flagged ${pct(s.rates.flagged.rate)}  silent ${pct(s.rates.silent.rate)}  (${s.attempts} attempts)  $${s.costUsd.toFixed(2)} estimated${s.stopped ? `\n${s.stopped}` : ''}`,
+    `\ncorrect ${pct(s.rates.correct.rate)}  caught ${pct(s.rates.caught.rate)}  flagged ${pct(s.rates.flagged.rate)}  silent ${pct(s.rates.silent.rate)}  (${s.attempts} attempts)  $${s.costUsd.toFixed(2)} ${result.provenance.provider === 'mock' ? 'nominal (mock: nothing spent)' : 'estimated'}${s.stopped ? `\n${s.stopped}` : ''}`,
   );
   console.log(`Wrote ${base}.json and ${base}.md`);
 }

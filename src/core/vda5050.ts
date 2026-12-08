@@ -32,7 +32,13 @@ export interface Vda5050Options {
 
 /** The VDA 5050 MQTT topic for vehicle state: `<interface>/<version>/<manufacturer>/<serialNumber>/state`. */
 export function vda5050Topic(opts: { interfaceName?: string; majorVersion?: string; manufacturer?: string; serialNumber?: string; topic?: string } = {}): string {
-  return [opts.interfaceName ?? 'uagv', opts.majorVersion ?? 'v2', opts.manufacturer ?? '+', opts.serialNumber ?? '+', opts.topic ?? 'state'].join('/');
+  const parts = { interfaceName: opts.interfaceName ?? 'uagv', majorVersion: opts.majorVersion ?? 'v2', manufacturer: opts.manufacturer ?? '+', serialNumber: opts.serialNumber ?? '+', topic: opts.topic ?? 'state' };
+  for (const [name, v] of Object.entries(parts)) {
+    // A whole-level wildcard is fine for subscribing ('+' anywhere, '#' as the last level).
+    if (v === '+' || (v === '#' && name === 'topic')) continue;
+    if (typeof v !== 'string' || !v || /[/+#\u0000]/.test(v)) throw new Error(`vda5050Topic: ${name} ${JSON.stringify(v)} must be a non-empty topic level without "/", "+" or "#" (use exactly "+" for any)`);
+  }
+  return [parts.interfaceName, parts.majorVersion, parts.manufacturer, parts.serialNumber, parts.topic].join('/');
 }
 
 /**
@@ -44,6 +50,7 @@ export function vda5050Topic(opts: { interfaceName?: string; majorVersion?: stri
  * becomes world −z, as everywhere in openflow3d.
  */
 export function vda5050Report(msg: Vda5050State, opts: Vda5050Options = {}): VehicleReport | null {
+  if (!msg || typeof msg !== 'object') throw new Error(`vda5050Report: expected a VDA 5050 state message (an object), got ${msg === null ? 'null' : typeof msg}`);
   const p = msg.agvPosition;
   if (!p || !Number.isFinite(p.x) || !Number.isFinite(p.y)) return null;
   if (p.theta !== undefined && !Number.isFinite(p.theta)) return null;

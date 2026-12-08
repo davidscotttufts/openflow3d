@@ -26,6 +26,13 @@ export interface CompareOptions {
   kpis?: (built: BuiltScenario) => KpiDef[];
   /** Seconds at the start of each run that the scenario's KPIs ignore (see `ReplicateOptions.warmup`). Default 0. */
   warmup?: number;
+  /**
+   * Random streams for every run: `"separate"` puts demand and random failures
+   * on their own named streams, so variants that differ in structure still see
+   * the same arrivals and failures (see docs/statistics.md). Default: the
+   * scenario's `streams`, else `"shared"`.
+   */
+  streams?: 'shared' | 'separate';
 }
 
 /** Run each variant on the same seed and duration and collect the same KPIs. */
@@ -37,7 +44,7 @@ export function compareScenarios(variants: Variant[], opts: CompareOptions = {})
   let names: string[] | null = null;
   const runs = variants.map((v) => {
     const spec = assertScenario(v.scenario);
-    const sim = new Simulation({ seed, dt: spec.dt });
+    const sim = new Simulation({ seed, dt: spec.dt, streams: opts.streams ?? spec.streams });
     const built = buildScenario(sim, spec);
     const defs = opts.kpis ? opts.kpis(built) : built.kpis;
     const measured = runMeasured(sim, built, defs, duration, opts.warmup);

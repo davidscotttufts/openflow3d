@@ -11,6 +11,26 @@ from gymnasium import spaces
 from .server import EnvServer
 
 
+def _choice_index(action) -> int:
+    """An action as a choice index: a whole number (a 0-d array of one is fine); 1.7 or "1" is an error, not truncated."""
+    a = np.asarray(action)
+    if a.shape != () or a.dtype == np.bool_:
+        raise ValueError(f"action must be one choice index (a whole number), not {action!r}")
+    if np.issubdtype(a.dtype, np.integer):
+        return int(a)
+    if np.issubdtype(a.dtype, np.floating) and np.isfinite(a) and float(a).is_integer():
+        return int(a)
+    raise ValueError(f"action must be a whole number (a choice index), not {action!r}")
+
+
+def _check_limits(horizon, max_choices) -> None:
+    """Clear errors for a horizon or max_choices the server would reject or misuse."""
+    if isinstance(max_choices, bool) or not isinstance(max_choices, (int, np.integer)) or max_choices < 1:
+        raise ValueError(f"max_choices must be a whole number >= 1, not {max_choices!r}")
+    if horizon is not None and (isinstance(horizon, bool) or not isinstance(horizon, (int, float, np.integer, np.floating)) or not np.isfinite(horizon) or horizon <= 0):
+        raise ValueError(f"horizon must be a finite number of seconds > 0, not {horizon!r}")
+
+
 class Openflow3dEnv(gym.Env):
     """An openflow3d scenario where the agent makes the driven decisions.
 
@@ -27,7 +47,9 @@ class Openflow3dEnv(gym.Env):
 
     ``invalid_action`` says what an action that is not a real choice (masked
     out or out of range) does: ``"first"`` (default) takes the first choice,
-    ``"error"`` raises ``EnvServerError``.
+    ``"error"`` raises ``EnvServerError``. An action that is not a whole number
+    (``1.7``) always raises ``ValueError``. ``horizon`` must be finite and > 0,
+    ``max_choices`` at least 1.
 
     The feature Box is unbounded on purpose: features are raw quantities
     (metres, seconds waited, load counts, priorities) with no natural upper
@@ -50,9 +72,10 @@ class Openflow3dEnv(gym.Env):
         super().__init__()
         if invalid_action not in ("first", "error"):
             raise ValueError(f'invalid_action must be "first" or "error", not {invalid_action!r}')
+        _check_limits(horizon, max_choices)
         self._own = server is None
         self._server = server or EnvServer()
-        info = self._server.call("create", scenario=scenario, drive=drive, reward=reward, horizon=horizon, maxChoices=max_choices, invalidAction=invalid_action)
+        info = self._server.call("create", scenario=scenario, drive=drive, reward=reward, horizon=None if horizon is None else float(horizon), maxChoices=int(max_choices), invalidAction=invalid_action)
         self._env = info["env"]
         self.max_choices = info["maxChoices"]
         self.feature_count = info["featureCount"]
@@ -96,7 +119,7 @@ class Openflow3dEnv(gym.Env):
         if not self._decisions:
             return self._obs(), 0.0, False, True, self._info()
         d = self._decisions[0]
-        r = self._server.call("step", env=self._env, actions={str(d["id"]): int(action)})
+        r = self._server.call("step", env=self._env, actions={str(d["id"]): _choice_index(action)})
         self._decisions, self._t = r["decisions"], r["t"]
         return self._obs(), float(r["reward"]), bool(r["terminated"]), bool(r["truncated"]), self._info()
 

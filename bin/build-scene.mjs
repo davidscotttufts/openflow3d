@@ -72,7 +72,7 @@ export function buildScenePage(o) {
     };
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error(`${o.modelsFile}: must be a JSON object of slot: model`);
     // Slots that will never be drawn: typos, and node:<id> for nodes not in the scenario.
-    const sim = new Simulation({ seed: o.scenario.seed, dt: o.scenario.dt });
+    const sim = new Simulation({ seed: o.scenario.seed, dt: o.scenario.dt, streams: o.scenario.streams });
     buildScenario(sim, o.scenario);
     const slotIssues = checkModelSlots(Object.keys(raw), [...sim.nodes].map((n) => n.id));
     if (slotIssues.length && o.strict) throw new Error(slotIssues.map((i) => `${o.modelsFile}: ${i.message}`).join('\n'));

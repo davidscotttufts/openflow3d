@@ -15,7 +15,7 @@ For other clients, the command is `npx -y -p openflow3d@next openflow3d-mcp`
 |---|---|
 | `scenario_schema` | The scenario JSON Schema, to write scenarios from |
 | `validate_scenario` | Problems with exact JSON paths and "did you mean" hints |
-| `run_scenario` | KPIs, every counter, and the busiest parts after a warm-up |
+| `run_scenario` | KPIs, every counter, and the busiest parts, measured after an optional warm-up |
 | `compare_scenarios` | Variants on the same seed, with % changes against the first |
 | `capacity_sweep` | Throughput at a range of demand rates and seeds: the knee, the capacity and the binding resource |
 | `check_scenario` | Sanity checks on a run: loads conserved, Little's law, no growing backlog, no dropped arrivals, utilisation and KPIs in range (and some defined), every load reachable, no overloaded or unused station, fed stations at their track's end, every sink reached |
@@ -49,25 +49,58 @@ on a failure, and on a warning with `--strict`). `mmcReference` gives Erlang C
 figures to check a queue against. For layouts that are right from the start,
 copy a pattern from the [scenario cookbook](cookbook/README.md).
 
+**Warm-up.** `run_scenario`, `capacity_sweep`, `explain_bottleneck` and
+`compare_scenarios` take `warmup` (seconds, within `duration`, default 0). The
+run is the same; only the measurement changes: the scenario's KPIs, counter
+rates and utilisation cover the time after the warm-up, exactly as
+`replicateScenario` and `openflow3d compare --warmup` measure them (see
+[statistics](statistics.md)). `counters` in `run_scenario` are totals since
+time 0. The scenario's own `warmup` field is not used by any tool: it only sets
+where a 3D view starts playing.
+
+**Random streams.** `run_scenario`, `compare_scenarios`, `capacity_sweep`,
+`explain_bottleneck`, `sweep_parameters` and `optimize` take
+`streams: "separate"`, which puts demand and failures on their own random
+streams so variants that differ in structure still see the same arrivals. The
+default is the scenario's `streams` field, else `"shared"`.
+
 **Arguments and files.** Every call's arguments are checked against the
 tool's input schema (required names, types, enums, no unknown names) and
 ranges (`duration` > 0, 0 ≤ `warmup` < duration, `agent_step` action indices
-within the decision's choices); a bad call returns a tool error naming each
-argument. A `path` argument reads only `.json` files under the server's
-working directory (after resolving links), and errors never quote the file.
+within the decision's choices, no repeated seeds); a bad call returns a tool
+error naming each argument. A `__proto__` key anywhere in the arguments, and a
+variable path or name using `__proto__`, `constructor` or `prototype`, is
+refused, so no call can change the server's object prototypes. A `path`
+argument reads only `.json` files under the server's working directory (after
+resolving links), and errors never quote the file.
+
+**Limits per call.** So that one call cannot tie up the server, each call is
+capped, with a tool error that names the limit:
+
+| Limit | Default | Environment variable |
+|---|---|---|
+| Simulated seconds per run (`duration`, `horizon`, or the scenario's `duration`) | 604800 (7 days) | `OPENFLOW3D_MCP_MAX_DURATION` |
+| Seeds per call | 100 | `OPENFLOW3D_MCP_MAX_SEEDS` |
+| Runs per call (rates or candidates × seeds; `optimize` `budget`) | 2000 | `OPENFLOW3D_MCP_MAX_RUNS` |
+| Rates, candidates or variants per call | 200 | `OPENFLOW3D_MCP_MAX_POINTS` |
+| `agent_step` actions | 100000 | `OPENFLOW3D_MCP_MAX_ACTIONS` |
 
 **Long runs.** Tool calls run on a pool of worker threads, up to four, so a
 sweep or an optimisation never blocks other calls. Cheap tools
 (`scenario_schema`, `validate_scenario`, `list_policies`, `diff_scenarios`,
 `show_scenario`) run on the main thread, so they answer at once even when
 every worker is busy. A worker that crashes fails its call and is replaced. Some clients support the
-MCP tasks extension. For those, long tools (`capacity_sweep`,
-`compare_scenarios`, `sweep_parameters`, `optimize`, `explain_bottleneck`,
-`check_scenario`, `kpi_series`) return a task straight away. Poll it with
+MCP tasks extension. For those, long tools (`run_scenario`, `agent_step`,
+`capacity_sweep`, `compare_scenarios`, `sweep_parameters`, `optimize`,
+`explain_bottleneck`, `check_scenario`, `kpi_series`) return a task straight away. Poll it with
 `tasks/get` and stop it with `tasks/cancel` (a finished task cannot be
 cancelled: that is an error). A tool error makes the task `failed`, with the
 tool's result attached. When a client cancels a plain request
-(`notifications/cancelled`), its run stops too.
+(`notifications/cancelled`), its run stops too. When the client closes stdin,
+the server answers the requests it has already received, then exits (working
+tasks, which nobody can poll any more, are stopped). If the client stops
+reading (a closed pipe), the server stops its work and exits quietly instead of
+crashing.
 
 **3D in the chat.** `show_scenario` points at the `ui://openflow3d/player.html`
 resource, an MCP Apps view. The view is one self-contained page with no
@@ -126,7 +159,8 @@ sets, and each attempt ends in one of four outcomes:
 | `silent` | Valid, ran clean (no sanity check failed or warned), but missed an expectation. The numbers are wrong and nothing says so. This is the dangerous case. |
 
 The report gives each rate with a 95% Wilson interval, overall, by category
-and by task. It also gives tokens and an estimated cost per task, and the
+and by task. It also gives tokens and an estimated cost per task (labelled
+nominal for the mock provider, whose token counts and price are made up), and the
 provenance: engine version and commit, model id (and the model the API
 reported answering), grading seeds, tries, tool cap and effort. It is
 written as JSON and as a markdown summary to `bench/agents/results/`.

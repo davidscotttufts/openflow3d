@@ -25,7 +25,7 @@ const isXZ = (v: unknown) => Array.isArray(v) && v.length === 2 && v.every(isNum
 const NODE_TYPES = ['track', 'station', 'crew', 'aisle', 'source', 'sink', 'sorter', 'workstation', 'fleet', 'palletizer', 'depalletizer', 'dock'];
 
 const KNOWN: Record<string, string[]> = {
-  scenario: ['version', 'name', 'description', 'seed', 'dt', 'duration', 'warmup', 'nodes', 'demand', 'failures', 'kpis', '$schema'],
+  scenario: ['version', 'name', 'description', 'seed', 'dt', 'duration', 'warmup', 'streams', 'nodes', 'demand', 'failures', 'kpis', '$schema'],
   track: ['type', 'id', 'path', 'speed', 'spacing', 'width', 'policy', 'exits', 'style', 'supports'],
   sorter: ['type', 'id', 'path', 'carriers', 'pitch', 'speed', 'style', 'maxLaps', 'inducts', 'chutes', 'policy'],
   workstation: ['type', 'id', 'position', 'yaw', 'orderPorts', 'sourcePorts', 'holdSource', 'maxHold', 'pickTime', 'sourceOutput', 'orderOutput', 'operator', 'operatorAt'],
@@ -52,7 +52,7 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
   const issues: ScenarioIssue[] = [];
   const err = (path: string, message: string) => issues.push({ path, message });
   const unknownKeys = (o: Obj, kind: string, path: string) => {
-    for (const k of Object.keys(o)) if (!KNOWN[kind]!.includes(k)) err(`${path}.${k}`, `unknown field for ${kind}${suggest(k, KNOWN[kind]!)}`);
+    for (const k of Object.keys(o)) if (k !== '__proto__' && !KNOWN[kind]!.includes(k)) err(`${path}.${k}`, `unknown field for ${kind}${suggest(k, KNOWN[kind]!)}`);
   };
   const positive = (o: Obj, key: string, path: string, opts: { int?: boolean; min?: number } = {}) => {
     if (o[key] === undefined) return;
@@ -114,6 +114,19 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
     err('$', 'a scenario must be a JSON object');
     return issues;
   }
+  // JSON.parse keeps "__proto__" as a plain key; refuse it anywhere, so no
+  // later copy or merge of the scenario can turn it into a prototype change.
+  const protoKeys = (v: unknown, path: string, depth: number): void => {
+    if (!v || typeof v !== 'object' || depth > 64) return;
+    if (Array.isArray(v)) return v.forEach((x, i) => protoKeys(x, `${path}[${i}]`, depth + 1));
+    for (const k of Object.keys(v)) {
+      // Paths as elsewhere here: "$.x" at the top, "nodes[0].x" below it.
+      const at = path === '$' ? (k === '__proto__' ? '$.__proto__' : k) : `${path}.${k}`;
+      if (k === '__proto__') err(at, 'the key "__proto__" is not allowed');
+      else protoKeys((v as Obj)[k], at, depth + 1);
+    }
+  };
+  protoKeys(input, '$', 0);
   const s = input;
   unknownKeys(s, 'scenario', '$');
   if (s.version !== 1) err('$.version', 'must be 1');
@@ -121,6 +134,7 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
   positive(s, 'dt', '$');
   positive(s, 'duration', '$');
   if (s.warmup !== undefined && !(isNum(s.warmup) && s.warmup >= 0)) err('$.warmup', 'must be a number of seconds, 0 or more');
+  if (s.streams !== undefined && s.streams !== 'shared' && s.streams !== 'separate') err('$.streams', 'must be "shared" or "separate"');
   if (!Array.isArray(s.nodes) || !s.nodes.length) {
     err('$.nodes', 'must be a non-empty list of nodes');
     return issues;
@@ -259,7 +273,7 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
           });
         if (n.breaks !== undefined && !(isObj(n.breaks) && isNum(n.breaks.after) && n.breaks.after > 0 && isNum(n.breaks.length) && n.breaks.length >= 0)) err(`${p}.breaks`, 'must be { after > 0, length ≥ 0 } in seconds');
         if (n.fatigue !== undefined && !(isNum(n.fatigue) && n.fatigue >= 0)) err(`${p}.fatigue`, 'must be ≥ 0');
-        if (n.learning !== undefined && !(isObj(n.learning) && isNum(n.learning.first) && n.learning.first >= 1 && isNum(n.learning.halfLife) && n.learning.halfLife > 0)) err(`${p}.learning`, 'must be { first ≥ 1, halfLife > 0 }');
+        if (n.learning !== undefined && !(isObj(n.learning) && isNum(n.learning.first) && n.learning.first >= 1 && n.learning.first <= 10 && isNum(n.learning.halfLife) && n.learning.halfLife > 0)) err(`${p}.learning`, 'must be { first 1–10 (how many times slower at first), halfLife > 0 }');
         if (n.skills !== undefined && !(Array.isArray(n.skills) && n.skills.every((x) => Array.isArray(x) && x.every((v) => typeof v === 'string')))) err(`${p}.skills`, 'must be a list of skill lists, one per person');
         if (n.walkGraph !== undefined) {
           const g = n.walkGraph;

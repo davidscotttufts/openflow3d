@@ -34,9 +34,11 @@ Usage:
   openflow3d check <scenario.json>... [--duration s] [--seed n] [--json] [--strict]
                                validate, run, then sanity-check: pass / warn / fail per check;
                                exits 1 on a fail (and on a warn with --strict)
-  openflow3d compare <a.json> <b.json>... [--duration s] [--seed n] [--seeds 1-10|N|1,2,3] [--warmup s] [--json]
+  openflow3d compare <a.json> <b.json>... [--duration s] [--seed n] [--seeds 1-10|N|1,2,3] [--warmup s] [--streams shared|separate] [--json]
                                --seeds: replications paired by seed; each variant against the first
                                (mean difference ± 95% half-width, * when the interval excludes 0)
+                               --streams separate: demand and failures on their own random streams, so
+                               variants that differ in structure still see the same arrivals (run and check take it too)
   openflow3d schema            print the scenario JSON Schema
   openflow3d build <scenario.json> -o <scene.html> [--models models.json] [--title text] [--strings strings.json]
                    [--lighting daylight|studio|warehouse|flat] [--heat congestion|utilisation]
@@ -78,7 +80,7 @@ for (let i = 0; i < args.length; i++) {
     else flags[key] = args[++i];
   } else files.push(a);
 }
-const KNOWN = new Set([...BOOL, 'out', 'duration', 'seed', 'every', 'csv', 'history', 'models', 'title', 'strings', 'lighting', 'heat', 'speed', 'budget', 'target', 'scale', 'process', 'rate', 'conveyor-layer', 'station-layer', 'simplify', 'seeds', 'warmup', 'ids', 'scenario', 'units', 'up']);
+const KNOWN = new Set([...BOOL, 'out', 'duration', 'seed', 'every', 'csv', 'history', 'models', 'title', 'strings', 'lighting', 'heat', 'speed', 'budget', 'target', 'scale', 'process', 'rate', 'conveyor-layer', 'station-layer', 'simplify', 'seeds', 'warmup', 'ids', 'scenario', 'units', 'up', 'streams']);
 for (const k of Object.keys(flags)) {
   if (!KNOWN.has(k)) fail(`unknown option --${k} (see openflow3d --help)`);
   if (!BOOL.has(k) && flags[k] === undefined) fail(`--${k} needs a value`);
@@ -88,6 +90,12 @@ const num = (k) => {
   const v = Number(flags[k]);
   if (!Number.isFinite(v) || (k === 'seed' && !Number.isInteger(v)) || (k !== 'seed' && v < 0)) fail(`--${k} must be ${k === 'seed' ? 'an integer' : 'a non-negative number'}, not "${flags[k]}"`);
   return v;
+};
+/** --streams: "shared" or "separate" (default: the scenario's own `streams`). */
+const streamsFlag = () => {
+  if (flags.streams === undefined) return undefined;
+  if (flags.streams !== 'shared' && flags.streams !== 'separate') fail(`--streams must be "shared" or "separate", not "${flags.streams}"`);
+  return flags.streams;
 };
 const regex = (k) => {
   if (!flags[k]) return undefined;
@@ -150,7 +158,7 @@ function checkScenario(file, spec) {
   let sim;
   let built;
   try {
-    sim = new Simulation({ seed: num('seed') ?? spec.seed, dt: spec.dt });
+    sim = new Simulation({ seed: num('seed') ?? spec.seed, dt: spec.dt, streams: streamsFlag() ?? spec.streams });
     built = buildScenario(sim, spec);
   } catch (e) {
     checks.push({ name: 'builds', status: 'fail', detail: e.message });
@@ -251,7 +259,7 @@ switch (cmd) {
         // Valid: also check that every KPI reads something that is recorded.
         let warned = false;
         try {
-          const sim = new Simulation({ seed: spec.seed, dt: spec.dt });
+          const sim = new Simulation({ seed: spec.seed, dt: spec.dt, streams: spec.streams });
           warned = kpiWarnings(f, sim, buildScenario(sim, spec));
         } catch (e) {
           bad++;
@@ -277,7 +285,7 @@ switch (cmd) {
     const spec = read(files[0]);
     const issues = validateScenario(spec);
     if (issues.length) fail(issues.map((i) => `${i.path}: ${i.message}`).join('\n'));
-    const sim = new Simulation({ seed: num('seed') ?? spec.seed, dt: spec.dt, recordHistory: !!flags.history });
+    const sim = new Simulation({ seed: num('seed') ?? spec.seed, dt: spec.dt, streams: streamsFlag() ?? spec.streams, recordHistory: !!flags.history });
     const built = buildScenario(sim, spec);
     if (kpiWarnings(files[0], sim, built) && flags.strict) process.exit(1);
     const rec = flags.csv ? new KpiRecorder(sim, built.kpis, num('every') ?? 60) : null;
@@ -337,7 +345,7 @@ switch (cmd) {
       if (flags.seed !== undefined) fail('give --seed or --seeds, not both');
       const seeds = seedList(flags.seeds);
       const base = variants[0];
-      const results = variants.slice(1).map((v) => ({ name: v.name, diffs: pairedComparison(base.scenario, v.scenario, { seeds, duration: num('duration'), warmup: num('warmup') }) }));
+      const results = variants.slice(1).map((v) => ({ name: v.name, diffs: pairedComparison(base.scenario, v.scenario, { seeds, duration: num('duration'), warmup: num('warmup'), streams: streamsFlag() }) }));
       if (flags.json) {
         console.log(JSON.stringify({ baseline: base.name, seeds, variants: results }, null, 2));
         break;
@@ -357,7 +365,7 @@ switch (cmd) {
       }
       break;
     }
-    const cmp = compareScenarios(variants, { duration: num('duration'), seed: num('seed'), warmup: num('warmup') });
+    const cmp = compareScenarios(variants, { duration: num('duration'), seed: num('seed'), warmup: num('warmup'), streams: streamsFlag() });
     if (flags.json) console.log(JSON.stringify({ kpis: cmp.kpis, runs: cmp.runs }, null, 2));
     else console.log(cmp.table());
     break;
@@ -464,7 +472,7 @@ switch (cmd) {
       } catch (e) {
         fail(`${flags.scenario}:\n${e.message}`);
       }
-      const sim = new Simulation({ seed: spec.seed, dt: spec.dt });
+      const sim = new Simulation({ seed: spec.seed, dt: spec.dt, streams: spec.streams });
       buildScenario(sim, spec);
       return [...sim.nodes].map((n) => n.id);
     })() : undefined;

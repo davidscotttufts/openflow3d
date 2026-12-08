@@ -31,6 +31,7 @@ export class TrajectoryRecorder {
     readonly sim: Simulation,
     readonly every = 1,
   ) {
+    if (!(typeof every === 'number' && Number.isFinite(every) && every > 0)) throw new Error(`TrajectoryRecorder: every must be a number of seconds > 0, not ${String(every)}`);
     this.next = sim.time;
     sim.add(this);
   }

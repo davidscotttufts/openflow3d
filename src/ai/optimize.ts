@@ -24,6 +24,19 @@ export interface DecisionVariable {
 
 type Json = Record<string, unknown> | unknown[];
 
+/** Keys that would reach an object's prototype instead of a scenario value. */
+const UNSAFE_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
+/** Throw if a JSON value has a `__proto__`, `constructor` or `prototype` key anywhere (for values put into a scenario). */
+function assertSafeValue(v: unknown, where: string, depth = 0): void {
+  if (!v || typeof v !== 'object' || depth > 64) return;
+  if (Array.isArray(v)) return v.forEach((x, i) => assertSafeValue(x, `${where}[${i}]`, depth + 1));
+  for (const k of Object.keys(v)) {
+    if (UNSAFE_KEYS.has(k)) throw new Error(`${where}: the key "${k}" is not allowed`);
+    assertSafeValue((v as Record<string, unknown>)[k], `${where}.${k}`, depth + 1);
+  }
+}
+
 function parsePath(path: string): (string | number | { id: string })[] {
   const out: (string | number | { id: string })[] = [];
   // Bare keys, [index], ["quoted key"] (as diffScenarios writes keys with
@@ -42,6 +55,7 @@ function parsePath(path: string): (string | number | { id: string })[] {
     if (path[at] === '.') at++;
   }
   if (!out.length || at !== path.length) throw new Error(`Bad path "${path}"`);
+  for (const k of out) if (typeof k === 'string' && UNSAFE_KEYS.has(k)) throw new Error(`Bad path "${path}": "${k}" is not allowed in a path (it would reach the object prototype)`);
   return out;
 }
 
@@ -63,7 +77,7 @@ function setAt(root: Json, path: string, value: unknown): void {
       const c = o as Record<string | number, unknown>;
       if (last) c[k] = value;
       else {
-        if (!(k in c)) throw new Error(`${path}: no "${String(k)}"`);
+        if (!Object.hasOwn(c, k)) throw new Error(`${path}: no "${String(k)}"`);
         o = c[k];
       }
     }
@@ -83,15 +97,80 @@ export function decodeValue(v: DecisionVariable, x: number): unknown {
   return v.type === 'int' ? Math.round(y) : y;
 }
 
-/** A copy of the scenario with the variables set (numbers are decoded with `decodeValue`). */
+/** Check a variable's shape: a safe name and path, and bounds or choices that make sense. */
+function checkVariable(v: DecisionVariable, i: number): void {
+  if (!v || typeof v !== 'object') throw new Error(`variables[${i}]: must be { name, path, … }`);
+  if (typeof v.name !== 'string' || !v.name) throw new Error(`variables[${i}]: name must be a non-empty string`);
+  if (UNSAFE_KEYS.has(v.name)) throw new Error(`variables[${i}]: the name "${v.name}" is not allowed`);
+  if (typeof v.path !== 'string' || !v.path) throw new Error(`${v.name}: path must be a non-empty string`);
+  parsePath(v.path);
+  if (v.type !== undefined && v.type !== 'int' && v.type !== 'float' && v.type !== 'choice') throw new Error(`${v.name}: type must be "int", "float" or "choice", not ${JSON.stringify(v.type)}`);
+  if (v.type === 'choice') {
+    if (!Array.isArray(v.choices) || !v.choices.length) throw new Error(`${v.name}: choice needs choices`);
+    assertSafeValue(v.choices, `${v.name}.choices`);
+  }
+  for (const b of ['min', 'max'] as const) if (v[b] !== undefined && !Number.isFinite(v[b])) throw new Error(`${v.name}: ${b} must be a finite number, not ${String(v[b])}`);
+  if (v.min !== undefined && v.max !== undefined && v.min > v.max) throw new Error(`${v.name}: min (${v.min}) is greater than max (${v.max})`);
+}
+
+/**
+ * Check a candidate value for a variable, given as a number: finite, within
+ * `min`–`max`, and for `choice` an index into `choices` (rounded).
+ */
+function checkCandidate(v: DecisionVariable, x: number): void {
+  if (!Number.isFinite(x)) throw new Error(`${v.name}: value ${String(x)} is not a finite number`);
+  if (v.type === 'choice') {
+    const n = v.choices!.length;
+    const j = Math.round(x);
+    if (j < 0 || j >= n) throw new Error(`${v.name}: choice index ${x} is out of range (0 to ${n - 1})`);
+    return;
+  }
+  const lo = v.min ?? -Infinity;
+  const hi = v.max ?? Infinity;
+  const tol = 1e-9 * Math.max(1, Math.abs(lo), Math.abs(hi));
+  if (x < lo - tol || x > hi + tol) throw new Error(`${v.name}: value ${x} is outside its range [${v.min ?? '-∞'}, ${v.max ?? '∞'}]`);
+}
+
+/**
+ * A copy of the scenario with the variables set. Numbers are checked against
+ * the variable's range (an error if outside) and then decoded with
+ * `decodeValue` (integers and choice indices are rounded). In an object by
+ * name, a choice may also be given as one of its values (as
+ * `Evaluation.values` reports it). Paths and values may not use the keys
+ * `__proto__`, `constructor` or `prototype`.
+ */
 export function applyVariables(scenario: unknown, vars: readonly DecisionVariable[], values: readonly number[] | Record<string, unknown>): unknown {
+  return applyDecoded(scenario, vars, values).spec;
+}
+
+/** `applyVariables`, also returning the decoded values by name. */
+function applyDecoded(scenario: unknown, vars: readonly DecisionVariable[], values: readonly unknown[] | Record<string, unknown>): { spec: unknown; values: Record<string, unknown> } {
+  if (!Array.isArray(vars)) throw new Error('applyVariables: vars must be a list of decision variables');
+  vars.forEach(checkVariable);
+  const byName = !Array.isArray(values);
+  if (!byName) {
+    if (values.length !== vars.length) throw new Error(`applyVariables: the candidate has ${values.length} value${values.length === 1 ? '' : 's'} but there ${vars.length === 1 ? 'is 1 variable' : `are ${vars.length} variables`} (${vars.map((v) => v.name).join(', ')})`);
+  } else if (!values || typeof values !== 'object') throw new Error('applyVariables: values must be a list (in variable order) or an object by variable name');
+  else for (const k of Object.keys(values)) if (!vars.some((v) => v.name === k)) throw new Error(`applyVariables: no variable named "${k}" (variables: ${vars.map((v) => v.name).join(', ')})`);
   const s = structuredClone(scenario) as Json;
+  const decoded: Record<string, unknown> = {};
   vars.forEach((v, i) => {
-    const raw = Array.isArray(values) ? values[i] : (values as Record<string, unknown>)[v.name];
+    const rec = values as Record<string, unknown>;
+    const raw = byName ? (Object.hasOwn(rec, v.name) ? rec[v.name] : undefined) : (values as readonly unknown[])[i];
     if (raw === undefined) throw new Error(`No value for ${v.name}`);
-    setAt(s, v.path, typeof raw === 'number' ? decodeValue(v, raw) : raw);
+    let value: unknown;
+    if (byName && v.type === 'choice' && v.choices!.some((c: unknown) => JSON.stringify(c) === JSON.stringify(raw))) value = raw;
+    else if (typeof raw === 'number') {
+      checkCandidate(v, raw);
+      value = decodeValue(v, raw);
+    } else {
+      assertSafeValue(raw, v.name);
+      value = raw;
+    }
+    setAt(s, v.path, value);
+    decoded[v.name] = value;
   });
-  return s;
+  return { spec: s, values: decoded };
 }
 
 export interface EvaluateOptions {
@@ -127,7 +206,7 @@ export interface Evaluation {
 
 function runOnce(spec: unknown, seed: number, duration?: number): { kpis: Record<string, number> } {
   const s = assertScenario(spec);
-  const sim = new Simulation({ seed, dt: s.dt });
+  const sim = new Simulation({ seed, dt: s.dt, streams: s.streams });
   const built: BuiltScenario = buildScenario(sim, s);
   sim.run(duration ?? s.duration ?? 3600);
   return { kpis: Object.fromEntries(built.kpis.map((k: KpiDef) => [k.name, k.value(sim)])) };
@@ -143,16 +222,23 @@ export function evaluateBatch(scenario: unknown, vars: readonly DecisionVariable
   const seeds = opts.seeds ?? [1, 2, 3];
   if (!Array.isArray(seeds) || !seeds.length) throw new Error('evaluateBatch: seeds must list at least one seed');
   for (const s of seeds) if (!Number.isFinite(s)) throw new Error(`evaluateBatch: seed ${String(s)} is not a number`);
-  return candidates.map((c) => {
-    const spec = applyVariables(scenario, vars, c);
-    const values = Object.fromEntries(vars.map((v, i) => [v.name, Array.isArray(c) ? (typeof c[i] === 'number' ? decodeValue(v, c[i] as number) : c[i]) : (c as Record<string, unknown>)[v.name]]));
+  if (!Array.isArray(candidates)) throw new Error('evaluateBatch: candidates must be a list');
+  return candidates.map((c, ci) => {
+    let applied: { spec: unknown; values: Record<string, unknown> };
+    try {
+      applied = applyDecoded(scenario, vars, c);
+    } catch (e) {
+      throw new Error(`evaluateBatch: candidates[${ci}]: ${e instanceof Error ? e.message.replace(/^applyVariables: /, '') : String(e)}`);
+    }
+    const { spec, values } = applied;
     const runs = seeds.map((s) => runOnce(spec, s, opts.duration));
     const names = Object.keys(runs[0]!.kpis);
     const obj = opts.objective ?? names[0];
     if (obj === undefined) throw new Error('evaluateBatch: the scenario has no KPIs; give an objective function');
-    const perSeed = runs.map((r) => {
+    const perSeed = runs.map((r, k) => {
       const y = typeof obj === 'function' ? obj(r.kpis, values) : r.kpis[obj];
       if (y === undefined) throw new Error(`evaluateBatch: no KPI "${obj}" (KPIs: ${names.join(', ')})`);
+      if (typeof y !== 'number' || Number.isNaN(y)) throw new Error(`evaluateBatch: candidates[${ci}]: the objective is ${typeof y === 'number' ? 'NaN' : typeof y}, not a number, for seed ${seeds[k]}`);
       return y;
     });
     return {
@@ -213,6 +299,13 @@ export class CmaEs {
   ) {
     const n = vars.length;
     if (!n) throw new Error('CmaEs: no variables');
+    vars.forEach(checkVariable);
+    if (opts.sigma !== undefined && !(Number.isFinite(opts.sigma) && opts.sigma > 0)) throw new Error(`CmaEs: sigma must be a number > 0 (a share of each range, e.g. 0.3), not ${opts.sigma}`);
+    if (opts.popSize !== undefined && !(Number.isInteger(opts.popSize) && opts.popSize >= 2)) throw new Error(`CmaEs: popSize must be a whole number ≥ 2, not ${opts.popSize}`);
+    if (opts.start !== undefined) {
+      if (!Array.isArray(opts.start) || opts.start.length !== n) throw new Error(`CmaEs: start must list ${n} value${n === 1 ? '' : 's'}, one per variable`);
+      vars.forEach((v, i) => checkCandidate(v, opts.start![i]!));
+    }
     for (const v of vars) if (v.type !== 'choice' && (v.min === undefined || v.max === undefined || !(v.max > v.min))) throw new Error(`CmaEs: ${v.name} needs min < max`);
     this.n = n;
     this.lambda = opts.popSize ?? 4 + Math.floor(3 * Math.log(n));
@@ -344,6 +437,8 @@ export function optimize(scenario: unknown, vars: readonly DecisionVariable[], o
   const seeds = opts.seeds ?? [1, 2, 3];
   if (!seeds.length) throw new Error('optimize: seeds must list at least one seed');
   const budget = opts.budget ?? 300;
+  if (!(Number.isFinite(budget) && budget > 0)) throw new Error(`optimize: budget must be a number of runs > 0, not ${budget}`);
+  if (opts.patience !== undefined && !(Number.isInteger(opts.patience) && opts.patience >= 1)) throw new Error(`optimize: patience must be a whole number ≥ 1, not ${opts.patience}`);
   const sign = opts.maximize ? -1 : 1;
   const seen = new Map<string, Evaluation>();
   const history: Evaluation[] = [];

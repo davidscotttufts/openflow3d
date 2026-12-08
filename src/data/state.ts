@@ -9,6 +9,8 @@ import { assertScenario } from '../scenario/validate.js';
 
 /** A load as observed: what it is and where it is going. */
 export interface ObservedLoad {
+  /** The load's id in the real system (a barcode, a licence plate). Kept as `load.data.id`; must be unique across the state. */
+  id?: string;
   kind?: string;
   dest?: string;
   length?: number;
@@ -34,7 +36,8 @@ export interface ObservedState {
 }
 
 const init = (l: ObservedLoad) => {
-  const o: Record<string, unknown> = { kind: l.kind, dest: l.dest, length: l.length, width: l.width, height: l.height, data: l.data };
+  const data = l.id !== undefined && l.data?.id === undefined ? { ...l.data, id: l.id } : l.data;
+  const o: Record<string, unknown> = { kind: l.kind, dest: l.dest, length: l.length, width: l.width, height: l.height, data };
   for (const k of Object.keys(o)) if (o[k] === undefined) delete o[k];
   return o;
 };
@@ -45,10 +48,26 @@ const init = (l: ObservedLoad) => {
  * (their scenario `fill` is ignored) and hold exactly the observed loads.
  */
 export function startFromState(scenario: unknown, state: ObservedState, opts: { seed?: number } = {}): { sim: Simulation; built: BuiltScenario } {
+  if (!state || typeof state !== 'object') throw new Error('startFromState: state must be an object { storage, tracks, vehicles, down }');
+  // One load can't be in two places: observed ids must be unique.
+  const seen = new Map<string, string>();
+  const ids = (where: string, loads: unknown) => {
+    if (!Array.isArray(loads)) throw new Error(`startFromState: ${where} must be a list of loads`);
+    loads.forEach((l: ObservedLoad, i) => {
+      if (!l || typeof l !== 'object') throw new Error(`startFromState: ${where}[${i}] must be a load object`);
+      if (l.id === undefined) return;
+      if (typeof l.id !== 'string') throw new Error(`startFromState: ${where}[${i}].id must be a string`);
+      const at = `${where}[${i}]`;
+      if (seen.has(l.id)) throw new Error(`startFromState: load id "${l.id}" is at both ${seen.get(l.id)} and ${at}`);
+      seen.set(l.id, at);
+    });
+  };
+  for (const [id, loads] of Object.entries(state.storage ?? {})) ids(`storage.${id}`, loads);
+  for (const [id, loads] of Object.entries(state.tracks ?? {})) ids(`tracks.${id}`, loads);
   const spec = structuredClone(assertScenario(scenario)) as ScenarioSpec;
   const filled = new Set(Object.keys(state.storage ?? {}));
   for (const n of spec.nodes as unknown as Record<string, unknown>[]) if (filled.has(n.id as string)) delete n.fill;
-  const sim = new Simulation({ seed: opts.seed ?? spec.seed, dt: spec.dt });
+  const sim = new Simulation({ seed: opts.seed ?? spec.seed, dt: spec.dt, streams: spec.streams });
   const built = buildScenario(sim, spec);
   const node = <T>(id: string, what: string, cls: abstract new (...a: never[]) => T): T => {
     const n: unknown = built.nodes.get(id);
