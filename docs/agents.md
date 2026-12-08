@@ -8,7 +8,7 @@
   a keyboard, a language model or a learning agent, without losing reproducibility.
 
 ```ts
-import { fleetAgents, crewAgents, recordPolicy, replayPolicy, DecisionDriver, runDecisions, languageModelDecider } from 'openflow3d/ai';
+import { fleetAgents, crewAgents, recordPolicy, replayPolicy, ReplayCursor, DecisionDriver, runDecisions, languageModelDecider } from 'openflow3d/ai';
 ```
 
 ## Agents
@@ -62,7 +62,18 @@ Each record holds:
 
 `replayPolicy(log, shape)` answers from the recording. If the replayed run asks
 anything else (a different time, decision or situation), it throws a
-`DivergenceError` that names the decision. Two uses:
+`DivergenceError` that names the decision. A run that ends before the
+recording does is not an error by itself, so give the replay a cursor and
+call `finish()` afterwards; it throws if decisions were left unused:
+
+```ts
+const cursor = new ReplayCursor(log);
+new Fleet(sim, { ..., policy: replayPolicy(log, ['assign', 'dropoff'], cursor) });
+sim.run(8 * 3600);
+cursor.finish(); // throws "Replay stopped early: 45 of 95 recorded decisions replayed; ..."
+```
+
+Two uses:
 
 - Rerun a model that used a language model or another slow decider, without calling it again.
 - Prove that a model change made no difference to the decisions.
@@ -151,11 +162,15 @@ writeFileSync('llm-cache.json', JSON.stringify(llm.cache));
   built-in rule; `stats.errors` counts them. Errors are never cached.
 - **Exact replay.** Pass a saved `cache` with `offline: true` and the run
   repeats exactly, with no model calls.
-- **Budgets.** Use `maxCalls` and `maxCallsPerSimHour`. Over budget, decisions
+- **Budgets.** Use `maxCalls` and `maxCallsPerSimHour`. Retries count as
+  calls, and none is made past either limit. Over budget, decisions
   use the built-in rule. If the model often answers "wait", also create the
   driver with `reaskAfter` (for example 30 s; see above), or every waiting
   decision costs a call per step.
-- **Unusable answers** (not JSON, or not one of the choices) also fall back to
+- **Reading the reply.** The answer is the first JSON object in the reply
+  that is a valid choice. Prose, code fences and other objects around it
+  (an echoed schema, `{"reason": …}`) are skipped.
+- **Unusable answers** (no such object) also fall back to
   the built-in rule. `stats` counts calls, cache hits, fallbacks, invalid
   answers and provider errors; `callsPerSimHour()` gives the call rate.
 

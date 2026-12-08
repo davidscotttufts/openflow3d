@@ -144,3 +144,43 @@ def test_bad_horizon_max_choices_and_actions_are_clear_errors():
     env.step(np.array(0))
     env.step(0.0)
     env.close()
+
+
+def test_parallel_missing_action_is_an_error_not_the_end_of_the_episode():
+    pytest.importorskip("pettingzoo")
+    from openflow3d_gym import Openflow3dParallelEnv
+
+    env = Openflow3dParallelEnv(DC, drive=["forklifts"], horizon=600)
+    obs, infos = env.reset(seed=1)
+    assert infos["forklifts"]["action_mask"].any()
+    with pytest.raises(ValueError, match=r"no action for forklifts \(decision \d+\)"):
+        env.step({})
+    with pytest.raises(ValueError, match="no action for forklifts"):
+        env.step({"forklifts": None})
+    # The episode goes on: the agent is still there and can answer.
+    assert env.agents == ["forklifts"]
+    obs, rewards, terms, truncs, infos = env.step({"forklifts": 0})
+    assert not truncs["forklifts"]
+    env.close()
+
+
+def test_bad_reward_and_caps_are_clear_errors():
+    from openflow3d_gym.server import EnvServerError
+
+    with pytest.raises(EnvServerError, match=r'reward\.counters\["ship\.consumed"\] must be a finite number'):
+        Openflow3dEnv(DC, drive=["forklifts"], reward={"counters": {"ship.consumed": "abc"}})
+    with pytest.raises(ValueError, match="max_choices must be a whole number from 1 to 4096"):
+        Openflow3dEnv(DC, drive=["forklifts"], max_choices=50_000_000)
+    with pytest.raises(ValueError, match="at most 2592000"):
+        Openflow3dEnv(DC, drive=["forklifts"], horizon=1e12)
+
+
+def test_server_survives_null_and_non_object_lines():
+    server = EnvServer()
+    for line in ("null\n", "5\n", "[1]\n"):
+        server._proc.stdin.write(line)
+        server._proc.stdin.flush()
+        reply = server._proc.stdout.readline()
+        assert "a request must be a JSON object" in reply
+    assert any(p["name"] == "fleet.linear" for p in server.call("policies"))
+    server.close()

@@ -36,7 +36,9 @@ outside a variable's `min`–`max` (or a choice index outside `choices`) is an
 error, not clamped; integers and choice indices are rounded. By name, a choice
 may also be given as its value. A path that doesn't exist throws an error that
 names it, and paths and values may not use the keys `__proto__`, `constructor`
-or `prototype`. `CmaEs` needs `sigma` > 0.
+or `prototype`. Variable names must be unique. `CmaEs` needs `sigma` > 0.
+`evaluateBatch` refuses a `duration` over 30 days
+(`SCENARIO_LIMITS.maxDuration`).
 
 ## Evaluating candidates
 
@@ -84,6 +86,10 @@ for (let g = 0; g < 30; g++) {
 }
 es.best; // { x, score }
 ```
+
+Scores are minimised. A NaN score (a run whose objective couldn't be
+computed) ranks last, as +Infinity would, and never becomes `es.best`; a
+score that isn't a number at all throws.
 
 ## From Python: Optuna and pymoo
 

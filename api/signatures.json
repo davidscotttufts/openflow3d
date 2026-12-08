@@ -3372,9 +3372,11 @@
     "ReplayCursor": [
       "new (log: DecisionLog) => ReplayCursor",
       "done: boolean",
+      "finish: () => void",
       "log: DecisionLog",
       "next: (ctx: DecisionContext, obs: string) => unknown",
-      "position: number"
+      "position: number",
+      "remaining: number"
     ],
     "replayPolicy": [
       "<P extends object>(log: DecisionLog, shape: P | string[], cursor?: ReplayCursor) => P"

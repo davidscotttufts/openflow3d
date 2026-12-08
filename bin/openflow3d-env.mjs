@@ -22,6 +22,8 @@ import { CHOICE_FEATURES, policyNames } from '../dist/core/index.js';
 
 const envs = new Map();
 let next = 0;
+/** Environments open at once in one server (close the ones you are done with). */
+const MAX_ENVS = 256;
 
 /** A scenario object, or one read from a JSON file. Errors name the file but never quote its text. */
 function scenarioOf(s) {
@@ -41,6 +43,7 @@ function scenarioOf(s) {
 
 const methods = {
   create(p) {
+    if (envs.size >= MAX_ENVS) throw new Error(`too many environments open (${MAX_ENVS}); close some first`);
     const env = new ScenarioEnv(scenarioOf(p.scenario), { drive: p.drive ?? [], reward: p.reward, horizon: p.horizon, maxChoices: p.maxChoices, invalidAction: p.invalidAction });
     const id = ++next;
     envs.set(id, env);
@@ -70,14 +73,32 @@ rl.on('line', (line) => {
   try {
     msg = JSON.parse(line);
   } catch {
-    process.stdout.write(`${JSON.stringify({ id: null, error: { message: 'not JSON' } })}\n`);
+    reply({ id: null, error: { message: 'not JSON' } });
     return;
   }
+  // Any JSON value can arrive (null, a number, a list): only an object is a request. Nothing a client sends stops the server.
+  if (!msg || typeof msg !== 'object' || Array.isArray(msg)) {
+    reply({ id: null, error: { message: `a request must be a JSON object { id, method, params } (got ${msg === null ? 'null' : Array.isArray(msg) ? 'a list' : typeof msg})` } });
+    return;
+  }
+  const id = typeof msg.id === 'number' || typeof msg.id === 'string' ? msg.id : null;
   try {
     const fn = typeof msg.method === 'string' && Object.hasOwn(methods, msg.method) ? methods[msg.method] : undefined;
     if (!fn) throw new Error(`Unknown method "${msg.method}"`);
-    process.stdout.write(`${JSON.stringify({ id: msg.id ?? null, result: fn(msg.params ?? {}) })}\n`);
+    const params = msg.params ?? {};
+    if (!params || typeof params !== 'object' || Array.isArray(params)) throw new Error('params must be an object');
+    reply({ id, result: fn(params) });
   } catch (e) {
-    process.stdout.write(`${JSON.stringify({ id: msg.id ?? null, error: { message: e instanceof Error ? e.message : String(e) } })}\n`);
+    reply({ id, error: { message: e instanceof Error ? e.message : String(e) } });
   }
 });
+
+function reply(obj) {
+  let text;
+  try {
+    text = JSON.stringify(obj);
+  } catch (e) {
+    text = JSON.stringify({ id: obj.id ?? null, error: { message: `the reply could not be encoded (${e instanceof Error ? e.message : String(e)})` } });
+  }
+  process.stdout.write(`${text}\n`);
+}

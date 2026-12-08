@@ -3,7 +3,7 @@ import { Rng } from '../core/rng.js';
 import { Simulation } from '../core/simulation.js';
 import { type BuiltScenario, buildScenario } from '../scenario/build.js';
 import { type Summary, summarize } from '../scenario/replicate.js';
-import { assertScenario } from '../scenario/validate.js';
+import { SCENARIO_LIMITS, assertScenario } from '../scenario/validate.js';
 
 /** Something in a scenario an optimiser may change. */
 export interface DecisionVariable {
@@ -113,6 +113,17 @@ function checkVariable(v: DecisionVariable, i: number): void {
   if (v.min !== undefined && v.max !== undefined && v.min > v.max) throw new Error(`${v.name}: min (${v.min}) is greater than max (${v.max})`);
 }
 
+/** Check every variable, and that no two share a name (values are reported, and can be given, by name). */
+function checkVariables(vars: readonly DecisionVariable[]): void {
+  vars.forEach(checkVariable);
+  const seen = new Map<string, number>();
+  vars.forEach((v, i) => {
+    const j = seen.get(v.name);
+    if (j !== undefined) throw new Error(`variables[${i}]: the name "${v.name}" is already used by variables[${j}]; names must be unique`);
+    seen.set(v.name, i);
+  });
+}
+
 /**
  * Check a candidate value for a variable, given as a number: finite, within
  * `min`–`max`, and for `choice` an index into `choices` (rounded).
@@ -146,7 +157,7 @@ export function applyVariables(scenario: unknown, vars: readonly DecisionVariabl
 /** `applyVariables`, also returning the decoded values by name. */
 function applyDecoded(scenario: unknown, vars: readonly DecisionVariable[], values: readonly unknown[] | Record<string, unknown>): { spec: unknown; values: Record<string, unknown> } {
   if (!Array.isArray(vars)) throw new Error('applyVariables: vars must be a list of decision variables');
-  vars.forEach(checkVariable);
+  checkVariables(vars);
   const byName = !Array.isArray(values);
   if (!byName) {
     if (values.length !== vars.length) throw new Error(`applyVariables: the candidate has ${values.length} value${values.length === 1 ? '' : 's'} but there ${vars.length === 1 ? 'is 1 variable' : `are ${vars.length} variables`} (${vars.map((v) => v.name).join(', ')})`);
@@ -223,6 +234,7 @@ export function evaluateBatch(scenario: unknown, vars: readonly DecisionVariable
   if (!Array.isArray(seeds) || !seeds.length) throw new Error('evaluateBatch: seeds must list at least one seed');
   for (const s of seeds) if (!Number.isFinite(s)) throw new Error(`evaluateBatch: seed ${String(s)} is not a number`);
   if (!Array.isArray(candidates)) throw new Error('evaluateBatch: candidates must be a list');
+  if (opts.duration != null && !(typeof opts.duration === 'number' && opts.duration > 0 && opts.duration <= SCENARIO_LIMITS.maxDuration)) throw new Error(`evaluateBatch: duration must be a number of seconds > 0 and at most ${SCENARIO_LIMITS.maxDuration} (30 days) (got ${String(opts.duration)})`);
   return candidates.map((c, ci) => {
     let applied: { spec: unknown; values: Record<string, unknown> };
     try {
@@ -299,7 +311,7 @@ export class CmaEs {
   ) {
     const n = vars.length;
     if (!n) throw new Error('CmaEs: no variables');
-    vars.forEach(checkVariable);
+    checkVariables(vars);
     if (opts.sigma !== undefined && !(Number.isFinite(opts.sigma) && opts.sigma > 0)) throw new Error(`CmaEs: sigma must be a number > 0 (a share of each range, e.g. 0.3), not ${opts.sigma}`);
     if (opts.popSize !== undefined && !(Number.isInteger(opts.popSize) && opts.popSize >= 2)) throw new Error(`CmaEs: popSize must be a whole number ≥ 2, not ${opts.popSize}`);
     if (opts.start !== undefined) {
@@ -364,14 +376,19 @@ export class CmaEs {
     return unit.map((u) => u.map((x, i) => this.toValue(i, x)));
   }
 
-  /** Scores for the candidates `ask` returned, in the same order (lower is better). */
+  /** Scores for the candidates `ask` returned, in the same order (lower is better). A NaN score ranks worst (as +Infinity) and never becomes `best`. */
   tell(scores: readonly number[]): void {
     const X = this.asked;
     if (!X || scores.length !== X.length) throw new Error('CmaEs: tell needs one score per asked candidate');
     this.asked = null;
-    const order = scores.map((s, i) => [s, i] as const).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    scores.forEach((s, i) => {
+      if (typeof s !== 'number') throw new Error(`CmaEs: tell: score ${i} is ${typeof s}, not a number`);
+    });
+    // A NaN score (a failed run, an objective that couldn't be computed) ranks last, like +Infinity, and is never `best`.
+    const ranked = scores.map((s) => (Number.isNaN(s) ? Infinity : s));
+    const order = ranked.map((s, i) => [s, i] as const).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
     const [s0, i0] = order[0]!;
-    if (!this.best || s0 < this.best.score) this.best = { x: X[i0]!.map((u, i) => this.toValue(i, u)), score: s0 };
+    if (!Number.isNaN(scores[i0]!) && (!this.best || s0 < this.best.score)) this.best = { x: X[i0]!.map((u, i) => this.toValue(i, u)), score: s0 };
     const n = this.n;
     const old = this.m;
     const m = new Array(n).fill(0);

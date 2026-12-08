@@ -109,7 +109,10 @@ export class DivergenceError extends Error {
  * as was recorded: `replayPolicy(log, ['assign', 'dropoff'])`, or a policy of
  * that kind as a template: `replayPolicy(log, recordedPolicy)`.
  *
- * Several replay policies (one per piece of equipment) can share one log.
+ * Several replay policies (one per piece of equipment) can share one log:
+ * pass them one `ReplayCursor`. Call `cursor.finish()` after the run to make
+ * sure it used the whole recording (a run that stops early doesn't throw on
+ * its own).
  */
 export function replayPolicy<P extends object>(log: DecisionLog, shape: P | string[], cursor: ReplayCursor = new ReplayCursor(log)): P {
   const names = Array.isArray(shape) ? shape : methods(shape).map(([n]) => n);
@@ -136,9 +139,30 @@ export class ReplayCursor {
     return this.i;
   }
 
-  /** True when every recorded decision has been replayed. */
+  /**
+   * True when every recorded decision has been replayed. A replayed run that
+   * ends before this is true asked fewer questions than the recording holds
+   * (a shorter run, or a change that drops later decisions): see `finish()`.
+   */
   get done(): boolean {
     return this.i >= this.log.records.length;
+  }
+
+  /** Recorded decisions not replayed yet. */
+  get remaining(): number {
+    return Math.max(0, this.log.records.length - this.i);
+  }
+
+  /**
+   * Call when the replayed run is over: throws if the run stopped before the
+   * recording did, naming how many decisions were replayed and the first one
+   * left. A replay that diverges throws on its own; one that stops early is
+   * silent without this.
+   */
+  finish(): void {
+    if (this.done) return;
+    const r = this.log.records[this.i]!;
+    throw new Error(`Replay stopped early: ${this.i} of ${this.log.records.length} recorded decisions replayed; the next was ${r.owner}.${r.point} at t=${r.t.toFixed(2)} s (was the run shorter than the recording?)`);
   }
 
   next(ctx: DecisionContext, obs: string): unknown {

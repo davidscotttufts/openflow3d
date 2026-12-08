@@ -75,15 +75,25 @@ class Openflow3dParallelEnv(ParallelEnv):
         return {a: self._observe(a) for a in self.agents}, infos
 
     def step(self, actions):
+        if not self.agents:
+            # The episode is over (PettingZoo: nothing left to step); reset() starts the next.
+            return {}, {}, {}, {}, {}
+        if not isinstance(actions, dict):
+            raise TypeError(f"actions must be a dict of agent -> choice index, not {type(actions).__name__}")
         answers = {}
+        missing = []
         for a in self.agents:
             d = self._first(a)
-            if d is not None and a in actions:
+            if d is None:
+                continue
+            if a not in actions or actions[a] is None:
+                missing.append(f"{a} (decision {d['id']})")
+            else:
                 answers[str(d["id"])] = _choice_index(actions[a])
-        if answers:
-            r = self._server.call("step", env=self._env, actions=answers)
-        else:
-            r = {"decisions": self._decisions, "reward": 0.0, "terminated": False, "truncated": True}
+        # An agent with a decision waiting must answer it: leaving it out is a bug in the caller, not the end of the episode.
+        if missing:
+            raise ValueError("no action for " + ", ".join(missing) + "; every agent with a decision waiting needs one (see infos[agent]['action_mask'])")
+        r = self._server.call("step", env=self._env, actions=answers)
         self._decisions = r["decisions"]
         live = list(self.agents)
         obs = {a: self._observe(a) for a in live}
