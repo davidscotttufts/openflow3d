@@ -18,7 +18,8 @@ Houdini and other OpenUSD tools. It's a snapshot; motion isn't exported.
   goods-to-person example is about 3.4 MB.
 - Per-instance colours become materials; basic materials become PBR.
 - Hidden objects are left out; `exclude` drops more by name, and
-  `maxInstances` caps very large instanced meshes.
+  `maxInstances` caps very large instanced meshes (default 20,000; a console
+  warning names each mesh that was cut short).
 - Output passes Apple's `usdchecker`.
 
 `flattenForExport(scene)` gives the same flattened scene as plain three.js
@@ -36,4 +37,9 @@ console.log(view.backend); // 'webgpu' or 'webgl'
 `createFlowView` uses three's WebGPURenderer (loaded on demand from
 `three/webgpu`) where the browser has WebGPU, otherwise WebGL. The view works
 the same way on both; scenes with many draw calls gain the most. `new FlowView`
-stays on WebGL, and video capture (`window.render(t)`) uses WebGL. The no-bundler script (`dist/standalone/openflow3d.js`) leaves WebGPU and USDZ out to stay small; use the npm package for them.
+stays on WebGL, and video capture (`window.render(t)`) uses WebGL. On WebGPU
+the `studio` and `warehouse` lighting presets have no environment map (three's
+PMREM generator for it is WebGL-only), so metals look a little flatter.
+`view.dispose()` also frees the WebGPU renderer and removes its canvas.
+`three/webgpu` first shipped in three r167, so openflow3d needs three 0.167 or
+later. The no-bundler script (`dist/standalone/openflow3d.js`) leaves WebGPU and USDZ out to stay small; use the npm package for them.

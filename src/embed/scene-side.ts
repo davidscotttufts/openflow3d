@@ -28,6 +28,14 @@ export function serveEmbed(view: FlowView, info: { title: string; duration: numb
       selected: view.selected?.id ?? null,
     });
   });
+  let isReady = false;
+  const announce = () => post({ of3d: 1, type: 'ready', title: info.title, duration: info.duration, kpis: info.kpis.map((k) => k.name) });
+  /** A time from the host: finite, clamped to [0, duration]. */
+  const timeOf = (v: unknown): number => {
+    const t = typeof v === 'number' ? v : Number.NaN;
+    if (!Number.isFinite(t)) throw new RangeError(`openflow3d: time must be a finite number of seconds, got ${String(v)}`);
+    return Math.min(Math.max(0, t), info.duration);
+  };
   const onMessage = async (e: MessageEvent) => {
     if (e.source !== parent || !isOf3dMessage(e.data)) return;
     const m = e.data as HostMessage;
@@ -40,7 +48,7 @@ export function serveEmbed(view: FlowView, info: { title: string; duration: numb
           view.pause();
           break;
         case 'seek':
-          view.seek(Number(m.time));
+          view.seek(timeOf(m.time));
           break;
         case 'speed':
           view.speed = Number(m.speed);
@@ -61,19 +69,28 @@ export function serveEmbed(view: FlowView, info: { title: string; duration: numb
           every = Math.max(0, Number(m.ms) || 0);
           last = 0;
           break;
-        case 'render':
+        case 'render': {
+          const t = timeOf(m.time);
           await info.ready;
           if (view.playing) view.pause();
-          view.renderAt(Number(m.time));
+          view.renderAt(t);
           post({ of3d: 1, type: 'rendered', id: m.id, time: view.sim.time });
+          break;
+        }
+        case 'hello':
+          if (isReady) announce();
           break;
       }
     } catch (err) {
-      post({ of3d: 1, type: 'error', message: err instanceof Error ? err.message : String(err) });
+      const message = err instanceof Error ? err.message : String(err);
+      post(m.type === 'render' && typeof m.id === 'number' ? { of3d: 1, type: 'error', message, id: m.id } : { of3d: 1, type: 'error', message });
     }
   };
   window.addEventListener('message', onMessage);
-  Promise.resolve(info.ready).then(() => post({ of3d: 1, type: 'ready', title: info.title, duration: info.duration, kpis: info.kpis.map((k) => k.name) }));
+  Promise.resolve(info.ready).then(() => {
+    isReady = true;
+    announce();
+  });
   return () => {
     offFrame();
     window.removeEventListener('message', onMessage);

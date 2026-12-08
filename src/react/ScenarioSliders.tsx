@@ -1,3 +1,4 @@
+import { type Strings, defaultStrings } from '../three/strings.js';
 import { type CSSProperties, useMemo, useState } from 'react';
 import type { Simulation, SimulationOptions } from '../core/simulation.js';
 import { Timeline } from '../core/timeline.js';
@@ -43,6 +44,8 @@ export interface ScenarioSlidersProps {
   /** Called when a slider is released (not on every move, so the scenario rebuilds once). */
   onChange: (key: string, value: number) => void;
   title?: string;
+  /** Text for translation (English by default): `scenario` names the panel when there is no title. */
+  strings?: Partial<Strings>;
   className?: string;
   style?: CSSProperties;
 }
@@ -52,7 +55,7 @@ export function ScenarioSliders(props: ScenarioSlidersProps) {
   const [draft, setDraft] = useState<ScenarioValues>({});
   return (
     <section
-      aria-label={props.title ?? 'Scenario'}
+      aria-label={props.title ?? props.strings?.scenario ?? defaultStrings.scenario}
       className={props.className}
       style={props.className ? props.style : { ...panel, display: 'grid', gap: 8, minWidth: 220, ...props.style }}
     >

@@ -15,6 +15,8 @@ openflow3d draws every piece of equipment and every load with built-in shapes. M
 | `aisle.lift` | lift carriages | `unit` |
 | `track.roller` | what repeats every 0.15 m along a roller conveyor (`style: 'roller'`), such as a roller pair with its drive. Axis along z, centred, top of the rollers at y = 0. Only stretched across the bed; follows inclines | `none` |
 | `track.support` | each conveyor support, both legs in one model, across along z. Stretched from the floor to under the bed | `unit` |
+| `lift.vertical` | a vertical lift's mast (not the carriage), at its foot | `none` |
+| `vehicle`, `vehicle:<kind>` | fleet vehicles (all, or one kind) | `none` |
 
 ```ts
 import { FlowView, loadModels } from 'openflow3d/three';
@@ -28,7 +30,7 @@ const view = new FlowView({ container, source, models, lighting: 'studio' });
 // Later: view.setModels(null) goes back to built-in shapes.
 ```
 
-A slot takes a URL, the file's bytes (`ArrayBuffer`) or a three.js `Object3D`. `modelLibrary()` wraps ready `Object3D`s without loading anything.
+A slot takes a URL, the file's bytes (`ArrayBuffer`) or a three.js `Object3D`. `modelLibrary()` wraps ready `Object3D`s without loading anything. A slot name no renderer looks up (a typo such as `opertor`) logs a console warning listing the known slots (`MODEL_SLOTS`, `isKnownSlot`). A file that fails to load rejects with the slot and file named: `slot "operator" (/models/picker.glb): …`. Meshes with several materials are drawn once per material group, as in the file.
 
 ## Conventions
 

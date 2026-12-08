@@ -53,6 +53,47 @@ export interface Strings {
   heatEquipment: string;
   controls: string;
   keyFigures: string;
+  /** Restart button (React ControlBar). */
+  restart: string;
+  /** A duration in seconds as text ("42 s", "3 min 5 s", "2 h 4 min"). */
+  duration: (seconds: number) => string;
+  /** Default load label lines: "at {holder}", "to {destination}", "in system {duration}". */
+  loadAt: (holder: string) => string;
+  loadTo: (dest: string) => string;
+  loadInSystem: (duration: string) => string;
+  /** Default equipment tooltips (percent values are 0–100). */
+  nodeStation: (id: string, busyPercent: number, occupancy: number, capacity: number, open: boolean) => string;
+  nodeAisle: (id: string, stored: number, slots: number, levels: number, liftBusyPercents: number[]) => string;
+  nodeConveyor: (id: string, lengthM: number, loads: number, speed: number, blocked: boolean, running: boolean) => string;
+  /** React LoadInspector row labels. */
+  inspectorAt: string;
+  inspectorGoingTo: string;
+  inspectorInSystem: string;
+  /** React LineChart accessible names. */
+  chartCollecting: (label: string) => string;
+  chartSummary: (label: string, latest: string, peak: string) => string;
+  /** React CapacityCurve text. */
+  capacityTitle: string;
+  capacityOffered: string;
+  capacityAchieved: string;
+  capacityRange: string;
+  capacityBusiest: string;
+  capacityLegendAchieved: string;
+  capacityLegendKeepsUp: string;
+  capacityKnee: (value: string) => string;
+  /** "Keeps up to {knee} {unit}; at most about {capacity} {unit}, limited by {binding}." */
+  capacityKeepsUp: (knee: string, capacity: string, unit: string, binding: string | null) => string;
+  /** "Does not keep up even at {load} {unit}; limited by {binding}." */
+  capacityNeverKeepsUp: (load: string, unit: string, binding: string | null) => string;
+  /** React ScenarioSliders default accessible name. */
+  scenario: string;
+}
+
+function englishDuration(s: number): string {
+  if (s < 60) return `${s.toFixed(0)} s`;
+  const m = Math.floor(s / 60);
+  if (m < 60) return `${m} min ${Math.floor(s % 60)} s`;
+  return `${Math.floor(m / 60)} h ${m % 60} min`;
 }
 
 export const defaultStrings: Strings = {
@@ -96,6 +137,31 @@ export const defaultStrings: Strings = {
   heatEquipment: 'Equipment',
   controls: 'Simulation controls',
   keyFigures: 'Key figures',
+  restart: 'Restart',
+  duration: englishDuration,
+  loadAt: (h) => `at ${h}`,
+  loadTo: (d) => `to ${d}`,
+  loadInSystem: (d) => `in system ${d}`,
+  nodeStation: (id, busy, occupancy, capacity, open) => `${id} · station\nbusy ${busy}% · ${occupancy}/${capacity} here\n${open ? 'open' : 'closed'}`,
+  nodeAisle: (id, stored, slots, levels, lifts) => `${id} · storage aisle\n${stored} / ${slots} slots used\n${levels} levels · lifts busy ${lifts.map((p) => `${p}%`).join(' / ')}`,
+  nodeConveyor: (id, length, loads, speed, blocked, running) =>
+    `${id} · conveyor ${length.toFixed(1)} m\n${loads} load${loads === 1 ? '' : 's'} · ${speed} m/s${blocked ? ' · blocked' : ''}${running ? '' : ' · stopped'}`,
+  inspectorAt: 'At',
+  inspectorGoingTo: 'Going to',
+  inspectorInSystem: 'In system',
+  chartCollecting: (label) => `${label}: collecting data`,
+  chartSummary: (label, latest, peak) => `${label}: latest ${latest}, peak ${peak}`,
+  capacityTitle: 'Capacity',
+  capacityOffered: 'Offered',
+  capacityAchieved: 'Achieved',
+  capacityRange: 'Range',
+  capacityBusiest: 'Busiest',
+  capacityLegendAchieved: 'Achieved (mean, band = seed range)',
+  capacityLegendKeepsUp: 'Keeps up with demand',
+  capacityKnee: (x) => `knee ${x}`,
+  capacityKeepsUp: (knee, cap, unit, binding) => `Keeps up to ${knee} ${unit}; at most about ${cap} ${unit}${binding ? `, limited by ${binding}` : ''}.`,
+  capacityNeverKeepsUp: (load, unit, binding) => `Does not keep up even at ${load} ${unit}${binding ? `; limited by ${binding}` : ''}.`,
+  scenario: 'Scenario',
 };
 
 /** Simulation time as hh:mm:ss. */

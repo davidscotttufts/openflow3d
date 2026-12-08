@@ -43,7 +43,14 @@ export function inspectGltf(data: Uint8Array): AssetReport {
     if (dv.getUint32(16, true) !== 0x4e4f534a) throw new Error('GLB: first chunk is not JSON');
     json = JSON.parse(new TextDecoder().decode(data.subarray(20, 20 + len)));
   } else {
-    json = JSON.parse(new TextDecoder().decode(data));
+    const head = data.byteLength >= 4 ? [...data.subarray(0, 4)].map((b) => b.toString(16).padStart(2, '0')).join(' ') : 'too short';
+    try {
+      json = JSON.parse(new TextDecoder().decode(data));
+    } catch {
+      throw new Error(`not a glTF/GLB file: no GLB header and not JSON (${data.byteLength} bytes, starts ${head})`);
+    }
+    if (!json || typeof json !== 'object' || Array.isArray(json) || !('asset' in json))
+      throw new Error('not a glTF/GLB file: JSON without the "asset" property every glTF file has');
   }
   const acc = json.accessors ?? [];
   const meshes = (json.meshes ?? []).map((m, i) => {

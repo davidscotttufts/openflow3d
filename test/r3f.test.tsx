@@ -1,0 +1,107 @@
+// @vitest-environment jsdom
+import { act } from 'react';
+import { type RootState, advance, createRoot, extend } from '@react-three/fiber';
+import * as THREE from 'three';
+import { type Group, Material, Mesh } from 'three';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { Path, Simulation, Sink, Source, Station, vec3 } from '../src/core/index.js';
+import { FlowScene } from '../src/r3f/index.js';
+import type { EquipmentRenderer } from '../src/three/index.js';
+import { MeshStandardMaterial, BoxGeometry } from 'three';
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+// <Canvas> does this; a bare root needs it for <group>.
+extend(THREE as never);
+
+/** A renderer that draws nothing, so r3f runs in jsdom. */
+function stubGl(canvas: HTMLCanvasElement) {
+  return {
+    domElement: canvas,
+    setPixelRatio() {},
+    setSize() {},
+    render() {},
+    dispose() {},
+    getPixelRatio: () => 1,
+    shadowMap: { enabled: false, type: 0 },
+    xr: { enabled: false, isPresenting: false, addEventListener() {}, removeEventListener() {}, setAnimationLoop() {} },
+    setAnimationLoop() {},
+    info: { render: { calls: 0, triangles: 0 } },
+    outputColorSpace: '',
+    toneMapping: 0,
+    toneMappingExposure: 1,
+  } as never;
+}
+
+function line(sim: Simulation) {
+  const sink = new Sink(sim, { id: 'sink' });
+  const st = new Station(sim, { id: 'st', position: vec3(5, 0.8, 0), processTime: 3, output: sink });
+  const t = sim.track({ id: 't', path: Path.line(vec3(0, 0.8, 0), vec3(5, 0.8, 0)), supports: 'hangers' } as never).connect(st);
+  new Source(sim, { id: 'in', output: t, interval: () => 2 });
+}
+
+const roots: ReturnType<typeof createRoot>[] = [];
+async function mount(el: React.ReactNode) {
+  const canvas = document.createElement('canvas');
+  const root = createRoot(canvas);
+  roots.push(root);
+  let state!: RootState;
+  await act(async () => {
+    await root.configure({ gl: stubGl(canvas), frameloop: 'never', size: { width: 400, height: 300, top: 0, left: 0 }, events: undefined, onCreated: (s) => void (state = s) });
+    root.render(el);
+  });
+  return { root, state: () => state, render: (next: React.ReactNode) => act(async () => void root.render(next)) };
+}
+afterEach(async () => {
+  for (const r of roots.splice(0)) await act(async () => r.unmount());
+});
+
+const equipment = (s: RootState) => s.scene.getObjectByName('openflow3d-equipment') as Group;
+
+describe('FlowScene (react-three-fiber)', () => {
+  it('builds equipment and advances the simulation on each frame', async () => {
+    const sim = new Simulation();
+    line(sim);
+    const m = await mount(<FlowScene source={sim} speed={10} />);
+    expect(equipment(m.state()).children.length).toBeGreaterThan(0);
+    for (let i = 1; i <= 20; i++) await act(async () => advance(i * 100));
+    expect(sim.time).toBeGreaterThan(5);
+  });
+
+  it('an inline theme object with the same values does not rebuild the scene', async () => {
+    const sim = new Simulation();
+    line(sim);
+    const m = await mount(<FlowScene source={sim} theme={{ belt: 0x333333 }} />);
+    const first = equipment(m.state());
+    await m.render(<FlowScene source={sim} theme={{ belt: 0x333333 }} />);
+    expect(equipment(m.state())).toBe(first);
+    await m.render(<FlowScene source={sim} theme={{ belt: 0x444444 }} />);
+    expect(equipment(m.state())).not.toBe(first);
+  });
+
+  it('passes ceiling (and the floor check) to renderers like FlowView does', async () => {
+    const sim = new Simulation();
+    line(sim);
+    const seen: { ceiling?: number; blocked?: unknown }[] = [];
+    const spy: EquipmentRenderer = (_n, ctx) => {
+      seen.push({ ceiling: ctx.ceiling, blocked: ctx.blocked });
+      return null;
+    };
+    await mount(<FlowScene source={sim} ceiling={9} renderers={[spy]} />);
+    expect(seen.length).toBeGreaterThan(0);
+    expect(seen.every((c) => c.ceiling === 9 && typeof c.blocked === 'function')).toBe(true);
+  });
+
+  it('disposes materials a renderer made itself when the scene goes', async () => {
+    const sim = new Simulation();
+    line(sim);
+    const own = new MeshStandardMaterial();
+    const dispose = vi.spyOn(own, 'dispose');
+    const r: EquipmentRenderer = (n) => (n.id === 'st' ? { object: new Mesh(new BoxGeometry(), own) } : null);
+    const m = await mount(<FlowScene source={sim} renderers={[r]} />);
+    expect(equipment(m.state()).getObjectsByProperty('material', own).length).toBe(1);
+    await act(async () => m.root.unmount());
+    roots.length = 0;
+    expect(dispose).toHaveBeenCalled();
+    expect(own).toBeInstanceOf(Material);
+  });
+});

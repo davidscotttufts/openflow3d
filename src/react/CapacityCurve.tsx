@@ -1,5 +1,6 @@
 import { type CSSProperties, useId, useState } from 'react';
 import type { SweepResult } from '../scenario/sweep.js';
+import { type Strings, defaultStrings } from '../three/strings.js';
 import { v } from './styles.js';
 
 export interface CapacityCurveProps {
@@ -13,6 +14,8 @@ export interface CapacityCurveProps {
   label?: string;
   /** Format a load or throughput value. */
   format?: (x: number) => string;
+  /** Text for translation (English by default). */
+  strings?: Partial<Strings>;
   /** Show the data as a table under the chart. Default false (the table is still there for screen readers). */
   showTable?: boolean;
   style?: CSSProperties;
@@ -33,7 +36,8 @@ export function CapacityCurve(props: CapacityCurveProps) {
   const h = props.height ?? 240;
   const unit = props.unit ?? '';
   const fmt = props.format ?? ((x: number) => (Math.abs(x) >= 100 ? Math.round(x).toLocaleString() : x.toFixed(1)));
-  const label = props.label ?? 'Capacity';
+  const t = { ...defaultStrings, ...props.strings };
+  const label = props.label ?? t.capacityTitle;
   const [hover, setHover] = useState<number | null>(null);
   const titleId = useId();
   const pad = { l: 44, r: 12, t: 12, b: 34 };
@@ -50,16 +54,16 @@ export function CapacityCurve(props: CapacityCurveProps) {
   const ticks = [0, 0.25, 0.5, 0.75, 1];
   const summary =
     result.knee !== null
-      ? `Keeps up to ${fmt(result.knee)} ${unit}; at most about ${fmt(result.capacity)} ${unit}${result.binding ? `, limited by ${result.binding}` : ''}.`
-      : `Does not keep up even at ${fmt(pts[0]!.load)} ${unit}${result.binding ? `; limited by ${result.binding}` : ''}.`;
+      ? t.capacityKeepsUp(fmt(result.knee), fmt(result.capacity), unit, result.binding ?? null)
+      : t.capacityNeverKeepsUp(fmt(pts[0]!.load), unit, result.binding ?? null);
   const hp = hover !== null ? pts[hover]! : null;
   return (
     <figure style={{ margin: 0, font: v.font, color: v.ink, position: 'relative', ...props.style }}>
       <figcaption style={{ fontWeight: 600, marginBottom: 2 }}>{label}</figcaption>
       <div style={{ color: v.muted, fontSize: '0.9em', marginBottom: 6 }}>{summary}</div>
       <div style={{ display: 'flex', gap: 14, fontSize: '0.85em', color: v.muted, marginBottom: 4 }} aria-hidden="true">
-        <span><svg width={18} height={8}><line x1={0} x2={18} y1={4} y2={4} stroke={v.accent} strokeWidth={2} /></svg> Achieved (mean, band = seed range)</span>
-        <span><svg width={18} height={8}><line x1={0} x2={18} y1={4} y2={4} stroke={v.muted} strokeDasharray="3 3" /></svg> Keeps up with demand</span>
+        <span><svg width={18} height={8}><line x1={0} x2={18} y1={4} y2={4} stroke={v.accent} strokeWidth={2} /></svg> {t.capacityLegendAchieved}</span>
+        <span><svg width={18} height={8}><line x1={0} x2={18} y1={4} y2={4} stroke={v.muted} strokeDasharray="3 3" /></svg> {t.capacityLegendKeepsUp}</span>
       </div>
       <svg
         width={w}
@@ -86,8 +90,8 @@ export function CapacityCurve(props: CapacityCurveProps) {
         {ticks.map((t) => (
           <text key={`x${t}`} x={sx(t * xMax)} y={h - pad.b + 14} textAnchor="middle" fontSize={10} fill={v.muted}>{fmt(t * xMax)}</text>
         ))}
-        <text x={(pad.l + w - pad.r) / 2} y={h - 4} textAnchor="middle" fontSize={10} fill={v.muted}>Offered{unit ? ` (${unit})` : ''}</text>
-        <text x={10} y={pad.t + (h - pad.t - pad.b) / 2} textAnchor="middle" fontSize={10} fill={v.muted} transform={`rotate(-90 10 ${pad.t + (h - pad.t - pad.b) / 2})`}>Achieved</text>
+        <text x={(pad.l + w - pad.r) / 2} y={h - 4} textAnchor="middle" fontSize={10} fill={v.muted}>{t.capacityOffered}{unit ? ` (${unit})` : ''}</text>
+        <text x={10} y={pad.t + (h - pad.t - pad.b) / 2} textAnchor="middle" fontSize={10} fill={v.muted} transform={`rotate(-90 10 ${pad.t + (h - pad.t - pad.b) / 2})`}>{t.capacityAchieved}</text>
         <line x1={sx(0)} y1={sy(0)} x2={sx(Math.min(xMax, yMax))} y2={sy(Math.min(xMax, yMax))} stroke={v.muted} strokeDasharray="3 3" />
         <path d={band} fill={v.accent} opacity={0.14} stroke="none" />
         <path d={line} fill="none" stroke={v.accent} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
@@ -97,7 +101,7 @@ export function CapacityCurve(props: CapacityCurveProps) {
         {result.knee !== null ? (
           <g>
             <line x1={sx(result.knee)} x2={sx(result.knee)} y1={pad.t} y2={sy(0)} stroke={v.ink} strokeDasharray="2 3" />
-            <text x={sx(result.knee) + 4} y={pad.t + 10} fontSize={10} fill={v.ink}>knee {fmt(result.knee)}</text>
+            <text x={sx(result.knee) + 4} y={pad.t + 10} fontSize={10} fill={v.ink}>{t.capacityKnee(fmt(result.knee))}</text>
           </g>
         ) : null}
         {hp ? (
@@ -123,19 +127,19 @@ export function CapacityCurve(props: CapacityCurveProps) {
             pointerEvents: 'none',
           }}
         >
-          <div>Offered {fmt(hp.load)} {unit}</div>
-          <div>Achieved {fmt(hp.throughput.mean)} ({fmt(hp.throughput.min)}–{fmt(hp.throughput.max)}), {Math.round(hp.ratio * 100)}%</div>
-          {hp.busiest ? <div>Busiest: {hp.busiest} {Math.round((hp.utilisation[hp.busiest] ?? 0) * 100)}%</div> : null}
+          <div>{t.capacityOffered} {fmt(hp.load)} {unit}</div>
+          <div>{t.capacityAchieved} {fmt(hp.throughput.mean)} ({fmt(hp.throughput.min)}–{fmt(hp.throughput.max)}), {Math.round(hp.ratio * 100)}%</div>
+          {hp.busiest ? <div>{t.capacityBusiest}: {hp.busiest} {Math.round((hp.utilisation[hp.busiest] ?? 0) * 100)}%</div> : null}
         </div>
       ) : null}
       <table style={props.showTable ? { marginTop: 8, fontSize: '0.85em', borderCollapse: 'collapse' } : hidden}>
         <caption style={hidden}>{label}</caption>
         <thead>
           <tr>
-            <th scope="col" style={{ textAlign: 'right', paddingRight: 8 }}>Offered</th>
-            <th scope="col" style={{ textAlign: 'right', paddingRight: 8 }}>Achieved</th>
-            <th scope="col" style={{ textAlign: 'right', paddingRight: 8 }}>Range</th>
-            <th scope="col" style={{ textAlign: 'left' }}>Busiest</th>
+            <th scope="col" style={{ textAlign: 'right', paddingRight: 8 }}>{t.capacityOffered}</th>
+            <th scope="col" style={{ textAlign: 'right', paddingRight: 8 }}>{t.capacityAchieved}</th>
+            <th scope="col" style={{ textAlign: 'right', paddingRight: 8 }}>{t.capacityRange}</th>
+            <th scope="col" style={{ textAlign: 'left' }}>{t.capacityBusiest}</th>
           </tr>
         </thead>
         <tbody>

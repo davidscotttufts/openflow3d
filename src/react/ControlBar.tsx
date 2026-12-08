@@ -64,7 +64,8 @@ export function ControlBar(props: ControlBarProps) {
         >
           {state.playing ? t.pause : t.play}
         </button>
-        <span aria-label={t.timeLabel} style={{ font: '600 15px ui-monospace, SFMono-Regular, Menlo, monospace', minWidth: '9ch' }}>
+        {/* aria-label names a group (it is ignored on a plain span). */}
+        <span role="group" aria-label={t.timeLabel} style={{ font: '600 15px ui-monospace, SFMono-Regular, Menlo, monospace', minWidth: '9ch' }}>
           {formatClock(state.time)}
         </span>
         {state.lagging ? <span style={muted}>{t.maxSpeed}</span> : null}
@@ -127,7 +128,7 @@ export function ControlBar(props: ControlBarProps) {
             view.seek(0);
           }}
         >
-          Restart
+          {t.restart}
         </button>
       ) : null}
     </div>

@@ -7,12 +7,27 @@ function legal(runtimePath) {
   if (!existsSync(p)) return '';
   return `\n/*! ${readFileSync(p, 'utf8').replace(/\*\//g, '* /').replace(/<\/script/gi, '<\\/script').trim()} */\n`;
 }
-import { basename, dirname, join, resolve } from 'node:path';
+import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { inspectGltf } from '../dist/assets/index.js';
 import { validateScenario } from '../dist/core/index.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
+
+// The values FlowView accepts (kept equal to src/three's lists by a test).
+export const LIGHTING_PRESETS = ['daylight', 'studio', 'warehouse', 'flat'];
+export const HEAT_KINDS = ['congestion', 'utilisation'];
+export const VIEW_MODES = ['orbit', 'plan', 'ride'];
+
+/** Throws on view settings FlowView would reject at page load (better at build time). */
+export function checkViewOptions(view = {}) {
+  const bad = [];
+  if (view.lighting != null && !LIGHTING_PRESETS.includes(view.lighting)) bad.push(`lighting must be one of ${LIGHTING_PRESETS.join(', ')}, not "${view.lighting}"`);
+  if (view.heat != null && !HEAT_KINDS.includes(view.heat)) bad.push(`heat must be one of ${HEAT_KINDS.join(', ')}, not "${view.heat}"`);
+  if (view.view != null && !VIEW_MODES.includes(view.view)) bad.push(`view must be one of ${VIEW_MODES.join(', ')}, not "${view.view}"`);
+  if (view.speed != null && !(typeof view.speed === 'number' && Number.isFinite(view.speed) && view.speed >= 0)) bad.push(`speed must be a finite number >= 0, not "${view.speed}"`);
+  if (bad.length) throw new Error(bad.join('\n'));
+}
 
 const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 // JSON inside <script>: neutralise "</script" and HTML comment openers.
@@ -29,6 +44,7 @@ const safeJson = (v) => JSON.stringify(v).replace(/</g, '\\u003c').replace(/>/g,
 export function buildScenePage(o) {
   const issues = validateScenario(o.scenario);
   if (issues.length) throw new Error(issues.map((i) => `${i.path}: ${i.message}`).join('\n'));
+  checkViewOptions(o.view);
   const report = [];
   const files = {};
   let meshopt = false;
@@ -39,7 +55,8 @@ export function buildScenePage(o) {
     const embed = (src) => {
       if (src === null) return null;
       const path = resolve(base, src);
-      const name = basename(path);
+      // Keyed by path relative to models.json: two files with the same name in different folders stay apart.
+      const name = relative(base, path).split(sep).join('/');
       if (!files[name]) {
         const buf = readFileSync(path);
         const r = inspectGltf(new Uint8Array(buf));
@@ -110,7 +127,7 @@ function pageShell({ title, csp, dark, runtime, sceneJson, lang = 'en' }) {
 </style>
 </head>
 <body>
-<div id="view" role="img" aria-label="${esc(`3D simulation: ${title}`)}"></div>
+<div id="view"></div>
 ${sceneJson ? `<script type="application/json" id="of3d-scene">${sceneJson}</script>\n` : ''}<script>${runtime}</script>
 </body>
 </html>

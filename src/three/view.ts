@@ -36,7 +36,7 @@ import { Timeline } from '../core/timeline.js';
 import { type BuildContext, type EquipmentRenderer, type EquipmentVisual, defaultRenderers, materialCache } from './equipment.js';
 import { floorCuts, floorMesh, gridLines } from './ground.js';
 import { HeatLayer, heatGradientCSS } from './heat.js';
-import { type Lighting, type LightingPreset, applyLighting } from './lighting.js';
+import { LIGHTING_PRESETS, type Lighting, type LightingPreset, applyLighting } from './lighting.js';
 import type { ModelLibrary } from './models.js';
 import { LoadLayer } from './loads.js';
 import { floorCheck } from './obstacles.js';
@@ -85,6 +85,12 @@ export interface FlowViewOptions {
   bottlenecks?: boolean | { threshold?: number; max?: number };
   /** Cap on simulation steps per frame, so a fast speed can't freeze the page. Default 5000. */
   maxStepsPerFrame?: number;
+  /**
+   * Cap on simulation steps one `seek`/`renderAt` may take forward, so a huge
+   * target time (seek(1e12)) can't hang the page: the view stops at the cap
+   * (with a console warning). Default 10,000,000 (about 55 hours at dt 0.02 s).
+   */
+  maxSeekSteps?: number;
   /** Extra equipment renderers, tried before the built-in ones. */
   renderers?: EquipmentRenderer[];
   /** Height in metres that conveyor hangers (`supports: "hangers"`) reach up to. Default 6. */
@@ -140,6 +146,8 @@ export class FlowView {
   readonly equipment = new Group();
   private speedValue: number;
   maxStepsPerFrame: number;
+  /** See `FlowViewOptions.maxSeekSteps`. */
+  maxSeekSteps: number;
   /** Keep the camera on the selected load. */
   follow = true;
   /** True when the last frame could not keep up with the requested speed. */
@@ -194,11 +202,16 @@ export class FlowView {
     this.container = opts.container;
     this.source = opts.source;
     this.theme = { ...defaultTheme, ...opts.theme };
-    this.speedValue = opts.speed ?? 1;
+    this.speedValue = checkSpeed(opts.speed ?? 1);
     this.maxStepsPerFrame = opts.maxStepsPerFrame ?? 5000;
-    this.describe = opts.describe ?? defaultDescribe;
-    this.describeNode = opts.describeNode ?? defaultDescribeNode;
+    this.maxSeekSteps = opts.maxSeekSteps ?? 10_000_000;
+    if (opts.heat != null) checkHeat(opts.heat);
+    if (opts.lighting != null && !LIGHTING_PRESETS.includes(opts.lighting))
+      throw new RangeError(`FlowView: lighting must be one of ${LIGHTING_PRESETS.join(', ')}, got ${String(opts.lighting)}`);
     this.strings = { ...defaultStrings, ...opts.strings };
+    const strings = this.strings;
+    this.describe = opts.describe ?? ((l, s) => defaultDescribe(l, s, strings));
+    this.describeNode = opts.describeNode ?? ((n, s) => defaultDescribeNode(n, s, strings));
     this.reducedMotion = opts.reducedMotion ?? !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     this.keyboard = opts.keyboard ?? true;
 
@@ -468,6 +481,7 @@ export class FlowView {
   }
 
   set speed(v: number) {
+    checkSpeed(v);
     if (v === this.speedValue) return;
     this.speedValue = v;
     this.notify();
@@ -496,10 +510,20 @@ export class FlowView {
   /**
    * Show simulation time `t`. With a Timeline source, seeking backward rebuilds
    * the run; with a plain Simulation, only forward seeks are possible.
+   * `t` must be finite (else RangeError); below 0 means 0. A forward seek takes
+   * at most `maxSeekSteps` steps.
    */
   seek(t: number): void {
+    if (typeof t !== 'number' || !Number.isFinite(t)) throw new RangeError(`FlowView.seek: time must be a finite number of seconds, got ${String(t)}`);
+    t = Math.max(0, t);
+    const sim = this.sim;
+    const reach = sim.time + this.maxSeekSteps * sim.dt;
+    if (t > reach) {
+      console.warn(`openflow3d: seek(${t}) is more than maxSeekSteps (${this.maxSeekSteps}) steps ahead; stopping at ${reach.toFixed(2)} s`);
+      t = reach;
+    }
     if (this.source instanceof Timeline) this.source.seek(t);
-    else this.sim.advanceTo(t);
+    else sim.advanceTo(t, this.maxSeekSteps);
     this.wanted = this.sim.time;
     this.syncFrame();
     if (!this.running) this.render();
@@ -570,6 +594,7 @@ export class FlowView {
 
   /** Orbit (free 3D), plan (top-down) or ride (behind the selected load). */
   setView(mode: ViewMode): void {
+    if (!VIEW_MODES.includes(mode)) throw new RangeError(`FlowView.setView: view must be one of ${VIEW_MODES.join(', ')}, got ${String(mode)}`);
     if (mode === 'ride' && !this.selected) mode = 'orbit';
     const prev = this.mode;
     this.mode = mode;
@@ -1146,6 +1171,8 @@ export class FlowView {
    * how busy they are (both as moving averages). Null hides it.
    */
   setHeat(kind: HeatKind | null): void {
+    if (kind === undefined) kind = null;
+    if (kind !== null) checkHeat(kind);
     this.heatLayer.show(kind);
     if (kind) {
       const t = this.strings;
@@ -1218,6 +1245,18 @@ export class FlowView {
 
 let viewCount = 0;
 
+const VIEW_MODES: readonly ViewMode[] = ['orbit', 'plan', 'ride'];
+const HEAT_KINDS: readonly HeatKind[] = ['congestion', 'utilisation'];
+
+function checkSpeed(v: number): number {
+  if (typeof v !== 'number' || !Number.isFinite(v) || v < 0) throw new RangeError(`FlowView: speed must be a finite number >= 0, got ${String(v)}`);
+  return v;
+}
+
+function checkHeat(kind: HeatKind): void {
+  if (!HEAT_KINDS.includes(kind)) throw new RangeError(`FlowView.setHeat: heat must be null or one of ${HEAT_KINDS.join(', ')}, got ${String(kind)}`);
+}
+
 /** Text for screen readers only (visually hidden). */
 function hidden(container: HTMLElement, id?: string): HTMLDivElement {
   const el = document.createElement('div');
@@ -1258,35 +1297,29 @@ function overlay(container: HTMLElement, cls: string, theme: Theme): HTMLDivElem
   return el;
 }
 
-/** Default label: id, kind, destination and where the load is now. */
-export function defaultDescribe(load: Load, sim: Simulation): string {
+/** Default label: id, kind, destination and where the load is now (text from `strings`, English by default). */
+export function defaultDescribe(load: Load, sim: Simulation, strings: Strings = defaultStrings): string {
   const lines = [`${load.kind} #${load.id}`];
-  if (load.holder) lines.push(`at ${load.holder.id}`);
-  if (load.dest) lines.push(`to ${load.dest}`);
-  lines.push(`in system ${formatDuration(sim.time - load.createdAt)}`);
+  if (load.holder) lines.push(strings.loadAt(load.holder.id));
+  if (load.dest) lines.push(strings.loadTo(load.dest));
+  lines.push(strings.loadInSystem(strings.duration(sim.time - load.createdAt)));
   return lines.join('\n');
 }
 
-/** Default equipment tooltip: id, type and a live figure or two. */
-export function defaultDescribeNode(node: FlowNode, sim: Simulation): string | null {
-  const pct = (x: number) => `${Math.round(x * 100)}%`;
-  if (node instanceof Station) {
-    return `${node.id} · station\nbusy ${pct(node.utilisation())} · ${node.occupancy}/${node.capacity} here\n${node.open ? 'open' : 'closed'}`;
-  }
+/** Default equipment tooltip: id, type and a live figure or two (text from `strings`, English by default). */
+export function defaultDescribeNode(node: FlowNode, sim: Simulation, strings: Strings = defaultStrings): string | null {
+  const pct = (x: number) => Math.round(x * 100);
+  if (node instanceof Station) return strings.nodeStation(node.id, pct(node.utilisation()), node.occupancy, node.capacity, node.open);
   if (node instanceof StorageAisle) {
     const lifts = node.liftStates().map((_, i) => pct(node.liftUtilisation(i)));
-    return `${node.id} · storage aisle\n${node.stored} / ${node.slotCount} slots used\n${node.levels} levels · lifts busy ${lifts.join(' / ')}`;
+    return strings.nodeAisle(node.id, node.stored, node.slotCount, node.levels, lifts);
   }
-  if (node instanceof Track) {
-    return `${node.id} · conveyor ${node.length.toFixed(1)} m\n${node.loads.length} load${node.loads.length === 1 ? '' : 's'} · ${node.speed} m/s${node.blocked ? ' · blocked' : ''}${node.running ? '' : ' · stopped'}`;
-  }
+  if (node instanceof Track) return strings.nodeConveyor(node.id, node.length, node.loads.length, node.speed, node.blocked, node.running);
   void sim;
   return node.id;
 }
 
-export function formatDuration(s: number): string {
-  if (s < 60) return `${s.toFixed(0)} s`;
-  const m = Math.floor(s / 60);
-  if (m < 60) return `${m} min ${Math.floor(s % 60)} s`;
-  return `${Math.floor(m / 60)} h ${m % 60} min`;
+/** A duration in seconds as text (`strings.duration`; English by default). */
+export function formatDuration(s: number, strings: Strings = defaultStrings): string {
+  return strings.duration(s);
 }

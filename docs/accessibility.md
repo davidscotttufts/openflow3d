@@ -22,6 +22,7 @@ To turn the keys off, pass `keyboard: false`. The canvas then becomes a named im
 
 - **Summary:** `view.summary()` describes the moment in one paragraph: time, playing or paused, loads in the system, any equipment that is down, and the selected load.
 - **Announcements:** `view.announce(text)` reads any text through the view's live region. Keyboard actions announce their result.
+- **Pages made with `build`:** the canvas inside `#view` is the named, focusable element; `#view` itself has no role, so screen readers reach the canvas and its keyboard help (an `img` role around it would hide them).
 - **Buttons:** the standalone page and the React UI mark toggle buttons with `aria-pressed`. The key figures are a labelled region.
 
 ## Reduced motion
@@ -34,13 +35,13 @@ To decide for the user, pass `reducedMotion: true | false`. An explicit `autopla
 
 ## Translation
 
-All the view's text is in `Strings`: the canvas name, keyboard help, heat-map legend, summary phrases and control labels. To translate, pass the entries you change:
+All the view's text is in `Strings`: the canvas name, keyboard help, heat-map legend, summary phrases, control labels, the default load label and equipment tooltips (`loadAt`, `loadTo`, `loadInSystem`, `duration`, `nodeStation`, `nodeAisle`, `nodeConveyor`), and the React kit's labels (`restart`, `inspectorAt`, `chartSummary`, `capacityTitle`, …). Every entry has an English default. To translate, pass the entries you change:
 
 ```ts
 new FlowView({ container, source, strings: { canvasLabel: 'Simulationsansicht', paused: 'Pausiert', loadsInSystem: (n) => `${n} Ladungen im System` } });
 ```
 
-React components use the strings of the view they control.
+React components use the strings of the view they control. `LineChart`, `CapacityCurve` and `ScenarioSliders`, which can stand alone, also take a `strings` prop. `defaultDescribe`, `defaultDescribeNode` and `formatDuration` take the strings as an optional last argument.
 
 For pages made with `openflow3d build`, give a JSON file of the plain-text entries. A `lang` key sets the page's language:
 

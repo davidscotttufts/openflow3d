@@ -1,12 +1,13 @@
 import { type ThreeEvent, useFrame } from '@react-three/fiber';
 import { useEffect, useMemo, useRef } from 'react';
-import { Group } from 'three';
+import { Group, type Material } from 'three';
 import type { Load } from '../core/load.js';
 import type { Simulation } from '../core/simulation.js';
 import { Timeline } from '../core/timeline.js';
 import { type EquipmentRenderer, type EquipmentVisual, defaultRenderers, materialCache } from '../three/equipment.js';
 import { LoadLayer } from '../three/loads.js';
 import type { ModelLibrary } from '../three/models.js';
+import { floorCheck } from '../three/obstacles.js';
 import { type Theme, defaultTheme } from '../three/theme.js';
 
 export interface FlowSceneProps {
@@ -22,6 +23,8 @@ export interface FlowSceneProps {
   renderers?: EquipmentRenderer[];
   /** Models that replace built-in shapes (see `loadModels`). */
   models?: ModelLibrary | null;
+  /** Height in metres that conveyor hangers (`supports: "hangers"`) reach up to. Default 6 (as FlowView). */
+  ceiling?: number;
   colorOf?: (load: Load) => number | undefined;
   /** The highlighted load id. */
   selectedId?: number | null;
@@ -36,7 +39,10 @@ export interface FlowSceneProps {
  */
 export function FlowScene(props: FlowSceneProps) {
   const { source } = props;
-  const theme = useMemo(() => ({ ...defaultTheme, ...props.theme }), [props.theme]);
+  // Keyed by value, not identity: an inline `theme={{ ... }}` must not rebuild the scene every render.
+  const themeKey = JSON.stringify(props.theme ?? {});
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const theme = useMemo<Theme>(() => ({ ...defaultTheme, ...props.theme }), [themeKey]);
   const sim = () => (source instanceof Timeline ? source.sim : source);
 
   const built = useMemo(() => {
@@ -45,9 +51,11 @@ export function FlowScene(props: FlowSceneProps) {
     group.name = 'openflow3d-equipment';
     const visuals = new Map<string, EquipmentVisual>();
     const renderers = [...(props.renderers ?? []), ...defaultRenderers];
+    // Same build context as FlowView: supports stop at obstacles, hangers reach the ceiling.
+    const ctx = { theme, material: materials, models: props.models ?? null, blocked: floorCheck(sim()), ceiling: props.ceiling };
     for (const node of sim().nodes) {
       for (const r of renderers) {
-        const v = r(node, { theme, material: materials, models: props.models ?? null });
+        const v = r(node, ctx);
         if (v) {
           visuals.set(node.id, v);
           group.add(v.object);
@@ -58,14 +66,17 @@ export function FlowScene(props: FlowSceneProps) {
     const layer = new LoadLayer(theme, 1024, props.models ?? null);
     return { materials, group, visuals, layer };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [source, theme, props.models]);
+  }, [source, theme, props.models, props.ceiling]);
 
   useEffect(
     () => () => {
       const lib = props.models;
       built.group.traverse((o) => {
-        const m = o as { geometry?: { dispose(): void } };
+        const m = o as { geometry?: { dispose(): void }; material?: Material | Material[] };
         if (m.geometry && !lib?.owns(m.geometry)) m.geometry.dispose();
+        // Materials a renderer made itself (not from the shared cache or a model) are ours to free.
+        const mats = Array.isArray(m.material) ? m.material : m.material ? [m.material] : [];
+        for (const x of mats) if (!lib?.owns(x) && !built.materials.owns(x)) x.dispose();
       });
       built.materials.dispose();
       built.layer.dispose();

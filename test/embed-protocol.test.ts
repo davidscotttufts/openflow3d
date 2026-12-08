@@ -23,10 +23,11 @@ describe('connectScene', () => {
     const c = connectScene(iframe);
     c.seek(120);
     c.setHeat('congestion');
-    expect(sent).toEqual([]);
+    expect(sent).toEqual([{ of3d: 1, type: 'hello' }]); // only the hello, which asks a ready scene to say so again
     fromScene({ of3d: 1, type: 'ready', title: 'T', duration: 900, kpis: ['a'] });
     await expect(c.ready).resolves.toEqual({ title: 'T', duration: 900, kpis: ['a'] });
     expect(sent).toEqual([
+      { of3d: 1, type: 'hello' },
       { of3d: 1, type: 'seek', time: 120 },
       { of3d: 1, type: 'heat', heat: 'congestion' },
     ]);
@@ -78,5 +79,29 @@ describe('connectScene', () => {
     c.disconnect();
     fromScene({ of3d: 1, type: 'frame', time: 13, playing: true, speed: 1, kpis: [], selected: null });
     expect(frames).toEqual([12]);
+  });
+
+  it('render() rejects when the scene reports an error for that request', async () => {
+    const c = connectScene(iframe);
+    fromScene({ of3d: 1, type: 'ready', title: 'T', duration: 900, kpis: [] });
+    await c.ready;
+    const p = c.render(Number.NaN);
+    const req = sent.at(-1) as { id: number };
+    const errors: string[] = [];
+    c.onError((m) => errors.push(m));
+    fromScene({ of3d: 1, type: 'error', message: 'time must be finite', id: req.id });
+    await expect(p).rejects.toThrow(/time must be finite/);
+    expect(errors).toEqual(['time must be finite']);
+    c.disconnect();
+  });
+
+  it('disconnect rejects pending renders, and later ones at once', async () => {
+    const c = connectScene(iframe);
+    fromScene({ of3d: 1, type: 'ready', title: 'T', duration: 900, kpis: [] });
+    await c.ready;
+    const p = c.render(10);
+    c.disconnect();
+    await expect(p).rejects.toThrow(/disconnected/);
+    await expect(c.render(11)).rejects.toThrow(/disconnected/);
   });
 });

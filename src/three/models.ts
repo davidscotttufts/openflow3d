@@ -3,7 +3,8 @@ import {
   type AnimationAction,
   AnimationMixer,
   Box3,
-  type BufferGeometry,
+  BufferAttribute,
+  BufferGeometry,
   type Material,
   Matrix4,
   Mesh,
@@ -102,8 +103,18 @@ export class PreparedModel {
     root.traverse((o) => {
       const m = o as Mesh;
       if (!m.isMesh) return;
-      const mats = Array.isArray(m.material) ? m.material : [m.material];
-      for (const material of mats) this.parts.push({ geometry: m.geometry, material, matrix: m.matrixWorld.clone() });
+      const matrix = m.matrixWorld.clone();
+      if (!Array.isArray(m.material)) {
+        this.parts.push({ geometry: m.geometry, material: m.material, matrix });
+        return;
+      }
+      // A multi-material mesh: one part per geometry group, each drawing only its own
+      // triangles (drawing the whole geometry once per material would double it).
+      const groups = m.geometry.groups.length ? m.geometry.groups : [{ start: 0, count: Infinity, materialIndex: 0 }];
+      for (const g of groups) {
+        const material = m.material[g.materialIndex ?? 0];
+        if (material) this.parts.push({ geometry: groupGeometry(m.geometry, g.start, g.count), material, matrix: matrix.clone() });
+      }
     });
   }
 
@@ -136,6 +147,53 @@ export class PreparedModel {
     for (const f of this.far) if (d >= f.distance) m = f.model;
     return m;
   }
+}
+
+/** The triangles of one geometry group as a geometry of its own (attributes shared). */
+function groupGeometry(src: BufferGeometry, start: number, count: number): BufferGeometry {
+  const g = new BufferGeometry();
+  for (const [name, attr] of Object.entries(src.attributes)) g.setAttribute(name, attr);
+  const index = src.index;
+  if (index) {
+    const end = Math.min(index.count, start + count);
+    g.setIndex(new BufferAttribute(index.array.slice(start, end), 1));
+  } else g.setDrawRange(start, count);
+  g.boundingBox = src.boundingBox;
+  g.boundingSphere = src.boundingSphere;
+  return g;
+}
+
+/** Slot names the built-in renderers look up. */
+export const MODEL_SLOTS: readonly string[] = [
+  'load',
+  'station',
+  'operator',
+  'vehicle',
+  'aisle.shuttle',
+  'aisle.lift',
+  'lift.vertical',
+  'track.roller',
+  'track.support',
+];
+/** Slot name prefixes: `load:<kind>`, `node:<id>`, `vehicle:<kind>`. */
+export const MODEL_SLOT_PREFIXES: readonly string[] = ['load:', 'node:', 'vehicle:'];
+
+/** True if a renderer looks up this slot name (a misspelt slot is never used). */
+export function isKnownSlot(slot: string): boolean {
+  return MODEL_SLOTS.includes(slot) || MODEL_SLOT_PREFIXES.some((p) => slot.startsWith(p) && slot.length > p.length);
+}
+
+function checkSlot(slot: string): void {
+  if (!isKnownSlot(slot))
+    console.warn(
+      `openflow3d: unknown model slot "${slot}" is never drawn. Known slots: ${MODEL_SLOTS.join(', ')}, and ${MODEL_SLOT_PREFIXES.map((p) => `${p}<…>`).join(', ')}.`,
+    );
+}
+
+function describeSource(src: ModelSource): string {
+  if (typeof src === 'string') return src;
+  if (src instanceof ArrayBuffer) return `${src.byteLength} bytes`;
+  return src.name ? `object "${src.name}"` : 'object';
 }
 
 /**
@@ -377,13 +435,22 @@ export async function loadModels(slots: ModelSlots, opts: ModelLoaderOptions = {
   const lib = new ModelLibrary();
   await Promise.all(
     Object.entries(slots).map(async ([slot, given]) => {
+      checkSlot(slot);
       const spec = normalise(given);
       const fit = spec.fit ?? defaultFit(slot);
-      const model = await prepare(spec, fit, spec.src);
+      // Name the slot and file in errors: a bare loader error doesn't say which of many failed.
+      const named = async (src: ModelSource, as: ModelSpec = spec): Promise<PreparedModel> => {
+        try {
+          return await prepare(as, fit, src);
+        } catch (e) {
+          throw new Error(`slot "${slot}" (${describeSource(src)}): ${e instanceof Error ? e.message : String(e)}`, { cause: e });
+        }
+      };
+      const model = await named(spec.src);
       for (const f of [...(spec.lod ?? [])].sort((a, b) => a.distance - b.distance)) {
-        model.far.push({ distance: f.distance, model: f.src === null ? null : await prepare({ ...spec, lod: undefined }, fit, f.src) });
+        model.far.push({ distance: f.distance, model: f.src === null ? null : await named(f.src, { ...spec, lod: undefined }) });
       }
-      for (const v of spec.variants ?? []) model.variants.push(await prepare(spec, fit, v));
+      for (const v of spec.variants ?? []) model.variants.push(await named(v));
       lib.set(slot, model);
     }),
   );
@@ -394,6 +461,7 @@ export async function loadModels(slots: ModelSlots, opts: ModelLoaderOptions = {
 export function modelLibrary(slots: Record<string, ModelSpec & { src: Object3D }>): ModelLibrary {
   const lib = new ModelLibrary();
   for (const [slot, spec] of Object.entries(slots)) {
+    checkSlot(slot);
     const fit = spec.fit ?? defaultFit(slot);
     const model = new PreparedModel(fitModel(spec.src.clone(true), spec, fit), spec, (spec.src.animations ?? []) as AnimationClip[]);
     for (const f of [...(spec.lod ?? [])].sort((a, b) => a.distance - b.distance)) {

@@ -121,7 +121,7 @@
   "peerDependencies": {
     "@react-three/fiber": ">=8",
     "react": ">=18",
-    "three": ">=0.160.0"
+    "three": ">=0.167.0"
   },
   "peerDependenciesMeta": {
     "three": {

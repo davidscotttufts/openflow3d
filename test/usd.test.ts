@@ -30,3 +30,43 @@ describe('USD export', () => {
     expect((c!.material as MeshStandardMaterial).color.getHex()).toBe(0x0000ff);
   });
 });
+
+describe('exportUSDZ (headless)', () => {
+  it('writes a zip holding a .usda with the expected prims', async () => {
+    const { exportUSDZ } = await import('../src/three/usd.js');
+    const { unzipSync, strFromU8 } = await import('three/examples/jsm/libs/fflate.module.js');
+    const root = new Group();
+    const box = new BoxGeometry(1, 1, 1);
+    const inst = new InstancedMesh(box, new MeshStandardMaterial({ color: 0xff0000 }), 2);
+    inst.name = 'loads';
+    inst.setMatrixAt(0, new Matrix4());
+    inst.setMatrixAt(1, new Matrix4().makeTranslation(2, 0, 0));
+    const plain = new Mesh(box, new MeshBasicMaterial({ color: 0x00ff00 }));
+    plain.name = 'conveyor';
+    root.add(inst, plain);
+    const bytes = await exportUSDZ(root);
+    expect(String.fromCharCode(bytes[0]!, bytes[1]!)).toBe('PK');
+    const files = unzipSync(bytes);
+    const usda = Object.keys(files).find((f) => f.endsWith('.usda'))!;
+    expect(usda).toBeTruthy();
+    const text = strFromU8(files[usda]!);
+    expect(text).toMatch(/^#usda 1\.0/);
+    expect(text).toMatch(/def Xform "loads_0[^"]*"/);
+    expect(text).toMatch(/def Xform "loads_1[^"]*"/);
+    expect(text).toMatch(/def Xform "conveyor[^"]*"/);
+    expect(text).toContain('UsdPreviewSurface');
+    expect(Object.keys(files).some((f) => f.endsWith('.usd') || f.endsWith('.usda'))).toBe(true);
+  }, 60_000);
+
+  it('warns when an instanced mesh has more instances than maxInstances', async () => {
+    const { vi } = await import('vitest');
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const inst = new InstancedMesh(new BoxGeometry(), new MeshStandardMaterial(), 5);
+    inst.name = 'rollers';
+    for (let i = 0; i < 5; i++) inst.setMatrixAt(i, new Matrix4().makeTranslation(i, 0, 0));
+    const flat = flattenForExport(inst, { maxInstances: 3 });
+    expect(flat.children).toHaveLength(3);
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/"rollers" has 5 instances; only the first 3/));
+    warn.mockRestore();
+  });
+});
