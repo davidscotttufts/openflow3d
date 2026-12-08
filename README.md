@@ -2,7 +2,7 @@
 
 **A whole warehouse, simulated and rendered live in a browser tab.**
 
-[![Eight shuttle aisles and ten pick stations on one conveyor loop, with a case hall of trucks, a sorter and palletizers behind: over 6,000 loads, simulated live](docs/media/hero.gif)](https://davidscotttufts.github.io/openflow3d/)
+[![A fulfilment centre simulated live, in four shots: eight shuttle aisles and ten pick stations on one loop; pickers of different heights and builds beside humanoid robots; robot arms building pallets while a forklift works; trailers backed onto the docks](docs/media/hero.gif)](https://davidscotttufts.github.io/openflow3d/)
 
 ### [▶ Open the live fulfilment centre](https://davidscotttufts.github.io/openflow3d/)
 
