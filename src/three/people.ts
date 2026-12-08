@@ -50,15 +50,34 @@ const ACCENTS: [number, number, number][] = [[0.15, 0.36, 0.85], [0.95, 0.45, 0.
 /** The robot as modelled (soles to top of the head). */
 const ROBOT_HEIGHT = 1.71;
 
-/** Whether the person at `key` is a humanoid robot, when `share` of the crew are robots. */
-export function isRobot(key: number, share: number): boolean {
-  return share > 0 && (mix(key ^ 0x51ed270b) % 1000) / 1000 < share;
+/**
+ * Picks which people are humanoid robots so that `share` of them are, spread evenly in the
+ * order people are first asked about (the order a view places them: station by station), not
+ * clustered as independent coin flips would be. The same key always gets the same answer, and
+ * the same layout placed in the same order gets the same robots.
+ */
+export function robotPicker(share: number): (key: number) => boolean {
+  share = Math.min(1, Math.max(0, share));
+  const seen = new Map<number, boolean>();
+  let acc = -1;
+  return (key) => {
+    let r = seen.get(key);
+    if (r === undefined) {
+      // Start the count at a phase from the first key, so layouts differ in where robots begin.
+      if (acc < 0) acc = (mix(key ^ 0x51ed270b) % 1000) / 1000;
+      acc += share;
+      r = share > 0 && acc >= 1;
+      if (r) acc -= 1;
+      seen.set(key, r);
+    }
+    return r;
+  };
 }
 
 export interface PeopleOptions {
   /**
    * Fraction of the people who are humanoid robots (robot.glb, on the same rig and clips),
-   * 0 to 1. Default 0. Which ones follows from each person's key, so it is stable.
+   * 0 to 1. Default 0. They are spread evenly through the crew and stations (see `robotPicker`), and stay the same for the same layout.
    */
   robots?: number;
 }
@@ -75,6 +94,7 @@ export interface PeopleOptions {
  */
 export function peopleSlot(base: string, opts: PeopleOptions = {}): ModelSpec {
   const share = Math.min(1, Math.max(0, opts.robots ?? 0));
+  const isRobot = robotPicker(share);
   const loader = new TextureLoader();
   const skins = new Map<string, Texture>();
   const skinTexture = (sex: string, skin: string) => {
@@ -104,9 +124,9 @@ export function peopleSlot(base: string, opts: PeopleOptions = {}): ModelSpec {
     variants: share > 0 ? [`${base}human-female.glb`, `${base}robot.glb`] : [`${base}human-female.glb`],
     rotateY: 90,
     animation: { clip: 'Work', states: { walking: 'Walk', working: 'Work', idle: 'Idle', break: 'Idle', off: 'Idle' } },
-    variant: (key) => (isRobot(key, share) ? 2 : dnaOf(key).sex === 'male' ? 0 : 1),
+    variant: (key) => (isRobot(key) ? 2 : dnaOf(key).sex === 'male' ? 0 : 1),
     vary(copy: Object3D, key: number) {
-      if (isRobot(key, share)) {
+      if (isRobot(key)) {
         const a = (mix(key) >>> 11) % ACCENTS.length;
         copy.scale.setScalar(1.75 / ROBOT_HEIGHT);
         copy.traverse((o) => {
