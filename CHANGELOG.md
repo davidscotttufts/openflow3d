@@ -10,6 +10,14 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
 - **Statistics:** `Stat` has `variance` and `stdev`, and `quantile(q)` when values are kept (`stat.keep()`, or `new Simulation({ keepSamples: true })`); `metrics.statNames()`.
 - **Replications:** `replicateScenario` (KPI means with Student-t confidence intervals), `pairedComparison` (variant minus baseline, paired by seed), `summarizeResults` and `pairResults` for `ScenarioPool` results, `summarize`, `tCritical`. docs/statistics.md.
 - **Shifting bottlenecks:** `ShiftingBottleneck` applies the active-period method (sampled) and reports each part's sole and shifting share of time as the bottleneck.
+- **Live data (`openflow3d/data`, new entry point):**
+  - **Event logs:** `eventLog`, `toOcel` (OCEL 2.0 JSON) and `toXes`. PM4Py reads both.
+  - **Logs in:** `readEventLog` reads CSV or OCEL. `interarrivals` and `durations` pull samples from the events.
+  - **Fitting:** `fitDistribution` covers exponential, normal, lognormal, uniform and triangular, ranked by AIC, each with a KS test.
+  - **Calibration:** `calibrate` fits the whole system to observed KPIs with CMA-ES and reports holdout error.
+  - **Observed state:** `startFromState` takes storage contents, loads on conveyors, vehicle positions and parts that are down. It uses two new methods, `Track.place` and `Fleet.placeVehicle`.
+  - **Shadow mode:** `forecast` plus `ShadowTwin` (CUSUM drift alarms).
+  - Docs: docs/data.md.
 - **Fix:** a scenario load spec (palletizer `pallet`, depalletizer `make`) no longer overrides equipment defaults it does not set: a pallet given only `{ dest }` is again a 1.2 × 0.8 m load of kind "pallet".
 - **MCP tasks, worker pool and 3D in the chat:** tool calls run on up to four worker threads, so long runs never block other calls; with the MCP tasks extension, long tools return a task (`tasks/get`, `tasks/cancel`), and `notifications/cancelled` stops a plain call's run. New tool `show_scenario` with an MCP Apps view (`ui://openflow3d/player.html`, `text/html;profile=mcp-app`): one self-contained page (new standalone bundle `mcp-app.js`, 263 KiB gzipped) that plays the scene from the tool result.
 - **Assistant tools (MCP v2):** new tools `check_scenario`, `explain_bottleneck`, `kpi_series`, `diff_scenarios`, `sweep_parameters`, `optimize`, `list_policies` and `agent_step` (stateless: the run is replayed from the seed and earlier choices). Every result carries `provenance` (engine version, scenario hash). The server answers the stateless 2026-07-28 spec (`server/discover`, per-request protocol versions, `resultType`) as well as `initialize`. In `openflow3d/ai`: `FlowMonitor` and `sanityChecks` (conservation, Little's law as an exact identity, backlog growth, dropped arrivals, utilisation and KPI ranges, sinks reached), `mmcReference` (Erlang C) and `diffScenarios`. `Simulation.loadsCreated`.

@@ -1,0 +1,77 @@
+import { type DecisionVariable, type Evaluation, evaluateBatch, optimize } from '../ai/optimize.js';
+
+export interface CalibrationTarget {
+  /** KPI name in the scenario. */
+  kpi: string;
+  /** The observed value. */
+  observed: number;
+  /** Weight in the fit. Default 1. */
+  weight?: number;
+}
+
+export interface CalibrateOptions {
+  /** Seeds for fitting. Default [1, 2, 3]. */
+  seeds?: number[];
+  /** Different seeds to report the error of the fitted model on (holdout). Default [101, 102, 103]. */
+  holdoutSeeds?: number[];
+  duration?: number;
+  /** Runs allowed for the search. Default 300. */
+  budget?: number;
+  /** The optimiser's seed. Default 1. */
+  seed?: number;
+}
+
+export interface Calibration {
+  /** The fitted values by variable name. */
+  values: Record<string, unknown>;
+  /** Per target: observed, simulated (fit seeds and holdout seeds) and relative error. */
+  targets: { kpi: string; observed: number; fitted: number; holdout: number; error: number; holdoutError: number }[];
+  /** Weighted mean squared relative error on the fit seeds, and on the holdout seeds. */
+  loss: number;
+  holdoutLoss: number;
+  evaluated: number;
+}
+
+const loss = (kpis: Record<string, number>, targets: readonly CalibrationTarget[]) => {
+  let sum = 0;
+  let w = 0;
+  for (const t of targets) {
+    const v = kpis[t.kpi];
+    if (v === undefined) throw new Error(`calibrate: no KPI "${t.kpi}"`);
+    const e = (v - t.observed) / (Math.abs(t.observed) || 1);
+    sum += (t.weight ?? 1) * e * e;
+    w += t.weight ?? 1;
+  }
+  return sum / w;
+};
+
+const means = (e: Evaluation) => Object.fromEntries(Object.entries(e.kpis).map(([k, s]) => [k, s.mean]));
+
+/**
+ * Whole-system calibration: find values of the decision variables (rates,
+ * process times, speeds, counts) for which the scenario's KPIs match observed
+ * ones, by minimising the mean squared relative error with CMA-ES over common
+ * seeds. Reports the error on separate holdout seeds as well, so a fit that only
+ * matches its own random draws shows up.
+ */
+export function calibrate(scenario: unknown, vars: readonly DecisionVariable[], targets: readonly CalibrationTarget[], opts: CalibrateOptions = {}): Calibration {
+  if (!targets.length) throw new Error('calibrate: no targets');
+  const r = optimize(scenario, vars, {
+    seeds: opts.seeds ?? [1, 2, 3],
+    duration: opts.duration,
+    budget: opts.budget ?? 300,
+    seed: opts.seed ?? 1,
+    objective: (kpis) => loss(kpis, targets),
+  });
+  const fit = means(r.best);
+  const [hold] = evaluateBatch(scenario, vars, [r.best.values], { seeds: opts.holdoutSeeds ?? [101, 102, 103], duration: opts.duration, objective: (k) => loss(k, targets) });
+  const ho = means(hold!);
+  const rel = (v: number, o: number) => (v - o) / (Math.abs(o) || 1);
+  return {
+    values: r.best.values,
+    targets: targets.map((t) => ({ kpi: t.kpi, observed: t.observed, fitted: fit[t.kpi]!, holdout: ho[t.kpi]!, error: rel(fit[t.kpi]!, t.observed), holdoutError: rel(ho[t.kpi]!, t.observed) })),
+    loss: loss(fit, targets),
+    holdoutLoss: loss(ho, targets),
+    evaluated: r.history.length,
+  };
+}

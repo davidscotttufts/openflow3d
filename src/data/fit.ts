@@ -1,0 +1,104 @@
+import type { Dist } from '../core/dist.js';
+
+export interface FitCandidate {
+  dist: Dist;
+  /** Akaike information criterion (lower is better). */
+  aic: number;
+  /** Kolmogorov–Smirnov statistic: largest gap between the sample's and the fitted CDF. */
+  ks: number;
+  /** Approximate p-value of the KS statistic (parameters estimated from the same data: optimistic). */
+  p: number;
+}
+
+export interface Fit extends FitCandidate {
+  /** Every family tried, best first. */
+  candidates: FitCandidate[];
+  n: number;
+  mean: number;
+  sd: number;
+}
+
+const erf = (x: number) => {
+  // Abramowitz and Stegun 7.1.26.
+  const s = Math.sign(x);
+  const a = Math.abs(x);
+  const t = 1 / (1 + 0.3275911 * a);
+  const y = 1 - ((((1.061405429 * t - 1.453152027) * t + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-a * a);
+  return s * y;
+};
+const phi = (z: number) => 0.5 * (1 + erf(z / Math.SQRT2));
+
+function ksP(d: number, n: number): number {
+  const l = (Math.sqrt(n) + 0.12 + 0.11 / Math.sqrt(n)) * d;
+  let p = 0;
+  for (let k = 1; k <= 100; k++) p += 2 * (-1) ** (k - 1) * Math.exp(-2 * k * k * l * l);
+  return Math.min(1, Math.max(0, p));
+}
+
+interface Family {
+  k: number;
+  dist: Dist;
+  logpdf: (x: number) => number;
+  cdf: (x: number) => number;
+}
+
+/**
+ * Fit a distribution to observed durations (process times, inter-arrival
+ * times): exponential, normal, lognormal, uniform and triangular, by maximum
+ * likelihood (triangular by its moments), ranked by AIC, each with a KS test.
+ * The result's `dist` drops straight into a scenario file.
+ */
+export function fitDistribution(samples: readonly number[]): Fit {
+  const xs = samples.filter((x) => Number.isFinite(x)).slice().sort((a, b) => a - b);
+  const n = xs.length;
+  if (n < 2) throw new Error('fitDistribution: need at least 2 samples');
+  const mean = xs.reduce((a, b) => a + b, 0) / n;
+  const sd = Math.sqrt(xs.reduce((a, b) => a + (b - mean) ** 2, 0) / (n - 1));
+  const min = xs[0]!;
+  const max = xs[n - 1]!;
+  const r = (x: number) => Math.round(x * 1e4) / 1e4;
+  if (max - min < 1e-12) {
+    const c: FitCandidate = { dist: { const: r(min) }, aic: -Infinity, ks: 0, p: 1 };
+    return { ...c, candidates: [c], n, mean, sd: 0 };
+  }
+  const fams: Family[] = [];
+  if (min >= 0) fams.push({ k: 1, dist: { exp: r(mean) }, logpdf: (x) => -Math.log(mean) - x / mean, cdf: (x) => 1 - Math.exp(-Math.max(0, x) / mean) });
+  const sdMle = sd * Math.sqrt((n - 1) / n);
+  fams.push({ k: 2, dist: { normal: [r(mean), r(sd)] }, logpdf: (x) => -Math.log(sdMle * Math.sqrt(2 * Math.PI)) - ((x - mean) / sdMle) ** 2 / 2, cdf: (x) => phi((x - mean) / sdMle) });
+  if (min > 0) {
+    const ls = xs.map(Math.log);
+    const mu = ls.reduce((a, b) => a + b, 0) / n;
+    const s = Math.sqrt(ls.reduce((a, b) => a + (b - mu) ** 2, 0) / n);
+    const m = Math.exp(mu + (s * s) / 2);
+    const v = Math.sqrt((Math.exp(s * s) - 1) * Math.exp(2 * mu + s * s));
+    fams.push({ k: 2, dist: { lognormal: [r(m), r(v)] }, logpdf: (x) => -Math.log(x * s * Math.sqrt(2 * Math.PI)) - (Math.log(x) - mu) ** 2 / (2 * s * s), cdf: (x) => (x <= 0 ? 0 : phi((Math.log(x) - mu) / s)) });
+  }
+  // Uniform and triangular: widen the observed range by one spacing so the extremes have density.
+  const pad = (max - min) / (n - 1);
+  const a = min - pad;
+  const b = max + pad;
+  fams.push({ k: 2, dist: { uniform: [r(Math.max(min >= 0 ? 0 : -Infinity, a)), r(b)] }, logpdf: () => -Math.log(b - a), cdf: (x) => Math.min(1, Math.max(0, (x - a) / (b - a))) });
+  const c = Math.min(b, Math.max(a, 3 * mean - a - b));
+  const ta = Math.max(min >= 0 ? 0 : -Infinity, a);
+  fams.push({
+    k: 3,
+    dist: { triangular: [r(ta), r(c), r(b)] },
+    logpdf: (x) => {
+      const d = x < c ? (2 * (x - ta)) / ((b - ta) * (c - ta || 1e-12)) : (2 * (b - x)) / ((b - ta) * (b - c || 1e-12));
+      return Math.log(Math.max(d, 1e-300));
+    },
+    cdf: (x) => (x <= ta ? 0 : x >= b ? 1 : x < c ? (x - ta) ** 2 / ((b - ta) * (c - ta || 1e-12)) : 1 - (b - x) ** 2 / ((b - ta) * (b - c || 1e-12))),
+  });
+  const cands = fams.map((f): FitCandidate => {
+    let ll = 0;
+    for (const x of xs) ll += f.logpdf(x);
+    let d = 0;
+    xs.forEach((x, i) => {
+      const F = f.cdf(x);
+      d = Math.max(d, Math.abs(F - i / n), Math.abs(F - (i + 1) / n));
+    });
+    return { dist: f.dist, aic: 2 * f.k - 2 * ll, ks: d, p: ksP(d, n) };
+  });
+  cands.sort((x, y) => x.aic - y.aic);
+  return { ...cands[0]!, candidates: cands, n, mean, sd };
+}

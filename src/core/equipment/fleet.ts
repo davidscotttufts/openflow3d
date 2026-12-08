@@ -260,6 +260,27 @@ export class Fleet implements FlowNode, BusySource, FailableParts {
   }
 
   /** Add a pickup point; returns the node that conveyors lead into. */
+  /**
+   * Move an idle vehicle to a waypoint at once (for example, to start a run from
+   * observed positions). The waypoint must be free.
+   */
+  placeVehicle(index: number, waypoint: string): void {
+    const v = this.vehicleList[index];
+    if (!v) throw new Error(`${this.id}: no vehicle ${index}`);
+    if (v.state !== 'idle' || v.moving || v.load || v.route.length) throw new Error(`${this.id}: vehicle ${index} is busy; place vehicles before the run starts`);
+    const w = this.waypointIndex(waypoint);
+    if (w < 0) throw new Error(`${this.id}: unknown waypoint "${waypoint}"`);
+    const owner = this.owner[w] as number;
+    if (owner >= 0 && owner !== index) throw new Error(`${this.id}: waypoint "${waypoint}" is taken by vehicle ${owner}`);
+    this.owner[v.node] = -1;
+    this.owner[w] = index;
+    const p = this.waypoints[w] as Vec3;
+    v.node = v.segTo = w;
+    v.pos.x = v.from.x = p.x;
+    v.pos.y = v.from.y = p.y;
+    v.pos.z = v.from.z = p.z;
+  }
+
   addPickup(opts: PickupOptions): FlowNode {
     const p = new FleetPickup(this, opts.id, this.waypointIndex(opts.at), opts.capacity ?? 4, opts.place ?? [0, 0], opts.queueHeading);
     this.pickupList.push(p);

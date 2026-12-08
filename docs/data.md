@@ -1,0 +1,105 @@
+# Live data: event logs, fitting, calibration and shadow mode
+
+`openflow3d/data` connects a model to a real system. It can:
+
+- export event logs for process-mining tools;
+- read real logs and fit distributions to them;
+- calibrate the whole model against observed KPIs;
+- start a run from the system's current state;
+- watch live counters against a forecast and raise an alarm when they drift
+  apart.
+
+```ts
+import { eventLog, toOcel, toXes, readEventLog, fitDistribution, calibrate, startFromState, forecast, ShadowTwin } from 'openflow3d/data';
+```
+
+## Event logs out
+
+Create the simulation with `recordHistory: true`. `eventLog(sim)` then lists
+every load event with its time, load, kind, place and event name. Two exports:
+
+- **`toOcel(events, { start })`** writes OCEL 2.0 JSON, the object-centric
+  standard. Each load is an object of its kind, each piece of equipment is an
+  object of type `equipment`, and every event is linked to both.
+- **`toXes(events)`** writes XES (IEEE 1849). Each load is one trace, and each
+  event has `concept:name`, `org:resource` and `time:timestamp`.
+
+PM4Py reads both files, with the right event, object and case counts. PM4Py
+is AGPL, so exchange files with it rather than bundling it.
+
+## Logs in, and fitting
+
+`readEventLog(text)` reads CSV or OCEL 2.0 JSON. For CSV, column names such
+as `case`, `activity`, `timestamp` and `resource` are recognised, and
+timestamps can be seconds or dates. Two helpers then pull samples out of the
+events:
+
+- `interarrivals(events, { at, event })`: the time between successive
+  matching events.
+- `durations(events, from, to)`: per load, the time from one event to the
+  next matching one, for example process times.
+
+`fitDistribution(samples)` tries five families and ranks them by AIC:
+exponential, normal, lognormal, uniform and triangular. Each comes with a
+Kolmogorov–Smirnov test. The winning `dist` can go straight into a scenario
+file:
+
+```ts
+const service = fitDistribution(durations(log, { at: 'pick1', event: 'enter' }, { at: 'pick1', event: 'processed' }));
+service.dist; // e.g. { exp: 148.7 }
+```
+
+## Whole-system calibration
+
+Fitting each step separately can still get the whole system wrong. Published
+cases fitted each step to within a few percent yet missed throughput by
+hundreds of percent. `calibrate` fits the whole model instead. It searches
+decision variables (see [optimisation](optimisation.md)) until the scenario's
+KPIs match the observed ones. It reports the error on the seeds used for
+fitting and on separate holdout seeds:
+
+```ts
+const r = calibrate(scenario, [{ name: 'interval', path: 'nodes[id=in].interval.exp', min: 30, max: 150 }], [{ kpi: 'Served / h', observed: 59.6 }]);
+r.values; r.targets; // fitted values; observed vs simulated, with holdout error
+```
+
+In a test, calibration started from a 100 s inter-arrival time and recovered
+the true 60 s to within 8%. The holdout error stayed under 5%.
+
+## Starting from the current state
+
+`startFromState(scenario, state)` builds the scenario, then sets it to what
+the real system looks like now, ready to answer "what happens in the next
+hour?". The state can include:
+
+- loads in storage aisles, optionally in given slots;
+- loads on conveyors, at a distance along each track;
+- where each vehicle is (an idle vehicle at a waypoint);
+- which parts are down.
+
+Two new methods do the placing: `Track.place` and `Fleet.placeVehicle`. In a
+test, eight runs were rebuilt from snapshots of a running queue. Their output
+over the next half hour was within 12% of the continuous runs.
+
+## Shadow mode
+
+`forecast(scenario, state, { horizon, every })` replicates the run forward
+from the state. For each window it records the expected growth of each
+counter and its spread.
+
+`ShadowTwin` then compares live counters with the forecast, one window at a
+time. It runs a two-sided CUSUM on the standardised gap. When output runs
+persistently below the forecast (a stoppage) or above it, it raises an alarm.
+
+```ts
+const twin = new ShadowTwin(forecast(scenario, state, { horizon: 4 * 3600, every: 600 }));
+// every 10 minutes:
+for (const alarm of twin.observe({ 'out.consumed': liveCount })) notify(alarm);
+```
+
+Results on a test queue with 10-minute windows and the default settings:
+
+- no false alarm in 40 healthy six-hour runs;
+- every stoppage caught within 30 minutes.
+
+Shorter windows catch stoppages sooner, at the cost of more noise.
