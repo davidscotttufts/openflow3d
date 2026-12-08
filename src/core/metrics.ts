@@ -13,7 +13,9 @@ export class Stat {
   private values: number[] | null = null;
   private sorted = true;
 
+  /** Add a value. Throws if it isn't a finite number (a NaN would spoil every figure). */
   add(v: number): void {
+    if (!Number.isFinite(v)) throw new RangeError(`Stat.add: value must be a finite number, got ${v}`);
     this.count++;
     this.sum += v;
     if (v < this.min) this.min = v;
@@ -54,11 +56,12 @@ export class Stat {
 
   /**
    * The q-quantile (0–1, linear interpolation) of the kept values, or NaN if
-   * values aren't kept or there are none. `quantile(0.95)` is the 95th percentile.
+   * values aren't kept or there are none, or q is NaN. `quantile(0.95)` is the
+   * 95th percentile; q outside 0–1 is clamped.
    */
   quantile(q: number): number {
     const v = this.values;
-    if (!v || !v.length) return Number.NaN;
+    if (!v || !v.length || Number.isNaN(q)) return Number.NaN;
     if (!this.sorted) {
       v.sort((a, b) => a - b);
       this.sorted = true;
@@ -135,8 +138,13 @@ export class Metrics {
     }
   }
 
-  /** Events per hour in series `name` over the last `window` seconds ending at `now`. */
+  /**
+   * Events per hour in series `name` over the last `window` seconds ending at
+   * `now`. `window` can't be longer than `maxWindow` (older events are
+   * discarded); raise `maxWindow` before marking to measure longer windows.
+   */
   ratePerHour(name: string, now: number, window = 600): number {
+    if (window > this.maxWindow) throw new RangeError(`ratePerHour: window ${window} s is longer than maxWindow ${this.maxWindow} s (older events are discarded); raise metrics.maxWindow first`);
     const s = this.series.get(name);
     if (!s || window <= 0) return 0;
     const from = now - window;

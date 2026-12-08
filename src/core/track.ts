@@ -81,6 +81,12 @@ export class Track implements FlowNode {
     this.spacing = opts.spacing ?? 0.05;
     this.policy = opts.policy ?? 'wait';
     this.width = opts.width ?? 0.56;
+    // Speed 0 is a stopped conveyor (allowed); spacing 0 packs loads nose to tail.
+    for (const k of ['speed', 'spacing'] as const) {
+      const v = this[k];
+      if (!(Number.isFinite(v) && v >= 0)) throw new Error(`Track "${opts.id}": ${k} must be a finite number ≥ 0, got ${v}`);
+    }
+    if (!(Number.isFinite(this.width) && this.width > 0)) throw new Error(`Track "${opts.id}": width must be a positive finite number, got ${this.width}`);
     this.style = opts.style ?? 'roller';
     this.supports = opts.supports ?? 'legs';
     this.router = opts.router;

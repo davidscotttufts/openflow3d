@@ -103,6 +103,7 @@ export class ShiftingBottleneck {
     opts: ShiftingOptions = {},
   ) {
     this.interval = opts.interval ?? 60;
+    if (!(Number.isFinite(this.interval) && this.interval > 0)) throw new RangeError(`ShiftingBottleneck: interval must be a positive number of seconds, got ${opts.interval}`);
     this.activeAt = opts.active ?? 0.98;
     this.include = opts.include ?? (() => true);
     this.started = sim.time;

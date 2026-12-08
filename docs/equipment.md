@@ -160,6 +160,24 @@ Utilisation is the share of carriers that are loaded.
 - **Outbound:** a trip collects from several levels, nearest first, before returning to the transfer level.
 - **Timing:** `lift.handlingTime` is spent once per stop, because the devices work in parallel.
 
+## Failures
+
+`failures(sim)` takes equipment out of service by hand, on a schedule or at random. Targets are node ids, or parts such as `"<aisle>/shuttle/<level>"` (see each piece of equipment above).
+
+```ts
+const f = failures(sim);
+f.set('pick-1', true);                 // down now, until f.set('pick-1', false)
+f.schedule('belt-3', 3600, 600);       // down from 1 h for 10 min
+const h = f.random('aisle-1/lift/0', { mtbf: { exp: 7200 }, mttr: { exp: 300 } });
+h.stop();                              // no more random failures (a repair under way still happens)
+```
+
+- **Random failures:** the target runs for a draw of `mtbf`, is down for a draw of `mttr`, and so on. Each draw counts as **at least 1 s**, so a distribution with much of its weight under 1 s fails a little less often than its mean says. Over a long run, availability approaches `mean(mtbf) / (mean(mtbf) + mean(mttr))`. `startAfter` delays the first failure.
+- **Validation:** `mtbf` and `mttr` must be valid distributions (`checkDist`), and a scheduled `duration` a finite number ≥ 0; anything else throws, naming the target.
+- **Overlapping windows:** scheduled windows on one target add up: it comes back only when the last one ends.
+- **Random numbers:** random failures draw from `sim.rng`. With `new Simulation({ streams: 'separate' })` they draw from the stream `failures:<target>`, and sources and order streams from `demand:<id>`, so adding a failure doesn't change arrivals (common random numbers across variants).
+- **Reacting:** `sim.on('availability', ({ target, down }) => ...)`. `f.downtime(target)` and `f.log` record what happened.
+
 ## Rates
 
 Throughput counters are recorded with timestamps, so `sim.metrics.ratePerHour(name, now, window)` works on them:

@@ -33,6 +33,7 @@ export class CollisionWorld {
 
   constructor(opts: CollisionWorldOptions = {}) {
     this.cell = opts.cell ?? 2;
+    if (!(Number.isFinite(this.cell) && this.cell > 0)) throw new RangeError(`CollisionWorld: cell must be a positive number of metres, got ${opts.cell}`);
   }
 
   get size(): number {
@@ -41,6 +42,7 @@ export class CollisionWorld {
 
   /** Add (or move) a body. `tag` groups bodies, e.g. "belt" or "operator", for filtering. */
   add(id: string, shape: Shape, at: Placement, tag?: string): this {
+    checkPlaced(`CollisionWorld.add("${id}")`, shape, at);
     this.remove(id);
     const full = { x: at.x, y: at.y, z: at.z, yaw: at.yaw ?? 0, pitch: at.pitch ?? 0 };
     const bounds = boundsOf(shape, full);
@@ -78,6 +80,7 @@ export class CollisionWorld {
    * `skip` leaves bodies out (by id, or by a test on id and tag).
    */
   overlaps(shape: Shape, at: Placement, skip?: string | ((id: string, tag: string | undefined) => boolean)): string[] {
+    checkPlaced('CollisionWorld.overlaps', shape, at);
     const bounds = boundsOf(shape, at, this.box6, this.scratch);
     const obb = shape.kind === 'box' ? obbOf(shape, at, newObb()) : null;
     const hits: Body[] = [];
@@ -147,4 +150,14 @@ export class CollisionWorld {
 
 function boundsMeet(a: number[], b: number[]): boolean {
   return a[0]! < b[3]! && b[0]! < a[3]! && a[1]! < b[4]! && b[1]! < a[4]! && a[2]! < b[5]! && b[2]! < a[5]!;
+}
+
+/** Throw if a placement or a shape's size isn't finite (a NaN would match no cell, or every test). */
+function checkPlaced(what: string, shape: Shape, at: Placement): void {
+  for (const k of ['x', 'y', 'z', 'yaw', 'pitch'] as const) {
+    const v = at[k];
+    if (v !== undefined && !Number.isFinite(v)) throw new RangeError(`${what}: placement ${k} must be a finite number, got ${v}`);
+  }
+  const dims = shape.kind === 'box' ? ([['length', shape.length], ['width', shape.width], ['height', shape.height]] as const) : ([['radius', shape.radius], ['height', shape.height]] as const);
+  for (const [k, v] of dims) if (!(Number.isFinite(v) && v >= 0)) throw new RangeError(`${what}: ${shape.kind} ${k} must be a finite number ≥ 0, got ${v}`);
 }

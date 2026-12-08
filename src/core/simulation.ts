@@ -15,6 +15,19 @@ export interface SimulationOptions {
   keepSamples?: boolean;
   /** Fixed simulation step in seconds. Default 0.02 (50 steps per simulated second). */
   dt?: number;
+  /**
+   * Most history entries each load keeps (`load.history`); older ones are
+   * dropped first. Default Infinity (keep all). `historyLog` is not affected.
+   */
+  loadHistory?: number;
+  /**
+   * Random streams. `"shared"` (default): everything draws from `sim.rng`.
+   * `"separate"`: sources and order streams draw from `sim.stream('demand:<id>')`
+   * and random failures from `sim.stream('failures:<target>')`, so adding or
+   * changing failures (or other random draws) never shifts arrivals, and the
+   * other way round (common random numbers across variants).
+   */
+  streams?: 'shared' | 'separate';
 }
 
 /** Events the simulation announces to listeners. */
@@ -66,13 +79,21 @@ export class Simulation {
   /** Every history entry of every load, when `recordHistory` is on. */
   readonly historyLog: HistoryRow[] = [];
   readonly recordHistory: boolean;
+  /** Most history entries each load keeps (`SimulationOptions.loadHistory`). */
+  readonly loadHistory: number;
+  /** How random draws are split into streams (`SimulationOptions.streams`). */
+  readonly streamMode: 'shared' | 'separate';
 
   constructor(opts: SimulationOptions = {}) {
     this.dt = opts.dt ?? 0.02;
-    if (!(this.dt > 0)) throw new Error('dt must be positive');
+    if (!(this.dt > 0) || !Number.isFinite(this.dt)) throw new Error(`dt must be a positive finite number, got ${opts.dt}`);
     this.seed = opts.seed ?? 1;
     this.rng = new Rng(this.seed);
     this.recordHistory = opts.recordHistory ?? false;
+    this.loadHistory = opts.loadHistory ?? Infinity;
+    if (!(this.loadHistory >= 1)) throw new Error(`loadHistory must be at least 1, got ${opts.loadHistory}`);
+    this.streamMode = opts.streams ?? 'shared';
+    if (this.streamMode !== 'shared' && this.streamMode !== 'separate') throw new Error(`streams must be "shared" or "separate", got ${JSON.stringify(opts.streams)}`);
     if (opts.keepSamples) this.metrics.keepSamples = true;
   }
 
@@ -94,6 +115,15 @@ export class Simulation {
     return r;
   }
 
+  /**
+   * The generator a component should draw from for `name` (e.g. `demand:src1`):
+   * `rng` by default, or `stream(name)` when the simulation was created with
+   * `streams: 'separate'`.
+   */
+  rngFor(name: string): Rng {
+    return this.streamMode === 'separate' ? this.stream(name) : this.rng;
+  }
+
   /** Listen for a simulation event. Returns a function that stops listening. */
   on<K extends keyof SimEvents>(event: K, fn: (e: SimEvents[K]) => void): () => void {
     let list = this.listeners.get(event);
@@ -108,8 +138,15 @@ export class Simulation {
     };
   }
 
+  /**
+   * Announce an event to its listeners, in the order they subscribed. A
+   * listener added or removed during the call takes effect from the next one.
+   */
   emit<K extends keyof SimEvents>(event: K, e: SimEvents[K]): void {
-    for (const fn of this.listeners.get(event) ?? []) (fn as (x: SimEvents[K]) => void)(e);
+    const list = this.listeners.get(event);
+    if (!list?.length) return;
+    // A copy, so a listener that unsubscribes (itself or another) doesn't make us skip one.
+    for (const fn of list.slice()) (fn as (x: SimEvents[K]) => void)(e);
   }
 
   // ---------------------------------------------------------------- registry
@@ -177,6 +214,7 @@ export class Simulation {
   /** Create a load. It exists but is not placed anywhere until a node accepts it. */
   createLoad(init: LoadInit = {}, createdBy = 'sim'): Load {
     const load = new Load(this.nextLoadId++, this.time, init);
+    if (this.loadHistory !== Infinity) load.historyLimit = this.loadHistory;
     this.loadMap.set(load.id, load);
     if (this.recordHistory) {
       const log = this.historyLog;
@@ -226,16 +264,26 @@ export class Simulation {
 
   // ---------------------------------------------------------------- time
 
-  /** Run `fn` after `delay` seconds of simulation time. */
+  /**
+   * Run `fn` after `delay` seconds of simulation time. A negative delay runs
+   * it now (at the current time). Throws if `delay` is not a finite number.
+   */
   schedule(delay: number, fn: () => void): ScheduledEvent {
+    if (!Number.isFinite(delay)) throw new Error(`schedule: delay must be a finite number, got ${delay}`);
     return this.events.push(this.time + Math.max(0, delay), fn);
   }
 
-  /** Run `fn` at absolute simulation time `t` (or immediately if `t` has passed). */
+  /**
+   * Run `fn` at absolute simulation time `t`. A time already past is clamped
+   * to now (it runs at the current time, after events already due). Throws if
+   * `t` is not a finite number.
+   */
   at(t: number, fn: () => void): ScheduledEvent {
+    if (!Number.isFinite(t)) throw new Error(`at: time must be a finite number, got ${t}`);
     return this.events.push(Math.max(this.time, t), fn);
   }
 
+  /** Cancel a scheduled event: it won't run. Cancelling twice, or after it ran, does nothing. */
   cancel(ev: ScheduledEvent): void {
     ev.cancelled = true;
   }
@@ -343,7 +391,13 @@ export class Simulation {
     return best;
   }
 
-  /** Choose the exit a load should take from the end of `track`; null means wait. */
+  /**
+   * Choose the exit a load should take from the end of `track`; null means wait.
+   * With a destination: the exit that is up and fewest hops (graph edges, not
+   * metres) from it, ties to the earlier exit. If that exit is full and the
+   * track's policy is `recirculate`, the next-fewest-hops exit with room.
+   * Without one: the first exit that is up. A track `router` overrides all of this.
+   */
   route(track: Track, load: Load): FlowNode | null {
     const exits = track.exits;
     if (exits.length === 0) return null;

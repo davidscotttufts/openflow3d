@@ -19,11 +19,16 @@ export class RateProfile {
   readonly peak: number;
 
   constructor(points: number | [number, number][], period = 24) {
+    if (!(Number.isFinite(period) && period > 0)) throw new RangeError(`RateProfile: period must be a positive number of hours, got ${period}`);
     this.period = period;
     if (typeof points === 'number') this.pts = [[0, points]];
     else {
       if (!points.length) throw new Error('RateProfile needs at least one point');
       this.pts = [...points].sort((a, b) => a[0] - b[0]);
+    }
+    for (const [h, r] of this.pts) {
+      if (!Number.isFinite(h)) throw new RangeError(`RateProfile: hour must be a finite number, got ${h}`);
+      if (!(Number.isFinite(r) && r >= 0)) throw new RangeError(`RateProfile: rate must be a non-negative finite number, got ${r} at hour ${h}`);
     }
     this.peak = Math.max(...this.pts.map((p) => p[1]));
   }
@@ -136,12 +141,15 @@ export class OrderStream {
   readonly profile: RateProfile;
   private readonly sampler: SkuSampler;
   private n = 0;
+  /** Generator for this stream's draws: `sim.rngFor('demand:<id>')` (`sim.rng` unless streams are separate). */
+  readonly rng: Rng;
 
   constructor(
     readonly sim: Simulation,
     private readonly opts: OrderStreamOptions,
   ) {
     this.id = opts.id ?? 'orders';
+    this.rng = sim.rngFor(`demand:${this.id}`);
     this.profile = new RateProfile(opts.rate);
     this.sampler = new SkuSampler(opts.skus);
     this.scheduleNext();
@@ -153,7 +161,7 @@ export class OrderStream {
 
   private scheduleNext(): void {
     if (this.n >= (this.opts.limit ?? Infinity)) return;
-    const t = this.profile.next(this.sim.time, this.sim.rng);
+    const t = this.profile.next(this.sim.time, this.rng);
     if (!Number.isFinite(t)) return;
     this.sim.at(t, () => {
       this.create();
@@ -164,9 +172,9 @@ export class OrderStream {
   private create(): void {
     const sim = this.sim;
     const name = this.opts.skuName ?? skuName;
-    const lineCount = Math.max(1, Math.round(sample(this.opts.lines ?? 1, sim.rng)));
+    const lineCount = Math.max(1, Math.round(sample(this.opts.lines ?? 1, this.rng)));
     const order: Order = { id: ++this.n, createdAt: sim.time, lines: [] };
-    for (let i = 0; i < lineCount; i++) order.lines.push({ order, sku: name(this.sampler.draw(sim.rng)) });
+    for (let i = 0; i < lineCount; i++) order.lines.push({ order, sku: name(this.sampler.draw(this.rng)) });
     sim.metrics.mark(`${this.id}.created`, sim.time);
     sim.metrics.inc(`${this.id}.lines`, lineCount);
     this.opts.onOrder(order, sim);

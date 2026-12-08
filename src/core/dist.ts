@@ -6,9 +6,10 @@ import type { Rng } from './rng.js';
  * - { const: x }
  * - { uniform: [min, max] }
  * - { exp: mean } (exponential; Poisson arrivals)
- * - { normal: [mean, sd] } (truncated at 0)
+ * - { normal: [mean, sd] } (clamped at 0: draws below 0 become exactly 0, so
+ *   with a mean near 0 the sample mean is higher than `mean` and many values are 0)
  * - { triangular: [min, mode, max] }
- * - { lognormal: [mean, sd] } (of the value itself, not of its log)
+ * - { lognormal: [mean, sd] } (of the value itself, not of its log; mean > 0)
  * - { choice: [[value, weight], ...] }
  */
 export type Dist =
@@ -52,7 +53,11 @@ export function sample(d: Dist, rng: Rng): number {
   throw new Error(`Unknown distribution ${JSON.stringify(d)}`);
 }
 
-/** The mean of a distribution (for sizing and labels). */
+/**
+ * The mean of a distribution (for sizing and labels). For `normal` this is the
+ * stated mean, before clamping at 0 (the mean of `sample` is a little higher
+ * when the mean is within a few sd of 0).
+ */
 export function mean(d: Dist): number {
   if (typeof d === 'number') return d;
   if ('const' in d) return d.const;
@@ -85,21 +90,26 @@ export function checkDist(d: unknown): string | null {
   switch (k) {
     case 'const':
     case 'exp':
-      return typeof v === 'number' && v >= 0 ? null : `${k} must be a non-negative number`;
+      return typeof v === 'number' && Number.isFinite(v) && v >= 0 ? null : `${k} must be a non-negative finite number`;
     case 'uniform':
       return nums(2) && (v as number[])[0]! <= (v as number[])[1]! ? null : 'uniform must be [min, max] with min ≤ max';
     case 'normal':
+      return nums(2) && (v as number[])[1]! >= 0 ? null : 'normal must be [mean, sd] with sd ≥ 0';
     case 'lognormal':
-      return nums(2) && (v as number[])[1]! >= 0 ? null : `${k} must be [mean, sd] with sd ≥ 0`;
+      return nums(2) && (v as number[])[0]! > 0 && (v as number[])[1]! >= 0 ? null : 'lognormal must be [mean, sd] with mean > 0 and sd ≥ 0';
     case 'triangular': {
       if (!nums(3)) return 'triangular must be [min, mode, max]';
       const [a, c, b] = v as number[];
       return a! <= c! && c! <= b! ? null : 'triangular must have min ≤ mode ≤ max';
     }
-    case 'choice':
-      return Array.isArray(v) && v.length > 0 && v.every((p) => Array.isArray(p) && p.length === 2 && p.every((x) => typeof x === 'number'))
-        ? null
-        : 'choice must be a non-empty list of [value, weight]';
+    case 'choice': {
+      if (!(Array.isArray(v) && v.length > 0 && v.every((p) => Array.isArray(p) && p.length === 2 && p.every((x) => typeof x === 'number' && Number.isFinite(x)))))
+        return 'choice must be a non-empty list of [value, weight] with finite numbers';
+      const pairs = v as [number, number][];
+      if (pairs.some(([, w]) => w < 0)) return 'choice weights must be ≥ 0';
+      if (!(pairs.reduce((t, [, w]) => t + w, 0) > 0)) return 'choice weights must add up to more than 0';
+      return null;
+    }
     default:
       return `unknown distribution "${k}"`;
   }

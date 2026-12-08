@@ -94,6 +94,8 @@ export class Load {
   readonly history: HistoryEntry[] = [];
   /** Called for every history entry (set by the simulation when it records history). */
   onLog: ((e: HistoryEntry) => void) | undefined;
+  /** Most entries `history` keeps; older ones are dropped first. Set from `SimulationOptions.loadHistory`. */
+  historyLimit = Infinity;
 
   constructor(id: number, createdAt: number, init: LoadInit = {}) {
     this.id = id;
@@ -102,6 +104,10 @@ export class Load {
     this.length = init.length ?? 0.6;
     this.width = init.width ?? 0.4;
     this.height = init.height ?? 0.3;
+    for (const k of ['length', 'width', 'height'] as const) {
+      const v = this[k];
+      if (!(Number.isFinite(v) && v > 0)) throw new Error(`Load ${id}: ${k} must be a positive finite number, got ${v}`);
+    }
     this.dest = init.dest ?? null;
     this.color = init.color;
     this.data = init.data ?? {};
@@ -110,6 +116,7 @@ export class Load {
   log(t: number, at: string, event: string): void {
     const e = { t, at, event };
     this.history.push(e);
+    if (this.history.length > this.historyLimit) this.history.splice(0, this.history.length - this.historyLimit);
     this.onLog?.(e);
   }
 }
