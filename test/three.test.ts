@@ -77,7 +77,7 @@ describe('three renderer (no WebGL needed)', () => {
 
   it('HeatLayer gives callout anchors above a part', () => {
     const sim = new Simulation();
-    new Station(sim, { id: 'st', position: vec3(4, 0, 2) });
+    new Station(sim, { id: 'st', position: vec3(4, 0, 2), processTime: 5 });
     const layer = new HeatLayer(sim.nodes);
     const a = layer.anchor('st')!;
     expect(a.x).toBeCloseTo(4);
