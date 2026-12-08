@@ -20,7 +20,7 @@ export interface RunOptions {
  *
  * ```ts
  * const pool = new ScenarioPool(() => new Worker('openflow3d-worker.js'), 4);
- * const results = await pool.sweep(base, [1, 2, 3].map((n) => ({ ...base, seed: n })));
+ * const results = await pool.replicate(base, [1, 2, 3]);
  * ```
  */
 export class ScenarioPool {

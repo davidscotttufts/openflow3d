@@ -1,0 +1,38 @@
+import { describe, expect, it } from 'vitest';
+import { capacitySweep, runScenario } from '../src/core/index.js';
+import { goodsToPersonSpec } from '../examples/scenarios/goods-to-person.js';
+
+describe('capacitySweep', () => {
+  it('finds the knee and the binding resource of a toy system', async () => {
+    // A server that does at most 100/h: below that it keeps up, above it is the bottleneck.
+    const r = await capacitySweep({
+      loads: [150, 50, 90, 300],
+      seeds: [1, 2],
+      run: (load, seed) => ({ throughput: Math.min(load, 100) * (1 - seed * 0.001), utilisation: { server: Math.min(1, load / 100), belt: load / 1000 } }),
+    });
+    expect(r.points.map((p) => p.load)).toEqual([50, 90, 150, 300]);
+    expect(r.knee).toBe(90);
+    expect(r.capacity).toBeCloseTo(99.85, 1);
+    expect(r.binding).toBe('server');
+    expect(r.points[2]!.keepsUp).toBe(false);
+    expect(r.points[0]!.throughput.min).toBeLessThan(r.points[0]!.throughput.max);
+  });
+
+  it('sweeps a real scenario, deterministically', async () => {
+    const run = (rate: number, seed: number) => {
+      const spec = { ...goodsToPersonSpec({ stations: 2, ordersPerHour: rate }), seed };
+      const { sim, built } = runScenario(spec, { duration: 1800 });
+      const kpi = (n: string) => built.kpis.find((k) => k.name === n)!.value(sim);
+      return {
+        throughput: kpi('Orders completed') * 2,
+        utilisation: { pick1: kpi('pick1 busy'), pick2: kpi('pick2 busy'), 'lift out': kpi('Lift out busy') },
+      };
+    };
+    const a = await capacitySweep({ loads: [60, 2400], seeds: [1], run });
+    const b = await capacitySweep({ loads: [60, 2400], seeds: [1], run });
+    expect(a).toEqual(b);
+    expect(a.points[1]!.throughput.mean).toBeLessThan(2400 * 0.95); // far beyond two stations
+    expect(a.points[1]!.throughput.mean).toBeGreaterThan(a.points[0]!.throughput.mean);
+    expect(a.binding).not.toBeNull();
+  }, 60_000);
+});

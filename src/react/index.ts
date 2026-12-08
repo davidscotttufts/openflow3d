@@ -5,3 +5,4 @@ export { KpiPanel, type KpiPanelProps, type Kpi } from './KpiPanel.js';
 export { LineChart, type LineChartProps } from './LineChart.js';
 export { ScenarioSliders, useScenario, type ScenarioSlidersProps, type ScenarioParam, type ScenarioValues } from './ScenarioSliders.js';
 export { FlowViewContext, useView, useFrameValue, formatClock, type ViewLike } from './context.js';
+export { CapacityCurve, type CapacityCurveProps } from './CapacityCurve.js';

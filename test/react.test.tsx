@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { type Load, Path, Simulation, Sink, Station, vec3 } from '../src/core/index.js';
-import { ControlBar, KpiPanel, LoadInspector, ScenarioSliders, type ViewLike, formatClock } from '../src/react/index.js';
+import { type Load, Path, Simulation, Sink, Station, capacitySweep, vec3 } from '../src/core/index.js';
+import { CapacityCurve, ControlBar, KpiPanel, LoadInspector, ScenarioSliders, type ViewLike, formatClock } from '../src/react/index.js';
 import type { ViewMode } from '../src/three/index.js';
 
 /** A ViewLike over a real simulation, advanced by hand. */
@@ -136,6 +136,13 @@ describe('React UI kit', () => {
     expect(screen.getByText('5')).toBeTruthy();
     fireEvent.pointerUp(slider);
     expect(changes).toEqual([['stations', 5]]);
+  });
+
+  it('CapacityCurve names the knee and bottleneck, with a data table', async () => {
+    const result = await capacitySweep({ loads: [50, 100, 200], seeds: [1], run: (l) => ({ throughput: Math.min(l, 120), utilisation: { lift: Math.min(1, l / 120) } }) });
+    render(<CapacityCurve result={result} unit="orders/h" />);
+    expect(screen.getAllByText(/Keeps up to 100 orders\/h; at most about 120 orders\/h, limited by lift/).length).toBeGreaterThan(0);
+    expect(screen.getAllByRole('row')).toHaveLength(4);
   });
 
   it('formatClock', () => {
