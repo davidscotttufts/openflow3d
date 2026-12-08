@@ -9,8 +9,8 @@ import { goodsToPersonSpec } from '../examples/scenarios/goods-to-person.js';
 
 const built = distFresh(); // the built library, up to date (see helpers/dist.ts)
 
-function server() {
-  const p = spawn(node, [new URL('../bin/openflow3d-mcp.mjs', import.meta.url).pathname], { stdio: ['pipe', 'pipe', 'inherit'] });
+function server(env: Record<string, string> = {}) {
+  const p = spawn(node, [new URL('../bin/openflow3d-mcp.mjs', import.meta.url).pathname], { stdio: ['pipe', 'pipe', 'inherit'], env: { ...(globalThis as any).process.env, ...env } });
   const waiting = new Map<number, (m: unknown) => void>();
   createInterface({ input: p.stdout }).on('line', (l: string) => {
     const m = JSON.parse(l) as { id: number };
@@ -101,7 +101,9 @@ describe('MCP server', () => {
   }, 120_000);
 
   it.skipIf(!built)('runs long calls as tasks without blocking, cancels them, and serves the MCP Apps view', async () => {
-    const s = server();
+    // The long task below runs 500 h per evaluation, over the default 7-day limit: without raising it, the
+    // task failed validation at once and that raced the cancel (the test saw 'failed' under load).
+    const s = server({ OPENFLOW3D_MCP_MAX_DURATION: String(1000 * 3600) });
     try {
       const meta = { _meta: { 'io.modelcontextprotocol/protocolVersion': '2026-07-28', 'io.modelcontextprotocol/clientCapabilities': { extensions: { 'io.modelcontextprotocol/tasks': {} } } } };
       const d = (await s.call('server/discover', meta)).result;
