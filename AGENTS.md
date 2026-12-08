@@ -1,0 +1,207 @@
+# AGENTS.md
+
+Instructions for coding agents (Claude Code, Codex, Copilot, Cursor and others) working in this
+repository. People are welcome to read it too; the human-facing guide is
+[docs/agents-harness.md](docs/agents-harness.md).
+
+## What this is
+
+openflow3d is a deterministic, interactive 3D material-flow simulation for the browser and Node:
+conveyors, storage aisles with shuttles and lifts, sorters, workstations, fleets (AMRs, AGVs,
+forklifts), docks, palletizers and walking crews. A plant is described as **scenario JSON**
+(`schema/scenario-v1.json`), simulated headless or in a Web Worker, and drawn with three.js. The
+same scenario and seed always give the same run.
+
+The npm package is `openflow3d` (prerelease tag `@next`). It ships three binaries:
+
+| Binary | File | What it does |
+|---|---|---|
+| `openflow3d` | `bin/openflow3d.mjs` | `validate`, `check` (validate + run + sanity checks), `run`, `compare`, `schema`, `build` (one self-contained HTML page), `import` (DXF → scenario; `--list-layers`), `assets inspect`, `assets optimize`, `models add` (write a models.json entry) |
+| `openflow3d-mcp` | `bin/openflow3d-mcp.mjs` | MCP server (stdio): schema, validate, run, compare, sweeps, checks, optimise, `agent_step` |
+| `openflow3d-env` | `bin/openflow3d-env.mjs` | JSON-lines environment server for reinforcement learning (used by `python/openflow3d-gym`) |
+
+All three run the **built** library in `dist/`, so run `npm run build` before using them from a clone.
+
+## Repository layout
+
+| Path | Contents |
+|---|---|
+| `src/core/` | Engine: `simulation.ts`, `rng.ts`, tracks and paths, `equipment/` (one file per equipment type), policies, metrics, failures. No DOM, no three.js |
+| `src/scenario/` | Scenario spec (`spec.ts`), validator (`validate.ts`), JSON Schema source (`schema.ts`), builder (`build.ts`), DXF/layout import (`layout.ts`, `graph.ts`), replications, sweeps, comparisons |
+| `src/three/` | three.js renderer: `view.ts` (`FlowView`), `models.ts` (model slots, `MODEL_SLOTS`), `people.ts`, lighting, heat maps, USD export, WebGPU |
+| `src/react/`, `src/r3f/` | React component and react-three-fiber scene |
+| `src/ai/` | Agents, recording/replay, outside deciders, language-model decider, `ScenarioEnv`, optimiser, surrogate, sanity checks |
+| `src/data/` | Event logs (XES/OCEL), distribution fitting, calibration, shadow mode |
+| `src/assets/` | `inspectGltf`, `writeGlb`, `boxMesh` (no three.js) |
+| `src/embed/`, `src/worker/`, `src/standalone/`, `src/synth/` | iframe embedding, worker pool, standalone bundles, synthetic camera data |
+| `bin/` | CLI, MCP server (`mcp-tools.mjs` holds the tools), env server, page builder (`build-scene.mjs`) |
+| `schema/scenario-v1.json` | Generated JSON Schema (from `src/scenario/schema.ts`, via `npm run scenarios`) |
+| `api/exports.json` | The reviewed public API surface (`npm run api`) |
+| `examples/scenarios/` | Example scenarios: `.ts` sources and generated `.json` (edit the `.ts`, then `npm run scenarios`) |
+| `docs/cookbook/` | Small checked scenario patterns (spur, merge, divert, loop, aisle, AMR, dock, crew, stations along a line) |
+| `examples/assets/` | Sample GLB models and `models.json` (slot → file) |
+| `docs/` | User documentation, one topic per file (see below) |
+| `test/` | vitest tests; `test/fixtures/` (DXF, workers) |
+| `python/openflow3d-gym/` | Gymnasium / PettingZoo wrapper around `openflow3d-env` |
+| `scripts/` | Build, bundle budgets, API surface, docs site, snippet checks, `kpi-snapshot.mjs` |
+| `.claude/skills/` | Task procedures with helper scripts (plain Markdown; any agent can follow them, see below) |
+
+## Set-up and commands
+
+Node 20 or newer (CI uses 22 and 24).
+
+```sh
+npm ci                     # install
+npm run build              # tsc → dist/, then standalone bundles with gzip budgets
+npm run check              # typecheck + build + tests + API check + doc snippets: the gate for every change
+npm test                   # vitest only (tests of the built library skip unless dist/ is built and newer than src/)
+npm run typecheck
+npm run scenarios          # regenerate examples/scenarios/*.json and schema/scenario-v1.json
+npm run api -- --write     # update api/exports.json after changing exports
+npm run api -- --check     # what `check` runs
+npm run docs               # docs site into site/docs/
+npm run models             # regenerate the sample GLBs (scripts/make-sample-models.mjs)
+node scripts/kpi-snapshot.mjs   # KPIs of every example scenario (see "Invariants")
+npx vitest run test/cli.test.ts # one test file
+```
+
+Using the CLI from a clone (after `npm run build`):
+
+```sh
+node bin/openflow3d.mjs validate examples/scenarios/*.json
+node bin/openflow3d.mjs check docs/cookbook/*.json
+node bin/openflow3d.mjs run examples/scenarios/goods-to-person.json --duration 1800
+node bin/openflow3d.mjs compare examples/scenarios/goods-to-person.json examples/scenarios/goods-to-person-5-stations.json --seeds 1-10
+node bin/openflow3d.mjs build examples/scenarios/goods-to-person.json -o scene.html --models examples/assets/models.json
+node bin/openflow3d.mjs import plan.dxf --list-layers
+node bin/openflow3d.mjs import plan.dxf -o plan.json
+node bin/openflow3d.mjs models add load:tote tote.glb --models models.json --units mm --up z
+node bin/openflow3d.mjs assets inspect examples/assets/*.glb
+```
+
+From npm instead of a clone, prefix with `npx -p openflow3d@next` (e.g. `npx -p openflow3d@next openflow3d validate s.json`).
+
+## Invariants (do not break these)
+
+1. **Determinism.** The same scenario and seed give the same run on every machine.
+   - Use `sim.rng` (or a named stream); never `Math.random()` or `Date.now()` in `src/core` or `src/scenario`.
+   - Iterate in insertion order. Policies draw from `ctx.rng`, never `sim.rng`.
+   - Add a test that runs your change twice and compares.
+2. **Default results must not change.** A change that is not meant to change behaviour must leave every
+   example's KPIs identical. Check it:
+
+   ```sh
+   git stash && npm run build && node scripts/kpi-snapshot.mjs > /tmp/kpis-before.txt && git stash pop
+   npm run build && node scripts/kpi-snapshot.mjs > /tmp/kpis-after.txt
+   diff /tmp/kpis-before.txt /tmp/kpis-after.txt   # must print nothing
+   ```
+
+   New behaviour goes behind an option whose default reproduces the old run bit for bit.
+3. **Public API: additions only.** After changing exports run `npm run build && npm run api -- --write`;
+   `git diff api/exports.json` may only add lines. A removal or changed signature is a major version
+   (see [docs/api.md](docs/api.md)).
+4. **Core stays headless.** `src/core` and `src/scenario` import no DOM and no three.js.
+5. **Bundle budgets.** `scripts/build-standalone.mjs` holds gzip budgets per standalone bundle
+   (`openflow3d.js`, `scene.js`, `openwop-viewer.js`, `mcp-app.js`, `worker.js`); `npm run build` fails when one is exceeded.
+6. **Generated files are committed and must be up to date.** If you touch `src/scenario/schema.ts` or an
+   example `.ts`, run `npm run scenarios` and commit `schema/scenario-v1.json`. CI fails on a diff.
+7. **Slow tests need explicit timeouts.** CI is about 3× slower than a laptop: `it('…', () => { … }, 60_000)`.
+   Tests that run `dist/`, `bin/` or helper scripts guard with `distFresh()` from `test/helpers/dist.ts`; CI sets
+   `OF3D_REQUIRE_BUILD=1`, which turns their skip into a failure.
+8. **No customer or vendor-confidential data** in examples, tests or docs. Default figures are generic or cite a public source.
+
+## Code style
+
+- TypeScript, strict, ES modules with `.js` extensions in relative imports (`from './rng.js'`).
+- Two-space indentation, single quotes, semicolons, trailing commas; lines may be long (follow the file you edit).
+- Public API gets a JSDoc comment. Times are seconds, distances metres, angles in scenario JSON degrees.
+- Errors are thrown, not swallowed, and name the node id and the field (`nodes[3].exits[0]: unknown node "snk"`).
+- New visible text in the renderer goes in `Strings` (`src/three/strings.ts`); new controls need an accessible name and keyboard access.
+- Docs: plain English, short sentences, British spelling (utilisation, optimisation). A ```` ```ts run ```` block in `docs/*.md`
+  is type-checked and executed by `npm run check:docs`.
+
+## Where things are documented
+
+| Topic | Doc |
+|---|---|
+| First scenario in code | [docs/tutorial.md](docs/tutorial.md) |
+| Equipment and scenario node types | [docs/equipment.md](docs/equipment.md), [schema/scenario-v1.json](schema/scenario-v1.json) |
+| Scenario patterns to copy | [docs/cookbook/README.md](docs/cookbook/README.md) |
+| Importing CAD / layouts | [docs/import.md](docs/import.md) |
+| 3D models and slots | [docs/assets.md](docs/assets.md) |
+| Policies | [docs/policies.md](docs/policies.md) |
+| Simulation agents (forklifts, crews: not coding agents), replay, language-model deciders | [docs/agents.md](docs/agents.md) |
+| Reinforcement learning | [docs/learning.md](docs/learning.md) |
+| Optimisation | [docs/optimisation.md](docs/optimisation.md) |
+| Statistics, replications, warm-up | [docs/statistics.md](docs/statistics.md) |
+| Capacity sweeps | [docs/capacity.md](docs/capacity.md) |
+| MCP server | [docs/ai.md](docs/ai.md) |
+| Pages, embedding, video | [docs/embedding.md](docs/embedding.md) |
+| Live data, calibration | [docs/live.md](docs/live.md), [docs/data.md](docs/data.md) |
+| API policy | [docs/api.md](docs/api.md) |
+| Contributing | [CONTRIBUTING.md](CONTRIBUTING.md) |
+
+## How to …
+
+### Validate a scenario
+
+```sh
+node bin/openflow3d.mjs validate my.json --strict   # schema + references + KPI wiring
+node bin/openflow3d.mjs check my.json               # + a run with sanity checks (unreachable routes, unused stations, …)
+```
+
+Or the MCP tools `validate_scenario` then `check_scenario`. Never quote a figure from a scenario that has
+not passed both. Compare variants with `openflow3d compare a.json b.json --seeds 1-10` (paired, 95% CI).
+
+### Add equipment
+
+Follow "Writing your own" in [docs/equipment.md](docs/equipment.md) for a custom class. A **built-in** type needs all of:
+a class in `src/core/equipment/`; a spec in `src/scenario/spec.ts`; validation in `src/scenario/validate.ts`;
+a schema in `src/scenario/schema.ts` (then `npm run scenarios`); a builder in `src/scenario/build.ts`; a renderer
+in `src/three/`; exports (then `npm run api -- --write`); tests (including a run-twice determinism test); a section
+in `docs/equipment.md`.
+
+### Add a policy
+
+Implement the decision interface (`FleetPolicy`, `CrewPolicy`, `ReleasePolicy`, `StoragePolicy`, `SorterPolicy`;
+see [docs/policies.md](docs/policies.md)) and register it in `src/core/policies.ts` with
+`registerPolicy(name, kind, makeFromParams, description)`, named `<kind>.<name>`. Draw randomness from `ctx.rng`.
+Return `undefined` to defer to the built-in rule. Add it to the table in `docs/policies.md` and a test that compares
+it with the built-in rule over several seeds (`pairedComparison`).
+
+### Add an MCP tool
+
+In `bin/mcp-tools.mjs`: add the definition to `TOOLS` (name, description that says when to use it, `inputSchema`),
+range checks to `RANGES`, and the handler to `toolHandlers`. In `bin/openflow3d-mcp.mjs` put the name in `CHEAP`
+(main thread, instant) or `LONG` (may return an MCP task). Add a row to the table in `docs/ai.md` and tests in
+`test/mcp.test.ts` (CI runs it after the build). Results must stay deterministic and carry `provenance`.
+
+### Add or check a 3D model
+
+See [docs/assets.md](docs/assets.md) and the `port-3d-models` procedure below. Slot names are in `MODEL_SLOTS`
+(`src/three/models.ts`); conventions: metres, +Y up, length along +X, standing on y = 0. `openflow3d assets inspect`
+and `openflow3d models add` check a file and write its models.json entry (`scale`, `up`, `offset`).
+
+## Task procedures (skills)
+
+`.claude/skills/<name>/SKILL.md` are step-by-step procedures with tested helper scripts. Claude Code loads them
+as skills; other agents can read and follow them as plain Markdown.
+
+| Procedure | Use it to |
+|---|---|
+| [openflow3d-setup](.claude/skills/openflow3d-setup/SKILL.md) | Go from nothing to a running scenario, a page and the MCP server |
+| [import-layout](.claude/skills/import-layout/SKILL.md) | Turn a DXF/DWG/CAD plan into a validated scenario and page |
+| [port-3d-models](.claude/skills/port-3d-models/SKILL.md) | Bring GLB/FBX/OBJ/STEP/IFC/USD/SketchUp/game-engine models into model slots |
+| [build-scenario](.claude/skills/build-scenario/SKILL.md) | Describe a plant in words → scenario JSON → validate → compare variants |
+| [ai-experiments](.claude/skills/ai-experiments/SKILL.md) | Policies, RL training, optimisation, recording/replay, language-model deciders |
+
+`test/agent-harness.test.ts` checks that every command, path and slot name these files mention exists.
+Run it after editing them: `npx vitest run test/agent-harness.test.ts`.
+
+## Before you finish a change
+
+1. `npm run check` passes.
+2. KPI snapshot unchanged (unless the change is meant to change results, and says so).
+3. `git diff api/exports.json` only adds lines.
+4. Generated files regenerated and committed (`npm run scenarios`).
+5. Docs updated for anything user-visible; `CHANGELOG.md` entry for API or behaviour changes.

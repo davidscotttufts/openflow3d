@@ -29,6 +29,7 @@ const pages = [
   ['docs/data.md', 'data.html', 'Live data and calibration'],
   ['docs/synth.md', 'synth.html', 'Synthetic camera data'],
   ['docs/ai.md', 'ai.html', 'AI assistants (MCP)'],
+  ['docs/agents-harness.md', 'agents-harness.html', 'Coding agents'],
   ['docs/assets.md', 'assets.html', '3D models'],
   ['docs/embedding.md', 'embedding.html', 'Embedding and video'],
   ['docs/react.md', 'react.html', 'React and react-three-fiber'],
