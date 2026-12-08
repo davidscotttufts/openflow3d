@@ -31,7 +31,26 @@ jobs:
       - name: Offline scene page builds within budget
         run: node bin/openflow3d.mjs build examples/scenarios/goods-to-person.json -o scene.html --models examples/assets/models.json
       - name: Scene builder tests (need the built runtime)
-        run: npx vitest run test/embed.test.ts test/mcp.test.ts
+        run: npx vitest run test/embed.test.ts test/mcp.test.ts test/env-server.test.ts
       - run: npm run demo
       - run: npm run docs
       - run: npm run check:react18
+
+  python:
+    # The Gymnasium and PettingZoo environments (python/openflow3d-gym) against this checkout.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -e "python/openflow3d-gym[test]"
+      - run: python -m pytest -q python/openflow3d-gym/tests
+        env:
+          OPENFLOW3D_ENV: ${{ github.workspace }}/bin/openflow3d-env.mjs

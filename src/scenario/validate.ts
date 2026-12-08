@@ -1,5 +1,5 @@
 import { checkDist } from '../core/dist.js';
-import { type PolicyKind, hasPolicy, policyNames } from '../core/policy.js';
+import { type PolicyKind, hasPolicy, makePolicy, policyNames } from '../core/policy.js';
 import '../core/policies.js';
 import type { ScenarioSpec } from './spec.js';
 
@@ -200,6 +200,14 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
     const known = policyNames(kind).map((x) => x.name);
     if (!hasPolicy(name)) err(path, `unknown policy "${name}"${suggest(name, known)}`);
     else if (!known.includes(name)) err(path, `"${name}" is not a ${kind} policy`);
+    else if (!isObj(v) || v.params === undefined || isObj(v.params)) {
+      // Build it once, so wrong parameters (a weight too few, a network of the wrong shape) show here.
+      try {
+        makePolicy(kind, v as string | { name: string; params?: Record<string, unknown> });
+      } catch (e) {
+        err(isObj(v) ? `${path}.params` : path, e instanceof Error ? e.message : String(e));
+      }
+    }
   };
   const POLICY_KIND: Record<string, PolicyKind> = { fleet: 'fleet', crew: 'crew', aisle: 'storage', sorter: 'sorter' };
 

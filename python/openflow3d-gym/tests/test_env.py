@@ -1,0 +1,86 @@
+import os
+import pathlib
+
+import numpy as np
+import pytest
+from gymnasium.utils.env_checker import check_env
+
+from openflow3d_gym import EnvServer, Openflow3dEnv
+
+ROOT = pathlib.Path(__file__).resolve().parents[3]
+os.environ.setdefault("OPENFLOW3D_ENV", str(ROOT / "bin" / "openflow3d-env.mjs"))
+DC = str(ROOT / "examples" / "scenarios" / "distribution-centre.json")
+G2P = str(ROOT / "examples" / "scenarios" / "goods-to-person.json")
+
+
+def run_episode(env, choose, seed):
+    obs, info = env.reset(seed=seed)
+    total = 0.0
+    steps = 0
+    while True:
+        obs, r, term, trunc, info = env.step(choose(obs, info))
+        total += r
+        steps += 1
+        if term or trunc:
+            return total, steps
+
+
+def nearest(obs, info):
+    f, m = obs["features"], obs["mask"].astype(bool)
+    d = np.where(m, f[:, 0], np.inf)
+    return int(np.argmin(d))
+
+
+def test_check_env():
+    env = Openflow3dEnv(DC, drive=["forklifts"], horizon=600)
+    check_env(env, skip_render_check=True)
+    env.close()
+
+
+def test_same_seed_same_episode_and_many_envs_per_process():
+    with EnvServer() as server:
+        a = Openflow3dEnv(DC, drive=["forklifts"], horizon=900, server=server)
+        b = Openflow3dEnv(DC, drive=["forklifts"], horizon=900, server=server)
+        rng = np.random.default_rng(0)
+        acts = rng.integers(0, 16, size=5000)
+        it_a, it_b = iter(acts), iter(acts)
+        ra = run_episode(a, lambda o, i: next(it_a), seed=3)
+        rb = run_episode(b, lambda o, i: next(it_b), seed=3)
+        assert ra == rb
+        assert ra[1] > 5
+
+
+def test_order_release_and_kpis():
+    env = Openflow3dEnv(G2P, drive=["release"], horizon=900)
+    total, steps = run_episode(env, lambda o, i: int(np.argmin(np.where(o["mask"].astype(bool), o["features"][:, 0], np.inf))), seed=1)
+    assert steps > 10
+    assert total > 0
+    assert isinstance(env.kpis(), dict)
+    env.close()
+
+
+def test_heuristic_vs_random_over_seeds():
+    env = Openflow3dEnv(DC, drive=["forklifts"], horizon=1800)
+    rng = np.random.default_rng(1)
+    seeds = [1, 2, 3, 4, 5]
+    near = [run_episode(env, nearest, s)[0] for s in seeds]
+    rand = [run_episode(env, lambda o, i: int(rng.choice(np.flatnonzero(o["mask"]))) if o["mask"].any() else 0, s)[0] for s in seeds]
+    # Both run; delivery counts are recorded for comparison (not a learning test).
+    assert min(near) > 0 and min(rand) > 0
+    env.close()
+
+
+def test_bad_drive_is_reported():
+    with pytest.raises(Exception, match="drive"):
+        Openflow3dEnv(DC, drive=["nope"]).reset(seed=1)
+
+
+def test_parallel_api():
+    pytest.importorskip("pettingzoo")
+    from pettingzoo.test import parallel_api_test
+
+    from openflow3d_gym import Openflow3dParallelEnv
+
+    env = Openflow3dParallelEnv(DC, drive=["forklifts"], horizon=600)
+    parallel_api_test(env, num_cycles=200)
+    env.close()

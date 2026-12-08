@@ -5,3 +5,5 @@ export { recordPolicy, replayPolicy, ReplayCursor, DivergenceError, observationD
 export { DecisionDriver, runDecisions, runDecisionsSync, type DecisionRequest, type DecisionAnswer, type DriverPoint, type AssignView, type ChooseTaskView, type StationView, type Decider } from './driver.js';
 export { languageModelDecider, decisionPrompt, parseDecision, type LanguageModel, type LanguageModelDecider, type LanguageModelDeciderOptions, type DeciderStats } from './llm.js';
 export { agentMarkers, nearMissMarkers, decisionMarkers, combineMarkers, type AgentMarker, type AgentState, type AgentMarkerOptions } from './overlays.js';
+export { ScenarioEnv, ENV_FEATURES, defaultRewardCounters, type EnvOptions, type EnvStep, type EnvDecision, type RewardSpec } from './env.js';
+export { modelDecider, type ScoreModel } from './model.js';

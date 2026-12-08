@@ -1,0 +1,191 @@
+import { TruckDock } from '../core/equipment/dock.js';
+import { Sink } from '../core/equipment/sink.js';
+import { CHOICE_FEATURES, type LearnedPoint, choiceFeatures } from '../core/learned.js';
+import type { PolicyKind } from '../core/policy.js';
+import { Simulation } from '../core/simulation.js';
+import { type BuiltScenario, buildScenario } from '../scenario/build.js';
+import { assertScenario } from '../scenario/validate.js';
+import type { ScenarioSpec } from '../scenario/spec.js';
+import { type DecisionAnswer, DecisionDriver, type DecisionRequest } from './driver.js';
+
+/** How rewards are counted between two decisions. */
+export interface RewardSpec {
+  /** Counter weights: reward += weight × the counter's increase (e.g. `{ "out.consumed": 1 }`). Default: 1 per load into a sink or onto an outbound truck, and per order line picked. */
+  counters?: Record<string, number>;
+  /** Reward per simulated second (negative for a cost of time). Default 0. */
+  perSecond?: number;
+}
+
+export interface EnvOptions {
+  /**
+   * Equipment whose decisions the agent makes, by id: fleets (`assign`), crews
+   * (`chooseTask`) and order releases (`station`; id "release" or "<orders id>.release").
+   */
+  drive: string[];
+  reward?: RewardSpec;
+  /** Seconds per episode. Default: the scenario's duration, else 3600. */
+  horizon?: number;
+  /** Choices per decision the observation holds; more are cut off. Default 16. */
+  maxChoices?: number;
+}
+
+/** One decision for the agent: every choice with its features, padded to `maxChoices`. */
+export interface EnvDecision {
+  /** Answer with this id. */
+  id: number;
+  owner: string;
+  point: LearnedPoint;
+  t: number;
+  /** `maxChoices` rows of `featureCount` numbers (zeros past the last choice). */
+  features: number[][];
+  /** True for the rows that are real choices. */
+  mask: boolean[];
+  /** The answer each row stands for. */
+  choices: NonNullable<DecisionAnswer>[];
+  /** The plain-JSON view (see docs/agents.md). */
+  view: DecisionRequest['view'];
+}
+
+export interface EnvStep {
+  /** Decisions waiting for answers (empty when the episode is over). */
+  decisions: EnvDecision[];
+  /** Reward since the last step. */
+  reward: number;
+  /** The simulation can't go on (never, for these models). */
+  terminated: boolean;
+  /** The horizon was reached. */
+  truncated: boolean;
+  t: number;
+}
+
+/** What the scenario delivers: loads into sinks, loads onto outbound trucks, and order lines picked. */
+export function defaultRewardCounters(built: BuiltScenario): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const n of built.nodes.values()) {
+    if (n instanceof Sink) out[`${n.id}.consumed`] = 1;
+    else if (n instanceof TruckDock && n.mode === 'outbound') out[`${n.id}.loads`] = 1;
+  }
+  for (const r of built.releases) out[`${r.id}.lines`] = 1;
+  return out;
+}
+
+/** Features per choice row (the largest of any decision). */
+export const ENV_FEATURES = Math.max(...Object.values(CHOICE_FEATURES).map((f) => f.length));
+
+/**
+ * A scenario as a reinforcement-learning environment, stepped decision by
+ * decision. `reset(seed)` starts an episode and runs to the first decision;
+ * `step({ [decisionId]: choiceIndex })` answers some or all waiting decisions;
+ * once all are answered, the simulation runs to the next. Rewards come from
+ * counters, so the same seed and the same answers always give the same episode.
+ * Used by `openflow3d-env` (JSON over stdio) and the Python `openflow3d-gym`.
+ */
+export class ScenarioEnv {
+  readonly spec: ScenarioSpec;
+  readonly maxChoices: number;
+  sim!: Simulation;
+  built!: BuiltScenario;
+  private driver!: DecisionDriver;
+  private horizon = 0;
+  private last = 0;
+  private counters: [string, number][] = [];
+
+  constructor(
+    scenario: unknown,
+    readonly opts: EnvOptions,
+  ) {
+    this.spec = assertScenario(scenario);
+    this.maxChoices = opts.maxChoices ?? 16;
+    if (!opts.drive.length) throw new Error('drive: name at least one fleet, crew or order release');
+  }
+
+  /** Start an episode with this seed and run to the first decision. */
+  reset(seed?: number): EnvStep {
+    const sim = new Simulation({ seed: seed ?? this.spec.seed ?? 1, dt: this.spec.dt });
+    const driver = new DecisionDriver(sim);
+    const found = new Set<string>();
+    const built = buildScenario(sim, this.spec, {
+      policy: (kind: PolicyKind, id: string) => {
+        if (!this.opts.drive.includes(id)) return undefined;
+        found.add(id);
+        if (kind === 'fleet') return driver.fleet();
+        if (kind === 'crew') return driver.crew();
+        if (kind === 'release') return driver.release();
+        throw new Error(`drive: "${id}" is a ${kind}; only fleets, crews and order releases can be driven`);
+      },
+    });
+    const missing = this.opts.drive.filter((d) => !found.has(d));
+    if (missing.length) throw new Error(`drive: no fleet, crew or order release with id ${missing.map((m) => `"${m}"`).join(', ')}`);
+    this.sim = sim;
+    this.built = built;
+    this.driver = driver;
+    this.horizon = this.opts.horizon ?? this.spec.duration ?? 3600;
+    const counters = this.opts.reward?.counters ?? defaultRewardCounters(built);
+    this.counters = Object.entries(counters);
+    this.last = this.score();
+    return this.run();
+  }
+
+  private score(): number {
+    let s = 0;
+    for (const [k, w] of this.counters) s += w * this.sim.metrics.count(k);
+    return s + (this.opts.reward?.perSecond ?? 0) * this.sim.time;
+  }
+
+  /**
+   * Answer decisions by id: a choice index (a row of `features`), or a raw
+   * answer object. Unanswered decisions stay waiting. When none are left, the
+   * simulation runs to the next decision or the horizon.
+   */
+  step(actions: Record<number, number | DecisionAnswer>): EnvStep {
+    if (!this.sim) throw new Error('reset() first');
+    const pending = new Map(this.driver.pending.map((r) => [r.id, r]));
+    for (const [k, a] of Object.entries(actions)) {
+      const id = Number(k);
+      const req = pending.get(id);
+      if (!req) throw new Error(`No waiting decision ${id}`);
+      // A number is a choice index (for crew tasks, the same as the task's index).
+      this.driver.answer(id, typeof a === 'number' ? this.choice(req, a) : a);
+    }
+    if (this.driver.pending.length) return { decisions: this.decisions(), reward: 0, terminated: false, truncated: false, t: this.sim.time };
+    return this.run();
+  }
+
+  /** The answer a choice index stands for (an out-of-range index takes the first choice). */
+  private choice(req: DecisionRequest, i: number): DecisionAnswer {
+    const c = choiceFeatures(req.point, req.view);
+    if (!c.answers.length) return null;
+    return c.answers[Number.isInteger(i) && i >= 0 && i < Math.min(c.answers.length, this.maxChoices) ? i : 0]!;
+  }
+
+  private run(): EnvStep {
+    const sim = this.sim;
+    if (sim.time + sim.dt / 2 < this.horizon && !this.driver.pending.length) this.driver.advance(this.horizon);
+    const s = this.score();
+    const reward = s - this.last;
+    this.last = s;
+    const truncated = sim.time + sim.dt / 2 >= this.horizon;
+    return { decisions: truncated ? [] : this.decisions(), reward, terminated: false, truncated, t: sim.time };
+  }
+
+  /** The waiting decisions, encoded. */
+  decisions(): EnvDecision[] {
+    return this.driver.pending.map((r) => {
+      const c = choiceFeatures(r.point, r.view);
+      const n = Math.min(c.answers.length, this.maxChoices);
+      const features: number[][] = [];
+      const mask: boolean[] = [];
+      for (let i = 0; i < this.maxChoices; i++) {
+        const row = i < n ? c.features[i]! : [];
+        features.push(Array.from({ length: ENV_FEATURES }, (_, k) => row[k] ?? 0));
+        mask.push(i < n);
+      }
+      return { id: r.id, owner: r.owner, point: r.point, t: r.t, features, mask, choices: c.answers.slice(0, n), view: r.view };
+    });
+  }
+
+  /** The scenario's KPIs now. */
+  kpis(): { name: string; value: number }[] {
+    return this.built.kpis.map((k) => ({ name: k.name, value: k.value(this.sim) }));
+  }
+}

@@ -9,7 +9,7 @@ import { StorageAisle } from '../core/equipment/storage.js';
 import { LoopSorter } from '../core/equipment/sorter.js';
 import { Workstation } from '../core/equipment/workstation.js';
 import { Fleet, type FleetPolicy } from '../core/equipment/fleet.js';
-import { makePolicy } from '../core/policy.js';
+import { type PolicyKind, type PolicyRef, makePolicy } from '../core/policy.js';
 import '../core/policies.js';
 import { Depalletizer, Palletizer } from '../core/equipment/palletizer.js';
 import { TruckDock } from '../core/equipment/dock.js';
@@ -57,8 +57,20 @@ function loadInit(l: LoadSpec | undefined, sim?: Simulation): LoadInit {
 }
 
 /** Build a validated scenario into a simulation. Throws a ScenarioError if it is invalid. */
-export function buildScenario(sim: Simulation, input: unknown): BuiltScenario {
+/** Options for `buildScenario`. */
+export interface BuildOptions {
+  /**
+   * A policy object for a piece of equipment, by its kind and id (order release:
+   * `"<orders id>.release"`, or `"release"`). Takes precedence over the scenario's
+   * `policy`; return undefined to keep it. For policies that can't be named in a
+   * file, such as a `DecisionDriver`'s.
+   */
+  policy?: (kind: PolicyKind, id: string) => object | undefined;
+}
+
+export function buildScenario(sim: Simulation, input: unknown, options: BuildOptions = {}): BuiltScenario {
   const spec = assertScenario(input);
+  const pol = <T extends object>(kind: PolicyKind, id: string, ref: string | PolicyRef | undefined): T | undefined => (options.policy?.(kind, id) as T | undefined) ?? (ref !== undefined ? makePolicy<T>(kind, ref) : undefined);
   const nodes = new Map<string, FlowNode>();
   const out: BuiltScenario = { spec, nodes, tracks: [], stations: [], aisles: [], releases: [], equipment: [], orders: [], kpis: [] };
   const later: (() => void)[] = [];
@@ -69,7 +81,7 @@ export function buildScenario(sim: Simulation, input: unknown): BuiltScenario {
   const crews = new Map<string, Crew>();
   for (const n of spec.nodes) {
     if (n.type !== 'crew') continue;
-    const c = new Crew(sim, { id: n.id, home: vec3(...n.home), size: n.size, speed: n.speed, route: n.route, returnHome: n.returnHome, shifts: n.shifts, breaks: n.breaks, fatigue: n.fatigue, learning: n.learning, skills: n.skills, walkGraph: n.walkGraph ? { waypoints: Object.fromEntries(Object.entries(n.walkGraph.waypoints).map(([k, p]) => [k, vec3(...p)])), lanes: n.walkGraph.lanes } : undefined, policy: n.policy !== undefined ? makePolicy('crew', n.policy) : undefined });
+    const c = new Crew(sim, { id: n.id, home: vec3(...n.home), size: n.size, speed: n.speed, route: n.route, returnHome: n.returnHome, shifts: n.shifts, breaks: n.breaks, fatigue: n.fatigue, learning: n.learning, skills: n.skills, walkGraph: n.walkGraph ? { waypoints: Object.fromEntries(Object.entries(n.walkGraph.waypoints).map(([k, p]) => [k, vec3(...p)])), lanes: n.walkGraph.lanes } : undefined, policy: pol('crew', n.id, n.policy) });
     crews.set(n.id, c);
     nodes.set(n.id, c);
   }
@@ -121,7 +133,7 @@ export function buildScenario(sim: Simulation, input: unknown): BuiltScenario {
           transferHeight: n.transferHeight,
           shuttle: n.shuttle,
           lift: n.lift,
-          policy: n.policy !== undefined ? makePolicy('storage', n.policy) : undefined,
+          policy: pol('storage', n.id, n.policy),
         });
         nodes.set(n.id, a);
         out.aisles.push(a);
@@ -133,7 +145,7 @@ export function buildScenario(sim: Simulation, input: unknown): BuiltScenario {
       case 'source':
         break; // after outputs exist
       case 'sorter': {
-        const so = new LoopSorter(sim, { id: n.id, path: buildPath(n.path), carriers: n.carriers, pitch: n.pitch, speed: n.speed, style: n.style, maxLaps: n.maxLaps, policy: n.policy !== undefined ? makePolicy('sorter', n.policy) : undefined });
+        const so = new LoopSorter(sim, { id: n.id, path: buildPath(n.path), carriers: n.carriers, pitch: n.pitch, speed: n.speed, style: n.style, maxLaps: n.maxLaps, policy: pol('sorter', n.id, n.policy) });
         nodes.set(n.id, so);
         for (const i of n.inducts) nodes.set(i.id, so.addInduct(i));
         later.push(() => {
@@ -166,7 +178,7 @@ export function buildScenario(sim: Simulation, input: unknown): BuiltScenario {
       }
       case 'fleet': {
         const waypoints = Object.fromEntries(Object.entries(n.waypoints).map(([k, v]) => [k, vec3(...v)]));
-        const f = new Fleet(sim, { id: n.id, kind: n.kind, vehicles: n.vehicles, speed: n.speed, handlingTime: n.handlingTime, patience: n.patience, waypoints, lanes: n.lanes, homes: n.homes, carry: n.carry, policy: n.policy !== undefined ? makePolicy<FleetPolicy>('fleet', n.policy) : undefined });
+        const f = new Fleet(sim, { id: n.id, kind: n.kind, vehicles: n.vehicles, speed: n.speed, handlingTime: n.handlingTime, patience: n.patience, waypoints, lanes: n.lanes, homes: n.homes, carry: n.carry, policy: pol<FleetPolicy>('fleet', n.id, n.policy) });
         nodes.set(n.id, f);
         for (const pk of n.pickups) nodes.set(pk.id, f.addPickup(pk));
         later.push(() => {
@@ -253,13 +265,14 @@ export function buildScenario(sim: Simulation, input: unknown): BuiltScenario {
 
   // Demand.
   for (const d of spec.demand ?? []) {
+    const releaseId = d.id ? `${d.id}.release` : 'release';
     const release = new PickRelease(sim, {
-      id: d.id ? `${d.id}.release` : 'release',
+      id: releaseId,
       storage: d.release.from.map((id) => nodes.get(id) as StorageAisle),
       stations: d.release.to.map((id) => nodes.get(id) as Station),
       wip: d.release.wip,
       returnTo: d.release.returnTo,
-      policy: d.release.policy !== undefined ? makePolicy('release', d.release.policy) : undefined,
+      policy: pol('release', releaseId, d.release.policy),
     });
     const stream = new OrderStream(sim, {
       id: d.id ?? 'orders',
