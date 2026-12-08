@@ -4,11 +4,13 @@
 // class and interface members, type aliases), so a changed parameter or a
 // removed field is caught too, not just a removed name.
 // `node scripts/api-surface.mjs` prints the names; `--write` updates both files;
-// `--check` fails when either differs from the build.
+// `--check` fails when either differs from the build, or when the build drops
+// or changes anything in the last release tag's api files (additions only).
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
+import { apiRemovals, lastReleaseWithApi } from './api-diff.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
@@ -40,7 +42,12 @@ function signatureOf(checker, real, kind) {
   if (kind === 'interface') return members(checker.getDeclaredTypeOfSymbol(real));
   if (kind === 'type') return [checker.typeToString(checker.getDeclaredTypeOfSymbol(real), decl, F | ts.TypeFormatFlags.InTypeAlias)];
   if (kind === 'enum') return (real.exports ? [...real.exports.keys()] : []).sort();
-  return [typeText(checker.getTypeOfSymbolAtLocation(real, decl))];
+  const t = checker.getTypeOfSymbolAtLocation(real, decl);
+  const text = typeText(t);
+  // An object constant (SCENARIO_LIMITS, a table of names) member by member,
+  // like an interface, so a new key is an added line, not a changed one.
+  if (text.startsWith('{') && !t.getCallSignatures().length && !t.getConstructSignatures().length) return members(t);
+  return [text];
 }
 
 export function surface(withSignatures = false) {
@@ -108,5 +115,19 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       process.exit(1);
     }
     console.log('Public API matches api/exports.json and api/signatures.json');
+    // Additions only since the last release, not just since the last --write:
+    // compare with api/exports.json and api/signatures.json as tagged.
+    const release = lastReleaseWithApi(root);
+    if (!release)
+      console.log('No release tag with api/exports.json found (none yet, or the tags are not fetched: CI checks out with fetch-depth 0): not checked against a release.');
+    else {
+      const gone = apiRemovals(release, both);
+      if (gone.length) {
+        console.error(`The public API removed or changed something since ${release.tag} (additions only between releases; see docs/api.md):`);
+        for (const g of gone) console.error(`  ${g}`);
+        process.exit(1);
+      }
+      console.log(`Public API only adds to ${release.tag}${Object.keys(release.signatures).length ? '' : ' (its exports; that release predates api/signatures.json)'}`);
+    }
   } else process.stdout.write(text);
 }

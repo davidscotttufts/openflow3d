@@ -84,7 +84,9 @@ const spread = (xs: number[]): Spread => ({
  * ```
  */
 export async function capacitySweep(opts: SweepOptions): Promise<SweepResult> {
-  const seeds = opts.seeds?.length ? opts.seeds : [1, 2, 3];
+  if (opts.seeds !== undefined && !(Array.isArray(opts.seeds) && opts.seeds.length))
+    throw new Error(`capacitySweep: seeds must be a non-empty list of seeds (leave it out for [1, 2, 3]), not ${JSON.stringify(opts.seeds) ?? String(opts.seeds)}`);
+  const seeds = opts.seeds ?? [1, 2, 3];
   const keepUp = opts.keepUp ?? 0.95;
   if (!(typeof keepUp === 'number' && Number.isFinite(keepUp) && keepUp > 0 && keepUp <= 1))
     throw new Error(`capacitySweep: keepUp must be a share of the offered load, more than 0 and at most 1 (e.g. 0.95), not ${String(keepUp)}`);

@@ -1,3 +1,4 @@
+import type { JSX } from 'react';
 import type { CSSProperties } from 'react';
 import type { HeatKind } from '../core/monitor.js';
 import type { ViewMode } from '../three/view.js';
@@ -34,7 +35,7 @@ const heats = (t: Strings): { kind: HeatKind | null; label: string }[] => [
 ];
 
 /** Play, pause, clock, speed, seek, restart and camera view. */
-export function ControlBar(props: ControlBarProps) {
+export function ControlBar(props: ControlBarProps): JSX.Element | null {
   const view = useView(props.view);
   const state = useFrameValue(
     view,

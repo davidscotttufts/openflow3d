@@ -1,3 +1,4 @@
+import { SCENARIO_LIMITS } from './limits.js';
 import type { NodeSpec, Point, ScenarioSpec } from './spec.js';
 
 /**
@@ -69,6 +70,10 @@ export function layoutToScenario(input: Layout, opts: LayoutOptions = {}): Scena
   const h = opts.height ?? 0.8;
   const snap = opts.snap ?? 0.5;
   const reach = Math.max(snap, 1.5); // stations are drawn as blocks; conveyors stop at their edge
+  const rate = opts.rate ?? 120;
+  if (!(typeof rate === 'number' && Number.isFinite(rate) && rate > 0 && rate <= SCENARIO_LIMITS.maxRate))
+    throw new Error(`layoutToScenario: rate must be arrivals per hour, more than 0 and at most ${SCENARIO_LIMITS.maxRate.toLocaleString('en-US')}, not ${String(rate)}`);
+  if (!(typeof snap === 'number' && Number.isFinite(snap) && snap >= 0)) throw new Error(`layoutToScenario: snap must be a distance in metres ≥ 0, not ${String(snap)}`);
   const w = (p: [number, number], y = h): Point => [round(p[0]), y, round(-p[1])];
   const convs = layout.conveyors
     .map((c, i) => ({ ...c, points: c.points.map((p) => [p[0], p[1]] as [number, number]), id: c.id ?? `conveyor${i + 1}`, fed: false }))
@@ -80,27 +85,55 @@ export function layoutToScenario(input: Layout, opts: LayoutOptions = {}): Scena
     })
     // Repeated points (zero-length pieces) say nothing about the line.
     .map((c) => ({ ...c, points: c.points.filter((p, i) => i === 0 || dist(p, c.points[i - 1]!) >= 0.001) }));
+  // Spatial hashes, so joining is about linear in the number of conveyors (a
+  // drawing of 20 000 lines imports in seconds, not minutes).
+  type Conv = (typeof convs)[number];
+  const stationGrid = new Grid<number>(reach);
+  layout.stations.forEach((st, i) => stationGrid.add(st.at, i));
+  const startGrid = new Grid<Conv>(reach);
+  const sideGrid = new Grid<Conv>(Math.max(snap, 1));
+  const addConv = (c: Conv) => {
+    startGrid.add(c.points[0]!, c);
+    for (let i = 1; i < c.points.length; i++) sideGrid.addSegment(c.points[i - 1]!, c.points[i]!, snap, c);
+  };
+  convs.forEach(addConv);
+  // Ids taken so far, so a split piece or a source never repeats one.
+  const taken = new Set<string>(convs.map((c) => c.id));
+  for (const s of layout.stations) if (s.id) taken.add(s.id);
+  const fresh = (id: string) => {
+    let out = id;
+    for (let i = 2; taken.has(out); i++) out = `${id}${i}`;
+    taken.add(out);
+    return out;
+  };
+  const firstIn = <T>(list: T[], items: T[]): T | undefined => {
+    if (items.length < 2) return items[0];
+    const at = new Set(items);
+    return list.find((x) => at.has(x));
+  };
   // A conveyor that ends on the side of another merges there: split the other at
   // that point, so the merge is a junction (tracks take loads at their start).
-  for (let guard = 0; guard < 1000; guard++) {
-    let split = false;
-    for (const c of convs) {
-      const end = c.points[c.points.length - 1]!;
-      if (layout.stations.some((st) => dist(st.at, end) <= reach)) continue;
-      if (convs.some((d) => d !== c && dist(d.points[0]!, end) <= snap)) continue;
-      for (const d of convs) {
-        if (d === c) continue;
-        const at = splitPoint(d.points, end, snap);
-        if (!at) continue;
-        const tail: [number, number][] = [at.point, ...d.points.slice(at.index)];
-        d.points = [...d.points.slice(0, at.index), at.point];
-        convs.splice(convs.indexOf(d) + 1, 0, { ...d, id: `${d.id}b`, points: tail, fed: false });
-        split = true;
-        break;
-      }
-      if (split) break;
+  // One pass in order: a split only shortens lines, so it can't make an
+  // earlier conveyor's end split anything (the same result as starting over).
+  for (let i = 0; i < convs.length; i++) {
+    const c = convs[i]!;
+    const end = c.points[c.points.length - 1]!;
+    if (stationGrid.near(end, reach).some((k) => dist(layout.stations[k]!.at, end) <= reach)) continue;
+    if (startGrid.near(end, snap).some((d) => d !== c && dist(d.points[0]!, end) <= snap)) continue;
+    const hits = sideGrid.near(end, snap).filter((d) => d !== c);
+    const ordered = hits.length > 1 ? convs.filter((d) => hits.includes(d)) : hits;
+    for (const d of ordered) {
+      const at = splitPoint(d.points, end, snap);
+      if (!at) continue;
+      const tail: [number, number][] = [at.point, ...d.points.slice(at.index)];
+      d.points = [...d.points.slice(0, at.index), at.point];
+      const piece = { ...d, id: fresh(`${d.id}b`), points: tail, fed: false };
+      const pos = convs.indexOf(d) + 1;
+      convs.splice(pos, 0, piece);
+      addConv(piece);
+      if (pos <= i) i++;
+      break;
     }
-    if (!split) break;
   }
   const stations = layout.stations.map((s, i) => ({ ...s, id: s.id ?? `station${i + 1}`, out: null as string | null }));
   const nodes: NodeSpec[] = [];
@@ -111,17 +144,18 @@ export function layoutToScenario(input: Layout, opts: LayoutOptions = {}): Scena
     const end = c.points[c.points.length - 1]!;
     const exits: string[] = [];
     // Into a station?
-    const st = stations.find((s) => dist(s.at, end) <= reach);
+    const sk = firstIn(
+      stations.map((_, k) => k),
+      stationGrid.near(end, reach).filter((k) => dist(stations[k]!.at, end) <= reach),
+    );
+    const st = sk === undefined ? undefined : stations[sk];
     if (st) exits.push(st.id);
     else {
       // Onto the start of another conveyor (a continuation or, after splitting, a merge).
-      for (const d of convs) {
-        if (d === c) continue;
-        if (dist(d.points[0]!, end) <= snap) {
-          exits.push(d.id);
-          d.fed = true;
-          break;
-        }
+      const d = firstIn(convs, startGrid.near(end, snap).filter((d) => d !== c && dist(d.points[0]!, end) <= snap));
+      if (d) {
+        exits.push(d.id);
+        d.fed = true;
       }
     }
     // A closed conveyor (its end back at its own start) is a loop: it feeds itself, after any spur that starts there.
@@ -133,16 +167,18 @@ export function layoutToScenario(input: Layout, opts: LayoutOptions = {}): Scena
   }
   // Station outputs: a conveyor starting next to it that nothing else feeds.
   for (const s of stations) {
-    const c = convs.find((c) => !c.fed && dist(c.points[0]!, s.at) <= reach);
+    const c = firstIn(convs, startGrid.near(s.at, reach).filter((c) => !c.fed && dist(c.points[0]!, s.at) <= reach));
     if (c) {
       s.out = c.id;
       c.fed = true;
     }
   }
+  for (const s of stations) taken.add(s.id);
+  const sinkId = taken.has('sink') ? fresh('sink') : 'sink';
   for (const c of convs) {
     const exits = exitsOf.get(c.id)!;
     if (!exits.length) {
-      exits.push('sink');
+      exits.push(sinkId);
       needSink = true;
     }
     const [first, ...rest] = c.points;
@@ -153,14 +189,62 @@ export function layoutToScenario(input: Layout, opts: LayoutOptions = {}): Scena
       speed: c.speed ?? opts.speed ?? 0.6,
       exits,
     });
-    if (!c.fed) nodes.push({ type: 'source', id: `${c.id}-in`, output: c.id, interval: { exp: round(3600 / (opts.rate ?? 120)) } });
+    if (!c.fed) nodes.push({ type: 'source', id: fresh(`${c.id}-in`), output: c.id, interval: { exp: round(3600 / rate) } });
   }
   for (const s of stations) {
     if (!s.out) needSink = true;
-    nodes.push({ type: 'station', id: s.id, position: w(s.at), yaw: s.yaw ?? 0, processTime: s.processTime ?? opts.processTime ?? 30, output: s.out ?? 'sink' });
+    nodes.push({ type: 'station', id: s.id, position: w(s.at), yaw: s.yaw ?? 0, processTime: s.processTime ?? opts.processTime ?? 30, output: s.out ?? sinkId });
   }
-  if (needSink) nodes.push({ type: 'sink', id: 'sink' });
-  return { version: 1, name: opts.name ?? 'Imported layout', nodes, kpis: needSink ? [{ name: 'Throughput', rate: 'sink.consumed' }] : [] };
+  if (needSink) nodes.push({ type: 'sink', id: sinkId });
+  return { version: 1, name: opts.name ?? 'Imported layout', nodes, kpis: needSink ? [{ name: 'Throughput', rate: `${sinkId}.consumed` }] : [] };
+}
+
+/**
+ * A spatial hash of items at points (or along segments), to find what is
+ * near a point without looking at everything.
+ */
+class Grid<T> {
+  private readonly cells = new Map<string, T[]>();
+  /** Items whose segment covers too many cells to list: always candidates. */
+  private readonly wide: T[] = [];
+  constructor(private readonly size: number) {
+    if (!(size > 0)) this.size = 1;
+  }
+  private key(ix: number, iy: number): string {
+    return `${ix},${iy}`;
+  }
+  private put(ix: number, iy: number, item: T): void {
+    const k = this.key(ix, iy);
+    const list = this.cells.get(k);
+    if (list) {
+      if (list[list.length - 1] !== item) list.push(item);
+    } else this.cells.set(k, [item]);
+  }
+  add(p: [number, number], item: T): void {
+    this.put(Math.floor(p[0] / this.size), Math.floor(p[1] / this.size), item);
+  }
+  /** Add `item` to every cell the segment a–b, widened by `pad`, may touch. */
+  addSegment(a: [number, number], b: [number, number], pad: number, item: T): void {
+    const x0 = Math.floor((Math.min(a[0], b[0]) - pad) / this.size);
+    const x1 = Math.floor((Math.max(a[0], b[0]) + pad) / this.size);
+    const y0 = Math.floor((Math.min(a[1], b[1]) - pad) / this.size);
+    const y1 = Math.floor((Math.max(a[1], b[1]) + pad) / this.size);
+    if (!((x1 - x0 + 1) * (y1 - y0 + 1) <= 4096)) {
+      if (this.wide[this.wide.length - 1] !== item) this.wide.push(item);
+      return;
+    }
+    for (let ix = x0; ix <= x1; ix++) for (let iy = y0; iy <= y1; iy++) this.put(ix, iy, item);
+  }
+  /** Items in the cells within `r` of `p` (each once; a superset of those within r). */
+  near(p: [number, number], r: number): T[] {
+    const n = Math.max(1, Math.ceil(r / this.size));
+    const cx = Math.floor(p[0] / this.size);
+    const cy = Math.floor(p[1] / this.size);
+    const out = new Set<T>(this.wide);
+    for (let ix = cx - n; ix <= cx + n; ix++)
+      for (let iy = cy - n; iy <= cy + n; iy++) for (const x of this.cells.get(this.key(ix, iy)) ?? []) out.add(x);
+    return [...out];
+  }
 }
 
 /** Where `p` lies on the side of a polyline (not near either end), within `tol`: the projected point and the vertex index after it. */
@@ -191,7 +275,7 @@ export interface DxfOptions {
   /** Layer name patterns. Defaults: conveyors /conv|belt|roller/i, stations /stat|pick|pack|work/i. */
   conveyorLayer?: RegExp;
   stationLayer?: RegExp;
-  /** Drawing units to metres. Default: from $INSUNITS (mm, cm, m, in, ft), else 1. */
+  /** Drawing units to metres, from 0.000001 to 10 000. Default: from $INSUNITS (mm, cm, m, in, ft), else 1. */
   scale?: number;
   /**
    * Give conveyors and stations ids that survive edits to the drawing:
@@ -205,7 +289,11 @@ export interface DxfOptions {
    * (`conveyor1`, `station1`), which renumbers when the drawing changes.
    */
   stableIds?: boolean;
-  /** Told about entities that were skipped (empty polylines, lines of zero length). Default: none. */
+  /**
+   * Told about entities that were skipped (empty polylines, lines of zero
+   * length, coordinates that are not numbers), one message each, then a count
+   * of those with coordinates that are not numbers. Default: none.
+   */
   onWarning?: (message: string) => void;
 }
 
@@ -293,6 +381,9 @@ function mergeVertices(entities: DxfEntity[]): DxfEntity[] {
   return out;
 }
 
+/** The range of `DxfOptions.scale`, metres per drawing unit: micrometres to 10 km. */
+const DXF_SCALE = [0.000001, 10_000] as const;
+
 const UNITS: Record<number, number> = { 1: 0.0254, 2: 0.3048, 4: 0.001, 5: 0.01, 6: 1 };
 
 /**
@@ -301,6 +392,8 @@ const UNITS: Record<number, number> = { 1: 0.0254, 2: 0.3048, 4: 0.001, 5: 0.01,
  * blocks (INSERT), circles and closed polylines on station layers are stations.
  */
 export function dxfToLayout(text: string, opts: DxfOptions = {}): Layout {
+  if (opts.scale !== undefined && !(typeof opts.scale === 'number' && opts.scale >= DXF_SCALE[0] && opts.scale <= DXF_SCALE[1]))
+    throw new Error(`dxfToLayout: scale must be metres per drawing unit, from ${DXF_SCALE[0]} to ${DXF_SCALE[1].toLocaleString('en-US')} (e.g. 0.001 for mm), not ${String(opts.scale)}`);
   const { entities, insunits } = parseDxf(text);
   const k = opts.scale ?? (insunits !== null ? (UNITS[insunits] ?? 1) : 1);
   const convLayer = opts.conveyorLayer ?? /conv|belt|roller/i;
@@ -319,11 +412,22 @@ export function dxfToLayout(text: string, opts: DxfOptions = {}): Layout {
   };
   const warn = opts.onWarning ?? (() => {});
   const what = (e: DxfEntity) => `${e.type}${e.codes.find((c) => c[0] === 5) ? ` ${e.codes.find((c) => c[0] === 5)![1]}` : ''} on layer "${e.layer}"`;
-  const piece = (e: DxfEntity, points: [number, number][], reversible?: boolean) =>
-    points.length < 2 || points.every((p) => dist(p, points[0]!) < 1e-9) || points.some((p) => !Number.isFinite(p[0]) || !Number.isFinite(p[1]))
-      ? warn(`${what(e)}: ${points.length < 2 ? 'fewer than two points' : points.some((p) => !Number.isFinite(p[0]) || !Number.isFinite(p[1])) ? 'coordinates that are not numbers' : 'zero length'}, skipped`)
-      : pieces.push({ points, ...(reversible ? { reversible } : {}), ...(opts.stableIds ? { key: key(e, points) } : {}) });
+  // Entities skipped for coordinates that are not (finite) numbers, counted for one summary warning.
+  let notNumbers = 0;
+  const badXY = (pts: [number, number][]) => pts.some((p) => !Number.isFinite(p[0]) || !Number.isFinite(p[1]));
+  const piece = (e: DxfEntity, points: [number, number][], reversible?: boolean) => {
+    if (badXY(points)) {
+      notNumbers++;
+      return warn(`${what(e)}: coordinates that are not numbers, skipped`);
+    }
+    if (points.length < 2 || points.every((p) => dist(p, points[0]!) < 1e-9)) return warn(`${what(e)}: ${points.length < 2 ? 'fewer than two points' : 'zero length'}, skipped`);
+    pieces.push({ points, ...(reversible ? { reversible } : {}), ...(opts.stableIds ? { key: key(e, points) } : {}) });
+  };
   const station = (e: DxfEntity, s: Layout['stations'][number]) => {
+    if (badXY([s.at]) || (s.yaw !== undefined && !Number.isFinite(s.yaw))) {
+      notNumbers++;
+      return warn(`${what(e)}: coordinates that are not numbers, skipped`);
+    }
     stations.push(s);
     if (opts.stableIds) stationKeys.push(key(e, [s.at]));
   };
@@ -348,6 +452,7 @@ export function dxfToLayout(text: string, opts: DxfOptions = {}): Layout {
       }
     }
   }
+  if (notNumbers) warn(`${notNumbers} entit${notNumbers === 1 ? 'y' : 'ies'} skipped for coordinates that are not numbers (or too large once scaled)`);
   const lines = joinPieces(pieces, 0.05);
   if (!opts.stableIds) return { conveyors: lines.map((l) => ({ points: l.points })), stations };
   const taken = new Set<string>();
@@ -445,13 +550,36 @@ function joinPieces(pieces: Piece[], tol: number): { points: [number, number][];
   // Seed with directed pieces first, so their direction decides the arcs'.
   const left = pieces.map((p) => ({ points: [...p.points], reversible: !!p.reversible, key: p.key }));
   left.sort((a, b) => Number(a.reversible) - Number(b.reversible));
+  type P = (typeof left)[number];
   const out: { points: [number, number][]; key?: string }[] = [];
   const near = (a: [number, number], b: [number, number]) => dist(a, b) <= tol;
   const first = (p: { points: [number, number][] }) => p.points[0]!;
   const last = (p: { points: [number, number][] }) => p.points[p.points.length - 1]!;
-  while (left.length) {
-    const seed = left.shift()!;
+  // Spatial hashes of the pieces' ends, and which pieces are used: each look-up
+  // is then about constant time, so 20 000 lines join in well under a second.
+  const used = new Set<P>();
+  const starts = new Grid<P>(tol);
+  const ends = new Grid<P>(tol);
+  for (const p of left) {
+    starts.add(first(p), p);
+    ends.add(last(p), p);
+  }
+  const at = (g: Grid<P>, pt: [number, number], ok: (q: P) => boolean): P[] => {
+    const found = new Set<P>();
+    for (const q of g.near(pt, tol)) if (!used.has(q) && ok(q)) found.add(q);
+    return [...found];
+  };
+  const both = (a: P[], b: P[]) => [...new Set([...a, ...b])];
+  for (const seed of left) {
+    if (used.has(seed)) continue;
+    used.add(seed);
     let line = seed.points;
+    // Pieces added after the end and before the start (nearest first), put
+    // together once at the end, so a long chain is not copied at every step.
+    const after: [number, number][][] = [];
+    const before: [number, number][][] = [];
+    let end = line[line.length - 1]!;
+    let start = line[0]!;
     // The key of the line's first piece, in flow order.
     let key = seed.key;
     // While the line is a lone arc, its own direction is still open.
@@ -459,43 +587,53 @@ function joinPieces(pieces: Piece[], tol: number): { points: [number, number][];
     let grown = true;
     while (grown) {
       grown = false;
-      const end = line[line.length - 1]!;
-      const start = line[0]!;
       // Candidates that continue from the end (as drawn, or an arc reversed).
-      const fwd = left.filter((q) => near(first(q), end) || (q.reversible && near(last(q), end)));
+      const fwd = both(at(starts, end, (q) => near(first(q), end)), at(ends, end, (q) => q.reversible && near(last(q), end)));
       if (fwd.length === 1) {
         const q = fwd[0]!;
         const pts = near(first(q), end) ? q.points : [...q.points].reverse();
-        line = [...line, ...pts.slice(1)];
-        left.splice(left.indexOf(q), 1);
+        after.push(pts.slice(1));
+        end = pts[pts.length - 1]!;
+        used.add(q);
         free = false;
         grown = true;
         continue;
       }
       // Candidates that lead into the start.
-      const back = left.filter((q) => near(last(q), start) || (q.reversible && near(first(q), start)));
+      const back = both(at(ends, start, (q) => near(last(q), start)), at(starts, start, (q) => q.reversible && near(first(q), start)));
       if (back.length === 1) {
         const q = back[0]!;
         const pts = near(last(q), start) ? q.points : [...q.points].reverse();
-        line = [...pts, ...line.slice(1)];
+        before.push(pts);
+        start = pts[0]!;
         key = q.key;
-        left.splice(left.indexOf(q), 1);
+        used.add(q);
         free = false;
         grown = true;
         continue;
       }
       if (free) {
         // A lone arc whose drawn direction is wrong: a directed piece starts at its start, or ends at its end.
-        const fromStart = left.filter((q) => near(first(q), start));
-        const intoEnd = left.filter((q) => near(last(q), end));
+        const fromStart = at(starts, start, (q) => near(first(q), start));
+        const intoEnd = at(ends, end, (q) => near(last(q), end));
         if (fromStart.length === 1 || intoEnd.length === 1) {
+          // Only a lone arc is free, so nothing has been added yet.
           line = [...line].reverse();
+          start = line[0]!;
+          end = line[line.length - 1]!;
           free = false;
           grown = true;
         }
       }
     }
-    out.push({ points: line, key });
+    // Outermost first; a piece joined before another replaces that one's first point.
+    const points: [number, number][] = [];
+    const chain = [...before.reverse(), line];
+    chain.forEach((part, i) => {
+      for (let j = i ? 1 : 0; j < part.length; j++) points.push(part[j]!);
+    });
+    for (const part of after) for (const p of part) points.push(p);
+    out.push({ points, key });
   }
   return out;
 }

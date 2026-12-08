@@ -23,7 +23,8 @@ an error (and lists the problems) when the scenario it wrote does not validate.
 
 Layer patterns can be changed with `--conveyor-layer` and `--station-layer`
 (regular expressions, case-insensitive). Units come from the drawing's
-`$INSUNITS` (mm, cm, m, in, ft); `--scale` overrides it (metres per drawing unit).
+`$INSUNITS` (mm, cm, m, in, ft); `--scale` overrides it (metres per drawing unit,
+from 0.000001 to 10000).
 
 Every import lists the drawing's layers on stderr, with entity counts and the
 pattern each one matches; `--list-layers` prints just that table. When a layer
@@ -61,16 +62,19 @@ that cannot reach their destination.
 
 - A conveyor ending at another's start continues onto it.
 - A conveyor ending on the **side** of another merges there (the other is split
-  at that point, so the merge is a real junction).
+  at that point, so the merge is a real junction; each piece gets its own id,
+  `<id>b`, then `<id>b2`…).
 - A conveyor ending within 1.5 m of a station feeds it; a conveyor starting
   next to a station takes its output.
-- A conveyor nothing feeds gets a source (`--rate`, per hour, default 120);
+- A conveyor nothing feeds gets a source (`--rate`, per hour, default 120, at
+  most 1000000, `SCENARIO_LIMITS.maxRate`);
   ends that lead nowhere go to a sink, and a Throughput KPI is added.
 - A closed conveyor (a closed polyline, or pieces that join back to their
   start) is a loop: it feeds itself, after any conveyor that starts at the
   seam. With no way off it, the import warns.
 - Lines of zero length, polylines with no points and conveyors whose points
-  all coincide are skipped with a warning. If what is left is not a valid
+  all coincide are skipped with a warning; so are entities (stations too) whose
+  coordinates are not numbers, with a count at the end. If what is left is not a valid
   scenario (or nothing is left), `import` exits 1.
 
 Drawing y becomes world −z, so the plan view looks like the drawing.

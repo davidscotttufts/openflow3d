@@ -1,0 +1,51 @@
+// "Additions only" between two API surfaces (api/exports.json and
+// api/signatures.json, as scripts/api-surface.mjs writes them): what a caller
+// of the older one could depend on that the newer one no longer has. A new
+// export, member or overload is fine; a removed export, a changed kind or a
+// changed or removed signature line is listed.
+import { execFileSync } from 'node:child_process';
+
+/**
+ * Lines describing each removal or change, empty when `now` only adds to `was`.
+ * `was` and `now` are { exports, signatures } (signatures may be missing in `was`).
+ */
+export function apiRemovals(was, now) {
+  const out = [];
+  for (const [entry, names] of Object.entries(was.exports ?? {}))
+    for (const [name, kind] of Object.entries(names)) {
+      const is = now.exports?.[entry]?.[name];
+      if (is === undefined) out.push(`${entry}  ${name}: removed (was a ${kind})`);
+      else if (is !== kind) out.push(`${entry}  ${name}: was a ${kind}, now a ${is}`);
+    }
+  for (const [entry, names] of Object.entries(was.signatures ?? {}))
+    for (const [name, lines] of Object.entries(names)) {
+      const is = now.signatures?.[entry]?.[name];
+      if (!is) continue; // a removed export is listed above
+      const have = new Set(is);
+      for (const l of lines) if (!have.has(l)) out.push(`${entry}  ${name}: no longer has  ${l}`);
+    }
+  return out;
+}
+
+/** The newest release tag (vX.Y.Z or vX.Y.Z-pre.N) whose tree holds api/exports.json, or null. */
+export function lastReleaseWithApi(cwd) {
+  let tags;
+  try {
+    tags = execFileSync('git', ['tag', '--list', 'v*', '--sort=-v:refname'], { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).split('\n').filter(Boolean);
+  } catch {
+    return null;
+  }
+  for (const tag of tags) {
+    const exports = gitJson(cwd, tag, 'api/exports.json');
+    if (exports) return { tag, exports, signatures: gitJson(cwd, tag, 'api/signatures.json') ?? {} };
+  }
+  return null;
+}
+
+function gitJson(cwd, ref, file) {
+  try {
+    return JSON.parse(execFileSync('git', ['show', `${ref}:${file}`], { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 64 * 1024 * 1024 }));
+  } catch {
+    return null;
+  }
+}

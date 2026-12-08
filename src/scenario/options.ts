@@ -1,7 +1,7 @@
 // Checks of the run options shared by replicateScenario, pairedComparison,
 // compareScenarios and capacitySweep, so a bad seed list or duration is a clear
 // error up front, not a silent 0-second run or a false "significant".
-import { SCENARIO_LIMITS } from './validate.js';
+import { SCENARIO_LIMITS } from './limits.js';
 
 const L = SCENARIO_LIMITS;
 

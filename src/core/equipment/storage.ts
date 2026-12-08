@@ -584,9 +584,33 @@ export class StorageAisle implements FlowNode {
     if (count > free.length) this.sim.warn(`"${this.id}": fill(${count}) asks for more loads than the ${free.length} free slots (of ${this.slots.length}); it stores ${free.length}`);
     if (typeof make !== 'function') throw new TypeError(`"${this.id}": fill's make must be a function of the index`);
     const out: Load[] = [];
-    for (let i = 0; i < count && free.length; i++) {
-      const k = Math.floor(this.sim.rng.next() * free.length);
-      const slot = free.splice(k, 1)[0] as number;
+    // Draw the k-th of the remaining free slots, as `free.splice(k, 1)` would,
+    // but through a Fenwick tree of "still free" flags, so filling a large aisle
+    // (200 levels × 5000 bays) is O(n log n) and not O(n²). Same draws, same slots.
+    const n = free.length;
+    const tree = new Int32Array(n + 1);
+    for (let i = 1; i <= n; i++) {
+      tree[i]! += 1;
+      const j = i + (i & -i);
+      if (j <= n) tree[j]! += tree[i]!;
+    }
+    let top = 1;
+    while (top * 2 <= n) top *= 2;
+    let left = n;
+    for (let i = 0; i < count && left; i++) {
+      const k = Math.floor(this.sim.rng.next() * left);
+      // Smallest index whose prefix count is k + 1.
+      let pos = 0;
+      let rem = k + 1;
+      for (let step = top; step; step >>= 1) {
+        if (pos + step <= n && tree[pos + step]! < rem) {
+          pos += step;
+          rem -= tree[pos]!;
+        }
+      }
+      for (let j = pos + 1; j <= n; j += j & -j) tree[j]! -= 1;
+      left--;
+      const slot = free[pos] as number;
       const load = this.sim.createLoad(make(i), this.id);
       if (!this.fits(load)) {
         this.sim.removeLoad(load);
