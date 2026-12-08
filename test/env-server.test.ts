@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
+import { distFresh } from './helpers/dist.js';
 // Node modules through variables: the project has no Node type declarations.
 const mod = (m: string) => import(m) as Promise<any>;
 const { spawn } = await mod('node:child_process');
-const { existsSync } = await mod('node:fs');
 const { createInterface } = await mod('node:readline');
 const node = (globalThis as any).process.execPath as string;
 import { distributionCentreSpec } from '../examples/scenarios/distribution-centre.js';
 
-const built = existsSync(new URL('../dist/ai/index.js', import.meta.url));
+const built = distFresh(); // the built library, up to date (see helpers/dist.ts)
 
 function server() {
   const p = spawn(node, [new URL('../bin/openflow3d-env.mjs', import.meta.url).pathname], { stdio: ['pipe', 'pipe', 'inherit'] });

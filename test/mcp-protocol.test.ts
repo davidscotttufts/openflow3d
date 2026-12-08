@@ -1,15 +1,16 @@
 import { describe, expect, it } from 'vitest';
+import { distFresh } from './helpers/dist.js';
 // Node modules through variables: the project has no Node type declarations.
 const mod = (m: string) => import(m) as Promise<any>;
 const { spawn } = await mod('node:child_process');
-const { existsSync, mkdirSync, mkdtempSync, writeFileSync } = await mod('node:fs');
+const { mkdirSync, mkdtempSync, writeFileSync } = await mod('node:fs');
 const { tmpdir } = await mod('node:os');
 const { join } = await mod('node:path');
 const { createInterface } = await mod('node:readline');
 const node = (globalThis as any).process.execPath as string;
 const cwd = (globalThis as any).process.cwd() as string;
 
-const built = existsSync(new URL('../dist/core/index.js', import.meta.url));
+const built = distFresh(); // the built library, up to date (see helpers/dist.ts)
 
 /** The server over stdio; `raw` writes a line as is, `call` a request; `lines` holds every reply. */
 function server(dir = cwd) {
