@@ -27,6 +27,7 @@ They check the rest of their options the same way:
 - **Required parts are there.** A station's `position` and `processTime`, a source's and a buffer's `output`, a drop-off's `output`, a chute's `node`, a lift's `levels` and a crew's `home` throw when left out, at build time rather than at the first load.
 - **Distributions are valid.** A dock's `interval` and an order stream's `lines` go through `checkDist`; `sample()` itself throws on an invalid distribution (`{ exp: -1 }`, `{ lognormal: [0, 1] }`) instead of returning a negative number or NaN.
 - **Your functions' answers are checked.** A `processTime`, `pickTime`, crew `work` or source `interval` function that returns NaN or a negative number throws, naming the equipment and the load.
+- **Option names are spelt right (sources and sinks).** An option a `Source` or `Sink` doesn't know raises a warning, with a suggestion when one is close (`Source "s": unknown option "limt" is ignored (did you mean "limit"?)`).
 - **Sizes are positive.** A palletizer's `pallet` and a depalletizer's `case` sizes (`length`, `width`, `height`) throw when built if not finite and above 0.
 - **Ids are unique.** Every node, source and piece of equipment in one simulation needs its own id; a second one throws `Duplicate node id`.
 

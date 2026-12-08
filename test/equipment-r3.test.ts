@@ -547,3 +547,24 @@ describe('buffer', () => {
     expect(() => new Buffer(new Simulation(), { id: 'b', output: new Sink(new Simulation(), { id: 'k' }), capacity: 0 })).toThrow('"b": capacity must be a whole number, 1 or more (got 0)');
   });
 });
+
+describe('source and sink option keys', () => {
+  it('a misspelt option warns, with a suggestion (it was silently ignored)', () => {
+    const sim = new Simulation();
+    const w = warnings(sim);
+    const k = new Sink(sim, { id: 'k', postion: O } as never);
+    new Source(sim, { id: 's', output: k, interval: 5, load: () => ({}), limt: 3 } as never);
+    expect(w).toEqual([
+      'Sink "k": unknown option "postion" is ignored (did you mean "position"?)',
+      'Source "s": unknown option "load" is ignored',
+      'Source "s": unknown option "limt" is ignored (did you mean "limit"?)',
+    ]);
+  });
+  it('known options, and keys left undefined, raise nothing', () => {
+    const sim = new Simulation();
+    const w = warnings(sim);
+    const k = new Sink(sim, { id: 'k', position: O, onConsume: undefined });
+    new Source(sim, { id: 's', output: k, interval: 5, make: () => ({}), limit: 3, startAt: 0 });
+    expect(w).toEqual([]);
+  });
+});
