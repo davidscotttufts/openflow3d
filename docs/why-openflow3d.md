@@ -30,12 +30,14 @@ Material-flow simulation is dominated by mature commercial tools: Siemens Plant 
 - **AI copilots.** Simio shipped built-in MCP support in September 2026 ([Business Wire](https://www.financialcontent.com/article/bizwire-2026-9-23-aegis-software-introduces-ai-powered-interaction-for-process-simulation-and-planning-in-simio)). Siemens' Plant Simulation X Copilot writes SimTalk code ([Siemens](https://blogs.sw.siemens.com/tecnomatix/ai-for-discrete-event-simulation-how-plant-simulation-x-copilot-accelerates-simtalk-programming/)).
 - **Server-side web front ends.** AnyLogic 9 has a browser UI, but models run in AnyLogic Cloud ([release notes](https://anylogic.help/9/anylogic/introduction/release-notes.html)). Siemens showed "Optimize My Plant" web apps for non-specialists at Realize LIVE 2026 ([Siemens](https://blogs.sw.siemens.com/tecnomatix/?p=12574)).
 
-Every one of those web routes keeps the simulation on a server. Visual Components' Experience Web embeds simulations in web pages ([GetApp](https://www.getapp.com/simulation-software/a/visual-components)). Omniverse and Unreal reach a browser by **pixel streaming** from cloud GPUs ([Epic](https://dev.epicgames.com/documentation/en-us/unreal-engine/overview-of-pixel-streaming-in-unreal-engine)). That costs money for every viewer-minute, and one study measured **delays above 250 ms even on the same machine** ([arXiv 2504.18200](https://arxiv.org/pdf/2504.18200)).
+Every one of those web routes keeps the simulation on a server. Omniverse and Unreal reach a browser by **pixel streaming** from cloud GPUs ([Epic](https://dev.epicgames.com/documentation/en-us/unreal-engine/overview-of-pixel-streaming-in-unreal-engine)). That costs money for every viewer-minute, and one study measured **delays above 250 ms even on the same machine** ([arXiv 2504.18200](https://arxiv.org/pdf/2504.18200)).
 
 Cost and difficulty are the complaints that keep coming back:
 
 - **Price.** FlexSim is about $6,000 a year per standalone subscription through resellers, and G2 users rate its cost at the top of the scale ([G2](https://www.g2.com/products/flexsim/pricing)). A third party lists AnyLogic Professional at about $18,990 or more per seat ([CheckThat](https://checkthat.ai/brands/anylogic/pricing)).
 - **Learning curve.** Reviewers cite steep learning curves and slow large models ([G2 on FlexSim](https://g2.com/products/flexsim/reviews?page=2); [Capterra on AnyLogic](https://capterra.com/p/95940/AnyLogic/reviews/)). A March 2026 paper says the major tools "still require substantial domain expertise" ([MDPI](https://www.mdpi.com/2076-3417/16/7/3301)).
+
+Visual Components' Experience Web embeds simulations in web pages ([GetApp](https://www.getapp.com/simulation-software/a/visual-components)).
 
 **What openflow3d does differently:**
 - The simulation runs **in the client**, deterministic, from a static file host.
