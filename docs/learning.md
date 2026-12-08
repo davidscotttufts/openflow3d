@@ -63,7 +63,11 @@ A line the server can't use (not JSON, `null`, a number, a list, `params`
 that aren't an object) gets an error reply, `{"id": …, "error": {"message"}}`,
 and the server keeps serving the other environments. One server holds at most
 256 environments at a time (close the ones you are done with), and `evaluate`
-runs at most 30 days per run. In the PettingZoo environment every agent with
+runs at most 30 days per run. A request may run for 600 s of wall-clock time:
+one that runs longer is stopped, and so are the environments the server holds,
+which the error lists (create them again). These limits, and the size and
+nesting depth of a request, can be changed with `OPENFLOW3D_ENV_MAX_*`
+environment variables (see [SECURITY.md](../SECURITY.md)). In the PettingZoo environment every agent with
 a decision waiting must answer it: a missing action raises a `ValueError` that
 names the agent, rather than ending the episode.
 

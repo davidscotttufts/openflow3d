@@ -65,11 +65,27 @@ gym in `python/`. It trusts its client.
   path relative to the working directory. Any file the process can read is
   allowed (there is no sandbox), but its text is never quoted in an error.
 - **What it writes.** Nothing. It makes no network requests.
-- **Input checks.** `__proto__` keys are refused, as above.
-- **Limits.** There is no wall-clock or event budget per request; the
-  scenario limits (`SCENARIO_LIMITS`) still apply. Don't connect it to input
-  you don't trust. If you need the env server to take untrusted scenarios, run
-  it in a separate process with its own operating-system limits (for example
-  `ulimit` or a container).
+- **Input checks.** `__proto__` keys are refused, as above. A line that isn't
+  a JSON object, or whose `params` aren't an object, gets an error reply and the
+  server carries on.
+- **Resource limits.** Each can be changed with an environment variable; a bad
+  value stops the server at start with a message:
 
-The MCP server reads only the `OPENFLOW3D_MCP_MAX_*` variables above; the environment server reads none.
+  | Limit | Default | Variable |
+  |---|---|---|
+  | Environments open at once | 256 | `OPENFLOW3D_ENV_MAX_ENVS` |
+  | Wall-clock time per request | 600 s | `OPENFLOW3D_ENV_MAX_SECONDS` |
+  | Heap of the worker thread that holds the environments | 2048 MB | `OPENFLOW3D_ENV_MAX_MEMORY_MB` |
+  | Request size (one line) | 32 MB | `OPENFLOW3D_ENV_MAX_REQUEST_MB` |
+  | Request nesting depth | 64 | `OPENFLOW3D_ENV_MAX_DEPTH` |
+
+  The environments live on one worker thread. A request over the wall-clock
+  limit (a scenario that makes events without end, say), or one that runs out
+  of the worker's heap, stops that worker. The request gets an error that says
+  so and lists the environments that closed with it, and the next request
+  starts a fresh worker. Environment ids are never reused. The scenario limits
+  (`SCENARIO_LIMITS`, such as 30 days per run) apply as well. Files are still
+  not sandboxed, so don't connect the server to a client you don't trust.
+
+The MCP server reads only the `OPENFLOW3D_MCP_MAX_*` variables above, and the
+environment server only the `OPENFLOW3D_ENV_MAX_*` ones.
