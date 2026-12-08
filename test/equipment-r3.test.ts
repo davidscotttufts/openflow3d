@@ -613,7 +613,9 @@ describe('every piece of equipment warns about option keys it does not know', ()
 
   it('every documented option builds without a warning (the known-key lists match the option types)', async () => {
     // Each warnUnknownKeys list must name exactly the fields of its options interface, so a new option can't be forgotten.
-    const { readFileSync } = await import('node:fs');
+    // Imported by name at run time: the project's type check has no Node types (as in agent-harness.test.ts).
+    const fsName = 'node:fs';
+    const { readFileSync } = (await import(fsName)) as { readFileSync: (u: URL, e: 'utf8') => string };
     const src = (f: string) => readFileSync(new URL(`../src/core/equipment/${f}.ts`, import.meta.url), 'utf8');
     const fields = (f: string, iface: string) => {
       const body = new RegExp(`export interface ${iface}\\b[^{]*\\{\\n([\\s\\S]*?)\\n\\}`).exec(src(f))![1]!;
