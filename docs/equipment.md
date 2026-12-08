@@ -23,12 +23,14 @@ They check the rest of their options the same way:
 
 - **Counts are whole numbers.** Capacities, carriers, ports, crew sizes, cases per layer, `limit` and the like throw on 2.5 rather than rounding it.
 - **Choices are spelt right.** `policy`, `style`, `kind`, `traffic`, `operator`, `route` and `mode` throw on a value they don't know (`"x": policy must be one of "wait", "recirculate" (got "recirc")`).
+- **Every piece of equipment has an `id`.** A missing, empty or non-string `id` throws (`Sink: id must be a non-empty string (got nothing)`), for fleet pickups and drop-offs too, rather than leaving the equipment out of `sim.nodes` with no word.
 - **Required parts are there.** A station's `position` and `processTime`, a source's and a buffer's `output`, a drop-off's `output`, a chute's `node`, a lift's `levels` and a crew's `home` throw when left out, at build time rather than at the first load.
 - **Distributions are valid.** A dock's `interval` and an order stream's `lines` go through `checkDist`; `sample()` itself throws on an invalid distribution (`{ exp: -1 }`, `{ lognormal: [0, 1] }`) instead of returning a negative number or NaN.
 - **Your functions' answers are checked.** A `processTime`, `pickTime`, crew `work` or source `interval` function that returns NaN or a negative number throws, naming the equipment and the load.
+- **Sizes are positive.** A palletizer's `pallet` and a depalletizer's `case` sizes (`length`, `width`, `height`) throw when built if not finite and above 0.
 - **Ids are unique.** Every node, source and piece of equipment in one simulation needs its own id; a second one throws `Duplicate node id`.
 
-Things that are probably mistakes but needn't stop a run raise a **warning** instead: `sim.warn(message)` keeps each distinct message once in `sim.warnings` and announces it to `sim.on('warning', ...)` listeners (or `console.warn` when there are none). Warnings so far: a load whose `dest` names no node, an inbound dock with no output, a failure scheduled in the past, a storage `fill` asking for more than fits, and a fleet that locked up.
+Things that are probably mistakes but needn't stop a run raise a **warning** instead: `sim.warn(message)` keeps each distinct message once in `sim.warnings` and announces it to `sim.on('warning', ...)` listeners (or `console.warn` when there are none). Warnings so far: a load whose `dest` names no node, an inbound dock with no output, a failure scheduled in the past, a storage `fill` asking for more than fits, a load too big for a storage aisle's slots, a vertical lift with no outlet, and, for fleets: a lockup (and a corridor with no passing place), every waypoint taken by a vehicle, a pickup no vehicle can reach or deliver from, and a vehicle waiting for a failed one on its only way.
 
 Some equipment exposes **sub-nodes** that conveyors lead into:
 - sorter inducts;
@@ -61,6 +63,7 @@ Give their ids wherever a node id is expected.
 ```
 
 How it works:
+- The path must be a closed loop: one whose end is more than 5 cm from its start throws when the sorter is built. `maxLaps` is a whole number (or Infinity).
 - Carriers are evenly spaced round the loop.
 - A load waits at its induct until an empty carrier passes. By default it waits on the loop; give the induct `place: [dx, dz]` (an offset from the induct point, e.g. the end of the feed conveyor beside the loop) so loaded carriers don't pass through it.
 - At induction it is given the chute fewest hops from its destination.
@@ -89,7 +92,8 @@ Utilisation is the share of carriers that are loaded.
 - **Without data:** each pair gets one pick.
 - **In code:** the matching rules can be replaced with the `picks` and `orderDone` options.
 - **Robot arm:** `operator: "robot"` draws a robot arm, and the arm swings while picking.
-- **Holding a source:** with `holdSource: true`, a source that no order at the station needs stays put while an order that needs its SKU is on its way (any load whose `dest` is the station, or `<id>.order`, and whose `need` lists the SKU). It is held for at most `maxHold` seconds (default 120). In code, `holdSource` can also be a function.
+- **Holding a source:** with `holdSource: true`, a source that no order at the station needs stays put while an order that needs its SKU is on its way (any load whose `dest` is the station, or `<id>.order`, and whose `need` lists the SKU). It is held for at most `maxHold` seconds (default 120). In code, `holdSource` can also be a function. With several source ports, a held source doesn't hold up the others: the operator picks from any source an order at the station needs, oldest first.
+- **Checked quantities:** with the built-in `picks` or `orderDone`, an order whose `data.need` is not an object, or lists a quantity that is not a finite number (NaN, `"3"`), throws when it reaches the order port, naming the station, the load and the SKU.
 - **Failures:** the station's id is a failure target. While it is down, no new pick starts and the ports take nothing; a pick under way finishes. Picking resumes on repair.
 
 ## Station
@@ -147,8 +151,11 @@ Utilisation is the share of carriers that are loaded.
 - **Carrying:** `carry: { "ahead": 1.85, "height": 0.15 }` sets where a carried load sits relative to the vehicle. The default is 1.1 m ahead and 0.15 m up for a forklift, and on the deck (0.38 m up) otherwise. For a forklift, set `place` `carry.ahead` metres from the waypoint, so the load sits on the forks when it is picked up.
 - **Simplifications:** speed is constant, and turns take no time.
 - **Homes:** each vehicle starts on its own waypoint: the `homes` in order (a repeated home is used once), then the other waypoints in order.
-- **Unreachable pickups:** a pickup that no free vehicle can reach over the lanes is skipped, so it doesn't hold up the others; each load waiting there is counted once in `<id>.unreachable`.
+- **Unreachable pickups and drop-offs:** a pickup that no free vehicle can reach over the lanes, or from which no lane leads to any drop-off, is skipped, so it doesn't hold up the others: no vehicle is sent to collect a load it could never deliver. Each load waiting there is counted once in `<id>.unreachable`, with a warning. A load goes to the drop-off nearest its destination among those the vehicle can reach; a `dropoff` policy that names one it can't reach is counted and warned about, and the load goes to the nearest one it can.
+- **Layout checks:** two waypoints in the same place throw. As many vehicles as waypoints raises a warning when the fleet is built: no vehicle could ever move. A lockup on lanes that form a plain corridor (no waypoint with more than two neighbours, no loop) also warns that there is no passing place: vehicles meeting face to face there can never get by, whatever the traffic rule, so add a lay-by or a loop.
+- **Busy grids (`untangleAfter`):** with `"reserve"` traffic, vehicles meeting face to face wait `patience` seconds, then detour or step aside, and on a busy grid this keeps them waiting much of the time: on a 4 × 3 grid with two pickups and two drop-offs, 4 vehicles delivered less than 2. `untangleAfter: 8` (seconds, code only; off by default, so existing results don't change) plans with PIBT for 4 × `patience` seconds whenever one vehicle has stood behind others that long, counted in `<id>.untangles`; on that grid 4 vehicles then deliver about 1.5 times what 2 do.
 - **Failures:** `"<fleet>/vehicle/<i>"` stops one vehicle where it is. It keeps its waypoints and any load it carries; a pickup it was on its way to (or loading at) goes back to the pool, and another vehicle takes it.
+  - A vehicle whose route runs through a failed vehicle takes a way around it if there is one (`<id>.detours`; with `"reserve"` traffic). If there isn't, it waits for the repair: counted once per wait in `<id>.blockedByFailure`, with a warning naming both vehicles and the waypoint. A failed vehicle standing on the waypoint a vehicle is heading for is waited for like any busy waypoint, without a warning.
 - **Utilisation:** per vehicle under `"<fleet>/vehicle/<i>"`; the fleet's id gives the average.
 
 ## Palletizer and depalletizer
@@ -162,7 +169,7 @@ Utilisation is the share of carriers that are loaded.
 
 - **Palletizer:** builds a pallet from `perLayer × layers` cases, then sends it on as one load. The pallet's `data.cases` lists the case ids.
 - **Depalletizer:** sends a pallet's cases on one by one. Then the empty pallet leaves through `palletOutput`, or is removed. How many cases: the pallet's `data.cases` (a list, one entry per case, as the palletizer writes it, or a whole number), else `cases` (default 12). A pallet whose `data.cases` is an empty list sends no cases; any other kind of `data.cases` throws when the pallet arrives. Without an `output`, cases are removed as they come off.
-- **Counts:** `perLayer`, `layers` and `cases` are whole numbers, 1 or more.
+- **Counts:** `perLayer`, `layers` and `cases` are whole numbers, 1 or more. The `pallet` and `case` sizes are checked when built.
 - **Layers:** the palletizer lays each layer out to suit the case size. If `perLayer` cases don't fit on one layer, the stack gets more layers.
 - **Random destinations:** a `dest` given as a list draws one entry at random for each load.
 
@@ -194,6 +201,8 @@ Utilisation is the share of carriers that are loaded.
 
 - **Storing:** infeed → lift → the level's in-rack buffer → shuttle → slot. **Retrieving** (`aisle.retrieve(load)` or `retrieveWhere`): slot → shuttle → out-buffer → lift → outfeed → `output`.
 - **Sizes:** `levels`, `bays` (per side), `depth` (1 or 2 loads per bay per side), `bayPitch`, `slotDepth`, `firstLevel`, `levelHeight`, `transferHeight`, `frontLength` (lift to first bay).
+- **Loads that don't fit:** a load fits a slot if its length and width are within `bayPitch` × `slotDepth` (either way round) and its height within `levelHeight` (`aisle.fits(size)`). The aisle won't take one that doesn't: it waits where it is, counted once per size in `<id>.oversize`, with a warning. `fill` throws for one.
+- **Checked options:** `yaw` must be finite and `output` a node. In `shuttle` and `lift`, an option given as `undefined` keeps its default.
 - **Queues:** `bufferCapacity` in-rack buffer places per level and direction (default 2); `queueCapacity` infeed and outfeed places at the front (default 3).
 - **Initial stock:** `aisle.fill(count, make?)` stores `count` new loads in random free slots and returns them. `count` must be a whole number; asking for more than there are free slots fills them all and raises a warning.
 - **Double-deep:** a load goes to the deep position only past an empty front one. Retrieving a deep load first moves the front load to another slot on the level (`<id>.relocations`). If the level has no free slot to move it to, the deep load waits (counted once in `<id>.relocationBlocked`) and the shuttle serves other requests; it never passes through the front load.
@@ -253,6 +262,7 @@ feed.connect(lift.inlet(0));
 - **Inlets:** connect tracks to `lift.inlet(level)` (id `<id>.in<level>`); each holds `queueCapacity` loads.
 - **Serving:** the carriage fetches from the inlet whose front load has waited longest, takes up to `carriage.loads` (1–3) that leave at the same level, moves with trapezoid motion (`speed`, `accel`), and hands them to that level's outlet (`output(level)`, or `setOutput`).
 - **Where a load leaves:** `route(load, from, lift)` returns a level; by default, the outlet fewest hops from `load.dest`, else the first outlet other than the level it came in at. A `route` that names a level with no outlet throws, naming the lift, the load and the level, because the load could never leave and would block its inlet.
+- **No outlet:** a lift with no outlet at any level raises a warning when a load waits at an inlet, since nothing could ever leave; set one with `setOutput` and it carries on.
 - **Failures:** the lift's id is a failure target: inlets take nothing and the carriage stops after delivering what it carries.
 - Figures: counter `<id>.moved`, `lift.tripCount`, `lift.utilisation()`.
 

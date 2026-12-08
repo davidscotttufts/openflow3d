@@ -2,7 +2,7 @@ import type { BusySource, Failable, FlowNode, Load, LoadSize } from '../load.js'
 import { type Frame, type Pose, type Vec3, toWorld } from '../math.js';
 import { BusyTracker } from '../metrics.js';
 import type { Simulation } from '../simulation.js';
-import { assertFinite, assertInteger, assertNode, assertNonNegative, assertOneOf, assertPoint, checkTime } from './check.js';
+import { assertFinite, assertId, assertInteger, assertNode, assertNonNegative, assertOneOf, assertPoint, checkTime } from './check.js';
 
 export interface WorkstationOptions {
   id: string;
@@ -102,7 +102,7 @@ export class Workstation implements BusySource, Failable {
     readonly sim: Simulation,
     private readonly opts: WorkstationOptions,
   ) {
-    this.id = opts.id;
+    this.id = assertId('Workstation', opts);
     assertPoint(opts.id, 'position', opts.position, true);
     assertFinite(opts.id, 'yaw', opts.yaw);
     assertInteger(opts.id, 'orderPorts', opts.orderPorts);
@@ -163,6 +163,22 @@ export class Workstation implements BusySource, Failable {
     return (this.visits.get(order) ?? 0) === 0 ? 1 : 0;
   }
 
+  /**
+   * @internal Called by the order port when a load arrives.
+   * Throws if an order's `data.need` (used by the built-in `picks` or
+   * `orderDone`) holds a quantity that isn't a finite number: a NaN would
+   * otherwise complete the order without a pick.
+   */
+  checkNeed(order: Load): void {
+    if (this.opts.picks && this.opts.orderDone) return;
+    const n = order.data.need;
+    if (n === undefined || n === null) return;
+    if (typeof n !== 'object' || Array.isArray(n)) throw new Error(`"${this.id}": order load ${order.id} has data.need ${JSON.stringify(n)}; it must be an object of SKU → units`);
+    for (const [sku, q] of Object.entries(n)) {
+      if (!(typeof q === 'number' && Number.isFinite(q))) throw new Error(`"${this.id}": order load ${order.id} has data.need.${sku} = ${typeof q === 'string' ? JSON.stringify(q) : String(q)}; each quantity must be a finite number of units`);
+    }
+  }
+
   private isDone(order: Load): boolean {
     if (this.opts.orderDone) return this.opts.orderDone(order, this.sim);
     const need = needOf(order);
@@ -175,48 +191,52 @@ export class Workstation implements BusySource, Failable {
   kick(): void {
     this.release();
     if (this.working || this.down) return;
-    const source = this.sourcePort.loads[0];
-    if (!source) {
+    if (!this.sourcePort.loads.length) {
       // Orders that are already complete (nothing to pick) leave at once.
       for (const o of [...this.orderPort.loads]) if (this.isDone(o)) this.send(o, 'order');
       return;
     }
-    for (const order of this.orderPort.loads) {
-      const n = this.picksFor(source, order);
-      if (n <= 0) continue;
-      const pt = this.opts.pickTime ?? 4;
-      const each = typeof pt === 'number' ? pt : checkTime(this.id, 'pickTime', pt(source, order, this.sim), ` (returned for source load ${source.id}, order load ${order.id})`);
-      checkTime(this.id, 'picks', n, ` (for source load ${source.id}, order load ${order.id})`);
-      this.working = true;
-      this.heldSince = null;
-      this.busy.set(this.sim.time, true);
-      this.sim.schedule(n * each, () => this.picked(source, order, n));
+    // Sources in arrival order. One held for an inbound order doesn't stop picks from the others.
+    for (const source of [...this.sourcePort.loads]) {
+      for (const order of this.orderPort.loads) {
+        const n = this.picksFor(source, order);
+        if (n <= 0) continue;
+        const pt = this.opts.pickTime ?? 4;
+        const each = typeof pt === 'number' ? pt : checkTime(this.id, 'pickTime', pt(source, order, this.sim), ` (returned for source load ${source.id}, order load ${order.id})`);
+        checkTime(this.id, 'picks', n, ` (for source load ${source.id}, order load ${order.id})`);
+        this.working = true;
+        this.heldSince.delete(source);
+        this.busy.set(this.sim.time, true);
+        this.sim.schedule(n * each, () => this.picked(source, order, n));
+        return;
+      }
+      // Nothing at the station needs this source: hold it if an order for it is coming.
+      if (this.shouldHold(source)) {
+        if (!this.heldSince.has(source)) this.heldSince.set(source, this.sim.time);
+        continue;
+      }
+      this.heldSince.delete(source);
+      this.send(source, 'source');
+      this.kick();
       return;
     }
-    // Nothing at the station needs this source: hold it if an order for it is coming.
-    if (this.shouldHold(source)) {
-      if (this.heldSince === null) this.heldSince = this.sim.time;
-      return;
-    }
-    this.heldSince = null;
-    this.send(source, 'source');
-    this.kick();
   }
 
-  /** When the current source started waiting for an inbound order, or null. */
-  private heldSince: number | null = null;
+  /** Sources waiting for an inbound order, with when each started waiting. */
+  private readonly heldSince = new Map<Load, number>();
   private lastHoldCheck = -Infinity;
 
   /** True while a source is held for an inbound order. */
   get holding(): boolean {
-    return this.heldSince !== null;
+    return this.heldSince.size > 0;
   }
 
   private shouldHold(source: Load): boolean {
     const rule = this.opts.holdSource;
     if (!rule) return false;
     const sim = this.sim;
-    if (this.heldSince !== null && sim.time - this.heldSince >= (this.opts.maxHold ?? 120)) return false;
+    const since = this.heldSince.get(source);
+    if (since !== undefined && sim.time - since >= (this.opts.maxHold ?? 120)) return false;
     if (typeof rule === 'function') return rule(source, sim);
     const sku = source.data.sku;
     if (typeof sku !== 'string') return false;
@@ -275,7 +295,7 @@ export class Workstation implements BusySource, Failable {
   step(): void {
     if (this.leaving.length) this.kick();
     // A held source: look again every second (the order may have arrived, or the hold run out).
-    else if (this.heldSince !== null && this.sim.time - this.lastHoldCheck >= 1) {
+    else if (this.heldSince.size && this.sim.time - this.lastHoldCheck >= 1) {
       this.lastHoldCheck = this.sim.time;
       this.kick();
     }
@@ -328,6 +348,7 @@ export class WorkstationPort implements FlowNode {
   }
 
   accept(load: Load): void {
+    if (this.role === 'order') this.station.checkNeed(load);
     load.holder = this;
     load.log(this.station.sim.time, this.id, 'enter');
     this.loads.push(load);

@@ -3,7 +3,7 @@ import type { BusySource, FlowNode, Load, LoadInit, LoadSize } from '../load.js'
 import { type Frame, type Pose, type Vec3, toWorld } from '../math.js';
 import { BusyTracker } from '../metrics.js';
 import type { Simulation } from '../simulation.js';
-import { assertFinite, assertNode, assertNonNegative, assertPoint, assertPositive } from './check.js';
+import { assertFinite, assertId, assertNode, assertNonNegative, assertPoint, assertPositive } from './check.js';
 import type { Rng } from '../rng.js';
 
 export interface TruckDockOptions {
@@ -112,7 +112,7 @@ export class TruckDock implements FlowNode, BusySource {
     readonly sim: Simulation,
     private readonly opts: TruckDockOptions,
   ) {
-    this.id = opts.id;
+    this.id = assertId('TruckDock', opts);
     const id = opts.id;
     if (opts.mode !== 'inbound' && opts.mode !== 'outbound') throw new Error(`"${id}": mode must be "inbound" or "outbound" (got ${String(opts.mode)})`);
     assertPoint(id, 'position', opts.position, true);

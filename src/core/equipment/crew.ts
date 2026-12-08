@@ -4,7 +4,7 @@ import type { BusySource, FlowNode, Load, LoadSize } from '../load.js';
 import type { Pose, Vec3 } from '../math.js';
 import { BusyTracker } from '../metrics.js';
 import type { Simulation } from '../simulation.js';
-import { assertInteger, assertNonNegative, assertOneOf, assertPoint, assertPositive, checkTime } from './check.js';
+import { assertId, assertInteger, assertNonNegative, assertOneOf, assertPoint, assertPositive, checkTime } from './check.js';
 
 export interface CrewOptions {
   id: string;
@@ -146,7 +146,7 @@ export class Crew implements FlowNode, BusySource {
     readonly sim: Simulation,
     opts: CrewOptions,
   ) {
-    this.id = opts.id;
+    this.id = assertId('Crew', opts);
     assertPoint(opts.id, 'home', opts.home, true);
     assertInteger(opts.id, 'size', opts.size);
     assertOneOf(opts.id, 'route', opts.route, ['manhattan', 'straight'] as const);
@@ -155,6 +155,7 @@ export class Crew implements FlowNode, BusySource {
       opts.shifts.forEach((sh, k) => {
         if (!(Array.isArray(sh) && sh.length === 2 && sh.every((v) => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 86400)))
           throw new Error(`"${opts.id}": shifts[${k}] must be [start, end] in seconds of the day, each from 0 to 86400 (got ${JSON.stringify(sh)})`);
+        if (sh[0] === sh[1]) throw new Error(`"${opts.id}": shifts[${k}] starts and ends at the same time of day (${sh[0]} s), so it has no length; for round-the-clock work leave out shifts or use [0, 86400]`);
       });
     }
     if (opts.skills !== undefined && !(Array.isArray(opts.skills) && opts.skills.every((l) => Array.isArray(l) && l.every((x) => typeof x === 'string')))) throw new Error(`"${opts.id}": skills must be a list, per person, of lists of skill names`);
