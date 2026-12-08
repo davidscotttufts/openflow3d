@@ -72,7 +72,15 @@ function spreadOf(history: readonly Evaluation[], vars: readonly DecisionVariabl
  * matches its own random draws shows up.
  */
 export function calibrate(scenario: unknown, vars: readonly DecisionVariable[], targets: readonly CalibrationTarget[], opts: CalibrateOptions = {}): Calibration {
-  if (!targets.length) throw new Error('calibrate: no targets');
+  if (!Array.isArray(targets) || !targets.length) throw new Error('calibrate: no targets (give a list of { kpi, observed, weight? })');
+  // Bad targets are refused here, naming the target, not deep inside the search.
+  targets.forEach((t, i) => {
+    if (!t || typeof t !== 'object') throw new Error(`calibrate: targets[${i}] must be an object { kpi, observed, weight? }`);
+    if (typeof t.kpi !== 'string' || !t.kpi) throw new Error(`calibrate: targets[${i}].kpi must be a KPI name`);
+    if (typeof t.observed !== 'number' || !Number.isFinite(t.observed)) throw new Error(`calibrate: targets[${i}] ("${t.kpi}"): observed must be a finite number, got ${String(t.observed)}`);
+    if (t.weight !== undefined && !(typeof t.weight === 'number' && Number.isFinite(t.weight) && t.weight > 0))
+      throw new Error(`calibrate: targets[${i}] ("${t.kpi}"): weight must be a number greater than 0, got ${String(t.weight)}`);
+  });
   const r = optimize(scenario, vars, {
     seeds: opts.seeds ?? [1, 2, 3],
     duration: opts.duration,

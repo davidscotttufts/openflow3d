@@ -286,6 +286,63 @@ describe.skipIf(!built)('agent harness: helper scripts run', () => {
     expect(r.out).toContain('"nope"');
   }, 60_000);
 
+  it('normalize.mjs measures a quantized (KHR_mesh_quantization) GLB as assets inspect does, and keeps it on the floor', () => {
+    const forklift = at('examples/assets/forklift.glb');
+    const check = run([skill('port-3d-models', 'normalize.mjs'), forklift, '--check', '--json']);
+    expect(check.code, check.out).toBe(0);
+    const c = JSON.parse(check.out);
+    // assets inspect: 3.03 × 2.15 × 1.13 m (the raw quantized integers read as 99396 × 70539 × 36902).
+    expect(c.sizeBefore.map((v: number) => +v.toFixed(2))).toEqual([3.03, 2.15, 1.13]);
+    expect(c.advice.join(' ')).not.toMatch(/largest side/);
+    const out = join(tmp, 'forklift-n.glb');
+    const r = run([skill('port-3d-models', 'normalize.mjs'), forklift, '-o', out, '--json']);
+    expect(r.code, r.out).toBe(0);
+    const res = JSON.parse(r.out);
+    expect(res.sizeAfter.map((v: number) => +v.toFixed(2))).toEqual([3.03, 2.15, 1.13]);
+    expect(res.boundsAfter.min[1]).toBeCloseTo(0, 6);
+    // The library agrees about the written file: base on the floor, centred.
+    const ins = run([at('bin/openflow3d.mjs'), 'assets', 'inspect', out]);
+    expect(ins.out).toMatch(/Bounds: 3\.03 × 2\.15 × 1\.13 .*from \(-1\.52, 0, -0\.56\) to \(1\.52, 2\.15, 0\.56\)/);
+    // check-models measures it the same way (no "centimetres or millimetres?" warning).
+    writeFileSync(join(tmp, 'q.glb'), readFileSync(forklift));
+    writeFileSync(join(tmp, 'q-models.json'), JSON.stringify({ forklift: 'q.glb' }));
+    const cm = run([skill('port-3d-models', 'check-models.mjs'), join(tmp, 'q-models.json'), '--json']);
+    expect(cm.out).not.toMatch(/centimetres or millimetres/);
+  }, 60_000);
+
+  it('decision-budget.mjs refuses bad numbers and a missing file with exit 1, naming the flag', () => {
+    const dc = at('examples/scenarios/distribution-centre.json');
+    const bad = (extra: string[], pattern: RegExp) => {
+      const r = run([skill('ai-experiments', 'decision-budget.mjs'), dc, '--drive', 'forklifts', '--horizon', '600', ...extra]);
+      expect(r.code, r.out).toBe(1);
+      expect(r.out).toMatch(pattern);
+    };
+    bad(['--cap', '-3'], /--cap must be a number of calls per simulated hour greater than 0, not "-3"/);
+    bad(['--cap', '10', '--usd-per-call', 'xyz'], /--usd-per-call must be a cost in US\$ per call, 0 or more, not "xyz"/);
+    bad(['--seed', '1.5'], /--seed must be a whole number/);
+    const big = run([skill('ai-experiments', 'decision-budget.mjs'), dc, '--drive', 'forklifts', '--horizon', '1e12']);
+    expect(big.code).toBe(1);
+    expect(big.out).toMatch(/--horizon must be a number of seconds greater than 0 and at most 2592000/);
+    const gone = run([skill('ai-experiments', 'decision-budget.mjs'), join(tmp, 'nope.json'), '--drive', 'forklifts']);
+    expect(gone.code).toBe(1);
+    expect(gone.out).toMatch(/nope\.json: no such file/);
+    expect(gone.out).not.toMatch(/at .*\.mjs:\d+/); // no stack trace
+  }, 60_000);
+
+  it('dxf-layers.mjs: a missing file and a file that is not a DXF are clean errors with exit 1', () => {
+    let r = run([skill('import-layout', 'dxf-layers.mjs'), join(tmp, 'missing.dxf')]);
+    expect(r.code).toBe(1);
+    expect(r.out).toMatch(/missing\.dxf: no such file/);
+    expect(r.out).not.toMatch(/ENOENT|at .*\.mjs:\d+/);
+    writeFileSync(join(tmp, 'passwd.dxf'), 'root:x:0:0:root:/root:/bin/sh\n');
+    r = run([skill('import-layout', 'dxf-layers.mjs'), join(tmp, 'passwd.dxf')]);
+    expect(r.code).toBe(1);
+    expect(r.out).toMatch(/is not an ASCII DXF file/);
+    r = run([skill('import-layout', 'dxf-layers.mjs'), at('test/fixtures/dxf/r12-polyline.dxf'), '--conveyor-layer', '(']);
+    expect(r.code).toBe(1);
+    expect(r.out).toMatch(/bad layer pattern/);
+  }, 60_000);
+
   it('the helper scripts also work when the skill folder is copied out of the repo (loader falls back to node_modules)', () => {
     const proj = mkdtempSync(join(tmpdir(), 'of3d-proj-'));
     mkdirSync(join(proj, 'node_modules'));

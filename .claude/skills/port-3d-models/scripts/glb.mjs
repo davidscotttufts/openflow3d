@@ -85,11 +85,24 @@ export function apply(m, [x, y, z]) {
 const nodeMatrix = (n) => (n.matrix ? n.matrix : compose(n.translation, n.rotation, n.scale));
 
 /**
- * World-space bounds of the default scene, from each primitive's POSITION min/max
- * (the 8 corners, transformed). Skinned meshes are measured in their bind pose.
- * `root` is an extra matrix applied above the scene (for previewing a fix).
+ * Each mesh's bounds in model units, from openflow3d's `inspectGltf` (which
+ * de-quantizes KHR_mesh_quantization positions: normalized integers stand for
+ * −1…1 or 0…1, and gltfpack puts the real scale in the node transforms).
+ * `assets` is the imported openflow3d/assets module; `bytes` the whole file.
  */
-export function worldBounds(json, root = IDENTITY) {
+export function meshBoundsOf(assets, bytes) {
+  return assets.inspectGltf(bytes).meshes.map((m) => m.bounds ?? null);
+}
+
+/**
+ * World-space bounds of the default scene, from each mesh's bounds (the 8
+ * corners, transformed). Skinned meshes are measured in their bind pose.
+ * `root` is an extra matrix applied above the scene (for previewing a fix).
+ * `meshBounds` (from `meshBoundsOf`) gives each mesh's de-quantized bounds;
+ * without it the raw POSITION min/max are used, and a file with quantized
+ * positions is an error rather than a wrong size.
+ */
+export function worldBounds(json, root = IDENTITY, meshBounds = null) {
   const min = [Infinity, Infinity, Infinity];
   const max = [-Infinity, -Infinity, -Infinity];
   const scene = json.scenes?.[json.scene ?? 0];
@@ -102,9 +115,14 @@ export function worldBounds(json, root = IDENTITY) {
     if (!node) return;
     const m = multiply(parent, nodeMatrix(node));
     if (node.mesh !== undefined) {
-      for (const p of json.meshes?.[node.mesh]?.primitives ?? []) {
-        const acc = json.accessors?.[p.attributes?.POSITION];
-        if (!acc?.min || !acc?.max) continue;
+      const boxes = meshBounds
+        ? [meshBounds[node.mesh]].filter(Boolean)
+        : (json.meshes?.[node.mesh]?.primitives ?? []).map((p) => {
+            const a = json.accessors?.[p.attributes?.POSITION];
+            if (a?.normalized) throw new Error('quantized positions (KHR_mesh_quantization): measure with meshBoundsOf(assets, bytes)');
+            return a?.min && a?.max ? a : null;
+          }).filter(Boolean);
+      for (const acc of boxes) {
         for (let c = 0; c < 8; c++) {
           const v = apply(m, [c & 1 ? acc.max[0] : acc.min[0], c & 2 ? acc.max[1] : acc.min[1], c & 4 ? acc.max[2] : acc.min[2]]);
           for (let k = 0; k < 3; k++) {

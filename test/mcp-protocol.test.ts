@@ -219,7 +219,7 @@ describe('MCP server: tasks', () => {
       ]);
       const ms = performance.now() - t0;
       expect(v.structuredContent.valid).toBe(true);
-      expect(p.structuredContent.length).toBeGreaterThan(0);
+      expect(p.structuredContent.policies.length).toBeGreaterThan(0);
       expect(d.structuredContent.changes).toBe(1);
       expect(sh.structuredContent.scene).toBeDefined();
       expect(sc.structuredContent).toBeDefined();

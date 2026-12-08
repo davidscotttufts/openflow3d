@@ -46,6 +46,24 @@ const deliver = (opts: ConnectOptions, topic: string, payload: unknown) => {
 const decoder = new TextDecoder();
 const encoder = new TextEncoder();
 
+/** Check the options every connection takes. */
+function checkOptions(what: string, url: unknown, opts: ConnectOptions): void {
+  if (typeof url !== 'string' || !url) throw new Error(`${what}: url must be a non-empty string`);
+  if (!opts || typeof opts !== 'object') throw new Error(`${what}: options must be an object with onMessage`);
+  if (typeof opts.onMessage !== 'function') throw new Error(`${what}: onMessage must be a function (topic, payload) => void`);
+  if (opts.onStatus !== undefined && typeof opts.onStatus !== 'function') throw new Error(`${what}: onStatus must be a function`);
+  if (opts.reconnect !== undefined && !(typeof opts.reconnect === 'number' && Number.isFinite(opts.reconnect) && opts.reconnect >= 0))
+    throw new Error(`${what}: reconnect must be 0 (never) or a number of seconds, got ${String(opts.reconnect)}`);
+  if (opts.WebSocket !== undefined && typeof opts.WebSocket !== 'function') throw new Error(`${what}: WebSocket must be a WebSocket constructor`);
+}
+
+/** MQTT keep-alive: whole seconds 0..65535 (0 turns it off: no PINGREQ is sent). */
+function checkKeepAlive(keepAlive: unknown): number {
+  if (typeof keepAlive !== 'number' || !Number.isInteger(keepAlive) || keepAlive < 0 || keepAlive > 65535)
+    throw new Error(`MQTT: keepAlive must be whole seconds from 0 (off) to 65535, got ${String(keepAlive)}`);
+  return keepAlive;
+}
+
 function ctor(opts: ConnectOptions): SocketCtor {
   const W = opts.WebSocket ?? (globalThis as unknown as { WebSocket?: SocketCtor }).WebSocket;
   if (!W) throw new Error('No WebSocket available: pass one as `WebSocket`');
@@ -90,6 +108,7 @@ function keep(url: string, protocols: string | undefined, opts: ConnectOptions, 
 
 /** Receive JSON messages from a WebSocket (one message per frame). */
 export function connectWebSocket(url: string, opts: ConnectOptions): LiveConnection {
+  checkOptions('connectWebSocket', url, opts);
   return keep(url, undefined, opts, (ws) => {
     ws.onopen = () => opts.onStatus?.('open');
     ws.onmessage = (ev) => {
@@ -105,7 +124,7 @@ export interface MqttOptions extends ConnectOptions {
   clientId?: string;
   username?: string;
   password?: string;
-  /** Keep-alive in seconds. Default 30. */
+  /** Keep-alive in whole seconds, 0 to 65535; 0 turns it off (no PINGREQ is sent, as MQTT 3.1.1 defines). Default 30. */
   keepAlive?: number;
 }
 
@@ -116,7 +135,12 @@ export interface MqttOptions extends ConnectOptions {
  * can be. Read-only: it never publishes.
  */
 export function connectMqtt(url: string, opts: MqttOptions): LiveConnection {
-  const keepAlive = opts.keepAlive ?? 30;
+  checkOptions('connectMqtt', url, opts);
+  const keepAlive = checkKeepAlive(opts.keepAlive ?? 30);
+  if (!Array.isArray(opts.topics) || !opts.topics.length || !opts.topics.every((t) => typeof t === 'string' && t.length > 0))
+    throw new Error('connectMqtt: topics must be a non-empty list of topic strings, e.g. [vda5050Topic()]');
+  for (const k of ['clientId', 'username', 'password'] as const)
+    if (opts[k] !== undefined && typeof opts[k] !== 'string') throw new Error(`connectMqtt: ${k} must be a string`);
   if (opts.password !== undefined && opts.username === undefined) throw new Error('MQTT: a password needs a username (MQTT 3.1.1)');
   return keep(url, 'mqtt', opts, (ws, stop) => {
     let buf = new Uint8Array(0);
@@ -158,7 +182,7 @@ export function connectMqtt(url: string, opts: MqttOptions): LiveConnection {
             return;
           }
           ws.send(mqttSubscribe(1, opts.topics));
-          ping = setInterval(() => ws.send(new Uint8Array([0xc0, 0])), (keepAlive * 1000) / 2);
+          if (keepAlive > 0) ping = setInterval(() => ws.send(new Uint8Array([0xc0, 0])), (keepAlive * 1000) / 2);
           opts.onStatus?.('open');
         } else if (type === 3) {
           // PUBLISH
@@ -198,6 +222,7 @@ function packet(header: number, body: number[]): Uint8Array {
 /** An MQTT 3.1.1 CONNECT packet (clean session). */
 export function mqttConnect(clientId: string, keepAlive: number, username?: string, password?: string): Uint8Array {
   if (password !== undefined && username === undefined) throw new Error('MQTT: a password needs a username (MQTT 3.1.1)');
+  checkKeepAlive(keepAlive);
   let flags = 0x02;
   if (username !== undefined) flags |= 0x80;
   if (password !== undefined) flags |= 0x40;

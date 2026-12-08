@@ -31,11 +31,32 @@ try {
   console.error(e.message);
   process.exit(1);
 }
-const spec = JSON.parse(readFileSync(file, 'utf8'));
-const horizon = Number(flag('--horizon') ?? spec.duration ?? 3600);
-const seed = flag('--seed') !== undefined ? Number(flag('--seed')) : spec.seed;
-const cap = flag('--cap') !== undefined ? Number(flag('--cap')) : undefined;
-const usd = flag('--usd-per-call') !== undefined ? Number(flag('--usd-per-call')) : undefined;
+const die = (msg) => {
+  console.error(msg);
+  process.exit(1);
+};
+for (const n of VALUED) if (args.includes(n) && (flag(n) === undefined || flag(n).startsWith('--'))) die(`${n} needs a value`);
+let spec;
+try {
+  spec = JSON.parse(readFileSync(file, 'utf8'));
+} catch (e) {
+  die(`${file}: ${e.code === 'ENOENT' ? 'no such file' : e instanceof SyntaxError ? `not valid JSON (${e.message})` : e.message}`);
+}
+if (!spec || typeof spec !== 'object' || Array.isArray(spec)) die(`${file}: not a scenario object`);
+/** A number flag: finite, within [min, max] (and whole when `int`), or exit 1 naming the flag. */
+const numberFlag = (name, { min, max = Infinity, int = false, above = false, what }) => {
+  const raw = flag(name);
+  if (raw === undefined) return undefined;
+  const v = /^\s*$/.test(raw) ? NaN : Number(raw);
+  if (!Number.isFinite(v) || (above ? v <= min : v < min) || v > max || (int && !Number.isInteger(v))) die(`${name} must be ${what}, not "${raw}"`);
+  return v;
+};
+// 30 days: SCENARIO_LIMITS.maxDuration, the longest run the library allows.
+const MAX_HORIZON = 2_592_000;
+const horizon = numberFlag('--horizon', { min: 0, above: true, max: MAX_HORIZON, what: `a number of seconds greater than 0 and at most ${MAX_HORIZON} (30 days)` }) ?? spec.duration ?? 3600;
+const seed = numberFlag('--seed', { min: 0, max: 4294967295, int: true, what: 'a whole number from 0 to 4294967295' }) ?? spec.seed;
+const cap = numberFlag('--cap', { min: 0, above: true, what: 'a number of calls per simulated hour greater than 0' });
+const usd = numberFlag('--usd-per-call', { min: 0, what: 'a cost in US$ per call, 0 or more' });
 
 let env;
 let s;

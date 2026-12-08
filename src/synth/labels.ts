@@ -108,6 +108,15 @@ export interface CocoDataset {
 
 /** Assemble frames into a COCO dataset; categories are numbered in name order. */
 export function cocoDataset(frames: readonly LabelledFrame[], description = 'openflow3d synthetic data'): CocoDataset {
+  if (!Array.isArray(frames as unknown)) throw new Error('cocoDataset: frames must be a list of { file, width, height, objects }');
+  frames.forEach((f, i) => {
+    if (!f || typeof f !== 'object') throw new Error(`cocoDataset: frames[${i}] must be an object { file, width, height, objects }`);
+    if (typeof f.file !== 'string') throw new Error(`cocoDataset: frames[${i}].file must be a file name`);
+    if (!Array.isArray(f.objects as unknown)) throw new Error(`cocoDataset: frames[${i}].objects must be a list (renderIdPass(...).labels)`);
+    (f.objects as unknown[]).forEach((o, j) => {
+      if (!o || typeof o !== 'object' || typeof (o as { category?: unknown }).category !== 'string') throw new Error(`cocoDataset: frames[${i}].objects[${j}] must be a labelled object with a category`);
+    });
+  });
   const names = [...new Set(frames.flatMap((f) => f.objects.map((o) => o.category)))].sort();
   const cat = new Map(names.map((n, i) => [n, i + 1]));
   let ann = 1;

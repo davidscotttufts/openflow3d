@@ -19,7 +19,12 @@ export interface LogOptions {
   start?: string | Date;
 }
 
-const startMs = (o: LogOptions) => (o.start === undefined ? Date.UTC(2026, 0, 1) : new Date(o.start).getTime());
+const startMs = (o: LogOptions) => {
+  if (o.start === undefined) return Date.UTC(2026, 0, 1);
+  const ms = new Date(o.start).getTime();
+  if (!Number.isFinite(ms)) throw new Error(`event log: start ${JSON.stringify(String(o.start))} is not a date (give an ISO date such as "2026-01-01T06:00:00Z" or a Date)`);
+  return ms;
+};
 const iso = (base: number, t: number) => new Date(base + Math.round(t * 1000)).toISOString();
 
 /** The recorded history of a run (create the Simulation with `recordHistory: true`). */
@@ -189,12 +194,26 @@ export function readEventLog(text: string): LogEvent[] {
   const trimmed = text.trimStart();
   let out: LogEvent[];
   if (trimmed.startsWith('{')) {
-    const o = JSON.parse(trimmed) as Partial<OcelLog>;
-    const objects = Array.isArray(o.objects) ? o.objects : [];
-    const events = Array.isArray(o.events) ? o.events : [];
+    let o: Partial<OcelLog>;
+    try {
+      o = JSON.parse(trimmed) as Partial<OcelLog>;
+    } catch (e) {
+      throw new Error(`readEventLog: the text starts with "{" but is not valid JSON (${e instanceof Error ? e.message : String(e)})`);
+    }
+    // Only OCEL 2.0 JSON is read (it has some of objectTypes, eventTypes, objects
+    // and events, each a list): any other JSON is an error, not an empty log.
+    const OCEL = ['objectTypes', 'eventTypes', 'objects', 'events'] as const;
+    const isOcel = !!o && typeof o === 'object' && !Array.isArray(o) && OCEL.some((k) => k in o) && OCEL.every((k) => o[k] === undefined || Array.isArray(o[k]));
+    if (!isOcel)
+      throw new Error(
+        `readEventLog: this JSON is not an OCEL 2.0 log: expected lists "objectTypes", "eventTypes", "objects" and "events" (found ${o && typeof o === 'object' && !Array.isArray(o) ? Object.keys(o).slice(0, 8).map((k) => `"${k}": ${Array.isArray((o as Record<string, unknown>)[k]) ? 'list' : typeof (o as Record<string, unknown>)[k]}`).join(', ') || 'no keys' : Array.isArray(o) ? 'a list' : typeof o}). Give OCEL 2.0 JSON or CSV.`,
+      );
+    const objects = (o.objects ?? []).filter((x): x is OcelLog['objects'][number] => !!x && typeof x === 'object');
+    const events = o.events ?? [];
     const types = new Map(objects.map((x) => [x.id, x.type]));
     const names = new Map(objects.filter((x) => x.type === 'equipment').map((x) => [x.id, String(x.attributes?.find((a) => a.name === 'name')?.value ?? x.id)]));
     const raw = events.map((e, i) => {
+      if (!e || typeof e !== 'object') throw new Error(`readEventLog: events[${i}] is not an event object`);
       const rel = Array.isArray(e.relationships) ? e.relationships : [];
       const load = rel.find((r) => types.get(r.objectId) !== 'equipment') ?? rel[0];
       const at = rel.find((r) => types.get(r.objectId) === 'equipment');

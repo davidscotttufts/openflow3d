@@ -66,7 +66,7 @@ export interface LiveFleetOptions {
  *
  * Counters: `<id>.reports`, `<id>.errors` (reports with a fault),
  * `<id>.outOfOrder` (dropped: sequence number not above the last),
- * `<id>.invalid` (dropped: position or yaw not finite) and `<id>.dropped`
+ * `<id>.invalid` (dropped: not an object, no id, or position or yaw not finite) and `<id>.dropped`
  * (dropped: a new vehicle over `max`).
  */
 export class LiveFleet implements FlowNode {
@@ -82,12 +82,22 @@ export class LiveFleet implements FlowNode {
     readonly sim: Simulation,
     opts: LiveFleetOptions,
   ) {
+    if (!opts || typeof opts !== 'object') throw new Error('LiveFleet: options must be an object { id, kind, max, staleAfter, dropAfter, smoothing }');
+    if (typeof opts.id !== 'string' || !opts.id) throw new Error(`LiveFleet: id must be a non-empty string, got ${JSON.stringify(opts.id)}`);
+    const where = `LiveFleet "${opts.id}"`;
+    if (opts.kind !== undefined && !['amr', 'agv', 'forklift'].includes(opts.kind)) throw new Error(`${where}: kind must be "amr", "agv" or "forklift", got ${JSON.stringify(opts.kind)}`);
+    const num = (name: 'max' | 'staleAfter' | 'dropAfter' | 'smoothing', dflt: number, int = false): number => {
+      const v = opts[name] ?? dflt;
+      if (typeof v !== 'number' || !Number.isFinite(v) || v <= 0 || (int && !Number.isInteger(v)))
+        throw new Error(`${where}: ${name} must be ${int ? 'a whole number' : 'a number'} greater than 0, got ${String(opts[name])}`);
+      return v;
+    };
     this.id = opts.id;
     this.kind = opts.kind ?? 'amr';
-    this.max = opts.max ?? 64;
-    this.staleAfter = opts.staleAfter ?? 10;
-    this.dropAfter = opts.dropAfter ?? 120;
-    this.smoothing = opts.smoothing ?? 6;
+    this.max = num('max', 64, true);
+    this.staleAfter = num('staleAfter', 10);
+    this.dropAfter = num('dropAfter', 120);
+    this.smoothing = num('smoothing', 6);
     sim.add(this);
   }
 
@@ -99,6 +109,11 @@ export class LiveFleet implements FlowNode {
   /** Apply a report. A vehicle seen for the first time appears at its reported position. */
   report(r: VehicleReport): void {
     const now = this.sim.time;
+    // Bad input (not an object, no id) is dropped and counted, never thrown.
+    if (!r || typeof r !== 'object' || (typeof r.id !== 'string' && typeof r.id !== 'number') || r.id === '') {
+      this.sim.metrics.inc(`${this.id}.invalid`);
+      return;
+    }
     const target = { x: r.x, y: r.y ?? 0, z: r.z, yaw: r.yaw };
     if (![target.x, target.y, target.z, target.yaw].every(Number.isFinite)) {
       this.sim.metrics.inc(`${this.id}.invalid`);

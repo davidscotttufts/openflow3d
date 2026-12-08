@@ -94,7 +94,7 @@ describe('MCP server', () => {
       const b = await tool('agent_step', { path: dc, drive: ['forklifts'], actions: [0, 0], horizon: 1800 });
       expect(a.structuredContent.decision.owner).toBe('forklifts');
       expect(b.structuredContent).toEqual(a.structuredContent);
-      expect((await tool('list_policies', { kind: 'fleet' })).structuredContent.map((p: { name: string }) => p.name)).toContain('fleet.nearestIdle');
+      expect((await tool('list_policies', { kind: 'fleet' })).structuredContent.policies.map((p: { name: string }) => p.name)).toContain('fleet.nearestIdle');
     } finally {
       s.close();
     }
@@ -123,7 +123,7 @@ describe('MCP server', () => {
       expect(created.status).toBe('working');
       // Another call is answered while the task runs.
       const quick = (await s.call('tools/call', { name: 'list_policies', arguments: { kind: 'sorter' }, ...meta })).result;
-      expect(quick.structuredContent.length).toBeGreaterThan(0);
+      expect(quick.structuredContent.policies.length).toBeGreaterThan(0);
       let got;
       do {
         await new Promise((r) => setTimeout(r, 200));

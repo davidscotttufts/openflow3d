@@ -24,7 +24,7 @@ const conn = connectMqtt('wss://broker.example.com/mqtt', {
   after `dropAfter` (120). Bad input is dropped and counted, never thrown:
   `<id>.outOfOrder` (a report's `seq`, the VDA 5050 `headerId`, is not above
   the vehicle's last one; a fall of more than 1000 counts as a restart),
-  `<id>.invalid` (position or yaw not finite) and `<id>.dropped` (a new vehicle
+  `<id>.invalid` (not an object, no `id`, or position or yaw not finite) and `<id>.dropped` (a new vehicle
   over `max`, default 64).
 - **vda5050Report** reads a VDA 5050 v2 `state` message: `agvPosition`
   (map y becomes world −z; theta counter-clockwise), `driving`, `loads`,
@@ -34,7 +34,9 @@ const conn = connectMqtt('wss://broker.example.com/mqtt', {
   is ignored too. Order, last node,
   mode and charging go in `info` for an inspector.
 - **connectMqtt** is a small read-only MQTT 3.1.1 client over WebSocket (QoS 0
-  subscriptions, keep-alive, reconnects), with no dependencies. Brokers need
+  subscriptions, keep-alive, reconnects), with no dependencies. `keepAlive` is
+  whole seconds from 0 to 65535 (default 30); 0 turns keep-alive off, so no
+  PINGREQ is sent, as MQTT 3.1.1 defines. Brokers need
   WebSocket listeners for browsers (Mosquitto `listener 9001` +
   `protocol websockets`; EMQX and HiveMQ have them by default). Put credentials
   in `username`/`password` only for a broker meant to be reached from the browser
@@ -44,6 +46,13 @@ const conn = connectMqtt('wss://broker.example.com/mqtt', {
   An error thrown by your `onMessage` is caught and reported through
   `onStatus` as `'error'`, and later messages are still delivered (WebSocket
   and MQTT).
+- Options are checked when you create things, and a bad one throws at once
+  naming it: a `LiveFleet` needs an `id`, and `max` (a whole number),
+  `staleAfter`, `dropAfter` and `smoothing` must be greater than 0;
+  connections need a `url`, an `onMessage` function, `reconnect` 0 or more,
+  and for MQTT a non-empty `topics` list. In `vda5050Report`, `errors` or
+  `loads` that are not lists and a battery charge that is not a number are
+  ignored rather than thrown on.
 - **connectWebSocket** takes one JSON message per frame from any server: send
   `VehicleReport`s (`{ id, x, z, yaw, driving, loaded, error, battery }`)
   straight to `LiveFleet.report`.

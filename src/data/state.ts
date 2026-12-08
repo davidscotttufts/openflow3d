@@ -48,7 +48,15 @@ const init = (l: ObservedLoad) => {
  * (their scenario `fill` is ignored) and hold exactly the observed loads.
  */
 export function startFromState(scenario: unknown, state: ObservedState, opts: { seed?: number } = {}): { sim: Simulation; built: BuiltScenario } {
-  if (!state || typeof state !== 'object') throw new Error('startFromState: state must be an object { storage, tracks, vehicles, down }');
+  if (!state || typeof state !== 'object' || Array.isArray(state)) throw new Error('startFromState: state must be an object { storage, tracks, vehicles, down }');
+  // An unknown key (a typo such as "storge") would otherwise be ignored and the run start empty.
+  const KEYS = ['storage', 'tracks', 'vehicles', 'down'];
+  for (const k of Object.keys(state)) if (!KEYS.includes(k)) throw new Error(`startFromState: unknown key "${k}" in state (expected ${KEYS.join(', ')})`);
+  for (const k of ['storage', 'tracks', 'vehicles'] as const) {
+    const v = state[k];
+    if (v !== undefined && (!v || typeof v !== 'object' || Array.isArray(v))) throw new Error(`startFromState: state.${k} must be an object keyed by ${k === 'vehicles' ? 'fleet' : k === 'storage' ? 'aisle' : 'track'} id`);
+  }
+  if (state.down !== undefined && !Array.isArray(state.down)) throw new Error('startFromState: state.down must be a list of failure targets');
   // One load can't be in two places: observed ids must be unique.
   const seen = new Map<string, string>();
   const ids = (where: string, loads: unknown) => {
