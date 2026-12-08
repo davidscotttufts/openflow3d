@@ -95,6 +95,9 @@ export class Path {
 }
 
 /** Fluent builder: chain straights, arcs and climbs, then `build()`. */
+/** Largest turn one `arc` may make, in degrees (ten full turns; the scenario validator uses the same limit). */
+const MAX_ARC_DEGREES = 3600;
+
 export class PathBuilder {
   private readonly pts: Vec3[];
   private heading: number;
@@ -146,6 +149,8 @@ export class PathBuilder {
     if (!(Number.isFinite(radius) && radius > 0)) throw new Error(`arc: radius must be a positive finite number, got ${radius}`);
     finite('arc: angle', angleDeg);
     finite('arc: rise', rise);
+    if (Math.abs(angleDeg) > MAX_ARC_DEGREES)
+      throw new RangeError(`arc: angle must be at most ${MAX_ARC_DEGREES}° (${MAX_ARC_DEGREES / 360} full turns) either way, got ${angleDeg}; split a longer spiral into several arcs`);
     const theta = angleDeg * DEG;
     const sign = Math.sign(theta) || 1;
     const h = this.heading;
