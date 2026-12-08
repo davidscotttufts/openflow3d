@@ -19,7 +19,7 @@ const isObj = (v: unknown): v is Obj => !!v && typeof v === 'object' && !Array.i
 const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 const isPoint = (v: unknown) => Array.isArray(v) && v.length === 3 && v.every(isNum);
 
-const NODE_TYPES = ['track', 'station', 'aisle', 'source', 'sink', 'sorter', 'workstation', 'fleet', 'palletizer', 'depalletizer', 'dock'];
+const NODE_TYPES = ['track', 'station', 'crew', 'aisle', 'source', 'sink', 'sorter', 'workstation', 'fleet', 'palletizer', 'depalletizer', 'dock'];
 
 const KNOWN: Record<string, string[]> = {
   scenario: ['version', 'name', 'description', 'seed', 'dt', 'duration', 'warmup', 'nodes', 'demand', 'failures', 'kpis', '$schema'],
@@ -30,7 +30,8 @@ const KNOWN: Record<string, string[]> = {
   palletizer: ['type', 'id', 'position', 'yaw', 'perLayer', 'layers', 'cycleTime', 'output', 'pallet'],
   depalletizer: ['type', 'id', 'position', 'yaw', 'cycleTime', 'cases', 'case', 'output', 'palletOutput'],
   dock: ['type', 'id', 'position', 'yaw', 'mode', 'interval', 'firstAt', 'capacity', 'handlingTime', 'load', 'output', 'maxDwell', 'maneuverTime'],
-  station: ['type', 'id', 'position', 'yaw', 'capacity', 'processTime', 'output'],
+  station: ['type', 'id', 'position', 'yaw', 'capacity', 'processTime', 'output', 'slotPitch', 'columns', 'operator', 'operatorAt', 'crew', 'crewPriority'],
+  crew: ['type', 'id', 'home', 'size', 'speed', 'route', 'returnHome'],
   aisle: ['type', 'id', 'position', 'yaw', 'levels', 'bays', 'depth', 'lifts', 'liftLoads', 'bayPitch', 'levelHeight', 'firstLevel', 'transferHeight', 'shuttle', 'lift', 'output', 'fill'],
   source: ['type', 'id', 'output', 'interval', 'rate', 'limit', 'load'],
   sink: ['type', 'id', 'position'],
@@ -211,6 +212,15 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
         if (n.processTime === undefined) err(`${p}.processTime`, 'is required (seconds per load)');
         else dist(n.processTime, `${p}.processTime`);
         if (n.output !== undefined) ref(n.output, `${p}.output`, flowTargets);
+        if (n.crew !== undefined) ref(n.crew, `${p}.crew`, ['crew']);
+        if (n.operator !== undefined && n.operator !== 'human' && n.operator !== 'none') err(`${p}.operator`, 'must be "human" or "none"');
+        break;
+      case 'crew':
+        unknownKeys(n, 'crew', p);
+        if (!isPoint(n.home)) err(`${p}.home`, 'must be [x, y, z]');
+        positive(n, 'size', p, { int: true, min: 1 });
+        positive(n, 'speed', p);
+        if (n.route !== undefined && n.route !== 'manhattan' && n.route !== 'straight') err(`${p}.route`, 'must be "manhattan" or "straight"');
         break;
       case 'aisle': {
         unknownKeys(n, 'aisle', p);
@@ -433,7 +443,7 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
         else if (typeof k[kinds[0]!] !== 'string') err(`${p}.${kinds[0]}`, 'must be a string');
         else if (kinds[0] === 'utilisation') {
           const [id] = String(k.utilisation).split('/');
-          ref(id, `${p}.utilisation`, ['station', 'aisle', 'workstation', 'sorter', 'fleet', 'palletizer', 'depalletizer', 'dock']);
+          ref(id, `${p}.utilisation`, ['station', 'aisle', 'workstation', 'sorter', 'fleet', 'palletizer', 'depalletizer', 'dock', 'crew']);
         }
       });
   }

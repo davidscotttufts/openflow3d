@@ -96,6 +96,23 @@ export const scenarioJsonSchema = {
               columns: { type: 'integer', minimum: 1, description: 'Load positions across the station; the rest go in rows. Default 1.' },
               operator: { enum: ['human', 'none'], description: '"none" for a machine. Default "human".' },
               operatorAt: { type: 'array', items: { type: 'number' }, minItems: 2, maxItems: 2 },
+              crew: { type: 'string', description: 'Id of a crew whose people walk here to do the work.' },
+              crewPriority: { type: 'number', description: 'Priority of this station for the crew (higher first). Default 0.' },
+            },
+          },
+          {
+            type: 'object',
+            required: ['type', 'id', 'home'],
+            additionalProperties: false,
+            description: 'A pool of people who walk to the stations that name it as their crew.',
+            properties: {
+              type: { const: 'crew' },
+              id: { type: 'string' },
+              home: point,
+              size: { type: 'integer', minimum: 1 },
+              speed: { type: 'number', exclusiveMinimum: 0, description: 'Walking speed in m/s. Default 1.2.' },
+              route: { enum: ['manhattan', 'straight'] },
+              returnHome: { type: 'boolean' },
             },
           },
           {

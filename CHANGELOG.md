@@ -4,6 +4,8 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
 
 ## Unreleased
 
+- **Walking operators:** `Crew` is a pool of people who walk (along aisles by default) to where work is and do it; the nearest free person goes, and waiting work is taken by priority, then age. A `Station` with `crew` waits for a person before processing (`<id>.operatorWait`) and is drawn without its own operator; the crew's people are drawn walking. Walking time and distance are reported (`<crew>.walkTime`, `.walkDistance`, `walkShare()`), and each person is a busy source (`<crew>/person/<i>`). Scenarios: a `crew` node and the station `crew` field.
+- **Fix:** the scenario validator rejected the station fields `slotPitch`, `columns`, `operator` and `operatorAt` that the schema allows.
 - **Phones and tablets:** FlowView `quality` ('auto' | 'high' | 'low'); 'auto' drops antialiasing, shadows and high-DPI pixels on small touch screens and low-memory devices. `KpiPanel` becomes a bottom sheet below 640 px (`sheet`), showing the first figure until opened.
 - **Getting started:** a StackBlitz starter (`examples/starter`), a 5-minute tutorial and a guide for SimPy users in the docs.
 - **Bottleneck callouts:** FlowView's `bottlenecks` option (and `setBottlenecks`) labels the busiest parts and fullest conveyors in 3D while they are above a threshold (moving average; default 85%, at most 3), e.g. "lift 1 · 92% busy". `view.bottlenecks` lists them; `HeatLayer.anchor(id)` gives their positions. Scene pages: `openflow3d build --bottlenecks`. New string `bottleneck` for translations.

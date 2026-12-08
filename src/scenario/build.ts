@@ -4,6 +4,7 @@ import { sample } from '../core/dist.js';
 import { Sink } from '../core/equipment/sink.js';
 import { Source } from '../core/equipment/source.js';
 import { Station } from '../core/equipment/station.js';
+import { Crew } from '../core/equipment/crew.js';
 import { StorageAisle } from '../core/equipment/storage.js';
 import { LoopSorter } from '../core/equipment/sorter.js';
 import { Workstation } from '../core/equipment/workstation.js';
@@ -62,9 +63,20 @@ export function buildScenario(sim: Simulation, input: unknown): BuiltScenario {
   const node = (id: string) => nodes.get(id) as FlowNode;
   const pos = (n: { position: [number, number, number]; yaw?: number }) => ({ position: vec3(...n.position), yaw: (n.yaw ?? 0) * DEG });
 
+  // Crews first, so stations can name them wherever they are listed.
+  const crews = new Map<string, Crew>();
+  for (const n of spec.nodes) {
+    if (n.type !== 'crew') continue;
+    const c = new Crew(sim, { id: n.id, home: vec3(...n.home), size: n.size, speed: n.speed, route: n.route, returnHome: n.returnHome });
+    crews.set(n.id, c);
+    nodes.set(n.id, c);
+  }
+
   // Pass 1: create every node.
   for (const n of spec.nodes) {
     switch (n.type) {
+      case 'crew':
+        break;
       case 'track': {
         const t = sim.track({ id: n.id, path: buildPath(n.path), speed: n.speed, spacing: n.spacing, width: n.width, policy: n.policy, style: n.style, supports: n.supports });
         nodes.set(n.id, t);
@@ -83,6 +95,8 @@ export function buildScenario(sim: Simulation, input: unknown): BuiltScenario {
           columns: n.columns,
           operator: n.operator,
           operatorAt: n.operatorAt,
+          crew: n.crew ? crews.get(n.crew) : undefined,
+          crewPriority: n.crewPriority,
         });
         nodes.set(n.id, st);
         out.stations.push(st);

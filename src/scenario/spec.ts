@@ -58,6 +58,26 @@ export interface StationSpec {
   operator?: 'human' | 'none';
   /** Where the operator stands, [x, z] in the station's frame. */
   operatorAt?: [number, number];
+  /** Id of a crew whose people walk here to do the work (instead of a dedicated operator). */
+  crew?: string;
+  /** Priority of this station's work for the crew (higher first). Default 0. */
+  crewPriority?: number;
+}
+
+/** A pool of people who walk to stations that name it as their `crew`. */
+export interface CrewSpec {
+  type: 'crew';
+  id: string;
+  /** Where the crew waits. */
+  home: Point;
+  /** People. Default 1. */
+  size?: number;
+  /** Walking speed, m/s. Default 1.2. */
+  speed?: number;
+  /** "manhattan" (along aisles, default) or "straight". */
+  route?: 'manhattan' | 'straight';
+  /** Go home when idle. Default false. */
+  returnHome?: boolean;
 }
 
 export interface HandlerSpec {
@@ -204,6 +224,7 @@ export interface DockSpec {
 export type NodeSpec =
   | TrackSpec
   | StationSpec
+  | CrewSpec
   | AisleSpec
   | SourceSpec
   | SinkSpec

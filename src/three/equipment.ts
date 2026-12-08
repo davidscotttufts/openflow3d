@@ -306,7 +306,7 @@ export const stationRenderer: EquipmentRenderer = (node, ctx) => {
         }
       }
     g.add(instanced(marks, ctx.material(0xf2c230, { roughness: 0.9 })));
-    if (s.operator === 'human') g.add(operatorFigure(ctx, s.operatorAt[0], s.operatorAt[1]));
+    if (s.operator === 'human' && !s.crew) g.add(operatorFigure(ctx, s.operatorAt[0], s.operatorAt[1]));
     return { object: g };
   }
   const table = instanced([boxMatrix(-half, 0, -span / 2, half, Math.max(0.05, h), span / 2)], ctx.material(t.station));
@@ -326,6 +326,7 @@ export const stationRenderer: EquipmentRenderer = (node, ctx) => {
     );
     return { object: shadow(g) };
   }
+  if (s.crew) return { object: shadow(g) }; // the crew's people are drawn by the crew
   const [ox, oz] = s.operatorAt;
   // The operator: a model, or a simple figure.
   const op = ctx.models?.get('operator');

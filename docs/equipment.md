@@ -187,3 +187,24 @@ simulationWorld(sim); // belts, tables, operators, pallet-cell posts and vehicle
 simulationWorld(sim, { vehicles: { forklifts: { length: 3.4, width: 1.2 } } }); // lane strips at a fleet's vehicle size
 loadOverlaps(sim); // pairs of loads that overlap right now: [] in a sound layout
 ```
+
+## Crew (walking operators)
+
+A `Crew` is a pool of people who walk to where work is and do it. Give stations
+a `crew` instead of a dedicated operator, and fewer people than stations show
+the real cost of shared staffing: operator waits at stations, and walking time.
+
+```ts
+const crew = new Crew(sim, { id: 'crew', home: vec3(10, 0, 6), size: 2, speed: 1.2 });
+new Station(sim, { id: 'pack1', position: vec3(0, 0.8, 0), processTime: 30, crew, output });
+crew.request({ at: vec3(4, 0, 9), work: 120, priority: 1 }); // any other manual task
+```
+
+- The nearest free person takes new work; a person who becomes free takes the
+  highest-priority, then oldest, waiting task.
+- Walking is along aisles (`route: 'manhattan'`, x then z) or `'straight'`.
+- Figures: `crew.utilisation()` (walking + working), `crew.walkShare()`,
+  stats `<id>.walkTime`, `<id>.walkDistance`, `<id>.taskWait`, and
+  `<station>.operatorWait`. Each person is `<id>/person/<i>` in
+  `utilisationReport` and in utilisation KPIs.
+- The `operator` model slot replaces the built-in figure.

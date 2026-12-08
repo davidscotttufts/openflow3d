@@ -150,7 +150,7 @@ Status: v0.8.0 has all of these except walking operators. See [docs/equipment.md
 - [x] Workstations with paired ports (source load and order load), picking by each order's `need`
 - [x] Generic hooks for new equipment: `outlets()` for routing, `busyTimes()` for heat and KPIs, `checkPart`/`setPartDown` for part failures
 - [x] Example: a distribution centre from inbound truck to outbound truck
-- [ ] Human operator agents with walking and task times
+- [x] Human operator agents with walking and task times (`Crew`)
 
 ## v0.9: Performance and scale
 

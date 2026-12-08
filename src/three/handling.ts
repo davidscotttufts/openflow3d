@@ -3,6 +3,7 @@ import { RAMP_FOOT, TruckDock } from '../core/equipment/dock.js';
 
 /** Height of a trailer floor, in metres (as the dock places loads). */
 const DECK = 1.2;
+import { Crew } from '../core/equipment/crew.js';
 import { Fleet } from '../core/equipment/fleet.js';
 import { Depalletizer, Palletizer } from '../core/equipment/palletizer.js';
 import { LoopSorter } from '../core/equipment/sorter.js';
@@ -323,4 +324,30 @@ export const dockRenderer: EquipmentRenderer = (node, ctx) => {
   return { object: shadow(g), update };
 };
 
-export const handlingRenderers: EquipmentRenderer[] = [sorterRenderer, workstationRenderer, fleetRenderer, palletizerRenderer, dockRenderer];
+/** A crew: one person per member, moved every frame (the `operator` model slot if there is one). */
+export const crewRenderer: EquipmentRenderer = (node, ctx) => {
+  if (!(node instanceof Crew)) return null;
+  const g = new Group();
+  g.name = `crew:${node.id}`;
+  const model = ctx.models?.get('operator');
+  const figures = node.members.map(() => {
+    const o = model ? model.instantiate() : operatorFigure(ctx, 0, 0);
+    o.traverse((c) => {
+      c.castShadow = true;
+    });
+    g.add(o);
+    return o;
+  });
+  const update = (n: FlowNode) => {
+    (n as Crew).members.forEach((m, i) => {
+      const o = figures[i]!;
+      o.position.set(m.pos.x, m.pos.y, m.pos.z);
+      // Face along the walk (the figure's front is +x).
+      o.rotation.y = -m.yaw;
+    });
+  };
+  update(node);
+  return { object: g, update };
+};
+
+export const handlingRenderers: EquipmentRenderer[] = [sorterRenderer, workstationRenderer, fleetRenderer, palletizerRenderer, dockRenderer, crewRenderer];

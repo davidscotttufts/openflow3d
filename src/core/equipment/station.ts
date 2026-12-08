@@ -2,6 +2,7 @@ import type { FlowNode, Load, LoadSize } from '../load.js';
 import { type Frame, type Pose, type Vec3, toWorld } from '../math.js';
 import { BusyTracker } from '../metrics.js';
 import type { Simulation } from '../simulation.js';
+import type { Crew } from './crew.js';
 
 export interface StationOptions {
   id: string;
@@ -28,6 +29,14 @@ export interface StationOptions {
   operator?: 'human' | 'none';
   /** Where the operator stands, in the station's frame as [x, z]. Default: just behind the table, on +x. */
   operatorAt?: [number, number];
+  /**
+   * A shared crew instead of a dedicated operator: each load waits until a crew
+   * member has walked here, then is processed (the person works for the process
+   * time). The station is then drawn without its own person.
+   */
+  crew?: Crew;
+  /** Crew task priority for this station (higher first). Default 0. */
+  crewPriority?: number;
 }
 
 /**
@@ -58,6 +67,8 @@ export class Station implements FlowNode {
   readonly operator: 'human' | 'none';
   /** Where the operator stands, in the station's frame as [x, z]. */
   readonly operatorAt: readonly [number, number];
+  /** The shared crew that works here, if any. */
+  readonly crew: Crew | null;
 
   constructor(
     readonly sim: Simulation,
@@ -71,6 +82,7 @@ export class Station implements FlowNode {
     this.columns = Math.max(1, Math.min(this.capacity, Math.floor(opts.columns ?? 1)));
     this.rows = Math.ceil(this.capacity / this.columns);
     this.operator = opts.operator ?? 'human';
+    this.crew = opts.crew ?? null;
     this.operatorAt = opts.operatorAt ?? [Math.max(0.95, (this.columns * this.slotPitch) / 2 + 0.5), 0];
     this.busy = new BusyTracker(sim.time);
     sim.add(this);
@@ -100,6 +112,20 @@ export class Station implements FlowNode {
     this.processing.push(load);
     this.busy.set(sim.time, true);
     const pt = this.opts.processTime;
+    const crew = this.crew;
+    if (crew) {
+      const at = toWorld(this.frame, this.operatorAt[0], 0, this.operatorAt[1], { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 });
+      const asked = sim.time;
+      crew.request({
+        at: { x: at.x, y: 0, z: at.z },
+        from: this.id,
+        priority: this.opts.crewPriority,
+        work: (s) => (typeof pt === 'number' ? pt : pt(load, s)),
+        onArrive: (s) => s.metrics.stat(`${this.id}.operatorWait`).add(s.time - asked),
+        onDone: () => this.finish(load),
+      });
+      return;
+    }
     const dur = typeof pt === 'number' ? pt : pt(load, sim);
     sim.schedule(dur, () => this.finish(load));
   }
