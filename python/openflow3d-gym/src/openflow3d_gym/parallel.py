@@ -8,6 +8,7 @@ import numpy as np
 from gymnasium import spaces
 from pettingzoo import ParallelEnv
 
+from .env import _check_limits, _choice_index
 from .server import EnvServer
 
 
@@ -25,9 +26,10 @@ class Openflow3dParallelEnv(ParallelEnv):
     def __init__(self, scenario, drive, reward=None, horizon=None, max_choices=16, server: EnvServer | None = None, invalid_action: str = "first"):
         if invalid_action not in ("first", "error"):
             raise ValueError(f'invalid_action must be "first" or "error", not {invalid_action!r}')
+        _check_limits(horizon, max_choices)
         self._own = server is None
         self._server = server or EnvServer()
-        info = self._server.call("create", scenario=scenario, drive=drive, reward=reward, horizon=horizon, maxChoices=max_choices, invalidAction=invalid_action)
+        info = self._server.call("create", scenario=scenario, drive=drive, reward=reward, horizon=None if horizon is None else float(horizon), maxChoices=int(max_choices), invalidAction=invalid_action)
         self._env = info["env"]
         self.max_choices = info["maxChoices"]
         self.feature_count = info["featureCount"]
@@ -77,7 +79,7 @@ class Openflow3dParallelEnv(ParallelEnv):
         for a in self.agents:
             d = self._first(a)
             if d is not None and a in actions:
-                answers[str(d["id"])] = int(actions[a])
+                answers[str(d["id"])] = _choice_index(actions[a])
         if answers:
             r = self._server.call("step", env=self._env, actions=answers)
         else:

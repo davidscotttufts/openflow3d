@@ -54,6 +54,13 @@ export interface ReplicateOptions {
   duration?: number;
   /** KPIs to collect. Default: the scenario's `kpis`. */
   kpis?: (built: BuiltScenario) => KpiDef[];
+  /**
+   * Random streams for every run: `"separate"` puts demand and random failures
+   * on their own named streams, so variants that differ in structure still see
+   * the same arrivals and failures (see docs/statistics.md). Default: the
+   * scenario's `streams`, else `"shared"`.
+   */
+  streams?: 'shared' | 'separate';
   /** Confidence level: 0.9, 0.95 (default) or 0.99. */
   level?: number;
   /**
@@ -72,9 +79,9 @@ export interface Replication {
   summary: Summary[];
 }
 
-function runOnce(scenario: unknown, seed: number, duration: number | undefined, kpis?: (b: BuiltScenario) => KpiDef[], warmup = 0): { names: string[]; values: number[] } {
+function runOnce(scenario: unknown, seed: number, duration: number | undefined, kpis?: (b: BuiltScenario) => KpiDef[], warmup = 0, streams?: 'shared' | 'separate'): { names: string[]; values: number[] } {
   const spec = assertScenario(scenario);
-  const sim = new Simulation({ seed, dt: spec.dt });
+  const sim = new Simulation({ seed, dt: spec.dt, streams: streams ?? spec.streams });
   const built = buildScenario(sim, spec);
   const defs = kpis ? kpis(built) : built.kpis;
   const values = runMeasured(sim, built, defs, duration ?? spec.duration ?? 3600, warmup);
@@ -97,7 +104,7 @@ function warnNaN(where: string, names: readonly string[], values: readonly (read
 export function replicateScenario(scenario: unknown, opts: ReplicateOptions = {}): Replication {
   const seeds = opts.seeds ?? [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
   if (!seeds.length) throw new Error('replicateScenario: no seeds');
-  const runs = seeds.map((s) => runOnce(scenario, s, opts.duration, opts.kpis, opts.warmup));
+  const runs = seeds.map((s) => runOnce(scenario, s, opts.duration, opts.kpis, opts.warmup, opts.streams));
   const kpis = runs[0]!.names;
   const values = kpis.map((_, k) => runs.map((r) => r.values[k] as number));
   warnNaN('replicateScenario', kpis, values);

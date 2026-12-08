@@ -62,10 +62,14 @@ interface Family {
  * Fit a distribution to observed durations (process times, inter-arrival
  * times): exponential, normal, lognormal, uniform and triangular, by maximum
  * likelihood (triangular by its moments), ranked by AIC, each with a KS test.
- * The result's `dist` drops straight into a scenario file.
+ * The result's `dist` drops straight into a scenario file. Every sample must
+ * be a finite number (NaN or Infinity is an error, naming the first).
  */
 export function fitDistribution(samples: readonly number[]): Fit {
-  const xs = samples.filter((x) => Number.isFinite(x)).slice().sort((a, b) => a - b);
+  if (!Array.isArray(samples)) throw new Error('fitDistribution: samples must be a list of numbers');
+  const bad = samples.findIndex((x) => typeof x !== 'number' || !Number.isFinite(x));
+  if (bad >= 0) throw new Error(`fitDistribution: samples[${bad}] is ${String(samples[bad])}, not a finite number (${samples.filter((x) => typeof x !== 'number' || !Number.isFinite(x)).length} of ${samples.length} samples); drop or fix them first`);
+  const xs = samples.slice().sort((a, b) => a - b);
   const n = xs.length;
   if (n < 2) throw new Error('fitDistribution: need at least 2 samples');
   const mean = xs.reduce((a, b) => a + b, 0) / n;

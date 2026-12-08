@@ -26,7 +26,7 @@ const CAPABILITIES = { tools: {}, resources: {}, extensions: { [TASKS]: {}, [UI]
 // Tool calls that can take long: run as tasks when the client supports them.
 // Cheap tools run on the main thread, so they are never queued behind long runs.
 const CHEAP = new Set(['scenario_schema', 'validate_scenario', 'list_policies', 'diff_scenarios', 'show_scenario']);
-const LONG = new Set(['capacity_sweep', 'compare_scenarios', 'sweep_parameters', 'optimize', 'explain_bottleneck', 'check_scenario', 'kpi_series']);
+const LONG = new Set(['run_scenario', 'agent_step', 'capacity_sweep', 'compare_scenarios', 'sweep_parameters', 'optimize', 'explain_bottleneck', 'check_scenario', 'kpi_series']);
 const PLAYER = { uri: 'ui://openflow3d/player.html', name: 'openflow3d player', description: 'Interactive 3D playback of a scenario (MCP Apps view for show_scenario).', mimeType: 'text/html;profile=mcp-app' };
 let playerHtml = null;
 
@@ -70,7 +70,24 @@ const prune = () => {
 
 // ---------------------------------------------------------------- JSON-RPC over stdio
 
-const send = (m) => process.stdout.write(`${JSON.stringify(m)}\n`);
+// The reader may go away (the client exits, a pipe closes): then replies are
+// dropped instead of crashing the server with an EPIPE.
+let outClosed = false;
+const stopOutput = () => {
+  if (outClosed) return;
+  outClosed = true;
+  // Nobody can read the answers: stop the work and exit.
+  pool.close();
+  process.exit(0);
+};
+process.stdout.on('error', (e) => {
+  if (e && (e.code === 'EPIPE' || e.code === 'ERR_STREAM_DESTROYED')) stopOutput();
+  else process.stderr.write(`openflow3d-mcp: stdout: ${e instanceof Error ? e.message : String(e)}\n`);
+});
+const send = (m) => {
+  if (outClosed) return;
+  process.stdout.write(`${JSON.stringify(m)}\n`);
+};
 const reply = (id, result) => send({ jsonrpc: '2.0', id, result: { resultType: 'complete', ...result, _meta: { ...result._meta, 'io.modelcontextprotocol/serverInfo': SERVER_INFO } } });
 const error = (id, code, message, data) => send({ jsonrpc: '2.0', id, error: data ? { code, message, data } : { code, message } });
 
@@ -173,9 +190,26 @@ async function onMessage(m) {
   }
 }
 
+/** Requests still being answered, so stdin closing doesn't drop their replies. */
+const inFlight = new Set();
+let stopping = false;
+/** Stop the workers and exit once every reply is written. */
+function shutdown() {
+  if (stopping) return;
+  stopping = true;
+  // Tasks nobody can poll any more (stdin is closed) are stopped.
+  for (const t of tasks.values()) if (t.status === 'working' && t.job !== null) pool.cancel(t.job);
+  void Promise.allSettled([...inFlight]).then(() => {
+    pool.close();
+    if (outClosed) process.exit(0);
+    // Exit once everything written so far has been flushed.
+    process.stdout.write('', () => process.exit(0));
+  });
+}
+
 const rl = createInterface({ input: process.stdin });
 rl.on('line', (line) => {
-  if (!line.trim()) return;
+  if (!line.trim() || stopping) return;
   let m;
   try {
     m = JSON.parse(line);
@@ -183,14 +217,14 @@ rl.on('line', (line) => {
     return error(null, -32700, 'Parse error');
   }
   // Any bug in a handler answers the request instead of killing the server.
-  onMessage(m).catch((e) => {
+  const p = onMessage(m).catch((e) => {
     const id = isObject(m) && validId(m.id) ? m.id : undefined;
     if (id !== undefined) error(id, -32603, `Internal error: ${e instanceof Error ? e.message : String(e)}`);
     else process.stderr.write(`openflow3d-mcp: ${e instanceof Error ? e.stack : String(e)}\n`);
   });
+  inFlight.add(p);
+  void p.finally(() => inFlight.delete(p));
 });
-// The client closed stdin: stop the workers so the process can exit.
-rl.on('close', () => {
-  pool.close();
-  process.exit(0);
-});
+// The client closed stdin: answer the requests already received, then stop
+// the workers so the process can exit.
+rl.on('close', shutdown);

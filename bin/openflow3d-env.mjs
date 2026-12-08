@@ -23,8 +23,20 @@ import { CHOICE_FEATURES, policyNames } from '../dist/core/index.js';
 const envs = new Map();
 let next = 0;
 
+/** A scenario object, or one read from a JSON file. Errors name the file but never quote its text. */
 function scenarioOf(s) {
-  return typeof s === 'string' ? JSON.parse(readFileSync(resolve(s), 'utf8')) : s;
+  if (typeof s !== 'string') return s;
+  let text;
+  try {
+    text = readFileSync(resolve(s), 'utf8');
+  } catch (e) {
+    throw new Error(`scenario "${s}": the file could not be read (${e && e.code ? e.code : 'error'})`);
+  }
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw new Error(`scenario "${s}": the file is not valid JSON`);
+  }
 }
 
 const methods = {
@@ -62,7 +74,7 @@ rl.on('line', (line) => {
     return;
   }
   try {
-    const fn = methods[msg.method];
+    const fn = typeof msg.method === 'string' && Object.hasOwn(methods, msg.method) ? methods[msg.method] : undefined;
     if (!fn) throw new Error(`Unknown method "${msg.method}"`);
     process.stdout.write(`${JSON.stringify({ id: msg.id ?? null, result: fn(msg.params ?? {}) })}\n`);
   } catch (e) {

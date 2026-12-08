@@ -24,7 +24,7 @@ const servers: DecisionVariable = { name: 'servers', path: 'nodes[id=servers].ca
 
 describe('decision variables', () => {
   it('set values by path in a copy, with id selectors and indices', () => {
-    const s = applyVariables(queue, [servers, { name: 'speed', path: 'nodes[1].speed', min: 0.5, max: 2 }, { name: 'mode', path: 'nodes[id=q].policy', type: 'choice', choices: ['wait', 'recirculate'] }], [4.4, 3, 1]) as typeof queue;
+    const s = applyVariables(queue, [servers, { name: 'speed', path: 'nodes[1].speed', min: 0.5, max: 2 }, { name: 'mode', path: 'nodes[id=q].policy', type: 'choice', choices: ['wait', 'recirculate'] }], [4.4, 2, 1]) as typeof queue;
     expect(s.nodes[2]).toMatchObject({ capacity: 4 });
     expect(s.nodes[1]).toMatchObject({ speed: 2, policy: 'recirculate' });
     expect(queue.nodes[2]).toMatchObject({ capacity: 3 });

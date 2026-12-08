@@ -29,6 +29,9 @@ export interface MaskRegion {
  * (first row at the bottom). Regions are sorted by id.
  */
 export function regionsFromIds(pixels: Uint8Array, width: number, height: number, opts: { bottomUp?: boolean; minArea?: number } = {}): MaskRegion[] {
+  if (!(Number.isInteger(width) && width > 0 && Number.isInteger(height) && height > 0)) throw new Error(`regionsFromIds: width and height must be whole numbers > 0, not ${width} × ${height}`);
+  if (!pixels || typeof pixels.length !== 'number' || pixels.length < width * height * 4)
+    throw new Error(`regionsFromIds: the buffer has ${pixels?.length ?? 0} bytes but ${width} × ${height} RGBA pixels need ${width * height * 4}`);
   const ids = new Int32Array(width * height);
   const stats = new Map<number, { area: number; x0: number; y0: number; x1: number; y1: number }>();
   for (let y = 0; y < height; y++) {

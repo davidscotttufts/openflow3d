@@ -29,7 +29,7 @@ export interface EnvOptions {
   maxChoices?: number;
   /**
    * What a choice index that is not a real choice (out of range, past the
-   * mask, not an integer) does: 'first' takes the first choice (the default,
+   * mask) does (an index that is not a whole number is always an error): 'first' takes the first choice (the default,
    * so a fixed-size action space always works), 'error' throws, naming the
    * decision. Use 'error' while developing an agent to catch masking bugs.
    */
@@ -103,14 +103,20 @@ export class ScenarioEnv {
     readonly opts: EnvOptions,
   ) {
     this.spec = assertScenario(scenario);
+    if (!opts || typeof opts !== 'object') throw new Error('ScenarioEnv: options must be { drive: [ids], … }');
     this.maxChoices = opts.maxChoices ?? 16;
+    if (!(Number.isInteger(this.maxChoices) && this.maxChoices >= 1)) throw new Error(`maxChoices must be a whole number ≥ 1 (got ${String(opts.maxChoices)})`);
+    if (opts.horizon != null && !(typeof opts.horizon === 'number' && Number.isFinite(opts.horizon) && opts.horizon > 0)) throw new Error(`horizon must be a finite number of seconds > 0 (got ${String(opts.horizon)})`);
     if (opts.invalidAction !== undefined && opts.invalidAction !== 'first' && opts.invalidAction !== 'error') throw new Error(`invalidAction must be "first" or "error" (got ${JSON.stringify(opts.invalidAction)})`);
-    if (!opts.drive.length) throw new Error('drive: name at least one fleet, crew or order release');
+    if (!Array.isArray(opts.drive) || !opts.drive.length) throw new Error('drive: name at least one fleet, crew or order release');
+    opts.drive.forEach((d, i) => {
+      if (typeof d !== 'string') throw new Error(`drive[${i}]: expected an id (a string), got ${JSON.stringify(d)}`);
+    });
   }
 
   /** Start an episode with this seed and run to the first decision. */
   reset(seed?: number): EnvStep {
-    const sim = new Simulation({ seed: seed ?? this.spec.seed ?? 1, dt: this.spec.dt });
+    const sim = new Simulation({ seed: seed ?? this.spec.seed ?? 1, dt: this.spec.dt, streams: this.spec.streams });
     const driver = new DecisionDriver(sim);
     const found = new Set<string>();
     const built = buildScenario(sim, this.spec, {
@@ -164,7 +170,9 @@ export class ScenarioEnv {
   private choice(req: DecisionRequest, i: number): DecisionAnswer {
     const c = choiceFeatures(req.point, req.view);
     const n = Math.min(c.answers.length, this.maxChoices);
-    const ok = Number.isInteger(i) && i >= 0 && i < n;
+    // Not a whole number is a bug in the agent, never a masked choice.
+    if (typeof i !== 'number' || !Number.isInteger(i)) throw new Error(`Decision ${req.id} (${req.owner} ${req.point} at t=${req.t.toFixed(2)} s): action ${String(i)} is not a whole number (a choice index, 0 to ${Math.max(0, n - 1)})`);
+    const ok = i >= 0 && i < n;
     if (!ok && this.opts.invalidAction === 'error') throw new Error(`Decision ${req.id} (${req.owner} ${req.point} at t=${req.t.toFixed(2)} s): action ${i} is not a valid choice (${n ? `0 to ${n - 1}` : 'there are none'}; see mask)`);
     if (!c.answers.length) return null;
     return c.answers[ok ? i : 0]!;

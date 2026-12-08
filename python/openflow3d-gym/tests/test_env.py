@@ -125,3 +125,22 @@ def test_invalid_action_error_and_reset_reward():
     env.close()
     with pytest.raises(ValueError):
         Openflow3dEnv(DC, drive=["forklifts"], invalid_action="nope")
+
+
+def test_bad_horizon_max_choices_and_actions_are_clear_errors():
+    for h in (-5, 0, float("nan"), float("inf")):
+        with pytest.raises(ValueError, match="horizon must be a finite number"):
+            Openflow3dEnv(DC, drive=["forklifts"], horizon=h)
+    for m in (0, -1, 2.5):
+        with pytest.raises(ValueError, match="max_choices must be a whole number"):
+            Openflow3dEnv(DC, drive=["forklifts"], max_choices=m)
+    env = Openflow3dEnv(DC, drive=["forklifts"], horizon=600)
+    env.reset(seed=1)
+    for a in (1.7, "1", [0, 1]):
+        with pytest.raises(ValueError, match="action must be"):
+            env.step(a)
+    # Whole numbers in any numeric type are fine.
+    env.step(np.int64(0))
+    env.step(np.array(0))
+    env.step(0.0)
+    env.close()

@@ -110,6 +110,8 @@ export class ShadowTwin {
     /** Live counter values at the start (time 0 of the forecast). Default all 0. */
     start: Record<string, number> = {},
   ) {
+    if (!forecast || typeof forecast !== 'object' || !Array.isArray(forecast.counters) || !Array.isArray(forecast.windows) || !(forecast.every > 0))
+      throw new Error('ShadowTwin: needs a Forecast from forecast(scenario, state, opts): { every, counters, windows }');
     this.k = opts.k ?? 1;
     this.h = opts.h ?? 4;
     this.last = Object.fromEntries(forecast.counters.map((c) => [c, start[c] ?? 0]));

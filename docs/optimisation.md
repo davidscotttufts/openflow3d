@@ -31,8 +31,12 @@ writes, so any path in a diff can be fed back as a variable path.
 which may be any JSON value, including a policy name.
 
 **Applying values.** `applyVariables(scenario, vars, values)` returns a copy
-with the values set. Values are clamped to their bounds, and integers and
-choices are rounded. A path that doesn't exist throws an error that names it.
+with the values set. A list of values must have one per variable. A number
+outside a variable's `min`–`max` (or a choice index outside `choices`) is an
+error, not clamped; integers and choice indices are rounded. By name, a choice
+may also be given as its value. A path that doesn't exist throws an error that
+names it, and paths and values may not use the keys `__proto__`, `constructor`
+or `prototype`. `CmaEs` needs `sigma` > 0.
 
 ## Evaluating candidates
 

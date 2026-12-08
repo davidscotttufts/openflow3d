@@ -15,12 +15,14 @@ import type { BuiltScenario } from './build.js';
  *
  * KPI functions that are not the scenario's own (`opts.kpis`) can't be
  * windowed and are read at the end, as they are. With `warmup` 0 this is just
- * `sim.run(duration)`. The run is the same either way (stepping is by step
+ * `sim.run(duration)`. `atWarmup` is called when the warm-up ends (at once
+ * with no warm-up), to mark busy times or counters. The run is the same either way (stepping is by step
  * count), so the warm-up changes what is measured, not what happens.
  * @internal
  */
-export function runMeasured(sim: Simulation, built: BuiltScenario, defs: readonly KpiDef[], duration: number, warmup = 0): number[] {
+export function runMeasured(sim: Simulation, built: BuiltScenario, defs: readonly KpiDef[], duration: number, warmup = 0, atWarmup?: () => void): number[] {
   if (!warmup) {
+    atWarmup?.();
     sim.run(duration);
     return defs.map((d) => d.value(sim));
   }
@@ -36,6 +38,7 @@ export function runMeasured(sim: Simulation, built: BuiltScenario, defs: readonl
   };
   const kinds = defs.map(kindOf);
   sim.run(warmup);
+  atWarmup?.();
   const t0 = sim.time;
   const before = defs.map((d, i) => {
     const k = kinds[i];

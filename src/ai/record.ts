@@ -121,7 +121,15 @@ export function replayPolicy<P extends object>(log: DecisionLog, shape: P | stri
 /** Position in a recording, shared by the replay policies of one run. */
 export class ReplayCursor {
   private i = 0;
-  constructor(readonly log: DecisionLog) {}
+  constructor(readonly log: DecisionLog) {
+    if (!log || typeof log !== 'object' || !Array.isArray((log as { records?: unknown }).records)) throw new Error('ReplayCursor: the log must be a DecisionLog, { version: 1, records: [...] }');
+    if (log.version !== 1) throw new Error(`ReplayCursor: unknown log version ${String((log as { version?: unknown }).version)} (expected 1)`);
+    log.records.forEach((r, i) => {
+      if (!r || typeof r !== 'object') throw new Error(`ReplayCursor: records[${i}] is not an object`);
+      if (typeof r.t !== 'number' || !Number.isFinite(r.t)) throw new Error(`ReplayCursor: records[${i}].t must be a finite number`);
+      for (const k of ['owner', 'point', 'obs'] as const) if (typeof r[k] !== 'string') throw new Error(`ReplayCursor: records[${i}].${k} must be a string`);
+    });
+  }
 
   /** Decisions replayed so far. */
   get position(): number {

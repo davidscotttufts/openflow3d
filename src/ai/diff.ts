@@ -55,9 +55,24 @@ function walk(a: unknown, b: unknown, path: string, out: ScenarioChange[]): void
  * `validateScenario` understand. Lists with ids (nodes, failures) are compared
  * by id, so reordering is not a change. A key that is not a plain name (it
  * holds a dot, bracket or space) is quoted, `counters["a.b"]`, so a path never
- * reads as a different nesting.
+ * reads as a different nesting. Both must be objects; a duplicate id in
+ * `nodes`, `demand` or `failures` is an error (it can't be matched).
  */
 export function diffScenarios(before: unknown, after: unknown): ScenarioChange[] {
+  for (const [name, s] of [['before', before], ['after', after]] as const) {
+    if (!isObj(s)) throw new Error(`diffScenarios: ${name} must be a scenario object, got ${s === null ? 'null' : Array.isArray(s) ? 'a list' : typeof s}`);
+    for (const list of ['nodes', 'demand', 'failures'] as const) {
+      const a = s[list];
+      if (!Array.isArray(a)) continue;
+      const seen = new Map<string, number>();
+      a.forEach((x, i) => {
+        const id = isObj(x) && typeof x.id === 'string' ? x.id : undefined;
+        if (id === undefined) return;
+        if (seen.has(id)) throw new Error(`diffScenarios: ${name}.${list}[${i}] has the id "${id}", already used by ${list}[${seen.get(id)}]; ids must be unique to match items`);
+        seen.set(id, i);
+      });
+    }
+  }
   const out: ScenarioChange[] = [];
   walk(before, after, '', out);
   return out;

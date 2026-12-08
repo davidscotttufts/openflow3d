@@ -62,6 +62,7 @@ export const scenarioJsonSchema = {
     dt: { type: 'number', exclusiveMinimum: 0 },
     duration: { type: 'number', exclusiveMinimum: 0 },
     warmup: { type: 'number', minimum: 0, description: 'Seconds to run before a view shows the first frame.' },
+    streams: { enum: ['shared', 'separate'], description: 'Random streams: "shared" (default) or "separate" (demand and failures on their own streams, for common random numbers across structural variants).' },
     nodes: {
       type: 'array',
       minItems: 1,
@@ -121,7 +122,7 @@ export const scenarioJsonSchema = {
               shifts: { type: 'array', items: { type: 'array', items: { type: 'number', minimum: 0, maximum: 86400 }, minItems: 2, maxItems: 2 }, description: 'Working hours as [start, end] seconds of the day.' },
               breaks: { type: 'object', required: ['after', 'length'], additionalProperties: false, properties: { after: { type: 'number', exclusiveMinimum: 0 }, length: { type: 'number', minimum: 0 } } },
               fatigue: { type: 'number', minimum: 0, description: 'Work slows by this share per hour since the last break.' },
-              learning: { type: 'object', required: ['first', 'halfLife'], additionalProperties: false, properties: { first: { type: 'number', minimum: 1 }, halfLife: { type: 'number', exclusiveMinimum: 0 } } },
+              learning: { type: 'object', required: ['first', 'halfLife'], additionalProperties: false, properties: { first: { type: 'number', minimum: 1, maximum: 10 }, halfLife: { type: 'number', exclusiveMinimum: 0 } } },
               skills: { type: 'array', items: { type: 'array', items: { type: 'string' } } },
               walkGraph: { type: 'object', required: ['waypoints', 'lanes'], additionalProperties: false, properties: { waypoints: { type: 'object', additionalProperties: point }, lanes: { type: 'array', items: { type: 'array', items: { type: 'string' }, minItems: 2, maxItems: 2 } } } },
               policy,

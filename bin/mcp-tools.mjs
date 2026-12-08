@@ -16,6 +16,30 @@ import {
   validateScenario,
 } from '../dist/core/index.js';
 import { FlowMonitor, ScenarioEnv, diffScenarios, evaluateBatch, optimize, sanityChecks } from '../dist/ai/index.js';
+import { runMeasured } from '../dist/scenario/warmup.js';
+
+/**
+ * Most work one tool call may ask for. Each can be changed with an environment
+ * variable, e.g. OPENFLOW3D_MCP_MAX_DURATION=2592000 for 30 days.
+ */
+const limit = (name, dflt) => {
+  const raw = process.env[`OPENFLOW3D_MCP_MAX_${name}`];
+  const v = raw === undefined || raw === '' ? dflt : Number(raw);
+  if (!(Number.isFinite(v) && v > 0)) throw new Error(`OPENFLOW3D_MCP_MAX_${name} must be a positive number, not "${raw}"`);
+  return v;
+};
+export const LIMITS = {
+  /** Simulated seconds per run (7 days). */
+  duration: limit('DURATION', 7 * 86400),
+  /** Seeds per call. */
+  seeds: limit('SEEDS', 100),
+  /** Runs per call in all (candidates or rates × seeds, the optimiser's budget, variants). */
+  runs: limit('RUNS', 2000),
+  /** Points per call: rates in a capacity sweep, candidates in a parameter sweep. */
+  points: limit('POINTS', 200),
+  /** Decisions replayed by one agent_step call. */
+  actions: limit('ACTIONS', 100000),
+};
 
 const scenarioArg = {
   scenario: { type: 'object', description: 'A scenario (openflow3d scenario JSON, version 1). Give this or `path`.' },
@@ -24,7 +48,17 @@ const scenarioArg = {
 const runArgs = {
   seed: { type: 'integer', description: "Random seed. Default: the scenario's seed." },
   duration: { type: 'number', description: "Seconds to simulate. Default: the scenario's duration, else 3600." },
-  warmup: { type: 'number', description: 'Seconds to run before measuring rates and utilisation. Default: the scenario warmup, else 0.' },
+  warmup: {
+    type: 'number',
+    description: "Seconds at the start that are not measured: KPIs, rates and utilisation cover only the time after it, within `duration`. Default 0. (The scenario's own `warmup` field only sets where a 3D view starts and is not used here.)",
+  },
+};
+const streamsArg = {
+  streams: {
+    type: 'string',
+    enum: ['shared', 'separate'],
+    description: 'Random streams: "separate" puts demand and failures on their own streams, so variants that differ in structure see the same arrivals (tighter comparisons). Default: the scenario\'s `streams`, else "shared".',
+  },
 };
 
 export const TOOLS = [
@@ -41,7 +75,7 @@ export const TOOLS = [
   {
     name: 'run_scenario',
     description: "Run a scenario headless and return its KPIs, every counter, and the busiest parts (utilisation over the measured period). Deterministic.",
-    inputSchema: { type: 'object', properties: { ...scenarioArg, ...runArgs, top: { type: 'integer', description: 'How many of the busiest parts to list. Default 8.' } } },
+    inputSchema: { type: 'object', properties: { ...scenarioArg, ...runArgs, ...streamsArg, top: { type: 'integer', description: 'How many of the busiest parts to list. Default 8.' } } },
   },
   {
     name: 'compare_scenarios',
@@ -52,6 +86,8 @@ export const TOOLS = [
         variants: { type: 'array', minItems: 2, description: 'Variants: { name, scenario } or { name, path }.', items: { type: 'object' } },
         seed: runArgs.seed,
         duration: runArgs.duration,
+        warmup: runArgs.warmup,
+        ...streamsArg,
       },
       required: ['variants'],
     },
@@ -70,6 +106,7 @@ export const TOOLS = [
         seeds: { type: 'array', items: { type: 'integer' }, description: 'Seeds (replications). Default [1, 2, 3].' },
         duration: runArgs.duration,
         warmup: runArgs.warmup,
+        ...streamsArg,
       },
       required: ['rates'],
     },
@@ -105,7 +142,7 @@ export const TOOLS = [
     name: 'explain_bottleneck',
     description:
       'Find what limits throughput: utilisation of every part after the warm-up, the shifting-bottleneck shares (how long each part was the longest-running fully busy part), and a short explanation with the next constraint.',
-    inputSchema: { type: 'object', properties: { ...scenarioArg, ...runArgs, interval: { type: 'number', description: 'Sampling interval for the shifting-bottleneck method, seconds. Default 60.' } } },
+    inputSchema: { type: 'object', properties: { ...scenarioArg, ...runArgs, ...streamsArg, interval: { type: 'number', description: 'Sampling interval for the shifting-bottleneck method, seconds. Default 60.' } } },
   },
   {
     name: 'kpi_series',
@@ -125,6 +162,7 @@ export const TOOLS = [
         seeds: { type: 'array', items: { type: 'integer' }, description: 'Default [1, 2, 3].' },
         duration: runArgs.duration,
         objective: { type: 'string', description: 'KPI to report as the objective. Default: the first KPI.' },
+        ...streamsArg,
       },
       required: ['variables', 'candidates'],
     },
@@ -143,8 +181,9 @@ export const TOOLS = [
         costs: { type: 'object', description: 'Added to the minimised objective: cost per unit of each numeric variable, by name.' },
         seeds: { type: 'array', items: { type: 'integer' }, description: 'Default [1, 2, 3].' },
         duration: runArgs.duration,
-        budget: { type: 'integer', description: 'Total runs allowed (candidates × seeds). Default 120.' },
+        budget: { type: 'integer', description: 'Total runs allowed (candidates × seeds). Default 120; at most the server limit (2000 unless OPENFLOW3D_MCP_MAX_RUNS says otherwise).' },
         seed: { type: 'integer', description: "The optimiser's own seed. Default 1." },
+        ...streamsArg,
       },
       required: ['variables'],
     },
@@ -260,20 +299,106 @@ const eachVariant = (a, problems) => {
   });
 };
 
+/** Keys that would reach an object's prototype: refused anywhere in the arguments and in variable paths. */
+const UNSAFE = new Set(['__proto__', 'constructor', 'prototype']);
+const UNSAFE_SEGMENT = /(^|[.[\]"=])(__proto__|constructor|prototype)(?=$|[.[\]"])/;
+/** No `__proto__` key anywhere in the arguments (JSON.parse keeps it as a plain key; a later copy could turn it into a prototype). */
+function protoKeys(v, at, problems, depth = 0) {
+  if (!v || typeof v !== 'object' || depth > 64) return;
+  if (Array.isArray(v)) return v.forEach((x, i) => protoKeys(x, `${at}[${i}]`, problems, depth + 1));
+  for (const k of Object.keys(v)) {
+    if (k === '__proto__') problems.push(`${at ? `${at}.` : ''}__proto__: this key is not allowed`);
+    else protoKeys(v[k], at ? `${at}.${k}` : k, problems, depth + 1);
+  }
+}
+/** Decision variables: a safe name and path. */
+const safeVariables = (a, problems) => {
+  if (!Array.isArray(a.variables)) return;
+  a.variables.forEach((v, i) => {
+    if (!v || typeof v !== 'object' || Array.isArray(v)) return problems.push(`variables[${i}]: expected an object { name, path, type, min, max, choices }`);
+    if (typeof v.name !== 'string' || !v.name) problems.push(`variables[${i}].name: expected a non-empty string`);
+    else if (UNSAFE.has(v.name)) problems.push(`variables[${i}].name: "${v.name}" is not allowed`);
+    if (typeof v.path !== 'string' || !v.path) problems.push(`variables[${i}].path: expected a non-empty string`);
+    else if (UNSAFE_SEGMENT.test(v.path)) problems.push(`variables[${i}].path: "${v.path}" uses __proto__, constructor or prototype, which are not allowed in a path`);
+  });
+};
+const safeCosts = (a, problems) => {
+  if (a.costs && typeof a.costs === 'object') for (const [k, c] of Object.entries(a.costs)) if (typeof c !== 'number' || !Number.isFinite(c)) problems.push(`costs.${k}: expected a number`);
+};
+/** Per-call work caps (LIMITS), with the limit and how to raise it in the message. */
+const atMost = (name, max, what, env) => (a, problems) => {
+  const v = a[name];
+  const n = Array.isArray(v) ? v.length : v;
+  if (typeof n === 'number' && n > max) problems.push(`${name}: ${Array.isArray(v) ? `${n} ${what}` : `${n}${what ? ` ${what}` : ''}`} is over this server's limit of ${max} (set ${env} to change it)`);
+};
+const capDuration = (name = 'duration') => atMost(name, LIMITS.duration, 's', 'OPENFLOW3D_MCP_MAX_DURATION');
+const capSeeds = atMost('seeds', LIMITS.seeds, 'seeds', 'OPENFLOW3D_MCP_MAX_SEEDS');
+const capRuns = (points) => (a, problems) => {
+  const n = Array.isArray(a[points]) ? a[points].length : 0;
+  const seeds = Array.isArray(a.seeds) ? a.seeds.length : 3;
+  if (n * seeds > LIMITS.runs) problems.push(`${points} × seeds: ${n} × ${seeds} = ${n * seeds} runs is over this server's limit of ${LIMITS.runs} runs per call (set OPENFLOW3D_MCP_MAX_RUNS to change it)`);
+};
+const distinctSeeds = (a, problems) => {
+  if (!Array.isArray(a.seeds)) return;
+  const seen = new Set();
+  a.seeds.forEach((x, i) => {
+    if (seen.has(x)) problems.push(`seeds[${i}]: seed ${x} is listed twice; repeated seeds are not independent replications`);
+    seen.add(x);
+  });
+};
+
 /** Checks beyond the schema: ranges and relations between arguments, by tool. */
 const RANGES = {
   validate_scenario: [scenarioGiven],
-  run_scenario: [scenarioGiven, positive('duration'), nonNegative('warmup'), warmupBeforeEnd, nonNegative('top')],
-  compare_scenarios: [eachVariant, positive('duration')],
-  capacity_sweep: [scenarioGiven, nonEmpty('rates'), positiveItems('rates'), nonEmpty('seeds'), nonNegative('demand'), positive('duration'), nonNegative('warmup'), warmupBeforeEnd],
+  run_scenario: [scenarioGiven, positive('duration'), capDuration(), nonNegative('warmup'), warmupBeforeEnd, nonNegative('top')],
+  compare_scenarios: [eachVariant, positive('duration'), capDuration(), nonNegative('warmup'), warmupBeforeEnd, atMost('variants', LIMITS.points, 'variants', 'OPENFLOW3D_MCP_MAX_POINTS')],
+  capacity_sweep: [
+    scenarioGiven,
+    nonEmpty('rates'),
+    positiveItems('rates'),
+    atMost('rates', LIMITS.points, 'rates', 'OPENFLOW3D_MCP_MAX_POINTS'),
+    nonEmpty('seeds'),
+    capSeeds,
+    distinctSeeds,
+    capRuns('rates'),
+    nonNegative('demand'),
+    positive('duration'),
+    capDuration(),
+    nonNegative('warmup'),
+    warmupBeforeEnd,
+  ],
   show_scenario: [scenarioGiven],
   diff_scenarios: [scenarioRefs(['before', 'after'])],
-  check_scenario: [scenarioGiven, positive('duration')],
-  explain_bottleneck: [scenarioGiven, positive('duration'), nonNegative('warmup'), warmupBeforeEnd, positive('interval')],
-  kpi_series: [scenarioGiven, positive('duration'), positive('every')],
-  sweep_parameters: [scenarioGiven, nonEmpty('variables'), nonEmpty('candidates'), nonEmpty('seeds'), positive('duration')],
-  optimize: [scenarioGiven, nonEmpty('variables'), nonEmpty('seeds'), positive('duration'), positive('budget')],
-  agent_step: [scenarioGiven, nonEmpty('drive'), positive('horizon'), (a, problems) => {
+  check_scenario: [scenarioGiven, positive('duration'), capDuration()],
+  explain_bottleneck: [scenarioGiven, positive('duration'), capDuration(), nonNegative('warmup'), warmupBeforeEnd, positive('interval')],
+  kpi_series: [scenarioGiven, positive('duration'), capDuration(), positive('every')],
+  sweep_parameters: [
+    scenarioGiven,
+    nonEmpty('variables'),
+    safeVariables,
+    nonEmpty('candidates'),
+    atMost('candidates', LIMITS.points, 'candidates', 'OPENFLOW3D_MCP_MAX_POINTS'),
+    nonEmpty('seeds'),
+    capSeeds,
+    distinctSeeds,
+    capRuns('candidates'),
+    positive('duration'),
+    capDuration(),
+  ],
+  optimize: [
+    scenarioGiven,
+    nonEmpty('variables'),
+    safeVariables,
+    safeCosts,
+    nonEmpty('seeds'),
+    capSeeds,
+    distinctSeeds,
+    positive('duration'),
+    capDuration(),
+    positive('budget'),
+    atMost('budget', LIMITS.runs, 'runs', 'OPENFLOW3D_MCP_MAX_RUNS'),
+  ],
+  agent_step: [scenarioGiven, nonEmpty('drive'), positive('horizon'), capDuration('horizon'), atMost('actions', LIMITS.actions, 'actions', 'OPENFLOW3D_MCP_MAX_ACTIONS'), (a, problems) => {
     if (Array.isArray(a.actions)) a.actions.forEach((x, i) => Number.isInteger(x) && x < 0 && problems.push(`actions[${i}]: must be 0 or more, got ${x}`));
   }],
 };
@@ -288,9 +413,11 @@ export function checkArguments(name, args) {
   if (typeOf(args) !== 'object') throw new Error(`${name}: arguments must be an object, got ${typeOf(args)}`);
   const { properties = {}, required = [] } = tool.inputSchema;
   const problems = [];
+  protoKeys(args, '', problems);
+  if (problems.length) throw new Error(`Invalid arguments for ${name}:\n${problems.join('\n')}`);
   for (const r of required) if (args[r] === undefined) problems.push(`${r}: required`);
   for (const [k, v] of Object.entries(args)) {
-    if (!(k in properties)) {
+    if (!Object.hasOwn(properties, k)) {
       problems.push(`${k}: unknown argument (${name} takes ${Object.keys(properties).join(', ') || 'none'})`);
       continue;
     }
@@ -301,10 +428,18 @@ export function checkArguments(name, args) {
   return args;
 }
 
-function checked(spec) {
+/** Validate a scenario, and set its random streams when the call asks for them. */
+function checked(spec, streams) {
   const issues = validateScenario(spec);
   if (issues.length) throw new Error(`The scenario has problems:\n${issues.map((i) => `${i.path}: ${i.message}`).join('\n')}`);
-  return spec;
+  return streams === undefined ? spec : { ...spec, streams };
+}
+
+/** Seconds to run: the argument, else the scenario's duration, else 3600, within the server's limit. */
+function endOf(duration, spec) {
+  const end = duration ?? spec.duration ?? 3600;
+  if (end > LIMITS.duration) throw new Error(`The scenario's duration (${end} s) is over this server's limit of ${LIMITS.duration} s; give a shorter \`duration\` (or set OPENFLOW3D_MCP_MAX_DURATION).`);
+  return end;
 }
 
 /** The warm-up must end before the run does (the duration may come from the scenario). */
@@ -313,20 +448,29 @@ function warmupWithin(w, end) {
   return w;
 }
 
-/** Build, warm up, run; measure counters and utilisation after the warm-up. */
+/**
+ * Build and run; the scenario's KPIs, counter rates and utilisation cover only
+ * the time after the warm-up (`runMeasured`, as `replicateScenario` and
+ * `openflow3d compare --warmup` do). The warm-up is the call's `warmup`
+ * argument only: the scenario's own `warmup` field sets where a 3D view starts
+ * and changes no figure.
+ */
 function measure(spec, { seed, duration, warmup }) {
-  const sim = new Simulation({ seed: seed ?? spec.seed, dt: spec.dt });
+  const sim = new Simulation({ seed: seed ?? spec.seed, dt: spec.dt, streams: spec.streams });
   const built = buildScenario(sim, spec);
-  const end = duration ?? spec.duration ?? 3600;
-  const w = warmupWithin(warmup ?? spec.warmup ?? 0, end);
-  sim.run(w);
-  const before = sim.metrics.snapshot();
-  const mark = markBusy(sim);
-  sim.run(end - w);
+  const end = endOf(duration, spec);
+  const w = warmupWithin(warmup ?? 0, end);
+  let before = {};
+  let mark;
+  const values = runMeasured(sim, built, built.kpis, end, w, () => {
+    before = sim.metrics.snapshot();
+    mark = markBusy(sim);
+  });
   const after = sim.metrics.snapshot();
   const hours = (end - w) / 3600;
   const perHour = (name) => (hours > 0 ? ((after[name] ?? 0) - (before[name] ?? 0)) / hours : 0);
-  return { sim, built, end, warmup: w, perHour, busiest: utilisationReport(sim, mark), counters: after };
+  const kpis = Object.fromEntries(built.kpis.map((k, i) => [k.name, values[i]]));
+  return { sim, built, end, warmup: w, kpis, perHour, busiest: utilisationReport(sim, mark), counters: after };
 }
 
 const round = (x) => (Number.isFinite(x) ? Math.round(x * 1000) / 1000 : x);
@@ -338,7 +482,7 @@ const toolHandlers = {
     return issues.length ? { valid: false, issues } : { valid: true };
   },
   run_scenario: (a) => {
-    const spec = checked(load(a));
+    const spec = checked(load(a), a.streams);
     const t0 = performance.now();
     const m = measure(spec, a);
     return {
@@ -346,20 +490,24 @@ const toolHandlers = {
       seed: m.sim.seed,
       simulated: m.end,
       warmup: m.warmup,
+      streams: m.sim.streamMode,
       wallMs: Math.round(performance.now() - t0),
-      kpis: Object.fromEntries(m.built.kpis.map((k) => [k.name, round(k.value(m.sim))])),
+      kpis: Object.fromEntries(Object.entries(m.kpis).map(([k, v]) => [k, round(v)])),
       busiest: m.busiest.slice(0, a.top ?? 8).map((b) => ({ id: b.id, busy: round(b.busy) })),
       counters: m.counters,
+      ...(m.built.warnings.length ? { warnings: m.built.warnings } : {}),
     };
   },
   compare_scenarios: (a) => {
     if (!Array.isArray(a.variants) || a.variants.length < 2) throw new Error('Give at least two variants.');
     const variants = a.variants.map((v, i) => ({ name: v.name ?? `variant ${i + 1}`, scenario: checked(load(v)) }));
-    const cmp = compareScenarios(variants, { seed: a.seed, duration: a.duration });
+    const duration = endOf(a.duration, variants[0].scenario);
+    if (a.warmup !== undefined) warmupWithin(a.warmup, duration);
+    const cmp = compareScenarios(variants, { seed: a.seed, duration, warmup: a.warmup, streams: a.streams });
     return { kpis: cmp.kpis, runs: cmp.runs.map((r) => ({ name: r.name, values: r.values.map(round) })), table: cmp.table() };
   },
   capacity_sweep: async (a) => {
-    const spec = checked(load(a));
+    const spec = checked(load(a), a.streams);
     const di = a.demand ?? 0;
     if (!spec.demand?.[di]) throw new Error(`The scenario has no demand[${di}] to vary.`);
     const counter = a.counter ?? 'orders.completed';
@@ -408,25 +556,28 @@ const toolHandlers = {
   },
   check_scenario: (a) => {
     const spec = checked(load(a));
-    const sim = new Simulation({ seed: a.seed ?? spec.seed, dt: spec.dt });
+    const sim = new Simulation({ seed: a.seed ?? spec.seed, dt: spec.dt, streams: spec.streams });
     const built = buildScenario(sim, spec);
     const monitor = new FlowMonitor(sim);
-    sim.run(a.duration ?? spec.duration ?? 3600);
+    sim.run(endOf(a.duration, spec));
     const kpis = Object.fromEntries(built.kpis.map((k) => [k.name, k.value(sim)]));
     const checks = sanityChecks(sim, monitor, kpis);
+    if (built.warnings.length) checks.push(...built.warnings.map((w) => ({ name: 'settings', status: 'warn', detail: w })));
     const worst = checks.some((c) => c.status === 'fail') ? 'fail' : checks.some((c) => c.status === 'warn') ? 'warn' : 'pass';
     return { status: worst, seed: sim.seed, simulated: sim.time, checks, kpis: Object.fromEntries(Object.entries(kpis).map(([k, v]) => [k, round(v)])) };
   },
   explain_bottleneck: (a) => {
-    const spec = checked(load(a));
-    const sim = new Simulation({ seed: a.seed ?? spec.seed, dt: spec.dt });
+    const spec = checked(load(a), a.streams);
+    const sim = new Simulation({ seed: a.seed ?? spec.seed, dt: spec.dt, streams: spec.streams });
     const built = buildScenario(sim, spec);
-    const end = a.duration ?? spec.duration ?? 3600;
-    const w = warmupWithin(a.warmup ?? spec.warmup ?? 0, end);
-    sim.run(w);
-    const mark = markBusy(sim);
-    const sb = new ShiftingBottleneck(sim, { interval: a.interval ?? 60 });
-    sim.run(end - w);
+    const end = endOf(a.duration, spec);
+    const w = warmupWithin(a.warmup ?? 0, end);
+    let mark;
+    let sb;
+    const kpiValues = runMeasured(sim, built, built.kpis, end, w, () => {
+      mark = markBusy(sim);
+      sb = new ShiftingBottleneck(sim, { interval: a.interval ?? 60 });
+    });
     const busiest = utilisationReport(sim, mark);
     const shares = sb.shares();
     const top = shares[0];
@@ -447,14 +598,14 @@ const toolHandlers = {
       measured: sim.time - w,
       bottlenecks: shares.filter((s) => s.total > 0).slice(0, 8).map((s) => ({ id: s.id, total: round(s.total), sole: round(s.sole), shifting: round(s.shifting), busy: round(busy(s.id)) })),
       busiest: busiest.slice(0, 12).map((b) => ({ id: b.id, busy: round(b.busy) })),
-      kpis: Object.fromEntries(built.kpis.map((k) => [k.name, round(k.value(sim))])),
+      kpis: Object.fromEntries(built.kpis.map((k, i) => [k.name, round(kpiValues[i])])),
     };
   },
   kpi_series: (a) => {
     const spec = checked(load(a));
-    const sim = new Simulation({ seed: a.seed ?? spec.seed, dt: spec.dt });
+    const sim = new Simulation({ seed: a.seed ?? spec.seed, dt: spec.dt, streams: spec.streams });
     const built = buildScenario(sim, spec);
-    const end = a.duration ?? spec.duration ?? 3600;
+    const end = endOf(a.duration, spec);
     const every = Math.max(a.every ?? Math.max(60, end / 60), end / 500);
     const kpis = [...built.kpis, { name: 'Loads in system', value: (s) => s.loadCount }];
     const rec = new KpiRecorder(sim, kpis, every);
@@ -462,13 +613,13 @@ const toolHandlers = {
     return { every, columns: ['t', ...kpis.map((k) => k.name)], rows: rec.rows.map((r) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, round(v)]))) };
   },
   sweep_parameters: (a) => {
-    const spec = checked(load(a));
-    const res = evaluateBatch(spec, a.variables, a.candidates, { seeds: a.seeds, duration: a.duration, objective: a.objective });
+    const spec = checked(load(a), a.streams);
+    const res = evaluateBatch(spec, a.variables, a.candidates, { seeds: a.seeds, duration: endOf(a.duration, spec), objective: a.objective });
     const sum = (x) => ({ mean: round(x.mean), half: round(x.half), low: round(x.low), high: round(x.high), n: x.n });
     return { seeds: a.seeds ?? [1, 2, 3], results: res.map((r) => ({ values: r.values, objective: sum(r.objective), perSeed: r.perSeed.map(round), kpis: Object.fromEntries(Object.entries(r.kpis).map(([k, v]) => [k, sum(v)])) })) };
   },
   optimize: (a) => {
-    const spec = checked(load(a));
+    const spec = checked(load(a), a.streams);
     const costs = a.costs ?? {};
     const sign = a.maximize ? -1 : 1;
     const objective = (kpis, values) => {
@@ -478,7 +629,7 @@ const toolHandlers = {
       for (const [k, c] of Object.entries(costs)) y += c * (Number(values[k]) || 0);
       return y;
     };
-    const r = optimize(spec, a.variables, { objective, seeds: a.seeds, duration: a.duration, budget: a.budget ?? 120, seed: a.seed });
+    const r = optimize(spec, a.variables, { objective, seeds: a.seeds, duration: endOf(a.duration, spec), budget: a.budget ?? 120, seed: a.seed });
     const view = (e) => ({ values: e.values, score: round(e.objective.mean), half: round(e.objective.half), kpis: Object.fromEntries(Object.entries(e.kpis).map(([k, s]) => [k, round(s.mean)])) });
     return {
       score: `${a.maximize ? '−' : ''}${a.objective ?? 'first KPI'}${Object.keys(costs).length ? ' + costs' : ''} (lower is better)`,

@@ -10,7 +10,7 @@ export function handleRun(req: RunRequest): RunReply {
   try {
     const spec = req.seed === undefined ? req.scenario : { ...(req.scenario as object), seed: req.seed };
     const valid = assertScenario(spec);
-    const sim = new Simulation({ seed: valid.seed, dt: valid.dt });
+    const sim = new Simulation({ seed: valid.seed, dt: valid.dt, streams: valid.streams });
     const built = buildScenario(sim, valid);
     const values = runMeasured(sim, built, built.kpis, req.duration ?? valid.duration ?? 3600, req.warmup);
     const result = {

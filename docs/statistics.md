@@ -41,6 +41,8 @@ With fewer than two seeds there is no interval: `half`, `low` and `high` are `Na
 
 How much pairing helps depends on how alike the random draws in a pair are. When the variants differ only in parameters (a process time, a speed, a policy that draws from its own named stream), both runs of a pair see the same arrivals and failures, and the interval of the difference is much tighter than comparing two independent sets. When the variants differ in **structure** (another station, another conveyor, a different route), the model consumes random numbers in a different order, so the two runs of a pair do not get the same demand draws unless separate random streams (opt-in) are used. The comparison is still valid then; it is just less tight, closer to comparing independent sets.
 
+To opt in, set `"streams": "separate"` in the scenario, or pass `streams: 'separate'` to `replicateScenario`, `pairedComparison` or `compareScenarios` (it overrides the scenario's field), or `--streams separate` to `openflow3d compare`, `run` and `check`; the MCP tools that compare take `streams` too. Sources and order streams then draw from `demand:<id>` and random failures from `failures:<target>`, so adding a failure or a station leaves the arrivals of every seed as they were. The default, `"shared"`, keeps one generator for everything (and every published figure).
+
 ## Warm-up
 
 A model that starts empty spends its first minutes filling up, and a KPI over the whole run mixes that start-up in. Pass `warmup` (seconds) to measure only after it:
