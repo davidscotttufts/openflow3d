@@ -1,6 +1,7 @@
 import type { KpiDef } from '../core/export.js';
 import { Simulation } from '../core/simulation.js';
 import { type BuiltScenario, buildScenario } from './build.js';
+import { checkDuration, checkSeeds, checkWarmup } from './options.js';
 import { assertScenario } from './validate.js';
 import { runMeasured } from './warmup.js';
 
@@ -48,7 +49,7 @@ export function summarize(values: readonly number[], level = 0.95): Summary {
 }
 
 export interface ReplicateOptions {
-  /** Seeds, one run each. Default 1–10. */
+  /** Seeds, one run each: distinct whole numbers from 0 to 2^32 − 1. Default 1–10. */
   seeds?: number[];
   /** Seconds to run. Default: the scenario's duration, else 3600. */
   duration?: number;
@@ -81,10 +82,12 @@ export interface Replication {
 
 function runOnce(scenario: unknown, seed: number, duration: number | undefined, kpis?: (b: BuiltScenario) => KpiDef[], warmup = 0, streams?: 'shared' | 'separate'): { names: string[]; values: number[] } {
   const spec = assertScenario(scenario);
+  const d = duration ?? spec.duration ?? 3600;
+  checkWarmup(warmup, d, 'replicateScenario');
   const sim = new Simulation({ seed, dt: spec.dt, streams: streams ?? spec.streams });
   const built = buildScenario(sim, spec);
   const defs = kpis ? kpis(built) : built.kpis;
-  const values = runMeasured(sim, built, defs, duration ?? spec.duration ?? 3600, warmup);
+  const values = runMeasured(sim, built, defs, d, warmup);
   return { names: defs.map((d) => d.name), values };
 }
 
@@ -103,7 +106,9 @@ function warnNaN(where: string, names: readonly string[], values: readonly (read
  */
 export function replicateScenario(scenario: unknown, opts: ReplicateOptions = {}): Replication {
   const seeds = opts.seeds ?? [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
-  if (!seeds.length) throw new Error('replicateScenario: no seeds');
+  checkSeeds(seeds, 'replicateScenario');
+  checkDuration(opts.duration, 'replicateScenario');
+  checkWarmup(opts.warmup, opts.duration, 'replicateScenario');
   const runs = seeds.map((s) => runOnce(scenario, s, opts.duration, opts.kpis, opts.warmup, opts.streams));
   const kpis = runs[0]!.names;
   const values = kpis.map((_, k) => runs.map((r) => r.values[k] as number));

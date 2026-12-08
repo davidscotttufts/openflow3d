@@ -1,0 +1,3638 @@
+{
+  ".": {
+    "AisleSpec": [
+      "bayPitch?: number",
+      "bays?: number",
+      "bufferCapacity?: number",
+      "depth?: 2 | 1",
+      "fill?: { count?: number; share?: number; skus?: number; load?: LoadSpec; }",
+      "firstLevel?: number",
+      "frontLength?: number",
+      "id: string",
+      "levelHeight?: number",
+      "levels?: number",
+      "lift?: HandlerSpec",
+      "liftLoads?: number",
+      "lifts?: 2 | 1",
+      "output?: string",
+      "policy?: string | PolicyRef",
+      "position: Point",
+      "queueCapacity?: number",
+      "shuttle?: HandlerSpec",
+      "slotDepth?: number",
+      "transferHeight?: number",
+      "type: \"aisle\"",
+      "yaw?: number"
+    ],
+    "AisleSpot": [
+      "{ at: \"infeed\"; index: number; } | { at: \"outfeed\"; index: number; } | { at: \"lift\"; lift: number; } | { at: \"inBuffer\"; level: number; index: number; } | { at: \"outBuffer\"; level: number; index: number; } | { at: \"shuttle\"; level: number; } | { at: \"slot\"; slot: number; }"
+    ],
+    "AMR_BODY": [
+      "VehicleBody"
+    ],
+    "assertScenario": [
+      "(input: unknown) => ScenarioSpec"
+    ],
+    "assignView": [
+      "({ fleet, pickups, vehicles }: FleetAssignObservation, now: number) => AssignView"
+    ],
+    "AssignView": [
+      "pickups: { id: string; waypoint: string; waiting: number; unclaimed: number; oldestWait: number; }[]",
+      "vehicles: { index: number; state: string; at: string; distance: Record<string, number>; }[]"
+    ],
+    "BlockedPolicy": [
+      "\"wait\" | \"recirculate\""
+    ],
+    "BottleneckShare": [
+      "id: string",
+      "shifting: number",
+      "sole: number",
+      "total: number"
+    ],
+    "boundsOf": [
+      "(shape: Shape, at: Placement, out?: number[], scratch?: Obb) => number[]"
+    ],
+    "box": [
+      "(length: number, width: number, height: number) => BoxShape"
+    ],
+    "BoxShape": [
+      "height: number",
+      "kind: \"box\"",
+      "length: number",
+      "width: number"
+    ],
+    "Buffer": [
+      "new (sim: Simulation, opts: BufferOptions) => Buffer",
+      "accept: (load: Load) => void",
+      "canAccept: (_load: LoadSize) => boolean",
+      "capacity: number",
+      "down: boolean",
+      "id: string",
+      "length: number",
+      "meanLength: () => number",
+      "outlets: () => readonly FlowNode[]",
+      "output: FlowNode",
+      "poseOf: (load: Load, out: Pose) => Pose",
+      "sim: Simulation",
+      "step: () => void"
+    ],
+    "BufferOptions": [
+      "capacity?: number",
+      "id: string",
+      "output: FlowNode",
+      "pitch?: number",
+      "position?: Vec3"
+    ],
+    "BuildOptions": [
+      "policy?: (kind: PolicyKind, id: string) => object | undefined"
+    ],
+    "buildPath": [
+      "(p: PathSpec) => Path"
+    ],
+    "buildScenario": [
+      "(sim: Simulation, input: unknown, options?: BuildOptions) => BuiltScenario"
+    ],
+    "BuiltScenario": [
+      "aisles: StorageAisle[]",
+      "equipment: (LoopSorter | Workstation | Fleet | Palletizer | Depalletizer | TruckDock)[]",
+      "kpis: KpiDef[]",
+      "nodes: Map<string, FlowNode>",
+      "orders: OrderStream[]",
+      "releases: PickRelease[]",
+      "spec: ScenarioSpec",
+      "stations: Station[]",
+      "tracks: Track[]",
+      "warnings: string[]"
+    ],
+    "BusyMark": [
+      "time: number",
+      "totals: Map<string, number>"
+    ],
+    "BusyShare": [
+      "busy: number",
+      "id: string"
+    ],
+    "BusySource": [
+      "busyTimes: (now: number) => Iterable<[string, number]>"
+    ],
+    "busyTotals": [
+      "(sim: Simulation) => Map<string, number>"
+    ],
+    "BusyTracker": [
+      "new (startedAt?: number) => BusyTracker",
+      "busyTime: (now: number) => number",
+      "set: (now: number, busy: boolean) => void",
+      "utilisation: (now: number) => number"
+    ],
+    "capacitySweep": [
+      "(opts: SweepOptions) => Promise<SweepResult>"
+    ],
+    "checkDist": [
+      "(d: unknown) => string | null"
+    ],
+    "checkMlp": [
+      "(net: MlpSpec, inputs: number) => void"
+    ],
+    "CheckpointOptions": [
+      "every: number",
+      "horizon?: number",
+      "keep?: number"
+    ],
+    "CHOICE_FEATURES": [
+      "Readonly<Record<LearnedPoint, readonly string[]>>"
+    ],
+    "choiceFeatures": [
+      "(point: LearnedPoint, view: AssignView | ChooseTaskView | StationView) => Choices"
+    ],
+    "Choices": [
+      "answers: (string | number | { pickup: string; vehicle: number; })[]",
+      "features: number[][]"
+    ],
+    "chooseTaskView": [
+      "({ crew, person, waiting }: { crew: Crew; person: CrewMember; waiting: readonly WaitingTask[]; }, now: number) => ChooseTaskView"
+    ],
+    "ChooseTaskView": [
+      "person: { index: number; at: [number, number, number]; }",
+      "waiting: { index: number; priority: number; waited: number; from: string | null; distance: number; }[]"
+    ],
+    "ChuteOptions": [
+      "at: number",
+      "node: FlowNode",
+      "reject?: boolean"
+    ],
+    "Clash": [
+      "at: { x: number; z: number; }",
+      "vehicle: string",
+      "with: string"
+    ],
+    "ClearanceOptions": [
+      "bodies?: Record<string, VehicleBody>",
+      "margin?: number",
+      "structure?: { id: string; shape: Shape; at: Placement; }[]"
+    ],
+    "clearanceWorld": [
+      "(sim: Simulation) => CollisionWorld"
+    ],
+    "closestOnObb": [
+      "(b: Obb, x: number, y: number, z: number, out?: number[]) => number[]"
+    ],
+    "COLLISION_EPS": [
+      "0.000001"
+    ],
+    "CollisionShape": [
+      "BoxShape | CylinderShape"
+    ],
+    "CollisionWorld": [
+      "new (opts?: CollisionWorldOptions) => CollisionWorld",
+      "add: (id: string, shape: Shape, at: Placement, tag?: string) => CollisionWorld",
+      "blocked: (shape: Shape, at: Placement, skip?: string | ((id: string, tag: string | undefined) => boolean)) => boolean",
+      "has: (id: string) => boolean",
+      "overlaps: (shape: Shape, at: Placement, skip?: string | ((id: string, tag: string | undefined) => boolean)) => string[]",
+      "pairs: (filter?: (a: string, b: string) => boolean) => [string, string][]",
+      "remove: (id: string) => boolean",
+      "size: number"
+    ],
+    "CollisionWorldOptions": [
+      "cell?: number"
+    ],
+    "CompareOptions": [
+      "duration?: number",
+      "kpis?: (built: BuiltScenario) => KpiDef[]",
+      "seed?: number",
+      "warmup?: number"
+    ],
+    "compareScenarios": [
+      "(variants: Variant[], opts?: CompareOptions) => Comparison"
+    ],
+    "Comparison": [
+      "kpis: string[]",
+      "runs: { name: string; values: number[]; }[]",
+      "table: (format?: (kpi: string, v: number) => string) => string"
+    ],
+    "connectMqtt": [
+      "(url: string, opts: MqttOptions) => LiveConnection"
+    ],
+    "ConnectOptions": [
+      "WebSocket?: SocketCtor",
+      "onMessage: (topic: string, payload: unknown) => void",
+      "onStatus?: (status: \"connecting\" | \"open\" | \"closed\" | \"error\", detail?: string) => void",
+      "reconnect?: number"
+    ],
+    "connectWebSocket": [
+      "(url: string, opts: ConnectOptions) => LiveConnection"
+    ],
+    "conveyorGraph": [
+      "(input: ConveyorGraphInput, opts?: ConveyorGraphOptions) => ConveyorGraph"
+    ],
+    "ConveyorGraph": [
+      "runs: ConveyorRun[]",
+      "sinks: string[]",
+      "sources: string[]",
+      "stats: { nodes: number; snapped: number; pruned: number; rounded: number; }"
+    ],
+    "ConveyorGraphInput": [
+      "markers?: { at: P3; role: \"start\" | \"end\"; }[]",
+      "segments: GraphSegment[]"
+    ],
+    "ConveyorGraphOptions": [
+      "fillet?: number",
+      "kindPriority?: string[]",
+      "merge?: number",
+      "mergeHeight?: number",
+      "offset?: P3",
+      "ring?: number",
+      "snap?: number",
+      "stub?: number",
+      "width?: number"
+    ],
+    "ConveyorRun": [
+      "exits: string[]",
+      "id: string",
+      "kind: string",
+      "pts: P3[]",
+      "role?: \"start\" | \"end\"",
+      "width: number"
+    ],
+    "Crew": [
+      "new (sim: Simulation, opts: CrewOptions) => Crew",
+      "accept: (_load: Load) => void",
+      "busyTimes: (now: number) => Iterable<[string, number]>",
+      "canAccept: (_load: LoadSize) => boolean",
+      "distance: (a: Vec3, b: Vec3) => number",
+      "hasSkill: (skill: string) => boolean",
+      "home: Vec3",
+      "id: string",
+      "members: readonly CrewMember[]",
+      "onShift: (t: number) => boolean",
+      "policy: CrewPolicy",
+      "poseOf: (_load: Load, out: Pose) => Pose",
+      "request: (task: CrewTask) => void",
+      "route: \"manhattan\" | \"straight\"",
+      "sim: Simulation",
+      "speed: number",
+      "step: () => void",
+      "utilisation: (person?: number) => number",
+      "waiting: number",
+      "walkShare: () => number"
+    ],
+    "crewFifo": [
+      "CrewPolicy"
+    ],
+    "CrewMember": [
+      "index: number",
+      "pos: Vec3",
+      "state: \"idle\" | \"walking\" | \"working\" | \"break\" | \"off\"",
+      "task: CrewTask",
+      "walked: number",
+      "yaw: number"
+    ],
+    "crewNearest": [
+      "CrewPolicy"
+    ],
+    "crewNearestTask": [
+      "CrewPolicy"
+    ],
+    "CrewOptions": [
+      "breaks?: { after: number; length: number; }",
+      "fatigue?: number",
+      "home: Vec3",
+      "id: string",
+      "learning?: { first: number; halfLife: number; }",
+      "policy?: CrewPolicy",
+      "returnHome?: boolean",
+      "route?: \"manhattan\" | \"straight\"",
+      "shifts?: [number, number][]",
+      "size?: number",
+      "skills?: string[][]",
+      "speed?: number",
+      "walkGraph?: { waypoints: Record<string, Vec3>; lanes: [string, string][]; }"
+    ],
+    "CrewPolicy": [
+      "choosePerson?: (obs: { crew: Crew; task: CrewTask; free: readonly CrewMember[]; }, ctx: DecisionContext) => number | null | undefined",
+      "chooseTask?: (obs: { crew: Crew; person: CrewMember; waiting: readonly WaitingTask[]; }, ctx: DecisionContext) => number | null | undefined"
+    ],
+    "CrewSpec": [
+      "breaks?: { after: number; length: number; }",
+      "fatigue?: number",
+      "home: Point",
+      "id: string",
+      "learning?: { first: number; halfLife: number; }",
+      "policy?: string | PolicyRef",
+      "returnHome?: boolean",
+      "route?: \"manhattan\" | \"straight\"",
+      "shifts?: [number, number][]",
+      "size?: number",
+      "skills?: string[][]",
+      "speed?: number",
+      "type: \"crew\"",
+      "walkGraph?: { waypoints: Record<string, Point>; lanes: [string, string][]; }"
+    ],
+    "CrewTask": [
+      "at: Vec3",
+      "from?: string",
+      "needs?: string",
+      "onArrive?: (sim: Simulation, person: number) => void",
+      "onDone?: (sim: Simulation, person: number) => void",
+      "priority?: number",
+      "work: number | ((sim: Simulation) => number)"
+    ],
+    "cylinder": [
+      "(radius: number, height: number) => CylinderShape"
+    ],
+    "cylinderObbOverlap": [
+      "(b: Obb, bx: number, by: number, bz: number, radius: number, height: number) => boolean"
+    ],
+    "cylinderOverlap": [
+      "(ax: number, ay: number, az: number, ar: number, ah: number, bx: number, by: number, bz: number, br: number, bh: number) => boolean"
+    ],
+    "CylinderShape": [
+      "height: number",
+      "kind: \"cylinder\"",
+      "radius: number"
+    ],
+    "decisionContext": [
+      "(sim: Simulation, owner: string, point: string) => DecisionContext"
+    ],
+    "DecisionContext": [
+      "owner: string",
+      "point: string",
+      "rng: Rng",
+      "sim: Simulation"
+    ],
+    "DEG": [
+      "number"
+    ],
+    "DemandSpec": [
+      "OrdersSpec"
+    ],
+    "Depalletizer": [
+      "new (sim: Simulation, opts: DepalletizerOptions) => Depalletizer",
+      "accept: (load: Load) => void",
+      "busy: BusyTracker",
+      "busyTimes: (now: number) => Iterable<[string, number]>",
+      "canAccept: (_load: LoadSize) => boolean",
+      "down: boolean",
+      "frame: Frame",
+      "id: string",
+      "outlets: () => readonly FlowNode[]",
+      "output: FlowNode",
+      "palletOutput: FlowNode",
+      "poseOf: (_load: Load, out: Pose) => Pose",
+      "remaining: number",
+      "sim: Simulation",
+      "step: () => void",
+      "utilisation: () => number"
+    ],
+    "DepalletizerOptions": [
+      "case?: LoadInit",
+      "cases?: number",
+      "cycleTime?: number",
+      "id: string",
+      "make?: (sim: Simulation, pallet: Load) => LoadInit",
+      "output?: FlowNode",
+      "palletOutput?: FlowNode",
+      "position: Vec3",
+      "yaw?: number"
+    ],
+    "DepalletizerSpec": [
+      "case?: LoadSpec",
+      "cases?: number",
+      "cycleTime?: number",
+      "id: string",
+      "output?: string",
+      "palletOutput?: string",
+      "position: Point",
+      "type: \"depalletizer\"",
+      "yaw?: number"
+    ],
+    "Dist": [
+      "number | { const: number; } | { uniform: [number, number]; } | { exp: number; } | { normal: [number, number]; } | { triangular: [number, number, number]; } | { lognormal: [number, number]; } | { choice: [number, number][]; }"
+    ],
+    "distance": [
+      "(a: Vec3, b: Vec3) => number"
+    ],
+    "distMean": [
+      "(d: Dist) => number"
+    ],
+    "DOCK_HEIGHT": [
+      "1.2"
+    ],
+    "DockSpec": [
+      "capacity?: number",
+      "firstAt?: number",
+      "handlingTime?: number",
+      "id: string",
+      "interval: Dist",
+      "load?: LoadSpec",
+      "maneuverTime?: number",
+      "maxDwell?: number",
+      "mode: \"inbound\" | \"outbound\"",
+      "output?: string",
+      "position: Point",
+      "trailer?: { length?: number; width?: number; height?: number; }",
+      "type: \"dock\"",
+      "unloadTo?: [number, number]",
+      "yaw?: number"
+    ],
+    "DropoffOptions": [
+      "at: string",
+      "id: string",
+      "output: FlowNode",
+      "place?: [dx: number, dz: number]"
+    ],
+    "DxfLayer": [
+      "entities: number",
+      "name: string",
+      "types: Record<string, number>"
+    ],
+    "dxfLayers": [
+      "(text: string) => DxfLayer[]"
+    ],
+    "DxfOptions": [
+      "conveyorLayer?: RegExp",
+      "onWarning?: (message: string) => void",
+      "scale?: number",
+      "stableIds?: boolean",
+      "stationLayer?: RegExp"
+    ],
+    "dxfToLayout": [
+      "(text: string, opts?: DxfOptions) => Layout"
+    ],
+    "EventQueue": [
+      "new () => EventQueue",
+      "clear: () => void",
+      "peekTime: () => number",
+      "pop: () => ScheduledEvent | undefined",
+      "push: (time: number, fn: () => void) => ScheduledEvent",
+      "size: number"
+    ],
+    "Failable": [
+      "down: boolean",
+      "id: string",
+      "setDown: (down: boolean) => void"
+    ],
+    "FailableParts": [
+      "checkPart: (part: string, index: number) => string | null",
+      "setPartDown: (part: string, index: number, down: boolean) => void"
+    ],
+    "FailureEvent": [
+      "down: boolean",
+      "t: number",
+      "target: string"
+    ],
+    "failures": [
+      "(sim: Simulation) => Failures"
+    ],
+    "Failures": [
+      "new (sim: Simulation) => Failures",
+      "check: (target: FailureTarget) => string | null",
+      "downTargets: string[]",
+      "downtime: (target: FailureTarget) => number",
+      "isDown: (target: FailureTarget) => boolean",
+      "log: FailureEvent[]",
+      "random: (target: FailureTarget, opts: RandomFailureOptions) => RandomFailureHandle",
+      "schedule: (target: FailureTarget, at: number, duration?: number) => void",
+      "set: (target: FailureTarget, down: boolean) => void",
+      "sim: Simulation"
+    ],
+    "FailureSpec": [
+      "at?: number",
+      "duration?: number",
+      "mtbf?: Dist",
+      "mttr?: Dist",
+      "target: string"
+    ],
+    "FailureTarget": [
+      "string"
+    ],
+    "Fleet": [
+      "new (sim: Simulation, opts: FleetOptions) => Fleet",
+      "accept: (_load: Load) => void",
+      "addDropoff: (opts: DropoffOptions) => FlowNode",
+      "addPickup: (opts: PickupOptions) => FlowNode",
+      "busyTimes: (now: number) => Iterable<[string, number]>",
+      "canAccept: (_load: LoadSize) => boolean",
+      "carry: { readonly ahead: number; readonly height: number; }",
+      "checkPart: (part: string, index: number) => string | null",
+      "distance: (a: number, b: number) => number",
+      "distanceTo: (vehicle: number, waypoint: string) => number",
+      "down: boolean",
+      "dropoffs: readonly FlowNode[]",
+      "handlingTime: number",
+      "id: string",
+      "kind: VehicleKind",
+      "lanes: readonly [number, number, boolean][]",
+      "patience: number",
+      "pickups: readonly FlowNode[]",
+      "placeVehicle: (index: number, waypoint: string) => void",
+      "policy: FleetPolicy",
+      "poseOf: (load: Load, out: Pose) => Pose",
+      "setPartDown: (_part: string, index: number, down: boolean) => void",
+      "sim: Simulation",
+      "speed: number",
+      "step: () => void",
+      "traffic: \"reserve\" | \"pibt\"",
+      "vehicles: readonly Vehicle[]",
+      "waypointIds: readonly string[]",
+      "waypointIndex: (id: string) => number",
+      "waypoints: readonly Vec3[]"
+    ],
+    "FleetAssignObservation": [
+      "fleet: Fleet",
+      "pickups: FleetPickupView[]",
+      "vehicles: readonly Vehicle[]"
+    ],
+    "FleetDropoff": [
+      "new (fleet: Fleet, id: string, waypoint: number, output: FlowNode, place?: readonly [number, number]) => FleetDropoff",
+      "accept: (_load: Load) => void",
+      "canAccept: (_load: LoadSize) => boolean",
+      "fleet: Fleet",
+      "id: string",
+      "outlets: () => readonly FlowNode[]",
+      "output: FlowNode",
+      "place: readonly [number, number]",
+      "poseOf: (_load: Load, out: Pose) => Pose",
+      "waypoint: number"
+    ],
+    "fleetNearestIdle": [
+      "FleetPolicy"
+    ],
+    "fleetNearestLoad": [
+      "FleetPolicy"
+    ],
+    "FleetOptions": [
+      "carry?: { ahead?: number; height?: number; }",
+      "handlingTime?: number",
+      "homes?: string[]",
+      "id: string",
+      "kind?: VehicleKind",
+      "lanes: [from: string, to: string, oneWay?: \"one-way\"][]",
+      "patience?: number",
+      "policy?: FleetPolicy",
+      "speed?: number",
+      "traffic?: \"reserve\" | \"pibt\"",
+      "vehicles: number",
+      "waypoints: Record<string, Vec3>"
+    ],
+    "FleetPickup": [
+      "new (fleet: Fleet, id: string, waypoint: number, capacity: number, place?: readonly [number, number], queueHeading?: number | undefined) => FleetPickup",
+      "accept: (load: Load) => void",
+      "canAccept: (_load: LoadSize) => boolean",
+      "capacity: number",
+      "claimed: number",
+      "fleet: Fleet",
+      "id: string",
+      "outlets: () => readonly FlowNode[]",
+      "place: readonly [number, number]",
+      "poseOf: (load: Load, out: Pose) => Pose",
+      "queueHeading?: number",
+      "waiting: Load[]",
+      "waypoint: number"
+    ],
+    "FleetPickupView": [
+      "id: string",
+      "next: Load",
+      "unclaimed: number",
+      "waiting: number",
+      "waypoint: string"
+    ],
+    "FleetPolicy": [
+      "assign?: (obs: FleetAssignObservation, ctx: DecisionContext) => { pickup: string; vehicle: number; } | null | undefined",
+      "dropoff?: (obs: { fleet: Fleet; vehicle: Vehicle; load: Load; dropoffs: string[]; }, ctx: DecisionContext) => string | undefined",
+      "outranks?: (obs: { fleet: Fleet; a: Vehicle; b: Vehicle; }, ctx: DecisionContext) => boolean | undefined",
+      "park?: (obs: { fleet: Fleet; vehicle: Vehicle; homes: string[]; }, ctx: DecisionContext) => string | null | undefined"
+    ],
+    "fleetRandom": [
+      "FleetPolicy"
+    ],
+    "FleetSpec": [
+      "carry?: { ahead?: number; height?: number; }",
+      "dropoffs: { id: string; at: string; output: string; place?: [number, number]; }[]",
+      "handlingTime?: number",
+      "homes?: string[]",
+      "id: string",
+      "kind?: \"amr\" | \"agv\" | \"forklift\"",
+      "lanes: ([string, string] | [string, string, \"one-way\"])[]",
+      "patience?: number",
+      "pickups: { id: string; at: string; capacity?: number; place?: [number, number]; queueHeading?: number; }[]",
+      "policy?: string | PolicyRef",
+      "speed?: number",
+      "traffic?: \"reserve\" | \"pibt\"",
+      "type: \"fleet\"",
+      "vehicles: number",
+      "waypoints: Record<string, Point>"
+    ],
+    "FlowNode": [
+      "accept: (load: Load) => void",
+      "canAccept: (load: LoadSize) => boolean",
+      "down?: boolean",
+      "id: string",
+      "outlets?: () => readonly FlowNode[]",
+      "poseOf: (load: Load, out: Pose) => Pose"
+    ],
+    "FORKLIFT_BODY": [
+      "VehicleBody"
+    ],
+    "Frame": [
+      "origin: Vec3",
+      "yaw: number"
+    ],
+    "GraphScenarioOptions": [
+      "name?: string",
+      "rate?: number",
+      "speed?: number"
+    ],
+    "GraphSegment": [
+      "a: P3",
+      "arc?: { cx: number; cz: number; sweep: number; }",
+      "b: P3",
+      "flow?: \"ab\" | \"ba\"",
+      "kind?: string",
+      "width?: number"
+    ],
+    "graphToScenario": [
+      "(graph: ConveyorGraph, opts?: GraphScenarioOptions) => ScenarioSpec"
+    ],
+    "HandlerSpec": [
+      "accel: number",
+      "handlingTime: number",
+      "speed: number"
+    ],
+    "hasPolicy": [
+      "(name: string) => boolean"
+    ],
+    "HeatKind": [
+      "\"congestion\" | \"utilisation\""
+    ],
+    "historyCSV": [
+      "(sim: Simulation) => string"
+    ],
+    "HistoryEntry": [
+      "at: string",
+      "event: string",
+      "t: number"
+    ],
+    "HistoryRow": [
+      "at: string",
+      "event: string",
+      "kind: string",
+      "load: number",
+      "t: number"
+    ],
+    "InductOptions": [
+      "at: number",
+      "capacity?: number",
+      "id: string",
+      "place?: [dx: number, dz: number]"
+    ],
+    "kpiDef": [
+      "(k: KpiSpec, nodes: Map<string, FlowNode>) => KpiDef"
+    ],
+    "KpiDef": [
+      "name: string",
+      "unit?: KpiUnit",
+      "value: (sim: Simulation) => number"
+    ],
+    "KpiRecorder": [
+      "new (sim: Simulation, kpis: KpiDef[], every?: number) => KpiRecorder",
+      "every: number",
+      "kpis: KpiDef[]",
+      "rows: KpiRow[]",
+      "sim: Simulation",
+      "step: () => void",
+      "toCSV: () => string"
+    ],
+    "KpiRow": [
+      "t: number"
+    ],
+    "KpiSpec": [
+      "count?: string",
+      "mean?: string",
+      "name: string",
+      "rate?: string",
+      "utilisation?: string"
+    ],
+    "KpiUnit": [
+      "\"percent\" | \"count\" | \"perHour\" | \"seconds\""
+    ],
+    "Layout": [
+      "conveyors: { id?: string; points: [number, number][]; speed?: number; }[]",
+      "stations: { id?: string; at: [number, number]; yaw?: number; processTime?: number; }[]"
+    ],
+    "LayoutOptions": [
+      "height?: number",
+      "name?: string",
+      "onWarning?: (message: string) => void",
+      "processTime?: number",
+      "rate?: number",
+      "snap?: number",
+      "speed?: number"
+    ],
+    "layoutProblems": [
+      "(sim: Simulation, opts?: ClearanceOptions) => string[]"
+    ],
+    "layoutToScenario": [
+      "(input: Layout, opts?: LayoutOptions) => ScenarioSpec"
+    ],
+    "LearnedPoint": [
+      "\"assign\" | \"chooseTask\" | \"station\""
+    ],
+    "LiftDecision": [
+      "aisle: StorageAisle",
+      "alternate: \"in\" | \"out\"",
+      "canIn: boolean",
+      "canOut: boolean",
+      "height: number",
+      "infeedWaiting: number",
+      "lift: number",
+      "outLevels: number[]",
+      "role: \"in\" | \"out\" | \"both\""
+    ],
+    "LiftInlet": [
+      "new (lift: VerticalLift, id: string, level: number, capacity: number) => LiftInlet",
+      "accept: (load: Load) => void",
+      "canAccept: (_load: LoadSize) => boolean",
+      "capacity: number",
+      "down: boolean",
+      "id: string",
+      "level: number",
+      "lift: VerticalLift",
+      "loads: Load[]",
+      "outlets: () => readonly FlowNode[]",
+      "poseOf: (load: Load, out: Pose) => Pose"
+    ],
+    "linearPolicy": [
+      "(kind: \"fleet\" | \"crew\" | \"release\", weights: readonly number[], scale?: readonly number[]) => FleetPolicy | CrewPolicy | ReleasePolicy"
+    ],
+    "LiveConnection": [
+      "close: () => void",
+      "open: boolean"
+    ],
+    "LiveFleet": [
+      "new (sim: Simulation, opts: LiveFleetOptions) => LiveFleet",
+      "accept: (_load: Load) => void",
+      "canAccept: (_load: LoadSize) => boolean",
+      "id: string",
+      "kind: \"amr\" | \"agv\" | \"forklift\"",
+      "max: number",
+      "poseOf: (_load: Load, out: Pose) => Pose",
+      "report: (r: VehicleReport) => void",
+      "sim: Simulation",
+      "step: () => void",
+      "vehicles: readonly LiveVehicle[]"
+    ],
+    "LiveFleetOptions": [
+      "dropAfter?: number",
+      "id: string",
+      "kind?: \"amr\" | \"agv\" | \"forklift\"",
+      "max?: number",
+      "smoothing?: number",
+      "staleAfter?: number"
+    ],
+    "LiveVehicle": [
+      "battery: number",
+      "driving: boolean",
+      "error: string",
+      "id: string",
+      "info: Record<string, unknown>",
+      "loaded: boolean",
+      "pos: Vec3",
+      "seen: number",
+      "stale: boolean",
+      "yaw: number"
+    ],
+    "Load": [
+      "new (id: number, createdAt: number, init?: LoadInit) => Load",
+      "color: number",
+      "createdAt: number",
+      "data: Record<string, unknown>",
+      "dest: string",
+      "height: number",
+      "history: HistoryEntry[]",
+      "historyLimit: number",
+      "holder: FlowNode",
+      "id: number",
+      "kind: string",
+      "length: number",
+      "log: (t: number, at: string, event: string) => void",
+      "movedStep: number",
+      "onLog: (e: HistoryEntry) => void",
+      "s: number",
+      "width: number"
+    ],
+    "LoadInit": [
+      "color?: number",
+      "data?: Record<string, unknown>",
+      "dest?: string",
+      "height?: number",
+      "kind?: string",
+      "length?: number",
+      "width?: number"
+    ],
+    "loadOverlaps": [
+      "(sim: Simulation, margin?: number) => [string, string][]"
+    ],
+    "LoadSize": [
+      "height?: number",
+      "length: number",
+      "width?: number"
+    ],
+    "LoadSpec": [
+      "color?: string | number",
+      "data?: Record<string, unknown>",
+      "dest?: string | string[]",
+      "height?: number",
+      "kind?: string",
+      "length?: number",
+      "width?: number"
+    ],
+    "LoopSorter": [
+      "new (sim: Simulation, opts: LoopSorterOptions) => LoopSorter",
+      "accept: (_load: Load) => void",
+      "addChute: (opts: ChuteOptions) => LoopSorter",
+      "addInduct: (opts: InductOptions) => FlowNode",
+      "busyTimes: () => Iterable<[string, number]>",
+      "canAccept: (_load: LoadSize) => boolean",
+      "carrierAt: (i: number) => number",
+      "carrierCount: number",
+      "carrierLoad: (i: number) => Load | null",
+      "carrierPose: (i: number, out?: Pose) => Pose",
+      "checkPart: (part: string, index: number) => string | null",
+      "chuteList: readonly { at: number; node: FlowNode; reject: boolean; }[]",
+      "down: boolean",
+      "fill: number",
+      "id: string",
+      "inducts: readonly FlowNode[]",
+      "length: number",
+      "maxLaps: number",
+      "outlets: () => readonly FlowNode[]",
+      "path: Path",
+      "pitch: number",
+      "policy: SorterPolicy",
+      "poseOf: (load: Load, out: Pose) => Pose",
+      "setPartDown: (_part: string, index: number, down: boolean) => void",
+      "sim: Simulation",
+      "speed: number",
+      "step: () => void",
+      "style: \"tilt-tray\" | \"cross-belt\""
+    ],
+    "LoopSorterOptions": [
+      "carriers?: number",
+      "id: string",
+      "maxLaps?: number",
+      "path: Path",
+      "pitch?: number",
+      "policy?: SorterPolicy",
+      "speed?: number",
+      "style?: \"tilt-tray\" | \"cross-belt\""
+    ],
+    "makePolicy": [
+      "<T extends object>(kind: PolicyKind, ref: string | PolicyRef) => T"
+    ],
+    "markBusy": [
+      "(sim: Simulation) => BusyMark"
+    ],
+    "Metrics": [
+      "new () => Metrics",
+      "count: (name: string) => number",
+      "inc: (name: string, n?: number) => void",
+      "keepSamples: boolean",
+      "mark: (name: string, t: number, n?: number) => void",
+      "maxWindow: number",
+      "ratePerHour: (name: string, now: number, window?: number) => number",
+      "snapshot: () => Record<string, number>",
+      "stat: (name: string) => Stat",
+      "statNames: () => string[]"
+    ],
+    "mlpPolicy": [
+      "(kind: \"fleet\" | \"crew\" | \"release\", net: MlpSpec, scale?: readonly number[]) => FleetPolicy | CrewPolicy | ReleasePolicy"
+    ],
+    "mlpScore": [
+      "(net: MlpSpec, x: readonly number[]) => number"
+    ],
+    "MlpSpec": [
+      "layers: { w: number[][]; b: number[]; act?: \"relu\" | \"linear\"; }[]"
+    ],
+    "monitor": [
+      "(sim: Simulation, opts?: MonitorOptions) => Monitor"
+    ],
+    "Monitor": [
+      "new (sim: Simulation, opts?: MonitorOptions) => Monitor",
+      "blockedShare: () => ReadonlyMap<string, number>",
+      "every: number",
+      "heat: (kind: HeatKind) => ReadonlyMap<string, number>",
+      "meanCongestion: () => ReadonlyMap<string, number>",
+      "sim: Simulation",
+      "step: () => void",
+      "window: number"
+    ],
+    "MonitorOptions": [
+      "every?: number",
+      "window?: number"
+    ],
+    "MotionLimits": [
+      "accel: number",
+      "speed: number"
+    ],
+    "Mover": [
+      "new (position: number, limits: MotionLimits) => Mover",
+      "isMoving: (now: number) => boolean",
+      "limits: MotionLimits",
+      "positionAt: (now: number) => number",
+      "start: (now: number, target: number) => number",
+      "target: number"
+    ],
+    "mqttConnect": [
+      "(clientId: string, keepAlive: number, username?: string, password?: string) => Uint8Array"
+    ],
+    "MqttOptions": [
+      "WebSocket?: SocketCtor",
+      "clientId?: string",
+      "keepAlive?: number",
+      "onMessage: (topic: string, payload: unknown) => void",
+      "onStatus?: (status: \"connecting\" | \"open\" | \"closed\" | \"error\", detail?: string) => void",
+      "password?: string",
+      "reconnect?: number",
+      "topics: string[]",
+      "username?: string"
+    ],
+    "mqttSubscribe": [
+      "(id: number, topics: string[]) => Uint8Array"
+    ],
+    "NearMiss": [
+      "at: Vec3",
+      "closed: boolean",
+      "distance: number",
+      "person: string",
+      "t: number",
+      "vehicle: string"
+    ],
+    "newObb": [
+      "() => Obb"
+    ],
+    "NodeSpec": [
+      "TrackSpec | StationSpec | CrewSpec | AisleSpec | SourceSpec | SinkSpec | SorterSpec | WorkstationSpec | FleetSpec | PalletizerSpec | DepalletizerSpec | DockSpec"
+    ],
+    "Obb": [
+      "c: [number, number, number]",
+      "h: [number, number, number]",
+      "u: [number, number, number]",
+      "v: [number, number, number]",
+      "w: [number, number, number]"
+    ],
+    "obbOf": [
+      "(shape: BoxShape, at: Placement, out?: Obb) => Obb"
+    ],
+    "obbOverlap": [
+      "(a: Obb, b: Obb) => boolean"
+    ],
+    "Order": [
+      "completedAt?: number",
+      "createdAt: number",
+      "id: number",
+      "lines: OrderLine[]"
+    ],
+    "OrderLine": [
+      "order: Order",
+      "pickedAt?: number",
+      "sku: string"
+    ],
+    "OrdersSpec": [
+      "id?: string",
+      "lines?: Dist",
+      "rate: number | [number, number][]",
+      "release: { from: string[]; to: string[]; wip?: number; returnTo?: \"any\" | \"origin\"; policy?: string | PolicyRef; }",
+      "skus: { count: number; zipf?: number; }",
+      "type: \"orders\""
+    ],
+    "OrderStream": [
+      "new (sim: Simulation, opts: OrderStreamOptions) => OrderStream",
+      "count: number",
+      "id: string",
+      "profile: RateProfile",
+      "rng: Rng",
+      "sim: Simulation"
+    ],
+    "OrderStreamOptions": [
+      "id?: string",
+      "limit?: number",
+      "lines?: Dist",
+      "onOrder: (order: Order, sim: Simulation) => void",
+      "rate: number | [number, number][]",
+      "skuName?: (i: number) => string",
+      "skus: SkuMix"
+    ],
+    "overlap": [
+      "(s1: Shape, p1: Placement, s2: Shape, p2: Placement) => boolean"
+    ],
+    "pairedComparison": [
+      "(baseline: unknown, variant: unknown, opts?: ReplicateOptions) => PairedDifference[]"
+    ],
+    "PairedDifference": [
+      "base: Summary",
+      "diff: Summary",
+      "kpi: string",
+      "relative: number",
+      "significant: boolean",
+      "variant: Summary"
+    ],
+    "pairResults": [
+      "(baseline: readonly { kpis: { name: string; value: number; }[]; }[], variant: readonly { kpis: { name: string; value: number; }[]; }[], level?: number) => PairedDifference[]"
+    ],
+    "Palletizer": [
+      "new (sim: Simulation, opts: PalletizerOptions) => Palletizer",
+      "accept: (load: Load) => void",
+      "busy: BusyTracker",
+      "busyTimes: (now: number) => Iterable<[string, number]>",
+      "canAccept: (_load: LoadSize) => boolean",
+      "down: boolean",
+      "frame: Frame",
+      "id: string",
+      "layers: number",
+      "outlets: () => readonly FlowNode[]",
+      "output: FlowNode",
+      "pattern: (c: { length: number; width: number; }) => { cols: number; rows: number; turned: boolean; count: number; }",
+      "perLayer: number",
+      "placement: { load: Load; since: number; duration: number; from: Pose; }",
+      "poseOf: (load: Load, out: Pose) => Pose",
+      "sim: Simulation",
+      "size: number",
+      "stack: Load[]",
+      "step: () => void",
+      "utilisation: () => number"
+    ],
+    "PalletizerOptions": [
+      "cycleTime?: number",
+      "id: string",
+      "layers?: number",
+      "output?: FlowNode",
+      "pallet?: LoadInit",
+      "perLayer?: number",
+      "position: Vec3",
+      "yaw?: number"
+    ],
+    "PalletizerSpec": [
+      "cycleTime?: number",
+      "id: string",
+      "layers?: number",
+      "output?: string",
+      "pallet?: LoadSpec",
+      "perLayer?: number",
+      "position: Point",
+      "type: \"palletizer\"",
+      "yaw?: number"
+    ],
+    "palletPattern": [
+      "(palletLength: number, palletWidth: number, c: { length: number; width: number; }) => { cols: number; rows: number; turned: boolean; }"
+    ],
+    "PalletStack": [
+      "cases: number",
+      "cols: number",
+      "deck: number",
+      "rows: number",
+      "size: [number, number, number]",
+      "turned: boolean"
+    ],
+    "parseDxf": [
+      "(text: string) => { entities: DxfEntity[]; insunits: number | null; }"
+    ],
+    "Path": [
+      "new (points: Vec3[]) => Path",
+      "static from: (start: Vec3, headingDeg?: number) => PathBuilder",
+      "static line: (a: Vec3, b: Vec3) => Path",
+      "end: Vec3",
+      "length: number",
+      "pointAt: (s: number, out: Pose) => Pose",
+      "points: readonly Vec3[]",
+      "start: Vec3",
+      "tangentAt: (s: number, out?: Vec3) => Vec3"
+    ],
+    "PathBuilder": [
+      "new (start: Vec3, heading: number) => PathBuilder",
+      "arc: (radius: number, angleDeg: number, rise?: number) => PathBuilder",
+      "build: () => Path",
+      "climb: (length: number, rise: number) => PathBuilder",
+      "headingDeg: number",
+      "position: Vec3",
+      "straight: (length: number) => PathBuilder",
+      "to: (point: Vec3) => PathBuilder"
+    ],
+    "PathSpec": [
+      "heading?: number",
+      "segments: Segment[]",
+      "start: Point"
+    ],
+    "PickRelease": [
+      "new (sim: Simulation, opts: PickReleaseOptions) => PickRelease",
+      "add: (order: Order) => void",
+      "assigned: (stationId: string) => number",
+      "backlog: OrderLine[]",
+      "id: string",
+      "pass: () => void",
+      "policy: ReleasePolicy",
+      "sim: Simulation",
+      "stationIds: string[]"
+    ],
+    "PickReleaseOptions": [
+      "every?: number",
+      "id?: string",
+      "lookahead?: number",
+      "policy?: ReleasePolicy",
+      "returnTo?: \"any\" | \"origin\"",
+      "skuOf?: (load: Load) => string | undefined",
+      "stations: Station[]",
+      "storage: StorageAisle[]",
+      "wip?: number"
+    ],
+    "PickupOptions": [
+      "at: string",
+      "capacity?: number",
+      "id: string",
+      "place?: [dx: number, dz: number]",
+      "queueHeading?: number"
+    ],
+    "Placement": [
+      "pitch?: number",
+      "x: number",
+      "y: number",
+      "yaw?: number",
+      "z: number"
+    ],
+    "Point": [
+      "[number, number, number]"
+    ],
+    "pointInObb": [
+      "(b: Obb, x: number, y: number, z: number) => boolean"
+    ],
+    "PolicyKind": [
+      "\"fleet\" | \"crew\" | \"release\" | \"storage\" | \"sorter\""
+    ],
+    "policyNames": [
+      "(kind?: PolicyKind) => { name: string; kind: PolicyKind; description: string; }[]"
+    ],
+    "PolicyRef": [
+      "name: string",
+      "params?: Record<string, unknown>"
+    ],
+    "pose": [
+      "() => Pose"
+    ],
+    "Pose": [
+      "pitch: number",
+      "x: number",
+      "y: number",
+      "yaw: number",
+      "z: number"
+    ],
+    "ProximityMonitor": [
+      "new (sim: Simulation, opts: ProximityOptions) => ProximityMonitor",
+      "count: number",
+      "dy: number",
+      "events: NearMiss[]",
+      "flush: () => void",
+      "id: string",
+      "laneWidth: number",
+      "openCount: number",
+      "radius: number",
+      "sim: Simulation",
+      "step: () => void"
+    ],
+    "ProximityOptions": [
+      "crews: Crew[]",
+      "dy?: number",
+      "fleets: Fleet[]",
+      "id?: string",
+      "laneWidth?: number",
+      "radius?: number"
+    ],
+    "RandomFailureHandle": [
+      "stop: () => void",
+      "stopped: boolean"
+    ],
+    "RandomFailureOptions": [
+      "mtbf: Dist",
+      "mttr: Dist",
+      "startAfter?: number"
+    ],
+    "RateProfile": [
+      "new (points: number | [number, number][], period?: number) => RateProfile",
+      "next: (t: number, rng: Rng) => number",
+      "peak: number",
+      "period: number",
+      "rateAt: (t: number) => number"
+    ],
+    "registerPolicy": [
+      "(name: string, kind: PolicyKind, make: (params: Record<string, unknown>) => object, description?: string) => void"
+    ],
+    "releaseLeastAssigned": [
+      "ReleasePolicy"
+    ],
+    "ReleasePolicy": [
+      "aisles?: (obs: { release: PickRelease; line: OrderLine; station: Station; aisles: StorageAisle[]; }, ctx: DecisionContext) => string[] | undefined",
+      "station?: (obs: { release: PickRelease; line: OrderLine; stations: { station: Station; assigned: number; }[]; }, ctx: DecisionContext) => string | null | undefined"
+    ],
+    "releaseRoundRobin": [
+      "() => ReleasePolicy"
+    ],
+    "ReplicateOptions": [
+      "duration?: number",
+      "kpis?: (built: BuiltScenario) => KpiDef[]",
+      "level?: number",
+      "seeds?: number[]",
+      "warmup?: number"
+    ],
+    "replicateScenario": [
+      "(scenario: unknown, opts?: ReplicateOptions) => Replication"
+    ],
+    "Replication": [
+      "kpis: string[]",
+      "seeds: number[]",
+      "summary: Summary[]",
+      "values: number[][]"
+    ],
+    "RetrieveOption": [
+      "address: SlotAddress",
+      "levelQueue: number",
+      "load: Load"
+    ],
+    "Rng": [
+      "new (seed?: number) => Rng",
+      "static derive: (seed: number, name: string) => Rng",
+      "chance: (p: number) => boolean",
+      "exp: (mean: number) => number",
+      "getState: () => number",
+      "int: (min: number, max: number) => number",
+      "next: () => number",
+      "pick: <T>(items: readonly T[]) => T",
+      "range: (min: number, max: number) => number",
+      "setState: (state: number) => void"
+    ],
+    "Router": [
+      "(load: Load, track: Track, sim: Simulation) => FlowNode | null"
+    ],
+    "runScenario": [
+      "(input: unknown, opts?: SimulationOptions & { duration?: number; }) => { sim: Simulation; built: BuiltScenario; }"
+    ],
+    "sample": [
+      "(d: Dist, rng: Rng) => number"
+    ],
+    "SCENARIO_LIMITS": [
+      "{ readonly maxSeed: 4294967295; readonly maxDuration: 2592000; readonly minDt: 0.0001; readonly maxDt: 10; readonly maxLevels: 200; readonly maxBays: 5000; readonly maxVehicles: 2000; readonly maxCrew: 2000; readonly maxCarriers: 20000; readonly maxCapacity: 100000; }"
+    ],
+    "ScenarioBuilder": [
+      "(sim: Simulation) => T"
+    ],
+    "ScenarioError": [
+      "new (issues: ScenarioIssue[]) => ScenarioError",
+      "issues: ScenarioIssue[]",
+      "message: string",
+      "name: string",
+      "stack?: string"
+    ],
+    "ScenarioIssue": [
+      "message: string",
+      "path: string"
+    ],
+    "scenarioJsonSchema": [
+      "{ readonly $schema: \"https://json-schema.org/draft/2020-12/schema\"; readonly $id: \"https://github.com/davidscotttufts/openflow3d/schema/scenario-v1.json\"; readonly title: \"openflow3d scenario\"; readonly type: \"object\"; readonly required: readonly [\"version\", \"nodes\"]; readonly additionalProperties: false; readonly properties: { readonly $schema: { readonly type: \"string\"; }; readonly version: { readonly const: 1; }; readonly name: { readonly type: \"string\"; }; readonly description: { readonly type: \"string\"; }; readonly seed: { readonly type: \"integer\"; readonly minimum: 0; readonly maximum: 4294967295; }; readonly dt: { readonly type: \"number\"; readonly minimum: 0.0001; readonly maximum: 10; }; readonly duration: { readonly type: \"number\"; readonly exclusiveMinimum: 0; readonly maximum: 2592000; }; readonly warmup: { readonly type: \"number\"; readonly minimum: 0; readonly description: \"Seconds to run before a view shows the first frame.\"; }; readonly nodes: { readonly type: \"array\"; readonly minItems: 1; readonly items: { readonly oneOf: readonly [{ readonly type: \"object\"; readonly required: readonly [\"type\", \"id\", \"path\"]; readonly additionalProperties: false; readonly properties: { readonly type: { readonly const: \"track\"; }; readonly id: { readonly type: \"string\"; }; readonly path: { type: string; required: string[]; additionalProperties: boolean; properties: { start: { type: string; items: { type: string; }; minItems: number; maxItems: number; description: string; }; heading: { type: string; }; segments: { type: string; items: { oneOf: ({ type: string; required: string[]; properties: { straight: { type: string; exclusiveMinimum: number; }; arc?: undefined; climb?: undefined; to?: undefined; }; additionalProperties: boolean; } | { type: string; required: string[]; properties: { arc: { type: string; items: { type: string; }; minItems: number; maxItems: number; description: string; }; straight?: undefined; climb?: undefined; to?: undefined; }; additionalProperties: boolean; } | { type: string; required: string[]; properties: { climb: { type: string; items: { type: string; }; minItems: number; maxItems: number; description: string; }; straight?: undefined; arc?: undefined; to?: undefined; }; additionalProperties: boolean; } | { type: string; required: string[]; properties: { to: { type: string; items: { type: string; }; minItems: number; maxItems: number; description: string; }; straight?: undefined; arc?: undefined; climb?: undefined; }; additionalProperties: boolean; })[]; }; minItems: number; }; }; }; readonly speed: { readonly type: \"number\"; readonly exclusiveMinimum: 0; }; readonly spacing: { readonly type: \"number\"; readonly minimum: 0; }; readonly width: { readonly type: \"number\"; readonly exclusiveMinimum: 0; }; readonly policy: { readonly enum: readonly [\"wait\", \"recirculate\"]; }; readonly exits: { readonly type: \"array\"; readonly items: { readonly type: \"string\"; }; }; readonly style: { readonly enum: readonly [\"roller\", \"belt\"]; }; readonly supports: { readonly enum: readonly [\"legs\", \"hangers\", \"none\"]; readonly description: \"How a raised conveyor is held up. Default \\\"legs\\\".\"; }; }; }, { readonly type: \"object\"; readonly required: readonly [\"type\", \"id\", \"position\", \"processTime\"]; readonly additionalProperties: false; readonly properties: { readonly type: { readonly const: \"station\"; }; readonly id: { readonly type: \"string\"; }; readonly position: { type: string; items: { type: string; }; minItems: number; maxItems: number; description: string; }; readonly yaw: { readonly type: \"number\"; }; readonly capacity: { readonly type: \"integer\"; readonly minimum: 1; }; readonly processTime: { description: string; oneOf: ({ type: string; minimum: number; required?: undefined; properties?: undefined; additionalProperties?: undefined; } | { type: string; required: string[]; properties: { const: { type: string; }; uniform?: undefined; exp?: undefined; normal?: undefined; triangular?: undefined; lognormal?: undefined; choice?: undefined; }; additionalProperties: boolean; minimum?: undefined; } | { type: string; required: string[]; properties: { uniform: { type: string; items: { type: string; }; minItems: number; maxItems: number; }; const?: undefined; exp?: undefined; normal?: undefined; triangular?: undefined; lognormal?: undefined; choice?: undefined; }; additionalProperties: boolean; minimum?: undefined; } | { type: string; required: string[]; properties: { exp: { type: string; minimum: number; }; const?: undefined; uniform?: undefined; normal?: undefined; triangular?: undefined; lognormal?: undefined; choice?: undefined; }; additionalProperties: boolean; minimum?: undefined; } | { type: string; required: string[]; properties: { normal: { type: string; items: { type: string; }; minItems: number; maxItems: number; }; const?: undefined; uniform?: undefined; exp?: undefined; triangular?: undefined; lognormal?: undefined; choice?: undefined; }; additionalProperties: boolean; minimum?: undefined; } | { type: string; required: string[]; properties: { triangular: { type: string; items: { type: string; }; minItems: number; maxItems: number; }; const?: undefined; uniform?: undefined; exp?: undefined; normal?: undefined; lognormal?: undefined; choice?: undefined; }; additionalProperties: boolean; minimum?: undefined; } | { type: string; required: string[]; properties: { lognormal: { type: string; items: { type: string; }; minItems: number; maxItems: number; }; const?: undefined; uniform?: undefined; exp?: undefined; normal?: undefined; triangular?: undefined; choice?: undefined; }; additionalProperties: boolean; minimum?: undefined; } | { type: string; required: string[]; properties: { choice: { type: string; items: { type: string; items: { type: string; }; minItems: number; maxItems: number; }; }; const?: undefined; uniform?: undefined; exp?: undefined; normal?: undefined; triangular?: undefined; lognormal?: undefined; }; additionalProperties: boolean; minimum?: undefined; })[]; }; readonly output: { readonly type: \"string\"; }; readonly slotPitch: { readonly type: \"number\"; readonly exclusiveMinimum: 0; }; readonly columns: { readonly type: \"integer\"; readonly minimum: 1; readonly description: \"Load positions across the station; the rest go in rows. Default 1.\"; }; readonly operator: { readonly enum: readonly [\"human\", \"none\"]; readonly description: \"\\\"none\\\" for a machine. Default \\\"human\\\".\"; }; readonly operatorAt: { readonly type: \"array\"; readonly items: { readonly type: \"number\"; }; readonly minItems: 2; readonly maxItems: 2; }; readonly crew: { readonly type: \"string\"; readonly description: \"Id of a crew whose people walk here to do the work.\"; }; readonly crewPriority: { readonly type: \"number\"; readonly description: \"Priority of this station for the crew (higher first). Default 0.\"; }; readonly crewSkill: { readonly type: \"string\"; readonly description: \"A skill the crew member must have to work here.\"; }; }; }, { readonly type: \"object\"; readonly required: readonly [\"type\", \"id\", \"home\"]; readonly additionalProperties: false; readonly description: \"A pool of people who walk to the stations that name it as their crew.\"; readonly properties: { readonly type: { readonly const: \"crew\"; }; readonly id: { readonly type: \"string\"; }; readonly home: { type: string; items: { type: string; }; minItems: number; maxItems: number; description: string; }; readonly size: { readonly type: \"integer\"; readonly minimum: 1; readonly maximum: 2000; }; readonly speed: { readonly type: \"number\"; readonly exclusiveMinimum: 0; readonly description: \"Walking speed in m/s. Default 1.2.\"; }; readonly route: { readonly enum: readonly [\"manhattan\", \"straight\"]; }; readonly returnHome: { readonly type: \"boolean\"; }; readonly shifts: { readonly type: \"array\"; readonly items: { readonly type: \"array\"; readonly items: { readonly type: \"number\"; readonly minimum: 0; readonly maximum: 86400; }; readonly minItems: 2; readonly maxItems: 2; }; readonly description: \"Working hours as [start, end] seconds of the day.\"; }; readonly breaks: { readonly type: \"object\"; readonly required: readonly [\"after\", \"length\"]; readonly additionalProperties: false; readonly properties: { readonly after: { readonly type: \"number\"; readonly exclusiveMinimum: 0; }; readonly length: { readonly type: \"number\"; readonly minimum: 0; }; }; }; readonly fatigue: { readonly type: \"number\"; readonly minimum: 0; readonly description: \"Work slows by this share per hour since the last break.\"; }; readonly learning: { readonly type: \"object\"; readonly required: readonly [\"first\", \"halfLife\"]; readonly additionalProperties: false; readonly properties: { readonly first: { readonly type: \"number\"; readonly minimum: 1; }; readonly halfLife: { readonly type: \"number\"; readonly exclusiveMinimum: 0; }; }; }; readonly skills: { readonly type: \"array\"; readonly items: { readonly type: \"array\"; readonly items: { readonly type: \"string\"; }; }; }; readonly walkGraph: { readonly type: \"object\"; readonly required: readonly [\"waypoints\", \"lanes\"]; readonly additionalProperties: false; readonly properties: { readonly waypoints: { readonly type: \"object\"; readonly additionalProperties: { type: string; items: { type: string; }; minItems: number; maxItems: number; description: string; }; }; readonly lanes: { readonly type: \"array\"; readonly items: { readonly type: \"array\"; readonly items: { readonly type: \"string\"; }; readonly minItems: 2; readonly maxItems: 2; }; }; }; }; readonly policy: { description: string; oneOf: ({ type: string; required?: undefined; additionalProperties?: undefined; properties?: undefined; } | { type: string; required: string[]; additionalProperties: boolean; properties: { name: { type: string; }; params: { type: string; }; }; })[]; }; }; }, { readonly type: \"object\"; readonly required: readonly [\"type\", \"id\", \"position\"]; readonly additionalProperties: false; readonly properties: { readonly type: { readonly const: \"aisle\"; }; readonly id: { readonly type: \"string\"; }; readonly position: { type: string; items: { type: string; }; minItems: number; maxItems: number; description: string; }; readonly yaw: { readonly type: \"number\"; }; readonly levels: { readonly type: \"integer\"; readonly minimum: 1; readonly maximum: 200; }; readonly bays: { readonly type: \"integer\"; readonly minimum: 1; readonly maximum: 5000; }; readonly depth: { readonly enum: readonly [1, 2]; }; readonly lifts: { readonly enum: readonly [1, 2]; }; readonly liftLoads: { readonly type: \"integer\"; readonly minimum: 1; readonly description: \"Loads per lift trip (load-handling devices \\u00D7 loads each). Default 1.\"; }; readonly bayPitch: { readonly type: \"number\"; }; readonly levelHeight: { readonly type: \"number\"; }; readonly firstLevel: { readonly type: \"number\"; }; readonly transferHeight: { readonly type: \"number\"; }; readonly slotDepth: { readonly type: \"number\"; readonly exclusiveMinimum: 0; readonly description: \"Rack depth per storage position in metres. Default 0.65.\"; }; readonly frontLength: { readonly type: \"number\"; readonly minimum: 0; readonly description: \"Distance from the lift to the first bay in metres. Default 3 (longer if the buffers need it).\"; }; readonly bufferCapacity: { readonly type: \"integer\"; readonly minimum: 1; readonly description: \"In-rack buffer places per level, each direction. Default 2.\"; }; readonly queueCapacity: { readonly type: \"integer\"; readonly minimum: 1; readonly description: \"Infeed and outfeed queue places at the front. Default 3.\"; }; readonly shuttle: { type: string; additionalProperties: boolean; properties: { speed: { type: string; }; accel: { type: string; }; handlingTime: { type: string; }; }; }; readonly lift: { type: string; additionalProperties: boolean; properties: { speed: { type: string; }; accel: { type: string; }; handlingTime: { type: string; }; }; }; readonly output: { readonly type: \"string\"; }; readonly fill: { readonly type: \"object\"; readonly additionalProperties: false; readonly properties: { readonly count: { readonly type: \"integer\"; readonly minimum: 0; }; readonly share: { readonly type: \"number\"; readonly minimum: 0; readonly maximum: 1; }; readonly skus: { readonly type: \"integer\"; readonly minimum: 1; }; readonly load: { type: string; additionalProperties: boolean; properties: { kind: { type: string; }; length: { type: string; exclusiveMinimum: number; }; width: { type: string; exclusiveMinimum: number; }; height: { type: string; exclusiveMinimum: number; }; dest: { oneOf: ({ type: string; items?: undefined; minItems?: undefined; } | { type: string; items: { type: string; }; minItems: number; })[]; description: string; }; color: { oneOf: ({ type: string; pattern: string; } | { type: string; pattern?: undefined; })[]; }; data: { type: string; }; }; }; }; }; readonly policy: { description: string; oneOf: ({ type: string; required?: undefined; additionalProperties?: undefined; properties?: undefined; } | { type: string; required: string[]; additionalProperties: boolean; properties: { name: { type: string; }; params: { type: string; }; }; })[]; }; }; }, { readonly type: \"object\"; readonly required: readonly [\"type\", \"id\", \"output\"]; readonly additionalProperties: false; readonly properties: { readonly type: { readonly const: \"source\"; }; readonly id: { readonly type: \"string\"; }; readonly output: { readonly type: \"string\"; }; readonly interval: { description: string; oneOf: ({ type: string; minimum: number; required?: undefined; properties?: undefined; additionalProperties?: undefined; } | { type: string; required: string[]; properties: { const: { type: string; }; uniform?: undefined; exp?: undefined; normal?: undefined; triangular?: undefined; lognormal?: undefined; choice?: undefined; }; additionalProperties: boolean; minimum?: undefined; } | { type: string; required: string[]; properties: { uniform: { type: string; items: { type: string; }; minItems: number; maxItems: number; }; const?: undefined; exp?: undefined; normal?: undefined; triangular?: undefined; lognormal?: undefined; choice?: undefined; }; additionalProperties: boolean; minimum?: undefined; } | { type: string; required: string[]; properties: { exp: { type: string; minimum: number; }; const?: undefined; uniform?: undefined; normal?: undefined; triangular?: undefined; lognormal?: undefined; choice?: undefined; }; additionalProperties: boolean; minimum?: undefined; } | { type: string; required: string[]; properties: { normal: { type: string; items: { type: string; }; minItems: number; maxItems: number; }; const?: undefined; uniform?: undefined; exp?: undefined; triangular?: undefined; lognormal?: undefined; choice?: undefined; }; additionalProperties: boolean; minimum?: undefined; } | { type: string; required: string[]; properties: { triangular: { type: string; items: { type: string; }; minItems: number; maxItems: number; }; const?: undefined; uniform?: undefined; exp?: undefined; normal?: undefined; lognormal?: undefined; choice?: undefined; }; additionalProperties: boolean; minimum?: undefined; } | { type: string; required: string[]; properties: { lognormal: { type: string; items: { type: string; }; minItems: number; maxItems: number; }; const?: undefined; uniform?: undefined; exp?: undefined; normal?: undefined; triangular?: undefined; choice?: undefined; }; additionalProperties: boolean; minimum?: undefined; } | { type: string; required: string[]; properties: { choice: { type: string; items: { type: string; items: { type: string; }; minItems: number; maxItems: number; }; }; const?: undefined; uniform?: undefined; exp?: undefined; normal?: undefined; triangular?: undefined; lognormal?: undefined; }; additionalProperties: boolean; minimum?: undefined; })[]; }; readonly rate: { description: string; oneOf: ({ type: string; minimum: number; items?: undefined; minItems?: undefined; } | { type: string; items: { type: string; items: { type: string; }; minItems: number; maxItems: number; }; minItems: number; minimum?: undefined; })[]; }; readonly limit: { readonly type: \"integer\"; readonly minimum: 1; }; readonly load: { type: string; additionalProperties: boolean; properties: { kind: { type: string; }; length: { type: string; exclusiveMinimum: number; }; width: { type: string; exclusiveMinimum: number; }; height: { type: string; exclusiveMinimum: number; }; dest: { oneOf: ({ type: string; items?: undefined; minItems?: undefined; } | { type: string; items: { type: string; }; minItems: number; })[]; description: string; }; color: { oneOf: ({ type: string; pattern: string; } | { type: string; pattern?: undefined; })[]; }; data: { type: string; }; }; }; }; }, { readonly type: \"object\"; readonly required: readonly [\"type\", \"id\"]; readonly additionalProperties: false; readonly properties: { readonly type: { readonly const: \"sink\"; }; readonly id: { readonly type: \"string\"; }; readonly position: { type: string; items: { type: string; }; minItems: number; maxItems: number; description: string; }; }; }, { readonly type: \"object\"; readonly description: \"Closed-loop tilt-tray or cross-belt sorter. Inducts are node ids that tracks lead into.\"; readonly required: readonly [\"type\", \"id\", \"path\", \"inducts\", \"chutes\"]; readonly additionalProperties: false; readonly properties: { readonly type: { readonly const: \"sorter\"; }; readonly id: { readonly type: \"string\"; }; readonly path: { type: string; required: string[]; additionalProperties: boolean; properties: { start: { type: string; items: { type: string; }; minItems: number; maxItems: number; description: string; }; heading: { type: string; }; segments: { type: string; items: { oneOf: ({ type: string; required: string[]; properties: { straight: { type: string; exclusiveMinimum: number; }; arc?: undefined; climb?: undefined; to?: undefined; }; additionalProperties: boolean; } | { type: string; required: string[]; properties: { arc: { type: string; items: { type: string; }; minItems: number; maxItems: number; description: string; }; straight?: undefined; climb?: undefined; to?: undefined; }; additionalProperties: boolean; } | { type: string; required: string[]; properties: { climb: { type: string; items: { type: string; }; minItems: number; maxItems: number; description: string; }; straight?: undefined; arc?: undefined; to?: undefined; }; additionalProperties: boolean; } | { type: string; required: string[]; properties: { to: { type: string; items: { type: string; }; minItems: number; maxItems: number; description: string; }; straight?: undefined; arc?: undefined; climb?: undefined; }; additionalProperties: boolean; })[]; }; minItems: number; }; }; }; readonly carriers: { readonly type: \"integer\"; readonly minimum: 1; readonly maximum: 20000; }; readonly pitch: { readonly type: \"number\"; readonly exclusiveMinimum: 0; }; readonly speed: { readonly type: \"number\"; readonly exclusiveMinimum: 0; }; readonly style: { readonly enum: readonly [\"tilt-tray\", \"cross-belt\"]; }; readonly maxLaps: { readonly type: \"integer\"; readonly minimum: 1; }; readonly inducts: { readonly type: \"array\"; readonly minItems: 1; readonly items: { readonly type: \"object\"; readonly required: readonly [\"id\", \"at\"]; readonly additionalProperties: false; readonly properties: { readonly id: { readonly type: \"string\"; }; readonly at: { readonly type: \"number\"; readonly minimum: 0; }; readonly capacity: { readonly type: \"integer\"; readonly minimum: 1; }; readonly place: { readonly type: \"array\"; readonly items: { readonly type: \"number\"; }; readonly minItems: 2; readonly maxItems: 2; }; }; }; }; readonly chutes: { readonly type: \"array\"; readonly minItems: 1; readonly items: { readonly type: \"object\"; readonly required: readonly [\"at\", \"to\"]; readonly additionalProperties: false; readonly properties: { readonly at: { readonly type: \"number\"; readonly minimum: 0; }; readonly to: { readonly type: \"string\"; }; readonly reject: { readonly type: \"boolean\"; }; }; }; }; readonly policy: { description: string; oneOf: ({ type: string; required?: undefined; additionalProperties?: undefined; properties?: undefined; } | { type: string; required: string[]; additionalProperties: boolean; properties: { name: { type: string; }; params: { type: string; }; }; })[]; }; }; }, { readonly type: \"object\"; readonly description: \"Goods-to-person workstation. Tracks lead into \\\"<id>.source\\\" and \\\"<id>.order\\\".\"; readonly required: readonly [\"type\", \"id\", \"position\"]; readonly additionalProperties: false; readonly properties: { readonly type: { readonly const: \"workstation\"; }; readonly id: { readonly type: \"string\"; }; readonly position: { type: string; items: { type: string; }; minItems: number; maxItems: number; description: string; }; readonly yaw: { readonly type: \"number\"; }; readonly orderPorts: { readonly type: \"integer\"; readonly minimum: 1; }; readonly holdSource: { readonly type: \"boolean\"; readonly description: \"Keep a source load while an order that needs its SKU is on its way. Default false.\"; }; readonly maxHold: { readonly type: \"number\"; readonly exclusiveMinimum: 0; readonly description: \"Longest a source is held for an inbound order, in seconds. Default 120.\"; }; readonly sourcePorts: { readonly type: \"integer\"; readonly minimum: 1; }; readonly pickTime: { description: string; oneOf: ({ type: string; minimum: number; required?: undefined; properties?: undefined; additionalProperties?: undefined; } | { type: string; required: string[]; properties: { const: { type: string; }; uniform?: undefined; exp?: undefined; normal?: undefined; triangular?: undefined; lognormal?: undefined; choice?: undefined; }; additionalProperties: boolean; minimum?: undefined; } | { type: string; required: string[]; properties: { uniform: { type: string; items: { type: string; }; minItems: number; maxItems: number; }; const?: undefined; exp?: undefined; normal?: undefined; triangular?: undefined; lognormal?: undefined; choice?: undefined; }; additionalProperties: boolean; minimum?: undefined; } | { type: string; required: string[]; properties: { exp: { type: string; minimum: number; }; const?: undefined; uniform?: undefined; normal?: undefined; triangular?: undefined; lognormal?: undefined; choice?: undefined; }; additionalProperties: boolean; minimum?: undefined; } | { type: string; required: string[]; properties: { normal: { type: string; items: { type: string; }; minItems: number; maxItems: number; }; const?: undefined; uniform?: undefined; exp?: undefined; triangular?: undefined; lognormal?: undefined; choice?: undefined; }; additionalProperties: boolean; minimum?: undefined; } | { type: string; required: string[]; properties: { triangular: { type: string; items: { type: string; }; minItems: number; maxItems: number; }; const?: undefined; uniform?: undefined; exp?: undefined; normal?: undefined; lognormal?: undefined; choice?: undefined; }; additionalProperties: boolean; minimum?: undefined; } | { type: string; required: string[]; properties: { lognormal: { type: string; items: { type: string; }; minItems: number; maxItems: number; }; const?: undefined; uniform?: undefined; exp?: undefined; normal?: undefined; triangular?: undefined; choice?: undefined; }; additionalProperties: boolean; minimum?: undefined; } | { type: string; required: string[]; properties: { choice: { type: string; items: { type: string; items: { type: string; }; minItems: number; maxItems: number; }; }; const?: undefined; uniform?: undefined; exp?: undefined; normal?: undefined; triangular?: undefined; lognormal?: undefined; }; additionalProperties: boolean; minimum?: undefined; })[]; }; readonly sourceOutput: { readonly type: \"string\"; }; readonly orderOutput: { readonly type: \"string\"; }; readonly operator: { readonly enum: readonly [\"human\", \"robot\"]; }; readonly operatorAt: { readonly type: \"array\"; readonly items: { readonly type: \"number\"; }; readonly minItems: 2; readonly maxItems: 2; }; }; }, { readonly type: \"object\"; readonly description: \"Mobile robots on a waypoint graph. Pickups are node ids that tracks lead into.\"; readonly required: readonly [\"type\", \"id\", \"vehicles\", \"waypoints\", \"lanes\", \"pickups\", \"dropoffs\"]; readonly additionalProperties: false; readonly properties: { readonly type: { readonly const: \"fleet\"; }; readonly id: { readonly type: \"string\"; }; readonly kind: { readonly enum: readonly [\"amr\", \"agv\", \"forklift\"]; }; readonly vehicles: { readonly type: \"integer\"; readonly minimum: 1; readonly maximum: 2000; }; readonly speed: { readonly type: \"number\"; readonly exclusiveMinimum: 0; }; readonly handlingTime: { readonly type: \"number\"; readonly minimum: 0; }; readonly patience: { readonly type: \"number\"; readonly minimum: 0; }; readonly traffic: { readonly enum: readonly [\"reserve\", \"pibt\"]; }; readonly waypoints: { readonly type: \"object\"; readonly additionalProperties: { type: string; items: { type: string; }; minItems: number; maxItems: number; description: string; }; }; readonly lanes: { readonly type: \"array\"; readonly minItems: 1; readonly items: { readonly type: \"array\"; readonly minItems: 2; readonly maxItems: 3; readonly prefixItems: readonly [{ readonly type: \"string\"; }, { readonly type: \"string\"; }, { readonly const: \"one-way\"; }]; }; }; readonly homes: { readonly type: \"array\"; readonly items: { readonly type: \"string\"; }; }; readonly pickups: { readonly type: \"array\"; readonly minItems: 1; readonly items: { readonly type: \"object\"; readonly required: readonly [\"id\", \"at\"]; readonly additionalProperties: false; readonly properties: { readonly id: { readonly type: \"string\"; }; readonly at: { readonly type: \"string\"; }; readonly capacity: { readonly type: \"integer\"; readonly minimum: 1; }; readonly place: { readonly type: \"array\"; readonly items: { readonly type: \"number\"; }; readonly minItems: 2; readonly maxItems: 2; }; readonly queueHeading: { readonly type: \"number\"; }; }; }; }; readonly dropoffs: { readonly type: \"array\"; readonly minItems: 1; readonly items: { readonly type: \"object\"; readonly required: readonly [\"id\", \"at\", \"output\"]; readonly additionalProperties: false; readonly properties: { readonly id: { readonly type: \"string\"; }; readonly at: { readonly type: \"string\"; }; readonly output: { readonly type: \"string\"; }; readonly place: { readonly type: \"array\"; readonly items: { readonly type: \"number\"; }; readonly minItems: 2; readonly maxItems: 2; }; }; }; }; readonly carry: { readonly type: \"object\"; readonly additionalProperties: false; readonly properties: { readonly ahead: { readonly type: \"number\"; }; readonly height: { readonly type: \"number\"; }; }; }; readonly policy: { description: string; oneOf: ({ type: string; required?: undefined; additionalProperties?: undefined; properties?: undefined; } | { type: string; required: string[]; additionalProperties: boolean; properties: { name: { type: string; }; params: { type: string; }; }; })[]; }; }; }, { readonly type: \"object\"; readonly required: readonly [\"type\", \"id\", \"position\"]; readonly additionalProperties: false; readonly properties: { readonly type: { readonly const: \"palletizer\"; }; readonly id: { readonly type: \"string\"; }; readonly position: { type: string; items: { type: string; }; minItems: number; maxItems: number; description: string; }; readonly yaw: { readonly type: \"number\"; }; readonly perLayer: { readonly type: \"integer\"; readonly minimum: 1; }; readonly layers: { readonly type: \"integer\"; readonly minimum: 1; }; readonly cycleTime: { readonly type: \"number\"; readonly minimum: 0; }; readonly output: { readonly type: \"string\"; }; readonly pallet: { type: string; additionalProperties: boolean; properties: { kind: { type: string; }; length: { type: string; exclusiveMinimum: number; }; width: { type: string; exclusiveMinimum: number; }; height: { type: string; exclusiveMinimum: number; }; dest: { oneOf: ({ type: string; items?: undefined; minItems?: undefined; } | { type: string; items: { type: string; }; minItems: number; })[]; description: string; }; color: { oneOf: ({ type: string; pattern: string; } | { type: string; pattern?: undefined; })[]; }; data: { type: string; }; }; }; }; }, { readonly type: \"object\"; readonly required: readonly [\"type\", \"id\", \"position\"]; readonly additionalProperties: false; readonly properties: { readonly type: { readonly const: \"depalletizer\"; }; readonly id: { readonly type: \"string\"; }; readonly position: { type: string; items: { type: string; }; minItems: number; maxItems: number; description: string; }; readonly yaw: { readonly type: \"number\"; }; readonly cycleTime: { readonly type: \"number\"; readonly minimum: 0; }; readonly cases: { readonly type: \"integer\"; readonly minimum: 1; }; readonly case: { type: string; additionalProperties: boolean; properties: { kind: { type: string; }; length: { type: string; exclusiveMinimum: number; }; width: { type: string; exclusiveMinimum: number; }; height: { type: string; exclusiveMinimum: number; }; dest: { oneOf: ({ type: string; items?: undefined; minItems?: undefined; } | { type: string; items: { type: string; }; minItems: number; })[]; description: string; }; color: { oneOf: ({ type: string; pattern: string; } | { type: string; pattern?: undefined; })[]; }; data: { type: string; }; }; }; readonly output: { readonly type: \"string\"; }; readonly palletOutput: { readonly type: \"string\"; }; }; }, { readonly type: \"object\"; readonly description: \"Truck dock door: inbound trucks are unloaded onto output; outbound trucks take loads.\"; readonly required: readonly [\"type\", \"id\", \"position\", \"mode\", \"interval\"]; readonly additionalProperties: false; readonly properties: { readonly type: { readonly const: \"dock\"; }; readonly id: { readonly type: \"string\"; }; readonly position: { type: string; items: { type: string; }; minItems: number; maxItems: number; description: string; }; readonly yaw: { readonly type: \"number\"; }; readonly mode: { readonly enum: readonly [\"inbound\", \"outbound\"]; }; readonly interval: { description: string; oneOf: ({ type: string; minimum: number; required?: undefined; properties?: undefined; additionalProperties?: undefined; } | { type: string; required: string[]; properties: { const: { type: string; }; uniform?: undefined; exp?: undefined; normal?: undefined; triangular?: undefined; lognormal?: undefined; choice?: undefined; }; additionalProperties: boolean; minimum?: undefined; } | { type: string; required: string[]; properties: { uniform: { type: string; items: { type: string; }; minItems: number; maxItems: number; }; const?: undefined; exp?: undefined; normal?: undefined; triangular?: undefined; lognormal?: undefined; choice?: undefined; }; additionalProperties: boolean; minimum?: undefined; } | { type: string; required: string[]; properties: { exp: { type: string; minimum: number; }; const?: undefined; uniform?: undefined; normal?: undefined; triangular?: undefined; lognormal?: undefined; choice?: undefined; }; additionalProperties: boolean; minimum?: undefined; } | { type: string; required: string[]; properties: { normal: { type: string; items: { type: string; }; minItems: number; maxItems: number; }; const?: undefined; uniform?: undefined; exp?: undefined; triangular?: undefined; lognormal?: undefined; choice?: undefined; }; additionalProperties: boolean; minimum?: undefined; } | { type: string; required: string[]; properties: { triangular: { type: string; items: { type: string; }; minItems: number; maxItems: number; }; const?: undefined; uniform?: undefined; exp?: undefined; normal?: undefined; lognormal?: undefined; choice?: undefined; }; additionalProperties: boolean; minimum?: undefined; } | { type: string; required: string[]; properties: { lognormal: { type: string; items: { type: string; }; minItems: number; maxItems: number; }; const?: undefined; uniform?: undefined; exp?: undefined; normal?: undefined; triangular?: undefined; choice?: undefined; }; additionalProperties: boolean; minimum?: undefined; } | { type: string; required: string[]; properties: { choice: { type: string; items: { type: string; items: { type: string; }; minItems: number; maxItems: number; }; }; const?: undefined; uniform?: undefined; exp?: undefined; normal?: undefined; triangular?: undefined; lognormal?: undefined; }; additionalProperties: boolean; minimum?: undefined; })[]; }; readonly firstAt: { readonly type: \"number\"; readonly minimum: 0; }; readonly capacity: { readonly type: \"integer\"; readonly minimum: 1; }; readonly trailer: { readonly type: \"object\"; readonly additionalProperties: false; readonly properties: { readonly length: { readonly type: \"number\"; readonly exclusiveMinimum: 0; }; readonly width: { readonly type: \"number\"; readonly exclusiveMinimum: 0; }; readonly height: { readonly type: \"number\"; readonly exclusiveMinimum: 0; }; }; }; readonly handlingTime: { readonly type: \"number\"; readonly minimum: 0; }; readonly load: { type: string; additionalProperties: boolean; properties: { kind: { type: string; }; length: { type: string; exclusiveMinimum: number; }; width: { type: string; exclusiveMinimum: number; }; height: { type: string; exclusiveMinimum: number; }; dest: { oneOf: ({ type: string; items?: undefined; minItems?: undefined; } | { type: string; items: { type: string; }; minItems: number; })[]; description: string; }; color: { oneOf: ({ type: string; pattern: string; } | { type: string; pattern?: undefined; })[]; }; data: { type: string; }; }; }; readonly output: { readonly type: \"string\"; }; readonly maxDwell: { readonly type: \"number\"; readonly minimum: 0; }; readonly maneuverTime: { readonly type: \"number\"; readonly minimum: 0; }; readonly unloadTo: { readonly type: \"array\"; readonly items: { readonly type: \"number\"; }; readonly minItems: 2; readonly maxItems: 2; }; }; }]; }; }; readonly demand: { readonly type: \"array\"; readonly items: { readonly type: \"object\"; readonly required: readonly [\"type\", \"rate\", \"skus\", \"release\"]; readonly additionalProperties: false; readonly properties: { readonly type: { readonly const: \"orders\"; }; readonly id: { readonly type: \"string\"; }; readonly rate: { description: string; oneOf: ({ type: string; minimum: number; items?: undefined; minItems?: undefined; } | { type: string; items: { type: string; items: { type: string; }; minItems: number; maxItems: number; }; minItems: number; minimum?: undefined; })[]; }; readonly lines: { description: string; oneOf: ({ type: string; minimum: number; required?: undefined; properties?: undefined; additionalProperties?: undefined; } | { type: string; required: string[]; properties: { const: { type: string; }; uniform?: undefined; exp?: undefined; normal?: undefined; triangular?: undefined; lognormal?: undefined; choice?: undefined; }; additionalProperties: boolean; minimum?: undefined; } | { type: string; required: string[]; properties: { uniform: { type: string; items: { type: string; }; minItems: number; maxItems: number; }; const?: undefined; exp?: undefined; normal?: undefined; triangular?: undefined; lognormal?: undefined; choice?: undefined; }; additionalProperties: boolean; minimum?: undefined; } | { type: string; required: string[]; properties: { exp: { type: string; minimum: number; }; const?: undefined; uniform?: undefined; normal?: undefined; triangular?: undefined; lognormal?: undefined; choice?: undefined; }; additionalProperties: boolean; minimum?: undefined; } | { type: string; required: string[]; properties: { normal: { type: string; items: { type: string; }; minItems: number; maxItems: number; }; const?: undefined; uniform?: undefined; exp?: undefined; triangular?: undefined; lognormal?: undefined; choice?: undefined; }; additionalProperties: boolean; minimum?: undefined; } | { type: string; required: string[]; properties: { triangular: { type: string; items: { type: string; }; minItems: number; maxItems: number; }; const?: undefined; uniform?: undefined; exp?: undefined; normal?: undefined; lognormal?: undefined; choice?: undefined; }; additionalProperties: boolean; minimum?: undefined; } | { type: string; required: string[]; properties: { lognormal: { type: string; items: { type: string; }; minItems: number; maxItems: number; }; const?: undefined; uniform?: undefined; exp?: undefined; normal?: undefined; triangular?: undefined; choice?: undefined; }; additionalProperties: boolean; minimum?: undefined; } | { type: string; required: string[]; properties: { choice: { type: string; items: { type: string; items: { type: string; }; minItems: number; maxItems: number; }; }; const?: undefined; uniform?: undefined; exp?: undefined; normal?: undefined; triangular?: undefined; lognormal?: undefined; }; additionalProperties: boolean; minimum?: undefined; })[]; }; readonly skus: { readonly type: \"object\"; readonly required: readonly [\"count\"]; readonly additionalProperties: false; readonly properties: { readonly count: { readonly type: \"integer\"; readonly minimum: 1; }; readonly zipf: { readonly type: \"number\"; readonly minimum: 0; }; }; }; readonly release: { readonly type: \"object\"; readonly required: readonly [\"from\", \"to\"]; readonly additionalProperties: false; readonly properties: { readonly from: { readonly type: \"array\"; readonly items: { readonly type: \"string\"; }; readonly minItems: 1; }; readonly to: { readonly type: \"array\"; readonly items: { readonly type: \"string\"; }; readonly minItems: 1; }; readonly wip: { readonly type: \"integer\"; readonly minimum: 1; }; readonly returnTo: { readonly enum: readonly [\"any\", \"origin\"]; }; readonly policy: { description: string; oneOf: ({ type: string; required?: undefined; additionalProperties?: undefined; properties?: undefined; } | { type: string; required: string[]; additionalProperties: boolean; properties: { name: { type: string; }; params: { type: string; }; }; })[]; }; }; }; }; }; }; readonly failures: { readonly type: \"array\"; readonly items: { readonly type: \"object\"; readonly required: readonly [\"target\"]; readonly additionalProperties: false; readonly properties: { readonly target: { readonly type: \"string\"; readonly description: \"\\\"<node>\\\", \\\"<aisle>/shuttle/<level>\\\", \\\"<aisle>/lift/<i>\\\", \\\"<sorter>/chute/<i>\\\" or \\\"<fleet>/vehicle/<i>\\\"\"; }; readonly at: { readonly type: \"number\"; readonly minimum: 0; }; readonly duration: { readonly type: \"number\"; readonly exclusiveMinimum: 0; }; readonly mtbf: { description: string; oneOf: ({ type: string; minimum: number; required?: undefined; properties?: undefined; additionalProperties?: undefined; } | { type: string; required: string[]; properties: { const: { type: string; }; uniform?: undefined; exp?: undefined; normal?: undefined; triangular?: undefined; lognormal?: undefined; choice?: undefined; }; additionalProperties: boolean; minimum?: undefined; } | { type: string; required: string[]; properties: { uniform: { type: string; items: { type: string; }; minItems: number; maxItems: number; }; const?: undefined; exp?: undefined; normal?: undefined; triangular?: undefined; lognormal?: undefined; choice?: undefined; }; additionalProperties: boolean; minimum?: undefined; } | { type: string; required: string[]; properties: { exp: { type: string; minimum: number; }; const?: undefined; uniform?: undefined; normal?: undefined; triangular?: undefined; lognormal?: undefined; choice?: undefined; }; additionalProperties: boolean; minimum?: undefined; } | { type: string; required: string[]; properties: { normal: { type: string; items: { type: string; }; minItems: number; maxItems: number; }; const?: undefined; uniform?: undefined; exp?: undefined; triangular?: undefined; lognormal?: undefined; choice?: undefined; }; additionalProperties: boolean; minimum?: undefined; } | { type: string; required: string[]; properties: { triangular: { type: string; items: { type: string; }; minItems: number; maxItems: number; }; const?: undefined; uniform?: undefined; exp?: undefined; normal?: undefined; lognormal?: undefined; choice?: undefined; }; additionalProperties: boolean; minimum?: undefined; } | { type: string; required: string[]; properties: { lognormal: { type: string; items: { type: string; }; minItems: number; maxItems: number; }; const?: undefined; uniform?: undefined; exp?: undefined; normal?: undefined; triangular?: undefined; choice?: undefined; }; additionalProperties: boolean; minimum?: undefined; } | { type: string; required: string[]; properties: { choice: { type: string; items: { type: string; items: { type: string; }; minItems: number; maxItems: number; }; }; const?: undefined; uniform?: undefined; exp?: undefined; normal?: undefined; triangular?: undefined; lognormal?: undefined; }; additionalProperties: boolean; minimum?: undefined; })[]; }; readonly mttr: { description: string; oneOf: ({ type: string; minimum: number; required?: undefined; properties?: undefined; additionalProperties?: undefined; } | { type: string; required: string[]; properties: { const: { type: string; }; uniform?: undefined; exp?: undefined; normal?: undefined; triangular?: undefined; lognormal?: undefined; choice?: undefined; }; additionalProperties: boolean; minimum?: undefined; } | { type: string; required: string[]; properties: { uniform: { type: string; items: { type: string; }; minItems: number; maxItems: number; }; const?: undefined; exp?: undefined; normal?: undefined; triangular?: undefined; lognormal?: undefined; choice?: undefined; }; additionalProperties: boolean; minimum?: undefined; } | { type: string; required: string[]; properties: { exp: { type: string; minimum: number; }; const?: undefined; uniform?: undefined; normal?: undefined; triangular?: undefined; lognormal?: undefined; choice?: undefined; }; additionalProperties: boolean; minimum?: undefined; } | { type: string; required: string[]; properties: { normal: { type: string; items: { type: string; }; minItems: number; maxItems: number; }; const?: undefined; uniform?: undefined; exp?: undefined; triangular?: undefined; lognormal?: undefined; choice?: undefined; }; additionalProperties: boolean; minimum?: undefined; } | { type: string; required: string[]; properties: { triangular: { type: string; items: { type: string; }; minItems: number; maxItems: number; }; const?: undefined; uniform?: undefined; exp?: undefined; normal?: undefined; lognormal?: undefined; choice?: undefined; }; additionalProperties: boolean; minimum?: undefined; } | { type: string; required: string[]; properties: { lognormal: { type: string; items: { type: string; }; minItems: number; maxItems: number; }; const?: undefined; uniform?: undefined; exp?: undefined; normal?: undefined; triangular?: undefined; choice?: undefined; }; additionalProperties: boolean; minimum?: undefined; } | { type: string; required: string[]; properties: { choice: { type: string; items: { type: string; items: { type: string; }; minItems: number; maxItems: number; }; }; const?: undefined; uniform?: undefined; exp?: undefined; normal?: undefined; triangular?: undefined; lognormal?: undefined; }; additionalProperties: boolean; minimum?: undefined; })[]; }; }; }; }; readonly kpis: { readonly type: \"array\"; readonly items: { readonly type: \"object\"; readonly required: readonly [\"name\"]; readonly additionalProperties: false; readonly properties: { readonly name: { readonly type: \"string\"; }; readonly count: { readonly type: \"string\"; }; readonly rate: { readonly type: \"string\"; }; readonly mean: { readonly type: \"string\"; }; readonly utilisation: { readonly type: \"string\"; }; }; }; }; }; }"
+    ],
+    "ScenarioSpec": [
+      "demand?: OrdersSpec[]",
+      "description?: string",
+      "dt?: number",
+      "duration?: number",
+      "failures?: FailureSpec[]",
+      "kpis?: KpiSpec[]",
+      "name?: string",
+      "nodes: NodeSpec[]",
+      "seed?: number",
+      "version: 1",
+      "warmup?: number"
+    ],
+    "scenarioTimeline": [
+      "(input: unknown, opts?: TimelineOptions) => Timeline<BuiltScenario>"
+    ],
+    "ScheduledEvent": [
+      "cancelled: boolean",
+      "fn: () => void",
+      "seq: number",
+      "time: number"
+    ],
+    "scoringPolicy": [
+      "(kind: \"fleet\", score: Scorer) => FleetPolicy",
+      "(kind: \"crew\", score: Scorer) => CrewPolicy",
+      "(kind: \"release\", score: Scorer) => ReleasePolicy"
+    ],
+    "Segment": [
+      "{ straight: number; } | { arc: [radius: number, degrees: number] | [radius: number, degrees: number, rise: number]; } | { climb: [length: number, rise: number]; } | { to: Point; }"
+    ],
+    "segmentHitsObb": [
+      "(b: Obb, px: number, py: number, pz: number, qx: number, qy: number, qz: number) => boolean"
+    ],
+    "setPose": [
+      "(out: Pose, x: number, y: number, z: number, yaw?: number, pitch?: number) => Pose"
+    ],
+    "ShiftingBottleneck": [
+      "new (sim: Simulation, opts?: ShiftingOptions) => ShiftingBottleneck",
+      "interval: number",
+      "measuredTime: number",
+      "reset: () => void",
+      "shares: () => BottleneckShare[]",
+      "sim: Simulation",
+      "since: number",
+      "step: () => void"
+    ],
+    "ShiftingOptions": [
+      "active?: number",
+      "include?: (id: string) => boolean",
+      "interval?: number"
+    ],
+    "ShuttleDecision": [
+      "aisle: StorageAisle",
+      "alternate: \"store\" | \"retrieve\"",
+      "canRetrieve: boolean",
+      "canStore: boolean",
+      "inbound: Load",
+      "level: number",
+      "retrieveQueue: readonly Load[]"
+    ],
+    "SimEvents": [
+      "availability: { target: string; down: boolean; }",
+      "processed: { station: string; load: Load; }"
+    ],
+    "Simulation": [
+      "new (opts?: SimulationOptions) => Simulation",
+      "add: <T extends object>(item: T) => T",
+      "advanceTo: (t: number, maxSteps?: number) => number",
+      "at: (t: number, fn: () => void) => ScheduledEvent",
+      "busySources: readonly BusySource[]",
+      "cancel: (ev: ScheduledEvent) => void",
+      "closestTo: (candidates: readonly FlowNode[], dest: string | null) => FlowNode | null",
+      "createLoad: (init?: LoadInit, createdBy?: string) => Load",
+      "distancesTo: (destId: string) => Map<FlowNode, number>",
+      "dt: number",
+      "emit: <K extends keyof SimEvents>(event: K, e: SimEvents[K]) => void",
+      "failable: (id: string) => Failable | undefined",
+      "forEachLoad: (fn: (load: Load, pose: Pose) => void) => void",
+      "getLoad: (id: number) => Load | undefined",
+      "historyLog: HistoryRow[]",
+      "invalidateRoutes: () => void",
+      "loadCount: number",
+      "loadHistory: number",
+      "loads: IterableIterator<Load>",
+      "loadsCreated: number",
+      "loadsRemoved: number",
+      "metrics: Metrics",
+      "node: <T extends FlowNode = FlowNode>(id: string) => T",
+      "nodes: IterableIterator<FlowNode>",
+      "on: <K extends keyof SimEvents>(event: K, fn: (e: SimEvents[K]) => void) => () => void",
+      "poseOf: (load: Load, out?: Pose) => Pose | null",
+      "recordHistory: boolean",
+      "removeLoad: (load: Load) => void",
+      "removedLoadSeconds: number",
+      "rng: Rng",
+      "rngFor: (name: string) => Rng",
+      "route: (track: Track, load: Load) => FlowNode | null",
+      "run: (duration: number) => number",
+      "schedule: (delay: number, fn: () => void) => ScheduledEvent",
+      "seed: number",
+      "step: () => void",
+      "stepCount: number",
+      "stream: (name: string) => Rng",
+      "streamMode: \"shared\" | \"separate\"",
+      "time: number",
+      "track: (opts: TrackOptions) => Track",
+      "tracks: readonly Track[]"
+    ],
+    "SimulationOptions": [
+      "dt?: number",
+      "keepSamples?: boolean",
+      "loadHistory?: number",
+      "recordHistory?: boolean",
+      "seed?: number",
+      "streams?: \"shared\" | \"separate\""
+    ],
+    "simulationWorld": [
+      "(sim: Simulation, opts?: SimulationWorldOptions) => CollisionWorld"
+    ],
+    "SimulationWorldOptions": [
+      "beltStep?: number",
+      "laneWidth?: number",
+      "vehicles?: Record<string, { length: number; width: number; height?: number; }>"
+    ],
+    "Sink": [
+      "new (sim: Simulation, opts: SinkOptions) => Sink",
+      "accept: (load: Load) => void",
+      "canAccept: (_load: LoadSize) => boolean",
+      "id: string",
+      "poseOf: (_load: Load, out: Pose) => Pose",
+      "sim: Simulation"
+    ],
+    "SinkOptions": [
+      "id: string",
+      "onConsume?: (load: Load, sim: Simulation) => void",
+      "position?: Vec3"
+    ],
+    "SinkSpec": [
+      "id: string",
+      "position?: Point",
+      "type: \"sink\""
+    ],
+    "SkuMix": [
+      "count: number",
+      "zipf?: number"
+    ],
+    "skuName": [
+      "(i: number) => string"
+    ],
+    "SkuSampler": [
+      "new (mix: SkuMix) => SkuSampler",
+      "draw: (rng: Rng) => number",
+      "mix: SkuMix"
+    ],
+    "SlotAddress": [
+      "bay: number",
+      "deep: number",
+      "level: number",
+      "side: 1 | -1"
+    ],
+    "SorterInduct": [
+      "new (sorter: LoopSorter, opts: InductOptions) => SorterInduct",
+      "accept: (load: Load) => void",
+      "at: number",
+      "canAccept: (_load: LoadSize) => boolean",
+      "capacity: number",
+      "down: boolean",
+      "id: string",
+      "outlets: () => readonly FlowNode[]",
+      "place: readonly [number, number]",
+      "poseOf: (load: Load, out: Pose) => Pose",
+      "sorter: LoopSorter",
+      "waiting: Load[]"
+    ],
+    "sorterNearest": [
+      "SorterPolicy"
+    ],
+    "SorterPolicy": [
+      "chute?: (obs: { sorter: LoopSorter; load: Load; chutes: string[]; }, ctx: DecisionContext) => string | null | undefined"
+    ],
+    "sorterRandom": [
+      "SorterPolicy"
+    ],
+    "SorterSpec": [
+      "carriers?: number",
+      "chutes: { at: number; to: string; reject?: boolean; }[]",
+      "id: string",
+      "inducts: { id: string; at: number; capacity?: number; place?: [number, number]; }[]",
+      "maxLaps?: number",
+      "path: PathSpec",
+      "pitch?: number",
+      "policy?: string | PolicyRef",
+      "speed?: number",
+      "style?: \"tilt-tray\" | \"cross-belt\"",
+      "type: \"sorter\""
+    ],
+    "Source": [
+      "new (sim: Simulation, opts: SourceOptions) => Source",
+      "count: number",
+      "id: string",
+      "rng: Rng",
+      "sim: Simulation",
+      "step: () => void",
+      "stop: () => void"
+    ],
+    "SourceOptions": [
+      "id: string",
+      "interval: number | ((sim: Simulation, rng: Rng) => number)",
+      "limit?: number",
+      "make?: (sim: Simulation, index: number, rng: Rng) => LoadInit | null",
+      "output: FlowNode",
+      "startAt?: number"
+    ],
+    "SourceSpec": [
+      "id: string",
+      "interval?: Dist",
+      "limit?: number",
+      "load?: LoadSpec",
+      "output: string",
+      "rate?: number | [number, number][]",
+      "type: \"source\""
+    ],
+    "Spread": [
+      "max: number",
+      "mean: number",
+      "min: number"
+    ],
+    "Stat": [
+      "new () => Stat",
+      "add: (v: number) => void",
+      "count: number",
+      "keep: () => Stat",
+      "keeping: boolean",
+      "max: number",
+      "mean: number",
+      "min: number",
+      "quantile: (q: number) => number",
+      "stdev: number",
+      "sum: number",
+      "variance: number"
+    ],
+    "StaticCheck": [
+      "detail: string",
+      "name: string",
+      "status: \"pass\" | \"warn\" | \"fail\"",
+      "values?: Record<string, number>"
+    ],
+    "staticChecks": [
+      "(scenario: unknown) => StaticCheck[]"
+    ],
+    "Station": [
+      "new (sim: Simulation, opts: StationOptions) => Station",
+      "accept: (load: Load) => void",
+      "busy: BusyTracker",
+      "canAccept: (_load: LoadSize) => boolean",
+      "capacity: number",
+      "columns: number",
+      "crew: Crew",
+      "down: boolean",
+      "frame: Frame",
+      "id: string",
+      "occupancy: number",
+      "open: boolean",
+      "operator: \"none\" | \"human\"",
+      "operatorAt: readonly [number, number]",
+      "output: FlowNode",
+      "poseOf: (load: Load, out: Pose) => Pose",
+      "rows: number",
+      "sim: Simulation",
+      "slotPitch: number",
+      "step: () => void",
+      "utilisation: () => number"
+    ],
+    "StationOptions": [
+      "capacity?: number",
+      "columns?: number",
+      "crew?: Crew",
+      "crewPriority?: number",
+      "crewSkill?: string",
+      "id: string",
+      "onDone?: (load: Load, sim: Simulation) => void",
+      "operator?: \"none\" | \"human\"",
+      "operatorAt?: [number, number]",
+      "output?: FlowNode",
+      "position: Vec3",
+      "processTime: number | ((load: Load, sim: Simulation) => number)",
+      "slotPitch?: number",
+      "yaw?: number"
+    ],
+    "StationSpec": [
+      "capacity?: number",
+      "columns?: number",
+      "crew?: string",
+      "crewPriority?: number",
+      "crewSkill?: string",
+      "id: string",
+      "operator?: \"none\" | \"human\"",
+      "operatorAt?: [number, number]",
+      "output?: string",
+      "position: Point",
+      "processTime: Dist",
+      "slotPitch?: number",
+      "type: \"station\"",
+      "yaw?: number"
+    ],
+    "stationView": [
+      "({ line, stations }: { line: OrderLine; stations: { station: { id: string; }; assigned: number; }[]; }, now: number) => StationView"
+    ],
+    "StationView": [
+      "line: { sku: string; order: number; waited: number; }",
+      "stations: { id: string; assigned: number; }[]"
+    ],
+    "StatSummary": [
+      "count: number",
+      "max: number",
+      "mean: number",
+      "min: number",
+      "stdev: number"
+    ],
+    "Stepper": [
+      "step: () => void"
+    ],
+    "StorageAisle": [
+      "new (sim: Simulation, opts: StorageAisleOptions) => StorageAisle",
+      "accept: (load: Load) => void",
+      "available: () => Load[]",
+      "bayPitch: number",
+      "bayX: (bay: number) => number",
+      "bays: number",
+      "bufferCapacity: number",
+      "bufferX: number",
+      "canAccept: (_load: LoadSize) => boolean",
+      "cancelRetrieve: (load: Load) => boolean",
+      "depth: 2 | 1",
+      "down: boolean",
+      "fill: (count: number, make?: (i: number) => Parameters<Simulation[\"createLoad\"]>[0]) => Load[]",
+      "firstLevel: number",
+      "frame: Frame",
+      "frontLength: number",
+      "handoverX: number",
+      "id: string",
+      "isLiftDown: (i: number) => boolean",
+      "isShuttleDown: (level: number) => boolean",
+      "levelHeight: number",
+      "levelOf: (load: Load) => number",
+      "levelY: (level: number) => number",
+      "levels: number",
+      "liftBusyTime: (i: number) => number",
+      "liftCount: number",
+      "liftHalf: number",
+      "liftLoads: number",
+      "liftSpec: HandlerSpec",
+      "liftStates: () => { z: number; y: number; role: string; down: boolean; }[]",
+      "liftUtilisation: (i: number) => number",
+      "liftX: number",
+      "locate: (load: Load) => AisleSpot | null",
+      "output: FlowNode",
+      "pendingRetrievals: () => Load[]",
+      "place: (load: Load, slot?: number) => number",
+      "policy: StoragePolicy",
+      "poseOf: (load: Load, out: Pose) => Pose",
+      "queueCapacity: number",
+      "rackLength: number",
+      "retrieve: (load: Load, dest?: string | null) => boolean",
+      "retrieveWhere: (match: (load: Load) => boolean, dest?: string | null) => Load | null",
+      "setLiftDown: (i: number, down: boolean) => void",
+      "setShuttleDown: (level: number, down: boolean) => void",
+      "shuttleBusyTime: (level: number) => number",
+      "shuttlePositions: () => number[]",
+      "shuttleSpec: HandlerSpec",
+      "shuttleUtilisation: (level: number) => number",
+      "sim: Simulation",
+      "slotAddress: (slot: number) => SlotAddress",
+      "slotCount: number",
+      "slotDepth: number",
+      "slotIndex: (a: SlotAddress) => number",
+      "slotLocal: (slot: number) => [number, number, number]",
+      "slots: Load[]",
+      "step: () => void",
+      "stored: number",
+      "transferHeight: number"
+    ],
+    "StorageAisleOptions": [
+      "bayPitch?: number",
+      "bays?: number",
+      "bufferCapacity?: number",
+      "depth?: 2 | 1",
+      "firstLevel?: number",
+      "frontLength?: number",
+      "id: string",
+      "levelHeight?: number",
+      "levels?: number",
+      "lift?: Partial<HandlerSpec>",
+      "liftLoads?: number",
+      "lifts?: 2 | 1",
+      "onRetrieved?: (load: Load, sim: Simulation) => void",
+      "onStored?: (load: Load, sim: Simulation) => void",
+      "output?: FlowNode",
+      "policy?: StoragePolicy",
+      "position: Vec3",
+      "queueCapacity?: number",
+      "shuttle?: Partial<HandlerSpec>",
+      "slotDepth?: number",
+      "transferHeight?: number",
+      "yaw?: number"
+    ],
+    "storageLeastBusy": [
+      "StoragePolicy"
+    ],
+    "storageNearFront": [
+      "StoragePolicy"
+    ],
+    "storageOutboundFirst": [
+      "StoragePolicy"
+    ],
+    "StoragePolicy": [
+      "lift?: (obs: LiftDecision, ctx: DecisionContext) => \"in\" | \"out\" | null | undefined",
+      "retrieve?: (obs: { aisle: StorageAisle; candidates: RetrieveOption[]; }, ctx: DecisionContext) => number | null | undefined",
+      "shuttle?: (obs: ShuttleDecision, ctx: DecisionContext) => \"store\" | number | null | undefined",
+      "store?: (obs: { aisle: StorageAisle; load: Load; options: StoreOption[]; }, ctx: DecisionContext) => number | null | undefined"
+    ],
+    "StoreOption": [
+      "address: SlotAddress",
+      "busy: number",
+      "level: number",
+      "slot: number"
+    ],
+    "streamSeed": [
+      "(seed: number, name: string) => number"
+    ],
+    "summarize": [
+      "(values: readonly number[], level?: number) => Summary"
+    ],
+    "summarizeResults": [
+      "(results: readonly { kpis: { name: string; value: number; }[]; }[], level?: number) => { kpi: string; summary: Summary; }[]"
+    ],
+    "summary": [
+      "(sim: Simulation) => { time: number; seed: number; counters: Record<string, number>; stats: Record<string, StatSummary>; }"
+    ],
+    "Summary": [
+      "half: number",
+      "high: number",
+      "level: number",
+      "low: number",
+      "mean: number",
+      "n: number",
+      "sd: number"
+    ],
+    "SweepOptions": [
+      "keepUp?: number",
+      "level?: number",
+      "loads: number[]",
+      "run: (load: number, seed: number) => SweepSample | Promise<SweepSample>",
+      "seeds?: number[]"
+    ],
+    "SweepPoint": [
+      "busiest: string",
+      "keepsUp: boolean",
+      "load: number",
+      "ratio: number",
+      "summary: Summary",
+      "throughput: Spread",
+      "utilisation: Record<string, number>",
+      "values: Record<string, Spread>"
+    ],
+    "SweepResult": [
+      "binding: string",
+      "capacity: number",
+      "knee: number",
+      "points: SweepPoint[]"
+    ],
+    "SweepSample": [
+      "throughput: number",
+      "utilisation?: Record<string, number>",
+      "values?: Record<string, number>"
+    ],
+    "tCritical": [
+      "(df: number, level?: number) => number"
+    ],
+    "Timeline": [
+      "new <T = void>(build: ScenarioBuilder<T>, opts?: TimelineOptions) => Timeline<T>",
+      "checkpoints: number[]",
+      "context: T",
+      "onBuild: (fn: (sim: Simulation) => void) => void",
+      "rebuilds: number",
+      "reset: () => void",
+      "restores: number",
+      "seek: (t: number) => Simulation",
+      "sim: Simulation",
+      "time: number",
+      "warm: (budgetMs?: number) => boolean",
+      "warmAll: () => void"
+    ],
+    "TimelineOptions": [
+      "checkpoints?: CheckpointOptions",
+      "dt?: number",
+      "keepSamples?: boolean",
+      "loadHistory?: number",
+      "recordHistory?: boolean",
+      "seed?: number",
+      "streams?: \"shared\" | \"separate\""
+    ],
+    "toCSV": [
+      "(rows: readonly object[], columns?: string[]) => string"
+    ],
+    "toWorld": [
+      "(frame: Frame, lx: number, ly: number, lz: number, out: Pose, localYaw?: number) => Pose"
+    ],
+    "Track": [
+      "new (sim: Simulation, opts: TrackOptions) => Track",
+      "accept: (load: Load) => void",
+      "blocked: boolean",
+      "canAccept: (load: LoadSize) => boolean",
+      "connect: (...nodes: FlowNode[]) => Track",
+      "down: boolean",
+      "exits: FlowNode[]",
+      "feeders: Track[]",
+      "holdsMerge: (exit: Track) => boolean",
+      "id: string",
+      "junctionClear: (load: LoadSize) => number",
+      "length: number",
+      "loads: Load[]",
+      "mergeEntry: (exit: Track, load: LoadSize) => number",
+      "path: Path",
+      "place: (load: Load, s: number) => void",
+      "policy: BlockedPolicy",
+      "poseOf: (load: Load, out: Pose) => Pose",
+      "remove: (load: Load) => boolean",
+      "router: Router",
+      "running: boolean",
+      "sim: Simulation",
+      "spacing: number",
+      "speed: number",
+      "step: () => void",
+      "style: \"roller\" | \"belt\"",
+      "supports: \"legs\" | \"hangers\" | \"none\"",
+      "width: number"
+    ],
+    "TrackOptions": [
+      "id: string",
+      "path: Path",
+      "policy?: BlockedPolicy",
+      "router?: Router",
+      "spacing?: number",
+      "speed?: number",
+      "style?: \"roller\" | \"belt\"",
+      "supports?: \"legs\" | \"hangers\" | \"none\"",
+      "width?: number"
+    ],
+    "TrackSpec": [
+      "exits?: string[]",
+      "id: string",
+      "path: PathSpec",
+      "policy?: \"wait\" | \"recirculate\"",
+      "spacing?: number",
+      "speed?: number",
+      "style?: \"roller\" | \"belt\"",
+      "supports?: \"legs\" | \"hangers\" | \"none\"",
+      "type: \"track\"",
+      "width?: number"
+    ],
+    "travelledAt": [
+      "(distance: number, t: number, limits: MotionLimits) => number"
+    ],
+    "travelTime": [
+      "(distance: number, { speed, accel }: MotionLimits) => number"
+    ],
+    "TruckDock": [
+      "new (sim: Simulation, opts: TruckDockOptions) => TruckDock",
+      "accept: (load: Load) => void",
+      "busy: BusyTracker",
+      "busyTimes: (now: number) => Iterable<[string, number]>",
+      "canAccept: (load: LoadSize) => boolean",
+      "capacity: number",
+      "docked: boolean",
+      "down: boolean",
+      "fits: (load: LoadSize) => number",
+      "frame: Frame",
+      "id: string",
+      "isMoving: (load: Load) => boolean",
+      "loads: Load[]",
+      "mode: \"inbound\" | \"outbound\"",
+      "outlets: () => readonly FlowNode[]",
+      "output: FlowNode",
+      "packing: (load: LoadSize) => { across: number; up: number; deep: number; turned: boolean; pitchAcross: number; pitchDeep: number; height: number; }",
+      "poseOf: (load: Load, out: Pose) => Pose",
+      "sim: Simulation",
+      "step: () => void",
+      "trailer: { readonly length: number; readonly width: number; readonly height: number; }",
+      "truckPosition: number",
+      "utilisation: () => number",
+      "yard: number"
+    ],
+    "TruckDockOptions": [
+      "capacity?: number",
+      "firstAt?: number",
+      "handlingTime?: number",
+      "id: string",
+      "interval: Dist",
+      "load?: LoadInit",
+      "make?: (sim: Simulation) => LoadInit",
+      "maneuverTime?: number",
+      "maxDwell?: number",
+      "mode: \"inbound\" | \"outbound\"",
+      "output?: FlowNode",
+      "position: Vec3",
+      "trailer?: { length?: number; width?: number; height?: number; }",
+      "unloadTo?: [x: number, z: number]",
+      "yaw?: number"
+    ],
+    "utilisationReport": [
+      "(sim: Simulation, from?: BusyMark) => BusyShare[]"
+    ],
+    "validateKpis": [
+      "(sim: Simulation, built: BuiltScenario) => ScenarioIssue[]"
+    ],
+    "validateScenario": [
+      "(input: unknown) => ScenarioIssue[]"
+    ],
+    "Variant": [
+      "name: string",
+      "scenario: unknown"
+    ],
+    "Vda5050Options": [
+      "mapId?: string",
+      "origin?: { x?: number; y?: number; rotation?: number; }",
+      "warnings?: boolean"
+    ],
+    "vda5050Report": [
+      "(msg: Vda5050State, opts?: Vda5050Options) => VehicleReport | null"
+    ],
+    "Vda5050State": [
+      "agvPosition?: { x: number; y: number; theta: number; mapId?: string; positionInitialized?: boolean; }",
+      "batteryState?: { batteryCharge?: number; charging?: boolean; }",
+      "driving?: boolean",
+      "errors?: { errorType?: string; errorLevel?: \"WARNING\" | \"FATAL\"; errorDescription?: string; }[]",
+      "headerId?: number",
+      "lastNodeId?: string",
+      "loads?: unknown[]",
+      "manufacturer?: string",
+      "operatingMode?: string",
+      "orderId?: string",
+      "paused?: boolean",
+      "serialNumber?: string",
+      "timestamp?: string",
+      "version?: string"
+    ],
+    "vda5050Topic": [
+      "(opts?: { interfaceName?: string; majorVersion?: string; manufacturer?: string; serialNumber?: string; topic?: string; }) => string"
+    ],
+    "vec3": [
+      "(x?: number, y?: number, z?: number) => Vec3"
+    ],
+    "Vec3": [
+      "x: number",
+      "y: number",
+      "z: number"
+    ],
+    "Vehicle": [
+      "down: boolean",
+      "index: number",
+      "load: Load",
+      "node: number",
+      "pos: Vec3",
+      "state: VehicleState",
+      "yaw: number"
+    ],
+    "VehicleBody": [
+      "front: number",
+      "height?: number",
+      "rear: number",
+      "width: number"
+    ],
+    "vehicleClashes": [
+      "(sim: Simulation, opts?: ClearanceOptions, fixed?: CollisionWorld) => Clash[]"
+    ],
+    "VehicleKind": [
+      "\"amr\" | \"agv\" | \"forklift\""
+    ],
+    "VehicleReport": [
+      "battery?: number",
+      "driving?: boolean",
+      "error?: string",
+      "id: string",
+      "info?: Record<string, unknown>",
+      "loaded?: boolean",
+      "seq?: number",
+      "x: number",
+      "y?: number",
+      "yaw: number",
+      "z: number"
+    ],
+    "VehicleState": [
+      "\"idle\" | \"toPickup\" | \"loading\" | \"toDropoff\" | \"unloading\" | \"parking\""
+    ],
+    "VERSION": [
+      "\"1.0.0-rc.5\""
+    ],
+    "VerticalLift": [
+      "new (sim: Simulation, opts: VerticalLiftOptions) => VerticalLift",
+      "accept: (load: Load) => void",
+      "arrivedAt: (load: Load) => void",
+      "busy: BusyTracker",
+      "busyTimes: (now: number) => Iterable<[string, number]>",
+      "canAccept: (_load: LoadSize) => boolean",
+      "carriageLoads: number",
+      "carriageY: (t?: number) => number",
+      "down: boolean",
+      "frame: Frame",
+      "id: string",
+      "inlet: (level: number) => LiftInlet",
+      "inlets: LiftInlet[]",
+      "kick: () => void",
+      "levels: readonly number[]",
+      "onCarriage: readonly Load[]",
+      "outlets: () => readonly FlowNode[]",
+      "output: (level: number) => FlowNode | null",
+      "pitch: number",
+      "poseOf: (load: Load, out: Pose) => Pose",
+      "queueLength: (level: number) => number",
+      "queuePose: (inl: LiftInlet, load: Load, out: Pose) => Pose",
+      "setOutput: (level: number, node: FlowNode | null) => void",
+      "sim: Simulation",
+      "step: () => void",
+      "transferTime: number",
+      "tripCount: number",
+      "utilisation: () => number"
+    ],
+    "VerticalLiftOptions": [
+      "accel?: number",
+      "carriage?: { loads?: number; pitch?: number; }",
+      "id: string",
+      "levels: number[]",
+      "output?: (level: number) => FlowNode | null | undefined",
+      "position: Vec3",
+      "queueCapacity?: number",
+      "route?: (load: Load, from: number, lift: VerticalLift) => number | null",
+      "speed?: number",
+      "transferTime?: number",
+      "yaw?: number"
+    ],
+    "WaitingTask": [
+      "since: number",
+      "task: CrewTask"
+    ],
+    "Workstation": [
+      "new (sim: Simulation, opts: WorkstationOptions) => Workstation",
+      "busy: BusyTracker",
+      "busyTimes: (now: number) => Iterable<[string, number]>",
+      "down: boolean",
+      "frame: Frame",
+      "holding: boolean",
+      "id: string",
+      "kick: () => void",
+      "leavingFrom: (port: WorkstationPort) => number",
+      "operator: \"human\" | \"robot\"",
+      "operatorAt: readonly [number, number]",
+      "orderOutput: FlowNode",
+      "orderPort: WorkstationPort",
+      "picking: boolean",
+      "poseIn: (load: Load, out: Pose) => Pose",
+      "setDown: (down: boolean) => void",
+      "sim: Simulation",
+      "sourceOutput: FlowNode",
+      "sourcePort: WorkstationPort",
+      "step: () => void",
+      "utilisation: () => number",
+      "waitingToLeave: readonly Load[]"
+    ],
+    "WorkstationOptions": [
+      "holdSource?: boolean | ((source: Load, sim: Simulation) => boolean)",
+      "id: string",
+      "maxHold?: number",
+      "operator?: \"human\" | \"robot\"",
+      "operatorAt?: [number, number]",
+      "orderDone?: (order: Load, sim: Simulation) => boolean",
+      "orderOutput?: FlowNode",
+      "orderPorts?: number",
+      "pickTime?: number | ((source: Load, order: Load, sim: Simulation) => number)",
+      "picks?: (source: Load, order: Load, sim: Simulation) => number",
+      "position: Vec3",
+      "sourceOutput?: FlowNode",
+      "sourcePorts?: number",
+      "yaw?: number"
+    ],
+    "WorkstationPort": [
+      "new (station: Workstation, id: string, capacity: number, role: \"source\" | \"order\") => WorkstationPort",
+      "accept: (load: Load) => void",
+      "canAccept: (_load: LoadSize) => boolean",
+      "capacity: number",
+      "down: boolean",
+      "id: string",
+      "loads: Load[]",
+      "outlets: () => readonly FlowNode[]",
+      "poseOf: (load: Load, out: Pose) => Pose",
+      "role: \"source\" | \"order\"",
+      "station: Workstation",
+      "take: (load: Load) => void"
+    ],
+    "WorkstationSpec": [
+      "holdSource?: boolean",
+      "id: string",
+      "maxHold?: number",
+      "operator?: \"human\" | \"robot\"",
+      "operatorAt?: [number, number]",
+      "orderOutput?: string",
+      "orderPorts?: number",
+      "pickTime?: Dist",
+      "position: Point",
+      "sourceOutput?: string",
+      "sourcePorts?: number",
+      "type: \"workstation\"",
+      "yaw?: number"
+    ]
+  },
+  "./three": {
+    "AnimationDrive": [
+      "(node: FlowNode, sim: Simulation, clipDuration: number) => number"
+    ],
+    "applyLighting": [
+      "(scene: Scene, renderer: WebGLRenderer | null, preset: LightingPreset, shadows: boolean) => Lighting"
+    ],
+    "applyYawPitch": [
+      "(obj: Object3D, yaw: number, pitch?: number) => void"
+    ],
+    "boxMatrix": [
+      "(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number) => Matrix4"
+    ],
+    "BuildContext": [
+      "blocked?: (x: number, z: number, top: number, self: string) => boolean",
+      "ceiling?: number",
+      "material: (color: number, opts?: { side?: Side; roughness?: number; metalness?: number; }) => Material",
+      "models?: ModelLibrary",
+      "theme: Theme"
+    ],
+    "checkModelSlots": [
+      "(slots: Iterable<string>, nodeIds?: Iterable<string>) => ModelSlotIssue[]"
+    ],
+    "clock": [
+      "(t: number) => string"
+    ],
+    "createFlowView": [
+      "(opts: CreateViewOptions) => Promise<FlowView & { backend: \"webgpu\" | \"webgl\"; }>"
+    ],
+    "CreateViewOptions": [
+      "autoplay?: boolean",
+      "backend?: \"auto\" | \"webgpu\" | \"webgl\"",
+      "batch?: boolean | \"auto\"",
+      "bottlenecks?: boolean | { threshold?: number; max?: number; }",
+      "ceiling?: number",
+      "colorOf?: (load: Load) => number | undefined",
+      "container: HTMLElement",
+      "describe?: (load: Load, sim: Simulation) => string",
+      "describeNode?: (node: FlowNode, sim: Simulation) => string | null",
+      "heat?: HeatKind",
+      "keyboard?: boolean",
+      "lighting?: LightingPreset",
+      "maxSeekSteps?: number",
+      "maxStepsPerFrame?: number",
+      "models?: ModelLibrary",
+      "quality?: \"high\" | \"low\" | \"auto\"",
+      "reducedMotion?: boolean",
+      "renderers?: EquipmentRenderer[]",
+      "source: Simulation | Timeline<unknown>",
+      "speed?: number",
+      "startAt?: number",
+      "stats?: boolean",
+      "strings?: Partial<Strings>",
+      "theme?: Partial<Theme>",
+      "tooltip?: boolean"
+    ],
+    "crewRenderer": [
+      "EquipmentRenderer"
+    ],
+    "darkTheme": [
+      "Theme"
+    ],
+    "DEFAULT_BELT_WIDTH": [
+      "0.56"
+    ],
+    "defaultDescribe": [
+      "(load: Load, sim: Simulation, strings?: Strings) => string"
+    ],
+    "defaultDescribeNode": [
+      "(node: FlowNode, sim: Simulation, strings?: Strings) => string | null"
+    ],
+    "defaultDrive": [
+      "AnimationDrive"
+    ],
+    "defaultFit": [
+      "(slot: string) => ModelFit"
+    ],
+    "defaultRenderers": [
+      "EquipmentRenderer[]"
+    ],
+    "defaultStrings": [
+      "Strings"
+    ],
+    "defaultTheme": [
+      "Theme"
+    ],
+    "Dna": [
+      "clothes: number",
+      "hair: number",
+      "height: 0 | 2 | 1",
+      "sex: \"male\" | \"female\"",
+      "skin: \"african\" | \"asian\" | \"european\" | \"medium\""
+    ],
+    "dnaOf": [
+      "(key: number) => Dna"
+    ],
+    "dockRenderer": [
+      "EquipmentRenderer"
+    ],
+    "EquipmentRenderer": [
+      "(node: FlowNode, ctx: BuildContext) => EquipmentVisual | null"
+    ],
+    "EquipmentVisual": [
+      "object: Object3D<Object3DEventMap>",
+      "update?: (node: FlowNode, sim: Simulation) => void"
+    ],
+    "exportUSDZ": [
+      "(root: Object3D, opts?: UsdzOptions) => Promise<Uint8Array>"
+    ],
+    "fitModel": [
+      "(raw: Object3D, spec: ModelSpec, fit: ModelFit) => Object3D"
+    ],
+    "flattenForExport": [
+      "(root: Object3D, opts?: UsdzOptions) => Group"
+    ],
+    "fleetRenderer": [
+      "EquipmentRenderer"
+    ],
+    "FlowView": [
+      "new (opts: FlowViewOptions) => FlowView",
+      "announce: (text: string) => void",
+      "bottlenecks: { id: string; value: number; kind: \"utilisation\" | \"congestion\"; }[]",
+      "camera: PerspectiveCamera | OrthographicCamera",
+      "controls: OrbitControls<Camera>",
+      "dispose: () => void",
+      "equipment: Group<Object3DEventMap>",
+      "follow: boolean",
+      "frameAll: () => void",
+      "heat: HeatKind",
+      "lagging: boolean",
+      "loads: LoadLayer",
+      "maxSeekSteps: number",
+      "maxStepsPerFrame: number",
+      "on: { (event: \"select\", fn: Listener<Load | null>): () => void; (event: \"frame\", fn: Listener<FlowView>): () => void; }",
+      "pause: () => void",
+      "perspective: PerspectiveCamera",
+      "pickAt: (clientX: number, clientY: number) => number | null",
+      "plan: OrthographicCamera",
+      "play: () => void",
+      "playing: boolean",
+      "quality: \"high\" | \"low\"",
+      "reducedMotion: boolean",
+      "renderAt: (t: number) => void",
+      "renderWith: (fn: ((renderer: WebGLRenderer, scene: Scene, camera: PerspectiveCamera | OrthographicCamera) => void) | null) => void",
+      "renderer: WebGLRenderer",
+      "resize: () => void",
+      "scene: Scene<Object3DEventMap>",
+      "seek: (t: number) => void",
+      "select: (id: number | null) => void",
+      "selected: Load",
+      "setBottlenecks: (on: boolean | { threshold?: number; max?: number; }) => void",
+      "setCamera: (position: { x: number; y: number; z: number; }, target: { x: number; y: number; z: number; }) => void",
+      "setHeat: (kind: HeatKind | null) => void",
+      "setMarkers: (fn: ((sim: Simulation) => readonly ViewMarker[]) | null) => void",
+      "setModels: (models: ModelLibrary | null) => void",
+      "setView: (mode: ViewMode) => void",
+      "showStats: (show: boolean) => void",
+      "sim: Simulation",
+      "speed: number",
+      "stats: { fps: number; simMs: number; syncMs: number; renderMs: number; steps: number; loads: number; drawCalls: number; triangles: number; }",
+      "strings: Strings",
+      "summary: () => string",
+      "theme: Theme",
+      "time: number",
+      "view: ViewMode"
+    ],
+    "FlowViewOptions": [
+      "autoplay?: boolean",
+      "batch?: boolean | \"auto\"",
+      "bottlenecks?: boolean | { threshold?: number; max?: number; }",
+      "ceiling?: number",
+      "colorOf?: (load: Load) => number | undefined",
+      "container: HTMLElement",
+      "describe?: (load: Load, sim: Simulation) => string",
+      "describeNode?: (node: FlowNode, sim: Simulation) => string | null",
+      "heat?: HeatKind",
+      "keyboard?: boolean",
+      "lighting?: LightingPreset",
+      "maxSeekSteps?: number",
+      "maxStepsPerFrame?: number",
+      "models?: ModelLibrary",
+      "quality?: \"high\" | \"low\" | \"auto\"",
+      "reducedMotion?: boolean",
+      "renderer?: WebGLRenderer",
+      "renderers?: EquipmentRenderer[]",
+      "source: Simulation | Timeline<unknown>",
+      "speed?: number",
+      "startAt?: number",
+      "stats?: boolean",
+      "strings?: Partial<Strings>",
+      "theme?: Partial<Theme>",
+      "tooltip?: boolean"
+    ],
+    "formatDuration": [
+      "(s: number, strings?: Strings) => string"
+    ],
+    "handlingRenderers": [
+      "EquipmentRenderer[]"
+    ],
+    "hasWebGPU": [
+      "() => boolean"
+    ],
+    "HEAT_DOWN": [
+      "5988720"
+    ],
+    "HEAT_NONE": [
+      "13225686"
+    ],
+    "HEAT_RAMP": [
+      "readonly [16642261, 16369540, 15764028, 13781275, 9184016]"
+    ],
+    "heatColor": [
+      "(v: number, out?: Color) => Color"
+    ],
+    "heatGradientCSS": [
+      "(direction?: string) => string"
+    ],
+    "HeatLayer": [
+      "new (nodes: Iterable<FlowNode>) => HeatLayer",
+      "anchor: (key: string) => Vector3 | null",
+      "dispose: () => void",
+      "group: Group<Object3DEventMap>",
+      "keyOf: (object: { userData: Record<string, unknown>; }) => string | null",
+      "kind: HeatKind",
+      "show: (kind: HeatKind | null) => void",
+      "update: (sim: Simulation) => void"
+    ],
+    "HEIGHTS": [
+      "{ readonly male: readonly [1.68, 1.77, 1.86]; readonly female: readonly [1.56, 1.64, 1.72]; }"
+    ],
+    "installRenderHook": [
+      "(view: FlowView, opts?: RenderHookOptions) => void"
+    ],
+    "isKnownSlot": [
+      "(slot: string) => boolean"
+    ],
+    "isRobot": [
+      "(key: number, share: number) => boolean"
+    ],
+    "Lighting": [
+      "dispose: () => void",
+      "environment: Texture<unknown, TextureEventMap>",
+      "objects: Object3D<Object3DEventMap>[]",
+      "sun: DirectionalLight"
+    ],
+    "LIGHTING_PRESETS": [
+      "readonly LightingPreset[]"
+    ],
+    "LightingPreset": [
+      "\"daylight\" | \"studio\" | \"warehouse\" | \"flat\""
+    ],
+    "liveFleetRenderer": [
+      "EquipmentRenderer"
+    ],
+    "LoadLayer": [
+      "new (theme: Theme, capacity?: number, models?: ModelLibrary | null) => LoadLayer",
+      "colorOf: (load: Load) => number | undefined",
+      "count: number",
+      "dispose: () => void",
+      "hoveredId: number",
+      "idAt: (i: number | undefined) => number | null",
+      "idOf: (object: Object3D, i: number | undefined) => number | null",
+      "mesh: InstancedMesh<BufferGeometry<NormalBufferAttributes, BufferGeometryEventMap>, Material<MaterialEventMap> | Material<MaterialEventMap>[], Object3DEventMap>",
+      "object: Group<Object3DEventMap>",
+      "pick: (raycaster: Raycaster) => number | null",
+      "selectedId: number",
+      "setModels: (models: ModelLibrary | null) => void",
+      "setTheme: (theme: Theme) => void",
+      "skip: (load: Load) => boolean",
+      "sync: (sim: Simulation, camera?: Object3D) => InstancedMesh | null"
+    ],
+    "loadModels": [
+      "(slots: ModelSlots, opts?: ModelLoaderOptions) => Promise<ModelLibrary>"
+    ],
+    "materialCache": [
+      "() => BuildContext[\"material\"] & { dispose(): void; owns(m: unknown): boolean; }"
+    ],
+    "MODEL_SLOT_PREFIXES": [
+      "readonly string[]"
+    ],
+    "MODEL_SLOTS": [
+      "readonly string[]"
+    ],
+    "ModelAnimator": [
+      "new (object: Object3D, model: PreparedModel) => ModelAnimator",
+      "poseState: (state: string, t: number) => void",
+      "update: (node: FlowNode, sim: Simulation) => void"
+    ],
+    "ModelFit": [
+      "\"none\" | \"unit\""
+    ],
+    "modelLibrary": [
+      "(slots: Record<string, ModelSpec & { src: Object3D; }>) => ModelLibrary"
+    ],
+    "ModelLibrary": [
+      "new () => ModelLibrary",
+      "dispose: () => void",
+      "forLoad: (kind: string) => PreparedModel | undefined",
+      "get: (slot: string) => PreparedModel | undefined",
+      "has: (slot: string) => boolean",
+      "owns: (resource: unknown) => boolean",
+      "set: (slot: string, model: PreparedModel) => void",
+      "slots: string[]"
+    ],
+    "ModelLoaderOptions": [
+      "dracoDecoderPath?: string",
+      "ktx2?: { transcoderPath: string; renderer: WebGLRenderer; }",
+      "loader?: GLTFLoader",
+      "meshopt?: boolean"
+    ],
+    "ModelPart": [
+      "geometry: BufferGeometry<NormalBufferAttributes, BufferGeometryEventMap>",
+      "material: Material<MaterialEventMap>",
+      "matrix: Matrix4"
+    ],
+    "modelRenderer": [
+      "EquipmentRenderer"
+    ],
+    "ModelSlotIssue": [
+      "message: string",
+      "slot: string",
+      "suggestion?: string"
+    ],
+    "ModelSlots": [
+      "{ [x: string]: ModelSpec | ModelSource; }"
+    ],
+    "ModelSource": [
+      "string | ArrayBuffer | Object3D<Object3DEventMap>"
+    ],
+    "ModelSpec": [
+      "animation?: { clip?: string; drive?: AnimationDrive; states?: Record<string, string>; }",
+      "fit?: ModelFit",
+      "lod?: { distance: number; src: ModelSource | null; }[]",
+      "offset?: [number, number, number]",
+      "rotateY?: number",
+      "rotation?: [number, number, number]",
+      "scale?: number | [number, number, number]",
+      "src: ModelSource",
+      "tint?: boolean",
+      "up?: \"y\" | \"z\"",
+      "variant?: (key: number) => number",
+      "variants?: ModelSource[]",
+      "vary?: (copy: Object3D, key: number) => void"
+    ],
+    "orientedBox": [
+      "(x: number, y: number, z: number, yaw: number, sx: number, sy: number, sz: number, out?: Matrix4) => Matrix4"
+    ],
+    "palletizerRenderer": [
+      "EquipmentRenderer"
+    ],
+    "PBR": [
+      "{ readonly paintedSteel: { readonly color: Color; readonly roughness: 0.45; readonly metalness: 0.35; }; readonly galvanised: { readonly color: Color; readonly roughness: 0.35; readonly metalness: 0.85; }; readonly aluminium: { readonly color: Color; readonly roughness: 0.3; readonly metalness: 0.9; }; readonly rubberBelt: { readonly color: Color; readonly roughness: 0.9; readonly metalness: 0; }; readonly plasticTote: { readonly color: Color; readonly roughness: 0.5; readonly metalness: 0; }; readonly cardboard: { readonly color: Color; readonly roughness: 0.95; readonly metalness: 0; }; readonly wood: { readonly color: Color; readonly roughness: 0.85; readonly metalness: 0; }; readonly concrete: { readonly color: Color; readonly roughness: 1; readonly metalness: 0; }; readonly safetyYellow: { readonly color: Color; readonly roughness: 0.5; readonly metalness: 0.1; }; }"
+    ],
+    "PeopleOptions": [
+      "robots?: number"
+    ],
+    "peopleSlot": [
+      "(base: string, opts?: PeopleOptions) => ModelSpec"
+    ],
+    "PreparedModel": [
+      "new (root: Object3D, spec: ModelSpec, animations: AnimationClip[]) => PreparedModel",
+      "animations: AnimationClip[]",
+      "atDistance: (d: number) => PreparedModel | null",
+      "copyFor: (key: number) => { object: Object3D; model: PreparedModel; }",
+      "far: { distance: number; model: PreparedModel | null; }[]",
+      "instantiate: () => Object3D",
+      "parts: ModelPart[]",
+      "root: Object3D<Object3DEventMap>",
+      "size: Vector3",
+      "spec: ModelSpec",
+      "tint: boolean",
+      "variants: PreparedModel[]"
+    ],
+    "rectProfile": [
+      "(width: number, bottom: number, top: number, offset?: number) => [number, number][]"
+    ],
+    "RenderHookOptions": [
+      "duration?: number",
+      "fps?: number",
+      "ready?: Promise<unknown>",
+      "target?: Record<string, unknown>"
+    ],
+    "SEXES": [
+      "readonly [\"male\", \"female\"]"
+    ],
+    "SKINS": [
+      "readonly [\"african\", \"asian\", \"european\", \"medium\"]"
+    ],
+    "sorterRenderer": [
+      "EquipmentRenderer"
+    ],
+    "stationRenderer": [
+      "EquipmentRenderer"
+    ],
+    "storageRenderer": [
+      "EquipmentRenderer"
+    ],
+    "Strings": [
+      "bottleneck: (id: string, percent: number, kind: \"utilisation\" | \"congestion\") => string",
+      "canvasLabel: string",
+      "capacityAchieved: string",
+      "capacityBusiest: string",
+      "capacityKeepsUp: (knee: string, capacity: string, unit: string, binding: string | null) => string",
+      "capacityKnee: (value: string) => string",
+      "capacityLegendAchieved: string",
+      "capacityLegendKeepsUp: string",
+      "capacityNeverKeepsUp: (load: string, unit: string, binding: string | null) => string",
+      "capacityOffered: string",
+      "capacityRange: string",
+      "capacityTitle: string",
+      "chartCollecting: (label: string) => string",
+      "chartSummary: (label: string, latest: string, peak: string) => string",
+      "clearSelection: string",
+      "controls: string",
+      "duration: (seconds: number) => string",
+      "equipmentDown: (ids: string[]) => string",
+      "heatBusy: string",
+      "heatCongestion: string",
+      "heatConveyors: string",
+      "heatDown: string",
+      "heatEmpty: string",
+      "heatEquipment: string",
+      "heatFull: string",
+      "heatGroup: string",
+      "heatIdle: string",
+      "heatOff: string",
+      "heatUtilisation: string",
+      "inspectorAt: string",
+      "inspectorGoingTo: string",
+      "inspectorInSystem: string",
+      "keyFigures: string",
+      "keyboardHelp: string",
+      "loadAt: (holder: string) => string",
+      "loadInSystem: (duration: string) => string",
+      "loadTo: (dest: string) => string",
+      "loadsInSystem: (n: number) => string",
+      "maxSpeed: string",
+      "nodeAisle: (id: string, stored: number, slots: number, levels: number, liftBusyPercents: number[]) => string",
+      "nodeConveyor: (id: string, lengthM: number, loads: number, speed: number, blocked: boolean, running: boolean) => string",
+      "nodeStation: (id: string, busyPercent: number, occupancy: number, capacity: number, open: boolean) => string",
+      "pause: string",
+      "paused: string",
+      "play: string",
+      "playing: string",
+      "restart: string",
+      "scenario: string",
+      "seek: string",
+      "selected: (description: string) => string",
+      "speed: (x: number) => string",
+      "speedGroup: string",
+      "time: (clock: string) => string",
+      "timeLabel: string",
+      "view3D: string",
+      "viewGroup: string",
+      "viewOrbit: string",
+      "viewPlan: string",
+      "viewPlanShort: string",
+      "viewRide: string",
+      "viewRideShort: string"
+    ],
+    "sweep": [
+      "(path: Path, profile: readonly [number, number][]) => BufferGeometry"
+    ],
+    "Theme": [
+      "background: number",
+      "beam: number",
+      "belt: number",
+      "floor: number",
+      "frame: number",
+      "grid: number",
+      "highlight: number",
+      "hover: number",
+      "labelBackground: string",
+      "labelText: string",
+      "lift: number",
+      "load: number",
+      "operator: number",
+      "shadows: boolean",
+      "shuttle: number",
+      "station: number",
+      "upright: number"
+    ],
+    "toteGeometry": [
+      "() => BufferGeometry"
+    ],
+    "trackRenderer": [
+      "EquipmentRenderer"
+    ],
+    "TRUCK_WELL": [
+      "{ readonly halfWidth: 2.2; readonly grade: 0.08; }"
+    ],
+    "unitBox": [
+      "(baseAtZero?: boolean) => BoxGeometry"
+    ],
+    "UsdzOptions": [
+      "exclude?: RegExp",
+      "maxInstances?: number",
+      "onlyVisible?: boolean"
+    ],
+    "verticalLiftRenderer": [
+      "EquipmentRenderer"
+    ],
+    "ViewMarker": [
+      "at: { x: number; y: number; z: number; }",
+      "color?: number",
+      "text: string"
+    ],
+    "ViewMode": [
+      "\"orbit\" | \"plan\" | \"ride\""
+    ],
+    "workstationRenderer": [
+      "EquipmentRenderer"
+    ],
+    "writeMatrix": [
+      "(load: Load, pose: Pose, out: Matrix4) => Matrix4"
+    ]
+  },
+  "./react": {
+    "CapacityCurve": [
+      "(props: CapacityCurveProps) => import(\"react\").JSX.Element | null"
+    ],
+    "CapacityCurveProps": [
+      "format?: (x: number) => string",
+      "height?: number",
+      "label?: string",
+      "result: SweepResult",
+      "showTable?: boolean",
+      "strings?: Partial<Strings>",
+      "style?: CSSProperties",
+      "unit?: string",
+      "width?: number"
+    ],
+    "ControlBar": [
+      "(props: ControlBarProps) => import(\"react\").JSX.Element | null"
+    ],
+    "ControlBarProps": [
+      "className?: string",
+      "duration?: number",
+      "heat?: boolean",
+      "restart?: boolean",
+      "speeds?: number[]",
+      "style?: CSSProperties",
+      "view?: ViewLike",
+      "views?: { mode: ViewMode; label: string; }[]"
+    ],
+    "FlowViewContext": [
+      "Context<ViewLike>"
+    ],
+    "formatClock": [
+      "(time: number) => string"
+    ],
+    "Kpi": [
+      "chart?: boolean",
+      "format?: (value: number) => string",
+      "label: string",
+      "value: (sim: Simulation) => number"
+    ],
+    "KpiPanel": [
+      "(props: KpiPanelProps) => import(\"react\").JSX.Element | null"
+    ],
+    "KpiPanelProps": [
+      "className?: string",
+      "history?: number",
+      "kpis: Kpi[]",
+      "refreshMs?: number",
+      "sampleEvery?: number",
+      "sheet?: boolean | \"auto\"",
+      "style?: CSSProperties",
+      "view?: ViewLike"
+    ],
+    "LineChart": [
+      "(props: LineChartProps) => import(\"react\").JSX.Element"
+    ],
+    "LineChartProps": [
+      "color?: string",
+      "format?: (y: number) => string",
+      "formatX?: (x: number) => string",
+      "height?: number",
+      "label: string",
+      "strings?: Partial<Strings>",
+      "style?: CSSProperties",
+      "width?: number",
+      "xs: readonly number[]",
+      "ys: readonly number[]"
+    ],
+    "LoadInspector": [
+      "(props: LoadInspectorProps) => import(\"react\").JSX.Element | null"
+    ],
+    "LoadInspectorProps": [
+      "className?: string",
+      "empty?: any",
+      "fields?: (load: Load, sim: Simulation) => [string, ReactNode][]",
+      "historyLength?: number",
+      "style?: CSSProperties",
+      "view?: ViewLike"
+    ],
+    "OpenFlowView": [
+      "ForwardRefExoticComponent<OpenFlowViewProps & RefAttributes<FlowView>>"
+    ],
+    "OpenFlowViewProps": [
+      "autoplay?: boolean",
+      "batch?: boolean | \"auto\"",
+      "bottlenecks?: boolean | { threshold?: number; max?: number; }",
+      "ceiling?: number",
+      "children?: any",
+      "className?: string",
+      "colorOf?: (load: Load) => number | undefined",
+      "describe?: (load: Load, sim: Simulation) => string",
+      "describeNode?: (node: FlowNode, sim: Simulation) => string | null",
+      "heat?: HeatKind",
+      "initialView?: \"orbit\" | \"plan\" | \"ride\"",
+      "keyboard?: boolean",
+      "lighting?: LightingPreset",
+      "maxSeekSteps?: number",
+      "maxStepsPerFrame?: number",
+      "models?: ModelLibrary",
+      "onReady?: (view: FlowView) => void",
+      "onSelect?: (load: Load | null) => void",
+      "quality?: \"high\" | \"low\" | \"auto\"",
+      "reducedMotion?: boolean",
+      "renderer?: WebGLRenderer",
+      "renderers?: EquipmentRenderer[]",
+      "source: Simulation | Timeline<unknown>",
+      "speed?: number",
+      "startAt?: number",
+      "stats?: boolean",
+      "strings?: Partial<Strings>",
+      "style?: CSSProperties",
+      "theme?: Partial<Theme>",
+      "tooltip?: boolean"
+    ],
+    "ScenarioParam": [
+      "format?: (value: number) => string",
+      "key: string",
+      "label: string",
+      "max: number",
+      "min: number",
+      "step?: number"
+    ],
+    "ScenarioSliders": [
+      "(props: ScenarioSlidersProps) => import(\"react\").JSX.Element"
+    ],
+    "ScenarioSlidersProps": [
+      "className?: string",
+      "onChange: (key: string, value: number) => void",
+      "params: ScenarioParam[]",
+      "strings?: Partial<Strings>",
+      "style?: CSSProperties",
+      "title?: string",
+      "values: ScenarioValues"
+    ],
+    "ScenarioValues": [
+      "{ [x: string]: number; }"
+    ],
+    "useFrameValue": [
+      "<T>(view: ViewLike | null, read: (v: ViewLike) => T, intervalMs?: number, equal?: (a: T, b: T) => boolean) => T | undefined"
+    ],
+    "useScenario": [
+      "<T>(build: (sim: Simulation, values: ScenarioValues) => T, initial: ScenarioValues, options?: SimulationOptions) => { timeline: Timeline<T>; values: ScenarioValues; set: (key: string, value: number) => void; reset: () => void; }"
+    ],
+    "useView": [
+      "(explicit?: ViewLike | null) => ViewLike | null"
+    ],
+    "ViewLike": [
+      "heat?: HeatKind",
+      "lagging: boolean",
+      "on: { (event: \"frame\", fn: (v: never) => void): () => void; (event: \"select\", fn: (l: Load | null) => void): () => void; }",
+      "pause: () => void",
+      "play: () => void",
+      "playing: boolean",
+      "seek: (t: number) => void",
+      "select: (id: number | null) => void",
+      "selected: Load",
+      "setHeat?: (kind: HeatKind | null) => void",
+      "setView: (mode: ViewMode) => void",
+      "sim: Simulation",
+      "speed: number",
+      "time: number",
+      "view: ViewMode"
+    ]
+  },
+  "./r3f": {
+    "FlowScene": [
+      "(props: FlowSceneProps) => import(\"react\").JSX.Element"
+    ],
+    "FlowSceneProps": [
+      "ceiling?: number",
+      "colorOf?: (load: Load) => number | undefined",
+      "maxStepsPerFrame?: number",
+      "models?: ModelLibrary",
+      "onError?: (error: unknown, nodeId: string) => void",
+      "onSelectLoad?: (id: number | null) => void",
+      "playing?: boolean",
+      "renderers?: EquipmentRenderer[]",
+      "selectedId?: number",
+      "source: Simulation | Timeline<unknown>",
+      "speed?: number",
+      "theme?: Partial<Theme>"
+    ]
+  },
+  "./assets": {
+    "AssetPlacement": [
+      "baseY: number",
+      "candidates: { units: FileUnit; scale: number; size: [number, number, number]; }[]",
+      "originOffset: [number, number]",
+      "scale: number",
+      "size: [number, number, number]",
+      "suggestion: { scale?: number; up?: \"z\"; offset?: [number, number, number]; }",
+      "units: \"in\" | \"m\" | \"cm\" | \"mm\"",
+      "unitsReason: string",
+      "up: \"y\" | \"z\"",
+      "upConfidence: \"high\" | \"low\"",
+      "upReason: string"
+    ],
+    "AssetReport": [
+      "advice: string[]",
+      "animations: { name: string; channels: number; duration: number; }[]",
+      "bounds?: { min: [number, number, number]; max: [number, number, number]; }",
+      "bytes: number",
+      "extensionsRequired: string[]",
+      "extensionsUsed: string[]",
+      "generator?: string",
+      "materials: { name: string; textures: number; alphaMode?: string; }[]",
+      "meshes: { name: string; primitives: number; vertices: number; triangles: number; bounds?: { min: number[]; max: number[]; }; }[]",
+      "nodes: number",
+      "placement?: AssetPlacement",
+      "size?: [number, number, number]",
+      "skins: number",
+      "textureBytes: number",
+      "textures: { name: string; mimeType?: string; bytes?: number; }[]",
+      "triangles: number",
+      "vertices: number"
+    ],
+    "boxMesh": [
+      "(name: string, min: [number, number, number], max: [number, number, number], extra?: Partial<GlbMesh>) => GlbMesh"
+    ],
+    "checkModelOptions": [
+      "(spec: unknown, opts?: { checkSrc?: boolean; }) => string[]"
+    ],
+    "checkModelSlots": [
+      "(slots: Iterable<string>, nodeIds?: Iterable<string>) => ModelSlotIssue[]"
+    ],
+    "FILE_UNITS": [
+      "{ readonly m: 1; readonly cm: 0.01; readonly mm: 0.001; readonly in: 0.0254; }"
+    ],
+    "FileUnit": [
+      "\"in\" | \"m\" | \"cm\" | \"mm\""
+    ],
+    "formatReport": [
+      "(r: AssetReport) => string"
+    ],
+    "GlbAnimation": [
+      "channels: { mesh: number; path: \"translation\" | \"rotation\" | \"scale\"; times: number[]; values: number[]; }[]",
+      "name: string"
+    ],
+    "GlbMesh": [
+      "color?: [number, number, number]",
+      "indices?: Uint16Array<ArrayBuffer> | Uint32Array<ArrayBuffer>",
+      "metalness?: number",
+      "name: string",
+      "normals?: Float32Array<ArrayBuffer>",
+      "positions: Float32Array<ArrayBuffer>",
+      "rotation?: [number, number, number, number]",
+      "roughness?: number",
+      "scale?: [number, number, number]",
+      "translation?: [number, number, number]"
+    ],
+    "glbProblem": [
+      "(data: Uint8Array) => string | null"
+    ],
+    "inspectGltf": [
+      "(data: Uint8Array, opts?: InspectOptions) => AssetReport"
+    ],
+    "InspectOptions": [
+      "meshoptDecoder?: MeshoptDecoderLike"
+    ],
+    "isKnownSlot": [
+      "(slot: string) => boolean"
+    ],
+    "isModelSource": [
+      "(v: unknown) => boolean"
+    ],
+    "MeshoptDecoderLike": [
+      "decodeGltfBuffer: (target: Uint8Array, count: number, size: number, source: Uint8Array, mode: string, filter?: string) => void"
+    ],
+    "MODEL_SLOT_PREFIXES": [
+      "readonly string[]"
+    ],
+    "MODEL_SLOTS": [
+      "readonly string[]"
+    ],
+    "ModelSlotIssue": [
+      "message: string",
+      "slot: string",
+      "suggestion?: string"
+    ],
+    "writeGlb": [
+      "(meshes: GlbMesh[], animations?: GlbAnimation[]) => Uint8Array"
+    ]
+  },
+  "./embed": {
+    "connectScene": [
+      "(iframe: HTMLIFrameElement) => SceneConnection"
+    ],
+    "HostMessage": [
+      "{ of3d: 1; type: \"play\"; } | { of3d: 1; type: \"pause\"; } | { of3d: 1; type: \"seek\"; time: number; } | { of3d: 1; type: \"speed\"; speed: number; } | { of3d: 1; type: \"view\"; view: \"orbit\" | \"plan\" | \"ride\"; } | { of3d: 1; type: \"heat\"; heat: HeatKind | null; } | { of3d: 1; type: \"select\"; id: number | null; } | { of3d: 1; type: \"controls\"; show: boolean; } | { of3d: 1; type: \"render\"; time: number; id: number; } | { of3d: 1; type: \"subscribe\"; ms: number; } | { of3d: 1; type: \"hello\"; }"
+    ],
+    "isOf3dMessage": [
+      "(d: unknown) => d is { of3d: 1; type: string; }"
+    ],
+    "KpiValue": [
+      "name: string",
+      "unit?: KpiUnit",
+      "value: number"
+    ],
+    "SceneConnection": [
+      "disconnect: () => void",
+      "info: SceneInfo",
+      "onError: (fn: (message: string) => void) => () => void",
+      "onFrame: (fn: (f: SceneFrame) => void, ms?: number) => () => void",
+      "onReady: (fn: (info: SceneInfo) => void) => () => void",
+      "pause: () => void",
+      "play: () => void",
+      "ready: Promise<SceneInfo>",
+      "render: (time: number) => Promise<void>",
+      "seek: (time: number) => void",
+      "select: (id: number | null) => void",
+      "setHeat: (heat: HeatKind | null) => void",
+      "setSpeed: (speed: number) => void",
+      "setView: (view: \"orbit\" | \"plan\" | \"ride\") => void",
+      "showControls: (show: boolean) => void"
+    ],
+    "SceneFrame": [
+      "kpis: KpiValue[]",
+      "playing: boolean",
+      "selected: number",
+      "speed: number",
+      "time: number"
+    ],
+    "SceneInfo": [
+      "duration: number",
+      "kpis: string[]",
+      "title: string"
+    ],
+    "SceneMessage": [
+      "{ of3d: 1; type: \"ready\"; title: string; duration: number; kpis: string[]; session?: string; } | { of3d: 1; type: \"frame\"; time: number; playing: boolean; speed: number; kpis: KpiValue[]; selected: number | null; } | { of3d: 1; type: \"rendered\"; id: number; time: number; } | { of3d: 1; type: \"error\"; message: string; id?: number; }"
+    ],
+    "serveEmbed": [
+      "(view: FlowView, info: { title: string; duration: number; kpis: KpiDef[]; ready?: Promise<unknown>; }) => () => void"
+    ]
+  },
+  "./worker": {
+    "handleRun": [
+      "(req: RunRequest) => RunReply"
+    ],
+    "nodeWorker": [
+      "(file: string | URL, opts?: { Worker?: NodeWorkerClass; workerOptions?: Record<string, unknown>; }) => () => WorkerLike"
+    ],
+    "RunOptions": [
+      "counters?: boolean",
+      "duration?: number",
+      "seed?: number",
+      "timeout?: number",
+      "warmup?: number"
+    ],
+    "RunReply": [
+      "{ of3dRun: 1; id: number; ok: true; result: RunResult; } | { of3dRun: 1; id: number; ok: false; error: string; }"
+    ],
+    "RunRequest": [
+      "counters?: boolean",
+      "duration?: number",
+      "id: number",
+      "of3dRun: 1",
+      "scenario: unknown",
+      "seed?: number",
+      "warmup?: number"
+    ],
+    "RunResult": [
+      "counters?: Record<string, number>",
+      "kpis: { name: string; value: number; }[]",
+      "ms: number",
+      "time: number"
+    ],
+    "ScenarioPool": [
+      "new (create: () => WorkerLike, size?: number) => ScenarioPool",
+      "all: (scenarios: unknown[], opts?: RunOptions) => Promise<RunResult[]>",
+      "close: () => void",
+      "replicate: (scenario: unknown, seeds: number[], opts?: Omit<RunOptions, \"seed\">) => Promise<RunResult[]>",
+      "run: (scenario: unknown, opts?: RunOptions) => Promise<RunResult>",
+      "size: number"
+    ],
+    "serveRuns": [
+      "(scope?: Scope) => void"
+    ],
+    "WorkerEventLike": [
+      "data?: unknown",
+      "error?: unknown",
+      "message?: string"
+    ],
+    "WorkerLike": [
+      "addEventListener: (type: \"message\" | \"error\" | \"messageerror\", fn: (e: WorkerEventLike) => void) => void",
+      "postMessage: (m: unknown) => void",
+      "terminate: () => void"
+    ]
+  },
+  "./ai": {
+    "Agent": [
+      "attrs: Readonly<Record<string, number>>",
+      "equipment: string",
+      "id: string",
+      "index: number",
+      "kind: AgentKind",
+      "rng: Rng"
+    ],
+    "AgentKind": [
+      "\"amr\" | \"agv\" | \"forklift\" | \"person\""
+    ],
+    "AgentMarker": [
+      "at: { x: number; y: number; z: number; }",
+      "color?: number",
+      "text: string"
+    ],
+    "AgentMarkerOptions": [
+      "color?: number",
+      "height?: number",
+      "text?: (a: AgentState) => string | null"
+    ],
+    "agentMarkers": [
+      "(sources: readonly (Fleet | Crew)[], opts?: AgentMarkerOptions) => (sim: Simulation) => AgentMarker[]"
+    ],
+    "AgentState": [
+      "equipment: string",
+      "id: string",
+      "index: number",
+      "kind: \"person\" | \"vehicle\"",
+      "load: number",
+      "state: string"
+    ],
+    "applyVariables": [
+      "(scenario: unknown, vars: readonly DecisionVariable[], values: readonly number[] | Record<string, unknown>) => unknown"
+    ],
+    "AssignView": [
+      "pickups: { id: string; waypoint: string; waiting: number; unclaimed: number; oldestWait: number; }[]",
+      "vehicles: { index: number; state: string; at: string; distance: Record<string, number>; }[]"
+    ],
+    "AttributeMaker": [
+      "(agent: { id: string; kind: AgentKind; index: number; }, rng: Rng) => Record<string, number>"
+    ],
+    "CheckStatus": [
+      "\"pass\" | \"warn\" | \"fail\" | \"skip\""
+    ],
+    "ChooseTaskView": [
+      "person: { index: number; at: [number, number, number]; }",
+      "waiting: { index: number; priority: number; waited: number; from: string | null; distance: number; }[]"
+    ],
+    "CmaEs": [
+      "new (vars: readonly DecisionVariable[], opts?: CmaOptions) => CmaEs",
+      "ask: () => number[][]",
+      "best: { x: number[]; score: number; }",
+      "lambda: number",
+      "mean: number[]",
+      "n: number",
+      "stepSize: number",
+      "tell: (scores: readonly number[]) => void",
+      "toValue: (i: number, u: number) => number",
+      "vars: readonly DecisionVariable[]"
+    ],
+    "CmaOptions": [
+      "popSize?: number",
+      "seed?: number",
+      "sigma?: number",
+      "start?: number[]"
+    ],
+    "combineMarkers": [
+      "(...fns: ((sim: Simulation) => AgentMarker[])[]) => (sim: Simulation) => AgentMarker[]"
+    ],
+    "crewAgents": [
+      "(opts?: CrewAgentsOptions) => CrewAgents"
+    ],
+    "CrewAgents": [
+      "agents: readonly Agent[]",
+      "choosePerson?: (obs: { crew: Crew; task: CrewTask; free: readonly CrewMember[]; }, ctx: DecisionContext) => number | null | undefined",
+      "chooseTask?: (obs: { crew: Crew; person: CrewMember; waiting: readonly WaitingTask[]; }, ctx: DecisionContext) => number | null | undefined",
+      "granted: ReadonlyMap<string, number>"
+    ],
+    "CrewAgentsOptions": [
+      "attributes?: AttributeMaker",
+      "policyFor?: (agent: Agent) => PersonAgentPolicy | undefined"
+    ],
+    "Decider": [
+      "(req: DecisionRequest) => DecisionAnswer | Promise<DecisionAnswer>"
+    ],
+    "DeciderStats": [
+      "cacheHits: number",
+      "calls: number",
+      "errors: number",
+      "fallbacks: number",
+      "invalid: number"
+    ],
+    "DECISION_POINTS": [
+      "readonly [\"assign\", \"dropoff\", \"park\", \"outranks\", \"choosePerson\", \"chooseTask\", \"station\", \"aisles\", \"store\", \"retrieve\", \"lift\", \"shuttle\", \"chute\"]"
+    ],
+    "DecisionAnswer": [
+      "string | number | { pickup: string; vehicle: number; }"
+    ],
+    "DecisionDriver": [
+      "new (sim: Simulation, opts?: DecisionDriverOptions) => DecisionDriver",
+      "advance: (until: number) => DecisionRequest[]",
+      "answer: (id: number, answer: DecisionAnswer) => void",
+      "asked: number",
+      "crew: () => CrewPolicy",
+      "fleet: () => FleetPolicy",
+      "pending: DecisionRequest[]",
+      "release: () => ReleasePolicy",
+      "sim: Simulation"
+    ],
+    "DecisionDriverOptions": [
+      "reaskAfter?: number"
+    ],
+    "DecisionLog": [
+      "records: DecisionRecord[]",
+      "version: 1"
+    ],
+    "decisionMarkers": [
+      "(fleet: Fleet, log: DecisionLog, opts?: { within?: number; height?: number; color?: number; }) => (sim: Simulation) => AgentMarker[]"
+    ],
+    "decisionPrompt": [
+      "(req: DecisionRequest, instructions?: string, timeBucket?: number) => string"
+    ],
+    "DecisionRecord": [
+      "answer: unknown",
+      "builtin?: true",
+      "obs: string",
+      "owner: string",
+      "point: string",
+      "t: number"
+    ],
+    "DecisionRequest": [
+      "id: number",
+      "owner: string",
+      "point: DriverPoint",
+      "t: number",
+      "view: AssignView | ChooseTaskView | StationView"
+    ],
+    "DecisionVariable": [
+      "choices?: unknown[]",
+      "max?: number",
+      "min?: number",
+      "name: string",
+      "path: string",
+      "type?: \"int\" | \"float\" | \"choice\""
+    ],
+    "decodeValue": [
+      "(v: DecisionVariable, x: number) => unknown"
+    ],
+    "defaultRewardCounters": [
+      "(built: BuiltScenario) => Record<string, number>"
+    ],
+    "diffScenarios": [
+      "(before: unknown, after: unknown) => ScenarioChange[]"
+    ],
+    "DivergenceError": [
+      "new (index: number, expected: DecisionRecord | undefined, got: { t: number; owner: string; point: string; obs: string; }) => DivergenceError",
+      "expected: DecisionRecord",
+      "got: { t: number; owner: string; point: string; obs: string; }",
+      "index: number",
+      "message: string",
+      "name: string",
+      "stack?: string"
+    ],
+    "DriverPoint": [
+      "\"assign\" | \"chooseTask\" | \"station\""
+    ],
+    "emptyLog": [
+      "() => DecisionLog"
+    ],
+    "ENV_FEATURES": [
+      "number"
+    ],
+    "EnvDecision": [
+      "choices: NonNullable<DecisionAnswer>[]",
+      "features: number[][]",
+      "id: number",
+      "mask: boolean[]",
+      "owner: string",
+      "point: LearnedPoint",
+      "t: number",
+      "view: AssignView | ChooseTaskView | StationView"
+    ],
+    "EnvOptions": [
+      "drive: string[]",
+      "horizon?: number",
+      "invalidAction?: \"error\" | \"first\"",
+      "maxChoices?: number",
+      "reward?: RewardSpec"
+    ],
+    "EnvStep": [
+      "decisions: EnvDecision[]",
+      "reward: number",
+      "t: number",
+      "terminated: boolean",
+      "truncated: boolean"
+    ],
+    "evaluateBatch": [
+      "(scenario: unknown, vars: readonly DecisionVariable[], candidates: readonly (readonly number[] | Record<string, unknown>)[], opts?: EvaluateOptions) => Evaluation[]"
+    ],
+    "EvaluateOptions": [
+      "duration?: number",
+      "level?: number",
+      "maximize?: boolean",
+      "objective?: string | ((kpis: Record<string, number>, values: Record<string, unknown>) => number)",
+      "seeds?: number[]"
+    ],
+    "Evaluation": [
+      "kpis: Record<string, Summary>",
+      "objective: Summary",
+      "perSeed: number[]",
+      "values: Record<string, unknown>"
+    ],
+    "fitGaussianProcess": [
+      "(X: readonly (readonly number[])[], y: readonly number[]) => GaussianProcess"
+    ],
+    "fleetAgents": [
+      "(opts?: FleetAgentsOptions) => FleetAgents"
+    ],
+    "FleetAgents": [
+      "agents: readonly Agent[]",
+      "agentsOf: (fleet: Fleet) => readonly Agent[]",
+      "assign?: (obs: FleetAssignObservation, ctx: DecisionContext) => { pickup: string; vehicle: number; } | null | undefined",
+      "dropoff?: (obs: { fleet: Fleet; vehicle: Vehicle; load: Load; dropoffs: string[]; }, ctx: DecisionContext) => string | undefined",
+      "granted: ReadonlyMap<string, number>",
+      "outranks?: (obs: { fleet: Fleet; a: Vehicle; b: Vehicle; }, ctx: DecisionContext) => boolean | undefined",
+      "park?: (obs: { fleet: Fleet; vehicle: Vehicle; homes: string[]; }, ctx: DecisionContext) => string | null | undefined"
+    ],
+    "FleetAgentsOptions": [
+      "attributes?: AttributeMaker",
+      "kind?: AgentKind",
+      "policyFor?: (agent: Agent) => VehicleAgentPolicy | undefined"
+    ],
+    "FlowMonitor": [
+      "new (sim: Simulation, every?: number) => FlowMonitor",
+      "createdSince: number",
+      "every: number",
+      "loadSeconds: number",
+      "sim: Simulation",
+      "since: number",
+      "step: () => void",
+      "wip: [number, number][]"
+    ],
+    "GaussianProcess": [
+      "lengthscale: number",
+      "looRmse: number",
+      "noise: number",
+      "predict: (x: readonly number[]) => { mean: number; sd: number; }"
+    ],
+    "LanguageModel": [
+      "complete: (prompt: string) => string | Promise<string>",
+      "name: string"
+    ],
+    "languageModelDecider": [
+      "(opts: LanguageModelDeciderOptions) => LanguageModelDecider"
+    ],
+    "LanguageModelDecider": [
+      "cache: Record<string, string>",
+      "callsPerSimHour: (simSeconds: number) => number",
+      "decide: (req: DecisionRequest) => Promise<DecisionAnswer>",
+      "stats: DeciderStats"
+    ],
+    "LanguageModelDeciderOptions": [
+      "cache?: Record<string, string>",
+      "instructions?: string",
+      "maxCalls?: number",
+      "maxCallsPerSimHour?: number",
+      "model: LanguageModel",
+      "offline?: boolean",
+      "retries?: number",
+      "shareKey?: (req: DecisionRequest) => string",
+      "timeBucket?: number"
+    ],
+    "mmcReference": [
+      "(rate: number, service: number, servers: number) => QueueReference"
+    ],
+    "modelDecider": [
+      "(model: ScoreModel) => Decider"
+    ],
+    "nearMissMarkers": [
+      "(monitor: ProximityMonitor, opts?: { within?: number; color?: number; }) => (sim: Simulation) => AgentMarker[]"
+    ],
+    "observationDigest": [
+      "(obs: unknown) => string"
+    ],
+    "optimize": [
+      "(scenario: unknown, vars: readonly DecisionVariable[], opts?: OptimizeOptions) => OptimizeResult"
+    ],
+    "OptimizeOptions": [
+      "budget?: number",
+      "duration?: number",
+      "level?: number",
+      "maximize?: boolean",
+      "objective?: string | ((kpis: Record<string, number>, values: Record<string, unknown>) => number)",
+      "patience?: number",
+      "popSize?: number",
+      "seed?: number",
+      "seeds?: number[]",
+      "sigma?: number",
+      "start?: number[]"
+    ],
+    "OptimizeResult": [
+      "best: Evaluation",
+      "generations: number",
+      "history: Evaluation[]"
+    ],
+    "parseDecision": [
+      "(req: DecisionRequest, text: string) => DecisionAnswer | \"invalid\""
+    ],
+    "PersonAgentPolicy": [
+      "chooseTask?: (obs: { agent: Agent; person: CrewMember; waiting: readonly WaitingTask[]; }, ctx: DecisionContext) => number | null | undefined",
+      "propose?: (obs: { agent: Agent; person: CrewMember; task: CrewTask; distance: number; }, ctx: DecisionContext) => number | null | undefined"
+    ],
+    "QueueReference": [
+      "L: number",
+      "Lq: number",
+      "W: number",
+      "Wq: number",
+      "pWait: number",
+      "utilisation: number"
+    ],
+    "recordPolicy": [
+      "<P extends object>(policy: P, log: DecisionLog) => P"
+    ],
+    "ReplayCursor": [
+      "new (log: DecisionLog) => ReplayCursor",
+      "done: boolean",
+      "log: DecisionLog",
+      "next: (ctx: DecisionContext, obs: string) => unknown",
+      "position: number"
+    ],
+    "replayPolicy": [
+      "<P extends object>(log: DecisionLog, shape: P | string[], cursor?: ReplayCursor) => P"
+    ],
+    "RewardSpec": [
+      "counters?: Record<string, number>",
+      "perSecond?: number"
+    ],
+    "runDecisions": [
+      "(driver: DecisionDriver, decide: Decider, until: number) => Promise<void>"
+    ],
+    "runDecisionsSync": [
+      "(driver: DecisionDriver, decide: (req: DecisionRequest) => DecisionAnswer, until: number) => void"
+    ],
+    "SanityCheck": [
+      "detail: string",
+      "name: string",
+      "status: CheckStatus",
+      "values?: Record<string, number>"
+    ],
+    "sanityChecks": [
+      "(sim: Simulation, monitor: FlowMonitor, kpis?: Record<string, number>) => SanityCheck[]"
+    ],
+    "ScenarioChange": [
+      "after?: unknown",
+      "before?: unknown",
+      "kind: \"added\" | \"removed\" | \"changed\"",
+      "path: string"
+    ],
+    "ScenarioEnv": [
+      "new (scenario: unknown, opts: EnvOptions) => ScenarioEnv",
+      "built: BuiltScenario",
+      "decisions: () => EnvDecision[]",
+      "kpis: () => { name: string; value: number; }[]",
+      "maxChoices: number",
+      "opts: EnvOptions",
+      "reset: (seed?: number) => EnvStep",
+      "sim: Simulation",
+      "spec: ScenarioSpec",
+      "step: (actions: Record<number, number | DecisionAnswer>) => EnvStep"
+    ],
+    "ScoreModel": [
+      "score: (features: Float32Array, rows: number, cols: number) => ArrayLike<number> | Promise<ArrayLike<number>>"
+    ],
+    "StationView": [
+      "line: { sku: string; order: number; waited: number; }",
+      "stations: { id: string; assigned: number; }[]"
+    ],
+    "Surrogate": [
+      "predict: (x: readonly number[]) => { mean: number; sd: number; }"
+    ],
+    "surrogateSearch": [
+      "(scenario: unknown, vars: readonly DecisionVariable[], opts?: SurrogateSearchOptions) => SurrogateSearchResult"
+    ],
+    "SurrogateSearchOptions": [
+      "budget?: number",
+      "duration?: number",
+      "fit?: (X: number[][], y: number[]) => Surrogate",
+      "initial?: number",
+      "level?: number",
+      "maximize?: boolean",
+      "objective?: string | ((kpis: Record<string, number>, values: Record<string, unknown>) => number)",
+      "screen?: number",
+      "seed?: number",
+      "seeds?: number[]"
+    ],
+    "SurrogateSearchResult": [
+      "best: Evaluation",
+      "history: Evaluation[]",
+      "looRmse: number",
+      "surrogate: Surrogate"
+    ],
+    "VehicleAgentPolicy": [
+      "dropoff?: (obs: { agent: Agent; vehicle: Vehicle; fleet: Fleet; load: Load; dropoffs: string[]; }, ctx: DecisionContext) => string | undefined",
+      "park?: (obs: { agent: Agent; vehicle: Vehicle; fleet: Fleet; homes: string[]; }, ctx: DecisionContext) => string | null | undefined",
+      "propose?: (obs: { agent: Agent; vehicle: Vehicle; fleet: Fleet; pickups: FleetPickupView[]; oldest: FleetPickupView; distance: (pickup: FleetPickupView) => number; }, ctx: DecisionContext) => { pickup: string; score: number; } | null | undefined"
+    ]
+  },
+  "./data": {
+    "calibrate": [
+      "(scenario: unknown, vars: readonly DecisionVariable[], targets: readonly CalibrationTarget[], opts?: CalibrateOptions) => Calibration"
+    ],
+    "CalibrateOptions": [
+      "budget?: number",
+      "duration?: number",
+      "holdoutSeeds?: number[]",
+      "seed?: number",
+      "seeds?: number[]"
+    ],
+    "Calibration": [
+      "evaluated: number",
+      "holdoutLoss: number",
+      "loss: number",
+      "spread: { variables: Record<string, { min: number; max: number; } | { values: unknown[]; }>; candidates: number; worstLoss: number; }",
+      "targets: { kpi: string; observed: number; fitted: number; holdout: number; error: number; holdoutError: number; }[]",
+      "values: Record<string, unknown>"
+    ],
+    "CalibrationTarget": [
+      "kpi: string",
+      "observed: number",
+      "weight?: number"
+    ],
+    "DriftAlarm": [
+      "counter: string",
+      "direction: \"high\" | \"low\"",
+      "expected: number",
+      "observed: number",
+      "t: number"
+    ],
+    "durations": [
+      "(events: readonly LogEvent[], from: EventMatch, to: EventMatch) => number[]"
+    ],
+    "eventLog": [
+      "(sim: Simulation) => LogEvent[]"
+    ],
+    "EventMatch": [
+      "at?: string",
+      "event?: string"
+    ],
+    "FaultInterval": [
+      "from: number",
+      "target: string",
+      "to: number"
+    ],
+    "faultIntervals": [
+      "(sim: Simulation) => FaultInterval[]"
+    ],
+    "Fit": [
+      "aic: number",
+      "candidates: FitCandidate[]",
+      "dist: Dist",
+      "ks: number",
+      "mean: number",
+      "n: number",
+      "p: number",
+      "sd: number",
+      "warnings: string[]"
+    ],
+    "FitCandidate": [
+      "aic: number",
+      "dist: Dist",
+      "ks: number",
+      "p: number"
+    ],
+    "fitDistribution": [
+      "(samples: readonly number[]) => Fit"
+    ],
+    "forecast": [
+      "(scenario: unknown, state?: ObservedState, opts?: ForecastOptions) => Forecast"
+    ],
+    "Forecast": [
+      "counters: string[]",
+      "every: number",
+      "windows: { t: number; mean: Record<string, number>; sd: Record<string, number>; }[]"
+    ],
+    "ForecastOptions": [
+      "counters?: string[]",
+      "every?: number",
+      "horizon?: number",
+      "seeds?: number[]"
+    ],
+    "interarrivals": [
+      "(events: readonly LogEvent[], m: EventMatch) => number[]"
+    ],
+    "labelFaults": [
+      "(events: readonly LogEvent[], intervals: readonly FaultInterval[]) => LabelledEvent[]"
+    ],
+    "LabelledEvent": [
+      "at: string",
+      "atFault: boolean",
+      "event: string",
+      "faults: string[]",
+      "kind: string",
+      "load: string",
+      "t: number"
+    ],
+    "LogEvent": [
+      "at: string",
+      "event: string",
+      "kind: string",
+      "load: string",
+      "t: number"
+    ],
+    "LogOptions": [
+      "start?: string | Date"
+    ],
+    "ObservedLoad": [
+      "data?: Record<string, unknown>",
+      "dest?: string",
+      "height?: number",
+      "kind?: string",
+      "length?: number",
+      "width?: number"
+    ],
+    "ObservedState": [
+      "down?: string[]",
+      "storage?: Record<string, (ObservedLoad & { slot?: number; })[]>",
+      "tracks?: Record<string, (ObservedLoad & { s: number; })[]>",
+      "vehicles?: Record<string, { index: number; at: string; }[]>"
+    ],
+    "OcelLog": [
+      "eventTypes: { name: string; attributes: { name: string; type: string; }[]; }[]",
+      "events: { id: string; type: string; time: string; attributes: { name: string; value: unknown; }[]; relationships: { objectId: string; qualifier: string; }[]; }[]",
+      "objectTypes: { name: string; attributes: { name: string; type: string; }[]; }[]",
+      "objects: { id: string; type: string; attributes?: { name: string; time: string; value: unknown; }[]; relationships?: { objectId: string; qualifier: string; }[]; }[]"
+    ],
+    "readEventLog": [
+      "(text: string) => LogEvent[]"
+    ],
+    "ShadowOptions": [
+      "h?: number",
+      "k?: number"
+    ],
+    "ShadowTwin": [
+      "new (forecast: Forecast, opts?: ShadowOptions, start?: Record<string, number>) => ShadowTwin",
+      "alarms: DriftAlarm[]",
+      "forecast: Forecast",
+      "observe: (counters: Record<string, number>) => DriftAlarm[]"
+    ],
+    "startFromState": [
+      "(scenario: unknown, state: ObservedState, opts?: { seed?: number; }) => { sim: Simulation; built: BuiltScenario; }"
+    ],
+    "toOcel": [
+      "(events: readonly LogEvent[], opts?: LogOptions) => OcelLog"
+    ],
+    "toXes": [
+      "(events: readonly LogEvent[], opts?: LogOptions) => string"
+    ],
+    "TrajectoryPoint": [
+      "agent: string",
+      "kind: \"person\" | \"vehicle\"",
+      "load: number",
+      "state: string",
+      "t: number",
+      "x: number",
+      "y: number",
+      "yaw: number",
+      "z: number"
+    ],
+    "TrajectoryRecorder": [
+      "new (sim: Simulation, every?: number) => TrajectoryRecorder",
+      "every: number",
+      "points: TrajectoryPoint[]",
+      "sim: Simulation",
+      "step: () => void"
+    ]
+  },
+  "./synth": {
+    "cocoDataset": [
+      "(frames: readonly LabelledFrame[], description?: string) => CocoDataset"
+    ],
+    "CocoDataset": [
+      "annotations: { id: number; image_id: number; category_id: number; bbox: number[]; area: number; iscrowd: 0; segmentation: { size: [number, number]; counts: number[]; }; attributes?: Record<string, unknown>; }[]",
+      "categories: { id: number; name: string; }[]",
+      "images: { id: number; file_name: string; width: number; height: number; }[]",
+      "info: { description: string; version: string; }"
+    ],
+    "idColour": [
+      "(n: number) => [number, number, number]"
+    ],
+    "idOf": [
+      "(r: number, g: number, b: number) => number"
+    ],
+    "IdPassOptions": [
+      "category?: (load: Load) => string",
+      "height?: number",
+      "minArea?: number",
+      "width?: number"
+    ],
+    "LabelledFrame": [
+      "file: string",
+      "height: number",
+      "objects: (MaskRegion & { category: string; extra?: Record<string, unknown>; })[]",
+      "width: number"
+    ],
+    "MaskRegion": [
+      "area: number",
+      "bbox: [number, number, number, number]",
+      "id: number",
+      "rle: { size: [number, number]; counts: number[]; }"
+    ],
+    "regionsFromIds": [
+      "(pixels: Uint8Array, width: number, height: number, opts?: { bottomUp?: boolean; minArea?: number; }) => MaskRegion[]"
+    ],
+    "renderIdPass": [
+      "(view: FlowView, opts?: IdPassOptions) => { labels: LabelledFrame[\"objects\"]; width: number; height: number; pixels: Uint8Array; }"
+    ]
+  }
+}

@@ -51,8 +51,25 @@ export interface AssetPlacement {
   suggestion: { scale?: number; up?: 'z'; offset?: [number, number, number] };
 }
 
+/** A ready meshopt decoder: the `MeshoptDecoder` of three/examples/jsm/libs/meshopt_decoder.module.js (or the meshoptimizer package) after `await MeshoptDecoder.ready`. */
+export interface MeshoptDecoderLike {
+  decodeGltfBuffer(target: Uint8Array, count: number, size: number, source: Uint8Array, mode: string, filter?: string): void;
+}
+
+/** Options for `inspectGltf`. */
+export interface InspectOptions {
+  /**
+   * Used to read meshopt-compressed skin data, so that a skinned model with
+   * quantized positions (KHR_mesh_quantization: its size is in the skin's
+   * inverse bind matrices) gets its true size. Without it such meshes are left
+   * out of `bounds` and `placement`, and the advice says so.
+   */
+  meshoptDecoder?: MeshoptDecoderLike;
+}
+
 interface GltfNode {
   mesh?: number;
+  skin?: number;
   children?: number[];
   matrix?: number[];
   translation?: number[];
@@ -68,13 +85,14 @@ interface Gltf {
   scenes?: { nodes?: number[] }[];
   scene?: number;
   meshes?: { name?: string; primitives: { attributes: Record<string, number>; indices?: number; mode?: number }[] }[];
-  accessors?: { count: number; min?: number[]; max?: number[]; bufferView?: number }[];
-  bufferViews?: { byteLength: number }[];
+  accessors?: { count: number; min?: number[]; max?: number[]; bufferView?: number; byteOffset?: number; componentType?: number; normalized?: boolean; type?: string }[];
+  bufferViews?: { buffer?: number; byteOffset?: number; byteLength: number; byteStride?: number; extensions?: { EXT_meshopt_compression?: { buffer: number; byteOffset?: number; byteLength: number; byteStride: number; count: number; mode: string; filter?: string } } }[];
+  buffers?: { uri?: string; byteLength?: number }[];
   materials?: { name?: string; alphaMode?: string; [k: string]: unknown }[];
   images?: { name?: string; uri?: string; mimeType?: string; bufferView?: number }[];
   textures?: unknown[];
   animations?: { name?: string; channels: unknown[]; samplers: { input: number }[] }[];
-  skins?: unknown[];
+  skins?: { inverseBindMatrices?: number; joints: number[] }[];
 }
 
 /**
@@ -103,9 +121,10 @@ export function glbProblem(data: Uint8Array): string | null {
 }
 
 /** Read a GLB (binary) or glTF (JSON) file's structure. External buffers and images are not read. */
-export function inspectGltf(data: Uint8Array): AssetReport {
+export function inspectGltf(data: Uint8Array, opts: InspectOptions = {}): AssetReport {
   const dv = new DataView(data.buffer, data.byteOffset, data.byteLength);
   let json: Gltf;
+  let bin: Uint8Array | null = null;
   const glbBad = glbProblem(data);
   if (glbBad) throw new Error(glbBad);
   if (data.byteLength >= 4 && dv.getUint32(0, true) === 0x46546c67) {
@@ -115,6 +134,10 @@ export function inspectGltf(data: Uint8Array): AssetReport {
     } catch (e) {
       throw new Error(`GLB: its JSON chunk is not valid JSON (${e instanceof Error ? e.message : String(e)})`);
     }
+    if (!json || typeof json !== 'object' || Array.isArray(json)) throw new Error('GLB: its JSON chunk is not a glTF object');
+    // The BIN chunk, if any (buffer 0 when that buffer has no uri).
+    const at = 20 + len + ((4 - (len % 4)) % 4);
+    if (at + 8 <= data.byteLength && dv.getUint32(at + 4, true) === 0x004e4942) bin = data.subarray(at + 8, Math.min(data.byteLength, at + 8 + dv.getUint32(at, true)));
   } else {
     const head = data.byteLength >= 4 ? [...data.subarray(0, 4)].map((b) => b.toString(16).padStart(2, '0')).join(' ') : 'too short';
     try {
@@ -143,8 +166,9 @@ export function inspectGltf(data: Uint8Array): AssetReport {
       else if (mode === 5 || mode === 6) triangles += Math.max(0, n - 2);
       if (pos?.min && pos.max)
         for (let k = 0; k < 3; k++) {
-          min[k] = Math.min(min[k]!, pos.min[k]!);
-          max[k] = Math.max(max[k]!, pos.max[k]!);
+          // Quantized positions (KHR_mesh_quantization): normalized integers stand for −1…1 or 0…1.
+          min[k] = Math.min(min[k]!, dequantize(pos.min[k]!, pos));
+          max[k] = Math.max(max[k]!, dequantize(pos.max[k]!, pos));
         }
     }
     return { name: m.name ?? `mesh ${i}`, primitives: m.primitives.length, vertices, triangles, bounds: Number.isFinite(min[0]) ? { min, max } : undefined };
@@ -175,7 +199,9 @@ export function inspectGltf(data: Uint8Array): AssetReport {
   if (textures.some((t) => t.mimeType && !/ktx2/.test(t.mimeType)) && textureBytes > 1024 * 1024) advice.push('Textures are PNG/JPEG: KTX2 (Basis) textures use far less GPU memory.');
   if (triangles > 100_000) advice.push(`${triangles.toLocaleString('en-US')} triangles: add a simplified LOD for distant views (--simplify).`);
   if ((json.meshes?.length ?? 0) > 50) advice.push(`${json.meshes!.length} meshes: merging them cuts draw calls.`);
-  const bounds = placedBounds(json, meshes);
+  const skinNotes: string[] = [];
+  const bounds = placedBounds(json, meshes, (acc, i) => readMat4(json, bin, acc, i, opts.meshoptDecoder), skinNotes);
+  advice.push(...skinNotes);
   const placement = bounds ? placementOf(bounds, json.asset?.generator) : undefined;
   if (placement) {
     const p = placement;
@@ -206,6 +232,28 @@ export function inspectGltf(data: Uint8Array): AssetReport {
   };
 }
 
+/**
+ * The value a stored accessor bound stands for. A `normalized` integer
+ * accessor (as KHR_mesh_quantization and gltfpack write) maps its integer
+ * range to −1…1 (signed) or 0…1 (unsigned), per the glTF 2.0 specification;
+ * min/max are given in the stored integers.
+ */
+function dequantize(v: number, a: { componentType?: number; normalized?: boolean }): number {
+  if (!a.normalized) return v;
+  switch (a.componentType) {
+    case 5120: return Math.max(v / 127, -1); // BYTE
+    case 5121: return v / 255; // UNSIGNED_BYTE
+    case 5122: return Math.max(v / 32767, -1); // SHORT
+    case 5123: return v / 65535; // UNSIGNED_SHORT
+    default: return v;
+  }
+}
+
+/** True when a mesh's positions are stored as normalized integers (KHR_mesh_quantization). */
+function quantized(json: Gltf, mesh: number): boolean {
+  return (json.meshes?.[mesh]?.primitives ?? []).some((p) => !!json.accessors?.[p.attributes.POSITION ?? -1]?.normalized);
+}
+
 const r2 = (x: number) => Math.round(x * 100) / 100 + 0;
 const fmtSize = (s: number[]) => s.map((v) => (Math.abs(v) >= 10 ? v.toFixed(1) : v.toFixed(2))).join(' × ');
 
@@ -231,7 +279,53 @@ function local(n: GltfNode): M4 {
 }
 
 /** Bounds of every mesh as the default scene places it (node transforms applied); mesh bounds alone when there is no scene. */
-function placedBounds(json: Gltf, meshes: { bounds?: { min: number[]; max: number[] } }[]): AssetReport['bounds'] {
+/** The `index`th MAT4 of accessor `acc`, from the GLB's BIN chunk (decoding meshopt if a decoder is given); null when it can't be read. */
+function readMat4(json: Gltf, bin: Uint8Array | null, acc: number, index: number, decoder?: MeshoptDecoderLike): M4 | null {
+  const a = json.accessors?.[acc];
+  if (!a || a.type !== 'MAT4' || (a.componentType ?? 5126) !== 5126 || a.bufferView === undefined || index >= a.count) return null;
+  const v = json.bufferViews?.[a.bufferView];
+  if (!v || !bin) return null;
+  const inBin = (b: number | undefined) => (b ?? 0) === 0 && json.buffers?.[0]?.uri === undefined;
+  let bytes: Uint8Array;
+  let stride = v.byteStride ?? 64;
+  const mo = v.extensions?.EXT_meshopt_compression;
+  try {
+    if (mo) {
+      if (!decoder || !inBin(mo.buffer)) return null;
+      const off = mo.byteOffset ?? 0;
+      if (off + mo.byteLength > bin.byteLength) return null;
+      bytes = new Uint8Array(mo.count * mo.byteStride);
+      decoder.decodeGltfBuffer(bytes, mo.count, mo.byteStride, bin.subarray(off, off + mo.byteLength), mo.mode, mo.filter);
+      stride = v.byteStride ?? mo.byteStride;
+    } else {
+      if (!inBin(v.buffer)) return null;
+      const off = v.byteOffset ?? 0;
+      if (off + v.byteLength > bin.byteLength) return null;
+      bytes = bin.subarray(off, off + v.byteLength);
+    }
+  } catch {
+    return null;
+  }
+  const start = (a.byteOffset ?? 0) + index * stride;
+  if (start + 64 > bytes.byteLength) return null;
+  const dv = new DataView(bytes.buffer, bytes.byteOffset + start, 64);
+  const m = Array.from({ length: 16 }, (_, k) => dv.getFloat32(k * 4, true));
+  return m.every(Number.isFinite) ? m : null;
+}
+
+/**
+ * Bounds of every mesh as the default scene places it (node transforms
+ * applied); mesh bounds alone when there is no scene. A skinned mesh ignores
+ * its node's transform and is placed by its skeleton: in the bind pose that is
+ * joint world matrix × inverse bind matrix (which also holds the
+ * dequantization of quantized positions).
+ */
+function placedBounds(
+  json: Gltf,
+  meshes: { bounds?: { min: number[]; max: number[] } }[],
+  ibm: (accessor: number, index: number) => M4 | null,
+  notes: string[],
+): AssetReport['bounds'] {
   const min = [Infinity, Infinity, Infinity];
   const max = [-Infinity, -Infinity, -Infinity];
   const addBox = (b: { min: number[]; max: number[] }, m: M4) => {
@@ -247,17 +341,37 @@ function placedBounds(json: Gltf, meshes: { bounds?: { min: number[]; max: numbe
   const nodes = json.nodes ?? [];
   const roots = json.scenes?.[json.scene ?? 0]?.nodes;
   if (roots && nodes.length) {
-    const seen = new Set<number>();
+    const world = new Map<number, M4>();
     const visit = (i: number, parent: M4) => {
       const n = nodes[i];
-      if (!n || seen.has(i)) return;
-      seen.add(i);
+      if (!n || world.has(i)) return;
       const m = mul(parent, local(n));
-      const b = n.mesh !== undefined ? meshes[n.mesh]?.bounds : undefined;
-      if (b) addBox(b, m);
+      world.set(i, m);
       for (const c of n.children ?? []) visit(c, m);
     };
     for (const r of roots) visit(r, IDENTITY);
+    let skipped = 0;
+    for (const [i, m] of world) {
+      const n = nodes[i]!;
+      const b = n.mesh !== undefined ? meshes[n.mesh]?.bounds : undefined;
+      if (!b) continue;
+      const skin = n.skin !== undefined ? json.skins?.[n.skin] : undefined;
+      if (!skin) {
+        addBox(b, m);
+        continue;
+      }
+      // Skinned: the bind pose of its first joint (all joints agree in the bind pose).
+      const j = skin.joints?.[0];
+      const jw = j !== undefined ? world.get(j) : undefined;
+      const inv = skin.inverseBindMatrices !== undefined ? ibm(skin.inverseBindMatrices, 0) : skin.inverseBindMatrices === undefined ? IDENTITY : null;
+      if (jw && inv) addBox(b, mul(jw, inv));
+      else if (!quantized(json, n.mesh!)) addBox(b, m);
+      else skipped++;
+    }
+    if (skipped)
+      notes.push(
+        `${skipped} skinned mesh${skipped > 1 ? 'es' : ''} with quantized positions left out of the size: their scale is in the skin's compressed data, which needs the meshopt decoder (the openflow3d CLI loads it from three when it is installed).`,
+      );
   } else for (const m of meshes) if (m.bounds) addBox(m.bounds, IDENTITY);
   if (!Number.isFinite(min[0])) return undefined;
   return { min: min as [number, number, number], max: max as [number, number, number] };

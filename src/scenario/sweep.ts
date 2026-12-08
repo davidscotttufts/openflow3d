@@ -2,6 +2,7 @@
 // and find where achieved throughput stops keeping up — the knee — and which
 // resource is busiest there.
 
+import { checkSeeds } from './options.js';
 import { type Summary, summarize } from './replicate.js';
 
 /** What one run at one offered load reports. */
@@ -17,11 +18,11 @@ export interface SweepSample {
 export interface SweepOptions {
   /** Offered loads to try (e.g. orders/h): distinct, finite and ≥ 0; they are run in increasing order. */
   loads: number[];
-  /** Seeds (replications) per load. Default [1, 2, 3]. */
+  /** Seeds (replications) per load: distinct whole numbers. Default [1, 2, 3]. */
   seeds?: number[];
   /** Run the model once. May return a promise (a worker pool), so runs go in parallel. */
   run: (load: number, seed: number) => SweepSample | Promise<SweepSample>;
-  /** Throughput at or above this share of the offered load counts as keeping up. Default 0.95. */
+  /** Throughput at or above this share of the offered load counts as keeping up: more than 0, at most 1. Default 0.95. */
   keepUp?: number;
   /** Confidence level of each point's `summary`: 0.9, 0.95 (default) or 0.99. */
   level?: number;
@@ -85,6 +86,9 @@ const spread = (xs: number[]): Spread => ({
 export async function capacitySweep(opts: SweepOptions): Promise<SweepResult> {
   const seeds = opts.seeds?.length ? opts.seeds : [1, 2, 3];
   const keepUp = opts.keepUp ?? 0.95;
+  if (!(typeof keepUp === 'number' && Number.isFinite(keepUp) && keepUp > 0 && keepUp <= 1))
+    throw new Error(`capacitySweep: keepUp must be a share of the offered load, more than 0 and at most 1 (e.g. 0.95), not ${String(keepUp)}`);
+  checkSeeds(seeds, 'capacitySweep');
   if (!opts.loads?.length) throw new Error('capacitySweep: loads is empty; give the offered loads to try');
   opts.loads.forEach((l, i) => {
     if (typeof l !== 'number' || !Number.isFinite(l) || l < 0) throw new Error(`capacitySweep: loads[${i}] must be a finite number ≥ 0, not ${String(l)}`);
@@ -99,6 +103,11 @@ export async function capacitySweep(opts: SweepOptions): Promise<SweepResult> {
     runs.forEach((r, j) => {
       if (!r || typeof r.throughput !== 'number' || !Number.isFinite(r.throughput))
         throw new Error(`capacitySweep: run(${loads[i]}, ${seeds[j]}) returned throughput ${String(r?.throughput)}; it must be a finite number (is a KPI name wrong?)`);
+      for (const [k, v] of Object.entries(r.utilisation ?? {}))
+        if (typeof v !== 'number' || !Number.isFinite(v) || v < 0)
+          throw new Error(`capacitySweep: run(${loads[i]}, ${seeds[j]}) returned utilisation "${k}" = ${String(v)}; it must be a finite busy share ≥ 0 (is a KPI name wrong?)`);
+      for (const [k, v] of Object.entries(r.values ?? {}))
+        if (typeof v !== 'number' || Number.isNaN(v)) throw new Error(`capacitySweep: run(${loads[i]}, ${seeds[j]}) returned value "${k}" = ${String(v)}; it must be a number`);
     }),
   );
   const points: SweepPoint[] = loads.map((load, i) => {
@@ -106,7 +115,8 @@ export async function capacitySweep(opts: SweepOptions): Promise<SweepResult> {
     const throughput = spread(runs.map((r) => r.throughput));
     const utilisation: Record<string, number> = {};
     const names = new Set(runs.flatMap((r) => Object.keys(r.utilisation ?? {})));
-    for (const n of names) utilisation[n] = spread(runs.map((r) => r.utilisation?.[n] ?? 0)).mean;
+    // A resource a run does not report is left out of that run's mean (not counted as idle).
+    for (const n of names) utilisation[n] = spread(runs.flatMap((r) => (r.utilisation && n in r.utilisation ? [r.utilisation[n]!] : []))).mean;
     const values: Record<string, Spread> = {};
     const vnames = new Set(runs.flatMap((r) => Object.keys(r.values ?? {})));
     for (const n of vnames) values[n] = spread(runs.map((r) => r.values?.[n] ?? 0));

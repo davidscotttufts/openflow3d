@@ -66,6 +66,7 @@ export class ScenarioPool {
     private readonly create: () => WorkerLike,
     size = Math.max(1, Math.min(8, (globalThis.navigator?.hardwareConcurrency ?? 4) - 1)),
   ) {
+    if (!(typeof size === 'number' && Number.isInteger(size) && size >= 1)) throw new Error(`ScenarioPool: size must be a whole number of workers ≥ 1, not ${String(size)}`);
     for (let i = 0; i < size; i++) this.spawn();
   }
 
@@ -91,6 +92,12 @@ export class ScenarioPool {
 
   /** Run one scenario with several seeds (replications); results in seed order. */
   replicate(scenario: unknown, seeds: number[], opts: Omit<RunOptions, 'seed'> = {}): Promise<RunResult[]> {
+    // Distinct whole-number seeds: the same seed twice repeats the same run (a falsely narrow interval).
+    if (!Array.isArray(seeds) || !seeds.length) return Promise.reject(new Error('ScenarioPool.replicate: seeds must be a non-empty list'));
+    const bad = seeds.find((s) => !(Number.isInteger(s) && s >= 0 && s <= 4294967295));
+    if (bad !== undefined) return Promise.reject(new Error(`ScenarioPool.replicate: seed ${String(bad)} must be a whole number from 0 to 4294967295`));
+    const dup = seeds.find((s, i) => seeds.indexOf(s) !== i);
+    if (dup !== undefined) return Promise.reject(new Error(`ScenarioPool.replicate: seed ${dup} is given twice; replications need distinct seeds`));
     return Promise.all(seeds.map((seed) => this.run(scenario, { ...opts, seed })));
   }
 

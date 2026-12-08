@@ -20,7 +20,7 @@ The public API is everything exported from the package's entry points, and nothi
 | `openflow3d/synth` | ID render pass, masks and COCO labels. **Experimental (v1.x)** |
 | `openflow3d/standalone/*` | The prebuilt script bundles (`openflow3d.js`, `worker.js`, `scene.js`, ...) and their `.LEGAL.txt` licence notices, to serve as files |
 
-Every export and its kind is listed in [`api/exports.json`](../api/exports.json). CI fails if the built package differs from that file (`npm run api -- --check`). A change to the API therefore always shows up in review.
+Every export and its kind is listed in [`api/exports.json`](../api/exports.json), and each export's type (function signatures, class and interface members, type aliases) in [`api/signatures.json`](../api/signatures.json). CI fails if the built package differs from either file (`npm run api -- --check`), and names the signatures that changed. A change to the API, including a changed parameter or a removed field, therefore always shows up in review.
 
 These are also part of the contract and change only with a major version:
 - the scenario format (`version: 1`) and its JSON Schema;
@@ -50,6 +50,6 @@ Something to be removed is first marked `@deprecated` in a minor release, with t
 
 1. Make the change.
 2. Run `npm run build && npm run api -- --write`.
-3. Commit the updated `api/exports.json` with an entry in `CHANGELOG.md`:
+3. Commit the updated `api/exports.json` and `api/signatures.json` with an entry in `CHANGELOG.md`:
    - an addition is a minor version;
    - a removal or a changed signature is a major version.

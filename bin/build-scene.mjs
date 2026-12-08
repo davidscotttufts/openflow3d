@@ -111,6 +111,9 @@ export function buildScenePage(o) {
     if (problems.length) fail(problems.length === 1 ? problems[0] : `\n  ${problems.join('\n  ')}`);
     const embed = (slot, src) => {
       if (src === null) return null;
+      // A URL is not a file: say so, rather than an ENOENT for a mangled path (a Windows drive letter is a path).
+      if (/^[a-z][a-z0-9+.-]*:/i.test(src) && !/^[a-z]:[\\/]/i.test(src))
+        fail(`slot "${slot}" (${src}): src is a URL; build embeds local files only (the page fetches nothing), so download the model and give its path`);
       const path = resolve(base, src);
       // Keyed by path relative to models.json: two files with the same name in different folders stay apart.
       const name = relative(base, path).split(sep).join('/');

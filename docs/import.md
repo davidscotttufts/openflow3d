@@ -66,6 +66,12 @@ that cannot reach their destination.
   next to a station takes its output.
 - A conveyor nothing feeds gets a source (`--rate`, per hour, default 120);
   ends that lead nowhere go to a sink, and a Throughput KPI is added.
+- A closed conveyor (a closed polyline, or pieces that join back to their
+  start) is a loop: it feeds itself, after any conveyor that starts at the
+  seam. With no way off it, the import warns.
+- Lines of zero length, polylines with no points and conveyors whose points
+  all coincide are skipped with a warning. If what is left is not a valid
+  scenario (or nothing is left), `import` exits 1.
 
 Drawing y becomes world −z, so the plan view looks like the drawing.
 
@@ -82,7 +88,9 @@ layoutToScenario({
 });
 ```
 
-A `Layout` is the neutral form: conveyor polylines and station points in metres.
+A `Layout` is the neutral form: conveyor polylines and station points in metres
+(`stations` may be left out). Both functions take `onWarning` to hear about what
+was skipped.
 Write a small converter to it from any other source (a WMS export, a spreadsheet,
 a layout tool's JSON) and the rest is the same.
 

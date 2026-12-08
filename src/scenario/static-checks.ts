@@ -1,0 +1,178 @@
+// Checks that read the scenario and its built graph, without running it, so
+// they add no counters and change nothing a run measures.
+import { mean } from '../core/dist.js';
+import type { FlowNode } from '../core/load.js';
+import { Simulation } from '../core/simulation.js';
+import { Track } from '../core/track.js';
+import { buildScenario } from './build.js';
+import type { LoadSpec, ScenarioSpec } from './spec.js';
+import { assertScenario } from './validate.js';
+
+/** One finding of `staticChecks`, in the shape of `sanityChecks` (openflow3d/ai). */
+export interface StaticCheck {
+  name: string;
+  status: 'pass' | 'warn' | 'fail';
+  /** What was found, in a sentence. */
+  detail: string;
+  values?: Record<string, number>;
+}
+
+/** dt above this share of the shortest mean process time is coarse. */
+const PROCESS_SHARE = 0.1;
+/** dt above this share of the time a load takes to move its own length plus the gap is coarse. */
+const PITCH_SHARE = 0.25;
+/** Load length when a source does not give one (Load's default). */
+const LOAD_LENGTH = 0.6;
+
+const r3 = (x: number) => Math.round(x * 1000) / 1000;
+
+/**
+ * Checks of a valid scenario that need no run:
+ *
+ * - `reachable`: every load destination (a source's, dock's, palletizer's,
+ *   depalletizer's or aisle fill's `load.dest`, and each order release's
+ *   stations) can be reached from where those loads enter, following track
+ *   exits, equipment outputs and outlets. A destination nothing leads to is a
+ *   fail, also on single-exit tracks, where a run never has to choose an exit
+ *   and so never counts `<track>.unreachable`.
+ * - `time step`: a warn when `dt` is coarse next to the shortest mean process
+ *   time (more than 10% of it), or next to the time a load takes to travel its
+ *   own length plus the gap on the fastest conveyor or sorter (more than 25%).
+ *
+ * Throws a ScenarioError for an invalid scenario.
+ */
+export function staticChecks(scenario: unknown): StaticCheck[] {
+  const spec = assertScenario(scenario);
+  return [reachable(spec), timeStep(spec)];
+}
+
+function reachable(spec: ScenarioSpec): StaticCheck {
+  const sim = new Simulation({ seed: spec.seed, dt: spec.dt });
+  buildScenario(sim, spec);
+  const byId = new Map<string, FlowNode>();
+  for (const n of sim.nodes) byId.set(n.id, n);
+  const next = (n: FlowNode): readonly FlowNode[] => {
+    const out: FlowNode[] = [];
+    if (n instanceof Track) out.push(...n.exits);
+    else {
+      const o = n.outlets?.();
+      if (o) out.push(...o);
+    }
+    // Stations, aisles and the like pass loads on to their output (routing does not look through them, but loads go there).
+    const single = (n as { output?: FlowNode }).output;
+    if (single && typeof single === 'object' && 'id' in single) out.push(single);
+    return out;
+  };
+  const reach = new Map<string, Set<string>>();
+  const from = (id: string): Set<string> => {
+    let seen = reach.get(id);
+    if (seen) return seen;
+    seen = new Set<string>();
+    const start = byId.get(id);
+    if (start) {
+      const queue = [start];
+      seen.add(start.id);
+      for (let i = 0; i < queue.length; i++)
+        for (const m of next(queue[i]!)) {
+          if (seen.has(m.id)) continue;
+          seen.add(m.id);
+          queue.push(m);
+        }
+    }
+    reach.set(id, seen);
+    return seen;
+  };
+
+  const problems: string[] = [];
+  const unreachable: Record<string, number> = {};
+  const checkLoad = (owner: string, entry: string | undefined, load: LoadSpec | undefined) => {
+    if (!load?.dest || entry === undefined) return;
+    const dests = Array.isArray(load.dest) ? load.dest : [load.dest];
+    const seen = from(entry);
+    const missing = dests.filter((d) => !seen.has(d));
+    if (!missing.length) return;
+    for (const d of missing) unreachable[`${owner}->${d}`] = 1;
+    problems.push(`${owner}'s loads for ${missing.map((d) => `"${d}"`).join(', ')} enter at "${entry}", from which nothing leads there`);
+  };
+  for (const n of spec.nodes) {
+    switch (n.type) {
+      case 'source':
+        checkLoad(n.id, n.output, n.load);
+        break;
+      case 'dock':
+        if (n.mode === 'inbound') checkLoad(n.id, n.output, n.load);
+        break;
+      case 'palletizer':
+        checkLoad(n.id, n.output, n.pallet);
+        break;
+      case 'depalletizer':
+        checkLoad(n.id, n.output, n.case);
+        break;
+      case 'aisle':
+        checkLoad(n.id, n.output, n.fill?.load);
+        break;
+    }
+  }
+  for (const [i, d] of (spec.demand ?? []).entries()) {
+    for (const a of d.release.from) {
+      const seen = from(a);
+      const missing = d.release.to.filter((st) => !seen.has(st));
+      for (const st of missing) unreachable[`${a}->${st}`] = 1;
+      if (missing.length) problems.push(`demand[${i}] releases from aisle "${a}" to ${missing.map((s) => `"${s}"`).join(', ')}, which nothing from "${a}" leads to`);
+    }
+  }
+  if (problems.length)
+    return {
+      name: 'reachable',
+      status: 'fail',
+      detail: `Loads are sent where they cannot get to: ${problems.join('; ')}. Check the exits and outputs on the way, and the destination's id.`,
+      values: unreachable,
+    };
+  return { name: 'reachable', status: 'pass', detail: 'Every load destination can be reached from where its loads enter.' };
+}
+
+function timeStep(spec: ScenarioSpec): StaticCheck {
+  const dt = spec.dt ?? 0.02;
+  const findings: string[] = [];
+  const values: Record<string, number> = { dt };
+  // The shortest mean process time.
+  let shortest: { id: string; t: number } | null = null;
+  const proc = (id: string, d: unknown) => {
+    if (d === undefined) return;
+    let t: number;
+    try {
+      t = mean(d as Parameters<typeof mean>[0]);
+    } catch {
+      return;
+    }
+    if (Number.isFinite(t) && t > 0 && (!shortest || t < shortest.t)) shortest = { id, t };
+  };
+  // The shortest time to move one load pitch.
+  let tightest: { id: string; t: number } | null = null;
+  const pitch = (id: string, metres: number, speed: number) => {
+    if (!(speed > 0) || !(metres > 0)) return;
+    const t = metres / speed;
+    if (!tightest || t < tightest.t) tightest = { id, t };
+  };
+  const lengths = spec.nodes.flatMap((n) => (n.type === 'source' && n.load?.length ? [n.load.length] : []));
+  const loadLength = lengths.length ? Math.min(...lengths) : LOAD_LENGTH;
+  for (const n of spec.nodes) {
+    if (n.type === 'station') proc(n.id, n.processTime);
+    else if (n.type === 'workstation') proc(n.id, n.pickTime);
+    else if (n.type === 'palletizer' || n.type === 'depalletizer') proc(n.id, n.cycleTime);
+    else if (n.type === 'track') pitch(n.id, loadLength + (n.spacing ?? 0.05), n.speed ?? 0.8);
+    else if (n.type === 'sorter' && n.pitch !== undefined && n.speed !== undefined) pitch(n.id, n.pitch, n.speed);
+  }
+  const s = shortest as { id: string; t: number } | null;
+  const p = tightest as { id: string; t: number } | null;
+  if (s && dt > PROCESS_SHARE * s.t) {
+    values[`${s.id}.processTime`] = r3(s.t);
+    findings.push(`dt ${dt} s is ${Math.round((dt / s.t) * 100)}% of ${s.id}'s mean process time (${r3(s.t)} s): every time is rounded to a whole step, so short tasks come out wrong; use dt ≤ ${r3(PROCESS_SHARE * s.t)} s`);
+  }
+  if (p && dt > PITCH_SHARE * p.t) {
+    values[`${p.id}.pitchTime`] = r3(p.t);
+    findings.push(`on ${p.id} a load moves ${r3(dt / p.t)} of its own length plus the gap in one step of ${dt} s (${r3(p.t)} s per pitch): spacing and merges become coarse; use dt ≤ ${r3(PITCH_SHARE * p.t)} s or a slower speed`);
+  }
+  if (findings.length) return { name: 'time step', status: 'warn', detail: `The time step is coarse: ${findings.join('; ')}.`, values };
+  return { name: 'time step', status: 'pass', detail: `dt ${dt} s is fine next to the process times and conveyor speeds.`, values };
+}

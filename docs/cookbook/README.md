@@ -36,8 +36,9 @@ all). Each has a short page saying when to use it and what to change.
   [stations along a line](stations-along-line.md)). `openflow3d check` warns
   ("connected") when a fed station is more than 3 m from the track's end.
 - **Routing:** a load with a `dest` takes the exit fewest hops from it; a load
-  without one takes the first exit that is up. If no exit leads to a load's
-  `dest`, `check` fails ("reachable") and names the track.
+  without one takes the first exit that is up. If nothing leads from where a
+  load enters to its `dest` (on any track, single-exit ones included), `check`
+  fails ("reachable") and names the source, its entry and the destination.
 - **KPIs:** give every scenario some (`rate`, `count`, `mean`, `utilisation`);
   `check` warns when there are none.
 - **Check the counters, not just the KPIs:** `openflow3d run --json` lists every

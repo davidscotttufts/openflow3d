@@ -1,4 +1,6 @@
 import { checkDist } from '../core/dist.js';
+import { vec3 } from '../core/math.js';
+import { Path } from '../core/path.js';
 import { type PolicyKind, hasPolicy, makePolicy, policyNames } from '../core/policy.js';
 import '../core/policies.js';
 import type { ScenarioSpec } from './spec.js';
@@ -15,6 +17,32 @@ export class ScenarioError extends Error {
     this.name = 'ScenarioError';
   }
 }
+
+/**
+ * The largest values a scenario may give, so that a typo (an extra zero, a
+ * seed pasted twice) is an error instead of a run that never ends or a
+ * silently different random stream. The CLI applies the same bounds to its
+ * flags (`--duration`, `--seed`, `--seeds`).
+ */
+export const SCENARIO_LIMITS = {
+  /** Seeds are whole numbers 0 to 2^32 − 1 (the generator's state is 32 bits). */
+  maxSeed: 4294967295,
+  /** Seconds simulated in one run: 30 days. */
+  maxDuration: 2_592_000,
+  /** Time step range, seconds. */
+  minDt: 0.0001,
+  maxDt: 10,
+  /** Storage aisle levels and bays. */
+  maxLevels: 200,
+  maxBays: 5000,
+  /** Vehicles in one fleet, people in one crew. */
+  maxVehicles: 2000,
+  maxCrew: 2000,
+  /** Carriers on one sorter. */
+  maxCarriers: 20_000,
+  /** Places at one station, dock, buffer or queue. */
+  maxCapacity: 100_000,
+} as const;
 
 type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -54,13 +82,16 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
   const unknownKeys = (o: Obj, kind: string, path: string) => {
     for (const k of Object.keys(o)) if (k !== '__proto__' && !KNOWN[kind]!.includes(k)) err(`${path}.${k}`, `unknown field for ${kind}${suggest(k, KNOWN[kind]!)}`);
   };
-  const positive = (o: Obj, key: string, path: string, opts: { int?: boolean; min?: number } = {}) => {
+  const positive = (o: Obj, key: string, path: string, opts: { int?: boolean; min?: number; max?: number } = {}) => {
     if (o[key] === undefined) return;
     const v = o[key];
     const min = opts.min ?? 0;
     if (!isNum(v) || v < min || (min === 0 && v === 0 && !('min' in opts)) || (opts.int && !Number.isInteger(v)))
-      err(`${path}.${key}`, `must be ${opts.int ? 'a whole number' : 'a number'} ${'min' in opts ? `≥ ${min}` : '> 0'}`);
+      err(`${path}.${key}`, `must be ${opts.int ? 'a whole number' : 'a number'} ${'min' in opts ? `≥ ${min}` : '> 0'}${opts.max !== undefined ? ` and ≤ ${opts.max.toLocaleString('en-US')}` : ''}`);
+    else if (opts.max !== undefined && v > opts.max) err(`${path}.${key}`, `must be ≤ ${opts.max.toLocaleString('en-US')} (got ${v.toLocaleString('en-US')}); is there a typo?`);
   };
+  const L = SCENARIO_LIMITS;
+  const cap = { int: true, min: 1, max: L.maxCapacity };
   const dist = (v: unknown, path: string) => {
     const m = checkDist(v);
     if (m) err(path, m);
@@ -86,6 +117,7 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
   };
 
   const pathSpec = (path: unknown, pp: string) => {
+        const before = issues.length;
         if (!isObj(path)) err(pp, 'must be { start, heading?, segments }');
         else {
           if (!isPoint(path.start)) err(`${pp}.start`, 'must be [x, y, z]');
@@ -107,6 +139,16 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
                 if (!isPoint(seg.to)) err(`${sp}.to`, 'must be [x, y, z]');
               } else err(sp, `unknown segment "${Object.keys(seg)[0]}"`);
             });
+          if (before === issues.length) {
+            // Well formed: it must also have a length (a `to` back to the start, or a line from a point to itself, has none).
+            let length = 0;
+            try {
+              length = pathLength(path as unknown as PathShape);
+            } catch {
+              length = 0;
+            }
+            if (!(length > 1e-6)) err(pp, 'has zero length: its segments end where it starts; a conveyor needs a length > 0');
+          }
         }
   };
 
@@ -130,10 +172,11 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
   const s = input;
   unknownKeys(s, 'scenario', '$');
   if (s.version !== 1) err('$.version', 'must be 1');
-  if (s.seed !== undefined && !(isNum(s.seed) && Number.isInteger(s.seed))) err('$.seed', 'must be a whole number');
-  positive(s, 'dt', '$');
-  positive(s, 'duration', '$');
+  if (s.seed !== undefined && !(isNum(s.seed) && Number.isInteger(s.seed) && s.seed >= 0 && s.seed <= L.maxSeed)) err('$.seed', `must be a whole number from 0 to ${L.maxSeed} (2^32 − 1)`);
+  if (s.dt !== undefined && !(isNum(s.dt) && s.dt >= L.minDt && s.dt <= L.maxDt)) err('$.dt', `must be a time step in seconds from ${L.minDt} to ${L.maxDt} (default 0.02)`);
+  positive(s, 'duration', '$', { max: L.maxDuration });
   if (s.warmup !== undefined && !(isNum(s.warmup) && s.warmup >= 0)) err('$.warmup', 'must be a number of seconds, 0 or more');
+  else if (isNum(s.warmup) && isNum(s.duration) && s.warmup > 0 && s.warmup >= s.duration) err('$.warmup', `must be less than the duration (${s.duration} s)`);
   if (s.streams !== undefined && s.streams !== 'shared' && s.streams !== 'separate') err('$.streams', 'must be "shared" or "separate"');
   if (!Array.isArray(s.nodes) || !s.nodes.length) {
     err('$.nodes', 'must be a non-empty list of nodes');
@@ -250,7 +293,7 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
       case 'station':
         unknownKeys(n, 'station', p);
         if (!isPoint(n.position)) err(`${p}.position`, 'must be [x, y, z]');
-        positive(n, 'capacity', p, { int: true, min: 1 });
+        positive(n, 'capacity', p, cap);
         if (n.processTime === undefined) err(`${p}.processTime`, 'is required (seconds per load)');
         else dist(n.processTime, `${p}.processTime`);
         if (n.output !== undefined) ref(n.output, `${p}.output`, flowTargets);
@@ -261,7 +304,7 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
       case 'crew':
         unknownKeys(n, 'crew', p);
         if (!isPoint(n.home)) err(`${p}.home`, 'must be [x, y, z]');
-        positive(n, 'size', p, { int: true, min: 1 });
+        positive(n, 'size', p, { int: true, min: 1, max: L.maxCrew });
         positive(n, 'speed', p);
         if (n.route !== undefined && n.route !== 'manhattan' && n.route !== 'straight') err(`${p}.route`, 'must be "manhattan" or "straight"');
         if (n.shifts !== undefined && !(Array.isArray(n.shifts) && n.shifts.every((x) => Array.isArray(x) && x.length === 2 && x.every((v) => isNum(v) && v >= 0 && v <= 86400))))
@@ -289,15 +332,15 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
       case 'aisle': {
         unknownKeys(n, 'aisle', p);
         if (!isPoint(n.position)) err(`${p}.position`, 'must be [x, y, z]');
-        positive(n, 'levels', p, { int: true, min: 1 });
-        positive(n, 'bays', p, { int: true, min: 1 });
+        positive(n, 'levels', p, { int: true, min: 1, max: L.maxLevels });
+        positive(n, 'bays', p, { int: true, min: 1, max: L.maxBays });
         if (n.depth !== undefined && n.depth !== 1 && n.depth !== 2) err(`${p}.depth`, 'must be 1 or 2');
         if (n.lifts !== undefined && n.lifts !== 1 && n.lifts !== 2) err(`${p}.lifts`, 'must be 1 or 2');
         if (n.liftLoads !== undefined && !(Number.isInteger(n.liftLoads) && (n.liftLoads as number) >= 1)) err(`${p}.liftLoads`, 'must be a whole number, 1 or more');
         for (const k of ['bayPitch', 'levelHeight', 'firstLevel', 'transferHeight', 'slotDepth']) positive(n, k, p);
         positive(n, 'frontLength', p, { min: 0 });
-        positive(n, 'bufferCapacity', p, { int: true, min: 1 });
-        positive(n, 'queueCapacity', p, { int: true, min: 1 });
+        positive(n, 'bufferCapacity', p, cap);
+        positive(n, 'queueCapacity', p, cap);
         for (const h of ['shuttle', 'lift']) {
           const v = n[h];
           if (v === undefined) continue;
@@ -332,14 +375,14 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
       case 'sorter': {
         unknownKeys(n, 'sorter', p);
         pathSpec(n.path, `${p}.path`);
-        positive(n, 'carriers', p, { int: true, min: 1 });
+        positive(n, 'carriers', p, { int: true, min: 1, max: L.maxCarriers });
         for (const k of ['pitch', 'speed']) positive(n, k, p);
         positive(n, 'maxLaps', p, { int: true, min: 1 });
         if (n.style !== undefined && n.style !== 'tilt-tray' && n.style !== 'cross-belt') err(`${p}.style`, 'must be "tilt-tray" or "cross-belt"');
         list(n.inducts, `${p}.inducts`, 'inducts { id, at, capacity? }').forEach((x, j) => {
           positive(x, 'at', `${p}.inducts[${j}]`, { min: 0 });
           if (x.at === undefined) err(`${p}.inducts[${j}].at`, 'is required (metres along the loop)');
-          positive(x, 'capacity', `${p}.inducts[${j}]`, { int: true, min: 1 });
+          positive(x, 'capacity', `${p}.inducts[${j}]`, cap);
         });
         list(n.chutes, `${p}.chutes`, 'chutes { at, to, reject? }').forEach((x, j) => {
           positive(x, 'at', `${p}.chutes[${j}]`, { min: 0 });
@@ -351,8 +394,8 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
       case 'workstation':
         unknownKeys(n, 'workstation', p);
         placed(n, p);
-        positive(n, 'orderPorts', p, { int: true, min: 1 });
-        positive(n, 'sourcePorts', p, { int: true, min: 1 });
+        positive(n, 'orderPorts', p, { int: true, min: 1, max: 1000 });
+        positive(n, 'sourcePorts', p, { int: true, min: 1, max: 1000 });
         positive(n, 'maxHold', p);
         if (n.holdSource !== undefined && typeof n.holdSource !== 'boolean') err(`${p}.holdSource`, 'must be true or false');
         if (n.pickTime !== undefined) dist(n.pickTime, `${p}.pickTime`);
@@ -365,7 +408,7 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
         unknownKeys(n, 'fleet', p);
         if (n.kind !== undefined && !['amr', 'agv', 'forklift'].includes(String(n.kind))) err(`${p}.kind`, 'must be "amr", "agv" or "forklift"');
         if (n.vehicles === undefined) err(`${p}.vehicles`, 'is required');
-        positive(n, 'vehicles', p, { int: true, min: 1 });
+        positive(n, 'vehicles', p, { int: true, min: 1, max: L.maxVehicles });
         for (const k of ['speed', 'handlingTime', 'patience']) positive(n, k, p, k === 'speed' ? {} : { min: 0 });
         if (n.carry !== undefined) {
           if (!isObj(n.carry)) err(`${p}.carry`, 'must be { ahead?, height? } in metres');
@@ -397,7 +440,7 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
         }
         list(n.pickups, `${p}.pickups`, 'pickups { id, at, capacity? }').forEach((x, j) => {
           way(x.at, `${p}.pickups[${j}].at`);
-          positive(x, 'capacity', `${p}.pickups[${j}]`, { int: true, min: 1 });
+          positive(x, 'capacity', `${p}.pickups[${j}]`, cap);
         });
         list(n.dropoffs, `${p}.dropoffs`, 'drop-offs { id, at, output }').forEach((x, j) => {
           way(x.at, `${p}.dropoffs[${j}].at`);
@@ -430,7 +473,7 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
         if (n.interval === undefined) err(`${p}.interval`, 'is required (seconds between trucks)');
         else dist(n.interval, `${p}.interval`);
         positive(n, 'firstAt', p, { min: 0 });
-        positive(n, 'capacity', p, { int: true, min: 1 });
+        positive(n, 'capacity', p, cap);
         for (const k of ['handlingTime', 'maxDwell', 'maneuverTime']) positive(n, k, p, { min: 0 });
         load(n.load, `${p}.load`);
         out(n, 'output', p);
@@ -535,6 +578,20 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
       });
   }
   return issues;
+}
+
+type PathShape = { start: [number, number, number]; heading?: number; segments: ({ straight: number } | { arc: [number, number, number?] } | { climb: [number, number] } | { to: [number, number, number] })[] };
+
+/** Length of a well-formed path spec (the same construction as `buildPath`). */
+function pathLength(p: PathShape): number {
+  const b = Path.from(vec3(...p.start), p.heading ?? 0);
+  for (const seg of p.segments) {
+    if ('straight' in seg) b.straight(seg.straight);
+    else if ('arc' in seg) b.arc(seg.arc[0], seg.arc[1], seg.arc[2] ?? 0);
+    else if ('climb' in seg) b.climb(seg.climb[0], seg.climb[1]);
+    else b.to(vec3(...seg.to));
+  }
+  return b.build().length;
 }
 
 /** Validate and return the scenario, or throw a ScenarioError listing every problem. */

@@ -22,7 +22,36 @@ export interface LayoutOptions {
   processTime?: number;
   /** Arrivals per hour at each conveyor that nothing feeds. Default 120. */
   rate?: number;
+  /** Told about what the import dropped or changed (zero-length conveyors, closed loops). Default: none. */
+  onWarning?: (message: string) => void;
 }
+
+const isFiniteXY = (p: unknown): p is [number, number] => Array.isArray(p) && p.length >= 2 && Number.isFinite(p[0]) && Number.isFinite(p[1]);
+
+/** Check a layout's shape (missing lists are empty), throwing an error that names the bad entry. */
+function checkLayout(layout: unknown): Layout {
+  if (!layout || typeof layout !== 'object' || Array.isArray(layout)) throw new Error('layout must be an object { conveyors: [...], stations: [...] }');
+  const l = layout as { conveyors?: unknown; stations?: unknown };
+  const conveyors = l.conveyors ?? [];
+  const stations = l.stations ?? [];
+  if (!Array.isArray(conveyors)) throw new Error('layout.conveyors must be a list of { points: [[x, y], ...] }');
+  if (!Array.isArray(stations)) throw new Error('layout.stations must be a list of { at: [x, y] }');
+  conveyors.forEach((c, i) => {
+    if (!c || typeof c !== 'object' || !Array.isArray(c.points)) throw new Error(`layout.conveyors[${i}] must be { points: [[x, y], ...] }`);
+    c.points.forEach((p: unknown, j: number) => {
+      if (!isFiniteXY(p)) throw new Error(`layout.conveyors[${i}].points[${j}] must be [x, y] (finite numbers), not ${JSON.stringify(p)}`);
+    });
+    if (c.id !== undefined && (typeof c.id !== 'string' || !c.id)) throw new Error(`layout.conveyors[${i}].id must be a non-empty string`);
+    if (c.speed !== undefined && !(Number.isFinite(c.speed) && c.speed >= 0)) throw new Error(`layout.conveyors[${i}].speed must be a number ≥ 0 (m/s)`);
+  });
+  stations.forEach((st, i) => {
+    if (!st || typeof st !== 'object' || !isFiniteXY(st.at)) throw new Error(`layout.stations[${i}] must be { at: [x, y] } (finite numbers)`);
+    if (st.id !== undefined && (typeof st.id !== 'string' || !st.id)) throw new Error(`layout.stations[${i}].id must be a non-empty string`);
+  });
+  return { conveyors, stations } as Layout;
+}
+
+const lengthOf = (pts: [number, number][]) => pts.reduce((t, p, i) => (i ? t + dist(pts[i - 1]!, p) : 0), 0);
 
 const dist = (a: [number, number], b: [number, number]) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 
@@ -34,14 +63,23 @@ const dist = (a: [number, number], b: [number, number]) => Math.hypot(a[0] - b[0
  * source; ends that lead nowhere go to a sink. Drawing y becomes world −z, so
  * the plan view looks like the drawing.
  */
-export function layoutToScenario(layout: Layout, opts: LayoutOptions = {}): ScenarioSpec {
+export function layoutToScenario(input: Layout, opts: LayoutOptions = {}): ScenarioSpec {
+  const layout = checkLayout(input);
+  const warn = opts.onWarning ?? (() => {});
   const h = opts.height ?? 0.8;
   const snap = opts.snap ?? 0.5;
   const reach = Math.max(snap, 1.5); // stations are drawn as blocks; conveyors stop at their edge
   const w = (p: [number, number], y = h): Point => [round(p[0]), y, round(-p[1])];
   const convs = layout.conveyors
-    .filter((c) => c.points.length >= 2)
-    .map((c, i) => ({ ...c, points: c.points.map((p) => [p[0], p[1]] as [number, number]), id: c.id ?? `conveyor${i + 1}`, fed: false }));
+    .map((c, i) => ({ ...c, points: c.points.map((p) => [p[0], p[1]] as [number, number]), id: c.id ?? `conveyor${i + 1}`, fed: false }))
+    .filter((c) => {
+      // Lengths are rounded to the millimetre in the scenario: shorter than that has no length.
+      if (c.points.length >= 2 && lengthOf(c.points) >= 0.001) return true;
+      warn(`conveyor ${c.id} has ${c.points.length < 2 ? `${c.points.length} point${c.points.length === 1 ? '' : 's'}` : 'zero length (its points coincide)'}: left out`);
+      return false;
+    })
+    // Repeated points (zero-length pieces) say nothing about the line.
+    .map((c) => ({ ...c, points: c.points.filter((p, i) => i === 0 || dist(p, c.points[i - 1]!) >= 0.001) }));
   // A conveyor that ends on the side of another merges there: split the other at
   // that point, so the merge is a junction (tracks take loads at their start).
   for (let guard = 0; guard < 1000; guard++) {
@@ -85,6 +123,11 @@ export function layoutToScenario(layout: Layout, opts: LayoutOptions = {}): Scen
           break;
         }
       }
+    }
+    // A closed conveyor (its end back at its own start) is a loop: it feeds itself, after any spur that starts there.
+    if (!st && c.points.length > 2 && dist(c.points[0]!, end) <= snap) {
+      exits.push(c.id);
+      if (exits.length === 1) warn(`conveyor ${c.id} is a closed loop with no way off it: loads go round until something takes them off (add a spur or a station)`);
     }
     exitsOf.set(c.id, exits);
   }
@@ -162,6 +205,8 @@ export interface DxfOptions {
    * (`conveyor1`, `station1`), which renumbers when the drawing changes.
    */
   stableIds?: boolean;
+  /** Told about entities that were skipped (empty polylines, lines of zero length). Default: none. */
+  onWarning?: (message: string) => void;
 }
 
 /** One layer of a DXF drawing: how many entities of each type it holds. */
@@ -272,8 +317,12 @@ export function dxfToLayout(text: string, opts: DxfOptions = {}): Layout {
     const h = e.codes.find((c) => c[0] === 5)?.[1];
     return h ? h.toUpperCase() : hash(`${e.layer}|${pts.map((p) => `${round(p[0])},${round(p[1])}`).join(';')}`);
   };
+  const warn = opts.onWarning ?? (() => {});
+  const what = (e: DxfEntity) => `${e.type}${e.codes.find((c) => c[0] === 5) ? ` ${e.codes.find((c) => c[0] === 5)![1]}` : ''} on layer "${e.layer}"`;
   const piece = (e: DxfEntity, points: [number, number][], reversible?: boolean) =>
-    pieces.push({ points, ...(reversible ? { reversible } : {}), ...(opts.stableIds ? { key: key(e, points) } : {}) });
+    points.length < 2 || points.every((p) => dist(p, points[0]!) < 1e-9) || points.some((p) => !Number.isFinite(p[0]) || !Number.isFinite(p[1]))
+      ? warn(`${what(e)}: ${points.length < 2 ? 'fewer than two points' : points.some((p) => !Number.isFinite(p[0]) || !Number.isFinite(p[1])) ? 'coordinates that are not numbers' : 'zero length'}, skipped`)
+      : pieces.push({ points, ...(reversible ? { reversible } : {}), ...(opts.stableIds ? { key: key(e, points) } : {}) });
   const station = (e: DxfEntity, s: Layout['stations'][number]) => {
     stations.push(s);
     if (opts.stableIds) stationKeys.push(key(e, [s.at]));
@@ -289,6 +338,10 @@ export function dxfToLayout(text: string, opts: DxfOptions = {}): Layout {
         station(e, { at: [num(e, 10) * k, num(e, 20) * k], yaw: e.type === 'INSERT' ? -num(e, 50) : 0 });
       } else if (e.type === 'LWPOLYLINE' || e.type === 'POLYLINE') {
         const p = polyline(e, k);
+        if (!p.length) {
+          warn(`${what(e)}: a polyline with no points, skipped`);
+          continue;
+        }
         const cx = p.reduce((s, q) => s + q[0], 0) / p.length;
         const cy = p.reduce((s, q) => s + q[1], 0) / p.length;
         station(e, { at: [cx, cy] });
@@ -330,12 +383,13 @@ function polyline(e: DxfEntity, k: number): [number, number][] {
     } else if (code === 20 && pts.length) pts[pts.length - 1]![1] = Number(v) * k;
     else if (code === 42 && bulges.length) bulges[bulges.length - 1] = Number(v);
   }
+  if (!pts.length) return [];
   const closed = (Number(e.codes.find((c) => c[0] === 70)?.[1] ?? 0) & 1) === 1;
-  if (closed && pts.length) pts.push([...pts[0]!]);
+  if (closed && pts.length > 1) pts.push([...pts[0]!]);
   const out: [number, number][] = [pts[0]!];
   for (let i = 1; i < pts.length; i++) {
     const b = bulges[i - 1]!;
-    if (b) out.push(...bulgeArc(pts[i - 1]!, pts[i]!, b));
+    if (b && dist(pts[i - 1]!, pts[i]!) > 0) out.push(...bulgeArc(pts[i - 1]!, pts[i]!, b));
     out.push(pts[i]!);
   }
   return out;

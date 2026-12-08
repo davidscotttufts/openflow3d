@@ -14,7 +14,9 @@ import {
   layoutToScenario,
   historyCSV,
   pairedComparison,
+  SCENARIO_LIMITS,
   scenarioJsonSchema,
+  staticChecks,
   summary,
   validateKpis,
   validateScenario,
@@ -63,12 +65,14 @@ Usage:
   openflow3d assets optimize <in.glb> <out.glb> [--simplify 0.5] [--ktx2] [--keep-names]
                                (runs gltfpack, which you install separately)
 
-Times are in simulated seconds. Without --duration, a scenario's own "duration" is used (else 3600).`;
+Times are in simulated seconds. Without --duration, a scenario's own "duration" is used (else 3600).
+--duration is at most ${SCENARIO_LIMITS.maxDuration} s (30 days); seeds are whole numbers 0 to ${SCENARIO_LIMITS.maxSeed}.
+Errors are one line (or a list of scenario problems); --debug adds the stack trace.`;
 
 const args = process.argv.slice(2);
 const cmd = args.shift();
 const flags = {};
-const BOOL = new Set(['json', 'ktx2', 'keep-names', 'plan', 'dark', 'bottlenecks', 'strict', 'list-layers']);
+const BOOL = new Set(['json', 'ktx2', 'keep-names', 'plan', 'dark', 'bottlenecks', 'strict', 'list-layers', 'debug']);
 const files = [];
 for (let i = 0; i < args.length; i++) {
   const a = args[i];
@@ -85,10 +89,18 @@ for (const k of Object.keys(flags)) {
   if (!KNOWN.has(k)) fail(`unknown option --${k} (see openflow3d --help)`);
   if (!BOOL.has(k) && flags[k] === undefined) fail(`--${k} needs a value`);
 }
+// Flags that must be > 0 (not just ≥ 0), and upper bounds.
+const POSITIVE = new Set(['duration', 'every', 'scale', 'budget', 'speed']);
+const MAX = { duration: SCENARIO_LIMITS.maxDuration, seed: SCENARIO_LIMITS.maxSeed, simplify: 1 };
 const num = (k) => {
   if (flags[k] === undefined) return undefined;
   const v = Number(flags[k]);
-  if (!Number.isFinite(v) || (k === 'seed' && !Number.isInteger(v)) || (k !== 'seed' && v < 0)) fail(`--${k} must be ${k === 'seed' ? 'an integer' : 'a non-negative number'}, not "${flags[k]}"`);
+  if (k === 'seed') {
+    if (!/^\d+$/.test(flags[k].trim()) || !Number.isSafeInteger(v) || v > MAX.seed) fail(`--seed must be a whole number from 0 to ${MAX.seed}, not "${flags[k]}"`);
+    return v;
+  }
+  if (!Number.isFinite(v) || v < 0 || (POSITIVE.has(k) && v === 0)) fail(`--${k} must be ${POSITIVE.has(k) ? 'a number > 0' : 'a non-negative number'}, not "${flags[k]}"`);
+  if (MAX[k] !== undefined && v > MAX[k]) fail(`--${k} must be at most ${MAX[k]}${k === 'duration' ? ' s (30 days)' : ''}, not ${flags[k]}`);
   return v;
 };
 /** --streams: "shared" or "separate" (default: the scenario's own `streams`). */
@@ -120,15 +132,22 @@ function read(file) {
   }
 }
 
-/** "1-10", "5" (1 to 5) or "1,4,9" -> a list of seeds. */
+const MAX_SEEDS = 1000;
+/** "1-10", "5" (1 to 5) or "1,4,9" -> a list of distinct seeds. */
 function seedList(v) {
   let out;
-  if (/^\d+$/.test(v)) out = Array.from({ length: Number(v) }, (_, i) => i + 1);
+  const count = (n) => (n > MAX_SEEDS ? fail(`--seeds: at most ${MAX_SEEDS} replications, not ${n}`) : n);
+  if (/^\d+$/.test(v)) out = Array.from({ length: count(Number(v)) }, (_, i) => i + 1);
   else if (/^\d+-\d+$/.test(v)) {
     const [a, b] = v.split('-').map(Number);
-    out = b >= a ? Array.from({ length: b - a + 1 }, (_, i) => a + i) : [];
+    out = b >= a ? Array.from({ length: count(b - a + 1) }, (_, i) => a + i) : [];
   } else if (/^\d+(,\d+)+$/.test(v)) out = v.split(',').map(Number);
   if (!out || out.length < 2) fail(`--seeds must give two or more seeds, as a count ("10"), a range ("1-10") or a list ("1,2,3"), not "${v}"`);
+  const big = out.find((s) => !Number.isSafeInteger(s) || s > SCENARIO_LIMITS.maxSeed);
+  if (big !== undefined) fail(`--seeds: seed ${big} is more than ${SCENARIO_LIMITS.maxSeed}`);
+  const dup = out.find((s, i) => out.indexOf(s) !== i);
+  if (dup !== undefined) fail(`--seeds: seed ${dup} is given twice; replications need distinct seeds (the same seed repeats the same run, so the interval would be falsely narrow)`);
+  count(out.length);
   return out;
 }
 
@@ -174,8 +193,24 @@ function checkScenario(file, spec) {
   const duration = num('duration') ?? spec.duration ?? 3600;
   sim.run(duration);
   const kpis = Object.fromEntries(built.kpis.map((k) => [k.name, k.value(sim)]));
-  checks.push(...sanityChecks(sim, monitor, kpis));
+  checks.push(...withStatic(spec, sanityChecks(sim, monitor, kpis)));
   return { checks, kpis, seed: sim.seed, duration };
+}
+
+const RANK = { pass: 0, skip: 0, warn: 1, fail: 2 };
+/**
+ * The run's sanity checks with the static ones (reachable destinations, a
+ * coarse time step) folded in: a static check with the same name as a run
+ * check replaces it when it is worse, else it is added.
+ */
+function withStatic(spec, checks) {
+  const out = [...checks];
+  for (const c of staticChecks(spec)) {
+    const i = out.findIndex((x) => x.name === c.name);
+    if (i < 0) out.push(c);
+    else if (RANK[c.status] > RANK[out[i].status]) out[i] = c;
+  }
+  return out;
 }
 
 const worstOf = (checks) => (checks.some((c) => c.status === 'fail') ? 'fail' : checks.some((c) => c.status === 'warn') ? 'warn' : 'pass');
@@ -195,6 +230,18 @@ function fmt(v) {
   return Math.abs(v) < 10 && v % 1 !== 0 ? v.toFixed(2) : Math.round(v).toLocaleString('en-US');
 }
 
+/** A ready meshopt decoder (from three, when installed), so skinned quantized models get their true size. */
+async function meshoptDecoder() {
+  try {
+    const { MeshoptDecoder } = await import('three/examples/jsm/libs/meshopt_decoder.module.js');
+    await MeshoptDecoder.ready;
+    return MeshoptDecoder;
+  } catch {
+    return undefined;
+  }
+}
+
+async function main() {
 switch (cmd) {
   case 'import': {
     if (files.length !== 1 || (!flags.out && !flags['list-layers'])) fail(HELP);
@@ -214,7 +261,7 @@ switch (cmd) {
       let layers;
       try {
         layers = dxfLayers(text);
-        layout = dxfToLayout(text, { scale: num('scale'), conveyorLayer: conv, stationLayer: st, stableIds: flags.ids !== 'index' });
+        layout = dxfToLayout(text, { scale: num('scale'), conveyorLayer: conv, stationLayer: st, stableIds: flags.ids !== 'index', onWarning: (m) => console.error(`⚠ ${f}: ${m}`) });
       } catch (e) {
         fail(`${f}: ${e.message}`);
       }
@@ -235,8 +282,15 @@ switch (cmd) {
       if (flags['list-layers']) fail('--list-layers reads a DXF drawing');
       layout = read(f);
     }
+    if (!layout || typeof layout !== 'object' || Array.isArray(layout)) fail(`${f}: a layout must be a JSON object { conveyors: [{ points: [[x, y], ...] }], stations: [{ at: [x, y] }] }`);
     if (!layout.conveyors?.length && !layout.stations?.length) fail(`${f}: no conveyors or stations found (check the layer names: --conveyor-layer, --station-layer)`);
-    const spec = layoutToScenario(layout, { name: basename(f).replace(/\.[^.]+$/, ''), processTime: num('process'), rate: num('rate') });
+    let spec;
+    try {
+      spec = layoutToScenario(layout, { name: basename(f).replace(/\.[^.]+$/, ''), processTime: num('process'), rate: num('rate'), onWarning: (m) => console.error(`⚠ ${f}: ${m}`) });
+    } catch (e) {
+      fail(`${f}: ${e.message}`);
+    }
+    if (!spec.nodes.some((n) => n.type === 'track' || n.type === 'station')) fail(`${f}: nothing left to import (every conveyor was left out; see the warnings above)`);
     const issues = validateScenario(spec);
     writeFileSync(flags.out, `${JSON.stringify(spec, null, 2)}\n`);
     const count = (t) => spec.nodes.filter((n) => n.type === t).length;
@@ -295,7 +349,7 @@ switch (cmd) {
     sim.run(duration);
     const ms = performance.now() - t0;
     const kpis = Object.fromEntries(built.kpis.map((k) => [k.name, k.value(sim)]));
-    const findings = sanityChecks(sim, monitor, kpis).filter((c) => c.status === 'warn' || c.status === 'fail');
+    const findings = withStatic(spec, sanityChecks(sim, monitor, kpis)).filter((c) => c.status === 'warn' || c.status === 'fail');
     if (rec) writeFileSync(flags.csv, rec.toCSV());
     if (flags.history) writeFileSync(flags.history, historyCSV(sim));
     if (flags.json) console.log(JSON.stringify({ scenario: spec.name ?? basename(files[0]), kpis, ...summary(sim), checks: findings }, null, 2));
@@ -374,10 +428,11 @@ switch (cmd) {
     const sub = files.shift();
     if (sub === 'inspect') {
       if (!files.length) fail(HELP);
+      const decoder = await meshoptDecoder();
       for (const f of files) {
         let report;
         try {
-          report = inspectGltf(readFileSync(f));
+          report = inspectGltf(readFileSync(f), { meshoptDecoder: decoder });
         } catch (e) {
           fail(`${f}: ${e.message}`);
         }
@@ -481,7 +536,7 @@ switch (cmd) {
     if (issues.length) fail(issues.map((i) => i.message).join('\n'));
     let report;
     try {
-      report = inspectGltf(readFileSync(model));
+      report = inspectGltf(readFileSync(model), { meshoptDecoder: await meshoptDecoder() });
     } catch (e) {
       fail(`${model}: ${e.message}`);
     }
@@ -532,3 +587,11 @@ switch (cmd) {
     console.log(HELP);
     process.exit(cmd && cmd !== 'help' && cmd !== '--help' ? 1 : 0);
 }
+}
+
+// A library error is a message, not a stack trace (unless --debug).
+main().catch((e) => {
+  if (flags.debug) console.error(e);
+  else console.error(`openflow3d ${cmd}: ${e instanceof Error ? e.message : String(e)}`);
+  process.exit(1);
+});
