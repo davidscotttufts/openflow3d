@@ -107,30 +107,64 @@ export function toXes(events: readonly LogEvent[], opts: LogOptions = {}): strin
   return out.join('\n');
 }
 
-function csvRows(text: string): string[][] {
-  const rows: string[][] = [];
+/** The delimiter of a CSV header line: the most frequent of comma, semicolon and tab outside quotes. */
+function delimiterOf(text: string): string {
+  const counts: Record<string, number> = { ',': 0, ';': 0, '\t': 0 };
+  let q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i]!;
+    if (c === '"') q = !q;
+    else if (!q && (c === '\n' || c === '\r')) break;
+    else if (!q && c in counts) counts[c]!++;
+  }
+  const [best, n] = Object.entries(counts).sort((x, y) => y[1] - x[1])[0]!;
+  return n > 0 ? best : ',';
+}
+
+/** CSV rows with the 1-based line each starts on. Throws on an unclosed quote. */
+function csvRows(text: string, sep: string): { cells: string[]; line: number }[] {
+  const rows: { cells: string[]; line: number }[] = [];
   let row: string[] = [];
   let cell = '';
   let q = false;
+  let line = 1;
+  let rowLine = 1;
+  let quoteLine = 1;
   for (let i = 0; i < text.length; i++) {
     const c = text[i]!;
     if (q) {
       if (c === '"' && text[i + 1] === '"') (cell += '"'), i++;
       else if (c === '"') q = false;
-      else cell += c;
-    } else if (c === '"') q = true;
-    else if (c === ',') row.push(cell), (cell = '');
+      else {
+        if (c === '\n') line++;
+        cell += c;
+      }
+    } else if (c === '"') (q = true), (quoteLine = line);
+    else if (c === sep) row.push(cell), (cell = '');
     else if (c === '\n' || c === '\r') {
       if (c === '\r' && text[i + 1] === '\n') i++;
       row.push(cell);
-      if (row.some((x) => x !== '')) rows.push(row);
+      if (row.some((x) => x !== '')) rows.push({ cells: row, line: rowLine });
       row = [];
       cell = '';
+      rowLine = ++line;
     } else cell += c;
   }
+  if (q) throw new Error(`readEventLog: line ${quoteLine}: a quoted field is never closed`);
   row.push(cell);
-  if (row.some((x) => x !== '')) rows.push(row);
+  if (row.some((x) => x !== '')) rows.push({ cells: row, line: rowLine });
   return rows;
+}
+
+/** Seconds as a plain number (also 1e3, .5, -2). */
+const SECONDS = /^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i;
+/** Numbers at or above this are taken as Unix epoch seconds (after 2001-09-09) and rebased like dates. */
+const EPOCH = 1e9;
+
+function minOf(xs: readonly number[]): number {
+  let m = Infinity;
+  for (const x of xs) if (x < m) m = x;
+  return m;
 }
 
 const ALIASES: Record<keyof LogEvent, string[]> = {
@@ -143,40 +177,61 @@ const ALIASES: Record<keyof LogEvent, string[]> = {
 
 /**
  * Read an event log: CSV (columns t/time/timestamp, load/case, at/resource,
- * event/activity, optional kind; timestamps as seconds or ISO dates) or OCEL 2.0
- * JSON (each event's first related non-equipment object is the load). Times are
- * returned in seconds from the earliest event. Sorted by time.
+ * event/activity, optional kind; comma, semicolon or tab separated) or OCEL 2.0
+ * JSON (each event's first related non-equipment object is the load). Sorted by
+ * time. CSV timestamps are all seconds or all dates (a mix is an error): dates,
+ * and seconds of 1e9 or more (Unix epoch seconds), are returned in seconds from
+ * the earliest event; smaller seconds (simulated time) are kept as given. OCEL
+ * times are always from the earliest event. A short row or an unclosed quote
+ * throws with its line number.
  */
 export function readEventLog(text: string): LogEvent[] {
   const trimmed = text.trimStart();
   let out: LogEvent[];
   if (trimmed.startsWith('{')) {
-    const o = JSON.parse(trimmed) as OcelLog;
-    const types = new Map(o.objects.map((x) => [x.id, x.type]));
-    const names = new Map(o.objects.filter((x) => x.type === 'equipment').map((x) => [x.id, String(x.attributes?.find((a) => a.name === 'name')?.value ?? x.id)]));
-    const raw = o.events.map((e) => {
-      const load = e.relationships.find((r) => types.get(r.objectId) !== 'equipment') ?? e.relationships[0];
-      const at = e.relationships.find((r) => types.get(r.objectId) === 'equipment');
+    const o = JSON.parse(trimmed) as Partial<OcelLog>;
+    const objects = Array.isArray(o.objects) ? o.objects : [];
+    const events = Array.isArray(o.events) ? o.events : [];
+    const types = new Map(objects.map((x) => [x.id, x.type]));
+    const names = new Map(objects.filter((x) => x.type === 'equipment').map((x) => [x.id, String(x.attributes?.find((a) => a.name === 'name')?.value ?? x.id)]));
+    const raw = events.map((e, i) => {
+      const rel = Array.isArray(e.relationships) ? e.relationships : [];
+      const load = rel.find((r) => types.get(r.objectId) !== 'equipment') ?? rel[0];
+      const at = rel.find((r) => types.get(r.objectId) === 'equipment');
       const id = load?.objectId ?? '';
-      return { ms: Date.parse(e.time), load: id.replace(/^load-/, ''), kind: types.get(id) ?? 'load', at: at ? (names.get(at.objectId) ?? at.objectId) : '', event: e.type };
+      const ms = Date.parse(e.time);
+      if (Number.isNaN(ms)) throw new Error(`readEventLog: events[${i}] (${e.id}): time "${e.time}" is not a date`);
+      return { ms, load: id.replace(/^load-/, ''), kind: types.get(id) ?? 'load', at: at ? (names.get(at.objectId) ?? at.objectId) : '', event: e.type };
     });
-    const t0 = Math.min(...raw.map((r) => r.ms));
+    const t0 = minOf(raw.map((r) => r.ms));
     out = raw.map((r) => ({ t: (r.ms - t0) / 1000, load: r.load, kind: r.kind, at: r.at, event: r.event }));
   } else {
-    const [head, ...rows] = csvRows(text);
+    const [head, ...rows] = csvRows(text, delimiterOf(text));
     if (!head) return [];
-    const lower = head.map((h) => h.trim().toLowerCase());
+    const lower = head.cells.map((h) => h.trim().toLowerCase());
     const col = (k: keyof LogEvent) => lower.findIndex((h) => ALIASES[k].includes(h));
     const ci = { t: col('t'), load: col('load'), kind: col('kind'), at: col('at'), event: col('event') };
     for (const k of ['t', 'load', 'event'] as const) if (ci[k] < 0) throw new Error(`readEventLog: no ${k} column (one of ${ALIASES[k].join(', ')})`);
+    const need = Math.max(ci.t, ci.load, ci.kind, ci.at, ci.event) + 1;
+    let numeric = 0;
     const times = rows.map((r) => {
-      const v = r[ci.t]!.trim();
-      return /^-?\d+(\.\d+)?$/.test(v) ? Number(v) * 1000 : Date.parse(v);
+      if (r.cells.length < need) throw new Error(`readEventLog: line ${r.line}: ${r.cells.length} fields, expected at least ${need} (header: ${head.cells.length})`);
+      const v = r.cells[ci.t]!.trim();
+      if (SECONDS.test(v)) return numeric++, Number(v) * 1000;
+      const ms = Date.parse(v);
+      if (Number.isNaN(ms)) throw new Error(`readEventLog: line ${r.line}: timestamp "${v}" is neither seconds nor a date`);
+      return ms;
     });
-    if (times.some((x) => Number.isNaN(x))) throw new Error('readEventLog: a timestamp is neither seconds nor a date');
-    const isSeconds = rows.every((r) => /^-?\d+(\.\d+)?$/.test(r[ci.t]!.trim()));
-    const t0 = isSeconds ? 0 : Math.min(...times);
-    out = rows.map((r, i) => ({ t: (times[i]! - t0) / 1000, load: r[ci.load]!, kind: ci.kind >= 0 ? r[ci.kind]! : 'load', at: ci.at >= 0 ? r[ci.at]! : '', event: r[ci.event]! }));
+    if (numeric && numeric < rows.length) {
+      const i = rows.findIndex((r) => !SECONDS.test(r.cells[ci.t]!.trim()));
+      const j = rows.findIndex((r) => SECONDS.test(r.cells[ci.t]!.trim()));
+      throw new Error(`readEventLog: timestamps mix seconds (line ${rows[j]!.line}) and dates (line ${rows[i]!.line}); use one format`);
+    }
+    // Dates and epoch seconds are rebased to the earliest event; small seconds
+    // (simulated time) are kept as they are.
+    const t0 = minOf(times);
+    const base = numeric && t0 < EPOCH * 1000 ? 0 : t0;
+    out = rows.map((r, i) => ({ t: (times[i]! - base) / 1000, load: r.cells[ci.load]!, kind: ci.kind >= 0 ? r.cells[ci.kind]! : 'load', at: ci.at >= 0 ? r.cells[ci.at]! : '', event: r.cells[ci.event]! }));
   }
   return out.map((e, i) => [e, i] as const).sort((a, b) => a[0].t - b[0].t || a[1] - b[1]).map(([e]) => e);
 }

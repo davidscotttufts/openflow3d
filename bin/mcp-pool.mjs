@@ -1,33 +1,49 @@
 // A small pool of worker threads for the MCP server's tool calls. A job can be
-// cancelled: its worker is stopped and replaced.
+// cancelled: its worker is stopped and replaced. A worker that dies (an
+// uncaught error, process.exit, out of memory) fails its job and is replaced.
 import { availableParallelism } from 'node:os';
 import { Worker } from 'node:worker_threads';
 
+const WORKER = new URL('./mcp-worker.mjs', import.meta.url);
+
 export class ToolPool {
-  constructor(size = Math.max(1, Math.min(4, availableParallelism() - 1))) {
+  /** `size` workers at most; `worker` is the worker script (tests pass their own). */
+  constructor(size = Math.max(1, Math.min(4, availableParallelism() - 1)), worker = WORKER) {
     this.size = size;
+    this.worker = worker;
     this.idle = [];
     this.busy = new Map(); // job -> { worker, resolve }
     this.queue = [];
     this.nextJob = 1;
     this.count = 0;
+    this.closed = false;
   }
 
   spawn() {
-    const w = new Worker(new URL('./mcp-worker.mjs', import.meta.url));
+    const w = new Worker(this.worker);
+    const state = { stopping: false, lastError: null };
+    w.state = state;
     w.on('message', (m) => {
       const j = this.busy.get(m.job);
-      if (!j) return;
+      if (!j || j.worker !== w) return;
       this.busy.delete(m.job);
       this.release(w);
       j.resolve(m);
     });
-    w.on('error', (e) => this.crashed(w, e));
+    // 'error' is followed by 'exit': keep the reason, handle the death once on exit.
+    w.on('error', (e) => (state.lastError = e));
+    w.on('exit', (code) => {
+      if (state.stopping) return; // we stopped it (cancel or close) and already counted it
+      this.died(w, state.lastError ?? new Error(`the worker exited with code ${code}`));
+    });
     this.count++;
     return w;
   }
 
-  crashed(w, e) {
+  /** A worker died on its own: fail its job and let pump() start a replacement. */
+  died(w, e) {
+    const i = this.idle.indexOf(w);
+    if (i >= 0) this.idle.splice(i, 1);
     for (const [job, j] of this.busy)
       if (j.worker === w) {
         this.busy.delete(job);
@@ -37,12 +53,18 @@ export class ToolPool {
     this.pump();
   }
 
+  stop(w) {
+    w.state.stopping = true;
+    void w.terminate();
+  }
+
   release(w) {
     this.idle.push(w);
     this.pump();
   }
 
   pump() {
+    if (this.closed) return;
     while (this.queue.length && (this.idle.length || this.count < this.size)) {
       const q = this.queue.shift();
       const w = this.idle.pop() ?? this.spawn();
@@ -51,11 +73,12 @@ export class ToolPool {
     }
   }
 
-  /** Run a tool; resolves to { ok, out } or { ok: false, message }. `onJob` gets the job id at once. */
+  /** Run a tool; resolves to { ok, out } or { ok: false, message } (with crashed or cancelled). `onJob` gets the job id at once. */
   run(name, args, onJob) {
     const job = this.nextJob++;
     onJob?.(job);
     return new Promise((resolve) => {
+      if (this.closed) return resolve({ job, ok: false, crashed: true, message: 'The pool is closed' });
       this.queue.push({ job, name, args, resolve });
       this.pump();
     });
@@ -73,14 +96,15 @@ export class ToolPool {
     if (!j) return false;
     this.busy.delete(job);
     this.count--;
-    void j.worker.terminate();
+    this.stop(j.worker);
     j.resolve({ job, ok: false, cancelled: true, message: 'Cancelled' });
     this.pump();
     return true;
   }
 
   close() {
-    for (const w of this.idle) void w.terminate();
-    for (const j of this.busy.values()) void j.worker.terminate();
+    this.closed = true;
+    for (const w of this.idle) this.stop(w);
+    for (const j of this.busy.values()) this.stop(j.worker);
   }
 }

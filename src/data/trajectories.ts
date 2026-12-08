@@ -85,8 +85,24 @@ export interface LabelledEvent extends LogEvent {
  * detect or diagnose faults from event streams.
  */
 export function labelFaults(events: readonly LogEvent[], intervals: readonly FaultInterval[]): LabelledEvent[] {
-  return events.map((e) => {
-    const faults = intervals.filter((f) => e.t >= f.from && (f.to === null || e.t < f.to)).map((f) => f.target);
-    return { ...e, faults, atFault: faults.some((f) => f === e.at || f.startsWith(`${e.at}/`)) };
-  });
+  // A sweep in time order: intervals open as events pass their start and close
+  // at their end, so the cost is O((events + intervals) log) plus the labels.
+  const order = events.map((_, i) => i).sort((a, b) => events[a]!.t - events[b]!.t || a - b);
+  const rank = new Map(intervals.map((f, i) => [f, i]));
+  const byFrom = [...intervals].sort((a, b) => a.from - b.from);
+  const active: FaultInterval[] = [];
+  const out: LabelledEvent[] = new Array(events.length);
+  let next = 0;
+  for (const i of order) {
+    const e = events[i]!;
+    while (next < byFrom.length && byFrom[next]!.from <= e.t) active.push(byFrom[next++]!);
+    for (let j = active.length - 1; j >= 0; j--) {
+      const to = active[j]!.to;
+      if (to !== null && to <= e.t) active.splice(j, 1);
+    }
+    // In the order the intervals were given, as before.
+    const faults = active.length > 1 ? [...active].sort((a, b) => rank.get(a)! - rank.get(b)!).map((f) => f.target) : active.map((f) => f.target);
+    out[i] = { ...e, faults, atFault: faults.some((f) => f === e.at || f.startsWith(`${e.at}/`)) };
+  }
+  return out;
 }

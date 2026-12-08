@@ -30,6 +30,9 @@ export function forecast(scenario: unknown, state: ObservedState = {}, opts: For
   const every = opts.every ?? 600;
   const spec = scenario as ScenarioSpec;
   const horizon = opts.horizon ?? spec.duration ?? 3600;
+  if (!(Number.isFinite(every) && every > 0)) throw new Error(`forecast: every must be a positive number of seconds (got ${every})`);
+  if (!(Number.isFinite(horizon) && horizon >= every)) throw new Error(`forecast: horizon (${horizon} s) must be at least one window (every = ${every} s)`);
+  if (!seeds.length) throw new Error('forecast: give at least one seed');
   const n = Math.floor(horizon / every + 1e-9);
   let counters = opts.counters;
   const runs: number[][][] = []; // seed → window → counter increment

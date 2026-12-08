@@ -91,9 +91,12 @@ export function sanityChecks(sim: Simulation, monitor: FlowMonitor, kpis: Record
 
   // Little's law, as an exact identity over the run: load-seconds in the system
   // = time spent by loads that left + time so far of loads still inside.
-  if (monitor.since > 1e-9 || created !== monitor.createdSince) out.push({ name: "Little's law", status: 'skip', detail: 'The monitor started after time 0.' });
+  // Loads created while building the scenario (before the monitor) start at
+  // time 0 too, so only a monitor started later makes the identity unusable.
+  if (monitor.since > 1e-9)
+    out.push({ name: "Little's law", status: 'skip', detail: `The monitor started at ${r3(monitor.since)} s, not at time 0: create the FlowMonitor before running.` });
   else if (elsewhere > 0) out.push({ name: "Little's law", status: 'skip', detail: 'Some loads leave through equipment other than sinks, so their time in the system is not recorded.' });
-  else if (!consumed) out.push({ name: "Little's law", status: 'skip', detail: 'No load has left the system yet.' });
+  else if (!created) out.push({ name: "Little's law", status: 'skip', detail: 'No load was created.' });
   else {
     let departed = 0;
     for (const s of sinks) departed += sim.metrics.stat(`${s.id}.timeInSystem`).sum;
@@ -105,11 +108,13 @@ export function sanityChecks(sim: Simulation, monitor: FlowMonitor, kpis: Record
     const tol = 2 * sim.dt * created + 1e-6 * expected;
     const T = sim.time;
     const lambda = consumed / T;
-    const W = departed / consumed;
+    const W = consumed ? departed / consumed : 0;
     out.push({
       name: "Little's law",
       status: Math.abs(got - expected) <= tol ? 'pass' : 'fail',
-      detail: `Mean loads in the system ${r3(got / T)}; throughput × mean time in system = ${r3(lambda * W)} (${r3(lambda * 3600)}/h × ${r3(W)} s)${live ? `, plus ${live} still inside` : ''}.`,
+      detail: consumed
+        ? `Mean loads in the system ${r3(got / T)}; throughput × mean time in system = ${r3(lambda * W)} (${r3(lambda * 3600)}/h × ${r3(W)} s)${live ? `, plus ${live} still inside` : ''}.`
+        : `No load has left yet; load-seconds in the system ${r3(got)} match the ${live} loads' ages (${r3(expected)}).`,
       values: { meanInSystem: r3(got / T), throughputPerHour: r3(lambda * 3600), meanTimeInSystem: r3(W), loadSeconds: r3(got), expectedLoadSeconds: r3(expected) },
     });
   }

@@ -30,8 +30,13 @@ is AGPL, so exchange files with it rather than bundling it.
 ## Logs in, and fitting
 
 `readEventLog(text)` reads CSV or OCEL 2.0 JSON. For CSV, column names such
-as `case`, `activity`, `timestamp` and `resource` are recognised, and
-timestamps can be seconds or dates. Two helpers then pull samples out of the
+as `case`, `activity`, `timestamp` and `resource` are recognised, and the
+separator can be a comma, semicolon or tab (read from the header line).
+Timestamps are either all seconds (`12`, `0.5`, `1e3`) or all dates; a mix is
+an error. Dates, and seconds of 10⁹ or more (Unix epoch seconds), are turned
+into seconds from the earliest event; smaller seconds are kept as they are, so
+a simulated log keeps its own clock. A short row or an unclosed quote throws
+with its line number. Two helpers then pull samples out of the
 events:
 
 - `interarrivals(events, { at, event })`: the time between successive
@@ -41,8 +46,11 @@ events:
 
 `fitDistribution(samples)` tries five families and ranks them by AIC:
 exponential, normal, lognormal, uniform and triangular. Each comes with a
-Kolmogorov–Smirnov test. The winning `dist` can go straight into a scenario
-file:
+Kolmogorov–Smirnov test, scored with the parameters it reports. `warnings`
+says when there are too few samples (under 20) to trust the ranking. The KS
+p-value is optimistic, because the parameters come from the same data. Gamma
+and Weibull are not tried: scenarios can't express them yet. The winning
+`dist` can go straight into a scenario file:
 
 ```ts
 const service = fitDistribution(durations(log, { at: 'pick1', event: 'enter' }, { at: 'pick1', event: 'processed' }));
@@ -77,6 +85,10 @@ hour?". The state can include:
 - where each vehicle is (an idle vehicle at a waypoint);
 - which parts are down.
 
+Each id must name the right kind of node (a storage aisle, track or fleet), and
+each `s` must be a finite distance within its track; otherwise it throws
+naming the id and the field.
+
 Two new methods do the placing: `Track.place` and `Fleet.placeVehicle`. In a
 test, eight runs were rebuilt from snapshots of a running queue. Their output
 over the next half hour was within 12% of the continuous runs.
@@ -102,7 +114,8 @@ Results on a test queue with 10-minute windows and the default settings:
 - no false alarm in 40 healthy six-hour runs;
 - every stoppage caught within 30 minutes.
 
-Shorter windows catch stoppages sooner, at the cost of more noise.
+Shorter windows catch stoppages sooner, at the cost of more noise. `every`
+must be positive and `horizon` at least one window, or `forecast` throws.
 
 ## Training data: trajectories and fault labels
 
@@ -114,3 +127,23 @@ Shorter windows catch stoppages sooner, at the cost of more noise.
 - **`labelFaults(events, intervals)`** marks each event with the faults
   active at its time, and whether its own equipment was down. Use it to train
   models that detect or diagnose faults from event streams.
+
+Exporting both for a training pipeline (CSV for trajectories, JSON Lines for
+labelled events):
+
+```ts
+import { writeFileSync } from 'node:fs';
+import { Simulation, buildScenario } from 'openflow3d';
+import { TrajectoryRecorder, eventLog, faultIntervals, labelFaults } from 'openflow3d/data';
+
+const sim = new Simulation({ seed: 1, recordHistory: true });
+buildScenario(sim, scenario);
+const rec = new TrajectoryRecorder(sim, 1);
+sim.run(3600);
+
+const cols = ['t', 'agent', 'kind', 'x', 'y', 'z', 'yaw', 'state', 'load'] as const;
+writeFileSync('trajectories.csv', [cols.join(','), ...rec.points.map((p) => cols.map((c) => p[c] ?? '').join(','))].join('\n') + '\n');
+
+const labelled = labelFaults(eventLog(sim), faultIntervals(sim));
+writeFileSync('events.jsonl', labelled.map((e) => JSON.stringify(e)).join('\n') + '\n');
+```

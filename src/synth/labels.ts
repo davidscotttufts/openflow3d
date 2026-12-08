@@ -49,25 +49,39 @@ export function regionsFromIds(pixels: Uint8Array, width: number, height: number
       }
     }
   }
+  // Column-major runs of every id in one pass over the image: each id's counts
+  // alternate background / foreground, starting with a background run.
+  const runs = new Map<number, { counts: number[]; end: number; start: number }>();
+  for (const id of stats.keys()) runs.set(id, { counts: [], end: 0, start: 0 });
+  const total = width * height;
+  let prev = -1;
+  for (let x = 0, k = 0; x < width; x++)
+    for (let y = 0; y < height; y++, k++) {
+      const cur = ids[y * width + x]!;
+      if (cur === prev) continue;
+      if (prev >= 0) {
+        const r = runs.get(prev)!;
+        r.counts.push(k - r.start);
+        r.end = k;
+      }
+      if (cur >= 0) {
+        const r = runs.get(cur)!;
+        r.counts.push(k - r.end);
+        r.start = k;
+      }
+      prev = cur;
+    }
+  if (prev >= 0) {
+    const r = runs.get(prev)!;
+    r.counts.push(total - r.start);
+    r.end = total;
+  }
   const out: MaskRegion[] = [];
   for (const [id, s] of [...stats].sort((a, b) => a[0] - b[0])) {
     if (s.area < (opts.minArea ?? 1)) continue;
-    // Column-major runs over the whole image, starting with a background run.
-    const counts: number[] = [];
-    let inside = false;
-    let run = 0;
-    for (let x = 0; x < width; x++)
-      for (let y = 0; y < height; y++) {
-        const on = ids[y * width + x] === id;
-        if (on !== inside) {
-          counts.push(run);
-          run = 0;
-          inside = on;
-        }
-        run++;
-      }
-    counts.push(run);
-    out.push({ id, area: s.area, bbox: [s.x0, s.y0, s.x1 - s.x0 + 1, s.y1 - s.y0 + 1], rle: { size: [height, width], counts } });
+    const r = runs.get(id)!;
+    if (r.end < total) r.counts.push(total - r.end);
+    out.push({ id, area: s.area, bbox: [s.x0, s.y0, s.x1 - s.x0 + 1, s.y1 - s.y0 + 1], rle: { size: [height, width], counts: r.counts } });
   }
   return out;
 }

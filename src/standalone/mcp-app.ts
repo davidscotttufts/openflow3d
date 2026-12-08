@@ -16,12 +16,24 @@ const request = (method: string, params: unknown) =>
     send({ id, method, params });
   });
 
+// Tell the host how tall the view wants to be (ui/notifications/size-changed).
+// The page fills its frame (absolutely placed 3D view and panels), so it has
+// no natural content height: it asks for a fixed one, once it has something to show.
+const VIEW_HEIGHT = 560;
+let sized = false;
+function watchSize(): void {
+  if (sized) return;
+  sized = true;
+  send({ method: 'ui/notifications/size-changed', params: { height: VIEW_HEIGHT } });
+}
+
 function fail(message: string): void {
   const box = document.createElement('div');
   box.setAttribute('role', 'alert');
   box.style.cssText = 'position:absolute;inset:auto 16px 16px 16px;padding:12px 14px;border-radius:8px;background:#b4232318;color:#b42323;font:13px system-ui';
   box.textContent = message;
   document.body.append(box);
+  watchSize();
 }
 
 let mounted = false;
@@ -34,6 +46,7 @@ function show(result: { structuredContent?: { scene?: Partial<SceneData> }; isEr
   if (issues.length) return fail(`The scenario is not valid: ${issues.slice(0, 3).map((i) => `${i.path}: ${i.message}`).join('; ')}`);
   mounted = true;
   mountScene({ title: scene.title ?? scene.scenario.name ?? 'Simulation', scenario: scene.scenario, view: scene.view }, { embed: false });
+  watchSize();
 }
 
 window.addEventListener('message', (ev) => {

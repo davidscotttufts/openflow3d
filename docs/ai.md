@@ -43,22 +43,40 @@ make averages depend on run length. In code, use `FlowMonitor` and
 `sanityChecks` from `openflow3d/ai`. `mmcReference` gives Erlang C figures to
 check a queue against.
 
+**Arguments and files.** Every call's arguments are checked against the
+tool's input schema (required names, types, enums, no unknown names) and
+ranges (`duration` > 0, 0 ≤ `warmup` < duration, `agent_step` action indices
+within the decision's choices); a bad call returns a tool error naming each
+argument. A `path` argument reads only `.json` files under the server's
+working directory (after resolving links), and errors never quote the file.
+
 **Long runs.** Tool calls run on a pool of worker threads, up to four, so a
-sweep or an optimisation never blocks other calls. Some clients support the
+sweep or an optimisation never blocks other calls. Cheap tools
+(`scenario_schema`, `validate_scenario`, `list_policies`, `diff_scenarios`,
+`show_scenario`) run on the main thread, so they answer at once even when
+every worker is busy. A worker that crashes fails its call and is replaced. Some clients support the
 MCP tasks extension. For those, long tools (`capacity_sweep`,
 `compare_scenarios`, `sweep_parameters`, `optimize`, `explain_bottleneck`,
 `check_scenario`, `kpi_series`) return a task straight away. Poll it with
-`tasks/get` and stop it with `tasks/cancel`. When a client cancels a plain
-request (`notifications/cancelled`), its run stops too.
+`tasks/get` and stop it with `tasks/cancel` (a finished task cannot be
+cancelled: that is an error). A tool error makes the task `failed`, with the
+tool's result attached. When a client cancels a plain request
+(`notifications/cancelled`), its run stops too.
 
 **3D in the chat.** `show_scenario` points at the `ui://openflow3d/player.html`
 resource, an MCP Apps view. The view is one self-contained page with no
-network access. It plays the scene from the tool result, with play, speed,
-seek, plan view and heat maps.
+network access. It asks the host to start (`ui/initialize`), plays the scene
+from the tool result (`ui/notifications/tool-result`) with play, speed, seek,
+plan view and heat maps, and asks for a height with
+`ui/notifications/size-changed`. Its handshake is tested against a mock host
+in jsdom (the 3D mount stubbed); it has not been tested in a real MCP Apps
+host by the test suite.
 
 **Protocol.** The server answers the stateless 2026-07-28 MCP spec
 (`server/discover`, a protocol version with each request) and older clients
-(`initialize`). `agent_step` keeps no state between calls: the seed and the
+(`initialize`). Malformed messages get JSON-RPC errors (-32700 parse,
+-32600 invalid request, -32602 invalid params, -32603 internal) and never stop
+the server. `agent_step` keeps no state between calls: the seed and the
 list of earlier choices rebuild the run exactly.
 Ask, for example:
 

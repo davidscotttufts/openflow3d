@@ -22,7 +22,7 @@ export interface Vda5050State {
 }
 
 export interface Vda5050Options {
-  /** Only accept positions on this map. Default: any map. */
+  /** Only accept positions on this map (a message without a mapId is rejected too). Default: any map. */
   mapId?: string;
   /** Map frame to world: offset (metres) and rotation (degrees) of the map origin. Default none. */
   origin?: { x?: number; y?: number; rotation?: number };
@@ -37,15 +37,18 @@ export function vda5050Topic(opts: { interfaceName?: string; majorVersion?: stri
 
 /**
  * Turn a VDA 5050 `state` message into a vehicle report for a `LiveFleet`, or
- * null if it has no usable position (none, not initialised, or another map).
+ * null if it has no usable position (none, not finite, not initialised, or
+ * not on `opts.mapId`). `headerId` becomes the report's `seq`, so a LiveFleet
+ * drops messages that arrive out of order.
  * The map frame is right-handed with theta counter-clockwise; drawing y
  * becomes world −z, as everywhere in openflow3d.
  */
 export function vda5050Report(msg: Vda5050State, opts: Vda5050Options = {}): VehicleReport | null {
   const p = msg.agvPosition;
   if (!p || !Number.isFinite(p.x) || !Number.isFinite(p.y)) return null;
+  if (p.theta !== undefined && !Number.isFinite(p.theta)) return null;
   if (p.positionInitialized === false) return null;
-  if (opts.mapId && p.mapId && p.mapId !== opts.mapId) return null;
+  if (opts.mapId && p.mapId !== opts.mapId) return null;
   const rot = ((opts.origin?.rotation ?? 0) * Math.PI) / 180;
   const c = Math.cos(rot);
   const s = Math.sin(rot);
@@ -62,6 +65,7 @@ export function vda5050Report(msg: Vda5050State, opts: Vda5050Options = {}): Veh
     loaded: (msg.loads?.length ?? 0) > 0,
     error: fault ? (fault.errorDescription ?? fault.errorType ?? fault.errorLevel ?? 'error') : null,
     battery: msg.batteryState?.batteryCharge ?? null,
+    ...(Number.isFinite(msg.headerId) ? { seq: msg.headerId } : {}),
     info: { orderId: msg.orderId, lastNodeId: msg.lastNodeId, operatingMode: msg.operatingMode, paused: msg.paused, mapId: p.mapId, charging: msg.batteryState?.charging },
   };
 }

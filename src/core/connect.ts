@@ -45,11 +45,16 @@ function ctor(opts: ConnectOptions): SocketCtor {
 }
 
 /** Keep a socket open, reconnecting when it drops. */
-function keep(url: string, protocols: string | undefined, opts: ConnectOptions, setup: (ws: SocketLike) => void): LiveConnection {
+function keep(url: string, protocols: string | undefined, opts: ConnectOptions, setup: (ws: SocketLike, stop: () => void) => void): LiveConnection {
   const W = ctor(opts);
   let ws: SocketLike | null = null;
   let closed = false;
   let timer: ReturnType<typeof setTimeout> | null = null;
+  // Give up for good (for example the broker refused the credentials): no reconnect.
+  const stop = () => {
+    closed = true;
+    if (timer) clearTimeout(timer);
+  };
   const open = () => {
     opts.onStatus?.('connecting');
     ws = protocols ? new W(url, protocols) : new W(url);
@@ -60,7 +65,7 @@ function keep(url: string, protocols: string | undefined, opts: ConnectOptions, 
       const wait = opts.reconnect ?? 3;
       if (!closed && wait > 0) timer = setTimeout(open, wait * 1000);
     };
-    setup(ws);
+    setup(ws, stop);
   };
   open();
   return {
@@ -104,7 +109,8 @@ export interface MqttOptions extends ConnectOptions {
  */
 export function connectMqtt(url: string, opts: MqttOptions): LiveConnection {
   const keepAlive = opts.keepAlive ?? 30;
-  return keep(url, 'mqtt', opts, (ws) => {
+  if (opts.password !== undefined && opts.username === undefined) throw new Error('MQTT: a password needs a username (MQTT 3.1.1)');
+  return keep(url, 'mqtt', opts, (ws, stop) => {
     let buf = new Uint8Array(0);
     let ping: ReturnType<typeof setInterval> | null = null;
     ws.onopen = () => {
@@ -122,7 +128,15 @@ export function connectMqtt(url: string, opts: MqttOptions): LiveConnection {
       joined.set(chunk, buf.length);
       buf = joined;
       for (;;) {
-        const pkt = readPacket(buf);
+        let pkt: ReturnType<typeof readPacket>;
+        try {
+          pkt = readPacket(buf);
+        } catch (e) {
+          // A corrupt stream cannot be resynchronised: report it and start afresh.
+          opts.onStatus?.('error', e instanceof Error ? e.message : String(e));
+          buf = new Uint8Array(0);
+          break;
+        }
         if (!pkt) break;
         buf = buf.slice(pkt.size);
         const type = pkt.header >> 4;
@@ -131,6 +145,7 @@ export function connectMqtt(url: string, opts: MqttOptions): LiveConnection {
           const code = pkt.body[1] ?? 0;
           if (code !== 0) {
             opts.onStatus?.('error', `broker refused the connection (code ${code})`);
+            stop();
             ws.close();
             return;
           }
@@ -174,6 +189,7 @@ function packet(header: number, body: number[]): Uint8Array {
 
 /** An MQTT 3.1.1 CONNECT packet (clean session). */
 export function mqttConnect(clientId: string, keepAlive: number, username?: string, password?: string): Uint8Array {
+  if (password !== undefined && username === undefined) throw new Error('MQTT: a password needs a username (MQTT 3.1.1)');
   let flags = 0x02;
   if (username !== undefined) flags |= 0x80;
   if (password !== undefined) flags |= 0x40;

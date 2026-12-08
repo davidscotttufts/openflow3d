@@ -11,11 +11,18 @@ const frames = [];
 for (const t of [600, 1200, 1800]) {
   await view.seek(t);
   const shot = view.renderer.domElement.toDataURL('image/png'); // the RGB image
-  const { labels, width, height } = renderIdPass(view, { width: 1280, height: 720 });
+  // Leave out width and height: the ID pass then matches the canvas, so the
+  // masks line up with the RGB image pixel for pixel.
+  const { labels, width, height } = renderIdPass(view);
   frames.push({ file: `frame-${t}.png`, width, height, objects: labels });
 }
 const coco = cocoDataset(frames); // images, annotations (box, area, RLE mask), categories
 ```
+
+**Image size.** The ID pass renders at the canvas size unless you give
+`width` and `height`. If you want 1280 × 720 labels, size the canvas (or a
+screenshot render) to 1280 × 720 as well; otherwise the boxes and masks are in a
+different pixel grid from the RGB image.
 
 **How the ID pass works.** `renderIdPass` draws the current frame twice into
 an offscreen target:
