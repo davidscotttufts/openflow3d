@@ -61,6 +61,12 @@ export interface FlowViewOptions {
   speed?: number;
   /** Start playing straight away. Default true. */
   autoplay?: boolean;
+  /**
+   * Simulation time (seconds) to open on: the model runs forward this far
+   * before the first frame (a warm-up), so the view opens on a system already
+   * in its working state instead of an empty one. Default 0.
+   */
+  startAt?: number;
   /** Cap on simulation steps per frame, so a fast speed can't freeze the page. Default 5000. */
   maxStepsPerFrame?: number;
   /** Extra equipment renderers, tried before the built-in ones. */
@@ -287,6 +293,7 @@ export class FlowView {
     // Heat maps must sample from time 0 in every run, or seeking would change them.
     if (this.source instanceof Timeline) this.source.onBuild((sim) => monitor(sim));
     else monitor(this.sim);
+    if (opts.startAt && opts.startAt > this.sim.time) this.seek(opts.startAt);
     this.scheduleWarm();
     if (opts.autoplay ?? !this.reducedMotion) this.play();
     else this.render();

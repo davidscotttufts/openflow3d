@@ -259,6 +259,8 @@ export interface ScenarioSpec {
   dt?: number;
   /** Default run length in seconds (for the CLI and comparisons). */
   duration?: number;
+  /** Seconds to run before a view shows the first frame, so it opens on a working system. Default 0. */
+  warmup?: number;
   nodes: NodeSpec[];
   demand?: DemandSpec[];
   failures?: FailureSpec[];

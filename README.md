@@ -14,12 +14,13 @@ openflow3d simulates conveyors, automated storage aisles, shuttles, lifts, works
 
 ## Install
 
-The package isn't on npm yet. Until it is:
-
 ```sh
-git clone https://github.com/davidscotttufts/openflow3d
-cd openflow3d && npm install && npm run build
+npm install openflow3d@next three
 ```
+
+`three` is needed only for the 3D view (`openflow3d/three`, `openflow3d/react`, `openflow3d/r3f`); the core simulation has no dependencies.
+
+**Live demos and docs:** https://davidscotttufts.github.io/openflow3d/ (goods-to-person demo, 5,000-load stress test, React kit, react-three-fiber, and the API docs).
 
 ## A first simulation
 

@@ -22,7 +22,7 @@ const isPoint = (v: unknown) => Array.isArray(v) && v.length === 3 && v.every(is
 const NODE_TYPES = ['track', 'station', 'aisle', 'source', 'sink', 'sorter', 'workstation', 'fleet', 'palletizer', 'depalletizer', 'dock'];
 
 const KNOWN: Record<string, string[]> = {
-  scenario: ['version', 'name', 'description', 'seed', 'dt', 'duration', 'nodes', 'demand', 'failures', 'kpis', '$schema'],
+  scenario: ['version', 'name', 'description', 'seed', 'dt', 'duration', 'warmup', 'nodes', 'demand', 'failures', 'kpis', '$schema'],
   track: ['type', 'id', 'path', 'speed', 'spacing', 'width', 'policy', 'exits', 'style'],
   sorter: ['type', 'id', 'path', 'carriers', 'pitch', 'speed', 'style', 'maxLaps', 'inducts', 'chutes'],
   workstation: ['type', 'id', 'position', 'yaw', 'orderPorts', 'sourcePorts', 'holdSource', 'maxHold', 'pickTime', 'sourceOutput', 'orderOutput', 'operator'],
@@ -116,6 +116,7 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
   if (s.seed !== undefined && !(isNum(s.seed) && Number.isInteger(s.seed))) err('$.seed', 'must be a whole number');
   positive(s, 'dt', '$');
   positive(s, 'duration', '$');
+  if (s.warmup !== undefined && !(isNum(s.warmup) && s.warmup >= 0)) err('$.warmup', 'must be a number of seconds, 0 or more');
   if (!Array.isArray(s.nodes) || !s.nodes.length) {
     err('$.nodes', 'must be a non-empty list of nodes');
     return issues;

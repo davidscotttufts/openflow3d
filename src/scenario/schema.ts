@@ -57,6 +57,7 @@ export const scenarioJsonSchema = {
     seed: { type: 'integer' },
     dt: { type: 'number', exclusiveMinimum: 0 },
     duration: { type: 'number', exclusiveMinimum: 0 },
+    warmup: { type: 'number', minimum: 0, description: 'Seconds to run before a view shows the first frame.' },
     nodes: {
       type: 'array',
       minItems: 1,

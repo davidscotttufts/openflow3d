@@ -1,0 +1,11 @@
+name: Feature request
+description: New equipment, an API, an integration or a docs improvement.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: need
+    attributes: { label: What are you trying to model or build? }
+    validations: { required: true }
+  - type: textarea
+    id: idea
+    attributes: { label: What would help? }

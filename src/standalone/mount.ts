@@ -52,6 +52,7 @@ export function mountScene(data: SceneData, opts: MountOptions = {}): FlowView {
     lighting: data.view?.lighting,
     heat: data.view?.heat ?? null,
     autoplay: !capture && (data.view?.autoplay ?? true),
+    startAt: capture ? 0 : spec.warmup ?? 0,
     theme: data.view?.dark ? darkTheme : undefined,
     strings: textStrings(data.strings),
     colorOf: (l) => {

@@ -296,6 +296,13 @@ describe('scenario JSON', () => {
     expect(byPath['failures[1]']).toMatch(/either at/);
   });
 
+  it('accepts a warm-up and rejects a negative one', () => {
+    const ok = { ...goodsToPersonSpec({ stations: 2 }), warmup: 600 };
+    expect(validateScenario(ok)).toEqual([]);
+    const bad = validateScenario({ ...goodsToPersonSpec({ stations: 2 }), warmup: -5 });
+    expect(bad.map((i) => i.path)).toContain('$.warmup');
+  });
+
   it('rejects duplicate ids and bad types', () => {
     const issues = validateScenario({
       version: 1,
