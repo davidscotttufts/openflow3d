@@ -23,12 +23,14 @@ Geometry fixes, so nothing floats, stands inside equipment or passes through any
   - Pickups and drop-offs take `place` (where loads wait or go down, off the waypoint and the lane), and pickups take `queueHeading`. A vehicle turns to face the place while loading or unloading.
   - `carry` sets where a carried load sits, e.g. on a forklift's forks.
   - Fix: a fleet could deadlock when an idle vehicle stood on a pickup waypoint whose loads were already promised to vehicles it blocked. Now the idle vehicle takes over the job (`<fleet>.handovers`). Idle vehicles leave pickup and drop-off waypoints, and moving one aside prefers other waypoints.
+- **Storage fix:** in double-deep aisles, retrievals leave free deep slots behind front loads, which can't be reached. A level could then look full, and an aisle could stop storing with room left. Now an idle shuttle on a level with no reachable free slot pushes a front load back into the deep slot behind it (`<aisle>.compactions`).
+- **Sorter inducts:** a `place` option holds waiting loads beside the loop, at the end of the feed, instead of on the loop where loaded carriers pass through them.
 - **Workstation fix:** a port counts finished loads still waiting for room downstream, so it no longer takes more than its capacity. Those loads stay in their port's slots.
 - **Collision world:** `simulationWorld` includes palletizer and depalletizer frame posts, and its `vehicles` option sizes a fleet's lane strips to its vehicles.
 - **Conveyor supports:**
   - Track `supports`: `"legs"` (the default), `"hangers"` up to the view's `ceiling` (default 6 m), or `"none"`.
   - Legs that would hit a lower belt, a table, an operator or a vehicle lane are moved along the belt, or left out.
-- **Scenario files:** they accept the new options (`supports`, `columns`, `slotPitch`, `operator`, `operatorAt`, `trailer`, `carry`, `place`, `queueHeading`).
+- **Scenario files:** they accept the new options (`supports`, `columns`, `slotPitch`, `operator`, `operatorAt`, `trailer`, `carry`, `place`, `queueHeading`, induct `place`).
 
 ## 1.0.0-rc.2
 

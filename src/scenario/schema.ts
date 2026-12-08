@@ -142,7 +142,7 @@ export const scenarioJsonSchema = {
               speed: { type: 'number', exclusiveMinimum: 0 },
               style: { enum: ['tilt-tray', 'cross-belt'] },
               maxLaps: { type: 'integer', minimum: 1 },
-              inducts: { type: 'array', minItems: 1, items: { type: 'object', required: ['id', 'at'], additionalProperties: false, properties: { id: { type: 'string' }, at: { type: 'number', minimum: 0 }, capacity: { type: 'integer', minimum: 1 } } } },
+              inducts: { type: 'array', minItems: 1, items: { type: 'object', required: ['id', 'at'], additionalProperties: false, properties: { id: { type: 'string' }, at: { type: 'number', minimum: 0 }, capacity: { type: 'integer', minimum: 1 }, place: { type: 'array', items: { type: 'number' }, minItems: 2, maxItems: 2 } } } },
               chutes: { type: 'array', minItems: 1, items: { type: 'object', required: ['at', 'to'], additionalProperties: false, properties: { at: { type: 'number', minimum: 0 }, to: { type: 'string' }, reject: { type: 'boolean' } } } },
             },
           },

@@ -118,7 +118,7 @@ export interface SorterSpec {
   style?: 'tilt-tray' | 'cross-belt';
   maxLaps?: number;
   /** Induct points, each a node id, at a distance along the loop (m). */
-  inducts: { id: string; at: number; capacity?: number }[];
+  inducts: { id: string; at: number; capacity?: number; place?: [number, number] }[];
   /** Discharge chutes: distance along the loop and the node they lead to. */
   chutes: { at: number; to: string; reject?: boolean }[];
 }

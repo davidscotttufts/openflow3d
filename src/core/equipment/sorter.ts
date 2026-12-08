@@ -25,6 +25,13 @@ export interface InductOptions {
   at: number;
   /** Loads that can wait at the induct. Default 1. */
   capacity?: number;
+  /**
+   * Where waiting loads stand, as an [x, z] offset in metres from the induct
+   * point, e.g. at the end of the feed conveyor beside the loop. Further loads
+   * queue on, away from the loop. Default: on the loop, queued back along it,
+   * where passing loaded carriers go through them.
+   */
+  place?: [dx: number, dz: number];
 }
 
 export interface ChuteOptions {
@@ -294,7 +301,11 @@ export class SorterInduct implements FlowNode {
     this.id = opts.id;
     this.at = opts.at;
     this.capacity = opts.capacity ?? 1;
+    this.place = opts.place ?? null;
   }
+
+  /** Where waiting loads stand, as an offset from the induct point, or null for on the loop. */
+  readonly place: readonly [number, number] | null;
 
   get down(): boolean {
     return this.sorter.down;
@@ -316,8 +327,17 @@ export class SorterInduct implements FlowNode {
 
   poseOf(load: Load, out: Pose): Pose {
     this.sorter.path.pointAt(this.at, out);
-    // Queue back along the loop, so waiting loads don't overlap.
     const i = Math.max(0, this.waiting.indexOf(load));
+    const pl = this.place;
+    if (pl) {
+      // Beside the loop, queued on away from it.
+      const d = Math.hypot(pl[0], pl[1]) || 1;
+      const k = 1 + (i * 0.7) / d;
+      out.x += pl[0] * k;
+      out.z += pl[1] * k;
+      return out;
+    }
+    // Queue back along the loop, so waiting loads don't overlap.
     if (i > 0) {
       out.x -= Math.cos(out.yaw) * i * 0.7;
       out.z -= Math.sin(out.yaw) * i * 0.7;

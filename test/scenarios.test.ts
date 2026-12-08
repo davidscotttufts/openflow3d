@@ -231,6 +231,18 @@ describe('double-deep storage', () => {
     expect(at?.at).toBe('slot');
   });
 
+  it('compacts a level whose only free slots are deep ones behind loads', () => {
+    const sim = new Simulation();
+    const aisle = new StorageAisle(sim, { id: 'a', position: vec3(), levels: 1, bays: 3, depth: 2 });
+    // Every front slot taken, every deep slot free: nothing can be stored without moving a load back.
+    for (let bay = 0; bay < 3; bay++) for (const side of [-1, 1] as const) aisle.place(sim.createLoad(), aisle.slotIndex({ level: 0, side, bay, deep: 0 }));
+    const t = sim.track({ id: 'in', path: Path.line(vec3(-4, 0.8, -0.4), vec3(-1, 0.8, -0.4)) }).connect(aisle);
+    for (let i = 0; i < 6; i++) sim.schedule(i * 2, () => t.canAccept({ length: 0.6 }) && t.accept(sim.createLoad()));
+    sim.run(1200);
+    expect(aisle.stored).toBe(12);
+    expect(sim.metrics.count('a.compactions')).toBeGreaterThan(0);
+  });
+
   it('stores into the deep position first, only past an empty front', () => {
     const sim = new Simulation();
     const aisle = new StorageAisle(sim, { id: 'a', position: vec3(), levels: 1, bays: 2, depth: 2 });

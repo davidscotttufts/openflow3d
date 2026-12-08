@@ -4,11 +4,13 @@ import {
   DEG,
   Depalletizer,
   Fleet,
+  LoopSorter,
   Palletizer,
   Path,
   Rng,
   Simulation,
   Sink,
+  SorterInduct,
   Source,
   Station,
   TruckDock,
@@ -335,5 +337,30 @@ describe('collision world: vehicles and pallet cells', () => {
     expect(w.overlaps(leg, { x: 0, y: 0, z: 0 })).toEqual([]);
     // Turned 90°: local (0.95, 0.75) lands at world (10 − 0.75, 0.95).
     expect(w.overlaps(leg, { x: 9.25, y: 0, z: 0.95 })).toHaveLength(1);
+  });
+});
+
+describe('sorter induct', () => {
+  it('loads waiting at an induct with a place stay clear of the loaded carriers going by', () => {
+    const sim = new Simulation({ seed: 3 });
+    const path = Path.from(vec3(0, 0.8, 0)).straight(10).arc(10 / Math.PI, 180).straight(10).arc(10 / Math.PI, 180).build();
+    const sorter = new LoopSorter(sim, { id: 'sorter', path, carriers: 40, speed: 2 });
+    // The feed ends beside the loop, 1 m to the right of travel (−z on the first straight).
+    const induct = sorter.addInduct({ id: 'induct', at: 1, capacity: 3, place: [0, -1] }) as SorterInduct;
+    sorter.addChute({ at: 15, node: new Sink(sim, { id: 'out' }) });
+    new Source(sim, { id: 'src', output: induct, interval: 0.4, make: () => ({ length: 0.6, width: 0.4, height: 0.3, dest: 'out' }) });
+    const p = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 };
+    let worst = 0;
+    while (sim.time < 300) {
+      sim.step();
+      worst = Math.max(worst, loadOverlaps(sim).length);
+    }
+    expect(worst).toBe(0);
+    expect(sim.metrics.count('out.consumed')).toBeGreaterThan(100);
+    const [first] = induct.waiting;
+    if (first) {
+      induct.poseOf(first, p);
+      expect([p.x, p.z]).toEqual([expect.closeTo(1, 6), expect.closeTo(-1, 6)]);
+    }
   });
 });

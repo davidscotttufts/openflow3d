@@ -46,7 +46,7 @@ Give their ids wherever a node id is expected.
 
 How it works:
 - Carriers are evenly spaced round the loop.
-- A load waits at its induct until an empty carrier passes.
+- A load waits at its induct until an empty carrier passes. By default it waits on the loop; give the induct `place: [dx, dz]` (an offset from the induct point, e.g. the end of the feed conveyor beside the loop) so loaded carriers don't pass through it.
 - At induction it is given the chute fewest hops from its destination.
 - If that chute is full as the load passes, it goes round again (`<id>.recirculated`).
 - After `maxLaps` laps, or if no chute reaches its destination, it goes to the reject chute.

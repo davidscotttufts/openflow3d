@@ -940,6 +940,14 @@
                     "capacity": {
                       "type": "integer",
                       "minimum": 1
+                    },
+                    "place": {
+                      "type": "array",
+                      "items": {
+                        "type": "number"
+                      },
+                      "minItems": 2,
+                      "maxItems": 2
                     }
                   }
                 }

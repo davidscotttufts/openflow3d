@@ -723,7 +723,10 @@ export class StorageAisle implements FlowNode {
     const outRoom = (this.outBuf[level] as Load[]).length + (this.outBufReserved[level] as number) < this.bufferCapacity;
     const canRetrieve = sh.retrieveQueue.length > 0 && outRoom;
     const canStore = !!inbound;
-    if (!canRetrieve && !canStore) return;
+    if (!canRetrieve && !canStore) {
+      this.compact(sh, level);
+      return;
+    }
     const doRetrieve = canRetrieve && (!canStore || sh.preferRetrieve);
     sh.preferRetrieve = !doRetrieve;
     sh.active = true;
@@ -795,6 +798,30 @@ export class StorageAisle implements FlowNode {
       }
     }
     this.retrieveFrom(sh, level, load, slot);
+  }
+
+  /**
+   * Double-deep only: when an idle shuttle's level has no free position it can
+   * store into (every free slot is a deep one behind a load), push one front
+   * load back into the free deep slot behind it, so the front is free again.
+   * Retrievals leave such gaps; without this a full-looking level never takes
+   * another load even though it has room.
+   */
+  private compact(sh: Shuttle, level: number): void {
+    if (this.depth !== 2 || this.chooseFreeSlot(level) !== null) return;
+    for (let bay = 0; bay < this.bays; bay++) {
+      for (const side of [-1, 1] as const) {
+        const front = this.slotIndex({ level, side, bay, deep: 0 });
+        const back = this.slotIndex({ level, side, bay, deep: 1 });
+        const load = this.slots[front];
+        if (!load || this.reserved[front] || this.slots[back] || this.reserved[back] || this.requested.has(load)) continue;
+        sh.active = true;
+        sh.busy.set(this.sim.time, true);
+        this.sim.metrics.inc(`${this.id}.compactions`);
+        this.relocate(sh, level, front, back, () => this.shuttleDone(sh));
+        return;
+      }
+    }
   }
 
   /** Move the load in `from` to the free slot `to` on the same level, then continue. */
