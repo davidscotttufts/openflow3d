@@ -3,20 +3,20 @@
 // The figures in docs/learning.md come from bench/dispatch.ts. They changed once
 // without anyone noticing (#32's lockup rescue untangled the built-in rule's
 // reserve-traffic deadlocks, so the rule got better and the trained policy's
-// margin shrank). The tests below pin those figures, so any engine change that
+// margin shrank; then the rescue was made to switch method when PIBT can't
+// untangle a lockup, so no held-out seed stays stuck). The tests below pin those figures, so any engine change that
 // moves them fails here and the docs are updated with it. The whole bench
 // row (training included) is pinned in test/bench-pins.test.ts, which runs it
 // in a child process.
 import { describe, expect, it } from 'vitest';
 import { evaluateBatch } from '../src/ai/index.js';
-import { pairedComparison, runScenario } from '../src/scenario/index.js';
+import { runScenario } from '../src/scenario/index.js';
 import { HELD_OUT, corridorScenario, linear, variant } from '../bench/dispatch.js';
 
 // Weights trained by bench/dispatch.ts before #32 (CMA-ES on seeds 1-5, reserve traffic).
 const TRAINED = [-4.454, -3.191, 5, 2.513];
 const seeds = [101, 102, 103];
 const perSeed = (s: unknown) => evaluateBatch(s, [], [[]], { seeds, duration: 7200, objective: 'Delivered / h' })[0]!.perSeed;
-const r1 = (x: number) => Math.round(x * 10) / 10;
 
 describe('trained dispatch on a corridor where dispatch binds', () => {
   it('beats the built-in rule on every held-out seed', () => {
@@ -32,19 +32,16 @@ describe('trained dispatch on a corridor where dispatch binds', () => {
 });
 
 describe('the published dispatch figures (docs/learning.md)', () => {
-  it('the built-in rule on reserve traffic: lockups are untangled on most seeds, three stay stuck', () => {
+  it('the built-in rule on reserve traffic, 30 held-out seeds: every lockup is untangled (64-74 loads/h on each seed)', () => {
     const s = variant(corridorScenario(), 'reserve');
     const rows = HELD_OUT.map((seed) => {
       const { sim } = runScenario(s, { seed });
-      return [Math.round(sim.metrics.count('out.consumed') / 4), sim.metrics.count('amr.deadlocks')];
+      return [seed, Math.round(sim.metrics.count('out.consumed') / 4), sim.metrics.count('amr.deadlocks')];
     });
-    expect(rows).toEqual([[3, 229], [68, 1], [71, 0], [69, 1], [32, 122], [73, 1], [74, 0], [71, 1], [32, 134], [67, 0]]);
-  }, 300_000);
-
-  it('the earlier trained weights against the rule over seeds 101-110: +18.9 [1.0, 36.8] loads/h, significant', () => {
-    const s = corridorScenario();
-    const d = pairedComparison(variant(s, 'reserve'), variant(s, 'reserve', linear(TRAINED)), { seeds: HELD_OUT }).find((x) => x.kpi === 'Delivered / h')!;
-    expect([d.base.mean, d.variant.mean, d.diff.mean, d.diff.low, d.diff.high].map(r1)).toEqual([55.8, 74.7, 18.9, 1, 36.8]);
-    expect(d.significant).toBe(true);
+    expect(rows).toEqual([
+      [101, 67, 3], [102, 68, 1], [103, 71, 0], [104, 69, 1], [105, 64, 4], [106, 73, 1], [107, 74, 0], [108, 71, 1], [109, 68, 3], [110, 67, 0],
+      [111, 70, 3], [112, 70, 1], [113, 68, 5], [114, 70, 0], [115, 70, 0], [116, 71, 1], [117, 70, 0], [118, 64, 4], [119, 67, 1], [120, 70, 0],
+      [121, 72, 1], [122, 70, 0], [123, 69, 0], [124, 70, 3], [125, 72, 0], [126, 68, 0], [127, 66, 1], [128, 70, 0], [129, 71, 0], [130, 69, 2],
+    ]);
   }, 300_000);
 });

@@ -254,7 +254,7 @@
       "id: string",
       "kind: string",
       "pts: P3[]",
-      "role?: \"start\" | \"end\"",
+      "role?: \"end\" | \"start\"",
       "width: number"
     ],
     "Crew": [
@@ -1373,6 +1373,7 @@
     ],
     "SimEvents": [
       "availability: { target: string; down: boolean; }",
+      "end: { time: number; }",
       "processed: { station: string; load: Load; }",
       "warning: { message: string; }"
     ],
@@ -3384,13 +3385,16 @@
       "<P extends object>(policy: P, log: DecisionLog) => P"
     ],
     "ReplayCursor": [
-      "new (log: DecisionLog) => ReplayCursor",
+      "new (log: DecisionLog, opts?: ReplayCursorOptions) => ReplayCursor",
       "done: boolean",
       "finish: () => void",
       "log: DecisionLog",
       "next: (ctx: DecisionContext, obs: string) => unknown",
       "position: number",
       "remaining: number"
+    ],
+    "ReplayCursorOptions": [
+      "warnAtEnd?: boolean"
     ],
     "replayPolicy": [
       "<P extends object>(log: DecisionLog, shape: P | string[], cursor?: ReplayCursor) => P"

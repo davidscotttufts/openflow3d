@@ -48,7 +48,7 @@ export interface SimulationOptions {
 
 /** The keys of SimulationOptions (for warnings about misspelt ones). */
 export const SIM_OPTIONS: readonly string[] = ['seed', 'recordHistory', 'keepSamples', 'dt', 'loadHistory', 'streams', 'routeThroughStations'];
-const SIM_EVENTS: readonly (keyof SimEvents)[] = ['availability', 'processed', 'warning'];
+const SIM_EVENTS: readonly (keyof SimEvents)[] = ['availability', 'processed', 'warning', 'end'];
 
 /** Events the simulation announces to listeners. */
 export interface SimEvents {
@@ -63,6 +63,8 @@ export interface SimEvents {
    * With no listener, warnings also go to `console.warn`.
    */
   warning: { message: string };
+  /** A `run()` call has finished (`time` is the simulation time it reached). Not sent by `advanceTo`, which views and timelines call in small pieces. */
+  end: { time: number };
 }
 
 /** One row of the global history log. */
@@ -434,7 +436,9 @@ export class Simulation {
   /** Run for `duration` seconds of simulation time. Throws unless it is a finite number, 0 or more. */
   run(duration: number): number {
     if (!(typeof duration === 'number' && Number.isFinite(duration) && duration >= 0)) throw new RangeError(`run: duration must be a finite number of seconds, 0 or more, got ${duration}`);
-    return this.advanceTo(this.time + duration);
+    const n = this.advanceTo(this.time + duration);
+    this.emit('end', { time: this.time });
+    return n;
   }
 
   // ---------------------------------------------------------------- routing

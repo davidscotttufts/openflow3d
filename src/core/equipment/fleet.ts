@@ -50,7 +50,11 @@ export interface FleetOptions {
    * Each one counts in `<id>.deadlocks` and raises a `sim.warn`ing. With
    * "reserve", the fleet then plans with PIBT for `deadlockAfter` seconds to
    * untangle it (twice as long after each further lockup), then goes back to
-   * reserving. A layout that locks up often wants `traffic: "pibt"` (or fewer
+   * reserving. If it locks up again while untangling, the next rescue
+   * switches method: reserving, with vehicles that give way stepping into a
+   * refuge that no other vehicle stands on or is heading for (on a corridor
+   * with dead-end spurs PIBT can shuffle vehicles back and forth for good),
+   * and so on, alternating. A layout that locks up often wants `traffic: "pibt"` (or fewer
    * vehicles, or more lanes).
    */
   traffic?: 'reserve' | 'pibt';
@@ -215,6 +219,9 @@ export class Fleet implements FlowNode, BusySource, FailableParts {
   private lastProgress: number;
   /** With "reserve" traffic: plan with PIBT until this time, to untangle a lockup. */
   private rescueUntil = -Infinity;
+  /** Whether the current rescue (until `rescueUntil`) answers a lockup (rather than `untangleAfter`), and how it untangles. */
+  private rescueIsLockup = false;
+  private rescueBy: 'pibt' | 'refuges' = 'pibt';
   /** Lockups seen so far. */
   private lockups = 0;
   /** Seconds one blocked vehicle waits before the fleet untangles with PIBT (`FleetOptions.untangleAfter`), if set. */
@@ -709,9 +716,21 @@ export class Fleet implements FlowNode, BusySource, FailableParts {
   /**
    * A way out of `other`'s path for `v`: the shortest route over free
    * waypoints to the nearest waypoint that `other` doesn't need. Null if none.
+   * While untangling a lockup with clear refuges (see `FleetOptions.traffic`),
+   * the refuge must also be clear of every other vehicle's place and route if
+   * there is such a one: on a corridor, a spur a third vehicle is heading for
+   * is no refuge, and stepping into it rebuilds the lockup.
    */
   private refuge(v: VehicleInternal, other: VehicleInternal): number[] | null {
-    const avoid = new Set([other.node, ...(other.moving ? [other.segTo] : []), ...other.route]);
+    const near = this.refugeAvoiding(v, other, new Set([other.node, ...(other.moving ? [other.segTo] : []), ...other.route]));
+    if (!(this.lockupRescue() && this.rescueBy === 'refuges')) return near;
+    const all = new Set<number>();
+    for (const o of this.vehicleList) if (o !== v) for (const w of [o.node, ...(o.moving ? [o.segTo] : []), ...o.route]) all.add(w);
+    return this.refugeAvoiding(v, other, all) ?? near;
+  }
+
+  /** The shortest route over free waypoints from `v` to the nearest waypoint not in `avoid`, never through `other`'s waypoint. */
+  private refugeAvoiding(v: VehicleInternal, other: VehicleInternal, avoid: Set<number>): number[] | null {
     const prev = new Map<number, number>([[v.node, -1]]);
     const queue = [v.node];
     for (let i = 0; i < queue.length; i++) {
@@ -811,7 +830,7 @@ export class Fleet implements FlowNode, BusySource, FailableParts {
     const sim = this.sim;
     if (this.down) return;
     this.assign();
-    const hold = this.traffic === 'pibt' || sim.time < this.rescueUntil ? this.planPibt() : null;
+    const hold = this.traffic === 'pibt' || (sim.time < this.rescueUntil && !(this.lockupRescue() && this.rescueBy === 'refuges')) ? this.planPibt() : null;
     const adv = this.speed * sim.dt;
     for (const v of this.vehicleList) {
       if (v.down) continue;
@@ -983,6 +1002,7 @@ export class Fleet implements FlowNode, BusySource, FailableParts {
         if (v.down || v.moving || !v.route.length || v.waitRepair >= 0 || v.blockedSince === null || sim.time - v.blockedSince < this.untangleAfter) continue;
         sim.metrics.inc(`${this.id}.untangles`);
         this.rescueUntil = sim.time + 4 * this.patience;
+        this.rescueIsLockup = false;
         for (const o of this.vehicleList) o.blockedSince = null;
         break;
       }
@@ -1009,16 +1029,28 @@ export class Fleet implements FlowNode, BusySource, FailableParts {
     this.lastProgress = sim.time;
     this.lockups++;
     sim.metrics.inc(`${this.id}.deadlocks`);
+    if (this.traffic === 'reserve') {
+      // A lockup during a lockup rescue means that way of untangling isn't working here: try the other.
+      // PIBT untangles crowds on grids; on a corridor with dead-end spurs it can shuffle three vehicles
+      // back and forth for good, and reservation with clear refuges (see refuge) gets them past each other.
+      this.rescueBy = this.lockupRescue() ? (this.rescueBy === 'pibt' ? 'refuges' : 'pibt') : 'pibt';
+      this.rescueIsLockup = true;
+      // Each lockup untangles for twice as long as the one before.
+      this.rescueUntil = sim.time + this.deadlockAfter * 2 ** Math.min(20, this.lockups - 1);
+    }
     sim.warn(
       `"${this.id}": vehicles locked up (on their way to a pickup or drop-off, none got closer for ${this.deadlockAfter} s)` +
-        (this.traffic === 'reserve' ? '; untangling with PIBT for a while. If it happens often, try traffic: "pibt", fewer vehicles or more lanes' : ''),
+        (this.traffic === 'reserve' ? `; untangling ${this.rescueBy === 'pibt' ? 'with PIBT' : 'with reservation and clear refuges'} for a while. If it happens often, try traffic: "pibt", fewer vehicles or more lanes` : ''),
     );
     if (this.noPassingPlace())
       sim.warn(
         `"${this.id}": the lanes form a corridor with no passing place (no waypoint has more than two neighbours and there is no loop), so vehicles heading toward each other can never get past each other. Add a lay-by (a waypoint to one side) or a loop`,
       );
-    // Each lockup untangles for twice as long as the one before: a layout that keeps locking up ends up mostly on PIBT.
-    if (this.traffic === 'reserve') this.rescueUntil = sim.time + this.deadlockAfter * 2 ** Math.min(20, this.lockups - 1);
+  }
+
+  /** True while untangling a lockup (with "reserve" traffic). Refuges then also keep clear of every other vehicle's place and route. */
+  private lockupRescue(): boolean {
+    return this.rescueIsLockup && this.sim.time < this.rescueUntil;
   }
 
   /** True if the lanes (either way) form only simple corridors: no waypoint with more than two neighbours, and no loop. */

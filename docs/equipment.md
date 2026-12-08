@@ -32,7 +32,7 @@ They check the rest of their options the same way:
 - **Ids are unique.** Every node, source and piece of equipment in one simulation needs its own id; a second one throws `Duplicate node id`.
 - **Option names are spelt right.** `Simulation`, `Timeline` (and its `checkpoints`), `Track`, `Monitor`, `ShiftingBottleneck`, `OrderStream` and `PickRelease` raise a warning for an option key they don't know, with the likely one (`Timeline: unknown option "sed" is ignored (did you mean "seed"?)`). A warning, not an error, so options from a newer version still build.
 
-Things that are probably mistakes but needn't stop a run raise a **warning** instead: `sim.warn(message)` keeps each distinct message once in `sim.warnings` and announces it to `sim.on('warning', ...)` listeners (or `console.warn` when there are none). Warnings so far: a load whose `dest` names no node; a load whose `dest` is a node no exit of its track leads to, or whose every way there is down (it takes the first exit that is up, once per track and destination); an inbound dock with no output; a failure scheduled in the past; a storage `fill` asking for more than fits; a load too big for a storage aisle's slots; a vertical lift with no outlet; for fleets: a lockup (and a corridor with no passing place), every waypoint taken by a vehicle, a pickup no vehicle can reach or deliver from, and a vehicle waiting for a failed one on its only way; a misspelt option key; and a `KpiRecorder` KPI that returned NaN. A listener that throws doesn't stop the run or the other listeners: its first error goes to `console.error`. `sim.on` throws for an event name it doesn't know (`"warnings"`) or a listener that isn't a function.
+Things that are probably mistakes but needn't stop a run raise a **warning** instead: `sim.warn(message)` keeps each distinct message once in `sim.warnings` and announces it to `sim.on('warning', ...)` listeners (or `console.warn` when there are none). Warnings so far: a load whose `dest` names no node; a load whose `dest` is a node no exit of its track leads to, or whose every way there is down (it takes the first exit that is up, once per track and destination); an inbound dock with no output; a failure scheduled in the past; a storage `fill` asking for more than fits; a load too big for a storage aisle's slots; a vertical lift with no outlet; for fleets: a lockup (and a corridor with no passing place), every waypoint taken by a vehicle, a pickup no vehicle can reach or deliver from, and a vehicle waiting for a failed one on its only way; a misspelt option key; a `KpiRecorder` KPI that returned NaN; and a decision replay that ended with recorded decisions unused (see [agents](agents.md)). A listener that throws doesn't stop the run or the other listeners: its first error goes to `console.error`. Other events: `availability` (see failures), `processed` (a station finished a load) and `end` (a `sim.run()` call returned). `sim.on` throws for an event name it doesn't know (`"warnings"`) or a listener that isn't a function.
 
 Some equipment exposes **sub-nodes** that conveyors lead into:
 - sorter inducts;
@@ -147,7 +147,13 @@ Utilisation is the share of carriers that are loaded.
     loaded or unloaded) for `deadlockAfter` seconds (default 60, or 6 ×
     `patience`), counts it in `<id>.deadlocks`, raises a warning, and plans
     with PIBT for that long to untangle it (twice as long after each further
-    lockup) before reserving again. Waiting for a failed vehicle is not a
+    lockup) before reserving again. If it locks up again while untangling,
+    the next rescue switches method: reserving, with a vehicle that gives
+    way stepping into a refuge that no other vehicle stands on or is heading
+    for, and then back to PIBT, alternating. On a single corridor with
+    dead-end spurs (a drop-off and homes off the aisle), PIBT can shuffle
+    three vehicles back and forth for good, and the switch gets them past
+    each other. Waiting for a failed vehicle is not a
     lockup. A layout that keeps locking up wants `"traffic": "pibt"`, fewer
     vehicles or more lanes: on an 8 × 6 grid with 20 vehicles the default now
     keeps delivering (it used to stop for good), but PIBT delivers several
