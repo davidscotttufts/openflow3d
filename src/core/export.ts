@@ -19,7 +19,10 @@ export interface KpiRow {
   [kpi: string]: number;
 }
 
-/** Samples KPIs every `every` simulated seconds into rows, for charts and export. */
+/**
+ * Samples KPIs every `every` simulated seconds into rows, for charts and
+ * export. KPI names must be unique and not "t" (the time column).
+ */
 export class KpiRecorder implements Stepper {
   readonly rows: KpiRow[] = [];
   private next: number;
@@ -30,6 +33,14 @@ export class KpiRecorder implements Stepper {
     readonly every = 60,
   ) {
     if (!(Number.isFinite(every) && every > 0)) throw new RangeError(`KpiRecorder: every must be a positive number of seconds, got ${every}`);
+    const seen = new Set<string>();
+    for (const k of kpis) {
+      if (!k || typeof k.name !== 'string' || !k.name) throw new TypeError(`KpiRecorder: each KPI needs a name, got ${JSON.stringify(k?.name)}`);
+      if (k.name === 't') throw new Error('KpiRecorder: a KPI can\'t be named "t": that is the time column');
+      if (seen.has(k.name)) throw new Error(`KpiRecorder: two KPIs are named "${k.name}"`);
+      if (typeof k.value !== 'function') throw new TypeError(`KpiRecorder: KPI "${k.name}" needs a value function`);
+      seen.add(k.name);
+    }
     this.next = sim.time + every;
     sim.add(this);
   }

@@ -143,10 +143,18 @@ export class CollisionWorld {
     const i1 = Math.floor(bounds[3]! / c);
     const j0 = Math.floor(bounds[2]! / c);
     const j1 = Math.floor(bounds[5]! / c);
+    const n = (i1 - i0 + 1) * (j1 - j0 + 1);
+    if (n > MAX_CELLS)
+      throw new RangeError(
+        `CollisionWorld: a body ${(bounds[3]! - bounds[0]!).toFixed(0)} × ${(bounds[5]! - bounds[2]!).toFixed(0)} m covers ${n} grid cells of ${c} m (most ${MAX_CELLS}); use a bigger cell (CollisionWorldOptions.cell) or split it`,
+      );
     for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) out.push(`${i},${j}`);
     return out;
   }
 }
+
+/** Most broadphase cells one body or query may cover (a 2 km square at the default 2 m cell). */
+const MAX_CELLS = 1_000_000;
 
 function boundsMeet(a: number[], b: number[]): boolean {
   return a[0]! < b[3]! && b[0]! < a[3]! && a[1]! < b[4]! && b[1]! < a[4]! && a[2]! < b[5]! && b[2]! < a[5]!;
@@ -154,9 +162,13 @@ function boundsMeet(a: number[], b: number[]): boolean {
 
 /** Throw if a placement or a shape's size isn't finite (a NaN would match no cell, or every test). */
 function checkPlaced(what: string, shape: Shape, at: Placement): void {
+  if (!at || typeof at !== 'object') throw new TypeError(`${what}: placement must be { x, y, z, yaw?, pitch? }, got ${String(at)}`);
+  if (!shape || (shape.kind !== 'box' && shape.kind !== 'cylinder')) throw new TypeError(`${what}: shape must be a box() or cylinder()`);
   for (const k of ['x', 'y', 'z', 'yaw', 'pitch'] as const) {
     const v = at[k];
-    if (v !== undefined && !Number.isFinite(v)) throw new RangeError(`${what}: placement ${k} must be a finite number, got ${v}`);
+    // x, y and z are required: a body without them would never be found.
+    if (v === undefined && (k === 'yaw' || k === 'pitch')) continue;
+    if (!(typeof v === 'number' && Number.isFinite(v))) throw new RangeError(`${what}: placement ${k} must be a finite number, got ${v}`);
   }
   const dims = shape.kind === 'box' ? ([['length', shape.length], ['width', shape.width], ['height', shape.height]] as const) : ([['radius', shape.radius], ['height', shape.height]] as const);
   for (const [k, v] of dims) if (!(Number.isFinite(v) && v >= 0)) throw new RangeError(`${what}: ${shape.kind} ${k} must be a finite number ≥ 0, got ${v}`);

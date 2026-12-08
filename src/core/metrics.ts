@@ -112,7 +112,9 @@ export class Metrics {
   /** Keep every value of statistics created from now on, for percentiles (`Stat.quantile`). Default false. */
   keepSamples = false;
 
+  /** Add `n` (default 1) to counter `name`. Throws if `n` isn't a finite number (a NaN would spoil the count). */
   inc(name: string, n = 1): void {
+    if (typeof n !== 'number' || !Number.isFinite(n)) throw new RangeError(`metrics.inc("${name}"): n must be a finite number, got ${n}`);
     this.counters.set(name, (this.counters.get(name) ?? 0) + n);
   }
 
@@ -122,6 +124,8 @@ export class Metrics {
 
   /** Record that an event in series `name` happened at `t` (and bump its counter). */
   mark(name: string, t: number, n = 1): void {
+    if (!(typeof n === 'number' && Number.isFinite(n) && n >= 0)) throw new RangeError(`metrics.mark("${name}"): n must be a finite number, 0 or more, got ${n}`);
+    if (!Number.isFinite(t)) throw new RangeError(`metrics.mark("${name}"): time must be a finite number, got ${t}`);
     this.inc(name, n);
     let s = this.series.get(name);
     if (!s) {
@@ -140,16 +144,21 @@ export class Metrics {
 
   /**
    * Events per hour in series `name` over the last `window` seconds ending at
-   * `now`. `window` can't be longer than `maxWindow` (older events are
-   * discarded); raise `maxWindow` before marking to measure longer windows.
+   * `now` (events marked after `now` don't count). `window` can't be longer
+   * than `maxWindow` (older events are discarded); raise `maxWindow` before
+   * marking to measure longer windows.
    */
   ratePerHour(name: string, now: number, window = 600): number {
+    if (!Number.isFinite(now)) throw new RangeError(`ratePerHour("${name}"): now must be a finite time, got ${now}`);
+    if (Number.isNaN(window)) throw new RangeError(`ratePerHour("${name}"): window must be a number of seconds, got ${window}`);
     if (window > this.maxWindow) throw new RangeError(`ratePerHour: window ${window} s is longer than maxWindow ${this.maxWindow} s (older events are discarded); raise metrics.maxWindow first`);
     const s = this.series.get(name);
     if (!s || window <= 0) return 0;
     const from = now - window;
     let n = 0;
-    for (let i = s.length - 1; i >= 0 && (s[i] as number) > from; i--) n++;
+    let i = s.length - 1;
+    while (i >= 0 && (s[i] as number) > now) i--; // marked later than `now`
+    for (; i >= 0 && (s[i] as number) > from; i--) n++;
     const span = Math.min(window, now);
     return span > 0 ? (n * 3600) / span : 0;
   }

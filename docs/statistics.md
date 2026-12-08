@@ -4,7 +4,7 @@ Tools for drawing conclusions from runs, not just watching them: percentiles, co
 
 ## Random streams
 
-Everything random in a simulation goes through `sim.rng`, so the same seed gives the same run. A decision maker that needs randomness of its own (a dispatch policy, an agent, a what-if) should draw from a **named stream** instead:
+Everything random in a simulation goes through `sim.rng`, so the same seed gives the same run. The seed is a whole number (negative or large ones are fine; the generator uses it modulo 2^32). Anything else, such as NaN, 1.5 or `"abc"`, throws, because it would quietly give the same run as another seed. A decision maker that needs randomness of its own (a dispatch policy, an agent, a what-if) should draw from a **named stream** instead:
 
 ```ts
 const r = sim.stream('policy:dispatch');
@@ -70,7 +70,7 @@ console.log(r.kpis.map((k, i) => `${k}: ${r.summary[i]!.mean.toFixed(2)} ± ${r.
 
 The run is the same; only what is measured changes. The scenario's KPIs then cover the time after the warm-up, as if every counter, statistic and busy time were reset at that moment: a `count` counts only after it, a `rate` is per hour of the measured time, a `mean` averages only the values recorded after it, and a `utilisation` is the busy share after it. `duration` includes the warm-up. KPI functions you pass yourself (`kpis`) are read at the end as they are. `compareScenarios`, `pairedComparison`, `ScenarioPool.run` and `openflow3d compare --warmup` take the same option; the default, 0, measures the whole run.
 
-How long? Plot a KPI over time from a few seeds (`KpiRecorder`) and pick a time after which it no longer trends; a few times the longest cycle in the model (an order's time in the system, a truck interval) is a sensible start. The scenario's own `warmup` field is something else: it is where a 3D view starts playing, and does not change any figure.
+How long? Plot a KPI over time from a few seeds (`KpiRecorder`; KPI names must be unique and can't be `t`, the time column) and pick a time after which it no longer trends; a few times the longest cycle in the model (an order's time in the system, a truck interval) is a sensible start. The scenario's own `warmup` field is something else: it is where a 3D view starts playing, and does not change any figure.
 
 ## Shifting bottlenecks
 
@@ -82,4 +82,6 @@ sim.run(8 * 3600);
 bn.shares(); // [{ id: 'aisle/lift/0', sole: 0.61, shifting: 0.07, total: 0.68 }, …]
 ```
 
-Call `bn.reset()` after a warm-up to measure from there.
+It measures from when it is created (its first interval counts), and `bn.reset()` after a warm-up measures from there. `active` must be a share above 0 and at most 1.
+
+A `Monitor` (the moving averages behind heat maps, which `FlowView` creates) likewise measures from its creation: one added to a simulation that has already run counts only busy time from then on, and its first sample covers a whole `every` seconds.

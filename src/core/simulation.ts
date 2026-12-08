@@ -7,7 +7,12 @@ import { Rng } from './rng.js';
 import { Track, type TrackOptions } from './track.js';
 
 export interface SimulationOptions {
-  /** Seed for the random number generator. Default 1. */
+  /**
+   * Seed for the random number generator. Default 1. A whole number (negative
+   * and large ones are fine: the generator uses it modulo 2^32, so seeds that
+   * differ by a multiple of 2^32 give the same run). Anything else throws, so
+   * NaN, 1.5 or "abc" can't silently give the same stream as another seed.
+   */
   seed?: number;
   /** Keep every load's history in `sim.historyLog`, even after loads leave. Default false. */
   recordHistory?: boolean;
@@ -36,6 +41,13 @@ export interface SimEvents {
   availability: { target: string; down: boolean };
   /** A station finished processing a load (before it is released). */
   processed: { station: string; load: Load };
+  /**
+   * Something looks like a modelling mistake but the run can go on (an
+   * unknown destination id, a fleet that has stopped moving, ...). Each
+   * distinct message is announced once; all are kept in `sim.warnings`.
+   * With no listener, warnings also go to `console.warn`.
+   */
+  warning: { message: string };
 }
 
 /** One row of the global history log. */
@@ -88,6 +100,7 @@ export class Simulation {
     this.dt = opts.dt ?? 0.02;
     if (!(this.dt > 0) || !Number.isFinite(this.dt)) throw new Error(`dt must be a positive finite number, got ${opts.dt}`);
     this.seed = opts.seed ?? 1;
+    if (!Number.isSafeInteger(this.seed)) throw new Error(`seed must be a whole number, got ${typeof opts.seed === 'string' ? JSON.stringify(opts.seed) : opts.seed}`);
     this.rng = new Rng(this.seed);
     this.recordHistory = opts.recordHistory ?? false;
     this.loadHistory = opts.loadHistory ?? Infinity;
@@ -124,6 +137,24 @@ export class Simulation {
     return this.streamMode === 'separate' ? this.stream(name) : this.rng;
   }
 
+  /** Warnings so far, each distinct message once, in the order they were raised (see `SimEvents.warning`). */
+  readonly warnings: string[] = [];
+  private readonly warned = new Set<string>();
+
+  /**
+   * Raise a warning: a likely modelling mistake that doesn't stop the run.
+   * Each distinct message is kept once in `warnings` and announced to
+   * `on('warning')` listeners (or `console.warn` when there are none).
+   */
+  warn(message: string): void {
+    if (this.warned.has(message)) return;
+    this.warned.add(message);
+    this.warnings.push(message);
+    this.metrics.inc('warnings');
+    if (this.listeners.get('warning')?.length) this.emit('warning', { message });
+    else console.warn(`openflow3d: ${message}`);
+  }
+
   /** Listen for a simulation event. Returns a function that stops listening. */
   on<K extends keyof SimEvents>(event: K, fn: (e: SimEvents[K]) => void): () => void {
     let list = this.listeners.get(event);
@@ -156,6 +187,7 @@ export class Simulation {
    * call it yourself only for custom components.
    */
   add<T extends object>(item: T): T {
+    if (item === null || typeof item !== 'object') throw new Error(`sim.add: expected equipment (an object), got ${String(item)}`);
     if (item instanceof Track) {
       this.registerNode(item);
       this.trackList.push(item);
@@ -164,16 +196,35 @@ export class Simulation {
     if (isFlowNode(item)) this.registerNode(item);
     else if (typeof (item as Partial<Failable>).setDown === 'function' && typeof (item as Partial<Failable>).id === 'string') {
       const f = item as unknown as Failable;
-      if (this.nodeMap.has(f.id) || this.failableMap.has(f.id)) throw new Error(`Duplicate node id "${f.id}"`);
+      this.claimId(f.id);
       this.failableMap.set(f.id, f);
+    } else {
+      // Anything else with an id (a source, a proximity monitor): its id names its metrics, so it must be unique too.
+      const id = (item as { id?: unknown }).id;
+      if (typeof id === 'string') {
+        this.claimId(id);
+        this.otherIds.add(id);
+      }
     }
     if (isStepper(item)) this.steppers.push(item);
     if (typeof (item as Partial<BusySource>).busyTimes === 'function') this.busyList.push(item as BusySource);
     return item;
   }
 
+  private readonly otherIds = new Set<string>();
+
+  /** Throws if `id` is already used by a node, failable equipment, or a source. */
+  private claimId(id: string): void {
+    if (this.nodeMap.has(id) || this.failableMap.has(id) || this.otherIds.has(id)) throw new Error(`Duplicate node id "${id}": every node, source and piece of equipment in a simulation needs its own id`);
+  }
+
+  /** True if something in the simulation (a node, failable equipment or a source) has this id. */
+  hasId(id: string): boolean {
+    return this.nodeMap.has(id) || this.failableMap.has(id) || this.otherIds.has(id);
+  }
+
   private registerNode(node: FlowNode): void {
-    if (this.nodeMap.has(node.id) || this.failableMap.has(node.id)) throw new Error(`Duplicate node id "${node.id}"`);
+    this.claimId(node.id);
     this.nodeMap.set(node.id, node);
     this.invalidateRoutes();
   }
@@ -286,6 +337,7 @@ export class Simulation {
    */
   schedule(delay: number, fn: () => void): ScheduledEvent {
     if (!Number.isFinite(delay)) throw new Error(`schedule: delay must be a finite number, got ${delay}`);
+    if (typeof fn !== 'function') throw new TypeError(`schedule: fn must be a function, got ${typeof fn}`);
     return this.events.push(this.time + Math.max(0, delay), fn);
   }
 
@@ -296,6 +348,7 @@ export class Simulation {
    */
   at(t: number, fn: () => void): ScheduledEvent {
     if (!Number.isFinite(t)) throw new Error(`at: time must be a finite number, got ${t}`);
+    if (typeof fn !== 'function') throw new TypeError(`at: fn must be a function, got ${typeof fn}`);
     return this.events.push(Math.max(this.time, t), fn);
   }
 
@@ -325,8 +378,13 @@ export class Simulation {
   /**
    * Step until simulation time reaches `t`. Returns the number of steps taken.
    * `maxSteps` caps the work done in one call (useful to keep a frame responsive).
+   * A time already past does nothing. Throws if `t` is NaN, or Infinity
+   * without a finite `maxSteps` (it would never return).
    */
   advanceTo(t: number, maxSteps = Infinity): number {
+    if (typeof t !== 'number' || Number.isNaN(t)) throw new RangeError(`advanceTo: time must be a number of seconds, got ${t}`);
+    if (typeof maxSteps !== 'number' || Number.isNaN(maxSteps) || maxSteps < 0) throw new RangeError(`advanceTo: maxSteps must be a number, 0 or more, got ${maxSteps}`);
+    if (t === Infinity && maxSteps === Infinity) throw new RangeError('advanceTo: time Infinity needs a finite maxSteps, or it would never return');
     let n = 0;
     while (this.time + this.dt / 2 < t && n < maxSteps) {
       this.step();
@@ -335,8 +393,9 @@ export class Simulation {
     return n;
   }
 
-  /** Run for `duration` seconds of simulation time. */
+  /** Run for `duration` seconds of simulation time. Throws unless it is a finite number, 0 or more. */
   run(duration: number): number {
+    if (!(typeof duration === 'number' && Number.isFinite(duration) && duration >= 0)) throw new RangeError(`run: duration must be a finite number of seconds, 0 or more, got ${duration}`);
     return this.advanceTo(this.time + duration);
   }
 
@@ -353,6 +412,7 @@ export class Simulation {
     if (cached) return cached;
     const dist = new Map<FlowNode, number>();
     const dest = this.nodeMap.get(destId);
+    if (!dest && !this.hasId(destId)) this.warn(`a load's destination "${destId}" is not the id of any node, so it can't be routed there (a typo?)`);
     if (dest) {
       // Reverse adjacency: which tracks lead into each node.
       const into = new Map<FlowNode, FlowNode[]>();
@@ -417,7 +477,11 @@ export class Simulation {
   route(track: Track, load: Load): FlowNode | null {
     const exits = track.exits;
     if (exits.length === 0) return null;
-    if (track.router) return track.router(load, track, this);
+    if (track.router) {
+      const r = track.router(load, track, this);
+      if (r !== null && !exits.includes(r)) throw new Error(`Track "${track.id}": its router returned ${r === undefined ? 'undefined' : `"${(r as FlowNode).id}"`} for load ${load.id}; it must return one of the track's exits, or null to wait`);
+      return r;
+    }
     if (exits.length === 1) return exits[0] as FlowNode;
     if (!load.dest) {
       // No destination: the first exit that is up.

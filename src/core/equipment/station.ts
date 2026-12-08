@@ -2,7 +2,7 @@ import type { FlowNode, Load, LoadSize } from '../load.js';
 import { type Frame, type Pose, type Vec3, toWorld } from '../math.js';
 import { BusyTracker } from '../metrics.js';
 import type { Simulation } from '../simulation.js';
-import { assertCapacity, assertNonNegative, assertPoint, assertPositive } from './check.js';
+import { assertFinite, assertInteger, assertNode, assertNonNegative, assertOneOf, assertPoint, assertPositive, checkTime } from './check.js';
 import type { Crew } from './crew.js';
 
 export interface StationOptions {
@@ -11,9 +11,13 @@ export interface StationOptions {
   position: Vec3;
   /** Heading in radians (from +x toward +z). Default 0. */
   yaw?: number;
-  /** Loads processed at the same time. Default 1. */
+  /** Loads processed at the same time: a whole number, 1 or more. Default 1. */
   capacity?: number;
-  /** Processing time in seconds: a constant or a function of the load. */
+  /**
+   * Processing time in seconds: a constant or a function of the load
+   * (required). A function must return a finite number ≥ 0; anything else
+   * throws, naming the station and the load.
+   */
   processTime: number | ((load: Load, sim: Simulation) => number);
   /** Where finished loads go. Without an output, finished loads are removed. */
   output?: FlowNode;
@@ -56,8 +60,19 @@ export class Station implements FlowNode {
   readonly busy: BusyTracker;
   /** When false the station takes no new loads (for example, staff on a break). */
   open = true;
-  /** True while failed: takes no new loads; loads already here finish. */
-  down = false;
+  private downFlag = false;
+  /**
+   * True while failed: takes no new loads; loads already here finish. Routing avoids it. Setting it directly works like
+   * `failures(sim).set(id, ...)` for routing: cached routes are re-planned.
+   */
+  get down(): boolean {
+    return this.downFlag;
+  }
+  set down(v: boolean) {
+    if (v === this.downFlag) return;
+    this.downFlag = v;
+    this.sim.invalidateRoutes();
+  }
   /** Where finished loads go (can be set after construction). Without one, they are removed. */
   output: FlowNode | undefined;
   /** Spacing between load positions, in metres. */
@@ -78,9 +93,16 @@ export class Station implements FlowNode {
     private readonly opts: StationOptions,
   ) {
     this.id = opts.id;
-    assertPoint(opts.id, 'position', opts.position);
-    assertCapacity(opts.id, 'capacity', opts.capacity);
+    assertPoint(opts.id, 'position', opts.position, true);
+    assertFinite(opts.id, 'yaw', opts.yaw);
+    assertInteger(opts.id, 'capacity', opts.capacity);
     if (typeof opts.processTime === 'number') assertNonNegative(opts.id, 'processTime', opts.processTime);
+    else if (typeof opts.processTime !== 'function') throw new TypeError(`"${opts.id}": processTime is required: a number of seconds or a function of the load (got ${opts.processTime === undefined ? 'nothing' : typeof opts.processTime})`);
+    assertInteger(opts.id, 'columns', opts.columns);
+    assertOneOf(opts.id, 'operator', opts.operator, ['human', 'none'] as const);
+    assertNode(opts.id, 'output', opts.output, false);
+    assertFinite(opts.id, 'crewPriority', opts.crewPriority);
+    if (opts.operatorAt !== undefined && !(Array.isArray(opts.operatorAt) && opts.operatorAt.length === 2 && opts.operatorAt.every((v) => Number.isFinite(v)))) throw new Error(`"${opts.id}": operatorAt must be [x, z] with finite numbers (got ${JSON.stringify(opts.operatorAt)})`);
     assertPositive(opts.id, 'slotPitch', opts.slotPitch);
     if (opts.crew && opts.crewSkill !== undefined && !opts.crew.hasSkill(opts.crewSkill)) throw new Error(`"${opts.id}": crewSkill "${opts.crewSkill}" is a skill nobody in crew "${opts.crew.id}" has`);
     this.frame = { origin: { ...opts.position }, yaw: opts.yaw ?? 0 };
@@ -129,13 +151,13 @@ export class Station implements FlowNode {
         from: this.id,
         priority: this.opts.crewPriority,
         needs: this.opts.crewSkill,
-        work: (s) => (typeof pt === 'number' ? pt : pt(load, s)),
+        work: (s) => (typeof pt === 'number' ? pt : checkTime(this.id, 'processTime', pt(load, s), ` (returned for load ${load.id})`)),
         onArrive: (s) => s.metrics.stat(`${this.id}.operatorWait`).add(s.time - asked),
         onDone: () => this.finish(load),
       });
       return;
     }
-    const dur = typeof pt === 'number' ? pt : pt(load, sim);
+    const dur = typeof pt === 'number' ? pt : checkTime(this.id, 'processTime', pt(load, sim), ` (returned for load ${load.id})`);
     sim.schedule(dur, () => this.finish(load));
   }
 

@@ -5,7 +5,9 @@
 export class Rng {
   private state: number;
 
+  /** `seed`: a whole number (used modulo 2^32). Anything else throws. */
   constructor(seed = 1) {
+    if (!Number.isSafeInteger(seed)) throw new RangeError(`Rng: seed must be a whole number, got ${seed}`);
     this.state = seed >>> 0;
   }
 
@@ -19,11 +21,13 @@ export class Rng {
 
   /** Uniform float in [min, max). */
   range(min: number, max: number): number {
+    if (!(Number.isFinite(min) && Number.isFinite(max))) throw new RangeError(`Rng.range: min and max must be finite numbers, got ${min} and ${max}`);
     return min + (max - min) * this.next();
   }
 
-  /** Uniform integer in [min, max] (inclusive). Throws if max < min. */
+  /** Uniform integer in [min, max] (inclusive). Throws if either isn't a whole number, or max < min. */
   int(min: number, max: number): number {
+    if (!Number.isSafeInteger(min) || !Number.isSafeInteger(max)) throw new RangeError(`Rng.int: min and max must be whole numbers, got ${min} and ${max}`);
     if (!(max >= min)) throw new RangeError(`Rng.int: max (${max}) must be ≥ min (${min})`);
     return min + Math.floor(this.next() * (max - min + 1));
   }
@@ -34,8 +38,9 @@ export class Rng {
     return items[Math.floor(this.next() * items.length)] as T;
   }
 
-  /** Exponentially distributed value with the given mean (for Poisson arrivals). */
+  /** Exponentially distributed value with the given mean, a finite number ≥ 0 (for Poisson arrivals). */
   exp(mean: number): number {
+    if (!(mean >= 0 && mean <= Number.MAX_VALUE)) throw new RangeError(`Rng.exp: mean must be a finite number, 0 or more, got ${mean}`);
     return -mean * Math.log(1 - this.next());
   }
 

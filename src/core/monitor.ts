@@ -1,3 +1,4 @@
+import { busyTotals } from './bottleneck.js';
 import { Station } from './equipment/station.js';
 import { StorageAisle } from './equipment/storage.js';
 import type { Simulation, Stepper } from './simulation.js';
@@ -19,6 +20,10 @@ export interface MonitorOptions {
  * - utilisation of stations, shuttle levels and lifts, as a moving average.
  *
  * Keys are node ids, plus "<aisle>/shuttle/<level>" and "<aisle>/lift/<i>".
+ *
+ * It measures from when it is created: a monitor added to a simulation that
+ * has already run (after a warm-up, or by a view built on a running
+ * simulation) only counts busy time from then on.
  */
 export class Monitor implements Stepper {
   readonly every: number;
@@ -38,8 +43,11 @@ export class Monitor implements Stepper {
     this.window = opts.window ?? 300;
     if (!(Number.isFinite(this.every) && this.every > 0)) throw new RangeError(`Monitor: every must be a positive number of seconds, got ${opts.every}`);
     if (!(Number.isFinite(this.window) && this.window > 0)) throw new RangeError(`Monitor: window must be a positive number of seconds, got ${opts.window}`);
-    this.next = sim.time;
+    // The first sample covers a whole `every` seconds, so one instant doesn't set the average.
+    this.next = sim.time + this.every;
     this.last = sim.time;
+    // Busy time before now isn't ours to count: start every part from its current total.
+    for (const [k, total] of busyTotals(sim)) this.lastBusy.set(k, total);
     sim.add(this);
   }
 

@@ -101,8 +101,9 @@ export class Failures {
     this.log.push({ t, target, down });
   }
 
-  /** Fail (`down = true`) or repair (`false`) a target now. */
+  /** Fail (`down = true`) or repair (`false`) a target now. `down` must be a boolean (the string "false" would fail it). */
   set(target: FailureTarget, down: boolean): void {
+    if (typeof down !== 'boolean') throw new TypeError(`Failures.set("${target}"): down must be true or false, got ${JSON.stringify(down)}`);
     const err = this.check(target);
     if (err) throw new Error(`Failures: ${err}`);
     if (down === this.isDown(target)) return;
@@ -141,13 +142,15 @@ export class Failures {
   /**
    * Fail a target at time `at` for `duration` seconds (or until repaired by
    * hand if omitted). Overlapping windows on one target add up: it comes back
-   * only when the last one ends.
+   * only when the last one ends. An `at` already past starts the failure now
+   * (and raises a `sim.warn`ing); the window still ends at `at + duration`.
    */
   schedule(target: FailureTarget, at: number, duration?: number): void {
     const err = this.check(target);
     if (err) throw new Error(`Failures: ${err}`);
     if (!Number.isFinite(at)) throw new Error(`Failures.schedule("${target}"): at must be a finite time, got ${at}`);
     if (duration !== undefined && !(Number.isFinite(duration) && duration >= 0)) throw new Error(`Failures.schedule("${target}"): duration must be a finite number ≥ 0, got ${duration}`);
+    if (at < this.sim.time - 1e-9) this.sim.warn(`Failures.schedule("${target}"): at ${at} s is already past (now ${this.sim.time} s); the failure starts now`);
     if (duration === undefined) {
       this.sim.at(at, () => this.set(target, true));
       return;

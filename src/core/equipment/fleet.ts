@@ -4,7 +4,7 @@ import type { BusySource, FailableParts, FlowNode, Load, LoadSize } from '../loa
 import { type Pose, type Vec3, setPose } from '../math.js';
 import { BusyTracker } from '../metrics.js';
 import type { Simulation } from '../simulation.js';
-import { assertNonNegative, assertPoint, assertPositive } from './check.js';
+import { assertInteger, assertNode, assertNonNegative, assertOneOf, assertPoint, assertPositive } from './check.js';
 
 export type VehicleKind = 'amr' | 'agv' | 'forklift';
 
@@ -41,8 +41,21 @@ export interface FleetOptions {
    * every stopped vehicle's next hop together each step; a vehicle may push
    * a lower-priority one out of its way, which pushes in turn. Suits dense
    * fleets on grids, where waiting and detouring stall.
+   *
+   * Either way the fleet watches for a lockup: vehicles on their way to a
+   * pickup or drop-off while none has got closer to it (or loaded or
+   * unloaded) for `deadlockAfter` seconds, whether they stand still or step
+   * aside and back (not while a vehicle is down: waiting for a repair is not
+   * a lockup).
+   * Each one counts in `<id>.deadlocks` and raises a `sim.warn`ing. With
+   * "reserve", the fleet then plans with PIBT for `deadlockAfter` seconds to
+   * untangle it (twice as long after each further lockup), then goes back to
+   * reserving. A layout that locks up often wants `traffic: "pibt"` (or fewer
+   * vehicles, or more lanes).
    */
   traffic?: 'reserve' | 'pibt';
+  /** Seconds without progress, while vehicles are on their way to a pickup or drop-off, that count as a lockup (see `traffic`). Default 60, or 6 × `patience` if longer. */
+  deadlockAfter?: number;
 }
 
 export interface PickupOptions {
@@ -152,6 +165,10 @@ interface VehicleInternal extends Vehicle {
   backOut: number;
   /** Index of the vehicle it is letting pass, or null. */
   yieldTo: number | null;
+  /** Lockup watch: the goal of the current task, the closest the vehicle has been to it (metres of path), and whether the current hop gets closer still. */
+  goalW: number;
+  bestD: number;
+  improving: boolean;
 }
 
 /**
@@ -167,7 +184,8 @@ interface VehicleInternal extends Vehicle {
  *   seconds tries a route around; an idle vehicle in the way moves aside.
  *   Speed is constant (no acceleration), and turns take no time.
  *
- * Counters: `<id>.moves`, `<id>.blockedWaits`. Utilisation per vehicle: `<id>/vehicle/<i>`.
+ * Counters: `<id>.moves`, `<id>.blockedWaits`, `<id>.deadlocks` (see
+ * `FleetOptions.traffic`). Utilisation per vehicle: `<id>/vehicle/<i>`.
  */
 export class Fleet implements FlowNode, BusySource, FailableParts {
   readonly id: string;
@@ -179,11 +197,31 @@ export class Fleet implements FlowNode, BusySource, FailableParts {
   readonly patience: number;
   /** Traffic control in use (`FleetOptions.traffic`). */
   readonly traffic: 'reserve' | 'pibt';
+  /** Seconds without progress that count as a lockup (`FleetOptions.deadlockAfter`). */
+  readonly deadlockAfter: number;
+  /** When a vehicle last moved, loaded or unloaded (or none was waiting on traffic). */
+  private lastProgress: number;
+  /** With "reserve" traffic: plan with PIBT until this time, to untangle a lockup. */
+  private rescueUntil = -Infinity;
+  /** Lockups seen so far. */
+  private lockups = 0;
   readonly waypointIds: readonly string[];
   readonly waypoints: readonly Vec3[];
   /** Lanes as [from, to, oneWay] waypoint indices. */
   readonly lanes: readonly [number, number, boolean][];
-  down = false;
+  private downFlag = false;
+  /**
+   * True while failed; routing avoids it. Setting it directly works like
+   * `failures(sim).set(id, ...)` for routing: cached routes are re-planned.
+   */
+  get down(): boolean {
+    return this.downFlag;
+  }
+  set down(v: boolean) {
+    if (v === this.downFlag) return;
+    this.downFlag = v;
+    this.sim.invalidateRoutes();
+  }
   private readonly adj: { to: number; len: number }[][];
   private readonly owner: Int32Array;
   private readonly vehicleList: VehicleInternal[] = [];
@@ -207,12 +245,19 @@ export class Fleet implements FlowNode, BusySource, FailableParts {
     assertPositive(opts.id, 'speed', opts.speed);
     assertNonNegative(opts.id, 'handlingTime', opts.handlingTime);
     assertNonNegative(opts.id, 'patience', opts.patience);
+    assertPositive(opts.id, 'deadlockAfter', opts.deadlockAfter);
+    assertOneOf(opts.id, 'kind', opts.kind, ['amr', 'agv', 'forklift'] as const);
+    assertOneOf(opts.id, 'traffic', opts.traffic, ['reserve', 'pibt'] as const);
+    if (!opts.waypoints || typeof opts.waypoints !== 'object') throw new Error(`"${opts.id}": waypoints must be an object of named points`);
+    if (!Array.isArray(opts.lanes)) throw new Error(`"${opts.id}": lanes must be a list of [from, to] waypoint names`);
     for (const [k, p] of Object.entries(opts.waypoints)) assertPoint(opts.id, `waypoints.${k}`, p);
     this.kind = opts.kind ?? 'amr';
     this.speed = opts.speed ?? 1.5;
     this.handlingTime = opts.handlingTime ?? 4;
     this.patience = opts.patience ?? 8;
     this.traffic = opts.traffic ?? 'reserve';
+    this.deadlockAfter = opts.deadlockAfter ?? Math.max(60, 6 * this.patience);
+    this.lastProgress = sim.time;
     this.policy = opts.policy ?? null;
     const fork = this.kind === 'forklift';
     this.carry = { ahead: opts.carry?.ahead ?? (fork ? 1.1 : 0), height: opts.carry?.height ?? (fork ? 0.15 : 0.38) };
@@ -229,6 +274,8 @@ export class Fleet implements FlowNode, BusySource, FailableParts {
     this.lanes = opts.lanes.map(([a, b, one]) => {
       const ia = idx(a, 'a lane');
       const ib = idx(b, 'a lane');
+      if (ia === ib) throw new Error(`${this.id}: a lane goes from waypoint "${a}" to itself`);
+      if (one !== undefined && one !== 'one-way') throw new Error(`${this.id}: lane ${a} → ${b}: the third entry must be "one-way" or left out (got ${JSON.stringify(one)})`);
       const len = Math.hypot(this.waypoints[ib]!.x - this.waypoints[ia]!.x, this.waypoints[ib]!.y - this.waypoints[ia]!.y, this.waypoints[ib]!.z - this.waypoints[ia]!.z);
       this.adj[ia]!.push({ to: ib, len });
       if (one !== 'one-way') this.adj[ib]!.push({ to: ia, len });
@@ -265,6 +312,9 @@ export class Fleet implements FlowNode, BusySource, FailableParts {
         yieldAt: -1,
         yieldTo: null,
         backOut: 0,
+        goalW: -1,
+        bestD: Infinity,
+        improving: false,
       });
     }
     sim.add(this);
@@ -304,6 +354,9 @@ export class Fleet implements FlowNode, BusySource, FailableParts {
   }
 
   addPickup(opts: PickupOptions): FlowNode {
+    assertInteger(opts.id, 'capacity', opts.capacity);
+    checkPlace(opts.id, opts.place);
+    if (opts.queueHeading !== undefined && !Number.isFinite(opts.queueHeading)) throw new Error(`"${opts.id}": queueHeading must be a finite number of degrees (got ${opts.queueHeading})`);
     const p = new FleetPickup(this, opts.id, this.waypointIndex(opts.at), opts.capacity ?? 4, opts.place ?? [0, 0], opts.queueHeading);
     this.pickupList.push(p);
     this.service.add(p.waypoint);
@@ -313,6 +366,8 @@ export class Fleet implements FlowNode, BusySource, FailableParts {
 
   /** Add a drop-off point. Returns its node (it only passes loads on to `output`). */
   addDropoff(opts: DropoffOptions): FlowNode {
+    assertNode(opts.id, 'output', opts.output);
+    checkPlace(opts.id, opts.place);
     const d = new FleetDropoff(this, opts.id, this.waypointIndex(opts.at), opts.output, opts.place ?? [0, 0]);
     this.dropoffList.push(d);
     this.service.add(d.waypoint);
@@ -684,7 +739,7 @@ export class Fleet implements FlowNode, BusySource, FailableParts {
     const sim = this.sim;
     if (this.down) return;
     this.assign();
-    const hold = this.traffic === 'pibt' ? this.planPibt() : null;
+    const hold = this.traffic === 'pibt' || sim.time < this.rescueUntil ? this.planPibt() : null;
     const adv = this.speed * sim.dt;
     for (const v of this.vehicleList) {
       if (v.down) continue;
@@ -745,6 +800,7 @@ export class Fleet implements FlowNode, BusySource, FailableParts {
           v.moving = true;
           v.waitingSince = null;
           sim.metrics.inc(`${this.id}.moves`);
+          this.trackGoal(v, next);
         } else {
           if (v.waitingSince === null) {
             v.waitingSince = sim.time;
@@ -778,6 +834,62 @@ export class Fleet implements FlowNode, BusySource, FailableParts {
       }
       this.arrive(v);
     }
+    this.watchTraffic();
+  }
+
+  /** Lockup watch: note whether the hop `v` starts toward `next` takes it closer to its task's goal than it has been. */
+  private trackGoal(v: VehicleInternal, next: number): void {
+    if (v.state !== 'toPickup' && v.state !== 'toDropoff') {
+      v.goalW = -1;
+      v.improving = false;
+      return;
+    }
+    const goal = v.route.length ? (v.route.at(-1) as number) : next;
+    if (goal !== v.goalW) {
+      v.goalW = goal;
+      v.bestD = this.distance(v.node, goal);
+    }
+    const d = this.distance(next, goal);
+    v.improving = d < v.bestD - 1e-9;
+    if (v.improving) v.bestD = d;
+  }
+
+  /**
+   * Lockup watch: if vehicles wait on traffic and none has moved, loaded or
+   * unloaded for `deadlockAfter` seconds, count it, warn, and (with
+   * "reserve" traffic) plan with PIBT for a while to untangle it.
+   */
+  private watchTraffic(): void {
+    const sim = this.sim;
+    let waiting = 0;
+    for (const v of this.vehicleList) {
+      // Waiting for a failed vehicle to be repaired is not a lockup.
+      if (v.down) {
+        this.lastProgress = sim.time;
+        return;
+      }
+      // Progress (a hop that gets a vehicle closer to its pickup or drop-off than it has been), or waiting
+      // on something other than traffic (handling a load, a full output). Stepping aside and back is not progress.
+      if ((v.moving && v.improving) || v.state === 'loading' || v.state === 'unloading' || ((v.state === 'toDropoff' || v.state === 'toPickup') && !v.route.length)) {
+        this.lastProgress = sim.time;
+        return;
+      }
+      if ((v.state === 'toPickup' || v.state === 'toDropoff') && (v.route.length || v.moving)) waiting++;
+    }
+    if (!waiting) {
+      this.lastProgress = sim.time;
+      return;
+    }
+    if (sim.time - this.lastProgress < this.deadlockAfter) return;
+    this.lastProgress = sim.time;
+    this.lockups++;
+    sim.metrics.inc(`${this.id}.deadlocks`);
+    sim.warn(
+      `"${this.id}": vehicles locked up (on their way to a pickup or drop-off, none got closer for ${this.deadlockAfter} s)` +
+        (this.traffic === 'reserve' ? '; untangling with PIBT for a while. If it happens often, try traffic: "pibt", fewer vehicles or more lanes' : ''),
+    );
+    // Each lockup untangles for twice as long as the one before: a layout that keeps locking up ends up mostly on PIBT.
+    if (this.traffic === 'reserve') this.rescueUntil = sim.time + this.deadlockAfter * 2 ** Math.min(20, this.lockups - 1);
   }
 
   /**
@@ -955,6 +1067,10 @@ export class Fleet implements FlowNode, BusySource, FailableParts {
         return;
     }
   }
+}
+
+function checkPlace(id: string, place: unknown): void {
+  if (place !== undefined && !(Array.isArray(place) && place.length === 2 && place.every((v) => typeof v === 'number' && Number.isFinite(v)))) throw new Error(`"${id}": place must be [dx, dz] with finite numbers (got ${JSON.stringify(place)})`);
 }
 
 /** Where vehicles collect loads. */
