@@ -140,53 +140,57 @@ different distances and one drop-off:
 - **loop:** the same stops on a one-way loop. Vehicles never meet; this is
   the control.
 
-It trains `fleet.linear` weights with CMA-ES on seeds 1–5, then compares them
-with the built-in rule on seeds 101–110, pairing runs by seed. Results:
+It trains `fleet.linear` weights with CMA-ES on seeds 1–5 (a budget of 600
+runs), then compares them with the built-in rule on 30 held-out seeds,
+101–130, pairing runs by seed. The number of held-out seeds was set before
+these results were run, and training is the same as before. Results:
 
 | Layout, traffic | Built-in rule | Trained | Difference [95% interval] |
 |---|---|---|---|
-| Corridor, reserve | 55.8 loads/h | 67.3 loads/h | +11.5 [−9.3, 32.3], not significant |
-| Corridor, pibt | 16.5 loads/h | 61.7 loads/h | +45.2 [23.7, 66.8] |
-| Loop, reserve | 258 s in system | 252 s | −6.0 [−14.3, 2.3], not significant |
-| Loop, pibt | 317 s in system | 306 s | −11.8 [−25.8, 2.3], not significant |
+| Corridor, reserve | 69.2 loads/h | 73.5 loads/h | +4.3 [2.2, 6.4] |
+| Corridor, pibt | 15.9 loads/h | 49.5 loads/h | +33.6 [20.0, 47.2] |
+| Loop, reserve | 255 s in system | 252 s | −3.1 [−5.8, −0.4] |
+| Loop, pibt | 305 s in system | 298 s | −7.2 [−12.4, −2.0] |
 
-On the corridor with PIBT traffic, the trained weights deliver almost four
-times as many loads as the built-in rule, steadily across seeds. A random
-choice does no better than the rule.
+All four differences are significant at 95%. A random choice does no better
+than the rule on the corridor, and on the loop it is slightly worse (+3.5 s
+and +2.9 s in system, both significant).
 
-With reserve traffic the trained weights still deliver more on average, but
-not significantly over 10 seeds. The built-in rule locks up on some seeds:
-vehicles wait on each other's reservations in the two-way aisle. The fleet
-detects a lockup (counter `amr.deadlocks`) and untangles it with PIBT for a
-while (see `traffic` in [equipment](equipment.md)). On 4 of the 10 seeds one
-rescue clears it and the rule then delivers 68–73 loads/h; on 3 seeds the
-vehicles keep locking up and the rule delivers 3–32 loads/h. The trained
-weights avoid most lockups, so the mean favours them, but the spread across
-seeds is wide.
+**Corridor, reserve.** The trained weights deliver about 6% more than the
+rule: more on 26 of the 30 seeds, the same on one, less on three (at
+worst 48.5 loads/h). The rule delivers 64–74 loads/h on each of the 30
+seeds: the fleet's lockup rescue (see `traffic` in
+[equipment](equipment.md)) gets it going again every time. The trained
+weights `[-2.941, -0.766, 2.818, -0.157]` favour near pickups with many loads
+waiting. Mean time in system also falls, from 1231 s to 540 s, but don't read
+that as a win: it counts delivered loads only. The corridor is overloaded
+(demand is about 118 loads/h), and the trained weights leave the two far
+pickups full at the end of every run while serving the near ones. A
+throughput objective trades the far pickups' service for the near ones'.
 
-Training is noisy as well. The weights the study trained before the lockup
-rescue existed, `[-4.454, -3.191, 5, 2.513]`, deliver 74.7 loads/h on the same
-held-out seeds, +18.9 [1.0, 36.8] over the rule, which is significant. The
-weights trained now, `[1.89, 1.082, -4.072, 1.654]`, generalise less well
-from the 5 training seeds. Train on more seeds, or with a larger budget,
-before relying on a reserve-traffic result.
+**Corridor, pibt.** With PIBT traffic the rule delivers far less than with
+reservation, 15.9 loads/h, and the trained weights about three times as much.
 
-> Earlier versions of this page reported +36.7 [18.4, 55.0] loads/h (about
-> 2×) for corridor/reserve. That figure came from before the fleet's lockup
-> rescue: the built-in rule then locked up for good, partway through the run,
-> on 7 of 10 seeds. The other
-> three rows are unchanged.
+**Loop.** Every trip is one lap, so dispatch can't change throughput. With 30
+seeds the trained weights' small cut in time in system (1–2%) is
+significant, which it wasn't with 10 seeds.
 
-The earlier weights favour near pickups and loads that have waited longest.
-Fewer trips cross the aisle, so fewer vehicles meet head-on.
-
-On the loop every trip is one lap. There, dispatch changes neither throughput
-nor, significantly, time in system.
+> Earlier versions of this page reported, for corridor/reserve, +36.7
+> [18.4, 55.0] loads/h (about 2×) and later +11.5 [−9.3, 32.3], not
+> significant. Both came from a built-in rule that locked up for good on
+> some seeds: 7 of 10 before the lockup rescue (#32), 3 of 10 after it,
+> where PIBT shuffled three vehicles back and forth around a dead-end spur.
+> The rescue now switches method when PIBT doesn't untangle a lockup, so no
+> held-out seed stays stuck, and the rule is much stronger. The 30 held-out
+> seeds also tighten every interval. On the first 10 of them the
+> corridor/reserve result is +5.3 [2.9, 7.8].
 
 So a learned policy is worth training where dispatch shapes congestion, and
-not where travel is fixed. Training takes about 40 s per case on a laptop.
+gains little where travel is fixed. Choose its objective with care: on an
+overloaded layout, throughput and fair service pull apart. Training takes
+about 40 s per case on a laptop; the whole study about 6 minutes.
 `test/bench-pins.test.ts` pins the corridor/reserve row above, training
-included, and `test/dispatch.test.ts` the per-seed lockups and the earlier
-weights' result, so a change to the engine that moves them fails a test and
+included, and `test/dispatch.test.ts` the rule's per-seed deliveries and
+lockups, so a change to the engine that moves them fails a test and
 this page is updated with it.
 

@@ -1,5 +1,6 @@
 import { Load } from '../core/load.js';
 import type { DecisionContext } from '../core/policy.js';
+import type { Simulation } from '../core/simulation.js';
 
 /** One decision as it was made. */
 export interface DecisionRecord {
@@ -110,9 +111,9 @@ export class DivergenceError extends Error {
  * that kind as a template: `replayPolicy(log, recordedPolicy)`.
  *
  * Several replay policies (one per piece of equipment) can share one log:
- * pass them one `ReplayCursor`. Call `cursor.finish()` after the run to make
- * sure it used the whole recording (a run that stops early doesn't throw on
- * its own).
+ * pass them one `ReplayCursor`. A run that ends (`sim.run()` returns) with
+ * recorded decisions left over raises a `sim.warn`ing on its own; call
+ * `cursor.finish()` after the run to make that an error.
  */
 export function replayPolicy<P extends object>(log: DecisionLog, shape: P | string[], cursor: ReplayCursor = new ReplayCursor(log)): P {
   const names = Array.isArray(shape) ? shape : methods(shape).map(([n]) => n);
@@ -122,9 +123,30 @@ export function replayPolicy<P extends object>(log: DecisionLog, shape: P | stri
 }
 
 /** Position in a recording, shared by the replay policies of one run. */
+export interface ReplayCursorOptions {
+  /**
+   * At the end of every `sim.run()` (the simulation's `end` event), warn
+   * (`sim.warn`) if the run left recorded decisions unreplayed: some from
+   * before the time it reached (the run skipped them), or the rest of the
+   * recording (it stopped early). Once per cursor. Default true; set false
+   * when you deliberately replay only part of a recording, or run in pieces
+   * and call `finish()` at the end.
+   */
+  warnAtEnd?: boolean;
+}
+
 export class ReplayCursor {
   private i = 0;
-  constructor(readonly log: DecisionLog) {
+  private watching = false;
+  private warned = false;
+  private readonly warnAtEnd: boolean;
+  constructor(
+    readonly log: DecisionLog,
+    opts: ReplayCursorOptions = {},
+  ) {
+    if (!opts || typeof opts !== 'object') throw new Error('ReplayCursor: options must be an object, { warnAtEnd? }');
+    if (opts.warnAtEnd !== undefined && typeof opts.warnAtEnd !== 'boolean') throw new Error(`ReplayCursor: warnAtEnd must be true or false (got ${JSON.stringify(opts.warnAtEnd)})`);
+    this.warnAtEnd = opts.warnAtEnd ?? true;
     if (!log || typeof log !== 'object' || !Array.isArray((log as { records?: unknown }).records)) throw new Error('ReplayCursor: the log must be a DecisionLog, { version: 1, records: [...] }');
     if (log.version !== 1) throw new Error(`ReplayCursor: unknown log version ${String((log as { version?: unknown }).version)} (expected 1)`);
     log.records.forEach((r, i) => {
@@ -165,7 +187,26 @@ export class ReplayCursor {
     throw new Error(`Replay stopped early: ${this.i} of ${this.log.records.length} recorded decisions replayed; the next was ${r.owner}.${r.point} at t=${r.t.toFixed(2)} s (was the run shorter than the recording?)`);
   }
 
+  /** The run has ended (`sim.run()` returned): warn once if it left recorded decisions unreplayed. */
+  private atEnd(sim: Simulation): void {
+    if (this.warned || this.done) return;
+    this.warned = true;
+    const r = this.log.records[this.i]!;
+    const n = this.log.records.length;
+    sim.warn(
+      r.t < sim.time
+        ? `Replay: the run passed t=${r.t.toFixed(2)} s without asking recorded decision ${this.i} (${r.owner}.${r.point}); ${this.i} of ${n} recorded decisions replayed. The run no longer makes the recorded decisions`
+        : `Replay stopped early: the run ended at t=${sim.time.toFixed(2)} s with ${this.i} of ${n} recorded decisions replayed; the next was ${r.owner}.${r.point} at t=${r.t.toFixed(2)} s (the recording is longer than the run). If you replay in pieces or on purpose only part of it, create the cursor with { warnAtEnd: false }`,
+    );
+  }
+
   next(ctx: DecisionContext, obs: string): unknown {
+    if (!this.watching && this.warnAtEnd && typeof ctx.sim?.on === 'function') {
+      // Without the user having to call finish(): check at the end of each run of this simulation.
+      this.watching = true;
+      const sim = ctx.sim;
+      sim.on('end', () => this.atEnd(sim));
+    }
     const r = this.log.records[this.i];
     const got = { t: ctx.sim.time, owner: ctx.owner, point: ctx.point, obs };
     if (!r || r.owner !== got.owner || r.point !== got.point || r.t !== got.t || r.obs !== got.obs) throw new DivergenceError(this.i, r, got);

@@ -9,7 +9,7 @@
 // - loop: the same stops on a one-way loop with pass-through spurs, where
 //   vehicles never meet (the control).
 // fleet.linear weights over (distance, oldest wait, waiting, unclaimed) are
-// trained with CMA-ES on seeds 1-5, then compared over seeds 101-110 with
+// trained with CMA-ES on seeds 1-5, then compared over seeds 101-130 with
 // common random numbers: today's rule, a random choice, the trained weights,
 // under both traffic modes.
 import { type DecisionVariable, optimize } from '../src/ai/index.js';
@@ -94,7 +94,7 @@ export function train(s: Json, traffic: 'reserve' | 'pibt', objective: 'Delivere
   return [0, 1, 2, 3].map((i) => r.best.values[`w${i}`] as number);
 }
 
-export const HELD_OUT = Array.from({ length: 10 }, (_, i) => 101 + i);
+export const HELD_OUT = Array.from({ length: 30 }, (_, i) => 101 + i);
 
 /** One row of the study: train on seeds 1-5, then compare with the built-in rule (and a random choice) on the held-out seeds. */
 export function studyRow(layout: 'corridor' | 'loop', traffic: 'reserve' | 'pibt') {

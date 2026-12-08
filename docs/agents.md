@@ -62,16 +62,26 @@ Each record holds:
 
 `replayPolicy(log, shape)` answers from the recording. If the replayed run asks
 anything else (a different time, decision or situation), it throws a
-`DivergenceError` that names the decision. A run that ends before the
-recording does is not an error by itself, so give the replay a cursor and
-call `finish()` afterwards; it throws if decisions were left unused:
+`DivergenceError` that names the decision. A run that asks *fewer*
+questions than the recording holds is caught at the end of the run: when
+`sim.run()` returns, the replay warns (`sim.warn`) if it left recorded
+decisions unused, either ones from before the time reached (the run skipped
+them) or the rest of the recording (the run stopped early). It warns once per
+cursor. To make it an error instead, give the replay a cursor and call
+`finish()` afterwards:
 
 ```ts
 const cursor = new ReplayCursor(log);
 new Fleet(sim, { ..., policy: replayPolicy(log, ['assign', 'dropoff'], cursor) });
-sim.run(8 * 3600);
-cursor.finish(); // throws "Replay stopped early: 45 of 95 recorded decisions replayed; ..."
+sim.run(8 * 3600);  // warns "Replay stopped early: the run ended at t=... with 45 of 95 ..." if it did
+cursor.finish();    // throws "Replay stopped early: 45 of 95 recorded decisions replayed; ..."
 ```
+
+If you replay only part of a recording on purpose, or run in pieces and
+check with `finish()` at the end, create the cursor with
+`new ReplayCursor(log, { warnAtEnd: false })`. The check listens to the
+simulation's `end` event, `sim.on('end', ({ time }) => ...)`, sent each time
+`sim.run()` returns (not by `advanceTo`, which views call in small pieces).
 
 Two uses:
 
