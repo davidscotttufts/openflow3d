@@ -22,8 +22,9 @@ export class Rng {
     return min + (max - min) * this.next();
   }
 
-  /** Uniform integer in [min, max] (inclusive). */
+  /** Uniform integer in [min, max] (inclusive). Throws if max < min. */
   int(min: number, max: number): number {
+    if (!(max >= min)) throw new RangeError(`Rng.int: max (${max}) must be ≥ min (${min})`);
     return min + Math.floor(this.next() * (max - min + 1));
   }
 

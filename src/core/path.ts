@@ -12,6 +12,9 @@ export class Path {
 
   constructor(points: Vec3[]) {
     if (points.length < 2) throw new Error('Path needs at least two points');
+    points.forEach((p, i) => {
+      if (!(Number.isFinite(p.x) && Number.isFinite(p.y) && Number.isFinite(p.z))) throw new Error(`Path point ${i} must have finite x, y, z, got ${JSON.stringify(p)}`);
+    });
     this.points = points;
     this.cum = new Float64Array(points.length);
     for (let i = 1; i < points.length; i++) {
@@ -87,6 +90,10 @@ export class PathBuilder {
   private cur: Vec3;
 
   constructor(start: Vec3, heading: number) {
+    finite('Path.from: start.x', start.x);
+    finite('Path.from: start.y', start.y);
+    finite('Path.from: start.z', start.z);
+    finite('Path.from: heading', heading);
     this.cur = { ...start };
     this.pts = [{ ...start }];
     this.heading = heading;
@@ -109,6 +116,9 @@ export class PathBuilder {
 
   /** Go straight for `length` metres (measured horizontally) while rising `rise` metres. */
   climb(length: number, rise: number): this {
+    finite('straight/climb: length', length);
+    finite('climb: rise', rise);
+    if (length < 0) throw new Error(`straight/climb: length must be ≥ 0 (turn with arc to go the other way), got ${length}`);
     const c = this.cur;
     this.cur = vec3(c.x + Math.cos(this.heading) * length, c.y + rise, c.z + Math.sin(this.heading) * length);
     this.pts.push({ ...this.cur });
@@ -122,7 +132,9 @@ export class PathBuilder {
    * spiral conveyor is one arc of several turns, e.g. `arc(1.2, 3 * 360, 6)`.
    */
   arc(radius: number, angleDeg: number, rise = 0): this {
-    if (radius <= 0) throw new Error('arc radius must be positive');
+    if (!(Number.isFinite(radius) && radius > 0)) throw new Error(`arc: radius must be a positive finite number, got ${radius}`);
+    finite('arc: angle', angleDeg);
+    finite('arc: rise', rise);
     const theta = angleDeg * DEG;
     const sign = Math.sign(theta) || 1;
     const h = this.heading;
@@ -143,6 +155,9 @@ export class PathBuilder {
 
   /** Go straight to an absolute point (the heading becomes the direction of travel). */
   to(point: Vec3): this {
+    finite('to: x', point.x);
+    finite('to: y', point.y);
+    finite('to: z', point.z);
     const c = this.cur;
     const dx = point.x - c.x;
     const dz = point.z - c.z;
@@ -155,4 +170,8 @@ export class PathBuilder {
   build(): Path {
     return new Path(this.pts);
   }
+}
+
+function finite(what: string, v: number): void {
+  if (!Number.isFinite(v)) throw new Error(`${what} must be a finite number, got ${v}`);
 }

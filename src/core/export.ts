@@ -20,6 +20,7 @@ export class KpiRecorder implements Stepper {
     readonly kpis: KpiDef[],
     readonly every = 60,
   ) {
+    if (!(Number.isFinite(every) && every > 0)) throw new RangeError(`KpiRecorder: every must be a positive number of seconds, got ${every}`);
     this.next = sim.time + every;
     sim.add(this);
   }
@@ -57,7 +58,22 @@ export function historyCSV(sim: Simulation): string {
   return toCSV(sim.historyLog as readonly HistoryRow[], ['t', 'load', 'kind', 'at', 'event']);
 }
 
-/** A JSON-ready summary of a run: time, seed, every counter and every statistic. */
-export function summary(sim: Simulation): { time: number; seed: number; counters: Record<string, number> } {
-  return { time: sim.time, seed: sim.seed, counters: sim.metrics.snapshot() };
+/** Summary figures of one statistic. */
+export interface StatSummary {
+  count: number;
+  mean: number;
+  stdev: number;
+  min: number;
+  max: number;
+}
+
+/** A JSON-ready summary of a run: time, seed, every counter and every statistic (`stats`, by name). */
+export function summary(sim: Simulation): { time: number; seed: number; counters: Record<string, number>; stats: Record<string, StatSummary> } {
+  const stats: Record<string, StatSummary> = {};
+  for (const name of sim.metrics.statNames()) {
+    const s = sim.metrics.stat(name);
+    // An empty stat has min Infinity / max -Infinity, which JSON can't hold: report 0.
+    stats[name] = { count: s.count, mean: s.mean, stdev: s.stdev, min: s.count ? s.min : 0, max: s.count ? s.max : 0 };
+  }
+  return { time: sim.time, seed: sim.seed, counters: sim.metrics.snapshot(), stats };
 }

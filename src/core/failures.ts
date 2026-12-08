@@ -1,7 +1,8 @@
 import type { FailableParts } from './load.js';
-import { type Dist, sample } from './dist.js';
+import { type Dist, checkDist, sample } from './dist.js';
 import { Station } from './equipment/station.js';
 import { StorageAisle } from './equipment/storage.js';
+import type { ScheduledEvent } from './events.js';
 import type { Simulation } from './simulation.js';
 import { Track } from './track.js';
 
@@ -20,12 +21,20 @@ export interface FailureEvent {
 }
 
 export interface RandomFailureOptions {
-  /** Time between failures (mean time between failures), in seconds. */
+  /** Time between failures (mean time between failures), in seconds. Draws under 1 s count as 1 s. */
   mtbf: Dist;
-  /** Time to repair, in seconds. */
+  /** Time to repair, in seconds. Draws under 1 s count as 1 s. */
   mttr: Dist;
   /** Don't fail before this time. Default 0. */
   startAfter?: number;
+}
+
+/** Random failures of one target, from `Failures.random`. */
+export interface RandomFailureHandle {
+  /** No more failures from now on. A repair under way still happens. */
+  stop(): void;
+  /** True once stopped. */
+  readonly stopped: boolean;
 }
 
 /**
@@ -38,6 +47,8 @@ export class Failures {
   readonly log: FailureEvent[] = [];
   private readonly downSince = new Map<FailureTarget, number>();
   private readonly downTotal = new Map<FailureTarget, number>();
+  /** Scheduled failure windows open right now, per target. */
+  private readonly windows = new Map<FailureTarget, number>();
 
   constructor(readonly sim: Simulation) {}
 
@@ -127,27 +138,73 @@ export class Failures {
     sim.emit('availability', { target, down });
   }
 
-  /** Fail a target at time `at` for `duration` seconds (or until repaired by hand if omitted). */
+  /**
+   * Fail a target at time `at` for `duration` seconds (or until repaired by
+   * hand if omitted). Overlapping windows on one target add up: it comes back
+   * only when the last one ends.
+   */
   schedule(target: FailureTarget, at: number, duration?: number): void {
     const err = this.check(target);
     if (err) throw new Error(`Failures: ${err}`);
-    this.sim.at(at, () => this.set(target, true));
-    if (duration !== undefined) this.sim.at(at + duration, () => this.set(target, false));
+    if (!Number.isFinite(at)) throw new Error(`Failures.schedule("${target}"): at must be a finite time, got ${at}`);
+    if (duration !== undefined && !(Number.isFinite(duration) && duration >= 0)) throw new Error(`Failures.schedule("${target}"): duration must be a finite number ≥ 0, got ${duration}`);
+    if (duration === undefined) {
+      this.sim.at(at, () => this.set(target, true));
+      return;
+    }
+    this.sim.at(at, () => {
+      this.windows.set(target, (this.windows.get(target) ?? 0) + 1);
+      this.set(target, true);
+    });
+    this.sim.at(at + duration, () => {
+      const open = (this.windows.get(target) ?? 1) - 1;
+      if (open > 0) this.windows.set(target, open);
+      else {
+        this.windows.delete(target);
+        this.set(target, false);
+      }
+    });
   }
 
-  /** Fail and repair a target at random, forever. */
-  random(target: FailureTarget, opts: RandomFailureOptions): void {
+  /**
+   * Fail and repair a target at random until stopped: up for a draw of `mtbf`,
+   * then down for a draw of `mttr`, and so on (each draw at least 1 s). Draws
+   * come from `sim.rng`, or from the stream `failures:<target>` when the
+   * simulation uses `streams: 'separate'`.
+   */
+  random(target: FailureTarget, opts: RandomFailureOptions): RandomFailureHandle {
     const err = this.check(target);
     if (err) throw new Error(`Failures: ${err}`);
+    for (const k of ['mtbf', 'mttr'] as const) {
+      const e = checkDist(opts[k]);
+      if (e) throw new Error(`Failures.random("${target}"): ${k} ${e}`);
+    }
+    const startAfter = opts.startAfter ?? 0;
+    if (!Number.isFinite(startAfter)) throw new Error(`Failures.random("${target}"): startAfter must be a finite time, got ${startAfter}`);
     const sim = this.sim;
+    const rng = sim.rngFor(`failures:${target}`);
+    let stopped = false;
+    let pending: ScheduledEvent | null = null;
     const fail = () => {
+      pending = null;
+      if (stopped) return;
       this.set(target, true);
-      sim.schedule(Math.max(1, sample(opts.mttr, sim.rng)), () => {
+      sim.schedule(Math.max(1, sample(opts.mttr, rng)), () => {
         this.set(target, false);
-        sim.schedule(Math.max(1, sample(opts.mtbf, sim.rng)), fail);
+        if (!stopped) pending = sim.schedule(Math.max(1, sample(opts.mtbf, rng)), fail);
       });
     };
-    sim.at((opts.startAfter ?? 0) + Math.max(1, sample(opts.mtbf, sim.rng)), fail);
+    pending = sim.at(startAfter + Math.max(1, sample(opts.mtbf, rng)), fail);
+    return {
+      stop() {
+        stopped = true;
+        if (pending) sim.cancel(pending);
+        pending = null;
+      },
+      get stopped() {
+        return stopped;
+      },
+    };
   }
 }
 

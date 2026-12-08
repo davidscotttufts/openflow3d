@@ -12,6 +12,12 @@ export interface ProximityOptions {
   radius?: number;
   /** Width of the corridor around each fleet lane, metres; a person entering it is a lane entry. Default 1.2. */
   laneWidth?: number;
+  /**
+   * Largest height difference (metres) at which a person and a vehicle count
+   * as close, e.g. 1.5 so a person on a mezzanine and a forklift below aren't
+   * a near miss. Default Infinity (plan distance only).
+   */
+  dy?: number;
 }
 
 /** A person and a vehicle closer than the near-miss radius. */
@@ -25,7 +31,7 @@ export interface NearMiss {
   distance: number;
   /** Where the person was at the closest point. */
   at: Vec3;
-  /** True once they have moved apart again. */
+  /** True once they have moved apart again (or the person went on a break or off shift, or `flush` was called). */
   closed: boolean;
 }
 
@@ -41,6 +47,8 @@ export class ProximityMonitor {
   readonly id: string;
   readonly radius: number;
   readonly laneWidth: number;
+  /** Largest height difference counted (`ProximityOptions.dy`). */
+  readonly dy: number;
   readonly events: NearMiss[] = [];
   private readonly open = new Map<string, NearMiss>();
   private readonly inLane = new Set<string>();
@@ -53,6 +61,9 @@ export class ProximityMonitor {
     this.id = opts.id ?? 'safety';
     this.radius = opts.radius ?? 1;
     this.laneWidth = opts.laneWidth ?? 1.2;
+    this.dy = opts.dy ?? Infinity;
+    if (!(this.radius > 0 && Number.isFinite(this.radius))) throw new RangeError(`ProximityMonitor "${this.id}": radius must be a positive number of metres, got ${opts.radius}`);
+    if (!(this.dy >= 0)) throw new RangeError(`ProximityMonitor "${this.id}": dy must be ≥ 0, got ${opts.dy}`);
     for (const f of opts.fleets)
       for (const [a, b] of f.lanes) {
         const p = f.waypoints[a]!;
@@ -67,30 +78,54 @@ export class ProximityMonitor {
     return this.events.length;
   }
 
+  /** Near misses still open (the two are still close). */
+  get openCount(): number {
+    return this.open.size;
+  }
+
+  private close(key: string, e: NearMiss): void {
+    e.closed = true;
+    this.open.delete(key);
+    this.sim.metrics.stat(`${this.id}.closestApproach`).add(e.distance);
+  }
+
+  /**
+   * Close every open near miss now (record its closest approach), e.g. at the
+   * end of a run, so `<id>.closestApproach` counts all of them.
+   */
+  flush(): void {
+    for (const [key, e] of [...this.open]) this.close(key, e);
+  }
+
   step(): void {
-    const sim = this.sim;
     const r = this.radius;
     const release = r * 1.25;
     const halfLane = this.laneWidth / 2;
+    const sim = this.sim;
     for (const crew of this.opts.crews) {
       for (const m of crew.members) {
-        if (m.state === 'off' || m.state === 'break') continue;
         const person = `${crew.id}/${m.index}`;
+        if (m.state === 'off' || m.state === 'break') {
+          // Gone from the floor: whatever was open ends here.
+          if (this.open.size) {
+            const prefix = `${person}|`;
+            for (const [key, e] of [...this.open]) if (key.startsWith(prefix)) this.close(key, e);
+          }
+          this.inLane.delete(person);
+          continue;
+        }
         for (const fleet of this.opts.fleets) {
           for (const v of fleet.vehicles) {
             const key = `${person}|${fleet.id}/${v.index}`;
-            const d = Math.hypot(v.pos.x - m.pos.x, v.pos.z - m.pos.z);
+            const far = Math.abs(v.pos.y - m.pos.y) > this.dy;
+            const d = far ? Infinity : Math.hypot(v.pos.x - m.pos.x, v.pos.z - m.pos.z);
             const e = this.open.get(key);
             if (e) {
               if (d < e.distance) {
                 e.distance = d;
                 e.at = { ...m.pos };
               }
-              if (d > release) {
-                e.closed = true;
-                this.open.delete(key);
-                sim.metrics.stat(`${this.id}.closestApproach`).add(e.distance);
-              }
+              if (d > release) this.close(key, e);
             } else if (d < r) {
               const ev: NearMiss = { t: sim.time, person, vehicle: `${fleet.id}/${v.index}`, distance: d, at: { ...m.pos }, closed: false };
               this.open.set(key, ev);

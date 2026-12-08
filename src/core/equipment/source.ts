@@ -1,14 +1,20 @@
 import type { FlowNode, LoadInit } from '../load.js';
+import type { Rng } from '../rng.js';
 import type { Simulation } from '../simulation.js';
 
 export interface SourceOptions {
   id: string;
   /** Where new loads are placed (usually the start of a track). */
   output: FlowNode;
-  /** Seconds between arrivals: a constant, or a function (e.g. `sim => sim.rng.exp(10)`). */
-  interval: number | ((sim: Simulation) => number);
+  /**
+   * Seconds between arrivals: a constant, or a function (e.g. `(sim, rng) => rng.exp(10)`).
+   * `rng` is the source's own generator (`source.rng`): draw from it rather than
+   * `sim.rng` so `streams: 'separate'` keeps arrivals apart from other draws.
+   * Infinity means no more arrivals.
+   */
+  interval: number | ((sim: Simulation, rng: Rng) => number);
   /** Describe the next load; return null to skip this arrival. Default: a plain load. */
-  make?: (sim: Simulation, index: number) => LoadInit | null;
+  make?: (sim: Simulation, index: number, rng: Rng) => LoadInit | null;
   /** Stop after creating this many loads. Default unlimited. */
   limit?: number;
   /** Time of the first arrival. Default 0. */
@@ -25,12 +31,15 @@ export class Source {
   private pending: LoadInit | null = null;
   private created = 0;
   private stopped = false;
+  /** Generator for this source's draws: `sim.rngFor('demand:<id>')` (`sim.rng` unless streams are separate). */
+  readonly rng: Rng;
 
   constructor(
     readonly sim: Simulation,
     private readonly opts: SourceOptions,
   ) {
     this.id = opts.id;
+    this.rng = sim.rngFor(`demand:${opts.id}`);
     sim.add(this);
     sim.at(opts.startAt ?? 0, () => this.arrive());
   }
@@ -46,7 +55,7 @@ export class Source {
 
   private nextInterval(): number {
     const i = this.opts.interval;
-    return typeof i === 'number' ? i : i(this.sim);
+    return typeof i === 'number' ? i : i(this.sim, this.rng);
   }
 
   private arrive(): void {
@@ -56,11 +65,14 @@ export class Source {
     if (this.pending) {
       this.sim.metrics.inc(`${this.id}.blocked`);
     } else {
-      const init = this.opts.make ? this.opts.make(this.sim, this.created + 1) : {};
+      const init = this.opts.make ? this.opts.make(this.sim, this.created + 1, this.rng) : {};
       if (init) this.pending = init;
       this.tryRelease();
     }
-    this.sim.schedule(Math.max(1e-6, this.nextInterval()), () => this.arrive());
+    const gap = this.nextInterval();
+    if (gap === Infinity) return; // no more arrivals
+    if (Number.isNaN(gap) || gap === -Infinity) throw new Error(`Source "${this.id}": interval must be a number of seconds, got ${gap}`);
+    this.sim.schedule(Math.max(1e-6, gap), () => this.arrive());
   }
 
   private tryRelease(): void {

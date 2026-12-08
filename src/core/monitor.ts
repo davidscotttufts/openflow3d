@@ -36,6 +36,8 @@ export class Monitor implements Stepper {
   ) {
     this.every = opts.every ?? 5;
     this.window = opts.window ?? 300;
+    if (!(Number.isFinite(this.every) && this.every > 0)) throw new RangeError(`Monitor: every must be a positive number of seconds, got ${opts.every}`);
+    if (!(Number.isFinite(this.window) && this.window > 0)) throw new RangeError(`Monitor: window must be a positive number of seconds, got ${opts.window}`);
     this.next = sim.time;
     this.last = sim.time;
     sim.add(this);
@@ -111,12 +113,18 @@ export class Monitor implements Stepper {
 
 const registry = new WeakMap<Simulation, Monitor>();
 
-/** The monitor for a simulation (created on first use, sampling from then on). */
+/**
+ * The monitor for a simulation (created on first use, sampling from then on).
+ * Options only apply on the first call; a later call with different options
+ * throws (create a `new Monitor(sim, opts)` for a second one).
+ */
 export function monitor(sim: Simulation, opts?: MonitorOptions): Monitor {
   let m = registry.get(sim);
   if (!m) {
     m = new Monitor(sim, opts);
     registry.set(sim, m);
+  } else if (opts && ((opts.every !== undefined && opts.every !== m.every) || (opts.window !== undefined && opts.window !== m.window))) {
+    throw new Error(`monitor: this simulation's monitor already samples every ${m.every} s with window ${m.window} s; got ${JSON.stringify(opts)}. Create a new Monitor(sim, opts) for different settings.`);
   }
   return m;
 }

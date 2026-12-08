@@ -230,35 +230,127 @@ export function segmentHitsObb(b: Obb, px: number, py: number, pz: number, qx: n
 }
 
 /**
- * An upright cylinder (base centre bx, by, bz) against a box. It is the
- * vertical segment of the axis, thickened by the radius: they overlap when
- * the closest points of the axis and the box are nearer than the radius.
- * Found by a few rounds of alternating closest points, which converge for a
- * segment and a convex box.
+ * An upright cylinder (base centre bx, by, bz) against a box, exactly, for
+ * any yaw and pitch: the part of the box within the cylinder's height (a
+ * convex solid) seen from above is a convex polygon, and they overlap when
+ * that polygon comes within the radius of the axis. Both the height and the
+ * radius must overlap by more than `EPS`.
  */
 export function cylinderObbOverlap(b: Obb, bx: number, by: number, bz: number, radius: number, height: number): boolean {
   // Quick reject on height: the box's vertical extent.
   const ey = Math.abs(b.u[1]) * b.h[0] + Math.abs(b.v[1]) * b.h[1] + Math.abs(b.w[1]) * b.h[2];
-  if (b.c[1] - ey >= by + height - EPS || b.c[1] + ey <= by + EPS) return false;
-  if (radius <= 0) return segmentHitsObb(b, bx, by, bz, bx, by + height, bz);
-  if (segmentHitsObb(b, bx, by, bz, bx, by + height, bz)) return true;
-  // Closest point on the axis to the box, by alternating projection.
-  let y = Math.max(by, Math.min(by + height, b.c[1]));
-  const p = _p;
+  const lo = by + EPS;
+  const hi = by + height - EPS;
+  if (hi <= lo || b.c[1] - ey >= hi || b.c[1] + ey <= lo) return false;
+  // Quick reject in plan: the box's horizontal extent against the circle's.
+  const ex = Math.abs(b.u[0]) * b.h[0] + Math.abs(b.v[0]) * b.h[1] + Math.abs(b.w[0]) * b.h[2];
+  const ez = Math.abs(b.u[2]) * b.h[0] + Math.abs(b.v[2]) * b.h[1] + Math.abs(b.w[2]) * b.h[2];
+  if (Math.abs(b.c[0] - bx) >= ex + radius || Math.abs(b.c[2] - bz) >= ez + radius) return false;
+
+  // Corners of the box: corner k has signs (±u, ±v, ±w) from bits 0, 1, 2 of k.
+  const X = _cx;
+  const Y = _cy;
+  const Z = _cz;
   for (let k = 0; k < 8; k++) {
-    closestOnObb(b, bx, y, bz, p);
-    const ny = Math.max(by, Math.min(by + height, p[1]!));
-    if (Math.abs(ny - y) < 1e-9) break;
-    y = ny;
+    const su = k & 1 ? b.h[0] : -b.h[0];
+    const sv = k & 2 ? b.h[1] : -b.h[1];
+    const sw = k & 4 ? b.h[2] : -b.h[2];
+    X[k] = b.c[0] + b.u[0] * su + b.v[0] * sv + b.w[0] * sw;
+    Y[k] = b.c[1] + b.u[1] * su + b.v[1] * sv + b.w[1] * sw;
+    Z[k] = b.c[2] + b.u[2] * su + b.v[2] * sv + b.w[2] * sw;
   }
-  closestOnObb(b, bx, y, bz, p);
-  const dx = p[0]! - bx;
-  const dy = p[1]! - y;
-  const dz = p[2]! - bz;
-  // Inside the cylinder: horizontally within the radius at a height on the axis.
-  return Math.abs(dy) < 1e-6 && dx * dx + dz * dz < (radius - EPS) * (radius - EPS);
+  // Vertices of the box clipped to the slab lo ≤ y ≤ hi, in plan (x, z):
+  // corners inside the slab, and where edges cross its two planes.
+  const P = _pts;
+  let n = 0;
+  for (let k = 0; k < 8; k++) {
+    if (Y[k]! >= lo && Y[k]! <= hi) {
+      P[2 * n] = X[k]!;
+      P[2 * n + 1] = Z[k]!;
+      n++;
+    }
+    for (let bit = 1; bit < 8; bit <<= 1) {
+      if (k & bit) continue; // each edge once, from its lower corner
+      const m = k | bit;
+      const ya = Y[k]!;
+      const yb = Y[m]!;
+      if (ya === yb) continue;
+      for (let q = 0; q < 2; q++) {
+        const yp = q ? hi : lo;
+        if ((ya < yp && yb > yp) || (ya > yp && yb < yp)) {
+          const t = (yp - ya) / (yb - ya);
+          P[2 * n] = X[k]! + (X[m]! - X[k]!) * t;
+          P[2 * n + 1] = Z[k]! + (Z[m]! - Z[k]!) * t;
+          n++;
+        }
+      }
+    }
+  }
+  if (n === 0) return false;
+  return circleMeetsHull(P, n, bx, bz, radius - EPS);
 }
-const _p = [0, 0, 0];
+const _cx = new Float64Array(8);
+const _cy = new Float64Array(8);
+const _cz = new Float64Array(8);
+const _pts = new Float64Array(2 * 40);
+const _hull = new Float64Array(2 * 41);
+const _ord = new Int32Array(40);
+
+/**
+ * True when the circle (cx, cz, r) and the convex hull of the n points in P
+ * (x, z pairs) share a point deeper than nothing: the signed distance from the
+ * centre to the hull (negative inside) is below r.
+ */
+function circleMeetsHull(P: Float64Array, n: number, cx: number, cz: number, r: number): boolean {
+  // Sort indexes by x then z (insertion sort: n ≤ 40), then Andrew's monotone chain.
+  const ord = _ord;
+  for (let i = 0; i < n; i++) {
+    let j = i;
+    while (j > 0) {
+      const a = ord[j - 1]!;
+      if (P[2 * a]! < P[2 * i]! || (P[2 * a] === P[2 * i] && P[2 * a + 1]! <= P[2 * i + 1]!)) break;
+      ord[j] = a;
+      j--;
+    }
+    ord[j] = i;
+  }
+  const H = _hull;
+  let h = 0;
+  const cross = (o: number, ax: number, az: number) => (H[2 * (o - 1)]! - H[2 * (o - 2)]!) * (az - H[2 * (o - 2) + 1]!) - (H[2 * (o - 1) + 1]! - H[2 * (o - 2) + 1]!) * (ax - H[2 * (o - 2)]!);
+  for (let pass = 0; pass < 2; pass++) {
+    const start = h;
+    for (let s = 0; s < n; s++) {
+      const i = ord[pass ? n - 1 - s : s]!;
+      const x = P[2 * i]!;
+      const z = P[2 * i + 1]!;
+      while (h - start >= 2 && cross(h, x, z) <= 1e-15) h--;
+      H[2 * h] = x;
+      H[2 * h + 1] = z;
+      h++;
+    }
+    h--; // the last point of each chain is the first of the other
+  }
+  if (h < 1) h = 1;
+  // Signed distance: max over edges of the outward distance when inside; else distance to the boundary.
+  let inside = h >= 3;
+  let best = Infinity;
+  for (let i = 0; i < h; i++) {
+    const ax = H[2 * i]!;
+    const az = H[2 * i + 1]!;
+    const j = (i + 1) % h;
+    const bx = H[2 * j]!;
+    const bz = H[2 * j + 1]!;
+    const dx = bx - ax;
+    const dz = bz - az;
+    const len2 = dx * dx + dz * dz;
+    const t = len2 > 0 ? Math.max(0, Math.min(1, ((cx - ax) * dx + (cz - az) * dz) / len2)) : 0;
+    const d = Math.hypot(cx - (ax + t * dx), cz - (az + t * dz));
+    if (d < best) best = d;
+    // Counter-clockwise hull: the centre is inside when it is left of every edge.
+    if (h >= 3 && dx * (cz - az) - dz * (cx - ax) <= 0) inside = false;
+  }
+  return inside ? -best < r : best < r;
+}
 
 /** Two upright cylinders. */
 export function cylinderOverlap(ax: number, ay: number, az: number, ar: number, ah: number, bx: number, by: number, bz: number, br: number, bh: number): boolean {

@@ -17,6 +17,7 @@ import type { KpiDef } from '../core/export.js';
 import { failures } from '../core/failures.js';
 import type { BusySource, FlowNode, LoadInit } from '../core/load.js';
 import { Path } from '../core/path.js';
+import type { Rng } from '../core/rng.js';
 import { Simulation, type SimulationOptions } from '../core/simulation.js';
 import { Timeline, type TimelineOptions } from '../core/timeline.js';
 import type { Track } from '../core/track.js';
@@ -74,10 +75,10 @@ export function buildPath(p: PathSpec): Path {
   return b.build();
 }
 
-function loadInit(l: LoadSpec | undefined, sim?: Simulation): LoadInit {
+function loadInit(l: LoadSpec | undefined, sim?: Simulation, rng?: Rng): LoadInit {
   if (!l) return {};
   const color = typeof l.color === 'string' ? Number.parseInt(l.color.slice(1), 16) : l.color;
-  const dest = Array.isArray(l.dest) ? (sim ? sim.rng.pick(l.dest) : l.dest[0]) : l.dest;
+  const dest = Array.isArray(l.dest) ? (sim ? (rng ?? sim.rng).pick(l.dest) : l.dest[0]) : l.dest;
   const init: LoadInit = { kind: l.kind, length: l.length, width: l.width, height: l.height, dest, color, data: l.data ? structuredClone(l.data) : undefined };
   // Leave out what the spec doesn't set, so equipment defaults (a palletizer's 1.2 × 0.8 m "pallet") still apply.
   for (const k of Object.keys(init) as (keyof LoadInit)[]) if (init[k] === undefined) delete init[k];
@@ -291,8 +292,8 @@ export function buildScenario(sim: Simulation, input: unknown, options: BuildOpt
         id: n.id,
         output: nodes.get(n.output)!,
         limit: n.limit,
-        interval: profile ? (s) => profile.next(s.time, s.rng) - s.time : (s) => sample(interval!, s.rng),
-        make: () => loadInit(n.load, sim),
+        interval: profile ? (s, rng) => profile.next(s.time, rng) - s.time : (_s, rng) => sample(interval!, rng),
+        make: (_s, _i, rng) => loadInit(n.load, sim, rng),
       });
       nodes.set(n.id, src as unknown as FlowNode);
     }
