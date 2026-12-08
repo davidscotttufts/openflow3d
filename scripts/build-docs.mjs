@@ -22,6 +22,7 @@ const pages = [
   ['docs/capacity.md', 'capacity.html', 'Capacity sweeps'],
   ['docs/statistics.md', 'statistics.html', 'Statistics and replications'],
   ['docs/policies.md', 'policies.html', 'Decision policies'],
+  ['docs/agents.md', 'agents.html', 'Agents and outside deciders'],
   ['docs/ai.md', 'ai.html', 'AI assistants (MCP)'],
   ['docs/assets.md', 'assets.html', '3D models'],
   ['docs/embedding.md', 'embedding.html', 'Embedding and video'],

@@ -1,0 +1,160 @@
+import { Load } from '../core/load.js';
+import type { DecisionContext } from '../core/policy.js';
+
+/** One decision as it was made. */
+export interface DecisionRecord {
+  /** Simulation time. */
+  t: number;
+  /** The equipment that asked. */
+  owner: string;
+  /** The decision, e.g. "assign". */
+  point: string;
+  /** Digest of what the policy was shown (see `observationDigest`). */
+  obs: string;
+  /** The answer, as JSON (undefined is stored as null with `builtin: true`). */
+  answer: unknown;
+  builtin?: true;
+}
+
+/** A recorded run's decisions, in order. Plain JSON: save it next to the scenario. */
+export interface DecisionLog {
+  version: 1;
+  records: DecisionRecord[];
+}
+
+export function emptyLog(): DecisionLog {
+  return { version: 1, records: [] };
+}
+
+/**
+ * A short, stable digest of an observation: equipment and loads by id, functions
+ * left out, everything else by value. Two runs that show a policy the same
+ * situation give the same digest.
+ */
+export function observationDigest(obs: unknown): string {
+  const seen = new WeakSet<object>();
+  const json = JSON.stringify(obs, function (key, v) {
+    if (typeof v === 'function') return undefined;
+    if (v instanceof Load) return `#load:${v.id}`;
+    if (v && typeof v === 'object') {
+      // Equipment (any class instance with an id) is named, not expanded.
+      if (key !== '' && !Array.isArray(v) && Object.getPrototypeOf(v) !== Object.prototype && typeof (v as { id?: unknown }).id === 'string') return `#${(v as { id: string }).id}`;
+      if (seen.has(v)) return '#seen';
+      seen.add(v);
+    }
+    return v;
+  });
+  return fnv(json ?? 'undefined');
+}
+
+function fnv(s: string): string {
+  let h1 = 0x811c9dc5;
+  let h2 = 0x01000193;
+  for (let i = 0; i < s.length; i++) {
+    const c = s.charCodeAt(i);
+    h1 = Math.imul(h1 ^ c, 0x01000193);
+    h2 = Math.imul(h2 ^ c, 0x5bd1e995);
+  }
+  return (h1 >>> 0).toString(16).padStart(8, '0') + (h2 >>> 0).toString(16).padStart(8, '0');
+}
+
+type AnyPolicy = Record<string, unknown>;
+
+/**
+ * Wrap a policy so every decision it makes is appended to `log`. Works for any
+ * policy (fleet, crew, release, storage, sorter, agents). The wrapped policy
+ * decides exactly as the original.
+ */
+export function recordPolicy<P extends object>(policy: P, log: DecisionLog): P {
+  const out: AnyPolicy = {};
+  for (const [name, fn] of methods(policy)) {
+    out[name] = (obs: unknown, ctx: DecisionContext) => {
+      const answer = fn.call(policy, obs, ctx);
+      const rec: DecisionRecord = { t: ctx.sim.time, owner: ctx.owner, point: ctx.point, obs: observationDigest(obs), answer: answer === undefined ? null : answer };
+      if (answer === undefined) rec.builtin = true;
+      log.records.push(rec);
+      return answer;
+    };
+  }
+  return out as P;
+}
+
+/** A replayed run saw something different from the recording at this decision. */
+export class DivergenceError extends Error {
+  constructor(
+    readonly index: number,
+    readonly expected: DecisionRecord | undefined,
+    readonly got: { t: number; owner: string; point: string; obs: string },
+  ) {
+    super(
+      expected
+        ? `Replay diverged at decision ${index} (t=${got.t.toFixed(2)} s, ${got.owner}.${got.point}): ` +
+            (expected.owner !== got.owner || expected.point !== got.point
+              ? `recorded ${expected.owner}.${expected.point} at t=${expected.t.toFixed(2)} s`
+              : expected.t !== got.t
+                ? `recorded at t=${expected.t.toFixed(2)} s`
+                : 'the observation differs')
+        : `Replay diverged at decision ${index} (t=${got.t.toFixed(2)} s, ${got.owner}.${got.point}): the recording has no more decisions`,
+    );
+    this.name = 'DivergenceError';
+  }
+}
+
+/**
+ * A policy that answers every decision from a recording, and throws a
+ * `DivergenceError` the moment the run asks something the recording didn't (a
+ * different time, decision or observation). Give it the same shape of policy
+ * as was recorded: `replayPolicy(log, ['assign', 'dropoff'])`, or a policy of
+ * that kind as a template: `replayPolicy(log, recordedPolicy)`.
+ *
+ * Several replay policies (one per piece of equipment) can share one log.
+ */
+export function replayPolicy<P extends object>(log: DecisionLog, shape: P | string[], cursor: ReplayCursor = new ReplayCursor(log)): P {
+  const names = Array.isArray(shape) ? shape : methods(shape).map(([n]) => n);
+  const out: AnyPolicy = {};
+  for (const name of names) out[name] = (obs: unknown, ctx: DecisionContext) => cursor.next(ctx, observationDigest(obs));
+  return out as P;
+}
+
+/** Position in a recording, shared by the replay policies of one run. */
+export class ReplayCursor {
+  private i = 0;
+  constructor(readonly log: DecisionLog) {}
+
+  /** Decisions replayed so far. */
+  get position(): number {
+    return this.i;
+  }
+
+  /** True when every recorded decision has been replayed. */
+  get done(): boolean {
+    return this.i >= this.log.records.length;
+  }
+
+  next(ctx: DecisionContext, obs: string): unknown {
+    const r = this.log.records[this.i];
+    const got = { t: ctx.sim.time, owner: ctx.owner, point: ctx.point, obs };
+    if (!r || r.owner !== got.owner || r.point !== got.point || r.t !== got.t || r.obs !== got.obs) throw new DivergenceError(this.i, r, got);
+    this.i++;
+    return r.builtin ? undefined : r.answer;
+  }
+}
+
+/** Every decision a policy can make, across all kinds of equipment. */
+export const DECISION_POINTS = ['assign', 'dropoff', 'park', 'outranks', 'choosePerson', 'chooseTask', 'station', 'aisles', 'store', 'retrieve', 'chute'] as const;
+
+function methods(policy: object): [string, (obs: unknown, ctx: DecisionContext) => unknown][] {
+  const out: [string, (obs: unknown, ctx: DecisionContext) => unknown][] = [];
+  const seen = new Set<string>();
+  for (let o: object | null = policy; o && o !== Object.prototype; o = Object.getPrototypeOf(o)) {
+    for (const k of Object.getOwnPropertyNames(o)) {
+      if (seen.has(k) || k === 'constructor') continue;
+      const d = Object.getOwnPropertyDescriptor(o, k);
+      if (d && typeof d.value === 'function' && (DECISION_POINTS as readonly string[]).includes(k)) {
+        seen.add(k);
+        out.push([k, d.value]);
+      }
+    }
+  }
+  return out.sort((a, b) => (a[0] < b[0] ? -1 : 1));
+}
