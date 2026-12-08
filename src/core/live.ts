@@ -1,0 +1,150 @@
+import type { FlowNode, Load, LoadSize } from './load.js';
+import type { Pose, Vec3 } from './math.js';
+import type { Simulation } from './simulation.js';
+
+/** One reported vehicle state, in world coordinates (metres; yaw in radians from +x toward +z). */
+export interface VehicleReport {
+  id: string;
+  x: number;
+  z: number;
+  yaw: number;
+  /** Height of the floor it is on. Default 0. */
+  y?: number;
+  driving?: boolean;
+  loaded?: boolean;
+  /** A fault to show, or null. */
+  error?: string | null;
+  /** Battery charge 0–100, if known. */
+  battery?: number | null;
+  /** Free text for an inspector: the order, the mode, … */
+  info?: Record<string, unknown>;
+}
+
+/** A vehicle as the view shows it. */
+export interface LiveVehicle {
+  id: string;
+  /** Shown position: eases toward the last report, so motion stays smooth between messages. */
+  pos: Vec3;
+  yaw: number;
+  driving: boolean;
+  loaded: boolean;
+  error: string | null;
+  battery: number | null;
+  info: Record<string, unknown>;
+  /** Simulation time of the last report. */
+  seen: number;
+  /** True when nothing has been heard for longer than `staleAfter`. */
+  stale: boolean;
+}
+
+export interface LiveFleetOptions {
+  id: string;
+  /** 'amr' (default), 'agv' or 'forklift': how vehicles are drawn. */
+  kind?: 'amr' | 'agv' | 'forklift';
+  /** Most vehicles drawn at once. Default 64. */
+  max?: number;
+  /** Seconds without a report before a vehicle is shown as stale. Default 10. */
+  staleAfter?: number;
+  /** Seconds without a report before a vehicle is removed. Default 120. */
+  dropAfter?: number;
+  /** How quickly shown positions catch up with reports, per second. Default 6. */
+  smoothing?: number;
+}
+
+/**
+ * Vehicles driven by live data rather than simulated: positions come from
+ * reports (`report()`), for example VDA 5050 state messages over MQTT, and are
+ * eased between messages. Add it to a simulation like any equipment and a
+ * FlowView draws it; mix it with simulated equipment to show a live fleet in a
+ * modelled building, or compare a plan with what is happening.
+ *
+ * Counters: `<id>.reports`, `<id>.errors` (reports with a fault).
+ */
+export class LiveFleet implements FlowNode {
+  readonly id: string;
+  readonly kind: 'amr' | 'agv' | 'forklift';
+  readonly max: number;
+  private readonly map = new Map<string, LiveVehicle & { target: { x: number; y: number; z: number; yaw: number } }>();
+  private readonly staleAfter: number;
+  private readonly dropAfter: number;
+  private readonly smoothing: number;
+
+  constructor(
+    readonly sim: Simulation,
+    opts: LiveFleetOptions,
+  ) {
+    this.id = opts.id;
+    this.kind = opts.kind ?? 'amr';
+    this.max = opts.max ?? 64;
+    this.staleAfter = opts.staleAfter ?? 10;
+    this.dropAfter = opts.dropAfter ?? 120;
+    this.smoothing = opts.smoothing ?? 6;
+    sim.add(this);
+  }
+
+  /** The vehicles heard from, in the order first heard. */
+  get vehicles(): readonly LiveVehicle[] {
+    return [...this.map.values()];
+  }
+
+  /** Apply a report. A vehicle seen for the first time appears at its reported position. */
+  report(r: VehicleReport): void {
+    const now = this.sim.time;
+    const target = { x: r.x, y: r.y ?? 0, z: r.z, yaw: r.yaw };
+    let v = this.map.get(r.id);
+    if (!v) {
+      if (this.map.size >= this.max) return;
+      v = { id: r.id, pos: { x: r.x, y: target.y, z: r.z }, yaw: r.yaw, driving: false, loaded: false, error: null, battery: null, info: {}, seen: now, stale: false, target };
+      this.map.set(r.id, v);
+    }
+    v.target = target;
+    v.seen = now;
+    v.stale = false;
+    if (r.driving !== undefined) v.driving = r.driving;
+    if (r.loaded !== undefined) v.loaded = r.loaded;
+    if (r.error !== undefined) v.error = r.error;
+    if (r.battery !== undefined) v.battery = r.battery;
+    if (r.info) v.info = r.info;
+    this.sim.metrics.inc(`${this.id}.reports`);
+    if (v.error) this.sim.metrics.inc(`${this.id}.errors`);
+  }
+
+  step(): void {
+    const now = this.sim.time;
+    const k = 1 - Math.exp(-this.smoothing * this.sim.dt);
+    for (const [id, v] of this.map) {
+      const age = now - v.seen;
+      if (age > this.dropAfter) {
+        this.map.delete(id);
+        continue;
+      }
+      v.stale = age > this.staleAfter;
+      const t = v.target;
+      // A jump of more than 5 m is a relocation, not motion: go there at once.
+      if (Math.hypot(t.x - v.pos.x, t.z - v.pos.z) > 5) {
+        v.pos.x = t.x;
+        v.pos.z = t.z;
+        v.yaw = t.yaw;
+      } else {
+        v.pos.x += (t.x - v.pos.x) * k;
+        v.pos.z += (t.z - v.pos.z) * k;
+        let d = t.yaw - v.yaw;
+        d = Math.atan2(Math.sin(d), Math.cos(d));
+        v.yaw += d * k;
+      }
+      v.pos.y = t.y;
+    }
+  }
+
+  canAccept(_load: LoadSize): boolean {
+    return false;
+  }
+
+  accept(_load: Load): void {
+    throw new Error(`LiveFleet "${this.id}" does not take loads`);
+  }
+
+  poseOf(_load: Load, out: Pose): Pose {
+    return out;
+  }
+}

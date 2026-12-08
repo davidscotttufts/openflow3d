@@ -59,3 +59,6 @@ export type { SimEvents, HistoryRow } from './simulation.js';
 export * from '../scenario/index.js';
 
 export const VERSION = '1.0.0-rc.4';
+export { LiveFleet, type LiveFleetOptions, type LiveVehicle, type VehicleReport } from './live.js';
+export { vda5050Report, vda5050Topic, type Vda5050State, type Vda5050Options } from './vda5050.js';
+export { connectWebSocket, connectMqtt, mqttConnect, mqttSubscribe, type LiveConnection, type ConnectOptions, type MqttOptions } from './connect.js';

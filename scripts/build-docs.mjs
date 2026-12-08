@@ -23,6 +23,7 @@ const pages = [
   ['docs/assets.md', 'assets.html', '3D models'],
   ['docs/embedding.md', 'embedding.html', 'Embedding and video'],
   ['docs/import.md', 'import.html', 'Importing a layout'],
+  ['docs/live.md', 'live.html', 'Live data (VDA 5050, MQTT)'],
   ['docs/validation.md', 'validation.html', 'Validation'],
   ['docs/performance.md', 'performance.html', 'Performance'],
   ['docs/accessibility.md', 'accessibility.html', 'Accessibility and translation'],

@@ -182,7 +182,7 @@ Status: 1.0.0-rc.4 is on npm (`next` dist-tag). Pushing a `vX.Y.Z` tag publishes
 
 ## Later and ideas
 
-- Live data connectors (WebSocket, MQTT) for true digital-twin mode
+- Live data connectors (WebSocket, MQTT) for true digital-twin mode: vehicles and VDA 5050 done (`LiveFleet`, `connectMqtt`); conveyor and PLC states next
 - VR/XR walkthroughs
 - Shared multiplayer viewing
 - AI scenario assistant ("what happens if order volume doubles at 2 pm?")

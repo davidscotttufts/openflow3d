@@ -1,0 +1,208 @@
+/** A connection to a live data source. */
+export interface LiveConnection {
+  close(): void;
+  /** True while connected. */
+  readonly open: boolean;
+}
+
+interface SocketLike {
+  binaryType: string;
+  readyState: number;
+  onopen: ((ev: unknown) => void) | null;
+  onmessage: ((ev: { data: unknown }) => void) | null;
+  onclose: ((ev: unknown) => void) | null;
+  onerror: ((ev: unknown) => void) | null;
+  send(data: string | Uint8Array): void;
+  close(): void;
+}
+type SocketCtor = new (url: string, protocols?: string | string[]) => SocketLike;
+
+export interface ConnectOptions {
+  /** Called for each message (topic is '' for plain WebSocket messages). */
+  onMessage: (topic: string, payload: unknown) => void;
+  /** Called on connect, disconnect and errors, for a status line. */
+  onStatus?: (status: 'connecting' | 'open' | 'closed' | 'error', detail?: string) => void;
+  /** Reconnect after this many seconds when the connection drops. Default 3; 0 = never. */
+  reconnect?: number;
+  /** A WebSocket implementation (for Node without a global WebSocket, or tests). */
+  WebSocket?: SocketCtor;
+}
+
+const parse = (text: string): unknown => {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return text;
+  }
+};
+const decoder = new TextDecoder();
+const encoder = new TextEncoder();
+
+function ctor(opts: ConnectOptions): SocketCtor {
+  const W = opts.WebSocket ?? (globalThis as unknown as { WebSocket?: SocketCtor }).WebSocket;
+  if (!W) throw new Error('No WebSocket available: pass one as `WebSocket`');
+  return W;
+}
+
+/** Keep a socket open, reconnecting when it drops. */
+function keep(url: string, protocols: string | undefined, opts: ConnectOptions, setup: (ws: SocketLike) => void): LiveConnection {
+  const W = ctor(opts);
+  let ws: SocketLike | null = null;
+  let closed = false;
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  const open = () => {
+    opts.onStatus?.('connecting');
+    ws = protocols ? new W(url, protocols) : new W(url);
+    ws.binaryType = 'arraybuffer';
+    ws.onerror = () => opts.onStatus?.('error', `cannot reach ${url}`);
+    ws.onclose = () => {
+      opts.onStatus?.('closed');
+      const wait = opts.reconnect ?? 3;
+      if (!closed && wait > 0) timer = setTimeout(open, wait * 1000);
+    };
+    setup(ws);
+  };
+  open();
+  return {
+    close() {
+      closed = true;
+      if (timer) clearTimeout(timer);
+      ws?.close();
+    },
+    get open() {
+      return ws?.readyState === 1;
+    },
+  };
+}
+
+/** Receive JSON messages from a WebSocket (one message per frame). */
+export function connectWebSocket(url: string, opts: ConnectOptions): LiveConnection {
+  return keep(url, undefined, opts, (ws) => {
+    ws.onopen = () => opts.onStatus?.('open');
+    ws.onmessage = (ev) => {
+      const text = typeof ev.data === 'string' ? ev.data : decoder.decode(new Uint8Array(ev.data as ArrayBuffer));
+      opts.onMessage('', parse(text));
+    };
+  });
+}
+
+export interface MqttOptions extends ConnectOptions {
+  /** Topics to subscribe to (wildcards + and # allowed), e.g. `vda5050Topic()`. */
+  topics: string[];
+  clientId?: string;
+  username?: string;
+  password?: string;
+  /** Keep-alive in seconds. Default 30. */
+  keepAlive?: number;
+}
+
+/**
+ * Subscribe to MQTT topics over WebSocket (MQTT 3.1.1, QoS 0, no dependencies),
+ * the way browsers reach a broker such as Mosquitto, EMQX or HiveMQ
+ * (`ws://broker:9001` or `wss://…/mqtt`). Payloads are parsed as JSON when they
+ * can be. Read-only: it never publishes.
+ */
+export function connectMqtt(url: string, opts: MqttOptions): LiveConnection {
+  const keepAlive = opts.keepAlive ?? 30;
+  return keep(url, 'mqtt', opts, (ws) => {
+    let buf = new Uint8Array(0);
+    let ping: ReturnType<typeof setInterval> | null = null;
+    ws.onopen = () => {
+      ws.send(mqttConnect(opts.clientId ?? `openflow3d-${Math.random().toString(36).slice(2, 10)}`, keepAlive, opts.username, opts.password));
+    };
+    const prevClose = ws.onclose;
+    ws.onclose = (ev) => {
+      if (ping) clearInterval(ping);
+      prevClose?.(ev);
+    };
+    ws.onmessage = (ev) => {
+      const chunk = typeof ev.data === 'string' ? encoder.encode(ev.data) : new Uint8Array(ev.data as ArrayBuffer);
+      const joined = new Uint8Array(buf.length + chunk.length);
+      joined.set(buf);
+      joined.set(chunk, buf.length);
+      buf = joined;
+      for (;;) {
+        const pkt = readPacket(buf);
+        if (!pkt) break;
+        buf = buf.slice(pkt.size);
+        const type = pkt.header >> 4;
+        if (type === 2) {
+          // CONNACK
+          const code = pkt.body[1] ?? 0;
+          if (code !== 0) {
+            opts.onStatus?.('error', `broker refused the connection (code ${code})`);
+            ws.close();
+            return;
+          }
+          ws.send(mqttSubscribe(1, opts.topics));
+          ping = setInterval(() => ws.send(new Uint8Array([0xc0, 0])), (keepAlive * 1000) / 2);
+          opts.onStatus?.('open');
+        } else if (type === 3) {
+          // PUBLISH
+          const qos = (pkt.header >> 1) & 3;
+          const tlen = ((pkt.body[0] ?? 0) << 8) | (pkt.body[1] ?? 0);
+          const topic = decoder.decode(pkt.body.subarray(2, 2 + tlen));
+          let at = 2 + tlen;
+          if (qos > 0) {
+            const id = ((pkt.body[at] ?? 0) << 8) | (pkt.body[at + 1] ?? 0);
+            at += 2;
+            if (qos === 1) ws.send(new Uint8Array([0x40, 2, id >> 8, id & 255])); // PUBACK
+          }
+          opts.onMessage(topic, parse(decoder.decode(pkt.body.subarray(at))));
+        }
+      }
+    };
+  });
+}
+
+function str(s: string): number[] {
+  const b = [...encoder.encode(s)];
+  return [b.length >> 8, b.length & 255, ...b];
+}
+
+function packet(header: number, body: number[]): Uint8Array {
+  const len: number[] = [];
+  let n = body.length;
+  do {
+    let byte = n % 128;
+    n = Math.floor(n / 128);
+    if (n > 0) byte |= 128;
+    len.push(byte);
+  } while (n > 0);
+  return new Uint8Array([header, ...len, ...body]);
+}
+
+/** An MQTT 3.1.1 CONNECT packet (clean session). */
+export function mqttConnect(clientId: string, keepAlive: number, username?: string, password?: string): Uint8Array {
+  let flags = 0x02;
+  if (username !== undefined) flags |= 0x80;
+  if (password !== undefined) flags |= 0x40;
+  const body = [...str('MQTT'), 4, flags, keepAlive >> 8, keepAlive & 255, ...str(clientId)];
+  if (username !== undefined) body.push(...str(username));
+  if (password !== undefined) body.push(...str(password));
+  return packet(0x10, body);
+}
+
+/** An MQTT SUBSCRIBE packet for the topics at QoS 0. */
+export function mqttSubscribe(id: number, topics: string[]): Uint8Array {
+  return packet(0x82, [id >> 8, id & 255, ...topics.flatMap((t) => [...str(t), 0])]);
+}
+
+/** Read one packet from the front of `buf`, or null if it isn't all there yet. */
+function readPacket(buf: Uint8Array): { header: number; body: Uint8Array; size: number } | null {
+  if (buf.length < 2) return null;
+  let len = 0;
+  let mul = 1;
+  let i = 1;
+  for (;;) {
+    if (i >= buf.length) return null;
+    const b = buf[i]!;
+    len += (b & 127) * mul;
+    mul *= 128;
+    i++;
+    if (!(b & 128)) break;
+    if (i > 4) throw new Error('bad MQTT packet length');
+  }
+  if (buf.length < i + len) return null;
+  return { header: buf[0]!, body: buf.subarray(i, i + len), size: i + len };
+}
