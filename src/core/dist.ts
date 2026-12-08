@@ -22,8 +22,25 @@ export type Dist =
   | { lognormal: [number, number] }
   | { choice: [number, number][] };
 
+/** Distribution objects already checked by `sample` (each is checked once, on first use). */
+const checked = new WeakSet<object>();
+
+/**
+ * Draw a value. Throws on an invalid distribution (the message from
+ * `checkDist`), e.g. `{ exp: -1 }` or `{ lognormal: [0, 1] }`, rather than
+ * returning a negative number or NaN. Each distribution object is checked
+ * once, the first time it is sampled.
+ */
 export function sample(d: Dist, rng: Rng): number {
-  if (typeof d === 'number') return d;
+  if (typeof d === 'number') {
+    if (!(Number.isFinite(d) && d >= 0)) throw new RangeError(`sample: distribution must be a non-negative number, got ${d}`);
+    return d;
+  }
+  if (!checked.has(d as object)) {
+    const err = checkDist(d);
+    if (err) throw new RangeError(`sample: distribution ${safeJson(d)} ${err}`);
+    checked.add(d as object);
+  }
   if ('const' in d) return d.const;
   if ('uniform' in d) return rng.range(d.uniform[0], d.uniform[1]);
   if ('exp' in d) return rng.exp(d.exp);
@@ -112,6 +129,14 @@ export function checkDist(d: unknown): string | null {
     }
     default:
       return `unknown distribution "${k}"`;
+  }
+}
+
+function safeJson(d: unknown): string {
+  try {
+    return JSON.stringify(d) ?? String(d);
+  } catch {
+    return String(d);
   }
 }
 

@@ -2,7 +2,7 @@ import type { BusySource, FlowNode, Load, LoadInit, LoadSize } from '../load.js'
 import { type Frame, type Pose, type Vec3, pose, toWorld } from '../math.js';
 import { BusyTracker } from '../metrics.js';
 import type { Simulation } from '../simulation.js';
-import { assertNonNegative, assertPoint, assertPositive } from './check.js';
+import { assertFinite, assertInteger, assertNode, assertNonNegative, assertPoint } from './check.js';
 
 /**
  * What is on a pallet, in `pallet.data.stack`, so views can draw it as it is: `cases`
@@ -37,11 +37,12 @@ export interface PalletizerOptions {
   /** Heading in radians. Default 0. */
   yaw?: number;
   /**
-   * Cases per layer. Default 4. The layer pattern follows the cases' own
-   * size on the pallet; if fewer fit on one layer, the stack gets more layers.
+   * Cases per layer: a whole number, 1 or more. Default 4. The layer pattern
+   * follows the cases' own size on the pallet; if fewer fit on one layer, the
+   * stack gets more layers.
    */
   perLayer?: number;
-  /** Layers per pallet. Default 3. */
+  /** Layers per pallet: a whole number, 1 or more. Default 3. */
   layers?: number;
   /** Seconds to place one case. Default 6. */
   cycleTime?: number;
@@ -63,7 +64,19 @@ export class Palletizer implements FlowNode, BusySource {
   readonly perLayer: number;
   readonly layers: number;
   readonly busy: BusyTracker;
-  down = false;
+  private downFlag = false;
+  /**
+   * True while failed; routing avoids it. Setting it directly works like
+   * `failures(sim).set(id, ...)` for routing: cached routes are re-planned.
+   */
+  get down(): boolean {
+    return this.downFlag;
+  }
+  set down(v: boolean) {
+    if (v === this.downFlag) return;
+    this.downFlag = v;
+    this.sim.invalidateRoutes();
+  }
   /** Cases on the pallet being built, bottom layer first. */
   readonly stack: Load[] = [];
   private placing = false;
@@ -80,13 +93,15 @@ export class Palletizer implements FlowNode, BusySource {
     private readonly opts: PalletizerOptions,
   ) {
     this.id = opts.id;
-    assertPoint(opts.id, 'position', opts.position);
-    assertPositive(opts.id, 'perLayer', opts.perLayer);
-    assertPositive(opts.id, 'layers', opts.layers);
+    assertPoint(opts.id, 'position', opts.position, true);
+    assertFinite(opts.id, 'yaw', opts.yaw);
+    assertInteger(opts.id, 'perLayer', opts.perLayer);
+    assertInteger(opts.id, 'layers', opts.layers);
     assertNonNegative(opts.id, 'cycleTime', opts.cycleTime);
+    assertNode(opts.id, 'output', opts.output, false);
     this.frame = { origin: { ...opts.position }, yaw: opts.yaw ?? 0 };
-    this.perLayer = Math.max(1, opts.perLayer ?? 4);
-    this.layers = Math.max(1, opts.layers ?? 3);
+    this.perLayer = opts.perLayer ?? 4;
+    this.layers = opts.layers ?? 3;
     this.busy = new BusyTracker(sim.time);
     sim.add(this);
   }
@@ -215,13 +230,18 @@ export interface DepalletizerOptions {
   yaw?: number;
   /** Seconds to take off one case. Default 5. */
   cycleTime?: number;
-  /** Cases per pallet when the pallet doesn't list them in `data.cases`. Default 12. */
+  /**
+   * Cases per pallet when the pallet doesn't say: a whole number, 1 or more.
+   * Default 12. A pallet's own `data.cases` wins: a list (one entry per case,
+   * as a palletizer writes it) or a whole number of cases; anything else
+   * there throws when the pallet arrives.
+   */
   cases?: number;
   /** The case loads to create. Default: kind "case", 0.4 × 0.3 × 0.25 m. */
   case?: LoadInit;
   /** Describe each case (overrides `case`), e.g. to draw a destination at random. */
   make?: (sim: Simulation, pallet: Load) => LoadInit;
-  /** Where cases go. */
+  /** Where cases go. Without one, cases are removed as they are taken off (still counted in `<id>.cases`). */
   output?: FlowNode;
   /** Where empty pallets go. Without one, they are removed. */
   palletOutput?: FlowNode;
@@ -236,7 +256,19 @@ export class Depalletizer implements FlowNode, BusySource {
   readonly id: string;
   readonly frame: Frame;
   readonly busy: BusyTracker;
-  down = false;
+  private downFlag = false;
+  /**
+   * True while failed; routing avoids it. Setting it directly works like
+   * `failures(sim).set(id, ...)` for routing: cached routes are re-planned.
+   */
+  get down(): boolean {
+    return this.downFlag;
+  }
+  set down(v: boolean) {
+    if (v === this.downFlag) return;
+    this.downFlag = v;
+    this.sim.invalidateRoutes();
+  }
   private pallet: Load | null = null;
   private left = 0;
   private readyAt = 0;
@@ -247,9 +279,13 @@ export class Depalletizer implements FlowNode, BusySource {
     private readonly opts: DepalletizerOptions,
   ) {
     this.id = opts.id;
-    assertPoint(opts.id, 'position', opts.position);
+    assertPoint(opts.id, 'position', opts.position, true);
+    assertFinite(opts.id, 'yaw', opts.yaw);
     assertNonNegative(opts.id, 'cycleTime', opts.cycleTime);
-    assertNonNegative(opts.id, 'cases', opts.cases);
+    assertInteger(opts.id, 'cases', opts.cases);
+    assertNode(opts.id, 'output', opts.output, false);
+    assertNode(opts.id, 'palletOutput', opts.palletOutput, false);
+    if (opts.make !== undefined && typeof opts.make !== 'function') throw new TypeError(`"${opts.id}": make must be a function`);
     this.frame = { origin: { ...opts.position }, yaw: opts.yaw ?? 0 };
     this.busy = new BusyTracker(sim.time);
     sim.add(this);
@@ -283,11 +319,13 @@ export class Depalletizer implements FlowNode, BusySource {
 
   accept(load: Load): void {
     const sim = this.sim;
+    const listed = load.data.cases;
+    if (listed !== undefined && !Array.isArray(listed) && !(Number.isInteger(listed) && (listed as number) >= 0))
+      throw new Error(`"${this.id}": pallet load ${load.id} has data.cases ${JSON.stringify(listed)}; it must be a list of cases or a whole number of them`);
     load.holder = this;
     load.log(sim.time, this.id, 'enter');
     this.pallet = load;
-    const listed = load.data.cases;
-    this.left = Array.isArray(listed) ? listed.length : (this.opts.cases ?? 12);
+    this.left = Array.isArray(listed) ? listed.length : typeof listed === 'number' ? listed : (this.opts.cases ?? 12);
     if (!load.data.stack) {
       const c = { length: this.opts.case?.length ?? 0.4, width: this.opts.case?.width ?? 0.3, height: this.opts.case?.height ?? 0.25 };
       const p = palletPattern(load.length, load.width, c);

@@ -3,7 +3,7 @@ import { type Frame, type Pose, type Vec3, toWorld } from '../math.js';
 import { BusyTracker } from '../metrics.js';
 import { Mover } from '../motion.js';
 import type { Simulation } from '../simulation.js';
-import { assertCapacity, assertFinite, assertNonNegative, assertPoint, assertPositive } from './check.js';
+import { assertFinite, assertInteger, assertNode, assertNonNegative, assertPoint, assertPositive } from './check.js';
 
 export interface VerticalLiftOptions {
   id: string;
@@ -11,9 +11,9 @@ export interface VerticalLiftOptions {
   position: Vec3;
   /** Heading in radians. Default 0. */
   yaw?: number;
-  /** Heights of the transfer levels, in metres (world y). */
+  /** Heights of the transfer levels, in metres (world y): finite and all different (any order; a level's index is its place in this list). Required. */
   levels: number[];
-  /** Loads the carriage takes at once (1–3), placed along local x. Default 1. */
+  /** Loads the carriage takes at once (a whole number, 1–3), placed along local x. Default 1. */
   carriage?: { loads?: number; pitch?: number };
   /** Carriage speed in m/s. Default 2. */
   speed?: number;
@@ -82,8 +82,19 @@ export class VerticalLift implements FlowNode, BusySource {
   readonly pitch: number;
   readonly transferTime: number;
   readonly busy: BusyTracker;
-  /** True while failed: inlets take nothing and the carriage stops after its current move. */
-  down = false;
+  private downFlag = false;
+  /**
+   * True while failed: inlets take nothing and the carriage stops after its current move. Routing avoids it. Setting it directly works like
+   * `failures(sim).set(id, ...)` for routing: cached routes are re-planned.
+   */
+  get down(): boolean {
+    return this.downFlag;
+  }
+  set down(v: boolean) {
+    if (v === this.downFlag) return;
+    this.downFlag = v;
+    this.sim.invalidateRoutes();
+  }
   readonly inlets: LiftInlet[];
   private readonly outputs: (FlowNode | null)[];
   private readonly mover: Mover;
@@ -97,18 +108,27 @@ export class VerticalLift implements FlowNode, BusySource {
     readonly sim: Simulation,
     private readonly opts: VerticalLiftOptions,
   ) {
-    if (!opts.levels.length) throw new Error(`VerticalLift "${opts.id}" needs at least one level`);
-    opts.levels.forEach((y, k) => assertFinite(opts.id, `levels[${k}]`, y));
-    assertPoint(opts.id, 'position', opts.position);
+    if (!Array.isArray(opts.levels) || !opts.levels.length) throw new Error(`VerticalLift "${opts.id}" needs levels: a list of at least one height in metres (got ${JSON.stringify(opts.levels)})`);
+    opts.levels.forEach((y, k) => {
+      if (typeof y !== 'number') throw new Error(`"${opts.id}": levels[${k}] must be a finite number (got ${JSON.stringify(y)})`);
+      assertFinite(opts.id, `levels[${k}]`, y);
+      const j = opts.levels.indexOf(y);
+      if (j !== k) throw new Error(`"${opts.id}": levels[${k}] and levels[${j}] are both at ${y} m; each level needs its own height`);
+    });
+    assertFinite(opts.id, 'yaw', opts.yaw);
+    if (opts.carriage?.loads !== undefined && !(Number.isInteger(opts.carriage.loads) && opts.carriage.loads >= 1 && opts.carriage.loads <= 3)) throw new Error(`"${opts.id}": carriage.loads must be a whole number from 1 to 3 (got ${opts.carriage.loads})`);
+    if (opts.queueCapacity !== Infinity) assertInteger(opts.id, 'queueCapacity', opts.queueCapacity);
+    if (opts.output !== undefined && typeof opts.output !== 'function') throw new TypeError(`"${opts.id}": output must be a function of the level index`);
+    if (opts.route !== undefined && typeof opts.route !== 'function') throw new TypeError(`"${opts.id}": route must be a function`);
+    assertPoint(opts.id, 'position', opts.position, true);
     assertPositive(opts.id, 'speed', opts.speed);
     assertPositive(opts.id, 'accel', opts.accel);
     assertNonNegative(opts.id, 'transferTime', opts.transferTime);
-    assertCapacity(opts.id, 'queueCapacity', opts.queueCapacity);
     assertPositive(opts.id, 'carriage.pitch', opts.carriage?.pitch);
     this.id = opts.id;
     this.frame = { origin: { ...opts.position }, yaw: opts.yaw ?? 0 };
     this.levels = [...opts.levels];
-    this.carriageLoads = Math.max(1, Math.min(3, Math.floor(opts.carriage?.loads ?? 1)));
+    this.carriageLoads = opts.carriage?.loads ?? 1;
     this.pitch = opts.carriage?.pitch ?? 0.7;
     this.transferTime = opts.transferTime ?? 1.5;
     this.mover = new Mover(this.levels[0] as number, { speed: opts.speed ?? 2, accel: opts.accel ?? 2 });
@@ -127,6 +147,8 @@ export class VerticalLift implements FlowNode, BusySource {
 
   /** Set (or clear) the outlet at level `k`. */
   setOutput(level: number, node: FlowNode | null): void {
+    if (!(Number.isInteger(level) && level >= 0 && level < this.levels.length)) throw new Error(`VerticalLift "${this.id}" has levels 0–${this.levels.length - 1}; setOutput got ${level}`);
+    if (node !== null) assertNode(this.id, `output at level ${level}`, node);
     this.outputs[level] = node;
     this.sim.invalidateRoutes();
     this.kick();

@@ -2,6 +2,7 @@ import { type Obb, box, newObb, obbOf, obbOverlap } from './collide/shapes.js';
 import type { Load, FlowNode, LoadSize } from './load.js';
 import { type Pose, pose } from './math.js';
 import type { Path } from './path.js';
+import { assertOneOf } from './equipment/check.js';
 import type { Simulation } from './simulation.js';
 
 /**
@@ -12,7 +13,7 @@ import type { Simulation } from './simulation.js';
  */
 export type BlockedPolicy = 'wait' | 'recirculate';
 
-/** Custom exit choice for a track; return null to keep the load waiting. */
+/** Custom exit choice for a track: return one of its exits, or null to keep the load waiting (anything else throws). */
 export type Router = (load: Load, track: Track, sim: Simulation) => FlowNode | null;
 
 export interface TrackOptions {
@@ -68,13 +69,30 @@ export class Track implements FlowNode {
   blocked = false;
   /** When false, nothing on this track moves (a stopped or failed conveyor). */
   running = true;
-  /** True while failed: stopped, and routing sends loads around it. */
-  down = false;
+  private downFlag = false;
+  /**
+   * True while failed: stopped, and routing sends loads around it. Setting it directly works like
+   * `failures(sim).set(id, ...)` for routing: cached routes are re-planned.
+   */
+  get down(): boolean {
+    return this.downFlag;
+  }
+  set down(v: boolean) {
+    if (v === this.downFlag) return;
+    this.downFlag = v;
+    this.sim.invalidateRoutes();
+  }
 
   constructor(
     readonly sim: Simulation,
     opts: TrackOptions,
   ) {
+    if (!opts || typeof opts.id !== 'string' || !opts.id) throw new TypeError(`Track: id must be a non-empty string, got ${JSON.stringify(opts?.id)}`);
+    if (!opts.path || typeof (opts.path as Partial<Path>).pointAt !== 'function') throw new TypeError(`Track "${opts.id}": path is required (a Path, e.g. Path.line(a, b))`);
+    assertOneOf(opts.id, 'policy', opts.policy, ['wait', 'recirculate'] as const);
+    assertOneOf(opts.id, 'style', opts.style, ['roller', 'belt'] as const);
+    assertOneOf(opts.id, 'supports', opts.supports, ['legs', 'hangers', 'none'] as const);
+    if (opts.router !== undefined && typeof opts.router !== 'function') throw new TypeError(`Track "${opts.id}": router must be a function`);
     this.id = opts.id;
     this.path = opts.path;
     this.speed = opts.speed ?? 0.8;
@@ -99,6 +117,9 @@ export class Track implements FlowNode {
 
   /** Add downstream exits. Returns this track for chaining. */
   connect(...nodes: FlowNode[]): this {
+    nodes.forEach((n, i) => {
+      if (!n || typeof n.canAccept !== 'function' || typeof n.accept !== 'function') throw new TypeError(`Track "${this.id}": connect argument ${i + 1} is not a node (got ${n === undefined ? 'undefined' : String(n)}); was it created yet?`);
+    });
     for (const n of nodes) {
       this.exits.push(n);
       if (n instanceof Track && !n.feeders.includes(this)) n.feeders.push(this);

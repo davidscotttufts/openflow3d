@@ -4,13 +4,13 @@ import type { BusySource, FlowNode, Load, LoadSize } from '../load.js';
 import type { Pose, Vec3 } from '../math.js';
 import { BusyTracker } from '../metrics.js';
 import type { Simulation } from '../simulation.js';
-import { assertNonNegative, assertPoint, assertPositive } from './check.js';
+import { assertInteger, assertNonNegative, assertOneOf, assertPoint, assertPositive, checkTime } from './check.js';
 
 export interface CrewOptions {
   id: string;
-  /** Where the crew waits when there is nothing to do. */
+  /** Where the crew waits when there is nothing to do. Required. */
   home: Vec3;
-  /** People in the crew. Default 1. */
+  /** People in the crew: a whole number, 1 or more. Default 1. */
   size?: number;
   /** Walking speed in m/s. Default 1.2. */
   speed?: number;
@@ -24,9 +24,9 @@ export interface CrewOptions {
   /** Decisions to replace (docs/policies.md). */
   policy?: CrewPolicy;
   /**
-   * Working hours, as [start, end] seconds of the day (repeating daily; an end
-   * before the start runs past midnight). Outside them people finish their task
-   * and go off. Default: always.
+   * Working hours, as [start, end] seconds of the day, each from 0 to 86400
+   * (repeating daily; an end before the start runs past midnight). Outside
+   * them people finish their task and go off. Default: always.
    */
   shifts?: [number, number][];
   /** A break of `length` seconds once a person has worked `after` seconds since the last one (taken between tasks). */
@@ -147,8 +147,18 @@ export class Crew implements FlowNode, BusySource {
     opts: CrewOptions,
   ) {
     this.id = opts.id;
-    assertPoint(opts.id, 'home', opts.home);
-    assertPositive(opts.id, 'size', opts.size);
+    assertPoint(opts.id, 'home', opts.home, true);
+    assertInteger(opts.id, 'size', opts.size);
+    assertOneOf(opts.id, 'route', opts.route, ['manhattan', 'straight'] as const);
+    if (opts.shifts !== undefined) {
+      if (!Array.isArray(opts.shifts)) throw new Error(`"${opts.id}": shifts must be a list of [start, end] seconds of the day`);
+      opts.shifts.forEach((sh, k) => {
+        if (!(Array.isArray(sh) && sh.length === 2 && sh.every((v) => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 86400)))
+          throw new Error(`"${opts.id}": shifts[${k}] must be [start, end] in seconds of the day, each from 0 to 86400 (got ${JSON.stringify(sh)})`);
+      });
+    }
+    if (opts.skills !== undefined && !(Array.isArray(opts.skills) && opts.skills.every((l) => Array.isArray(l) && l.every((x) => typeof x === 'string')))) throw new Error(`"${opts.id}": skills must be a list, per person, of lists of skill names`);
+    if (opts.walkGraph) for (const [k, p] of Object.entries(opts.walkGraph.waypoints ?? {})) assertPoint(opts.id, `walkGraph.waypoints.${k}`, p, true);
     assertPositive(opts.id, 'speed', opts.speed);
     assertNonNegative(opts.id, 'fatigue', opts.fatigue);
     if (opts.breaks) {
@@ -180,7 +190,7 @@ export class Crew implements FlowNode, BusySource {
       }
       this.graph = { pts, adj, trees: new Map() };
     }
-    const n = Math.max(1, Math.floor(opts.size ?? 1));
+    const n = opts.size ?? 1;
     for (let i = 0; i < n; i++) {
       // Stand side by side at home.
       const pos = { x: this.home.x + (i - (n - 1) / 2) * 0.8, y: this.home.y, z: this.home.z };
@@ -268,6 +278,12 @@ export class Crew implements FlowNode, BusySource {
 
   /** Ask for a person. The task waits until someone is free. */
   request(task: CrewTask): void {
+    const who = `"${this.id}": a task${task?.from ? ` from "${task.from}"` : ''}`;
+    if (!task || typeof task !== 'object') throw new TypeError(`"${this.id}": request needs a task ({ at, work, ... })`);
+    if (!(task.at && Number.isFinite(task.at.x) && Number.isFinite(task.at.y ?? 0) && Number.isFinite(task.at.z))) throw new Error(`${who}: at must be a point with finite x, y and z (got ${JSON.stringify(task.at)})`);
+    if (typeof task.work === 'number') checkTime(this.id, `work of a task${task.from ? ` from "${task.from}"` : ''}`, task.work);
+    else if (typeof task.work !== 'function') throw new TypeError(`${who}: work must be a number of seconds or a function (got ${typeof task.work})`);
+    if (task.priority !== undefined && !Number.isFinite(task.priority)) throw new Error(`${who}: priority must be a finite number (got ${task.priority})`);
     // A task nobody can ever do would wait for ever: say so instead.
     if (task.needs && !this.hasSkill(task.needs)) throw new Error(`"${this.id}": a task${task.from ? ` from "${task.from}"` : ''} needs skill "${task.needs}", which nobody in the crew has`);
     const free = this.people.filter((p) => p.state === 'idle' && this.qualified(p, task));
@@ -298,7 +314,7 @@ export class Crew implements FlowNode, BusySource {
     this.walk(p, task.at, () => {
       task.onArrive?.(sim, p.index);
       p.state = 'working';
-      let w = typeof task.work === 'number' ? task.work : task.work(sim);
+      let w = typeof task.work === 'number' ? task.work : checkTime(this.id, `work of a task${task.from ? ` from "${task.from}"` : ''}`, task.work(sim), ' (returned by its work function)');
       if (this.opts.fatigue || this.opts.learning) w = this.pace(p, w);
       sim.schedule(Math.max(0, w), () => {
         sim.metrics.mark(`${this.id}.tasks`, sim.time);

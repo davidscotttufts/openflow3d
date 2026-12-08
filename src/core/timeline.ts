@@ -53,6 +53,13 @@ export class Timeline<T = void> {
     private readonly build: ScenarioBuilder<T>,
     private readonly opts: TimelineOptions = {},
   ) {
+    if (typeof build !== 'function') throw new TypeError('Timeline: the scenario builder must be a function (sim) => ...');
+    const cp = opts.checkpoints;
+    if (cp) {
+      if (!(Number.isFinite(cp.every) && cp.every > 0)) throw new RangeError(`Timeline: checkpoints.every must be a positive number of seconds, got ${cp.every}`);
+      if (cp.keep !== undefined && !(Number.isInteger(cp.keep) && cp.keep >= 1)) throw new RangeError(`Timeline: checkpoints.keep must be a whole number, 1 or more, got ${cp.keep}`);
+      if (cp.horizon !== undefined && !(Number.isFinite(cp.horizon) && cp.horizon >= 0)) throw new RangeError(`Timeline: checkpoints.horizon must be a finite number of seconds, 0 or more, got ${cp.horizon}`);
+    }
     this.reset();
     this.rebuilds = 1;
   }
@@ -106,8 +113,9 @@ export class Timeline<T = void> {
     this.rebuilds++;
   }
 
-  /** Move to simulation time `t` (in seconds). */
+  /** Move to simulation time `t` (in seconds): a finite number (a negative one is the start). */
   seek(t: number): Simulation {
+    if (!(typeof t === 'number' && Number.isFinite(t))) throw new RangeError(`Timeline.seek: time must be a finite number of seconds, got ${t}`);
     if (t < this.current.time - this.current.dt / 2) {
       // Backward: the latest parked run at or before t, else from zero.
       let best = -1;

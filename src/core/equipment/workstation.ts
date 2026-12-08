@@ -2,7 +2,7 @@ import type { BusySource, Failable, FlowNode, Load, LoadSize } from '../load.js'
 import { type Frame, type Pose, type Vec3, toWorld } from '../math.js';
 import { BusyTracker } from '../metrics.js';
 import type { Simulation } from '../simulation.js';
-import { assertNonNegative, assertPoint, assertPositive } from './check.js';
+import { assertFinite, assertInteger, assertNode, assertNonNegative, assertOneOf, assertPoint, checkTime } from './check.js';
 
 export interface WorkstationOptions {
   id: string;
@@ -74,8 +74,19 @@ export class Workstation implements BusySource, Failable {
   readonly operatorAt: readonly [number, number];
   readonly sourcePort: WorkstationPort;
   readonly orderPort: WorkstationPort;
-  /** True while failed: no new picks start, ports take no new loads (a pick under way finishes). */
-  down = false;
+  private downFlag = false;
+  /**
+   * True while failed: no new picks start, ports take no new loads (a pick under way finishes). Routing avoids it. Setting it directly works like
+   * `failures(sim).set(id, ...)` for routing: cached routes are re-planned.
+   */
+  get down(): boolean {
+    return this.downFlag;
+  }
+  set down(v: boolean) {
+    if (v === this.downFlag) return;
+    this.downFlag = v;
+    this.sim.invalidateRoutes();
+  }
 
   /** Fail or repair the station (a failure target: its id). On repair it starts picking again. */
   setDown(down: boolean): void {
@@ -92,10 +103,15 @@ export class Workstation implements BusySource, Failable {
     private readonly opts: WorkstationOptions,
   ) {
     this.id = opts.id;
-    assertPoint(opts.id, 'position', opts.position);
-    assertPositive(opts.id, 'orderPorts', opts.orderPorts);
-    assertPositive(opts.id, 'sourcePorts', opts.sourcePorts);
+    assertPoint(opts.id, 'position', opts.position, true);
+    assertFinite(opts.id, 'yaw', opts.yaw);
+    assertInteger(opts.id, 'orderPorts', opts.orderPorts);
+    assertInteger(opts.id, 'sourcePorts', opts.sourcePorts);
+    assertOneOf(opts.id, 'operator', opts.operator, ['human', 'robot'] as const);
     if (typeof opts.pickTime === 'number') assertNonNegative(opts.id, 'pickTime', opts.pickTime);
+    else if (opts.pickTime !== undefined && typeof opts.pickTime !== 'function') throw new TypeError(`"${opts.id}": pickTime must be a number of seconds or a function (got ${typeof opts.pickTime})`);
+    assertNode(opts.id, 'sourceOutput', opts.sourceOutput, false);
+    assertNode(opts.id, 'orderOutput', opts.orderOutput, false);
     assertNonNegative(opts.id, 'maxHold', opts.maxHold);
     this.frame = { origin: { ...opts.position }, yaw: opts.yaw ?? 0 };
     this.busy = new BusyTracker(sim.time);
@@ -169,7 +185,8 @@ export class Workstation implements BusySource, Failable {
       const n = this.picksFor(source, order);
       if (n <= 0) continue;
       const pt = this.opts.pickTime ?? 4;
-      const each = typeof pt === 'number' ? pt : pt(source, order, this.sim);
+      const each = typeof pt === 'number' ? pt : checkTime(this.id, 'pickTime', pt(source, order, this.sim), ` (returned for source load ${source.id}, order load ${order.id})`);
+      checkTime(this.id, 'picks', n, ` (for source load ${source.id}, order load ${order.id})`);
       this.working = true;
       this.heldSince = null;
       this.busy.set(this.sim.time, true);

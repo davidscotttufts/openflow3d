@@ -515,6 +515,7 @@
       "canAccept: (_load: LoadSize) => boolean",
       "carry: { readonly ahead: number; readonly height: number; }",
       "checkPart: (part: string, index: number) => string | null",
+      "deadlockAfter: number",
       "distance: (a: number, b: number) => number",
       "distanceTo: (vehicle: number, waypoint: string) => number",
       "down: boolean",
@@ -563,6 +564,7 @@
     ],
     "FleetOptions": [
       "carry?: { ahead?: number; height?: number; }",
+      "deadlockAfter?: number",
       "handlingTime?: number",
       "homes?: string[]",
       "id: string",
@@ -1361,7 +1363,8 @@
     ],
     "SimEvents": [
       "availability: { target: string; down: boolean; }",
-      "processed: { station: string; load: Load; }"
+      "processed: { station: string; load: Load; }",
+      "warning: { message: string; }"
     ],
     "Simulation": [
       "new (opts?: SimulationOptions) => Simulation",
@@ -1378,6 +1381,7 @@
       "failable: (id: string) => Failable | undefined",
       "forEachLoad: (fn: (load: Load, pose: Pose) => void) => void",
       "getLoad: (id: number) => Load | undefined",
+      "hasId: (id: string) => boolean",
       "historyLog: HistoryRow[]",
       "invalidateRoutes: () => void",
       "loadCount: number",
@@ -1405,7 +1409,9 @@
       "streamMode: \"shared\" | \"separate\"",
       "time: number",
       "track: (opts: TrackOptions) => Track",
-      "tracks: readonly Track[]"
+      "tracks: readonly Track[]",
+      "warn: (message: string) => void",
+      "warnings: string[]"
     ],
     "SimulationOptions": [
       "dt?: number",
@@ -1885,6 +1891,7 @@
       "output: FlowNode",
       "packing: (load: LoadSize) => { across: number; up: number; deep: number; turned: boolean; pitchAcross: number; pitchDeep: number; height: number; }",
       "poseOf: (load: Load, out: Pose) => Pose",
+      "rng: Rng",
       "sim: Simulation",
       "step: () => void",
       "trailer: { readonly length: number; readonly width: number; readonly height: number; }",

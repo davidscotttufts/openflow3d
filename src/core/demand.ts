@@ -1,5 +1,5 @@
 import { type DecisionContext, decisionContext } from './policy.js';
-import { type Dist, sample } from './dist.js';
+import { type Dist, checkDist, sample } from './dist.js';
 import type { Station } from './equipment/station.js';
 import type { StorageAisle } from './equipment/storage.js';
 import type { Load } from './load.js';
@@ -11,7 +11,9 @@ import type { Simulation } from './simulation.js';
 /**
  * An arrival rate that changes over the day: points of [hour, rate per hour],
  * joined by straight lines and repeated every `period` hours (default 24).
- * A single number is a constant rate.
+ * A single number is a constant rate. Hours must lie in [0, period] (a point
+ * at `period` closes the day); a point at hour 30 of a 24-hour day would never
+ * be reached, so it throws.
  */
 export class RateProfile {
   private readonly pts: [number, number][];
@@ -23,11 +25,14 @@ export class RateProfile {
     this.period = period;
     if (typeof points === 'number') this.pts = [[0, points]];
     else {
+      if (!Array.isArray(points)) throw new TypeError(`RateProfile: expected a rate per hour or a list of [hour, rate] points, got ${JSON.stringify(points)}`);
       if (!points.length) throw new Error('RateProfile needs at least one point');
+      for (const p of points) if (!Array.isArray(p) || p.length !== 2) throw new TypeError(`RateProfile: each point must be [hour, rate], got ${JSON.stringify(p)}`);
       this.pts = [...points].sort((a, b) => a[0] - b[0]);
     }
     for (const [h, r] of this.pts) {
       if (!Number.isFinite(h)) throw new RangeError(`RateProfile: hour must be a finite number, got ${h}`);
+      if (h < 0 || h > period) throw new RangeError(`RateProfile: hour ${h} is outside the period (0 to ${period} hours); it would never be reached`);
       if (!(Number.isFinite(r) && r >= 0)) throw new RangeError(`RateProfile: rate must be a non-negative finite number, got ${r} at hour ${h}`);
     }
     this.peak = Math.max(...this.pts.map((p) => p[1]));
@@ -67,17 +72,20 @@ export class RateProfile {
 // ---------------------------------------------------------------- SKU mix
 
 export interface SkuMix {
-  /** Number of SKUs. */
+  /** Number of SKUs: a whole number, 1 or more. */
   count: number;
-  /** Zipf exponent: 0 = all equally popular, 1 = classic long tail. Default 1. */
+  /** Zipf exponent: 0 = all equally popular, 1 = classic long tail. A finite number. Default 1. */
   zipf?: number;
 }
 
-/** Draws SKU indexes (0-based) with a Zipf popularity curve. */
+/** Draws SKU indexes (0-based) with a Zipf popularity curve. Throws on a bad `count` or `zipf`. */
 export class SkuSampler {
   private readonly cdf: Float64Array;
   constructor(readonly mix: SkuMix) {
-    const n = Math.max(1, Math.floor(mix.count));
+    if (!mix || typeof mix !== 'object') throw new TypeError(`SkuSampler: expected { count, zipf? }, got ${String(mix)}`);
+    if (!(Number.isInteger(mix.count) && mix.count >= 1)) throw new RangeError(`SkuSampler: count must be a whole number, 1 or more, got ${mix.count}`);
+    if (mix.zipf !== undefined && !(typeof mix.zipf === 'number' && Number.isFinite(mix.zipf))) throw new RangeError(`SkuSampler: zipf must be a finite number, got ${mix.zipf}`);
+    const n = mix.count;
     const s = mix.zipf ?? 1;
     this.cdf = new Float64Array(n);
     let total = 0;
@@ -124,14 +132,14 @@ export interface OrderStreamOptions {
   id?: string;
   /** Orders per hour: a constant or a daily profile of [hour, orders per hour]. */
   rate: number | [number, number][];
-  /** Lines per order. Default 1. */
+  /** Lines per order (rounded to a whole number, at least 1). Checked like any `Dist`. Default 1. */
   lines?: Dist;
   skus: SkuMix;
   /** SKU name for an index. Default SKU-0001 style. */
   skuName?: (i: number) => string;
   /** Called with each new order. */
   onOrder: (order: Order, sim: Simulation) => void;
-  /** Stop after this many orders. */
+  /** Stop after this many orders: a whole number, 1 or more. Default unlimited. */
   limit?: number;
 }
 
@@ -149,6 +157,14 @@ export class OrderStream {
     private readonly opts: OrderStreamOptions,
   ) {
     this.id = opts.id ?? 'orders';
+    if (!opts.skus) throw new Error(`OrderStream "${this.id}": skus is required ({ count, zipf? })`);
+    if (typeof opts.onOrder !== 'function') throw new TypeError(`OrderStream "${this.id}": onOrder must be a function (called with each new order)`);
+    if (opts.lines !== undefined) {
+      const err = checkDist(opts.lines);
+      if (err) throw new RangeError(`OrderStream "${this.id}": lines ${err}`);
+    }
+    if (opts.limit !== undefined && !(Number.isInteger(opts.limit) && opts.limit >= 1)) throw new RangeError(`OrderStream "${this.id}": limit must be a whole number, 1 or more, got ${opts.limit}`);
+    if (opts.skuName !== undefined && typeof opts.skuName !== 'function') throw new TypeError(`OrderStream "${this.id}": skuName must be a function`);
     this.rng = sim.rngFor(`demand:${this.id}`);
     this.profile = new RateProfile(opts.rate);
     this.sampler = new SkuSampler(opts.skus);

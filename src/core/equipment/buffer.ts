@@ -1,11 +1,11 @@
 import type { FlowNode, Load, LoadSize } from '../load.js';
 import { type Pose, type Vec3, toWorld } from '../math.js';
 import type { Simulation } from '../simulation.js';
-import { assertCapacity, assertPoint, assertPositive } from './check.js';
+import { assertInteger, assertNode, assertPoint, assertPositive } from './check.js';
 
 export interface BufferOptions {
   id: string;
-  /** Where waiting loads go next. */
+  /** Where waiting loads go next. Required. */
   output: FlowNode;
   /** Loads it holds at most. Default unlimited. */
   capacity?: number;
@@ -26,7 +26,19 @@ export class Buffer implements FlowNode {
   readonly id: string;
   readonly capacity: number;
   output: FlowNode;
-  down = false;
+  private downFlag = false;
+  /**
+   * True while failed; routing avoids it. Setting it directly works like
+   * `failures(sim).set(id, ...)` for routing: cached routes are re-planned.
+   */
+  get down(): boolean {
+    return this.downFlag;
+  }
+  set down(v: boolean) {
+    if (v === this.downFlag) return;
+    this.downFlag = v;
+    this.sim.invalidateRoutes();
+  }
   private readonly queue: { load: Load; since: number }[] = [];
   /** Arrival number of each waiting load; its place in the queue is that minus `served`. */
   private readonly seqOf = new Map<Load, number>();
@@ -42,7 +54,8 @@ export class Buffer implements FlowNode {
     opts: BufferOptions,
   ) {
     this.id = opts.id;
-    assertCapacity(opts.id, 'capacity', opts.capacity);
+    assertNode(opts.id, 'output', opts.output);
+    if (opts.capacity !== Infinity) assertInteger(opts.id, 'capacity', opts.capacity);
     assertPositive(opts.id, 'pitch', opts.pitch);
     assertPoint(opts.id, 'position', opts.position);
     this.output = opts.output;

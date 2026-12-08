@@ -13,8 +13,8 @@ const cwd = (globalThis as any).process.cwd() as string;
 const built = distFresh(); // the built library, up to date (see helpers/dist.ts)
 
 /** The server over stdio; `raw` writes a line as is, `call` a request; `lines` holds every reply. */
-function server(dir = cwd) {
-  const p = spawn(node, [new URL('../bin/openflow3d-mcp.mjs', import.meta.url).pathname], { stdio: ['pipe', 'pipe', 'pipe'], cwd: dir });
+function server(dir = cwd, env: Record<string, string> = {}) {
+  const p = spawn(node, [new URL('../bin/openflow3d-mcp.mjs', import.meta.url).pathname], { stdio: ['pipe', 'pipe', 'pipe'], cwd: dir, env: { ...(globalThis as any).process.env, ...env } });
   let stderr = '';
   p.stderr.on('data', (d: unknown) => (stderr += String(d)));
   const lines: any[] = [];
@@ -204,7 +204,9 @@ describe('MCP server: tasks', () => {
   }, 60_000);
 
   it.skipIf(!built)('answers cheap tools at once while every worker is busy', async () => {
-    const s = server();
+    // The long tasks run 500 h per evaluation, over the default 7-day limit (raised here to the 30-day ceiling): without raising it they
+    // failed validation at once (so no worker was busy) and only timing hid it.
+    const s = server(cwd, { OPENFLOW3D_MCP_MAX_DURATION: String(30 * 86400) });
     try {
       const variables = [{ name: 'servers', path: 'nodes[id=servers].capacity', type: 'int', min: 1, max: 8 }];
       const long = [];

@@ -3,7 +3,10 @@ import type { BusySource, FailableParts, FlowNode, Load, LoadSize } from '../loa
 import { type Pose, pose } from '../math.js';
 import type { Path } from '../path.js';
 import type { Simulation } from '../simulation.js';
-import { assertPositive } from './check.js';
+import { assertInteger, assertNode, assertOneOf, assertPositive } from './check.js';
+
+/** Closest carriers may be, centre to centre, in metres: closer ones would overlap. */
+const MIN_CARRIER_PITCH = 0.3;
 
 /**
  * The sorter decision a policy can take over: which chute a load goes to (a
@@ -20,7 +23,11 @@ export interface LoopSorterOptions {
   policy?: SorterPolicy;
   /** The closed loop the carriers run on (its end should meet its start). */
   path: Path;
-  /** Number of carriers (trays or cross-belt cells), evenly spaced. Default: one per `pitch` metres. */
+  /**
+   * Number of carriers (trays or cross-belt cells), evenly spaced. Default:
+   * one per `pitch` metres. They must be at least 0.3 m
+   * apart, or they would overlap.
+   */
   carriers?: number;
   /** Carrier pitch in metres when `carriers` is not given. Default 1.0. */
   pitch?: number;
@@ -95,7 +102,19 @@ export class LoopSorter implements FlowNode, BusySource, FailableParts {
   readonly pitch: number;
   speed: number;
   readonly maxLaps: number;
-  down = false;
+  private downFlag = false;
+  /**
+   * True while failed; routing avoids it. Setting it directly works like
+   * `failures(sim).set(id, ...)` for routing: cached routes are re-planned.
+   */
+  get down(): boolean {
+    return this.downFlag;
+  }
+  set down(v: boolean) {
+    if (v === this.downFlag) return;
+    this.downFlag = v;
+    this.sim.invalidateRoutes();
+  }
   /** Distance of carrier 0 along the loop. */
   private offset = 0;
   private readonly carriers: Carrier[];
@@ -119,7 +138,12 @@ export class LoopSorter implements FlowNode, BusySource, FailableParts {
     assertPositive(opts.id, 'pitch', opts.pitch);
     if (opts.carriers !== undefined && !(Number.isInteger(opts.carriers) && opts.carriers >= 1)) throw new Error(`"${opts.id}": carriers must be a whole number, 1 or more (got ${opts.carriers})`);
     if (opts.maxLaps !== undefined && !(opts.maxLaps >= 1)) throw new Error(`"${opts.id}": maxLaps must be 1 or more (got ${opts.maxLaps})`);
+    if (!opts.path || typeof opts.path.pointAt !== 'function') throw new TypeError(`"${opts.id}": path is required (the closed loop, a Path)`);
     if (!(opts.path.length > 0)) throw new Error(`"${opts.id}": the loop path has no length`);
+    assertOneOf(opts.id, 'style', opts.style, ['tilt-tray', 'cross-belt'] as const);
+    const count = opts.carriers ?? Math.floor(opts.path.length / (opts.pitch ?? 1));
+    if (count >= 1 && opts.path.length / count < MIN_CARRIER_PITCH - 1e-9)
+      throw new Error(`"${opts.id}": ${count} carriers on a ${opts.path.length.toFixed(1)} m loop are ${((opts.path.length / count) * 100).toFixed(1)} cm apart; they need at least ${MIN_CARRIER_PITCH} m (at most ${Math.floor(opts.path.length / MIN_CARRIER_PITCH + 1e-9)} carriers)`);
     this.policy = opts.policy ?? null;
     this.path = opts.path;
     this.style = opts.style ?? 'tilt-tray';
@@ -139,6 +163,8 @@ export class LoopSorter implements FlowNode, BusySource, FailableParts {
   /** Add an induct point; returns the node that conveyors lead into. */
   addInduct(opts: InductOptions): FlowNode {
     this.checkAt(opts.at, 'induct');
+    assertInteger(opts.id, 'capacity', opts.capacity);
+    if (opts.place !== undefined && !(Array.isArray(opts.place) && opts.place.length === 2 && opts.place.every((v) => Number.isFinite(v)))) throw new Error(`"${opts.id}": place must be [dx, dz] with finite numbers (got ${JSON.stringify(opts.place)})`);
     const induct = new SorterInduct(this, opts);
     this.inductList.push(induct);
     this.sim.add(induct);
@@ -148,6 +174,7 @@ export class LoopSorter implements FlowNode, BusySource, FailableParts {
   /** Add a discharge chute. Returns this sorter for chaining. */
   addChute(opts: ChuteOptions): this {
     this.checkAt(opts.at, 'chute');
+    assertNode(this.id, `chute at ${opts.at} m: node`, opts.node);
     this.chutes.push({ at: opts.at, node: opts.node, reject: !!opts.reject });
     this.sim.invalidateRoutes();
     return this;

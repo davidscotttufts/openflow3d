@@ -1,9 +1,10 @@
-import { type Dist, sample } from '../dist.js';
+import { type Dist, checkDist, sample } from '../dist.js';
 import type { BusySource, FlowNode, Load, LoadInit, LoadSize } from '../load.js';
 import { type Frame, type Pose, type Vec3, toWorld } from '../math.js';
 import { BusyTracker } from '../metrics.js';
 import type { Simulation } from '../simulation.js';
-import { assertNonNegative, assertPoint, assertPositive } from './check.js';
+import { assertFinite, assertNode, assertNonNegative, assertPoint, assertPositive } from './check.js';
+import type { Rng } from '../rng.js';
 
 export interface TruckDockOptions {
   id: string;
@@ -13,7 +14,11 @@ export interface TruckDockOptions {
   yaw?: number;
   /** "inbound": trucks arrive full and are unloaded; "outbound": trucks arrive empty and are loaded. */
   mode: 'inbound' | 'outbound';
-  /** Seconds between truck arrivals. */
+  /**
+   * Seconds between truck arrivals (a `Dist`; draws under 1 s count as 1 s).
+   * Drawn from `sim.rng`, or from the stream `demand:<id>` when the simulation
+   * uses `streams: 'separate'`.
+   */
   interval: Dist;
   /** Time of the first arrival. Default 0. */
   firstAt?: number;
@@ -30,7 +35,12 @@ export interface TruckDockOptions {
   load?: LoadInit;
   /** Inbound: describe each load (overrides `load`). */
   make?: (sim: Simulation) => LoadInit;
-  /** Inbound: where unloaded loads go. */
+  /**
+   * Inbound: where unloaded loads go. Can be set later (`dock.output = node`).
+   * An inbound dock with no output when a truck is unloaded removes the
+   * loads from the simulation (they still count in `<id>.loads`) and raises a
+   * `sim.warn`ing once, since that is rarely meant.
+   */
   output?: FlowNode;
   /** Outbound: seconds a truck waits at the door before it leaves part-full. Default: until full. */
   maxDwell?: number;
@@ -65,7 +75,19 @@ export class TruckDock implements FlowNode, BusySource {
   readonly mode: 'inbound' | 'outbound';
   readonly capacity: number;
   readonly busy: BusyTracker;
-  down = false;
+  private downFlag = false;
+  /**
+   * True while failed; routing avoids it. Setting it directly works like
+   * `failures(sim).set(id, ...)` for routing: cached routes are re-planned.
+   */
+  get down(): boolean {
+    return this.downFlag;
+  }
+  set down(v: boolean) {
+    if (v === this.downFlag) return;
+    this.downFlag = v;
+    this.sim.invalidateRoutes();
+  }
   /** Loads in the truck at the door. */
   readonly loads: Load[] = [];
   /** Trucks waiting in the yard. */
@@ -93,8 +115,16 @@ export class TruckDock implements FlowNode, BusySource {
     this.id = opts.id;
     const id = opts.id;
     if (opts.mode !== 'inbound' && opts.mode !== 'outbound') throw new Error(`"${id}": mode must be "inbound" or "outbound" (got ${String(opts.mode)})`);
-    assertPoint(id, 'position', opts.position);
+    assertPoint(id, 'position', opts.position, true);
     if (typeof opts.interval === 'number') assertPositive(id, 'interval', opts.interval);
+    else {
+      const err = checkDist(opts.interval);
+      if (err) throw new Error(`"${id}": interval ${err} (got ${JSON.stringify(opts.interval)})`);
+    }
+    assertFinite(id, 'yaw', opts.yaw);
+    assertNode(id, 'output', opts.output, false);
+    if (opts.make !== undefined && typeof opts.make !== 'function') throw new TypeError(`"${id}": make must be a function`);
+    if (opts.unloadTo !== undefined && !(Array.isArray(opts.unloadTo) && opts.unloadTo.length === 2 && opts.unloadTo.every((v) => Number.isFinite(v)))) throw new Error(`"${id}": unloadTo must be [x, z] with finite numbers (got ${JSON.stringify(opts.unloadTo)})`);
     if (opts.capacity !== undefined && !(Number.isInteger(opts.capacity) && opts.capacity >= 1)) throw new Error(`"${id}": capacity must be a whole number, 1 or more (got ${opts.capacity})`);
     for (const k of ['length', 'width', 'height'] as const) assertPositive(id, `trailer.${k}`, opts.trailer?.[k]);
     for (const k of ['firstAt', 'handlingTime', 'maxDwell', 'maneuverTime'] as const) assertNonNegative(id, k, opts[k]);
@@ -104,14 +134,18 @@ export class TruckDock implements FlowNode, BusySource {
     this.trailer = { length: opts.trailer?.length ?? 13.6, width: opts.trailer?.width ?? 2.45, height: opts.trailer?.height ?? 2.6 };
     this.busy = new BusyTracker(sim.time);
     sim.add(this);
+    this.rng = sim.rngFor(`demand:${id}`);
     const arrive = () => {
       this.yard++;
       sim.metrics.mark(`${this.id}.arrivals`, sim.time);
       sim.metrics.stat(`${this.id}.yardMax`).add(this.yard);
-      sim.schedule(Math.max(1, sample(opts.interval, sim.rng)), arrive);
+      sim.schedule(Math.max(1, sample(opts.interval, this.rng)), arrive);
     };
     sim.at(opts.firstAt ?? 0, arrive);
   }
+
+  /** Generator for truck arrivals: `sim.rngFor('demand:<id>')` (`sim.rng` unless streams are separate). */
+  readonly rng: Rng;
 
   get output(): FlowNode | undefined {
     return this.opts.output;
@@ -261,7 +295,10 @@ export class TruckDock implements FlowNode, BusySource {
             sim.metrics.mark(`${this.id}.loads`, sim.time);
             next.log(t, this.id, 'unloaded');
             if (out) out.accept(next);
-            else sim.removeLoad(next);
+            else {
+              sim.warn(`"${this.id}": an inbound dock with no output removes the loads it unloads; set its output`);
+              sim.removeLoad(next);
+            }
             this.nextHandle = t + (this.opts.handlingTime ?? 30);
           }
           if (this.loads.length === 0) this.depart();

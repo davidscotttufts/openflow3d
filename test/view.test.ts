@@ -191,13 +191,13 @@ describe('FlowView after dispose, and on a warmed-up simulation', () => {
 
   // The view starts its Monitor when it is built; on a Simulation that has already run, the
   // first samples must not count the run before the view as busy time in the first window.
-  // TODO(r2-engine): enable once the core Monitor fix (busyShare baseline for a late Monitor) is on main.
-  it.skip('a view built on a simulation that has already run shows true utilisation, not ~100%', () => {
+  it('a view built on a simulation that has already run shows true utilisation, not ~100%', () => {
     const sim = new Simulation({ seed: 1 });
     const k = new Sink(sim, { id: 'k' });
     const st = new Station(sim, { id: 'st', position: vec3(0, 0.8, 0), processTime: 10, output: k });
     new Source(sim, { id: 'src', output: st, interval: 40 }); // st is 25% busy
-    sim.run(1000);
+    // Stop where st is idle (busy 1000–1010, idle to 1040): from 1000 it really is 100% busy for the first 5 s.
+    sim.run(1015);
     const { v } = view({ source: sim, bottlenecks: { threshold: 0.5 }, heat: 'utilisation' });
     v.seek(sim.time + 5.02);
     expect(v.bottlenecks).toEqual([]);

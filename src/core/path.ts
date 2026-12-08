@@ -56,6 +56,7 @@ export class Path {
 
   /** Position and heading at distance `s` along the path (clamped to [0, length]). */
   pointAt(s: number, out: Pose): Pose {
+    if (s !== s) throw new RangeError('Path.pointAt: distance is NaN');
     const cum = this.cum;
     const n = this.points.length;
     const d = s <= 0 ? 0 : s >= this.length ? this.length : s;

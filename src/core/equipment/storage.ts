@@ -219,8 +219,19 @@ export class StorageAisle implements FlowNode {
   readonly liftLoads: number;
   /** Where retrieved loads are sent. Can be set after construction. */
   output: FlowNode | undefined;
-  /** True while the whole aisle is failed. */
-  down = false;
+  private downFlag = false;
+  /**
+   * True while the whole aisle is failed. Routing avoids it. Setting it directly works like
+   * `failures(sim).set(id, ...)` for routing: cached routes are re-planned.
+   */
+  get down(): boolean {
+    return this.downFlag;
+  }
+  set down(v: boolean) {
+    if (v === this.downFlag) return;
+    this.downFlag = v;
+    this.sim.invalidateRoutes();
+  }
   readonly queueCapacity: number;
   readonly shuttleSpec: HandlerSpec;
   readonly liftSpec: HandlerSpec;
@@ -272,7 +283,7 @@ export class StorageAisle implements FlowNode {
   ) {
     this.id = opts.id;
     const id = opts.id;
-    assertPoint(id, 'position', opts.position);
+    assertPoint(id, 'position', opts.position, true);
     for (const k of ['levels', 'bays', 'bufferCapacity', 'queueCapacity', 'liftLoads'] as const) {
       const v = opts[k];
       if (v !== undefined && !(Number.isInteger(v) && v >= 1)) throw new Error(`"${id}": ${k} must be a whole number, 1 or more (got ${v})`);
@@ -555,10 +566,18 @@ export class StorageAisle implements FlowNode {
     return target;
   }
 
-  /** Fill `count` random free slots with new loads (uses the simulation RNG). */
+  /**
+   * Fill `count` random free slots with new loads (uses the simulation RNG).
+   * `count` must be a whole number, 0 or more (anything else throws). Asking
+   * for more than there are free slots fills them all and raises a
+   * `sim.warn`ing; the returned list holds the loads actually stored.
+   */
   fill(count: number, make: (i: number) => Parameters<Simulation['createLoad']>[0] = () => ({})): Load[] {
     const free: number[] = [];
     for (let i = 0; i < this.slots.length; i++) if (!this.slots[i] && !this.reserved[i]) free.push(i);
+    if (!(Number.isInteger(count) && count >= 0)) throw new RangeError(`"${this.id}": fill count must be a whole number, 0 or more (got ${count})`);
+    if (count > free.length) this.sim.warn(`"${this.id}": fill(${count}) asks for more loads than the ${free.length} free slots (of ${this.slots.length}); it stores ${free.length}`);
+    if (typeof make !== 'function') throw new TypeError(`"${this.id}": fill's make must be a function of the index`);
     const out: Load[] = [];
     for (let i = 0; i < count && free.length; i++) {
       const k = Math.floor(this.sim.rng.next() * free.length);

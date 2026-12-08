@@ -19,6 +19,16 @@ Each type of equipment is a class in `openflow3d` (core) and a node `type` in sc
 Constructors check their numbers: a speed, time, capacity or position that is
 negative, zero where that makes no sense, or not finite throws an error naming
 the node and the option (`"st": processTime must be a finite number, 0 or more (got -1)`).
+They check the rest of their options the same way:
+
+- **Counts are whole numbers.** Capacities, carriers, ports, crew sizes, cases per layer, `limit` and the like throw on 2.5 rather than rounding it.
+- **Choices are spelt right.** `policy`, `style`, `kind`, `traffic`, `operator`, `route` and `mode` throw on a value they don't know (`"x": policy must be one of "wait", "recirculate" (got "recirc")`).
+- **Required parts are there.** A station's `position` and `processTime`, a source's and a buffer's `output`, a drop-off's `output`, a chute's `node`, a lift's `levels` and a crew's `home` throw when left out, at build time rather than at the first load.
+- **Distributions are valid.** A dock's `interval` and an order stream's `lines` go through `checkDist`; `sample()` itself throws on an invalid distribution (`{ exp: -1 }`, `{ lognormal: [0, 1] }`) instead of returning a negative number or NaN.
+- **Your functions' answers are checked.** A `processTime`, `pickTime`, crew `work` or source `interval` function that returns NaN or a negative number throws, naming the equipment and the load.
+- **Ids are unique.** Every node, source and piece of equipment in one simulation needs its own id; a second one throws `Duplicate node id`.
+
+Things that are probably mistakes but needn't stop a run raise a **warning** instead: `sim.warn(message)` keeps each distinct message once in `sim.warnings` and announces it to `sim.on('warning', ...)` listeners (or `console.warn` when there are none). Warnings so far: a load whose `dest` names no node, an inbound dock with no output, a failure scheduled in the past, a storage `fill` asking for more than fits, and a fleet that locked up.
 
 Some equipment exposes **sub-nodes** that conveyors lead into:
 - sorter inducts;
@@ -120,6 +130,17 @@ Utilisation is the share of carriers that are loaded.
     grid-like layouts. On a single two-way corridor and on a one-way loop,
     the default did better (`bench/dispatch.ts`). There, two vehicles that
     meet face to face fall back to the default's step-aside manoeuvre.
+  - **Lockups.** With the default, a dense fleet can lock up: vehicles on
+    their way to a pickup or drop-off stand still, or step aside and back,
+    and none gets closer. The fleet notices when none has got closer (or
+    loaded or unloaded) for `deadlockAfter` seconds (default 60, or 6 ×
+    `patience`), counts it in `<id>.deadlocks`, raises a warning, and plans
+    with PIBT for that long to untangle it (twice as long after each further
+    lockup) before reserving again. Waiting for a failed vehicle is not a
+    lockup. A layout that keeps locking up wants `"traffic": "pibt"`, fewer
+    vehicles or more lanes: on an 8 × 6 grid with 20 vehicles the default now
+    keeps delivering (it used to stop for good), but PIBT delivers several
+    times more.
 - **Where loads wait and go down:** by default, loads wait on the pickup waypoint, queued along −x, and are set down on the drop-off waypoint.
   - `place: [dx, dz]` on a pickup or drop-off moves that spot off the waypoint, e.g. beside the lane. A vehicle loading or unloading there turns to face it.
   - `queueHeading` (degrees, 0 = +x, 90 = +z) on a pickup is the direction further waiting loads queue in, away from the place. Loads lie along it.
@@ -140,7 +161,8 @@ Utilisation is the share of carriers that are loaded.
 ```
 
 - **Palletizer:** builds a pallet from `perLayer × layers` cases, then sends it on as one load. The pallet's `data.cases` lists the case ids.
-- **Depalletizer:** sends a pallet's cases on one by one. Then the empty pallet leaves through `palletOutput`, or is removed. A pallet whose `data.cases` is an empty list sends no cases.
+- **Depalletizer:** sends a pallet's cases on one by one. Then the empty pallet leaves through `palletOutput`, or is removed. How many cases: the pallet's `data.cases` (a list, one entry per case, as the palletizer writes it, or a whole number), else `cases` (default 12). A pallet whose `data.cases` is an empty list sends no cases; any other kind of `data.cases` throws when the pallet arrives. Without an `output`, cases are removed as they come off.
+- **Counts:** `perLayer`, `layers` and `cases` are whole numbers, 1 or more.
 - **Layers:** the palletizer lays each layer out to suit the case size. If `perLayer` cases don't fit on one layer, the stack gets more layers.
 - **Random destinations:** a `dest` given as a list draws one entry at random for each load.
 
@@ -151,8 +173,8 @@ Utilisation is the share of carriers that are loaded.
 { "type": "dock", "id": "out-1", "position": [30, 0, 20], "yaw": -90, "mode": "outbound", "interval": 2700, "capacity": 26, "maxDwell": 2400 }
 ```
 
-- **Arrivals:** trucks arrive every `interval` seconds. If the door is busy, they wait in the yard.
-- **Inbound:** a truck is unloaded one load every `handlingTime` seconds.
+- **Arrivals:** trucks arrive every `interval` seconds (a number or a distribution, checked when the dock is built). If the door is busy, they wait in the yard. Draws come from `sim.rng`, or from the stream `demand:<id>` with `streams: 'separate'`, like sources.
+- **Inbound:** a truck is unloaded one load every `handlingTime` seconds onto `output`. Without an output the unloaded loads are removed (still counted in `<id>.loads`) and the dock raises a warning.
 - **Outbound:** a truck takes loads until it is full, or until `maxDwell` seconds have passed. It is full at `capacity` loads, or sooner when fewer of its loads fit in the trailer.
 - **Packing:** loads are packed inside the trailer (`trailer`, default 13.6 × 2.45 × 2.6 m) by their own size: across, then up in layers, then deeper. A truck never takes more than fits.
 - **Positioning:** trucks back up to the door along the dock's −x direction, so use `yaw` to point them out of the building.
@@ -173,6 +195,7 @@ Utilisation is the share of carriers that are loaded.
 - **Storing:** infeed → lift → the level's in-rack buffer → shuttle → slot. **Retrieving** (`aisle.retrieve(load)` or `retrieveWhere`): slot → shuttle → out-buffer → lift → outfeed → `output`.
 - **Sizes:** `levels`, `bays` (per side), `depth` (1 or 2 loads per bay per side), `bayPitch`, `slotDepth`, `firstLevel`, `levelHeight`, `transferHeight`, `frontLength` (lift to first bay).
 - **Queues:** `bufferCapacity` in-rack buffer places per level and direction (default 2); `queueCapacity` infeed and outfeed places at the front (default 3).
+- **Initial stock:** `aisle.fill(count, make?)` stores `count` new loads in random free slots and returns them. `count` must be a whole number; asking for more than there are free slots fills them all and raises a warning.
 - **Double-deep:** a load goes to the deep position only past an empty front one. Retrieving a deep load first moves the front load to another slot on the level (`<id>.relocations`). If the level has no free slot to move it to, the deep load waits (counted once in `<id>.relocationBlocked`) and the shuttle serves other requests; it never passes through the front load.
 
 ### Multi-load lifts
@@ -226,6 +249,7 @@ const lift = new VerticalLift(sim, { id: 'vl', position: vec3(5, 0, 0), levels: 
 feed.connect(lift.inlet(0));
 ```
 
+- **Levels:** `levels` lists the heights, all different, in any order; a level's number is its place in the list. `setOutput(level, node)` and `inlet(level)` throw on a level the lift doesn't have.
 - **Inlets:** connect tracks to `lift.inlet(level)` (id `<id>.in<level>`); each holds `queueCapacity` loads.
 - **Serving:** the carriage fetches from the inlet whose front load has waited longest, takes up to `carriage.loads` (1–3) that leave at the same level, moves with trapezoid motion (`speed`, `accel`), and hands them to that level's outlet (`output(level)`, or `setOutput`).
 - **Where a load leaves:** `route(load, from, lift)` returns a level; by default, the outlet fewest hops from `load.dest`, else the first outlet other than the level it came in at. A `route` that names a level with no outlet throws, naming the lift, the load and the level, because the load could never leave and would block its inlet.
@@ -234,7 +258,7 @@ feed.connect(lift.inlet(0));
 
 ## Rates
 
-Throughput counters are recorded with timestamps, so `sim.metrics.ratePerHour(name, now, window)` works on them:
+Throughput counters are recorded with timestamps, so `sim.metrics.ratePerHour(name, now, window)` works on them (events after `now` don't count; `metrics.inc` and `mark` throw on a count that isn't a finite number):
 - the sorter's `sorted`, `rejected`, `recirculated` and `inducted`;
 - the dock's `arrivals`, `loads` and `trucks`;
 - the palletizer's `cases` and `pallets`;
@@ -250,6 +274,8 @@ A custom component is a class that implements `FlowNode` (`canAccept`, `accept`,
 | `busyTimes(now)`: `[key, busy seconds]` per part | utilisation heat and `utilisation` KPIs |
 | `checkPart` / `setPartDown`: named parts that fail on their own | `failures(sim)` and scenario `failures` |
 | `Failable` (`id`, `down`, `setDown(down)`): equipment that isn't a `FlowNode` but fails as a whole | `failures(sim)` and scenario `failures` |
+
+Routes by destination are cached. Built-in equipment re-plans them whenever its `down` changes, however it is set (`node.down = true` works like `failures(sim).set(id, true)` for routing). A custom node that changes its own `down` should call `sim.invalidateRoutes()`.
 
 To draw it, add an `EquipmentRenderer` through the view's `renderers` option.
 

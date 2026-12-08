@@ -105,15 +105,21 @@ export class ShiftingBottleneck {
     this.interval = opts.interval ?? 60;
     if (!(Number.isFinite(this.interval) && this.interval > 0)) throw new RangeError(`ShiftingBottleneck: interval must be a positive number of seconds, got ${opts.interval}`);
     this.activeAt = opts.active ?? 0.98;
+    if (!(typeof this.activeAt === 'number' && this.activeAt > 0 && this.activeAt <= 1)) throw new RangeError(`ShiftingBottleneck: active must be a share above 0 and at most 1, got ${opts.active}`);
+    if (opts.include !== undefined && typeof opts.include !== 'function') throw new TypeError('ShiftingBottleneck: include must be a function of the part id');
     this.include = opts.include ?? (() => true);
     this.started = sim.time;
     this.next = sim.time + this.interval;
+    // Measure from now: the first interval counts too.
+    this.last = busyTotals(sim);
+    this.lastTime = sim.time;
     sim.add(this);
   }
 
   /** Forget everything measured so far (e.g. after a warm-up). */
   reset(): void {
-    this.last = null;
+    this.last = busyTotals(this.sim);
+    this.lastTime = this.sim.time;
     this.runStart.clear();
     this.sole.clear();
     this.shift.clear();

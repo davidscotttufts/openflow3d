@@ -38,8 +38,15 @@ export interface Placement {
   pitch?: number;
 }
 
-export const box = (length: number, width: number, height: number): BoxShape => ({ kind: 'box', length, width, height });
-export const cylinder = (radius: number, height: number): CylinderShape => ({ kind: 'cylinder', radius, height });
+const dim = (what: string, k: string, v: number): number => {
+  if (!(typeof v === 'number' && Number.isFinite(v) && v >= 0)) throw new RangeError(`${what}: ${k} must be a finite number ≥ 0, got ${v}`);
+  return v;
+};
+
+/** A box shape, metres. Throws unless every size is a finite number ≥ 0. */
+export const box = (length: number, width: number, height: number): BoxShape => ({ kind: 'box', length: dim('box', 'length', length), width: dim('box', 'width', width), height: dim('box', 'height', height) });
+/** An upright cylinder shape, metres. Throws unless both sizes are finite numbers ≥ 0. */
+export const cylinder = (radius: number, height: number): CylinderShape => ({ kind: 'cylinder', radius: dim('cylinder', 'radius', radius), height: dim('cylinder', 'height', height) });
 
 /**
  * A box in world space: centre, three unit axes (u along the heading, v up,
