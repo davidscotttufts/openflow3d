@@ -117,19 +117,20 @@ describe('MCP budgets', () => {
       const nodes: unknown[] = [...queue.nodes];
       for (let i = 0; i < 200_000; i++) nodes.push({ type: 'sink', id: `s${i}` });
       const big = { ...queue, nodes };
+      // Send the huge call and a ping back to back. Answered on the main thread, the
+      // ping would wait for the whole scenario to be read; on a worker it overtakes it.
+      // Reply order proves it, with no wall-clock threshold to trip on a loaded machine.
       const shown = s.tool('show_scenario', { scenario: big });
-      await new Promise((res) => setTimeout(res, 20));
-      const p0 = Date.now();
       const ping = await s.call('ping');
-      const pingMs = Date.now() - p0;
-      // The ping is answered while the scenario is still being read (not queued behind it on the main thread).
-      const answeredBeforeShow = !s.lines.some((m) => m.result?.structuredContent?.scene);
       const r = await shown;
+      const at = (pred: (m: any) => boolean) => s.lines.findIndex(pred);
+      const pingAt = at((m) => m.id === ping.id);
+      const showAt = at((m) => !!m.result?.structuredContent?.scene);
       expect(ping.result).toBeDefined();
-      expect(answeredBeforeShow).toBe(true);
+      expect(pingAt).toBeGreaterThanOrEqual(0);
+      expect(showAt).toBeGreaterThan(pingAt);
       expect(r.isError).toBeUndefined();
       expect(r.structuredContent.summary).toMatch(/200001 sinks/);
-      expect(pingMs).toBeLessThan(1500);
     } finally {
       s.close();
     }
