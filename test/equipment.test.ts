@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   Depalletizer,
   Fleet,
+  type FlowNode,
   type Load,
   LoopSorter,
   Palletizer,
@@ -326,5 +327,65 @@ describe('workstation failures, holding and rates', () => {
     const { sim } = runScenario(distributionCentreSpec(), { duration: 3600 });
     expect(sim.metrics.ratePerHour('sorter.sorted', sim.time, 1800)).toBeGreaterThan(0);
     expect(sim.metrics.ratePerHour('depal.cases', sim.time, 3600) + sim.metrics.ratePerHour('pal-1.cases', sim.time, 3600)).toBeGreaterThan(0);
+  });
+});
+
+describe('regressions from a full-site audit', () => {
+  it('a workstation port counts finished loads that cannot leave yet', () => {
+    const sim = new Simulation();
+    const ws = new Workstation(sim, { id: 'ws', position: vec3(), orderPorts: 3, pickTime: 1 });
+    let open = false;
+    const got: Load[] = [];
+    const exit: FlowNode = {
+      id: 'exit',
+      outlets: () => [],
+      canAccept: () => open,
+      accept: (l: Load) => {
+        got.push(l);
+        sim.removeLoad(l);
+      },
+      poseOf: (_l: Load, out) => out,
+    };
+    ws.orderOutput = exit;
+    ws.sourceOutput = new Sink(sim, { id: 'totes' });
+    // Orders with nothing to pick finish at once, then wait for the exit.
+    new Source(sim, { id: 'orders', output: ws.orderPort, interval: 1, limit: 20, make: () => ({ data: { need: {} } }) });
+    sim.run(60);
+    expect(ws.waitingToLeave.length + ws.orderPort.loads.length).toBe(3);
+    expect(ws.orderPort.canAccept(sim.createLoad())).toBe(false);
+    // Waiting loads keep the port's slots, so they don't overlap anything past it.
+    const p = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 };
+    const zs = ws.waitingToLeave.map((l) => ws.orderPort.poseOf(l, p).z).sort((a, b) => a - b);
+    expect(zs).toEqual([0.8, 1.5, 2.2].map((z) => expect.closeTo(z, 6)));
+    open = true;
+    sim.run(120);
+    expect(got.length).toBe(20);
+  });
+
+  it('an idle vehicle on a pickup waypoint takes the job of a vehicle it blocks', () => {
+    // d - a - p - b with parking spurs h0 (off a), h1 and h2 (off b). Vehicles start at a, b and
+    // p; the one at p is down when two loads arrive, so the other two are sent and find it in
+    // the way, with both its neighbours taken.
+    const sim = new Simulation();
+    const fleet = new Fleet(sim, {
+      id: 'amr',
+      waypoints: { a: vec3(0, 0, 0), b: vec3(6, 0, 0), p: vec3(3, 0, 0), d: vec3(-3, 0, 0), h0: vec3(0, 0, 3), h1: vec3(6, 0, 3), h2: vec3(6, 0, -3) },
+      lanes: [['d', 'a'], ['a', 'p'], ['p', 'b'], ['a', 'h0'], ['b', 'h1'], ['b', 'h2']],
+      vehicles: 3,
+      homes: ['a', 'b', 'p'],
+      handlingTime: 1,
+    });
+    const pick = fleet.addPickup({ id: 'in', at: 'p', capacity: 2 });
+    fleet.addDropoff({ id: 'out', at: 'd', output: new Sink(sim, { id: 'sink' }) });
+    failures(sim).schedule('amr/vehicle/2', 0, 5);
+    sim.schedule(1, () => {
+      pick.accept(sim.createLoad());
+      pick.accept(sim.createLoad());
+    });
+    sim.run(600);
+    expect(sim.metrics.count('sink.consumed')).toBe(2);
+    expect(sim.metrics.count('amr.handovers')).toBeGreaterThan(0);
+    // Nobody is left idle on the pickup or the drop-off.
+    for (const v of fleet.vehicles) if (v.state === 'idle') expect(['p', 'd']).not.toContain(fleet.waypointIds[v.node]);
   });
 });

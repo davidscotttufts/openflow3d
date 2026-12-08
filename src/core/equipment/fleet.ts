@@ -132,6 +132,8 @@ export class Fleet implements FlowNode, BusySource, FailableParts {
   private readonly pickupList: FleetPickup[] = [];
   private readonly dropoffList: FleetDropoff[] = [];
   private readonly homes: number[];
+  /** Waypoints of pickups and drop-offs: idle vehicles don't stay on them. */
+  private readonly service = new Set<number>();
   private readonly tree = new Map<number, { dist: Float64Array; prev: Int32Array }>();
 
   constructor(
@@ -211,6 +213,7 @@ export class Fleet implements FlowNode, BusySource, FailableParts {
   addPickup(opts: PickupOptions): FlowNode {
     const p = new FleetPickup(this, opts.id, this.waypointIndex(opts.at), opts.capacity ?? 4, opts.place ?? [0, 0], opts.queueHeading);
     this.pickupList.push(p);
+    this.service.add(p.waypoint);
     this.sim.add(p);
     return p;
   }
@@ -219,6 +222,7 @@ export class Fleet implements FlowNode, BusySource, FailableParts {
   addDropoff(opts: DropoffOptions): FlowNode {
     const d = new FleetDropoff(this, opts.id, this.waypointIndex(opts.at), opts.output, opts.place ?? [0, 0]);
     this.dropoffList.push(d);
+    this.service.add(d.waypoint);
     this.sim.add(d);
     return d;
   }
@@ -354,14 +358,25 @@ export class Fleet implements FlowNode, BusySource, FailableParts {
     let best = -1;
     let bestD = Infinity;
     for (const h of this.homes) {
-      if (taken.has(h) || (this.owner[h] !== -1 && this.owner[h] !== v.index)) continue;
+      if (this.service.has(h) || taken.has(h) || (this.owner[h] !== -1 && this.owner[h] !== v.index)) continue;
       const d = this.distance(here, h);
       if (d < bestD) {
         best = h;
         bestD = d;
       }
     }
-    if (best < 0 || best === here) {
+    // No home free: wait on the nearest free waypoint that isn't a pickup or drop-off.
+    if (best < 0 && this.service.has(here)) {
+      for (let w = 0; w < this.waypoints.length; w++) {
+        if (this.service.has(w) || taken.has(w) || (this.owner[w] !== -1 && this.owner[w] !== v.index)) continue;
+        const d = this.distance(here, w);
+        if (d < bestD) {
+          best = w;
+          bestD = d;
+        }
+      }
+    }
+    if (best < 0 || best === here || bestD === Infinity) {
       v.state = 'idle';
       v.route = [];
       return;
@@ -369,17 +384,36 @@ export class Fleet implements FlowNode, BusySource, FailableParts {
     this.go(v, best, 'parking');
   }
 
+  /**
+   * `v` is on its way to a pickup whose waypoint an idle, empty vehicle is
+   * standing on: hand the job to that vehicle, which is already there, and
+   * send `v` to park. True if handed over.
+   */
+  private handOver(v: VehicleInternal, holder: number): boolean {
+    const b = this.vehicleList[holder];
+    const p = v.pickup;
+    if (!b || !p || v.state !== 'toPickup' || b.down || b.moving || b.load || b.route.length || b.state !== 'idle' || b.node !== p.waypoint) return false;
+    b.pickup = p;
+    b.state = 'toPickup';
+    b.busy.set(this.sim.time, true);
+    v.pickup = null;
+    v.route = [];
+    v.waitingSince = null;
+    this.park(v);
+    this.sim.metrics.inc(`${this.id}.handovers`);
+    return true;
+  }
+
   /** Ask an idle vehicle at waypoint `w` to move to a free neighbour that `except` doesn't need next. */
   private nudge(w: number, except: number): void {
     const v = this.vehicleList[this.owner[w]!];
     if (!v || v.down || v.moving || v.state !== 'idle') return;
-    for (const e of this.adj[w]!) {
-      if (this.owner[e.to] === -1 && e.to !== except) {
-        v.route = [e.to];
-        v.state = 'parking';
-        return;
-      }
-    }
+    const free = this.adj[w]!.filter((e) => this.owner[e.to] === -1 && e.to !== except);
+    // Prefer a waypoint that isn't a pickup or drop-off.
+    const e = free.find((x) => !this.service.has(x.to)) ?? free[0];
+    if (!e) return;
+    v.route = [e.to];
+    v.state = 'parking';
   }
 
   /**
@@ -526,6 +560,7 @@ export class Fleet implements FlowNode, BusySource, FailableParts {
             v.waitingSince = sim.time;
             sim.metrics.inc(`${this.id}.blockedWaits`);
           }
+          if (next === v.route.at(-1) && this.handOver(v, holder)) continue;
           this.nudge(next, v.node);
           const waited = sim.time - v.waitingSince;
           if (waited > this.patience) {
@@ -544,9 +579,17 @@ export class Fleet implements FlowNode, BusySource, FailableParts {
         }
         continue;
       }
+      if (v.state === 'idle' && !v.load && this.service.has(v.node) && this.sim.time - this.lastClear >= 1) {
+        this.lastClear = this.sim.time;
+        this.park(v);
+        continue;
+      }
       this.arrive(v);
     }
   }
+
+  /** When an idle vehicle was last sent off a pickup or drop-off waypoint. */
+  private lastClear = -Infinity;
 
   /** Turn a stopped vehicle towards a place offset from its waypoint. */
   private face(v: VehicleInternal, place: readonly [number, number]): void {

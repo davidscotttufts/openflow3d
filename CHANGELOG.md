@@ -22,6 +22,8 @@ Geometry fixes, so nothing floats, stands inside equipment or passes through any
   - Waiting loads at a pickup queue by their own lengths.
   - Pickups and drop-offs take `place` (where loads wait or go down, off the waypoint and the lane), and pickups take `queueHeading`. A vehicle turns to face the place while loading or unloading.
   - `carry` sets where a carried load sits, e.g. on a forklift's forks.
+  - Fix: a fleet could deadlock when an idle vehicle stood on a pickup waypoint whose loads were already promised to vehicles it blocked. Now the idle vehicle takes over the job (`<fleet>.handovers`). Idle vehicles leave pickup and drop-off waypoints, and moving one aside prefers other waypoints.
+- **Workstation fix:** a port counts finished loads still waiting for room downstream, so it no longer takes more than its capacity. Those loads stay in their port's slots.
 - **Collision world:** `simulationWorld` includes palletizer and depalletizer frame posts, and its `vehicles` option sizes a fleet's lane strips to its vehicles.
 - **Conveyor supports:**
   - Track `supports`: `"legs"` (the default), `"hangers"` up to the view's `ceiling` (default 6 m), or `"none"`.

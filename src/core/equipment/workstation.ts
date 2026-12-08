@@ -83,7 +83,7 @@ export class Workstation implements BusySource, Failable {
   }
   private working = false;
   private readonly visits = new WeakMap<Load, number>();
-  private readonly leaving: { load: Load; to: FlowNode | undefined }[] = [];
+  private readonly leaving: { load: Load; to: FlowNode | undefined; from: WorkstationPort }[] = [];
 
   constructor(
     readonly sim: Simulation,
@@ -225,13 +225,13 @@ export class Workstation implements BusySource, Failable {
     port.take(load);
     if (from === 'order') this.sim.metrics.mark(`${this.id}.orders`, this.sim.time);
     else this.sim.metrics.mark(`${this.id}.sources`, this.sim.time);
-    this.leaving.push({ load, to: from === 'source' ? this.opts.sourceOutput : this.opts.orderOutput });
+    this.leaving.push({ load, to: from === 'source' ? this.opts.sourceOutput : this.opts.orderOutput, from: port });
     this.release();
   }
 
   private release(): void {
     for (let i = 0; i < this.leaving.length; ) {
-      const { load, to } = this.leaving[i] as { load: Load; to: FlowNode | undefined };
+      const { load, to } = this.leaving[i]!;
       if (!to) {
         this.leaving.splice(i, 1);
         this.sim.removeLoad(load);
@@ -262,8 +262,18 @@ export class Workstation implements BusySource, Failable {
     if (s >= 0) return toWorld(this.frame, 0, 0, -0.8 - s * 0.7, out);
     const o = this.orderPort.loads.indexOf(load);
     if (o >= 0) return toWorld(this.frame, 0, 0, 0.8 + o * 0.7, out);
+    // A finished load waiting for room downstream keeps a slot of its port, after the loads still there.
     const w = this.leaving.findIndex((l) => l.load === load);
-    return toWorld(this.frame, -0.8, 0, (w - 0.5) * 0.7, out);
+    const port = this.leaving[w]?.from ?? this.orderPort;
+    const k = port.loads.length + this.leaving.slice(0, w).filter((l) => l.from === port).length;
+    return port === this.sourcePort ? toWorld(this.frame, 0, 0, -0.8 - k * 0.7, out) : toWorld(this.frame, 0, 0, 0.8 + k * 0.7, out);
+  }
+
+  /** Finished loads from `port` still waiting for room downstream. */
+  leavingFrom(port: WorkstationPort): number {
+    let n = 0;
+    for (const l of this.leaving) if (l.from === port) n++;
+    return n;
   }
 }
 
@@ -288,7 +298,8 @@ export class WorkstationPort implements FlowNode {
   }
 
   canAccept(_load: LoadSize): boolean {
-    return !this.station.down && this.loads.length < this.capacity;
+    // Finished loads that can't leave yet still take a place.
+    return !this.station.down && this.loads.length + this.station.leavingFrom(this) < this.capacity;
   }
 
   accept(load: Load): void {
