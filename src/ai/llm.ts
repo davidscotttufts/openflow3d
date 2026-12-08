@@ -20,9 +20,9 @@ export interface LanguageModelDeciderOptions {
   cache?: Record<string, string>;
   /** Only use the cache: a prompt not in it gets the built-in rule. For exact, offline replays. */
   offline?: boolean;
-  /** Calls allowed in total. Past it, decisions use the built-in rule. Default: no limit. */
+  /** Calls allowed in total, retries included. Past it, decisions use the built-in rule. Default: no limit. */
   maxCalls?: number;
-  /** Calls allowed per hour of simulated time. Default: no limit. */
+  /** Calls allowed per hour of simulated time, retries included. Default: no limit. */
   maxCallsPerSimHour?: number;
   /**
    * Milliseconds to wait for one model call. A call that takes longer counts
@@ -32,7 +32,7 @@ export interface LanguageModelDeciderOptions {
   timeoutMs?: number;
   /** Extra instructions placed before every question (goals, site rules). */
   instructions?: string;
-  /** Times a failed model call (thrown error or rejected promise) is retried before falling back to the built-in rule. Default 0. */
+  /** Times a failed model call (thrown error or rejected promise) is retried before falling back to the built-in rule. Each retry is a call: it counts against `maxCalls` and `maxCallsPerSimHour`, and isn't made past them. Default 0. */
   retries?: number;
   /** Round the time shown in the prompt to this many seconds, so the same situation a little later shares a cache entry. Default: no rounding (0.1 s). */
   timeBucket?: number;
@@ -98,16 +98,38 @@ Answer with JSON only: {"station": "<station id>"} or {"wait": true}.`;
   }
 }
 
-/** Read a model's reply as an answer to `req`; undefined if it isn't a usable one. */
-export function parseDecision(req: DecisionRequest, text: string): DecisionAnswer | 'invalid' {
-  const m = /\{[\s\S]*\}/.exec(text);
-  if (!m) return 'invalid';
-  let j: Record<string, unknown>;
-  try {
-    j = JSON.parse(m[0]);
-  } catch {
-    return 'invalid';
+/**
+ * The JSON objects in a reply, in order: each balanced `{…}` (braces inside
+ * strings ignored) that parses as a JSON object. Text around them, code
+ * fences and other braces are skipped.
+ */
+function jsonObjects(text: string): Record<string, unknown>[] {
+  const out: Record<string, unknown>[] = [];
+  for (let start = text.indexOf('{'); start >= 0; start = text.indexOf('{', start + 1)) {
+    let depth = 0;
+    let inStr = false;
+    for (let i = start; i < text.length; i++) {
+      const c = text[i];
+      if (inStr) {
+        if (c === '\\') i++;
+        else if (c === '"') inStr = false;
+      } else if (c === '"') inStr = true;
+      else if (c === '{') depth++;
+      else if (c === '}' && --depth === 0) {
+        try {
+          const j: unknown = JSON.parse(text.slice(start, i + 1));
+          if (j && typeof j === 'object' && !Array.isArray(j)) out.push(j as Record<string, unknown>);
+        } catch {
+          // Not JSON (prose in braces, a template): try the next '{'.
+        }
+        break;
+      }
+    }
   }
+  return out;
+}
+
+function answerOf(req: DecisionRequest, j: Record<string, unknown>): DecisionAnswer | 'invalid' {
   if (j.wait === true) return null;
   switch (req.point) {
     case 'assign': {
@@ -124,6 +146,20 @@ export function parseDecision(req: DecisionRequest, text: string): DecisionAnswe
       return typeof j.station === 'string' && v.stations.some((s) => s.id === j.station) ? j.station : 'invalid';
     }
   }
+  return 'invalid';
+}
+
+/**
+ * Read a model's reply as an answer to `req`: the first JSON object in the
+ * text that is a valid answer (other text and other braces, such as an
+ * example or an object that doesn't fit, are skipped); 'invalid' if none is.
+ */
+export function parseDecision(req: DecisionRequest, text: string): DecisionAnswer | 'invalid' {
+  for (const j of jsonObjects(text)) {
+    const a = answerOf(req, j);
+    if (a !== 'invalid') return a;
+  }
+  return 'invalid';
 }
 
 function key(model: string, prompt: string): string {
@@ -177,9 +213,20 @@ export function languageModelDecider(opts: LanguageModelDeciderOptions): Languag
   };
   if (!Number.isInteger(retries) || retries < 0) throw new Error(`languageModelDecider: retries must be a whole number ≥ 0 (got ${retries})`);
   if (opts.timeBucket !== undefined && !(opts.timeBucket > 0 && Number.isFinite(opts.timeBucket))) throw new Error(`languageModelDecider: timeBucket must be a positive number of seconds (got ${opts.timeBucket})`);
-  const complete = async (prompt: string): Promise<string | undefined> => {
+  const perHour = new Map<number, number>();
+  /** Whether the call budget (maxCalls, maxCallsPerSimHour) allows one more call in this simulated hour. */
+  const budgetLeft = (hour: number) => (opts.maxCalls === undefined || stats.calls < opts.maxCalls) && (opts.maxCallsPerSimHour === undefined || (perHour.get(hour) ?? 0) < opts.maxCallsPerSimHour);
+  const countCall = (hour: number) => {
+    stats.calls++;
+    perHour.set(hour, (perHour.get(hour) ?? 0) + 1);
+  };
+  // Retries are calls too: each one counts against maxCalls and maxCallsPerSimHour, and none is made past them.
+  const complete = async (prompt: string, hour: number): Promise<string | undefined> => {
     for (let attempt = 0; ; attempt++) {
-      if (attempt > 0) stats.calls++;
+      if (attempt > 0) {
+        if (!budgetLeft(hour)) return undefined;
+        countCall(hour);
+      }
       try {
         const text = await withTimeout(opts.model.complete(prompt));
         if (typeof text !== 'string') throw new Error(`model returned ${typeof text}, not a string`);
@@ -190,7 +237,6 @@ export function languageModelDecider(opts: LanguageModelDeciderOptions): Languag
       }
     }
   };
-  const perHour = new Map<number, number>();
   const inFlight = new Map<string, Promise<string | undefined>>();
   const fallback = (): DecisionAnswer => {
     stats.fallbacks++;
@@ -208,13 +254,11 @@ export function languageModelDecider(opts: LanguageModelDeciderOptions): Languag
       else {
         const hour = Math.floor(req.t / 3600);
         if (opts.offline) return fallback();
-        if (opts.maxCalls !== undefined && stats.calls >= opts.maxCalls) return fallback();
-        if (opts.maxCallsPerSimHour !== undefined && (perHour.get(hour) ?? 0) >= opts.maxCallsPerSimHour) return fallback();
         let p = inFlight.get(k);
         if (!p) {
-          stats.calls++;
-          perHour.set(hour, (perHour.get(hour) ?? 0) + 1);
-          p = complete(prompt);
+          if (!budgetLeft(hour)) return fallback();
+          countCall(hour);
+          p = complete(prompt, hour);
           inFlight.set(k, p);
         }
         try {

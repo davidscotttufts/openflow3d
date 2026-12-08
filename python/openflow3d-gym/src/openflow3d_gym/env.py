@@ -23,12 +23,16 @@ def _choice_index(action) -> int:
     raise ValueError(f"action must be a whole number (a choice index), not {action!r}")
 
 
+MAX_CHOICES = 4096  # as the server (src/ai/env.ts)
+MAX_HORIZON = 2_592_000  # 30 days, SCENARIO_LIMITS.maxDuration
+
+
 def _check_limits(horizon, max_choices) -> None:
     """Clear errors for a horizon or max_choices the server would reject or misuse."""
-    if isinstance(max_choices, bool) or not isinstance(max_choices, (int, np.integer)) or max_choices < 1:
-        raise ValueError(f"max_choices must be a whole number >= 1, not {max_choices!r}")
-    if horizon is not None and (isinstance(horizon, bool) or not isinstance(horizon, (int, float, np.integer, np.floating)) or not np.isfinite(horizon) or horizon <= 0):
-        raise ValueError(f"horizon must be a finite number of seconds > 0, not {horizon!r}")
+    if isinstance(max_choices, bool) or not isinstance(max_choices, (int, np.integer)) or not 1 <= max_choices <= MAX_CHOICES:
+        raise ValueError(f"max_choices must be a whole number from 1 to {MAX_CHOICES}, not {max_choices!r}")
+    if horizon is not None and (isinstance(horizon, bool) or not isinstance(horizon, (int, float, np.integer, np.floating)) or not np.isfinite(horizon) or not 0 < horizon <= MAX_HORIZON):
+        raise ValueError(f"horizon must be a finite number of seconds > 0 and at most {MAX_HORIZON} (30 days), not {horizon!r}")
 
 
 class Openflow3dEnv(gym.Env):

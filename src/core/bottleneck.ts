@@ -53,7 +53,7 @@ export function utilisationReport(sim: Simulation, from?: BusyMark): BusyShare[]
 }
 
 export interface ShiftingOptions {
-  /** Seconds between samples. Default 60. */
+  /** Seconds between samples, at least the time step `dt`. Default 60. */
   interval?: number;
   /** Busy share within a sample at or above which a part counts as active (not waiting). Default 0.98. */
   active?: number;
@@ -106,6 +106,8 @@ export class ShiftingBottleneck {
     warnUnknownKeys((m) => sim.warn(m), 'ShiftingBottleneck', opts, ['interval', 'active', 'include']);
     this.interval = opts.interval ?? 60;
     if (!(Number.isFinite(this.interval) && this.interval > 0)) throw new RangeError(`ShiftingBottleneck: interval must be a positive number of seconds, got ${opts.interval}`);
+    // One sample per step at most: a shorter interval would silently sample once a step instead.
+    if (this.interval < sim.dt - 1e-12) throw new RangeError(`ShiftingBottleneck: interval (${this.interval} s) must be at least the time step (dt = ${sim.dt} s)`);
     this.activeAt = opts.active ?? 0.98;
     if (!(typeof this.activeAt === 'number' && this.activeAt > 0 && this.activeAt <= 1)) throw new RangeError(`ShiftingBottleneck: active must be a share above 0 and at most 1, got ${opts.active}`);
     if (opts.include !== undefined && typeof opts.include !== 'function') throw new TypeError('ShiftingBottleneck: include must be a function of the part id');

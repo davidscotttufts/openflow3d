@@ -73,11 +73,23 @@ export function mlpScore(net: MlpSpec, x: readonly number[]): number {
   return h[0]!;
 }
 
+/** The largest network `fleet.mlp` / `crew.mlp` / `release.mlp` accept: layers, and weights plus biases. */
+const MLP_MAX_LAYERS = 64;
+const MLP_MAX_PARAMS = 1_000_000;
+
 /** Check a network's shape for `inputs` features; throws on a mistake. */
 export function checkMlp(net: MlpSpec, inputs: number): void {
   if (!net || !Array.isArray(net.layers) || !net.layers.length) throw new Error('network needs at least one layer');
+  if (net.layers.length > MLP_MAX_LAYERS) throw new Error(`network has ${net.layers.length} layers; at most ${MLP_MAX_LAYERS} are allowed`);
   let n = inputs;
+  let params = 0;
   net.layers.forEach((l, k) => {
+    if (!l || typeof l !== 'object') throw new Error(`layer ${k}: must be { w, b, act? }`);
+    if (Array.isArray(l.b)) {
+      params += l.b.length * (n + 1);
+      // Checked before the rows are walked, so an oversized network fails at once.
+      if (params > MLP_MAX_PARAMS) throw new Error(`network has more than ${MLP_MAX_PARAMS} weights (layer ${k}); it is scored at every decision, so keep it small`);
+    }
     if (!Array.isArray(l.b) || !Array.isArray(l.w) || l.w.length !== l.b.length) throw new Error(`layer ${k}: w needs one row per output`);
     for (const row of l.w) if (!Array.isArray(row) || row.length !== n || !row.every(Number.isFinite)) throw new Error(`layer ${k}: each row of w needs ${n} finite numbers`);
     if (!l.b.every(Number.isFinite)) throw new Error(`layer ${k}: b must be finite numbers`);
@@ -120,8 +132,8 @@ const POINT = { fleet: 'assign', crew: 'chooseTask', release: 'station' } as con
 /** A weighted sum of the features (higher wins). */
 export function linearPolicy(kind: 'fleet' | 'crew' | 'release', weights: readonly number[], scale?: readonly number[]): FleetPolicy | CrewPolicy | ReleasePolicy {
   const n = CHOICE_FEATURES[POINT[kind]].length;
-  if (weights.length !== n || !weights.every(Number.isFinite)) throw new Error(`${kind}.linear: weights needs ${n} numbers (${CHOICE_FEATURES[POINT[kind]].join(', ')})`);
-  if (scale && (scale.length !== n || !scale.every(Number.isFinite))) throw new Error(`${kind}.linear: scale needs ${n} finite numbers`);
+  if (!Array.isArray(weights) || weights.length !== n || !weights.every(Number.isFinite)) throw new Error(`${kind}.linear: weights needs ${n} numbers (${CHOICE_FEATURES[POINT[kind]].join(', ')})`);
+  if (scale != null && (!Array.isArray(scale) || scale.length !== n || !scale.every(Number.isFinite))) throw new Error(`${kind}.linear: scale needs ${n} finite numbers`);
   return scoringPolicy(kind as 'fleet', (x) => {
     let s = 0;
     for (let i = 0; i < n; i++) s += weights[i]! * x[i]! * (scale ? scale[i]! : 1);
@@ -133,7 +145,7 @@ export function linearPolicy(kind: 'fleet' | 'crew' | 'release', weights: readon
 export function mlpPolicy(kind: 'fleet' | 'crew' | 'release', net: MlpSpec, scale?: readonly number[]): FleetPolicy | CrewPolicy | ReleasePolicy {
   const n = CHOICE_FEATURES[POINT[kind]].length;
   checkMlp(net, n);
-  if (scale && (scale.length !== n || !scale.every(Number.isFinite))) throw new Error(`${kind}.mlp: scale needs ${n} finite numbers`);
+  if (scale != null && (!Array.isArray(scale) || scale.length !== n || !scale.every(Number.isFinite))) throw new Error(`${kind}.mlp: scale needs ${n} finite numbers`);
   return scoringPolicy(kind as 'fleet', (x) => mlpScore(net, scale ? x.map((v, i) => v * scale[i]!) : x));
 }
 

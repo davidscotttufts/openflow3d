@@ -50,7 +50,7 @@ export function agentMarkers(sources: readonly (Fleet | Crew)[], opts: AgentMark
   };
 }
 
-/** Markers at recent near misses (the last `within` seconds, default 60). */
+/** Markers at recent near misses (the last `within` seconds, default 60; none later than now). */
 export function nearMissMarkers(monitor: ProximityMonitor, opts: { within?: number; color?: number } = {}): (sim: Simulation) => AgentMarker[] {
   const within = opts.within ?? 60;
   const color = opts.color ?? 0xd2491b;
@@ -58,6 +58,8 @@ export function nearMissMarkers(monitor: ProximityMonitor, opts: { within?: numb
     const out: AgentMarker[] = [];
     for (let i = monitor.events.length - 1; i >= 0; i--) {
       const e = monitor.events[i]!;
+      // After seeking back, events later than now are in the future: not shown.
+      if (e.t > sim.time) continue;
       if (e.t < sim.time - within) break;
       out.push({ at: { x: e.at.x, y: e.at.y + 1.8, z: e.at.z }, text: `near miss ${e.distance.toFixed(2)} m · ${e.person} / ${e.vehicle}`, color });
     }
@@ -65,7 +67,7 @@ export function nearMissMarkers(monitor: ProximityMonitor, opts: { within?: numb
   };
 }
 
-/** Markers over vehicles showing their latest recorded `assign` decision (the last `within` seconds, default 30). */
+/** Markers over vehicles showing their latest recorded `assign` decision (the last `within` seconds, default 30; none later than now, so a seek back shows no negative ages). */
 export function decisionMarkers(fleet: Fleet, log: DecisionLog, opts: { within?: number; height?: number; color?: number } = {}): (sim: Simulation) => AgentMarker[] {
   const within = opts.within ?? 30;
   const h = opts.height ?? 2.6;
@@ -73,6 +75,8 @@ export function decisionMarkers(fleet: Fleet, log: DecisionLog, opts: { within?:
     const latest = new Map<number, { t: number; pickup: string }>();
     for (let i = log.records.length - 1; i >= 0; i--) {
       const r = log.records[i]!;
+      // After seeking back (a replay, a timeline), decisions later than now haven't happened yet: not shown.
+      if (r.t > sim.time) continue;
       if (r.t < sim.time - within) break;
       if (r.owner !== fleet.id || r.point !== 'assign' || !r.answer || typeof r.answer !== 'object') continue;
       const a = r.answer as { pickup: string; vehicle: number };

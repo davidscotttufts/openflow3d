@@ -1,0 +1,69 @@
+// The published benchmark figures, pinned: docs/learning.md (bench/dispatch.ts)
+// and docs/equipment.md (bench/pibt-grid.ts). Both changed once without anyone
+// noticing (#32's lockup rescue made waypoint reservation better), so an
+// engine change that moves them must fail here and update the docs with it.
+//
+// Each bench takes tens of seconds of solid computation. It runs in a child
+// process (tsx), awaited, so the test worker stays responsive to Vitest under
+// load instead of blocking its thread.
+import { describe, expect, it } from 'vitest';
+
+const mod = (m: string) => import(m) as Promise<any>;
+const { spawn } = await mod('node:child_process');
+const { existsSync } = await mod('node:fs');
+const { fileURLToPath } = await mod('node:url');
+const proc = (globalThis as any).process;
+
+// tsx's command line, next to its esm/api entry (OF3D_TSX points at another copy, as in pool-node.test.ts).
+const tsxCli = ((): string | null => {
+  const api = proc.env.OF3D_TSX ? new URL(proc.env.OF3D_TSX) : new URL('../node_modules/tsx/dist/esm/api/index.mjs', import.meta.url);
+  const cli = fileURLToPath(new URL('../../cli.mjs', api));
+  return existsSync(cli) ? cli : null;
+})();
+const requireTsx = !!proc.env.OF3D_REQUIRE_BUILD;
+
+function bench(script: string, args: string[]): Promise<any> {
+  return new Promise((resolve, reject) => {
+    const child = spawn(proc.execPath, [tsxCli!, fileURLToPath(new URL(`../bench/${script}`, import.meta.url)), ...args], { stdio: ['ignore', 'pipe', 'pipe'] });
+    let out = '';
+    let err = '';
+    child.stdout.on('data', (d: unknown) => (out += String(d)));
+    child.stderr.on('data', (d: unknown) => (err += String(d)));
+    child.on('error', reject);
+    child.on('close', (code: number) => {
+      if (code !== 0) return reject(new Error(`bench/${script} exited ${code}: ${err.slice(-2000)}`));
+      try {
+        resolve(JSON.parse(out.trim().split('\n').at(-1)!));
+      } catch {
+        reject(new Error(`bench/${script} printed no JSON: ${out.slice(-500)}`));
+      }
+    });
+  });
+}
+
+const r1 = (x: number) => Math.round(x * 10) / 10;
+const r2 = (x: number) => Math.round(x * 100) / 100;
+
+describe.skipIf(!tsxCli && !requireTsx)('published benchmark figures', () => {
+  it('bench/dispatch.ts, corridor, reserve: 55.8 -> 67.3 loads/h, +11.5 [-9.3, 32.3], not significant', async () => {
+    if (!tsxCli) throw new Error('tsx (a devDependency) is not installed: run `npm ci` (or point OF3D_TSX at tsx/esm/api)');
+    const r = await bench('dispatch.ts', ['--json', 'corridor', 'reserve']);
+    expect(r.weights.map((w: number) => Math.round(w * 1000) / 1000)).toEqual([1.89, 1.082, -4.072, 1.654]);
+    const d = r.trained.find((x: { kpi: string }) => x.kpi === 'Delivered / h');
+    expect([d.base.mean, d.variant.mean, d.diff.mean, d.diff.low, d.diff.high].map(r1)).toEqual([55.8, 67.3, 11.5, -9.3, 32.3]);
+    expect(d.significant).toBe(false);
+  }, 600_000);
+
+  it('bench/pibt-grid.ts: PIBT delivers 1.85× to 7.73× what reservation does, never stalls', async () => {
+    if (!tsxCli) throw new Error('tsx (a devDependency) is not installed: run `npm ci` (or point OF3D_TSX at tsx/esm/api)');
+    const rows = await bench('pibt-grid.ts', ['--json']);
+    expect(rows.map((r: { vehicles: number; reserve: number; pibt: number; ratio: number; lockups: number }) => [r.vehicles, Math.round(r.reserve * 20), Math.round(r.pibt * 20), r2(r.ratio), r.lockups])).toEqual([
+      // vehicles, loads delivered over the 20 runs (reserve, pibt), ratio, reserve lockups
+      [8, 7513, 13922, 1.85, 0],
+      [16, 3233, 16616, 5.14, 10],
+      [24, 1374, 10625, 7.73, 44],
+      [32, 1633, 6698, 4.1, 77],
+    ]);
+    for (const r of rows) expect(r.stallPibt).toBeLessThan(10);
+  }, 600_000);
+});

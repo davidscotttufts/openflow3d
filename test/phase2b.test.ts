@@ -110,7 +110,7 @@ describe('human factors', () => {
     const spec = {
       version: 1,
       nodes: [
-        { type: 'crew', id: 'c', home: [0, 0, 0], shifts: [[21600, 50400]], breaks: { after: 7200, length: 900 }, fatigue: 0.03, learning: { first: 1.5, halfLife: 20 }, skills: [['pick'], ['pick', 'pack']] },
+        { type: 'crew', id: 'c', home: [0, 0, 0], size: 2, shifts: [[21600, 50400]], breaks: { after: 7200, length: 900 }, fatigue: 0.03, learning: { first: 1.5, halfLife: 20 }, skills: [['pick'], ['pick', 'pack']] },
         { type: 'sink', id: 'out' },
         { type: 'station', id: 's', position: [0, 0, 0], processTime: 10, crew: 'c', crewSkill: 'pack', output: 'out' },
       ],

@@ -4,7 +4,7 @@ import { CHOICE_FEATURES, type LearnedPoint, choiceFeatures } from '../core/lear
 import type { PolicyKind } from '../core/policy.js';
 import { Simulation } from '../core/simulation.js';
 import { type BuiltScenario, buildScenario } from '../scenario/build.js';
-import { assertScenario } from '../scenario/validate.js';
+import { SCENARIO_LIMITS, assertScenario } from '../scenario/validate.js';
 import type { ScenarioSpec } from '../scenario/spec.js';
 import { type DecisionAnswer, DecisionDriver, type DecisionRequest } from './driver.js';
 
@@ -16,6 +16,23 @@ export interface RewardSpec {
   perSecond?: number;
 }
 
+/** The most choices per decision an observation can hold (`EnvOptions.maxChoices`). */
+const MAX_CHOICES = 4096;
+
+/** Check a reward spec up front: counter weights and `perSecond` must be finite numbers, so a reward is never NaN. */
+function checkReward(r: unknown): void {
+  if (r == null) return;
+  if (typeof r !== 'object' || Array.isArray(r)) throw new Error('reward must be { counters?: { name: weight }, perSecond? }');
+  const o = r as Record<string, unknown>;
+  for (const k of Object.keys(o)) if (k !== 'counters' && k !== 'perSecond') throw new Error(`reward: unknown key "${k}" (known: counters, perSecond)`);
+  if (o.perSecond !== undefined && !(typeof o.perSecond === 'number' && Number.isFinite(o.perSecond))) throw new Error(`reward.perSecond must be a finite number (got ${JSON.stringify(o.perSecond)})`);
+  if (o.counters !== undefined) {
+    const c = o.counters;
+    if (!c || typeof c !== 'object' || Array.isArray(c)) throw new Error('reward.counters must be an object of counter name → weight');
+    for (const [k, w] of Object.entries(c)) if (!(typeof w === 'number' && Number.isFinite(w))) throw new Error(`reward.counters["${k}"] must be a finite number (got ${JSON.stringify(w)})`);
+  }
+}
+
 export interface EnvOptions {
   /**
    * Equipment whose decisions the agent makes, by id: fleets (`assign`), crews
@@ -23,9 +40,9 @@ export interface EnvOptions {
    */
   drive: string[];
   reward?: RewardSpec;
-  /** Seconds per episode. Default: the scenario's duration, else 3600. */
+  /** Seconds per episode, at most 30 days. Default: the scenario's duration, else 3600. */
   horizon?: number;
-  /** Choices per decision the observation holds; more are cut off. Default 16. */
+  /** Choices per decision the observation holds; more are cut off. Default 16, at most 4096. */
   maxChoices?: number;
   /**
    * What a choice index that is not a real choice (out of range, past the
@@ -105,8 +122,9 @@ export class ScenarioEnv {
     this.spec = assertScenario(scenario);
     if (!opts || typeof opts !== 'object') throw new Error('ScenarioEnv: options must be { drive: [ids], … }');
     this.maxChoices = opts.maxChoices ?? 16;
-    if (!(Number.isInteger(this.maxChoices) && this.maxChoices >= 1)) throw new Error(`maxChoices must be a whole number ≥ 1 (got ${String(opts.maxChoices)})`);
-    if (opts.horizon != null && !(typeof opts.horizon === 'number' && Number.isFinite(opts.horizon) && opts.horizon > 0)) throw new Error(`horizon must be a finite number of seconds > 0 (got ${String(opts.horizon)})`);
+    if (!(Number.isInteger(this.maxChoices) && this.maxChoices >= 1 && this.maxChoices <= MAX_CHOICES)) throw new Error(`maxChoices must be a whole number ≥ 1 and at most ${MAX_CHOICES} (got ${String(opts.maxChoices)})`);
+    if (opts.horizon != null && !(typeof opts.horizon === 'number' && Number.isFinite(opts.horizon) && opts.horizon > 0 && opts.horizon <= SCENARIO_LIMITS.maxDuration)) throw new Error(`horizon must be a finite number of seconds > 0 and at most ${SCENARIO_LIMITS.maxDuration} (30 days) (got ${String(opts.horizon)})`);
+    checkReward(opts.reward);
     if (opts.invalidAction !== undefined && opts.invalidAction !== 'first' && opts.invalidAction !== 'error') throw new Error(`invalidAction must be "first" or "error" (got ${JSON.stringify(opts.invalidAction)})`);
     if (!Array.isArray(opts.drive) || !opts.drive.length) throw new Error('drive: name at least one fleet, crew or order release');
     opts.drive.forEach((d, i) => {

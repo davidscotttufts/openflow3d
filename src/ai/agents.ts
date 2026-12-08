@@ -26,10 +26,28 @@ export interface Agent {
 /** Make an agent's attributes from its own random stream. Called once per agent. */
 export type AttributeMaker = (agent: { id: string; kind: AgentKind; index: number }, rng: Rng) => Record<string, number>;
 
+const AGENT_KINDS: readonly AgentKind[] = ['person', 'forklift', 'amr', 'agv'];
+
+/** Check the options of fleetAgents / crewAgents up front, naming the field. */
+function checkAgentOptions(fn: string, opts: unknown, keys: readonly string[]): void {
+  if (opts === undefined) return;
+  if (opts === null || typeof opts !== 'object' || Array.isArray(opts)) throw new Error(`${fn}: options must be an object (got ${opts === null ? 'null' : Array.isArray(opts) ? 'an array' : typeof opts})`);
+  const o = opts as Record<string, unknown>;
+  for (const k of Object.keys(o)) if (!keys.includes(k)) throw new Error(`${fn}: unknown option "${k}" (known: ${keys.join(', ')})`);
+  for (const k of ['attributes', 'policyFor']) if (o[k] !== undefined && typeof o[k] !== 'function') throw new Error(`${fn}: ${k} must be a function (got ${o[k] === null ? 'null' : typeof o[k]})`);
+  if (o.kind !== undefined && !AGENT_KINDS.includes(o.kind as AgentKind)) throw new Error(`${fn}: kind must be one of ${AGENT_KINDS.join(', ')} (got ${JSON.stringify(o.kind)})`);
+}
+
 function makeAgent(sim: Simulation, equipment: string, kind: AgentKind, index: number, attributes?: AttributeMaker): Agent {
   const id = `${equipment}/${index}`;
   // Attributes come from their own stream, so adding or changing them never shifts the agent's decisions.
-  const attrs = attributes ? Object.freeze({ ...attributes({ id, kind, index }, Rng.derive(sim.seed, `agent-attrs:${id}`)) }) : Object.freeze({});
+  let attrs: Readonly<Record<string, number>> = Object.freeze({});
+  if (attributes) {
+    const made: unknown = attributes({ id, kind, index }, Rng.derive(sim.seed, `agent-attrs:${id}`));
+    if (!made || typeof made !== 'object' || Array.isArray(made)) throw new Error(`${id}: attributes() must return an object of numbers (got ${made === null ? 'null' : Array.isArray(made) ? 'an array' : typeof made})`);
+    for (const [k, v] of Object.entries(made)) if (typeof v !== 'number') throw new Error(`${id}: attribute "${k}" must be a number (got ${typeof v})`);
+    attrs = Object.freeze({ ...(made as Record<string, number>) });
+  }
   return { id, kind, equipment, index, attrs, rng: sim.stream(`agent:${id}`) };
 }
 
@@ -42,7 +60,8 @@ function makeAgent(sim: Simulation, equipment: string, kind: AgentKind, index: n
 export interface VehicleAgentPolicy {
   /**
    * Which pickup this free vehicle offers to serve, and its score (lower wins),
-   * or null to decline. `oldest` is the pickup the built-in rule serves next.
+   * or null to decline (a score of NaN or +Infinity also declines, as in
+   * `crewAgents`). `oldest` is the pickup the built-in rule serves next.
    * Default: `oldest`, scored by driving distance.
    */
   propose?(obs: { agent: Agent; vehicle: Vehicle; fleet: Fleet; pickups: FleetPickupView[]; oldest: FleetPickupView; distance: (pickup: FleetPickupView) => number }, ctx: DecisionContext): { pickup: string; score: number } | null | undefined;
@@ -79,6 +98,7 @@ export interface FleetAgents extends FleetPolicy {
  * the arbiter grants the lowest score, ties to the lowest index.
  */
 export function fleetAgents(opts: FleetAgentsOptions = {}): FleetAgents {
+  checkAgentOptions('fleetAgents', opts, ['kind', 'attributes', 'policyFor']);
   const agents: Agent[] = [];
   const policies: (VehicleAgentPolicy | undefined)[] = [];
   const granted = new Map<string, number>();
@@ -164,6 +184,7 @@ export interface CrewAgents extends CrewPolicy {
  * and the arbiter grants the nearest, ties to the lowest index.
  */
 export function crewAgents(opts: CrewAgentsOptions = {}): CrewAgents {
+  checkAgentOptions('crewAgents', opts, ['attributes', 'policyFor']);
   const agents: Agent[] = [];
   const policies: (PersonAgentPolicy | undefined)[] = [];
   const granted = new Map<string, number>();

@@ -298,6 +298,20 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
         else dist(n.processTime, `${p}.processTime`);
         if (n.output !== undefined) ref(n.output, `${p}.output`, flowTargets);
         if (n.crew !== undefined) ref(n.crew, `${p}.crew`, ['crew']);
+        if (n.crewSkill !== undefined) {
+          if (typeof n.crewSkill !== 'string') err(`${p}.crewSkill`, 'must be a skill name');
+          else if (n.crew !== undefined) {
+            // The build refuses a skill nobody in the crew has: person i gets skills[i % skills.length].
+            const c = (s.nodes as unknown[]).find((m): m is Obj => isObj(m) && m.type === 'crew' && m.id === n.crew) as Obj | undefined;
+            if (c && Array.isArray(c.skills) && c.skills.every((l) => Array.isArray(l))) {
+              const size = Number.isInteger(c.size) ? (c.size as number) : 1;
+              const sk = c.skills as unknown[][];
+              let has = false;
+              for (let i = 0; i < Math.min(size, sk.length); i++) if (sk[i]!.includes(n.crewSkill)) has = true;
+              if (!has) err(`${p}.crewSkill`, `"${n.crewSkill}" is a skill nobody in crew "${n.crew}" has (see its skills)`);
+            } else if (c && c.skills === undefined) err(`${p}.crewSkill`, `crew "${n.crew}" lists no skills, so nobody has "${n.crewSkill}"`);
+          }
+        }
         if (n.operator !== undefined && n.operator !== 'human' && n.operator !== 'none') err(`${p}.operator`, 'must be "human" or "none"');
         if (n.operatorAt !== undefined && !isXZ(n.operatorAt)) err(`${p}.operatorAt`, 'must be [x, z] in the station frame');
         break;
@@ -324,7 +338,7 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
           else {
             for (const [k, v] of Object.entries(g.waypoints)) if (!isPoint(v)) err(`${p}.walkGraph.waypoints.${k}`, 'must be [x, y, z]');
             g.lanes.forEach((l, j) => {
-              if (!Array.isArray(l) || l.length !== 2 || !l.every((x) => typeof x === 'string' && x in (g.waypoints as Obj))) err(`${p}.walkGraph.lanes[${j}]`, 'must be two waypoint ids');
+              if (!Array.isArray(l) || l.length !== 2 || !l.every((x) => typeof x === 'string' && Object.hasOwn(g.waypoints as Obj, x))) err(`${p}.walkGraph.lanes[${j}]`, 'must be two waypoint ids');
             });
           }
         }

@@ -1,6 +1,7 @@
 // A trained dispatch policy against today's rule, on held-out seeds.
 //
 //   npx tsx bench/dispatch.ts
+//   npx tsx bench/dispatch.ts --json corridor reserve   (one row, as JSON)
 //
 // Two layouts, three AMRs, four pickups at different distances, one drop-off:
 // - corridor: one two-way aisle with side spurs for the drop-off and homes,
@@ -93,16 +94,33 @@ export function train(s: Json, traffic: 'reserve' | 'pibt', objective: 'Delivere
   return [0, 1, 2, 3].map((i) => r.best.values[`w${i}`] as number);
 }
 
-if (import.meta.url === `file://${(globalThis as { process?: { argv: string[] } }).process?.argv[1]}`) {
-  const held = Array.from({ length: 10 }, (_, i) => 101 + i);
+export const HELD_OUT = Array.from({ length: 10 }, (_, i) => 101 + i);
+
+/** One row of the study: train on seeds 1-5, then compare with the built-in rule (and a random choice) on the held-out seeds. */
+export function studyRow(layout: 'corridor' | 'loop', traffic: 'reserve' | 'pibt') {
+  const s = layout === 'corridor' ? corridorScenario() : loopScenario();
+  const objective = layout === 'corridor' ? 'Delivered / h' : 'Time in system';
+  const weights = train(s, traffic, objective);
+  const rule = variant(s, traffic);
+  return {
+    weights,
+    random: pairedComparison(rule, variant(s, traffic, 'fleet.random'), { seeds: HELD_OUT }),
+    trained: pairedComparison(rule, variant(s, traffic, linear(weights)), { seeds: HELD_OUT }),
+  };
+}
+
+const argv = (globalThis as { process?: { argv: string[] } }).process?.argv ?? [];
+if (import.meta.url === `file://${argv[1]}` && argv[2] === '--json') {
+  // One row as JSON: npx tsx bench/dispatch.ts --json corridor reserve
+  console.log(JSON.stringify(studyRow(argv[3] as 'corridor' | 'loop', argv[4] as 'reserve' | 'pibt')));
+} else if (import.meta.url === `file://${argv[1]}`) {
   const fmt = (x: number) => x.toFixed(1);
-  for (const [name, s, objective] of [['corridor', corridorScenario(), 'Delivered / h'], ['loop', loopScenario(), 'Time in system']] as const) {
+  for (const name of ['corridor', 'loop'] as const) {
     for (const traffic of ['reserve', 'pibt'] as const) {
-      const w = train(s, traffic, objective);
-      const rule = variant(s, traffic);
-      console.log(`\n${name}, traffic ${traffic}: trained weights ${JSON.stringify(w.map((x) => +x.toFixed(3)))}`);
-      for (const [label, v] of [['random', variant(s, traffic, 'fleet.random')], ['trained', variant(s, traffic, linear(w))]] as const) {
-        for (const d of pairedComparison(rule, v, { seeds: held })) console.log(`  ${label} vs rule, ${d.kpi}: ${fmt(d.base.mean)} -> ${fmt(d.variant.mean)}, diff ${fmt(d.diff.mean)} [${fmt(d.diff.low)}, ${fmt(d.diff.high)}]${d.significant ? ' significant' : ''}`);
+      const r = studyRow(name, traffic);
+      console.log(`\n${name}, traffic ${traffic}: trained weights ${JSON.stringify(r.weights.map((x) => +x.toFixed(3)))}`);
+      for (const label of ['random', 'trained'] as const) {
+        for (const d of r[label]) console.log(`  ${label} vs rule, ${d.kpi}: ${fmt(d.base.mean)} -> ${fmt(d.variant.mean)}, diff ${fmt(d.diff.mean)} [${fmt(d.diff.low)}, ${fmt(d.diff.high)}]${d.significant ? ' significant' : ''}`);
       }
     }
   }

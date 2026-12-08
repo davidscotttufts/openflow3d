@@ -187,8 +187,8 @@ Every item here is opt-in and additive: new entry points (`openflow3d/ai`, `open
 
 ### Phase 0: separate randomness and measure properly
 - [x] Named random streams (`sim.stream(name)`, `policy:<owner>:<point>`) with saved and restored state; the root stream's sequence unchanged
-- [ ] Demand and failures on their own streams (opt-in, so default results stay identical)
-- [x] Variance and percentiles in statistics; a per-order cycle-time table
+- [x] Demand and failures on their own streams (opt-in, so default results stay identical: `streams: "separate"`)
+- [x] Variance and percentiles in statistics; a per-order cycle-time statistic (`orders.cycleTime`: mean, spread and percentiles over all orders, not a row per order)
 - [x] Replication summaries with confidence intervals, and paired differences under common random numbers (`replicateScenario`, `pairedComparison`)
 - [x] Shifting-bottleneck (active-period) metric (`ShiftingBottleneck`)
 
@@ -213,7 +213,7 @@ Every item here is opt-in and additive: new entry points (`openflow3d/ai`, `open
 ### Phase 3: training and optimisation bridges
 - [x] `openflow3d-env`: a JSON-over-stdio environment server, many instances per process
 - [x] `openflow3d-gym` (Python): Gymnasium and PettingZoo environments, seeded through `reset(seed)` (vectorise with Gymnasium's own wrappers)
-- [x] A layout where dispatch limits throughput, with a trained policy compared against the built-in rule over 10 seeds (`bench/dispatch.ts`: about 2× the loads on a corridor; no significant change on a one-way loop)
+- [x] A layout where dispatch limits throughput, with a trained policy compared against the built-in rule over 10 seeds (`bench/dispatch.ts`: on a corridor, +45 loads/h with PIBT traffic, +11.5 loads/h but not significant with reserve traffic, where lockups now get untangled; no significant change on a one-way loop)
 - [x] Policies that cross into workers: rule tables and small networks (`*.linear`, `*.mlp`)
 - [x] Outside model runtimes (ONNX and others) through `modelDecider`; the built-in network runtime repeats exactly in every engine
 - [x] Decision-variable schema and batch evaluation for ask-and-tell optimisers (Optuna, pymoo), plus a small in-browser optimiser
