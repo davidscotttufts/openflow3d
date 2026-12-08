@@ -53,3 +53,24 @@ describe('utilisationReport', () => {
     expect(r[0]!.busy).toBeGreaterThan(0.5); // overloaded: something is busy most of the time
   });
 });
+
+describe('capacitySweep input checks and per-point summary', () => {
+  const run = (load: number, seed: number) => ({ throughput: Math.min(load, 100) - seed });
+  it('throws on empty, repeated or non-finite loads', async () => {
+    await expect(capacitySweep({ loads: [], run })).rejects.toThrow(/loads is empty/);
+    await expect(capacitySweep({ loads: [50, 100, 50], run })).rejects.toThrow(/load 50 is given twice/);
+    await expect(capacitySweep({ loads: [50, Number.NaN], run })).rejects.toThrow(/loads\[1\] must be a finite number/);
+  });
+  it('throws when a run gives a throughput that is not a finite number, naming the load and seed', async () => {
+    await expect(capacitySweep({ loads: [50, 100], seeds: [1, 2], run: (load, seed) => ({ throughput: load === 100 && seed === 2 ? Number.NaN : load }) })).rejects.toThrow(/run\(100, 2\) returned throughput NaN/);
+    await expect(capacitySweep({ loads: [50], run: () => ({}) as never })).rejects.toThrow(/returned throughput undefined/);
+  });
+  it('gives each point a mean and half-width over the seeds', async () => {
+    const r = await capacitySweep({ loads: [50, 200], seeds: [1, 2, 3], run });
+    expect(r.points[0]!.summary.mean).toBeCloseTo(48);
+    expect(r.points[0]!.summary.n).toBe(3);
+    expect(r.points[0]!.summary.half).toBeCloseTo((4.303 * 1) / Math.sqrt(3), 6);
+    const one = await capacitySweep({ loads: [50], seeds: [1], run });
+    expect(one.points[0]!.summary.half).toBeNaN();
+  });
+});

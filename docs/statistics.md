@@ -35,7 +35,40 @@ const r = replicateScenario(scenario, { seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], 
 r.summary[0]; // { n: 10, mean, sd, half, low, high, level: 0.95 }
 ```
 
-`pairedComparison(baseline, variant, { seeds })` runs both on the same seeds and pairs the runs, so the interval of the difference is much tighter than comparing two independent sets. Each KPI comes back with `base`, `variant`, `diff`, `relative` and `significant` (the interval excludes zero). For runs in Web Workers, `summarizeResults(await pool.replicate(scenario, seeds))` and `pairResults(baseResults, variantResults)` do the same with `ScenarioPool` results. `summarize(values)` and `tCritical(df, level)` are there for your own numbers.
+With fewer than two seeds there is no interval: `half`, `low` and `high` are `NaN`, not 0. A KPI that some run did not give a number for (missing, or NaN) has a NaN summary, and a warning names it.
+
+`pairedComparison(baseline, variant, { seeds })` runs both on the same seeds and pairs the runs. Each KPI comes back with `base`, `variant`, `diff`, `relative` and `significant` (the interval excludes zero). For runs in Web Workers, `summarizeResults(await pool.replicate(scenario, seeds))` and `pairResults(baseResults, variantResults)` do the same with `ScenarioPool` results (paired by position, so run both with the same seeds in the same order). `summarize(values)` and `tCritical(df, level)` are there for your own numbers. From the command line: `openflow3d compare base.json variant.json --seeds 1-10`.
+
+How much pairing helps depends on how alike the random draws in a pair are. When the variants differ only in parameters (a process time, a speed, a policy that draws from its own named stream), both runs of a pair see the same arrivals and failures, and the interval of the difference is much tighter than comparing two independent sets. When the variants differ in **structure** (another station, another conveyor, a different route), the model consumes random numbers in a different order, so the two runs of a pair do not get the same demand draws unless separate random streams (opt-in) are used. The comparison is still valid then; it is just less tight, closer to comparing independent sets.
+
+## Warm-up
+
+A model that starts empty spends its first minutes filling up, and a KPI over the whole run mixes that start-up in. Pass `warmup` (seconds) to measure only after it:
+
+```ts run
+import { replicateScenario } from 'openflow3d';
+
+const line = {
+  version: 1,
+  nodes: [
+    { type: 'source', id: 'in', output: 'belt', interval: { exp: 10 } },
+    { type: 'track', id: 'belt', path: { start: [0, 0.8, 0], segments: [{ straight: 20 }] }, exits: ['pick'] },
+    { type: 'station', id: 'pick', position: [21, 0.8, 0], processTime: { uniform: [6, 10] }, output: 'out' },
+    { type: 'sink', id: 'out' },
+  ],
+  kpis: [
+    { name: 'Totes / h', rate: 'out.consumed' },
+    { name: 'Time in system (s)', mean: 'out.timeInSystem' },
+    { name: 'Picker busy', utilisation: 'pick' },
+  ],
+};
+const r = replicateScenario(line, { seeds: [1, 2, 3], duration: 2 * 3600, warmup: 1800 });
+console.log(r.kpis.map((k, i) => `${k}: ${r.summary[i]!.mean.toFixed(2)} ± ${r.summary[i]!.half.toFixed(2)}`).join('\n'));
+```
+
+The run is the same; only what is measured changes. The scenario's KPIs then cover the time after the warm-up, as if every counter, statistic and busy time were reset at that moment: a `count` counts only after it, a `rate` is per hour of the measured time, a `mean` averages only the values recorded after it, and a `utilisation` is the busy share after it. `duration` includes the warm-up. KPI functions you pass yourself (`kpis`) are read at the end as they are. `compareScenarios`, `pairedComparison`, `ScenarioPool.run` and `openflow3d compare --warmup` take the same option; the default, 0, measures the whole run.
+
+How long? Plot a KPI over time from a few seeds (`KpiRecorder`) and pick a time after which it no longer trends; a few times the longest cycle in the model (an order's time in the system, a truck interval) is a sensible start. The scenario's own `warmup` field is something else: it is where a 3D view starts playing, and does not change any figure.
 
 ## Shifting bottlenecks
 

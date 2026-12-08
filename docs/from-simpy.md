@@ -36,17 +36,29 @@ env = simpy.Environment(); pickers = simpy.Resource(env, capacity=2)
 env.process(arrivals(env, pickers)); env.run(until=3600)
 ```
 
-```ts
+```ts run
 // openflow3d: the same system, with a conveyor in front of the pickers.
+import { Path, Simulation, Sink, Source, Station, vec3 } from 'openflow3d';
+
 const sim = new Simulation({ seed: 1 });
 const done = new Sink(sim, { id: 'done' });
 const pick = new Station(sim, { id: 'pick', position: vec3(4, 0.8, 0), capacity: 2, processTime: (_l, s) => 20 + s.rng.next() * 20, output: done });
 const feed = sim.track({ id: 'feed', path: Path.line(vec3(0, 0.8, 0), vec3(3.4, 0.8, 0)) }).connect(pick);
 new Source(sim, { id: 'arrivals', output: feed, interval: (s) => s.rng.exp(8) });
 sim.run(3600);
-console.log(pick.utilisation(), sim.metrics.count('done.consumed')); // ≈ 1.0 and ≈ 240: two pickers at 30 s can't keep up with 450 totes/h
+console.log(pick.utilisation(), sim.metrics.count('done.consumed'), sim.metrics.count('arrivals.blocked'));
+// ≈ 1.0, ≈ 240 done, and the rest blocked: two pickers at 30 s can't keep up with 450 totes/h
 ```
 
 The difference: totes now take up space. A full conveyor blocks the one before
 it, which is usually what limits a real warehouse, and you can watch it happen
 in 3D with one more line (`new FlowView({ container, source: sim })`).
+
+Arrivals behave differently too. In SimPy every tote joins an unbounded queue at
+the resource. Here a `Source` puts each tote on its conveyor; when the
+conveyor has no room at its start, that tote waits at the source, and arrivals
+that come while it waits are **dropped** and counted in `<source id>.blocked`
+(`sim.metrics.count('arrivals.blocked')` above). So when the line can't keep up,
+the extra demand shows up as blocked arrivals rather than as an ever-growing
+queue; give the source a longer conveyor, or compare `arrivals.blocked` against
+the arrivals offered, to see how much demand was turned away.

@@ -2,6 +2,7 @@ import type { KpiDef } from '../core/export.js';
 import { Simulation } from '../core/simulation.js';
 import { type BuiltScenario, buildScenario } from './build.js';
 import { assertScenario } from './validate.js';
+import { runMeasured } from './warmup.js';
 
 /** Mean and confidence interval of a set of replications. */
 export interface Summary {
@@ -10,7 +11,7 @@ export interface Summary {
   mean: number;
   /** Sample standard deviation. */
   sd: number;
-  /** Half-width of the confidence interval (Student t), 0 with fewer than two values. */
+  /** Half-width of the confidence interval (Student t); NaN with fewer than two values (no interval can be given). */
   half: number;
   low: number;
   high: number;
@@ -42,7 +43,7 @@ export function summarize(values: readonly number[], level = 0.95): Summary {
   const n = values.length;
   const mean = n ? values.reduce((a, b) => a + b, 0) / n : Number.NaN;
   const sd = n > 1 ? Math.sqrt(values.reduce((a, v) => a + (v - mean) ** 2, 0) / (n - 1)) : 0;
-  const half = n > 1 ? (tCritical(n - 1, level) * sd) / Math.sqrt(n) : 0;
+  const half = n > 1 ? (tCritical(n - 1, level) * sd) / Math.sqrt(n) : Number.NaN;
   return { n, mean, sd, half, low: mean - half, high: mean + half, level };
 }
 
@@ -55,6 +56,12 @@ export interface ReplicateOptions {
   kpis?: (built: BuiltScenario) => KpiDef[];
   /** Confidence level: 0.9, 0.95 (default) or 0.99. */
   level?: number;
+  /**
+   * Seconds at the start of each run that KPIs ignore (the warm-up), within
+   * `duration`: the scenario's KPIs measure (warmup, duration], as if counters,
+   * statistics and busy times were reset then. Default 0 (measure the whole run).
+   */
+  warmup?: number;
 }
 
 export interface Replication {
@@ -65,13 +72,21 @@ export interface Replication {
   summary: Summary[];
 }
 
-function runOnce(scenario: unknown, seed: number, duration: number | undefined, kpis?: (b: BuiltScenario) => KpiDef[]): { names: string[]; values: number[] } {
+function runOnce(scenario: unknown, seed: number, duration: number | undefined, kpis?: (b: BuiltScenario) => KpiDef[], warmup = 0): { names: string[]; values: number[] } {
   const spec = assertScenario(scenario);
   const sim = new Simulation({ seed, dt: spec.dt });
   const built = buildScenario(sim, spec);
   const defs = kpis ? kpis(built) : built.kpis;
-  sim.run(duration ?? spec.duration ?? 3600);
-  return { names: defs.map((d) => d.name), values: defs.map((d) => d.value(sim)) };
+  const values = runMeasured(sim, built, defs, duration ?? spec.duration ?? 3600, warmup);
+  return { names: defs.map((d) => d.name), values };
+}
+
+/** Warn (once per KPI) when some runs gave no number: a summary over NaN is NaN. */
+function warnNaN(where: string, names: readonly string[], values: readonly (readonly number[])[]): void {
+  names.forEach((k, i) => {
+    const bad = (values[i] ?? []).filter((v) => !Number.isFinite(v)).length;
+    if (bad) console.warn(`${where}: KPI "${k}" is not a finite number in ${bad} of ${values[i]!.length} runs (missing in a result, or NaN); its summary is NaN`);
+  });
 }
 
 /**
@@ -82,9 +97,10 @@ function runOnce(scenario: unknown, seed: number, duration: number | undefined, 
 export function replicateScenario(scenario: unknown, opts: ReplicateOptions = {}): Replication {
   const seeds = opts.seeds ?? [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
   if (!seeds.length) throw new Error('replicateScenario: no seeds');
-  const runs = seeds.map((s) => runOnce(scenario, s, opts.duration, opts.kpis));
+  const runs = seeds.map((s) => runOnce(scenario, s, opts.duration, opts.kpis, opts.warmup));
   const kpis = runs[0]!.names;
   const values = kpis.map((_, k) => runs.map((r) => r.values[k] as number));
+  warnNaN('replicateScenario', kpis, values);
   return { kpis, seeds, values, summary: values.map((v) => summarize(v, opts.level)) };
 }
 
@@ -105,8 +121,12 @@ export interface PairedDifference {
 /**
  * Compare a variant with a baseline over the same seeds, pairing runs by seed
  * (common random numbers), so the difference's interval is much tighter than
- * comparing two independent sets. With named random streams for decisions
- * (`sim.stream`), demand and failures are identical in each pair.
+ * comparing two independent sets when the runs in a pair see the same random
+ * draws. That holds when the variants differ only in parameters; a variant
+ * with a different structure (more stations, another route) consumes random
+ * numbers in another order, so its demand and failures are not the same draws
+ * unless separate random streams (opt-in) are used. Pairing is still valid
+ * then, just less tight.
  */
 export function pairedComparison(baseline: unknown, variant: unknown, opts: ReplicateOptions = {}): PairedDifference[] {
   const a = replicateScenario(baseline, opts);
@@ -140,13 +160,10 @@ function pairValues(namesA: string[], valsA: number[][], namesB: string[], valsB
 /** Summarise `ScenarioPool` results (one per seed) KPI by KPI. */
 export function summarizeResults(results: readonly { kpis: { name: string; value: number }[] }[], level = 0.95): { kpi: string; summary: Summary }[] {
   if (!results.length) return [];
-  return results[0]!.kpis.map((k) => ({
-    kpi: k.name,
-    summary: summarize(
-      results.map((r) => r.kpis.find((x) => x.name === k.name)?.value ?? Number.NaN),
-      level,
-    ),
-  }));
+  const names = results[0]!.kpis.map((k) => k.name);
+  const values = names.map((n) => results.map((r) => r.kpis.find((x) => x.name === n)?.value ?? Number.NaN));
+  warnNaN('summarizeResults', names, values);
+  return names.map((kpi, i) => ({ kpi, summary: summarize(values[i]!, level) }));
 }
 
 /** Paired differences between two sets of `ScenarioPool` results run with the same seeds in the same order. */
@@ -160,5 +177,8 @@ export function pairResults(
   const vals = (rs: readonly { kpis: { name: string; value: number }[] }[], ns: string[]) => ns.map((n) => rs.map((r) => r.kpis.find((k) => k.name === n)?.value ?? Number.NaN));
   const na = names(baseline);
   const nb = names(variant);
+  if (baseline.length !== variant.length) console.warn(`pairResults: ${baseline.length} baseline results but ${variant.length} variant results; pairing the first ${Math.min(baseline.length, variant.length)} by position`);
+  warnNaN('pairResults (baseline)', na, vals(baseline, na));
+  warnNaN('pairResults (variant)', nb, vals(variant, nb));
   return pairValues(na, vals(baseline, na), nb, vals(variant, nb), level);
 }

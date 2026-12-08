@@ -19,7 +19,8 @@ const result = await capacitySweep({
   loads: [200, 400, 600, 800, 1000],
   seeds: [1, 2, 3],
   run: async (rate, seed) => {
-    const r = await pool.run(withRate(spec, rate), { seed, duration: 4 * 3600 });
+    // 4.5 h, of which the first 30 min is warm-up: KPIs cover the last 4 h.
+    const r = await pool.run(withRate(spec, rate), { seed, duration: 4.5 * 3600, warmup: 1800 });
     const kpi = (name) => r.kpis.find((k) => k.name === name).value;
     return {
       throughput: kpi('Orders completed') / 4,
@@ -31,6 +32,7 @@ const result = await capacitySweep({
 // result.knee: the highest load still kept up with (≥ 95% by default)
 // result.capacity: the most throughput seen
 // result.binding: the busiest resource where it stops keeping up
+// result.points[i].summary: mean throughput at that load ± a 95% half-width over the seeds
 <CapacityCurve result={result} unit="orders/h" />;
 ```
 
@@ -43,10 +45,16 @@ band, the "keeps up" diagonal as a dashed reference, the knee marked, a hover
 tooltip per point, and a data table (visible with `showTable`, always there for
 screen readers).
 
-**Reading it well:** run long enough to get past the start-up (or use a
-scenario `warmup`), use at least three seeds, and include loads well past the
-knee so the plateau shows. The binding resource is the busiest one *you
-report*, so report every resource that could plausibly limit the system.
+**Reading it well:** leave the start-up out of the figures with a `warmup` in
+the run options (as above; `runScenario` callers can use `replicateScenario`
+or `compareScenarios` with `warmup`), see [Statistics](statistics.md#warm-up).
+The scenario's own `warmup` field only sets where a 3D view starts; it does
+not change any figure. Use at least three seeds (each point's `summary.half`
+says how sure the mean is) and include loads well past the knee so the
+plateau shows. Loads must be distinct numbers, and a run whose throughput
+is not a finite number stops the sweep with an error naming the load and
+seed. The binding resource is the busiest one *you report*, so report every
+resource that could plausibly limit the system.
 
 ## Seeing the bottleneck
 

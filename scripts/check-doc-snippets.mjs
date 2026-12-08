@@ -1,0 +1,87 @@
+#!/usr/bin/env node
+// Run the documentation's runnable examples: every ```ts run block in docs/*.md.
+// The blocks of one page are joined in order (a tutorial builds up step by
+// step), type-checked strictly against the source, then run headless in Node
+// against the built library (dist/). Run `npm run build` first.
+//
+//   node scripts/check-doc-snippets.mjs            all pages
+//   node scripts/check-doc-snippets.mjs tutorial   pages whose name contains "tutorial"
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { transform } from 'esbuild';
+
+const root = fileURLToPath(new URL('..', import.meta.url));
+const filter = process.argv[2];
+if (!existsSync(join(root, 'dist/core/index.js'))) {
+  console.error('check-doc-snippets: build first (npm run build)');
+  process.exit(1);
+}
+
+const pages = [];
+for (const f of readdirSync(join(root, 'docs')).filter((x) => x.endsWith('.md')).sort()) {
+  if (filter && !f.includes(filter)) continue;
+  const text = readFileSync(join(root, 'docs', f), 'utf8');
+  const blocks = [...text.matchAll(/^```ts run\s*\n([\s\S]*?)^```\s*$/gm)].map((m) => m[1]);
+  if (blocks.length) pages.push({ file: f, code: blocks.join('\n') });
+}
+if (!pages.length) {
+  console.log('check-doc-snippets: no ```ts run blocks found');
+  process.exit(0);
+}
+
+// Imports first (hoisted from any block), then the rest in order.
+const split = (code) => {
+  const imports = [];
+  const body = code.replace(/^import [\s\S]*?from '[^']+';\s*$/gm, (m) => (imports.push(m), ''));
+  return { imports, body };
+};
+const SUBPATHS = ['three', 'react', 'r3f', 'assets', 'embed', 'worker', 'ai', 'data', 'synth'];
+
+const dir = mkdtempSync(join(tmpdir(), 'of3d-snippets-'));
+let failed = 0;
+try {
+  // 1. Type-check every page as a strict module against src/.
+  const paths = { openflow3d: [join(root, 'src/core/index.ts')] };
+  for (const s of SUBPATHS) paths[`openflow3d/${s}`] = [join(root, `src/${s}/index.ts`)];
+  const tsFiles = pages.map((p, i) => {
+    const { imports, body } = split(p.code);
+    const file = join(dir, `page${i}.ts`);
+    writeFileSync(file, `${imports.join('\n')}\n${body}\nexport {};\n`);
+    return file;
+  });
+  writeFileSync(
+    join(dir, 'tsconfig.json'),
+    JSON.stringify({
+      compilerOptions: { target: 'ES2022', module: 'ESNext', moduleResolution: 'Bundler', lib: ['ES2022', 'DOM'], strict: true, noUncheckedIndexedAccess: true, skipLibCheck: true, noEmit: true, verbatimModuleSyntax: true, paths, types: [] },
+      files: tsFiles,
+    }),
+  );
+  const tsc = spawnSync(process.execPath, [join(root, 'node_modules/typescript/bin/tsc'), '-p', join(dir, 'tsconfig.json')], { encoding: 'utf8' });
+  if (tsc.status !== 0) {
+    failed++;
+    const out = tsc.stdout.replace(/\S*page(\d+)\.ts/g, (_, i) => `docs/${pages[Number(i)].file} (joined ts run blocks)`);
+    console.error(`✗ type check\n${out}`);
+  }
+
+  // 2. Run every page headless against dist/.
+  for (const [i, p] of pages.entries()) {
+    const { imports, body } = split(p.code);
+    const src = `${imports.join('\n')}\n${body}`.replace(/from 'openflow3d(\/(\w+))?'/g, (_, __, sub) => `from '${pathToFileURL(join(root, `dist/${sub ?? 'core'}/index.js`)).href}'`);
+    const { code } = await transform(src, { loader: 'ts', format: 'esm', target: 'node20' });
+    const file = join(dir, `page${i}.mjs`);
+    writeFileSync(file, code);
+    const t0 = performance.now();
+    const r = spawnSync(process.execPath, [file], { encoding: 'utf8', timeout: 60_000 });
+    const ms = Math.round(performance.now() - t0);
+    if (r.status !== 0) {
+      failed++;
+      console.error(`✗ docs/${p.file} (${ms} ms)\n${(r.stderr || r.error?.message || '').trim()}`);
+    } else console.log(`✓ docs/${p.file} (${ms} ms)`);
+  }
+} finally {
+  rmSync(dir, { recursive: true, force: true });
+}
+process.exit(failed ? 1 : 0);

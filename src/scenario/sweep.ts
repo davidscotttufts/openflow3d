@@ -2,6 +2,8 @@
 // and find where achieved throughput stops keeping up — the knee — and which
 // resource is busiest there.
 
+import { type Summary, summarize } from './replicate.js';
+
 /** What one run at one offered load reports. */
 export interface SweepSample {
   /** Achieved throughput, in the same unit as the offered load (e.g. orders/h). */
@@ -13,7 +15,7 @@ export interface SweepSample {
 }
 
 export interface SweepOptions {
-  /** Offered loads to try, increasing (e.g. orders/h). */
+  /** Offered loads to try (e.g. orders/h): distinct, finite and ≥ 0; they are run in increasing order. */
   loads: number[];
   /** Seeds (replications) per load. Default [1, 2, 3]. */
   seeds?: number[];
@@ -21,6 +23,8 @@ export interface SweepOptions {
   run: (load: number, seed: number) => SweepSample | Promise<SweepSample>;
   /** Throughput at or above this share of the offered load counts as keeping up. Default 0.95. */
   keepUp?: number;
+  /** Confidence level of each point's `summary`: 0.9, 0.95 (default) or 0.99. */
+  level?: number;
 }
 
 /** Mean and range over the seeds. */
@@ -33,6 +37,8 @@ export interface Spread {
 export interface SweepPoint {
   load: number;
   throughput: Spread;
+  /** Mean throughput over the seeds with a Student-t confidence interval (`half` is NaN with one seed). */
+  summary: Summary;
   /** Mean throughput ÷ offered load. */
   ratio: number;
   /** Mean busy share per resource. */
@@ -79,8 +85,22 @@ const spread = (xs: number[]): Spread => ({
 export async function capacitySweep(opts: SweepOptions): Promise<SweepResult> {
   const seeds = opts.seeds?.length ? opts.seeds : [1, 2, 3];
   const keepUp = opts.keepUp ?? 0.95;
+  if (!opts.loads?.length) throw new Error('capacitySweep: loads is empty; give the offered loads to try');
+  opts.loads.forEach((l, i) => {
+    if (typeof l !== 'number' || !Number.isFinite(l) || l < 0) throw new Error(`capacitySweep: loads[${i}] must be a finite number ≥ 0, not ${String(l)}`);
+  });
+  // Taken in increasing order; a load given twice would make two points at one load.
   const loads = [...opts.loads].sort((a, b) => a - b);
+  loads.forEach((l, i) => {
+    if (i > 0 && l === loads[i - 1]) throw new Error(`capacitySweep: load ${l} is given twice; loads must be distinct (they are run in increasing order)`);
+  });
   const samples = await Promise.all(loads.map((load) => Promise.all(seeds.map((seed) => opts.run(load, seed)))));
+  samples.forEach((runs, i) =>
+    runs.forEach((r, j) => {
+      if (!r || typeof r.throughput !== 'number' || !Number.isFinite(r.throughput))
+        throw new Error(`capacitySweep: run(${loads[i]}, ${seeds[j]}) returned throughput ${String(r?.throughput)}; it must be a finite number (is a KPI name wrong?)`);
+    }),
+  );
   const points: SweepPoint[] = loads.map((load, i) => {
     const runs = samples[i]!;
     const throughput = spread(runs.map((r) => r.throughput));
@@ -93,7 +113,8 @@ export async function capacitySweep(opts: SweepOptions): Promise<SweepResult> {
     let busiest: string | null = null;
     for (const n of names) if (busiest === null || utilisation[n]! > utilisation[busiest]!) busiest = n;
     const ratio = load > 0 ? throughput.mean / load : 1;
-    return { load, throughput, ratio, utilisation, values, busiest, keepsUp: ratio >= keepUp };
+    const summary = summarize(runs.map((r) => r.throughput), opts.level);
+    return { load, throughput, summary, ratio, utilisation, values, busiest, keepsUp: ratio >= keepUp };
   });
   let knee: number | null = null;
   for (const p of points) {

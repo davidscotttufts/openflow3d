@@ -160,6 +160,9 @@ interface DxfEntity {
 
 /** Read the entities of an ASCII DXF file (the ENTITIES section), and its $INSUNITS. */
 export function parseDxf(text: string): { entities: DxfEntity[]; insunits: number | null } {
+  const head = text.slice(0, 32);
+  if (head.startsWith('AutoCAD Binary DXF')) throw new Error('This is a binary DXF, which is not supported: save the drawing as ASCII DXF and try again.');
+  if (/^AC10\d\d/.test(head)) throw new Error(`This is a DWG file (${head.slice(0, 6)}); DWG is not supported: save the drawing as ASCII DXF and try again.`);
   const lines = text.split(/\r?\n/);
   const pairs: [number, string][] = [];
   for (let i = 0; i + 1 < lines.length; i += 2) pairs.push([Number.parseInt(lines[i]!.trim(), 10), lines[i + 1]!.trim()]);
@@ -184,7 +187,33 @@ export function parseDxf(text: string): { entities: DxfEntity[]; insunits: numbe
     }
   }
   if (cur) entities.push(cur);
-  return { entities, insunits };
+  return { entities: mergeVertices(entities), insunits };
+}
+
+/**
+ * R12 polylines are a POLYLINE entity, then one VERTEX entity per point, then
+ * SEQEND. Fold the vertices into the POLYLINE (as 10/20/42 codes, like an
+ * LWPOLYLINE), so the rest of the reader treats both alike.
+ */
+function mergeVertices(entities: DxfEntity[]): DxfEntity[] {
+  const out: DxfEntity[] = [];
+  let poly: DxfEntity | null = null;
+  for (const e of entities) {
+    if (e.type === 'POLYLINE') {
+      // The POLYLINE's own 10/20/30 is a dummy "elevation" point: drop it.
+      poly = { type: 'POLYLINE', layer: e.layer, codes: e.codes.filter(([c]) => c !== 10 && c !== 20 && c !== 30) };
+      out.push(poly);
+    } else if (e.type === 'VERTEX' && poly) {
+      const flags = Number(e.codes.find((c) => c[0] === 70)?.[1] ?? 0);
+      if (flags & 16) continue; // a spline frame control point, not on the line
+      for (const c of e.codes) if (c[0] === 10 || c[0] === 20 || c[0] === 42) poly.codes.push(c);
+    } else if (e.type === 'SEQEND') poly = null;
+    else {
+      poly = null;
+      out.push(e);
+    }
+  }
+  return out;
 }
 
 const UNITS: Record<number, number> = { 1: 0.0254, 2: 0.3048, 4: 0.001, 5: 0.01, 6: 1 };
@@ -203,17 +232,18 @@ export function dxfToLayout(text: string, opts: DxfOptions = {}): Layout {
     const c = e.codes.find((x) => x[0] === code);
     return c ? Number(c[1]) : d;
   };
-  const pieces: [number, number][][] = [];
+  const pieces: Piece[] = [];
   const stations: Layout['stations'] = [];
   for (const e of entities) {
     if (convLayer.test(e.layer)) {
-      if (e.type === 'LINE') pieces.push([[num(e, 10) * k, num(e, 20) * k], [num(e, 11) * k, num(e, 21) * k]]);
-      else if (e.type === 'LWPOLYLINE') pieces.push(polyline(e, k));
-      else if (e.type === 'ARC') pieces.push(arcPoints(num(e, 10) * k, num(e, 20) * k, num(e, 40) * k, num(e, 50), num(e, 51)));
+      if (e.type === 'LINE') pieces.push({ points: [[num(e, 10) * k, num(e, 20) * k], [num(e, 11) * k, num(e, 21) * k]] });
+      else if (e.type === 'LWPOLYLINE' || e.type === 'POLYLINE') pieces.push({ points: polyline(e, k) });
+      // An ARC is always stored counter-clockwise, whatever way the belt runs: let the join turn it round.
+      else if (e.type === 'ARC') pieces.push({ points: arcPoints(num(e, 10) * k, num(e, 20) * k, num(e, 40) * k, num(e, 50), num(e, 51)), reversible: true });
     } else if (stLayer.test(e.layer)) {
       if (e.type === 'INSERT' || e.type === 'CIRCLE' || e.type === 'POINT') {
         stations.push({ at: [num(e, 10) * k, num(e, 20) * k], yaw: e.type === 'INSERT' ? -num(e, 50) : 0 });
-      } else if (e.type === 'LWPOLYLINE') {
+      } else if (e.type === 'LWPOLYLINE' || e.type === 'POLYLINE') {
         const p = polyline(e, k);
         const cx = p.reduce((s, q) => s + q[0], 0) / p.length;
         const cy = p.reduce((s, q) => s + q[1], 0) / p.length;
@@ -277,29 +307,66 @@ function arcPoints(cx: number, cy: number, r: number, startDeg: number, endDeg: 
   });
 }
 
-/** Chain pieces whose ends touch into longer lines (end to start only, so flow direction is kept). */
-function joinPieces(pieces: [number, number][][], tol: number): [number, number][][] {
-  const left = pieces.map((p) => [...p]);
+interface Piece {
+  points: [number, number][];
+  /** Drawn in a fixed direction that says nothing about flow (an ARC): may be joined reversed. */
+  reversible?: boolean;
+}
+
+/**
+ * Chain pieces whose ends touch into longer lines, end to start, so the flow
+ * direction of lines and polylines is kept. A reversible piece (an arc) may be
+ * turned round to join, so a clockwise bend links up too. A join is only made
+ * when it is the only one possible at that end.
+ */
+function joinPieces(pieces: Piece[], tol: number): [number, number][][] {
+  // Seed with directed pieces first, so their direction decides the arcs'.
+  const left = pieces.map((p) => ({ points: [...p.points], reversible: !!p.reversible }));
+  left.sort((a, b) => Number(a.reversible) - Number(b.reversible));
   const out: [number, number][][] = [];
+  const near = (a: [number, number], b: [number, number]) => dist(a, b) <= tol;
+  const first = (p: { points: [number, number][] }) => p.points[0]!;
+  const last = (p: { points: [number, number][] }) => p.points[p.points.length - 1]!;
   while (left.length) {
-    let line = left.shift()!;
+    const seed = left.shift()!;
+    let line = seed.points;
+    // While the line is a lone arc, its own direction is still open.
+    let free = seed.reversible;
     let grown = true;
     while (grown) {
       grown = false;
-      for (let i = 0; i < left.length; i++) {
-        const p = left[i]!;
-        const starts = left.filter((q) => dist(q[0]!, line[line.length - 1]!) <= tol).length;
-        if (starts === 1 && dist(p[0]!, line[line.length - 1]!) <= tol) {
-          line = [...line, ...p.slice(1)];
-          left.splice(i, 1);
+      const end = line[line.length - 1]!;
+      const start = line[0]!;
+      // Candidates that continue from the end (as drawn, or an arc reversed).
+      const fwd = left.filter((q) => near(first(q), end) || (q.reversible && near(last(q), end)));
+      if (fwd.length === 1) {
+        const q = fwd[0]!;
+        const pts = near(first(q), end) ? q.points : [...q.points].reverse();
+        line = [...line, ...pts.slice(1)];
+        left.splice(left.indexOf(q), 1);
+        free = false;
+        grown = true;
+        continue;
+      }
+      // Candidates that lead into the start.
+      const back = left.filter((q) => near(last(q), start) || (q.reversible && near(first(q), start)));
+      if (back.length === 1) {
+        const q = back[0]!;
+        const pts = near(last(q), start) ? q.points : [...q.points].reverse();
+        line = [...pts, ...line.slice(1)];
+        left.splice(left.indexOf(q), 1);
+        free = false;
+        grown = true;
+        continue;
+      }
+      if (free) {
+        // A lone arc whose drawn direction is wrong: a directed piece starts at its start, or ends at its end.
+        const fromStart = left.filter((q) => near(first(q), start));
+        const intoEnd = left.filter((q) => near(last(q), end));
+        if (fromStart.length === 1 || intoEnd.length === 1) {
+          line = [...line].reverse();
+          free = false;
           grown = true;
-          break;
-        }
-        if (dist(p[p.length - 1]!, line[0]!) <= tol && left.filter((q) => dist(q[q.length - 1]!, line[0]!) <= tol).length === 1) {
-          line = [...p, ...line.slice(1)];
-          left.splice(i, 1);
-          grown = true;
-          break;
         }
       }
     }
