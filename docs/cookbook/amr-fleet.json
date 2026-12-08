@@ -1,0 +1,127 @@
+{
+  "$schema": "../../schema/scenario-v1.json",
+  "version": 1,
+  "name": "AMR fleet between two points",
+  "seed": 1,
+  "duration": 3600,
+  "nodes": [
+    {
+      "type": "source",
+      "id": "in",
+      "output": "belt",
+      "rate": 60
+    },
+    {
+      "type": "track",
+      "id": "belt",
+      "path": {
+        "start": [
+          0,
+          0.8,
+          0
+        ],
+        "segments": [
+          {
+            "to": [
+              5,
+              0.8,
+              0
+            ]
+          }
+        ]
+      },
+      "speed": 1,
+      "exits": [
+        "pickup"
+      ]
+    },
+    {
+      "type": "fleet",
+      "id": "amr",
+      "kind": "amr",
+      "vehicles": 2,
+      "speed": 1.5,
+      "handlingTime": 4,
+      "waypoints": {
+        "a": [
+          6,
+          0,
+          0
+        ],
+        "b": [
+          16,
+          0,
+          0
+        ],
+        "c": [
+          16,
+          0,
+          6
+        ],
+        "d": [
+          6,
+          0,
+          6
+        ]
+      },
+      "lanes": [
+        [
+          "a",
+          "b"
+        ],
+        [
+          "b",
+          "c"
+        ],
+        [
+          "c",
+          "d"
+        ],
+        [
+          "d",
+          "a"
+        ]
+      ],
+      "homes": [
+        "d"
+      ],
+      "pickups": [
+        {
+          "id": "pickup",
+          "at": "a",
+          "capacity": 4
+        }
+      ],
+      "dropoffs": [
+        {
+          "id": "drop",
+          "at": "c",
+          "output": "ship"
+        }
+      ]
+    },
+    {
+      "type": "sink",
+      "id": "ship",
+      "position": [
+        16,
+        0,
+        6
+      ]
+    }
+  ],
+  "kpis": [
+    {
+      "name": "Delivered / h",
+      "rate": "ship.consumed"
+    },
+    {
+      "name": "Moves",
+      "count": "amr.moves"
+    },
+    {
+      "name": "Fleet busy",
+      "utilisation": "amr"
+    }
+  ]
+}

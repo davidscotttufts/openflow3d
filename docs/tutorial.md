@@ -81,4 +81,5 @@ or conveyor that stays above 80% busy or full.
 
 Next: [Equipment](equipment.md) for storage aisles, shuttles, lifts, sorters
 and AMR fleets, or [Scenarios](../README.md#scenarios-and-what-ifs) to describe
-a layout in JSON.
+a layout in JSON. The [scenario cookbook](cookbook/README.md) has this layout
+(stations on spurs along a line) and others as JSON files ready to copy.

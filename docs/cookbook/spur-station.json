@@ -1,0 +1,149 @@
+{
+  "$schema": "../../schema/scenario-v1.json",
+  "version": 1,
+  "name": "Spur to a station",
+  "seed": 1,
+  "duration": 3600,
+  "nodes": [
+    {
+      "type": "source",
+      "id": "in",
+      "output": "main1",
+      "rate": 180,
+      "load": {
+        "kind": "carton",
+        "length": 0.6,
+        "width": 0.4,
+        "height": 0.3,
+        "dest": [
+          "pack",
+          "ship"
+        ]
+      }
+    },
+    {
+      "type": "track",
+      "id": "main1",
+      "path": {
+        "start": [
+          0,
+          0.8,
+          0
+        ],
+        "segments": [
+          {
+            "to": [
+              10,
+              0.8,
+              0
+            ]
+          }
+        ]
+      },
+      "speed": 1,
+      "exits": [
+        "spur",
+        "main2"
+      ]
+    },
+    {
+      "type": "track",
+      "id": "main2",
+      "path": {
+        "start": [
+          10,
+          0.8,
+          0
+        ],
+        "segments": [
+          {
+            "to": [
+              20,
+              0.8,
+              0
+            ]
+          }
+        ]
+      },
+      "speed": 1,
+      "exits": [
+        "ship"
+      ]
+    },
+    {
+      "type": "track",
+      "id": "spur",
+      "path": {
+        "start": [
+          10,
+          0.8,
+          0
+        ],
+        "segments": [
+          {
+            "to": [
+              11,
+              0.8,
+              1
+            ]
+          },
+          {
+            "to": [
+              11,
+              0.8,
+              3
+            ]
+          }
+        ]
+      },
+      "speed": 1,
+      "exits": [
+        "pack"
+      ]
+    },
+    {
+      "type": "station",
+      "id": "pack",
+      "position": [
+        11,
+        0.8,
+        3.6
+      ],
+      "yaw": 90,
+      "processTime": {
+        "uniform": [
+          20,
+          30
+        ]
+      },
+      "output": "packed"
+    },
+    {
+      "type": "sink",
+      "id": "ship",
+      "position": [
+        20.6,
+        0.8,
+        0
+      ]
+    },
+    {
+      "type": "sink",
+      "id": "packed"
+    }
+  ],
+  "kpis": [
+    {
+      "name": "Shipped / h",
+      "rate": "ship.consumed"
+    },
+    {
+      "name": "Packed / h",
+      "rate": "packed.consumed"
+    },
+    {
+      "name": "Pack busy",
+      "utilisation": "pack"
+    }
+  ]
+}

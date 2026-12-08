@@ -65,7 +65,9 @@ export function measureRun(spec: ScenarioSpec, seed: number): RunMeasure {
     hourly.push({ created: sim.loadsCreated - c0, consumed: consumed() - k0 });
   }
   const kpis = Object.fromEntries(built.kpis.map((k) => [k.name, k.value(sim)]));
-  const checks = sanityChecks(sim, monitor, kpis);
+  // Expectations are measured here, not read from the scenario's KPIs, so a
+  // scenario without KPIs is not graded down for it (the KPI check is left out).
+  const checks = sanityChecks(sim, monitor, spec.kpis?.length ? kpis : undefined);
   const consumedBySink = Object.fromEntries(sinks.map((id) => [id, sim.metrics.count(`${id}.consumed`)]));
   let tisSum = 0;
   let tisN = 0;

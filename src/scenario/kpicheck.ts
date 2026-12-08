@@ -6,7 +6,7 @@ import type { ScenarioIssue } from './validate.js';
 const COUNTERS = [
   'arrivals', 'blocked', 'blockedWaits', 'breaks', 'cases', 'compactions', 'consumed', 'created', 'errors', 'evasions', 'handovers', 'inducted',
   'laneEntries', 'lines', 'loads', 'moved', 'moves', 'nearMiss', 'orders', 'pallets', 'picks', 'processed', 'recirculated', 'redirected', 'reissued',
-  'rejected', 'relocationBlocked', 'relocations', 'reports', 'retrieved', 'sorted', 'sources', 'stored', 'tasks', 'trucks',
+  'rejected', 'relocationBlocked', 'relocations', 'reports', 'retrieved', 'sorted', 'sources', 'stored', 'tasks', 'trucks', 'unreachable',
 ];
 /** Statistic suffixes, as "<id>.<suffix>". */
 const STATS = ['breakTime', 'closestApproach', 'dwell', 'fill', 'offShift', 'operatorWait', 'taskWait', 'timeInSystem', 'wait', 'walkDistance', 'walkTime', 'yardMax'];

@@ -1,0 +1,169 @@
+{
+  "$schema": "../../schema/scenario-v1.json",
+  "version": 1,
+  "name": "Recirculating loop",
+  "seed": 1,
+  "duration": 3600,
+  "nodes": [
+    {
+      "type": "source",
+      "id": "in",
+      "output": "infeed",
+      "rate": 100,
+      "load": {
+        "dest": "pack"
+      }
+    },
+    {
+      "type": "track",
+      "id": "infeed",
+      "path": {
+        "start": [
+          0,
+          0.8,
+          0
+        ],
+        "segments": [
+          {
+            "to": [
+              5,
+              0.8,
+              0
+            ]
+          }
+        ]
+      },
+      "speed": 1,
+      "exits": [
+        "loop-a"
+      ]
+    },
+    {
+      "type": "track",
+      "id": "loop-a",
+      "path": {
+        "start": [
+          5,
+          0.8,
+          0
+        ],
+        "segments": [
+          {
+            "to": [
+              15,
+              0.8,
+              0
+            ]
+          }
+        ]
+      },
+      "speed": 1,
+      "policy": "recirculate",
+      "exits": [
+        "spur",
+        "loop-b"
+      ]
+    },
+    {
+      "type": "track",
+      "id": "spur",
+      "path": {
+        "start": [
+          15,
+          0.8,
+          0
+        ],
+        "segments": [
+          {
+            "to": [
+              15,
+              0.8,
+              -2.4
+            ]
+          }
+        ]
+      },
+      "speed": 1,
+      "exits": [
+        "pack"
+      ]
+    },
+    {
+      "type": "station",
+      "id": "pack",
+      "position": [
+        15,
+        0.8,
+        -3
+      ],
+      "yaw": 90,
+      "processTime": {
+        "exp": 30
+      },
+      "output": "done"
+    },
+    {
+      "type": "track",
+      "id": "loop-b",
+      "path": {
+        "start": [
+          15,
+          0.8,
+          0
+        ],
+        "segments": [
+          {
+            "to": [
+              20,
+              0.8,
+              0
+            ]
+          },
+          {
+            "to": [
+              20,
+              0.8,
+              4
+            ]
+          },
+          {
+            "to": [
+              5,
+              0.8,
+              4
+            ]
+          },
+          {
+            "to": [
+              5,
+              0.8,
+              0
+            ]
+          }
+        ]
+      },
+      "speed": 1,
+      "exits": [
+        "loop-a"
+      ]
+    },
+    {
+      "type": "sink",
+      "id": "done"
+    }
+  ],
+  "kpis": [
+    {
+      "name": "Packed / h",
+      "rate": "done.consumed"
+    },
+    {
+      "name": "Laps",
+      "count": "route.recirculated"
+    },
+    {
+      "name": "Pack busy",
+      "utilisation": "pack"
+    }
+  ]
+}

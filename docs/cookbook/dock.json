@@ -1,0 +1,88 @@
+{
+  "$schema": "../../schema/scenario-v1.json",
+  "version": 1,
+  "name": "Inbound and outbound dock",
+  "seed": 1,
+  "duration": 7200,
+  "nodes": [
+    {
+      "type": "dock",
+      "id": "in-dock",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "mode": "inbound",
+      "interval": 1800,
+      "firstAt": 0,
+      "capacity": 20,
+      "handlingTime": 30,
+      "load": {
+        "kind": "pallet",
+        "length": 1.2,
+        "width": 0.8,
+        "height": 1.2
+      },
+      "output": "belt"
+    },
+    {
+      "type": "track",
+      "id": "belt",
+      "path": {
+        "start": [
+          2,
+          0.15,
+          0
+        ],
+        "segments": [
+          {
+            "to": [
+              20,
+              0.15,
+              0
+            ]
+          }
+        ]
+      },
+      "speed": 0.5,
+      "spacing": 0.3,
+      "exits": [
+        "out-dock"
+      ]
+    },
+    {
+      "type": "dock",
+      "id": "out-dock",
+      "position": [
+        22,
+        0,
+        0
+      ],
+      "yaw": 180,
+      "mode": "outbound",
+      "interval": 1200,
+      "firstAt": 600,
+      "capacity": 20,
+      "maxDwell": 1800
+    }
+  ],
+  "kpis": [
+    {
+      "name": "Unloaded",
+      "count": "in-dock.loads"
+    },
+    {
+      "name": "Loaded",
+      "count": "out-dock.loads"
+    },
+    {
+      "name": "Trucks shipped",
+      "count": "out-dock.trucks"
+    },
+    {
+      "name": "Truck fill",
+      "mean": "out-dock.fill"
+    }
+  ]
+}

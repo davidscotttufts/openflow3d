@@ -9,8 +9,8 @@ function legal(runtimePath) {
 }
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { inspectGltf } from '../dist/assets/index.js';
-import { validateScenario } from '../dist/core/index.js';
+import { checkModelSlots, inspectGltf } from '../dist/assets/index.js';
+import { Simulation, buildScenario, validateScenario } from '../dist/core/index.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 
@@ -39,13 +39,15 @@ const safeJson = (v) => JSON.stringify(v).replace(/</g, '\\u003c').replace(/>/g,
  * @param {string} [o.modelsFile]  models.json: { slot: "file.glb" | { src: "file.glb", ... } }
  * @param {string} [o.title]
  * @param {object} [o.view]
- * @returns {{ html: string, report: string[] }}
+ * @param {boolean} [o.strict]  throw on model slots that are never drawn (else they are returned as warnings)
+ * @returns {{ html: string, report: string[], warnings: string[] }}
  */
 export function buildScenePage(o) {
   const issues = validateScenario(o.scenario);
   if (issues.length) throw new Error(issues.map((i) => `${i.path}: ${i.message}`).join('\n'));
   checkViewOptions(o.view);
   const report = [];
+  const warnings = [];
   const files = {};
   let meshopt = false;
   let models;
@@ -68,6 +70,13 @@ export function buildScenePage(o) {
       }
       return name;
     };
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error(`${o.modelsFile}: must be a JSON object of slot: model`);
+    // Slots that will never be drawn: typos, and node:<id> for nodes not in the scenario.
+    const sim = new Simulation({ seed: o.scenario.seed, dt: o.scenario.dt });
+    buildScenario(sim, o.scenario);
+    const slotIssues = checkModelSlots(Object.keys(raw), [...sim.nodes].map((n) => n.id));
+    if (slotIssues.length && o.strict) throw new Error(slotIssues.map((i) => `${o.modelsFile}: ${i.message}`).join('\n'));
+    for (const i of slotIssues) warnings.push(`${o.modelsFile}: ${i.message}`);
     models = {};
     for (const [slot, given] of Object.entries(raw)) {
       const spec = typeof given === 'string' ? { src: given } : { ...given };
@@ -89,7 +98,7 @@ export function buildScenePage(o) {
     'connect-src data: blob:',
   ].join('; ');
   const html = pageShell({ title: data.title, csp, dark: !!o.view?.dark, runtime, sceneJson: safeJson(data), lang: o.lang });
-  return { html, report };
+  return { html, report, warnings };
 }
 
 /** The HTML around a runtime: styles, the #view element, optional embedded scene JSON. */

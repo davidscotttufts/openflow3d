@@ -1,0 +1,129 @@
+{
+  "$schema": "../../schema/scenario-v1.json",
+  "version": 1,
+  "name": "Divert by destination",
+  "seed": 1,
+  "duration": 3600,
+  "nodes": [
+    {
+      "type": "source",
+      "id": "in",
+      "output": "main",
+      "interval": 12,
+      "load": {
+        "dest": [
+          "lane-a",
+          "lane-b"
+        ]
+      }
+    },
+    {
+      "type": "track",
+      "id": "main",
+      "path": {
+        "start": [
+          0,
+          0.8,
+          0
+        ],
+        "segments": [
+          {
+            "to": [
+              10,
+              0.8,
+              0
+            ]
+          }
+        ]
+      },
+      "speed": 1.5,
+      "exits": [
+        "to-a",
+        "to-b"
+      ]
+    },
+    {
+      "type": "track",
+      "id": "to-a",
+      "path": {
+        "start": [
+          10,
+          0.8,
+          0
+        ],
+        "segments": [
+          {
+            "to": [
+              20,
+              0.8,
+              0
+            ]
+          }
+        ]
+      },
+      "speed": 1.5,
+      "exits": [
+        "lane-a"
+      ]
+    },
+    {
+      "type": "track",
+      "id": "to-b",
+      "path": {
+        "start": [
+          10,
+          0.8,
+          0
+        ],
+        "segments": [
+          {
+            "to": [
+              14,
+              0.8,
+              4
+            ]
+          },
+          {
+            "to": [
+              20,
+              0.8,
+              4
+            ]
+          }
+        ]
+      },
+      "speed": 1.5,
+      "exits": [
+        "lane-b"
+      ]
+    },
+    {
+      "type": "sink",
+      "id": "lane-a",
+      "position": [
+        20.6,
+        0.8,
+        0
+      ]
+    },
+    {
+      "type": "sink",
+      "id": "lane-b",
+      "position": [
+        20.6,
+        0.8,
+        4
+      ]
+    }
+  ],
+  "kpis": [
+    {
+      "name": "Lane A / h",
+      "rate": "lane-a.consumed"
+    },
+    {
+      "name": "Lane B / h",
+      "rate": "lane-b.consumed"
+    }
+  ]
+}

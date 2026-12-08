@@ -1,0 +1,116 @@
+{
+  "$schema": "../../schema/scenario-v1.json",
+  "version": 1,
+  "name": "Merge",
+  "seed": 1,
+  "duration": 3600,
+  "nodes": [
+    {
+      "type": "source",
+      "id": "in-a",
+      "output": "feed-a",
+      "rate": 150
+    },
+    {
+      "type": "source",
+      "id": "in-b",
+      "output": "feed-b",
+      "rate": 150
+    },
+    {
+      "type": "track",
+      "id": "feed-a",
+      "path": {
+        "start": [
+          0,
+          0.8,
+          0
+        ],
+        "segments": [
+          {
+            "to": [
+              10,
+              0.8,
+              0
+            ]
+          }
+        ]
+      },
+      "speed": 1.5,
+      "exits": [
+        "main"
+      ]
+    },
+    {
+      "type": "track",
+      "id": "feed-b",
+      "path": {
+        "start": [
+          10,
+          0.8,
+          6
+        ],
+        "segments": [
+          {
+            "to": [
+              10,
+              0.8,
+              0
+            ]
+          }
+        ]
+      },
+      "speed": 1.5,
+      "exits": [
+        "main"
+      ]
+    },
+    {
+      "type": "track",
+      "id": "main",
+      "path": {
+        "start": [
+          10,
+          0.8,
+          0
+        ],
+        "segments": [
+          {
+            "to": [
+              25,
+              0.8,
+              0
+            ]
+          }
+        ]
+      },
+      "speed": 1.2,
+      "exits": [
+        "out"
+      ]
+    },
+    {
+      "type": "sink",
+      "id": "out",
+      "position": [
+        25.6,
+        0.8,
+        0
+      ]
+    }
+  ],
+  "kpis": [
+    {
+      "name": "Out / h",
+      "rate": "out.consumed"
+    },
+    {
+      "name": "Turned away at A",
+      "count": "in-a.blocked"
+    },
+    {
+      "name": "Turned away at B",
+      "count": "in-b.blocked"
+    }
+  ]
+}

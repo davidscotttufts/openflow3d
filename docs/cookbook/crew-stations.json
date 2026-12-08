@@ -1,0 +1,161 @@
+{
+  "$schema": "../../schema/scenario-v1.json",
+  "version": 1,
+  "name": "Two stations, one walking operator",
+  "seed": 1,
+  "duration": 3600,
+  "nodes": [
+    {
+      "type": "source",
+      "id": "in",
+      "output": "main",
+      "rate": 60,
+      "load": {
+        "dest": [
+          "pack1",
+          "pack2"
+        ]
+      }
+    },
+    {
+      "type": "track",
+      "id": "main",
+      "path": {
+        "start": [
+          0,
+          0.8,
+          0
+        ],
+        "segments": [
+          {
+            "to": [
+              6,
+              0.8,
+              0
+            ]
+          }
+        ]
+      },
+      "speed": 1,
+      "exits": [
+        "feed1",
+        "feed2"
+      ]
+    },
+    {
+      "type": "track",
+      "id": "feed1",
+      "path": {
+        "start": [
+          6,
+          0.8,
+          0
+        ],
+        "segments": [
+          {
+            "to": [
+              8,
+              0.8,
+              -2
+            ]
+          },
+          {
+            "to": [
+              12,
+              0.8,
+              -2
+            ]
+          }
+        ]
+      },
+      "speed": 1,
+      "exits": [
+        "pack1"
+      ]
+    },
+    {
+      "type": "track",
+      "id": "feed2",
+      "path": {
+        "start": [
+          6,
+          0.8,
+          0
+        ],
+        "segments": [
+          {
+            "to": [
+              8,
+              0.8,
+              2
+            ]
+          },
+          {
+            "to": [
+              12,
+              0.8,
+              2
+            ]
+          }
+        ]
+      },
+      "speed": 1,
+      "exits": [
+        "pack2"
+      ]
+    },
+    {
+      "type": "station",
+      "id": "pack1",
+      "position": [
+        12.6,
+        0.8,
+        -2
+      ],
+      "processTime": 40,
+      "crew": "crew",
+      "output": "done"
+    },
+    {
+      "type": "station",
+      "id": "pack2",
+      "position": [
+        12.6,
+        0.8,
+        2
+      ],
+      "processTime": 40,
+      "crew": "crew",
+      "output": "done"
+    },
+    {
+      "type": "crew",
+      "id": "crew",
+      "home": [
+        14,
+        0,
+        0
+      ],
+      "size": 1,
+      "speed": 1.2
+    },
+    {
+      "type": "sink",
+      "id": "done"
+    }
+  ],
+  "kpis": [
+    {
+      "name": "Packed / h",
+      "rate": "done.consumed"
+    },
+    {
+      "name": "Crew busy",
+      "utilisation": "crew"
+    },
+    {
+      "name": "Wait for operator, pack1 (s)",
+      "mean": "pack1.operatorWait"
+    }
+  ]
+}

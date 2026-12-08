@@ -30,12 +30,14 @@ const view = new FlowView({ container, source, models, lighting: 'studio' });
 // Later: view.setModels(null) goes back to built-in shapes.
 ```
 
-A slot takes a URL, the file's bytes (`ArrayBuffer`) or a three.js `Object3D`. `modelLibrary()` wraps ready `Object3D`s without loading anything. A slot name no renderer looks up (a typo such as `opertor`) logs a console warning listing the known slots (`MODEL_SLOTS`, `isKnownSlot`). A file that fails to load rejects with the slot and file named: `slot "operator" (/models/picker.glb): …`. Meshes with several materials are drawn once per material group, as in the file.
+A slot takes a URL, the file's bytes (`ArrayBuffer`) or a three.js `Object3D`. `modelLibrary()` wraps ready `Object3D`s without loading anything. A slot name no renderer looks up (a typo such as `opertor`) logs a console warning with the likely slot and the known slots (`MODEL_SLOTS`, `isKnownSlot`); so does a `node:<id>` slot for a node the view's simulation doesn't have (`node:statoin2`, "did you mean node:station2"). `checkModelSlots(slots, nodeIds)` (in `openflow3d/assets`, no three.js needed) gives the same findings as data. `openflow3d build --models` prints them as warnings, and fails on them with `--strict`. A file that fails to load rejects with the slot and file named: `slot "operator" (/models/picker.glb): …`. Meshes with several materials are drawn once per material group, as in the file.
 
 ## Conventions
 
 - **Facing:** the model's length runs along **+x**, up is **+y**, and it stands on **y = 0**. Use `rotateY` (degrees) if yours faces another way.
-- **Units:** metres. Exports from tools that work in centimetres need `scale: 0.01`; `openflow3d assets inspect` warns when a model looks too big.
+- **Up axis:** most CAD, SketchUp, Unreal and IFC exports are Z-up. `up: "z"` stands such a model upright (file x, y, z becomes x, z, −y). For any other turn, `rotation: [x, y, z]` in degrees turns about x, then y, then z (fixed axes, like Blender's XYZ Euler). Both apply before `scale` and `rotateY`, so a per-axis `scale` acts on the upright model.
+- **Units:** metres. CAD exports are often in millimetres (`scale: 0.001`), Unreal, 3ds Max and Maya in centimetres (`scale: 0.01`), SketchUp in inches (`scale: 0.0254`). `openflow3d assets inspect` says which it assumes, and why, with the size in metres for each.
+- **Origin:** with fit `none` the model's origin goes to the node's position. `offset` (metres, after scale and turns) moves a model whose base is not on y = 0, or whose origin is at a corner.
 - **Fit `unit`** (loads, shuttles, lifts): the model is scaled to a 1 × 1 × 1 box, base centred on the origin, then stretched to each load's `length × height × width` or to the part's size. One tote model serves every tote size.
 - **Fit `none`** (stations, operators, whole nodes): the model is used at its own size, placed at the node's frame. `offset` shifts it.
 - **Colour:** loads are tinted by their colour (`colorOf`, `load.color` or the theme), by multiplying the model's colours. Make tintable parts light grey. For textured models set `tint: false`: they keep their look, and only selection and hover tint them.
@@ -80,7 +82,14 @@ operator: {
    npx openflow3d assets inspect tote.glb
    ```
 
-   This reports size, triangles, meshes, materials, embedded textures, animations, extensions and bounds, with advice (compression, texture format, LOD, units).
+   This reports size, triangles, meshes, materials, embedded textures, animations, extensions and bounds (with node transforms), with advice (compression, texture format, LOD). It also says how the model sits against the conventions: the units it assumes (a 1200-unit bench is taken as millimetres: 1.2 m), the likely up axis (with how sure it is), where the base is and how far the origin is from the footprint's centre, and the models.json entry that fixes them:
+
+   ```
+   Placement: assumed mm, Z-up (high confidence): 1.20 × 0.90 × 0.80 m (x × height × z); base at y = 0 m; origin -0.6, 0.4 m off centre
+   Suggested models.json entry: {"src":"<file>","scale":0.001,"up":"z","offset":[-0.6,0,0.4]}
+   ```
+
+   `openflow3d models add <slot> <file.glb>` writes that entry into models.json for you (`--models` for another file, `--units mm|cm|in|m` or `--scale` and `--up y|z` to override the guesses, `--scenario` to check a `node:<id>` slot against the scenario). Look at the result in a page (`openflow3d build ... --models models.json`): the up-axis guess is only a guess when the model's base sits on both y = 0 and z = 0.
 3. Compress it with [gltfpack](https://github.com/zeux/meshoptimizer) (install it separately):
 
    ```sh

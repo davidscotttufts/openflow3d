@@ -15,15 +15,58 @@ export interface AssetReport {
   skins: number;
   /** Size of the whole model from mesh bounds (ignores node transforms), in file units. */
   size?: [number, number, number];
+  /** Corners of the model as the file places it (node transforms applied), in file units. */
+  bounds?: { min: [number, number, number]; max: [number, number, number] };
+  /** How the model sits against openflow3d's conventions (metres, +y up, base on y = 0), and the models.json fix. */
+  placement?: AssetPlacement;
   /** Suggestions for real-time use. */
   advice: string[];
+}
+
+/** Units a file may be in, with metres per file unit. */
+export const FILE_UNITS = { m: 1, cm: 0.01, mm: 0.001, in: 0.0254 } as const;
+export type FileUnit = keyof typeof FILE_UNITS;
+
+/** What `inspectGltf` makes of a model's units, up axis and origin. */
+export interface AssetPlacement {
+  /** The units assumed, and the `scale` that turns them into metres. */
+  units: FileUnit;
+  scale: number;
+  /** Why these units: the reasoning, in a sentence. */
+  unitsReason: string;
+  /** Width (x) × height (y) × depth (z) in metres for each possible unit, after the `up` fix. */
+  candidates: { units: FileUnit; scale: number; size: [number, number, number] }[];
+  /** The file's likely up axis ('z' for most CAD, SketchUp, Unreal and IFC exports). */
+  up: 'y' | 'z';
+  /** How sure the up-axis guess is, and why. */
+  upConfidence: 'high' | 'low';
+  upReason: string;
+  /** Size in metres with the assumed units and up axis: x × y (height) × z. */
+  size: [number, number, number];
+  /** Lowest point (after the up fix), in metres: 0 when the base sits on the floor. */
+  baseY: number;
+  /** Where the origin is relative to the footprint's centre, in metres (x, z after the up fix): [0, 0] when centred. */
+  originOffset: [number, number];
+  /** The models.json entry (without `src`) that puts it right with fit 'none'. Empty when nothing needs fixing. */
+  suggestion: { scale?: number; up?: 'z'; offset?: [number, number, number] };
+}
+
+interface GltfNode {
+  mesh?: number;
+  children?: number[];
+  matrix?: number[];
+  translation?: number[];
+  rotation?: number[];
+  scale?: number[];
 }
 
 interface Gltf {
   asset?: { generator?: string };
   extensionsUsed?: string[];
   extensionsRequired?: string[];
-  nodes?: unknown[];
+  nodes?: GltfNode[];
+  scenes?: { nodes?: number[] }[];
+  scene?: number;
   meshes?: { name?: string; primitives: { attributes: Record<string, number>; indices?: number; mode?: number }[] }[];
   accessors?: { count: number; min?: number[]; max?: number[]; bufferView?: number }[];
   bufferViews?: { byteLength: number }[];
@@ -100,7 +143,16 @@ export function inspectGltf(data: Uint8Array): AssetReport {
   if (textures.some((t) => t.mimeType && !/ktx2/.test(t.mimeType)) && textureBytes > 1024 * 1024) advice.push('Textures are PNG/JPEG: KTX2 (Basis) textures use far less GPU memory.');
   if (triangles > 100_000) advice.push(`${triangles.toLocaleString('en-US')} triangles: add a simplified LOD for distant views (--simplify).`);
   if ((json.meshes?.length ?? 0) > 50) advice.push(`${json.meshes!.length} meshes: merging them cuts draw calls.`);
-  if (size && Math.max(...size) > 200) advice.push('The model is very large in file units: it may be in centimetres; use scale 0.01.');
+  const bounds = placedBounds(json, meshes);
+  const placement = bounds ? placementOf(bounds, json.asset?.generator) : undefined;
+  if (placement) {
+    const p = placement;
+    const fix = Object.keys(p.suggestion).length ? ` In models.json: ${JSON.stringify(p.suggestion)}.` : '';
+    if (p.units !== 'm') advice.push(`Units look like ${p.units === 'in' ? 'inches' : p.units === 'cm' ? 'centimetres' : 'millimetres'} (${p.unitsReason}): with scale ${p.scale} it is ${fmtSize(p.size)} m.${fix}`);
+    if (p.up === 'z') advice.push(`It looks Z-up (${p.upReason}): add "up": "z" so it stands upright.${p.units === 'm' ? fix : ''}`);
+    if (Math.abs(p.baseY) > 0.01) advice.push(`Its base is at y = ${r2(p.baseY)} m, not on the floor (y = 0)${p.units === 'm' && p.up === 'y' ? `.${fix}` : ': the suggested offset puts it there.'}`);
+    if (Math.hypot(...p.originOffset) > 0.05) advice.push(`Its origin is ${r2(p.originOffset[0])} m in x and ${r2(p.originOffset[1])} m in z off the footprint's centre: fit 'none' places the origin at the node's position (fit 'unit' recentres).`);
+  }
   return {
     bytes: data.byteLength,
     generator: json.asset?.generator,
@@ -116,7 +168,120 @@ export function inspectGltf(data: Uint8Array): AssetReport {
     animations,
     skins: json.skins?.length ?? 0,
     size,
+    ...(bounds ? { bounds } : {}),
+    ...(placement ? { placement } : {}),
     advice,
+  };
+}
+
+const r2 = (x: number) => Math.round(x * 100) / 100 + 0;
+const fmtSize = (s: number[]) => s.map((v) => (Math.abs(v) >= 10 ? v.toFixed(1) : v.toFixed(2))).join(' × ');
+
+type M4 = number[];
+const IDENTITY: M4 = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+/** Column-major 4×4 product a × b. */
+function mul(a: M4, b: M4): M4 {
+  const o = new Array<number>(16).fill(0);
+  for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) o[c * 4 + r]! += a[k * 4 + r]! * b[c * 4 + k]!;
+  return o;
+}
+function local(n: GltfNode): M4 {
+  if (n.matrix?.length === 16) return n.matrix;
+  const [tx, ty, tz] = n.translation ?? [0, 0, 0];
+  const [x, y, z, w] = n.rotation ?? [0, 0, 0, 1];
+  const [sx, sy, sz] = n.scale ?? [1, 1, 1];
+  return [
+    (1 - 2 * (y! * y! + z! * z!)) * sx!, 2 * (x! * y! + z! * w!) * sx!, 2 * (x! * z! - y! * w!) * sx!, 0,
+    2 * (x! * y! - z! * w!) * sy!, (1 - 2 * (x! * x! + z! * z!)) * sy!, 2 * (y! * z! + x! * w!) * sy!, 0,
+    2 * (x! * z! + y! * w!) * sz!, 2 * (y! * z! - x! * w!) * sz!, (1 - 2 * (x! * x! + y! * y!)) * sz!, 0,
+    tx!, ty!, tz!, 1,
+  ];
+}
+
+/** Bounds of every mesh as the default scene places it (node transforms applied); mesh bounds alone when there is no scene. */
+function placedBounds(json: Gltf, meshes: { bounds?: { min: number[]; max: number[] } }[]): AssetReport['bounds'] {
+  const min = [Infinity, Infinity, Infinity];
+  const max = [-Infinity, -Infinity, -Infinity];
+  const addBox = (b: { min: number[]; max: number[] }, m: M4) => {
+    for (let i = 0; i < 8; i++) {
+      const p = [i & 1 ? b.max[0]! : b.min[0]!, i & 2 ? b.max[1]! : b.min[1]!, i & 4 ? b.max[2]! : b.min[2]!];
+      for (let k = 0; k < 3; k++) {
+        const v = m[k]! * p[0]! + m[4 + k]! * p[1]! + m[8 + k]! * p[2]! + m[12 + k]!;
+        min[k] = Math.min(min[k]!, v);
+        max[k] = Math.max(max[k]!, v);
+      }
+    }
+  };
+  const nodes = json.nodes ?? [];
+  const roots = json.scenes?.[json.scene ?? 0]?.nodes;
+  if (roots && nodes.length) {
+    const seen = new Set<number>();
+    const visit = (i: number, parent: M4) => {
+      const n = nodes[i];
+      if (!n || seen.has(i)) return;
+      seen.add(i);
+      const m = mul(parent, local(n));
+      const b = n.mesh !== undefined ? meshes[n.mesh]?.bounds : undefined;
+      if (b) addBox(b, m);
+      for (const c of n.children ?? []) visit(c, m);
+    };
+    for (const r of roots) visit(r, IDENTITY);
+  } else for (const m of meshes) if (m.bounds) addBox(m.bounds, IDENTITY);
+  if (!Number.isFinite(min[0])) return undefined;
+  return { min: min as [number, number, number], max: max as [number, number, number] };
+}
+
+/**
+ * Units, up axis and origin from a model's bounds. Units: glTF is metres, but
+ * CAD exports are often millimetres, Unreal/3ds Max/Maya centimetres and
+ * SketchUp inches; judged from the largest extent (and the exporter's name).
+ * Up: a model whose base sits on z = 0 but not on y = 0 is Z-up; when both or
+ * neither are 0, a model taller in z than in y probably is (low confidence).
+ */
+function placementOf(b: NonNullable<AssetReport['bounds']>, generator = ''): AssetPlacement {
+  const ext = [0, 1, 2].map((k) => b.max[k]! - b.min[k]!) as [number, number, number];
+  const L = Math.max(...ext);
+  let units: FileUnit;
+  let unitsReason: string;
+  if (/sketchup/i.test(generator) && L > 10) [units, unitsReason] = ['in', `made by ${generator}, which works in inches`];
+  else if (/unreal|3ds ?max|maya|fbx/i.test(generator) && L > 50) [units, unitsReason] = ['cm', `made by ${generator}, which works in centimetres`];
+  else if (L <= 100) [units, unitsReason] = ['m', `${r2(L)} units across: a plausible size in metres`];
+  else if (L < 400) [units, unitsReason] = ['cm', `${r2(L)} units across: ${r2(L / 100)} m in centimetres, ${r2(L / 1000)} m in millimetres; assumed centimetres`];
+  else [units, unitsReason] = ['mm', `${Math.round(L)} units across: ${r2(L / 1000)} m in millimetres, ${r2(L / 100)} m in centimetres; assumed millimetres, as CAD exports usually are`];
+  const tol = 0.02 * (L || 1);
+  const onY = Math.abs(b.min[1]) <= tol;
+  const onZ = Math.abs(b.min[2]) <= tol;
+  let up: 'y' | 'z';
+  let upConfidence: 'high' | 'low';
+  let upReason: string;
+  if (onZ && !onY) [up, upConfidence, upReason] = ['z', 'high', 'its base sits on z = 0 and it reaches below y = 0'];
+  else if (onY && !onZ) [up, upConfidence, upReason] = ['y', 'high', 'its base sits on y = 0'];
+  else if (ext[2] > ext[1] * 1.1) [up, upConfidence, upReason] = ['z', 'low', `it is taller in z (${r2(ext[2])}) than in y (${r2(ext[1])}); right for floor equipment, check the picture`];
+  else [up, upConfidence, upReason] = ['y', onY ? 'high' : 'low', onY ? 'its base sits on y = 0' : 'no axis stands out'];
+  // After the up fix (z-up: x, y, z -> x, z, -y): [min, max] per axis.
+  const lo = up === 'z' ? [b.min[0], b.min[2], -b.max[1]] : [...b.min];
+  const hi = up === 'z' ? [b.max[0], b.max[2], -b.min[1]] : [...b.max];
+  const sz = (k: number) => [0, 1, 2].map((i) => (hi[i]! - lo[i]!) * k) as [number, number, number];
+  const scale = FILE_UNITS[units];
+  const size = sz(scale).map(r2) as [number, number, number];
+  const baseY = r2(lo[1]! * scale);
+  const originOffset: [number, number] = [r2(-((lo[0]! + hi[0]!) / 2) * scale), r2(-((lo[2]! + hi[2]!) / 2) * scale)];
+  const suggestion: AssetPlacement['suggestion'] = {};
+  if (units !== 'm') suggestion.scale = scale;
+  if (up === 'z') suggestion.up = 'z';
+  if (Math.abs(baseY) > 0.01 || Math.hypot(...originOffset) > 0.05) suggestion.offset = [originOffset[0], r2(-baseY), originOffset[1]];
+  return {
+    units,
+    scale,
+    unitsReason,
+    candidates: (Object.keys(FILE_UNITS) as FileUnit[]).map((u) => ({ units: u, scale: FILE_UNITS[u], size: sz(FILE_UNITS[u]).map(r2) as [number, number, number] })),
+    up,
+    upConfidence,
+    upReason,
+    size,
+    baseY,
+    originOffset,
+    suggestion,
   };
 }
 
@@ -126,7 +291,16 @@ export function formatReport(r: AssetReport): string {
   const lines = [
     `Size: ${kb(r.bytes)}${r.generator ? ` (made by ${r.generator})` : ''}`,
     `Geometry: ${r.meshes.length} meshes, ${r.vertices.toLocaleString('en-US')} vertices, ${r.triangles.toLocaleString('en-US')} triangles`,
-    r.size ? `Bounds: ${r.size.map((v) => v.toFixed(2)).join(' × ')} (file units, before node transforms)` : '',
+    r.bounds
+      ? `Bounds: ${fmtSize(r.bounds.max.map((v, k) => v - r.bounds!.min[k]!))} (file units, x × y × z), from (${r.bounds.min.map(r2).join(', ')}) to (${r.bounds.max.map(r2).join(', ')})`
+      : r.size
+        ? `Bounds: ${r.size.map((v) => v.toFixed(2)).join(' × ')} (file units, before node transforms)`
+        : '',
+    r.placement
+      ? `Placement: ${r.placement.units === 'm' ? 'metres' : `assumed ${r.placement.units}`}, ${r.placement.up === 'z' ? 'Z-up' : 'Y-up'} (${r.placement.upConfidence} confidence): ${fmtSize(r.placement.size)} m (x × height × z); base at y = ${r.placement.baseY} m; origin ${r.placement.originOffset[0]}, ${r.placement.originOffset[1]} m off centre`
+      : '',
+    r.placement && r.placement.units !== 'm' ? `  if it were: ${r.placement.candidates.map((c) => `${c.units} → ${fmtSize(c.size)} m`).join('; ')}` : '',
+    r.placement ? `Suggested models.json entry: ${JSON.stringify({ src: '<file>', ...r.placement.suggestion })}` : '',
     `Materials: ${r.materials.length}; textures: ${r.textures.length}${r.textureBytes ? ` (${kb(r.textureBytes)} embedded)` : ''}`,
     r.animations.length ? `Animations: ${r.animations.map((a) => `${a.name} (${a.duration.toFixed(2)} s)`).join(', ')}` : 'Animations: none',
     r.skins ? `Skins: ${r.skins}` : '',
