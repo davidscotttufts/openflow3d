@@ -20,13 +20,12 @@ import {
 import { ScenarioPool, type WorkerLike, handleRun } from '../src/worker/index.js';
 import { goodsToPersonSpec } from '../examples/scenarios/goods-to-person.js';
 import { distFresh } from './helpers/dist.js';
+import { runNode } from './helpers/spawn.js';
 
 const mod = (m: string) => import(m) as Promise<any>;
-const { spawnSync } = await mod('node:child_process');
 const { mkdtempSync, writeFileSync } = await mod('node:fs');
 const { tmpdir } = await mod('node:os');
 const { join } = await mod('node:path');
-const node = (globalThis as any).process.execPath as string;
 const { apiRemovals } = await mod('../scripts/api-diff.mjs');
 
 const P = (x: number, z: number) => [x, 0.8, z];
@@ -84,13 +83,14 @@ describe('validation bounds the work a scenario can ask for', () => {
     expect(validateScenario(s)).toEqual([{ path: 'kpis[1].name', message: expect.stringMatching(/duplicate KPI name "T" \(also kpis\[0\]\)/) }]);
   });
 
-  it('builds a 200-level × 2000-bay aisle with a fill in seconds (filling was quadratic: 57 s)', () => {
+  // Sized to prove the bound without blocking the test worker for long (main took 15 s here).
+  it('builds a 200-level × 1000-bay aisle with a fill in well under 5 s (filling was quadratic: 15 s, 57 s at 2000 bays)', () => {
     const s = goodsToPersonSpec({ stations: 1 }) as any;
     const a = s.nodes.find((n: any) => n.type === 'aisle');
-    Object.assign(a, { levels: 200, bays: 2000, fill: { share: 0.7 } });
+    Object.assign(a, { levels: 200, bays: 1000, fill: { share: 0.7 } });
     expect(validateScenario(s)).toEqual([]);
     const t = ms(() => buildScenario(new Simulation({ seed: 1 }), s));
-    expect(t).toBeLessThan(20_000);
+    expect(t).toBeLessThan(5000);
   }, 60_000);
 
   it('fills the same slots, in the same order, as drawing from the free list with splice', () => {
@@ -168,12 +168,13 @@ describe('DXF import is linear and its ids unique', () => {
     return out.join('\n');
   };
 
-  it('imports 20 000 lines in seconds (it took 103 s)', () => {
-    const text = dxf(20_000);
+  // 8000 lines prove the bound (main: over 10 s) without blocking the test worker for long; 20 000 take under a second.
+  it('imports 8000 scattered lines in well under 5 s (main took over 10 s; 20 000 took 103 s)', () => {
+    const text = dxf(8000);
     let spec: ReturnType<typeof layoutToScenario> | undefined;
     const t = ms(() => (spec = layoutToScenario(dxfToLayout(text, { stableIds: true }))));
-    expect(t).toBeLessThan(15_000);
-    expect(spec!.nodes.filter((n) => n.type === 'track').length).toBeGreaterThan(19_000);
+    expect(t).toBeLessThan(5000);
+    expect(spec!.nodes.filter((n) => n.type === 'track').length).toBeGreaterThan(7900);
   }, 60_000);
 
   it('gives every split piece its own id (a line merged into twice made two "…b" tracks)', () => {
@@ -281,43 +282,57 @@ describe.skipIf(!distFresh())('CLI: strict numbers, caps, compare without shared
     writeFileSync(p, typeof content === 'string' ? content : JSON.stringify(content));
     return p;
   };
-  const cli = (...args: string[]) => {
-    const r = spawnSync(node, [bin, ...args], { encoding: 'utf8', timeout: 55_000 });
-    return { code: r.status as number, out: r.stdout as string, err: r.stderr as string };
+  // Async, so the CLI runs don't block the test worker (see helpers/spawn.ts).
+  const cli = async (...args: string[]) => {
+    const r = await runNode([bin, ...args]);
+    return { code: r.code as number, out: r.out, err: r.err };
   };
 
-  it('takes only decimal numbers (--duration 0x10 ran 16 s)', () => {
+  it('takes only decimal numbers (--duration 0x10 ran 16 s)', async () => {
     const s = file('line.json', line());
     for (const v of ['0x10', '0b11', '1_000', ' 5', 'Infinity', '']) {
-      const r = cli('run', s, '--duration', v);
+      const r = await cli('run', s, '--duration', v);
       expect(r.code, v).toBe(1);
       expect(r.err, v).toMatch(/--duration must be a decimal number/);
     }
-    expect(cli('run', s, '--duration', '1e2').code).toBe(0);
+    expect((await cli('run', s, '--duration', '1e2')).code).toBe(0);
   }, 60_000);
 
-  it('caps --rate and --scale on import', () => {
+  it('caps --rate and --scale on import', async () => {
     const dxf = file('plan.dxf', ['0', 'SECTION', '2', 'ENTITIES', '0', 'LINE', '8', 'CONV', '10', '0', '20', '0', '11', '10', '21', '0', '0', 'ENDSEC', '0', 'EOF'].join('\n'));
     const out = join(dir, 'out.json');
-    expect(cli('import', dxf, '-o', out, '--rate', '1e12').err).toMatch(/--rate must be at most 1000000 per hour/);
-    expect(cli('import', dxf, '-o', out, '--scale', '1e300').err).toMatch(/--scale must be at most 10000/);
-    expect(cli('import', dxf, '-o', out, '--scale', '1e-9').err).toMatch(/--scale must be at least 0.000001/);
-    expect(cli('import', dxf, '-o', out, '--rate', '600').code).toBe(0);
+    expect((await cli('import', dxf, '-o', out, '--rate', '1e12')).err).toMatch(/--rate must be at most 1000000 per hour/);
+    expect((await cli('import', dxf, '-o', out, '--scale', '1e300')).err).toMatch(/--scale must be at most 10000/);
+    expect((await cli('import', dxf, '-o', out, '--scale', '1e-9')).err).toMatch(/--scale must be at least 0.000001/);
+    expect((await cli('import', dxf, '-o', out, '--rate', '600')).code).toBe(0);
   }, 60_000);
 
-  it('compare exits 1 when the variants share no KPI name (it printed an empty table, exit 0)', () => {
+  it('compare exits 1 when the variants share no KPI name (it printed an empty table, exit 0)', async () => {
     const a = file('a.json', { ...line(), name: 'a' });
     const b = file('b.json', { ...line({ kpis: [{ name: 'Other', rate: 'sink.consumed' }] }), name: 'b' });
     for (const extra of [[], ['--seeds', '2']]) {
-      const r = cli('compare', a, b, '--duration', '60', ...extra);
+      const r = await cli('compare', a, b, '--duration', '60', ...extra);
       expect(r.code).toBe(1);
       expect(r.err).toMatch(/b: no KPI names in common with the baseline a/);
     }
   }, 60_000);
 
-  it('models add prints small sizes with significant figures, not "0 × 0"', () => {
+  it('models add --scenario warns about a load or vehicle kind the scenario never makes (it was accepted silently)', async () => {
+    const scen = new URL('../examples/scenarios/distribution-centre.json', import.meta.url).pathname;
+    const tote = new URL('../examples/assets/tote.glb', import.meta.url).pathname;
+    const fork = new URL('../examples/assets/forklift.glb', import.meta.url).pathname;
+    const models = join(dir, 'kinds.json');
+    const bad = await cli('models', 'add', 'load:crate', tote, '--models', models, '--scenario', scen);
+    expect(bad.code).toBe(0);
+    expect(bad.err).toMatch(/never makes a load of kind "crate" .*"load:crate" may never be drawn/);
+    expect((await cli('models', 'add', 'vehicle:agv', fork, '--models', models, '--scenario', scen)).err).toMatch(/never makes a vehicle of kind "agv" \(it has "forklift"\)/);
+    expect((await cli('models', 'add', 'load:tote', tote, '--models', models, '--scenario', scen)).err).not.toMatch(/never makes/);
+    expect((await cli('models', 'add', 'vehicle:forklift', fork, '--models', models, '--scenario', scen)).err).not.toMatch(/never makes/);
+  }, 60_000);
+
+  it('models add prints small sizes with significant figures, not "0 × 0"', async () => {
     const glb = new URL('../examples/assets/forklift.glb', import.meta.url).pathname;
-    const r = cli('models', 'add', 'vehicle:forklift', glb, '--models', join(dir, 'models.json'), '--scale', '0.00001');
+    const r = await cli('models', 'add', 'vehicle:forklift', glb, '--models', join(dir, 'models.json'), '--scale', '0.00001');
     expect(r.code).toBe(0);
     expect(r.out).toMatch(/: 0\.0000\d+ × 0\.0000\d+ × 0\.0000\d+ m/);
   }, 60_000);

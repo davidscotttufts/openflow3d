@@ -169,6 +169,26 @@ function fail(msg) {
   process.exit(1);
 }
 
+/**
+ * models add --scenario: warn when a load:<kind> or vehicle:<kind> slot names a
+ * kind the scenario never gives (a warning, as code and policies can make
+ * other kinds). Kinds: each load, case, pallet and fill load's "kind", the
+ * defaults ("load", "tote" for aisle fills, "case", "pallet"), and fleet kinds.
+ */
+function kindWarning(slot, spec) {
+  const [prefix, kind] = slot.split(/:(.*)/s);
+  if (prefix !== 'load' && prefix !== 'vehicle') return;
+  const kinds = new Set(prefix === 'load' ? ['load', 'tote', 'case', 'pallet'] : []);
+  for (const n of spec.nodes ?? []) {
+    if (prefix === 'vehicle') {
+      if (n.type === 'fleet') kinds.add(n.kind ?? 'amr');
+      continue;
+    }
+    for (const l of [n.load, n.case, n.pallet, n.fill?.load]) if (typeof l?.kind === 'string') kinds.add(l.kind);
+  }
+  if (!kinds.has(kind)) console.error(`⚠ ${flags.scenario} never makes a ${prefix === 'load' ? 'load' : 'vehicle'} of kind "${kind}" (it has ${[...kinds].map((k) => `"${k}"`).join(', ') || 'none'}): "${slot}" may never be drawn`);
+}
+
 /** compare: fail when the baseline has no KPIs or a variant shares none of its KPI names (nothing to compare). */
 function noSharedKpis(variants) {
   const names = (v) => (Array.isArray(v.scenario.kpis) ? v.scenario.kpis.map((k) => k.name) : []);
@@ -576,6 +596,7 @@ switch (cmd) {
     })() : undefined;
     const issues = checkModelSlots([slot], ids);
     if (issues.length) fail(issues.map((i) => i.message).join('\n'));
+    if (flags.scenario) kindWarning(slot, read(flags.scenario));
     let report;
     try {
       report = inspectGltf(readFileSync(model), { meshoptDecoder: await meshoptDecoder() });
