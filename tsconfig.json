@@ -18,5 +18,5 @@
     "rootDir": "."
   },
   "include": ["src", "test", "examples"],
-  "exclude": ["test/compat"]
+  "exclude": ["test/compat", "examples/starter"]
 }

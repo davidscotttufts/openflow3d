@@ -15,6 +15,8 @@ const REPO = 'https://github.com/davidscotttufts/openflow3d';
 // Pages, in menu order: [source, output, menu title].
 const pages = [
   ['README.md', 'index.html', 'Overview'],
+  ['docs/tutorial.md', 'tutorial.html', 'Tutorial: 5 minutes'],
+  ['docs/from-simpy.md', 'from-simpy.html', 'Coming from SimPy'],
   ['docs/equipment.md', 'equipment.html', 'Equipment'],
   ['docs/capacity.md', 'capacity.html', 'Capacity sweeps'],
   ['docs/ai.md', 'ai.html', 'AI assistants (MCP)'],

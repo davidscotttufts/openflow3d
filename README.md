@@ -22,6 +22,8 @@ npm install openflow3d@next three
 
 `three` is needed only for the 3D view (`openflow3d/three`, `openflow3d/react`, `openflow3d/r3f`); the core simulation has no dependencies.
 
+**New here?** [Open the starter in StackBlitz](https://stackblitz.com/github/davidscotttufts/openflow3d/tree/main/examples/starter?file=src/main.ts) (nothing to install), then the [5-minute tutorial](docs/tutorial.md). Coming from SimPy? See [the mapping](docs/from-simpy.md).
+
 **Live demos and docs:** https://davidscotttufts.github.io/openflow3d/ (goods-to-person demo, 5,000-load stress test, React kit, react-three-fiber, and the API docs).
 
 ## A first simulation

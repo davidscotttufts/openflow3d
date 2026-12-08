@@ -1,0 +1,84 @@
+# A conveyor line in 5 minutes
+
+This builds the [starter](../examples/starter/) step by step: a conveyor line
+with three pick stations, in 3D, with its bottleneck labelled. Open it in your
+browser with nothing to install:
+[Open in StackBlitz](https://stackblitz.com/github/davidscotttufts/openflow3d/tree/main/examples/starter?file=src/main.ts).
+
+## 1. A simulation
+
+```ts
+import { Path, Simulation, Sink, Source, Station, vec3 } from 'openflow3d';
+const sim = new Simulation({ seed: 1 });
+```
+
+The seed makes the run repeatable: the same code and seed always give the same
+run, frame for frame.
+
+## 2. Stations and where totes go after them
+
+```ts
+const H = 0.8; // conveyor height
+const done = new Sink(sim, { id: 'done' });
+const stations = [3, 6, 9].map((x, i) =>
+  new Station(sim, {
+    id: `pick${i + 1}`,
+    position: vec3(x, H, 2.2),
+    processTime: (_load, s) => 20 + s.rng.next() * 20, // 20–40 s
+    output: sim.track({ id: `out${i + 1}`, path: Path.line(vec3(x, H, 2.9), vec3(x, H, 5)) }).connect(done),
+  }),
+);
+```
+
+A `Station` holds a tote for its process time, then hands it to its `output`.
+A `Sink` takes totes out of the system and counts them (`done.consumed`).
+
+## 3. The main line and its spurs
+
+Conveyors (`Track`s) hand loads over at their ends. To pass three stations, cut
+the main line at each one; at each cut a tote turns into the spur if its
+station has room, or carries on:
+
+```ts
+const xs = [3, 6, 9];
+const spurs = xs.map((x, i) => sim.track({ id: `spur${i + 1}`, path: Path.line(vec3(x, H, 0), vec3(x, H, 1.6)) }).connect(stations[i]));
+const prefersSpur = (load, track) => track.exits.find((e) => e.canAccept(load)) ?? null;
+const segments = xs.map((x, i) =>
+  sim.track({ id: `main${i + 1}`, path: Path.line(vec3(i ? xs[i - 1] : 0, H, 0), vec3(x, H, 0)), speed: 0.6, router: prefersSpur }),
+);
+segments.forEach((seg, i) => seg.connect(spurs[i], ...(segments[i + 1] ? [segments[i + 1]] : [])));
+```
+
+A `router` decides which exit a load takes at the end of a track; returning
+`null` makes it wait there. Without a router, a load takes the first exit with
+room.
+
+## 4. Arrivals
+
+```ts
+new Source(sim, { id: 'arrivals', output: segments[0], interval: (s) => s.rng.exp(8) });
+```
+
+A tote every 8 seconds on average (exponential gaps, like real arrivals).
+
+## 5. Show it
+
+```ts
+import { FlowView } from 'openflow3d/three';
+const view = new FlowView({ container: document.getElementById('app'), source: sim, speed: 5, bottlenecks: { threshold: 0.8 } });
+```
+
+The view draws the equipment from the simulation itself. Click a tote to follow
+it; drag to orbit; press `P` for the plan view. `bottlenecks` labels any station
+or conveyor that stays above 80% busy or full.
+
+## 6. Ask "what if?"
+
+- Arrivals every 5 s (`rng.exp(5)`): which station saturates first, and why
+  does `pick1` get the most work?
+- A fourth station at x = 12: does throughput rise?
+- Run it headless and size it properly: see [Capacity sweeps](capacity.md).
+
+Next: [Equipment](equipment.md) for storage aisles, shuttles, lifts, sorters
+and AMR fleets, or [Scenarios](../README.md#scenarios-and-what-ifs) to describe
+a layout in JSON.

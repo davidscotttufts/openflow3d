@@ -1,0 +1,52 @@
+# Coming from SimPy
+
+[SimPy](https://simpy.readthedocs.io) is a general discrete-event library: you
+write processes as generators and model everything else yourself. openflow3d is
+narrower — material flow — and gives you the equipment, the routing and the 3D
+view ready-made, in TypeScript, in the browser.
+
+| SimPy | openflow3d |
+|---|---|
+| `env = simpy.Environment()` | `const sim = new Simulation({ seed })` — seeded, so runs repeat exactly |
+| `env.run(until=3600)` | `sim.run(3600)` or `sim.advanceTo(t)`; `Timeline` for seeking back and forth |
+| `env.timeout(d)` in a process | `sim.schedule(d, fn)`; most timing lives inside equipment (`processTime`, speeds, accelerations) |
+| `simpy.Resource(env, capacity=2)` | `Station` (`capacity`, `processTime`), `Workstation` (source + order ports), vehicles in a `Fleet` |
+| `simpy.Store` / `Container` | conveyors (`Track`) hold loads in order with real spacing; `StorageAisle` slots; station buffers |
+| A process moving an item between resources | Equipment hands loads over: `track.connect(next)`; a `router` picks the exit |
+| `random.expovariate(1/8)` | `s.rng.exp(8)` (mean 8), `s.rng.next()`; distributions in scenario JSON (`{ "exp": 8 }`, `{ "uniform": [a, b] }`) |
+| Your own counters and lists | `sim.metrics`: counters, rates per hour, means; `utilisation()`; `utilisationReport(sim)` |
+| Replications with different seeds | `ScenarioPool.replicate`, `capacitySweep({ seeds })` |
+| Plotting afterwards (matplotlib) | Live 3D (`FlowView`), heat maps, bottleneck callouts, KPI panels and `CapacityCurve` |
+
+## A SimPy model, ported
+
+```python
+# SimPy: totes arrive every ~8 s and wait for one of two pickers (20–40 s each).
+def tote(env, pickers):
+    with pickers.request() as req:
+        yield req
+        yield env.timeout(random.uniform(20, 40))
+
+def arrivals(env, pickers):
+    while True:
+        yield env.timeout(random.expovariate(1 / 8))
+        env.process(tote(env, pickers))
+
+env = simpy.Environment(); pickers = simpy.Resource(env, capacity=2)
+env.process(arrivals(env, pickers)); env.run(until=3600)
+```
+
+```ts
+// openflow3d: the same system, with a conveyor in front of the pickers.
+const sim = new Simulation({ seed: 1 });
+const done = new Sink(sim, { id: 'done' });
+const pick = new Station(sim, { id: 'pick', position: vec3(4, 0.8, 0), capacity: 2, processTime: (_l, s) => 20 + s.rng.next() * 20, output: done });
+const feed = sim.track({ id: 'feed', path: Path.line(vec3(0, 0.8, 0), vec3(3.4, 0.8, 0)) }).connect(pick);
+new Source(sim, { id: 'arrivals', output: feed, interval: (s) => s.rng.exp(8) });
+sim.run(3600);
+console.log(pick.utilisation(), sim.metrics.count('done.consumed')); // ≈ 1.0 and ≈ 240: two pickers at 30 s can't keep up with 450 totes/h
+```
+
+The difference: totes now take up space. A full conveyor blocks the one before
+it, which is usually what limits a real warehouse, and you can watch it happen
+in 3D with one more line (`new FlowView({ container, source: sim })`).
