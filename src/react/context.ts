@@ -3,6 +3,7 @@ import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import type { Load } from '../core/load.js';
 import type { Simulation } from '../core/simulation.js';
 import type { ViewMode } from '../three/view.js';
+import { clock } from '../three/strings.js';
 
 /**
  * The part of FlowView the UI components use. A FlowView satisfies it; tests
@@ -80,10 +81,11 @@ export function useFrameValue<T>(view: ViewLike | null, read: (v: ViewLike) => T
   return value;
 }
 
+/**
+ * Simulation time as hh:mm:ss, as the core `clock()` shows it: negative, NaN and
+ * infinite times show as 00:00:00.
+ */
 export function formatClock(time: number): string {
-  const t = time + 1e-6;
-  const h = Math.floor(t / 3600);
-  const m = Math.floor((t % 3600) / 60);
-  const s = Math.floor(t % 60);
-  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+  // A hair over, so 59.9999999 (float drift) reads as 00:01:00.
+  return clock(time + 1e-6);
 }

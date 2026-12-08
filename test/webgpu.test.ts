@@ -3,9 +3,26 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Path, Simulation, Sink, Station, vec3 } from '../src/core/index.js';
 
 // three/webgpu needs a GPU; stand in for its renderer. `webgpuBackend` decides what it reports.
-const state = vi.hoisted(() => ({ webgpuBackend: true, made: 0, inits: 0 }));
-vi.mock('three/webgpu', () => ({
-  WebGPURenderer: class {
+const state = vi.hoisted(() => ({ webgpuBackend: true, made: 0, inits: 0, initError: null as Error | null, noRenderer: false, options: [] as object[], webgl: 0 }));
+// jsdom has no WebGL either: a WebGL fallback gets a renderer that draws nothing.
+vi.mock('three', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  WebGLRenderer: class {
+    domElement = document.createElement('canvas');
+    shadowMap = { enabled: false, type: 0 };
+    info = { render: { calls: 0, triangles: 0 } };
+    outputColorSpace = '';
+    toneMapping = 0;
+    constructor() {
+      state.webgl++;
+    }
+    setPixelRatio() {}
+    setSize() {}
+    render() {}
+    dispose() {}
+  },
+}));
+const WebGPURenderer = class {
     domElement = document.createElement('canvas');
     shadowMap = { enabled: false, type: 0 };
     info = { render: { calls: 0, triangles: 0 } };
@@ -13,11 +30,13 @@ vi.mock('three/webgpu', () => ({
     toneMapping = 0;
     backend = { isWebGPUBackend: state.webgpuBackend };
     disposed = false;
-    constructor() {
+    constructor(o: object) {
       state.made++;
+      state.options.push(o);
     }
     async init() {
       state.inits++;
+      if (state.initError) throw state.initError;
     }
     setPixelRatio() {}
     setSize() {}
@@ -25,6 +44,11 @@ vi.mock('three/webgpu', () => ({
     dispose() {
       this.disposed = true;
     }
+  };
+vi.mock('three/webgpu', () => ({
+  // The standalone build has no WebGPU renderer: `noRenderer` stands in for that.
+  get WebGPURenderer() {
+    return state.noRenderer ? undefined : WebGPURenderer;
   },
 }));
 
@@ -48,6 +72,10 @@ afterEach(() => {
   state.made = 0;
   state.inits = 0;
   state.webgpuBackend = true;
+  state.initError = null;
+  state.noRenderer = false;
+  state.options = [];
+  state.webgl = 0;
 });
 
 describe('createFlowView backend selection', () => {
@@ -98,3 +126,61 @@ describe('createFlowView backend selection', () => {
     view.dispose();
   });
 });
+
+describe('createFlowView without a GPU (capability paths)', () => {
+  it("'auto' falls back to WebGL with a warning when WebGPU fails to start (no adapter)", async () => {
+    withGpu(true);
+    state.initError = new Error('No WebGPU adapter');
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const view = await createFlowView({ container: document.createElement('div'), source: sim(), autoplay: false });
+    expect(view.backend).toBe('webgl');
+    expect(state.webgl).toBe(1);
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/WebGPU could not start \(No WebGPU adapter\); using WebGL/));
+    warn.mockRestore();
+    view.dispose();
+  });
+
+  it("'webgpu' rejects with a clear error when the renderer can't start", async () => {
+    withGpu(true);
+    state.initError = new Error('device lost');
+    await expect(createFlowView({ container: document.createElement('div'), source: sim(), autoplay: false, backend: 'webgpu' })).rejects.toThrow(
+      /createFlowView: WebGPU could not start \(device lost\); use backend 'auto' to fall back to WebGL/,
+    );
+    expect(state.webgl).toBe(0);
+  });
+
+  it("'webgl' never loads the WebGPU renderer, even where the browser has WebGPU", async () => {
+    withGpu(true);
+    const view = await createFlowView({ container: document.createElement('div'), source: sim(), autoplay: false, backend: 'webgl' });
+    expect(view.backend).toBe('webgl');
+    expect(state.made).toBe(0);
+    expect(state.webgl).toBe(1);
+    view.dispose();
+  });
+
+  it("'auto' without navigator.gpu uses WebGL without trying WebGPU", async () => {
+    const view = await createFlowView({ container: document.createElement('div'), source: sim(), autoplay: false });
+    expect(view.backend).toBe('webgl');
+    expect(state.made).toBe(0);
+    view.dispose();
+  });
+
+  it('a build without the WebGPU renderer (the standalone script) uses WebGL', async () => {
+    withGpu(true);
+    state.noRenderer = true;
+    const view = await createFlowView({ container: document.createElement('div'), source: sim(), autoplay: false, backend: 'webgpu' });
+    expect(view.backend).toBe('webgl');
+    view.dispose();
+  });
+
+  it("quality 'low' asks WebGPU for a low-power adapter without antialiasing", async () => {
+    withGpu(true);
+    (await createFlowView({ container: document.createElement('div'), source: sim(), autoplay: false, quality: 'low' })).dispose();
+    (await createFlowView({ container: document.createElement('div'), source: sim(), autoplay: false, quality: 'high' })).dispose();
+    expect(state.options).toEqual([
+      { antialias: false, powerPreference: 'low-power' },
+      { antialias: true, powerPreference: 'high-performance' },
+    ]);
+  });
+});
+

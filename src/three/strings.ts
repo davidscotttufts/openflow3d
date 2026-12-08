@@ -90,6 +90,12 @@ export interface Strings {
   capacityNeverKeepsUp: (load: string, unit: string, binding: string | null) => string;
   /** React ScenarioSliders default accessible name. */
   scenario: string;
+  /**
+   * Locale for numbers (a BCP 47 tag such as 'de-DE'), used with Intl.NumberFormat
+   * for KPI values. Empty (the default): the standalone page uses its `lang`
+   * (else en-US), React components use the browser's locale.
+   */
+  locale?: string;
 }
 
 function englishDuration(s: number): string {
@@ -165,6 +171,7 @@ export const defaultStrings: Strings = {
   capacityKeepsUp: (knee, cap, unit, binding) => `Keeps up to ${knee} ${unit}; at most about ${cap} ${unit}${binding ? `, limited by ${binding}` : ''}.`,
   capacityNeverKeepsUp: (load, unit, binding) => `Does not keep up even at ${load} ${unit}${binding ? `; limited by ${binding}` : ''}.`,
   scenario: 'Scenario',
+  locale: '',
 };
 
 /**
@@ -189,7 +196,9 @@ export function checkStrings(given: unknown): { unknown: string[]; wrong: string
     }
     if (v === undefined) continue;
     const want = typeof defaultStrings[k as keyof Strings];
-    if (typeof v !== want)
+    if (k === 'locale' && typeof v === 'string' && v !== '' && !validLocale(v))
+      out.wrong.push(`strings.locale must be a BCP 47 language tag such as "de-DE", got ${JSON.stringify(v)}`);
+    else if (typeof v !== want)
       out.wrong.push(`strings.${k} must be ${want === 'function' ? `a function (it formats values, like the English one: ${String(defaultStrings[k as keyof Strings]).slice(0, 60)})` : 'text'}, got ${v === null ? 'null' : typeof v}`);
   }
   return out;
@@ -207,9 +216,22 @@ export function resolveStrings(given: Partial<Strings> | undefined, where: strin
   return { ...defaultStrings, ...given };
 }
 
-/** Simulation time as hh:mm:ss. */
+/** True when `tag` is a language tag Intl accepts ("de", "de-DE", "pt-BR"). */
+export function validLocale(tag: unknown): tag is string {
+  if (typeof tag !== 'string' || !tag) return false;
+  try {
+    return Intl.getCanonicalLocales(tag).length === 1;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Simulation time as hh:mm:ss. Negative times show as 00:00:00, and so do
+ * NaN and infinite ones (they are not times).
+ */
 export function clock(t: number): string {
-  const s = Math.max(0, Math.floor(t));
+  const s = Number.isFinite(t) ? Math.max(0, Math.floor(t)) : 0;
   const p = (n: number) => String(n).padStart(2, '0');
   return `${p(Math.floor(s / 3600))}:${p(Math.floor(s / 60) % 60)}:${p(s % 60)}`;
 }

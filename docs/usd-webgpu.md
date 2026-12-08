@@ -22,7 +22,13 @@ Houdini and other OpenUSD tools. It's a snapshot; motion isn't exported.
 - Hidden objects are left out; `exclude` drops more by name (a `/g` or `/y`
   regex works too), and `maxInstances` caps very large instanced meshes (a
   whole number >= 0, default 20,000; a console warning names each mesh that
-  was cut short). Bad options throw a `RangeError` or `TypeError`.
+  was cut short). Bad options throw a `RangeError` or `TypeError`, and so
+  does a root that isn't a three.js object.
+- A mesh with a NaN or infinite vertex, position, rotation, scale or instance
+  placement would make an invalid file, so it is a `RangeError` naming the mesh
+  (or, for an unnamed one, its nearest named parent), with the vertex or
+  instance index. Fix the geometry, or leave the mesh out with `exclude`.
+  Meshes with empty geometry (no vertices) have nothing to draw and are skipped.
 - Output passes Apple's `usdchecker`: the test suite exports the bundled robot
   mid-animation and runs `usdchecker` on it where it is installed, and
   everywhere checks the package structurally (stored 64-byte-aligned zip
@@ -42,7 +48,9 @@ console.log(view.backend); // 'webgpu' or 'webgl'
 ```
 
 `backend` is `'auto'` (the default), `'webgpu'` or `'webgl'`; anything else
-rejects with a `RangeError`.
+rejects with a `RangeError`. If the WebGPU renderer can't start (no adapter, a
+lost device, a blocklisted driver), `'auto'` warns and uses WebGL, and
+`'webgpu'` rejects with an error saying why.
 
 `createFlowView` uses three's WebGPURenderer (loaded on demand from
 `three/webgpu`) where the browser has WebGPU, otherwise WebGL. The view works
@@ -53,3 +61,11 @@ PMREM generator for it is WebGL-only), so metals look a little flatter.
 `view.dispose()` also frees the WebGPU renderer and removes its canvas.
 `three/webgpu` first shipped in three r167, so openflow3d needs three 0.167 or
 later. The no-bundler script (`dist/standalone/openflow3d.js`) leaves WebGPU, USDZ and KTX2 textures out to stay small; use the npm package for them.
+
+**Testing.** The tests (`test/webgpu.test.ts`) cover everything that needs no
+GPU, with three's WebGPU renderer replaced by a stand-in: backend choice with
+and without `navigator.gpu`, three's internal WebGL 2 fallback, a renderer that
+fails to start, a build without the WebGPU renderer, the quality settings passed
+to it, and disposal. Rendering on a real WebGPU device is **not** tested: that
+needs a browser with a GPU in CI, which the project doesn't have yet. Treat
+WebGPU output as checked by hand only.

@@ -2,7 +2,12 @@ import type { WebGLRenderer } from 'three';
 import { FlowView, type FlowViewOptions } from './view.js';
 
 export interface CreateViewOptions extends Omit<FlowViewOptions, 'renderer'> {
-  /** 'webgpu' (falls back to WebGL 2 inside three's WebGPU renderer where WebGPU is missing), 'webgl', or 'auto' (WebGPU where the browser has it). Default 'auto'. */
+  /**
+   * 'webgpu' (falls back to WebGL 2 inside three's WebGPU renderer where WebGPU
+   * is missing; rejects if the renderer can't start at all), 'webgl', or 'auto'
+   * (WebGPU where the browser has it, and WebGL if WebGPU fails to start).
+   * Default 'auto'.
+   */
   backend?: 'webgpu' | 'webgl' | 'auto';
 }
 
@@ -28,7 +33,16 @@ export async function createFlowView(opts: CreateViewOptions): Promise<FlowView 
   if (!mod.WebGPURenderer) return Object.assign(new FlowView(opts), { backend: 'webgl' as const });
   const low = opts.quality === 'low';
   const r = new mod.WebGPURenderer({ antialias: !low, powerPreference: low ? 'low-power' : 'high-performance' });
-  await r.init();
+  try {
+    await r.init();
+  } catch (e) {
+    // No adapter, a lost device, a blocklisted driver…: 'auto' carries on with WebGL.
+    r.dispose?.();
+    const why = e instanceof Error ? e.message : String(e);
+    if (want === 'webgpu') throw new Error(`createFlowView: WebGPU could not start (${why}); use backend 'auto' to fall back to WebGL`, { cause: e });
+    console.warn(`openflow3d createFlowView: WebGPU could not start (${why}); using WebGL`);
+    return Object.assign(new FlowView(opts), { backend: 'webgl' as const });
+  }
   const view = new FlowView({ ...opts, renderer: r });
   const dispose = view.dispose.bind(view);
   view.dispose = () => {

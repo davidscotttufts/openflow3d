@@ -3,7 +3,7 @@
 openflow3d has two React entry points:
 
 - `openflow3d/react`: `<OpenFlowView>` and a small UI kit (`ControlBar`, `KpiPanel`, `LoadInspector`, `LineChart`, `CapacityCurve`, `ScenarioSliders`). It works with React 18 and 19 and does not need react-three-fiber. The view owns its canvas, camera, lights and controls.
-- `openflow3d/r3f`: `<FlowScene>`, the simulation as a react-three-fiber scene graph, for apps that already have a `<Canvas>`. This entry is experimental: it may change in a minor version.
+- `openflow3d/r3f`: `<FlowScene>`, the simulation as a react-three-fiber scene graph, for apps that already have a `<Canvas>`. This entry is experimental: it may change in a minor version, it has fewer features than `<OpenFlowView>` (see below), and its tests run in jsdom with a renderer that draws nothing, so they check the scene graph and playback, not pixels.
 
 ## `<OpenFlowView>`: which props rebuild the view
 
@@ -30,7 +30,11 @@ import { OpenFlowView, ControlBar } from 'openflow3d/react';
 
 Invalid values throw a `RangeError` from the view (a negative or non-finite speed, an unknown heat map, view or lighting preset).
 
-The UI kit takes its text from the view's `strings` (see [accessibility](accessibility.md)); `LineChart`, `CapacityCurve` and `ScenarioSliders` also take a `strings` prop.
+The UI kit takes its text from the view's `strings` (see [accessibility](accessibility.md)); `LineChart`, `CapacityCurve` and `ScenarioSliders` also take a `strings` prop. `KpiPanel` and `CapacityCurve` format numbers in `strings.locale` (the browser's locale when it is empty).
+
+`useScenario(build, initialValues, options)` gives a `Timeline` rebuilt from time 0 whenever a value changes. `options` are the Timeline's options and are passed on as they are: `seed`, `dt`, `streams`, `recordHistory`, `keepSamples`, `loadHistory` and `checkpoints`. They are compared by value, so an inline object doesn't rebuild the timeline on every render; a changed value does.
+
+A `speed` prop set back to `undefined` puts the view back to speed 1.
 
 ## `<FlowScene>` in your own `<Canvas>`
 
@@ -54,9 +58,9 @@ export function Plant({ sim }: { sim: Simulation }) {
 }
 ```
 
-`speed` must be a finite number >= 0 and `maxStepsPerFrame` a whole number >= 1; anything else throws a `RangeError` when the component renders. If a part's visual fails to update (a bug in a custom renderer, say), `onError(error, nodeId)` is called; without `onError`, each failing node is reported once with `console.error`, and the frame carries on.
+`speed` must be a finite number >= 0, `maxStepsPerFrame` a whole number >= 1 and `selectedId` a load id (a whole number >= 0) or null; anything else throws a `RangeError` when the component renders (a `colorOf` that isn't a function, a `TypeError`). Given a `Timeline`, seek it yourself (`timeline.seek(t)`, forward or back): the next frame plays on from the new time. If a part's visual fails to update (a bug in a custom renderer, say), `onError(error, nodeId)` is called; without `onError`, each failing node is reported once with `console.error`, and the frame carries on.
 
-What `<FlowScene>` does not have, compared with `FlowView` / `<OpenFlowView>`: no heat maps or bottleneck callouts, no load or node labels and tooltips, no keyboard control, focusable canvas, live region or `summary()` (the canvas, and so its accessibility, belongs to your `<Canvas>`), no seeking or timeline checkpoints, and no stats overlay. Use `<OpenFlowView>` when you need those.
+What `<FlowScene>` does not have, compared with `FlowView` / `<OpenFlowView>`: no heat maps or bottleneck callouts, no load or node labels and tooltips, no keyboard control, focusable canvas, live region or `summary()` (the canvas, and so its accessibility, belongs to your `<Canvas>`), no seek control or idle-time checkpoint warming of its own, and no stats overlay. Use `<OpenFlowView>` when you need those.
 
 What rebuilds the scene: a new `source`, `models` or `ceiling`, or a `theme` with different values. The theme is compared by value, so an inline object does not rebuild the scene on every render. When the scene is rebuilt or unmounted, its geometries and materials are freed, except those that belong to the model library (yours to dispose) and the shared material cache.
 

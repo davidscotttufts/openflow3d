@@ -11,7 +11,7 @@ import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { checkModelOptions, checkModelSlots, inspectGltf } from '../dist/assets/index.js';
 import { Simulation, buildScenario, validateScenario } from '../dist/core/index.js';
-import { checkStrings } from '../dist/three/strings.js';
+import { checkStrings, validLocale } from '../dist/three/strings.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 
@@ -42,6 +42,7 @@ const safeJson = (v) => JSON.stringify(v).replace(/</g, '\\u003c').replace(/>/g,
  * @param {object} [o.view]
  * @param {object} [o.strings]  translated strings (text entries)
  * @param {string} [o.stringsFile]  where they came from, for messages
+ * @param {string} [o.lang]  the page's language (a BCP 47 tag); KPI numbers follow it unless strings.locale is set
  * @param {boolean} [o.strict]  throw on model slots that are never drawn (else they are returned as warnings)
  * @returns {{ html: string, report: string[], warnings: string[] }}
  */
@@ -51,6 +52,18 @@ export function buildScenePage(o) {
   checkViewOptions(o.view);
   const report = [];
   const warnings = [];
+  if (o.strings !== undefined || o.lang !== undefined) {
+    const sf = o.stringsFile ?? 'strings';
+    const bad = (msg) => {
+      const e = new Error(`${sf}: ${msg}`);
+      e.file = sf;
+      throw e;
+    };
+    if (o.strings !== undefined && (o.strings === null || typeof o.strings !== 'object' || Array.isArray(o.strings)))
+      bad(`must be a JSON object of "key": "text" (with an optional "lang"), got ${o.strings === null ? 'null' : Array.isArray(o.strings) ? 'a list' : typeof o.strings}`);
+    if (o.lang !== undefined && !validLocale(o.lang))
+      bad(`lang must be a language tag such as "de" or "pt-BR", got ${JSON.stringify(o.lang) ?? String(o.lang)}`);
+  }
   if (o.strings !== undefined) {
     const sf = o.stringsFile ?? 'strings';
     const { unknown, wrong } = checkStrings(o.strings);
@@ -204,7 +217,7 @@ function pageShell({ title, csp, dark, runtime, sceneJson, lang = 'en' }) {
 </style>
 </head>
 <body>
-<div id="view"></div>
+<main id="view"></main>
 ${sceneJson ? `<script type="application/json" id="of3d-scene">${sceneJson}</script>\n` : ''}<script>${runtime}</script>
 </body>
 </html>
