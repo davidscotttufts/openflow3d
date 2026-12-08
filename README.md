@@ -26,7 +26,7 @@ openflow3d puts the model itself where people look: **the simulation runs in the
 | **Speed** | 3 simulated hours of the fulfilment centre (6,000+ loads) in about 16 s on one core; a 12-run capacity sweep in about 12 s across Web Workers in the browser |
 | **Correctness** | Waits within 0.5% of queueing theory for M/M/1, M/D/1, M/G/1, M/M/2 and tandem queues, 20 seeds × 4,000 h each ([validation](docs/validation.md)) |
 | **Repeatability** | Same scenario and seed, same run, on every machine, to the event. Seek to any second, backwards too |
-| **Footprint** | The engine and its 3D view in one 272 KiB (gzipped) script; the core has no runtime dependencies |
+| **Footprint** | The engine and its 3D view in one script under 300 KiB gzipped; the core has no runtime dependencies |
 
 - **Answers, not just pictures.** [Capacity sweeps](docs/capacity.md) find the knee of the throughput curve and the binding resource. Bottleneck callouts label the busiest parts in 3D. Heat maps show conveyor congestion and equipment use. Failures, planned or random, reroute work the way real controls do.
 - **From the drawing to a running model.** `openflow3d import plan.dxf` turns a CAD plan into a runnable scenario, and `conveyorGraph` does the same for the loose conveyor pieces of a planning export ([import](docs/import.md)). A whole layout is one JSON file with a schema, so editors complete it and the validator points at mistakes by path.
@@ -116,7 +116,7 @@ function Twin() {
 }
 ```
 
-`<OpenFlowView>` works with React 18 and 19 and doesn't need react-three-fiber. Components inside it find the view through context. Each one also takes a `view` prop, and can be restyled with `--of3d-*` CSS variables or your own `className`.
+`<OpenFlowView>` works with React 18 and 19 and doesn't need react-three-fiber. Changing `source` rebuilds the view; `speed`, `models`, `heat`, `bottlenecks` and `initialView` update the live view. Other props (theme, lighting, quality, strings and so on) are read when the view is built, so give the component a new `key` to apply a change. Components inside it find the view through context. Each one also takes a `view` prop, and can be restyled with `--of3d-*` CSS variables or your own `className`.
 
 If your app already uses react-three-fiber, drop `<FlowScene source={sim} />` from `openflow3d/r3f` into your own `<Canvas>`.
 
@@ -137,6 +137,12 @@ new FlowView({ container, source, models, lighting: 'studio' });
 
 `npx openflow3d assets inspect model.glb` checks a file and `assets optimize` compresses it. See [docs/assets.md](docs/assets.md).
 
+## Use it with Claude Code or another coding agent
+
+A clone of this repository is ready for coding agents: [AGENTS.md](AGENTS.md) and [CLAUDE.md](CLAUDE.md) say how the project works and what a change must keep, [.mcp.json](.mcp.json) declares the MCP server, and `.claude/skills/` has step-by-step procedures with helper scripts. Ask the agent to bring your own plant in: `openflow3d import plan.dxf` (see `--list-layers`) turns a CAD plan into a scenario, `openflow3d check` catches modelling mistakes before you trust a figure, and `openflow3d models add` brings in your 3D models. See [Working with coding agents](docs/agents-harness.md) and the [scenario cookbook](docs/cookbook/README.md).
+
+These commands are on GitHub `main` and not yet in the npm release: use a clone (`git clone https://github.com/davidscotttufts/openflow3d && cd openflow3d && npm install && npm run build`).
+
 ## Embed it, or render a video
 
 ```sh
@@ -156,6 +162,8 @@ scene.setHeat('utilisation');
 await scene.render(600); // draws exactly t = 600 s
 scene.onFrame((f) => console.log(f.time, f.kpis), 500);
 ```
+
+Call `connectScene` before the iframe starts loading (before setting its `src` or `srcdoc`), so it is listening when the scene announces itself.
 
 See [docs/embedding.md](docs/embedding.md).
 
@@ -217,6 +225,14 @@ Besides conveyors, stations and storage aisles, scenarios can use:
 
 20,000 moving loads run in one tab, and one simulation step for all of them takes about 0.8 ms. Static equipment is batched into a few draw calls, and `stats: true` shows a profiling overlay. `ScenarioPool` from `openflow3d/worker` runs scenarios, sweeps and replications in Web Workers. See [docs/performance.md](docs/performance.md).
 
+## Experimental: AI, data and synthesis
+
+These entry points are new and may change between releases. They are on GitHub `main` and not yet in the npm release; until then, use a clone of `main` and `npm run build` (see [Development](#development)).
+
+- `openflow3d/ai`: agents for people and vehicles; recording and exact replay of every decision; outside deciders (a person, a language model, a learning agent); and sanity checks for a model before you trust its figures ([agents](docs/agents.md), [learning](docs/learning.md), [optimisation](docs/optimisation.md)).
+- `openflow3d/data`: event logs for process-mining tools, distributions fitted to real logs, calibration and shadow mode against a live system ([live data](docs/data.md)).
+- `openflow3d/synth`: labelled images of the 3D view (ids, COCO datasets) for training camera detection and segmentation models ([synthetic data](docs/synth.md)).
+
 ## Accessibility and translation
 
 The view can be used from the keyboard: play, speed, step, select loads, switch views and pan. It announces what happens to screen readers, and S reads a summary. It also respects reduced-motion settings. All of its text can be translated through `strings`. See [docs/accessibility.md](docs/accessibility.md).
@@ -228,7 +244,7 @@ The view can be used from the keyboard: play, speed, step, select loads, switch 
 | `Simulation` | Fixed-step clock (default 20 ms), timed events, a seeded RNG, routing and metrics. Each step runs the events that are due, then the equipment, then conveyor movement. |
 | `Path` | 3D polyline built from straights, arcs and climbs. `pointAt(s)` gives position and heading; `tangentAt(s)` gives direction. |
 | `Track` | A conveyor segment. Loads move at the conveyor speed, queue without overlapping, and leave into one of its exits. |
-| Routing | A load with a `dest` takes the exit closest to that node. With `policy: 'recirculate'`, a load whose exit is full takes another route that still reaches its destination, such as going round a loop. You can also supply a custom `router`. |
+| Routing | A load with a `dest` takes the exit with the fewest hops to that node (counted in graph edges, not metres; ties go to the earlier exit). With `policy: 'recirculate'`, a load whose exit is full takes the next-fewest-hops exit with room, such as going round a loop. You can also supply a custom `router`. |
 | `Source` / `Sink` | Create loads at intervals, and remove them while recording throughput and time in system. |
 | `Station` | Holds up to `capacity` loads for their processing time, then releases them. Tracks utilisation. |
 | `StorageAisle` | A rack on both sides of an aisle, with one shuttle per level, one or two lifts, in-rack buffers, and infeed and outfeed queues. Moves use acceleration-aware travel times. Call `retrieve(load)` or `retrieveWhere(fn)` to request loads out. |

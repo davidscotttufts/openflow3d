@@ -3,9 +3,10 @@ import { connectScene } from '../../src/embed/index.js';
 
 const iframe = document.getElementById('scene') as HTMLIFrameElement;
 const $ = (id: string) => document.getElementById(id)!;
+// Connect first, so the host is listening before the scene loads and announces itself.
+const scene = connectScene(iframe);
 const html = await (await fetch('scene.html')).text();
 iframe.srcdoc = html; // sandbox="allow-scripts": opaque origin, no access to this page
-const scene = connectScene(iframe);
 const info = await scene.ready;
 $('title').textContent = info.title;
 ($('seek') as HTMLInputElement).max = String(info.duration);
