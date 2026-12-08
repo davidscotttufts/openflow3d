@@ -293,6 +293,26 @@ describe('double-deep storage', () => {
 });
 
 describe('scenario JSON', () => {
+  it('a load spec keeps the equipment defaults it does not set', () => {
+    // A palletizer given only a destination still makes 1.2 × 0.8 m loads of kind "pallet".
+    const sim = new Simulation({ seed: 1 });
+    const { nodes } = buildScenario(sim, {
+      version: 1,
+      nodes: [
+        { type: 'palletizer', id: 'pal', position: [0, 0, 0], perLayer: 1, layers: 1, cycleTime: 1, output: 'out', pallet: { dest: 'out' } },
+        { type: 'track', id: 'out', path: { start: [2, 0.5, 0], segments: [{ straight: 30 }] }, speed: 0.1 },
+      ],
+    });
+    const pal = nodes.get('pal') as unknown as { accept(l: Load): void; canAccept(l: Load): boolean };
+    const c = sim.createLoad({ kind: 'case', length: 0.4, width: 0.3, height: 0.25 });
+    expect(pal.canAccept(c)).toBe(true);
+    pal.accept(c);
+    sim.run(10);
+    const made = [...sim.loads].find((l) => l.kind !== 'case');
+    expect(made?.kind).toBe('pallet');
+    expect([made?.length, made?.width]).toEqual([1.2, 0.8]);
+    expect(made?.dest).toBe('out');
+  });
   it('the goods-to-person example validates and runs', () => {
     const spec = goodsToPersonSpec({ stations: 2 });
     expect(validateScenario(spec)).toEqual([]);

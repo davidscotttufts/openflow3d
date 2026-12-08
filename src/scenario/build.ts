@@ -53,7 +53,10 @@ function loadInit(l: LoadSpec | undefined, sim?: Simulation): LoadInit {
   if (!l) return {};
   const color = typeof l.color === 'string' ? Number.parseInt(l.color.slice(1), 16) : l.color;
   const dest = Array.isArray(l.dest) ? (sim ? sim.rng.pick(l.dest) : l.dest[0]) : l.dest;
-  return { kind: l.kind, length: l.length, width: l.width, height: l.height, dest, color, data: l.data ? structuredClone(l.data) : undefined };
+  const init: LoadInit = { kind: l.kind, length: l.length, width: l.width, height: l.height, dest, color, data: l.data ? structuredClone(l.data) : undefined };
+  // Leave out what the spec doesn't set, so equipment defaults (a palletizer's 1.2 × 0.8 m "pallet") still apply.
+  for (const k of Object.keys(init) as (keyof LoadInit)[]) if (init[k] === undefined) delete init[k];
+  return init;
 }
 
 /** Build a validated scenario into a simulation. Throws a ScenarioError if it is invalid. */
