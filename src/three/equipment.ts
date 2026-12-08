@@ -2,13 +2,16 @@ import {
   CylinderGeometry,
   SphereGeometry,
   DoubleSide,
+  Euler,
   Group,
   InstancedMesh,
   type Material,
-  type Matrix4,
+  Matrix4,
   Mesh,
   MeshStandardMaterial,
   type Object3D,
+  Quaternion,
+  Vector3,
 } from 'three';
 import { Station } from '../core/equipment/station.js';
 import { StorageAisle } from '../core/equipment/storage.js';
@@ -58,6 +61,30 @@ function instanced(matrices: Matrix4[], material: Material, geometry = unitBox()
   return mesh;
 }
 
+const _tq = new Quaternion();
+const _te = new Euler();
+/** A part at a point on a path, following its yaw and pitch (rollers on an incline lie in it), `dy` below the point. */
+function tilted(p: { x: number; y: number; z: number; yaw: number; pitch: number }, dy: number, sx: number, sy: number, sz: number): Matrix4 {
+  _te.set(0, -p.yaw, p.pitch, 'YZX');
+  _tq.setFromEuler(_te);
+  return new Matrix4().compose(new Vector3(p.x, p.y + dy, p.z), _tq, new Vector3(sx || 1e-3, sy || 1e-3, sz || 1e-3));
+}
+
+/** Static copies of a model slot's model (or of a plain box when there is none), one per matrix. */
+function parts(model: PreparedModel | undefined, matrices: Matrix4[], fallback: Material, name: string): Group {
+  if (!model) {
+    const g = new Group();
+    g.name = name;
+    g.add(instanced(matrices, fallback));
+    return g;
+  }
+  const set = new PartSet(model, fallback, matrices.length, name);
+  matrices.forEach((m, i) => set.set(i, m));
+  set.done();
+  for (const m of set.group.children) m.frustumCulled = true;
+  return set.group;
+}
+
 // ---------------------------------------------------------------- conveyor
 
 /** Conveyor bed width for a track: the widest load we expect, plus margin. */
@@ -83,17 +110,23 @@ export const trackRenderer: EquipmentRenderer = (node, ctx) => {
     // Rollers across the bed every 0.15 m, standing just proud of it.
     const rollers: Matrix4[] = [];
     const rp = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 };
+    const model = ctx.models?.get('track.roller');
+    // A roller model keeps its size along the belt and its height; only its length is fitted across.
+    const across = model ? (width - 0.02) / (model.size.z || 1) : 0;
     for (let s = 0.075; s < node.length; s += 0.15) {
       node.path.pointAt(s, rp);
-      rollers.push(orientedBox(rp.x, rp.y - 0.035, rp.z, rp.yaw, 0.05, 0.03, width - 0.02));
+      rollers.push(model ? tilted(rp, 0, 1, 1, across) : tilted(rp, -0.035, 0.05, 0.03, width - 0.02));
     }
-    if (rollers.length) g.add(instanced(rollers, ctx.material(ctx.theme.frame, { metalness: 0.6, roughness: 0.35 })));
+    if (rollers.length) g.add(parts(model, rollers, ctx.material(ctx.theme.frame, { metalness: 0.6, roughness: 0.35 }), `track:${node.id}:rollers`));
   }
   // Supports about every 1.5 m when the conveyor is off the floor: legs down
   // to the floor (moved along the belt, or left out, where they would hit
   // something below), or hangers up to the ceiling.
   const legs: Matrix4[] = [];
+  const frames: Matrix4[] = [];
+  const support = ctx.models?.get('track.support');
   const p = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 };
+  const q = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 };
   const count = Math.max(1, Math.round(node.length / 1.5));
   const ceiling = ctx.ceiling ?? 6;
   const pair = (s: number): [number, number][] => {
@@ -115,11 +148,15 @@ export const trackRenderer: EquipmentRenderer = (node, ctx) => {
       const at = pair(s0 + ds);
       const top = p.y - 0.14;
       if (ctx.blocked && at.some(([x, z]) => ctx.blocked!(x, z, p.y, node.id))) continue;
-      for (const [x, z] of at) legs.push(boxMatrix(x - 0.025, 0, z - 0.025, x + 0.025, top, z + 0.025));
+      if (support) {
+        node.path.pointAt(Math.max(0, Math.min(node.length, s0 + ds)), q);
+        frames.push(orientedBox(q.x, 0, q.z, q.yaw, 0.08, top, width + 2 * sideW));
+      } else for (const [x, z] of at) legs.push(boxMatrix(x - 0.025, 0, z - 0.025, x + 0.025, top, z + 0.025));
       break;
     }
   }
   if (legs.length) g.add(instanced(legs, ctx.material(ctx.theme.frame, { metalness: 0.3 })));
+  if (frames.length) g.add(parts(support, frames, ctx.material(ctx.theme.frame, { metalness: 0.3 }), `track:${node.id}:supports`));
   return { object: shadow(g) };
 };
 

@@ -13,6 +13,8 @@ openflow3d draws every piece of equipment and every load with built-in shapes. M
 | `operator` | the operator figure only | `none` |
 | `aisle.shuttle` | the shuttle on every level of every storage aisle | `unit` |
 | `aisle.lift` | lift carriages | `unit` |
+| `track.roller` | what repeats every 0.15 m along a roller conveyor (`style: 'roller'`), such as a roller pair with its drive. Axis along z, centred, top of the rollers at y = 0. Only stretched across the bed; follows inclines | `none` |
+| `track.support` | each conveyor support, both legs in one model, across along z. Stretched from the floor to under the bed | `unit` |
 
 ```ts
 import { FlowView, loadModels } from 'openflow3d/three';

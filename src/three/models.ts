@@ -55,6 +55,11 @@ export interface ModelSpec {
  * - `node:<id>`: the whole visual of one node, placed at its frame
  * - `station`: every station's table and operator; `operator`: the operator only
  * - `aisle.shuttle`, `aisle.lift`: the moving parts of storage aisles
+ * - `track.roller`: what repeats every 0.15 m along a roller conveyor, at its real size:
+ *   axis along z, centred, the top of the rollers at y = 0 (the running surface);
+ *   stretched in z only, to the bed's width
+ * - `track.support`: each conveyor support, both legs in one model (across along z,
+ *   stretched from the floor to under the bed); replaces the pair of plain legs
  */
 export type ModelSlots = Record<string, ModelSpec | ModelSource>;
 
@@ -166,9 +171,11 @@ function normalise(spec: ModelSpec | ModelSource): ModelSpec {
   return typeof spec === 'string' || spec instanceof ArrayBuffer || spec instanceof Object3D ? { src: spec } : spec;
 }
 
+const UNIT_SLOTS = new Set(['aisle.shuttle', 'aisle.lift', 'track.support']);
+
 /** The default fit for a slot. */
 export function defaultFit(slot: string): ModelFit {
-  return slot === 'load' || slot.startsWith('load:') || slot === 'aisle.shuttle' || slot === 'aisle.lift' ? 'unit' : 'none';
+  return slot === 'load' || slot.startsWith('load:') || UNIT_SLOTS.has(slot) ? 'unit' : 'none';
 }
 
 /** Fit a raw model into a new root, per the spec. */

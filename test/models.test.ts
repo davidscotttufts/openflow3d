@@ -1,4 +1,4 @@
-import { Box3, BoxGeometry, Group, Mesh, MeshStandardMaterial, PerspectiveCamera, Raycaster, Vector2, Vector3 } from 'three';
+import { Box3, BoxGeometry, Group, type InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, PerspectiveCamera, Raycaster, Vector2, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { boxMesh, inspectGltf, writeGlb } from '../src/assets/index.js';
 import { Path, Simulation, Sink, Station, StorageAisle, vec3 } from '../src/core/index.js';
@@ -139,5 +139,41 @@ describe('model slots', () => {
     expect(parts.children.length).toBe(2); // one InstancedMesh per model part
     av.update!(aisle, sim);
     expect(lib.owns((parts.children[0] as Mesh).geometry)).toBe(true);
+  });
+
+  it('conveyor roller and support slots replace the plain rollers and legs', () => {
+    const roller = new Group();
+    roller.add(new Mesh(new BoxGeometry(0.05, 0.05, 0.4).translate(0, -0.025, 0), new MeshStandardMaterial()));
+    const frame = new Group();
+    for (const z of [-0.25, 0.25]) frame.add(new Mesh(new BoxGeometry(0.06, 1, 0.06).translate(0, 0.5, z), new MeshStandardMaterial()));
+    const lib = modelLibrary({ 'track.roller': { src: roller }, 'track.support': { src: frame } });
+    const sim = new Simulation();
+    const t = sim.track({ id: 't', path: Path.line(vec3(0, 0.8, 0), vec3(6, 0.8, 0)), style: 'roller' });
+    const ctx = { theme: defaultTheme, material: materialCache(), models: lib };
+    const v = defaultRenderers.map((r) => r(t, ctx)).find(Boolean)!;
+    const rollers = v.object.getObjectByName('track:t:rollers')!;
+    const n = (rollers.children[0] as InstancedMesh).count;
+    expect(n).toBe(40); // one every 0.15 m over 6 m
+    expect(lib.owns((rollers.children[0] as Mesh).geometry)).toBe(true);
+    const rb = new Box3().setFromObject(rollers);
+    expect(rb.max.y - rb.min.y).toBeCloseTo(0.05, 3); // real height kept
+    expect(rb.max.z - rb.min.z).toBeCloseTo(0.54, 3); // stretched across the 0.56 m bed
+    const supports = v.object.getObjectByName('track:t:supports')!;
+    expect(supports.children.length).toBe(2); // two legs in the model
+    expect((supports.children[0] as InstancedMesh).count).toBe(5); // every 1.5 m, both ends
+    const box = new Box3().setFromObject(supports);
+    expect(box.min.y).toBeCloseTo(0, 2);
+    expect(box.max.y).toBeCloseTo(0.8 - 0.14, 2); // up to under the bed
+    // On an incline the rollers lie in the slope.
+    const up = sim.track({ id: 'up', path: Path.line(vec3(0, 0.8, 3), vec3(4, 2.8, 3)), style: 'roller' });
+    const uv = defaultRenderers.map((r) => r(up, ctx)).find(Boolean)!;
+    const im = uv.object.getObjectByName('track:up:rollers')!.children[0] as InstancedMesh;
+    const m = new Matrix4();
+    im.getMatrixAt(0, m);
+    const ax = new Vector3(1, 0, 0).transformDirection(m);
+    expect(ax.y / ax.x).toBeCloseTo(0.5, 3);
+    // Without the slots: plain boxes, and no support group.
+    const plain = defaultRenderers.map((r) => r(t, { theme: defaultTheme, material: materialCache() })).find(Boolean)!;
+    expect(plain.object.getObjectByName('track:t:supports')).toBeUndefined();
   });
 });
