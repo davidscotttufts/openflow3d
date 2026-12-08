@@ -208,6 +208,9 @@ export const storageRenderer: EquipmentRenderer = (node, ctx) => {
 
 // ---------------------------------------------------------------- station
 
+/** A station lower than this (in metres) stands on the floor: a marked area, no table. */
+const FLOOR_LEVEL = 0.1;
+
 export const stationRenderer: EquipmentRenderer = (node, ctx) => {
   if (!(node instanceof Station)) return null;
   const s = node;
@@ -225,6 +228,29 @@ export const stationRenderer: EquipmentRenderer = (node, ctx) => {
   const h = s.frame.origin.y;
   const span = s.rows * s.slotPitch + 0.3;
   const half = Math.max(0.45, (s.columns * s.slotPitch) / 2 + 0.1);
+  if (h < FLOOR_LEVEL) {
+    // On the floor: a marked area (e.g. a pallet buffer), with a mark for each position.
+    const marks: Matrix4[] = [];
+    const line = 0.06;
+    const y1 = 0.012;
+    marks.push(boxMatrix(-half, 0, -span / 2, half, y1, -span / 2 + line), boxMatrix(-half, 0, span / 2 - line, half, y1, span / 2));
+    marks.push(boxMatrix(-half, 0, -span / 2, -half + line, y1, span / 2), boxMatrix(half - line, 0, -span / 2, half, y1, span / 2));
+    const p = s.slotPitch;
+    for (let r = 0; r < s.rows; r++)
+      for (let c = 0; c < s.columns; c++) {
+        const x = (c - (s.columns - 1) / 2) * p;
+        const z = (r - (s.rows - 1) / 2) * p;
+        // Corner ticks of each position.
+        for (const [dx, dz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) {
+          const cx = x + dx * (p / 2 - 0.12);
+          const cz = z + dz * (p / 2 - 0.12);
+          marks.push(boxMatrix(cx - 0.1, 0, cz - 0.02, cx + 0.1, y1 - 0.002, cz + 0.02), boxMatrix(cx - 0.02, 0, cz - 0.1, cx + 0.02, y1 - 0.002, cz + 0.1));
+        }
+      }
+    g.add(instanced(marks, ctx.material(0xf2c230, { roughness: 0.9 })));
+    if (s.operator === 'human') g.add(operatorFigure(ctx, s.operatorAt[0], s.operatorAt[1]));
+    return { object: g };
+  }
   const table = instanced([boxMatrix(-half, 0, -span / 2, half, Math.max(0.05, h), span / 2)], ctx.material(t.station));
   g.add(table);
   if (s.operator === 'none') {

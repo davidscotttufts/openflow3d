@@ -85,8 +85,16 @@ export class Station implements FlowNode {
     return this.open && !this.down && this.occupancy < this.capacity;
   }
 
+  /** The position each load holds, from when it arrives until it leaves. */
+  private readonly slots = new Map<Load, number>();
+
   accept(load: Load): void {
     const sim = this.sim;
+    // The lowest free position; a load keeps it until it leaves, so loads don't shuffle.
+    const used = new Set(this.slots.values());
+    let k = 0;
+    while (used.has(k)) k++;
+    this.slots.set(load, k);
     load.holder = this;
     load.log(sim.time, this.id, 'enter');
     this.processing.push(load);
@@ -115,12 +123,15 @@ export class Station implements FlowNode {
       const load = this.finished[0] as Load;
       if (!out) {
         this.finished.shift();
+        this.slots.delete(load);
         this.sim.removeLoad(load);
         continue;
       }
       if (!out.canAccept(load)) return;
       this.finished.shift();
+      // Hand over before letting go of the position, so the next holder can see where it was.
       out.accept(load);
+      this.slots.delete(load);
     }
   }
 
@@ -133,8 +144,7 @@ export class Station implements FlowNode {
   }
 
   poseOf(load: Load, out: Pose): Pose {
-    let idx = this.processing.indexOf(load);
-    if (idx < 0) idx = this.processing.length + this.finished.indexOf(load);
+    const idx = this.slots.get(load) ?? 0;
     // A grid: `columns` across (x), rows along z.
     const pitch = this.slotPitch;
     const cols = this.columns;

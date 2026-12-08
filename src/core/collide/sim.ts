@@ -55,7 +55,8 @@ export function simulationWorld(sim: Simulation, opts: SimulationWorldOptions = 
       const f = n.frame;
       const half = Math.max(0.45, (n.columns * n.slotPitch) / 2 + 0.1);
       const span = n.rows * n.slotPitch + 0.3;
-      world.add(`${n.id}#table`, box(half * 2, span, Math.max(0.05, f.origin.y)), { x: f.origin.x, y: 0, z: f.origin.z, yaw: f.yaw }, n.id);
+      // A station on the floor (a marked area) has no table.
+      if (f.origin.y >= 0.1) world.add(`${n.id}#table`, box(half * 2, span, f.origin.y), { x: f.origin.x, y: 0, z: f.origin.z, yaw: f.yaw }, n.id);
       if (n.operator === 'human') {
         toWorld(f, n.operatorAt[0], 0, n.operatorAt[1], p);
         world.add(`${n.id}#operator`, cylinder(0.3, 1.75), { x: p.x, y: 0, z: p.z }, n.id);

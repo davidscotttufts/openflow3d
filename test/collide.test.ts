@@ -420,3 +420,28 @@ describe('truck loading and unloading move loads through the door', () => {
     expect(worst).toBeLessThan(0.1);
   });
 });
+
+describe('floor-level stations (e.g. a pallet buffer)', () => {
+  it('a load keeps its position while others leave, and the area has no table to hit', () => {
+    const sim = new Simulation({ seed: 5 });
+    const buf = new Station(sim, { id: 'buf', position: vec3(0, 0, 0), operator: 'none', columns: 4, capacity: 8, slotPitch: 1.4, processTime: () => 5 + sim.rng.next() * 60 });
+    new Source(sim, { id: 'src', output: buf, interval: 3, make: () => ({ length: 1.2, width: 0.8, height: 1.2 }) });
+    const p = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 };
+    const at = new Map<unknown, string>();
+    let moved = 0;
+    while (sim.time < 600) {
+      sim.step();
+      for (const l of sim.loads) {
+        if (l.holder !== buf) continue;
+        buf.poseOf(l, p);
+        const k = `${p.x.toFixed(3)},${p.z.toFixed(3)}`;
+        if (at.has(l) && at.get(l) !== k) moved++;
+        at.set(l, k);
+      }
+      expect(loadOverlaps(sim)).toEqual([]);
+    }
+    expect(sim.metrics.count('buf.processed')).toBeGreaterThan(50);
+    expect(moved).toBe(0);
+    expect(simulationWorld(sim).overlaps(cylinder(0.3, 1.5), { x: 0, y: 0, z: 0 })).toEqual([]);
+  });
+});

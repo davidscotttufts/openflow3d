@@ -81,7 +81,8 @@ Utilisation is the share of carriers that are loaded.
 { "type": "station", "id": "buffer", "position": [20, 0, 5], "capacity": 40, "columns": 4, "slotPitch": 1.3, "processTime": 600, "operator": "none" }
 ```
 
-- `columns` lays the loads out in a grid: that many across, the rest in rows.
+- `columns` lays the loads out in a grid: that many across, the rest in rows. A load keeps its position until it leaves.
+- A station whose `position` is on the floor (y below 0.1) is a marked floor area, like the pallet buffer in this example: no table and no machine housing.
 - `operator: "none"` is a machine, drawn closed with no person. `operatorAt: [x, z]` places the operator in the station's frame. Workstations take `operatorAt` too.
 
 ## Fleet (AMRs, AGVs, forklifts)
