@@ -21,6 +21,8 @@ export interface Strings {
   loadsInSystem: (n: number) => string;
   /** "{ids} down". */
   equipmentDown: (ids: string[]) => string;
+  /** Bottleneck callout: "{id} {percent}% busy" (or "{percent}% full" for a conveyor). */
+  bottleneck: (id: string, percent: number, kind: 'utilisation' | 'congestion') => string;
   /** "Selected: {description}". */
   selected: (description: string) => string;
   /** "Time {clock}". */
@@ -70,6 +72,7 @@ export const defaultStrings: Strings = {
   paused: 'Paused',
   loadsInSystem: (n) => `${n} load${n === 1 ? '' : 's'} in the system`,
   equipmentDown: (ids) => `${ids.join(', ')} ${ids.length === 1 ? 'is' : 'are'} down`,
+  bottleneck: (id, percent, kind) => `${id} · ${percent}% ${kind === 'congestion' ? 'full' : 'busy'}`,
   selected: (d) => `Selected: ${d}`,
   time: (c) => `Time ${c}`,
   speed: (x) => `${x}× speed`,

@@ -1,4 +1,4 @@
-import { Color, DoubleSide, Group, Mesh, MeshBasicMaterial, RingGeometry } from 'three';
+import { Box3, Color, DoubleSide, Group, Mesh, MeshBasicMaterial, RingGeometry, Vector3 } from 'three';
 import { Station } from '../core/equipment/station.js';
 import { StorageAisle } from '../core/equipment/storage.js';
 import { LoopSorter } from '../core/equipment/sorter.js';
@@ -121,6 +121,22 @@ export class HeatLayer {
       m.applyMatrix4(boxMatrix(-0.55, 0, s.z - 0.05, -0.45, top, s.z + 0.05));
       this.patch(`${a.id}/lift/${i}`, 'utilisation', m, g);
     });
+  }
+
+  private readonly anchors = new Map<string, Vector3 | null>();
+
+  /** World point above a part's heat patch (for callouts), or null if it has none. */
+  anchor(key: string): Vector3 | null {
+    if (this.anchors.has(key)) return this.anchors.get(key)!;
+    const p = this.patches.find((x) => x.key === key);
+    let out: Vector3 | null = null;
+    if (p) {
+      p.object.updateWorldMatrix(true, false);
+      const box = new Box3().setFromObject(p.object, true);
+      out = new Vector3((box.min.x + box.max.x) / 2, box.max.y + 0.6, (box.min.z + box.max.z) / 2);
+    }
+    this.anchors.set(key, out);
+    return out;
   }
 
   /** Show a kind of heat, or hide the layer (null). */

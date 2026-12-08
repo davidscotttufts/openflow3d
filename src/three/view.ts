@@ -67,6 +67,13 @@ export interface FlowViewOptions {
    * in its working state instead of an empty one. Default 0.
    */
   startAt?: number;
+  /**
+   * Bottleneck callouts: label the busiest parts (stations, shuttles, lifts,
+   * workstations…) and the fullest conveyors in 3D while they are above
+   * `threshold` (moving average, 0–1). `true` means { threshold: 0.85, max: 3 }.
+   * Default off.
+   */
+  bottlenecks?: boolean | { threshold?: number; max?: number };
   /** Cap on simulation steps per frame, so a fast speed can't freeze the page. Default 5000. */
   maxStepsPerFrame?: number;
   /** Extra equipment renderers, tried before the built-in ones. */
@@ -133,6 +140,8 @@ export class FlowView {
   private readonly marker: Mesh;
   private readonly tooltipEl: HTMLDivElement | null;
   private readonly labelEl: HTMLDivElement;
+  private calloutOpts: { threshold: number; max: number } | null = null;
+  private readonly callouts: { el: HTMLDivElement; at: Vector3 | null }[] = [];
   private readonly describe: (load: Load, sim: Simulation) => string;
   private readonly describeNode: (node: FlowNode, sim: Simulation) => string | null;
   private pointerMoved = false;
@@ -270,6 +279,7 @@ export class FlowView {
     // Heat map overlay and its legend
     this.heatLayer = new HeatLayer(this.sim.nodes);
     this.scene.add(this.heatLayer.group);
+    this.setBottlenecks(opts.bottlenecks ?? false);
     this.legendEl = overlay(this.container, 'of3d-heat-legend', this.theme);
     Object.assign(this.legendEl.style, { left: '12px', bottom: '12px', top: 'auto', pointerEvents: 'none', minWidth: '180px' });
 
@@ -727,6 +737,7 @@ export class FlowView {
     const old: InstancedMesh | null = this.loads.sync(sim, this.camera);
     old?.dispose();
     this.heatLayer.update(sim);
+    this.updateCallouts();
     this.updateHover();
     this.updateSelection();
     this.emit('frame', this);
@@ -796,6 +807,64 @@ export class FlowView {
     if (this.renderStep) this.renderStep(this.renderer, this.scene, this.camera);
     else this.renderer.render(this.scene, this.camera);
     this.placeLabel();
+    this.placeCallouts();
+  }
+
+  /** Turn bottleneck callouts on (true or options) or off. */
+  setBottlenecks(on: boolean | { threshold?: number; max?: number }): void {
+    this.calloutOpts = on ? { threshold: (on === true ? undefined : on.threshold) ?? 0.85, max: (on === true ? undefined : on.max) ?? 3 } : null;
+    if (!this.calloutOpts) for (const c of this.callouts) c.el.style.display = 'none';
+    else this.updateCallouts();
+  }
+
+  /** The parts labelled as bottlenecks right now, busiest first. */
+  get bottlenecks(): { id: string; value: number; kind: 'utilisation' | 'congestion' }[] {
+    const o = this.calloutOpts;
+    if (!o) return [];
+    const m = monitor(this.sim);
+    const out: { id: string; value: number; kind: 'utilisation' | 'congestion' }[] = [];
+    for (const kind of ['utilisation', 'congestion'] as const)
+      for (const [id, value] of m.heat(kind)) if (value >= o.threshold && this.heatLayer.anchor(id)) out.push({ id, value, kind });
+    return out.sort((a, b) => b.value - a.value || (a.id < b.id ? -1 : 1)).slice(0, o.max);
+  }
+
+  private updateCallouts(): void {
+    if (!this.calloutOpts) return;
+    const list = this.bottlenecks;
+    while (this.callouts.length < list.length) {
+      const el = overlay(this.container, 'of3d-bottleneck', this.theme);
+      el.style.borderLeft = '3px solid #d2491b';
+      el.setAttribute('aria-hidden', 'true');
+      this.callouts.push({ el, at: null });
+    }
+    this.callouts.forEach((c, i) => {
+      const b = list[i];
+      if (!b) {
+        c.el.style.display = 'none';
+        c.at = null;
+        return;
+      }
+      const text = this.strings.bottleneck(b.id, Math.round(b.value * 100), b.kind);
+      if (c.el.textContent !== text) c.el.textContent = text;
+      c.el.style.display = 'block';
+      c.at = this.heatLayer.anchor(b.id);
+    });
+  }
+
+  private placeCallouts(): void {
+    if (!this.calloutOpts) return;
+    const w = this.container.clientWidth;
+    const h = this.container.clientHeight;
+    const v = new Vector3();
+    for (const c of this.callouts) {
+      if (!c.at || c.el.style.display === 'none') continue;
+      v.copy(c.at).project(this.camera);
+      const x = (v.x * 0.5 + 0.5) * w;
+      const y = (-v.y * 0.5 + 0.5) * h;
+      const off = v.z > 1 || x < 0 || y < 0 || x > w || y > h;
+      c.el.style.visibility = off ? 'hidden' : 'visible';
+      c.el.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px) translate(-50%, -100%)`;
+    }
   }
 
   private placeLabel(): void {
@@ -1060,6 +1129,7 @@ export class FlowView {
     this.materials.dispose();
     this.heatLayer.dispose();
     this.labelEl.remove();
+    for (const c of this.callouts) c.el.remove();
     this.legendEl.remove();
     this.tooltipEl?.remove();
     this.liveEl.remove();

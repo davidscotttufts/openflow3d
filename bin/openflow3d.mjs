@@ -27,7 +27,7 @@ Usage:
   openflow3d schema            print the scenario JSON Schema
   openflow3d build <scenario.json> -o <scene.html> [--models models.json] [--title text] [--strings strings.json]
                    [--lighting daylight|studio|warehouse|flat] [--heat congestion|utilisation]
-                   [--speed n] [--plan] [--dark] [--budget KiB]
+                   [--speed n] [--plan] [--dark] [--bottlenecks] [--budget KiB]
                                one self-contained HTML file: no network, window.render(t) for video
   openflow3d build --target openwop-plugin -o entry.html
                                viewer page for an OpenWOP frontend-plugin pack (reads canvas.twin3d artifacts)
@@ -40,7 +40,7 @@ Times are in simulated seconds. Without --duration, a scenario's own "duration" 
 const args = process.argv.slice(2);
 const cmd = args.shift();
 const flags = {};
-const BOOL = new Set(['json', 'ktx2', 'keep-names', 'plan', 'dark']);
+const BOOL = new Set(['json', 'ktx2', 'keep-names', 'plan', 'dark', 'bottlenecks']);
 const files = [];
 for (let i = 0; i < args.length; i++) {
   const a = args[i];
@@ -202,6 +202,7 @@ switch (cmd) {
           speed: num('speed'),
           view: flags.plan ? 'plan' : 'orbit',
           dark: !!flags.dark,
+          bottlenecks: !!flags.bottlenecks,
         },
       });
     } catch (e) {

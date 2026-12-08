@@ -44,3 +44,11 @@ screen readers).
 scenario `warmup`), use at least three seeds, and include loads well past the
 knee so the plateau shows. The binding resource is the busiest one *you
 report*, so report every resource that could plausibly limit the system.
+
+## Seeing the bottleneck
+
+In the 3D view, `bottlenecks: true` (or `view.setBottlenecks({ threshold: 0.8, max: 3 })`)
+labels the busiest parts and fullest conveyors while they stay above the
+threshold, so a viewer sees *where* the system is limited, not just that it is.
+For figures, `utilisationReport(sim, markBusy(sim))` ranks every part by busy
+share over a period.

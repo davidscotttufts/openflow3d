@@ -4,6 +4,7 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
 
 ## Unreleased
 
+- **Bottleneck callouts:** FlowView's `bottlenecks` option (and `setBottlenecks`) labels the busiest parts and fullest conveyors in 3D while they are above a threshold (moving average; default 85%, at most 3), e.g. "lift 1 · 92% busy". `view.bottlenecks` lists them; `HeatLayer.anchor(id)` gives their positions. Scene pages: `openflow3d build --bottlenecks`. New string `bottleneck` for translations.
 - **MCP server:** `openflow3d-mcp` (stdio) gives AI assistants `scenario_schema`, `validate_scenario`, `run_scenario`, `compare_scenarios` and `capacity_sweep`. See docs/ai.md.
 - **Utilisation report:** `utilisationReport(sim, from?)` ranks every busy-reporting part (stations, shuttles, lifts, workstations, vehicles, sorters…) by busy share since a `markBusy(sim)` mark; `busyTotals(sim)` gives the raw seconds.
 - **Capacity sweeps:** `capacitySweep({ loads, seeds, run })` runs a model at a range of offered loads and seeds (in parallel when `run` uses a `ScenarioPool`), and returns each point's throughput spread, utilisation and busiest resource, the knee, the capacity and the binding resource. `CapacityCurve` in `openflow3d/react` draws it, with a data table. See docs/capacity.md.

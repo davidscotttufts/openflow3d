@@ -20,6 +20,8 @@ export interface SceneData {
     autoplay?: boolean;
     view?: 'orbit' | 'plan';
     dark?: boolean;
+    /** Label the busiest parts in 3D (see FlowView `bottlenecks`). */
+    bottlenecks?: boolean;
   };
   /** Page language (the html lang attribute), e.g. "de". */
   lang?: string;

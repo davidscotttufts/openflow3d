@@ -1,7 +1,7 @@
 import { PerspectiveCamera, Raycaster, Vector2, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { Path, Simulation, Sink, Station, StorageAisle, pose, vec3 } from '../src/core/index.js';
-import { LoadLayer, defaultRenderers, defaultTheme, materialCache, sweep, rectProfile, writeMatrix } from '../src/three/index.js';
+import { HeatLayer, LoadLayer, defaultRenderers, defaultTheme, materialCache, sweep, rectProfile, writeMatrix } from '../src/three/index.js';
 import { Matrix4 } from 'three';
 
 describe('three renderer (no WebGL needed)', () => {
@@ -73,5 +73,16 @@ describe('three renderer (no WebGL needed)', () => {
     expect(aisleVisual.update).toBeTypeOf('function');
     aisleVisual.update!(aisle, sim);
     ctx.material.dispose();
+  });
+
+  it('HeatLayer gives callout anchors above a part', () => {
+    const sim = new Simulation();
+    new Station(sim, { id: 'st', position: vec3(4, 0, 2) });
+    const layer = new HeatLayer(sim.nodes);
+    const a = layer.anchor('st')!;
+    expect(a.x).toBeCloseTo(4);
+    expect(a.z).toBeCloseTo(2);
+    expect(a.y).toBeGreaterThan(0.5);
+    expect(layer.anchor('nothing')).toBeNull();
   });
 });
