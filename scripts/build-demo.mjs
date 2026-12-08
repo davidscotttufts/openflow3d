@@ -38,8 +38,8 @@ for (const [name, file] of pages) {
 // Sample models used by the demos.
 mkdirSync(join(out, 'assets'), { recursive: true });
 if (existsSync(join(root, 'dist/standalone/worker.js'))) copyFileSync(join(root, 'dist/standalone/worker.js'), join(out, 'openflow3d-worker.js'));
-for (const f of readdirSync(join(root, 'examples/assets'))) if (f.endsWith('.glb')) copyFileSync(join(root, 'examples/assets', f), join(out, 'assets', f));
-console.log('site/assets/*.glb');
+for (const f of readdirSync(join(root, 'examples/assets'))) if (/\.(glb|webp)$/.test(f)) copyFileSync(join(root, 'examples/assets', f), join(out, 'assets', f));
+console.log('site/assets/*.{glb,webp}');
 
 // A self-contained scene page made by the offline builder (needs npm run build first).
 if (existsSync(join(root, 'dist/standalone/scene.js'))) {

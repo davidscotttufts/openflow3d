@@ -4,6 +4,7 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
 
 ## Unreleased
 
+- **Showcase models:** the fulfilment centre now has open-licensed models: a new semi-truck (separate tractor and 13.6 m trailer), forklifts, Euro totes, wrapped pallets, cartons and workers who animate at the pack benches. A textured concrete floor and corrugated cladding, dock shelters and levelers, high-bay lights, pallet racking, packing benches, roll cages, carton flow racks, a stretch wrapper, pallet jacks and robot arms at the palletizers. Credits are in NOTICE and on the page; the demo models and textures now total 3.8 MB.
 - **Random streams:** `sim.stream(name)` gives a named random stream that depends only on the seed and the name, so a policy drawing from it never shifts arrivals or failures (common random numbers); `Rng.getState()`/`setState()`, `Rng.derive()`, `streamSeed()`. Phase 0 of the v1.x AI roadmap; every existing run is unchanged.
 - **Statistics:** `Stat` has `variance` and `stdev`, and `quantile(q)` when values are kept (`stat.keep()`, or `new Simulation({ keepSamples: true })`); `metrics.statNames()`.
 - **Replications:** `replicateScenario` (KPI means with Student-t confidence intervals), `pairedComparison` (variant minus baseline, paired by seed), `summarizeResults` and `pairResults` for `ScenarioPool` results, `summarize`, `tCritical`. docs/statistics.md.

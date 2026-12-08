@@ -11,6 +11,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { fulfilmentCentreSpec } from '../scenarios/fulfilment-centre.js';
 import { makeBuilding } from './building.js';
+import { type Props, makeProps, robotPalletizer } from './props.js';
 
 const q = new URLSearchParams(location.search);
 const STATION_COLORS = [0x2f6fd6, 0x0f9d8a, 0x8a4fd1, 0xd1662f, 0xc23b6c, 0x3b8f3b, 0xb8860b, 0x1f8fb8, 0x8f3b3b, 0x5a5fd1];
@@ -36,6 +37,7 @@ const building = makeBuilding({
   z0: -7,
   z1: outbound[0]!.position[2],
   height: 10,
+  textures: 'assets/',
   doors: [{ wall: 'west', at: inbound.position[2] }, ...outbound.map((d) => ({ wall: 'north' as const, at: d.position[0] }))],
 });
 let showBuilding = q.get('building') !== '0';
@@ -78,16 +80,47 @@ const truckDock: EquipmentRenderer = (node, ctx) => {
   return v;
 };
 
-// Detailed sample models: totes, an animated picker, shuttles and lifts.
+// Detailed models (credited in NOTICE): Euro totes, cartons, wrapped pallets, forklifts and
+// pickers; the engine's own sample shuttles and lifts. Simpler shapes take over at a distance.
 let models: ModelLibrary | null = null;
-const modelsReady = loadModels({
-  'load:tote': { src: 'assets/tote.glb', lod: [{ distance: 45, src: null }] },
-  operator: { src: 'assets/picker.glb', animation: { clip: 'pick' } },
-  'aisle.shuttle': 'assets/shuttle.glb',
-  'aisle.lift': 'assets/lift.glb',
-})
+const modelsReady = loadModels(
+  {
+    'load:tote': { src: 'assets/eurobox.glb', lod: [{ distance: 14, src: 'assets/tote.glb' }, { distance: 45, src: null }] },
+    'load:case': { src: 'assets/case.glb', tint: false, lod: [{ distance: 60, src: null }] },
+    'load:pallet': { src: 'assets/pallet-load.glb', tint: false },
+    'vehicle:forklift': 'assets/forklift.glb',
+    operator: { src: 'assets/worker.glb', rotateY: 90, animation: { clip: 'Interact' } },
+    'aisle.shuttle': 'assets/shuttle.glb',
+    'aisle.lift': 'assets/lift.glb',
+  },
+)
   .then((lib) => (models = lib))
-  .catch(() => null);
+  .catch((e) => (console.warn('models not loaded; using built-in shapes', e), null));
+
+// Set dressing: reserve racking, packing benches, roll cages, flow racks, a stretch wrapper.
+let props: Props | null = null;
+const gltf = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+const propsReady = Promise.all(['pallet-rack', 'pallet-load', 'pallet-jack', 'packing-station', 'worker'].map((f) => gltf.loadAsync(`assets/${f}.glb`)))
+  .then(([rack, palletLoad, palletJack, packingStation, worker]) => {
+    const z1 = outbound[0]!.position[2];
+    props = makeProps(
+      { rack: rack!, palletLoad: palletLoad!, palletJack: palletJack!, packingStation: packingStation!, worker: worker! },
+      {
+        racks: { x0: 33, x1: 56, z0: 0, rows: 8 },
+        packing: { x: -11, z: [31, 36.5, 42, 47.5] },
+        cages: [33, 38.5, 44, 49.5].map((z, i) => ({ x: -11.1, z, yaw: 90, fill: [0.5, 1, 0.25, 0.75][i]! })),
+        flowRacks: [{ x: -11.1, z: 52.6 }, { x: -11.1, z: 55.4 }],
+        wrapper: { x: 52, z: z1 - 6.5 },
+        palletJacks: [
+          { x: 30, z: z1 - 3, yaw: 0 },
+          { x: 47.5, z: z1 - 2.6, yaw: 90 },
+          { x: inbound.position[0] + 2, z: inbound.position[2] + 4.5, yaw: 0 },
+        ],
+      },
+    );
+  })
+  .catch((e) => console.warn('set dressing not loaded', e));
+
 
 // ------------------------------------------------------------------ the view (rebuilt when the order rate changes)
 
@@ -115,6 +148,7 @@ function makeView(startAt: number, cam?: number[]) {
   const heat = prev ? prev.heat : ((q.get('heat') as HeatKind | null) ?? null);
   if (prev) {
     building.group.removeFromParent();
+    props?.group.removeFromParent();
     prev.dispose();
   }
   timeline = new Timeline((sim) => buildScenario(sim, spec), { seed: spec.seed ?? 3 });
@@ -126,7 +160,7 @@ function makeView(startAt: number, cam?: number[]) {
     heat,
     models,
     lighting: 'studio',
-    renderers: [truckDock],
+    renderers: [truckDock, robotPalletizer],
     bottlenecks: showBottlenecks ? { threshold: 0.6, max: 4 } : false,
     colorOf: (l: Load) => {
       if (l.kind !== 'tote' || !l.dest) return undefined;
@@ -135,6 +169,7 @@ function makeView(startAt: number, cam?: number[]) {
     },
   });
   view.scene.add(building.group);
+  if (props) view.scene.add(props.group);
   view.setCamera({ x: camPos[0]!, y: camPos[1]!, z: camPos[2]! }, { x: camPos[3]!, y: camPos[4]!, z: camPos[5]! });
   setNav(pan);
   applyRes();
@@ -149,10 +184,7 @@ function makeView(startAt: number, cam?: number[]) {
 const camQ = q.get('cam')?.split(',').map(Number);
 makeView(Number(q.get('t') ?? 900), camQ?.length === 6 && camQ.every(Number.isFinite) ? camQ : undefined);
 // Rebuild once the truck and detailed models have loaded (the first frame doesn't wait for them).
-void Promise.all([truckReady, modelsReady]).then(() => {
-  if (truck) makeView(view.sim.time);
-  else if (models) view.setModels(models);
-});
+void Promise.all([truckReady, modelsReady, propsReady]).then(() => makeView(view.sim.time));
 
 // ------------------------------------------------------------------ navigation: orbit or pan, Shift pans
 
@@ -364,6 +396,7 @@ let achieved = 0;
 
 function onFrame(v: FlowView) {
   building.update(v.camera);
+  props?.update(v.sim.time);
   stepTour();
   frames++;
   const now = performance.now();

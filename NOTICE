@@ -5,9 +5,42 @@ This product is licensed under the Apache License, Version 2.0 (see LICENSE).
 
 Third-party content
 -------------------
-examples/assets/semi-truck.glb (and site/assets/semi-truck.glb): "Logistics Semi-Truck - 3D Model"
-by Nez1x75 (https://sketchfab.com/Nez1x75), licensed under Creative Commons Attribution 4.0
-(http://creativecommons.org/licenses/by/4.0/). Source:
-https://sketchfab.com/3d-models/logistics-semi-truck-3d-model-cd48bf440b4d4f3a8a7c93b5926be663
-Changes: the trailer's livery (a fictional company's name and logo) painted plain white; scaled to
-a 13.6 m trailer; recompressed (meshopt geometry, WebP textures).
+Files in examples/assets (copied to site/assets for the demos). Each GLB also carries its credit in
+asset.extras.credit. All were rotated, scaled and recompressed (meshopt geometry, WebP textures).
+
+semi-truck.glb
+  Tractor: "Semi Truck Baked" by 3DE_Study,
+  https://sketchfab.com/3d-models/semi-truck-baked-3e8c5275aeab487fa37d227ce0bd1a9a
+  Trailer: "Truck Trailer" by cmitche1,
+  https://sketchfab.com/3d-models/truck-trailer-cd9a5677626f4b648a4a3b1e0d9ca5b9
+  Both CC BY 4.0. Changes: combined; tractor rescaled; trailer lengthened to 13.6 m.
+
+forklift.glb
+  "Forklift" by Ethian74, https://sketchfab.com/3d-models/forklift-d40cae50e04145dd997cdca415cd72ad
+  CC BY 4.0. Changes: rig baked at its rest pose, scaled, forks turned to +x, simplified.
+
+eurobox.glb
+  "Euro stacking container 600 x 400 x 230 mm" by Daniel Rosehill,
+  https://sketchfab.com/3d-models/55b7019a626041e58a7c4128b589004e
+  CC BY 4.0. Changes: recoloured light grey, simplified.
+
+pallet-rack.glb, pallet-jack.glb, packing-station.glb, and the pallet in pallet-load.glb
+  "Pallet_Rack", "Pallet_Jack", "Packing_Station" and "Pallet_Standard" by Open Robotics
+  (Cole Biesemeyer), Gazebo Fuel, https://fuel.gazebosim.org/1.0/OpenRobotics/models/<name>
+  CC BY 4.0. Changes: rotated to Y-up; the pallet resized to 1.2 x 0.8 m.
+
+worker.glb
+  "Worker" by Quaternius, https://poly.pizza/m/Yg2bQZO6Hj, CC0 1.0.
+  Changes: materials merged, unused animations removed.
+
+case.glb, pallet-load.glb (cartons and stretch wrap)
+  Made for openflow3d; cardboard texture "Cardboard004" from ambientCG.com, CC0 1.0.
+
+concrete-color.webp, concrete-normal.webp, concrete-rough.webp
+  "Concrete048" from ambientCG.com, CC0 1.0 (colour desaturated and brightened).
+
+cladding-normal.webp
+  "CorrugatedSteel003" from ambientCG.com, CC0 1.0 (normal map only).
+
+CC BY 4.0: http://creativecommons.org/licenses/by/4.0/
+CC0 1.0: https://creativecommons.org/publicdomain/zero/1.0/
