@@ -181,7 +181,7 @@ export function buildScenario(sim: Simulation, input: unknown, options: BuildOpt
       }
       case 'fleet': {
         const waypoints = Object.fromEntries(Object.entries(n.waypoints).map(([k, v]) => [k, vec3(...v)]));
-        const f = new Fleet(sim, { id: n.id, kind: n.kind, vehicles: n.vehicles, speed: n.speed, handlingTime: n.handlingTime, patience: n.patience, waypoints, lanes: n.lanes, homes: n.homes, carry: n.carry, policy: pol<FleetPolicy>('fleet', n.id, n.policy) });
+        const f = new Fleet(sim, { id: n.id, kind: n.kind, vehicles: n.vehicles, speed: n.speed, handlingTime: n.handlingTime, patience: n.patience, traffic: n.traffic, waypoints, lanes: n.lanes, homes: n.homes, carry: n.carry, policy: pol<FleetPolicy>('fleet', n.id, n.policy) });
         nodes.set(n.id, f);
         for (const pk of n.pickups) nodes.set(pk.id, f.addPickup(pk));
         later.push(() => {

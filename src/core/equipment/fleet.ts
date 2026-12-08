@@ -33,6 +33,15 @@ export interface FleetOptions {
   carry?: { ahead?: number; height?: number };
   /** Decisions to replace (docs/policies.md). Parts left out, or answered with undefined, keep the built-in rules. */
   policy?: FleetPolicy;
+  /**
+   * Traffic control. "reserve" (default): each vehicle reserves its next
+   * waypoint, waits, and after `patience` seconds detours or steps aside.
+   * "pibt": a central planner (priority inheritance with backtracking) picks
+   * every stopped vehicle's next hop together each step; a vehicle may push
+   * a lower-priority one out of its way, which pushes in turn. Suits dense
+   * fleets on grids, where waiting and detouring stall.
+   */
+  traffic?: 'reserve' | 'pibt';
 }
 
 export interface PickupOptions {
@@ -165,6 +174,8 @@ export class Fleet implements FlowNode, BusySource, FailableParts {
   /** Where a carried load sits relative to its vehicle. */
   readonly carry: { readonly ahead: number; readonly height: number };
   readonly patience: number;
+  /** Traffic control in use (`FleetOptions.traffic`). */
+  readonly traffic: 'reserve' | 'pibt';
   readonly waypointIds: readonly string[];
   readonly waypoints: readonly Vec3[];
   /** Lanes as [from, to, oneWay] waypoint indices. */
@@ -193,6 +204,7 @@ export class Fleet implements FlowNode, BusySource, FailableParts {
     this.speed = opts.speed ?? 1.5;
     this.handlingTime = opts.handlingTime ?? 4;
     this.patience = opts.patience ?? 8;
+    this.traffic = opts.traffic ?? 'reserve';
     this.policy = opts.policy ?? null;
     const fork = this.kind === 'forklift';
     this.carry = { ahead: opts.carry?.ahead ?? (fork ? 1.1 : 0), height: opts.carry?.height ?? (fork ? 0.15 : 0.38) };
@@ -636,6 +648,7 @@ export class Fleet implements FlowNode, BusySource, FailableParts {
     const sim = this.sim;
     if (this.down) return;
     this.assign();
+    const hold = this.traffic === 'pibt' ? this.planPibt() : null;
     const adv = this.speed * sim.dt;
     for (const v of this.vehicleList) {
       if (v.down) continue;
@@ -649,6 +662,8 @@ export class Fleet implements FlowNode, BusySource, FailableParts {
           if (this.owner[v.node] === v.index) this.owner[v.node] = -1;
           v.node = v.segTo;
           v.moving = false;
+          // The planner picks the next hop at the start of the next step.
+          if (hold && v.route.length) continue;
         } else {
           const f = v.segS / v.segLen;
           v.pos.x = v.from.x + (to.x - v.from.x) * f;
@@ -659,6 +674,13 @@ export class Fleet implements FlowNode, BusySource, FailableParts {
       }
       if (v.route.length) {
         if (v.yieldTo !== null && v.node === v.yieldAt && this.yielding(v)) continue;
+        if (hold?.has(v)) {
+          if (v.waitingSince === null) {
+            v.waitingSince = sim.time;
+            sim.metrics.inc(`${this.id}.blockedWaits`);
+          }
+          continue;
+        }
         const next = v.route[0] as number;
         const holder = this.owner[next]!;
         if (holder === -1 || holder === v.index) {
@@ -680,6 +702,8 @@ export class Fleet implements FlowNode, BusySource, FailableParts {
             sim.metrics.inc(`${this.id}.blockedWaits`);
           }
           if (next === v.route.at(-1) && this.handOver(v, holder)) continue;
+          // The planner decides again next step; the holder is on its way out.
+          if (hold) continue;
           this.nudge(next, v.node);
           const waited = sim.time - v.waitingSince;
           if (waited > this.patience) {
@@ -705,6 +729,101 @@ export class Fleet implements FlowNode, BusySource, FailableParts {
       }
       this.arrive(v);
     }
+  }
+
+  /**
+   * One planning round of PIBT (Okumura et al., 2022) for the vehicles that
+   * are stopped. Vehicles with a route are planned in priority order (waiting
+   * longest, then carrying a load, then lower index); each takes the free
+   * neighbour (or stays) that is nearest its goal. Taking a waypoint where a
+   * lower-priority stopped vehicle stands pushes that vehicle, which must move
+   * anywhere but back onto the pusher; if it can't, the pusher tries its next
+   * choice. Vehicles that are handling a load, down, or driving keep their
+   * waypoints. Returns the vehicles that should stay this step; the rest
+   * get a route that starts with their chosen hop.
+   */
+  private planPibt(): Set<VehicleInternal> {
+    const hold = new Set<VehicleInternal>();
+    const stopped = this.vehicleList.filter((v) => !v.down && !v.moving);
+    if (!stopped.some((v) => v.route.length)) return hold;
+    const claimed = new Set<number>();
+    const at = new Map<number, VehicleInternal>();
+    const pushable = new Set<VehicleInternal>();
+    for (const v of this.vehicleList) {
+      if (v.down) claimed.add(v.node);
+      else if (v.moving) claimed.add(v.segTo);
+    }
+    for (const v of stopped) {
+      at.set(v.node, v);
+      if (v.route.length || (v.state === 'idle' && !v.load) || (v.state === 'parking' && !v.route.length)) pushable.add(v);
+      else claimed.add(v.node);
+    }
+    const decided = new Map<VehicleInternal, number>();
+    const goalOf = (v: VehicleInternal) => (v.route.length ? (v.route.at(-1) as number) : -1);
+    /** True if following the chain of planned moves from `u` (into the next vehicle's waypoint, and so on) reaches `v`. */
+    const closesCycle = (u: VehicleInternal, v: VehicleInternal): boolean => {
+      let x: VehicleInternal | undefined = u;
+      for (let k = 0; x && k <= this.vehicleList.length; k++) {
+        const c = decided.get(x);
+        if (c === undefined || c === x.node) return false;
+        const y = at.get(c);
+        if (y === v) return true;
+        x = y;
+      }
+      return false;
+    };
+    const pibt = (v: VehicleInternal, forbidden: number): boolean => {
+      const goal = goalOf(v);
+      const options = forbidden < 0 ? [v.node, ...this.adj[v.node]!.map((e) => e.to)] : this.adj[v.node]!.map((e) => e.to);
+      const key = (c: number) => (goal >= 0 ? this.distance(c, goal) : (this.service.has(c) ? 1 : 0));
+      options.sort((p, q) => key(p) - key(q) || (p === v.node ? -1 : q === v.node ? 1 : p - q));
+      for (const c of options) {
+        if (c === forbidden || claimed.has(c) || !Number.isFinite(key(c))) continue;
+        claimed.add(c);
+        decided.set(v, c);
+        const u = c === v.node ? undefined : at.get(c);
+        if (!u) return true;
+        if (decided.has(u)) {
+          // Vehicles only enter a waypoint once it is free, so a rotation would never start.
+          if (!closesCycle(u, v)) return true;
+          claimed.delete(c);
+          decided.delete(v);
+          continue;
+        }
+        if (!pushable.has(u)) {
+          claimed.delete(c);
+          decided.delete(v);
+          continue;
+        }
+        if (pibt(u, v.node)) return true;
+        // u stays: c stays claimed by u; try the next option.
+        decided.delete(v);
+      }
+      decided.set(v, v.node);
+      claimed.add(v.node);
+      return false;
+    };
+    const order = stopped
+      .filter((v) => v.route.length && pushable.has(v))
+      .sort((a, b) => (a.waitingSince ?? Infinity) - (b.waitingSince ?? Infinity) || Number(b.load !== null) - Number(a.load !== null) || a.index - b.index);
+    for (const v of order) if (!decided.has(v)) pibt(v, -1);
+    for (const [v, c] of decided) {
+      if (c === v.node) {
+        if (v.route.length) hold.add(v);
+        continue;
+      }
+      const goal = goalOf(v);
+      if (goal < 0) {
+        v.route = [c];
+        v.state = 'parking';
+        continue;
+      }
+      if (c === v.route[0]) continue;
+      const rest = c === goal ? [] : this.path(c, goal);
+      if (rest) v.route = [c, ...rest];
+      else hold.add(v);
+    }
+    return hold;
   }
 
   /** When an idle vehicle was last sent off a pickup or drop-off waypoint. */

@@ -212,6 +212,7 @@ export const scenarioJsonSchema = {
               speed: { type: 'number', exclusiveMinimum: 0 },
               handlingTime: { type: 'number', minimum: 0 },
               patience: { type: 'number', minimum: 0 },
+              traffic: { enum: ['reserve', 'pibt'] },
               waypoints: { type: 'object', additionalProperties: point },
               lanes: { type: 'array', minItems: 1, items: { type: 'array', minItems: 2, maxItems: 3, prefixItems: [{ type: 'string' }, { type: 'string' }, { const: 'one-way' }] } },
               homes: { type: 'array', items: { type: 'string' } },

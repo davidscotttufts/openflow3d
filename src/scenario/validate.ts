@@ -28,7 +28,7 @@ const KNOWN: Record<string, string[]> = {
   track: ['type', 'id', 'path', 'speed', 'spacing', 'width', 'policy', 'exits', 'style'],
   sorter: ['type', 'id', 'path', 'carriers', 'pitch', 'speed', 'style', 'maxLaps', 'inducts', 'chutes', 'policy'],
   workstation: ['type', 'id', 'position', 'yaw', 'orderPorts', 'sourcePorts', 'holdSource', 'maxHold', 'pickTime', 'sourceOutput', 'orderOutput', 'operator'],
-  fleet: ['type', 'id', 'kind', 'vehicles', 'speed', 'handlingTime', 'patience', 'waypoints', 'lanes', 'homes', 'pickups', 'dropoffs', 'policy'],
+  fleet: ['type', 'id', 'kind', 'vehicles', 'speed', 'handlingTime', 'patience', 'traffic', 'waypoints', 'lanes', 'homes', 'pickups', 'dropoffs', 'policy'],
   palletizer: ['type', 'id', 'position', 'yaw', 'perLayer', 'layers', 'cycleTime', 'output', 'pallet'],
   depalletizer: ['type', 'id', 'position', 'yaw', 'cycleTime', 'cases', 'case', 'output', 'palletOutput'],
   dock: ['type', 'id', 'position', 'yaw', 'mode', 'interval', 'firstAt', 'capacity', 'handlingTime', 'load', 'output', 'maxDwell', 'maneuverTime'],
@@ -341,6 +341,7 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
         if (n.vehicles === undefined) err(`${p}.vehicles`, 'is required');
         positive(n, 'vehicles', p, { int: true, min: 1 });
         for (const k of ['speed', 'handlingTime', 'patience']) positive(n, k, p, k === 'speed' ? {} : { min: 0 });
+        if (n.traffic !== undefined && n.traffic !== 'reserve' && n.traffic !== 'pibt') err(`${p}.traffic`, `traffic must be "reserve" or "pibt", not ${JSON.stringify(n.traffic)}`);
         const wp = isObj(n.waypoints) ? n.waypoints : null;
         if (!wp || !Object.keys(wp).length) err(`${p}.waypoints`, 'must map waypoint names to [x, y, z]');
         else for (const [k, v] of Object.entries(wp)) if (!isPoint(v)) err(`${p}.waypoints.${k}`, 'must be [x, y, z]');

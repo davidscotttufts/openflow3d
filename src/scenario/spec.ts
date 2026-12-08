@@ -192,6 +192,8 @@ export interface FleetSpec {
   speed?: number;
   handlingTime?: number;
   patience?: number;
+  /** Traffic control: "reserve" (default) or "pibt" (central planner, for dense fleets). */
+  traffic?: 'reserve' | 'pibt';
   waypoints: Record<string, Point>;
   /** [from, to] usable both ways, or [from, to, "one-way"]. */
   lanes: ([string, string] | [string, string, 'one-way'])[];
