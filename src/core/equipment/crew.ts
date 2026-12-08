@@ -4,7 +4,7 @@ import type { BusySource, FlowNode, Load, LoadSize } from '../load.js';
 import type { Pose, Vec3 } from '../math.js';
 import { BusyTracker } from '../metrics.js';
 import type { Simulation } from '../simulation.js';
-import { assertId, assertInteger, assertNonNegative, assertOneOf, assertPoint, assertPositive, checkTime } from './check.js';
+import { assertId, assertInteger, assertNonNegative, assertOneOf, assertPoint, assertPositive, checkTime, warnUnknownKeys } from './check.js';
 
 export interface CrewOptions {
   id: string;
@@ -147,6 +147,7 @@ export class Crew implements FlowNode, BusySource {
     opts: CrewOptions,
   ) {
     this.id = assertId('Crew', opts);
+    warnUnknownKeys((m) => sim.warn(m), `Crew "${opts.id}"`, opts, ['id', 'home', 'size', 'speed', 'route', 'returnHome', 'policy', 'shifts', 'breaks', 'fatigue', 'learning', 'skills', 'walkGraph']);
     assertPoint(opts.id, 'home', opts.home, true);
     assertInteger(opts.id, 'size', opts.size);
     assertOneOf(opts.id, 'route', opts.route, ['manhattan', 'straight'] as const);

@@ -567,3 +567,82 @@ describe('source and sink option keys', () => {
     expect(w).toEqual([]);
   });
 });
+
+describe('every piece of equipment warns about option keys it does not know', () => {
+  const s = () => {
+    const sim = new Simulation();
+    return { sim, w: warnings(sim), k: new Sink(sim, { id: 'k' }) };
+  };
+  const cases: [string, (sim: Simulation, k: Sink) => unknown, string][] = [
+    ['Buffer', (sim, k) => new Buffer(sim, { id: 'x', output: k, capasity: 3 } as never), 'Buffer "x": unknown option "capasity" is ignored (did you mean "capacity"?)'],
+    ['Station', (sim) => new Station(sim, { id: 'x', position: O, processTime: 1, proccessTime: 2 } as never), 'Station "x": unknown option "proccessTime" is ignored (did you mean "processTime"?)'],
+    ['StorageAisle', (sim) => new StorageAisle(sim, { id: 'x', position: O, level: 4 } as never), 'StorageAisle "x": unknown option "level" is ignored (did you mean "levels"?)'],
+    ['StorageAisle shuttle', (sim) => new StorageAisle(sim, { id: 'x', position: O, shuttle: { sped: 3 } } as never), 'StorageAisle "x" shuttle: unknown option "sped" is ignored (did you mean "speed"?)'],
+    ['VerticalLift', (sim) => new VerticalLift(sim, { id: 'x', position: O, levels: [0, 2], transfertime: 2 } as never), 'VerticalLift "x": unknown option "transfertime" is ignored (did you mean "transferTime"?)'],
+    ['VerticalLift carriage', (sim) => new VerticalLift(sim, { id: 'x', position: O, levels: [0, 2], carriage: { load: 2 } } as never), 'VerticalLift "x" carriage: unknown option "load" is ignored (did you mean "loads"?)'],
+    ['Crew', (sim) => new Crew(sim, { id: 'x', home: O, sise: 2 } as never), 'Crew "x": unknown option "sise" is ignored (did you mean "size"?)'],
+    ['Palletizer', (sim) => new Palletizer(sim, { id: 'x', position: O, perlayer: 4 } as never), 'Palletizer "x": unknown option "perlayer" is ignored (did you mean "perLayer"?)'],
+    ['Depalletizer', (sim) => new Depalletizer(sim, { id: 'x', position: O, cses: 4 } as never), 'Depalletizer "x": unknown option "cses" is ignored (did you mean "cases"?)'],
+    ['Workstation', (sim) => new Workstation(sim, { id: 'x', position: O, pickTim: 2 } as never), 'Workstation "x": unknown option "pickTim" is ignored (did you mean "pickTime"?)'],
+    ['LoopSorter', (sim) => new LoopSorter(sim, { id: 'x', path: Path.from(O, 0).straight(10).arc(2, 180).straight(10).arc(2, 180).build(), maxlaps: 2 } as never), 'LoopSorter "x": unknown option "maxlaps" is ignored (did you mean "maxLaps"?)'],
+    ['Fleet', (sim) => new Fleet(sim, { id: 'x', ...corridor(3), vehicles: 1, trafic: 'pibt' } as never), 'Fleet "x": unknown option "trafic" is ignored (did you mean "traffic"?)'],
+    ['Fleet carry', (sim) => new Fleet(sim, { id: 'x', ...corridor(3), vehicles: 1, carry: { ahaed: 1 } } as never), 'Fleet "x" carry: unknown option "ahaed" is ignored (did you mean "ahead"?)'],
+    ['fleet pickup', (sim) => new Fleet(sim, { id: 'x', ...corridor(3), vehicles: 1 }).addPickup({ id: 'p', at: 'w0', capcity: 2 } as never), 'Fleet "x" pickup "p": unknown option "capcity" is ignored (did you mean "capacity"?)'],
+    ['fleet drop-off', (sim, k) => new Fleet(sim, { id: 'x', ...corridor(3), vehicles: 1 }).addDropoff({ id: 'd', at: 'w2', output: k, plcae: [0, 0] } as never), 'Fleet "x" drop-off "d": unknown option "plcae" is ignored (did you mean "place"?)'],
+  ];
+  for (const [name, make, message] of cases) {
+    it(`${name}: a misspelt option warns, with a suggestion`, () => {
+      const { sim, w, k } = s();
+      make(sim, k);
+      expect(w).toEqual([message]);
+    });
+  }
+
+  it('sorter inducts and chutes too, and an induct needs an id', () => {
+    const { sim, w, k } = s();
+    const so = new LoopSorter(sim, { id: 'x', path: Path.from(O, 0).straight(10).arc(2, 180).straight(10).arc(2, 180).build() });
+    so.addInduct({ id: 'in', at: 1, capasity: 2 } as never);
+    so.addChute({ at: 5, node: k, rejct: true } as never);
+    expect(w).toEqual([
+      'LoopSorter "x" induct "in": unknown option "capasity" is ignored (did you mean "capacity"?)',
+      'LoopSorter "x" chute at 5 m: unknown option "rejct" is ignored (did you mean "reject"?)',
+    ]);
+    expect(() => so.addInduct({ at: 2 } as never)).toThrow('LoopSorter "x" induct: id must be a non-empty string (got nothing)');
+  });
+
+  it('every documented option builds without a warning (the known-key lists match the option types)', async () => {
+    // Each warnUnknownKeys list must name exactly the fields of its options interface, so a new option can't be forgotten.
+    // Imported by name at run time: the project's type check has no Node types (as in agent-harness.test.ts).
+    const fsName = 'node:fs';
+    const { readFileSync } = (await import(fsName)) as { readFileSync: (u: URL, e: 'utf8') => string };
+    const src = (f: string) => readFileSync(new URL(`../src/core/equipment/${f}.ts`, import.meta.url), 'utf8');
+    const fields = (f: string, iface: string) => {
+      const body = new RegExp(`export interface ${iface}\\b[^{]*\\{\\n([\\s\\S]*?)\\n\\}`).exec(src(f))![1]!;
+      return [...body.matchAll(/^ {2}(\w+)\??:/gm)].map((m) => m[1]).sort();
+    };
+    const listed = (f: string, owner: string) => {
+      const m = new RegExp(`warnUnknownKeys\\([^,]+, \`${owner}[^\`]*\`, [^,]+, \\[([^\\]]*)\\]\\)`).exec(src(f));
+      return [...m![1]!.matchAll(/'(\w+)'/g)].map((x) => x[1]).sort();
+    };
+    const table: [string, string, string][] = [
+      ['buffer', 'BufferOptions', 'Buffer "'],
+      ['crew', 'CrewOptions', 'Crew "'],
+      ['dock', 'TruckDockOptions', 'TruckDock "'],
+      ['fleet', 'FleetOptions', 'Fleet "\\$\\{opts.id\\}"$'],
+      ['fleet', 'PickupOptions', 'Fleet "\\$\\{this.id\\}" pickup'],
+      ['fleet', 'DropoffOptions', 'Fleet "\\$\\{this.id\\}" drop-off'],
+      ['lift', 'VerticalLiftOptions', 'VerticalLift "\\$\\{opts.id\\}"$'],
+      ['palletizer', 'PalletizerOptions', 'Palletizer "'],
+      ['palletizer', 'DepalletizerOptions', 'Depalletizer "'],
+      ['sink', 'SinkOptions', 'Sink "'],
+      ['source', 'SourceOptions', 'Source "'],
+      ['sorter', 'LoopSorterOptions', 'LoopSorter "\\$\\{opts.id\\}"$'],
+      ['sorter', 'InductOptions', 'LoopSorter "\\$\\{this.id\\}" induct'],
+      ['sorter', 'ChuteOptions', 'LoopSorter "\\$\\{this.id\\}" chute'],
+      ['station', 'StationOptions', 'Station "'],
+      ['storage', 'StorageAisleOptions', 'StorageAisle "\\$\\{opts.id\\}"$'],
+      ['workstation', 'WorkstationOptions', 'Workstation "'],
+    ];
+    for (const [f, iface, owner] of table) expect(listed(f, owner.replace(/\$$/, '`').replace(/`$/, '')), `${f}: ${iface}`).toEqual(fields(f, iface));
+  });
+});

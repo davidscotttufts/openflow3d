@@ -1,7 +1,7 @@
 import type { FlowNode, Load, LoadSize } from '../load.js';
 import { type Pose, type Vec3, toWorld } from '../math.js';
 import type { Simulation } from '../simulation.js';
-import { assertId, assertInteger, assertNode, assertPoint, assertPositive } from './check.js';
+import { assertId, assertInteger, assertNode, assertPoint, assertPositive, warnUnknownKeys } from './check.js';
 
 export interface BufferOptions {
   id: string;
@@ -54,6 +54,7 @@ export class Buffer implements FlowNode {
     opts: BufferOptions,
   ) {
     this.id = assertId('Buffer', opts);
+    warnUnknownKeys((m) => sim.warn(m), `Buffer "${opts.id}"`, opts, ['id', 'output', 'capacity', 'position', 'pitch']);
     assertNode(opts.id, 'output', opts.output);
     if (opts.capacity !== Infinity) assertInteger(opts.id, 'capacity', opts.capacity);
     assertPositive(opts.id, 'pitch', opts.pitch);

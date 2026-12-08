@@ -3,7 +3,7 @@ import { type Frame, type Pose, type Vec3, toWorld } from '../math.js';
 import { BusyTracker } from '../metrics.js';
 import { Mover } from '../motion.js';
 import type { Simulation } from '../simulation.js';
-import { assertFinite, assertId, assertInteger, assertNode, assertNonNegative, assertPoint, assertPositive } from './check.js';
+import { assertFinite, assertId, assertInteger, assertNode, assertNonNegative, assertPoint, assertPositive, warnUnknownKeys } from './check.js';
 
 export interface VerticalLiftOptions {
   id: string;
@@ -109,6 +109,8 @@ export class VerticalLift implements FlowNode, BusySource {
     private readonly opts: VerticalLiftOptions,
   ) {
     assertId('VerticalLift', opts);
+    warnUnknownKeys((m) => sim.warn(m), `VerticalLift "${opts.id}"`, opts, ['id', 'position', 'yaw', 'levels', 'carriage', 'speed', 'accel', 'transferTime', 'queueCapacity', 'output', 'route']);
+    warnUnknownKeys((m) => sim.warn(m), `VerticalLift "${opts.id}" carriage`, opts.carriage, ['loads', 'pitch']);
     if (!Array.isArray(opts.levels) || !opts.levels.length) throw new Error(`VerticalLift "${opts.id}" needs levels: a list of at least one height in metres (got ${JSON.stringify(opts.levels)})`);
     opts.levels.forEach((y, k) => {
       if (typeof y !== 'number') throw new Error(`"${opts.id}": levels[${k}] must be a finite number (got ${JSON.stringify(y)})`);
