@@ -84,3 +84,26 @@ def test_parallel_api():
     env = Openflow3dParallelEnv(DC, drive=["forklifts"], horizon=600)
     parallel_api_test(env, num_cycles=200)
     env.close()
+
+
+QUEUE = {
+    "version": 1,
+    "dt": 0.5,
+    "nodes": [
+        {"type": "source", "id": "in", "output": "q", "interval": {"exp": 60}},
+        {"type": "track", "id": "q", "path": {"start": [0, 0.8, 0], "segments": [{"straight": 30}]}, "speed": 1, "exits": ["servers"]},
+        {"type": "station", "id": "servers", "position": [31, 0.8, 0], "capacity": 3, "processTime": {"exp": 150}, "output": "out"},
+        {"type": "sink", "id": "out"},
+    ],
+    "kpis": [{"name": "Time in system", "mean": "out.timeInSystem"}],
+}
+
+
+def test_evaluate_for_ask_and_tell_optimisers():
+    from openflow3d_gym import evaluate
+
+    servers = [{"name": "servers", "path": "nodes[id=servers].capacity", "type": "int", "min": 1, "max": 8}]
+    res = evaluate(QUEUE, servers, [[2], [4], [4]], seeds=[1, 2], duration=7200, objective="Time in system")
+    assert [r["values"]["servers"] for r in res] == [2, 4, 4]
+    assert res[1]["perSeed"] == res[2]["perSeed"]
+    assert res[1]["objective"]["mean"] < res[0]["objective"]["mean"]
