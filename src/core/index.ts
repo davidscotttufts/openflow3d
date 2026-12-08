@@ -73,3 +73,5 @@ export { connectWebSocket, connectMqtt, mqttConnect, mqttSubscribe, type LiveCon
 export { decisionContext, registerPolicy, makePolicy, policyNames, hasPolicy, type DecisionContext, type PolicyKind, type PolicyRef } from './policy.js';
 export { fleetNearestIdle, fleetNearestLoad, fleetRandom, crewNearest, crewNearestTask, crewFifo, releaseLeastAssigned, releaseRoundRobin, storageLeastBusy, storageNearFront, sorterNearest, sorterRandom } from './policies.js';
 export { ProximityMonitor, type ProximityOptions, type NearMiss } from './proximity.js';
+export { choiceFeatures, CHOICE_FEATURES, mlpScore, checkMlp, scoringPolicy, linearPolicy, mlpPolicy, type Choices, type LearnedPoint, type MlpSpec } from './learned.js';
+export { assignView, chooseTaskView, stationView, type AssignView, type ChooseTaskView, type StationView } from './views.js';

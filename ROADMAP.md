@@ -210,10 +210,11 @@ Every item here is opt-in and additive: new entry points (`openflow3d/ai`, `open
 - [x] Agent labels and decision overlays in the 3D view
 
 ### Phase 3: training and optimisation bridges
-- [ ] `openflow3d-env`: a JSON-over-stdio environment server, many instances per process
-- [ ] `openflow3d-gym` (Python): Gymnasium and PettingZoo environments, vectorised, seeded through `reset(seed)`
-- [ ] Policies that cross into workers: rule tables and ONNX models
-- [ ] ONNX policy runtime, CPU-pinned for exact repeats in Node and the browser
+- [x] `openflow3d-env`: a JSON-over-stdio environment server, many instances per process
+- [x] `openflow3d-gym` (Python): Gymnasium and PettingZoo environments, seeded through `reset(seed)` (vectorise with Gymnasium's own wrappers)
+- [ ] A layout where dispatch limits throughput, with a trained policy compared against the built-in rule over 10 seeds
+- [x] Policies that cross into workers: rule tables and small networks (`*.linear`, `*.mlp`)
+- [x] Outside model runtimes (ONNX and others) through `modelDecider`; the built-in network runtime repeats exactly in every engine
 - [ ] Decision-variable schema and batch evaluation for ask-and-tell optimisers (Optuna, pymoo), plus a small in-browser optimiser
 
 ### Phase 4: assistant tools (MCP v2)

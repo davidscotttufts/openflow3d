@@ -7,6 +7,7 @@ import type { SorterPolicy } from './equipment/sorter.js';
 import type { StoragePolicy } from './equipment/storage.js';
 import type { ReleasePolicy } from './demand.js';
 import { registerPolicy } from './policy.js';
+import './learned.js';
 
 // ------------------------------------------------------------------ fleet
 

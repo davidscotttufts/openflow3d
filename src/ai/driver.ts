@@ -1,6 +1,9 @@
+import type { ReleasePolicy } from '../core/demand.js';
 import type { CrewPolicy, WaitingTask } from '../core/equipment/crew.js';
 import type { FleetPolicy } from '../core/equipment/fleet.js';
-import type { ReleasePolicy } from '../core/demand.js';
+import { type AssignView, type ChooseTaskView, type StationView, assignView, chooseTaskView, stationView } from '../core/views.js';
+
+export type { AssignView, ChooseTaskView, StationView };
 import type { Simulation } from '../core/simulation.js';
 
 /** The decisions a driver can hand to an outside decider. */
@@ -14,22 +17,6 @@ export interface DecisionRequest {
   owner: string;
   point: DriverPoint;
   view: AssignView | ChooseTaskView | StationView;
-}
-
-/** fleet `assign`: answer `{ pickup, vehicle }`, or null to hold the loads for now. */
-export interface AssignView {
-  pickups: { id: string; waypoint: string; waiting: number; unclaimed: number; oldestWait: number }[];
-  vehicles: { index: number; state: string; at: string; distance: Record<string, number> }[];
-}
-/** crew `chooseTask`: answer an index into `waiting`, or null to leave the person idle for now. */
-export interface ChooseTaskView {
-  person: { index: number; at: [number, number, number] };
-  waiting: { index: number; priority: number; waited: number; from: string | null; distance: number }[];
-}
-/** release `station`: answer a station id, or null to release nothing more for now. */
-export interface StationView {
-  line: { sku: string; order: number; waited: number };
-  stations: { id: string; assigned: number }[];
 }
 
 /** An answer: the choice, null for "not now", or undefined for "use the built-in rule this time". */
@@ -110,16 +97,9 @@ export class DecisionDriver {
   /** A fleet policy whose `assign` decisions are made outside. */
   fleet(): FleetPolicy {
     return {
-      assign: ({ fleet, pickups, vehicles }) => {
-        const view: AssignView = {
-          pickups: pickups.map((p) => ({ id: p.id, waypoint: p.waypoint, waiting: p.waiting, unclaimed: p.unclaimed, oldestWait: p.next ? this.sim.time - p.next.createdAt : 0 })),
-          vehicles: vehicles.map((v) => ({
-            index: v.index,
-            state: v.state,
-            at: fleet.waypointIds[v.node]!,
-            distance: Object.fromEntries(pickups.map((p) => [p.id, fleet.distanceTo(v.index, p.waypoint)])),
-          })),
-        };
+      assign: (obs) => {
+        const { fleet, pickups, vehicles } = obs;
+        const view = assignView(obs, this.sim.time);
         const a = this.ask(`${fleet.id}:assign`, 'assign', fleet.id, view, [], (ans) => {
           const x = ans as { pickup: string; vehicle: number };
           return pickups.some((p) => p.id === x.pickup) && vehicles.some((v) => v.index === x.vehicle);
@@ -133,11 +113,9 @@ export class DecisionDriver {
   crew(): CrewPolicy {
     return {
       choosePerson: () => null,
-      chooseTask: ({ crew, person, waiting }) => {
-        const view: ChooseTaskView = {
-          person: { index: person.index, at: [person.pos.x, person.pos.y, person.pos.z] },
-          waiting: waiting.map((w, i) => ({ index: i, priority: w.task.priority ?? 0, waited: this.sim.time - w.since, from: w.task.from ?? null, distance: crew.distance(person.pos, w.task.at) })),
-        };
+      chooseTask: (obs) => {
+        const { crew, person, waiting } = obs;
+        const view = chooseTaskView(obs, this.sim.time);
         const a = this.ask(`${crew.id}:chooseTask:${person.index}`, 'chooseTask', crew.id, view, [...waiting], (ans, refs) => waiting.includes(refs[ans as number] as WaitingTask));
         if (a === 'wait') return null;
         // The answer named a task as it was listed when asked; find where it is now.
@@ -150,8 +128,9 @@ export class DecisionDriver {
   /** An order-release policy whose `station` decisions are made outside. */
   release(): ReleasePolicy {
     return {
-      station: ({ release, line, stations }) => {
-        const view: StationView = { line: { sku: line.sku, order: line.order.id, waited: this.sim.time - line.order.createdAt }, stations: stations.map((s) => ({ id: s.station.id, assigned: s.assigned })) };
+      station: (obs) => {
+        const { release, line, stations } = obs;
+        const view = stationView(obs, this.sim.time);
         const a = this.ask(`${release.id}:station`, 'station', release.id, view, [line], (ans, refs) => refs[0] === line && stations.some((s) => s.station.id === ans));
         return a === 'wait' ? null : (a.answer as string | null | undefined);
       },
