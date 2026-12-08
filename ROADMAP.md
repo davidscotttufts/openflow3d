@@ -203,10 +203,11 @@ Every item here is opt-in and additive: new entry points (`openflow3d/ai`, `open
 - [x] `Agent` layer: id, kind, seeded attributes and an own policy per person or vehicle; proposals granted by a deterministic arbiter (default rules reproduce pool mode bit for bit)
 - [x] Decision driver: advance to the next decision, pending (asynchronous) answers, decision log, replay and divergence detection
 - [x] Language-model policy adapter: provider-agnostic, shared queries for similar agents, budget caps, recorded answers for exact replay
-- [ ] Human factors: shifts, breaks, fatigue and learning curves, skills; a walking graph for people
-- [ ] Near-miss and lane-crossing metrics between people and vehicles
-- [ ] Faster route search and an optional multi-agent traffic planner
-- [ ] Agent labels and decision overlays in the 3D view
+- [x] Human factors: shifts, breaks, fatigue and learning curves, skills; a walking graph for people
+- [x] Near-miss and lane-crossing metrics between people and vehicles
+- [x] Faster route search (heap Dijkstra, identical routes)
+- [ ] Optional multi-agent traffic planner (PIBT class), compared with the reservation rules over 20 seeds
+- [x] Agent labels and decision overlays in the 3D view
 
 ### Phase 3: training and optimisation bridges
 - [ ] `openflow3d-env`: a JSON-over-stdio environment server, many instances per process

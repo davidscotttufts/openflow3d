@@ -45,6 +45,15 @@ import { type Theme, defaultTheme } from './theme.js';
 
 export type ViewMode = 'orbit' | 'plan' | 'ride';
 
+/** A text marker pinned to a point in the scene (`FlowView.setMarkers`). */
+export interface ViewMarker {
+  /** World position, metres. */
+  at: { x: number; y: number; z: number };
+  text: string;
+  /** Accent colour (0xRRGGBB). Default: the theme's highlight. */
+  color?: number;
+}
+
 export interface FlowViewOptions {
   /** Element the canvas is added to. It should have a size; the view follows it. */
   container: HTMLElement;
@@ -148,6 +157,8 @@ export class FlowView {
   private readonly labelEl: HTMLDivElement;
   private calloutOpts: { threshold: number; max: number } | null = null;
   private readonly callouts: { el: HTMLDivElement; at: Vector3 | null }[] = [];
+  private markerFn: ((sim: Simulation) => readonly ViewMarker[]) | null = null;
+  private readonly markerEls: { el: HTMLDivElement; at: Vector3 }[] = [];
   private readonly describe: (load: Load, sim: Simulation) => string;
   private readonly describeNode: (node: FlowNode, sim: Simulation) => string | null;
   private pointerMoved = false;
@@ -749,6 +760,7 @@ export class FlowView {
     old?.dispose();
     this.heatLayer.update(sim);
     this.updateCallouts();
+    this.updateMarkers();
     this.updateHover();
     this.updateSelection();
     this.emit('frame', this);
@@ -819,6 +831,58 @@ export class FlowView {
     else this.renderer.render(this.scene, this.camera);
     this.placeLabel();
     this.placeCallouts();
+    this.placeMarkers();
+  }
+
+  /**
+   * Text markers pinned to points in the scene, such as agent names or near
+   * misses: `fn` is called every frame and returns what to show. Pass null to
+   * remove them. Markers are visual only (hidden from screen readers).
+   */
+  setMarkers(fn: ((sim: Simulation) => readonly ViewMarker[]) | null): void {
+    this.markerFn = fn;
+    if (!fn) for (const m of this.markerEls) m.el.style.display = 'none';
+    else this.updateMarkers();
+  }
+
+  private updateMarkers(): void {
+    const fn = this.markerFn;
+    if (!fn) return;
+    const list = fn(this.sim);
+    while (this.markerEls.length < list.length) {
+      const el = overlay(this.container, 'of3d-marker', this.theme);
+      el.setAttribute('aria-hidden', 'true');
+      this.markerEls.push({ el, at: new Vector3() });
+    }
+    this.markerEls.forEach((m, i) => {
+      const k = list[i];
+      if (!k) {
+        m.el.style.display = 'none';
+        return;
+      }
+      if (m.el.textContent !== k.text) m.el.textContent = k.text;
+      const border = `3px solid #${(k.color ?? this.theme.highlight).toString(16).padStart(6, '0')}`;
+      if (m.el.style.borderLeft !== border) m.el.style.borderLeft = border;
+      m.el.style.display = 'block';
+      m.at.set(k.at.x, k.at.y, k.at.z);
+    });
+    this.placeMarkers();
+  }
+
+  private placeMarkers(): void {
+    if (!this.markerFn) return;
+    const w = this.container.clientWidth;
+    const h = this.container.clientHeight;
+    const v = new Vector3();
+    for (const m of this.markerEls) {
+      if (m.el.style.display === 'none') continue;
+      v.copy(m.at).project(this.camera);
+      const x = (v.x * 0.5 + 0.5) * w;
+      const y = (-v.y * 0.5 + 0.5) * h;
+      const off = v.z > 1 || x < 0 || y < 0 || x > w || y > h;
+      m.el.style.visibility = off ? 'hidden' : 'visible';
+      m.el.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px) translate(-50%, -100%)`;
+    }
   }
 
   /** Turn bottleneck callouts on (true or options) or off. */
@@ -1141,6 +1205,7 @@ export class FlowView {
     this.heatLayer.dispose();
     this.labelEl.remove();
     for (const c of this.callouts) c.el.remove();
+    for (const m of this.markerEls) m.el.remove();
     this.legendEl.remove();
     this.tooltipEl?.remove();
     this.liveEl.remove();

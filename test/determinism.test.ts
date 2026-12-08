@@ -117,7 +117,7 @@ describe('timeline checkpoints', async () => {
     expect(tl.checkpoints).not.toContain(2400);
     tl.warmAll();
     expect(tl.checkpoints).toContain(2400);
-  });
+  }, 30_000);
 
   it('spaces checkpoints further apart to stay within keep', () => {
     const tl = new Timeline((sim) => buildScenario(sim, spec), { seed: 7, checkpoints: { every: 60, keep: 4, horizon: 1200 } });

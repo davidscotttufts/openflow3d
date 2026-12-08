@@ -37,6 +37,8 @@ export interface StationOptions {
   crew?: Crew;
   /** Crew task priority for this station (higher first). Default 0. */
   crewPriority?: number;
+  /** A skill the crew member must have to work here (`CrewOptions.skills`). */
+  crewSkill?: string;
 }
 
 /**
@@ -120,6 +122,7 @@ export class Station implements FlowNode {
         at: { x: at.x, y: 0, z: at.z },
         from: this.id,
         priority: this.opts.crewPriority,
+        needs: this.opts.crewSkill,
         work: (s) => (typeof pt === 'number' ? pt : pt(load, s)),
         onArrive: (s) => s.metrics.stat(`${this.id}.operatorWait`).add(s.time - asked),
         onDone: () => this.finish(load),
