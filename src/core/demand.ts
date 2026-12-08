@@ -5,6 +5,7 @@ import type { StorageAisle } from './equipment/storage.js';
 import type { Load } from './load.js';
 import type { Rng } from './rng.js';
 import type { Simulation } from './simulation.js';
+import { assertInteger, assertOneOf, assertPositive, warnUnknownKeys } from './equipment/check.js';
 
 // ---------------------------------------------------------------- rate profile
 
@@ -157,10 +158,11 @@ export class OrderStream {
     private readonly opts: OrderStreamOptions,
   ) {
     this.id = opts.id ?? 'orders';
+    warnUnknownKeys((m) => sim.warn(m), `OrderStream "${this.id}"`, opts, ['id', 'rate', 'lines', 'skus', 'skuName', 'onOrder', 'limit']);
     if (!opts.skus) throw new Error(`OrderStream "${this.id}": skus is required ({ count, zipf? })`);
     if (typeof opts.onOrder !== 'function') throw new TypeError(`OrderStream "${this.id}": onOrder must be a function (called with each new order)`);
     if (opts.lines !== undefined) {
-      const err = checkDist(opts.lines);
+      const err = checkDist(opts.lines, { nonNegative: true });
       if (err) throw new RangeError(`OrderStream "${this.id}": lines ${err}`);
     }
     if (opts.limit !== undefined && !(Number.isInteger(opts.limit) && opts.limit >= 1)) throw new RangeError(`OrderStream "${this.id}": limit must be a whole number, 1 or more, got ${opts.limit}`);
@@ -205,7 +207,7 @@ export interface PickReleaseOptions {
   storage: StorageAisle[];
   /** Pick stations to send totes to. */
   stations: Station[];
-  /** Totes sent to a station and not yet picked (on the way or there), at most. Default 3. */
+  /** Totes sent to a station and not yet picked (on the way or there), at most: a whole number, 1 or more. Default 3. */
   wip?: number;
   /**
    * Where a picked tote goes: `'any'` (default) clears its destination, so it takes the
@@ -215,9 +217,9 @@ export interface PickReleaseOptions {
   returnTo?: 'any' | 'origin';
   /** SKU of a tote. Default `load.data.sku`. */
   skuOf?: (load: Load) => string | undefined;
-  /** How many lines from the front of the backlog to consider each time (avoids head-of-line blocking). Default 20. */
+  /** How many lines from the front of the backlog to consider each time (avoids head-of-line blocking): a whole number, 1 or more. Default 20. */
   lookahead?: number;
-  /** Seconds between release passes. Default 1. */
+  /** Seconds between release passes: a finite number above 0. Default 1. */
   every?: number;
   /** Decisions to replace (docs/policies.md). */
   policy?: ReleasePolicy;
@@ -263,7 +265,29 @@ export class PickRelease {
     readonly sim: Simulation,
     private readonly opts: PickReleaseOptions,
   ) {
+    if (!opts || typeof opts !== 'object') throw new TypeError(`PickRelease: options are required ({ storage, stations, ... })`);
+    if (opts.id !== undefined && !(typeof opts.id === 'string' && opts.id)) throw new TypeError(`PickRelease: id must be a non-empty string, got ${JSON.stringify(opts.id)}`);
     this.id = opts.id ?? 'release';
+    const id = this.id;
+    warnUnknownKeys((m) => sim.warn(m), `PickRelease "${id}"`, opts, ['id', 'storage', 'stations', 'wip', 'returnTo', 'skuOf', 'lookahead', 'every', 'policy']);
+    if (!Array.isArray(opts.stations) || !opts.stations.length) throw new TypeError(`PickRelease "${id}": stations must be a non-empty list of stations, got ${opts.stations === undefined ? 'nothing' : JSON.stringify(opts.stations)}`);
+    opts.stations.forEach((st, i) => {
+      if (!st || typeof st.id !== 'string' || typeof st.canAccept !== 'function') throw new TypeError(`PickRelease "${id}": stations[${i}] is not a station`);
+    });
+    if (!Array.isArray(opts.storage)) throw new TypeError(`PickRelease "${id}": storage must be a list of storage aisles, got ${opts.storage === undefined ? 'nothing' : typeof opts.storage}`);
+    opts.storage.forEach((a, i) => {
+      if (!a || typeof (a as Partial<StorageAisle>).retrieveWhere !== 'function') throw new TypeError(`PickRelease "${id}": storage[${i}] is not a storage aisle`);
+    });
+    assertInteger(id, 'wip', opts.wip);
+    assertInteger(id, 'lookahead', opts.lookahead);
+    assertPositive(id, 'every', opts.every);
+    assertOneOf(id, 'returnTo', opts.returnTo, ['any', 'origin'] as const);
+    if (opts.skuOf !== undefined && typeof opts.skuOf !== 'function') throw new TypeError(`PickRelease "${id}": skuOf must be a function (load) => SKU`);
+    if (opts.policy !== undefined) {
+      const pol = opts.policy as unknown;
+      if (!pol || typeof pol !== 'object') throw new TypeError(`PickRelease "${id}": policy must be an object with station() and/or aisles()`);
+      for (const k of ['station', 'aisles'] as const) if ((pol as ReleasePolicy)[k] !== undefined && typeof (pol as ReleasePolicy)[k] !== 'function') throw new TypeError(`PickRelease "${id}": policy.${k} must be a function`);
+    }
     this.cap = opts.wip ?? 3;
     this.policy = opts.policy ?? null;
     this.skuOf = opts.skuOf ?? ((l) => l.data.sku as string | undefined);

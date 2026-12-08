@@ -44,7 +44,7 @@ The same `t` gives the same pixels, wherever `render(t)` is called from:
 const timeline = new Timeline(build, { checkpoints: { every: 600, keep: 8 } });
 ```
 
-A simulation can't be copied, because its pending work holds closures. Instead, the timeline keeps spare runs parked at checkpoint times. `FlowView` prepares them while the browser is idle, using `timeline.warm(ms)`. A backward seek continues from the nearest parked run at or before the target, so it doesn't replay from zero. After 8 checkpoints the spacing doubles. Pages made by `build` use checkpoints every 1/8 of the run.
+A simulation can't be copied, because its pending work holds closures. Instead, the timeline keeps spare runs parked at checkpoint times. `FlowView` prepares them while the browser is idle, using `timeline.warm(ms)`. A backward seek continues from the nearest parked run at or before the target, so it doesn't replay from zero. After 8 checkpoints (`keep`, at most 1000: each one is a whole simulation in memory) the spacing doubles. `warm(ms)` builds spare runs one at a time and advances them 250 steps at a time, so a call overruns its budget by at most one scenario build or 250 steps. Pages made by `build` use checkpoints every 1/8 of the run.
 
 `timeline.onBuild(fn)` runs `fn` on every simulation the timeline creates, including the spare runs. Use it for observers that must start at time 0.
 

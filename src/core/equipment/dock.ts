@@ -118,7 +118,7 @@ export class TruckDock implements FlowNode, BusySource {
     assertPoint(id, 'position', opts.position, true);
     if (typeof opts.interval === 'number') assertPositive(id, 'interval', opts.interval);
     else {
-      const err = checkDist(opts.interval);
+      const err = checkDist(opts.interval, { nonNegative: true });
       if (err) throw new Error(`"${id}": interval ${err} (got ${JSON.stringify(opts.interval)})`);
     }
     assertFinite(id, 'yaw', opts.yaw);

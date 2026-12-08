@@ -3,6 +3,7 @@ import { Station } from './equipment/station.js';
 import { StorageAisle } from './equipment/storage.js';
 import type { Simulation, Stepper } from './simulation.js';
 import { Track } from './track.js';
+import { warnUnknownKeys } from './equipment/check.js';
 
 export type HeatKind = 'congestion' | 'utilisation';
 
@@ -39,6 +40,7 @@ export class Monitor implements Stepper {
     readonly sim: Simulation,
     opts: MonitorOptions = {},
   ) {
+    warnUnknownKeys((m) => sim.warn(m), 'Monitor', opts, ['every', 'window']);
     this.every = opts.every ?? 5;
     this.window = opts.window ?? 300;
     if (!(Number.isFinite(this.every) && this.every > 0)) throw new RangeError(`Monitor: every must be a positive number of seconds, got ${opts.every}`);

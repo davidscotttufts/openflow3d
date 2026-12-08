@@ -531,7 +531,6 @@ describe('buffer', () => {
     const st = new Station(sim, { id: 'st', position: O, processTime: 10, output: new Sink(sim, { id: 'k' }) });
     const b = new Buffer(sim, { id: 'b', output: st, capacity: 3 });
     const order: number[] = [];
-    sim.on('consumed' as never, () => {});
     new Source(sim, { id: 's', output: b, interval: 1, limit: 10 });
     sim.add({ step: () => void (b.length > 3 && order.push(b.length)) });
     sim.run(20);

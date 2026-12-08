@@ -47,13 +47,33 @@ export class Failures {
   readonly log: FailureEvent[] = [];
   private readonly downSince = new Map<FailureTarget, number>();
   private readonly downTotal = new Map<FailureTarget, number>();
-  /** Scheduled failure windows open right now, per target. */
-  private readonly windows = new Map<FailureTarget, number>();
+  /**
+   * Why each target is down: by hand, scheduled windows open now, random
+   * failures under way. It is down while any cause is active.
+   */
+  private readonly causes = new Map<FailureTarget, { manual: boolean; windows: Set<number>; random: Set<number> }>();
+  private nextCause = 1;
+
+  private causesOf(target: FailureTarget) {
+    let c = this.causes.get(target);
+    if (!c) {
+      c = { manual: false, windows: new Set(), random: new Set() };
+      this.causes.set(target, c);
+    }
+    return c;
+  }
+
+  /** Bring the target's state in line with its causes. */
+  private apply(target: FailureTarget): void {
+    const c = this.causesOf(target);
+    this.change(target, c.manual || c.windows.size > 0 || c.random.size > 0);
+  }
 
   constructor(readonly sim: Simulation) {}
 
   /** Check a target names something in the simulation; returns an error message or null. */
   check(target: FailureTarget): string | null {
+    if (typeof target !== 'string') return `a target must be a string such as "belt-3" or "aisle-1/lift/0", got ${target === null ? 'null' : typeof target}`;
     const [id, part, idx] = target.split('/');
     let node;
     try {
@@ -101,11 +121,30 @@ export class Failures {
     this.log.push({ t, target, down });
   }
 
-  /** Fail (`down = true`) or repair (`false`) a target now. `down` must be a boolean (the string "false" would fail it). */
+  /**
+   * Fail (`down = true`) or repair (`false`) a target by hand, now. A target
+   * failed by hand stays down until repaired by hand, whatever random
+   * repairs or scheduled windows do meanwhile. A repair by hand ends every
+   * cause: open scheduled windows and a random failure under way too (random
+   * failures then carry on with their next draw). `down` must be a boolean
+   * (the string "false" would fail it).
+   */
   set(target: FailureTarget, down: boolean): void {
-    if (typeof down !== 'boolean') throw new TypeError(`Failures.set("${target}"): down must be true or false, got ${JSON.stringify(down)}`);
+    if (typeof down !== 'boolean') throw new TypeError(`Failures.set("${String(target)}"): down must be true or false, got ${JSON.stringify(down)}`);
     const err = this.check(target);
     if (err) throw new Error(`Failures: ${err}`);
+    const c = this.causesOf(target);
+    if (down) c.manual = true;
+    else {
+      c.manual = false;
+      c.windows.clear();
+      c.random.clear();
+    }
+    this.apply(target);
+  }
+
+  /** Make the target's actual state `down` (no checks; causes are kept by the callers). */
+  private change(target: FailureTarget, down: boolean): void {
     if (down === this.isDown(target)) return;
     const sim = this.sim;
     const [id, part, idx] = target.split('/') as [string, string | undefined, string | undefined];
@@ -142,7 +181,8 @@ export class Failures {
   /**
    * Fail a target at time `at` for `duration` seconds (or until repaired by
    * hand if omitted). Overlapping windows on one target add up: it comes back
-   * only when the last one ends. An `at` already past starts the failure now
+   * only when the last one ends, and not while it is failed by hand or by a
+   * random failure under way. An `at` already past starts the failure now
    * (and raises a `sim.warn`ing); the window still ends at `at + duration`.
    */
   schedule(target: FailureTarget, at: number, duration?: number): void {
@@ -155,23 +195,22 @@ export class Failures {
       this.sim.at(at, () => this.set(target, true));
       return;
     }
+    const w = this.nextCause++;
     this.sim.at(at, () => {
-      this.windows.set(target, (this.windows.get(target) ?? 0) + 1);
-      this.set(target, true);
+      this.causesOf(target).windows.add(w);
+      this.apply(target);
     });
     this.sim.at(at + duration, () => {
-      const open = (this.windows.get(target) ?? 1) - 1;
-      if (open > 0) this.windows.set(target, open);
-      else {
-        this.windows.delete(target);
-        this.set(target, false);
-      }
+      this.causesOf(target).windows.delete(w);
+      this.apply(target);
     });
   }
 
   /**
    * Fail and repair a target at random until stopped: up for a draw of `mtbf`,
-   * then down for a draw of `mttr`, and so on (each draw at least 1 s). Draws
+   * then down for a draw of `mttr`, and so on (each draw at least 1 s). A
+   * random repair ends only this random failure: a target also failed by
+   * hand or in a scheduled window stays down. Draws
    * come from `sim.rng`, or from the stream `failures:<target>` when the
    * simulation uses `streams: 'separate'`.
    */
@@ -179,7 +218,7 @@ export class Failures {
     const err = this.check(target);
     if (err) throw new Error(`Failures: ${err}`);
     for (const k of ['mtbf', 'mttr'] as const) {
-      const e = checkDist(opts[k]);
+      const e = checkDist(opts[k], { nonNegative: true });
       if (e) throw new Error(`Failures.random("${target}"): ${k} ${e}`);
     }
     const startAfter = opts.startAfter ?? 0;
@@ -188,12 +227,15 @@ export class Failures {
     const rng = sim.rngFor(`failures:${target}`);
     let stopped = false;
     let pending: ScheduledEvent | null = null;
+    const cause = this.nextCause++;
     const fail = () => {
       pending = null;
       if (stopped) return;
-      this.set(target, true);
+      this.causesOf(target).random.add(cause);
+      this.apply(target);
       sim.schedule(Math.max(1, sample(opts.mttr, rng)), () => {
-        this.set(target, false);
+        this.causesOf(target).random.delete(cause);
+        this.apply(target);
         if (!stopped) pending = sim.schedule(Math.max(1, sample(opts.mtbf, rng)), fail);
       });
     };

@@ -1,4 +1,8 @@
-import { Simulation, type SimulationOptions } from './simulation.js';
+import { SIM_OPTIONS, Simulation, type SimulationOptions } from './simulation.js';
+import { warnUnknownKeys } from './equipment/check.js';
+
+/** Most checkpoints a timeline keeps: each one is a whole parked simulation in memory. */
+const MAX_KEEP = 1000;
 
 /** Builds a scenario into a fresh simulation. Must be deterministic: no Math.random, no wall-clock time. */
 export type ScenarioBuilder<T = void> = (sim: Simulation) => T;
@@ -6,7 +10,7 @@ export type ScenarioBuilder<T = void> = (sim: Simulation) => T;
 export interface CheckpointOptions {
   /** Seconds between checkpoints. */
   every: number;
-  /** Checkpoints kept at most; beyond this they are spaced further apart. Default 8. */
+  /** Checkpoints kept at most (1 to 1000: each is a whole simulation in memory); beyond this they are spaced further apart. Default 8. */
   keep?: number;
   /** Prepare checkpoints up to this time even before playback gets there. Default: the furthest time seen. */
   horizon?: number;
@@ -57,11 +61,14 @@ export class Timeline<T = void> {
     const cp = opts.checkpoints;
     if (cp) {
       if (!(Number.isFinite(cp.every) && cp.every > 0)) throw new RangeError(`Timeline: checkpoints.every must be a positive number of seconds, got ${cp.every}`);
-      if (cp.keep !== undefined && !(Number.isInteger(cp.keep) && cp.keep >= 1)) throw new RangeError(`Timeline: checkpoints.keep must be a whole number, 1 or more, got ${cp.keep}`);
+      if (cp.keep !== undefined && !(Number.isInteger(cp.keep) && cp.keep >= 1 && cp.keep <= MAX_KEEP)) throw new RangeError(`Timeline: checkpoints.keep must be a whole number from 1 to ${MAX_KEEP} (each checkpoint is a whole simulation kept in memory), got ${cp.keep}`);
       if (cp.horizon !== undefined && !(Number.isFinite(cp.horizon) && cp.horizon >= 0)) throw new RangeError(`Timeline: checkpoints.horizon must be a finite number of seconds, 0 or more, got ${cp.horizon}`);
     }
     this.reset();
     this.rebuilds = 1;
+    const warn = (m: string) => this.current.warn(m);
+    warnUnknownKeys(warn, 'Timeline', opts, [...SIM_OPTIONS, 'checkpoints']);
+    if (cp) warnUnknownKeys(warn, 'Timeline checkpoints', cp, ['every', 'keep', 'horizon']);
   }
 
   /** The live simulation. Replaced on a backward seek, so don't hold on to it. */
@@ -84,8 +91,10 @@ export class Timeline<T = void> {
   }
 
   private fresh(): { sim: Simulation; ctx: T } {
-    const { checkpoints: _c, ...simOpts } = this.opts;
-    const sim = new Simulation(simOpts);
+    // Only the simulation's own options (a misspelt key is warned about once, by the constructor, not on every rebuild).
+    const simOpts: Record<string, unknown> = {};
+    for (const k of SIM_OPTIONS) if (k in this.opts) simOpts[k] = (this.opts as Record<string, unknown>)[k];
+    const sim = new Simulation(simOpts as SimulationOptions);
     const ctx = this.build(sim);
     for (const f of this.setups) f(sim);
     return { sim, ctx };
@@ -151,24 +160,34 @@ export class Timeline<T = void> {
   /**
    * Prepare checkpoints for a while: advances spare runs toward the wanted
    * checkpoint times, for at most `budgetMs` milliseconds. Returns true when
-   * every wanted checkpoint is ready. Cheap to call often.
+   * every wanted checkpoint is ready. Cheap to call often. Spare runs are
+   * built one at a time inside the budget, so a call overruns it by at most
+   * one scenario build or 250 simulation steps.
    */
   warm(budgetMs = 8): boolean {
+    if (!(typeof budgetMs === 'number' && budgetMs >= 0)) throw new RangeError(`Timeline.warm: budgetMs must be a number of milliseconds, 0 or more, got ${budgetMs}`);
     const wanted = this.wanted();
     if (!wanted.length) return true;
     const want = new Set(wanted);
     // Drop parked runs no longer wanted (spacing changed).
     for (let i = this.parked.length - 1; i >= 0; i--) if (!want.has(this.parked[i]!.at)) this.parked.splice(i, 1);
-    const have = new Set([...this.parked, ...this.warming].map((p) => p.at));
-    for (const at of wanted) {
-      if (!have.has(at)) {
-        const f = this.fresh();
-        this.warming.push({ at, sim: f.sim, ctx: f.ctx });
-      }
-    }
+    for (let i = this.warming.length - 1; i >= 0; i--) if (!want.has(this.warming[i]!.at)) this.warming.splice(i, 1);
     const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
     const end = now() + budgetMs;
-    while (this.warming.length && now() < end) {
+    let missing: number[] | null = null;
+    while (now() < end) {
+      if (!this.warming.some((w) => want.has(w.at))) {
+        // Start the nearest checkpoint not parked or under way.
+        if (!missing) {
+          const have = new Set([...this.parked, ...this.warming].map((p) => p.at));
+          missing = wanted.filter((at) => !have.has(at));
+        }
+        const at = missing.shift();
+        if (at === undefined) break;
+        const f = this.fresh();
+        this.warming.push({ at, sim: f.sim, ctx: f.ctx });
+        continue;
+      }
       // Nearest checkpoint first: short backward seeks are the common case.
       this.warming.sort((a, b) => a.at - b.at);
       const w = this.warming[0]!;
@@ -176,15 +195,15 @@ export class Timeline<T = void> {
         this.warming.shift();
         continue;
       }
-      // Run in slices so the budget is respected.
-      const slice = Math.min(w.at, w.sim.time + Math.max(w.sim.dt, 30));
-      w.sim.advanceTo(slice);
+      // Run in slices of at most 250 steps so the budget is respected.
+      w.sim.advanceTo(w.at, 250);
       if (w.sim.time >= w.at - w.sim.dt / 2) {
         this.warming.shift();
         this.parked.push(w);
       }
     }
-    return this.warming.length === 0;
+    const parked = new Set(this.parked.map((p) => p.at));
+    return wanted.every((at) => parked.has(at));
   }
 
   /** Prepare every wanted checkpoint now (blocking). */

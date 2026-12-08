@@ -45,7 +45,7 @@ export { VerticalLift, LiftInlet, type VerticalLiftOptions } from './equipment/l
 export { Crew, type CrewOptions, type CrewTask, type CrewMember, type CrewPolicy, type WaitingTask } from './equipment/crew.js';
 export { Buffer, type BufferOptions } from './equipment/buffer.js';
 
-export { type Dist, sample, mean as distMean, checkDist } from './dist.js';
+export { type Dist, type CheckDistOptions, sample, mean as distMean, checkDist } from './dist.js';
 export {
   RateProfile,
   SkuSampler,
