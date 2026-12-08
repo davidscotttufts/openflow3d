@@ -164,7 +164,8 @@ Status: v0.9.0. Measured on an Apple-silicon laptop in Chrome, the stress page (
 - [x] Headless runs in Web Workers: `ScenarioPool` (`openflow3d/worker`) runs scenarios, sweeps and seed replications in parallel without blocking the page; `worker.js` bundle (24 KiB gzipped)
 - [x] Fleet traffic: standoffs resolve by stepping into a refuge, and loads are served oldest first
 - [ ] Live view with the simulation in a worker: not needed at measured costs (the simulation is under 1% of the frame); revisit if a model's step cost grows
-- [ ] WebGPU renderer path: deferred. WebGL2 has the headroom measured above, and three.js's WebGPU build would roughly double the bundle
+- [x] WebGPU renderer path: opt-in `createFlowView({ backend })`, loaded on demand so the WebGL bundle is unchanged (three.js's WebGPU build is about 1.9 MB unminified)
+- [x] OpenUSD (USDZ) export of the scene: `exportUSDZ`
 
 ## v1.0: Stable release
 

@@ -37,3 +37,5 @@ export { applyLighting, PBR, type LightingPreset, type Lighting } from './lighti
 export { installRenderHook, type RenderHookOptions } from './render-hook.js';
 export { sorterRenderer, workstationRenderer, fleetRenderer, palletizerRenderer, dockRenderer, crewRenderer, liveFleetRenderer, handlingRenderers, orientedBox } from './handling.js';
 export { type Strings, defaultStrings, clock } from './strings.js';
+export { exportUSDZ, flattenForExport, type UsdzOptions } from './usd.js';
+export { createFlowView, hasWebGPU, type CreateViewOptions } from './webgpu.js';

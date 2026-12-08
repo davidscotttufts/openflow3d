@@ -24,6 +24,7 @@ const pages = [
   ['docs/embedding.md', 'embedding.html', 'Embedding and video'],
   ['docs/import.md', 'import.html', 'Importing a layout'],
   ['docs/live.md', 'live.html', 'Live data (VDA 5050, MQTT)'],
+  ['docs/usd-webgpu.md', 'usd-webgpu.html', 'OpenUSD and WebGPU'],
   ['docs/validation.md', 'validation.html', 'Validation'],
   ['docs/performance.md', 'performance.html', 'Performance'],
   ['docs/accessibility.md', 'accessibility.html', 'Accessibility and translation'],

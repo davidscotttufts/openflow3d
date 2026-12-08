@@ -1,0 +1,39 @@
+# OpenUSD export and WebGPU
+
+## Export to OpenUSD (USDZ)
+
+```ts
+import { exportUSDZ } from 'openflow3d/three';
+
+const bytes = await exportUSDZ(view.scene, { exclude: /^heat/ });
+const url = URL.createObjectURL(new Blob([bytes], { type: 'model/vnd.usdz+zip' }));
+```
+
+The scene as it is at that moment (layout, equipment, loads in place) as a USDZ
+file for NVIDIA Omniverse, Apple Quick Look and Reality Composer, Blender,
+Houdini and other OpenUSD tools. It's a snapshot; motion isn't exported.
+
+- Instanced meshes (loads, rollers, rack uprights) are written as one placed copy
+  per instance, sharing geometry, so files stay small: the 5-station
+  goods-to-person example is about 3.4 MB.
+- Per-instance colours become materials; basic materials become PBR.
+- Hidden objects are left out; `exclude` drops more by name, and
+  `maxInstances` caps very large instanced meshes.
+- Output passes Apple's `usdchecker`.
+
+`flattenForExport(scene)` gives the same flattened scene as plain three.js
+meshes, for any other exporter (GLTFExporter, for example).
+
+## WebGPU
+
+```ts
+import { createFlowView } from 'openflow3d/three';
+
+const view = await createFlowView({ source: sim, container, backend: 'auto' });
+console.log(view.backend); // 'webgpu' or 'webgl'
+```
+
+`createFlowView` uses three's WebGPURenderer (loaded on demand from
+`three/webgpu`) where the browser has WebGPU, otherwise WebGL. The view works
+the same way on both; scenes with many draw calls gain the most. `new FlowView`
+stays on WebGL, and video capture (`window.render(t)`) uses WebGL.
