@@ -568,10 +568,42 @@ export class FlowView {
       this.fitPlan(centre);
       return;
     }
-    const dist = radius / Math.tan((this.perspective.fov * Math.PI) / 360);
-    this.perspective.position.set(centre.x + dist * 0.55, centre.y + dist * 0.6, centre.z + dist * 0.6);
+    // Start from the bounding sphere, then tighten until the layout's corners fill
+    // about 90% of the view in its tighter direction (the sphere alone leaves long,
+    // flat layouts small in a wide view).
+    const cam = this.perspective;
+    cam.aspect = this.aspect();
+    cam.updateProjectionMatrix();
+    const dir = new Vector3(0.55, 0.6, 0.6).normalize();
+    let dist = radius / Math.tan((cam.fov * Math.PI) / 360);
+    const b = this.bounds;
+    const corners = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => new Vector3(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z));
+    const p = new Vector3();
+    for (let k = 0; k < 6; k++) {
+      cam.position.copy(centre).addScaledVector(dir, dist);
+      cam.lookAt(centre);
+      cam.updateMatrixWorld();
+      let reach = 0;
+      for (const c of corners) {
+        p.copy(c).project(cam);
+        if (p.z > 1) { reach = 2; break; } // behind the camera: back off
+        reach = Math.max(reach, Math.abs(p.x), Math.abs(p.y));
+      }
+      if (reach <= 0) break;
+      dist = Math.max(dist * (0.35 + 0.65 * (reach / 0.9)), radius * 0.6);
+    }
+    cam.position.copy(centre).addScaledVector(dir, dist);
     this.controls.target.copy(centre);
     this.controls.update();
+  }
+
+  /** Put the 3D camera at `position`, looking at `target` (world metres), and switch to the 3D view. */
+  setCamera(position: { x: number; y: number; z: number }, target: { x: number; y: number; z: number }): void {
+    if (this.mode !== 'orbit') this.setView('orbit');
+    this.perspective.position.set(position.x, position.y, position.z);
+    this.controls.target.set(target.x, target.y, target.z);
+    this.controls.update();
+    if (!this.running) this.render();
   }
 
   private fitPlan(centre: Vector3): void {

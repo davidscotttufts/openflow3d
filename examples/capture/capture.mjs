@@ -19,7 +19,7 @@ const opt = (k, d) => {
   return i >= 0 ? Number(args[i + 1]) : d;
 };
 if (!page) {
-  console.error('usage: node capture.mjs <scene.html> [out.mp4] [--from s] [--to s] [--fps n] [--speed n] [--width px] [--height px] [--channel chrome] [--gpu]');
+  console.error('usage: node capture.mjs <scene.html> [out.mp4] [--from s] [--to s] [--fps n] [--speed n] [--width px] [--height px] [--cam x,y,z,tx,ty,tz] [--channel chrome] [--gpu]');
   process.exit(1);
 }
 const fps = opt('fps', 30);
@@ -55,6 +55,12 @@ tab.on('pageerror', (e) => console.error('page error:', e.message));
 await tab.goto(url);
 await tab.waitForFunction(() => typeof window.render === 'function');
 await tab.evaluate(() => window.renderReady);
+// --cam x,y,z,tx,ty,tz: camera position and the point it looks at (metres).
+const camArg = args[args.indexOf('--cam') + 1];
+if (args.includes('--cam')) {
+  const [x, y, z, tx, ty, tz] = camArg.split(',').map(Number);
+  await tab.evaluate(([x, y, z, tx, ty, tz]) => window.view.setCamera({ x, y, z }, { x: tx, y: ty, z: tz }), [x, y, z, tx, ty, tz]);
+}
 const to = opt('to', await tab.evaluate(() => window.duration ?? 60));
 const frames = Math.max(1, Math.round(((to - from) / speed) * fps));
 

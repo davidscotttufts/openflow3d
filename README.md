@@ -2,6 +2,8 @@
 
 **Deterministic, interactive 3D material-flow simulation for the browser.**
 
+[![A goods-to-person system: totes leave the shuttle rack, ride the loop to five pick stations and go back](docs/media/hero.gif)](https://davidscotttufts.github.io/openflow3d/)
+
 openflow3d simulates conveyors, automated storage aisles, shuttles, lifts, workstations and the loads moving between them. It's built for digital twins, sales demos, training tools and sizing studies that run in a web page.
 
 > **Status: 1.0 release candidate.** The public API is frozen (see [API and versioning](docs/api.md)). Changes are listed in the [changelog](CHANGELOG.md), and later plans in the [roadmap](ROADMAP.md).
