@@ -35,6 +35,8 @@ openflow3d puts the model itself where people look: **the simulation runs in the
 - **AI-ready.** `openflow3d-mcp` lets Claude, Copilot and other assistants validate, run, compare and size scenarios ([AI assistants](docs/ai.md)).
 - **For everyone.** Keyboard control, screen-reader announcements, reduced motion, translatable text, and a lighter quality mode for phones.
 
+**How it compares:** commercial simulation suites, integrator tools and open-source engines, side by side, with sources: [Why openflow3d](docs/why-openflow3d.md).
+
 **Flow logic, not physics.** Loads follow conveyor paths and equipment rules the way real material-handling controls behave, which keeps runs fast and repeatable.
 
 ## Install
