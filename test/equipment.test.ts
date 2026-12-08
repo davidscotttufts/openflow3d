@@ -258,7 +258,7 @@ describe('fleet standoffs', () => {
       const { sim } = runScenario({ ...distributionCentreSpec(), seed }, { duration: 3 * 3600 });
       expect(sim.metrics.count('sorter.rejected'), `seed ${seed}`).toBe(0);
     }
-  });
+  }, 60_000); // four 3-hour runs: CI runners are slower than a laptop
 });
 
 describe('workstation failures, holding and rates', () => {
@@ -278,6 +278,8 @@ describe('workstation failures, holding and rates', () => {
   it('a workstation is a failure target: no picks while down, picking resumes on repair', () => {
     const { sim, ws, give } = station();
     const f = failures(sim);
+    const events: string[] = [];
+    sim.on('availability', ({ target, down }) => events.push(`${target}:${down ? 'down' : 'up'}`));
     give('order', { need: { a: 1, b: 1 } });
     give('source', { sku: 'a' }); // first pick starts now
     f.set('ws', true);
@@ -292,6 +294,8 @@ describe('workstation failures, holding and rates', () => {
     expect(sim.metrics.count('ws.picks')).toBe(2);
     expect(sim.metrics.count('ws.orders')).toBe(1);
     expect(f.downtime('ws')).toBeCloseTo(30, 0);
+    expect(events).toEqual(['ws:down', 'ws:up']); // hosts hear about it, to move work elsewhere
+    expect(sim.metrics.count('failures')).toBe(1);
     expect(f.check('ws/port/0')).toMatch(/no parts/);
   });
 

@@ -102,6 +102,8 @@ export class Failures {
       whole.setDown(down);
       this.record(target, down);
       sim.invalidateRoutes();
+      sim.metrics.inc(down ? 'failures' : 'repairs');
+      sim.emit('availability', { target, down });
       return;
     }
     const node = sim.node(id);
