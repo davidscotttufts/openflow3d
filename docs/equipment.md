@@ -28,7 +28,7 @@ They check the rest of their options the same way:
 - **Your functions' answers are checked.** A `processTime`, `pickTime`, crew `work` or source `interval` function that returns NaN or a negative number throws, naming the equipment and the load.
 - **Ids are unique.** Every node, source and piece of equipment in one simulation needs its own id; a second one throws `Duplicate node id`.
 
-Things that are probably mistakes but needn't stop a run raise a **warning** instead: `sim.warn(message)` keeps each distinct message once in `sim.warnings` and announces it to `sim.on('warning', ...)` listeners (or `console.warn` when there are none). Warnings so far: a load whose `dest` names no node, an inbound dock with no output, a failure scheduled in the past, and a fleet that locked up.
+Things that are probably mistakes but needn't stop a run raise a **warning** instead: `sim.warn(message)` keeps each distinct message once in `sim.warnings` and announces it to `sim.on('warning', ...)` listeners (or `console.warn` when there are none). Warnings so far: a load whose `dest` names no node, an inbound dock with no output, a failure scheduled in the past, a storage `fill` asking for more than fits, and a fleet that locked up.
 
 Some equipment exposes **sub-nodes** that conveyors lead into:
 - sorter inducts;
@@ -195,7 +195,7 @@ Utilisation is the share of carriers that are loaded.
 - **Storing:** infeed → lift → the level's in-rack buffer → shuttle → slot. **Retrieving** (`aisle.retrieve(load)` or `retrieveWhere`): slot → shuttle → out-buffer → lift → outfeed → `output`.
 - **Sizes:** `levels`, `bays` (per side), `depth` (1 or 2 loads per bay per side), `bayPitch`, `slotDepth`, `firstLevel`, `levelHeight`, `transferHeight`, `frontLength` (lift to first bay).
 - **Queues:** `bufferCapacity` in-rack buffer places per level and direction (default 2); `queueCapacity` infeed and outfeed places at the front (default 3).
-- **Initial stock:** `aisle.fill(count, make?)` stores `count` new loads in random free slots. More than there are free slots throws, rather than storing fewer.
+- **Initial stock:** `aisle.fill(count, make?)` stores `count` new loads in random free slots and returns them. `count` must be a whole number; asking for more than there are free slots fills them all and raises a warning.
 - **Double-deep:** a load goes to the deep position only past an empty front one. Retrieving a deep load first moves the front load to another slot on the level (`<id>.relocations`). If the level has no free slot to move it to, the deep load waits (counted once in `<id>.relocationBlocked`) and the shuttle serves other requests; it never passes through the front load.
 
 ### Multi-load lifts

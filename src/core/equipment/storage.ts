@@ -568,14 +568,15 @@ export class StorageAisle implements FlowNode {
 
   /**
    * Fill `count` random free slots with new loads (uses the simulation RNG).
-   * `count` must be a whole number from 0 to the number of free slots: more
-   * than fit throws rather than quietly storing fewer.
+   * `count` must be a whole number, 0 or more (anything else throws). Asking
+   * for more than there are free slots fills them all and raises a
+   * `sim.warn`ing; the returned list holds the loads actually stored.
    */
   fill(count: number, make: (i: number) => Parameters<Simulation['createLoad']>[0] = () => ({})): Load[] {
     const free: number[] = [];
     for (let i = 0; i < this.slots.length; i++) if (!this.slots[i] && !this.reserved[i]) free.push(i);
     if (!(Number.isInteger(count) && count >= 0)) throw new RangeError(`"${this.id}": fill count must be a whole number, 0 or more (got ${count})`);
-    if (count > free.length) throw new RangeError(`"${this.id}": fill(${count}) asks for more loads than the ${free.length} free slots (of ${this.slots.length})`);
+    if (count > free.length) this.sim.warn(`"${this.id}": fill(${count}) asks for more loads than the ${free.length} free slots (of ${this.slots.length}); it stores ${free.length}`);
     if (typeof make !== 'function') throw new TypeError(`"${this.id}": fill's make must be a function of the index`);
     const out: Load[] = [];
     for (let i = 0; i < count && free.length; i++) {

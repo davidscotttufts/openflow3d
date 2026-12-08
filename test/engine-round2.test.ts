@@ -428,13 +428,13 @@ describe('equipment inputs', () => {
     expect(() => ws.sourcePort.accept(sim.createLoad({ data: { sku: 'A' } }))).toThrow(/"w3": pickTime must be a finite number .*returned for source load 2, order load 1/);
   });
 
-  it('storage fill: a whole number up to the free slots', () => {
-    const sim = new Simulation();
+  it('storage fill: a whole number; more than fits warns', () => {
+    const sim = quiet();
     const a = new StorageAisle(sim, { id: 'a', position: O, levels: 3, bays: 5, output: new Sink(sim, { id: 'out' }) });
     expect(() => a.fill(-1)).toThrow(/"a": fill count must be a whole number/);
     expect(() => a.fill(2.5)).toThrow(/"a": fill count/);
-    expect(() => a.fill(1000)).toThrow(/"a": fill\(1000\) asks for more loads than the 30 free slots/);
-    expect(a.fill(30)).toHaveLength(30);
+    expect(a.fill(1000)).toHaveLength(30);
+    expect(sim.warnings).toEqual(['"a": fill(1000) asks for more loads than the 30 free slots (of 30); it stores 30']);
   });
 
   it('lift: levels required and distinct; carriage loads 1–3 whole; setOutput in range', () => {
