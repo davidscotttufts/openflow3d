@@ -11,7 +11,7 @@ import { createInterface } from 'node:readline';
 import { VERSION } from '../dist/core/index.js';
 import { buildMcpApp } from './build-scene.mjs';
 import { ToolPool } from './mcp-pool.mjs';
-import { TOOLS, handlers, scenarioHash } from './mcp-tools.mjs';
+import { TOOLS, checkArguments, handlers, scenarioHash } from './mcp-tools.mjs';
 
 // Stateless 2026-07-28 clients call server/discover and send the version with
 // each request; older clients use initialize. Both are answered.
@@ -142,6 +142,12 @@ async function onMessage(m) {
       const args = params.arguments ?? {};
       if (!isObject(args)) return error(id, -32602, 'Invalid params: arguments must be an object');
       if (clientExt[TASKS] && LONG.has(params.name)) {
+        // Bad arguments (over a per-call limit, say) are an error now, not a task that fails once a worker gets to it.
+        try {
+          checkArguments(params.name, args);
+        } catch (e) {
+          return reply(id, { content: [{ type: 'text', text: e instanceof Error ? e.message : String(e) }], isError: true });
+        }
         prune();
         const now = new Date().toISOString();
         const t = { taskId: randomUUID(), status: 'working', createdAt: now, lastUpdatedAt: now, ttlMs: TASK_TTL, job: null };

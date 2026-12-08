@@ -132,7 +132,7 @@ describe('MCP server', () => {
       expect(got.status).toBe('completed');
       expect(got.result.structuredContent.best.values.servers).toBe(4);
       // Cancel a long one.
-      const long = (await s.call('tools/call', { name: 'optimize', arguments: { scenario: queue, variables, duration: 500 * 3600, budget: 300 }, ...meta })).result;
+      const long = (await s.call('tools/call', { name: 'optimize', arguments: { scenario: queue, variables, duration: 160 * 3600, budget: 300 }, ...meta })).result;
       await s.call('tasks/cancel', { taskId: long.taskId, ...meta });
       expect((await s.call('tasks/get', { taskId: long.taskId, ...meta })).result.status).toBe('cancelled');
       expect((await s.call('tasks/get', { taskId: long.taskId })).error.code).toBe(-32021);

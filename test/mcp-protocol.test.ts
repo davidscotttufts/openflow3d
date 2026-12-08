@@ -190,12 +190,25 @@ describe('MCP server: tool arguments', () => {
 });
 
 describe('MCP server: tasks', () => {
+  it.skipIf(!built)('refuses bad arguments for a task at once, instead of a task that fails when a worker gets to it', async () => {
+    const s = server();
+    try {
+      const variables = [{ name: 'servers', path: 'nodes[id=servers].capacity', type: 'int', min: 1, max: 8 }];
+      const r = await s.tool('optimize', { scenario: queue, variables, duration: 500 * 3600, budget: 300 }, TASKS);
+      expect(r.taskId).toBeUndefined();
+      expect(r.isError).toBe(true);
+      expect(r.content[0].text).toMatch(/duration: 1800000 s is over this server's limit of 604800/);
+    } finally {
+      s.close();
+    }
+  }, 60_000);
+
   it.skipIf(!built)('answers cheap tools at once while every worker is busy', async () => {
     const s = server();
     try {
       const variables = [{ name: 'servers', path: 'nodes[id=servers].capacity', type: 'int', min: 1, max: 8 }];
       const long = [];
-      for (let i = 0; i < 6; i++) long.push((await s.tool('optimize', { scenario: queue, variables, duration: 500 * 3600, budget: 300, seed: i + 1 }, TASKS)).taskId);
+      for (let i = 0; i < 6; i++) long.push((await s.tool('optimize', { scenario: queue, variables, duration: 160 * 3600, budget: 300, seed: i + 1 }, TASKS)).taskId);
       const t0 = performance.now();
       const [v, p, d, sh, sc] = await Promise.all([
         s.tool('validate_scenario', { scenario: queue }, TASKS),
