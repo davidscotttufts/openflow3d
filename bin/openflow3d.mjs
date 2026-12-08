@@ -90,7 +90,7 @@ for (const k of Object.keys(flags)) {
   if (!BOOL.has(k) && flags[k] === undefined) fail(`--${k} needs a value`);
 }
 // Flags that must be > 0 (not just ≥ 0), and upper bounds.
-const POSITIVE = new Set(['duration', 'every', 'scale', 'budget', 'speed']);
+const POSITIVE = new Set(['duration', 'every', 'scale', 'budget', 'speed', 'simplify']);
 const MAX = { duration: SCENARIO_LIMITS.maxDuration, seed: SCENARIO_LIMITS.maxSeed, simplify: 1 };
 const num = (k) => {
   if (flags[k] === undefined) return undefined;
@@ -445,8 +445,16 @@ switch (cmd) {
           .join('\n')}`);
       }
     } else if (sub === 'optimize') {
-      if (files.length !== 2) fail(HELP);
+      if (files.length !== 2) fail(`assets optimize needs an input and an output file: openflow3d assets optimize <in.glb> <out.glb>${files.length ? `, got ${files.length} file${files.length === 1 ? '' : 's'}` : ''}`);
       const [input, output] = files;
+      // Check what we can before handing over to gltfpack, so its errors are the only ones left.
+      if (!existsSync(input)) fail(`${input}: no such file`);
+      if (!statSync(input).isFile()) fail(`${input}: not a file`);
+      if (!/\.(glb|gltf)$/i.test(input)) fail(`${input}: expected a .glb or .gltf model`);
+      if (!/\.(glb|gltf)$/i.test(output)) fail(`${output}: the output must end in .glb or .gltf (gltfpack picks the format from it)`);
+      if (resolve(input) === resolve(output) || (existsSync(output) && realpathSync(input) === realpathSync(output)))
+        fail(`${output}: the output is the input file; write to another file (gltfpack would overwrite the model it is reading)`);
+      if (!existsSync(dirname(resolve(output)))) fail(`${output}: the folder ${dirname(output)} does not exist`);
       // meshopt geometry compression (-cc), quantised attributes; optional simplify and KTX2 textures.
       const args = ['-i', input, '-o', output, '-cc'];
       if (flags.simplify !== undefined) args.push('-si', String(num('simplify')));
@@ -460,7 +468,11 @@ switch (cmd) {
         process.exit(1);
       }
       const r = spawnSync('gltfpack', args, { stdio: 'inherit' });
-      if (r.status !== 0) process.exit(r.status ?? 1);
+      if (r.status !== 0) {
+        console.error(`gltfpack failed${r.status === null ? ` (${r.signal ?? r.error?.message ?? 'no exit code'})` : ` with exit code ${r.status}`}; ${output} was not written`);
+        process.exit(r.status || 1);
+      }
+      if (!existsSync(output)) fail(`gltfpack reported success but did not write ${output}`);
       const a = statSync(input).size;
       const b = statSync(output).size;
       console.log(`${input} ${Math.round(a / 1024)} KB → ${output} ${Math.round(b / 1024)} KB (${Math.round((1 - b / a) * 100)}% smaller)`);
@@ -488,7 +500,10 @@ switch (cmd) {
         strict: !!flags.strict,
         title: flags.title,
         ...(flags.strings ? (() => {
-          const { lang, ...strings } = read(flags.strings);
+          // Anything but an object goes through as it is, for buildScenePage to report against this file.
+          const raw = read(flags.strings);
+          if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return { strings: raw, stringsFile: flags.strings };
+          const { lang, ...strings } = raw;
           return { lang, strings, stringsFile: flags.strings };
         })() : {}),
         view: {

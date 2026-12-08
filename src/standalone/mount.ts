@@ -7,7 +7,7 @@ import { installRenderHook } from '../three/render-hook.js';
 import { serveEmbed } from '../embed/scene-side.js';
 import { type ModelLibrary, type ModelSource, loadModels } from '../three/models.js';
 import { darkTheme } from '../three/theme.js';
-import { type Strings, clock, defaultStrings } from '../three/strings.js';
+import { type Strings, clock, defaultStrings, validLocale } from '../three/strings.js';
 import type { SceneData } from './scene-data.js';
 import type { KpiUnit } from '../core/export.js';
 
@@ -28,16 +28,17 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Record<string,
 }
 
 /**
- * A KPI value as text, by its `unit`. Percent only for KPIs marked 'percent';
- * values are never guessed to be percentages, so a rate of 0.5 per hour shows
- * as 0.5, not 50%.
+ * A KPI value as text, by its `unit`, with the number conventions of `locale`
+ * (a BCP 47 tag; default en-US). Percent only for KPIs marked 'percent'; values
+ * are never guessed to be percentages, so a rate of 0.5 per hour shows as 0.5,
+ * not 50%.
  */
-export function formatKpi(v: number, unit?: KpiUnit): string {
+export function formatKpi(v: number, unit?: KpiUnit, locale = 'en-US'): string {
   if (!Number.isFinite(v)) return '—';
-  if (unit === 'percent') return `${Math.round(v * 100)}%`;
-  if (unit === 'count') return Math.round(v).toLocaleString('en-US');
-  if (Math.abs(v) < 10 && v % 1 !== 0) return v.toLocaleString('en-US', { maximumFractionDigits: 2 });
-  return Math.round(v).toLocaleString('en-US');
+  if (unit === 'percent') return new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 0 }).format(v);
+  if (unit === 'count') return new Intl.NumberFormat(locale, { maximumFractionDigits: 0 }).format(Math.round(v));
+  if (Math.abs(v) < 10 && v % 1 !== 0) return new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(v);
+  return new Intl.NumberFormat(locale, { maximumFractionDigits: 0 }).format(Math.round(v));
 }
 
 export interface MountOptions {
@@ -147,7 +148,10 @@ export function mountScene(data: SceneData, opts: MountOptions = {}): FlowView {
   seek.oninput = () => view.seek(Number(seek.value));
   bar.append(title, play, time, seek, speeds.g, views.g, heats.g);
   const kpis = el('div', { id: 'kpis', role: 'region', 'aria-label': t.keyFigures });
-  document.body.append(bar, kpis);
+  // Every part of the page sits in a landmark: the toolbar in a banner, the scene in <main> (the page shell).
+  const header = el('header');
+  header.append(bar);
+  document.body.append(header, kpis);
   const all = [...speeds.buttons, ...views.buttons, ...heats.buttons];
   function sync() {
     play.textContent = view.playing ? t.pause : t.play;
@@ -159,6 +163,8 @@ export function mountScene(data: SceneData, opts: MountOptions = {}): FlowView {
   sync();
 
   const kpiDefs = timeline.context.kpis;
+  // Numbers follow strings.locale, else the page's language, else en-US.
+  const locale = validLocale(t.locale) ? t.locale : validLocale(data.lang) ? data.lang : 'en-US';
   let last = 0;
   view.on('frame', () => {
     const now = performance.now();
@@ -170,7 +176,7 @@ export function mountScene(data: SceneData, opts: MountOptions = {}): FlowView {
     kpis.replaceChildren(
       ...timeline.context.kpis.map((k) => {
         const row = el('div');
-        row.append(el('span', {}, k.name), el('b', {}, formatKpi(k.value(sim), k.unit)));
+        row.append(el('span', {}, k.name), el('b', {}, formatKpi(k.value(sim), k.unit, locale)));
         return row;
       }),
     );

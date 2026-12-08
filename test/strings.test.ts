@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { checkStrings, clock, defaultStrings, resolveStrings } from '../src/three/strings.js';
+import { formatKpi } from '../src/standalone/mount.js';
 
 describe('strings', () => {
   it('formats the clock and plural phrases', () => {
@@ -31,3 +32,24 @@ describe('strings', () => {
     expect(checkStrings({ lang: 'fr', play: 'Lire' })).toEqual({ unknown: [], wrong: [] });
   });
 });
+
+describe('number locale (round 3)', () => {
+  it('strings.locale must be a language tag Intl accepts; empty means the default', () => {
+    expect(checkStrings({ locale: 'de-DE' })).toEqual({ unknown: [], wrong: [] });
+    expect(checkStrings({ locale: '' })).toEqual({ unknown: [], wrong: [] });
+    expect(checkStrings({ locale: 'not a locale' }).wrong).toEqual(['strings.locale must be a BCP 47 language tag such as "de-DE", got "not a locale"']);
+    expect(() => resolveStrings({ locale: 'en_US!' }, 'FlowView strings')).toThrow(/FlowView strings: strings\.locale must be a BCP 47 language tag/);
+    expect(defaultStrings.locale).toBe('');
+  });
+
+  it('formatKpi follows the locale it is given (en-US by default)', () => {
+    expect(formatKpi(1234.4)).toBe('1,234');
+    expect(formatKpi(1234.4, undefined, 'de-DE')).toBe('1.234');
+    expect(formatKpi(2.5, undefined, 'de-DE')).toBe('2,5');
+    expect(formatKpi(0.25, 'percent', 'de-DE')).toBe('25\u00a0%');
+    expect(formatKpi(0.25, 'percent')).toBe('25%');
+    expect(formatKpi(12345.6, 'count', 'fr-FR')).toBe('12\u202f346');
+    expect(formatKpi(Number.NaN, 'count', 'de-DE')).toBe('—');
+  });
+});
+

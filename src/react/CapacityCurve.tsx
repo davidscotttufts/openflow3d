@@ -35,8 +35,9 @@ export function CapacityCurve(props: CapacityCurveProps) {
   const w = props.width ?? 420;
   const h = props.height ?? 240;
   const unit = props.unit ?? '';
-  const fmt = props.format ?? ((x: number) => (Math.abs(x) >= 100 ? Math.round(x).toLocaleString() : x.toFixed(1)));
   const t = resolveStrings(props.strings, '<CapacityCurve> strings');
+  const loc = t.locale || undefined;
+  const fmt = props.format ?? ((x: number) => (Math.abs(x) >= 100 ? Math.round(x) : x).toLocaleString(loc, { minimumFractionDigits: Math.abs(x) >= 100 ? 0 : 1, maximumFractionDigits: Math.abs(x) >= 100 ? 0 : 1 }));
   const label = props.label ?? t.capacityTitle;
   const [hover, setHover] = useState<number | null>(null);
   const titleId = useId();

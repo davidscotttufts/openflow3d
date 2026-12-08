@@ -101,7 +101,8 @@ export const OpenFlowView = forwardRef<FlowView | null, OpenFlowViewProps>(funct
   });
 
   useEffect(() => {
-    if (view && view === live.current && speed !== undefined) view.speed = speed;
+    // Back to undefined means back to the default speed, 1.
+    if (view && view === live.current) view.speed = speed ?? 1;
   }, [view, speed]);
 
   useEffect(() => {

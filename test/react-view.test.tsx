@@ -4,7 +4,9 @@ import { createRef } from 'react';
 import { BoxGeometry, Group, Mesh, MeshStandardMaterial } from 'three';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Path, Simulation, Sink, Station, capacitySweep, vec3 } from '../src/core/index.js';
-import { CapacityCurve, ControlBar, LineChart, LoadInspector, OpenFlowView, ScenarioSliders } from '../src/react/index.js';
+import { CapacityCurve, ControlBar, KpiPanel, LineChart, LoadInspector, OpenFlowView, ScenarioSliders, formatClock, useScenario } from '../src/react/index.js';
+import { clock } from '../src/three/index.js';
+import type { Timeline } from '../src/core/index.js';
 import { type FlowView, defaultStrings, modelLibrary } from '../src/three/index.js';
 
 function stubRenderer() {
@@ -190,3 +192,60 @@ describe('React kit accessibility and text', () => {
     expect(screen.getByRole('region', { name: 'Szenario' })).toBeTruthy();
   }, 60_000);
 });
+
+describe('React kit, round 3', () => {
+  it('useScenario passes every Timeline option on (streams, recordHistory, keepSamples, loadHistory, dt, seed, checkpoints)', () => {
+    let tl!: Timeline<void>;
+    function App(p: { streams: 'shared' | 'separate' }) {
+      tl = useScenario(() => {}, { a: 1 }, { seed: 7, dt: 0.05, streams: p.streams, recordHistory: true, keepSamples: true, loadHistory: 12, checkpoints: { every: 30 } }).timeline;
+      return null;
+    }
+    const { rerender } = render(<App streams="separate" />);
+    const sim = tl.sim;
+    expect(sim.seed).toBe(7);
+    expect(sim.dt).toBe(0.05);
+    expect(sim.streamMode).toBe('separate');
+    expect(sim.recordHistory).toBe(true);
+    expect(sim.metrics.keepSamples).toBe(true);
+    expect(sim.loadHistory).toBe(12);
+    // A new options object with the same values keeps the timeline; a changed one rebuilds it.
+    const first = tl;
+    rerender(<App streams="separate" />);
+    expect(tl).toBe(first);
+    rerender(<App streams="shared" />);
+    expect(tl).not.toBe(first);
+    expect(tl.sim.streamMode).toBe('shared');
+  });
+
+  it('formatClock agrees with clock() on negative, NaN and infinite times', () => {
+    for (const t of [-5, -0.5, Number.NaN, Infinity, -Infinity]) {
+      expect(formatClock(t)).toBe('00:00:00');
+      expect(clock(t)).toBe('00:00:00');
+    }
+    expect(formatClock(59.9999999)).toBe('00:01:00');
+    expect(clock(3725.9)).toBe('01:02:05');
+  });
+
+  it('a speed prop set back to undefined resets the view to speed 1', () => {
+    const renderer = stubRenderer();
+    const ref = createRef<FlowView>();
+    const { sim } = line();
+    const { rerender } = render(<OpenFlowView ref={ref} source={sim} renderer={renderer} autoplay={false} speed={8} />);
+    const view = ref.current!;
+    expect(view.speed).toBe(8);
+    rerender(<OpenFlowView ref={ref} source={sim} renderer={renderer} autoplay={false} />);
+    expect(ref.current).toBe(view);
+    expect(view.speed).toBe(1);
+  });
+
+  it('KpiPanel and CapacityCurve format numbers with strings.locale', async () => {
+    const { sim } = line();
+    const view = { sim, time: 0, playing: false, speed: 1, view: 'orbit', lagging: false, selected: null, heat: null, strings: { ...defaultStrings, locale: 'de-DE' }, on: () => () => {} } as never;
+    render(<KpiPanel view={view} kpis={[{ label: 'Picks', value: () => 1234567 }]} />);
+    expect(screen.getByText('1.234.567')).toBeTruthy();
+    const result = await capacitySweep({ loads: [500, 1000, 2000], seeds: [1], run: (l) => ({ throughput: Math.min(l, 1200.5), utilisation: { lift: Math.min(1, l / 1200) } }) });
+    render(<CapacityCurve result={result} unit="orders/h" strings={{ locale: 'de-DE' }} />);
+    expect(screen.getAllByText(/1\.000/).length).toBeGreaterThan(0);
+  });
+});
+

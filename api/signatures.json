@@ -2557,6 +2557,7 @@
       "loadInSystem: (duration: string) => string",
       "loadTo: (dest: string) => string",
       "loadsInSystem: (n: number) => string",
+      "locale?: string",
       "maxSpeed: string",
       "nodeAisle: (id: string, stored: number, slots: number, levels: number, liftBusyPercents: number[]) => string",
       "nodeConveyor: (id: string, lengthM: number, loads: number, speed: number, blocked: boolean, running: boolean) => string",
@@ -2779,7 +2780,7 @@
       "<T>(view: ViewLike | null, read: (v: ViewLike) => T, intervalMs?: number, equal?: (a: T, b: T) => boolean) => T | undefined"
     ],
     "useScenario": [
-      "<T>(build: (sim: Simulation, values: ScenarioValues) => T, initial: ScenarioValues, options?: SimulationOptions) => { timeline: Timeline<T>; values: ScenarioValues; set: (key: string, value: number) => void; reset: () => void; }"
+      "<T>(build: (sim: Simulation, values: ScenarioValues) => T, initial: ScenarioValues, options?: TimelineOptions) => { timeline: Timeline<T>; values: ScenarioValues; set: (key: string, value: number) => void; reset: () => void; }"
     ],
     "useView": [
       "(explicit?: ViewLike | null) => ViewLike | null"

@@ -199,12 +199,23 @@ export class FlowView {
   private readonly keyboard: boolean;
 
   constructor(opts: FlowViewOptions) {
+    if (!opts || typeof opts !== 'object') throw new TypeError(`FlowView: options must be an object with container and source, got ${String(opts)}`);
+    if (!opts.container || typeof (opts.container as Partial<HTMLElement>).appendChild !== 'function')
+      throw new TypeError(`FlowView: container must be an HTML element to draw in, got ${opts.container === null ? 'null' : typeof opts.container}`);
+    if (!(opts.source instanceof Timeline) && typeof (opts.source as Partial<Simulation> | undefined)?.advanceTo !== 'function')
+      throw new TypeError(
+        `FlowView: source must be a Simulation or a Timeline, got ${opts.source === undefined ? 'nothing (is the source option missing?)' : opts.source === null ? 'null' : typeof opts.source === 'object' ? 'another object' : typeof opts.source}`,
+      );
     this.container = opts.container;
     this.source = opts.source;
     this.theme = { ...defaultTheme, ...opts.theme };
     this.speedValue = checkSpeed(opts.speed ?? 1);
-    this.maxStepsPerFrame = opts.maxStepsPerFrame ?? 5000;
-    this.maxSeekSteps = opts.maxSeekSteps ?? 10_000_000;
+    this.maxStepsPerFrame = wholeAtLeast1('maxStepsPerFrame', opts.maxStepsPerFrame, 5000);
+    this.maxSeekSteps = wholeAtLeast1('maxSeekSteps', opts.maxSeekSteps, 10_000_000);
+    if (opts.startAt !== undefined && !(typeof opts.startAt === 'number' && Number.isFinite(opts.startAt) && opts.startAt >= 0))
+      throw new RangeError(`FlowView: startAt must be a finite number of seconds >= 0, got ${typeof opts.startAt === 'string' ? JSON.stringify(opts.startAt) : String(opts.startAt)}`);
+    if (opts.quality !== undefined && !QUALITIES.includes(opts.quality))
+      throw new RangeError(`FlowView: quality must be one of ${QUALITIES.join(', ')}, got ${JSON.stringify(opts.quality)}`);
     if (opts.heat != null) checkHeat(opts.heat);
     if (opts.lighting != null && !LIGHTING_PRESETS.includes(opts.lighting))
       throw new RangeError(`FlowView: lighting must be one of ${LIGHTING_PRESETS.join(', ')}, got ${String(opts.lighting)}`);
@@ -665,6 +676,8 @@ export class FlowView {
 
   /** Put the 3D camera at `position`, looking at `target` (world metres), and switch to the 3D view. */
   setCamera(position: { x: number; y: number; z: number }, target: { x: number; y: number; z: number }): void {
+    checkPoint('position', position);
+    checkPoint('target', target);
     if (this.mode !== 'orbit') this.setView('orbit');
     this.perspective.position.set(position.x, position.y, position.z);
     this.controls.target.set(target.x, target.y, target.z);
@@ -921,6 +934,14 @@ export class FlowView {
 
   /** Turn bottleneck callouts on (true or options) or off. */
   setBottlenecks(on: boolean | { threshold?: number; max?: number }): void {
+    if (typeof on !== 'boolean') {
+      if (!on || typeof on !== 'object' || Array.isArray(on))
+        throw new TypeError(`FlowView.setBottlenecks: expected true, false or { threshold, max }, got ${typeof on === 'string' ? JSON.stringify(on) : on === null ? 'null' : typeof on}`);
+      const { threshold, max } = on;
+      if (threshold !== undefined && !(typeof threshold === 'number' && threshold >= 0 && threshold <= 1))
+        throw new RangeError(`FlowView.setBottlenecks: threshold must be a number from 0 to 1, got ${String(threshold)}`);
+      if (max !== undefined && !(Number.isInteger(max) && max >= 0)) throw new RangeError(`FlowView.setBottlenecks: max must be a whole number >= 0, got ${String(max)}`);
+    }
     this.calloutOpts = on ? { threshold: (on === true ? undefined : on.threshold) ?? 0.85, max: (on === true ? undefined : on.max) ?? 3 } : null;
     if (!this.calloutOpts) for (const c of this.callouts) c.el.style.display = 'none';
     else this.updateCallouts();
@@ -1267,6 +1288,20 @@ let viewCount = 0;
 
 const VIEW_MODES: readonly ViewMode[] = ['orbit', 'plan', 'ride'];
 const HEAT_KINDS: readonly HeatKind[] = ['congestion', 'utilisation'];
+
+
+const QUALITIES = ['auto', 'high', 'low'] as const;
+
+function wholeAtLeast1(name: string, v: number | undefined, fallback: number): number {
+  if (v === undefined) return fallback;
+  if (!(Number.isInteger(v) && v >= 1)) throw new RangeError(`FlowView: ${name} must be a whole number >= 1, got ${String(v)}`);
+  return v;
+}
+
+function checkPoint(name: string, p: { x: number; y: number; z: number }): void {
+  if (!p || typeof p !== 'object' || ![p.x, p.y, p.z].every((c) => typeof c === 'number' && Number.isFinite(c)))
+    throw new RangeError(`FlowView.setCamera: ${name} must be { x, y, z } with finite numbers, got ${p && typeof p === 'object' ? `{ x: ${String(p.x)}, y: ${String(p.y)}, z: ${String(p.z)} }` : String(p)}`);
+}
 
 function checkSpeed(v: number): number {
   if (typeof v !== 'number' || !Number.isFinite(v) || v < 0) throw new RangeError(`FlowView: speed must be a finite number >= 0, got ${String(v)}`);

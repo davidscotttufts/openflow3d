@@ -253,6 +253,48 @@ describe('FlowView input validation', () => {
   });
 });
 
+describe('FlowView option checks (round 3)', () => {
+  it('a missing or wrong source, or no container, is a clear TypeError', () => {
+    const container = document.createElement('div');
+    expect(() => new FlowView({ container, renderer: stubRenderer(), autoplay: false } as never)).toThrow(/FlowView: source must be a Simulation or a Timeline, got nothing \(is the source option missing\?\)/);
+    expect(() => new FlowView({ container, source: {} as never, renderer: stubRenderer(), autoplay: false })).toThrow(/source must be a Simulation or a Timeline, got another object/);
+    expect(() => new FlowView({ container: null as never, source: new Simulation(), renderer: stubRenderer(), autoplay: false })).toThrow(/FlowView: container must be an HTML element to draw in, got null/);
+  });
+
+  it('quality, maxStepsPerFrame, maxSeekSteps and startAt are checked', () => {
+    expect(() => view({ quality: 'hgh' as 'high' })).toThrow(/FlowView: quality must be one of auto, high, low, got "hgh"/);
+    expect(() => view({ maxStepsPerFrame: -1 })).toThrow(/FlowView: maxStepsPerFrame must be a whole number >= 1, got -1/);
+    expect(() => view({ maxStepsPerFrame: Number.NaN })).toThrow(/maxStepsPerFrame must be a whole number >= 1, got NaN/);
+    expect(() => view({ maxSeekSteps: 0 })).toThrow(/FlowView: maxSeekSteps must be a whole number >= 1, got 0/);
+    expect(() => view({ startAt: Number.NaN })).toThrow(/FlowView: startAt must be a finite number of seconds >= 0, got NaN/);
+    expect(() => view({ startAt: '100' as unknown as number })).toThrow(/startAt must be a finite number of seconds >= 0, got "100"/);
+    expect(view({ quality: 'low', maxStepsPerFrame: 10, startAt: 5 }).v.quality).toBe('low');
+  });
+
+  it('setCamera rejects a NaN or missing position or target and leaves the camera alone', () => {
+    const { v } = view();
+    const before = v.perspective.position.clone();
+    expect(() => v.setCamera({ x: Number.NaN, y: 0, z: 0 }, { x: 0, y: 0, z: 0 })).toThrow(/FlowView.setCamera: position must be \{ x, y, z \} with finite numbers, got \{ x: NaN, y: 0, z: 0 \}/);
+    expect(() => v.setCamera(undefined as never, { x: 0, y: 0, z: 0 })).toThrow(/position must be \{ x, y, z \}/);
+    expect(() => v.setCamera({ x: 1, y: 2, z: 3 }, { x: 0, y: Infinity, z: 0 })).toThrow(/target must be \{ x, y, z \}/);
+    expect(v.perspective.position.equals(before)).toBe(true);
+    v.setCamera({ x: 1, y: 2, z: 3 }, { x: 0, y: 0, z: 0 });
+    expect(v.perspective.position.distanceTo({ x: 1, y: 2, z: 3 } as never)).toBeLessThan(1e-9);
+  });
+
+  it('setBottlenecks takes a boolean or { threshold 0–1, max >= 0 }', () => {
+    const { v } = view();
+    expect(() => v.setBottlenecks('yes' as never)).toThrow(/FlowView.setBottlenecks: expected true, false or \{ threshold, max \}, got "yes"/);
+    expect(() => v.setBottlenecks(null as never)).toThrow(/got null/);
+    expect(() => v.setBottlenecks({ threshold: Number.NaN })).toThrow(/threshold must be a number from 0 to 1, got NaN/);
+    expect(() => v.setBottlenecks({ threshold: 85 })).toThrow(/threshold must be a number from 0 to 1, got 85/);
+    expect(() => v.setBottlenecks({ max: -3 })).toThrow(/max must be a whole number >= 0, got -3/);
+    expect(() => view({ bottlenecks: 'yes' as never })).toThrow(/setBottlenecks/);
+    v.setBottlenecks({ threshold: 0.5, max: 2 });
+    v.setBottlenecks(false);
+  });
+});
+
 describe('FlowView text (i18n)', () => {
   it('default load label and tooltips come from strings', () => {
     const strings = {

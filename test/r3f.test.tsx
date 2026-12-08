@@ -4,7 +4,7 @@ import { type RootState, advance, createRoot, extend } from '@react-three/fiber'
 import * as THREE from 'three';
 import { type Group, Material, Mesh } from 'three';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { Path, Simulation, Sink, Source, Station, vec3 } from '../src/core/index.js';
+import { Path, Simulation, Sink, Source, Station, Timeline, vec3 } from '../src/core/index.js';
 import { FlowScene } from '../src/r3f/index.js';
 import type { EquipmentRenderer } from '../src/three/index.js';
 import { MeshStandardMaterial, BoxGeometry } from 'three';
@@ -113,6 +113,56 @@ describe('FlowScene (react-three-fiber)', () => {
       [{ speed: Number.NaN }, /FlowScene: speed must be a finite number >= 0, got NaN/],
       [{ speed: -2 }, /speed must be a finite number >= 0, got -2/],
       [{ maxStepsPerFrame: 0 }, /maxStepsPerFrame must be a whole number >= 1, got 0/],
+    ] as const) {
+      let caught: unknown;
+      class Boundary extends Component<{ children: React.ReactNode }, { failed: boolean }> {
+        override state = { failed: false };
+        static getDerivedStateFromError() {
+          return { failed: true };
+        }
+        override componentDidCatch(e: unknown) {
+          caught = e;
+        }
+        override render() {
+          return this.state.failed ? null : this.props.children;
+        }
+      }
+      await mount(
+        <Boundary>
+          <FlowScene source={sim} {...props} />
+        </Boundary>,
+      );
+      expect(String(caught)).toMatch(msg);
+    }
+    err.mockRestore();
+  });
+
+  it('a backward seek through a Timeline plays on from the new time, not from before the seek', async () => {
+    const tl = new Timeline((sim) => line(sim));
+    await mount(<FlowScene source={tl} speed={10} />);
+    for (let i = 1; i <= 30; i++) await act(async () => advance(i * 100));
+    expect(tl.time).toBeGreaterThan(20);
+    const before = tl.sim;
+    tl.seek(3); // a new run, at 3 s
+    expect(tl.sim).not.toBe(before);
+    await act(async () => advance(31 * 100)); // one more frame: 0.1 s × speed 10
+    expect(tl.time).toBeGreaterThan(3);
+    expect(tl.time).toBeLessThan(5);
+    // A forward seek on the same run is followed too.
+    tl.seek(40);
+    await act(async () => advance(32 * 100));
+    expect(tl.time).toBeGreaterThan(40);
+    expect(tl.time).toBeLessThan(42);
+  }, 60_000);
+
+  it('rejects a bad selectedId or colorOf', async () => {
+    const sim = new Simulation();
+    line(sim);
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+    for (const [props, msg] of [
+      [{ selectedId: 1.5 }, /FlowScene: selectedId must be a load id \(a whole number >= 0\) or null, got 1.5/],
+      [{ selectedId: 'abc' as unknown as number }, /selectedId must be a load id/],
+      [{ colorOf: 0xff0000 as unknown as () => number }, /FlowScene: colorOf must be a function/],
     ] as const) {
       let caught: unknown;
       class Boundary extends Component<{ children: React.ReactNode }, { failed: boolean }> {
