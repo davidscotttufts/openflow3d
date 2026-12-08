@@ -1,6 +1,7 @@
 import type { FlowNode, LoadInit } from '../load.js';
 import type { Rng } from '../rng.js';
 import type { Simulation } from '../simulation.js';
+import { assertCapacity, assertNonNegative } from './check.js';
 
 export interface SourceOptions {
   id: string;
@@ -40,6 +41,9 @@ export class Source {
   ) {
     this.id = opts.id;
     this.rng = sim.rngFor(`demand:${opts.id}`);
+    if (typeof opts.interval === 'number') assertCapacity(opts.id, 'interval', opts.interval); // Infinity: one arrival only
+    assertCapacity(opts.id, 'limit', opts.limit);
+    assertNonNegative(opts.id, 'startAt', opts.startAt);
     sim.add(this);
     sim.at(opts.startAt ?? 0, () => this.arrive());
   }
@@ -78,8 +82,8 @@ export class Source {
   private tryRelease(): void {
     const init = this.pending;
     if (!init) return;
-    const length = init.length ?? 0.6;
-    if (!this.opts.output.canAccept({ length })) return;
+    // The size the load will have (Load's defaults), so outputs that pack by size can judge it.
+    if (!this.opts.output.canAccept({ length: init.length ?? 0.6, width: init.width ?? 0.4, height: init.height ?? 0.3 })) return;
     this.pending = null;
     this.created++;
     const load = this.sim.createLoad(init, this.id);

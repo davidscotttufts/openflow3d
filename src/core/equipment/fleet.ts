@@ -4,6 +4,7 @@ import type { BusySource, FailableParts, FlowNode, Load, LoadSize } from '../loa
 import { type Pose, type Vec3, setPose } from '../math.js';
 import { BusyTracker } from '../metrics.js';
 import type { Simulation } from '../simulation.js';
+import { assertNonNegative, assertPoint, assertPositive } from './check.js';
 
 export type VehicleKind = 'amr' | 'agv' | 'forklift';
 
@@ -202,6 +203,11 @@ export class Fleet implements FlowNode, BusySource, FailableParts {
     opts: FleetOptions,
   ) {
     this.id = opts.id;
+    if (!(Number.isInteger(opts.vehicles) && opts.vehicles >= 0)) throw new Error(`"${opts.id}": vehicles must be a whole number, 0 or more (got ${opts.vehicles})`);
+    assertPositive(opts.id, 'speed', opts.speed);
+    assertNonNegative(opts.id, 'handlingTime', opts.handlingTime);
+    assertNonNegative(opts.id, 'patience', opts.patience);
+    for (const [k, p] of Object.entries(opts.waypoints)) assertPoint(opts.id, `waypoints.${k}`, p);
     this.kind = opts.kind ?? 'amr';
     this.speed = opts.speed ?? 1.5;
     this.handlingTime = opts.handlingTime ?? 4;
@@ -231,7 +237,8 @@ export class Fleet implements FlowNode, BusySource, FailableParts {
     this.owner = new Int32Array(this.waypoints.length).fill(-1);
     this.homes = (opts.homes ?? this.waypointIds.slice(0, opts.vehicles)).map((h) => idx(h, 'homes'));
     if (opts.vehicles > this.waypoints.length) throw new Error(`${this.id}: ${opts.vehicles} vehicles need at least as many waypoints`);
-    const start = [...this.homes, ...this.waypoints.map((_, i) => i).filter((i) => !this.homes.includes(i))];
+    // Each vehicle starts on its own waypoint: the homes first (a repeated home only once), then the rest in order.
+    const start = [...new Set(this.homes), ...this.waypoints.map((_, i) => i).filter((i) => !this.homes.includes(i))];
     for (let v = 0; v < opts.vehicles; v++) {
       const node = start[v] as number;
       this.owner[node] = v;
@@ -345,10 +352,23 @@ export class Fleet implements FlowNode, BusySource, FailableParts {
     return index >= 0 && index < this.vehicleList.length ? null : `"${this.id}" has vehicles 0–${this.vehicleList.length - 1}`;
   }
 
-  /** A failed vehicle stops where it is, keeping its waypoints and any load. */
+  /**
+   * A failed vehicle stops where it is, keeping its waypoints and any load.
+   * A pickup it was on its way to (or loading at) goes back to the pool, so
+   * another vehicle takes it.
+   */
   setPartDown(_part: string, index: number, down: boolean): void {
     const v = this.vehicleList[index];
-    if (v) v.down = down;
+    if (!v) return;
+    v.down = down;
+    if (down && v.pickup && !v.load && (v.state === 'toPickup' || v.state === 'loading')) {
+      v.pickup.claimed--;
+      v.pickup = null;
+      v.route = [];
+      v.state = 'idle';
+      v.waitingSince = null;
+      v.busy.set(this.sim.time, false);
+    }
   }
 
   // ------------------------------------------------------------ paths
@@ -405,24 +425,37 @@ export class Fleet implements FlowNode, BusySource, FailableParts {
     if (this.policy?.assign) {
       if (this.assignByPolicy()) return;
     }
+    // Pickups no free vehicle can reach this round: skip them, so they don't hold up the rest.
+    let skip: Set<FleetPickup> | null = null;
     for (;;) {
       let pick: FleetPickup | null = null;
       for (const p of this.pickupList) {
         const next = p.waiting[p.claimed];
-        if (next && (!pick || next.createdAt < pick.waiting[pick.claimed]!.createdAt)) pick = p;
+        if (next && !skip?.has(p) && (!pick || next.createdAt < pick.waiting[pick.claimed]!.createdAt)) pick = p;
       }
       if (!pick) return;
       let best: VehicleInternal | null = null;
       let bestD = Infinity;
+      let free = false;
       for (const v of this.vehicleList) {
         if (v.down || v.load || (v.state !== 'idle' && v.state !== 'parking')) continue;
+        free = true;
         const d = this.distance(v.moving ? v.segTo : v.node, pick.waypoint);
         if (d < bestD) {
           best = v;
           bestD = d;
         }
       }
-      if (!best || !this.go(best, pick.waypoint, 'toPickup')) return;
+      if (!free) return;
+      if (!best || !this.go(best, pick.waypoint, 'toPickup')) {
+        const load = pick.waiting[pick.claimed]!;
+        if (!this.unreachable.has(load)) {
+          this.unreachable.add(load);
+          this.sim.metrics.inc(`${this.id}.unreachable`);
+        }
+        (skip ??= new Set()).add(pick);
+        continue;
+      }
       best.pickup = pick;
       best.busy.set(this.sim.time, true);
       pick.claimed++;
@@ -850,6 +883,9 @@ export class Fleet implements FlowNode, BusySource, FailableParts {
     }
     return hold;
   }
+
+  /** Waiting loads already counted in `<id>.unreachable`. */
+  private readonly unreachable = new WeakSet<Load>();
 
   /** When an idle vehicle was last sent off a pickup or drop-off waypoint. */
   private lastClear = -Infinity;

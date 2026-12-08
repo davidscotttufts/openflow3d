@@ -13,6 +13,12 @@ Each type of equipment is a class in `openflow3d` (core) and a node `type` in sc
 | `palletizer` / `depalletizer` | `Palletizer` / `Depalletizer` | Build pallets from cases, or break them into cases |
 | `dock` | `TruckDock` | Inbound or outbound truck door |
 | `source` / `sink` | `Source` / `Sink` | Where loads enter and leave |
+| (code only) | `Buffer` | A waiting area with no travel time |
+| (code only) | `VerticalLift` | A vertical conveyor between levels |
+
+Constructors check their numbers: a speed, time, capacity or position that is
+negative, zero where that makes no sense, or not finite throws an error naming
+the node and the option (`"st": processTime must be a finite number, 0 or more (got -1)`).
 
 Some equipment exposes **sub-nodes** that conveyors lead into:
 - sorter inducts;
@@ -50,6 +56,7 @@ How it works:
 - At induction it is given the chute fewest hops from its destination.
 - If that chute is full as the load passes, it goes round again (`<id>.recirculated`).
 - After `maxLaps` laps, or if no chute reaches its destination, it goes to the reject chute.
+- **Without a reject chute**, a load that no open chute can take is not put on the loop, where it would ride for ever and fill the sorter. It waits at its induct, holding up the loads behind it there, until a chute can take it (for example, once a failed chute is repaired). Each such load is counted once in `<id>.noChute`. A load already on the loop whose chute fails goes round until the chute is repaired. Give the sorter a reject chute to clear such loads instead.
 
 Failures:
 - `"<sorter>/chute/<i>"` fails one chute.
@@ -68,7 +75,7 @@ Utilisation is the share of carriers that are loaded.
 - **Picking:** the operator picks from the source into each order that needs it. Each order's `data.need` is a map of SKU to units; the source's SKU is `data.sku`.
 - **Leaving:**
   - A source leaves when no order at the station needs it.
-  - An order leaves when its `need` is empty.
+  - An order leaves when its `need` lists no SKU with more than 0 units (so `{ "A": 0 }` is already complete).
 - **Without data:** each pair gets one pick.
 - **In code:** the matching rules can be replaced with the `picks` and `orderDone` options.
 - **Robot arm:** `operator: "robot"` draws a robot arm, and the arm swings while picking.
@@ -84,6 +91,8 @@ Utilisation is the share of carriers that are loaded.
 - `columns` lays the loads out in a grid: that many across, the rest in rows. A load keeps its position until it leaves.
 - A station whose `position` is on the floor (y below 0.1) is a marked floor area, like the pallet buffer in this example: no table and no machine housing.
 - `operator: "none"` is a machine, drawn closed with no person. `operatorAt: [x, z]` places the operator in the station's frame. Workstations take `operatorAt` too.
+- **Utilisation** is the share of time at least one load is at the station and not yet processed. Without a crew that is processing time. **With a `crew`** it also includes the time each load waits for a person to be free and to walk there; that part is in the stat `<id>.operatorWait` (per load). The people's own busy time is `crew.utilisation()` (or `<crew>/person/<i>`).
+- With a `crewSkill`, the crew must have someone with that skill, or the station throws when it is built.
 
 ## Fleet (AMRs, AGVs, forklifts)
 
@@ -116,7 +125,9 @@ Utilisation is the share of carriers that are loaded.
   - `queueHeading` (degrees, 0 = +x, 90 = +z) on a pickup is the direction further waiting loads queue in, away from the place. Loads lie along it.
 - **Carrying:** `carry: { "ahead": 1.85, "height": 0.15 }` sets where a carried load sits relative to the vehicle. The default is 1.1 m ahead and 0.15 m up for a forklift, and on the deck (0.38 m up) otherwise. For a forklift, set `place` `carry.ahead` metres from the waypoint, so the load sits on the forks when it is picked up.
 - **Simplifications:** speed is constant, and turns take no time.
-- **Failures:** `"<fleet>/vehicle/<i>"` stops one vehicle where it is.
+- **Homes:** each vehicle starts on its own waypoint: the `homes` in order (a repeated home is used once), then the other waypoints in order.
+- **Unreachable pickups:** a pickup that no free vehicle can reach over the lanes is skipped, so it doesn't hold up the others; each load waiting there is counted once in `<id>.unreachable`.
+- **Failures:** `"<fleet>/vehicle/<i>"` stops one vehicle where it is. It keeps its waypoints and any load it carries; a pickup it was on its way to (or loading at) goes back to the pool, and another vehicle takes it.
 - **Utilisation:** per vehicle under `"<fleet>/vehicle/<i>"`; the fleet's id gives the average.
 
 ## Palletizer and depalletizer
@@ -129,7 +140,7 @@ Utilisation is the share of carriers that are loaded.
 ```
 
 - **Palletizer:** builds a pallet from `perLayer × layers` cases, then sends it on as one load. The pallet's `data.cases` lists the case ids.
-- **Depalletizer:** sends a pallet's cases on one by one. Then the empty pallet leaves through `palletOutput`, or is removed.
+- **Depalletizer:** sends a pallet's cases on one by one. Then the empty pallet leaves through `palletOutput`, or is removed. A pallet whose `data.cases` is an empty list sends no cases.
 - **Layers:** the palletizer lays each layer out to suit the case size. If `perLayer` cases don't fit on one layer, the stack gets more layers.
 - **Random destinations:** a `dest` given as a list draws one entry at random for each load.
 
@@ -142,7 +153,7 @@ Utilisation is the share of carriers that are loaded.
 
 - **Arrivals:** trucks arrive every `interval` seconds. If the door is busy, they wait in the yard.
 - **Inbound:** a truck is unloaded one load every `handlingTime` seconds.
-- **Outbound:** a truck takes loads until it is full, or until `maxDwell` seconds have passed.
+- **Outbound:** a truck takes loads until it is full, or until `maxDwell` seconds have passed. It is full at `capacity` loads, or sooner when fewer of its loads fit in the trailer.
 - **Packing:** loads are packed inside the trailer (`trailer`, default 13.6 × 2.45 × 2.6 m) by their own size: across, then up in layers, then deeper. A truck never takes more than fits.
 - **Positioning:** trucks back up to the door along the dock's −x direction, so use `yaw` to point them out of the building.
 - **Moving loads:** while a truck is docked, the door's shutter is open and a ramp leads from the trailer floor (1.2 m) down to the hall floor.
@@ -150,9 +161,21 @@ Utilisation is the share of carriers that are loaded.
   - The next inbound load moves out over the ramp during the time before it is handed on. It ends at `unloadTo` (an [x, z] offset in the dock's frame, +x into the hall; default the foot of the ramp). Set `unloadTo` to where the output holds it, so it doesn't jump.
   - `dock.isMoving(load)` is true while a load is on its way in or out, so it may be in the air.
 - **Pallets waiting for forklifts:** they stand on the floor. The forks slide into the pallet's openings, so forks and a waiting pallet overlap while a forklift is loading.
-- **Statistics:** `<id>.trucks`, `<id>.loads`, `<id>.fill` and `<id>.dwell`.
+- **Statistics:** `<id>.trucks`, `<id>.loads`, `<id>.fill` and `<id>.dwell`. `fill` is the share of the truck's room used: of `capacity`, or of the loads that fit if fewer.
 
-## Storage aisle: multi-load lifts
+## Storage aisle
+
+```json
+{ "type": "aisle", "id": "aisle1", "position": [0, 0, 0], "levels": 8, "bays": 20, "depth": 2, "lifts": 2,
+  "bufferCapacity": 2, "queueCapacity": 3, "slotDepth": 0.65, "frontLength": 3, "output": "to-picking" }
+```
+
+- **Storing:** infeed → lift → the level's in-rack buffer → shuttle → slot. **Retrieving** (`aisle.retrieve(load)` or `retrieveWhere`): slot → shuttle → out-buffer → lift → outfeed → `output`.
+- **Sizes:** `levels`, `bays` (per side), `depth` (1 or 2 loads per bay per side), `bayPitch`, `slotDepth`, `firstLevel`, `levelHeight`, `transferHeight`, `frontLength` (lift to first bay).
+- **Queues:** `bufferCapacity` in-rack buffer places per level and direction (default 2); `queueCapacity` infeed and outfeed places at the front (default 3).
+- **Double-deep:** a load goes to the deep position only past an empty front one. Retrieving a deep load first moves the front load to another slot on the level (`<id>.relocations`). If the level has no free slot to move it to, the deep load waits (counted once in `<id>.relocationBlocked`) and the shuttle serves other requests; it never passes through the front load.
+
+### Multi-load lifts
 
 `liftLoads` (default 1) is how many loads a lift carries per trip: load-handling devices × loads each.
 
@@ -177,6 +200,37 @@ h.stop();                              // no more random failures (a repair unde
 - **Overlapping windows:** scheduled windows on one target add up: it comes back only when the last one ends.
 - **Random numbers:** random failures draw from `sim.rng`. With `new Simulation({ streams: 'separate' })` they draw from the stream `failures:<target>`, and sources and order streams from `demand:<id>`, so adding a failure doesn't change arrivals (common random numbers across variants).
 - **Reacting:** `sim.on('availability', ({ target, down }) => ...)`. `f.downtime(target)` and `f.log` record what happened.
+
+## Buffer
+
+A first-in, first-out waiting area with no travel time, for abstract queues
+(an order pool, a waiting area). Loads move on to `output` the moment it has
+room. Code only.
+
+```ts
+const pool = new Buffer(sim, { id: 'pool', output: station, capacity: 50, position: vec3(0, 0, 4), pitch: 0.7 });
+```
+
+- `capacity` (default unlimited) is how many loads it holds; when full it takes no more.
+- Waiting loads are drawn in a line along +x from `position`, `pitch` metres apart.
+- Figures: `pool.length` (waiting now), `pool.meanLength()` (time average), stat `<id>.wait` (seconds each load waited).
+
+## Vertical lift
+
+A carriage running up and down a mast between transfer levels. Code only.
+
+```ts
+const lift = new VerticalLift(sim, { id: 'vl', position: vec3(5, 0, 0), levels: [0.8, 4.3, 7.8],
+  carriage: { loads: 2 }, speed: 2, accel: 2, transferTime: 1.5, queueCapacity: 2,
+  output: (level) => outs[level] ?? null });
+feed.connect(lift.inlet(0));
+```
+
+- **Inlets:** connect tracks to `lift.inlet(level)` (id `<id>.in<level>`); each holds `queueCapacity` loads.
+- **Serving:** the carriage fetches from the inlet whose front load has waited longest, takes up to `carriage.loads` (1–3) that leave at the same level, moves with trapezoid motion (`speed`, `accel`), and hands them to that level's outlet (`output(level)`, or `setOutput`).
+- **Where a load leaves:** `route(load, from, lift)` returns a level; by default, the outlet fewest hops from `load.dest`, else the first outlet other than the level it came in at. A `route` that names a level with no outlet throws, naming the lift, the load and the level, because the load could never leave and would block its inlet.
+- **Failures:** the lift's id is a failure target: inlets take nothing and the carriage stops after delivering what it carries.
+- Figures: counter `<id>.moved`, `lift.tripCount`, `lift.utilisation()`.
 
 ## Rates
 

@@ -3,6 +3,7 @@ import type { BusySource, FailableParts, FlowNode, Load, LoadSize } from '../loa
 import { type Pose, pose } from '../math.js';
 import type { Path } from '../path.js';
 import type { Simulation } from '../simulation.js';
+import { assertPositive } from './check.js';
 
 /**
  * The sorter decision a policy can take over: which chute a load goes to (a
@@ -77,7 +78,10 @@ const EPS = 1e-9;
  * carrier passes, ride to the chute that leads to their destination, and are
  * discharged if that chute has room; otherwise they go round again. After
  * `maxLaps` laps, or if no chute reaches their destination, they go to the
- * reject chute.
+ * reject chute. A sorter without a reject chute keeps such a load at its
+ * induct until a chute can take it (counted once in `<id>.noChute`), so it
+ * doesn't ride the loop for ever; a load already on the loop whose chute
+ * fails goes round until it is repaired.
  *
  * Inducts are separate nodes (`addInduct`), so conveyors can lead into them.
  * Counters: `<id>.inducted`, `<id>.sorted`, `<id>.recirculated`, `<id>.rejected`.
@@ -98,6 +102,8 @@ export class LoopSorter implements FlowNode, BusySource, FailableParts {
   private readonly chutes: Chute[] = [];
   private readonly inductList: SorterInduct[] = [];
   private busy = 0;
+  /** Loads counted in `<id>.noChute` (once each). */
+  private readonly noChute = new WeakSet<Load>();
   private readonly chuteDown = new Set<number>();
 
   /** The policy in use, if any (`LoopSorterOptions.policy`). */
@@ -109,6 +115,11 @@ export class LoopSorter implements FlowNode, BusySource, FailableParts {
     opts: LoopSorterOptions,
   ) {
     this.id = opts.id;
+    assertPositive(opts.id, 'speed', opts.speed);
+    assertPositive(opts.id, 'pitch', opts.pitch);
+    if (opts.carriers !== undefined && !(Number.isInteger(opts.carriers) && opts.carriers >= 1)) throw new Error(`"${opts.id}": carriers must be a whole number, 1 or more (got ${opts.carriers})`);
+    if (opts.maxLaps !== undefined && !(opts.maxLaps >= 1)) throw new Error(`"${opts.id}": maxLaps must be 1 or more (got ${opts.maxLaps})`);
+    if (!(opts.path.length > 0)) throw new Error(`"${opts.id}": the loop path has no length`);
     this.policy = opts.policy ?? null;
     this.path = opts.path;
     this.style = opts.style ?? 'tilt-tray';
@@ -290,15 +301,28 @@ export class LoopSorter implements FlowNode, BusySource, FailableParts {
     }
 
     // Induction: an empty carrier passing an induct takes its first waiting load.
+    const hasReject = this.chutes.some((c) => c.reject);
     for (const induct of this.inductList) {
       if (!induct.waiting.length) continue;
       for (const k of this.passing(induct.at, from, adv)) {
         const c = this.carriers[k] as Carrier;
         const load = induct.waiting[0];
         if (c.load || !load) continue;
+        const target = this.chooseChute(load);
+        if (!target && !hasReject) {
+          // No chute can take it and there is no reject chute: on the loop it would ride for
+          // ever and fill the sorter. It waits at the induct (holding up the loads behind it)
+          // until a chute can take it, e.g. once a failed chute is repaired.
+          if (!this.noChute.has(load)) {
+            this.noChute.add(load);
+            sim.metrics.inc(`${this.id}.noChute`);
+            load.log(sim.time, this.id, 'no-chute');
+          }
+          break;
+        }
         induct.waiting.shift();
         c.load = load;
-        c.target = this.chooseChute(load);
+        c.target = target;
         c.laps = 0;
         c.inductAt = induct.at;
         load.holder = this;

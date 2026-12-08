@@ -618,6 +618,26 @@
               "transferHeight": {
                 "type": "number"
               },
+              "slotDepth": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "description": "Rack depth per storage position in metres. Default 0.65."
+              },
+              "frontLength": {
+                "type": "number",
+                "minimum": 0,
+                "description": "Distance from the lift to the first bay in metres. Default 3 (longer if the buffers need it)."
+              },
+              "bufferCapacity": {
+                "type": "integer",
+                "minimum": 1,
+                "description": "In-rack buffer places per level, each direction. Default 2."
+              },
+              "queueCapacity": {
+                "type": "integer",
+                "minimum": 1,
+                "description": "Infeed and outfeed queue places at the front. Default 3."
+              },
               "shuttle": {
                 "type": "object",
                 "additionalProperties": false,

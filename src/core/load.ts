@@ -4,6 +4,10 @@ import type { Pose } from './math.js';
 export interface LoadSize {
   /** Length along the direction of travel, in metres. */
   length: number;
+  /** Width across the direction of travel, in metres, when the asker knows it. */
+  width?: number;
+  /** Height in metres, when the asker knows it. */
+  height?: number;
 }
 
 export interface LoadInit {

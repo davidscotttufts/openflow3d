@@ -3,6 +3,7 @@ import { type Frame, type Pose, type Vec3, toWorld } from '../math.js';
 import { BusyTracker } from '../metrics.js';
 import { Mover } from '../motion.js';
 import type { Simulation } from '../simulation.js';
+import { assertCapacity, assertFinite, assertNonNegative, assertPoint, assertPositive } from './check.js';
 
 export interface VerticalLiftOptions {
   id: string;
@@ -97,6 +98,13 @@ export class VerticalLift implements FlowNode, BusySource {
     private readonly opts: VerticalLiftOptions,
   ) {
     if (!opts.levels.length) throw new Error(`VerticalLift "${opts.id}" needs at least one level`);
+    opts.levels.forEach((y, k) => assertFinite(opts.id, `levels[${k}]`, y));
+    assertPoint(opts.id, 'position', opts.position);
+    assertPositive(opts.id, 'speed', opts.speed);
+    assertPositive(opts.id, 'accel', opts.accel);
+    assertNonNegative(opts.id, 'transferTime', opts.transferTime);
+    assertCapacity(opts.id, 'queueCapacity', opts.queueCapacity);
+    assertPositive(opts.id, 'carriage.pitch', opts.carriage?.pitch);
     this.id = opts.id;
     this.frame = { origin: { ...opts.position }, yaw: opts.yaw ?? 0 };
     this.levels = [...opts.levels];
@@ -178,7 +186,11 @@ export class VerticalLift implements FlowNode, BusySource {
 
   private levelOf(load: Load, from: number): number | null {
     const r = this.opts.route?.(load, from, this);
-    if (r !== undefined && r !== null) return this.outputs[r] ? r : null;
+    if (r !== undefined && r !== null) {
+      // A load sent where it can't get off would block its inlet for good: say so.
+      if (!this.outputs[r]) throw new Error(`VerticalLift "${this.id}": route sent load ${load.id} to level ${r}, which ${Number.isInteger(r) && r >= 0 && r < this.levels.length ? 'has no outlet' : `doesn't exist (levels 0–${this.levels.length - 1})`}`);
+      return r;
+    }
     if (load.dest) {
       const d = this.sim.distancesTo(load.dest);
       let best: number | null = null;
