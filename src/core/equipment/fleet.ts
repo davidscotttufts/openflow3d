@@ -23,6 +23,12 @@ export interface FleetOptions {
   kind?: VehicleKind;
   /** Seconds a vehicle waits for a blocked waypoint before it tries another route. Default 8. */
   patience?: number;
+  /**
+   * Where a carried load sits: `ahead` metres in front of the vehicle's
+   * position and `height` metres above it. Default 1.1 and 0.15 for a
+   * forklift (on the forks), 0 and 0.38 otherwise (on the deck).
+   */
+  carry?: { ahead?: number; height?: number };
 }
 
 export interface PickupOptions {
@@ -31,6 +37,19 @@ export interface PickupOptions {
   at: string;
   /** Loads that can wait here. Default 4. */
   capacity?: number;
+  /**
+   * Where the first waiting load stands, as an [x, z] offset in metres from
+   * the waypoint. Default [0, 0], on the waypoint. A vehicle that loads here
+   * turns to face this place, so put it `carry.ahead` in front of where the
+   * vehicle stops.
+   */
+  place?: [dx: number, dz: number];
+  /**
+   * Direction in degrees, in the floor plane, in which further waiting loads
+   * queue away from the place (0 = +x, 90 = +z). Loads are turned to lie along
+   * it. Default: along −x with loads unturned.
+   */
+  queueHeading?: number;
 }
 
 export interface DropoffOptions {
@@ -39,6 +58,11 @@ export interface DropoffOptions {
   at: string;
   /** Where loads go from here. */
   output: FlowNode;
+  /**
+   * Where loads are set down, as an [x, z] offset in metres from the waypoint.
+   * Default [0, 0]. A vehicle that unloads here turns to face it.
+   */
+  place?: [dx: number, dz: number];
 }
 
 export type VehicleState = 'idle' | 'toPickup' | 'loading' | 'toDropoff' | 'unloading' | 'parking';
@@ -94,6 +118,8 @@ export class Fleet implements FlowNode, BusySource, FailableParts {
   readonly kind: VehicleKind;
   speed: number;
   readonly handlingTime: number;
+  /** Where a carried load sits relative to its vehicle. */
+  readonly carry: { readonly ahead: number; readonly height: number };
   readonly patience: number;
   readonly waypointIds: readonly string[];
   readonly waypoints: readonly Vec3[];
@@ -117,6 +143,8 @@ export class Fleet implements FlowNode, BusySource, FailableParts {
     this.speed = opts.speed ?? 1.5;
     this.handlingTime = opts.handlingTime ?? 4;
     this.patience = opts.patience ?? 8;
+    const fork = this.kind === 'forklift';
+    this.carry = { ahead: opts.carry?.ahead ?? (fork ? 1.1 : 0), height: opts.carry?.height ?? (fork ? 0.15 : 0.38) };
     this.waypointIds = Object.keys(opts.waypoints);
     this.waypoints = this.waypointIds.map((k) => ({ ...(opts.waypoints[k] as Vec3) }));
     const index = new Map(this.waypointIds.map((k, i) => [k, i]));
@@ -181,7 +209,7 @@ export class Fleet implements FlowNode, BusySource, FailableParts {
 
   /** Add a pickup point; returns the node that conveyors lead into. */
   addPickup(opts: PickupOptions): FlowNode {
-    const p = new FleetPickup(this, opts.id, this.waypointIndex(opts.at), opts.capacity ?? 4);
+    const p = new FleetPickup(this, opts.id, this.waypointIndex(opts.at), opts.capacity ?? 4, opts.place ?? [0, 0], opts.queueHeading);
     this.pickupList.push(p);
     this.sim.add(p);
     return p;
@@ -189,7 +217,7 @@ export class Fleet implements FlowNode, BusySource, FailableParts {
 
   /** Add a drop-off point. Returns its node (it only passes loads on to `output`). */
   addDropoff(opts: DropoffOptions): FlowNode {
-    const d = new FleetDropoff(this, opts.id, this.waypointIndex(opts.at), opts.output);
+    const d = new FleetDropoff(this, opts.id, this.waypointIndex(opts.at), opts.output, opts.place ?? [0, 0]);
     this.dropoffList.push(d);
     this.sim.add(d);
     return d;
@@ -214,9 +242,8 @@ export class Fleet implements FlowNode, BusySource, FailableParts {
   poseOf(load: Load, out: Pose): Pose {
     const v = this.vehicleList.find((x) => x.load === load);
     if (!v) return setPose(out, 0, 0, 0);
-    const deck = this.kind === 'forklift' ? 0.15 : 0.38;
-    const ahead = this.kind === 'forklift' ? 1.1 : 0;
-    return setPose(out, v.pos.x + Math.cos(v.yaw) * ahead, v.pos.y + deck, v.pos.z + Math.sin(v.yaw) * ahead, v.yaw);
+    const { ahead, height } = this.carry;
+    return setPose(out, v.pos.x + Math.cos(v.yaw) * ahead, v.pos.y + height, v.pos.z + Math.sin(v.yaw) * ahead, v.yaw);
   }
 
   *busyTimes(now: number): Iterable<[string, number]> {
@@ -521,6 +548,14 @@ export class Fleet implements FlowNode, BusySource, FailableParts {
     }
   }
 
+  /** Turn a stopped vehicle towards a place offset from its waypoint. */
+  private face(v: VehicleInternal, place: readonly [number, number]): void {
+    const w = this.waypoints[v.node] as Vec3;
+    const dx = w.x + place[0] - v.pos.x;
+    const dz = w.z + place[1] - v.pos.z;
+    if (Math.hypot(dx, dz) > 1e-6) v.yaw = Math.atan2(dz, dx);
+  }
+
   /** At the end of a route: pick up, set down, or rest. */
   private arrive(v: VehicleInternal): void {
     const sim = this.sim;
@@ -528,6 +563,7 @@ export class Fleet implements FlowNode, BusySource, FailableParts {
       case 'toPickup':
         v.state = 'loading';
         v.handleUntil = sim.time + this.handlingTime;
+        this.face(v, (v.pickup as FleetPickup).place);
         return;
       case 'loading': {
         if (sim.time + 1e-9 < v.handleUntil) return;
@@ -550,6 +586,7 @@ export class Fleet implements FlowNode, BusySource, FailableParts {
         if (!(v.dropoff as FleetDropoff).output.canAccept(load)) return;
         v.state = 'unloading';
         v.handleUntil = sim.time + this.handlingTime;
+        this.face(v, (v.dropoff as FleetDropoff).place);
         return;
       }
       case 'unloading': {
@@ -583,6 +620,10 @@ export class FleetPickup implements FlowNode {
     readonly id: string,
     readonly waypoint: number,
     readonly capacity: number,
+    /** Where the first waiting load stands, as an [x, z] offset from the waypoint. */
+    readonly place: readonly [number, number] = [0, 0],
+    /** Direction further loads queue in, in degrees; undefined for −x with loads unturned. */
+    readonly queueHeading?: number,
   ) {}
 
   outlets(): readonly FlowNode[] {
@@ -601,11 +642,15 @@ export class FleetPickup implements FlowNode {
 
   poseOf(load: Load, out: Pose): Pose {
     const p = this.fleet.waypoints[this.waypoint] as Vec3;
-    // Waiting loads queue behind each other along −x, by their own lengths.
+    // Waiting loads queue behind each other from the place, by their own lengths.
     const i = Math.max(0, this.waiting.indexOf(load));
-    let x = 0;
-    for (let j = 1; j <= i; j++) x += (this.waiting[j - 1] as Load).length / 2 + (this.waiting[j] as Load).length / 2 + 0.1;
-    return setPose(out, p.x - x, p.y + 0.38, p.z);
+    let d = 0;
+    for (let j = 1; j <= i; j++) d += (this.waiting[j - 1] as Load).length / 2 + (this.waiting[j] as Load).length / 2 + 0.1;
+    const q = this.queueHeading;
+    const h = q === undefined ? 0 : (q * Math.PI) / 180;
+    const dx = q === undefined ? -d : Math.cos(h) * d;
+    const dz = q === undefined ? 0 : Math.sin(h) * d;
+    return setPose(out, p.x + this.place[0] + dx, p.y + 0.38, p.z + this.place[1] + dz, h);
   }
 }
 
@@ -616,6 +661,8 @@ export class FleetDropoff implements FlowNode {
     readonly id: string,
     readonly waypoint: number,
     readonly output: FlowNode,
+    /** Where loads are set down, as an [x, z] offset from the waypoint. */
+    readonly place: readonly [number, number] = [0, 0],
   ) {}
 
   outlets(): readonly FlowNode[] {
@@ -632,6 +679,6 @@ export class FleetDropoff implements FlowNode {
 
   poseOf(_load: Load, out: Pose): Pose {
     const p = this.fleet.waypoints[this.waypoint] as Vec3;
-    return setPose(out, p.x, p.y, p.z);
+    return setPose(out, p.x + this.place[0], p.y, p.z + this.place[1]);
   }
 }

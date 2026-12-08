@@ -155,8 +155,9 @@ export interface FleetSpec {
   /** [from, to] usable both ways, or [from, to, "one-way"]. */
   lanes: ([string, string] | [string, string, 'one-way'])[];
   homes?: string[];
-  pickups: { id: string; at: string; capacity?: number }[];
-  dropoffs: { id: string; at: string; output: string }[];
+  carry?: { ahead?: number; height?: number };
+  pickups: { id: string; at: string; capacity?: number; place?: [number, number]; queueHeading?: number }[];
+  dropoffs: { id: string; at: string; output: string; place?: [number, number] }[];
 }
 export interface PalletizerSpec {
   type: 'palletizer';

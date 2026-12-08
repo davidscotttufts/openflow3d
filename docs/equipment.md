@@ -100,6 +100,10 @@ Utilisation is the share of carriers that are loaded.
 - **Traffic:** a vehicle reserves the next waypoint before driving to it, so two vehicles never share a waypoint.
   - A vehicle blocked for `patience` seconds looks for a route around.
   - An idle vehicle in the way moves aside.
+- **Where loads wait and go down:** by default, loads wait on the pickup waypoint, queued along −x, and are set down on the drop-off waypoint.
+  - `place: [dx, dz]` on a pickup or drop-off moves that spot off the waypoint, e.g. beside the lane. A vehicle loading or unloading there turns to face it.
+  - `queueHeading` (degrees, 0 = +x, 90 = +z) on a pickup is the direction further waiting loads queue in, away from the place. Loads lie along it.
+- **Carrying:** `carry: { "ahead": 1.85, "height": 0.15 }` sets where a carried load sits relative to the vehicle. The default is 1.1 m ahead and 0.15 m up for a forklift, and on the deck (0.38 m up) otherwise. For a forklift, set `place` `carry.ahead` metres from the waypoint, so the load sits on the forks when it is picked up.
 - **Simplifications:** speed is constant, and turns take no time.
 - **Failures:** `"<fleet>/vehicle/<i>"` stops one vehicle where it is.
 - **Utilisation:** per vehicle under `"<fleet>/vehicle/<i>"`; the fleet's id gives the average.
@@ -173,6 +177,7 @@ world.add('table', box(1.2, 0.8, 0.9), { x: 0, y: 0, z: 0, yaw: Math.PI / 4 });
 world.overlaps(cylinder(0.3, 1.75), { x: 0.5, y: 0, z: 0 }); // ['table']
 world.pairs(); // overlapping pairs, in the order bodies were added
 
-simulationWorld(sim); // belts, tables, operators and vehicle lanes as bodies, tagged by node id
+simulationWorld(sim); // belts, tables, operators, pallet-cell posts and vehicle lanes as bodies, tagged by node id
+simulationWorld(sim, { vehicles: { forklifts: { length: 3.4, width: 1.2 } } }); // lane strips at a fleet's vehicle size
 loadOverlaps(sim); // pairs of loads that overlap right now: [] in a sound layout
 ```

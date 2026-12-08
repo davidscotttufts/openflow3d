@@ -183,8 +183,9 @@ export const scenarioJsonSchema = {
               waypoints: { type: 'object', additionalProperties: point },
               lanes: { type: 'array', minItems: 1, items: { type: 'array', minItems: 2, maxItems: 3, prefixItems: [{ type: 'string' }, { type: 'string' }, { const: 'one-way' }] } },
               homes: { type: 'array', items: { type: 'string' } },
-              pickups: { type: 'array', minItems: 1, items: { type: 'object', required: ['id', 'at'], additionalProperties: false, properties: { id: { type: 'string' }, at: { type: 'string' }, capacity: { type: 'integer', minimum: 1 } } } },
-              dropoffs: { type: 'array', minItems: 1, items: { type: 'object', required: ['id', 'at', 'output'], additionalProperties: false, properties: { id: { type: 'string' }, at: { type: 'string' }, output: { type: 'string' } } } },
+              pickups: { type: 'array', minItems: 1, items: { type: 'object', required: ['id', 'at'], additionalProperties: false, properties: { id: { type: 'string' }, at: { type: 'string' }, capacity: { type: 'integer', minimum: 1 }, place: { type: 'array', items: { type: 'number' }, minItems: 2, maxItems: 2 }, queueHeading: { type: 'number' } } } },
+              dropoffs: { type: 'array', minItems: 1, items: { type: 'object', required: ['id', 'at', 'output'], additionalProperties: false, properties: { id: { type: 'string' }, at: { type: 'string' }, output: { type: 'string' }, place: { type: 'array', items: { type: 'number' }, minItems: 2, maxItems: 2 } } } },
+              carry: { type: 'object', additionalProperties: false, properties: { ahead: { type: 'number' }, height: { type: 'number' } } },
             },
           },
           {

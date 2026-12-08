@@ -210,8 +210,11 @@ export const fleetRenderer: EquipmentRenderer = (node, ctx) => {
       if (fl.kind === 'forklift') {
         bodies.set(i, x.pos.x - c * 0.2, x.pos.y, x.pos.z - s * 0.2, x.yaw, 1.6, 1.2, 1.0);
         // Mast at the front and the forks below the load.
-        extra.set(2 * i, x.pos.x + c * 0.65, x.pos.y, x.pos.z + s * 0.65, x.yaw, 0.1, 2.1, 0.9);
-        extra.set(2 * i + 1, x.pos.x + c * 1.15, x.pos.y + 0.08, x.pos.z + s * 1.15, x.yaw, 1.0, 0.05, 0.8);
+        // The forks reach from the mast to 0.5 m past the load's centre.
+        const fork = fl.carry.ahead + 0.05;
+        const mast = Math.max(0.65, fl.carry.ahead - 0.5);
+        extra.set(2 * i, x.pos.x + c * mast, x.pos.y, x.pos.z + s * mast, x.yaw, 0.1, 2.1, 0.9);
+        extra.set(2 * i + 1, x.pos.x + c * fork, x.pos.y + fl.carry.height - 0.07, x.pos.z + s * fork, x.yaw, Math.max(0.2, 2 * (fork - mast) - 0.1), 0.05, 0.8);
       } else {
         bodies.set(i, x.pos.x, x.pos.y, x.pos.z, x.yaw, 0.95, 0.3, 0.7);
         // A status strip: yellow while working, grey while idle or down.

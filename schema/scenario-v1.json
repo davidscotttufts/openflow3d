@@ -1260,6 +1260,17 @@
                     "capacity": {
                       "type": "integer",
                       "minimum": 1
+                    },
+                    "place": {
+                      "type": "array",
+                      "items": {
+                        "type": "number"
+                      },
+                      "minItems": 2,
+                      "maxItems": 2
+                    },
+                    "queueHeading": {
+                      "type": "number"
                     }
                   }
                 }
@@ -1284,7 +1295,27 @@
                     },
                     "output": {
                       "type": "string"
+                    },
+                    "place": {
+                      "type": "array",
+                      "items": {
+                        "type": "number"
+                      },
+                      "minItems": 2,
+                      "maxItems": 2
                     }
+                  }
+                }
+              },
+              "carry": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "ahead": {
+                    "type": "number"
+                  },
+                  "height": {
+                    "type": "number"
                   }
                 }
               }

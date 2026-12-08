@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   CollisionWorld,
   DEG,
+  Depalletizer,
+  Fleet,
   Palletizer,
   Path,
   Rng,
@@ -225,5 +227,113 @@ describe('legs clear of equipment', () => {
     expect(w.overlaps(leg, { x: 5, y: 0, z: 3 })).toEqual(['st#table']);
     expect(w.overlaps(leg, { x: 5.95, y: 0, z: 3 })).toEqual(['st#operator']);
     expect(w.overlaps(leg, { x: 5, y: 0, z: 1.5 })).toEqual([]);
+  });
+});
+
+describe('fleet pickups and drop-offs', () => {
+  // A forklift lane along x; loads wait 1.85 m to the side (+z) and queue further away.
+  const setup = (opts: { place?: [number, number]; queueHeading?: number } = {}) => {
+    const sim = new Simulation();
+    const fleet = new Fleet(sim, {
+      id: 'fl',
+      kind: 'forklift',
+      waypoints: { home: vec3(0, 0, 0), pick: vec3(6, 0, 0), drop: vec3(12, 0, 0) },
+      lanes: [['home', 'pick'], ['pick', 'drop']],
+      vehicles: 1,
+      handlingTime: 2,
+      carry: { ahead: 1.85, height: 0.15 },
+    });
+    const sink = new Sink(sim, { id: 'sink' });
+    const pick = fleet.addPickup({ id: 'in', at: 'pick', capacity: 3, ...opts });
+    fleet.addDropoff({ id: 'out', at: 'drop', output: sink, place: [0, -1.85] });
+    return { sim, fleet, pick };
+  };
+  const lane = box(13, 1.2, 2);
+
+  it('waiting loads stand at the place and queue away from the lane', () => {
+    const { sim, pick } = setup({ place: [0, 1.85], queueHeading: 90 });
+    const loads = [0, 1, 2].map(() => sim.createLoad({ length: 1.2, width: 0.8, height: 1 }));
+    for (const l of loads) pick.accept(l);
+    const p = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 };
+    const zs: number[] = [];
+    for (const l of loads) {
+      pick.poseOf(l, p);
+      expect(p.x).toBeCloseTo(6);
+      expect(p.yaw).toBeCloseTo(90 * DEG);
+      // Clear of the lane strip along x.
+      expect(overlap(box(l.length, l.width, l.height), p, lane, { x: 6, y: 0, z: 0 })).toBe(false);
+      zs.push(p.z);
+    }
+    expect(zs[0]).toBeCloseTo(1.85);
+    expect(zs[1]).toBeCloseTo(1.85 + 1.3);
+    expect(zs[2]).toBeCloseTo(1.85 + 2.6);
+  });
+
+  it('a loading vehicle faces the place, so the load sits on its forks', () => {
+    const { sim, fleet, pick } = setup({ place: [0, 1.85], queueHeading: 90 });
+    new Source(sim, { id: 'src', output: pick, interval: 60, make: () => ({ length: 1.2, width: 0.8, height: 1 }) });
+    const v = fleet.vehicles[0]!;
+    const p = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 };
+    let sawLoading = false;
+    let sawUnloading = false;
+    while (sim.time < 300) {
+      sim.step();
+      if (v.state === 'loading') {
+        sawLoading = true;
+        expect(v.yaw).toBeCloseTo(90 * DEG);
+      }
+      if (v.state === 'unloading' && v.load) {
+        sawUnloading = true;
+        expect(v.yaw).toBeCloseTo(-90 * DEG);
+        fleet.poseOf(v.load, p);
+        expect(p.x).toBeCloseTo(12);
+        expect(p.z).toBeCloseTo(-1.85);
+        expect(p.y).toBeCloseTo(0.15);
+      }
+    }
+    expect(sawLoading && sawUnloading).toBe(true);
+    expect(sim.metrics.count('sink.consumed')).toBeGreaterThan(3);
+  });
+
+  it('defaults are unchanged: queue along −x from the waypoint, load 1.1 m ahead', () => {
+    const sim = new Simulation();
+    const f = new Fleet(sim, { id: 'f', kind: 'forklift', waypoints: { a: vec3(0, 0, 0), b: vec3(5, 0, 0) }, lanes: [['a', 'b']], vehicles: 1 });
+    expect(f.carry).toEqual({ ahead: 1.1, height: 0.15 });
+    const amr = new Fleet(new Simulation(), { id: 'g', waypoints: { a: vec3(0, 0, 0) }, lanes: [], vehicles: 1 });
+    expect(amr.carry).toEqual({ ahead: 0, height: 0.38 });
+    const pick = f.addPickup({ id: 'in', at: 'b' });
+    const a = sim.createLoad({ length: 1, width: 1, height: 1 });
+    const b = sim.createLoad({ length: 1, width: 1, height: 1 });
+    pick.accept(a);
+    pick.accept(b);
+    const p = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 };
+    pick.poseOf(b, p);
+    expect([p.x, p.z, p.yaw]).toEqual([5 - 1.1, 0, 0]);
+  });
+});
+
+describe('collision world: vehicles and pallet cells', () => {
+  it('lane strips take the vehicle size when given', () => {
+    const sim = new Simulation();
+    new Fleet(sim, { id: 'fl', waypoints: { a: vec3(0, 0, 0), b: vec3(10, 0, 0) }, lanes: [['a', 'b']], vehicles: 1 });
+    const leg = cylinder(0.03, 1);
+    expect(simulationWorld(sim).overlaps(leg, { x: 5, y: 0, z: 0.9 })).toEqual([]);
+    const sized = simulationWorld(sim, { vehicles: { fl: { length: 3.4, width: 2 } } });
+    expect(sized.overlaps(leg, { x: 5, y: 0, z: 0.9 })).toEqual(['fl#lane0']);
+    // Half a vehicle past the end waypoint.
+    expect(sized.overlaps(leg, { x: 11.6, y: 0, z: 0 })).toEqual(['fl#lane0']);
+    expect(sized.overlaps(leg, { x: 11.8, y: 0, z: 0 })).toEqual([]);
+  });
+
+  it('palletizer and depalletizer frame posts', () => {
+    const sim = new Simulation();
+    new Palletizer(sim, { id: 'pz', position: vec3(0, 0, 0) });
+    new Depalletizer(sim, { id: 'dp', position: vec3(10, 0, 0), yaw: 90 * DEG });
+    const w = simulationWorld(sim);
+    const leg = cylinder(0.03, 2);
+    expect(w.overlaps(leg, { x: 0.95, y: 0, z: -0.75 })).toEqual(['pz#post2']);
+    expect(w.overlaps(leg, { x: 0, y: 0, z: 0 })).toEqual([]);
+    // Turned 90°: local (0.95, 0.75) lands at world (10 − 0.75, 0.95).
+    expect(w.overlaps(leg, { x: 9.25, y: 0, z: 0.95 })).toHaveLength(1);
   });
 });

@@ -18,11 +18,15 @@ Geometry fixes, so nothing floats, stands inside equipment or passes through any
   - `operator: "none"` makes a machine, drawn closed with no person.
   - `operatorAt` places the operator.
   - Workstations take `operatorAt` too.
-- **Fleet pickups:** waiting loads queue by their own lengths.
+- **Fleets:**
+  - Waiting loads at a pickup queue by their own lengths.
+  - Pickups and drop-offs take `place` (where loads wait or go down, off the waypoint and the lane), and pickups take `queueHeading`. A vehicle turns to face the place while loading or unloading.
+  - `carry` sets where a carried load sits, e.g. on a forklift's forks.
+- **Collision world:** `simulationWorld` includes palletizer and depalletizer frame posts, and its `vehicles` option sizes a fleet's lane strips to its vehicles.
 - **Conveyor supports:**
   - Track `supports`: `"legs"` (the default), `"hangers"` up to the view's `ceiling` (default 6 m), or `"none"`.
   - Legs that would hit a lower belt, a table, an operator or a vehicle lane are moved along the belt, or left out.
-- **Scenario files:** they accept the new options (`supports`, `columns`, `slotPitch`, `operator`, `operatorAt`, `trailer`).
+- **Scenario files:** they accept the new options (`supports`, `columns`, `slotPitch`, `operator`, `operatorAt`, `trailer`, `carry`, `place`, `queueHeading`).
 
 ## 1.0.0-rc.2
 

@@ -1,4 +1,5 @@
 import { Fleet } from '../equipment/fleet.js';
+import { Depalletizer, Palletizer } from '../equipment/palletizer.js';
 import { Station } from '../equipment/station.js';
 import { Workstation, WorkstationPort } from '../equipment/workstation.js';
 import type { Load } from '../load.js';
@@ -13,12 +14,19 @@ export interface SimulationWorldOptions {
   beltStep?: number;
   /** Width of the strip kept clear along a vehicle lane, in metres. Default 1.4. */
   laneWidth?: number;
+  /**
+   * Vehicle sizes by fleet id, in metres. A fleet listed here gets lane strips
+   * as wide as its vehicles and reaching half a vehicle past each waypoint,
+   * as high as `height` (default 2), in place of `laneWidth`.
+   */
+  vehicles?: Record<string, { length: number; width: number; height?: number }>;
 }
 
 /**
  * The fixed equipment of a simulation as collision bodies, each tagged with
  * its node's id: conveyor beds, station and workstation tables, operators
- * (upright cylinders) and vehicle lanes (a strip 2 m high along each lane).
+ * (upright cylinders), palletizer and depalletizer frame posts, and vehicle
+ * lanes (a strip 2 m high along each lane).
  * Use it to place things clear of equipment, e.g. conveyor legs.
  */
 export function simulationWorld(sim: Simulation, opts: SimulationWorldOptions = {}): CollisionWorld {
@@ -68,14 +76,26 @@ export function simulationWorld(sim: Simulation, opts: SimulationWorldOptions = 
       toWorld(f, ws.operatorAt[0], 0, ws.operatorAt[1], p);
       world.add(`${ws.id}#operator`, cylinder(ws.operator === 'robot' ? 0.3 : 0.3, 1.75), { x: p.x, y: 0, z: p.z }, ws.id);
     } else if (n instanceof Fleet) {
-      const w = opts.laneWidth ?? 1.4;
+      const size = opts.vehicles?.[n.id];
+      const w = size ? size.width : (opts.laneWidth ?? 1.4);
+      const extra = size ? size.length : 0;
+      const h = size?.height ?? 2;
       n.lanes.forEach(([a, b], i) => {
         const A = n.waypoints[a]!;
         const B = n.waypoints[b]!;
         const len = Math.hypot(B.x - A.x, B.z - A.z);
         if (len < 1e-9) return;
-        world.add(`${n.id}#lane${i}`, box(len, w, 2), { x: (A.x + B.x) / 2, y: Math.min(A.y, B.y), z: (A.z + B.z) / 2, yaw: Math.atan2(B.z - A.z, B.x - A.x) }, n.id);
+        world.add(`${n.id}#lane${i}`, box(len + extra, w, h), { x: (A.x + B.x) / 2, y: Math.min(A.y, B.y), z: (A.z + B.z) / 2, yaw: Math.atan2(B.z - A.z, B.x - A.x) }, n.id);
       });
+    } else if (n instanceof Palletizer || n instanceof Depalletizer) {
+      // The cell's four frame posts.
+      const f = n.frame;
+      let k = 0;
+      for (const x of [-0.95, 0.95])
+        for (const z of [-0.75, 0.75]) {
+          toWorld(f, x, 0, z, p);
+          world.add(`${n.id}#post${k++}`, box(0.1, 0.1, 2.7), { x: p.x, y: f.origin.y, z: p.z, yaw: f.yaw }, n.id);
+        }
     }
   }
   return world;
