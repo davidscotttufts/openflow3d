@@ -37,3 +37,18 @@ describe('people and robots', () => {
     expect(variants.filter((v) => v === 2).length).toBe(5);
   });
 });
+
+describe('people DNA', () => {
+  it('gives every person one of four outfits and hairstyles; the afro only with the african skin', async () => {
+    const { dnaOf } = await import('../src/three/people.js');
+    const seen = { outfit: new Set<number>(), hair: new Set<number>() };
+    for (const k of keys) {
+      const d = dnaOf(k);
+      seen.outfit.add(d.outfit);
+      seen.hair.add(d.hairStyle);
+      if (d.sex === 'male' && d.hairStyle === 3) expect(d.skin).toBe('african');
+    }
+    expect([...seen.outfit].sort()).toEqual([0, 1, 2, 3]);
+    expect([...seen.hair].sort()).toEqual([0, 1, 2, 3]);
+  });
+});

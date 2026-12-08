@@ -1,5 +1,6 @@
 // Packs the people and the robot for examples/assets: rotation-only clips (they never fight the
-// figure's proportions), meshopt, quantized; people get WebP textures at 1024 and four skins per sex.
+// figure's proportions), meshopt, quantized; people get WebP textures at 1024 (hair at 512) and four
+// skins per sex.
 //
 //   node scripts/people/pack.mjs <built-dir> <mpfb-skins-dir> [out-dir = examples/assets]
 //
@@ -51,7 +52,10 @@ for (const sex of ['male', 'female']) {
       m.setRoughnessFactor(m.getName() === 'eyes' ? 0.2 : 0.8);
       m.setMetallicFactor(0);
     }
-    return [weld(), simplify({ simplifier: MeshoptSimplifier, ratio: 0.55, error: 0.002 }), resample(), dedup(), prune(), textureCompress({ encoder: sharp, targetFormat: 'webp', resize: [1024, 1024], quality: 82 })];
+    return [weld(), simplify({ simplifier: MeshoptSimplifier, ratio: 0.55, error: 0.002 }), resample(), dedup(), prune(),
+      // Hair is seen small and its textures are the heaviest: 512 is enough.
+      textureCompress({ encoder: sharp, targetFormat: 'webp', pattern: /^(short|afro|ponytail|bob|braid)/, resize: [512, 512], quality: 82 }),
+      textureCompress({ encoder: sharp, targetFormat: 'webp', resize: [1024, 1024], quality: 82 })];
   });
   // Skins: african, east asian, european, and a medium tone (latino / middle eastern) from the european skin.
   const src = { african: `young_african_${sex}/young_darkskinned_${sex}_diffuse.png`, asian: `young_asian_${sex}/young_lightskinned_${sex}_diffuse3.png`, european: `young_caucasian_${sex}/young_lightskinned_${sex}_diffuse.png` };

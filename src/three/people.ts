@@ -1,6 +1,6 @@
 // People with "DNA": one MakeHuman figure (CC0, in examples/assets) varied per person. Two
 // builds (man, woman) share a rig and clip names; each person gets a skin (four), a height
-// (three), hair and clothes shades, all from a stable key, so the same layout always has the
+// (three), one of four outfits and four hairstyles, hair and clothes shades, all from a stable key, so the same layout always has the
 // same people and a new layout gets a new mix.
 import type { ModelSpec } from './models.js';
 import { type Material, type Mesh, type MeshStandardMaterial, type Object3D, SRGBColorSpace, type Texture, TextureLoader } from 'three';
@@ -20,6 +20,13 @@ export interface Dna {
   /** Hair shade 0..3 (dark to light); clothes shade 0..2. */
   hair: number;
   clothes: number;
+  /**
+   * Outfit 0..3 and hairstyle 0..3: the figure's `outfit_<n>` and `hair_<n>` meshes. Men: overalls,
+   * T-shirt, denim shirt, work jacket; short cuts and an afro. Women: T-shirt, overalls, white
+   * T-shirt, denim shirt; ponytail, bob, braid, short.
+   */
+  outfit: number;
+  hairStyle: number;
 }
 
 /** Spread a key's bits so neighbouring keys give unrelated people. */
@@ -32,13 +39,17 @@ function mix(k: number): number {
 export function dnaOf(key: number): Dna {
   const h = mix(key);
   const skin = SKINS[(h >>> 1) % 4]!;
+  const sex = SEXES[h & 1]!;
   return {
-    sex: SEXES[h & 1]!,
+    sex,
     skin,
     height: ((h >>> 3) % 3) as 0 | 1 | 2,
     // Darker hair is more common for every skin; light hair only with the european skin.
     hair: skin === 'european' ? (h >>> 5) % 4 : (h >>> 5) % 2,
     clothes: (h >>> 7) % 3,
+    outfit: (h >>> 9) % 4,
+    // The afro (the man's style 3) only with the african skin.
+    hairStyle: (h >>> 11) % (sex === 'male' && skin !== 'african' ? 3 : 4),
   };
 }
 
@@ -139,16 +150,22 @@ export function peopleSlot(base: string, opts: PeopleOptions = {}): ModelSpec {
       }
       const d = dnaOf(key);
       copy.scale.setScalar(HEIGHTS[d.sex][d.height] / MODELLED[d.sex]);
+      // One outfit and one hairstyle show; a figure without them (an older model) shows all it has.
+      copy.traverse((o) => {
+        const part = /^(outfit|hair)_(\d)/.exec(o.name);
+        if (part) o.visible = Number(part[2]) === (part[1] === 'outfit' ? d.outfit : d.hairStyle);
+      });
       copy.traverse((o) => {
         const mesh = o as Mesh;
-        if (!mesh.isMesh) return;
+        if (!mesh.isMesh || !mesh.visible) return;
         const m = mesh.material as MeshStandardMaterial;
+        const item = /^(outfit|hair)_\d/.exec(mesh.name)?.[0] ?? /^(outfit|hair)_\d/.exec(mesh.parent?.name ?? '')?.[0] ?? '';
         if (m.name === 'skin') {
           mesh.material = variantOf(m, `skin:${d.sex}:${d.skin}`, (c) => (c.map = skinTexture(d.sex, d.skin)));
         } else if (m.name === 'hair' || m.name === 'brows') {
-          mesh.material = variantOf(m, `${m.name}:${d.sex}:${d.hair}`, (c) => c.color.setScalar(HAIR[d.hair]!));
+          mesh.material = variantOf(m, `${m.name}:${item}:${d.sex}:${d.hair}`, (c) => c.color.setScalar(HAIR[d.hair]!));
         } else if (m.name === 'clothes') {
-          mesh.material = variantOf(m, `clothes:${d.sex}:${d.clothes}`, (c) => c.color.setRGB(...CLOTHES[d.clothes]!));
+          mesh.material = variantOf(m, `clothes:${item}:${d.sex}:${d.clothes}`, (c) => c.color.setRGB(...CLOTHES[d.clothes]!));
         }
       });
     },

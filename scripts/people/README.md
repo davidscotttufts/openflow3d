@@ -33,8 +33,9 @@ saved preferences.
 
 ## What the scripts do
 
-- `build_human.py` builds one figure (phenotype, work clothes, hair, the CC0 skin), names the
-  materials by role (`skin`, `hair`, `brows`, `clothes`, `eyes`, `shoes`) so `peopleSlot` can swap
+- `build_human.py` builds one figure (phenotype, four outfits and four hairstyles as separate
+  meshes `outfit_<n>` and `hair_<n>`, the CC0 skin), hides the body only where every outfit covers
+  it, names the materials by role (`skin`, `hair`, `brows`, `clothes`, `eyes`, `shoes`) so `peopleSlot` can swap
   skins and tint hair and clothes, and writes the clips from bone directions in the armature's
   frame (+X the figure's left, −Y forward, +Z up).
 - `build_robot.py` keeps the man's rig and clips and replaces the body with rigid shells, each bound
