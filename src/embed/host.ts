@@ -21,11 +21,12 @@ export interface SceneConnection {
   select(id: number | null): void;
   /** Show or hide the scene's own controls. */
   showControls(show: boolean): void;
-  /** Draw exactly `time`; resolves when the frame is drawn. */
+  /** Draw exactly `time`; resolves when the frame is drawn, rejects if the scene reports an error for it or on disconnect. */
   render(time: number): Promise<void>;
   /** Frame updates (time, KPIs), at most every `ms`. Returns an unsubscribe function. */
   onFrame(fn: (f: SceneFrame) => void, ms?: number): () => void;
   onError(fn: (message: string) => void): () => void;
+  /** Stop listening; pending `render` promises reject (later ones reject at once). */
   disconnect(): void;
 }
 
@@ -37,12 +38,13 @@ export interface SceneConnection {
 export function connectScene(iframe: HTMLIFrameElement): SceneConnection {
   const frameFns = new Set<(f: SceneFrame) => void>();
   const errorFns = new Set<(m: string) => void>();
-  const pending = new Map<number, () => void>();
+  const pending = new Map<number, { resolve: () => void; reject: (e: Error) => void }>();
   let nextId = 1;
   let interval = 0;
   let resolveReady!: (v: { title: string; duration: number; kpis: string[] }) => void;
   const ready = new Promise<{ title: string; duration: number; kpis: string[] }>((r) => (resolveReady = r));
   let isReady = false;
+  let closed = false;
   const queue: HostMessage[] = [];
 
   const send = (m: HostMessage) => {
@@ -58,6 +60,7 @@ export function connectScene(iframe: HTMLIFrameElement): SceneConnection {
     const m = e.data as SceneMessage;
     switch (m.type) {
       case 'ready':
+        if (isReady) break; // a repeat, in answer to a later hello
         isReady = true;
         resolveReady({ title: m.title, duration: m.duration, kpis: m.kpis });
         for (const q of queue.splice(0)) send(q);
@@ -67,15 +70,25 @@ export function connectScene(iframe: HTMLIFrameElement): SceneConnection {
         for (const f of frameFns) f(m);
         break;
       case 'rendered':
-        pending.get(m.id)?.();
+        pending.get(m.id)?.resolve();
         pending.delete(m.id);
         break;
       case 'error':
+        if (m.id !== undefined && pending.has(m.id)) {
+          pending.get(m.id)!.reject(new Error(m.message));
+          pending.delete(m.id);
+        }
         for (const f of errorFns) f(m.message);
         break;
     }
   };
   window.addEventListener('message', onMessage);
+  // The scene may have posted `ready` before this listener existed: ask it to say so again.
+  const hello = () => {
+    if (!closed && !isReady) iframe.contentWindow?.postMessage({ of3d: 1, type: 'hello' } satisfies HostMessage, '*');
+  };
+  hello();
+  iframe.addEventListener?.('load', hello);
 
   return {
     ready,
@@ -89,8 +102,9 @@ export function connectScene(iframe: HTMLIFrameElement): SceneConnection {
     showControls: (show) => send({ of3d: 1, type: 'controls', show }),
     render(time) {
       const id = nextId++;
-      return new Promise<void>((res) => {
-        pending.set(id, res);
+      if (closed) return Promise.reject(new Error('openflow3d: scene disconnected'));
+      return new Promise<void>((resolve, reject) => {
+        pending.set(id, { resolve, reject });
         send({ of3d: 1, type: 'render', time, id });
       });
     },
@@ -111,10 +125,16 @@ export function connectScene(iframe: HTMLIFrameElement): SceneConnection {
       return () => errorFns.delete(fn);
     },
     disconnect() {
+      if (closed) return;
+      closed = true;
       window.removeEventListener('message', onMessage);
+      iframe.removeEventListener?.('load', hello);
       frameFns.clear();
       errorFns.clear();
+      const err = new Error('openflow3d: scene disconnected');
+      for (const p of pending.values()) p.reject(err);
       pending.clear();
+      queue.length = 0;
     },
   };
 }

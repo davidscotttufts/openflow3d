@@ -20,7 +20,7 @@ import type { Pose } from '../core/math.js';
 import type { Simulation } from '../core/simulation.js';
 import type { Theme } from './theme.js';
 
-/** Geometry for a load: an open-top tote with walls, base at y = 0, 1 × 1 × 1 before scaling. */
+/** Geometry for a load: a plain box standing in for a tote, base at y = 0, 1 × 1 × 1 before scaling. */
 export function toteGeometry(): BufferGeometry {
   // A box is cheap and reads well at a distance. Real models come in through model slots.
   const g = new BoxGeometry(1, 1, 1);

@@ -26,9 +26,12 @@ export function installRenderHook(view: FlowView, opts: RenderHookOptions = {}):
   const ready = Promise.resolve(opts.ready).then(() => undefined);
   target.renderReady = ready;
   target.render = async (t: number) => {
+    const time = Number(t);
+    if (!Number.isFinite(time)) throw new RangeError(`render(t): t must be a finite number of seconds, got ${String(t)}`);
     await ready;
     if (view.playing) view.pause();
-    view.renderAt(Number(t));
+    // Clamped to the run: a capture tool asking past the end gets the last frame, not a long hang.
+    view.renderAt(Math.max(0, opts.duration !== undefined ? Math.min(time, opts.duration) : time));
   };
   if (opts.duration !== undefined) target.duration = opts.duration;
   target.fps = opts.fps ?? 30;

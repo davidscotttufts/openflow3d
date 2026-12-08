@@ -1,0 +1,57 @@
+# React and react-three-fiber
+
+openflow3d has two React entry points:
+
+- `openflow3d/react`: `<OpenFlowView>` and a small UI kit (`ControlBar`, `KpiPanel`, `LoadInspector`, `LineChart`, `CapacityCurve`, `ScenarioSliders`). It works with React 18 and 19 and does not need react-three-fiber. The view owns its canvas, camera, lights and controls.
+- `openflow3d/r3f`: `<FlowScene>`, the simulation as a react-three-fiber scene graph, for apps that already have a `<Canvas>`. This entry is experimental: it may change in a minor version.
+
+## `<OpenFlowView>`: which props rebuild the view
+
+| Prop | On change |
+|---|---|
+| `source` | Rebuilds the view (a new FlowView; `onReady` is called again). |
+| `speed` | Applied to the live view. |
+| `models` | Applied to the live view (`setModels`). The library stays yours to dispose. |
+| `heat` | Applied to the live view (`setHeat`). |
+| `bottlenecks` | Applied to the live view (`setBottlenecks`). Compared by value, so an inline `{ threshold: 0.9 }` is fine. |
+| `initialView` | Switches the live view to it (`setView`). |
+| `onReady`, `onSelect` | The latest callbacks are used; no rebuild. |
+| everything else (`theme`, `lighting`, `quality`, `renderer`, `renderers`, `strings`, `tooltip`, `keyboard`, ...) | Read only when the view is built. To apply a change, give the component a new `key`. |
+
+```tsx
+import { OpenFlowView, ControlBar } from 'openflow3d/react';
+
+<OpenFlowView source={timeline} speed={10} heat={heat} bottlenecks={{ threshold: 0.9 }} style={{ height: 600 }}>
+  <ControlBar duration={3600} restart />
+</OpenFlowView>;
+```
+
+Invalid values throw a `RangeError` from the view (a negative or non-finite speed, an unknown heat map, view or lighting preset).
+
+The UI kit takes its text from the view's `strings` (see [accessibility](accessibility.md)); `LineChart`, `CapacityCurve` and `ScenarioSliders` also take a `strings` prop.
+
+## `<FlowScene>` in your own `<Canvas>`
+
+`<FlowScene>` brings the equipment and loads, nothing else: add your own camera, lights and controls. It advances the simulation on each frame (`playing`, `speed`, `maxStepsPerFrame`) and builds equipment with the same context as `FlowView`, so conveyor supports stop above obstacles and hangers reach `ceiling` (default 6 m).
+
+```tsx
+import { Canvas } from '@react-three/fiber';
+import { OrbitControls } from '@react-three/drei';
+import { FlowScene } from 'openflow3d/r3f';
+
+export function Plant({ sim }: { sim: Simulation }) {
+  const [selected, setSelected] = useState<number | null>(null);
+  return (
+    <Canvas shadows camera={{ position: [18, 14, 18], fov: 45 }}>
+      <hemisphereLight args={[0xffffff, 0x8d8d8d, 1.6]} />
+      <directionalLight position={[10, 20, 8]} intensity={2.2} castShadow />
+      <FlowScene source={sim} speed={10} ceiling={8} theme={{ belt: 0x333333 }} selectedId={selected} onSelectLoad={setSelected} />
+      <OrbitControls makeDefault />
+    </Canvas>
+  );
+}
+```
+
+What rebuilds the scene: a new `source`, `models` or `ceiling`, or a `theme` with different values. The theme is compared by value, so an inline object does not rebuild the scene on every render. When the scene is rebuilt or unmounted, its geometries and materials are freed, except those that belong to the model library (yours to dispose) and the shared material cache.
+
+`drei` is only used in the example; openflow3d does not depend on it.

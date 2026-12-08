@@ -32,6 +32,8 @@ export async function createFlowView(opts: CreateViewOptions): Promise<FlowView 
   view.dispose = () => {
     dispose();
     r.dispose();
+    // The view only removes canvases of renderers it made; this one was made here.
+    r.domElement.remove();
   };
   return Object.assign(view, { backend: (r.backend?.isWebGPUBackend ? 'webgpu' : 'webgl') as 'webgpu' | 'webgl' });
 }

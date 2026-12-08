@@ -22,6 +22,9 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
  */
 export type LightingPreset = 'daylight' | 'studio' | 'warehouse' | 'flat';
 
+/** Every lighting preset. */
+export const LIGHTING_PRESETS: readonly LightingPreset[] = ['daylight', 'studio', 'warehouse', 'flat'];
+
 export interface Lighting {
   /** The main shadow-casting light, if any (positioned over the layout by the view). */
   sun: DirectionalLight | null;
@@ -51,7 +54,8 @@ export function applyLighting(scene: Scene, renderer: WebGLRenderer | null, pres
     scene.add(sun.target);
   };
   const env = (intensity: number) => {
-    if (!renderer) return;
+    // PMREMGenerator is WebGL-only: a WebGPU renderer (or a stub) gets no environment map.
+    if (!renderer || !(renderer as { isWebGLRenderer?: boolean }).isWebGLRenderer) return;
     pmrem = new PMREMGenerator(renderer);
     const room = new RoomEnvironment();
     environment = pmrem.fromScene(room, 0.04).texture;

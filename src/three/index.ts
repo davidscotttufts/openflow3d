@@ -25,6 +25,9 @@ export {
   ModelLibrary,
   PreparedModel,
   ModelAnimator,
+  MODEL_SLOTS,
+  MODEL_SLOT_PREFIXES,
+  isKnownSlot,
   type ModelSource,
   type ModelSpec,
   type ModelSlots,
@@ -33,7 +36,7 @@ export {
   type ModelLoaderOptions,
   type AnimationDrive,
 } from './models.js';
-export { applyLighting, PBR, type LightingPreset, type Lighting } from './lighting.js';
+export { applyLighting, PBR, LIGHTING_PRESETS, type LightingPreset, type Lighting } from './lighting.js';
 export { installRenderHook, type RenderHookOptions } from './render-hook.js';
 export { sorterRenderer, workstationRenderer, fleetRenderer, palletizerRenderer, dockRenderer, TRUCK_WELL, crewRenderer, liveFleetRenderer, handlingRenderers, orientedBox } from './handling.js';
 export { type Strings, defaultStrings, clock } from './strings.js';

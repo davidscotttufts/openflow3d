@@ -19,7 +19,13 @@ export type HostMessage =
   /** Draw exactly time `time`; the scene answers with `rendered` and the same `id`. */
   | { of3d: 1; type: 'render'; time: number; id: number }
   /** Ask for frame updates at most every `ms` (0 stops them). Default 250. */
-  | { of3d: 1; type: 'subscribe'; ms: number };
+  | { of3d: 1; type: 'subscribe'; ms: number }
+  /**
+   * Sent by the host when it connects (and when the frame loads): a scene that is
+   * already ready answers with `ready` again, so a host that connects after the
+   * scene's first `ready` was posted still learns of it.
+   */
+  | { of3d: 1; type: 'hello' };
 
 export interface KpiValue {
   name: string;
@@ -31,7 +37,8 @@ export type SceneMessage =
   | { of3d: 1; type: 'ready'; title: string; duration: number; kpis: string[] }
   | { of3d: 1; type: 'frame'; time: number; playing: boolean; speed: number; kpis: KpiValue[]; selected: number | null }
   | { of3d: 1; type: 'rendered'; id: number; time: number }
-  | { of3d: 1; type: 'error'; message: string };
+  /** A command failed. `id` is the request's id when it was a `render`. */
+  | { of3d: 1; type: 'error'; message: string; id?: number };
 
 export const isOf3dMessage = (d: unknown): d is { of3d: 1; type: string } =>
   !!d && typeof d === 'object' && (d as { of3d?: unknown }).of3d === 1 && typeof (d as { type?: unknown }).type === 'string';

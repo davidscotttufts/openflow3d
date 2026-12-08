@@ -1,0 +1,248 @@
+// @vitest-environment jsdom
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { InstancedMesh } from 'three';
+import { Path, Simulation, Sink, Source, Station, Timeline, vec3 } from '../src/core/index.js';
+import { FlowView, defaultDescribeNode, defaultStrings, formatDuration } from '../src/three/index.js';
+
+/** A renderer that draws nothing: enough for FlowView in jsdom (no WebGL there). */
+function stubRenderer() {
+  const canvas = document.createElement('canvas');
+  return {
+    domElement: canvas,
+    setPixelRatio() {},
+    setSize() {},
+    render() {},
+    dispose() {},
+    shadowMap: { enabled: false, type: 0 },
+    info: { render: { calls: 0, triangles: 0 } },
+    outputColorSpace: '',
+    toneMapping: 0,
+  } as never;
+}
+
+function build(sim: Simulation) {
+  const sink = new Sink(sim, { id: 'sink' });
+  const st = new Station(sim, { id: 'st', position: vec3(5, 0.8, 0), processTime: 3, output: sink });
+  const t = sim.track({ id: 't', path: Path.line(vec3(0, 0.8, 0), vec3(5, 0.8, 0)) }).connect(st);
+  new Source(sim, { id: 'in', output: t, interval: () => sim.rng.exp(4) });
+}
+
+const views: FlowView[] = [];
+function view(opts: Partial<ConstructorParameters<typeof FlowView>[0]> = {}) {
+  const container = document.createElement('div');
+  document.body.append(container);
+  let source = opts.source;
+  if (!source) {
+    const sim = new Simulation({ seed: 3 });
+    build(sim);
+    source = sim;
+  }
+  const v = new FlowView({ container, source, renderer: stubRenderer(), autoplay: false, ...opts });
+  views.push(v);
+  return { v, container };
+}
+afterEach(() => {
+  for (const v of views.splice(0)) v.dispose();
+  document.body.innerHTML = '';
+});
+
+const key = (v: FlowView, k: string) => v.renderer.domElement.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true }));
+const flush = () => new Promise((r) => queueMicrotask(() => r(undefined)));
+
+/** Every instanced buffer of the load layer, for exact comparison. */
+function loadBuffers(v: FlowView): number[][] {
+  const out: number[][] = [];
+  v.loads.object.traverse((o) => {
+    if (o instanceof InstancedMesh) {
+      out.push([o.count], Array.from(o.instanceMatrix.array.slice(0, o.count * 16)));
+      if (o.instanceColor) out.push(Array.from(o.instanceColor.array.slice(0, o.count * 3)));
+    }
+  });
+  return out;
+}
+
+describe('FlowView (stub renderer)', () => {
+  it('keyboard: play/pause, speed, seek, views, heat, summary', async () => {
+    const { v } = view();
+    const canvas = v.renderer.domElement;
+    expect(canvas.getAttribute('role')).toBe('application');
+    expect(canvas.tabIndex).toBe(0);
+    expect(canvas.getAttribute('aria-label')).toBe(defaultStrings.canvasLabel);
+    const help = document.getElementById(canvas.getAttribute('aria-describedby')!)!;
+    expect(help.textContent).toBe(defaultStrings.keyboardHelp);
+
+    key(v, ' ');
+    expect(v.playing).toBe(true);
+    key(v, 'k');
+    expect(v.playing).toBe(false);
+    key(v, '+');
+    expect(v.speed).toBe(2);
+    key(v, '-');
+    expect(v.speed).toBe(1);
+    key(v, '.');
+    expect(v.time).toBeCloseTo(10);
+    key(v, '2');
+    expect(v.view).toBe('plan');
+    key(v, '1');
+    expect(v.view).toBe('orbit');
+    key(v, 'h');
+    expect(v.heat).toBe('congestion');
+    key(v, 'h');
+    expect(v.heat).toBe('utilisation');
+    key(v, 'h');
+    expect(v.heat).toBe(null);
+    key(v, 'n');
+    expect(v.selected).not.toBeNull();
+    key(v, 'Escape');
+    expect(v.selected).toBeNull();
+    key(v, 's');
+    await flush();
+    const live = [...document.querySelectorAll('[aria-live="polite"]')].map((e) => e.textContent);
+    expect(live.join(' ')).toMatch(/^Time 00:00:10\. Paused\. \d+ loads? in the system\.$/);
+  });
+
+  it('summary() reads time, state, loads, selection', () => {
+    const { v } = view();
+    v.seek(30);
+    expect(v.summary()).toMatch(/^Time 00:00:30\. Paused\. \d+ loads? in the system\.$/);
+    const id = [...v.sim.loads][0]!.id;
+    v.select(id);
+    expect(v.summary()).toContain(`Selected: load #${id}, at `);
+  });
+
+  it('heat legend shows for a heat map and hides without one', () => {
+    const { v, container } = view({ heat: 'congestion' });
+    const legend = container.querySelector('.of3d-heat-legend') as HTMLElement;
+    expect(legend.style.display).toBe('block');
+    expect(legend.textContent).toContain(defaultStrings.heatCongestion);
+    v.setHeat('utilisation');
+    expect(legend.textContent).toContain(defaultStrings.heatUtilisation);
+    v.setHeat(null);
+    expect(legend.style.display).toBe('none');
+  });
+
+  it('markers and bottleneck callouts are drawn as hidden-from-AT overlays', () => {
+    const { v, container } = view({ bottlenecks: { threshold: 0, max: 2 } });
+    v.seek(120);
+    const callouts = [...container.querySelectorAll('.of3d-bottleneck')] as HTMLElement[];
+    expect(callouts.length).toBeGreaterThan(0);
+    expect(callouts.every((c) => c.getAttribute('aria-hidden') === 'true')).toBe(true);
+    expect(v.bottlenecks.length).toBeLessThanOrEqual(2);
+    v.setMarkers(() => [{ at: { x: 1, y: 1, z: 0 }, text: 'A' }, { at: { x: 2, y: 1, z: 0 }, text: 'B', color: 0xff0000 }]);
+    const markers = [...container.querySelectorAll('.of3d-marker')] as HTMLElement[];
+    expect(markers.map((m) => m.textContent)).toEqual(['A', 'B']);
+    expect(markers.every((m) => m.style.display === 'block' && m.getAttribute('aria-hidden') === 'true')).toBe(true);
+    v.setMarkers(null);
+    expect(markers.every((m) => m.style.display === 'none')).toBe(true);
+    v.setBottlenecks(false);
+    expect(callouts.every((c) => c.style.display === 'none')).toBe(true);
+  });
+
+  it('dispose removes every overlay and listener; a disposed view ignores play', () => {
+    const { v, container } = view({ stats: true, bottlenecks: true });
+    v.setMarkers(() => [{ at: { x: 0, y: 0, z: 0 }, text: 'x' }]);
+    const canvas = v.renderer.domElement;
+    v.dispose();
+    // The canvas belongs to the caller's renderer: it stays; everything the view added goes.
+    expect([...container.children]).toEqual([canvas]);
+    v.play();
+    expect(v.playing).toBe(false);
+    key(v, ' ');
+    expect(v.playing).toBe(false);
+    v.dispose(); // twice is fine
+  });
+
+  it('seek is deterministic: t=900 directly equals 300 → 1200 → 900', () => {
+    const a = view({ source: new Timeline((sim) => build(sim), { seed: 7 }) }).v;
+    const b = view({ source: new Timeline((sim) => build(sim), { seed: 7 }) }).v;
+    a.seek(900);
+    b.seek(300);
+    b.seek(1200);
+    b.seek(900);
+    expect(b.time).toBeCloseTo(a.time, 9);
+    const ba = loadBuffers(a);
+    expect(ba[0]![0]).toBeGreaterThan(0);
+    expect(loadBuffers(b)).toEqual(ba);
+    expect(b.summary()).toBe(a.summary());
+  }, 60_000);
+});
+
+describe('FlowView input validation', () => {
+  it('speed must be finite and >= 0', () => {
+    const { v } = view();
+    expect(() => (v.speed = Number.NaN)).toThrow(RangeError);
+    expect(() => (v.speed = -5)).toThrow(RangeError);
+    expect(() => (v.speed = Infinity)).toThrow(RangeError);
+    v.speed = 0;
+    expect(v.speed).toBe(0);
+    expect(() => view({ speed: Number.NaN })).toThrow(/speed must be a finite number >= 0/);
+  });
+
+  it('setView, setHeat, heat and lighting options reject unknown values', () => {
+    const { v } = view();
+    expect(() => v.setView('weird' as never)).toThrow(/view must be one of orbit, plan, ride/);
+    expect(v.view).toBe('orbit');
+    expect(() => v.setHeat('bogus' as never)).toThrow(/heat must be null or one of congestion, utilisation/);
+    expect(v.heat).toBe(null);
+    expect(() => view({ heat: 'bogus' as never })).toThrow(RangeError);
+    expect(() => view({ lighting: 'neon' as never })).toThrow(/lighting must be one of daylight, studio, warehouse, flat/);
+  });
+
+  it('seek and renderAt reject non-finite times; negative means 0', () => {
+    const { v } = view();
+    expect(() => v.seek(Number.NaN)).toThrow(RangeError);
+    expect(() => v.seek(Infinity)).toThrow(RangeError);
+    expect(() => v.renderAt(Number.NaN)).toThrow(RangeError);
+    const tl = view({ source: new Timeline((sim) => build(sim)) }).v;
+    tl.seek(20);
+    tl.seek(-5);
+    expect(tl.time).toBe(0);
+  });
+
+  it('seek(1e12) stops at maxSeekSteps instead of hanging', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { v } = view({ maxSeekSteps: 1000 });
+    const t0 = performance.now();
+    v.seek(1e12);
+    expect(v.time).toBeCloseTo(1000 * v.sim.dt, 6);
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/maxSeekSteps/));
+    const tl = view({ source: new Timeline((sim) => build(sim)), maxSeekSteps: 500 }).v;
+    tl.renderAt(1e12);
+    expect(tl.time).toBeCloseTo(500 * tl.sim.dt, 6);
+    expect(performance.now() - t0).toBeLessThan(5000);
+    warn.mockRestore();
+  });
+});
+
+describe('FlowView text (i18n)', () => {
+  it('default load label and tooltips come from strings', () => {
+    const strings = {
+      loadAt: (h: string) => `bei ${h}`,
+      loadTo: (d: string) => `nach ${d}`,
+      loadInSystem: (d: string) => `im System ${d}`,
+      duration: (s: number) => `${Math.round(s)} Sek.`,
+      nodeStation: (id: string, busy: number) => `${id} · Station · ${busy}% belegt`,
+    };
+    const { v } = view({ strings });
+    v.seek(30);
+    const load = [...v.sim.loads].find((l) => l.holder)!;
+    v.select(load.id);
+    expect(v.summary()).toMatch(/bei \w+, .*im System \d+ Sek\./);
+    expect(v.strings.loadAt('x')).toBe('bei x');
+    expect(defaultDescribeNode(v.sim.node('st'), v.sim, v.strings)).toMatch(/^st · Station · \d+% belegt$/);
+    // English defaults unchanged.
+    expect(formatDuration(75)).toBe('1 min 15 s');
+    expect(defaultDescribeNode(v.sim.node('st'), v.sim)).toMatch(/^st · station\nbusy \d+% · \d+\/\d+ here\nopen$/);
+    expect(formatDuration(75, { ...defaultStrings, ...strings })).toBe('75 Sek.');
+  });
+
+  it('canvas label and keyboard help are translatable; keyboard: false gives a plain image', () => {
+    const { v } = view({ strings: { canvasLabel: 'Simulationsansicht', keyboardHelp: 'Leertaste: Start/Pause' } });
+    const c = v.renderer.domElement;
+    expect(c.getAttribute('aria-label')).toBe('Simulationsansicht');
+    expect(document.getElementById(c.getAttribute('aria-describedby')!)!.textContent).toBe('Leertaste: Start/Pause');
+    const quiet = view({ keyboard: false }).v.renderer.domElement;
+    expect(quiet.getAttribute('role')).toBe('img');
+    expect(quiet.tabIndex).toBe(-1);
+  });
+});

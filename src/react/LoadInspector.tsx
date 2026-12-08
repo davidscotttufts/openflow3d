@@ -40,6 +40,7 @@ export function LoadInspector(props: LoadInspectorProps) {
     ) : null;
   }
   const sim = view.sim;
+  const t = (view as { strings?: Strings }).strings ?? defaultStrings;
   const fields = props.fields ? props.fields(load, sim) : Object.entries(load.data).map(([k, val]) => [k, String(val)] as [string, ReactNode]);
   const history = load.history.slice(-(props.historyLength ?? 8));
   return (
@@ -48,17 +49,17 @@ export function LoadInspector(props: LoadInspectorProps) {
         <h3 style={{ margin: 0, fontSize: 14 }}>
           {load.kind} #{load.id}
         </h3>
-        <button type="button" style={{ ...button(), padding: '1px 8px' }} onClick={() => view.select(null)} aria-label={((view as { strings?: Strings }).strings ?? defaultStrings).clearSelection}>
+        <button type="button" style={{ ...button(), padding: '1px 8px' }} onClick={() => view.select(null)} aria-label={t.clearSelection}>
           ×
         </button>
       </header>
       <dl style={{ display: 'grid', gridTemplateColumns: 'auto 1fr', gap: '2px 12px', margin: '6px 0' }}>
-        <dt style={muted}>At</dt>
+        <dt style={muted}>{t.inspectorAt}</dt>
         <dd style={{ margin: 0, fontWeight: 600 }}>{load.holder?.id ?? '—'}</dd>
-        <dt style={muted}>Going to</dt>
+        <dt style={muted}>{t.inspectorGoingTo}</dt>
         <dd style={{ margin: 0 }}>{load.dest ?? '—'}</dd>
-        <dt style={muted}>In system</dt>
-        <dd style={{ margin: 0 }}>{formatDuration(sim.time - load.createdAt)}</dd>
+        <dt style={muted}>{t.inspectorInSystem}</dt>
+        <dd style={{ margin: 0 }}>{formatDuration(sim.time - load.createdAt, t)}</dd>
         {fields.map(([k, val]) => [
           <dt key={`k-${k}`} style={muted}>
             {k}

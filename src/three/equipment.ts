@@ -2,11 +2,13 @@ import {
   CylinderGeometry,
   SphereGeometry,
   DoubleSide,
+  FrontSide,
   Euler,
   Group,
   InstancedMesh,
   type BufferGeometry,
   type Material,
+  type Side,
   Matrix4,
   Mesh,
   MeshStandardMaterial,
@@ -34,7 +36,7 @@ export interface EquipmentVisual {
 
 export interface BuildContext {
   theme: Theme;
-  material(color: number, opts?: { side?: typeof DoubleSide; roughness?: number; metalness?: number }): Material;
+  material(color: number, opts?: { side?: Side; roughness?: number; metalness?: number }): Material;
   /** Models that replace built-in shapes, by slot. */
   models?: ModelLibrary | null;
   /** True when a floor support at (x, z) up to `top` would pass through other equipment. */
@@ -469,14 +471,14 @@ export const defaultRenderers: EquipmentRenderer[] = [modelRenderer, trackRender
 export function materialCache(): BuildContext['material'] & { dispose(): void; owns(m: unknown): boolean } {
   const cache = new Map<string, Material>();
   const fn = ((color: number, opts: Parameters<BuildContext['material']>[1] = {}) => {
-    const key = `${color}|${opts.side ?? 0}|${opts.roughness ?? 0.7}|${opts.metalness ?? 0.05}`;
+    const key = `${color}|${opts.side ?? FrontSide}|${opts.roughness ?? 0.7}|${opts.metalness ?? 0.05}`;
     let m = cache.get(key);
     if (!m) {
       m = new MeshStandardMaterial({
         color,
         roughness: opts.roughness ?? 0.7,
         metalness: opts.metalness ?? 0.05,
-        side: opts.side,
+        side: opts.side ?? FrontSide,
       });
       cache.set(key, m);
     }

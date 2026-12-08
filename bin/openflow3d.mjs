@@ -18,7 +18,7 @@ import {
   VERSION,
 } from '../dist/core/index.js';
 import { formatReport, inspectGltf } from '../dist/assets/index.js';
-import { buildOpenwopViewer, buildScenePage } from './build-scene.mjs';
+import { HEAT_KINDS, LIGHTING_PRESETS, buildOpenwopViewer, buildScenePage } from './build-scene.mjs';
 
 const HELP = `openflow3d ${VERSION}
 
@@ -235,6 +235,8 @@ switch (cmd) {
       break;
     }
     if (files.length !== 1 || !flags.out) fail(HELP);
+    if (flags.lighting !== undefined && !LIGHTING_PRESETS.includes(flags.lighting)) fail(`--lighting must be one of ${LIGHTING_PRESETS.join(', ')}, not "${flags.lighting}"`);
+    if (flags.heat !== undefined && !HEAT_KINDS.includes(flags.heat)) fail(`--heat must be one of ${HEAT_KINDS.join(', ')}, not "${flags.heat}"`);
     const scenario = read(files[0]);
     let page;
     try {

@@ -14,7 +14,7 @@ npx openflow3d build scenario.json -o scene.html --models models.json --heat uti
 default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; connect-src data: blob:
 ```
 
-Hosts that allow only inline scripts can show it unchanged. The page reports its size and fails the build past `--budget` (default 2048 KiB). The runtime is about 830 KiB, or about 230 KiB gzipped. Most of that is three.js.
+Hosts that allow only inline scripts can show it unchanged. The page reports its size and fails the build past `--budget` (default 2048 KiB). The runtime is about 955 KiB, or about 270 KiB gzipped (measured for this release; the build fails past 280 KiB gzipped). Most of that is three.js. The goods-to-person example page is about 960 KiB without models and about 1,020 KiB with the four sample models.
 
 `models.json` maps model slots to files next to it, in the same format as `loadModels` (see [assets.md](assets.md)). Meshopt-compressed models add `'wasm-unsafe-eval'` to the policy, because the decoder is WebAssembly. Draco and KTX2 files need external decoder files, so `build` refuses them. Use `assets optimize` without `--ktx2` for embedded scenes.
 
@@ -27,7 +27,7 @@ Pages made by `build`, and any page that calls `installRenderHook(view, { ready,
 | Global | Meaning |
 |---|---|
 | `renderReady` | Promise; resolves when frames can be drawn (models loaded) |
-| `render(t)` | Draws exactly simulation time `t` (seconds) and resolves once the frame is on the canvas. The first call pauses live playback. |
+| `render(t)` | Draws exactly simulation time `t` (seconds) and resolves once the frame is on the canvas. The first call pauses live playback. `t` must be finite (else it rejects with a RangeError); it is clamped to `[0, duration]`. |
 | `duration` | Run length in seconds |
 | `fps` | Suggested frames per second (30) |
 
@@ -70,7 +70,7 @@ const stop = scene.onFrame((f) => updateKpis(f.kpis), 500);
 scene.onError((message) => console.warn(message));
 ```
 
-`?embed` hides the scene's own controls; `showControls(true)` brings them back. Commands sent before the scene is ready are queued. Every message carries `of3d: 1`, and the types are exported from `openflow3d/embed` for hosts that speak the protocol without this helper. `examples/browser/embed.html` is a working host page.
+`?embed` hides the scene's own controls; `showControls(true)` brings them back. Commands sent before the scene is ready are queued. The host sends `hello` when it connects (and when the frame loads), and a scene that is already ready answers with `ready` again, so a host that connects late doesn't wait forever. Seek and render times are clamped to `[0, duration]`; a non-finite time is an error. An error for a `render` request carries its `id`, and `scene.render(t)` rejects with it; `disconnect()` rejects any render still pending. Every message carries `of3d: 1`, and the types are exported from `openflow3d/embed` for hosts that speak the protocol without this helper. `examples/browser/embed.html` is a working host page.
 
 To answer the protocol in a page of your own, call `serveEmbed(view, { title, duration, kpis })`.
 
@@ -80,7 +80,7 @@ To answer the protocol in a page of your own, call `serveEmbed(view, { title, du
 npx openflow3d build --target openwop-plugin -o entry.html
 ```
 
-This writes the entry page of an OpenWOP `frontend-plugin` pack (`surface: "artifact-viewer"`, `hostApi: ["artifact.read"]`). It holds no scene. On `host.init` it reads the artifact over `ui-plugin/1`, expects a payload of `{ scenario, title?, view?, models?, files? }`, validates the scenario, and shows it. If the scenario is invalid, it shows the problems in the frame. It makes no network requests and is about 830 KiB, under the 2 MiB entry limit. `examples/browser/openwop-host.html` is a stand-in host that runs the handshake.
+This writes the entry page of an OpenWOP `frontend-plugin` pack (`surface: "artifact-viewer"`, `hostApi: ["artifact.read"]`). It holds no scene. On `host.init` it reads the artifact over `ui-plugin/1`, expects a payload of `{ scenario, title?, view?, models?, files? }`, validates the scenario, and shows it. If the scenario is invalid, it shows the problems in the frame. It makes no network requests and is about 960 KiB, under the 2 MiB entry limit. `examples/browser/openwop-host.html` is a stand-in host that runs the handshake.
 
 ## Capturing video
 

@@ -64,6 +64,8 @@ export function flattenForExport(root: Object3D, opts: UsdzOptions = {}): Group 
     if (opts.exclude?.test(o.name)) return;
     if (o instanceof InstancedMesh) {
       const n = Math.min(o.count, max);
+      if (o.count > max)
+        console.warn(`exportUSDZ: "${o.name || 'instanced mesh'}" has ${o.count} instances; only the first ${max} are exported (raise maxInstances)`);
       const mat = Array.isArray(o.material) ? o.material[0]! : o.material;
       for (let i = 0; i < n; i++) {
         o.getMatrixAt(i, m);

@@ -106,7 +106,8 @@ export function KpiPanel(props: KpiPanelProps) {
 
   if (!view) return null;
   const sim = view.sim;
-  const title = ((view as { strings?: Strings } | null)?.strings ?? defaultStrings).keyFigures;
+  const strings = (view as { strings?: Strings } | null)?.strings ?? defaultStrings;
+  const title = strings.keyFigures;
   const shown = asSheet && !open ? props.kpis.slice(0, 1) : props.kpis;
   const sheetStyle: CSSProperties = {
     ...panel,
@@ -149,7 +150,7 @@ export function KpiPanel(props: KpiPanelProps) {
               <b style={{ fontVariantNumeric: 'tabular-nums' }}>{fmt(val)}</b>
             </div>
             {k.chart ? (
-              <LineChart label={k.label} xs={s?.xs ?? []} ys={s?.ys ?? []} format={fmt} formatX={formatClock} style={{ marginTop: 2, marginBottom: 4 }} />
+              <LineChart label={k.label} strings={strings} xs={s?.xs ?? []} ys={s?.ys ?? []} format={fmt} formatX={formatClock} style={{ marginTop: 2, marginBottom: 4 }} />
             ) : null}
           </div>
         );

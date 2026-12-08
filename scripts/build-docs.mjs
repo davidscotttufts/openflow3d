@@ -31,6 +31,7 @@ const pages = [
   ['docs/ai.md', 'ai.html', 'AI assistants (MCP)'],
   ['docs/assets.md', 'assets.html', '3D models'],
   ['docs/embedding.md', 'embedding.html', 'Embedding and video'],
+  ['docs/react.md', 'react.html', 'React and react-three-fiber'],
   ['docs/import.md', 'import.html', 'Importing a layout'],
   ['docs/live.md', 'live.html', 'Live data (VDA 5050, MQTT)'],
   ['docs/usd-webgpu.md', 'usd-webgpu.html', 'OpenUSD and WebGPU'],

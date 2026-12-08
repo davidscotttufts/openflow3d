@@ -1,0 +1,133 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { connectScene } from '../src/embed/host.js';
+import { serveEmbed } from '../src/embed/scene-side.js';
+import { installRenderHook } from '../src/three/render-hook.js';
+import type { FlowView } from '../src/three/view.js';
+
+/** A FlowView stand-in that records what the scene side asks of it. */
+function fakeView() {
+  const calls: string[] = [];
+  let playing = true;
+  let time = 0;
+  const view = {
+    get playing() {
+      return playing;
+    },
+    speed: 1,
+    selected: null,
+    get sim() {
+      return { time };
+    },
+    on: () => () => {},
+    pause: () => {
+      playing = false;
+      calls.push('pause');
+    },
+    seek: (t: number) => {
+      time = t;
+      calls.push(`seek ${t}`);
+    },
+    renderAt: (t: number) => {
+      time = t;
+      calls.push(`renderAt ${t}`);
+    },
+  } as unknown as FlowView;
+  return { view, calls };
+}
+
+// The scene runs in a frame: give this window a parent that records what is posted to it.
+const posted: { type: string; [k: string]: unknown }[] = [];
+const parent = { postMessage: (m: { type: string }) => posted.push(m) };
+const realParent = Object.getOwnPropertyDescriptor(window, 'parent');
+const fromHost = (data: unknown) => window.dispatchEvent(Object.assign(new Event('message'), { data, source: parent }));
+const tick = () => new Promise((r) => setTimeout(r, 0));
+
+beforeEach(() => {
+  posted.length = 0;
+  Object.defineProperty(window, 'parent', { value: parent, configurable: true });
+});
+afterEach(() => {
+  if (realParent) Object.defineProperty(window, 'parent', realParent);
+});
+
+describe('serveEmbed (scene side)', () => {
+  it('posts ready once ready, and again when a late host says hello', async () => {
+    const { view } = fakeView();
+    let release!: () => void;
+    const stop = serveEmbed(view, { title: 'T', duration: 600, kpis: [{ name: 'out', value: () => 1 }], ready: new Promise<void>((r) => (release = r)) });
+    fromHost({ of3d: 1, type: 'hello' });
+    await tick();
+    expect(posted).toEqual([]); // not ready yet: nothing to say
+    release();
+    await tick();
+    expect(posted).toEqual([{ of3d: 1, type: 'ready', title: 'T', duration: 600, kpis: ['out'] }]);
+    // A host that connected after that first ready (its listener missed it):
+    fromHost({ of3d: 1, type: 'hello' });
+    await tick();
+    expect(posted.filter((m) => m.type === 'ready').length).toBe(2);
+    stop();
+  });
+
+  it('clamps seek and render times to the run; rejects non-finite times with the request id', async () => {
+    const { view, calls } = fakeView();
+    const stop = serveEmbed(view, { title: 'T', duration: 600, kpis: [] });
+    await tick();
+    fromHost({ of3d: 1, type: 'seek', time: -20 });
+    fromHost({ of3d: 1, type: 'seek', time: 1e12 });
+    fromHost({ of3d: 1, type: 'render', time: 1e12, id: 4 });
+    await tick();
+    fromHost({ of3d: 1, type: 'render', time: 'soon', id: 5 });
+    fromHost({ of3d: 1, type: 'seek', time: null });
+    await tick();
+    expect(calls).toEqual(['seek 0', 'seek 600', 'pause', 'renderAt 600']);
+    expect(posted).toContainEqual({ of3d: 1, type: 'rendered', id: 4, time: 600 });
+    const errors = posted.filter((m) => m.type === 'error');
+    expect(errors[0]).toMatchObject({ id: 5, message: expect.stringMatching(/finite/) });
+    expect(errors[1]).not.toHaveProperty('id');
+    stop();
+  });
+});
+
+describe('connectScene ↔ serveEmbed', () => {
+  it('a host that connects after the scene is ready still resolves ready (hello), and render errors reject', async () => {
+    // Wire a host window and a scene window together through postMessage stand-ins.
+    const hostWin = new EventTarget();
+    const jsdomWin = window;
+    const sceneWin = { postMessage: (m: unknown) => jsdomWin.dispatchEvent(Object.assign(new Event('message'), { data: m, source: parent })) };
+    const toHost = (m: unknown) => hostWin.dispatchEvent(Object.assign(new Event('message'), { data: m, source: sceneWin }));
+    parent.postMessage = ((m: { type: string }) => {
+      posted.push(m);
+      toHost(m);
+    }) as typeof parent.postMessage;
+    const { view } = fakeView();
+    const stop = serveEmbed(view, { title: 'Late', duration: 60, kpis: [] });
+    await tick(); // the scene's ready goes out now: no host is listening yet
+    const realWindow = globalThis.window;
+    // connectScene listens on `window`: point it at the host window for this part.
+    (globalThis as { window: unknown }).window = hostWin;
+    try {
+      const c = connectScene({ contentWindow: sceneWin } as unknown as HTMLIFrameElement);
+      await expect(c.ready).resolves.toEqual({ title: 'Late', duration: 60, kpis: [] });
+      await expect(c.render(30)).resolves.toBeUndefined();
+      await expect(c.render(Number.NaN)).rejects.toThrow(/finite/);
+      c.disconnect();
+    } finally {
+      (globalThis as { window: unknown }).window = realWindow;
+      stop();
+    }
+  });
+});
+
+describe('render hook', () => {
+  it('render(t) rejects non-finite t and clamps to [0, duration]', async () => {
+    const { view, calls } = fakeView();
+    const target: Record<string, unknown> = {};
+    installRenderHook(view, { target, duration: 100 });
+    const render = target.render as (t: number) => Promise<void>;
+    await expect(render(Number.NaN)).rejects.toThrow(RangeError);
+    await render(1e12);
+    await render(-3);
+    expect(calls).toEqual(['pause', 'renderAt 100', 'renderAt 0']);
+  });
+});

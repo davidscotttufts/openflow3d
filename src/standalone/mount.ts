@@ -26,7 +26,17 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Record<string,
   return e;
 }
 
-const fmt = (v: number) => (!Number.isFinite(v) ? '—' : Math.abs(v) <= 1 && v % 1 !== 0 ? `${Math.round(v * 100)}%` : Math.round(v).toLocaleString('en-US'));
+/**
+ * A KPI value as text. Percent only for KPIs that are fractions by definition
+ * (`utilisation` KPIs); other values are never guessed to be percentages, so a
+ * rate of 0.5 per hour shows as 0.5, not 50%.
+ */
+export function formatKpi(v: number, percent: boolean): string {
+  if (!Number.isFinite(v)) return '—';
+  if (percent) return `${Math.round(v * 100)}%`;
+  if (Math.abs(v) < 10 && v % 1 !== 0) return v.toLocaleString('en-US', { maximumFractionDigits: 2 });
+  return Math.round(v).toLocaleString('en-US');
+}
 
 export interface MountOptions {
   /** Hide the controls and wait for models before render(t) (video capture). */
@@ -147,6 +157,8 @@ export function mountScene(data: SceneData, opts: MountOptions = {}): FlowView {
   sync();
 
   const kpiDefs = timeline.context.kpis;
+  // Which KPIs are fractions (0–1), from how the scenario defines them.
+  const percentKpis = new Set((spec.kpis ?? []).filter((k) => k.utilisation !== undefined).map((k) => k.name));
   let last = 0;
   view.on('frame', () => {
     const now = performance.now();
@@ -158,7 +170,7 @@ export function mountScene(data: SceneData, opts: MountOptions = {}): FlowView {
     kpis.replaceChildren(
       ...timeline.context.kpis.map((k) => {
         const row = el('div');
-        row.append(el('span', {}, k.name), el('b', {}, fmt(k.value(sim))));
+        row.append(el('span', {}, k.name), el('b', {}, formatKpi(k.value(sim), percentKpis.has(k.name))));
         return row;
       }),
     );

@@ -1,4 +1,5 @@
 import { type CSSProperties, useId, useState } from 'react';
+import { type Strings, defaultStrings } from '../three/strings.js';
 import { v } from './styles.js';
 
 export interface LineChartProps {
@@ -15,6 +16,8 @@ export interface LineChartProps {
   formatX?: (x: number) => string;
   /** Accessible name. */
   label: string;
+  /** Text for the accessible description (English by default). */
+  strings?: Partial<Strings>;
   style?: CSSProperties;
 }
 
@@ -31,10 +34,11 @@ export function LineChart(props: LineChartProps) {
   const color = props.color ?? v.accent;
   const [hover, setHover] = useState<number | null>(null);
   const titleId = useId();
+  const t = { ...defaultStrings, ...props.strings };
   const pad = { l: 2, r: 2, t: 6, b: 4 };
   if (xs.length < 2) {
     return (
-      <svg width={w} height={h} role="img" aria-label={`${props.label}: collecting data`} style={props.style}>
+      <svg width={w} height={h} role="img" aria-label={t.chartCollecting(props.label)} style={props.style}>
         <line x1={0} x2={w} y1={h - pad.b} y2={h - pad.b} stroke={v.line} />
       </svg>
     );
@@ -65,7 +69,7 @@ export function LineChart(props: LineChartProps) {
       }}
       onPointerLeave={() => setHover(null)}
     >
-      <title id={titleId}>{`${props.label}: latest ${fmt(ys[ys.length - 1]!)}, peak ${fmt(Math.max(...ys))}`}</title>
+      <title id={titleId}>{t.chartSummary(props.label, fmt(ys[ys.length - 1]!), fmt(Math.max(...ys)))}</title>
       <line x1={pad.l} x2={w - pad.r} y1={sy(yMax)} y2={sy(yMax)} stroke={v.line} strokeDasharray="2 3" />
       <line x1={pad.l} x2={w - pad.r} y1={sy(0)} y2={sy(0)} stroke={v.line} />
       <text x={w - pad.r} y={sy(yMax) - 2} textAnchor="end" fontSize={9} fill={v.muted}>
