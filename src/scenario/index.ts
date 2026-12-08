@@ -5,3 +5,4 @@ export { compareScenarios, type Variant, type Comparison, type CompareOptions } 
 export { capacitySweep, type SweepOptions, type SweepSample, type SweepPoint, type SweepResult, type Spread } from './sweep.js';
 export { scenarioJsonSchema } from './schema.js';
 export { layoutToScenario, dxfToLayout, parseDxf, type Layout, type LayoutOptions, type DxfOptions } from './layout.js';
+export { conveyorGraph, graphToScenario, type ConveyorGraph, type ConveyorGraphInput, type ConveyorGraphOptions, type ConveyorRun, type GraphSegment, type GraphScenarioOptions } from './graph.js';

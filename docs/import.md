@@ -52,3 +52,35 @@ a layout tool's JSON) and the rest is the same.
 
 Not imported yet: storage aisles, sorters and fleets. Add them to the scenario by
 hand, or in code after `layoutToScenario`.
+
+## From a planning tool's conveyor graph
+
+Planning and CAD tools often export conveyors as loose pieces: in any order,
+drawn in either direction, with small gaps where modules sit and stray stubs
+from editing. `conveyorGraph` turns that into clean runs:
+
+```ts
+import { conveyorGraph, graphToScenario } from 'openflow3d';
+
+const graph = conveyorGraph({
+  segments: pieces.map((p) => ({ a: [p.x1, p.h1, p.z1], b: [p.x2, p.h2, p.z2], kind: p.type, width: p.width })),
+  markers: entries.map((e) => ({ at: [e.x, e.h, e.z], role: 'start' })),
+});
+const scenario = graphToScenario(graph);
+```
+
+- Ends within 5 cm (and 10 cm in height) are one node; a run is a chain between
+  junctions; closed loops are kept.
+- Direction: a piece's known `flow` decides its run; then start/end markers;
+  then the way most of its pieces were drawn.
+- Repairs: dead ends within 1 m of a run start are joined (and dead starts to a
+  run end); stubs under 1.6 m that lead or come from nowhere are pruned; cycles
+  under 6 m are cut where a run has another way out; corners turning more than
+  10° are rounded (radius up to 1 m, what fits), so loads follow them.
+- Arcs (`arc: { cx, cz, sweep }`) and inclines (different end heights) are kept.
+- All thresholds are options. `stats` reports nodes, joins, pruned runs and
+  rounded corners, for checking an import.
+
+On a 2,000-node planning export this gives a few hundred runs in well under a
+second; a small adapter maps the tool's own fields (heights, piece types, flow
+flags) to `GraphSegment`s.

@@ -4,6 +4,8 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
 
 ## Unreleased
 
+- **Conveyor graphs:** `conveyorGraph` turns loose conveyor pieces from a planning or CAD export (any order and direction, gaps, stubs) into runs with flow direction, joins, pruning, cycle cuts and rounded corners; `graphToScenario` makes a scenario of them.
+- The no-bundler script's size budget is 285 KiB gzipped (was 270), for live data and layout import.
 - **OpenUSD:** `exportUSDZ(scene)` writes the scene as USDZ for Omniverse, Quick Look, Blender and other USD tools (instances expanded with shared geometry, per-instance colours, PBR materials; passes `usdchecker`); `flattenForExport` for other exporters.
 - **WebGPU:** `createFlowView({ backend: 'auto' | 'webgpu' | 'webgl' })` runs the view on three's WebGPURenderer where the browser has it; `view.backend` says which. docs/usd-webgpu.md.
 - **Live data:** `LiveFleet` draws vehicles from live reports (eased motion, fault beacons, loads, stale and dropped vehicles); `vda5050Report` and `vda5050Topic` read VDA 5050 v2 `state` messages; `connectMqtt` (MQTT 3.1.1 over WebSocket, read-only, no dependencies) and `connectWebSocket` bring them in. docs/live.md.
