@@ -65,12 +65,14 @@ describe('sanity checks', () => {
     expect(dropped['arrivals turned away']).toBe('warn');
   });
 
-  it('report loads leaving through other equipment, and skip Little’s law there', () => {
+  it('report loads leaving through other equipment, and still check Little’s law there', () => {
     const { checks } = run(distributionCentreSpec(), 1, 1800);
     const c = checks.find((x) => x.name === 'conservation')!;
     expect(c.status).toBe('pass');
     expect(c.values!.removedElsewhere).toBeGreaterThan(0);
-    expect(checks.find((x) => x.name === "Little's law")!.status).toBe('skip');
+    const little = checks.find((x) => x.name === "Little's law")!;
+    expect(little.status).toBe('pass');
+    expect(little.detail).toMatch(/other than sinks/);
   }, 60_000);
 });
 

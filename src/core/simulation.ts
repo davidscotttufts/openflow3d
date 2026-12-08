@@ -226,8 +226,24 @@ export class Simulation {
 
   /** Remove a load from the system (for example, after it is consumed). */
   removeLoad(load: Load): void {
-    this.loadMap.delete(load.id);
+    if (this.loadMap.delete(load.id)) {
+      this.removedCount++;
+      this.removedSeconds += this.time - load.createdAt;
+    }
     load.holder = null;
+  }
+
+  private removedCount = 0;
+  private removedSeconds = 0;
+
+  /** Loads removed from the system so far, by any equipment (sinks, stations, docks, palletizers…). */
+  get loadsRemoved(): number {
+    return this.removedCount;
+  }
+
+  /** Total time in the system of the loads removed so far, seconds (for Little's law). */
+  get removedLoadSeconds(): number {
+    return this.removedSeconds;
   }
 
   getLoad(id: number): Load | undefined {

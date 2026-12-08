@@ -5,7 +5,20 @@
 import { describe, expect, it, vi } from 'vitest';
 
 const mounted: unknown[] = [];
-vi.mock('../src/standalone/mount.js', () => ({ mountScene: (data: unknown) => void mounted.push(data) }));
+// The stub adds the key-figures panel the real mount lays over the 3D view,
+// with a bottom edge the test controls (jsdom does no layout).
+let kpisBottom = 0;
+vi.mock('../src/standalone/mount.js', () => ({
+  mountScene: (data: unknown) => {
+    mounted.push(data);
+    const kpis = document.createElement('div');
+    kpis.id = 'kpis';
+    kpis.getBoundingClientRect = () => ({ top: 10, bottom: kpisBottom, height: kpisBottom - 10, left: 0, right: 200, width: 200, x: 0, y: 10, toJSON() {} }) as DOMRect;
+    document.body.append(kpis);
+  },
+}));
+let width = 1000;
+Object.defineProperty(document.documentElement, 'clientWidth', { configurable: true, get: () => width });
 
 const queue = {
   version: 1,
@@ -39,9 +52,20 @@ describe('MCP Apps view (mock host)', () => {
 
     toView({ jsonrpc: '2.0', method: 'ui/notifications/tool-result', params: { structuredContent: { scene: { title: 'Queue', scenario: queue } } } });
     expect(mounted).toEqual([{ title: 'Queue', scenario: queue, view: undefined }]);
-    const size = fromView.filter((m) => m.method === 'ui/notifications/size-changed');
-    expect(size).toHaveLength(1);
-    expect(size[0].params.height).toBeGreaterThan(0);
+    // Sized from the content: the 3D view is 3:5 of the width (1000 px → 600).
+    const sizes = () => fromView.filter((m) => m.method === 'ui/notifications/size-changed').map((m) => m.params.height);
+    expect(sizes()).toEqual([600]);
+    // A narrower frame: the view asks for less (but not under 320 px).
+    width = 400;
+    window.dispatchEvent(new Event('resize'));
+    expect(sizes()).toEqual([600, 320]);
+    // Panels taller than the view: it asks for enough to show them.
+    kpisBottom = 700;
+    window.dispatchEvent(new Event('resize'));
+    expect(sizes()).toEqual([600, 320, 708]);
+    // Nothing changed: no repeat message.
+    window.dispatchEvent(new Event('resize'));
+    expect(sizes()).toHaveLength(3);
 
     // A second result does not mount twice; teardown is answered.
     toView({ jsonrpc: '2.0', method: 'ui/notifications/tool-result', params: { structuredContent: { scene: { scenario: queue } } } });

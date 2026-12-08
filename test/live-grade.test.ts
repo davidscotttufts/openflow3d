@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { LiveFleet, Simulation, connectMqtt, mqttConnect, vda5050Report } from '../src/core/index.js';
+import { LiveFleet, Simulation, connectMqtt, connectWebSocket, mqttConnect, vda5050Report } from '../src/core/index.js';
 
 const state = (serial: string, headerId: number, x: number, extra: Record<string, unknown> = {}) => ({
   headerId,
@@ -133,5 +133,39 @@ describe('MQTT connection: robustness', () => {
     expect(() => mqttConnect('c', 30, undefined, 'secret')).toThrow(/password needs a username/);
     const { FakeSocket } = fakeSocket();
     expect(() => connectMqtt('ws://b', { topics: ['#'], password: 'x', onMessage: () => {}, WebSocket: FakeSocket })).toThrow(/password needs a username/);
+  });
+
+  it('an error thrown by onMessage is reported, and later messages still arrive', () => {
+    const { sockets, FakeSocket } = fakeSocket();
+    const got: unknown[] = [];
+    const statuses: string[] = [];
+    const onMessage = (_t: string, p: unknown) => {
+      if ((p as { bad?: boolean }).bad) throw new Error('handler broke');
+      got.push(p);
+    };
+    const onStatus = (s: string, d?: string) => statuses.push(`${s}${d ? `: ${d}` : ''}`);
+    const conn = connectMqtt('ws://b', { topics: ['#'], onMessage, onStatus, WebSocket: FakeSocket, reconnect: 0 });
+    sockets[0].onopen();
+    sockets[0].onmessage(buf([0x20, 2, 0, 0]));
+    const pub = (json: string) => {
+      const body = [0, 1, 116, ...new TextEncoder().encode(json)];
+      return buf([0x30, body.length, ...body]);
+    };
+    // Both packets in one frame: the second must still be delivered.
+    const a = new Uint8Array(pub('{"bad":true}').data);
+    const b = new Uint8Array(pub('{"a":2}').data);
+    expect(() => sockets[0].onmessage({ data: new Uint8Array([...a, ...b]).buffer })).not.toThrow();
+    expect(statuses).toContain('error: onMessage threw on t: handler broke');
+    expect(got).toEqual([{ a: 2 }]);
+    conn.close();
+
+    const ws = fakeSocket();
+    const st2: string[] = [];
+    const c2 = connectWebSocket('ws://x', { onMessage, onStatus: (s, d) => st2.push(`${s}${d ? `: ${d}` : ''}`), WebSocket: ws.FakeSocket, reconnect: 0 });
+    expect(() => ws.sockets[0].onmessage({ data: '{"bad":true}' })).not.toThrow();
+    ws.sockets[0].onmessage({ data: '{"a":3}' });
+    expect(st2).toContain('error: onMessage threw: handler broke');
+    expect(got).toEqual([{ a: 2 }, { a: 3 }]);
+    c2.close();
   });
 });

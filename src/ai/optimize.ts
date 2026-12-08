@@ -26,14 +26,18 @@ type Json = Record<string, unknown> | unknown[];
 
 function parsePath(path: string): (string | number | { id: string })[] {
   const out: (string | number | { id: string })[] = [];
-  const re = /([^.[\]]+)|\[(\d+)\]|\[id=([^\]]+)\]/g;
+  // Bare keys, [index], ["quoted key"] (as diffScenarios writes keys with
+  // dots or brackets), [id=x] and [id="quoted id"].
+  const re = /([^.[\]]+)|\[(\d+)\]|\[("(?:[^"\\]|\\.)*")\]|\[id=("(?:[^"\\]|\\.)*")\]|\[id=([^\]"]+)\]/g;
   let m: RegExpExecArray | null;
   let at = 0;
   while ((m = re.exec(path))) {
     if (m.index !== at && path[at] !== '.') throw new Error(`Bad path "${path}" near position ${at}`);
     if (m[1] !== undefined) out.push(m[1]);
     else if (m[2] !== undefined) out.push(Number(m[2]));
-    else out.push({ id: m[3]! });
+    else if (m[3] !== undefined) out.push(JSON.parse(m[3]) as string);
+    else if (m[4] !== undefined) out.push({ id: JSON.parse(m[4]) as string });
+    else out.push({ id: m[5]! });
     at = re.lastIndex;
     if (path[at] === '.') at++;
   }

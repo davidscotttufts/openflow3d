@@ -16,15 +16,39 @@ const request = (method: string, params: unknown) =>
     send({ id, method, params });
   });
 
-// Tell the host how tall the view wants to be (ui/notifications/size-changed).
-// The page fills its frame (absolutely placed 3D view and panels), so it has
-// no natural content height: it asks for a fixed one, once it has something to show.
-const VIEW_HEIGHT = 560;
-let sized = false;
+// Tell the host how tall the view wants to be (ui/notifications/size-changed),
+// from its content: the 3D view, 3:5 of the frame's width (320–720 px), and
+// at least down to the bottom of the panels and messages laid over it (the
+// toolbar, the key figures, an error box). It is sent again when the width or
+// the panels change. The height never depends on the frame's own height, so a
+// host resizing the frame to it cannot set off a loop.
+function contentHeight(doc: Document = document): number {
+  const width = doc.documentElement.clientWidth || 800;
+  let h = Math.round(Math.min(720, Math.max(320, width * 0.6)));
+  for (const e of doc.querySelectorAll<HTMLElement>('#bar, #kpis, [role=alert]')) {
+    const r = e.getBoundingClientRect();
+    if (r.height > 0) h = Math.max(h, Math.ceil(r.bottom + (doc.defaultView?.scrollY ?? 0) + 8));
+  }
+  return h;
+}
+let sentHeight = 0;
+function sendSize(): void {
+  const height = contentHeight();
+  if (height === sentHeight) return;
+  sentHeight = height;
+  send({ method: 'ui/notifications/size-changed', params: { height } });
+}
+let watching = false;
 function watchSize(): void {
-  if (sized) return;
-  sized = true;
-  send({ method: 'ui/notifications/size-changed', params: { height: VIEW_HEIGHT } });
+  sendSize();
+  if (watching) return;
+  watching = true;
+  window.addEventListener('resize', sendSize);
+  if (typeof ResizeObserver !== 'undefined') {
+    const ro = new ResizeObserver(sendSize);
+    ro.observe(document.body);
+    for (const e of document.querySelectorAll('#bar, #kpis')) ro.observe(e);
+  }
 }
 
 function fail(message: string): void {

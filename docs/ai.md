@@ -67,8 +67,10 @@ tool's result attached. When a client cancels a plain request
 resource, an MCP Apps view. The view is one self-contained page with no
 network access. It asks the host to start (`ui/initialize`), plays the scene
 from the tool result (`ui/notifications/tool-result`) with play, speed, seek,
-plan view and heat maps, and asks for a height with
-`ui/notifications/size-changed`. Its handshake is tested against a mock host
+plan view and heat maps. It asks for a height with
+`ui/notifications/size-changed`, sized from its content: 3:5 of the frame's
+width for the 3D view (320–720 px), or more if the panels over it reach
+further down. It asks again when the width or the panels change. Its handshake is tested against a mock host
 in jsdom (the 3D mount stubbed); it has not been tested in a real MCP Apps
 host by the test suite.
 
