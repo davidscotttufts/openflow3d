@@ -456,10 +456,12 @@
     "evaluateBatch": "function",
     "EvaluateOptions": "interface",
     "Evaluation": "interface",
+    "fitGaussianProcess": "function",
     "fleetAgents": "function",
     "FleetAgents": "interface",
     "FleetAgentsOptions": "interface",
     "FlowMonitor": "class",
+    "GaussianProcess": "interface",
     "LanguageModel": "interface",
     "languageModelDecider": "function",
     "LanguageModelDecider": "interface",
@@ -486,6 +488,10 @@
     "ScenarioEnv": "class",
     "ScoreModel": "interface",
     "StationView": "interface",
+    "Surrogate": "interface",
+    "surrogateSearch": "function",
+    "SurrogateSearchOptions": "interface",
+    "SurrogateSearchResult": "interface",
     "VehicleAgentPolicy": "interface"
   },
   "./data": {
@@ -497,6 +503,8 @@
     "durations": "function",
     "eventLog": "function",
     "EventMatch": "interface",
+    "FaultInterval": "interface",
+    "faultIntervals": "function",
     "Fit": "interface",
     "FitCandidate": "interface",
     "fitDistribution": "function",
@@ -504,6 +512,8 @@
     "Forecast": "interface",
     "ForecastOptions": "interface",
     "interarrivals": "function",
+    "labelFaults": "function",
+    "LabelledEvent": "interface",
     "LogEvent": "interface",
     "LogOptions": "interface",
     "ObservedLoad": "interface",
@@ -514,6 +524,8 @@
     "ShadowTwin": "class",
     "startFromState": "function",
     "toOcel": "function",
-    "toXes": "function"
+    "toXes": "function",
+    "TrajectoryPoint": "interface",
+    "TrajectoryRecorder": "class"
   }
 }

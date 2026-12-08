@@ -4,3 +4,4 @@ export { fitDistribution, type Fit, type FitCandidate } from './fit.js';
 export { calibrate, type CalibrationTarget, type CalibrateOptions, type Calibration } from './calibrate.js';
 export { startFromState, type ObservedState, type ObservedLoad } from './state.js';
 export { forecast, ShadowTwin, type Forecast, type ForecastOptions, type DriftAlarm, type ShadowOptions } from './shadow.js';
+export { TrajectoryRecorder, faultIntervals, labelFaults, type TrajectoryPoint, type FaultInterval, type LabelledEvent } from './trajectories.js';

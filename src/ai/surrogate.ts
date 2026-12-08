@@ -1,0 +1,216 @@
+import { Rng } from '../core/rng.js';
+import { type DecisionVariable, type EvaluateOptions, type Evaluation, decodeValue, evaluateBatch } from './optimize.js';
+
+/** Predicts an objective from a point in unit space ([0, 1] per variable). */
+export interface Surrogate {
+  predict(x: readonly number[]): { mean: number; sd: number };
+}
+
+function cholesky(A: number[][]): number[][] | null {
+  const n = A.length;
+  const L = A.map(() => new Array<number>(n).fill(0));
+  for (let i = 0; i < n; i++)
+    for (let j = 0; j <= i; j++) {
+      let s = A[i]![j]!;
+      for (let k = 0; k < j; k++) s -= L[i]![k]! * L[j]![k]!;
+      if (i === j) {
+        if (s <= 0) return null;
+        L[i]![i] = Math.sqrt(s);
+      } else L[i]![j] = s / L[j]![j]!;
+    }
+  return L;
+}
+const solveL = (L: number[][], b: number[]) => {
+  const y = b.slice();
+  for (let i = 0; i < y.length; i++) {
+    for (let k = 0; k < i; k++) y[i]! -= L[i]![k]! * y[k]!;
+    y[i]! /= L[i]![i]!;
+  }
+  return y;
+};
+const solveLT = (L: number[][], b: number[]) => {
+  const x = b.slice();
+  for (let i = x.length - 1; i >= 0; i--) {
+    for (let k = i + 1; k < x.length; k++) x[i]! -= L[k]![i]! * x[k]!;
+    x[i]! /= L[i]![i]!;
+  }
+  return x;
+};
+
+/** A fitted Gaussian process, with its leave-one-out error. */
+export interface GaussianProcess extends Surrogate {
+  lengthscale: number;
+  noise: number;
+  /** Root-mean-square leave-one-out error, in objective units. */
+  looRmse: number;
+}
+
+/**
+ * Fit a Gaussian process (squared-exponential kernel, one length scale, noise)
+ * to points in unit space by maximum marginal likelihood over a small grid.
+ * Deterministic: no random restarts. Fine for the tens to a few hundred
+ * evaluations an optimisation makes.
+ */
+export function fitGaussianProcess(X: readonly (readonly number[])[], y: readonly number[]): GaussianProcess {
+  const n = X.length;
+  if (n < 2 || y.length !== n) throw new Error('fitGaussianProcess: need at least 2 points, one value each');
+  const mu = y.reduce((a, b) => a + b, 0) / n;
+  const sy = Math.sqrt(y.reduce((a, b) => a + (b - mu) ** 2, 0) / n) || 1;
+  const z = y.map((v) => (v - mu) / sy);
+  const d2 = X.map((a) => X.map((b) => a.reduce((s, ai, k) => s + (ai - b[k]!) ** 2, 0)));
+  let best: { l: number; s: number; L: number[][]; alpha: number[]; ll: number } | null = null;
+  for (const l of [0.05, 0.1, 0.2, 0.3, 0.5, 0.8, 1.2, 2])
+    for (const s of [1e-6, 1e-4, 1e-3, 1e-2, 0.03, 0.1, 0.3]) {
+      const K = d2.map((row, i) => row.map((d, j) => Math.exp(-d / (2 * l * l)) + (i === j ? s + 1e-9 : 0)));
+      const L = cholesky(K);
+      if (!L) continue;
+      const alpha = solveLT(L, solveL(L, z));
+      let ll = -0.5 * z.reduce((a, zi, i) => a + zi * alpha[i]!, 0);
+      for (let i = 0; i < n; i++) ll -= Math.log(L[i]![i]!);
+      if (!best || ll > best.ll) best = { l, s, L, alpha, ll };
+    }
+  if (!best) throw new Error('fitGaussianProcess: could not fit (duplicate points with different values?)');
+  const { l, s, L, alpha } = best;
+  // Leave-one-out residuals in closed form: alpha_i / (K^-1)_ii.
+  let loo = 0;
+  for (let i = 0; i < n; i++) {
+    const e = new Array<number>(n).fill(0);
+    e[i] = 1;
+    const kinv = solveLT(L, solveL(L, e))[i]!;
+    loo += ((alpha[i]! / kinv) * sy) ** 2;
+  }
+  const Xs = X.map((r) => r.slice());
+  return {
+    lengthscale: l,
+    noise: s,
+    looRmse: Math.sqrt(loo / n),
+    predict(x) {
+      const k = Xs.map((a) => Math.exp(-a.reduce((t, ai, j) => t + (ai - x[j]!) ** 2, 0) / (2 * l * l)));
+      const m = k.reduce((a, ki, i) => a + ki * alpha[i]!, 0);
+      const v = solveL(L, k);
+      const varz = Math.max(1e-12, 1 - v.reduce((a, b) => a + b * b, 0));
+      return { mean: mu + sy * m, sd: sy * Math.sqrt(varz) };
+    },
+  };
+}
+
+const erf = (x: number) => {
+  const sgn = Math.sign(x);
+  const a = Math.abs(x);
+  const t = 1 / (1 + 0.3275911 * a);
+  return sgn * (1 - ((((1.061405429 * t - 1.453152027) * t + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-a * a));
+};
+const expectedImprovement = (best: number, m: number, sd: number) => {
+  if (sd <= 1e-12) return Math.max(0, best - m);
+  const u = (best - m) / sd;
+  return (best - m) * 0.5 * (1 + erf(u / Math.SQRT2)) + sd * Math.exp(-u * u / 2) / Math.sqrt(2 * Math.PI);
+};
+
+export interface SurrogateSearchOptions extends EvaluateOptions {
+  /** Runs allowed in total (candidates × seeds). Default 120. */
+  budget?: number;
+  /** Candidates simulated before the first fit. Default max(6, 2 × variables + 2). */
+  initial?: number;
+  /** Random points the surrogate screens per step. Default 2000. */
+  screen?: number;
+  /** Seed for sampling. Default 1. */
+  seed?: number;
+  /** Build another surrogate (for example an ONNX model) from the points so far. Default: a Gaussian process. */
+  fit?: (X: number[][], y: number[]) => Surrogate;
+}
+
+export interface SurrogateSearchResult {
+  /** The best candidate, as simulated (every pick is confirmed by the full simulation). */
+  best: Evaluation;
+  history: Evaluation[];
+  /** The last surrogate, and its leave-one-out error when it is a Gaussian process. */
+  surrogate: Surrogate;
+  looRmse: number | null;
+}
+
+/**
+ * Surrogate-assisted search (Bayesian optimisation): simulate a spread of
+ * starting candidates, fit a fast stand-in model of the objective, let it
+ * screen thousands of points and pick the most promising by expected
+ * improvement, simulate that, and repeat. Every reported value comes from the
+ * full simulation; the surrogate only chooses what to simulate next. Needs
+ * bounds on every variable (min and max, or choices).
+ */
+export function surrogateSearch(scenario: unknown, vars: readonly DecisionVariable[], opts: SurrogateSearchOptions = {}): SurrogateSearchResult {
+  const d = vars.length;
+  for (const v of vars) if (v.type !== 'choice' && (v.min === undefined || v.max === undefined)) throw new Error(`surrogateSearch: ${v.name} needs min and max`);
+  const seeds = opts.seeds ?? [1, 2, 3];
+  const budget = opts.budget ?? 120;
+  const sign = opts.maximize ? -1 : 1;
+  const rng = new Rng(opts.seed ?? 1);
+  const toValue = (u: number[]) =>
+    u.map((x, i) => {
+      const v = vars[i]!;
+      const c = Math.min(1, Math.max(0, x));
+      return v.type === 'choice' ? Math.round(c * (v.choices!.length - 1)) : (decodeValue(v, v.min! + c * (v.max! - v.min!)) as number);
+    });
+  const toUnit = (x: number[]) => x.map((xi, i) => {
+    const v = vars[i]!;
+    return v.type === 'choice' ? (v.choices!.length > 1 ? xi / (v.choices!.length - 1) : 0.5) : (xi - v.min!) / (v.max! - v.min!);
+  });
+  const seen = new Map<string, Evaluation>();
+  const history: Evaluation[] = [];
+  const X: number[][] = [];
+  const y: number[] = [];
+  let runs = 0;
+  const simulate = (u: number[]): boolean => {
+    const x = toValue(u);
+    const key = JSON.stringify(x);
+    if (seen.has(key)) return false;
+    if (runs + seeds.length > budget) return false;
+    const e = evaluateBatch(scenario, vars, [x], { ...opts, seeds })[0]!;
+    runs += seeds.length;
+    seen.set(key, e);
+    history.push(e);
+    X.push(toUnit(x));
+    y.push(sign * e.objective.mean);
+    return true;
+  };
+  // Latin hypercube start.
+  const n0 = opts.initial ?? Math.max(6, 2 * d + 2);
+  const perms = vars.map(() => {
+    const p = Array.from({ length: n0 }, (_, i) => i);
+    for (let i = n0 - 1; i > 0; i--) {
+      const j = Math.floor(rng.next() * (i + 1));
+      [p[i], p[j]] = [p[j]!, p[i]!];
+    }
+    return p;
+  });
+  for (let i = 0; i < n0; i++) simulate(vars.map((_, k) => (perms[k]![i]! + rng.next()) / n0));
+  const fit = opts.fit ?? fitGaussianProcess;
+  let model: Surrogate = fit(X, y);
+  let stale = 0;
+  while (runs + seeds.length <= budget && stale < 20) {
+    const bestY = Math.min(...y);
+    const bestU = X[y.indexOf(bestY)]!;
+    let pick: number[] | null = null;
+    let pickEi = -1;
+    const n = opts.screen ?? 2000;
+    for (let i = 0; i < n; i++) {
+      // Half global, half near the best so far.
+      const u = i % 2 ? vars.map(() => rng.next()) : bestU.map((b) => Math.min(1, Math.max(0, b + 0.15 * (rng.next() * 2 - 1))));
+      const snapped = toUnit(toValue(u));
+      if (seen.has(JSON.stringify(toValue(u)))) continue;
+      const p = model.predict(snapped);
+      const ei = expectedImprovement(bestY, p.mean, p.sd);
+      if (ei > pickEi) {
+        pickEi = ei;
+        pick = snapped;
+      }
+    }
+    if (!pick || !simulate(pick)) {
+      stale++;
+      if (!pick) break;
+      continue;
+    }
+    stale = 0;
+    model = fit(X, y);
+  }
+  const best = history.reduce((a, b) => (sign * b.objective.mean < sign * a.objective.mean ? b : a));
+  return { best, history, surrogate: model, looRmse: 'looRmse' in model ? (model as GaussianProcess).looRmse : null };
+}

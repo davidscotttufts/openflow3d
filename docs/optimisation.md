@@ -101,3 +101,30 @@ For several objectives with pymoo, return more than one value per candidate.
 Evaluate a whole population in one call:
 `evaluate(..., candidates=pop.get("X").tolist())`. Read each KPI from
 `r["kpis"][name]["mean"]`.
+
+## Surrogate-assisted search
+
+When each run is slow, let a fast stand-in model decide what to simulate.
+`surrogateSearch` works in rounds:
+
+1. Simulate a spread of starting candidates.
+2. Fit a Gaussian process to the results.
+3. Let the Gaussian process screen thousands of points.
+4. Simulate the point with the highest expected improvement, then repeat from step 2.
+
+```ts
+const r = surrogateSearch(scenario, vars, { objective, seeds: [1, 2, 3], budget: 60 });
+r.best;     // simulated, never predicted
+r.looRmse;  // leave-one-out error of the last Gaussian process
+```
+
+The surrogate only chooses which candidate to simulate next. Every value
+reported comes from the full simulation.
+
+On a queue with two variables, server count (integer) and conveyor speed, it
+was tested against a 64-point grid. It found the grid's best server count, at
+or below the grid's best cost, after simulating 20 candidates.
+
+To use another model, such as a neural network run through ONNX Runtime, pass
+`fit: (X, y) => ({ predict })`. `fitGaussianProcess` is also available on its
+own.

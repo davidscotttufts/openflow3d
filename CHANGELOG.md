@@ -10,6 +10,7 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
 - **Statistics:** `Stat` has `variance` and `stdev`, and `quantile(q)` when values are kept (`stat.keep()`, or `new Simulation({ keepSamples: true })`); `metrics.statNames()`.
 - **Replications:** `replicateScenario` (KPI means with Student-t confidence intervals), `pairedComparison` (variant minus baseline, paired by seed), `summarizeResults` and `pairResults` for `ScenarioPool` results, `summarize`, `tCritical`. docs/statistics.md.
 - **Shifting bottlenecks:** `ShiftingBottleneck` applies the active-period method (sampled) and reports each part's sole and shifting share of time as the bottleneck.
+- **Surrogates and training data:** `surrogateSearch` (Bayesian optimisation: a Gaussian process screens points and picks by expected improvement; every reported value is simulated; plug in other models with `fit`) and `fitGaussianProcess` in `openflow3d/ai`; `TrajectoryRecorder`, `faultIntervals` and `labelFaults` in `openflow3d/data`.
 - **Live data (`openflow3d/data`, new entry point):**
   - **Event logs:** `eventLog`, `toOcel` (OCEL 2.0 JSON) and `toXes`. PM4Py reads both.
   - **Logs in:** `readEventLog` reads CSV or OCEL. `interarrivals` and `durations` pull samples from the events.

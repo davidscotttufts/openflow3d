@@ -233,9 +233,9 @@ Every item here is opt-in and additive: new entry points (`openflow3d/ai`, `open
 - [x] Shadow mode: the simulation predicts, live data observes, drift raises an alarm (`ShadowTwin`)
 
 ### Phase 6: surrogates and synthetic data
-- [ ] Surrogate models trained on runs, ONNX inference, screening inside the optimiser (the full simulation confirms every pick)
+- [x] Surrogate models trained on runs, screening inside the optimiser (the full simulation confirms every pick); other models such as ONNX through `fit`
 - [ ] ID render pass and COCO labels for training camera models
-- [ ] Agent trajectory and fault-labelled event export
+- [x] Agent trajectory and fault-labelled event export
 
 ## Later and ideas
 
