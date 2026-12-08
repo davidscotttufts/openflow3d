@@ -206,7 +206,7 @@ Every item here is opt-in and additive: new entry points (`openflow3d/ai`, `open
 - [x] Human factors: shifts, breaks, fatigue and learning curves, skills; a walking graph for people
 - [x] Near-miss and lane-crossing metrics between people and vehicles
 - [x] Faster route search (heap Dijkstra, identical routes)
-- [ ] Optional multi-agent traffic planner (PIBT class), compared with the reservation rules over 20 seeds
+- [x] Optional multi-agent traffic planner (PIBT class), compared with the reservation rules over 20 seeds (fleet `traffic: "pibt"`)
 - [x] Agent labels and decision overlays in the 3D view
 
 ### Phase 3: training and optimisation bridges

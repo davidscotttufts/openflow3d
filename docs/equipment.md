@@ -101,6 +101,14 @@ Utilisation is the share of carriers that are loaded.
 - **Traffic:** a vehicle reserves the next waypoint before driving to it, so two vehicles never share a waypoint.
   - A vehicle blocked for `patience` seconds looks for a route around.
   - An idle vehicle in the way moves aside.
+  - `"traffic": "pibt"` switches to a central planner for dense fleets
+    (priority inheritance with backtracking). Each step it picks the next
+    waypoint for every stopped vehicle together. A vehicle may push a
+    lower-priority vehicle out of its way, and that vehicle may push in turn.
+    Priority goes to the vehicle waiting longest, then one carrying a load.
+    On an 8 × 6 grid over 20 seeds it delivered about 1.8× more loads than
+    the default with 8 vehicles, 4× more with 16, and 13× more with 32, with
+    no stalls.
 - **Where loads wait and go down:** by default, loads wait on the pickup waypoint, queued along −x, and are set down on the drop-off waypoint.
   - `place: [dx, dz]` on a pickup or drop-off moves that spot off the waypoint, e.g. beside the lane. A vehicle loading or unloading there turns to face it.
   - `queueHeading` (degrees, 0 = +x, 90 = +z) on a pickup is the direction further waiting loads queue in, away from the place. Loads lie along it.
