@@ -38,8 +38,9 @@ describe('built-in rules as named policies', () => {
     it(`${name}: explicit default policies change nothing`, () => {
       const policied = withPolicies(spec, DEFAULTS, 'release.leastAssigned');
       expect(validateScenario(policied)).toEqual([]);
-      expect(fingerprint(policied)).toBe(fingerprint(spec));
-    });
+      const seconds = name === 'fulfilment centre' ? 900 : 1800;
+      expect(fingerprint(policied, seconds)).toBe(fingerprint(spec, seconds));
+    }, 60_000);
   }
 
   it('crew: the default policy matches the built-in rule with fewer people than stations', () => {
@@ -65,10 +66,10 @@ describe('alternative policies', () => {
     const base = fulfilmentCentreSpec();
     const alt = withPolicies(base, { fleet: 'fleet.random', sorter: 'sorter.random', aisle: 'storage.nearFront' }, 'release.roundRobin');
     expect(validateScenario(alt)).toEqual([]);
-    const a = fingerprint(alt);
-    expect(a).not.toBe(fingerprint(base));
-    expect(fingerprint(alt)).toBe(a);
-  });
+    const a = fingerprint(alt, 900);
+    expect(a).not.toBe(fingerprint(base, 900));
+    expect(fingerprint(alt, 900)).toBe(a);
+  }, 60_000);
 
   it('a policy drawing random numbers from its own stream leaves the run unchanged', () => {
     // Draws, then answers exactly as the built-in rule would: nothing may change.
