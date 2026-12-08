@@ -2,7 +2,7 @@
 
 All notable changes. Versions follow [semantic versioning](docs/api.md).
 
-## Unreleased
+## 1.0.0-rc.5
 
 - **Conveyor graphs:** `conveyorGraph` turns loose conveyor pieces from a planning or CAD export (any order and direction, gaps, stubs) into runs with flow direction, joins, pruning, cycle cuts and rounded corners; `graphToScenario` makes a scenario of them.
 - The no-bundler script's size budget is 285 KiB gzipped (was 270), for live data and layout import.
