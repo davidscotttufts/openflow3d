@@ -21,7 +21,11 @@ jobs:
           node-version: ${{ matrix.node }}
           cache: npm
       - run: npm ci
+      # check builds before it tests; OF3D_REQUIRE_BUILD makes a test that would skip for
+      # a missing or stale dist/ (distFresh, test/helpers/dist.ts) fail instead.
       - run: npm run check
+        env:
+          OF3D_REQUIRE_BUILD: '1'
       - run: node examples/headless.mjs
       - run: node bin/openflow3d.mjs validate examples/scenarios/*.json
       - run: node bin/openflow3d.mjs compare examples/scenarios/goods-to-person.json examples/scenarios/goods-to-person-failures.json --duration 1800
@@ -30,8 +34,6 @@ jobs:
       - run: node bin/openflow3d.mjs assets inspect examples/assets/*.glb
       - name: Offline scene page builds within budget
         run: node bin/openflow3d.mjs build examples/scenarios/goods-to-person.json -o scene.html --models examples/assets/models.json
-      - name: Scene builder tests (need the built runtime)
-        run: npx vitest run test/embed.test.ts test/mcp.test.ts test/env-server.test.ts test/cli.test.ts test/pool-node.test.ts
       - run: npm run demo
       - run: npm run docs
       - run: npm run check:react18

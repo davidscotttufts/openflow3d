@@ -42,4 +42,4 @@ the `studio` and `warehouse` lighting presets have no environment map (three's
 PMREM generator for it is WebGL-only), so metals look a little flatter.
 `view.dispose()` also frees the WebGPU renderer and removes its canvas.
 `three/webgpu` first shipped in three r167, so openflow3d needs three 0.167 or
-later. The no-bundler script (`dist/standalone/openflow3d.js`) leaves WebGPU and USDZ out to stay small; use the npm package for them.
+later. The no-bundler script (`dist/standalone/openflow3d.js`) leaves WebGPU, USDZ and KTX2 textures out to stay small; use the npm package for them.

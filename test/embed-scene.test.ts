@@ -89,6 +89,21 @@ describe('serveEmbed (scene side)', () => {
   });
 });
 
+describe('serveEmbed frames', () => {
+  it('KPI values carry their unit when the KPI has one', async () => {
+    const { view } = fakeView();
+    let frame!: () => void;
+    (view as unknown as { on: (e: string, fn: () => void) => () => void }).on = (_e, fn) => ((frame = fn), () => {});
+    const stop = serveEmbed(view, { title: 'T', duration: 60, kpis: [{ name: 'busy', unit: 'percent', value: () => 0.5 }, { name: 'n', value: () => 3 }] });
+    fromHost({ of3d: 1, type: 'subscribe', ms: 1 });
+    await tick();
+    frame();
+    const f = posted.find((m) => m.type === 'frame')!;
+    expect(f.kpis).toEqual([{ name: 'busy', value: 0.5, unit: 'percent' }, { name: 'n', value: 3 }]);
+    stop();
+  });
+});
+
 describe('connectScene ↔ serveEmbed', () => {
   it('a host that connects after the scene is ready still resolves ready (hello), and render errors reject', async () => {
     // Wire a host window and a scene window together through postMessage stand-ins.

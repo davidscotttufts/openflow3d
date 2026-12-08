@@ -338,12 +338,13 @@ export function buildScenario(sim: Simulation, input: unknown, options: BuildOpt
 
 /** Turn a KPI spec into a function of the simulation. */
 export function kpiDef(k: KpiSpec, nodes: Map<string, FlowNode>): KpiDef {
-  if (k.count !== undefined) return { name: k.name, value: (s) => s.metrics.count(k.count!) };
-  if (k.rate !== undefined) return { name: k.name, value: (s) => (s.time > 0 ? (s.metrics.count(k.rate!) * 3600) / s.time : 0) };
+  if (k.count !== undefined) return { name: k.name, unit: 'count', value: (s) => s.metrics.count(k.count!) };
+  if (k.rate !== undefined) return { name: k.name, unit: 'perHour', value: (s) => (s.time > 0 ? (s.metrics.count(k.rate!) * 3600) / s.time : 0) };
   if (k.mean !== undefined) return { name: k.name, value: (s) => s.metrics.stat(k.mean!).mean };
   const [id, part, idx] = k.utilisation!.split('/');
   return {
     name: k.name,
+    unit: 'percent',
     value: (s) => {
       const n = nodes.get(id!) ?? s.node(id!);
       if (n instanceof Station) return n.utilisation();

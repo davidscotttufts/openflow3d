@@ -2,7 +2,8 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { distFresh } from './helpers/dist.js';
 // Node modules through variables: the project has no Node type declarations.
 const mod_ = (m: string) => import(m) as Promise<any>;
-const { mkdirSync, mkdtempSync, rmSync, writeFileSync } = await mod_('node:fs');
+const fsMod = await mod_('node:fs');
+const { mkdirSync, mkdtempSync, rmSync, writeFileSync } = fsMod;
 const { tmpdir } = await mod_('node:os');
 const { join } = await mod_('node:path');
 const { spawnSync } = await mod_('node:child_process');
@@ -11,15 +12,26 @@ import { goodsToPersonSpec } from '../examples/scenarios/goods-to-person.js';
 import { boxMesh, writeGlb } from '../src/assets/index.js';
 import { LIGHTING_PRESETS } from '../src/three/lighting.js';
 import { formatKpi } from '../src/standalone/mount.js';
+import { kpiDef } from '../src/scenario/build.js';
 
-describe('standalone KPI format', () => {
-  it('shows percent only for KPIs marked as fractions, never by guessing from the value', () => {
-    expect(formatKpi(0.5, false)).toBe('0.5'); // a rate of 0.5/h is not 50%
-    expect(formatKpi(0.25, true)).toBe('25%');
-    expect(formatKpi(1, true)).toBe('100%');
-    expect(formatKpi(0, true)).toBe('0%');
-    expect(formatKpi(1234.4, false)).toBe('1,234');
-    expect(formatKpi(Number.NaN, false)).toBe('—');
+describe('KPI units', () => {
+  it('standalone page shows percent only for KPIs with unit percent, never by guessing from the value', () => {
+    expect(formatKpi(0.5)).toBe('0.5'); // a rate of 0.5/h is not 50%
+    expect(formatKpi(0.5, 'perHour')).toBe('0.5');
+    expect(formatKpi(0.25, 'percent')).toBe('25%');
+    expect(formatKpi(1, 'percent')).toBe('100%');
+    expect(formatKpi(0, 'percent')).toBe('0%');
+    expect(formatKpi(3.6, 'count')).toBe('4');
+    expect(formatKpi(1234.4)).toBe('1,234');
+    expect(formatKpi(Number.NaN)).toBe('—');
+  });
+
+  it('scenario KPIs carry their unit: count, perHour, percent; mean has none', () => {
+    const nodes = new Map();
+    expect(kpiDef({ name: 'a', count: 'x' }, nodes).unit).toBe('count');
+    expect(kpiDef({ name: 'b', rate: 'x' }, nodes).unit).toBe('perHour');
+    expect(kpiDef({ name: 'c', mean: 'x' }, nodes).unit).toBeUndefined();
+    expect(kpiDef({ name: 'd', utilisation: 'st' }, nodes).unit).toBe('percent');
   });
 });
 
@@ -84,5 +96,14 @@ describe('scene builder', async () => {
     const { html } = mod.buildScenePage({ scenario: goodsToPersonSpec() });
     expect(html).toContain('<div id="view"></div>');
     expect(html).not.toMatch(/id="view"[^>]*role=/);
+  });
+
+  it.skipIf(!built)('the standalone scripts leave the KTX2 loader and its zstd decoder out, with a clear error', () => {
+    const { readFileSync } = fsMod;
+    for (const f of ['openflow3d.js', 'scene.js']) {
+      const code: string = readFileSync(new URL(`../dist/standalone/${f}`, import.meta.url), 'utf8');
+      expect(code).not.toMatch(/ZSTDDecoder/);
+      expect(code).toContain('KTX2 textures need the npm package');
+    }
   });
 });

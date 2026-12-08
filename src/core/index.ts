@@ -63,7 +63,7 @@ export { Failures, failures, type FailureTarget, type FailureEvent, type RandomF
 export { Monitor, monitor, type HeatKind, type MonitorOptions } from './monitor.js';
 export { busyTotals, markBusy, utilisationReport, ShiftingBottleneck, type BusyMark, type BusyShare, type ShiftingOptions, type BottleneckShare } from './bottleneck.js';
 export * from './collide/index.js';
-export { KpiRecorder, toCSV, historyCSV, summary, type KpiDef, type KpiRow, type StatSummary } from './export.js';
+export { KpiRecorder, toCSV, historyCSV, summary, type KpiDef, type KpiUnit, type KpiRow, type StatSummary } from './export.js';
 export type { SimEvents, HistoryRow } from './simulation.js';
 export * from '../scenario/index.js';
 

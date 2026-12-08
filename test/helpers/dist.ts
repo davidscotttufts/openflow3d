@@ -3,7 +3,8 @@
 // `distFresh()` is true when dist/ exists and was built after the last change
 // to src/; otherwise it says once why those tests are skipped.
 //
-// `npm run check` builds before it tests, so they always run there.
+// `npm run check` builds before it tests, so they always run there. CI also sets
+// OF3D_REQUIRE_BUILD=1, which turns such a skip into a failure.
 
 // Node modules through variables: the project has no Node type declarations.
 const mod = (m: string) => import(m) as Promise<any>;
@@ -45,6 +46,9 @@ export function distProblem(): string | null {
 /** True when the built library is there and up to date; otherwise warns once and returns false (skip). */
 export function distFresh(): boolean {
   const why = distProblem();
+  // CI sets this: there a skipped test of the built library is a failure, not a skip.
+  if (why && (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env?.OF3D_REQUIRE_BUILD)
+    throw new Error(`OF3D_REQUIRE_BUILD is set but ${why}: run npm run build first`);
   if (why && !warned) {
     warned = true;
     console.warn(`Skipping tests that run the built library: ${why}. Run \`npm run build\` (\`npm run check\` builds first).`);
