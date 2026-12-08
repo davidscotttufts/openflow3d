@@ -460,6 +460,7 @@
     "DECISION_POINTS": "const",
     "DecisionAnswer": "type",
     "DecisionDriver": "class",
+    "DecisionDriverOptions": "interface",
     "DecisionLog": "interface",
     "decisionMarkers": "function",
     "decisionPrompt": "function",

@@ -103,6 +103,22 @@ is not in the view) throws at once, naming the decision id and point. If an
 answer was valid but no longer fits by the time it is applied, for example
 because another vehicle took the load, the decision is simply asked again.
 
+**Waiting costs calls.** A "not now" (`null`) answer is asked again on the
+next step, so a decider that keeps waiting is asked every step: a language
+model that answered `{"wait": true}` to everything made 6,934 calls in 600
+simulated seconds. Give the driver a re-ask interval:
+
+```ts
+const driver = new DecisionDriver(sim, { reaskAfter: 30 }); // seconds of simulated time
+```
+
+After a `null` answer, the same decision (the same fleet, crew person or
+release) is not asked again for `reaskAfter` seconds; the equipment is told
+"not now" meanwhile. That caps it at 3600 / `reaskAfter` asks per simulated
+hour while waiting. For language models, 10 to 60 s suits most sites; the
+default, 0, keeps the old behaviour of asking every step. Answers other than
+`null` are unaffected.
+
 Driving a decision through the driver delays it by one step compared with
 answering inside the step. Agents in the same run that are not driven are
 unaffected.
@@ -136,7 +152,9 @@ writeFileSync('llm-cache.json', JSON.stringify(llm.cache));
 - **Exact replay.** Pass a saved `cache` with `offline: true` and the run
   repeats exactly, with no model calls.
 - **Budgets.** Use `maxCalls` and `maxCallsPerSimHour`. Over budget, decisions
-  use the built-in rule.
+  use the built-in rule. If the model often answers "wait", also create the
+  driver with `reaskAfter` (for example 30 s; see above), or every waiting
+  decision costs a call per step.
 - **Unusable answers** (not JSON, or not one of the choices) also fall back to
   the built-in rule. `stats` counts calls, cache hits, fallbacks, invalid
   answers and provider errors; `callsPerSimHour()` gives the call rate.
