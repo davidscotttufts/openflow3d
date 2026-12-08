@@ -218,10 +218,12 @@ Every item here is opt-in and additive: new entry points (`openflow3d/ai`, `open
 - [x] Decision-variable schema and batch evaluation for ask-and-tell optimisers (Optuna, pymoo), plus a small in-browser optimiser
 
 ### Phase 4: assistant tools (MCP v2)
-- [ ] New tools: parameter sweeps, optimise, explain bottleneck, KPI series, scenario diff, list policies, and step/observe/act for agents
-- [ ] Stateless MCP spec, long runs as tasks, a Node worker pool
+- [x] New tools: parameter sweeps, optimise, explain bottleneck, KPI series, scenario diff, list policies, and step/observe/act for agents (stateless replay)
+- [x] Stateless MCP spec (`server/discover`, per-request versions; older clients still served)
+- [ ] Long runs as tasks, a Node worker pool
 - [ ] Interactive 3D playback inside the chat (MCP Apps)
-- [ ] Built-in sanity checks (conservation, Little's law, queueing references) and a published benchmark of assistant-built scenarios: success and silent-failure rates per release
+- [x] Built-in sanity checks (conservation, Little's law, queueing references)
+- [ ] A published benchmark of assistant-built scenarios: success and silent-failure rates per release
 
 ### Phase 5: live twin, calibration and alarms
 - [ ] Start a simulation from observed state: vehicles, queues, storage contents

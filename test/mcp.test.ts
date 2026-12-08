@@ -33,7 +33,7 @@ describe('MCP server', () => {
       const init = await s.call('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'test', version: '0' } });
       expect(init.result.serverInfo.name).toBe('openflow3d');
       const tools = (await s.call('tools/list')).result.tools.map((t: { name: string }) => t.name);
-      expect(tools).toEqual(['scenario_schema', 'validate_scenario', 'run_scenario', 'compare_scenarios', 'capacity_sweep']);
+      expect(tools).toEqual(['scenario_schema', 'validate_scenario', 'run_scenario', 'compare_scenarios', 'capacity_sweep', 'list_policies', 'diff_scenarios', 'check_scenario', 'explain_bottleneck', 'kpi_series', 'sweep_parameters', 'optimize', 'agent_step']);
       const scenario = goodsToPersonSpec({ stations: 2 });
       const bad = await s.call('tools/call', { name: 'validate_scenario', arguments: { scenario: { ...scenario, nodes: [] } } });
       expect(bad.result.structuredContent.valid).toBe(false);
@@ -49,6 +49,52 @@ describe('MCP server', () => {
       expect(typeof r.binding).toBe('string');
       const err = await s.call('tools/call', { name: 'run_scenario', arguments: {} });
       expect(err.result.isError).toBe(true);
+    } finally {
+      s.close();
+    }
+  }, 120_000);
+
+  it.skipIf(!built)('answers stateless discovery, and the v2 tools carry provenance', async () => {
+    const s = server();
+    try {
+      const meta = { _meta: { 'io.modelcontextprotocol/protocolVersion': '2026-07-28' } };
+      const d = (await s.call('server/discover', meta)).result;
+      expect(d.supportedVersions).toContain('2026-07-28');
+      expect(d.resultType).toBe('complete');
+      expect(d._meta['io.modelcontextprotocol/serverInfo'].name).toBe('openflow3d');
+      expect((await s.call('tools/list', { _meta: { 'io.modelcontextprotocol/protocolVersion': '1999-01-01' } })).error.code).toBe(-32022);
+
+      const queue = {
+        version: 1,
+        dt: 0.5,
+        nodes: [
+          { type: 'source', id: 'in', output: 'q', interval: { exp: 60 } },
+          { type: 'track', id: 'q', path: { start: [0, 0.8, 0], segments: [{ straight: 30 }] }, speed: 1, exits: ['servers'] },
+          { type: 'station', id: 'servers', position: [31, 0.8, 0], capacity: 3, processTime: { exp: 150 }, output: 'out' },
+          { type: 'sink', id: 'out' },
+        ],
+        kpis: [{ name: 'Time in system', mean: 'out.timeInSystem' }],
+      };
+      const tool = async (name: string, args: unknown) => (await s.call('tools/call', { name, arguments: args, ...meta })).result;
+      const check = await tool('check_scenario', { scenario: queue, duration: 7200 });
+      expect(check.structuredContent.status).toBe('pass');
+      expect(check.structuredContent.provenance.scenarioHash).toMatch(/^[0-9a-f]{8}$/);
+      const why = await tool('explain_bottleneck', { scenario: { ...queue, nodes: queue.nodes.map((n) => (n.id === 'in' ? { ...n, interval: { exp: 40 } } : n)) }, duration: 7200, warmup: 600 });
+      expect(why.structuredContent.bottlenecks[0].id).toBe('servers');
+      const servers = { name: 'servers', path: 'nodes[id=servers].capacity', type: 'int', min: 1, max: 8 };
+      const best = await tool('optimize', { scenario: queue, variables: [servers], objective: 'Time in system', costs: { servers: 40 }, duration: 4 * 3600, budget: 45, seed: 2 });
+      expect(best.structuredContent.best.values.servers).toBe(4);
+      const diff = await tool('diff_scenarios', { before: queue, after: { ...queue, dt: 0.25 } });
+      expect(diff.structuredContent.diff).toEqual([{ path: 'dt', kind: 'changed', before: 0.5, after: 0.25 }]);
+      const series = await tool('kpi_series', { scenario: queue, duration: 3600, every: 600 });
+      expect(series.structuredContent.rows).toHaveLength(6);
+      // Stateless agent: replaying the same actions gives the same next decision.
+      const dc = new URL('../examples/scenarios/distribution-centre.json', import.meta.url).pathname;
+      const a = await tool('agent_step', { path: dc, drive: ['forklifts'], actions: [0, 0], horizon: 1800 });
+      const b = await tool('agent_step', { path: dc, drive: ['forklifts'], actions: [0, 0], horizon: 1800 });
+      expect(a.structuredContent.decision.owner).toBe('forklifts');
+      expect(b.structuredContent).toEqual(a.structuredContent);
+      expect((await tool('list_policies', { kind: 'fleet' })).structuredContent.map((p: { name: string }) => p.name)).toContain('fleet.nearestIdle');
     } finally {
       s.close();
     }

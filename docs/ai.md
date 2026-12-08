@@ -18,14 +18,40 @@ For other clients, the command is `npx -y -p openflow3d@next openflow3d-mcp`
 | `run_scenario` | KPIs, every counter, and the busiest parts after a warm-up |
 | `compare_scenarios` | Variants on the same seed, with % changes against the first |
 | `capacity_sweep` | Throughput at a range of demand rates and seeds: the knee, the capacity and the binding resource |
+| `check_scenario` | Sanity checks on a run: loads conserved, Little's law, no growing backlog, no dropped arrivals, utilisation and KPIs in range, every sink reached |
+| `explain_bottleneck` | What limits throughput: utilisation, shifting-bottleneck shares, and the next constraint, in a sentence |
+| `kpi_series` | KPIs and loads in the system over time, one row per interval |
+| `diff_scenarios` | What changed between two scenarios, as JSON paths (nodes matched by id) |
+| `sweep_parameters` | Scenario variants from decision variables, all over the same seeds, with confidence intervals |
+| `optimize` | CMA-ES search over decision variables for the best KPI, optionally with a cost per unit |
+| `list_policies` | The named decision policies a scenario can use |
+| `agent_step` | Make fleet, crew or order-release decisions one at a time, with no server state: the run is replayed from the seed and your earlier choices |
 
 Runs are deterministic: the same scenario, seed and duration give the same
 answer, so any figure the assistant quotes can be checked by running it again.
+Every tool result carries `provenance`: the engine version and a hash of the
+exact scenario it ran.
+
+**Sanity checks.** Studies of assistants that build simulations find that most
+failures are silent: the model runs and gives wrong numbers. `check_scenario`
+catches the common ones. It checks that loads are conserved, and that Little's
+law holds as an exact identity over the run: the load-seconds spent in the
+system must equal the time recorded for each load. It also warns when the
+backlog keeps growing or when sources drop arrivals for lack of room. Both
+make averages depend on run length. In code, use `FlowMonitor` and
+`sanityChecks` from `openflow3d/ai`. `mmcReference` gives Erlang C figures to
+check a queue against.
+
+**Protocol.** The server answers the stateless 2026-07-28 MCP spec
+(`server/discover`, a protocol version with each request) and older clients
+(`initialize`). `agent_step` keeps no state between calls: the seed and the
+list of earlier choices rebuild the run exactly.
 Ask, for example:
 
 - "Write a scenario with a 12-level shuttle aisle feeding 4 pick stations, and tell me how many orders an hour it can do."
 - "What happens to order cycle time if one of the lifts fails for 20 minutes?"
 - "Which resource limits this layout, and what does adding a fifth station change?"
+- "How many pick stations minimise cost if a station costs €40 an hour and each minute of order time costs €1?"
 
 In your own code the same building blocks are `capacitySweep`,
 `utilisationReport` / `markBusy` and `compareScenarios` (see
