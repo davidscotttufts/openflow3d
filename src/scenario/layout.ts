@@ -72,8 +72,7 @@ export function layoutToScenario(input: Layout, opts: LayoutOptions = {}): Scena
   const reach = Math.max(snap, 1.5); // stations are drawn as blocks; conveyors stop at their edge
   const rate = opts.rate ?? 120;
   if (!(typeof rate === 'number' && Number.isFinite(rate) && rate > 0 && rate <= SCENARIO_LIMITS.maxRate))
-    throw new Error(`layoutToScenario: rate must be arrivals per hour, more than 0 and at most ${SCENARIO_LIMITS.maxRate.toLocaleString('en-US')}, not ${String(rate)}`);
-  if (!(typeof snap === 'number' && Number.isFinite(snap) && snap >= 0)) throw new Error(`layoutToScenario: snap must be a distance in metres ≥ 0, not ${String(snap)}`);
+    throw new Error(`layoutToScenario: rate must be arrivals per hour, > 0 and ≤ ${SCENARIO_LIMITS.maxRate}, not ${rate}`);
   const w = (p: [number, number], y = h): Point => [round(p[0]), y, round(-p[1])];
   const convs = layout.conveyors
     .map((c, i) => ({ ...c, points: c.points.map((p) => [p[0], p[1]] as [number, number]), id: c.id ?? `conveyor${i + 1}`, fed: false }))
@@ -89,12 +88,12 @@ export function layoutToScenario(input: Layout, opts: LayoutOptions = {}): Scena
   // drawing of 20 000 lines imports in seconds, not minutes).
   type Conv = (typeof convs)[number];
   const stationGrid = new Grid<number>(reach);
-  layout.stations.forEach((st, i) => stationGrid.add(st.at, i));
+  layout.stations.forEach((st, i) => stationGrid.add(i, st.at));
   const startGrid = new Grid<Conv>(reach);
   const sideGrid = new Grid<Conv>(Math.max(snap, 1));
   const addConv = (c: Conv) => {
-    startGrid.add(c.points[0]!, c);
-    for (let i = 1; i < c.points.length; i++) sideGrid.addSegment(c.points[i - 1]!, c.points[i]!, snap, c);
+    startGrid.add(c, c.points[0]!);
+    for (let i = 1; i < c.points.length; i++) sideGrid.add(c, c.points[i - 1]!, c.points[i]!, snap);
   };
   convs.forEach(addConv);
   // Ids taken so far, so a split piece or a source never repeats one.
@@ -106,11 +105,8 @@ export function layoutToScenario(input: Layout, opts: LayoutOptions = {}): Scena
     taken.add(out);
     return out;
   };
-  const firstIn = <T>(list: T[], items: T[]): T | undefined => {
-    if (items.length < 2) return items[0];
-    const at = new Set(items);
-    return list.find((x) => at.has(x));
-  };
+  // The first of `items` in `list` order.
+  const firstIn = <T>(list: T[], items: T[]): T | undefined => (items.length < 2 ? items[0] : list.find((x) => items.includes(x)));
   // A conveyor that ends on the side of another merges there: split the other at
   // that point, so the merge is a junction (tracks take loads at their start).
   // One pass in order: a split only shortens lines, so it can't make an
@@ -120,9 +116,8 @@ export function layoutToScenario(input: Layout, opts: LayoutOptions = {}): Scena
     const end = c.points[c.points.length - 1]!;
     if (stationGrid.near(end, reach).some((k) => dist(layout.stations[k]!.at, end) <= reach)) continue;
     if (startGrid.near(end, snap).some((d) => d !== c && dist(d.points[0]!, end) <= snap)) continue;
-    const hits = sideGrid.near(end, snap).filter((d) => d !== c);
-    const ordered = hits.length > 1 ? convs.filter((d) => hits.includes(d)) : hits;
-    for (const d of ordered) {
+    for (const d of sideGrid.near(end, snap).sort((a, b) => convs.indexOf(a) - convs.indexOf(b))) {
+      if (d === c) continue;
       const at = splitPoint(d.points, end, snap);
       if (!at) continue;
       const tail: [number, number][] = [at.point, ...d.points.slice(at.index)];
@@ -144,11 +139,7 @@ export function layoutToScenario(input: Layout, opts: LayoutOptions = {}): Scena
     const end = c.points[c.points.length - 1]!;
     const exits: string[] = [];
     // Into a station?
-    const sk = firstIn(
-      stations.map((_, k) => k),
-      stationGrid.near(end, reach).filter((k) => dist(stations[k]!.at, end) <= reach),
-    );
-    const st = sk === undefined ? undefined : stations[sk];
+    const st = stations[Math.min(...stationGrid.near(end, reach).filter((k) => dist(stations[k]!.at, end) <= reach))];
     if (st) exits.push(st.id);
     else {
       // Onto the start of another conveyor (a continuation or, after splitting, a merge).
@@ -205,44 +196,32 @@ export function layoutToScenario(input: Layout, opts: LayoutOptions = {}): Scena
  */
 class Grid<T> {
   private readonly cells = new Map<string, T[]>();
-  /** Items whose segment covers too many cells to list: always candidates. */
-  private readonly wide: T[] = [];
-  constructor(private readonly size: number) {
-    if (!(size > 0)) this.size = 1;
+  /** Items on a segment that covers too many cells to list: always candidates. */
+  private readonly wide = new Set<T>();
+  constructor(private readonly size: number) {}
+  /** Add `item` to every cell the box of a–b, widened by `pad`, touches. */
+  add(item: T, a: [number, number], b = a, pad = 0): void {
+    const c = (v: number) => Math.floor(v / this.size);
+    const x0 = c(Math.min(a[0], b[0]) - pad);
+    const x1 = c(Math.max(a[0], b[0]) + pad);
+    const y0 = c(Math.min(a[1], b[1]) - pad);
+    const y1 = c(Math.max(a[1], b[1]) + pad);
+    if (!((x1 - x0 + 1) * (y1 - y0 + 1) <= 4096)) this.wide.add(item);
+    else
+      for (let x = x0; x <= x1; x++)
+        for (let y = y0; y <= y1; y++) {
+          const list = this.cells.get(`${x},${y}`);
+          if (!list) this.cells.set(`${x},${y}`, [item]);
+          else if (list[list.length - 1] !== item) list.push(item);
+        }
   }
-  private key(ix: number, iy: number): string {
-    return `${ix},${iy}`;
-  }
-  private put(ix: number, iy: number, item: T): void {
-    const k = this.key(ix, iy);
-    const list = this.cells.get(k);
-    if (list) {
-      if (list[list.length - 1] !== item) list.push(item);
-    } else this.cells.set(k, [item]);
-  }
-  add(p: [number, number], item: T): void {
-    this.put(Math.floor(p[0] / this.size), Math.floor(p[1] / this.size), item);
-  }
-  /** Add `item` to every cell the segment a–b, widened by `pad`, may touch. */
-  addSegment(a: [number, number], b: [number, number], pad: number, item: T): void {
-    const x0 = Math.floor((Math.min(a[0], b[0]) - pad) / this.size);
-    const x1 = Math.floor((Math.max(a[0], b[0]) + pad) / this.size);
-    const y0 = Math.floor((Math.min(a[1], b[1]) - pad) / this.size);
-    const y1 = Math.floor((Math.max(a[1], b[1]) + pad) / this.size);
-    if (!((x1 - x0 + 1) * (y1 - y0 + 1) <= 4096)) {
-      if (this.wide[this.wide.length - 1] !== item) this.wide.push(item);
-      return;
-    }
-    for (let ix = x0; ix <= x1; ix++) for (let iy = y0; iy <= y1; iy++) this.put(ix, iy, item);
-  }
-  /** Items in the cells within `r` of `p` (each once; a superset of those within r). */
+  /** Each item in the cells within `r` of `p` once (a superset of those within r). */
   near(p: [number, number], r: number): T[] {
-    const n = Math.max(1, Math.ceil(r / this.size));
+    const n = Math.ceil(r / this.size);
     const cx = Math.floor(p[0] / this.size);
     const cy = Math.floor(p[1] / this.size);
-    const out = new Set<T>(this.wide);
-    for (let ix = cx - n; ix <= cx + n; ix++)
-      for (let iy = cy - n; iy <= cy + n; iy++) for (const x of this.cells.get(this.key(ix, iy)) ?? []) out.add(x);
+    const out = new Set(this.wide);
+    for (let x = cx - n; x <= cx + n; x++) for (let y = cy - n; y <= cy + n; y++) for (const i of this.cells.get(`${x},${y}`) ?? []) out.add(i);
     return [...out];
   }
 }
@@ -393,7 +372,7 @@ const UNITS: Record<number, number> = { 1: 0.0254, 2: 0.3048, 4: 0.001, 5: 0.01,
  */
 export function dxfToLayout(text: string, opts: DxfOptions = {}): Layout {
   if (opts.scale !== undefined && !(typeof opts.scale === 'number' && opts.scale >= DXF_SCALE[0] && opts.scale <= DXF_SCALE[1]))
-    throw new Error(`dxfToLayout: scale must be metres per drawing unit, from ${DXF_SCALE[0]} to ${DXF_SCALE[1].toLocaleString('en-US')} (e.g. 0.001 for mm), not ${String(opts.scale)}`);
+    throw new Error(`dxfToLayout: scale must be metres per drawing unit, from ${DXF_SCALE[0]} to ${DXF_SCALE[1]}, not ${opts.scale}`);
   const { entities, insunits } = parseDxf(text);
   const k = opts.scale ?? (insunits !== null ? (UNITS[insunits] ?? 1) : 1);
   const convLayer = opts.conveyorLayer ?? /conv|belt|roller/i;
@@ -415,19 +394,14 @@ export function dxfToLayout(text: string, opts: DxfOptions = {}): Layout {
   // Entities skipped for coordinates that are not (finite) numbers, counted for one summary warning.
   let notNumbers = 0;
   const badXY = (pts: [number, number][]) => pts.some((p) => !Number.isFinite(p[0]) || !Number.isFinite(p[1]));
+  const nan = (e: DxfEntity, pts: [number, number][]) => badXY(pts) && (notNumbers++, warn(`${what(e)}: coordinates that are not numbers, skipped`), true);
   const piece = (e: DxfEntity, points: [number, number][], reversible?: boolean) => {
-    if (badXY(points)) {
-      notNumbers++;
-      return warn(`${what(e)}: coordinates that are not numbers, skipped`);
-    }
+    if (nan(e, points)) return;
     if (points.length < 2 || points.every((p) => dist(p, points[0]!) < 1e-9)) return warn(`${what(e)}: ${points.length < 2 ? 'fewer than two points' : 'zero length'}, skipped`);
     pieces.push({ points, ...(reversible ? { reversible } : {}), ...(opts.stableIds ? { key: key(e, points) } : {}) });
   };
   const station = (e: DxfEntity, s: Layout['stations'][number]) => {
-    if (badXY([s.at]) || (s.yaw !== undefined && !Number.isFinite(s.yaw))) {
-      notNumbers++;
-      return warn(`${what(e)}: coordinates that are not numbers, skipped`);
-    }
+    if (nan(e, [s.at, [s.yaw ?? 0, 0]])) return;
     stations.push(s);
     if (opts.stableIds) stationKeys.push(key(e, [s.at]));
   };
@@ -452,7 +426,7 @@ export function dxfToLayout(text: string, opts: DxfOptions = {}): Layout {
       }
     }
   }
-  if (notNumbers) warn(`${notNumbers} entit${notNumbers === 1 ? 'y' : 'ies'} skipped for coordinates that are not numbers (or too large once scaled)`);
+  if (notNumbers) warn(`${notNumbers} entities skipped for coordinates that are not numbers`);
   const lines = joinPieces(pieces, 0.05);
   if (!opts.stableIds) return { conveyors: lines.map((l) => ({ points: l.points })), stations };
   const taken = new Set<string>();
@@ -561,8 +535,8 @@ function joinPieces(pieces: Piece[], tol: number): { points: [number, number][];
   const starts = new Grid<P>(tol);
   const ends = new Grid<P>(tol);
   for (const p of left) {
-    starts.add(first(p), p);
-    ends.add(last(p), p);
+    starts.add(p, first(p));
+    ends.add(p, last(p));
   }
   const at = (g: Grid<P>, pt: [number, number], ok: (q: P) => boolean): P[] => {
     const found = new Set<P>();

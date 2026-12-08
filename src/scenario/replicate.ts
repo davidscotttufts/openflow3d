@@ -159,9 +159,8 @@ function pairValues(namesA: string[], valsA: number[][], namesB: string[], valsB
   const onlyB = namesB.filter((n) => !namesA.includes(n));
   const list = (ns: string[]) => ns.map((n) => `"${n}"`).join(', ');
   if (namesA.length && namesB.length && onlyA.length === namesA.length)
-    throw new Error(`${who}: the baseline and the variant have no KPI names in common (baseline: ${list(namesA)}; variant: ${list(namesB)}), so there is nothing to compare`);
-  if (onlyA.length || onlyB.length)
-    console.warn(`${who}: KPIs are paired by name; left out:${onlyA.length ? ` only in the baseline ${list(onlyA)}` : ''}${onlyA.length && onlyB.length ? ';' : ''}${onlyB.length ? ` only in the variant ${list(onlyB)}` : ''}`);
+    throw new Error(`${who}: the baseline and the variant have no KPI names in common (baseline: ${list(namesA)}; variant: ${list(namesB)})`);
+  if (onlyA.length || onlyB.length) console.warn(`${who}: KPIs are paired by name; left out (in one arm only): ${list([...onlyA, ...onlyB])}`);
   namesA.forEach((kpi, i) => {
     const j = namesB.indexOf(kpi);
     if (j < 0) return;

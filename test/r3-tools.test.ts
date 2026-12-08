@@ -65,7 +65,7 @@ describe('validation bounds the work a scenario can ask for', () => {
   it('refuses a zero time between arrivals, failures or trucks (it made a million events a simulated second)', () => {
     for (const interval of [0, { exp: 0 }, { const: 0 }, { uniform: [0, 0] }, { exp: 0.001 }, { normal: [-10, 1] }])
       expect(paths(line({}, { interval })), JSON.stringify(interval)).toEqual(['nodes[0].interval']);
-    expect(validateScenario(line({}, { interval: 0 }))[0]!.message).toMatch(/average at least 0.0036 s .*clock never moves/);
+    expect(validateScenario(line({}, { interval: 0 }))[0]!.message).toMatch(/average at least 0.0036 s \(mean 0 s\), or the clock never moves/);
     // Short but real intervals, and ones that are sometimes 0, are fine.
     for (const interval of [0.01, { exp: 0.5 }, { uniform: [0, 2] }, { normal: [0, 1] }]) expect(paths(line({}, { interval })), JSON.stringify(interval)).toEqual([]);
     const failures = [{ target: 'belt', mtbf: { exp: 0 }, mttr: 10 }];
@@ -131,7 +131,7 @@ describe('comparisons pair KPIs by name and say when there is no relative change
     const b = line({ kpis: [{ name: 'T', rate: 'sink.consumed' }, { name: 'Extra', count: 'sink.consumed' }] });
     const out = pairedComparison(line(), b, { seeds: [1, 2], duration: 300 });
     expect(out.map((d) => d.kpi)).toEqual(['T']);
-    expect(warn.mock.calls.flat().join(' ')).toMatch(/only in the variant "Extra"/);
+    expect(warn.mock.calls.flat().join(' ')).toMatch(/left out \(in one arm only\): "Extra"/);
     warn.mockRestore();
   }, 60_000);
 
@@ -197,12 +197,12 @@ describe('DXF import is linear and its ids unique', () => {
     const layout = dxfToLayout(text, { onWarning: (m) => warnings.push(m) });
     expect(layout.conveyors).toHaveLength(1);
     expect(layout.stations).toHaveLength(0);
-    expect(warnings).toContain('2 entities skipped for coordinates that are not numbers (or too large once scaled)');
+    expect(warnings).toContain('2 entities skipped for coordinates that are not numbers');
     expect(warnings.some((w) => /INSERT on layer "STATION": coordinates that are not numbers/.test(w))).toBe(true);
   });
 
   it('bounds the scale and the arrival rate', () => {
-    expect(() => dxfToLayout(dxf(10), { scale: 1e300 })).toThrow(/scale must be metres per drawing unit, from 0.000001 to 10,000/);
+    expect(() => dxfToLayout(dxf(10), { scale: 1e300 })).toThrow(/scale must be metres per drawing unit, from 0.000001 to 10000/);
     expect(() => dxfToLayout(dxf(10), { scale: 0 })).toThrow(/scale/);
     expect(() => layoutToScenario({ conveyors: [{ points: [[0, 0], [5, 0]] }], stations: [] }, { rate: 1e12 })).toThrow(/rate must be arrivals per hour/);
   });

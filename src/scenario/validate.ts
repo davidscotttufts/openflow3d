@@ -79,19 +79,13 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
     if (m) return err(path, m);
     const avg = sampledMean(v as Dist);
     const least = 3600 / L.maxRate;
-    if (!(avg >= least))
-      err(path, `has a mean of ${avg} s; the time between events must average at least ${least} s (${L.maxRate.toLocaleString('en-US')} per hour), or the clock never moves`);
+    if (!(avg >= least)) err(path, `must average at least ${least} s (mean ${avg} s), or the clock never moves`);
   };
   const rate = (v: unknown, path: string) => {
-    const tooHigh = (r: number) => r > L.maxRate;
-    if (isNum(v) && v >= 0) {
-      if (tooHigh(v)) err(path, `must be at most ${L.maxRate.toLocaleString('en-US')} per hour (got ${v.toLocaleString('en-US')}); is there a typo?`);
-      return;
-    }
-    if (Array.isArray(v) && v.length && v.every((p) => Array.isArray(p) && p.length === 2 && isNum(p[0]) && isNum(p[1]) && p[0] >= 0 && p[0] < 24 && p[1] >= 0)) {
-      v.forEach((p, j) => tooHigh((p as number[])[1]!) && err(`${path}[${j}][1]`, `must be at most ${L.maxRate.toLocaleString('en-US')} per hour; is there a typo?`));
-      return;
-    }
+    const high = (r: number, at: string) => r > L.maxRate && err(at, `must be at most ${L.maxRate} per hour; is there a typo?`);
+    if (isNum(v) && v >= 0) return high(v, path);
+    if (Array.isArray(v) && v.length && v.every((p) => Array.isArray(p) && p.length === 2 && isNum(p[0]) && isNum(p[1]) && p[0] >= 0 && p[0] < 24 && p[1] >= 0))
+      return v.forEach((p, j) => high((p as number[])[1]!, `${path}[${j}][1]`));
     err(path, 'must be orders per hour, or a list of [hour 0–23.99, per hour]');
   };
   const load = (v: unknown, path: string) => {
@@ -125,7 +119,7 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
               } else if ('arc' in seg) {
                 const a = seg.arc;
                 if (!(Array.isArray(a) && (a.length === 2 || (a.length === 3 && isNum(a[2]))) && isNum(a[0]) && a[0] > 0 && isNum(a[1]) && a[1] !== 0)) err(`${sp}.arc`, 'must be [radius > 0, degrees ≠ 0] or [radius, degrees, rise] (a spiral)');
-                else if (Math.abs(a[1] as number) > L.maxArcDegrees) err(`${sp}.arc`, `turns ${(a[1] as number).toLocaleString('en-US')}°; one arc may turn at most ${L.maxArcDegrees}° (${L.maxArcDegrees / 360} turns); is there a typo?`);
+                else if (Math.abs(a[1] as number) > L.maxArcDegrees) err(`${sp}.arc`, `may turn at most ${L.maxArcDegrees}° (10 turns); is there a typo?`);
               } else if ('climb' in seg) {
                 const c = seg.climb;
                 if (!(Array.isArray(c) && c.length === 2 && isNum(c[0]) && c[0] > 0 && isNum(c[1]))) err(`${sp}.climb`, 'must be [length > 0, rise]');
@@ -581,7 +575,7 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
         if (!isObj(k)) return err(p, 'must be an object');
         unknownKeys(k, 'kpi', p);
         if (typeof k.name !== 'string' || !k.name) err(`${p}.name`, 'must be a non-empty string');
-        else if (kpiNames.has(k.name)) err(`${p}.name`, `duplicate KPI name "${k.name}" (also kpis[${kpiNames.get(k.name)}]); results are keyed by name, so each needs its own`);
+        else if (kpiNames.has(k.name)) err(`${p}.name`, `duplicate KPI name "${k.name}" (also kpis[${kpiNames.get(k.name)}])`);
         else kpiNames.set(k.name, i);
         const kinds = ['count', 'rate', 'mean', 'utilisation'].filter((x) => k[x] !== undefined);
         if (kinds.length !== 1) err(p, 'give exactly one of count, rate, mean, utilisation');
@@ -610,26 +604,14 @@ function pathLength(p: PathShape): number {
 }
 
 /**
- * The mean of what `sample` draws: as `mean`, except that a normal is clamped
- * at 0, so `{ normal: [0, 1] }` averages about 0.4, not 0.
+ * About the mean of what `sample` draws: as `mean`, but a normal is clamped at
+ * 0, so `{ normal: [0, 1] }` counts as about 0.4, not 0 (an over-estimate,
+ * max(m, 0) + sd·φ(m/sd), which is enough to catch a normal that is all but always 0).
  */
 function sampledMean(d: Dist): number {
-  if (typeof d === 'object' && 'normal' in d) {
-    const [m, sd] = d.normal;
-    if (!(sd > 0)) return Math.max(0, m);
-    const z = m / sd;
-    // E[max(0, X)] = m·Φ(z) + sd·φ(z).
-    return m * normalCdf(z) + (sd * Math.exp(-z * z / 2)) / Math.sqrt(2 * Math.PI);
-  }
-  return distMean(d);
-}
-
-/** Standard normal CDF (Abramowitz and Stegun 7.1.26, error below 1.5e-7). */
-function normalCdf(z: number): number {
-  const x = Math.abs(z) / Math.SQRT2;
-  const t = 1 / (1 + 0.3275911 * x);
-  const erf = 1 - (((((1.061405429 * t - 1.453152027) * t + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t) * Math.exp(-x * x);
-  return z >= 0 ? (1 + erf) / 2 : (1 - erf) / 2;
+  if (typeof d !== 'object' || !('normal' in d)) return distMean(d);
+  const [m, sd] = d.normal;
+  return Math.max(m, 0) + (sd > 0 ? (sd * Math.exp(-((m / sd) ** 2) / 2)) / 2.5066 : 0);
 }
 
 /** Validate and return the scenario, or throw a ScenarioError listing every problem. */
