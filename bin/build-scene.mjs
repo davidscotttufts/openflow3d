@@ -123,3 +123,15 @@ export function buildOpenwopViewer() {
   const csp = ["default-src 'none'", "script-src 'unsafe-inline' 'wasm-unsafe-eval'", "style-src 'unsafe-inline'", 'img-src data: blob:', 'connect-src data: blob:'].join('; ');
   return pageShell({ title: 'openflow3d viewer', csp, dark: false, runtime, sceneJson: null });
 }
+
+/**
+ * The MCP Apps view (ui:// resource) for the MCP server's show_scenario tool:
+ * no scene inside; it plays the scene from the tool result the host sends.
+ */
+export function buildMcpApp() {
+  const runtimePath = join(here, '../dist/standalone/mcp-app.js');
+  if (!existsSync(runtimePath)) throw new Error('dist/standalone/mcp-app.js is missing: run npm run build');
+  const runtime = readFileSync(runtimePath, 'utf8').replace(/<\/script/gi, '<\\/script');
+  const csp = ["default-src 'none'", "script-src 'unsafe-inline'", "style-src 'unsafe-inline'", 'img-src data: blob:', 'connect-src data: blob:'].join('; ');
+  return pageShell({ title: 'openflow3d', csp, dark: false, runtime, sceneJson: null });
+}

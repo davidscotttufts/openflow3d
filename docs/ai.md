@@ -24,6 +24,7 @@ For other clients, the command is `npx -y -p openflow3d@next openflow3d-mcp`
 | `diff_scenarios` | What changed between two scenarios, as JSON paths (nodes matched by id) |
 | `sweep_parameters` | Scenario variants from decision variables, all over the same seeds, with confidence intervals |
 | `optimize` | CMA-ES search over decision variables for the best KPI, optionally with a cost per unit |
+| `show_scenario` | The scenario as interactive 3D in the chat (hosts with MCP Apps); elsewhere, the scene and a summary |
 | `list_policies` | The named decision policies a scenario can use |
 | `agent_step` | Make fleet, crew or order-release decisions one at a time, with no server state: the run is replayed from the seed and your earlier choices |
 
@@ -41,6 +42,19 @@ backlog keeps growing or when sources drop arrivals for lack of room. Both
 make averages depend on run length. In code, use `FlowMonitor` and
 `sanityChecks` from `openflow3d/ai`. `mmcReference` gives Erlang C figures to
 check a queue against.
+
+**Long runs.** Tool calls run on a pool of worker threads, up to four, so a
+sweep or an optimisation never blocks other calls. Some clients support the
+MCP tasks extension. For those, long tools (`capacity_sweep`,
+`compare_scenarios`, `sweep_parameters`, `optimize`, `explain_bottleneck`,
+`check_scenario`, `kpi_series`) return a task straight away. Poll it with
+`tasks/get` and stop it with `tasks/cancel`. When a client cancels a plain
+request (`notifications/cancelled`), its run stops too.
+
+**3D in the chat.** `show_scenario` points at the `ui://openflow3d/player.html`
+resource, an MCP Apps view. The view is one self-contained page with no
+network access. It plays the scene from the tool result, with play, speed,
+seek, plan view and heat maps.
 
 **Protocol.** The server answers the stateless 2026-07-28 MCP spec
 (`server/discover`, a protocol version with each request) and older clients

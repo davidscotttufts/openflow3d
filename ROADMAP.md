@@ -220,8 +220,9 @@ Every item here is opt-in and additive: new entry points (`openflow3d/ai`, `open
 ### Phase 4: assistant tools (MCP v2)
 - [x] New tools: parameter sweeps, optimise, explain bottleneck, KPI series, scenario diff, list policies, and step/observe/act for agents (stateless replay)
 - [x] Stateless MCP spec (`server/discover`, per-request versions; older clients still served)
-- [ ] Long runs as tasks, a Node worker pool
-- [ ] Interactive 3D playback inside the chat (MCP Apps)
+- [x] Long runs as tasks (MCP tasks extension), a Node worker pool
+- [x] Interactive 3D playback inside the chat (MCP Apps view, checked against a mock host)
+- [ ] Check the MCP Apps view in two real hosts
 - [x] Built-in sanity checks (conservation, Little's law, queueing references)
 - [ ] A published benchmark of assistant-built scenarios: success and silent-failure rates per release
 
