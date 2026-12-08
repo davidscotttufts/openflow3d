@@ -10,3 +10,4 @@ export { modelDecider, type ScoreModel } from './model.js';
 export { applyVariables, decodeValue, evaluateBatch, CmaEs, optimize, type DecisionVariable, type EvaluateOptions, type Evaluation, type CmaOptions, type OptimizeOptions, type OptimizeResult } from './optimize.js';
 export { FlowMonitor, sanityChecks, mmcReference, type SanityCheck, type CheckStatus, type QueueReference } from './checks.js';
 export { diffScenarios, type ScenarioChange } from './diff.js';
+export { fitGaussianProcess, surrogateSearch, type Surrogate, type GaussianProcess, type SurrogateSearchOptions, type SurrogateSearchResult } from './surrogate.js';

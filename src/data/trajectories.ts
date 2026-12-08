@@ -1,0 +1,92 @@
+import { Crew } from '../core/equipment/crew.js';
+import { Fleet } from '../core/equipment/fleet.js';
+import { failures } from '../core/failures.js';
+import type { Simulation } from '../core/simulation.js';
+import type { LogEvent } from './eventlog.js';
+
+/** One sample of an agent: a vehicle or a person. */
+export interface TrajectoryPoint {
+  t: number;
+  /** "<fleet>/vehicle/<i>" or "<crew>/person/<i>". */
+  agent: string;
+  kind: 'vehicle' | 'person';
+  x: number;
+  y: number;
+  z: number;
+  yaw: number;
+  state: string;
+  /** The id of the load carried, if any. */
+  load: number | null;
+}
+
+/**
+ * Records where every vehicle and person is, every `every` seconds, for
+ * training learned fleet and traffic models. Create it before running.
+ */
+export class TrajectoryRecorder {
+  readonly points: TrajectoryPoint[] = [];
+  private next: number;
+
+  constructor(
+    readonly sim: Simulation,
+    readonly every = 1,
+  ) {
+    this.next = sim.time;
+    sim.add(this);
+  }
+
+  step(): void {
+    const sim = this.sim;
+    if (sim.time + 1e-9 < this.next) return;
+    this.next += this.every;
+    const t = Math.round(sim.time * 1000) / 1000;
+    const r = (v: number) => Math.round(v * 1000) / 1000;
+    for (const n of sim.nodes) {
+      if (n instanceof Fleet)
+        for (const v of n.vehicles) this.points.push({ t, agent: `${n.id}/vehicle/${v.index}`, kind: 'vehicle', x: r(v.pos.x), y: r(v.pos.y), z: r(v.pos.z), yaw: r(v.yaw), state: v.down ? 'down' : v.state, load: v.load?.id ?? null });
+      else if (n instanceof Crew)
+        for (const p of n.members) this.points.push({ t, agent: `${n.id}/person/${p.index}`, kind: 'person', x: r(p.pos.x), y: r(p.pos.y), z: r(p.pos.z), yaw: r(p.yaw), state: p.state, load: null });
+    }
+  }
+}
+
+/** A period a failure target was down: [from, to), `to` null if still down. */
+export interface FaultInterval {
+  target: string;
+  from: number;
+  to: number | null;
+}
+
+/** Every period each target was down, from the simulation's failure log. */
+export function faultIntervals(sim: Simulation): FaultInterval[] {
+  const open = new Map<string, number>();
+  const out: FaultInterval[] = [];
+  for (const e of failures(sim).log) {
+    if (e.down && !open.has(e.target)) open.set(e.target, e.t);
+    else if (!e.down && open.has(e.target)) {
+      out.push({ target: e.target, from: open.get(e.target)!, to: e.t });
+      open.delete(e.target);
+    }
+  }
+  for (const [target, from] of open) out.push({ target, from, to: null });
+  return out.sort((a, b) => a.from - b.from || (a.target < b.target ? -1 : 1));
+}
+
+/** An event with the faults active when it happened. */
+export interface LabelledEvent extends LogEvent {
+  /** Failure targets down at that moment. */
+  faults: string[];
+  /** True when the event's own equipment (or one of its parts, "<id>/…") was down. */
+  atFault: boolean;
+}
+
+/**
+ * Label events with the faults active at their time, for training models that
+ * detect or diagnose faults from event streams.
+ */
+export function labelFaults(events: readonly LogEvent[], intervals: readonly FaultInterval[]): LabelledEvent[] {
+  return events.map((e) => {
+    const faults = intervals.filter((f) => e.t >= f.from && (f.to === null || e.t < f.to)).map((f) => f.target);
+    return { ...e, faults, atFault: faults.some((f) => f === e.at || f.startsWith(`${e.at}/`)) };
+  });
+}

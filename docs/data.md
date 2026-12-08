@@ -103,3 +103,14 @@ Results on a test queue with 10-minute windows and the default settings:
 - every stoppage caught within 30 minutes.
 
 Shorter windows catch stoppages sooner, at the cost of more noise.
+
+## Training data: trajectories and fault labels
+
+- **`TrajectoryRecorder(sim, every)`** samples every vehicle and person at a
+  fixed interval: position, heading, state and the load carried. Use it to
+  train learned fleet and traffic models.
+- **`faultIntervals(sim)`** lists when each part was down, from the failure
+  log.
+- **`labelFaults(events, intervals)`** marks each event with the faults
+  active at its time, and whether its own equipment was down. Use it to train
+  models that detect or diagnose faults from event streams.
