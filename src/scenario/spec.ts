@@ -275,8 +275,11 @@ export interface OrdersSpec {
   rate: number | [number, number][];
   lines?: Dist;
   skus: { count: number; zipf?: number };
-  /** Goods-to-person release: from these aisles to these stations. `returnTo: 'origin'` sends picked totes back to their own aisle. */
-  release: { from: string[]; to: string[]; wip?: number; returnTo?: 'any' | 'origin'; policy?: string | PolicyRef };
+  /**
+   * Goods-to-person release: from these aisles to these stations. `returnTo: 'origin'` sends picked totes back to their own aisle.
+   * `aisleChoice: 'rotate'` spreads retrievals over every aisle when their queues are equally short (default `'first'`: aisles in `from` order).
+   */
+  release: { from: string[]; to: string[]; wip?: number; returnTo?: 'any' | 'origin'; aisleChoice?: 'first' | 'rotate'; policy?: string | PolicyRef };
 }
 
 export type DemandSpec = OrdersSpec;

@@ -319,6 +319,7 @@ export function buildScenario(sim: Simulation, input: unknown, options: BuildOpt
       stations: d.release.to.map((id) => nodes.get(id) as Station),
       wip: d.release.wip,
       returnTo: d.release.returnTo,
+      ...(d.release.aisleChoice !== undefined ? { aisleChoice: d.release.aisleChoice } : {}),
       policy: pol('release', releaseId, d.release.policy),
     });
     const stream = new OrderStream(sim, {

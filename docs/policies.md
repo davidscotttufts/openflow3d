@@ -86,6 +86,20 @@ validator checks the name and its kind, and suggests the nearest name on a typo.
 | `sorter.nearest` | sorter | The chute nearest the load's destination (**built-in**) |
 | `sorter.random` | sorter | A random open chute (a baseline) |
 
+**Which aisle serves a line.** Order release sends each line to the aisle
+with the shortest retrieval queue that holds the SKU. Retrievals usually start
+at once, so the queues are often all empty and the tie goes to the first aisle
+in `from`. When every aisle stocks every SKU, that piles the work on the first
+aisles. Set `"aisleChoice": "rotate"` on the release to start each choice one
+aisle further on, which spreads the work over every aisle:
+
+```json
+{ "type": "orders", "release": { "from": ["a1", "a2", "a3"], "to": ["s1", "s2"], "aisleChoice": "rotate" } }
+```
+
+The default, `"first"`, keeps the order of `from`. A policy's `aisles()`
+overrides both.
+
 Each **built-in** one reproduces the rule the equipment uses without a policy,
 bit for bit; the tests run every example scenario both ways and compare
 everything measured.
