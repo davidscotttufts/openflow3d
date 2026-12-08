@@ -50,3 +50,139 @@ export function utilisationReport(sim: Simulation, from?: BusyMark): BusyShare[]
   }
   return out.sort((a, b) => b.busy - a.busy || (a.id < b.id ? -1 : 1));
 }
+
+export interface ShiftingOptions {
+  /** Seconds between samples. Default 60. */
+  interval?: number;
+  /** Busy share within a sample at or above which a part counts as active (not waiting). Default 0.98. */
+  active?: number;
+  /** Only parts whose id passes this test. Default: all. */
+  include?: (id: string) => boolean;
+}
+
+export interface BottleneckShare {
+  id: string;
+  /** Share of the measured time this part was the only bottleneck. */
+  sole: number;
+  /** Share of the time it was a shifting bottleneck (handing over to or from another). */
+  shifting: number;
+  /** sole + shifting. */
+  total: number;
+}
+
+/**
+ * The shifting-bottleneck (active-period) method, sampled: every `interval`
+ * seconds each part is active if it was busy for at least `active` of the
+ * interval, and the part with the longest unbroken active period is the
+ * bottleneck at that moment. Where the bottleneck changes and the old and new
+ * parts are both active, the overlap counts as shifting for both. Shows which
+ * parts limit the system and how often the limit moves, not just which is busiest.
+ *
+ * ```ts
+ * const bn = new ShiftingBottleneck(sim);
+ * sim.run(8 * 3600);
+ * bn.shares(); // [{ id: 'aisle/lift/0', sole: 0.61, shifting: 0.07, total: 0.68 }, …]
+ * ```
+ */
+export class ShiftingBottleneck {
+  readonly interval: number;
+  private readonly activeAt: number;
+  private readonly include: (id: string) => boolean;
+  private last: Map<string, number> | null = null;
+  private lastTime = 0;
+  private next: number;
+  private readonly runStart = new Map<string, number>();
+  private readonly sole = new Map<string, number>();
+  private readonly shift = new Map<string, number>();
+  private prev: string | null = null;
+  private measured = 0;
+  private started: number;
+
+  constructor(
+    readonly sim: Simulation,
+    opts: ShiftingOptions = {},
+  ) {
+    this.interval = opts.interval ?? 60;
+    this.activeAt = opts.active ?? 0.98;
+    this.include = opts.include ?? (() => true);
+    this.started = sim.time;
+    this.next = sim.time + this.interval;
+    sim.add(this);
+  }
+
+  /** Forget everything measured so far (e.g. after a warm-up). */
+  reset(): void {
+    this.last = null;
+    this.runStart.clear();
+    this.sole.clear();
+    this.shift.clear();
+    this.prev = null;
+    this.measured = 0;
+    this.started = this.sim.time;
+    this.next = this.sim.time + this.interval;
+  }
+
+  step(): void {
+    const now = this.sim.time;
+    if (now + 1e-9 < this.next) return;
+    this.next += this.interval;
+    const totals = busyTotals(this.sim);
+    if (!this.last) {
+      this.last = totals;
+      this.lastTime = now;
+      return;
+    }
+    const span = now - this.lastTime;
+    if (span <= 0) return;
+    let best: string | null = null;
+    let bestLen = -1;
+    const active = new Set<string>();
+    for (const [id, total] of totals) {
+      if (!this.include(id)) continue;
+      const share = (total - (this.last.get(id) ?? 0)) / span;
+      if (share >= this.activeAt) {
+        active.add(id);
+        if (!this.runStart.has(id)) this.runStart.set(id, this.lastTime);
+        const len = now - (this.runStart.get(id) as number);
+        if (len > bestLen || (len === bestLen && best !== null && id < best)) {
+          best = id;
+          bestLen = len;
+        }
+      } else this.runStart.delete(id);
+    }
+    if (best) {
+      if (this.prev && this.prev !== best && active.has(this.prev)) {
+        this.shift.set(best, (this.shift.get(best) ?? 0) + span);
+        this.shift.set(this.prev, (this.shift.get(this.prev) ?? 0) + span);
+      } else this.sole.set(best, (this.sole.get(best) ?? 0) + span);
+    }
+    this.prev = best;
+    this.measured += span;
+    this.last = totals;
+    this.lastTime = now;
+  }
+
+  /** Each part's share of the measured time as bottleneck, most first. */
+  shares(): BottleneckShare[] {
+    const T = this.measured;
+    if (T <= 0) return [];
+    const ids = new Set([...this.sole.keys(), ...this.shift.keys()]);
+    return [...ids]
+      .map((id) => {
+        const sole = (this.sole.get(id) ?? 0) / T;
+        const shifting = (this.shift.get(id) ?? 0) / T;
+        return { id, sole, shifting, total: sole + shifting };
+      })
+      .sort((a, b) => b.total - a.total || (a.id < b.id ? -1 : 1));
+  }
+
+  /** Seconds measured so far. */
+  get measuredTime(): number {
+    return this.measured;
+  }
+
+  /** Simulation time measuring started (construction or last `reset`). */
+  get since(): number {
+    return this.started;
+  }
+}

@@ -1,19 +1,72 @@
-/** Running statistics: count, mean, min, max. */
+/**
+ * Running statistics: count, mean, min, max, and variance (Welford). Call
+ * `keep()` (or set `Metrics.keepSamples`) to also keep every value, for
+ * percentiles.
+ */
 export class Stat {
   count = 0;
   sum = 0;
   min = Infinity;
   max = -Infinity;
+  private m = 0;
+  private m2 = 0;
+  private values: number[] | null = null;
+  private sorted = true;
 
   add(v: number): void {
     this.count++;
     this.sum += v;
     if (v < this.min) this.min = v;
     if (v > this.max) this.max = v;
+    const d = v - this.m;
+    this.m += d / this.count;
+    this.m2 += d * (v - this.m);
+    if (this.values) {
+      if (this.values.length && v < (this.values[this.values.length - 1] as number)) this.sorted = false;
+      this.values.push(v);
+    }
   }
 
   get mean(): number {
     return this.count ? this.sum / this.count : 0;
+  }
+
+  /** Sample variance (n − 1), 0 with fewer than two values. */
+  get variance(): number {
+    return this.count > 1 ? this.m2 / (this.count - 1) : 0;
+  }
+
+  /** Sample standard deviation. */
+  get stdev(): number {
+    return Math.sqrt(this.variance);
+  }
+
+  /** Keep every value from now on, for `quantile`. Returns this. */
+  keep(): this {
+    if (!this.values) this.values = [];
+    return this;
+  }
+
+  /** True when values are kept (`keep()`). */
+  get keeping(): boolean {
+    return this.values !== null;
+  }
+
+  /**
+   * The q-quantile (0–1, linear interpolation) of the kept values, or NaN if
+   * values aren't kept or there are none. `quantile(0.95)` is the 95th percentile.
+   */
+  quantile(q: number): number {
+    const v = this.values;
+    if (!v || !v.length) return Number.NaN;
+    if (!this.sorted) {
+      v.sort((a, b) => a - b);
+      this.sorted = true;
+    }
+    const x = Math.min(1, Math.max(0, q)) * (v.length - 1);
+    const i = Math.floor(x);
+    const f = x - i;
+    return i + 1 < v.length ? (v[i] as number) * (1 - f) + (v[i + 1] as number) * f : (v[i] as number);
   }
 }
 
@@ -53,6 +106,8 @@ export class Metrics {
   private readonly stats = new Map<string, Stat>();
   /** Event timestamps older than this many seconds are discarded. */
   maxWindow = 3600;
+  /** Keep every value of statistics created from now on, for percentiles (`Stat.quantile`). Default false. */
+  keepSamples = false;
 
   inc(name: string, n = 1): void {
     this.counters.set(name, (this.counters.get(name) ?? 0) + n);
@@ -95,9 +150,15 @@ export class Metrics {
     let st = this.stats.get(name);
     if (!st) {
       st = new Stat();
+      if (this.keepSamples) st.keep();
       this.stats.set(name, st);
     }
     return st;
+  }
+
+  /** Names of every statistic recorded so far. */
+  statNames(): string[] {
+    return [...this.stats.keys()];
   }
 
   /** A plain snapshot of all counters, for logging or export. */

@@ -11,6 +11,8 @@ export interface SimulationOptions {
   seed?: number;
   /** Keep every load's history in `sim.historyLog`, even after loads leave. Default false. */
   recordHistory?: boolean;
+  /** Keep every value of every statistic, for percentiles (`Stat.quantile`). Default false. */
+  keepSamples?: boolean;
   /** Fixed simulation step in seconds. Default 0.02 (50 steps per simulated second). */
   dt?: number;
 }
@@ -71,6 +73,25 @@ export class Simulation {
     this.seed = opts.seed ?? 1;
     this.rng = new Rng(this.seed);
     this.recordHistory = opts.recordHistory ?? false;
+    if (opts.keepSamples) this.metrics.keepSamples = true;
+  }
+
+  private readonly streams = new Map<string, Rng>();
+
+  /**
+   * A named random stream, independent of `rng` and of every other stream:
+   * the same seed and name always give the same numbers, and drawing from it
+   * never shifts the draws of `rng` or other streams. Use one per decision
+   * maker (e.g. `policy:dispatch`) so that changing a policy keeps demand and
+   * failures identical (common random numbers).
+   */
+  stream(name: string): Rng {
+    let r = this.streams.get(name);
+    if (!r) {
+      r = Rng.derive(this.seed, name);
+      this.streams.set(name, r);
+    }
+    return r;
   }
 
   /** Listen for a simulation event. Returns a function that stops listening. */
