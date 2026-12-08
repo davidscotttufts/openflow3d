@@ -1,5 +1,12 @@
 // `openflow3d build`: scenario JSON (+ models) → one self-contained HTML file.
 import { existsSync, readFileSync } from 'node:fs';
+
+/** The bundle's third-party licence notices (three.js and others, MIT), kept in the page as a comment. */
+function legal(runtimePath) {
+  const p = `${runtimePath}.LEGAL.txt`;
+  if (!existsSync(p)) return '';
+  return `\n/*! ${readFileSync(p, 'utf8').replace(/\*\//g, '* /').replace(/<\/script/gi, '<\\/script').trim()} */\n`;
+}
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { inspectGltf } from '../dist/assets/index.js';
@@ -55,7 +62,7 @@ export function buildScenePage(o) {
   const data = { title: o.title ?? o.scenario.name ?? 'openflow3d scene', scenario: o.scenario, models, files, meshopt, view: o.view ?? {}, ...(o.lang ? { lang: o.lang } : {}), ...(o.strings ? { strings: o.strings } : {}) };
   const runtimePath = join(here, '../dist/standalone/scene.js');
   if (!existsSync(runtimePath)) throw new Error('dist/standalone/scene.js is missing: run npm run build');
-  const runtime = readFileSync(runtimePath, 'utf8').replace(/<\/script/gi, '<\\/script');
+  const runtime = readFileSync(runtimePath, 'utf8').replace(/<\/script/gi, '<\\/script') + legal(runtimePath);
   // Everything is inline; nothing may be fetched. WebAssembly only when meshopt models need it.
   const csp = [
     "default-src 'none'",
@@ -118,7 +125,7 @@ ${sceneJson ? `<script type="application/json" id="of3d-scene">${sceneJson}</scr
 export function buildOpenwopViewer() {
   const runtimePath = join(here, '../dist/standalone/openwop-viewer.js');
   if (!existsSync(runtimePath)) throw new Error('dist/standalone/openwop-viewer.js is missing: run npm run build');
-  const runtime = readFileSync(runtimePath, 'utf8').replace(/<\/script/gi, '<\\/script');
+  const runtime = readFileSync(runtimePath, 'utf8').replace(/<\/script/gi, '<\\/script') + legal(runtimePath);
   // The host applies its own policy too; this one only narrows it.
   const csp = ["default-src 'none'", "script-src 'unsafe-inline' 'wasm-unsafe-eval'", "style-src 'unsafe-inline'", 'img-src data: blob:', 'connect-src data: blob:'].join('; ');
   return pageShell({ title: 'openflow3d viewer', csp, dark: false, runtime, sceneJson: null });
@@ -131,7 +138,7 @@ export function buildOpenwopViewer() {
 export function buildMcpApp() {
   const runtimePath = join(here, '../dist/standalone/mcp-app.js');
   if (!existsSync(runtimePath)) throw new Error('dist/standalone/mcp-app.js is missing: run npm run build');
-  const runtime = readFileSync(runtimePath, 'utf8').replace(/<\/script/gi, '<\\/script');
+  const runtime = readFileSync(runtimePath, 'utf8').replace(/<\/script/gi, '<\\/script') + legal(runtimePath);
   const csp = ["default-src 'none'", "script-src 'unsafe-inline'", "style-src 'unsafe-inline'", 'img-src data: blob:', 'connect-src data: blob:'].join('; ');
   return pageShell({ title: 'openflow3d', csp, dark: false, runtime, sceneJson: null });
 }

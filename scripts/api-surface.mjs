@@ -11,7 +11,8 @@ const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
 
 export function surface() {
   const out = {};
-  const entries = Object.entries(pkg.exports).map(([k, v]) => [k, join(root, v.types)]);
+  // File-only exports (e.g. ./standalone/*) have no types and no API surface.
+  const entries = Object.entries(pkg.exports).filter(([, v]) => typeof v === 'object' && v.types).map(([k, v]) => [k, join(root, v.types)]);
   const program = ts.createProgram(entries.map((e) => e[1]), { skipLibCheck: true, jsx: ts.JsxEmit.ReactJSX });
   const checker = program.getTypeChecker();
   for (const [name, file] of entries) {

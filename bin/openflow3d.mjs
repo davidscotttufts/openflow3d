@@ -57,7 +57,25 @@ for (let i = 0; i < args.length; i++) {
     else flags[key] = args[++i];
   } else files.push(a);
 }
-const num = (k) => (flags[k] !== undefined ? Number(flags[k]) : undefined);
+const KNOWN = new Set([...BOOL, 'out', 'duration', 'seed', 'every', 'csv', 'history', 'models', 'title', 'strings', 'lighting', 'heat', 'speed', 'budget', 'target', 'scale', 'process', 'rate', 'conveyor-layer', 'station-layer', 'simplify']);
+for (const k of Object.keys(flags)) {
+  if (!KNOWN.has(k)) fail(`unknown option --${k} (see openflow3d --help)`);
+  if (!BOOL.has(k) && flags[k] === undefined) fail(`--${k} needs a value`);
+}
+const num = (k) => {
+  if (flags[k] === undefined) return undefined;
+  const v = Number(flags[k]);
+  if (!Number.isFinite(v) || (k === 'seed' && !Number.isInteger(v)) || (k !== 'seed' && v < 0)) fail(`--${k} must be ${k === 'seed' ? 'an integer' : 'a non-negative number'}, not "${flags[k]}"`);
+  return v;
+};
+const regex = (k) => {
+  if (!flags[k]) return undefined;
+  try {
+    return new RegExp(flags[k], 'i');
+  } catch (e) {
+    fail(`--${k}: not a valid regular expression (${e.message})`);
+  }
+};
 
 function read(file) {
   let text;
@@ -98,8 +116,8 @@ switch (cmd) {
       if (/^AC10\d\d/.test(text.slice(0, 6))) fail(`${f}: a binary DXF; save it as ASCII DXF and try again`);
       layout = dxfToLayout(text, {
         scale: num('scale'),
-        conveyorLayer: flags['conveyor-layer'] ? new RegExp(flags['conveyor-layer'], 'i') : undefined,
-        stationLayer: flags['station-layer'] ? new RegExp(flags['station-layer'], 'i') : undefined,
+        conveyorLayer: regex('conveyor-layer'),
+        stationLayer: regex('station-layer'),
       });
     } else layout = read(f);
     if (!layout.conveyors?.length && !layout.stations?.length) fail(`${f}: no conveyors or stations found (check the layer names: --conveyor-layer, --station-layer)`);
@@ -189,7 +207,7 @@ switch (cmd) {
       const [input, output] = files;
       // meshopt geometry compression (-cc), quantised attributes; optional simplify and KTX2 textures.
       const args = ['-i', input, '-o', output, '-cc'];
-      if (flags.simplify !== undefined) args.push('-si', String(Number(flags.simplify)));
+      if (flags.simplify !== undefined) args.push('-si', String(num('simplify')));
       if (flags.ktx2) args.push('-tc');
       if (flags['keep-names']) args.push('-kn', '-km');
       const found = spawnSync('gltfpack', ['-h'], { stdio: 'ignore' });

@@ -6,10 +6,13 @@ see where achieved throughput stops keeping up — the **knee** — and which
 resource is busiest there — the **bottleneck**.
 
 ```ts
-import { capacitySweep, ScenarioPool } from 'openflow3d';
+import { capacitySweep } from 'openflow3d';
+import { ScenarioPool } from 'openflow3d/worker';
 import { CapacityCurve } from 'openflow3d/react';
 
-const pool = new ScenarioPool(() => new Worker('openflow3d-worker.js'));
+// The worker script ships as openflow3d/standalone/worker.js. import.meta.resolve finds it in
+// Node and in bundlers that support it; otherwise copy the file next to your page and use its URL.
+const pool = new ScenarioPool(() => new Worker(import.meta.resolve('openflow3d/standalone/worker.js')));
 const withRate = (spec, rate) => ({ ...spec, demand: spec.demand.map((d) => ({ ...d, rate })) });
 
 const result = await capacitySweep({

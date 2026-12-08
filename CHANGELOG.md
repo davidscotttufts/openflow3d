@@ -17,6 +17,19 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
 - **Statistics:** `Stat` has `variance` and `stdev`, and `quantile(q)` when values are kept (`stat.keep()`, or `new Simulation({ keepSamples: true })`); `metrics.statNames()`.
 - **Replications:** `replicateScenario` (KPI means with Student-t confidence intervals), `pairedComparison` (variant minus baseline, paired by seed), `summarizeResults` and `pairResults` for `ScenarioPool` results, `summarize`, `tCritical`. docs/statistics.md.
 - **Shifting bottlenecks:** `ShiftingBottleneck` applies the active-period method (sampled) and reports each part's sole and shifting share of time as the bottleneck.
+- **Packaging fixes:**
+  - `sideEffects` now lists the modules that register policies, so bundlers no longer drop them. Before this, the shipped `worker.js` rejected every named policy, and bundled apps saw none.
+  - New export `openflow3d/standalone/*` for the prebuilt scripts.
+  - Third-party licence notices ship as `.LEGAL.txt` beside each standalone bundle.
+  - Source maps carry their sources, and stale maps are removed from `dist/standalone`.
+  - `engines` is now Node >= 20.
+  - `tsx` is a dev dependency, so `npm run bench` works.
+- **CLI:** numeric flags are checked, and unknown flags and invalid layer patterns are rejected with clear errors. Before this, `--duration abc` ran with every KPI at 0.
+- **Docs:**
+  - `docs/api.md` lists the `ai`, `data`, `synth` and `standalone/*` entry points, with their stability.
+  - Imports fixed in statistics.md and capacity.md.
+  - Re-measured performance figures.
+  - Phase 0 ticked in the ROADMAP.
 - **Trained dispatch vs the built-in rule:** `bench/dispatch.ts` trains `fleet.linear` weights with CMA-ES and compares them on 10 held-out seeds. On a two-way corridor they deliver about twice the loads (+36.7/h, 95% interval 18.4–55.0). On a one-way loop there is no significant difference. See docs/learning.md.
 - **PIBT fixes:**
   - Priorities now count rounds since a vehicle's last goal, so the order stays stable.

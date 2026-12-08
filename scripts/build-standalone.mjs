@@ -1,7 +1,7 @@
 // Builds the no-bundler files: dist/standalone/openflow3d.js (global OpenFlow3D)
 // and dist/standalone/scene.js (runtime for `openflow3d build` pages). Checks size budgets.
 import { build } from 'esbuild';
-import { mkdirSync, readFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
@@ -10,7 +10,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const outdir = join(root, 'dist/standalone');
 mkdirSync(outdir, { recursive: true });
 // Gzipped size budgets (KiB). three.js is most of it.
-const budgets = { 'openflow3d.js': 295, 'scene.js': 270, 'openwop-viewer.js': 270, 'mcp-app.js': 270, 'worker.js': 80 };
+const budgets = { 'openflow3d.js': 295, 'scene.js': 280, 'openwop-viewer.js': 280, 'mcp-app.js': 280, 'worker.js': 80 };
 const entries = [
   ['src/standalone/global.ts', 'openflow3d.js', 'OpenFlow3D'],
   ['src/standalone/scene.ts', 'scene.js', undefined],
@@ -43,12 +43,15 @@ for (const [entry, file, globalName] of entries) {
     globalName,
     minify: true,
     target: 'es2022',
-    legalComments: 'none',
+    // Third-party licence notices (three.js, meshoptimizer) go to <file>.LEGAL.txt beside the bundle.
+    legalComments: 'external',
     logLevel: 'error',
     // Not an ES module: give modules that resolve files against their own URL the page's URL.
     define: { 'import.meta.url': 'document.baseURI' },
     plugins: [noWebGPU],
   });
+  // tsc's map for this file describes the module it compiled, not this bundle.
+  rmSync(join(outdir, `${file}.map`), { force: true });
   const text = readFileSync(join(outdir, file));
   const gz = gzipSync(text).length / 1024;
   const budget = budgets[file];

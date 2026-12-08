@@ -14,7 +14,14 @@ Measured on an Apple-silicon laptop in Chrome, using `examples/browser/stress.ht
 | Render | 4.9 ms | 1.2 ms |
 | Draw calls | 1,974 | 261 |
 
-Headless (`npm run bench`), one simulation step with about 12,800 loads takes about 0.2 ms.
+Headless (`npm run bench`, Node 22, Apple-silicon laptop, re-measured December 2026 after the correction above):
+
+| Loads queueing on conveyors | Simulation step | Reading every pose |
+|---|---|---|
+| 8,720 (`npm run bench`) | 0.45 ms | 0.41 ms |
+| 20,000 (`LINES=200 PER=100 npm run bench`) | 1.2 ms | 2.3 ms |
+
+At 60 fps with one step per frame, 20,000 queueing loads use about 7% of the frame for the simulation. The browser figures in the table above are from before the correction; the simulation row there is now about 1 ms.
 
 ## The profiling overlay
 
@@ -38,7 +45,7 @@ Long runs, what-if sweeps and seed replications can run in Web Workers so the pa
 ```ts
 import { ScenarioPool } from 'openflow3d/worker';
 
-const pool = new ScenarioPool(() => new Worker(new URL('openflow3d/dist/standalone/worker.js', import.meta.url)), 4);
+const pool = new ScenarioPool(() => new Worker(import.meta.resolve('openflow3d/standalone/worker.js')), 4);
 const [a, b] = await pool.all([baseline, withTwoMoreStations], { duration: 8 * 3600 });
 const reps = await pool.replicate(baseline, [1, 2, 3, 4, 5], { duration: 8 * 3600 });
 pool.close();

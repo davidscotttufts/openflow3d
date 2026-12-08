@@ -30,7 +30,7 @@ t.quantile(0.95); // 95th percentile
 One run is one sample. `replicateScenario` runs a scenario once per seed and gives each KPI's mean with a Student-t confidence interval:
 
 ```ts
-import { replicateScenario } from 'openflow3d/scenario';
+import { replicateScenario } from 'openflow3d';
 const r = replicateScenario(scenario, { seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], duration: 8 * 3600 });
 r.summary[0]; // { n: 10, mean, sd, half, low, high, level: 0.95 }
 ```
