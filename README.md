@@ -1,21 +1,41 @@
 # openflow3d
 
-**Deterministic, interactive 3D material-flow simulation for the browser.**
+**A whole warehouse, simulated and rendered live in a browser tab.**
 
-[![A goods-to-person system: totes leave the shuttle rack, ride the loop to five pick stations and go back](docs/media/hero.gif)](https://davidscotttufts.github.io/openflow3d/)
+[![Eight shuttle aisles and ten pick stations on one conveyor loop, with a case hall of trucks, a sorter and palletizers behind: over 6,000 loads, simulated live](docs/media/hero.gif)](https://davidscotttufts.github.io/openflow3d/)
 
-openflow3d simulates conveyors, automated storage aisles, shuttles, lifts, workstations and the loads moving between them. It's built for digital twins, sales demos, training tools and sizing studies that run in a web page.
+### [▶ Open the live fulfilment centre](https://davidscotttufts.github.io/openflow3d/)
 
-> **Status: 1.0 release candidate.** The public API is frozen (see [API and versioning](docs/api.md)). Changes are listed in the [changelog](CHANGELOG.md), and later plans in the [roadmap](ROADMAP.md).
+8 shuttle aisles (96 shuttles, 16 lifts), 10 goods-to-person stations on one 130 m loop, a tilt-tray sorter, palletizers, forklifts and trucks: over 6,000 loads, each one simulated in your browser and drawn at frame rate. Break an aisle and watch the work reroute. Click **Measure its capacity** and the page runs a 12-simulation capacity study on your machine's cores (about 12 seconds on a recent laptop). Nothing runs on a server.
 
-## Why
+openflow3d is an open-source (Apache-2.0) **discrete-event simulation engine and real-time 3D renderer, built as one thing**, for conveyors, automated storage, shuttles, lifts, sorters, robots, workstations and the loads moving between them.
 
-- **Deterministic.** The same scenario and seed always give the same run. Demos repeat exactly, A/B comparisons are fair, and any moment can be rendered frame by frame for video.
-- **Flow logic, not physics.** Loads follow conveyor paths and equipment rules, the way real material-handling controls behave.
-- **Start from your drawing.** `openflow3d import plan.dxf` turns a CAD plan into a runnable scenario: see [Importing a layout](docs/import.md).
-- **Live, too.** Show real AGVs and AMRs from VDA 5050 over MQTT next to the model: see [Live data](docs/live.md).
-- **Validated.** Waits and utilisations match queueing theory (M/M/1, M/D/1, M/G/1, M/M/2, tandem queues) within 0.5%: see [Validation](docs/validation.md).
-- **No dependencies.** The core is plain TypeScript with no runtime dependencies. It runs in browsers, Node, workers and headless renderers.
+> **Status: 1.0 release candidate.** The public API is frozen (see [API and versioning](docs/api.md)). Changes are in the [changelog](CHANGELOG.md), later plans in the [roadmap](ROADMAP.md).
+
+## The problem it solves
+
+Material-flow simulation has been a specialist's desktop tool. Models are built in desktop applications licensed per seat, and what reaches the people deciding (the buyer, the operations director, the board) is a video or a slide. They can't pause it, ask "what if we lose an aisle?", or check the numbers. Asking means going back to the one person with the licence, and waiting.
+
+openflow3d puts the model itself where people look: **the simulation runs in the page that shows it.** A link is the deliverable. Whoever opens it gets the real model: running, seekable, clickable and repeatable, with no install.
+
+## What's in it
+
+| | Measured |
+|---|---|
+| **Scale** | 20,000 moving loads at about 120 fps on an Apple-silicon laptop ([stress demo](https://davidscotttufts.github.io/openflow3d/stress.html?loops=200&per=100), [performance](docs/performance.md)) |
+| **Speed** | 3 simulated hours of the fulfilment centre (6,000+ loads) in about 16 s on one core; a 12-run capacity sweep in about 12 s across Web Workers in the browser |
+| **Correctness** | Waits within 0.5% of queueing theory for M/M/1, M/D/1, M/G/1, M/M/2 and tandem queues, 20 seeds × 4,000 h each ([validation](docs/validation.md)) |
+| **Repeatability** | Same scenario and seed, same run, on every machine, to the event. Seek to any second, backwards too |
+| **Footprint** | The engine and its 3D view in one 272 KiB (gzipped) script; the core has no runtime dependencies |
+
+- **Answers, not just pictures.** [Capacity sweeps](docs/capacity.md) find the knee of the throughput curve and the binding resource. Bottleneck callouts label the busiest parts in 3D. Heat maps show conveyor congestion and equipment use. Failures, planned or random, reroute work the way real controls do.
+- **From the drawing to a running model.** `openflow3d import plan.dxf` turns a CAD plan into a runnable scenario, and `conveyorGraph` does the same for the loose conveyor pieces of a planning export ([import](docs/import.md)). A whole layout is one JSON file with a schema, so editors complete it and the validator points at mistakes by path.
+- **Live, too.** Show real AGVs and AMRs from VDA 5050 over MQTT or WebSocket next to the model ([live data](docs/live.md)).
+- **Everywhere a page goes.** An npm package (with React and react-three-fiber components), a single offline HTML file that runs under a strict content security policy, an iframe you control from your own page, frame-exact video capture, and OpenUSD (USDZ) export for Omniverse and Blender.
+- **AI-ready.** `openflow3d-mcp` lets Claude, Copilot and other assistants validate, run, compare and size scenarios ([AI assistants](docs/ai.md)).
+- **For everyone.** Keyboard control, screen-reader announcements, reduced motion, translatable text, and a lighter quality mode for phones.
+
+**Flow logic, not physics.** Loads follow conveyor paths and equipment rules the way real material-handling controls behave, which keeps runs fast and repeatable.
 
 ## Install
 
@@ -27,7 +47,7 @@ npm install openflow3d@next three
 
 **New here?** [Open the starter in StackBlitz](https://stackblitz.com/github/davidscotttufts/openflow3d/tree/main/examples/starter?file=src/main.ts) (nothing to install), then the [5-minute tutorial](docs/tutorial.md). Coming from SimPy? See [the mapping](docs/from-simpy.md).
 
-**Live demos and docs:** https://davidscotttufts.github.io/openflow3d/ (goods-to-person demo, 5,000-load stress test, React kit, react-three-fiber, and the API docs).
+**Live demos and docs:** https://davidscotttufts.github.io/openflow3d/ (the fulfilment centre), with more in the [examples gallery](https://davidscotttufts.github.io/openflow3d/gallery.html): goods-to-person, a distribution centre, a 20,000-load stress test, the React kit, react-three-fiber, embedding, and the [docs](https://davidscotttufts.github.io/openflow3d/docs/).
 
 ## A first simulation
 
@@ -98,7 +118,7 @@ function Twin() {
 
 If your app already uses react-three-fiber, drop `<FlowScene source={sim} />` from `openflow3d/r3f` into your own `<Canvas>`.
 
-**Demos:** `npm run demo` writes a single-file goods-to-person demo to `site/index.html`, plus `site/stress.html` with 5,000 moving loads, `site/react.html` (the React kit) and `site/r3f.html` (react-three-fiber). The demo accepts `?levels=20&bays=150&stations=5` in its URL.
+**Demos:** `npm run demo` writes the fulfilment-centre showcase to `site/index.html` and a goods-to-person demo to `site/goods-to-person.html` (which accepts `?levels=20&bays=150&stations=5`), plus `site/stress.html` with 5,000 moving loads, `site/react.html` (the React kit) and `site/r3f.html` (react-three-fiber).
 
 `examples/headless.mjs` runs a fuller system: a storage aisle feeding two pick stations, with returning totes. Run it with `npm run build && node examples/headless.mjs`.
 
@@ -171,7 +191,7 @@ The building blocks are also usable from code:
 | `Dist` | A number or a distribution: `{ uniform }`, `{ exp }`, `{ normal }`, `{ triangular }`, `{ lognormal }`, `{ choice }`. |
 | `RateProfile` | Arrivals per hour over the day (points joined by straight lines), sampled as a Poisson process. |
 | `OrderStream` | Orders over time, with lines per order and a Zipf SKU mix. |
-| `PickRelease` | Goods-to-person release: sends a tote with the line's SKU to the open station with the least work, up to a WIP cap. Redirects work when a station or shuttle level fails. |
+| `PickRelease` | Goods-to-person release: sends a tote with the line's SKU to the open station with the least work, up to a WIP cap. Redirects work when a station or shuttle level fails. `returnTo: 'origin'` sends picked totes back to their own aisle, so several aisles can share a loop. |
 | `failures(sim)` | `schedule(target, at, duration)`, `random(target, { mtbf, mttr })` or `set(target, down)` for any node, `"aisle/shuttle/3"` or `"aisle/lift/0"`. Routing avoids failed conveyors; a surviving lift serves both directions. |
 | `monitor(sim)` | Moving-average congestion (conveyors) and utilisation (stations, shuttles, lifts) for heat maps. `view.setHeat('congestion' \| 'utilisation' \| null)` draws them. |
 | `KpiRecorder`, `toCSV`, `historyCSV`, `summary` | KPI time series and load histories as CSV or JSON (`recordHistory: true` keeps every load event). |
@@ -189,7 +209,7 @@ Besides conveyors, stations and storage aisles, scenarios can use:
 - palletizers and depalletizers;
 - inbound and outbound truck docks.
 
-`examples/scenarios/distribution-centre.json` uses them all. See [docs/equipment.md](docs/equipment.md).
+`examples/scenarios/distribution-centre.json` uses them all, and `examples/scenarios/fulfilment-centre.json` puts them beside eight shuttle aisles and ten pick stations on one loop. See [docs/equipment.md](docs/equipment.md).
 
 ## Performance
 

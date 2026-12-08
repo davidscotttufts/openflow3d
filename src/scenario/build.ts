@@ -254,6 +254,7 @@ export function buildScenario(sim: Simulation, input: unknown): BuiltScenario {
       storage: d.release.from.map((id) => nodes.get(id) as StorageAisle),
       stations: d.release.to.map((id) => nodes.get(id) as Station),
       wip: d.release.wip,
+      returnTo: d.release.returnTo,
     });
     const stream = new OrderStream(sim, {
       id: d.id ?? 'orders',

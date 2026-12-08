@@ -9,7 +9,8 @@ const out = join(root, 'site');
 mkdirSync(out, { recursive: true });
 
 const pages = [
-  ['demo', 'index.html'],
+  ['showcase', 'index.html'],
+  ['demo', 'goods-to-person.html'],
   ['stress', 'stress.html'],
   ['react', 'react.html'],
   ['r3f', 'r3f.html'],

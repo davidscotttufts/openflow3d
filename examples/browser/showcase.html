@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>openflow3d: a whole fulfilment centre, live in your browser</title>
+<meta name="description" content="Eight shuttle aisles, ten pick stations, a sorter, forklifts and trucks: over 6,000 loads simulated and drawn live in one browser tab, with no server. Open source." />
+<style>
+  :root { --ink: #0e1319; --muted: #5b6673; --glass: rgba(255,255,255,0.9); --line: rgba(14,19,25,0.12); --accent: #2f6fd6; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); overflow: hidden; }
+  #view { position: fixed; inset: 0; }
+  .glass { position: fixed; z-index: 3; background: var(--glass); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 10px 30px rgba(14,19,25,0.12); }
+  button { font: inherit; border: 1px solid var(--line); background: #fff; color: var(--ink); border-radius: 8px; padding: 5px 11px; cursor: pointer; }
+  button:hover { border-color: #9aa3ad; }
+  button.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+  button.cta { background: var(--accent); color: #fff; border-color: var(--accent); font-weight: 600; padding: 8px 14px; }
+  button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  #hero { top: 16px; left: 16px; width: min(460px, calc(100vw - 32px)); padding: 20px 22px 18px; }
+  #hero .eyebrow { font: 600 12px/1 ui-monospace, Menlo, monospace; letter-spacing: .06em; text-transform: uppercase; color: var(--accent); }
+  #hero h1 { margin: 8px 0 10px; font-size: 27px; line-height: 1.15; letter-spacing: -0.01em; }
+  #hero p { margin: 0 0 10px; color: #2b333d; }
+  #hero ul { margin: 0 0 14px; padding-left: 18px; color: #2b333d; }
+  #hero li { margin: 2px 0; }
+  #hero .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  #hero a { color: var(--accent); font-weight: 600; text-decoration: none; }
+  #hero a:hover { text-decoration: underline; }
+  #hero code { font: 12px ui-monospace, Menlo, monospace; background: rgba(14,19,25,0.06); padding: 2px 6px; border-radius: 5px; }
+  #hide-hero { position: absolute; top: 10px; right: 10px; padding: 2px 8px; font-size: 12px; color: var(--muted); }
+  body.hero-off #hero { width: auto; padding: 8px 12px; }
+  body.hero-off #hero > :not(#hide-hero):not(.eyebrow) { display: none; }
+  body.hero-off #hide-hero { position: static; margin-left: 10px; }
+  body.hero-off #hero { display: flex; align-items: center; }
+
+  #bar { top: 16px; right: 16px; padding: 8px 10px; display: flex; gap: 12px; flex-wrap: wrap; justify-content: flex-end; max-width: calc(100vw - 520px); }
+  #bar .group { display: flex; gap: 4px; align-items: center; }
+  #bar .label { color: var(--muted); font-size: 12px; margin-right: 2px; }
+  #play { min-width: 62px; font-weight: 600; }
+
+  #proof { left: 16px; right: 16px; bottom: 16px; padding: 10px 8px; display: grid; grid-template-columns: repeat(8, 1fr); }
+  #proof div { padding: 0 10px; border-left: 1px solid var(--line); min-width: 0; }
+  #proof div:first-child { border-left: 0; }
+  #proof b { display: block; font: 700 20px/1.2 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+  #proof span { color: var(--muted); font-size: 12px; white-space: nowrap; }
+  #proof div:last-child b { color: #0f8a5f; }
+
+  #info { top: 90px; right: 16px; width: 290px; padding: 12px 14px; font-size: 13px; }
+  #info h3 { margin: 0 0 4px; font-size: 14px; }
+  #info small { color: var(--muted); font-weight: 400; }
+  #info p { margin: 0 0 6px; }
+  #info ol { margin: 0; padding: 0; list-style: none; color: var(--muted); }
+  #info time { font-family: ui-monospace, Menlo, monospace; color: var(--ink); margin-right: 6px; }
+  #toast { left: 50%; transform: translateX(-50%); bottom: 100px; max-width: 560px; padding: 12px 16px; }
+  .of3d-heat-legend { bottom: 100px !important; }
+
+  dialog { border: 0; border-radius: 16px; padding: 0; width: min(680px, calc(100vw - 32px)); max-height: calc(100vh - 48px); box-shadow: 0 20px 60px rgba(0,0,0,.3); }
+  dialog::backdrop { background: rgba(14,19,25,.45); }
+  dialog .inner { padding: 22px 24px; overflow: auto; max-height: calc(100vh - 48px); }
+  dialog h2 { margin: 0 0 6px; font-size: 20px; }
+  dialog h3 { font-size: 14px; margin: 16px 0 8px; }
+  #close-capacity { position: absolute; top: 14px; right: 14px; }
+  .progress { height: 6px; background: #e6e9ed; border-radius: 3px; overflow: hidden; margin: 10px 0; }
+  #cap-bar { height: 100%; width: 0; background: var(--accent); transition: width .2s; }
+  .cap-head { font-size: 16px; }
+  .cap-chart { width: 100%; height: auto; font-size: 11px; fill: var(--muted); }
+  .cap-chart .grid { stroke: #e6e9ed; }
+  .cap-chart .diag { stroke: #9aa3ad; stroke-dasharray: 4 4; }
+  .cap-chart .band { fill: rgba(47,111,214,.15); }
+  .cap-chart .ln { fill: none; stroke: var(--accent); stroke-width: 2; }
+  .cap-chart .dot { fill: var(--accent); stroke: #fff; stroke-width: 2; }
+  .cap-chart .knee { stroke: var(--ink); stroke-dasharray: 2 3; }
+  .cap-chart .strong { fill: var(--ink); font-weight: 600; }
+  .cap-bar { display: grid; grid-template-columns: 170px 1fr 44px; gap: 10px; align-items: center; margin: 4px 0; }
+  .cap-bar i { height: 8px; background: #e6e9ed; border-radius: 4px; overflow: hidden; }
+  .cap-bar b { display: block; height: 100%; background: var(--accent); border-radius: 4px; }
+  .cap-bar em { font-style: normal; text-align: right; font-variant-numeric: tabular-nums; }
+  .note { color: var(--muted); font-size: 13px; }
+  table { border-collapse: collapse; width: 100%; font-size: 13px; margin-top: 6px; }
+  th, td { text-align: right; padding: 4px 8px; border-bottom: 1px solid #e6e9ed; font-variant-numeric: tabular-nums; }
+
+  body.clean .glass { display: none !important; }
+  @media (max-width: 1100px) {
+    #bar { max-width: none; left: 16px; right: 16px; top: auto; bottom: 120px; justify-content: flex-start; }
+    #proof { grid-template-columns: repeat(4, 1fr); row-gap: 8px; }
+    #hero { width: min(380px, calc(100vw - 32px)); }
+    #hero h1 { font-size: 22px; }
+  }
+  @media (max-width: 700px) {
+    #bar { bottom: 84px; padding: 6px; gap: 6px; }
+    #bar .label, #bottlenecks, #restart, #bar [data-speed="1"], #bar [data-heat="congestion"] { display: none; }
+    button { padding: 4px 8px; }
+    #proof { left: 8px; right: 8px; bottom: 8px; padding: 8px 4px; }
+    #proof div:nth-child(n+5) { display: none; }
+    #proof b { font-size: 15px; }
+    #proof span { font-size: 11px; }
+    .glass#hero { top: 8px; left: 8px; }
+  }
+</style>
+</head>
+<body>
+<div id="view"></div>
+
+<section id="hero" class="glass" aria-labelledby="hero-title">
+  <div class="eyebrow">openflow3d · open source</div>
+  <button id="hide-hero" aria-label="Hide or show the introduction">Hide</button>
+  <h1 id="hero-title">A whole fulfilment centre, simulated live in this browser tab.</h1>
+  <p>Every tote, case and pallet below is a discrete-event simulation running in this page, deterministic to the step and drawn in real time:</p>
+  <ul>
+    <li><b>8 shuttle aisles</b>: 96 shuttles, 16 lifts, over 6,000 totes in stock</li>
+    <li><b>10 goods-to-person pick stations</b> on one 130 m conveyor loop</li>
+    <li><b>A case hall</b>: inbound trucks, a depalletizer, a tilt-tray sorter, palletizers, forklifts, outbound trucks</li>
+  </ul>
+  <p>No server, no plug-in, no licence. The layout is one JSON file.</p>
+  <div class="row">
+    <button id="open-capacity" class="cta">Measure its capacity</button>
+    <a href="https://github.com/davidscotttufts/openflow3d">GitHub</a>
+    <a href="docs/">Docs</a>
+    <a href="gallery.html">More demos</a>
+  </div>
+</section>
+
+<nav id="bar" class="glass" aria-label="Simulation controls">
+  <div class="group"><button id="play">Pause</button></div>
+  <div class="group"><span class="label">Speed</span>
+    <button data-speed="1">1×</button><button data-speed="4">4×</button><button data-speed="20">20×</button><button data-speed="100">100×</button>
+  </div>
+  <div class="group"><span class="label">View</span>
+    <button data-view="orbit">3D</button><button data-view="plan">Plan</button><button data-view="ride">Ride a tote</button>
+  </div>
+  <div class="group"><span class="label">Heat</span>
+    <button data-heat="">Off</button><button data-heat="congestion">Conveyors</button><button data-heat="utilisation">Equipment</button>
+  </div>
+  <div class="group"><button id="bottlenecks">Bottlenecks</button><button id="break">Break aisle 2</button><button id="follow">Follow a tote</button><button id="restart">Restart</button></div>
+</nav>
+
+<div id="info" class="glass" hidden></div>
+<div id="toast" class="glass" role="status" hidden></div>
+<div id="proof" class="glass" aria-live="off"></div>
+
+<dialog id="capacity" aria-labelledby="cap-title">
+  <div class="inner">
+    <button id="close-capacity" aria-label="Close">Close</button>
+    <h2 id="cap-title">What can this design do?</h2>
+    <p class="note">A capacity sweep runs the same scenario at a range of order rates and seeds, in Web Workers on your own machine, and finds where it stops keeping up.</p>
+    <p id="cap-status"></p>
+    <div class="progress"><div id="cap-bar"></div></div>
+    <div id="cap-out"></div>
+  </div>
+</dialog>
+
+<script type="module">/*__DEMO__*/</script>
+</body>
+</html>

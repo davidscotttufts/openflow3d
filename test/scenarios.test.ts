@@ -24,6 +24,7 @@ import {
   vec3,
 } from '../src/core/index.js';
 import { goodsToPersonSpec } from '../examples/scenarios/goods-to-person.js';
+import { fulfilmentCentreSpec } from '../examples/scenarios/fulfilment-centre.js';
 
 describe('distributions', () => {
   it('samples within bounds and near the mean', () => {
@@ -208,6 +209,37 @@ describe('PickRelease and orders', () => {
     expect(sim.metrics.count('aisle.stored')).toBeGreaterThan(20); // totes still get back in
     expect(sim.metrics.count('release.lines')).toBeGreaterThan(50);
     expect(aisle.liftStates()[0]!.y).toBeCloseTo(0); // parked
+  });
+});
+
+describe('several aisles on one loop', () => {
+  const spec = fulfilmentCentreSpec({ aisles: 3, levels: 4, bays: 10, stations: 3, caseHall: false, ordersPerHour: 300 });
+
+  it("returnTo 'origin' sends every picked tote back to the aisle it came from", () => {
+    expect(validateScenario(spec)).toEqual([]);
+    const sim = new Simulation({ seed: 2, recordHistory: true });
+    const built = buildScenario(sim, spec);
+    sim.run(1800);
+    expect(sim.metrics.count('orders.completed')).toBeGreaterThan(100);
+    // Every tote that was retrieved and stored again went back into the same aisle.
+    const firstAisle = new Map<number, string>();
+    let returned = 0;
+    for (const row of sim.historyLog) {
+      if (!row.at.startsWith('aisle')) continue;
+      if (row.event === 'retrieved' && !firstAisle.has(row.load)) firstAisle.set(row.load, row.at);
+      if (row.event === 'stored' && firstAisle.has(row.load)) {
+        expect(row.at).toBe(firstAisle.get(row.load));
+        returned++;
+      }
+    }
+    expect(returned).toBeGreaterThan(100);
+    expect(built.aisles.map((a) => a.stored).reduce((a, b) => a + b, 0)).toBeGreaterThan(0);
+  });
+
+  it("rejects an unknown returnTo", () => {
+    const bad = structuredClone(spec);
+    (bad.demand![0]!.release as { returnTo: string }).returnTo = 'nearest';
+    expect(validateScenario(bad).map((i) => i.path)).toContain('demand[0].release.returnTo');
   });
 });
 

@@ -260,7 +260,7 @@ export const scenarioJsonSchema = {
             type: 'object',
             required: ['from', 'to'],
             additionalProperties: false,
-            properties: { from: { type: 'array', items: { type: 'string' }, minItems: 1 }, to: { type: 'array', items: { type: 'string' }, minItems: 1 }, wip: { type: 'integer', minimum: 1 } },
+            properties: { from: { type: 'array', items: { type: 'string' }, minItems: 1 }, to: { type: 'array', items: { type: 'string' }, minItems: 1 }, wip: { type: 'integer', minimum: 1 }, returnTo: { enum: ['any', 'origin'] } },
           },
         },
       },

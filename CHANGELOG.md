@@ -2,6 +2,13 @@
 
 All notable changes. Versions follow [semantic versioning](docs/api.md).
 
+## Unreleased
+
+- **Return to origin:** `PickRelease` option `returnTo: 'origin'` (scenario `release.returnTo`) sends a picked tote back to the aisle it came from instead of clearing its destination, so several aisles can share one conveyor loop. The default, `'any'`, is unchanged.
+- **Fulfilment centre example:** `examples/scenarios/fulfilment-centre.json` (from `fulfilment-centre.ts`): 8 shuttle aisles (96 shuttles, 16 lifts, over 6,000 totes) and 10 pick stations on one 130 m loop, plus a case hall with trucks, a depalletizer, a tilt-tray sorter, palletizers and forklifts.
+- **New front page:** the live demo is now that fulfilment centre, with live figures, an aisle failure to try, bottleneck callouts and a capacity sweep that runs in Web Workers in the page. The goods-to-person demo moved to `goods-to-person.html`.
+- README rewritten around what the engine is for and what it has been measured to do.
+
 ## 1.0.0-rc.5
 
 - **Conveyor graphs:** `conveyorGraph` turns loose conveyor pieces from a planning or CAD export (any order and direction, gaps, stubs) into runs with flow direction, joins, pruning, cycle cuts and rounded corners; `graphToScenario` makes a scenario of them.

@@ -10,6 +10,7 @@ await build({
   stdin: {
     contents: `export { goodsToPersonSpec } from './examples/scenarios/goods-to-person.ts';
                export { distributionCentreSpec } from './examples/scenarios/distribution-centre.ts';
+               export { fulfilmentCentreSpec } from './examples/scenarios/fulfilment-centre.ts';
                export { scenarioJsonSchema } from './src/scenario/schema.ts';`,
     resolveDir: root,
     loader: 'ts',
@@ -20,7 +21,7 @@ await build({
   outfile: out,
   logLevel: 'error',
 });
-const { goodsToPersonSpec, distributionCentreSpec, scenarioJsonSchema } = await import(pathToFileURL(out).href);
+const { goodsToPersonSpec, distributionCentreSpec, fulfilmentCentreSpec, scenarioJsonSchema } = await import(pathToFileURL(out).href);
 const schemaRef = '../../schema/scenario-v1.json';
 const write = (file, spec) => writeFileSync(join(root, file), `${JSON.stringify({ $schema: schemaRef, ...spec }, null, 2)}\n`);
 
@@ -46,5 +47,6 @@ write('examples/scenarios/distribution-centre-failures.json', {
   }),
   name: 'Distribution centre, with failures',
 });
+write('examples/scenarios/fulfilment-centre.json', fulfilmentCentreSpec());
 writeFileSync(join(root, 'schema/scenario-v1.json'), `${JSON.stringify(scenarioJsonSchema, null, 2)}\n`);
 console.log('wrote examples/scenarios/*.json and schema/scenario-v1.json');

@@ -182,6 +182,12 @@ export interface PickReleaseOptions {
   stations: Station[];
   /** Totes sent to a station and not yet picked (on the way or there), at most. Default 3. */
   wip?: number;
+  /**
+   * Where a picked tote goes: `'any'` (default) clears its destination, so it takes the
+   * first open exit back; `'origin'` sends it back to the aisle it came from, which a
+   * layout with several aisles on one loop needs.
+   */
+  returnTo?: 'any' | 'origin';
   /** SKU of a tote. Default `load.data.sku`. */
   skuOf?: (load: Load) => string | undefined;
   /** How many lines from the front of the backlog to consider each time (avoids head-of-line blocking). Default 20. */
@@ -194,7 +200,7 @@ export interface PickReleaseOptions {
  * Turns order lines into tote retrievals for goods-to-person picking: each
  * line asks for a tote with its SKU, which is sent to the open station with the
  * fewest totes assigned. Picked totes go back to storage (their destination is
- * cleared). Work is redirected when a station or a shuttle level fails.
+ * cleared, or set to the aisle it came from with `returnTo: 'origin'`). Work is redirected when a station or a shuttle level fails.
  *
  * Metrics: `<id>.lines` (picked), `orders.completed`, stat `orders.cycleTime`.
  */
@@ -295,7 +301,7 @@ export class PickRelease {
     if (!line || this.stationOf.get(tote)?.id !== stationId) return;
     const sim = this.sim;
     line.pickedAt = sim.time;
-    tote.dest = null;
+    tote.dest = this.opts.returnTo === 'origin' ? (this.aisleOf.get(tote)?.id ?? null) : null;
     this.release(tote);
     sim.metrics.mark(`${this.id}.lines`, sim.time);
     const order = line.order;

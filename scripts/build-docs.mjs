@@ -132,7 +132,8 @@ for (const [src, html, name] of pages) {
 
 // Examples gallery.
 const examples = [
-  ['index.html', 'Goods-to-person', 'Storage aisle with shuttles and lifts, a loop conveyor and pick stations. Click a tote to follow it; try the ride view.', 'FlowView · React-free'],
+  ['index.html', 'Fulfilment centre', 'The flagship: 8 shuttle aisles, 10 pick stations on one loop, a sorter, forklifts and trucks, over 6,000 loads live. Break an aisle, find the bottlenecks, or run a capacity sweep in Web Workers.', 'Scenario JSON · workers · capacity sweep'],
+  ['goods-to-person.html', 'Goods-to-person', 'Storage aisle with shuttles and lifts, a loop conveyor and pick stations. Click a tote to follow it; try the ride view.', 'FlowView · React-free'],
   ['distribution-centre.html', 'Distribution centre', 'Inbound trucks, depalletizing, a tilt-tray sorter, palletizers, a forklift fleet and outbound trucks: one offline page.', 'Scenario JSON · openflow3d build'],
   ['scene.html', 'Failures and heat map', 'The goods-to-person scenario with shuttle and lift failures, sample 3D models and the utilisation heat map.', 'Models · failures · heat'],
   ['stress.html?loops=200&per=100', 'Stress test: 20,000 loads', '200 conveyor loops with 100 loads each, with the profiling overlay. Static equipment is batched.', 'Performance'],

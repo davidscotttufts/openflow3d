@@ -242,8 +242,8 @@ export interface OrdersSpec {
   rate: number | [number, number][];
   lines?: Dist;
   skus: { count: number; zipf?: number };
-  /** Goods-to-person release: from these aisles to these stations. */
-  release: { from: string[]; to: string[]; wip?: number };
+  /** Goods-to-person release: from these aisles to these stations. `returnTo: 'origin'` sends picked totes back to their own aisle. */
+  release: { from: string[]; to: string[]; wip?: number; returnTo?: 'any' | 'origin' };
 }
 
 export type DemandSpec = OrdersSpec;

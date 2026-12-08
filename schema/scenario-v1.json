@@ -2039,6 +2039,12 @@
               "wip": {
                 "type": "integer",
                 "minimum": 1
+              },
+              "returnTo": {
+                "enum": [
+                  "any",
+                  "origin"
+                ]
               }
             }
           }

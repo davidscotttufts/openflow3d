@@ -377,13 +377,14 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
         if (!isObj(d.skus) || !isNum(d.skus.count) || d.skus.count < 1) err(`${p}.skus`, 'must be { count ≥ 1, zipf? }');
         else if (d.skus.zipf !== undefined && !(isNum(d.skus.zipf) && d.skus.zipf >= 0)) err(`${p}.skus.zipf`, 'must be ≥ 0');
         const r = d.release;
-        if (!isObj(r)) err(`${p}.release`, 'must be { from: [aisle ids], to: [station ids], wip? }');
+        if (!isObj(r)) err(`${p}.release`, 'must be { from: [aisle ids], to: [station ids], wip?, returnTo? }');
         else {
           if (!Array.isArray(r.from) || !r.from.length) err(`${p}.release.from`, 'must list at least one aisle');
           else r.from.forEach((a, j) => ref(a, `${p}.release.from[${j}]`, ['aisle']));
           if (!Array.isArray(r.to) || !r.to.length) err(`${p}.release.to`, 'must list at least one station');
           else r.to.forEach((a, j) => ref(a, `${p}.release.to[${j}]`, ['station']));
           positive(r, 'wip', `${p}.release`, { int: true, min: 1 });
+          if (r.returnTo !== undefined && r.returnTo !== 'any' && r.returnTo !== 'origin') err(`${p}.release.returnTo`, 'must be "any" or "origin"');
         }
       });
   }
