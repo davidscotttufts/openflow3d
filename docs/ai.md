@@ -90,3 +90,62 @@ Ask, for example:
 In your own code the same building blocks are `capacitySweep`,
 `utilisationReport` / `markBusy` and `compareScenarios` (see
 [Capacity sweeps](capacity.md)).
+
+## Assistant benchmark
+
+How often does an assistant build the scenario it was asked for, and how
+often does it build a wrong one that runs cleanly? `bench/agents` measures
+both. It has 30 tasks, each a plain-language request such as "two pickers
+at stations fed by a 20 m conveyor, totes arrive every 40 s on average, run
+1 h". They cover conveyors, stations, crews, fleets, storage, sorters,
+failures, demand profiles and docks. Each task has checks a correct scenario
+must pass: node types and counts, the run length, and KPIs with ranges
+worked out by hand. For example, throughput should be close to the arrival
+rate when the system is under capacity, and utilisation close to λ/μ. The
+working for each range is in a comment above the task in
+`bench/agents/tasks.ts`.
+
+The model gets the same tools as an assistant connected to the MCP server
+(`scenario_schema`, `validate_scenario`, `run_scenario`, `check_scenario`,
+`explain_bottleneck`), run in-process. It also gets `submit_scenario` to
+hand in its answer and `give_up`. It may use up to 8 tool calls per attempt.
+The submitted scenario is then run on three fixed seeds, whatever seed it
+sets, and each attempt ends in one of four outcomes:
+
+| Outcome | Meaning |
+|---|---|
+| `correct` | Valid, no sanity check fails, every expectation met. |
+| `caught` | The problem showed: the scenario failed validation or threw, a sanity check failed, or the model gave up. |
+| `flagged` | Missed an expectation; nothing failed, but a sanity check warned (for example, arrivals turned away). Correct scenarios raise such warnings too, so this is counted apart from `caught`. |
+| `silent` | Valid, ran clean (no sanity check failed or warned), but missed an expectation. The numbers are wrong and nothing says so. This is the dangerous case. |
+
+The report gives each rate with a 95% Wilson interval, overall, by category
+and by task. It also gives tokens and an estimated cost per task, and the
+provenance: engine version and commit, model id (and the model the API
+reported answering), grading seeds, tries, tool cap and effort. It is
+written as JSON and as a markdown summary to `bench/agents/results/`.
+
+Run it against Claude with your own API key, read from the
+`ANTHROPIC_API_KEY` environment variable only (the SDK is a dev dependency,
+so run `npm install` first):
+
+```sh
+npm run bench:agents -- --provider anthropic --tasks all --tries 3 --max-usd 10
+```
+
+- The default model is `claude-sonnet-5-5` (`--model` for another), with
+  adaptive thinking at `--effort medium`.
+- The run estimates cost from the token usage of each response. Before each
+  request it reserves what that request could cost at most. It stops before
+  the estimate would pass `--max-usd` (default 10) and reports the attempts
+  that finished.
+- Refusals are not retried on another model, so every answer comes from the
+  model being measured.
+- Other options: `--tasks <id>,<category>`, `--concurrency` (default 4),
+  `--tool-cap`, and `--list` to print the tasks.
+
+`--provider mock` (the default) plays scripted answers with no network. The
+test suite uses it to check that every task's reference scenario grades
+`correct` and that wrong answers grade `caught`, `flagged` or `silent`. A
+mock run says nothing about any model: published rates come from a real run,
+with the JSON file that recorded it.
