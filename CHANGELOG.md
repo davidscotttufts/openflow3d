@@ -32,6 +32,7 @@ Geometry fixes, so nothing floats, stands inside equipment or passes through any
 - **Fleets:** pallets waiting for forklifts stand on the floor rather than at AMR deck height. A vehicle hands its load on before letting go of it, so the next holder can see where it was.
 - **Stations:** a load keeps its position from arrival until it leaves, so loads no longer shuffle along a grid as others leave. A station at floor level (below 0.1 m) is drawn as a marked floor area, such as a pallet buffer, with no table or machine housing, and has no table in the collision world.
 - **Conveyor model slots:** `track.roller` (real size, stretched across the bed only) and `track.support` (both legs in one model) replace the plain rollers and legs.
+- **Better built-in conveyors:** round rollers that form the running surface (the bed sits below them), and H-frame supports with foot plates and cross braces.
 - **Rollers follow inclines:** rollers lie in the slope of a rising or falling conveyor instead of staying level.
 - **FlowView `renderWith(fn)`:** replaces the plain render step, e.g. with an EffectComposer for ambient occlusion; `fn` gets the renderer, scene and the camera in use.
 - **Workstation fix:** a port counts finished loads still waiting for room downstream, so it no longer takes more than its capacity. Those loads stay in their port's slots.

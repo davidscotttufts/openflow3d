@@ -5,6 +5,7 @@ import {
   Euler,
   Group,
   InstancedMesh,
+  type BufferGeometry,
   type Material,
   Matrix4,
   Mesh,
@@ -52,7 +53,7 @@ function shadow<T extends Object3D>(o: T, cast = true, receive = true): T {
   return o;
 }
 
-function instanced(matrices: Matrix4[], material: Material, geometry = unitBox()): InstancedMesh {
+function instanced(matrices: Matrix4[], material: Material, geometry: BufferGeometry = unitBox()): InstancedMesh {
   const mesh = new InstancedMesh(geometry, material, Math.max(1, matrices.length));
   matrices.forEach((m, i) => mesh.setMatrixAt(i, m));
   mesh.count = matrices.length;
@@ -61,6 +62,8 @@ function instanced(matrices: Matrix4[], material: Material, geometry = unitBox()
   return mesh;
 }
 
+/** A roller: a 1 × 1 × 1 cylinder with its axis along z, base at y = 0. */
+const ROLLER = new CylinderGeometry(0.5, 0.5, 1, 14, 1).rotateX(Math.PI / 2).translate(0, 0.5, 0);
 const _tq = new Quaternion();
 const _te = new Euler();
 /** A part at a point on a path, following its yaw and pitch (rollers on an incline lie in it), `dy` below the point. */
@@ -71,11 +74,11 @@ function tilted(p: { x: number; y: number; z: number; yaw: number; pitch: number
 }
 
 /** Static copies of a model slot's model (or of a plain box when there is none), one per matrix. */
-function parts(model: PreparedModel | undefined, matrices: Matrix4[], fallback: Material, name: string): Group {
+function parts(model: PreparedModel | undefined, matrices: Matrix4[], fallback: Material, name: string, shape: BufferGeometry = unitBox()): Group {
   if (!model) {
     const g = new Group();
     g.name = name;
-    g.add(instanced(matrices, fallback));
+    g.add(instanced(matrices, fallback, shape));
     return g;
   }
   const set = new PartSet(model, fallback, matrices.length, name);
@@ -95,7 +98,9 @@ export const trackRenderer: EquipmentRenderer = (node, ctx) => {
   const width = node.width ?? DEFAULT_BELT_WIDTH;
   const g = new Group();
   g.name = `track:${node.id}`;
-  const belt = new Mesh(sweep(node.path, rectProfile(width, -0.06, 0, 0)), ctx.material(ctx.theme.belt, { side: DoubleSide }));
+  // On a roller conveyor the rollers are the running surface; the bed sits below them.
+  const roller = node.style === 'roller';
+  const belt = new Mesh(sweep(node.path, roller ? rectProfile(width, -0.075, -0.06, 0) : rectProfile(width, -0.06, 0, 0)), ctx.material(ctx.theme.belt, { side: DoubleSide }));
   const sideW = 0.04;
   const sides = new Mesh(
     sweep(node.path, rectProfile(sideW, -0.14, 0.05, width / 2 + sideW / 2)),
@@ -115,15 +120,16 @@ export const trackRenderer: EquipmentRenderer = (node, ctx) => {
     const across = model ? (width - 0.02) / (model.size.z || 1) : 0;
     for (let s = 0.075; s < node.length; s += 0.15) {
       node.path.pointAt(s, rp);
-      rollers.push(model ? tilted(rp, 0, 1, 1, across) : tilted(rp, -0.035, 0.05, 0.03, width - 0.02));
+      rollers.push(model ? tilted(rp, 0, 1, 1, across) : tilted(rp, -0.05, 0.05, 0.05, width - 0.02));
     }
-    if (rollers.length) g.add(parts(model, rollers, ctx.material(ctx.theme.frame, { metalness: 0.6, roughness: 0.35 }), `track:${node.id}:rollers`));
+    if (rollers.length) g.add(parts(model, rollers, ctx.material(ctx.theme.frame, { metalness: 0.6, roughness: 0.35 }), `track:${node.id}:rollers`, ROLLER));
   }
   // Supports about every 1.5 m when the conveyor is off the floor: legs down
   // to the floor (moved along the belt, or left out, where they would hit
   // something below), or hangers up to the ceiling.
   const legs: Matrix4[] = [];
   const frames: Matrix4[] = [];
+  const braces: Matrix4[] = [];
   const support = ctx.models?.get('track.support');
   const p = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 };
   const q = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 };
@@ -151,11 +157,22 @@ export const trackRenderer: EquipmentRenderer = (node, ctx) => {
       if (support) {
         node.path.pointAt(Math.max(0, Math.min(node.length, s0 + ds)), q);
         frames.push(orientedBox(q.x, 0, q.z, q.yaw, 0.08, top, width + 2 * sideW));
-      } else for (const [x, z] of at) legs.push(boxMatrix(x - 0.025, 0, z - 0.025, x + 0.025, top, z + 0.025));
+      } else {
+        // An H-frame: two legs with foot plates, a cross brace low down and one under the bed.
+        for (const [x, z] of at) {
+          legs.push(boxMatrix(x - 0.025, 0, z - 0.025, x + 0.025, top, z + 0.025));
+          legs.push(boxMatrix(x - 0.06, 0, z - 0.06, x + 0.06, 0.008, z + 0.06));
+        }
+        node.path.pointAt(Math.max(0, Math.min(node.length, s0 + ds)), q);
+        const span = width + 2 * sideW;
+        if (top > 0.45) braces.push(orientedBox(q.x, Math.min(0.25, top * 0.3), q.z, q.yaw, 0.03, 0.03, span));
+        braces.push(orientedBox(q.x, top - 0.04, q.z, q.yaw, 0.04, 0.04, span));
+      }
       break;
     }
   }
   if (legs.length) g.add(instanced(legs, ctx.material(ctx.theme.frame, { metalness: 0.3 })));
+  if (braces.length) g.add(instanced(braces, ctx.material(ctx.theme.frame, { metalness: 0.3 })));
   if (frames.length) g.add(parts(support, frames, ctx.material(ctx.theme.frame, { metalness: 0.3 }), `track:${node.id}:supports`));
   return { object: shadow(g) };
 };
