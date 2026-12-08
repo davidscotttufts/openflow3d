@@ -35,6 +35,7 @@ export { Palletizer, Depalletizer, type PalletizerOptions, type DepalletizerOpti
 export { TruckDock, type TruckDockOptions } from './equipment/dock.js';
 export { VerticalLift, LiftInlet, type VerticalLiftOptions } from './equipment/lift.js';
 export { Crew, type CrewOptions, type CrewTask, type CrewMember } from './equipment/crew.js';
+export { Buffer, type BufferOptions } from './equipment/buffer.js';
 
 export { type Dist, sample, mean as distMean, checkDist } from './dist.js';
 export {

@@ -7,6 +7,8 @@
     "boundsOf": "function",
     "box": "const",
     "BoxShape": "interface",
+    "Buffer": "class",
+    "BufferOptions": "interface",
     "buildPath": "function",
     "buildScenario": "function",
     "BuiltScenario": "interface",
