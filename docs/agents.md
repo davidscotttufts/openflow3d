@@ -134,3 +134,16 @@ Language models are slow and costly next to a rule. They suit sparse,
 high-value decisions (which order to release, which task a supervisor takes
 next) rather than every vehicle move. Use agents with rule policies for the
 volume, and give a few agents a model.
+
+## Seeing agents in the 3D view
+
+`FlowView.setMarkers(fn)` pins text labels to points in the scene. It calls
+`fn` every frame. `openflow3d/ai` makes the usual ones:
+
+```ts
+view.setMarkers(combineMarkers(
+  agentMarkers([forklifts, pickers]),     // "forklifts/2 · toPickup · load 118"
+  decisionMarkers(forklifts, log),         // "→ dock3 (4 s ago)": the latest recorded assign per vehicle
+  nearMissMarkers(safety, { within: 60 }), // "near miss 0.62 m · pickers/1 / forklifts/2"
+));
+```

@@ -208,3 +208,41 @@ crew.request({ at: vec3(4, 0, 9), work: 120, priority: 1 }); // any other manual
   `<station>.operatorWait`. Each person is `<id>/person/<i>` in
   `utilisationReport` and in utilisation KPIs.
 - The `operator` model slot replaces the built-in figure.
+
+### People factors
+
+All optional; without them people work every hour at a constant pace.
+
+```ts
+new Crew(sim, {
+  id: 'pickers', home, size: 6,
+  shifts: [[6 * 3600, 14 * 3600], [14 * 3600, 22 * 3600]], // seconds of the day; people go off outside them
+  breaks: { after: 2 * 3600, length: 15 * 60 },            // taken between tasks
+  fatigue: 0.03,                                            // 3% slower per hour since the last break
+  learning: { first: 1.6, halfLife: 25 },                   // new staff: 60% slower at first, the gap halving every 25 tasks
+  skills: [['pick'], ['pick'], ['pick', 'pack']],           // per person, repeating
+  walkGraph: { waypoints, lanes },                          // walk along marked walkways
+});
+new Station(sim, { id: 'pack1', ..., crew, crewSkill: 'pack' });
+```
+
+- `state` can be `break` or `off` as well as `idle`, `walking` and `working`.
+- Metrics: counter `<id>.breaks`, stats `<id>.breakTime` and `<id>.offShift`.
+- Utilisation counts all the time, so time off shift lowers it.
+- Scenario files take the same fields on a crew node, and `crewSkill` on a station.
+
+### Near misses between people and vehicles
+
+```ts
+const safety = new ProximityMonitor(sim, { crews: [crew], fleets: [forklifts], radius: 1, laneWidth: 1.2 });
+```
+
+- Counts a near miss each time a person and a vehicle come within `radius`
+  (centre to centre). Each one is recorded in `safety.events`, with its closest
+  distance.
+- Counts each time a person steps into a vehicle lane.
+- Metrics: `safety.nearMiss`, `safety.laneEntries`, and stat
+  `safety.closestApproach`.
+- It only reads positions, so it never changes a run.
+- Show near misses in the view with `nearMissMarkers` from `openflow3d/ai`
+  (see [agents](agents.md)).

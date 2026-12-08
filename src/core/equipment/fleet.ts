@@ -1,4 +1,5 @@
 import { type DecisionContext, decisionContext } from '../policy.js';
+import { shortestTree } from '../shortest.js';
 import type { BusySource, FailableParts, FlowNode, Load, LoadSize } from '../load.js';
 import { type Pose, type Vec3, setPose } from '../math.js';
 import { BusyTracker } from '../metrics.js';
@@ -180,6 +181,7 @@ export class Fleet implements FlowNode, BusySource, FailableParts {
   private readonly tree = new Map<number, { dist: Float64Array; prev: Int32Array }>();
   /** The policy in use, if any (`FleetOptions.policy`). */
   readonly policy: FleetPolicy | null;
+  private readonly indexOf: Map<string, number>;
   private readonly ctx: Record<string, DecisionContext> = {};
 
   constructor(
@@ -197,6 +199,7 @@ export class Fleet implements FlowNode, BusySource, FailableParts {
     this.waypointIds = Object.keys(opts.waypoints);
     this.waypoints = this.waypointIds.map((k) => ({ ...(opts.waypoints[k] as Vec3) }));
     const index = new Map(this.waypointIds.map((k, i) => [k, i]));
+    this.indexOf = index;
     const idx = (k: string, what: string) => {
       const i = index.get(k);
       if (i === undefined) throw new Error(`${this.id}: ${what} names unknown waypoint "${k}"`);
@@ -324,26 +327,7 @@ export class Fleet implements FlowNode, BusySource, FailableParts {
   }
 
   private dijkstra(a: number, avoid: number): { dist: Float64Array; prev: Int32Array } {
-    const n = this.waypoints.length;
-    const dist = new Float64Array(n).fill(Infinity);
-    const prev = new Int32Array(n).fill(-1);
-    const done = new Uint8Array(n);
-    dist[a] = 0;
-    for (;;) {
-      let u = -1;
-      for (let i = 0; i < n; i++) if (!done[i] && dist[i]! < Infinity && (u < 0 || dist[i]! < dist[u]!)) u = i;
-      if (u < 0) break;
-      done[u] = 1;
-      for (const e of this.adj[u]!) {
-        if (e.to === avoid) continue;
-        const d = dist[u]! + e.len;
-        if (d < dist[e.to]!) {
-          dist[e.to] = d;
-          prev[e.to] = u;
-        }
-      }
-    }
-    return { dist, prev };
+    return shortestTree(this.waypoints.length, this.adj, a, avoid);
   }
 
   /** Waypoints after `a` on the shortest path to `b` (empty if a = b, null if unreachable). */
@@ -358,8 +342,8 @@ export class Fleet implements FlowNode, BusySource, FailableParts {
   /** Distance a vehicle would drive to reach a waypoint (by name), from where its route continues. */
   distanceTo(vehicle: number, waypoint: string): number {
     const v = this.vehicleList[vehicle];
-    const w = this.waypointIds.indexOf(waypoint);
-    if (!v || w < 0) return Infinity;
+    const w = this.indexOf.get(waypoint);
+    if (!v || w === undefined) return Infinity;
     return this.distance(v.moving ? v.segTo : v.node, w);
   }
 

@@ -32,8 +32,8 @@ const KNOWN: Record<string, string[]> = {
   palletizer: ['type', 'id', 'position', 'yaw', 'perLayer', 'layers', 'cycleTime', 'output', 'pallet'],
   depalletizer: ['type', 'id', 'position', 'yaw', 'cycleTime', 'cases', 'case', 'output', 'palletOutput'],
   dock: ['type', 'id', 'position', 'yaw', 'mode', 'interval', 'firstAt', 'capacity', 'handlingTime', 'load', 'output', 'maxDwell', 'maneuverTime'],
-  station: ['type', 'id', 'position', 'yaw', 'capacity', 'processTime', 'output', 'slotPitch', 'columns', 'operator', 'operatorAt', 'crew', 'crewPriority'],
-  crew: ['type', 'id', 'home', 'size', 'speed', 'route', 'returnHome', 'policy'],
+  station: ['type', 'id', 'position', 'yaw', 'capacity', 'processTime', 'output', 'slotPitch', 'columns', 'operator', 'operatorAt', 'crew', 'crewPriority', 'crewSkill'],
+  crew: ['type', 'id', 'home', 'size', 'speed', 'route', 'returnHome', 'policy', 'shifts', 'breaks', 'fatigue', 'learning', 'skills', 'walkGraph'],
   aisle: ['type', 'id', 'position', 'yaw', 'levels', 'bays', 'depth', 'lifts', 'liftLoads', 'bayPitch', 'levelHeight', 'firstLevel', 'transferHeight', 'shuttle', 'lift', 'output', 'fill', 'policy'],
   source: ['type', 'id', 'output', 'interval', 'rate', 'limit', 'load'],
   sink: ['type', 'id', 'position'],
@@ -239,6 +239,22 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
         positive(n, 'size', p, { int: true, min: 1 });
         positive(n, 'speed', p);
         if (n.route !== undefined && n.route !== 'manhattan' && n.route !== 'straight') err(`${p}.route`, 'must be "manhattan" or "straight"');
+        if (n.shifts !== undefined && !(Array.isArray(n.shifts) && n.shifts.every((x) => Array.isArray(x) && x.length === 2 && x.every((v) => isNum(v) && v >= 0 && v <= 86400))))
+          err(`${p}.shifts`, 'must be a list of [start, end] seconds of the day (0–86400)');
+        if (n.breaks !== undefined && !(isObj(n.breaks) && isNum(n.breaks.after) && n.breaks.after > 0 && isNum(n.breaks.length) && n.breaks.length >= 0)) err(`${p}.breaks`, 'must be { after > 0, length ≥ 0 } in seconds');
+        if (n.fatigue !== undefined && !(isNum(n.fatigue) && n.fatigue >= 0)) err(`${p}.fatigue`, 'must be ≥ 0');
+        if (n.learning !== undefined && !(isObj(n.learning) && isNum(n.learning.first) && n.learning.first >= 1 && isNum(n.learning.halfLife) && n.learning.halfLife > 0)) err(`${p}.learning`, 'must be { first ≥ 1, halfLife > 0 }');
+        if (n.skills !== undefined && !(Array.isArray(n.skills) && n.skills.every((x) => Array.isArray(x) && x.every((v) => typeof v === 'string')))) err(`${p}.skills`, 'must be a list of skill lists, one per person');
+        if (n.walkGraph !== undefined) {
+          const g = n.walkGraph;
+          if (!isObj(g) || !isObj(g.waypoints) || !Array.isArray(g.lanes)) err(`${p}.walkGraph`, 'must be { waypoints: { id: [x, y, z] }, lanes: [[id, id]] }');
+          else {
+            for (const [k, v] of Object.entries(g.waypoints)) if (!isPoint(v)) err(`${p}.walkGraph.waypoints.${k}`, 'must be [x, y, z]');
+            g.lanes.forEach((l, j) => {
+              if (!Array.isArray(l) || l.length !== 2 || !l.every((x) => typeof x === 'string' && x in (g.waypoints as Obj))) err(`${p}.walkGraph.lanes[${j}]`, 'must be two waypoint ids');
+            });
+          }
+        }
         break;
       case 'aisle': {
         unknownKeys(n, 'aisle', p);

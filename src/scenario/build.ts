@@ -69,7 +69,7 @@ export function buildScenario(sim: Simulation, input: unknown): BuiltScenario {
   const crews = new Map<string, Crew>();
   for (const n of spec.nodes) {
     if (n.type !== 'crew') continue;
-    const c = new Crew(sim, { id: n.id, home: vec3(...n.home), size: n.size, speed: n.speed, route: n.route, returnHome: n.returnHome, policy: n.policy !== undefined ? makePolicy('crew', n.policy) : undefined });
+    const c = new Crew(sim, { id: n.id, home: vec3(...n.home), size: n.size, speed: n.speed, route: n.route, returnHome: n.returnHome, shifts: n.shifts, breaks: n.breaks, fatigue: n.fatigue, learning: n.learning, skills: n.skills, walkGraph: n.walkGraph ? { waypoints: Object.fromEntries(Object.entries(n.walkGraph.waypoints).map(([k, p]) => [k, vec3(...p)])), lanes: n.walkGraph.lanes } : undefined, policy: n.policy !== undefined ? makePolicy('crew', n.policy) : undefined });
     crews.set(n.id, c);
     nodes.set(n.id, c);
   }
@@ -99,6 +99,7 @@ export function buildScenario(sim: Simulation, input: unknown): BuiltScenario {
           operatorAt: n.operatorAt,
           crew: n.crew ? crews.get(n.crew) : undefined,
           crewPriority: n.crewPriority,
+          crewSkill: n.crewSkill,
         });
         nodes.set(n.id, st);
         out.stations.push(st);

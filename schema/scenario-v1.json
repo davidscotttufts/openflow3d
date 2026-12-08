@@ -382,6 +382,10 @@
               "crewPriority": {
                 "type": "number",
                 "description": "Priority of this station for the crew (higher first). Default 0."
+              },
+              "crewSkill": {
+                "type": "string",
+                "description": "A skill the crew member must have to work here."
               }
             }
           },
@@ -427,6 +431,103 @@
               },
               "returnHome": {
                 "type": "boolean"
+              },
+              "shifts": {
+                "type": "array",
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 86400
+                  },
+                  "minItems": 2,
+                  "maxItems": 2
+                },
+                "description": "Working hours as [start, end] seconds of the day."
+              },
+              "breaks": {
+                "type": "object",
+                "required": [
+                  "after",
+                  "length"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "after": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "length": {
+                    "type": "number",
+                    "minimum": 0
+                  }
+                }
+              },
+              "fatigue": {
+                "type": "number",
+                "minimum": 0,
+                "description": "Work slows by this share per hour since the last break."
+              },
+              "learning": {
+                "type": "object",
+                "required": [
+                  "first",
+                  "halfLife"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "first": {
+                    "type": "number",
+                    "minimum": 1
+                  },
+                  "halfLife": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  }
+                }
+              },
+              "skills": {
+                "type": "array",
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "walkGraph": {
+                "type": "object",
+                "required": [
+                  "waypoints",
+                  "lanes"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "waypoints": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "array",
+                      "items": {
+                        "type": "number"
+                      },
+                      "minItems": 3,
+                      "maxItems": 3,
+                      "description": "[x, y, z] in metres, y up"
+                    }
+                  },
+                  "lanes": {
+                    "type": "array",
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "minItems": 2,
+                      "maxItems": 2
+                    }
+                  }
+                }
               },
               "policy": {
                 "description": "A named decision rule (e.g. \"fleet.nearestLoad\"), or { name, params }. Default: the built-in rule. See docs/policies.md.",

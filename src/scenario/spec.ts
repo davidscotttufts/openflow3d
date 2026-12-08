@@ -63,6 +63,8 @@ export interface StationSpec {
   crew?: string;
   /** Priority of this station's work for the crew (higher first). Default 0. */
   crewPriority?: number;
+  /** A skill the crew member must have to work here. */
+  crewSkill?: string;
 }
 
 /** A pool of people who walk to stations that name it as their `crew`. */
@@ -79,6 +81,18 @@ export interface CrewSpec {
   route?: 'manhattan' | 'straight';
   /** Go home when idle. Default false. */
   returnHome?: boolean;
+  /** Working hours as [start, end] seconds of the day. Default: always. */
+  shifts?: [number, number][];
+  /** A break of `length` s after `after` s of work. */
+  breaks?: { after: number; length: number };
+  /** Work slows by this share per hour since the last break. */
+  fatigue?: number;
+  /** The first task takes `first`× as long; the extra halves every `halfLife` tasks. */
+  learning?: { first: number; halfLife: number };
+  /** Skills per person (repeating). */
+  skills?: string[][];
+  /** Walk along these waypoints and two-way lanes. */
+  walkGraph?: { waypoints: Record<string, Point>; lanes: [string, string][] };
   /** A named decision rule (docs/policies.md), e.g. "crew.nearestTask". Default: the built-in rule. */
   policy?: string | PolicyRef;
 }

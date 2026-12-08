@@ -1,4 +1,5 @@
 import { type DecisionContext, decisionContext } from '../policy.js';
+import { shortestTree } from '../shortest.js';
 import type { BusySource, FlowNode, Load, LoadSize } from '../load.js';
 import type { Pose, Vec3 } from '../math.js';
 import { BusyTracker } from '../metrics.js';
@@ -21,6 +22,22 @@ export interface CrewOptions {
   returnHome?: boolean;
   /** Decisions to replace (docs/policies.md). */
   policy?: CrewPolicy;
+  /**
+   * Working hours, as [start, end] seconds of the day (repeating daily; an end
+   * before the start runs past midnight). Outside them people finish their task
+   * and go off. Default: always.
+   */
+  shifts?: [number, number][];
+  /** A break of `length` seconds once a person has worked `after` seconds since the last one (taken between tasks). */
+  breaks?: { after: number; length: number };
+  /** Work slows by this share per hour worked since the last break (0.05: 5% slower after an hour). Default 0. */
+  fatigue?: number;
+  /** Learning curve: the first task takes `first` times as long, and the extra halves every `halfLife` tasks a person does. */
+  learning?: { first: number; halfLife: number };
+  /** Skills per person, by index (the list repeats if shorter than the crew). Tasks with `needs` go only to people who have it. */
+  skills?: string[][];
+  /** Walk along a graph of waypoints and two-way lanes instead of across open floor. */
+  walkGraph?: { waypoints: Record<string, Vec3>; lanes: [string, string][] };
 }
 
 /** Work for a crew member: walk to `at`, then work for `work` seconds. */
@@ -62,12 +79,15 @@ export interface CrewTask {
   onDone?: (sim: Simulation, person: number) => void;
   /** Who asked (for metrics and display), e.g. a station id. */
   from?: string;
+  /** A skill the person must have (`CrewOptions.skills`). Default: anyone. */
+  needs?: string;
 }
 
 /** A crew member's state, for display and inspection. */
 export interface CrewMember {
   index: number;
-  state: 'idle' | 'walking' | 'working';
+  /** `break` and `off` (outside a shift) only with `CrewOptions.breaks` and `shifts`. */
+  state: 'idle' | 'walking' | 'working' | 'break' | 'off';
   /** Where the person is now (updated every step). */
   pos: Vec3;
   /** Heading in radians, along the direction of the last walk. */
@@ -79,6 +99,14 @@ export interface CrewMember {
 }
 
 interface Person extends CrewMember {
+  /** Worked seconds since the last break. */
+  worked: number;
+  /** Tasks done. */
+  done: number;
+  skills: ReadonlySet<string> | null;
+  /** Walking-graph route: points and cumulative lengths. */
+  poly: Vec3[] | null;
+  polyLen: number[];
   from: Vec3;
   to: Vec3;
   departAt: number;
@@ -110,6 +138,8 @@ export class Crew implements FlowNode, BusySource {
   private readonly people: Person[] = [];
   private readonly queue: { task: CrewTask; since: number; seq: number }[] = [];
   private seq = 0;
+  private readonly opts: CrewOptions;
+  private readonly graph: { pts: Vec3[]; adj: { to: number; len: number }[][]; trees: Map<number, { dist: Float64Array; prev: Int32Array }> } | null;
 
   constructor(
     readonly sim: Simulation,
@@ -121,13 +151,77 @@ export class Crew implements FlowNode, BusySource {
     this.route = opts.route ?? 'manhattan';
     this.returnHome = opts.returnHome ?? false;
     this.policy = opts.policy ?? null;
+    this.opts = opts;
+    this.graph = null;
+    if (opts.walkGraph) {
+      const ids = Object.keys(opts.walkGraph.waypoints);
+      const pts = ids.map((k) => ({ ...(opts.walkGraph!.waypoints[k] as Vec3) }));
+      const adj: { to: number; len: number }[][] = pts.map(() => []);
+      for (const [a, b] of opts.walkGraph.lanes) {
+        const ia = ids.indexOf(a);
+        const ib = ids.indexOf(b);
+        if (ia < 0 || ib < 0) throw new Error(`${this.id}: walk graph lane names unknown waypoint "${ia < 0 ? a : b}"`);
+        const len = Math.hypot(pts[ib]!.x - pts[ia]!.x, pts[ib]!.z - pts[ia]!.z);
+        adj[ia]!.push({ to: ib, len });
+        adj[ib]!.push({ to: ia, len });
+      }
+      this.graph = { pts, adj, trees: new Map() };
+    }
     const n = Math.max(1, Math.floor(opts.size ?? 1));
     for (let i = 0; i < n; i++) {
       // Stand side by side at home.
       const pos = { x: this.home.x + (i - (n - 1) / 2) * 0.8, y: this.home.y, z: this.home.z };
-      this.people.push({ index: i, state: 'idle', pos: { ...pos }, yaw: 0, task: null, walked: 0, from: { ...pos }, to: { ...pos }, departAt: 0, arriveAt: 0, busy: new BusyTracker(sim.time), walkBusy: 0, walkSince: 0 });
+      const sk = opts.skills?.length ? (opts.skills[i % opts.skills.length] as string[]) : null;
+      this.people.push({ index: i, state: 'idle', pos: { ...pos }, yaw: 0, task: null, walked: 0, worked: 0, done: 0, skills: sk ? new Set(sk) : null, poly: null, polyLen: [], from: { ...pos }, to: { ...pos }, departAt: 0, arriveAt: 0, busy: new BusyTracker(sim.time), walkBusy: 0, walkSince: 0 });
     }
     sim.add(this);
+    if (opts.shifts?.length) {
+      // People start off if the run starts outside a shift.
+      if (!this.onShift(sim.time)) for (const p of this.people) this.goOff(p);
+    }
+  }
+
+  /** True if `t` is inside a shift (always, without shifts). */
+  onShift(t: number): boolean {
+    const sh = this.opts.shifts;
+    if (!sh?.length) return true;
+    const tod = ((t % 86400) + 86400) % 86400;
+    return sh.some(([a, b]) => (a <= b ? tod >= a && tod < b : tod >= a || tod < b));
+  }
+
+  /** The next shift start after `t`. */
+  private nextShiftStart(t: number): number {
+    const day = Math.floor(t / 86400) * 86400;
+    let best = Infinity;
+    for (const [a] of this.opts.shifts ?? []) for (const d of [day, day + 86400]) if (d + a > t && d + a < best) best = d + a;
+    return best;
+  }
+
+  private goOff(p: Person): void {
+    const sim = this.sim;
+    p.state = 'off';
+    p.busy.set(sim.time, false);
+    const back = this.nextShiftStart(sim.time);
+    if (back === Infinity) return;
+    const since = sim.time;
+    sim.at(back, () => {
+      sim.metrics.stat(`${this.id}.offShift`).add(sim.time - since);
+      p.state = 'idle';
+      p.worked = 0;
+      if (this.queue.length) this.next(p);
+    });
+  }
+
+  private qualified(p: Person, task: CrewTask): boolean {
+    return !task.needs || !!p.skills?.has(task.needs);
+  }
+
+  /** How long `p` takes for work that nominally takes `w` seconds (fatigue and learning). */
+  private pace(p: Person, w: number): number {
+    const o = this.opts;
+    if (o.fatigue) w *= 1 + o.fatigue * (p.worked / 3600);
+    if (o.learning) w *= 1 + (o.learning.first - 1) * 2 ** (-p.done / o.learning.halfLife);
+    return w;
   }
 
   /** The crew members, for display. */
@@ -142,6 +236,7 @@ export class Crew implements FlowNode, BusySource {
 
   /** Walking distance between two points by this crew's route rule. */
   distance(a: Vec3, b: Vec3): number {
+    if (this.graph) return this.graphRoute(a, b).len;
     const dx = Math.abs(b.x - a.x);
     const dz = Math.abs(b.z - a.z);
     return this.route === 'manhattan' ? dx + dz : Math.hypot(dx, dz);
@@ -155,7 +250,7 @@ export class Crew implements FlowNode, BusySource {
 
   /** Ask for a person. The task waits until someone is free. */
   request(task: CrewTask): void {
-    const free = this.people.filter((p) => p.state === 'idle');
+    const free = this.people.filter((p) => p.state === 'idle' && (!task.needs || this.qualified(p, task)));
     if (free.length && this.policy?.choosePerson) {
       const who = this.policy.choosePerson({ crew: this, task, free }, this.context('choosePerson'));
       if (who !== undefined) {
@@ -179,12 +274,16 @@ export class Crew implements FlowNode, BusySource {
     const sim = this.sim;
     p.task = task;
     p.busy.set(sim.time, true);
+    const started = sim.time;
     this.walk(p, task.at, () => {
       task.onArrive?.(sim, p.index);
       p.state = 'working';
-      const w = typeof task.work === 'number' ? task.work : task.work(sim);
+      let w = typeof task.work === 'number' ? task.work : task.work(sim);
+      if (this.opts.fatigue || this.opts.learning) w = this.pace(p, w);
       sim.schedule(Math.max(0, w), () => {
         sim.metrics.mark(`${this.id}.tasks`, sim.time);
+        p.worked += sim.time - started;
+        p.done++;
         p.task = null;
         task.onDone?.(sim, p.index);
         this.next(p);
@@ -192,9 +291,52 @@ export class Crew implements FlowNode, BusySource {
     });
   }
 
+  private nearestPoint(v: Vec3): number {
+    const pts = this.graph!.pts;
+    let bi = 0;
+    let bd = Infinity;
+    for (let i = 0; i < pts.length; i++) {
+      const d = Math.hypot(pts[i]!.x - v.x, pts[i]!.z - v.z);
+      if (d < bd) {
+        bd = d;
+        bi = i;
+      }
+    }
+    return bi;
+  }
+
+  /** The walk from a to b on the walking graph: onto the nearest waypoint, along lanes, off at the end. */
+  private graphRoute(a: Vec3, b: Vec3): { pts: Vec3[]; len: number } {
+    const g = this.graph!;
+    const ia = this.nearestPoint(a);
+    const ib = this.nearestPoint(b);
+    let tree = g.trees.get(ia);
+    if (!tree) {
+      tree = shortestTree(g.pts.length, g.adj, ia);
+      g.trees.set(ia, tree);
+    }
+    if (tree.dist[ib] === Infinity) {
+      // Not connected: walk straight.
+      return { pts: [a, b], len: Math.hypot(b.x - a.x, b.z - a.z) };
+    }
+    const chain: number[] = [];
+    for (let k = ib; k >= 0; k = tree.prev[k]!) chain.unshift(k);
+    const pts = [a, ...chain.map((k) => g.pts[k]!), b];
+    let len = 0;
+    for (let i = 1; i < pts.length; i++) len += Math.hypot(pts[i]!.x - pts[i - 1]!.x, pts[i]!.z - pts[i - 1]!.z);
+    return { pts, len };
+  }
+
   private walk(p: Person, to: Vec3, then: () => void): void {
     const sim = this.sim;
-    const d = this.distance(p.pos, to);
+    let d: number;
+    if (this.graph) {
+      const r = this.graphRoute(p.pos, to);
+      d = r.len;
+      p.poly = r.pts.map((q) => ({ ...q }));
+      p.polyLen = [0];
+      for (let i = 1; i < p.poly.length; i++) p.polyLen.push(p.polyLen[i - 1]! + Math.hypot(p.poly[i]!.x - p.poly[i - 1]!.x, p.poly[i]!.z - p.poly[i - 1]!.z));
+    } else d = this.distance(p.pos, to);
     p.from = { ...p.pos };
     p.to = { ...to };
     p.departAt = sim.time;
@@ -214,10 +356,25 @@ export class Crew implements FlowNode, BusySource {
 
   private next(p: Person): void {
     const sim = this.sim;
+    if (this.opts.shifts?.length && !this.onShift(sim.time)) return this.goOff(p);
+    const br = this.opts.breaks;
+    if (br && p.worked >= br.after) {
+      p.state = 'break';
+      p.busy.set(sim.time, false);
+      sim.metrics.mark(`${this.id}.breaks`, sim.time);
+      sim.schedule(br.length, () => {
+        sim.metrics.stat(`${this.id}.breakTime`).add(br.length);
+        p.worked = 0;
+        p.state = 'idle';
+        this.next(p);
+      });
+      return;
+    }
     let chosen: number | null | undefined;
     if (this.queue.length && this.policy?.chooseTask) {
       chosen = this.policy.chooseTask({ crew: this, person: p, waiting: this.queue }, this.context('chooseTask'));
       if (chosen !== undefined && chosen !== null && !(chosen >= 0 && chosen < this.queue.length)) throw new Error(`${this.id}: policy chose waiting task ${chosen} of ${this.queue.length}`);
+      if (chosen !== undefined && chosen !== null && !this.qualified(p, this.queue[chosen]!.task)) throw new Error(`${this.id}: policy gave person ${p.index} a task needing "${this.queue[chosen]!.task.needs}"`);
     }
     if (chosen !== undefined && chosen !== null) {
       const [q] = this.queue.splice(chosen, 1);
@@ -226,17 +383,24 @@ export class Crew implements FlowNode, BusySource {
       return;
     }
     if (this.queue.length && chosen === undefined) {
-      // Highest priority, then oldest.
+      // Highest priority, then oldest (of the tasks this person can do).
       let bi = 0;
-      for (let i = 1; i < this.queue.length; i++) {
+      if (this.opts.skills) {
+        bi = this.queue.findIndex((q) => this.qualified(p, q.task));
+        if (bi < 0) bi = -1;
+      }
+      for (let i = bi + 1; bi >= 0 && i < this.queue.length; i++) {
         const a = this.queue[i]!;
         const b = this.queue[bi]!;
+        if (this.opts.skills && !this.qualified(p, a.task)) continue;
         if ((a.task.priority ?? 0) > (b.task.priority ?? 0) || ((a.task.priority ?? 0) === (b.task.priority ?? 0) && a.seq < b.seq)) bi = i;
       }
+      if (bi >= 0) {
       const [q] = this.queue.splice(bi, 1);
       sim.metrics.stat(`${this.id}.taskWait`).add(sim.time - q!.since);
       this.assign(p, q!.task);
       return;
+      }
     }
     p.state = 'idle';
     p.busy.set(sim.time, false);
@@ -276,10 +440,23 @@ export class Crew implements FlowNode, BusySource {
     // With a policy that can say "not now", idle people and waiting tasks can both
     // exist: ask again each step. (Without one they never do.)
     if (this.policy && this.queue.length) for (const p of this.people) if (p.state === 'idle' && this.queue.length) this.next(p);
+    // At the end of a shift, people with nothing to do go off.
+    if (this.opts.shifts?.length && !this.onShift(t)) for (const p of this.people) if (p.state === 'idle') this.goOff(p);
     for (const p of this.people) {
       if (p.state !== 'walking' || p.arriveAt <= p.departAt) continue;
       const f = Math.min(1, Math.max(0, (t - p.departAt) / (p.arriveAt - p.departAt)));
-      if (this.route === 'manhattan') {
+      if (p.poly) {
+        const s = f * p.polyLen[p.polyLen.length - 1]!;
+        let i = 1;
+        while (i < p.poly.length - 1 && p.polyLen[i]! < s) i++;
+        const a = p.poly[i - 1]!;
+        const b = p.poly[i]!;
+        const seg = p.polyLen[i]! - p.polyLen[i - 1]!;
+        const u = seg > 1e-9 ? (s - p.polyLen[i - 1]!) / seg : 1;
+        p.pos.x = a.x + (b.x - a.x) * u;
+        p.pos.z = a.z + (b.z - a.z) * u;
+        if (seg > 1e-6) p.yaw = Math.atan2(b.z - a.z, b.x - a.x);
+      } else if (this.route === 'manhattan') {
         // Along x first, then z.
         const dx = p.to.x - p.from.x;
         const dz = p.to.z - p.from.z;
