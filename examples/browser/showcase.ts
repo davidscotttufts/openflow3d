@@ -11,6 +11,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { fulfilmentCentreSpec } from '../scenarios/fulfilment-centre.js';
 import { makeBuilding } from './building.js';
+import { makeSkuLabels } from './labels.js';
 import { type Props, makeProps, robotPalletizer } from './props.js';
 
 const q = new URLSearchParams(location.search);
@@ -99,6 +100,8 @@ const modelsReady = loadModels(
 
 // Set dressing: reserve racking, packing benches, roll cages, flow racks, a stretch wrapper.
 let props: Props | null = null;
+// Each tote's real SKU, printed on its sides when the camera is close.
+const skuLabels = makeSkuLabels();
 const gltf = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 const propsReady = Promise.all(['pallet-rack', 'pallet-load', 'pallet-jack', 'packing-station', 'worker'].map((f) => gltf.loadAsync(`assets/${f}.glb`)))
   .then(([rack, palletLoad, palletJack, packingStation, worker]) => {
@@ -149,6 +152,7 @@ function makeView(startAt: number, cam?: number[]) {
   if (prev) {
     building.group.removeFromParent();
     props?.group.removeFromParent();
+    skuLabels.object.removeFromParent();
     prev.dispose();
   }
   timeline = new Timeline((sim) => buildScenario(sim, spec), { seed: spec.seed ?? 3 });
@@ -170,6 +174,7 @@ function makeView(startAt: number, cam?: number[]) {
   });
   view.scene.add(building.group);
   if (props) view.scene.add(props.group);
+  view.scene.add(skuLabels.object);
   view.setCamera({ x: camPos[0]!, y: camPos[1]!, z: camPos[2]! }, { x: camPos[3]!, y: camPos[4]!, z: camPos[5]! });
   setNav(pan);
   applyRes();
@@ -397,6 +402,7 @@ let achieved = 0;
 function onFrame(v: FlowView) {
   building.update(v.camera);
   props?.update(v.sim.time);
+  skuLabels.update(v.sim, v.camera);
   stepTour();
   frames++;
   const now = performance.now();

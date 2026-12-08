@@ -4,6 +4,7 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
 
 ## Unreleased
 
+- **SKU labels (showcase):** totes near the camera carry a printed label with their real SKU and a barcode on all four sides (`examples/browser/labels.ts`, one instanced mesh and a 128-cell label atlas reused as the camera moves).
 - **People face their work:** station and workstation operators turn to face the load area (they used to keep the model's own heading), and a crew member working at a station faces that station instead of the way they last walked.
 - **Truck docks at dock height:** a docked trailer's floor is now level with the hall floor, as at a real loading dock: the hall floor stands `DOCK_HEIGHT` (1.2 m, about 48 in) above the yard, and trucks back down an 8% approach into a well in front of each door, with a dock face, bumpers, a vehicle restraint that hooks the trailer's rear impact guard, and a dock leveler whose lip rests on the trailer floor. Loads now move straight in and out at floor level (they used to climb a ramp to a trailer 1.2 m up). The floor and grid are left open over each well; a renderer can ask for an opening with `object.userData.floorCut`. `TRUCK_WELL` gives the well's size for drawing yards.
 - **Fix (docs site):** images in the docs (the README's hero GIF on the docs home page) were broken; `docs/media` is now copied into the site and image paths are rewritten.
