@@ -1,6 +1,7 @@
 // A trained dispatch policy against today's rule, on held-out seeds.
 //
 //   npx tsx bench/dispatch.ts
+//   npx tsx bench/dispatch.ts --json corridor reserve   (one row, as JSON)
 //
 // Two layouts, three AMRs, four pickups at different distances, one drop-off:
 // - corridor: one two-way aisle with side spurs for the drop-off and homes,
@@ -108,7 +109,11 @@ export function studyRow(layout: 'corridor' | 'loop', traffic: 'reserve' | 'pibt
   };
 }
 
-if (import.meta.url === `file://${(globalThis as { process?: { argv: string[] } }).process?.argv[1]}`) {
+const argv = (globalThis as { process?: { argv: string[] } }).process?.argv ?? [];
+if (import.meta.url === `file://${argv[1]}` && argv[2] === '--json') {
+  // One row as JSON: npx tsx bench/dispatch.ts --json corridor reserve
+  console.log(JSON.stringify(studyRow(argv[3] as 'corridor' | 'loop', argv[4] as 'reserve' | 'pibt')));
+} else if (import.meta.url === `file://${argv[1]}`) {
   const fmt = (x: number) => x.toFixed(1);
   for (const name of ['corridor', 'loop'] as const) {
     for (const traffic of ['reserve', 'pibt'] as const) {

@@ -132,8 +132,11 @@ Utilisation is the share of carriers that are loaded.
     waypoint for every stopped vehicle together. A vehicle may push a
     lower-priority vehicle out of its way, and that vehicle may push in turn.
     Priority goes to the vehicle waiting longest, then one carrying a load.
-    On an 8 × 6 grid over 20 seeds, with 8 to 32 vehicles, it delivered
-    1.8× to 22× more loads than the default, with no stalls. Use it for
+    On an 8 × 6 grid over 20 seeds of an hour, with 8 to 32 vehicles, it
+    delivered 1.8× (8 vehicles), 5.1× (16), 7.7× (24) and 4.1× (32) the
+    loads of the default, and no vehicle stood still for more than 4 s
+    (`bench/pibt-grid.ts`). With 24 and 32 vehicles the default locks up
+    often; its lockup rescue (below) recovers some of the loss. Use it for
     grid-like layouts. On a single two-way corridor and on a one-way loop,
     the default did better (`bench/dispatch.ts`). There, two vehicles that
     meet face to face fall back to the default's step-aside manoeuvre.

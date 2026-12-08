@@ -181,7 +181,8 @@ nor, significantly, time in system.
 
 So a learned policy is worth training where dispatch shapes congestion, and
 not where travel is fixed. Training takes about 40 s per case on a laptop.
-`test/dispatch.test.ts` pins the corridor figures above (the reserve row,
-training included, and the per-seed lockups), so a change to the engine that
-moves them fails a test and this page is updated with it.
+`test/bench-pins.test.ts` pins the corridor/reserve row above, training
+included, and `test/dispatch.test.ts` the per-seed lockups and the earlier
+weights' result, so a change to the engine that moves them fails a test and
+this page is updated with it.
 
