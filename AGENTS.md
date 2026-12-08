@@ -48,7 +48,7 @@ All three run the **built** library in `dist/`, so run `npm run build` before us
 
 ## Set-up and commands
 
-Node 20 or newer (CI uses 22 and 24).
+Node 20.16 or newer (CI uses 22 and 24); `nodeWorker` and `serveRuns` need `process.getBuiltinModule`, which arrived in 20.16.
 
 ```sh
 npm ci                     # install

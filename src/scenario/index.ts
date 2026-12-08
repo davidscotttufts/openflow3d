@@ -1,5 +1,5 @@
 export type * from './spec.js';
-export { validateScenario, assertScenario, ScenarioError, type ScenarioIssue } from './validate.js';
+export { validateScenario, assertScenario, ScenarioError, SCENARIO_LIMITS, type ScenarioIssue } from './validate.js';
 export { buildScenario, buildPath, kpiDef, scenarioTimeline, runScenario, type BuiltScenario, type BuildOptions } from './build.js';
 export { compareScenarios, type Variant, type Comparison, type CompareOptions } from './compare.js';
 export { summarize, tCritical, replicateScenario, pairedComparison, summarizeResults, pairResults, type Summary, type ReplicateOptions, type Replication, type PairedDifference } from './replicate.js';
@@ -8,3 +8,4 @@ export { scenarioJsonSchema } from './schema.js';
 export { validateKpis } from './kpicheck.js';
 export { layoutToScenario, dxfToLayout, dxfLayers, parseDxf, type Layout, type LayoutOptions, type DxfOptions, type DxfLayer } from './layout.js';
 export { conveyorGraph, graphToScenario, type ConveyorGraph, type ConveyorGraphInput, type ConveyorGraphOptions, type ConveyorRun, type GraphSegment, type GraphScenarioOptions } from './graph.js';
+export { staticChecks, type StaticCheck } from './static-checks.js';

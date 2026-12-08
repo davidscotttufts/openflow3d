@@ -24,6 +24,8 @@ export interface RunOptions {
   counters?: boolean;
   /** Seconds at the start that the scenario's KPIs ignore (see `ReplicateOptions.warmup`). Default 0. */
   warmup?: number;
+  /** Random streams for this run ("separate": demand and failures on their own streams). Default: the scenario's `streams`. */
+  streams?: 'shared' | 'separate';
   /**
    * Wall-clock milliseconds to wait for this run. When it runs out the run is
    * rejected and its worker is stopped and replaced. Default: no limit.
@@ -66,6 +68,7 @@ export class ScenarioPool {
     private readonly create: () => WorkerLike,
     size = Math.max(1, Math.min(8, (globalThis.navigator?.hardwareConcurrency ?? 4) - 1)),
   ) {
+    if (!(typeof size === 'number' && Number.isInteger(size) && size >= 1)) throw new Error(`ScenarioPool: size must be a whole number of workers ≥ 1, not ${String(size)}`);
     for (let i = 0; i < size; i++) this.spawn();
   }
 
@@ -78,6 +81,7 @@ export class ScenarioPool {
     if (this.closed) return Promise.reject(new Error('ScenarioPool is closed'));
     const { timeout, ...rest } = opts;
     if (timeout !== undefined && !(timeout > 0)) return Promise.reject(new Error(`ScenarioPool: timeout must be a number of milliseconds > 0, not ${timeout}`));
+    if (rest.streams !== undefined && rest.streams !== 'shared' && rest.streams !== 'separate') return Promise.reject(new Error(`ScenarioPool: streams must be "shared" or "separate", not ${String(rest.streams)}`));
     return new Promise((resolve, reject) => {
       this.queue.push({ req: { of3dRun: 1, id: this.nextId++, scenario, ...rest }, timeout, resolve, reject });
       this.pump();
@@ -91,6 +95,12 @@ export class ScenarioPool {
 
   /** Run one scenario with several seeds (replications); results in seed order. */
   replicate(scenario: unknown, seeds: number[], opts: Omit<RunOptions, 'seed'> = {}): Promise<RunResult[]> {
+    // Distinct whole-number seeds: the same seed twice repeats the same run (a falsely narrow interval).
+    if (!Array.isArray(seeds) || !seeds.length) return Promise.reject(new Error('ScenarioPool.replicate: seeds must be a non-empty list'));
+    const bad = seeds.find((s) => !(Number.isInteger(s) && s >= 0 && s <= 4294967295));
+    if (bad !== undefined) return Promise.reject(new Error(`ScenarioPool.replicate: seed ${String(bad)} must be a whole number from 0 to 4294967295`));
+    const dup = seeds.find((s, i) => seeds.indexOf(s) !== i);
+    if (dup !== undefined) return Promise.reject(new Error(`ScenarioPool.replicate: seed ${dup} is given twice; replications need distinct seeds`));
     return Promise.all(seeds.map((seed) => this.run(scenario, { ...opts, seed })));
   }
 

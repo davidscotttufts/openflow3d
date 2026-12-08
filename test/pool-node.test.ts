@@ -15,6 +15,8 @@ const tsx = ((): string | null => {
   const local = new URL('../node_modules/tsx/dist/esm/api/index.mjs', import.meta.url);
   return existsSync(local) ? local.href : null;
 })();
+// tsx is a devDependency, so in CI (OF3D_REQUIRE_BUILD=1) a missing tsx is a failure, not a skip.
+const requireTsx = !!(globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env.OF3D_REQUIRE_BUILD;
 
 // A browser Worker is a WorkerLike (type check only).
 const _browser = (w: Worker): WorkerLike => w;
@@ -41,7 +43,8 @@ describe('ScenarioPool on real worker threads (nodeWorker)', () => {
     pool.close();
   }, 60_000);
 
-  it.skipIf(!tsx)('runs a real scenario with serveRuns() in a thread, with a warm-up, matching a direct run', async () => {
+  it.skipIf(!tsx && !requireTsx)('runs a real scenario with serveRuns() in a thread, with a warm-up, matching a direct run', async () => {
+    if (!tsx) throw new Error('tsx (a devDependency) is not installed, so the TypeScript worker cannot run: run `npm ci` (or point OF3D_TSX at tsx/esm/api)');
     const pool = new ScenarioPool(nodeWorker(new URL('./fixtures/scenario-worker.mjs', import.meta.url), { workerOptions: { workerData: { tsx } } }), 2);
     const spec = goodsToPersonSpec();
     const [r] = await pool.replicate(spec, [3], { duration: 600, warmup: 120 });

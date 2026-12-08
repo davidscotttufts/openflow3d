@@ -12,7 +12,7 @@ npm run docs       # build the docs site into site/docs/
 npx serve site     # or any static server
 ```
 
-Node 20 or newer.
+Node 20.16 or newer (`nodeWorker` and `serveRuns` use `process.getBuiltinModule`, new in 20.16); CI tests 22 and 24.
 
 Some tests run the built library (`dist/`, the CLI, the worker script). `npm run check` builds first; a plain `npm test` skips those tests, with a warning, when `dist/` is missing or older than `src/`.
 

@@ -22,15 +22,19 @@
       "type": "string"
     },
     "seed": {
-      "type": "integer"
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 4294967295
     },
     "dt": {
       "type": "number",
-      "exclusiveMinimum": 0
+      "minimum": 0.0001,
+      "maximum": 10
     },
     "duration": {
       "type": "number",
-      "exclusiveMinimum": 0
+      "exclusiveMinimum": 0,
+      "maximum": 2592000
     },
     "warmup": {
       "type": "number",
@@ -423,7 +427,8 @@
               },
               "size": {
                 "type": "integer",
-                "minimum": 1
+                "minimum": 1,
+                "maximum": 2000
               },
               "speed": {
                 "type": "number",
@@ -591,11 +596,13 @@
               },
               "levels": {
                 "type": "integer",
-                "minimum": 1
+                "minimum": 1,
+                "maximum": 200
               },
               "bays": {
                 "type": "integer",
-                "minimum": 1
+                "minimum": 1,
+                "maximum": 5000
               },
               "depth": {
                 "enum": [
@@ -1132,7 +1139,8 @@
               },
               "carriers": {
                 "type": "integer",
-                "minimum": 1
+                "minimum": 1,
+                "maximum": 20000
               },
               "pitch": {
                 "type": "number",
@@ -1452,7 +1460,8 @@
               },
               "vehicles": {
                 "type": "integer",
-                "minimum": 1
+                "minimum": 1,
+                "maximum": 2000
               },
               "speed": {
                 "type": "number",
