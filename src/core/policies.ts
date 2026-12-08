@@ -195,7 +195,15 @@ registerPolicy('crew.nearestTask', 'crew', () => crewNearestTask, 'A free person
 registerPolicy('crew.fifo', 'crew', () => crewFifo, 'Waiting tasks strictly in arrival order, ignoring priority.');
 registerPolicy('release.leastAssigned', 'release', () => releaseLeastAssigned, 'The station with the fewest totes assigned (the built-in rule).');
 registerPolicy('release.roundRobin', 'release', () => releaseRoundRobin(), 'Stations take turns.');
+/** Retrievals first: lifts go out and shuttles retrieve whenever they can. */
+export const storageOutboundFirst: StoragePolicy = {
+  ...storageLeastBusy,
+  lift: (o) => (o.canOut ? 'out' : 'in'),
+  shuttle: (o) => (o.canRetrieve ? 0 : 'store'),
+};
+
 registerPolicy('storage.leastBusy', 'storage', () => storageLeastBusy, 'Store on the least busy level; retrieve from quiet levels, front positions, near bays (the built-in rules).');
 registerPolicy('storage.nearFront', 'storage', () => storageNearFront, 'Store in the bays nearest the lifts first.');
+registerPolicy('storage.outboundFirst', 'storage', () => storageOutboundFirst, 'Lifts and shuttles serve retrievals before storage whenever both are possible.');
 registerPolicy('sorter.nearest', 'sorter', () => sorterNearest, 'The chute nearest the load\'s destination (the built-in rule).');
 registerPolicy('sorter.random', 'sorter', () => sorterRandom, 'A random open chute.');

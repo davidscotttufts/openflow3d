@@ -18,6 +18,8 @@ export {
   type AisleSpot,
   type SlotAddress,
   type StoragePolicy,
+  type LiftDecision,
+  type ShuttleDecision,
   type StoreOption,
   type RetrieveOption,
 } from './equipment/storage.js';
@@ -71,7 +73,7 @@ export { vda5050Report, vda5050Topic, type Vda5050State, type Vda5050Options } f
 export { connectWebSocket, connectMqtt, mqttConnect, mqttSubscribe, type LiveConnection, type ConnectOptions, type MqttOptions } from './connect.js';
 
 export { decisionContext, registerPolicy, makePolicy, policyNames, hasPolicy, type DecisionContext, type PolicyKind, type PolicyRef } from './policy.js';
-export { fleetNearestIdle, fleetNearestLoad, fleetRandom, crewNearest, crewNearestTask, crewFifo, releaseLeastAssigned, releaseRoundRobin, storageLeastBusy, storageNearFront, sorterNearest, sorterRandom } from './policies.js';
+export { fleetNearestIdle, fleetNearestLoad, fleetRandom, crewNearest, crewNearestTask, crewFifo, releaseLeastAssigned, releaseRoundRobin, storageLeastBusy, storageNearFront, storageOutboundFirst, sorterNearest, sorterRandom } from './policies.js';
 export { ProximityMonitor, type ProximityOptions, type NearMiss } from './proximity.js';
 export { choiceFeatures, CHOICE_FEATURES, mlpScore, checkMlp, scoringPolicy, linearPolicy, mlpPolicy, type Choices, type LearnedPoint, type MlpSpec } from './learned.js';
 export { assignView, chooseTaskView, stationView, type AssignView, type ChooseTaskView, type StationView } from './views.js';

@@ -36,6 +36,50 @@ export interface StoragePolicy {
   store?(obs: { aisle: StorageAisle; load: Load; options: StoreOption[] }, ctx: DecisionContext): number | null | undefined;
   /** Which matching load to retrieve (an index into `candidates`). Built-in: quiet level, then front position, then near bay. */
   retrieve?(obs: { aisle: StorageAisle; candidates: RetrieveOption[] }, ctx: DecisionContext): number | null | undefined;
+  /**
+   * Which way an idle lift goes next, when it has work both ways or either.
+   * Return 'in' or 'out' (only one that is possible), null to wait. Built-in:
+   * alternate (`obs.alternate`) when both are possible.
+   */
+  lift?(obs: LiftDecision, ctx: DecisionContext): 'in' | 'out' | null | undefined;
+  /**
+   * What an idle shuttle does next: 'store' the next load in its level's
+   * inbound buffer, retrieve the request at that index of `retrieveQueue`, or
+   * null to wait. Built-in: alternate store and retrieve, requests in order.
+   */
+  shuttle?(obs: ShuttleDecision, ctx: DecisionContext): 'store' | number | null | undefined;
+}
+
+/** What a lift sequencing policy sees. */
+export interface LiftDecision {
+  aisle: StorageAisle;
+  /** Lift index and role. */
+  lift: number;
+  role: 'both' | 'in' | 'out';
+  /** The lift's height now, in metres. */
+  height: number;
+  canIn: boolean;
+  canOut: boolean;
+  /** Loads waiting on the infeed (not yet claimed). */
+  infeedWaiting: number;
+  /** Levels with loads waiting in their outbound buffers, nearest first. */
+  outLevels: number[];
+  /** What the built-in rule would do. */
+  alternate: 'in' | 'out';
+}
+
+/** What a shuttle sequencing policy sees. */
+export interface ShuttleDecision {
+  aisle: StorageAisle;
+  level: number;
+  canStore: boolean;
+  canRetrieve: boolean;
+  /** The next load to store, if any. */
+  inbound: Load | null;
+  /** Retrieval requests on this level, oldest first. */
+  retrieveQueue: readonly Load[];
+  /** What the built-in rule would do. */
+  alternate: 'store' | 'retrieve';
 }
 
 export interface StorageAisleOptions {
@@ -710,7 +754,18 @@ export class StorageAisle implements FlowNode {
     const canIn = inProbe;
     const canOut = outLevels.length > 0;
     if (!canIn && !canOut) return;
-    const doOut = canOut && (!canIn || lift.preferOut);
+    let doOut = canOut && (!canIn || lift.preferOut);
+    if (this.policy?.lift) {
+      const pick = this.policy.lift(
+        { aisle: this, lift: liftIdx, role, height: y, canIn, canOut, infeedWaiting: this.infeed.filter((l) => !this.claimed.has(l)).length, outLevels: outLevels.slice(), alternate: doOut ? 'out' : 'in' },
+        this.context('lift'),
+      );
+      if (pick === null) return;
+      if (pick !== undefined) {
+        if ((pick === 'out' && !canOut) || (pick === 'in' && !canIn) || (pick !== 'in' && pick !== 'out')) throw new Error(`${this.id}: lift policy chose "${String(pick)}", which is not possible now`);
+        doOut = pick === 'out';
+      }
+    }
     lift.preferOut = !doOut;
     lift.active = true;
     lift.busy.set(this.sim.time, true);
@@ -823,7 +878,24 @@ export class StorageAisle implements FlowNode {
       this.compact(sh, level);
       return;
     }
-    const doRetrieve = canRetrieve && (!canStore || sh.preferRetrieve);
+    let doRetrieve = canRetrieve && (!canStore || sh.preferRetrieve);
+    if (this.policy?.shuttle) {
+      const pick = this.policy.shuttle(
+        { aisle: this, level, canStore, canRetrieve, inbound: inbound ?? null, retrieveQueue: sh.retrieveQueue.slice(), alternate: doRetrieve ? 'retrieve' : 'store' },
+        this.context('shuttle'),
+      );
+      if (pick === null) return;
+      if (pick !== undefined) {
+        if (pick === 'store') {
+          if (!canStore) throw new Error(`${this.id}: shuttle policy chose to store on level ${level}, but nothing is waiting`);
+          doRetrieve = false;
+        } else {
+          if (!canRetrieve || !Number.isInteger(pick) || pick < 0 || pick >= sh.retrieveQueue.length) throw new Error(`${this.id}: shuttle policy chose retrieval ${String(pick)} on level ${level}, which is not possible now`);
+          if (pick > 0) sh.retrieveQueue.unshift(...sh.retrieveQueue.splice(pick, 1));
+          doRetrieve = true;
+        }
+      }
+    }
     sh.preferRetrieve = !doRetrieve;
     sh.active = true;
     sh.busy.set(this.sim.time, true);
