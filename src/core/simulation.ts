@@ -5,6 +5,7 @@ import { type Pose, pose } from './math.js';
 import { Metrics } from './metrics.js';
 import { Rng } from './rng.js';
 import { Track, type TrackOptions } from './track.js';
+import { warnUnknownKeys } from './equipment/check.js';
 
 export interface SimulationOptions {
   /**
@@ -33,7 +34,21 @@ export interface SimulationOptions {
    * other way round (common random numbers across variants).
    */
   streams?: 'shared' | 'separate';
+  /**
+   * Route by destination through stations: a station's output counts as its
+   * exit, so a load for a node beyond parallel stations takes a branch whose
+   * station is up, and a failed station is routed around. A way through a
+   * station counts 1000 extra hops, so a load is sent through one only when
+   * no way around it leads to its destination. Default true; false routes as
+   * 1.0-rc.5 and earlier did (routing stops at a station, so a destination
+   * beyond one is unreachable and loads take the first exit that is up).
+   */
+  routeThroughStations?: boolean;
 }
+
+/** The keys of SimulationOptions (for warnings about misspelt ones). */
+export const SIM_OPTIONS: readonly string[] = ['seed', 'recordHistory', 'keepSamples', 'dt', 'loadHistory', 'streams', 'routeThroughStations'];
+const SIM_EVENTS: readonly (keyof SimEvents)[] = ['availability', 'processed', 'warning'];
 
 /** Events the simulation announces to listeners. */
 export interface SimEvents {
@@ -95,6 +110,8 @@ export class Simulation {
   readonly loadHistory: number;
   /** How random draws are split into streams (`SimulationOptions.streams`). */
   readonly streamMode: 'shared' | 'separate';
+  /** Whether routing looks through stations (`SimulationOptions.routeThroughStations`). */
+  readonly routeThroughStations: boolean;
 
   constructor(opts: SimulationOptions = {}) {
     this.dt = opts.dt ?? 0.02;
@@ -108,6 +125,9 @@ export class Simulation {
     this.streamMode = opts.streams ?? 'shared';
     if (this.streamMode !== 'shared' && this.streamMode !== 'separate') throw new Error(`streams must be "shared" or "separate", got ${JSON.stringify(opts.streams)}`);
     if (opts.keepSamples) this.metrics.keepSamples = true;
+    if (opts.routeThroughStations !== undefined && typeof opts.routeThroughStations !== 'boolean') throw new TypeError(`routeThroughStations must be true or false, got ${JSON.stringify(opts.routeThroughStations)}`);
+    this.routeThroughStations = opts.routeThroughStations ?? true;
+    warnUnknownKeys((m) => this.warn(m), 'Simulation', opts, SIM_OPTIONS);
   }
 
   private readonly streams = new Map<string, Rng>();
@@ -155,8 +175,14 @@ export class Simulation {
     else console.warn(`openflow3d: ${message}`);
   }
 
-  /** Listen for a simulation event. Returns a function that stops listening. */
+  /**
+   * Listen for a simulation event. Returns a function that stops listening.
+   * Throws for an unknown event name (`"warnings"` for `"warning"`) or a
+   * listener that isn't a function.
+   */
   on<K extends keyof SimEvents>(event: K, fn: (e: SimEvents[K]) => void): () => void {
+    if (!SIM_EVENTS.includes(event)) throw new RangeError(`on: unknown event ${JSON.stringify(event)}; events are ${SIM_EVENTS.map((e) => JSON.stringify(e)).join(', ')}`);
+    if (typeof fn !== 'function') throw new TypeError(`on("${event}"): listener must be a function, got ${fn === null ? 'null' : typeof fn}`);
     let list = this.listeners.get(event);
     if (!list) {
       list = [];
@@ -172,13 +198,25 @@ export class Simulation {
   /**
    * Announce an event to its listeners, in the order they subscribed. A
    * listener added or removed during the call takes effect from the next one.
+   * A listener that throws doesn't stop the run or the other listeners: its
+   * first error is reported with `console.error` and the rest are ignored.
    */
   emit<K extends keyof SimEvents>(event: K, e: SimEvents[K]): void {
     const list = this.listeners.get(event);
     if (!list?.length) return;
     // A copy, so a listener that unsubscribes (itself or another) doesn't make us skip one.
-    for (const fn of list.slice()) (fn as (x: SimEvents[K]) => void)(e);
+    for (const fn of list.slice()) {
+      try {
+        (fn as (x: SimEvents[K]) => void)(e);
+      } catch (err) {
+        if (this.failedListeners.has(fn)) continue;
+        this.failedListeners.add(fn);
+        console.error(`openflow3d: a "${event}" listener threw at t=${this.time.toFixed(2)} s (later errors from it are not reported):`, err);
+      }
+    }
   }
+
+  private readonly failedListeners = new WeakSet<object>();
 
   // ---------------------------------------------------------------- registry
 
@@ -404,6 +442,7 @@ export class Simulation {
   /** Forget cached routes; called automatically when the graph changes. */
   invalidateRoutes(): void {
     this.routeCache = new Map();
+    this.topoCache = new Map();
   }
 
   /** Number of hops from each node to `destId` (only nodes that can reach it). */
@@ -414,36 +453,85 @@ export class Simulation {
     const dest = this.nodeMap.get(destId);
     if (!dest && !this.hasId(destId)) this.warn(`a load's destination "${destId}" is not the id of any node, so it can't be routed there (a typo?)`);
     if (dest) {
-      // Reverse adjacency: which tracks lead into each node.
-      const into = new Map<FlowNode, FlowNode[]>();
-      for (const n of this.nodeMap.values()) {
-        const outs = n instanceof Track ? n.exits : n.outlets?.();
-        if (!outs) continue;
-        for (const e of outs) {
-          let list = into.get(e);
-          if (!list) {
-            list = [];
-            into.set(e, list);
-          }
-          list.push(n);
-        }
-      }
+      const into = this.reverseGraph();
       dist.set(dest, 0);
-      const queue: FlowNode[] = [dest];
-      for (let i = 0; i < queue.length; i++) {
-        const n = queue[i] as FlowNode;
-        const d = dist.get(n) as number;
+      // Dijkstra: every hop counts 1, plus the routeCost of a node passed through (all 1 by default, as a plain BFS).
+      const heap: [number, FlowNode][] = [[0, dest]];
+      const done = new Set<FlowNode>();
+      while (heap.length) {
+        const [d, n] = heapPop(heap);
+        if (done.has(n)) continue;
+        done.add(n);
         for (const prev of into.get(n) ?? []) {
           if (prev.down) continue;
-          if (!dist.has(prev)) {
-            dist.set(prev, d + 1);
-            queue.push(prev);
+          const nd = d + 1 + (prev instanceof Track ? 0 : (prev.routeCost ?? 0));
+          const old = dist.get(prev);
+          if (old === undefined || nd < old) {
+            dist.set(prev, nd);
+            heapPush(heap, [nd, prev]);
           }
         }
       }
     }
     this.routeCache.set(destId, dist);
     return dist;
+  }
+
+  private topoCache = new Map<string, Set<FlowNode>>();
+
+  /** Nodes that lead to `destId` when everything is up (cleared when the graph changes, not when equipment fails). */
+  private reachesIgnoringDown(destId: string): Set<FlowNode> {
+    let set = this.topoCache.get(destId);
+    if (set) return set;
+    set = new Set<FlowNode>();
+    const dest = this.nodeMap.get(destId);
+    if (dest) {
+      const into = this.reverseGraph();
+      set.add(dest);
+      const queue: FlowNode[] = [dest];
+      for (let i = 0; i < queue.length; i++)
+        for (const prev of into.get(queue[i] as FlowNode) ?? [])
+          if (!set.has(prev)) {
+            set.add(prev);
+            queue.push(prev);
+          }
+    }
+    this.topoCache.set(destId, set);
+    return set;
+  }
+
+  /**
+   * A load for `dest` at the end of `track` has no exit that leads there:
+   * warn once per track and destination, saying whether it is the layout
+   * (nothing leads there) or failures (every way there is down right now).
+   */
+  private warnUnreachable(track: Track, dest: string, took: FlowNode | null): void {
+    if (!this.nodeMap.has(dest)) return; // not a node: distancesTo already warned about the id
+    const where = took ? `it takes the first exit that is up ("${took.id}")` : 'it waits';
+    if (track.exits.some((e) => this.reachesIgnoringDown(dest).has(e))) {
+      this.warn(`Track "${track.id}": every way to destination "${dest}" is down (failed equipment), so ${where}; it may queue in front of the failure`);
+    } else {
+      const hint = this.routeThroughStations ? '' : ' (this simulation has routeThroughStations: false, so routing stops at stations)';
+      this.warn(`Track "${track.id}": no exit leads to destination "${dest}", so loads for it take the first exit that is up${hint}`);
+    }
+  }
+
+  /** Which nodes lead into each node: track exits and equipment outlets. */
+  private reverseGraph(): Map<FlowNode, FlowNode[]> {
+    const into = new Map<FlowNode, FlowNode[]>();
+    for (const n of this.nodeMap.values()) {
+      const outs = n instanceof Track ? n.exits : n.outlets?.();
+      if (!outs) continue;
+      for (const e of outs) {
+        let list = into.get(e);
+        if (!list) {
+          list = [];
+          into.set(e, list);
+        }
+        list.push(n);
+      }
+    }
+    return into;
   }
 
   /**
@@ -504,8 +592,14 @@ export class Simulation {
       this.metrics.inc('route.unreachable');
       // No exit leads there even when all are up: a modelling error on this track.
       if (!exits.some((e) => dist.has(e))) this.metrics.inc(`${track.id}.unreachable`);
-      for (const e of exits) if (!e.down) return e;
-      return null;
+      let fallback: FlowNode | null = null;
+      for (const e of exits)
+        if (!e.down) {
+          fallback = e;
+          break;
+        }
+      this.warnUnreachable(track, load.dest, fallback);
+      return fallback;
     }
     if (track.policy === 'wait' || best.canAccept(load)) return best;
 
@@ -526,6 +620,36 @@ export class Simulation {
     }
     return best;
   }
+}
+
+/** Min-heap by distance (the order of equal distances doesn't change the result). */
+function heapPush(h: [number, FlowNode][], e: [number, FlowNode]): void {
+  h.push(e);
+  let i = h.length - 1;
+  while (i > 0) {
+    const p = (i - 1) >> 1;
+    if ((h[p] as [number, FlowNode])[0] <= e[0]) break;
+    h[i] = h[p] as [number, FlowNode];
+    i = p;
+  }
+  h[i] = e;
+}
+function heapPop(h: [number, FlowNode][]): [number, FlowNode] {
+  const top = h[0] as [number, FlowNode];
+  const last = h.pop() as [number, FlowNode];
+  if (h.length) {
+    let i = 0;
+    for (;;) {
+      const l = 2 * i + 1;
+      if (l >= h.length) break;
+      const c = l + 1 < h.length && (h[l + 1] as [number, FlowNode])[0] < (h[l] as [number, FlowNode])[0] ? l + 1 : l;
+      if ((h[c] as [number, FlowNode])[0] >= last[0]) break;
+      h[i] = h[c] as [number, FlowNode];
+      i = c;
+    }
+    h[i] = last;
+  }
+  return top;
 }
 
 function isFlowNode(x: object): x is FlowNode {

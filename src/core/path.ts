@@ -78,8 +78,18 @@ export class Path {
     out.x = a.x + dx * f;
     out.y = a.y + dy * f;
     out.z = a.z + dz * f;
-    out.yaw = Math.atan2(dz, dx);
-    out.pitch = Math.atan2(dy, Math.hypot(dx, dz));
+    if (segLen > 0) {
+      out.yaw = Math.atan2(dz, dx);
+      out.pitch = Math.atan2(dy, Math.hypot(dx, dz));
+      return out;
+    }
+    // A zero-length segment (a path ending in straight(0)): head the way the last real segment goes.
+    let k = lo;
+    while (k > 0 && (cum[k] as number) === (cum[k - 1] as number)) k--;
+    const p = this.points[Math.max(0, k - 1)] as Vec3;
+    const q = this.points[Math.max(1, k)] as Vec3;
+    out.yaw = Math.atan2(q.z - p.z, q.x - p.x);
+    out.pitch = Math.atan2(q.y - p.y, Math.hypot(q.x - p.x, q.z - p.z));
     return out;
   }
 }

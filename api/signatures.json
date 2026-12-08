@@ -128,7 +128,10 @@
       "(opts: SweepOptions) => Promise<SweepResult>"
     ],
     "checkDist": [
-      "(d: unknown) => string | null"
+      "(d: unknown, opts?: CheckDistOptions) => string | null"
+    ],
+    "CheckDistOptions": [
+      "nonNegative?: boolean"
     ],
     "checkMlp": [
       "(net: MlpSpec, inputs: number) => void"
@@ -631,7 +634,8 @@
       "down?: boolean",
       "id: string",
       "outlets?: () => readonly FlowNode[]",
-      "poseOf: (load: Load, out: Pose) => Pose"
+      "poseOf: (load: Load, out: Pose) => Pose",
+      "routeCost?: number"
     ],
     "FORKLIFT_BODY": [
       "VehicleBody"
@@ -1400,6 +1404,7 @@
       "rng: Rng",
       "rngFor: (name: string) => Rng",
       "route: (track: Track, load: Load) => FlowNode | null",
+      "routeThroughStations: boolean",
       "run: (duration: number) => number",
       "schedule: (delay: number, fn: () => void) => ScheduledEvent",
       "seed: number",
@@ -1418,6 +1423,7 @@
       "keepSamples?: boolean",
       "loadHistory?: number",
       "recordHistory?: boolean",
+      "routeThroughStations?: boolean",
       "seed?: number",
       "streams?: \"shared\" | \"separate\""
     ],
@@ -1570,8 +1576,10 @@
       "open: boolean",
       "operator: \"none\" | \"human\"",
       "operatorAt: readonly [number, number]",
+      "outlets: () => readonly FlowNode[]",
       "output: FlowNode",
       "poseOf: (load: Load, out: Pose) => Pose",
+      "routeCost: number",
       "rows: number",
       "sim: Simulation",
       "slotPitch: number",
@@ -1804,6 +1812,7 @@
       "keepSamples?: boolean",
       "loadHistory?: number",
       "recordHistory?: boolean",
+      "routeThroughStations?: boolean",
       "seed?: number",
       "streams?: \"shared\" | \"separate\""
     ],
@@ -1822,12 +1831,12 @@
       "down: boolean",
       "exits: FlowNode[]",
       "feeders: Track[]",
-      "holdsMerge: (exit: Track) => boolean",
+      "holdsMerge: (exit: Track, against?: LoadSize) => boolean",
       "id: string",
       "junctionClear: (load: LoadSize) => number",
       "length: number",
       "loads: Load[]",
-      "mergeEntry: (exit: Track, load: LoadSize) => number",
+      "mergeEntry: (exit: Track, load: LoadSize, other?: LoadSize) => number",
       "path: Path",
       "place: (load: Load, s: number) => void",
       "policy: BlockedPolicy",

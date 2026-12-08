@@ -21,11 +21,15 @@ export interface KpiRow {
 
 /**
  * Samples KPIs every `every` simulated seconds into rows, for charts and
- * export. KPI names must be unique and not "t" (the time column).
+ * export. KPI names must be unique and not "t" (the time column). Samples
+ * are taken at step ends, so with `every` shorter than the simulation step
+ * there is one row per step (and a `sim.warn`ing says so). A KPI that
+ * returns NaN or a non-number raises a `sim.warn`ing and is recorded as NaN.
  */
 export class KpiRecorder implements Stepper {
   readonly rows: KpiRow[] = [];
   private next: number;
+  private readonly badKpis = new Set<string>();
 
   constructor(
     readonly sim: Simulation,
@@ -41,6 +45,7 @@ export class KpiRecorder implements Stepper {
       if (typeof k.value !== 'function') throw new TypeError(`KpiRecorder: KPI "${k.name}" needs a value function`);
       seen.add(k.name);
     }
+    if (every < sim.dt) sim.warn(`KpiRecorder: every ${every} s is shorter than the simulation step (${sim.dt} s), so it records one row per step`);
     this.next = sim.time + every;
     sim.add(this);
   }
@@ -48,9 +53,17 @@ export class KpiRecorder implements Stepper {
   step(): void {
     const sim = this.sim;
     if (sim.time + 1e-9 < this.next) return;
-    this.next += this.every;
+    // One row per step at most: with `every` under the step size, the next sample is due after this one.
+    while (this.next <= sim.time + 1e-9) this.next += this.every;
     const row: KpiRow = { t: Math.round(sim.time * 1000) / 1000 };
-    for (const k of this.kpis) row[k.name] = k.value(sim);
+    for (const k of this.kpis) {
+      const v = k.value(sim);
+      if (typeof v !== 'number' || Number.isNaN(v)) {
+        if (!this.badKpis.has(k.name)) sim.warn(`KpiRecorder: KPI "${k.name}" returned ${typeof v === 'number' ? 'NaN' : JSON.stringify(v)} (first at t=${row.t} s); it is recorded as NaN (check its value function)`);
+        this.badKpis.add(k.name);
+        row[k.name] = NaN;
+      } else row[k.name] = v;
+    }
     this.rows.push(row);
   }
 
@@ -59,12 +72,17 @@ export class KpiRecorder implements Stepper {
   }
 }
 
-/** Rows of objects as CSV (RFC 4180 quoting). Columns default to the first row's keys. */
+/**
+ * Rows of objects as CSV (RFC 4180 quoting). Columns default to the first
+ * row's keys. Numbers are written to 15 significant digits, which drops
+ * floating-point noise (0.30000000000000004 is written 0.3) but keeps very
+ * large and very small values (1e303, 1e-7) as they are.
+ */
 export function toCSV(rows: readonly object[], columns?: string[]): string {
   const cols = columns ?? (rows[0] ? Object.keys(rows[0]) : []);
   const cell = (v: unknown) => {
     if (v === undefined || v === null) return '';
-    const s = typeof v === 'number' ? String(Math.round(v * 1e6) / 1e6) : String(v);
+    const s = typeof v === 'number' ? (Number.isFinite(v) ? String(Number(v.toPrecision(15))) : String(v)) : String(v);
     return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
   const lines = [cols.map(cell).join(',')];

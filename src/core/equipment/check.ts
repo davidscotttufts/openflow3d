@@ -56,3 +56,49 @@ export function checkTime(id: string, field: string, value: unknown, detail = ''
   if (!(typeof value === 'number' && Number.isFinite(value) && value >= 0)) fail(id, field, `${String(value)}${detail}`, 'a finite number of seconds, 0 or more');
   return value as number;
 }
+
+/**
+ * Warn (through `warn`, normally `sim.warn`) about keys of an options object
+ * that the constructor doesn't know, with a suggestion when one is close
+ * (`laod` → `load`). A misspelt option is otherwise silently ignored and its
+ * default used. Not an error, so options added in later versions still build
+ * with older ones. Keys whose value is undefined are skipped.
+ */
+export function warnUnknownKeys(warn: (message: string) => void, owner: string, opts: unknown, known: readonly string[]): void {
+  if (!opts || typeof opts !== 'object') return;
+  for (const k of Object.keys(opts)) {
+    if (known.includes(k) || (opts as Record<string, unknown>)[k] === undefined) continue;
+    const near = closest(k, known);
+    warn(`${owner}: unknown option "${k}" is ignored${near ? ` (did you mean "${near}"?)` : ''}`);
+  }
+}
+
+/** The known word nearest to `word`, if it is a likely typo of it (edit distance at most a third of its length, and at least 1). */
+function closest(word: string, known: readonly string[]): string | undefined {
+  let best: string | undefined;
+  let bestD = Math.max(1, Math.floor(word.length / 3)) + 1;
+  for (const k of known) {
+    const d = editDistance(word.toLowerCase(), k.toLowerCase());
+    if (d < bestD) {
+      best = k;
+      bestD = d;
+    }
+  }
+  return best;
+}
+
+/** Edit distance where swapping two neighbouring letters ("laod" for "load") counts as one edit. */
+function editDistance(a: string, b: string): number {
+  const d: number[][] = [];
+  for (let i = 0; i <= a.length; i++) d.push([i]);
+  for (let j = 1; j <= b.length; j++) (d[0] as number[])[j] = j;
+  for (let i = 1; i <= a.length; i++)
+    for (let j = 1; j <= b.length; j++) {
+      const row = d[i] as number[];
+      const up = d[i - 1] as number[];
+      let v = Math.min((up[j] as number) + 1, (row[j - 1] as number) + 1, (up[j - 1] as number) + (a[i - 1] === b[j - 1] ? 0 : 1));
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) v = Math.min(v, ((d[i - 2] as number[])[j - 2] as number) + 1);
+      row[j] = v;
+    }
+  return (d[a.length] as number[])[b.length] as number;
+}

@@ -44,8 +44,9 @@ export class Rng {
     return -mean * Math.log(1 - this.next());
   }
 
-  /** True with probability p. */
+  /** True with probability p (never below 0, always above 1). Throws for NaN or a non-number. */
   chance(p: number): boolean {
+    if (typeof p !== 'number' || Number.isNaN(p)) throw new RangeError(`chance: p must be a probability (a number, 0 to 1), got ${p}`);
     return this.next() < p;
   }
 

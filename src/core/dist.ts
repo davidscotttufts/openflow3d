@@ -28,8 +28,12 @@ const checked = new WeakSet<object>();
 /**
  * Draw a value. Throws on an invalid distribution (the message from
  * `checkDist`), e.g. `{ exp: -1 }` or `{ lognormal: [0, 1] }`, rather than
- * returning a negative number or NaN. Each distribution object is checked
- * once, the first time it is sampled.
+ * returning NaN. Each distribution object is checked once, the first time it
+ * is sampled. A plain number, `const` and `exp` are never negative; `uniform`,
+ * `triangular` and `choice` may describe negative quantities here (an offset,
+ * a temperature). Equipment taking a time or a count checks its distributions
+ * with `checkDist(d, { nonNegative: true })` when it is built, so a negative
+ * interval or repair time throws there.
  */
 export function sample(d: Dist, rng: Rng): number {
   if (typeof d === 'number') {
@@ -95,8 +99,32 @@ export function mean(d: Dist): number {
   return NaN;
 }
 
-/** Check a value is a valid distribution; returns an error message or null. */
-export function checkDist(d: unknown): string | null {
+/** Options for `checkDist`. */
+export interface CheckDistOptions {
+  /**
+   * The value is a time or a count: also refuse distributions that can draw
+   * a negative value (a `uniform`, `triangular` or `choice` below 0).
+   * Default false.
+   */
+  nonNegative?: boolean;
+}
+
+/**
+ * Check a value is a valid distribution; returns an error message or null.
+ * With `{ nonNegative: true }` (times and counts) a distribution that can
+ * draw below 0 is an error too.
+ */
+export function checkDist(d: unknown, opts: CheckDistOptions = {}): string | null {
+  const err = checkShape(d);
+  if (err || !opts.nonNegative || typeof d === 'number') return err;
+  const o = d as Record<string, unknown>;
+  if ('uniform' in o && (o.uniform as number[])[0]! < 0) return 'uniform must not go below 0 here (a time or count): min must be ≥ 0';
+  if ('triangular' in o && (o.triangular as number[])[0]! < 0) return 'triangular must not go below 0 here (a time or count): min must be ≥ 0';
+  if ('choice' in o && (o.choice as [number, number][]).some(([v, w]) => v < 0 && w > 0)) return 'choice values must be ≥ 0 here (a time or count)';
+  return null;
+}
+
+function checkShape(d: unknown): string | null {
   if (typeof d === 'number') return Number.isFinite(d) && d >= 0 ? null : 'must be a non-negative number';
   if (!d || typeof d !== 'object' || Array.isArray(d)) return 'must be a number or a distribution object';
   const keys = Object.keys(d);

@@ -2,7 +2,7 @@ import { type Obb, box, newObb, obbOf, obbOverlap } from './collide/shapes.js';
 import type { Load, FlowNode, LoadSize } from './load.js';
 import { type Pose, pose } from './math.js';
 import type { Path } from './path.js';
-import { assertOneOf } from './equipment/check.js';
+import { assertOneOf, warnUnknownKeys } from './equipment/check.js';
 import type { Simulation } from './simulation.js';
 
 /**
@@ -93,6 +93,7 @@ export class Track implements FlowNode {
     assertOneOf(opts.id, 'style', opts.style, ['roller', 'belt'] as const);
     assertOneOf(opts.id, 'supports', opts.supports, ['legs', 'hangers', 'none'] as const);
     if (opts.router !== undefined && typeof opts.router !== 'function') throw new TypeError(`Track "${opts.id}": router must be a function`);
+    warnUnknownKeys((m) => sim.warn(m), `Track "${opts.id}"`, opts, ['id', 'path', 'speed', 'spacing', 'policy', 'width', 'router', 'style', 'supports']);
     this.id = opts.id;
     this.path = opts.path;
     this.speed = opts.speed ?? 0.8;
@@ -238,25 +239,31 @@ export class Track implements FlowNode {
 
   /**
    * Where, along this track, a load of this size starts to cross the path of
-   * another track leading into `exit` (a merge whose approaches overlap).
-   * Infinity when the approaches never meet before the junction.
+   * another track leading into `exit` (a merge whose approaches overlap),
+   * assuming the loads on the other approaches are `other`-sized (default:
+   * the same size as `load`). Infinity when the approaches never meet before
+   * the junction.
    */
-  mergeEntry(exit: Track, load: LoadSize): number {
+  mergeEntry(exit: Track, load: LoadSize, other: LoadSize = load): number {
     const L = load.length;
     const W = (load as Partial<Load>).width ?? L;
     const H = (load as Partial<Load>).height ?? 0.3;
-    const key = `${exit.id}|${L}|${W}|${H}`;
+    const oL = other.length;
+    const oW = (other as Partial<Load>).width ?? oL;
+    const oH = (other as Partial<Load>).height ?? 0.3;
+    const key = `${exit.id}|${L}|${W}|${H}|${oL}|${oW}|${oH}`;
     const hit = this.entryCache.get(key);
     if (hit !== undefined) return hit;
     const probe = { length: L, width: W, height: H } as Load;
+    const oProbe = { length: oL, width: oW, height: oH } as Load;
     const refs: Obb[] = [];
     const p = pose();
     for (const g of exit.feeders) {
       if (g === this) continue;
-      for (let u = 0; u <= Math.min(g.length, 3); u += 0.1) refs.push(loadBox(probe, g.path.pointAt(g.length - u, p), newObb()));
+      for (let u = 0; u <= Math.min(g.length, 3); u += 0.1) refs.push(loadBox(oProbe, g.path.pointAt(g.length - u, p), newObb()));
     }
     // Where a load from another approach lands, turned along the exit.
-    if (refs.length) for (let u = 0; u <= Math.min(exit.length, L / 2 + 0.1); u += 0.1) refs.push(loadBox(probe, exit.path.pointAt(u, p), newObb()));
+    if (refs.length) for (let u = 0; u <= Math.min(exit.length, oL / 2 + 0.1); u += 0.1) refs.push(loadBox(oProbe, exit.path.pointAt(u, p), newObb()));
     let entry = Infinity;
     if (refs.length) {
       const mine = newObb();
@@ -271,21 +278,54 @@ export class Track implements FlowNode {
     return entry;
   }
 
-  /** True while a load on this track is past its merge entry for `exit` (it holds the merge). */
-  holdsMerge(exit: Track): boolean {
-    for (const o of this.loads) if (o.s > this.mergeEntry(exit, o)) return true;
+  /**
+   * True while a load on this track is past its merge entry for `exit` (it
+   * holds the merge). With `against`, entries are worked out for meeting a
+   * load of that size, so a big load on one approach and a small one on the
+   * other keep clear of each other.
+   */
+  holdsMerge(exit: Track, against?: LoadSize): boolean {
+    for (const o of this.loads) if (o.s > this.mergeEntry(exit, o, against ?? o)) return true;
     return false;
   }
 
-  /** May `load` move from s to `target`? Not into a merge zone another approach holds. */
+  /**
+   * May `load` move from s to `target`? Not into a merge zone another
+   * approach holds. Entries are worked out per pair of load sizes, so a
+   * small load keeps clear of a big one on the other approach (and the
+   * other way round).
+   */
   private mayEnter(load: Load, target: number): boolean {
     for (const e of this.exits) {
       if (!(e instanceof Track) || e.feeders.length < 2) continue;
-      const entry = this.mergeEntry(e, load);
-      if (load.s > entry || target <= entry) continue;
-      for (const g of e.feeders) if (g !== this && g.holdsMerge(e)) return false;
+      for (const g of e.feeders) {
+        if (g === this) continue;
+        for (const o of g.loads) {
+          if (!(o.s > g.mergeEntry(e, o, load))) continue;
+          const entry = this.mergeEntry(e, load, o);
+          if (load.s <= entry && target > entry) return false;
+        }
+      }
     }
     return true;
+  }
+
+  /**
+   * May the load behind the front one move to `target`? Not into where the
+   * front load will stand once it has turned onto its exit: a load wider
+   * than it is long, or turned at an angle, sticks out further back then.
+   */
+  private clearOfTurn(front: Load, load: Load, target: number): boolean {
+    const next = this.nextFor(front);
+    if (!(next instanceof Track)) return true;
+    const end = this.path.pointAt(this.path.length, _at);
+    const land = next.path.pointAt(0, _from);
+    // Same heading at the junction: the front load lands where it stands, ahead of this one.
+    if (Math.abs(angleDiff(end.yaw, land.yaw)) < 1e-6 && Math.abs(end.pitch - land.pitch) < 1e-6) return true;
+    loadBox(front, land, _other);
+    if (!obbOverlap(loadBox(load, this.path.pointAt(target, _at), _mine), _other)) return true;
+    // Already overlapping where it is (a very short track): it may move as long as it was in the way anyway.
+    return obbOverlap(loadBox(load, this.path.pointAt(load.s, _at), _was), _other);
   }
 
   /** The exit `load` will take, worked out without side effects; null if a custom router decides. */
@@ -317,10 +357,12 @@ export class Track implements FlowNode {
 
   /**
    * Put a load on the track at distance `s` (its centre, metres from the start),
-   * for example to start a run from observed positions. Throws if it would
-   * overlap a load already there.
+   * for example to start a run from observed positions; a distance outside
+   * the track is clamped to it. Throws if it would overlap a load already
+   * there, or if `s` is not a finite number.
    */
   place(load: Load, s: number): void {
+    if (!(typeof s === 'number' && Number.isFinite(s))) throw new RangeError(`${this.id}: place needs a finite distance along the track in metres, got ${s}`);
     const len = this.path.length;
     const at = Math.min(Math.max(s, 0), len);
     for (const other of this.loads)
@@ -378,7 +420,12 @@ export class Track implements FlowNode {
         // Within 3 m of the end: into a merge zone only when no other approach holds it, and
         // only where the load is clear in 3D of the loads at the start of the exits.
         const near = target + load.length / 2 > len - 3 && this.exits.length > 0;
-        if (!near || (this.mayEnter(load, target) && this.clearAt(load, this.path.pointAt(target, _at), this.path.pointAt(load.s, _from)))) load.s = target;
+        if (!near) {
+          load.s = target;
+          continue;
+        }
+        if (i === 1 && !this.clearOfTurn(loads[0] as Load, load, target)) continue;
+        if (this.mayEnter(load, target) && this.clearAt(load, this.path.pointAt(target, _at), this.path.pointAt(load.s, _from))) load.s = target;
       }
     }
     this.blocked = false;
@@ -410,6 +457,11 @@ function loadBox(load: Load, at: Pose, out: Obb): Obb {
   _box.width = Math.max(0.001, load.width - 0.01);
   _box.height = Math.max(0.001, load.height - 0.01);
   return obbOf(_box, { x: at.x, y: at.y + 0.005, z: at.z, yaw: at.yaw, pitch: at.pitch }, out);
+}
+
+function angleDiff(a: number, b: number): number {
+  const d = (a - b) % (2 * Math.PI);
+  return d > Math.PI ? d - 2 * Math.PI : d < -Math.PI ? d + 2 * Math.PI : d;
 }
 
 function hits(other: Load, on: Track, mine: Obb): boolean {

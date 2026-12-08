@@ -24,11 +24,12 @@ They check the rest of their options the same way:
 - **Counts are whole numbers.** Capacities, carriers, ports, crew sizes, cases per layer, `limit` and the like throw on 2.5 rather than rounding it.
 - **Choices are spelt right.** `policy`, `style`, `kind`, `traffic`, `operator`, `route` and `mode` throw on a value they don't know (`"x": policy must be one of "wait", "recirculate" (got "recirc")`).
 - **Required parts are there.** A station's `position` and `processTime`, a source's and a buffer's `output`, a drop-off's `output`, a chute's `node`, a lift's `levels` and a crew's `home` throw when left out, at build time rather than at the first load.
-- **Distributions are valid.** A dock's `interval` and an order stream's `lines` go through `checkDist`; `sample()` itself throws on an invalid distribution (`{ exp: -1 }`, `{ lognormal: [0, 1] }`) instead of returning a negative number or NaN.
+- **Distributions are valid.** A dock's `interval`, an order stream's `lines`, random failures' `mtbf` and `mttr`, and every distribution in a scenario go through `checkDist(d, { nonNegative: true })`: they are times or counts, so a distribution that can draw below 0 (`{ uniform: [-10, -5] }`, a `triangular` or `choice` below 0) throws too. `sample()` itself throws on an invalid distribution (`{ exp: -1 }`, `{ lognormal: [0, 1] }`) instead of returning NaN; for general use it lets `uniform`, `triangular` and `choice` describe negative quantities, while a plain number, `const` and `exp` are never negative. `rng.chance(NaN)` throws.
 - **Your functions' answers are checked.** A `processTime`, `pickTime`, crew `work` or source `interval` function that returns NaN or a negative number throws, naming the equipment and the load.
 - **Ids are unique.** Every node, source and piece of equipment in one simulation needs its own id; a second one throws `Duplicate node id`.
+- **Option names are spelt right.** `Simulation`, `Timeline` (and its `checkpoints`), `Track`, `Monitor`, `ShiftingBottleneck`, `OrderStream` and `PickRelease` raise a warning for an option key they don't know, with the likely one (`Timeline: unknown option "sed" is ignored (did you mean "seed"?)`). A warning, not an error, so options from a newer version still build.
 
-Things that are probably mistakes but needn't stop a run raise a **warning** instead: `sim.warn(message)` keeps each distinct message once in `sim.warnings` and announces it to `sim.on('warning', ...)` listeners (or `console.warn` when there are none). Warnings so far: a load whose `dest` names no node, an inbound dock with no output, a failure scheduled in the past, a storage `fill` asking for more than fits, and a fleet that locked up.
+Things that are probably mistakes but needn't stop a run raise a **warning** instead: `sim.warn(message)` keeps each distinct message once in `sim.warnings` and announces it to `sim.on('warning', ...)` listeners (or `console.warn` when there are none). Warnings so far: a load whose `dest` names no node; a load whose `dest` is a node no exit of its track leads to, or whose every way there is down (it takes the first exit that is up, once per track and destination); an inbound dock with no output; a failure scheduled in the past; a storage `fill` asking for more than fits; a fleet that locked up; a misspelt option key; and a `KpiRecorder` KPI that returned NaN. A listener that throws doesn't stop the run or the other listeners: its first error goes to `console.error`. `sim.on` throws for an event name it doesn't know (`"warnings"`) or a listener that isn't a function.
 
 Some equipment exposes **sub-nodes** that conveyors lead into:
 - sorter inducts;
@@ -47,7 +48,7 @@ Give their ids wherever a node id is expected.
 
 - `style`: `roller` (the default) or `belt`.
 - `supports`: `legs` (the default), `hangers` (up to the view's `ceiling`, 6 m by default) or `none`. Legs that would hit a lower belt, a table, an operator or a vehicle lane are moved along the belt, or left out.
-- **Junctions:** a track takes a load only when the whole load fits, plus what it needs to clear a divert or merge at its start. Loads near a junction move only where they are clear in 3D, and approaches to a merge take turns through the crossing.
+- **Junctions:** a track takes a load only when the whole load fits, plus what it needs to clear a divert or merge at its start. Loads near a junction move only where they are clear in 3D, and approaches to a merge take turns through the crossing. The crossing is worked out for each pair of load sizes, so a small load waits clear of a big one on the other approach; and the load behind one that turns onto its exit keeps clear of where that load will stand once turned (a load wider than it is long sticks out further back after a right-angle turn). This holds for approaches at up to 90° to the exit; a feeder that comes in from ahead (more than 90°, its end leaning over the exit) can still touch a load leaving along the exit.
 - An `arc` takes an optional third number, a rise: a spiral is one arc of several turns.
 - `climb` makes inclines and declines.
 
@@ -103,6 +104,7 @@ Utilisation is the share of carriers that are loaded.
 - `operator: "none"` is a machine, drawn closed with no person. `operatorAt: [x, z]` places the operator in the station's frame. Workstations take `operatorAt` too.
 - **Utilisation** is the share of time at least one load is at the station and not yet processed. Without a crew that is processing time. **With a `crew`** it also includes the time each load waits for a person to be free and to walk there; that part is in the stat `<id>.operatorWait` (per load). The people's own busy time is `crew.utilisation()` (or `<crew>/person/<i>`).
 - With a `crewSkill`, the crew must have someone with that skill, or the station throws when it is built.
+- **Routing through stations:** a station's `output` counts as its exit for routing by destination, so a load for a node beyond two parallel stations goes to one that is up, and a failed station is routed around. A way through a station counts 1000 extra hops, so a load is sent through one only when no way around leads to its destination. `new Simulation({ routeThroughStations: false })` routes as 1.0-rc.5 and earlier did: routing stops at a station.
 
 ## Fleet (AMRs, AGVs, forklifts)
 
@@ -220,7 +222,7 @@ h.stop();                              // no more random failures (a repair unde
 
 - **Random failures:** the target runs for a draw of `mtbf`, is down for a draw of `mttr`, and so on. Each draw counts as **at least 1 s**, so a distribution with much of its weight under 1 s fails a little less often than its mean says. Over a long run, availability approaches `mean(mtbf) / (mean(mtbf) + mean(mttr))`. `startAfter` delays the first failure.
 - **Validation:** `mtbf` and `mttr` must be valid distributions (`checkDist`), and a scheduled `duration` a finite number ≥ 0; anything else throws, naming the target.
-- **Overlapping windows:** scheduled windows on one target add up: it comes back only when the last one ends.
+- **Several causes:** a target is down while any cause is: a failure by hand (`set(id, true)`, or `schedule` without a duration), an open scheduled window, or a random failure under way. Overlapping scheduled windows add up, and it comes back only when the last cause ends: a random repair inside a scheduled window, or of a target failed by hand, leaves it down. A repair by hand (`set(id, false)`) ends every cause at once; random failures then carry on with their next draw.
 - **Random numbers:** random failures draw from `sim.rng`. With `new Simulation({ streams: 'separate' })` they draw from the stream `failures:<target>`, and sources and order streams from `demand:<id>`, so adding a failure doesn't change arrivals (common random numbers across variants).
 - **Reacting:** `sim.on('availability', ({ target, down }) => ...)`. `f.downtime(target)` and `f.log` record what happened.
 
@@ -258,7 +260,7 @@ feed.connect(lift.inlet(0));
 
 ## Rates
 
-Throughput counters are recorded with timestamps, so `sim.metrics.ratePerHour(name, now, window)` works on them (events after `now` don't count; `metrics.inc` and `mark` throw on a count that isn't a finite number):
+Throughput counters are recorded with timestamps, so `sim.metrics.ratePerHour(name, now, window)` works on them (events after `now` don't count; times marked out of order are counted where they belong; `metrics.inc` and `mark` throw on a count that isn't a finite number). `toCSV` writes numbers to 15 significant digits, so 1e303 and 1e-7 come out as they are. A `KpiRecorder` whose `every` is under the step size records one row per step and warns. These counters are:
 - the sorter's `sorted`, `rejected`, `recirculated` and `inducted`;
 - the dock's `arrivals`, `loads` and `trucks`;
 - the palletizer's `cases` and `pallets`;

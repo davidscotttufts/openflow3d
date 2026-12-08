@@ -24,6 +24,7 @@
     "BusyTracker": "class",
     "capacitySweep": "function",
     "checkDist": "function",
+    "CheckDistOptions": "interface",
     "checkMlp": "function",
     "CheckpointOptions": "interface",
     "CHOICE_FEATURES": "const",

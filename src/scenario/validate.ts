@@ -93,7 +93,7 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
   const L = SCENARIO_LIMITS;
   const cap = { int: true, min: 1, max: L.maxCapacity };
   const dist = (v: unknown, path: string) => {
-    const m = checkDist(v);
+    const m = checkDist(v, { nonNegative: true });
     if (m) err(path, m);
   };
   const rate = (v: unknown, path: string) => {

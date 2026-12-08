@@ -1,6 +1,7 @@
 import { Station } from './equipment/station.js';
 import { StorageAisle } from './equipment/storage.js';
 import type { Simulation } from './simulation.js';
+import { warnUnknownKeys } from './equipment/check.js';
 
 /** Cumulative busy seconds of every busy-reporting part, keyed like failure targets ("pick1", "aisle/lift/0", "amr/vehicle/2"). */
 export function busyTotals(sim: Simulation): Map<string, number> {
@@ -102,6 +103,7 @@ export class ShiftingBottleneck {
     readonly sim: Simulation,
     opts: ShiftingOptions = {},
   ) {
+    warnUnknownKeys((m) => sim.warn(m), 'ShiftingBottleneck', opts, ['interval', 'active', 'include']);
     this.interval = opts.interval ?? 60;
     if (!(Number.isFinite(this.interval) && this.interval > 0)) throw new RangeError(`ShiftingBottleneck: interval must be a positive number of seconds, got ${opts.interval}`);
     this.activeAt = opts.active ?? 0.98;
@@ -132,7 +134,8 @@ export class ShiftingBottleneck {
   step(): void {
     const now = this.sim.time;
     if (now + 1e-9 < this.next) return;
-    this.next += this.interval;
+    // With an interval under the step size, sample once per step without falling behind.
+    while (this.next <= now + 1e-9) this.next += this.interval;
     const totals = busyTotals(this.sim);
     if (!this.last) {
       this.last = totals;

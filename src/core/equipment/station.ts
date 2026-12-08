@@ -73,8 +73,20 @@ export class Station implements FlowNode {
     this.downFlag = v;
     this.sim.invalidateRoutes();
   }
-  /** Where finished loads go (can be set after construction). Without one, they are removed. */
-  output: FlowNode | undefined;
+  private outputNode: FlowNode | undefined;
+  /**
+   * Where finished loads go (can be set after construction; routes are then
+   * re-planned). Without one, they are removed.
+   */
+  get output(): FlowNode | undefined {
+    return this.outputNode;
+  }
+  set output(n: FlowNode | undefined) {
+    if (n === this.outputNode) return;
+    assertNode(this.id, 'output', n, false);
+    this.outputNode = n;
+    this.sim.invalidateRoutes();
+  }
   /** Spacing between load positions, in metres. */
   readonly slotPitch: number;
   /** Load positions across the station (local x). */
@@ -107,7 +119,7 @@ export class Station implements FlowNode {
     if (opts.crew && opts.crewSkill !== undefined && !opts.crew.hasSkill(opts.crewSkill)) throw new Error(`"${opts.id}": crewSkill "${opts.crewSkill}" is a skill nobody in crew "${opts.crew.id}" has`);
     this.frame = { origin: { ...opts.position }, yaw: opts.yaw ?? 0 };
     this.capacity = opts.capacity ?? 1;
-    this.output = opts.output;
+    this.outputNode = opts.output;
     this.slotPitch = opts.slotPitch ?? 0.7;
     this.columns = Math.max(1, Math.min(this.capacity, Math.floor(opts.columns ?? 1)));
     this.rows = Math.ceil(this.capacity / this.columns);
@@ -121,6 +133,18 @@ export class Station implements FlowNode {
   /** Loads currently at the station (processing or waiting to leave). */
   get occupancy(): number {
     return this.processing.length + this.finished.length;
+  }
+
+  /** Extra hops a route through a station counts: one is taken only when no other way leads to the destination. */
+  readonly routeCost: number = 1000;
+
+  /**
+   * Where loads go next, for routing by destination: its output, when the
+   * simulation routes through stations (`SimulationOptions.routeThroughStations`);
+   * otherwise none, and routing stops here.
+   */
+  outlets(): readonly FlowNode[] {
+    return this.outputNode && this.sim.routeThroughStations ? [this.outputNode] : [];
   }
 
   canAccept(_load: LoadSize): boolean {

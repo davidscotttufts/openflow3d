@@ -16,7 +16,7 @@ export interface LoadInit {
   length?: number;
   width?: number;
   height?: number;
-  /** Destination node id, used for routing. */
+  /** Destination node id, used for routing: a non-empty string or null (anything else throws). */
   dest?: string | null;
   /** Optional display colour (0xRRGGBB). */
   color?: number;
@@ -53,6 +53,12 @@ export interface FlowNode {
    * drop-offs) lists them here.
    */
   outlets?(): readonly FlowNode[];
+  /**
+   * Extra hops a route through this node counts, on top of 1 (default 0).
+   * A station counts 1000, so with `routeThroughStations` a load is sent
+   * through one only when no way around it leads to its destination.
+   */
+  readonly routeCost?: number;
 }
 
 /** Something with busy time to report per part (for utilisation heat and KPIs). */
@@ -112,6 +118,8 @@ export class Load {
       const v = this[k];
       if (!(Number.isFinite(v) && v > 0)) throw new Error(`Load ${id}: ${k} must be a positive finite number, got ${v}`);
     }
+    if (init.dest !== undefined && init.dest !== null && !(typeof init.dest === 'string' && init.dest)) throw new TypeError(`Load ${id}: dest must be a node id (a non-empty string) or null, got ${JSON.stringify(init.dest)}`);
+    if (init.kind !== undefined && typeof init.kind !== 'string') throw new TypeError(`Load ${id}: kind must be a string, got ${JSON.stringify(init.kind)}`);
     this.dest = init.dest ?? null;
     this.color = init.color;
     this.data = init.data ?? {};

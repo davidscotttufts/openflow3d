@@ -122,7 +122,11 @@ export class Metrics {
     return this.counters.get(name) ?? 0;
   }
 
-  /** Record that an event in series `name` happened at `t` (and bump its counter). */
+  /**
+   * Record that an event in series `name` happened at `t` (and bump its
+   * counter). Times may come out of order (a back-filled event): the series
+   * is kept sorted, so `ratePerHour` counts them where they belong.
+   */
   mark(name: string, t: number, n = 1): void {
     if (!(typeof n === 'number' && Number.isFinite(n) && n >= 0)) throw new RangeError(`metrics.mark("${name}"): n must be a finite number, 0 or more, got ${n}`);
     if (!Number.isFinite(t)) throw new RangeError(`metrics.mark("${name}"): time must be a finite number, got ${t}`);
@@ -132,10 +136,22 @@ export class Metrics {
       s = [];
       this.series.set(name, s);
     }
-    for (let i = 0; i < n; i++) s.push(t);
-    // Prune occasionally; timestamps are pushed in time order.
-    if (s.length > 4096 && (s[0] as number) < t - this.maxWindow) {
-      const cut = t - this.maxWindow;
+    if (!s.length || (s[s.length - 1] as number) <= t) for (let i = 0; i < n; i++) s.push(t);
+    else {
+      // Marked out of time order (a back-filled event): insert in place, so rates and pruning stay right.
+      let lo = 0;
+      let hi = s.length;
+      while (lo < hi) {
+        const mid = (lo + hi) >> 1;
+        if ((s[mid] as number) <= t) lo = mid + 1;
+        else hi = mid;
+      }
+      s.splice(lo, 0, ...new Array<number>(Math.ceil(n)).fill(t));
+    }
+    // Prune occasionally; the series is kept in time order.
+    const last = s[s.length - 1] as number;
+    if (s.length > 4096 && (s[0] as number) < last - this.maxWindow) {
+      const cut = last - this.maxWindow;
       let i = 0;
       while (i < s.length && (s[i] as number) < cut) i++;
       s.splice(0, i);
