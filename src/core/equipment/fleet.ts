@@ -147,6 +147,8 @@ interface VehicleInternal extends Vehicle {
   busy: BusyTracker;
   /** Waypoint of the refuge this vehicle is using to let another pass, or −1. */
   yieldAt: number;
+  /** Metres into its segment at which a forklift backing out turns to face its way; 0 when not backing out. */
+  backOut: number;
   /** Index of the vehicle it is letting pass, or null. */
   yieldTo: number | null;
 }
@@ -255,6 +257,7 @@ export class Fleet implements FlowNode, BusySource, FailableParts {
         busy: new BusyTracker(sim.time),
         yieldAt: -1,
         yieldTo: null,
+        backOut: 0,
       });
     }
     sim.add(this);
@@ -666,6 +669,10 @@ export class Fleet implements FlowNode, BusySource, FailableParts {
           if (hold && v.route.length) continue;
         } else {
           const f = v.segS / v.segLen;
+          if (v.backOut > 0 && v.segS >= v.backOut) {
+            v.backOut = 0;
+            v.yaw = Math.atan2(to.z - v.from.z, to.x - v.from.x);
+          }
           v.pos.x = v.from.x + (to.x - v.from.x) * f;
           v.pos.y = v.from.y + (to.y - v.from.y) * f;
           v.pos.z = v.from.z + (to.z - v.from.z) * f;
@@ -696,7 +703,12 @@ export class Fleet implements FlowNode, BusySource, FailableParts {
           v.segTo = next;
           v.segS = 0;
           v.segLen = Math.max(1e-6, Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z));
-          v.yaw = Math.atan2(b.z - a.z, b.x - a.x);
+          // A forklift that has just set a load down and leaves the way it came backs out, still
+          // facing the load, and turns once clear (2 m, or half the way), rather than swinging its
+          // counterweight through the load.
+          const back = this.kind === 'forklift' && !v.load && this.service.has(v.node) && Math.cos(Math.atan2(b.z - a.z, b.x - a.x) - v.yaw) < -0.5;
+          v.yaw = back ? Math.atan2(a.z - b.z, a.x - b.x) : Math.atan2(b.z - a.z, b.x - a.x);
+          v.backOut = back ? Math.min(2, v.segLen / 2) : 0;
           v.moving = true;
           v.waitingSince = null;
           sim.metrics.inc(`${this.id}.moves`);

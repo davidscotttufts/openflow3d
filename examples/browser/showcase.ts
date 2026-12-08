@@ -14,7 +14,7 @@ import { makeBuilding } from './building.js';
 import { makeSkuLabels } from './labels.js';
 import { type PalletLayer, makePalletLayer } from './pallets.js';
 import { peopleSlot } from './people.js';
-import { type Props, makeProps, robotPalletizer } from './props.js';
+import { type Props, makeProps, placing, robotPalletizer } from './props.js';
 
 const q = new URLSearchParams(location.search);
 const STATION_COLORS = [0x2f6fd6, 0x0f9d8a, 0x8a4fd1, 0xd1662f, 0xc23b6c, 0x3b8f3b, 0xb8860b, 0x1f8fb8, 0x8f3b3b, 0x5a5fd1];
@@ -189,10 +189,9 @@ function makeView(startAt: number, cam?: number[]) {
   view.scene.add(building.group);
   if (props) view.scene.add(props.group);
   view.scene.add(skuLabels.object);
-  if (pallets) {
-    view.scene.add(pallets.object);
-    view.loads.skip = pallets.skip;
-  }
+  if (pallets) view.scene.add(pallets.object);
+  // Pallets are drawn by the pallet layer, and cases in a robot's gripper by the robot.
+  view.loads.skip = (load) => (pallets?.skip(load) ?? false) || placing(load);
   view.setCamera({ x: camPos[0]!, y: camPos[1]!, z: camPos[2]! }, { x: camPos[3]!, y: camPos[4]!, z: camPos[5]! });
   setNav(pan);
   applyRes();

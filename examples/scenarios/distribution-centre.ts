@@ -97,7 +97,9 @@ export function distributionCentreSpec(opts: DistributionCentreOptions = {}): Sc
     waypoints,
     lanes: fleetLanes,
     homes: ['a0', 'b0'],
-    pickups: Array.from({ length: lanes }, (_, i) => ({ id: `pick-${i + 1}`, at: `a${col(i)}`, capacity: 2 })),
+    // Finished pallets wait between the cell and the aisle, a fork's reach south of the stop,
+    // so the forklift stops short and forks them; a second one waits beside the first.
+    pickups: Array.from({ length: lanes }, (_, i) => ({ id: `pick-${i + 1}`, at: `a${col(i)}`, capacity: 2, place: [0, -1.1] as [number, number] })),
     dropoffs: Array.from({ length: lanes }, (_, i) => ({ id: `drop-${i + 1}`, at: `b${col(i)}`, output: `out-${i + 1}` })),
   });
 

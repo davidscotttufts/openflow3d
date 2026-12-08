@@ -417,17 +417,29 @@
         {
           "id": "pick-1",
           "at": "a3",
-          "capacity": 2
+          "capacity": 2,
+          "place": [
+            0,
+            -1.1
+          ]
         },
         {
           "id": "pick-2",
           "at": "a2",
-          "capacity": 2
+          "capacity": 2,
+          "place": [
+            0,
+            -1.1
+          ]
         },
         {
           "id": "pick-3",
           "at": "a1",
-          "capacity": 2
+          "capacity": 2,
+          "place": [
+            0,
+            -1.1
+          ]
         }
       ],
       "dropoffs": [

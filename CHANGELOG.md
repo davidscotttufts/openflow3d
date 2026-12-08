@@ -4,6 +4,10 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
 
 ## Unreleased
 
+- **Vehicle clearance:** `vehicleClashes(sim)` checks each vehicle's body (forks and carried load not counted; `FORKLIFT_BODY`, `AMR_BODY`) against loads, fixed equipment and other vehicles at an instant; `layoutProblems(sim)` names layout mistakes that make clashes certain (a forklift pickup whose pallets wait under the forklift, a lane through equipment). A test drives the distribution centre for an hour with no clash.
+- **Forklifts back out:** a forklift that has just set a load down and leaves the way it came reverses out facing the load and turns once clear (2 m), instead of swinging its counterweight through the load. Positions and timing are unchanged.
+- **Distribution centre:** finished pallets wait a fork's reach in front of the forklift stop (`place: [0, -1.1]`), not under it.
+- **Palletizer placement:** `Palletizer.placement` is the case being placed now: since when, for how long and where it was picked. The showcase's robot arm uses it with inverse kinematics: it takes that case from the infeed, lifts it clear of the stack as it is, and sets it down in its own slot, turned as the pattern lays it.
 - **Varied people:** a model slot can list `variants` (other builds with the same rig and clip names), with `variant(key)` choosing one and `vary(copy, key)` dressing each copy; `PreparedModel.copyFor(key)` places one. Stations and workstations key by their id, crew members by crew and index, so the same layout always shows the same people. `animation.states` picks a clip by what a person is doing (walking, working, idle), and crews now animate.
 - **Showcase people:** one MakeHuman figure (CC0) with "DNA": two builds, four skins, three heights, hair and clothes shades, spread by a stable key; Idle, Walk and Work clips. They replace the low-poly worker.
 - **Bundle budget:** the standalone `openflow3d.js` budget is now 295 KiB gzipped (was 285), for the traffic planner, truck wells and pallet stacks, with room for collision and height checks.

@@ -20,3 +20,4 @@ export {
 } from './shapes.js';
 export { CollisionWorld, type CollisionWorldOptions } from './world.js';
 export { simulationWorld, loadOverlaps, type SimulationWorldOptions } from './sim.js';
+export { vehicleClashes, layoutProblems, clearanceWorld, FORKLIFT_BODY, AMR_BODY, type VehicleBody, type Clash, type ClearanceOptions } from './clearance.js';

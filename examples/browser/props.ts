@@ -6,7 +6,7 @@
 // Models (examples/assets, credited in NOTICE): pallet racking, pallet jack, packing station
 // and the pallet under each load by Open Robotics (CC BY 4.0); the packers are MakeHuman figures (CC0, see people.ts).
 // Everything else here is drawn in code.
-import { type FlowNode, Palletizer, type Simulation } from '../../src/core/index.js';
+import { type FlowNode, type Load, Palletizer, type Simulation, pose } from '../../src/core/index.js';
 import type { EquipmentRenderer } from '../../src/three/index.js';
 import {
   type AnimationClip,
@@ -243,9 +243,13 @@ function robotArm() {
 }
 
 /**
- * Palletizers as a robot cell: the pallet station, an arm beside it and a low guard. The arm
- * picks each case from the end of the infeed (−z, local) and places it on the pallet, one
- * cycle per case, driven by simulation time, so seeking shows the same pose every time.
+ * Palletizers as a robot cell: the pallet station, an arm beside it and a guard. The arm takes
+ * the case the palletizer is placing (`placement`) from where it stood at the end of the
+ * infeed, lifts it clear of the stack as it is now, carries it over and sets it down in its
+ * own place on the pallet (`poseOf`), turned the way the pattern lays it. The joints come
+ * from the gripper's position (two-link inverse kinematics), every frame, from simulation
+ * time, so seeking shows the same pose every time. Hide the case being placed from the load
+ * layer (`placing`): the arm draws it.
  */
 export const robotPalletizer: EquipmentRenderer = (node) => {
   if (!(node instanceof Palletizer)) return null;
@@ -254,41 +258,96 @@ export const robotPalletizer: EquipmentRenderer = (node) => {
   g.position.set(node.frame.origin.x, node.frame.origin.y, node.frame.origin.z);
   g.rotation.y = -node.frame.yaw;
   g.add(new Mesh(box(1.5, 0.12, 1.1), grey), new Mesh(box(1.2, 0.03, 0.8), wood).translateY(0.12));
-  // Guard posts on the far side, so the forklift side stays open.
+  // Guard on the far side from the arm; the side towards the forklift aisle (+z) stays open.
   for (const z of [-1.0, 0, 1.0]) g.add(new Mesh(box(0.08, 1.4, 0.08), yellow).translateX(-1.15).translateZ(z));
   g.add(new Mesh(new BoxGeometry(0.02, 1.0, 2.0), mesh).translateX(-1.15).translateY(0.85));
   const arm = robotArm();
   arm.root.position.set(1.25, 0, -0.55);
   g.add(arm.root);
-  const cycle = 4;
-  // Joint angles for "over the infeed" and "over the pallet", eased between.
-  // The turret's forward is local +x; turning by θ points it at (cos θ, −sin θ) in (x, z).
-  const aim = (x: number, z: number) => Math.atan2(-(z - arm.root.position.z), x - arm.root.position.x);
-  const pickYaw = aim(0, -1.05); // the end of the infeed
-  const placeYaw = aim(0, 0); // the pallet
-  const ease = (t: number) => t * t * (3 - 2 * t);
-  const pose = (yaw: number, reach: number, lift: number) => {
-    arm.turret.rotation.y = yaw;
-    // Shoulder leans forward with reach; elbow drops the forearm as the arm reaches down.
-    arm.shoulder.rotation.z = -0.35 - reach * 0.35;
-    arm.elbow.rotation.z = -0.55 + reach * 0.2 - lift * 0.35;
-    // Keep the head level.
+
+  // The arm's geometry (see robotArm): shoulder pivot 0.85 m up and 0.1 m out from the
+  // base's axis; upper arm 1.1 m, forearm 1.0 m; the gripper face 0.31 m under the wrist.
+  const L1 = 1.1;
+  const L2 = 1.0;
+  const PIVOT = 0.85;
+  const OUT = 0.1;
+  const FACE = 0.31;
+  const local = new Vector3();
+  /** Point the arm so the wrist is at (x, y, z) in the cell's frame. */
+  const reach = (x: number, y: number, z: number) => {
+    const dx = x - arm.root.position.x;
+    const dz = z - arm.root.position.z;
+    arm.turret.rotation.y = Math.atan2(-dz, dx);
+    const r = Math.hypot(dx, dz) - OUT;
+    const h = y - PIVOT;
+    const d = Math.min(L1 + L2 - 1e-3, Math.max(Math.abs(L1 - L2) + 1e-3, Math.hypot(r, h)));
+    // Elbow up: the forearm turns down from the upper arm by γ.
+    const gamma = -Math.acos((d * d - L1 * L1 - L2 * L2) / (2 * L1 * L2));
+    const up = Math.atan2(h, r) - Math.atan2(L2 * Math.sin(gamma), L1 + L2 * Math.cos(gamma));
+    arm.shoulder.rotation.z = up - Math.PI / 2;
+    arm.elbow.rotation.z = Math.PI / 2 + gamma;
+    // Keep the gripper level.
     arm.wrist.rotation.z = -(arm.shoulder.rotation.z + arm.elbow.rotation.z);
   };
+  const toLocal = (p: { x: number; y: number; z: number }) => {
+    g.updateMatrixWorld();
+    return g.worldToLocal(local.set(p.x, p.y, p.z)).clone();
+  };
+  const ease = (t: number) => {
+    const u = Math.min(1, Math.max(0, t));
+    return u * u * (3 - 2 * u);
+  };
+  const lerp = (a: Vector3, b: Vector3, t: number) => a.clone().lerp(b, ease(t));
+  const slot = pose();
+  const rest = new Vector3(0.2, 1.6, -0.3);
+
   const update = (n: FlowNode, sim: Simulation) => {
-    const busy = (n as Palletizer).stack.length > 0;
-    if (!busy) {
-      pose(placeYaw, 0, 0.6);
+    const p = (n as Palletizer).placement;
+    if (!p) {
+      reach(rest.x, rest.y, rest.z);
       arm.carried.visible = false;
       return;
     }
-    const t = (sim.time % cycle) / cycle;
-    // 0–0.4 swing to the pallet carrying a case, 0.4–0.5 place, 0.5–0.9 swing back, 0.9–1 pick.
-    if (t < 0.4) pose(pickYaw + (placeYaw - pickYaw) * ease(t / 0.4), 0.5, 0.6 * Math.sin((t / 0.4) * Math.PI));
-    else if (t < 0.5) pose(placeYaw, 0.5, 0);
-    else if (t < 0.9) pose(placeYaw + (pickYaw - placeYaw) * ease((t - 0.5) / 0.4), 0.5, 0.6 * Math.sin(((t - 0.5) / 0.4) * Math.PI));
-    else pose(pickYaw, 0.55, 0);
-    arm.carried.visible = t < 0.45 || t > 0.95;
+    const c = p.load;
+    const t = (sim.time - p.since) / p.duration;
+    // Where the case starts and ends, by its base, in the cell's frame.
+    const from = toLocal(p.from);
+    (n as Palletizer).poseOf(c, slot);
+    const to = toLocal(slot);
+    // Clear the stack as it is now (the cases already placed) and the infeed, by 0.15 m.
+    let top = 0.15;
+    for (const o of (n as Palletizer).stack) {
+      if (o === c) continue;
+      const q = (n as Palletizer).poseOf(o, pose());
+      top = Math.max(top, toLocal(q).y + o.height);
+    }
+    const clear = Math.max(top, from.y + c.height) + c.height + 0.15;
+    // Wrist targets: the gripper face on the case's top.
+    const lift = c.height + FACE;
+    const pick = from.clone().setY(from.y + lift);
+    const place = to.clone().setY(to.y + lift);
+    const pickHigh = pick.clone().setY(clear + FACE);
+    const placeHigh = place.clone().setY(clear + FACE);
+    // 0–.2 over the case, .2–.3 down and grip, .3–.4 up, .4–.7 across, .7–.82 down, release, .82–1 back up.
+    let w: Vector3;
+    if (t < 0.2) w = lerp(rest, pickHigh, t / 0.2);
+    else if (t < 0.3) w = lerp(pickHigh, pick, (t - 0.2) / 0.1);
+    else if (t < 0.4) w = lerp(pick, pickHigh, (t - 0.3) / 0.1);
+    else if (t < 0.7) w = lerp(pickHigh, placeHigh, (t - 0.4) / 0.3);
+    else if (t < 0.82) w = lerp(placeHigh, place, (t - 0.7) / 0.12);
+    else w = lerp(place, rest, (t - 0.82) / 0.18);
+    reach(w.x, w.y, w.z);
+    // The case: on the infeed until gripped, in the gripper until released, then on the pallet.
+    const held = t >= 0.25 && t < 0.8;
+    arm.carried.visible = held;
+    if (held) {
+      arm.carried.scale.set(c.length / 0.4, c.height / 0.3, c.width / 0.3);
+      arm.carried.position.y = -FACE - c.height;
+      // Turn it from the way it stood to the way it lies on the pallet, in the gripper's frame.
+      const k = ease((t - 0.4) / 0.3);
+      const yaw = (p.from.yaw - node.frame.yaw) * (1 - k) + (slot.yaw - node.frame.yaw) * k;
+      arm.carried.rotation.y = -yaw - arm.turret.rotation.y;
+    }
   };
   g.traverse((o) => {
     o.castShadow = true;
@@ -296,3 +355,17 @@ export const robotPalletizer: EquipmentRenderer = (node) => {
   });
   return { object: g, update };
 };
+
+/**
+ * For the load layer: the cases palletizers are placing right now and have not yet set down
+ * (the arm draws them in its gripper). Before the grip and after the release the layer draws
+ * them where they stand.
+ */
+export function placing(load: Load): boolean {
+  const h = load.holder;
+  if (!(h instanceof Palletizer)) return false;
+  const p = h.placement;
+  if (!p || p.load !== load) return false;
+  const t = (h.sim.time - p.since) / p.duration;
+  return t >= 0.25 && t < 0.8;
+}

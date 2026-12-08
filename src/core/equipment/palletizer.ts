@@ -1,5 +1,5 @@
 import type { BusySource, FlowNode, Load, LoadInit, LoadSize } from '../load.js';
-import { type Frame, type Pose, type Vec3, toWorld } from '../math.js';
+import { type Frame, type Pose, type Vec3, pose, toWorld } from '../math.js';
 import { BusyTracker } from '../metrics.js';
 import type { Simulation } from '../simulation.js';
 
@@ -67,6 +67,12 @@ export class Palletizer implements FlowNode, BusySource {
   readonly stack: Load[] = [];
   private placing = false;
   private finished: Load | null = null;
+  /**
+   * The case being placed: since when, for how long (seconds), and where it was when the
+   * palletizer took it (the end of the infeed). Null between cases. Views use it to move the
+   * case from there to its place on the stack (`poseOf`).
+   */
+  placement: { load: Load; since: number; duration: number; from: Pose } | null = null;
 
   constructor(
     readonly sim: Simulation,
@@ -103,13 +109,17 @@ export class Palletizer implements FlowNode, BusySource {
 
   accept(load: Load): void {
     const sim = this.sim;
+    const from = sim.poseOf(load) ?? toWorld(this.frame, 0, 0, 0, pose());
     load.holder = this;
     load.log(sim.time, this.id, 'enter');
     this.stack.push(load);
     this.placing = true;
     this.busy.set(sim.time, true);
-    sim.schedule(this.opts.cycleTime ?? 6, () => {
+    const duration = this.opts.cycleTime ?? 6;
+    this.placement = { load, since: sim.time, duration, from: { ...from } };
+    sim.schedule(duration, () => {
       this.placing = false;
+      this.placement = null;
       this.busy.set(sim.time, false);
       sim.metrics.mark(`${this.id}.cases`, sim.time);
       if (this.stack.length >= this.size) this.close();
