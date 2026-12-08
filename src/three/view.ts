@@ -740,8 +740,22 @@ export class FlowView {
     }
   }
 
+  /** A replacement for the plain render step, e.g. post-processing; see `renderWith`. */
+  private renderStep: ((renderer: WebGLRenderer, scene: Scene, camera: PerspectiveCamera | OrthographicCamera) => void) | null = null;
+
+  /**
+   * Draw each frame with `fn` instead of `renderer.render(scene, camera)`, for
+   * example through an EffectComposer for ambient occlusion. `fn` is given the
+   * camera in use (it changes between plan and 3D). Pass null to go back.
+   */
+  renderWith(fn: ((renderer: WebGLRenderer, scene: Scene, camera: PerspectiveCamera | OrthographicCamera) => void) | null): void {
+    this.renderStep = fn;
+    if (!this.running) this.render();
+  }
+
   private render(): void {
-    this.renderer.render(this.scene, this.camera);
+    if (this.renderStep) this.renderStep(this.renderer, this.scene, this.camera);
+    else this.renderer.render(this.scene, this.camera);
     this.placeLabel();
   }
 

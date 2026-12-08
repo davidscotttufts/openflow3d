@@ -31,6 +31,7 @@ Geometry fixes, so nothing floats, stands inside equipment or passes through any
   - Drawing: a shutter closes the door when no truck is there; a ramp replaces the leveller plate, which shared its top with the trailer floor and flickered; the door is tall enough for the trailer.
 - **Fleets:** pallets waiting for forklifts stand on the floor rather than at AMR deck height. A vehicle hands its load on before letting go of it, so the next holder can see where it was.
 - **Stations:** a load keeps its position from arrival until it leaves, so loads no longer shuffle along a grid as others leave. A station at floor level (below 0.1 m) is drawn as a marked floor area, such as a pallet buffer, with no table or machine housing, and has no table in the collision world.
+- **FlowView `renderWith(fn)`:** replaces the plain render step, e.g. with an EffectComposer for ambient occlusion; `fn` gets the renderer, scene and the camera in use.
 - **Workstation fix:** a port counts finished loads still waiting for room downstream, so it no longer takes more than its capacity. Those loads stay in their port's slots.
 - **Collision world:** `simulationWorld` includes palletizer and depalletizer frame posts, and its `vehicles` option sizes a fleet's lane strips to its vehicles.
 - **Conveyor supports:**
