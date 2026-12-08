@@ -40,6 +40,7 @@ export interface TrackOptions {
 }
 
 const EPS = 1e-9;
+const DEG_RAD = Math.PI / 180;
 
 /**
  * A conveyor segment. Loads move along its path at the conveyor speed, queue
@@ -122,6 +123,10 @@ export class Track implements FlowNode {
       if (!n || typeof n.canAccept !== 'function' || typeof n.accept !== 'function') throw new TypeError(`Track "${this.id}": connect argument ${i + 1} is not a node (got ${n === undefined ? 'undefined' : String(n)}); was it created yet?`);
     });
     for (const n of nodes) {
+      if (n instanceof Track) {
+        const turn = this.turnInto(n);
+        if (turn > 150 + 1e-6) this.sim.warn(`Track "${this.id}" joins "${n.id}" at a ${Math.round(turn)}° turn: it runs back over its exit, so its loads can hold up other approaches for long or touch loads on "${n.id}" (keep junctions at 150° or less)`);
+      }
       this.exits.push(n);
       if (n instanceof Track && !n.feeders.includes(this)) n.feeders.push(this);
     }
@@ -262,8 +267,9 @@ export class Track implements FlowNode {
       if (g === this) continue;
       for (let u = 0; u <= Math.min(g.length, 3); u += 0.1) refs.push(loadBox(oProbe, g.path.pointAt(g.length - u, p), newObb()));
     }
-    // Where a load from another approach lands, turned along the exit.
-    if (refs.length) for (let u = 0; u <= Math.min(exit.length, oL / 2 + 0.1); u += 0.1) refs.push(loadBox(oProbe, exit.path.pointAt(u, p), newObb()));
+    // Where a load from another approach lands, turned along the exit, and moves on along it (an
+    // approach at more than 90° leans over the exit beyond the landing spot).
+    if (refs.length) for (let u = 0; u <= Math.min(exit.length, 5); u += 0.1) refs.push(loadBox(oProbe, exit.path.pointAt(u, p), newObb()));
     let entry = Infinity;
     if (refs.length) {
       const mine = newObb();
@@ -326,6 +332,136 @@ export class Track implements FlowNode {
     if (!obbOverlap(loadBox(load, this.path.pointAt(target, _at), _mine), _other)) return true;
     // Already overlapping where it is (a very short track): it may move as long as it was in the way anyway.
     return obbOverlap(loadBox(load, this.path.pointAt(load.s, _at), _was), _other);
+  }
+
+  private readonly zoneCache = new Map<string, [number, number]>();
+
+  /**
+   * How far along `exit` a load of size `other` first touches a load of size
+   * `load` standing at `s` on this track; Infinity if it never does within
+   * 5 m. 0 is the ordinary junction contact; a value above 0 means this
+   * track leans over the exit ahead of its start (a feeder at more than 90°),
+   * so a load moving along the exit from behind that point would run into it.
+   */
+  private exitZone(exit: Track, load: LoadSize, other: LoadSize, s: number): number {
+    return this.exitSpan(exit, load, other, s)[0];
+  }
+
+  /** The stretch [from, to] of `exit` (metres) where an `other`-sized load would touch a `load` at `s`; from is Infinity if none. */
+  private exitSpan(exit: Track, load: LoadSize, other: LoadSize, s: number): [number, number] {
+    const L = load.length;
+    const W = (load as Partial<Load>).width ?? L;
+    const H = (load as Partial<Load>).height ?? 0.3;
+    const oL = other.length;
+    const oW = (other as Partial<Load>).width ?? oL;
+    const oH = (other as Partial<Load>).height ?? 0.3;
+    const mm = Math.round(s * 1000);
+    const key = `${exit.id}|${L}|${W}|${H}|${oL}|${oW}|${oH}|${mm}`;
+    const hit = this.zoneCache.get(key);
+    if (hit !== undefined) return hit;
+    const p = pose();
+    const mine = loadBox({ length: L, width: W, height: H } as Load, this.path.pointAt(mm / 1000, p), newObb());
+    const probe = { length: oL, width: oW, height: oH } as Load;
+    const theirs = newObb();
+    let from = Infinity;
+    let to = -Infinity;
+    const max = Math.min(exit.length, 5);
+    for (let u = 0; u <= max + 1e-9; u += 0.02) {
+      if (obbOverlap(mine, loadBox(probe, exit.path.pointAt(u, p), theirs))) {
+        // The samples either side: the contact starts and ends somewhere in between.
+        if (from === Infinity) from = Math.max(0, u - 0.02);
+        to = u + 0.02;
+      } else if (from !== Infinity) break;
+    }
+    const span: [number, number] = [from, to];
+    this.zoneCache.set(key, span);
+    return span;
+  }
+
+  /**
+   * May `load` move to `target`? Not where it would stand in the way of a
+   * load on its exit that is still behind it (a feeder at more than 90°,
+   * leaning over the exit): that load would run into it.
+   */
+  private clearOfExitTraffic(load: Load, target: number, front?: Load): boolean {
+    const next = this.nextFor(front ?? load);
+    // The load ahead on this track will land at the start of its exit and then move along it, like a load already there.
+    if (front && next instanceof Track && this.leansOver(next, load, front)) {
+      const z = this.exitZone(next, load, front, target);
+      if (z > 0 && z !== Infinity) {
+        const now = this.exitZone(next, load, front, load.s);
+        if (!(now > 0 && now !== Infinity)) return false;
+      }
+    }
+    for (const e of this.exits) {
+      if (!(e instanceof Track) || (next !== null && e !== next) || !e.loads.length) continue;
+      for (const o of e.loads) {
+        if (!this.leansOver(e, load, o)) continue;
+        const [from, to] = this.exitSpan(e, load, o, target);
+        // Only where this track leans over the exit beyond its start, and only a load not yet past.
+        if (!(from > 0 && from !== Infinity && o.s < to)) continue;
+        // Touching it already: clearAt decides.
+        if (hits(o, e, loadBox(load, this.path.pointAt(target, _at), _mine))) continue;
+        // Already in its way where it is (it got there first): moving on along its own track is no worse.
+        const [nf, nt] = this.exitSpan(e, load, o, load.s);
+        if (nf > 0 && nf !== Infinity && o.s < nt) continue;
+        return false;
+      }
+    }
+    return true;
+  }
+
+  /**
+   * True if this track's start already lies over `exit` for these load
+   * sizes (a feeder running back along its exit, joining at nearly 180°).
+   * No order of moves keeps such loads apart, so the checks for an approach
+   * at more than 90° are skipped there, rather than locking up (connect
+   * warns about such a junction).
+   */
+  private liesOver(exit: Track, load: LoadSize, other: LoadSize): boolean {
+    return this.exitSpan(exit, load, other, 0)[0] !== Infinity;
+  }
+
+  private readonly turnCache = new Map<Track, number>();
+
+  /** The turn, in degrees (0 to 180), from the end of this track onto the start of `exit`. */
+  private turnInto(exit: Track): number {
+    let t = this.turnCache.get(exit);
+    if (t === undefined) {
+      const end = this.path.pointAt(this.path.length, pose());
+      const start = exit.path.pointAt(0, pose());
+      t = Math.abs(angleDiff(end.yaw, start.yaw)) / DEG_RAD;
+      this.turnCache.set(exit, t);
+    }
+    return t;
+  }
+
+  /**
+   * True if loads on this track can stand in the way of loads moving along
+   * `exit` from behind them: the junction turns more than 90° (the track
+   * leans over the exit beyond its start), and the track doesn't simply lie
+   * over the exit (liesOver). False for straight-on and right-angle
+   * junctions, which then cost nothing.
+   */
+  private leansOver(exit: Track, load: LoadSize, other: LoadSize): boolean {
+    return this.turnInto(exit) > 90 + 1e-6 && !this.liesOver(exit, load, other);
+  }
+
+  /**
+   * True if a load on another track leading into this one stands where
+   * `load`, once on this track, would run into it (a feeder at more than
+   * 90°, leaning over this track ahead of its start).
+   */
+  private feederInTheWay(from: Track, load: Load): boolean {
+    for (const g of this.feeders) {
+      for (const o of g.loads) {
+        if (o === load || !g.leansOver(this, o, load)) continue;
+        const z = g.exitZone(this, o, load, o.s);
+        // On another approach, any contact counts; on its own track only a load the turn doesn't already keep back.
+        if (z !== Infinity && (g !== from || z > 0)) return true;
+      }
+    }
+    return false;
   }
 
   /** The exit `load` will take, worked out without side effects; null if a custom router decides. */
@@ -425,6 +561,7 @@ export class Track implements FlowNode {
           continue;
         }
         if (i === 1 && !this.clearOfTurn(loads[0] as Load, load, target)) continue;
+        if (!this.clearOfExitTraffic(load, target, i === 1 ? (loads[0] as Load) : undefined)) continue;
         if (this.mayEnter(load, target) && this.clearAt(load, this.path.pointAt(target, _at), this.path.pointAt(load.s, _from))) load.s = target;
       }
     }
@@ -433,7 +570,7 @@ export class Track implements FlowNode {
       const front = loads[0] as Load;
       if (front.s < len - EPS) break;
       const next = sim.route(this, front);
-      if (!next || !next.canAccept(front) || (next instanceof Track && !this.clearAt(front, next.path.pointAt(0, _at), this.path.pointAt(front.s, _from)))) {
+      if (!next || !next.canAccept(front) || (next instanceof Track && (!this.clearAt(front, next.path.pointAt(0, _at), this.path.pointAt(front.s, _from)) || next.feederInTheWay(this, front)))) {
         this.blocked = true;
         break;
       }
