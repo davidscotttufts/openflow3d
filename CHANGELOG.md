@@ -4,6 +4,7 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
 
 ## Unreleased
 
+- **Showcase packers** face their benches again (the people model faces +x; the bench code still turned it as the old worker).
 - **Operators at ease:** with `animation.states`, a station's or workstation's operator who has no load in front stands upright with arms down (the `idle` clip) instead of holding the first frame of the work clip.
 - **Columns out of truck bays:** `layoutProblems(sim, { structure })` takes the building's columns and walls and reports any standing in a truck bay (the doorway, the trailer's place, the leveler inside) or a vehicle lane. The showcase building moves a column that would stand in a dock door to the nearer jamb.
 - **Pick stations:** in the fulfilment centre, each spur now ends half a metre short of its station and the exit starts half a metre past it, so the next tote waits beside the one being picked instead of inside it (`loadOverlaps` finds none at the stations).

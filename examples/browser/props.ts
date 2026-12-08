@@ -171,7 +171,7 @@ export function makeProps(m: PropModels, layout: PropsLayout): Props {
     const { object: w, animations } = m.person(0x5eed + i);
     const clip = animations.find((a) => a.name === 'Work') ?? animations[0];
     w.position.set(layout.packing.x + 1.05, 0, z);
-    w.rotation.y = -Math.PI / 2; // facing the bench (−x)
+    w.rotation.y = Math.PI; // facing the bench (−x); people models face +x
     w.traverse((o) => (o.castShadow = true));
     group.add(w);
     if (clip) {
