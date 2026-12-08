@@ -22,7 +22,10 @@ const vars = [
 ```
 
 **Paths.** A `path` is a list of keys separated by dots. `[n]` picks a list
-item by position and `[id=x]` picks the item with that id.
+item by position and `[id=x]` picks the item with that id. A key with a dot
+or bracket in it is quoted, `counters["a.b"]`. An id with `]` or `"` in it is
+quoted the same way, `[id="a]b"]`. These are the paths `diffScenarios`
+writes, so any path in a diff can be fed back as a variable path.
 
 **Types.** `int` and `float` take `min` and `max`. `choice` takes `choices`,
 which may be any JSON value, including a policy name.

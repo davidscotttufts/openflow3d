@@ -35,6 +35,14 @@ const parse = (text: string): unknown => {
     return text;
   }
 };
+/** Hand a message to the caller; an error in its handler is reported, and the connection carries on. */
+const deliver = (opts: ConnectOptions, topic: string, payload: unknown) => {
+  try {
+    opts.onMessage(topic, payload);
+  } catch (e) {
+    opts.onStatus?.('error', `onMessage threw${topic ? ` on ${topic}` : ''}: ${e instanceof Error ? e.message : String(e)}`);
+  }
+};
 const decoder = new TextDecoder();
 const encoder = new TextEncoder();
 
@@ -86,7 +94,7 @@ export function connectWebSocket(url: string, opts: ConnectOptions): LiveConnect
     ws.onopen = () => opts.onStatus?.('open');
     ws.onmessage = (ev) => {
       const text = typeof ev.data === 'string' ? ev.data : decoder.decode(new Uint8Array(ev.data as ArrayBuffer));
-      opts.onMessage('', parse(text));
+      deliver(opts, '', parse(text));
     };
   });
 }
@@ -163,7 +171,7 @@ export function connectMqtt(url: string, opts: MqttOptions): LiveConnection {
             at += 2;
             if (qos === 1) ws.send(new Uint8Array([0x40, 2, id >> 8, id & 255])); // PUBACK
           }
-          opts.onMessage(topic, parse(decoder.decode(pkt.body.subarray(at))));
+          deliver(opts, topic, parse(decoder.decode(pkt.body.subarray(at))));
         }
       }
     };

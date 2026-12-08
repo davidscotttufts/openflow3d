@@ -172,3 +172,47 @@ describe('shadow mode', () => {
     }
   }, 120_000);
 });
+
+describe('calibration with two variables', () => {
+  it('recovers an arrival interval and a process time together, and reports how tightly each is pinned', () => {
+    // Truth: one arrival a minute, 100 s mean service on 3 servers (56% busy,
+    // so time in system is steady enough to pin the process time).
+    const truth = queue(60);
+    (truth.nodes[2] as { processTime: { exp: number } }).processTime.exp = 100;
+    const obs: Record<string, number> = { 'Served / h': 0, 'Time in system': 0 };
+    for (const seed of [201, 202, 203, 204]) {
+      const sim = new Simulation({ seed, dt: 0.5 });
+      const b = buildScenario(sim, truth);
+      sim.run(8 * 3600);
+      for (const k of b.kpis) obs[k.name]! += k.value(sim) / 4;
+    }
+    const start = queue(100);
+    (start.nodes[2] as { processTime: { exp: number } }).processTime.exp = 150;
+    const r = calibrate(
+      start,
+      [
+        { name: 'interval', path: 'nodes[id=in].interval.exp', min: 30, max: 150 },
+        { name: 'process', path: 'nodes[id=servers].processTime.exp', min: 50, max: 200 },
+      ],
+      [
+        { kpi: 'Served / h', observed: obs['Served / h']! },
+        { kpi: 'Time in system', observed: obs['Time in system']! },
+      ],
+      { duration: 8 * 3600, budget: 600 },
+    );
+    expect(Math.abs((r.values.interval as number) - 60) / 60).toBeLessThan(0.1);
+    expect(Math.abs((r.values.process as number) - 100) / 100).toBeLessThan(0.15);
+    for (const t of r.targets) expect(Math.abs(t.holdoutError)).toBeLessThan(0.1);
+    // The spread covers the best candidates and contains the best values.
+    const sp = r.spread.variables as Record<string, { min: number; max: number }>;
+    expect(r.spread.candidates).toBeGreaterThanOrEqual(5);
+    for (const name of ['interval', 'process']) {
+      expect(sp[name]!.min).toBeLessThanOrEqual(r.values[name] as number);
+      expect(sp[name]!.max).toBeGreaterThanOrEqual(r.values[name] as number);
+    }
+    // Both targets together pin both variables: the best candidates agree closely.
+    expect((sp.interval!.max - sp.interval!.min) / 60).toBeLessThan(0.25);
+    expect((sp.process!.max - sp.process!.min) / 100).toBeLessThan(0.25);
+    expect(r.spread.worstLoss).toBeGreaterThanOrEqual(r.loss - 1e-12);
+  }, 180_000);
+});

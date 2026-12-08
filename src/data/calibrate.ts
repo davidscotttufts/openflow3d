@@ -30,6 +30,13 @@ export interface Calibration {
   loss: number;
   holdoutLoss: number;
   evaluated: number;
+  /**
+   * How tightly the data pin each variable down: the range of its values over
+   * the best tenth of the evaluated candidates (at least 5), with their losses.
+   * A wide range means several values fit about as well (the variable is
+   * poorly identified by these targets).
+   */
+  spread: { variables: Record<string, { min: number; max: number } | { values: unknown[] }>; candidates: number; worstLoss: number };
 }
 
 const loss = (kpis: Record<string, number>, targets: readonly CalibrationTarget[]) => {
@@ -46,6 +53,16 @@ const loss = (kpis: Record<string, number>, targets: readonly CalibrationTarget[
 };
 
 const means = (e: Evaluation) => Object.fromEntries(Object.entries(e.kpis).map(([k, s]) => [k, s.mean]));
+
+function spreadOf(history: readonly Evaluation[], vars: readonly DecisionVariable[]): Calibration['spread'] {
+  const best = [...history].sort((a, b) => a.objective.mean - b.objective.mean).slice(0, Math.max(5, Math.ceil(history.length / 10)));
+  const variables: Calibration['spread']['variables'] = {};
+  for (const v of vars) {
+    const xs = best.map((e) => e.values[v.name]);
+    variables[v.name] = xs.every((x) => typeof x === 'number') ? { min: Math.min(...(xs as number[])), max: Math.max(...(xs as number[])) } : { values: [...new Set(xs)] };
+  }
+  return { variables, candidates: best.length, worstLoss: best.length ? best[best.length - 1]!.objective.mean : NaN };
+}
 
 /**
  * Whole-system calibration: find values of the decision variables (rates,
@@ -73,5 +90,6 @@ export function calibrate(scenario: unknown, vars: readonly DecisionVariable[], 
     loss: loss(fit, targets),
     holdoutLoss: loss(ho, targets),
     evaluated: r.history.length,
+    spread: spreadOf(r.history, vars),
   };
 }

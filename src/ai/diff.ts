@@ -12,6 +12,8 @@ const hasIds = (a: unknown[]) => a.every((x) => isObj(x) && typeof x.id === 'str
 
 /** Keys written bare in a path; any other key (with a dot, bracket, space…) is quoted: `a["b.c"]`. */
 const SIMPLE = /^[A-Za-z_$][\w$-]*$/;
+/** An id in a path: bare when it can't be misread, else quoted: `[id="a]b"]`. */
+const idRef = (id: string) => (/^[^\]"]+$/.test(id) ? `[id=${id}]` : `[id=${JSON.stringify(id)}]`);
 
 function walk(a: unknown, b: unknown, path: string, out: ScenarioChange[]): void {
   // Lists of items with unique ids are matched by id; an empty list matches
@@ -20,10 +22,10 @@ function walk(a: unknown, b: unknown, path: string, out: ScenarioChange[]): void
     const ma = new Map(a.map((x) => [(x as { id: string }).id, x]));
     const mb = new Map(b.map((x) => [(x as { id: string }).id, x]));
     for (const [id, x] of ma) {
-      if (!mb.has(id)) out.push({ path: `${path}[id=${id}]`, kind: 'removed', before: x });
-      else walk(x, mb.get(id), `${path}[id=${id}]`, out);
+      if (!mb.has(id)) out.push({ path: `${path}${idRef(id)}`, kind: 'removed', before: x });
+      else walk(x, mb.get(id), `${path}${idRef(id)}`, out);
     }
-    for (const [id, y] of mb) if (!ma.has(id)) out.push({ path: `${path}[id=${id}]`, kind: 'added', after: y });
+    for (const [id, y] of mb) if (!ma.has(id)) out.push({ path: `${path}${idRef(id)}`, kind: 'added', after: y });
     return;
   }
   if (Array.isArray(a) && Array.isArray(b) && a.every((x) => isObj(x)) && b.every((x) => isObj(x)) && a.length && b.length) {

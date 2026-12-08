@@ -61,8 +61,10 @@ describe('sanity checks catch broken models', () => {
 
   it("Little's law fails when loads' recorded times disagree with time in the system", () => {
     const { sim, monitor } = run(queue(), 1800);
-    // A departure that claims an hour it never spent in the system.
-    sim.metrics.stat('out.timeInSystem').add(3600);
+    // A load whose recorded creation time is an hour before it entered the system.
+    const l = sim.createLoad();
+    (l as { createdAt: number }).createdAt -= 3600;
+    sim.run(10);
     expect(sanityChecks(sim, monitor).find((c) => c.name === "Little's law")!.status).toBe('fail');
   });
 
@@ -287,5 +289,45 @@ describe('regionsFromIds', () => {
       expect(r.rle.counts).toEqual(reference(ids, width, height, r.id));
       expect(r.rle.counts.reduce((a, b) => a + b, 0)).toBe(width * height);
     }
+  });
+});
+
+describe("Little's law with loads leaving through other equipment", () => {
+  it('counts loads removed by any equipment, with their time in the system', async () => {
+    const { fulfilmentCentreSpec } = await import('../examples/scenarios/fulfilment-centre.js');
+    const { sim, by } = run(fulfilmentCentreSpec(), 1800);
+    const sinks = [...sim.nodes].filter((n) => n.constructor.name === 'Sink').reduce((a, n) => a + sim.metrics.count(`${n.id}.consumed`), 0);
+    expect(sim.loadsRemoved).toBe(sim.loadsCreated - sim.loadCount);
+    expect(sim.loadsRemoved).toBeGreaterThan(sinks);
+    expect(sim.removedLoadSeconds).toBeGreaterThan(0);
+    expect(by["Little's law"]!.status).toBe('pass');
+    expect(by["Little's law"]!.detail).toMatch(/other than sinks/);
+  }, 60_000);
+
+  it('removing a load twice counts it once', () => {
+    const sim = new Simulation({ seed: 1, dt: 0.5 });
+    const l = sim.createLoad();
+    sim.run(10);
+    sim.removeLoad(l);
+    sim.removeLoad(l);
+    expect(sim.loadsRemoved).toBe(1);
+    expect(sim.removedLoadSeconds).toBe(10);
+  });
+});
+
+describe('diff paths round-trip through applyVariables', () => {
+  it('quoted keys and quoted ids', async () => {
+    const { applyVariables } = await import('../src/ai/index.js');
+    const before = { version: 1, meta: { 'b.c': 1, 'x[0]': 2, plain: 3 }, nodes: [{ id: 'a]b', capacity: 1 }, { id: 'q"r', capacity: 2 }, { id: 'ok', capacity: 3 }] };
+    const after = { version: 1, meta: { 'b.c': 10, 'x[0]': 20, plain: 30 }, nodes: [{ id: 'a]b', capacity: 11 }, { id: 'q"r', capacity: 12 }, { id: 'ok', capacity: 13 }] };
+    const changes = diffScenarios(before, after);
+    expect(changes.map((c) => c.path)).toEqual(['meta["b.c"]', 'meta["x[0]"]', 'meta.plain', 'nodes[id="a]b"].capacity', 'nodes[id="q\\"r"].capacity', 'nodes[id=ok].capacity']);
+    const vars = changes.map((c, i) => ({ name: `v${i}`, path: c.path, type: 'float' as const, min: -1e9, max: 1e9 }));
+    const applied = applyVariables(before, vars, changes.map((c) => c.after as number));
+    expect(applied).toEqual(after);
+    expect(diffScenarios(applied, after)).toEqual([]);
+    // A top-level quoted key, and a malformed quote is still an error.
+    expect(applyVariables({ 'a.b': 1 }, [{ name: 'x', path: '["a.b"]', type: 'float', min: 0, max: 9 }], [5])).toEqual({ 'a.b': 5 });
+    expect(() => applyVariables({ a: 1 }, [{ name: 'x', path: 'a["b', type: 'float', min: 0, max: 9 }], [5])).toThrow(/Bad path/);
   });
 });

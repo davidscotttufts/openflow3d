@@ -74,6 +74,18 @@ r.values; r.targets; // fitted values; observed vs simulated, with holdout error
 In a test, calibration started from a 100 s inter-arrival time and recovered
 the true 60 s to within 8%. The holdout error stayed under 5%.
 
+`r.spread` shows how tightly the targets pin each variable down. It gives the
+range of each variable over the best tenth of the candidates tried (at least
+5). A wide range means several values fit about as well. In that case, add a
+target that tells them apart.
+
+In a two-variable test, the targets were throughput and time in system, on 3
+servers at 56% busy. Calibration recovered the inter-arrival time (true 60 s)
+to within 10% and the process time (true 100 s) to within 15%. Both spreads
+were under 25% of the true value. On the same system at 83% busy, time in
+system was too noisy over 3 seeds × 8 h, and the fit missed. Calibrate on
+quiet KPIs, or use more seeds and longer runs.
+
 ## Starting from the current state
 
 `startFromState(scenario, state)` builds the scenario, then sets it to what

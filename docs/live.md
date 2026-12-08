@@ -41,6 +41,9 @@ const conn = connectMqtt('wss://broker.example.com/mqtt', {
   (a password needs a username). If the broker refuses the connection (bad
   credentials, CONNACK code ≠ 0) it reports `error` and stops reconnecting; a
   corrupt packet is reported through `onStatus` and the stream starts afresh.
+  An error thrown by your `onMessage` is caught and reported through
+  `onStatus` as `'error'`, and later messages are still delivered (WebSocket
+  and MQTT).
 - **connectWebSocket** takes one JSON message per frame from any server: send
   `VehicleReport`s (`{ id, x, z, yaw, driving, loaded, error, battery }`)
   straight to `LiveFleet.report`.
