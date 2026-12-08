@@ -6,8 +6,9 @@ npm package); this package talks to it over stdio.
 
 from .server import EnvServer
 from .env import Openflow3dEnv
+from .evaluate import evaluate
 
-__all__ = ["EnvServer", "Openflow3dEnv", "Openflow3dParallelEnv"]
+__all__ = ["EnvServer", "Openflow3dEnv", "Openflow3dParallelEnv", "evaluate"]
 
 
 def __getattr__(name):

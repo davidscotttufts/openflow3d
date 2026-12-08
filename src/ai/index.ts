@@ -7,3 +7,4 @@ export { languageModelDecider, decisionPrompt, parseDecision, type LanguageModel
 export { agentMarkers, nearMissMarkers, decisionMarkers, combineMarkers, type AgentMarker, type AgentState, type AgentMarkerOptions } from './overlays.js';
 export { ScenarioEnv, ENV_FEATURES, defaultRewardCounters, type EnvOptions, type EnvStep, type EnvDecision, type RewardSpec } from './env.js';
 export { modelDecider, type ScoreModel } from './model.js';
+export { applyVariables, decodeValue, evaluateBatch, CmaEs, optimize, type DecisionVariable, type EvaluateOptions, type Evaluation, type CmaOptions, type OptimizeOptions, type OptimizeResult } from './optimize.js';

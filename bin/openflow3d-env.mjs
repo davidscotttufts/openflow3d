@@ -9,12 +9,15 @@
 //   {"id": 4, "method": "kpis",  "params": {"env": 1}}
 //   {"id": 5, "method": "close", "params": {"env": 1}}
 //   {"id": 6, "method": "policies"}  (registered policy names)
+//   {"id": 7, "method": "evaluate", "params": {"scenario": ..., "variables": [{"name", "path", "type", "min", "max"}],
+//      "candidates": [[...], ...], "seeds": [1, 2, 3], "duration": 3600, "objective": "<KPI name>", "maximize": false}}
+//   -> one { values, objective, perSeed, kpis } per candidate (same seeds for all: common random numbers)
 // Errors: {"id": n, "error": {"message": "..."}}. Many environments per process.
 // The protocol is experimental and may change in a minor release.
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { createInterface } from 'node:readline';
-import { ScenarioEnv, ENV_FEATURES } from '../dist/ai/index.js';
+import { ScenarioEnv, ENV_FEATURES, evaluateBatch } from '../dist/ai/index.js';
 import { CHOICE_FEATURES, policyNames } from '../dist/core/index.js';
 
 const envs = new Map();
@@ -39,6 +42,7 @@ const methods = {
     return true;
   },
   policies: () => policyNames(),
+  evaluate: (p) => evaluateBatch(scenarioOf(p.scenario), p.variables ?? [], p.candidates ?? [], { seeds: p.seeds, duration: p.duration, objective: p.objective, maximize: p.maximize }),
 };
 
 function get(id) {

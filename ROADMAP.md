@@ -215,7 +215,7 @@ Every item here is opt-in and additive: new entry points (`openflow3d/ai`, `open
 - [ ] A layout where dispatch limits throughput, with a trained policy compared against the built-in rule over 10 seeds
 - [x] Policies that cross into workers: rule tables and small networks (`*.linear`, `*.mlp`)
 - [x] Outside model runtimes (ONNX and others) through `modelDecider`; the built-in network runtime repeats exactly in every engine
-- [ ] Decision-variable schema and batch evaluation for ask-and-tell optimisers (Optuna, pymoo), plus a small in-browser optimiser
+- [x] Decision-variable schema and batch evaluation for ask-and-tell optimisers (Optuna, pymoo), plus a small in-browser optimiser
 
 ### Phase 4: assistant tools (MCP v2)
 - [ ] New tools: parameter sweeps, optimise, explain bottleneck, KPI series, scenario diff, list policies, and step/observe/act for agents

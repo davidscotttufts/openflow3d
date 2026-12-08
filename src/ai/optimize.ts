@@ -1,0 +1,363 @@
+import type { KpiDef } from '../core/export.js';
+import { Rng } from '../core/rng.js';
+import { Simulation } from '../core/simulation.js';
+import { type BuiltScenario, buildScenario } from '../scenario/build.js';
+import { type Summary, summarize } from '../scenario/replicate.js';
+import { assertScenario } from '../scenario/validate.js';
+
+/** Something in a scenario an optimiser may change. */
+export interface DecisionVariable {
+  name: string;
+  /**
+   * Where it is: dot-separated keys, with `[n]` for a list index and
+   * `[id=x]` for the list item with that id. E.g. `nodes[id=pick1].capacity`,
+   * `demand.rate`, `nodes[id=forklifts].vehicles`, `failures[0].mttr`.
+   */
+  path: string;
+  /** `int`, `float` (default) or `choice`. */
+  type?: 'int' | 'float' | 'choice';
+  min?: number;
+  max?: number;
+  /** For `choice`: the values to pick from (any JSON). */
+  choices?: unknown[];
+}
+
+type Json = Record<string, unknown> | unknown[];
+
+function parsePath(path: string): (string | number | { id: string })[] {
+  const out: (string | number | { id: string })[] = [];
+  const re = /([^.[\]]+)|\[(\d+)\]|\[id=([^\]]+)\]/g;
+  let m: RegExpExecArray | null;
+  let at = 0;
+  while ((m = re.exec(path))) {
+    if (m.index !== at && path[at] !== '.') throw new Error(`Bad path "${path}" near position ${at}`);
+    if (m[1] !== undefined) out.push(m[1]);
+    else if (m[2] !== undefined) out.push(Number(m[2]));
+    else out.push({ id: m[3]! });
+    at = re.lastIndex;
+    if (path[at] === '.') at++;
+  }
+  if (!out.length || at !== path.length) throw new Error(`Bad path "${path}"`);
+  return out;
+}
+
+/** Set the value at a variable's path in a copy of the scenario (throws if the place doesn't exist). */
+function setAt(root: Json, path: string, value: unknown): void {
+  const keys = parsePath(path);
+  let o: unknown = root;
+  for (let i = 0; i < keys.length; i++) {
+    const k = keys[i]!;
+    const last = i === keys.length - 1;
+    if (typeof k === 'object') {
+      if (!Array.isArray(o)) throw new Error(`${path}: [id=${k.id}] needs a list`);
+      const j = o.findIndex((x) => x && typeof x === 'object' && (x as { id?: unknown }).id === k.id);
+      if (j < 0) throw new Error(`${path}: no item with id "${k.id}"`);
+      if (last) o[j] = value;
+      else o = o[j];
+    } else {
+      if (!o || typeof o !== 'object') throw new Error(`${path}: "${String(k)}" is not inside an object or list`);
+      const c = o as Record<string | number, unknown>;
+      if (last) c[k] = value;
+      else {
+        if (!(k in c)) throw new Error(`${path}: no "${String(k)}"`);
+        o = c[k];
+      }
+    }
+  }
+}
+
+/** A value for each variable, from a number (for `choice`: the index). Clamps to the bounds; rounds `int` and `choice`. */
+export function decodeValue(v: DecisionVariable, x: number): unknown {
+  if (v.type === 'choice') {
+    const n = v.choices?.length ?? 0;
+    if (!n) throw new Error(`${v.name}: choice needs choices`);
+    return v.choices![Math.min(n - 1, Math.max(0, Math.round(x)))];
+  }
+  let y = x;
+  if (v.min !== undefined) y = Math.max(v.min, y);
+  if (v.max !== undefined) y = Math.min(v.max, y);
+  return v.type === 'int' ? Math.round(y) : y;
+}
+
+/** A copy of the scenario with the variables set (numbers are decoded with `decodeValue`). */
+export function applyVariables(scenario: unknown, vars: readonly DecisionVariable[], values: readonly number[] | Record<string, unknown>): unknown {
+  const s = structuredClone(scenario) as Json;
+  vars.forEach((v, i) => {
+    const raw = Array.isArray(values) ? values[i] : (values as Record<string, unknown>)[v.name];
+    if (raw === undefined) throw new Error(`No value for ${v.name}`);
+    setAt(s, v.path, typeof raw === 'number' ? decodeValue(v, raw) : raw);
+  });
+  return s;
+}
+
+export interface EvaluateOptions {
+  /** Seeds, the same for every candidate (common random numbers). Default [1, 2, 3]. */
+  seeds?: number[];
+  /** Seconds per run. Default: the scenario's duration, else 3600. */
+  duration?: number;
+  /**
+   * What to minimise: a KPI name, or a function of the KPI values and the
+   * candidate's variable values (by name). Default: the first KPI.
+   */
+  objective?: string | ((kpis: Record<string, number>, values: Record<string, unknown>) => number);
+  /** Maximise instead. Default false. */
+  maximize?: boolean;
+  /** Confidence level for the summaries. Default 0.95. */
+  level?: number;
+}
+
+export interface Evaluation {
+  /** The candidate's values, decoded, by variable name. */
+  values: Record<string, unknown>;
+  /** The objective over the seeds. */
+  objective: Summary;
+  /** Objective per seed, in seed order (for pairing). */
+  perSeed: number[];
+  /** Every KPI over the seeds. */
+  kpis: Record<string, Summary>;
+}
+
+function runOnce(spec: unknown, seed: number, duration?: number): { kpis: Record<string, number> } {
+  const s = assertScenario(spec);
+  const sim = new Simulation({ seed, dt: s.dt });
+  const built: BuiltScenario = buildScenario(sim, s);
+  sim.run(duration ?? s.duration ?? 3600);
+  return { kpis: Object.fromEntries(built.kpis.map((k: KpiDef) => [k.name, k.value(sim)])) };
+}
+
+/**
+ * Run each candidate over the same seeds and summarise its objective and KPIs.
+ * Because every candidate sees the same seeds, differences between candidates
+ * are paired: compare `perSeed` values seed by seed.
+ */
+export function evaluateBatch(scenario: unknown, vars: readonly DecisionVariable[], candidates: readonly (readonly number[] | Record<string, unknown>)[], opts: EvaluateOptions = {}): Evaluation[] {
+  const seeds = opts.seeds ?? [1, 2, 3];
+  return candidates.map((c) => {
+    const spec = applyVariables(scenario, vars, c);
+    const values = Object.fromEntries(vars.map((v, i) => [v.name, Array.isArray(c) ? (typeof c[i] === 'number' ? decodeValue(v, c[i] as number) : c[i]) : (c as Record<string, unknown>)[v.name]]));
+    const runs = seeds.map((s) => runOnce(spec, s, opts.duration));
+    const names = Object.keys(runs[0]!.kpis);
+    const obj = opts.objective ?? names[0];
+    if (obj === undefined) throw new Error('evaluateBatch: the scenario has no KPIs; give an objective function');
+    const perSeed = runs.map((r) => {
+      const y = typeof obj === 'function' ? obj(r.kpis, values) : r.kpis[obj];
+      if (y === undefined) throw new Error(`evaluateBatch: no KPI "${obj}" (KPIs: ${names.join(', ')})`);
+      return y;
+    });
+    return {
+      values,
+      objective: summarize(perSeed, opts.level),
+      perSeed,
+      kpis: Object.fromEntries(names.map((n) => [n, summarize(runs.map((r) => r.kpis[n]!), opts.level)])),
+    };
+  });
+}
+
+// ------------------------------------------------------------------ CMA-ES
+
+export interface CmaOptions {
+  /** Seed for the optimiser's own random numbers. Default 1. */
+  seed?: number;
+  /** Candidates per generation. Default 4 + ⌊3 ln n⌋. */
+  popSize?: number;
+  /** Initial step, as a share of each variable's range. Default 0.3. */
+  sigma?: number;
+  /** Start point, by variable (numbers in the variable's own units). Default: the middle of each range. */
+  start?: number[];
+}
+
+/**
+ * A small separable CMA-ES (diagonal covariance) with ask and tell, for
+ * minimising over decision variables in the browser or Node. Works in [0, 1]
+ * per variable (bounds needed: `min` and `max`, or `choices`); integers and
+ * choices are rounded when decoded and keep a step of at least about one value.
+ */
+export class CmaEs {
+  readonly n: number;
+  readonly lambda: number;
+  private readonly mu: number;
+  private readonly w: number[];
+  private readonly mueff: number;
+  private readonly cs: number;
+  private readonly ds: number;
+  private readonly cc: number;
+  private readonly c1: number;
+  private readonly cmu: number;
+  private readonly chiN: number;
+  private readonly rng: Rng;
+  private m: number[];
+  private sigma: number;
+  private C: number[];
+  private ps: number[];
+  private pc: number[];
+  private readonly minStd: number[];
+  private gen = 0;
+  private asked: number[][] | null = null;
+  /** The best candidate told so far (variable units) and its score. */
+  best: { x: number[]; score: number } | null = null;
+
+  constructor(
+    readonly vars: readonly DecisionVariable[],
+    opts: CmaOptions = {},
+  ) {
+    const n = vars.length;
+    if (!n) throw new Error('CmaEs: no variables');
+    for (const v of vars) if (v.type !== 'choice' && (v.min === undefined || v.max === undefined || !(v.max > v.min))) throw new Error(`CmaEs: ${v.name} needs min < max`);
+    this.n = n;
+    this.lambda = opts.popSize ?? 4 + Math.floor(3 * Math.log(n));
+    this.mu = Math.floor(this.lambda / 2);
+    const raw = Array.from({ length: this.mu }, (_, i) => Math.log(this.mu + 0.5) - Math.log(i + 1));
+    const sum = raw.reduce((a, b) => a + b, 0);
+    this.w = raw.map((x) => x / sum);
+    this.mueff = 1 / this.w.reduce((a, b) => a + b * b, 0);
+    const me = this.mueff;
+    this.cs = (me + 2) / (n + me + 5);
+    this.ds = 1 + 2 * Math.max(0, Math.sqrt((me - 1) / (n + 1)) - 1) + this.cs;
+    this.cc = (4 + me / n) / (n + 4 + (2 * me) / n);
+    const c1 = 2 / ((n + 1.3) ** 2 + me);
+    const cmu = Math.min(1 - c1, (2 * (me - 2 + 1 / me)) / ((n + 2) ** 2 + me));
+    // Separable CMA-ES learns the diagonal faster (Ros and Hansen 2008).
+    this.c1 = Math.min(1, (c1 * (n + 2)) / 3);
+    this.cmu = Math.min(1 - this.c1, (cmu * (n + 2)) / 3);
+    this.chiN = Math.sqrt(n) * (1 - 1 / (4 * n) + 1 / (21 * n * n));
+    this.rng = new Rng(opts.seed ?? 1);
+    this.m = vars.map((v, i) => (opts.start ? this.toUnit(v, opts.start[i]!) : 0.5));
+    this.sigma = opts.sigma ?? 0.3;
+    this.C = new Array(n).fill(1);
+    this.ps = new Array(n).fill(0);
+    this.pc = new Array(n).fill(0);
+    this.minStd = vars.map((v) => {
+      const span = v.type === 'choice' ? (v.choices?.length ?? 1) - 1 : v.max! - v.min!;
+      return v.type === 'int' || v.type === 'choice' ? 0.3 / Math.max(1, span) : 0;
+    });
+  }
+
+  private toUnit(v: DecisionVariable, x: number): number {
+    if (v.type === 'choice') return (v.choices!.length > 1 ? x / (v.choices!.length - 1) : 0.5);
+    return (x - v.min!) / (v.max! - v.min!);
+  }
+
+  /** A unit-space point in the variable's own units (an index for choices). */
+  toValue(i: number, u: number): number {
+    const v = this.vars[i]!;
+    const c = Math.min(1, Math.max(0, u));
+    if (v.type === 'choice') return Math.round(c * (v.choices!.length - 1));
+    const x = v.min! + c * (v.max! - v.min!);
+    return v.type === 'int' ? Math.round(x) : x;
+  }
+
+  private normal(): number {
+    // Box–Muller from the optimiser's own stream.
+    const u = Math.max(1e-300, this.rng.next());
+    return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * this.rng.next());
+  }
+
+  /** The next generation's candidates, in variable units (pass each to `applyVariables`). */
+  ask(): number[][] {
+    const unit: number[][] = [];
+    for (let k = 0; k < this.lambda; k++) unit.push(this.m.map((mi, i) => Math.min(1, Math.max(0, mi + this.sigma * Math.sqrt(this.C[i]!) * this.normal()))));
+    this.asked = unit;
+    return unit.map((u) => u.map((x, i) => this.toValue(i, x)));
+  }
+
+  /** Scores for the candidates `ask` returned, in the same order (lower is better). */
+  tell(scores: readonly number[]): void {
+    const X = this.asked;
+    if (!X || scores.length !== X.length) throw new Error('CmaEs: tell needs one score per asked candidate');
+    this.asked = null;
+    const order = scores.map((s, i) => [s, i] as const).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    const [s0, i0] = order[0]!;
+    if (!this.best || s0 < this.best.score) this.best = { x: X[i0]!.map((u, i) => this.toValue(i, u)), score: s0 };
+    const n = this.n;
+    const old = this.m;
+    const m = new Array(n).fill(0);
+    for (let k = 0; k < this.mu; k++) for (let i = 0; i < n; i++) m[i] += this.w[k]! * X[order[k]![1]]![i]!;
+    const sig = this.sigma;
+    const ym = m.map((x, i) => (x - old[i]!) / sig);
+    const cs = this.cs;
+    for (let i = 0; i < n; i++) this.ps[i] = (1 - cs) * this.ps[i]! + Math.sqrt(cs * (2 - cs) * this.mueff) * (ym[i]! / Math.sqrt(this.C[i]!));
+    const psn = Math.sqrt(this.ps.reduce((a, b) => a + b * b, 0));
+    this.gen++;
+    const hs = psn / Math.sqrt(1 - (1 - cs) ** (2 * this.gen)) / this.chiN < 1.4 + 2 / (n + 1) ? 1 : 0;
+    const cc = this.cc;
+    for (let i = 0; i < n; i++) this.pc[i] = (1 - cc) * this.pc[i]! + hs * Math.sqrt(cc * (2 - cc) * this.mueff) * ym[i]!;
+    for (let i = 0; i < n; i++) {
+      let rankMu = 0;
+      for (let k = 0; k < this.mu; k++) {
+        const y = (X[order[k]![1]]![i]! - old[i]!) / sig;
+        rankMu += this.w[k]! * y * y;
+      }
+      this.C[i] = (1 - this.c1 - this.cmu) * this.C[i]! + this.c1 * (this.pc[i]! ** 2 + (1 - hs) * cc * (2 - cc) * this.C[i]!) + this.cmu * rankMu;
+    }
+    this.sigma = Math.max(1e-12, sig * Math.exp((cs / this.ds) * (psn / this.chiN - 1)));
+    // Keep integers and choices exploring at least about one value either way.
+    for (let i = 0; i < n; i++) {
+      const sd = this.sigma * Math.sqrt(this.C[i]!);
+      if (sd < this.minStd[i]!) this.C[i] = (this.minStd[i]! / this.sigma) ** 2;
+    }
+    this.m = m;
+  }
+
+  /** The current mean, in variable units. */
+  get mean(): number[] {
+    return this.m.map((u, i) => this.toValue(i, u));
+  }
+
+  /** The overall step size, as a share of the ranges. */
+  get stepSize(): number {
+    return this.sigma;
+  }
+}
+
+export interface OptimizeOptions extends EvaluateOptions, CmaOptions {
+  /** Runs of the scenario allowed in total (candidates × seeds). Default 300. */
+  budget?: number;
+  /** Stop after this many generations in a row bring no new candidate (converged). Default 30. */
+  patience?: number;
+}
+
+export interface OptimizeResult {
+  best: Evaluation;
+  /** Every candidate evaluated, in order. */
+  history: Evaluation[];
+  generations: number;
+}
+
+/**
+ * Minimise (or maximise) an objective over decision variables with `CmaEs`,
+ * evaluating each candidate over the same seeds. Repeated candidates (common
+ * with integers) are evaluated once.
+ */
+export function optimize(scenario: unknown, vars: readonly DecisionVariable[], opts: OptimizeOptions = {}): OptimizeResult {
+  const es = new CmaEs(vars, opts);
+  const seeds = opts.seeds ?? [1, 2, 3];
+  const budget = opts.budget ?? 300;
+  const sign = opts.maximize ? -1 : 1;
+  const seen = new Map<string, Evaluation>();
+  const history: Evaluation[] = [];
+  let runs = 0;
+  let generations = 0;
+  let stale = 0;
+  while (runs + seeds.length <= budget && stale < (opts.patience ?? 30)) {
+    const before = runs;
+    const cands = es.ask();
+    const scores = cands.map((c) => {
+      const key = JSON.stringify(c);
+      let e = seen.get(key);
+      if (!e) {
+        if (runs + seeds.length > budget) return Infinity;
+        e = evaluateBatch(scenario, vars, [c], { ...opts, seeds })[0]!;
+        runs += seeds.length;
+        seen.set(key, e);
+        history.push(e);
+      }
+      return sign * e.objective.mean;
+    });
+    es.tell(scores);
+    generations++;
+    stale = runs === before ? stale + 1 : 0;
+  }
+  if (!history.length) throw new Error('optimize: the budget allows no runs');
+  const best = history.reduce((a, b) => (sign * b.objective.mean < sign * a.objective.mean ? b : a));
+  return { best, history, generations };
+}
