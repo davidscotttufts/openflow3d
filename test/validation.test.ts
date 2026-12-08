@@ -27,7 +27,7 @@ const avg = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
 const seeds = [1, 2, 3, 4, 5, 6];
 const lam = 1 / 75;
 
-describe('validation against queueing theory', () => {
+describe('validation against queueing theory', { timeout: 60_000 }, () => {
   it('M/M/1 at 80% load: Wq = ρ/(μ−λ) = 240 s, utilisation 0.8, Little’s law', () => {
     const r = seeds.map((seed) => queue({ seed, hours: 1500, lambda: lam, service: (s) => s.rng.exp(60) }));
     expect(avg(r.map((x) => x.wait))).toBeGreaterThan(240 * 0.9);

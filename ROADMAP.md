@@ -156,12 +156,12 @@ Status: v0.8.0 has all of these except walking operators. See [docs/equipment.md
 
 *Why: whole-site twins need headroom.*
 
-Status: v0.9.0. Measured on an Apple-silicon laptop in Chrome, the stress page (`stress.html?loops=200&per=100`) runs 20,000 moving loads at about 120 fps. Per frame, the simulation takes 0.07 ms, sync 3.9 ms and rendering 1.2 ms, with 261 draw calls after batching (1,974 before). Headless, a simulation step with about 12,800 loads takes 0.2 ms. See [docs/performance.md](docs/performance.md).
+Status: v0.9.0. Measured on an Apple-silicon laptop in Chrome, the stress page (`stress.html?loops=200&per=100`) runs 20,000 moving loads at about 120 fps. Per frame, the simulation took 0.07 ms before the stress-page correction (about 1 ms after), sync 3.9 ms and rendering 1.2 ms, with 261 draw calls after batching (1,974 before). Headless, a simulation step with 20,000 queueing loads takes 1.2 ms (re-measured after the stress-page correction; see docs/performance.md). See [docs/performance.md](docs/performance.md).
 
 - [x] Profiling overlay and `view.stats` (frame rate, simulation, sync and render times, steps, loads, draw calls, triangles)
 - [x] Spatial batching: static equipment is merged by material within 40 m cells (frustum culling still works per cell), and picking still names the right node
 - [x] 20,000+ loads at interactive frame rates
-- [x] Headless runs in Web Workers: `ScenarioPool` (`openflow3d/worker`) runs scenarios, sweeps and seed replications in parallel without blocking the page; `worker.js` bundle (24 KiB gzipped)
+- [x] Headless runs in Web Workers: `ScenarioPool` (`openflow3d/worker`) runs scenarios, sweeps and seed replications in parallel without blocking the page; `worker.js` bundle (36 KiB gzipped in v1.x)
 - [x] Fleet traffic: standoffs resolve by stepping into a refuge, and loads are served oldest first
 - [ ] Live view with the simulation in a worker: not needed at measured costs (the simulation is under 1% of the frame); revisit if a model's step cost grows
 - [x] WebGPU renderer path: opt-in `createFlowView({ backend })`, loaded on demand so the WebGL bundle is unchanged (three.js's WebGPU build is about 1.9 MB unminified)
@@ -183,13 +183,14 @@ Status: 1.0.0-rc.5 is on npm (`next` dist-tag). Pushing a `vX.Y.Z` tag publishes
 
 ## v1.x: AI, agents and learning
 
-Every item here is opt-in and additive: new entry points (`openflow3d/ai`, `openflow3d/ml`, `openflow3d/data`, `openflow3d/synth`) and a separate Python package (`openflow3d-gym`), with optional fields on existing classes and scenarios. Each phase must keep every bundled example and the validation script producing identical results, add exports without changing any, stay inside the standalone bundle budgets (the AI entry points are not in them), and leave the determinism tests untouched. The principle: **the simulation owns time; agents own choices.**
+Every item here is opt-in and additive: new entry points (`openflow3d/ai`, `openflow3d/data`, `openflow3d/synth`; learned models run inside `openflow3d` and `openflow3d/ai`) and a separate Python package (`openflow3d-gym`), with optional fields on existing classes and scenarios. Each phase must keep every bundled example and the validation script producing identical results, add exports without changing any, stay inside the standalone bundle budgets (the AI entry points are not in them), and leave the determinism tests untouched. The principle: **the simulation owns time; agents own choices.**
 
 ### Phase 0: separate randomness and measure properly
-- [ ] Named random streams (`demand`, `failures`, `policy:<id>`) with saved and restored state; the root stream's sequence unchanged
-- [ ] Variance and percentiles in statistics; a per-order cycle-time table
-- [ ] Replication summaries with confidence intervals, and paired differences under common random numbers
-- [ ] Shifting-bottleneck (active-period) metric
+- [x] Named random streams (`sim.stream(name)`, `policy:<owner>:<point>`) with saved and restored state; the root stream's sequence unchanged
+- [ ] Demand and failures on their own streams (opt-in, so default results stay identical)
+- [x] Variance and percentiles in statistics; a per-order cycle-time table
+- [x] Replication summaries with confidence intervals, and paired differences under common random numbers (`replicateScenario`, `pairedComparison`)
+- [x] Shifting-bottleneck (active-period) metric (`ShiftingBottleneck`)
 
 ### Phase 1: every decision point pluggable
 - [x] `Policy` types, decision-point kinds and a registry of today's heuristics as named defaults
