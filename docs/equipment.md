@@ -106,9 +106,11 @@ Utilisation is the share of carriers that are loaded.
     waypoint for every stopped vehicle together. A vehicle may push a
     lower-priority vehicle out of its way, and that vehicle may push in turn.
     Priority goes to the vehicle waiting longest, then one carrying a load.
-    On an 8 × 6 grid over 20 seeds it delivered about 1.8× more loads than
-    the default with 8 vehicles, 4× more with 16, and 13× more with 32, with
-    no stalls.
+    On an 8 × 6 grid over 20 seeds, with 8 to 32 vehicles, it delivered
+    1.8× to 22× more loads than the default, with no stalls. Use it for
+    grid-like layouts. On a single two-way corridor and on a one-way loop,
+    the default did better (`bench/dispatch.ts`). There, two vehicles that
+    meet face to face fall back to the default's step-aside manoeuvre.
 - **Where loads wait and go down:** by default, loads wait on the pickup waypoint, queued along −x, and are set down on the drop-off waypoint.
   - `place: [dx, dz]` on a pickup or drop-off moves that spot off the waypoint, e.g. beside the lane. A vehicle loading or unloading there turns to face it.
   - `queueHeading` (degrees, 0 = +x, 90 = +z) on a pickup is the direction further waiting loads queue in, away from the place. Loads lie along it.

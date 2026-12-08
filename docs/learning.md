@@ -113,3 +113,38 @@ There, nearest-vehicle dispatch and random dispatch deliver the same loads over
 10 seeds, so a learned forklift policy has nothing to win. Compare candidates
 against the built-in rule with `pairedComparison` over several seeds (see
 [statistics](statistics.md)).
+
+## A layout where dispatch binds
+
+`bench/dispatch.ts` sets up two layouts, each with 3 AMRs, 4 pickups at
+different distances and one drop-off:
+
+- **corridor:** one two-way aisle with side spurs. Here the choice of trip
+  decides how often vehicles meet head-on.
+- **loop:** the same stops on a one-way loop. Vehicles never meet; this is
+  the control.
+
+It trains `fleet.linear` weights with CMA-ES on seeds 1–5, then compares them
+with the built-in rule on seeds 101–110, pairing runs by seed. Results:
+
+| Layout, traffic | Built-in rule | Trained | Difference [95% interval] |
+|---|---|---|---|
+| Corridor, reserve | 38.3 loads/h | 75.0 loads/h | +36.7 [18.4, 55.0] |
+| Corridor, pibt | 16.5 loads/h | 61.7 loads/h | +45.2 [23.7, 66.8] |
+| Loop, reserve | 258 s in system | 252 s | −6.0 [−14.3, 2.3], not significant |
+| Loop, pibt | 317 s in system | 306 s | −11.8 [−25.8, 2.3], not significant |
+
+On the corridor, the trained weights deliver about twice as many loads as the
+built-in rule, steadily across seeds. The rule varies from 3 to 74 loads an
+hour. A random choice does no better than the rule.
+
+The weights favour near pickups and loads that have waited longest. Fewer
+trips cross the aisle, so fewer vehicles meet head-on.
+
+On the loop every trip is one lap. There, dispatch changes neither throughput
+nor, significantly, time in system.
+
+So a learned policy is worth training where dispatch shapes congestion, and
+not where travel is fixed. Training takes about 15 s per case on a laptop.
+`test/dispatch.test.ts` keeps the corridor result from regressing.
+
