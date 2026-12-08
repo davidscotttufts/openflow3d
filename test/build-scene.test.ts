@@ -26,8 +26,9 @@ describe('scene builder', async () => {
   // These need `npm run build` (dist/ and the standalone runtime); skipped before it.
   const mod = await import(/* @vite-ignore */ '../bin/build-scene.mjs' as string).catch(() => null);
   const built = (() => {
+    if (!mod) return false;
     try {
-      mod?.buildScenePage({ scenario: goodsToPersonSpec() });
+      mod.buildScenePage({ scenario: goodsToPersonSpec() });
       return true;
     } catch {
       return false;
