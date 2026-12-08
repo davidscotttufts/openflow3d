@@ -101,9 +101,9 @@ describe('MCP server', () => {
   }, 120_000);
 
   it.skipIf(!built)('runs long calls as tasks without blocking, cancels them, and serves the MCP Apps view', async () => {
-    // The long task below runs 500 h per evaluation, over the default 7-day limit: without raising it, the
+    // The long task below runs 500 h per evaluation, over the default 7-day limit (raised here to the 30-day ceiling): without raising it, the
     // task failed validation at once and that raced the cancel (the test saw 'failed' under load).
-    const s = server({ OPENFLOW3D_MCP_MAX_DURATION: String(1000 * 3600) });
+    const s = server({ OPENFLOW3D_MCP_MAX_DURATION: String(30 * 86400) });
     try {
       const meta = { _meta: { 'io.modelcontextprotocol/protocolVersion': '2026-07-28', 'io.modelcontextprotocol/clientCapabilities': { extensions: { 'io.modelcontextprotocol/tasks': {} } } } };
       const d = (await s.call('server/discover', meta)).result;

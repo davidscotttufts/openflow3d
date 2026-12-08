@@ -191,9 +191,9 @@ describe('MCP server: tool arguments', () => {
 
 describe('MCP server: tasks', () => {
   it.skipIf(!built)('answers cheap tools at once while every worker is busy', async () => {
-    // The long tasks run 500 h per evaluation, over the default 7-day limit: without raising it they
+    // The long tasks run 500 h per evaluation, over the default 7-day limit (raised here to the 30-day ceiling): without raising it they
     // failed validation at once (so no worker was busy) and only timing hid it.
-    const s = server(cwd, { OPENFLOW3D_MCP_MAX_DURATION: String(1000 * 3600) });
+    const s = server(cwd, { OPENFLOW3D_MCP_MAX_DURATION: String(30 * 86400) });
     try {
       const variables = [{ name: 'servers', path: 'nodes[id=servers].capacity', type: 'int', min: 1, max: 8 }];
       const long = [];
