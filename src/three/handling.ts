@@ -158,6 +158,8 @@ export const workstationRenderer: EquipmentRenderer = (node, ctx) => {
     const o = op.instantiate();
     o.position.x += ws.operatorAt[0];
     o.position.z += ws.operatorAt[1];
+    // Face the work position (models face +x).
+    o.rotation.y += Math.atan2(ws.operatorAt[1], -ws.operatorAt[0]);
     g.add(o);
     return { object: shadow(g) };
   }
@@ -414,12 +416,31 @@ export const crewRenderer: EquipmentRenderer = (node, ctx) => {
     g.add(o);
     return o;
   });
-  const update = (n: FlowNode) => {
+  // Where each asking node is, to face it while working there.
+  let where: Map<string, { x: number; z: number }> | null = null;
+  const centreOf = (sim: Simulation | undefined, id: string | undefined) => {
+    if (!sim || !id) return null;
+    if (!where) {
+      where = new Map();
+      for (const nd of sim.nodes) {
+        const o = (nd as Partial<{ frame: { origin: { x: number; z: number } } }>).frame?.origin;
+        if (o) where.set(nd.id, { x: o.x, z: o.z });
+      }
+    }
+    return where.get(id) ?? null;
+  };
+  const update = (n: FlowNode, sim?: Simulation) => {
     (n as Crew).members.forEach((m, i) => {
       const o = figures[i]!;
       o.position.set(m.pos.x, m.pos.y, m.pos.z);
-      // Face along the walk (the figure's front is +x).
-      o.rotation.y = -m.yaw;
+      // Walking: face along the walk. Working: face what they work on (the node that asked
+      // for them), unless they stand on it. The figure's front is +x.
+      let yaw = -m.yaw; // rotation about y
+      if (m.state === 'working') {
+        const c = centreOf(sim, m.task?.from);
+        if (c && Math.hypot(c.x - m.pos.x, c.z - m.pos.z) > 0.3) yaw = Math.atan2(-(c.z - m.pos.z), c.x - m.pos.x);
+      }
+      o.rotation.y = yaw;
     });
   };
   update(node);

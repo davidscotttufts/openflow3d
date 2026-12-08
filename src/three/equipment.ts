@@ -334,6 +334,8 @@ export const stationRenderer: EquipmentRenderer = (node, ctx) => {
     const o = place(op, animators);
     o.position.x += ox;
     o.position.z += oz;
+    // Face the load area (models face +x).
+    o.rotation.y += Math.atan2(oz, -ox);
     g.add(o);
     return { object: shadow(g), update: animators.length ? (n, sim) => animators.forEach((x) => x.update(n, sim)) : undefined };
   }
