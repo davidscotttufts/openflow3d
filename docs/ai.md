@@ -110,12 +110,13 @@ The model gets the same tools as an assistant connected to the MCP server
 `explain_bottleneck`), run in-process. It also gets `submit_scenario` to
 hand in its answer and `give_up`. It may use up to 8 tool calls per attempt.
 The submitted scenario is then run on three fixed seeds, whatever seed it
-sets, and each attempt ends in one of three outcomes:
+sets, and each attempt ends in one of four outcomes:
 
 | Outcome | Meaning |
 |---|---|
 | `correct` | Valid, no sanity check fails, every expectation met. |
-| `caught` | Something showed the problem. The scenario failed validation or threw, or the model gave up, or it missed an expectation and the sanity checks above flagged the run with a failure or a warning. |
+| `caught` | The problem showed: the scenario failed validation or threw, a sanity check failed, or the model gave up. |
+| `flagged` | Missed an expectation; nothing failed, but a sanity check warned (for example, arrivals turned away). Correct scenarios raise such warnings too, so this is counted apart from `caught`. |
 | `silent` | Valid, ran clean (no sanity check failed or warned), but missed an expectation. The numbers are wrong and nothing says so. This is the dangerous case. |
 
 The report gives each rate with a 95% Wilson interval, overall, by category
@@ -145,6 +146,6 @@ npm run bench:agents -- --provider anthropic --tasks all --tries 3 --max-usd 10
 
 `--provider mock` (the default) plays scripted answers with no network. The
 test suite uses it to check that every task's reference scenario grades
-`correct` and that wrong answers grade `caught` or `silent`. A mock run says
-nothing about any model: published rates come from a real run, with the
-JSON file that recorded it.
+`correct` and that wrong answers grade `caught`, `flagged` or `silent`. A
+mock run says nothing about any model: published rates come from a real run,
+with the JSON file that recorded it.

@@ -1,6 +1,6 @@
 // The assistant benchmark harness (bench/agents), run offline with the mock
 // provider: every task's reference scenario must grade correct, wrong
-// answers must grade caught or silent, and the tool cap and budget must hold.
+// answers must grade caught, flagged or silent, and the tool cap and budget must hold.
 import { describe, expect, it } from 'vitest';
 import { TASKS } from '../bench/agents/tasks.js';
 import { grade } from '../bench/agents/grade.js';
@@ -53,7 +53,7 @@ describe('assistant benchmark grading', () => {
     expect(g.reason).toContain('mean station utilisation');
   }, 60_000);
 
-  it('the first-exit trap: one station gets all the work, and the sanity checks flag it', () => {
+  it('the first-exit trap: one station gets all the work, and only a warning shows it (flagged)', () => {
     // A conveyor with two exits and no destinations sends every tote to the
     // first: half the capacity, a growing backlog and dropped arrivals.
     const t = task('two-pickers');
@@ -69,8 +69,8 @@ describe('assistant benchmark grading', () => {
       ],
     };
     const g = grade(t, naive, null);
-    expect(g.outcome).toBe('caught');
-    expect(g.byWarning).toBe(true);
+    expect(g.outcome).toBe('flagged');
+    expect(g.checks.some((c) => c.endsWith(':warn'))).toBe(true);
     expect(g.expectations.find((e) => e.name.startsWith('throughput'))?.pass).toBe(false);
   }, 60_000);
 

@@ -115,8 +115,6 @@ export interface Attempt {
   try: number;
   outcome: Outcome;
   reason: string;
-  /** Caught only because a sanity check warned. */
-  byWarning: boolean;
   toolCalls: number;
   turns: number;
   usage: Usage;
@@ -229,7 +227,6 @@ async function attempt(task: Task, n: number, provider: Provider, budget: Budget
     try: n,
     outcome: g.outcome,
     reason: g.reason,
-    byWarning: g.byWarning,
     toolCalls,
     turns,
     usage,
@@ -259,21 +256,19 @@ export interface Rates {
   attempts: number;
   correct: number;
   caught: number;
+  flagged: number;
   silent: number;
-  /** Caught only by a sanity-check warning. */
-  caughtByWarning: number;
   rates: Record<Outcome, { rate: number; low: number; high: number }>;
 }
 
 export function rates(list: Attempt[]): Rates {
   const n = list.length;
   const count = (o: Outcome) => list.filter((a) => a.outcome === o).length;
-  const c = { correct: count('correct'), caught: count('caught'), silent: count('silent') };
+  const c = { correct: count('correct'), caught: count('caught'), flagged: count('flagged'), silent: count('silent') };
   return {
     attempts: n,
     ...c,
-    caughtByWarning: list.filter((a) => a.byWarning).length,
-    rates: { correct: wilson(c.correct, n), caught: wilson(c.caught, n), silent: wilson(c.silent, n) },
+    rates: { correct: wilson(c.correct, n), caught: wilson(c.caught, n), flagged: wilson(c.flagged, n), silent: wilson(c.silent, n) },
   };
 }
 
@@ -396,11 +391,11 @@ export function markdown(r: BenchResult): string {
   out.push('', '| Outcome | Attempts | Rate (95% Wilson interval) |', '|---|---|---|');
   out.push(`| correct | ${s.correct} | ${ci(s.rates.correct)} |`);
   out.push(`| caught | ${s.caught} | ${ci(s.rates.caught)} |`);
+  out.push(`| flagged (warning only) | ${s.flagged} | ${ci(s.rates.flagged)} |`);
   out.push(`| **silent** | ${s.silent} | ${ci(s.rates.silent)} |`);
-  out.push('', `${s.caughtByWarning} of the caught attempts were flagged only by a sanity-check warning.`);
   out.push('', `Tokens: ${s.usage.input} input, ${s.usage.cacheWrite} written to and ${s.usage.cacheRead} read from the cache, ${s.usage.output} output. Estimated cost $${s.costUsd.toFixed(2)}: $${s.costPerTaskUsd.toFixed(3)} per task, $${s.costPerAttemptUsd.toFixed(3)} per attempt (at $${p.price.input}/$${p.price.output} per million input/output tokens).`);
-  out.push('', '## By category', '', '| Category | Attempts | Correct | Caught | Silent |', '|---|---|---|---|---|');
-  for (const [c, x] of Object.entries(r.byCategory)) out.push(`| ${c} | ${x.attempts} | ${ci(x.rates.correct)} | ${ci(x.rates.caught)} | ${ci(x.rates.silent)} |`);
+  out.push('', '## By category', '', '| Category | Attempts | Correct | Caught | Flagged | Silent |', '|---|---|---|---|---|---|');
+  for (const [c, x] of Object.entries(r.byCategory)) out.push(`| ${c} | ${x.attempts} | ${ci(x.rates.correct)} | ${ci(x.rates.caught)} | ${ci(x.rates.flagged)} | ${ci(x.rates.silent)} |`);
   out.push('', '## By task', '', '| Task | Category | Outcomes | Tool calls | Cost | Not correct because |', '|---|---|---|---|---|---|');
   const ids = [...new Set(r.attempts.map((a) => a.task))];
   for (const id of ids) {

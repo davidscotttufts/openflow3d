@@ -15,4 +15,4 @@ export interface Task {
 }
 
 /** How one attempt ended. */
-export type Outcome = 'correct' | 'caught' | 'silent';
+export type Outcome = 'correct' | 'caught' | 'flagged' | 'silent';
