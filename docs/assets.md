@@ -63,7 +63,7 @@ operator: {
 }
 ```
 
-The showcase's `examples/browser/people.ts` builds this from one MakeHuman figure: two builds, four skins, three heights, hair and clothes shades.
+`peopleSlot(base)` (openflow3d/three) builds this from one MakeHuman figure: two builds, four skins, three heights, hair and clothes shades.
 
 ## Level of detail
 

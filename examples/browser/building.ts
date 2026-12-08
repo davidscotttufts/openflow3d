@@ -195,15 +195,28 @@ export function makeBuilding(o: BuildingOptions): Building {
   const spanX = o.x1 - o.x0 < o.z1 - o.z0; // trusses run across x when the building is longer in z
   const [l0, l1] = spanX ? [o.z0, o.z1] : [o.x0, o.x1];
   const n = Math.max(1, Math.round((l1 - l0) / 8));
+  // A column never stands in a door: one that would is moved to the nearer jamb, clear of the
+  // opening and the dock shelter (doors sit between columns, as in real buildings).
+  const clear = (side: Side, u: number) => {
+    for (const d of (o.doors ?? []).filter((x) => x.wall === side)) {
+      const half = (d.width ?? 3.6) / 2 + 0.3;
+      if (Math.abs(u - d.at) < half) return u < d.at ? d.at - half : d.at + half;
+    }
+    return u;
+  };
   for (let i = 0; i <= n; i++) {
     const u = l0 + ((l1 - l0) * i) / n;
     if (spanX) {
-      cols.west.push(boxM(o.x0 + 0.05, 0, u - 0.12, o.x0 + 0.29, H, u + 0.12));
-      cols.east.push(boxM(o.x1 - 0.29, 0, u - 0.12, o.x1 - 0.05, H, u + 0.12));
+      const uw = clear('west', u);
+      const ue = clear('east', u);
+      cols.west.push(boxM(o.x0 + 0.05, 0, uw - 0.12, o.x0 + 0.29, H, uw + 0.12));
+      cols.east.push(boxM(o.x1 - 0.29, 0, ue - 0.12, o.x1 - 0.05, H, ue + 0.12));
       beams.push(boxM(o.x0, H - 0.05, u - 0.08, o.x1, H + 0.4, u + 0.08));
     } else {
-      cols.south.push(boxM(u - 0.12, 0, o.z0 + 0.05, u + 0.12, H, o.z0 + 0.29));
-      cols.north.push(boxM(u - 0.12, 0, o.z1 - 0.29, u + 0.12, H, o.z1 - 0.05));
+      const us = clear('south', u);
+      const un = clear('north', u);
+      cols.south.push(boxM(us - 0.12, 0, o.z0 + 0.05, us + 0.12, H, o.z0 + 0.29));
+      cols.north.push(boxM(un - 0.12, 0, o.z1 - 0.29, un + 0.12, H, o.z1 - 0.05));
       beams.push(boxM(u - 0.08, H - 0.05, o.z0, u + 0.08, H + 0.4, o.z1));
     }
   }

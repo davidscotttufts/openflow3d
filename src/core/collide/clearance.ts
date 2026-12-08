@@ -3,11 +3,12 @@
  * equipment and each other at an instant (`vehicleClashes`), and layout mistakes that make
  * clashes certain (`layoutProblems`). Both only read the simulation, so they never change a run.
  */
+import { TruckDock } from '../equipment/dock.js';
 import { Fleet, FleetPickup } from '../equipment/fleet.js';
 import type { Load } from '../load.js';
 import { type Pose, pose } from '../math.js';
 import type { Simulation } from '../simulation.js';
-import { box } from './shapes.js';
+import { type Placement, type Shape, box } from './shapes.js';
 import { simulationWorld } from './sim.js';
 import { CollisionWorld } from './world.js';
 
@@ -45,6 +46,12 @@ export interface ClearanceOptions {
   bodies?: Record<string, VehicleBody>;
   /** Allowed overlap before it counts, in metres on every side. Default 0.02. */
   margin?: number;
+  /**
+   * The building's structure (columns, walls, racking uprights), for `layoutProblems`: none of
+   * it may stand in a truck bay (the doorway, the trailer's place and the leveler inside) or a
+   * vehicle lane.
+   */
+  structure?: { id: string; shape: Shape; at: Placement }[];
 }
 
 const bodyOf = (f: Fleet, opts: ClearanceOptions): VehicleBody => opts.bodies?.[f.id] ?? BY_KIND[f.kind] ?? AMR_BODY;
@@ -102,12 +109,28 @@ const notLane = (id: string): boolean => /#lane\d+$/.test(id);
  * Layout mistakes that make vehicles drive into things:
  * - a forklift pickup whose waiting load stands under the stopped forklift (its `place`
  *   should be about `carry.ahead` in front of the waypoint);
- * - a vehicle lane running through fixed equipment (conveyors, tables, cell posts).
+ * - a vehicle lane running through fixed equipment (conveyors, tables, cell posts) or the
+ *   building's structure (`opts.structure`);
+ * - structure standing in a truck bay: the doorway, the trailer's place outside, or the
+ *   leveler and the space to work it inside.
  * Each is one sentence naming the node.
  */
 export function layoutProblems(sim: Simulation, opts: ClearanceOptions = {}): string[] {
   const out: string[] = [];
   const fixed = clearanceWorld(sim);
+  for (const s of opts.structure ?? []) fixed.add(s.id, s.shape, s.at, 'structure');
+  const structure = new CollisionWorld();
+  for (const s of opts.structure ?? []) structure.add(s.id, s.shape, s.at);
+  for (const n of sim.nodes) {
+    if (!(n instanceof TruckDock)) continue;
+    // The bay in the dock's frame: the trailer outside (−x), the door at x = 0, 3 m inside.
+    const f = n.frame;
+    const x0 = -n.trailer.length - 1;
+    const x1 = 3;
+    const c = (x0 + x1) / 2;
+    const hits = structure.overlaps(box(x1 - x0, Math.max(3.4, n.trailer.width + 0.8), 4.2), { x: f.origin.x + Math.cos(f.yaw) * c, y: f.origin.y - 1.5, z: f.origin.z + Math.sin(f.yaw) * c, yaw: f.yaw });
+    if (hits.length) out.push(`${n.id}: ${hits.join(', ')} ${hits.length > 1 ? 'stand' : 'stands'} in the truck bay (doorway, trailer or leveler)`);
+  }
   for (const n of sim.nodes) {
     if (!(n instanceof Fleet)) continue;
     const b = bodyOf(n, opts);
@@ -123,7 +146,7 @@ export function layoutProblems(sim: Simulation, opts: ClearanceOptions = {}): st
       const len = Math.hypot(B.x - A.x, B.z - A.z);
       if (len < 1e-9) return;
       const hits = fixed.overlaps(box(len, b.width, b.height ?? 2), { x: (A.x + B.x) / 2, y: Math.min(A.y, B.y) + 0.02, z: (A.z + B.z) / 2, yaw: Math.atan2(B.z - A.z, B.x - A.x) }, notLane);
-      const nodes = [...new Set(hits.map((h) => h.split('#')[0]))];
+      const nodes = [...new Set(hits.map((h) => (structure.has(h) ? h : h.split('#')[0])))];
       if (nodes.length) out.push(`${n.id}: lane ${n.waypointIds[a]}–${n.waypointIds[c]} runs through ${nodes.join(', ')}`);
     });
   }

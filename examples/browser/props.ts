@@ -4,7 +4,7 @@
 // the engine's gantry and moves with the simulation.
 //
 // Models (examples/assets, credited in NOTICE): pallet racking, pallet jack, packing station
-// and the pallet under each load by Open Robotics (CC BY 4.0); the packers are MakeHuman figures (CC0, see people.ts).
+// and the pallet under each load by Open Robotics (CC BY 4.0); the packers are MakeHuman figures (CC0, peopleSlot in src/three/people.ts).
 // Everything else here is drawn in code.
 import { type FlowNode, type Load, Palletizer, type Simulation, pose } from '../../src/core/index.js';
 import type { EquipmentRenderer } from '../../src/three/index.js';

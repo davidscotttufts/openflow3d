@@ -4,7 +4,7 @@
 // in Web Workers on the visitor's own machine.
 import { type HeatKind, type Load, type SweepResult, Timeline, TruckDock, buildScenario, capacitySweep, failures } from '../../src/core/index.js';
 import type { DockSpec } from '../../src/scenario/spec.js';
-import { type EquipmentRenderer, FlowView, type ModelLibrary, dockRenderer, loadModels } from '../../src/three/index.js';
+import { type EquipmentRenderer, FlowView, type ModelLibrary, dockRenderer, loadModels, peopleSlot } from '../../src/three/index.js';
 import { ScenarioPool } from '../../src/worker/index.js';
 import { DoubleSide, MOUSE, type Material, type Mesh, type MeshStandardMaterial, type Object3D, TOUCH, Vector3 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -13,7 +13,6 @@ import { fulfilmentCentreSpec } from '../scenarios/fulfilment-centre.js';
 import { makeBuilding } from './building.js';
 import { makeSkuLabels } from './labels.js';
 import { type PalletLayer, makePalletLayer } from './pallets.js';
-import { peopleSlot } from './people.js';
 import { type Props, makeProps, placing, robotPalletizer } from './props.js';
 
 const q = new URLSearchParams(location.search);

@@ -1,8 +1,8 @@
-// The people in the showcase: one MakeHuman figure (CC0) with "DNA" per person. Two builds
-// (man, woman) share a rig and clip names; each person gets a skin (four), a height
-// (three), hair and clothes shades, all from a stable key, so the same layout always has
-// the same people and a new layout gets a new mix.
-import type { ModelSpec } from '../../src/three/index.js';
+// People with "DNA": one MakeHuman figure (CC0, in examples/assets) varied per person. Two
+// builds (man, woman) share a rig and clip names; each person gets a skin (four), a height
+// (three), hair and clothes shades, all from a stable key, so the same layout always has the
+// same people and a new layout gets a new mix.
+import type { ModelSpec } from './models.js';
 import { type Material, type Mesh, type MeshStandardMaterial, type Object3D, SRGBColorSpace, type Texture, TextureLoader } from 'three';
 
 export const SEXES = ['male', 'female'] as const;
@@ -47,7 +47,12 @@ const CLOTHES: [number, number, number][] = [[1, 1, 1], [0.82, 0.88, 0.95], [1, 
 
 /**
  * The `operator` model slot: both builds, varied per person. `base` is where the files are
- * (human-male.glb, human-female.glb and the skin-<sex>-<skin>.webp textures).
+ * (human-male.glb, human-female.glb and the skin-<sex>-<skin>.webp textures from
+ * openflow3d's examples/assets; CC0). Clips: Walk, Work and Idle, by what each person is doing.
+ *
+ * ```ts
+ * const models = await loadModels({ operator: peopleSlot('/assets/') });
+ * ```
  */
 export function peopleSlot(base: string): ModelSpec {
   const loader = new TextureLoader();

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { distributionCentreSpec } from '../examples/scenarios/distribution-centre.js';
-import { Simulation, clearanceWorld, layoutProblems, vehicleClashes } from '../src/core/index.js';
+import { Simulation, box, clearanceWorld, layoutProblems, vehicleClashes } from '../src/core/index.js';
 import { buildScenario } from '../src/scenario/index.js';
 
 const build = (edit?: (spec: ReturnType<typeof distributionCentreSpec>) => void) => {
@@ -35,5 +35,15 @@ describe('vehicle clearance', () => {
     const problems = layoutProblems(sim);
     expect(problems.length).toBe(3);
     expect(problems[0]).toMatch(/under the forklift/);
+  });
+
+  it('finds a building column standing in a truck bay; columns between the bays are fine', () => {
+    const sim = build();
+    const docks = [...sim.nodes].filter((n) => n.id.startsWith('out-')) as unknown as { id: string; frame: { origin: { x: number; z: number } } }[];
+    const d = docks[0]!;
+    const column = (id: string, x: number, z: number) => ({ id, shape: box(0.3, 0.3, 8), at: { x, y: 0, z } });
+    // In the doorway, then 4 m along the wall (between two docks 8 m apart).
+    const problems = layoutProblems(sim, { structure: [column('C7', d.frame.origin.x, d.frame.origin.z), column('C8', d.frame.origin.x + 4, d.frame.origin.z)] });
+    expect(problems).toEqual([`${d.id}: C7 stands in the truck bay (doorway, trailer or leveler)`]);
   });
 });

@@ -102,9 +102,11 @@ export function fulfilmentCentreSpec(opts: FulfilmentCentreOptions = {}): Scenar
   nodes.push(T('home', [RET_X, H, top], 270, [{ straight: top - zU }, { arc: [1.5, 180] }], ['a1']));
   for (let i = 0; i < n; i++) {
     const zs = top + i * pitch;
-    nodes.push(T(`spur${i + 1}`, [OUT_X, H, zs], 90, [{ arc: [1, 90] }, { straight: 0.5 }], [stationIds[i]!]));
+    // The spur ends half a metre short of the station and the exit starts half a metre past
+    // it, so the next tote waits beside the one being picked, not on top of it.
+    nodes.push(T(`spur${i + 1}`, [OUT_X, H, zs], 90, [{ arc: [1, 90] }], [stationIds[i]!]));
     nodes.push({ type: 'station', id: stationIds[i]!, position: [-6.5, H, zs + 1], yaw: 90, processTime: { uniform: [5, 9] }, output: `exit${i + 1}` });
-    nodes.push(T(`exit${i + 1}`, [-6.5, H, zs + 1], 180, [{ straight: 0.5 }, { arc: [1, 90] }], [retIds[n - i]!]));
+    nodes.push(T(`exit${i + 1}`, [-7, H, zs + 1], 180, [{ arc: [1, 90] }], [retIds[n - i]!]));
   }
 
   // The case-handling hall, beside the storage system.
