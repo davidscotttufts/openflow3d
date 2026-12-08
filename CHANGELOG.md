@@ -4,6 +4,7 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
 
 ## Unreleased
 
+- **Bundle budget:** the standalone `openflow3d.js` budget is now 295 KiB gzipped (was 285), for the traffic planner, truck wells and pallet stacks, with room for collision and height checks.
 - **Pallets show what is on them:** a pallet lists its stack in `pallet.data.stack` (`PalletStack`: case count, case size, layer pattern, deck height): the palletizer writes it when it closes a pallet and the depalletizer counts it down case by case. `palletPattern()` gives the layer pattern for a case size. `LoadLayer.skip` leaves out loads another layer draws; the showcase draws each pallet as the wooden pallet and exactly the cases on it, so pallets shrink as they are emptied.
 - **SKU labels (showcase):** totes near the camera carry a printed label with their real SKU and a barcode on all four sides (`examples/browser/labels.ts`, one instanced mesh and a 128-cell label atlas reused as the camera moves).
 - **People face their work:** station and workstation operators turn to face the load area (they used to keep the model's own heading), and a crew member working at a station faces that station instead of the way they last walked.
