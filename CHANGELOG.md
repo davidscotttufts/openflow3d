@@ -4,6 +4,7 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
 
 ## Unreleased
 
+- **Phones and tablets:** FlowView `quality` ('auto' | 'high' | 'low'); 'auto' drops antialiasing, shadows and high-DPI pixels on small touch screens and low-memory devices. `KpiPanel` becomes a bottom sheet below 640 px (`sheet`), showing the first figure until opened.
 - **Getting started:** a StackBlitz starter (`examples/starter`), a 5-minute tutorial and a guide for SimPy users in the docs.
 - **Bottleneck callouts:** FlowView's `bottlenecks` option (and `setBottlenecks`) labels the busiest parts and fullest conveyors in 3D while they are above a threshold (moving average; default 85%, at most 3), e.g. "lift 1 · 92% busy". `view.bottlenecks` lists them; `HeatLayer.anchor(id)` gives their positions. Scene pages: `openflow3d build --bottlenecks`. New string `bottleneck` for translations.
 - **MCP server:** `openflow3d-mcp` (stdio) gives AI assistants `scenario_schema`, `validate_scenario`, `run_scenario`, `compare_scenarios` and `capacity_sweep`. See docs/ai.md.

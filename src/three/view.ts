@@ -104,6 +104,12 @@ export interface FlowViewOptions {
    * Default: the user's `prefers-reduced-motion` setting.
    */
   reducedMotion?: boolean;
+  /**
+   * Picture quality. 'high': antialiasing, shadows, up to 2× pixel ratio.
+   * 'low': no antialiasing or shadows, 1× pixels (phones, tablets, old laptops).
+   * 'auto' (default): 'low' on touch devices with small screens or little memory.
+   */
+  quality?: 'auto' | 'high' | 'low';
   /** Keyboard control when the canvas has focus (see `strings.keyboardHelp`). Default true. */
   keyboard?: boolean;
 }
@@ -167,6 +173,8 @@ export class FlowView {
   readonly strings: Strings;
   /** True when motion is reduced (no camera easing; no autoplay by default). */
   readonly reducedMotion: boolean;
+  /** The picture quality in use ('auto' resolved). */
+  readonly quality: 'high' | 'low';
   private readonly liveEl: HTMLDivElement;
   private readonly helpEl: HTMLDivElement;
   private readonly keyboard: boolean;
@@ -183,13 +191,16 @@ export class FlowView {
     this.reducedMotion = opts.reducedMotion ?? !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     this.keyboard = opts.keyboard ?? true;
 
+    this.quality = opts.quality && opts.quality !== 'auto' ? opts.quality : autoQuality();
+
     // Renderer
     this.ownsRenderer = !opts.renderer;
-    this.renderer = opts.renderer ?? new WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
-    this.renderer.setPixelRatio(Math.min(2, globalThis.devicePixelRatio ?? 1));
+    const low = this.quality === 'low';
+    this.renderer = opts.renderer ?? new WebGLRenderer({ antialias: !low, preserveDrawingBuffer: true, powerPreference: low ? 'low-power' : 'high-performance' });
+    this.renderer.setPixelRatio(low ? 1 : Math.min(2, globalThis.devicePixelRatio ?? 1));
     this.renderer.outputColorSpace = SRGBColorSpace;
     this.renderer.toneMapping = ACESFilmicToneMapping;
-    this.renderer.shadowMap.enabled = this.theme.shadows;
+    this.renderer.shadowMap.enabled = this.theme.shadows && !low;
     this.renderer.shadowMap.type = PCFSoftShadowMap;
     const canvas = this.renderer.domElement;
     canvas.style.display = 'block';
@@ -222,7 +233,7 @@ export class FlowView {
 
     // Scene
     this.scene.background = new Color(this.theme.background);
-    this.lighting = applyLighting(this.scene, this.renderer, opts.lighting ?? 'daylight', this.theme.shadows);
+    this.lighting = applyLighting(this.scene, this.renderer, opts.lighting ?? 'daylight', this.theme.shadows && !low);
     const sun = this.lighting.sun;
     this.scene.add(this.equipment);
 
@@ -1151,6 +1162,15 @@ function hidden(container: HTMLElement, id?: string): HTMLDivElement {
   el.style.cssText = 'position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0';
   container.appendChild(el);
   return el;
+}
+
+/** 'low' on touch devices with a small screen or little memory, else 'high'. */
+function autoQuality(): 'high' | 'low' {
+  const g = globalThis as { matchMedia?: (q: string) => { matches: boolean }; navigator?: { deviceMemory?: number }; innerWidth?: number };
+  const touch = !!g.matchMedia?.('(pointer: coarse)').matches;
+  const small = (g.innerWidth ?? 1920) < 900;
+  const memory = g.navigator?.deviceMemory;
+  return (touch && small) || (memory !== undefined && memory < 4) ? 'low' : 'high';
 }
 
 function overlay(container: HTMLElement, cls: string, theme: Theme): HTMLDivElement {

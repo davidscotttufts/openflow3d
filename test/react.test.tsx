@@ -121,6 +121,19 @@ describe('React UI kit', () => {
     expect(screen.getByRole('img', { name: /Processed: latest 1/ })).toBeTruthy();
   });
 
+  it('KpiPanel as a bottom sheet shows the first figure, and the rest when opened', () => {
+    const { view } = setup();
+    render(
+      <KpiPanel view={view} sheet kpis={[{ label: 'First', value: () => 1 }, { label: 'Second', value: () => 2 }]} />,
+    );
+    const toggle = screen.getByRole('button', { name: /Key figures \(2\)/ });
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(screen.getByText('First')).toBeTruthy();
+    expect(screen.queryByText('Second')).toBeNull();
+    fireEvent.click(toggle);
+    expect(screen.getByText('Second')).toBeTruthy();
+  });
+
   it('ScenarioSliders commit on release only', () => {
     const changes: [string, number][] = [];
     render(

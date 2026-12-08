@@ -24,8 +24,29 @@ export interface KpiPanelProps {
   history?: number;
   /** Real milliseconds between refreshes of the numbers. Default 250. */
   refreshMs?: number;
+  /**
+   * On narrow screens (or when true), show the panel as a sheet along the bottom
+   * of the view that opens and closes, with the first figure always visible.
+   * 'auto' (default): below 640 px wide. false: always the full panel.
+   */
+  sheet?: boolean | 'auto';
   className?: string;
   style?: CSSProperties;
+}
+
+/** True while the window is narrower than `px`. */
+function useNarrow(px: number, on: boolean): boolean {
+  const query = `(max-width: ${px - 0.02}px)`;
+  const mm = typeof globalThis.matchMedia === 'function' ? globalThis.matchMedia(query) : null;
+  const [narrow, setNarrow] = useState(on && !!mm?.matches);
+  useEffect(() => {
+    if (!on || !mm) return setNarrow(false);
+    const f = () => setNarrow(mm.matches);
+    f();
+    mm.addEventListener?.('change', f);
+    return () => mm.removeEventListener?.('change', f);
+  }, [on, query]);
+  return narrow;
 }
 
 /** Live figures, with optional charts over simulation time. */
@@ -39,6 +60,9 @@ export function KpiPanel(props: KpiPanelProps) {
   const sampleEvery = props.sampleEvery ?? 30;
   const keep = props.history ?? 120;
   const refreshMs = props.refreshMs ?? 250;
+  const narrow = useNarrow(640, props.sheet === 'auto' || props.sheet === undefined);
+  const asSheet = props.sheet === true || narrow;
+  const [open, setOpen] = useState(false);
 
   useEffect(() => {
     if (!view) return;
@@ -82,13 +106,39 @@ export function KpiPanel(props: KpiPanelProps) {
 
   if (!view) return null;
   const sim = view.sim;
+  const title = ((view as { strings?: Strings } | null)?.strings ?? defaultStrings).keyFigures;
+  const shown = asSheet && !open ? props.kpis.slice(0, 1) : props.kpis;
+  const sheetStyle: CSSProperties = {
+    ...panel,
+    position: 'absolute',
+    left: 8,
+    right: 8,
+    bottom: 8,
+    top: 'auto',
+    minWidth: 0,
+    maxHeight: open ? '60%' : undefined,
+    overflowY: 'auto',
+    display: 'grid',
+    gap: 6,
+    zIndex: 4,
+  };
   return (
     <section
-      aria-label={((view as { strings?: Strings } | null)?.strings ?? defaultStrings).keyFigures}
+      aria-label={title}
       className={props.className}
-      style={props.className ? props.style : { ...panel, display: 'grid', gap: 6, minWidth: 220, ...props.style }}
+      style={props.className ? props.style : asSheet ? sheetStyle : { ...panel, display: 'grid', gap: 6, minWidth: 220, ...props.style }}
     >
-      {props.kpis.map((k) => {
+      {asSheet ? (
+        <button
+          type="button"
+          aria-expanded={open}
+          onClick={() => setOpen((o) => !o)}
+          style={{ font: 'inherit', fontWeight: 600, background: 'none', border: 0, padding: '2px 0', textAlign: 'left', cursor: 'pointer', minHeight: 32 }}
+        >
+          {open ? '▾' : '▸'} {title} ({props.kpis.length})
+        </button>
+      ) : null}
+      {shown.map((k) => {
         const val = k.value(sim);
         const fmt = k.format ?? ((x: number) => Math.round(x).toLocaleString());
         const s = series.current.get(k.label);
