@@ -1,0 +1,164 @@
+import type { KpiDef } from '../core/export.js';
+import { Simulation } from '../core/simulation.js';
+import { type BuiltScenario, buildScenario } from './build.js';
+import { assertScenario } from './validate.js';
+
+/** Mean and confidence interval of a set of replications. */
+export interface Summary {
+  /** Number of values. */
+  n: number;
+  mean: number;
+  /** Sample standard deviation. */
+  sd: number;
+  /** Half-width of the confidence interval (Student t), 0 with fewer than two values. */
+  half: number;
+  low: number;
+  high: number;
+  /** Confidence level, e.g. 0.95. */
+  level: number;
+}
+
+// Two-sided Student t critical values for df 1–30, then 40, 60, 120 and ∞.
+const T_DF = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 40, 60, 120, Infinity];
+const T_TABLE: Record<string, number[]> = {
+  '0.9': [6.314, 2.92, 2.353, 2.132, 2.015, 1.943, 1.895, 1.86, 1.833, 1.812, 1.796, 1.782, 1.771, 1.761, 1.753, 1.746, 1.74, 1.734, 1.729, 1.725, 1.721, 1.717, 1.714, 1.711, 1.708, 1.706, 1.703, 1.701, 1.699, 1.697, 1.684, 1.671, 1.658, 1.645],
+  '0.95': [12.706, 4.303, 3.182, 2.776, 2.571, 2.447, 2.365, 2.306, 2.262, 2.228, 2.201, 2.179, 2.16, 2.145, 2.131, 2.12, 2.11, 2.101, 2.093, 2.086, 2.08, 2.074, 2.069, 2.064, 2.06, 2.056, 2.052, 2.048, 2.045, 2.042, 2.021, 2.0, 1.98, 1.96],
+  '0.99': [63.657, 9.925, 5.841, 4.604, 4.032, 3.707, 3.499, 3.355, 3.25, 3.169, 3.106, 3.055, 3.012, 2.977, 2.947, 2.921, 2.898, 2.878, 2.861, 2.845, 2.831, 2.819, 2.807, 2.797, 2.787, 2.779, 2.771, 2.763, 2.756, 2.75, 2.704, 2.66, 2.617, 2.576],
+};
+
+/** The two-sided Student t critical value for `df` degrees of freedom at `level` (0.9, 0.95 or 0.99). */
+export function tCritical(df: number, level = 0.95): number {
+  const row = T_TABLE[String(level)];
+  if (!row) throw new Error(`tCritical: level must be 0.9, 0.95 or 0.99 (got ${level})`);
+  if (!(df >= 1)) return Number.NaN;
+  // Between tabulated df, use the next lower one (conservative).
+  let i = 0;
+  while (i + 1 < T_DF.length && (T_DF[i + 1] as number) <= df) i++;
+  return row[i] as number;
+}
+
+/** Mean, standard deviation and a Student-t confidence interval of independent replications. */
+export function summarize(values: readonly number[], level = 0.95): Summary {
+  const n = values.length;
+  const mean = n ? values.reduce((a, b) => a + b, 0) / n : Number.NaN;
+  const sd = n > 1 ? Math.sqrt(values.reduce((a, v) => a + (v - mean) ** 2, 0) / (n - 1)) : 0;
+  const half = n > 1 ? (tCritical(n - 1, level) * sd) / Math.sqrt(n) : 0;
+  return { n, mean, sd, half, low: mean - half, high: mean + half, level };
+}
+
+export interface ReplicateOptions {
+  /** Seeds, one run each. Default 1–10. */
+  seeds?: number[];
+  /** Seconds to run. Default: the scenario's duration, else 3600. */
+  duration?: number;
+  /** KPIs to collect. Default: the scenario's `kpis`. */
+  kpis?: (built: BuiltScenario) => KpiDef[];
+  /** Confidence level: 0.9, 0.95 (default) or 0.99. */
+  level?: number;
+}
+
+export interface Replication {
+  kpis: string[];
+  seeds: number[];
+  /** values[kpi][seed index]. */
+  values: number[][];
+  summary: Summary[];
+}
+
+function runOnce(scenario: unknown, seed: number, duration: number | undefined, kpis?: (b: BuiltScenario) => KpiDef[]): { names: string[]; values: number[] } {
+  const spec = assertScenario(scenario);
+  const sim = new Simulation({ seed, dt: spec.dt });
+  const built = buildScenario(sim, spec);
+  const defs = kpis ? kpis(built) : built.kpis;
+  sim.run(duration ?? spec.duration ?? 3600);
+  return { names: defs.map((d) => d.name), values: defs.map((d) => d.value(sim)) };
+}
+
+/**
+ * Run a scenario once per seed and summarise every KPI with a confidence
+ * interval. Runs in this thread; for many or long runs, use `ScenarioPool` and
+ * `summarizeResults`.
+ */
+export function replicateScenario(scenario: unknown, opts: ReplicateOptions = {}): Replication {
+  const seeds = opts.seeds ?? [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+  if (!seeds.length) throw new Error('replicateScenario: no seeds');
+  const runs = seeds.map((s) => runOnce(scenario, s, opts.duration, opts.kpis));
+  const kpis = runs[0]!.names;
+  const values = kpis.map((_, k) => runs.map((r) => r.values[k] as number));
+  return { kpis, seeds, values, summary: values.map((v) => summarize(v, opts.level)) };
+}
+
+export interface PairedDifference {
+  kpi: string;
+  /** Baseline mean. */
+  base: Summary;
+  /** Variant mean. */
+  variant: Summary;
+  /** Variant minus baseline, paired by seed (common random numbers). */
+  diff: Summary;
+  /** Mean difference as a share of the baseline mean. */
+  relative: number;
+  /** True when the interval of the difference excludes zero. */
+  significant: boolean;
+}
+
+/**
+ * Compare a variant with a baseline over the same seeds, pairing runs by seed
+ * (common random numbers), so the difference's interval is much tighter than
+ * comparing two independent sets. With named random streams for decisions
+ * (`sim.stream`), demand and failures are identical in each pair.
+ */
+export function pairedComparison(baseline: unknown, variant: unknown, opts: ReplicateOptions = {}): PairedDifference[] {
+  const a = replicateScenario(baseline, opts);
+  const b = replicateScenario(variant, opts);
+  return pairValues(a.kpis, a.values, b.kpis, b.values, opts.level);
+}
+
+function pairValues(namesA: string[], valsA: number[][], namesB: string[], valsB: number[][], level?: number): PairedDifference[] {
+  const out: PairedDifference[] = [];
+  namesA.forEach((kpi, i) => {
+    const j = namesB.indexOf(kpi);
+    if (j < 0) return;
+    const av = valsA[i]!;
+    const bv = valsB[j]!;
+    const n = Math.min(av.length, bv.length);
+    const d = Array.from({ length: n }, (_, k) => (bv[k] as number) - (av[k] as number));
+    const base = summarize(av.slice(0, n), level);
+    const diff = summarize(d, level);
+    out.push({
+      kpi,
+      base,
+      variant: summarize(bv.slice(0, n), level),
+      diff,
+      relative: base.mean !== 0 ? diff.mean / Math.abs(base.mean) : 0,
+      significant: n > 1 && (diff.low > 0 || diff.high < 0),
+    });
+  });
+  return out;
+}
+
+/** Summarise `ScenarioPool` results (one per seed) KPI by KPI. */
+export function summarizeResults(results: readonly { kpis: { name: string; value: number }[] }[], level = 0.95): { kpi: string; summary: Summary }[] {
+  if (!results.length) return [];
+  return results[0]!.kpis.map((k) => ({
+    kpi: k.name,
+    summary: summarize(
+      results.map((r) => r.kpis.find((x) => x.name === k.name)?.value ?? Number.NaN),
+      level,
+    ),
+  }));
+}
+
+/** Paired differences between two sets of `ScenarioPool` results run with the same seeds in the same order. */
+export function pairResults(
+  baseline: readonly { kpis: { name: string; value: number }[] }[],
+  variant: readonly { kpis: { name: string; value: number }[] }[],
+  level = 0.95,
+): PairedDifference[] {
+  if (!baseline.length || !variant.length) return [];
+  const names = (rs: readonly { kpis: { name: string }[] }[]) => rs[0]!.kpis.map((k) => k.name);
+  const vals = (rs: readonly { kpis: { name: string; value: number }[] }[], ns: string[]) => ns.map((n) => rs.map((r) => r.kpis.find((k) => k.name === n)?.value ?? Number.NaN));
+  const na = names(baseline);
+  const nb = names(variant);
+  return pairValues(na, vals(baseline, na), nb, vals(variant, nb), level);
+}

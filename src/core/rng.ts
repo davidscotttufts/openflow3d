@@ -42,4 +42,39 @@ export class Rng {
   chance(p: number): boolean {
     return this.next() < p;
   }
+
+  /** The generator's internal state, to save and later restore with `setState`. */
+  getState(): number {
+    return this.state;
+  }
+
+  /** Restore a state saved with `getState`: the same numbers follow as after the save. */
+  setState(state: number): void {
+    this.state = state >>> 0;
+  }
+
+  /**
+   * An independent generator for a named stream, derived from a seed and the
+   * name only. Two streams with different names don't share draws, so drawing
+   * from one never shifts the numbers of another.
+   */
+  static derive(seed: number, name: string): Rng {
+    return new Rng(streamSeed(seed, name));
+  }
+}
+
+/** The seed of the named stream of `seed` (FNV-1a over the name, mixed with the seed). */
+export function streamSeed(seed: number, name: string): number {
+  let h = 0x811c9dc5 ^ (seed >>> 0);
+  for (let i = 0; i < name.length; i++) {
+    h ^= name.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  // Final avalanche (murmur3 fmix32) so nearby names give unrelated seeds.
+  h ^= h >>> 16;
+  h = Math.imul(h, 0x85ebca6b);
+  h ^= h >>> 13;
+  h = Math.imul(h, 0xc2b2ae35);
+  h ^= h >>> 16;
+  return h >>> 0;
 }

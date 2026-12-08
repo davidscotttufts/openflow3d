@@ -4,6 +4,10 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
 
 ## Unreleased
 
+- **Random streams:** `sim.stream(name)` gives a named random stream that depends only on the seed and the name, so a policy drawing from it never shifts arrivals or failures (common random numbers); `Rng.getState()`/`setState()`, `Rng.derive()`, `streamSeed()`. Phase 0 of the v1.x AI roadmap; every existing run is unchanged.
+- **Statistics:** `Stat` has `variance` and `stdev`, and `quantile(q)` when values are kept (`stat.keep()`, or `new Simulation({ keepSamples: true })`); `metrics.statNames()`.
+- **Replications:** `replicateScenario` (KPI means with Student-t confidence intervals), `pairedComparison` (variant minus baseline, paired by seed), `summarizeResults` and `pairResults` for `ScenarioPool` results, `summarize`, `tCritical`. docs/statistics.md.
+- **Shifting bottlenecks:** `ShiftingBottleneck` applies the active-period method (sampled) and reports each part's sole and shifting share of time as the bottleneck.
 - **Return to origin:** `PickRelease` option `returnTo: 'origin'` (scenario `release.returnTo`) sends a picked tote back to the aisle it came from instead of clearing its destination, so several aisles can share one conveyor loop. The default, `'any'`, is unchanged.
 - **Fulfilment centre example:** `examples/scenarios/fulfilment-centre.json` (from `fulfilment-centre.ts`): 8 shuttle aisles (96 shuttles, 16 lifts, over 6,000 totes) and 10 pick stations on one 130 m loop, plus a case hall with trucks, a depalletizer, a tilt-tray sorter, palletizers and forklifts.
 - **New front page:** the live demo is now that fulfilment centre, with live figures, an aisle failure to try, bottleneck callouts and a capacity sweep that runs in Web Workers in the page. The goods-to-person demo moved to `goods-to-person.html`.

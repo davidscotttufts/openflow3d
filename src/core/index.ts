@@ -4,7 +4,7 @@ export { Track, type TrackOptions, type BlockedPolicy, type Router } from './tra
 export { Path, PathBuilder } from './path.js';
 export { Load, type LoadInit, type LoadSize, type FlowNode, type HistoryEntry, type BusySource, type Failable, type FailableParts } from './load.js';
 export { Metrics, Stat, BusyTracker } from './metrics.js';
-export { Rng } from './rng.js';
+export { Rng, streamSeed } from './rng.js';
 export { EventQueue, type ScheduledEvent } from './events.js';
 export { Mover, travelTime, travelledAt, type MotionLimits } from './motion.js';
 export { type Vec3, type Pose, type Frame, vec3, pose, setPose, toWorld, distance, DEG } from './math.js';
@@ -52,7 +52,7 @@ export {
 } from './demand.js';
 export { Failures, failures, type FailureTarget, type FailureEvent, type RandomFailureOptions } from './failures.js';
 export { Monitor, monitor, type HeatKind, type MonitorOptions } from './monitor.js';
-export { busyTotals, markBusy, utilisationReport, type BusyMark, type BusyShare } from './bottleneck.js';
+export { busyTotals, markBusy, utilisationReport, ShiftingBottleneck, type BusyMark, type BusyShare, type ShiftingOptions, type BottleneckShare } from './bottleneck.js';
 export * from './collide/index.js';
 export { KpiRecorder, toCSV, historyCSV, summary, type KpiDef, type KpiRow } from './export.js';
 export type { SimEvents, HistoryRow } from './simulation.js';
