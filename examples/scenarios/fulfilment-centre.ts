@@ -110,7 +110,7 @@ export function fulfilmentCentreSpec(opts: FulfilmentCentreOptions = {}): Scenar
   // The case-handling hall, beside the storage system.
   if (opts.caseHall ?? true) {
     const hall = distributionCentreSpec({ lanes: 4, forklifts: 3, inboundEvery: 1200 });
-    for (const node of hall.nodes) nodes.push(shift(node, 0, last + 16));
+    for (const node of hall.nodes) nodes.push(shift(node, -12, last + 16));
   }
 
   return {

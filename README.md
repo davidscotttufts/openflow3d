@@ -6,7 +6,7 @@
 
 ### [▶ Open the live fulfilment centre](https://davidscotttufts.github.io/openflow3d/)
 
-8 shuttle aisles (96 shuttles, 16 lifts), 10 goods-to-person stations on one 130 m loop, a tilt-tray sorter, palletizers, forklifts and trucks: over 6,000 loads, each one simulated in your browser and drawn at frame rate. Break an aisle and watch the work reroute. Click **Measure its capacity** and the page runs a 12-simulation capacity study on your machine's cores (about 12 seconds on a recent laptop). Nothing runs on a server.
+8 shuttle aisles (96 shuttles, 16 lifts), 10 goods-to-person stations on one 130 m loop, a tilt-tray sorter, palletizers, forklifts and trucks: over 6,000 loads, each one simulated in your browser and drawn at frame rate. Take the guided tour, change the order rate, or break an aisle and watch the work reroute. Click **Measure its capacity** and the page runs a 12-simulation capacity study on your machine's cores (about 12 seconds on a recent laptop). Nothing runs on a server.
 
 openflow3d is an open-source (Apache-2.0) **discrete-event simulation engine and real-time 3D renderer, built as one thing**, for conveyors, automated storage, shuttles, lifts, sorters, robots, workstations and the loads moving between them.
 

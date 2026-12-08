@@ -33,19 +33,27 @@
   body.hero-off #hide-hero { position: static; margin-left: 10px; }
   body.hero-off #hero { display: flex; align-items: center; }
 
-  #bar { top: 16px; right: 16px; padding: 8px 10px; display: flex; gap: 12px; flex-wrap: wrap; justify-content: flex-end; max-width: calc(100vw - 520px); }
+  #bar { top: 16px; right: 16px; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; max-width: calc(100vw - 520px); }
+  body.hero-off #bar { max-width: calc(100vw - 380px); }
+  #bar .row { display: flex; gap: 12px; flex-wrap: wrap; justify-content: flex-end; }
+  select { font: inherit; border: 1px solid var(--line); background: #fff; color: var(--ink); border-radius: 8px; padding: 4px 6px; }
+  .spark { display: inline-block; vertical-align: middle; margin-left: 8px; }
+  .spark path { fill: none; stroke: var(--accent); stroke-width: 1.6; }
+  .spark line { stroke: #9aa3ad; stroke-dasharray: 2 2; }
+  #toast input { font: 12px ui-monospace, Menlo, monospace; margin-top: 6px; }
   #bar .group { display: flex; gap: 4px; align-items: center; }
   #bar .label { color: var(--muted); font-size: 12px; margin-right: 2px; }
   #play { min-width: 62px; font-weight: 600; }
+  #tour { min-width: 84px; }
 
-  #proof { left: 16px; right: 16px; bottom: 16px; padding: 10px 8px; display: grid; grid-template-columns: repeat(8, 1fr); }
+  #proof { left: 16px; right: 16px; bottom: 16px; padding: 10px 8px; display: grid; grid-template-columns: 1fr 1fr 1.1fr 1.1fr 0.9fr 1.6fr 1fr 1fr; }
   #proof div { padding: 0 10px; border-left: 1px solid var(--line); min-width: 0; }
   #proof div:first-child { border-left: 0; }
   #proof b { display: block; font: 700 20px/1.2 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
   #proof span { color: var(--muted); font-size: 12px; white-space: nowrap; }
   #proof div:last-child b { color: #0f8a5f; }
 
-  #info { top: 90px; right: 16px; width: 290px; padding: 12px 14px; font-size: 13px; }
+  #info { top: 120px; right: 16px; width: 290px; padding: 12px 14px; font-size: 13px; }
   #info h3 { margin: 0 0 4px; font-size: 14px; }
   #info small { color: var(--muted); font-weight: 400; }
   #info p { margin: 0 0 6px; }
@@ -88,7 +96,8 @@
   }
   @media (max-width: 700px) {
     #bar { bottom: 84px; padding: 6px; gap: 6px; }
-    #bar .label, #bottlenecks, #restart, #bar [data-speed="1"], #bar [data-heat="congestion"] { display: none; }
+    #bar .label, #bottlenecks, #restart, #link, #bar [data-speed="1"], #bar [data-heat="congestion"], #res { display: none; }
+    #bar .row { justify-content: flex-start; gap: 6px; }
     button { padding: 4px 8px; }
     #proof { left: 8px; right: 8px; bottom: 8px; padding: 8px 4px; }
     #proof div:nth-child(n+5) { display: none; }
@@ -110,6 +119,7 @@
     <li><b>8 shuttle aisles</b>: 96 shuttles, 16 lifts, over 6,000 totes in stock</li>
     <li><b>10 goods-to-person pick stations</b> on one 130 m conveyor loop</li>
     <li><b>A case hall</b>: inbound trucks, a depalletizer, a tilt-tray sorter, palletizers, forklifts, outbound trucks</li>
+    <li>Take the <b>Tour</b>, change the order rate, break an aisle, or copy a link to any moment</li>
   </ul>
   <p>No server, no plug-in, no licence. The layout is one JSON file.</p>
   <div class="row">
@@ -121,17 +131,29 @@
 </section>
 
 <nav id="bar" class="glass" aria-label="Simulation controls">
-  <div class="group"><button id="play">Pause</button></div>
-  <div class="group"><span class="label">Speed</span>
-    <button data-speed="1">1×</button><button data-speed="4">4×</button><button data-speed="20">20×</button><button data-speed="100">100×</button>
+  <div class="row">
+    <div class="group"><button id="play">Pause</button></div>
+    <div class="group"><span class="label">Speed</span>
+      <button data-speed="1">1×</button><button data-speed="4">4×</button><button data-speed="20">20×</button><button data-speed="100">100×</button>
+    </div>
+    <div class="group"><span class="label">View</span>
+      <button data-view="orbit">3D</button><button data-view="plan">Plan</button><button data-view="ride">Ride a tote</button>
+    </div>
+    <div class="group" title="Left-drag orbits or pans. Shift + drag (or Shift + two-finger move) always pans. Key: P"><span class="label">Mouse</span>
+      <button data-nav="orbit">Orbit</button><button data-nav="pan">Pan</button>
+    </div>
   </div>
-  <div class="group"><span class="label">View</span>
-    <button data-view="orbit">3D</button><button data-view="plan">Plan</button><button data-view="ride">Ride a tote</button>
+  <div class="row">
+    <div class="group"><span class="label">Heat</span>
+      <button data-heat="">Off</button><button data-heat="congestion">Conveyors</button><button data-heat="utilisation">Equipment</button>
+    </div>
+    <div class="group"><button id="building">Building</button><button id="bottlenecks">Bottlenecks</button><button id="break">Break aisle 2</button><button id="follow">Follow a tote</button><button id="restart">Restart</button></div>
+    <div class="group"><label class="label" for="rate">What if</label><select id="rate" title="Rebuild the model at another order rate"></select></div>
+    <div class="group"><label class="label" for="res">Resolution</label><select id="res">
+      <option value="auto">Auto</option><option value="2">Sharp (2×)</option><option value="1">Standard (1×)</option><option value="0.75">Fast (0.75×)</option><option value="0.5">Fastest (0.5×)</option>
+    </select></div>
+    <div class="group"><button id="tour">Tour</button><button id="link" title="Copy a link to this moment, camera and settings">Copy link</button></div>
   </div>
-  <div class="group"><span class="label">Heat</span>
-    <button data-heat="">Off</button><button data-heat="congestion">Conveyors</button><button data-heat="utilisation">Equipment</button>
-  </div>
-  <div class="group"><button id="bottlenecks">Bottlenecks</button><button id="break">Break aisle 2</button><button id="follow">Follow a tote</button><button id="restart">Restart</button></div>
 </nav>
 
 <div id="info" class="glass" hidden></div>

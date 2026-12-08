@@ -2,3 +2,12 @@ openflow3d
 Copyright 2026 David Tufts and openflow3d contributors
 
 This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+Third-party content
+-------------------
+examples/assets/semi-truck.glb (and site/assets/semi-truck.glb): "Logistics Semi-Truck - 3D Model"
+by Nez1x75 (https://sketchfab.com/Nez1x75), licensed under Creative Commons Attribution 4.0
+(http://creativecommons.org/licenses/by/4.0/). Source:
+https://sketchfab.com/3d-models/logistics-semi-truck-3d-model-cd48bf440b4d4f3a8a7c93b5926be663
+Changes: the trailer's livery (a fictional company's name and logo) painted plain white; scaled to
+a 13.6 m trailer; recompressed (meshopt geometry, WebP textures).
