@@ -12,7 +12,6 @@ import {
   MeshStandardMaterial,
   OrthographicCamera,
   PerspectiveCamera,
-  PlaneGeometry,
   Raycaster,
   RingGeometry,
   Scene,
@@ -20,7 +19,7 @@ import {
   Vector2,
   Vector3,
   WebGLRenderer,
-  GridHelper,
+  type LineBasicMaterial,
   PCFSoftShadowMap,
   MeshBasicMaterial,
   DoubleSide,
@@ -35,6 +34,7 @@ import { pose as newPose } from '../core/math.js';
 import { Simulation } from '../core/simulation.js';
 import { Timeline } from '../core/timeline.js';
 import { type BuildContext, type EquipmentRenderer, type EquipmentVisual, defaultRenderers, materialCache } from './equipment.js';
+import { floorCuts, floorMesh, gridLines } from './ground.js';
 import { HeatLayer, heatGradientCSS } from './heat.js';
 import { type Lighting, type LightingPreset, applyLighting } from './lighting.js';
 import type { ModelLibrary } from './models.js';
@@ -267,16 +267,14 @@ export class FlowView {
     const size = this.bounds.getSize(new Vector3());
     const centre = this.bounds.getCenter(new Vector3());
     const span = Math.max(size.x, size.z) * 4 + 60;
-    const floor = new Mesh(new PlaneGeometry(span, span), new MeshStandardMaterial({ color: this.theme.floor, roughness: 1 }));
-    floor.rotation.x = -Math.PI / 2;
-    floor.position.set(centre.x, -0.001, centre.z);
-    floor.receiveShadow = true;
-    floor.name = 'floor';
+    // Left open where equipment goes below floor level (the truck wells in front of docks).
+    const cuts = floorCuts(this.scene);
+    const floor = floorMesh(centre.x, centre.z, span, this.theme.floor, cuts);
     const gridSpan = Math.ceil(Math.max(size.x, size.z) + 20);
-    const grid = new GridHelper(gridSpan, gridSpan, this.theme.grid, this.theme.grid);
-    grid.position.set(centre.x, 0, centre.z);
-    grid.material.transparent = true;
-    grid.material.opacity = 0.5;
+    const grid = gridLines(centre.x, centre.z, gridSpan, this.theme.grid, cuts);
+    const gm = grid.material as LineBasicMaterial;
+    gm.transparent = true;
+    gm.opacity = 0.5;
     this.scene.add(floor, grid);
 
     // Sun covers the layout

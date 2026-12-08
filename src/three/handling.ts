@@ -1,8 +1,6 @@
-import { CylinderGeometry, DoubleSide, Euler, Group, InstancedMesh, type Material, Matrix4, Mesh, MeshStandardMaterial, type Object3D, Quaternion, SphereGeometry, Vector3 } from 'three';
-import { RAMP_FOOT, TruckDock } from '../core/equipment/dock.js';
+import { BufferGeometry, CylinderGeometry, DoubleSide, Euler, Float32BufferAttribute, Group, InstancedMesh, type Material, Matrix4, Mesh, MeshStandardMaterial, type Object3D, Quaternion, SphereGeometry, Vector3 } from 'three';
+import { DOCK_HEIGHT, RAMP_FOOT, TruckDock } from '../core/equipment/dock.js';
 
-/** Height of a trailer floor, in metres (as the dock places loads). */
-const DECK = 1.2;
 import { Crew } from '../core/equipment/crew.js';
 import { Fleet } from '../core/equipment/fleet.js';
 import { LiveFleet } from '../core/live.js';
@@ -270,16 +268,98 @@ export const palletizerRenderer: EquipmentRenderer = (node, ctx) => {
 
 // ---------------------------------------------------------------- truck dock
 
+/**
+ * The truck well `dockRenderer` draws in front of each dock: `halfWidth` either side of the
+ * door's centre line, a level pad as long as the rig, then an approach climbing at `grade`
+ * (8%; 10% is the usual maximum) back up to floor level. For drawing yards around it.
+ */
+export const TRUCK_WELL = { halfWidth: 2.2, grade: 0.08 } as const;
+const WELL_HALF = TRUCK_WELL.halfWidth;
+const WELL_GRADE = TRUCK_WELL.grade;
+
+/**
+ * Height of the yard at local x (≤ 0) in front of a dock: a level pad as long as the rig,
+ * then the approach climbing at `WELL_GRADE` back up to the hall floor's level.
+ */
+function wellGround(x: number, pad: number): number {
+  return Math.min(0, -DOCK_HEIGHT + Math.max(0, -x - pad) * WELL_GRADE);
+}
+
+/** Quads (four corners each, in order) as one geometry, drawn from both sides. */
+function quads(qs: number[][][]): BufferGeometry {
+  const pos: number[] = [];
+  for (const [a, b, c, d] of qs) pos.push(...a!, ...b!, ...c!, ...a!, ...c!, ...d!);
+  const g = new BufferGeometry();
+  g.setAttribute('position', new Float32BufferAttribute(pos, 3));
+  g.computeVertexNormals();
+  return g;
+}
+
 export const dockRenderer: EquipmentRenderer = (node, ctx) => {
   if (!(node instanceof TruckDock)) return null;
   const d = node;
   const t = ctx.theme;
+  const H = DOCK_HEIGHT;
   const g = new Group();
   g.name = `dock:${d.id}`;
   g.position.set(d.frame.origin.x, d.frame.origin.y, d.frame.origin.z);
   applyYawPitch(g, d.frame.yaw);
-  // Door frame, tall enough for the trailer; the trailer backs up along −x.
-  const doorTop = Math.max(3.4, DECK + d.trailer.height + 0.35);
+  const L = d.trailer.length;
+  const w = d.trailer.width / 2;
+
+  // The truck (added first: callers that swap in their own model look for the first group).
+  // Its own frame has the yard at y = 0 and the trailer floor at y = H, the rear at x = 0.
+  const trailer = new Group();
+  trailer.name = 'truck';
+  const glass = new MeshStandardMaterial({ color: 0xdfe6ee, transparent: true, opacity: 0.28, roughness: 0.4, depthWrite: false, side: DoubleSide });
+  const top = H + d.trailer.height;
+  trailer.add(
+    instanced([boxMatrix(-L, H - 0.2, -w - 0.05, 0, H, w + 0.05)], ctx.material(0x5b6673, { metalness: 0.3 })),
+    instanced([boxMatrix(-L, 0, -1.1, -L + 0.3, 1.0, 1.1), boxMatrix(-1.6, 0, -1.1, -1.3, 1.0, 1.1)], ctx.material(0x23272d)),
+    instanced([boxMatrix(-L - 2.4, 0.4, -1.25, -L - 0.2, 3.3, 1.25)], ctx.material(d.mode === 'inbound' ? 0x3d7cc9 : 0xc0392b, { roughness: 0.5 })),
+    // Rear impact guard (the "ICC bar"), which the dock's vehicle restraint hooks.
+    instanced([boxMatrix(-0.32, 0.42, -1.0, -0.2, 0.56, 1.0), boxMatrix(-0.32, 0.56, -0.75, -0.24, H - 0.2, -0.65), boxMatrix(-0.32, 0.56, 0.65, -0.24, H - 0.2, 0.75)], ctx.material(0x3a3f45, { metalness: 0.4 })),
+  );
+  const walls = new InstancedMesh(unitBox(), glass, 3);
+  [boxMatrix(-L, H, -w - 0.07, 0, top + 0.1, -w - 0.03), boxMatrix(-L, H, w + 0.03, 0, top + 0.1, w + 0.07), boxMatrix(-L, top + 0.08, -w - 0.05, 0, top + 0.12, w + 0.05)].forEach((m, i) => walls.setMatrixAt(i, m));
+  trailer.add(walls);
+  g.add(trailer);
+
+  // The truck well: a level pad as long as the rig, the approach up to the yard, retaining
+  // walls either side and the dock face. The view leaves its floor open above it.
+  const pad = L + 8;
+  const run = pad + H / WELL_GRADE;
+  const W = WELL_HALF;
+  const ground: number[][][] = [
+    [[0, -H, -W], [-pad, -H, -W], [-pad, -H, W], [0, -H, W]],
+    [[-pad, -H, -W], [-run, 0, -W], [-run, 0, W], [-pad, -H, W]],
+  ];
+  const sides: number[][][] = [];
+  for (const z of [-W, W]) {
+    sides.push([[0, 0, z], [0, -H, z], [-pad, -H, z], [-pad, 0, z]], [[-pad, 0, z], [-pad, -H, z], [-run, 0, z], [-run, 0, z]]);
+  }
+  sides.push([[0, 0, -W], [0, -H, -W], [0, -H, W], [0, 0, W]]);
+  const asphalt = new Mesh(quads(ground), ctx.material(0x55595e, { roughness: 0.95 }));
+  asphalt.material = (asphalt.material as Material).clone();
+  (asphalt.material as Material).side = DoubleSide;
+  asphalt.receiveShadow = true;
+  const concrete = new Mesh(quads(sides), ctx.material(0xb9bcbf, { roughness: 0.9 }));
+  concrete.material = (concrete.material as Material).clone();
+  (concrete.material as Material).side = DoubleSide;
+  concrete.receiveShadow = true;
+  asphalt.name = 'dock-well';
+  g.add(asphalt, concrete);
+  g.userData.floorCut = [[0, -W], [-run, -W], [-run, W], [0, W]];
+
+  // Bumpers on the dock face, just below floor level, and the vehicle restraint below them:
+  // its hook rises to catch the trailer's rear impact guard while a truck is docked.
+  g.add(instanced([boxMatrix(-0.1, -0.32, -1.45, 0, -0.02, -1.15), boxMatrix(-0.1, -0.32, 1.15, 0, -0.02, 1.45)], ctx.material(0x23262b, { roughness: 0.9 })));
+  g.add(instanced([boxMatrix(-0.22, -H, -0.35, 0, -H + 0.35, 0.35)], ctx.material(0xf2c230, { roughness: 0.6 })));
+  const hook = instanced([boxMatrix(-0.36, -H + 0.3, -0.12, -0.16, -H + 0.62, 0.12)], ctx.material(0x2d3137, { metalness: 0.4 }));
+  g.add(hook);
+
+  // Door frame, tall enough for the trailer.
+  const doorTop = Math.max(3.4, d.trailer.height + 0.35);
   g.add(
     instanced(
       [boxMatrix(-0.15, 0, -1.6, 0.05, doorTop, -1.45), boxMatrix(-0.15, 0, 1.45, 0.05, doorTop, 1.6), boxMatrix(-0.15, doorTop - 0.2, -1.6, 0.05, doorTop, 1.6)],
@@ -288,38 +368,33 @@ export const dockRenderer: EquipmentRenderer = (node, ctx) => {
   );
   // A shutter that is closed while no truck is docked.
   const shutter = instanced([boxMatrix(-0.1, 0, -1.45, -0.04, doorTop - 0.2, 1.45)], ctx.material(0x9aa3ad, { roughness: 0.7 }));
-  // While a truck is docked: a ramp from the trailer floor, over the sill, down to the hall floor.
-  // It lies at an angle, so it never shares a surface with the trailer floor (no flicker).
-  const ramp = new Mesh(unitBox(false), ctx.material(0xf2c230, { roughness: 0.8 }));
-  {
-    const x0 = -0.35;
-    const y0 = DECK + 0.02;
-    const run = RAMP_FOOT - x0;
-    ramp.position.set((x0 + RAMP_FOOT) / 2, y0 / 2, 0);
-    ramp.rotation.z = -Math.atan2(y0, run);
-    ramp.scale.set(Math.hypot(run, y0), 0.03, 2.2);
-  }
-  g.add(shutter, ramp);
-  const trailer = new Group();
-  const glass = new MeshStandardMaterial({ color: 0xdfe6ee, transparent: true, opacity: 0.28, roughness: 0.4, depthWrite: false, side: DoubleSide });
-  const L = d.trailer.length;
-  const w = d.trailer.width / 2;
-  const top = DECK + d.trailer.height;
-  trailer.add(
-    instanced([boxMatrix(-L, 1.0, -w - 0.05, 0, 1.2, w + 0.05)], ctx.material(0x5b6673, { metalness: 0.3 })),
-    instanced([boxMatrix(-L, 0, -1.1, -L + 0.3, 1.0, 1.1), boxMatrix(-1.6, 0, -1.1, -1.3, 1.0, 1.1)], ctx.material(0x23272d)),
-    instanced([boxMatrix(-L - 2.4, 0.4, -1.25, -L - 0.2, 3.3, 1.25)], ctx.material(d.mode === 'inbound' ? 0x3d7cc9 : 0xc0392b, { roughness: 0.5 })),
-  );
-  const walls = new InstancedMesh(unitBox(), glass, 3);
-  [boxMatrix(-L, 1.2, -w - 0.07, 0, top + 0.1, -w - 0.03), boxMatrix(-L, 1.2, w + 0.03, 0, top + 0.1, w + 0.07), boxMatrix(-L, top + 0.08, -w - 0.05, 0, top + 0.12, w + 0.05)].forEach((m, i) => walls.setMatrixAt(i, m));
-  trailer.add(walls);
-  g.add(trailer);
+  // The dock leveler: a plate set flush in the floor inside the door, and its lip, which rests
+  // on the trailer floor while a truck is docked and hangs down at the dock face otherwise.
+  const plateMat = ctx.material(0x7d858e, { metalness: 0.5, roughness: 0.6 });
+  g.add(instanced([boxMatrix(0, 0.004, -1.0, RAMP_FOOT - 0.1, 0.016, 1.0)], plateMat));
+  g.add(instanced([boxMatrix(0, 0.006, -1.05, RAMP_FOOT - 0.1, 0.018, -1.0), boxMatrix(0, 0.006, 1.0, RAMP_FOOT - 0.1, 0.018, 1.05)], ctx.material(0xf2c230, { roughness: 0.7 })));
+  const lipUp = instanced([boxMatrix(-0.42, 0.006, -1.0, 0, 0.018, 1.0)], plateMat);
+  const lipDown = instanced([boxMatrix(-0.03, -0.42, -1.0, 0, 0.0, 1.0)], plateMat);
+  g.add(shutter, lipUp, lipDown);
+
   const update = (n: FlowNode) => {
     const dock = n as TruckDock;
-    trailer.visible = dock.truckPosition > 0;
+    const p = dock.truckPosition;
+    trailer.visible = p > 0;
     shutter.visible = !dock.docked;
-    ramp.visible = dock.docked;
-    trailer.position.x = -(1 - dock.truckPosition) * (L + 4);
+    lipUp.visible = dock.docked;
+    lipDown.visible = !dock.docked;
+    hook.visible = dock.docked;
+    // Back the rig down the approach: the rear wheels follow the ground and the front wheels
+    // tip it while they are on the slope. Docked, the rear sits against the bumpers.
+    const ox = -(1 - p) * (L + 4) - 0.1;
+    const xr = ox - 1.45;
+    const xf = ox - L - 1.3;
+    const yr = wellGround(xr, pad);
+    const yf = wellGround(xf, pad);
+    const a = -Math.atan2(yf - yr, xr - xf);
+    trailer.rotation.z = a;
+    trailer.position.set(xr + 1.45 * Math.cos(a), yr + 1.45 * Math.sin(a), 0);
   };
   update(d);
   return { object: shadow(g), update };

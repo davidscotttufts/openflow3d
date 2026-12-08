@@ -6,7 +6,7 @@ import type { Simulation } from '../simulation.js';
 
 export interface TruckDockOptions {
   id: string;
-  /** The dock door, at floor level; trucks back up to it along −x in the dock's frame. */
+  /** The dock door, at hall floor level; trucks back up to it along −x in the dock's frame, in a well `DOCK_HEIGHT` below. */
   position: Vec3;
   /** Heading in radians. Default 0. */
   yaw?: number;
@@ -39,7 +39,7 @@ export interface TruckDockOptions {
    * Inbound: where unloaded loads are shown arriving on the hall floor, as an
    * [x, z] offset from the door in the dock's own frame (+x into the hall).
    * Set it to where the output holds them, so they move there without a jump.
-   * Default [1.4, 0], the foot of the dock ramp.
+   * Default [1.4, 0], just inside the dock leveler.
    */
   unloadTo?: [x: number, z: number];
 }
@@ -176,21 +176,21 @@ export class TruckDock implements FlowNode, BusySource {
     const d = Math.min(p.deep - 1, Math.floor(i / (p.across * p.up)));
     const x = -(this.trailer.length - (d + 0.5) * p.pitchDeep);
     const z = (a - (p.across - 1) / 2) * p.pitchAcross;
-    const y = DECK + u * p.height;
+    const y = u * p.height;
     return { at: [x, y, z], front: [Math.min(x + p.pitchDeep, SILL), y, z], yaw: p.turned ? Math.PI / 2 : 0 };
   }
 
   /** The way in for an outbound load: from where it was, over the sill, to the front of its slot, then in. */
   private inWay(load: Load, from: readonly number[]): Way[] {
     const s = this.slot(load);
-    return [[from[0] as number, from[1] as number, from[2] as number], [SILL, DECK, 0], s.front, s.at];
+    return [[from[0] as number, from[1] as number, from[2] as number], [SILL, 0, 0], s.front, s.at];
   }
 
-  /** The way out for an inbound load: from its slot to the front, over the sill, down the ramp to the hall floor. */
+  /** The way out for an inbound load: from its slot to the front, over the sill and the dock leveler, to the hall floor. */
   private outWay(load: Load): Way[] {
     const s = this.slot(load);
     const to = this.opts.unloadTo ?? [RAMP_FOOT, 0];
-    return [s.at, s.front, [SILL, DECK, 0], [RAMP_FOOT, 0, 0], [to[0], 0, to[1]]];
+    return [s.at, s.front, [SILL, 0, 0], [RAMP_FOOT, 0, 0], [to[0], 0, to[1]]];
   }
 
   step(): void {
@@ -302,7 +302,7 @@ export class TruckDock implements FlowNode, BusySource {
         return this.along(way, s, s < seg(way[0] as Way, way[1] as Way) ? m.from[3] : sl.yaw, out);
       }
       if (this.mode === 'inbound' && load === this.loads[this.loads.length - 1]) {
-        // The next load to unload moves out and down the ramp, arriving as it is handed on.
+        // The next load to unload moves out over the dock leveler, arriving as it is handed on.
         const way = this.outWay(load);
         const len = length(way);
         const start = Math.max(this.nextSince, this.nextHandle - len / MOVE_SPEED);
@@ -340,11 +340,15 @@ export class TruckDock implements FlowNode, BusySource {
   }
 }
 
-/** Height of the trailer floor above the yard, in metres. */
-const DECK = 1.2;
+/**
+ * Dock height: the hall floor stands this far (1.2 m, about 48 in) above the yard at the dock
+ * face, so a docked trailer's floor is level with the hall floor and loads roll straight in and
+ * out over the dock leveler. Trucks back down a sloped approach into a well this deep.
+ */
+export const DOCK_HEIGHT = 1.2;
 /** Where loads cross the door, just inside the trailer (local x). */
 const SILL = -0.3;
-/** Foot of the dock ramp inside the building (local x), where unloaded loads reach the floor. */
+/** Inner edge of the dock leveler (local x), where unloaded loads are clear of the door. */
 export const RAMP_FOOT = 1.4;
 /** Speed of loads moving in and out of the trailer, in m/s. */
 const MOVE_SPEED = 1.2;

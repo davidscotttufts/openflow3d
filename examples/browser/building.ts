@@ -1,5 +1,5 @@
 // A generic warehouse shell for the showcase: a concrete floor slab, clad walls with
-// dock-door openings (dock shelters outside, levelers inside), steel columns, open roof
+// dock-door openings (dock shelters outside), steel columns, open roof
 // trusses and high-bay lights. Walls on the camera's side are hidden as it moves (a
 // "dollhouse" cut), so the building never blocks the view of the equipment inside.
 //
@@ -100,7 +100,6 @@ export function makeBuilding(o: BuildingOptions): Building {
   const slab = new MeshStandardMaterial({ color: 0xd4d8dd, roughness: 0.9 });
   const paint = new MeshStandardMaterial({ color: 0xf2c230, roughness: 0.8 });
   const rubber = new MeshStandardMaterial({ color: 0x23262b, roughness: 0.95 });
-  const plate = new MeshStandardMaterial({ color: 0x6b737c, roughness: 0.5, metalness: 0.6 });
   const lamp = new MeshStandardMaterial({ color: 0x3a3f46, roughness: 0.5, metalness: 0.5 });
   const glow = new MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff6e0, emissiveIntensity: 1.6 });
   if (tex) {
@@ -137,12 +136,10 @@ export function makeBuilding(o: BuildingOptions): Building {
   );
 
   // Walls: cladding panels between door openings, a lintel over each door, a darker plinth;
-  // outside each door a dock shelter (rubber pads and bumpers), inside a leveler plate.
+  // outside each door a dock shelter (rubber pads).
   const walls: Record<Side, Group> = { north: new Group(), south: new Group(), east: new Group(), west: new Group() };
   const along = { north: [o.x0, o.x1], south: [o.x0, o.x1], east: [o.z0, o.z1], west: [o.z0, o.z1] } as const;
   const shelters: Matrix4[] = [];
-  const bumpers: Matrix4[] = [];
-  const levelers: Matrix4[] = [];
   for (const side of ['north', 'south', 'east', 'west'] as const) {
     const [a0, a1] = along[side];
     const doors = (o.doors ?? []).filter((d) => d.wall === side).sort((p, r) => p.at - r.at);
@@ -173,28 +170,24 @@ export function makeBuilding(o: BuildingOptions): Building {
       walls[side].add(tiledBox(...box(d.at - half, d.at + half, top, H), cladding, 1.2));
       // Shelter: two side pads and a head pad, standing 0.6 m out from the wall.
       shelters.push(
-        m(box(d.at - half - 0.45, d.at - half + 0.05, 0.9, top + 0.3, T, T + 0.6)),
-        m(box(d.at + half - 0.05, d.at + half + 0.45, 0.9, top + 0.3, T, T + 0.6)),
+        m(box(d.at - half - 0.45, d.at - half + 0.05, -0.3, top + 0.3, T, T + 0.6)),
+        m(box(d.at + half - 0.05, d.at + half + 0.45, -0.3, top + 0.3, T, T + 0.6)),
         m(box(d.at - half - 0.45, d.at + half + 0.45, top - 0.2, top + 0.6, T, T + 0.6)),
       );
-      // Bumpers either side of the door at trailer-bed height.
-      bumpers.push(m(box(d.at - half + 0.15, d.at - half + 0.45, 0.95, 1.35, T, T + 0.12)), m(box(d.at + half - 0.45, d.at + half - 0.15, 0.95, 1.35, T, T + 0.12)));
-      // Leveler plate set in the floor just inside the door.
-      levelers.push(m(box(d.at - 1.0, d.at + 1.0, 0.004, 0.014, -2.4, 0)));
+      // (Bumpers, the dock leveler and the truck well are the engine's dock.)
     }
     walls[side].name = `wall-${side}`;
     group.add(walls[side]);
   }
-  // The shelters belong to their walls (they hide with them); levelers stay (they're inside).
+  // The shelters belong to their walls (they hide with them).
   const shelterOf = (side: Side) => (o.doors ?? []).filter((d) => d.wall === side).length;
   let k = 0;
   for (const side of ['north', 'south', 'east', 'west'] as const) {
     const n = shelterOf(side);
     if (!n) continue;
-    walls[side].add(instanced(shelters.slice(k * 3, (k + n) * 3), rubber), instanced(bumpers.slice(k * 2, (k + n) * 2), rubber));
+    walls[side].add(instanced(shelters.slice(k * 3, (k + n) * 3), rubber));
     k += n;
   }
-  if (levelers.length) group.add(instanced(levelers, plate, false));
 
   // Steel: columns round the edge every 8 m, and a roof truss across the short span every 8 m.
   const cols: Record<Side, Matrix4[]> = { north: [], south: [], east: [], west: [] };
