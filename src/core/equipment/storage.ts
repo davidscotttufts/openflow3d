@@ -107,6 +107,8 @@ export interface SlotAddress {
 
 const BUFFER_PITCH = 0.7;
 const SIDE_OFFSET = 0.4;
+/** Spacing of loads riding one lift together (a 0.6 m tote and a small gap). */
+const LIFT_PITCH = 0.65;
 
 /**
  * An automated storage aisle: a rack on both sides, one shuttle per level, one or
@@ -148,6 +150,15 @@ export class StorageAisle implements FlowNode {
   readonly liftSpec: HandlerSpec;
   /** Shuttle hand-over point along the aisle (where it meets the buffers). */
   readonly handoverX: number;
+  /**
+   * Lift carriage along the aisle: centre and half-length. A carriage carrying
+   * several loads is longer; its front edge stays at -0.4 (by the front queues)
+   * and the in-rack buffers start behind it.
+   */
+  readonly liftX: number;
+  readonly liftHalf: number;
+  /** First in-rack buffer place along the aisle. */
+  readonly bufferX: number;
 
   /** Load in each slot (null = empty). */
   readonly slots: (Load | null)[];
@@ -187,7 +198,10 @@ export class StorageAisle implements FlowNode {
     this.liftLoads = Math.max(1, Math.floor(opts.liftLoads ?? 1));
     this.queueCapacity = opts.queueCapacity ?? 3;
     this.output = opts.output;
-    this.handoverX = 0.8 + this.bufferCapacity * BUFFER_PITCH;
+    this.liftHalf = this.liftLoads > 1 ? ((this.liftLoads - 1) / 2) * LIFT_PITCH + 0.35 : 0.4;
+    this.liftX = this.liftHalf - 0.4;
+    this.bufferX = 0.8 + 2 * this.liftX;
+    this.handoverX = this.bufferX + this.bufferCapacity * BUFFER_PITCH;
     this.frontLength = Math.max(opts.frontLength ?? 3, this.handoverX + 0.5);
     this.shuttleSpec = { speed: 2, accel: 2, handlingTime: 2, ...opts.shuttle };
     this.liftSpec = { speed: 3, accel: 3, handlingTime: 1.5, ...opts.lift };
@@ -397,16 +411,16 @@ export class StorageAisle implements FlowNode {
       case 'lift': {
         const l = this.liftList[s.lift] as Lift;
         // Several loads ride side by side along the aisle.
-        const x = this.liftLoads > 1 ? (s.i - (this.liftLoads - 1) / 2) * BUFFER_PITCH : 0;
+        const x = this.liftX + (s.i - (this.liftLoads - 1) / 2) * LIFT_PITCH;
         return toWorld(this.frame, x, l.mover.positionAt(t), l.z, out);
       }
       case 'inBuffer': {
         const i = (this.inBuf[s.level] as Load[]).indexOf(load);
-        return toWorld(this.frame, 0.8 + i * BUFFER_PITCH, this.levelY(s.level), -SIDE_OFFSET, out);
+        return toWorld(this.frame, this.bufferX + i * BUFFER_PITCH, this.levelY(s.level), -SIDE_OFFSET, out);
       }
       case 'outBuffer': {
         const i = (this.outBuf[s.level] as Load[]).indexOf(load);
-        return toWorld(this.frame, 0.8 + i * BUFFER_PITCH, this.levelY(s.level), SIDE_OFFSET, out);
+        return toWorld(this.frame, this.bufferX + i * BUFFER_PITCH, this.levelY(s.level), SIDE_OFFSET, out);
       }
       case 'shuttle': {
         const sh = this.shuttleList[s.level] as Shuttle;

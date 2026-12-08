@@ -122,6 +122,33 @@ describe('multi-load lifts', () => {
     expect(three.t).toBeLessThan(one.t);
   });
 
+  it('loads on a lift ride inside its carriage, clear of the queues and buffers', () => {
+    const { sim, aisle } = build({ levels: 8, liftLoads: 3, queueCapacity: 6 });
+    expect(aisle.liftX - aisle.liftHalf).toBeCloseTo(-0.4); // front edge unchanged, by the queues
+    expect(aisle.bufferX - 0.35).toBeGreaterThan(aisle.liftX + aisle.liftHalf); // buffers start behind it
+    expect(aisle.frontLength).toBeGreaterThan(aisle.handoverX);
+    const loads = aisle.fill(40);
+    for (const l of loads.slice(0, 24)) aisle.retrieve(l);
+    const p = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 };
+    let seen = 0;
+    while (sim.time < 3000 && sim.metrics.count('out.consumed') < 24) {
+      sim.advanceTo(sim.time + 0.5);
+      for (const l of sim.loads) {
+        if (aisle.locate(l)?.at !== 'lift') continue;
+        aisle.poseOf(l, p);
+        seen++;
+        expect(p.x - l.length / 2).toBeGreaterThanOrEqual(aisle.liftX - aisle.liftHalf - 1e-9);
+        expect(p.x + l.length / 2).toBeLessThanOrEqual(aisle.liftX + aisle.liftHalf + 1e-9);
+      }
+    }
+    expect(seen).toBeGreaterThan(10);
+    expect(sim.metrics.count('out.consumed')).toBe(24);
+    // One load per lift: the layout is as before.
+    const single = build({ liftLoads: 1 }).aisle;
+    expect(single.liftX).toBe(0);
+    expect(single.handoverX).toBeCloseTo(0.8 + 2 * 0.7);
+  });
+
   it('stores inbound loads on several levels in one trip', () => {
     const { sim, aisle, inTrack } = build({ levels: 6, liftLoads: 2 });
     for (let i = 0; i < 10; i++) sim.schedule(i * 1.5, () => inTrack.canAccept({ length: 0.6 }) && inTrack.accept(sim.createLoad()));

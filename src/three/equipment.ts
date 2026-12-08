@@ -221,7 +221,7 @@ export const storageRenderer: EquipmentRenderer = (node, ctx) => {
   const bufEnd = a.handoverX - 0.35;
   for (let l = 0; l < a.levels; l++) {
     const y = a.levelY(l);
-    for (const z of [-0.4, 0.4]) buffers.push(boxMatrix(0.45, y - 0.06, z - 0.28, bufEnd, y, z + 0.28));
+    for (const z of [-0.4, 0.4]) buffers.push(boxMatrix(a.bufferX - 0.35, y - 0.06, z - 0.28, bufEnd, y, z + 0.28));
   }
   const qLen = 0.8 + (a.queueCapacity - 1) * 0.7 + 0.35;
   for (const z of [-0.4, 0.4]) buffers.push(boxMatrix(-qLen, a.transferHeight - 0.06, z - 0.28, -0.45, a.transferHeight, z + 0.28));
@@ -231,7 +231,10 @@ export const storageRenderer: EquipmentRenderer = (node, ctx) => {
   const lifts = a.liftStates();
   const masts: Matrix4[] = [];
   for (const l of lifts) {
-    for (const dx of [-0.42, 0.42]) masts.push(boxMatrix(dx - 0.04, 0, l.z - 0.3, dx + 0.04, top + 0.3, l.z - 0.24));
+    for (const k of [-1, 1]) {
+      const dx = a.liftX + k * (a.liftHalf + 0.02);
+      masts.push(boxMatrix(dx - 0.04, 0, l.z - 0.3, dx + 0.04, top + 0.3, l.z - 0.24));
+    }
   }
   root.add(instanced(masts, ctx.material(t.lift, { metalness: 0.5 })));
 
@@ -252,7 +255,7 @@ export const storageRenderer: EquipmentRenderer = (node, ctx) => {
     const ls = aisle.liftStates();
     for (let i = 0; i < ls.length; i++) {
       const s = ls[i]!;
-      carriages.set(i, boxMatrix(-0.4, s.y - 0.1, s.z - 0.33, 0.4, s.y - 0.01, s.z + 0.33));
+      carriages.set(i, boxMatrix(aisle.liftX - aisle.liftHalf, s.y - 0.1, s.z - 0.33, aisle.liftX + aisle.liftHalf, s.y - 0.01, s.z + 0.33));
     }
     carriages.done();
   };
