@@ -30,6 +30,17 @@ interface Open {
   refs: unknown[];
 }
 
+export interface DecisionDriverOptions {
+  /**
+   * Seconds of simulated time after a "not now" (null) answer before the same
+   * decision is asked again; until then the equipment is told "not now"
+   * without asking. Default 0: asked again on the next step. Each ask can be a
+   * model call, so a decider that often waits should set this (see
+   * docs/agents.md).
+   */
+  reaskAfter?: number;
+}
+
 /**
  * Hands decisions to a decider outside the simulation (a person, a language
  * model, a Python agent) without breaking determinism. The simulation runs
@@ -48,7 +59,17 @@ export class DecisionDriver {
   /** Decisions asked of the outside decider so far. */
   asked = 0;
 
-  constructor(readonly sim: Simulation) {}
+  private readonly quietUntil = new Map<string, number>();
+  private readonly reaskAfter: number;
+
+  constructor(
+    readonly sim: Simulation,
+    opts: DecisionDriverOptions = {},
+  ) {
+    const r = opts.reaskAfter ?? 0;
+    if (!(Number.isFinite(r) && r >= 0)) throw new Error(`DecisionDriver: reaskAfter must be a number of seconds ≥ 0 (got ${String(opts.reaskAfter)})`);
+    this.reaskAfter = r;
+  }
 
   /** Decisions waiting for an answer, oldest first. */
   get pending(): DecisionRequest[] {
@@ -87,6 +108,7 @@ export class DecisionDriver {
     const o = this.open.get(key);
     if (o?.answered) {
       this.open.delete(key);
+      if (o.answer === null && this.reaskAfter > 0) this.quietUntil.set(key, this.sim.time + this.reaskAfter);
       if (o.answer === undefined || o.answer === null || valid(o.answer, o.refs)) return { answer: o.answer, refs: o.refs };
       // The situation changed before the answer could be applied: ask again.
     } else if (o) {
@@ -94,6 +116,12 @@ export class DecisionDriver {
       o.req.t = this.sim.time;
       o.refs = refs;
       return 'wait';
+    }
+    // Recently told "not now": say so again without asking, until reaskAfter has passed.
+    const quiet = this.quietUntil.get(key);
+    if (quiet !== undefined) {
+      if (this.sim.time + this.sim.dt / 2 < quiet) return { answer: null, refs: [] };
+      this.quietUntil.delete(key);
     }
     this.asked++;
     this.open.set(key, { req: { id: ++this.seq, t: this.sim.time, owner, point, view }, answered: false, answer: undefined, refs });

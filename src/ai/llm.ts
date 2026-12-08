@@ -140,6 +140,13 @@ function key(model: string, prompt: string): string {
  * one call; a saved cache replays a run exactly with no model at all
  * (`offline: true`). Budget caps, provider errors (after `retries`) and
  * unusable answers fall back to the built-in rule, which `stats` counts.
+ *
+ * A "wait" answer is asked again on the next step, which is one more call
+ * each step while the model keeps waiting. Create the driver with a re-ask
+ * interval, `new DecisionDriver(sim, { reaskAfter: 30 })`: 10 to 60 s of
+ * simulated time suits most sites (a fleet with loads waiting moves on in
+ * that time), and caps calls per waiting decision at 3600 / reaskAfter per
+ * simulated hour.
  */
 export function languageModelDecider(opts: LanguageModelDeciderOptions): LanguageModelDecider {
   const cache = opts.cache ?? {};

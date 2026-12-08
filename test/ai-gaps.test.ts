@@ -251,3 +251,37 @@ describe('people', () => {
     expect(joined.warnings).toEqual([]);
   });
 });
+
+describe('DecisionDriver reaskAfter', () => {
+  const waitingRun = (reaskAfter?: number) => {
+    const spec = distributionCentreSpec();
+    const sim = new Simulation({ seed: 1, dt: spec.dt });
+    const drv = new DecisionDriver(sim, reaskAfter === undefined ? {} : { reaskAfter });
+    buildScenario(sim, spec, { policy: (_k, id) => (id === 'forklifts' ? drv.fleet() : undefined) });
+    const asked: number[] = [];
+    runDecisionsSync(drv, (r) => (asked.push(r.t), null), 600);
+    return asked;
+  };
+
+  it('asks a waiting decision again only after reaskAfter seconds; default unchanged', () => {
+    const every = waitingRun();
+    expect(waitingRun(0)).toEqual(every);
+    const spaced = waitingRun(30);
+    expect(spaced.length).toBeGreaterThan(1);
+    expect(spaced.length * 10).toBeLessThan(every.length);
+    for (let i = 1; i < spaced.length; i++) expect(spaced[i]! - spaced[i - 1]!).toBeGreaterThanOrEqual(30 - 1e-9);
+    expect(() => new DecisionDriver(new Simulation(), { reaskAfter: -1 })).toThrow(/reaskAfter/);
+  }, 60_000);
+
+  it('still applies real answers at once', () => {
+    const spec = distributionCentreSpec();
+    const run = (reaskAfter: number) => {
+      const sim = new Simulation({ seed: 1, dt: spec.dt });
+      const drv = new DecisionDriver(sim, { reaskAfter });
+      buildScenario(sim, spec, { policy: (_k, id) => (id === 'forklifts' ? drv.fleet() : undefined) });
+      runDecisionsSync(drv, () => undefined, 900);
+      return JSON.stringify(sim.metrics.snapshot());
+    };
+    expect(run(60)).toBe(run(0));
+  }, 60_000);
+});
