@@ -141,6 +141,7 @@
     "LoopSorterOptions": "interface",
     "makePolicy": "function",
     "markBusy": "function",
+    "MergePolicy": "type",
     "Metrics": "class",
     "mlpPolicy": "function",
     "mlpScore": "function",

@@ -135,7 +135,7 @@ export function buildScenario(sim: Simulation, input: unknown, options: BuildOpt
       case 'crew':
         break;
       case 'track': {
-        const t = sim.track({ id: n.id, path: buildPath(n.path), speed: n.speed, spacing: n.spacing, width: n.width, policy: n.policy, style: n.style, supports: n.supports });
+        const t = sim.track({ id: n.id, path: buildPath(n.path), speed: n.speed, spacing: n.spacing, width: n.width, policy: n.policy, style: n.style, supports: n.supports, mergePolicy: n.mergePolicy, mergeWeight: n.mergeWeight, mergePriority: n.mergePriority });
         nodes.set(n.id, t);
         out.tracks.push(t);
         break;

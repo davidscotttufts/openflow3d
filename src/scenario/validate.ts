@@ -54,7 +54,7 @@ const NODE_TYPES = ['track', 'station', 'crew', 'aisle', 'source', 'sink', 'sort
 
 const KNOWN: Record<string, string[]> = {
   scenario: ['version', 'name', 'description', 'seed', 'dt', 'duration', 'warmup', 'streams', 'nodes', 'demand', 'failures', 'kpis', '$schema'],
-  track: ['type', 'id', 'path', 'speed', 'spacing', 'width', 'policy', 'exits', 'style', 'supports'],
+  track: ['type', 'id', 'path', 'speed', 'spacing', 'width', 'policy', 'exits', 'style', 'supports', 'mergePolicy', 'mergeWeight', 'mergePriority'],
   sorter: ['type', 'id', 'path', 'carriers', 'pitch', 'speed', 'style', 'maxLaps', 'inducts', 'chutes', 'policy'],
   workstation: ['type', 'id', 'position', 'yaw', 'orderPorts', 'sourcePorts', 'holdSource', 'maxHold', 'pickTime', 'sourceOutput', 'orderOutput', 'operator', 'operatorAt'],
   fleet: ['type', 'id', 'kind', 'vehicles', 'speed', 'handlingTime', 'patience', 'traffic', 'waypoints', 'lanes', 'homes', 'pickups', 'dropoffs', 'policy', 'carry'],
@@ -284,6 +284,9 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
         if (n.policy !== undefined && n.policy !== 'wait' && n.policy !== 'recirculate') err(`${p}.policy`, 'must be "wait" or "recirculate"');
         if (n.style !== undefined && n.style !== 'roller' && n.style !== 'belt') err(`${p}.style`, 'must be "roller" or "belt"');
         if (n.supports !== undefined && !['legs', 'hangers', 'none'].includes(n.supports as string)) err(`${p}.supports`, 'must be "legs", "hangers" or "none"');
+        if (n.mergePolicy !== undefined && !['first-come', 'alternate', 'priority'].includes(n.mergePolicy as string)) err(`${p}.mergePolicy`, 'must be "first-come", "alternate" or "priority"');
+        positive(n, 'mergeWeight', p);
+        if (n.mergePriority !== undefined && !isNum(n.mergePriority)) err(`${p}.mergePriority`, 'must be a number (higher goes first)');
         if (n.exits !== undefined) {
           if (!Array.isArray(n.exits)) err(`${p}.exits`, 'must be a list of node ids');
           else n.exits.forEach((e, j) => ref(e, `${p}.exits[${j}]`, flowTargets));

@@ -39,6 +39,12 @@ export interface TrackSpec {
   style?: 'roller' | 'belt';
   /** How a raised conveyor is held up: floor legs (kept clear of equipment below), ceiling hangers, or none. Default "legs". */
   supports?: 'legs' | 'hangers' | 'none';
+  /** Where several tracks lead into this one: who goes first when loads wait on two at once. Default "first-come". */
+  mergePolicy?: 'first-come' | 'alternate' | 'priority';
+  /** This track's share of turns at an "alternate" merge it leads into. Default 1. */
+  mergeWeight?: number;
+  /** This track's rank at a "priority" merge it leads into; higher goes first. Default 0. */
+  mergePriority?: number;
 }
 
 export interface StationSpec {
