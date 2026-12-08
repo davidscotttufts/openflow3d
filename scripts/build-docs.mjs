@@ -1,7 +1,7 @@
 // Builds the documentation site into site/docs/ (Markdown → HTML) and the
 // examples gallery into site/gallery.html. Run `npm run demo` too, for the
 // example pages the gallery links to.
-import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Marked } from 'marked';
@@ -9,6 +9,7 @@ import { Marked } from 'marked';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const out = join(root, 'site/docs');
 mkdirSync(out, { recursive: true });
+if (existsSync(join(root, 'docs/media'))) cpSync(join(root, 'docs/media'), join(out, 'media'), { recursive: true });
 const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
 const REPO = 'https://github.com/davidscotttufts/openflow3d';
 
@@ -56,6 +57,15 @@ function render(src) {
         const id = slug(text);
         if (depth === 2) toc.push([id, text.replace(/<[^>]+>/g, '')]);
         return `<h${depth} id="${id}"><a class="anchor" href="#${id}" aria-hidden="true">#</a>${text}</h${depth}>\n`;
+      },
+      image({ href, title, text }) {
+        // Images under docs/media are copied to site/docs/media; anything else comes from GitHub.
+        let url = href;
+        if (!/^[a-z]+:/.test(href)) {
+          const target = join(here, href).replace(/^\.\//, '');
+          url = target.startsWith('docs/media/') ? target.slice('docs/'.length) : `${REPO}/raw/main/${target}`;
+        }
+        return `<img src="${esc(url)}" alt="${esc(text)}"${title ? ` title="${esc(title)}"` : ''}>`;
       },
       link({ href, title, tokens }) {
         const text = this.parser.parseInline(tokens);
