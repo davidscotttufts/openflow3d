@@ -1,4 +1,6 @@
 import { checkDist } from '../core/dist.js';
+import { type PolicyKind, hasPolicy, policyNames } from '../core/policy.js';
+import '../core/policies.js';
 import type { ScenarioSpec } from './spec.js';
 
 export interface ScenarioIssue {
@@ -24,15 +26,15 @@ const NODE_TYPES = ['track', 'station', 'crew', 'aisle', 'source', 'sink', 'sort
 const KNOWN: Record<string, string[]> = {
   scenario: ['version', 'name', 'description', 'seed', 'dt', 'duration', 'warmup', 'nodes', 'demand', 'failures', 'kpis', '$schema'],
   track: ['type', 'id', 'path', 'speed', 'spacing', 'width', 'policy', 'exits', 'style'],
-  sorter: ['type', 'id', 'path', 'carriers', 'pitch', 'speed', 'style', 'maxLaps', 'inducts', 'chutes'],
+  sorter: ['type', 'id', 'path', 'carriers', 'pitch', 'speed', 'style', 'maxLaps', 'inducts', 'chutes', 'policy'],
   workstation: ['type', 'id', 'position', 'yaw', 'orderPorts', 'sourcePorts', 'holdSource', 'maxHold', 'pickTime', 'sourceOutput', 'orderOutput', 'operator'],
-  fleet: ['type', 'id', 'kind', 'vehicles', 'speed', 'handlingTime', 'patience', 'waypoints', 'lanes', 'homes', 'pickups', 'dropoffs'],
+  fleet: ['type', 'id', 'kind', 'vehicles', 'speed', 'handlingTime', 'patience', 'waypoints', 'lanes', 'homes', 'pickups', 'dropoffs', 'policy'],
   palletizer: ['type', 'id', 'position', 'yaw', 'perLayer', 'layers', 'cycleTime', 'output', 'pallet'],
   depalletizer: ['type', 'id', 'position', 'yaw', 'cycleTime', 'cases', 'case', 'output', 'palletOutput'],
   dock: ['type', 'id', 'position', 'yaw', 'mode', 'interval', 'firstAt', 'capacity', 'handlingTime', 'load', 'output', 'maxDwell', 'maneuverTime'],
   station: ['type', 'id', 'position', 'yaw', 'capacity', 'processTime', 'output', 'slotPitch', 'columns', 'operator', 'operatorAt', 'crew', 'crewPriority'],
-  crew: ['type', 'id', 'home', 'size', 'speed', 'route', 'returnHome'],
-  aisle: ['type', 'id', 'position', 'yaw', 'levels', 'bays', 'depth', 'lifts', 'liftLoads', 'bayPitch', 'levelHeight', 'firstLevel', 'transferHeight', 'shuttle', 'lift', 'output', 'fill'],
+  crew: ['type', 'id', 'home', 'size', 'speed', 'route', 'returnHome', 'policy'],
+  aisle: ['type', 'id', 'position', 'yaw', 'levels', 'bays', 'depth', 'lifts', 'liftLoads', 'bayPitch', 'levelHeight', 'firstLevel', 'transferHeight', 'shuttle', 'lift', 'output', 'fill', 'policy'],
   source: ['type', 'id', 'output', 'interval', 'rate', 'limit', 'load'],
   sink: ['type', 'id', 'position'],
   orders: ['type', 'id', 'rate', 'lines', 'skus', 'release'],
@@ -187,9 +189,25 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
     return v.filter((x, j) => (isObj(x) ? true : (err(`${path}[${j}]`, 'must be an object'), false))) as Obj[];
   };
 
+  const checkPolicy = (v: unknown, kind: PolicyKind, path: string) => {
+    if (v === undefined) return;
+    const name = typeof v === 'string' ? v : isObj(v) && typeof v.name === 'string' ? v.name : null;
+    if (name === null) return err(path, 'must be a policy name, or { name, params? }');
+    if (isObj(v)) {
+      for (const k of Object.keys(v)) if (k !== 'name' && k !== 'params') err(`${path}.${k}`, 'unknown field (expected name, params)');
+      if (v.params !== undefined && !isObj(v.params)) err(`${path}.params`, 'must be an object');
+    }
+    const known = policyNames(kind).map((x) => x.name);
+    if (!hasPolicy(name)) err(path, `unknown policy "${name}"${suggest(name, known)}`);
+    else if (!known.includes(name)) err(path, `"${name}" is not a ${kind} policy`);
+  };
+  const POLICY_KIND: Record<string, PolicyKind> = { fleet: 'fleet', crew: 'crew', aisle: 'storage', sorter: 'sorter' };
+
   s.nodes.forEach((n, i) => {
     const p = `nodes[${i}]`;
     if (!isObj(n)) return;
+    const pk = POLICY_KIND[String(n.type)];
+    if (pk) checkPolicy(n.policy, pk, `${p}.policy`);
     switch (n.type) {
       case 'track': {
         unknownKeys(n, 'track', p);
@@ -385,6 +403,7 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
           else r.to.forEach((a, j) => ref(a, `${p}.release.to[${j}]`, ['station']));
           positive(r, 'wip', `${p}.release`, { int: true, min: 1 });
           if (r.returnTo !== undefined && r.returnTo !== 'any' && r.returnTo !== 'origin') err(`${p}.release.returnTo`, 'must be "any" or "origin"');
+          checkPolicy(r.policy, 'release', `${p}.release.policy`);
         }
       });
   }

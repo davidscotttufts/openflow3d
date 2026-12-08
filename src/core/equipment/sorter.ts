@@ -1,10 +1,22 @@
+import { type DecisionContext, decisionContext } from '../policy.js';
 import type { BusySource, FailableParts, FlowNode, Load, LoadSize } from '../load.js';
 import { type Pose, pose } from '../math.js';
 import type { Path } from '../path.js';
 import type { Simulation } from '../simulation.js';
 
+/**
+ * The sorter decision a policy can take over: which chute a load goes to (a
+ * chute node id), null for none (the reject chute takes it, if there is one),
+ * or undefined for the built-in rule (the chute nearest the load's destination).
+ */
+export interface SorterPolicy {
+  chute?(obs: { sorter: LoopSorter; load: Load; chutes: string[] }, ctx: DecisionContext): string | null | undefined;
+}
+
 export interface LoopSorterOptions {
   id: string;
+  /** Decisions to replace (docs/policies.md). */
+  policy?: SorterPolicy;
   /** The closed loop the carriers run on (its end should meet its start). */
   path: Path;
   /** Number of carriers (trays or cross-belt cells), evenly spaced. Default: one per `pitch` metres. */
@@ -88,11 +100,16 @@ export class LoopSorter implements FlowNode, BusySource, FailableParts {
   private busy = 0;
   private readonly chuteDown = new Set<number>();
 
+  /** The policy in use, if any (`LoopSorterOptions.policy`). */
+  readonly policy: SorterPolicy | null;
+  private ctx: DecisionContext | null = null;
+
   constructor(
     readonly sim: Simulation,
     opts: LoopSorterOptions,
   ) {
     this.id = opts.id;
+    this.policy = opts.policy ?? null;
     this.path = opts.path;
     this.style = opts.style ?? 'tilt-tray';
     this.speed = opts.speed ?? 2;
@@ -212,6 +229,16 @@ export class LoopSorter implements FlowNode, BusySource, FailableParts {
   }
 
   private chooseChute(load: Load): Chute | null {
+    if (this.policy?.chute) {
+      const open = this.chutes.filter((c, i) => !c.reject && !this.chuteDown.has(i));
+      const pick = this.policy.chute({ sorter: this, load, chutes: open.map((c) => c.node.id) }, this.ctx ?? (this.ctx = decisionContext(this.sim, this.id, 'chute')));
+      if (pick !== undefined) {
+        if (pick === null) return null;
+        const c = open.find((x) => x.node.id === pick);
+        if (!c) throw new Error(`${this.id}: policy chose chute "${pick}", which isn't open`);
+        return c;
+      }
+    }
     const nodes = this.chutes.filter((c, i) => !c.reject && !this.chuteDown.has(i)).map((c) => c.node);
     const node = this.sim.closestTo(nodes, load.dest);
     return this.chutes.find((c) => c.node === node) ?? null;

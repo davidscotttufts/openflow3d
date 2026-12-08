@@ -1,3 +1,4 @@
+import { type DecisionContext, decisionContext } from './policy.js';
 import { type Dist, sample } from './dist.js';
 import type { Station } from './equipment/station.js';
 import type { StorageAisle } from './equipment/storage.js';
@@ -194,6 +195,23 @@ export interface PickReleaseOptions {
   lookahead?: number;
   /** Seconds between release passes. Default 1. */
   every?: number;
+  /** Decisions to replace (docs/policies.md). */
+  policy?: ReleasePolicy;
+}
+
+/**
+ * Decisions order release makes that a policy can take over. Return undefined
+ * from either to use the built-in rule.
+ */
+export interface ReleasePolicy {
+  /**
+   * Which station gets the next line (a station id), or null to release nothing
+   * more this pass. `stations` are the open ones under the WIP cap. Built-in: the
+   * one with the fewest totes assigned.
+   */
+  station?(obs: { release: PickRelease; line: OrderLine; stations: { station: Station; assigned: number }[] }, ctx: DecisionContext): string | null | undefined;
+  /** Which aisles to try for the line's tote, in order (aisle ids). Built-in: the shortest retrieval queue first. */
+  aisles?(obs: { release: PickRelease; line: OrderLine; station: Station; aisles: StorageAisle[] }, ctx: DecisionContext): string[] | undefined;
 }
 
 /**
@@ -213,6 +231,9 @@ export class PickRelease {
   private readonly aisleOf = new Map<Load, StorageAisle>();
   private readonly cap: number;
   private readonly skuOf: (l: Load) => string | undefined;
+  /** The policy in use, if any (`PickReleaseOptions.policy`). */
+  readonly policy: ReleasePolicy | null;
+  private readonly ctx: Record<string, DecisionContext> = {};
 
   constructor(
     readonly sim: Simulation,
@@ -220,6 +241,7 @@ export class PickRelease {
   ) {
     this.id = opts.id ?? 'release';
     this.cap = opts.wip ?? 3;
+    this.policy = opts.policy ?? null;
     this.skuOf = opts.skuOf ?? ((l) => l.data.sku as string | undefined);
     for (const st of opts.stations) this.wip.set(st.id, 0);
     sim.on('processed', ({ station, load }) => this.onProcessed(station, load));
@@ -234,10 +256,21 @@ export class PickRelease {
     sim.schedule(0, tick);
   }
 
+  private context(point: string): DecisionContext {
+    let c = this.ctx[point];
+    if (!c) c = this.ctx[point] = decisionContext(this.sim, this.id, point);
+    return c;
+  }
+
   /** Add an order's lines to the backlog. */
   add(order: Order): void {
     for (const line of order.lines) this.backlog.push(line);
     this.pass();
+  }
+
+  /** The stations it releases to, in order. */
+  get stationIds(): string[] {
+    return this.opts.stations.map((s) => s.id);
   }
 
   /** Totes assigned to a station and not yet picked. */
@@ -255,10 +288,21 @@ export class PickRelease {
     if (!stations.length || !this.backlog.length) return;
     const look = this.opts.lookahead ?? 20;
     for (let i = 0; i < Math.min(look, this.backlog.length); ) {
-      // The open station with the fewest assigned totes.
       let st: Station | null = null;
       let least = Infinity;
-      for (const s of stations) {
+      const viaPolicy = this.policy?.station
+        ? this.policy.station(
+            { release: this, line: this.backlog[i]!, stations: stations.filter((s) => (this.wip.get(s.id) ?? 0) < this.cap).map((s) => ({ station: s, assigned: this.wip.get(s.id) ?? 0 })) },
+            this.context('station'),
+          )
+        : undefined;
+      if (viaPolicy === null) return;
+      if (viaPolicy !== undefined) {
+        st = stations.find((s) => s.id === viaPolicy && (this.wip.get(s.id) ?? 0) < this.cap) ?? null;
+        if (!st) throw new Error(`${this.id}: policy chose station "${viaPolicy}", which isn't open with room`);
+      }
+      // The open station with the fewest assigned totes.
+      if (!st) for (const s of stations) {
         const w = this.wip.get(s.id) ?? 0;
         if (w < this.cap && w < least) {
           least = w;
@@ -274,7 +318,9 @@ export class PickRelease {
 
   private request(line: OrderLine, st: Station): boolean {
     // The aisle with the shortest retrieval queue that has the SKU.
-    const aisles = [...this.opts.storage].filter((a) => !a.down).sort((a, b) => a.pendingRetrievals().length - b.pendingRetrievals().length);
+    let aisles = [...this.opts.storage].filter((a) => !a.down).sort((a, b) => a.pendingRetrievals().length - b.pendingRetrievals().length);
+    const order = this.policy?.aisles?.({ release: this, line, station: st, aisles }, this.context('aisles'));
+    if (order !== undefined) aisles = order.map((id) => aisles.find((a) => a.id === id)).filter((a): a is StorageAisle => !!a);
     for (const a of aisles) {
       const tote = a.retrieveWhere((l) => this.skuOf(l) === line.sku, st.id);
       if (tote) {

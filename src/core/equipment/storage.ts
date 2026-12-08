@@ -1,3 +1,4 @@
+import { type DecisionContext, decisionContext } from '../policy.js';
 import type { FlowNode, Load, LoadSize } from '../load.js';
 import { type Frame, type Pose, type Vec3, toWorld } from '../math.js';
 import { BusyTracker } from '../metrics.js';
@@ -7,6 +8,34 @@ import type { Simulation } from '../simulation.js';
 export interface HandlerSpec extends MotionLimits {
   /** Seconds to pick up or set down a load. */
   handlingTime: number;
+}
+
+/** A level an inbound load can go to, with the slot the built-in rule would use there. */
+export interface StoreOption {
+  level: number;
+  slot: number;
+  address: SlotAddress;
+  /** Loads queued for and being handled by that level's shuttle. */
+  busy: number;
+}
+
+/** A stored load that matches a retrieval request. */
+export interface RetrieveOption {
+  load: Load;
+  address: SlotAddress;
+  /** Retrievals already queued on its level. */
+  levelQueue: number;
+}
+
+/**
+ * Storage decisions a policy can take over. Return undefined to use the
+ * built-in rule, null to decide against (store later, retrieve nothing).
+ */
+export interface StoragePolicy {
+  /** Where an inbound load is stored (an index into `options`). Built-in: the least busy level. */
+  store?(obs: { aisle: StorageAisle; load: Load; options: StoreOption[] }, ctx: DecisionContext): number | null | undefined;
+  /** Which matching load to retrieve (an index into `candidates`). Built-in: quiet level, then front position, then near bay. */
+  retrieve?(obs: { aisle: StorageAisle; candidates: RetrieveOption[] }, ctx: DecisionContext): number | null | undefined;
 }
 
 export interface StorageAisleOptions {
@@ -55,6 +84,8 @@ export interface StorageAisleOptions {
   output?: FlowNode;
   onStored?: (load: Load, sim: Simulation) => void;
   onRetrieved?: (load: Load, sim: Simulation) => void;
+  /** Decisions to replace (docs/policies.md). */
+  policy?: StoragePolicy;
 }
 
 /** Where a load is inside the aisle. */
@@ -180,11 +211,22 @@ export class StorageAisle implements FlowNode {
   private storedCount = 0;
   private reservedCount = 0;
 
+  /** The policy in use, if any (`StorageAisleOptions.policy`). */
+  readonly policy: StoragePolicy | null;
+  private readonly ctx: Record<string, DecisionContext> = {};
+
+  private context(point: string): DecisionContext {
+    let c = this.ctx[point];
+    if (!c) c = this.ctx[point] = decisionContext(this.sim, this.id, point);
+    return c;
+  }
+
   constructor(
     readonly sim: Simulation,
     private readonly opts: StorageAisleOptions,
   ) {
     this.id = opts.id;
+    this.policy = opts.policy ?? null;
     this.frame = { origin: { ...opts.position }, yaw: opts.yaw ?? 0 };
     this.levels = opts.levels ?? 8;
     this.bays = opts.bays ?? 20;
@@ -491,6 +533,27 @@ export class StorageAisle implements FlowNode {
 
   /** Retrieve the best-placed stored load matching `match` (least busy level, nearest bay). */
   retrieveWhere(match: (load: Load) => boolean, dest?: string | null): Load | null {
+    if (this.policy?.retrieve) {
+      const candidates: RetrieveOption[] = [];
+      for (let i = 0; i < this.slots.length; i++) {
+        const l = this.slots[i];
+        if (!l || this.requested.has(l) || !match(l)) continue;
+        const a = this.slotAddress(i);
+        const sh = this.shuttleList[a.level] as Shuttle;
+        if (sh.down) continue;
+        candidates.push({ load: l, address: a, levelQueue: sh.retrieveQueue.length });
+      }
+      if (candidates.length) {
+        const pick = this.policy.retrieve({ aisle: this, candidates }, this.context('retrieve'));
+        if (pick !== undefined) {
+          if (pick === null) return null;
+          const c = candidates[pick];
+          if (!c) throw new Error(`${this.id}: policy chose retrieval candidate ${pick} of ${candidates.length}`);
+          this.retrieve(c.load, dest);
+          return c.load;
+        }
+      }
+    }
     let best: Load | null = null;
     let bestScore = Infinity;
     for (let i = 0; i < this.slots.length; i++) {
@@ -586,7 +649,26 @@ export class StorageAisle implements FlowNode {
   }
 
   /** Level for the next inbound load: room in its in-buffer, a free slot, least busy. */
-  private pickInboundLevel(): { level: number; slot: number } | null {
+  private pickInboundLevel(load?: Load): { level: number; slot: number } | null {
+    if (this.policy?.store && load) {
+      const options: StoreOption[] = [];
+      for (let lv = 0; lv < this.levels; lv++) {
+        const sh = this.shuttleList[lv] as Shuttle;
+        if (sh.down) continue;
+        const queued = (this.inBuf[lv] as Load[]).length + (this.inBufReserved[lv] as number);
+        if (queued >= this.bufferCapacity) continue;
+        const slot = this.chooseFreeSlot(lv);
+        if (slot === null) continue;
+        options.push({ level: lv, slot, address: this.slotAddress(slot), busy: queued + sh.retrieveQueue.length + (sh.active ? 1 : 0) });
+      }
+      const pick = this.policy.store({ aisle: this, load, options }, this.context('store'));
+      if (pick !== undefined) {
+        if (pick === null) return null;
+        const o = options[pick];
+        if (!o) throw new Error(`${this.id}: policy chose storage option ${pick} of ${options.length}`);
+        return { level: o.level, slot: o.slot };
+      }
+    }
     let best: { level: number; slot: number } | null = null;
     let bestLoad = Infinity;
     for (let lv = 0; lv < this.levels; lv++) {
@@ -616,7 +698,7 @@ export class StorageAisle implements FlowNode {
     let inProbe = false;
     if (role !== 'out') {
       const first = this.infeed.find((l) => !this.claimed.has(l));
-      inProbe = !!(first && this.pickInboundLevel());
+      inProbe = !!(first && this.pickInboundLevel(first));
     }
     // Outbound: the nearest levels (to the lift's height) with unclaimed loads, up to the room left at the outfeed.
     const outRoom = role !== 'in' ? this.queueCapacity - this.outfeed.length - this.outfeedReserved : 0;
@@ -638,7 +720,7 @@ export class StorageAisle implements FlowNode {
       for (const l of this.infeed) {
         if (inbound.length >= cap) break;
         if (this.claimed.has(l)) continue;
-        const target = this.pickInboundLevel();
+        const target = this.pickInboundLevel(l);
         if (!target) break;
         const { level, slot } = target;
         this.claimed.add(l);

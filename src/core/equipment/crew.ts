@@ -1,3 +1,4 @@
+import { type DecisionContext, decisionContext } from '../policy.js';
 import type { BusySource, FlowNode, Load, LoadSize } from '../load.js';
 import type { Pose, Vec3 } from '../math.js';
 import { BusyTracker } from '../metrics.js';
@@ -18,9 +19,36 @@ export interface CrewOptions {
   route?: 'manhattan' | 'straight';
   /** Go home when idle (true), or wait where the last task ended (false, the default). */
   returnHome?: boolean;
+  /** Decisions to replace (docs/policies.md). */
+  policy?: CrewPolicy;
 }
 
 /** Work for a crew member: walk to `at`, then work for `work` seconds. */
+/** A task waiting for a person, as a crew policy sees it. */
+export interface WaitingTask {
+  task: CrewTask;
+  /** Simulation time it started waiting. */
+  since: number;
+}
+
+/**
+ * Decisions a crew makes that a policy can take over. Return undefined from
+ * either to use the built-in rule for that decision.
+ */
+export interface CrewPolicy {
+  /**
+   * A task has come in and people are free: which person goes (a `CrewMember.index`),
+   * or null to queue the task. Built-in: the nearest free person.
+   */
+  choosePerson?(obs: { crew: Crew; task: CrewTask; free: readonly CrewMember[] }, ctx: DecisionContext): number | null | undefined;
+  /**
+   * A person has finished and tasks are waiting: which one they take (an index
+   * into `waiting`), or null to leave them all waiting. Built-in: highest
+   * priority, then the longest waiting.
+   */
+  chooseTask?(obs: { crew: Crew; person: CrewMember; waiting: readonly WaitingTask[] }, ctx: DecisionContext): number | null | undefined;
+}
+
 export interface CrewTask {
   at: Vec3;
   /** Seconds of work once there: a constant or decided when the person arrives. */
@@ -75,6 +103,9 @@ export class Crew implements FlowNode, BusySource {
   readonly speed: number;
   readonly route: 'manhattan' | 'straight';
   private readonly returnHome: boolean;
+  /** The policy in use, if any (`CrewOptions.policy`). */
+  readonly policy: CrewPolicy | null;
+  private readonly ctx: Record<string, DecisionContext> = {};
   private readonly people: Person[] = [];
   private readonly queue: { task: CrewTask; since: number; seq: number }[] = [];
   private seq = 0;
@@ -88,6 +119,7 @@ export class Crew implements FlowNode, BusySource {
     this.speed = opts.speed ?? 1.2;
     this.route = opts.route ?? 'manhattan';
     this.returnHome = opts.returnHome ?? false;
+    this.policy = opts.policy ?? null;
     const n = Math.max(1, Math.floor(opts.size ?? 1));
     for (let i = 0; i < n; i++) {
       // Stand side by side at home.
@@ -114,9 +146,25 @@ export class Crew implements FlowNode, BusySource {
     return this.route === 'manhattan' ? dx + dz : Math.hypot(dx, dz);
   }
 
+  private context(point: string): DecisionContext {
+    let c = this.ctx[point];
+    if (!c) c = this.ctx[point] = decisionContext(this.sim, this.id, point);
+    return c;
+  }
+
   /** Ask for a person. The task waits until someone is free. */
   request(task: CrewTask): void {
     const free = this.people.filter((p) => p.state === 'idle');
+    if (free.length && this.policy?.choosePerson) {
+      const who = this.policy.choosePerson({ crew: this, task, free }, this.context('choosePerson'));
+      if (who !== undefined) {
+        const p = who === null ? null : free.find((x) => x.index === who);
+        if (who !== null && !p) throw new Error(`${this.id}: policy chose person ${who}, who isn't free`);
+        if (p) this.assign(p, task);
+        else this.queue.push({ task, since: this.sim.time, seq: this.seq++ });
+        return;
+      }
+    }
     if (free.length) {
       let best = free[0]!;
       for (const p of free) if (this.distance(p.pos, task.at) < this.distance(best.pos, task.at)) best = p;
@@ -165,7 +213,18 @@ export class Crew implements FlowNode, BusySource {
 
   private next(p: Person): void {
     const sim = this.sim;
-    if (this.queue.length) {
+    let chosen: number | null | undefined;
+    if (this.queue.length && this.policy?.chooseTask) {
+      chosen = this.policy.chooseTask({ crew: this, person: p, waiting: this.queue }, this.context('chooseTask'));
+      if (chosen !== undefined && chosen !== null && !(chosen >= 0 && chosen < this.queue.length)) throw new Error(`${this.id}: policy chose waiting task ${chosen} of ${this.queue.length}`);
+    }
+    if (chosen !== undefined && chosen !== null) {
+      const [q] = this.queue.splice(chosen, 1);
+      sim.metrics.stat(`${this.id}.taskWait`).add(sim.time - q!.since);
+      this.assign(p, q!.task);
+      return;
+    }
+    if (this.queue.length && chosen === undefined) {
       // Highest priority, then oldest.
       let bi = 0;
       for (let i = 1; i < this.queue.length; i++) {

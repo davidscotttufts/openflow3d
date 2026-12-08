@@ -8,7 +8,9 @@ import { Crew } from '../core/equipment/crew.js';
 import { StorageAisle } from '../core/equipment/storage.js';
 import { LoopSorter } from '../core/equipment/sorter.js';
 import { Workstation } from '../core/equipment/workstation.js';
-import { Fleet } from '../core/equipment/fleet.js';
+import { Fleet, type FleetPolicy } from '../core/equipment/fleet.js';
+import { makePolicy } from '../core/policy.js';
+import '../core/policies.js';
 import { Depalletizer, Palletizer } from '../core/equipment/palletizer.js';
 import { TruckDock } from '../core/equipment/dock.js';
 import type { KpiDef } from '../core/export.js';
@@ -67,7 +69,7 @@ export function buildScenario(sim: Simulation, input: unknown): BuiltScenario {
   const crews = new Map<string, Crew>();
   for (const n of spec.nodes) {
     if (n.type !== 'crew') continue;
-    const c = new Crew(sim, { id: n.id, home: vec3(...n.home), size: n.size, speed: n.speed, route: n.route, returnHome: n.returnHome });
+    const c = new Crew(sim, { id: n.id, home: vec3(...n.home), size: n.size, speed: n.speed, route: n.route, returnHome: n.returnHome, policy: n.policy !== undefined ? makePolicy('crew', n.policy) : undefined });
     crews.set(n.id, c);
     nodes.set(n.id, c);
   }
@@ -118,6 +120,7 @@ export function buildScenario(sim: Simulation, input: unknown): BuiltScenario {
           transferHeight: n.transferHeight,
           shuttle: n.shuttle,
           lift: n.lift,
+          policy: n.policy !== undefined ? makePolicy('storage', n.policy) : undefined,
         });
         nodes.set(n.id, a);
         out.aisles.push(a);
@@ -129,7 +132,7 @@ export function buildScenario(sim: Simulation, input: unknown): BuiltScenario {
       case 'source':
         break; // after outputs exist
       case 'sorter': {
-        const so = new LoopSorter(sim, { id: n.id, path: buildPath(n.path), carriers: n.carriers, pitch: n.pitch, speed: n.speed, style: n.style, maxLaps: n.maxLaps });
+        const so = new LoopSorter(sim, { id: n.id, path: buildPath(n.path), carriers: n.carriers, pitch: n.pitch, speed: n.speed, style: n.style, maxLaps: n.maxLaps, policy: n.policy !== undefined ? makePolicy('sorter', n.policy) : undefined });
         nodes.set(n.id, so);
         for (const i of n.inducts) nodes.set(i.id, so.addInduct(i));
         later.push(() => {
@@ -162,7 +165,7 @@ export function buildScenario(sim: Simulation, input: unknown): BuiltScenario {
       }
       case 'fleet': {
         const waypoints = Object.fromEntries(Object.entries(n.waypoints).map(([k, v]) => [k, vec3(...v)]));
-        const f = new Fleet(sim, { id: n.id, kind: n.kind, vehicles: n.vehicles, speed: n.speed, handlingTime: n.handlingTime, patience: n.patience, waypoints, lanes: n.lanes, homes: n.homes, carry: n.carry });
+        const f = new Fleet(sim, { id: n.id, kind: n.kind, vehicles: n.vehicles, speed: n.speed, handlingTime: n.handlingTime, patience: n.patience, waypoints, lanes: n.lanes, homes: n.homes, carry: n.carry, policy: n.policy !== undefined ? makePolicy<FleetPolicy>('fleet', n.policy) : undefined });
         nodes.set(n.id, f);
         for (const pk of n.pickups) nodes.set(pk.id, f.addPickup(pk));
         later.push(() => {
@@ -255,6 +258,7 @@ export function buildScenario(sim: Simulation, input: unknown): BuiltScenario {
       stations: d.release.to.map((id) => nodes.get(id) as Station),
       wip: d.release.wip,
       returnTo: d.release.returnTo,
+      policy: d.release.policy !== undefined ? makePolicy('release', d.release.policy) : undefined,
     });
     const stream = new OrderStream(sim, {
       id: d.id ?? 'orders',
