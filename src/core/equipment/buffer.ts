@@ -1,6 +1,7 @@
 import type { FlowNode, Load, LoadSize } from '../load.js';
 import { type Pose, type Vec3, toWorld } from '../math.js';
 import type { Simulation } from '../simulation.js';
+import { assertCapacity, assertPoint, assertPositive } from './check.js';
 
 export interface BufferOptions {
   id: string;
@@ -27,6 +28,10 @@ export class Buffer implements FlowNode {
   output: FlowNode;
   down = false;
   private readonly queue: { load: Load; since: number }[] = [];
+  /** Arrival number of each waiting load; its place in the queue is that minus `served`. */
+  private readonly seqOf = new Map<Load, number>();
+  private arrivals = 0;
+  private served = 0;
   private readonly origin: Vec3;
   private readonly pitch: number;
   private area = 0;
@@ -37,6 +42,9 @@ export class Buffer implements FlowNode {
     opts: BufferOptions,
   ) {
     this.id = opts.id;
+    assertCapacity(opts.id, 'capacity', opts.capacity);
+    assertPositive(opts.id, 'pitch', opts.pitch);
+    assertPoint(opts.id, 'position', opts.position);
     this.output = opts.output;
     this.capacity = opts.capacity ?? Infinity;
     this.origin = { ...(opts.position ?? { x: 0, y: 0, z: 0 }) };
@@ -79,6 +87,7 @@ export class Buffer implements FlowNode {
     load.holder = this;
     load.log(this.sim.time, this.id, 'enter');
     this.queue.push({ load, since: this.sim.time });
+    this.seqOf.set(load, this.arrivals++);
     this.push();
   }
 
@@ -86,6 +95,8 @@ export class Buffer implements FlowNode {
     while (this.queue.length && this.output.canAccept(this.queue[0]!.load)) {
       this.changed();
       const { load, since } = this.queue.shift()!;
+      this.seqOf.delete(load);
+      this.served++;
       this.sim.metrics.stat(`${this.id}.wait`).add(this.sim.time - since);
       this.output.accept(load);
     }
@@ -96,7 +107,8 @@ export class Buffer implements FlowNode {
   }
 
   poseOf(load: Load, out: Pose): Pose {
-    const i = this.queue.findIndex((q) => q.load === load);
+    const seq = this.seqOf.get(load);
+    const i = seq === undefined ? 0 : seq - this.served;
     return toWorld({ origin: this.origin, yaw: 0 }, Math.max(0, i) * this.pitch, 0, 0, out);
   }
 }

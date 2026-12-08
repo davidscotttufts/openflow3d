@@ -34,7 +34,7 @@ const KNOWN: Record<string, string[]> = {
   dock: ['type', 'id', 'position', 'yaw', 'mode', 'interval', 'firstAt', 'capacity', 'handlingTime', 'load', 'output', 'maxDwell', 'maneuverTime'],
   station: ['type', 'id', 'position', 'yaw', 'capacity', 'processTime', 'output', 'slotPitch', 'columns', 'operator', 'operatorAt', 'crew', 'crewPriority', 'crewSkill'],
   crew: ['type', 'id', 'home', 'size', 'speed', 'route', 'returnHome', 'policy', 'shifts', 'breaks', 'fatigue', 'learning', 'skills', 'walkGraph'],
-  aisle: ['type', 'id', 'position', 'yaw', 'levels', 'bays', 'depth', 'lifts', 'liftLoads', 'bayPitch', 'levelHeight', 'firstLevel', 'transferHeight', 'shuttle', 'lift', 'output', 'fill', 'policy'],
+  aisle: ['type', 'id', 'position', 'yaw', 'levels', 'bays', 'depth', 'lifts', 'liftLoads', 'bayPitch', 'levelHeight', 'firstLevel', 'transferHeight', 'slotDepth', 'frontLength', 'bufferCapacity', 'queueCapacity', 'shuttle', 'lift', 'output', 'fill', 'policy'],
   source: ['type', 'id', 'output', 'interval', 'rate', 'limit', 'load'],
   sink: ['type', 'id', 'position'],
   orders: ['type', 'id', 'rate', 'lines', 'skus', 'release'],
@@ -277,7 +277,10 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
         if (n.depth !== undefined && n.depth !== 1 && n.depth !== 2) err(`${p}.depth`, 'must be 1 or 2');
         if (n.lifts !== undefined && n.lifts !== 1 && n.lifts !== 2) err(`${p}.lifts`, 'must be 1 or 2');
         if (n.liftLoads !== undefined && !(Number.isInteger(n.liftLoads) && (n.liftLoads as number) >= 1)) err(`${p}.liftLoads`, 'must be a whole number, 1 or more');
-        for (const k of ['bayPitch', 'levelHeight', 'firstLevel', 'transferHeight']) positive(n, k, p);
+        for (const k of ['bayPitch', 'levelHeight', 'firstLevel', 'transferHeight', 'slotDepth']) positive(n, k, p);
+        positive(n, 'frontLength', p, { min: 0 });
+        positive(n, 'bufferCapacity', p, { int: true, min: 1 });
+        positive(n, 'queueCapacity', p, { int: true, min: 1 });
         for (const h of ['shuttle', 'lift']) {
           const v = n[h];
           if (v === undefined) continue;

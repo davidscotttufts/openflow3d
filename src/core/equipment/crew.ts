@@ -4,6 +4,7 @@ import type { BusySource, FlowNode, Load, LoadSize } from '../load.js';
 import type { Pose, Vec3 } from '../math.js';
 import { BusyTracker } from '../metrics.js';
 import type { Simulation } from '../simulation.js';
+import { assertNonNegative, assertPoint, assertPositive } from './check.js';
 
 export interface CrewOptions {
   id: string;
@@ -146,6 +147,18 @@ export class Crew implements FlowNode, BusySource {
     opts: CrewOptions,
   ) {
     this.id = opts.id;
+    assertPoint(opts.id, 'home', opts.home);
+    assertPositive(opts.id, 'size', opts.size);
+    assertPositive(opts.id, 'speed', opts.speed);
+    assertNonNegative(opts.id, 'fatigue', opts.fatigue);
+    if (opts.breaks) {
+      assertPositive(opts.id, 'breaks.after', opts.breaks.after);
+      assertNonNegative(opts.id, 'breaks.length', opts.breaks.length);
+    }
+    if (opts.learning) {
+      assertPositive(opts.id, 'learning.first', opts.learning.first);
+      assertPositive(opts.id, 'learning.halfLife', opts.learning.halfLife);
+    }
     this.home = { ...opts.home };
     this.speed = opts.speed ?? 1.2;
     this.route = opts.route ?? 'manhattan';
@@ -216,6 +229,11 @@ export class Crew implements FlowNode, BusySource {
     return !task.needs || !!p.skills?.has(task.needs);
   }
 
+  /** True if someone in the crew has `skill` (`CrewOptions.skills`). */
+  hasSkill(skill: string): boolean {
+    return this.people.some((p) => !!p.skills?.has(skill));
+  }
+
   /** How long `p` takes for work that nominally takes `w` seconds (fatigue and learning). */
   private pace(p: Person, w: number): number {
     const o = this.opts;
@@ -250,7 +268,9 @@ export class Crew implements FlowNode, BusySource {
 
   /** Ask for a person. The task waits until someone is free. */
   request(task: CrewTask): void {
-    const free = this.people.filter((p) => p.state === 'idle' && (!task.needs || this.qualified(p, task)));
+    // A task nobody can ever do would wait for ever: say so instead.
+    if (task.needs && !this.hasSkill(task.needs)) throw new Error(`"${this.id}": a task${task.from ? ` from "${task.from}"` : ''} needs skill "${task.needs}", which nobody in the crew has`);
+    const free = this.people.filter((p) => p.state === 'idle' && this.qualified(p, task));
     if (free.length && this.policy?.choosePerson) {
       const who = this.policy.choosePerson({ crew: this, task, free }, this.context('choosePerson'));
       if (who !== undefined) {
@@ -384,22 +404,18 @@ export class Crew implements FlowNode, BusySource {
     }
     if (this.queue.length && chosen === undefined) {
       // Highest priority, then oldest (of the tasks this person can do).
-      let bi = 0;
-      if (this.opts.skills) {
-        bi = this.queue.findIndex((q) => this.qualified(p, q.task));
-        if (bi < 0) bi = -1;
-      }
+      let bi = this.queue.findIndex((q) => this.qualified(p, q.task));
       for (let i = bi + 1; bi >= 0 && i < this.queue.length; i++) {
         const a = this.queue[i]!;
         const b = this.queue[bi]!;
-        if (this.opts.skills && !this.qualified(p, a.task)) continue;
+        if (!this.qualified(p, a.task)) continue;
         if ((a.task.priority ?? 0) > (b.task.priority ?? 0) || ((a.task.priority ?? 0) === (b.task.priority ?? 0) && a.seq < b.seq)) bi = i;
       }
       if (bi >= 0) {
-      const [q] = this.queue.splice(bi, 1);
-      sim.metrics.stat(`${this.id}.taskWait`).add(sim.time - q!.since);
-      this.assign(p, q!.task);
-      return;
+        const [q] = this.queue.splice(bi, 1);
+        sim.metrics.stat(`${this.id}.taskWait`).add(sim.time - q!.since);
+        this.assign(p, q!.task);
+        return;
       }
     }
     p.state = 'idle';

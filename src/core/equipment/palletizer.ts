@@ -2,6 +2,7 @@ import type { BusySource, FlowNode, Load, LoadInit, LoadSize } from '../load.js'
 import { type Frame, type Pose, type Vec3, pose, toWorld } from '../math.js';
 import { BusyTracker } from '../metrics.js';
 import type { Simulation } from '../simulation.js';
+import { assertNonNegative, assertPoint, assertPositive } from './check.js';
 
 /**
  * What is on a pallet, in `pallet.data.stack`, so views can draw it as it is: `cases`
@@ -79,6 +80,10 @@ export class Palletizer implements FlowNode, BusySource {
     private readonly opts: PalletizerOptions,
   ) {
     this.id = opts.id;
+    assertPoint(opts.id, 'position', opts.position);
+    assertPositive(opts.id, 'perLayer', opts.perLayer);
+    assertPositive(opts.id, 'layers', opts.layers);
+    assertNonNegative(opts.id, 'cycleTime', opts.cycleTime);
     this.frame = { origin: { ...opts.position }, yaw: opts.yaw ?? 0 };
     this.perLayer = Math.max(1, opts.perLayer ?? 4);
     this.layers = Math.max(1, opts.layers ?? 3);
@@ -242,6 +247,9 @@ export class Depalletizer implements FlowNode, BusySource {
     private readonly opts: DepalletizerOptions,
   ) {
     this.id = opts.id;
+    assertPoint(opts.id, 'position', opts.position);
+    assertNonNegative(opts.id, 'cycleTime', opts.cycleTime);
+    assertNonNegative(opts.id, 'cases', opts.cases);
     this.frame = { origin: { ...opts.position }, yaw: opts.yaw ?? 0 };
     this.busy = new BusyTracker(sim.time);
     sim.add(this);
@@ -304,9 +312,11 @@ export class Depalletizer implements FlowNode, BusySource {
     }
     const p = this.pallet;
     if (!p || this.down || sim.time + 1e-9 < this.readyAt) return;
+    // A pallet with no cases (left) on it is simply emptied.
+    if (this.left <= 0) return this.emptied(p);
     const out = this.opts.output;
     const init: LoadInit = { kind: 'case', length: 0.4, width: 0.3, height: 0.25, dest: p.dest, ...(this.opts.make ? this.opts.make(sim, p) : this.opts.case) };
-    if (out && !out.canAccept({ length: init.length ?? 0.4 })) return;
+    if (out && !out.canAccept({ length: init.length ?? 0.4, width: init.width ?? 0.3, height: init.height ?? 0.25 })) return;
     const c = sim.createLoad(init, this.id);
     sim.metrics.mark(`${this.id}.cases`, sim.time);
     if (out) out.accept(c);
@@ -315,13 +325,16 @@ export class Depalletizer implements FlowNode, BusySource {
     const stack = p.data.stack as PalletStack | undefined;
     if (stack) stack.cases = this.left;
     this.readyAt = sim.time + (this.opts.cycleTime ?? 5);
-    if (this.left <= 0) {
-      this.pallet = null;
-      this.busy.set(sim.time, false);
-      sim.metrics.mark(`${this.id}.pallets`, sim.time);
-      p.log(sim.time, this.id, 'emptied');
-      this.empty = p;
-    }
+    if (this.left <= 0) this.emptied(p);
+  }
+
+  private emptied(p: Load): void {
+    const sim = this.sim;
+    this.pallet = null;
+    this.busy.set(sim.time, false);
+    sim.metrics.mark(`${this.id}.pallets`, sim.time);
+    p.log(sim.time, this.id, 'emptied');
+    this.empty = p;
   }
 
   *busyTimes(now: number): Iterable<[string, number]> {

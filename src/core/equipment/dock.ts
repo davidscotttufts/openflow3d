@@ -3,6 +3,7 @@ import type { BusySource, FlowNode, Load, LoadInit, LoadSize } from '../load.js'
 import { type Frame, type Pose, type Vec3, toWorld } from '../math.js';
 import { BusyTracker } from '../metrics.js';
 import type { Simulation } from '../simulation.js';
+import { assertNonNegative, assertPoint, assertPositive } from './check.js';
 
 export interface TruckDockOptions {
   id: string;
@@ -50,8 +51,12 @@ export interface TruckDockOptions {
  * every `handlingTime` seconds onto `output`; outbound trucks take loads
  * until full (or until `maxDwell`), then leave with them.
  *
+ * A truck is full at `capacity` loads, or sooner when fewer of its loads fit
+ * in the trailer.
+ *
  * Counters: `<id>.trucks`, `<id>.loads`; statistics `<id>.fill` (share of
- * capacity used, outbound) and `<id>.dwell` (seconds at the door).
+ * the truck's room used, outbound: of `capacity`, or of what fits if fewer)
+ * and `<id>.dwell` (seconds at the door).
  * Utilisation is the share of time a truck is at the door.
  */
 export class TruckDock implements FlowNode, BusySource {
@@ -86,6 +91,13 @@ export class TruckDock implements FlowNode, BusySource {
     private readonly opts: TruckDockOptions,
   ) {
     this.id = opts.id;
+    const id = opts.id;
+    if (opts.mode !== 'inbound' && opts.mode !== 'outbound') throw new Error(`"${id}": mode must be "inbound" or "outbound" (got ${String(opts.mode)})`);
+    assertPoint(id, 'position', opts.position);
+    if (typeof opts.interval === 'number') assertPositive(id, 'interval', opts.interval);
+    if (opts.capacity !== undefined && !(Number.isInteger(opts.capacity) && opts.capacity >= 1)) throw new Error(`"${id}": capacity must be a whole number, 1 or more (got ${opts.capacity})`);
+    for (const k of ['length', 'width', 'height'] as const) assertPositive(id, `trailer.${k}`, opts.trailer?.[k]);
+    for (const k of ['firstAt', 'handlingTime', 'maxDwell', 'maneuverTime'] as const) assertNonNegative(id, k, opts[k]);
     this.frame = { origin: { ...opts.position }, yaw: opts.yaw ?? 0 };
     this.mode = opts.mode;
     this.capacity = opts.capacity ?? 26;
@@ -121,8 +133,8 @@ export class TruckDock implements FlowNode, BusySource {
   /** How loads of this size are packed: across the trailer, then up in layers, then deeper. */
   packing(load: LoadSize): { across: number; up: number; deep: number; turned: boolean; pitchAcross: number; pitchDeep: number; height: number } {
     const L = load.length;
-    const W = (load as Partial<Load>).width ?? L;
-    const H = (load as Partial<Load>).height ?? 1;
+    const W = load.width ?? L;
+    const H = load.height ?? 1;
     const T = this.trailer;
     const count = (a: number, n: number) => Math.max(0, Math.floor((n + 1e-6) / a));
     // Lengthwise along the trailer, or turned across it: whichever gets more on the floor.
@@ -139,6 +151,15 @@ export class TruckDock implements FlowNode, BusySource {
       pitchDeep: deepDim,
       height: H,
     };
+  }
+
+  /**
+   * Loads the truck at the door can take in all: its capacity, or fewer when
+   * fewer of the loads already in it fit in the trailer.
+   */
+  private truckRoom(): number {
+    const first = this.loads[0];
+    return first ? Math.min(this.capacity, this.fits(first)) : this.capacity;
   }
 
   /** How many loads of this size fit in the trailer. */
@@ -245,7 +266,7 @@ export class TruckDock implements FlowNode, BusySource {
           }
           if (this.loads.length === 0) this.depart();
         } else {
-          const full = this.loads.length >= this.capacity;
+          const full = this.loads.length >= this.truckRoom();
           const late = this.opts.maxDwell !== undefined && t - this.dockedAt >= this.opts.maxDwell;
           // Leave only once every load has finished moving into place.
           let settling = false;
@@ -274,7 +295,7 @@ export class TruckDock implements FlowNode, BusySource {
     sim.metrics.mark(`${this.id}.trucks`, sim.time);
     sim.metrics.stat(`${this.id}.dwell`).add(t - this.dockedAt);
     if (this.mode === 'outbound') {
-      sim.metrics.stat(`${this.id}.fill`).add(this.loads.length / this.capacity);
+      sim.metrics.stat(`${this.id}.fill`).add(this.loads.length / this.truckRoom());
       for (const l of this.loads) l.log(t, this.id, 'shipped');
     }
   }

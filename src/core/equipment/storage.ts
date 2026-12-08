@@ -4,6 +4,7 @@ import { type Frame, type Pose, type Vec3, toWorld } from '../math.js';
 import { BusyTracker } from '../metrics.js';
 import { type MotionLimits, Mover } from '../motion.js';
 import type { Simulation } from '../simulation.js';
+import { assertFinite, assertNonNegative, assertPoint, assertPositive } from './check.js';
 
 export interface HandlerSpec extends MotionLimits {
   /** Seconds to pick up or set down a load. */
@@ -270,6 +271,22 @@ export class StorageAisle implements FlowNode {
     private readonly opts: StorageAisleOptions,
   ) {
     this.id = opts.id;
+    const id = opts.id;
+    assertPoint(id, 'position', opts.position);
+    for (const k of ['levels', 'bays', 'bufferCapacity', 'queueCapacity', 'liftLoads'] as const) {
+      const v = opts[k];
+      if (v !== undefined && !(Number.isInteger(v) && v >= 1)) throw new Error(`"${id}": ${k} must be a whole number, 1 or more (got ${v})`);
+    }
+    if (opts.depth !== undefined && opts.depth !== 1 && opts.depth !== 2) throw new Error(`"${id}": depth must be 1 or 2 (got ${opts.depth})`);
+    if (opts.lifts !== undefined && opts.lifts !== 1 && opts.lifts !== 2) throw new Error(`"${id}": lifts must be 1 or 2 (got ${opts.lifts})`);
+    for (const k of ['bayPitch', 'slotDepth', 'levelHeight'] as const) assertPositive(id, k, opts[k]);
+    for (const k of ['firstLevel', 'transferHeight'] as const) assertFinite(id, k, opts[k]);
+    assertNonNegative(id, 'frontLength', opts.frontLength);
+    for (const h of ['shuttle', 'lift'] as const) {
+      assertPositive(id, `${h}.speed`, opts[h]?.speed);
+      assertPositive(id, `${h}.accel`, opts[h]?.accel);
+      assertNonNegative(id, `${h}.handlingTime`, opts[h]?.handlingTime);
+    }
     this.policy = opts.policy ?? null;
     this.frame = { origin: { ...opts.position }, yaw: opts.yaw ?? 0 };
     this.levels = opts.levels ?? 8;
@@ -869,10 +886,44 @@ export class StorageAisle implements FlowNode {
     this.dispatch();
   }
 
+  /**
+   * Double-deep: true if `load` sits behind a front load that nobody asked for
+   * and that has nowhere to go on its level, so it can't come out yet.
+   */
+  private walledIn(load: Load, level: number): boolean {
+    if (this.depth !== 2) return false;
+    const s = this.spot.get(load);
+    if (!s || s.k !== 'slot') return false;
+    const a = this.slotAddress(s.slot);
+    if (a.deep !== 1) return false;
+    const blocker = this.slots[this.slotIndex({ ...a, deep: 0 })];
+    if (!blocker || this.requested.has(blocker)) return false;
+    return this.chooseFreeSlot(level, { bay: a.bay, side: a.side }) === null;
+  }
+
+  /** Deep loads counted in `<id>.relocationBlocked` (once each). */
+  private readonly walled = new WeakSet<Load>();
+
   private dispatchShuttle(sh: Shuttle, level: number): void {
     const inbound = (this.inBuf[level] as Load[]).find((l) => !this.claimed.has(l));
     const outRoom = (this.outBuf[level] as Load[]).length + (this.outBufReserved[level] as number) < this.bufferCapacity;
-    const canRetrieve = sh.retrieveQueue.length > 0 && outRoom;
+    let stuck = false;
+    if (outRoom && this.depth === 2 && sh.retrieveQueue.length) {
+      // A deep load whose front load can't be moved aside waits (it never passes through it);
+      // the first request that can be served goes first.
+      const q = sh.retrieveQueue;
+      const i = q.findIndex((l) => !this.walledIn(l, level));
+      for (let k = 0; k < (i < 0 ? q.length : i); k++) {
+        const l = q[k] as Load;
+        if (!this.walled.has(l)) {
+          this.walled.add(l);
+          this.sim.metrics.inc(`${this.id}.relocationBlocked`);
+        }
+      }
+      if (i > 0) q.unshift(...q.splice(i, 1));
+      stuck = i < 0;
+    }
+    const canRetrieve = sh.retrieveQueue.length > 0 && outRoom && !stuck;
     const canStore = !!inbound;
     if (!canRetrieve && !canStore) {
       this.compact(sh, level);
@@ -958,11 +1009,15 @@ export class StorageAisle implements FlowNode {
           return;
         }
         const to = this.chooseFreeSlot(level, { bay: addr.bay, side: addr.side });
-        if (to !== null) {
-          this.relocate(sh, level, front, to, () => this.retrieveFrom(sh, level, load, slot));
+        if (to === null) {
+          // Nowhere to move the front load (walledIn rules this out): wait rather than pass through it.
+          sh.retrieveQueue.unshift(load);
+          sh.active = false;
+          sh.busy.set(this.sim.time, false);
           return;
         }
-        this.sim.metrics.inc(`${this.id}.relocationBlocked`);
+        this.relocate(sh, level, front, to, () => this.retrieveFrom(sh, level, load, slot));
+        return;
       }
     }
     this.retrieveFrom(sh, level, load, slot);

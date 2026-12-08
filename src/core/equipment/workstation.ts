@@ -2,6 +2,7 @@ import type { BusySource, Failable, FlowNode, Load, LoadSize } from '../load.js'
 import { type Frame, type Pose, type Vec3, toWorld } from '../math.js';
 import { BusyTracker } from '../metrics.js';
 import type { Simulation } from '../simulation.js';
+import { assertNonNegative, assertPoint, assertPositive } from './check.js';
 
 export interface WorkstationOptions {
   id: string;
@@ -21,7 +22,8 @@ export interface WorkstationOptions {
   picks?: (source: Load, order: Load, sim: Simulation) => number;
   /**
    * True when an order load is complete and can leave. Default: its
-   * `data.need` is empty, or it has no `need` and has had one pick visit.
+   * `data.need` lists no SKU with more than 0 units, or it has no `need`
+   * and has had one pick visit.
    */
   orderDone?: (order: Load, sim: Simulation) => boolean;
   /** Where source loads go when nothing more can be picked from them. Without one, they are removed. */
@@ -90,6 +92,11 @@ export class Workstation implements BusySource, Failable {
     private readonly opts: WorkstationOptions,
   ) {
     this.id = opts.id;
+    assertPoint(opts.id, 'position', opts.position);
+    assertPositive(opts.id, 'orderPorts', opts.orderPorts);
+    assertPositive(opts.id, 'sourcePorts', opts.sourcePorts);
+    if (typeof opts.pickTime === 'number') assertNonNegative(opts.id, 'pickTime', opts.pickTime);
+    assertNonNegative(opts.id, 'maxHold', opts.maxHold);
     this.frame = { origin: { ...opts.position }, yaw: opts.yaw ?? 0 };
     this.busy = new BusyTracker(sim.time);
     this.operator = opts.operator ?? 'human';
@@ -143,7 +150,8 @@ export class Workstation implements BusySource, Failable {
   private isDone(order: Load): boolean {
     if (this.opts.orderDone) return this.opts.orderDone(order, this.sim);
     const need = needOf(order);
-    if (need) return Object.keys(need).length === 0;
+    // Done when nothing more is needed: no SKUs left, or only zero (or negative) quantities.
+    if (need) return Object.values(need).every((n) => !(n > 0));
     return (this.visits.get(order) ?? 0) > 0;
   }
 

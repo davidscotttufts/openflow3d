@@ -118,6 +118,14 @@ export interface AisleSpec {
   levelHeight?: number;
   firstLevel?: number;
   transferHeight?: number;
+  /** Rack depth per storage position in metres. Default 0.65. */
+  slotDepth?: number;
+  /** Distance from the lift to the first bay in metres. Default 3 (longer if the buffers need it). */
+  frontLength?: number;
+  /** In-rack buffer places per level, each direction. Default 2. */
+  bufferCapacity?: number;
+  /** Infeed and outfeed queue places at the front. Default 3. */
+  queueCapacity?: number;
   shuttle?: HandlerSpec;
   lift?: HandlerSpec;
   output?: string;

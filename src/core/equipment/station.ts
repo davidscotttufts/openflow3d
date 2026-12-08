@@ -2,6 +2,7 @@ import type { FlowNode, Load, LoadSize } from '../load.js';
 import { type Frame, type Pose, type Vec3, toWorld } from '../math.js';
 import { BusyTracker } from '../metrics.js';
 import type { Simulation } from '../simulation.js';
+import { assertCapacity, assertNonNegative, assertPoint, assertPositive } from './check.js';
 import type { Crew } from './crew.js';
 
 export interface StationOptions {
@@ -77,6 +78,11 @@ export class Station implements FlowNode {
     private readonly opts: StationOptions,
   ) {
     this.id = opts.id;
+    assertPoint(opts.id, 'position', opts.position);
+    assertCapacity(opts.id, 'capacity', opts.capacity);
+    if (typeof opts.processTime === 'number') assertNonNegative(opts.id, 'processTime', opts.processTime);
+    assertPositive(opts.id, 'slotPitch', opts.slotPitch);
+    if (opts.crew && opts.crewSkill !== undefined && !opts.crew.hasSkill(opts.crewSkill)) throw new Error(`"${opts.id}": crewSkill "${opts.crewSkill}" is a skill nobody in crew "${opts.crew.id}" has`);
     this.frame = { origin: { ...opts.position }, yaw: opts.yaw ?? 0 };
     this.capacity = opts.capacity ?? 1;
     this.output = opts.output;
