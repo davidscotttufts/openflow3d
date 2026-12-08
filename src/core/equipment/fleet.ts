@@ -678,6 +678,10 @@ export class Fleet implements FlowNode, BusySource, FailableParts {
           if (v.waitingSince === null) {
             v.waitingSince = sim.time;
             sim.metrics.inc(`${this.id}.blockedWaits`);
+          } else if (sim.time - v.waitingSince > this.patience) {
+            // Face to face where pushing can't help (a corridor): one steps into a refuge, as with "reserve" (evade checks the rest).
+            const u = this.owner[v.route[0]!]!;
+            if (this.vehicleList[u]?.route[0] === v.node) this.evade(v, u, v.route.at(-1) as number);
           }
           continue;
         }
@@ -733,8 +737,8 @@ export class Fleet implements FlowNode, BusySource, FailableParts {
 
   /**
    * One planning round of PIBT (Okumura et al., 2022) for the vehicles that
-   * are stopped. Vehicles with a route are planned in priority order (waiting
-   * longest, then carrying a load, then lower index); each takes the free
+   * are stopped. Vehicles with a route are planned in priority order (longest
+   * on their way, then carrying a load, then lower index); each takes the free
    * neighbour (or stays) that is nearest its goal. Taking a waypoint where a
    * lower-priority stopped vehicle stands pushes that vehicle, which must move
    * anywhere but back onto the pusher; if it can't, the pusher tries its next
@@ -742,7 +746,10 @@ export class Fleet implements FlowNode, BusySource, FailableParts {
    * waypoints. Returns the vehicles that should stay this step; the rest
    * get a route that starts with their chosen hop.
    */
+  private ages: number[] = [];
+
   private planPibt(): Set<VehicleInternal> {
+    if (this.ages.length !== this.vehicleList.length) this.ages = this.vehicleList.map(() => 0);
     const hold = new Set<VehicleInternal>();
     const stopped = this.vehicleList.filter((v) => !v.down && !v.moving);
     if (!stopped.some((v) => v.route.length)) return hold;
@@ -755,11 +762,13 @@ export class Fleet implements FlowNode, BusySource, FailableParts {
     }
     for (const v of stopped) {
       at.set(v.node, v);
-      if (v.route.length || (v.state === 'idle' && !v.load) || (v.state === 'parking' && !v.route.length)) pushable.add(v);
+      const inRefuge = v.yieldTo !== null && v.node === v.yieldAt;
+      if (!inRefuge && (v.route.length || (v.state === 'idle' && !v.load) || (v.state === 'parking' && !v.route.length))) pushable.add(v);
       else claimed.add(v.node);
     }
     const decided = new Map<VehicleInternal, number>();
-    const goalOf = (v: VehicleInternal) => (v.route.length ? (v.route.at(-1) as number) : -1);
+    // A vehicle giving way heads for its refuge first.
+    const goalOf = (v: VehicleInternal) => (!v.route.length ? -1 : v.yieldTo !== null && v.yieldAt >= 0 && v.node !== v.yieldAt ? v.yieldAt : (v.route.at(-1) as number));
     /** True if following the chain of planned moves from `u` (into the next vehicle's waypoint, and so on) reaches `v`. */
     const closesCycle = (u: VehicleInternal, v: VehicleInternal): boolean => {
       let x: VehicleInternal | undefined = u;
@@ -803,9 +812,11 @@ export class Fleet implements FlowNode, BusySource, FailableParts {
       claimed.add(v.node);
       return false;
     };
+    // Priority (as in PIBT): rounds since the vehicle last had no route, so the order stays stable while two vehicles work around each other.
+    for (const v of this.vehicleList) this.ages[v.index] = v.route.length || v.moving ? this.ages[v.index]! + 1 : 0;
     const order = stopped
       .filter((v) => v.route.length && pushable.has(v))
-      .sort((a, b) => (a.waitingSince ?? Infinity) - (b.waitingSince ?? Infinity) || Number(b.load !== null) - Number(a.load !== null) || a.index - b.index);
+      .sort((a, b) => this.ages[b.index]! - this.ages[a.index]! || Number(b.load !== null) - Number(a.load !== null) || a.index - b.index);
     for (const v of order) if (!decided.has(v)) pibt(v, -1);
     for (const [v, c] of decided) {
       if (c === v.node) {
@@ -819,8 +830,10 @@ export class Fleet implements FlowNode, BusySource, FailableParts {
         continue;
       }
       if (c === v.route[0]) continue;
+      const end = v.route.at(-1) as number;
       const rest = c === goal ? [] : this.path(c, goal);
-      if (rest) v.route = [c, ...rest];
+      const after = goal === end ? [] : this.path(goal, end);
+      if (rest && after) v.route = [c, ...rest, ...after];
       else hold.add(v);
     }
     return hold;

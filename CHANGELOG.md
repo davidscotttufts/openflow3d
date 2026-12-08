@@ -17,7 +17,13 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
 - **Statistics:** `Stat` has `variance` and `stdev`, and `quantile(q)` when values are kept (`stat.keep()`, or `new Simulation({ keepSamples: true })`); `metrics.statNames()`.
 - **Replications:** `replicateScenario` (KPI means with Student-t confidence intervals), `pairedComparison` (variant minus baseline, paired by seed), `summarizeResults` and `pairResults` for `ScenarioPool` results, `summarize`, `tCritical`. docs/statistics.md.
 - **Shifting bottlenecks:** `ShiftingBottleneck` applies the active-period method (sampled) and reports each part's sole and shifting share of time as the bottleneck.
-- **PIBT traffic planner:** `traffic: "pibt"` on a fleet (options and scenario files) plans every stopped vehicle's next hop together, with pushing and backtracking. On a crowded grid over 20 seeds it delivered 1.8× (8 vehicles) to 13× (32 vehicles) more loads than waypoint reservation, with no stalls. The default stays `"reserve"`.
+- **Trained dispatch vs the built-in rule:** `bench/dispatch.ts` trains `fleet.linear` weights with CMA-ES and compares them on 10 held-out seeds. On a two-way corridor they deliver about twice the loads (+36.7/h, 95% interval 18.4–55.0). On a one-way loop there is no significant difference. See docs/learning.md.
+- **PIBT fixes:**
+  - Priorities now count rounds since a vehicle's last goal, so the order stays stable.
+  - Two vehicles face to face for longer than `patience` fall back to the step-aside manoeuvre.
+  - Vehicles waiting in a refuge keep their place.
+  - These stop PIBT freezing on corridors, and it does better on grids.
+- **PIBT traffic planner:** `traffic: "pibt"` on a fleet (options and scenario files) plans every stopped vehicle's next hop together, with pushing and backtracking. On a crowded grid over 20 seeds it delivered 1.8× (8 vehicles) to 22× (32 vehicles) more loads than waypoint reservation, with no stalls. The default stays `"reserve"`.
 - **Lift and shuttle sequencing:** `StoragePolicy.lift` and `StoragePolicy.shuttle` decide what an idle lift or shuttle does next. They see what the built-in rule would do. The new policy `storage.outboundFirst` serves retrievals before storage.
 - **Synthetic camera data (`openflow3d/synth`, new entry point):** `renderIdPass(view)` renders the current frame as an ID image (scene in black as occluder, each load in its own colour) and returns each visible load's area, box and COCO RLE mask; `cocoDataset` assembles frames into COCO; `regionsFromIds` and `idColour` run without WebGL. docs/synth.md.
 - **Surrogates and training data:** `surrogateSearch` (Bayesian optimisation: a Gaussian process screens points and picks by expected improvement; every reported value is simulated; plug in other models with `fit`) and `fitGaussianProcess` in `openflow3d/ai`; `TrajectoryRecorder`, `faultIntervals` and `labelFaults` in `openflow3d/data`.
