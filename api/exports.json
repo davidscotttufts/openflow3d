@@ -527,5 +527,16 @@
     "toXes": "function",
     "TrajectoryPoint": "interface",
     "TrajectoryRecorder": "class"
+  },
+  "./synth": {
+    "cocoDataset": "function",
+    "CocoDataset": "interface",
+    "idColour": "function",
+    "idOf": "function",
+    "IdPassOptions": "interface",
+    "LabelledFrame": "interface",
+    "MaskRegion": "interface",
+    "regionsFromIds": "function",
+    "renderIdPass": "function"
   }
 }
