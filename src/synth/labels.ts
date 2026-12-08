@@ -1,0 +1,114 @@
+// Pure helpers for the ID render pass: colour ids, masks, COCO annotations.
+// No WebGL here, so they run (and are tested) in Node.
+
+/** Colour of id `n` (0 … 2^24 − 2) in the ID pass: n + 1, so black is "nothing". */
+export function idColour(n: number): [number, number, number] {
+  const v = n + 1;
+  if (!(v >= 1 && v < 1 << 24)) throw new Error(`idColour: id ${n} out of range`);
+  return [(v >> 16) & 255, (v >> 8) & 255, v & 255];
+}
+
+/** The id a pixel's colour encodes, or −1 for background. */
+export function idOf(r: number, g: number, b: number): number {
+  return ((r << 16) | (g << 8) | b) - 1;
+}
+
+/** One object found in an ID image. */
+export interface MaskRegion {
+  id: number;
+  /** Visible pixels. */
+  area: number;
+  /** COCO box [x, y, width, height] in pixels, top-left origin. */
+  bbox: [number, number, number, number];
+  /** COCO uncompressed RLE of the visible mask (column-major, starting with background). */
+  rle: { size: [number, number]; counts: number[] };
+}
+
+/**
+ * Find every id in an RGBA ID image. `bottomUp` for WebGL's readPixels order
+ * (first row at the bottom). Regions are sorted by id.
+ */
+export function regionsFromIds(pixels: Uint8Array, width: number, height: number, opts: { bottomUp?: boolean; minArea?: number } = {}): MaskRegion[] {
+  const ids = new Int32Array(width * height);
+  const stats = new Map<number, { area: number; x0: number; y0: number; x1: number; y1: number }>();
+  for (let y = 0; y < height; y++) {
+    const row = opts.bottomUp ? height - 1 - y : y;
+    for (let x = 0; x < width; x++) {
+      const p = (row * width + x) * 4;
+      const id = idOf(pixels[p]!, pixels[p + 1]!, pixels[p + 2]!);
+      ids[y * width + x] = id;
+      if (id < 0) continue;
+      const s = stats.get(id);
+      if (!s) stats.set(id, { area: 1, x0: x, y0: y, x1: x, y1: y });
+      else {
+        s.area++;
+        if (x < s.x0) s.x0 = x;
+        if (x > s.x1) s.x1 = x;
+        if (y < s.y0) s.y0 = y;
+        if (y > s.y1) s.y1 = y;
+      }
+    }
+  }
+  const out: MaskRegion[] = [];
+  for (const [id, s] of [...stats].sort((a, b) => a[0] - b[0])) {
+    if (s.area < (opts.minArea ?? 1)) continue;
+    // Column-major runs over the whole image, starting with a background run.
+    const counts: number[] = [];
+    let inside = false;
+    let run = 0;
+    for (let x = 0; x < width; x++)
+      for (let y = 0; y < height; y++) {
+        const on = ids[y * width + x] === id;
+        if (on !== inside) {
+          counts.push(run);
+          run = 0;
+          inside = on;
+        }
+        run++;
+      }
+    counts.push(run);
+    out.push({ id, area: s.area, bbox: [s.x0, s.y0, s.x1 - s.x0 + 1, s.y1 - s.y0 + 1], rle: { size: [height, width], counts } });
+  }
+  return out;
+}
+
+/** One labelled frame for a COCO dataset. */
+export interface LabelledFrame {
+  file: string;
+  width: number;
+  height: number;
+  /** Visible objects with their category (e.g. the load kind) and any extra fields. */
+  objects: (MaskRegion & { category: string; extra?: Record<string, unknown> })[];
+}
+
+/** The COCO detection format (images, annotations, categories). */
+export interface CocoDataset {
+  info: { description: string; version: string };
+  images: { id: number; file_name: string; width: number; height: number }[];
+  annotations: { id: number; image_id: number; category_id: number; bbox: number[]; area: number; iscrowd: 0; segmentation: { size: [number, number]; counts: number[] }; attributes?: Record<string, unknown> }[];
+  categories: { id: number; name: string }[];
+}
+
+/** Assemble frames into a COCO dataset; categories are numbered in name order. */
+export function cocoDataset(frames: readonly LabelledFrame[], description = 'openflow3d synthetic data'): CocoDataset {
+  const names = [...new Set(frames.flatMap((f) => f.objects.map((o) => o.category)))].sort();
+  const cat = new Map(names.map((n, i) => [n, i + 1]));
+  let ann = 1;
+  return {
+    info: { description, version: '1.0' },
+    images: frames.map((f, i) => ({ id: i + 1, file_name: f.file, width: f.width, height: f.height })),
+    annotations: frames.flatMap((f, i) =>
+      f.objects.map((o) => ({
+        id: ann++,
+        image_id: i + 1,
+        category_id: cat.get(o.category)!,
+        bbox: o.bbox,
+        area: o.area,
+        iscrowd: 0 as const,
+        segmentation: o.rle,
+        ...(o.extra ? { attributes: o.extra } : {}),
+      })),
+    ),
+    categories: names.map((name, i) => ({ id: i + 1, name })),
+  };
+}

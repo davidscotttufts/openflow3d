@@ -234,7 +234,7 @@ Every item here is opt-in and additive: new entry points (`openflow3d/ai`, `open
 
 ### Phase 6: surrogates and synthetic data
 - [x] Surrogate models trained on runs, screening inside the optimiser (the full simulation confirms every pick); other models such as ONNX through `fit`
-- [ ] ID render pass and COCO labels for training camera models
+- [x] ID render pass and COCO labels for training camera models (`openflow3d/synth`)
 - [x] Agent trajectory and fault-labelled event export
 
 ## Later and ideas

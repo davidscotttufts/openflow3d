@@ -27,6 +27,7 @@ const pages = [
   ['docs/learning.md', 'learning.html', 'Learning agents'],
   ['docs/optimisation.md', 'optimisation.html', 'Optimisation'],
   ['docs/data.md', 'data.html', 'Live data and calibration'],
+  ['docs/synth.md', 'synth.html', 'Synthetic camera data'],
   ['docs/ai.md', 'ai.html', 'AI assistants (MCP)'],
   ['docs/assets.md', 'assets.html', '3D models'],
   ['docs/embedding.md', 'embedding.html', 'Embedding and video'],
