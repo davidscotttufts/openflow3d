@@ -31,8 +31,14 @@ while not done:
 - **Actions** are choice indices. Each decision lists its choices as rows of
   features: vehicle–pickup pairs for fleets, waiting tasks for crews, stations
   for order release. Use `obs["mask"]` (or `info["action_mask"]`) for masking.
+  An action outside the mask takes the first choice; pass
+  `invalid_action="error"` to raise instead (useful while debugging masking).
+- **Observations** are raw features (metres, seconds, counts, priorities), so
+  the Box is unbounded; normalise in your agent.
 - **Rewards** count loads delivered into sinks by default; pass
   `reward={"counters": {"out.consumed": 1}, "perSecond": -0.01}` to change it.
+  Reward earned before the first decision is in `info["reset_reward"]` after
+  `reset`.
 - **Seeds:** `reset(seed=s)` runs the scenario with seed `s`.
 - **Many environments per process:** pass one `EnvServer()` to several environments.
 - **Multi-agent:** `Openflow3dParallelEnv` makes each driven fleet, crew or

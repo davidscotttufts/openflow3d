@@ -29,7 +29,7 @@ function scenarioOf(s) {
 
 const methods = {
   create(p) {
-    const env = new ScenarioEnv(scenarioOf(p.scenario), { drive: p.drive ?? [], reward: p.reward, horizon: p.horizon, maxChoices: p.maxChoices });
+    const env = new ScenarioEnv(scenarioOf(p.scenario), { drive: p.drive ?? [], reward: p.reward, horizon: p.horizon, maxChoices: p.maxChoices, invalidAction: p.invalidAction });
     const id = ++next;
     envs.set(id, env);
     return { env: id, maxChoices: env.maxChoices, featureCount: ENV_FEATURES, features: CHOICE_FEATURES };

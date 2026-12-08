@@ -240,6 +240,10 @@ new Station(sim, { id: 'pack1', ..., crew, crewSkill: 'pack' });
 - Metrics: counter `<id>.breaks`, stats `<id>.breakTime` and `<id>.offShift`.
 - Utilisation counts all the time, so time off shift lowers it.
 - Scenario files take the same fields on a crew node, and `crewSkill` on a station.
+- A shift whose start equals its end is rejected (it would have no length);
+  use `[0, 86400]` or leave out `shifts` for round-the-clock work.
+- If the walk graph is in unconnected parts, a walk between parts goes in a
+  straight line. `buildScenario` lists such graphs in `built.warnings`.
 
 ### Near misses between people and vehicles
 

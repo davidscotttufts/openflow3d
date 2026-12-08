@@ -249,6 +249,11 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
         if (n.route !== undefined && n.route !== 'manhattan' && n.route !== 'straight') err(`${p}.route`, 'must be "manhattan" or "straight"');
         if (n.shifts !== undefined && !(Array.isArray(n.shifts) && n.shifts.every((x) => Array.isArray(x) && x.length === 2 && x.every((v) => isNum(v) && v >= 0 && v <= 86400))))
           err(`${p}.shifts`, 'must be a list of [start, end] seconds of the day (0–86400)');
+        else if (Array.isArray(n.shifts))
+          n.shifts.forEach((x, j) => {
+            const [a, b] = x as [number, number];
+            if (a === b) err(`${p}.shifts[${j}]`, `start and end are the same time of day (${a} s), so the shift has no length; for round-the-clock work leave out shifts or use [0, 86400]`);
+          });
         if (n.breaks !== undefined && !(isObj(n.breaks) && isNum(n.breaks.after) && n.breaks.after > 0 && isNum(n.breaks.length) && n.breaks.length >= 0)) err(`${p}.breaks`, 'must be { after > 0, length ≥ 0 } in seconds');
         if (n.fatigue !== undefined && !(isNum(n.fatigue) && n.fatigue >= 0)) err(`${p}.fatigue`, 'must be ≥ 0');
         if (n.learning !== undefined && !(isObj(n.learning) && isNum(n.learning.first) && n.learning.first >= 1 && isNum(n.learning.halfLife) && n.learning.halfLife > 0)) err(`${p}.learning`, 'must be { first ≥ 1, halfLife > 0 }');

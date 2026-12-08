@@ -26,11 +26,22 @@ export interface LanguageModelDeciderOptions {
   maxCallsPerSimHour?: number;
   /** Extra instructions placed before every question (goals, site rules). */
   instructions?: string;
+  /** Times a failed model call (thrown error or rejected promise) is retried before falling back to the built-in rule. Default 0. */
+  retries?: number;
+  /** Round the time shown in the prompt to this many seconds, so the same situation a little later shares a cache entry. Default: no rounding (0.1 s). */
+  timeBucket?: number;
+  /**
+   * The cache key for a decision, instead of the full prompt: return the same
+   * string for situations that should share one completion. The model name is
+   * still part of the key, and a shared answer is still checked against this
+   * decision's own choices (unusable answers fall back to the built-in rule).
+   */
+  shareKey?(req: DecisionRequest): string;
 }
 
 /** What a language-model decider has done. */
 export interface DeciderStats {
-  /** Model calls made. */
+  /** Model calls made (retries included). */
   calls: number;
   /** Decisions answered from the cache. */
   cacheHits: number;
@@ -38,6 +49,8 @@ export interface DeciderStats {
   fallbacks: number;
   /** Answers that couldn't be used (not JSON, or not one of the choices). */
   invalid: number;
+  /** Model calls that failed (threw or rejected), retries included. */
+  errors: number;
 }
 
 export interface LanguageModelDecider {
@@ -51,9 +64,9 @@ export interface LanguageModelDecider {
 }
 
 /** The prompt for a decision: plain text with the situation as JSON and the answer format. */
-export function decisionPrompt(req: DecisionRequest, instructions = ''): string {
+export function decisionPrompt(req: DecisionRequest, instructions = '', timeBucket?: number): string {
   const head = instructions ? `${instructions.trim()}\n\n` : '';
-  const t = `Simulation time: ${req.t.toFixed(1)} s.`;
+  const t = timeBucket !== undefined && timeBucket > 0 ? `Simulation time: about ${(Math.round(req.t / timeBucket) * timeBucket).toFixed(0)} s.` : `Simulation time: ${req.t.toFixed(1)} s.`;
   switch (req.point) {
     case 'assign': {
       const v = req.view as AssignView;
@@ -122,16 +135,33 @@ function key(model: string, prompt: string): string {
 /**
  * Let a language model make decisions handed out by a `DecisionDriver`.
  *
- * Every completion is cached by model and prompt, so agents facing the same
- * situation share one call, and a saved cache replays a run exactly with no
- * model at all (`offline: true`). Budget caps and unusable answers fall back to
- * the built-in rule, which `stats` counts.
+ * Every completion is cached by model and prompt (or by `shareKey`), so a
+ * repeated prompt reuses its completion and identical prompts in flight share
+ * one call; a saved cache replays a run exactly with no model at all
+ * (`offline: true`). Budget caps, provider errors (after `retries`) and
+ * unusable answers fall back to the built-in rule, which `stats` counts.
  */
 export function languageModelDecider(opts: LanguageModelDeciderOptions): LanguageModelDecider {
   const cache = opts.cache ?? {};
-  const stats: DeciderStats = { calls: 0, cacheHits: 0, fallbacks: 0, invalid: 0 };
+  const stats: DeciderStats = { calls: 0, cacheHits: 0, fallbacks: 0, invalid: 0, errors: 0 };
+  const retries = opts.retries ?? 0;
+  if (!Number.isInteger(retries) || retries < 0) throw new Error(`languageModelDecider: retries must be a whole number ≥ 0 (got ${retries})`);
+  if (opts.timeBucket !== undefined && !(opts.timeBucket > 0 && Number.isFinite(opts.timeBucket))) throw new Error(`languageModelDecider: timeBucket must be a positive number of seconds (got ${opts.timeBucket})`);
+  const complete = async (prompt: string): Promise<string | undefined> => {
+    for (let attempt = 0; ; attempt++) {
+      if (attempt > 0) stats.calls++;
+      try {
+        const text = await opts.model.complete(prompt);
+        if (typeof text !== 'string') throw new Error(`model returned ${typeof text}, not a string`);
+        return text;
+      } catch {
+        stats.errors++;
+        if (attempt >= retries) return undefined;
+      }
+    }
+  };
   const perHour = new Map<number, number>();
-  const inFlight = new Map<string, Promise<string>>();
+  const inFlight = new Map<string, Promise<string | undefined>>();
   const fallback = (): DecisionAnswer => {
     stats.fallbacks++;
     return undefined;
@@ -141,8 +171,8 @@ export function languageModelDecider(opts: LanguageModelDeciderOptions): Languag
     stats,
     callsPerSimHour: (s) => (s > 0 ? stats.calls / (s / 3600) : 0),
     async decide(req) {
-      const prompt = decisionPrompt(req, opts.instructions);
-      const k = key(opts.model.name, prompt);
+      const prompt = decisionPrompt(req, opts.instructions, opts.timeBucket);
+      const k = key(opts.model.name, opts.shareKey ? `share:${opts.shareKey(req)}` : prompt);
       let text = cache[k];
       if (text !== undefined) stats.cacheHits++;
       else {
@@ -154,7 +184,7 @@ export function languageModelDecider(opts: LanguageModelDeciderOptions): Languag
         if (!p) {
           stats.calls++;
           perHour.set(hour, (perHour.get(hour) ?? 0) + 1);
-          p = Promise.resolve(opts.model.complete(prompt));
+          p = complete(prompt);
           inFlight.set(k, p);
         }
         try {
@@ -162,6 +192,8 @@ export function languageModelDecider(opts: LanguageModelDeciderOptions): Languag
         } finally {
           inFlight.delete(k);
         }
+        // A failed call is never cached: the next time this comes up, it is asked again.
+        if (text === undefined) return fallback();
         cache[k] = text;
       }
       const a = parseDecision(req, text);

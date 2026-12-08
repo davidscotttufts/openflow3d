@@ -21,8 +21,18 @@ class Openflow3dEnv(gym.Env):
     count loads delivered (or the scenario's ``reward`` counters).
 
     ``reset(seed=s)`` runs the scenario with seed ``s``, so episodes are exactly
-    repeatable. The time limit (``horizon`` seconds) ends an episode with
-    ``truncated=True``.
+    repeatable. Reward earned before the first decision (Gymnasium's ``reset``
+    returns none) is in ``info["reset_reward"]``. The time limit (``horizon``
+    seconds) ends an episode with ``truncated=True``.
+
+    ``invalid_action`` says what an action that is not a real choice (masked
+    out or out of range) does: ``"first"`` (default) takes the first choice,
+    ``"error"`` raises ``EnvServerError``.
+
+    The feature Box is unbounded on purpose: features are raw quantities
+    (metres, seconds waited, load counts, priorities) with no natural upper
+    limit, and priorities can be negative. Normalise them in the agent (for
+    example with ``VecNormalize``) rather than relying on the bounds.
     """
 
     metadata = {"render_modes": []}
@@ -35,11 +45,14 @@ class Openflow3dEnv(gym.Env):
         horizon: float | None = None,
         max_choices: int = 16,
         server: EnvServer | None = None,
+        invalid_action: str = "first",
     ):
         super().__init__()
+        if invalid_action not in ("first", "error"):
+            raise ValueError(f'invalid_action must be "first" or "error", not {invalid_action!r}')
         self._own = server is None
         self._server = server or EnvServer()
-        info = self._server.call("create", scenario=scenario, drive=drive, reward=reward, horizon=horizon, maxChoices=max_choices)
+        info = self._server.call("create", scenario=scenario, drive=drive, reward=reward, horizon=horizon, maxChoices=max_choices, invalidAction=invalid_action)
         self._env = info["env"]
         self.max_choices = info["maxChoices"]
         self.feature_count = info["featureCount"]
@@ -75,7 +88,9 @@ class Openflow3dEnv(gym.Env):
             seed = int(self.np_random.integers(1, 2**31 - 1))
         r = self._server.call("reset", env=self._env, seed=int(seed))
         self._decisions, self._t = r["decisions"], r["t"]
-        return self._obs(), self._info()
+        info = self._info()
+        info["reset_reward"] = float(r["reward"])
+        return self._obs(), info
 
     def step(self, action):
         if not self._decisions:

@@ -55,10 +55,16 @@ export class DecisionDriver {
     return [...this.open.values()].filter((o) => !o.answered).map((o) => o.req);
   }
 
-  /** Answer a pending decision (see `DecisionAnswer`). */
+  /**
+   * Answer a pending decision (see `DecisionAnswer`). Throws if the answer is
+   * malformed: the wrong type or shape for the decision, or a choice that isn't
+   * in the view it was asked with. (An answer that was right when given but no
+   * longer fits when it is applied is stale; that decision is simply asked again.)
+   */
   answer(id: number, answer: DecisionAnswer): void {
     for (const o of this.open.values())
       if (o.req.id === id && !o.answered) {
+        checkAnswer(o.req, answer);
         o.answered = true;
         o.answer = answer;
         return;
@@ -135,6 +141,36 @@ export class DecisionDriver {
         return a === 'wait' ? null : (a.answer as string | null | undefined);
       },
     };
+  }
+}
+
+/** Throw if `answer` can't be an answer to `req` as it was asked. */
+function checkAnswer(req: DecisionRequest, answer: DecisionAnswer): void {
+  if (answer === undefined || answer === null) return;
+  const bad = (why: string): never => {
+    throw new Error(`Decision ${req.id} (${req.owner} ${req.point} at t=${req.t.toFixed(2)} s): malformed answer ${JSON.stringify(answer) ?? String(answer)}: ${why}`);
+  };
+  switch (req.point) {
+    case 'assign': {
+      const v = req.view as AssignView;
+      const a = answer as { pickup?: unknown; vehicle?: unknown };
+      if (typeof a !== 'object' || typeof a.pickup !== 'string' || typeof a.vehicle !== 'number' || !Number.isInteger(a.vehicle)) bad('expected { pickup: <pickup id>, vehicle: <vehicle index> }, null or undefined');
+      if (!v.pickups.some((p) => p.id === a.pickup)) bad(`pickup "${String(a.pickup)}" is not one of ${v.pickups.map((p) => `"${p.id}"`).join(', ') || 'none'}`);
+      if (!v.vehicles.some((x) => x.index === a.vehicle)) bad(`vehicle ${String(a.vehicle)} is not one of the free vehicles ${v.vehicles.map((x) => x.index).join(', ') || 'none'}`);
+      return;
+    }
+    case 'chooseTask': {
+      const v = req.view as ChooseTaskView;
+      if (typeof answer !== 'number' || !Number.isInteger(answer)) bad('expected a task index, null or undefined');
+      if ((answer as number) < 0 || (answer as number) >= v.waiting.length) bad(`task index out of range (${v.waiting.length} waiting)`);
+      return;
+    }
+    case 'station': {
+      const v = req.view as StationView;
+      if (typeof answer !== 'string') bad('expected a station id, null or undefined');
+      if (!v.stations.some((s) => s.id === answer)) bad(`station "${String(answer)}" is not one of ${v.stations.map((s) => `"${s.id}"`).join(', ') || 'none'}`);
+      return;
+    }
   }
 }
 

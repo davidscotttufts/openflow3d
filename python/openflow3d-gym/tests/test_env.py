@@ -107,3 +107,21 @@ def test_evaluate_for_ask_and_tell_optimisers():
     assert [r["values"]["servers"] for r in res] == [2, 4, 4]
     assert res[1]["perSeed"] == res[2]["perSeed"]
     assert res[1]["objective"]["mean"] < res[0]["objective"]["mean"]
+
+
+def test_invalid_action_error_and_reset_reward():
+    from openflow3d_gym.server import EnvServerError
+
+    env = Openflow3dEnv(DC, drive=["forklifts"], horizon=600, invalid_action="error")
+    obs, info = env.reset(seed=1)
+    assert "reset_reward" in info and info["reset_reward"] >= 0
+    with pytest.raises(EnvServerError, match="not a valid choice"):
+        env.step(env.max_choices - 1 if not obs["mask"][-1] else 10**6)
+    env.close()
+    # The default still takes the first choice for an action outside the mask.
+    env = Openflow3dEnv(DC, drive=["forklifts"], horizon=600)
+    env.reset(seed=1)
+    env.step(env.max_choices - 1)
+    env.close()
+    with pytest.raises(ValueError):
+        Openflow3dEnv(DC, drive=["forklifts"], invalid_action="nope")

@@ -22,10 +22,12 @@ class Openflow3dParallelEnv(ParallelEnv):
 
     metadata = {"name": "openflow3d_v0", "render_modes": []}
 
-    def __init__(self, scenario, drive, reward=None, horizon=None, max_choices=16, server: EnvServer | None = None):
+    def __init__(self, scenario, drive, reward=None, horizon=None, max_choices=16, server: EnvServer | None = None, invalid_action: str = "first"):
+        if invalid_action not in ("first", "error"):
+            raise ValueError(f'invalid_action must be "first" or "error", not {invalid_action!r}')
         self._own = server is None
         self._server = server or EnvServer()
-        info = self._server.call("create", scenario=scenario, drive=drive, reward=reward, horizon=horizon, maxChoices=max_choices)
+        info = self._server.call("create", scenario=scenario, drive=drive, reward=reward, horizon=horizon, maxChoices=max_choices, invalidAction=invalid_action)
         self._env = info["env"]
         self.max_choices = info["maxChoices"]
         self.feature_count = info["featureCount"]
@@ -64,7 +66,11 @@ class Openflow3dParallelEnv(ParallelEnv):
         r = self._server.call("reset", env=self._env, seed=int(seed))
         self._decisions = r["decisions"]
         self.agents = [] if r["truncated"] else list(self.possible_agents)
-        return {a: self._observe(a) for a in self.agents}, self._infos()
+        infos = self._infos()
+        # Reward earned before the first decision (reset returns no reward).
+        for a in infos:
+            infos[a]["reset_reward"] = float(r["reward"])
+        return {a: self._observe(a) for a in self.agents}, infos
 
     def step(self, actions):
         answers = {}

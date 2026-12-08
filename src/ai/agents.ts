@@ -82,8 +82,13 @@ export function fleetAgents(opts: FleetAgentsOptions = {}): FleetAgents {
   const agents: Agent[] = [];
   const policies: (VehicleAgentPolicy | undefined)[] = [];
   const granted = new Map<string, number>();
+  let owner: string | null = null;
   const ensure = (fleet: Fleet) => {
-    if (agents.length) return agents;
+    if (owner !== null) {
+      if (fleet.id !== owner) throw new Error(`fleetAgents: these agents belong to fleet "${owner}"; make a new fleetAgents() for fleet "${fleet.id}"`);
+      return agents;
+    }
+    owner = fleet.id;
     const kind = opts.kind ?? (fleet.kind as AgentKind);
     for (const v of fleet.vehicles) {
       const a = makeAgent(fleet.sim, fleet.id, kind, v.index, opts.attributes);
@@ -135,7 +140,7 @@ export function fleetAgents(opts: FleetAgentsOptions = {}): FleetAgents {
 
 /** A person's own decisions. Return undefined from either to behave like the built-in rule. */
 export interface PersonAgentPolicy {
-  /** Offer to take a new task: a score (lower wins) or null to decline. Default: walking distance. */
+  /** Offer to take a new task: a score (lower wins) or null to decline (NaN and +Infinity also decline). Default: walking distance. */
   propose?(obs: { agent: Agent; person: CrewMember; task: CrewTask; distance: number }, ctx: DecisionContext): number | null | undefined;
   /** Having finished, which waiting task to take (an index into `waiting`), or null for none yet. Default: priority, then age. */
   chooseTask?(obs: { agent: Agent; person: CrewMember; waiting: readonly WaitingTask[] }, ctx: DecisionContext): number | null | undefined;
@@ -162,8 +167,13 @@ export function crewAgents(opts: CrewAgentsOptions = {}): CrewAgents {
   const agents: Agent[] = [];
   const policies: (PersonAgentPolicy | undefined)[] = [];
   const granted = new Map<string, number>();
+  let owner: string | null = null;
   const ensure = (crew: { id: string; sim: Simulation; members: readonly CrewMember[] }) => {
-    if (agents.length) return;
+    if (owner !== null) {
+      if (crew.id !== owner) throw new Error(`crewAgents: these agents belong to crew "${owner}"; make a new crewAgents() for crew "${crew.id}"`);
+      return;
+    }
+    owner = crew.id;
     for (const m of crew.members) {
       const a = makeAgent(crew.sim, crew.id, 'person', m.index, opts.attributes);
       agents.push(a);
@@ -183,7 +193,8 @@ export function crewAgents(opts: CrewAgentsOptions = {}): CrewAgents {
         const distance = crew.distance(p.pos, task.at);
         let score = policies[p.index]?.propose?.({ agent: agents[p.index]!, person: p, task, distance }, ctx);
         if (score === undefined) score = distance;
-        if (score === null) continue;
+        // A declined or unusable proposal (NaN, +Infinity) takes no part, as in fleetAgents.
+        else if (score === null || !(score < Infinity)) continue;
         if (score < bestScore || best < 0) {
           bestScore = score;
           best = p.index;

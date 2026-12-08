@@ -98,8 +98,10 @@ until they are answered:
 | Order release `station` | a station id |
 
 Answer `null` for "not now", or `undefined` to use the built-in rule this time.
-If an answer no longer fits by the time it is applied, for example because
-another vehicle took the load, the decision is simply asked again.
+A malformed answer (the wrong type, or a pickup, vehicle, task or station that
+is not in the view) throws at once, naming the decision id and point. If an
+answer was valid but no longer fits by the time it is applied, for example
+because another vehicle took the load, the decision is simply asked again.
 
 Driving a decision through the driver delays it by one step compared with
 answering inside the step. Agents in the same run that are not driven are
@@ -119,16 +121,25 @@ writeFileSync('llm-cache.json', JSON.stringify(llm.cache));
 
 - **No SDK dependency.** You pass in a `complete(prompt)` function, so any
   provider works and no keys pass through openflow3d.
-- **Cached by model and prompt.** Agents that face the same situation share one
-  call. The model name is part of the key, so a new model version never reuses
-  old answers.
+- **Cached by model and prompt.** A decision whose prompt is exactly the same
+  as an earlier one (same time, same numbers) reuses that completion, and
+  identical prompts asked at once share one call. The model name is part of
+  the key, so a new model version never reuses old answers. Prompts carry the
+  time and waiting times, so in a running simulation exact repeats are rare.
+  To share more, round the time with `timeBucket` (seconds), or give a
+  `shareKey(req)` that returns the same string for situations you consider the
+  same (for example the pickup ids in order of waiting time). A shared answer
+  is still checked against each decision's own choices.
+- **Provider errors** (a thrown error or rejected promise from `complete`) are
+  retried `retries` times (default 0), then the decision falls back to the
+  built-in rule; `stats.errors` counts them. Errors are never cached.
 - **Exact replay.** Pass a saved `cache` with `offline: true` and the run
   repeats exactly, with no model calls.
 - **Budgets.** Use `maxCalls` and `maxCallsPerSimHour`. Over budget, decisions
   use the built-in rule.
 - **Unusable answers** (not JSON, or not one of the choices) also fall back to
-  the built-in rule. `stats` counts calls, cache hits, fallbacks and invalid
-  answers; `callsPerSimHour()` gives the call rate.
+  the built-in rule. `stats` counts calls, cache hits, fallbacks, invalid
+  answers and provider errors; `callsPerSimHour()` gives the call rate.
 
 Language models are slow and costly next to a rule. They suit sparse,
 high-value decisions (which order to release, which task a supervisor takes
@@ -141,9 +152,12 @@ volume, and give a few agents a model.
 `fn` every frame. `openflow3d/ai` makes the usual ones:
 
 ```ts
+// Pass the equipment (the Fleet and Crew objects), not their agent policies.
+const fleet = new Fleet(sim, { id: 'forklifts', kind: 'forklift', vehicles: 6, waypoints, lanes, policy: recordPolicy(forklifts, log) });
+const crew = new Crew(sim, { id: 'pickers', home, size: 4, policy: crewAgents() });
 view.setMarkers(combineMarkers(
-  agentMarkers([forklifts, pickers]),     // "forklifts/2 · toPickup · load 118"
-  decisionMarkers(forklifts, log),         // "→ dock3 (4 s ago)": the latest recorded assign per vehicle
+  agentMarkers([fleet, crew]),             // "forklifts/2 · toPickup · load 118"
+  decisionMarkers(fleet, log),             // "→ dock3 (4 s ago)": the latest recorded assign per vehicle
   nearMissMarkers(safety, { within: 60 }), // "near miss 0.62 m · pickers/1 / forklifts/2"
 ));
 ```

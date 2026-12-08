@@ -36,6 +36,31 @@ export interface BuiltScenario {
   orders: OrderStream[];
   /** The scenario's KPIs, ready to evaluate or record. */
   kpis: KpiDef[];
+  /**
+   * Things that are allowed but probably not meant, in sentences: for example
+   * a crew walk graph in several unconnected parts (people then walk straight
+   * between the parts, through anything in the way).
+   */
+  warnings: string[];
+}
+
+/** The connected parts of a graph, as lists of waypoint ids (largest first). */
+function graphParts(ids: string[], lanes: readonly (readonly [string, string])[]): string[][] {
+  const parent = new Map(ids.map((k) => [k, k]));
+  const find = (k: string): string => {
+    let r = k;
+    while (parent.get(r) !== r) r = parent.get(r)!;
+    parent.set(k, r);
+    return r;
+  };
+  for (const [a, b] of lanes) if (parent.has(a) && parent.has(b)) parent.set(find(a), find(b));
+  const groups = new Map<string, string[]>();
+  for (const k of ids) {
+    const r = find(k);
+    if (!groups.has(r)) groups.set(r, []);
+    groups.get(r)!.push(k);
+  }
+  return [...groups.values()].sort((x, y) => y.length - x.length);
 }
 
 export function buildPath(p: PathSpec): Path {
@@ -75,7 +100,7 @@ export function buildScenario(sim: Simulation, input: unknown, options: BuildOpt
   const spec = assertScenario(input);
   const pol = <T extends object>(kind: PolicyKind, id: string, ref: string | PolicyRef | undefined): T | undefined => (options.policy?.(kind, id) as T | undefined) ?? (ref !== undefined ? makePolicy<T>(kind, ref) : undefined);
   const nodes = new Map<string, FlowNode>();
-  const out: BuiltScenario = { spec, nodes, tracks: [], stations: [], aisles: [], releases: [], equipment: [], orders: [], kpis: [] };
+  const out: BuiltScenario = { spec, nodes, tracks: [], stations: [], aisles: [], releases: [], equipment: [], orders: [], kpis: [], warnings: [] };
   const later: (() => void)[] = [];
   const node = (id: string) => nodes.get(id) as FlowNode;
   const pos = (n: { position: [number, number, number]; yaw?: number }) => ({ position: vec3(...n.position), yaw: (n.yaw ?? 0) * DEG });
@@ -87,6 +112,13 @@ export function buildScenario(sim: Simulation, input: unknown, options: BuildOpt
     const c = new Crew(sim, { id: n.id, home: vec3(...n.home), size: n.size, speed: n.speed, route: n.route, returnHome: n.returnHome, shifts: n.shifts, breaks: n.breaks, fatigue: n.fatigue, learning: n.learning, skills: n.skills, walkGraph: n.walkGraph ? { waypoints: Object.fromEntries(Object.entries(n.walkGraph.waypoints).map(([k, p]) => [k, vec3(...p)])), lanes: n.walkGraph.lanes } : undefined, policy: pol('crew', n.id, n.policy) });
     crews.set(n.id, c);
     nodes.set(n.id, c);
+    if (n.walkGraph) {
+      const parts = graphParts(Object.keys(n.walkGraph.waypoints), n.walkGraph.lanes);
+      if (parts.length > 1)
+        out.warnings.push(
+          `${n.id}: the walk graph is in ${parts.length} unconnected parts (${parts.map((p) => `{${p.slice(0, 4).join(', ')}${p.length > 4 ? ', …' : ''}}`).join(' ')}); a walk between parts goes in a straight line, ignoring the graph. Add lanes to connect them.`,
+        );
+    }
   }
 
   // Pass 1: create every node.
