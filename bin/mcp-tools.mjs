@@ -22,6 +22,7 @@ import { VERSION } from '../dist/core/index.js';
 import { FlowMonitor, ScenarioEnv, diffScenarios, evaluateBatch, optimize, sanityChecks } from '../dist/ai/index.js';
 import { runMeasured } from '../dist/scenario/warmup.js';
 import { LinkError, sceneLink } from '../dist/standalone/link.js';
+import { buildScenePage } from './build-scene.mjs';
 
 /**
  * Most work one tool call may ask for. Each can be changed with an environment
@@ -61,7 +62,14 @@ export const LIMITS = {
   requestMb: limit('REQUEST_MB', 32),
   /** Nesting depth of one request's JSON (a scenario needs about 10). */
   depth: limit('DEPTH', 64, 10_000, '', true),
+  /** Pages build_scene_page may write in one server session (one process). */
+  pages: limit('PAGES', 20, 1000, '', true),
 };
+
+/** build_scene_page: the subfolder of the working folder it writes to, and the most one page may weigh. */
+export const PAGE_LIMITS = { folder: 'scenes', maxBytes: 2 * 1024 * 1024 };
+/** A page file name (without .html): letters, digits, - and _, so it can never name another folder. */
+export const PAGE_NAME = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
 
 /** The folder `path` arguments resolve against: the server's working directory (links resolved). */
 export const ROOT = (() => {
@@ -144,7 +152,7 @@ export const TOOLS = [
   },
   {
     name: 'show_scenario',
-    description: `Show a scenario as an interactive 3D simulation in the chat (hosts with MCP Apps), with play, speed, seek and heat maps, and get a link that opens the same simulation in any browser. Use it after building or changing a scenario, so the user can see it work. Its text says whether this host shows the view; where it doesn't, give the user the link instead of writing a 3D version yourself. To show a file, give its \`path\` relative to this server's working folder (${ROOT}): call list_scenarios to see the scenario files there instead of asking the user for a folder.`,
+    description: `Show a scenario as an interactive 3D simulation in the chat (hosts with MCP Apps), with play, speed, seek and heat maps, and get a link that opens the same simulation in any browser. Use it after building or changing a scenario, so the user can see it work. Its text says whether this host shows the view; where it doesn't, give the user the link (or, for a local file that works offline, call build_scene_page) instead of writing a 3D version yourself. To show a file, give its \`path\` relative to this server's working folder (${ROOT}): call list_scenarios to see the scenario files there instead of asking the user for a folder.`,
     inputSchema: { type: 'object', properties: { ...scenarioArg, seed: runArgs.seed, title: { type: 'string', description: 'Title shown above the view.' } } },
     // ui.resourceUri is the MCP Apps key; the flat "ui/resourceUri" is its
     // deprecated form, kept for hosts built before the nested one.
@@ -239,6 +247,19 @@ export const TOOLS = [
         horizon: { type: 'number', description: 'Seconds to run in total. Default 3600.' },
       },
       required: ['drive'],
+    },
+  },
+  {
+    name: 'build_scene_page',
+    description: `Write a scenario as one self-contained web page that runs the openflow3d engine (interactive 3D with play, speed, seek and heat maps; it works offline, from the file, in any browser) and return its path. Use it where the chat can't show show_scenario's view, or when the user wants a page to keep or share: give them the path to open. Don't write your own 3D version of a scenario: its timings and figures would not be the engine's. The page goes in the "${PAGE_LIMITS.folder}" folder under this server's working folder (${ROOT}); only .html pages this tool made are ever replaced, and one session writes at most ${LIMITS.pages} pages.`,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        ...scenarioArg,
+        seed: runArgs.seed,
+        title: { type: 'string', description: 'Title shown on the page. Default: the scenario name.' },
+        name: { type: 'string', description: 'File name without .html (letters, digits, - and _; up to 64). Default: from the title, with a short hash of the scenario.' },
+      },
     },
   },
 ];
@@ -536,6 +557,12 @@ const RANGES = {
     warmupBeforeEnd,
   ],
   show_scenario: [scenarioGiven],
+  build_scene_page: [
+    scenarioGiven,
+    (a, problems) => {
+      if (a.name !== undefined && !PAGE_NAME.test(a.name)) problems.push(`name: must be 1 to 64 letters, digits, - or _ (starting with a letter or digit), with no folder and no extension, got ${JSON.stringify(a.name)}`);
+    },
+  ],
   diff_scenarios: [scenarioRefs(['before', 'after'])],
   check_scenario: [scenarioGiven, positive('duration'), capDuration()],
   explain_bottleneck: [scenarioGiven, positive('duration'), capDuration(), nonNegative('warmup'), warmupBeforeEnd, positive('interval')],
@@ -714,6 +741,18 @@ const toolHandlers = {
         busiestShare: p.busiest ? round(p.utilisation[p.busiest]) : null,
       })),
     };
+  },
+  build_scene_page: (a) => {
+    const spec = checked(load(a));
+    const scenario = a.seed === undefined ? spec : { ...spec, seed: a.seed };
+    const title = a.title ?? scenario.name ?? 'Simulation';
+    const slug = String(title).toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 48) || 'scene';
+    const name = a.name ?? `${slug}-${hashOf(scenario)}`;
+    const { html, warnings } = buildScenePage({ scenario, title, view: { autoplay: true } });
+    const bytes = Buffer.byteLength(html);
+    if (bytes > PAGE_LIMITS.maxBytes) throw new Error(`The page would be ${Math.round(bytes / 1024)} KiB, over the ${PAGE_LIMITS.maxBytes / 1024} KiB limit for build_scene_page.`);
+    // The server writes the file (it keeps the per-session count); html is not part of the result.
+    return { file: `${PAGE_LIMITS.folder}/${name}.html`, title, bytes, seed: scenario.seed ?? 1, warnings, html };
   },
   show_scenario: async (a) => {
     const spec = checked(load(a));

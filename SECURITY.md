@@ -62,8 +62,22 @@ Made for an AI assistant, so treat every argument as untrusted input.
   most 2000 files of up to 4 MB) to validate them, and returns only the paths
   of valid scenarios. An error never quotes the file's text. Apart from that, the server
   reads only its own code and the built library.
-- **What it writes.** Nothing. It makes no network requests (the link
-  `show_scenario` returns is made locally; nothing is sent to the site).
+- **What it writes.** Only `build_scene_page`'s pages, and only to
+  `scenes/<name>.html` in the working directory. `name` is 1 to 64 letters,
+  digits, `-` and `_`, so it can't name another folder or extension (a
+  scenario is `.json`, never replaced). `scenes` must be a plain folder: a
+  link or a file there is refused, never followed or replaced, and it is
+  created (one level) only if missing. An existing file is replaced only if
+  it is a plain file (not a link) that carries the page builder's generator
+  mark, so a page or any other file of the user's is never overwritten. The
+  page is written to a new temporary file (exclusive create) and renamed
+  into place. One server process writes at most 20 pages
+  (`OPENFLOW3D_MCP_MAX_PAGES`), and a page may weigh at most 2 MiB. The page
+  is the same as `openflow3d build`'s: the scenario is embedded as escaped
+  JSON, its title HTML-escaped, and its content security policy allows no
+  network access. `resources/read` serves back only the pages written in
+  the same session. It makes no network requests (the link `show_scenario`
+  returns is made locally; nothing is sent to the site).
 - **Input checks.** Every argument is checked against the tool's schema,
   including the keys inside variants, decision variables and `costs`. A
   `__proto__` key anywhere is refused, and so are `__proto__`, `constructor`
@@ -83,6 +97,7 @@ Made for an AI assistant, so treat every argument as untrusted input.
   | Tasks working at once | 32 | `OPENFLOW3D_MCP_MAX_TASKS` |
   | Request size (bytes of UTF-8) | 32 MB | `OPENFLOW3D_MCP_MAX_REQUEST_MB` |
   | Request nesting depth | 64 | `OPENFLOW3D_MCP_MAX_DEPTH` |
+  | Pages written by `build_scene_page` per session | 20 | `OPENFLOW3D_MCP_MAX_PAGES` |
 
   Scenario tools run on worker threads, never on the thread that reads the
   protocol, so `ping` and cancels are still answered. A scenario that makes

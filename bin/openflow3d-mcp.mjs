@@ -7,9 +7,11 @@
 // Every run is deterministic: the same scenario, seed and duration give the
 // same answer, so an assistant's numbers can be checked by re-running them.
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 import { VERSION } from '../dist/core/index.js';
 import { buildMcpApp } from './build-scene.mjs';
+import { writeScenePage, writtenPage } from './mcp-pages.mjs';
 import { ToolPool } from './mcp-pool.mjs';
 import { LIMITS, ROOT, TOOLS, checkArguments, handlers } from './mcp-tools.mjs';
 
@@ -18,7 +20,7 @@ import { LIMITS, ROOT, TOOLS, checkArguments, handlers } from './mcp-tools.mjs';
 const PROTOCOL = '2025-06-18';
 const VERSIONS = ['2026-07-28', '2025-11-25', '2025-06-18', '2025-03-26'];
 const INSTRUCTIONS =
-  `openflow3d simulates material flow (conveyors, storage aisles, shuttles, lifts, stations, sorters, AMR fleets, people). This server has its own files: every \`path\` argument is relative to its working folder, ${ROOT}. Call list_scenarios to see the scenario files there (and show_scenario with a \`path\` to show one in 3D) instead of asking the user for a folder. Read scenario_schema before writing a scenario; validate it; run check_scenario before quoting results; then run, compare, sweep, optimize or explain_bottleneck. Runs are deterministic: quote the seed and duration with any figure. show_scenario also returns a link that opens the scenario with the real engine in any browser: where its view doesn't appear, give the user that link; never write your own 3D version of a scenario.`;
+  `openflow3d simulates material flow (conveyors, storage aisles, shuttles, lifts, stations, sorters, AMR fleets, people). This server has its own files: every \`path\` argument is relative to its working folder, ${ROOT}. Call list_scenarios to see the scenario files there (and show_scenario with a \`path\` to show one in 3D) instead of asking the user for a folder. Read scenario_schema before writing a scenario; validate it; run check_scenario before quoting results; then run, compare, sweep, optimize or explain_bottleneck. Runs are deterministic: quote the seed and duration with any figure. show_scenario also returns a link that opens the scenario with the real engine in any browser: where its view doesn't appear, give the user that link (or call build_scene_page for a self-contained local file that works offline); never write your own 3D version of a scenario.`;
 const SERVER_INFO = { name: 'openflow3d', version: VERSION };
 const TASKS = 'io.modelcontextprotocol/tasks';
 const UI = 'io.modelcontextprotocol/ui';
@@ -29,7 +31,7 @@ const CAPABILITIES = { tools: {}, resources: {}, extensions: { [TASKS]: {}, [UI]
 // queued behind long runs, and a huge or hostile scenario can't block the
 // protocol (ping, cancel) or take the process down.
 const MAIN = new Set(['scenario_schema', 'list_policies']);
-const QUICK = new Set(['validate_scenario', 'diff_scenarios', 'show_scenario', 'list_scenarios']);
+const QUICK = new Set(['validate_scenario', 'diff_scenarios', 'show_scenario', 'list_scenarios', 'build_scene_page']);
 const LONG = new Set(['run_scenario', 'agent_step', 'capacity_sweep', 'compare_scenarios', 'sweep_parameters', 'optimize', 'explain_bottleneck', 'check_scenario', 'kpi_series']);
 // The view needs no network and no outside resources, so it declares no CSP
 // domains: the host's restrictive default policy is enough (WebGL, inline
@@ -48,15 +50,16 @@ const requestJobs = new Map();
 const TASK_TTL = 3600_000;
 
 /**
- * Whether this session's client said at initialize that it shows MCP Apps
- * views. Stateless (2026-07-28) requests carry their own capabilities in _meta.
+ * What this session's client said at initialize: whether it shows MCP Apps
+ * views, and the protocol version agreed. Stateless (2026-07-28) requests
+ * carry their own capabilities and version in _meta instead.
  */
-const session = { ui: false };
+const session = { ui: undefined, protocol: undefined };
 
 /** True if the client declared the MCP Apps extension for HTML views. */
 function showsViews(ext) {
-  const ui = isObject(ext) ? ext[UI] : undefined;
-  if (!isObject(ui)) return false;
+  const ui = ext && typeof ext === 'object' ? ext[UI] : undefined;
+  if (!ui || typeof ui !== 'object') return false;
   return !Array.isArray(ui.mimeTypes) || ui.mimeTypes.includes(PLAYER.mimeType);
 }
 
@@ -70,13 +73,28 @@ function showScenarioText(out, ui) {
   if (ui)
     return `${summary}\n\nThe user sees this scenario as an interactive 3D simulation in the chat: an MCP Apps view running the openflow3d engine. Don't recreate it in an artifact or code.${link ? ` To open it full-size in a browser or share it: ${link}` : ''}`;
   if (link)
-    return `${summary}\n\nThis host did not declare MCP Apps support, so the user may not see a 3D view here. Give them this link: it opens the scenario as an interactive 3D simulation running the openflow3d engine in their browser.\n${link}\nDon't write an approximate 3D version yourself: its timings and figures would not be the engine's.`;
-  return `${summary}\n\nThis host did not declare MCP Apps support, so the user may not see a 3D view here, and this scenario is too large for a link (${linkProblem}). The user can make a page that runs the openflow3d engine with \`npx openflow3d build <scenario.json> -o scene.html\`. Don't write an approximate 3D version yourself: its timings and figures would not be the engine's.`;
+    return `${summary}\n\nThis host did not declare MCP Apps support, so the user may not see a 3D view here. Give them this link: it opens the scenario as an interactive 3D simulation running the openflow3d engine in their browser.\n${link}\nFor a local file that works offline, call build_scene_page. Don't write an approximate 3D version yourself: its timings and figures would not be the engine's.`;
+  return `${summary}\n\nThis host did not declare MCP Apps support, so the user may not see a 3D view here, and this scenario is too large for a link (${linkProblem}). Call build_scene_page with the same scenario instead: it writes a self-contained page that runs the openflow3d engine and returns its path for the user to open in a browser. Don't write an approximate 3D version yourself: its timings and figures would not be the engine's.`;
 }
 
 /** Shape a tool's output as a CallToolResult. */
 function present(name, out, ctx) {
   if (name === 'show_scenario') return { content: [{ type: 'text', text: showScenarioText(out, ctx.ui) }], structuredContent: out };
+  if (name === 'build_scene_page') {
+    const { html, ...rest } = out;
+    let w;
+    try {
+      w = writeScenePage(out);
+    } catch (e) {
+      return { content: [{ type: 'text', text: e instanceof Error ? e.message : String(e) }], isError: true };
+    }
+    const result = { ...rest, path: w.path, uri: w.uri, replaced: w.replaced };
+    const text = `Wrote ${w.path} (${Math.round(out.bytes / 1024)} KiB): "${out.title}" as an interactive 3D simulation running the openflow3d engine, seed ${out.seed}. It is one self-contained file that works offline. Give the user this path to open in a web browser.${out.warnings?.length ? `\nWarnings: ${out.warnings.join('; ')}` : ''}`;
+    const content = [{ type: 'text', text }];
+    // resource_link content arrived in protocol 2025-06-18.
+    if (!ctx.protocol || ctx.protocol >= '2025-06-18') content.push({ type: 'resource_link', uri: w.uri, name: rest.file.split('/').pop(), title: out.title, mimeType: 'text/html', size: out.bytes });
+    return { content, structuredContent: result };
+  }
   return { content: [{ type: 'text', text: JSON.stringify(out, null, 2) }], structuredContent: out };
 }
 
@@ -186,19 +204,23 @@ async function onMessage(m) {
   const clientExt = meta['io.modelcontextprotocol/clientCapabilities']?.extensions ?? {};
   const asked = meta['io.modelcontextprotocol/protocolVersion'];
   // A stateless request says what its client supports; else what initialize said holds.
-  const ctx = { ui: isObject(meta['io.modelcontextprotocol/clientCapabilities']) ? showsViews(clientExt) : session.ui };
+  const hasClientCaps = isObject(meta['io.modelcontextprotocol/clientCapabilities']);
+  const ctx = { ui: hasClientCaps ? showsViews(clientExt) : session.ui === true, protocol: asked ?? session.protocol };
   if (asked !== undefined && !VERSIONS.includes(asked))
     return send({ jsonrpc: '2.0', id, error: { code: -32022, message: `Unsupported protocol version ${asked}`, data: { supportedVersions: VERSIONS } } });
   switch (method) {
-    case 'initialize':
+    case 'initialize': {
+      const agreed = VERSIONS.includes(params.protocolVersion) ? params.protocolVersion : PROTOCOL;
       session.ui = showsViews(isObject(params.capabilities) ? params.capabilities.extensions : undefined);
+      session.protocol = agreed;
       return reply(id, {
-        protocolVersion: VERSIONS.includes(params.protocolVersion) ? params.protocolVersion : PROTOCOL,
+        protocolVersion: agreed,
         // The MCP Apps extension is declared here too (SEP-1724), as server/discover does.
         capabilities: { tools: {}, resources: {}, extensions: { [UI]: {} } },
         serverInfo: SERVER_INFO,
         instructions: INSTRUCTIONS,
       });
+    }
     case 'server/discover':
       return reply(id, { supportedVersions: VERSIONS, capabilities: CAPABILITIES, instructions: INSTRUCTIONS, ttlMs: 3600000, cacheScope: 'public' });
     case 'ping':
@@ -267,6 +289,15 @@ async function onMessage(m) {
     case 'resources/list':
       return reply(id, { resources: [PLAYER] });
     case 'resources/read': {
+      // A page build_scene_page wrote this session (its resource_link): served as written.
+      const page = typeof params.uri === 'string' ? writtenPage(params.uri) : undefined;
+      if (page !== undefined) {
+        try {
+          return reply(id, { contents: [{ uri: params.uri, mimeType: 'text/html', text: readFileSync(page, 'utf8') }] });
+        } catch {
+          return error(id, -32002, `Resource not found: ${params.uri} (the page is gone)`);
+        }
+      }
       if (params.uri !== PLAYER.uri) return error(id, -32002, `Resource not found: ${params.uri}`);
       playerHtml ??= buildMcpApp();
       return reply(id, { contents: [{ uri: PLAYER.uri, mimeType: PLAYER.mimeType, text: playerHtml, _meta: PLAYER_META }] });

@@ -35,7 +35,7 @@ describe('MCP server', () => {
       // MCP Apps support is declared in initialize too, as in server/discover.
       expect(init.result.capabilities.extensions).toEqual({ 'io.modelcontextprotocol/ui': {} });
       const tools = (await s.call('tools/list')).result.tools.map((t: { name: string }) => t.name);
-      expect(tools).toEqual(['scenario_schema', 'validate_scenario', 'run_scenario', 'compare_scenarios', 'capacity_sweep', 'show_scenario', 'list_policies', 'diff_scenarios', 'check_scenario', 'explain_bottleneck', 'kpi_series', 'sweep_parameters', 'optimize', 'list_scenarios', 'agent_step']);
+      expect(tools).toEqual(['scenario_schema', 'validate_scenario', 'run_scenario', 'compare_scenarios', 'capacity_sweep', 'show_scenario', 'list_policies', 'diff_scenarios', 'check_scenario', 'explain_bottleneck', 'kpi_series', 'sweep_parameters', 'optimize', 'list_scenarios', 'agent_step', 'build_scene_page']);
       const scenario = goodsToPersonSpec({ stations: 2 });
       const bad = await s.call('tools/call', { name: 'validate_scenario', arguments: { scenario: { ...scenario, nodes: [] } } });
       expect(bad.result.structuredContent.valid).toBe(false);
