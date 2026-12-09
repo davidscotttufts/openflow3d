@@ -19,7 +19,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { checkModelSlots } from '../assets/slots.js';
 import { checkModelOptions, isModelSource } from '../assets/spec.js';
-import { glbProblem } from '../assets/inspect.js';
+import { glbProblem } from '../assets/glb-check.js';
 import type { FlowNode } from '../core/load.js';
 import type { Simulation } from '../core/simulation.js';
 
