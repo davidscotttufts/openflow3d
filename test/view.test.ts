@@ -447,3 +447,36 @@ describe('FlowView riders: ride along with people, vehicles and machines', () =>
     expect(v.rider?.id).toBe('st/operator');
   });
 });
+
+describe('FlowView gallery: one asset on its own', () => {
+  const galleryRenderer = () => Object.assign(stubRenderer() as object, { forceContextLoss() {} }) as never;
+
+  it('a click picks equipment; the gallery shows it, closes with Escape, and gives focus back', () => {
+    const { v } = view({ galleryRenderer });
+    const picks: (string | null)[] = [];
+    v.on('pick', (p) => picks.push(p ? `${p.kind}:${p.id}` : null));
+    expect(v.picked).toBeNull();
+    expect(v.openGallery()).toBe(false);
+    expect(v.openGallery({ kind: 'equipment', id: 'st', label: 'st' })).toBe(true);
+    expect(v.galleryOpen).toBe(true);
+    const dlg = document.querySelector('.of3d-gallery [role="dialog"]')!;
+    expect(dlg.textContent).toContain('st');
+    expect(dlg.textContent).toContain(defaultStrings.galleryReset);
+    dlg.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(v.galleryOpen).toBe(false);
+    expect(document.querySelector('.of3d-gallery')).toBeNull();
+    // A rider without its own body (no models: instanced vehicles) shows its equipment; a load shows a box.
+    expect(v.openGallery({ kind: 'rider', id: 'st/operator', label: 'op' })).toBe(true);
+    v.closeGallery();
+    v.seek(30);
+    const load = [...v.sim.loads][0]!;
+    expect(v.openGallery({ kind: 'load', id: String(load.id), label: 'tote' })).toBe(true);
+    expect(v.openGallery({ kind: 'equipment', id: 'nope', label: 'x' })).toBe(false);
+    expect(v.galleryOpen).toBe(false);
+    v.openGallery({ kind: 'equipment', id: 'st', label: 'st' });
+    v.dispose();
+    expect(document.querySelector('.of3d-gallery')).toBeNull();
+    expect(picks).toEqual([]);
+  });
+});
+

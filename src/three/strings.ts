@@ -47,6 +47,10 @@ export interface Strings {
   viewPlanShort: string;
   viewRideShort: string;
   viewWalkShort: string;
+  gallery: string;
+  galleryClose: string;
+  galleryReset: string;
+  galleryHelp: string;
   /** Accessible name of the clock. */
   timeLabel: string;
   /** Shown when the simulation can't keep up with the chosen speed. */
@@ -142,6 +146,10 @@ export const defaultStrings: Strings = {
   viewPlanShort: 'Plan',
   viewRideShort: 'Ride',
   viewWalkShort: 'Walk',
+  gallery: 'Gallery view',
+  galleryClose: 'Close',
+  galleryReset: 'Reset view',
+  galleryHelp: 'Drag to rotate · right-drag or Shift-drag to pan · scroll to zoom · Escape closes',
   timeLabel: 'Simulation time',
   maxSpeed: 'max speed',
   clearSelection: 'Clear selection',

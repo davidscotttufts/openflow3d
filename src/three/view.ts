@@ -25,6 +25,7 @@ import {
   DoubleSide,
   type Object3D,
   Plane,
+  BoxGeometry,
 } from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import type { FlowNode, Load } from '../core/load.js';
@@ -45,10 +46,20 @@ import { floorCheck } from './obstacles.js';
 import { type HeatKind, monitor } from '../core/monitor.js';
 import { type Theme, defaultTheme } from './theme.js';
 import { Walker, type WalkOptions, walkOptions } from './walk.js';
+import { Gallery } from './gallery.js';
+import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { type CollisionWorld, simulationWorld } from '../core/collide/index.js';
 
 /** Orbit (free 3D), plan (top-down), ride (behind the selected load) or walk (first person at eye height). */
 export type ViewMode = 'orbit' | 'plan' | 'ride' | 'walk';
+
+/** The last thing clicked in the view, for the gallery (`FlowView.picked`, `openGallery`). */
+export interface PickedAsset {
+  kind: 'equipment' | 'rider' | 'load';
+  /** A node id, a rider id, or a load id as a string. */
+  id: string;
+  label: string;
+}
 
 /** A person, vehicle or machine the ride view can look out of (`FlowView.riders`). */
 export interface RiderInfo {
@@ -142,6 +153,8 @@ export interface FlowViewOptions {
   keyboard?: boolean;
   /** The walk view's eye height, body size and pace (see `WalkOptions`). */
   walk?: WalkOptions;
+  /** Makes the gallery dialog's renderer (`openGallery`); default a new `WebGLRenderer`. */
+  galleryRenderer?: () => WebGLRenderer;
 }
 
 type Listener<T> = (value: T) => void;
@@ -194,7 +207,7 @@ export class FlowView {
   /** Simulation time the clock wants to be at; carries fractions of a step between frames. */
   private wanted = 0;
   private bounds = new Box3();
-  private listeners: { select: Listener<Load | null>[]; frame: Listener<FlowView>[]; rider: Listener<RiderInfo | null>[] } = { select: [], frame: [], rider: [] };
+  private listeners: { select: Listener<Load | null>[]; frame: Listener<FlowView>[]; rider: Listener<RiderInfo | null>[]; pick: Listener<PickedAsset | null>[] } = { select: [], frame: [], rider: [], pick: [] };
   private readonly scratchPose = newPose();
   private readonly heatLayer: HeatLayer;
   private readonly lighting: Lighting;
@@ -213,6 +226,7 @@ export class FlowView {
   private readonly helpEl: HTMLDivElement;
   private readonly keyboard: boolean;
   private readonly walkOpts: Required<WalkOptions>;
+  private readonly galleryRenderer: (() => WebGLRenderer) | undefined;
 
   constructor(opts: FlowViewOptions) {
     if (!opts || typeof opts !== 'object') throw new TypeError(`FlowView: options must be an object with container and source, got ${String(opts)}`);
@@ -243,6 +257,7 @@ export class FlowView {
     this.reducedMotion = opts.reducedMotion ?? !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     this.keyboard = opts.keyboard ?? true;
     this.walkOpts = walkOptions(opts.walk);
+    this.galleryRenderer = opts.galleryRenderer;
 
     this.quality = opts.quality && opts.quality !== 'auto' ? opts.quality : autoQuality();
 
@@ -621,7 +636,9 @@ export class FlowView {
   on(event: 'frame', fn: Listener<FlowView>): () => void;
   /** A person, vehicle or machine was selected (or the selection cleared): see `selectRider`. */
   on(event: 'rider', fn: Listener<RiderInfo | null>): () => void;
-  on(event: 'select' | 'frame' | 'rider', fn: Listener<never>): () => void {
+  /** Something was clicked (a load, a rider or equipment), or a click on nothing cleared it: see `picked`. */
+  on(event: 'pick', fn: Listener<PickedAsset | null>): () => void;
+  on(event: 'select' | 'frame' | 'rider' | 'pick', fn: Listener<never>): () => void {
     const list = this.listeners[event] as Listener<unknown>[];
     list.push(fn as Listener<unknown>);
     return () => {
@@ -633,7 +650,8 @@ export class FlowView {
   private emit(event: 'select', v: Load | null): void;
   private emit(event: 'frame', v: FlowView): void;
   private emit(event: 'rider', v: RiderInfo | null): void;
-  private emit(event: 'select' | 'frame' | 'rider', v: unknown): void {
+  private emit(event: 'pick', v: PickedAsset | null): void;
+  private emit(event: 'select' | 'frame' | 'rider' | 'pick', v: unknown): void {
     // A listener that throws doesn't stop playback or the other listeners (as `sim.on`): its first error is reported.
     for (const fn of (this.listeners[event] as Listener<unknown>[]).slice())
       try {
@@ -768,6 +786,108 @@ export class FlowView {
     this.plan.right = half * (w / h);
     this.plan.updateProjectionMatrix();
     if (!this.running) this.render();
+  }
+
+  // ------------------------------------------------------------ gallery
+
+  private pickedValue: PickedAsset | null = null;
+  private galleryValue: Gallery | null = null;
+
+  /** The last thing clicked: a load, a person, vehicle or machine, or a piece of equipment (null after a click on nothing). */
+  get picked(): PickedAsset | null {
+    return this.pickedValue;
+  }
+
+  private setPicked(p: PickedAsset | null): void {
+    if (p?.kind === this.pickedValue?.kind && p?.id === this.pickedValue?.id) return;
+    this.pickedValue = p;
+    this.emit('pick', p);
+  }
+
+  /** True while the gallery dialog is open. */
+  get galleryOpen(): boolean {
+    return !!this.galleryValue?.open;
+  }
+
+  /**
+   * Show one asset on its own in a dialog over the view, to rotate, pan and
+   * zoom: by default the last thing clicked (`picked`); or name equipment by
+   * node id, a rider by rider id, or a load. Its moving parts are where they
+   * are now. Returns false when there is nothing to show.
+   */
+  openGallery(asset: PickedAsset | null = this.pickedValue): boolean {
+    this.assertLive('openGallery');
+    this.galleryValue?.close();
+    if (!asset) return false;
+    const built = this.galleryObject(asset);
+    if (!built) return false;
+    const t = this.strings;
+    this.galleryValue = new Gallery({
+      object: built.object,
+      title: built.title,
+      subtitle: built.subtitle,
+      theme: this.theme,
+      text: { close: t.galleryClose, reset: t.galleryReset, help: t.galleryHelp },
+      free: built.free,
+      reducedMotion: this.reducedMotion,
+      renderer: this.galleryRenderer?.(),
+      onClose: () => {
+        this.galleryValue = null;
+      },
+    });
+    this.announce(`${t.gallery}: ${built.title}`);
+    return true;
+  }
+
+  /** Close the gallery dialog, if it is open. */
+  closeGallery(): void {
+    this.galleryValue?.close();
+  }
+
+  private galleryObject(a: PickedAsset): { object: Object3D; title: string; subtitle?: string; free?: (o: Object3D) => void } | null {
+    const sim = this.sim;
+    if (a.kind === 'load') {
+      const load = sim.getLoad(Number(a.id));
+      if (!load) return null;
+      const model = this.models?.forLoad(load.kind) ?? null;
+      let object: Object3D;
+      if (model) object = model.instantiate();
+      else {
+        const m = new Mesh(new BoxGeometry(load.length, load.height, load.width).translate(0, load.height / 2, 0), new MeshStandardMaterial({ color: load.color ?? this.theme.load, roughness: 0.6 }));
+        object = m;
+      }
+      return { object, title: a.label, subtitle: this.describe(load, sim), free: (o) => this.freeObject(o) };
+    }
+    if (a.kind === 'rider') {
+      const r = this.riderIndex.get(a.id);
+      if (!r) return null;
+      const body = r.rider.object;
+      if (body) {
+        // A copy of the figure or vehicle as it stands now, its own geometry and materials shared.
+        body.updateWorldMatrix(true, false);
+        const copy = cloneSkinned(body);
+        copy.traverse((o) => o.layers.set(0));
+        body.matrixWorld.decompose(copy.position, copy.quaternion, copy.scale);
+        return { object: copy, title: r.rider.label };
+      }
+      // Drawn as part of its equipment (instanced shuttles and vehicles): show the equipment.
+      return this.galleryObject({ kind: 'equipment', id: r.node, label: r.rider.label });
+    }
+    let node: FlowNode;
+    try {
+      node = sim.node(a.id);
+    } catch {
+      return null;
+    }
+    // Built afresh: the view's own copy may be merged into batches with its neighbours.
+    const ctx: BuildContext = { theme: this.theme, material: this.materials, models: this.models, ceiling: this.ceiling };
+    for (const r of this.renderers) {
+      const v = r(node, ctx);
+      if (!v) continue;
+      v.update?.(node, sim);
+      return { object: v.object, title: a.label === a.id ? node.id : a.label, subtitle: this.describeNode(node, sim) ?? undefined, free: (o) => this.freeObject(o) };
+    }
+    return null;
   }
 
   // ------------------------------------------------------------ riders
@@ -1435,14 +1555,20 @@ export class FlowView {
       const r = this.pickRider(e.clientX, e.clientY);
       if (r !== null) {
         this.selectRider(r);
+        this.setPicked({ kind: 'rider', id: r, label: this.rider!.label });
         return;
       }
     }
+    // Equipment under the pointer (the raycaster is still set from pickAt).
+    const node = id === null ? this.pickNode() : null;
     if (this.mode === 'walk' && id === null) {
+      this.setPicked(node === null ? null : { kind: 'equipment', id: node, label: node });
       this.walkToPointer(e.clientX, e.clientY);
       return;
     }
     this.select(id);
+    if (id !== null) this.setPicked({ kind: 'load', id: String(id), label: this.describe(this.selected!, this.sim).split('\n')[0] ?? String(id) });
+    else this.setPicked(node === null ? null : { kind: 'equipment', id: node, label: node });
   };
 
   private hoveredNode: string | null = null;
@@ -1652,6 +1778,7 @@ export class FlowView {
   // ------------------------------------------------------------ cleanup
 
   dispose(): void {
+    this.galleryValue?.close();
     if (this.disposed) return;
     this.disposed = true;
     this.running = false;
@@ -1700,7 +1827,7 @@ const FLOOR = new Plane(new Vector3(0, 1, 0), 0);
 
 const QUALITIES = ['auto', 'high', 'low'] as const;
 
-const OPTION_KEYS = 'container source models lighting heat theme speed autoplay startAt bottlenecks maxStepsPerFrame maxSeekSteps renderers ceiling renderer tooltip describe colorOf describeNode stats batch strings reducedMotion quality keyboard walk'.split(' ');
+const OPTION_KEYS = 'container source models lighting heat theme speed autoplay startAt bottlenecks maxStepsPerFrame maxSeekSteps renderers ceiling renderer tooltip describe colorOf describeNode stats batch strings reducedMotion quality keyboard walk galleryRenderer'.split(' ');
 
 /** Option kinds the constructor doesn't check elsewhere; unknown keys warn. */
 function checkViewOptions(opts: FlowViewOptions): void {
@@ -1710,7 +1837,7 @@ function checkViewOptions(opts: FlowViewOptions): void {
     if (o[k] != null && !ok(o[k])) throw new TypeError(`FlowView: ${k} must be ${what}, got ${shown(o[k])}`);
   };
   for (const k of ['autoplay', 'tooltip', 'stats', 'keyboard', 'reducedMotion']) want(k, (v) => typeof v === 'boolean', 'true or false');
-  for (const k of ['describe', 'colorOf', 'describeNode']) want(k, (v) => typeof v === 'function', 'a function');
+  for (const k of ['describe', 'colorOf', 'describeNode', 'galleryRenderer']) want(k, (v) => typeof v === 'function', 'a function');
   want('batch', (v) => v === true || v === false || v === 'auto', "true, false or 'auto'");
   want('models', isModels, 'a ModelLibrary (from loadModels) or null');
   checkViewParts('FlowView', o.ceiling, o.renderers);
