@@ -2,6 +2,7 @@ import type { Crew } from './equipment/crew.js';
 import type { Fleet } from './equipment/fleet.js';
 import type { Vec3 } from './math.js';
 import type { Simulation } from './simulation.js';
+import { warnUnknownKeys } from './equipment/check.js';
 
 export interface ProximityOptions {
   /** Prefix for the metrics. Default "safety". */
@@ -58,7 +59,9 @@ export class ProximityMonitor {
     readonly sim: Simulation,
     private readonly opts: ProximityOptions,
   ) {
+    if (!opts || typeof opts !== 'object') throw new TypeError(`ProximityMonitor: expected options { crews, fleets, ... }, got ${String(opts)}`);
     this.id = opts.id ?? 'safety';
+    warnUnknownKeys((m) => sim.warn(m), `ProximityMonitor "${this.id}"`, opts, ['id', 'crews', 'fleets', 'radius', 'laneWidth', 'dy']);
     this.radius = opts.radius ?? 1;
     this.laneWidth = opts.laneWidth ?? 1.2;
     this.dy = opts.dy ?? Infinity;

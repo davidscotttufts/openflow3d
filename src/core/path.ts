@@ -28,6 +28,7 @@ export class Path {
 
   /** Start building a path at `start`, heading `headingDeg` degrees from +x toward +z. */
   static from(start: Vec3, headingDeg = 0): PathBuilder {
+    finite('Path.from: heading', headingDeg);
     return new PathBuilder(start, headingDeg * DEG);
   }
 
@@ -54,8 +55,8 @@ export class Path {
     return out;
   }
 
-  /** Position and heading at distance `s` along the path (clamped to [0, length]). */
-  pointAt(s: number, out: Pose): Pose {
+  /** Position and heading at distance `s` along the path (clamped to [0, length]), written into `out` if given. */
+  pointAt(s: number, out: Pose = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 }): Pose {
     if (s !== s) throw new RangeError('Path.pointAt: distance is NaN');
     const cum = this.cum;
     const n = this.points.length;
@@ -189,5 +190,5 @@ export class PathBuilder {
 }
 
 function finite(what: string, v: number): void {
-  if (!Number.isFinite(v)) throw new Error(`${what} must be a finite number, got ${v}`);
+  if (typeof v !== 'number' || !Number.isFinite(v)) throw new Error(`${what} must be a finite number, got ${v}`);
 }

@@ -34,6 +34,7 @@ export class Rng {
 
   /** A random element of a non-empty array. */
   pick<T>(items: readonly T[]): T {
+    if (!(items != null && Number.isInteger(items.length))) throw new TypeError(`Rng.pick: expected an array, got ${JSON.stringify(items) ?? String(items)}`);
     if (items.length === 0) throw new Error('Rng.pick: empty array');
     return items[Math.floor(this.next() * items.length)] as T;
   }
@@ -57,6 +58,7 @@ export class Rng {
 
   /** Restore a state saved with `getState`: the same numbers follow as after the save. */
   setState(state: number): void {
+    if (!(typeof state === 'number' && Number.isInteger(state))) throw new TypeError(`Rng.setState: state must be a whole number from getState, got ${JSON.stringify(state) ?? String(state)}`);
     this.state = state >>> 0;
   }
 
