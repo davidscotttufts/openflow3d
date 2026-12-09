@@ -16,6 +16,7 @@ import {
   vec3,
 } from '../src/core/index.js';
 import { runScenario } from '../src/scenario/index.js';
+import { arcMergeCase } from './helpers/arc-merge-fuzz.js';
 
 const mod = (m: string) => import(m) as Promise<any>;
 const { readFileSync } = await mod('node:fs');
@@ -216,4 +217,18 @@ describe('merge layout: a feeder whose belt runs over its exit warns', () => {
     lb.connect(la);
     expect(sim.warnings.filter((w) => w.includes('runs over the belt'))).toEqual([]);
   });
+});
+
+describe('arc-feeder merge fuzz (the review\'s own, seeds 101 and 202)', () => {
+  it('layouts whose feeder crosses the exit or a sub-merge\'s belt now warn', () => {
+    // Seed 101: cases 10, 17, 21, 39 (an arc feeder over the exit) and 37 (a sub-merge feeder over another feeder).
+    for (const i of [10, 17, 21, 37, 39]) expect(arcMergeCase(101, i, { seconds: 0 }).warned, `case ${i}`).toBe(true);
+  });
+  it('with curveSpacing, queued loads on arc feeders no longer overlap', () => {
+    for (const [seed, i] of [[101, 3], [202, 33]] as const) {
+      const r = arcMergeCase(seed, i, { curveSpacing: true, seconds: 200 });
+      expect(r.overlaps, `seed ${seed} case ${i}`).toBe(0);
+      expect(r.late).toBeGreaterThan(10);
+    }
+  }, 120_000);
 });

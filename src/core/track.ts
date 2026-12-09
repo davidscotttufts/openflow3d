@@ -183,6 +183,13 @@ export class Track implements FlowNode {
             `Tracks "${g.id}" and "${this.id}" both lead into "${n.id}", but their belts overlap ${back.toFixed(1)} m before it, so their loads will touch. To fix the layout, spread them so the belts only meet in the last ${MERGE_REACH} m (about ${need}° apart), or join one into the other first`,
           );
         }
+        // Belts one merge further away (feeders of a feeder of n, and other feeders of n's exits) may cross too.
+        const near = [...n.feeders.flatMap((g) => g.feeders), ...n.exits.flatMap((e) => (e instanceof Track ? e.feeders : []))];
+        for (const h of new Set(near)) {
+          if (h === this || h === n) continue;
+          const back = beltsOverlapEarly(this, h) ?? beltsOverlapEarly(h, this);
+          if (back !== null) this.sim.warn(`The belts of tracks "${h.id}" and "${this.id}" overlap, so their loads will touch. To fix the layout, move one clear of the other`);
+        }
         n.feeders.push(this);
       }
     }
@@ -774,25 +781,27 @@ export class Track implements FlowNode {
 
 const BEND_CELL = 0.05;
 
-/** Extra distance (m, to 1 mm) a load of b's size must keep behind `a` placed at `s` so boxes lengthened by the spacing don't meet. */
+/**
+ * Extra distance (m) a load of size L × W × H must keep behind `a` with `a` anywhere in the cell from `s` to
+ * `s + BEND_CELL`, so boxes lengthened by the spacing don't meet. Arcs are polylines whose heading steps at each
+ * vertex, so the need isn't smooth: sample the cell, scan outward in 2.5 mm steps, and add 5 mm on a bend.
+ */
 function bendGapAt(t: Track, s: number, a: LoadSize & { width: number; height: number }, L: number, W: number, H: number): number {
   // loadBox shrinks 5 mm a side: undo that, and lengthen both boxes by the spacing (less 2 mm, so a straight needs nothing extra).
   const sp = t.spacing + 0.008;
-  s = Math.min(s, t.path.length);
-  const base = s - a.length / 2 - t.spacing - L / 2;
-  const A = loadBox({ length: a.length + sp, width: a.width + 0.01, height: a.height } as Load, t.path.pointAt(s, _p), newObb());
+  const A = { length: a.length + sp, width: a.width + 0.01, height: a.height } as Load;
   const B = { length: L + sp, width: W + 0.01, height: H } as Load;
-  const clear = (d: number) => base - d <= 0 || !obbOverlap(A, loadBox(B, t.path.pointAt(base - d, _p), _other));
-  if (clear(0)) return 0;
-  let hi = 0.01;
-  while (!clear(hi)) hi *= 2;
-  let lo = hi / 2;
-  while (hi - lo > 0.001) {
-    const m = (lo + hi) / 2;
-    if (clear(m)) hi = m;
-    else lo = m;
+  let need = 0;
+  for (let j = 0; j <= 4; j++) {
+    const at = Math.min(s + (j * BEND_CELL) / 4, t.path.length);
+    const base = at - a.length / 2 - t.spacing - L / 2;
+    const box = loadBox(A, t.path.pointAt(at, _p), _bend);
+    const hit = (d: number) => base - d > 0 && obbOverlap(box, loadBox(B, t.path.pointAt(base - d, _p), _other));
+    let d = need;
+    while (hit(d) || hit(d + 0.0025)) d += 0.0025;
+    need = d;
   }
-  return hi;
+  return need > 0 ? need + 0.005 : 0;
 }
 
 /** How far back from a junction (m) the merge keeps loads on different approaches apart. */
@@ -841,6 +850,7 @@ const EXIT_PAD = 0.01;
 const _at = pose();
 const _from = pose();
 const _was = newObb();
+const _bend = newObb();
 const _mine = newObb();
 const _other = newObb();
 const _box = box(1, 1, 1);
