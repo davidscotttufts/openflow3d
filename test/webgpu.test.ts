@@ -122,6 +122,37 @@ describe('createFlowView backend selection', () => {
     view.dispose();
   });
 
+  // What three r187 really does in a browser with navigator.gpu but no adapter:
+  // init() resolves, and the renderer runs on its WebGL 2 backend.
+  it("'auto' with navigator.gpu but no adapter uses the plain WebGL renderer, with a warning", async () => {
+    withGpu(true);
+    state.webgpuBackend = false;
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const container = document.createElement('div');
+    const view = await createFlowView({ container, source: sim(), autoplay: false });
+    expect(view.backend).toBe('webgl');
+    expect(state.made).toBe(1);
+    expect(state.webgl).toBe(1);
+    expect(view.renderer).not.toBeInstanceOf(WebGPURenderer);
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/WebGPU could not start \(no WebGPU adapter\); using WebGL/));
+    expect(container.querySelectorAll('canvas')).toHaveLength(1);
+    warn.mockRestore();
+    view.dispose();
+  });
+
+  it("'webgpu' with no adapter resolves on three's WebGL 2 backend, says so in backend, and doesn't warn", async () => {
+    withGpu(true);
+    state.webgpuBackend = false;
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const view = await createFlowView({ container: document.createElement('div'), source: sim(), autoplay: false, backend: 'webgpu' });
+    expect(view.backend).toBe('webgl');
+    expect(view.renderer).toBeInstanceOf(WebGPURenderer);
+    expect(state.webgl).toBe(0);
+    expect(warn.mock.calls.filter((c) => /WebGPU/.test(String(c[0])))).toEqual([]);
+    warn.mockRestore();
+    view.dispose();
+  });
+
   it("'webgpu' is honoured without navigator.gpu (three falls back inside)", async () => {
     const view = await createFlowView({ container: document.createElement('div'), source: sim(), autoplay: false, backend: 'webgpu' });
     expect(state.made).toBe(1);

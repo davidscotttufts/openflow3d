@@ -63,4 +63,4 @@ pool.close();
 ## Not done, and why
 
 - **The live simulation in a worker.** At about 1.2 ms per step for 20,000 queueing loads, the simulation is still a small part of the frame next to syncing poses into instance buffers, so moving it off the main thread wouldn't help much today.
-- **A WebGPU renderer.** WebGL2 has the headroom shown above, and three.js's WebGPU build would roughly double the bundle size.
+- **WebGPU by default.** `new FlowView` and the built pages stay on WebGL2, which has the headroom shown above. `createFlowView` from the npm package can use three's WebGPU renderer (see [OpenUSD and WebGPU](usd-webgpu.md)), but the no-bundler scripts leave it out, because three.js's WebGPU build would roughly double their size.

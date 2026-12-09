@@ -60,7 +60,10 @@ export interface ModelSpec {
   offset?: [number, number, number];
   /** Multiply the model's colours by the load colour. Default true; turn off for textured models. */
   tint?: boolean;
-  /** Simpler versions for far away: used beyond `distance` metres from the camera. */
+  /**
+   * Simpler versions for far away: used beyond `distance` metres from the camera.
+   * Only load slots (`load`, `load:<kind>`) switch; on other slots it is ignored, with a warning.
+   */
   lod?: { distance: number; src: ModelSource | null }[];
   /**
    * Animation to play, driven by simulation time. `states` picks a clip by what a person is
@@ -188,6 +191,12 @@ function assertSpec(spec: unknown, where: string, checkSrc: boolean): void {
 
 function checkSlot(slot: string): void {
   for (const i of checkModelSlots([slot])) console.warn(`openflow3d: ${i.message}`);
+}
+
+/** Only loads switch level of detail; say so rather than ignore `lod` on any other slot. */
+function checkLod(slot: string, spec: ModelSpec): void {
+  if (!spec.lod?.length || slot === 'load' || slot.startsWith('load:')) return;
+  console.warn(`openflow3d: slot "${slot}" has lod set, but only load slots ("load", "load:<kind>") switch level of detail; this slot always shows its full model`);
 }
 
 function describeSource(src: ModelSource): string {
@@ -476,6 +485,7 @@ export async function loadModels(slots: ModelSlots, opts: ModelLoaderOptions = {
     Object.entries(slots).map(async ([slot, given]) => {
       checkSlot(slot);
       const spec = normalise(given);
+      checkLod(slot, spec);
       const fit = spec.fit ?? defaultFit(slot);
       // Name the slot and file in errors: a bare loader error doesn't say which of many failed.
       const named = async (src: ModelSource, as: ModelSpec = spec): Promise<PreparedModel> => {
@@ -517,6 +527,7 @@ export function modelLibrary(slots: Record<string, ModelSpec & { src: Object3D }
     assertSpec(spec, `modelLibrary slot "${slot}"`, false);
     if (!(spec.src instanceof Object3D)) throw new TypeError(`modelLibrary slot "${slot}": src must be a three.js Object3D (use loadModels for files), got ${typeof spec.src}`);
     checkSlot(slot);
+    checkLod(slot, spec);
     const fit = spec.fit ?? defaultFit(slot);
     const model = new PreparedModel(fitModel(spec.src.clone(true), spec, fit), spec, (spec.src.animations ?? []) as AnimationClip[]);
     checkClips(slot, model);

@@ -153,7 +153,19 @@ function show(result: ToolResult): void {
   if (issues.length) return fail(`The scenario is not valid: ${issues.slice(0, 3).map((i) => `${i.path}: ${i.message}`).join('; ')}`);
   const heavy = overLinkBudget(scene.scenario as never, 'in this view');
   if (heavy) return fail(heavy);
-  const view = mountScene(data) as { dispose(): void } | undefined;
+  const g = globalThis as { view?: { dispose(): void } };
+  const before = g.view;
+  let view: { dispose(): void } | undefined;
+  try {
+    view = mountScene(data);
+  } catch (e) {
+    // Options the scene can't be built with (a bad `view.heat`, say): say so
+    // rather than leave an empty frame. A view built before the throw goes too.
+    if (g.view && g.view !== before) g.view.dispose();
+    clear();
+    current = { view: undefined, key };
+    return fail(`The scenario could not be shown: ${e instanceof Error ? e.message : String(e)}`);
+  }
   current = { view, key };
   sentHeight = 0;
   watchSize();

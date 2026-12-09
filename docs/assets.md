@@ -73,6 +73,8 @@ operator: {
 
 `lod` lists simpler versions for distant views. Each entry applies beyond its `distance` from the camera, in metres; `src: null` means the built-in box. Loads switch per load, every frame, and are still drawn with instancing: one draw call per model part. Keep load models small (hundreds of triangles), because thousands of them can be on screen.
 
+Only load slots (`load` and `load:<kind>`) use `lod`. Equipment, people and vehicles (`station`, `node:<id>`, `operator`, `aisle.*`, `vehicle:<kind>` and so on) always show their full model: there are far fewer of them than loads, and large layouts are batched instead (see [performance](performance.md)). `lod` on one of those slots is accepted but does nothing, and `loadModels` and `modelLibrary` warn about it.
+
 ## Preparing files
 
 1. Export glTF binary (`.glb`) with only what the scene needs. Leave out hidden meshes, cameras and lights.
