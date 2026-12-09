@@ -79,6 +79,9 @@ export function checkToolImports(metafile, root) {
  * import (anything under src/ that is not itself a tool) and three.js come
  * from the OpenFlow3D global, so the tools script holds only the tools.
  */
+/** Small internal helpers the tools bundle a copy of, as the global does not export them. */
+export const INLINE = new Set(['core/keys.ts']);
+
 export function shareGlobalPlugin(root) {
   const tools = new Set(Object.keys(TOOLS_OUT).map((p) => join(root, 'src', p)));
   const entry = join(root, 'src/standalone/tools.ts');
@@ -89,7 +92,7 @@ export function shareGlobalPlugin(root) {
       b.onResolve({ filter: /^\.\.?\// }, (a) => {
         if (a.namespace !== 'file' || !a.importer.startsWith(join(root, 'src'))) return undefined;
         const ts = join(a.resolveDir, a.path.replace(/\.js$/, '.ts'));
-        if (ts === entry || tools.has(ts)) return { path: ts };
+        if (ts === entry || tools.has(ts) || INLINE.has(toPosix(relative(join(root, 'src'), ts)))) return { path: ts };
         return { path: toPosix(relative(join(root, 'src'), ts)), namespace: 'of3d-global' };
       });
       // core/dist's `mean` is exported by the global as `distMean`.

@@ -1,6 +1,7 @@
 import type { KpiDef } from '../core/export.js';
 import { Simulation } from '../core/simulation.js';
 import { type BuiltScenario, buildScenario } from './build.js';
+import { assertKnownKeys } from '../core/keys.js';
 import { checkDuration, checkSeed, checkWarmup } from './options.js';
 import { assertScenario } from './validate.js';
 import { runMeasured } from './warmup.js';
@@ -38,7 +39,14 @@ export interface CompareOptions {
 
 /** Run each variant on the same seed and duration and collect the same KPIs. */
 export function compareScenarios(variants: Variant[], opts: CompareOptions = {}): Comparison {
-  if (!variants.length) throw new Error('compareScenarios: no variants');
+  if (!Array.isArray(variants) || !variants.length) throw new Error('compareScenarios: variants must be a non-empty list of { name, scenario }');
+  // A misspelt key (`nmae`, `sed`) would otherwise give an unnamed run or a silent default.
+  assertKnownKeys(opts, ['duration', 'seed', 'kpis', 'warmup', 'streams'], 'compareScenarios');
+  variants.forEach((v, i) => {
+    const at = `compareScenarios: variants[${i}]`;
+    assertKnownKeys(v, ['name', 'scenario'], at, 'key');
+    if (typeof v?.name !== 'string' || !v.name) throw new TypeError(`${at}.name must be a non-empty string`);
+  });
   const first = assertScenario(variants[0]!.scenario);
   const seed = opts.seed ?? first.seed ?? 1;
   const duration = opts.duration ?? first.duration ?? 3600;

@@ -34,4 +34,11 @@ export const SCENARIO_LIMITS = {
   maxRate: 1_000_000,
   /** Degrees turned by one path `arc` segment: 10 full turns (a tall spiral conveyor). */
   maxArcDegrees: 3600,
+  /**
+   * Metres: every coordinate is within ±maxExtent of the origin, and no path
+   * segment (a straight, an arc's radius, a climb) is longer. 100 km is far
+   * more than any plant; a drawing in millimetres imported as metres, or an
+   * extra zero, is an error instead of a run on a 1e12 m conveyor.
+   */
+  maxExtent: 100_000,
 } as const;

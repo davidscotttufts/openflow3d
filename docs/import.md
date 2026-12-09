@@ -24,7 +24,12 @@ an error (and lists the problems) when the scenario it wrote does not validate.
 Layer patterns can be changed with `--conveyor-layer` and `--station-layer`
 (regular expressions, case-insensitive). Units come from the drawing's
 `$INSUNITS` (mm, cm, m, in, ft); `--scale` overrides it (metres per drawing unit,
-from 0.000001 to 10000).
+from 0.000001 to 10000). A drawing with no units (no `$INSUNITS`, 0 "unitless",
+or another code) is read as metres with a warning: give `--scale 0.001` if it is
+in millimetres. A scenario keeps every coordinate and segment length within
+±100 km (`SCENARIO_LIMITS.maxExtent`), so a drawing far off scale fails
+validation instead of running on a conveyor hundreds of kilometres long. An ARC with a
+radius that is not above 0 is skipped with a warning.
 
 Every import lists the drawing's layers on stderr, with entity counts and the
 pattern each one matches; `--list-layers` prints just that table. When a layer

@@ -32,7 +32,8 @@ Usage:
   openflow3d validate <scenario.json>... [--strict]
                                --strict: KPIs that read a counter nothing records are errors, not warnings
   openflow3d run <scenario.json> [--duration s] [--seed n] [--every s] [--csv kpis.csv] [--history loads.csv] [--json] [--strict]
-                               sanity warnings (unreachable routes, overloaded or unused stations…) follow the KPIs, on stderr
+                               sanity warnings (unreachable routes, overloaded or unused stations…) follow the KPIs, on stderr;
+                               --every (default 60) sets the --csv interval: at least the scenario's dt
   openflow3d check <scenario.json>... [--duration s] [--seed n] [--json] [--strict]
                                validate, run, then sanity-check: pass / warn / fail per check;
                                exits 1 on a fail (and on a warn with --strict)
@@ -67,6 +68,7 @@ Usage:
 
 Times are in simulated seconds. Without --duration, a scenario's own "duration" is used (else 3600).
 --duration is at most ${SCENARIO_LIMITS.maxDuration} s (30 days); seeds are whole numbers 0 to ${SCENARIO_LIMITS.maxSeed}.
+Every flag is checked, and one a command does not read, or one given twice, is an error.
 Errors are one line (or a list of scenario problems); --debug adds the stack trace.`;
 
 const args = process.argv.slice(2);
@@ -74,14 +76,19 @@ const cmd = args.shift();
 const flags = {};
 const BOOL = new Set(['json', 'ktx2', 'keep-names', 'plan', 'dark', 'bottlenecks', 'strict', 'list-layers', 'debug']);
 const files = [];
+// A flag given twice is an error (it used to take the last silently: --seed 1 --seed 2 ran seed 2).
+const setFlag = (key, value) => {
+  if (key in flags) fail(`--${key === 'out' ? 'o' : key} is given twice; give it once`);
+  flags[key] = value;
+};
 for (let i = 0; i < args.length; i++) {
   const a = args[i];
-  if (a === '-o') flags.out = args[++i];
+  if (a === '-o') setFlag('out', args[++i]);
   else if (a.startsWith('--')) {
     const key = a.slice(2);
-    if (BOOL.has(key)) flags[key] = true;
-    else if (key === 'o') flags.out = args[++i];
-    else flags[key] = args[++i];
+    if (BOOL.has(key)) setFlag(key, true);
+    else if (key === 'o') setFlag('out', args[++i]);
+    else setFlag(key, args[++i]);
   } else files.push(a);
 }
 const KNOWN = new Set([...BOOL, 'out', 'duration', 'seed', 'every', 'csv', 'history', 'models', 'title', 'strings', 'lighting', 'heat', 'speed', 'budget', 'target', 'scale', 'process', 'rate', 'conveyor-layer', 'station-layer', 'simplify', 'seeds', 'warmup', 'ids', 'scenario', 'units', 'up', 'streams']);
@@ -89,6 +96,24 @@ for (const k of Object.keys(flags)) {
   if (!KNOWN.has(k)) fail(`unknown option --${k} (see openflow3d --help)`);
   if (!BOOL.has(k) && flags[k] === undefined) fail(`--${k} needs a value`);
 }
+// The flags each command reads: any other is an error, not silently ignored (--every without
+// --csv, --budget on run). --debug goes with every command.
+const FOR = {
+  validate: ['strict'],
+  run: ['duration', 'seed', 'every', 'csv', 'history', 'json', 'strict', 'streams'],
+  check: ['duration', 'seed', 'json', 'strict', 'streams'],
+  compare: ['duration', 'seed', 'seeds', 'warmup', 'streams', 'json'],
+  schema: [],
+  build: ['out', 'models', 'title', 'strings', 'lighting', 'heat', 'speed', 'plan', 'dark', 'bottlenecks', 'budget', 'strict', 'target'],
+  import: ['out', 'scale', 'process', 'rate', 'conveyor-layer', 'station-layer', 'ids', 'list-layers'],
+  'assets inspect': ['json'],
+  'assets optimize': ['simplify', 'ktx2', 'keep-names'],
+  'models add': ['models', 'scenario', 'scale', 'units', 'up'],
+};
+const usedBy = cmd === 'assets' || cmd === 'models' ? `${cmd} ${files[0]}` : cmd;
+if (FOR[usedBy])
+  for (const k of Object.keys(flags))
+    if (k !== 'debug' && !FOR[usedBy].includes(k)) fail(`--${k === 'out' ? 'o' : k} does not apply to ${usedBy}${k === 'every' ? ' (it sets the --csv interval of run)' : ''} (see openflow3d --help)`);
 // Flags that must be > 0 (not just ≥ 0), and upper bounds.
 const POSITIVE = new Set(['duration', 'every', 'scale', 'budget', 'speed', 'simplify']);
 // --scale is metres per drawing unit (import) or the model's scale (models add): micrometres to 10 km either way.
@@ -109,6 +134,19 @@ const num = (k) => {
   if (MIN[k] !== undefined && v < MIN[k]) fail(`--${k} must be at least ${MIN[k]}, not ${flags[k]}`);
   return v;
 };
+// Every number given is checked now, whether or not this run reads it.
+for (const k of ['duration', 'seed', 'every', 'budget', 'speed', 'scale', 'process', 'rate', 'simplify', 'warmup']) num(k);
+if (flags.every !== undefined && flags.csv === undefined) fail('--every sets how often --csv records the KPIs; give --csv too');
+if (flags.target !== undefined && flags.target !== 'openwop-plugin') fail(`--target must be openwop-plugin, not "${flags.target}" (leave it out for a scene page)`);
+
+/** --every: at least the scenario's time step (one row per step at most; a smaller value made the recorder spin). */
+const everyFlag = (spec) => {
+  const every = num('every') ?? 60;
+  const dt = spec.dt ?? 0.02;
+  if (every < dt) fail(`--every must be at least the time step (${dt} s): the KPIs are recorded at most once a step, not ${flags.every}`);
+  return every;
+};
+
 /** --streams: "shared" or "separate" (default: the scenario's own `streams`). */
 const streamsFlag = () => {
   if (flags.streams === undefined) return undefined;
@@ -382,7 +420,7 @@ switch (cmd) {
     const sim = new Simulation({ seed: num('seed') ?? spec.seed, dt: spec.dt, streams: streamsFlag() ?? spec.streams, recordHistory: !!flags.history });
     const built = buildScenario(sim, spec);
     if (kpiWarnings(files[0], sim, built) && flags.strict) process.exit(1);
-    const rec = flags.csv ? new KpiRecorder(sim, built.kpis, num('every') ?? 60) : null;
+    const rec = flags.csv ? new KpiRecorder(sim, built.kpis, everyFlag(spec)) : null;
     const monitor = new FlowMonitor(sim);
     const duration = num('duration') ?? spec.duration ?? 3600;
     const t0 = performance.now();
@@ -397,7 +435,7 @@ switch (cmd) {
       console.log(`${spec.name ?? basename(files[0])}: ${duration} s simulated in ${(ms / 1000).toFixed(2)} s (seed ${sim.seed})`);
       const w = Math.max(...Object.keys(kpis).map((k) => k.length), 4);
       for (const [k, v] of Object.entries(kpis)) console.log(`  ${k.padEnd(w)}  ${fmt(v)}`);
-      if (flags.csv) console.log(`KPIs every ${num('every') ?? 60} s → ${flags.csv}`);
+      if (flags.csv) console.log(`KPIs every ${everyFlag(spec)} s → ${flags.csv}`);
       if (flags.history) console.log(`Load history → ${flags.history}`);
       for (const c of findings) console.error(`${MARK[c.status]} ${c.name}: ${c.detail}`);
       if (findings.length) console.error(`(sanity checks; \`openflow3d check ${files[0]}\` lists them all)`);
@@ -425,7 +463,7 @@ switch (cmd) {
     break;
   }
   case 'compare': {
-    if (files.length < 2) fail(HELP);
+    if (files.length < 2) fail(`compare needs two or more scenario files (a baseline and at least one variant), got ${files.length}\n\n${HELP}`);
     const variants = files.map((f) => {
       const s = read(f);
       try {
@@ -528,6 +566,7 @@ switch (cmd) {
   case 'build': {
     if (flags.target === 'openwop-plugin') {
       if (!flags.out) fail(HELP);
+      if (files.length) fail(`--target openwop-plugin builds a viewer that reads twin artifacts when it runs; it takes no scenario file (got ${files.join(', ')})`);
       const html = buildOpenwopViewer();
       writeFileSync(flags.out, html);
       console.log(`${flags.out}: ${(Buffer.byteLength(html) / 1024).toFixed(0)} KiB: OpenWOP frontend-plugin entry (surface artifact-viewer, hostApi artifact.read)`);

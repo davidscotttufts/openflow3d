@@ -1299,6 +1299,7 @@
       "maxCrew: 2000",
       "maxDt: 10",
       "maxDuration: 2592000",
+      "maxExtent: 100000",
       "maxLevels: 200",
       "maxRate: 1000000",
       "maxSeed: 4294967295",
@@ -1798,6 +1799,7 @@
       "busiest: string",
       "keepsUp: boolean",
       "load: number",
+      "missing?: Record<string, number>",
       "ratio: number",
       "summary: Summary",
       "throughput: Spread",
@@ -3065,6 +3067,7 @@
       "counters?: Record<string, number>",
       "kpis: { name: string; value: number; }[]",
       "ms: number",
+      "seed?: number",
       "time: number"
     ],
     "ScenarioPool": [

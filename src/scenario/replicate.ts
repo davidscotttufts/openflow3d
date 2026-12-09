@@ -2,7 +2,7 @@ import type { KpiDef } from '../core/export.js';
 import { Simulation } from '../core/simulation.js';
 import { type BuiltScenario, buildScenario } from './build.js';
 import { assertKnownKeys } from '../core/keys.js';
-import { checkDuration, checkSeeds, checkWarmup } from './options.js';
+import { checkDuration, checkLevel, checkSeeds, checkWarmup } from './options.js';
 import { assertScenario } from './validate.js';
 import { runMeasured } from './warmup.js';
 
@@ -46,6 +46,7 @@ export function tCritical(df: number, level = 0.95): number {
  * error naming its index (a summary over it would be NaN).
  */
 export function summarize(values: readonly number[], level = 0.95): Summary {
+  checkLevel(level, 'summarize');
   if (!Array.isArray(values)) throw new TypeError(`summarize: values must be a list of numbers (got ${values === null ? 'null' : typeof values})`);
   values.forEach((v, i) => {
     if (!(typeof v === 'number' && Number.isFinite(v))) throw new TypeError(`summarize: values[${i}] is ${typeof v === 'number' ? String(v) : JSON.stringify(v) ?? typeof v}, not a finite number`);
@@ -128,6 +129,7 @@ export function replicateScenario(scenario: unknown, opts: ReplicateOptions = {}
   checkSeeds(seeds, 'replicateScenario');
   checkDuration(opts.duration, 'replicateScenario');
   checkWarmup(opts.warmup, opts.duration, 'replicateScenario');
+  checkLevel(opts.level, 'replicateScenario');
   const runs = seeds.map((s) => runOnce(scenario, s, opts.duration, opts.kpis, opts.warmup, opts.streams));
   const kpis = runs[0]!.names;
   const values = kpis.map((_, k) => runs.map((r) => r.values[k] as number));
@@ -204,6 +206,7 @@ function pairValues(namesA: string[], valsA: number[][], namesB: string[], valsB
 
 /** Summarise `ScenarioPool` results (one per seed) KPI by KPI. */
 export function summarizeResults(results: readonly { kpis: { name: string; value: number }[] }[], level = 0.95): { kpi: string; summary: Summary }[] {
+  checkLevel(level, 'summarizeResults');
   if (!results.length) return [];
   const names = results[0]!.kpis.map((k) => k.name);
   const values = names.map((n) => results.map((r) => r.kpis.find((x) => x.name === n)?.value ?? Number.NaN));
@@ -211,18 +214,36 @@ export function summarizeResults(results: readonly { kpis: { name: string; value
   return names.map((kpi, i) => ({ kpi, summary: summaryOf(values[i]!, level) }));
 }
 
-/** Paired differences between two sets of `ScenarioPool` results run with the same seeds in the same order. */
+/**
+ * Paired differences between two sets of `ScenarioPool` results. Results that
+ * carry their `seed` (every `ScenarioPool` result does) are paired by seed, in
+ * any order; a seed in one set only is left out with a warning. Results
+ * without seeds are paired by position, so give them in the same seed order.
+ */
 export function pairResults(
   baseline: readonly { kpis: { name: string; value: number }[] }[],
   variant: readonly { kpis: { name: string; value: number }[] }[],
   level = 0.95,
 ): PairedDifference[] {
+  checkLevel(level, 'pairResults');
   if (!baseline.length || !variant.length) return [];
+  // ScenarioPool results carry `seed` (RunResult.seed).
+  const seedOf = (r: object) => (r as { seed?: unknown }).seed;
+  const seeded = [...baseline, ...variant].every((r) => typeof seedOf(r) === 'number');
+  if (seeded) {
+    const vs = new Map(variant.map((r) => [seedOf(r), r]));
+    const bs = new Set(baseline.map(seedOf));
+    const only = [...baseline.filter((r) => !vs.has(seedOf(r))), ...variant.filter((r) => !bs.has(seedOf(r)))].map((r) => seedOf(r) as number);
+    if (only.length) console.warn(`pairResults: paired by seed; left out (in one set only): seeds ${only.sort((a, b) => a - b).join(', ')}`);
+    const b2 = baseline.filter((r) => vs.has(seedOf(r)));
+    baseline = b2;
+    variant = b2.map((r) => vs.get(seedOf(r))!);
+    if (!baseline.length) return [];
+  } else if (baseline.length !== variant.length) console.warn(`pairResults: ${baseline.length} baseline results but ${variant.length} variant results; pairing the first ${Math.min(baseline.length, variant.length)} by position`);
   const names = (rs: readonly { kpis: { name: string }[] }[]) => rs[0]!.kpis.map((k) => k.name);
   const vals = (rs: readonly { kpis: { name: string; value: number }[] }[], ns: string[]) => ns.map((n) => rs.map((r) => r.kpis.find((k) => k.name === n)?.value ?? Number.NaN));
   const na = names(baseline);
   const nb = names(variant);
-  if (baseline.length !== variant.length) console.warn(`pairResults: ${baseline.length} baseline results but ${variant.length} variant results; pairing the first ${Math.min(baseline.length, variant.length)} by position`);
   warnNaN('pairResults (baseline)', na, vals(baseline, na));
   warnNaN('pairResults (variant)', nb, vals(variant, nb));
   return pairValues(na, vals(baseline, na), nb, vals(variant, nb), level, 'pairResults');

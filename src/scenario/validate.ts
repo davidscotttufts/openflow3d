@@ -24,7 +24,11 @@ export { SCENARIO_LIMITS } from './limits.js';
 type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => !!v && typeof v === 'object' && !Array.isArray(v);
 const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
-const isPoint = (v: unknown) => Array.isArray(v) && v.length === 3 && v.every(isNum);
+const L_EXTENT = SCENARIO_LIMITS.maxExtent;
+const isPoint = (v: unknown) => Array.isArray(v) && v.length === 3 && v.every((x) => isNum(x) && Math.abs(x) <= L_EXTENT);
+/** Why `v` is not a point: its shape, or a coordinate too far out (a drawing in millimetres read as metres). */
+const FAR = `(SCENARIO_LIMITS.maxExtent); a typo, or a drawing in mm?`;
+const pointMsg = (v: unknown) => (Array.isArray(v) && v.length === 3 && v.every(isNum) ? `must be within ±${L_EXTENT} m ${FAR}` : 'must be [x, y, z]');
 const isXZ = (v: unknown) => Array.isArray(v) && v.length === 2 && v.every(isNum);
 
 const NODE_TYPES = ['track', 'station', 'crew', 'aisle', 'source', 'sink', 'sorter', 'workstation', 'fleet', 'palletizer', 'depalletizer', 'dock'];
@@ -84,9 +88,9 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
   const rate = (v: unknown, path: string) => {
     const high = (r: number, at: string) => r > L.maxRate && err(at, `must be at most ${L.maxRate} per hour; is there a typo?`);
     if (isNum(v) && v >= 0) return high(v, path);
-    if (Array.isArray(v) && v.length && v.every((p) => Array.isArray(p) && p.length === 2 && isNum(p[0]) && isNum(p[1]) && p[0] >= 0 && p[0] < 24 && p[1] >= 0))
+    if (Array.isArray(v) && v.length && v.every((p) => Array.isArray(p) && p.length === 2 && isNum(p[0]) && isNum(p[1]) && p[0] >= 0 && p[0] <= 24 && p[1] >= 0))
       return v.forEach((p, j) => high((p as number[])[1]!, `${path}[${j}][1]`));
-    err(path, 'must be orders per hour, or a list of [hour 0–23.99, per hour]');
+    err(path, 'must be orders per hour, or a list of [hour 0–24, per hour]');
   };
   const load = (v: unknown, path: string) => {
     if (v === undefined) return;
@@ -107,7 +111,7 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
         const before = issues.length;
         if (!isObj(path)) err(pp, 'must be { start, heading?, segments }');
         else {
-          if (!isPoint(path.start)) err(`${pp}.start`, 'must be [x, y, z]');
+          if (!isPoint(path.start)) err(`${pp}.start`, pointMsg(path.start));
           if (path.heading !== undefined && !isNum(path.heading)) err(`${pp}.heading`, 'must be degrees');
           if (!Array.isArray(path.segments) || !path.segments.length) err(`${pp}.segments`, 'must be a non-empty list');
           else
@@ -116,15 +120,18 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
               if (!isObj(seg) || Object.keys(seg).length !== 1) return err(sp, 'must be one of { straight }, { arc: [r, deg] }, { climb: [len, rise] }, { to: [x, y, z] }');
               if ('straight' in seg) {
                 if (!isNum(seg.straight) || seg.straight <= 0) err(`${sp}.straight`, 'must be a length > 0');
+                else if (seg.straight > L.maxExtent) err(`${sp}.straight`, `must be at most ${L.maxExtent} m ${FAR}`);
               } else if ('arc' in seg) {
                 const a = seg.arc;
                 if (!(Array.isArray(a) && (a.length === 2 || (a.length === 3 && isNum(a[2]))) && isNum(a[0]) && a[0] > 0 && isNum(a[1]) && a[1] !== 0)) err(`${sp}.arc`, 'must be [radius > 0, degrees ≠ 0] or [radius, degrees, rise] (a spiral)');
                 else if (Math.abs(a[1] as number) > L.maxArcDegrees) err(`${sp}.arc`, `may turn at most ${L.maxArcDegrees}° (10 turns); is there a typo?`);
+                else if ((a[0] as number) > L.maxExtent || Math.abs((a[2] as number | undefined) ?? 0) > L.maxExtent) err(`${sp}.arc`, `radius and rise must be at most ${L.maxExtent} m ${FAR}`);
               } else if ('climb' in seg) {
                 const c = seg.climb;
                 if (!(Array.isArray(c) && c.length === 2 && isNum(c[0]) && c[0] > 0 && isNum(c[1]))) err(`${sp}.climb`, 'must be [length > 0, rise]');
+                else if ((c[0] as number) > L.maxExtent || Math.abs(c[1] as number) > L.maxExtent) err(`${sp}.climb`, `length and rise must be at most ${L.maxExtent} m ${FAR}`);
               } else if ('to' in seg) {
-                if (!isPoint(seg.to)) err(`${sp}.to`, 'must be [x, y, z]');
+                if (!isPoint(seg.to)) err(`${sp}.to`, pointMsg(seg.to));
               } else err(sp, `unknown segment "${Object.keys(seg)[0]}"`);
             });
           if (before === issues.length) {
@@ -224,7 +231,7 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
     if (o[key] !== undefined) ref(o[key], `${path}.${key}`, flowTargets);
   };
   const placed = (n: Obj, p: string) => {
-    if (!isPoint(n.position)) err(`${p}.position`, 'must be [x, y, z]');
+    if (!isPoint(n.position)) err(`${p}.position`, pointMsg(n.position));
     if (n.yaw !== undefined && !isNum(n.yaw)) err(`${p}.yaw`, 'must be degrees');
   };
   const list = (v: unknown, path: string, what: string): Obj[] => {
@@ -283,7 +290,7 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
       }
       case 'station':
         unknownKeys(n, 'station', p);
-        if (!isPoint(n.position)) err(`${p}.position`, 'must be [x, y, z]');
+        if (!isPoint(n.position)) err(`${p}.position`, pointMsg(n.position));
         positive(n, 'capacity', p, cap);
         if (n.processTime === undefined) err(`${p}.processTime`, 'is required (seconds per load)');
         else dist(n.processTime, `${p}.processTime`);
@@ -308,7 +315,7 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
         break;
       case 'crew':
         unknownKeys(n, 'crew', p);
-        if (!isPoint(n.home)) err(`${p}.home`, 'must be [x, y, z]');
+        if (!isPoint(n.home)) err(`${p}.home`, pointMsg(n.home));
         positive(n, 'size', p, { int: true, min: 1, max: L.maxCrew });
         positive(n, 'speed', p);
         if (n.route !== undefined && n.route !== 'manhattan' && n.route !== 'straight') err(`${p}.route`, 'must be "manhattan" or "straight"');
@@ -327,7 +334,7 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
           const g = n.walkGraph;
           if (!isObj(g) || !isObj(g.waypoints) || !Array.isArray(g.lanes)) err(`${p}.walkGraph`, 'must be { waypoints: { id: [x, y, z] }, lanes: [[id, id]] }');
           else {
-            for (const [k, v] of Object.entries(g.waypoints)) if (!isPoint(v)) err(`${p}.walkGraph.waypoints.${k}`, 'must be [x, y, z]');
+            for (const [k, v] of Object.entries(g.waypoints)) if (!isPoint(v)) err(`${p}.walkGraph.waypoints.${k}`, pointMsg(v));
             g.lanes.forEach((l, j) => {
               if (!Array.isArray(l) || l.length !== 2 || !l.every((x) => typeof x === 'string' && Object.hasOwn(g.waypoints as Obj, x))) err(`${p}.walkGraph.lanes[${j}]`, 'must be two waypoint ids');
             });
@@ -336,7 +343,7 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
         break;
       case 'aisle': {
         unknownKeys(n, 'aisle', p);
-        if (!isPoint(n.position)) err(`${p}.position`, 'must be [x, y, z]');
+        if (!isPoint(n.position)) err(`${p}.position`, pointMsg(n.position));
         positive(n, 'levels', p, { int: true, min: 1, max: L.maxLevels });
         positive(n, 'bays', p, { int: true, min: 1, max: L.maxBays });
         if (n.depth !== undefined && n.depth !== 1 && n.depth !== 2) err(`${p}.depth`, 'must be 1 or 2');
@@ -375,7 +382,7 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
         break;
       case 'sink':
         unknownKeys(n, 'sink', p);
-        if (n.position !== undefined && !isPoint(n.position)) err(`${p}.position`, 'must be [x, y, z]');
+        if (n.position !== undefined && !isPoint(n.position)) err(`${p}.position`, pointMsg(n.position));
         break;
       case 'sorter': {
         unknownKeys(n, 'sorter', p);
@@ -426,7 +433,7 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
         if (n.traffic !== undefined && n.traffic !== 'reserve' && n.traffic !== 'pibt') err(`${p}.traffic`, `traffic must be "reserve" or "pibt", not ${JSON.stringify(n.traffic)}`);
         const wp = isObj(n.waypoints) ? n.waypoints : null;
         if (!wp || !Object.keys(wp).length) err(`${p}.waypoints`, 'must map waypoint names to [x, y, z]');
-        else for (const [k, v] of Object.entries(wp)) if (!isPoint(v)) err(`${p}.waypoints.${k}`, 'must be [x, y, z]');
+        else for (const [k, v] of Object.entries(wp)) if (!isPoint(v)) err(`${p}.waypoints.${k}`, pointMsg(v));
         const names = wp ? Object.keys(wp) : [];
         const way = (v: unknown, path: string) => {
           if (typeof v !== 'string' || !names.includes(v)) err(path, `must be a waypoint name${typeof v === 'string' ? suggest(v, names) : ''}`);
