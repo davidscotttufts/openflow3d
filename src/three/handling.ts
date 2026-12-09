@@ -163,10 +163,16 @@ export const workstationRenderer: EquipmentRenderer = (node, ctx) => {
     // Face the work position (models face +x).
     o.rotation.y += Math.atan2(ws.operatorAt[1], -ws.operatorAt[0]);
     g.add(o);
-    return { object: shadow(g), update: animators.length ? (n, sim) => animators.forEach((x) => x.update(n, sim)) : undefined };
+    return {
+      object: shadow(g),
+      update: animators.length ? (n, sim) => animators.forEach((x) => x.update(n, sim)) : undefined,
+      riders: [figureRider(`${ws.id}/operator`, `${ws.id} operator`, o, !animators.length)],
+    };
   }
-  g.add(operatorFigure(ctx, ws.operatorAt[0], ws.operatorAt[1]));
-  return { object: shadow(g) };
+  const fig = operatorFigure(ctx, ws.operatorAt[0], ws.operatorAt[1]);
+  fig.rotation.y = Math.atan2(ws.operatorAt[1], -ws.operatorAt[0]); // facing the ports
+  g.add(fig);
+  return { object: shadow(g), riders: [figureRider(`${ws.id}/operator`, `${ws.id} operator`, fig, true)] };
 };
 
 // ---------------------------------------------------------------- fleet
