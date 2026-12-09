@@ -35,7 +35,7 @@ describe('MCP server', () => {
       // MCP Apps support is declared in initialize too, as in server/discover.
       expect(init.result.capabilities.extensions).toEqual({ 'io.modelcontextprotocol/ui': {} });
       const tools = (await s.call('tools/list')).result.tools.map((t: { name: string }) => t.name);
-      expect(tools).toEqual(['scenario_schema', 'validate_scenario', 'run_scenario', 'compare_scenarios', 'capacity_sweep', 'show_scenario', 'list_policies', 'diff_scenarios', 'check_scenario', 'explain_bottleneck', 'kpi_series', 'sweep_parameters', 'optimize', 'list_scenarios', 'agent_step', 'prove_scenario', 'size_line', 'build_scene_page']);
+      expect(tools).toEqual(['scenario_schema', 'validate_scenario', 'run_scenario', 'compare_scenarios', 'capacity_sweep', 'show_scenario', 'list_policies', 'diff_scenarios', 'check_scenario', 'explain_bottleneck', 'kpi_series', 'sweep_parameters', 'optimize', 'list_scenarios', 'agent_step', 'prove_scenario', 'list_equipment', 'apply_equipment', 'size_line', 'build_scene_page']);
       const scenario = goodsToPersonSpec({ stations: 2 });
       const bad = await s.call('tools/call', { name: 'validate_scenario', arguments: { scenario: { ...scenario, nodes: [] } } });
       expect(bad.result.structuredContent.valid).toBe(false);
@@ -91,6 +91,20 @@ describe('MCP server', () => {
       expect(proof.structuredContent.scenario.digest).toMatch(/^[0-9a-f]{64}$/);
       expect(proof.structuredContent.determinism.status).toBe('pass');
       expect(proof.structuredContent.kpis[0].n).toBe(2);
+      const listed = await tool('list_equipment', { class: 'station' });
+      expect(listed.structuredContent.records.map((r: { id: string }) => r.id)).toContain('generic.station.manual-pack');
+      expect(listed.structuredContent.records.every((r: { class: string }) => r.class === 'station')).toBe(true);
+      const full = await tool('list_equipment', { ids: ['generic.station.manual-pack'] });
+      expect(full.structuredContent.full[0].digest).toMatch(/^[0-9a-f]{64}$/);
+      const line = new URL('../docs/cookbook/stations-along-line.json', import.meta.url).pathname;
+      const applied = await tool('apply_equipment', { path: line, uses: { 'pack*': 'generic.station.manual-pack' } });
+      expect(applied.structuredContent.equipment.map((e: { node: string }) => e.node)).toEqual(['pack1', 'pack2', 'pack3']);
+      expect(applied.structuredContent.provenance.scenarioHash).toMatch(/^[0-9a-f]{8}$/);
+      const proved = await tool('prove_scenario', { scenario: applied.structuredContent.scenario, duration: 900, seeds: [1, 2] });
+      expect(proved.structuredContent.equipment.map((e: { node: string }) => e.node)).toEqual(['pack1', 'pack2', 'pack3']);
+      const wrong = await tool('apply_equipment', { path: line, uses: { pack1: 'generic.conveyor.belt-transport' } });
+      expect(wrong.isError).toBe(true);
+      expect((await tool('list_equipment', { library: 'package.json' })).isError).toBe(true);
       const sized = await tool('size_line', { demandPerHour: 120, processTime: 20, hours: 0.5 });
       expect(sized.structuredContent.stations).toBeGreaterThanOrEqual(1);
       expect(sized.structuredContent.answer[0]).toMatch(/^You need/);

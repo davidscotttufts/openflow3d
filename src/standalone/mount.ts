@@ -5,6 +5,7 @@ import { canonicalJson, runFingerprint, scenarioDigest, sha256Hex } from '../sce
 import { Simulation } from '../core/simulation.js';
 import type { Proof } from '../ai/proof.js';
 import type { ScenarioSpec } from '../scenario/spec.js';
+import type { EquipmentRecord } from '../scenario/equipment.js';
 import type { HeatKind } from '../core/monitor.js';
 import { FlowView } from '../three/view.js';
 import { installRenderHook } from '../three/render-hook.js';
@@ -179,6 +180,12 @@ export function mountScene(data: SceneData, opts: MountOptions = {}): FlowView {
   header.append(bar);
   document.body.append(header, kpis);
   if (data.proof && !capture) document.body.append(proofPanel(data.proof, spec, t));
+  if (data.equipment?.length && spec.equipment?.length && !capture) {
+    const card = equipmentCard(data.equipment, spec, t);
+    document.body.append(card.box);
+    // A station's operator stands on it, so a click there picks the operator: show the station's record.
+    view.on('pick', (p) => card.show(p?.kind === 'equipment' ? p.id : p?.kind === 'rider' ? (view.riders.find((r) => r.id === p.id)?.node ?? null) : null, p?.kind === 'equipment' ? p.label : ''));
+  }
   const all = [...speeds.buttons, ...views.buttons, ...heats.buttons];
   function sync() {
     play.textContent = view.playing ? t.pause : t.play;
@@ -214,6 +221,52 @@ export function mountScene(data: SceneData, opts: MountOptions = {}): FlowView {
 }
 
 const MARK: Record<string, string> = { pass: '✓', warn: '⚠', fail: '✗', skip: '–' };
+
+/** A record's value as short text: 0.5, "triangular 30 / 45 / 75", or a group's values. */
+function quantityText(v: unknown): string {
+  if (v && typeof v === 'object' && !Array.isArray(v)) {
+    const { distribution, ...rest } = v as Record<string, unknown>;
+    return distribution ? `${distribution} ${Object.values(rest).map(quantityText).join(' / ')}` : '';
+  }
+  return Array.isArray(v) ? v.map(quantityText).join(', ') : String(v);
+}
+
+/** Behaviour parameters as [path, text] rows, groups flattened to dotted paths. */
+function behaviourRows(b: Record<string, unknown>, at = ''): [string, string][] {
+  return Object.entries(b).flatMap(([k, v]): [string, string][] =>
+    v && typeof v === 'object' && !Array.isArray(v) && !('distribution' in v) ? behaviourRows(v as Record<string, unknown>, `${at}${k}.`) : [[`${at}${k}`, quantityText(v)]],
+  );
+}
+
+/**
+ * The equipment card: when a node set from an OpenEBF record is clicked, the
+ * record's name, behaviour, failures and basis, and whether it is still the
+ * record the scenario's note names (by its digest).
+ */
+function equipmentCard(records: EquipmentRecord[], spec: ScenarioSpec, t: Strings): { box: HTMLElement; show: (id: string | null, label: string) => void } {
+  const box = el('div', { id: 'equip', role: 'region', 'aria-label': t.equipmentRecord });
+  box.hidden = true;
+  const notes = new Map((spec.equipment ?? []).map((n) => [n.node, n]));
+  const show = (id: string | null, label: string) => {
+    const note = id === null ? undefined : notes.get(id);
+    const r = note && records.find((x) => x.id === note.id && x.version === note.version);
+    box.hidden = !r;
+    if (!note || !r) return;
+    const { $schema: _s, ...rest } = r as EquipmentRecord & { $schema?: string };
+    const same = sha256Hex(canonicalJson(rest)) === note.digest;
+    const list = el('ul');
+    for (const [k, v] of behaviourRows(r.behaviour as Record<string, unknown>)) list.append(el('li', {}, `${k}: ${v}`));
+    for (const f of r.failures ?? []) list.append(el('li', {}, `${f.component ? `${f.component} ` : ''}MTBF ${quantityText(f.mtbf)} s, MTTR ${quantityText(f.mttr)} s`));
+    box.replaceChildren(
+      el('b', {}, `${t.equipmentRecord}: ${label || note.node}`),
+      el('div', {}, `${r.name} (${r.id} ${r.version}, ${r.class})`),
+      list,
+      el('div', { class: 'muted' }, `${r.basis.confidence}: ${r.basis.source}`),
+      el('div', {}, `${MARK[same ? 'pass' : 'fail']} ${same ? t.equipmentSame : t.equipmentChanged}`),
+    );
+  };
+  return { box, show };
+}
 
 /**
  * The evidence panel: the proof's verdict, checks and figures, and a button

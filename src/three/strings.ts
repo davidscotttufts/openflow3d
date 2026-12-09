@@ -71,6 +71,12 @@ export interface Strings {
   evidenceSame: string;
   /** Shown when it did not. */
   evidenceDifferent: string;
+  /** The card that shows a clicked node's equipment record (OpenEBF). */
+  equipmentRecord: string;
+  /** Shown on the card when the record's digest matches the scenario's note of it. */
+  equipmentSame: string;
+  /** Shown when it does not: the record was changed after it was applied. */
+  equipmentChanged: string;
   /** Restart button (React ControlBar). */
   restart: string;
   /** A duration in seconds as text ("42 s", "3 min 5 s", "2 h 4 min"). */
@@ -173,6 +179,9 @@ export const defaultStrings: Strings = {
   evidenceRunning: 'Running the reference run again…',
   evidenceSame: 'Checked here: this browser ran the scenario again and reached the same state as the proof records.',
   evidenceDifferent: 'Not confirmed: this browser ran the scenario again and reached a different state than the proof records.',
+  equipmentRecord: 'Equipment record',
+  equipmentSame: 'The same record the scenario was set from.',
+  equipmentChanged: 'Not the record the scenario was set from: it has changed since.',
   restart: 'Restart',
   duration: englishDuration,
   loadAt: (h) => `at ${h}`,

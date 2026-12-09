@@ -44,6 +44,7 @@ const safeJson = (v) => JSON.stringify(v).replace(/</g, '\\u003c').replace(/>/g,
  * @param {object} [o.strings]  translated strings (text entries)
  * @param {string} [o.stringsFile]  where they came from, for messages
  * @param {string} [o.lang]  the page's language (a BCP 47 tag); KPI numbers follow it unless strings.locale is set
+ * @param {object[]} [o.equipment]  OpenEBF records the scenario's `equipment` notes name, shown when a node is clicked
  * @param {object} [o.proof]  a proof of the scenario (openflow3d prove), shown in the page as its evidence
  * @param {boolean} [o.strict]  throw on model slots that are never drawn (else they are returned as warnings)
  * @returns {{ html: string, report: string[], warnings: string[] }}
@@ -180,7 +181,7 @@ export function buildScenePage(o) {
       models[slot] = spec;
     }
   }
-  const data = { title: o.title ?? o.scenario.name ?? 'openflow3d scene', scenario: o.scenario, models, files, meshopt, view: o.view ?? {}, ...(o.lang ? { lang: o.lang } : {}), ...(o.strings ? { strings: o.strings } : {}), ...(o.proof ? { proof: o.proof } : {}) };
+  const data = { title: o.title ?? o.scenario.name ?? 'openflow3d scene', scenario: o.scenario, models, files, meshopt, view: o.view ?? {}, ...(o.lang ? { lang: o.lang } : {}), ...(o.strings ? { strings: o.strings } : {}), ...(o.proof ? { proof: o.proof } : {}), ...(o.equipment?.length ? { equipment: o.equipment } : {}) };
   const runtimePath = join(here, '../dist/standalone/scene.js');
   if (!existsSync(runtimePath)) throw new Error('dist/standalone/scene.js is missing: run npm run build');
   const runtime = readFileSync(runtimePath, 'utf8').replace(/<\/script/gi, '<\\/script') + legal(runtimePath);
@@ -232,7 +233,10 @@ function pageShell({ title, csp, dark, runtime, sceneJson, lang = 'en' }) {
   #proof li { margin: 3px 0; }
   #proof .muted, #proof code { color: var(--muted); }
   #proof code { display: block; margin-top: 6px; font-size: 12px; word-break: break-all; }
-  body.capture #proof { display: none !important; }
+  #equip { position: absolute; right: 12px; bottom: 12px; max-width: min(360px, calc(100vw - 24px)); max-height: 46vh; overflow: auto; padding: 8px 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,.08); }
+  #equip ul { margin: 6px 0; padding-left: 16px; }
+  #equip .muted { color: var(--muted); }
+  body.capture #proof, body.capture #equip { display: none !important; }
   .of3d-heat-legend { bottom: 12px !important; }
   body.capture #bar, body.capture #kpis, body.capture .of3d-tooltip { display: none !important; }
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
