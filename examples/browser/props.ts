@@ -11,6 +11,7 @@ import type { EquipmentRenderer } from '../../src/three/index.js';
 import {
   type AnimationClip,
   AnimationMixer,
+  Box3,
   BoxGeometry,
   CylinderGeometry,
   DoubleSide,
@@ -38,6 +39,8 @@ export interface Props {
   group: Group;
   /** Move what moves (packers, the stretch wrapper's turntable) to the simulation's time. */
   update(time: number): void;
+  /** Footprints (x, z, metres) and heights of everything set down here, for the walk view's `walkWorld`. */
+  obstacles: { id: string; x0: number; z0: number; x1: number; z1: number; height: number }[];
 }
 
 const UP = new Vector3(0, 1, 0);
@@ -180,15 +183,20 @@ export function makeProps(m: PropModels, layout: PropsLayout): Props {
       mixers.push({ mixer, duration: clip.duration, offset: i * 0.37 });
     }
   });
+  const placed: Object3D[] = [];
   for (const c of layout.cages) {
     const cage = rollCage(c.fill);
     cage.position.set(c.x, 0, c.z);
     cage.rotation.y = (c.yaw * Math.PI) / 180;
+    cage.name = `cage-${placed.length}`;
+    placed.push(cage);
     group.add(cage);
   }
   for (const f of layout.flowRacks) {
     const fr = flowRack();
     fr.position.set(f.x, 0, f.z);
+    fr.name = `flow-rack-${placed.length}`;
+    placed.push(fr);
     group.add(fr);
   }
   group.add(instances(m.palletJack.scene, layout.palletJacks.map((p) => at(p.x, 0, p.z, p.yaw))));
@@ -202,7 +210,18 @@ export function makeProps(m: PropModels, layout: PropsLayout): Props {
     wrapper.table.rotation.y = ((time % 12) / 12) * Math.PI * 2;
   };
   update(0);
-  return { group, update };
+
+  // What the walk view walks round: the rack rows as blocks, and each other prop's own box.
+  const obstacles: Props['obstacles'] = [];
+  for (let r = 0; r < rows; r++) obstacles.push({ id: `racks-${r}`, x0, z0: z0 + r * PITCH, x1: x0 + nb * BAY, z1: z0 + r * PITCH + 2 * DEPTH, height: 4.5 });
+  const add = (id: string, b: Box3) => obstacles.push({ id, x0: b.min.x, z0: b.min.z, x1: b.max.x, z1: b.max.z, height: b.max.y });
+  const benchBox = new Box3().setFromObject(m.packingStation.scene);
+  benches.forEach((mat, i) => add(`bench-${i}`, benchBox.clone().applyMatrix4(mat)));
+  const jackBox = new Box3().setFromObject(m.palletJack.scene);
+  layout.palletJacks.forEach((p, i) => add(`pallet-jack-${i}`, jackBox.clone().applyMatrix4(at(p.x, 0, p.z, p.yaw))));
+  group.updateMatrixWorld(true);
+  for (const o of [...placed, wrapper.object]) add(o.name || 'wrapper', new Box3().setFromObject(o));
+  return { group, update, obstacles };
 }
 
 // ---------------------------------------------------------------- robot-arm palletizer
