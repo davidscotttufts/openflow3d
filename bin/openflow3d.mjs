@@ -664,6 +664,7 @@ switch (cmd) {
     const entry = { src: relative(real(dirname(resolve(out))), real(model)).split(sep).join('/') };
     if (scale !== 1) entry.scale = scale;
     if (up === 'z') entry.up = 'z';
+    if (!p) console.error(`warning: ${model}: its size is unknown (its positions give no min and max), so units, up axis and placement could not be checked.`);
     if (p) {
       // Recentre and put the base on the floor, with the units and up axis chosen.
       const b = report.bounds;
@@ -674,6 +675,10 @@ switch (cmd) {
       if (Math.abs(off[1]) > 0.01 || Math.hypot(off[0], off[2]) > 0.05) entry.offset = off;
       // Four significant figures, so a small model (or a big scale-down) doesn't print as 0.
       const size = [0, 1, 2].map((k) => Number(((hi[k] - lo[k]) * scale).toPrecision(4)) + 0);
+      // A model that would draw as nothing, or bigger than any plant, is not written.
+      const L = Math.max(...size);
+      if (!(L > 0)) fail(`${model}: it has no size (${size.join(' × ')} m): every point is in one place, or a node scales it to 0. It would draw as nothing; ${out} is unchanged.`);
+      if (L > SCENARIO_LIMITS.maxExtent) fail(`${model}: ${size.join(' × ')} m (x × height × z) with scale ${scale} is bigger than any plant (${SCENARIO_LIMITS.maxExtent / 1000} km at most). Check the file, or give --units or --scale; ${out} is unchanged.`);
       console.log(`${model}: ${size.join(' × ')} m (x × height × z) with scale ${scale}${flags.units || flags.scale ? '' : ` (${p.unitsReason})`}, ${up === 'z' ? 'Z-up' : 'Y-up'}${flags.up ? '' : ` (${p.upReason})`}`);
     }
     let models = {};

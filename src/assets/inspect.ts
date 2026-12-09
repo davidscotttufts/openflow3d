@@ -211,8 +211,12 @@ export function inspectGltf(data: Uint8Array, opts: InspectOptions = {}): AssetR
   const bounds = placedBounds(json, meshes, (acc, i) => readMat4(json, bin, acc, i, opts.meshoptDecoder), skinNotes);
   advice.push(...skinNotes);
   const placement = bounds ? placementOf(bounds, json.asset?.generator) : undefined;
+  if (!bounds && meshes.length) advice.push("Its size is unknown: its positions give no min and max (glTF requires them), so units, up axis and placement can't be judged.");
   if (placement) {
     const p = placement;
+    const L = Math.max(...p.size);
+    if (!(L > 0)) advice.push(`It has no size (0 × 0 × 0): ${p.unitsReason}. It would draw as nothing.`);
+    else if (L > ABSURD_M) advice.push(`It is ${(L / 1000).toPrecision(3)} km across in ${p.units}: ${p.unitsReason}.`);
     const fix = Object.keys(p.suggestion).length ? ` In models.json: ${JSON.stringify(p.suggestion)}.` : '';
     if (p.units !== 'm') advice.push(`Units look like ${p.units === 'in' ? 'inches' : p.units === 'cm' ? 'centimetres' : 'millimetres'} (${p.unitsReason}): with scale ${p.scale} it is ${fmtSize(p.size)} m.${fix}`);
     if (p.up === 'z') advice.push(`It looks Z-up (${p.upReason}): add "up": "z" so it stands upright.${p.units === 'm' ? fix : ''}`);
@@ -350,14 +354,29 @@ function placedBounds(
   const roots = json.scenes?.[json.scene ?? 0]?.nodes;
   if (roots && nodes.length) {
     const world = new Map<number, M4>();
-    const visit = (i: number, parent: M4) => {
+    // Depth first with a stack of its own, so a node tree tens of thousands
+    // deep is no stack overflow. glTF node trees are strict trees: a node that
+    // is its own ancestor (a cycle) is refused; one with two parents is kept
+    // where it was first reached, with a note.
+    const parentOf = new Map<number, number>();
+    let shared = 0;
+    const stack: [number, M4, number][] = [...roots].reverse().map((r) => [r, IDENTITY, -1]);
+    while (stack.length) {
+      const [i, parent, from] = stack.pop()!;
       const n = nodes[i];
-      if (!n || world.has(i)) return;
+      if (!n) continue;
+      if (world.has(i)) {
+        for (let a = from; a >= 0; a = parentOf.get(a) ?? -1) if (a === i) throw new Error(`glTF node ${i} is its own ancestor (a cycle in the node tree); glTF node trees can't loop`);
+        if (from >= 0) shared++;
+        continue;
+      }
       const m = mul(parent, local(n));
       world.set(i, m);
-      for (const c of n.children ?? []) visit(c, m);
-    };
-    for (const r of roots) visit(r, IDENTITY);
+      parentOf.set(i, from);
+      const kids = n.children ?? [];
+      for (let k = kids.length - 1; k >= 0; k--) stack.push([kids[k]!, m, i]);
+    }
+    if (shared) notes.push(`${shared} glTF node${shared > 1 ? 's have' : ' has'} more than one parent, which glTF does not allow; ${shared > 1 ? 'each is' : 'it is'} placed by the first parent only.`);
     let skipped = 0;
     for (const [i, m] of world) {
       const n = nodes[i]!;
@@ -392,6 +411,9 @@ function placedBounds(
  * Up: a model whose base sits on z = 0 but not on y = 0 is Z-up; when both or
  * neither are 0, a model taller in z than in y probably is (low confidence).
  */
+/** Metres: a model bigger than this in every unit is no real equipment (100 km, the scenario's `maxExtent`). */
+const ABSURD_M = 100_000;
+
 function placementOf(b: NonNullable<AssetReport['bounds']>, generator = ''): AssetPlacement {
   const ext = [0, 1, 2].map((k) => b.max[k]! - b.min[k]!) as [number, number, number];
   const L = Math.max(...ext);
@@ -399,7 +421,9 @@ function placementOf(b: NonNullable<AssetReport['bounds']>, generator = ''): Ass
   let unitsReason: string;
   if (/sketchup/i.test(generator) && L > 10) [units, unitsReason] = ['in', `made by ${generator}, which works in inches`];
   else if (/unreal|3ds ?max|maya|fbx/i.test(generator) && L > 50) [units, unitsReason] = ['cm', `made by ${generator}, which works in centimetres`];
+  else if (!(L > 0)) [units, unitsReason] = ['m', 'it has no size: every point is in one place (or a node scales it to 0)'];
   else if (L <= 100) [units, unitsReason] = ['m', `${r2(L)} units across: a plausible size in metres`];
+  else if (L / 1000 > ABSURD_M) [units, unitsReason] = ['mm', `${L.toPrecision(3)} units across: ${(L / 1e6).toPrecision(3)} km even in millimetres, too big for any plant (check the file)`];
   else if (L < 400) [units, unitsReason] = ['cm', `${r2(L)} units across: ${r2(L / 100)} m in centimetres, ${r2(L / 1000)} m in millimetres; assumed centimetres`];
   else [units, unitsReason] = ['mm', `${Math.round(L)} units across: ${r2(L / 1000)} m in millimetres, ${r2(L / 100)} m in centimetres; assumed millimetres, as CAD exports usually are`];
   const tol = 0.02 * (L || 1);

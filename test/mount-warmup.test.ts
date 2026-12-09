@@ -1,0 +1,83 @@
+// @vitest-environment jsdom
+// The page runtime (mountScene) warms a scenario up in slices: the page paints
+// and answers at once, a progress line (role=status) says how far it is, and
+// the run it reaches is the same as one long seek. Steps per frame scale down
+// with the scene's moving parts. jsdom has no WebGL: three's WebGLRenderer is
+// a stand-in that draws nothing.
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { goodsToPersonSpec } from '../examples/scenarios/goods-to-person.js';
+import { scenarioTimeline } from '../src/scenario/build.js';
+
+vi.mock('three', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  WebGLRenderer: class {
+    domElement = document.createElement('canvas');
+    shadowMap = { enabled: false, type: 0 };
+    info = { render: { calls: 0, triangles: 0 } };
+    outputColorSpace = '';
+    toneMapping = 0;
+    setPixelRatio() {}
+    setSize() {}
+    render() {}
+    dispose() {}
+  },
+}));
+const { mountScene } = await import('../src/standalone/mount.js');
+
+const fresh = () => (document.body.innerHTML = '<main id="view"></main>');
+const status = () => document.querySelector('.of3d-warmup[role=status]')?.textContent ?? null;
+afterEach(() => (globalThis as { view?: { dispose(): void } }).view?.dispose());
+
+describe('mountScene warm-up', () => {
+  it('returns at once, shows progress, then reaches the warm-up time with the same run as one seek, and plays', async () => {
+    fresh();
+    const spec = { ...goodsToPersonSpec({ stations: 2 }), warmup: 900, duration: 3600 };
+    const t0 = performance.now();
+    const view = mountScene({ title: 'W', scenario: spec, view: { autoplay: true } } as never);
+    // Before: FlowView seeked the whole warm-up inside the constructor.
+    expect(view.sim.time).toBe(0);
+    expect(performance.now() - t0).toBeLessThan(5000);
+    expect(view.playing).toBe(false);
+    expect(status()).toMatch(/^Warming up: 00:00:00 of 00:15:00 \(0%\)$/);
+    await vi.waitFor(() => expect(view.playing).toBe(true), { timeout: 30_000, interval: 20 });
+    expect(status()).toBeNull();
+    view.pause();
+    // The same state as a single seek of a fresh timeline.
+    const ref = scenarioTimeline(spec as never);
+    ref.seek(900);
+    expect(view.sim.stepCount).toBe(ref.sim.stepCount);
+    expect(view.sim.time).toBe(ref.sim.time);
+    expect(view.sim.loadCount).toBe(ref.sim.loadCount);
+    expect(JSON.stringify([...(view.sim.metrics as any).counters])).toBe(JSON.stringify([...(ref.sim.metrics as any).counters]));
+  }, 60_000);
+
+  it('stops warming when the viewer seeks or plays, and when the view is closed', async () => {
+    fresh();
+    const spec = { ...goodsToPersonSpec({ stations: 2 }), warmup: 3000, duration: 3600 };
+    const view = mountScene({ title: 'W', scenario: spec, view: { autoplay: false } } as never);
+    view.seek(10);
+    await new Promise((r) => setTimeout(r, 50));
+    expect(status()).toBeNull();
+    expect(view.sim.time).toBeLessThan(11);
+
+    fresh();
+    const v2 = mountScene({ title: 'W', scenario: spec, view: { autoplay: true } } as never);
+    expect(status()).not.toBeNull();
+    v2.dispose();
+    await new Promise((r) => setTimeout(r, 50));
+    expect(status()).toBeNull();
+  }, 60_000);
+
+  it('a scene with no warm-up starts at once with no progress line; big scenes take fewer steps per frame', () => {
+    fresh();
+    const v = mountScene({ title: 'Q', scenario: goodsToPersonSpec({ stations: 2 }), view: { autoplay: false } } as never);
+    expect(status()).toBeNull();
+    expect(v.maxStepsPerFrame).toBe(5000);
+    v.dispose();
+    fresh();
+    const crowd = { version: 1, nodes: [{ type: 'source', id: 'in', output: 'k', interval: 60 }, { type: 'sink', id: 'k' }, { type: 'crew', id: 'c', size: 1000, home: [0, 0, 0] }] };
+    const v2 = mountScene({ title: 'C', scenario: crowd, view: { autoplay: false } } as never);
+    expect(v2.maxStepsPerFrame).toBe(199); // 200,000 entity-steps ÷ 1003
+    v2.dispose();
+  });
+});

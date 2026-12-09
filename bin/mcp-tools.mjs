@@ -763,17 +763,21 @@ const toolHandlers = {
     // A link to the hosted viewer with the scenario in its fragment (src/standalone/link.ts).
     let link = null;
     let linkProblem;
+    let overBudget = false;
     try {
       link = await sceneLink({ title, scenario }, VERSION);
     } catch (e) {
       if (!(e instanceof LinkError)) throw e;
       linkProblem = e.message;
+      // Over the work budget (LINK_BUDGET): the chat's view refuses it too.
+      overBudget = e.code === 'over-budget';
     }
     return {
       summary: `${scenario.name ?? 'Scenario'}: ${Object.entries(kinds).map(([k, n]) => `${n} ${k}${n > 1 ? 's' : ''}`).join(', ')}; seed ${scenario.seed ?? 1}.`,
       scene: { title, scenario, view: { autoplay: true } },
       link,
       ...(linkProblem ? { linkProblem } : {}),
+      ...(overBudget ? { overBudget } : {}),
     };
   },
   list_policies: (a) => {

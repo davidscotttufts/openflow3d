@@ -89,7 +89,7 @@ operator: {
    Suggested models.json entry: {"src":"<file>","scale":0.001,"up":"z","offset":[-0.6,0,0.4]}
    ```
 
-   `openflow3d models add <slot> <file.glb>` writes that entry into models.json for you (`--models` for another file, `--units mm|cm|in|m` or `--scale` and `--up y|z` to override the guesses, `--scenario` to check a `node:<id>` slot against the scenario, and to warn when a `load:<kind>` or `vehicle:<kind>` slot names a kind the scenario never makes). Look at the result in a page (`openflow3d build ... --models models.json`): the up-axis guess is only a guess when the model's base sits on both y = 0 and z = 0.
+   `openflow3d models add <slot> <file.glb>` writes that entry into models.json for you (`--models` for another file, `--units mm|cm|in|m` or `--scale` and `--up y|z` to override the guesses, `--scenario` to check a `node:<id>` slot against the scenario, and to warn when a `load:<kind>` or `vehicle:<kind>` slot names a kind the scenario never makes). It refuses, and leaves models.json as it was, a model with no size (every point in one place, or a node scaled to 0) and one over 100 km across with the units chosen; `assets inspect` flags both, says so when the positions give no bounds, and refuses a node tree with a cycle (node trees of any depth are fine). Look at the result in a page (`openflow3d build ... --models models.json`): the up-axis guess is only a guess when the model's base sits on both y = 0 and z = 0.
 3. Compress it with [gltfpack](https://github.com/zeux/meshoptimizer) (install it separately):
 
    ```sh

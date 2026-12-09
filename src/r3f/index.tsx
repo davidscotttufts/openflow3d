@@ -54,6 +54,11 @@ function findNode(sim: Simulation, id: string) {
  */
 export function FlowScene(props: FlowSceneProps): JSX.Element {
   const { source } = props;
+  const src = source as Partial<Simulation> | null | undefined;
+  if (!(source instanceof Timeline) && !(src && typeof src === 'object' && typeof src.advanceTo === 'function' && typeof src.node === 'function'))
+    throw new TypeError(`FlowScene: source must be a Simulation or a Timeline, got ${shown(source)}`);
+  if (props.playing !== undefined && typeof props.playing !== 'boolean') throw new TypeError(`FlowScene: playing must be true or false, got ${shown(props.playing)}`);
+  if (props.theme != null && (typeof props.theme !== 'object' || Array.isArray(props.theme))) throw new TypeError(`FlowScene: theme must be an object of theme values, got ${shown(props.theme)}`);
   if (props.speed !== undefined && !(typeof props.speed === 'number' && Number.isFinite(props.speed) && props.speed >= 0))
     throw new RangeError(`FlowScene: speed must be a finite number >= 0, got ${String(props.speed)}`);
   const sel = props.selectedId;

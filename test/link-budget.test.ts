@@ -1,0 +1,141 @@
+// @vitest-environment jsdom
+// The work budget of scene links (src/standalone/budget.ts): a valid link of a
+// few kilobytes can ask for hours of warm-up or gigabytes of storage slots. The
+// hosted viewer refuses such links fast, before anything is built, and the
+// encoder (MCP show_scenario) refuses to make them. The 3D mount is stubbed.
+import { describe, expect, it, vi } from 'vitest';
+import { VERSION } from '../src/core/index.js';
+import { validateScenario } from '../src/scenario/validate.js';
+import { LINK_BUDGET, encodeSceneLink, overLinkBudget, sceneWork } from '../src/standalone/link.js';
+
+const nodeMod = (m: string) => import(m) as Promise<any>;
+const { readFileSync, readdirSync } = await nodeMod('node:fs');
+const { deflateRawSync } = await nodeMod('node:zlib');
+
+const mounted: unknown[] = [];
+vi.mock('../src/standalone/mount.js', () => ({
+  mountScene: (data: unknown) => {
+    mounted.push(data);
+    return { dispose() {} };
+  },
+}));
+
+/** A link fragment made by hand (the encoder refuses these scenes now). */
+async function rawLink(scenario: object): Promise<string> {
+  const data = deflateRawSync(JSON.stringify({ t: 'x', s: scenario })).toString('base64url');
+  return `#s1=${data}&v=${VERSION}`;
+}
+
+/** Regrade 5, input A: a 400-vehicle PIBT fleet with dt 0.001 and a 30-day warm-up (about 44 minutes of blocked tab). */
+function pibtWarmup() {
+  const wp: Record<string, number[]> = {};
+  const lanes: string[][] = [];
+  const N = 30;
+  for (let x = 0; x < N; x++)
+    for (let z = 0; z < N; z++) {
+      wp[`w${x}_${z}`] = [x * 2, 0, z * 2];
+      if (x) lanes.push([`w${x - 1}_${z}`, `w${x}_${z}`]);
+      if (z) lanes.push([`w${x}_${z - 1}`, `w${x}_${z}`]);
+    }
+  return {
+    version: 1,
+    dt: 0.001,
+    duration: 2592000,
+    warmup: 2591999,
+    nodes: [
+      { type: 'source', id: 'src', output: 'p', interval: 0.01 },
+      { type: 'fleet', id: 'f', vehicles: 400, traffic: 'pibt', waypoints: wp, lanes, pickups: [{ id: 'p', at: 'w0_0', capacity: 100000 }], dropoffs: [{ id: 'd', at: `w${N - 1}_${N - 1}`, output: 'k' }] },
+      { type: 'sink', id: 'k' },
+    ],
+  };
+}
+/** Input B: 200 aisles of 200 levels × 5000 bays × depth 2 (about 12 GiB). */
+function aisles() {
+  const nodes: object[] = [{ type: 'sink', id: 'k' }];
+  for (let i = 0; i < 200; i++) nodes.push({ type: 'aisle', id: `a${i}`, position: [i * 3, 0, 0], levels: 200, bays: 5000, depth: 2 });
+  return { version: 1, nodes };
+}
+const queue = {
+  version: 1,
+  nodes: [
+    { type: 'source', id: 'in', output: 'servers', interval: { exp: 60 } },
+    { type: 'station', id: 'servers', position: [0, 0.8, 0], capacity: 3, processTime: { exp: 150 }, output: 'out' },
+    { type: 'sink', id: 'out' },
+  ],
+};
+const alerts = () => [...document.querySelectorAll('[role=alert]')].map((e) => e.textContent);
+
+describe('scene link work budget', () => {
+  it('the viewer refuses valid but hostile links in well under a second, building nothing', async () => {
+    document.body.innerHTML = '<main id="view"></main>';
+    const { showFromLink } = await import('../src/standalone/view.js');
+    await vi.waitFor(() => expect(alerts()).toHaveLength(1)); // the no-fragment message on import
+    const hostile: [object, RegExp][] = [
+      [pibtWarmup(), /a warm-up of 2590 million steps \(at most 1 million: warmup ÷ dt\); 403000 entity-steps per simulated second/],
+      [aisles(), /800 million storage slots \(at most 1 million\)/],
+      [{ ...queue, dt: 0.0001, nodes: [...queue.nodes, { type: 'crew', id: 'c', size: 2000, home: [0, 0, 0] }] }, /entity-steps per simulated second/],
+      [{ ...queue, nodes: [{ ...queue.nodes[0], interval: 0.01 }, ...queue.nodes.slice(1)] }, /360000 arrivals an hour \(at most 200000\)/],
+      [{ ...queue, nodes: [...queue.nodes, { type: 'aisle', id: 'a', position: [0, 0, 10], levels: 100, bays: 1000, fill: { share: 1 } }] }, /200000 loads at the start \(at most 50000\)/],
+    ];
+    for (const [scenario, why] of hostile) {
+      expect(validateScenario(scenario)).toEqual([]);
+      document.body.innerHTML = '<main id="view"></main>';
+      const link = await rawLink(scenario);
+      expect(link.length).toBeLessThan(32_768);
+      const t0 = performance.now();
+      const shown = await showFromLink(link);
+      const ms = performance.now() - t0;
+      expect(shown).toBe('error');
+      expect(ms).toBeLessThan(1000);
+      expect(alerts()).toEqual([expect.stringMatching(why)]);
+      expect(alerts()[0]).toMatch(/^This scenario is too big to open from a link: .*openflow3d build/);
+    }
+    expect(mounted).toHaveLength(0);
+    // A small scene still plays.
+    document.body.innerHTML = '<main id="view"></main>';
+    expect(await showFromLink(await rawLink(queue))).toBe('shown');
+  }, 60_000);
+
+  it('the encoder refuses to make a link the viewer would refuse, and a link of no scenario', async () => {
+    await expect(encodeSceneLink({ scenario: pibtWarmup() }, VERSION)).rejects.toMatchObject({ code: 'over-budget', message: expect.stringMatching(/too big to open from a link/) });
+    await expect(encodeSceneLink({ scenario: aisles() }, VERSION)).rejects.toMatchObject({ code: 'over-budget' });
+    for (const scenario of [null, 5, [], { nodes: [] }, { version: 1, nodes: {} }])
+      await expect(encodeSceneLink({ scenario } as never, VERSION)).rejects.toMatchObject({ code: 'shape' });
+  });
+
+  it('every example and cookbook scenario is well within the budget', () => {
+    const files = [
+      ...readdirSync('examples/scenarios').filter((f: string) => f.endsWith('.json')).map((f: string) => `examples/scenarios/${f}`),
+      ...readdirSync('docs/cookbook').filter((f: string) => f.endsWith('.json')).map((f: string) => `docs/cookbook/${f}`),
+    ];
+    expect(files.length).toBeGreaterThan(10);
+    for (const f of files) {
+      const spec = JSON.parse(readFileSync(f, 'utf8'));
+      expect(overLinkBudget(spec), f).toBeNull();
+      const w = sceneWork(spec);
+      // With room to spare: a scene a few times bigger still opens from a link.
+      expect(w.warmupWork * 3, f).toBeLessThan(LINK_BUDGET.maxWarmupWork);
+      expect(w.workPerSecond * 10, f).toBeLessThan(LINK_BUDGET.maxWorkPerSecond);
+    }
+  });
+
+  it('estimates the work from the spec: slots, fill, moving parts, warm-up, arrivals', () => {
+    const w = sceneWork({
+      version: 1,
+      dt: 0.05,
+      warmup: 100,
+      nodes: [
+        { type: 'aisle', id: 'a', levels: 10, bays: 50, depth: 2, lifts: 2, fill: { share: 0.5 } },
+        { type: 'fleet', id: 'f', vehicles: 12 },
+        { type: 'crew', id: 'c', size: 4 },
+        { type: 'sorter', id: 's', pitch: 2, path: { start: [0, 0, 0], segments: [{ straight: 10 }, { arc: [5, 180] }, { to: [0, 0, 10] }] } },
+        { type: 'source', id: 'in', rate: [[0, 100], [8, 600]] },
+        { type: 'dock', id: 'd', interval: { exp: 1800 } },
+      ],
+      demand: [{ type: 'orders', rate: 300 }],
+    });
+    // Moving parts: 6 nodes, 10 shuttles + 2 lifts, 12 vehicles, 4 people, and
+    // floor((10 + 5π + 10) / 2) = 17 carriers on the sorter loop at pitch 2.
+    expect(w).toEqual({ slots: 2000, loads: 1000, entities: 51, warmupSteps: 2000, warmupWork: 102_000, workPerSecond: 1020, arrivalsPerHour: 600 + 2 + 300 });
+  });
+});

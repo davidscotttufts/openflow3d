@@ -12,6 +12,7 @@ import { fileURLToPath } from 'node:url';
 import { checkModelOptions, checkModelSlots, inspectGltf } from '../dist/assets/index.js';
 import { Simulation, buildScenario, validateScenario } from '../dist/core/index.js';
 import { checkStrings, validLocale } from '../dist/three/strings.js';
+import { overLinkBudget } from '../dist/standalone/budget.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 
@@ -60,6 +61,9 @@ export function buildScenePage(o) {
   checkViewOptions(o.view);
   const report = [];
   const warnings = [];
+  // A page opens any scene, but one over a link's work budget may be slow to start or need much memory: say so.
+  const heavy = overLinkBudget(o.scenario, 'from a link');
+  if (heavy) warnings.push(`${heavy.replace(/ Build it as .*$/, '')} The page opens it, but it may take a while to warm up and need a lot of memory.`);
   if (o.strings !== undefined || o.lang !== undefined) {
     const sf = o.stringsFile ?? 'strings';
     const bad = (msg) => {
@@ -116,7 +120,8 @@ export function buildScenePage(o) {
         if (!given) problems.push(`slot "${slot}": the model file name is empty`);
         continue;
       }
-      const bad = checkModelOptions(given);
+      // The file names are checked below, with this file's own wording.
+      const bad = checkModelOptions(given).filter((m) => !/^(src|lod\[\d+\]\.src) must be a model/.test(m));
       if (given && typeof given === 'object' && !Array.isArray(given)) {
         if (typeof given.src !== 'string' || !given.src) bad.unshift(`src must be a model file name (relative to ${mf}), got ${JSON.stringify(given.src)}`);
         if (Array.isArray(given.lod))

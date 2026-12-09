@@ -69,7 +69,9 @@ function showsViews(ext) {
  * nor writes its own approximation. The scene is in structuredContent (for the view).
  */
 function showScenarioText(out, ui) {
-  const { summary, link, linkProblem } = out;
+  const { summary, link, linkProblem, overBudget } = out;
+  if (overBudget)
+    return `${summary}\n\nThis scenario is too big for a link or for the view in the chat (${linkProblem}) Call build_scene_page with the same scenario instead: it writes a self-contained page that runs the openflow3d engine and returns its path for the user to open in a browser. Don't write an approximate 3D version yourself: its timings and figures would not be the engine's.`;
   if (ui)
     return `${summary}\n\nThe user sees this scenario as an interactive 3D simulation in the chat: an MCP Apps view running the openflow3d engine. Don't recreate it in an artifact or code.${link ? ` To open it full-size in a browser or share it: ${link}` : ''}`;
   if (link)
