@@ -26,6 +26,8 @@ $B -b --python scripts/people/build_human.py -- female /tmp/people/human-female.
 $B -b --factory-startup --python scripts/people/build_robot.py -- /tmp/people/human-male.glb /tmp/people/robot.glb
 # 3. Pack into examples/assets (MPFB's skins folder is in Blender's extension data).
 node scripts/people/pack.mjs /tmp/people "<blender user resources>/extensions/.user/user_default/mpfb/data/skins"
+# 4. Erase the MakeHuman logos from the white T-shirt.
+node scripts/people/no-logo.mjs examples/assets/human-male.glb examples/assets/human-female.glb
 ```
 
 Run the MPFB steps without `--factory-startup`: the extension and its asset path come from your
@@ -42,3 +44,5 @@ saved preferences.
   to one bone: shell, joints, visor, a light strip and an `accent` material that `peopleSlot` tints.
 - `pack.mjs` keeps rotation channels only, simplifies the people, writes WebP textures and the four
   skins per sex (the medium skin is the European skin darkened), and compresses with meshopt.
+- `no-logo.mjs` paints the MakeHuman logos on the white T-shirt (`male_casualsuit06`) out with the
+  fabric around them, so the people wear plain clothes.

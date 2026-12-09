@@ -4,6 +4,7 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
 
 ## Unreleased
 
+- **People: a plain white T-shirt.** The MakeHuman logos on the white T-shirt outfit (front, back and a speck on the sleeve) are painted out with the fabric around them; `scripts/people/no-logo.mjs` does it after packing. The models are about 6 KB smaller.
 - **Walk view: stairs and raised floors.** `view.walker.setSurfaces([...])` takes decks (`{ kind: 'deck', x0, z0, x1, z1, y }`, such as a mezzanine or a platform) and straight stair flights (`{ kind: 'stair', from: { x, y, z }, to: { x, y, z }, width }`). The walker climbs a stair as a ramp, stands on a deck and never walks off an edge that drops more than its `step`; a stair's underside is in the way only below head height. `walker.y` is the height of its feet, the camera follows it, and a tap walks on the walker's own level. `surfaceHeight(surface, x, z)` and the `WalkSurface` type are exported.
 - **Walk view: a faster pace.** The walk is 2.8 m/s (was 1.4) and Shift doubles it to 5.6 m/s, so a hall is crossed in seconds.
 - **Walk view: never a step backwards.** Starting to walk while paused could move the walker backwards for one frame, when the first frame's timestamp was earlier than the key press (the time step was negative). The step now starts at zero.
