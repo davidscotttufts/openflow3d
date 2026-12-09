@@ -231,7 +231,7 @@ function pageShell({ title, csp, dark, runtime, sceneJson, lang = 'en' }) {
   #proof ul { margin: 6px 0; padding: 0; list-style: none; }
   #proof li { margin: 3px 0; }
   #proof .muted, #proof code { color: var(--muted); }
-  #proof code { font-size: 12px; word-break: break-all; }
+  #proof code { display: block; margin-top: 6px; font-size: 12px; word-break: break-all; }
   body.capture #proof { display: none !important; }
   .of3d-heat-legend { bottom: 12px !important; }
   body.capture #bar, body.capture #kpis, body.capture .of3d-tooltip { display: none !important; }
