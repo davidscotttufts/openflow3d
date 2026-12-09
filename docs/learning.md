@@ -78,9 +78,15 @@ runs at most 30 days per run. A request may run for 600 s of wall-clock time:
 one that runs longer is stopped, and so are the environments the server holds,
 which the error lists (create them again). These limits, and the size and
 nesting depth of a request, can be changed with `OPENFLOW3D_ENV_MAX_*`
-environment variables (see [SECURITY.md](../SECURITY.md)). In the PettingZoo environment every agent with
+environment variables (see [SECURITY.md](../SECURITY.md)). The size of a request
+is counted in bytes (UTF-8) as the line arrives, and only that much of a line
+is ever kept: a longer one, even hundreds of MB with no newline, gets an error
+reply and the server carries on. A `reset` seed is a whole number from 0 to
+2^32 − 1, as for `evaluate`; `drive` is a list of ids (`["forklifts"]`, not
+`"forklifts"`). In the PettingZoo environment every agent with
 a decision waiting must answer it: a missing action raises a `ValueError` that
-names the agent, rather than ending the episode.
+names the agent, rather than ending the episode. So does an action for an agent
+the environment doesn't have (a typo such as `"forklfits"`).
 
 ```python
 from openflow3d_gym import Openflow3dEnv

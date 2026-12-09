@@ -1,7 +1,7 @@
 import { Station } from './equipment/station.js';
 import { StorageAisle } from './equipment/storage.js';
 import type { Simulation } from './simulation.js';
-import { warnUnknownKeys } from './equipment/check.js';
+import { assertKnownKeys } from './keys.js';
 
 /** Cumulative busy seconds of every busy-reporting part, keyed like failure targets ("pick1", "aisle/lift/0", "amr/vehicle/2"). */
 export function busyTotals(sim: Simulation): Map<string, number> {
@@ -103,7 +103,9 @@ export class ShiftingBottleneck {
     readonly sim: Simulation,
     opts: ShiftingOptions = {},
   ) {
-    warnUnknownKeys((m) => sim.warn(m), 'ShiftingBottleneck', opts, ['interval', 'active', 'include']);
+    if (!opts || typeof opts !== 'object' || Array.isArray(opts)) throw new TypeError('ShiftingBottleneck: options must be an object, { interval?, active?, include? }');
+    // A misspelt option ("intervall") would otherwise run with the default: an error, as for replicateScenario.
+    assertKnownKeys(opts, ['interval', 'active', 'include'], 'ShiftingBottleneck');
     this.interval = opts.interval ?? 60;
     if (!(Number.isFinite(this.interval) && this.interval > 0)) throw new RangeError(`ShiftingBottleneck: interval must be a positive number of seconds, got ${opts.interval}`);
     // One sample per step at most: a shorter interval would silently sample once a step instead.

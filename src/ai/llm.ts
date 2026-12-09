@@ -198,6 +198,8 @@ export function languageModelDecider(opts: LanguageModelDeciderOptions): Languag
   // A misspelt option must never pass silently: "maxCals" for "maxCalls" would mean no call budget at all.
   assertKnownKeys(opts, LLM_OPTIONS, 'languageModelDecider');
   if (opts.cache !== undefined && (!opts.cache || typeof opts.cache !== 'object' || Array.isArray(opts.cache))) throw new Error('languageModelDecider: cache must be an object of prompt key → completion (a cache from an earlier run)');
+  // Every entry is a completion (text): a number or object would be read as the model's answer on replay.
+  if (opts.cache) for (const [k, v] of Object.entries(opts.cache)) if (typeof v !== 'string') throw new Error(`languageModelDecider: cache[${JSON.stringify(k)}] must be a completion (a string), got ${v === null ? 'null' : Array.isArray(v) ? 'a list' : typeof v}`);
   if (opts.offline !== undefined && typeof opts.offline !== 'boolean') throw new Error(`languageModelDecider: offline must be true or false (got ${JSON.stringify(opts.offline)})`);
   if (opts.instructions !== undefined && typeof opts.instructions !== 'string') throw new Error('languageModelDecider: instructions must be a string');
   if (opts.shareKey !== undefined && typeof opts.shareKey !== 'function') throw new Error('languageModelDecider: shareKey must be a function (decision) => string');

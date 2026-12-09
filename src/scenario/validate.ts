@@ -1,6 +1,7 @@
 import { type Dist, checkDist, mean as distMean } from '../core/dist.js';
 import { editDistance } from '../core/keys.js';
 import { vec3 } from '../core/math.js';
+import { overlappingShifts } from '../core/shifts.js';
 import { Path } from '../core/path.js';
 import { type PolicyKind, hasPolicy, makePolicy, policyNames } from '../core/policy.js';
 import '../core/policies.js';
@@ -322,11 +323,22 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
         if (n.route !== undefined && n.route !== 'manhattan' && n.route !== 'straight') err(`${p}.route`, 'must be "manhattan" or "straight"');
         if (n.shifts !== undefined && !(Array.isArray(n.shifts) && n.shifts.every((x) => Array.isArray(x) && x.length === 2 && x.every((v) => isNum(v) && v >= 0 && v <= 86400))))
           err(`${p}.shifts`, 'must be a list of [start, end] seconds of the day (0–86400)');
-        else if (Array.isArray(n.shifts))
+        else if (Array.isArray(n.shifts)) {
+          if (!n.shifts.length) err(`${p}.shifts`, 'is an empty list; leave out shifts for round-the-clock work, or list at least one [start, end]');
+          let ok = true;
           n.shifts.forEach((x, j) => {
             const [a, b] = x as [number, number];
-            if (a === b) err(`${p}.shifts[${j}]`, `start and end are the same time of day (${a} s), so the shift has no length; for round-the-clock work leave out shifts or use [0, 86400]`);
+            if (a === b) {
+              ok = false;
+              err(`${p}.shifts[${j}]`, `start and end are the same time of day (${a} s), so the shift has no length; for round-the-clock work leave out shifts or use [0, 86400]`);
+            }
           });
+          const ov = ok ? overlappingShifts(n.shifts as [number, number][]) : null;
+          if (ov) err(`${p}.shifts[${ov[1]}]`, `overlaps shifts[${ov[0]}] (${JSON.stringify(n.shifts[ov[0]])} and ${JSON.stringify(n.shifts[ov[1]])}); shifts must not cover the same time of day (one may end as the next starts)`);
+        }
+        // A misspelt key ("afer") is named, not hidden behind the generic shape message.
+        if (isObj(n.breaks)) for (const k of Object.keys(n.breaks)) if (k !== 'after' && k !== 'length') err(`${p}.breaks.${k}`, `unknown key${suggest(k, ['after', 'length'])}; breaks is { after, length }`);
+        if (isObj(n.learning)) for (const k of Object.keys(n.learning)) if (k !== 'first' && k !== 'halfLife') err(`${p}.learning.${k}`, `unknown key${suggest(k, ['first', 'halfLife'])}; learning is { first, halfLife }`);
         if (n.breaks !== undefined && !(isObj(n.breaks) && isNum(n.breaks.after) && n.breaks.after > 0 && isNum(n.breaks.length) && n.breaks.length >= 0)) err(`${p}.breaks`, 'must be { after > 0, length ≥ 0 } in seconds');
         if (n.fatigue !== undefined && !(isNum(n.fatigue) && n.fatigue >= 0 && n.fatigue <= 1)) err(`${p}.fatigue`, 'must be 0 to 1 (the share work slows per hour; 0.05 is 5%)');
         if (n.learning !== undefined && !(isObj(n.learning) && isNum(n.learning.first) && n.learning.first >= 1 && n.learning.first <= 10 && isNum(n.learning.halfLife) && n.learning.halfLife > 0)) err(`${p}.learning`, 'must be { first 1–10 (how many times slower at first), halfLife > 0 }');

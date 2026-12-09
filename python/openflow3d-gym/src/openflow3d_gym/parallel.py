@@ -27,6 +27,8 @@ class Openflow3dParallelEnv(ParallelEnv):
         if invalid_action not in ("first", "error"):
             raise ValueError(f'invalid_action must be "first" or "error", not {invalid_action!r}')
         _check_limits(horizon, max_choices)
+        if isinstance(drive, str):
+            raise TypeError(f"drive must be a list of ids, such as [{drive!r}], not a single string")
         self._own = server is None
         self._server = server or EnvServer()
         info = self._server.call("create", scenario=scenario, drive=drive, reward=reward, horizon=None if horizon is None else float(horizon), maxChoices=int(max_choices), invalidAction=invalid_action)
@@ -80,6 +82,10 @@ class Openflow3dParallelEnv(ParallelEnv):
             return {}, {}, {}, {}, {}
         if not isinstance(actions, dict):
             raise TypeError(f"actions must be a dict of agent -> choice index, not {type(actions).__name__}")
+        # An agent that isn't one of this environment's (a typo, say) would otherwise be silently ignored.
+        unknown = [a for a in actions if a not in self.possible_agents]
+        if unknown:
+            raise ValueError("unknown agent " + ", ".join(repr(a) for a in unknown) + "; the agents are " + ", ".join(repr(a) for a in self.possible_agents))
         answers = {}
         missing = []
         for a in self.agents:

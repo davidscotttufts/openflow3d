@@ -30,7 +30,7 @@ They check the rest of their options the same way:
 - **Option names are spelt right.** An option a piece of equipment doesn't know (also inside `shuttle`, `lift`, `carriage` and `carry`, and on fleet pickups and drop-offs, sorter inducts and chutes) raises a warning, with a suggestion when one is close (`Source "s": unknown option "limt" is ignored (did you mean "limit"?)`).
 - **Sizes are positive.** A palletizer's `pallet` and a depalletizer's `case` sizes (`length`, `width`, `height`) throw when built if not finite and above 0.
 - **Ids are unique.** Every node, source and piece of equipment in one simulation needs its own id; a second one throws `Duplicate node id`.
-- **Option names are spelt right.** `Simulation`, `Timeline` (and its `checkpoints`), `Track`, `Monitor`, `ShiftingBottleneck`, `OrderStream` and `PickRelease` raise a warning for an option key they don't know, with the likely one (`Timeline: unknown option "sed" is ignored (did you mean "seed"?)`). A warning, not an error, so options from a newer version still build.
+- **Option names are spelt right.** `Simulation`, `Timeline` (and its `checkpoints`), `Track`, `Monitor`, `OrderStream` and `PickRelease` raise a warning for an option key they don't know, with the likely one (`Timeline: unknown option "sed" is ignored (did you mean "seed"?)`). A warning, not an error, so options from a newer version still build. `ShiftingBottleneck` is an analysis, not part of a model, so its unknown options are errors (`unknown option "intervall" (did you mean "interval"?)`), as for `replicateScenario`.
 
 Things that are probably mistakes but needn't stop a run raise a **warning** instead: `sim.warn(message)` keeps each distinct message once in `sim.warnings` and announces it to `sim.on('warning', ...)` listeners (or `console.warn` when there are none). Warnings so far: a load whose `dest` names no node; a load whose `dest` is a node no exit of its track leads to, or whose every way there is down (it takes the first exit that is up, once per track and destination); an inbound dock with no output; a failure scheduled in the past; a storage `fill` asking for more than fits; a load too big for a storage aisle's slots; a vertical lift with no outlet; for fleets: a lockup (and a corridor with no passing place), every waypoint taken by a vehicle, a pickup no vehicle can reach or deliver from, and a vehicle waiting for a failed one on its only way; a misspelt option key; a `KpiRecorder` KPI that returned NaN; and a decision replay that ended with recorded decisions unused (see [agents](agents.md)). A listener that throws doesn't stop the run or the other listeners: its first error goes to `console.error`. Other events: `availability` (see failures), `processed` (a station finished a load) and `end` (a `sim.run()` call returned). `sim.on` throws for an event name it doesn't know (`"warnings"`) or a listener that isn't a function.
 
@@ -358,13 +358,18 @@ new Crew(sim, {
 new Station(sim, { id: 'pack1', ..., crew, crewSkill: 'pack' });
 ```
 
-- `breaks` and `learning` need both their keys (a misspelt one, such as `afer`, warns and the missing key throws). `learning.first` is 1 to 10. `fatigue` is 0 to 1. `size` is at most 10 000.
+- `breaks` and `learning` need both their keys (a misspelt one, such as `afer`, warns and the missing key throws). `learning.first` is 1 to 10. `fatigue` is 0 to 1.
+- `size` is at most 10 000 with `new Crew`, and at most 2 000 in a scenario file (`SCENARIO_LIMITS.maxCrew`, the same as vehicles in a fleet). Every person is simulated, so run time grows with the crew: one busy station for an hour took about 1–2 s with 2 000 people and about 7 s with 10 000 (measured on a laptop).
 - `state` can be `break` or `off` as well as `idle`, `walking` and `working`.
 - Metrics: counter `<id>.breaks`, stats `<id>.breakTime` and `<id>.offShift`.
 - Utilisation counts all the time, so time off shift lowers it.
-- Scenario files take the same fields on a crew node, and `crewSkill` on a station.
+- Scenario files take the same fields on a crew node, and `crewSkill` on a station (with the lower `size` limit above). The validator names a misspelt key in `breaks` or `learning` (`nodes[0].breaks.afer: unknown key (did you mean "after"?)`).
 - A shift whose start equals its end is rejected (it would have no length);
   use `[0, 86400]` or leave out `shifts` for round-the-clock work.
+- `shifts: []` is rejected (it would mean no shifts, so always on), and so are
+  shifts that cover the same time of day, such as `[[0, 7200], [3600, 9000]]`.
+  Shifts may touch (`[[0, 28800], [28800, 57600]]`), and one may run past
+  midnight (`[79200, 21600]`, 22:00 to 06:00).
 - If the walk graph is in unconnected parts, a walk between parts goes in a
   straight line. `buildScenario` lists such graphs in `built.warnings`.
 

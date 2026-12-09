@@ -1,3 +1,4 @@
+import { editDistance } from '../core/keys.js';
 import { Load } from '../core/load.js';
 import type { DecisionContext } from '../core/policy.js';
 import type { Simulation } from '../core/simulation.js';
@@ -116,7 +117,16 @@ export class DivergenceError extends Error {
  * `cursor.finish()` after the run to make that an error.
  */
 export function replayPolicy<P extends object>(log: DecisionLog, shape: P | string[], cursor: ReplayCursor = new ReplayCursor(log)): P {
+  if (!log || typeof log !== 'object' || !Array.isArray((log as { records?: unknown }).records)) throw new TypeError('replayPolicy: log must be a DecisionLog, { version: 1, records: [...] }');
+  if (!shape || typeof shape !== 'object') throw new TypeError('replayPolicy: shape must be a list of decision names, such as ["assign"], or a policy to copy the shape of');
   const names = Array.isArray(shape) ? shape : methods(shape).map(([n]) => n);
+  // A misspelt name ("asign") would replay nothing: the run would use the built-in rule and only the end-of-run warning would show it.
+  names.forEach((n, i) => {
+    if (typeof n === 'string' && (DECISION_POINTS as readonly string[]).includes(n)) return;
+    const near = typeof n === 'string' ? DECISION_POINTS.find((p) => editDistance(n.toLowerCase(), p.toLowerCase()) <= Math.max(1, Math.floor(n.length / 3))) : undefined;
+    throw new Error(`replayPolicy: shape[${i}] ${JSON.stringify(n) ?? String(n)} is not a decision${near ? ` (did you mean "${near}"?)` : ''}; decisions are ${DECISION_POINTS.join(', ')}`);
+  });
+  if (!names.length) throw new Error(`replayPolicy: the shape names no decision, so nothing would be replayed; give decision names (${DECISION_POINTS.join(', ')}) or a policy that has some`);
   const out: AnyPolicy = {};
   for (const name of names) out[name] = (obs: unknown, ctx: DecisionContext) => cursor.next(ctx, observationDigest(obs));
   return out as P;

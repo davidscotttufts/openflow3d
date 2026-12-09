@@ -54,7 +54,19 @@ export interface GaussianProcess extends Surrogate {
  */
 export function fitGaussianProcess(X: readonly (readonly number[])[], y: readonly number[]): GaussianProcess {
   const n = X.length;
+  if (!Array.isArray(X as unknown) || !Array.isArray(y as unknown)) throw new TypeError('fitGaussianProcess: X must be a list of points and y a list of values');
   if (n < 2 || y.length !== n) throw new Error('fitGaussianProcess: need at least 2 points, one value each');
+  // A NaN or a ragged point would give a model that predicts NaN (or a wrong distance) with no error.
+  const dim = Array.isArray(X[0] as unknown) ? X[0]!.length : 0;
+  X.forEach((p, i) => {
+    if (!Array.isArray(p as unknown) || p.length !== dim || !dim) throw new Error(`fitGaussianProcess: X[${i}] must be a list of ${dim || 'at least 1'} numbers, like X[0] (got ${Array.isArray(p as unknown) ? `${p.length} numbers` : JSON.stringify(p) ?? String(p)})`);
+    p.forEach((v, k) => {
+      if (!(typeof v === 'number' && Number.isFinite(v))) throw new Error(`fitGaussianProcess: X[${i}][${k}] is ${typeof v === 'number' ? String(v) : JSON.stringify(v) ?? String(v)}, not a finite number`);
+    });
+  });
+  y.forEach((v, i) => {
+    if (!(typeof v === 'number' && Number.isFinite(v))) throw new Error(`fitGaussianProcess: y[${i}] is ${typeof v === 'number' ? String(v) : JSON.stringify(v) ?? String(v)}, not a finite number`);
+  });
   const mu = y.reduce((a, b) => a + b, 0) / n;
   const sy = Math.sqrt(y.reduce((a, b) => a + (b - mu) ** 2, 0) / n) || 1;
   const z = y.map((v) => (v - mu) / sy);

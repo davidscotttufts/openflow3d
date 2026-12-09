@@ -127,7 +127,7 @@ gym in `python/`. It trusts its client.
   | Environments open at once | 256 | `OPENFLOW3D_ENV_MAX_ENVS` |
   | Wall-clock time per request | 600 s | `OPENFLOW3D_ENV_MAX_SECONDS` |
   | Heap of the worker thread that holds the environments | 2048 MB | `OPENFLOW3D_ENV_MAX_MEMORY_MB` |
-  | Request size (one line) | 32 MB | `OPENFLOW3D_ENV_MAX_REQUEST_MB` |
+  | Request size (one line, in UTF-8 bytes; only this much of a line is kept, so a longer one, of any size, gets an error reply) | 32 MB | `OPENFLOW3D_ENV_MAX_REQUEST_MB` |
   | Request nesting depth | 64 | `OPENFLOW3D_ENV_MAX_DEPTH` |
 
   The environments live on one worker thread. A request over the wall-clock

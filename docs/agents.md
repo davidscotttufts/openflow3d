@@ -60,7 +60,10 @@ Each record holds:
 - a digest of what the policy was shown (`observationDigest`). Equipment and
   loads appear in the digest by id; everything else is compared by value.
 
-`replayPolicy(log, shape)` answers from the recording. If the replayed run asks
+`replayPolicy(log, shape)` answers from the recording. `shape` is a list of
+decision names (`['assign', 'dropoff']`) or a policy of the recorded kind; a
+name that isn't a decision (`'asign'`) is an error with the likely one, since
+it would replay nothing. If the replayed run asks
 anything else (a different time, decision or situation), it throws a
 `DivergenceError` that names the decision. A run that asks *fewer*
 questions than the recording holds is caught at the end of the run: when
@@ -177,7 +180,8 @@ writeFileSync('llm-cache.json', JSON.stringify(llm.cache));
   retried `retries` times (default 0), then the decision falls back to the
   built-in rule; `stats.errors` counts them. Errors are never cached.
 - **Exact replay.** Pass a saved `cache` with `offline: true` and the run
-  repeats exactly, with no model calls.
+  repeats exactly, with no model calls. Every cache entry must be a
+  completion (a string); anything else is an error naming the key.
 - **Budgets.** Use `maxCalls` and `maxCallsPerSimHour`. Retries count as
   calls, and none is made past either limit. Over budget, decisions
   use the built-in rule. If the model often answers "wait", also create the

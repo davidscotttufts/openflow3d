@@ -60,7 +60,7 @@ are paired: compare `perSeed` values seed by seed, or use `pairedComparison`
 **Objective.** The objective is a KPI name, or a function of the KPIs and the
 candidate's values. `evaluateBatch` reports it as computed. `optimize` and
 `surrogateSearch` minimise it; pass `maximize: true` to them to maximise
-instead (`evaluateBatch` ignores `maximize`). `seeds` must list at least one
+instead (`evaluateBatch` ignores `maximize`, though it must still be `true` or `false`). `seeds` must list at least one
 seed, each a distinct whole number (the same seed twice is the same run twice,
 which would narrow the interval falsely). An option these functions don't take
 (`budjet`, `objectiv`), or a variable key other than `name`, `path`, `type`,
@@ -153,4 +153,5 @@ or below the grid's best cost, after simulating 20 candidates.
 
 To use another model, such as a neural network run through ONNX Runtime, pass
 `fit: (X, y) => ({ predict })`. `fitGaussianProcess` is also available on its
-own.
+own; it refuses a point or value that isn't a finite number (`X[1][0] is NaN`)
+and points of different lengths, rather than returning a model that predicts NaN.
