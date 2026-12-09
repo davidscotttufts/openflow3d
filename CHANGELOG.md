@@ -4,6 +4,8 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
 
 ## Unreleased
 
+- **Layout warnings: a track connected to itself (#94).** A conveyor loop whose exit is itself no longer raises the merge warnings from #86 ("runs over the belt of its exit", "can touch loads on its exit", "starts beside its exit"); the 200-loop benchmark now runs with no warnings. Two-track rings still warn when their belts cross. Golden KPIs are unchanged.
+- **Tests under load (#93):** long tests yield to the Vitest worker or run in a child process, and short wall-clock limits are replaced by counts, orderings and fake timers, so the suite passes on a busy machine (the worst block of a test worker fell from 54.5 s to 1.8 s). Test-only.
 - **People: a plain white T-shirt.** The MakeHuman logos on the white T-shirt outfit (front, back and a speck on the sleeve) are painted out with the fabric around them; `scripts/people/no-logo.mjs` does it after packing. The models are about 6 KB smaller.
 - **Walk view: stairs and raised floors.** `view.walker.setSurfaces([...])` takes decks (`{ kind: 'deck', x0, z0, x1, z1, y }`, such as a mezzanine or a platform) and straight stair flights (`{ kind: 'stair', from: { x, y, z }, to: { x, y, z }, width }`). The walker climbs a stair as a ramp, stands on a deck and never walks off an edge that drops more than its `step`; a stair's underside is in the way only below head height. `walker.y` is the height of its feet, the camera follows it, and a tap walks on the walker's own level. `surfaceHeight(surface, x, z)` and the `WalkSurface` type are exported.
 - **Walk view: a faster pace.** The walk is 2.8 m/s (was 1.4) and Shift doubles it to 5.6 m/s, so a hall is crossed in seconds.
