@@ -71,6 +71,15 @@ describe('scene builder', async () => {
     expect(data.models['load:big'].src).toBe('b/tote.glb');
   });
 
+  it.skipIf(!built)('refuses a Draco-compressed model at build time, naming the file (pages have no Draco decoder)', () => {
+    const draco = { asset: { version: '2.0' }, extensionsUsed: ['KHR_draco_mesh_compression'], extensionsRequired: ['KHR_draco_mesh_compression'] };
+    writeFileSync(join(dir, 'draco.gltf'), JSON.stringify(draco));
+    writeFileSync(join(dir, 'draco.json'), JSON.stringify({ 'load:tote': 'draco.gltf' }));
+    expect(() => mod.buildScenePage({ scenario: goodsToPersonSpec(), modelsFile: join(dir, 'draco.json') })).toThrow(
+      'slot "load:tote" (draco.gltf): Draco files need decoder files and can\'t be embedded offline; use meshopt (assets optimize)',
+    );
+  });
+
   it.skipIf(!built)('rejects unknown view settings at build time', () => {
     const scenario = goodsToPersonSpec();
     expect(() => mod.buildScenePage({ scenario, view: { heat: 'hot' } })).toThrow(/heat must be one of congestion, utilisation, not "hot"/);
