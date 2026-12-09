@@ -36,6 +36,7 @@ openflow3d-mcp` gives the same server.
 | `list_policies` | The named decision policies a scenario can use |
 | `list_scenarios` | The valid scenario `.json` files under the server's working folder, as paths for the other tools (read-only, capped) |
 | `agent_step` | Make fleet, crew or order-release decisions one at a time, with no server state: the run is replayed from the seed and your earlier choices |
+| `build_scene_page` | Write the scenario as one self-contained page running the engine, under `scenes/` in the working folder, and return its path (for hosts without MCP Apps, or a page to keep) |
 
 Runs are deterministic: the same scenario, seed and duration give the same
 answer, so any figure the assistant quotes can be checked by running it again.
@@ -130,6 +131,7 @@ capped, with a tool error that names the limit:
 | Tasks working at once | 32 | `OPENFLOW3D_MCP_MAX_TASKS` |
 | Size of one request (one JSON-RPC line) | 32 MB | `OPENFLOW3D_MCP_MAX_REQUEST_MB` |
 | Nesting depth of one request (a scenario needs about 10) | 64 | `OPENFLOW3D_MCP_MAX_DEPTH` |
+| Pages `build_scene_page` writes in one session (one server process) | 20; at most 1000 | `OPENFLOW3D_MCP_MAX_PAGES` |
 
 A scenario that makes events without end (a source with a rate of 1e12, or a
 zero interval) cannot hold a worker: the wall-clock limit stops it and the
@@ -141,7 +143,7 @@ must be whole numbers, or the server stops at start with a message.
 **Long runs.** Tool calls run on a pool of worker threads, up to four, so a
 sweep or an optimisation never blocks other calls. `scenario_schema` and
 `list_policies` answer on the main thread. `validate_scenario`,
-`diff_scenarios`, `show_scenario` and `list_scenarios` run on a worker of their own, so they
+`diff_scenarios`, `show_scenario`, `list_scenarios` and `build_scene_page` run on a worker of their own, so they
 answer at once even when every other worker is busy, and a huge scenario never
 blocks `ping` or a cancel. A worker that crashes (or runs out of its heap)
 fails its call and is replaced. Some clients support the
@@ -181,7 +183,8 @@ link, and one sentence chosen by what the client declared. If its `initialize`
 `io.modelcontextprotocol/ui` extension for `text/html;profile=mcp-app`, the
 text says the user sees the view and asks the assistant not to recreate it.
 Otherwise it says the user may not see a view and asks the assistant to give
-them the link, not to write an approximate 3D version. (An assistant in a host
+them the link (or, for a local file that works offline, to call
+`build_scene_page`), not to write an approximate 3D version. (An assistant in a host
 whose view stayed empty did exactly that, from 10 KB of scenario JSON.)
 
 The link opens the hosted viewer,
@@ -199,9 +202,24 @@ characters, data that unpacks to over 1 MiB, anything that is not this format
 that `validateScenario` (with its limits) refuses. A link made by another
 engine version still plays, with a notice that its figures may differ. A
 scenario too large for a link gets none (`link: null` and `linkProblem`), and
-the text points to `npx openflow3d build` instead. The encoder and decoder are
+the text points to `build_scene_page` instead. The encoder and decoder are
 one module (`src/standalone/link.ts`, `encodeSceneLink`, `decodeSceneLink`,
 `sceneLink`), used by the server and the page alike.
+
+**A page to open.** `build_scene_page` (`path` or `scenario`, `seed`, `title`,
+`name`) writes what `openflow3d build` makes: one self-contained HTML file
+(about 1 MB) with the engine, the scenario and the controls, with no network
+access, that works offline from the file. It goes to
+`scenes/<name>.html` under the working folder; `name` is letters, digits, `-`
+and `_` (up to 64), by default from the title plus a short hash of the
+scenario, so variants don't overwrite each other. The result has the path, the
+size and a `resource_link` to a `file://` URI (protocol 2025-06-18 and later),
+which `resources/read` serves for pages written in the same session; the HTML
+never goes into the assistant's context. The server's only write is fenced:
+`scenes` must be a plain folder (not a link); an existing file is replaced
+only if it is a plain file this tool made; the page is written to a new
+temporary file and renamed into place; and one session writes at most 20
+pages (`OPENFLOW3D_MCP_MAX_PAGES`). See [SECURITY.md](../SECURITY.md).
 
 **Protocol.** The server answers the stateless 2026-07-28 MCP spec
 (`server/discover`, a protocol version with each request) and older clients

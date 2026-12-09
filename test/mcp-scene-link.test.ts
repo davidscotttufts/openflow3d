@@ -70,7 +70,7 @@ describe.skipIf(!built)('MCP: show_scenario link and hint', () => {
       expect(c.isError).toBeUndefined();
       expect(c.structuredContent.link).toBeNull();
       expect(c.structuredContent.linkProblem).toMatch(/over the 32768/);
-      expect(c.content[0].text).toMatch(/too large for a link.*npx openflow3d build/s);
+      expect(c.content[0].text).toMatch(/too large for a link.*Call build_scene_page with the same scenario instead/s);
     } finally {
       plain.close();
       apps.close();
