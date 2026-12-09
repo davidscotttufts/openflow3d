@@ -639,6 +639,8 @@ export class FlowView {
   /** Something was clicked (a load, a rider or equipment), or a click on nothing cleared it: see `picked`. */
   on(event: 'pick', fn: Listener<PickedAsset | null>): () => void;
   on(event: 'select' | 'frame' | 'rider' | 'pick', fn: Listener<never>): () => void {
+    if (!Object.hasOwn(this.listeners, event)) throw new TypeError(`FlowView.on: unknown event ${JSON.stringify(event)} (events: select, frame, rider, pick)`);
+    if (typeof fn !== 'function') throw new TypeError(`FlowView.on('${event}'): the listener must be a function, got ${fn === null ? 'null' : typeof fn}`);
     const list = this.listeners[event] as Listener<unknown>[];
     list.push(fn as Listener<unknown>);
     return () => {
@@ -819,6 +821,8 @@ export class FlowView {
     this.assertLive('openGallery');
     this.galleryValue?.close();
     if (!asset) return false;
+    if (typeof asset !== 'object' || !['equipment', 'rider', 'load'].includes(asset.kind) || typeof asset.id !== 'string' || typeof asset.label !== 'string')
+      throw new TypeError(`FlowView.openGallery: asset must be { kind: 'equipment' | 'rider' | 'load', id: string, label: string } (as picked gives), got ${JSON.stringify(asset)?.slice(0, 120)}`);
     const built = this.galleryObject(asset);
     if (!built) return false;
     const t = this.strings;
@@ -1176,6 +1180,8 @@ export class FlowView {
    * view, a walk key.
    */
   walkKey(key: string, down: boolean): boolean {
+    // Any string is fine (keys it doesn't use return false); only a non-string is a mistake.
+    if (typeof key !== 'string') throw new TypeError(`FlowView.walkKey: key must be a KeyboardEvent.key string such as "w" or "ArrowUp", got ${key === null ? 'null' : typeof key}`);
     const k = key.toLowerCase();
     if (!down) return this.walkKeys.delete(k);
     if (this.mode !== 'walk' || !WALK_KEYS.has(k)) return false;

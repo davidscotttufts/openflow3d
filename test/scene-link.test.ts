@@ -69,9 +69,8 @@ describe('scene links (s1)', () => {
       [`s1=${await pack('{"t":1,"s":{"version":1,"nodes":[]}}')}`, 'shape'],
       [`s1=${await pack(`{"t":"${'x'.repeat(LINK_LIMITS.maxTitle + 1)}","s":{"version":1,"nodes":[]}}`)}`, 'shape'],
       [`s1=${await pack('{"t":"x","s":{"version":1,"nodes":[]},"models":{}}')}`, 'shape'],
-      // Prototype keys anywhere are refused, not merged.
+      // A "__proto__" key anywhere is refused, not merged ("constructor" and "prototype" are plain keys: test/link-budget.test.ts).
       [`s1=${await pack('{"t":"x","s":{"version":1,"nodes":[{"__proto__":{"polluted":true}}]}}')}`, 'json'],
-      [`s1=${await pack('{"t":"x","s":{"version":1,"nodes":[],"constructor":{}}}')}`, 'json'],
       // Bytes that are not UTF-8.
       [`s1=${btoa(String.fromCharCode(0x63, 0x60, 0x00, 0x00)).replace(/=+$/, '')}`, 'json'],
     ];

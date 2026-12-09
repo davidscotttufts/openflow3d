@@ -111,6 +111,48 @@ describe('scene link work budget', () => {
     await expect(decodeSceneLink(frag)).rejects.toMatchObject({ code: 'json', message: "The link's scenario is nested too deeply to read." });
   });
 
+  it('every scenario the encoder accepts, the viewer accepts: waypoint and node ids named like Object keys (property test)', async () => {
+    const { decodeSceneLink } = await import('../src/standalone/link.js');
+    const { showFromLink } = await import('../src/standalone/view.js');
+    const names = ['prototype', 'constructor', 'toString', 'hasOwnProperty', 'valueOf', '__defineGetter__', 'isPrototypeOf', 'a', 'b'];
+    // A small seeded generator, so a failure reproduces.
+    let seed = 12345;
+    const rnd = (n: number) => ((seed = (seed * 1103515245 + 12345) % 2 ** 31), seed % n);
+    let shown = 0;
+    for (let trial = 0; trial < 60; trial++) {
+      const pick = () => names[rnd(names.length)]!;
+      const [w1, w2, w3] = [pick(), pick(), pick()];
+      if (new Set([w1, w2, w3]).size < 3) continue;
+      const [src, sink] = rnd(2) ? ['constructor', 'prototype'] : ['in', 'out'];
+      const scenario = {
+        version: 1,
+        nodes: [
+          { type: 'source', id: src, output: 'p0', interval: { exp: 60 } },
+          { type: 'fleet', id: 'amr', vehicles: 1, speed: 1, waypoints: { [w1]: [0, 0, 0], [w2]: [5, 0, 0], [w3]: [10, 0, 0] }, lanes: [[w1, w2], [w2, w3]], pickups: [{ id: 'p0', at: w1 }], dropoffs: [{ id: 'd', at: w3, output: sink }] },
+          { type: 'sink', id: sink },
+        ],
+      };
+      if (validateScenario(scenario).length) continue;
+      let frag: string;
+      try {
+        frag = await encodeSceneLink({ title: 't', scenario }, VERSION);
+      } catch {
+        continue; // refused by the encoder: nothing to check
+      }
+      const back = await decodeSceneLink(frag);
+      expect(back.scenario).toEqual(scenario);
+      expect(validateScenario(back.scenario)).toEqual([]);
+      document.body.innerHTML = '<main id="view"></main>';
+      expect(await showFromLink(`#${frag}`)).toBe('shown');
+      shown++;
+    }
+    expect(shown).toBeGreaterThan(20);
+    expect(({} as any).amr).toBeUndefined();
+    // "__proto__": the encoder refuses exactly what the decoder refuses.
+    const proto = JSON.parse('{"version":1,"nodes":[{"type":"sink","id":"k","__proto__":{"x":1}}]}');
+    await expect(encodeSceneLink({ scenario: proto }, VERSION)).rejects.toMatchObject({ code: 'json' });
+  });
+
   it('every example and cookbook scenario is well within the budget', () => {
     const files = [
       ...readdirSync('examples/scenarios').filter((f: string) => f.endsWith('.json')).map((f: string) => `examples/scenarios/${f}`),

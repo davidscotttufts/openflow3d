@@ -47,7 +47,11 @@ export interface SceneLink {
 
 const VERSION_RE = /^[0-9A-Za-z.+-]{1,32}$/;
 const DATA_RE = /^[A-Za-z0-9_-]+$/;
-const FORBIDDEN = new Set(['__proto__', 'constructor', 'prototype']);
+// Only "__proto__" is refused: JSON.parse makes it an own key, but code that
+// copies objects by assignment would set a prototype with it. "constructor" and
+// "prototype" are valid ids (a waypoint may be called that) and plain own keys
+// here; the encoder refuses exactly what the decoder refuses.
+const FORBIDDEN = '__proto__';
 
 function toBase64Url(bytes: Uint8Array): string {
   let s = '';
@@ -100,7 +104,8 @@ async function through(bytes: Uint8Array, t: CompressionStream | DecompressionSt
 /**
  * The fragment (without "#") for a scene: format s1 with the engine version.
  * Throws LinkError 'too-large' when the link would pass LINK_LIMITS,
- * 'over-budget' when the viewer would refuse the scene (LINK_BUDGET) and
+ * 'over-budget' when the viewer would refuse the scene (LINK_BUDGET), 'json'
+ * for a "__proto__" key (which the decoder refuses) and
  * 'shape' when `scenario` is not a scenario object.
  */
 export async function encodeSceneLink(scene: { title?: string; scenario: object }, version: string): Promise<string> {
@@ -111,7 +116,13 @@ export async function encodeSceneLink(scene: { title?: string; scenario: object 
   if (heavy) throw new LinkError('over-budget', heavy);
   if (!VERSION_RE.test(version)) throw new LinkError('format', `version must be 1 to 32 letters, digits, ".", "+" or "-", got ${JSON.stringify(version)}`);
   const title = String(scene.title ?? '').slice(0, LINK_LIMITS.maxTitle);
-  const json = new TextEncoder().encode(JSON.stringify({ t: title, s: scene.scenario }));
+  const json = new TextEncoder().encode(
+    JSON.stringify({ t: title, s: scene.scenario }, function (k, v) {
+      // Own keys only (JSON.stringify never sees an inherited one): the same rule as the decoder.
+      if (k === FORBIDDEN && Object.hasOwn(this, k)) throw new LinkError('json', `The scenario has a "${k}" key, which a link may never carry.`);
+      return v;
+    }),
+  );
   if (json.length > LINK_LIMITS.maxJson) throw new LinkError('too-large', `The scenario is ${Math.ceil(json.length / 1024)} KiB of JSON, over the ${LINK_LIMITS.maxJson / 1024} KiB a link may carry.`);
   const packed = await through(json, new CompressionStream('deflate-raw'), Infinity, () => new Error('unreachable'));
   const data = toBase64Url(packed);
@@ -167,7 +178,7 @@ export async function decodeSceneLink(fragment: string): Promise<SceneLink> {
   let value: unknown;
   try {
     value = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(json), (k, v) => {
-      if (FORBIDDEN.has(k)) throw new LinkError('json', `The link's scenario has a "${k}" key, which is never allowed.`);
+      if (k === FORBIDDEN) throw new LinkError('json', `The link's scenario has a "${k}" key, which is never allowed.`);
       return v;
     });
   } catch (e) {
