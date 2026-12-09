@@ -221,7 +221,7 @@ describe('event logs: edge cases', () => {
     expect(() => readEventLog('case,activity,timestamp\na,x,1\nb,y,1e400')).toThrow(/line 3: timestamp "1e400" is too large/);
     const ocel = (e: unknown) => JSON.stringify({ objects: [{ id: 'load-1', type: 'tote' }], events: [e] });
     expect(() => readEventLog(ocel({ id: 'e1', time: '2026-01-01T00:00:00Z', relationships: [null] }))).toThrow(/events\[0\] \(e1\) has no "type"/);
-    expect(() => readEventLog(ocel({ id: 'e1', type: 'x', time: '2026-01-01T00:00:00Z', relationships: [null] }))).toThrow(/events\[0\] \(e1\): relationships\[0\] must be an object with an "objectId" string, got null/);
+    expect(() => readEventLog(ocel({ id: 'e1', type: 'x', time: '2026-01-01T00:00:00Z', relationships: [null] }))).toThrow(/events\[0\] \(e1\): relationships\[0\] must be an object \{ objectId, qualifier \} with two strings, got null/);
     expect(() => readEventLog(ocel({ id: 'e1', type: 'x', time: '2026-01-01T00:00:00Z', relationships: 5 }))).toThrow(/"relationships" must be a list/);
     expect(readEventLog(ocel({ id: 'e1', type: 'x', time: '2026-01-01T00:00:00Z', relationships: [{ objectId: 'load-1', qualifier: 'load' }] }))).toEqual([{ t: 0, load: '1', kind: 'tote', at: '', event: 'x' }]);
   });
