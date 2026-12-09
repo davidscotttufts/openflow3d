@@ -3,6 +3,7 @@
 // library); a build guard keeps page code off the stubbed modules.
 import { describe, expect, it } from 'vitest';
 import { dxfToLayout, layoutToScenario, scenarioJsonSchema, staticChecks } from '../src/core/index.js';
+import type { OpenFlow3DToolsRegistry, SharedThree } from '../src/standalone/registry.js';
 import { distFresh } from './helpers/dist.js';
 
 const mod = (m: string) => import(m) as Promise<any>;
@@ -81,4 +82,41 @@ describe('the openflow3d.js build guard', () => {
   it('passes the real global (only the index files re-export the tools)', async () => {
     expect(await bundle(`${root}src/standalone/global.ts`)).toEqual([]);
   }, 60_000);
+});
+
+describe('what openflow3d-tools.js takes from the OpenFlow3D global', () => {
+  const tooling = async () => {
+    const { build } = await mod('esbuild');
+    const r = await build({ entryPoints: [`${root}src/standalone/tools.ts`], bundle: true, format: 'iife', write: false, metafile: true, logLevel: 'silent', plugins: [tools.shareGlobalPlugin(root)], absWorkingDir: root });
+    const provided: Set<string> = await tools.globalNames(build, root, [tools.toolsOutPlugin]);
+    return { meta: r.metafile, provided };
+  };
+
+  it('the global provides every name the tools use (pinned, so a change shows here)', async () => {
+    const { meta, provided } = await tooling();
+    expect(tools.neededFromGlobal(meta, root)).toEqual([
+      'SCENARIO_LIMITS', 'Simulation', 'Track', '_three.BufferAttribute', '_three.Color', '_three.DoubleSide', '_three.Group', '_three.InstancedMesh', '_three.Matrix4', '_three.Mesh', '_three.MeshStandardMaterial', '_three.NoColorSpace', '_three.PropertyBinding', '_three.SkinnedMesh', '_three.Vector3', '_three.Vector4', 'assertScenario', 'buildScenario', 'distMean',
+    ]);
+    expect(tools.missingFromGlobal(meta, root, provided)).toEqual([]);
+  }, 120_000);
+
+  it('names a tool needs that the global dropped are reported', async () => {
+    const { meta, provided } = await tooling();
+    provided.delete('buildScenario');
+    provided.delete('_three.Mesh');
+    expect(tools.missingFromGlobal(meta, root, provided)).toEqual(['_three.Mesh', 'buildScenario']);
+  }, 120_000);
+
+  it('the registry and _three hold exactly their declared names', async () => {
+    const registry: Record<keyof OpenFlow3DToolsRegistry, true> = { scenarioJsonSchema: true, layoutToScenario: true, dxfToLayout: true, dxfLayers: true, parseDxf: true, conveyorGraph: true, graphToScenario: true, staticChecks: true, validateKpis: true, exportUSDZ: true, flattenForExport: true };
+    expect(Object.keys(registry).sort()).toEqual(Object.values(tools.TOOLS_OUT as Record<string, string[]>).flat().sort());
+    const three: Record<keyof SharedThree, true> = { BufferAttribute: true, Color: true, DoubleSide: true, Group: true, InstancedMesh: true, Matrix4: true, Mesh: true, MeshStandardMaterial: true, NoColorSpace: true, PropertyBinding: true, SkinnedMesh: true, Vector3: true, Vector4: true };
+    const { _three } = await import('../src/standalone/global.js');
+    expect(Object.keys(_three).sort()).toEqual(Object.keys(three).sort());
+    if (distFresh()) {
+      const w = page('openflow3d.js', 'openflow3d-tools.js');
+      expect(Object.keys(w.OpenFlow3DTools).sort()).toEqual(Object.keys(registry).sort());
+      expect(Object.keys(w.OpenFlow3D._three).sort()).toEqual(Object.keys(three).sort());
+    }
+  }, 120_000);
 });

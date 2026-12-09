@@ -1,0 +1,48 @@
+// Internal types shared by the two no-bundler scripts (not part of the API).
+// openflow3d.js exposes `_three` for openflow3d-tools.js, and
+// openflow3d-tools.js fills `globalThis.OpenFlow3DTools`, which
+// openflow3d.js's stubs call through to (scripts/standalone-tools.mjs).
+import type * as THREE from 'three';
+import type { conveyorGraph, graphToScenario } from '../scenario/graph.js';
+import type { validateKpis } from '../scenario/kpicheck.js';
+import type { dxfLayers, dxfToLayout, layoutToScenario, parseDxf } from '../scenario/layout.js';
+import type { scenarioJsonSchema } from '../scenario/schema.js';
+import type { staticChecks } from '../scenario/static-checks.js';
+import type { exportUSDZ, flattenForExport } from '../three/usd.js';
+
+/** The three.js classes and constants openflow3d.js shares as `OpenFlow3D._three` (what USDZ export uses). */
+export interface SharedThree {
+  BufferAttribute: typeof THREE.BufferAttribute;
+  Color: typeof THREE.Color;
+  DoubleSide: typeof THREE.DoubleSide;
+  Group: typeof THREE.Group;
+  InstancedMesh: typeof THREE.InstancedMesh;
+  Matrix4: typeof THREE.Matrix4;
+  Mesh: typeof THREE.Mesh;
+  MeshStandardMaterial: typeof THREE.MeshStandardMaterial;
+  NoColorSpace: typeof THREE.NoColorSpace;
+  PropertyBinding: typeof THREE.PropertyBinding;
+  SkinnedMesh: typeof THREE.SkinnedMesh;
+  Vector3: typeof THREE.Vector3;
+  Vector4: typeof THREE.Vector4;
+}
+
+/** What openflow3d-tools.js puts in `globalThis.OpenFlow3DTools`: one entry per name in TOOLS_OUT. */
+export interface OpenFlow3DToolsRegistry {
+  scenarioJsonSchema: typeof scenarioJsonSchema;
+  layoutToScenario: typeof layoutToScenario;
+  dxfToLayout: typeof dxfToLayout;
+  dxfLayers: typeof dxfLayers;
+  parseDxf: typeof parseDxf;
+  conveyorGraph: typeof conveyorGraph;
+  graphToScenario: typeof graphToScenario;
+  staticChecks: typeof staticChecks;
+  validateKpis: typeof validateKpis;
+  exportUSDZ: typeof exportUSDZ;
+  flattenForExport: typeof flattenForExport;
+}
+
+declare global {
+  /** Set by openflow3d-tools.js; read by openflow3d.js's stubs. */
+  var OpenFlow3DTools: OpenFlow3DToolsRegistry | undefined;
+}
