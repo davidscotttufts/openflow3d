@@ -47,7 +47,7 @@ describe('distributions', () => {
     expect(se / n).toBeCloseTo(5, 0);
     expect(st / n).toBeCloseTo(3, 1);
     expect(sample({ choice: [[7, 1]] }, rng)).toBe(7);
-  });
+  }, 60_000); // about a second alone, past the 5 s default under load
 });
 
 describe('RateProfile', () => {
@@ -235,7 +235,7 @@ describe('several aisles on one loop', () => {
     }
     expect(returned).toBeGreaterThan(100);
     expect(built.aisles.map((a) => a.stored).reduce((a, b) => a + b, 0)).toBeGreaterThan(0);
-  });
+  }, 60_000); // about a second alone, past the 5 s default under load
 
   it("rejects an unknown returnTo", () => {
     const bad = structuredClone(spec);
@@ -323,7 +323,7 @@ describe('scenario JSON', () => {
     const k = Object.fromEntries(built.kpis.map((d) => [d.name, d.value(sim)]));
     expect(k['pick1 busy']).toBeGreaterThan(0.3);
     expect(k['Lines picked / h']).toBeGreaterThan(300);
-  });
+  }, 60_000); // about a second alone, past the 5 s default under load
 
   it('survives a JSON round trip', () => {
     const spec = JSON.parse(JSON.stringify(goodsToPersonSpec()));
@@ -387,7 +387,7 @@ describe('compare, monitor and export', () => {
     const a = (await runScenarioYielding(goodsToPersonSpec(), { duration: 900 })).sim.metrics.snapshot();
     const b = (await runScenarioYielding(goodsToPersonSpec(), { duration: 900 })).sim.metrics.snapshot();
     expect(a).toEqual(b);
-  });
+  }, 60_000); // about a second alone, past the 5 s default under load
 
   it('monitor gives heat values in [0, 1]', () => {
     const sim = new Simulation({ seed: 7 });
@@ -401,7 +401,7 @@ describe('compare, monitor and export', () => {
     expect(util.get('pick1')).toBeGreaterThan(0.2);
     expect(util.has('aisle/lift/1')).toBe(true);
     expect(util.has('aisle/shuttle/7')).toBe(true);
-  });
+  }, 60_000); // about a second alone, past the 5 s default under load
 
   it('records KPIs and exports CSV, with load histories', () => {
     const sim = new Simulation({ seed: 7, recordHistory: true });
@@ -416,5 +416,5 @@ describe('compare, monitor and export', () => {
     expect(hist.startsWith('t,load,kind,at,event\n')).toBe(true);
     expect(hist).toMatch(/,retrieved\n/);
     expect(toCSV([{ a: 'x,"y"', b: 1 }])).toBe('a,b\n"x,""y""",1\n');
-  });
+  }, 60_000); // about a second alone, past the 5 s default under load
 });

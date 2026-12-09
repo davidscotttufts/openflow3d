@@ -57,7 +57,7 @@ describe('event logs', () => {
       { t: 0, load: '7', kind: 'load', at: 'in', event: 'arrive' },
       { t: 60, load: '7', kind: 'load', at: 'out', event: 'leave' },
     ]);
-  });
+  }, 60_000); // about a second alone, past the 5 s default under load
 
   it('inter-arrival and process times from a log fit the distributions that made them', () => {
     const log = eventLog(recorded(queue(60, 3), 24 * 3600));

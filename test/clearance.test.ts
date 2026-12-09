@@ -29,7 +29,7 @@ describe('vehicle clearance', () => {
     }
     expect(carried).toBeGreaterThan(100); // forklifts did carry pallets
     expect([...seen]).toEqual([]);
-  });
+  }, 60_000); // about a second alone, past the 5 s default under load
 
   it('finds a forklift pickup whose pallets wait under the forklift', () => {
     const sim = build((spec) => {

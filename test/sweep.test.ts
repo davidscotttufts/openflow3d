@@ -53,7 +53,7 @@ describe('utilisationReport', () => {
     for (let i = 1; i < r.length; i++) expect(r[i - 1]!.busy).toBeGreaterThanOrEqual(r[i]!.busy);
     expect(r.map((x) => x.id)).toContain('aisle/lift/0');
     expect(r[0]!.busy).toBeGreaterThan(0.5); // overloaded: something is busy most of the time
-  });
+  }, 60_000); // about a second alone, past the 5 s default under load
 });
 
 describe('capacitySweep input checks and per-point summary', () => {

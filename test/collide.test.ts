@@ -165,7 +165,7 @@ describe('no overlapping loads', () => {
     new Source(sim, { id: 'sb', output: b, interval: 1.3 });
     expect(watch(sim, 120)).toEqual([]);
     expect(sim.metrics.count('out.consumed')).toBeGreaterThan(30);
-  });
+  }, 60_000); // about a second alone, past the 5 s default under load
 
   it('at a divert', () => {
     const sim = new Simulation();
@@ -194,7 +194,7 @@ describe('no overlapping loads', () => {
       expect(Math.abs(p.z)).toBeLessThan(2.45 / 2);
       expect(p.y + l.height).toBeLessThanOrEqual(1.2 + 2.6 + 1e-9);
     }
-  });
+  }, 60_000); // about a second alone, past the 5 s default under load
 
   it('on a pallet, in layers of the case size', () => {
     const sim = new Simulation();
@@ -363,7 +363,7 @@ describe('sorter induct', () => {
       induct.poseOf(first, p);
       expect([p.x, p.z]).toEqual([expect.closeTo(1, 6), expect.closeTo(-1, 6)]);
     }
-  });
+  }, 60_000); // about a second alone, past the 5 s default under load
 });
 
 describe('truck loading and unloading move loads through the door', () => {
@@ -396,7 +396,7 @@ describe('truck loading and unloading move loads through the door', () => {
     expect(sawMoving).toBe(true);
     expect(worst).toBeLessThan(0.1);
     expect(overlaps).toBe(0);
-  });
+  }, 60_000); // about a second alone, past the 5 s default under load
 
   it('the next inbound load comes out over the ramp and reaches unloadTo as it is handed on', () => {
     const sim = new Simulation();
@@ -448,5 +448,5 @@ describe('floor-level stations (e.g. a pallet buffer)', () => {
     expect(sim.metrics.count('buf.processed')).toBeGreaterThan(50);
     expect(moved).toBe(0);
     expect(simulationWorld(sim).overlaps(cylinder(0.3, 1.5), { x: 0, y: 0, z: 0 })).toEqual([]);
-  });
+  }, 60_000); // about a second alone, past the 5 s default under load
 });

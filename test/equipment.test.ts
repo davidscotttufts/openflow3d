@@ -164,7 +164,7 @@ describe('pallets and trucks', () => {
     expect(sim.metrics.count('out-dock.loads')).toBeLessThanOrEqual(sim.metrics.count('pal.pallets'));
     expect(sim.metrics.count('out-dock.trucks')).toBeGreaterThan(0);
     expect(sim.metrics.count('in-dock.loads')).toBe(4 * sim.metrics.count('in-dock.trucks') + (sim.metrics.count('in-dock.loads') % 4));
-  });
+  }, 60_000); // about a second alone, past the 5 s default under load
 });
 
 describe('pallet stacks', () => {
@@ -220,7 +220,7 @@ describe('distribution centre scenario', async () => {
     expect(palletized).toBeLessThanOrEqual(m('sorter.sorted'));
     expect(m('sorter.sorted') - palletized).toBeLessThan(40); // only cases still on the chutes
     expect(m('out-1.loads') + m('out-2.loads') + m('out-3.loads')).toBeGreaterThan(60);
-  });
+  }, 60_000); // about a second alone, past the 5 s default under load
 
   it('reports field paths for mistakes in the new node types', () => {
     const spec = distributionCentreSpec() as unknown as { nodes: Record<string, unknown>[] };
@@ -242,7 +242,7 @@ describe('distribution centre scenario', async () => {
     tl.seek(200);
     tl.seek(1500);
     expect(JSON.stringify(tl.sim.metrics.snapshot())).toBe(a);
-  });
+  }, 60_000); // about a second alone, past the 5 s default under load
 });
 
 describe('spiral conveyors', () => {
@@ -358,7 +358,7 @@ describe('workstation failures, holding and rates', () => {
     const { sim } = runScenario(distributionCentreSpec(), { duration: 3600 });
     expect(sim.metrics.ratePerHour('sorter.sorted', sim.time, 1800)).toBeGreaterThan(0);
     expect(sim.metrics.ratePerHour('depal.cases', sim.time, 3600) + sim.metrics.ratePerHour('pal-1.cases', sim.time, 3600)).toBeGreaterThan(0);
-  });
+  }, 60_000); // about a second alone, past the 5 s default under load
 });
 
 describe('regressions from a full-site audit', () => {

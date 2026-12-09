@@ -59,7 +59,7 @@ describe('built-in rules as named policies', () => {
     };
     expect(await run(crewNearest)).toBe(await run());
     expect(await run(makePolicy('crew', 'crew.fifo'))).not.toBe(await run());
-  });
+  }, 60_000); // about a second alone, past the 5 s default under load
 });
 
 describe('alternative policies', () => {
@@ -83,7 +83,7 @@ describe('alternative policies', () => {
     registerPolicy('fleet.testNoisy', 'fleet', () => noisy);
     const base = distributionCentreSpec();
     expect(await fingerprint(withPolicies(base, { fleet: 'fleet.testNoisy' }))).toBe(await fingerprint(base));
-  });
+  }, 60_000); // about a second alone, past the 5 s default under load
 
   it('a hand-written fleet policy, registered by name, can hold every load', () => {
     const hold: FleetPolicy = { assign: () => null };

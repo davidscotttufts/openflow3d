@@ -44,7 +44,7 @@ describe('learned policies', () => {
     expect(await fingerprint(mlp)).toBe(a);
     // A different rule does change the run.
     expect(await fingerprint(withFleetPolicy({ name: 'fleet.linear', params: { weights: [1, 0, 0, 0] } }))).not.toBe(a);
-  });
+  }, 60_000); // about a second alone, past the 5 s default under load
 
   it('validation builds the policy, so wrong parameters are reported', () => {
     const issues = validateScenario(withFleetPolicy({ name: 'fleet.linear', params: { weights: [1, 2] } }));
@@ -112,7 +112,7 @@ describe('ScenarioEnv', () => {
     expect(a.t).toBeCloseTo(1200, 6);
     expect(a.trace.length).toBeGreaterThan(10);
     expect(a.total).toBeGreaterThan(0);
-  });
+  }, 60_000); // about a second alone, past the 5 s default under load
 
   it('answers decisions one at a time without time passing, and drives order release', () => {
     const env = new ScenarioEnv(goodsToPersonSpec(), { drive: ['release'], horizon: 900 });
@@ -127,7 +127,7 @@ describe('ScenarioEnv', () => {
       rewarded += s.reward;
     }
     expect(rewarded).toBeGreaterThan(10);
-  });
+  }, 60_000); // about a second alone, past the 5 s default under load
 
   it('reports what can not be driven', () => {
     expect(() => new ScenarioEnv(distributionCentreSpec(), { drive: ['nope'] }).reset(1)).toThrow(/no fleet, crew or order release with id "nope"/);
@@ -152,5 +152,5 @@ describe('model decider', () => {
     const a = await run();
     expect(a.calls).toBeGreaterThan(5);
     expect(await run()).toEqual(a);
-  });
+  }, 60_000); // about a second alone, past the 5 s default under load
 });

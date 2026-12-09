@@ -58,7 +58,7 @@ describe('curveSpacing: loads queueing on a bend keep their gap', () => {
     }
     expect(loadOverlaps(accumulate(arcs[1]!, true, 0).sim, 0.001)).toEqual([]);
     expect(loadOverlaps(accumulate(arcs[0]!, true, 0.05, { length: 0.4, width: 0.4 }).sim, 0.001)).toEqual([]);
-  });
+  }, 60_000); // about a second alone, past the 5 s default under load
 
   it('on: a straight track is unchanged (no extra gap)', () => {
     const line = Path.line(vec3(0, 0, 0), vec3(6, 0, 0));

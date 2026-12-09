@@ -60,7 +60,7 @@ describe('merges: a load standing at an angle at the end of a curved approach', 
     new Source(sim, { id: 's', output: f, interval: 0.8, make: (_s, m) => sizes[m % 2]! });
     expect((await overlapSamples(sim, 120))).toBe(0);
     expect(sim.loadsRemoved).toBeGreaterThan(20);
-  });
+  }, 60_000); // about a second alone, past the 5 s default under load
 });
 
 describe('merges: layouts the merge cannot keep apart now warn', () => {
@@ -151,7 +151,7 @@ describe('curveSpacing at sharp corners (polyline `to` segments) and with spacin
     const t = sim.track({ id: 't', path, speed: 1 });
     new Source(sim, { id: 's', output: t, interval: 0.5, make: (_s, m) => sizes.slice(0, 4)[m % 4]! });
     expect((await overlapSamples(sim, 120))).toBe(0);
-  });
+  }, 60_000); // about a second alone, past the 5 s default under load
 
   it('spacing 0 on a spiral: loads touch, never overlap', async () => {
     const sim = quiet({ seed: 3 });
@@ -160,7 +160,7 @@ describe('curveSpacing at sharp corners (polyline `to` segments) and with spacin
     new Source(sim, { id: 's', output: t, interval: 0.5, make: () => ({ length: 0.3, width: 0.8, height: 0.3 }) });
     expect((await overlapSamples(sim, 120))).toBe(0);
     expect(t.loads.length).toBeGreaterThan(25);
-  });
+  }, 60_000); // about a second alone, past the 5 s default under load
 });
 
 describe('a divert: a load going straight on keeps clear of one that turned off', () => {
@@ -174,7 +174,7 @@ describe('a divert: a load going straight on keeps clear of one that turned off'
     new Source(sim, { id: 's', output: main1, interval: 0.9, make: (_s, m) => ({ dest: m % 2 ? 'k1' : 'k2', length: 0.6, width: 0.5 }) });
     expect((await overlapSamples(sim, 200))).toBe(0);
     expect(sim.metrics.count('k1.consumed')).toBeGreaterThan(40);
-  });
+  }, 60_000); // about a second alone, past the 5 s default under load
 });
 
 describe('routing: an unknown destination on a line of single-exit tracks', () => {

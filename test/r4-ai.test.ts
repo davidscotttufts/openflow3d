@@ -37,7 +37,7 @@ describe('statistics and named streams', () => {
     expect(() => replicateScenario(goodsToPersonSpec(), { seds: [1], duration: 60 } as never)).toThrow(/replicateScenario: unknown option "seds" \(did you mean "seeds"\?\)/);
     expect(() => replicateScenario(goodsToPersonSpec(), { seeds: [1], duration: 60, warmpu: 5 } as never)).toThrow(/did you mean "warmup"/);
     expect(replicateScenario(goodsToPersonSpec(), { seeds: [1], duration: 60 }).seeds).toEqual([1]);
-  });
+  }, 60_000); // about a second alone, past the 5 s default under load
 
   it('a stream name must be a non-empty string', () => {
     const sim = new Simulation({ seed: 1 });

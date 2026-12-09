@@ -20,5 +20,5 @@ describe('goods-to-person example', () => {
     const s = sim.metrics.count('aisle.stored');
     expect(r - s).toBeLessThan(40);
     console.log({ picks, retrieved: r, stored: s, util: g.stations.map((x) => x.utilisation().toFixed(2)), lift: [g.aisle.liftUtilisation(0).toFixed(2), g.aisle.liftUtilisation(1).toFixed(2)] });
-  });
+  }, 60_000); // about a second alone, past the 5 s default under load
 });

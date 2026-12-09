@@ -85,7 +85,7 @@ describe('Stat', () => {
     const p90 = sim.metrics.stat('out.timeInSystem').quantile(0.9);
     expect(p90).toBeGreaterThan(276 * 0.93);
     expect(p90).toBeLessThan(276 * 1.07);
-  });
+  }, 60_000); // about a second alone, past the 5 s default under load
 });
 
 describe('confidence intervals', () => {

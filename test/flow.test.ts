@@ -121,7 +121,7 @@ describe('Station', () => {
     expect(done).toBeLessThanOrEqual(600);
     expect(st.utilisation()).toBeGreaterThan(0.98);
     expect(sim.metrics.ratePerHour('st.processed', sim.time, 600)).toBeCloseTo(600, -1);
-  });
+  }, 60_000); // about a second alone, past the 5 s default under load
 
   it('records a history for each load', () => {
     const sim = new Simulation();

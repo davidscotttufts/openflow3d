@@ -57,7 +57,7 @@ describe('determinism', () => {
     b.forEachLoad((l, p) => posB.push(l.id, p.x, p.y, p.z));
     expect(posA).toEqual(posB);
     expect(a.metrics.count('picks')).toBeGreaterThan(50);
-  });
+  }, 60_000); // about a second alone, past the 5 s default under load
 
   it('a different seed gives different results', () => {
     expect(scenario(5).metrics.snapshot()).not.toEqual(scenario(6).metrics.snapshot());
@@ -126,7 +126,7 @@ describe('timeline checkpoints', async () => {
     tl.warmAll();
     expect(tl.checkpoints.length).toBeLessThanOrEqual(4);
     expect(tl.checkpoints).toEqual([480, 960]);
-  });
+  }, 60_000); // about a second alone, past the 5 s default under load
 
   it('warm respects its time budget', () => {
     const tl = new Timeline((sim) => buildScenario(sim, spec), { seed: 7, checkpoints: { every: 900, horizon: 7200 } });

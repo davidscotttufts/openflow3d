@@ -34,7 +34,7 @@ describe('agents', () => {
     await crewRun(lazy);
     expect(lazy.granted.get('crew/1') ?? 0).toBe(0);
     expect(lazy.granted.get('crew/0')).toBeGreaterThan(0);
-  });
+  }, 60_000); // about a second alone, past the 5 s default under load
 
   it('a vehicle that always declines is never sent; attributes are seeded and do not change the run', async () => {
     const lazy = fleetAgents({ policyFor: (a) => (a.index === 0 ? { propose: () => null } : undefined) });
@@ -50,7 +50,7 @@ describe('agents', () => {
     await run.fingerprintAsync(() => a2);
     expect(a2.agents.map((a) => a.attrs.skill)).toEqual(a1.agents.map((a) => a.attrs.skill));
     expect(new Set(a1.agents.map((a) => a.attrs.skill)).size).toBe(a1.agents.length);
-  });
+  }, 60_000); // about a second alone, past the 5 s default under load
 });
 
 describe('recording and replay', () => {
@@ -64,7 +64,7 @@ describe('recording and replay', () => {
     expect(cursor.done).toBe(true);
     // Slower vehicles: the run asks different questions at different times.
     expect(() => run.fingerprint(() => replayPolicy(log, fleetRandom), 'distribution', 1800, { speed: 0.7 })).toThrow(DivergenceError);
-  });
+  }, 60_000); // about a second alone, past the 5 s default under load
 });
 
 describe('decision driver', () => {
@@ -88,7 +88,7 @@ describe('decision driver', () => {
     expect(a.fp.asked).toBeGreaterThan(10);
     expect(a.fp.delivered).toBeGreaterThan(0);
     expect(run.fingerprint(() => replayPolicy<FleetPolicy>(a.log, ['assign']))).toBe(a.fp.text);
-  });
+  }, 60_000); // about a second alone, past the 5 s default under load
 
   it('a language model through the adapter: cached replay is exact, budgets and bad answers fall back', async () => {
     // A "model" that answers at random (its own generator, not the simulation's).

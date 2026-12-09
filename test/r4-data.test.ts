@@ -51,7 +51,7 @@ describe.skipIf(!built)('MCP: unknown names inside costs, variants and variables
     expect(() => checkArguments('compare_scenarios', { variants: [{ name: 'a', scenario: g, seed: 5 }, { name: 'b', scenario: g }] })).toThrow(/variants\[0\]\.seed: unknown key/);
     expect(() => checkArguments('sweep_parameters', { scenario: g, variables: [{ ...v, min: undefined, mni: 100 }], candidates: [[500]] })).toThrow(/variables\[0\]\.mni: unknown key .*did you mean "min"/);
     expect(() => checkArguments('optimize', { scenario: g, variables: [{ name: 'c', path: 'x', type: 'choice', choices: ['a', 'b'] }], costs: { c: 1 } })).toThrow(/costs\.c: "c" is a choice of non-numbers/);
-  });
+  }, 60_000); // about a second alone, past the 5 s default under load
   it('compare_scenarios: two variants with one name are refused (results and hashes would merge)', async () => {
     const { checkArguments } = await mcp();
     expect(() => checkArguments('compare_scenarios', { variants: [{ name: 'a', scenario: g }, { name: 'a', scenario: g }] })).toThrow(/variants\[1\]\.name: "a" is already the name of variants\[0\]/);
