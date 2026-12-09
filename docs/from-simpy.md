@@ -15,7 +15,7 @@ view ready-made, in TypeScript, in the browser.
 | A process moving an item between resources | Equipment hands loads over: `track.connect(next)`; a `router` picks the exit |
 | `random.expovariate(1/8)` | `s.rng.exp(8)` (mean 8), `s.rng.next()`; distributions in scenario JSON (`{ "exp": 8 }`, `{ "uniform": [a, b] }`) |
 | Your own counters and lists | `sim.metrics`: counters, rates per hour, means; `utilisation()`; `utilisationReport(sim)` |
-| Replications with different seeds | `ScenarioPool.replicate`, `capacitySweep({ seeds })` |
+| Replications with different seeds | `replicateScenario` (mean and confidence interval), `ScenarioPool.replicate` (in parallel), `capacitySweep({ seeds })` |
 | Plotting afterwards (matplotlib) | Live 3D (`FlowView`), heat maps, bottleneck callouts, KPI panels and `CapacityCurve` |
 
 ## A SimPy model, ported
@@ -47,7 +47,8 @@ const feed = sim.track({ id: 'feed', path: Path.line(vec3(0, 0.8, 0), vec3(3.4, 
 new Source(sim, { id: 'arrivals', output: feed, interval: (s) => s.rng.exp(8) });
 sim.run(3600);
 console.log(pick.utilisation(), sim.metrics.count('done.consumed'), sim.metrics.count('arrivals.blocked'));
-// ≈ 1.0, ≈ 240 done, and the rest blocked: two pickers at 30 s can't keep up with 450 totes/h
+// 0.999, 241 done, 215 blocked (seeds 1–5: 237–244 done, 148–224 blocked):
+// two pickers at 30 s (240 an hour) can't keep up with 450 totes an hour
 ```
 
 The difference: totes now take up space. A full conveyor blocks the one before

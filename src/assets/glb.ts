@@ -29,7 +29,34 @@ export interface GlbAnimation {
   }[];
 }
 
+/** A thrown error naming the bad mesh, so a NaN never reaches the file (JSON writes it as null and the bounds hide it). */
+function checkMesh(m: unknown, i: number): void {
+  const at = `writeGlb: meshes[${i}]`;
+  if (!m || typeof m !== 'object') throw new TypeError(`${at} must be a mesh { name, positions, ... } (boxMesh makes one), not ${m === null ? 'null' : typeof m}`);
+  const g = m as Partial<GlbMesh>;
+  const name = typeof g.name === 'string' ? ` ("${g.name}")` : '';
+  if (!(g.positions instanceof Float32Array) || g.positions.length % 3) throw new TypeError(`${at}${name}.positions must be a Float32Array of x, y, z triples`);
+  const finite = (a: ArrayLike<number>) => {
+    for (let j = 0; j < a.length; j++) if (!Number.isFinite(a[j]!)) return j;
+    return -1;
+  };
+  const j = finite(g.positions);
+  if (j >= 0) throw new RangeError(`${at}${name}.positions[${j}] is ${g.positions[j]}; every coordinate must be a finite number`);
+  if (g.normals !== undefined) {
+    if (!(g.normals instanceof Float32Array) || g.normals.length !== g.positions.length) throw new TypeError(`${at}${name}.normals must be a Float32Array as long as positions`);
+    const k = finite(g.normals);
+    if (k >= 0) throw new RangeError(`${at}${name}.normals[${k}] is ${g.normals[k]}; it must be a finite number`);
+  }
+  for (const [key, n] of [['translation', 3], ['rotation', 4], ['scale', 3], ['color', 3]] as const) {
+    const v = g[key];
+    if (v !== undefined && !(Array.isArray(v) && v.length === n && finite(v) < 0)) throw new RangeError(`${at}${name}.${key} must be ${n} finite numbers, not ${JSON.stringify(v)}`);
+  }
+}
+
 export function writeGlb(meshes: GlbMesh[], animations: GlbAnimation[] = []): Uint8Array {
+  if (!Array.isArray(meshes)) throw new TypeError(`writeGlb: meshes must be a list of meshes (boxMesh makes one), not ${meshes === null ? 'null' : typeof meshes}`);
+  if (!Array.isArray(animations)) throw new TypeError(`writeGlb: animations must be a list, not ${animations === null ? 'null' : typeof animations}`);
+  meshes.forEach(checkMesh);
   const chunks: Uint8Array[] = [];
   let offset = 0;
   const bufferViews: Record<string, unknown>[] = [];
@@ -129,8 +156,12 @@ export function writeGlb(meshes: GlbMesh[], animations: GlbAnimation[] = []): Ui
 
 /** A box mesh (24 vertices, flat normals) from min and max corners, for writeGlb. */
 export function boxMesh(name: string, min: [number, number, number], max: [number, number, number], extra: Partial<GlbMesh> = {}): GlbMesh {
+  const xyz = (v: unknown) => Array.isArray(v) && v.length === 3 && v.every((x) => typeof x === 'number' && Number.isFinite(x));
+  if (!xyz(min) || !xyz(max)) throw new RangeError(`boxMesh "${name}": min and max must be [x, y, z] of finite numbers, not ${JSON.stringify(min)} and ${JSON.stringify(max)}`);
   const [x0, y0, z0] = min;
   const [x1, y1, z1] = max;
+  // An inverted box (min above max on an axis) turns inside out: its faces point inwards.
+  if (x0 > x1 || y0 > y1 || z0 > z1) throw new RangeError(`boxMesh "${name}": min ${JSON.stringify(min)} must not be above max ${JSON.stringify(max)} on any axis`);
   const faces: [number[], number[][]][] = [
     [[1, 0, 0], [[x1, y0, z0], [x1, y1, z0], [x1, y1, z1], [x1, y0, z1]]],
     [[-1, 0, 0], [[x0, y0, z1], [x0, y1, z1], [x0, y1, z0], [x0, y0, z0]]],

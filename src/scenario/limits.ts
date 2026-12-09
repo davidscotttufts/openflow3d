@@ -41,4 +41,9 @@ export const SCENARIO_LIMITS = {
    * extra zero, is an error instead of a run on a 1e12 m conveyor.
    */
   maxExtent: 100_000,
+  /**
+   * Metres: the most a track's `spacing` (the gap kept between queued loads)
+   * may be. A gap longer than 100 m is a typo, not a conveyor setting.
+   */
+  maxSpacing: 100,
 } as const;

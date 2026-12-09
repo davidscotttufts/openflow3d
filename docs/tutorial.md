@@ -50,8 +50,10 @@ segments.forEach((seg, i) => seg.connect(spurs[i]!, ...(segments[i + 1] ? [segme
 ```
 
 A `router` (type `Router`) decides which exit a load takes at the end of a track; returning
-`null` makes it wait there. Without a router, a load takes the first exit with
-room.
+`null` makes it wait there. `prefersSpur` takes the spur when its station has
+room, else the next piece of line. Without a router, a load with no `dest`
+takes the first exit that is up, and waits there when it is full: every tote
+would queue for `spur1`.
 
 ## 4. Arrivals
 
@@ -69,14 +71,21 @@ const view = new FlowView({ container: document.getElementById('app'), source: s
 ```
 
 The view draws the equipment from the simulation itself. Click a tote to follow
-it; drag to orbit; press `P` for the plan view. `bottlenecks` labels any station
-or conveyor that stays above 80% busy or full.
+it; drag to orbit; press `2` for the plan view (`1` orbit, `3` ride, `4` walk).
+`bottlenecks` labels the busiest stations and fullest conveyors (up to three by
+default) while their moving average is 80% busy or full or more.
 
 ## 6. Ask "what if?"
 
-- Arrivals every 5 s (`rng.exp(5)`): which station saturates first, and why
-  does `pick1` get the most work?
-- A fourth station at x = 12: does throughput rise?
+- A tote every 8 s is 450 an hour, but three stations at 30 s on average
+  can pick only 360 between them. Run it headless for an hour
+  (`sim.run(3600)`): about 350 totes are picked, every station is 92–100%
+  busy, and 50–100 arrivals are turned away (`arrivals.blocked`). Why is
+  `pick1` the busiest?
+- A fourth station at x = 12: throughput rises to about 410–460 an hour and
+  turned-away arrivals fall to about 10 (seeds 1–3).
+- Arrivals every 5 s (`rng.exp(5)`) instead: throughput stays near 355 an
+  hour, and the extra demand only adds to `arrivals.blocked` (about 350).
 - Run it headless and size it properly: see [Capacity sweeps](capacity.md).
 
 Next: [Equipment](equipment.md) for storage aisles, shuttles, lifts, sorters

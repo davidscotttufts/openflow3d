@@ -124,6 +124,7 @@ export class ScenarioPool {
 
   /** Run several scenarios in parallel; results come back in the same order. */
   all(scenarios: unknown[], opts: RunOptions = {}): Promise<RunResult[]> {
+    if (!Array.isArray(scenarios)) return Promise.reject(new TypeError(`ScenarioPool.all: scenarios must be a list of scenarios, not ${scenarios === null ? 'null' : typeof scenarios}`));
     return Promise.all(scenarios.map((s) => this.run(s, opts)));
   }
 

@@ -14,8 +14,8 @@ aisle → out → pick → back → aisle
   towards −x at z = +0.4, and its infeed queue the same at z = −0.4 (in the
   aisle's frame), so `out` starts at [-2.6, 0.8, 0.4] heading −x, and `back`
   ends at [-2.6, 0.8, -0.4] heading +x into the aisle.
-- `demand` makes the orders; `release.wip` is how many totes may be on their
-  way to the station at once.
+- `demand` makes the orders; `release.wip` is how many totes each station may
+  have sent to it and not yet picked (on the way or at the station).
 - KPIs: `release.lines` (lines picked), `orders.completed`, station
   utilisation. See examples/scenarios/goods-to-person.json for a full
   three-station loop.

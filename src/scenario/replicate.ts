@@ -33,6 +33,8 @@ const T_TABLE: Record<string, number[]> = {
 export function tCritical(df: number, level = 0.95): number {
   const row = T_TABLE[String(level)];
   if (!row) throw new Error(`tCritical: level must be 0.9, 0.95 or 0.99 (got ${level})`);
+  // Degrees of freedom are a count (n − 1): 1.5 is a mistake, not a table lookup.
+  if (typeof df !== 'number' || (Number.isFinite(df) && !Number.isInteger(df))) throw new TypeError(`tCritical: df must be a whole number of degrees of freedom (n − 1), not ${typeof df === 'number' ? df : JSON.stringify(df) ?? typeof df}`);
   if (!(df >= 1)) return Number.NaN;
   // Between tabulated df, use the next lower one (conservative).
   let i = 0;
@@ -57,8 +59,18 @@ export function summarize(values: readonly number[], level = 0.95): Summary {
 /** `summarize` without the check: a NaN value gives a NaN summary (replications warn about it instead). */
 export function summaryOf(values: readonly number[], level = 0.95): Summary {
   const n = values.length;
-  const mean = n ? values.reduce((a, b) => a + b, 0) / n : Number.NaN;
-  const sd = n > 1 ? Math.sqrt(values.reduce((a, v) => a + (v - mean) ** 2, 0) / (n - 1)) : 0;
+  let mean = n ? values.reduce((a, b) => a + b, 0) / n : Number.NaN;
+  let sd = n > 1 ? Math.sqrt(values.reduce((a, v) => a + (v - mean) ** 2, 0) / (n - 1)) : 0;
+  // Values near the largest double overflow the sum (1e308 + 1e308): scale them
+  // down by the largest magnitude first. Only then, so ordinary results keep
+  // the plain sum's rounding.
+  const finite = values.every((v) => Number.isFinite(v));
+  if (finite && !(Number.isFinite(mean) && Number.isFinite(sd))) {
+    const k = values.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
+    const ms = values.reduce((a, v) => a + v / k, 0) / n;
+    mean = ms * k;
+    sd = n > 1 ? Math.sqrt(values.reduce((a, v) => a + (v / k - ms) ** 2, 0) / (n - 1)) * k : 0;
+  }
   const half = n > 1 ? (tCritical(n - 1, level) * sd) / Math.sqrt(n) : Number.NaN;
   return { n, mean, sd, half, low: mean - half, high: mean + half, level };
 }
@@ -204,9 +216,24 @@ function pairValues(namesA: string[], valsA: number[][], namesB: string[], valsB
   return out;
 }
 
+/** A list of `ScenarioPool` results ({ kpis: [{ name, value }] }), or an error naming the bad entry. */
+function checkResults(results: unknown, who: string, what: string): void {
+  if (!Array.isArray(results)) throw new TypeError(`${who}: ${what} must be a list of ScenarioPool results ({ kpis: [{ name, value }] }), not ${results === null ? 'null' : typeof results}`);
+  results.forEach((r, i) => {
+    const kpis = (r as { kpis?: unknown } | null)?.kpis;
+    if (!r || typeof r !== 'object' || !Array.isArray(kpis))
+      throw new TypeError(`${who}: ${what}[${i}] must be a ScenarioPool result ({ kpis: [{ name, value }] }), not ${r === null ? 'null' : JSON.stringify(r)?.slice(0, 80) ?? typeof r}`);
+    kpis.forEach((k, j) => {
+      if (!k || typeof k !== 'object' || typeof (k as { name?: unknown }).name !== 'string')
+        throw new TypeError(`${who}: ${what}[${i}].kpis[${j}] must be { name, value }, not ${k === null ? 'null' : JSON.stringify(k)?.slice(0, 80) ?? typeof k}`);
+    });
+  });
+}
+
 /** Summarise `ScenarioPool` results (one per seed) KPI by KPI. */
 export function summarizeResults(results: readonly { kpis: { name: string; value: number }[] }[], level = 0.95): { kpi: string; summary: Summary }[] {
   checkLevel(level, 'summarizeResults');
+  checkResults(results, 'summarizeResults', 'results');
   if (!results.length) return [];
   const names = results[0]!.kpis.map((k) => k.name);
   const values = names.map((n) => results.map((r) => r.kpis.find((x) => x.name === n)?.value ?? Number.NaN));
@@ -226,6 +253,8 @@ export function pairResults(
   level = 0.95,
 ): PairedDifference[] {
   checkLevel(level, 'pairResults');
+  checkResults(baseline, 'pairResults', 'baseline');
+  checkResults(variant, 'pairResults', 'variant');
   if (!baseline.length || !variant.length) return [];
   // ScenarioPool results carry `seed` (RunResult.seed).
   const seedOf = (r: object) => (r as { seed?: unknown }).seed;

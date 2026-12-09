@@ -12,5 +12,6 @@ in → main ─┬─ feed1 → pack1 ─┐
 
 - `"crew": "crew"` on a station replaces its dedicated operator.
 - Station utilisation then includes waiting for the person and the walk; the
-  wait alone is the statistic `<station>.operatorWait`.
+  time from asking until the operator arrives (wait and walk together) is the
+  statistic `<station>.operatorWait`.
 - Try `"size": 2`, shifts, breaks or skills on the crew (docs/equipment.md).

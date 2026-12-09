@@ -12,6 +12,7 @@ in-dock → belt → out-dock
   out of the building (the outbound door has `yaw: 180`, so its trucks stand
   to the east).
 - Loads that leave on a truck are counted by the dock (`<dock>.loads`,
-  `<dock>.trucks`, `<dock>.fill`), not by a sink.
+  `<dock>.trucks`), not by a sink; `<dock>.fill` is a statistic, each
+  departing truck's fill from 0 to 1.
 - With forklifts between the doors, put a fleet pickup and drop-off in between
   (see [AMR fleet](amr-fleet.md) and examples/scenarios/distribution-centre.json).
