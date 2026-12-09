@@ -1116,16 +1116,16 @@ export class FlowView {
     // Back in 3D, orbit around the spot just ahead of where the walk ended.
     const w = this.walkerValue;
     if (!w) return;
-    this.controls.target.set(w.x + Math.cos(w.yaw) * 4, 0, w.z + Math.sin(w.yaw) * 4);
-    this.perspective.position.set(w.x - Math.cos(w.yaw) * 6, 7, w.z - Math.sin(w.yaw) * 6);
+    this.controls.target.set(w.x + Math.cos(w.yaw) * 4, w.y, w.z + Math.sin(w.yaw) * 4);
+    this.perspective.position.set(w.x - Math.cos(w.yaw) * 6, w.y + 7, w.z - Math.sin(w.yaw) * 6);
   }
 
   private placeWalkCamera(): void {
     const w = this.walker;
     const cam = this.perspective;
     const cp = Math.cos(w.pitch);
-    cam.position.set(w.x, w.eye, w.z);
-    cam.lookAt(w.x + Math.cos(w.yaw) * cp, w.eye + Math.sin(w.pitch), w.z + Math.sin(w.yaw) * cp);
+    cam.position.set(w.x, w.y + w.eye, w.z);
+    cam.lookAt(w.x + Math.cos(w.yaw) * cp, w.y + w.eye + Math.sin(w.pitch), w.z + Math.sin(w.yaw) * cp);
   }
 
   private walkInput(): { forward: number; side: number; turn: number; hurry: boolean } {
@@ -1166,13 +1166,16 @@ export class FlowView {
     const rect = this.renderer.domElement.getBoundingClientRect();
     this.pointer.set(((cx - rect.left) / (rect.width || 1)) * 2 - 1, -((cy - rect.top) / (rect.height || 1)) * 2 + 1);
     this.raycaster.setFromCamera(this.pointer, this.perspective);
+    // A tap walks on the level the walker stands on (stairs take it to another).
+    const w = this.walker;
+    FLOOR.constant = -w.y;
     const hit = this.raycaster.ray.intersectPlane(FLOOR, new Vector3());
     if (!hit || hit.distanceTo(this.perspective.position) > 60) return;
     if (this.reducedMotion) {
-      this.walker.placeNear(hit.x, hit.z, 3);
+      w.placeNear(hit.x, hit.z, 3, w.y);
       this.placeWalkCamera();
       if (!this.running) this.render();
-    } else if (this.walker.goTo(hit.x, hit.z)) this.walkLoop();
+    } else if (w.goTo(hit.x, hit.z)) this.walkLoop();
   }
 
   private readonly onKeyUp = (e: KeyboardEvent) => {

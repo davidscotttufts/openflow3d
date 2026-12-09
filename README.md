@@ -92,7 +92,7 @@ The renderer draws conveyors, racks, shuttles, lifts and stations from the simul
 - hover over a load or a piece of equipment for a tooltip;
 - click a person, a vehicle, a shuttle or a lift (`view.riders`) and `ride` along with it, seeing what it sees;
 - open any clicked asset on its own with `openGallery()`, to rotate, pan and zoom it;
-- switch views with `setView`, using `ride` to travel along with the selected load or rider and `walk` to walk the floor at eye height (arrows or WASD, drag to look, click the floor to go there; equipment and anything added to `view.walkWorld`, such as walls, stops you).
+- switch views with `setView`, using `ride` to travel along with the selected load or rider and `walk` to walk the floor at eye height (arrows or WASD, drag to look, click the floor to go there; equipment and anything added to `view.walkWorld`, such as walls, stops you; stairs and decks given to `view.walker.setSurfaces` take you up and down).
 
 Pass a `Timeline` as the `source` to make `seek(t)` work in both directions. `renderAt(t)` draws an exact frame for video capture.
 

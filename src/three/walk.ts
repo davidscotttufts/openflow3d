@@ -6,13 +6,47 @@ export interface WalkOptions {
   eyeHeight?: number;
   /** Body radius kept clear of equipment and walls. Default 0.3. */
   radius?: number;
-  /** Walking pace in m/s. Default 1.4; Shift doubles it. */
+  /** Walking pace in m/s. Default 2.8; Shift doubles it. */
   pace?: number;
   /** Things lower than this are stepped over (floor markings, lane strips, pallets on the floor). Default 0.3. */
   step?: number;
 }
 
-const DEFAULTS: Required<WalkOptions> = { eyeHeight: 1.6, radius: 0.3, pace: 1.4, step: 0.3 };
+const DEFAULTS: Required<WalkOptions> = { eyeHeight: 1.6, radius: 0.3, pace: 2.8, step: 0.3 };
+
+/**
+ * Somewhere to stand above the floor: a flat `deck` (a rectangle at height
+ * `y`, such as a mezzanine or a platform) or a straight `stair` flight from
+ * one end to the other, `width` metres wide. A walker climbs a stair as a
+ * ramp and never walks off an edge higher than its `step`.
+ */
+export type WalkSurface =
+  | { kind: 'deck'; x0: number; z0: number; x1: number; z1: number; y: number }
+  | { kind: 'stair'; from: { x: number; y: number; z: number }; to: { x: number; y: number; z: number }; width: number };
+
+/** The height of `s` at (x, z), or null when (x, z) is not on it. */
+export function surfaceHeight(s: WalkSurface, x: number, z: number): number | null {
+  if (s.kind === 'deck') return x >= s.x0 && x <= s.x1 && z >= s.z0 && z <= s.z1 ? s.y : null;
+  const { from: a, to: b } = s;
+  const lx = b.x - a.x, lz = b.z - a.z, len = Math.hypot(lx, lz);
+  const t = ((x - a.x) * lx + (z - a.z) * lz) / (len * len);
+  if (!(t >= 0 && t <= 1) || Math.abs((x - a.x) * lz - (z - a.z) * lx) / len > s.width / 2) return null;
+  return a.y + (b.y - a.y) * t;
+}
+
+const finite = (...v: unknown[]) => v.every((n) => typeof n === 'number' && Number.isFinite(n));
+const point = (p: unknown) => typeof p === 'object' && p !== null && finite((p as { x: unknown }).x, (p as { y: unknown }).y, (p as { z: unknown }).z);
+
+/** Checks a walk surface, naming what is wrong. */
+function checkSurface(s: WalkSurface, i: number): WalkSurface {
+  const bad = (why: string) => new RangeError(`Walker.setSurfaces: surface ${i} ${why}, got ${JSON.stringify(s)?.slice(0, 120)}`);
+  if (s?.kind === 'deck') {
+    if (!finite(s.x0, s.z0, s.x1, s.z1, s.y) || s.x1 <= s.x0 || s.z1 <= s.z0) throw bad('must be { kind: "deck", x0, z0, x1, z1, y } with x0 < x1 and z0 < z1');
+  } else if (s?.kind === 'stair') {
+    if (!point(s.from) || !point(s.to) || !finite(s.width) || s.width <= 0 || Math.hypot(s.to.x - s.from.x, s.to.z - s.from.z) < 0.1) throw bad('must be { kind: "stair", from: { x, y, z }, to: { x, y, z }, width } with width > 0 and ends 0.1 m or more apart');
+  } else throw bad('must have kind "deck" or "stair"');
+  return s;
+}
 
 /** Turn rate for the keyboard, radians per second. */
 const TURN = 1.8;
@@ -46,11 +80,14 @@ const passable = (id: string): boolean => /#lane\d+$/.test(id);
  * A person walking on the floor among fixed equipment: position, heading and
  * gaze, with moves that stop at (and slide along) anything in a `CollisionWorld`
  * between ankle and head height. Heading `yaw` follows the simulation's
- * convention: 0 faces +x, π/2 faces +z. No three.js: `FlowView` reads `x`,
- * `z`, `yaw`, `pitch` and `eye` to place its camera.
+ * convention: 0 faces +x, π/2 faces +z. Stairs and decks (`setSurfaces`) take
+ * the walker up and down; `y` is the height of its feet. No three.js:
+ * `FlowView` reads `x`, `y`, `z`, `yaw`, `pitch` and `eye` to place its camera.
  */
 export class Walker {
   x = 0;
+  /** Height of the feet: 0 on the floor, more on a stair or deck. */
+  y = 0;
   z = 0;
   yaw = 0;
   /** Gaze up (+) or down (−) in radians. */
@@ -58,6 +95,7 @@ export class Walker {
   readonly opts: Required<WalkOptions>;
   private readonly body;
   private glide: { x: number; z: number } | null = null;
+  private surfaces: readonly WalkSurface[] = [];
 
   constructor(
     public world: CollisionWorld | null,
@@ -72,27 +110,55 @@ export class Walker {
     return this.opts.eyeHeight;
   }
 
-  /** True when the body fits at (x, z). */
-  free(x: number, z: number): boolean {
-    return !this.world?.blocked(this.body, { x, y: this.opts.step, z }, passable);
+  /** Stairs and decks to walk on, besides the floor (replaces any before). */
+  setSurfaces(surfaces: readonly WalkSurface[]): void {
+    if (!Array.isArray(surfaces)) throw new TypeError('Walker.setSurfaces: surfaces must be a list of stairs and decks');
+    this.surfaces = surfaces.map(checkSurface);
+  }
+
+  /**
+   * Where the feet would be at (x, z) for a walker whose feet are at `from`:
+   * the highest floor, stair or deck within a `step` up, or null when the body
+   * doesn't fit, the drop is more than a `step` (a deck's edge) or a stair or
+   * deck is in the way between step and head height.
+   */
+  standAt(x: number, z: number, from = this.y): number | null {
+    const { step, eyeHeight } = this.opts;
+    let g = 0;
+    for (const s of this.surfaces) {
+      const h = surfaceHeight(s, x, z);
+      if (h === null) continue;
+      if (h <= from + step) g = Math.max(g, h);
+      else if (h < from + eyeHeight + 0.15) return null;
+    }
+    if (g < from - step) return null;
+    return this.world?.blocked(this.body, { x, y: g + step, z }, passable) ? null : g;
+  }
+
+  /** True when the body fits at (x, z), reached from feet at `from`. */
+  free(x: number, z: number, from = this.y): boolean {
+    return this.standAt(x, z, from) !== null;
   }
 
   /**
    * Stand at the free spot nearest (x, z), searching outward up to `reach`
-   * metres. Returns false (and stays put) when there is none.
+   * metres, on the level with feet at `y` (0: the floor). Returns false (and
+   * stays put) when there is none.
    */
-  placeNear(x: number, z: number, reach = 30): boolean {
-    const p = this.nearestFree(x, z, reach);
+  placeNear(x: number, z: number, reach = 30, y = 0): boolean {
+    const p = this.nearestFree(x, z, reach, y);
     if (!p) return false;
     this.x = p.x;
     this.z = p.z;
+    this.y = this.standAt(p.x, p.z, y)!;
     this.glide = null;
     return true;
   }
 
-  /** The free spot nearest (x, z), or null when none is within `reach`. */
-  nearestFree(x: number, z: number, reach = 30): { x: number; z: number } | null {
-    if (this.free(x, z)) return { x, z };
+  /** The free spot nearest (x, z), reached from feet at `from`, or null when none is within `reach`. */
+  nearestFree(x: number, z: number, reach = 30, from = this.y): { x: number; z: number } | null {
+    const free = (px: number, pz: number) => this.free(px, pz, from);
+    if (free(x, z)) return { x, z };
     const d = Math.max(0.1, this.opts.radius / 2);
     for (let r = d; r <= reach; r += d) {
       const n = Math.max(8, Math.ceil((2 * Math.PI * r) / d));
@@ -100,7 +166,7 @@ export class Walker {
         const a = (i / n) * 2 * Math.PI;
         const px = x + Math.cos(a) * r;
         const pz = z + Math.sin(a) * r;
-        if (this.free(px, pz)) return { x: px, z: pz };
+        if (free(px, pz)) return { x: px, z: pz };
       }
     }
     return null;
@@ -127,12 +193,18 @@ export class Walker {
     const sx = dx / n;
     const sz = dz / n;
     for (let i = 0; i < n; i++) {
-      if (this.free(this.x + sx, this.z + sz)) {
-        this.x += sx;
-        this.z += sz;
-      } else if (sx && this.free(this.x + sx, this.z)) this.x += sx;
-      else if (sz && this.free(this.x, this.z + sz)) this.z += sz;
-      else break;
+      const tries: [number, number][] = [[sx, sz]];
+      if (sx) tries.push([sx, 0]);
+      if (sz) tries.push([0, sz]);
+      const ok = tries.find(([ax, az]) => {
+        const g = this.standAt(this.x + ax, this.z + az);
+        if (g === null) return false;
+        this.x += ax;
+        this.z += az;
+        this.y = g;
+        return true;
+      });
+      if (!ok) break;
     }
     return Math.hypot(this.x - x0, this.z - z0);
   }
