@@ -387,6 +387,14 @@ describe('FlowView walk view', () => {
     expect(() => view({ walk: { pace: -1 } })).toThrow(/pace/);
     expect(() => v.walkTo({ x: Number.NaN, z: 0 })).toThrow(/walkTo/);
     expect(v.walkWorld.size).toBeGreaterThan(0);
+    // walkKey drives the walk for pages that handle keys themselves.
+    const x0 = v.walker.x;
+    expect(v.walkKey('w', true)).toBe(true);
+    expect(v.walkKey('x', true)).toBe(false);
+    v.walkKey('w', false);
+    v.setView('orbit');
+    expect(v.walkKey('w', true)).toBe(false);
+    expect(v.walker.x).toBe(x0);
   });
 });
 

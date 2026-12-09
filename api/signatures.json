@@ -2337,6 +2337,7 @@
       "theme: Theme",
       "time: number",
       "view: ViewMode",
+      "walkKey: (key: string, down: boolean) => boolean",
       "walkTo: (position: { x: number; z: number; }, yaw?: number) => boolean",
       "walkWorld: CollisionWorld",
       "walker: Walker"

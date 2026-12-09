@@ -390,10 +390,8 @@ export class FlowView {
   private readonly onKeyDown = (e: KeyboardEvent) => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const t = this.strings;
-    if (this.mode === 'walk' && WALK_KEYS.has(e.key.toLowerCase())) {
+    if (this.walkKey(e.key, true)) {
       e.preventDefault();
-      this.walkKeys.add(e.key.toLowerCase());
-      this.walkLoop();
       return;
     }
     const speeds = [1, 2, 5, 10, 20, 50, 100, 200, 500];
@@ -882,8 +880,23 @@ export class FlowView {
   }
 
   private readonly onKeyUp = (e: KeyboardEvent) => {
-    this.walkKeys.delete(e.key.toLowerCase());
+    this.walkKey(e.key, false);
   };
+
+  /**
+   * Press (`down` true) or release a walk key: an arrow, W, A, S, D, Q, E or
+   * Shift (`KeyboardEvent.key` values). For pages with `keyboard: false` that
+   * handle keys themselves. Returns true when the key was used: in the walk
+   * view, a walk key.
+   */
+  walkKey(key: string, down: boolean): boolean {
+    const k = key.toLowerCase();
+    if (!down) return this.walkKeys.delete(k);
+    if (this.mode !== 'walk' || !WALK_KEYS.has(k)) return false;
+    this.walkKeys.add(k);
+    this.walkLoop();
+    return true;
+  }
 
   private readonly onBlur = () => {
     this.walkKeys.clear();
