@@ -23,7 +23,8 @@ Houdini and other OpenUSD tools. It's a snapshot; motion isn't exported.
   regex works too), and `maxInstances` caps very large instanced meshes (a
   whole number >= 0, default 20,000; a console warning names each mesh that
   was cut short). Bad options throw a `RangeError` or `TypeError`, and so
-  does a root that isn't a three.js object.
+  does a root that isn't a three.js object. A misspelt option (`exlude`)
+  gets a console warning with the likely one.
 - A mesh with a NaN or infinite vertex, position, rotation, scale or instance
   placement would make an invalid file, so it is a `RangeError` naming the mesh
   (or, for an unnamed one, its nearest named parent), with the vertex or
@@ -50,7 +51,8 @@ console.log(view.backend); // 'webgpu' or 'webgl'
 `backend` is `'auto'` (the default), `'webgpu'` or `'webgl'`; anything else
 rejects with a `RangeError`. If the WebGPU renderer can't start (no adapter, a
 lost device, a blocklisted driver), `'auto'` warns and uses WebGL, and
-`'webgpu'` rejects with an error saying why.
+`'webgpu'` rejects with an error saying why. The renderer that failed is
+disposed without leaving an unhandled rejection behind.
 
 `createFlowView` uses three's WebGPURenderer (loaded on demand from
 `three/webgpu`) where the browser has WebGPU, otherwise WebGL. The view works

@@ -55,7 +55,7 @@ openflow3d build plant.json -o plant.html --strings de.json
 { "lang": "de", "play": "Abspielen", "pause": "Pause", "speedGroup": "Tempo", "heatOff": "Aus" }
 ```
 
-Phrases that take a number (`loadsInSystem`, `speed`, …) can only be translated in code. `build` refuses a strings file that sets one of them, and warns about unknown keys. A strings file that isn't a JSON object, or whose `lang` isn't a language tag, is an error naming the strings file. The time display is always hh:mm:ss (negative and NaN times show as 00:00:00, in `clock()` and React's `formatClock` alike).
+Phrases that take a number (`loadsInSystem`, `speed`, …) can only be translated in code. `build` refuses a strings file that sets one of them, and warns about unknown keys. A strings file that isn't a JSON object, or whose `lang` isn't a language tag, is an error naming the strings file. The time display is always hh:mm:ss (negative and NaN times show as 00:00:00, in `clock()` and React's `formatClock` alike; `formatDuration` shows them as 0 s).
 
 ### Numbers
 

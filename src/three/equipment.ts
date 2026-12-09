@@ -48,6 +48,18 @@ export interface BuildContext {
 /** Builds the visual for one node, or returns null if it does not handle that node. */
 export type EquipmentRenderer = (node: FlowNode, ctx: BuildContext) => EquipmentVisual | null;
 
+/** Check the options FlowView and FlowScene share: `ceiling` (metres > 0) and `renderers` (a list of functions). */
+export function checkViewParts(owner: string, ceiling: unknown, renderers: unknown): void {
+  if (ceiling !== undefined && !(typeof ceiling === 'number' && ceiling > 0 && ceiling < Infinity))
+    throw new RangeError(`${owner}: ceiling must be a height in metres > 0, got ${shown(ceiling)}`);
+  if (renderers !== undefined && !(Array.isArray(renderers) && renderers.every((r) => typeof r === 'function')))
+    throw new TypeError(`${owner}: renderers must be a list of functions (node, ctx) => visual | null, got ${shown(renderers)}`);
+}
+
+/** A value for an error message: strings quoted, objects by kind. */
+export const shown = (v: unknown): string =>
+  typeof v === 'string' ? JSON.stringify(v) : v === null ? 'null' : Array.isArray(v) ? 'a list' : typeof v === 'object' ? 'an object' : typeof v === 'function' ? 'a function' : String(v);
+
 function shadow<T extends Object3D>(o: T, cast = true, receive = true): T {
   o.traverse((c) => {
     c.castShadow = cast;
@@ -144,12 +156,16 @@ export const trackRenderer: EquipmentRenderer = (node, ctx) => {
     const lz = -Math.cos(p.yaw) * (width / 2);
     return [-1, 1].map((k) => [p.x + lx * k, p.z + lz * k]);
   };
+  let high = false;
   for (let i = 0; node.supports !== 'none' && i <= count; i++) {
     const s0 = (i / count) * node.length;
     node.path.pointAt(s0, p);
     if (p.y < 0.25) continue;
     if (node.supports === 'hangers') {
-      if (p.y + 0.05 >= ceiling) continue;
+      if (p.y + 0.05 >= ceiling) {
+        high = true;
+        continue;
+      }
       for (const [x, z] of pair(s0)) legs.push(boxMatrix(x - 0.015, p.y + 0.05, z - 0.015, x + 0.015, ceiling, z + 0.015));
       continue;
     }
@@ -174,6 +190,7 @@ export const trackRenderer: EquipmentRenderer = (node, ctx) => {
       break;
     }
   }
+  if (high) console.warn(`openflow3d: conveyor "${node.id}" is at or above the ceiling (${ceiling} m) in places; no hangers there`);
   if (legs.length) g.add(instanced(legs, ctx.material(ctx.theme.frame, { metalness: 0.3 })));
   if (braces.length) g.add(instanced(braces, ctx.material(ctx.theme.frame, { metalness: 0.3 })));
   if (frames.length) g.add(parts(support, frames, ctx.material(ctx.theme.frame, { metalness: 0.3 }), `track:${node.id}:supports`));

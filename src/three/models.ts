@@ -434,6 +434,9 @@ export async function loadModels(slots: ModelSlots, opts: ModelLoaderOptions = {
       loader.setDRACOLoader(new DRACOLoader().setDecoderPath(opts.dracoDecoderPath));
     }
     if (opts.ktx2) {
+      const k = opts.ktx2;
+      if (typeof k.transcoderPath !== 'string' || !k.renderer || typeof k.renderer !== 'object')
+        throw new TypeError('loadModels: ktx2 needs { transcoderPath: string, renderer: the WebGLRenderer the models are drawn with }');
       const { KTX2Loader } = await import('three/examples/jsm/loaders/KTX2Loader.js');
       loader.setKTX2Loader(new KTX2Loader().setTranscoderPath(opts.ktx2.transcoderPath).detectSupport(opts.ktx2.renderer));
     }
@@ -483,6 +486,7 @@ export async function loadModels(slots: ModelSlots, opts: ModelLoaderOptions = {
         }
       };
       const model = await named(spec.src);
+      checkClips(slot, model);
       for (const f of [...(spec.lod ?? [])].sort((a, b) => a.distance - b.distance)) {
         model.far.push({ distance: f.distance, model: f.src === null ? null : await named(f.src, { ...spec, lod: undefined }) });
       }
@@ -491,6 +495,19 @@ export async function loadModels(slots: ModelSlots, opts: ModelLoaderOptions = {
     }),
   );
   return lib;
+}
+
+/** The clips `animation` names must be in the model: a missing one throws; a model with no clips at all warns (it stays still). */
+function checkClips(slot: string, m: PreparedModel): void {
+  const a = m.spec.animation;
+  if (!a) return;
+  const names = m.animations.map((c) => c.name);
+  if (!names.length) return console.warn(`openflow3d: slot "${slot}" has animation set, but its model has no clips; it stays still`);
+  const miss = (c: string | undefined) => c !== undefined && !names.includes(c) && `slot "${slot}": animation clip "${c}" is not in the model (its clips: ${names.join(', ')})`;
+  const bad = miss(a.clip);
+  if (bad) throw new Error(bad);
+  // A state without its clip shows the default clip.
+  for (const c of Object.values(a.states ?? {})) if (miss(c)) console.warn(`openflow3d: ${miss(c)}`);
 }
 
 /** Wrap ready three.js objects as a library without any loading (synchronous). */
@@ -502,6 +519,7 @@ export function modelLibrary(slots: Record<string, ModelSpec & { src: Object3D }
     checkSlot(slot);
     const fit = spec.fit ?? defaultFit(slot);
     const model = new PreparedModel(fitModel(spec.src.clone(true), spec, fit), spec, (spec.src.animations ?? []) as AnimationClip[]);
+    checkClips(slot, model);
     for (const f of [...(spec.lod ?? [])].sort((a, b) => a.distance - b.distance)) {
       if (f.src !== null && !(f.src instanceof Object3D)) throw new Error('modelLibrary: LOD sources must be Object3D or null');
       model.far.push({ distance: f.distance, model: f.src === null ? null : new PreparedModel(fitModel(f.src.clone(true), spec, fit), spec, []) });

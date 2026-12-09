@@ -534,6 +534,11 @@ switch (cmd) {
       break;
     }
     if (files.length !== 1 || !flags.out) fail(HELP);
+    // The page must not replace one of its inputs (the scenario, models.json, strings.json).
+    for (const input of [files[0], flags.models, flags.strings])
+      if (input && (resolve(input) === resolve(flags.out) || (existsSync(flags.out) && existsSync(input) && realpathSync(input) === realpathSync(flags.out))))
+        fail(`${flags.out}: the output is the input file ${input}; write the page to another file`);
+    if (!/\.html?$/i.test(flags.out)) fail(`${flags.out}: the output must end in .html (it is a web page)`);
     if (flags.lighting !== undefined && !LIGHTING_PRESETS.includes(flags.lighting)) fail(`--lighting must be one of ${LIGHTING_PRESETS.join(', ')}, not "${flags.lighting}"`);
     if (flags.heat !== undefined && !HEAT_KINDS.includes(flags.heat)) fail(`--heat must be one of ${HEAT_KINDS.join(', ')}, not "${flags.heat}"`);
     const scenario = read(files[0]);

@@ -3,7 +3,7 @@ import { type Strings, defaultStrings } from '../three/strings.js';
 import { type CSSProperties, useMemo, useState } from 'react';
 import type { Simulation } from '../core/simulation.js';
 import { Timeline, type TimelineOptions } from '../core/timeline.js';
-import { muted, panel } from './styles.js';
+import { muted, panel, shown } from './styles.js';
 
 export interface ScenarioParam {
   key: string;
@@ -56,6 +56,7 @@ export interface ScenarioSlidersProps {
 /** One slider per scenario parameter. */
 export function ScenarioSliders(props: ScenarioSlidersProps): JSX.Element {
   const [draft, setDraft] = useState<ScenarioValues>({});
+  for (const p of props.params) checkParam(p, props.values?.[p.key]);
   return (
     <section
       aria-label={props.title ?? props.strings?.scenario ?? defaultStrings.scenario}
@@ -98,4 +99,16 @@ export function ScenarioSliders(props: ScenarioSlidersProps): JSX.Element {
       })}
     </section>
   );
+}
+
+/** A slider needs finite min < max, a step > 0 and a finite value (else RangeError, naming the parameter). */
+function checkParam(p: ScenarioParam, value: unknown): void {
+  const bad = (what: string, got: unknown) => {
+    throw new RangeError(`<ScenarioSliders>: parameter ${shown(p?.key)}: ${what}, got ${shown(got)}`);
+  };
+  if (!p || typeof p.key !== 'string') bad('key must be a string', p?.key);
+  if (!Number.isFinite(p.min)) bad('min must be a finite number', p.min);
+  if (!Number.isFinite(p.max) || p.max < p.min) bad(`max must be a finite number >= min (${p.min})`, p.max);
+  if (p.step !== undefined && !(Number.isFinite(p.step) && p.step > 0)) bad('step must be a number > 0', p.step);
+  if (value !== undefined && !Number.isFinite(value)) bad('its value must be a finite number', value);
 }

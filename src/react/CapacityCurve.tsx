@@ -2,7 +2,7 @@ import type { JSX } from 'react';
 import { type CSSProperties, useId, useState } from 'react';
 import type { SweepResult } from '../scenario/sweep.js';
 import { type Strings, resolveStrings } from '../three/strings.js';
-import { v } from './styles.js';
+import { pixels, shown, v } from './styles.js';
 
 export interface CapacityCurveProps {
   /** A `capacitySweep` result. */
@@ -32,9 +32,10 @@ const hidden: CSSProperties = { position: 'absolute', width: 1, height: 1, overf
  */
 export function CapacityCurve(props: CapacityCurveProps): JSX.Element | null {
   const { result } = props;
+  if (!result || !Array.isArray(result.points)) throw new TypeError(`<CapacityCurve>: result must be a capacitySweep result (with points), got ${shown(result)}`);
   const pts = result.points;
-  const w = props.width ?? 420;
-  const h = props.height ?? 240;
+  const w = pixels('<CapacityCurve>', 'width', props.width, 420);
+  const h = pixels('<CapacityCurve>', 'height', props.height, 240);
   const unit = props.unit ?? '';
   const t = resolveStrings(props.strings, '<CapacityCurve> strings');
   const loc = t.locale || undefined;

@@ -137,6 +137,53 @@ describe('FlowScene (react-three-fiber)', () => {
     err.mockRestore();
   });
 
+  it('rejects a bad ceiling, renderers, models, onSelectLoad or onError, naming the prop', async () => {
+    const sim = new Simulation();
+    line(sim);
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+    for (const [props, msg] of [
+      [{ ceiling: Number.NaN }, /FlowScene: ceiling must be a height in metres > 0, got NaN/],
+      [{ ceiling: -1 }, /FlowScene: ceiling must be a height in metres > 0, got -1/],
+      [{ renderers: {} }, /FlowScene: renderers must be a list of functions \(node, ctx\) => visual \| null, got an object/],
+      [{ models: { foo: 1 } }, /FlowScene: models must be a ModelLibrary \(from loadModels\) or null, got an object/],
+      [{ onSelectLoad: 5 }, /FlowScene: onSelectLoad must be a function, got 5/],
+      [{ onError: 'log' }, /FlowScene: onError must be a function, got "log"/],
+    ] as const) {
+      let caught: unknown;
+      class Boundary extends Component<{ children: React.ReactNode }, { failed: boolean }> {
+        override state = { failed: false };
+        static getDerivedStateFromError() {
+          return { failed: true };
+        }
+        override componentDidCatch(e: unknown) {
+          caught = e;
+        }
+        override render() {
+          return this.state.failed ? null : this.props.children;
+        }
+      }
+      await mount(
+        <Boundary>
+          <FlowScene source={sim} {...(props as object)} />
+        </Boundary>,
+      );
+      expect(String(caught)).toMatch(msg);
+    }
+    err.mockRestore();
+  });
+
+  it('with a valid ceiling, every hanger transform is finite', async () => {
+    const sim = new Simulation();
+    line(sim);
+    const { state } = await mount(<FlowScene source={sim} ceiling={7} />);
+    const nums: number[] = [];
+    equipment(state()).traverse((o) => {
+      if (o instanceof THREE.InstancedMesh) nums.push(...Array.from(o.instanceMatrix.array.slice(0, o.count * 16)));
+    });
+    expect(nums.length).toBeGreaterThan(0);
+    expect(nums.every(Number.isFinite)).toBe(true);
+  });
+
   it('a backward seek through a Timeline plays on from the new time, not from before the seek', async () => {
     const tl = new Timeline((sim) => line(sim));
     await mount(<FlowScene source={tl} speed={10} />);

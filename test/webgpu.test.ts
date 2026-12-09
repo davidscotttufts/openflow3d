@@ -43,6 +43,8 @@ const WebGPURenderer = class {
     render() {}
     dispose() {
       this.disposed = true;
+      // Like three's: dispose() waits for init() again, so after a failed start it rejects too.
+      if (state.initError) return this.init();
     }
   };
 vi.mock('three/webgpu', () => ({
@@ -147,6 +149,27 @@ describe('createFlowView without a GPU (capability paths)', () => {
       /createFlowView: WebGPU could not start \(device lost\); use backend 'auto' to fall back to WebGL/,
     );
     expect(state.webgl).toBe(0);
+  });
+
+  it('a renderer that failed to start leaves no unhandled rejection behind (its dispose rejects too)', async () => {
+    withGpu(true);
+    state.initError = new Error('device lost');
+    const unhandled: unknown[] = [];
+    const proc = (globalThis as unknown as { process: { on(e: string, f: (r: unknown) => void): void; off(e: string, f: (r: unknown) => void): void } }).process;
+    const onUnhandled = (r: unknown) => unhandled.push(r);
+    proc.on('unhandledRejection', onUnhandled);
+    await expect(createFlowView({ container: document.createElement('div'), source: sim(), autoplay: false, backend: 'webgpu' })).rejects.toThrow(/device lost/);
+    await new Promise((r) => setTimeout(r, 20));
+    proc.off('unhandledRejection', onUnhandled);
+    expect(unhandled).toEqual([]);
+  });
+
+  it('the backend option is not passed on to FlowView (no unknown-option warning)', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const view = await createFlowView({ container: document.createElement('div'), source: sim(), autoplay: false, backend: 'webgl' });
+    expect(warn.mock.calls.filter((c) => /unknown option/.test(String(c[0])))).toEqual([]);
+    warn.mockRestore();
+    view.dispose();
   });
 
   it("'webgl' never loads the WebGPU renderer, even where the browser has WebGPU", async () => {

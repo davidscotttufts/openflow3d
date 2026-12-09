@@ -66,6 +66,13 @@ export function flattenForExport(root: Object3D, opts: UsdzOptions = {}): Group 
   if (!root || typeof (root as Partial<Object3D>).traverse !== 'function')
     throw new TypeError(`exportUSDZ: root must be a three.js object (a Scene, Group or Mesh, such as view.scene), got ${root === null ? 'null' : typeof root}`);
   if (opts === null || typeof opts !== 'object') throw new TypeError(`exportUSDZ: options must be an object, got ${opts === null ? 'null' : typeof opts}`);
+  // A misspelt option would silently fall back to its default (openflow3d-tools.js shares the global, so no core helper here).
+  const known = ['onlyVisible', 'maxInstances', 'exclude'];
+  for (const k of Object.keys(opts)) {
+    if (known.includes(k)) continue;
+    const near = known.find((n) => n.slice(0, 2).toLowerCase() === k.slice(0, 2).toLowerCase());
+    console.warn(`openflow3d: exportUSDZ: unknown option "${k}" is ignored${near ? ` (did you mean "${near}"?)` : ''}`);
+  }
   const onlyVisible = opts.onlyVisible ?? true;
   const max = opts.maxInstances ?? 20_000;
   if (typeof onlyVisible !== 'boolean') throw new TypeError(`exportUSDZ: onlyVisible must be true or false, got ${String(onlyVisible)}`);

@@ -5,7 +5,7 @@ import { Group, type Material } from 'three';
 import type { Load } from '../core/load.js';
 import type { Simulation } from '../core/simulation.js';
 import { Timeline } from '../core/timeline.js';
-import { type EquipmentRenderer, type EquipmentVisual, defaultRenderers, materialCache } from '../three/equipment.js';
+import { type EquipmentRenderer, type EquipmentVisual, checkViewParts, defaultRenderers, materialCache, shown } from '../three/equipment.js';
 import { LoadLayer } from '../three/loads.js';
 import type { ModelLibrary } from '../three/models.js';
 import { floorCheck } from '../three/obstacles.js';
@@ -24,7 +24,7 @@ export interface FlowSceneProps {
   renderers?: EquipmentRenderer[];
   /** Models that replace built-in shapes (see `loadModels`). */
   models?: ModelLibrary | null;
-  /** Height in metres that conveyor hangers (`supports: "hangers"`) reach up to. Default 6 (as FlowView). */
+  /** Height in metres that conveyor hangers (`supports: "hangers"`) reach up to: a number > 0 (else RangeError). Default 6 (as FlowView). */
   ceiling?: number;
   colorOf?: (load: Load) => number | undefined;
   /** The highlighted load id. */
@@ -61,6 +61,11 @@ export function FlowScene(props: FlowSceneProps): JSX.Element {
     throw new RangeError(`FlowScene: selectedId must be a load id (a whole number >= 0) or null, got ${String(sel)}`);
   if (props.colorOf !== undefined && typeof props.colorOf !== 'function')
     throw new TypeError(`FlowScene: colorOf must be a function (load) => colour number, got ${props.colorOf === null ? 'null' : typeof props.colorOf}`);
+  for (const k of ['onSelectLoad', 'onError'] as const)
+    if (props[k] != null && typeof props[k] !== 'function') throw new TypeError(`FlowScene: ${k} must be a function, got ${shown(props[k])}`);
+  if (props.models != null && typeof (props.models as Partial<ModelLibrary>).owns !== 'function')
+    throw new TypeError(`FlowScene: models must be a ModelLibrary (from loadModels) or null, got ${shown(props.models)}`);
+  checkViewParts('FlowScene', props.ceiling, props.renderers);
   const msf = props.maxStepsPerFrame;
   if (msf !== undefined && !(Number.isInteger(msf) && msf >= 1)) throw new RangeError(`FlowScene: maxStepsPerFrame must be a whole number >= 1, got ${String(msf)}`);
   // Keyed by value, not identity: an inline `theme={{ ... }}` must not rebuild the scene every render.
