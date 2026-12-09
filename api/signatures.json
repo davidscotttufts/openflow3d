@@ -2720,6 +2720,9 @@
       "viewWalk: string",
       "viewWalkShort: string"
     ],
+    "surfaceHeight": [
+      "(s: WalkSurface, x: number, z: number) => number | null"
+    ],
     "sweep": [
       "(path: Path, profile: readonly [number, number][]) => BufferGeometry"
     ],
@@ -2775,20 +2778,23 @@
       "new (world: CollisionWorld | null, opts?: WalkOptions) => Walker",
       "eye: number",
       "face: (x: number, z: number) => void",
-      "free: (x: number, z: number) => boolean",
+      "free: (x: number, z: number, from?: number) => boolean",
       "gliding: boolean",
       "goTo: (x: number, z: number) => boolean",
       "look: (yaw: number, pitch?: number) => void",
       "move: (forward: number, side: number) => number",
-      "nearestFree: (x: number, z: number, reach?: number) => { x: number; z: number; } | null",
+      "nearestFree: (x: number, z: number, reach?: number, from?: number) => { x: number; z: number; } | null",
       "opts: Required<WalkOptions>",
       "pitch: number",
-      "placeNear: (x: number, z: number, reach?: number) => boolean",
+      "placeNear: (x: number, z: number, reach?: number, y?: number) => boolean",
+      "setSurfaces: (surfaces: readonly WalkSurface[]) => void",
       "shift: (dx: number, dz: number) => number",
+      "standAt: (x: number, z: number, from?: number) => number | null",
       "step: (dt: number, input: { forward: number; side: number; turn: number; hurry?: boolean; }) => boolean",
       "stop: () => void",
       "world: CollisionWorld",
       "x: number",
+      "y: number",
       "yaw: number",
       "z: number"
     ],
@@ -2800,6 +2806,9 @@
       "pace?: number",
       "radius?: number",
       "step?: number"
+    ],
+    "WalkSurface": [
+      "{ kind: \"deck\"; x0: number; z0: number; x1: number; z1: number; y: number; } | { kind: \"stair\"; from: { x: number; y: number; z: number; }; to: { x: number; y: number; z: number; }; width: number; }"
     ],
     "workstationRenderer": [
       "EquipmentRenderer"

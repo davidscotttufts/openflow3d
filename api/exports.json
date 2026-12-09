@@ -389,6 +389,7 @@
     "stationRenderer": "const",
     "storageRenderer": "const",
     "Strings": "interface",
+    "surfaceHeight": "function",
     "sweep": "function",
     "Theme": "interface",
     "toteGeometry": "function",
@@ -402,6 +403,7 @@
     "Walker": "class",
     "walkOptions": "function",
     "WalkOptions": "interface",
+    "WalkSurface": "type",
     "workstationRenderer": "const",
     "writeMatrix": "function"
   },
