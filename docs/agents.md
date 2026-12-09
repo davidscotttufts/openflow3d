@@ -180,8 +180,14 @@ writeFileSync('llm-cache.json', JSON.stringify(llm.cache));
   retried `retries` times (default 0), then the decision falls back to the
   built-in rule; `stats.errors` counts them. Errors are never cached.
 - **Exact replay.** Pass a saved `cache` with `offline: true` and the run
-  repeats exactly, with no model calls. Every cache entry must be a
-  completion (a string); anything else is an error naming the key.
+  repeats exactly, with no model calls. That includes decisions that fell
+  back to the built-in rule: when a call fails or is over budget, the
+  cache counts it under `<key>:fallbacks`, so a key that is shared
+  (`shareKey`, `timeBucket`) and answered only later falls back at the same
+  decisions on replay, not with the later answer. Every cache entry must be
+  a completion (a string), and a `:fallbacks` entry a whole number (as a
+  string); anything else is an error naming the key. Without `offline`, a
+  saved cache is reused as answers only: the fallback counts are ignored.
 - **Budgets.** Use `maxCalls` and `maxCallsPerSimHour`. Retries count as
   calls, and none is made past either limit. Over budget, decisions
   use the built-in rule. If the model often answers "wait", also create the
@@ -189,7 +195,9 @@ writeFileSync('llm-cache.json', JSON.stringify(llm.cache));
   decision costs a call per step.
 - **Reading the reply.** The answer is the first JSON object in the reply
   that is a valid choice. Prose, code fences and other objects around it
-  (an echoed schema, `{"reason": …}`) are skipped.
+  (an echoed schema, `{"reason": …}`) are skipped. Reading takes time in
+  proportion to the reply's length, so a runaway reply (thousands of `{`)
+  can't stall a run.
 - **Unusable answers** (no such object) also fall back to
   the built-in rule. `stats` counts calls, cache hits, fallbacks, invalid
   answers and provider errors; `callsPerSimHour()` gives the call rate.

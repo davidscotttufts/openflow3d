@@ -98,6 +98,8 @@ export function fitGaussianProcess(X: readonly (readonly number[])[], y: readonl
     noise: s,
     looRmse: Math.sqrt(loo / n),
     predict(x) {
+      // A point of another length would compute a distance over the wrong coordinates and return NaN or a wrong value with no error.
+      if (!Array.isArray(x as unknown) || x.length !== dim) throw new Error(`fitGaussianProcess: predict needs a point of ${dim} number${dim === 1 ? '' : 's'}, like the fitted X (got ${Array.isArray(x as unknown) ? `${x.length}` : JSON.stringify(x) ?? String(x)})`);
       const k = Xs.map((a) => Math.exp(-a.reduce((t, ai, j) => t + (ai - x[j]!) ** 2, 0) / (2 * l * l)));
       const m = k.reduce((a, ki, i) => a + ki * alpha[i]!, 0);
       const v = solveL(L, k);
@@ -162,6 +164,12 @@ export function surrogateSearch(scenario: unknown, vars: readonly DecisionVariab
   }
   const seeds = opts.seeds ?? [1, 2, 3];
   if (!seeds.length) throw new Error('surrogateSearch: seeds must list at least one seed');
+  // NaN or a string would make every budget comparison false (no limit, no search); 0 or -3 initial candidates, or 0 screened points, would silently search nothing.
+  for (const k of ['budget', 'initial', 'screen'] as const) {
+    const v = opts[k];
+    if (v !== undefined && !(Number.isInteger(v) && v > 0)) throw new Error(`surrogateSearch: ${k} must be a whole number > 0, not ${typeof v === 'string' ? JSON.stringify(v) : String(v)}`);
+  }
+  if (opts.fit !== undefined && typeof opts.fit !== 'function') throw new Error('surrogateSearch: fit must be a function (X, y) => surrogate with predict(x)');
   const budget = opts.budget ?? 120;
   // A space of one point (every variable has a single value) needs one candidate; anything else needs two to fit a surrogate.
   const single = vars.every((v) => (v.type === 'choice' ? v.choices!.length === 1 : v.max === v.min || (v.type === 'int' && Math.round(v.min!) === Math.round(v.max!))));
