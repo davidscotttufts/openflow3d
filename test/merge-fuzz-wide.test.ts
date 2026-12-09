@@ -1,6 +1,6 @@
 // The wide merge fuzz (test/helpers/merge-fuzz-wide.ts): 2 to 5 approaches turning 5° to 175°,
 // straight or ending in an arc, straight or turning exits, belt speeds of 0.3 to 2 m/s, loads up to
-// 1.2 × 0.8 m and the three policies. Every layout either raises a layout warning or runs with no
+// 1.2 × 0.8 m, the three policies, and half of them ending in a divert. Every layout either raises a layout warning or runs with no
 // overlaps and no lockups. Run in a child process, as it takes a minute or two.
 import { describe, expect, it } from 'vitest';
 import type { WideMergeResult } from './helpers/merge-fuzz-wide.js';

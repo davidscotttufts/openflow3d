@@ -2,7 +2,8 @@
 // 2 to 5 approaches turning 5° to 175° into the exit (spread out, or at random so some lie close
 // together), straight or ending in an arc, 1.5 to 6 m long; an exit that is straight or turns
 // soon after the merge; belt speeds of 0.3 to 2 m/s; default, mixed or big loads up to 1.2 × 0.8 m
-// (wider than the belt); and the three merge policies in turn.
+// (wider than the belt); and the three merge policies in turn. Half the cases end the exit in a divert:
+// a straight run on and a spur turning 15° to 90° off, at its own speed, with loads sent down either.
 import { type MergePolicy, Path, Rng, Simulation, Sink, Source, loadOverlaps, vec3 } from '../../src/core/index.js';
 
 export interface WideMergeCase {
@@ -16,6 +17,9 @@ export interface WideMergeCase {
   /** Radius of the exit's 90° turn after 0.5 m (negative turns the other way), 0 for a straight exit. */
   exitArc: number;
   exitSpeed: number;
+  /** The spur's turn (degrees) where the exit ends in a divert, 0 for none; and the spur's speed. */
+  divert: number;
+  spurSpeed: number;
   feeders: { speed: number; weight: number; priority: number; meanGap: number; length: number; radius: number }[];
 }
 
@@ -45,7 +49,11 @@ export function wideMergeCases(n: number, seed = 11): WideMergeCase[] {
     const exitArc = r.next() < 0.35 ? (r.next() < 0.5 ? -1 : 1) * r.range(1, 3) : 0;
     const exitSpeed = r.range(0.3, 2);
     const feeders = angles.map(() => ({ speed: r.range(0.3, 2), weight: r.range(0.3, 4), priority: r.int(0, 3), meanGap: r.range(0.7, 5), length: r.range(1.5, 6), radius: r.range(0.8, 2) }));
-    out.push({ index, policy, angles: angles.map((a) => Math.round(a)), curves: curves.map((c) => Math.round(c)), sizes, exitArc, exitSpeed, feeders });
+    // Drawn from their own stream, so adding diverts left the merge cases (and the pinned ones) as they were.
+    const d = new Rng(seed * 1000 + index);
+    const divert = d.next() < 0.5 ? Math.round((d.next() < 0.5 ? -1 : 1) * d.range(15, 90)) : 0;
+    const spurSpeed = d.range(0.3, 2);
+    out.push({ index, policy, angles: angles.map((a) => Math.round(a)), curves: curves.map((c) => Math.round(c)), sizes, exitArc, exitSpeed, divert, spurSpeed, feeders });
   }
   return out;
 }
@@ -62,7 +70,13 @@ export function runWideMergeCase(c: WideMergeCase, seconds = 300): WideMergeResu
   const eb = Path.from(vec3(0, 0.8, 0), 0);
   if (c.exitArc) eb.straight(0.5).arc(Math.abs(c.exitArc), Math.sign(c.exitArc) * 90).straight(4);
   else eb.straight(8);
-  const out = sim.track({ id: 'out', speed: c.exitSpeed, path: eb.build(), mergePolicy: c.policy }).connect(sink);
+  const out = sim.track({ id: 'out', speed: c.exitSpeed, path: eb.build(), mergePolicy: c.policy });
+  if (c.divert) {
+    const at = eb.position;
+    const on = sim.track({ id: 'on', speed: c.exitSpeed, path: Path.from(at, eb.headingDeg).straight(4).build() }).connect(sink);
+    const spur = sim.track({ id: 'spur', speed: c.spurSpeed, path: Path.from(at, eb.headingDeg + c.divert).straight(4).build() }).connect(new Sink(sim, { id: 'k2' }));
+    out.connect(on, spur);
+  } else out.connect(sink);
   c.angles.forEach((deg, i) => {
     const f = c.feeders[i]!;
     const curve = c.curves[i]!;
@@ -76,12 +90,14 @@ export function runWideMergeCase(c: WideMergeCase, seconds = 300): WideMergeResu
       id: `s${i}`,
       output: t,
       interval: (_s, rng) => rng.exp(f.meanGap),
-      make: (_s, m) =>
-        c.sizes === 'default'
+      make: (_s, m) => ({
+        ...(c.divert ? { dest: (m + i) % 3 ? 'k' : 'k2' } : {}),
+        ...(c.sizes === 'default'
           ? {}
           : c.sizes === 'mixed'
             ? { length: 0.3 + ((m * 7 + i) % 6) * 0.1, width: 0.25 + ((m * 5 + i) % 5) * 0.1 }
-            : { length: [0.3, 1.2, 0.6, 0.9][(m + i) % 4]!, width: [0.6, 0.3, 0.5, 0.8][(m * 3 + i) % 4]!, height: 0.4 },
+            : { length: [0.3, 1.2, 0.6, 0.9][(m + i) % 4]!, width: [0.6, 0.3, 0.5, 0.8][(m * 3 + i) % 4]!, height: 0.4 }),
+      }),
     });
   });
   let overlaps = 0;
