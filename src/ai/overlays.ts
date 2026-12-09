@@ -1,8 +1,24 @@
 import { Crew } from '../core/equipment/crew.js';
 import type { Fleet } from '../core/equipment/fleet.js';
+import { assertKnownKeys } from '../core/keys.js';
 import type { ProximityMonitor } from '../core/proximity.js';
 import type { Simulation } from '../core/simulation.js';
 import type { DecisionLog } from './record.js';
+
+/** A fleet, or anything shaped like one (an id and a list of vehicles). */
+const isFleet = (f: unknown): boolean => !!f && typeof (f as Fleet).id === 'string' && Array.isArray((f as Fleet).vehicles);
+
+/** Check an overlay's options: known keys only, and finite numbers (a typo or NaN would draw nothing, or draw it in the wrong place). */
+function checkOpts(where: string, opts: unknown, known: string[]): void {
+  if (!opts || typeof opts !== 'object' || Array.isArray(opts)) throw new TypeError(`${where}: options must be an object`);
+  assertKnownKeys(opts, known, where);
+  const o = opts as Record<string, unknown>;
+  for (const k of ['height', 'within', 'color']) {
+    const v = o[k];
+    if (v !== undefined && !(typeof v === 'number' && Number.isFinite(v) && (k === 'height' || v >= 0))) throw new TypeError(`${where}: ${k} must be a finite number${k === 'height' ? '' : ' ≥ 0'} (got ${JSON.stringify(v) ?? String(v)})`);
+  }
+  if (o.text !== undefined && typeof o.text !== 'function') throw new TypeError(`${where}: text must be a function (agent) => string | null`);
+}
 
 /** A text marker for `FlowView.setMarkers` (openflow3d/three). */
 export interface AgentMarker {
@@ -33,6 +49,11 @@ export interface AgentMarkerOptions {
 
 /** Markers naming every person and vehicle and what it is doing. Pass to `view.setMarkers`. */
 export function agentMarkers(sources: readonly (Fleet | Crew)[], opts: AgentMarkerOptions = {}): (sim: Simulation) => AgentMarker[] {
+  if (!Array.isArray(sources)) throw new TypeError('agentMarkers: sources must be a list of fleets and crews');
+  sources.forEach((x, i) => {
+    if (!(x instanceof Crew || isFleet(x))) throw new TypeError(`agentMarkers: sources[${i}] is not a fleet or a crew`);
+  });
+  checkOpts('agentMarkers', opts, ['text', 'height', 'color']);
   const h = opts.height ?? 2.2;
   const text = opts.text ?? ((a: AgentState) => `${a.id} · ${a.state}${a.load !== null ? ` · load ${a.load}` : ''}`);
   return () => {
@@ -52,6 +73,8 @@ export function agentMarkers(sources: readonly (Fleet | Crew)[], opts: AgentMark
 
 /** Markers at recent near misses (the last `within` seconds, default 60; none later than now). */
 export function nearMissMarkers(monitor: ProximityMonitor, opts: { within?: number; color?: number } = {}): (sim: Simulation) => AgentMarker[] {
+  if (!monitor || !Array.isArray((monitor as { events?: unknown }).events)) throw new TypeError('nearMissMarkers: monitor must be a ProximityMonitor');
+  checkOpts('nearMissMarkers', opts, ['within', 'color']);
   const within = opts.within ?? 60;
   const color = opts.color ?? 0xd2491b;
   return (sim) => {
@@ -69,6 +92,9 @@ export function nearMissMarkers(monitor: ProximityMonitor, opts: { within?: numb
 
 /** Markers over vehicles showing their latest recorded `assign` decision (the last `within` seconds, default 30; none later than now, so a seek back shows no negative ages). */
 export function decisionMarkers(fleet: Fleet, log: DecisionLog, opts: { within?: number; height?: number; color?: number } = {}): (sim: Simulation) => AgentMarker[] {
+  if (!isFleet(fleet)) throw new TypeError('decisionMarkers: fleet must be a Fleet');
+  if (!log || !Array.isArray((log as { records?: unknown }).records)) throw new TypeError('decisionMarkers: log must be a DecisionLog, { version: 1, records: [...] }');
+  checkOpts('decisionMarkers', opts, ['within', 'height', 'color']);
   const within = opts.within ?? 30;
   const h = opts.height ?? 2.6;
   return (sim) => {
@@ -93,5 +119,8 @@ export function decisionMarkers(fleet: Fleet, log: DecisionLog, opts: { within?:
 
 /** Several marker sources as one. */
 export function combineMarkers(...fns: ((sim: Simulation) => AgentMarker[])[]): (sim: Simulation) => AgentMarker[] {
+  fns.forEach((f, i) => {
+    if (typeof f !== 'function') throw new TypeError(`combineMarkers: argument ${i} is not a marker source (a function sim => markers), got ${f === null ? 'null' : typeof f}`);
+  });
   return (sim) => fns.flatMap((f) => f(sim));
 }

@@ -3198,7 +3198,8 @@
       "fleet: () => FleetPolicy",
       "pending: DecisionRequest[]",
       "release: () => ReleasePolicy",
-      "sim: Simulation"
+      "sim: Simulation",
+      "skipped: number"
     ],
     "DecisionDriverOptions": [
       "reaskAfter?: number"

@@ -124,6 +124,12 @@ is not in the view) throws at once, naming the decision id and point. If an
 answer was valid but no longer fits by the time it is applied, for example
 because another vehicle took the load, the decision is simply asked again.
 
+A decision with nothing to choose (no free vehicle can reach any pickup, no
+task waiting, no station with room) is never asked: the built-in rule handles
+it, which with nothing to choose does nothing. `driver.skipped` counts these, and
+they cost no model calls. A misspelt option (`reaskAftr`) is an error, as it is
+for `languageModelDecider` (`maxCals` would otherwise mean no call budget).
+
 **Waiting costs calls.** A "not now" (`null`) answer is asked again on the
 next step, so a decider that keeps waiting is asked every step: a language
 model that answered `{"wait": true}` to everything made 6,934 calls in 600

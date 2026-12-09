@@ -163,6 +163,14 @@ export class Crew implements FlowNode, BusySource {
     if (opts.walkGraph) for (const [k, p] of Object.entries(opts.walkGraph.waypoints ?? {})) assertPoint(opts.id, `walkGraph.waypoints.${k}`, p, true);
     assertPositive(opts.id, 'speed', opts.speed);
     assertNonNegative(opts.id, 'fatigue', opts.fatigue);
+    // breaks and learning must be objects with their fields: learning: NaN (falsy) or a misspelt field ("frist") used to be ignored.
+    for (const [f, keys] of [['breaks', ['after', 'length']], ['learning', ['first', 'halfLife']]] as const) {
+      const v = opts[f] as Record<string, unknown> | undefined;
+      if (v === undefined) continue;
+      if (!v || typeof v !== 'object' || Array.isArray(v)) throw new Error(`"${opts.id}": ${f} must be { ${keys.join(', ')} } (got ${typeof v === 'number' ? String(v) : JSON.stringify(v)})`);
+      warnUnknownKeys((m) => sim.warn(m), `Crew "${opts.id}" ${f}`, v, keys);
+      for (const k of keys) if (v[k] === undefined) throw new Error(`"${opts.id}": ${f}.${k} is required (${f} is { ${keys.join(', ')} })`);
+    }
     if (opts.breaks) {
       assertPositive(opts.id, 'breaks.after', opts.breaks.after);
       assertNonNegative(opts.id, 'breaks.length', opts.breaks.length);

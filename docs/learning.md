@@ -40,12 +40,20 @@ This "score each choice" layout stays the same size however many vehicles or
 stations a layout has. A policy that learns to score one row works on any
 layout.
 
+A decision with nothing to choose (no free vehicle can reach a pickup, no task
+waiting, every station full) is never offered: the built-in rule handles it
+(with nothing to choose, it does nothing) and the episode goes on. So every
+decision the agent sees has at least one real row in its mask, and
+`invalidAction: 'error'` can always be satisfied by a masked choice.
+
 **Rewards.** By default the reward counts what the scenario delivers: loads
 into sinks, loads onto outbound trucks, and order lines picked. To change it,
 pass counters with weights and a cost per second:
 `reward: { counters: { 'out.consumed': 1 }, perSecond: -0.01 }`. Weights and
-`perSecond` must be finite numbers; anything else is refused when the
-environment is made. An episode (`horizon`) is at most 30 days.
+`perSecond` must be finite numbers, and each counter must be one the scenario
+records (checked like KPI counters, with a "did you mean"); anything else is
+refused when the environment is made, as are a `drive` id that names no fleet,
+crew or order release and an unknown option. An episode (`horizon`) is at most 30 days.
 
 **Repeatability.** The same seed and the same answers always give the same
 episode. If several decisions wait at once, they come one after another with
@@ -61,7 +69,10 @@ parallel environment. It passes `gymnasium.utils.env_checker.check_env` and
 
 A line the server can't use (not JSON, `null`, a number, a list, `params`
 that aren't an object) gets an error reply, `{"id": …, "error": {"message"}}`,
-and the server keeps serving the other environments. One server holds at most
+and the server keeps serving the other environments. So does a param a
+method doesn't take (`horizn` for `horizon`), a `__proto__` key anywhere in a
+request, and an `env` that isn't the whole number `create` returned (`"1"` is
+not `1`; closing an environment that isn't open is an error too). One server holds at most
 256 environments at a time (close the ones you are done with), and `evaluate`
 runs at most 30 days per run. A request may run for 600 s of wall-clock time:
 one that runs longer is stopped, and so are the environments the server holds,

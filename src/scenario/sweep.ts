@@ -3,7 +3,7 @@
 // resource is busiest there.
 
 import { checkSeeds } from './options.js';
-import { type Summary, summarize } from './replicate.js';
+import { type Summary, summaryOf } from './replicate.js';
 
 /** What one run at one offered load reports. */
 export interface SweepSample {
@@ -125,7 +125,7 @@ export async function capacitySweep(opts: SweepOptions): Promise<SweepResult> {
     let busiest: string | null = null;
     for (const n of names) if (busiest === null || utilisation[n]! > utilisation[busiest]!) busiest = n;
     const ratio = load > 0 ? throughput.mean / load : 1;
-    const summary = summarize(runs.map((r) => r.throughput), opts.level);
+    const summary = summaryOf(runs.map((r) => r.throughput), opts.level);
     return { load, throughput, summary, ratio, utilisation, values, busiest, keepsUp: ratio >= keepUp };
   });
   let knee: number | null = null;

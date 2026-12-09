@@ -58,7 +58,10 @@ are paired: compare `perSeed` values seed by seed, or use `pairedComparison`
 candidate's values. `evaluateBatch` reports it as computed. `optimize` and
 `surrogateSearch` minimise it; pass `maximize: true` to them to maximise
 instead (`evaluateBatch` ignores `maximize`). `seeds` must list at least one
-seed.
+seed, each a distinct whole number (the same seed twice is the same run twice,
+which would narrow the interval falsely). An option these functions don't take
+(`budjet`, `objectiv`), or a variable key other than `name`, `path`, `type`,
+`min`, `max` and `choices` (`mni`), is an error naming it, not a silent default.
 
 ## The built-in optimiser
 

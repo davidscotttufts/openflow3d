@@ -43,7 +43,17 @@ const LIMITS = {
   requestMb: limit('REQUEST_MB', 32),
   depth: limit('DEPTH', 64, 10_000, true),
 };
-const METHODS = ['create', 'reset', 'step', 'kpis', 'close', 'policies', 'evaluate'];
+/** Each method's params: a key not listed (a misspelling such as "horizn") is an error, never silently ignored. */
+const PARAMS = {
+  create: ['scenario', 'drive', 'reward', 'horizon', 'maxChoices', 'invalidAction'],
+  reset: ['env', 'seed'],
+  step: ['env', 'actions'],
+  kpis: ['env'],
+  close: ['env'],
+  policies: [],
+  evaluate: ['scenario', 'variables', 'candidates', 'seeds', 'duration', 'objective', 'maximize'],
+};
+const METHODS = Object.keys(PARAMS);
 
 // ---------------------------------------------------------------- the worker
 
@@ -126,6 +136,15 @@ async function handle(msg) {
   if (!method) return fail(`Unknown method "${msg.method}"`);
   const params = msg.params ?? {};
   if (!params || typeof params !== 'object' || Array.isArray(params)) return fail('params must be an object');
+  for (const k of Object.keys(params)) {
+    if (PARAMS[method].includes(k) || params[k] === undefined) continue;
+    const near = PARAMS[method].find((p) => close(k, p));
+    return fail(`${method}: unknown param "${k}"${near ? ` (did you mean "${near}"?)` : ''}; ${method} takes ${PARAMS[method].join(', ') || 'no params'}`);
+  }
+  // An environment id is the whole number create returned: "1" is not 1 (it would match nothing, so close would do nothing).
+  if (PARAMS[method].includes('env') && !(typeof params.env === 'number' && Number.isInteger(params.env) && params.env > 0))
+    return fail(`${method}: env must be an environment id, the whole number create returned (got ${JSON.stringify(params.env) ?? 'nothing'})`);
+  if (method === 'close' && !open.has(params.env)) return fail(`No environment ${params.env}`);
   let envId;
   if (method === 'create') {
     if (open.size >= LIMITS.envs) return fail(`too many environments open (${LIMITS.envs}, set OPENFLOW3D_ENV_MAX_ENVS to change it); close some first`);
@@ -154,6 +173,36 @@ function depthOver(v, max) {
   return false;
 }
 
+/** Whether two names are a likely typo of each other (one edit, or two in a longer word). */
+function close(a, b) {
+  a = a.toLowerCase();
+  b = b.toLowerCase();
+  const d = Array.from({ length: a.length + 1 }, (_, i) => [i]);
+  for (let j = 1; j <= b.length; j++) d[0][j] = j;
+  for (let i = 1; i <= a.length; i++)
+    for (let j = 1; j <= b.length; j++) {
+      d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
+    }
+  return d[a.length][b.length] <= Math.max(1, Math.floor(a.length / 3));
+}
+
+/** Where the first `__proto__` key is in a parsed request (it could reach an object's prototype), or null. Walked without recursion. */
+function protoKey(v) {
+  const stack = [[v, '']];
+  while (stack.length) {
+    const [x, at] = stack.pop();
+    if (!x || typeof x !== 'object') continue;
+    if (Array.isArray(x)) x.forEach((y, i) => stack.push([y, `${at}[${i}]`]));
+    else
+      for (const k of Object.keys(x)) {
+        if (k === '__proto__') return at ? `${at}.${k}` : k;
+        stack.push([x[k], at ? `${at}.${k}` : k]);
+      }
+  }
+  return null;
+}
+
 /** Turn one line into a reply. Nothing a client sends stops the server. */
 async function answer(line) {
   if (line.length > LIMITS.requestMb * 1024 * 1024)
@@ -171,6 +220,8 @@ async function answer(line) {
     const id = typeof msg.id === 'number' || typeof msg.id === 'string' ? msg.id : null;
     return { id, error: { message: `the request is nested more than ${LIMITS.depth} levels deep (a scenario needs about 10; set OPENFLOW3D_ENV_MAX_DEPTH to change it)` } };
   }
+  const proto = protoKey(msg);
+  if (proto) return { id: typeof msg.id === 'number' || typeof msg.id === 'string' ? msg.id : null, error: { message: `the key "__proto__" is not allowed (at ${proto})` } };
   return handle(msg);
 }
 

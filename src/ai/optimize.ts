@@ -1,8 +1,10 @@
 import type { KpiDef } from '../core/export.js';
+import { assertKnownKeys, pickKeys } from '../core/keys.js';
 import { Rng } from '../core/rng.js';
 import { Simulation } from '../core/simulation.js';
 import { type BuiltScenario, buildScenario } from '../scenario/build.js';
-import { type Summary, summarize } from '../scenario/replicate.js';
+import { type Summary, summaryOf } from '../scenario/replicate.js';
+import { checkSeeds } from '../scenario/options.js';
 import { SCENARIO_LIMITS, assertScenario } from '../scenario/validate.js';
 
 /** Something in a scenario an optimiser may change. */
@@ -97,9 +99,16 @@ export function decodeValue(v: DecisionVariable, x: number): unknown {
   return v.type === 'int' ? Math.round(y) : y;
 }
 
+const VARIABLE_KEYS = ['name', 'path', 'type', 'min', 'max', 'choices'];
+/** The options of `evaluateBatch`, `optimize` (with `CmaEs`) and `surrogateSearch`: a misspelt one is an error, not a silent default. */
+export const EVALUATE_KEYS = ['seeds', 'duration', 'objective', 'maximize', 'level'];
+const CMA_KEYS = ['seed', 'popSize', 'sigma', 'start'];
+
 /** Check a variable's shape: a safe name and path, and bounds or choices that make sense. */
 function checkVariable(v: DecisionVariable, i: number): void {
-  if (!v || typeof v !== 'object') throw new Error(`variables[${i}]: must be { name, path, … }`);
+  if (!v || typeof v !== 'object' || Array.isArray(v)) throw new Error(`variables[${i}]: must be { name, path, … }`);
+  // A misspelt bound ("mni") would otherwise leave the variable unbounded on that side.
+  assertKnownKeys(v, VARIABLE_KEYS, `variables[${i}]${typeof v.name === 'string' && v.name ? ` (${v.name})` : ''}`, 'key');
   if (typeof v.name !== 'string' || !v.name) throw new Error(`variables[${i}]: name must be a non-empty string`);
   if (UNSAFE_KEYS.has(v.name)) throw new Error(`variables[${i}]: the name "${v.name}" is not allowed`);
   if (typeof v.path !== 'string' || !v.path) throw new Error(`${v.name}: path must be a non-empty string`);
@@ -230,9 +239,13 @@ function runOnce(spec: unknown, seed: number, duration?: number): { kpis: Record
  * as computed; `maximize` has no effect here.
  */
 export function evaluateBatch(scenario: unknown, vars: readonly DecisionVariable[], candidates: readonly (readonly number[] | Record<string, unknown>)[], opts: EvaluateOptions = {}): Evaluation[] {
+  if (opts === null || typeof opts !== 'object' || Array.isArray(opts)) throw new Error('evaluateBatch: options must be an object');
+  assertKnownKeys(opts, EVALUATE_KEYS, 'evaluateBatch');
   const seeds = opts.seeds ?? [1, 2, 3];
   if (!Array.isArray(seeds) || !seeds.length) throw new Error('evaluateBatch: seeds must list at least one seed');
   for (const s of seeds) if (!Number.isFinite(s)) throw new Error(`evaluateBatch: seed ${String(s)} is not a number`);
+  // Distinct whole numbers: the same seed twice is the same run twice, a falsely narrow interval.
+  checkSeeds(seeds, 'evaluateBatch');
   if (!Array.isArray(candidates)) throw new Error('evaluateBatch: candidates must be a list');
   if (opts.duration != null && !(typeof opts.duration === 'number' && opts.duration > 0 && opts.duration <= SCENARIO_LIMITS.maxDuration)) throw new Error(`evaluateBatch: duration must be a number of seconds > 0 and at most ${SCENARIO_LIMITS.maxDuration} (30 days) (got ${String(opts.duration)})`);
   return candidates.map((c, ci) => {
@@ -255,9 +268,9 @@ export function evaluateBatch(scenario: unknown, vars: readonly DecisionVariable
     });
     return {
       values,
-      objective: summarize(perSeed, opts.level),
+      objective: summaryOf(perSeed, opts.level),
       perSeed,
-      kpis: Object.fromEntries(names.map((n) => [n, summarize(runs.map((r) => r.kpis[n]!), opts.level)])),
+      kpis: Object.fromEntries(names.map((n) => [n, summaryOf(runs.map((r) => r.kpis[n]!), opts.level)])),
     };
   });
 }
@@ -309,8 +322,11 @@ export class CmaEs {
     readonly vars: readonly DecisionVariable[],
     opts: CmaOptions = {},
   ) {
+    if (!Array.isArray(vars)) throw new Error('CmaEs: vars must be a list of decision variables');
     const n = vars.length;
     if (!n) throw new Error('CmaEs: no variables');
+    if (opts === null || typeof opts !== 'object' || Array.isArray(opts)) throw new Error('CmaEs: options must be an object');
+    assertKnownKeys(opts, CMA_KEYS, 'CmaEs');
     checkVariables(vars);
     if (opts.sigma !== undefined && !(Number.isFinite(opts.sigma) && opts.sigma > 0)) throw new Error(`CmaEs: sigma must be a number > 0 (a share of each range, e.g. 0.3), not ${opts.sigma}`);
     if (opts.popSize !== undefined && !(Number.isInteger(opts.popSize) && opts.popSize >= 2)) throw new Error(`CmaEs: popSize must be a whole number ≥ 2, not ${opts.popSize}`);
@@ -450,9 +466,13 @@ export interface OptimizeResult {
  * with integers) are evaluated once.
  */
 export function optimize(scenario: unknown, vars: readonly DecisionVariable[], opts: OptimizeOptions = {}): OptimizeResult {
-  const es = new CmaEs(vars, opts);
+  if (opts === null || typeof opts !== 'object' || Array.isArray(opts)) throw new Error('optimize: options must be an object');
+  // A misspelt option ("budjet") would otherwise run with the default silently.
+  assertKnownKeys(opts, [...EVALUATE_KEYS, ...CMA_KEYS, 'budget', 'patience'], 'optimize');
+  const es = new CmaEs(vars, pickKeys(opts, CMA_KEYS));
   const seeds = opts.seeds ?? [1, 2, 3];
-  if (!seeds.length) throw new Error('optimize: seeds must list at least one seed');
+  if (!Array.isArray(seeds) || !seeds.length) throw new Error('optimize: seeds must list at least one seed');
+  checkSeeds(seeds, 'optimize');
   const budget = opts.budget ?? 300;
   if (!(Number.isFinite(budget) && budget > 0)) throw new Error(`optimize: budget must be a number of runs > 0, not ${budget}`);
   if (opts.patience !== undefined && !(Number.isInteger(opts.patience) && opts.patience >= 1)) throw new Error(`optimize: patience must be a whole number ≥ 1, not ${opts.patience}`);
@@ -470,7 +490,7 @@ export function optimize(scenario: unknown, vars: readonly DecisionVariable[], o
       let e = seen.get(key);
       if (!e) {
         if (runs + seeds.length > budget) return Infinity;
-        e = evaluateBatch(scenario, vars, [c], { ...opts, seeds })[0]!;
+        e = evaluateBatch(scenario, vars, [c], { ...pickKeys(opts, EVALUATE_KEYS), seeds })[0]!;
         runs += seeds.length;
         seen.set(key, e);
         history.push(e);

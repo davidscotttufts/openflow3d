@@ -33,6 +33,10 @@ while not done:
   for order release. Use `obs["mask"]` (or `info["action_mask"]`) for masking.
   An action outside the mask takes the first choice; pass
   `invalid_action="error"` to raise instead (useful while debugging masking).
+  A decision with nothing to choose (every station full, no reachable pickup)
+  is never offered: the built-in rule handles it. So the mask of a decision
+  always has at least one real choice, and in `Openflow3dParallelEnv` an agent
+  with an all-zero mask simply has nothing to decide this step.
 - **Observations** are raw features (metres, seconds, counts, priorities), so
   the Box is unbounded; normalise in your agent.
 - **Rewards** count loads delivered into sinks by default; pass

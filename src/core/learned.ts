@@ -6,6 +6,7 @@
 import type { CrewPolicy } from './equipment/crew.js';
 import type { FleetPolicy } from './equipment/fleet.js';
 import type { ReleasePolicy } from './demand.js';
+import { assertKnownKeys } from './keys.js';
 import { registerPolicy } from './policy.js';
 import { type AssignView, type ChooseTaskView, type StationView, assignView, chooseTaskView, stationView } from './views.js';
 
@@ -79,12 +80,15 @@ const MLP_MAX_PARAMS = 1_000_000;
 
 /** Check a network's shape for `inputs` features; throws on a mistake. */
 export function checkMlp(net: MlpSpec, inputs: number): void {
-  if (!net || !Array.isArray(net.layers) || !net.layers.length) throw new Error('network needs at least one layer');
+  if (!net || typeof net !== 'object' || !Array.isArray(net.layers) || !net.layers.length) throw new Error('network needs at least one layer');
+  assertKnownKeys(net, ['layers'], 'network', 'key');
   if (net.layers.length > MLP_MAX_LAYERS) throw new Error(`network has ${net.layers.length} layers; at most ${MLP_MAX_LAYERS} are allowed`);
   let n = inputs;
   let params = 0;
   net.layers.forEach((l, k) => {
     if (!l || typeof l !== 'object') throw new Error(`layer ${k}: must be { w, b, act? }`);
+    // A misspelt key ("activation" for "act") would otherwise be ignored and its default used.
+    assertKnownKeys(l, ['w', 'b', 'act'], `layer ${k}`, 'key');
     if (Array.isArray(l.b)) {
       params += l.b.length * (n + 1);
       // Checked before the rows are walked, so an oversized network fails at once.
@@ -155,13 +159,14 @@ for (const kind of ['fleet', 'crew', 'release'] as const) {
   registerPolicy(
     `${kind}.linear`,
     kind,
-    (p) => linearPolicy(kind, (p.weights as number[] | undefined) ?? DEFAULT_WEIGHTS[kind], p.scale as number[] | undefined),
+    (p) => (assertKnownKeys(p, ['weights', 'scale'], `${kind}.linear`, 'param'), linearPolicy(kind, (p.weights as number[] | undefined) ?? DEFAULT_WEIGHTS[kind], p.scale as number[] | undefined)),
     `Highest weighted sum of ${names} ({ weights, scale? }).`,
   );
   registerPolicy(
     `${kind}.mlp`,
     kind,
     (p) => {
+      assertKnownKeys(p, ['net', 'scale'], `${kind}.mlp`, 'param');
       if (!p.net) throw new Error(`${kind}.mlp needs params.net ({ layers: [{ w, b, act }] })`);
       return mlpPolicy(kind, p.net as MlpSpec, p.scale as number[] | undefined);
     },

@@ -1,5 +1,6 @@
 import { Rng } from '../core/rng.js';
-import { type DecisionVariable, type EvaluateOptions, type Evaluation, decodeValue, evaluateBatch } from './optimize.js';
+import { assertKnownKeys, pickKeys } from '../core/keys.js';
+import { type DecisionVariable, EVALUATE_KEYS, type EvaluateOptions, type Evaluation, decodeValue, evaluateBatch } from './optimize.js';
 
 /** Predicts an objective from a point in unit space ([0, 1] per variable). */
 export interface Surrogate {
@@ -137,6 +138,9 @@ export interface SurrogateSearchResult {
  * bounds on every variable (min and max, or choices).
  */
 export function surrogateSearch(scenario: unknown, vars: readonly DecisionVariable[], opts: SurrogateSearchOptions = {}): SurrogateSearchResult {
+  if (!Array.isArray(vars)) throw new Error('surrogateSearch: vars must be a list of decision variables');
+  if (opts === null || typeof opts !== 'object' || Array.isArray(opts)) throw new Error('surrogateSearch: options must be an object');
+  assertKnownKeys(opts, [...EVALUATE_KEYS, 'budget', 'initial', 'screen', 'seed', 'fit'], 'surrogateSearch');
   const d = vars.length;
   if (!d) throw new Error('surrogateSearch: give at least one variable');
   for (const v of vars) {
@@ -174,7 +178,7 @@ export function surrogateSearch(scenario: unknown, vars: readonly DecisionVariab
     const key = JSON.stringify(x);
     if (seen.has(key)) return false;
     if (runs + seeds.length > budget) return false;
-    const e = evaluateBatch(scenario, vars, [x], { ...opts, seeds })[0]!;
+    const e = evaluateBatch(scenario, vars, [x], { ...pickKeys(opts, EVALUATE_KEYS), seeds })[0]!;
     runs += seeds.length;
     seen.set(key, e);
     history.push(e);

@@ -2,8 +2,10 @@ import { TruckDock } from '../core/equipment/dock.js';
 import { Sink } from '../core/equipment/sink.js';
 import { CHOICE_FEATURES, type LearnedPoint, choiceFeatures } from '../core/learned.js';
 import type { PolicyKind } from '../core/policy.js';
+import { assertKnownKeys } from '../core/keys.js';
 import { Simulation } from '../core/simulation.js';
 import { type BuiltScenario, buildScenario } from '../scenario/build.js';
+import { validateKpis } from '../scenario/kpicheck.js';
 import { SCENARIO_LIMITS, assertScenario } from '../scenario/validate.js';
 import type { ScenarioSpec } from '../scenario/spec.js';
 import { type DecisionAnswer, DecisionDriver, type DecisionRequest } from './driver.js';
@@ -120,7 +122,9 @@ export class ScenarioEnv {
     readonly opts: EnvOptions,
   ) {
     this.spec = assertScenario(scenario);
-    if (!opts || typeof opts !== 'object') throw new Error('ScenarioEnv: options must be { drive: [ids], … }');
+    if (!opts || typeof opts !== 'object' || Array.isArray(opts)) throw new Error('ScenarioEnv: options must be { drive: [ids], … }');
+    // A misspelt option ("horizn") would otherwise silently use the default.
+    assertKnownKeys(opts, ['drive', 'reward', 'horizon', 'maxChoices', 'invalidAction'], 'ScenarioEnv');
     this.maxChoices = opts.maxChoices ?? 16;
     if (!(Number.isInteger(this.maxChoices) && this.maxChoices >= 1 && this.maxChoices <= MAX_CHOICES)) throw new Error(`maxChoices must be a whole number ≥ 1 and at most ${MAX_CHOICES} (got ${String(opts.maxChoices)})`);
     if (opts.horizon != null && !(typeof opts.horizon === 'number' && Number.isFinite(opts.horizon) && opts.horizon > 0 && opts.horizon <= SCENARIO_LIMITS.maxDuration)) throw new Error(`horizon must be a finite number of seconds > 0 and at most ${SCENARIO_LIMITS.maxDuration} (30 days) (got ${String(opts.horizon)})`);
@@ -129,12 +133,27 @@ export class ScenarioEnv {
     if (!Array.isArray(opts.drive) || !opts.drive.length) throw new Error('drive: name at least one fleet, crew or order release');
     opts.drive.forEach((d, i) => {
       if (typeof d !== 'string') throw new Error(`drive[${i}]: expected an id (a string), got ${JSON.stringify(d)}`);
+      if (opts.drive.indexOf(d) !== i) throw new Error(`drive[${i}]: "${d}" is already listed (drive[${opts.drive.indexOf(d)}])`);
     });
+    // Build once now, so a drive id or reward counter that names nothing is an error here, not at reset (or never).
+    const { sim, built } = this.build(this.spec.seed ?? 1);
+    const counters = opts.reward?.counters;
+    if (counters) {
+      const kpis = Object.keys(counters).map((c) => ({ name: c, count: c }));
+      const issues = validateKpis(sim, { ...built, spec: { ...built.spec, kpis } });
+      if (issues.length) {
+        const msg = issues.map((i) => {
+          const name = kpis[Number(/^kpis\[(\d+)\]/.exec(i.path)?.[1])]?.name;
+          return `reward.counters["${name}"]: ${i.message.replace(/^KPI "[^"]*" reads /, '').replace(/; it will read 0$/, '; it would always add 0 reward')}`;
+        });
+        throw new Error(msg.join('\n'));
+      }
+    }
   }
 
-  /** Start an episode with this seed and run to the first decision. */
-  reset(seed?: number): EnvStep {
-    const sim = new Simulation({ seed: seed ?? this.spec.seed ?? 1, dt: this.spec.dt, streams: this.spec.streams });
+  /** A new simulation of the scenario with the driven equipment's decisions handed to a `DecisionDriver`. */
+  private build(seed: number): { sim: Simulation; built: BuiltScenario; driver: DecisionDriver } {
+    const sim = new Simulation({ seed, dt: this.spec.dt, streams: this.spec.streams });
     const driver = new DecisionDriver(sim);
     const found = new Set<string>();
     const built = buildScenario(sim, this.spec, {
@@ -149,6 +168,12 @@ export class ScenarioEnv {
     });
     const missing = this.opts.drive.filter((d) => !found.has(d));
     if (missing.length) throw new Error(`drive: no fleet, crew or order release with id ${missing.map((m) => `"${m}"`).join(', ')}`);
+    return { sim, built, driver };
+  }
+
+  /** Start an episode with this seed and run to the first decision. */
+  reset(seed?: number): EnvStep {
+    const { sim, built, driver } = this.build(seed ?? this.spec.seed ?? 1);
     this.sim = sim;
     this.built = built;
     this.driver = driver;

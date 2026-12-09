@@ -35,7 +35,7 @@ const r = replicateScenario(scenario, { seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], 
 r.summary[0]; // { n: 10, mean, sd, half, low, high, level: 0.95 }
 ```
 
-With fewer than two seeds there is no interval: `half`, `low` and `high` are `NaN`, not 0. A KPI that some run did not give a number for (missing, or NaN) has a NaN summary, and a warning names it.
+With fewer than two seeds there is no interval: `half`, `low` and `high` are `NaN`, not 0. A KPI that some run did not give a number for (missing, or NaN) has a NaN summary, and a warning names it. `summarize(values)` itself refuses a value that isn't a finite number, naming its index, and `replicateScenario` refuses an option it doesn't know (`seds` for `seeds`) rather than running with the default. A named stream needs a non-empty string name.
 
 `pairedComparison(baseline, variant, { seeds })` runs both on the same seeds and pairs the runs. Each KPI comes back with `base`, `variant`, `diff`, `relative` and `significant` (the interval excludes zero). KPIs are paired by name: a KPI only one arm has is left out with a warning, and two arms with no name in common are an error. When the baseline mean is 0, `relative` is `NaN` (`null` in JSON) and `note` says why. For runs in Web Workers, `summarizeResults(await pool.replicate(scenario, seeds))` and `pairResults(baseResults, variantResults)` do the same with `ScenarioPool` results (paired by position, so run both with the same seeds in the same order). `summarize(values)` and `tCritical(df, level)` are there for your own numbers. From the command line: `openflow3d compare base.json variant.json --seeds 1-10`.
 
