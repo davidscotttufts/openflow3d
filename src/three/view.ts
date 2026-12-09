@@ -1151,7 +1151,8 @@ export class FlowView {
     const go = (now: number) => {
       this.walkRaf = 0;
       if (this.running || this.disposed || this.mode !== 'walk') return;
-      const dt = Math.min(0.1, (now - this.walkLast) / 1000);
+      // A frame stamp can be earlier than the key press that started the loop: never step backwards.
+      const dt = Math.min(0.1, Math.max(0, (now - this.walkLast) / 1000));
       this.walkLast = now;
       if (this.stepWalk(dt) || this.walkKeys.size) {
         this.render();
