@@ -103,6 +103,14 @@ describe('scene link work budget', () => {
       await expect(encodeSceneLink({ scenario } as never, VERSION)).rejects.toMatchObject({ code: 'shape' });
   });
 
+  it('says valid JSON nested too deeply is nested too deeply, not invalid', async () => {
+    const { decodeSceneLink } = await import('../src/standalone/link.js');
+    const deep = `{"t":"x","s":{"version":1,"nodes":[],"x":${'['.repeat(200_000)}${']'.repeat(200_000)}}}`;
+    const frag = `s1=${deflateRawSync(deep).toString('base64url')}`;
+    expect(frag.length).toBeLessThan(32_768);
+    await expect(decodeSceneLink(frag)).rejects.toMatchObject({ code: 'json', message: "The link's scenario is nested too deeply to read." });
+  });
+
   it('every example and cookbook scenario is well within the budget', () => {
     const files = [
       ...readdirSync('examples/scenarios').filter((f: string) => f.endsWith('.json')).map((f: string) => `examples/scenarios/${f}`),

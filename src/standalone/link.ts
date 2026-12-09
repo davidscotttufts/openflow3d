@@ -172,6 +172,8 @@ export async function decodeSceneLink(fragment: string): Promise<SceneLink> {
     });
   } catch (e) {
     if (e instanceof LinkError) throw e;
+    // Valid JSON nested deeper than the parser's stack.
+    if (e instanceof RangeError) throw new LinkError('json', "The link's scenario is nested too deeply to read.");
     throw new LinkError('json', "The link's scenario is not valid JSON.");
   }
   const isObj = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === 'object' && !Array.isArray(v);
