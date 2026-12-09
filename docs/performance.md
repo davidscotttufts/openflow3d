@@ -51,7 +51,8 @@ const reps = await pool.replicate(baseline, [1, 2, 3, 4, 5], { duration: 8 * 360
 pool.close();
 ```
 
-- **Results:** each result has the scenario's KPIs, the simulated time and the run's wall-clock time. Pass `counters: true` to get every counter too.
+- **Results:** each result has the scenario's KPIs, the seed it ran with, the simulated time and the run's wall-clock time. Pass `counters: true` to get every counter too.
+- **Size:** at most twice the CPUs (`navigator.hardwareConcurrency`, or Node's `availableParallelism()`); more workers only use more memory. A misspelt run option (`durration`) is an error, not a silent default.
 - **Determinism:** runs are deterministic, so a seed gives the same KPIs in any worker.
 - **Speed:** in Chrome, four 4-hour runs of the distribution-centre example finished in about 0.6 s in total.
 - **Your own worker script:** call `serveRuns()` from `openflow3d/worker` in it instead of using the bundled one. It works in browser workers and in Node `worker_threads`.

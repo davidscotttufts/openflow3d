@@ -1,3 +1,5 @@
+import { assertKnownKeys } from '../core/keys.js';
+import { SCENARIO_LIMITS } from './limits.js';
 import type { NodeSpec, Point, ScenarioSpec } from './spec.js';
 
 type P3 = [number, number, number];
@@ -87,6 +89,7 @@ interface Seg extends GraphSegment {
  * `graphToScenario` makes a scenario from the result.
  */
 export function conveyorGraph(input: ConveyorGraphInput, opts: ConveyorGraphOptions = {}): ConveyorGraph {
+  checkGraphInput(input, opts);
   const MERGE = opts.merge ?? 0.05;
   const MERGE_H = opts.mergeHeight ?? 0.1;
   const SNAP = opts.snap ?? 1.0;
@@ -321,6 +324,55 @@ export function conveyorGraph(input: ConveyorGraphInput, opts: ConveyorGraphOpti
   };
 }
 
+const GRAPH_OPTIONS = ['merge', 'mergeHeight', 'snap', 'stub', 'ring', 'fillet', 'offset', 'kindPriority', 'width'];
+const isP3 = (p: unknown): p is P3 => Array.isArray(p) && p.length === 3 && p.every((x) => typeof x === 'number' && Number.isFinite(x));
+const show = (v: unknown) => (Array.isArray(v) ? `[${v.map((x) => (typeof x === 'string' ? JSON.stringify(x) : String(x))).join(', ')}]` : typeof v === 'string' ? JSON.stringify(v) : String(v));
+
+/**
+ * Check a drawing and options up front, naming the piece and field: a piece
+ * with a coordinate that is not a number was dropped silently, and a string
+ * coordinate crashed deep inside.
+ */
+function checkGraphInput(input: ConveyorGraphInput, opts: ConveyorGraphOptions): void {
+  const bad = (what: string, must: string, v: unknown) => {
+    throw new Error(`conveyorGraph: ${what} must be ${must}, not ${show(v)}`);
+  };
+  if (input === null || typeof input !== 'object' || Array.isArray(input)) bad('input', '{ segments: [{ a, b }], markers? }', input);
+  if (!Array.isArray(input.segments)) bad('segments', 'a list of pieces { a: [x, y, z], b: [x, y, z] }', input.segments);
+  input.segments.forEach((s, i) => {
+    const at = `segments[${i}]`;
+    if (s === null || typeof s !== 'object' || Array.isArray(s)) bad(at, 'a piece { a: [x, y, z], b: [x, y, z] }', s);
+    for (const k of ['a', 'b'] as const) if (!isP3(s[k])) bad(`${at}.${k}`, '[x, y, z] of finite numbers (metres)', s[k]);
+    if (s.arc !== undefined) {
+      const a = s.arc;
+      if (!(a && typeof a === 'object' && [a.cx, a.cz, a.sweep].every((x) => typeof x === 'number' && Number.isFinite(x)) && a.sweep !== 0)) bad(`${at}.arc`, '{ cx, cz, sweep } of finite numbers, sweep ≠ 0', JSON.stringify(a));
+    }
+    if (s.flow !== undefined && s.flow !== 'ab' && s.flow !== 'ba') bad(`${at}.flow`, '"ab" or "ba"', s.flow);
+    if (s.width !== undefined && !(typeof s.width === 'number' && Number.isFinite(s.width) && s.width > 0)) bad(`${at}.width`, 'a width in metres > 0', s.width);
+    if (s.kind !== undefined && typeof s.kind !== 'string') bad(`${at}.kind`, 'a string', s.kind);
+  });
+  if (input.markers !== undefined) {
+    if (!Array.isArray(input.markers)) bad('markers', 'a list of { at: [x, y, z], role }', input.markers);
+    input.markers.forEach((m, i) => {
+      if (m === null || typeof m !== 'object') bad(`markers[${i}]`, '{ at: [x, y, z], role }', m);
+      if (!isP3(m.at)) bad(`markers[${i}].at`, '[x, y, z] of finite numbers (metres)', m.at);
+      if (m.role !== 'start' && m.role !== 'end') bad(`markers[${i}].role`, '"start" or "end"', m.role);
+    });
+  }
+  if (opts === null || typeof opts !== 'object' || Array.isArray(opts)) bad('options', 'an object', opts);
+  assertKnownKeys(opts, GRAPH_OPTIONS, 'conveyorGraph');
+  const num = (k: keyof ConveyorGraphOptions, positive: boolean) => {
+    const v = opts[k];
+    if (v !== undefined && !(typeof v === 'number' && Number.isFinite(v) && (positive ? v > 0 : v >= 0))) bad(k, positive ? 'a number > 0 (metres)' : 'a number ≥ 0 (metres)', v);
+  };
+  num('merge', true);
+  num('mergeHeight', true);
+  num('width', true);
+  for (const k of ['snap', 'stub', 'ring', 'fillet'] as const) num(k, false);
+  if (opts.offset !== undefined && !isP3(opts.offset)) bad('offset', '[x, y, z] of finite numbers (metres)', opts.offset);
+  if (opts.kindPriority !== undefined && !(Array.isArray(opts.kindPriority) && opts.kindPriority.every((x) => typeof x === 'string'))) bad('kindPriority', 'a list of kinds (strings)', opts.kindPriority);
+}
+
 function mostCommon(xs: string[]): string | undefined {
   const m = new Map<string, number>();
   for (const x of xs) m.set(x, (m.get(x) ?? 0) + 1);
@@ -384,6 +436,17 @@ export interface GraphScenarioOptions {
  * each run nothing feeds, and a sink after each run that feeds nothing.
  */
 export function graphToScenario(graph: ConveyorGraph, opts: GraphScenarioOptions = {}): ScenarioSpec {
+  if (!graph || typeof graph !== 'object' || !Array.isArray(graph.runs) || !Array.isArray(graph.sources) || !Array.isArray(graph.sinks))
+    throw new TypeError('graphToScenario: graph must be what conveyorGraph returns ({ runs, sources, sinks })');
+  if (opts === null || typeof opts !== 'object' || Array.isArray(opts)) throw new TypeError('graphToScenario: options must be an object');
+  assertKnownKeys(opts, ['name', 'speed', 'rate'], 'graphToScenario');
+  // Checked here, like layoutToScenario, so a bad figure is named as the option given, not as a scenario field.
+  const rate = opts.rate ?? 120;
+  if (!(typeof rate === 'number' && Number.isFinite(rate) && rate > 0 && rate <= SCENARIO_LIMITS.maxRate))
+    throw new Error(`graphToScenario: rate must be arrivals per hour, > 0 and ≤ ${SCENARIO_LIMITS.maxRate}, not ${show(rate)}`);
+  const speed = opts.speed ?? 0.6;
+  if (!(typeof speed === 'number' && Number.isFinite(speed) && speed > 0)) throw new Error(`graphToScenario: speed must be metres per second > 0, not ${show(speed)}`);
+  if (opts.name !== undefined && typeof opts.name !== 'string') throw new TypeError(`graphToScenario: name must be a string, not ${show(opts.name)}`);
   const nodes: NodeSpec[] = [];
   const sinks = new Set(graph.sinks);
   const sources = new Set(graph.sources);
@@ -393,12 +456,12 @@ export function graphToScenario(graph: ConveyorGraph, opts: GraphScenarioOptions
       type: 'track',
       id: r.id,
       path: { start: first as Point, segments: rest.map((p) => ({ to: p as Point })) },
-      speed: opts.speed ?? 0.6,
+      speed,
       width: r.width,
       style: r.kind === 'belt' ? 'belt' : 'roller',
       exits: sinks.has(r.id) ? ['sink'] : r.exits,
     });
-    if (sources.has(r.id)) nodes.push({ type: 'source', id: `${r.id}-in`, output: r.id, interval: { exp: Math.round((3600 / (opts.rate ?? 120)) * 1000) / 1000 } });
+    if (sources.has(r.id)) nodes.push({ type: 'source', id: `${r.id}-in`, output: r.id, interval: { exp: Math.round((3600 / rate) * 1000) / 1000 } });
   }
   if (sinks.size) nodes.push({ type: 'sink', id: 'sink' });
   return { version: 1, name: opts.name ?? 'Conveyor graph', nodes, kpis: sinks.size ? [{ name: 'Throughput', rate: 'sink.consumed' }] : [] };

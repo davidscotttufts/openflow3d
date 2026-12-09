@@ -1,3 +1,4 @@
+import { assertKnownKeys } from '../core/keys.js';
 import { SCENARIO_LIMITS } from './limits.js';
 import type { NodeSpec, Point, ScenarioSpec } from './spec.js';
 
@@ -66,6 +67,7 @@ const dist = (a: [number, number], b: [number, number]) => Math.hypot(a[0] - b[0
  */
 export function layoutToScenario(input: Layout, opts: LayoutOptions = {}): ScenarioSpec {
   const layout = checkLayout(input);
+  assertKnownKeys(opts, ['name', 'height', 'snap', 'speed', 'processTime', 'rate', 'onWarning'], 'layoutToScenario');
   const warn = opts.onWarning ?? (() => {});
   const h = opts.height ?? 0.8;
   const snap = opts.snap ?? 0.5;
@@ -371,10 +373,14 @@ const UNITS: Record<number, number> = { 1: 0.0254, 2: 0.3048, 4: 0.001, 5: 0.01,
  * blocks (INSERT), circles and closed polylines on station layers are stations.
  */
 export function dxfToLayout(text: string, opts: DxfOptions = {}): Layout {
+  assertKnownKeys(opts, ['scale', 'conveyorLayer', 'stationLayer', 'stableIds', 'onWarning'], 'dxfToLayout');
   if (opts.scale !== undefined && !(typeof opts.scale === 'number' && opts.scale >= DXF_SCALE[0] && opts.scale <= DXF_SCALE[1]))
     throw new Error(`dxfToLayout: scale must be metres per drawing unit, from ${DXF_SCALE[0]} to ${DXF_SCALE[1]}, not ${opts.scale}`);
   const { entities, insunits } = parseDxf(text);
   const k = opts.scale ?? (insunits !== null ? (UNITS[insunits] ?? 1) : 1);
+  const warn = opts.onWarning ?? (() => {});
+  if (opts.scale === undefined && (insunits === null || UNITS[insunits] === undefined) && entities.length)
+    warn(`no drawing units ($INSUNITS ${insunits === null ? 'missing' : `${insunits}, ${insunits === 0 ? 'unitless' : 'not one of mm, cm, m, in, ft'}`}): coordinates are treated as metres; give the scale (metres per drawing unit, e.g. 0.001 for mm) if they are not`);
   const convLayer = opts.conveyorLayer ?? /conv|belt|roller/i;
   const stLayer = opts.stationLayer ?? /stat|pick|pack|work/i;
   const num = (e: DxfEntity, code: number, d = 0) => {
@@ -389,7 +395,6 @@ export function dxfToLayout(text: string, opts: DxfOptions = {}): Layout {
     const h = e.codes.find((c) => c[0] === 5)?.[1];
     return h ? h.toUpperCase() : hash(`${e.layer}|${pts.map((p) => `${round(p[0])},${round(p[1])}`).join(';')}`);
   };
-  const warn = opts.onWarning ?? (() => {});
   const what = (e: DxfEntity) => `${e.type}${e.codes.find((c) => c[0] === 5) ? ` ${e.codes.find((c) => c[0] === 5)![1]}` : ''} on layer "${e.layer}"`;
   // Entities skipped for coordinates that are not (finite) numbers, counted for one summary warning.
   let notNumbers = 0;
@@ -410,7 +415,16 @@ export function dxfToLayout(text: string, opts: DxfOptions = {}): Layout {
       if (e.type === 'LINE') piece(e, [[num(e, 10) * k, num(e, 20) * k], [num(e, 11) * k, num(e, 21) * k]]);
       else if (e.type === 'LWPOLYLINE' || e.type === 'POLYLINE') piece(e, polyline(e, k));
       // An ARC is always stored counter-clockwise, whatever way the belt runs: let the join turn it round.
-      else if (e.type === 'ARC') piece(e, arcPoints(num(e, 10) * k, num(e, 20) * k, num(e, 40) * k, num(e, 50), num(e, 51)), true);
+      else if (e.type === 'ARC') {
+        // A radius ≤ 0 (some exporters write a mirrored arc so) would put the arc on the far side of its centre.
+        const r = num(e, 40);
+        if (!(r > 0)) {
+          if (Number.isNaN(r)) nan(e, [[NaN, NaN]]);
+          else warn(`${what(e)}: radius ${r} must be > 0, skipped`);
+          continue;
+        }
+        piece(e, arcPoints(num(e, 10) * k, num(e, 20) * k, r * k, num(e, 50), num(e, 51)), true);
+      }
     } else if (stLayer.test(e.layer)) {
       if (e.type === 'INSERT' || e.type === 'CIRCLE' || e.type === 'POINT') {
         station(e, { at: [num(e, 10) * k, num(e, 20) * k], yaw: e.type === 'INSERT' ? -num(e, 50) : 0 });

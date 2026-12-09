@@ -22,6 +22,8 @@ export interface RunResult {
   kpis: { name: string; value: number }[];
   /** Simulated seconds. */
   time: number;
+  /** The seed the run used (the request's, else the scenario's), so results can be paired by seed in any order. */
+  seed?: number;
   /** Wall-clock milliseconds the run took in the worker. */
   ms: number;
   counters?: Record<string, number>;

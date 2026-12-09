@@ -54,7 +54,12 @@ says how sure the mean is) and include loads well past the knee so the
 plateau shows. Loads must be distinct numbers, and a run whose throughput
 is not a finite number stops the sweep with an error naming the load and
 seed. The binding resource is the busiest one *you report*, so report every
-resource that could plausibly limit the system.
+resource that could plausibly limit the system. A utilisation or value that
+some runs at a load do not report is left out of that mean (it is not counted
+as idle or as 0): the point's `missing` counts the runs without it, and one
+warning lists them. Options are checked before any run: an unknown key
+(`keepup`), a `run` that is not a function or a `level` other than 0.9, 0.95
+or 0.99 is an error.
 
 ## Seeing the bottleneck
 

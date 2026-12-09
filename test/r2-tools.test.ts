@@ -163,7 +163,7 @@ describe('DXF import: empty and degenerate entities', () => {
   const conveyor: [number, string | number][] = [[0, 'LINE'], [8, 'CONVEYOR'], [10, 0], [20, 0], [11, 5], [21, 0]];
   it('skips an empty station polyline with a warning (it threw "Cannot read properties of undefined")', () => {
     const warnings: string[] = [];
-    const l = dxfToLayout(dxf(conveyor, [[0, 'LWPOLYLINE'], [5, 'A1'], [8, 'STATIONS'], [90, 0], [70, 1]]), { onWarning: (m) => warnings.push(m) });
+    const l = dxfToLayout(dxf(conveyor, [[0, 'LWPOLYLINE'], [5, 'A1'], [8, 'STATIONS'], [90, 0], [70, 1]]), { scale: 1, onWarning: (m) => warnings.push(m) });
     expect(l.stations).toEqual([]);
     expect(l.conveyors.length).toBe(1);
     expect(warnings).toEqual(['LWPOLYLINE A1 on layer "STATIONS": a polyline with no points, skipped']);
@@ -171,7 +171,7 @@ describe('DXF import: empty and degenerate entities', () => {
 
   it('skips a zero-length conveyor line and an empty conveyor polyline', () => {
     const warnings: string[] = [];
-    const l = dxfToLayout(dxf(conveyor, [[0, 'LINE'], [8, 'CONVEYOR'], [10, 7], [20, 7], [11, 7], [21, 7]], [[0, 'LWPOLYLINE'], [8, 'CONVEYOR'], [90, 0]]), { onWarning: (m) => warnings.push(m) });
+    const l = dxfToLayout(dxf(conveyor, [[0, 'LINE'], [8, 'CONVEYOR'], [10, 7], [20, 7], [11, 7], [21, 7]], [[0, 'LWPOLYLINE'], [8, 'CONVEYOR'], [90, 0]]), { scale: 1, onWarning: (m) => warnings.push(m) });
     expect(l.conveyors.length).toBe(1);
     expect(warnings).toEqual([expect.stringMatching(/LINE on layer "CONVEYOR": zero length, skipped/), expect.stringMatching(/LWPOLYLINE on layer "CONVEYOR": fewer than two points, skipped/)]);
   });

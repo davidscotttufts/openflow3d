@@ -75,6 +75,7 @@
         ]
       },
       "speed": 0.5,
+      "spacing": 0.15,
       "style": "belt",
       "exits": [
         "pack1"
@@ -145,6 +146,7 @@
         ]
       },
       "speed": 0.5,
+      "spacing": 0.15,
       "style": "belt",
       "exits": [
         "pack2"
@@ -214,6 +216,7 @@
         ]
       },
       "speed": 0.5,
+      "spacing": 0.15,
       "style": "belt",
       "exits": [
         "pack3"

@@ -18,6 +18,10 @@ in → main1 ─┬─ main2 ─┬─ main3 ── spur3 → pack3 ─┐
   positions say. `openflow3d check` warns about it ("connected").
 - Loads draw their `dest` from the three stations: each turns off at its own
   spur. With 180 cartons an hour at 45 s each, the stations are about 80% busy.
+- The spurs turn 45° and back at a corner, and loads queue around it while a
+  station is busy. Spacing is measured along the belt, so on a corner two
+  boxes at the default 0.05 m gap can touch; the spurs use `"spacing": 0.15`
+  so queued cartons stay apart. Do the same on any queue that bends.
 - To add a station: cut the last piece again, add a spur and a station, and
   add it to the source's `dest` list.
 - To send loads that no station takes to the end of the line, add a sink after

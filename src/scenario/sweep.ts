@@ -2,7 +2,8 @@
 // and find where achieved throughput stops keeping up — the knee — and which
 // resource is busiest there.
 
-import { checkSeeds } from './options.js';
+import { assertKnownKeys } from '../core/keys.js';
+import { checkLevel, checkSeeds } from './options.js';
 import { type Summary, summaryOf } from './replicate.js';
 
 /** What one run at one offered load reports. */
@@ -47,6 +48,13 @@ export interface SweepPoint {
   values: Record<string, Spread>;
   /** The busiest resource at this load, if any were reported. */
   busiest: string | null;
+  /**
+   * Figures some runs at this load did not report, as "utilisation.<name>" or
+   * "values.<name>": the number of runs without it. Those runs are left out of
+   * that figure's mean (a missing figure is not a 0). Absent when every run
+   * reported everything.
+   */
+  missing?: Record<string, number>;
   /** Mean throughput kept up with the offered load (ratio ≥ keepUp). */
   keepsUp: boolean;
 }
@@ -84,6 +92,10 @@ const spread = (xs: number[]): Spread => ({
  * ```
  */
 export async function capacitySweep(opts: SweepOptions): Promise<SweepResult> {
+  // A misspelt option (`keepup`) would otherwise run with the default silently.
+  assertKnownKeys(opts, ['loads', 'seeds', 'run', 'keepUp', 'level'], 'capacitySweep');
+  if (typeof opts?.run !== 'function') throw new TypeError(`capacitySweep: run must be a function, not ${typeof opts?.run}`);
+  checkLevel(opts.level, 'capacitySweep');
   if (opts.seeds !== undefined && !(Array.isArray(opts.seeds) && opts.seeds.length))
     throw new Error('capacitySweep: seeds must be a non-empty list (leave it out for [1, 2, 3])');
   const seeds = opts.seeds ?? [1, 2, 3];
@@ -91,7 +103,7 @@ export async function capacitySweep(opts: SweepOptions): Promise<SweepResult> {
   if (!(typeof keepUp === 'number' && Number.isFinite(keepUp) && keepUp > 0 && keepUp <= 1))
     throw new Error(`capacitySweep: keepUp must be a share of the offered load, more than 0 and at most 1 (e.g. 0.95), not ${String(keepUp)}`);
   checkSeeds(seeds, 'capacitySweep');
-  if (!opts.loads?.length) throw new Error('capacitySweep: loads is empty; give the offered loads to try');
+  if (!Array.isArray(opts.loads) || !opts.loads.length) throw new Error('capacitySweep: loads is empty or not a list; give the offered loads to try');
   opts.loads.forEach((l, i) => {
     if (typeof l !== 'number' || !Number.isFinite(l) || l < 0) throw new Error(`capacitySweep: loads[${i}] must be a finite number ≥ 0, not ${String(l)}`);
   });
@@ -112,22 +124,34 @@ export async function capacitySweep(opts: SweepOptions): Promise<SweepResult> {
         if (typeof v !== 'number' || Number.isNaN(v)) throw new Error(`capacitySweep: run(${loads[i]}, ${seeds[j]}) returned value "${k}" = ${String(v)}; it must be a number`);
     }),
   );
+  const gaps: string[] = [];
   const points: SweepPoint[] = loads.map((load, i) => {
     const runs = samples[i]!;
     const throughput = spread(runs.map((r) => r.throughput));
+    // A figure a run does not report is left out of that figure's mean (a missing
+    // utilisation is not idle, a missing value is not 0), and counted in `missing`.
+    const missing: Record<string, number> = {};
+    const present = (field: 'utilisation' | 'values', n: string) => {
+      const xs = runs.flatMap((r) => (r[field] && n in r[field]! ? [r[field]![n]!] : []));
+      if (xs.length < runs.length) {
+        missing[`${field}.${n}`] = runs.length - xs.length;
+        gaps.push(`${field === 'values' ? 'value' : 'utilisation'} "${n}" in ${runs.length - xs.length} of ${runs.length} runs at load ${load}`);
+      }
+      return xs;
+    };
     const utilisation: Record<string, number> = {};
     const names = new Set(runs.flatMap((r) => Object.keys(r.utilisation ?? {})));
-    // A resource a run does not report is left out of that run's mean (not counted as idle).
-    for (const n of names) utilisation[n] = spread(runs.flatMap((r) => (r.utilisation && n in r.utilisation ? [r.utilisation[n]!] : []))).mean;
+    for (const n of names) utilisation[n] = spread(present('utilisation', n)).mean;
     const values: Record<string, Spread> = {};
     const vnames = new Set(runs.flatMap((r) => Object.keys(r.values ?? {})));
-    for (const n of vnames) values[n] = spread(runs.map((r) => r.values?.[n] ?? 0));
+    for (const n of vnames) values[n] = spread(present('values', n));
     let busiest: string | null = null;
     for (const n of names) if (busiest === null || utilisation[n]! > utilisation[busiest]!) busiest = n;
     const ratio = load > 0 ? throughput.mean / load : 1;
     const summary = summaryOf(runs.map((r) => r.throughput), opts.level);
-    return { load, throughput, summary, ratio, utilisation, values, busiest, keepsUp: ratio >= keepUp };
+    return { load, throughput, summary, ratio, utilisation, values, busiest, keepsUp: ratio >= keepUp, ...(Object.keys(missing).length ? { missing } : {}) };
   });
+  if (gaps.length) console.warn(`capacitySweep: left out of the mean, not counted as 0 (see each point's missing): ${gaps.slice(0, 9).join('; ')}${gaps[9] ? '; …' : ''}`);
   let knee: number | null = null;
   for (const p of points) {
     if (!p.keepsUp) break;

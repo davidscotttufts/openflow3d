@@ -1,5 +1,15 @@
 import type { RunReply, RunRequest, RunResult } from './protocol.js';
+import { assertKnownKeys } from '../core/keys.js';
 import { checkDuration, checkSeed, checkWarmup } from '../scenario/options.js';
+
+const RUN_OPTIONS = ['duration', 'seed', 'counters', 'warmup', 'streams', 'timeout'];
+
+/** CPUs here: the browser's hardwareConcurrency, else Node's availableParallelism(), else 4. */
+function cpus(): number {
+  const g = globalThis as { navigator?: { hardwareConcurrency?: number }; process?: { getBuiltinModule?: (m: string) => { availableParallelism?: () => number } | undefined } };
+  const n = g.navigator?.hardwareConcurrency ?? g.process?.getBuiltinModule?.('node:os')?.availableParallelism?.();
+  return typeof n === 'number' && n >= 1 ? n : 4;
+}
 
 /** The longest `setTimeout` delay (2^31 − 1 ms); a longer one fires at once. */
 const MAX_TIMEOUT = 2_147_483_647;
@@ -75,6 +85,9 @@ export class ScenarioPool {
     size = Math.max(1, Math.min(8, (globalThis.navigator?.hardwareConcurrency ?? 4) - 1)),
   ) {
     if (!(typeof size === 'number' && Number.isInteger(size) && size >= 1)) throw new Error(`ScenarioPool: size must be a whole number of workers ≥ 1, not ${String(size)}`);
+    // Each worker holds a copy of the library and its own heap: past twice the CPUs they only add memory (100 000 were once spawned).
+    const n = cpus();
+    if (size > 2 * n) throw new Error(`ScenarioPool: size ${size} is more than the limit of ${2 * n} workers (2 × the ${n} CPUs here)`);
     for (let i = 0; i < size; i++) this.spawn();
   }
 
@@ -85,6 +98,12 @@ export class ScenarioPool {
   /** Run one scenario. */
   run(scenario: unknown, opts: RunOptions = {}): Promise<RunResult> {
     if (this.closed) return Promise.reject(new Error('ScenarioPool is closed'));
+    try {
+      // A misspelt option (`durration`) would otherwise run with the default silently.
+      assertKnownKeys(opts, RUN_OPTIONS, 'ScenarioPool.run');
+    } catch (e) {
+      return Promise.reject(e);
+    }
     const { timeout, ...rest } = opts;
     if (timeout !== undefined && !(typeof timeout === 'number' && timeout > 0 && (timeout <= MAX_TIMEOUT || timeout === Infinity)))
       return Promise.reject(new Error(`ScenarioPool: timeout must be a number of milliseconds > 0 and at most ${MAX_TIMEOUT} (2^31 − 1), or Infinity for no limit, not ${String(timeout)}`));
@@ -116,6 +135,11 @@ export class ScenarioPool {
     if (bad !== undefined) return Promise.reject(new Error(`ScenarioPool.replicate: seed ${String(bad)} must be a whole number from 0 to 4294967295`));
     const dup = seeds.find((s, i) => seeds.indexOf(s) !== i);
     if (dup !== undefined) return Promise.reject(new Error(`ScenarioPool.replicate: seed ${dup} is given twice; replications need distinct seeds`));
+    try {
+      assertKnownKeys(opts, RUN_OPTIONS.filter((k) => k !== 'seed'), 'ScenarioPool.replicate');
+    } catch (e) {
+      return Promise.reject(e);
+    }
     return Promise.all(seeds.map((seed) => this.run(scenario, { ...opts, seed })));
   }
 

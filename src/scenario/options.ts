@@ -40,3 +40,8 @@ export function checkWarmup(warmup: unknown, duration: number | undefined, where
   if (!(typeof warmup === 'number' && Number.isFinite(warmup) && warmup >= 0)) throw new Error(`${where}: warmup must be a number of seconds ≥ 0, not ${String(warmup)}`);
   if (warmup > 0 && duration !== undefined && warmup >= duration) throw new Error(`${where}: warmup must be less than the duration (${duration} s), not ${warmup} s`);
 }
+
+/** undefined, or a confidence level the t table has: 0.9, 0.95 or 0.99. Checked before any run, so a bad level doesn't waste them. */
+export function checkLevel(level: unknown, where: string): void {
+  if (level !== undefined && level !== 0.9 && level !== 0.95 && level !== 0.99) throw new Error(`${where}: level must be 0.9, 0.95 or 0.99, not ${String(level)}`);
+}

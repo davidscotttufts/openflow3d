@@ -21,6 +21,7 @@ export function handleRun(req: RunRequest): RunReply {
     const result = {
       kpis: built.kpis.map((k, i) => ({ name: k.name, value: values[i]! })),
       time: sim.time,
+      seed: sim.seed,
       ms: performance.now() - t0,
       ...(req.counters ? { counters: sim.metrics.snapshot() } : {}),
     };
