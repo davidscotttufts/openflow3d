@@ -1,10 +1,11 @@
 import { type Dist, checkDist, mean as distMean } from '../core/dist.js';
+import { editDistance } from '../core/keys.js';
 import { vec3 } from '../core/math.js';
 import { Path } from '../core/path.js';
 import { type PolicyKind, hasPolicy, makePolicy, policyNames } from '../core/policy.js';
 import '../core/policies.js';
 import { SCENARIO_LIMITS } from './limits.js';
-import type { ScenarioSpec } from './spec.js';
+import type { PathSpec, ScenarioSpec } from './spec.js';
 
 export interface ScenarioIssue {
   /** Where the problem is, like "nodes[3].exits[1]". */
@@ -138,7 +139,7 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
             // Well formed: it must also have a length (a `to` back to the start, or a line from a point to itself, has none).
             let length = 0;
             try {
-              length = pathLength(path as unknown as PathShape);
+              length = buildPath(path as unknown as PathSpec).length;
             } catch {
               length = 0;
             }
@@ -597,10 +598,8 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
   return issues;
 }
 
-type PathShape = { start: [number, number, number]; heading?: number; segments: ({ straight: number } | { arc: [number, number, number?] } | { climb: [number, number] } | { to: [number, number, number] })[] };
-
-/** Length of a well-formed path spec (the same construction as `buildPath`). */
-function pathLength(p: PathShape): number {
+/** The path a path spec describes (re-exported by build.ts). */
+export function buildPath(p: PathSpec): Path {
   const b = Path.from(vec3(...p.start), p.heading ?? 0);
   for (const seg of p.segments) {
     if ('straight' in seg) b.straight(seg.straight);
@@ -608,7 +607,7 @@ function pathLength(p: PathShape): number {
     else if ('climb' in seg) b.climb(seg.climb[0], seg.climb[1]);
     else b.to(vec3(...seg.to));
   }
-  return b.build().length;
+  return b.build();
 }
 
 /**
@@ -634,25 +633,11 @@ function suggest(word: string, options: string[]): string {
   let best = '';
   let bestD = Infinity;
   for (const o of options) {
-    const d = lev(word.toLowerCase(), o.toLowerCase());
+    const d = editDistance(word.toLowerCase(), o.toLowerCase());
     if (d < bestD) {
       bestD = d;
       best = o;
     }
   }
   return best && bestD <= Math.max(1, Math.floor(word.length / 3)) ? ` (did you mean "${best}"?)` : '';
-}
-
-/** Edit distance where swapping two neighbouring letters counts as one edit. */
-function lev(a: string, b: string): number {
-  const d: number[][] = Array.from({ length: a.length + 1 }, (_, i) => Array.from({ length: b.length + 1 }, (_, j) => (i === 0 ? j : j === 0 ? i : 0)));
-  for (let i = 1; i <= a.length; i++) {
-    for (let j = 1; j <= b.length; j++) {
-      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
-      let v = Math.min(d[i - 1]![j]! + 1, d[i]![j - 1]! + 1, d[i - 1]![j - 1]! + cost);
-      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) v = Math.min(v, d[i - 2]![j - 2]! + 1);
-      d[i]![j] = v;
-    }
-  }
-  return d[a.length]![b.length]!;
 }

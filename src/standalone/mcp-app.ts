@@ -150,7 +150,7 @@ function show(result: ToolResult): void {
   const issues = validateScenario(scene.scenario);
   clear();
   if (issues.length) return fail(`The scenario is not valid: ${issues.slice(0, 3).map((i) => `${i.path}: ${i.message}`).join('; ')}`);
-  const view = mountScene(data, { embed: false }) as { dispose(): void } | undefined;
+  const view = mountScene(data) as { dispose(): void } | undefined;
   current = { view, key };
   sentHeight = 0;
   watchSize();

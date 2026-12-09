@@ -23,9 +23,9 @@ import type { FlowNode } from '../core/load.js';
 import { type Pose, toWorld } from '../core/math.js';
 import type { Simulation } from '../core/simulation.js';
 import { Track } from '../core/track.js';
-import { figureRider, handlingRenderers, operatorFigure, orientedBox } from './handling.js';
+import { animate, handlingRenderers, instanced, operatorFigure, orientedBox, seatedOperator, shadow } from './handling.js';
 import { applyYawPitch, boxMatrix, rectProfile, sweep, unitBox } from './geometry.js';
-import { keyOf, ModelAnimator, type ModelLibrary, place, type PreparedModel } from './models.js';
+import { ModelAnimator, type ModelLibrary, place, type PreparedModel } from './models.js';
 import type { Theme } from './theme.js';
 
 /** What an equipment renderer gives back: a static object, and optionally a per-frame update. */
@@ -78,23 +78,6 @@ export function checkViewParts(owner: string, ceiling: unknown, renderers: unkno
 /** A value for an error message: strings quoted, objects by kind. */
 export const shown = (v: unknown): string =>
   typeof v === 'string' ? JSON.stringify(v) : v === null ? 'null' : Array.isArray(v) ? 'a list' : typeof v === 'object' ? 'an object' : typeof v === 'function' ? 'a function' : String(v);
-
-function shadow<T extends Object3D>(o: T, cast = true, receive = true): T {
-  o.traverse((c) => {
-    c.castShadow = cast;
-    c.receiveShadow = receive;
-  });
-  return o;
-}
-
-function instanced(matrices: Matrix4[], material: Material, geometry: BufferGeometry = unitBox()): InstancedMesh {
-  const mesh = new InstancedMesh(geometry, material, Math.max(1, matrices.length));
-  matrices.forEach((m, i) => mesh.setMatrixAt(i, m));
-  mesh.count = matrices.length;
-  mesh.instanceMatrix.needsUpdate = true;
-  mesh.computeBoundingSphere();
-  return mesh;
-}
 
 /** A roller: a 1 × 1 × 1 cylinder with its axis along z, base at y = 0. */
 const ROLLER = new CylinderGeometry(0.5, 0.5, 1, 14, 1).rotateX(Math.PI / 2).translate(0, 0.5, 0);
@@ -353,7 +336,7 @@ export const stationRenderer: EquipmentRenderer = (node, ctx) => {
   const whole = ctx.models?.get('station');
   if (whole) {
     g.add(place(whole, animators));
-    return { object: shadow(g), update: animators.length ? (n, sim) => animators.forEach((x) => x.update(n, sim)) : undefined };
+    return { object: shadow(g), update: animate(animators) };
   }
   const h = s.frame.origin.y;
   const span = s.rows * s.slotPitch + 0.3;
@@ -399,22 +382,8 @@ export const stationRenderer: EquipmentRenderer = (node, ctx) => {
     return { object: shadow(g) };
   }
   if (s.crew) return { object: shadow(g) }; // the crew's people are drawn by the crew
-  const [ox, oz] = s.operatorAt;
-  // The operator: a model, or a simple figure.
-  const op = ctx.models?.get('operator');
-  if (op) {
-    const o = place(op, animators, keyOf(s.id));
-    o.position.x += ox;
-    o.position.z += oz;
-    // Face the load area (models face +x).
-    o.rotation.y += Math.atan2(oz, -ox);
-    g.add(o);
-    return { object: shadow(g), update: animators.length ? (n, sim) => animators.forEach((x) => x.update(n, sim)) : undefined, riders: [figureRider(`${s.id}/operator`, `${s.id} operator`, o, !animators.length)] };
-  }
-  const fig = operatorFigure(ctx, ox, oz);
-  fig.rotation.y = Math.atan2(oz, -ox); // facing the load area
-  g.add(fig);
-  return { object: shadow(g), riders: [figureRider(`${s.id}/operator`, `${s.id} operator`, fig, true)] };
+  // The operator, facing the load area.
+  return seatedOperator(ctx, g, s.id, s.id, s.operatorAt);
 };
 
 // ---------------------------------------------------------------- whole-node models
@@ -437,7 +406,7 @@ export const modelRenderer: EquipmentRenderer = (node, ctx) => {
   }
   const animators: ModelAnimator[] = [];
   g.add(place(model, animators));
-  return { object: shadow(g), update: animators.length ? (n, sim) => animators.forEach((x) => x.update(n, sim)) : undefined };
+  return { object: shadow(g), update: animate(animators) };
 };
 
 /**

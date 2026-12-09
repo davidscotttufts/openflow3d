@@ -3,6 +3,7 @@
 // postMessage RPC (`artifact.read`), and shows it. The artifact payload is a
 // scene: { scenario, title?, view?, models?, files? } (see SceneData).
 import { validateScenario } from '../scenario/validate.js';
+import { loadModels } from '../three/models.js';
 import { mountScene } from './mount.js';
 import type { SceneData } from './scene-data.js';
 
@@ -43,7 +44,7 @@ window.addEventListener('message', async (ev) => {
     const issues = validateScenario(payload.scenario);
     if (issues.length) return fail(`The scenario is not valid: ${issues.slice(0, 3).map((i) => `${i.path}: ${i.message}`).join('; ')}`);
     mounted = true;
-    mountScene({ title: payload.title ?? payload.scenario.name ?? 'Simulation', scenario: payload.scenario, models: payload.models, files: payload.files, meshopt: payload.meshopt, view: payload.view }, { embed: false });
+    mountScene({ title: payload.title ?? payload.scenario.name ?? 'Simulation', scenario: payload.scenario, models: payload.models, files: payload.files, meshopt: payload.meshopt, view: payload.view }, { loadModels });
   }
 });
 parent.postMessage({ openwop: PROTO, type: 'event', event: 'plugin.ready' }, '*');

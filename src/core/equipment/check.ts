@@ -1,3 +1,5 @@
+import { editDistance } from '../keys.js';
+
 /**
  * Checks for equipment constructor options: each throws an error naming the
  * node and the field, so a bad number fails at build time rather than as a
@@ -131,20 +133,4 @@ function closest(word: string, known: readonly string[], least = 1): string | un
     }
   }
   return best;
-}
-
-/** Edit distance where swapping two neighbouring letters ("laod" for "load") counts as one edit. */
-function editDistance(a: string, b: string): number {
-  const d: number[][] = [];
-  for (let i = 0; i <= a.length; i++) d.push([i]);
-  for (let j = 1; j <= b.length; j++) (d[0] as number[])[j] = j;
-  for (let i = 1; i <= a.length; i++)
-    for (let j = 1; j <= b.length; j++) {
-      const row = d[i] as number[];
-      const up = d[i - 1] as number[];
-      let v = Math.min((up[j] as number) + 1, (row[j - 1] as number) + 1, (up[j - 1] as number) + (a[i - 1] === b[j - 1] ? 0 : 1));
-      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) v = Math.min(v, ((d[i - 2] as number[])[j - 2] as number) + 1);
-      row[j] = v;
-    }
-  return (d[a.length] as number[])[b.length] as number;
 }

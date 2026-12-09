@@ -2,8 +2,11 @@
 // error rather than a silent default (a call budget, a policy's weights, a
 // reward). Internal: not exported from the package.
 
-/** Edit distance, with swapping two neighbouring letters ("laod" for "load") as one edit. */
-function dist(a: string, b: string): number {
+/**
+ * Edit distance, with swapping two neighbouring letters ("laod" for "load") as
+ * one edit. Shared by every "did you mean" hint in the library.
+ */
+export function editDistance(a: string, b: string): number {
   const d = [...Array(a.length + 1)].map((_, i) => [i]);
   for (let j = 1; j <= b.length; j++) d[0]![j] = j;
   for (let i = 1; i <= a.length; i++)
@@ -23,7 +26,7 @@ export function assertKnownKeys(opts: unknown, known: readonly string[], where: 
   if (!opts || typeof opts !== 'object') return;
   for (const [k, v] of Object.entries(opts)) {
     if (v === undefined || known.includes(k)) continue;
-    const near = known.find((x) => dist(k.toLowerCase(), x.toLowerCase()) <= Math.max(1, k.length / 3));
+    const near = known.find((x) => editDistance(k.toLowerCase(), x.toLowerCase()) <= Math.max(1, k.length / 3));
     throw new Error(`${where}: unknown ${what} "${k}"${near ? ` (did you mean "${near}"?)` : ''}; known ${what}s: ${known.join(', ') || 'none'}`);
   }
 }
