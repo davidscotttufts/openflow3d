@@ -46,6 +46,14 @@ const safeJson = (v) => JSON.stringify(v).replace(/</g, '\\u003c').replace(/>/g,
  * @param {boolean} [o.strict]  throw on model slots that are never drawn (else they are returned as warnings)
  * @returns {{ html: string, report: string[], warnings: string[] }}
  */
+/**
+ * Why a Draco-compressed model can't go in a built page, and what to do. A page
+ * fetches nothing, so it has no Draco decoder; refusing here keeps the model
+ * from failing only once the page is opened.
+ */
+export const DRACO_PAGE =
+  "the model is Draco-compressed (KHR_draco_mesh_compression), which a built page can't decode (it loads no decoder files). Recompress it with meshopt: openflow3d assets optimize <in.glb> <out.glb> (runs gltfpack), or gltfpack -cc";
+
 export function buildScenePage(o) {
   const issues = validateScenario(o.scenario);
   if (issues.length) throw new Error(issues.map((i) => `${i.path}: ${i.message}`).join('\n'));
@@ -145,7 +153,7 @@ export function buildScenePage(o) {
           fail(`${where}: ${e.message}`);
         }
         if (r.extensionsUsed.includes('EXT_meshopt_compression')) meshopt = true;
-        if (r.extensionsRequired.includes('KHR_draco_mesh_compression')) fail(`${where}: Draco files need decoder files and can't be embedded offline; use meshopt (assets optimize)`);
+        if (r.extensionsRequired.includes('KHR_draco_mesh_compression')) fail(`${where}: ${DRACO_PAGE}`);
         if (r.extensionsUsed.includes('KHR_texture_basisu')) fail(`${where}: KTX2 textures need transcoder files and can't be embedded offline`);
         files[name] = buf.toString('base64');
         report.push(`model ${name}: ${Math.round(buf.length / 1024)} KiB, ${r.triangles.toLocaleString('en-US')} triangles`);

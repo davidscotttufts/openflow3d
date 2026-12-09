@@ -24,7 +24,7 @@ import {
 } from '../dist/core/index.js';
 import { FILE_UNITS, checkModelSlots, formatReport, inspectGltf } from '../dist/assets/index.js';
 import { FlowMonitor, sanityChecks } from '../dist/ai/index.js';
-import { HEAT_KINDS, LIGHTING_PRESETS, buildOpenwopViewer, buildScenePage } from './build-scene.mjs';
+import { DRACO_PAGE, HEAT_KINDS, LIGHTING_PRESETS, buildOpenwopViewer, buildScenePage } from './build-scene.mjs';
 
 const HELP = `openflow3d ${VERSION}
 
@@ -647,6 +647,9 @@ switch (cmd) {
     } catch (e) {
       fail(`${model}: ${e.message}`);
     }
+    // Fine for loadModels with a dracoDecoderPath, but `build` will refuse it: say so now.
+    if (report.extensionsRequired.includes('KHR_draco_mesh_compression'))
+      console.error(`warning: ${model}: ${DRACO_PAGE}. openflow3d build refuses it; loadModels needs { dracoDecoderPath } for it.`);
     const p = report.placement;
     const scale = flags.units !== undefined ? FILE_UNITS[flags.units] : flags.scale !== undefined ? num('scale') : p?.scale ?? 1;
     const up = flags.up ?? p?.up ?? 'y';
