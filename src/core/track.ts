@@ -160,7 +160,17 @@ export class Track implements FlowNode {
         if (turn > 150 + 1e-6) this.sim.warn(`Track "${this.id}" joins "${n.id}" at a ${Math.round(turn)}° turn: it runs back over its exit, so its loads can hold up other approaches for long or touch loads on "${n.id}". To fix the layout, make "${this.id}" meet "${n.id}" at 150° or less: end it with an arc that turns it toward the direction "${n.id}" runs (90° is a side-on merge), or join it further along "${n.id}" from the side`);
       }
       this.exits.push(n);
-      if (n instanceof Track && !n.feeders.includes(this)) n.feeders.push(this);
+      if (n instanceof Track && !n.feeders.includes(this)) {
+        for (const g of n.feeders) {
+          const back = g === this ? null : beltsOverlapEarly(this, g) ?? beltsOverlapEarly(g, this);
+          if (back === null) continue;
+          const need = Math.ceil((2 * Math.asin(Math.min(1, (this.width + g.width) / 2 / (2 * MERGE_REACH))) * 180) / Math.PI);
+          this.sim.warn(
+            `Tracks "${g.id}" and "${this.id}" both lead into "${n.id}", but their belts overlap ${back.toFixed(1)} m before it, so their loads will touch. To fix the layout, spread them so the belts only meet in the last ${MERGE_REACH} m (about ${need}° apart), or join one into the other first`,
+          );
+        }
+        n.feeders.push(this);
+      }
     }
     // Junction clearances and merge zones depend on the neighbours.
     for (const e of this.exits) {
@@ -336,12 +346,25 @@ export class Track implements FlowNode {
   private mayEnter(load: Load, target: number): boolean {
     for (const e of this.exits) {
       if (!(e instanceof Track) || e.feeders.length < 2) continue;
+      let heldBy: Track | null = null;
       for (const g of e.feeders) {
         if (g === this) continue;
         for (const o of g.loads) {
           if (!(o.s > g.mergeEntry(e, o, load))) continue;
+          heldBy = g;
           const entry = this.mergeEntry(e, load, o);
           if (load.s <= entry && target > entry) return false;
+        }
+      }
+      // Held against by one approach: not into the way of loads on any third approach either. Otherwise
+      // three approaches can each hold the merge against the next and wait for the one after, for ever.
+      if (heldBy && e.feeders.length > 2) {
+        for (const g of e.feeders) {
+          if (g === this || g === heldBy) continue;
+          for (const o of g.loads) {
+            const entry = this.mergeEntry(e, load, o);
+            if (load.s <= entry && target > entry) return false;
+          }
         }
       }
       if (e.mergePolicy !== 'first-come' && !this.winsMerge(e, load, target)) return false;
@@ -474,10 +497,13 @@ export class Track implements FlowNode {
     return this.exitSpan(exit, load, other, s)[0];
   }
 
-  /** The stretch [from, to] of `exit` (metres) where an `other`-sized load would touch a `load` at `s`; from is Infinity if none. */
-  private exitSpan(exit: Track, load: LoadSize, other: LoadSize, s: number): [number, number] {
-    const L = load.length;
-    const W = (load as Partial<Load>).width ?? L;
+  /**
+   * The stretch [from, to] of `exit` (metres) where an `other`-sized load would touch a `load` at `s`; from is Infinity if none.
+   * With `pad`, the load at `s` counts as that much bigger on every side (a safety margin against near-misses).
+   */
+  private exitSpan(exit: Track, load: LoadSize, other: LoadSize, s: number, pad = 0): [number, number] {
+    const L = load.length + 2 * pad;
+    const W = ((load as Partial<Load>).width ?? load.length) + 2 * pad;
     const H = (load as Partial<Load>).height ?? 0.3;
     const oL = other.length;
     const oW = (other as Partial<Load>).width ?? oL;
@@ -514,21 +540,22 @@ export class Track implements FlowNode {
     const next = this.nextFor(front ?? load);
     // The load ahead on this track will land at the start of its exit and then move along it, like a load already there.
     if (front && next instanceof Track && this.leansOver(next, load, front)) {
-      const z = this.exitZone(next, load, front, target);
-      if (z > 0 && z !== Infinity) {
+      // Anywhere along the exit (the sampled start of the contact may round down to 0), with a margin against near-misses.
+      const z = this.exitSpan(next, load, front, target, EXIT_PAD)[0];
+      if (z !== Infinity) {
         const now = this.exitZone(next, load, front, load.s);
-        if (!(now > 0 && now !== Infinity)) return false;
+        if (now === Infinity) return false;
       }
     }
     for (const e of this.exits) {
       if (!(e instanceof Track) || (next !== null && e !== next) || !e.loads.length) continue;
       for (const o of e.loads) {
         if (!this.leansOver(e, load, o)) continue;
-        const [from, to] = this.exitSpan(e, load, o, target);
-        // Only where this track leans over the exit beyond its start, and only a load not yet past.
-        if (!(from > 0 && from !== Infinity && o.s < to)) continue;
-        // Touching it already: clearAt decides.
-        if (hits(o, e, loadBox(load, this.path.pointAt(target, _at), _mine))) continue;
+        const [from, to] = this.exitSpan(e, load, o, target, EXIT_PAD);
+        // Only a load not yet past.
+        if (!(from !== Infinity && o.s < to)) continue;
+        // Already touching it: clearAt decides.
+        if (hits(o, e, loadBox(load, this.path.pointAt(load.s, _at), _mine))) continue;
         // Already in its way where it is (it got there first): moving on along its own track is no worse.
         const [nf, nt] = this.exitSpan(e, load, o, load.s);
         if (nf > 0 && nf !== Infinity && o.s < nt) continue;
@@ -710,6 +737,29 @@ export class Track implements FlowNode {
     }
   }
 }
+
+/** How far back from a junction (m) the merge keeps loads on different approaches apart. */
+const MERGE_REACH = 3;
+
+/**
+ * How far before the junction (m) the belt of `a` overlaps the belt of `b` where the merge doesn't
+ * reach: at a's start, or further back than MERGE_REACH; null if nowhere. Both lead into the same track.
+ */
+function beltsOverlapEarly(a: Track, b: Track): number | null {
+  const step = 0.1;
+  const bp: Pose[] = [];
+  for (let u = 0; u <= b.length + 1e-9; u += step) bp.push(b.path.pointAt(Math.min(u, b.length), pose()));
+  const reach = (a.width + b.width) / 2 - 1e-6;
+  const p = pose();
+  for (let s = 0; s <= Math.max(0, a.length - MERGE_REACH) + 1e-9; s += step) {
+    a.path.pointAt(s, p);
+    for (const q of bp) if (Math.abs(q.y - p.y) < 0.5 && Math.hypot(q.x - p.x, q.z - p.z) < reach) return a.length - s;
+  }
+  return null;
+}
+
+/** Margin (m) a load leaning over its exit keeps from the path of exit loads behind it: the exit may move them on in the same step. */
+const EXIT_PAD = 0.01;
 
 const _at = pose();
 const _from = pose();
