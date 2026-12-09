@@ -45,12 +45,12 @@ const r1 = (x: number) => Math.round(x * 10) / 10;
 const r2 = (x: number) => Math.round(x * 100) / 100;
 
 describe.skipIf(!tsxCli && !requireTsx)('published benchmark figures', () => {
-  it('bench/dispatch.ts, corridor, reserve, 30 held-out seeds: 69.2 -> 73.5 loads/h, +4.3 [2.2, 6.4], significant', async () => {
+  it('bench/dispatch.ts, corridor, reserve, 30 held-out seeds: 69.2 -> 75.2 loads/h, +6.0 [3.9, 8.0], significant', async () => {
     if (!tsxCli) throw new Error('tsx (a devDependency) is not installed: run `npm ci` (or point OF3D_TSX at tsx/esm/api)');
     const r = await bench('dispatch.ts', ['--json', 'corridor', 'reserve']);
-    expect(r.weights.map((w: number) => Math.round(w * 1000) / 1000)).toEqual([-2.941, -0.766, 2.818, -0.157]);
+    expect(r.weights.map((w: number) => Math.round(w * 1000) / 1000)).toEqual([-5, -0.471, 4.357, -1.597]);
     const d = r.trained.find((x: { kpi: string }) => x.kpi === 'Delivered / h');
-    expect([d.base.mean, d.variant.mean, d.diff.mean, d.diff.low, d.diff.high].map(r1)).toEqual([69.2, 73.5, 4.3, 2.2, 6.4]);
+    expect([d.base.mean, d.variant.mean, d.diff.mean, d.diff.low, d.diff.high].map(r1)).toEqual([69.2, 75.2, 6, 3.9, 8]);
     expect(d.significant).toBe(true);
   }, 600_000);
 
