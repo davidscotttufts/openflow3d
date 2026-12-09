@@ -4,7 +4,8 @@ import { type Frame, type Pose, type Vec3, toWorld } from '../math.js';
 import { BusyTracker } from '../metrics.js';
 import { type MotionLimits, Mover } from '../motion.js';
 import type { Simulation } from '../simulation.js';
-import { assertFinite, assertId, assertInteger, assertNode, assertNonNegative, assertPoint, assertPositive, checkPolicy, warnUnknownKeys } from './check.js';
+import { assertFinite, assertId, assertInteger, assertNode, assertNonNegative, assertPoint, assertPositive, assertBounded, assertType, assertSizes, checkPolicy, warnUnknownKeys } from './check.js';
+import { SCENARIO_LIMITS } from '../../scenario/limits.js';
 
 export interface HandlerSpec extends MotionLimits {
   /** Seconds to pick up or set down a load. */
@@ -288,7 +289,13 @@ export class StorageAisle implements FlowNode {
     assertPoint(id, 'position', opts.position, true);
     assertFinite(id, 'yaw', opts.yaw);
     assertNode(id, 'output', opts.output, false);
-    for (const k of ['levels', 'bays', 'bufferCapacity', 'queueCapacity', 'liftLoads'] as const) assertInteger(id, k, opts[k]);
+    // Bounded like a scenario's (SCENARIO_LIMITS), so a typo is an error rather than an out-of-memory crash.
+    assertBounded(id, 'levels', opts.levels, 1, SCENARIO_LIMITS.maxLevels);
+    assertBounded(id, 'bays', opts.bays, 1, SCENARIO_LIMITS.maxBays);
+    for (const k of ['bufferCapacity', 'queueCapacity', 'liftLoads'] as const) assertBounded(id, k, opts[k], 1, SCENARIO_LIMITS.maxCapacity);
+    for (const h of ['shuttle', 'lift'] as const) if (opts[h] !== undefined && (opts[h] === null || typeof opts[h] !== 'object')) throw new TypeError(`"${id}": ${h} must be { speed?, accel?, handlingTime? }`);
+    assertType(id, 'onStored', opts.onStored, 'function');
+    assertType(id, 'onRetrieved', opts.onRetrieved, 'function');
     if (opts.depth !== undefined && opts.depth !== 1 && opts.depth !== 2) throw new Error(`"${id}": depth must be 1 or 2 (got ${opts.depth})`);
     if (opts.lifts !== undefined && opts.lifts !== 1 && opts.lifts !== 2) throw new Error(`"${id}": lifts must be 1 or 2 (got ${opts.lifts})`);
     for (const k of ['bayPitch', 'slotDepth', 'levelHeight'] as const) assertPositive(id, k, opts[k]);
@@ -318,6 +325,7 @@ export class StorageAisle implements FlowNode {
     this.bufferX = 0.8 + 2 * this.liftX;
     this.handoverX = this.bufferX + this.bufferCapacity * BUFFER_PITCH;
     this.frontLength = Math.max(opts.frontLength ?? 3, this.handoverX + 0.5);
+    if (this.frontLength > SCENARIO_LIMITS.maxExtent) throw new RangeError(`"${id}": the front would be ${Math.round(this.frontLength)} m long; check frontLength, liftLoads and bufferCapacity`);
     // An option given as undefined keeps its default (spreading it would override the default with undefined).
     this.shuttleSpec = { speed: opts.shuttle?.speed ?? 2, accel: opts.shuttle?.accel ?? 2, handlingTime: opts.shuttle?.handlingTime ?? 2 };
     this.liftSpec = { speed: opts.lift?.speed ?? 3, accel: opts.lift?.accel ?? 3, handlingTime: opts.lift?.handlingTime ?? 1.5 };
@@ -725,6 +733,7 @@ export class StorageAisle implements FlowNode {
    * `levelHeight`. Sizes the asker doesn't know are taken to fit.
    */
   fits(load: LoadSize): boolean {
+    assertSizes(this.id, 'fits: load', load ?? null);
     const L = load.length;
     const W = load.width ?? 0;
     const H = load.height ?? 0;

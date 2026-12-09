@@ -3,7 +3,7 @@ import type { BusySource, FailableParts, FlowNode, Load, LoadSize } from '../loa
 import { type Pose, pose } from '../math.js';
 import type { Path } from '../path.js';
 import type { Simulation } from '../simulation.js';
-import { assertId, assertInteger, assertNode, assertOneOf, assertPair, assertPositive, checkPolicy, warnUnknownKeys } from './check.js';
+import { assertId, assertInteger, assertNode, assertOneOf, assertPair, assertPositive, assertType, checkPolicy, warnUnknownKeys } from './check.js';
 
 /** Closest carriers may be, centre to centre, in metres: closer ones would overlap. */
 const MIN_CARRIER_PITCH = 0.3;
@@ -189,6 +189,7 @@ export class LoopSorter implements FlowNode, BusySource, FailableParts {
     warnUnknownKeys((m) => this.sim.warn(m), `LoopSorter "${this.id}" chute at ${opts.at} m`, opts, ['at', 'node', 'reject']);
     this.checkAt(opts.at, 'chute');
     assertNode(this.id, `chute at ${opts.at} m: node`, opts.node);
+    assertType(this.id, `chute at ${opts.at} m: reject`, opts.reject, 'boolean');
     this.chutes.push({ at: opts.at, node: opts.node, reject: !!opts.reject });
     this.sim.invalidateRoutes();
     return this;

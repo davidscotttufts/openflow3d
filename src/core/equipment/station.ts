@@ -2,7 +2,7 @@ import type { FlowNode, Load, LoadSize } from '../load.js';
 import { type Frame, type Pose, type Vec3, toWorld } from '../math.js';
 import { BusyTracker } from '../metrics.js';
 import type { Simulation } from '../simulation.js';
-import { assertFinite, assertId, assertInteger, assertNode, assertNonNegative, assertOneOf, assertPair, assertPoint, assertPositive, checkTime, warnUnknownKeys } from './check.js';
+import { assertFinite, assertId, assertInteger, assertNode, assertNonNegative, assertOneOf, assertPair, assertPoint, assertPositive, checkTime, assertType, warnUnknownKeys } from './check.js';
 import type { Crew } from './crew.js';
 
 export interface StationOptions {
@@ -117,6 +117,8 @@ export class Station implements FlowNode {
     assertFinite(opts.id, 'crewPriority', opts.crewPriority);
     assertPair(opts.id, 'operatorAt', opts.operatorAt);
     assertPositive(opts.id, 'slotPitch', opts.slotPitch);
+    assertType(opts.id, 'onDone', opts.onDone, 'function');
+    if (opts.crewSkill !== undefined && !opts.crew) sim.warn(`"${opts.id}": crewSkill does nothing without crew`);
     const c = opts.crew as Partial<Crew> | null | undefined;
     if (c !== undefined && typeof c?.request !== 'function') throw new TypeError(`"${opts.id}": crew must be a Crew`);
     if (opts.crew && opts.crewSkill !== undefined && !opts.crew.hasSkill(opts.crewSkill)) throw new Error(`"${opts.id}": crewSkill "${opts.crewSkill}" is a skill nobody in crew "${opts.crew.id}" has`);

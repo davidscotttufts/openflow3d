@@ -26,9 +26,14 @@ They check the rest of their options the same way:
 - **Every piece of equipment has an `id`.** A missing, empty or non-string `id` throws (`Sink: id must be a non-empty string (got nothing)`), for fleet pickups and drop-offs too, rather than leaving the equipment out of `sim.nodes` with no word.
 - **Required parts are there.** A station's `position` and `processTime`, a source's and a buffer's `output`, a drop-off's `output`, a chute's `node`, a lift's `levels` and a crew's `home` throw when left out, at build time rather than at the first load.
 - **Distributions are valid.** A dock's `interval`, an order stream's `lines`, random failures' `mtbf` and `mttr`, and every distribution in a scenario go through `checkDist(d, { nonNegative: true })`: they are times or counts, so a distribution that can draw below 0 (`{ uniform: [-10, -5] }`, a `triangular` or `choice` below 0) throws too. `sample()` itself throws on an invalid distribution (`{ exp: -1 }`, `{ lognormal: [0, 1] }`) instead of returning NaN; for general use it lets `uniform`, `triangular` and `choice` describe negative quantities, while a plain number, `const` and `exp` are never negative. `rng.chance(NaN)` throws.
-- **Your functions' answers are checked.** A `processTime`, `pickTime`, crew `work` or source `interval` function that returns NaN or a negative number throws, naming the equipment and the load.
-- **Option names are spelt right.** An option a piece of equipment doesn't know (also inside `shuttle`, `lift`, `carriage` and `carry`, and on fleet pickups and drop-offs, sorter inducts and chutes) raises a warning, with a suggestion when one is close (`Source "s": unknown option "limt" is ignored (did you mean "limit"?)`).
+- **Your functions' answers are checked.** A `processTime`, `pickTime`, crew `work` or source `interval` function that returns NaN or a negative number throws, naming the equipment and the load. A vertical lift's `output` function that returns something other than a node (or nothing) throws when the lift is built.
+- **Callbacks are functions.** `onDone` (station), `onStored` and `onRetrieved` (storage aisle), `picks` and `orderDone` (workstation), `make`, `output` and `route` throw when built if given as anything but a function, rather than failing at the first load.
+- **Flags are true or false.** A crew's `returnHome`, a workstation's `holdSource` (or a function) and a sorter chute's `reject` throw on a string such as `"no"`, which would otherwise count as true.
+- **Nested options have the right shape.** A dock's `trailer`, an aisle's `shuttle` and `lift`, a crew's `walkGraph` (`waypoints` an object of points, `lanes` a list of `[from, to]`) and each fleet lane (`[from, to]` or `[from, to, "one-way"]`) throw when they are not, naming the field.
+- **Sizes are bounded.** A storage aisle takes at most 200 `levels` and 5,000 `bays`, and at most 100,000 for `bufferCapacity`, `queueCapacity` and `liftLoads` (the scenario limits), and its front may not be longer than 100 km; a typo is an error, not an out-of-memory crash. A station's `capacity` must be a whole number: each place is drawn, so unlike a source's or a buffer's it can't be `Infinity`.
+- **Option names are spelt right.** An option a piece of equipment doesn't know (also inside `shuttle`, `lift`, `carriage`, `carry`, a crew's `walkGraph`, a palletizer's `pallet` and a depalletizer's `case`, and on fleet pickups and drop-offs, sorter inducts and chutes) raises a warning, with a suggestion when one is close (`Source "s": unknown option "limt" is ignored (did you mean "limit"?)`).
 - **Sizes are positive.** A palletizer's `pallet` and a depalletizer's `case` sizes (`length`, `width`, `height`) throw when built if not finite and above 0.
+- **Orders are checked.** `PickRelease.add(order)` throws unless the order has a finite `createdAt` and a non-empty list of `lines`, each `{ order, sku }` with `sku` a string and `order` the order itself (as `OrderStream` makes them), naming the field (`add: lines[0].order must be the order itself`).
 - **Ids are unique.** Every node, source and piece of equipment in one simulation needs its own id; a second one throws `Duplicate node id`.
 - **Option names are spelt right.** `Simulation`, `Timeline` (and its `checkpoints`), `Track`, `Monitor`, `OrderStream` and `PickRelease` raise a warning for an option key they don't know, with the likely one (`Timeline: unknown option "sed" is ignored (did you mean "seed"?)`). A warning, not an error, so options from a newer version still build. `ShiftingBottleneck` is an analysis, not part of a model, so its unknown options are errors (`unknown option "intervall" (did you mean "interval"?)`), as for `replicateScenario`.
 
@@ -135,8 +140,12 @@ Utilisation is the share of carriers that are loaded.
     Priority goes to the vehicle waiting longest, then one carrying a load.
     On an 8 × 6 grid over 20 seeds of an hour, with 8 to 32 vehicles, it
     delivered 1.8× (8 vehicles), 5.1× (16), 7.7× (24) and 4.1× (32) the
-    loads of the default, and no vehicle stood still for more than 4 s
-    (`bench/pibt-grid.ts`). With 24 and 32 vehicles the default locks up
+    loads of the default (`bench/pibt-grid.ts`). The fleet as a whole never
+    went more than 4.4 s without some vehicle starting a move (the default:
+    up to 26 s). Single vehicles still wait their turn: the longest any one
+    on its way to a pickup or drop-off stood still was 24 s (8 vehicles),
+    58 s (16), 124 s (24) and 194 s (32), against 94 s to 1,042 s with the
+    default. With 24 and 32 vehicles the default locks up
     often; its lockup rescue (below) recovers some of the loss. Use it for
     grid-like layouts. On a single two-way corridor and on a one-way loop,
     the default did better (`bench/dispatch.ts`). There, two vehicles that
@@ -150,10 +159,18 @@ Utilisation is the share of carriers that are loaded.
     lockup) before reserving again. If it locks up again while untangling,
     the next rescue switches method: reserving, with a vehicle that gives
     way stepping into a refuge that no other vehicle stands on or is heading
-    for, and then back to PIBT, alternating. On a single corridor with
-    dead-end spurs (a drop-off and homes off the aisle), PIBT can shuffle
-    three vehicles back and forth for good, and the switch gets them past
-    each other. Waiting for a failed vehicle is not a
+    for. If that locks up too, the vehicles go one at a time: the first
+    (loaded ones first) drives its shortest path while the others wait,
+    except those in its way, which move to the nearest free waypoint off its
+    path (any vehicles between slide along with them); then the next. That
+    gets through any lockup with a free waypoint to move into, and once it
+    has worked, later lockups go straight to it. A lockup it can't undo (no
+    free waypoint off any vehicle's path) raises a warning, and the fleet
+    tries PIBT again. On a single corridor with dead-end spurs (a drop-off
+    and homes off the aisle), PIBT can shuffle vehicles back and forth for
+    good; a seeded fuzz of 300 such layouts with fewer vehicles than spurs
+    (`bench/lockup-fuzz.ts`, pinned in `test/bench-pins.test.ts`) always
+    recovers: deliveries never stop for 15 minutes. Waiting for a failed vehicle is not a
     lockup. A layout that keeps locking up wants `"traffic": "pibt"`, fewer
     vehicles or more lanes: on an 8 × 6 grid with 20 vehicles the default now
     keeps delivering (it used to stop for good), but PIBT delivers several
@@ -204,6 +221,7 @@ Utilisation is the share of carriers that are loaded.
   - The next inbound load moves out over the ramp during the time before it is handed on. It ends at `unloadTo` (an [x, z] offset in the dock's frame, +x into the hall; default the foot of the ramp). Set `unloadTo` to where the output holds it, so it doesn't jump.
   - `dock.isMoving(load)` is true while a load is on its way in or out, so it may be in the air.
 - **Pallets waiting for forklifts:** they stand on the floor. The forks slide into the pallet's openings, so forks and a waiting pallet overlap while a forklift is loading.
+- **Checks:** `interval` is a number above 0 or a distribution that averages more than 0 s (`{ const: 0 }` throws, as `0` does); `trailer` is `{ length?, width?, height? }`; `dock.fits(size)` throws for a size that isn't one.
 - **Statistics:** `<id>.trucks`, `<id>.loads`, `<id>.fill` and `<id>.dwell`. `fill` is the share of the truck's room used: of `capacity`, or of the loads that fit if fewer.
 
 ## Storage aisle
@@ -216,7 +234,7 @@ Utilisation is the share of carriers that are loaded.
 - **Storing:** infeed → lift → the level's in-rack buffer → shuttle → slot. **Retrieving** (`aisle.retrieve(load)` or `retrieveWhere`): slot → shuttle → out-buffer → lift → outfeed → `output`.
 - **Sizes:** `levels`, `bays` (per side), `depth` (1 or 2 loads per bay per side), `bayPitch`, `slotDepth`, `firstLevel`, `levelHeight`, `transferHeight`, `frontLength` (lift to first bay).
 - **Loads that don't fit:** a load fits a slot if its length and width are within `bayPitch` × `slotDepth` (either way round) and its height within `levelHeight` (`aisle.fits(size)`). The aisle won't take one that doesn't: it waits where it is, counted once per size in `<id>.oversize`, with a warning. `fill` throws for one.
-- **Checked options:** `yaw` must be finite and `output` a node. In `shuttle` and `lift`, an option given as `undefined` keeps its default.
+- **Checked options:** `yaw` must be finite and `output` a node; `shuttle` and `lift` must be objects, `onStored` and `onRetrieved` functions; `levels`, `bays` and the capacities are bounded (see the checks at the top). `aisle.fits(size)` throws for a size that isn't one. In `shuttle` and `lift`, an option given as `undefined` keeps its default.
 - **Queues:** `bufferCapacity` in-rack buffer places per level and direction (default 2); `queueCapacity` infeed and outfeed places at the front (default 3).
 - **Initial stock:** `aisle.fill(count, make?)` stores `count` new loads in random free slots and returns them. `count` must be a whole number; asking for more than there are free slots fills them all and raises a warning.
 - **Double-deep:** a load goes to the deep position only past an empty front one. Retrieving a deep load first moves the front load to another slot on the level (`<id>.relocations`). If the level has no free slot to move it to, the deep load waits (counted once in `<id>.relocationBlocked`) and the shuttle serves other requests; it never passes through the front load.

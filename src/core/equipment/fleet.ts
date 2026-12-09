@@ -221,7 +221,13 @@ export class Fleet implements FlowNode, BusySource, FailableParts {
   private rescueUntil = -Infinity;
   /** Whether the current rescue (until `rescueUntil`) answers a lockup (rather than `untangleAfter`), and how it untangles. */
   private rescueIsLockup = false;
-  private rescueBy: 'pibt' | 'refuges' = 'pibt';
+  private rescueBy: 'pibt' | 'refuges' | 'serial' = 'pibt';
+  /** One-at-a-time rescue: vehicles still to bring to their goal (leader first), their goals, the vehicles moving out of the leader's way (to the waypoint each stops at), leaders that could not be helped in a row, and whether one ever got through. */
+  private serialQueue: VehicleInternal[] = [];
+  private serialGoal = new Map<VehicleInternal, number>();
+  private shift = new Map<VehicleInternal, number>();
+  private serialMisses = 0;
+  private serialWorked = false;
   /** Lockups seen so far. */
   private lockups = 0;
   /** Seconds one blocked vehicle waits before the fleet untangles with PIBT (`FleetOptions.untangleAfter`), if set. */
@@ -311,7 +317,9 @@ export class Fleet implements FlowNode, BusySource, FailableParts {
       return i;
     };
     this.adj = this.waypoints.map(() => []);
-    this.lanes = opts.lanes.map(([a, b, one]) => {
+    this.lanes = opts.lanes.map((lane, k) => {
+      if (!Array.isArray(lane) || lane.length < 2 || lane.length > 3) throw new TypeError(`"${opts.id}": lanes[${k}] must be [from, to] or [from, to, "one-way"]`);
+      const [a, b, one] = lane;
       const ia = idx(a, 'a lane');
       const ib = idx(b, 'a lane');
       if (ia === ib) throw new Error(`${this.id}: a lane goes from waypoint "${a}" to itself`);
@@ -835,7 +843,8 @@ export class Fleet implements FlowNode, BusySource, FailableParts {
     const sim = this.sim;
     if (this.down) return;
     this.assign();
-    const hold = this.traffic === 'pibt' || (sim.time < this.rescueUntil && !(this.lockupRescue() && this.rescueBy === 'refuges')) ? this.planPibt() : null;
+    const rescue = this.lockupRescue() ? this.rescueBy : sim.time < this.rescueUntil ? 'pibt' : null;
+    const hold = this.traffic === 'pibt' || rescue === 'pibt' ? this.planPibt() : rescue === 'serial' ? this.planSerial() : null;
     const adv = this.speed * sim.dt;
     for (const v of this.vehicleList) {
       if (v.down) continue;
@@ -871,7 +880,7 @@ export class Fleet implements FlowNode, BusySource, FailableParts {
           if (v.waitingSince === null) {
             v.waitingSince = sim.time;
             sim.metrics.inc(`${this.id}.blockedWaits`);
-          } else if (sim.time - v.waitingSince > this.patience) {
+          } else if (rescue !== 'serial' && sim.time - v.waitingSince > this.patience) {
             // Face to face where pushing can't help (a corridor): one steps into a refuge, as with "reserve" (evade checks the rest).
             const u = this.owner[v.route[0]!]!;
             if (this.vehicleList[u]?.route[0] === v.node) this.evade(v, u, v.route.at(-1) as number);
@@ -1038,19 +1047,122 @@ export class Fleet implements FlowNode, BusySource, FailableParts {
       // A lockup during a lockup rescue means that way of untangling isn't working here: try the other.
       // PIBT untangles crowds on grids; on a corridor with dead-end spurs it can shuffle three vehicles
       // back and forth for good, and reservation with clear refuges (see refuge) gets them past each other.
-      this.rescueBy = this.lockupRescue() ? (this.rescueBy === 'pibt' ? 'refuges' : 'pibt') : 'pibt';
+      // If both fail, the vehicles go one at a time (see planSerial), which gets through any lockup that has a way out;
+      // once that has worked, later lockups go straight to it.
+      const order = ['pibt', 'refuges', 'serial'] as const;
+      this.rescueBy = this.lockupRescue() ? order[(order.indexOf(this.rescueBy) + 1) % 3]! : this.serialWorked ? 'serial' : 'pibt';
       this.rescueIsLockup = true;
       // Each lockup untangles for twice as long as the one before.
       this.rescueUntil = sim.time + this.deadlockAfter * 2 ** Math.min(20, this.lockups - 1);
+      if (this.rescueBy === 'serial') this.startSerial();
     }
     sim.warn(
       `"${this.id}": vehicles locked up (on their way to a pickup or drop-off, none got closer for ${this.deadlockAfter} s)` +
-        (this.traffic === 'reserve' ? `; untangling ${this.rescueBy === 'pibt' ? 'with PIBT' : 'with reservation and clear refuges'} for a while. If it happens often, try traffic: "pibt", fewer vehicles or more lanes` : ''),
+        (this.traffic === 'reserve' ? `; untangling ${this.rescueBy === 'pibt' ? 'with PIBT' : this.rescueBy === 'refuges' ? 'with reservation and clear refuges' : 'one vehicle at a time'} for a while. If it happens often, try traffic: "pibt", fewer vehicles or more lanes` : ''),
     );
     if (this.noPassingPlace())
       sim.warn(
         `"${this.id}": the lanes form a corridor with no passing place (no waypoint has more than two neighbours and there is no loop), so vehicles heading toward each other can never get past each other. Add a lay-by (a waypoint to one side) or a loop`,
       );
+  }
+
+  /** Begin the one-at-a-time rescue: forget any giving way, re-plan each route by the shortest path, and queue the vehicles on a task (loaded first). */
+  private startSerial(): void {
+    this.shift.clear();
+    this.serialGoal.clear();
+    this.serialMisses = 0;
+    for (const v of this.vehicleList) {
+      v.yieldTo = null;
+      v.yieldAt = -1;
+      v.waitingSince = null;
+      const goal = v.route.at(-1);
+      if (goal === undefined) continue;
+      v.route = this.path(v.moving ? v.segTo : v.node, goal) ?? v.route;
+      if (!v.down && v.route.length && (v.state === 'toPickup' || v.state === 'toDropoff')) this.serialGoal.set(v, goal);
+    }
+    this.serialQueue = [...this.serialGoal.keys()].sort((a, b) => Number(!a.load) - Number(!b.load) || a.index - b.index);
+  }
+
+  /**
+   * The one-at-a-time rescue, each step: the leader (first in the queue) drives
+   * its shortest path while every other vehicle waits, except those moving out
+   * of its way. The first vehicle on the leader's path moves to the nearest
+   * free waypoint off that path, and any vehicles between slide along with it
+   * (each into the place of the one ahead), so every move takes one vehicle off
+   * the path. A leader that can't be helped goes to the back of the queue; the
+   * rescue ends when the queue is empty, or with a warning if no leader can be.
+   * Returns the vehicles that wait this step.
+   */
+  private planSerial(): Set<VehicleInternal> {
+    const sim = this.sim;
+    const hold = new Set<VehicleInternal>();
+    for (const [v, to] of this.shift) if (v.down || (!v.moving && v.node === to)) this.shift.delete(v);
+    let lead = this.serialQueue[0];
+    while (lead && !lead.moving && (lead.down || lead.route.at(-1) !== this.serialGoal.get(lead))) {
+      if (!lead.down && !this.shift.size) this.serialWorked = true;
+      this.serialQueue.shift();
+      this.serialMisses = 0;
+      lead = this.serialQueue[0];
+    }
+    const end = (): Set<VehicleInternal> => {
+      this.rescueUntil = sim.time;
+      this.rescueIsLockup = false;
+      this.shift.clear();
+      return hold;
+    };
+    if (!lead) return end();
+    // While vehicles move out of its way, the leader waits too (their way may cross its path).
+    for (const v of this.vehicleList) if (!this.shift.has(v) && (v !== lead || this.shift.size)) hold.add(v);
+    if (this.shift.size || this.vehicleList.some((v) => v.moving && v !== lead)) return hold;
+    const ahead = new Set([...(lead.moving ? [lead.segTo] : []), ...lead.route]);
+    const at = new Map<number, VehicleInternal>();
+    for (const v of this.vehicleList) if (v !== lead) at.set(v.node, v);
+    const blocker = [...ahead].map((w) => at.get(w)).find((v) => v);
+    if (!blocker) return hold;
+    const fixed = (v: VehicleInternal | undefined) => !!v && (v.down || v.state === 'loading' || v.state === 'unloading');
+    if (fixed(blocker)) return hold;
+    // Breadth-first from the blocker, not through the leader or a vehicle that can't move, to the nearest free waypoint off the path.
+    const prev = new Map<number, number>([[blocker.node, -1]]);
+    const queue = [blocker.node];
+    let hole = -1;
+    for (let i = 0; i < queue.length && hole < 0; i++) {
+      for (const e of this.adj[queue[i]!]!) {
+        const o = at.get(e.to);
+        if (prev.has(e.to) || e.to === lead.node || (lead.moving && e.to === lead.segTo) || fixed(o)) continue;
+        prev.set(e.to, queue[i]!);
+        queue.push(e.to);
+        if (!o && !ahead.has(e.to)) {
+          hole = e.to;
+          break;
+        }
+      }
+    }
+    if (hole < 0) {
+      // No way to clear this leader's path now: try the next; if none can be helped, say so and stop.
+      this.serialQueue.push(this.serialQueue.shift()!);
+      if (++this.serialMisses >= this.serialQueue.length) {
+        sim.warn(`"${this.id}": no free waypoint to move vehicles out of each other's way, so the lockup stays; add lanes or use fewer vehicles`);
+        return end();
+      }
+      return hold;
+    }
+    const way: number[] = [];
+    for (let w = hole; w >= 0; w = prev.get(w)!) way.unshift(w);
+    // Slide each vehicle on the way to the place of the next one (the last to the free waypoint), then on toward its goal.
+    let to = way.length - 1;
+    for (let i = way.length - 2; i >= 0; i--) {
+      const v = at.get(way[i]!);
+      if (!v) continue;
+      const goal = v.route.at(-1);
+      v.route = [...way.slice(i + 1, to + 1), ...(goal === undefined ? [] : (this.path(way[to]!, goal) ?? []))];
+      this.shift.set(v, way[to]!);
+      hold.delete(v);
+      to = i;
+    }
+    hold.add(lead);
+    this.serialMisses = 0;
+    this.lastProgress = sim.time;
+    return hold;
   }
 
   /** True while untangling a lockup (with "reserve" traffic). Refuges then also keep clear of every other vehicle's place and route. */

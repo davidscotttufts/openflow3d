@@ -5,7 +5,7 @@ import type { BusySource, FlowNode, Load, LoadSize } from '../load.js';
 import type { Pose, Vec3 } from '../math.js';
 import { BusyTracker } from '../metrics.js';
 import type { Simulation } from '../simulation.js';
-import { assertId, assertInteger, assertNonNegative, assertOneOf, assertPoint, assertPositive, checkPolicy, checkTime, warnUnknownKeys } from './check.js';
+import { assertId, assertInteger, assertNonNegative, assertOneOf, assertPoint, assertPositive, assertType, checkPolicy, checkTime, warnUnknownKeys } from './check.js';
 
 /** Most people a crew can have (each is simulated one by one). */
 const MAX_CREW = 10_000;
@@ -162,6 +162,7 @@ export class Crew implements FlowNode, BusySource {
     assertOneOf(opts.id, 'route', opts.route, ['manhattan', 'straight'] as const);
     if (opts.shifts !== undefined) {
       if (!Array.isArray(opts.shifts)) throw new Error(`"${opts.id}": shifts must be a list of [start, end] seconds of the day`);
+      if (!opts.shifts.length) sim.warn(`"${opts.id}": shifts is empty, so the crew works round the clock`);
       opts.shifts.forEach((sh, k) => {
         if (!(Array.isArray(sh) && sh.length === 2 && sh.every((v) => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 86400)))
           throw new Error(`"${opts.id}": shifts[${k}] must be [start, end] in seconds of the day, each from 0 to 86400 (got ${JSON.stringify(sh)})`);
@@ -173,7 +174,16 @@ export class Crew implements FlowNode, BusySource {
       if (ov) throw new Error(`"${opts.id}": shifts[${ov[0]}] ${JSON.stringify(opts.shifts[ov[0]])} and shifts[${ov[1]}] ${JSON.stringify(opts.shifts[ov[1]])} overlap; shifts must not cover the same time of day (one may end as the next starts)`);
     }
     if (opts.skills !== undefined && !(Array.isArray(opts.skills) && opts.skills.every((l) => Array.isArray(l) && l.every((x) => typeof x === 'string')))) throw new Error(`"${opts.id}": skills must be a list, per person, of lists of skill names`);
-    if (opts.walkGraph) for (const [k, p] of Object.entries(opts.walkGraph.waypoints ?? {})) assertPoint(opts.id, `walkGraph.waypoints.${k}`, p, true);
+    assertType(opts.id, 'returnHome', opts.returnHome, 'boolean');
+    const wg = opts.walkGraph as { waypoints?: unknown; lanes?: unknown } | undefined;
+    if (wg !== undefined) {
+      const bad = (f: string, want: string, got: unknown) => new TypeError(`"${opts.id}": walkGraph${f} must be ${want} (got ${JSON.stringify(got)})`);
+      if (wg === null || typeof wg !== 'object') throw bad('', '{ waypoints, lanes }', wg);
+      warnUnknownKeys(warn, `Crew "${opts.id}" walkGraph`, wg, ['waypoints', 'lanes']);
+      if (!wg.waypoints || typeof wg.waypoints !== 'object' || Array.isArray(wg.waypoints)) throw bad('.waypoints', 'an object of named points', wg.waypoints);
+      for (const [k, p] of Object.entries(wg.waypoints)) assertPoint(opts.id, `walkGraph.waypoints.${k}`, p, true);
+      if (!Array.isArray(wg.lanes) || !wg.lanes.every((l) => Array.isArray(l) && l.length === 2 && l.every((w) => typeof w === 'string'))) throw bad('.lanes', 'a list of [from, to] names', wg.lanes);
+    }
     assertPositive(opts.id, 'speed', opts.speed);
     assertNonNegative(opts.id, 'fatigue', opts.fatigue);
     if (opts.fatigue !== undefined && opts.fatigue > 1) throw new RangeError(`"${opts.id}": fatigue must be 0 to 1, the share work slows per hour (got ${opts.fatigue})`);
