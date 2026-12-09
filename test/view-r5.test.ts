@@ -97,3 +97,67 @@ describe('Gallery options (regrade 5)', () => {
     expect(() => new Gallery(null as never)).toThrow(/Gallery: options must be an object/);
   });
 });
+
+describe('marker labels declutter (for review by the view owner)', async () => {
+  const { Timeline } = await import('../src/core/index.js');
+  /** A view whose container has a size (jsdom does no layout), on a Timeline so renderAt can go back. */
+  function sized(opts: object = {}) {
+    const container = document.createElement('div');
+    for (const [k, n] of [['clientWidth', 800], ['clientHeight', 600]] as const) Object.defineProperty(container, k, { value: n });
+    document.body.append(container);
+    const source = new Timeline((sim: Simulation) => {
+      const sink = new Sink(sim, { id: 'sink' });
+      new Source(sim, { id: 'in', output: sink, interval: 4 });
+    });
+    const v = new FlowView({ container, source, renderer: stubRenderer(), autoplay: false, ...opts });
+    views.push(v);
+    return { v, container };
+  }
+  const boxes = (c: HTMLElement) =>
+    ([...c.querySelectorAll('.of3d-marker')] as HTMLElement[])
+      .filter((e) => e.style.display !== 'none' && e.style.visibility !== 'hidden')
+      .map((e) => {
+        const [x, y] = [...e.style.transform.matchAll(/translate\((-?\d+)px, (-?\d+)px\)/g)][0]!.slice(1).map(Number) as [number, number];
+        const lines = e.textContent!.split('\n');
+        const w = Math.max(...lines.map((l) => l.length)) * 6.6 + 21;
+        const h = lines.length * 16.8 + 12;
+        return { text: e.textContent!, l: x - w / 2, r: x + w / 2, t: y - h, b: y, transform: e.style.transform };
+      });
+  const overlap = (a: { l: number; r: number; t: number; b: number }, b: typeof a) => a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b;
+
+  it('agents standing close together get labels that do not overlap, with a leader line when moved far', () => {
+    const { v, container } = sized();
+    v.setMarkers(() => ['amr/0', 'amr/1', 'amr/2', 'person 3'].map((text, i) => ({ at: { x: i * 0.05, y: 0, z: 0 }, text })));
+    v.renderAt(1);
+    const b = boxes(container);
+    expect(b).toHaveLength(4);
+    for (let i = 0; i < b.length; i++) for (let j = i + 1; j < b.length; j++) expect(overlap(b[i]!, b[j]!), `${b[i]!.text} / ${b[j]!.text}`).toBe(false);
+    expect([...container.children].some((e) => (e as HTMLElement).style.width === '1px' && (e as HTMLElement).style.display === 'block')).toBe(true);
+  });
+
+  it('renderAt(t) lays the labels out the same whether reached directly or after other frames', () => {
+    // Markers that move with time, crossing each other.
+    const fn = (sim: Simulation) => [0, 1, 2].map((i) => ({ at: { x: Math.sin(sim.time / 7 + i) * 0.4, y: 0, z: i * 0.03 }, text: `agent ${i}` }));
+    const a = sized();
+    a.v.setMarkers(fn);
+    a.v.renderAt(50);
+    const direct = boxes(a.container).map((x) => x.transform);
+    const b = sized();
+    b.v.setMarkers(fn);
+    for (const t of [10, 33, 80, 5, 50]) b.v.renderAt(t);
+    expect(boxes(b.container).map((x) => x.transform)).toEqual(direct);
+  });
+
+  it('labels that do not overlap stay exactly where they were', () => {
+    const one = sized();
+    one.v.setMarkers(() => [{ at: { x: 0, y: 0, z: 0 }, text: 'A' }]);
+    one.v.renderAt(1);
+    const alone = boxes(one.container)[0]!.transform;
+    expect(alone).toMatch(/^translate\(\d+px, \d+px\) translate\(-50%, -100%\)$/);
+    const two = sized();
+    two.v.setMarkers(() => [{ at: { x: 0, y: 0, z: 0 }, text: 'A' }, { at: { x: 3, y: 0, z: 0 }, text: 'B' }]);
+    two.v.renderAt(1);
+    expect(boxes(two.container)).toHaveLength(2);
+    expect(boxes(two.container).find((x) => x.text === 'A')!.transform).toBe(alone);
+  });
+});
