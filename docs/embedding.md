@@ -14,7 +14,7 @@ npx openflow3d build scenario.json -o scene.html --models models.json --heat uti
 default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; connect-src data: blob:
 ```
 
-Hosts that allow only inline scripts can show it unchanged. The page reports its size and fails the build past `--budget` (default 2048 KiB). `-o` must name an `.html` file other than the scenario, `--models` or `--strings` file: `build` refuses to write the page over one of its inputs. The runtime is about 969 KiB, or about 268 KiB gzipped (measured on main in December 2026; the build fails past 280 KiB gzipped). Most of that is three.js. The goods-to-person example page is about 975 KiB without models and about 1,030 KiB with the four sample models.
+Hosts that allow only inline scripts can show it unchanged. The page reports its size and fails the build past `--budget` (default 2048 KiB). `-o` must name an `.html` file other than the scenario, `--models` or `--strings` file: `build` refuses to write the page over one of its inputs. The runtime is about 1,006 KiB, or about 279 KiB gzipped (measured on main on 9 December 2026; the build fails past 285 KiB gzipped). Most of that is three.js. The goods-to-person example page is about 975 KiB without models and about 1,030 KiB with the four sample models.
 
 `models.json` maps model slots to files next to it, in the same format as `loadModels` (see [assets.md](assets.md)). Meshopt-compressed models add `'wasm-unsafe-eval'` to the policy, because the decoder is WebAssembly. Draco and KTX2 files need external decoder files, so `build` refuses them. Use `assets optimize` without `--ktx2` for embedded scenes.
 
