@@ -1,7 +1,7 @@
 // Runtime for pages made by `openflow3d build`: reads the embedded scene, shows
 // it, and installs window.render(t) for frame-by-frame capture. No network.
 import { buildScenario, scenarioTimeline } from '../scenario/build.js';
-import { runFingerprint, scenarioDigest } from '../scenario/fingerprint.js';
+import { canonicalJson, runFingerprint, scenarioDigest, sha256Hex } from '../scenario/fingerprint.js';
 import { Simulation } from '../core/simulation.js';
 import type { Proof } from '../ai/proof.js';
 import type { ScenarioSpec } from '../scenario/spec.js';
@@ -223,11 +223,16 @@ const MARK: Record<string, string> = { pass: '✓', warn: '⚠', fail: '✗', sk
 function proofPanel(proof: Proof, spec: ScenarioSpec, t: Strings): HTMLElement {
   const box = el('details', { id: 'proof' });
   const s = proof.settings;
+  const { digest: _d, ...rest } = proof;
+  // The proof's own digest covers every figure shown here: a figure edited in the page no longer matches it.
+  const intact = sha256Hex(canonicalJson(rest)) === proof.digest;
   const mine = scenarioDigest(spec) === proof.scenario.digest;
-  box.append(el('summary', {}, `${MARK[mine ? proof.verdict : 'fail']} ${t.evidence}: ${mine ? proof.verdict : 'fail'}`));
+  const ok = intact && mine;
+  box.append(el('summary', {}, `${MARK[ok ? proof.verdict : 'fail']} ${t.evidence}: ${ok ? proof.verdict : 'fail'}`));
   const body = el('div', { class: 'body' });
   const list = el('ul');
   const line = (mark: string, text: string) => list.append(el('li', {}, `${mark} ${text}`));
+  if (!intact) line(MARK.fail!, 'This proof was changed after it was written: its figures cannot be trusted.');
   if (!mine) line(MARK.fail!, 'This proof is for another scenario than the one in this page.');
   line(MARK[proof.determinism.status]!, proof.determinism.detail);
   for (const c of proof.checks) line(MARK[c.status]!, `${c.name}: ${c.detail}`);
