@@ -7,7 +7,7 @@ import { mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
-import { checkToolImports, neededFromGlobal, shareGlobalPlugin, toolsOutPlugin } from './standalone-tools.mjs';
+import { checkToolImports, globalNames, missingFromGlobal, shareGlobalPlugin, toolsOutPlugin } from './standalone-tools.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const outdir = join(root, 'dist/standalone');
@@ -45,7 +45,7 @@ const noWebGPU = {
   },
 };
 let over = false;
-let globalNames = new Set();
+let provided = new Set();
 for (const [entry, file, globalName] of entries) {
   const result = await build({
     entryPoints: [join(root, entry)],
@@ -68,16 +68,12 @@ for (const [entry, file, globalName] of entries) {
     const problems = checkToolImports(result.metafile, root);
     for (const p of problems) console.error(`openflow3d.js: ${p}`);
     if (problems.length) over = true;
-    // The global's names (the entry's exports), and the three.js classes it shares as `_three`.
-    // (An IIFE's metafile lists no exports: ask for the same bundle as ESM, unwritten.)
-    const esm = await build({ entryPoints: [join(root, entry)], bundle: true, format: 'esm', write: false, metafile: true, outfile: 'names.js', logLevel: 'error', plugins: [noWebGPU, toolsOutPlugin] });
-    globalNames = new Set(Object.values(esm.metafile.outputs)[0].exports);
-    const shared = readFileSync(join(root, 'src/standalone/global.ts'), 'utf8').match(/export const _three = \{([^}]*)\}/)?.[1] ?? '';
-    for (const k of shared.split(',')) if (k.trim()) globalNames.add(`_three.${k.trim()}`);
+    // The global's names (its exports, and the three.js classes it shares as `_three`).
+    provided = await globalNames(build, root, [noWebGPU, toolsOutPlugin]);
   }
   if (file === 'openflow3d-tools.js') {
     // Everything the tools take from the global must be there.
-    const missing = neededFromGlobal(result.metafile, root).filter((n) => !globalNames.has(n));
+    const missing = missingFromGlobal(result.metafile, root, provided);
     for (const n of missing) console.error(`openflow3d-tools.js uses ${n} from the OpenFlow3D global, which openflow3d.js does not export (add it to src/standalone/global.ts)`);
     if (missing.length) over = true;
   }

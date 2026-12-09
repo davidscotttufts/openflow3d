@@ -134,3 +134,22 @@ export function neededFromGlobal(metafile, root) {
   }
   return [...need].sort();
 }
+
+/**
+ * The names openflow3d.js's global provides: its entry's exports, plus
+ * "_three.<name>" for each three.js class in `_three`. `plugins` are the
+ * openflow3d.js build's plugins. (An IIFE's metafile lists no exports, so this
+ * bundles the same entry as ESM, unwritten.)
+ */
+export async function globalNames(build, root, plugins) {
+  const entry = join(root, 'src/standalone/global.ts');
+  const esm = await build({ entryPoints: [entry], bundle: true, format: 'esm', write: false, metafile: true, outfile: 'names.js', logLevel: 'error', plugins, absWorkingDir: root });
+  const names = new Set(Object.values(esm.metafile.outputs)[0].exports);
+  const shared = readFileSync(entry, 'utf8').match(/export const _three(?:\s*:\s*\w+)?\s*=\s*\{([^}]*)\}/)?.[1];
+  if (shared === undefined) throw new Error('src/standalone/global.ts: no `export const _three = { ... }` found');
+  for (const k of shared.split(',')) if (k.trim()) names.add(`_three.${k.trim()}`);
+  return names;
+}
+
+/** Names the tools script (from its metafile) takes from the global but the global doesn't provide. */
+export const missingFromGlobal = (toolsMetafile, root, provided) => neededFromGlobal(toolsMetafile, root).filter((n) => !provided.has(n));
