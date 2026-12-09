@@ -63,3 +63,9 @@ export function runMergeCase(c: MergeCase, seconds = 400, policy: MergePolicy = 
   sim.run(100);
   return { index: c.index, angles: c.angles, overlaps, late: sim.metrics.count('k.consumed') - before, beltsWarned };
 }
+
+/** runMergeCase on the cases `ids` of mergeCases(n): for running pinned cases in a child process (test/helpers/child.ts). */
+export function runMergeCasesById(n: number, ids: number[], seconds = 400, policy?: MergePolicy): MergeResult[] {
+  const cases = mergeCases(n);
+  return ids.map((i) => runMergeCase(cases[i]!, seconds, policy ?? cases[i]!.policy));
+}

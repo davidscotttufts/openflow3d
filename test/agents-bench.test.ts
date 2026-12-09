@@ -8,6 +8,7 @@ import { runBench, wilson } from '../bench/agents/runner.js';
 import { carefulScript, mockProvider, type Script } from '../bench/agents/providers/mock.js';
 import type { ScenarioSpec } from '../src/core/index.js';
 import { runNode } from './helpers/spawn.js';
+import { inChild } from './helpers/child.js';
 
 const mod = (m: string) => import(m) as Promise<any>;
 const { existsSync } = await mod('node:fs');
@@ -69,10 +70,9 @@ describe('assistant benchmark grading', () => {
     expect(g.reason).toContain('mean station utilisation');
   }, 60_000);
 
-  it('the first-exit trap: one station gets all the work, and only a warning shows it (flagged)', () => {
+  it('the first-exit trap: one station gets all the work, and only a warning shows it (flagged)', async () => {
     // A conveyor with two exits and no destinations sends every tote to the
     // first: half the capacity, a growing backlog and dropped arrivals.
-    const t = task('two-pickers');
     const naive: ScenarioSpec = {
       version: 1,
       duration: 3600,
@@ -84,7 +84,8 @@ describe('assistant benchmark grading', () => {
         { type: 'sink', id: 'out' },
       ],
     };
-    const g = grade(t, naive, null);
+    // Graded in a child process (test/helpers/jobs/agents-grade.ts): the run is seconds of work under load.
+    const g = await inChild<ReturnType<typeof grade>>(new URL('./helpers/jobs/agents-grade.ts', import.meta.url), 'gradeTask', 'two-pickers', naive, null);
     expect(g.outcome).toBe('flagged');
     expect(g.checks.some((c) => c.endsWith(':warn'))).toBe(true);
     expect(g.expectations.find((e) => e.name.startsWith('throughput'))?.pass).toBe(false);

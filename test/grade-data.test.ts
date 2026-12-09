@@ -9,6 +9,8 @@ import { ksP } from '../src/data/fit.js';
 import { buildScenario } from '../src/scenario/index.js';
 import { idColour, regionsFromIds } from '../src/synth/index.js';
 import { goodsToPersonSpec } from '../examples/scenarios/goods-to-person.js';
+import { inChild } from './helpers/child.js';
+import { runYielding } from './helpers/yielding.js';
 
 const queue = (servers = 2) => ({
   version: 1 as const,
@@ -27,6 +29,15 @@ function run(spec: unknown, seconds: number, tamper?: (sim: Simulation) => void)
   const monitor = new FlowMonitor(sim);
   tamper?.(sim);
   sim.run(seconds);
+  return { sim, monitor, by: Object.fromEntries(sanityChecks(sim, monitor).map((c) => [c.name, c])) };
+}
+
+/** run, yielding to the test worker as it runs (for the long runs). */
+async function runLong(spec: unknown, seconds: number) {
+  const sim = new Simulation({ seed: 1, dt: 0.5 });
+  buildScenario(sim, spec as never);
+  const monitor = new FlowMonitor(sim);
+  await runYielding(sim, seconds);
   return { sim, monitor, by: Object.fromEntries(sanityChecks(sim, monitor).map((c) => [c.name, c])) };
 }
 
@@ -111,19 +122,18 @@ describe('diffScenarios', () => {
 });
 
 describe('readEventLog', () => {
-  it('reads 500k rows without overflowing the stack', () => {
-    const lines = ['case,activity,timestamp,resource'];
-    for (let i = 0; i < 500_000; i++) lines.push(`${i},arrive,${new Date(Date.UTC(2026, 0, 1) + i * 1000).toISOString()},in`);
-    const ev = readEventLog(lines.join('\n'));
-    expect(ev).toHaveLength(500_000);
-    expect(ev[0]!.t).toBe(0);
-    expect(ev[499_999]!.t).toBe(499_999);
-  }, 60_000);
+  it('reads 500k rows without overflowing the stack', async () => {
+    // In a child process (test/helpers/jobs/event-log.ts): seconds of solid work under load.
+    const ev = await inChild<{ length: number; first: number; last: number }>(new URL('./helpers/jobs/event-log.ts', import.meta.url), 'read500k');
+    expect(ev.length).toBe(500_000);
+    expect(ev.first).toBe(0);
+    expect(ev.last).toBe(499_999);
+  }, 120_000);
 
-  it('reads 300k OCEL events', () => {
-    const events = Array.from({ length: 300_000 }, (_, i) => ({ id: `e${i}`, type: 'a', time: new Date(Date.UTC(2026, 0, 1) + i * 1000).toISOString(), attributes: [], relationships: [{ objectId: `load-${i}`, qualifier: 'load' }] }));
-    expect(readEventLog(JSON.stringify({ objectTypes: [], eventTypes: [], objects: [], events }))).toHaveLength(300_000);
-  }, 60_000);
+  it('reads 300k OCEL events', async () => {
+    // In a child process, as above.
+    expect(await inChild<number>(new URL('./helpers/jobs/event-log.ts', import.meta.url), 'readOcel300k')).toBe(300_000);
+  }, 120_000);
 
   it('gives the line number of a short row or an unclosed quote', () => {
     expect(() => readEventLog('case,activity,timestamp\n1,a,0\n2,b\n')).toThrow(/line 3/);
@@ -295,7 +305,7 @@ describe('regionsFromIds', () => {
 describe("Little's law with loads leaving through other equipment", () => {
   it('counts loads removed by any equipment, with their time in the system', async () => {
     const { fulfilmentCentreSpec } = await import('../examples/scenarios/fulfilment-centre.js');
-    const { sim, by } = run(fulfilmentCentreSpec(), 1800);
+    const { sim, by } = await runLong(fulfilmentCentreSpec(), 1800);
     const sinks = [...sim.nodes].filter((n) => n.constructor.name === 'Sink').reduce((a, n) => a + sim.metrics.count(`${n.id}.consumed`), 0);
     expect(sim.loadsRemoved).toBe(sim.loadsCreated - sim.loadCount);
     expect(sim.loadsRemoved).toBeGreaterThan(sinks);

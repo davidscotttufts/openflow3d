@@ -1,10 +1,12 @@
 // Phase 0 of the AI roadmap: named random streams, richer statistics,
 // replication confidence intervals and the shifting-bottleneck method.
 import { describe, expect, it } from 'vitest';
+import { runYielding } from './helpers/yielding.js';
 import { Buffer, Rng, ShiftingBottleneck, Simulation, Sink, Source, Stat, Station, streamSeed, vec3 } from '../src/core/index.js';
 import { pairedComparison, replicateScenario, summarize, summarizeResults, tCritical } from '../src/scenario/index.js';
 
 import { goodsToPersonSpec } from '../examples/scenarios/goods-to-person.js';
+import { inChild } from './helpers/child.js';
 
 const g2p = goodsToPersonSpec();
 
@@ -72,13 +74,13 @@ describe('Stat', () => {
     expect(k.quantile(0.9)).toBeCloseTo(4.6, 12);
   });
 
-  it('M/M/1 sojourn time is exponential: its 90th percentile is ln(10)/(μ−λ)', () => {
+  it('M/M/1 sojourn time is exponential: its 90th percentile is ln(10)/(μ−λ)', async () => {
     const sim = new Simulation({ seed: 11, dt: 1, keepSamples: true });
     const out = new Sink(sim, { id: 'out' });
     const st = new Station(sim, { id: 's', position: vec3(), processTime: (_l, s) => s.rng.exp(60), output: out });
     const q = new Buffer(sim, { id: 'q', output: st });
     new Source(sim, { id: 'src', output: q, interval: (s) => s.rng.exp(120) });
-    sim.run(3000 * 3600);
+    await runYielding(sim, 3000 * 3600);
     // μ = 1/60, λ = 1/120: sojourn ~ Exp(rate 1/120), p90 = 120 ln 10 = 276 s.
     const p90 = sim.metrics.stat('out.timeInSystem').quantile(0.9);
     expect(p90).toBeGreaterThan(276 * 0.93);
@@ -107,17 +109,21 @@ describe('confidence intervals', () => {
     expect(hit / trials).toBeLessThan(0.98);
   });
 
-  it('replicateScenario and pairedComparison: an identical variant differs by exactly zero', () => {
+  it('replicateScenario and pairedComparison: an identical variant differs by exactly zero', async () => {
+    // In a child process (test/helpers/child.ts): nine runs held the test worker for seconds
+    // under load, long enough for Vitest's own messages to it to time out.
     const opts = { seeds: [1, 2, 3], duration: 600 };
-    const rep = replicateScenario(g2p, opts);
+    const scenario = new URL('../src/scenario/index.ts', import.meta.url);
+    const rep = await inChild<ReturnType<typeof replicateScenario>>(scenario, 'replicateScenario', g2p, opts);
     expect(rep.kpis.length).toBeGreaterThan(0);
     expect(rep.values[0]!.length).toBe(3);
-    const diff = pairedComparison(g2p, structuredClone(g2p), opts);
+    const diff = await inChild<ReturnType<typeof pairedComparison>>(scenario, 'pairedComparison', g2p, structuredClone(g2p), opts);
+    expect(diff.length).toBeGreaterThan(0);
     for (const d of diff) {
       expect(d.diff.mean).toBe(0);
       expect(d.significant).toBe(false);
     }
-  });
+  }, 120_000);
 
   it('summarizeResults reads ScenarioPool-shaped results', () => {
     const res = [1, 2, 3].map((v) => ({ kpis: [{ name: 'x', value: v }] }));

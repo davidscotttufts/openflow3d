@@ -2,6 +2,7 @@
 // driver answers, language-model errors and sharing, agents, learned scoring,
 // optimisation guards, nearestLoad on split graphs, env invalid actions, people.
 import { describe, expect, it } from 'vitest';
+import { runYielding } from './helpers/yielding.js';
 import { distributionCentreSpec } from '../examples/scenarios/distribution-centre.js';
 import { goodsToPersonSpec } from '../examples/scenarios/goods-to-person.js';
 import {
@@ -25,11 +26,12 @@ import {
 import { type FleetPolicy, Simulation, type StoragePolicy, fleetNearestLoad, linearPolicy, makePolicy, mlpPolicy } from '../src/core/index.js';
 import { buildScenario, validateScenario } from '../src/scenario/index.js';
 
-function runG2P(policy: object | undefined, secs = 1800): string {
+/** A goods-to-person run's measurements (yielding to the test worker as it runs: seconds under load). */
+async function runG2P(policy: object | undefined, secs = 1800): Promise<string> {
   const spec = structuredClone(goodsToPersonSpec());
   const sim = new Simulation({ seed: 1, dt: spec.dt });
   const b = buildScenario(sim, spec, { policy: (kind) => (kind === 'storage' ? policy : undefined) });
-  sim.run(secs);
+  await runYielding(sim, secs);
   return JSON.stringify([b.kpis.map((k) => [k.name, k.value(sim)]), sim.metrics.snapshot()]);
 }
 
@@ -42,18 +44,18 @@ function drivenDC(): { sim: Simulation; drv: DecisionDriver } {
 }
 
 describe('recordPolicy and storage', () => {
-  it('records lift and shuttle decisions, decides exactly like the policy, and replays', () => {
+  it('records lift and shuttle decisions, decides exactly like the policy, and replays', async () => {
     const ob = makePolicy<StoragePolicy>('storage', 'storage.outboundFirst');
-    const direct = runG2P(ob);
-    expect(direct).not.toBe(runG2P(undefined)); // the policy matters here
+    const direct = await runG2P(ob);
+    expect(direct).not.toBe(await runG2P(undefined)); // the policy matters here
     const log = emptyLog();
     const rec = recordPolicy(ob, log);
     expect(Object.keys(rec)).toEqual(expect.arrayContaining(['lift', 'shuttle', 'store', 'retrieve']));
-    expect(runG2P(rec)).toBe(direct);
+    expect(await runG2P(rec)).toBe(direct);
     const points = new Set(log.records.map((r) => r.point));
     expect(points.has('lift') && points.has('shuttle')).toBe(true);
     const cursor = new ReplayCursor(JSON.parse(JSON.stringify(log)));
-    expect(runG2P(replayPolicy(cursor.log, ob, cursor))).toBe(direct);
+    expect(await runG2P(replayPolicy(cursor.log, ob, cursor))).toBe(direct);
     expect(cursor.done).toBe(true);
   }, 120_000);
 

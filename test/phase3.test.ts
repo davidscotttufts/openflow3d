@@ -1,6 +1,7 @@
 // Phase 3 of the AI roadmap: environments for learning agents, and learned
 // policies (rule tables and small networks) that run anywhere, workers included.
 import { describe, expect, it } from 'vitest';
+import { runYielding } from './helpers/yielding.js';
 import { distributionCentreSpec } from '../examples/scenarios/distribution-centre.js';
 import { goodsToPersonSpec } from '../examples/scenarios/goods-to-person.js';
 import { ScenarioEnv } from '../src/ai/index.js';
@@ -16,10 +17,11 @@ function withFleetPolicy(policy: unknown): ScenarioSpec {
   return s;
 }
 
-function fingerprint(spec: ScenarioSpec, seconds = 1800): string {
+/** A run's measurements, yielding to the test worker as it runs (seconds of work under load). */
+async function fingerprint(spec: ScenarioSpec, seconds = 1800): Promise<string> {
   const sim = new Simulation({ seed: spec.seed ?? 1, dt: spec.dt });
   const b = buildScenario(sim, spec);
-  sim.run(seconds);
+  await runYielding(sim, seconds);
   return JSON.stringify([b.kpis.map((k) => [k.name, k.value(sim)]), sim.metrics.snapshot()]);
 }
 
@@ -32,16 +34,16 @@ const negDistance: MlpSpec = {
 };
 
 describe('learned policies', () => {
-  it('a network computing the same score as a weighted sum makes the same decisions', () => {
+  it('a network computing the same score as a weighted sum makes the same decisions', async () => {
     expect(mlpScore(negDistance, [3.5, 1, 2, 3])).toBe(-3.5);
     const linear = withFleetPolicy({ name: 'fleet.linear', params: { weights: [-1, 0, 0, 0] } });
     const mlp = withFleetPolicy({ name: 'fleet.mlp', params: { net: negDistance } });
     expect(validateScenario(linear)).toEqual([]);
     expect(validateScenario(mlp)).toEqual([]);
-    const a = fingerprint(linear);
-    expect(fingerprint(mlp)).toBe(a);
+    const a = await fingerprint(linear);
+    expect(await fingerprint(mlp)).toBe(a);
     // A different rule does change the run.
-    expect(fingerprint(withFleetPolicy({ name: 'fleet.linear', params: { weights: [1, 0, 0, 0] } }))).not.toBe(a);
+    expect(await fingerprint(withFleetPolicy({ name: 'fleet.linear', params: { weights: [1, 0, 0, 0] } }))).not.toBe(a);
   });
 
   it('validation builds the policy, so wrong parameters are reported', () => {

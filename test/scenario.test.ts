@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { Simulation } from '../src/core/index.js';
 import { goodsToPerson } from '../examples/scenarios/goods-to-person.js';
+import { runYielding } from './helpers/yielding.js';
 
 describe('goods-to-person example', () => {
-  it('runs an hour with every station picking and nothing jammed', () => {
+  it('runs an hour with every station picking and nothing jammed', async () => {
     const sim = new Simulation({ seed: 7 });
     const g = goodsToPerson(sim, { stations: 3 });
-    sim.run(3600);
+    await runYielding(sim, 3600); // sim.run, letting the test worker answer as it runs
     const picks = sim.metrics.count('release.lines');
     expect(picks).toBeGreaterThan(500);
     for (const s of g.stations) expect(s.utilisation()).toBeGreaterThan(0.4);

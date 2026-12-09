@@ -5,11 +5,12 @@ import { Path, Simulation, Sink, Source, loadOverlaps, vec3 } from '../src/core/
 import type { MergePolicy, TrackOptions } from '../src/core/track.js';
 import type { LoadInit } from '../src/core/load.js';
 import { assertScenario, buildScenario, validateScenario } from '../src/scenario/index.js';
+import { pacer } from './helpers/yielding.js';
 
 const mixed = (n: number, i: number): LoadInit => ({ length: 0.3 + ((n * 7 + i * 3) % 6) * 0.1, width: 0.25 + ((n * 5 + i) % 5) * 0.1 });
 
 /** Feeders 3 m long at the given angles into one 8 m exit, a load every 1.5 s each (more than the exit can take). */
-const run = (angles: number[], policy?: MergePolicy, feeder: (i: number) => Partial<TrackOptions> = () => ({}), size: (n: number, i: number) => LoadInit = mixed) => {
+const run = async (angles: number[], policy?: MergePolicy, feeder: (i: number) => Partial<TrackOptions> = () => ({}), size: (n: number, i: number) => LoadInit = mixed) => {
   const sim = new Simulation({ seed: 1 });
   sim.on('warning', () => {});
   const k = new Sink(sim, { id: 'k' });
@@ -26,23 +27,25 @@ const run = (angles: number[], policy?: MergePolicy, feeder: (i: number) => Part
     take(l);
   };
   let overlaps = 0;
+  const pace = pacer(); // lets the test worker answer during the run (seconds of work under load)
   for (let t = 0; t < 300; t += 0.2) {
     sim.advanceTo(t);
     if (loadOverlaps(sim).length) overlaps++;
+    await pace();
   }
   return { got, overlaps, sim };
 };
 
 describe('merge policies', () => {
-  it('first-come (the default) keeps the merge for whoever got there first: one approach starves', () => {
-    const r = run([0, 90]);
+  it('first-come (the default) keeps the merge for whoever got there first: one approach starves', async () => {
+    const r = await run([0, 90]);
     expect(r.got[0]).toBeGreaterThan(150);
     expect(r.got[1]).toBeLessThan(20);
   }, 60_000);
 
-  it('"alternate" shares a saturated merge about evenly, at any angle, without touching', () => {
+  it('"alternate" shares a saturated merge about evenly, at any angle, without touching', async () => {
     for (const angles of [[0, 90], [0, 45], [-90, 90], [0, 135]]) {
-      const r = run(angles, 'alternate');
+      const r = await run(angles, 'alternate');
       const [a, b] = r.got as [number, number];
       expect(Math.min(a, b) / Math.max(a, b)).toBeGreaterThan(0.75);
       expect(a + b).toBeGreaterThan(150);
@@ -50,22 +53,22 @@ describe('merge policies', () => {
     }
   }, 60_000);
 
-  it('"alternate" shares turns by mergeWeight', () => {
-    const r = run([0, 90], 'alternate', (i) => ({ mergeWeight: i === 0 ? 2 : 1 }), () => ({}));
+  it('"alternate" shares turns by mergeWeight', async () => {
+    const r = await run([0, 90], 'alternate', (i) => ({ mergeWeight: i === 0 ? 2 : 1 }), () => ({}));
     const [a, b] = r.got as [number, number];
     expect(a / b).toBeGreaterThan(1.8);
     expect(a / b).toBeLessThan(2.2);
   }, 60_000);
 
-  it('"priority" lets the higher mergePriority go first; the other gets the gaps', () => {
-    const r = run([0, 90], 'priority', (i) => ({ mergePriority: i }));
+  it('"priority" lets the higher mergePriority go first; the other gets the gaps', async () => {
+    const r = await run([0, 90], 'priority', (i) => ({ mergePriority: i }));
     expect(r.got[1]).toBeGreaterThan(170);
     expect(r.got[0]).toBeLessThan(30);
     expect(r.overlaps).toBe(0);
   }, 60_000);
 
-  it('three approaches with "alternate" take a third each, and nothing locks up', () => {
-    const r = run([-90, 0, 90], 'alternate', () => ({}), () => ({}));
+  it('three approaches with "alternate" take a third each, and nothing locks up', async () => {
+    const r = await run([-90, 0, 90], 'alternate', () => ({}), () => ({}));
     for (const n of r.got) expect(n).toBeGreaterThan(50);
     expect(r.overlaps).toBe(0);
   }, 60_000);

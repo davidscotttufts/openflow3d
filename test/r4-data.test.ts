@@ -5,37 +5,39 @@ import { buildScenario } from '../src/scenario/build.js';
 import { FlowMonitor, sanityChecks } from '../src/ai/checks.js';
 import { goodsToPersonSpec } from '../examples/scenarios/goods-to-person.js';
 import { distFresh } from './helpers/dist.js';
+import { inChild } from './helpers/child.js';
+import { runYielding } from './helpers/yielding.js';
 
 const built = distFresh();
 const mcp = () => import('../bin/mcp-tools.mjs' as string) as Promise<any>;
 
-function check(spec: any, duration: number) {
+/** Runs `spec` and its sanity checks, yielding to the test worker as it runs (seconds of work under load). */
+async function check(spec: any, duration: number) {
   const sim = new Simulation({ seed: spec.seed, dt: spec.dt });
   const b = buildScenario(sim, spec);
   const monitor = new FlowMonitor(sim);
-  sim.run(duration);
+  await runYielding(sim, duration);
   return { checks: sanityChecks(sim, monitor, Object.fromEntries(b.kpis.map((k) => [k.name, k.value(sim)]))), sim };
 }
 
 describe('sanity checks: keeping up counts open orders', () => {
-  it('goods-to-person far over capacity warns; well under capacity it passes', () => {
+  it('goods-to-person far over capacity warns; well under capacity it passes', async () => {
     const g = goodsToPersonSpec();
-    const over = check({ ...g, demand: [{ ...g.demand![0]!, rate: 5000 }] }, 3600);
+    const over = await check({ ...g, demand: [{ ...g.demand![0]!, rate: 5000 }] }, 3600);
     const keep = over.checks.find((c) => c.name === 'keeping up')!;
     expect(over.sim.metrics.count('orders.created')).toBeGreaterThan(4000);
     expect(keep.status).toBe('warn');
     expect(keep.detail).toMatch(/open orders/);
     expect(keep.values!.ordersLastThird).toBeGreaterThan(keep.values!.ordersMiddleThird!);
-    const ok = check({ ...g, demand: [{ ...g.demand![0]!, rate: 350 }] }, 3600).checks.find((c) => c.name === 'keeping up')!;
+    const ok = (await check({ ...g, demand: [{ ...g.demand![0]!, rate: 350 }] }, 3600)).checks.find((c) => c.name === 'keeping up')!;
     expect(ok.status).toBe('pass');
   }, 120_000);
 
   it.skipIf(!built)('MCP check_scenario: status is not pass for the overloaded system', async () => {
-    const { handlers } = await mcp();
-    const g = goodsToPersonSpec();
-    const r = await handlers.check_scenario({ scenario: { ...g, demand: [{ ...g.demand![0]!, rate: 5000 }] }, duration: 3600 });
+    // The server's own handler, in a child process (test/helpers/jobs/mcp-check.ts): the run is seconds of work.
+    const r = await inChild<{ status: string; keepingUp?: string }>(new URL('./helpers/jobs/mcp-check.ts', import.meta.url), 'checkOverloaded');
     expect(r.status).not.toBe('pass');
-    expect(r.checks.find((c: any) => c.name === 'keeping up').status).toBe('warn');
+    expect(r.keepingUp).toBe('warn');
   }, 120_000);
 });
 
@@ -293,13 +295,13 @@ describe('diffScenarios: order of id lists', () => {
     const d = diffScenarios(g, rev);
     expect(d).toEqual([{ path: 'nodes', kind: 'changed', before: g.nodes.map((n) => n.id), after: rev.nodes.map((n) => n.id), order: true }]);
     // ...and it does change results, so it must not be reported as "no change".
-    const lines = (spec: any) => {
+    const lines = async (spec: any) => {
       const sim = new Simulation({ seed: spec.seed, dt: spec.dt });
       buildScenario(sim, spec);
-      sim.run(1800);
+      await runYielding(sim, 1800); // sim.run, letting the test worker answer as it runs
       return sim.metrics.count('orders.completed');
     };
-    expect(lines(rev)).not.toBe(lines(g));
+    expect(await lines(rev)).not.toBe(await lines(g));
     expect(diffScenarios(g, structuredClone(g))).toEqual([]);
   }, 60_000);
   it('an added item alone is not an order change; a swap among kept items is', async () => {

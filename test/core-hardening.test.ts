@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { pacer } from './helpers/yielding.js';
 import {
   CollisionWorld,
   type Crew,
@@ -357,7 +358,8 @@ describe('separate random streams', () => {
 // ---------------------------------------------------------------- collision and proximity
 
 describe('collision', () => {
-  it('cylinder vs pitched box agrees with point sampling (no false negatives, few near-contact positives)', { timeout: 60_000 }, () => {
+  it('cylinder vs pitched box agrees with point sampling (no false negatives, few near-contact positives)', { timeout: 60_000 }, async () => {
+    const pace = pacer(); // lets the test worker answer between pairs: 12 million samples in all
     let seed = 7;
     const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
     let falseNeg = 0;
@@ -384,6 +386,7 @@ describe('collision', () => {
       }
       // Symmetric.
       expect(overlap(b, pb, c, pc)).toBe(exact);
+      await pace();
     }
     expect(falseNeg).toBe(0);
     expect(positives).toBeGreaterThan(300);

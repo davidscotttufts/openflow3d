@@ -4,6 +4,7 @@ import { type FleetPolicy, Simulation, registerPolicy } from '../../src/core/ind
 import { type ScenarioSpec, buildScenario } from '../../src/scenario/index.js';
 import { distributionCentreSpec } from '../../examples/scenarios/distribution-centre.js';
 import { fulfilmentCentreSpec } from '../../examples/scenarios/fulfilment-centre.js';
+import { runYielding } from './yielding.js';
 
 type Node = Record<string, unknown> & { type: string };
 type Which = 'distribution' | 'fulfilment';
@@ -19,6 +20,8 @@ export interface Driven {
 export interface FleetFn {
   /** Everything measured in a run, with `policy()` as the fleet's policy (none if omitted). */
   fingerprint(policy?: () => FleetPolicy, which?: Which, seconds?: number, fleet?: Record<string, unknown>): string;
+  /** fingerprint, letting the test worker answer as it runs (test/helpers/yielding.ts). */
+  fingerprintAsync(policy?: () => FleetPolicy, which?: Which, seconds?: number, fleet?: Record<string, unknown>): Promise<string>;
   /** A run whose fleet decisions go through a `DecisionDriver`. */
   fingerprintDriven(policy: (d: DecisionDriver) => FleetPolicy, drive: (d: DecisionDriver, until: number) => void, seconds?: number): Driven;
   fingerprintDrivenAsync(policy: (d: DecisionDriver) => FleetPolicy, drive: (d: DecisionDriver, until: number) => Promise<void>, seconds?: number): Promise<Driven>;
@@ -51,6 +54,11 @@ export function makeFleetRun(): FleetFn {
     fingerprint(policy, which = 'distribution', seconds = 1800, fleet) {
       const { sim, built } = setup(policy, which, fleet);
       sim.run(seconds);
+      return text(sim, built);
+    },
+    async fingerprintAsync(policy, which = 'distribution', seconds = 1800, fleet) {
+      const { sim, built } = setup(policy, which, fleet);
+      await runYielding(sim, seconds);
       return text(sim, built);
     },
     fingerprintDriven(policy, drive, seconds = 1800) {

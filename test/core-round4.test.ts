@@ -16,7 +16,9 @@ import {
   vec3,
 } from '../src/core/index.js';
 import { runScenario } from '../src/scenario/index.js';
-import { arcMergeCase } from './helpers/arc-merge-fuzz.js';
+import { type ArcMergeResult, arcMergeCase } from './helpers/arc-merge-fuzz.js';
+import { inChild } from './helpers/child.js';
+import { runYielding } from './helpers/yielding.js';
 
 const mod = (m: string) => import(m) as Promise<any>;
 const { readFileSync } = await mod('node:fs');
@@ -84,11 +86,11 @@ describe('RateProfile: a long stretch at rate 0 never stops arrivals', () => {
     expect(t).toBeLessThan(174 * 3600 + 60);
   });
 
-  it('an order stream at 20000/h by day, 0 at night, keeps going every day', () => {
+  it('an order stream at 20000/h by day, 0 at night, keeps going every day', async () => {
     const sim = quiet();
     const perDay = [0, 0];
     new OrderStream(sim, { rate: [[0, 0], [6, 0], [6, 20000], [22, 20000], [22, 0], [24, 0]], skus: { count: 5 }, onOrder: (_o, s) => void perDay[Math.floor(s.time / 86400)]!++ });
-    sim.run(2 * 86400 - 1);
+    await runYielding(sim, 2 * 86400 - 1); // sim.run, letting the test worker answer: 700 000 orders
     for (const n of perDay) expect(n).toBeGreaterThan(300000);
   }, 60_000);
 
@@ -232,11 +234,13 @@ describe('arc-feeder merge fuzz (the review\'s own, seeds 101 and 202)', () => {
     // Seed 101: cases 10, 17, 21, 39 (an arc feeder over the exit) and 37 (a sub-merge feeder over another feeder).
     for (const i of [10, 17, 21, 37, 39]) expect(arcMergeCase(101, i, { seconds: 0 }).warned, `case ${i}`).toBe(true);
   });
-  it('with curveSpacing, queued loads on arc feeders no longer overlap', () => {
+  it('with curveSpacing, queued loads on arc feeders no longer overlap', async () => {
+    // In a child process: each case is seconds of solid work, which held the test worker long
+    // enough under load for Vitest's own messages to it to time out.
     for (const [seed, i] of [[101, 3], [202, 33]] as const) {
-      const r = arcMergeCase(seed, i, { curveSpacing: true, seconds: 200 });
+      const r = await inChild<ArcMergeResult>(new URL('./helpers/arc-merge-fuzz.ts', import.meta.url), 'arcMergeCase', seed, i, { curveSpacing: true, seconds: 200 });
       expect(r.overlaps, `seed ${seed} case ${i}`).toBe(0);
       expect(r.late).toBeGreaterThan(10);
     }
-  }, 120_000);
+  }, 300_000);
 });

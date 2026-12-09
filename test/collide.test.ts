@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { pacer } from './helpers/yielding.js';
 import {
   CollisionWorld,
   DEG,
@@ -367,7 +368,8 @@ describe('sorter induct', () => {
 
 describe('truck loading and unloading move loads through the door', () => {
   const p = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 };
-  it('outbound loads move from the belt to their place, without jumps or overlaps; the truck waits for them', () => {
+  it('outbound loads move from the belt to their place, without jumps or overlaps; the truck waits for them', async () => {
+    const pace = pacer(); // lets the test worker answer during the run (seconds of work under load)
     const sim = new Simulation();
     const dock = new TruckDock(sim, { id: 'd', position: vec3(0, 0, 0), mode: 'outbound', interval: 400, capacity: 30, maneuverTime: 20 });
     const belt = sim.track({ id: 'belt', path: Path.line(vec3(6, 0.8, 0), vec3(1, 0.8, 0)) }).connect(dock);
@@ -388,6 +390,7 @@ describe('truck loading and unloading move loads through the door', () => {
         if (h === dock && dock.isMoving(l)) sawMoving = true;
       }
       if (loadOverlaps(sim).length) overlaps++;
+      await pace();
     }
     expect(sim.metrics.count('d.trucks')).toBeGreaterThan(0);
     expect(sawMoving).toBe(true);
@@ -422,7 +425,8 @@ describe('truck loading and unloading move loads through the door', () => {
 });
 
 describe('floor-level stations (e.g. a pallet buffer)', () => {
-  it('a load keeps its position while others leave, and the area has no table to hit', () => {
+  it('a load keeps its position while others leave, and the area has no table to hit', async () => {
+    const pace = pacer(); // lets the test worker answer during the run (seconds of work under load)
     const sim = new Simulation({ seed: 5 });
     const buf = new Station(sim, { id: 'buf', position: vec3(0, 0, 0), operator: 'none', columns: 4, capacity: 8, slotPitch: 1.4, processTime: () => 5 + sim.rng.next() * 60 });
     new Source(sim, { id: 'src', output: buf, interval: 3, make: () => ({ length: 1.2, width: 0.8, height: 1.2 }) });
@@ -439,6 +443,7 @@ describe('floor-level stations (e.g. a pallet buffer)', () => {
         at.set(l, k);
       }
       expect(loadOverlaps(sim)).toEqual([]);
+      await pace();
     }
     expect(sim.metrics.count('buf.processed')).toBeGreaterThan(50);
     expect(moved).toBe(0);

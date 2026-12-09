@@ -7,6 +7,7 @@
 // refused, summaries of huge values don't overflow, a NaN never reaches a GLB,
 // and the CLI's usage errors are one line (with --version).
 import { describe, expect, it } from 'vitest';
+import { pacer } from './helpers/yielding.js';
 import {
   SCENARIO_LIMITS,
   Simulation,
@@ -181,12 +182,14 @@ describe('cookbook: stations along a line', () => {
     sim.on('warning', () => {});
     const built = buildScenario(sim, spec);
     let same = 0;
+    const pace = pacer(); // lets the test worker answer during the half hour (seconds of work under load)
     for (let t = 0.5; t <= 1800; t += 0.5) {
       sim.advanceTo(t);
       for (const [a, b] of loadOverlaps(sim, 0.005)) {
         const h = sim.getLoad(+a)?.holder;
         if (h instanceof Track && h.id.startsWith('spur') && h === sim.getLoad(+b)?.holder) same++;
       }
+      await pace();
     }
     expect(same).toBe(0);
     // 60 cartons an hour per station at 45 s: 75% on average.

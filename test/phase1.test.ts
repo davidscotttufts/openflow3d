@@ -7,14 +7,15 @@ import { type ScenarioSpec, buildScenario, validateScenario } from '../src/scena
 import { distributionCentreSpec } from '../examples/scenarios/distribution-centre.js';
 import { fulfilmentCentreSpec } from '../examples/scenarios/fulfilment-centre.js';
 import { goodsToPersonSpec } from '../examples/scenarios/goods-to-person.js';
+import { runYielding } from './helpers/yielding.js';
 
 type Node = Record<string, unknown> & { type: string };
 
-/** Run a scenario and return everything it measured. */
-function fingerprint(spec: ScenarioSpec, seconds = 1800, seed = spec.seed ?? 1): string {
+/** Run a scenario and return everything it measured (yielding to the test worker as it runs). */
+async function fingerprint(spec: ScenarioSpec, seconds = 1800, seed = spec.seed ?? 1): Promise<string> {
   const sim = new Simulation({ seed, dt: spec.dt });
   const b = buildScenario(sim, spec);
-  sim.run(seconds);
+  await runYielding(sim, seconds);
   return JSON.stringify([b.kpis.map((k) => [k.name, k.value(sim)]), sim.metrics.snapshot()]);
 }
 
@@ -35,16 +36,16 @@ describe('built-in rules as named policies', () => {
     ['fulfilment centre', fulfilmentCentreSpec()],
   ];
   for (const [name, spec] of cases) {
-    it(`${name}: explicit default policies change nothing`, () => {
+    it(`${name}: explicit default policies change nothing`, async () => {
       const policied = withPolicies(spec, DEFAULTS, 'release.leastAssigned');
       expect(validateScenario(policied)).toEqual([]);
       const seconds = name === 'fulfilment centre' ? 900 : 1800;
-      expect(fingerprint(policied, seconds)).toBe(fingerprint(spec, seconds));
+      expect(await fingerprint(policied, seconds)).toBe(await fingerprint(spec, seconds));
     }, 60_000);
   }
 
-  it('crew: the default policy matches the built-in rule with fewer people than stations', () => {
-    const run = (policy?: CrewPolicy) => {
+  it('crew: the default policy matches the built-in rule with fewer people than stations', async () => {
+    const run = async (policy?: CrewPolicy) => {
       const sim = new Simulation({ seed: 3 });
       const crew = new Crew(sim, { id: 'crew', home: vec3(0, 0, 4), size: 2, policy });
       const done = new Sink(sim, { id: 'done' });
@@ -53,25 +54,25 @@ describe('built-in rules as named policies', () => {
         const feed = sim.track({ id: `f${i}`, path: Path.line(vec3(x, 0.8, -4), vec3(x, 0.8, -0.6)) }).connect(st);
         new Source(sim, { id: `in${i}`, output: feed, interval: (s) => s.rng.exp(45) });
       });
-      sim.run(3600);
+      await runYielding(sim, 3600);
       return JSON.stringify([sim.metrics.snapshot(), crew.members.map((m) => m.walked)]);
     };
-    expect(run(crewNearest)).toBe(run());
-    expect(run(makePolicy('crew', 'crew.fifo'))).not.toBe(run());
+    expect(await run(crewNearest)).toBe(await run());
+    expect(await run(makePolicy('crew', 'crew.fifo'))).not.toBe(await run());
   });
 });
 
 describe('alternative policies', () => {
-  it('change results and are reproducible', () => {
+  it('change results and are reproducible', async () => {
     const base = fulfilmentCentreSpec();
     const alt = withPolicies(base, { fleet: 'fleet.random', sorter: 'sorter.random', aisle: 'storage.nearFront' }, 'release.roundRobin');
     expect(validateScenario(alt)).toEqual([]);
-    const a = fingerprint(alt, 900);
-    expect(a).not.toBe(fingerprint(base, 900));
-    expect(fingerprint(alt, 900)).toBe(a);
+    const a = await fingerprint(alt, 900);
+    expect(a).not.toBe(await fingerprint(base, 900));
+    expect(await fingerprint(alt, 900)).toBe(a);
   }, 60_000);
 
-  it('a policy drawing random numbers from its own stream leaves the run unchanged', () => {
+  it('a policy drawing random numbers from its own stream leaves the run unchanged', async () => {
     // Draws, then answers exactly as the built-in rule would: nothing may change.
     const noisy: FleetPolicy = {
       assign(obs, ctx) {
@@ -81,7 +82,7 @@ describe('alternative policies', () => {
     };
     registerPolicy('fleet.testNoisy', 'fleet', () => noisy);
     const base = distributionCentreSpec();
-    expect(fingerprint(withPolicies(base, { fleet: 'fleet.testNoisy' }))).toBe(fingerprint(base));
+    expect(await fingerprint(withPolicies(base, { fleet: 'fleet.testNoisy' }))).toBe(await fingerprint(base));
   });
 
   it('a hand-written fleet policy, registered by name, can hold every load', () => {

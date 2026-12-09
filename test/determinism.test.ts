@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { Path, Simulation, Sink, Source, Station, StorageAisle, Timeline, vec3 } from '../src/core/index.js';
+import { seekYielding, warmAllYielding } from './helpers/yielding.js';
 
 /** A small but complete system: storage → loop → two stations → back to storage. */
 function scenario(seed: number) {
@@ -101,21 +102,22 @@ describe('timeline checkpoints', async () => {
   const { buildScenario } = await import('../src/core/index.js');
   const spec = goodsToPersonSpec();
 
-  it('backward seeks continue from a checkpoint and give the same state as a fresh run', () => {
+  it('backward seeks continue from a checkpoint and give the same state as a fresh run', async () => {
+    // Seeks and warms in pieces, letting the test worker answer: whole, they held it for seconds under load.
     const tl = new Timeline((sim) => buildScenario(sim, spec), { seed: 7, checkpoints: { every: 600, keep: 8 } });
-    tl.seek(3000);
-    tl.warmAll();
+    await seekYielding(tl, 3000);
+    await warmAllYielding(tl);
     expect(tl.checkpoints).toEqual([600, 1200, 1800, 2400, 3000]);
     tl.seek(2500);
     expect(tl.rebuilds).toBe(1); // no replay from zero
     expect(tl.restores).toBe(1);
     const fresh = new Timeline((sim) => buildScenario(sim, spec), { seed: 7 });
-    fresh.seek(2500);
+    await seekYielding(fresh, 2500);
     expect(tl.sim.metrics.snapshot()).toEqual(fresh.sim.metrics.snapshot());
     expect(tl.sim.loadCount).toBe(fresh.sim.loadCount);
     // The used checkpoint is rebuilt by the next warm.
     expect(tl.checkpoints).not.toContain(2400);
-    tl.warmAll();
+    await warmAllYielding(tl);
     expect(tl.checkpoints).toContain(2400);
   }, 30_000);
 

@@ -4,7 +4,8 @@
 // against a bigger load lie earlier on both approaches, so the two conditions it needs pull opposite
 // ways. The search found other two-approach lockups and overlaps instead; their fixes are pinned here.
 import { describe, expect, it } from 'vitest';
-import { ringStatic, type RingResult } from './helpers/merge-ring.js';
+import { type RingResult } from './helpers/merge-ring.js';
+import { inChild } from './helpers/child.js';
 
 const mod = (m: string) => import(m) as Promise<any>;
 const { spawn } = await mod('node:child_process');
@@ -12,8 +13,6 @@ const { existsSync } = await mod('node:fs');
 const { fileURLToPath } = await mod('node:url');
 const proc = (globalThis as any).process;
 
-// Lets Vitest's worker answer between runs (each takes a second or so of solid computation).
-const breathe = () => new Promise((r) => setTimeout(r, 0));
 
 // tsx's command line, next to its esm/api entry (OF3D_TSX points at another copy, as in bench-pins.test.ts).
 const tsxCli = ((): string | null => {
@@ -79,13 +78,13 @@ describe.skipIf(!tsxCli && !proc.env.OF3D_REQUIRE_BUILD)('two-approach merges fo
 describe('two-approach ring: static check', () => {
   it('static check: the ring needs two conditions that no size triple meets at once', async () => {
     for (const seed of [11, 12, 13, 14, 15]) {
-      await breathe();
-      const s = ringStatic(5, 40, seed);
+      // In a child process, like the pinned cases: each seed is a second or more of solid work.
+      const s = await inChild<{ tried: number; possible: number; closest: number }>(new URL('./helpers/merge-ring.ts', import.meta.url), 'ringStatic', 5, 40, seed);
       expect(s.tried).toBeGreaterThan(100);
       expect(s.possible).toBe(0);
       expect(s.closest).toBeLessThan(0);
     }
-    // A few seconds alone; 21 s at load average 100. It yields between seeds, so only the budget needs room.
+    // A few seconds alone; 21 s at load average 100, so the budget needs room.
   }, PINNED_TIMEOUT);
 });
 

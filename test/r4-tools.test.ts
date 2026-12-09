@@ -4,6 +4,7 @@
 // checked before any run, a worker-pool size cap and seeded results that pair
 // by seed, coordinate bounds in validation, and strict CLI flags.
 import { describe, expect, it, vi } from 'vitest';
+import { pacer } from './helpers/yielding.js';
 import {
   SCENARIO_LIMITS,
   capacitySweep,
@@ -289,7 +290,8 @@ describe.skipIf(!distFresh())('CLI: every flag is checked, build targets, compar
 
 describe('cookbook', () => {
   const dir = new URL('../docs/cookbook/', import.meta.url);
-  it('queues stay apart: no two loads on one track overlap (stations-along-line overlapped at its spur corners)', () => {
+  it('queues stay apart: no two loads on one track overlap (stations-along-line overlapped at its spur corners)', async () => {
+    const pace = pacer(); // lets the test worker answer during the runs (every cookbook scenario for 20 minutes)
     for (const f of readdirSync(dir).filter((x: string) => x.endsWith('.json')).sort()) {
       const spec = JSON.parse(readFileSync(new URL(f, dir), 'utf8'));
       const sim = new Simulation({ seed: spec.seed ?? 1, dt: spec.dt });
@@ -302,6 +304,7 @@ describe('cookbook', () => {
           const h = sim.getLoad(+a)?.holder;
           if (h instanceof Track && h === sim.getLoad(+b)?.holder) same++;
         }
+        await pace();
       }
       expect(same, f).toBe(0);
     }

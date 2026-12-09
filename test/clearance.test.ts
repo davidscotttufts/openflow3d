@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { pacer } from './helpers/yielding.js';
 import { distributionCentreSpec } from '../examples/scenarios/distribution-centre.js';
 import { Simulation, box, clearanceWorld, layoutProblems, vehicleClashes } from '../src/core/index.js';
 import { buildScenario } from '../src/scenario/index.js';
@@ -12,7 +13,8 @@ const build = (edit?: (spec: ReturnType<typeof distributionCentreSpec>) => void)
 };
 
 describe('vehicle clearance', () => {
-  it('the distribution centre: no layout problems, and no forklift drives into a load, equipment or another forklift', () => {
+  it('the distribution centre: no layout problems, and no forklift drives into a load, equipment or another forklift', async () => {
+    const pace = pacer(); // lets the test worker answer during the hour (seconds of work under load)
     const sim = build();
     expect(layoutProblems(sim)).toEqual([]);
     const fixed = clearanceWorld(sim);
@@ -23,6 +25,7 @@ describe('vehicle clearance', () => {
       sim.advanceTo(t);
       carried += fleet.vehicles.filter((v) => v.load).length;
       for (const c of vehicleClashes(sim, {}, fixed)) seen.set(`${c.vehicle} ~ ${c.with.replace(/:\d+$/, '')}`, (seen.get(`${c.vehicle} ~ ${c.with.replace(/:\d+$/, '')}`) ?? 0) + 1);
+      await pace();
     }
     expect(carried).toBeGreaterThan(100); // forklifts did carry pallets
     expect([...seen]).toEqual([]);

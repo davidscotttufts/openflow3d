@@ -12,7 +12,6 @@ import {
   Station,
   StorageAisle,
   buildScenario,
-  compareScenarios,
   failures,
   historyCSV,
   KpiRecorder,
@@ -25,6 +24,8 @@ import {
 } from '../src/core/index.js';
 import { goodsToPersonSpec } from '../examples/scenarios/goods-to-person.js';
 import { fulfilmentCentreSpec } from '../examples/scenarios/fulfilment-centre.js';
+import { inChild } from './helpers/child.js';
+import { runScenarioYielding } from './helpers/yielding.js';
 
 describe('distributions', () => {
   it('samples within bounds and near the mean', () => {
@@ -370,25 +371,21 @@ describe('scenario JSON', () => {
 });
 
 describe('compare, monitor and export', () => {
-  it('compares variants on the same seed', () => {
-    const cmp = compareScenarios(
-      [
-        { name: '2 stations', scenario: goodsToPersonSpec({ stations: 2 }) },
-        { name: '4 stations', scenario: goodsToPersonSpec({ stations: 4 }) },
-      ],
-      { duration: 1800 },
-    );
+  it('compares variants on the same seed', async () => {
+    // In a child process (test/helpers/jobs/compare.ts): the two runs held the test worker for seconds under load.
+    const cmp = await inChild<{ kpis: string[]; runs: { values: number[] }[]; table: string }>(new URL('./helpers/jobs/compare.ts', import.meta.url), 'twoVsFourStations');
     expect(cmp.kpis).toContain('Lines picked / h');
     const i = cmp.kpis.indexOf('Orders completed');
     expect(cmp.runs[1]!.values[i]!).toBeGreaterThanOrEqual(cmp.runs[0]!.values[i]!);
-    const table = cmp.table();
+    const table = cmp.table;
     expect(table).toMatch(/2 stations \(baseline\)/);
     expect(table).toMatch(/%\)/);
-  });
+  }, 120_000);
 
-  it('same scenario, same numbers', () => {
-    const a = runScenario(goodsToPersonSpec(), { duration: 900 }).sim.metrics.snapshot();
-    const b = runScenario(goodsToPersonSpec(), { duration: 900 }).sim.metrics.snapshot();
+  it('same scenario, same numbers', async () => {
+    // runScenario, letting the test worker answer as it runs.
+    const a = (await runScenarioYielding(goodsToPersonSpec(), { duration: 900 })).sim.metrics.snapshot();
+    const b = (await runScenarioYielding(goodsToPersonSpec(), { duration: 900 })).sim.metrics.snapshot();
     expect(a).toEqual(b);
   });
 

@@ -11,6 +11,7 @@ import { CmaEs, DecisionDriver, ScenarioEnv, agentMarkers, combineMarkers, decis
 import { Crew, Simulation, buildScenario, checkMlp, makePolicy, vec3 } from '../src/core/index.js';
 import { replicateScenario, summarize, validateScenario } from '../src/scenario/index.js';
 import { distFresh } from './helpers/dist.js';
+import { breathe } from './helpers/yielding.js';
 
 const mod = (m: string) => import(m) as Promise<any>;
 const { spawn } = await mod('node:child_process');
@@ -114,7 +115,7 @@ describe('decisions with nothing to choose are never asked', () => {
     expect(await go()).toEqual(a);
   }, 60_000);
 
-  it('the RL env never offers an all-zero mask, so invalidAction "error" can finish an episode', () => {
+  it('the RL env never offers an all-zero mask, so invalidAction "error" can finish an episode', async () => {
     const env = new ScenarioEnv(fulfilmentCentreSpec(), { drive: ['release', 'forklifts'], horizon: 1800, invalidAction: 'error' });
     let r = env.reset(1);
     let steps = 0;
@@ -125,6 +126,7 @@ describe('decisions with nothing to choose are never asked', () => {
       }
       r = env.step(Object.fromEntries(r.decisions.map((d) => [d.id, 0])));
       steps++;
+      await breathe(); // lets the test worker answer between steps (the episode is seconds of work)
     }
     expect(steps).toBeGreaterThan(50);
   }, 60_000);

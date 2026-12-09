@@ -2,6 +2,7 @@
 // Every test here failed before its fix.
 import { describe, expect, it } from 'vitest';
 import { KpiRecorder, Path, ProximityMonitor, Rng, Simulation, Sink, Source, loadOverlaps, sample, toCSV, vec3 } from '../src/core/index.js';
+import { pacer } from './helpers/yielding.js';
 
 const quiet = (opts: ConstructorParameters<typeof Simulation>[0] = {}) => {
   const sim = new Simulation(opts);
@@ -9,19 +10,21 @@ const quiet = (opts: ConstructorParameters<typeof Simulation>[0] = {}) => {
   return sim;
 };
 
-/** Samples (every `every` s for `seconds`) in which two loads overlap. */
-const overlapSamples = (sim: Simulation, seconds: number, every = 0.25) => {
+/** Samples (every `every` s for `seconds`) in which two loads overlap; lets the test worker answer as it runs (seconds of work under load). */
+const overlapSamples = async (sim: Simulation, seconds: number, every = 0.25) => {
+  const pace = pacer();
   let n = 0;
   for (let t = every; t <= seconds; t += every) {
     sim.advanceTo(t);
     if (loadOverlaps(sim).length) n++;
+    await pace();
   }
   return n;
 };
 
 describe('merges: two narrow-angle approaches with loads wider than the belt', () => {
   // Two straight 6 m feeders 12° apart, 1.2 × 0.8 m loads on 0.56 m belts: the loads meet 6 m back, beyond the old 3 m merge zone.
-  const run = (policy: 'first-come' | 'alternate' | 'priority', deg = 12) => {
+  const run = async (policy: 'first-come' | 'alternate' | 'priority', deg = 12) => {
     const sim = new Simulation({ seed: 1 });
     const warnings: string[] = [];
     sim.on('warning', (w) => warnings.push(w.message));
@@ -31,11 +34,11 @@ describe('merges: two narrow-angle approaches with loads wider than the belt', (
       const t = sim.track({ id: `f${i}`, path: Path.line(vec3(-Math.cos(a) * 6, 0.8, -Math.sin(a) * 6), vec3(0, 0.8, 0)) }).connect(out);
       new Source(sim, { id: `s${i}`, output: t, interval: 1, make: () => ({ length: 1.2, width: 0.8, height: 0.4 }) });
     });
-    return { overlaps: overlapSamples(sim, 60), delivered: sim.loadsRemoved, warnings };
+    return { overlaps: (await overlapSamples(sim, 60)), delivered: sim.loadsRemoved, warnings };
   };
   for (const policy of ['first-come', 'alternate', 'priority'] as const)
-    it(`take turns from where the loads first meet (${policy})`, () => {
-      const r = run(policy);
+    it(`take turns from where the loads first meet (${policy})`, async () => {
+      const r = await run(policy);
       expect(r.overlaps).toBe(0);
       expect(r.warnings).toEqual([]);
       expect(r.delivered).toBeGreaterThan(5);
@@ -43,7 +46,7 @@ describe('merges: two narrow-angle approaches with loads wider than the belt', (
 });
 
 describe('merges: a load standing at an angle at the end of a curved approach', () => {
-  it('a load ending a curved approach keeps clear of the load ahead as it moves off along the exit', () => {
+  it('a load ending a curved approach keeps clear of the load ahead as it moves off along the exit', async () => {
     // The approach ends in an arc then 0.6 m straight at -83°: a 1.2 × 0.8 m load on the arc stands at an angle, its front corner over the exit.
     const sim = quiet({ seed: 1 });
     const out = sim.track({ id: 'out', speed: 1.2, path: Path.line(vec3(0, 0.8, 0), vec3(8, 0.8, 0)) }).connect(new Sink(sim, { id: 'k' }));
@@ -55,7 +58,7 @@ describe('merges: a load standing at an angle at the end of a curved approach', 
       { length: 1.2, width: 0.8, height: 0.4 },
     ];
     new Source(sim, { id: 's', output: f, interval: 0.8, make: (_s, m) => sizes[m % 2]! });
-    expect(overlapSamples(sim, 120)).toBe(0);
+    expect((await overlapSamples(sim, 120))).toBe(0);
     expect(sim.loadsRemoved).toBeGreaterThan(20);
   });
 });
@@ -98,7 +101,7 @@ describe('merges: layouts the merge cannot keep apart now warn', () => {
 });
 
 describe('a short approach lying wholly in the merge zone', () => {
-  it('a load waiting at its start holds the merge: another approach does not run into it', () => {
+  it('a load waiting at its start holds the merge: another approach does not run into it', async () => {
     // f1 is 1.95 m long at 35°; f0 is 6 m at 5°: f0's loads pass f1's start.
     const sim = quiet({ seed: 2 });
     const out = sim.track({ id: 'out', path: Path.line(vec3(0, 0.8, 0), vec3(8, 0.8, 0)), mergePolicy: 'alternate' }).connect(new Sink(sim, { id: 'k' }));
@@ -111,7 +114,7 @@ describe('a short approach lying wholly in the merge zone', () => {
     const big = () => ({ length: 1.2, width: 0.8, height: 0.4 });
     new Source(sim, { id: 's0', output: f0, interval: (_s, r) => r.exp(2), make: big });
     new Source(sim, { id: 's1', output: f1, interval: (_s, r) => r.exp(3), make: big });
-    expect(overlapSamples(sim, 300)).toBe(0);
+    expect((await overlapSamples(sim, 300))).toBe(0);
     const before = sim.loadsRemoved;
     sim.run(100);
     expect(sim.loadsRemoved - before).toBeGreaterThan(5);
@@ -120,7 +123,7 @@ describe('a short approach lying wholly in the merge zone', () => {
 
 describe('curveSpacing at sharp corners (polyline `to` segments) and with spacing 0', () => {
   const sizes = [{}, { length: 0.3, width: 0.8 }, { length: 1.2, width: 0.3 }, { length: 0.8, width: 0.6, height: 0.5 }, { length: 0.4, width: 0.4 }];
-  it('mixed loads queueing through 90° corners never overlap, moving or stopped', () => {
+  it('mixed loads queueing through 90° corners never overlap, moving or stopped', async () => {
     for (const spacing of [0.05, 0]) {
       const sim = quiet({ seed: 1 });
       const path = Path.from(vec3(0, 0.8, 0), 0).to(vec3(3, 0.8, 0)).to(vec3(3, 0.8, 3)).to(vec3(6, 0.8, 3)).to(vec3(6, 0.8, 0)).to(vec3(9, 0.8, 0)).build();
@@ -137,31 +140,31 @@ describe('curveSpacing at sharp corners (polyline `to` segments) and with spacin
       sim.schedule(3, tick);
       const t = sim.track({ id: 't', path, spacing }).connect(k);
       new Source(sim, { id: 's', output: t, interval: (_s, r) => r.exp(2), make: (_s, _m, r) => sizes[r.int(0, sizes.length - 1)]! });
-      expect(overlapSamples(sim, 300, 0.1), `spacing ${spacing}`).toBe(0);
+      expect((await overlapSamples(sim, 300, 0.1)), `spacing ${spacing}`).toBe(0);
       expect(sim.loadsRemoved).toBeGreaterThan(60);
     }
   }, 60_000);
 
-  it('a wide load reaching round a corner keeps clear of a load two ahead, and of the one ahead swinging round', () => {
+  it('a wide load reaching round a corner keeps clear of a load two ahead, and of the one ahead swinging round', async () => {
     const sim = quiet({ seed: 3 });
     const path = Path.from(vec3(0, 0.8, 0), 0).to(vec3(2, 0.8, 0)).to(vec3(2, 0.8, 2)).to(vec3(4, 0.8, 2)).to(vec3(4, 0.8, 4)).to(vec3(1, 0.8, 4)).build();
     const t = sim.track({ id: 't', path, speed: 1 });
     new Source(sim, { id: 's', output: t, interval: 0.5, make: (_s, m) => sizes.slice(0, 4)[m % 4]! });
-    expect(overlapSamples(sim, 120)).toBe(0);
+    expect((await overlapSamples(sim, 120))).toBe(0);
   });
 
-  it('spacing 0 on a spiral: loads touch, never overlap', () => {
+  it('spacing 0 on a spiral: loads touch, never overlap', async () => {
     const sim = quiet({ seed: 3 });
     const path = Path.from(vec3(0, 0.8, 0), 0).straight(1).arc(1, 720, 2).straight(2).build();
     const t = sim.track({ id: 't', path, spacing: 0, speed: 1 });
     new Source(sim, { id: 's', output: t, interval: 0.5, make: () => ({ length: 0.3, width: 0.8, height: 0.3 }) });
-    expect(overlapSamples(sim, 120)).toBe(0);
+    expect((await overlapSamples(sim, 120))).toBe(0);
     expect(t.loads.length).toBeGreaterThan(25);
   });
 });
 
 describe('a divert: a load going straight on keeps clear of one that turned off', () => {
-  it("a faster main line does not run into the back of a spur's load still over it", () => {
+  it("a faster main line does not run into the back of a spur's load still over it", async () => {
     const sim = quiet({ seed: 1 });
     const k1 = new Sink(sim, { id: 'k1' });
     const k2 = new Sink(sim, { id: 'k2' });
@@ -169,7 +172,7 @@ describe('a divert: a load going straight on keeps clear of one that turned off'
     const main2 = sim.track({ id: 'main2', speed: 1, path: Path.line(vec3(10, 0.8, 0), vec3(20, 0.8, 0)) }).connect(k2);
     const main1 = sim.track({ id: 'main1', speed: 1, path: Path.line(vec3(0, 0.8, 0), vec3(10, 0.8, 0)) }).connect(spur, main2);
     new Source(sim, { id: 's', output: main1, interval: 0.9, make: (_s, m) => ({ dest: m % 2 ? 'k1' : 'k2', length: 0.6, width: 0.5 }) });
-    expect(overlapSamples(sim, 200)).toBe(0);
+    expect((await overlapSamples(sim, 200))).toBe(0);
     expect(sim.metrics.count('k1.consumed')).toBeGreaterThan(40);
   });
 });
