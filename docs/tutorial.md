@@ -80,8 +80,8 @@ default) while their moving average is 80% busy or full or more.
 - A tote every 8 s is 450 an hour, but three stations at 30 s on average
   can pick only 360 between them. Run it headless for an hour
   (`sim.run(3600)`): about 350 totes are picked, every station is 92–100%
-  busy, and 50–100 arrivals are turned away (`arrivals.blocked`). Why is
-  `pick1` the busiest?
+  busy, and about 50–100 arrivals are turned away (`arrivals.blocked`; 48–97
+  over seeds 1–3). Why is `pick1` the busiest?
 - A fourth station at x = 12: throughput rises to about 410–460 an hour and
   turned-away arrivals fall to about 10 (seeds 1–3).
 - Arrivals every 5 s (`rng.exp(5)`) instead: throughput stays near 355 an
