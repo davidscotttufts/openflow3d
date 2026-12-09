@@ -94,6 +94,7 @@ export function labelFaults(events: readonly LogEvent[], intervals: readonly Fau
   intervals.forEach((f, i) => {
     if (!f || typeof f !== 'object' || typeof f.target !== 'string' || typeof f.from !== 'number' || Number.isNaN(f.from) || !(f.to === null || (typeof f.to === 'number' && !Number.isNaN(f.to))))
       throw new Error(`labelFaults: intervals[${i}] must be { target, from, to } with numeric times (to null while still down)`);
+    if (f.to !== null && f.to < f.from) throw new Error(`labelFaults: intervals[${i}] (${f.target}) ends before it starts (from ${f.from}, to ${f.to}): an interval is [from, to) with to ≥ from`);
   });
   // A sweep in time order: intervals open as events pass their start and close
   // at their end, so the cost is O((events + intervals) log) plus the labels.

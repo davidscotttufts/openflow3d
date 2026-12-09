@@ -59,8 +59,8 @@ export const LIMITS = {
   /**
    * Wall-clock seconds one tool call may run in a worker (10 minutes). A call
    * over it is stopped (its worker is terminated) and answered with an error:
-   * a scenario that makes events without end (a source with a huge rate or a
-   * zero interval) cannot hold a worker. At most 2147483 (the timer's limit).
+   * a scenario that takes hours to run (a tiny time step over a long run)
+   * cannot hold a worker. At most 2147483 (the timer's limit).
    */
   seconds: limit('SECONDS', 600, 2_147_483, ' (the largest timer Node.js can set)'),
   /** Heap of each worker thread, in MB: a call that needs more fails alone instead of taking the server down. */
@@ -90,8 +90,8 @@ export const ROOT = (() => {
 })();
 
 const scenarioArg = {
-  scenario: { type: 'object', description: 'A scenario (openflow3d scenario JSON, version 1). Give this or `path`.' },
-  path: { type: 'string', description: `Path to a scenario .json file, relative to this server's working folder (${ROOT}); list_scenarios lists the ones there. Give this or \`scenario\`.` },
+  scenario: { type: 'object', description: 'A scenario (openflow3d scenario JSON, version 1). Give this or `path`, not both.' },
+  path: { type: 'string', description: `Path to a scenario .json file, relative to this server's working folder (${ROOT}); list_scenarios lists the ones there. Give this or \`scenario\`, not both.` },
 };
 const runArgs = {
   seed: { type: 'integer', description: "Random seed. Default: the scenario's seed." },
@@ -190,18 +190,18 @@ export const TOOLS = [
   {
     name: 'explain_bottleneck',
     description:
-      'Find what limits throughput: utilisation of every part after the warm-up, the shifting-bottleneck shares (how long each part was the longest-running fully busy part), and a short explanation with the next constraint.',
+      'Find what limits throughput: utilisation of every part after the warm-up, the shifting-bottleneck shares (how long each part was the longest-running fully busy part), and a short explanation with the next constraint. `keepingUp` is false when a backlog grows, arrivals are dropped or more orders are open than completed (as check_scenario sees it); then throughput is never said to be set by demand.',
     inputSchema: { type: 'object', properties: { ...scenarioArg, ...runArgs, ...streamsArg, interval: { type: 'number', description: 'Sampling interval for the shifting-bottleneck method, seconds. Default 60.' } } },
   },
   {
     name: 'kpi_series',
     description: "The scenario's KPIs and the number of loads in the system over time, one row per interval. For charts and for seeing warm-up, peaks and drift.",
-    inputSchema: { type: 'object', properties: { ...scenarioArg, seed: runArgs.seed, duration: runArgs.duration, every: { type: 'number', description: 'Seconds between rows, at least the duration / 500 (at most 500 rows). Default: the duration / 60, at least 60.' } } },
+    inputSchema: { type: 'object', properties: { ...scenarioArg, seed: runArgs.seed, duration: runArgs.duration, every: { type: 'number', description: 'Seconds between rows, at least the duration / 500 (at most 500 rows) and at most the duration. Default: the duration / 60, at least 60. The last row is always the end of the run, also when every does not divide the duration.' } } },
   },
   {
     name: 'sweep_parameters',
     description:
-      'Run scenario variants given as decision variables and candidate values, every candidate over the same seeds (common random numbers), and return the objective and every KPI per candidate with confidence intervals. Variables: { name, path: "nodes[id=pick].capacity", type: "int"|"float"|"choice", min, max, choices }.',
+      'Run scenario variants given as decision variables and candidate values, every candidate over the same seeds (common random numbers), and return the objective and every KPI per candidate with confidence intervals. Variables: { name, path: "nodes[id=pick].capacity", type: "int"|"float"|"choice", min, max, choices }. A candidate value for an "int" variable must be a whole number.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -219,7 +219,7 @@ export const TOOLS = [
   {
     name: 'optimize',
     description:
-      'Search decision variables for the best value of a KPI with CMA-ES (integers and choices allowed), each candidate over the same seeds. Optionally add a cost per unit of each variable, e.g. { "servers": 40 }, to trade capacity against performance. Deterministic for a seed.',
+      'Search decision variables for the best value of a KPI with CMA-ES (integers and choices allowed), each candidate over the same seeds. Optionally add a cost per unit of each variable, e.g. { "servers": 40 }, to trade capacity against performance. Deterministic for a seed. `evaluated` counts the distinct candidates run (each over every seed); `generations` counts the search\'s rounds, including rounds that only proposed candidates already run (it stops after 30 such rounds in a row), so with integer variables it can be far above `evaluated`.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -239,7 +239,7 @@ export const TOOLS = [
   },
   {
     name: 'list_scenarios',
-    description: `List the scenario files this server can read: valid scenario .json files under its working folder (${ROOT}), as paths to give other tools' \`path\`. Read-only. Folders starting with "." and node_modules are skipped, links are not followed, and the list is capped.`,
+    description: `List the scenario files this server can read: valid scenario .json files under its working folder (${ROOT}), as paths to give other tools' \`path\`. Read-only. Folders starting with "." and node_modules are skipped, links are not followed, and the list is capped (200 paths, 2000 .json files looked at): \`truncated\` is true only when a valid scenario or a file to look at was left out. \`skipped\` (when not 0) counts .json files not listed because they are over 4 MB or hold an invalid scenario.`,
     inputSchema: { type: 'object', properties: { folder: { type: 'string', description: 'A folder under the working folder to list instead of all of it, e.g. "examples/scenarios".' } } },
   },
   {
@@ -362,7 +362,10 @@ function listScenarios(folder) {
         continue;
       }
       if (!e.isFile() || extname(e.name).toLowerCase() !== '.json') continue; // links and others are not followed
-      if (++looked > LIST_LIMITS.files || found.length >= LIST_LIMITS.listed) {
+      // Over the files cap: the rest are not read (truncated). The scenarios cap
+      // is checked below, once this file is known to be a scenario, so a full list
+      // followed only by other files is not reported as truncated.
+      if (++looked > LIST_LIMITS.files) {
         truncated = true;
         return;
       }
@@ -376,6 +379,10 @@ function listScenarios(folder) {
         if (validateScenario(spec).length) {
           skipped++;
           continue;
+        }
+        if (found.length >= LIST_LIMITS.listed) {
+          truncated = true;
+          return;
         }
         found.push(relative(ROOT, full).split('\\').join('/'));
       } catch {
@@ -457,6 +464,7 @@ const nonNegative = (name) => (a, problems) => {
 };
 const scenarioGiven = (a, problems) => {
   if (a.scenario === undefined && a.path === undefined) problems.push('Give `scenario` (an object) or `path` (a .json file).');
+  else if (a.scenario !== undefined && a.path !== undefined) problems.push('Give `scenario` or `path`, not both: which one to run would be a guess.');
 };
 const warmupBeforeEnd = (a, problems) => {
   if (a.warmup !== undefined && a.duration !== undefined && a.warmup >= a.duration) problems.push(`warmup: must be less than duration (${a.duration}), got ${a.warmup}`);
@@ -525,6 +533,30 @@ const safeVariables = (a, problems) => {
     if (typeof v.path !== 'string' || !v.path) problems.push(`variables[${i}].path: expected a non-empty string`);
     else if (UNSAFE_SEGMENT.test(v.path)) problems.push(`variables[${i}].path: "${v.path}" uses __proto__, constructor or prototype, which are not allowed in a path`);
     for (const k of Object.keys(v)) if (!VARIABLE_KEYS.includes(k)) problems.push(`variables[${i}].${k}: unknown key (a variable takes ${VARIABLE_KEYS.join(', ')})${didYouMean(k, VARIABLE_KEYS)}`);
+  });
+};
+/**
+ * sweep_parameters: a candidate value for an "int" variable must be a whole number
+ * (the library rounds it; a tool argument of 1.5 is more likely a mistake).
+ */
+const wholeCandidates = (a, problems) => {
+  if (!Array.isArray(a.candidates) || !Array.isArray(a.variables)) return;
+  a.candidates.forEach((c, i) => {
+    a.variables.forEach((v, j) => {
+      if (!v || typeof v !== 'object' || v.type !== 'int') return;
+      const byName = c && typeof c === 'object' && !Array.isArray(c);
+      const x = Array.isArray(c) ? c[j] : byName ? c[v.name] : undefined;
+      if (typeof x === 'number' && !Number.isInteger(x)) problems.push(`candidates[${i}]${Array.isArray(c) ? `[${j}]` : `.${v.name}`}: ${x} is not a whole number, and "${v.name}" is an int variable`);
+    });
+  });
+};
+/** capacity_sweep: each rate once (the library's own message names its `load` option). */
+const distinctRates = (a, problems) => {
+  if (!Array.isArray(a.rates)) return;
+  const seen = new Set();
+  a.rates.forEach((x, i) => {
+    if (seen.has(x)) problems.push(`rates[${i}]: rate ${x} is listed twice`);
+    seen.add(x);
   });
 };
 /** Costs are per unit of a numeric variable: each key names one. */
@@ -612,6 +644,7 @@ const RANGES = {
     scenarioGiven,
     nonEmpty('rates'),
     positiveItems('rates'),
+    distinctRates,
     atMost('rates', LIMITS.points, 'rates', 'OPENFLOW3D_MCP_MAX_POINTS'),
     nonEmpty('seeds'),
     capSeeds,
@@ -641,6 +674,7 @@ const RANGES = {
     nonEmpty('variables'),
     safeVariables,
     nonEmpty('candidates'),
+    wholeCandidates,
     atMost('candidates', LIMITS.points, 'candidates', 'OPENFLOW3D_MCP_MAX_POINTS'),
     nonEmpty('seeds'),
     capSeeds,
@@ -906,6 +940,8 @@ const toolHandlers = {
     const w = warmupWithin(a.warmup ?? 0, end);
     let mark;
     let sb;
+    // From time 0, for the same keeping-up and dropped-arrival checks as check_scenario.
+    const monitor = new FlowMonitor(sim);
     const kpiValues = runMeasured(sim, built, built.kpis, end, w, () => {
       mark = markBusy(sim);
       sb = new ShiftingBottleneck(sim, { interval: a.interval ?? 60 });
@@ -915,19 +951,36 @@ const toolHandlers = {
     const top = shares[0];
     const second = shares.find((s) => s.id !== top?.id && s.total > 0.05);
     const busy = (id) => busiest.find((b) => b.id === id)?.busy ?? 0;
+    // Is the run keeping up? Only then can throughput be set by demand. Behind
+    // means a growing backlog or dropped arrivals (sanityChecks, as check_scenario
+    // reports them), or more orders open at the end than were completed.
+    const checks = sanityChecks(sim, monitor);
+    const behindChecks = checks.filter((c) => (c.name === 'keeping up' || c.name === 'arrivals turned away') && c.status === 'warn');
+    const orders = monitor.backlogs.orders;
+    const openOrders = orders.length ? orders[orders.length - 1][1] : 0;
+    const completedOrders = sim.metrics.count('orders.completed');
+    const ordersBehind = openOrders > 10 && openOrders > completedOrders;
+    const keepingUp = !behindChecks.length && !ordersBehind;
+    const interval = a.interval ?? 60;
+    const measured = sim.time - w;
     let explanation;
-    if (!top || top.total < 0.05)
-      explanation = busiest[0]
-        ? `No part was fully busy for long: the busiest is ${busiest[0].id} at ${Math.round(busiest[0].busy * 100)}%. Throughput is set by demand, not capacity.`
-        : 'No part reports busy time.';
-    else {
+    if (!top || top.total < 0.05) {
+      const busiestText = busiest[0] ? `the busiest is ${busiest[0].id} at ${Math.round(busiest[0].busy * 100)}%` : 'no part reports busy time';
+      if (keepingUp) explanation = busiest[0] ? `No part was fully busy for long: ${busiestText}. The run keeps up with demand, so throughput is set by demand, not capacity.` : 'No part reports busy time.';
+      else {
+        const why = [...behindChecks.map((c) => c.detail), ...(ordersBehind ? [`${openOrders} orders are still open at the end against ${completedOrders} completed.`] : [])];
+        explanation = `No single part was fully busy for long (${busiestText}), yet the run is not keeping up: ${why.join(' ')} The limit is not one saturated part: look for a release rule or WIP cap, blocking between parts, or vehicles and people waiting on each other.`;
+        if (interval > measured / 10) explanation += ` The sampling interval (${interval} s over ${round(measured)} s measured) may also be too coarse to see a part fully busy: try a shorter interval.`;
+      }
+    } else {
       explanation = `${top.id} was the bottleneck ${Math.round(top.total * 100)}% of the time (${Math.round(top.sole * 100)}% alone), ${Math.round(busy(top.id) * 100)}% busy.`;
       if (second) explanation += ` Next: ${second.id} (${Math.round(second.total * 100)}% of the time, ${Math.round(busy(second.id) * 100)}% busy); adding capacity at ${top.id} moves the limit there.`;
       else explanation += ' No other part shares the role: adding capacity there raises throughput until another part fills up.';
     }
     return {
       explanation,
-      measured: sim.time - w,
+      keepingUp,
+      measured,
       bottlenecks: shares.filter((s) => s.total > 0).slice(0, 8).map((s) => ({ id: s.id, total: round(s.total), sole: round(s.sole), shifting: round(s.shifting), busy: round(busy(s.id)) })),
       busiest: busiest.slice(0, 12).map((b) => ({ id: b.id, busy: round(b.busy) })),
       kpis: Object.fromEntries(built.kpis.map((k, i) => [k.name, round(kpiValues[i])])),
@@ -940,11 +993,17 @@ const toolHandlers = {
     const end = endOf(a.duration, spec);
     // At most 500 rows: a shorter interval is an error naming the shortest allowed, not a silent change.
     if (a.every !== undefined && a.every < end / 500) throw new Error(`every: ${a.every} s would give more than 500 rows over ${end} s; give at least ${round(end / 500)} s (the duration / 500), or a shorter duration`);
+    // Longer than the run, there would be no row at all: an error too, not an empty list.
+    if (a.every !== undefined && a.every > end) throw new Error(`every: ${a.every} s is longer than the run (${end} s), so there would be no row; give at most ${end} s`);
     const every = a.every ?? Math.max(60, end / 60, end / 500);
     const kpis = [...built.kpis, { name: 'Loads in system', value: (s) => s.loadCount }];
     const rec = new KpiRecorder(sim, kpis, every);
     sim.run(end);
-    return { every, columns: ['t', ...kpis.map((k) => k.name)], rows: rec.rows.map((r) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, round(v)]))) };
+    const rows = [...rec.rows];
+    // The end of the run is always a row, also when `every` does not divide the duration.
+    const tEnd = Math.round(sim.time * 1000) / 1000;
+    if (!rows.length || rows[rows.length - 1].t < tEnd - 1e-6) rows.push({ t: tEnd, ...Object.fromEntries(kpis.map((k) => [k.name, k.value(sim)])) });
+    return { every, columns: ['t', ...kpis.map((k) => k.name)], rows: rows.map((r) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, round(v)]))) };
   },
   sweep_parameters: (a) => {
     const spec = checked(load(a), a.streams);

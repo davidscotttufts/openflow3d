@@ -28,7 +28,12 @@ const startMs = (o: LogOptions, where: string) => {
   if (!Number.isFinite(ms)) throw new Error(`${where}: start ${JSON.stringify(String(o.start))} is not a date (give an ISO date such as "2026-01-01T06:00:00Z" or a Date)`);
   return ms;
 };
-const iso = (base: number, t: number) => new Date(base + Math.round(t * 1000)).toISOString();
+/** An ISO timestamp, or an error naming the event when the time is outside the dates JavaScript can hold (±8.64e15 ms). */
+const iso = (base: number, t: number, where = 'time') => {
+  const d = new Date(base + Math.round(t * 1000));
+  if (!Number.isFinite(d.getTime())) throw new Error(`${where}: t = ${t} s is outside the range of dates (about ±2.7e11 years from 1970); give seconds from the start of the run`);
+  return d.toISOString();
+};
 
 /** The recorded history of a run (create the Simulation with `recordHistory: true`). */
 export function eventLog(sim: Simulation): LogEvent[] {
@@ -56,7 +61,9 @@ export function toOcel(events: readonly LogEvent[], opts: LogOptions = {}): Ocel
   const kinds = new Set<string>();
   const types = new Set<string>();
   for (const e of events) {
-    kinds.add(e.kind);
+    // A load kind named "equipment" shares the equipment object type (OCEL type names are unique);
+    // readEventLog still tells them apart by the relationship qualifiers "load" and "at".
+    if (e.kind !== 'equipment') kinds.add(e.kind);
     types.add(e.event);
     if (!objects.has(`load-${e.load}`)) objects.set(`load-${e.load}`, { id: `load-${e.load}`, type: e.kind });
     if (!objects.has(`eq-${e.at}`)) objects.set(`eq-${e.at}`, { id: `eq-${e.at}`, type: 'equipment', attributes: [{ name: 'name', time: iso(base, 0), value: e.at }] });
@@ -68,7 +75,7 @@ export function toOcel(events: readonly LogEvent[], opts: LogOptions = {}): Ocel
     events: events.map((e, i) => ({
       id: `e${i + 1}`,
       type: e.event,
-      time: iso(base, e.t),
+      time: iso(base, e.t, `toOcel: events[${i}]`),
       attributes: [],
       relationships: [
         { objectId: `load-${e.load}`, qualifier: 'load' },
@@ -116,7 +123,7 @@ export function toXes(events: readonly LogEvent[], opts: LogOptions = {}): strin
         '    <event>',
         `      <string key="concept:name" value="${xml(e.event)}"/>`,
         `      <string key="org:resource" value="${xml(e.at)}"/>`,
-        `      <date key="time:timestamp" value="${iso(base, e.t)}"/>`,
+        `      <date key="time:timestamp" value="${iso(base, e.t, `toXes: load ${id}`)}"/>`,
         '    </event>',
       );
     out.push('  </trace>');
@@ -231,10 +238,12 @@ export function readEventLog(text: string): LogEvent[] {
       if (e.relationships !== undefined && !Array.isArray(e.relationships)) throw new Error(`readEventLog: events[${i}] (${e.id}): "relationships" must be a list`);
       const rel = e.relationships ?? [];
       rel.forEach((r, j) => {
-        if (!r || typeof r !== 'object' || typeof r.objectId !== 'string') throw new Error(`readEventLog: events[${i}] (${e.id}): relationships[${j}] must be an object with an "objectId" string, got ${r === null ? 'null' : JSON.stringify(r)}`);
+        if (!r || typeof r !== 'object' || typeof r.objectId !== 'string' || typeof r.qualifier !== 'string')
+          throw new Error(`readEventLog: events[${i}] (${e.id}): relationships[${j}] must be an object { objectId, qualifier } with two strings, got ${r === null ? 'null' : JSON.stringify(r)}`);
       });
-      const load = rel.find((r) => types.get(r.objectId) !== 'equipment') ?? rel[0];
-      const at = rel.find((r) => types.get(r.objectId) === 'equipment');
+      // The qualifiers toOcel writes ("load", "at") decide first; other logs fall back to the object types.
+      const at = rel.find((r) => r.qualifier === 'at') ?? rel.find((r) => types.get(r.objectId) === 'equipment');
+      const load = rel.find((r) => r.qualifier === 'load') ?? rel.find((r) => r !== at && types.get(r.objectId) !== 'equipment') ?? rel[0];
       const id = load?.objectId ?? '';
       const ms = Date.parse(e.time);
       if (Number.isNaN(ms)) throw new Error(`readEventLog: events[${i}] (${e.id}): time "${e.time}" is not a date`);

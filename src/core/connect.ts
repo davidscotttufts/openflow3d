@@ -1,3 +1,5 @@
+import { assertKnownKeys } from './keys.js';
+
 /** A connection to a live data source. */
 export interface LiveConnection {
   close(): void;
@@ -46,10 +48,16 @@ const deliver = (opts: ConnectOptions, topic: string, payload: unknown) => {
 const decoder = new TextDecoder();
 const encoder = new TextEncoder();
 
-/** Check the options every connection takes. */
-function checkOptions(what: string, url: unknown, opts: ConnectOptions): void {
+const CONNECT_KEYS = ['onMessage', 'onStatus', 'reconnect', 'WebSocket'];
+const MQTT_KEYS = [...CONNECT_KEYS, 'topics', 'clientId', 'username', 'password', 'keepAlive'];
+/** The largest MQTT packet accepted (16 MiB): a longer declared length closes the connection rather than buffering everything after it. */
+const MQTT_MAX_PACKET = 16 * 1024 * 1024;
+
+/** Check the options every connection takes; a misspelt one (reconect, keepalive) is an error, not a default. */
+function checkOptions(what: string, url: unknown, opts: ConnectOptions, known = CONNECT_KEYS): void {
   if (typeof url !== 'string' || !url) throw new Error(`${what}: url must be a non-empty string`);
   if (!opts || typeof opts !== 'object') throw new Error(`${what}: options must be an object with onMessage`);
+  assertKnownKeys(opts, known, what);
   if (typeof opts.onMessage !== 'function') throw new Error(`${what}: onMessage must be a function (topic, payload) => void`);
   if (opts.onStatus !== undefined && typeof opts.onStatus !== 'function') throw new Error(`${what}: onStatus must be a function`);
   if (opts.reconnect !== undefined && !(typeof opts.reconnect === 'number' && Number.isFinite(opts.reconnect) && opts.reconnect >= 0))
@@ -135,7 +143,7 @@ export interface MqttOptions extends ConnectOptions {
  * can be. Read-only: it never publishes.
  */
 export function connectMqtt(url: string, opts: MqttOptions): LiveConnection {
-  checkOptions('connectMqtt', url, opts);
+  checkOptions('connectMqtt', url, opts, MQTT_KEYS);
   const keepAlive = checkKeepAlive(opts.keepAlive ?? 30);
   if (!Array.isArray(opts.topics) || !opts.topics.length || !opts.topics.every((t) => typeof t === 'string' && t.length > 0))
     throw new Error('connectMqtt: topics must be a non-empty list of topic strings, e.g. [vda5050Topic()]');
@@ -170,6 +178,8 @@ export function connectMqtt(url: string, opts: MqttOptions): LiveConnection {
           // A corrupt stream cannot be resynchronised: report it and start afresh.
           opts.onStatus?.('error', e instanceof Error ? e.message : String(e));
           buf = new Uint8Array(0);
+          // Over the size cap, the rest of the packet would arrive as garbage: reconnect instead.
+          if (e instanceof MqttTooLarge) ws.close();
           break;
         }
         if (!pkt) break;
@@ -256,6 +266,8 @@ export function mqttSubscribe(id: number, topics: string[]): Uint8Array {
   return packet(0x82, [id >> 8, id & 255, ...topics.flatMap((t, i) => [...str(t, `topics[${i}]`), 0])]);
 }
 
+class MqttTooLarge extends Error {}
+
 /** Read one packet from the front of `buf`, or null if it isn't all there yet. */
 function readPacket(buf: Uint8Array): { header: number; body: Uint8Array; size: number } | null {
   if (buf.length < 2) return null;
@@ -271,6 +283,7 @@ function readPacket(buf: Uint8Array): { header: number; body: Uint8Array; size: 
     if (!(b & 128)) break;
     if (i > 4) throw new Error('bad MQTT packet length');
   }
+  if (len > MQTT_MAX_PACKET) throw new MqttTooLarge(`MQTT packet of ${len} bytes is over the ${MQTT_MAX_PACKET} bytes (16 MiB) this client accepts: closing the connection`);
   if (buf.length < i + len) return null;
   return { header: buf[0]!, body: buf.subarray(i, i + len), size: i + len };
 }

@@ -6,6 +6,7 @@ import { Track } from '../core/track.js';
 import { type BuiltScenario, buildScenario } from '../scenario/build.js';
 import type { ScenarioSpec } from '../scenario/spec.js';
 import { assertScenario } from '../scenario/validate.js';
+import { assertKnownKeys } from '../core/keys.js';
 
 /** A load as observed: what it is and where it is going. */
 export interface ObservedLoad {
@@ -51,6 +52,9 @@ const init = (l: ObservedLoad) => {
  */
 export function startFromState(scenario: unknown, state: ObservedState, opts: { seed?: number } = {}): { sim: Simulation; built: BuiltScenario } {
   if (!state || typeof state !== 'object' || Array.isArray(state)) throw new Error('startFromState: state must be an object { storage, tracks, vehicles, down }');
+  // A misspelt option (sed) would otherwise be ignored and the scenario's seed used.
+  if (opts === null || typeof opts !== 'object' || Array.isArray(opts)) throw new Error('startFromState: options must be an object { seed }');
+  assertKnownKeys(opts, ['seed'], 'startFromState');
   // An unknown key (a typo such as "storge") would otherwise be ignored and the run start empty.
   const KEYS = ['storage', 'tracks', 'vehicles', 'down'];
   for (const k of Object.keys(state)) if (!KEYS.includes(k)) throw new Error(`startFromState: unknown key "${k}" in state (expected ${KEYS.join(', ')})`);
