@@ -213,7 +213,7 @@ Every item here is opt-in and additive: new entry points (`openflow3d/ai`, `open
 ### Phase 3: training and optimisation bridges
 - [x] `openflow3d-env`: a JSON-over-stdio environment server, many instances per process
 - [x] `openflow3d-gym` (Python): Gymnasium and PettingZoo environments, seeded through `reset(seed)` (vectorise with Gymnasium's own wrappers)
-- [x] A layout where dispatch limits throughput, with a trained policy compared against the built-in rule over 30 held-out seeds (`bench/dispatch.ts`: on a corridor, +6.0 loads/h (9%) with reserve traffic and +34 loads/h (about 3×) with PIBT traffic; on a one-way loop throughput can't change and time in system falls 1–2%; all significant)
+- [x] A layout where dispatch limits throughput, with a trained policy compared against the built-in rule over 30 held-out seeds (`bench/dispatch.ts`: on a corridor, +6.0 loads/h (9%) with reserve traffic and +34 loads/h (about 3×) with PIBT traffic; on a one-way loop throughput can't change and time in system falls 1.2% with reserve traffic and 2.4% with PIBT; all significant)
 - [x] Policies that cross into workers: rule tables and small networks (`*.linear`, `*.mlp`)
 - [x] Outside model runtimes (ONNX and others) through `modelDecider`; the built-in network runtime repeats exactly in every engine
 - [x] Decision-variable schema and batch evaluation for ask-and-tell optimisers (Optuna, pymoo), plus a small in-browser optimiser

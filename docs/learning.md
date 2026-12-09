@@ -194,8 +194,9 @@ throughput objective trades the far pickups' service for the near ones'.
 reservation, 15.9 loads/h, and the trained weights about three times as much.
 
 **Loop.** Every trip is one lap, so dispatch can't change throughput. With 30
-seeds the trained weights' small cut in time in system (1–2%) is
-significant, which it wasn't with 10 seeds.
+seeds the trained weights' small cut in time in system is significant:
+1.2% with reserve traffic (255 → 252 s, −3.1 s) and 2.4% with PIBT
+(305 → 298 s, −7.2 s). With 10 seeds it wasn't.
 
 > Earlier versions of this page reported, for corridor/reserve, +36.7
 > [18.4, 55.0] loads/h (about 2×) and later +11.5 [−9.3, 32.3], not

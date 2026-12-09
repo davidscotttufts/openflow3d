@@ -201,6 +201,8 @@ export class ScenarioEnv {
    */
   step(actions: Record<number, number | DecisionAnswer>): EnvStep {
     if (!this.sim) throw new Error('reset() first');
+    // A string or a list would otherwise be read by its indexes ("No waiting decision 0"), hiding the real mistake.
+    if (!actions || typeof actions !== 'object' || Array.isArray(actions)) throw new Error(`actions must be an object of decision id → choice index or answer, like {"${this.driver.pending[0]?.id ?? 0}": 0} (got ${Array.isArray(actions) ? 'a list' : actions === null ? 'null' : typeof actions})`);
     const pending = new Map(this.driver.pending.map((r) => [r.id, r]));
     for (const [k, a] of Object.entries(actions)) {
       const id = Number(k);
@@ -237,6 +239,7 @@ export class ScenarioEnv {
 
   /** The waiting decisions, encoded. */
   decisions(): EnvDecision[] {
+    if (!this.sim) throw new Error('reset() first');
     return this.driver.pending.map((r) => {
       const c = choiceFeatures(r.point, r.view);
       const n = Math.min(c.answers.length, this.maxChoices);
@@ -253,6 +256,7 @@ export class ScenarioEnv {
 
   /** The scenario's KPIs now. */
   kpis(): { name: string; value: number }[] {
+    if (!this.sim) throw new Error('reset() first');
     return this.built.kpis.map((k) => ({ name: k.name, value: k.value(this.sim) }));
   }
 }

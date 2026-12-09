@@ -265,7 +265,8 @@ export function evaluateBatch(scenario: unknown, vars: readonly DecisionVariable
     const perSeed = runs.map((r, k) => {
       const y = typeof obj === 'function' ? obj(r.kpis, values) : r.kpis[obj];
       if (y === undefined) throw new Error(`evaluateBatch: no KPI "${obj}" (KPIs: ${names.join(', ')})`);
-      if (typeof y !== 'number' || Number.isNaN(y)) throw new Error(`evaluateBatch: candidates[${ci}]: the objective is ${typeof y === 'number' ? 'NaN' : typeof y}, not a number, for seed ${seeds[k]}`);
+      // ±Infinity is refused too: the summary would have mean Infinity and a NaN half-width (null in JSON), and the optimisers can't rank it.
+      if (typeof y !== 'number' || !Number.isFinite(y)) throw new Error(`evaluateBatch: candidates[${ci}]: the objective is ${typeof y === 'number' ? String(y) : typeof y}, not a finite number, for seed ${seeds[k]}`);
       return y;
     });
     return {
