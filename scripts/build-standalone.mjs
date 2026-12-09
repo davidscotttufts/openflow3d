@@ -1,18 +1,23 @@
-// Builds the no-bundler files: dist/standalone/openflow3d.js (global OpenFlow3D)
-// and dist/standalone/scene.js (runtime for `openflow3d build` pages). Checks size budgets.
+// Builds the no-bundler files: dist/standalone/openflow3d.js (global OpenFlow3D),
+// openflow3d-tools.js (the authoring tools it leaves out, see
+// scripts/standalone-tools.mjs) and dist/standalone/scene.js (runtime for
+// `openflow3d build` pages). Checks size budgets.
 import { build } from 'esbuild';
 import { mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
+import { checkToolImports, neededFromGlobal, shareGlobalPlugin, toolsOutPlugin } from './standalone-tools.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const outdir = join(root, 'dist/standalone');
 mkdirSync(outdir, { recursive: true });
 // Gzipped size budgets (KiB). three.js is most of it.
-const budgets = { 'openflow3d.js': 300, 'scene.js': 280, 'openwop-viewer.js': 280, 'mcp-app.js': 280, 'worker.js': 80 };
+const budgets = { 'openflow3d.js': 300, 'openflow3d-tools.js': 40, 'scene.js': 280, 'openwop-viewer.js': 280, 'mcp-app.js': 280, 'worker.js': 80 };
 const entries = [
   ['src/standalone/global.ts', 'openflow3d.js', 'OpenFlow3D'],
+  // The authoring tools openflow3d.js stubs, sharing its library (scripts/standalone-tools.mjs).
+  ['src/standalone/tools.ts', 'openflow3d-tools.js', undefined],
   ['src/standalone/scene.ts', 'scene.js', undefined],
   ['src/standalone/openwop-viewer.ts', 'openwop-viewer.js', undefined],
   ['src/standalone/mcp-app.ts', 'mcp-app.js', undefined],
@@ -39,33 +44,10 @@ const noWebGPU = {
     }));
   },
 };
-// The authoring tools that run in the CLI, the MCP server or a build step, not
-// in a page: in the no-bundler global (openflow3d.js) they are stubs that
-// throw, which keeps about 14 KiB (gzipped) out of every page that loads it.
-// The page bundles (scene.js and the others) never import them anyway.
-const TOOLS_OUT = {
-  'scenario/schema.ts': ['scenarioJsonSchema'],
-  'scenario/layout.ts': ['layoutToScenario', 'dxfToLayout', 'dxfLayers', 'parseDxf'],
-  'scenario/graph.ts': ['conveyorGraph', 'graphToScenario'],
-  'scenario/static-checks.ts': ['staticChecks'],
-  'scenario/kpicheck.ts': ['validateKpis'],
-  'three/usd.ts': ['exportUSDZ', 'flattenForExport'],
-};
-const toolsOut = {
-  name: 'tools-out',
-  setup(b) {
-    for (const [path, names] of Object.entries(TOOLS_OUT))
-      b.onLoad({ filter: new RegExp(`[\\/]src[\\/]${path.replace('/', '[\\/]').replace('.', '\\.')}$`) }, () => {
-        const why = (n) => `"${n} is in the npm package and the openflow3d CLI, not the standalone script"`;
-        // scenarioJsonSchema is an object: any use of it throws the same way.
-        const stub = (n) => (n === 'scenarioJsonSchema' ? `export const ${n} = new Proxy({}, { get() { throw new Error(${why(n)}); } });` : `export function ${n}() { throw new Error(${why(n)}); }`);
-        return { contents: names.map(stub).join('\n'), loader: 'js' };
-      });
-  },
-};
 let over = false;
+let globalNames = new Set();
 for (const [entry, file, globalName] of entries) {
-  await build({
+  const result = await build({
     entryPoints: [join(root, entry)],
     outfile: join(outdir, file),
     bundle: true,
@@ -78,8 +60,27 @@ for (const [entry, file, globalName] of entries) {
     logLevel: 'error',
     // Not an ES module: give modules that resolve files against their own URL the page's URL.
     define: { 'import.meta.url': 'document.baseURI' },
-    plugins: file === 'openflow3d.js' ? [noWebGPU, toolsOut] : [noWebGPU],
+    plugins: file === 'openflow3d.js' ? [noWebGPU, toolsOutPlugin] : file === 'openflow3d-tools.js' ? [shareGlobalPlugin(root)] : [noWebGPU],
+    metafile: true,
   });
+  if (file === 'openflow3d.js') {
+    // Nothing in the page script may use a stubbed tool (only the index files re-export them).
+    const problems = checkToolImports(result.metafile, root);
+    for (const p of problems) console.error(`openflow3d.js: ${p}`);
+    if (problems.length) over = true;
+    // The global's names (the entry's exports), and the three.js classes it shares as `_three`.
+    // (An IIFE's metafile lists no exports: ask for the same bundle as ESM, unwritten.)
+    const esm = await build({ entryPoints: [join(root, entry)], bundle: true, format: 'esm', write: false, metafile: true, outfile: 'names.js', logLevel: 'error', plugins: [noWebGPU, toolsOutPlugin] });
+    globalNames = new Set(Object.values(esm.metafile.outputs)[0].exports);
+    const shared = readFileSync(join(root, 'src/standalone/global.ts'), 'utf8').match(/export const _three = \{([^}]*)\}/)?.[1] ?? '';
+    for (const k of shared.split(',')) if (k.trim()) globalNames.add(`_three.${k.trim()}`);
+  }
+  if (file === 'openflow3d-tools.js') {
+    // Everything the tools take from the global must be there.
+    const missing = neededFromGlobal(result.metafile, root).filter((n) => !globalNames.has(n));
+    for (const n of missing) console.error(`openflow3d-tools.js uses ${n} from the OpenFlow3D global, which openflow3d.js does not export (add it to src/standalone/global.ts)`);
+    if (missing.length) over = true;
+  }
   // tsc's map for this file describes the module it compiled, not this bundle.
   rmSync(join(outdir, `${file}.map`), { force: true });
   const text = readFileSync(join(outdir, file));

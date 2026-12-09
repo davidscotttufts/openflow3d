@@ -343,7 +343,7 @@ describe.skipIf(!distFresh())('the no-bundler global leaves the authoring tools 
     const { readFileSync } = await mod('node:fs');
     const code: string = readFileSync(new URL('../dist/standalone/openflow3d.js', import.meta.url), 'utf8');
     for (const n of ['scenarioJsonSchema', 'layoutToScenario', 'dxfToLayout', 'dxfLayers', 'parseDxf', 'conveyorGraph', 'graphToScenario', 'staticChecks', 'validateKpis', 'exportUSDZ', 'flattenForExport'])
-      expect(code, n).toContain(`${n} is in the npm package and the openflow3d CLI, not the standalone script`);
+      expect(code, n).toContain(`${n} needs openflow3d-tools.js: add <script src=`); // the full message is checked in a page: test/standalone-tools.test.ts
     // Their code is gone: the DXF reader's binary check and the schema's $id.
     expect(code).not.toContain('AutoCAD Binary DXF');
     expect(code).not.toContain('schema/scenario-v1.json');

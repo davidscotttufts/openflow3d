@@ -98,6 +98,18 @@ was skipped.
 Write a small converter to it from any other source (a WMS export, a spreadsheet,
 a layout tool's JSON) and the rest is the same.
 
+In a page without a bundler, load `openflow3d-tools.js` after `openflow3d.js`
+(see [embedding](embedding.md#without-a-bundler)):
+
+```html
+<script src="openflow3d.js"></script>
+<script src="openflow3d-tools.js"></script>
+<script>
+  const scenario = OpenFlow3D.layoutToScenario(OpenFlow3D.dxfToLayout(dxfText));
+  console.log(OpenFlow3D.staticChecks(scenario));
+</script>
+```
+
 Not imported yet: storage aisles, sorters and fleets. Add them to the scenario by
 hand, or in code after `layoutToScenario`.
 
