@@ -1,0 +1,356 @@
+{
+  "description": "The OpenEBF generic library (records/generic, OpenEBF 0.1): planning estimates, not vendor data.",
+  "records": [
+    {
+      "openebf": "0.1",
+      "id": "generic.conveyor.belt-transport",
+      "version": "0.1.0",
+      "name": "Belt transport conveyor",
+      "class": "conveyor",
+      "behaviour": {
+        "speed": 1,
+        "accumulation": "accumulating",
+        "minGap": 0.1,
+        "routing": {
+          "whenBlocked": "wait",
+          "mergeRule": "alternate"
+        }
+      },
+      "failures": [
+        {
+          "mtbf": {
+            "distribution": "exponential",
+            "mean": 900000
+          },
+          "mttr": {
+            "distribution": "uniform",
+            "min": 300,
+            "max": 1800
+          }
+        }
+      ],
+      "basis": {
+        "source": "Generic planning figure for early sizing. Not a vendor specification and not a measurement: replace it with data-sheet or measured values before a decision rests on it.",
+        "confidence": "estimate",
+        "date": "2026-12-09"
+      },
+      "validity": {
+        "speed": [
+          0.2,
+          2.5
+        ]
+      },
+      "notes": "Modelled as accumulating because a belt section in a model usually stands for a train of short belts with gap control."
+    },
+    {
+      "openebf": "0.1",
+      "id": "generic.conveyor.roller-accumulating",
+      "version": "0.1.0",
+      "name": "Accumulating roller conveyor",
+      "class": "conveyor",
+      "behaviour": {
+        "speed": 0.5,
+        "accumulation": "accumulating",
+        "minGap": 0.05,
+        "routing": {
+          "whenBlocked": "wait",
+          "mergeRule": "first-come"
+        }
+      },
+      "failures": [
+        {
+          "mtbf": {
+            "distribution": "exponential",
+            "mean": 720000
+          },
+          "mttr": {
+            "distribution": "uniform",
+            "min": 300,
+            "max": 1200
+          }
+        }
+      ],
+      "basis": {
+        "source": "Generic planning figure for early sizing. Not a vendor specification and not a measurement: replace it with data-sheet or measured values before a decision rests on it.",
+        "confidence": "estimate",
+        "date": "2026-12-09"
+      },
+      "validity": {
+        "speed": [
+          0.1,
+          1.5
+        ]
+      }
+    },
+    {
+      "openebf": "0.1",
+      "id": "generic.crew.warehouse-walk",
+      "version": "0.1.0",
+      "name": "Warehouse crew on foot",
+      "class": "crew",
+      "behaviour": {
+        "walkSpeed": 1.2,
+        "breaks": {
+          "after": 7200,
+          "length": 900
+        },
+        "fatiguePerHour": 0.02
+      },
+      "basis": {
+        "source": "Generic planning figure for early sizing. Not a vendor specification and not a measurement: replace it with data-sheet or measured values before a decision rests on it.",
+        "confidence": "estimate",
+        "date": "2026-12-09"
+      }
+    },
+    {
+      "openebf": "0.1",
+      "id": "generic.dock.pallet-door",
+      "version": "0.1.0",
+      "name": "Pallet dock door",
+      "class": "dock-door",
+      "behaviour": {
+        "handlingTime": 45,
+        "manoeuvreTime": 120,
+        "maxDwell": 7200
+      },
+      "basis": {
+        "source": "Generic planning figure for early sizing. Not a vendor specification and not a measurement: replace it with data-sheet or measured values before a decision rests on it.",
+        "confidence": "estimate",
+        "date": "2026-12-09"
+      }
+    },
+    {
+      "openebf": "0.1",
+      "id": "generic.gtp.pick-station",
+      "version": "0.1.0",
+      "name": "Goods-to-person pick station",
+      "class": "goods-to-person-station",
+      "behaviour": {
+        "pickTime": {
+          "distribution": "triangular",
+          "min": 5,
+          "mode": 8,
+          "max": 14
+        },
+        "orderPositions": 4,
+        "sourcePositions": 1,
+        "operation": "manual"
+      },
+      "basis": {
+        "source": "Generic planning figure for early sizing. Not a vendor specification and not a measurement: replace it with data-sheet or measured values before a decision rests on it.",
+        "confidence": "estimate",
+        "date": "2026-12-09"
+      }
+    },
+    {
+      "openebf": "0.1",
+      "id": "generic.palletizer.robot-cell",
+      "version": "0.1.0",
+      "name": "Robot palletizing cell",
+      "class": "palletizer",
+      "behaviour": {
+        "cycleTime": 6,
+        "casesPerLayer": 8,
+        "layers": 5
+      },
+      "failures": [
+        {
+          "mtbf": {
+            "distribution": "exponential",
+            "mean": 250000
+          },
+          "mttr": {
+            "distribution": "uniform",
+            "min": 300,
+            "max": 1500
+          }
+        }
+      ],
+      "basis": {
+        "source": "Generic planning figure for early sizing. Not a vendor specification and not a measurement: replace it with data-sheet or measured values before a decision rests on it.",
+        "confidence": "estimate",
+        "date": "2026-12-09"
+      }
+    },
+    {
+      "openebf": "0.1",
+      "id": "generic.shuttle.tote-aisle",
+      "version": "0.1.0",
+      "name": "Tote shuttle aisle, one shuttle per level",
+      "class": "shuttle-aisle",
+      "behaviour": {
+        "shuttle": {
+          "speed": 4,
+          "acceleration": 2,
+          "handlingTime": 3
+        },
+        "lift": {
+          "speed": 4,
+          "acceleration": 3,
+          "handlingTime": 2.5,
+          "loadsPerTrip": 1
+        },
+        "lifts": 2,
+        "storageDepth": 2,
+        "bufferPlacesPerLevel": 2
+      },
+      "failures": [
+        {
+          "component": "lift/0",
+          "mtbf": {
+            "distribution": "exponential",
+            "mean": 360000
+          },
+          "mttr": {
+            "distribution": "uniform",
+            "min": 600,
+            "max": 2400
+          }
+        },
+        {
+          "component": "lift/1",
+          "mtbf": {
+            "distribution": "exponential",
+            "mean": 360000
+          },
+          "mttr": {
+            "distribution": "uniform",
+            "min": 600,
+            "max": 2400
+          }
+        }
+      ],
+      "basis": {
+        "source": "Generic planning figure for early sizing. Not a vendor specification and not a measurement: replace it with data-sheet or measured values before a decision rests on it.",
+        "confidence": "estimate",
+        "date": "2026-12-09"
+      }
+    },
+    {
+      "openebf": "0.1",
+      "id": "generic.sorter.tilt-tray",
+      "version": "0.1.0",
+      "name": "Tilt-tray loop sorter",
+      "class": "loop-sorter",
+      "behaviour": {
+        "sorterType": "tilt-tray",
+        "speed": 2,
+        "carrierPitch": 0.8,
+        "routing": {
+          "maxRecirculations": 3
+        }
+      },
+      "basis": {
+        "source": "Generic planning figure for early sizing. Not a vendor specification and not a measurement: replace it with data-sheet or measured values before a decision rests on it.",
+        "confidence": "estimate",
+        "date": "2026-12-09"
+      },
+      "validity": {
+        "speed": [
+          0.5,
+          2.8
+        ]
+      }
+    },
+    {
+      "openebf": "0.1",
+      "id": "generic.station.auto-labeller",
+      "version": "0.1.0",
+      "name": "Automatic print-and-apply labeller",
+      "class": "station",
+      "behaviour": {
+        "cycleTime": 2.5,
+        "places": 1,
+        "operation": "automatic"
+      },
+      "failures": [
+        {
+          "mtbf": {
+            "distribution": "exponential",
+            "mean": 180000
+          },
+          "mttr": {
+            "distribution": "uniform",
+            "min": 120,
+            "max": 600
+          }
+        }
+      ],
+      "basis": {
+        "source": "Generic planning figure for early sizing. Not a vendor specification and not a measurement: replace it with data-sheet or measured values before a decision rests on it.",
+        "confidence": "estimate",
+        "date": "2026-12-09"
+      }
+    },
+    {
+      "openebf": "0.1",
+      "id": "generic.station.manual-pack",
+      "version": "0.1.0",
+      "name": "Manual packing station",
+      "class": "station",
+      "behaviour": {
+        "cycleTime": {
+          "distribution": "triangular",
+          "min": 30,
+          "mode": 45,
+          "max": 75
+        },
+        "places": 1,
+        "operation": "manual"
+      },
+      "basis": {
+        "source": "Generic planning figure for early sizing. Not a vendor specification and not a measurement: replace it with data-sheet or measured values before a decision rests on it.",
+        "confidence": "estimate",
+        "date": "2026-12-09"
+      }
+    },
+    {
+      "openebf": "0.1",
+      "id": "generic.vehicle.amr-tote",
+      "version": "0.1.0",
+      "name": "Tote-carrying autonomous mobile robot",
+      "class": "vehicle",
+      "behaviour": {
+        "vehicleType": "amr",
+        "speed": 1.5,
+        "handlingTime": 8,
+        "trafficControl": "reservation"
+      },
+      "basis": {
+        "source": "Generic planning figure for early sizing. Not a vendor specification and not a measurement: replace it with data-sheet or measured values before a decision rests on it.",
+        "confidence": "estimate",
+        "date": "2026-12-09"
+      },
+      "validity": {
+        "speed": [
+          0.3,
+          2
+        ]
+      }
+    },
+    {
+      "openebf": "0.1",
+      "id": "generic.vehicle.forklift-counterbalance",
+      "version": "0.1.0",
+      "name": "Counterbalance forklift with driver",
+      "class": "vehicle",
+      "behaviour": {
+        "vehicleType": "forklift",
+        "speed": 2.5,
+        "handlingTime": 20,
+        "trafficControl": "reservation"
+      },
+      "basis": {
+        "source": "Generic planning figure for early sizing. Not a vendor specification and not a measurement: replace it with data-sheet or measured values before a decision rests on it.",
+        "confidence": "estimate",
+        "date": "2026-12-09"
+      },
+      "validity": {
+        "speed": [
+          0.5,
+          4
+        ]
+      }
+    }
+  ]
+}

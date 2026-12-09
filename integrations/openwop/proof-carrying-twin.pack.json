@@ -1,0 +1,287 @@
+{
+  "name": "vendor.openflow3d.proof-carrying-twin",
+  "version": "0.1.0",
+  "kind": "workflow-chain",
+  "description": "Workflows that turn a brief into a running, checked material-flow model: an agent drafts the scenario, openflow3d validates and proves it, an engineer reviews the evidence and may send it back, and the accepted model is published as a page. Draft: node configurations follow the shapes this pack's README states and have not been run on a host.",
+  "author": "David Tufts",
+  "license": "Apache-2.0",
+  "homepage": "https://davidscotttufts.github.io/openflow3d/",
+  "repository": "https://github.com/davidscotttufts/openflow3d",
+  "keywords": [
+    "simulation",
+    "material-flow",
+    "digital-twin",
+    "warehouse",
+    "verification"
+  ],
+  "engines": {
+    "openwop": ">=2.0 <3.0.0"
+  },
+  "chains": [
+    {
+      "chainId": "vendor.openflow3d.proof-carrying-twin.brief-to-proven-twin",
+      "version": "0.1.0",
+      "label": "Brief to proven twin",
+      "description": "An agent writes an openflow3d scenario from a brief; the scenario is validated and proved (digest, repeatable reference run, sanity checks on every seed, confidence intervals, reference checks); an engineer reviews the model and its evidence and accepts, rejects or sends it back with comments (at most three rounds); the accepted model is written as one self-contained page.",
+      "parameters": {
+        "type": "object",
+        "required": [
+          "brief"
+        ],
+        "properties": {
+          "brief": {
+            "type": "string",
+            "description": "What to model, in words: the plant, its rates and process times, and the question to answer."
+          },
+          "mcpServer": {
+            "type": "string",
+            "default": "openflow3d",
+            "description": "The name the host gives the openflow3d MCP server connection (openflow3d-mcp, stdio)."
+          }
+        }
+      },
+      "dag": {
+        "nodes": [
+          {
+            "id": "draft",
+            "typeId": "core.ai.callPrompt@1.0.0",
+            "name": "Draft the scenario",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "config": {
+              "systemPrompt": "You write openflow3d scenario JSON (version 1). Call the MCP tool scenario_schema on the server {{params.mcpServer}} before writing. Model only what the brief states; where it gives no figure, choose a plain default and list it under assumptions. Give every scenario KPIs. If `rounds` holds earlier rounds, the last entry's refineFeedback is the reviewer's instruction: change the last scenario accordingly and nothing else. Reply with JSON: { \"scenario\": <scenario>, \"assumptions\": [<sentence>, ...] }.\n\nBrief:\n{{params.brief}}",
+              "envelopeType": "openflow3d.scenario-draft.v1"
+            },
+            "inputs": {}
+          },
+          {
+            "id": "validate",
+            "typeId": "core.openwop.mcp.invoke-tool@1.0.0",
+            "name": "Validate",
+            "position": {
+              "x": 280,
+              "y": 0
+            },
+            "config": {
+              "server": "{{params.mcpServer}}",
+              "tool": "validate_scenario",
+              "arguments": {
+                "scenario": "${nodes.draft.output.scenario}"
+              }
+            },
+            "inputs": {}
+          },
+          {
+            "id": "prove",
+            "typeId": "core.openwop.mcp.invoke-tool@1.0.0",
+            "name": "Prove",
+            "position": {
+              "x": 560,
+              "y": 0
+            },
+            "config": {
+              "server": "{{params.mcpServer}}",
+              "tool": "prove_scenario",
+              "arguments": {
+                "scenario": "${nodes.draft.output.scenario}"
+              }
+            },
+            "inputs": {}
+          },
+          {
+            "id": "review",
+            "typeId": "core.approvalGate@1.0.0",
+            "name": "Review the model and its evidence",
+            "position": {
+              "x": 840,
+              "y": 0
+            },
+            "config": {
+              "title": "Review the model and its evidence",
+              "description": "The proof's verdict, checks and figures are attached, with the assumptions the agent made. Accept to publish, reject to stop, or refine with what to change.",
+              "actions": [
+                "accept",
+                "reject",
+                "refine"
+              ]
+            },
+            "inputs": {}
+          },
+          {
+            "id": "publish",
+            "typeId": "core.openwop.mcp.invoke-tool@1.0.0",
+            "name": "Publish the page",
+            "position": {
+              "x": 1120,
+              "y": 0
+            },
+            "config": {
+              "server": "{{params.mcpServer}}",
+              "tool": "build_scene_page",
+              "arguments": {
+                "scenario": "${nodes.draft.output.scenario}"
+              }
+            },
+            "inputs": {}
+          }
+        ],
+        "edges": [
+          {
+            "from": "draft",
+            "to": "validate"
+          },
+          {
+            "from": "validate",
+            "to": "prove"
+          },
+          {
+            "from": "prove",
+            "to": "review"
+          },
+          {
+            "from": "review",
+            "to": "draft",
+            "loopback": {
+              "on": "refine",
+              "maxIterations": 3,
+              "historyInput": "rounds"
+            }
+          },
+          {
+            "from": "review",
+            "to": "publish",
+            "triggerRule": "all_success"
+          }
+        ]
+      },
+      "outputs": {
+        "scenario": {
+          "type": "object",
+          "description": "The accepted openflow3d scenario."
+        },
+        "proof": {
+          "type": "object",
+          "description": "Its proof (openflow3d.proof/1)."
+        },
+        "page": {
+          "type": "string",
+          "description": "The path of the page written."
+        }
+      },
+      "capabilities": [
+        "side-effectful"
+      ]
+    },
+    {
+      "chainId": "vendor.openflow3d.proof-carrying-twin.size-a-line",
+      "version": "0.1.0",
+      "label": "Size a line",
+      "description": "How many stations a line needs for a demand and a process time: openflow3d sizes it in simulation and proves the result, a person reviews the answer, and the accepted model is written as one self-contained page.",
+      "parameters": {
+        "type": "object",
+        "required": [
+          "demandPerHour",
+          "processTime"
+        ],
+        "properties": {
+          "demandPerHour": {
+            "type": "number",
+            "description": "Units arriving per hour in the busiest hour."
+          },
+          "processTime": {
+            "type": "number",
+            "description": "Seconds of work per unit."
+          },
+          "mcpServer": {
+            "type": "string",
+            "default": "openflow3d",
+            "description": "The name the host gives the openflow3d MCP server connection (openflow3d-mcp, stdio)."
+          }
+        }
+      },
+      "dag": {
+        "nodes": [
+          {
+            "id": "size",
+            "typeId": "core.openwop.mcp.invoke-tool@1.0.0",
+            "name": "Size the line",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "config": {
+              "server": "{{params.mcpServer}}",
+              "tool": "size_line",
+              "arguments": {
+                "demandPerHour": "{{params.demandPerHour}}",
+                "processTime": "{{params.processTime}}"
+              }
+            },
+            "inputs": {}
+          },
+          {
+            "id": "review",
+            "typeId": "core.approvalGate@1.0.0",
+            "name": "Review the answer",
+            "position": {
+              "x": 280,
+              "y": 0
+            },
+            "config": {
+              "title": "Review the sizing",
+              "description": "The answer, the station counts tried and the proof's verdict are attached. Accept to publish the page, or reject.",
+              "actions": [
+                "accept",
+                "reject"
+              ]
+            },
+            "inputs": {}
+          },
+          {
+            "id": "publish",
+            "typeId": "core.openwop.mcp.invoke-tool@1.0.0",
+            "name": "Publish the page",
+            "position": {
+              "x": 560,
+              "y": 0
+            },
+            "config": {
+              "server": "{{params.mcpServer}}",
+              "tool": "build_scene_page",
+              "arguments": {
+                "scenario": "${nodes.size.output.scenario}"
+              }
+            },
+            "inputs": {}
+          }
+        ],
+        "edges": [
+          {
+            "from": "size",
+            "to": "review"
+          },
+          {
+            "from": "review",
+            "to": "publish",
+            "triggerRule": "all_success"
+          }
+        ]
+      },
+      "outputs": {
+        "stations": {
+          "type": "number",
+          "description": "The fewest stations that take the demand."
+        },
+        "page": {
+          "type": "string",
+          "description": "The path of the page written."
+        }
+      },
+      "capabilities": [
+        "side-effectful"
+      ]
+    }
+  ]
+}

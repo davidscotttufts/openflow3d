@@ -2,6 +2,7 @@ import type { HeatKind } from '../core/monitor.js';
 import type { ScenarioSpec } from '../scenario/spec.js';
 import type { LightingPreset } from '../three/lighting.js';
 import type { ModelSpec } from '../three/models.js';
+import type { Proof } from '../ai/proof.js';
 
 /** What the offline scene builder embeds in a page (as JSON in a script tag). */
 export interface SceneData {
@@ -23,6 +24,8 @@ export interface SceneData {
     /** Label the busiest parts in 3D (see FlowView `bottlenecks`). */
     bottlenecks?: boolean;
   };
+  /** The proof of the scenario's figures (`openflow3d prove`), shown as the page's evidence. */
+  proof?: Proof;
   /** Page language (the html lang attribute), e.g. "de". */
   lang?: string;
   /** Translated interface text: any plain-text entry of `Strings` (see openflow3d/three). */

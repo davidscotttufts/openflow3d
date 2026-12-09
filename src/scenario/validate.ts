@@ -36,7 +36,7 @@ const isXZ = (v: unknown) => Array.isArray(v) && v.length === 2 && v.every(isNum
 const NODE_TYPES = ['track', 'station', 'crew', 'aisle', 'source', 'sink', 'sorter', 'workstation', 'fleet', 'palletizer', 'depalletizer', 'dock'];
 
 const KNOWN: Record<string, string[]> = {
-  scenario: ['version', 'name', 'description', 'seed', 'dt', 'duration', 'warmup', 'streams', 'nodes', 'demand', 'failures', 'kpis', '$schema'],
+  scenario: ['version', 'name', 'description', 'seed', 'dt', 'duration', 'warmup', 'streams', 'nodes', 'demand', 'failures', 'kpis', 'equipment', '$schema'],
   track: ['type', 'id', 'path', 'speed', 'spacing', 'curveSpacing', 'width', 'policy', 'exits', 'style', 'supports', 'mergePolicy', 'mergeWeight', 'mergePriority'],
   sorter: ['type', 'id', 'path', 'carriers', 'pitch', 'speed', 'style', 'maxLaps', 'inducts', 'chutes', 'policy'],
   workstation: ['type', 'id', 'position', 'yaw', 'orderPorts', 'sourcePorts', 'holdSource', 'maxHold', 'pickTime', 'sourceOutput', 'orderOutput', 'operator', 'operatorAt'],
@@ -597,6 +597,19 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
           if (f.mttr === undefined) err(`${p}.mttr`, 'is required with mtbf');
           else dist(f.mttr, `${p}.mttr`);
         }
+      });
+  }
+
+  // Equipment records the node values were taken from (see applyEquipment): a note the build does not read.
+  if (s.equipment !== undefined) {
+    if (!Array.isArray(s.equipment)) err('$.equipment', 'must be a list of { node, id, version, digest }');
+    else
+      s.equipment.forEach((u, i) => {
+        const p = `equipment[${i}]`;
+        if (!isObj(u)) return err(p, 'must be an object { node, id, version, digest }');
+        for (const k of Object.keys(u)) if (!['node', 'id', 'version', 'digest'].includes(k)) err(`${p}.${k}`, 'unknown field (expected node, id, version, digest)');
+        for (const k of ['node', 'id', 'version', 'digest']) if (typeof u[k] !== 'string' || !u[k]) err(`${p}.${k}`, 'must be a non-empty string');
+        if (typeof u.node === 'string' && u.node && !ids.has(u.node)) err(`${p}.node`, `unknown node "${u.node}"${suggest(u.node, [...ids.keys()])}`);
       });
   }
 

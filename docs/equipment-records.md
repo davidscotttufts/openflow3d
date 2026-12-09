@@ -1,0 +1,76 @@
+# Equipment records
+
+A scenario's speeds, cycle times and failure rates have to come from somewhere. An **equipment record**
+writes down how one piece of equipment behaves, once, with where the figures come from. `openflow3d equip`
+sets scenario nodes from records and notes which record each node took, so a [proof](proof.md) can say
+which figures are measured, which come from a data sheet and which are estimates.
+
+The records are **OpenEBF** records: the Open Equipment Behaviour Format, a simulator-neutral format with
+its own specification. A record names no simulator. openflow3d is one reader of the format; the table
+below is its binding.
+
+```sh
+openflow3d equip --list
+openflow3d equip plant.json --use "main*=generic.conveyor.belt-transport,pack*=generic.station.manual-pack" -o plant-equipped.json
+openflow3d prove plant-equipped.json -o plant.proof.json
+```
+
+`--use` maps node ids to record ids; an id ending in `*` takes every node of the record's type whose id
+starts that way. `--equipment` names your own library: a JSON file of records or a folder of record files.
+Without it, the generic library that ships with openflow3d is used.
+
+## A record
+
+```json
+{
+  "openebf": "0.1",
+  "id": "generic.conveyor.roller-accumulating",
+  "version": "0.1.0",
+  "name": "Accumulating roller conveyor",
+  "class": "conveyor",
+  "behaviour": { "speed": 0.5, "accumulation": "accumulating", "minGap": 0.05, "routing": { "whenBlocked": "wait", "mergeRule": "first-come" } },
+  "failures": [{ "mtbf": { "distribution": "exponential", "mean": 720000 }, "mttr": { "distribution": "uniform", "min": 300, "max": 1200 } }],
+  "basis": { "source": "Generic planning figure…", "confidence": "estimate" },
+  "validity": { "speed": [0.1, 1.5] }
+}
+```
+
+Units are SI and fixed: seconds, metres, metres per second. `basis.confidence` is `measured`, `datasheet`
+or `estimate`, and every record must say where its figures come from.
+
+**The generic library holds planning estimates, not vendor data.** Use it to get a first model running, and
+replace each record with data-sheet or measured figures before a decision rests on the result. A proof
+counts the estimates it relied on.
+
+## What applying a record does
+
+- The record's behaviour replaces the node's own values for those fields.
+- Its failures are added, unless the scenario already has a failure for that target.
+- The scenario's `equipment` list notes the node, the record id, its version and its digest.
+
+Applying the same records again changes nothing. The build does not read the `equipment` list: the values
+are in the nodes, so a scenario runs the same with or without the library to hand.
+
+A proof made with the library checks each note: the record is unchanged, the node still has its values (a
+different value is reported as an override), and numeric values are inside the record's validity range.
+
+## The openflow3d binding
+
+| OpenEBF class | Scenario node | Parameters → node fields |
+|---|---|---|
+| `conveyor` | `track` | `speed`, `minGap` → `spacing`, `width`, `routing.whenBlocked` → `policy`, `routing.mergeRule` → `mergePolicy` |
+| `station` | `station` | `cycleTime` → `processTime`, `places` → `capacity`, `operation` → `operator` |
+| `goods-to-person-station` | `workstation` | `pickTime`, `orderPositions` → `orderPorts`, `sourcePositions` → `sourcePorts`, `operation` → `operator` |
+| `shuttle-aisle` | `aisle` | `shuttle.*` and `lift.*` (`acceleration` → `accel`), `lift.loadsPerTrip` → `liftLoads`, `lifts`, `storageDepth` → `depth`, `bufferPlacesPerLevel` → `bufferCapacity` |
+| `vehicle` | `fleet` | `vehicleType` → `kind`, `speed`, `handlingTime`, `trafficControl` → `traffic` |
+| `loop-sorter` | `sorter` | `sorterType` → `style`, `speed`, `carrierPitch` → `pitch`, `routing.maxRecirculations` → `maxLaps` |
+| `palletizer` | `palletizer` | `cycleTime`, `casesPerLayer` → `perLayer`, `layers` |
+| `depalletizer` | `depalletizer` | `cycleTime` |
+| `dock-door` | `dock` | `handlingTime`, `manoeuvreTime` → `maneuverTime`, `maxDwell` |
+| `crew` | `crew` | `walkSpeed` → `speed`, `breaks`, `fatiguePerHour` → `fatigue` |
+
+A value openflow3d cannot represent is refused with a message, never dropped: every track accumulates, so
+a `non-accumulating` conveyor record is an error.
+
+In code: `applyEquipment`, `equipmentConformance`, `validateEquipment` and `equipmentDigest` from
+`openflow3d/data`.

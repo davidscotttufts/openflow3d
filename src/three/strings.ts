@@ -62,6 +62,15 @@ export interface Strings {
   heatEquipment: string;
   controls: string;
   keyFigures: string;
+  /** The evidence panel of a page built with a proof (`openflow3d build --proof`). */
+  evidence: string;
+  /** Button that repeats the proof's reference run in this browser. */
+  evidenceCheck: string;
+  evidenceRunning: string;
+  /** Shown when the repeated run ended in the state the proof records. */
+  evidenceSame: string;
+  /** Shown when it did not. */
+  evidenceDifferent: string;
   /** Restart button (React ControlBar). */
   restart: string;
   /** A duration in seconds as text ("42 s", "3 min 5 s", "2 h 4 min"). */
@@ -159,6 +168,11 @@ export const defaultStrings: Strings = {
   heatEquipment: 'Equipment',
   controls: 'Simulation controls',
   keyFigures: 'Key figures',
+  evidence: 'Evidence',
+  evidenceCheck: 'Check it in this browser',
+  evidenceRunning: 'Running the reference run again…',
+  evidenceSame: 'Checked here: this browser ran the scenario again and reached the same state as the proof records.',
+  evidenceDifferent: 'Not confirmed: this browser ran the scenario again and reached a different state than the proof records.',
   restart: 'Restart',
   duration: englishDuration,
   loadAt: (h) => `at ${h}`,

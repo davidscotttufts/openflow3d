@@ -44,6 +44,7 @@ const safeJson = (v) => JSON.stringify(v).replace(/</g, '\\u003c').replace(/>/g,
  * @param {object} [o.strings]  translated strings (text entries)
  * @param {string} [o.stringsFile]  where they came from, for messages
  * @param {string} [o.lang]  the page's language (a BCP 47 tag); KPI numbers follow it unless strings.locale is set
+ * @param {object} [o.proof]  a proof of the scenario (openflow3d prove), shown in the page as its evidence
  * @param {boolean} [o.strict]  throw on model slots that are never drawn (else they are returned as warnings)
  * @returns {{ html: string, report: string[], warnings: string[] }}
  */
@@ -179,7 +180,7 @@ export function buildScenePage(o) {
       models[slot] = spec;
     }
   }
-  const data = { title: o.title ?? o.scenario.name ?? 'openflow3d scene', scenario: o.scenario, models, files, meshopt, view: o.view ?? {}, ...(o.lang ? { lang: o.lang } : {}), ...(o.strings ? { strings: o.strings } : {}) };
+  const data = { title: o.title ?? o.scenario.name ?? 'openflow3d scene', scenario: o.scenario, models, files, meshopt, view: o.view ?? {}, ...(o.lang ? { lang: o.lang } : {}), ...(o.strings ? { strings: o.strings } : {}), ...(o.proof ? { proof: o.proof } : {}) };
   const runtimePath = join(here, '../dist/standalone/scene.js');
   if (!existsSync(runtimePath)) throw new Error('dist/standalone/scene.js is missing: run npm run build');
   const runtime = readFileSync(runtimePath, 'utf8').replace(/<\/script/gi, '<\\/script') + legal(runtimePath);
@@ -224,6 +225,14 @@ function pageShell({ title, csp, dark, runtime, sceneJson, lang = 'en' }) {
   #kpis div { display: flex; justify-content: space-between; gap: 18px; }
   #kpis span { color: var(--muted); }
   #kpis b { font-variant-numeric: tabular-nums; }
+  #proof { position: absolute; left: 12px; bottom: 12px; max-width: min(460px, calc(100vw - 24px)); background: var(--panel); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,.08); }
+  #proof summary { cursor: pointer; padding: 8px 12px; font-weight: 600; }
+  #proof .body { padding: 0 12px 10px; max-height: 46vh; overflow: auto; }
+  #proof ul { margin: 6px 0; padding: 0; list-style: none; }
+  #proof li { margin: 3px 0; }
+  #proof .muted, #proof code { color: var(--muted); }
+  #proof code { font-size: 12px; word-break: break-all; }
+  body.capture #proof { display: none !important; }
   .of3d-heat-legend { bottom: 12px !important; }
   body.capture #bar, body.capture #kpis, body.capture .of3d-tooltip { display: none !important; }
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

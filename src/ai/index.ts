@@ -11,3 +11,5 @@ export { applyVariables, decodeValue, evaluateBatch, CmaEs, optimize, type Decis
 export { FlowMonitor, sanityChecks, mmcReference, type SanityCheck, type CheckStatus, type QueueReference } from './checks.js';
 export { diffScenarios, type ScenarioChange } from './diff.js';
 export { fitGaussianProcess, surrogateSearch, type Surrogate, type GaussianProcess, type SurrogateSearchOptions, type SurrogateSearchResult } from './surrogate.js';
+export { proveScenario, verifyProof, proofReport, proofDigest, engineSelfTest, PROOF_FORMAT, PROOF_ENGINE, type Proof, type ProofCheck, type ProofKpi, type ProofOptions, type ProofStatus, type ProofVerification, type ExternalReference, type SelfTestRow } from './proof.js';
+export { sizeLine, sizingScenario, type SizingBrief, type SizingResult, type SizingTrial } from './sizing.js';

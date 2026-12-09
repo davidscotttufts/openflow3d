@@ -37,6 +37,8 @@ openflow3d-mcp` gives the same server.
 | `list_scenarios` | The valid scenario `.json` files under the server's working folder, as paths for the other tools (read-only, capped) |
 | `agent_step` | Make fleet, crew or order-release decisions one at a time, with no server state: the run is replayed from the seed and your earlier choices |
 | `build_scene_page` | Write the scenario as one self-contained page running the engine, under `scenes/` in the working folder, and return its path (for hosts without MCP Apps, or a page to keep) |
+| `prove_scenario` | The evidence for a scenario's figures as one deterministic document: scenario digest, a reference run anyone can repeat, every sanity check on every seed, each KPI with its 95% interval, and checks against figures worked out from the scenario alone (see [proof.md](proof.md)) |
+| `size_line` | How many stations a line needs for a demand and a process time, with the scenario, its proof and the answer in plain sentences (see [sizing.md](sizing.md)) |
 
 Runs are deterministic: the same scenario, seed and duration give the same
 answer, so any figure the assistant quotes can be checked by running it again.

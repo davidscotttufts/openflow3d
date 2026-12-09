@@ -20,7 +20,7 @@ import {
   validateScenario,
 } from '../dist/core/index.js';
 import { VERSION } from '../dist/core/index.js';
-import { FlowMonitor, ScenarioEnv, diffScenarios, evaluateBatch, optimize, sanityChecks } from '../dist/ai/index.js';
+import { FlowMonitor, ScenarioEnv, diffScenarios, evaluateBatch, optimize, proveScenario, sanityChecks, sizeLine } from '../dist/ai/index.js';
 import { runMeasured } from '../dist/scenario/warmup.js';
 import { LinkError, sceneLink } from '../dist/standalone/link.js';
 import { buildScenePage } from './build-scene.mjs';
@@ -256,6 +256,41 @@ export const TOOLS = [
         horizon: { type: 'number', description: 'Seconds to run in total. Default 3600.' },
       },
       required: ['drive'],
+    },
+  },
+  {
+    name: 'prove_scenario',
+    description:
+      "The evidence for a scenario's figures, as one deterministic document: the scenario's SHA-256 digest, a reference run anyone can repeat (seed, duration, fingerprint of the end state), the reference run made twice, every sanity check on every seed, each KPI with its 95% confidence interval, and checks against figures worked out from the scenario alone (arrivals the sources are set to make, the work each station's process time allows). Use it before a figure goes to a person who will decide on it, and hand the proof over with the figure. A `fail` verdict means the figures are not to be used; `warn` lists the caveats to pass on. Give `references` to compare KPIs with figures from another tool or from measurements.",
+    inputSchema: {
+      type: 'object',
+      properties: {
+        ...scenarioArg,
+        seeds: { type: 'array', items: { type: 'integer' }, description: 'Seeds, one run each; the first is the reference run. Default [1, 2, 3, 4, 5].' },
+        duration: runArgs.duration,
+        warmup: runArgs.warmup,
+        references: {
+          type: 'array',
+          description: 'Figures from outside the engine to compare KPIs with.',
+          items: { type: 'object', required: ['kpi', 'value', 'source'], additionalProperties: false, properties: { kpi: { type: 'string' }, value: { type: 'number' }, tolerance: { type: 'number', description: 'Allowed difference as a share of the value. Default 0.05.' }, source: { type: 'string', description: 'Where the figure comes from.' } } },
+        },
+      },
+    },
+  },
+  {
+    name: 'size_line',
+    description:
+      'How many stations does a line need? Give the units arriving per hour in the busiest hour and the seconds of work per unit; get the fewest stations that take that demand in simulation (nothing turned away, no growing backlog, no station busier than allowed), the scenario that shows it, the proof of its figures, and the answer in plain sentences for someone without simulation staff. Use it for a first sizing question before any layout exists.',
+    inputSchema: {
+      type: 'object',
+      required: ['demandPerHour', 'processTime'],
+      properties: {
+        demandPerHour: { type: 'number', description: 'Units arriving per hour in the busiest hour.' },
+        processTime: { description: 'Seconds of work per unit: a number or a distribution object, e.g. { "triangular": [25, 40, 70] }.' },
+        maxUtilisation: { type: 'number', description: 'The largest share of the time a station should be busy, 0.5 to 0.99. Default 0.85.' },
+        maxStations: { type: 'integer', description: 'The most stations to consider. Default 24.' },
+        hours: { type: 'number', description: 'Simulated hours per run, 0.5 to 24. Default 2.' },
+      },
     },
   },
   {
@@ -597,6 +632,8 @@ const RANGES = {
   ],
   diff_scenarios: [scenarioRefs(['before', 'after'])],
   check_scenario: [scenarioGiven, positive('duration'), capDuration()],
+  prove_scenario: [scenarioGiven, positive('duration'), capDuration(), nonNegative('warmup'), warmupBeforeEnd, capSeeds, distinctSeeds],
+  size_line: [],
   explain_bottleneck: [scenarioGiven, positive('duration'), capDuration(), nonNegative('warmup'), warmupBeforeEnd, positive('interval')],
   kpi_series: [scenarioGiven, positive('duration'), capDuration(), positive('every')],
   sweep_parameters: [
@@ -832,6 +869,11 @@ const toolHandlers = {
     };
     const changes = diffScenarios(spec(a.before, 'before'), spec(a.after, 'after'));
     return { changes: changes.length, diff: changes };
+  },
+  prove_scenario: (a) => proveScenario(checked(load(a)), { seeds: a.seeds, duration: a.duration, warmup: a.warmup, references: a.references }),
+  size_line: (a) => {
+    const r = sizeLine({ demandPerHour: a.demandPerHour, processTime: a.processTime, maxUtilisation: a.maxUtilisation, maxStations: a.maxStations, hours: a.hours });
+    return { stations: r.stations, arithmetic: r.arithmetic, answer: r.answer, trials: r.trials, scenario: r.scenario, proof: r.proof };
   },
   check_scenario: (a) => {
     const spec = checked(load(a));

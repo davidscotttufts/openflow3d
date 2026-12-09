@@ -5,3 +5,4 @@ export { calibrate, type CalibrationTarget, type CalibrateOptions, type Calibrat
 export { startFromState, type ObservedState, type ObservedLoad } from './state.js';
 export { forecast, ShadowTwin, type Forecast, type ForecastOptions, type DriftAlarm, type ShadowOptions } from './shadow.js';
 export { TrajectoryRecorder, faultIntervals, labelFaults, type TrajectoryPoint, type FaultInterval, type LabelledEvent } from './trajectories.js';
+export { applyEquipment, equipmentConformance, validateEquipment, equipmentDigest, EQUIPMENT_BINDING, OPENEBF_VERSION, type EquipmentRecord, type EquipmentQuantity, type EquipmentConfidence, type AppliedEquipment, type EquipmentFinding } from '../scenario/equipment.js';

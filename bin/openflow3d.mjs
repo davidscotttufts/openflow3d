@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 // openflow3d command line: validate, run and compare scenario files.
 import { spawnSync } from 'node:child_process';
-import { existsSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs';
-import { basename, dirname, relative, resolve, sep } from 'node:path';
+import { appendFileSync, existsSync, readFileSync, readdirSync, realpathSync, statSync, writeFileSync } from 'node:fs';
+import { basename, dirname, join, relative, resolve, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import {
   KpiRecorder,
   Simulation,
@@ -23,7 +24,8 @@ import {
   VERSION,
 } from '../dist/core/index.js';
 import { FILE_UNITS, checkModelSlots, formatReport, inspectGltf } from '../dist/assets/index.js';
-import { FlowMonitor, sanityChecks } from '../dist/ai/index.js';
+import { applyEquipment } from '../dist/data/index.js';
+import { FlowMonitor, proofReport, proveScenario, sanityChecks, sizeLine, verifyProof } from '../dist/ai/index.js';
 import { DRACO_PAGE, HEAT_KINDS, LIGHTING_PRESETS, buildOpenwopViewer, buildScenePage } from './build-scene.mjs';
 
 const HELP = `openflow3d ${VERSION}
@@ -43,13 +45,35 @@ Usage:
                                (mean difference ± 95% half-width, * when the interval excludes 0)
                                --streams separate: demand and failures on their own random streams, so
                                variants that differ in structure still see the same arrivals (run and check take it too)
+  openflow3d prove <scenario.json> [-o proof.json] [--seeds 1-5] [--duration s] [--warmup s] [--reference refs.json]
+                   [--equipment library] [--ledger runs.ndjson] [--json] [--strict]
+                               the evidence for the scenario's figures, as one deterministic file: the scenario's
+                               digest, a replayable reference run, the sanity checks on every seed, each KPI with
+                               its 95% interval, and checks against figures worked out from the scenario alone.
+                               --reference: outside figures to compare KPIs with, [{ kpi, value, tolerance?, source }];
+                               --ledger: add one line of JSON for this proof to a file (newline-delimited JSON,
+                               which BigQuery, DuckDB, Postgres and Snowflake load as it is);
+                               exits 1 when the verdict is fail (and on warn with --strict)
+  openflow3d verify <scenario.json> --proof proof.json [--equipment library] [--quick]
+                               run it again and compare with the proof; --quick repeats only the reference run
+  openflow3d size --demand per-hour --process s [-o scenario.json] [--proof proof.json] [--page scene.html]
+                  [--max-utilisation 0.85] [--max-stations 24] [--hours 2] [--json]
+  openflow3d size <brief.json> ...
+                               how many stations a line needs for that demand, with its scenario and proof;
+                               a brief file is { demandPerHour, processTime, ... } (processTime may be a distribution)
+  openflow3d equip <scenario.json> --use "node=record,node*=record" -o <out.json> [--equipment library]
+                               set nodes from OpenEBF equipment records and note which record each took;
+                               the library is a JSON file or a folder of records (default: the generic library)
+  openflow3d equip --list [--equipment library]
+                               the records in the library
   openflow3d schema            print the scenario JSON Schema
   openflow3d build <scenario.json> -o <scene.html> [--models models.json] [--title text] [--strings strings.json]
                    [--lighting daylight|studio|warehouse|flat] [--heat congestion|utilisation]
-                   [--speed n] [--plan] [--dark] [--bottlenecks] [--budget KiB] [--strict]
+                   [--speed n] [--plan] [--dark] [--bottlenecks] [--budget KiB] [--strict] [--proof proof.json]
                                one self-contained HTML file: no network, window.render(t) for video;
                                models.json slots that are never drawn (typos, node:<id> not in the
-                               scenario) are warnings, errors with --strict
+                               scenario) are warnings, errors with --strict; --proof puts the evidence in
+                               the page, where a viewer can repeat the reference run in their own browser
   openflow3d build --target openwop-plugin -o entry.html
                                viewer page for an OpenWOP frontend-plugin pack (reads canvas.twin3d artifacts)
   openflow3d import <plan.dxf|layout.json> -o <scenario.json> [--scale m-per-unit] [--process s] [--rate per-hour]
@@ -74,7 +98,7 @@ Errors are one line (or a list of scenario problems); --debug adds the stack tra
 
 const args = process.argv.slice(2);
 const cmd = args.shift();
-const COMMANDS = ['validate', 'run', 'check', 'compare', 'schema', 'build', 'import', 'assets', 'models', 'help'];
+const COMMANDS = ['validate', 'run', 'check', 'compare', 'prove', 'verify', 'size', 'equip', 'schema', 'build', 'import', 'assets', 'models', 'help'];
 if (cmd === '--version' || cmd === '-v' || cmd === 'version') {
   if (args.length) fail(`${cmd} takes no arguments (got ${args.join(' ')})`);
   console.log(VERSION);
@@ -87,7 +111,7 @@ if (cmd === undefined || cmd === 'help' || cmd === '--help' || cmd === '-h') {
 if (!COMMANDS.includes(cmd))
   fail(`unknown command "${cmd}"${cmd.startsWith('-') ? ' (give the command first, then its options)' : ''}; commands: ${COMMANDS.filter((c) => c !== 'help').join(', ')} (see openflow3d --help)`);
 const flags = {};
-const BOOL = new Set(['json', 'ktx2', 'keep-names', 'plan', 'dark', 'bottlenecks', 'strict', 'list-layers', 'debug']);
+const BOOL = new Set(['json', 'ktx2', 'keep-names', 'plan', 'dark', 'bottlenecks', 'strict', 'list-layers', 'debug', 'quick', 'list']);
 const files = [];
 // A flag given twice is an error (it used to take the last silently: --seed 1 --seed 2 ran seed 2).
 const setFlag = (key, value) => {
@@ -104,7 +128,7 @@ for (let i = 0; i < args.length; i++) {
     else setFlag(key, args[++i]);
   } else files.push(a);
 }
-const KNOWN = new Set([...BOOL, 'out', 'duration', 'seed', 'every', 'csv', 'history', 'models', 'title', 'strings', 'lighting', 'heat', 'speed', 'budget', 'target', 'scale', 'process', 'rate', 'conveyor-layer', 'station-layer', 'simplify', 'seeds', 'warmup', 'ids', 'scenario', 'units', 'up', 'streams']);
+const KNOWN = new Set([...BOOL, 'out', 'duration', 'seed', 'every', 'csv', 'history', 'models', 'title', 'strings', 'lighting', 'heat', 'speed', 'budget', 'target', 'scale', 'process', 'rate', 'conveyor-layer', 'station-layer', 'simplify', 'seeds', 'warmup', 'ids', 'scenario', 'units', 'up', 'streams', 'reference', 'equipment', 'proof', 'demand', 'max-utilisation', 'max-stations', 'hours', 'page', 'use', 'ledger']);
 for (const k of Object.keys(flags)) {
   if (!KNOWN.has(k)) fail(`unknown option --${k} (see openflow3d --help)`);
   if (!BOOL.has(k) && flags[k] === undefined) fail(`--${k} needs a value`);
@@ -116,8 +140,12 @@ const FOR = {
   run: ['duration', 'seed', 'every', 'csv', 'history', 'json', 'strict', 'streams'],
   check: ['duration', 'seed', 'json', 'strict', 'streams'],
   compare: ['duration', 'seed', 'seeds', 'warmup', 'streams', 'json'],
+  prove: ['out', 'seeds', 'duration', 'warmup', 'reference', 'equipment', 'ledger', 'json', 'strict'],
+  verify: ['proof', 'equipment', 'quick'],
+  size: ['demand', 'process', 'out', 'proof', 'page', 'max-utilisation', 'max-stations', 'hours', 'json'],
+  equip: ['use', 'out', 'equipment', 'list'],
   schema: [],
-  build: ['out', 'models', 'title', 'strings', 'lighting', 'heat', 'speed', 'plan', 'dark', 'bottlenecks', 'budget', 'strict', 'target'],
+  build: ['proof', 'out', 'models', 'title', 'strings', 'lighting', 'heat', 'speed', 'plan', 'dark', 'bottlenecks', 'budget', 'strict', 'target'],
   import: ['out', 'scale', 'process', 'rate', 'conveyor-layer', 'station-layer', 'ids', 'list-layers'],
   'assets inspect': ['json'],
   'assets optimize': ['simplify', 'ktx2', 'keep-names'],
@@ -128,7 +156,7 @@ if (FOR[usedBy])
   for (const k of Object.keys(flags))
     if (k !== 'debug' && !FOR[usedBy].includes(k)) fail(`--${k === 'out' ? 'o' : k} does not apply to ${usedBy}${k === 'every' ? ' (it sets the --csv interval of run)' : ''} (see openflow3d --help)`);
 // Flags that must be > 0 (not just ≥ 0), and upper bounds.
-const POSITIVE = new Set(['duration', 'every', 'scale', 'budget', 'speed', 'simplify']);
+const POSITIVE = new Set(['duration', 'every', 'scale', 'budget', 'speed', 'simplify', 'demand', 'max-utilisation', 'max-stations', 'hours']);
 // --scale is metres per drawing unit (import) or the model's scale (models add): micrometres to 10 km either way.
 const MAX = { duration: SCENARIO_LIMITS.maxDuration, seed: SCENARIO_LIMITS.maxSeed, simplify: 1, rate: SCENARIO_LIMITS.maxRate, scale: 10_000, warmup: SCENARIO_LIMITS.maxDuration, every: SCENARIO_LIMITS.maxDuration, process: SCENARIO_LIMITS.maxDuration };
 const MIN = { scale: 0.000001 };
@@ -148,7 +176,7 @@ const num = (k) => {
   return v;
 };
 // Every number given is checked now, whether or not this run reads it.
-for (const k of ['duration', 'seed', 'every', 'budget', 'speed', 'scale', 'process', 'rate', 'simplify', 'warmup']) num(k);
+for (const k of ['duration', 'seed', 'every', 'budget', 'speed', 'scale', 'process', 'rate', 'simplify', 'warmup', 'demand', 'max-utilisation', 'max-stations', 'hours']) num(k);
 if (flags.every !== undefined && flags.csv === undefined) fail('--every sets how often --csv records the KPIs; give --csv too');
 if (flags.target !== undefined && flags.target !== 'openwop-plugin') fail(`--target must be openwop-plugin, not "${flags.target}" (leave it out for a scene page)`);
 
@@ -187,6 +215,31 @@ function read(file) {
   } catch (e) {
     fail(`${file}: not valid JSON (${e.message})`);
   }
+}
+
+/** The equipment library: --equipment (a JSON file of records, or a folder of record files), else the generic library. */
+function equipmentLibrary() {
+  const at = flags.equipment ?? join(dirname(fileURLToPath(import.meta.url)), '../equipment/generic.json');
+  if (!existsSync(at)) fail(`${at}: no such file or folder`);
+  if (statSync(at).isDirectory()) {
+    const out = [];
+    const walk = (dir) => {
+      for (const e of readdirSync(dir, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1))) {
+        if (e.isDirectory()) walk(join(dir, e.name));
+        else if (e.name.endsWith('.json')) {
+          const r = read(join(dir, e.name));
+          if (r && typeof r === 'object' && typeof r.openebf === 'string' && r.class !== undefined) out.push(r);
+        }
+      }
+    };
+    walk(at);
+    if (!out.length) fail(`${at}: no OpenEBF records found in this folder`);
+    return out;
+  }
+  const raw = read(at);
+  const records = Array.isArray(raw) ? raw : Array.isArray(raw?.records) ? raw.records : raw && typeof raw === 'object' && raw.class !== undefined ? [raw] : null;
+  if (!records) fail(`${at}: must be an OpenEBF record, a list of records, or { "records": [...] }`);
+  return records;
 }
 
 const MAX_SEEDS = 1000;
@@ -481,6 +534,123 @@ switch (cmd) {
     process.exit(bad ? 1 : 0);
     break;
   }
+  case 'prove': {
+    if (files.length !== 1) usage(`give one scenario file${files.length ? `, not ${files.length}` : ''}`, 'prove <scenario.json> [-o proof.json] [--seeds 1-5]');
+    const spec = read(files[0]);
+    let references;
+    if (flags.reference) {
+      references = read(flags.reference);
+      if (!Array.isArray(references) || references.some((r) => !r || typeof r !== 'object' || typeof r.kpi !== 'string' || typeof r.value !== 'number' || typeof r.source !== 'string'))
+        fail(`${flags.reference}: must be a list of { "kpi": name, "value": number, "source": where it comes from, "tolerance"?: share }`);
+    }
+    const proof = proveScenario(spec, {
+      seeds: flags.seeds ? seedList(flags.seeds) : undefined,
+      duration: num('duration'),
+      warmup: num('warmup'),
+      references,
+      equipment: flags.equipment || spec?.equipment?.length ? equipmentLibrary() : undefined,
+    });
+    if (flags.out) writeFileSync(flags.out, `${JSON.stringify(proof, null, 2)}\n`);
+    if (flags.ledger) {
+      // One flat row per proof: the keys of a run table. The time is the ledger's, not the proof's.
+      const row = {
+        recordedAt: new Date().toISOString(),
+        scenario: proof.scenario.name,
+        scenarioDigest: proof.scenario.digest,
+        proofDigest: proof.digest,
+        engine: proof.engine,
+        verdict: proof.verdict,
+        seeds: proof.settings.seeds,
+        duration: proof.settings.duration,
+        warmup: proof.settings.warmup,
+        referenceFingerprint: proof.reference?.fingerprint ?? null,
+        kpis: proof.kpis.map((k) => ({ name: k.name, mean: k.mean, half: k.half, low: k.low, high: k.high, n: k.n })),
+        checks: proof.checks.map((c) => ({ name: c.name, kind: c.kind, status: c.status })),
+        equipment: proof.equipment.map((e) => ({ node: e.node, id: e.id, version: e.version, confidence: e.confidence })),
+      };
+      appendFileSync(flags.ledger, `${JSON.stringify(row)}\n`);
+    }
+    if (flags.json) console.log(JSON.stringify(proof, null, 2));
+    else {
+      for (const l of proofReport(proof)) console.log(l);
+      if (flags.out) console.log(`${flags.out}: anyone with the scenario can check it: openflow3d verify ${files[0]} --proof ${flags.out}`);
+    }
+    process.exit(proof.verdict === 'fail' || (proof.verdict === 'warn' && flags.strict) ? 1 : 0);
+    break;
+  }
+  case 'verify': {
+    if (files.length !== 1) usage(`give one scenario file${files.length ? `, not ${files.length}` : ''}`, 'verify <scenario.json> --proof proof.json');
+    if (!flags.proof) usage('give --proof <proof.json>', 'verify <scenario.json> --proof proof.json');
+    const proof = read(flags.proof);
+    const r = verifyProof(read(files[0]), proof, { full: !flags.quick, equipment: flags.equipment || proof?.equipment?.length ? equipmentLibrary() : undefined });
+    for (const n of r.notes) console.log(`- ${n}`);
+    if (r.ok) console.log(`✓ ${flags.proof} holds for ${files[0]}: ${flags.quick ? 'the reference run ends in the state the proof records' : 'proving it again gives the same evidence'} (verdict ${proof.verdict}).`);
+    else {
+      console.log(`✗ ${flags.proof} does not hold for ${files[0]}:`);
+      for (const p of r.problems) console.log(`  ${p}`);
+    }
+    process.exit(r.ok ? 0 : 1);
+    break;
+  }
+  case 'size': {
+    if (files.length > 1) usage(`give one brief file or --demand and --process, not ${files.length} files`, 'size --demand per-hour --process s');
+    let brief;
+    if (files.length) {
+      if (flags.demand !== undefined || flags.process !== undefined) fail('give a brief file or --demand and --process, not both');
+      brief = read(files[0]);
+    } else {
+      if (flags.demand === undefined || flags.process === undefined) usage('give --demand (units per hour) and --process (seconds per unit), or a brief file', 'size --demand per-hour --process s');
+      brief = { demandPerHour: num('demand'), processTime: num('process') };
+    }
+    if (!brief || typeof brief !== 'object' || Array.isArray(brief)) fail(`${files[0]}: a brief must be a JSON object { demandPerHour, processTime }`);
+    if (flags['max-utilisation'] !== undefined) brief.maxUtilisation = num('max-utilisation');
+    if (flags['max-stations'] !== undefined) brief.maxStations = num('max-stations');
+    if (flags.hours !== undefined) brief.hours = num('hours');
+    if (flags.page && !/\.html?$/i.test(flags.page)) fail(`${flags.page}: --page must end in .html`);
+    const r = sizeLine(brief);
+    if (flags.out) writeFileSync(flags.out, `${JSON.stringify(r.scenario, null, 2)}\n`);
+    if (flags.proof) writeFileSync(flags.proof, `${JSON.stringify(r.proof, null, 2)}\n`);
+    if (flags.page) writeFileSync(flags.page, buildScenePage({ scenario: r.scenario, proof: r.proof, view: { speed: 50, heat: null } }).html);
+    if (flags.json) console.log(JSON.stringify({ stations: r.stations, arithmetic: r.arithmetic, trials: r.trials, answer: r.answer, verdict: r.proof.verdict, proof: r.proof.digest }, null, 2));
+    else {
+      for (const l of r.answer) console.log(l);
+      console.log('');
+      for (const t of r.trials) console.log(`  ${String(t.stations).padStart(3)} station${t.stations > 1 ? 's' : ' '}  ${String(t.throughput).padStart(8)} units/h  busiest ${String(Math.round(t.busiest * 100)).padStart(3)}%  ${t.meets ? '✓' : `✗ ${t.reason}`}`);
+      for (const [f, what] of [[flags.out, 'the scenario'], [flags.proof, 'its proof'], [flags.page, 'a page to open or send']]) if (f) console.log(`${f}: ${what}`);
+    }
+    process.exit(r.stations === null || r.proof.verdict === 'fail' ? 1 : 0);
+    break;
+  }
+  case 'equip': {
+    const records = equipmentLibrary();
+    if (flags.list) {
+      if (files.length || flags.use || flags.out) fail('equip --list takes only --equipment');
+      const w = Math.max(...records.map((r) => String(r.id).length));
+      for (const r of records) console.log(`${String(r.id).padEnd(w)}  ${String(r.class).padEnd(24)}  ${r.basis?.confidence ?? '?'}  ${r.name}`);
+      break;
+    }
+    if (files.length !== 1) usage(`give one scenario file${files.length ? `, not ${files.length}` : ''}`, 'equip <scenario.json> --use "node=record" -o <out.json>');
+    if (!flags.use) usage('give --use "node=record,node*=record"', 'equip <scenario.json> --use "node=record" -o <out.json>');
+    if (!flags.out) usage('give -o <out.json> for the scenario to write', 'equip <scenario.json> --use "node=record" -o <out.json>');
+    const uses = {};
+    for (const part of flags.use.split(',')) {
+      const m = /^\s*([^=\s]+)\s*=\s*([^=\s]+)\s*$/.exec(part);
+      if (!m) fail(`--use: "${part}" is not node=record`);
+      if (m[1] in uses) fail(`--use: ${m[1]} is given twice`);
+      uses[m[1]] = m[2];
+    }
+    const spec = read(files[0]);
+    let applied;
+    try {
+      applied = applyEquipment(spec, records, uses);
+    } catch (e) {
+      fail(`${files[0]}: ${e.message}`);
+    }
+    writeFileSync(flags.out, `${JSON.stringify(applied.scenario, null, 2)}\n`);
+    for (const c of applied.changes) console.log(`  ${c}`);
+    console.log(`${flags.out}: ${applied.scenario.equipment.length} node${applied.scenario.equipment.length === 1 ? '' : 's'} set from equipment records (${applied.changes.length} value${applied.changes.length === 1 ? '' : 's'} changed). Prove it: openflow3d prove ${flags.out}`);
+    break;
+  }
   case 'compare': {
     if (files.length < 2) usage(`give two or more scenario files (a baseline and at least one variant), not ${files.length}`, 'compare <a.json> <b.json>... [--seeds 1-10]');
     const variants = files.map((f) => {
@@ -611,10 +781,17 @@ switch (cmd) {
     if (flags.lighting !== undefined && !LIGHTING_PRESETS.includes(flags.lighting)) fail(`--lighting must be one of ${LIGHTING_PRESETS.join(', ')}, not "${flags.lighting}"`);
     if (flags.heat !== undefined && !HEAT_KINDS.includes(flags.heat)) fail(`--heat must be one of ${HEAT_KINDS.join(', ')}, not "${flags.heat}"`);
     const scenario = read(files[0]);
+    let proof;
+    if (flags.proof) {
+      proof = read(flags.proof);
+      const r = verifyProof(scenario, proof, { full: false });
+      if (!r.ok) fail(`${flags.proof} does not hold for ${files[0]}: ${r.problems.join(' ')}`);
+    }
     let page;
     try {
       page = buildScenePage({
         scenario,
+        proof,
         modelsFile: flags.models,
         strict: !!flags.strict,
         title: flags.title,
