@@ -593,7 +593,11 @@ export class Simulation {
       if (r !== null && !exits.includes(r)) throw new Error(`Track "${track.id}": its router returned ${r === undefined ? 'undefined' : `"${(r as FlowNode).id}"`} for load ${load.id}; it must return one of the track's exits, or null to wait`);
       return r;
     }
-    if (exits.length === 1) return exits[0] as FlowNode;
+    if (exits.length === 1) {
+      // Only one way on, but still say so if the destination is not an id at all (as a choice of exits would).
+      if (load.dest && !this.hasId(load.dest)) this.distancesTo(load.dest);
+      return exits[0] as FlowNode;
+    }
     if (!load.dest) {
       // No destination: the first exit that is up.
       for (const e of exits) if (!e.down) return e;

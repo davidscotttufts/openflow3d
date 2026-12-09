@@ -40,6 +40,7 @@ export class KpiRecorder implements Stepper {
     readonly every = 60,
   ) {
     if (!(Number.isFinite(every) && every > 0)) throw new RangeError(`KpiRecorder: every must be a positive number of seconds, got ${every}`);
+    if (!Array.isArray(kpis)) throw new TypeError(`KpiRecorder: kpis must be an array, got ${kpis}`);
     const seen = new Set<string>();
     for (const k of kpis) {
       if (!k || typeof k.name !== 'string' || !k.name) throw new TypeError(`KpiRecorder: each KPI needs a name, got ${JSON.stringify(k?.name)}`);
@@ -66,7 +67,12 @@ export class KpiRecorder implements Stepper {
       throw new RangeError(`KpiRecorder: over ${KpiRecorder.maxRows} rows (every ${this.every} s); sample less often (a larger every) or raise KpiRecorder.maxRows`);
     const row: KpiRow = { t: Math.round(sim.time * 1000) / 1000 };
     for (const k of this.kpis) {
-      const v = k.value(sim);
+      let v: number;
+      try {
+        v = k.value(sim);
+      } catch (err) {
+        throw new Error(`KpiRecorder: KPI "${k.name}" threw at t=${row.t} s: ${(err as Error)?.message ?? err}`, { cause: err });
+      }
       if (typeof v !== 'number' || Number.isNaN(v)) {
         if (!this.badKpis.has(k.name)) sim.warn(`KpiRecorder: KPI "${k.name}" returned ${typeof v === 'number' ? 'NaN' : JSON.stringify(v)} (first at t=${row.t} s); it is recorded as NaN (check its value function)`);
         this.badKpis.add(k.name);
@@ -85,13 +91,17 @@ export class KpiRecorder implements Stepper {
  * Rows of objects as CSV (RFC 4180 quoting). Columns default to the first
  * row's keys. Numbers are written to 15 significant digits, which drops
  * floating-point noise (0.30000000000000004 is written 0.3) but keeps very
- * large and very small values (1e303, 1e-7) as they are.
+ * large and very small values (1e303, 1e-7) as they are. Text that a
+ * spreadsheet would run as a formula (starting with =, +, -, @, a tab or a
+ * carriage return, and not a number) is written with a leading `'`.
  */
 export function toCSV(rows: readonly object[], columns?: string[]): string {
+  for (const [k, v] of [['rows', rows], ['columns', columns ?? []]] as const) if (!Array.isArray(v)) throw new TypeError(`toCSV: ${k} must be an array, got ${v}`);
   const cols = columns ?? (rows[0] ? Object.keys(rows[0]) : []);
   const cell = (v: unknown) => {
     if (v === undefined || v === null) return '';
-    const s = typeof v === 'number' ? (Number.isFinite(v) ? String(Number(v.toPrecision(15))) : String(v)) : String(v);
+    let s = typeof v === 'number' ? (Number.isFinite(v) ? String(Number(v.toPrecision(15))) : String(v)) : String(v);
+    if (typeof v !== 'number' && /^[=+\-@\t\r]/.test(s) && !Number.isFinite(Number(s))) s = `'${s}`;
     return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
   const lines = [cols.map(cell).join(',')];

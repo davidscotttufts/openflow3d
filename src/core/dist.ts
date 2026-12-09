@@ -45,6 +45,13 @@ export function sample(d: Dist, rng: Rng): number {
     if (err) throw new RangeError(`sample: distribution ${safeJson(d)} ${err}`);
     checked.add(d as object);
   }
+  const v = draw(d, rng);
+  // Values near the largest number can overflow (a normal with a huge sd, a triangular spanning ±1e308).
+  if (!Number.isFinite(v)) throw new RangeError(`sample: distribution ${safeJson(d)} gave ${v}`);
+  return v;
+}
+
+function draw(d: Exclude<Dist, number>, rng: Rng): number {
   if ('const' in d) return d.const;
   if ('uniform' in d) return rng.range(d.uniform[0], d.uniform[1]);
   if ('exp' in d) return rng.exp(d.exp);

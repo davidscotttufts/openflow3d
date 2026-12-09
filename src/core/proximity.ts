@@ -69,6 +69,10 @@ export class ProximityMonitor {
     if (!(this.dy >= 0)) throw new RangeError(`ProximityMonitor "${this.id}": dy must be ≥ 0, got ${opts.dy}`);
     if (!(Number.isFinite(this.laneWidth) && this.laneWidth >= 0)) throw new RangeError(`ProximityMonitor "${this.id}": laneWidth must be a finite number of metres, 0 or more, got ${opts.laneWidth}`);
     for (const k of ['crews', 'fleets'] as const) if (!Array.isArray(opts[k])) throw new TypeError(`ProximityMonitor "${this.id}": ${k} must be a list (use [] for none), got ${String(opts[k])}`);
+    for (const [k, keys] of [['crews', ['members']], ['fleets', ['lanes', 'vehicles']]] as const)
+      (opts[k] as unknown[]).forEach((v, i) => {
+        if (!keys.every((n) => Array.isArray((v as Record<string, unknown> | null)?.[n]))) throw new TypeError(`ProximityMonitor "${this.id}": ${k}[${i}] must be a ${k === 'crews' ? 'Crew' : 'Fleet'}, got ${v && typeof v === 'object' ? 'another object' : String(v)}`);
+      });
     for (const f of opts.fleets)
       for (const [a, b] of f.lanes) {
         const p = f.waypoints[a]!;
