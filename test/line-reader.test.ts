@@ -65,7 +65,8 @@ async function hugeLine(bin: string, env: Record<string, string>, after: string)
   return { replies: out.trim().split('\n').filter(Boolean).map((l) => JSON.parse(l)), err, exitCode };
 }
 
-// Past about 512 MiB a JavaScript string cannot hold the line at all: readline ended both servers here.
+// Past about 512 MiB a JavaScript string cannot hold the line at all: readline ended the server here.
+// (openflow3d-env uses the same reader; its tests are with the env server's.)
 describe.skipIf(!distFresh())('the stdio servers and a huge line', () => {
   it('openflow3d-mcp answers a 600 MiB line with no newline with -32600 and keeps serving', async () => {
     const { replies, err, exitCode } = await hugeLine('openflow3d-mcp.mjs', { OPENFLOW3D_MCP_MAX_REQUEST_MB: '1' }, '{"jsonrpc":"2.0","id":9,"method":"ping"}');
@@ -73,15 +74,6 @@ describe.skipIf(!distFresh())('the stdio servers and a huge line', () => {
     expect(exitCode).toBeNull();
     expect(replies[0]).toMatchObject({ id: null, error: { code: -32600, message: expect.stringMatching(/the message is 600 MB, over this server's limit of 1 MB/) } });
     expect(replies[1]).toMatchObject({ jsonrpc: '2.0', id: 9, result: { resultType: 'complete' } });
-  }, 60_000);
-
-  it('openflow3d-env answers it with an error and keeps serving', async () => {
-    const { replies, err, exitCode } = await hugeLine('openflow3d-env.mjs', { OPENFLOW3D_ENV_MAX_REQUEST_MB: '1' }, '{"id":9,"method":"policies"}');
-    expect(err).toBe('');
-    expect(exitCode).toBeNull();
-    expect(replies[0]).toEqual({ id: null, error: { message: expect.stringMatching(/the request is 600 MB, over this server's limit of 1 MB/) } });
-    expect(replies[1].id).toBe(9);
-    expect(replies[1].error).toBeUndefined();
   }, 60_000);
 });
 
@@ -102,17 +94,12 @@ function exchange(bin: string, env: Record<string, string>, lines: string[], n: 
   });
 }
 
-describe.skipIf(!distFresh())('request size is counted in bytes of UTF-8 by both servers', () => {
+describe.skipIf(!distFresh())('request size is counted in bytes of UTF-8', () => {
   // 400 000 "€" is 400 000 UTF-16 units (under 1 MB) but 1 200 000 bytes (over it).
   const euros = '€'.repeat(400_000);
   it('openflow3d-mcp', async () => {
     const r = await exchange('openflow3d-mcp.mjs', { OPENFLOW3D_MCP_MAX_REQUEST_MB: '1' }, [JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'ping', params: { x: euros } }), '{"jsonrpc":"2.0","id":2,"method":"ping"}'], 2);
     expect(r[0]).toMatchObject({ id: null, error: { code: -32600, message: expect.stringMatching(/the message is 1\.\d+ MB, over this server's limit of 1 MB/) } });
-    expect(r[1].id).toBe(2);
-  }, 30_000);
-  it('openflow3d-env', async () => {
-    const r = await exchange('openflow3d-env.mjs', { OPENFLOW3D_ENV_MAX_REQUEST_MB: '1' }, [JSON.stringify({ id: 1, method: 'policies', params: { x: euros } }), '{"id":2,"method":"policies"}'], 2);
-    expect(r[0]).toEqual({ id: null, error: { message: expect.stringMatching(/over this server's limit of 1 MB/) } });
     expect(r[1].id).toBe(2);
   }, 30_000);
 });

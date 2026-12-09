@@ -21,7 +21,7 @@
 //   OPENFLOW3D_ENV_MAX_SECONDS     wall-clock seconds per request (600); a request over it
 //                                  stops the worker that holds the environments, so they close
 //   OPENFLOW3D_ENV_MAX_MEMORY_MB   heap of that worker (2048)
-//   OPENFLOW3D_ENV_MAX_REQUEST_MB  size of one request line, in MB of UTF-8 (32)
+//   OPENFLOW3D_ENV_MAX_REQUEST_MB  size of one request line, in MB of UTF-8 bytes (32)
 //   OPENFLOW3D_ENV_MAX_DEPTH       nesting depth of one request (64)
 import { Worker } from 'node:worker_threads';
 import { readLines } from './line-reader.mjs';
@@ -203,8 +203,11 @@ function protoKey(v) {
   return null;
 }
 
-/** The reply to a line over the size limit (`bytes` of UTF-8; its text was never kept). */
-const tooBig = (bytes) => ({ id: null, error: { message: `the request is ${Math.max(1, Math.round(bytes / 1048576))} MB, over this server's limit of ${LIMITS.requestMb} MB (set OPENFLOW3D_ENV_MAX_REQUEST_MB to change it)` } });
+/** The reply to a request line over the size limit (its bytes were counted, never kept). */
+function tooLong(bytes) {
+  const mb = bytes / 1048576;
+  return { id: null, error: { message: `the request is ${mb >= 10 ? Math.round(mb) : mb.toFixed(1)} MB, over this server's limit of ${LIMITS.requestMb} MB (set OPENFLOW3D_ENV_MAX_REQUEST_MB to change it)` } };
+}
 
 /** Turn one line into a reply. Nothing a client sends stops the server. */
 async function answer(line) {
@@ -237,19 +240,19 @@ function reply(obj) {
 }
 
 // Requests are answered one at a time, in order (clients read replies in order).
+// Lines are read as bytes with a bounded buffer: a line over the limit (even
+// hundreds of MB with no newline) is counted, not kept, and refused, so its
+// size is in bytes (UTF-8), and it can never end the process.
 let chain = Promise.resolve();
-// A bounded reader (shared with openflow3d-mcp): the size limit is in bytes of
-// UTF-8, and a line over it is counted, never kept, so even a line of
-// gigabytes with no newline gets an error reply instead of ending the process.
+const queue = (work) => {
+  chain = chain.then(work).then(reply, (e) => reply({ id: null, error: { message: `internal error: ${e instanceof Error ? e.message : String(e)}` } }));
+};
 readLines(process.stdin, {
-  maxBytes: () => LIMITS.requestMb * 1024 * 1024,
-  onTooLong: (bytes) => {
-    chain = chain.then(() => reply(tooBig(bytes)));
-  },
+  maxBytes: LIMITS.requestMb * 1024 * 1024,
   onLine: (line) => {
-    if (!line.trim()) return;
-    chain = chain.then(() => answer(line)).then(reply, (e) => reply({ id: null, error: { message: `internal error: ${e instanceof Error ? e.message : String(e)}` } }));
+    if (line.trim()) queue(() => answer(line));
   },
+  onTooLong: (bytes) => queue(() => tooLong(bytes)),
   // stdin closed: answer what has arrived, then stop the worker so the process can exit.
   onClose: () => {
     void chain.then(() => stop());

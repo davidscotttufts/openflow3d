@@ -134,9 +134,7 @@ gym in `python/`. It trusts its client.
 - **What it writes.** Nothing. It makes no network requests.
 - **Input checks.** `__proto__` keys are refused, as above. A line that isn't
   a JSON object, or whose `params` aren't an object, gets an error reply and the
-  server carries on. It reads lines with the same bounded reader as the MCP
-  server, so a line over the size limit (counted in bytes of UTF-8, never held
-  in memory) gets an error reply too, however long it is.
+  server carries on.
 - **Resource limits.** Each can be changed with an environment variable; a bad
   value stops the server at start with a message:
 
@@ -145,7 +143,7 @@ gym in `python/`. It trusts its client.
   | Environments open at once | 256 | `OPENFLOW3D_ENV_MAX_ENVS` |
   | Wall-clock time per request | 600 s | `OPENFLOW3D_ENV_MAX_SECONDS` |
   | Heap of the worker thread that holds the environments | 2048 MB | `OPENFLOW3D_ENV_MAX_MEMORY_MB` |
-  | Request size (one line, bytes of UTF-8) | 32 MB | `OPENFLOW3D_ENV_MAX_REQUEST_MB` |
+  | Request size (one line) | 32 MB | `OPENFLOW3D_ENV_MAX_REQUEST_MB` |
   | Request nesting depth | 64 | `OPENFLOW3D_ENV_MAX_DEPTH` |
 
   The environments live on one worker thread. A request over the wall-clock
