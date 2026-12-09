@@ -31,8 +31,9 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import type { FlowNode, Load } from '../core/load.js';
 import { Station } from '../core/equipment/station.js';
 import { StorageAisle } from '../core/equipment/storage.js';
+import { LoopSorter } from '../core/equipment/sorter.js';
 import { Track } from '../core/track.js';
-import { type Pose, pose as newPose } from '../core/math.js';
+import { type Pose, pose as newPose, toWorld } from '../core/math.js';
 import { Simulation } from '../core/simulation.js';
 import { Timeline } from '../core/timeline.js';
 import { type BuildContext, type EquipmentRenderer, type EquipmentVisual, type Rider, checkViewParts, defaultRenderers, materialCache, shown } from './equipment.js';
@@ -48,7 +49,7 @@ import { type Theme, defaultTheme } from './theme.js';
 import { Walker, type WalkOptions, walkOptions } from './walk.js';
 import { Gallery } from './gallery.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
-import { type CollisionWorld, simulationWorld } from '../core/collide/index.js';
+import { type CollisionWorld, box, simulationWorld } from '../core/collide/index.js';
 
 /** Orbit (free 3D), plan (top-down), ride (behind the selected load) or walk (first person at eye height). */
 export type ViewMode = 'orbit' | 'plan' | 'ride' | 'walk';
@@ -616,9 +617,10 @@ export class FlowView {
   /** Select a load by id (or null to clear). */
   select(id: number | null): void {
     this.assertLive('select');
-    if (this.riderId !== null) this.setRider(null);
     this.loads.selectedId = id;
+    if (this.riderId !== null) this.setRider(null, id !== null);
     if (id === null && this.mode === 'ride') this.setView('orbit');
+    this.pickLoad();
     this.emit('select', this.selected);
     this.syncFrame();
     if (!this.running) this.render();
@@ -805,6 +807,13 @@ export class FlowView {
     return this.pickedValue;
   }
 
+  /** The selected load is what the gallery shows; clearing it clears a picked load. */
+  private pickLoad(): void {
+    const l = this.selected;
+    if (l) this.setPicked({ kind: 'load', id: String(l.id), label: this.describe(l, this.sim).split('\n')[0] ?? String(l.id) });
+    else if (this.pickedValue?.kind === 'load') this.setPicked(null);
+  }
+
   private setPicked(p: PickedAsset | null): void {
     if (p?.kind === this.pickedValue?.kind && p?.id === this.pickedValue?.id) return;
     this.pickedValue = p;
@@ -944,12 +953,16 @@ export class FlowView {
     this.setView('ride');
   }
 
-  private setRider(id: string | null): void {
+  /** `keepPick`: a load is being picked instead, so leave the pick to it. */
+  private setRider(id: string | null, keepPick = false): void {
     if (id === this.riderId) return;
     this.showRiderBody(true);
     this.riderId = id;
     if (id === null && this.mode === 'ride' && !this.selected) this.setView('orbit');
-    this.emit('rider', this.rider);
+    const r = this.rider;
+    if (r) this.setPicked({ kind: 'rider', id: r.id, label: r.label });
+    else if (this.pickedValue?.kind === 'rider' && !keepPick) this.setPicked(null);
+    this.emit('rider', r);
   }
 
   private riderEye(): Pose | null {
@@ -1061,13 +1074,34 @@ export class FlowView {
   private walkLast = 0;
 
   /**
-   * What the walk view can't walk through: the fixed equipment (`simulationWorld`),
-   * built on first use. Add the building's walls and columns here, e.g.
+   * What the walk view can't walk through: the fixed equipment (`simulationWorld`)
+   * and each storage aisle's racks, lifts and aisle as one block, and sorter loops, built on first
+   * use. Add the building's walls and columns here, e.g.
    * `view.walkWorld.add('wall-n', box(80, 0.3, 10), { x: 0, y: 0, z: -20 })`.
    */
   get walkWorld(): CollisionWorld {
     this.assertLive('walkWorld');
-    return (this.walkWorldValue ??= simulationWorld(this.sim));
+    if (this.walkWorldValue) return this.walkWorldValue;
+    const w = simulationWorld(this.sim);
+    const p = newPose();
+    const q = newPose();
+    for (const n of this.sim.nodes) {
+      if (n instanceof LoopSorter) {
+        // The loop, floor to carrier deck, 1.4 m wide, in 1 m pieces.
+        const k = Math.max(4, Math.ceil(n.path.length));
+        for (let i = 0; i < k; i++) {
+          n.path.pointAt((i / k) * n.path.length, p);
+          n.path.pointAt(((i + 1) / k) * n.path.length, q);
+          const run = Math.hypot(q.x - p.x, q.z - p.z);
+          w.add(`${n.id}#${i}`, box(run + 0.05, 1.4, Math.max(0.4, p.y)), { x: (p.x + q.x) / 2, y: 0, z: (p.z + q.z) / 2, yaw: Math.atan2(q.z - p.z, q.x - p.x) }, n.id);
+        }
+      }
+      if (!(n instanceof StorageAisle)) continue;
+      const len = n.frontLength + n.rackLength;
+      toWorld(n.frame, len / 2, 0, 0, p);
+      w.add(`${n.id}#rack`, box(len, 1 + 2 * n.depth * n.slotDepth, n.levelY(n.levels - 1) + n.levelHeight), { x: p.x, y: n.frame.origin.y, z: p.z, yaw: n.frame.yaw }, n.id);
+    }
+    return (this.walkWorldValue = w);
   }
 
   /** The walker behind the walk view: position, heading and gaze. */
@@ -1615,7 +1649,6 @@ export class FlowView {
       const r = this.pickRider(e.clientX, e.clientY);
       if (r !== null) {
         this.selectRider(r);
-        this.setPicked({ kind: 'rider', id: r, label: this.rider!.label });
         return;
       }
     }
@@ -1627,8 +1660,7 @@ export class FlowView {
       return;
     }
     this.select(id);
-    if (id !== null) this.setPicked({ kind: 'load', id: String(id), label: this.describe(this.selected!, this.sim).split('\n')[0] ?? String(id) });
-    else this.setPicked(node === null ? null : { kind: 'equipment', id: node, label: node });
+    if (id === null) this.setPicked(node === null ? null : { kind: 'equipment', id: node, label: node });
   };
 
   private hoveredNode: string | null = null;

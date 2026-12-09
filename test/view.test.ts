@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { InstancedMesh, Vector3 } from 'three';
-import { Crew, Fleet, Path, Simulation, Sink, Source, Station, Timeline, vec3 } from '../src/core/index.js';
+import { Crew, Fleet, LoopSorter, Path, Simulation, Sink, Source, Station, StorageAisle, Timeline, vec3 } from '../src/core/index.js';
 import { FlowView, defaultDescribeNode, defaultStrings, formatDuration } from '../src/three/index.js';
 
 /** A renderer that draws nothing: enough for FlowView in jsdom (no WebGL there). */
@@ -493,6 +493,27 @@ describe('FlowView riders: ride along with people, vehicles and machines', () =>
   });
 });
 
+describe('FlowView walk world', () => {
+  it('a storage aisle (racks, lifts and aisle) and a sorter loop are in the way of the walk view', () => {
+    const sim = new Simulation({ seed: 1 });
+    build(sim);
+    const a = new StorageAisle(sim, { id: 'a', position: vec3(20, 0, 0), yaw: Math.PI / 2, levels: 4, bays: 10 });
+    new LoopSorter(sim, { id: 'so', path: Path.from(vec3(-20, 0.8, 0)).straight(10).arc(2, 180).straight(10).arc(2, 180).build() });
+    const { v } = view({ source: sim });
+    const w = v.walker;
+    // The aisle runs along +z from (20, 0): its racks are 0.5 + 0.65 m either side.
+    const mid = a.frontLength + a.rackLength / 2;
+    expect(w.free(20, mid, 0)).toBe(false);
+    expect(w.free(20 + 1.0, mid, 0)).toBe(false);
+    expect(w.free(20 + 2.0, mid, 0)).toBe(true);
+    expect(w.free(20, a.frontLength + a.rackLength + 1, 0)).toBe(true);
+    // The sorter's straights block; the middle of the oval is clear.
+    expect(w.free(-15, 0, 0)).toBe(false);
+    expect(w.free(-15, 2, 0) || w.free(-15, -2, 0)).toBe(true);
+    expect(w.free(-15, 4, 0) && w.free(-15, -4, 0)).toBe(false);
+  });
+});
+
 describe('FlowView gallery: one asset on its own', () => {
   const galleryRenderer = () => Object.assign(stubRenderer() as object, { forceContextLoss() {} }) as never;
 
@@ -522,6 +543,24 @@ describe('FlowView gallery: one asset on its own', () => {
     v.dispose();
     expect(document.querySelector('.of3d-gallery')).toBeNull();
     expect(picks).toEqual([]);
+  });
+
+  it('selecting a load or a rider in code picks it for the gallery; clearing it clears the pick', () => {
+    const { v } = view({ galleryRenderer });
+    const picks: (string | null)[] = [];
+    v.on('pick', (p) => picks.push(p ? `${p.kind}:${p.id}` : null));
+    v.selectRider('st/operator');
+    expect(v.picked).toMatchObject({ kind: 'rider', id: 'st/operator' });
+    v.seek(30);
+    const load = [...v.sim.loads][0]!;
+    v.select(load.id);
+    expect(v.picked).toMatchObject({ kind: 'load', id: String(load.id) });
+    expect(v.openGallery()).toBe(true);
+    v.closeGallery();
+    v.select(null);
+    expect(v.picked).toBeNull();
+    expect(picks).toEqual(['rider:st/operator', `load:${load.id}`, null]);
+    v.dispose();
   });
 });
 

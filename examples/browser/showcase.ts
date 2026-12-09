@@ -11,6 +11,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { fulfilmentCentreSpec } from '../scenarios/fulfilment-centre.js';
 import { makeBuilding } from './building.js';
+import { makeMezzanine } from './mezzanine.js';
 import { makeSkuLabels } from './labels.js';
 import { type PalletLayer, makePalletLayer } from './pallets.js';
 import { type Props, makeProps, placing, robotPalletizer } from './props.js';
@@ -42,6 +43,8 @@ const building = makeBuilding({
   textures: 'assets/',
   doors: [{ wall: 'west', at: inbound.position[2] }, ...outbound.map((d) => ({ wall: 'north' as const, at: d.position[0] }))],
 });
+// A mezzanine with desks, on the open floor south of the aisles: the walk view can climb its stair.
+const mezzanine = makeMezzanine({ x0: 4, z0: 32, x1: 20, z1: 40, stairX: 17 });
 let showBuilding = q.get('building') !== '0';
 building.group.visible = showBuilding;
 
@@ -164,6 +167,7 @@ function makeView(startAt: number, cam?: number[]) {
   if (prev) {
     building.group.removeFromParent();
     props?.group.removeFromParent();
+    mezzanine.group.removeFromParent();
     skuLabels.object.removeFromParent();
     pallets?.object.removeFromParent();
     prev.dispose();
@@ -193,7 +197,14 @@ function makeView(startAt: number, cam?: number[]) {
     .add('wall-south', box(b.x1 - b.x0, 0.3, 10), { x: (b.x0 + b.x1) / 2, y: 0, z: b.z0 })
     .add('wall-west', box(0.3, b.z1 - b.z0, 10), { x: b.x0, y: 0, z: (b.z0 + b.z1) / 2 })
     .add('wall-east', box(0.3, b.z1 - b.z0, 10), { x: b.x1, y: 0, z: (b.z0 + b.z1) / 2 });
-  if (props) view.scene.add(props.group);
+  view.scene.add(mezzanine.group);
+  view.walker.setSurfaces(mezzanine.surfaces);
+  for (const o of mezzanine.obstacles) view.walkWorld.add(o.id, box(o.x1 - o.x0, o.z1 - o.z0, o.height), { x: (o.x0 + o.x1) / 2, y: o.y, z: (o.z0 + o.z1) / 2 });
+  if (props) {
+    view.scene.add(props.group);
+    // The walk view walks round the racks, benches and cages too.
+    for (const o of props.obstacles) view.walkWorld.add(o.id, box(o.x1 - o.x0, o.z1 - o.z0, o.height), { x: (o.x0 + o.x1) / 2, y: 0, z: (o.z0 + o.z1) / 2 });
+  }
   view.scene.add(skuLabels.object);
   if (pallets) view.scene.add(pallets.object);
   // Pallets are drawn by the pallet layer, and cases in a robot's gripper by the robot.
