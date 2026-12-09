@@ -156,14 +156,14 @@ Status: v0.8.0 has all of these except walking operators. See [docs/equipment.md
 
 *Why: whole-site twins need headroom.*
 
-Status: v0.9.0. Measured on an Apple-silicon laptop in Chrome, the stress page (`stress.html?loops=200&per=100`) runs 20,000 moving loads at about 120 fps. Per frame, the simulation took 0.07 ms before the stress-page correction (about 1 ms after), sync 3.9 ms and rendering 1.2 ms, with 261 draw calls after batching (1,974 before). Headless, a simulation step with 20,000 queueing loads takes 1.2 ms (re-measured after the stress-page correction; see docs/performance.md). See [docs/performance.md](docs/performance.md).
+Status: v0.9.0. Measured on an Apple-silicon laptop in Chrome, the stress page (`stress.html?loops=200&per=100`) runs 20,000 moving loads at about 120 fps. Per frame, the simulation took 0.07 ms before the stress-page correction (about 1 ms after), sync 3.9 ms and rendering 1.2 ms, with 261 draw calls after batching (1,974 before). Headless, a simulation step with 20,000 queueing loads takes about 2.5 ms (re-measured in December 2026 on a busy machine; see docs/performance.md). See [docs/performance.md](docs/performance.md).
 
 - [x] Profiling overlay and `view.stats` (frame rate, simulation, sync and render times, steps, loads, draw calls, triangles)
 - [x] Spatial batching: static equipment is merged by material within 40 m cells (frustum culling still works per cell), and picking still names the right node
 - [x] 20,000+ loads at interactive frame rates
 - [x] Headless runs in Web Workers: `ScenarioPool` (`openflow3d/worker`) runs scenarios, sweeps and seed replications in parallel without blocking the page; `worker.js` bundle (about 62 KiB gzipped)
 - [x] Fleet traffic: standoffs resolve by stepping into a refuge, and loads are served oldest first
-- [ ] Live view with the simulation in a worker: not needed at measured costs (a step for 20,000 queueing loads takes about 1.2 ms, about 7% of a 60 fps frame, next to syncing poses and rendering; see docs/performance.md); revisit if a model's step cost grows
+- [ ] Live view with the simulation in a worker: not needed at measured costs (a step for 20,000 queueing loads takes about 2.5 ms, about 15% of a 60 fps frame, next to syncing poses and rendering; see docs/performance.md); revisit if a model's step cost grows
 - [x] WebGPU renderer path: opt-in `createFlowView({ backend })`, loaded on demand so the WebGL bundle is unchanged (three.js's WebGPU build is about 1.9 MB unminified)
 - [x] OpenUSD (USDZ) export of the scene: `exportUSDZ`
 
