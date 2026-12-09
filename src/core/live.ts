@@ -1,3 +1,4 @@
+import { assertKnownKeys } from './keys.js';
 import type { FlowNode, Load, LoadSize } from './load.js';
 import type { Pose, Vec3 } from './math.js';
 import type { Simulation } from './simulation.js';
@@ -85,6 +86,8 @@ export class LiveFleet implements FlowNode {
     if (!opts || typeof opts !== 'object') throw new Error('LiveFleet: options must be an object { id, kind, max, staleAfter, dropAfter, smoothing }');
     if (typeof opts.id !== 'string' || !opts.id) throw new Error(`LiveFleet: id must be a non-empty string, got ${JSON.stringify(opts.id)}`);
     const where = `LiveFleet "${opts.id}"`;
+    // A misspelt option (stalAfter) would otherwise be ignored and its default used.
+    assertKnownKeys(opts, ['id', 'kind', 'max', 'staleAfter', 'dropAfter', 'smoothing'], where);
     if (opts.kind !== undefined && !['amr', 'agv', 'forklift'].includes(opts.kind)) throw new Error(`${where}: kind must be "amr", "agv" or "forklift", got ${JSON.stringify(opts.kind)}`);
     const num = (name: 'max' | 'staleAfter' | 'dropAfter' | 'smoothing', dflt: number, int = false): number => {
       const v = opts[name] ?? dflt;

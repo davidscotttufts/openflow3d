@@ -27,11 +27,11 @@ openflow3d-mcp` gives the same server.
 | `compare_scenarios` | Variants on the same seed, with % changes against the first |
 | `capacity_sweep` | Throughput at a range of demand rates and seeds: the knee, the capacity and the binding resource. Throughput is a counter of finished work (`orders.completed` by default); a counter of what arrives, such as `orders.created`, follows demand whether or not the system keeps up, so the result then carries a `warning` |
 | `check_scenario` | Sanity checks on a run: loads conserved, Little's law, no growing backlog (loads in the system, open orders, waiting crew tasks, trucks in the yard), no dropped arrivals, utilisation and KPIs in range (and some defined), every load destination reachable (also on single-exit tracks), a time step fine for the process times and speeds, no overloaded or unused station, fed stations at their track's end, every sink reached (except a sink fed only by a sorter's reject chute, which stays empty when nothing is rejected) |
-| `explain_bottleneck` | What limits throughput: utilisation, shifting-bottleneck shares, and the next constraint, in a sentence |
-| `kpi_series` | KPIs and loads in the system over time, one row per interval (`every` seconds, at least the duration / 500, so at most 500 rows; a shorter `every` is an error naming the shortest allowed) |
+| `explain_bottleneck` | What limits throughput: utilisation, shifting-bottleneck shares, and the next constraint, in a sentence. `keepingUp` is false when a backlog grows or arrivals are dropped (the same checks as `check_scenario`), or more orders are open at the end than were completed; then it never says throughput is set by demand, and points to release rules, WIP caps or blocking instead |
+| `kpi_series` | KPIs and loads in the system over time, one row per interval (`every` seconds, at least the duration / 500, so at most 500 rows, and at most the duration; an `every` outside that is an error naming the bound). The last row is always the end of the run, also when `every` does not divide the duration |
 | `diff_scenarios` | What changed between two valid scenarios, as JSON paths (nodes, demand and failures matched by id; a change of their order, which can change results, is reported with `order: true`) |
-| `sweep_parameters` | Scenario variants from decision variables, all over the same seeds, with confidence intervals |
-| `optimize` | CMA-ES search over decision variables for the best KPI, optionally with a cost per unit |
+| `sweep_parameters` | Scenario variants from decision variables, all over the same seeds, with confidence intervals (a candidate for an `int` variable must be a whole number: 1.5 is an error, not rounded) |
+| `optimize` | CMA-ES search over decision variables for the best KPI, optionally with a cost per unit. `evaluated` is the number of distinct candidates run (each over every seed); `generations` counts the search's rounds, including rounds that proposed only candidates already run (it stops after 30 of those in a row), so with integer variables it is often far above `evaluated` |
 | `show_scenario` | The scenario as interactive 3D in the chat (hosts with MCP Apps), and a link that opens it with the engine in any browser |
 | `list_policies` | The named decision policies a scenario can use |
 | `list_scenarios` | The valid scenario `.json` files under the server's working folder, as paths for the other tools (read-only, capped) |
@@ -46,7 +46,7 @@ Every tool result carries `provenance`: the engine version (`engine`), the
 tool, and a hash of each scenario it used: `scenarioHash` for tools that take
 one scenario, `scenarioHashes` for `compare_scenarios` (by variant name) and
 `diff_scenarios` (`before` and `after`). `scenario_schema` and `list_policies`
-use no scenario, so theirs has only the engine and the tool. Results are always
+use no scenario, so theirs has only the engine and the tool. `scenario_schema`'s result is the JSON Schema itself with `provenance` added at its top level (not a schema keyword: drop it before giving the schema to a validator that refuses unknown keywords). Results are always
 JSON objects (`list_policies` lists them under `policies`).
 
 **Sanity checks.** Studies of assistants that build simulations find that most
@@ -97,8 +97,12 @@ default is the scenario's `streams` field, else `"shared"`.
 folder (the directory it was started in, which `.mcp.json` or the client's
 config sets). The server says so, with the folder, in its `instructions` and in
 the `show_scenario` and `path` descriptions, and `list_scenarios` lists the
-valid scenarios there (`{ folder, scenarios: [paths], truncated }`; give
-`folder` for a subfolder). Only paths are returned, never the files' content.
+valid scenarios there (`{ folder, scenarios: [paths], skipped, truncated }`; give
+`folder` for a subfolder). `skipped`, present when not 0, counts `.json` files
+left out because they are over 4 MB or hold an invalid scenario.
+`truncated` is true only when something was left out by the caps below: a
+201st valid scenario, or a 2001st `.json` file to look at (200 valid scenarios
+followed only by other files is not truncated). Only paths are returned, never the files' content.
 Folders starting with `.` and `node_modules` are skipped, links are not
 followed, files over 4 MB are not read, and at most 200 paths are listed (2000
 files looked at, 8 folder levels). So an assistant can show
@@ -106,9 +110,10 @@ files looked at, 8 folder levels). So an assistant can show
 files are.
 
 **Arguments and files.** Every call's arguments are checked against the
-tool's input schema (required names, types, enums, no unknown names) and
+tool's input schema (required names, types, enums, no unknown names; `scenario`
+and `path` together are an error, not one of them silently used) and
 ranges (`duration` > 0, 0 ≤ `warmup` < duration, `agent_step` action indices
-within the decision's choices, no repeated seeds); a bad call returns a tool
+within the decision's choices, no repeated seeds or `capacity_sweep` rates); a bad call returns a tool
 error naming each argument. Unknown names are refused inside arguments too: a
 variant takes only `name`, `scenario` and `path` (and two variants may not
 share a name), a variable only `name`, `path`, `type`, `min`, `max` and
@@ -134,13 +139,15 @@ capped, with a tool error that names the limit:
 | Wall-clock time per call: a call over it is stopped (its worker is terminated) and answered with an error | 600 s; at most 2147483 | `OPENFLOW3D_MCP_MAX_SECONDS` |
 | Heap per worker thread: a call that needs more fails alone, the server carries on | 2048 MB | `OPENFLOW3D_MCP_MAX_MEMORY_MB` |
 | Tasks working at once | 32 | `OPENFLOW3D_MCP_MAX_TASKS` |
-| Size of one request (one JSON-RPC line) | 32 MB | `OPENFLOW3D_MCP_MAX_REQUEST_MB` |
-| Nesting depth of one request (a scenario needs about 10) | 64 | `OPENFLOW3D_MCP_MAX_DEPTH` |
+| Size of one request (one JSON-RPC line, not counting its newline or a `\r` before it) | 32 MB | `OPENFLOW3D_MCP_MAX_REQUEST_MB` |
+| Nesting depth of one request (a scenario needs about 10) | 64; at most 10000 | `OPENFLOW3D_MCP_MAX_DEPTH` |
 | Pages `build_scene_page` writes in one session (one server process) | 20; at most 1000 | `OPENFLOW3D_MCP_MAX_PAGES` |
 
-A scenario that makes events without end (a source with a rate of 1e12, or a
-zero interval) cannot hold a worker: the wall-clock limit stops it and the
-error says what to look for. A request over the size or depth limit is
+A scenario so slow to run that it would hold a worker for hours (a time step
+of 0.0001 s over a week, say) cannot: the wall-clock limit stops it and the
+error says what to look for. Rates and intervals that would make events
+without end (a rate over 1,000,000 per hour, a zero interval) never get that
+far: validation refuses them first. A request over the size or depth limit is
 answered with `-32600 Invalid Request`, naming the limit; the size is measured
 in bytes of UTF-8. A line over the size limit is counted, never held in memory,
 so even a line of gigabytes with no newline gets that error and the server

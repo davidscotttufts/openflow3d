@@ -48,7 +48,12 @@ into seconds from the earliest event; smaller seconds are kept as they are, so
 a simulated log keeps its own clock. A short row, an unclosed quote or a
 timestamp too large to be a time (`1e400`) throws with its line number. In
 OCEL, an event without a `type` or with a relationship that is not
-`{ objectId, qualifier }` throws naming the event. Two helpers then pull samples out of the
+`{ objectId, qualifier }` (two strings) throws naming the event. Where an event
+happened is its relationship qualified `"at"`, and its load the one qualified
+`"load"`, as `toOcel` writes them; a log without those qualifiers falls back to
+the object types (`"equipment"` for where, any other for the load). So a load
+kind named `equipment` survives a round trip. `toOcel` and `toXes` throw naming
+the event when a time is too large to be a date. Two helpers then pull samples out of the
 events:
 
 - `interarrivals(events, { at, event })`: the time between successive
@@ -65,8 +70,11 @@ exponential, normal, lognormal, uniform and triangular. Each comes with a
 Kolmogorov–Smirnov test, scored with the parameters it reports. `warnings`
 says when there are too few samples (under 20) to trust the ranking. The KS
 p-value is optimistic, because the parameters come from the same data. Gamma
-and Weibull are not tried: scenarios can't express them yet. The winning
-`dist` can go straight into a scenario file:
+and Weibull are not tried: scenarios can't express them yet. Every candidate
+is a `dist` a scenario accepts (the triangular's mode is kept within its own
+range, and a candidate that would not validate, such as a lognormal whose mean
+rounds to 0, is left out), so the winning `dist` can go straight into a
+scenario file:
 
 ```ts
 const service = fitDistribution(durations(log, { at: 'pick1', event: 'enter' }, { at: 'pick1', event: 'processed' }));
@@ -93,8 +101,9 @@ misspelt option or target key is an error, and so are a seed listed twice and
 holdout seeds that are also fit seeds (the holdout error would then not test
 anything new).
 
-In a test, calibration started from a 100 s inter-arrival time and recovered
-the true 60 s to within 8%. The holdout error stayed under 5%.
+In a test, the scenario held a 100 s inter-arrival time and the variable's
+range was 30–150 s; the search starts from the middle of each range (90 s
+here), not from the scenario's own value. It recovered the true 60 s to within 8%. The holdout error stayed under 5%.
 
 `r.spread` shows how tightly the targets pin each variable down. It gives the
 range of each variable over the best tenth of the candidates tried (at least
@@ -124,7 +133,8 @@ each `s` must be a finite distance within its track, and each `slot` a whole
 slot index within its aisle; otherwise it throws naming the id and the field. A
 load takes `id`, `kind`, `dest`, `length`, `width`, `height` and `data` (plus
 `slot` or `s`), a vehicle `index` and `at`; any other key (a typo such as
-`dset`) is an error rather than a load with defaults.
+`dset`) is an error rather than a load with defaults. The options take only
+`seed`: a misspelt one (`{ sed: 1 }`) is an error too.
 
 Two new methods do the placing: `Track.place` and `Fleet.placeVehicle`. In a
 test, eight runs were rebuilt from snapshots of a running queue. Their output
@@ -171,7 +181,8 @@ and the twin would never alarm.
 - **`faultIntervals(sim)`** lists when each part was down, from the failure
   log.
 - **`labelFaults(events, intervals)`** marks each event with the faults
-  active at its time, and whether its own equipment was down. Use it to train
+  active at its time, and whether its own equipment was down. An interval
+  that ends before it starts (`to < from`) throws naming it. Use it to train
   models that detect or diagnose faults from event streams.
 
 Exporting both for a training pipeline (CSV for trajectories, JSON Lines for

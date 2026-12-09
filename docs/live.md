@@ -48,7 +48,9 @@ const conn = connectMqtt('wss://broker.example.com/mqtt', {
   topics; when it refuses every topic, nothing can arrive, so it also closes
   and stops reconnecting. A topic, client id, username or password over 65535
   bytes of UTF-8 (the most an MQTT string holds) throws when you connect. A
-  corrupt packet is reported through `onStatus` and the stream starts afresh.
+  corrupt packet is reported through `onStatus` and the stream starts afresh;
+  a packet declaring more than 16 MiB is reported and the connection closed
+  (and reconnected), rather than buffering everything after it.
   An error thrown by your `onMessage` is caught and reported through
   `onStatus` as `'error'`, and later messages are still delivered (WebSocket
   and MQTT).
@@ -56,7 +58,9 @@ const conn = connectMqtt('wss://broker.example.com/mqtt', {
   naming it: a `LiveFleet` needs an `id`, and `max` (a whole number),
   `staleAfter`, `dropAfter` and `smoothing` must be greater than 0;
   connections need a `url`, an `onMessage` function, `reconnect` 0 or more,
-  and for MQTT a non-empty `topics` list. `vda5050Report` takes only `mapId`,
+  and for MQTT a non-empty `topics` list. A misspelt option (`stalAfter`,
+  `reconect`, `keepalive`) throws naming it, with "did you mean", rather than
+  falling back to the default. `vda5050Report` takes only `mapId`,
   `origin` (`x`, `y`, `rotation`) and `warnings`: a misspelt option such as
   `mapid` throws, rather than silently showing vehicles from every map. In
   `vda5050Report`, `errors` or

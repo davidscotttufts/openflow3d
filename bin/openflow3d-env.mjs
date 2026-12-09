@@ -113,7 +113,7 @@ function run(method, params, envId) {
       stop();
       resolve({
         ok: false,
-        message: `${method} was stopped: it ran over this server's limit of ${LIMITS.seconds} s of wall-clock time per request (set OPENFLOW3D_ENV_MAX_SECONDS to change it). A run this slow usually makes events without end: look for a source with a very high rate or a zero interval, or give a shorter horizon or duration.${lost()}`,
+        message: `${method} was stopped: it ran over this server's limit of ${LIMITS.seconds} s of wall-clock time per request (set OPENFLOW3D_ENV_MAX_SECONDS to change it). A run this slow usually takes too many steps or events: look for a very small time step (dt) over a long run or a very busy scenario, or give a shorter horizon or duration.${lost()}`,
       });
     }, LIMITS.seconds * 1000);
     pending.set(s, {

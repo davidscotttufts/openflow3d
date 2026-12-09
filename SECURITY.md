@@ -64,7 +64,9 @@ Made for an AI assistant, so treat every argument as untrusted input.
   `.json` file under the working directory. `list_scenarios` reads `.json`
   files under it (not through links, not in dot folders or `node_modules`, at
   most 2000 files of up to 4 MB) to validate them, and returns only the paths
-  of valid scenarios. An error never quotes the file's text. Apart from that, the server
+  of valid scenarios. An error never quotes the text of a file that does not hold
+  a scenario; for one that does (an object with `version` and `nodes`), validation
+  errors can quote its values, as `show_scenario` returns a valid one whole. Apart from that, the server
   reads only its own code and the built library.
 - **What it writes.** Only `build_scene_page`'s pages, and only to
   `scenes/<name>.html` in the working directory. `name` is 1 to 64 letters,
@@ -109,14 +111,15 @@ Made for an AI assistant, so treat every argument as untrusted input.
   | Wall-clock time per call (the worker is terminated and the call errors) | 600 s | `OPENFLOW3D_MCP_MAX_SECONDS` |
   | Heap per worker thread | 2048 MB | `OPENFLOW3D_MCP_MAX_MEMORY_MB` |
   | Tasks working at once | 32 | `OPENFLOW3D_MCP_MAX_TASKS` |
-  | Request size (bytes of UTF-8) | 32 MB | `OPENFLOW3D_MCP_MAX_REQUEST_MB` |
-  | Request nesting depth | 64 | `OPENFLOW3D_MCP_MAX_DEPTH` |
+  | Request size (bytes of UTF-8, not counting the newline or a `\r` before it) | 32 MB | `OPENFLOW3D_MCP_MAX_REQUEST_MB` |
+  | Request nesting depth | 64 (at most 10000) | `OPENFLOW3D_MCP_MAX_DEPTH` |
   | Pages written by `build_scene_page` per session | 20 | `OPENFLOW3D_MCP_MAX_PAGES` |
 
   Scenario tools run on worker threads, never on the thread that reads the
-  protocol, so `ping` and cancels are still answered. A scenario that makes
-  events without end, such as a source with a rate of 1e12 or a zero interval,
-  is stopped by the wall-clock limit. A call that runs out of its worker's
+  protocol, so `ping` and cancels are still answered. A scenario that would run
+  for hours, such as a time step of 0.0001 s over a week, is stopped by the
+  wall-clock limit (a rate over 1,000,000 per hour or a zero interval is refused
+  by validation before it runs). A call that runs out of its worker's
   heap fails on its own, and the worker is replaced. Finished tasks expire
   after an hour, and at most the newest 256 are kept (eight per allowed task
   when `OPENFLOW3D_MCP_MAX_TASKS` is over 32).
@@ -151,7 +154,7 @@ gym in `python/`. It trusts its client.
   | Request nesting depth | 64 | `OPENFLOW3D_ENV_MAX_DEPTH` |
 
   The environments live on one worker thread. A request over the wall-clock
-  limit (a scenario that makes events without end, say), or one that runs out
+  limit (a scenario with a tiny time step over a long run, say), or one that runs out
   of the worker's heap, stops that worker. The request gets an error that says
   so and lists the environments that closed with it, and the next request
   starts a fresh worker. Environment ids are never reused. The scenario limits

@@ -111,7 +111,7 @@ async function callTool(name, args, onJob, ctx = { ui: false }) {
         content: [
           {
             type: 'text',
-            text: `${name} was stopped: it ran over this server's limit of ${LIMITS.seconds} s of wall-clock time per call (set OPENFLOW3D_MCP_MAX_SECONDS to change it). A run this slow usually makes events without end: look for a source or demand with a very high rate or a zero interval, or give a shorter duration.`,
+            text: `${name} was stopped: it ran over this server's limit of ${LIMITS.seconds} s of wall-clock time per call (set OPENFLOW3D_MCP_MAX_SECONDS to change it). A run this slow usually takes too many steps or events: look for a very small time step (dt) over a long duration or a very busy scenario, or give a shorter duration.`,
           },
         ],
         isError: true,

@@ -1,4 +1,4 @@
-import type { Dist } from '../core/dist.js';
+import { checkDist, type Dist } from '../core/dist.js';
 
 export interface FitCandidate {
   dist: Dist;
@@ -105,8 +105,10 @@ export function fitDistribution(samples: readonly number[]): Fit {
   // Scored on the range it reports (clamped at 0 for non-negative data).
   const ua = Math.max(min >= 0 ? 0 : -Infinity, a);
   fams.push({ k: 2, dist: { uniform: [r(ua), r(b)] }, logpdf: () => -Math.log(b - ua), cdf: (x) => Math.min(1, Math.max(0, (x - ua) / (b - ua))) });
-  const c = Math.min(b, Math.max(a, 3 * mean - a - b));
+  // The mode lies within the range it reports: [ta, b], with ta clamped at 0
+  // for non-negative data (clamping it to [a, b] let it fall below ta).
   const ta = Math.max(min >= 0 ? 0 : -Infinity, a);
+  const c = Math.min(b, Math.max(ta, 3 * mean - ta - b));
   fams.push({
     k: 3,
     dist: { triangular: [r(ta), r(c), r(b)] },
@@ -116,7 +118,9 @@ export function fitDistribution(samples: readonly number[]): Fit {
     },
     cdf: (x) => (x <= ta ? 0 : x >= b ? 1 : x < c ? (x - ta) ** 2 / ((b - ta) * (c - ta || 1e-12)) : 1 - (b - x) ** 2 / ((b - ta) * (b - c || 1e-12))),
   });
-  const cands = fams.map((f): FitCandidate => {
+  // Only a dist a scenario accepts is offered (rounding can make one invalid,
+  // e.g. a lognormal mean that rounds to 0 for tiny samples).
+  const cands = fams.filter((f) => checkDist(f.dist, { nonNegative: min >= 0 }) === null).map((f): FitCandidate => {
     let ll = 0;
     for (const x of xs) ll += f.logpdf(x);
     let d = 0;

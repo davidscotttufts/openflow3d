@@ -12,8 +12,9 @@
 /**
  * Read newline-separated lines from `input` (a readable stream of bytes).
  *
- * - `maxBytes`: the most bytes a line may have (a number, or a function read
- *   at the start of each line).
+ * - `maxBytes`: the most bytes a line may have, not counting the newline or a
+ *   "\r" before it, so a CRLF line has the same limit (a number, or a function
+ *   read at the start of each line).
  * - `onLine(line, bytes)`: a line within the limit, decoded as UTF-8, with a
  *   trailing "\r" removed; `bytes` is its size in bytes (without the newline).
  * - `onTooLong(bytes)`: a line over the limit, with its full size in bytes; its
@@ -31,12 +32,11 @@ export function readLines(input, { maxBytes, onLine, onTooLong, onClose }) {
   let closed = false;
 
   const endLine = () => {
-    if (over) onTooLong(size);
-    else {
-      const buf = parts.length === 1 ? parts[0] : Buffer.concat(parts, size);
-      const n = buf.length && buf[buf.length - 1] === 0x0d ? buf.length - 1 : buf.length;
-      onLine(buf.toString('utf8', 0, n), size);
-    }
+    const buf = over ? null : parts.length === 1 ? parts[0] : Buffer.concat(parts, size);
+    const n = buf && buf.length && buf[buf.length - 1] === 0x0d ? buf.length - 1 : (buf?.length ?? 0);
+    // One byte over the limit is kept (see take) in case it is the "\r" of a CRLF ending.
+    if (over || n > cap) onTooLong(size);
+    else onLine(buf.toString('utf8', 0, n), size);
     parts = [];
     size = 0;
     over = false;
@@ -47,7 +47,7 @@ export function readLines(input, { maxBytes, onLine, onTooLong, onClose }) {
     if (to <= from) return;
     size += to - from;
     if (over) return;
-    if (size > cap) {
+    if (size > cap + 1) {
       over = true;
       parts = [];
       return;
