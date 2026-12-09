@@ -69,11 +69,12 @@ export function goodsToPersonSpec(opts: GoodsToPersonOptions = {}): ScenarioSpec
   const [pMin, pMax] = opts.pickTime ?? [6, 10];
   for (let i = 0; i < n; i++) {
     const z = top + i * pitch;
-    // Spur: from the divert, turn west, 0.5 m to the pick position at (-6.5, z + 1).
-    nodes.push(T(`spur${i + 1}`, [-5, H, z], 90, [{ arc: [1, 90] }, { straight: 0.5 }], [stationIds[i]!]));
+    // Spur: from the divert, turn west. It ends half a metre short of the pick position at (-6.5, z + 1)
+    // and the exit starts half a metre past it, so the next tote waits beside the one being picked, not on top of it.
+    nodes.push(T(`spur${i + 1}`, [-5, H, z], 90, [{ arc: [1, 90] }], [stationIds[i]!]));
     nodes.push({ type: 'station', id: stationIds[i]!, position: [-6.5, H, z + 1], yaw: 90, processTime: { uniform: [pMin, pMax] }, output: `exit${i + 1}` });
-    // Exit: west, then turn north onto the return segment that starts at this station's merge.
-    nodes.push(T(`exit${i + 1}`, [-6.5, H, z + 1], 180, [{ straight: 0.5 }, { arc: [1, 90] }], [retIds[n - i]!]));
+    // Exit: turn north onto the return segment that starts at this station's merge.
+    nodes.push(T(`exit${i + 1}`, [-7, H, z + 1], 180, [{ arc: [1, 90] }], [retIds[n - i]!]));
   }
 
   return {

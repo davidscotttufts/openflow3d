@@ -102,15 +102,15 @@ const GTP_NODES: NodeSpec[] = [
   { type: 'track', id: 'ret1', speed: 1.2, path: { start: [-8, 0.8, 8.5], heading: 270, segments: [{ straight: 3 }] }, exits: ['ret2'] },
   { type: 'track', id: 'ret2', speed: 1.2, path: { start: [-8, 0.8, 5.5], heading: 270, segments: [{ straight: 3 }] }, exits: ['home'] },
   { type: 'track', id: 'home', speed: 1.2, path: { start: [-8, 0.8, 2.5], heading: 270, segments: [{ straight: 1.9 }, { arc: [1, 90] }, { straight: 4.4 }] }, exits: ['aisle'] },
-  { type: 'track', id: 'spur1', speed: 1.2, path: { start: [-5, 0.8, 2.5], heading: 90, segments: [{ arc: [1, 90] }, { straight: 0.5 }] }, exits: ['pick1'] },
+  { type: 'track', id: 'spur1', speed: 1.2, path: { start: [-5, 0.8, 2.5], heading: 90, segments: [{ arc: [1, 90] }] }, exits: ['pick1'] },
   { type: 'station', id: 'pick1', position: [-6.5, 0.8, 3.5], yaw: 90, processTime: { uniform: [6, 10] }, output: 'exit1' },
-  { type: 'track', id: 'exit1', speed: 1.2, path: { start: [-6.5, 0.8, 3.5], heading: 180, segments: [{ straight: 0.5 }, { arc: [1, 90] }] }, exits: ['home'] },
-  { type: 'track', id: 'spur2', speed: 1.2, path: { start: [-5, 0.8, 5.5], heading: 90, segments: [{ arc: [1, 90] }, { straight: 0.5 }] }, exits: ['pick2'] },
+  { type: 'track', id: 'exit1', speed: 1.2, path: { start: [-7, 0.8, 3.5], heading: 180, segments: [{ arc: [1, 90] }] }, exits: ['home'] },
+  { type: 'track', id: 'spur2', speed: 1.2, path: { start: [-5, 0.8, 5.5], heading: 90, segments: [{ arc: [1, 90] }] }, exits: ['pick2'] },
   { type: 'station', id: 'pick2', position: [-6.5, 0.8, 6.5], yaw: 90, processTime: { uniform: [6, 10] }, output: 'exit2' },
-  { type: 'track', id: 'exit2', speed: 1.2, path: { start: [-6.5, 0.8, 6.5], heading: 180, segments: [{ straight: 0.5 }, { arc: [1, 90] }] }, exits: ['ret2'] },
-  { type: 'track', id: 'spur3', speed: 1.2, path: { start: [-5, 0.8, 8.5], heading: 90, segments: [{ arc: [1, 90] }, { straight: 0.5 }] }, exits: ['pick3'] },
+  { type: 'track', id: 'exit2', speed: 1.2, path: { start: [-7, 0.8, 6.5], heading: 180, segments: [{ arc: [1, 90] }] }, exits: ['ret2'] },
+  { type: 'track', id: 'spur3', speed: 1.2, path: { start: [-5, 0.8, 8.5], heading: 90, segments: [{ arc: [1, 90] }] }, exits: ['pick3'] },
   { type: 'station', id: 'pick3', position: [-6.5, 0.8, 9.5], yaw: 90, processTime: { uniform: [6, 10] }, output: 'exit3' },
-  { type: 'track', id: 'exit3', speed: 1.2, path: { start: [-6.5, 0.8, 9.5], heading: 180, segments: [{ straight: 0.5 }, { arc: [1, 90] }] }, exits: ['ret1'] },
+  { type: 'track', id: 'exit3', speed: 1.2, path: { start: [-7, 0.8, 9.5], heading: 180, segments: [{ arc: [1, 90] }] }, exits: ['ret1'] },
 ];
 
 /** Sorted busy shares of the stations, lowest first. */

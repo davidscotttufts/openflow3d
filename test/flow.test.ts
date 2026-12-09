@@ -112,7 +112,8 @@ describe('Station', () => {
     const sink = new Sink(sim, { id: 'sink' });
     const out = sim.track({ id: 'out', path: Path.line(vec3(1, 0, 0), vec3(3, 0, 0)), speed: 2 }).connect(sink);
     const st = new Station(sim, { id: 'st', position: vec3(1, 0, 0), processTime: 6, output: out });
-    const feed = sim.track({ id: 'feed', path: Path.line(vec3(-5, 0, 0), vec3(1, 0, 0)), speed: 1 }).connect(st);
+    // The feed ends a load length (0.6 m) short of the station, so the next load waits right behind the one there.
+    const feed = sim.track({ id: 'feed', path: Path.line(vec3(-5, 0, 0), vec3(0.4, 0, 0)), speed: 1 }).connect(st);
     new Source(sim, { id: 'src', output: feed, interval: 2 });
     sim.run(3600);
     // 3600 s / 6 s = 600 per hour, minus the start-up time.

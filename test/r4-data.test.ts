@@ -297,9 +297,10 @@ describe('diffScenarios: order of id lists', () => {
     // ...and it does change results, so it must not be reported as "no change".
     const lines = async (spec: any) => {
       const sim = new Simulation({ seed: spec.seed, dt: spec.dt });
-      buildScenario(sim, spec);
+      const built = buildScenario(sim, spec);
       await runYielding(sim, 1800); // sim.run, letting the test worker answer as it runs
-      return sim.metrics.count('orders.completed');
+      // Lines picked: orders completed come out the same since the pick stations' totes keep apart (886 and 884 lines/h).
+      return built.kpis.find((k) => k.name === 'Lines picked / h')!.value(sim);
     };
     expect(await lines(rev)).not.toBe(await lines(g));
     expect(diffScenarios(g, structuredClone(g))).toEqual([]);
