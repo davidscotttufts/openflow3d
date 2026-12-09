@@ -19,6 +19,25 @@ openflow3d prove plant-equipped.json -o plant.proof.json
 starts that way. `--equipment` names your own library: a JSON file of records or a folder of record files.
 Without it, the generic library that ships with openflow3d is used.
 
+## In a page
+
+`openflow3d build` puts the records a scenario names in the page. Click a conveyor, a station or other
+equipment set from a record, and a card shows the record: its name, id and version, each behaviour value,
+its failures, where its figures come from, and whether it is still the record the scenario was set from
+(by its digest). Records come from `--equipment`, else the generic library; a note whose record is not in
+the library is a warning. The MCP tool `build_scene_page` does the same, with its `library` argument.
+
+## For assistants (MCP)
+
+| Tool | Does |
+|---|---|
+| `list_equipment` | Lists the records in a library (default: the generic library), by `class`; `ids` returns records in full with their digests |
+| `apply_equipment` | Sets nodes from records (`uses`: node id or `prefix*` → record id) and returns the new scenario and the values it changed; nothing is written |
+| `prove_scenario`, `build_scene_page` | Take `library` for a scenario set from records, so the proof checks them and the page shows them |
+
+A `library` is a `.json` file under the server's working folder holding one record, a list, or
+`{ "records": [...] }`. Every record in it must be valid.
+
 ## A record
 
 ```json

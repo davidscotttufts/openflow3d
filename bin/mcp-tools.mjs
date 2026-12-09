@@ -20,6 +20,8 @@ import {
   validateScenario,
 } from '../dist/core/index.js';
 import { VERSION } from '../dist/core/index.js';
+import { applyEquipment, equipmentDigest, validateEquipment } from '../dist/data/index.js';
+import { genericRecords, recordsFor, recordsIn, summary } from './equipment-library.mjs';
 import { FlowMonitor, ScenarioEnv, diffScenarios, evaluateBatch, optimize, proveScenario, sanityChecks, sizeLine } from '../dist/ai/index.js';
 import { runMeasured } from '../dist/scenario/warmup.js';
 import { LinkError, sceneLink } from '../dist/standalone/link.js';
@@ -269,11 +271,39 @@ export const TOOLS = [
         seeds: { type: 'array', items: { type: 'integer' }, description: 'Seeds, one run each; the first is the reference run. Default [1, 2, 3, 4, 5].' },
         duration: runArgs.duration,
         warmup: runArgs.warmup,
+        library: { type: 'string', description: 'For a scenario set from equipment records (apply_equipment): the library they came from, as for list_equipment. Default: the generic library.' },
         references: {
           type: 'array',
           description: 'Figures from outside the engine to compare KPIs with.',
           items: { type: 'object', required: ['kpi', 'value', 'source'], additionalProperties: false, properties: { kpi: { type: 'string' }, value: { type: 'number' }, tolerance: { type: 'number', description: 'Allowed difference as a share of the value. Default 0.05.' }, source: { type: 'string', description: 'Where the figure comes from.' } } },
         },
+      },
+    },
+  },
+  {
+    name: 'list_equipment',
+    description:
+      "List OpenEBF equipment records: simulator-neutral descriptions of how a kind of equipment behaves (speeds, cycle times, capacities, routing rules, failures), each with where its figures come from (`confidence`: measured, datasheet or estimate). Without `library` it lists the generic library that ships with openflow3d, which holds planning estimates, not vendor data. Use it before apply_equipment, to pick a record for each node. Give `ids` to get those records in full.",
+    inputSchema: {
+      type: 'object',
+      properties: {
+        library: { type: 'string', description: `A .json file under this server's working folder (${ROOT}) holding one record, a list of records, or { "records": [...] }. Default: the generic library.` },
+        class: { type: 'string', description: 'Only records of this OpenEBF class (conveyor, station, goods-to-person-station, shuttle-aisle, vehicle, loop-sorter, palletizer, depalletizer, dock-door, crew).' },
+        ids: { type: 'array', items: { type: 'string' }, description: 'Return these records in full (behaviour, failures, basis, validity), not only their summary.' },
+      },
+    },
+  },
+  {
+    name: 'apply_equipment',
+    description:
+      "Set scenario nodes from OpenEBF equipment records and return the new scenario: each record's behaviour replaces the node's own values, its failures are added, and the scenario's `equipment` list notes the record, its version and digest, so prove_scenario can say which figures are measured and which are estimates. `uses` maps node ids to record ids; a node id ending in `*` takes every node of the record's kind whose id starts that way. Nothing is written to disk: pass the returned scenario on, or show it. Applying the same records again changes nothing.",
+    inputSchema: {
+      type: 'object',
+      required: ['uses'],
+      properties: {
+        ...scenarioArg,
+        uses: { type: 'object', additionalProperties: { type: 'string' }, description: 'Node id (or prefix*) → record id, e.g. { "pack*": "generic.station.manual-pack" }.' },
+        library: { type: 'string', description: 'As for list_equipment. Default: the generic library.' },
       },
     },
   },
@@ -303,6 +333,7 @@ export const TOOLS = [
         seed: runArgs.seed,
         title: { type: 'string', description: 'Title shown on the page. Default: the scenario name.' },
         name: { type: 'string', description: 'File name without .html (letters, digits, - and _; up to 64). Default: from the title, with a short hash of the scenario.' },
+        library: { type: 'string', description: 'For a scenario set from equipment records: the library they came from, so the page can show each record when its node is clicked. Default: the generic library.' },
       },
     },
   },
@@ -399,6 +430,16 @@ function listScenarios(folder) {
  * server's working directory are read, and errors never quote the file's text.
  */
 function readScenarioFile(path) {
+  const spec = readJsonUnderRoot(path);
+  // Only a file shaped like a scenario goes further: a tool's errors and diffs
+  // of any other .json file (its keys, its values) would reveal what it holds.
+  if (!spec || typeof spec !== 'object' || Array.isArray(spec) || !Object.hasOwn(spec, 'version') || !Array.isArray(spec.nodes))
+    throw new Error(`path "${path}": the file does not hold a scenario (an object with "version" and a "nodes" list).`);
+  return spec;
+}
+
+/** A .json file under the server's working directory, parsed. Errors never quote the file's text. */
+function readJsonUnderRoot(path) {
   if (extname(path).toLowerCase() !== '.json') throw new Error(`path "${path}": only .json files can be read.`);
   // One message for "outside" and "missing", so nothing outside can be probed.
   const refused = () => new Error(`path "${path}": no such .json file under the server's working directory (only files there can be read).`);
@@ -423,11 +464,23 @@ function readScenarioFile(path) {
   } catch {
     throw new Error(`path "${path}": the file is not valid JSON.`);
   }
-  // Only a file shaped like a scenario goes further: a tool's errors and diffs
-  // of any other .json file (its keys, its values) would reveal what it holds.
-  if (!spec || typeof spec !== 'object' || Array.isArray(spec) || !Object.hasOwn(spec, 'version') || !Array.isArray(spec.nodes))
-    throw new Error(`path "${path}": the file does not hold a scenario (an object with "version" and a "nodes" list).`);
   return spec;
+}
+
+/**
+ * An equipment library named by a tool argument, or the generic library. Read
+ * like a scenario file (.json under the working folder only), and only a file
+ * shaped like OpenEBF records goes further; every record must be valid.
+ */
+function equipmentLibrary(path) {
+  if (path === undefined) return genericRecords();
+  const text = readJsonUnderRoot(path);
+  const records = recordsIn(text);
+  if (!records || !records.every((r) => r && typeof r === 'object' && typeof r.openebf === 'string'))
+    throw new Error(`library "${path}": the file does not hold OpenEBF records (one record, a list, or { "records": [...] }).`);
+  const bad = records.flatMap((r, i) => validateEquipment(r).map((p) => `records[${i}]${p.path.slice(1)}: ${p.message}`));
+  if (bad.length) throw new Error(`library "${path}": ${bad.slice(0, 5).join('; ')}${bad.length > 5 ? ` (and ${bad.length - 5} more)` : ''}`);
+  return records;
 }
 
 function load(args) {
@@ -667,6 +720,14 @@ const RANGES = {
   check_scenario: [scenarioGiven, positive('duration'), capDuration()],
   prove_scenario: [scenarioGiven, positive('duration'), capDuration(), nonNegative('warmup'), warmupBeforeEnd, capSeeds, distinctSeeds],
   size_line: [],
+  list_equipment: [],
+  apply_equipment: [
+    scenarioGiven,
+    (a, problems) => {
+      if (!a.uses || typeof a.uses !== 'object' || Array.isArray(a.uses) || !Object.keys(a.uses).length) problems.push('uses: give at least one node id → record id');
+      else for (const [k, v] of Object.entries(a.uses)) if (typeof v !== 'string') problems.push(`uses.${k}: expected a record id (a string), got ${typeOf(v)}`);
+    },
+  ],
   explain_bottleneck: [scenarioGiven, positive('duration'), capDuration(), nonNegative('warmup'), warmupBeforeEnd, positive('interval')],
   kpi_series: [scenarioGiven, positive('duration'), capDuration(), positive('every')],
   sweep_parameters: [
@@ -853,7 +914,11 @@ const toolHandlers = {
     const title = a.title ?? scenario.name ?? 'Simulation';
     const slug = String(title).toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 48) || 'scene';
     const name = a.name ?? `${slug}-${hashOf(scenario)}`;
-    const { html, warnings } = buildScenePage({ scenario, title, view: { autoplay: true } });
+    // The records the scenario's equipment notes name go in the page, shown when a node is clicked.
+    const { used, missing } = scenario.equipment?.length || a.library !== undefined ? recordsFor(scenario, equipmentLibrary(a.library)) : { used: [], missing: [] };
+    const page = buildScenePage({ scenario, title, view: { autoplay: true }, equipment: used });
+    const html = page.html;
+    const warnings = [...page.warnings, ...missing.map((m) => `equipment record ${m} is not in ${a.library ?? 'the generic library'}; give its library as \`library\``)];
     const bytes = Buffer.byteLength(html);
     if (bytes > PAGE_LIMITS.maxBytes) throw new Error(`The page would be ${Math.round(bytes / 1024)} KiB, over the ${PAGE_LIMITS.maxBytes / 1024} KiB limit for build_scene_page.`);
     // The server writes the file (it keeps the per-session count); html is not part of the result.
@@ -904,7 +969,29 @@ const toolHandlers = {
     const changes = diffScenarios(spec(a.before, 'before'), spec(a.after, 'after'));
     return { changes: changes.length, diff: changes };
   },
-  prove_scenario: (a) => proveScenario(checked(load(a)), { seeds: a.seeds, duration: a.duration, warmup: a.warmup, references: a.references }),
+  prove_scenario: (a) => {
+    const spec = checked(load(a));
+    // A scenario set from equipment records is proved with its library, so the proof checks the records.
+    const equipment = spec.equipment?.length || a.library !== undefined ? equipmentLibrary(a.library) : undefined;
+    return proveScenario(spec, { seeds: a.seeds, duration: a.duration, warmup: a.warmup, references: a.references, equipment });
+  },
+  list_equipment: (a) => {
+    const records = equipmentLibrary(a.library);
+    const chosen = a.class === undefined ? records : records.filter((r) => r?.class === a.class);
+    const out = { library: a.library ?? 'generic', records: chosen.map(summary) };
+    if (a.ids?.length) {
+      out.full = a.ids.map((id) => {
+        const r = records.find((x) => x?.id === id);
+        if (!r) throw new Error(`ids: unknown record "${id}" (list_equipment lists the ids)`);
+        return { ...r, digest: equipmentDigest(r) };
+      });
+    }
+    return out;
+  },
+  apply_equipment: (a) => {
+    const { scenario, changes } = applyEquipment(load(a), equipmentLibrary(a.library), a.uses);
+    return { scenario, changes, equipment: scenario.equipment };
+  },
   size_line: (a) => {
     const r = sizeLine({ demandPerHour: a.demandPerHour, processTime: a.processTime, maxUtilisation: a.maxUtilisation, maxStations: a.maxStations, hours: a.hours });
     return { stations: r.stations, arithmetic: r.arithmetic, answer: r.answer, trials: r.trials, scenario: r.scenario, proof: r.proof };

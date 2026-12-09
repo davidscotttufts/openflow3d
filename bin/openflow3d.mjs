@@ -3,7 +3,6 @@
 import { spawnSync } from 'node:child_process';
 import { appendFileSync, existsSync, readFileSync, readdirSync, realpathSync, statSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import {
   KpiRecorder,
   Simulation,
@@ -25,6 +24,7 @@ import {
 } from '../dist/core/index.js';
 import { FILE_UNITS, checkModelSlots, formatReport, inspectGltf } from '../dist/assets/index.js';
 import { applyEquipment } from '../dist/data/index.js';
+import { GENERIC_LIBRARY, recordsFor, recordsIn } from './equipment-library.mjs';
 import { FlowMonitor, proofReport, proveScenario, sanityChecks, sizeLine, verifyProof } from '../dist/ai/index.js';
 import { DRACO_PAGE, HEAT_KINDS, LIGHTING_PRESETS, buildOpenwopViewer, buildScenePage } from './build-scene.mjs';
 
@@ -70,10 +70,13 @@ Usage:
   openflow3d build <scenario.json> -o <scene.html> [--models models.json] [--title text] [--strings strings.json]
                    [--lighting daylight|studio|warehouse|flat] [--heat congestion|utilisation]
                    [--speed n] [--plan] [--dark] [--bottlenecks] [--budget KiB] [--strict] [--proof proof.json]
+                   [--equipment library]
                                one self-contained HTML file: no network, window.render(t) for video;
                                models.json slots that are never drawn (typos, node:<id> not in the
                                scenario) are warnings, errors with --strict; --proof puts the evidence in
-                               the page, where a viewer can repeat the reference run in their own browser
+                               the page, where a viewer can repeat the reference run in their own browser;
+                               the equipment records the scenario names (equip) go in the page too, shown
+                               when a node is clicked (from --equipment, else the generic library)
   openflow3d build --target openwop-plugin -o entry.html
                                viewer page for an OpenWOP frontend-plugin pack (reads canvas.twin3d artifacts)
   openflow3d import <plan.dxf|layout.json> -o <scenario.json> [--scale m-per-unit] [--process s] [--rate per-hour]
@@ -145,7 +148,7 @@ const FOR = {
   size: ['demand', 'process', 'out', 'proof', 'page', 'max-utilisation', 'max-stations', 'hours', 'json'],
   equip: ['use', 'out', 'equipment', 'list'],
   schema: [],
-  build: ['proof', 'out', 'models', 'title', 'strings', 'lighting', 'heat', 'speed', 'plan', 'dark', 'bottlenecks', 'budget', 'strict', 'target'],
+  build: ['proof', 'equipment', 'out', 'models', 'title', 'strings', 'lighting', 'heat', 'speed', 'plan', 'dark', 'bottlenecks', 'budget', 'strict', 'target'],
   import: ['out', 'scale', 'process', 'rate', 'conveyor-layer', 'station-layer', 'ids', 'list-layers'],
   'assets inspect': ['json'],
   'assets optimize': ['simplify', 'ktx2', 'keep-names'],
@@ -219,7 +222,7 @@ function read(file) {
 
 /** The equipment library: --equipment (a JSON file of records, or a folder of record files), else the generic library. */
 function equipmentLibrary() {
-  const at = flags.equipment ?? join(dirname(fileURLToPath(import.meta.url)), '../equipment/generic.json');
+  const at = flags.equipment ?? GENERIC_LIBRARY;
   if (!existsSync(at)) fail(`${at}: no such file or folder`);
   if (statSync(at).isDirectory()) {
     const out = [];
@@ -236,8 +239,7 @@ function equipmentLibrary() {
     if (!out.length) fail(`${at}: no OpenEBF records found in this folder`);
     return out;
   }
-  const raw = read(at);
-  const records = Array.isArray(raw) ? raw : Array.isArray(raw?.records) ? raw.records : raw && typeof raw === 'object' && raw.class !== undefined ? [raw] : null;
+  const records = recordsIn(read(at));
   if (!records) fail(`${at}: must be an OpenEBF record, a list of records, or { "records": [...] }`);
   return records;
 }
@@ -787,11 +789,19 @@ switch (cmd) {
       const r = verifyProof(scenario, proof, { full: false });
       if (!r.ok) fail(`${flags.proof} does not hold for ${files[0]}: ${r.problems.join(' ')}`);
     }
+    // The records the scenario's equipment notes name go in the page, shown when a node is clicked.
+    let equipment;
+    if (scenario?.equipment?.length || flags.equipment) {
+      const { used, missing } = recordsFor(scenario, equipmentLibrary());
+      for (const m of missing) console.warn(`openflow3d: ${files[0]}: equipment record ${m} is not in ${flags.equipment ?? 'the generic library'}; give its library with --equipment`);
+      equipment = used;
+    }
     let page;
     try {
       page = buildScenePage({
         scenario,
         proof,
+        equipment,
         modelsFile: flags.models,
         strict: !!flags.strict,
         title: flags.title,

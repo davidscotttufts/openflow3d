@@ -38,6 +38,8 @@ openflow3d-mcp` gives the same server.
 | `agent_step` | Make fleet, crew or order-release decisions one at a time, with no server state: the run is replayed from the seed and your earlier choices |
 | `build_scene_page` | Write the scenario as one self-contained page running the engine, under `scenes/` in the working folder, and return its path (for hosts without MCP Apps, or a page to keep) |
 | `prove_scenario` | The evidence for a scenario's figures as one deterministic document: scenario digest, a reference run anyone can repeat, every sanity check on every seed, each KPI with its 95% interval, and checks against figures worked out from the scenario alone (see [proof.md](proof.md)) |
+| `list_equipment` | OpenEBF equipment records in a library (default: the generic library of planning estimates), by class, in summary or in full (see [equipment-records.md](equipment-records.md)) |
+| `apply_equipment` | Set scenario nodes from equipment records and return the new scenario, with the records noted for `prove_scenario` and pages |
 | `size_line` | How many stations a line needs for a demand and a process time, with the scenario, its proof and the answer in plain sentences (see [sizing.md](sizing.md)) |
 
 Runs are deterministic: the same scenario, seed and duration give the same

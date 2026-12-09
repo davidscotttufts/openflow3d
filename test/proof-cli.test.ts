@@ -59,6 +59,18 @@ describe.skipIf(!built)('openflow3d prove, verify, size, equip', () => {
     const s = JSON.parse(readFileSync(at('equipped.json'), 'utf8'));
     expect(s.equipment.map((e: { node: string }) => e.node)).toEqual(['pack1', 'pack2', 'pack3']);
     expect(cli('validate', at('equipped.json'), '--strict').code).toBe(0);
+    // A page built from it carries the records it names, for the card shown on a click.
+    const page = cli('build', at('equipped.json'), '-o', at('equipped.html'));
+    expect(page.code, page.err).toBe(0);
+    const data = JSON.parse(/<script type="application\/json" id="of3d-scene">([\s\S]*?)<\/script>/.exec(readFileSync(at('equipped.html'), 'utf8'))![1]!);
+    expect(data.equipment.map((r: { id: string }) => r.id)).toEqual(['generic.station.manual-pack']);
+    // A note whose record is not in the library is a warning, and the page still builds.
+    const odd = JSON.parse(readFileSync(at('equipped.json'), 'utf8'));
+    odd.equipment[0].version = '9.9.9';
+    writeFileSync(at('odd.json'), JSON.stringify(odd));
+    const warned = cli('build', at('odd.json'), '-o', at('odd.html'));
+    expect(warned.code).toBe(0);
+    expect(warned.err).toMatch(/generic\.station\.manual-pack 9\.9\.9 is not in the generic library/);
     const bad = cli('equip', line, '--use', 'pack1=generic.conveyor.belt-transport', '-o', at('x.json'));
     expect(bad.code).not.toBe(0);
     expect(bad.err).toMatch(/is a conveyor record/);
