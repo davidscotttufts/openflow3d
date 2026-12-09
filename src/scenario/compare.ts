@@ -46,6 +46,9 @@ export function compareScenarios(variants: Variant[], opts: CompareOptions = {})
     const at = `compareScenarios: variants[${i}]`;
     assertKnownKeys(v, ['name', 'scenario'], at, 'key');
     if (typeof v?.name !== 'string' || !v.name) throw new TypeError(`${at}.name must be a non-empty string`);
+    // Runs are told apart by name (in the table and in `runs`): two alike would be indistinguishable.
+    const j = variants.findIndex((w) => w?.name === v.name);
+    if (j < i) throw new Error(`${at}.name "${v.name}" is also the name of variants[${j}]; give each variant its own name`);
   });
   const first = assertScenario(variants[0]!.scenario);
   const seed = opts.seed ?? first.seed ?? 1;

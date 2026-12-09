@@ -1,8 +1,10 @@
 # Merge
 
 [merge.json](merge.json): two feeds, `feed-a` along x and `feed-b` coming in from
-the side, both ending at the start of `main`. Both list `main` as their exit, so
-loads take turns through the junction.
+the side, both ending at the start of `main`. Both list `main` as their exit.
+By default the load that reaches the junction first goes first (`"mergePolicy":
+"first-come"`); set `"mergePolicy": "alternate"` on `main` to make the feeds
+take turns, or `"priority"` with `mergePriority` on the feeds to favour one.
 
 ```
 in-a → feed-a ─┐

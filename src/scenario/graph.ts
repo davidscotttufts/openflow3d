@@ -338,10 +338,13 @@ function checkGraphInput(input: ConveyorGraphInput, opts: ConveyorGraphOptions):
     throw new Error(`conveyorGraph: ${what} must be ${must}, not ${show(v)}`);
   };
   if (input === null || typeof input !== 'object' || Array.isArray(input)) bad('input', '{ segments: [{ a, b }], markers? }', input);
+  assertKnownKeys(input, ['segments', 'markers'], 'conveyorGraph: input', 'key');
   if (!Array.isArray(input.segments)) bad('segments', 'a list of pieces { a: [x, y, z], b: [x, y, z] }', input.segments);
   input.segments.forEach((s, i) => {
     const at = `segments[${i}]`;
     if (s === null || typeof s !== 'object' || Array.isArray(s)) bad(at, 'a piece { a: [x, y, z], b: [x, y, z] }', s);
+    // A misspelt key (`flw`, `widht`) would otherwise be ignored without a word.
+    assertKnownKeys(s, ['a', 'b', 'arc', 'flow', 'kind', 'width'], `conveyorGraph: ${at}`, 'key');
     for (const k of ['a', 'b'] as const) if (!isP3(s[k])) bad(`${at}.${k}`, '[x, y, z] of finite numbers (metres)', s[k]);
     if (s.arc !== undefined) {
       const a = s.arc;
@@ -355,6 +358,7 @@ function checkGraphInput(input: ConveyorGraphInput, opts: ConveyorGraphOptions):
     if (!Array.isArray(input.markers)) bad('markers', 'a list of { at: [x, y, z], role }', input.markers);
     input.markers.forEach((m, i) => {
       if (m === null || typeof m !== 'object') bad(`markers[${i}]`, '{ at: [x, y, z], role }', m);
+      assertKnownKeys(m, ['at', 'role'], `conveyorGraph: markers[${i}]`, 'key');
       if (!isP3(m.at)) bad(`markers[${i}].at`, '[x, y, z] of finite numbers (metres)', m.at);
       if (m.role !== 'start' && m.role !== 'end') bad(`markers[${i}].role`, '"start" or "end"', m.role);
     });

@@ -33,6 +33,8 @@ const isFiniteXY = (p: unknown): p is [number, number] => Array.isArray(p) && p.
 /** Check a layout's shape (missing lists are empty), throwing an error that names the bad entry. */
 function checkLayout(layout: unknown): Layout {
   if (!layout || typeof layout !== 'object' || Array.isArray(layout)) throw new Error('layout must be an object { conveyors: [...], stations: [...] }');
+  // A misspelt key (`statoins`, `pionts`) would otherwise drop what it holds without a word.
+  assertKnownKeys(layout, ['conveyors', 'stations'], 'layout', 'key');
   const l = layout as { conveyors?: unknown; stations?: unknown };
   const conveyors = l.conveyors ?? [];
   const stations = l.stations ?? [];
@@ -40,6 +42,7 @@ function checkLayout(layout: unknown): Layout {
   if (!Array.isArray(stations)) throw new Error('layout.stations must be a list of { at: [x, y] }');
   conveyors.forEach((c, i) => {
     if (!c || typeof c !== 'object' || !Array.isArray(c.points)) throw new Error(`layout.conveyors[${i}] must be { points: [[x, y], ...] }`);
+    assertKnownKeys(c, ['id', 'points', 'speed'], `layout.conveyors[${i}]`, 'key');
     c.points.forEach((p: unknown, j: number) => {
       if (!isFiniteXY(p)) throw new Error(`layout.conveyors[${i}].points[${j}] must be [x, y] (finite numbers), not ${JSON.stringify(p)}`);
     });
@@ -48,6 +51,8 @@ function checkLayout(layout: unknown): Layout {
   });
   stations.forEach((st, i) => {
     if (!st || typeof st !== 'object' || !isFiniteXY(st.at)) throw new Error(`layout.stations[${i}] must be { at: [x, y] } (finite numbers)`);
+    assertKnownKeys(st, ['id', 'at', 'yaw', 'processTime'], `layout.stations[${i}]`, 'key');
+    if (st.yaw !== undefined && !Number.isFinite(st.yaw)) throw new Error(`layout.stations[${i}].yaw must be degrees (a finite number), not ${JSON.stringify(st.yaw)}`);
     if (st.id !== undefined && (typeof st.id !== 'string' || !st.id)) throw new Error(`layout.stations[${i}].id must be a non-empty string`);
   });
   return { conveyors, stations } as Layout;
@@ -72,6 +77,15 @@ export function layoutToScenario(input: Layout, opts: LayoutOptions = {}): Scena
   const h = opts.height ?? 0.8;
   const snap = opts.snap ?? 0.5;
   const reach = Math.max(snap, 1.5); // stations are drawn as blocks; conveyors stop at their edge
+  // Checked here, like rate, so a bad number is an error naming the option, not a scenario that fails validation later.
+  const num = (k: 'height' | 'snap' | 'speed' | 'processTime', ok: (v: number) => boolean, must: string) => {
+    const v = opts[k];
+    if (v !== undefined && !(typeof v === 'number' && Number.isFinite(v) && ok(v))) throw new Error(`layoutToScenario: ${k} must be ${must}, not ${typeof v === 'number' ? v : JSON.stringify(v)}`);
+  };
+  num('height', (v) => Math.abs(v) <= SCENARIO_LIMITS.maxExtent, 'metres (a finite number)');
+  num('snap', (v) => v >= 0 && v <= SCENARIO_LIMITS.maxExtent, 'metres ≥ 0');
+  num('speed', (v) => v > 0, 'm/s > 0');
+  num('processTime', (v) => v >= 0, 'seconds ≥ 0');
   const rate = opts.rate ?? 120;
   if (!(typeof rate === 'number' && Number.isFinite(rate) && rate > 0 && rate <= SCENARIO_LIMITS.maxRate))
     throw new Error(`layoutToScenario: rate must be arrivals per hour, > 0 and ≤ ${SCENARIO_LIMITS.maxRate}, not ${rate}`);
@@ -306,6 +320,7 @@ interface DxfEntity {
 
 /** Read the entities of an ASCII DXF file (the ENTITIES section), and its $INSUNITS. */
 export function parseDxf(text: string): { entities: DxfEntity[]; insunits: number | null } {
+  if (typeof text !== 'string') throw new TypeError(`DXF text must be a string (the file's contents), not ${text === null ? 'null' : typeof text}`);
   const head = text.slice(0, 32);
   if (head.startsWith('AutoCAD Binary DXF')) throw new Error('This is a binary DXF, which is not supported: save the drawing as ASCII DXF and try again.');
   if (/^AC10\d\d/.test(head)) throw new Error(`This is a DWG file (${head.slice(0, 6)}); DWG is not supported: save the drawing as ASCII DXF and try again.`);
@@ -374,6 +389,11 @@ const UNITS: Record<number, number> = { 1: 0.0254, 2: 0.3048, 4: 0.001, 5: 0.01,
  */
 export function dxfToLayout(text: string, opts: DxfOptions = {}): Layout {
   assertKnownKeys(opts, ['scale', 'conveyorLayer', 'stationLayer', 'stableIds', 'onWarning'], 'dxfToLayout');
+  for (const k of ['conveyorLayer', 'stationLayer'] as const) {
+    const v = opts[k];
+    if (v !== undefined && !(v instanceof RegExp))
+      throw new TypeError(`dxfToLayout: ${k} must be a regular expression such as /^conveyor$/i, not ${typeof v === 'string' ? `the string ${JSON.stringify(v)} (use new RegExp(text) to make one)` : JSON.stringify(v) ?? typeof v}`);
+  }
   if (opts.scale !== undefined && !(typeof opts.scale === 'number' && opts.scale >= DXF_SCALE[0] && opts.scale <= DXF_SCALE[1]))
     throw new Error(`dxfToLayout: scale must be metres per drawing unit, from ${DXF_SCALE[0]} to ${DXF_SCALE[1]}, not ${opts.scale}`);
   const { entities, insunits } = parseDxf(text);

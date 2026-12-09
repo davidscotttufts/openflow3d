@@ -36,7 +36,7 @@ const NODE_TYPES = ['track', 'station', 'crew', 'aisle', 'source', 'sink', 'sort
 
 const KNOWN: Record<string, string[]> = {
   scenario: ['version', 'name', 'description', 'seed', 'dt', 'duration', 'warmup', 'streams', 'nodes', 'demand', 'failures', 'kpis', '$schema'],
-  track: ['type', 'id', 'path', 'speed', 'spacing', 'width', 'policy', 'exits', 'style', 'supports', 'mergePolicy', 'mergeWeight', 'mergePriority'],
+  track: ['type', 'id', 'path', 'speed', 'spacing', 'curveSpacing', 'width', 'policy', 'exits', 'style', 'supports', 'mergePolicy', 'mergeWeight', 'mergePriority'],
   sorter: ['type', 'id', 'path', 'carriers', 'pitch', 'speed', 'style', 'maxLaps', 'inducts', 'chutes', 'policy'],
   workstation: ['type', 'id', 'position', 'yaw', 'orderPorts', 'sourcePorts', 'holdSource', 'maxHold', 'pickTime', 'sourceOutput', 'orderOutput', 'operator', 'operatorAt'],
   fleet: ['type', 'id', 'kind', 'vehicles', 'speed', 'handlingTime', 'patience', 'traffic', 'waypoints', 'lanes', 'homes', 'pickups', 'dropoffs', 'policy', 'carry'],
@@ -57,6 +57,11 @@ const KNOWN: Record<string, string[]> = {
 /**
  * Check a scenario. Returns every problem found, each with the path to the
  * offending value, so a person (or an editor) can go straight to it.
+ *
+ * KPI names are checked for shape here, not for whether anything records
+ * them: a counter can be recorded by code a host adds, so a KPI on a typo
+ * ("snk.in") passes and reads 0. To catch those, call `validateKpis` after
+ * building (or after a run), or use `openflow3d check` or `validate --strict`.
  */
 export function validateScenario(input: unknown): ScenarioIssue[] {
   const issues: ScenarioIssue[] = [];
@@ -86,12 +91,19 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
     const least = 3600 / L.maxRate;
     if (!(avg >= least)) err(path, `must average at least ${least} s (mean ${avg} s), or the clock never moves`);
   };
-  const rate = (v: unknown, path: string) => {
+  /** A rate: `what` per hour, or a daily profile of [hour 0–24, per hour] points; an error names the bad point. */
+  const rate = (v: unknown, path: string, what: string) => {
     const high = (r: number, at: string) => r > L.maxRate && err(at, `must be at most ${L.maxRate} per hour; is there a typo?`);
     if (isNum(v) && v >= 0) return high(v, path);
-    if (Array.isArray(v) && v.length && v.every((p) => Array.isArray(p) && p.length === 2 && isNum(p[0]) && isNum(p[1]) && p[0] >= 0 && p[0] <= 24 && p[1] >= 0))
-      return v.forEach((p, j) => high((p as number[])[1]!, `${path}[${j}][1]`));
-    err(path, 'must be orders per hour, or a list of [hour 0–24, per hour]');
+    const must = `must be ${what} per hour (a number ≥ 0), or a daily profile: a list of [hour 0–24, ${what} per hour] points`;
+    if (!Array.isArray(v) || !v.length) return err(path, `${must}, not ${JSON.stringify(v) ?? typeof v}`);
+    v.forEach((p, j) => {
+      const at = `${path}[${j}]`;
+      if (!(Array.isArray(p) && p.length === 2)) err(at, `must be a point [hour 0–24, ${what} per hour], not ${JSON.stringify(p) ?? typeof p}`);
+      else if (!(isNum(p[0]) && p[0] >= 0 && p[0] <= 24)) err(`${at}[0]`, `must be an hour of the day, hour 0–24, not ${JSON.stringify(p[0])}`);
+      else if (!(isNum(p[1]) && p[1] >= 0)) err(`${at}[1]`, `must be ${what} per hour (a number ≥ 0), not ${JSON.stringify(p[1])}`);
+      else high(p[1], `${at}[1]`);
+    });
   };
   const load = (v: unknown, path: string) => {
     if (v === undefined) return;
@@ -275,7 +287,8 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
         unknownKeys(n, 'track', p);
         pathSpec(n.path, `${p}.path`);
         positive(n, 'speed', p);
-        positive(n, 'spacing', p, { min: 0 });
+        positive(n, 'spacing', p, { min: 0, max: L.maxSpacing });
+        if (n.curveSpacing !== undefined && typeof n.curveSpacing !== 'boolean') err(`${p}.curveSpacing`, 'must be true or false');
         positive(n, 'width', p);
         if (n.policy !== undefined && n.policy !== 'wait' && n.policy !== 'recirculate') err(`${p}.policy`, 'must be "wait" or "recirculate"');
         if (n.style !== undefined && n.style !== 'roller' && n.style !== 'belt') err(`${p}.style`, 'must be "roller" or "belt"');
@@ -377,7 +390,7 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
         ref(n.output, `${p}.output`, flowTargets);
         if ((n.interval === undefined) === (n.rate === undefined)) err(p, 'give exactly one of interval or rate');
         if (n.interval !== undefined) gap(n.interval, `${p}.interval`);
-        if (n.rate !== undefined) rate(n.rate, `${p}.rate`);
+        if (n.rate !== undefined) rate(n.rate, `${p}.rate`, 'loads');
         positive(n, 'limit', p, { int: true, min: 1 });
         load(n.load, `${p}.load`);
         break;
@@ -514,7 +527,7 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
         if (!isObj(d)) return err(p, 'must be an object');
         if (d.type !== 'orders') return err(`${p}.type`, 'must be "orders"');
         unknownKeys(d, 'orders', p);
-        rate(d.rate, `${p}.rate`);
+        rate(d.rate, `${p}.rate`, 'orders');
         if (d.lines !== undefined) dist(d.lines, `${p}.lines`);
         if (!isObj(d.skus) || !isNum(d.skus.count) || d.skus.count < 1) err(`${p}.skus`, 'must be { count ≥ 1, zipf? }');
         else if (d.skus.zipf !== undefined && !(isNum(d.skus.zipf) && d.skus.zipf >= 0)) err(`${p}.skus.zipf`, 'must be ≥ 0');

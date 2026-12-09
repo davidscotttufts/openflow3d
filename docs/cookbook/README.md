@@ -27,8 +27,9 @@ all). Each has a short page saying when to use it and what to change.
 
 ## Rules that every pattern follows
 
-- **Units:** metres, seconds, rates per hour; y is up, so conveyors run at
-  `y = 0.8` and floor equipment at `y = 0`.
+- **Units:** metres, seconds, rates per hour; y is up, so conveyors usually run
+  at `y = 0.8` (the dock's belt is at 0.15, near the floor) and floor equipment
+  at `y = 0`.
 - **A track hands loads on at its end.** Everything in `exits` takes loads at
   the end of the track's path, so put a station (or the start of the next
   track) there. A station 10 m along a 40 m line is not connected to it: cut
@@ -38,8 +39,10 @@ all). Each has a short page saying when to use it and what to change.
 - **Routing:** a load with a `dest` takes the exit fewest hops from it; a load
   without one takes the first exit that is up. If nothing leads from where a
   load enters to its `dest` (on any track, single-exit ones included), `check`
-  fails ("reachable") and names the source, its entry and the destination.
+  fails ("reachable"). It names the track or fleet that had no way on, or, when
+  the run never sent a load that way, the source, its entry and the destination.
 - **KPIs:** give every scenario some (`rate`, `count`, `mean`, `utilisation`);
   `check` warns when there are none.
 - **Check the counters, not just the KPIs:** `openflow3d run --json` lists every
-  counter (`*.blocked`, `*.unreachable`, `<station>.processed`).
+  counter above zero (`*.blocked`, `*.unreachable`, `<station>.processed`); one
+  that is missing is 0. Statistics (`*.timeInSystem`, `*.fill`) are under `stats`.

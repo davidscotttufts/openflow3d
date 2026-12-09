@@ -113,6 +113,12 @@ function accessorProblem(json: Gltf): string | null {
   }
   for (const [i, a] of (json.accessors ?? []).entries()) {
     if (!a || !(Number.isSafeInteger(a.count) && a.count >= 0)) return `glTF: accessor ${i} has count ${String(a?.count)}; it must be a whole number ≥ 0`;
+    // min and max are numbers in valid glTF; null is what a writer gives for NaN or Infinity (JSON has neither), so the bounds can't be trusted.
+    for (const k of ['min', 'max'] as const) {
+      const m = (a as { min?: unknown; max?: unknown })[k];
+      if (m !== undefined && !(Array.isArray(m) && m.every((x) => typeof x === 'number' && Number.isFinite(x))))
+        return `glTF: accessor ${i} has ${k} ${JSON.stringify(m)}; every entry must be a finite number (null means the data holds NaN or Infinity)`;
+    }
     if (a.bufferView === undefined) continue;
     const v = views[a.bufferView];
     if (!v) return `glTF: accessor ${i} uses bufferView ${a.bufferView}, which does not exist (there are ${views.length})`;
@@ -128,6 +134,7 @@ function accessorProblem(json: Gltf): string | null {
 
 /** Read a GLB (binary) or glTF (JSON) file's structure. External buffers and images are not read. */
 export function inspectGltf(data: Uint8Array, opts: InspectOptions = {}): AssetReport {
+  if (!ArrayBuffer.isView(data)) throw new TypeError(`inspectGltf: data must be the file's bytes (a Uint8Array or Buffer), not ${data === null ? 'null' : typeof data}`);
   const dv = new DataView(data.buffer, data.byteOffset, data.byteLength);
   let json: Gltf;
   let bin: Uint8Array | null = null;

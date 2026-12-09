@@ -30,7 +30,14 @@ export interface TrackSpec {
   id: string;
   path: PathSpec;
   speed?: number;
+  /** Gap in metres kept between queued loads. Default 0.05; at most `SCENARIO_LIMITS.maxSpacing`. */
   spacing?: number;
+  /**
+   * Keep `spacing` as a real clear gap where loads queue on a bend (an arc or
+   * a corner), not only along the belt (`TrackOptions.curveSpacing`). Default
+   * true; false spaces loads along the belt only, so boxes may touch on bends.
+   */
+  curveSpacing?: boolean;
   width?: number;
   policy?: 'wait' | 'recirculate';
   /** Downstream node ids, in priority order. */

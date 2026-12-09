@@ -29,6 +29,7 @@ import { DRACO_PAGE, HEAT_KINDS, LIGHTING_PRESETS, buildOpenwopViewer, buildScen
 const HELP = `openflow3d ${VERSION}
 
 Usage:
+  openflow3d --version         print the version
   openflow3d validate <scenario.json>... [--strict]
                                --strict: KPIs that read a counter nothing records are errors, not warnings
   openflow3d run <scenario.json> [--duration s] [--seed n] [--every s] [--csv kpis.csv] [--history loads.csv] [--json] [--strict]
@@ -73,6 +74,18 @@ Errors are one line (or a list of scenario problems); --debug adds the stack tra
 
 const args = process.argv.slice(2);
 const cmd = args.shift();
+const COMMANDS = ['validate', 'run', 'check', 'compare', 'schema', 'build', 'import', 'assets', 'models', 'help'];
+if (cmd === '--version' || cmd === '-v' || cmd === 'version') {
+  if (args.length) fail(`${cmd} takes no arguments (got ${args.join(' ')})`);
+  console.log(VERSION);
+  process.exit(0);
+}
+if (cmd === undefined || cmd === 'help' || cmd === '--help' || cmd === '-h') {
+  console.log(HELP);
+  process.exit(0);
+}
+if (!COMMANDS.includes(cmd))
+  fail(`unknown command "${cmd}"${cmd.startsWith('-') ? ' (give the command first, then its options)' : ''}; commands: ${COMMANDS.filter((c) => c !== 'help').join(', ')} (see openflow3d --help)`);
 const flags = {};
 const BOOL = new Set(['json', 'ktx2', 'keep-names', 'plan', 'dark', 'bottlenecks', 'strict', 'list-layers', 'debug']);
 const files = [];
@@ -202,6 +215,11 @@ function kpiWarnings(file, sim, built) {
   return issues.length > 0;
 }
 
+/** One line: what is missing, then the command's usage. */
+function usage(what, syntax) {
+  fail(`openflow3d ${cmd}: ${what}. Usage: openflow3d ${syntax} (see openflow3d --help)`);
+}
+
 function fail(msg) {
   console.error(msg);
   process.exit(1);
@@ -322,7 +340,8 @@ async function meshoptDecoder() {
 async function main() {
 switch (cmd) {
   case 'import': {
-    if (files.length !== 1 || (!flags.out && !flags['list-layers'])) fail(HELP);
+    if (files.length !== 1) usage(`give one drawing or layout file${files.length ? `, not ${files.length}` : ''}`, 'import <plan.dxf|layout.json> -o <scenario.json>');
+    if (!flags.out && !flags['list-layers']) usage('give -o <scenario.json> for the scenario, or --list-layers', 'import <plan.dxf|layout.json> -o <scenario.json>');
     if (flags.ids !== undefined && !['stable', 'index'].includes(flags.ids)) fail(`--ids must be stable or index, not "${flags.ids}"`);
     const f = files[0];
     let layout;
@@ -382,7 +401,7 @@ switch (cmd) {
     break;
   }
   case 'validate': {
-    if (!files.length) fail(HELP);
+    if (!files.length) usage('give at least one scenario file', 'validate <scenario.json>... [--strict]');
     let bad = 0;
     for (const f of files) {
       const spec = read(f);
@@ -413,7 +432,7 @@ switch (cmd) {
     break;
   }
   case 'run': {
-    if (files.length !== 1) fail(HELP);
+    if (files.length !== 1) usage(`give one scenario file${files.length ? `, not ${files.length}` : ''}`, 'run <scenario.json> [--duration s] [--seed n] [--json]');
     const spec = read(files[0]);
     const issues = validateScenario(spec);
     if (issues.length) fail(issues.map((i) => `${i.path}: ${i.message}`).join('\n'));
@@ -443,7 +462,7 @@ switch (cmd) {
     break;
   }
   case 'check': {
-    if (!files.length) fail(HELP);
+    if (!files.length) usage('give at least one scenario file', 'check <scenario.json>... [--duration s] [--seed n] [--json] [--strict]');
     let bad = 0;
     const all = [];
     for (const f of files) {
@@ -463,7 +482,7 @@ switch (cmd) {
     break;
   }
   case 'compare': {
-    if (files.length < 2) fail(`compare needs two or more scenario files (a baseline and at least one variant), got ${files.length}\n\n${HELP}`);
+    if (files.length < 2) usage(`give two or more scenario files (a baseline and at least one variant), not ${files.length}`, 'compare <a.json> <b.json>... [--seeds 1-10]');
     const variants = files.map((f) => {
       const s = read(f);
       try {
@@ -472,6 +491,16 @@ switch (cmd) {
         fail(`${f}:\n${e.message}`);
       }
       return { name: s.name ?? basename(f, '.json'), scenario: s };
+    });
+    // Variants are told apart by name: two files with the same "name" (a copy not yet renamed) go by their file names, then a number.
+    const seen = new Map();
+    for (const v of variants) seen.set(v.name, (seen.get(v.name) ?? 0) + 1);
+    const taken = new Set();
+    variants.forEach((v, i) => {
+      let n = seen.get(v.name) > 1 ? files[i] : v.name;
+      for (let k = 2; taken.has(n); k++) n = `${files[i]} (${k})`;
+      taken.add(n);
+      v.name = n;
     });
     if (flags.seeds !== undefined) {
       if (flags.seed !== undefined) fail('give --seed or --seeds, not both');
@@ -512,7 +541,7 @@ switch (cmd) {
   case 'assets': {
     const sub = files.shift();
     if (sub === 'inspect') {
-      if (!files.length) fail(HELP);
+      if (!files.length) usage('give at least one model file', 'assets inspect <model.glb>... [--json]');
       const decoder = await meshoptDecoder();
       for (const f of files) {
         let report;
@@ -560,19 +589,20 @@ switch (cmd) {
       const b = statSync(output).size;
       console.log(`${input} ${Math.round(a / 1024)} KB → ${output} ${Math.round(b / 1024)} KB (${Math.round((1 - b / a) * 100)}% smaller)`);
       console.log('Load it with loadModels(): the meshopt decoder is built in.');
-    } else fail(HELP);
+    } else usage(sub === undefined ? 'give a subcommand, inspect or optimize' : `unknown subcommand "${sub}"; it is inspect or optimize`, 'assets inspect <model.glb>... | assets optimize <in.glb> <out.glb>');
     break;
   }
   case 'build': {
     if (flags.target === 'openwop-plugin') {
-      if (!flags.out) fail(HELP);
+      if (!flags.out) usage('give -o <entry.html>', 'build --target openwop-plugin -o <entry.html>');
       if (files.length) fail(`--target openwop-plugin builds a viewer that reads twin artifacts when it runs; it takes no scenario file (got ${files.join(', ')})`);
       const html = buildOpenwopViewer();
       writeFileSync(flags.out, html);
       console.log(`${flags.out}: ${(Buffer.byteLength(html) / 1024).toFixed(0)} KiB: OpenWOP frontend-plugin entry (surface artifact-viewer, hostApi artifact.read)`);
       break;
     }
-    if (files.length !== 1 || !flags.out) fail(HELP);
+    if (files.length !== 1) usage(`give one scenario file${files.length ? `, not ${files.length}` : ''}`, 'build <scenario.json> -o <scene.html>');
+    if (!flags.out) usage('give -o <scene.html> for the page to write', 'build <scenario.json> -o <scene.html>');
     // The page must not replace one of its inputs (the scenario, models.json, strings.json).
     for (const input of [files[0], flags.models, flags.strings])
       if (input && (resolve(input) === resolve(flags.out) || (existsSync(flags.out) && existsSync(input) && realpathSync(input) === realpathSync(flags.out))))
@@ -621,7 +651,8 @@ switch (cmd) {
   }
   case 'models': {
     const sub = files.shift();
-    if (sub !== 'add' || files.length !== 2) fail(HELP);
+    if (sub !== 'add') usage(sub === undefined ? 'give a subcommand: add' : `unknown subcommand "${sub}"; it is add`, 'models add <slot> <model.glb> [--models models.json]');
+    if (files.length !== 2) usage(`give a slot and a model file, not ${files.length} argument${files.length === 1 ? '' : 's'}`, 'models add <slot> <model.glb> [--models models.json]');
     const [slot, model] = files;
     if (flags.up !== undefined && !['y', 'z'].includes(flags.up)) fail(`--up must be y or z, not "${flags.up}"`);
     if (flags.units !== undefined && !(flags.units in FILE_UNITS)) fail(`--units must be one of ${Object.keys(FILE_UNITS).join(', ')}, not "${flags.units}"`);
@@ -695,8 +726,8 @@ switch (cmd) {
     console.log(JSON.stringify(scenarioJsonSchema, null, 2));
     break;
   default:
+    // Unknown commands are refused before the switch; this is `help`.
     console.log(HELP);
-    process.exit(cmd && cmd !== 'help' && cmd !== '--help' ? 1 : 0);
 }
 }
 

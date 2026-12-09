@@ -17,11 +17,14 @@ in → main1 ─┬─ main2 ─┬─ main3 ── spur3 → pack3 ─┐
   of the track, so the stations would all be fed from x = 30 m, whatever their
   positions say. `openflow3d check` warns about it ("connected").
 - Loads draw their `dest` from the three stations: each turns off at its own
-  spur. With 180 cartons an hour at 45 s each, the stations are about 80% busy.
+  spur. 180 cartons an hour split three ways is 60 an hour per station; at
+  45 s each that is 2700 s of work an hour, so the stations are about 75% busy
+  on average (over one hour, seeds 1–3: 67–89% each).
 - The spurs turn 45° and back at a corner, and loads queue around it while a
-  station is busy. Spacing is measured along the belt, so on a corner two
-  boxes at the default 0.05 m gap can touch; the spurs use `"spacing": 0.15`
-  so queued cartons stay apart. Do the same on any queue that bends.
+  station is busy. A track keeps its `spacing` (default 0.05 m) as a real clear
+  gap on bends too (`curveSpacing`, on by default), so queued cartons stay
+  apart on the corner with no extra spacing. `"curveSpacing": false` on a track
+  measures the gap along the belt only, and boxes then touch on corners.
 - To add a station: cut the last piece again, add a spur and a station, and
   add it to the source's `dest` list.
 - To send loads that no station takes to the end of the line, add a sink after

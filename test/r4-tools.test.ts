@@ -283,7 +283,7 @@ describe.skipIf(!distFresh())('CLI: every flag is checked, build targets, compar
     const s = file('c.json', line());
     const r = await cli('compare', s);
     expect(r.code).toBe(1);
-    expect(r.err).toMatch(/compare needs two or more scenario files .*got 1/);
+    expect(r.err).toMatch(/compare: give two or more scenario files .*not 1\. Usage: openflow3d compare/);
   }, 60_000);
 });
 
