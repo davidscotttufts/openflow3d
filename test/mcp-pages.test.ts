@@ -183,6 +183,56 @@ describe.skipIf(!built)('MCP: show_scenario text and build_scene_page', () => {
     }
   }, 60_000);
 
+  it('build_scene_page never replaces a page from `openflow3d build`, a page edited by hand, or one of its pages copied from another folder', async () => {
+    const dir = folder();
+    const other = folder();
+    const s = server(dir);
+    const s2 = server(other);
+    const err = (r: any) => (expect(r.isError).toBe(true), r.content[0].text as string);
+    const run = (args: string[]) =>
+      new Promise<number>((resolve) => spawn(proc.execPath, [`${root}/bin/openflow3d.mjs`, ...args], { cwd: dir, stdio: 'ignore' }).on('exit', resolve));
+    try {
+      await s.init({});
+      await s2.init({});
+      // The regrader's sequence: a page the user built with the CLI, then edited.
+      fs.mkdirSync(join(dir, 'scenes'));
+      expect(await run(['build', 'goods-to-person.json', '-o', 'scenes/userbuilt.html'])).toBe(0);
+      const built = fs.readFileSync(join(dir, 'scenes/userbuilt.html'), 'utf8');
+      expect(built).toContain(MARK);
+      fs.appendFileSync(join(dir, 'scenes/userbuilt.html'), '<!-- my notes -->');
+      const edited = fs.readFileSync(join(dir, 'scenes/userbuilt.html'), 'utf8');
+      expect(err(await s.tool('build_scene_page', { path: 'goods-to-person.json', name: 'userbuilt', seed: 3 }))).toMatch(/Refused to replace "scenes\/userbuilt.html": it was not made by build_scene_page/);
+      expect(fs.readFileSync(join(dir, 'scenes/userbuilt.html'), 'utf8')).toBe(edited);
+      // Not edited at all: a CLI page is still the user's.
+      expect(await run(['build', 'goods-to-person.json', '-o', 'scenes/cli.html'])).toBe(0);
+      const cli = fs.readFileSync(join(dir, 'scenes/cli.html'), 'utf8');
+      expect(err(await s.tool('build_scene_page', { path: 'goods-to-person.json', name: 'cli' }))).toMatch(/not made by build_scene_page/);
+      expect(fs.readFileSync(join(dir, 'scenes/cli.html'), 'utf8')).toBe(cli);
+
+      // A page this tool wrote carries its own mark, and is replaced while unchanged.
+      const own = (await s.tool('build_scene_page', { path: 'goods-to-person.json', name: 'own' })).structuredContent;
+      const page = fs.readFileSync(own.path, 'utf8');
+      expect(page).toMatch(/<meta name="openflow3d-mcp-page" content="build_scene_page [0-9a-f]{16} [0-9a-f]{64}">/);
+      expect((await s.tool('build_scene_page', { path: 'goods-to-person.json', name: 'own', seed: 2 })).structuredContent.replaced).toBe(true);
+      // Once edited by hand (one character, mark untouched), it is the user's.
+      const mine = fs.readFileSync(own.path, 'utf8').replace('<title>', '<title>My ');
+      fs.writeFileSync(own.path, mine);
+      expect(err(await s.tool('build_scene_page', { path: 'goods-to-person.json', name: 'own' }))).toMatch(/changed since/);
+      expect(fs.readFileSync(own.path, 'utf8')).toBe(mine);
+
+      // A page this tool wrote in another folder, copied here: not replaced (the mark names its folder).
+      const theirs = (await s2.tool('build_scene_page', { path: 'goods-to-person.json', name: 'copied' })).structuredContent;
+      fs.copyFileSync(theirs.path, join(dir, 'scenes/copied.html'));
+      expect(err(await s.tool('build_scene_page', { path: 'goods-to-person.json', name: 'copied' }))).toMatch(/not made by build_scene_page in this folder/);
+      expect(fs.readFileSync(join(dir, 'scenes/copied.html'), 'utf8')).toBe(fs.readFileSync(theirs.path, 'utf8'));
+    } finally {
+      s.close();
+      s2.close();
+      fs.rmSync(dir, { recursive: true, force: true });
+      fs.rmSync(other, { recursive: true, force: true });
+    }
+  }, 120_000);
+
   it('an older client (protocol 2025-03-26) gets the path without a resource_link', async () => {
     const dir = folder();
     const s = server(dir);

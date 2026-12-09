@@ -117,6 +117,7 @@ describe('MCP server: tool arguments', () => {
       await err('compare_scenarios', { variants: [{ scenario: queue }] }, /variants: needs at least 2 items/);
       await err('compare_scenarios', { variants: [{ scenario: queue }, { name: 'b' }] }, /variants\[1\]: give `scenario` or `path`/);
       await err('kpi_series', { scenario: queue, every: 0 }, /every: must be greater than 0/);
+      await err('kpi_series', { scenario: queue, duration: 604800, every: 0.0001 }, /every: 0\.0001 s would give more than 500 rows over 604800 s; give at least 1209\.6 s/);
       await err('agent_step', { scenario: queue, drive: [] }, /drive: must not be empty/);
       await err('optimize', { scenario: queue, variables: [], budget: 10 }, /variables: must not be empty/);
       // agent_step: an action index outside the decision's choices.

@@ -35,6 +35,16 @@ describe('validateKpis', () => {
     expect(issues[3]!.message).toMatch(/counter, not a statistic/);
   });
 
+  it('suggests the run-wide orders.completed for a misspelt orders counter, and lists it with what the demand records', () => {
+    const gtp = JSON.parse(readFileSync(new URL('../examples/scenarios/goods-to-person.json', import.meta.url), 'utf8'));
+    const spec = { ...gtp, kpis: [{ name: 'a', count: 'orders.complted' }, { name: 'b', count: 'orders.xyzzyxyzzy' }, { name: 'c', mean: 'orders.cycleTme' }] };
+    const sim = new Simulation({ seed: 1 });
+    const issues = validateKpis(sim, buildScenario(sim, spec));
+    expect(issues[0]!.message).toMatch(/did you mean "orders\.completed"\?/);
+    expect(issues[1]!.message).toMatch(/known: orders\.created, orders\.lines, orders\.completed\)/);
+    expect(issues[2]!.message).toMatch(/did you mean "orders\.cycleTime"\?/);
+  });
+
   it('accepts names recorded during a run (custom counters)', () => {
     const spec = { ...line, kpis: [{ name: 'x', count: 'custom.thing' }] };
     const { sim, built } = runScenario(spec, { duration: 10 });

@@ -8,9 +8,9 @@
 // same answer, so an assistant's numbers can be checked by re-running them.
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { createInterface } from 'node:readline';
 import { VERSION } from '../dist/core/index.js';
 import { buildMcpApp } from './build-scene.mjs';
+import { readLines } from './line-reader.mjs';
 import { writeScenePage, writtenPage } from './mcp-pages.mjs';
 import { ToolPool } from './mcp-pool.mjs';
 import { LIMITS, ROOT, TOOLS, checkArguments, handlers } from './mcp-tools.mjs';
@@ -90,11 +90,11 @@ function present(name, out, ctx) {
     } catch (e) {
       return { content: [{ type: 'text', text: e instanceof Error ? e.message : String(e) }], isError: true };
     }
-    const result = { ...rest, path: w.path, uri: w.uri, replaced: w.replaced };
-    const text = `Wrote ${w.path} (${Math.round(out.bytes / 1024)} KiB): "${out.title}" as an interactive 3D simulation running the openflow3d engine, seed ${out.seed}. It is one self-contained file that works offline. Give the user this path to open in a web browser.${out.warnings?.length ? `\nWarnings: ${out.warnings.join('; ')}` : ''}`;
+    const result = { ...rest, bytes: w.bytes, path: w.path, uri: w.uri, replaced: w.replaced };
+    const text = `Wrote ${w.path} (${Math.round(w.bytes / 1024)} KiB): "${out.title}" as an interactive 3D simulation running the openflow3d engine, seed ${out.seed}. It is one self-contained file that works offline. Give the user this path to open in a web browser.${out.warnings?.length ? `\nWarnings: ${out.warnings.join('; ')}` : ''}`;
     const content = [{ type: 'text', text }];
     // resource_link content arrived in protocol 2025-06-18.
-    if (!ctx.protocol || ctx.protocol >= '2025-06-18') content.push({ type: 'resource_link', uri: w.uri, name: rest.file.split('/').pop(), title: out.title, mimeType: 'text/html', size: out.bytes });
+    if (!ctx.protocol || ctx.protocol >= '2025-06-18') content.push({ type: 'resource_link', uri: w.uri, name: rest.file.split('/').pop(), title: out.title, mimeType: 'text/html', size: w.bytes });
     return { content, structuredContent: result };
   }
   return { content: [{ type: 'text', text: JSON.stringify(out, null, 2) }], structuredContent: out };
@@ -347,33 +347,38 @@ function depthOver(v, max) {
   return false;
 }
 
-const rl = createInterface({ input: process.stdin });
-rl.on('line', (line) => {
-  if (!line.trim() || stopping) return;
-  // The limit is in bytes of UTF-8, as the message arrived (a character is up to 3 bytes for 1 UTF-16 unit).
-  const cap = LIMITS.requestMb * 1024 * 1024;
-  const bytes = line.length * 3 > cap ? Buffer.byteLength(line, 'utf8') : line.length;
-  if (bytes > cap) return error(null, -32600, `Invalid Request: the message is ${megabytes(bytes)}, over this server's limit of ${LIMITS.requestMb} MB (set OPENFLOW3D_MCP_MAX_REQUEST_MB to change it)`);
-  let m;
-  try {
-    m = JSON.parse(line);
-  } catch {
-    return error(null, -32700, 'Parse error');
-  }
-  if (depthOver(m, LIMITS.depth)) {
-    const id = isObject(m) && validId(m.id) ? m.id : null;
-    if (isObject(m) && !('id' in m)) return; // a notification gets no reply
-    return error(id, -32600, `Invalid Request: the message is nested more than ${LIMITS.depth} levels deep (a scenario needs about 10; set OPENFLOW3D_MCP_MAX_DEPTH to change it)`);
-  }
-  // Any bug in a handler answers the request instead of killing the server.
-  const p = onMessage(m).catch((e) => {
-    const id = isObject(m) && validId(m.id) ? m.id : undefined;
-    if (id !== undefined) error(id, -32603, `Internal error: ${e instanceof Error ? e.message : String(e)}`);
-    else process.stderr.write(`openflow3d-mcp: ${e instanceof Error ? e.stack : String(e)}\n`);
-  });
-  inFlight.add(p);
-  void p.finally(() => inFlight.delete(p));
+const tooBig = (bytes) => error(null, -32600, `Invalid Request: the message is ${megabytes(bytes)}, over this server's limit of ${LIMITS.requestMb} MB (set OPENFLOW3D_MCP_MAX_REQUEST_MB to change it)`);
+// A bounded reader: a line over the limit is counted, never kept, so even a
+// line of gigabytes with no newline gets this error instead of ending the
+// process (readline would hold the whole line in memory first).
+readLines(process.stdin, {
+  maxBytes: () => LIMITS.requestMb * 1024 * 1024,
+  onTooLong: (bytes) => {
+    if (!stopping) tooBig(bytes);
+  },
+  onLine: (line) => {
+    if (!line.trim() || stopping) return;
+    let m;
+    try {
+      m = JSON.parse(line);
+    } catch {
+      return error(null, -32700, 'Parse error');
+    }
+    if (depthOver(m, LIMITS.depth)) {
+      const id = isObject(m) && validId(m.id) ? m.id : null;
+      if (isObject(m) && !('id' in m)) return; // a notification gets no reply
+      return error(id, -32600, `Invalid Request: the message is nested more than ${LIMITS.depth} levels deep (a scenario needs about 10; set OPENFLOW3D_MCP_MAX_DEPTH to change it)`);
+    }
+    // Any bug in a handler answers the request instead of killing the server.
+    const p = onMessage(m).catch((e) => {
+      const id = isObject(m) && validId(m.id) ? m.id : undefined;
+      if (id !== undefined) error(id, -32603, `Internal error: ${e instanceof Error ? e.message : String(e)}`);
+      else process.stderr.write(`openflow3d-mcp: ${e instanceof Error ? e.stack : String(e)}\n`);
+    });
+    inFlight.add(p);
+    void p.finally(() => inFlight.delete(p));
+  },
+  // The client closed stdin: answer the requests already received, then stop
+  // the workers so the process can exit.
+  onClose: shutdown,
 });
-// The client closed stdin: answer the requests already received, then stop
-// the workers so the process can exit.
-rl.on('close', shutdown);

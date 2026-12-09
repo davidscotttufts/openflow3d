@@ -52,7 +52,9 @@ Made for an AI assistant, so treat every argument as untrusted input.
 
 - **Files it reads.** A tool's `path` argument can name only a `.json` file
   under the server's working directory. Links are resolved first, so a link
-  can't point outside it, and `..` and absolute paths outside it are refused.
+  can't point outside it, and `..` and absolute paths outside it are refused
+  (a name inside it that only starts with two dots, such as `..notes/a.json`,
+  is inside and can be read).
   "Outside" and "missing" give the same message, so nothing outside can be
   probed. A file that does not hold a scenario (an object with `version` and a
   `nodes` list) is refused without listing its keys, and `diff_scenarios`
@@ -67,9 +69,14 @@ Made for an AI assistant, so treat every argument as untrusted input.
   digits, `-` and `_`, so it can't name another folder or extension (a
   scenario is `.json`, never replaced). `scenes` must be a plain folder: a
   link or a file there is refused, never followed or replaced, and it is
-  created (one level) only if missing. An existing file is replaced only if
-  it is a plain file (not a link) that carries the page builder's generator
-  mark, so a page or any other file of the user's is never overwritten. The
+  created (one level) only if missing. Each page this tool writes carries
+  its own mark (`<meta name="openflow3d-mcp-page">`) with a token for the
+  `scenes` folder and a SHA-256 of the rest of the page. An existing file is
+  replaced only if it is a plain file (not a link) whose mark names this
+  folder and whose content still matches the hash, so a page made by
+  `openflow3d build`, a page edited by hand (even one character), a page this
+  tool wrote in another folder and copied in, and any other file of the
+  user's are never overwritten. The
   page is written to a new temporary file (exclusive create) and renamed
   into place. One server process writes at most 20 pages
   (`OPENFLOW3D_MCP_MAX_PAGES`), and a page may weigh at most 2 MiB. The page
@@ -83,7 +90,12 @@ Made for an AI assistant, so treat every argument as untrusted input.
   `__proto__` key anywhere is refused, and so are `__proto__`, `constructor`
   and `prototype` in a variable name or path. The scenario is validated before
   it runs. Count limits below must be whole numbers, or the server does not
-  start.
+  start, with a one-line message naming the variable.
+- **Malformed input.** A line that is not JSON, not JSON-RPC, nested too deep
+  or over the size limit gets a JSON-RPC error and the server carries on. The
+  size limit is checked as the bytes arrive: a line over it is counted, never
+  held in memory, so even a line of gigabytes with no newline gets the error
+  instead of ending the process.
 - **Resource limits.** Each limit can be changed with an environment variable
   (see "Limits per call" in [docs/ai.md](docs/ai.md)):
 
@@ -114,7 +126,11 @@ gym in `python/`. It trusts its client.
 
 - **Files it reads.** A `scenario` given as a string is read as a JSON file
   path relative to the working directory. Any file the process can read is
-  allowed (there is no sandbox), but its text is never quoted in an error.
+  allowed (there is no sandbox). An error about the file never quotes its
+  text: a file that can't be read or isn't JSON is named, nothing more, and a
+  JSON file that isn't a valid scenario gets the usual validation messages,
+  which name the paths at fault (such as `$.password: unknown field`) but not
+  the values.
 - **What it writes.** Nothing. It makes no network requests.
 - **Input checks.** `__proto__` keys are refused, as above. A line that isn't
   a JSON object, or whose `params` aren't an object, gets an error reply and the

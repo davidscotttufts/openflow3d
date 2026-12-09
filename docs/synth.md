@@ -39,7 +39,9 @@ Reading the pixels back gives, for each visible load:
 
 Each annotation also carries the load's id, kind and destination. A load
 mostly hidden behind a rack keeps only its visible part. Loads smaller than
-`minArea` pixels are dropped.
+`minArea` pixels are dropped. `regionsFromIds` takes only `bottomUp` (true or
+false) and `minArea` (0 or more); `cocoDataset` needs a different `file` for
+each frame. Anything else throws naming it.
 
 **Reproducibility.** The same scenario, seed, time and camera give the same
 labels.

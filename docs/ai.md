@@ -25,10 +25,10 @@ openflow3d-mcp` gives the same server.
 | `validate_scenario` | Problems with exact JSON paths and "did you mean" hints |
 | `run_scenario` | KPIs, every counter, and the busiest parts, measured after an optional warm-up |
 | `compare_scenarios` | Variants on the same seed, with % changes against the first |
-| `capacity_sweep` | Throughput at a range of demand rates and seeds: the knee, the capacity and the binding resource |
+| `capacity_sweep` | Throughput at a range of demand rates and seeds: the knee, the capacity and the binding resource. Throughput is a counter of finished work (`orders.completed` by default); a counter of what arrives, such as `orders.created`, follows demand whether or not the system keeps up, so the result then carries a `warning` |
 | `check_scenario` | Sanity checks on a run: loads conserved, Little's law, no growing backlog (loads in the system, open orders, waiting crew tasks, trucks in the yard), no dropped arrivals, utilisation and KPIs in range (and some defined), every load destination reachable (also on single-exit tracks), a time step fine for the process times and speeds, no overloaded or unused station, fed stations at their track's end, every sink reached (except a sink fed only by a sorter's reject chute, which stays empty when nothing is rejected) |
 | `explain_bottleneck` | What limits throughput: utilisation, shifting-bottleneck shares, and the next constraint, in a sentence |
-| `kpi_series` | KPIs and loads in the system over time, one row per interval |
+| `kpi_series` | KPIs and loads in the system over time, one row per interval (`every` seconds, at least the duration / 500, so at most 500 rows; a shorter `every` is an error naming the shortest allowed) |
 | `diff_scenarios` | What changed between two valid scenarios, as JSON paths (nodes, demand and failures matched by id; a change of their order, which can change results, is reported with `order: true`) |
 | `sweep_parameters` | Scenario variants from decision variables, all over the same seeds, with confidence intervals |
 | `optimize` | CMA-ES search over decision variables for the best KPI, optionally with a cost per unit |
@@ -69,8 +69,11 @@ valid but probably wrong (`settings`, e.g. crew breaks given in minutes), and a
 scenario with no KPIs. In code, use `staticChecks` from `openflow3d` (no run
 needed) with `FlowMonitor` and `sanityChecks` from `openflow3d/ai`; on the
 command line, `openflow3d check scenario.json` gives all of them (exits 1 on a
-failure, and on a warning with `--strict`). `mmcReference` gives Erlang C
-figures to check a queue against. For layouts that are right from the start,
+failure, and on a warning with `--strict`). `mmcReference(rate, service,
+servers)` gives Erlang C figures to check a queue against (computed by the
+Erlang B recurrence, so it stays finite for thousands of servers; `rate` must
+be 0 or more, `service` greater than 0 and `servers` a whole number of at least
+1, or it throws naming the argument). For layouts that are right from the start,
 copy a pattern from the [scenario cookbook](cookbook/README.md).
 
 **Warm-up.** `run_scenario`, `capacity_sweep`, `explain_bottleneck` and
@@ -137,8 +140,11 @@ A scenario that makes events without end (a source with a rate of 1e12, or a
 zero interval) cannot hold a worker: the wall-clock limit stops it and the
 error says what to look for. A request over the size or depth limit is
 answered with `-32600 Invalid Request`, naming the limit; the size is measured
-in bytes of UTF-8. Count limits (seeds, runs, points, actions, tasks, depth)
-must be whole numbers, or the server stops at start with a message.
+in bytes of UTF-8. A line over the size limit is counted, never held in memory,
+so even a line of gigabytes with no newline gets that error and the server
+carries on. Every limit must be a positive number, and the count limits
+(seeds, runs, points, actions, tasks, depth, pages) whole numbers, or the server
+stops at start with a one-line message naming the variable.
 
 **Long runs.** Tool calls run on a pool of worker threads, up to four, so a
 sweep or an optimisation never blocks other calls. `scenario_schema` and
@@ -233,7 +239,11 @@ size and a `resource_link` to a `file://` URI (protocol 2025-06-18 and later),
 which `resources/read` serves for pages written in the same session; the HTML
 never goes into the assistant's context. The server's only write is fenced:
 `scenes` must be a plain folder (not a link); an existing file is replaced
-only if it is a plain file this tool made; the page is written to a new
+only if it is a plain file this tool wrote in this folder and nobody has
+changed since (each page it writes carries its own mark,
+`<meta name="openflow3d-mcp-page">`, with a token for the folder and a SHA-256
+of the rest of the page), so a page from `openflow3d build`, a page edited by
+hand or one copied in from another folder is never replaced; the page is written to a new
 temporary file and renamed into place; and one session writes at most 20
 pages (`OPENFLOW3D_MCP_MAX_PAGES`). See [SECURITY.md](../SECURITY.md).
 
@@ -241,7 +251,7 @@ pages (`OPENFLOW3D_MCP_MAX_PAGES`). See [SECURITY.md](../SECURITY.md).
 (`server/discover`, a protocol version with each request) and older clients
 (`initialize`). Malformed messages get JSON-RPC errors (-32700 parse,
 -32600 invalid request, -32602 invalid params, -32603 internal) and never stop
-the server. `agent_step` keeps no state between calls: the seed and the
+the server, a line of any size included (see the size limit above). `agent_step` keeps no state between calls: the seed and the
 list of earlier choices rebuild the run exactly.
 Ask, for example:
 
