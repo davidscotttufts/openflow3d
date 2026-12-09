@@ -337,3 +337,19 @@ describe.skipIf(!distFresh())('CLI: strict numbers, caps, compare without shared
     expect(r.out).toMatch(/: 0\.0000\d+ × 0\.0000\d+ × 0\.0000\d+ m/);
   }, 60_000);
 });
+
+describe.skipIf(!distFresh())('the no-bundler global leaves the authoring tools out', () => {
+  it('stubs the schema, DXF/layout import, conveyorGraph, staticChecks, validateKpis and USDZ export with a clear error (about 14 KiB gzipped)', async () => {
+    const { readFileSync } = await mod('node:fs');
+    const code: string = readFileSync(new URL('../dist/standalone/openflow3d.js', import.meta.url), 'utf8');
+    for (const n of ['scenarioJsonSchema', 'layoutToScenario', 'dxfToLayout', 'dxfLayers', 'parseDxf', 'conveyorGraph', 'graphToScenario', 'staticChecks', 'validateKpis', 'exportUSDZ', 'flattenForExport'])
+      expect(code, n).toContain(`${n} is in the npm package and the openflow3d CLI, not the standalone script`);
+    // Their code is gone: the DXF reader's binary check and the schema's $id.
+    expect(code).not.toContain('AutoCAD Binary DXF');
+    expect(code).not.toContain('schema/scenario-v1.json');
+    // What a page uses is still there.
+    expect(code).toContain('scenarioTimeline');
+    // The page bundles never had them.
+    expect(readFileSync(new URL('../dist/standalone/scene.js', import.meta.url), 'utf8')).not.toContain('AutoCAD Binary DXF');
+  });
+});

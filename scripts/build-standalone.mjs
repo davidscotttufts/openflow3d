@@ -39,6 +39,30 @@ const noWebGPU = {
     }));
   },
 };
+// The authoring tools that run in the CLI, the MCP server or a build step, not
+// in a page: in the no-bundler global (openflow3d.js) they are stubs that
+// throw, which keeps about 14 KiB (gzipped) out of every page that loads it.
+// The page bundles (scene.js and the others) never import them anyway.
+const TOOLS_OUT = {
+  'scenario/schema.ts': ['scenarioJsonSchema'],
+  'scenario/layout.ts': ['layoutToScenario', 'dxfToLayout', 'dxfLayers', 'parseDxf'],
+  'scenario/graph.ts': ['conveyorGraph', 'graphToScenario'],
+  'scenario/static-checks.ts': ['staticChecks'],
+  'scenario/kpicheck.ts': ['validateKpis'],
+  'three/usd.ts': ['exportUSDZ', 'flattenForExport'],
+};
+const toolsOut = {
+  name: 'tools-out',
+  setup(b) {
+    for (const [path, names] of Object.entries(TOOLS_OUT))
+      b.onLoad({ filter: new RegExp(`[\\/]src[\\/]${path.replace('/', '[\\/]').replace('.', '\\.')}$`) }, () => {
+        const why = (n) => `"${n} is in the npm package and the openflow3d CLI, not the standalone script"`;
+        // scenarioJsonSchema is an object: any use of it throws the same way.
+        const stub = (n) => (n === 'scenarioJsonSchema' ? `export const ${n} = new Proxy({}, { get() { throw new Error(${why(n)}); } });` : `export function ${n}() { throw new Error(${why(n)}); }`);
+        return { contents: names.map(stub).join('\n'), loader: 'js' };
+      });
+  },
+};
 let over = false;
 for (const [entry, file, globalName] of entries) {
   await build({
@@ -54,7 +78,7 @@ for (const [entry, file, globalName] of entries) {
     logLevel: 'error',
     // Not an ES module: give modules that resolve files against their own URL the page's URL.
     define: { 'import.meta.url': 'document.baseURI' },
-    plugins: [noWebGPU],
+    plugins: file === 'openflow3d.js' ? [noWebGPU, toolsOut] : [noWebGPU],
   });
   // tsc's map for this file describes the module it compiled, not this bundle.
   rmSync(join(outdir, `${file}.map`), { force: true });

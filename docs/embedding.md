@@ -97,7 +97,7 @@ node examples/capture/capture.mjs scene.html out.mp4 --from 0 --to 600 --fps 30 
 
 ## Without a bundler
 
-`dist/standalone/openflow3d.js` puts the whole library, with three.js, in one global, `OpenFlow3D`:
+`dist/standalone/openflow3d.js` puts the library, with three.js, in one global, `OpenFlow3D`. To stay small it leaves out the authoring tools a page doesn't run (they throw, saying so): the JSON Schema (`scenarioJsonSchema`), DXF and layout import (`dxfToLayout`, `dxfLayers`, `parseDxf`, `layoutToScenario`), `conveyorGraph` and `graphToScenario`, `staticChecks`, `validateKpis`, and USDZ export (`exportUSDZ`, `flattenForExport`). Use the npm package or the `openflow3d` CLI for those.
 
 ```html
 <script src="openflow3d.js"></script>
