@@ -8,7 +8,7 @@ const L = SCENARIO_LIMITS;
 /** A seed must be a whole number from 0 to 2^32 − 1. */
 export function checkSeed(seed: unknown, where: string): void {
   if (!(typeof seed === 'number' && Number.isInteger(seed) && seed >= 0 && seed <= L.maxSeed))
-    throw new Error(`${where}: seed ${String(seed)} must be a whole number from 0 to ${L.maxSeed} (2^32 − 1)`);
+    throw new Error(`${where}: seed ${typeof seed === 'string' ? `"${seed}" is a string; it` : String(seed)} must be a whole number from 0 to ${L.maxSeed} (2^32 − 1)`);
 }
 
 /**
@@ -24,6 +24,11 @@ export function checkSeeds(seeds: unknown, where: string): void {
     if (seen.has(s)) throw new Error(`${where}: seed ${s} is given twice; replications need distinct seeds (the same seed repeats the same run, so the interval would be falsely narrow)`);
     seen.add(s);
   });
+}
+
+/** undefined, "shared" or "separate". */
+export function checkStreams(streams: unknown, where: string): void {
+  if (streams !== undefined && streams !== 'shared' && streams !== 'separate') throw new Error(`${where}: streams must be "shared" or "separate", not ${JSON.stringify(streams) ?? String(streams)}`);
 }
 
 /** undefined, or seconds > 0 and at most SCENARIO_LIMITS.maxDuration. */

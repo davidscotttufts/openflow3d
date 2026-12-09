@@ -425,6 +425,41 @@ export function dxfToLayout(text: string, opts: DxfOptions = {}): Layout {
     if (points.length < 2 || points.every((p) => dist(p, points[0]!) < 1e-9)) return warn(`${what(e)}: ${points.length < 2 ? 'fewer than two points' : 'zero length'}, skipped`);
     pieces.push({ points, ...(reversible ? { reversible } : {}), ...(opts.stableIds ? { key: key(e, points) } : {}) });
   };
+  // Arcs, circles, blocks and 2D polylines are stored in their object coordinate system (OCS),
+  // set by the extrusion direction (210/220/230). A mirrored entity (MIRROR in CAD) has extrusion
+  // (0, 0, -1): its OCS x axis is world -x. Map OCS points to the plan with the DXF arbitrary-axis
+  // rule; a tilted extrusion is projected onto the plan, with a warning.
+  const ocs = (e: DxfEntity, elevationCode: number) => {
+    if (!e.codes.some((c) => c[0] === 210 || c[0] === 220 || c[0] === 230)) return null;
+    let nx = num(e, 210, 0);
+    let ny = num(e, 220, 0);
+    let nz = num(e, 230, 1);
+    const len = Math.hypot(nx, ny, nz);
+    if (!(len > 0) || !Number.isFinite(len)) return null;
+    nx /= len;
+    ny /= len;
+    nz /= len;
+    if (Math.abs(nx) < 1e-12 && Math.abs(ny) < 1e-12 && nz > 0) return null;
+    // Ax = (Wy or Wz) x N, Ay = N x Ax (AutoCAD's arbitrary axis algorithm).
+    let ax: [number, number, number] = Math.abs(nx) < 1 / 64 && Math.abs(ny) < 1 / 64 ? [nz, 0, -nx] : [-ny, nx, 0];
+    const al = Math.hypot(...ax);
+    ax = [ax[0] / al, ax[1] / al, ax[2] / al];
+    const ay: [number, number, number] = [ny * ax[2] - nz * ax[1], nz * ax[0] - nx * ax[2], nx * ax[1] - ny * ax[0]];
+    if (Math.abs(nz) < 1 - 1e-9) warn(`${what(e)}: drawn on a tilted plane (extrusion ${nx.toFixed(3)}, ${ny.toFixed(3)}, ${nz.toFixed(3)}); projected onto the plan`);
+    const oz = num(e, elevationCode, 0) * k;
+    return {
+      point: (p: [number, number]): [number, number] => [p[0] * ax[0] + p[1] * ay[0] + oz * nx, p[0] * ax[1] + p[1] * ay[1] + oz * ny],
+      /** A direction given as an OCS angle in degrees, as a plan angle in degrees. */
+      angle: (deg: number) => {
+        const c = Math.cos((deg * Math.PI) / 180);
+        const s = Math.sin((deg * Math.PI) / 180);
+        return (Math.atan2(c * ax[1] + s * ay[1], c * ax[0] + s * ay[0]) * 180) / Math.PI;
+      },
+    };
+  };
+  // 3D polylines (flag 8) and meshes (16, 64) have world coordinates; 2D ones are in the OCS.
+  const polylineOcs = (e: DxfEntity) => (e.type === 'POLYLINE' && Number(e.codes.find((c) => c[0] === 70)?.[1] ?? 0) & (8 | 16 | 64) ? null : ocs(e, 38));
+  const plan = (o: ReturnType<typeof ocs>, pts: [number, number][]) => (o ? pts.map(o.point) : pts);
   const station = (e: DxfEntity, s: Layout['stations'][number]) => {
     if (nan(e, [s.at, [s.yaw ?? 0, 0]])) return;
     stations.push(s);
@@ -433,7 +468,7 @@ export function dxfToLayout(text: string, opts: DxfOptions = {}): Layout {
   for (const e of entities) {
     if (convLayer.test(e.layer)) {
       if (e.type === 'LINE') piece(e, [[num(e, 10) * k, num(e, 20) * k], [num(e, 11) * k, num(e, 21) * k]]);
-      else if (e.type === 'LWPOLYLINE' || e.type === 'POLYLINE') piece(e, polyline(e, k));
+      else if (e.type === 'LWPOLYLINE' || e.type === 'POLYLINE') piece(e, plan(polylineOcs(e), polyline(e, k)));
       // An ARC is always stored counter-clockwise, whatever way the belt runs: let the join turn it round.
       else if (e.type === 'ARC') {
         // A radius ≤ 0 (some exporters write a mirrored arc so) would put the arc on the far side of its centre.
@@ -443,20 +478,21 @@ export function dxfToLayout(text: string, opts: DxfOptions = {}): Layout {
           else warn(`${what(e)}: radius ${r} must be > 0, skipped`);
           continue;
         }
-        piece(e, arcPoints(num(e, 10) * k, num(e, 20) * k, r * k, num(e, 50), num(e, 51)), true);
+        piece(e, plan(ocs(e, 30), arcPoints(num(e, 10) * k, num(e, 20) * k, r * k, num(e, 50), num(e, 51))), true);
       }
     } else if (stLayer.test(e.layer)) {
       if (e.type === 'INSERT' || e.type === 'CIRCLE' || e.type === 'POINT') {
-        station(e, { at: [num(e, 10) * k, num(e, 20) * k], yaw: e.type === 'INSERT' ? -num(e, 50) : 0 });
+        // A POINT is in world coordinates; a CIRCLE's centre and an INSERT's base point are in the OCS.
+        const o = e.type === 'POINT' ? null : ocs(e, 30);
+        const at: [number, number] = [num(e, 10) * k, num(e, 20) * k];
+        station(e, { at: o ? o.point(at) : at, yaw: e.type === 'INSERT' ? -(o ? o.angle(num(e, 50)) : num(e, 50)) : 0 });
       } else if (e.type === 'LWPOLYLINE' || e.type === 'POLYLINE') {
-        const p = polyline(e, k);
+        const p = plan(polylineOcs(e), polyline(e, k));
         if (!p.length) {
           warn(`${what(e)}: a polyline with no points, skipped`);
           continue;
         }
-        const cx = p.reduce((s, q) => s + q[0], 0) / p.length;
-        const cy = p.reduce((s, q) => s + q[1], 0) / p.length;
-        station(e, { at: [cx, cy] });
+        station(e, { at: footprintCentre(p) });
       }
     }
   }
@@ -474,6 +510,35 @@ export function dxfToLayout(text: string, opts: DxfOptions = {}): Layout {
     conveyors: lines.map((l) => ({ id: unique(`conveyor-${l.key}`), points: l.points })),
     stations: stations.map((s, i) => ({ id: unique(`station-${stationKeys[i]}`), ...s })),
   };
+}
+
+/**
+ * The centre of a station's outline: the area centroid of the polygon, so a
+ * repeated closing vertex or the extra points of a bulged edge don't pull it
+ * toward one corner. An outline with no area (a line) gives the mean of its
+ * distinct points.
+ */
+function footprintCentre(p: [number, number][]): [number, number] {
+  const pts = p.length > 1 && dist(p[0]!, p[p.length - 1]!) < 1e-9 ? p.slice(0, -1) : p;
+  // Relative to the first point, so a plan far from the origin keeps its precision.
+  const [ox, oy] = pts[0]!;
+  let a = 0;
+  let cx = 0;
+  let cy = 0;
+  for (let i = 0; i < pts.length; i++) {
+    const x0 = pts[i]![0] - ox;
+    const y0 = pts[i]![1] - oy;
+    const x1 = pts[(i + 1) % pts.length]![0] - ox;
+    const y1 = pts[(i + 1) % pts.length]![1] - oy;
+    const c = x0 * y1 - x1 * y0;
+    a += c;
+    cx += (x0 + x1) * c;
+    cy += (y0 + y1) * c;
+  }
+  let w = 0;
+  for (let i = 0; i < pts.length; i++) w = Math.max(w, dist(pts[i]!, pts[0]!));
+  if (Math.abs(a) > 1e-9 * Math.max(w * w, 1e-12)) return [ox + cx / (3 * a), oy + cy / (3 * a)];
+  return [pts.reduce((s, q) => s + q[0], 0) / pts.length, pts.reduce((s, q) => s + q[1], 0) / pts.length];
 }
 
 /** A short, stable hash (FNV-1a, 32 bits, base 36). */

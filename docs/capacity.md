@@ -6,13 +6,16 @@ see where achieved throughput stops keeping up — the **knee** — and which
 resource is busiest there — the **bottleneck**.
 
 ```ts
+import { createRequire } from 'node:module';
 import { capacitySweep } from 'openflow3d';
-import { ScenarioPool } from 'openflow3d/worker';
+import { ScenarioPool, nodeWorker } from 'openflow3d/worker';
 import { CapacityCurve } from 'openflow3d/react';
 
-// The worker script ships as openflow3d/standalone/worker.js. import.meta.resolve finds it in
-// Node and in bundlers that support it; otherwise copy the file next to your page and use its URL.
-const pool = new ScenarioPool(() => new Worker(import.meta.resolve('openflow3d/standalone/worker.js')));
+// The worker script ships as openflow3d/standalone/worker.js. Node has no global Worker:
+// nodeWorker runs the script on worker_threads.
+const pool = new ScenarioPool(nodeWorker(createRequire(import.meta.url).resolve('openflow3d/standalone/worker.js')));
+// In a browser, copy worker.js next to your page (or let a bundler resolve it) and use
+//   new ScenarioPool(() => new Worker(new URL('worker.js', location.href)))
 const withRate = (spec, rate) => ({ ...spec, demand: spec.demand.map((d) => ({ ...d, rate })) });
 
 const result = await capacitySweep({
@@ -29,9 +32,10 @@ const result = await capacitySweep({
   },
 });
 
-// result.knee: the highest load still kept up with (≥ 95% by default)
+// result.knee: the highest load still kept up with (≥ 95% by default), even if a lower one
+//   falls short (throughput at a light load is noisy in short runs); null if none keeps up
 // result.capacity: the most throughput seen
-// result.binding: the busiest resource where it stops keeping up
+// result.binding: the busiest resource at the first load above the knee that is not kept up with
 // result.points[i].summary: mean throughput at that load ± a 95% half-width over the seeds
 <CapacityCurve result={result} unit="orders/h" />;
 ```

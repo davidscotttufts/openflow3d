@@ -76,7 +76,8 @@ Usage:
                                scenario) are warnings, errors with --strict; --proof puts the evidence in
                                the page, where a viewer can repeat the reference run in their own browser;
                                the equipment records the scenario names (equip) go in the page too, shown
-                               when a node is clicked (from --equipment, else the generic library)
+                               when a node is clicked (from --equipment, else the generic library);
+                               a page over --budget KiB (default 2048) is still written, and the exit code is 1
   openflow3d build --target openwop-plugin -o entry.html
                                viewer page for an OpenWOP frontend-plugin pack (reads canvas.twin3d artifacts)
   openflow3d import <plan.dxf|layout.json> -o <scenario.json> [--scale m-per-unit] [--process s] [--rate per-hour]
@@ -104,7 +105,8 @@ const cmd = args.shift();
 const COMMANDS = ['validate', 'run', 'check', 'compare', 'prove', 'verify', 'size', 'equip', 'schema', 'build', 'import', 'assets', 'models', 'help'];
 if (cmd === '--version' || cmd === '-v' || cmd === 'version') {
   if (args.length) fail(`${cmd} takes no arguments (got ${args.join(' ')})`);
-  console.log(VERSION);
+  // A clone of main prints the same version as the npm release it follows, but can do more: say which it is.
+  console.log(existsSync(new URL('../.git', import.meta.url)) ? `${VERSION} (source checkout; may be newer than the npm release ${VERSION})` : VERSION);
   process.exit(0);
 }
 if (cmd === undefined || cmd === 'help' || cmd === '--help' || cmd === '-h') {
@@ -123,7 +125,10 @@ const setFlag = (key, value) => {
 };
 for (let i = 0; i < args.length; i++) {
   const a = args[i];
-  if (a === '-o') setFlag('out', args[++i]);
+  if (a === '-o') {
+    if (args[i + 1] === undefined) fail('-o needs a value (the file to write)');
+    setFlag('out', args[++i]);
+  }
   else if (a.startsWith('--')) {
     const key = a.slice(2);
     if (BOOL.has(key)) setFlag(key, true);
@@ -280,6 +285,18 @@ function fail(msg) {
   process.exit(1);
 }
 
+/** Whether two paths name the same file: the same resolved path, or (both existing) the same file through a link or a case-insensitive name. */
+function sameFile(a, b) {
+  if (resolve(a) === resolve(b)) return true;
+  try {
+    const x = statSync(a);
+    const y = statSync(b);
+    return x.dev === y.dev && x.ino === y.ino;
+  } catch {
+    return false;
+  }
+}
+
 /**
  * models add --scenario: warn when a load:<kind> or vehicle:<kind> slot names a
  * kind the scenario never gives (a warning, as code and policies can make
@@ -399,6 +416,7 @@ switch (cmd) {
     if (!flags.out && !flags['list-layers']) usage('give -o <scenario.json> for the scenario, or --list-layers', 'import <plan.dxf|layout.json> -o <scenario.json>');
     if (flags.ids !== undefined && !['stable', 'index'].includes(flags.ids)) fail(`--ids must be stable or index, not "${flags.ids}"`);
     const f = files[0];
+    if (flags.out && sameFile(f, flags.out)) fail(`${flags.out}: the output is the input file ${f}; write the scenario to another file`);
     let layout;
     if (/\.(dxf|dwg)$/i.test(f)) {
       let text;
@@ -432,6 +450,10 @@ switch (cmd) {
       for (const l of table) console.error(l);
     } else {
       if (flags['list-layers']) fail('--list-layers reads a DXF drawing');
+      // These read a drawing; a JSON layout is already in metres with its own ids, so taking them
+      // silently would hide a mistake (a layout in millimetres run 1000 times too big).
+      const dxfOnly = ['scale', 'conveyor-layer', 'station-layer', 'ids'].filter((k) => flags[k] !== undefined);
+      if (dxfOnly.length) fail(`${f}: ${dxfOnly.map((k) => `--${k}`).join(', ')} ${dxfOnly.length === 1 ? 'reads' : 'read'} a DXF drawing; a JSON layout is in metres, so scale its points and name its pieces in the file`);
       layout = read(f);
     }
     if (!layout || typeof layout !== 'object' || Array.isArray(layout)) fail(`${f}: a layout must be a JSON object { conveyors: [{ points: [[x, y], ...] }], stations: [{ at: [x, y] }] }`);
@@ -488,6 +510,10 @@ switch (cmd) {
   }
   case 'run': {
     if (files.length !== 1) usage(`give one scenario file${files.length ? `, not ${files.length}` : ''}`, 'run <scenario.json> [--duration s] [--seed n] [--json]');
+    // --csv and --history must not replace the scenario they read, or each other.
+    for (const k of ['csv', 'history'])
+      if (flags[k] && sameFile(files[0], flags[k])) fail(`${flags[k]}: the --${k} output is the input file ${files[0]}; write it to another file`);
+    if (flags.csv && flags.history && sameFile(flags.csv, flags.history)) fail(`${flags.csv}: --csv and --history name the same file; give each its own`);
     const spec = read(files[0]);
     const issues = validateScenario(spec);
     if (issues.length) fail(issues.map((i) => `${i.path}: ${i.message}`).join('\n'));
@@ -869,6 +895,16 @@ switch (cmd) {
     if (report.extensionsRequired.includes('KHR_draco_mesh_compression'))
       console.error(`warning: ${model}: ${DRACO_PAGE}. openflow3d build refuses it; loadModels needs { dracoDecoderPath } for it.`);
     const p = report.placement;
+    // The guess reads the size alone, so a 60 cm tote drawn in centimetres (60 units) looked like 60 m.
+    // A load is carried: more than 4 m across in metres is implausible, so take centimetres (or mm).
+    if (p && slot.startsWith('load:') && flags.units === undefined && flags.scale === undefined && p.units === 'm') {
+      const L = Math.max(...[0, 1, 2].map((k) => report.bounds.max[k] - report.bounds.min[k]));
+      if (L > 4) {
+        p.units = L <= 400 ? 'cm' : 'mm';
+        p.scale = FILE_UNITS[p.units];
+        p.unitsReason = `${Number(L.toPrecision(3))} units across is too big for a load in metres; assumed ${p.units === 'cm' ? 'centimetres' : 'millimetres'}; give --units if not`;
+      }
+    }
     const scale = flags.units !== undefined ? FILE_UNITS[flags.units] : flags.scale !== undefined ? num('scale') : p?.scale ?? 1;
     const up = flags.up ?? p?.up ?? 'y';
     // Real paths, so a symlinked folder (macOS /var -> /private/var) gives a short relative path.
@@ -915,6 +951,7 @@ switch (cmd) {
     break;
   }
   case 'schema':
+    if (files.length) fail(`schema takes no arguments (got ${files.join(' ')}); it prints the scenario JSON Schema`);
     console.log(JSON.stringify(scenarioJsonSchema, null, 2));
     break;
   default:

@@ -3,7 +3,7 @@
 // (scripts/validation.mjs); these are shorter runs with wider tolerances, for CI.
 import { describe, expect, it } from 'vitest';
 import { runYielding } from './helpers/yielding.js';
-import { Buffer, LoopSorter, Path, Simulation, Sink, Source, Station, VerticalLift, runScenario, vec3 } from '../src/core/index.js';
+import { Buffer, LoopSorter, Path, Simulation, Sink, Source, Station, VerticalLift, buildScenario, vec3 } from '../src/core/index.js';
 
 type Service = (s: Simulation) => number;
 
@@ -91,7 +91,9 @@ describe('validation against analytic equipment capacity', { timeout: 60_000 }, 
           { type: 'sorter', id: 'so', speed, pitch, maxLaps: 3, path: { start: [0, 0.8, 0], segments: [{ straight: 40 }, { arc: [5, 180] }, { straight: 40 }, { arc: [5, 180] }] }, inducts: ind, chutes: [{ at: 60, to: 'out' }] },
         ],
       };
-      const { sim } = runScenario(spec, { duration: 0 });
+      // Built, not run: the test steps it itself (runScenario refuses a duration of 0).
+      const sim = new Simulation({ dt: spec.dt });
+      buildScenario(sim, spec);
       const so = sim.node('so') as LoopSorter;
       const cap = (3600 * speed) / so.pitch; // the pitch evens out to a whole number of carriers on the loop
       expect((await rate(sim, 'out.consumed', 600, 3600)) / cap).toBeCloseTo(1, 2);

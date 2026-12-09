@@ -85,7 +85,9 @@ interface Seg extends GraphSegment {
  * a chain between junctions; flow follows a piece's known `flow`, then the
  * markers, then the way most pieces were drawn. Then the usual drawing faults
  * are repaired: small gaps at modules are closed, stub artefacts pruned, tiny
- * cycles cut, and square corners rounded so loads can follow them.
+ * cycles cut, and square corners rounded so loads can follow them. The end of
+ * a piece at least `stub` long that meets the middle of a straight piece (a
+ * T-junction) splits that piece there, so the branch joins it rather than ending in nothing.
  * `graphToScenario` makes a scenario from the result.
  */
 export function conveyorGraph(input: ConveyorGraphInput, opts: ConveyorGraphOptions = {}): ConveyorGraph {
@@ -113,7 +115,7 @@ export function conveyorGraph(input: ConveyorGraphInput, opts: ConveyorGraphOpti
     return n;
   };
   const segs: Seg[] = [];
-  for (const s of input.segments) {
+  for (const s of splitAtTees(input.segments, MERGE, MERGE_H, STUB)) {
     const seg = { ...s, A: nodeAt(s.a), B: nodeAt(s.b) } as Seg;
     if (seg.A === seg.B) continue;
     seg.A.segs.push(seg);
@@ -322,6 +324,64 @@ export function conveyorGraph(input: ConveyorGraphInput, opts: ConveyorGraphOpti
     sinks: kept.filter((r) => !r.exits.length).map((r) => r.id),
     stats: { nodes: nodes.length, snapped, pruned: gone.size, rounded },
   };
+}
+
+/**
+ * Split straight pieces where the end of another piece at least `stub` long
+ * meets their middle (within `merge` in plan and `mergeHeight` in height), so
+ * a T-junction drawn without a break in the through piece becomes a node.
+ * Arcs are not split.
+ */
+function splitAtTees(segments: readonly GraphSegment[], merge: number, mergeH: number, stub: number): GraphSegment[] {
+  // Only the ends of pieces at least `stub` long: a shorter piece touching a belt's middle is the kind of
+  // drawing artefact that is pruned, and splitting the belt for it would leave the belt in pieces.
+  const ends = segments.filter((s) => Math.hypot(s.b[0] - s.a[0], s.b[2] - s.a[2]) >= stub).flatMap((s) => [s.a, s.b]);
+  const out: GraphSegment[] = [];
+  for (const s of segments) {
+    if (s.arc) {
+      out.push(s);
+      continue;
+    }
+    const dx = s.b[0] - s.a[0];
+    const dz = s.b[2] - s.a[2];
+    const l2 = dx * dx + dz * dz;
+    const l = Math.sqrt(l2);
+    if (l <= 2 * merge) {
+      out.push(s);
+      continue;
+    }
+    const x0 = Math.min(s.a[0], s.b[0]) - merge;
+    const x1 = Math.max(s.a[0], s.b[0]) + merge;
+    const z0 = Math.min(s.a[2], s.b[2]) - merge;
+    const z1 = Math.max(s.a[2], s.b[2]) + merge;
+    const cuts: number[] = [];
+    for (const p of ends) {
+      if (p === s.a || p === s.b || p[0] < x0 || p[0] > x1 || p[2] < z0 || p[2] > z1) continue;
+      const t = ((p[0] - s.a[0]) * dx + (p[2] - s.a[2]) * dz) / l2;
+      // Not within `merge` of an end (that is already a node).
+      if (t * l < merge || (1 - t) * l < merge) continue;
+      const qx = s.a[0] + t * dx;
+      const qz = s.a[2] + t * dz;
+      const qy = s.a[1] + t * (s.b[1] - s.a[1]);
+      if (Math.hypot(p[0] - qx, p[2] - qz) < merge && Math.abs(p[1] - qy) < mergeH) cuts.push(t);
+    }
+    if (!cuts.length) {
+      out.push(s);
+      continue;
+    }
+    cuts.sort((x, y) => x - y);
+    const at = (t: number): P3 => [s.a[0] + t * dx, s.a[1] + t * (s.b[1] - s.a[1]), s.a[2] + t * dz];
+    let prev = 0;
+    let from = s.a;
+    for (const t of [...cuts, 1]) {
+      if (t < 1 && (t - prev) * l < merge) continue; // two ends at one place: one cut
+      const to = t === 1 ? s.b : at(t);
+      out.push({ ...s, a: from, b: to });
+      from = to;
+      prev = t;
+    }
+  }
+  return out;
 }
 
 const GRAPH_OPTIONS = ['merge', 'mergeHeight', 'snap', 'stub', 'ring', 'fillet', 'offset', 'kindPriority', 'width'];
