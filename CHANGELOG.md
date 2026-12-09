@@ -4,6 +4,7 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
 
 ## Unreleased
 
+- **README figures:** a simulation step for 20,000 queueing loads is quoted as about 1.2 ms (the re-measured benchmark), and the bundle as about 300 KiB gzipped.
 - **People: outfits and hairstyles.** Each build now carries four outfits (men: overalls, T-shirt, denim shirt, work jacket; women: T-shirt, overalls, white T-shirt, denim shirt) and four hairstyles (short cuts and an afro; ponytail, bob, braid, short), all MakeHuman CC0. `dnaOf` gives each person one of each (`outfit`, `hairStyle`), so no longer every man wears overalls. `human-male.glb` and `human-female.glb` grow to about 1.5 MB each.
 - **README GIF:** four captioned shots of the showcase (the whole site, a mixed crew of people and humanoid robots at the pick stations, palletizing robot arms, trucks at the docks) instead of one view of the loop. 2.3 MB.
 - **Humanoid robots:** `peopleSlot(base, { robots })` mixes humanoid robots into the crew and stations (`examples/assets/robot.glb`, CC0, an original design on the MakeHuman rig, in three accent colours). They play the people's Walk, Work and Idle clips at the same pace. `robotPicker(share)` spreads them evenly through the stations and crew instead of clustering them. The showcase makes 30% of its people robots.
