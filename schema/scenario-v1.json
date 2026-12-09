@@ -496,7 +496,8 @@
               "fatigue": {
                 "type": "number",
                 "minimum": 0,
-                "description": "Work slows by this share per hour since the last break."
+                "maximum": 1,
+                "description": "Work slows by this share per hour since the last break (0 to 1)."
               },
               "learning": {
                 "type": "object",
@@ -1731,6 +1732,13 @@
                     "type": "object"
                   }
                 }
+              },
+              "overhang": {
+                "enum": [
+                  "warn",
+                  "refuse"
+                ],
+                "description": "A case bigger than the pallet: stack it anyway with a warning (default), or refuse it."
               }
             }
           },

@@ -228,6 +228,8 @@ export interface PalletizerSpec {
   cycleTime?: number;
   output?: string;
   pallet?: LoadSpec;
+  /** A case bigger than the pallet: "warn" (default) stacks it anyway; "refuse" leaves it waiting. */
+  overhang?: 'warn' | 'refuse';
 }
 export interface DepalletizerSpec {
   type: 'depalletizer';

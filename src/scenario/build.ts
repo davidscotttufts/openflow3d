@@ -235,7 +235,7 @@ export function buildScenario(sim: Simulation, input: unknown, options: BuildOpt
         break;
       }
       case 'palletizer': {
-        const pz = new Palletizer(sim, { id: n.id, ...pos(n), perLayer: n.perLayer, layers: n.layers, cycleTime: n.cycleTime, pallet: n.pallet ? loadInit(n.pallet) : undefined });
+        const pz = new Palletizer(sim, { id: n.id, ...pos(n), perLayer: n.perLayer, layers: n.layers, cycleTime: n.cycleTime, pallet: n.pallet ? loadInit(n.pallet) : undefined, overhang: n.overhang });
         nodes.set(n.id, pz);
         later.push(() => {
           if (n.output) pz.output = node(n.output);

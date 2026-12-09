@@ -125,7 +125,7 @@ export const scenarioJsonSchema = {
               returnHome: { type: 'boolean' },
               shifts: { type: 'array', items: { type: 'array', items: { type: 'number', minimum: 0, maximum: 86400 }, minItems: 2, maxItems: 2 }, description: 'Working hours as [start, end] seconds of the day.' },
               breaks: { type: 'object', required: ['after', 'length'], additionalProperties: false, properties: { after: { type: 'number', exclusiveMinimum: 0 }, length: { type: 'number', minimum: 0 } } },
-              fatigue: { type: 'number', minimum: 0, description: 'Work slows by this share per hour since the last break.' },
+              fatigue: { type: 'number', minimum: 0, maximum: 1, description: 'Work slows by this share per hour since the last break (0 to 1).' },
               learning: { type: 'object', required: ['first', 'halfLife'], additionalProperties: false, properties: { first: { type: 'number', minimum: 1, maximum: 10 }, halfLife: { type: 'number', exclusiveMinimum: 0 } } },
               skills: { type: 'array', items: { type: 'array', items: { type: 'string' } } },
               walkGraph: { type: 'object', required: ['waypoints', 'lanes'], additionalProperties: false, properties: { waypoints: { type: 'object', additionalProperties: point }, lanes: { type: 'array', items: { type: 'array', items: { type: 'string' }, minItems: 2, maxItems: 2 } } } },
@@ -235,7 +235,7 @@ export const scenarioJsonSchema = {
             type: 'object',
             required: ['type', 'id', 'position'],
             additionalProperties: false,
-            properties: { type: { const: 'palletizer' }, id: { type: 'string' }, position: point, yaw: { type: 'number' }, perLayer: { type: 'integer', minimum: 1 }, layers: { type: 'integer', minimum: 1 }, cycleTime: { type: 'number', minimum: 0 }, output: { type: 'string' }, pallet: load },
+            properties: { type: { const: 'palletizer' }, id: { type: 'string' }, position: point, yaw: { type: 'number' }, perLayer: { type: 'integer', minimum: 1 }, layers: { type: 'integer', minimum: 1 }, cycleTime: { type: 'number', minimum: 0 }, output: { type: 'string' }, pallet: load, overhang: { enum: ['warn', 'refuse'], description: 'A case bigger than the pallet: stack it anyway with a warning (default), or refuse it.' } },
           },
           {
             type: 'object',

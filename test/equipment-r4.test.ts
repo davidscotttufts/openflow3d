@@ -145,7 +145,7 @@ describe('pick release', () => {
     sim.run(600);
     expect(sim.metrics.count('release.lines')).toBe(5);
     expect(r.backlog.length).toBe(25);
-    expect(warnings).toContain('"release": no load has SKU "ZZ"; its lines wait, passed over');
+    expect(warnings).toContain('"release": no tote in or on its way to its aisles has SKU "ZZ"; its lines wait, passed over');
   });
   it('policy.aisles naming an unknown aisle, or returning no list, throws', () => {
     const a = release({ policy: { aisles: () => ['nope'] } });

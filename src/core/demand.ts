@@ -226,7 +226,7 @@ export interface PickReleaseOptions {
   aisleChoice?: 'first' | 'rotate';
   /** SKU of a tote. Default `load.data.sku`. */
   skuOf?: (load: Load) => string | undefined;
-  /** How many lines from the front of the backlog to consider each time (avoids head-of-line blocking): a whole number, 1 or more. Default 20. Lines for a SKU no load in the simulation has are passed over (with a warning) and not counted. */
+  /** How many lines from the front of the backlog to consider each time (avoids head-of-line blocking): a whole number, 1 or more. Default 20. Lines for a SKU with no tote in or on its way to its aisles are passed over (with a warning) and not counted. */
   lookahead?: number;
   /** Seconds between release passes: a finite number above 0. Default 1. */
   every?: number;
@@ -357,37 +357,56 @@ export class PickRelease {
     return this.opts.stations.filter((s) => !s.down && s.open);
   }
 
-  /** SKUs some load in the simulation has, as of the last look (`loadsCreated` then). */
+  /** SKUs of totes in or heading to its aisles, as of the last full look (`skusAt`). */
   private readonly skus = new Set<string | undefined>();
-  private skusAt = -1;
+  private skusAt = NaN;
+  /** Picked totes sent back toward storage, until they are in a slot again or leave the simulation. */
+  private readonly returning = new Set<Load>();
 
   /**
-   * True if some load in the simulation has this SKU, so a line for it can be
-   * picked once that tote is free. Looks again only when loads have been
-   * created since the last look, so it costs nothing while every SKU is known.
+   * True if a tote with this SKU is in one of the release's storage aisles or
+   * on its way to one: retrieved for a line (it comes back once picked),
+   * picked and heading back, or with an aisle as its destination. A tote that
+   * has left for good (removed, or anywhere else) doesn't count. Asked only
+   * for a line that couldn't be released; the full look over all loads runs
+   * at most once per simulation time, and only when the totes out for picking
+   * or on their way back don't settle it.
    */
   private stocked(sku: string): boolean {
-    if (this.skus.has(sku)) return true;
     const sim = this.sim;
-    if (this.skusAt !== sim.loadsCreated) {
-      this.skusAt = sim.loadsCreated;
-      for (const l of sim.loads) {
-        try {
-          this.skus.add(this.skuOf(l));
-        } catch {
-          // skuOf is written for totes; other loads (orders, cases) may not suit it.
-        }
+    const has = (l: Load) => {
+      try {
+        return this.skuOf(l) === sku;
+      } catch {
+        return false; // skuOf is written for totes; a load of another kind may not suit it.
       }
+    };
+    for (const l of this.lineOf.keys()) if (has(l)) return true;
+    for (const l of this.returning) {
+      if (sim.getLoad(l.id) !== l || ((this.opts.storage as unknown[]).includes(l.holder) && (l.holder as StorageAisle).locate(l)?.at === 'slot')) this.returning.delete(l);
+      else if (has(l)) return true;
+    }
+    if (this.skusAt !== sim.time) {
+      this.skusAt = sim.time;
+      this.skus.clear();
+      const aisles: unknown[] = this.opts.storage;
+      for (const l of sim.loads)
+        if (aisles.includes(l.holder) || (l.dest != null && this.opts.storage.some((a) => a.id === l.dest)))
+          try {
+            this.skus.add(this.skuOf(l));
+          } catch {
+            // as above
+          }
     }
     if (this.skus.has(sku)) return true;
-    sim.warn(`"${this.id}": no load has SKU "${sku}"; its lines wait, passed over`);
+    sim.warn(`"${this.id}": no tote in or on its way to its aisles has SKU "${sku}"; its lines wait, passed over`);
     return false;
   }
 
   /**
    * Release as many lines as station capacity allows, looking at up to
-   * `lookahead` lines from the front of the backlog. Lines for a SKU no load
-   * has (see `stocked`) are passed over and don't count toward the lookahead.
+   * `lookahead` lines from the front of the backlog. Lines for a SKU not in
+   * stock (see `stocked`) are passed over and don't count toward the lookahead.
    */
   pass(): void {
     const stations = this.openStations();
@@ -395,11 +414,6 @@ export class PickRelease {
     const look = this.opts.lookahead ?? 20;
     let unstocked = 0;
     for (let i = 0; i - unstocked < look && i < this.backlog.length; ) {
-      if (!this.stocked(this.backlog[i]!.sku)) {
-        unstocked++;
-        i++;
-        continue;
-      }
       let st: Station | null = null;
       let least = Infinity;
       const viaPolicy = this.policy?.station
@@ -424,7 +438,10 @@ export class PickRelease {
       if (!st) return;
       const line = this.backlog[i]!;
       if (this.request(line, st)) this.backlog.splice(i, 1);
-      else i++;
+      else {
+        if (!this.stocked(line.sku)) unstocked++;
+        i++;
+      }
     }
   }
 
@@ -472,6 +489,7 @@ export class PickRelease {
     line.pickedAt = sim.time;
     tote.dest = this.opts.returnTo === 'origin' ? (this.aisleOf.get(tote)?.id ?? null) : null;
     this.release(tote);
+    this.returning.add(tote);
     sim.metrics.mark(`${this.id}.lines`, sim.time);
     const order = line.order;
     if (order.completedAt === undefined && order.lines.every((l) => l.pickedAt !== undefined)) {
