@@ -121,7 +121,7 @@ Status: the openflow3d side is done (v0.7.0). The host-side changes are drafted 
 **OpenWOP**
 
 - [x] Decision: deliver the viewer as a sandboxed frontend-plugin pack rather than a lazy app chunk, so three.js never enters the app bundle (decision record drafted; no bundle-budget override needed)
-- [x] `openflow3d build --target openwop-plugin`: plugin entry page that reads the artifact over `ui-plugin/1` `artifact.read` (about 830 KiB, under the 2 MiB limit, no network)
+- [x] `openflow3d build --target openwop-plugin`: plugin entry page that reads the artifact over `ui-plugin/1` `artifact.read` (about 973 KiB, under the 2 MiB limit, no network)
 - [x] Mock host page (`examples/browser/openwop-host.html`) that exercises the handshake
 - [x] Artifact type `canvas.twin3d` (schema) and a node pack that emits it (drafted in the host repository)
 - [ ] Packs signed, registered and witnessed in a running host (host maintainers)
@@ -161,7 +161,7 @@ Status: v0.9.0. Measured on an Apple-silicon laptop in Chrome, the stress page (
 - [x] Profiling overlay and `view.stats` (frame rate, simulation, sync and render times, steps, loads, draw calls, triangles)
 - [x] Spatial batching: static equipment is merged by material within 40 m cells (frustum culling still works per cell), and picking still names the right node
 - [x] 20,000+ loads at interactive frame rates
-- [x] Headless runs in Web Workers: `ScenarioPool` (`openflow3d/worker`) runs scenarios, sweeps and seed replications in parallel without blocking the page; `worker.js` bundle (36 KiB gzipped in v1.x)
+- [x] Headless runs in Web Workers: `ScenarioPool` (`openflow3d/worker`) runs scenarios, sweeps and seed replications in parallel without blocking the page; `worker.js` bundle (about 55 KiB gzipped)
 - [x] Fleet traffic: standoffs resolve by stepping into a refuge, and loads are served oldest first
 - [ ] Live view with the simulation in a worker: not needed at measured costs (the simulation is under 1% of the frame); revisit if a model's step cost grows
 - [x] WebGPU renderer path: opt-in `createFlowView({ backend })`, loaded on demand so the WebGL bundle is unchanged (three.js's WebGPU build is about 1.9 MB unminified)
