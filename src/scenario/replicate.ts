@@ -124,8 +124,13 @@ export interface PairedDifference {
   variant: Summary;
   /** Variant minus baseline, paired by seed (common random numbers). */
   diff: Summary;
-  /** Mean difference as a share of the baseline mean. */
+  /**
+   * Mean difference as a share of the baseline mean. NaN when the baseline
+   * mean is 0 (no share of nothing; `null` in JSON), with `note` saying so.
+   */
   relative: number;
+  /** Why a figure is missing, e.g. "baseline mean is 0, so there is no relative change". */
+  note?: string;
   /** True when the interval of the difference excludes zero. */
   significant: boolean;
 }
@@ -146,8 +151,16 @@ export function pairedComparison(baseline: unknown, variant: unknown, opts: Repl
   return pairValues(a.kpis, a.values, b.kpis, b.values, opts.level);
 }
 
-function pairValues(namesA: string[], valsA: number[][], namesB: string[], valsB: number[][], level?: number): PairedDifference[] {
+function pairValues(namesA: string[], valsA: number[][], namesB: string[], valsB: number[][], level?: number, who = 'pairedComparison'): PairedDifference[] {
   const out: PairedDifference[] = [];
+  // Pairing is by KPI name: a name in only one arm can't be compared. None in
+  // common is an error (a renamed KPI, or the wrong file); some is a warning.
+  const onlyA = namesA.filter((n) => !namesB.includes(n));
+  const onlyB = namesB.filter((n) => !namesA.includes(n));
+  const list = (ns: string[]) => ns.map((n) => `"${n}"`).join(', ');
+  if (namesA.length && namesB.length && onlyA.length === namesA.length)
+    throw new Error(`${who}: the baseline and the variant have no KPI names in common (baseline: ${list(namesA)}; variant: ${list(namesB)})`);
+  if (onlyA.length || onlyB.length) console.warn(`${who}: KPIs are paired by name; left out (in one arm only): ${list([...onlyA, ...onlyB])}`);
   namesA.forEach((kpi, i) => {
     const j = namesB.indexOf(kpi);
     if (j < 0) return;
@@ -162,8 +175,9 @@ function pairValues(namesA: string[], valsA: number[][], namesB: string[], valsB
       base,
       variant: summarize(bv.slice(0, n), level),
       diff,
-      relative: base.mean !== 0 ? diff.mean / Math.abs(base.mean) : 0,
+      relative: base.mean !== 0 ? diff.mean / Math.abs(base.mean) : Number.NaN,
       significant: n > 1 && (diff.low > 0 || diff.high < 0),
+      ...(base.mean === 0 ? { note: 'baseline mean is 0, so there is no relative change' } : {}),
     });
   });
   return out;
@@ -192,5 +206,5 @@ export function pairResults(
   if (baseline.length !== variant.length) console.warn(`pairResults: ${baseline.length} baseline results but ${variant.length} variant results; pairing the first ${Math.min(baseline.length, variant.length)} by position`);
   warnNaN('pairResults (baseline)', na, vals(baseline, na));
   warnNaN('pairResults (variant)', nb, vals(variant, nb));
-  return pairValues(na, vals(baseline, na), nb, vals(variant, nb), level);
+  return pairValues(na, vals(baseline, na), nb, vals(variant, nb), level, 'pairResults');
 }

@@ -1,3 +1,4 @@
+import type { JSX } from 'react';
 import { type ThreeEvent, useFrame } from '@react-three/fiber';
 import { useEffect, useMemo, useRef } from 'react';
 import { Group, type Material } from 'three';
@@ -51,7 +52,7 @@ function findNode(sim: Simulation, id: string) {
  * <Canvas> next to your cameras, controls and lights. It brings no lights or
  * camera of its own.
  */
-export function FlowScene(props: FlowSceneProps) {
+export function FlowScene(props: FlowSceneProps): JSX.Element {
   const { source } = props;
   if (props.speed !== undefined && !(typeof props.speed === 'number' && Number.isFinite(props.speed) && props.speed >= 0))
     throw new RangeError(`FlowScene: speed must be a finite number >= 0, got ${String(props.speed)}`);

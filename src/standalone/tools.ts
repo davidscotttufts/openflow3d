@@ -1,0 +1,16 @@
+// openflow3d-tools.js: the authoring tools that openflow3d.js leaves out (the
+// scenario JSON Schema, DXF and layout import, conveyor graphs, static checks,
+// KPI wiring checks, USDZ export). Load it after openflow3d.js: it uses that
+// script's library and three.js (scripts/standalone-tools.mjs makes every other
+// import come from the OpenFlow3D global) and registers the tools where
+// openflow3d.js's stubs look, so `OpenFlow3D.dxfToLayout(...)` works.
+import { validateKpis } from '../scenario/kpicheck.js';
+import { conveyorGraph, graphToScenario } from '../scenario/graph.js';
+import { dxfLayers, dxfToLayout, layoutToScenario, parseDxf } from '../scenario/layout.js';
+import { scenarioJsonSchema } from '../scenario/schema.js';
+import { staticChecks } from '../scenario/static-checks.js';
+import { exportUSDZ, flattenForExport } from '../three/usd.js';
+
+const g = globalThis as { OpenFlow3D?: unknown; OpenFlow3DTools?: unknown };
+if (!g.OpenFlow3D) throw new Error('openflow3d-tools.js needs openflow3d.js: load <script src="openflow3d.js"> first');
+g.OpenFlow3DTools = { scenarioJsonSchema, layoutToScenario, dxfToLayout, dxfLayers, parseDxf, conveyorGraph, graphToScenario, staticChecks, validateKpis, exportUSDZ, flattenForExport };

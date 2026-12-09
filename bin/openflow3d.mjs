@@ -91,16 +91,22 @@ for (const k of Object.keys(flags)) {
 }
 // Flags that must be > 0 (not just ≥ 0), and upper bounds.
 const POSITIVE = new Set(['duration', 'every', 'scale', 'budget', 'speed', 'simplify']);
-const MAX = { duration: SCENARIO_LIMITS.maxDuration, seed: SCENARIO_LIMITS.maxSeed, simplify: 1 };
+// --scale is metres per drawing unit (import) or the model's scale (models add): micrometres to 10 km either way.
+const MAX = { duration: SCENARIO_LIMITS.maxDuration, seed: SCENARIO_LIMITS.maxSeed, simplify: 1, rate: SCENARIO_LIMITS.maxRate, scale: 10_000, warmup: SCENARIO_LIMITS.maxDuration, every: SCENARIO_LIMITS.maxDuration, process: SCENARIO_LIMITS.maxDuration };
+const MIN = { scale: 0.000001 };
+/** A plain decimal number ("12", "0.5", "1e3"); not hex, binary, octal, "Infinity" or blank, which Number() would take. */
+const DECIMAL = /^[+]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?$/;
 const num = (k) => {
   if (flags[k] === undefined) return undefined;
+  if (!DECIMAL.test(flags[k])) fail(`--${k} must be a decimal number, not "${flags[k]}"`);
   const v = Number(flags[k]);
   if (k === 'seed') {
     if (!/^\d+$/.test(flags[k].trim()) || !Number.isSafeInteger(v) || v > MAX.seed) fail(`--seed must be a whole number from 0 to ${MAX.seed}, not "${flags[k]}"`);
     return v;
   }
   if (!Number.isFinite(v) || v < 0 || (POSITIVE.has(k) && v === 0)) fail(`--${k} must be ${POSITIVE.has(k) ? 'a number > 0' : 'a non-negative number'}, not "${flags[k]}"`);
-  if (MAX[k] !== undefined && v > MAX[k]) fail(`--${k} must be at most ${MAX[k]}${k === 'duration' ? ' s (30 days)' : ''}, not ${flags[k]}`);
+  if (MAX[k] !== undefined && v > MAX[k]) fail(`--${k} must be at most ${MAX[k]}${k === 'duration' ? ' s (30 days)' : k === 'rate' ? ' per hour' : ''}, not ${flags[k]}`);
+  if (MIN[k] !== undefined && v < MIN[k]) fail(`--${k} must be at least ${MIN[k]}, not ${flags[k]}`);
   return v;
 };
 /** --streams: "shared" or "separate" (default: the scenario's own `streams`). */
@@ -161,6 +167,38 @@ function kpiWarnings(file, sim, built) {
 function fail(msg) {
   console.error(msg);
   process.exit(1);
+}
+
+/**
+ * models add --scenario: warn when a load:<kind> or vehicle:<kind> slot names a
+ * kind the scenario never gives (a warning, as code and policies can make
+ * other kinds). Kinds: each load, case, pallet and fill load's "kind", the
+ * defaults ("load", "tote" for aisle fills, "case", "pallet"), and fleet kinds.
+ */
+function kindWarning(slot, spec) {
+  const [prefix, kind] = slot.split(/:(.*)/s);
+  if (prefix !== 'load' && prefix !== 'vehicle') return;
+  const kinds = new Set(prefix === 'load' ? ['load', 'tote', 'case', 'pallet'] : []);
+  for (const n of spec.nodes ?? []) {
+    if (prefix === 'vehicle') {
+      if (n.type === 'fleet') kinds.add(n.kind ?? 'amr');
+      continue;
+    }
+    for (const l of [n.load, n.case, n.pallet, n.fill?.load]) if (typeof l?.kind === 'string') kinds.add(l.kind);
+  }
+  if (!kinds.has(kind)) console.error(`⚠ ${flags.scenario} never makes a ${prefix === 'load' ? 'load' : 'vehicle'} of kind "${kind}" (it has ${[...kinds].map((k) => `"${k}"`).join(', ') || 'none'}): "${slot}" may never be drawn`);
+}
+
+/** compare: fail when the baseline has no KPIs or a variant shares none of its KPI names (nothing to compare). */
+function noSharedKpis(variants) {
+  const names = (v) => (Array.isArray(v.scenario.kpis) ? v.scenario.kpis.map((k) => k.name) : []);
+  const base = names(variants[0]);
+  if (!base.length) fail(`${variants[0].name}: the baseline has no kpis, so there is nothing to compare; add a "kpis" list`);
+  for (const v of variants.slice(1)) {
+    const own = names(v);
+    if (!own.some((n) => base.includes(n)))
+      fail(`${v.name}: no KPI names in common with the baseline ${variants[0].name} (baseline: ${base.map((n) => `"${n}"`).join(', ')}; ${v.name}: ${own.map((n) => `"${n}"`).join(', ') || 'none'}); KPIs are compared by name`);
+  }
 }
 
 const MARK = { pass: '✓', warn: '⚠', fail: '✗', skip: '-' };
@@ -401,7 +439,13 @@ switch (cmd) {
       if (flags.seed !== undefined) fail('give --seed or --seeds, not both');
       const seeds = seedList(flags.seeds);
       const base = variants[0];
-      const results = variants.slice(1).map((v) => ({ name: v.name, diffs: pairedComparison(base.scenario, v.scenario, { seeds, duration: num('duration'), warmup: num('warmup'), streams: streamsFlag() }) }));
+      noSharedKpis(variants);
+      let results;
+      try {
+        results = variants.slice(1).map((v) => ({ name: v.name, diffs: pairedComparison(base.scenario, v.scenario, { seeds, duration: num('duration'), warmup: num('warmup'), streams: streamsFlag() }) }));
+      } catch (e) {
+        fail(e.message);
+      }
       if (flags.json) {
         console.log(JSON.stringify({ baseline: base.name, seeds, variants: results }, null, 2));
         break;
@@ -411,7 +455,7 @@ switch (cmd) {
       for (const r of results) {
         console.log(`\n${r.name} vs ${base.name}`);
         const rows = [['KPI', base.name, r.name, 'difference', '']].concat(
-          r.diffs.map((d) => [d.kpi, pm(d.base), pm(d.variant), `${d.diff.mean >= 0 ? '+' : ''}${pm(d.diff)} (${d.relative >= 0 ? '+' : ''}${(d.relative * 100).toFixed(1)}%)`, d.significant ? '*' : '']),
+          r.diffs.map((d) => [d.kpi, pm(d.base), pm(d.variant), `${d.diff.mean >= 0 ? '+' : ''}${pm(d.diff)} (${Number.isFinite(d.relative) ? `${d.relative >= 0 ? '+' : ''}${(d.relative * 100).toFixed(1)}%` : 'baseline 0'})`, d.significant ? '*' : '']),
         );
         const w = rows[0].map((_, c) => Math.max(...rows.map((x) => x[c].length)));
         for (const [i, row] of rows.entries()) {
@@ -421,6 +465,7 @@ switch (cmd) {
       }
       break;
     }
+    noSharedKpis(variants);
     const cmp = compareScenarios(variants, { duration: num('duration'), seed: num('seed'), warmup: num('warmup'), streams: streamsFlag() });
     if (flags.json) console.log(JSON.stringify({ kpis: cmp.kpis, runs: cmp.runs }, null, 2));
     else console.log(cmp.table());
@@ -551,6 +596,7 @@ switch (cmd) {
     })() : undefined;
     const issues = checkModelSlots([slot], ids);
     if (issues.length) fail(issues.map((i) => i.message).join('\n'));
+    if (flags.scenario) kindWarning(slot, read(flags.scenario));
     let report;
     try {
       report = inspectGltf(readFileSync(model), { meshoptDecoder: await meshoptDecoder() });
@@ -579,7 +625,8 @@ switch (cmd) {
       const r = (x) => Math.round(x * 1000) / 1000 + 0;
       const off = [r((-(lo[0] + hi[0]) / 2) * scale), r(-lo[1] * scale), r((-(lo[2] + hi[2]) / 2) * scale)];
       if (Math.abs(off[1]) > 0.01 || Math.hypot(off[0], off[2]) > 0.05) entry.offset = off;
-      const size = [0, 1, 2].map((k) => r((hi[k] - lo[k]) * scale));
+      // Four significant figures, so a small model (or a big scale-down) doesn't print as 0.
+      const size = [0, 1, 2].map((k) => Number(((hi[k] - lo[k]) * scale).toPrecision(4)) + 0);
       console.log(`${model}: ${size.join(' × ')} m (x × height × z) with scale ${scale}${flags.units || flags.scale ? '' : ` (${p.unitsReason})`}, ${up === 'z' ? 'Z-up' : 'Y-up'}${flags.up ? '' : ` (${p.upReason})`}`);
     }
     let models = {};

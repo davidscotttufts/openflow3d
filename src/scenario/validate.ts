@@ -1,8 +1,9 @@
-import { checkDist } from '../core/dist.js';
+import { type Dist, checkDist, mean as distMean } from '../core/dist.js';
 import { vec3 } from '../core/math.js';
 import { Path } from '../core/path.js';
 import { type PolicyKind, hasPolicy, makePolicy, policyNames } from '../core/policy.js';
 import '../core/policies.js';
+import { SCENARIO_LIMITS } from './limits.js';
 import type { ScenarioSpec } from './spec.js';
 
 export interface ScenarioIssue {
@@ -18,31 +19,7 @@ export class ScenarioError extends Error {
   }
 }
 
-/**
- * The largest values a scenario may give, so that a typo (an extra zero, a
- * seed pasted twice) is an error instead of a run that never ends or a
- * silently different random stream. The CLI applies the same bounds to its
- * flags (`--duration`, `--seed`, `--seeds`).
- */
-export const SCENARIO_LIMITS = {
-  /** Seeds are whole numbers 0 to 2^32 − 1 (the generator's state is 32 bits). */
-  maxSeed: 4294967295,
-  /** Seconds simulated in one run: 30 days. */
-  maxDuration: 2_592_000,
-  /** Time step range, seconds. */
-  minDt: 0.0001,
-  maxDt: 10,
-  /** Storage aisle levels and bays. */
-  maxLevels: 200,
-  maxBays: 5000,
-  /** Vehicles in one fleet, people in one crew. */
-  maxVehicles: 2000,
-  maxCrew: 2000,
-  /** Carriers on one sorter. */
-  maxCarriers: 20_000,
-  /** Places at one station, dock, buffer or queue. */
-  maxCapacity: 100_000,
-} as const;
+export { SCENARIO_LIMITS } from './limits.js';
 
 type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -96,9 +73,19 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
     const m = checkDist(v, { nonNegative: true });
     if (m) err(path, m);
   };
+  /** A time between events (interval, mtbf): a valid distribution whose mean is at least 3600 / maxRate seconds. */
+  const gap = (v: unknown, path: string) => {
+    const m = checkDist(v, { nonNegative: true });
+    if (m) return err(path, m);
+    const avg = sampledMean(v as Dist);
+    const least = 3600 / L.maxRate;
+    if (!(avg >= least)) err(path, `must average at least ${least} s (mean ${avg} s), or the clock never moves`);
+  };
   const rate = (v: unknown, path: string) => {
-    if (isNum(v) && v >= 0) return;
-    if (Array.isArray(v) && v.length && v.every((p) => Array.isArray(p) && p.length === 2 && isNum(p[0]) && isNum(p[1]) && p[0] >= 0 && p[0] < 24 && p[1] >= 0)) return;
+    const high = (r: number, at: string) => r > L.maxRate && err(at, `must be at most ${L.maxRate} per hour; is there a typo?`);
+    if (isNum(v) && v >= 0) return high(v, path);
+    if (Array.isArray(v) && v.length && v.every((p) => Array.isArray(p) && p.length === 2 && isNum(p[0]) && isNum(p[1]) && p[0] >= 0 && p[0] < 24 && p[1] >= 0))
+      return v.forEach((p, j) => high((p as number[])[1]!, `${path}[${j}][1]`));
     err(path, 'must be orders per hour, or a list of [hour 0–23.99, per hour]');
   };
   const load = (v: unknown, path: string) => {
@@ -132,6 +119,7 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
               } else if ('arc' in seg) {
                 const a = seg.arc;
                 if (!(Array.isArray(a) && (a.length === 2 || (a.length === 3 && isNum(a[2]))) && isNum(a[0]) && a[0] > 0 && isNum(a[1]) && a[1] !== 0)) err(`${sp}.arc`, 'must be [radius > 0, degrees ≠ 0] or [radius, degrees, rise] (a spiral)');
+                else if (Math.abs(a[1] as number) > L.maxArcDegrees) err(`${sp}.arc`, `may turn at most ${L.maxArcDegrees}° (10 turns); is there a typo?`);
               } else if ('climb' in seg) {
                 const c = seg.climb;
                 if (!(Array.isArray(c) && c.length === 2 && isNum(c[0]) && c[0] > 0 && isNum(c[1]))) err(`${sp}.climb`, 'must be [length > 0, rise]');
@@ -380,7 +368,7 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
         unknownKeys(n, 'source', p);
         ref(n.output, `${p}.output`, flowTargets);
         if ((n.interval === undefined) === (n.rate === undefined)) err(p, 'give exactly one of interval or rate');
-        if (n.interval !== undefined) dist(n.interval, `${p}.interval`);
+        if (n.interval !== undefined) gap(n.interval, `${p}.interval`);
         if (n.rate !== undefined) rate(n.rate, `${p}.rate`);
         positive(n, 'limit', p, { int: true, min: 1 });
         load(n.load, `${p}.load`);
@@ -488,7 +476,7 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
         placed(n, p);
         if (n.mode !== 'inbound' && n.mode !== 'outbound') err(`${p}.mode`, 'must be "inbound" or "outbound"');
         if (n.interval === undefined) err(`${p}.interval`, 'is required (seconds between trucks)');
-        else dist(n.interval, `${p}.interval`);
+        else gap(n.interval, `${p}.interval`);
         positive(n, 'firstAt', p, { min: 0 });
         positive(n, 'capacity', p, cap);
         for (const k of ['handlingTime', 'maxDwell', 'maneuverTime']) positive(n, k, p, { min: 0 });
@@ -571,7 +559,7 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
         }
         if (random) {
           if (f.mtbf === undefined) err(`${p}.mtbf`, 'is required with mttr');
-          else dist(f.mtbf, `${p}.mtbf`);
+          else gap(f.mtbf, `${p}.mtbf`);
           if (f.mttr === undefined) err(`${p}.mttr`, 'is required with mtbf');
           else dist(f.mttr, `${p}.mttr`);
         }
@@ -579,6 +567,7 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
   }
 
   if (s.kpis !== undefined) {
+    const kpiNames = new Map<string, number>();
     if (!Array.isArray(s.kpis)) err('$.kpis', 'must be a list');
     else
       s.kpis.forEach((k, i) => {
@@ -586,6 +575,8 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
         if (!isObj(k)) return err(p, 'must be an object');
         unknownKeys(k, 'kpi', p);
         if (typeof k.name !== 'string' || !k.name) err(`${p}.name`, 'must be a non-empty string');
+        else if (kpiNames.has(k.name)) err(`${p}.name`, `duplicate KPI name "${k.name}" (also kpis[${kpiNames.get(k.name)}])`);
+        else kpiNames.set(k.name, i);
         const kinds = ['count', 'rate', 'mean', 'utilisation'].filter((x) => k[x] !== undefined);
         if (kinds.length !== 1) err(p, 'give exactly one of count, rate, mean, utilisation');
         else if (typeof k[kinds[0]!] !== 'string') err(`${p}.${kinds[0]}`, 'must be a string');
@@ -610,6 +601,17 @@ function pathLength(p: PathShape): number {
     else b.to(vec3(...seg.to));
   }
   return b.build().length;
+}
+
+/**
+ * About the mean of what `sample` draws: as `mean`, but a normal is clamped at
+ * 0, so `{ normal: [0, 1] }` counts as about 0.4, not 0 (an over-estimate,
+ * max(m, 0) + sd·φ(m/sd), which is enough to catch a normal that is all but always 0).
+ */
+function sampledMean(d: Dist): number {
+  if (typeof d !== 'object' || !('normal' in d)) return distMean(d);
+  const [m, sd] = d.normal;
+  return Math.max(m, 0) + (sd > 0 ? (sd * Math.exp(-((m / sd) ** 2) / 2)) / 2.5066 : 0);
 }
 
 /** Validate and return the scenario, or throw a ScenarioError listing every problem. */

@@ -1,5 +1,6 @@
 import { Simulation } from '../core/simulation.js';
 import { buildScenario } from '../scenario/build.js';
+import { checkDuration, checkSeed, checkWarmup } from '../scenario/options.js';
 import { assertScenario } from '../scenario/validate.js';
 import { runMeasured } from '../scenario/warmup.js';
 import type { RunReply, RunRequest } from './protocol.js';
@@ -8,8 +9,12 @@ import type { RunReply, RunRequest } from './protocol.js';
 export function handleRun(req: RunRequest): RunReply {
   const t0 = performance.now();
   try {
+    // The same bounds as the scenario's own (SCENARIO_LIMITS), so a request can't ask for a run that never ends.
+    checkDuration(req.duration, 'run');
+    if (req.seed !== undefined) checkSeed(req.seed, 'run');
     const spec = req.seed === undefined ? req.scenario : { ...(req.scenario as object), seed: req.seed };
     const valid = assertScenario(spec);
+    checkWarmup(req.warmup, req.duration ?? valid.duration ?? 3600, 'run');
     const sim = new Simulation({ seed: valid.seed, dt: valid.dt, streams: req.streams ?? valid.streams });
     const built = buildScenario(sim, valid);
     const values = runMeasured(sim, built, built.kpis, req.duration ?? valid.duration ?? 3600, req.warmup);

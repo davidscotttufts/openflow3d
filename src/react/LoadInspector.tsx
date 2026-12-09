@@ -1,3 +1,4 @@
+import type { JSX } from 'react';
 import { type Strings, defaultStrings } from '../three/strings.js';
 import type { CSSProperties, ReactNode } from 'react';
 import type { Load } from '../core/load.js';
@@ -19,7 +20,7 @@ export interface LoadInspectorProps {
 }
 
 /** What the selected load is, where it is, where it's going and where it has been. */
-export function LoadInspector(props: LoadInspectorProps) {
+export function LoadInspector(props: LoadInspectorProps): JSX.Element | null {
   const view = useView(props.view);
   const snap = useFrameValue(
     view,

@@ -1,3 +1,4 @@
+import type { JSX } from 'react';
 import { type CSSProperties, useId, useState } from 'react';
 import type { SweepResult } from '../scenario/sweep.js';
 import { type Strings, resolveStrings } from '../three/strings.js';
@@ -29,7 +30,7 @@ const hidden: CSSProperties = { position: 'absolute', width: 1, height: 1, overf
  * dashed reference, the knee marked, and the bottleneck named. Hover a point for
  * its figures; a data table is always present for screen readers.
  */
-export function CapacityCurve(props: CapacityCurveProps) {
+export function CapacityCurve(props: CapacityCurveProps): JSX.Element | null {
   const { result } = props;
   const pts = result.points;
   const w = props.width ?? 420;

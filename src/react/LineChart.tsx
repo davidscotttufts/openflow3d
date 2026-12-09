@@ -1,3 +1,4 @@
+import type { JSX } from 'react';
 import { type CSSProperties, useId, useState } from 'react';
 import { type Strings, resolveStrings } from '../three/strings.js';
 import { v } from './styles.js';
@@ -25,7 +26,7 @@ export interface LineChartProps {
  * A small single-series line chart: 2px line, a light baseline and top gridline,
  * the latest value labelled, and a crosshair with a tooltip on hover.
  */
-export function LineChart(props: LineChartProps) {
+export function LineChart(props: LineChartProps): JSX.Element {
   const { xs, ys } = props;
   const w = props.width ?? 220;
   const h = props.height ?? 56;

@@ -1,4 +1,8 @@
 import type { RunReply, RunRequest, RunResult } from './protocol.js';
+import { checkDuration, checkSeed, checkWarmup } from '../scenario/options.js';
+
+/** The longest `setTimeout` delay (2^31 − 1 ms); a longer one fires at once. */
+const MAX_TIMEOUT = 2_147_483_647;
 
 /** An event a worker sends the pool: a message (`data`), or a failure (`message`, `error`). */
 export interface WorkerEventLike {
@@ -28,7 +32,9 @@ export interface RunOptions {
   streams?: 'shared' | 'separate';
   /**
    * Wall-clock milliseconds to wait for this run. When it runs out the run is
-   * rejected and its worker is stopped and replaced. Default: no limit.
+   * rejected and its worker is stopped and replaced. At most 2^31 − 1
+   * (about 24.8 days, the longest timer JavaScript can set); `Infinity` means
+   * no limit, as does leaving it out. Default: no limit.
    */
   timeout?: number;
 }
@@ -80,7 +86,16 @@ export class ScenarioPool {
   run(scenario: unknown, opts: RunOptions = {}): Promise<RunResult> {
     if (this.closed) return Promise.reject(new Error('ScenarioPool is closed'));
     const { timeout, ...rest } = opts;
-    if (timeout !== undefined && !(timeout > 0)) return Promise.reject(new Error(`ScenarioPool: timeout must be a number of milliseconds > 0, not ${timeout}`));
+    if (timeout !== undefined && !(typeof timeout === 'number' && timeout > 0 && (timeout <= MAX_TIMEOUT || timeout === Infinity)))
+      return Promise.reject(new Error(`ScenarioPool: timeout must be a number of milliseconds > 0 and at most ${MAX_TIMEOUT} (2^31 − 1), or Infinity for no limit, not ${String(timeout)}`));
+    // Checked here too (the worker checks again), so a bad run is refused before it takes a worker.
+    try {
+      checkDuration(rest.duration, 'ScenarioPool.run');
+      if (rest.seed !== undefined) checkSeed(rest.seed, 'ScenarioPool.run');
+      checkWarmup(rest.warmup, rest.duration, 'ScenarioPool.run');
+    } catch (e) {
+      return Promise.reject(e);
+    }
     if (rest.streams !== undefined && rest.streams !== 'shared' && rest.streams !== 'separate') return Promise.reject(new Error(`ScenarioPool: streams must be "shared" or "separate", not ${String(rest.streams)}`));
     return new Promise((resolve, reject) => {
       this.queue.push({ req: { of3dRun: 1, id: this.nextId++, scenario, ...rest }, timeout, resolve, reject });
@@ -139,7 +154,7 @@ export class ScenarioPool {
       const w = this.idle.shift() as WorkerLike;
       const job = this.queue.shift()!;
       const entry: Job & { worker: WorkerLike; timer?: ReturnType<typeof setTimeout> } = { ...job, worker: w };
-      if (job.timeout !== undefined) entry.timer = setTimeout(() => this.fail(w, `run timed out after ${job.timeout} ms`), job.timeout);
+      if (job.timeout !== undefined && job.timeout !== Infinity) entry.timer = setTimeout(() => this.fail(w, `run timed out after ${job.timeout} ms`), job.timeout);
       this.pending.set(job.req.id, entry);
       try {
         w.postMessage(job.req);

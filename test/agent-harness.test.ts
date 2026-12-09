@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { boxMesh, writeGlb } from '../src/assets/index.js';
 import { validateScenario } from '../src/scenario/index.js';
 import { MODEL_SLOTS, isKnownSlot } from '../src/three/index.js';
+import { runNode } from './helpers/spawn.js';
 import { distFresh } from './helpers/dist.js';
 
 // Node modules through variables: the project has no Node type declarations.
@@ -202,14 +203,15 @@ describe('agent harness: everything it names exists', () => {
 });
 
 describe.skipIf(!built)('agent harness: helper scripts run', () => {
-  const run = (args: string[], cwd = root) => {
-    const r = spawnSync(node, args, { cwd, encoding: 'utf8', timeout: 55_000 });
-    return { code: r.status as number, out: (r.stdout as string) + (r.stderr as string) };
+  // Async, so a long script doesn't block the test worker (see helpers/spawn.ts).
+  const run = async (args: string[], cwd = root) => {
+    const r = await runNode(args, { cwd });
+    return { code: r.code as number, out: r.out + r.err };
   };
   const skill = (s: string, f: string) => at(`.claude/skills/${s}/scripts/${f}`);
   const tmp: string = mkdtempSync(join(tmpdir(), 'of3d-harness-'));
 
-  it('build-scenario points at the cookbook, which exists, and keeps no copies of its patterns', () => {
+  it('build-scenario points at the cookbook, which exists, and keeps no copies of its patterns', async () => {
     expect(read('.claude/skills/build-scenario/SKILL.md')).toContain('docs/cookbook/README.md');
     expect(readdirSync(at('docs/cookbook')).filter((f: string) => f.endsWith('.json')).length).toBeGreaterThanOrEqual(9);
     expect(existsSync(at('.claude/skills/build-scenario/patterns'))).toBe(false);
@@ -218,16 +220,16 @@ describe.skipIf(!built)('agent harness: helper scripts run', () => {
   it('normalize.mjs turns a millimetre Z-up model into metres, Y-up, +X, on the floor, and three.js agrees', async () => {
     // 500 wide (x), 3000 long (y), 800 high (z), in mm, Z-up, off the origin.
     writeFileSync(join(tmp, 'raw.glb'), writeGlb([boxMesh('body', [1000, 2000, 100], [1500, 5000, 900])]));
-    const check = run([skill('port-3d-models', 'normalize.mjs'), join(tmp, 'raw.glb'), '--check']);
+    const check = await run([skill('port-3d-models', 'normalize.mjs'), join(tmp, 'raw.glb'), '--check']);
     expect(check.out).toContain('does not stand on y = 0');
     expect(check.out).toContain('Z-up');
-    const r = run([skill('port-3d-models', 'normalize.mjs'), join(tmp, 'raw.glb'), '-o', join(tmp, 'fixed.glb'), '--units', 'mm', '--up', 'z', '--forward', 'auto', '--json']);
+    const r = await run([skill('port-3d-models', 'normalize.mjs'), join(tmp, 'raw.glb'), '-o', join(tmp, 'fixed.glb'), '--units', 'mm', '--up', 'z', '--forward', 'auto', '--json']);
     expect(r.code, r.out).toBe(0);
     const res = JSON.parse(r.out);
     expect(res.sizeAfter.map((v: number) => +v.toFixed(3))).toEqual([3, 0.8, 0.5]);
     expect(res.boundsAfter.min[1]).toBeCloseTo(0, 6);
     // Re-running with no options changes nothing.
-    const again = JSON.parse(run([skill('port-3d-models', 'normalize.mjs'), join(tmp, 'fixed.glb'), '-o', join(tmp, 'again.glb'), '--json']).out);
+    const again = JSON.parse((await run([skill('port-3d-models', 'normalize.mjs'), join(tmp, 'fixed.glb'), '-o', join(tmp, 'again.glb'), '--json'])).out);
     expect(again.sizeAfter.map((v: number) => +v.toFixed(3))).toEqual([3, 0.8, 0.5]);
 
     const { GLTFLoader } = await import('three/examples/jsm/loaders/GLTFLoader.js');
@@ -242,8 +244,8 @@ describe.skipIf(!built)('agent harness: helper scripts run', () => {
     expect((box.min.z + box.max.z) / 2).toBeCloseTo(0, 6);
   }, 60_000);
 
-  it('check-models.mjs passes the example models and names each fault in a bad models.json', () => {
-    let r = run([skill('port-3d-models', 'check-models.mjs'), at('examples/assets/models.json')]);
+  it('check-models.mjs passes the example models and names each fault in a bad models.json', async () => {
+    let r = await run([skill('port-3d-models', 'check-models.mjs'), at('examples/assets/models.json')]);
     expect(r.code, r.out).toBe(0);
     expect(r.out).toContain('models.json OK');
     writeFileSync(join(tmp, 'tote.glb'), readFileSync(at('examples/assets/tote.glb')));
@@ -251,7 +253,7 @@ describe.skipIf(!built)('agent harness: helper scripts run', () => {
       join(tmp, 'models.json'),
       JSON.stringify({ opertor: 'tote.glb', operator: { src: 'tote.glb', animation: { clip: 'Walk' } }, 'load:tote': { src: 'tote.glb', lod: [{ distance: 40, src: 'gone.glb' }] }, 'node:mian': 'tote.glb' }),
     );
-    r = run([skill('port-3d-models', 'check-models.mjs'), join(tmp, 'models.json'), '--scenario', at('docs/cookbook/merge.json')]);
+    r = await run([skill('port-3d-models', 'check-models.mjs'), join(tmp, 'models.json'), '--scenario', at('docs/cookbook/merge.json')]);
     expect(r.code).toBe(1);
     expect(r.out).toContain('unknown slot "opertor"');
     expect(r.out).toContain('animation clip "Walk" is not in tote.glb');
@@ -260,107 +262,107 @@ describe.skipIf(!built)('agent harness: helper scripts run', () => {
     expect(r.out).toContain('did you mean main?');
   }, 60_000);
 
-  it('dxf-layers.mjs lists layers and refuses DWG and binary DXF with conversion advice', () => {
-    let r = run([skill('import-layout', 'dxf-layers.mjs'), at('test/fixtures/dxf/r12-polyline.dxf')]);
+  it('dxf-layers.mjs lists layers and refuses DWG and binary DXF with conversion advice', async () => {
+    let r = await run([skill('import-layout', 'dxf-layers.mjs'), at('test/fixtures/dxf/r12-polyline.dxf')]);
     expect(r.code).toBe(0);
     expect(r.out).toMatch(/✓ CONVEYOR\s+conveyor/);
     expect(r.out).toMatch(/✓ PICK\s+station/);
     expect(r.out).toContain('millimetres');
-    r = run([skill('import-layout', 'dxf-layers.mjs'), at('test/fixtures/dxf/right-turn.dxf'), '--conveyor-layer', '^NOPE$']);
+    r = await run([skill('import-layout', 'dxf-layers.mjs'), at('test/fixtures/dxf/right-turn.dxf'), '--conveyor-layer', '^NOPE$']);
     expect(r.out).toContain('--conveyor-layer "^(CONVEYOR)$"');
-    r = run([skill('import-layout', 'dxf-layers.mjs'), at('test/fixtures/dxf/drawing.dwg')]);
+    r = await run([skill('import-layout', 'dxf-layers.mjs'), at('test/fixtures/dxf/drawing.dwg')]);
     expect(r.code).toBe(2);
     expect(r.out).toContain('ODAFileConverter');
-    r = run([skill('import-layout', 'dxf-layers.mjs'), at('test/fixtures/dxf/binary.dxf')]);
+    r = await run([skill('import-layout', 'dxf-layers.mjs'), at('test/fixtures/dxf/binary.dxf')]);
     expect(r.code).toBe(2);
   }, 60_000);
 
-  it('decision-budget.mjs counts decisions without calling anything, and names a bad --drive id', () => {
-    let r = run([skill('ai-experiments', 'decision-budget.mjs'), at('examples/scenarios/distribution-centre.json'), '--drive', 'forklifts', '--horizon', '1800', '--cap', '10', '--json']);
+  it('decision-budget.mjs counts decisions without calling anything, and names a bad --drive id', async () => {
+    let r = await run([skill('ai-experiments', 'decision-budget.mjs'), at('examples/scenarios/distribution-centre.json'), '--drive', 'forklifts', '--horizon', '1800', '--cap', '10', '--json']);
     expect(r.code, r.out).toBe(0);
     const b = JSON.parse(r.out);
     expect(b.decisions).toBeGreaterThan(0);
     expect(b.callsWithCap).toBe(Math.min(b.decisions, 5));
-    r = run([skill('ai-experiments', 'decision-budget.mjs'), at('examples/scenarios/distribution-centre.json'), '--drive', 'nope', '--horizon', '600']);
+    r = await run([skill('ai-experiments', 'decision-budget.mjs'), at('examples/scenarios/distribution-centre.json'), '--drive', 'nope', '--horizon', '600']);
     expect(r.code).toBe(1);
     expect(r.out).toContain('"nope"');
   }, 60_000);
 
-  it('normalize.mjs measures a quantized (KHR_mesh_quantization) GLB as assets inspect does, and keeps it on the floor', () => {
+  it('normalize.mjs measures a quantized (KHR_mesh_quantization) GLB as assets inspect does, and keeps it on the floor', async () => {
     const forklift = at('examples/assets/forklift.glb');
-    const check = run([skill('port-3d-models', 'normalize.mjs'), forklift, '--check', '--json']);
+    const check = await run([skill('port-3d-models', 'normalize.mjs'), forklift, '--check', '--json']);
     expect(check.code, check.out).toBe(0);
     const c = JSON.parse(check.out);
     // assets inspect: 3.03 × 2.15 × 1.13 m (the raw quantized integers read as 99396 × 70539 × 36902).
     expect(c.sizeBefore.map((v: number) => +v.toFixed(2))).toEqual([3.03, 2.15, 1.13]);
     expect(c.advice.join(' ')).not.toMatch(/largest side/);
     const out = join(tmp, 'forklift-n.glb');
-    const r = run([skill('port-3d-models', 'normalize.mjs'), forklift, '-o', out, '--json']);
+    const r = await run([skill('port-3d-models', 'normalize.mjs'), forklift, '-o', out, '--json']);
     expect(r.code, r.out).toBe(0);
     const res = JSON.parse(r.out);
     expect(res.sizeAfter.map((v: number) => +v.toFixed(2))).toEqual([3.03, 2.15, 1.13]);
     expect(res.boundsAfter.min[1]).toBeCloseTo(0, 6);
     // The library agrees about the written file: base on the floor, centred.
-    const ins = run([at('bin/openflow3d.mjs'), 'assets', 'inspect', out]);
+    const ins = await run([at('bin/openflow3d.mjs'), 'assets', 'inspect', out]);
     expect(ins.out).toMatch(/Bounds: 3\.03 × 2\.15 × 1\.13 .*from \(-1\.52, 0, -0\.56\) to \(1\.52, 2\.15, 0\.56\)/);
     // check-models measures it the same way (no "centimetres or millimetres?" warning).
     writeFileSync(join(tmp, 'q.glb'), readFileSync(forklift));
     writeFileSync(join(tmp, 'q-models.json'), JSON.stringify({ forklift: 'q.glb' }));
-    const cm = run([skill('port-3d-models', 'check-models.mjs'), join(tmp, 'q-models.json'), '--json']);
+    const cm = await run([skill('port-3d-models', 'check-models.mjs'), join(tmp, 'q-models.json'), '--json']);
     expect(cm.out).not.toMatch(/centimetres or millimetres/);
   }, 60_000);
 
-  it('decision-budget.mjs refuses bad numbers and a missing file with exit 1, naming the flag', () => {
+  it('decision-budget.mjs refuses bad numbers and a missing file with exit 1, naming the flag', async () => {
     const dc = at('examples/scenarios/distribution-centre.json');
-    const bad = (extra: string[], pattern: RegExp) => {
-      const r = run([skill('ai-experiments', 'decision-budget.mjs'), dc, '--drive', 'forklifts', '--horizon', '600', ...extra]);
+    const bad = async (extra: string[], pattern: RegExp) => {
+      const r = await run([skill('ai-experiments', 'decision-budget.mjs'), dc, '--drive', 'forklifts', '--horizon', '600', ...extra]);
       expect(r.code, r.out).toBe(1);
       expect(r.out).toMatch(pattern);
     };
-    bad(['--cap', '-3'], /--cap must be a number of calls per simulated hour greater than 0, not "-3"/);
-    bad(['--cap', '10', '--usd-per-call', 'xyz'], /--usd-per-call must be a cost in US\$ per call, 0 or more, not "xyz"/);
-    bad(['--seed', '1.5'], /--seed must be a whole number/);
-    const big = run([skill('ai-experiments', 'decision-budget.mjs'), dc, '--drive', 'forklifts', '--horizon', '1e12']);
+    await bad(['--cap', '-3'], /--cap must be a number of calls per simulated hour greater than 0, not "-3"/);
+    await bad(['--cap', '10', '--usd-per-call', 'xyz'], /--usd-per-call must be a cost in US\$ per call, 0 or more, not "xyz"/);
+    await bad(['--seed', '1.5'], /--seed must be a whole number/);
+    const big = await run([skill('ai-experiments', 'decision-budget.mjs'), dc, '--drive', 'forklifts', '--horizon', '1e12']);
     expect(big.code).toBe(1);
     expect(big.out).toMatch(/--horizon must be a number of seconds greater than 0 and at most 2592000/);
-    const gone = run([skill('ai-experiments', 'decision-budget.mjs'), join(tmp, 'nope.json'), '--drive', 'forklifts']);
+    const gone = await run([skill('ai-experiments', 'decision-budget.mjs'), join(tmp, 'nope.json'), '--drive', 'forklifts']);
     expect(gone.code).toBe(1);
     expect(gone.out).toMatch(/nope\.json: no such file/);
     expect(gone.out).not.toMatch(/at .*\.mjs:\d+/); // no stack trace
   }, 60_000);
 
-  it('dxf-layers.mjs: a missing file and a file that is not a DXF are clean errors with exit 1', () => {
-    let r = run([skill('import-layout', 'dxf-layers.mjs'), join(tmp, 'missing.dxf')]);
+  it('dxf-layers.mjs: a missing file and a file that is not a DXF are clean errors with exit 1', async () => {
+    let r = await run([skill('import-layout', 'dxf-layers.mjs'), join(tmp, 'missing.dxf')]);
     expect(r.code).toBe(1);
     expect(r.out).toMatch(/missing\.dxf: no such file/);
     expect(r.out).not.toMatch(/ENOENT|at .*\.mjs:\d+/);
     writeFileSync(join(tmp, 'passwd.dxf'), 'root:x:0:0:root:/root:/bin/sh\n');
-    r = run([skill('import-layout', 'dxf-layers.mjs'), join(tmp, 'passwd.dxf')]);
+    r = await run([skill('import-layout', 'dxf-layers.mjs'), join(tmp, 'passwd.dxf')]);
     expect(r.code).toBe(1);
     expect(r.out).toMatch(/is not an ASCII DXF file/);
-    r = run([skill('import-layout', 'dxf-layers.mjs'), at('test/fixtures/dxf/r12-polyline.dxf'), '--conveyor-layer', '(']);
+    r = await run([skill('import-layout', 'dxf-layers.mjs'), at('test/fixtures/dxf/r12-polyline.dxf'), '--conveyor-layer', '(']);
     expect(r.code).toBe(1);
     expect(r.out).toMatch(/bad layer pattern/);
   }, 60_000);
 
-  it('the helper scripts also work when the skill folder is copied out of the repo (loader falls back to node_modules)', () => {
+  it('the helper scripts also work when the skill folder is copied out of the repo (loader falls back to node_modules)', async () => {
     const proj = mkdtempSync(join(tmpdir(), 'of3d-proj-'));
     mkdirSync(join(proj, 'node_modules'));
     symlinkSync(root, join(proj, 'node_modules', 'openflow3d'), 'dir');
     const away = mkdtempSync(join(tmpdir(), 'of3d-skills-'));
     cpSync(at('.claude/skills/ai-experiments'), join(away, 'ai-experiments'), { recursive: true });
-    const r = run([join(away, 'ai-experiments/scripts/decision-budget.mjs'), at('examples/scenarios/distribution-centre.json'), '--drive', 'forklifts', '--horizon', '600'], proj);
+    const r = await run([join(away, 'ai-experiments/scripts/decision-budget.mjs'), at('examples/scenarios/distribution-centre.json'), '--drive', 'forklifts', '--horizon', '600'], proj);
     expect(r.code, r.out).toBe(0);
     expect(r.out).toMatch(/\d+ decisions in 600 s/);
     expect(relative(proj, away).startsWith('..')).toBe(true);
   }, 60_000);
 
-  it('kpi-snapshot.mjs prints one line per example scenario, the same twice', () => {
-    const a = run([at('scripts/kpi-snapshot.mjs')]);
+  it('kpi-snapshot.mjs prints one line per example scenario, the same twice', async () => {
+    const a = await run([at('scripts/kpi-snapshot.mjs')]);
     expect(a.code, a.out).toBe(0);
     const n = readdirSync(at('examples/scenarios')).filter((f: string) => f.endsWith('.json')).length;
     expect(a.out.trim().split('\n')).toHaveLength(n);
-    expect(run([at('scripts/kpi-snapshot.mjs')]).out).toBe(a.out);
+    expect((await run([at('scripts/kpi-snapshot.mjs')])).out).toBe(a.out);
   }, 120_000);
 
   it('the Python helper scripts parse (Blender, CadQuery and IfcOpenShell are not needed for this)', () => {

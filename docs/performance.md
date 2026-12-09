@@ -56,7 +56,7 @@ pool.close();
 - **Speed:** in Chrome, four 4-hour runs of the distribution-centre example finished in about 0.6 s in total.
 - **Your own worker script:** call `serveRuns()` from `openflow3d/worker` in it instead of using the bundled one. It works in browser workers and in Node `worker_threads`.
 - **In Node:** `new ScenarioPool(nodeWorker(file), 4)` runs the same worker script on `worker_threads` (`file` from `createRequire(import.meta.url).resolve('openflow3d/standalone/worker.js')`).
-- **Failures:** a worker that crashes (an `error` or `messageerror` event, or a Node thread that exits) is replaced, and only the run it had is rejected. `{ timeout: ms }` on a run rejects it after that much wall-clock time and replaces its worker. A hand-written adapter that only forwards `message` events can't report a crash, so give such runs a `timeout`.
+- **Failures:** a worker that crashes (an `error` or `messageerror` event, or a Node thread that exits) is replaced, and only the run it had is rejected. `{ timeout: ms }` on a run rejects it after that much wall-clock time and replaces its worker (at most 2^31 − 1 ms, the longest timer JavaScript has; `Infinity` means no limit). A run's `duration` is held to `SCENARIO_LIMITS.maxDuration` (30 days) in the pool and again in the worker. A hand-written adapter that only forwards `message` events can't report a crash, so give such runs a `timeout`.
 - **Warm-up:** `{ warmup: s }` measures the scenario's KPIs after the first `s` seconds (see [Statistics](statistics.md#warm-up)).
 
 ## Not done, and why

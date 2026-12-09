@@ -1,3 +1,4 @@
+import type { JSX } from 'react';
 import { type Strings, defaultStrings } from '../three/strings.js';
 import { type CSSProperties, useMemo, useState } from 'react';
 import type { Simulation } from '../core/simulation.js';
@@ -53,7 +54,7 @@ export interface ScenarioSlidersProps {
 }
 
 /** One slider per scenario parameter. */
-export function ScenarioSliders(props: ScenarioSlidersProps) {
+export function ScenarioSliders(props: ScenarioSlidersProps): JSX.Element {
   const [draft, setDraft] = useState<ScenarioValues>({});
   return (
     <section

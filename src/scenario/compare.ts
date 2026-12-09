@@ -69,7 +69,9 @@ export function compareScenarios(variants: Variant[], opts: CompareOptions = {})
           ...runs.map((r, ri) => {
             const v = r.values[ki]!;
             if (ri === 0 || !Number.isFinite(v)) return Number.isFinite(v) ? format(k, v) : '—';
-            const pct = base !== 0 ? ((v - base) / Math.abs(base)) * 100 : 0;
+            // A baseline of 0 has no % change (unless the variant is 0 too).
+            if (base === 0) return `${format(k, v)}${v === 0 ? ' (+0.0%)' : ' (baseline 0)'}`;
+            const pct = ((v - base) / Math.abs(base)) * 100;
             return `${format(k, v)} (${pct >= 0 ? '+' : ''}${pct.toFixed(1)}%)`;
           }),
         ];

@@ -16,6 +16,9 @@ jobs:
         node: [22, 24]
     steps:
       - uses: actions/checkout@v5
+        with:
+          # Tags, so `npm run api -- --check` can hold the API to additions only since the last release.
+          fetch-depth: 0
       - uses: actions/setup-node@v5
         with:
           node-version: ${{ matrix.node }}
@@ -46,6 +49,36 @@ jobs:
           npm install --no-audit --no-fund "$RUNNER_TEMP"/openflow3d-*.tgz three@^0.180.0 vite@^7 typescript@^5.6
           npx tsc --noEmit -p .
           npx vite build
+
+  node-min:
+    # The lowest Node that package.json's engines allows (>=20.16). The dev
+    # tools (vite 7 and jsdom 29, under vitest) need Node 20.19, so this job
+    # builds on 22, then runs what ships (library, CLI, worker pool, MCP and
+    # env servers) on 20.16.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 20.16.0
+      - run: node --version
+      - run: node examples/headless.mjs
+      - run: node bin/openflow3d.mjs validate examples/scenarios/*.json
+      - run: node bin/openflow3d.mjs check examples/scenarios/goods-to-person.json --duration 600
+      - run: node bin/openflow3d.mjs compare examples/scenarios/goods-to-person.json examples/scenarios/goods-to-person-failures.json --duration 600 --seeds 3
+      - run: node bin/openflow3d.mjs assets inspect examples/assets/*.glb
+      - name: Worker pool on worker_threads
+        run: node scripts/smoke-pool.mjs
+      - name: MCP and env servers answer
+        run: |
+          printf '{"jsonrpc":"2.0","id":1,"method":"ping"}\n' | node bin/openflow3d-mcp.mjs | grep -q '"id":1'
+          printf '{"id":1,"method":"policies"}\n' | node bin/openflow3d-env.mjs | grep -q '"id":1'
 
   python:
     # The Gymnasium and PettingZoo environments (python/openflow3d-gym) against this checkout.

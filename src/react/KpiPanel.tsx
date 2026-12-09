@@ -1,3 +1,4 @@
+import type { JSX } from 'react';
 import { type Strings, defaultStrings } from '../three/strings.js';
 import { type CSSProperties, useEffect, useRef, useState } from 'react';
 import type { Simulation } from '../core/simulation.js';
@@ -50,7 +51,7 @@ function useNarrow(px: number, on: boolean): boolean {
 }
 
 /** Live figures, with optional charts over simulation time. */
-export function KpiPanel(props: KpiPanelProps) {
+export function KpiPanel(props: KpiPanelProps): JSX.Element | null {
   const view = useView(props.view);
   const [, force] = useState(0);
   const series = useRef(new Map<string, { xs: number[]; ys: number[] }>());
