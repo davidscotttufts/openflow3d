@@ -134,7 +134,9 @@ gym in `python/`. It trusts its client.
 - **What it writes.** Nothing. It makes no network requests.
 - **Input checks.** `__proto__` keys are refused, as above. A line that isn't
   a JSON object, or whose `params` aren't an object, gets an error reply and the
-  server carries on.
+  server carries on. It reads lines with the same bounded reader as the MCP
+  server, so a line over the size limit gets an error reply too, however long
+  it is.
 - **Resource limits.** Each can be changed with an environment variable; a bad
   value stops the server at start with a message:
 

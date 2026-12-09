@@ -86,6 +86,13 @@ describe.skipIf(!distFresh())('SECURITY.md: the MCP server', () => {
 });
 
 describe.skipIf(!distFresh())('SECURITY.md: the environment server', () => {
+  it('counts a request line in bytes of UTF-8 and answers one over the limit, carrying on', async () => {
+    // 400 000 "€" is under 1 MB in UTF-16 units but 1.2 MB of UTF-8.
+    const r = await exchange('openflow3d-env.mjs', [{ id: 1, method: 'policies', params: { x: '€'.repeat(400_000) } }, { id: 2, method: 'policies' }], 2, { env: { OPENFLOW3D_ENV_MAX_REQUEST_MB: '1' } });
+    expect(r[0]).toEqual({ id: null, error: { message: expect.stringMatching(/over this server's limit of 1 MB/) } });
+    expect(r[1].id).toBe(2);
+  }, 60_000);
+
   it('names a file it reads but never quotes its text', async () => {
     const dir = fs.realpathSync(fs.mkdtempSync(join(tmpdir(), 'of3d-envfiles-')));
     try {
