@@ -238,3 +238,49 @@ describe('ProximityMonitor names a list element that is not a crew or fleet', ()
     expect(() => new ProximityMonitor(sim, { crews: [], fleets: ['x' as never] })).toThrow('ProximityMonitor "safety": fleets[0] must be a Fleet, got x');
   });
 });
+
+describe('a track leading back into itself is a loop, not a merge', () => {
+  const layoutWarnings = (sim: Simulation) => sim.warnings.filter((w) => /runs over the belt|starts so close beside|can touch loads on its exit/.test(w));
+  const feed = (sim: Simulation, t: ReturnType<Simulation['track']>, size = { length: 0.6, width: 0.4, height: 0.3 }) =>
+    new Source(sim, { id: `s-${t.id}`, output: t, interval: 1, limit: 20, make: () => size });
+
+  it('a closed loop connected to itself warns nothing, for loads narrower or wider than the belt', () => {
+    for (const size of [{ length: 0.6, width: 0.4, height: 0.3 }, { length: 0.6, width: 1.0, height: 0.3 }]) {
+      const sim = quiet({ seed: 1 });
+      // The loop bench/big.ts builds: two 95 m straights 4 m apart, joined by half circles.
+      const loop = sim.track({ id: 'loop', path: Path.from(vec3(0, 0.8, 0)).straight(95).arc(2, 180).straight(95).arc(2, 180).build(), speed: 1, spacing: 0.02, policy: 'recirculate' });
+      loop.connect(loop);
+      feed(sim, loop, size);
+      sim.run(60);
+      expect(layoutWarnings(sim)).toEqual([]);
+    }
+  });
+
+  it('a loop connected to itself at a sharp corner does not warn it starts beside itself', () => {
+    const sim = quiet({ seed: 1 });
+    const loop = sim.track({ id: 'tri', path: Path.from(vec3(0, 0.8, 0)).straight(10).arc(0.5, 120).straight(10).arc(0.5, 120).straight(10).build(), speed: 1, policy: 'recirculate' });
+    loop.connect(loop);
+    feed(sim, loop);
+    sim.run(60);
+    expect(layoutWarnings(sim)).toEqual([]);
+  });
+
+  it('a two-track ring warns nothing where the belts stay clear, and still warns where they cross', () => {
+    const sim = quiet({ seed: 1 });
+    const a = sim.track({ id: 'a', path: Path.from(vec3(0, 0.8, 0)).straight(20).arc(2, 180).build(), speed: 1, policy: 'recirculate' });
+    const b = sim.track({ id: 'b', path: Path.from(vec3(20, 0.8, 4), 180).straight(20).arc(2, 180).build(), speed: 1, policy: 'recirculate' });
+    a.connect(b);
+    b.connect(a);
+    feed(sim, a);
+    sim.run(60);
+    expect(layoutWarnings(sim)).toEqual([]);
+
+    // The same ring, but "d" turns back down across the middle of "c" before it joins it.
+    const sim2 = quiet({ seed: 1 });
+    const c = sim2.track({ id: 'c', path: Path.from(vec3(0, 0.8, 0)).straight(10).arc(2, 180).build() });
+    const d = sim2.track({ id: 'd', path: Path.from(vec3(10, 0.8, 4), 180).straight(3).arc(1, 90).straight(6).build() });
+    c.connect(d);
+    d.connect(c);
+    expect(sim2.warnings.join('\n')).toMatch(/Track "d" runs over the belt of its exit "c" [\d.]+ m before it joins/);
+  });
+});
