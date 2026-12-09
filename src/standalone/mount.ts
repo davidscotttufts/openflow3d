@@ -136,6 +136,7 @@ export function mountScene(data: SceneData, opts: MountOptions = {}): FlowView {
   const views = group(t.viewGroup, [
     [t.view3D, () => view.setView('orbit'), () => view.view === 'orbit'],
     [t.viewPlanShort, () => view.setView('plan'), () => view.view === 'plan'],
+    [t.viewWalkShort, () => view.setView('walk'), () => view.view === 'walk'],
   ]);
   const heats = group(
     t.heatGroup,

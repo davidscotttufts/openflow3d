@@ -11,8 +11,8 @@ The view's canvas can take focus (Tab). It announces itself as "Simulation view"
 | , / . | Ten seconds back or forward |
 | N / P | Select the next or previous load |
 | Escape | Clear the selection |
-| 1 / 2 / 3 | Orbit, plan or ride view |
-| Arrow keys | Pan the camera |
+| 1 / 2 / 3 / 4 | Orbit, plan, ride or walk view |
+| Arrow keys | Pan the camera (in the walk view: walk and turn; W, A, S, D and Q, E also work, Shift hurries) |
 | H | Cycle the heat map |
 | S | Read a summary of what is on screen |
 

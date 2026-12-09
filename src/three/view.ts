@@ -24,6 +24,7 @@ import {
   MeshBasicMaterial,
   DoubleSide,
   type Object3D,
+  Plane,
 } from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import type { FlowNode, Load } from '../core/load.js';
@@ -43,8 +44,11 @@ import { LoadLayer } from './loads.js';
 import { floorCheck } from './obstacles.js';
 import { type HeatKind, monitor } from '../core/monitor.js';
 import { type Theme, defaultTheme } from './theme.js';
+import { Walker, type WalkOptions, walkOptions } from './walk.js';
+import { type CollisionWorld, simulationWorld } from '../core/collide/index.js';
 
-export type ViewMode = 'orbit' | 'plan' | 'ride';
+/** Orbit (free 3D), plan (top-down), ride (behind the selected load) or walk (first person at eye height). */
+export type ViewMode = 'orbit' | 'plan' | 'ride' | 'walk';
 
 /** A text marker pinned to a point in the scene (`FlowView.setMarkers`). */
 export interface ViewMarker {
@@ -128,6 +132,8 @@ export interface FlowViewOptions {
   quality?: 'auto' | 'high' | 'low';
   /** Keyboard control when the canvas has focus (see `strings.keyboardHelp`). Default true. */
   keyboard?: boolean;
+  /** The walk view's eye height, body size and pace (see `WalkOptions`). */
+  walk?: WalkOptions;
 }
 
 type Listener<T> = (value: T) => void;
@@ -198,6 +204,7 @@ export class FlowView {
   private readonly liveEl: HTMLDivElement;
   private readonly helpEl: HTMLDivElement;
   private readonly keyboard: boolean;
+  private readonly walkOpts: Required<WalkOptions>;
 
   constructor(opts: FlowViewOptions) {
     if (!opts || typeof opts !== 'object') throw new TypeError(`FlowView: options must be an object with container and source, got ${String(opts)}`);
@@ -227,6 +234,7 @@ export class FlowView {
     this.describeNode = opts.describeNode ?? ((n, s) => defaultDescribeNode(n, s, strings));
     this.reducedMotion = opts.reducedMotion ?? !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     this.keyboard = opts.keyboard ?? true;
+    this.walkOpts = walkOptions(opts.walk);
 
     this.quality = opts.quality && opts.quality !== 'auto' ? opts.quality : autoQuality();
 
@@ -341,6 +349,8 @@ export class FlowView {
     canvas.addEventListener('pointerleave', this.onPointerLeave);
     canvas.addEventListener('pointerdown', this.onPointerDown);
     canvas.addEventListener('pointerup', this.onPointerUp);
+    canvas.addEventListener('keyup', this.onKeyUp);
+    canvas.addEventListener('blur', this.onBlur);
     this.resizeObserver = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => this.resize()) : null;
     this.resizeObserver?.observe(this.container);
     this.resize();
@@ -380,6 +390,12 @@ export class FlowView {
   private readonly onKeyDown = (e: KeyboardEvent) => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const t = this.strings;
+    if (this.mode === 'walk' && WALK_KEYS.has(e.key.toLowerCase())) {
+      e.preventDefault();
+      this.walkKeys.add(e.key.toLowerCase());
+      this.walkLoop();
+      return;
+    }
     const speeds = [1, 2, 5, 10, 20, 50, 100, 200, 500];
     const step = (dir: 1 | -1) => {
       const i = speeds.findIndex((x) => x >= this.speedValue);
@@ -437,10 +453,11 @@ export class FlowView {
         break;
       case '1':
       case '2':
-      case '3': {
-        const mode = (['orbit', 'plan', 'ride'] as const)[Number(e.key) - 1]!;
+      case '3':
+      case '4': {
+        const mode = (['orbit', 'plan', 'ride', 'walk'] as const)[Number(e.key) - 1]!;
         this.setView(mode);
-        this.announce(this.mode === 'plan' ? t.viewPlan : this.mode === 'ride' ? t.viewRide : t.viewOrbit);
+        this.announce(this.mode === 'plan' ? t.viewPlan : this.mode === 'ride' ? t.viewRide : this.mode === 'walk' ? t.viewWalk : t.viewOrbit);
         break;
       }
       case 'h': {
@@ -635,14 +652,19 @@ export class FlowView {
     if (!VIEW_MODES.includes(mode)) throw new RangeError(`FlowView.setView: view must be one of ${VIEW_MODES.join(', ')}, got ${String(mode)}`);
     if (mode === 'ride' && !this.selected) mode = 'orbit';
     const prev = this.mode;
+    if (prev === 'walk' && mode !== 'walk') this.leaveWalk();
     this.mode = mode;
     const target = this.controls.target.clone();
     this.controls.object = this.camera;
     this.controls.enableRotate = mode === 'orbit';
-    this.controls.enabled = mode !== 'ride';
+    this.controls.enabled = mode !== 'ride' && mode !== 'walk';
+    if (mode === 'walk' && prev !== 'walk') this.enterWalk(prev);
     if (mode === 'plan') {
       this.controls.screenSpacePanning = true;
       this.fitPlan(target);
+    } else if (mode === 'orbit' && prev === 'walk') {
+      this.controls.screenSpacePanning = true;
+      this.controls.update();
     } else if (mode === 'orbit' && prev !== 'orbit') {
       this.controls.screenSpacePanning = true;
       this.frameAll();
@@ -737,6 +759,136 @@ export class FlowView {
     if (!this.running) this.render();
   }
 
+  // ------------------------------------------------------------ walk
+
+  private walkerValue: Walker | null = null;
+  private walkWorldValue: CollisionWorld | null = null;
+  private readonly walkKeys = new Set<string>();
+  private walkRaf = 0;
+  private walkLast = 0;
+
+  /**
+   * What the walk view can't walk through: the fixed equipment (`simulationWorld`),
+   * built on first use. Add the building's walls and columns here, e.g.
+   * `view.walkWorld.add('wall-n', box(80, 0.3, 10), { x: 0, y: 0, z: -20 })`.
+   */
+  get walkWorld(): CollisionWorld {
+    this.assertLive('walkWorld');
+    return (this.walkWorldValue ??= simulationWorld(this.sim));
+  }
+
+  /** The walker behind the walk view: position, heading and gaze. */
+  get walker(): Walker {
+    return (this.walkerValue ??= new Walker(this.walkWorld, this.walkOpts));
+  }
+
+  /**
+   * Switch to the walk view standing at the free spot nearest (x, z), facing
+   * `yaw` radians (0 faces +x, π/2 faces +z). Returns false when no spot within
+   * 30 m is free.
+   */
+  walkTo(position: { x: number; z: number }, yaw?: number): boolean {
+    this.assertLive('walkTo');
+    if (!(Number.isFinite(position?.x) && Number.isFinite(position?.z))) throw new RangeError(`FlowView.walkTo: position must be { x, z } with finite numbers, got ${shown(position)}`);
+    if (yaw !== undefined && !Number.isFinite(yaw)) throw new RangeError(`FlowView.walkTo: yaw must be a finite number of radians, got ${shown(yaw)}`);
+    if (this.mode !== 'walk') this.setView('walk');
+    const w = this.walker;
+    const ok = w.placeNear(position.x, position.z);
+    if (yaw !== undefined) w.yaw = yaw;
+    w.pitch = 0;
+    this.placeWalkCamera();
+    if (!this.running) this.render();
+    return ok;
+  }
+
+  private enterWalk(prev: ViewMode): void {
+    const w = this.walker;
+    // Stand where the 3D view was looking, facing the same way.
+    const t = this.controls.target;
+    const from = prev === 'plan' ? null : this.perspective.position;
+    if (!w.placeNear(t.x, t.z)) {
+      w.x = t.x;
+      w.z = t.z;
+    }
+    if (from && Math.hypot(t.x - from.x, t.z - from.z) > 0.1) w.yaw = Math.atan2(t.z - from.z, t.x - from.x);
+    w.pitch = -0.05;
+    this.placeWalkCamera();
+  }
+
+  private leaveWalk(): void {
+    this.walkKeys.clear();
+    this.walkerValue?.stop();
+    cancelAnimationFrame(this.walkRaf);
+    this.walkRaf = 0;
+    // Back in 3D, orbit around the spot just ahead of where the walk ended.
+    const w = this.walkerValue;
+    if (!w) return;
+    this.controls.target.set(w.x + Math.cos(w.yaw) * 4, 0, w.z + Math.sin(w.yaw) * 4);
+    this.perspective.position.set(w.x - Math.cos(w.yaw) * 6, 7, w.z - Math.sin(w.yaw) * 6);
+  }
+
+  private placeWalkCamera(): void {
+    const w = this.walker;
+    const cam = this.perspective;
+    const cp = Math.cos(w.pitch);
+    cam.position.set(w.x, w.eye, w.z);
+    cam.lookAt(w.x + Math.cos(w.yaw) * cp, w.eye + Math.sin(w.pitch), w.z + Math.sin(w.yaw) * cp);
+  }
+
+  private walkInput(): { forward: number; side: number; turn: number; hurry: boolean } {
+    const k = (...names: string[]) => (names.some((n) => this.walkKeys.has(n)) ? 1 : 0);
+    return {
+      forward: k('arrowup', 'w') - k('arrowdown', 's'),
+      side: k('d') - k('a'),
+      turn: k('arrowright', 'e') - k('arrowleft', 'q'),
+      hurry: k('shift') === 1,
+    };
+  }
+
+  private stepWalk(dt: number): boolean {
+    const moved = this.walker.step(dt, this.walkInput());
+    if (moved) this.placeWalkCamera();
+    return moved;
+  }
+
+  /** While paused, keys and glides need frames of their own. */
+  private walkLoop(): void {
+    if (this.running || this.walkRaf || this.disposed) return;
+    this.walkLast = performance.now();
+    const go = (now: number) => {
+      this.walkRaf = 0;
+      if (this.running || this.disposed || this.mode !== 'walk') return;
+      const dt = Math.min(0.1, (now - this.walkLast) / 1000);
+      this.walkLast = now;
+      if (this.stepWalk(dt) || this.walkKeys.size) {
+        this.render();
+        this.walkRaf = requestAnimationFrame(go);
+      }
+    };
+    this.walkRaf = requestAnimationFrame(go);
+  }
+
+  private walkToPointer(cx: number, cy: number): void {
+    const rect = this.renderer.domElement.getBoundingClientRect();
+    this.pointer.set(((cx - rect.left) / (rect.width || 1)) * 2 - 1, -((cy - rect.top) / (rect.height || 1)) * 2 + 1);
+    this.raycaster.setFromCamera(this.pointer, this.perspective);
+    const hit = this.raycaster.ray.intersectPlane(FLOOR, new Vector3());
+    if (!hit || hit.distanceTo(this.perspective.position) > 60) return;
+    if (this.reducedMotion) {
+      this.walker.placeNear(hit.x, hit.z, 3);
+      this.placeWalkCamera();
+      if (!this.running) this.render();
+    } else if (this.walker.goTo(hit.x, hit.z)) this.walkLoop();
+  }
+
+  private readonly onKeyUp = (e: KeyboardEvent) => {
+    this.walkKeys.delete(e.key.toLowerCase());
+  };
+
+  private readonly onBlur = () => {
+    this.walkKeys.clear();
+  };
+
   // ------------------------------------------------------------ frame loop
 
   private readonly tick = (now: number) => {
@@ -766,7 +918,8 @@ export class FlowView {
     if (this.lagging) this.wanted = sim.time; // don't build up a backlog
     const t1 = performance.now();
     this.syncFrame();
-    this.controls.update();
+    if (this.mode === 'walk') this.stepWalk(realDt);
+    else this.controls.update();
     this.updateFollow(this.reducedMotion ? 1 : 1 - Math.exp(-realDt * 6));
     const t2 = performance.now();
     this.render();
@@ -865,7 +1018,7 @@ export class FlowView {
 
   private updateFollow(alpha: number): void {
     const load = this.selected;
-    if (!load) return;
+    if (!load || this.mode === 'walk') return;
     const p = this.sim.poseOf(load, this.scratchPose);
     if (!p) return;
     if (this.mode === 'ride') {
@@ -1044,6 +1197,15 @@ export class FlowView {
   private downAt: [number, number] | null = null;
 
   private readonly onPointerMove = (e: PointerEvent) => {
+    if (this.mode === 'walk' && this.downAt && e.buttons) {
+      // Drag to look: the view turns the way the pointer goes, a field of view per canvas height.
+      const k = ((this.perspective.fov * Math.PI) / 180) / (this.container.clientHeight || 1);
+      this.walker.look((e.clientX - this.lastPointer[0]) * k, -(e.clientY - this.lastPointer[1]) * k);
+      this.lastPointer = [e.clientX, e.clientY];
+      this.placeWalkCamera();
+      if (!this.running) this.render();
+      return;
+    }
     this.pointerInside = true;
     this.lastPointer = [e.clientX, e.clientY];
     this.pointerMoved = true;
@@ -1062,6 +1224,7 @@ export class FlowView {
 
   private readonly onPointerDown = (e: PointerEvent) => {
     this.downAt = [e.clientX, e.clientY];
+    this.lastPointer = [e.clientX, e.clientY];
   };
 
   private readonly onPointerUp = (e: PointerEvent) => {
@@ -1069,7 +1232,12 @@ export class FlowView {
     const moved = Math.hypot(e.clientX - this.downAt[0], e.clientY - this.downAt[1]);
     this.downAt = null;
     if (moved > 5) return; // a drag, not a click
-    this.select(this.pickAt(e.clientX, e.clientY));
+    const id = this.pickAt(e.clientX, e.clientY);
+    if (this.mode === 'walk' && id === null) {
+      this.walkToPointer(e.clientX, e.clientY);
+      return;
+    }
+    this.select(id);
   };
 
   private hoveredNode: string | null = null;
@@ -1290,6 +1458,9 @@ export class FlowView {
     canvas.removeEventListener('pointerdown', this.onPointerDown);
     canvas.removeEventListener('pointerup', this.onPointerUp);
     canvas.removeEventListener('keydown', this.onKeyDown);
+    canvas.removeEventListener('keyup', this.onKeyUp);
+    canvas.removeEventListener('blur', this.onBlur);
+    cancelAnimationFrame(this.walkRaf);
     this.resizeObserver?.disconnect();
     this.controls.dispose();
     this.lighting.dispose();
@@ -1314,13 +1485,15 @@ export class FlowView {
 
 let viewCount = 0;
 
-const VIEW_MODES: readonly ViewMode[] = ['orbit', 'plan', 'ride'];
+const VIEW_MODES: readonly ViewMode[] = ['orbit', 'plan', 'ride', 'walk'];
 const HEAT_KINDS: readonly HeatKind[] = ['congestion', 'utilisation'];
+const WALK_KEYS = new Set(['arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'w', 'a', 's', 'd', 'q', 'e', 'shift']);
+const FLOOR = new Plane(new Vector3(0, 1, 0), 0);
 
 
 const QUALITIES = ['auto', 'high', 'low'] as const;
 
-const OPTION_KEYS = 'container source models lighting heat theme speed autoplay startAt bottlenecks maxStepsPerFrame maxSeekSteps renderers ceiling renderer tooltip describe colorOf describeNode stats batch strings reducedMotion quality keyboard'.split(' ');
+const OPTION_KEYS = 'container source models lighting heat theme speed autoplay startAt bottlenecks maxStepsPerFrame maxSeekSteps renderers ceiling renderer tooltip describe colorOf describeNode stats batch strings reducedMotion quality keyboard walk'.split(' ');
 
 /** Option kinds the constructor doesn't check elsewhere; unknown keys warn. */
 function checkViewOptions(opts: FlowViewOptions): void {
@@ -1334,6 +1507,7 @@ function checkViewOptions(opts: FlowViewOptions): void {
   want('batch', (v) => v === true || v === false || v === 'auto', "true, false or 'auto'");
   want('models', isModels, 'a ModelLibrary (from loadModels) or null');
   checkViewParts('FlowView', o.ceiling, o.renderers);
+  if (o.walk != null) walkOptions(o.walk as WalkOptions);
 }
 
 const isModels = (v: unknown): boolean => v === null || (!!v && typeof (v as ModelLibrary).owns === 'function' && Array.isArray((v as ModelLibrary).slots));

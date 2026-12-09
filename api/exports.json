@@ -393,6 +393,9 @@
     "verticalLiftRenderer": "const",
     "ViewMarker": "interface",
     "ViewMode": "type",
+    "Walker": "class",
+    "walkOptions": "function",
+    "WalkOptions": "interface",
     "workstationRenderer": "const",
     "writeMatrix": "function"
   },

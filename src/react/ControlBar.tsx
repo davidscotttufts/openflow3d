@@ -26,6 +26,7 @@ const defaultViews = (t: Strings): { mode: ViewMode; label: string }[] => [
   { mode: 'orbit', label: t.view3D },
   { mode: 'plan', label: t.viewPlanShort },
   { mode: 'ride', label: t.viewRideShort },
+  { mode: 'walk', label: t.viewWalkShort },
 ];
 
 const heats = (t: Strings): { kind: HeatKind | null; label: string }[] => [
