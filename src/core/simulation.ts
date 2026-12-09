@@ -142,6 +142,8 @@ export class Simulation {
    * failures identical (common random numbers).
    */
   stream(name: string): Rng {
+    // A name that isn't a non-empty string (5, '') is a mistake: stream(5) and stream('5') would be the same stream.
+    if (typeof name !== 'string' || !name) throw new TypeError(`stream: name must be a non-empty string (got ${typeof name === 'string' ? '""' : JSON.stringify(name) ?? typeof name})`);
     let r = this.streams.get(name);
     if (!r) {
       r = Rng.derive(this.seed, name);

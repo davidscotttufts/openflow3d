@@ -212,7 +212,7 @@ describe('env: reward spec and caps', () => {
     expect(() => new ScenarioEnv(dc(), { drive: ['forklifts'], reward: { counters: [] as never } })).toThrow(/reward\.counters must be an object/);
     expect(() => new ScenarioEnv(dc(), { drive: ['forklifts'], reward: { count: {} } as never })).toThrow(/reward: unknown key "count"/);
     expect(() => new ScenarioEnv(dc(), { drive: ['forklifts'], reward: 5 as never })).toThrow(/reward must be/);
-    const env = new ScenarioEnv(dc(), { drive: ['forklifts'], reward: { counters: { 'out.consumed': 1 }, perSecond: -0.01 }, horizon: 60 });
+    const env = new ScenarioEnv(dc(), { drive: ['forklifts'], reward: { counters: { 'reject.consumed': 1 }, perSecond: -0.01 }, horizon: 60 });
     expect(Number.isFinite(env.reset(1).reward)).toBe(true);
   });
 

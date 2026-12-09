@@ -1,6 +1,8 @@
 import type { ReleasePolicy } from '../core/demand.js';
 import type { CrewPolicy, WaitingTask } from '../core/equipment/crew.js';
 import type { FleetPolicy } from '../core/equipment/fleet.js';
+import { assertKnownKeys } from '../core/keys.js';
+import { choiceFeatures } from '../core/learned.js';
 import { type AssignView, type ChooseTaskView, type StationView, assignView, chooseTaskView, stationView } from '../core/views.js';
 
 export type { AssignView, ChooseTaskView, StationView };
@@ -51,13 +53,21 @@ export interface DecisionDriverOptions {
  *
  * Fleet `assign`, crew `chooseTask` and order-release `station` decisions can be
  * driven (equipment asks these again each step until answered). Other decisions
- * keep their built-in rules.
+ * keep their built-in rules. A decision with nothing to choose (no reachable
+ * pickup and free vehicle, no waiting task, no station with room) is never
+ * asked: the built-in rule handles it, and `skipped` counts it.
  */
 export class DecisionDriver {
   private seq = 0;
   private readonly open = new Map<string, Open>();
   /** Decisions asked of the outside decider so far. */
   asked = 0;
+  /**
+   * Decisions with no choice to make (no free vehicle can reach a pickup, no
+   * task waiting, no station with room) that were never asked: the built-in
+   * rule handled them (which, with nothing to choose, does nothing).
+   */
+  skipped = 0;
 
   private readonly quietUntil = new Map<string, number>();
   private readonly reaskAfter: number;
@@ -66,6 +76,9 @@ export class DecisionDriver {
     readonly sim: Simulation,
     opts: DecisionDriverOptions = {},
   ) {
+    if (!opts || typeof opts !== 'object' || Array.isArray(opts)) throw new Error('DecisionDriver: options must be an object');
+    // A misspelt option ("reaskAftr") would otherwise silently use the default.
+    assertKnownKeys(opts, ['reaskAfter'], 'DecisionDriver');
     const r = opts.reaskAfter ?? 0;
     if (!(Number.isFinite(r) && r >= 0)) throw new Error(`DecisionDriver: reaskAfter must be a number of seconds ≥ 0 (got ${String(opts.reaskAfter)})`);
     this.reaskAfter = r;
@@ -112,6 +125,12 @@ export class DecisionDriver {
       if (o.answer === undefined || o.answer === null || valid(o.answer, o.refs)) return { answer: o.answer, refs: o.refs };
       // The situation changed before the answer could be applied: ask again.
     } else if (o) {
+      if (noChoice(point, view)) {
+        // It can no longer be answered with a choice: drop it, as if never asked.
+        this.open.delete(key);
+        this.skipped++;
+        return { answer: undefined, refs: [] };
+      }
       o.req.view = view;
       o.req.t = this.sim.time;
       o.refs = refs;
@@ -122,6 +141,11 @@ export class DecisionDriver {
     if (quiet !== undefined) {
       if (this.sim.time + this.sim.dt / 2 < quiet) return { answer: null, refs: [] };
       this.quietUntil.delete(key);
+    }
+    // Nothing to choose: never ask (a decider can't answer it, and a model call would be wasted). The built-in rule handles it.
+    if (noChoice(point, view)) {
+      this.skipped++;
+      return { answer: undefined, refs: [] };
     }
     this.asked++;
     this.open.set(key, { req: { id: ++this.seq, t: this.sim.time, owner, point, view }, answered: false, answer: undefined, refs });
@@ -170,6 +194,11 @@ export class DecisionDriver {
       },
     };
   }
+}
+
+/** True when a decision has no choice at all (the same rows as the RL environment's mask). */
+function noChoice(point: DriverPoint, view: DecisionRequest['view']): boolean {
+  return choiceFeatures(point, view).answers.length === 0;
 }
 
 /** Throw if `answer` can't be an answer to `req` as it was asked. */

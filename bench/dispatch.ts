@@ -109,7 +109,26 @@ export function studyRow(layout: 'corridor' | 'loop', traffic: 'reserve' | 'pibt
   };
 }
 
+/**
+ * The congested corridor makes the simulation warn about the same lock-up in
+ * hundreds of runs (that congestion is what the study measures). Count each
+ * distinct warning and print it once, with its count, when the study is done.
+ */
+function warnOnce(): () => void {
+  const warn = console.warn;
+  const seen = new Map<string, number>();
+  console.warn = (...a: unknown[]) => {
+    const k = a.map(String).join(' ');
+    seen.set(k, (seen.get(k) ?? 0) + 1);
+  };
+  return () => {
+    console.warn = warn;
+    for (const [k, n] of seen) warn(n > 1 ? `${k} (${n} times over the study's runs)` : k);
+  };
+}
+
 const argv = (globalThis as { process?: { argv: string[] } }).process?.argv ?? [];
+const done = import.meta.url === `file://${argv[1]}` ? warnOnce() : () => {};
 if (import.meta.url === `file://${argv[1]}` && argv[2] === '--json') {
   // One row as JSON: npx tsx bench/dispatch.ts --json corridor reserve
   console.log(JSON.stringify(studyRow(argv[3] as 'corridor' | 'loop', argv[4] as 'reserve' | 'pibt')));
@@ -125,3 +144,4 @@ if (import.meta.url === `file://${argv[1]}` && argv[2] === '--json') {
     }
   }
 }
+done();

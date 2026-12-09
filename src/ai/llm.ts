@@ -1,3 +1,4 @@
+import { assertKnownKeys } from '../core/keys.js';
 import type { AssignView, ChooseTaskView, DecisionAnswer, DecisionRequest, StationView } from './driver.js';
 
 /**
@@ -44,6 +45,8 @@ export interface LanguageModelDeciderOptions {
    */
   shareKey?(req: DecisionRequest): string;
 }
+
+const LLM_OPTIONS = ['model', 'cache', 'offline', 'maxCalls', 'maxCallsPerSimHour', 'timeoutMs', 'instructions', 'retries', 'timeBucket', 'shareKey'];
 
 /** What a language-model decider has done. */
 export interface DeciderStats {
@@ -191,6 +194,13 @@ function key(model: string, prompt: string): string {
  * simulated hour.
  */
 export function languageModelDecider(opts: LanguageModelDeciderOptions): LanguageModelDecider {
+  if (!opts || typeof opts !== 'object' || Array.isArray(opts)) throw new Error('languageModelDecider: options must be { model, … }');
+  // A misspelt option must never pass silently: "maxCals" for "maxCalls" would mean no call budget at all.
+  assertKnownKeys(opts, LLM_OPTIONS, 'languageModelDecider');
+  if (opts.cache !== undefined && (!opts.cache || typeof opts.cache !== 'object' || Array.isArray(opts.cache))) throw new Error('languageModelDecider: cache must be an object of prompt key → completion (a cache from an earlier run)');
+  if (opts.offline !== undefined && typeof opts.offline !== 'boolean') throw new Error(`languageModelDecider: offline must be true or false (got ${JSON.stringify(opts.offline)})`);
+  if (opts.instructions !== undefined && typeof opts.instructions !== 'string') throw new Error('languageModelDecider: instructions must be a string');
+  if (opts.shareKey !== undefined && typeof opts.shareKey !== 'function') throw new Error('languageModelDecider: shareKey must be a function (decision) => string');
   const cache = opts.cache ?? {};
   const stats: DeciderStats = { calls: 0, cacheHits: 0, fallbacks: 0, invalid: 0, errors: 0 };
   const retries = opts.retries ?? 0;

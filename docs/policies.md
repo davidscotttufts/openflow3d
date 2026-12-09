@@ -69,6 +69,9 @@ Scenarios choose a policy by name:
 
 or with parameters: `"policy": { "name": "...", "params": { ... } }`. The
 validator checks the name and its kind, and suggests the nearest name on a typo.
+It checks `params` too: a key the policy doesn't take (`wieghts` for `weights`,
+or any key for a policy that takes none) is an error naming the key, never a
+silent default. A network's layers take only `w`, `b` and `act`.
 
 | Name | Kind | Rule |
 |---|---|---|

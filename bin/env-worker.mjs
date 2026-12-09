@@ -42,6 +42,7 @@ const methods = {
   step: (p) => get(p.env).step(p.actions ?? {}),
   kpis: (p) => get(p.env).kpis(),
   close(p) {
+    get(p.env);
     envs.delete(p.env);
     return true;
   },

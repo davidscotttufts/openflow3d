@@ -6,7 +6,14 @@ import type { FleetPolicy } from './equipment/fleet.js';
 import type { SorterPolicy } from './equipment/sorter.js';
 import type { StoragePolicy } from './equipment/storage.js';
 import type { ReleasePolicy } from './demand.js';
+import { assertKnownKeys } from './keys.js';
 import { registerPolicy } from './policy.js';
+
+/** A registered policy that takes no params: any key in `params` is a mistake (a misspelling would otherwise be silently ignored). */
+function noParams<T>(name: string, params: Record<string, unknown>, policy: T): T {
+  assertKnownKeys(params, [], name, 'param');
+  return policy;
+}
 import './learned.js';
 
 // ------------------------------------------------------------------ fleet
@@ -190,14 +197,14 @@ export const sorterRandom: SorterPolicy = {
 
 // ------------------------------------------------------------------ registry
 
-registerPolicy('fleet.nearestIdle', 'fleet', () => fleetNearestIdle, 'The oldest waiting load goes to the nearest free vehicle (the built-in rule).');
-registerPolicy('fleet.nearestLoad', 'fleet', () => fleetNearestLoad, 'Each free vehicle takes the pickup nearest to it.');
-registerPolicy('fleet.random', 'fleet', () => fleetRandom, 'The oldest waiting load goes to a random free vehicle.');
-registerPolicy('crew.nearest', 'crew', () => crewNearest, 'The nearest free person; waiting tasks by priority, then age (the built-in rule).');
-registerPolicy('crew.nearestTask', 'crew', () => crewNearestTask, 'A free person takes the nearest waiting task, highest priority first.');
-registerPolicy('crew.fifo', 'crew', () => crewFifo, 'Waiting tasks strictly in arrival order, ignoring priority.');
-registerPolicy('release.leastAssigned', 'release', () => releaseLeastAssigned, 'The station with the fewest totes assigned (the built-in rule).');
-registerPolicy('release.roundRobin', 'release', () => releaseRoundRobin(), 'Stations take turns.');
+registerPolicy('fleet.nearestIdle', 'fleet', (p) => noParams('fleet.nearestIdle', p, fleetNearestIdle), 'The oldest waiting load goes to the nearest free vehicle (the built-in rule).');
+registerPolicy('fleet.nearestLoad', 'fleet', (p) => noParams('fleet.nearestLoad', p, fleetNearestLoad), 'Each free vehicle takes the pickup nearest to it.');
+registerPolicy('fleet.random', 'fleet', (p) => noParams('fleet.random', p, fleetRandom), 'The oldest waiting load goes to a random free vehicle.');
+registerPolicy('crew.nearest', 'crew', (p) => noParams('crew.nearest', p, crewNearest), 'The nearest free person; waiting tasks by priority, then age (the built-in rule).');
+registerPolicy('crew.nearestTask', 'crew', (p) => noParams('crew.nearestTask', p, crewNearestTask), 'A free person takes the nearest waiting task, highest priority first.');
+registerPolicy('crew.fifo', 'crew', (p) => noParams('crew.fifo', p, crewFifo), 'Waiting tasks strictly in arrival order, ignoring priority.');
+registerPolicy('release.leastAssigned', 'release', (p) => noParams('release.leastAssigned', p, releaseLeastAssigned), 'The station with the fewest totes assigned (the built-in rule).');
+registerPolicy('release.roundRobin', 'release', (p) => noParams('release.roundRobin', p, releaseRoundRobin()), 'Stations take turns.');
 /** Retrievals first: lifts go out and shuttles retrieve whenever they can. */
 export const storageOutboundFirst: StoragePolicy = {
   ...storageLeastBusy,
@@ -205,8 +212,8 @@ export const storageOutboundFirst: StoragePolicy = {
   shuttle: (o) => (o.canRetrieve ? 0 : 'store'),
 };
 
-registerPolicy('storage.leastBusy', 'storage', () => storageLeastBusy, 'Store on the least busy level; retrieve from quiet levels, front positions, near bays (the built-in rules).');
-registerPolicy('storage.nearFront', 'storage', () => storageNearFront, 'Store in the bays nearest the lifts first.');
-registerPolicy('storage.outboundFirst', 'storage', () => storageOutboundFirst, 'Lifts and shuttles serve retrievals before storage whenever both are possible.');
-registerPolicy('sorter.nearest', 'sorter', () => sorterNearest, 'The chute nearest the load\'s destination (the built-in rule).');
-registerPolicy('sorter.random', 'sorter', () => sorterRandom, 'A random open chute.');
+registerPolicy('storage.leastBusy', 'storage', (p) => noParams('storage.leastBusy', p, storageLeastBusy), 'Store on the least busy level; retrieve from quiet levels, front positions, near bays (the built-in rules).');
+registerPolicy('storage.nearFront', 'storage', (p) => noParams('storage.nearFront', p, storageNearFront), 'Store in the bays nearest the lifts first.');
+registerPolicy('storage.outboundFirst', 'storage', (p) => noParams('storage.outboundFirst', p, storageOutboundFirst), 'Lifts and shuttles serve retrievals before storage whenever both are possible.');
+registerPolicy('sorter.nearest', 'sorter', (p) => noParams('sorter.nearest', p, sorterNearest), 'The chute nearest the load\'s destination (the built-in rule).');
+registerPolicy('sorter.random', 'sorter', (p) => noParams('sorter.random', p, sorterRandom), 'A random open chute.');

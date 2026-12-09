@@ -1,6 +1,7 @@
 import type { KpiDef } from '../core/export.js';
 import { Simulation } from '../core/simulation.js';
 import { type BuiltScenario, buildScenario } from './build.js';
+import { assertKnownKeys } from '../core/keys.js';
 import { checkDuration, checkSeeds, checkWarmup } from './options.js';
 import { assertScenario } from './validate.js';
 import { runMeasured } from './warmup.js';
@@ -39,8 +40,21 @@ export function tCritical(df: number, level = 0.95): number {
   return row[i] as number;
 }
 
-/** Mean, standard deviation and a Student-t confidence interval of independent replications. */
+/**
+ * Mean, standard deviation and a Student-t confidence interval of independent
+ * replications. Every value must be a finite number: a NaN or Infinity is an
+ * error naming its index (a summary over it would be NaN).
+ */
 export function summarize(values: readonly number[], level = 0.95): Summary {
+  if (!Array.isArray(values)) throw new TypeError(`summarize: values must be a list of numbers (got ${values === null ? 'null' : typeof values})`);
+  values.forEach((v, i) => {
+    if (!(typeof v === 'number' && Number.isFinite(v))) throw new TypeError(`summarize: values[${i}] is ${typeof v === 'number' ? String(v) : JSON.stringify(v) ?? typeof v}, not a finite number`);
+  });
+  return summaryOf(values, level);
+}
+
+/** `summarize` without the check: a NaN value gives a NaN summary (replications warn about it instead). */
+export function summaryOf(values: readonly number[], level = 0.95): Summary {
   const n = values.length;
   const mean = n ? values.reduce((a, b) => a + b, 0) / n : Number.NaN;
   const sd = n > 1 ? Math.sqrt(values.reduce((a, v) => a + (v - mean) ** 2, 0) / (n - 1)) : 0;
@@ -71,6 +85,8 @@ export interface ReplicateOptions {
    */
   warmup?: number;
 }
+
+const REPLICATE_OPTIONS = ['seeds', 'duration', 'kpis', 'streams', 'level', 'warmup'];
 
 export interface Replication {
   kpis: string[];
@@ -105,6 +121,9 @@ function warnNaN(where: string, names: readonly string[], values: readonly (read
  * `summarizeResults`.
  */
 export function replicateScenario(scenario: unknown, opts: ReplicateOptions = {}): Replication {
+  if (opts === null || typeof opts !== 'object' || Array.isArray(opts)) throw new TypeError('replicateScenario: options must be an object');
+  // A misspelt option (`seds`) would otherwise run with the default silently.
+  assertKnownKeys(opts, REPLICATE_OPTIONS, 'replicateScenario');
   const seeds = opts.seeds ?? [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
   checkSeeds(seeds, 'replicateScenario');
   checkDuration(opts.duration, 'replicateScenario');
@@ -113,7 +132,7 @@ export function replicateScenario(scenario: unknown, opts: ReplicateOptions = {}
   const kpis = runs[0]!.names;
   const values = kpis.map((_, k) => runs.map((r) => r.values[k] as number));
   warnNaN('replicateScenario', kpis, values);
-  return { kpis, seeds, values, summary: values.map((v) => summarize(v, opts.level)) };
+  return { kpis, seeds, values, summary: values.map((v) => summaryOf(v, opts.level)) };
 }
 
 export interface PairedDifference {
@@ -168,12 +187,12 @@ function pairValues(namesA: string[], valsA: number[][], namesB: string[], valsB
     const bv = valsB[j]!;
     const n = Math.min(av.length, bv.length);
     const d = Array.from({ length: n }, (_, k) => (bv[k] as number) - (av[k] as number));
-    const base = summarize(av.slice(0, n), level);
-    const diff = summarize(d, level);
+    const base = summaryOf(av.slice(0, n), level);
+    const diff = summaryOf(d, level);
     out.push({
       kpi,
       base,
-      variant: summarize(bv.slice(0, n), level),
+      variant: summaryOf(bv.slice(0, n), level),
       diff,
       relative: base.mean !== 0 ? diff.mean / Math.abs(base.mean) : Number.NaN,
       significant: n > 1 && (diff.low > 0 || diff.high < 0),
@@ -189,7 +208,7 @@ export function summarizeResults(results: readonly { kpis: { name: string; value
   const names = results[0]!.kpis.map((k) => k.name);
   const values = names.map((n) => results.map((r) => r.kpis.find((x) => x.name === n)?.value ?? Number.NaN));
   warnNaN('summarizeResults', names, values);
-  return names.map((kpi, i) => ({ kpi, summary: summarize(values[i]!, level) }));
+  return names.map((kpi, i) => ({ kpi, summary: summaryOf(values[i]!, level) }));
 }
 
 /** Paired differences between two sets of `ScenarioPool` results run with the same seeds in the same order. */
