@@ -100,7 +100,7 @@ node examples/capture/capture.mjs scene.html out.mp4 --from 0 --to 600 --fps 30 
 Two scripts, from `dist/standalone/` (or `openflow3d/standalone/*` in the npm package):
 
 - `openflow3d.js` (about 290 KiB gzipped) puts the library, with three.js, in one global, `OpenFlow3D`: the simulation, scenarios, the 3D view, models and the worker pool. Everything a page needs to show and run a scenario.
-- `openflow3d-tools.js` (about 25 KiB gzipped) adds the authoring tools a page rarely needs: the JSON Schema (`scenarioJsonSchema`), DXF and layout import (`dxfToLayout`, `dxfLayers`, `parseDxf`, `layoutToScenario`), `conveyorGraph` and `graphToScenario`, `staticChecks`, `validateKpis`, and USDZ export (`exportUSDZ`, `flattenForExport`). Load it after `openflow3d.js`. It uses that script's library and three.js rather than a copy, and the tools appear on `OpenFlow3D` under the same names. Without it, those names throw an error that says which script to add.
+- `openflow3d-tools.js` (about 32 KiB gzipped) adds the authoring tools a page rarely needs: the JSON Schema (`scenarioJsonSchema`), DXF and layout import (`dxfToLayout`, `dxfLayers`, `parseDxf`, `layoutToScenario`), `conveyorGraph` and `graphToScenario`, `staticChecks`, `validateKpis`, USDZ export (`exportUSDZ`, `flattenForExport`), glTF inspection (`inspectGltf`, `formatReport`) and the GLB writer (`writeGlb`, `boxMesh`). Load it after `openflow3d.js`. It uses that script's library and three.js rather than a copy, and the tools appear on `OpenFlow3D` under the same names. Without it, those names throw an error that says which script to add.
 
 The npm package and the `openflow3d` CLI have all of it.
 

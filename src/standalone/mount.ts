@@ -4,8 +4,8 @@ import { scenarioTimeline } from '../scenario/build.js';
 import type { HeatKind } from '../core/monitor.js';
 import { FlowView } from '../three/view.js';
 import { installRenderHook } from '../three/render-hook.js';
-import { serveEmbed } from '../embed/scene-side.js';
-import { type ModelLibrary, type ModelSource, loadModels } from '../three/models.js';
+import type { serveEmbed } from '../embed/scene-side.js';
+import type { ModelLibrary, ModelSource, loadModels } from '../three/models.js';
 import { darkTheme } from '../three/theme.js';
 import { type Strings, clock, defaultStrings, validLocale } from '../three/strings.js';
 import type { SceneData } from './scene-data.js';
@@ -44,8 +44,19 @@ export function formatKpi(v: number, unit?: KpiUnit, locale = 'en-US'): string {
 export interface MountOptions {
   /** Hide the controls and wait for models before render(t) (video capture). */
   capture?: boolean;
-  /** Answer an embedding host's postMessage control messages. Default true. */
-  embed?: boolean;
+  /**
+   * Answers an embedding host's postMessage control messages: scene.js passes
+   * serveEmbed; pages that never answer them leave it out, keeping it out of
+   * their scripts.
+   */
+  embed?: typeof serveEmbed;
+  /**
+   * Loads the scene's embedded models. Pages whose scenes can carry models
+   * (scene.js, openwop-viewer.js) pass it; the others (view.js, mcp-app.js) never
+   * get models and leave it out, which keeps the glTF and meshopt decoders out
+   * of their scripts.
+   */
+  loadModels?: typeof loadModels;
 }
 
 /** Show a scene (scenario, optional models and view settings) in the page: #view plus controls. */
@@ -85,6 +96,8 @@ export function mountScene(data: SceneData, opts: MountOptions = {}): FlowView {
   // Models, from embedded files.
   let ready: Promise<unknown> = Promise.resolve();
   if (data.models && Object.keys(data.models).length) {
+    if (!opts.loadModels) throw new Error('openflow3d: this page cannot show models');
+    const load = opts.loadModels;
     const files = new Map<string, ArrayBuffer>();
     const file = (name: string): ModelSource => {
       let b = files.get(name);
@@ -99,12 +112,12 @@ export function mountScene(data: SceneData, opts: MountOptions = {}): FlowView {
     const slots = Object.fromEntries(
       Object.entries(data.models).map(([slot, m]) => [slot, { ...m, src: file(m.src), lod: m.lod?.map((x) => ({ distance: x.distance, src: x.src === null ? null : file(x.src) })) }]),
     );
-    ready = loadModels(slots, { meshopt: !!data.meshopt })
+    ready = load(slots, { meshopt: !!data.meshopt })
       .then((lib: ModelLibrary) => view.setModels(lib))
       .catch((e) => console.error('openflow3d: models failed to load', e));
   }
   installRenderHook(view, { ready: capture ? ready : undefined, duration });
-  if (opts.embed ?? true) serveEmbed(view, { title: data.title, duration, kpis: timeline.context.kpis, ready });
+  if (opts.embed) opts.embed(view, { title: data.title, duration, kpis: timeline.context.kpis, ready });
 
   // Interface: title, controls, KPIs.
   document.title = data.title;

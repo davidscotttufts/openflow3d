@@ -1,19 +1,17 @@
 // Builds the no-bundler files: dist/standalone/openflow3d.js (global OpenFlow3D),
 // openflow3d-tools.js (the authoring tools it leaves out, see
 // scripts/standalone-tools.mjs) and dist/standalone/scene.js (runtime for
-// `openflow3d build` pages). Checks size budgets.
+// `openflow3d build` pages). Checks size budgets (scripts/standalone-budgets.mjs).
 import { build } from 'esbuild';
 import { mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { gzipSync } from 'node:zlib';
+import { WARN_WITHIN, budgetCheck } from './standalone-budgets.mjs';
 import { checkToolImports, globalNames, missingFromGlobal, shareGlobalPlugin, toolsOutPlugin } from './standalone-tools.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const outdir = join(root, 'dist/standalone');
 mkdirSync(outdir, { recursive: true });
-// Gzipped size budgets (KiB). three.js is most of it.
-const budgets = { 'openflow3d.js': 300, 'openflow3d-tools.js': 40, 'scene.js': 280, 'openwop-viewer.js': 280, 'mcp-app.js': 280, 'view.js': 280, 'worker.js': 80 };
 const entries = [
   ['src/standalone/global.ts', 'openflow3d.js', 'OpenFlow3D'],
   // The authoring tools openflow3d.js stubs, sharing its library (scripts/standalone-tools.mjs).
@@ -45,6 +43,30 @@ const noWebGPU = {
     }));
   },
 };
+// The page scripts load models only through mountScene, which never asks for
+// Draco (SceneData has no decoder path), so they leave the Draco loader out;
+// openflow3d.js keeps it for loadModels({ dracoDecoderPath }).
+const noDraco = {
+  name: 'no-draco',
+  setup(b) {
+    b.onResolve({ filter: /DRACOLoader\.js$/ }, () => ({ path: 'draco', namespace: 'stub' }));
+    b.onLoad({ filter: /^draco$/, namespace: 'stub' }, () => ({
+      contents: 'export class DRACOLoader { constructor() { throw new Error("Draco-compressed models need openflow3d.js or the npm package, not a page script"); } }',
+      loader: 'js',
+    }));
+  },
+};
+// Nothing in a page script makes a LiveFleet (scenarios have no live nodes, and
+// the pages expose no API), so there its renderer, which draws only LiveFleets,
+// is one that never matches (as the real one never would there), and the
+// LiveFleet class stays out.
+const noLiveFleet = {
+  name: 'no-live-fleet',
+  setup(b) {
+    b.onLoad({ filter: /[\\/]src[\\/]three[\\/]live\.ts$/ }, () => ({ contents: 'export const liveFleetRenderer = () => null;', loader: 'js' }));
+  },
+};
+const pages = new Set(['scene.js', 'openwop-viewer.js', 'mcp-app.js', 'view.js']);
 let over = false;
 let provided = new Set();
 for (const [entry, file, globalName] of entries) {
@@ -61,7 +83,7 @@ for (const [entry, file, globalName] of entries) {
     logLevel: 'error',
     // Not an ES module: give modules that resolve files against their own URL the page's URL.
     define: { 'import.meta.url': 'document.baseURI' },
-    plugins: file === 'openflow3d.js' ? [noWebGPU, toolsOutPlugin] : file === 'openflow3d-tools.js' ? [shareGlobalPlugin(root)] : [noWebGPU],
+    plugins: file === 'openflow3d.js' ? [noWebGPU, toolsOutPlugin] : file === 'openflow3d-tools.js' ? [shareGlobalPlugin(root)] : pages.has(file) ? [noWebGPU, noDraco, noLiveFleet] : [noWebGPU],
     metafile: true,
   });
   if (file === 'openflow3d.js') {
@@ -81,11 +103,11 @@ for (const [entry, file, globalName] of entries) {
   // tsc's map for this file describes the module it compiled, not this bundle.
   rmSync(join(outdir, `${file}.map`), { force: true });
   const text = readFileSync(join(outdir, file));
-  const gz = gzipSync(text).length / 1024;
-  const budget = budgets[file];
-  const ok = gz <= budget;
-  if (!ok) over = true;
-  console.log(`dist/standalone/${file}  ${(text.length / 1024).toFixed(0)} KiB, ${gz.toFixed(0)} KiB gzipped (budget ${budget}) ${ok ? 'ok' : 'OVER'}`);
+  const c = budgetCheck(file, text);
+  if (c.over) over = true;
+  console.log(
+    `dist/standalone/${file}  ${(text.length / 1024).toFixed(0)} KiB, ${c.gz.toFixed(1)} KiB gzipped (budget ${c.budget}, headroom ${c.headroom.toFixed(1)} KiB) ${c.over ? 'OVER' : c.close ? `ok, but within ${WARN_WITHIN} KiB of the budget` : 'ok'}`,
+  );
   if (/\beval\(|new Function\(/.test(text.toString())) {
     console.error(`${file} uses eval or new Function: not allowed under a strict content security policy`);
     over = true;

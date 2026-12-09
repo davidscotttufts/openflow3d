@@ -3,6 +3,7 @@
 // library); a build guard keeps page code off the stubbed modules.
 import { describe, expect, it } from 'vitest';
 import { dxfToLayout, layoutToScenario, scenarioJsonSchema, staticChecks } from '../src/core/index.js';
+import { boxMesh, formatReport, inspectGltf, writeGlb } from '../src/assets/index.js';
 import type { OpenFlow3DToolsRegistry, SharedThree } from '../src/standalone/registry.js';
 import { distFresh } from './helpers/dist.js';
 
@@ -26,7 +27,7 @@ describe.skipIf(!distFresh())('openflow3d.js and openflow3d-tools.js', () => {
   it('openflow3d.js alone: each authoring tool throws, saying which script to add', () => {
     const w = page('openflow3d.js');
     expect(typeof w.OpenFlow3D.scenarioTimeline).toBe('function');
-    for (const n of ['layoutToScenario', 'dxfToLayout', 'dxfLayers', 'parseDxf', 'conveyorGraph', 'graphToScenario', 'staticChecks', 'validateKpis', 'flattenForExport'])
+    for (const n of ['layoutToScenario', 'dxfToLayout', 'dxfLayers', 'parseDxf', 'conveyorGraph', 'graphToScenario', 'staticChecks', 'validateKpis', 'flattenForExport', 'inspectGltf', 'formatReport', 'writeGlb', 'boxMesh'])
       expect(() => w.OpenFlow3D[n]({}), n).toThrow(needs(n));
     expect(() => w.OpenFlow3D.scenarioJsonSchema.title).toThrow(needs('scenarioJsonSchema'));
   }, 60_000);
@@ -45,6 +46,13 @@ describe.skipIf(!distFresh())('openflow3d.js and openflow3d-tools.js', () => {
     }
     expect(JSON.stringify(O.scenarioJsonSchema)).toBe(JSON.stringify(scenarioJsonSchema));
     expect(O.dxfLayers(fixture('left-turn.dxf')).length).toBeGreaterThan(0);
+    // The GLB writer and glTF inspection, as in the npm build (glbProblem and FILE_UNITS stay in openflow3d.js).
+    const glb = O.writeGlb([O.boxMesh('crate', [0, 0, 0], [1, 2, 3])]);
+    expect([...glb]).toEqual([...writeGlb([boxMesh('crate', [0, 0, 0], [1, 2, 3])])]);
+    expect(JSON.stringify(O.inspectGltf(glb))).toBe(JSON.stringify(inspectGltf(glb)));
+    expect(O.formatReport(O.inspectGltf(glb))).toBe(formatReport(inspectGltf(glb)));
+    expect(O.glbProblem(glb)).toBeNull();
+    expect(O.FILE_UNITS.cm).toBe(0.01);
     // USDZ export uses openflow3d.js's own three.js (instanceof holds across the two scripts).
     const g = new O._three.Group();
     g.add(new O._three.Mesh(new O._three.Mesh().geometry));
@@ -95,7 +103,7 @@ describe('what openflow3d-tools.js takes from the OpenFlow3D global', () => {
   it('the global provides every name the tools use (pinned, so a change shows here)', async () => {
     const { meta, provided } = await tooling();
     expect(tools.neededFromGlobal(meta, root)).toEqual([
-      'SCENARIO_LIMITS', 'Simulation', 'Track', '_three.BufferAttribute', '_three.Color', '_three.DoubleSide', '_three.Group', '_three.InstancedMesh', '_three.Matrix4', '_three.Mesh', '_three.MeshStandardMaterial', '_three.NoColorSpace', '_three.PropertyBinding', '_three.SkinnedMesh', '_three.Vector3', '_three.Vector4', 'assertScenario', 'buildScenario', 'distMean',
+      'FILE_UNITS', 'SCENARIO_LIMITS', 'Simulation', 'Track', '_three.BufferAttribute', '_three.Color', '_three.DoubleSide', '_three.Group', '_three.InstancedMesh', '_three.Matrix4', '_three.Mesh', '_three.MeshStandardMaterial', '_three.NoColorSpace', '_three.PropertyBinding', '_three.SkinnedMesh', '_three.Vector3', '_three.Vector4', 'assertScenario', 'buildScenario', 'distMean', 'glbProblem',
     ]);
     expect(tools.missingFromGlobal(meta, root, provided)).toEqual([]);
   }, 120_000);
@@ -108,7 +116,7 @@ describe('what openflow3d-tools.js takes from the OpenFlow3D global', () => {
   }, 120_000);
 
   it('the registry and _three hold exactly their declared names', async () => {
-    const registry: Record<keyof OpenFlow3DToolsRegistry, true> = { scenarioJsonSchema: true, layoutToScenario: true, dxfToLayout: true, dxfLayers: true, parseDxf: true, conveyorGraph: true, graphToScenario: true, staticChecks: true, validateKpis: true, exportUSDZ: true, flattenForExport: true };
+    const registry: Record<keyof OpenFlow3DToolsRegistry, true> = { scenarioJsonSchema: true, layoutToScenario: true, dxfToLayout: true, dxfLayers: true, parseDxf: true, conveyorGraph: true, graphToScenario: true, staticChecks: true, validateKpis: true, exportUSDZ: true, flattenForExport: true, inspectGltf: true, formatReport: true, writeGlb: true, boxMesh: true };
     expect(Object.keys(registry).sort()).toEqual(Object.values(tools.TOOLS_OUT as Record<string, string[]>).flat().sort());
     const three: Record<keyof SharedThree, true> = { BufferAttribute: true, Color: true, DoubleSide: true, Group: true, InstancedMesh: true, Matrix4: true, Mesh: true, MeshStandardMaterial: true, NoColorSpace: true, PropertyBinding: true, SkinnedMesh: true, Vector3: true, Vector4: true };
     const { _three } = await import('../src/standalone/global.js');

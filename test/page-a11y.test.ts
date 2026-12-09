@@ -49,7 +49,7 @@ async function page(extra: object = {}) {
   document.write(withoutRuntime);
   document.close();
   const data = JSON.parse(document.getElementById('of3d-scene')!.textContent!);
-  const view = mountScene(data, { embed: false });
+  const view = mountScene(data);
   view.pause();
   view.renderAt(600);
   return view;

@@ -14,10 +14,12 @@ export const TOOLS_OUT = {
   'scenario/static-checks.ts': ['staticChecks'],
   'scenario/kpicheck.ts': ['validateKpis'],
   'three/usd.ts': ['exportUSDZ', 'flattenForExport'],
+  'assets/inspect.ts': ['inspectGltf', 'formatReport'],
+  'assets/glb.ts': ['writeGlb', 'boxMesh'],
 };
 
 /** The only modules that may import a stubbed one: the index files that re-export them. */
-export const ALLOWED_IMPORTERS = ['src/scenario/index.ts', 'src/three/index.ts'];
+export const ALLOWED_IMPORTERS = ['src/scenario/index.ts', 'src/three/index.ts', 'src/assets/index.ts'];
 
 /** Where openflow3d-tools.js puts the real tools; the stubs look there first. */
 export const REGISTRY = 'OpenFlow3DTools';

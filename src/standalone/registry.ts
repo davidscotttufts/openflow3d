@@ -9,6 +9,8 @@ import type { dxfLayers, dxfToLayout, layoutToScenario, parseDxf } from '../scen
 import type { scenarioJsonSchema } from '../scenario/schema.js';
 import type { staticChecks } from '../scenario/static-checks.js';
 import type { exportUSDZ, flattenForExport } from '../three/usd.js';
+import type { formatReport, inspectGltf } from '../assets/inspect.js';
+import type { boxMesh, writeGlb } from '../assets/glb.js';
 
 /** The three.js classes and constants openflow3d.js shares as `OpenFlow3D._three` (what USDZ export uses). */
 export interface SharedThree {
@@ -40,6 +42,10 @@ export interface OpenFlow3DToolsRegistry {
   validateKpis: typeof validateKpis;
   exportUSDZ: typeof exportUSDZ;
   flattenForExport: typeof flattenForExport;
+  inspectGltf: typeof inspectGltf;
+  formatReport: typeof formatReport;
+  writeGlb: typeof writeGlb;
+  boxMesh: typeof boxMesh;
 }
 
 declare global {

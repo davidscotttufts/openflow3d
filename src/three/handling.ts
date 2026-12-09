@@ -3,16 +3,18 @@ import { DOCK_HEIGHT, RAMP_FOOT, TruckDock } from '../core/equipment/dock.js';
 
 import { Crew } from '../core/equipment/crew.js';
 import { Fleet } from '../core/equipment/fleet.js';
-import { LiveFleet } from '../core/live.js';
 import { Depalletizer, Palletizer } from '../core/equipment/palletizer.js';
 import { LoopSorter } from '../core/equipment/sorter.js';
 import { WorkstationPort } from '../core/equipment/workstation.js';
 import type { FlowNode } from '../core/load.js';
 import { type Pose, pose } from '../core/math.js';
 import type { Simulation } from '../core/simulation.js';
-import type { BuildContext, EquipmentRenderer, Rider } from './equipment.js';
+import type { BuildContext, EquipmentRenderer, EquipmentVisual, Rider } from './equipment.js';
 import { keyOf, ModelAnimator, place } from './models.js';
 import { applyYawPitch, boxMatrix, rectProfile, sweep, unitBox } from './geometry.js';
+import { liveFleetRenderer } from './live.js';
+
+export { liveFleetRenderer };
 
 const _p = new Vector3();
 const _q = new Quaternion();
@@ -27,16 +29,16 @@ export function orientedBox(x: number, y: number, z: number, yaw: number, sx: nu
   return out.compose(_p, _q, _s);
 }
 
-function shadow<T extends Object3D>(o: T): T {
+export function shadow<T extends Object3D>(o: T, cast = true, receive = true): T {
   o.traverse((c) => {
-    c.castShadow = true;
-    c.receiveShadow = true;
+    c.castShadow = cast;
+    c.receiveShadow = receive;
   });
   return o;
 }
 
-function instanced(matrices: Matrix4[], material: Material): InstancedMesh {
-  const mesh = new InstancedMesh(unitBox(), material, Math.max(1, matrices.length));
+export function instanced(matrices: Matrix4[], material: Material, geometry: BufferGeometry = unitBox()): InstancedMesh {
+  const mesh = new InstancedMesh(geometry, material, Math.max(1, matrices.length));
   matrices.forEach((m, i) => mesh.setMatrixAt(i, m));
   mesh.count = matrices.length;
   mesh.instanceMatrix.needsUpdate = true;
@@ -45,7 +47,7 @@ function instanced(matrices: Matrix4[], material: Material): InstancedMesh {
 }
 
 /** A moving set of boxes, re-placed every frame. */
-class Movers {
+export class Movers {
   readonly mesh: InstancedMesh;
   private readonly m = new Matrix4();
   constructor(count: number, material: Material, name: string) {
@@ -154,26 +156,36 @@ export const workstationRenderer: EquipmentRenderer = (node, ctx) => {
     };
     return { object: shadow(g), update };
   }
-  const op = ctx.models?.get('operator');
-  if (op) {
-    const animators: ModelAnimator[] = [];
-    const o = place(op, animators, keyOf(node.id));
-    o.position.x += ws.operatorAt[0];
-    o.position.z += ws.operatorAt[1];
-    // Face the work position (models face +x).
-    o.rotation.y += Math.atan2(ws.operatorAt[1], -ws.operatorAt[0]);
-    g.add(o);
-    return {
-      object: shadow(g),
-      update: animators.length ? (n, sim) => animators.forEach((x) => x.update(n, sim)) : undefined,
-      riders: [figureRider(`${ws.id}/operator`, `${ws.id} operator`, o, !animators.length)],
-    };
-  }
-  const fig = operatorFigure(ctx, ws.operatorAt[0], ws.operatorAt[1]);
-  fig.rotation.y = Math.atan2(ws.operatorAt[1], -ws.operatorAt[0]); // facing the ports
-  g.add(fig);
-  return { object: shadow(g), riders: [figureRider(`${ws.id}/operator`, `${ws.id} operator`, fig, true)] };
+  // The operator, facing the work position.
+  return seatedOperator(ctx, g, ws.id, node.id, ws.operatorAt);
 };
+
+/** An update that runs every model animator, or none when there are none. */
+export const animate = (animators: ModelAnimator[]): EquipmentVisual['update'] => (animators.length ? (n, sim) => animators.forEach((x) => x.update(n, sim)) : undefined);
+
+/**
+ * The operator of a station or workstation, added to `g` at `at` ([x, z] in
+ * its frame) facing back toward the origin (models face +x): the `operator`
+ * model (varied by `key`), else a simple figure. Ridden as `<id>/operator`.
+ */
+export function seatedOperator(ctx: BuildContext, g: Group, id: string, key: string, [ox, oz]: readonly [number, number]): EquipmentVisual {
+  const op = ctx.models?.get('operator');
+  const animators: ModelAnimator[] = [];
+  let o: Object3D;
+  if (op) {
+    o = place(op, animators, keyOf(key));
+    o.position.x += ox;
+    o.position.z += oz;
+    o.rotation.y += Math.atan2(oz, -ox);
+  } else {
+    o = operatorFigure(ctx, ox, oz);
+    o.rotation.y = Math.atan2(oz, -ox);
+  }
+  g.add(o);
+  const visual: EquipmentVisual = { object: shadow(g), riders: [figureRider(`${id}/operator`, `${id} operator`, o, !animators.length)] };
+  if (animators.length) visual.update = animate(animators);
+  return visual;
+}
 
 // ---------------------------------------------------------------- fleet
 
@@ -527,46 +539,6 @@ export const crewRenderer: EquipmentRenderer = (node, ctx) => {
   update(node);
   const riders = figures.map((o, i) => figureRider(`${node.id}/member/${i}`, `${node.id}, person ${i + 1}`, o));
   return { object: g, update, riders };
-};
-
-/**
- * Live vehicles: bodies at their reported positions, a tote on loaded ones, a
- * red beacon on faulted ones; stale vehicles (not heard from lately) are drawn
- * low and grey. The `vehicle:<kind>` / `vehicle` model slot replaces the body.
- */
-export const liveFleetRenderer: EquipmentRenderer = (node, ctx) => {
-  if (!(node instanceof LiveFleet)) return null;
-  const f = node;
-  const g = new Group();
-  g.name = `live:${f.id}`;
-  const n = f.max;
-  const body = f.kind === 'forklift' ? 0xe0882f : f.kind === 'agv' ? 0x4f6d8f : 0x2f3640;
-  const bodies = new Movers(n, ctx.material(body, { roughness: 0.5, metalness: 0.2 }), `live:${f.id}:bodies`);
-  const stale = new Movers(n, ctx.material(0x9aa0a6, { roughness: 0.8 }), `live:${f.id}:stale`);
-  const totes = new Movers(n, ctx.material(ctx.theme.load, { roughness: 0.6 }), `live:${f.id}:loads`);
-  const beacons = new Movers(n, ctx.material(0xd93025, { roughness: 0.3 }), `live:${f.id}:faults`);
-  g.add(bodies.mesh, stale.mesh, totes.mesh, beacons.mesh);
-  const L = f.kind === 'forklift' ? 1.6 : 1.0;
-  const W = f.kind === 'forklift' ? 1.0 : 0.7;
-  const update = (nd: FlowNode) => {
-    let b = 0;
-    let s = 0;
-    let t = 0;
-    let e = 0;
-    for (const v of (nd as LiveFleet).vehicles) {
-      const { x, y, z } = v.pos;
-      if (v.stale) stale.set(s++, x, y, z, v.yaw, L, 0.2, W);
-      else bodies.set(b++, x, y, z, v.yaw, L, 0.3, W);
-      if (v.loaded) totes.set(t++, x, y + 0.3, z, v.yaw, 0.6, 0.35, 0.4);
-      if (v.error) beacons.set(e++, x, y + (v.loaded ? 0.7 : 0.35), z, v.yaw, 0.12, 0.12, 0.12);
-    }
-    bodies.done(b);
-    stale.done(s);
-    totes.done(t);
-    beacons.done(e);
-  };
-  update(f);
-  return { object: shadow(g), update };
 };
 
 export const handlingRenderers: EquipmentRenderer[] = [sorterRenderer, workstationRenderer, fleetRenderer, palletizerRenderer, dockRenderer, crewRenderer, liveFleetRenderer];

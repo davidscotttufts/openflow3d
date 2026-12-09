@@ -22,7 +22,9 @@ import { Simulation, type SimulationOptions } from '../core/simulation.js';
 import { Timeline, type TimelineOptions } from '../core/timeline.js';
 import type { Track } from '../core/track.js';
 import type { KpiSpec, LoadSpec, PathSpec, ScenarioSpec } from './spec.js';
-import { assertScenario } from './validate.js';
+import { assertScenario, buildPath } from './validate.js';
+
+export { buildPath };
 
 /** What building a scenario gives back. */
 export interface BuiltScenario {
@@ -62,17 +64,6 @@ function graphParts(ids: string[], lanes: readonly (readonly [string, string])[]
     groups.get(r)!.push(k);
   }
   return [...groups.values()].sort((x, y) => y.length - x.length);
-}
-
-export function buildPath(p: PathSpec): Path {
-  const b = Path.from(vec3(...p.start), p.heading ?? 0);
-  for (const seg of p.segments) {
-    if ('straight' in seg) b.straight(seg.straight);
-    else if ('arc' in seg) b.arc(seg.arc[0], seg.arc[1], seg.arc[2] ?? 0);
-    else if ('climb' in seg) b.climb(seg.climb[0], seg.climb[1]);
-    else b.to(vec3(...seg.to));
-  }
-  return b.build();
 }
 
 function loadInit(l: LoadSpec | undefined, sim?: Simulation, rng?: Rng): LoadInit {

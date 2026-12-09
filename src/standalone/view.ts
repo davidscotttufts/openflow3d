@@ -44,7 +44,7 @@ export async function showFromLink(hash: string = location.hash): Promise<'shown
   const title = (link.title || String(link.scenario.name ?? '') || 'Simulation').slice(0, LINK_LIMITS.maxTitle);
   const data = { title, scenario: link.scenario, view: { autoplay: true } } as unknown as SceneData;
   try {
-    mountScene(data, { embed: false });
+    mountScene(data);
   } catch (e) {
     say(`The scenario could not be shown: ${e instanceof Error ? e.message : String(e)}`, 'error');
     return 'error';
