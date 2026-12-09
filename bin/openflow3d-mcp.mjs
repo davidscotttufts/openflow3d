@@ -18,7 +18,7 @@ import { LIMITS, ROOT, TOOLS, checkArguments, handlers } from './mcp-tools.mjs';
 const PROTOCOL = '2025-06-18';
 const VERSIONS = ['2026-07-28', '2025-11-25', '2025-06-18', '2025-03-26'];
 const INSTRUCTIONS =
-  `openflow3d simulates material flow (conveyors, storage aisles, shuttles, lifts, stations, sorters, AMR fleets, people). This server has its own files: every \`path\` argument is relative to its working folder, ${ROOT}. Call list_scenarios to see the scenario files there (and show_scenario with a \`path\` to show one in 3D) instead of asking the user for a folder. Read scenario_schema before writing a scenario; validate it; run check_scenario before quoting results; then run, compare, sweep, optimize or explain_bottleneck. Runs are deterministic: quote the seed and duration with any figure.`;
+  `openflow3d simulates material flow (conveyors, storage aisles, shuttles, lifts, stations, sorters, AMR fleets, people). This server has its own files: every \`path\` argument is relative to its working folder, ${ROOT}. Call list_scenarios to see the scenario files there (and show_scenario with a \`path\` to show one in 3D) instead of asking the user for a folder. Read scenario_schema before writing a scenario; validate it; run check_scenario before quoting results; then run, compare, sweep, optimize or explain_bottleneck. Runs are deterministic: quote the seed and duration with any figure. show_scenario also returns a link that opens the scenario with the real engine in any browser: where its view doesn't appear, give the user that link; never write your own 3D version of a scenario.`;
 const SERVER_INFO = { name: 'openflow3d', version: VERSION };
 const TASKS = 'io.modelcontextprotocol/tasks';
 const UI = 'io.modelcontextprotocol/ui';
@@ -47,8 +47,41 @@ const tasks = new Map();
 const requestJobs = new Map();
 const TASK_TTL = 3600_000;
 
+/**
+ * Whether this session's client said at initialize that it shows MCP Apps
+ * views. Stateless (2026-07-28) requests carry their own capabilities in _meta.
+ */
+const session = { ui: false };
+
+/** True if the client declared the MCP Apps extension for HTML views. */
+function showsViews(ext) {
+  const ui = isObject(ext) ? ext[UI] : undefined;
+  if (!isObject(ui)) return false;
+  return !Array.isArray(ui.mimeTypes) || ui.mimeTypes.includes(PLAYER.mimeType);
+}
+
+/**
+ * The text an assistant reads after show_scenario: a summary, the link, and
+ * whether the user sees the view, so it neither claims a view that isn't there
+ * nor writes its own approximation. The scene is in structuredContent (for the view).
+ */
+function showScenarioText(out, ui) {
+  const { summary, link, linkProblem } = out;
+  if (ui)
+    return `${summary}\n\nThe user sees this scenario as an interactive 3D simulation in the chat: an MCP Apps view running the openflow3d engine. Don't recreate it in an artifact or code.${link ? ` To open it full-size in a browser or share it: ${link}` : ''}`;
+  if (link)
+    return `${summary}\n\nThis host did not declare MCP Apps support, so the user may not see a 3D view here. Give them this link: it opens the scenario as an interactive 3D simulation running the openflow3d engine in their browser.\n${link}\nDon't write an approximate 3D version yourself: its timings and figures would not be the engine's.`;
+  return `${summary}\n\nThis host did not declare MCP Apps support, so the user may not see a 3D view here, and this scenario is too large for a link (${linkProblem}). The user can make a page that runs the openflow3d engine with \`npx openflow3d build <scenario.json> -o scene.html\`. Don't write an approximate 3D version yourself: its timings and figures would not be the engine's.`;
+}
+
+/** Shape a tool's output as a CallToolResult. */
+function present(name, out, ctx) {
+  if (name === 'show_scenario') return { content: [{ type: 'text', text: showScenarioText(out, ctx.ui) }], structuredContent: out };
+  return { content: [{ type: 'text', text: JSON.stringify(out, null, 2) }], structuredContent: out };
+}
+
 /** Run a tool in the pool and shape a CallToolResult (tool errors are results, not protocol errors). */
-async function callTool(name, args, onJob) {
+async function callTool(name, args, onJob, ctx = { ui: false }) {
   const r = MAIN.has(name) ? await runHere(name, args) : await (QUICK.has(name) ? quick : pool).run(name, args, onJob);
   if (r.cancelled) return { cancelled: true };
   // Over the wall-clock budget: a tool error the assistant can act on, not a protocol failure.
@@ -67,8 +100,7 @@ async function callTool(name, args, onJob) {
   if (r.crashed) return { failed: { code: -32603, message: `The tool crashed: ${r.message}${/memory/i.test(r.message) ? ` (each call may use ${LIMITS.memoryMb} MB; set OPENFLOW3D_MCP_MAX_MEMORY_MB to change it)` : ''}` } };
   if (!r.ok) return { result: { content: [{ type: 'text', text: r.message }], isError: true } };
   // Provenance (the engine version and the exact scenario behind every figure) is added by the handler.
-  const out = r.out;
-  return { result: { content: [{ type: 'text', text: JSON.stringify(out, null, 2) }], structuredContent: out } };
+  return { result: present(name, r.out, ctx) };
 }
 
 /** Run a tool on the main thread, shaped like a pool result. */
@@ -153,10 +185,13 @@ async function onMessage(m) {
   const meta = isObject(params._meta) ? params._meta : {};
   const clientExt = meta['io.modelcontextprotocol/clientCapabilities']?.extensions ?? {};
   const asked = meta['io.modelcontextprotocol/protocolVersion'];
+  // A stateless request says what its client supports; else what initialize said holds.
+  const ctx = { ui: isObject(meta['io.modelcontextprotocol/clientCapabilities']) ? showsViews(clientExt) : session.ui };
   if (asked !== undefined && !VERSIONS.includes(asked))
     return send({ jsonrpc: '2.0', id, error: { code: -32022, message: `Unsupported protocol version ${asked}`, data: { supportedVersions: VERSIONS } } });
   switch (method) {
     case 'initialize':
+      session.ui = showsViews(isObject(params.capabilities) ? params.capabilities.extensions : undefined);
       return reply(id, {
         protocolVersion: VERSIONS.includes(params.protocolVersion) ? params.protocolVersion : PROTOCOL,
         // The MCP Apps extension is declared here too (SEP-1724), as server/discover does.
@@ -191,7 +226,7 @@ async function onMessage(m) {
         const now = new Date().toISOString();
         const t = { taskId: randomUUID(), status: 'working', createdAt: now, lastUpdatedAt: now, ttlMs: TASK_TTL, job: null };
         tasks.set(t.taskId, t);
-        void callTool(params.name, args, (job) => (t.job = job)).then((r) => {
+        void callTool(params.name, args, (job) => (t.job = job), ctx).then((r) => {
           if (t.status !== 'working') return;
           t.lastUpdatedAt = new Date().toISOString();
           if (r.cancelled) t.status = 'cancelled';
@@ -203,7 +238,7 @@ async function onMessage(m) {
         return reply(id, { ...taskView(t), resultType: 'task', pollIntervalMs: 1000 });
       }
       const owner = QUICK.has(params.name) ? quick : pool;
-      const r = await callTool(params.name, args, (job) => requestJobs.set(id, { pool: owner, id: job }));
+      const r = await callTool(params.name, args, (job) => requestJobs.set(id, { pool: owner, id: job }), ctx);
       requestJobs.delete(id);
       if (r.cancelled) return; // the client cancelled: no reply
       if (r.failed) return error(id, r.failed.code, r.failed.message);

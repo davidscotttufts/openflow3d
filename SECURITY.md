@@ -13,7 +13,33 @@ file that reproduces it. You should get a reply within a week.
 
 Areas of most interest: the offline scene builder and embed runtime (CSP, scenario
 injection into generated HTML), the embed postMessage protocol, scenario/glTF
-parsing, and the MCP server (path sandbox, resource limits; see below).
+parsing, the MCP server (path sandbox, resource limits; see below), and the
+hosted viewer for scene links (below).
+
+## Scene links and the hosted viewer
+
+`show_scenario` returns a link to
+`https://davidscotttufts.github.io/openflow3d/view.html` with the scenario in
+the URL fragment (`#s1=…&v=…`, see [docs/ai.md](docs/ai.md)). Anyone can make
+such a link, so the page treats the fragment as untrusted input:
+
+- The fragment is read only in the browser; browsers never send it to the
+  site. The page makes no network requests (`default-src 'none'`,
+  `connect-src data: blob:`, inline script only, the same policy as built
+  pages).
+- Before anything runs it refuses: more than 32,768 characters of data; data
+  that unpacks to more than 1 MiB (unpacking stops at the cap, so a deflate
+  bomb can't fill memory); characters outside base64url; bytes that are not
+  UTF-8; JSON that does not parse, or has a `__proto__`, `constructor` or
+  `prototype` key anywhere; fields other than the title (at most 200
+  characters) and the scenario; and a scenario `validateScenario` refuses,
+  limits included (`SCENARIO_LIMITS`). A format it does not know is named.
+- Everything shown from a link (the title, error messages that quote node
+  ids) is set as text, never parsed as HTML. Links never carry models, files
+  or view code.
+- The worst a valid but heavy scenario can do is load the tab of whoever
+  opens it, as any scenario file can.
+- A link carries the whole scenario: passing it on shares the scenario.
 
 ## The local servers
 
@@ -36,7 +62,8 @@ Made for an AI assistant, so treat every argument as untrusted input.
   most 2000 files of up to 4 MB) to validate them, and returns only the paths
   of valid scenarios. An error never quotes the file's text. Apart from that, the server
   reads only its own code and the built library.
-- **What it writes.** Nothing. It makes no network requests.
+- **What it writes.** Nothing. It makes no network requests (the link
+  `show_scenario` returns is made locally; nothing is sent to the site).
 - **Input checks.** Every argument is checked against the tool's schema,
   including the keys inside variants, decision variables and `costs`. A
   `__proto__` key anywhere is refused, and so are `__proto__`, `constructor`

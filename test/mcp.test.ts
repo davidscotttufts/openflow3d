@@ -158,8 +158,9 @@ describe('MCP server', () => {
       const call = (await s.call('tools/call', { name: 'show_scenario', arguments: { scenario: queue, seed: 7 } })).result;
       const shown = call.structuredContent;
       expect(shown.scene.scenario.seed).toBe(7);
-      // The text content carries the same scene, for hosts that pass the view no structuredContent.
-      expect(JSON.parse(call.content[0].text).scene).toEqual(shown.scene);
+      // The text is for the assistant (a summary, a link, whether the user sees the view); the scene is for the view only.
+      expect(call.content[0].text).toContain(shown.link);
+      expect(call.content[0].text).not.toContain('"nodes"');
     } finally {
       s.close();
     }
