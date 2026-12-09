@@ -56,7 +56,10 @@ const conn = connectMqtt('wss://broker.example.com/mqtt', {
   naming it: a `LiveFleet` needs an `id`, and `max` (a whole number),
   `staleAfter`, `dropAfter` and `smoothing` must be greater than 0;
   connections need a `url`, an `onMessage` function, `reconnect` 0 or more,
-  and for MQTT a non-empty `topics` list. In `vda5050Report`, `errors` or
+  and for MQTT a non-empty `topics` list. `vda5050Report` takes only `mapId`,
+  `origin` (`x`, `y`, `rotation`) and `warnings`: a misspelt option such as
+  `mapid` throws, rather than silently showing vehicles from every map. In
+  `vda5050Report`, `errors` or
   `loads` that are not lists and a battery charge that is not a number from 0
   to 100 are ignored rather than thrown on (`LiveFleet.report` shows such a
   charge as unknown, `null`).

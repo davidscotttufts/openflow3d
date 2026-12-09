@@ -27,12 +27,19 @@ every load event with its time, load, kind, place and event name. Two exports:
   other than tab, newline and carriage return) become U+FFFD, so the file
   always parses.
 
+Both take only `start` (an ISO date or a `Date`, the wall-clock time of
+simulated time 0; default 2026-01-01T00:00:00Z); another option throws naming
+it.
+
 PM4Py reads both files, with the right event, object and case counts. PM4Py
 is AGPL, so exchange files with it rather than bundling it.
 
 ## Logs in, and fitting
 
-`readEventLog(text)` reads CSV or OCEL 2.0 JSON. For CSV, column names such
+`readEventLog(text)` reads CSV or OCEL 2.0 JSON. JSON is read as OCEL when
+it has at least one of `objectTypes`, `eventTypes`, `objects` and `events`,
+each a list; each may be left out (so `{"objects": [], "events": []}` is an
+empty log), and any other JSON, such as `{"a": 1}`, throws. For CSV, column names such
 as `case`, `activity`, `timestamp` and `resource` are recognised, and the
 separator can be a comma, semicolon or tab (read from the header line).
 Timestamps are either all seconds (`12`, `0.5`, `1e3`) or all dates; a mix is
@@ -48,6 +55,10 @@ events:
   matching events.
 - `durations(events, from, to)`: per load, the time from one event to the
   next matching one, for example process times.
+
+A match takes only `at` and `event` (strings; leave one out to match any).
+Any other key throws naming it, with "did you mean" (`{ att: 'srv' }` would
+otherwise match every event and return wrong samples).
 
 `fitDistribution(samples)` tries five families and ranks them by AIC:
 exponential, normal, lognormal, uniform and triangular. Each comes with a

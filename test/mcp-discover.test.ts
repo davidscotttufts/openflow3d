@@ -55,8 +55,12 @@ describe.skipIf(!built)('MCP: discoverable scenario files', () => {
     writeFileSync(join(dir, 'node_modules', 'c.json'), JSON.stringify(good));
     writeFileSync(join(dir, '.hidden', 'd.json'), JSON.stringify(good));
     symlinkSync(join(dir, 'b.json'), join(dir, 'link.json'));
+    // A folder inside whose name only starts with two dots is inside, not "..".
+    mkdirSync(join(dir, '..dots'));
+    writeFileSync(join(dir, '..dots', 'g.json'), JSON.stringify(good));
     const script = `import('${root}/bin/mcp-tools.mjs').then(async (m) => {
-      const out = [await m.handlers.list_scenarios({}), await m.handlers.list_scenarios({ folder: 'plants' })];
+      const out = [await m.handlers.list_scenarios({}), await m.handlers.list_scenarios({ folder: 'plants' }), await m.handlers.list_scenarios({ folder: '..dots' })];
+      out.push(await m.handlers.validate_scenario({ path: '..dots/g.json' }));
       for (const f of ['..', '/', 'b.json', 'missing']) out.push(await m.handlers.list_scenarios({ folder: f }).catch((e) => e.message));
       m.LIST_LIMITS.listed = 1;
       out.push(await m.handlers.list_scenarios({}));
@@ -64,7 +68,9 @@ describe.skipIf(!built)('MCP: discoverable scenario files', () => {
     })`;
     const r = spawnSync(proc.execPath, ['-e', script], { cwd: dir, encoding: 'utf8' });
     expect(r.stderr).toBe('');
-    const [all, plants, ...rest] = JSON.parse(r.stdout);
+    const [all, plants, dots, dotsValid, ...rest] = JSON.parse(r.stdout);
+    expect(dots.scenarios).toEqual(['..dots/g.json']);
+    expect(dotsValid).toMatchObject({ valid: true });
     const capped = rest.pop();
     const refused = rest;
     expect(capped.scenarios).toEqual(['b.json']);

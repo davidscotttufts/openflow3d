@@ -1,7 +1,8 @@
 // The openflow3d MCP tools: definitions and handlers, shared by the stdio
 // server (bin/openflow3d-mcp.mjs) and its worker threads for long runs.
 import { lstatSync, readFileSync, readdirSync, realpathSync } from 'node:fs';
-import { extname, isAbsolute, join, relative, resolve } from 'node:path';
+import { extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { isMainThread } from 'node:worker_threads';
 import {
   KpiRecorder,
   ShiftingBottleneck,
@@ -31,11 +32,19 @@ import { buildScenePage } from './build-scene.mjs';
 const limit = (name, dflt, max = Infinity, why = '', whole = false) => {
   const raw = process.env[`OPENFLOW3D_MCP_MAX_${name}`];
   const v = raw === undefined || raw === '' ? dflt : Number(raw);
-  if (!(Number.isFinite(v) && v > 0)) throw new Error(`OPENFLOW3D_MCP_MAX_${name} must be a positive number, not "${raw}"`);
-  if (whole && !Number.isInteger(v)) throw new Error(`OPENFLOW3D_MCP_MAX_${name} is a count and must be a whole number, not "${raw}"`);
-  if (v > max) throw new Error(`OPENFLOW3D_MCP_MAX_${name} must be at most ${max}${why}, not ${raw}`);
+  if (!(Number.isFinite(v) && v > 0)) badLimit(`OPENFLOW3D_MCP_MAX_${name} must be a positive number, not "${raw}"`);
+  if (whole && !Number.isInteger(v)) badLimit(`OPENFLOW3D_MCP_MAX_${name} is a count and must be a whole number, not "${raw}"`);
+  if (v > max) badLimit(`OPENFLOW3D_MCP_MAX_${name} must be at most ${max}${why}, not ${raw}`);
   return v;
 };
+/** A bad limit: the server stops at start with one line naming the variable (no stack trace); elsewhere it throws. */
+function badLimit(message) {
+  if (isMainThread && /openflow3d-mcp(\.mjs)?$/.test(process.argv[1] ?? '')) {
+    process.stderr.write(`openflow3d-mcp: ${message}\n`);
+    process.exit(1);
+  }
+  throw new Error(message);
+}
 export const LIMITS = {
   /** Simulated seconds per run (7 days); never more than SCENARIO_LIMITS.maxDuration (30 days), which the library enforces anyway. */
   duration: limit('DURATION', 7 * 86400, SCENARIO_LIMITS.maxDuration, ' (SCENARIO_LIMITS.maxDuration, 30 days)'),
@@ -140,7 +149,7 @@ export const TOOLS = [
       properties: {
         ...scenarioArg,
         rates: { type: 'array', items: { type: 'number' }, description: 'Demand rates to try (per hour), e.g. [200, 400, 600, 800].' },
-        counter: { type: 'string', description: 'Counter that measures throughput, e.g. "orders.completed". Default "orders.completed".' },
+        counter: { type: 'string', description: 'Counter of finished work that measures throughput, e.g. "orders.completed" or "<sink id>.consumed". Default "orders.completed". A counter of what arrives (such as "orders.created") follows demand whether or not the system keeps up: the result then carries a `warning`.' },
         demand: { type: 'integer', description: 'Index of the demand entry whose rate is varied. Default 0.' },
         seeds: { type: 'array', items: { type: 'integer' }, description: 'Seeds (replications). Default [1, 2, 3].' },
         duration: runArgs.duration,
@@ -187,7 +196,7 @@ export const TOOLS = [
   {
     name: 'kpi_series',
     description: "The scenario's KPIs and the number of loads in the system over time, one row per interval. For charts and for seeing warm-up, peaks and drift.",
-    inputSchema: { type: 'object', properties: { ...scenarioArg, seed: runArgs.seed, duration: runArgs.duration, every: { type: 'number', description: 'Seconds between rows. Default: the duration / 60, at least 60.' } } },
+    inputSchema: { type: 'object', properties: { ...scenarioArg, seed: runArgs.seed, duration: runArgs.duration, every: { type: 'number', description: 'Seconds between rows, at least the duration / 500 (at most 500 rows). Default: the duration / 60, at least 60.' } } },
   },
   {
     name: 'sweep_parameters',
@@ -267,6 +276,13 @@ export const TOOLS = [
 export const LIST_LIMITS = { listed: 200, files: 2000, depth: 8, bytes: 4 * 1024 * 1024 };
 
 /**
+ * True if `rel` (from path.relative(root, x)) leads out of the root: ".." itself,
+ * "../…", or an absolute path (another drive). A name inside the root that only
+ * starts with two dots, such as "..notes/a.json", is inside.
+ */
+const leavesRoot = (rel) => rel === '..' || rel.startsWith(`..${sep}`) || isAbsolute(rel);
+
+/**
  * Valid scenario .json files under the working folder (or `folder` within it),
  * as paths relative to it, sorted. Links are not followed, dot folders and
  * node_modules are skipped, and files over LIST_LIMITS.bytes are not read.
@@ -283,7 +299,7 @@ function listScenarios(folder) {
       throw refused();
     }
     const rel = relative(ROOT, full);
-    if (rel.startsWith('..') || isAbsolute(rel)) throw refused();
+    if (leavesRoot(rel)) throw refused();
     try {
       if (!lstatSync(full).isDirectory()) throw refused();
     } catch {
@@ -352,7 +368,7 @@ function readScenarioFile(path) {
     throw refused();
   }
   const rel = relative(root, full);
-  if (rel === '' || rel.startsWith('..') || isAbsolute(rel)) throw refused();
+  if (rel === '' || leavesRoot(rel)) throw refused();
   let text;
   try {
     text = readFileSync(full, 'utf8');
@@ -488,6 +504,22 @@ const safeCosts = (a, problems) => {
     else if (v.type === 'choice' && !(Array.isArray(v.choices) && v.choices.every((x) => typeof x === 'number'))) problems.push(`costs.${k}: "${k}" is a choice of non-numbers, so it has no amount to cost`);
   }
 };
+/**
+ * capacity_sweep: a warning when `counter` counts what arrives rather than what
+ * is finished (orders created, lines released, truck arrivals): such a counter
+ * follows the demand rate whether or not the system keeps up, so the sweep would
+ * report a capacity the system doesn't have. Else null.
+ */
+function arrivalCounter(counter, spec) {
+  const demand = new Set();
+  for (const d of spec.demand ?? []) demand.add(d.id ?? 'orders').add(d.id ? `${d.id}.release` : 'release');
+  const dot = counter.lastIndexOf('.');
+  const node = dot > 0 ? counter.slice(0, dot) : '';
+  const fromDemand = counter !== 'orders.completed' && demand.has(node);
+  if (!fromDemand && !/\.(created|arrivals|blocked|rejected)$/.test(counter)) return null;
+  return `"${counter}" counts what ${fromDemand ? 'the demand creates' : 'arrives or is turned away'}, not what is finished: it follows the demand rate whether or not the system keeps up, so "capacity" and "keepsUp" overstate what it can do. Sweep a completion counter instead, such as "orders.completed" (the default) or a sink's "<id>.consumed".`;
+}
+
 /** " (did you mean \"x\"?)" for a near miss, else "". */
 function didYouMean(k, names) {
   const dist = (x, y) => {
@@ -727,8 +759,10 @@ const toolHandlers = {
         return { throughput: m.perHour(counter), utilisation: Object.fromEntries(m.busiest.slice(0, 12).map((b) => [b.id, b.busy])) };
       },
     });
+    const warning = arrivalCounter(counter, spec);
     return {
       counter: `${counter} per hour`,
+      ...(warning ? { warning } : {}),
       knee: r.knee,
       capacity: round(r.capacity),
       binding: r.binding,
@@ -858,7 +892,9 @@ const toolHandlers = {
     const sim = new Simulation({ seed: a.seed ?? spec.seed, dt: spec.dt, streams: spec.streams });
     const built = buildScenario(sim, spec);
     const end = endOf(a.duration, spec);
-    const every = Math.max(a.every ?? Math.max(60, end / 60), end / 500);
+    // At most 500 rows: a shorter interval is an error naming the shortest allowed, not a silent change.
+    if (a.every !== undefined && a.every < end / 500) throw new Error(`every: ${a.every} s would give more than 500 rows over ${end} s; give at least ${round(end / 500)} s (the duration / 500), or a shorter duration`);
+    const every = a.every ?? Math.max(60, end / 60, end / 500);
     const kpis = [...built.kpis, { name: 'Loads in system', value: (s) => s.loadCount }];
     const rec = new KpiRecorder(sim, kpis, every);
     sim.run(end);

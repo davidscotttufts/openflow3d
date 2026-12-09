@@ -8,9 +8,14 @@
 // - "scenes" must be a real folder in the working folder, not a link; it is
 //   created (one level, no parents) if missing;
 // - an existing file is replaced only if it is a regular file (not a link)
-//   that this tool made (it carries the page builder's generator mark);
+//   that this tool wrote into this same folder and nobody has changed since:
+//   each page carries its own mark (<meta name="openflow3d-mcp-page">) with a
+//   token for the folder and a SHA-256 of the rest of the page. A page made by
+//   `openflow3d build` (it has only the generic generator mark), a page made
+//   by this tool in another folder, and a page edited by hand are all refused;
 // - the page is written to a new temporary file and renamed over the target;
 // - one session (one server process) writes at most LIMITS.pages pages.
+import { createHash } from 'node:crypto';
 import { closeSync, lstatSync, mkdirSync, openSync, readSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join, relative, isAbsolute } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -21,21 +26,47 @@ let written = 0;
 /** file:// URIs of the pages written this session, which resources/read may serve. */
 const pages = new Map();
 
-/** True if the start of the file at `full` carries the page builder's mark. */
-function madeByUs(full) {
+/** The mark only build_scene_page writes, on its own line after the generator mark. */
+const STAMP = /\n<meta name="openflow3d-mcp-page" content="build_scene_page ([0-9a-f]{16}) ([0-9a-f]{64})">/;
+const sha256 = (s) => createHash('sha256').update(s).digest('hex');
+/** A token for the scenes folder (its real path), so a page copied in from another folder is not "ours". */
+const folderToken = (dir) => sha256(`openflow3d build_scene_page\0${realpathSync(dir)}`).slice(0, 16);
+
+/** `html` with this tool's mark added after the generator mark: the folder token and a hash of `html` itself. */
+export function stampPage(html, dir) {
+  const at = html.indexOf(MARK);
+  if (at < 0) throw new Error('Refused to write: not a page made by the page builder.');
+  const end = at + MARK.length;
+  return `${html.slice(0, end)}\n<meta name="openflow3d-mcp-page" content="build_scene_page ${folderToken(dir)} ${sha256(html)}">${html.slice(end)}`;
+}
+
+/**
+ * True only if the file at `full` is a page this tool wrote into `dir` and
+ * nobody has changed: its mark names this folder and the rest of the file
+ * hashes to the mark's SHA-256. Anything else (a page from \`openflow3d build\`,
+ * a page edited by hand, any other file) is false.
+ */
+function madeByUs(full, dir) {
   const fd = openSync(full, 'r');
+  let text;
   try {
-    const buf = Buffer.alloc(2048);
-    const n = readSync(fd, buf, 0, buf.length, 0);
-    return buf.subarray(0, n).toString('utf8').includes(MARK);
+    // A page this tool wrote is at most PAGE_LIMITS.maxBytes plus its mark: a bigger file is not one.
+    const buf = Buffer.alloc(PAGE_LIMITS.maxBytes + 512);
+    let n = 0;
+    for (let r; n < buf.length && (r = readSync(fd, buf, n, buf.length - n, n)) > 0; ) n += r;
+    if (n === buf.length) return false;
+    text = buf.subarray(0, n).toString('utf8');
   } finally {
     closeSync(fd);
   }
+  const m = STAMP.exec(text);
+  if (!m || m[1] !== folderToken(dir)) return false;
+  return sha256(text.slice(0, m.index) + text.slice(m.index + m[0].length)) === m[2];
 }
 
 /**
  * Write a page built by the build_scene_page handler. `out.file` is
- * "scenes/<name>.html"; returns { path, uri, replaced }. Throws a clear Error
+ * "scenes/<name>.html"; returns { path, uri, replaced, bytes } (bytes as written, with the mark). Throws a clear Error
  * (the tool reports it) when the fence refuses.
  */
 export function writeScenePage(out, root = ROOT) {
@@ -59,14 +90,15 @@ export function writeScenePage(out, root = ROOT) {
   try {
     const t = lstatSync(full);
     if (t.isSymbolicLink() || !t.isFile()) throw new Error(`Refused to replace "${out.file}": it is not a plain file.`);
-    if (!madeByUs(full)) throw new Error(`Refused to replace "${out.file}": it was not made by build_scene_page. Give another \`name\`.`);
+    if (!madeByUs(full, dir)) throw new Error(`Refused to replace "${out.file}": it was not made by build_scene_page in this folder, or it has been changed since (a page from \`openflow3d build\` or one edited by hand is never replaced). Give another \`name\`.`);
     replaced = true;
   } catch (e) {
     if (e?.code !== 'ENOENT') throw e;
   }
   const tmp = join(dir, `.${m[1]}.${process.pid}.${Date.now()}.tmp`);
+  const html = stampPage(out.html, dir);
   try {
-    writeFileSync(tmp, out.html, { flag: 'wx' }); // a new file: never through a planted link
+    writeFileSync(tmp, html, { flag: 'wx' }); // a new file: never through a planted link
     renameSync(tmp, full);
   } catch (e) {
     rmSync(tmp, { force: true });
@@ -75,7 +107,7 @@ export function writeScenePage(out, root = ROOT) {
   written++;
   const uri = pathToFileURL(full).href;
   pages.set(uri, full);
-  return { path: full, uri, replaced };
+  return { path: full, uri, replaced, bytes: Buffer.byteLength(html, 'utf8') };
 }
 
 /** A page written this session, by its file:// URI (for resources/read), else undefined. */

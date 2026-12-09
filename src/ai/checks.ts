@@ -372,21 +372,24 @@ export interface QueueReference {
 /**
  * The M/M/c queue (Poisson arrivals at `rate` per second, `servers` servers,
  * exponential service with mean `service` seconds): Erlang C. A reference to
- * check a model's queue against. Throws if the queue is unstable.
+ * check a model's queue against. `rate` must be 0 or more, `service` greater
+ * than 0 and `servers` a whole number of at least 1 (each finite); throws naming
+ * the argument otherwise, and throws if the queue is unstable. Computed with
+ * the Erlang B recurrence, so it stays finite for any number of servers (no
+ * a^c / c! to overflow).
  */
 export function mmcReference(rate: number, service: number, servers: number): QueueReference {
+  if (!(typeof rate === 'number' && Number.isFinite(rate) && rate >= 0)) throw new Error(`mmcReference: rate must be a finite number of arrivals per second, 0 or more, got ${String(rate)}`);
+  if (!(typeof service === 'number' && Number.isFinite(service) && service > 0)) throw new Error(`mmcReference: service must be a finite mean service time in seconds, greater than 0, got ${String(service)}`);
+  if (!(Number.isInteger(servers) && servers >= 1)) throw new Error(`mmcReference: servers must be a whole number, at least 1, got ${String(servers)}`);
   const c = servers;
   const a = rate * service; // offered load, in servers
   const rho = a / c;
   if (!(rho < 1)) throw new Error(`Unstable queue: utilisation ${r3(rho)} ≥ 1`);
-  let term = 1;
-  let sum = 1;
-  for (let k = 1; k < c; k++) {
-    term *= a / k;
-    sum += term;
-  }
-  const last = (term * a) / c / (1 - rho);
-  const pWait = last / (sum + last);
+  // Erlang B by its recurrence B(k) = a B(k−1) / (k + a B(k−1)), then Erlang C.
+  let b = 1;
+  for (let k = 1; k <= c; k++) b = (a * b) / (k + a * b);
+  const pWait = b / (1 - rho * (1 - b));
   const Wq = (pWait * service) / (c * (1 - rho));
   const W = Wq + service;
   return { utilisation: rho, pWait, Wq, W, Lq: rate * Wq, L: rate * W };

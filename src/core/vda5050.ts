@@ -1,3 +1,4 @@
+import { assertKnownKeys } from './keys.js';
 import type { VehicleReport } from './live.js';
 
 /**
@@ -52,9 +53,13 @@ export function vda5050Topic(opts: { interfaceName?: string; majorVersion?: stri
 export function vda5050Report(msg: Vda5050State, opts: Vda5050Options = {}): VehicleReport | null {
   if (!msg || typeof msg !== 'object') throw new Error(`vda5050Report: expected a VDA 5050 state message (an object), got ${msg === null ? 'null' : typeof msg}`);
   if (!opts || typeof opts !== 'object') throw new Error('vda5050Report: options must be an object { mapId, origin, warnings }');
+  // A misspelt option ("mapid") must not silently turn the map filter off.
+  assertKnownKeys(opts, ['mapId', 'origin', 'warnings'], 'vda5050Report');
+  if (opts.warnings !== undefined && typeof opts.warnings !== 'boolean') throw new Error(`vda5050Report: warnings must be true or false, got ${String(opts.warnings)}`);
   if (opts.mapId !== undefined && typeof opts.mapId !== 'string') throw new Error(`vda5050Report: mapId must be a string, got ${typeof opts.mapId}`);
   if (opts.origin !== undefined) {
     if (!opts.origin || typeof opts.origin !== 'object') throw new Error('vda5050Report: origin must be an object { x, y, rotation }');
+    assertKnownKeys(opts.origin, ['x', 'y', 'rotation'], 'vda5050Report: origin', 'key');
     for (const k of ['x', 'y', 'rotation'] as const)
       if (opts.origin[k] !== undefined && !(typeof opts.origin[k] === 'number' && Number.isFinite(opts.origin[k]))) throw new Error(`vda5050Report: origin.${k} must be a finite number, got ${String(opts.origin[k])}`);
   }

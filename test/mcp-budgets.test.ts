@@ -68,6 +68,19 @@ describe('MCP budgets', () => {
     }
   }, 60_000);
 
+  it.skipIf(!built)('a bad limit stops the server at start with one line naming the variable, not a stack trace', async () => {
+    const { spawnSync } = await mod('node:child_process');
+    const bin = new URL('../bin/openflow3d-mcp.mjs', import.meta.url).pathname;
+    for (const [k, v, msg] of [
+      ['OPENFLOW3D_MCP_MAX_PAGES', '2.5', /^openflow3d-mcp: OPENFLOW3D_MCP_MAX_PAGES is a count and must be a whole number, not "2\.5"\n$/],
+      ['OPENFLOW3D_MCP_MAX_SEEDS', 'abc', /^openflow3d-mcp: OPENFLOW3D_MCP_MAX_SEEDS must be a positive number, not "abc"\n$/],
+    ] as const) {
+      const r = spawnSync(proc.execPath, [bin], { input: '', encoding: 'utf8', env: { ...proc.env, [k]: v } });
+      expect(r.status).toBe(1);
+      expect(r.stderr).toMatch(msg);
+    }
+  }, 60_000);
+
   it.skipIf(!built)('a request over the size limit gets -32600 naming the limit', async () => {
     const s = server({ OPENFLOW3D_MCP_MAX_REQUEST_MB: '1' });
     try {
@@ -183,10 +196,17 @@ describe('MCP tools: round-3 fixes', () => {
       const path = 'examples/scenarios/goods-to-person.json';
       const r = await s.tool('capacity_sweep', { path, rates: [300, 600], seeds: [1], duration: 600, counter: 'orders.complete' });
       expect(r.isError).toBe(true);
-      expect(r.content[0].text).toMatch(/counter: counter "orders\.complete", which nothing records \(known: orders\.created, orders\.lines\); the sweep would read 0 at every rate/);
+      expect(r.content[0].text).toMatch(/counter: counter "orders\.complete", which nothing records \(did you mean "orders\.completed"\?\); the sweep would read 0 at every rate/);
+      const typo = await s.tool('capacity_sweep', { path, rates: [300], seeds: [1], duration: 600, counter: 'orders.complted' });
+      expect(typo.content[0].text).toMatch(/did you mean "orders\.completed"\?/);
       const ok = await s.tool('capacity_sweep', { path, rates: [300], seeds: [1], duration: 600 });
       expect(ok.isError).toBeUndefined();
       expect(ok.structuredContent.capacity).toBeGreaterThan(0);
+      expect(ok.structuredContent.warning).toBeUndefined();
+      // Orders created follow demand whether or not the system keeps up: the sweep says so.
+      const created = await s.tool('capacity_sweep', { path, rates: [300], seeds: [1], duration: 600, counter: 'orders.created' });
+      expect(created.isError).toBeUndefined();
+      expect(created.structuredContent.warning).toMatch(/"orders\.created" counts what the demand creates, not what is finished.*"orders\.completed"/);
     } finally {
       s.close();
     }

@@ -96,7 +96,10 @@ export function validateKpis(sim: Simulation, built: BuiltScenario): ScenarioIss
       issues.push({ path, message: `KPI "${k.name}" reads "${name}", but there is no node "${id}"${suggest(id, [...ids])}; it will read 0` });
       return;
     }
-    const typed = BY_TYPE[typeOf.get(id) ?? '']?.filter((x) => (wantStat ? STATS : COUNTERS).includes(x)).map((x) => `${id}.${x}`);
+    // What this node's type records, plus the run-wide names under the same id
+    // ("orders.completed" is recorded by the run, not by the demand node "orders").
+    const global = (wantStat ? GLOBAL_STATS : GLOBAL_COUNTERS).filter((g) => g.startsWith(`${id}.`));
+    const typed = BY_TYPE[typeOf.get(id) ?? '']?.filter((x) => (wantStat ? STATS : COUNTERS).includes(x)).map((x) => `${id}.${x}`).concat(global);
     const near = typed?.length ? typed : ids.has(id) ? pool.filter((p) => p.startsWith(`${id}.`)) : pool;
     issues.push({ path, message: `KPI "${k.name}" reads ${wantStat ? 'statistic' : 'counter'} "${name}", which nothing records${suggest(name, near)}; it will read 0` });
   });

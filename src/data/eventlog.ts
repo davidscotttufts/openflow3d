@@ -1,3 +1,4 @@
+import { assertKnownKeys } from '../core/keys.js';
 import type { HistoryRow, Simulation } from '../core/simulation.js';
 
 /** One event of a load, as recorded with `recordHistory` or read from a log. */
@@ -19,10 +20,12 @@ export interface LogOptions {
   start?: string | Date;
 }
 
-const startMs = (o: LogOptions) => {
+const startMs = (o: LogOptions, where: string) => {
+  if (!o || typeof o !== 'object' || Array.isArray(o)) throw new Error(`${where}: options must be an object { start }`);
+  assertKnownKeys(o, ['start'], where);
   if (o.start === undefined) return Date.UTC(2026, 0, 1);
   const ms = new Date(o.start).getTime();
-  if (!Number.isFinite(ms)) throw new Error(`event log: start ${JSON.stringify(String(o.start))} is not a date (give an ISO date such as "2026-01-01T06:00:00Z" or a Date)`);
+  if (!Number.isFinite(ms)) throw new Error(`${where}: start ${JSON.stringify(String(o.start))} is not a date (give an ISO date such as "2026-01-01T06:00:00Z" or a Date)`);
   return ms;
 };
 const iso = (base: number, t: number) => new Date(base + Math.round(t * 1000)).toISOString();
@@ -48,7 +51,7 @@ export interface OcelLog {
  * PM4Py or Celonis (exchange the file; nothing is bundled).
  */
 export function toOcel(events: readonly LogEvent[], opts: LogOptions = {}): OcelLog {
-  const base = startMs(opts);
+  const base = startMs(opts, 'toOcel');
   const objects = new Map<string, OcelLog['objects'][number]>();
   const kinds = new Set<string>();
   const types = new Set<string>();
@@ -92,7 +95,7 @@ const xml = (s: string) =>
  * concept:name (the event), org:resource (where) and time:timestamp.
  */
 export function toXes(events: readonly LogEvent[], opts: LogOptions = {}): string {
-  const base = startMs(opts);
+  const base = startMs(opts, 'toXes');
   const traces = new Map<string, LogEvent[]>();
   for (const e of events) {
     let t = traces.get(e.load);
@@ -275,15 +278,25 @@ export function readEventLog(text: string): LogEvent[] {
   return out.map((e, i) => [e, i] as const).sort((a, b) => a[0].t - b[0].t || a[1] - b[1]).map(([e]) => e);
 }
 
-/** Matches an event by where and what (either may be left out). */
+/** Matches an event by where and what (either may be left out; any other key is an error). */
 export interface EventMatch {
   at?: string;
   event?: string;
 }
 const matches = (e: LogEvent, m: EventMatch) => (m.at === undefined || e.at === m.at) && (m.event === undefined || e.event === m.event);
+/** A match must be { at?, event? } with strings: a misspelt key ("att") would otherwise match every event. */
+function checkMatch(m: unknown, where: string): void {
+  if (!m || typeof m !== 'object' || Array.isArray(m)) throw new Error(`${where}: expected a match { at, event }, got ${m === null ? 'null' : Array.isArray(m) ? 'a list' : typeof m}`);
+  assertKnownKeys(m, ['at', 'event'], where, 'key');
+  for (const k of ['at', 'event'] as const) {
+    const v = (m as EventMatch)[k];
+    if (v !== undefined && typeof v !== 'string') throw new Error(`${where}: ${k} must be a string, got ${typeof v}`);
+  }
+}
 
 /** Seconds between successive matching events (e.g. arrivals: `{ at: 'in', event: 'created' }`). */
 export function interarrivals(events: readonly LogEvent[], m: EventMatch): number[] {
+  checkMatch(m, 'interarrivals');
   const ts = events.filter((e) => matches(e, m)).map((e) => e.t);
   return ts.slice(1).map((t, i) => t - ts[i]!);
 }
@@ -293,6 +306,8 @@ export function interarrivals(events: readonly LogEvent[], m: EventMatch): numbe
  * (e.g. process times: from `{ at: 'pick1', event: 'enter' }` to `{ at: 'pick1', event: 'processed' }`).
  */
 export function durations(events: readonly LogEvent[], from: EventMatch, to: EventMatch): number[] {
+  checkMatch(from, 'durations: from');
+  checkMatch(to, 'durations: to');
   const open = new Map<string, number>();
   const out: number[] = [];
   for (const e of events) {

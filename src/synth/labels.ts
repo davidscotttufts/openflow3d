@@ -1,6 +1,8 @@
 // Pure helpers for the ID render pass: colour ids, masks, COCO annotations.
 // No WebGL here, so they run (and are tested) in Node.
 
+import { assertKnownKeys } from '../core/keys.js';
+
 /** Colour of id `n` (0 … 2^24 − 2) in the ID pass: n + 1, so black is "nothing". */
 export function idColour(n: number): [number, number, number] {
   const v = n + 1;
@@ -29,6 +31,10 @@ export interface MaskRegion {
  * (first row at the bottom). Regions are sorted by id.
  */
 export function regionsFromIds(pixels: Uint8Array, width: number, height: number, opts: { bottomUp?: boolean; minArea?: number } = {}): MaskRegion[] {
+  if (!opts || typeof opts !== 'object') throw new Error('regionsFromIds: options must be an object { bottomUp, minArea }');
+  assertKnownKeys(opts, ['bottomUp', 'minArea'], 'regionsFromIds');
+  if (opts.minArea !== undefined && !(typeof opts.minArea === 'number' && opts.minArea >= 0 && Number.isFinite(opts.minArea))) throw new Error(`regionsFromIds: minArea must be a number of pixels, 0 or more, got ${String(opts.minArea)}`);
+  if (opts.bottomUp !== undefined && typeof opts.bottomUp !== 'boolean') throw new Error(`regionsFromIds: bottomUp must be true or false, got ${String(opts.bottomUp)}`);
   if (!(Number.isInteger(width) && width > 0 && Number.isInteger(height) && height > 0)) throw new Error(`regionsFromIds: width and height must be whole numbers > 0, not ${width} × ${height}`);
   if (!pixels || typeof pixels.length !== 'number' || pixels.length < width * height * 4)
     throw new Error(`regionsFromIds: the buffer has ${pixels?.length ?? 0} bytes but ${width} × ${height} RGBA pixels need ${width * height * 4}`);
@@ -111,7 +117,9 @@ export function cocoDataset(frames: readonly LabelledFrame[], description = 'ope
   if (!Array.isArray(frames as unknown)) throw new Error('cocoDataset: frames must be a list of { file, width, height, objects }');
   frames.forEach((f, i) => {
     if (!f || typeof f !== 'object') throw new Error(`cocoDataset: frames[${i}] must be an object { file, width, height, objects }`);
-    if (typeof f.file !== 'string') throw new Error(`cocoDataset: frames[${i}].file must be a file name`);
+    if (typeof f.file !== 'string' || !f.file) throw new Error(`cocoDataset: frames[${i}].file must be a file name`);
+    const first = frames.findIndex((g) => g?.file === f.file);
+    if (first < i) throw new Error(`cocoDataset: frames[${i}].file "${f.file}" is also frames[${first}].file (each image needs its own file name)`);
     for (const k of ['width', 'height'] as const)
       if (!(Number.isInteger(f[k]) && f[k] > 0)) throw new Error(`cocoDataset: frames[${i}].${k} must be a whole number of pixels greater than 0, got ${String(f[k])}`);
     if (!Array.isArray(f.objects as unknown)) throw new Error(`cocoDataset: frames[${i}].objects must be a list (renderIdPass(...).labels)`);

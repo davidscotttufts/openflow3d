@@ -21,10 +21,10 @@
 //   OPENFLOW3D_ENV_MAX_SECONDS     wall-clock seconds per request (600); a request over it
 //                                  stops the worker that holds the environments, so they close
 //   OPENFLOW3D_ENV_MAX_MEMORY_MB   heap of that worker (2048)
-//   OPENFLOW3D_ENV_MAX_REQUEST_MB  size of one request line (32)
+//   OPENFLOW3D_ENV_MAX_REQUEST_MB  size of one request line, in MB of UTF-8 (32)
 //   OPENFLOW3D_ENV_MAX_DEPTH       nesting depth of one request (64)
-import { createInterface } from 'node:readline';
 import { Worker } from 'node:worker_threads';
+import { readLines } from './line-reader.mjs';
 
 const limit = (name, dflt, max = Infinity, int = false) => {
   const key = `OPENFLOW3D_ENV_MAX_${name}`;
@@ -203,10 +203,11 @@ function protoKey(v) {
   return null;
 }
 
+/** The reply to a line over the size limit (`bytes` of UTF-8; its text was never kept). */
+const tooBig = (bytes) => ({ id: null, error: { message: `the request is ${Math.max(1, Math.round(bytes / 1048576))} MB, over this server's limit of ${LIMITS.requestMb} MB (set OPENFLOW3D_ENV_MAX_REQUEST_MB to change it)` } });
+
 /** Turn one line into a reply. Nothing a client sends stops the server. */
 async function answer(line) {
-  if (line.length > LIMITS.requestMb * 1024 * 1024)
-    return { id: null, error: { message: `the request is ${Math.round(line.length / 1048576)} MB, over this server's limit of ${LIMITS.requestMb} MB (set OPENFLOW3D_ENV_MAX_REQUEST_MB to change it)` } };
   let msg;
   try {
     msg = JSON.parse(line);
@@ -237,12 +238,20 @@ function reply(obj) {
 
 // Requests are answered one at a time, in order (clients read replies in order).
 let chain = Promise.resolve();
-const rl = createInterface({ input: process.stdin, crlfDelay: Infinity });
-rl.on('line', (line) => {
-  if (!line.trim()) return;
-  chain = chain.then(() => answer(line)).then(reply, (e) => reply({ id: null, error: { message: `internal error: ${e instanceof Error ? e.message : String(e)}` } }));
-});
-// stdin closed: answer what has arrived, then stop the worker so the process can exit.
-rl.on('close', () => {
-  void chain.then(() => stop());
+// A bounded reader (shared with openflow3d-mcp): the size limit is in bytes of
+// UTF-8, and a line over it is counted, never kept, so even a line of
+// gigabytes with no newline gets an error reply instead of ending the process.
+readLines(process.stdin, {
+  maxBytes: () => LIMITS.requestMb * 1024 * 1024,
+  onTooLong: (bytes) => {
+    chain = chain.then(() => reply(tooBig(bytes)));
+  },
+  onLine: (line) => {
+    if (!line.trim()) return;
+    chain = chain.then(() => answer(line)).then(reply, (e) => reply({ id: null, error: { message: `internal error: ${e instanceof Error ? e.message : String(e)}` } }));
+  },
+  // stdin closed: answer what has arrived, then stop the worker so the process can exit.
+  onClose: () => {
+    void chain.then(() => stop());
+  },
 });
