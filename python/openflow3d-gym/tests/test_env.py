@@ -184,3 +184,38 @@ def test_server_survives_null_and_non_object_lines():
         assert "a request must be a JSON object" in reply
     assert any(p["name"] == "fleet.linear" for p in server.call("policies"))
     server.close()
+
+
+def test_parallel_action_for_an_unknown_agent_is_an_error():
+    pytest.importorskip("pettingzoo")
+    from openflow3d_gym import Openflow3dParallelEnv
+
+    env = Openflow3dParallelEnv(DC, drive=["forklifts"], horizon=600)
+    env.reset(seed=1)
+    with pytest.raises(ValueError, match=r"unknown agent 'ghost'; the agents are 'forklifts'"):
+        env.step({"forklifts": 0, "ghost": 1})
+    # Nothing was stepped: the same decision is still waiting and can be answered.
+    assert env.agents == ["forklifts"]
+    env.step({"forklifts": 0})
+    env.close()
+
+
+def test_drive_as_a_single_string_says_it_must_be_a_list():
+    with pytest.raises(TypeError, match=r"drive must be a list of ids, such as \['forklifts'\], not a single string"):
+        Openflow3dEnv(DC, drive="forklifts", horizon=600)
+    pytest.importorskip("pettingzoo")
+    from openflow3d_gym import Openflow3dParallelEnv
+
+    with pytest.raises(TypeError, match=r"drive must be a list of ids"):
+        Openflow3dParallelEnv(DC, drive="forklifts", horizon=600)
+
+
+def test_reset_seed_out_of_range_is_a_clear_error():
+    from openflow3d_gym.server import EnvServerError
+
+    env = Openflow3dEnv(DC, drive=["forklifts"], horizon=600)
+    # Gymnasium itself refuses a negative seed; one past 2^32 - 1 used to wrap to another seed silently.
+    with pytest.raises(EnvServerError, match=r"reset: seed 4294967296 must be a whole number from 0 to 4294967295"):
+        env.reset(seed=2**32)
+    env.reset(seed=0)
+    env.close()

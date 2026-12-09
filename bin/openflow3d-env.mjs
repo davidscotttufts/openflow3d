@@ -21,10 +21,10 @@
 //   OPENFLOW3D_ENV_MAX_SECONDS     wall-clock seconds per request (600); a request over it
 //                                  stops the worker that holds the environments, so they close
 //   OPENFLOW3D_ENV_MAX_MEMORY_MB   heap of that worker (2048)
-//   OPENFLOW3D_ENV_MAX_REQUEST_MB  size of one request line (32)
+//   OPENFLOW3D_ENV_MAX_REQUEST_MB  size of one request line, in MB of UTF-8 bytes (32)
 //   OPENFLOW3D_ENV_MAX_DEPTH       nesting depth of one request (64)
-import { createInterface } from 'node:readline';
 import { Worker } from 'node:worker_threads';
+import { readLines } from './line-reader.mjs';
 
 const limit = (name, dflt, max = Infinity, int = false) => {
   const key = `OPENFLOW3D_ENV_MAX_${name}`;
@@ -203,10 +203,14 @@ function protoKey(v) {
   return null;
 }
 
+/** The reply to a request line over the size limit (its bytes were counted, never kept). */
+function tooLong(bytes) {
+  const mb = bytes / 1048576;
+  return { id: null, error: { message: `the request is ${mb >= 10 ? Math.round(mb) : mb.toFixed(1)} MB, over this server's limit of ${LIMITS.requestMb} MB (set OPENFLOW3D_ENV_MAX_REQUEST_MB to change it)` } };
+}
+
 /** Turn one line into a reply. Nothing a client sends stops the server. */
 async function answer(line) {
-  if (line.length > LIMITS.requestMb * 1024 * 1024)
-    return { id: null, error: { message: `the request is ${Math.round(line.length / 1048576)} MB, over this server's limit of ${LIMITS.requestMb} MB (set OPENFLOW3D_ENV_MAX_REQUEST_MB to change it)` } };
   let msg;
   try {
     msg = JSON.parse(line);
@@ -236,13 +240,21 @@ function reply(obj) {
 }
 
 // Requests are answered one at a time, in order (clients read replies in order).
+// Lines are read as bytes with a bounded buffer: a line over the limit (even
+// hundreds of MB with no newline) is counted, not kept, and refused, so its
+// size is in bytes (UTF-8), and it can never end the process.
 let chain = Promise.resolve();
-const rl = createInterface({ input: process.stdin, crlfDelay: Infinity });
-rl.on('line', (line) => {
-  if (!line.trim()) return;
-  chain = chain.then(() => answer(line)).then(reply, (e) => reply({ id: null, error: { message: `internal error: ${e instanceof Error ? e.message : String(e)}` } }));
-});
-// stdin closed: answer what has arrived, then stop the worker so the process can exit.
-rl.on('close', () => {
-  void chain.then(() => stop());
+const queue = (work) => {
+  chain = chain.then(work).then(reply, (e) => reply({ id: null, error: { message: `internal error: ${e instanceof Error ? e.message : String(e)}` } }));
+};
+readLines(process.stdin, {
+  maxBytes: LIMITS.requestMb * 1024 * 1024,
+  onLine: (line) => {
+    if (line.trim()) queue(() => answer(line));
+  },
+  onTooLong: (bytes) => queue(() => tooLong(bytes)),
+  // stdin closed: answer what has arrived, then stop the worker so the process can exit.
+  onClose: () => {
+    void chain.then(() => stop());
+  },
 });

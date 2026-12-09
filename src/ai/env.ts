@@ -3,6 +3,7 @@ import { Sink } from '../core/equipment/sink.js';
 import { CHOICE_FEATURES, type LearnedPoint, choiceFeatures } from '../core/learned.js';
 import type { PolicyKind } from '../core/policy.js';
 import { assertKnownKeys } from '../core/keys.js';
+import { checkSeed } from '../scenario/options.js';
 import { Simulation } from '../core/simulation.js';
 import { type BuiltScenario, buildScenario } from '../scenario/build.js';
 import { validateKpis } from '../scenario/kpicheck.js';
@@ -130,6 +131,7 @@ export class ScenarioEnv {
     if (opts.horizon != null && !(typeof opts.horizon === 'number' && Number.isFinite(opts.horizon) && opts.horizon > 0 && opts.horizon <= SCENARIO_LIMITS.maxDuration)) throw new Error(`horizon must be a finite number of seconds > 0 and at most ${SCENARIO_LIMITS.maxDuration} (30 days) (got ${String(opts.horizon)})`);
     checkReward(opts.reward);
     if (opts.invalidAction !== undefined && opts.invalidAction !== 'first' && opts.invalidAction !== 'error') throw new Error(`invalidAction must be "first" or "error" (got ${JSON.stringify(opts.invalidAction)})`);
+    if (typeof opts.drive === 'string') throw new Error(`drive must be a list of ids, such as ${JSON.stringify([opts.drive])}, not a single string`);
     if (!Array.isArray(opts.drive) || !opts.drive.length) throw new Error('drive: name at least one fleet, crew or order release');
     opts.drive.forEach((d, i) => {
       if (typeof d !== 'string') throw new Error(`drive[${i}]: expected an id (a string), got ${JSON.stringify(d)}`);
@@ -173,6 +175,8 @@ export class ScenarioEnv {
 
   /** Start an episode with this seed and run to the first decision. */
   reset(seed?: number): EnvStep {
+    // The same range as evaluateBatch and replicateScenario: -1 or 2^32 would silently wrap to another seed.
+    if (seed !== undefined) checkSeed(seed, 'reset');
     const { sim, built, driver } = this.build(seed ?? this.spec.seed ?? 1);
     this.sim = sim;
     this.built = built;

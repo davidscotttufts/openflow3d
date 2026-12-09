@@ -1,4 +1,5 @@
 import { type DecisionContext, decisionContext } from '../policy.js';
+import { overlappingShifts } from '../shifts.js';
 import { shortestTree } from '../shortest.js';
 import type { BusySource, FlowNode, Load, LoadSize } from '../load.js';
 import type { Pose, Vec3 } from '../math.js';
@@ -166,6 +167,10 @@ export class Crew implements FlowNode, BusySource {
           throw new Error(`"${opts.id}": shifts[${k}] must be [start, end] in seconds of the day, each from 0 to 86400 (got ${JSON.stringify(sh)})`);
         if (sh[0] === sh[1]) throw new Error(`"${opts.id}": shifts[${k}] starts and ends at the same time of day (${sh[0]} s), so it has no length; for round-the-clock work leave out shifts or use [0, 86400]`);
       });
+      // An empty list reads as "no shifts" (always on), the opposite of what it seems to say; overlapping shifts double-count nothing but hide a typo.
+      if (!opts.shifts.length) throw new Error(`"${opts.id}": shifts is an empty list; leave out shifts for round-the-clock work, or list at least one [start, end]`);
+      const ov = overlappingShifts(opts.shifts);
+      if (ov) throw new Error(`"${opts.id}": shifts[${ov[0]}] ${JSON.stringify(opts.shifts[ov[0]])} and shifts[${ov[1]}] ${JSON.stringify(opts.shifts[ov[1]])} overlap; shifts must not cover the same time of day (one may end as the next starts)`);
     }
     if (opts.skills !== undefined && !(Array.isArray(opts.skills) && opts.skills.every((l) => Array.isArray(l) && l.every((x) => typeof x === 'string')))) throw new Error(`"${opts.id}": skills must be a list, per person, of lists of skill names`);
     if (opts.walkGraph) for (const [k, p] of Object.entries(opts.walkGraph.waypoints ?? {})) assertPoint(opts.id, `walkGraph.waypoints.${k}`, p, true);

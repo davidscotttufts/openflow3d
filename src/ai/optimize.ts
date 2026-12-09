@@ -246,6 +246,8 @@ export function evaluateBatch(scenario: unknown, vars: readonly DecisionVariable
   for (const s of seeds) if (!Number.isFinite(s)) throw new Error(`evaluateBatch: seed ${String(s)} is not a number`);
   // Distinct whole numbers: the same seed twice is the same run twice, a falsely narrow interval.
   checkSeeds(seeds, 'evaluateBatch');
+  // maximize changes nothing here (the objective is reported as computed), but "yes" or 0 is still a mistake worth naming.
+  if (opts.maximize != null && typeof opts.maximize !== 'boolean') throw new Error(`evaluateBatch: maximize must be true or false (got ${JSON.stringify(opts.maximize) ?? String(opts.maximize)})`);
   if (!Array.isArray(candidates)) throw new Error('evaluateBatch: candidates must be a list');
   if (opts.duration != null && !(typeof opts.duration === 'number' && opts.duration > 0 && opts.duration <= SCENARIO_LIMITS.maxDuration)) throw new Error(`evaluateBatch: duration must be a number of seconds > 0 and at most ${SCENARIO_LIMITS.maxDuration} (30 days) (got ${String(opts.duration)})`);
   return candidates.map((c, ci) => {
