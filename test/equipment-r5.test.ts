@@ -194,7 +194,7 @@ describe('storage aisle bounds and shapes', () => {
     expect(() => aisle({ levels: 1000, bays: 200000 })).toThrow(/"a": levels must be at most 200/);
     expect(() => aisle({ bays: 200000 })).toThrow(/"a": bays must be at most 5,000/);
     expect(() => aisle({ bufferCapacity: 1e9 })).toThrow(/"a": bufferCapacity must be at most 100,000/);
-    expect(() => aisle({ liftLoads: 100000, bufferCapacity: 100000 })).toThrow(/"a": the front would be \d+ m long; check frontLength, liftLoads and bufferCapacity/);
+    expect(() => aisle({ liftLoads: 100000, bufferCapacity: 100000 })).toThrow(/"a": the front would be \d+ m long/);
     expect(aisle({ levels: 200, bays: 50 }).levels).toBe(200);
   });
 

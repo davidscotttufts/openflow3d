@@ -1049,8 +1049,8 @@ export class Fleet implements FlowNode, BusySource, FailableParts {
       // back and forth for good, and reservation with clear refuges (see refuge) gets them past each other.
       // If both fail, the vehicles go one at a time (see planSerial), which gets through any lockup that has a way out;
       // once that has worked, later lockups go straight to it.
-      const order = ['pibt', 'refuges', 'serial'] as const;
-      this.rescueBy = this.lockupRescue() ? order[(order.indexOf(this.rescueBy) + 1) % 3]! : this.serialWorked ? 'serial' : 'pibt';
+      const r = this.rescueBy;
+      this.rescueBy = !this.lockupRescue() ? (this.serialWorked ? 'serial' : 'pibt') : r === 'pibt' ? 'refuges' : r === 'refuges' ? 'serial' : 'pibt';
       this.rescueIsLockup = true;
       // Each lockup untangles for twice as long as the one before.
       this.rescueUntil = sim.time + this.deadlockAfter * 2 ** Math.min(20, this.lockups - 1);
@@ -1141,7 +1141,7 @@ export class Fleet implements FlowNode, BusySource, FailableParts {
       // No way to clear this leader's path now: try the next; if none can be helped, say so and stop.
       this.serialQueue.push(this.serialQueue.shift()!);
       if (++this.serialMisses >= this.serialQueue.length) {
-        sim.warn(`"${this.id}": no free waypoint to move vehicles out of each other's way, so the lockup stays; add lanes or use fewer vehicles`);
+        sim.warn(`"${this.id}": no free waypoint to clear a locked-up vehicle's path; add lanes or use fewer vehicles`);
         return end();
       }
       return hold;

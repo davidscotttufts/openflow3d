@@ -325,7 +325,7 @@ export class StorageAisle implements FlowNode {
     this.bufferX = 0.8 + 2 * this.liftX;
     this.handoverX = this.bufferX + this.bufferCapacity * BUFFER_PITCH;
     this.frontLength = Math.max(opts.frontLength ?? 3, this.handoverX + 0.5);
-    if (this.frontLength > SCENARIO_LIMITS.maxExtent) throw new RangeError(`"${id}": the front would be ${Math.round(this.frontLength)} m long; check frontLength, liftLoads and bufferCapacity`);
+    if (this.frontLength > SCENARIO_LIMITS.maxExtent) throw new RangeError(`"${id}": the front would be ${Math.round(this.frontLength)} m long`);
     // An option given as undefined keeps its default (spreading it would override the default with undefined).
     this.shuttleSpec = { speed: opts.shuttle?.speed ?? 2, accel: opts.shuttle?.accel ?? 2, handlingTime: opts.shuttle?.handlingTime ?? 2 };
     this.liftSpec = { speed: opts.lift?.speed ?? 3, accel: opts.lift?.accel ?? 3, handlingTime: opts.lift?.handlingTime ?? 1.5 };
