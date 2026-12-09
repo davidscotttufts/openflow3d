@@ -57,10 +57,11 @@ export class Stat {
   /**
    * The q-quantile (0–1, linear interpolation) of the kept values, or NaN if
    * values aren't kept or there are none, or q is NaN. `quantile(0.95)` is the
-   * 95th percentile; q outside 0–1 is clamped.
+   * 95th percentile; q outside 0–1 throws.
    */
   quantile(q: number): number {
     const v = this.values;
+    if (q < 0 || q > 1) throw new RangeError(`Stat.quantile: q must be a share from 0 to 1 (0.95 for the 95th percentile), got ${q}`);
     if (!v || !v.length || Number.isNaN(q)) return Number.NaN;
     if (!this.sorted) {
       v.sort((a, b) => a - b);
@@ -166,7 +167,7 @@ export class Metrics {
    */
   ratePerHour(name: string, now: number, window = 600): number {
     if (!Number.isFinite(now)) throw new RangeError(`ratePerHour("${name}"): now must be a finite time, got ${now}`);
-    if (Number.isNaN(window)) throw new RangeError(`ratePerHour("${name}"): window must be a number of seconds, got ${window}`);
+    if (!(window > 0)) throw new RangeError(`ratePerHour("${name}"): window must be a number of seconds, got ${window}`);
     if (window > this.maxWindow) throw new RangeError(`ratePerHour: window ${window} s is longer than maxWindow ${this.maxWindow} s (older events are discarded); raise metrics.maxWindow first`);
     const s = this.series.get(name);
     if (!s || window <= 0) return 0;

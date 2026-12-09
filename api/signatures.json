@@ -704,6 +704,7 @@
     ],
     "KpiRecorder": [
       "new (sim: Simulation, kpis: KpiDef[], every?: number) => KpiRecorder",
+      "static maxRows: number",
       "every: number",
       "kpis: KpiDef[]",
       "rows: KpiRow[]",
@@ -1118,7 +1119,7 @@
       "static line: (a: Vec3, b: Vec3) => Path",
       "end: Vec3",
       "length: number",
-      "pointAt: (s: number, out: Pose) => Pose",
+      "pointAt: (s: number, out?: Pose) => Pose",
       "points: readonly Vec3[]",
       "start: Vec3",
       "tangentAt: (s: number, out?: Vec3) => Vec3"
@@ -1409,6 +1410,7 @@
       "cancel: (ev: ScheduledEvent) => void",
       "closestTo: (candidates: readonly FlowNode[], dest: string | null) => FlowNode | null",
       "createLoad: (init?: LoadInit, createdBy?: string) => Load",
+      "curveSpacing: boolean",
       "distancesTo: (destId: string) => Map<FlowNode, number>",
       "dt: number",
       "emit: <K extends keyof SimEvents>(event: K, e: SimEvents[K]) => void",
@@ -1449,6 +1451,7 @@
       "warnings: string[]"
     ],
     "SimulationOptions": [
+      "curveSpacing?: boolean",
       "dt?: number",
       "keepSamples?: boolean",
       "loadHistory?: number",
@@ -1840,6 +1843,7 @@
     ],
     "TimelineOptions": [
       "checkpoints?: CheckpointOptions",
+      "curveSpacing?: boolean",
       "dt?: number",
       "keepSamples?: boolean",
       "loadHistory?: number",
@@ -1860,6 +1864,7 @@
       "blocked: boolean",
       "canAccept: (load: LoadSize) => boolean",
       "connect: (...nodes: FlowNode[]) => Track",
+      "curveSpacing: boolean",
       "down: boolean",
       "exits: FlowNode[]",
       "feeders: Track[]",
@@ -1888,6 +1893,7 @@
       "width: number"
     ],
     "TrackOptions": [
+      "curveSpacing?: boolean",
       "id: string",
       "mergePolicy?: MergePolicy",
       "mergePriority?: number",

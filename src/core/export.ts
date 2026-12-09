@@ -25,8 +25,11 @@ export interface KpiRow {
  * are taken at step ends, so with `every` shorter than the simulation step
  * there is one row per step (and a `sim.warn`ing says so). A KPI that
  * returns NaN or a non-number raises a `sim.warn`ing and is recorded as NaN.
+ * More than `KpiRecorder.maxRows` rows throws.
  */
 export class KpiRecorder implements Stepper {
+  /** Most rows one recorder keeps; one more throws, so a tiny `every` over a long run fails clearly instead of filling memory. */
+  static maxRows = 1_000_000;
   readonly rows: KpiRow[] = [];
   private next: number;
   private readonly badKpis = new Set<string>();
@@ -53,8 +56,14 @@ export class KpiRecorder implements Stepper {
   step(): void {
     const sim = this.sim;
     if (sim.time + 1e-9 < this.next) return;
-    // One row per step at most: with `every` under the step size, the next sample is due after this one.
-    while (this.next <= sim.time + 1e-9) this.next += this.every;
+    // One row per step at most: with `every` under the step size, the next sample is due after this one
+    // (jumped to in one go when many intervals fit in a step, so a tiny `every` costs no more than one row a step).
+    const now = sim.time + 1e-9;
+    for (let i = 0; i < 64 && this.next <= now; i++) this.next += this.every;
+    if (this.next <= now) this.next += (Math.floor((now - this.next) / this.every) + 1) * this.every;
+    if (this.next <= now) this.next = now + sim.dt / 2;
+    if (this.rows.length >= KpiRecorder.maxRows)
+      throw new RangeError(`KpiRecorder: over ${KpiRecorder.maxRows} rows (every ${this.every} s); sample less often (a larger every) or raise KpiRecorder.maxRows`);
     const row: KpiRow = { t: Math.round(sim.time * 1000) / 1000 };
     for (const k of this.kpis) {
       const v = k.value(sim);

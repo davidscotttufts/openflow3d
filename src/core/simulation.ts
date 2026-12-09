@@ -44,10 +44,13 @@ export interface SimulationOptions {
    * beyond one is unreachable and loads take the first exit that is up).
    */
   routeThroughStations?: boolean;
+  /** Default `TrackOptions.curveSpacing` for every track: keep the spacing between queueing loads on bends. Default false. */
+  curveSpacing?: boolean;
 }
 
 /** The keys of SimulationOptions (for warnings about misspelt ones). */
-export const SIM_OPTIONS: readonly string[] = ['seed', 'recordHistory', 'keepSamples', 'dt', 'loadHistory', 'streams', 'routeThroughStations'];
+export const SIM_OPTIONS: readonly string[] = ['seed', 'recordHistory', 'keepSamples', 'dt', 'loadHistory', 'streams', 'routeThroughStations', 'curveSpacing'];
+const LOAD_KEYS: readonly string[] = ['kind', 'length', 'width', 'height', 'dest', 'color', 'data'];
 const SIM_EVENTS: readonly (keyof SimEvents)[] = ['availability', 'processed', 'warning', 'end'];
 
 /** Events the simulation announces to listeners. */
@@ -114,8 +117,11 @@ export class Simulation {
   readonly streamMode: 'shared' | 'separate';
   /** Whether routing looks through stations (`SimulationOptions.routeThroughStations`). */
   readonly routeThroughStations: boolean;
+  /** Default for `TrackOptions.curveSpacing` (`SimulationOptions.curveSpacing`). */
+  readonly curveSpacing: boolean;
 
   constructor(opts: SimulationOptions = {}) {
+    if (!opts || typeof opts !== 'object') throw new TypeError(`Simulation: options must be an object such as { seed: 1 }, got ${String(opts)}`);
     this.dt = opts.dt ?? 0.02;
     if (!(this.dt > 0) || !Number.isFinite(this.dt)) throw new Error(`dt must be a positive finite number, got ${opts.dt}`);
     this.seed = opts.seed ?? 1;
@@ -123,12 +129,17 @@ export class Simulation {
     this.rng = new Rng(this.seed);
     this.recordHistory = opts.recordHistory ?? false;
     this.loadHistory = opts.loadHistory ?? Infinity;
-    if (!(this.loadHistory >= 1)) throw new Error(`loadHistory must be at least 1, got ${opts.loadHistory}`);
+    if (!(typeof this.loadHistory === 'number' && this.loadHistory >= 1 && (Number.isInteger(this.loadHistory) || this.loadHistory === Infinity)))
+      throw new Error(`loadHistory must be a whole number, at least 1, got ${JSON.stringify(opts.loadHistory)}`);
+    for (const k of ['recordHistory', 'keepSamples'] as const)
+      if (opts[k] !== undefined && typeof opts[k] !== 'boolean') throw new TypeError(`${k} must be true or false, got ${JSON.stringify(opts[k])}`);
     this.streamMode = opts.streams ?? 'shared';
     if (this.streamMode !== 'shared' && this.streamMode !== 'separate') throw new Error(`streams must be "shared" or "separate", got ${JSON.stringify(opts.streams)}`);
     if (opts.keepSamples) this.metrics.keepSamples = true;
     if (opts.routeThroughStations !== undefined && typeof opts.routeThroughStations !== 'boolean') throw new TypeError(`routeThroughStations must be true or false, got ${JSON.stringify(opts.routeThroughStations)}`);
     this.routeThroughStations = opts.routeThroughStations ?? true;
+    if (opts.curveSpacing !== undefined && typeof opts.curveSpacing !== 'boolean') throw new TypeError(`curveSpacing must be true or false, got ${JSON.stringify(opts.curveSpacing)}`);
+    this.curveSpacing = opts.curveSpacing ?? false;
     warnUnknownKeys((m) => this.warn(m), 'Simulation', opts, SIM_OPTIONS);
   }
 
@@ -306,6 +317,8 @@ export class Simulation {
 
   /** Create a load. It exists but is not placed anywhere until a node accepts it. */
   createLoad(init: LoadInit = {}, createdBy = 'sim'): Load {
+    if (!init || typeof init !== 'object') throw new TypeError(`createLoad: expected { length, width, height, dest, kind, ... }, got ${String(init)}`);
+    warnUnknownKeys((m) => this.warn(m), 'createLoad', init, LOAD_KEYS);
     const load = new Load(this.nextLoadId++, this.time, init);
     if (this.loadHistory !== Infinity) load.historyLimit = this.loadHistory;
     this.loadMap.set(load.id, load);
@@ -438,6 +451,7 @@ export class Simulation {
   /** Run for `duration` seconds of simulation time. Throws unless it is a finite number, 0 or more. */
   run(duration: number): number {
     if (!(typeof duration === 'number' && Number.isFinite(duration) && duration >= 0)) throw new RangeError(`run: duration must be a finite number of seconds, 0 or more, got ${duration}`);
+    if (duration / this.dt > Number.MAX_SAFE_INTEGER) throw new RangeError(`run: duration ${duration} s is more than 2^53 steps of ${this.dt} s; it would never finish`);
     const n = this.advanceTo(this.time + duration);
     this.emit('end', { time: this.time });
     return n;

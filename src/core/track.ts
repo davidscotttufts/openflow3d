@@ -51,6 +51,13 @@ export interface TrackOptions {
   mergeWeight?: number;
   /** This track's rank where it leads into a "priority" merge; higher goes first. A finite number. Default 0. */
   mergePriority?: number;
+  /**
+   * Keep `spacing` as a real clear gap where loads queue on a bend (an arc or
+   * a corner): a load stops the extra distance its corners need to clear the
+   * load ahead. Off by default for now (along a bend, boxes spaced by distance
+   * along the path overlap by a few centimetres); default `SimulationOptions.curveSpacing`.
+   */
+  curveSpacing?: boolean;
 }
 
 /** How a merge chooses between approaches whose loads wait to cross at the same time (see `TrackOptions.mergePolicy`). */
@@ -83,6 +90,8 @@ export class Track implements FlowNode {
   mergeWeight: number;
   /** Rank at a "priority" merge this track leads into (`TrackOptions.mergePriority`). */
   mergePriority: number;
+  /** Whether queueing loads keep their gap on bends (`TrackOptions.curveSpacing`). */
+  curveSpacing: boolean;
   /** "alternate" merges: each approach's finish tag (weighted fair queueing), and the tag of the last one served. */
   private readonly mergeTags = new Map<Track, number>();
   private mergeClock = 0;
@@ -120,13 +129,15 @@ export class Track implements FlowNode {
     assertOneOf(opts.id, 'style', opts.style, ['roller', 'belt'] as const);
     assertOneOf(opts.id, 'supports', opts.supports, ['legs', 'hangers', 'none'] as const);
     if (opts.router !== undefined && typeof opts.router !== 'function') throw new TypeError(`Track "${opts.id}": router must be a function`);
-    warnUnknownKeys((m) => sim.warn(m), `Track "${opts.id}"`, opts, ['id', 'path', 'speed', 'spacing', 'policy', 'width', 'router', 'style', 'supports', 'mergePolicy', 'mergeWeight', 'mergePriority']);
+    warnUnknownKeys((m) => sim.warn(m), `Track "${opts.id}"`, opts, ['id', 'path', 'speed', 'spacing', 'policy', 'width', 'router', 'style', 'supports', 'mergePolicy', 'mergeWeight', 'mergePriority', 'curveSpacing']);
     assertOneOf(opts.id, 'mergePolicy', opts.mergePolicy, ['first-come', 'alternate', 'priority'] as const);
     if (opts.mergeWeight !== undefined && !(typeof opts.mergeWeight === 'number' && Number.isFinite(opts.mergeWeight) && opts.mergeWeight > 0)) throw new Error(`Track "${opts.id}": mergeWeight must be a finite number above 0, got ${opts.mergeWeight}`);
     if (opts.mergePriority !== undefined && !(typeof opts.mergePriority === 'number' && Number.isFinite(opts.mergePriority))) throw new Error(`Track "${opts.id}": mergePriority must be a finite number, got ${opts.mergePriority}`);
     this.mergePolicy = opts.mergePolicy ?? 'first-come';
     this.mergeWeight = opts.mergeWeight ?? 1;
     this.mergePriority = opts.mergePriority ?? 0;
+    if (opts.curveSpacing !== undefined && typeof opts.curveSpacing !== 'boolean') throw new TypeError(`Track "${opts.id}": curveSpacing must be true or false, got ${JSON.stringify(opts.curveSpacing)}`);
+    this.curveSpacing = opts.curveSpacing ?? sim.curveSpacing;
     this.id = opts.id;
     this.path = opts.path;
     this.speed = opts.speed ?? 0.8;
@@ -161,6 +172,9 @@ export class Track implements FlowNode {
       }
       this.exits.push(n);
       if (n instanceof Track && !n.feeders.includes(this)) {
+        const cross = beltCrossesExit(this, n);
+        if (cross !== null)
+          this.sim.warn(`Track "${this.id}" runs over the belt of its exit "${n.id}" ${cross.toFixed(1)} m before it joins, so loads on "${n.id}" will run into its loads. To fix the layout, bring "${this.id}" in from the side of "${n.id}" or from behind its start`);
         for (const g of n.feeders) {
           const back = g === this ? null : beltsOverlapEarly(this, g) ?? beltsOverlapEarly(g, this);
           if (back === null) continue;
@@ -168,6 +182,13 @@ export class Track implements FlowNode {
           this.sim.warn(
             `Tracks "${g.id}" and "${this.id}" both lead into "${n.id}", but their belts overlap ${back.toFixed(1)} m before it, so their loads will touch. To fix the layout, spread them so the belts only meet in the last ${MERGE_REACH} m (about ${need}° apart), or join one into the other first`,
           );
+        }
+        // Belts one merge further away (feeders of a feeder of n, and other feeders of n's exits) may cross too.
+        const near = [...n.feeders.flatMap((g) => g.feeders), ...n.exits.flatMap((e) => (e instanceof Track ? e.feeders : []))];
+        for (const h of new Set(near)) {
+          if (h === this || h === n) continue;
+          const back = beltsOverlapEarly(this, h) ?? beltsOverlapEarly(h, this);
+          if (back !== null) this.sim.warn(`The belts of tracks "${h.id}" and "${this.id}" overlap, so their loads will touch. To fix the layout, move one clear of the other`);
         }
         n.feeders.push(this);
       }
@@ -191,11 +212,31 @@ export class Track implements FlowNode {
     if (this.down) return false;
     const last = this.loads[this.loads.length - 1];
     if (!last) return true;
-    const room = last.s - last.length / 2 - this.spacing - load.length / 2;
+    const room = last.s - last.length / 2 - this.spacing - load.length / 2 - this.bendGap(last, load);
     return room >= Math.max(load.length / 2, this.junctionClear(load)) - EPS;
   }
 
   private readonly clearCache = new Map<string, number>();
+  private readonly bendCache = new Map<string, Float32Array>();
+
+  /**
+   * With `curveSpacing`: how much further back than on a straight a load of
+   * size `b` must stop behind `a` (at `a.s`) so their boxes stay `spacing`
+   * apart on a bend. Worked out once per 5 cm of track and pair of sizes.
+   */
+  private bendGap(a: Load, b: LoadSize): number {
+    if (!this.curveSpacing || this.path.points.length < 3) return 0;
+    const W = (b as Partial<Load>).width ?? b.length;
+    const H = (b as Partial<Load>).height ?? 0.3;
+    const key = `${a.length}|${a.width}|${a.height}|${b.length}|${W}|${H}`;
+    let tab = this.bendCache.get(key);
+    if (!tab) this.bendCache.set(key, (tab = new Float32Array(Math.ceil(this.path.length / BEND_CELL) + 2).fill(-1)));
+    const k = Math.floor(Math.min(Math.max(a.s, 0), this.path.length) / BEND_CELL);
+    // The larger of the gaps at either end of the 5 cm cell the load ahead is in.
+    if (tab[k]! < 0) tab[k] = bendGapAt(this, k * BEND_CELL, a, b.length, W, H);
+    if (tab[k + 1]! < 0) tab[k + 1] = bendGapAt(this, (k + 1) * BEND_CELL, a, b.length, W, H);
+    return Math.max(tab[k]!, tab[k + 1]!);
+  }
 
   /**
    * How far along this track a load of this size must get before it is
@@ -703,7 +744,7 @@ export class Track implements FlowNode {
           if (load.s + advance > len - load.length - this.spacing - 1.5) limit = this.frontLimit(load);
         } else {
           const ahead = loads[i - 1] as Load;
-          limit = ahead.s - ahead.length / 2 - this.spacing - load.length / 2;
+          limit = ahead.s - ahead.length / 2 - this.spacing - load.length / 2 - this.bendGap(ahead, load);
         }
         const target = Math.min(load.s + advance, limit);
         if (target <= load.s) continue;
@@ -738,6 +779,31 @@ export class Track implements FlowNode {
   }
 }
 
+const BEND_CELL = 0.05;
+
+/**
+ * Extra distance (m) a load of size L × W × H must keep behind `a` with `a` anywhere in the cell from `s` to
+ * `s + BEND_CELL`, so boxes lengthened by the spacing don't meet. Arcs are polylines whose heading steps at each
+ * vertex, so the need isn't smooth: sample the cell, scan outward in 2.5 mm steps, and add 5 mm on a bend.
+ */
+function bendGapAt(t: Track, s: number, a: LoadSize & { width: number; height: number }, L: number, W: number, H: number): number {
+  // loadBox shrinks 5 mm a side: undo that, and lengthen both boxes by the spacing (less 2 mm, so a straight needs nothing extra).
+  const sp = t.spacing + 0.008;
+  const A = { length: a.length + sp, width: a.width + 0.01, height: a.height } as Load;
+  const B = { length: L + sp, width: W + 0.01, height: H } as Load;
+  let need = 0;
+  for (let j = 0; j <= 4; j++) {
+    const at = Math.min(s + (j * BEND_CELL) / 4, t.path.length);
+    const base = at - a.length / 2 - t.spacing - L / 2;
+    const box = loadBox(A, t.path.pointAt(at, _p), _bend);
+    const hit = (d: number) => base - d > 0 && obbOverlap(box, loadBox(B, t.path.pointAt(base - d, _p), _other));
+    let d = need;
+    while (hit(d) || hit(d + 0.0025)) d += 0.0025;
+    need = d;
+  }
+  return need > 0 ? need + 0.005 : 0;
+}
+
 /** How far back from a junction (m) the merge keeps loads on different approaches apart. */
 const MERGE_REACH = 3;
 
@@ -758,12 +824,33 @@ function beltsOverlapEarly(a: Track, b: Track): number | null {
   return null;
 }
 
+/**
+ * How far before its end (m) feeder `f`'s belt crosses the belt of its exit `n`, away from where they join
+ * (more than twice the belts' half widths back, which any feeder meeting `n` at 150° or less keeps clear); null if nowhere.
+ */
+function beltCrossesExit(f: Track, n: Track): number | null {
+  const reach = (f.width + n.width) / 2 - 1e-6;
+  // In a loop, the exit's end may also lead back into the feeder's start: that joint is not a crossing.
+  const a = f.path.start;
+  const e = n.path.end;
+  const loop = Math.hypot(a.x - e.x, a.y - e.y, a.z - e.z) < reach;
+  const np: Pose[] = [];
+  for (let u = 0; u <= n.length - (loop ? 2 * reach : -0.05); u += 0.1) np.push(n.path.pointAt(u, pose()));
+  const p = pose();
+  for (let s = loop ? 2 * reach : 0; s <= f.length - 2 * reach - 0.05; s += 0.1) {
+    f.path.pointAt(s, p);
+    for (const q of np) if (Math.abs(q.y - p.y) < 0.5 && Math.hypot(q.x - p.x, q.z - p.z) < reach) return f.length - s;
+  }
+  return null;
+}
+
 /** Margin (m) a load leaning over its exit keeps from the path of exit loads behind it: the exit may move them on in the same step. */
 const EXIT_PAD = 0.01;
 
 const _at = pose();
 const _from = pose();
 const _was = newObb();
+const _bend = newObb();
 const _mine = newObb();
 const _other = newObb();
 const _box = box(1, 1, 1);

@@ -5,6 +5,7 @@ import { StorageAisle } from './equipment/storage.js';
 import type { ScheduledEvent } from './events.js';
 import type { Simulation } from './simulation.js';
 import { Track } from './track.js';
+import { warnUnknownKeys } from './equipment/check.js';
 
 /**
  * A failure target, written as a string so it can live in JSON:
@@ -217,6 +218,8 @@ export class Failures {
   random(target: FailureTarget, opts: RandomFailureOptions): RandomFailureHandle {
     const err = this.check(target);
     if (err) throw new Error(`Failures: ${err}`);
+    if (!opts || typeof opts !== 'object') throw new TypeError(`Failures.random("${target}"): expected options { mtbf, mttr, startAfter? }, got ${String(opts)}`);
+    warnUnknownKeys((m) => this.sim.warn(m), `Failures.random("${target}")`, opts, ['mtbf', 'mttr', 'startAfter']);
     for (const k of ['mtbf', 'mttr'] as const) {
       const e = checkDist(opts[k], { nonNegative: true });
       if (e) throw new Error(`Failures.random("${target}"): ${k} ${e}`);

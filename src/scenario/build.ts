@@ -381,8 +381,9 @@ export function scenarioTimeline(input: unknown, opts: TimelineOptions = {}): Ti
 /** Build and run a scenario headless. */
 export function runScenario(input: unknown, opts: SimulationOptions & { duration?: number } = {}): { sim: Simulation; built: BuiltScenario } {
   const spec = assertScenario(input);
-  const sim = new Simulation({ seed: spec.seed, dt: spec.dt, streams: spec.streams, ...opts });
+  const { duration, ...simOpts } = opts;
+  const sim = new Simulation({ seed: spec.seed, dt: spec.dt, streams: spec.streams, ...simOpts });
   const built = buildScenario(sim, spec);
-  sim.run(opts.duration ?? spec.duration ?? 3600);
+  sim.run(duration ?? spec.duration ?? 3600);
   return { sim, built };
 }

@@ -57,16 +57,39 @@ export class RateProfile {
     return a[1] + ((b[1] - a[1]) * into) / span;
   }
 
-  /** Time of the next arrival after `t` (a Poisson process with this rate), or Infinity. */
+  /**
+   * Time of the next arrival after `t` (a Poisson process with this rate, by
+   * thinning), or Infinity when the rate is 0 everywhere. However long a
+   * stretch at rate 0 lasts, arrivals resume where the rate turns positive.
+   */
   next(t: number, rng: Rng): number {
     if (this.peak <= 0) return Infinity;
     const meanGap = 3600 / this.peak;
     let x = t;
-    for (let guard = 0; guard < 100000; guard++) {
+    for (let n = 0; ; n++) {
+      // After many misses, jump over any stretch at rate 0: the gaps are memoryless, so this is exact
+      // (and the first 100000 draws are as before, so runs that never got this far are unchanged).
+      if (n >= 100000) x = this.zeroEnd(x);
       x += rng.exp(meanGap);
       if (rng.next() * this.peak <= this.rateAt(x)) return x;
     }
-    return Infinity;
+  }
+
+  /** The end of the stretch at rate 0 that time `x` (seconds) is in, or `x` when the rate there is not 0. */
+  private zeroEnd(x: number): number {
+    const pts = this.pts;
+    const P = this.period;
+    for (let k = 0; k <= pts.length; k++) {
+      const h = (((x / 3600) % P) + P) % P;
+      let i = pts.length - 1;
+      while (i > 0 && pts[i]![0] > h) i--;
+      if (pts[i]![0] > h) i = pts.length - 1;
+      const b = pts[(i + 1) % pts.length]!;
+      if (pts[i]![1] > 0 || b[1] > 0) return x;
+      const end = b[0] > h ? b[0] : b[0] + P;
+      x += Math.max((end - h) * 3600, 1e-6);
+    }
+    return x;
   }
 }
 
