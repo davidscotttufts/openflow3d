@@ -54,8 +54,8 @@ export interface TrackOptions {
   /**
    * Keep `spacing` as a real clear gap where loads queue on a bend (an arc or
    * a corner): a load stops the extra distance its corners need to clear the
-   * load ahead. Off by default for now (along a bend, boxes spaced by distance
-   * along the path overlap by a few centimetres); default `SimulationOptions.curveSpacing`.
+   * load ahead. Default `SimulationOptions.curveSpacing` (true); false spaces
+   * loads by distance along the path only, so on a bend they overlap by a few centimetres.
    */
   curveSpacing?: boolean;
 }

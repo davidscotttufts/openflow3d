@@ -39,8 +39,11 @@ describe('curveSpacing: loads queueing on a bend keep their gap', () => {
   const arcs = [0.6, 1, 1.5, 3].map((r) => Path.from(vec3(0, 0, 0), 0).straight(1).arc(r, 90).build());
   const corner = Path.from(vec3(0, 0, 0), 0).straight(2).to(vec3(2 + 3 * Math.SQRT1_2, 0, 3 * Math.SQRT1_2)).build();
 
-  it('off (the default): queued loads on an arc overlap, as before', () => {
-    const { sim, t } = accumulate(arcs[1]!, undefined);
+  it('on by default; off, queued loads on an arc overlap (as in 1.0-rc.5)', () => {
+    const on = accumulate(arcs[1]!, undefined);
+    expect(on.t.curveSpacing).toBe(true);
+    expect(loadOverlaps(on.sim, 0.001)).toEqual([]);
+    const { sim, t } = accumulate(arcs[1]!, false);
     expect(t.curveSpacing).toBe(false);
     expect(loadOverlaps(sim).length).toBeGreaterThan(0);
   });
