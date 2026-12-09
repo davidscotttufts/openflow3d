@@ -199,10 +199,26 @@ network access. It refuses, each with its own message: a fragment over 32,768
 characters, data that unpacks to over 1 MiB, anything that is not this format
 (a newer format such as `s2` is named as such), JSON with `__proto__`,
 `constructor` or `prototype` keys, fields it does not know, and a scenario
-that `validateScenario` (with its limits) refuses. A link made by another
-engine version still plays, with a notice that its figures may differ. A
-scenario too large for a link gets none (`link: null` and `linkProblem`), and
-the text points to `build_scene_page` instead. The encoder and decoder are
+that `validateScenario` (with its limits) refuses. A valid scenario of a few
+kilobytes can still ask for hours or gigabytes (a 30-day warm-up at dt 0.001,
+200 aisles of 200 × 5000), so the viewer then checks the work it asks for,
+estimated from the scenario before anything is built (`LINK_BUDGET` in
+`src/standalone/budget.ts`): at most 1 million storage slots, 50,000 loads
+at the start, 5,000 moving parts (vehicles, people, carriers, shuttles, lifts
+and nodes), a warm-up of 1 million steps or 30 million entity-steps,
+200,000 entity-steps per simulated second, and 200,000 arrivals an hour.
+A scene over any of them is refused at once, with the measure, its cap, and
+a pointer to `openflow3d build` or `build_scene_page`. The MCP Apps view
+applies the same budget, `encodeSceneLink` refuses to make such a link (code
+`over-budget`), and `openflow3d build` and `build_scene_page` make the page
+anyway, with a warning. Every page warms up in slices of about 30 ms with a
+progress line, so it paints and answers at once (seeking or playing stops the
+warm-up), and a scene with many moving parts takes fewer steps per frame. A
+link made by another engine version still plays, with a notice that its
+figures may differ. A scenario too large for a link gets none (`link: null`
+and `linkProblem`; over the work budget, also `overBudget: true`, and the
+text no longer says the chat's view shows it), and the text points to
+`build_scene_page` instead. The encoder and decoder are
 one module (`src/standalone/link.ts`, `encodeSceneLink`, `decodeSceneLink`,
 `sceneLink`), used by the server and the page alike.
 

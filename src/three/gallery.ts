@@ -61,6 +61,11 @@ export class Gallery {
   private readonly before: Element | null;
 
   constructor(private readonly opts: GalleryOptions) {
+    if (!opts || typeof opts !== 'object') throw new TypeError('Gallery: options must be an object');
+    if ((opts.object as { isObject3D?: unknown } | null)?.isObject3D !== true) throw new TypeError('Gallery: object must be a three.js Object3D');
+    if (typeof opts.title !== 'string') throw new TypeError('Gallery: title must be text');
+    if (!opts.text || ['close', 'reset', 'help'].some((k) => typeof (opts.text as unknown as Record<string, unknown>)[k] !== 'string')) throw new TypeError('Gallery: text must be { close, reset, help } strings');
+    if (!opts.theme || typeof opts.theme !== 'object') throw new TypeError('Gallery: theme must be a Theme (defaultTheme or darkTheme)');
     const t = opts.theme;
     this.before = document.activeElement;
     // The backdrop and the dialog.

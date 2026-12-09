@@ -28,6 +28,8 @@ export interface LineChartProps {
  */
 export function LineChart(props: LineChartProps): JSX.Element {
   const { xs, ys } = props;
+  for (const k of ['xs', 'ys'] as const) if (!Array.isArray(props[k])) throw new TypeError(`<LineChart>: ${k} must be a list of numbers, got ${props[k] === null ? 'null' : typeof props[k]}`);
+  if (typeof props.label !== 'string') throw new TypeError(`<LineChart>: label must be text (the chart's accessible name), got ${props.label === null ? 'null' : typeof props.label}`);
   const w = pixels('<LineChart>', 'width', props.width, 220);
   const h = pixels('<LineChart>', 'height', props.height, 56);
   const fmt = props.format ?? ((y: number) => y.toFixed(0));
@@ -43,11 +45,13 @@ export function LineChart(props: LineChartProps): JSX.Element {
   let first = -1;
   let last = -1;
   let peak = -Infinity;
+  let trough = Infinity;
   for (let i = 0; i < n; i++) {
     if (!ok(i)) continue;
     if (first < 0) first = i;
     last = i;
     if (ys[i]! > peak) peak = ys[i]!;
+    if (ys[i]! < trough) trough = ys[i]!;
   }
   if (first < 0 || first === last) {
     return (
@@ -58,9 +62,12 @@ export function LineChart(props: LineChartProps): JSX.Element {
   }
   const x0 = xs[first]!;
   const x1 = xs[last]!;
-  const yMax = niceCeil(peak > 0 ? peak : 1);
+  // The scale runs from 0 (or a nice floor below the lowest value, when some are
+  // negative) to a nice ceiling above the highest, so every point is in the chart.
+  const yMin = trough < 0 ? -niceCeil(-trough) : 0;
+  const yMax = peak > 0 ? niceCeil(peak) : yMin < 0 ? 0 : 1;
   const sx = (x: number) => pad.l + ((x - x0) / (x1 - x0 || 1)) * (w - pad.l - pad.r);
-  const sy = (y: number) => pad.t + (1 - y / yMax) * (h - pad.t - pad.b);
+  const sy = (y: number) => pad.t + ((yMax - y) / (yMax - yMin)) * (h - pad.t - pad.b);
   // A long series is thinned to its lowest and highest point per group of
   // samples (about two per pixel column), so the path stays small and every peak shows.
   const group = Math.max(1, Math.floor(n / (2 * w)));
@@ -112,6 +119,11 @@ export function LineChart(props: LineChartProps): JSX.Element {
       <text x={w - pad.r} y={sy(yMax) - 2} textAnchor="end" fontSize={9} fill={v.muted}>
         {fmt(yMax)}
       </text>
+      {yMin < 0 ? (
+        <text x={w - pad.r} y={h - 1} textAnchor="end" fontSize={9} fill={v.muted}>
+          {fmt(yMin)}
+        </text>
+      ) : null}
       <path d={d} fill="none" stroke={color} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
       {hi !== null ? (
         <g pointerEvents="none">

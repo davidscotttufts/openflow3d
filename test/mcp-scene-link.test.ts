@@ -71,6 +71,17 @@ describe.skipIf(!built)('MCP: show_scenario link and hint', () => {
       expect(c.structuredContent.link).toBeNull();
       expect(c.structuredContent.linkProblem).toMatch(/over the 32768/);
       expect(c.content[0].text).toMatch(/too large for a link.*Call build_scene_page with the same scenario instead/s);
+
+      // A scenario over the viewer's work budget (a 30-day warm-up at dt 0.001): no link the viewer would
+      // refuse, and no claim that the chat's view shows it, with or without MCP Apps.
+      const heavy = { ...goods, dt: 0.001, duration: 2592000, warmup: 2591999 };
+      for (const s of [plain, apps]) {
+        const d = await s.show({ scenario: heavy });
+        expect(d.isError).toBeUndefined();
+        expect(d.structuredContent).toMatchObject({ link: null, overBudget: true, linkProblem: expect.stringMatching(/too big to open from a link: a warm-up of 2590 million steps/) });
+        expect(d.content[0].text).toMatch(/too big for a link or for the view in the chat.*Call build_scene_page/s);
+        expect(d.content[0].text).not.toMatch(/The user sees/);
+      }
     } finally {
       plain.close();
       apps.close();

@@ -4,7 +4,7 @@
 // from the link is set as text, never parsed as HTML.
 import { VERSION } from '../core/index.js';
 import { validateScenario } from '../scenario/validate.js';
-import { LINK_LIMITS, LinkError, decodeSceneLink } from './link.js';
+import { LINK_LIMITS, LinkError, decodeSceneLink, overLinkBudget } from './link.js';
 import { mountScene } from './mount.js';
 import type { SceneData } from './scene-data.js';
 
@@ -37,6 +37,12 @@ export async function showFromLink(hash: string = location.hash): Promise<'shown
   if (issues.length) {
     const shown = issues.slice(0, 3).map((i) => `${i.path}: ${i.message}`.slice(0, 300));
     say(`The scenario in this link is not valid: ${shown.join('; ')}${issues.length > 3 ? ` (and ${issues.length - 3} more)` : ''}`, 'error');
+    return 'error';
+  }
+  // Then the work it asks for (memory, moving parts, warm-up), from the spec, before anything is built.
+  const heavy = overLinkBudget(link.scenario);
+  if (heavy) {
+    say(heavy, 'error');
     return 'error';
   }
   if (link.version !== undefined && link.version !== VERSION)

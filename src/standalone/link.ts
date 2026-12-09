@@ -6,6 +6,9 @@
 // Format s1:  <viewer>#s1=<data>&v=<engine version>
 //   data = base64url (no padding) of deflate-raw of the UTF-8 JSON {"t": title, "s": scenario}
 // The fragment is never sent to the server that hosts the viewer.
+import { overLinkBudget } from './budget.js';
+
+export { LINK_BUDGET, type SceneWork, sceneWork, overLinkBudget } from './budget.js';
 
 /** The hosted viewer (GitHub Pages, built by scripts/build-demo.mjs). */
 export const VIEWER_URL = 'https://davidscotttufts.github.io/openflow3d/view.html';
@@ -20,7 +23,8 @@ export const LINK_LIMITS = {
   maxTitle: 200,
 };
 
-export type LinkErrorCode = 'empty' | 'format' | 'newer-format' | 'too-large' | 'encoding' | 'inflate' | 'json' | 'shape';
+export type LinkErrorCode = 'empty' | 'format' | 'newer-format' | 'too-large' | 'encoding' | 'inflate' | 'json' | 'shape' | 'over-budget';
+
 
 /** Why a link could not be made or read; `code` says which check refused it. */
 export class LinkError extends Error {
@@ -43,7 +47,11 @@ export interface SceneLink {
 
 const VERSION_RE = /^[0-9A-Za-z.+-]{1,32}$/;
 const DATA_RE = /^[A-Za-z0-9_-]+$/;
-const FORBIDDEN = new Set(['__proto__', 'constructor', 'prototype']);
+// Only "__proto__" is refused: JSON.parse makes it an own key, but code that
+// copies objects by assignment would set a prototype with it. "constructor" and
+// "prototype" are valid ids (a waypoint may be called that) and plain own keys
+// here; the encoder refuses exactly what the decoder refuses.
+const FORBIDDEN = '__proto__';
 
 function toBase64Url(bytes: Uint8Array): string {
   let s = '';
@@ -95,12 +103,26 @@ async function through(bytes: Uint8Array, t: CompressionStream | DecompressionSt
 
 /**
  * The fragment (without "#") for a scene: format s1 with the engine version.
- * Throws LinkError 'too-large' when the link would pass LINK_LIMITS.
+ * Throws LinkError 'too-large' when the link would pass LINK_LIMITS,
+ * 'over-budget' when the viewer would refuse the scene (LINK_BUDGET), 'json'
+ * for a "__proto__" key (which the decoder refuses) and
+ * 'shape' when `scenario` is not a scenario object.
  */
 export async function encodeSceneLink(scene: { title?: string; scenario: object }, version: string): Promise<string> {
+  const sc = scene?.scenario as { version?: unknown; nodes?: unknown } | null | undefined;
+  if (!sc || typeof sc !== 'object' || Array.isArray(sc) || !Object.hasOwn(sc, 'version') || !Array.isArray(sc.nodes))
+    throw new LinkError('shape', 'A link carries a scenario: an object with "version" and a "nodes" list.');
+  const heavy = overLinkBudget(sc);
+  if (heavy) throw new LinkError('over-budget', heavy);
   if (!VERSION_RE.test(version)) throw new LinkError('format', `version must be 1 to 32 letters, digits, ".", "+" or "-", got ${JSON.stringify(version)}`);
   const title = String(scene.title ?? '').slice(0, LINK_LIMITS.maxTitle);
-  const json = new TextEncoder().encode(JSON.stringify({ t: title, s: scene.scenario }));
+  const json = new TextEncoder().encode(
+    JSON.stringify({ t: title, s: scene.scenario }, function (k, v) {
+      // Own keys only (JSON.stringify never sees an inherited one): the same rule as the decoder.
+      if (k === FORBIDDEN && Object.hasOwn(this, k)) throw new LinkError('json', `The scenario has a "${k}" key, which a link may never carry.`);
+      return v;
+    }),
+  );
   if (json.length > LINK_LIMITS.maxJson) throw new LinkError('too-large', `The scenario is ${Math.ceil(json.length / 1024)} KiB of JSON, over the ${LINK_LIMITS.maxJson / 1024} KiB a link may carry.`);
   const packed = await through(json, new CompressionStream('deflate-raw'), Infinity, () => new Error('unreachable'));
   const data = toBase64Url(packed);
@@ -156,11 +178,13 @@ export async function decodeSceneLink(fragment: string): Promise<SceneLink> {
   let value: unknown;
   try {
     value = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(json), (k, v) => {
-      if (FORBIDDEN.has(k)) throw new LinkError('json', `The link's scenario has a "${k}" key, which is never allowed.`);
+      if (k === FORBIDDEN) throw new LinkError('json', `The link's scenario has a "${k}" key, which is never allowed.`);
       return v;
     });
   } catch (e) {
     if (e instanceof LinkError) throw e;
+    // Valid JSON nested deeper than the parser's stack.
+    if (e instanceof RangeError) throw new LinkError('json', "The link's scenario is nested too deeply to read.");
     throw new LinkError('json', "The link's scenario is not valid JSON.");
   }
   const isObj = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === 'object' && !Array.isArray(v);

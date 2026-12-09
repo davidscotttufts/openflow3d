@@ -9,6 +9,7 @@
 // that arrives before the host finished ui/initialize waits for it; a later
 // result with another scene replaces the view.
 import { validateScenario } from '../scenario/validate.js';
+import { overLinkBudget } from './budget.js';
 import { mountScene } from './mount.js';
 import type { SceneData } from './scene-data.js';
 
@@ -121,7 +122,7 @@ let waiting: ToolResult | null = null;
 function clear(): void {
   current?.view?.dispose();
   current = null;
-  for (const e of document.querySelectorAll('header, #kpis, [role=alert]')) e.remove();
+  for (const e of document.querySelectorAll('header, #kpis, [role=alert], .of3d-warmup')) e.remove();
   document.getElementById('view')?.replaceChildren();
 }
 
@@ -150,6 +151,8 @@ function show(result: ToolResult): void {
   const issues = validateScenario(scene.scenario);
   clear();
   if (issues.length) return fail(`The scenario is not valid: ${issues.slice(0, 3).map((i) => `${i.path}: ${i.message}`).join('; ')}`);
+  const heavy = overLinkBudget(scene.scenario as never, 'in this view');
+  if (heavy) return fail(heavy);
   const view = mountScene(data) as { dispose(): void } | undefined;
   current = { view, key };
   sentHeight = 0;

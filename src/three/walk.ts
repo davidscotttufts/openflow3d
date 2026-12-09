@@ -19,18 +19,22 @@ const TURN = 1.8;
 /** Looking further up or down than this would tip the view over. */
 const MAX_PITCH = 1.35;
 
-const num = (k: string, v: unknown, min: number): number => {
-  if (!(typeof v === 'number' && Number.isFinite(v) && v >= min)) throw new RangeError(`walk: ${k} must be a finite number ≥ ${min}, got ${String(v)}`);
+const num = (k: string, v: unknown, min: number, max: number): number => {
+  if (!(typeof v === 'number' && Number.isFinite(v) && v >= min && v <= max)) throw new RangeError(`walk: ${k} must be a finite number from ${min} to ${max}, got ${String(v)}`);
   return v;
 };
 
 /** Checks and fills in walk options. */
 export function walkOptions(opts: WalkOptions = {}): Required<WalkOptions> {
+  // null means the defaults, as undefined does (FlowView's option check skips it too).
+  if ((opts as WalkOptions | null) == null) opts = {};
+  if (typeof opts !== 'object' || Array.isArray(opts)) throw new TypeError(`walk must be an object of options (eyeHeight, radius, pace, step), got ${typeof opts}`);
+  for (const k of Object.keys(opts)) if (!(k in DEFAULTS)) console.warn(`openflow3d: walk: unknown option "${k}" (options: eyeHeight, radius, pace, step)`);
   const o = { ...DEFAULTS, ...opts };
-  num('eyeHeight', o.eyeHeight, 0.2);
-  num('radius', o.radius, 0.05);
-  num('pace', o.pace, 0.1);
-  num('step', o.step, 0);
+  num('eyeHeight', o.eyeHeight, 0.2, 10);
+  num('radius', o.radius, 0.05, 5);
+  num('pace', o.pace, 0.1, 20);
+  num('step', o.step, 0, 5);
   if (o.step >= o.eyeHeight) throw new RangeError(`walk: step (${o.step}) must be lower than eyeHeight (${o.eyeHeight})`);
   return o;
 }

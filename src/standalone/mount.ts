@@ -10,6 +10,7 @@ import { darkTheme } from '../three/theme.js';
 import { type Strings, clock, defaultStrings, validLocale } from '../three/strings.js';
 import type { SceneData } from './scene-data.js';
 import type { KpiUnit } from '../core/export.js';
+import { sceneWork } from './budget.js';
 
 const PALETTE = [0x2f6fd6, 0x0f9d8a, 0x8a4fd1, 0xd1662f, 0xc23b6c, 0x5c8a1f, 0x1f7a9c, 0xa8781a];
 
@@ -66,6 +67,11 @@ export function mountScene(data: SceneData, opts: MountOptions = {}): FlowView {
   const spec = data.scenario;
   const duration = spec.duration ?? 3600;
   const timeline = scenarioTimeline(spec, { checkpoints: { every: Math.max(60, duration / 8), keep: 8, horizon: duration } });
+  const warmup = capture ? 0 : spec.warmup ?? 0;
+  const autoplay = !capture && (data.view?.autoplay ?? true);
+  // Steps per frame scale down with the scene's moving parts, so one frame of
+  // a big scene at 200× stays a fraction of a second (5000 for small scenes, as before).
+  const maxStepsPerFrame = Math.max(50, Math.min(5000, Math.floor(FRAME_WORK / Math.max(1, sceneWork(spec).entities))));
 
   // Colour loads by destination: one colour per destination id.
   const colours = new Map<string, number>();
@@ -75,8 +81,9 @@ export function mountScene(data: SceneData, opts: MountOptions = {}): FlowView {
     speed: data.view?.speed ?? 10,
     lighting: data.view?.lighting,
     heat: data.view?.heat ?? null,
-    autoplay: !capture && (data.view?.autoplay ?? true),
-    startAt: capture ? 0 : spec.warmup ?? 0,
+    // The warm-up runs below in slices, so the page paints and answers at once.
+    autoplay: autoplay && !(warmup > 0),
+    maxStepsPerFrame,
     bottlenecks: data.view?.bottlenecks ?? false,
     theme: data.view?.dark ? darkTheme : undefined,
     strings: textStrings(data.strings),
@@ -92,6 +99,7 @@ export function mountScene(data: SceneData, opts: MountOptions = {}): FlowView {
   });
   if (data.view?.view === 'plan') view.setView('plan');
   (globalThis as unknown as { view: FlowView }).view = view;
+  if (warmup > 0) warmUp(view, timeline, warmup, autoplay);
 
   // Models, from embedded files.
   let ready: Promise<unknown> = Promise.resolve();
@@ -198,6 +206,49 @@ export function mountScene(data: SceneData, opts: MountOptions = {}): FlowView {
     sync();
   });
   return view;
+}
+
+/** Entity-steps one frame may take (see maxStepsPerFrame in mountScene). */
+const FRAME_WORK = 200_000;
+
+/**
+ * Run the scenario's warm-up in slices of about 30 ms, with a progress line
+ * (role=status), then play if the page autoplays. Seeking, playing or closing
+ * the view stops it: the viewer took over.
+ */
+function warmUp(view: FlowView, timeline: ReturnType<typeof scenarioTimeline>, until: number, autoplay: boolean): void {
+  const note = el('div', { role: 'status', class: 'of3d-warmup' });
+  note.style.cssText = 'position:absolute;left:16px;bottom:16px;padding:8px 12px;border-radius:8px;font:13px system-ui;background:#11161c14';
+  document.body.append(note);
+  let chunk = 50;
+  let at = view.sim.time;
+  const slice = () => {
+    // Stop when the view was closed (or its page cleared), played or seeked.
+    if (!note.isConnected || view.playing || view.sim.time !== at) return note.remove();
+    const sim = timeline.sim;
+    const end = performance.now() + 30;
+    while (sim.time < until - sim.dt / 2 && performance.now() < end) {
+      const t0 = performance.now();
+      timeline.seek(Math.min(until, sim.time + chunk * sim.dt));
+      // Aim for chunks of about 5 ms.
+      chunk = Math.max(1, Math.min(100_000, Math.round((chunk * 5) / Math.max(0.1, performance.now() - t0))));
+    }
+    try {
+      view.seek(timeline.sim.time);
+    } catch {
+      return note.remove(); // disposed
+    }
+    at = view.sim.time;
+    if (at < until - sim.dt / 2) {
+      note.textContent = `Warming up: ${clock(at)} of ${clock(until)} (${Math.floor((100 * at) / until)}%)`;
+      setTimeout(slice, 0);
+    } else {
+      note.remove();
+      if (autoplay) view.play();
+    }
+  };
+  note.textContent = `Warming up: ${clock(0)} of ${clock(until)} (0%)`;
+  setTimeout(slice, 0);
 }
 
 /** The plain-text entries of a page's `strings` (functions can't travel in JSON). */

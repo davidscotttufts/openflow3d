@@ -25,7 +25,8 @@ export function isModelSource(v: unknown): boolean {
 
 /**
  * Problems with a model slot's options (not its file), each a sentence naming
- * the option and the value given. `src` is checked only when `checkSrc` is true.
+ * the option and the value given. A `src` (and each lod or variant model) is
+ * checked when given; `checkSrc` also makes `src` required.
  * An empty list means the options are usable.
  */
 export function checkModelOptions(spec: unknown, opts: { checkSrc?: boolean } = {}): string[] {
@@ -33,7 +34,7 @@ export function checkModelOptions(spec: unknown, opts: { checkSrc?: boolean } = 
   const s = spec as Record<string, unknown>;
   const bad: string[] = [];
   for (const k of Object.keys(s)) if (!KEYS.includes(k)) bad.push(`unknown option "${k}" (options: ${KEYS.join(', ')})`);
-  if (opts.checkSrc && !isModelSource(s.src)) bad.push(`src must be a model file (a URL or path), its bytes or a three.js object, got ${show(s.src)}`);
+  if ((opts.checkSrc || s.src != null) && !isModelSource(s.src)) bad.push(`src must be a model file (a URL or path), its bytes or a three.js object, got ${show(s.src)}`);
   if (s.fit !== undefined && s.fit !== 'unit' && s.fit !== 'none') bad.push(`fit must be "unit" or "none", got ${show(s.fit)}`);
   if (s.scale !== undefined && !(isNum(s.scale) ? s.scale > 0 : isVec3(s.scale, (n) => n > 0)))
     bad.push(`scale must be a number > 0 or [x, y, z] of numbers > 0, got ${show(s.scale)}`);
@@ -48,14 +49,16 @@ export function checkModelOptions(spec: unknown, opts: { checkSrc?: boolean } = 
       s.lod.forEach((l: unknown, i) => {
         const e = l as { distance?: unknown; src?: unknown } | null;
         if (!e || typeof e !== 'object') return void bad.push(`lod[${i}] must be { distance, src }, got ${show(l)}`);
+        for (const k of Object.keys(e)) if (k !== 'distance' && k !== 'src') bad.push(`lod[${i}]: unknown option "${k}" (options: distance, src)`);
         if (!(isNum(e.distance) && e.distance >= 0)) bad.push(`lod[${i}].distance must be a number of metres >= 0, got ${show(e.distance)}`);
-        if (e.src !== null && opts.checkSrc && !isModelSource(e.src)) bad.push(`lod[${i}].src must be a model or null, got ${show(e.src)}`);
+        if (e.src !== null && (opts.checkSrc || e.src !== undefined) && !isModelSource(e.src)) bad.push(`lod[${i}].src must be a model or null, got ${show(e.src)}`);
       });
   }
   if (s.animation !== undefined) {
     const a = s.animation as { clip?: unknown; drive?: unknown; states?: unknown } | null;
     if (!a || typeof a !== 'object' || Array.isArray(a)) bad.push(`animation must be an object ({ clip?, drive?, states? }), got ${show(a)}`);
     else {
+      for (const k of Object.keys(a)) if (!['clip', 'drive', 'states'].includes(k)) bad.push(`animation: unknown option "${k}" (options: clip, drive, states)`);
       if (a.clip !== undefined && typeof a.clip !== 'string') bad.push(`animation.clip must be a clip name, got ${show(a.clip)}`);
       if (a.drive !== undefined && typeof a.drive !== 'function') bad.push(`animation.drive must be a function, got ${show(a.drive)}`);
       if (a.states !== undefined && (!a.states || typeof a.states !== 'object' || Object.values(a.states).some((v) => typeof v !== 'string')))
@@ -64,7 +67,7 @@ export function checkModelOptions(spec: unknown, opts: { checkSrc?: boolean } = 
   }
   if (s.variants !== undefined) {
     if (!Array.isArray(s.variants)) bad.push(`variants must be a list of models, got ${show(s.variants)}`);
-    else if (opts.checkSrc) s.variants.forEach((v, i) => !isModelSource(v) && bad.push(`variants[${i}] must be a model, got ${show(v)}`));
+    else s.variants.forEach((v, i) => !isModelSource(v) && bad.push(`variants[${i}] must be a model, got ${show(v)}`));
   }
   for (const k of ['variant', 'vary'] as const) if (s[k] !== undefined && typeof s[k] !== 'function') bad.push(`${k} must be a function, got ${show(s[k])}`);
   return bad;
