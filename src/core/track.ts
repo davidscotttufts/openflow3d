@@ -361,9 +361,15 @@ export class Track implements FlowNode {
    */
   private clearOfStation(load: Load, target: number): boolean {
     const st = this.nextFor(load) as Station | null;
-    if (!st || !('slotPitch' in st)) return true;
+    const q = (st as { infeed?: Load[] } | null)?.infeed;
+    if (!st || (!q && !('slotPitch' in st))) return true;
     loadBox(load, this.path.pointAt(target, _at), _mine);
     loadBox(load, this.path.pointAt(load.s, _from), _was);
+    // A storage aisle: while it can't take this load, clear of the loads queued on its infeed.
+    if (q) {
+      if (!st.canAccept(load)) for (const o of q) if (obbOverlap(_mine, loadBox(o, st.poseOf(o, _from), _sib)) && !obbOverlap(_was, _sib)) return false;
+      return true;
+    }
     const out = st.output;
     // While it can't take this load: clear of the one it holds, and of where that one will leave from.
     if (!st.canAccept(load)) for (const at of [st.poseOf(load, _from), out instanceof Track && out.path.pointAt(0, _at)]) if (at && obbOverlap(_mine, loadBox(load, at, _sib)) && !obbOverlap(_was, _sib)) return false;
