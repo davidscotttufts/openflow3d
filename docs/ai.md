@@ -203,8 +203,9 @@ is passed to can read the scenario. The viewer is the same engine and
 controls as a built page (play, speed, seek, plan, walk and heat maps), with no
 network access. It refuses, each with its own message: a fragment over 32,768
 characters, data that unpacks to over 1 MiB, anything that is not this format
-(a newer format such as `s2` is named as such), JSON with `__proto__`,
-`constructor` or `prototype` keys, fields it does not know, and a scenario
+(a newer format such as `s2` is named as such), JSON with a `__proto__` key
+(`constructor` and `prototype` are valid ids and round-trip), fields it does
+not know, and a scenario
 that `validateScenario` (with its limits) refuses. A valid scenario of a few
 kilobytes can still ask for hours or gigabytes (a 30-day warm-up at dt 0.001,
 200 aisles of 200 × 5000), so the viewer then checks the work it asks for,
