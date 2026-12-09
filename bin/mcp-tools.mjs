@@ -21,6 +21,7 @@ import {
 import { VERSION } from '../dist/core/index.js';
 import { FlowMonitor, ScenarioEnv, diffScenarios, evaluateBatch, optimize, sanityChecks } from '../dist/ai/index.js';
 import { runMeasured } from '../dist/scenario/warmup.js';
+import { LinkError, sceneLink } from '../dist/standalone/link.js';
 
 /**
  * Most work one tool call may ask for. Each can be changed with an environment
@@ -143,7 +144,7 @@ export const TOOLS = [
   },
   {
     name: 'show_scenario',
-    description: `Show a scenario as an interactive 3D simulation in the chat (hosts with MCP Apps), with play, speed, seek and heat maps. Elsewhere it returns the scene and a short summary. Use it after building or changing a scenario, so the user can see it work. To show a file, give its \`path\` relative to this server's working folder (${ROOT}): call list_scenarios to see the scenario files there instead of asking the user for a folder.`,
+    description: `Show a scenario as an interactive 3D simulation in the chat (hosts with MCP Apps), with play, speed, seek and heat maps, and get a link that opens the same simulation in any browser. Use it after building or changing a scenario, so the user can see it work. Its text says whether this host shows the view; where it doesn't, give the user the link instead of writing a 3D version yourself. To show a file, give its \`path\` relative to this server's working folder (${ROOT}): call list_scenarios to see the scenario files there instead of asking the user for a folder.`,
     inputSchema: { type: 'object', properties: { ...scenarioArg, seed: runArgs.seed, title: { type: 'string', description: 'Title shown above the view.' } } },
     // ui.resourceUri is the MCP Apps key; the flat "ui/resourceUri" is its
     // deprecated form, kept for hosts built before the nested one.
@@ -714,14 +715,26 @@ const toolHandlers = {
       })),
     };
   },
-  show_scenario: (a) => {
+  show_scenario: async (a) => {
     const spec = checked(load(a));
     const scenario = a.seed === undefined ? spec : { ...spec, seed: a.seed };
     const kinds = {};
     for (const n of scenario.nodes) kinds[n.type] = (kinds[n.type] ?? 0) + 1;
+    const title = a.title ?? scenario.name ?? 'Simulation';
+    // A link to the hosted viewer with the scenario in its fragment (src/standalone/link.ts).
+    let link = null;
+    let linkProblem;
+    try {
+      link = await sceneLink({ title, scenario }, VERSION);
+    } catch (e) {
+      if (!(e instanceof LinkError)) throw e;
+      linkProblem = e.message;
+    }
     return {
       summary: `${scenario.name ?? 'Scenario'}: ${Object.entries(kinds).map(([k, n]) => `${n} ${k}${n > 1 ? 's' : ''}`).join(', ')}; seed ${scenario.seed ?? 1}.`,
-      scene: { title: a.title ?? scenario.name ?? 'Simulation', scenario, view: { autoplay: true } },
+      scene: { title, scenario, view: { autoplay: true } },
+      link,
+      ...(linkProblem ? { linkProblem } : {}),
     };
   },
   list_policies: (a) => {

@@ -239,6 +239,19 @@ export function buildOpenwopViewer() {
 }
 
 /**
+ * The hosted viewer page (site/view.html): no scene inside; it plays the
+ * scenario carried in its link's fragment (src/standalone/link.ts), which the
+ * MCP server's show_scenario returns. Same policy as built pages: no network.
+ */
+export function buildViewerPage() {
+  const runtimePath = join(here, '../dist/standalone/view.js');
+  if (!existsSync(runtimePath)) throw new Error('dist/standalone/view.js is missing: run npm run build');
+  const runtime = readFileSync(runtimePath, 'utf8').replace(/<\/script/gi, '<\\/script') + legal(runtimePath);
+  const csp = ["default-src 'none'", "script-src 'unsafe-inline'", "style-src 'unsafe-inline'", 'img-src data: blob:', 'connect-src data: blob:'].join('; ');
+  return pageShell({ title: 'openflow3d scenario', csp, dark: false, runtime, sceneJson: null });
+}
+
+/**
  * The MCP Apps view (ui:// resource) for the MCP server's show_scenario tool:
  * no scene inside; it plays the scene from the tool result the host sends.
  */

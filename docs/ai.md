@@ -32,7 +32,7 @@ openflow3d-mcp` gives the same server.
 | `diff_scenarios` | What changed between two valid scenarios, as JSON paths (nodes, demand and failures matched by id; a change of their order, which can change results, is reported with `order: true`) |
 | `sweep_parameters` | Scenario variants from decision variables, all over the same seeds, with confidence intervals |
 | `optimize` | CMA-ES search over decision variables for the best KPI, optionally with a cost per unit |
-| `show_scenario` | The scenario as interactive 3D in the chat (hosts with MCP Apps); elsewhere, the scene and a summary |
+| `show_scenario` | The scenario as interactive 3D in the chat (hosts with MCP Apps), and a link that opens it with the engine in any browser |
 | `list_policies` | The named decision policies a scenario can use |
 | `list_scenarios` | The valid scenario `.json` files under the server's working folder, as paths for the other tools (read-only, capped) |
 | `agent_step` | Make fleet, crew or order-release decisions one at a time, with no server state: the run is replayed from the seed and your earlier choices |
@@ -173,6 +173,35 @@ width for the 3D view (320–720 px), or more if the panels over it reach
 further down. It asks again when the width or the panels change. Its handshake is tested against a mock host
 in jsdom (the 3D mount stubbed); it has not been tested in a real MCP Apps
 host by the test suite.
+
+**What the assistant reads, and a link for every host.** The scene is in the
+result's `structuredContent`, for the view. The text is a one-line summary, a
+link, and one sentence chosen by what the client declared. If its `initialize`
+(or a stateless request's `_meta` client capabilities) lists the
+`io.modelcontextprotocol/ui` extension for `text/html;profile=mcp-app`, the
+text says the user sees the view and asks the assistant not to recreate it.
+Otherwise it says the user may not see a view and asks the assistant to give
+them the link, not to write an approximate 3D version. (An assistant in a host
+whose view stayed empty did exactly that, from 10 KB of scenario JSON.)
+
+The link opens the hosted viewer,
+`https://davidscotttufts.github.io/openflow3d/view.html`, with the scenario in
+the fragment: `#s1=<data>&v=<engine version>`, where `data` is the base64url
+of the deflated JSON `{"t": title, "s": scenario}`. The examples give links of
+1.2 to 3.9 KB. The browser never sends the fragment to the site, so the
+scenario stays between the chat and the user's browser, but anyone the link
+is passed to can read the scenario. The viewer is the same engine and
+controls as a built page (play, speed, seek, plan, walk and heat maps), with no
+network access. It refuses, each with its own message: a fragment over 32,768
+characters, data that unpacks to over 1 MiB, anything that is not this format
+(a newer format such as `s2` is named as such), JSON with `__proto__`,
+`constructor` or `prototype` keys, fields it does not know, and a scenario
+that `validateScenario` (with its limits) refuses. A link made by another
+engine version still plays, with a notice that its figures may differ. A
+scenario too large for a link gets none (`link: null` and `linkProblem`), and
+the text points to `npx openflow3d build` instead. The encoder and decoder are
+one module (`src/standalone/link.ts`, `encodeSceneLink`, `decodeSceneLink`,
+`sceneLink`), used by the server and the page alike.
 
 **Protocol.** The server answers the stateless 2026-07-28 MCP spec
 (`server/discover`, a protocol version with each request) and older clients
