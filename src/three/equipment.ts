@@ -20,9 +20,10 @@ import { Station } from '../core/equipment/station.js';
 import { StorageAisle } from '../core/equipment/storage.js';
 import { VerticalLift } from '../core/equipment/lift.js';
 import type { FlowNode } from '../core/load.js';
+import { type Pose, toWorld } from '../core/math.js';
 import type { Simulation } from '../core/simulation.js';
 import { Track } from '../core/track.js';
-import { handlingRenderers, operatorFigure, orientedBox } from './handling.js';
+import { figureRider, handlingRenderers, operatorFigure, orientedBox } from './handling.js';
 import { applyYawPitch, boxMatrix, rectProfile, sweep, unitBox } from './geometry.js';
 import { keyOf, ModelAnimator, type ModelLibrary, place, type PreparedModel } from './models.js';
 import type { Theme } from './theme.js';
@@ -32,6 +33,24 @@ export interface EquipmentVisual {
   object: Object3D;
   /** Called every frame with the node of the same id in the current simulation. */
   update?(node: FlowNode, sim: Simulation): void;
+  /** Things in this equipment that move and can be ridden: vehicles, people, shuttles, lift carriages (`FlowView.ride`). */
+  riders?: Rider[];
+}
+
+/**
+ * Something that moves and that the ride view can look out of: a person, a
+ * vehicle, a shuttle. `eye` gives where its eyes (or camera) are now and which
+ * way they look, from the node of the same id in the current simulation.
+ */
+export interface Rider {
+  /** Unique in the view, e.g. "forklifts/vehicle/2". */
+  id: string;
+  /** Shown and announced, e.g. "Forklift 3". */
+  label: string;
+  /** The eye now (world metres; yaw 0 looks along +x, π/2 along +z; pitch up +), or null when it isn't in the scene. */
+  eye(node: FlowNode, out: Pose): Pose | null;
+  /** Its own body, hidden from the camera while riding (it would block the view). */
+  object?: Object3D;
 }
 
 export interface BuildContext {
@@ -280,7 +299,41 @@ export const storageRenderer: EquipmentRenderer = (node, ctx) => {
     carriages.done();
   };
   update(a);
-  return { object: shadow(root), update };
+  // Ride a shuttle (facing the way it last moved) or a lift carriage (facing the conveyors).
+  const lastX: number[] = a.shuttlePositions().slice();
+  const facing: number[] = lastX.map(() => 0);
+  const riders: Rider[] = [];
+  for (let l = 0; l < a.levels; l++) {
+    riders.push({
+      id: `${a.id}/shuttle/${l}`,
+      label: `${a.id} shuttle, level ${l + 1}`,
+      eye: (n, out) => {
+        const aisle = n as StorageAisle;
+        const x = aisle.shuttlePositions()[l];
+        if (x === undefined) return null;
+        if (Math.abs(x - lastX[l]!) > 1e-4) facing[l] = x < lastX[l]! ? Math.PI : 0;
+        lastX[l] = x;
+        toWorld(aisle.frame, x + (facing[l] ? -0.3 : 0.3), aisle.levelY(l) + 0.22, 0, out, facing[l]);
+        out.pitch = -0.08;
+        return out;
+      },
+    });
+  }
+  lifts.forEach((_, i) =>
+    riders.push({
+      id: `${a.id}/lift/${i}`,
+      label: `${a.id} lift ${i + 1}`,
+      eye: (n, out) => {
+        const aisle = n as StorageAisle;
+        const st = aisle.liftStates()[i];
+        if (!st) return null;
+        toWorld(aisle.frame, aisle.liftX + 0.2, st.y + 0.5, st.z, out, Math.PI);
+        out.pitch = -0.1;
+        return out;
+      },
+    }),
+  );
+  return { object: shadow(root), update, riders };
 };
 
 // ---------------------------------------------------------------- station
@@ -356,10 +409,12 @@ export const stationRenderer: EquipmentRenderer = (node, ctx) => {
     // Face the load area (models face +x).
     o.rotation.y += Math.atan2(oz, -ox);
     g.add(o);
-    return { object: shadow(g), update: animators.length ? (n, sim) => animators.forEach((x) => x.update(n, sim)) : undefined };
+    return { object: shadow(g), update: animators.length ? (n, sim) => animators.forEach((x) => x.update(n, sim)) : undefined, riders: [figureRider(`${s.id}/operator`, `${s.id} operator`, o, !animators.length)] };
   }
-  g.add(operatorFigure(ctx, ox, oz));
-  return { object: shadow(g) };
+  const fig = operatorFigure(ctx, ox, oz);
+  fig.rotation.y = Math.atan2(oz, -ox); // facing the load area
+  g.add(fig);
+  return { object: shadow(g), riders: [figureRider(`${s.id}/operator`, `${s.id} operator`, fig, true)] };
 };
 
 // ---------------------------------------------------------------- whole-node models

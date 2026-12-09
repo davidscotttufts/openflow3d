@@ -1,9 +1,11 @@
-export { FlowView, type FlowViewOptions, type ViewMarker, type ViewMode, defaultDescribe, defaultDescribeNode, formatDuration } from './view.js';
+export { FlowView, type FlowViewOptions, type ViewMarker, type ViewMode, type RiderInfo, type PickedAsset, defaultDescribe, defaultDescribeNode, formatDuration } from './view.js';
 export { Walker, type WalkOptions, walkOptions } from './walk.js';
+export { Gallery, type GalleryOptions, type GalleryText } from './gallery.js';
 export { LoadLayer, toteGeometry, writeMatrix } from './loads.js';
 export {
   type EquipmentRenderer,
   type EquipmentVisual,
+  type Rider,
   type BuildContext,
   defaultRenderers,
   trackRenderer,

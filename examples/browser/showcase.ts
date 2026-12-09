@@ -205,6 +205,8 @@ function makeView(startAt: number, cam?: number[]) {
   lastSample = -Infinity;
   view.on('frame', onFrame);
   view.on('select', () => sync());
+  view.on('rider', () => sync());
+  view.on('pick', () => sync());
   (globalThis as unknown as { showcase: unknown }).showcase = { view, timeline, runSweep, tour };
   sync();
 }
@@ -278,7 +280,10 @@ for (const b of document.querySelectorAll<HTMLButtonElement>('[data-speed]')) {
 for (const b of document.querySelectorAll<HTMLButtonElement>('[data-view]')) {
   b.onclick = () => {
     view.setView(b.dataset.view as 'orbit' | 'plan' | 'ride' | 'walk');
-    if (b.dataset.view === 'ride' && !view.selected) follow();
+    if (b.dataset.view === 'ride' && !view.selected && !view.rider) {
+      follow();
+      view.setView('ride');
+    }
     sync();
   };
 }
@@ -327,6 +332,7 @@ function follow() {
   if (pick) view.select(pick.id);
 }
 $('follow').onclick = follow;
+$('gallery').onclick = () => view.openGallery();
 
 const BROKEN = 'aisle2';
 $('break').onclick = () => {
@@ -386,6 +392,8 @@ function sync() {
   $('play').textContent = view.playing ? 'Pause' : 'Play';
   for (const b of document.querySelectorAll<HTMLButtonElement>('[data-speed]')) b.classList.toggle('on', Number(b.dataset.speed) === view.speed);
   for (const b of document.querySelectorAll<HTMLButtonElement>('[data-view]')) b.classList.toggle('on', b.dataset.view === view.view);
+  ($('gallery') as HTMLButtonElement).disabled = !view.picked;
+  $('gallery').title = view.picked ? `See ${view.picked.label} on its own: rotate, pan and zoom` : 'Click any equipment, person, vehicle or tote first, then see it on its own: rotate, pan and zoom';
   for (const b of document.querySelectorAll<HTMLButtonElement>('[data-nav]')) b.classList.toggle('on', (b.dataset.nav === 'pan') === pan);
   for (const b of document.querySelectorAll<HTMLButtonElement>('[data-heat]')) b.classList.toggle('on', (b.dataset.heat || null) === view.heat);
   $('bottlenecks').classList.toggle('on', showBottlenecks);

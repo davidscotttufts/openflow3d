@@ -2211,6 +2211,7 @@
       "container: HTMLElement",
       "describe?: (load: Load, sim: Simulation) => string",
       "describeNode?: (node: FlowNode, sim: Simulation) => string | null",
+      "galleryRenderer?: () => WebGLRenderer",
       "heat?: HeatKind",
       "keyboard?: boolean",
       "lighting?: LightingPreset",
@@ -2279,6 +2280,7 @@
     ],
     "EquipmentVisual": [
       "object: Object3D<Object3DEventMap>",
+      "riders?: Rider[]",
       "update?: (node: FlowNode, sim: Simulation) => void"
     ],
     "exportUSDZ": [
@@ -2298,20 +2300,25 @@
       "announce: (text: string) => void",
       "bottlenecks: { id: string; value: number; kind: \"utilisation\" | \"congestion\"; }[]",
       "camera: PerspectiveCamera | OrthographicCamera",
+      "closeGallery: () => void",
       "controls: OrbitControls<Camera>",
       "dispose: () => void",
       "equipment: Group<Object3DEventMap>",
       "follow: boolean",
       "frameAll: () => void",
+      "galleryOpen: boolean",
       "heat: HeatKind",
       "lagging: boolean",
       "loads: LoadLayer",
       "maxSeekSteps: number",
       "maxStepsPerFrame: number",
-      "on: { (event: \"select\", fn: Listener<Load | null>): () => void; (event: \"frame\", fn: Listener<FlowView>): () => void; }",
+      "on: { (event: \"select\", fn: Listener<Load | null>): () => void; (event: \"frame\", fn: Listener<FlowView>): () => void; (event: \"rider\", fn: Listener<RiderInfo | null>): () => void; (event: \"pick\", fn: Listener<PickedAsset | null>): () => void; }",
+      "openGallery: (asset?: PickedAsset | null) => boolean",
       "pause: () => void",
       "perspective: PerspectiveCamera",
       "pickAt: (clientX: number, clientY: number) => number | null",
+      "pickRider: (clientX: number, clientY: number) => string | null",
+      "picked: PickedAsset",
       "plan: OrthographicCamera",
       "play: () => void",
       "playing: boolean",
@@ -2321,9 +2328,13 @@
       "renderWith: (fn: ((renderer: WebGLRenderer, scene: Scene, camera: PerspectiveCamera | OrthographicCamera) => void) | null) => void",
       "renderer: WebGLRenderer",
       "resize: () => void",
+      "ride: (id: string) => void",
+      "rider: RiderInfo",
+      "riders: RiderInfo[]",
       "scene: Scene<Object3DEventMap>",
       "seek: (t: number) => void",
       "select: (id: number | null) => void",
+      "selectRider: (id: string | null) => void",
       "selected: Load",
       "setBottlenecks: (on: boolean | { threshold?: number; max?: number; }) => void",
       "setCamera: (position: { x: number; y: number; z: number; }, target: { x: number; y: number; z: number; }) => void",
@@ -2354,6 +2365,7 @@
       "container: HTMLElement",
       "describe?: (load: Load, sim: Simulation) => string",
       "describeNode?: (node: FlowNode, sim: Simulation) => string | null",
+      "galleryRenderer?: () => WebGLRenderer",
       "heat?: HeatKind",
       "keyboard?: boolean",
       "lighting?: LightingPreset",
@@ -2375,6 +2387,34 @@
     ],
     "formatDuration": [
       "(s: number, strings?: Strings) => string"
+    ],
+    "Gallery": [
+      "new (opts: GalleryOptions) => Gallery",
+      "camera: PerspectiveCamera",
+      "close: () => void",
+      "controls: OrbitControls<Camera>",
+      "element: HTMLDivElement",
+      "open: boolean",
+      "render: () => void",
+      "renderer: WebGLRenderer",
+      "resetView: () => void"
+    ],
+    "GalleryOptions": [
+      "container?: HTMLElement",
+      "free?: (object: Object3D) => void",
+      "object: Object3D<Object3DEventMap>",
+      "onClose?: () => void",
+      "reducedMotion?: boolean",
+      "renderer?: WebGLRenderer",
+      "subtitle?: string",
+      "text: GalleryText",
+      "theme: Theme",
+      "title: string"
+    ],
+    "GalleryText": [
+      "close: string",
+      "help: string",
+      "reset: string"
     ],
     "handlingRenderers": [
       "EquipmentRenderer[]"
@@ -2545,6 +2585,11 @@
     "peopleSlot": [
       "(base: string, opts?: PeopleOptions) => ModelSpec"
     ],
+    "PickedAsset": [
+      "id: string",
+      "kind: \"rider\" | \"equipment\" | \"load\"",
+      "label: string"
+    ],
     "PreparedModel": [
       "new (root: Object3D, spec: ModelSpec, animations: AnimationClip[]) => PreparedModel",
       "animations: AnimationClip[]",
@@ -2567,6 +2612,17 @@
       "fps?: number",
       "ready?: Promise<unknown>",
       "target?: Record<string, unknown>"
+    ],
+    "Rider": [
+      "eye: (node: FlowNode, out: Pose) => Pose | null",
+      "id: string",
+      "label: string",
+      "object?: Object3D<Object3DEventMap>"
+    ],
+    "RiderInfo": [
+      "id: string",
+      "label: string",
+      "node: string"
     ],
     "robotPicker": [
       "(share: number) => (key: number) => boolean"
@@ -2605,6 +2661,10 @@
       "controls: string",
       "duration: (seconds: number) => string",
       "equipmentDown: (ids: string[]) => string",
+      "gallery: string",
+      "galleryClose: string",
+      "galleryHelp: string",
+      "galleryReset: string",
       "heatBusy: string",
       "heatCongestion: string",
       "heatConveyors: string",
@@ -2832,6 +2892,7 @@
       "colorOf?: (load: Load) => number | undefined",
       "describe?: (load: Load, sim: Simulation) => string",
       "describeNode?: (node: FlowNode, sim: Simulation) => string | null",
+      "galleryRenderer?: () => WebGLRenderer",
       "heat?: HeatKind",
       "initialView?: \"orbit\" | \"plan\" | \"ride\" | \"walk\"",
       "keyboard?: boolean",
