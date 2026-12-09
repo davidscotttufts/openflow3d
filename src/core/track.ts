@@ -92,6 +92,12 @@ export class Track implements FlowNode {
   mergePriority: number;
   /** Whether queueing loads keep their gap on bends (`TrackOptions.curveSpacing`). */
   curveSpacing: boolean;
+  /**
+   * As a merge: how far back (m) from the junction its approaches must take turns, and the largest
+   * load (length, width, height) seen on them so far, which that distance is worked out for.
+   */
+  private mergeWin = MERGE_REACH;
+  private readonly zoneDims = [0, 0, 0];
   /** "alternate" merges: each approach's finish tag (weighted fair queueing), and the tag of the last one served. */
   private readonly mergeTags = new Map<Track, number>();
   private mergeClock = 0;
@@ -149,6 +155,7 @@ export class Track implements FlowNode {
       const v = this[k];
       if (!(Number.isFinite(v) && v >= 0)) throw new Error(`Track "${opts.id}": ${k} must be a finite number ≥ 0, got ${v}`);
     }
+    if (this.spacing > 100) throw new RangeError(`Track "${opts.id}": spacing must be at most 100 m, got ${this.spacing}`);
     if (!(Number.isFinite(this.width) && this.width > 0)) throw new Error(`Track "${opts.id}": width must be a positive finite number, got ${this.width}`);
     this.style = opts.style ?? 'roller';
     this.supports = opts.supports ?? 'legs';
@@ -173,6 +180,7 @@ export class Track implements FlowNode {
       this.exits.push(n);
       if (n instanceof Track && !n.feeders.includes(this)) {
         const cross = beltCrossesExit(this, n);
+        if (cross !== null) this.overWarned.add(n);
         if (cross !== null)
           this.sim.warn(`Track "${this.id}" runs over the belt of its exit "${n.id}" ${cross.toFixed(1)} m before it joins, so loads on "${n.id}" will run into its loads. To fix the layout, bring "${this.id}" in from the side of "${n.id}" or from behind its start`);
         for (const g of n.feeders) {
@@ -197,6 +205,8 @@ export class Track implements FlowNode {
     for (const e of this.exits) {
       if (!(e instanceof Track)) continue;
       e.clearCache.clear();
+      e.mergeWin = MERGE_REACH;
+      e.zoneDims.fill(0);
       for (const f of e.feeders) f.entryCache.clear();
     }
     this.sim.invalidateRoutes();
@@ -219,7 +229,10 @@ export class Track implements FlowNode {
   /** True if `load` would start inside a merge zone another approach holds against it (a short approach whose start lies in the merge). */
   private startHeld(load: LoadSize): boolean {
     for (const e of this.exits)
-      if (e instanceof Track) for (const g of e.feeders) if (g !== this) for (const o of g.loads) if (this.mergeEntry(e, load, o) === 0 && o.s > g.mergeEntry(e, o, load)) return true;
+      if (e instanceof Track)
+        for (const g of e.feeders)
+          if (g !== this)
+            for (const o of g.loads) if (this.mergeEntry(e, load, o) === 0 && inZone(o.s, g.mergeEntry(e, o, load))) return true;
     return false;
   }
 
@@ -235,14 +248,24 @@ export class Track implements FlowNode {
     if (!this.curveSpacing || this.path.points.length < 3) return 0;
     const W = (b as Partial<Load>).width ?? b.length;
     const H = (b as Partial<Load>).height ?? 0.3;
-    const key = `${a.length}|${a.width}|${a.height}|${b.length}|${W}|${H}`;
+    const ra = Math.sqrt(a.length * a.length + a.width * a.width + a.height * a.height);
+    const rb = Math.sqrt(b.length * b.length + W * W + H * H);
+    const n = Math.ceil(this.path.length / BEND_CELL) + 2;
+    // The gap each 5 cm cell needs (first n), and what a load must keep while the one ahead is in that cell (last n).
+    const key = `${sizeKey(a)}/${sizeKey(b)}`;
     let tab = this.bendCache.get(key);
-    if (!tab) this.bendCache.set(key, (tab = new Float32Array(Math.ceil(this.path.length / BEND_CELL) + 2).fill(-1)));
+    if (!tab) this.bendCache.set(key, (tab = new Float32Array(2 * n).fill(-1)));
     const k = Math.floor(Math.min(Math.max(a.s, 0), this.path.length) / BEND_CELL);
-    // The larger of the gaps at either end of the 5 cm cell the load ahead is in.
-    if (tab[k]! < 0) tab[k] = bendGapAt(this, k * BEND_CELL, a, b.length, W, H);
-    if (tab[k + 1]! < 0) tab[k + 1] = bendGapAt(this, (k + 1) * BEND_CELL, a, b.length, W, H);
-    return Math.max(tab[k]!, tab[k + 1]!);
+    if (tab[n + k]! >= 0) return tab[n + k]!;
+    // The load ahead moves on while this one waits: where a wide load swings round a bend (most of all a corner)
+    // it can need more room further on. So keep the most any cell ahead needs, less how far ahead it is.
+    const look = Math.ceil((2 * (ra + rb)) / BEND_CELL) + 2;
+    let need = 0;
+    for (let i = k; i < Math.min(n - 1, k + look); i++) {
+      if (tab[i]! < 0) tab[i] = bendGapAt(this, i * BEND_CELL, a, b.length, W, H);
+      need = Math.max(need, tab[i]! - Math.max(0, i - k - 1) * BEND_CELL);
+    }
+    return (tab[n + k] = need);
   }
 
   /**
@@ -333,6 +356,21 @@ export class Track implements FlowNode {
   private readonly entryCache = new Map<string, number>();
 
   /**
+   * Just after a divert: may `load` move to `target` without running into a
+   * load on another exit of the same feeder that is still near its start (a
+   * slower spur's load whose back still hangs over this track)? As in
+   * clearAt, a load already touching one may move on if it hits nothing new.
+   */
+  private clearOfSiblings(load: Load, target: number): boolean {
+    for (const f of this.feeders)
+      for (const sib of f.exits)
+        if (sib !== this && sib instanceof Track)
+          for (const o of sib.loads)
+            if (o.s - o.length / 2 < 3 && hits(o, sib, loadBox(load, this.path.pointAt(target, _at), _sib)) && !hits(o, sib, loadBox(load, this.path.pointAt(load.s, _from), _was))) return false;
+    return true;
+  }
+
+  /**
    * Where, along this track, a load of this size starts to cross the path of
    * another track leading into `exit` (a merge whose approaches overlap),
    * assuming the loads on the other approaches are `other`-sized (default:
@@ -355,7 +393,7 @@ export class Track implements FlowNode {
     const p = pose();
     for (const g of exit.feeders) {
       if (g === this) continue;
-      for (let u = 0; u <= Math.min(g.length, 3); u += 0.02) refs.push(loadBox(oProbe, g.path.pointAt(g.length - u, p), newObb()));
+      for (let u = 0; u <= Math.min(g.length, exit.mergeWin); u += 0.02) refs.push(loadBox(oProbe, g.path.pointAt(g.length - u, p), newObb()));
     }
     // Where a load from another approach lands, turned along the exit, and moves on along it (an
     // approach at more than 90° leans over the exit beyond the landing spot).
@@ -363,7 +401,7 @@ export class Track implements FlowNode {
     let entry = Infinity;
     if (refs.length) {
       const mine = newObb();
-      for (let s = Math.max(0, this.length - 3); s <= this.length + 1e-9; s += 0.05) {
+      for (let s = Math.max(0, this.length - exit.mergeWin); s <= this.length + 1e-9; s += 0.05) {
         if (refs.some((r) => obbOverlap(loadBox(probe, this.path.pointAt(Math.min(s, this.length), p), mine), r))) {
           entry = Math.max(0, s - 0.05);
           break;
@@ -381,7 +419,7 @@ export class Track implements FlowNode {
    * other keep clear of each other.
    */
   holdsMerge(exit: Track, against?: LoadSize): boolean {
-    for (const o of this.loads) if (o.s > this.mergeEntry(exit, o, against ?? o)) return true;
+    for (const o of this.loads) if (inZone(o.s, this.mergeEntry(exit, o, against ?? o))) return true;
     return false;
   }
 
@@ -398,7 +436,9 @@ export class Track implements FlowNode {
       for (const g of e.feeders) {
         if (g === this) continue;
         for (const o of g.loads) {
-          if (!(o.s > g.mergeEntry(e, o, load))) continue;
+          const oe = g.mergeEntry(e, o, load);
+          // A load at the start of an approach that lies wholly in the merge zone holds it too (ties: the earlier approach).
+          if (!(o.s > oe || (oe === 0 && !(load.s <= 0 && this.mergeEntry(e, load, o) === 0 && e.feeders.indexOf(this) < e.feeders.indexOf(g))))) continue;
           heldBy = g;
           const entry = this.mergeEntry(e, load, o);
           if (load.s <= entry && target > entry) return false;
@@ -430,7 +470,8 @@ export class Track implements FlowNode {
     const entry = this.firstEntry(e, load);
     if (!(target > entry)) return true;
     // Already in the way of a load on another approach: it goes on, to clear the merge (yielding now could lock up).
-    for (const g of e.feeders) if (g !== this && g.loads.some((o) => load.s > this.mergeEntry(e, load, o))) return true;
+    for (const g of e.feeders)
+      if (g !== this && g.loads.some((o) => inZone(load.s, this.mergeEntry(e, load, o)))) return true;
     for (const g of e.feeders) {
       if (g === this) continue;
       // The next load on g to take its turn: its furthest load not let in yet.
@@ -549,6 +590,7 @@ export class Track implements FlowNode {
 
   /**
    * The stretch [from, to] of `exit` (metres) where an `other`-sized load would touch a `load` at `s`; from is Infinity if none.
+   * Where the exit turns, the back of a long load swings out, so contact can stop and start again: `to` is the last of it.
    * With `pad`, the load at `s` counts as that much bigger on every side (a safety margin against near-misses).
    */
   private exitSpan(exit: Track, load: LoadSize, other: LoadSize, s: number, pad = 0): [number, number] {
@@ -560,7 +602,7 @@ export class Track implements FlowNode {
     const oH = (other as Partial<Load>).height ?? 0.3;
     // Rounded down: a load stopped at its merge entry (where contact begins) must not count as past it.
     const mm = Math.floor(s * 1000);
-    const key = `${exit.id}|${L}|${W}|${H}|${oL}|${oW}|${oH}|${mm}`;
+    const key = `${exit.id}|${sizeKey(load)}|${pad}|${sizeKey(other)}|${mm}`;
     const hit = this.zoneCache.get(key);
     if (hit !== undefined) return hit;
     const p = pose();
@@ -575,7 +617,7 @@ export class Track implements FlowNode {
         // The samples either side: the contact starts and ends somewhere in between.
         if (from === Infinity) from = Math.max(0, u - 0.02);
         to = u + 0.02;
-      } else if (from !== Infinity) break;
+      }
     }
     const span: [number, number] = [from, to];
     this.zoneCache.set(key, span);
@@ -594,15 +636,22 @@ export class Track implements FlowNode {
     for (let j = 0; j < ahead; j++) {
       const a = this.loads[j] as Load;
       const to = this.nextFor(a);
-      if (!(to instanceof Track && this.leansOver(to, load, a))) continue;
+      if (!(to instanceof Track)) continue;
+      const leans = this.leansOver(to, load, a);
+      if (!leans && !to.bends(true) && !this.bends(false)) continue;
       // Anywhere along the exit (the sampled start of the contact may round down to 0), with a margin against near-misses.
-      if (this.exitSpan(to, load, a, target, EXIT_PAD)[0] !== Infinity && this.exitZone(to, load, a, load.s) === Infinity) return false;
+      if (this.exitSpan(to, load, a, target, leans ? EXIT_PAD : BEND_PAD)[0] !== Infinity && this.exitZone(to, load, a, load.s) === Infinity) return false;
     }
     for (const e of this.exits) {
       if (!(e instanceof Track) || (next !== null && e !== next) || !e.loads.length) continue;
-      for (const o of e.loads) {
-        if (!this.leansOver(e, load, o)) continue;
-        const [from, to] = this.exitSpan(e, load, o, target, EXIT_PAD);
+      const bends = e.bends(true) || this.bends(false);
+      // Back to front: exitSpan only looks along the exit's first 5 m.
+      for (let i = e.loads.length - 1; i >= 0; i--) {
+        const o = e.loads[i] as Load;
+        if (o.s >= 5.05) break;
+        const leans = this.leansOver(e, load, o);
+        if (!bends && !leans) continue;
+        const [from, to] = this.exitSpan(e, load, o, target, leans ? EXIT_PAD : BEND_PAD);
         // Only a load not yet past.
         if (!(from !== Infinity && o.s < to)) continue;
         // Already touching it: clearAt decides.
@@ -624,7 +673,32 @@ export class Track implements FlowNode {
    * warns about such a junction).
    */
   private liesOver(exit: Track, load: LoadSize, other: LoadSize): boolean {
-    return this.exitSpan(exit, load, other, 0)[0] !== Infinity;
+    const over = this.exitSpan(exit, load, other, 0)[0] !== Infinity;
+    if (over && !this.overWarned.has(exit)) {
+      this.overWarned.add(exit);
+      this.sim.warn(`Track "${this.id}" starts so close beside its exit "${exit.id}" that loads on the two can touch. To fix the layout, start "${this.id}" further from "${exit.id}", or join it at 90° or less`);
+    }
+    return over;
+  }
+
+  private readonly overWarned = new Set<Track>();
+
+  private readonly bendFlags: boolean[] = [];
+
+  /**
+   * True if this track turns within its first 5 m (`start`) or its last 3 m. Then a load on it
+   * stands, or swings, at an angle to the way it goes into or out of a junction, so a load moving
+   * along the exit can run into one waiting on a track leading in, even at less than 90°.
+   */
+  private bends(start: boolean): boolean {
+    const at = (u: number) => this.path.pointAt(start ? u : this.length - u, _p).yaw;
+    if (this.bendFlags[+start] === undefined) {
+      const yaw = at(0);
+      let bent = false;
+      for (let u = 0.1; u <= Math.min(this.length, start ? 5 : 3) + 1e-9; u += 0.1) bent ||= Math.abs(angleDiff(at(u), yaw)) > 1e-6;
+      this.bendFlags[+start] = bent;
+    }
+    return this.bendFlags[+start]!;
   }
 
   private readonly turnCache = new Map<Track, number>();
@@ -688,7 +762,60 @@ export class Track implements FlowNode {
     return best;
   }
 
+  /** How far before its end (m) loads on this track take part in merges and junctions (3 m, or more where a merge reaches further). */
+  private reach = MERGE_REACH;
+
+  /**
+   * A load is coming onto this track: if it is bigger than any seen so far at a track this one
+   * leads into, work out again how far back that merge's approaches can touch, and warn where
+   * loads this big reach over the exit beyond the merge.
+   */
+  private noteSize(load: Load): void {
+    for (const e of this.exits) {
+      if (!(e instanceof Track)) continue;
+      const d = e.zoneDims;
+      const dims = [load.length, load.width, load.height];
+      if (dims.every((v, i) => v <= d[i]!)) continue;
+      dims.forEach((v, i) => (d[i] = Math.max(d[i]!, v)));
+      const probe = { length: d[0], width: d[1], height: d[2] } as Load;
+      const R = Math.hypot(...d);
+      const ex = boxesAlong(e, probe, e.length);
+      const lines = e.feeders.map((f) => boxesAlong(f, probe, f.length, true));
+      // A merge: from the far end of each approach towards the junction, the first place a load on it can touch one
+      // on another approach or in the exit's first 5 m. The merge zone must reach that far back (3 m at least).
+      let win = 0;
+      if (lines[1]) {
+        win = MERGE_REACH;
+        lines.forEach((mine, i) => {
+          for (let j = mine.length - 1; j >= 0 && (j + 1) * 0.05 > win; j--) {
+            const near = (o: Sample) => meet(mine[j]!, o);
+            if (ex.some((o) => o[0] <= 5 && near(o)) || lines.some((other, k) => k !== i && other.some(near))) {
+              win = (j + 1) * 0.05;
+              break;
+            }
+          }
+        });
+      }
+      e.mergeWin = Math.max(e.mergeWin, win);
+      lines.forEach((mine, i) => {
+        const f = e.feeders[i]!;
+        f.entryCache.clear();
+        f.reach = Math.max(f.reach, win);
+        if (f.overWarned.has(e)) return;
+        // Where a load on f touches one on e that neither the merge nor the junction keeps apart: f beyond the merge
+        // zone, or e beyond its first 5 m (in a ring, not where e's end leads back into f's start).
+        const loop = ring(f, e);
+        const zone = Math.max(win, 2 * R);
+        const hit = [...mine].reverse().find((m) => ex.some((o) => !((m[0] <= zone && o[0] <= 5) || (loop && e.length - o[0] + f.length - m[0] < 2 * R)) && meet(m, o)));
+        if (!hit) return;
+        f.overWarned.add(e);
+        this.sim.warn(`Loads ${+d[0]!.toFixed(2)} × ${+d[1]!.toFixed(2)} m on track "${f.id}" can touch loads on its exit "${e.id}" ${hit[0].toFixed(1)} m before they join. To fix the layout, move "${f.id}" further from "${e.id}"`);
+      });
+    }
+  }
+
   accept(load: Load): void {
+    this.noteSize(load);
     load.holder = this;
     load.s = 0;
     load.movedStep = this.sim.stepCount;
@@ -708,6 +835,7 @@ export class Track implements FlowNode {
     const at = Math.min(Math.max(s, 0), len);
     for (const other of this.loads)
       if (Math.abs(other.s - at) < (other.length + load.length) / 2 - 1e-9) throw new Error(`${this.id}: a load at ${at.toFixed(2)} m would overlap load ${other.id} at ${other.s.toFixed(2)} m`);
+    this.noteSize(load);
     load.holder = this;
     load.s = at;
     load.movedStep = this.sim.stepCount;
@@ -755,12 +883,19 @@ export class Track implements FlowNode {
         } else {
           const ahead = loads[i - 1] as Load;
           limit = ahead.s - ahead.length / 2 - this.spacing - load.length / 2 - this.bendGap(ahead, load);
+          // On a bend, a wide load can reach past a small one ahead to the load in front of that.
+          for (let j = i - 2; this.curveSpacing && j >= 0 && loads[j]!.s - load.s < 3; j--) {
+            const o = loads[j]!;
+            limit = Math.min(limit, o.s - o.length / 2 - this.spacing - load.length / 2 - this.bendGap(o, load));
+          }
         }
         const target = Math.min(load.s + advance, limit);
         if (target <= load.s) continue;
+        // Just after a divert: not into a load that went the other way and is still beside this track's start.
+        if (load.s - load.length / 2 < 3 && !this.clearOfSiblings(load, target)) continue;
         // Within 3 m of the end: into a merge zone only when no other approach holds it, and
         // only where the load is clear in 3D of the loads at the start of the exits.
-        const near = target + load.length / 2 > len - 3 && this.exits.length > 0;
+        const near = target + load.length / 2 > len - this.reach && this.exits.length > 0;
         if (!near) {
           load.s = target;
           continue;
@@ -794,28 +929,58 @@ const BEND_CELL = 0.05;
 /**
  * Extra distance (m) a load of size L × W × H must keep behind `a` with `a` anywhere in the cell from `s` to
  * `s + BEND_CELL`, so boxes lengthened by the spacing don't meet. Arcs are polylines whose heading steps at each
- * vertex, so the need isn't smooth: sample the cell, scan outward in 2.5 mm steps, and add 5 mm on a bend.
+ * vertex (and a corner is one big step), so the need isn't smooth: sample the cell, find the furthest place back
+ * where the boxes meet in 2.5 mm steps, and add 5 mm on a bend.
  */
 function bendGapAt(t: Track, s: number, a: LoadSize & { width: number; height: number }, L: number, W: number, H: number): number {
   // loadBox shrinks 5 mm a side: undo that, and lengthen both boxes by the spacing (less 2 mm, so a straight needs nothing extra).
   const sp = t.spacing + 0.008;
   const A = { length: a.length + sp, width: a.width + 0.01, height: a.height } as Load;
   const B = { length: L + sp, width: W + 0.01, height: H } as Load;
+  // Along a bend the centres are closer than the distance along the path: look back as far as twice the
+  // distance at which the boxes could touch on a straight (enough for any turn up to about 120° between them).
+  const far = Math.ceil((Math.hypot(A.length, A.width, A.height) + Math.hypot(B.length, B.width, B.height) - (a.length / 2 + t.spacing + L / 2)) / 0.0025);
   let need = 0;
   for (let j = 0; j <= 4; j++) {
     const at = Math.min(s + (j * BEND_CELL) / 4, t.path.length);
     const base = at - a.length / 2 - t.spacing - L / 2;
     const box = loadBox(A, t.path.pointAt(at, _p), _bend);
     const hit = (d: number) => base - d > 0 && obbOverlap(box, loadBox(B, t.path.pointAt(base - d, _p), _other));
-    let d = need;
-    while (hit(d) || hit(d + 0.0025)) d += 0.0025;
-    need = d;
+    // The furthest place back where they meet: at a corner (or each vertex of an arc) the load behind turns at once,
+    // so it can be clear just behind the load ahead and meet it again further back.
+    for (let k = far; k * 0.0025 > need; k--)
+      if (hit(k * 0.0025)) {
+        need = (k + 1) * 0.0025;
+        break;
+      }
   }
   return need > 0 ? need + 0.005 : 0;
 }
 
-/** How far back from a junction (m) the merge keeps loads on different approaches apart. */
+/** How far back from a junction (m) the merge keeps loads on different approaches apart, at least. */
 const MERGE_REACH = 3;
+
+/** Do `f` and its exit `n` form a ring (n leads back into f, or ends where f starts)? */
+function ring(f: Track, n: Track): boolean {
+  const a = f.path.start;
+  const e = n.path.end;
+  return n.exits.includes(f) || Math.hypot(a.x - e.x, a.y - e.y, a.z - e.z) < 0.05;
+}
+
+/** A load-sized box every 5 cm along `t` (from its end with `back`), up to `n` m: [distance, box]. */
+type Sample = [number, Obb];
+
+function boxesAlong(t: Track, probe: Load, n: number, back = false): Sample[] {
+  const out: Sample[] = [];
+  for (let u = 0; u <= n + 1e-9; u += 0.05) out.push([u, loadBox(probe, t.path.pointAt(back ? t.length - u : u, _p), newObb())]);
+  return out;
+}
+
+/** Do two sampled boxes of the same size touch (a cheap test on their centres first)? */
+function meet([, a]: Sample, [, b]: Sample): boolean {
+  const R = 2 * Math.hypot(...a.h);
+  return a.c.every((v, i) => Math.abs(v - b.c[i]!) < R) && obbOverlap(a, b);
+}
 
 /**
  * How far before the junction (m) the belt of `a` overlaps the belt of `b` where the merge doesn't
@@ -841,9 +1006,7 @@ function beltsOverlapEarly(a: Track, b: Track): number | null {
 function beltCrossesExit(f: Track, n: Track): number | null {
   const reach = (f.width + n.width) / 2 - 1e-6;
   // In a loop, the exit's end may also lead back into the feeder's start: that joint is not a crossing.
-  const a = f.path.start;
-  const e = n.path.end;
-  const loop = Math.hypot(a.x - e.x, a.y - e.y, a.z - e.z) < reach;
+  const loop = ring(f, n);
   const np: Pose[] = [];
   for (let u = 0; u <= n.length - (loop ? 2 * reach : -0.05); u += 0.1) np.push(n.path.pointAt(u, pose()));
   const p = pose();
@@ -856,11 +1019,14 @@ function beltCrossesExit(f: Track, n: Track): number | null {
 
 /** Margin (m) a load leaning over its exit keeps from the path of exit loads behind it: the exit may move them on in the same step. */
 const EXIT_PAD = 0.01;
+/** The same where a junction bends: the back of a long load swinging round sweeps a thin sliver the 2 cm samples can miss. */
+const BEND_PAD = 0.025;
 
 const _at = pose();
 const _from = pose();
 const _was = newObb();
 const _bend = newObb();
+const _sib = newObb();
 const _mine = newObb();
 const _other = newObb();
 const _box = box(1, 1, 1);
@@ -873,6 +1039,12 @@ function loadBox(load: Load, at: Pose, out: Obb): Obb {
   _box.height = Math.max(0.001, load.height - 0.01);
   return obbOf(_box, { x: at.x, y: at.y + 0.005, z: at.z, yaw: at.yaw, pitch: at.pitch }, out);
 }
+
+/** A load's size as a cache key. */
+const sizeKey = (l: LoadSize) => `${l.length}|${(l as Partial<Load>).width ?? l.length}|${(l as Partial<Load>).height ?? 0.3}`;
+
+/** Is a load at `s` in the merge zone that starts at `entry`: past it, or (an approach wholly in the zone) at its start? */
+const inZone = (s: number, entry: number) => s > entry || (entry === 0 && s <= 0);
 
 function angleDiff(a: number, b: number): number {
   const d = (a - b) % (2 * Math.PI);

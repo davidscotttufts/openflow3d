@@ -19,10 +19,14 @@ export class Rng {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   }
 
-  /** Uniform float in [min, max). */
+  /** Uniform float in [min, max). Throws unless both are finite numbers with min ≤ max. */
   range(min: number, max: number): number {
     if (!(Number.isFinite(min) && Number.isFinite(max))) throw new RangeError(`Rng.range: min and max must be finite numbers, got ${min} and ${max}`);
-    return min + (max - min) * this.next();
+    if (max < min) throw new RangeError(`Rng.range: max (${max}) must be ≥ min (${min})`);
+    const u = this.next();
+    const d = max - min;
+    // A range wider than the largest number (say -1e308 to 1e308): mix the ends instead, so it stays finite.
+    return Number.isFinite(d) ? min + d * u : min * (1 - u) + max * u;
   }
 
   /** Uniform integer in [min, max] (inclusive). Throws if either isn't a whole number, or max < min. */
@@ -32,7 +36,7 @@ export class Rng {
     return min + Math.floor(this.next() * (max - min + 1));
   }
 
-  /** A random element of a non-empty array. */
+  /** A random element of a non-empty array (or other array-like: a typed array, or a string for a random character). */
   pick<T>(items: readonly T[]): T {
     if (!(items != null && Number.isInteger(items.length))) throw new TypeError(`Rng.pick: expected an array, got ${JSON.stringify(items) ?? String(items)}`);
     if (items.length === 0) throw new Error('Rng.pick: empty array');

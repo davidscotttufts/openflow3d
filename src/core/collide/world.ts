@@ -40,7 +40,7 @@ export class CollisionWorld {
     return this.bodies.size;
   }
 
-  /** Add (or move) a body. `tag` groups bodies, e.g. "belt" or "operator", for filtering. */
+  /** Add a body, or move one: adding an id already in the world replaces that body. `tag` groups bodies, e.g. "belt" or "operator", for filtering. */
   add(id: string, shape: Shape, at: Placement, tag?: string): this {
     checkPlaced(`CollisionWorld.add("${id}")`, shape, at);
     this.remove(id);
