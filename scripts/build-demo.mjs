@@ -51,11 +51,10 @@ if (existsSync(join(root, 'dist/standalone/scene.js'))) {
   const dc = JSON.parse(readFileSync(join(root, 'examples/scenarios/distribution-centre.json'), 'utf8'));
   writeFileSync(join(out, 'distribution-centre.html'), buildScenePage({ scenario: dc, view: { heat: 'utilisation', lighting: 'studio', speed: 20 } }).html);
   console.log('site/distribution-centre.html');
-  const { buildOpenwopViewer } = await import('../bin/build-scene.mjs');
+  const { buildOpenwopViewer, buildViewerPage } = await import('../bin/build-scene.mjs');
   writeFileSync(join(out, 'openwop-entry.html'), buildOpenwopViewer());
   console.log('site/openwop-entry.html');
   // The viewer for scene links (#s1=…) that the MCP server's show_scenario returns.
-  const { buildViewerPage } = await import('../bin/build-scene.mjs');
   writeFileSync(join(out, 'view.html'), buildViewerPage());
   console.log('site/view.html');
 }
