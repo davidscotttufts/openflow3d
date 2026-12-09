@@ -44,7 +44,10 @@ export interface SimulationOptions {
    * beyond one is unreachable and loads take the first exit that is up).
    */
   routeThroughStations?: boolean;
-  /** Default `TrackOptions.curveSpacing` for every track: keep the spacing between queueing loads on bends. Default false. */
+  /**
+   * Default `TrackOptions.curveSpacing` for every track: keep the spacing between queueing loads on bends.
+   * Default true; false spaces loads by distance along the path only, as 1.0-rc.5 and earlier did (they overlap a little on bends).
+   */
   curveSpacing?: boolean;
 }
 
@@ -139,7 +142,7 @@ export class Simulation {
     if (opts.routeThroughStations !== undefined && typeof opts.routeThroughStations !== 'boolean') throw new TypeError(`routeThroughStations must be true or false, got ${JSON.stringify(opts.routeThroughStations)}`);
     this.routeThroughStations = opts.routeThroughStations ?? true;
     if (opts.curveSpacing !== undefined && typeof opts.curveSpacing !== 'boolean') throw new TypeError(`curveSpacing must be true or false, got ${JSON.stringify(opts.curveSpacing)}`);
-    this.curveSpacing = opts.curveSpacing ?? false;
+    this.curveSpacing = opts.curveSpacing ?? true;
     warnUnknownKeys((m) => this.warn(m), 'Simulation', opts, SIM_OPTIONS);
   }
 
