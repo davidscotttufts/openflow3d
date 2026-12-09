@@ -82,7 +82,7 @@ import { FlowView } from 'openflow3d/three'; // three.js is a peer dependency
 
 const view = new FlowView({ container: document.getElementById('app')!, source: sim, speed: 10 });
 view.on('select', (load) => console.log('selected', load?.id));
-view.setView('plan'); // 'orbit' | 'plan' | 'ride'
+view.setView('plan'); // 'orbit' | 'plan' | 'ride' | 'walk'
 view.speed = 100;     // simulated seconds per real second
 ```
 
@@ -90,7 +90,7 @@ The renderer draws conveyors, racks, shuttles, lifts and stations from the simul
 
 - click a load to select it, and the camera follows it;
 - hover over a load or a piece of equipment for a tooltip;
-- switch views with `setView`, using `ride` to travel along with the selected load.
+- switch views with `setView`, using `ride` to travel along with the selected load and `walk` to walk the floor at eye height (arrows or WASD, drag to look, click the floor to go there; equipment and anything added to `view.walkWorld`, such as walls, stops you).
 
 Pass a `Timeline` as the `source` to make `seek(t)` work in both directions. `renderAt(t)` draws an exact frame for video capture.
 

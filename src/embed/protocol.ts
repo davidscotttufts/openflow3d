@@ -12,7 +12,7 @@ export type HostMessage =
   | { of3d: 1; type: 'pause' }
   | { of3d: 1; type: 'seek'; time: number }
   | { of3d: 1; type: 'speed'; speed: number }
-  | { of3d: 1; type: 'view'; view: 'orbit' | 'plan' | 'ride' }
+  | { of3d: 1; type: 'view'; view: 'orbit' | 'plan' | 'ride' | 'walk' }
   | { of3d: 1; type: 'heat'; heat: HeatKind | null }
   | { of3d: 1; type: 'select'; id: number | null }
   /** Show or hide the scene's own controls (when the host draws its own). */

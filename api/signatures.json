@@ -2226,7 +2226,8 @@
       "stats?: boolean",
       "strings?: Partial<Strings>",
       "theme?: Partial<Theme>",
-      "tooltip?: boolean"
+      "tooltip?: boolean",
+      "walk?: WalkOptions"
     ],
     "crewRenderer": [
       "EquipmentRenderer"
@@ -2338,7 +2339,11 @@
       "summary: () => string",
       "theme: Theme",
       "time: number",
-      "view: ViewMode"
+      "view: ViewMode",
+      "walkKey: (key: string, down: boolean) => boolean",
+      "walkTo: (position: { x: number; z: number; }, yaw?: number) => boolean",
+      "walkWorld: CollisionWorld",
+      "walker: Walker"
     ],
     "FlowViewOptions": [
       "autoplay?: boolean",
@@ -2365,7 +2370,8 @@
       "stats?: boolean",
       "strings?: Partial<Strings>",
       "theme?: Partial<Theme>",
-      "tooltip?: boolean"
+      "tooltip?: boolean",
+      "walk?: WalkOptions"
     ],
     "formatDuration": [
       "(s: number, strings?: Strings) => string"
@@ -2642,7 +2648,9 @@
       "viewPlan: string",
       "viewPlanShort: string",
       "viewRide: string",
-      "viewRideShort: string"
+      "viewRideShort: string",
+      "viewWalk: string",
+      "viewWalkShort: string"
     ],
     "sweep": [
       "(path: Path, profile: readonly [number, number][]) => BufferGeometry"
@@ -2693,7 +2701,37 @@
       "text: string"
     ],
     "ViewMode": [
-      "\"orbit\" | \"plan\" | \"ride\""
+      "\"orbit\" | \"plan\" | \"ride\" | \"walk\""
+    ],
+    "Walker": [
+      "new (world: CollisionWorld | null, opts?: WalkOptions) => Walker",
+      "eye: number",
+      "face: (x: number, z: number) => void",
+      "free: (x: number, z: number) => boolean",
+      "gliding: boolean",
+      "goTo: (x: number, z: number) => boolean",
+      "look: (yaw: number, pitch?: number) => void",
+      "move: (forward: number, side: number) => number",
+      "nearestFree: (x: number, z: number, reach?: number) => { x: number; z: number; } | null",
+      "opts: Required<WalkOptions>",
+      "pitch: number",
+      "placeNear: (x: number, z: number, reach?: number) => boolean",
+      "shift: (dx: number, dz: number) => number",
+      "step: (dt: number, input: { forward: number; side: number; turn: number; hurry?: boolean; }) => boolean",
+      "stop: () => void",
+      "world: CollisionWorld",
+      "x: number",
+      "yaw: number",
+      "z: number"
+    ],
+    "walkOptions": [
+      "(opts?: WalkOptions) => Required<WalkOptions>"
+    ],
+    "WalkOptions": [
+      "eyeHeight?: number",
+      "pace?: number",
+      "radius?: number",
+      "step?: number"
     ],
     "workstationRenderer": [
       "EquipmentRenderer"
@@ -2795,7 +2833,7 @@
       "describe?: (load: Load, sim: Simulation) => string",
       "describeNode?: (node: FlowNode, sim: Simulation) => string | null",
       "heat?: HeatKind",
-      "initialView?: \"orbit\" | \"plan\" | \"ride\"",
+      "initialView?: \"orbit\" | \"plan\" | \"ride\" | \"walk\"",
       "keyboard?: boolean",
       "lighting?: LightingPreset",
       "maxSeekSteps?: number",
@@ -2814,7 +2852,8 @@
       "strings?: Partial<Strings>",
       "style?: CSSProperties",
       "theme?: Partial<Theme>",
-      "tooltip?: boolean"
+      "tooltip?: boolean",
+      "walk?: WalkOptions"
     ],
     "ScenarioParam": [
       "format?: (value: number) => string",
@@ -2993,7 +3032,7 @@
       "(iframe: HTMLIFrameElement) => SceneConnection"
     ],
     "HostMessage": [
-      "{ of3d: 1; type: \"play\"; } | { of3d: 1; type: \"pause\"; } | { of3d: 1; type: \"seek\"; time: number; } | { of3d: 1; type: \"speed\"; speed: number; } | { of3d: 1; type: \"view\"; view: \"orbit\" | \"plan\" | \"ride\"; } | { of3d: 1; type: \"heat\"; heat: HeatKind | null; } | { of3d: 1; type: \"select\"; id: number | null; } | { of3d: 1; type: \"controls\"; show: boolean; } | { of3d: 1; type: \"render\"; time: number; id: number; } | { of3d: 1; type: \"subscribe\"; ms: number; } | { of3d: 1; type: \"hello\"; }"
+      "{ of3d: 1; type: \"play\"; } | { of3d: 1; type: \"pause\"; } | { of3d: 1; type: \"seek\"; time: number; } | { of3d: 1; type: \"speed\"; speed: number; } | { of3d: 1; type: \"view\"; view: \"orbit\" | \"plan\" | \"ride\" | \"walk\"; } | { of3d: 1; type: \"heat\"; heat: HeatKind | null; } | { of3d: 1; type: \"select\"; id: number | null; } | { of3d: 1; type: \"controls\"; show: boolean; } | { of3d: 1; type: \"render\"; time: number; id: number; } | { of3d: 1; type: \"subscribe\"; ms: number; } | { of3d: 1; type: \"hello\"; }"
     ],
     "isOf3dMessage": [
       "(d: unknown) => d is { of3d: 1; type: string; }"
@@ -3017,7 +3056,7 @@
       "select: (id: number | null) => void",
       "setHeat: (heat: HeatKind | null) => void",
       "setSpeed: (speed: number) => void",
-      "setView: (view: \"orbit\" | \"plan\" | \"ride\") => void",
+      "setView: (view: \"orbit\" | \"plan\" | \"ride\" | \"walk\") => void",
       "showControls: (show: boolean) => void"
     ],
     "SceneFrame": [

@@ -179,7 +179,7 @@ describe('connectScene', () => {
     expect(() => c.seek('5' as unknown as number)).toThrow(RangeError);
     expect(() => c.setSpeed(-3)).toThrow(/speed must be >= 0/);
     expect(() => c.setSpeed(Number.POSITIVE_INFINITY)).toThrow(RangeError);
-    expect(() => c.setView('top' as 'orbit')).toThrow(/view must be one of orbit, plan, ride, got top/);
+    expect(() => c.setView('top' as 'orbit')).toThrow(/view must be one of orbit, plan, ride, walk, got top/);
     expect(() => c.setHeat('heat' as 'congestion')).toThrow(/heat must be null/);
     expect(() => c.select(1.5)).toThrow(/whole number/);
     expect(() => c.showControls('no' as unknown as boolean)).toThrow(TypeError);

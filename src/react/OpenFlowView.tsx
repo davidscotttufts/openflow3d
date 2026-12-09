@@ -36,7 +36,7 @@ export interface OpenFlowViewProps extends Omit<FlowViewOptions, 'container' | '
   /** Called when the selection changes (including when the selected load leaves the system). */
   onSelect?: (load: Load | null) => void;
   /** Start in this camera view (a later change switches the live view to it). */
-  initialView?: 'orbit' | 'plan' | 'ride';
+  initialView?: 'orbit' | 'plan' | 'ride' | 'walk';
   className?: string;
   style?: CSSProperties;
   /** Overlays, drawn over the canvas. Components inside can use the view through context. */

@@ -2,7 +2,7 @@
 // Everything on screen is generic openflow3d equipment built from one scenario
 // (examples/scenarios/fulfilment-centre.ts); the capacity study runs the same scenario
 // in Web Workers on the visitor's own machine.
-import { type HeatKind, type Load, type SweepResult, Timeline, TruckDock, buildScenario, capacitySweep, failures } from '../../src/core/index.js';
+import { type HeatKind, type Load, type SweepResult, Timeline, TruckDock, box, buildScenario, capacitySweep, failures } from '../../src/core/index.js';
 import type { DockSpec } from '../../src/scenario/spec.js';
 import { type EquipmentRenderer, FlowView, type ModelLibrary, dockRenderer, loadModels, peopleSlot } from '../../src/three/index.js';
 import { ScenarioPool } from '../../src/worker/index.js';
@@ -186,6 +186,13 @@ function makeView(startAt: number, cam?: number[]) {
     },
   });
   view.scene.add(building.group);
+  // The walk view stops at the building's walls.
+  const b = building.bounds;
+  view.walkWorld
+    .add('wall-north', box(b.x1 - b.x0, 0.3, 10), { x: (b.x0 + b.x1) / 2, y: 0, z: b.z1 })
+    .add('wall-south', box(b.x1 - b.x0, 0.3, 10), { x: (b.x0 + b.x1) / 2, y: 0, z: b.z0 })
+    .add('wall-west', box(0.3, b.z1 - b.z0, 10), { x: b.x0, y: 0, z: (b.z0 + b.z1) / 2 })
+    .add('wall-east', box(0.3, b.z1 - b.z0, 10), { x: b.x1, y: 0, z: (b.z0 + b.z1) / 2 });
   if (props) view.scene.add(props.group);
   view.scene.add(skuLabels.object);
   if (pallets) view.scene.add(pallets.object);
@@ -270,7 +277,7 @@ for (const b of document.querySelectorAll<HTMLButtonElement>('[data-speed]')) {
 }
 for (const b of document.querySelectorAll<HTMLButtonElement>('[data-view]')) {
   b.onclick = () => {
-    view.setView(b.dataset.view as 'orbit' | 'plan' | 'ride');
+    view.setView(b.dataset.view as 'orbit' | 'plan' | 'ride' | 'walk');
     if (b.dataset.view === 'ride' && !view.selected) follow();
     sync();
   };

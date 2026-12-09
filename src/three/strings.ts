@@ -35,6 +35,7 @@ export interface Strings {
   viewOrbit: string;
   viewPlan: string;
   viewRide: string;
+  viewWalk: string;
   /** Labels in the standalone page's control bar. */
   play: string;
   pause: string;
@@ -45,6 +46,7 @@ export interface Strings {
   view3D: string;
   viewPlanShort: string;
   viewRideShort: string;
+  viewWalkShort: string;
   /** Accessible name of the clock. */
   timeLabel: string;
   /** Shown when the simulation can't keep up with the chosen speed. */
@@ -110,8 +112,8 @@ export const defaultStrings: Strings = {
   canvasLabel: 'Simulation view',
   keyboardHelp:
     'Space plays or pauses. Plus and minus change speed. Comma and full stop step back or forward ten seconds. ' +
-    'N and P select the next or previous load; Escape clears the selection. 1, 2 and 3 switch to orbit, plan and ride views. ' +
-    'Arrow keys pan the camera. H cycles the heat map. S reads a summary.',
+    'N and P select the next or previous load; Escape clears the selection. 1, 2, 3 and 4 switch to orbit, plan, ride and walk views. ' +
+    'Arrow keys pan the camera; in the walk view they walk and turn. H cycles the heat map. S reads a summary.',
   heatCongestion: 'Conveyor congestion',
   heatUtilisation: 'Equipment utilisation',
   heatEmpty: 'empty',
@@ -130,6 +132,7 @@ export const defaultStrings: Strings = {
   viewOrbit: 'Orbit view',
   viewPlan: 'Plan view',
   viewRide: 'Ride view',
+  viewWalk: 'Walk view: arrows or W and S walk, A and D sidestep, left and right or Q and E turn, Shift hurries. Drag to look; click the floor to walk there.',
   play: 'Play',
   pause: 'Pause',
   seek: 'Seek',
@@ -138,6 +141,7 @@ export const defaultStrings: Strings = {
   view3D: '3D',
   viewPlanShort: 'Plan',
   viewRideShort: 'Ride',
+  viewWalkShort: 'Walk',
   timeLabel: 'Simulation time',
   maxSpeed: 'max speed',
   clearSelection: 'Clear selection',

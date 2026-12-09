@@ -327,3 +327,74 @@ describe('FlowView text (i18n)', () => {
     expect(quiet.tabIndex).toBe(-1);
   });
 });
+
+describe('FlowView walk view', () => {
+  /** Runs queued animation frames 1/60 s apart. */
+  function frames() {
+    let q: FrameRequestCallback[] = [];
+    let now = performance.now();
+    vi.stubGlobal('requestAnimationFrame', (f: FrameRequestCallback) => (q.push(f), q.length));
+    vi.stubGlobal('cancelAnimationFrame', () => {});
+    return (n: number) => {
+      for (let i = 0; i < n; i++) {
+        const run = q;
+        q = [];
+        now += 1000 / 60;
+        vi.spyOn(performance, 'now').mockReturnValue(now);
+        for (const f of run) f(now);
+      }
+    };
+  }
+  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => vi.restoreAllMocks());
+
+  it('4 walks at eye height; keys walk while paused and stop at equipment; 1 goes back to orbit', async () => {
+    const run = frames();
+    const { v } = view();
+    key(v, '4');
+    expect(v.view).toBe('walk');
+    expect(v.camera.position.y).toBeCloseTo(1.6);
+    await flush();
+    expect(document.body.textContent).toContain('Walk view');
+    expect(v.walkTo({ x: 2, z: 3 }, -Math.PI / 2)).toBe(true); // facing -z, towards the track at z 0
+    const z0 = v.walker.z;
+    key(v, 'ArrowUp');
+    run(30);
+    expect(v.walker.z).toBeLessThan(z0 - 0.5);
+    expect(v.camera.position.z).toBeCloseTo(v.walker.z);
+    run(400);
+    // The track (a belt at 0.8 m) stops the walker short of z 0.
+    expect(v.walker.z).toBeGreaterThan(0.2);
+    v.renderer.domElement.dispatchEvent(new KeyboardEvent('keyup', { key: 'ArrowUp' }));
+    run(5);
+    const z1 = v.walker.z;
+    run(5);
+    expect(v.walker.z).toBe(z1);
+    key(v, 'Shift');
+    v.renderer.domElement.dispatchEvent(new Event('blur'));
+    key(v, '1');
+    expect(v.view).toBe('orbit');
+    expect(v.controls.enabled).toBe(true);
+  });
+
+  it('s walks back in the walk view instead of reading the summary; walk options are checked', () => {
+    frames();
+    const { v } = view({ walk: { eyeHeight: 1.75 } });
+    v.walkTo({ x: 2, z: 3 }, 0);
+    expect(v.camera.position.y).toBeCloseTo(1.75);
+    key(v, 's');
+    expect([...document.querySelectorAll('[aria-live="polite"]')].map((e) => e.textContent).join('')).toBe('');
+    expect(() => view({ walk: { pace: -1 } })).toThrow(/pace/);
+    expect(() => v.walkTo({ x: Number.NaN, z: 0 })).toThrow(/walkTo/);
+    expect(v.walkWorld.size).toBeGreaterThan(0);
+    // walkKey drives the walk for pages that handle keys themselves.
+    const x0 = v.walker.x;
+    expect(v.walkKey('w', true)).toBe(true);
+    expect(v.walkKey('x', true)).toBe(false);
+    v.walkKey('w', false);
+    v.setView('orbit');
+    expect(v.walkKey('w', true)).toBe(false);
+    expect(v.walker.x).toBe(x0);
+  });
+});
+

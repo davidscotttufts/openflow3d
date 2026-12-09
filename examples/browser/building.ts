@@ -40,6 +40,8 @@ export interface BuildingOptions {
 
 export interface Building {
   group: Group;
+  /** The outside of the walls' line, as given. */
+  bounds: { x0: number; x1: number; z0: number; z1: number };
   /** Hide the walls between the camera and the inside. Call every frame. */
   update(camera: Camera): void;
 }
@@ -258,5 +260,5 @@ export function makeBuilding(o: BuildingOptions): Building {
     // Roof steel and lights only from inside: from above they would cross the view of everything.
     roof.visible = p.y < H + 2;
   };
-  return { group, update };
+  return { group, update, bounds: { x0: o.x0, x1: o.x1, z0: o.z0, z1: o.z1 } };
 }

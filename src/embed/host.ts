@@ -15,7 +15,7 @@ export interface SceneInfo {
   kpis: string[];
 }
 
-const VIEWS = ['orbit', 'plan', 'ride'] as const;
+const VIEWS = ['orbit', 'plan', 'ride', 'walk'] as const;
 const HEATS: readonly (HeatKind | null)[] = ['congestion', 'utilisation', null];
 const finite = (what: string, v: unknown): number => {
   if (typeof v !== 'number' || !Number.isFinite(v)) throw new RangeError(`connectScene.${what} must be a finite number, got ${String(v)}`);
@@ -38,8 +38,8 @@ export interface SceneConnection {
   seek(time: number): void;
   /** Playback speed: a finite number >= 0 (else RangeError). */
   setSpeed(speed: number): void;
-  /** One of 'orbit', 'plan', 'ride' (else RangeError). */
-  setView(view: 'orbit' | 'plan' | 'ride'): void;
+  /** One of 'orbit', 'plan', 'ride', 'walk' (else RangeError). */
+  setView(view: 'orbit' | 'plan' | 'ride' | 'walk'): void;
   /** 'congestion', 'utilisation' or null (else RangeError). */
   setHeat(heat: HeatKind | null): void;
   /** A load id (whole number >= 0) or null (else RangeError). */
