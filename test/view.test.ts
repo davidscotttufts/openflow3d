@@ -329,10 +329,17 @@ describe('FlowView text (i18n)', () => {
 });
 
 describe('FlowView walk view', () => {
-  /** Runs queued animation frames 1/60 s apart. */
+  /**
+   * Runs queued animation frames 1/60 s apart, on a clock the test owns from the start.
+   * performance.now() must be mocked before the view exists: the walk loop stamps its start
+   * with it when a key goes down, and a real clock there (ahead of this one by however long
+   * the view took to build) made the first frame's dt negative under load, so the walker
+   * stepped backwards and the walk sometimes fell short.
+   */
   function frames() {
     let q: FrameRequestCallback[] = [];
-    let now = performance.now();
+    let now = 1000;
+    vi.spyOn(performance, 'now').mockImplementation(() => now);
     vi.stubGlobal('requestAnimationFrame', (f: FrameRequestCallback) => (q.push(f), q.length));
     vi.stubGlobal('cancelAnimationFrame', () => {});
     return (n: number) => {
@@ -340,7 +347,6 @@ describe('FlowView walk view', () => {
         const run = q;
         q = [];
         now += 1000 / 60;
-        vi.spyOn(performance, 'now').mockReturnValue(now);
         for (const f of run) f(now);
       }
     };

@@ -86,7 +86,9 @@ describe('scene link work budget', () => {
       const shown = await showFromLink(link);
       const ms = performance.now() - t0;
       expect(shown).toBe('error');
-      expect(ms).toBeLessThan(1000);
+      // Refused from an estimate: running any of these takes minutes or runs out of memory, so a
+      // generous limit tells the two apart and holds under load (1 s did not).
+      expect(ms).toBeLessThan(15_000);
       expect(alerts()).toEqual([expect.stringMatching(why)]);
       expect(alerts()[0]).toMatch(/^This scenario is too big to open from a link: .*openflow3d build/);
     }
@@ -94,7 +96,7 @@ describe('scene link work budget', () => {
     // A small scene still plays.
     document.body.innerHTML = '<main id="view"></main>';
     expect(await showFromLink(await rawLink(queue))).toBe('shown');
-  }, 60_000);
+  }, 120_000);
 
   it('the encoder refuses to make a link the viewer would refuse, and a link of no scenario', async () => {
     await expect(encodeSceneLink({ scenario: pibtWarmup() }, VERSION)).rejects.toMatchObject({ code: 'over-budget', message: expect.stringMatching(/too big to open from a link/) });

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { Path, Simulation, Sink, Source, Station, StorageAisle, Timeline, vec3 } from '../src/core/index.js';
 
 /** A small but complete system: storage → loop → two stations → back to storage. */
@@ -128,9 +128,21 @@ describe('timeline checkpoints', async () => {
 
   it('warm respects its time budget', () => {
     const tl = new Timeline((sim) => buildScenario(sim, spec), { seed: 7, checkpoints: { every: 900, horizon: 7200 } });
-    const t0 = performance.now();
-    tl.warm(5);
-    // Budget 5 ms; generous slack so a busy CI machine doesn't flake.
-    expect(performance.now() - t0).toBeLessThan(250);
+    // Counted, not timed (a 250 ms wall-clock limit is not safe under load): on a clock that
+    // moves 1 ms each time it is read, a 5 ms budget leaves room to start only a few runs.
+    let clock = 0;
+    const tick = vi.spyOn(performance, 'now').mockImplementation(() => ++clock);
+    const fresh = vi.spyOn(tl as unknown as { fresh: () => unknown }, 'fresh');
+    const advance = vi.spyOn(Simulation.prototype, 'advanceTo');
+    try {
+      tl.warm(5);
+    } finally {
+      tick.mockRestore();
+    }
+    expect(fresh.mock.calls.length).toBeLessThanOrEqual(5);
+    expect(advance.mock.calls.length).toBeLessThanOrEqual(5);
+    expect(fresh.mock.calls.length + advance.mock.calls.length).toBeGreaterThan(0);
+    fresh.mockRestore();
+    advance.mockRestore();
   });
 });

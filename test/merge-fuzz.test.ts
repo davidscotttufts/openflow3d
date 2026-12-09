@@ -5,6 +5,9 @@ import { describe, expect, it } from 'vitest';
 import { Path, Simulation, vec3 } from '../src/core/index.js';
 import { mergeCases, runMergeCase, type MergeResult } from './helpers/merge-fuzz.js';
 
+/** Lets the event loop turn, so Vitest can reach this worker between long runs. */
+const breathe = () => new Promise((r) => setTimeout(r, 0));
+
 const mod = (m: string) => import(m) as Promise<any>;
 const { spawn } = await mod('node:child_process');
 const { existsSync } = await mod('node:fs');
@@ -14,18 +17,20 @@ const proc = (globalThis as any).process;
 const cases = mergeCases(60);
 
 describe('merge fuzz findings', () => {
-  it('three approaches with mixed sizes no longer lock up holding the merge against each other in a ring', () => {
+  it('three approaches with mixed sizes no longer lock up holding the merge against each other in a ring', async () => {
     // Each front load was past its entry against one other approach and waiting for the third.
     for (const i of [29, 31]) {
+      await breathe();
       const r = runMergeCase(cases[i]!, 300, 'first-come');
       expect(r.late, `case ${i} (${r.angles.join('/')})`).toBeGreaterThan(10);
       expect(r.overlaps).toBe(0);
     }
   }, 60_000);
 
-  it('a feeder at more than 90° keeps clear of exit loads behind it, at any belt speeds', () => {
+  it('a feeder at more than 90° keeps clear of exit loads behind it, at any belt speeds', async () => {
     // A load leaning over the exit stopped a hair short of an exit load's way, which the exit then moved into.
     for (const i of [0, 4, 40, 45]) {
+      await breathe();
       const r = runMergeCase(cases[i]!, 300);
       expect(r.overlaps, `case ${i} (${r.angles.join('/')})`).toBe(0);
       expect(r.late).toBeGreaterThan(10);

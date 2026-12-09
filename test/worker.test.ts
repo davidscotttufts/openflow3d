@@ -16,6 +16,11 @@ function fakeWorker(log: number[]): WorkerLike {
   };
 }
 
+// These run whole simulations (up to 3 × 1200 s of goods-to-person and the distribution
+// centre) through the pool: under a second alone, but a full check at load average 51 took
+// one past vitest's 5 s default. 60 s leaves room for that and for CI being about 3× slower.
+const POOL_TIMEOUT = 60_000;
+
 describe('ScenarioPool', () => {
   it('runs scenarios in parallel and returns results in order, matching a direct run', async () => {
     const log: number[] = [];
@@ -28,7 +33,7 @@ describe('ScenarioPool', () => {
     expect(direct.ok && direct.result.kpis).toEqual(res[1]!.kpis);
     expect(log).toHaveLength(3);
     pool.close();
-  });
+  }, POOL_TIMEOUT);
 
   it('replications differ by seed and repeat exactly', async () => {
     const pool = new ScenarioPool(() => fakeWorker([]), 3);
@@ -38,7 +43,7 @@ describe('ScenarioPool', () => {
     expect(a.map((r) => r.kpis)).toEqual(b.map((r) => r.kpis));
     expect(JSON.stringify(a[0]!.kpis)).not.toBe(JSON.stringify(a[1]!.kpis));
     pool.close();
-  });
+  }, POOL_TIMEOUT);
 
   it('rejects an invalid scenario with the problem paths, and keeps working', async () => {
     const pool = new ScenarioPool(() => fakeWorker([]), 1);
@@ -47,5 +52,5 @@ describe('ScenarioPool', () => {
     expect(ok.counters).toBeTypeOf('object');
     pool.close();
     await expect(pool.run(goodsToPersonSpec())).rejects.toThrow(/closed/);
-  });
+  }, POOL_TIMEOUT);
 });

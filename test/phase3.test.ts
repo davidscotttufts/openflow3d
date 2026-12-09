@@ -68,7 +68,9 @@ describe('learned policies', () => {
     const direct = handleRun({ of3dRun: 1, id: 0, scenario: spec, duration: 1200 });
     expect(direct.ok && direct.result.kpis).toEqual(res!.kpis);
     pool.close();
-  });
+    // Two 1200 s runs through the pool: well under a second alone, but past vitest's 5 s
+    // default is possible on a loaded machine (a full check has run at load average 51).
+  }, 60_000);
 
   it('choice features list every reachable vehicle–pickup pair', () => {
     const c = choiceFeatures('assign', {

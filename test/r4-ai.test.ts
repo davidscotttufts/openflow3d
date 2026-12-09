@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { distributionCentreSpec } from '../examples/scenarios/distribution-centre.js';
 import { fulfilmentCentreSpec } from '../examples/scenarios/fulfilment-centre.js';
 import { goodsToPersonSpec } from '../examples/scenarios/goods-to-person.js';
-import { CmaEs, DecisionDriver, ScenarioEnv, agentMarkers, combineMarkers, decisionMarkers, emptyLog, evaluateBatch, languageModelDecider, nearMissMarkers, optimize, runDecisionsSync, surrogateSearch } from '../src/ai/index.js';
+import { CmaEs, DecisionDriver, ScenarioEnv, agentMarkers, combineMarkers, decisionMarkers, emptyLog, evaluateBatch, languageModelDecider, nearMissMarkers, optimize, runDecisions, surrogateSearch } from '../src/ai/index.js';
 import { Crew, Simulation, buildScenario, checkMlp, makePolicy, vec3 } from '../src/core/index.js';
 import { replicateScenario, summarize, validateScenario } from '../src/scenario/index.js';
 import { distFresh } from './helpers/dist.js';
@@ -88,25 +88,30 @@ describe('the decision driver and the language-model adapter refuse misspelt opt
 });
 
 describe('decisions with nothing to choose are never asked', () => {
-  it('order release with every station full is handled by the built-in rule, not offered with no choices', () => {
-    const go = () => {
+  it('order release with every station full is handled by the built-in rule, not offered with no choices', async () => {
+    // Two 1800 s fulfilment-centre runs. Run whole, they held the test worker for over 10 s
+    // on a loaded machine, long enough for Vitest's own messages to it to time out
+    // ("Timeout calling onTaskUpdate"); answering each decision after a turn of the event
+    // loop lets those through. The answers, and so the run, are the same.
+    const go = async () => {
       const sim = new Simulation({ seed: 1 });
       const d = new DecisionDriver(sim);
       buildScenario(sim, fulfilmentCentreSpec(), { policy: (kind) => (kind === 'release' ? d.release() : undefined) });
       const sizes: number[] = [];
-      runDecisionsSync(d, (r) => {
+      await runDecisions(d, async (r) => {
+        await new Promise((ok) => setTimeout(ok, 0));
         const st = (r.view as { stations: { id: string }[] }).stations;
         sizes.push(st.length);
         return st[0]?.id;
       }, 1800);
       return { sizes, asked: d.asked, skipped: d.skipped, kpis: JSON.stringify(sim.metrics.snapshot()) };
     };
-    const a = go();
+    const a = await go();
     expect(a.sizes.length).toBeGreaterThan(50);
     expect(Math.min(...a.sizes)).toBeGreaterThan(0);
     expect(a.skipped).toBeGreaterThan(0);
     expect(a.asked).toBe(a.sizes.length);
-    expect(go()).toEqual(a);
+    expect(await go()).toEqual(a);
   }, 60_000);
 
   it('the RL env never offers an all-zero mask, so invalidAction "error" can finish an episode', () => {

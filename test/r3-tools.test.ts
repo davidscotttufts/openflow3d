@@ -53,13 +53,15 @@ describe('validation bounds the work a scenario can ask for', () => {
     const s = line();
     (s.nodes[1] as any).path.segments = [{ arc: [1, 1e9] }];
     let issues: ReturnType<typeof validateScenario> = [];
-    expect(ms(() => (issues = validateScenario(s)))).toBeLessThan(2000);
+    // Building that path ran out of memory, so a generous limit still tells the two apart and
+    // holds on a machine at load average 100 (2 s did not have that room).
+    expect(ms(() => (issues = validateScenario(s)))).toBeLessThan(15_000);
     expect(issues).toEqual([{ path: 'nodes[1].path.segments[0].arc', message: expect.stringMatching(/at most 3600°/) }]);
     // A spiral of several turns is still fine.
     (s.nodes[1] as any).path.segments = [{ arc: [1.2, 3 * 360, 6] }];
     expect(validateScenario(s)).toEqual([]);
     expect(SCENARIO_LIMITS.maxArcDegrees).toBe(3600);
-  });
+  }, 60_000);
 
   it('refuses a zero time between arrivals, failures or trucks (it made a million events a simulated second)', () => {
     for (const interval of [0, { exp: 0 }, { const: 0 }, { uniform: [0, 0] }, { exp: 0.001 }, { normal: [-10, 1] }])

@@ -238,22 +238,39 @@ describe('sorter', () => {
 
 describe('buffer', () => {
   it('poses waiting loads in order and stays fast with a long queue', () => {
-    const sim = new Simulation({ seed: 1 });
-    const st = new Station(sim, { id: 'st', position: vec3(), processTime: 1e9 });
-    const b = new Buffer(sim, { id: 'b', output: st });
-    const loads: Load[] = [];
-    for (let i = 0; i < 20000; i++) {
-      const l = sim.createLoad({}, 'x');
-      loads.push(l);
-      b.accept(l);
-    }
+    const queue = (n: number) => {
+      const sim = new Simulation({ seed: 1 });
+      const st = new Station(sim, { id: 'st', position: vec3(), processTime: 1e9 });
+      const b = new Buffer(sim, { id: 'b', output: st });
+      const loads: Load[] = [];
+      for (let i = 0; i < n; i++) {
+        const l = sim.createLoad({}, 'x');
+        loads.push(l);
+        b.accept(l);
+      }
+      return { b, loads };
+    };
     const p = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 };
+    const long = queue(20000);
     // The first went straight on to the station; the rest line up from the origin.
-    expect(b.poseOf(loads[1]!, p).x).toBeCloseTo(0);
-    expect(b.poseOf(loads[11]!, p).x).toBeCloseTo(7);
-    const t0 = performance.now();
-    for (const l of loads) b.poseOf(l, p);
-    expect(performance.now() - t0).toBeLessThan(200);
+    expect(long.b.poseOf(long.loads[1]!, p).x).toBeCloseTo(0);
+    expect(long.b.poseOf(long.loads[11]!, p).x).toBeCloseTo(7);
+    // The same 20 000 poseOf calls on a queue 8× shorter and on the long one: about the same
+    // cost if a pose costs the same at any queue length, about 8× more if it scans the queue
+    // (it did: 20 000 poses took seconds). A ratio of two timings in one run, not a limit in
+    // ms, so a loaded machine slows both alike (a 200 ms limit failed at load average 120).
+    const short = queue(2500);
+    const time = (q: { b: Buffer; loads: Load[] }, rounds: number) => {
+      let best = Infinity;
+      for (let k = 0; k < 5; k++) {
+        const t0 = performance.now();
+        for (let r = 0; r < rounds; r++) for (const l of q.loads) q.b.poseOf(l, p);
+        best = Math.min(best, performance.now() - t0);
+      }
+      return best;
+    };
+    const ratio = time(long, 1) / Math.max(time(short, 8), 0.5);
+    expect(ratio).toBeLessThan(4);
   }, 60_000);
 
   it('rejects a non-positive capacity', () => {

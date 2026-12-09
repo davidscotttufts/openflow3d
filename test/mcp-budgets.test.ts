@@ -94,20 +94,24 @@ describe('MCP budgets', () => {
   }, 60_000);
 
   it.skipIf(!built)('a run over the wall-clock limit is stopped with a clear error; the server and its workers carry on', async () => {
-    const s = server({ OPENFLOW3D_MCP_MAX_SECONDS: '2' });
+    // 5 s: room for the ping below to be answered first even on a loaded machine.
+    const s = server({ OPENFLOW3D_MCP_MAX_SECONDS: '5' });
     try {
-      // A finest time step for a week: hundreds of millions of steps, far over 2 s.
+      // A finest time step for a week: hundreds of millions of steps, far over 5 s.
       const slow = { ...queue, dt: 0.0001 };
       const t0 = Date.now();
       const pending = s.tool('run_scenario', { scenario: slow, duration: 7 * 86400 });
-      // The protocol answers while it runs.
-      const p0 = Date.now();
+      // The protocol answers while it runs: the ping's answer comes before the run is stopped.
+      // An order, not a time (a 1 s limit on the ping could fail under load); were the run
+      // holding the server, the ping would be answered only after it.
+      let stopped = false;
+      void pending.then(() => (stopped = true));
       expect((await s.call('ping')).result).toBeDefined();
-      expect(Date.now() - p0).toBeLessThan(1000);
+      expect(stopped).toBe(false);
       const r = await pending;
       expect(r.isError).toBe(true);
-      expect(r.content[0].text).toMatch(/run_scenario was stopped: it ran over this server's limit of 2 s of wall-clock time per call \(set OPENFLOW3D_MCP_MAX_SECONDS/);
-      expect(Date.now() - t0).toBeLessThan(20_000);
+      expect(r.content[0].text).toMatch(/run_scenario was stopped: it ran over this server's limit of 5 s of wall-clock time per call \(set OPENFLOW3D_MCP_MAX_SECONDS/);
+      expect(Date.now() - t0).toBeLessThan(60_000);
       // The same as a task: the task fails with that message.
       const created = await s.tool('run_scenario', { scenario: slow, duration: 7 * 86400 }, TASKS);
       let got;
@@ -122,7 +126,7 @@ describe('MCP budgets', () => {
     } finally {
       s.close();
     }
-  }, 90_000);
+  }, 180_000);
 
   it.skipIf(!built)('a huge show_scenario does not block ping', async () => {
     const s = server();

@@ -115,11 +115,16 @@ describe('runScenario, KpiRecorder', () => {
 
   it('a tiny every costs one row per step, not every/dt work', () => {
     const sim = quiet();
-    const rec = new KpiRecorder(sim, [{ name: 'x', value: () => 1 }], 1e-9);
-    const t0 = performance.now();
+    const rec = new KpiRecorder(sim, [{ name: 'x', value: () => 1 }], 1e-6);
+    // Counted, not timed (a 2 s wall-clock limit could fail under load): how often the
+    // recorder reads its interval. Stepping the next sample time one interval at a time reads
+    // it dt / every = 20 000 times a step; jumping there reads it a few dozen times at most.
+    let reads = 0;
+    Object.defineProperty(rec, 'every', { get: () => (reads++, 1e-6) });
+    const steps = sim.stepCount;
     sim.run(2);
-    expect(performance.now() - t0).toBeLessThan(2000);
     expect(rec.rows.length).toBe(100);
+    expect(reads / (sim.stepCount - steps)).toBeLessThan(100);
   });
 
   it('more than maxRows rows throws a clear error', () => {

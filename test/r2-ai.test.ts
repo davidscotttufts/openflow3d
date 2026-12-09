@@ -1,6 +1,6 @@
 // Round-2 gaps in the AI layer, the MCP server and the data modules: each test
 // here failed before its fix.
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { markdown } from '../bench/agents/runner.js';
 import { Simulation, replicateScenario, compareScenarios, buildScenario, validateScenario, vda5050Report, vda5050Topic } from '../src/core/index.js';
 import { CmaEs, ReplayCursor, ScenarioEnv, applyVariables, diffScenarios, evaluateBatch, languageModelDecider, optimize } from '../src/ai/index.js';
@@ -125,9 +125,18 @@ describe('decision replay and language-model options', () => {
     const never = { name: 'never', complete: () => new Promise<string>(() => {}) };
     const d = languageModelDecider({ model: never, timeoutMs: 20, retries: 1 });
     const req = { id: 1, t: 0, owner: 'amr', point: 'assign', view: { tasks: [], vehicles: [] } } as any;
-    const t0 = Date.now();
-    expect(await d.decide(req)).toBeUndefined();
-    expect(Date.now() - t0).toBeLessThan(2000);
+    // On fake timers, not a 2 s wall-clock limit: two tries of 20 ms each must give up by 40 ms.
+    vi.useFakeTimers();
+    try {
+      let answer: unknown = 'pending';
+      void d.decide(req).then((a) => (answer = a));
+      await vi.advanceTimersByTimeAsync(39);
+      expect(answer).toBe('pending');
+      await vi.advanceTimersByTimeAsync(1);
+      expect(answer).toBeUndefined();
+    } finally {
+      vi.useRealTimers();
+    }
     expect(d.stats).toMatchObject({ errors: 2, fallbacks: 1 });
   });
 });
@@ -397,10 +406,12 @@ describe.runIf(built)('CLI --streams and the env server', () => {
     const secret = join(dir, 'secret.txt');
     writeFileSync(secret, 'TOP-SECRET-LINE\n');
     const env = new URL('../bin/openflow3d-env.mjs', import.meta.url).pathname;
-    const r = spawnSync(node, [env], { input: `${JSON.stringify({ id: 1, method: 'create', params: { scenario: secret, drive: ['x'] } })}\n${JSON.stringify({ id: 2, method: 'constructor' })}\n`, encoding: 'utf8' });
+    const r = spawnSync(node, [env], { input: `${JSON.stringify({ id: 1, method: 'create', params: { scenario: secret, drive: ['x'] } })}\n${JSON.stringify({ id: 2, method: 'constructor' })}\n`, encoding: 'utf8', timeout: 30_000 });
     const [a, b] = r.stdout.trim().split('\n').map((l: string) => JSON.parse(l));
     expect(a.error.message).toMatch(/the file is not valid JSON/);
     expect(r.stdout).not.toMatch(/TOP-SECRET/);
     expect(b.error.message).toMatch(/Unknown method "constructor"/);
-  });
+    // Starts a Node process: about 0.1 s alone, but process start-up under heavy load can pass
+    // vitest's 5 s default. The child is killed at 30 s, so the test gets a little longer.
+  }, 40_000);
 });

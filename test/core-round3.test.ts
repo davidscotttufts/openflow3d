@@ -253,10 +253,17 @@ describe('clock: Timeline.warm, sim.on and option keys', () => {
   it('checkpoints.keep is capped with a clear error, and warm keeps to its budget', () => {
     expect(() => new Timeline(build, { checkpoints: { every: 0.001, keep: 1e9, horizon: 100 } })).toThrow(/keep must be a whole number from 1 to 1000/);
     const tl = new Timeline(build, { checkpoints: { every: 0.001, keep: 1000, horizon: 100 } });
-    const t0 = performance.now();
-    tl.warm(5);
     // Before: every spare run was built up front, whatever the budget (531 ms for 100k on a 5 ms budget).
-    expect(performance.now() - t0).toBeLessThan(150);
+    // Counted, not timed (a 150 ms wall-clock limit failed under load): on a clock that moves
+    // 1 ms each time it is read, a 5 ms budget leaves room to start only a handful of runs.
+    let clock = 0;
+    const tick = vi.spyOn(performance, 'now').mockImplementation(() => ++clock);
+    const fresh = vi.spyOn(tl as unknown as { fresh: () => unknown }, 'fresh');
+    tl.warm(5);
+    expect(fresh.mock.calls.length).toBeGreaterThan(0);
+    expect(fresh.mock.calls.length).toBeLessThanOrEqual(5);
+    tick.mockRestore();
+    fresh.mockRestore();
     tl.warmAll();
     expect(tl.checkpoints.length).toBeGreaterThan(500);
     expect(() => tl.warm(NaN)).toThrow(/budgetMs/);
