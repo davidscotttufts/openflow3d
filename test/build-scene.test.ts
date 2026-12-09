@@ -71,14 +71,43 @@ describe('scene builder', async () => {
     expect(data.models['load:big'].src).toBe('b/tote.glb');
   });
 
-  it.skipIf(!built)('refuses a Draco-compressed model at build time, naming the file (pages have no Draco decoder)', () => {
-    const draco = { asset: { version: '2.0' }, extensionsUsed: ['KHR_draco_mesh_compression'], extensionsRequired: ['KHR_draco_mesh_compression'] };
-    writeFileSync(join(dir, 'draco.gltf'), JSON.stringify(draco));
-    writeFileSync(join(dir, 'draco.json'), JSON.stringify({ 'load:tote': 'draco.gltf' }));
-    expect(() => mod.buildScenePage({ scenario: goodsToPersonSpec(), modelsFile: join(dir, 'draco.json') })).toThrow(
-      'slot "load:tote" (draco.gltf): Draco files need decoder files and can\'t be embedded offline; use meshopt (assets optimize)',
-    );
-  });
+  // A real Draco GLB (a box from boxMesh, compressed with gltf-transform's `draco` command).
+  const dracoGlb = new URL('./fixtures/draco-box.glb', import.meta.url).pathname;
+  const cli = new URL('../bin/openflow3d.mjs', import.meta.url).pathname;
+  const dracoSays = /slot "load:tote" \(tote\.glb\): the model is Draco-compressed \(KHR_draco_mesh_compression\), which a built page can't decode \(it loads no decoder files\)\. Recompress it with meshopt: openflow3d assets optimize <in\.glb> <out\.glb> \(runs gltfpack\), or gltfpack -cc/;
+  const dracoDir = () => {
+    const d = mkdtempSync(join(dir, 'draco-'));
+    writeFileSync(join(d, 'tote.glb'), fsMod.readFileSync(dracoGlb));
+    writeFileSync(join(d, 'scen.json'), JSON.stringify(goodsToPersonSpec()));
+    return d;
+  };
+  const run = (cwd: string, ...args: string[]) => spawnSync(execPath, [cli, ...args], { cwd, encoding: 'utf8', timeout: 55_000 });
+
+  it.skipIf(!built)('a Draco model fails the page build, never the page: builder API', () => {
+    const d = dracoDir();
+    writeFileSync(join(d, 'models.json'), JSON.stringify({ 'load:tote': 'tote.glb' }));
+    expect(() => mod.buildScenePage({ scenario: goodsToPersonSpec(), modelsFile: join(d, 'models.json') })).toThrow(dracoSays);
+  }, 60_000);
+
+  it.skipIf(!built)('a Draco model fails the page build, never the page: openflow3d build --models', () => {
+    const d = dracoDir();
+    writeFileSync(join(d, 'models.json'), JSON.stringify({ 'load:tote': 'tote.glb' }));
+    const r = run(d, 'build', 'scen.json', '-o', 'scene.html', '--models', 'models.json');
+    expect(r.status).toBe(1);
+    expect(r.stderr).toMatch(dracoSays);
+    expect(fsMod.existsSync(join(d, 'scene.html'))).toBe(false);
+  }, 60_000);
+
+  it.skipIf(!built)('a Draco model fails the page build, never the page: models add warns, then build refuses', () => {
+    const d = dracoDir();
+    const add = run(d, 'models', 'add', 'load:tote', 'tote.glb', '--models', 'models.json');
+    expect(add.status).toBe(0); // loadModels can still use it, with a dracoDecoderPath
+    expect(add.stderr).toMatch(/warning: tote\.glb: the model is Draco-compressed .*Recompress it with meshopt.*openflow3d build refuses it; loadModels needs \{ dracoDecoderPath \} for it\./);
+    const r = run(d, 'build', 'scen.json', '-o', 'scene.html', '--models', 'models.json');
+    expect(r.status).toBe(1);
+    expect(r.stderr).toMatch(dracoSays);
+    expect(fsMod.existsSync(join(d, 'scene.html'))).toBe(false);
+  }, 60_000);
 
   it.skipIf(!built)('rejects unknown view settings at build time', () => {
     const scenario = goodsToPersonSpec();
