@@ -194,7 +194,8 @@ export class FlowView {
   private calloutOpts: { threshold: number; max: number } | null = null;
   private readonly callouts: { el: HTMLDivElement; at: Vector3 | null }[] = [];
   private markerFn: ((sim: Simulation) => readonly ViewMarker[]) | null = null;
-  private readonly markerEls: { el: HTMLDivElement; at: Vector3 }[] = [];
+  /** Marker labels: the element, its anchor, its estimated size in px (from its text, no layout read) and a leader line, made when first needed. */
+  private readonly markerEls: { el: HTMLDivElement; at: Vector3; w: number; h: number; leader?: HTMLDivElement }[] = [];
   private readonly describe: (load: Load, sim: Simulation) => string;
   private readonly describeNode: (node: FlowNode, sim: Simulation) => string | null;
   private pointerMoved = false;
@@ -1392,8 +1393,8 @@ export class FlowView {
    */
   setMarkers(fn: ((sim: Simulation) => readonly ViewMarker[]) | null): void {
     this.markerFn = fn;
-    if (!fn) for (const m of this.markerEls) m.el.style.display = 'none';
-    else this.updateMarkers();
+    if (fn) this.updateMarkers();
+    else for (const m of this.markerEls) for (const e of [m.el, m.leader]) if (e) e.style.display = 'none';
   }
 
   private updateMarkers(): void {
@@ -1403,15 +1404,21 @@ export class FlowView {
     while (this.markerEls.length < list.length) {
       const el = overlay(this.container, 'of3d-marker', this.theme);
       el.setAttribute('aria-hidden', 'true');
-      this.markerEls.push({ el, at: new Vector3() });
+      this.markerEls.push({ el, at: new Vector3(), w: 0, h: 0 });
     }
     this.markerEls.forEach((m, i) => {
       const k = list[i];
       if (!k) {
-        m.el.style.display = 'none';
+        for (const e of [m.el, m.leader]) if (e) e.style.display = 'none';
         return;
       }
-      if (m.el.textContent !== k.text) m.el.textContent = k.text;
+      if (m.el.textContent !== k.text) {
+        m.el.textContent = k.text;
+        // 12px text, 1.4 line height, 6 × 9 px padding and a 3 px border: about 6.6 px a character.
+        const lines = k.text.split('\n');
+        m.w = Math.max(...lines.map((l) => l.length)) * 6.6 + 21;
+        m.h = lines.length * 16.8 + 12;
+      }
       const border = `3px solid #${(k.color ?? this.theme.highlight).toString(16).padStart(6, '0')}`;
       if (m.el.style.borderLeft !== border) m.el.style.borderLeft = border;
       m.el.style.display = 'block';
@@ -1425,14 +1432,53 @@ export class FlowView {
     const w = this.container.clientWidth;
     const h = this.container.clientHeight;
     const v = new Vector3();
-    for (const m of this.markerEls) {
-      if (m.el.style.display === 'none') continue;
+    const shown: { m: FlowView["markerEls"][number]; x: number; y: number; z: number; i: number; dy: number }[] = [];
+    this.markerEls.forEach((m, i) => {
+      if (m.el.style.display === 'none') return;
       v.copy(m.at).project(this.camera);
       const x = (v.x * 0.5 + 0.5) * w;
       const y = (-v.y * 0.5 + 0.5) * h;
       const off = v.z > 1 || x < 0 || y < 0 || x > w || y > h;
       m.el.style.visibility = off ? 'hidden' : 'visible';
-      m.el.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px) translate(-50%, -100%)`;
+      if (!off) shown.push({ m, x, y, z: v.z, i, dy: 0 });
+      else if (m.leader) m.leader.style.display = 'none';
+    });
+    // Declutter: nearest first (then text, then order), each label moved up just
+    // clear of the ones already placed. A pure function of this frame, so
+    // renderAt(t) lays out the same whatever came before; labels that don't
+    // overlap stay where they are.
+    if (shown.length > 1) {
+      shown.sort((a, b) => a.z - b.z || (a.m.el.textContent! < b.m.el.textContent! ? -1 : a.m.el.textContent! > b.m.el.textContent! ? 1 : a.i - b.i));
+      shown.forEach((s, k) => {
+        for (let moved = true; moved; ) {
+          moved = false;
+          const bottom = s.y - s.dy;
+          for (let j = 0; j < k; j++) {
+            const o = shown[j]!;
+            const ob = o.y - o.dy;
+            if (Math.abs(s.x - o.x) * 2 < s.m.w + o.m.w && bottom > ob - o.m.h && bottom - s.m.h < ob) {
+              s.dy = s.y - (ob - o.m.h) + 2;
+              moved = true;
+            }
+          }
+        }
+      });
+    }
+    for (const { m, x, y, dy } of shown) {
+      m.el.style.transform = `translate(${Math.round(x)}px, ${Math.round(y - dy)}px) translate(-50%, -100%)`;
+      // A leader line back to the point when the label moved more than its own height.
+      if (dy > m.h && !m.leader) {
+        m.leader = document.createElement('div');
+        m.leader.setAttribute('aria-hidden', 'true');
+        m.leader.style.cssText = 'position:absolute;left:0;top:0;width:1px;pointer-events:none;z-index:1';
+        this.container.appendChild(m.leader);
+      }
+      if (m.leader) {
+        m.leader.style.display = dy > m.h ? 'block' : 'none';
+        m.leader.style.background = m.el.style.borderLeftColor || '#888';
+        m.leader.style.height = `${Math.round(dy)}px`;
+        m.leader.style.transform = `translate(${Math.round(x)}px, ${Math.round(y - dy)}px)`;
+      }
     }
   }
 
@@ -1810,7 +1856,7 @@ export class FlowView {
     this.heatLayer.dispose();
     this.labelEl.remove();
     for (const c of this.callouts) c.el.remove();
-    for (const m of this.markerEls) m.el.remove();
+    for (const m of this.markerEls) m.el.remove(), m.leader?.remove();
     this.legendEl.remove();
     this.tooltipEl?.remove();
     this.liveEl.remove();
