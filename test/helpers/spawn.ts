@@ -28,7 +28,11 @@ export function runAsync(cmd: string, args: string[], opts: { cwd?: string; time
       clearTimeout(timer);
       resolve({ code, out, err });
     });
-    child.stdin.end(opts.input ?? '');
+    // A child that exits before reading its input (or fails to start) closes the pipe: writing then
+    // raises EPIPE on stdin, which would surface as an unhandled error. The exit code and output
+    // still come through 'close'; the write simply had no reader.
+    child.stdin.on('error', () => {});
+    if (child.exitCode === null && !child.killed && child.stdin.writable) child.stdin.end(opts.input ?? '');
   });
 }
 

@@ -4,9 +4,21 @@
 import { describe, expect, it } from 'vitest';
 import { TASKS } from '../bench/agents/tasks.js';
 import { grade } from '../bench/agents/grade.js';
-import { markdown, runBench, wilson } from '../bench/agents/runner.js';
+import { runBench, wilson } from '../bench/agents/runner.js';
 import { carefulScript, mockProvider, type Script } from '../bench/agents/providers/mock.js';
 import type { ScenarioSpec } from '../src/core/index.js';
+import { runNode } from './helpers/spawn.js';
+
+const mod = (m: string) => import(m) as Promise<any>;
+const { existsSync } = await mod('node:fs');
+const { fileURLToPath } = await mod('node:url');
+const proc = (globalThis as any).process;
+// tsx's command line, next to its esm/api entry (OF3D_TSX points at another copy, as in bench-pins.test.ts).
+const tsxCli = ((): string | null => {
+  const api = proc.env.OF3D_TSX ? new URL(proc.env.OF3D_TSX) : new URL('../node_modules/tsx/dist/esm/api/index.mjs', import.meta.url);
+  const cli = fileURLToPath(new URL('../../cli.mjs', api));
+  return existsSync(cli) ? cli : null;
+})();
 
 const task = (id: string) => {
   const t = TASKS.find((x) => x.id === id);
@@ -22,8 +34,13 @@ describe('assistant benchmark tasks', () => {
     expect(new Set(TASKS.map((t) => t.category))).toEqual(new Set(['conveyors', 'stations', 'crews', 'fleets', 'storage', 'sorters', 'failures', 'demand', 'docks']));
   });
 
-  it('runs every task through the mock and grades every reference scenario correct', async () => {
-    const r = await runBench(TASKS, mockProvider(), { tries: 1, maxUsd: 100, concurrency: 4 });
+  // In a child process (test/helpers/agents-bench-run.ts): the mock answers at once, so the run never
+  // yields, and in the Vitest worker it would block the worker's RPC for 40 s or more under load.
+  it.skipIf(!tsxCli && !proc.env.OF3D_REQUIRE_BUILD)('runs every task through the mock and grades every reference scenario correct', async () => {
+    if (!tsxCli) throw new Error('tsx (a devDependency) is not installed: run `npm ci` (or point OF3D_TSX at tsx/esm/api)');
+    const ran = await runNode([tsxCli, fileURLToPath(new URL('./helpers/agents-bench-run.ts', import.meta.url))], { timeout: 170_000 });
+    expect(ran.code, ran.err.slice(-2000)).toBe(0);
+    const { result: r, markdown: md } = JSON.parse(ran.out.trim().split('\n').at(-1)!) as { result: Awaited<ReturnType<typeof runBench>>; markdown: string };
     const wrong = r.attempts.filter((a) => a.outcome !== 'correct').map((a) => `${a.task}: ${a.reason}`);
     expect(wrong).toEqual([]);
     expect(r.summary.correct).toBe(30);
@@ -33,10 +50,9 @@ describe('assistant benchmark tasks', () => {
     expect(r.provenance).toMatchObject({ provider: 'mock', model: 'mock-scripted', tries: 1, toolCap: 8, gradeSeeds: [1, 2, 3] });
     expect(r.provenance.engine).toMatch(/^\d+\.\d+\.\d+/);
     expect(r.summary.costUsd).toBeGreaterThan(0);
-    const md = markdown(r);
     expect(md).toContain('| correct | 30 |');
     expect(md).toContain('95% Wilson interval');
-    expect(JSON.parse(JSON.stringify(r)).attempts).toHaveLength(30);
+    expect(r.attempts).toHaveLength(30);
   }, 180_000);
 });
 
