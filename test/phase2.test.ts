@@ -1,5 +1,6 @@
 // Phase 2 of the AI roadmap: agents, recorded decisions, outside deciders.
 import { describe, expect, it } from 'vitest';
+import { runYielding } from './helpers/yielding.js';
 import { type FleetFn, makeFleetRun } from './helpers/phase2.js';
 import { DecisionDriver, DivergenceError, ReplayCursor, crewAgents, emptyLog, fleetAgents, languageModelDecider, recordPolicy, replayPolicy, runDecisions, runDecisionsSync } from '../src/ai/index.js';
 import { Crew, type CrewPolicy, type FleetPolicy, Path, Simulation, Sink, Source, Station, fleetRandom, vec3 } from '../src/core/index.js';
@@ -7,13 +8,13 @@ import { Crew, type CrewPolicy, type FleetPolicy, Path, Simulation, Sink, Source
 const run: FleetFn = makeFleetRun();
 
 describe('agents', () => {
-  it('fleet agents with no policies of their own behave exactly like the pool', () => {
-    expect(run.fingerprint(() => fleetAgents())).toBe(run.fingerprint());
-    expect(run.fingerprint(() => fleetAgents(), 'fulfilment', 600)).toBe(run.fingerprint(undefined, 'fulfilment', 600));
+  it('fleet agents with no policies of their own behave exactly like the pool', async () => {
+    expect(await run.fingerprintAsync(() => fleetAgents())).toBe(await run.fingerprintAsync());
+    expect(await run.fingerprintAsync(() => fleetAgents(), 'fulfilment', 600)).toBe(await run.fingerprintAsync(undefined, 'fulfilment', 600));
   }, 60_000);
 
-  it('crew agents with no policies of their own behave exactly like the pool', () => {
-    const crewRun = (policy?: CrewPolicy) => {
+  it('crew agents with no policies of their own behave exactly like the pool', async () => {
+    const crewRun = async (policy?: CrewPolicy) => {
       const sim = new Simulation({ seed: 3 });
       const crew = new Crew(sim, { id: 'crew', home: vec3(0, 0, 4), size: 2, policy });
       const done = new Sink(sim, { id: 'done' });
@@ -22,34 +23,34 @@ describe('agents', () => {
         const feed = sim.track({ id: `f${i}`, path: Path.line(vec3(x, 0.8, -4), vec3(x, 0.8, -0.6)) }).connect(st);
         new Source(sim, { id: `in${i}`, output: feed, interval: (s) => s.rng.exp(45) });
       });
-      sim.run(3600);
+      await runYielding(sim, 3600);
       return JSON.stringify([sim.metrics.snapshot(), crew.members.map((m) => m.walked)]);
     };
     const agents = crewAgents();
-    expect(crewRun(agents)).toBe(crewRun());
+    expect(await crewRun(agents)).toBe(await crewRun());
     expect(agents.agents.map((a) => a.id)).toEqual(['crew/0', 'crew/1']);
     // A person who never volunteers is never granted a new task.
     const lazy = crewAgents({ policyFor: (a) => (a.index === 1 ? { propose: () => null } : undefined) });
-    crewRun(lazy);
+    await crewRun(lazy);
     expect(lazy.granted.get('crew/1') ?? 0).toBe(0);
     expect(lazy.granted.get('crew/0')).toBeGreaterThan(0);
-  });
+  }, 60_000); // about a second alone, past the 5 s default under load
 
-  it('a vehicle that always declines is never sent; attributes are seeded and do not change the run', () => {
+  it('a vehicle that always declines is never sent; attributes are seeded and do not change the run', async () => {
     const lazy = fleetAgents({ policyFor: (a) => (a.index === 0 ? { propose: () => null } : undefined) });
-    run.fingerprint(() => lazy);
+    await run.fingerprintAsync(() => lazy);
     expect(lazy.granted.has(lazy.agents[0]!.id)).toBe(false);
     expect(lazy.granted.size).toBeGreaterThan(0);
 
     const attrs = () => fleetAgents({ attributes: (_a, rng) => ({ skill: rng.range(0.8, 1.2) }) });
     const a1 = attrs();
-    const fp = run.fingerprint(() => a1);
-    expect(fp).toBe(run.fingerprint());
+    const fp = await run.fingerprintAsync(() => a1);
+    expect(fp).toBe(await run.fingerprintAsync());
     const a2 = attrs();
-    run.fingerprint(() => a2);
+    await run.fingerprintAsync(() => a2);
     expect(a2.agents.map((a) => a.attrs.skill)).toEqual(a1.agents.map((a) => a.attrs.skill));
     expect(new Set(a1.agents.map((a) => a.attrs.skill)).size).toBe(a1.agents.length);
-  });
+  }, 60_000); // about a second alone, past the 5 s default under load
 });
 
 describe('recording and replay', () => {
@@ -63,7 +64,7 @@ describe('recording and replay', () => {
     expect(cursor.done).toBe(true);
     // Slower vehicles: the run asks different questions at different times.
     expect(() => run.fingerprint(() => replayPolicy(log, fleetRandom), 'distribution', 1800, { speed: 0.7 })).toThrow(DivergenceError);
-  });
+  }, 60_000); // about a second alone, past the 5 s default under load
 });
 
 describe('decision driver', () => {
@@ -87,7 +88,7 @@ describe('decision driver', () => {
     expect(a.fp.asked).toBeGreaterThan(10);
     expect(a.fp.delivered).toBeGreaterThan(0);
     expect(run.fingerprint(() => replayPolicy<FleetPolicy>(a.log, ['assign']))).toBe(a.fp.text);
-  });
+  }, 60_000); // about a second alone, past the 5 s default under load
 
   it('a language model through the adapter: cached replay is exact, budgets and bad answers fall back', async () => {
     // A "model" that answers at random (its own generator, not the simulation's).

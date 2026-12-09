@@ -1,6 +1,7 @@
 // Round-3 gap fixes: scenario diff, event logs, fitting, calibration, observed
 // state, shadow mode, live VDA 5050 / MQTT and the assistant benchmark's inputs.
 import { describe, expect, it, vi } from 'vitest';
+import { runYielding } from './helpers/yielding.js';
 import { LiveFleet, Simulation, connectMqtt, connectWebSocket, mqttConnect, vda5050Report } from '../src/core/index.js';
 import { diffScenarios } from '../src/ai/diff.js';
 import { readEventLog, toOcel } from '../src/data/eventlog.js';
@@ -216,20 +217,20 @@ describe('sanity checks: a reject sink that received nothing', () => {
     const { FlowMonitor, sanityChecks } = await import('../src/ai/checks.js');
     const { readFileSync } = await mod('node:fs');
     const spec = JSON.parse(readFileSync(new URL('../examples/scenarios/fulfilment-centre.json', import.meta.url), 'utf8'));
-    const checkOf = (s: unknown) => {
+    const checkOf = async (s: unknown) => {
       const sim = new Simulation({ seed: 3, dt: 0.05 });
       const built = buildScenario(sim, s as never);
       const mon = new FlowMonitor(sim);
-      sim.run(600);
+      await runYielding(sim, 600); // sim.run, letting the test worker answer: 12 000 steps of the fulfilment centre
       const kpis = Object.fromEntries(built.kpis.map((k) => [k.name, k.value(sim)]));
       return sanityChecks(sim, mon, kpis).find((c) => c.name === 'sinks reached')!;
     };
-    const c = checkOf(spec);
+    const c = await checkOf(spec);
     expect(c.status).toBe('pass');
     expect(c.detail).toMatch(/reject \(fed only by a sorter's reject chute\) received nothing: no load was rejected/);
     // A plain sink nothing feeds is still a warning (and the reject note comes with it).
     const extra = { ...spec, nodes: [...spec.nodes, { type: 'sink', id: 'lonely' }] };
-    const w = checkOf(extra);
+    const w = await checkOf(extra);
     expect(w.status).toBe('warn');
     expect(w.detail).toMatch(/^Nothing reached lonely:/);
   }, 120_000);

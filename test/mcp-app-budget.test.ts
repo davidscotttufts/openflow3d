@@ -28,7 +28,9 @@ describe('MCP Apps view work budget', () => {
     for (let i = 0; i < 200; i++) nodes.push({ type: 'aisle', id: `a${i}`, position: [i * 3, 0, 0], levels: 200, bays: 5000, depth: 2 });
     const t0 = performance.now();
     toView({ jsonrpc: '2.0', method: 'ui/notifications/tool-result', params: { structuredContent: { scene: { scenario: { version: 1, nodes } } } } });
-    expect(performance.now() - t0).toBeLessThan(1000);
+    // Refused from an estimate: building 800 million slots would take minutes or run out of
+    // memory, so a generous limit tells the two apart and holds under load (1 s did not).
+    expect(performance.now() - t0).toBeLessThan(15_000);
     expect(mounted).toHaveLength(0);
     expect([...document.querySelectorAll('[role=alert]')].map((e) => e.textContent)).toEqual([expect.stringMatching(/^This scenario is too big to open in this view: 800 million storage slots/)]);
 
@@ -36,5 +38,5 @@ describe('MCP Apps view work budget', () => {
     toView({ jsonrpc: '2.0', method: 'ui/notifications/tool-result', params: { structuredContent: { scene: { scenario: queue } } } });
     expect(mounted).toHaveLength(1);
     expect(document.querySelectorAll('[role=alert]')).toHaveLength(0);
-  });
+  }, 60_000);
 });

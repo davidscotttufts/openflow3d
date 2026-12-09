@@ -1,6 +1,7 @@
 // Core engine and equipment: bugs and input checks found by the second independent review.
 // Every test here failed before its fix.
 import { describe, expect, it, vi } from 'vitest';
+import { runYielding } from './helpers/yielding.js';
 import {
   Buffer,
   CollisionWorld,
@@ -103,26 +104,26 @@ describe('fleet lockups with reserve traffic', () => {
     return { sim, f, warnings, delivered };
   };
 
-  it('detects a lockup, warns, and untangles it instead of stopping for good', () => {
+  it('detects a lockup, warns, and untangles it instead of stopping for good', async () => {
     const { sim, warnings, delivered } = dense('reserve');
-    sim.run(1800);
+    await runYielding(sim, 1800); // sim.run, letting the test worker answer as it runs
     // 20 vehicles on an 8 × 6 grid used to deliver nothing at all, with no sign why.
     expect(sim.metrics.count('amr.deadlocks')).toBeGreaterThan(0);
     expect(warnings.some((w) => w.includes('"amr": vehicles locked up') && w.includes('pibt'))).toBe(true);
     const before = delivered();
     expect(before).toBeGreaterThan(20);
-    sim.run(1800);
+    await runYielding(sim, 1800);
     expect(delivered() - before).toBeGreaterThan(20);
   }, 60_000);
 
-  it('counts nothing on a fleet that keeps moving, or while a vehicle is down', () => {
+  it('counts nothing on a fleet that keeps moving, or while a vehicle is down', async () => {
     const ok = dense('pibt');
-    ok.sim.run(1200);
+    await runYielding(ok.sim, 1200);
     expect(ok.sim.metrics.count('amr.deadlocks')).toBe(0);
     const { sim, f } = dense('reserve', 4);
-    sim.run(60);
+    await runYielding(sim, 60);
     failures(sim).set('amr/vehicle/0', true);
-    sim.run(1200);
+    await runYielding(sim, 1200);
     expect(f.vehicles[0]!.down).toBe(true);
     expect(sim.metrics.count('amr.deadlocks')).toBe(0);
   }, 60_000);

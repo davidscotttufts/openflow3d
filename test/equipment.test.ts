@@ -17,6 +17,7 @@ import {
   monitor,
   vec3,
 } from '../src/core/index.js';
+import { runScenarioYielding } from './helpers/yielding.js';
 
 /** A 40 m oval: two 10 m straights joined by half circles of radius 3.18 m. */
 const oval = () => Path.from(vec3(0, 0.8, 0)).straight(10).arc(10 / Math.PI, 180).straight(10).arc(10 / Math.PI, 180).build();
@@ -163,7 +164,7 @@ describe('pallets and trucks', () => {
     expect(sim.metrics.count('out-dock.loads')).toBeLessThanOrEqual(sim.metrics.count('pal.pallets'));
     expect(sim.metrics.count('out-dock.trucks')).toBeGreaterThan(0);
     expect(sim.metrics.count('in-dock.loads')).toBe(4 * sim.metrics.count('in-dock.trucks') + (sim.metrics.count('in-dock.loads') % 4));
-  });
+  }, 60_000); // about a second alone, past the 5 s default under load
 });
 
 describe('pallet stacks', () => {
@@ -206,12 +207,12 @@ describe('determinism with the new equipment', () => {
 
 describe('distribution centre scenario', async () => {
   const { distributionCentreSpec } = await import('../examples/scenarios/distribution-centre.js');
-  const { runScenario, validateScenario, scenarioTimeline } = await import('../src/core/index.js');
+  const { validateScenario, scenarioTimeline } = await import('../src/core/index.js');
 
-  it('is valid and keeps every case, from inbound truck to outbound pallet', () => {
+  it('is valid and keeps every case, from inbound truck to outbound pallet', async () => {
     const spec = distributionCentreSpec();
     expect(validateScenario(spec)).toEqual([]);
-    const { sim } = runScenario(spec, { duration: 3 * 3600 });
+    const { sim } = await runScenarioYielding(spec, { duration: 3 * 3600 });
     const m = (k: string) => sim.metrics.count(k);
     expect(m('depal.cases')).toBeGreaterThan(1000);
     expect(m('sorter.inducted') - m('sorter.sorted')).toBeLessThan(20); // only cases riding the loop
@@ -219,7 +220,7 @@ describe('distribution centre scenario', async () => {
     expect(palletized).toBeLessThanOrEqual(m('sorter.sorted'));
     expect(m('sorter.sorted') - palletized).toBeLessThan(40); // only cases still on the chutes
     expect(m('out-1.loads') + m('out-2.loads') + m('out-3.loads')).toBeGreaterThan(60);
-  });
+  }, 60_000); // about a second alone, past the 5 s default under load
 
   it('reports field paths for mistakes in the new node types', () => {
     const spec = distributionCentreSpec() as unknown as { nodes: Record<string, unknown>[] };
@@ -241,7 +242,7 @@ describe('distribution centre scenario', async () => {
     tl.seek(200);
     tl.seek(1500);
     expect(JSON.stringify(tl.sim.metrics.snapshot())).toBe(a);
-  });
+  }, 60_000); // about a second alone, past the 5 s default under load
 });
 
 describe('spiral conveyors', () => {
@@ -279,9 +280,9 @@ describe('fleet standoffs', () => {
 
   it('the distribution centre never stalls, whatever the seed', async () => {
     const { distributionCentreSpec } = await import('../examples/scenarios/distribution-centre.js');
-    const { runScenario } = await import('../src/core/index.js');
+    // runScenario, letting the test worker answer as it runs: four 3-hour runs.
     for (const seed of [1, 9, 10, 11]) {
-      const { sim } = runScenario({ ...distributionCentreSpec(), seed }, { duration: 3 * 3600 });
+      const { sim } = await runScenarioYielding({ ...distributionCentreSpec(), seed }, { duration: 3 * 3600 });
       expect(sim.metrics.count('sorter.rejected'), `seed ${seed}`).toBe(0);
     }
   }, 60_000); // four 3-hour runs: CI runners are slower than a laptop
@@ -357,7 +358,7 @@ describe('workstation failures, holding and rates', () => {
     const { sim } = runScenario(distributionCentreSpec(), { duration: 3600 });
     expect(sim.metrics.ratePerHour('sorter.sorted', sim.time, 1800)).toBeGreaterThan(0);
     expect(sim.metrics.ratePerHour('depal.cases', sim.time, 3600) + sim.metrics.ratePerHour('pal-1.cases', sim.time, 3600)).toBeGreaterThan(0);
-  });
+  }, 60_000); // about a second alone, past the 5 s default under load
 });
 
 describe('regressions from a full-site audit', () => {

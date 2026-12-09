@@ -210,7 +210,6 @@ describe('MCP server: tasks', () => {
       const variables = [{ name: 'servers', path: 'nodes[id=servers].capacity', type: 'int', min: 1, max: 8 }];
       const long = [];
       for (let i = 0; i < 6; i++) long.push((await s.tool('optimize', { scenario: queue, variables, duration: 160 * 3600, budget: 300, seed: i + 1 }, TASKS)).taskId);
-      const t0 = performance.now();
       const [v, p, d, sh, sc] = await Promise.all([
         s.tool('validate_scenario', { scenario: queue }, TASKS),
         s.tool('list_policies', {}, TASKS),
@@ -218,13 +217,14 @@ describe('MCP server: tasks', () => {
         s.tool('show_scenario', { scenario: queue }, TASKS),
         s.tool('scenario_schema', {}, TASKS),
       ]);
-      const ms = performance.now() - t0;
       expect(v.structuredContent.valid).toBe(true);
       expect(p.structuredContent.policies.length).toBeGreaterThan(0);
       expect(d.structuredContent.changes).toBe(1);
       expect(sh.structuredContent.scene).toBeDefined();
       expect(sc.structuredContent).toBeDefined();
-      expect(ms).toBeLessThan(3000);
+      // Answered while every long task is still working: an order, not a time (a 3 s limit could
+      // fail under load). Queued behind the long runs, the cheap tools would be answered only
+      // once one of them had finished or been stopped, and it would no longer be working.
       for (const id of long) expect((await s.call('tasks/get', { taskId: id, _meta: TASKS })).result.status).toBe('working');
       for (const id of long) expect((await s.call('tasks/cancel', { taskId: id, _meta: TASKS })).result.status).toBe('cancelled');
     } finally {

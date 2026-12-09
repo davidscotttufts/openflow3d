@@ -1,11 +1,12 @@
 // Phase 6 of the AI roadmap: surrogates, trajectories and fault labels.
 import { describe, expect, it } from 'vitest';
-import { evaluateBatch, fitGaussianProcess, surrogateSearch, type DecisionVariable } from '../src/ai/index.js';
+import { fitGaussianProcess } from '../src/ai/index.js';
 import { Simulation } from '../src/core/index.js';
 import { TrajectoryRecorder, eventLog, faultIntervals, labelFaults } from '../src/data/index.js';
 import { buildScenario } from '../src/scenario/index.js';
 
 import { distributionCentreSpec } from '../examples/scenarios/distribution-centre.js';
+import { inChild } from './helpers/child.js';
 
 describe('Gaussian-process surrogate', () => {
   it('fits a smooth function and knows where it is unsure', () => {
@@ -20,39 +21,21 @@ describe('Gaussian-process surrogate', () => {
 });
 
 describe('surrogate-assisted search', () => {
-  const queue = {
-    version: 1,
-    dt: 0.5,
-    nodes: [
-      { type: 'source', id: 'in', output: 'q', interval: { exp: 60 } },
-      { type: 'track', id: 'q', path: { start: [-40, 0.8, 0], segments: [{ straight: 39.4 }] }, speed: 1, exits: ['servers'] },
-      { type: 'station', id: 'servers', position: [0, 0.8, 0], capacity: 3, processTime: { exp: 150 }, output: 'out' },
-      { type: 'sink', id: 'out' },
-    ],
-    kpis: [{ name: 'Time in system', mean: 'out.timeInSystem' }],
-  };
-  const vars: DecisionVariable[] = [
-    { name: 'servers', path: 'nodes[id=servers].capacity', type: 'int', min: 1, max: 8 },
-    { name: 'speed', path: 'nodes[id=q].speed', min: 0.25, max: 3 },
-  ];
-  // €40 per server, €30 per m/s of conveyor speed, €1 per second in the system.
-  const opts = { seeds: [1, 2, 3], duration: 4 * 3600, objective: (k: Record<string, number>, v: Record<string, unknown>) => 40 * (v.servers as number) + 30 * (v.speed as number) + k['Time in system']! };
-
-  it('matches a 64-point grid with a third of the simulations, and every pick is simulated', () => {
-    const grid: number[][] = [];
-    for (let s = 1; s <= 8; s++) for (const sp of [0.25, 0.5, 0.75, 1, 1.5, 2, 2.5, 3]) grid.push([s, sp]);
-    const truth = evaluateBatch(queue, vars, grid, opts).reduce((a, b) => (b.objective.mean < a.objective.mean ? b : a));
-    const r = surrogateSearch(queue, vars, { ...opts, budget: 60, seed: 1 });
-    expect(r.history.length).toBeLessThanOrEqual(20);
-    expect(r.best.values.servers).toBe(truth.values.servers);
-    expect(r.best.objective.mean).toBeLessThan(truth.objective.mean * 1.02);
+  // In a child process (test/helpers/jobs/phase6.ts): 60 to 200 four-hour simulations held the
+  // test worker for seconds at a time, long enough under load for Vitest's own messages to it to
+  // time out. The comparison is the same; only where it runs changed.
+  it('matches a 64-point grid with a third of the simulations, and every pick is simulated', async () => {
+    type Pick = { values: Record<string, number>; objective: number };
+    const r = await inChild<{ truth: Pick; simulations: number; best: Pick; looRmse: number | null; again: number; repeat: Record<string, number> }>(new URL('./helpers/jobs/phase6.ts', import.meta.url), 'surrogateVsGrid');
+    expect(r.simulations).toBeLessThanOrEqual(20);
+    expect(r.best.values.servers).toBe(r.truth.values.servers);
+    expect(r.best.objective).toBeLessThan(r.truth.objective * 1.02);
     // The reported best is a simulated result, not a prediction.
-    const again = evaluateBatch(queue, vars, [r.best.values], opts)[0]!;
-    expect(again.objective.mean).toBe(r.best.objective.mean);
+    expect(r.again).toBe(r.best.objective);
     expect(r.looRmse).not.toBeNull();
     // Reproducible for a seed.
-    expect(surrogateSearch(queue, vars, { ...opts, budget: 60, seed: 1 }).best.values).toEqual(r.best.values);
-  }, 120_000);
+    expect(r.repeat).toEqual(r.best.values);
+  }, 300_000);
 });
 
 describe('trajectories and fault labels', () => {

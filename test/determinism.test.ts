@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { Path, Simulation, Sink, Source, Station, StorageAisle, Timeline, vec3 } from '../src/core/index.js';
+import { seekYielding, warmAllYielding } from './helpers/yielding.js';
 
 /** A small but complete system: storage → loop → two stations → back to storage. */
 function scenario(seed: number) {
@@ -56,7 +57,7 @@ describe('determinism', () => {
     b.forEachLoad((l, p) => posB.push(l.id, p.x, p.y, p.z));
     expect(posA).toEqual(posB);
     expect(a.metrics.count('picks')).toBeGreaterThan(50);
-  });
+  }, 60_000); // about a second alone, past the 5 s default under load
 
   it('a different seed gives different results', () => {
     expect(scenario(5).metrics.snapshot()).not.toEqual(scenario(6).metrics.snapshot());
@@ -101,21 +102,22 @@ describe('timeline checkpoints', async () => {
   const { buildScenario } = await import('../src/core/index.js');
   const spec = goodsToPersonSpec();
 
-  it('backward seeks continue from a checkpoint and give the same state as a fresh run', () => {
+  it('backward seeks continue from a checkpoint and give the same state as a fresh run', async () => {
+    // Seeks and warms in pieces, letting the test worker answer: whole, they held it for seconds under load.
     const tl = new Timeline((sim) => buildScenario(sim, spec), { seed: 7, checkpoints: { every: 600, keep: 8 } });
-    tl.seek(3000);
-    tl.warmAll();
+    await seekYielding(tl, 3000);
+    await warmAllYielding(tl);
     expect(tl.checkpoints).toEqual([600, 1200, 1800, 2400, 3000]);
     tl.seek(2500);
     expect(tl.rebuilds).toBe(1); // no replay from zero
     expect(tl.restores).toBe(1);
     const fresh = new Timeline((sim) => buildScenario(sim, spec), { seed: 7 });
-    fresh.seek(2500);
+    await seekYielding(fresh, 2500);
     expect(tl.sim.metrics.snapshot()).toEqual(fresh.sim.metrics.snapshot());
     expect(tl.sim.loadCount).toBe(fresh.sim.loadCount);
     // The used checkpoint is rebuilt by the next warm.
     expect(tl.checkpoints).not.toContain(2400);
-    tl.warmAll();
+    await warmAllYielding(tl);
     expect(tl.checkpoints).toContain(2400);
   }, 30_000);
 
@@ -124,13 +126,25 @@ describe('timeline checkpoints', async () => {
     tl.warmAll();
     expect(tl.checkpoints.length).toBeLessThanOrEqual(4);
     expect(tl.checkpoints).toEqual([480, 960]);
-  });
+  }, 60_000); // about a second alone, past the 5 s default under load
 
   it('warm respects its time budget', () => {
     const tl = new Timeline((sim) => buildScenario(sim, spec), { seed: 7, checkpoints: { every: 900, horizon: 7200 } });
-    const t0 = performance.now();
-    tl.warm(5);
-    // Budget 5 ms; generous slack so a busy CI machine doesn't flake.
-    expect(performance.now() - t0).toBeLessThan(250);
+    // Counted, not timed (a 250 ms wall-clock limit is not safe under load): on a clock that
+    // moves 1 ms each time it is read, a 5 ms budget leaves room to start only a few runs.
+    let clock = 0;
+    const tick = vi.spyOn(performance, 'now').mockImplementation(() => ++clock);
+    const fresh = vi.spyOn(tl as unknown as { fresh: () => unknown }, 'fresh');
+    const advance = vi.spyOn(Simulation.prototype, 'advanceTo');
+    try {
+      tl.warm(5);
+    } finally {
+      tick.mockRestore();
+    }
+    expect(fresh.mock.calls.length).toBeLessThanOrEqual(5);
+    expect(advance.mock.calls.length).toBeLessThanOrEqual(5);
+    expect(fresh.mock.calls.length + advance.mock.calls.length).toBeGreaterThan(0);
+    fresh.mockRestore();
+    advance.mockRestore();
   });
 });

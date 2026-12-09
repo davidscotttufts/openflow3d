@@ -1,6 +1,7 @@
 // Core engine: bugs and gaps found by the third independent review (rg3a).
 // Every test here failed before its fix.
 import { describe, expect, it, vi } from 'vitest';
+import { pacer, warmAllYielding } from './helpers/yielding.js';
 import {
   KpiRecorder,
   Metrics,
@@ -32,7 +33,7 @@ const quiet = (opts?: ConstructorParameters<typeof Simulation>[0]) => {
 
 describe('merges with mixed load sizes and loads wider than long', () => {
   /** Two 3 m feeders at the given angles into one 8 m exit; samples loadOverlaps every 0.2 s for 300 s. */
-  const run = (angles: number[], size: (n: number, feeder: number) => LoadInit) => {
+  const run = async (angles: number[], size: (n: number, feeder: number) => LoadInit) => {
     const sim = quiet({ seed: 1 });
     const k = new Sink(sim, { id: 'k' });
     const out = sim.track({ id: 'out', path: Path.line(vec3(0, 0, 0), vec3(8, 0, 0)) }).connect(k);
@@ -42,33 +43,35 @@ describe('merges with mixed load sizes and loads wider than long', () => {
       new Source(sim, { id: `s${i}`, output: f, interval: 1.5, make: (_s, n) => size(n, i) });
     });
     let overlaps = 0;
+    const pace = pacer(); // lets the test worker answer during the run (seconds of work under load)
     for (let t = 0; t < 300; t += 0.2) {
       sim.advanceTo(t);
       if (loadOverlaps(sim).length) overlaps++;
+      await pace();
     }
     return { overlaps, consumed: sim.metrics.count('k.consumed') };
   };
 
-  it('a small load on one approach keeps clear of a big one on the other (0°/90°)', () => {
-    const r = run([0, 90], (_n, i) => (i ? { length: 0.9, width: 0.5 } : { length: 0.35, width: 0.3 }));
+  it('a small load on one approach keeps clear of a big one on the other (0°/90°)', async () => {
+    const r = await run([0, 90], (_n, i) => (i ? { length: 0.9, width: 0.5 } : { length: 0.35, width: 0.3 }));
     expect(r.overlaps).toBe(0);
     expect(r.consumed).toBeGreaterThan(100);
   }, 60_000);
 
-  it('mixed sizes on both approaches never overlap', () => {
-    const r = run([0, 90], (n) => ({ length: [0.4, 0.9, 0.6][n % 3], width: [0.3, 0.6, 0.45][n % 3] }));
+  it('mixed sizes on both approaches never overlap', async () => {
+    const r = await run([0, 90], (n) => ({ length: [0.4, 0.9, 0.6][n % 3], width: [0.3, 0.6, 0.45][n % 3] }));
     expect(r.overlaps).toBe(0);
     expect(r.consumed).toBeGreaterThan(100);
   }, 60_000);
 
-  it('the load behind one turning at a right angle keeps clear of where it lands (wider than long)', () => {
-    const r = run([0, -90], () => ({ length: 0.3, width: 0.5 }));
+  it('the load behind one turning at a right angle keeps clear of where it lands (wider than long)', async () => {
+    const r = await run([0, -90], () => ({ length: 0.3, width: 0.5 }));
     expect(r.overlaps).toBe(0);
     expect(r.consumed).toBeGreaterThan(200);
   }, 60_000);
 
-  it('45° approaches with mixed sizes never overlap', () => {
-    const r = run([-45, 45], (n, i) => ({ length: 0.3 + ((n * 7 + i * 3) % 6) * 0.1, width: 0.25 + ((n * 5 + i) % 5) * 0.1 }));
+  it('45° approaches with mixed sizes never overlap', async () => {
+    const r = await run([-45, 45], (n, i) => ({ length: 0.3 + ((n * 7 + i * 3) % 6) * 0.1, width: 0.25 + ((n * 5 + i) % 5) * 0.1 }));
     expect(r.overlaps).toBe(0);
   }, 60_000);
 });
@@ -250,14 +253,21 @@ describe('clock: Timeline.warm, sim.on and option keys', () => {
     new Source(sim, { id: 's', output: t, interval: 2 });
   };
 
-  it('checkpoints.keep is capped with a clear error, and warm keeps to its budget', () => {
+  it('checkpoints.keep is capped with a clear error, and warm keeps to its budget', async () => {
     expect(() => new Timeline(build, { checkpoints: { every: 0.001, keep: 1e9, horizon: 100 } })).toThrow(/keep must be a whole number from 1 to 1000/);
     const tl = new Timeline(build, { checkpoints: { every: 0.001, keep: 1000, horizon: 100 } });
-    const t0 = performance.now();
-    tl.warm(5);
     // Before: every spare run was built up front, whatever the budget (531 ms for 100k on a 5 ms budget).
-    expect(performance.now() - t0).toBeLessThan(150);
-    tl.warmAll();
+    // Counted, not timed (a 150 ms wall-clock limit failed under load): on a clock that moves
+    // 1 ms each time it is read, a 5 ms budget leaves room to start only a handful of runs.
+    let clock = 0;
+    const tick = vi.spyOn(performance, 'now').mockImplementation(() => ++clock);
+    const fresh = vi.spyOn(tl as unknown as { fresh: () => unknown }, 'fresh');
+    tl.warm(5);
+    expect(fresh.mock.calls.length).toBeGreaterThan(0);
+    expect(fresh.mock.calls.length).toBeLessThanOrEqual(5);
+    tick.mockRestore();
+    fresh.mockRestore();
+    await warmAllYielding(tl); // warmAll, letting the test worker answer: a thousand spare runs
     expect(tl.checkpoints.length).toBeGreaterThan(500);
     expect(() => tl.warm(NaN)).toThrow(/budgetMs/);
   }, 60_000);

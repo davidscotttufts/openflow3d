@@ -204,8 +204,8 @@ describe('agent harness: everything it names exists', () => {
 
 describe.skipIf(!built)('agent harness: helper scripts run', () => {
   // Async, so a long script doesn't block the test worker (see helpers/spawn.ts).
-  const run = async (args: string[], cwd = root) => {
-    const r = await runNode(args, { cwd });
+  const run = async (args: string[], cwd = root, timeout?: number) => {
+    const r = await runNode(args, { cwd, timeout });
     return { code: r.code as number, out: r.out + r.err };
   };
   const skill = (s: string, f: string) => at(`.claude/skills/${s}/scripts/${f}`);
@@ -358,12 +358,14 @@ describe.skipIf(!built)('agent harness: helper scripts run', () => {
   }, 60_000);
 
   it('kpi-snapshot.mjs prints one line per example scenario, the same twice', async () => {
-    const a = await run([at('scripts/kpi-snapshot.mjs')]);
+    // Every example scenario, twice: seconds each alone, but at load average 120 one ran past
+    // runNode's default 55 s and was killed (code null). 140 s each, in a 300 s test.
+    const a = await run([at('scripts/kpi-snapshot.mjs')], root, 140_000);
     expect(a.code, a.out).toBe(0);
     const n = readdirSync(at('examples/scenarios')).filter((f: string) => f.endsWith('.json')).length;
     expect(a.out.trim().split('\n')).toHaveLength(n);
-    expect((await run([at('scripts/kpi-snapshot.mjs')])).out).toBe(a.out);
-  }, 120_000);
+    expect((await run([at('scripts/kpi-snapshot.mjs')], root, 140_000)).out).toBe(a.out);
+  }, 300_000);
 
   it('the Python helper scripts parse (Blender, CadQuery and IfcOpenShell are not needed for this)', () => {
     const py = spawnSync('python3', ['--version'], { encoding: 'utf8' });

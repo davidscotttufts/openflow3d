@@ -2,10 +2,13 @@
 import { describe, expect, it } from 'vitest';
 import { Rng, Simulation, historyCSV } from '../src/core/index.js';
 import { buildScenario } from '../src/scenario/index.js';
-import { ShadowTwin, calibrate, durations, eventLog, fitDistribution, forecast, interarrivals, readEventLog, startFromState, toOcel, toXes } from '../src/data/index.js';
+import { ShadowTwin, durations, eventLog, fitDistribution, forecast, interarrivals, readEventLog, startFromState, toOcel, toXes } from '../src/data/index.js';
 
 import { distributionCentreSpec } from '../examples/scenarios/distribution-centre.js';
 import { goodsToPersonSpec } from '../examples/scenarios/goods-to-person.js';
+import { inChild } from './helpers/child.js';
+
+const JOBS = new URL('./helpers/jobs/phase5.ts', import.meta.url);
 
 /** Poisson arrivals (mean `interval` s) through a buffer conveyor to `servers` exponential servers (mean 150 s). */
 const queue = (interval = 60, servers = 3) => ({
@@ -54,7 +57,7 @@ describe('event logs', () => {
       { t: 0, load: '7', kind: 'load', at: 'in', event: 'arrive' },
       { t: 60, load: '7', kind: 'load', at: 'out', event: 'leave' },
     ]);
-  });
+  }, 60_000); // about a second alone, past the 5 s default under load
 
   it('inter-arrival and process times from a log fit the distributions that made them', () => {
     const log = eventLog(recorded(queue(60, 3), 24 * 3600));
@@ -84,20 +87,15 @@ describe('distribution fitting', () => {
 });
 
 describe('calibration', () => {
-  it('recovers a known arrival rate from observed KPIs, and reports holdout error', () => {
+  // The calibrations run in a child process (test/helpers/jobs/phase5.ts): hundreds of
+  // eight-hour runs held the test worker for seconds at a time, long enough under load for
+  // Vitest's own messages to it to time out. What is computed is unchanged.
+  it('recovers a known arrival rate from observed KPIs, and reports holdout error', async () => {
     // "Observed": the true system (one arrival a minute) over different seeds.
-    const truth = queue(60);
-    const obs: Record<string, number> = { 'Served / h': 0, 'Time in system': 0 };
-    for (const seed of [201, 202, 203, 204]) {
-      const sim = new Simulation({ seed, dt: 0.5 });
-      const b = buildScenario(sim, truth);
-      sim.run(8 * 3600);
-      for (const k of b.kpis) obs[k.name]! += k.value(sim) / 4;
-    }
-    const r = calibrate(queue(100), [{ name: 'interval', path: 'nodes[id=in].interval.exp', min: 30, max: 150 }], [{ kpi: 'Served / h', observed: obs['Served / h']! }], { duration: 8 * 3600, budget: 120 });
+    const r = await inChild<{ values: Record<string, number>; targets: { holdoutError: number }[] }>(JOBS, 'calibrateInterval');
     expect(Math.abs((r.values.interval as number) - 60) / 60).toBeLessThan(0.08);
     expect(Math.abs(r.targets[0]!.holdoutError)).toBeLessThan(0.05);
-  }, 120_000);
+  }, 300_000);
 });
 
 describe('starting from observed state', () => {
@@ -174,32 +172,9 @@ describe('shadow mode', () => {
 });
 
 describe('calibration with two variables', () => {
-  it('recovers an arrival interval and a process time together, and reports how tightly each is pinned', () => {
-    // Truth: one arrival a minute, 100 s mean service on 3 servers (56% busy,
-    // so time in system is steady enough to pin the process time).
-    const truth = queue(60);
-    (truth.nodes[2] as { processTime: { exp: number } }).processTime.exp = 100;
-    const obs: Record<string, number> = { 'Served / h': 0, 'Time in system': 0 };
-    for (const seed of [201, 202, 203, 204]) {
-      const sim = new Simulation({ seed, dt: 0.5 });
-      const b = buildScenario(sim, truth);
-      sim.run(8 * 3600);
-      for (const k of b.kpis) obs[k.name]! += k.value(sim) / 4;
-    }
-    const start = queue(100);
-    (start.nodes[2] as { processTime: { exp: number } }).processTime.exp = 150;
-    const r = calibrate(
-      start,
-      [
-        { name: 'interval', path: 'nodes[id=in].interval.exp', min: 30, max: 150 },
-        { name: 'process', path: 'nodes[id=servers].processTime.exp', min: 50, max: 200 },
-      ],
-      [
-        { kpi: 'Served / h', observed: obs['Served / h']! },
-        { kpi: 'Time in system', observed: obs['Time in system']! },
-      ],
-      { duration: 8 * 3600, budget: 600 },
-    );
+  it('recovers an arrival interval and a process time together, and reports how tightly each is pinned', async () => {
+    // Truth: one arrival a minute, 100 s mean service on 3 servers; calibrated from 100 s and 150 s (in a child process, as above).
+    const r = await inChild<{ values: Record<string, number>; targets: { holdoutError: number }[]; spread: { variables: unknown; candidates: number; worstLoss: number }; loss: number }>(JOBS, 'calibrateIntervalAndProcess');
     expect(Math.abs((r.values.interval as number) - 60) / 60).toBeLessThan(0.1);
     expect(Math.abs((r.values.process as number) - 100) / 100).toBeLessThan(0.15);
     for (const t of r.targets) expect(Math.abs(t.holdoutError)).toBeLessThan(0.1);
@@ -214,5 +189,5 @@ describe('calibration with two variables', () => {
     expect((sp.interval!.max - sp.interval!.min) / 60).toBeLessThan(0.25);
     expect((sp.process!.max - sp.process!.min) / 100).toBeLessThan(0.25);
     expect(r.spread.worstLoss).toBeGreaterThanOrEqual(r.loss - 1e-12);
-  }, 180_000);
+  }, 300_000);
 });

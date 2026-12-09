@@ -10,8 +10,8 @@
 // in a child process.
 import { describe, expect, it } from 'vitest';
 import { evaluateBatch } from '../src/ai/index.js';
-import { runScenario } from '../src/scenario/index.js';
 import { HELD_OUT, corridorScenario, linear, variant } from '../bench/dispatch.js';
+import { runScenarioYielding } from './helpers/yielding.js';
 
 // Weights trained by bench/dispatch.ts before #32 (CMA-ES on seeds 1-5, reserve traffic).
 const TRAINED = [-4.454, -3.191, 5, 2.513];
@@ -32,12 +32,14 @@ describe('trained dispatch on a corridor where dispatch binds', () => {
 });
 
 describe('the published dispatch figures (docs/learning.md)', () => {
-  it('the built-in rule on reserve traffic, 30 held-out seeds: every lockup is untangled (64-74 loads/h on each seed)', () => {
+  it('the built-in rule on reserve traffic, 30 held-out seeds: every lockup is untangled (64-74 loads/h on each seed)', async () => {
     const s = variant(corridorScenario(), 'reserve');
-    const rows = HELD_OUT.map((seed) => {
-      const { sim } = runScenario(s, { seed });
-      return [seed, Math.round(sim.metrics.count('out.consumed') / 4), sim.metrics.count('amr.deadlocks')];
-    });
+    const rows: number[][] = [];
+    for (const seed of HELD_OUT) {
+      // runScenario, letting the test worker answer as it runs: 30 four-hour runs.
+      const { sim } = await runScenarioYielding(s, { seed });
+      rows.push([seed, Math.round(sim.metrics.count('out.consumed') / 4), sim.metrics.count('amr.deadlocks')]);
+    }
     expect(rows).toEqual([
       [101, 67, 3], [102, 68, 1], [103, 71, 0], [104, 69, 1], [105, 64, 4], [106, 73, 1], [107, 74, 0], [108, 71, 1], [109, 68, 3], [110, 67, 0],
       [111, 70, 3], [112, 70, 1], [113, 68, 5], [114, 70, 0], [115, 70, 0], [116, 71, 1], [117, 70, 0], [118, 64, 4], [119, 67, 1], [120, 70, 0],

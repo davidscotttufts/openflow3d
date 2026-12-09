@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { capacitySweep, runScenario } from '../src/core/index.js';
+import { capacitySweep } from '../src/core/index.js';
 import { goodsToPersonSpec } from '../examples/scenarios/goods-to-person.js';
+import { runScenarioYielding } from './helpers/yielding.js';
 
 describe('capacitySweep', () => {
   it('finds the knee and the binding resource of a toy system', async () => {
@@ -19,9 +20,10 @@ describe('capacitySweep', () => {
   });
 
   it('sweeps a real scenario, deterministically', async () => {
-    const run = (rate: number, seed: number) => {
+    const run = async (rate: number, seed: number) => {
       const spec = { ...goodsToPersonSpec({ stations: 2, ordersPerHour: rate }), seed };
-      const { sim, built } = runScenario(spec, { duration: 1800 });
+      // runScenario, letting the test worker answer as it runs.
+      const { sim, built } = await runScenarioYielding(spec, { duration: 1800 });
       const kpi = (n: string) => built.kpis.find((k) => k.name === n)!.value(sim);
       return {
         throughput: kpi('Orders completed') * 2,
@@ -51,7 +53,7 @@ describe('utilisationReport', () => {
     for (let i = 1; i < r.length; i++) expect(r[i - 1]!.busy).toBeGreaterThanOrEqual(r[i]!.busy);
     expect(r.map((x) => x.id)).toContain('aisle/lift/0');
     expect(r[0]!.busy).toBeGreaterThan(0.5); // overloaded: something is busy most of the time
-  });
+  }, 60_000); // about a second alone, past the 5 s default under load
 });
 
 describe('capacitySweep input checks and per-point summary', () => {

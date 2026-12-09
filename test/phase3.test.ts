@@ -1,6 +1,7 @@
 // Phase 3 of the AI roadmap: environments for learning agents, and learned
 // policies (rule tables and small networks) that run anywhere, workers included.
 import { describe, expect, it } from 'vitest';
+import { runYielding } from './helpers/yielding.js';
 import { distributionCentreSpec } from '../examples/scenarios/distribution-centre.js';
 import { goodsToPersonSpec } from '../examples/scenarios/goods-to-person.js';
 import { ScenarioEnv } from '../src/ai/index.js';
@@ -16,10 +17,11 @@ function withFleetPolicy(policy: unknown): ScenarioSpec {
   return s;
 }
 
-function fingerprint(spec: ScenarioSpec, seconds = 1800): string {
+/** A run's measurements, yielding to the test worker as it runs (seconds of work under load). */
+async function fingerprint(spec: ScenarioSpec, seconds = 1800): Promise<string> {
   const sim = new Simulation({ seed: spec.seed ?? 1, dt: spec.dt });
   const b = buildScenario(sim, spec);
-  sim.run(seconds);
+  await runYielding(sim, seconds);
   return JSON.stringify([b.kpis.map((k) => [k.name, k.value(sim)]), sim.metrics.snapshot()]);
 }
 
@@ -32,17 +34,17 @@ const negDistance: MlpSpec = {
 };
 
 describe('learned policies', () => {
-  it('a network computing the same score as a weighted sum makes the same decisions', () => {
+  it('a network computing the same score as a weighted sum makes the same decisions', async () => {
     expect(mlpScore(negDistance, [3.5, 1, 2, 3])).toBe(-3.5);
     const linear = withFleetPolicy({ name: 'fleet.linear', params: { weights: [-1, 0, 0, 0] } });
     const mlp = withFleetPolicy({ name: 'fleet.mlp', params: { net: negDistance } });
     expect(validateScenario(linear)).toEqual([]);
     expect(validateScenario(mlp)).toEqual([]);
-    const a = fingerprint(linear);
-    expect(fingerprint(mlp)).toBe(a);
+    const a = await fingerprint(linear);
+    expect(await fingerprint(mlp)).toBe(a);
     // A different rule does change the run.
-    expect(fingerprint(withFleetPolicy({ name: 'fleet.linear', params: { weights: [1, 0, 0, 0] } }))).not.toBe(a);
-  });
+    expect(await fingerprint(withFleetPolicy({ name: 'fleet.linear', params: { weights: [1, 0, 0, 0] } }))).not.toBe(a);
+  }, 60_000); // about a second alone, past the 5 s default under load
 
   it('validation builds the policy, so wrong parameters are reported', () => {
     const issues = validateScenario(withFleetPolicy({ name: 'fleet.linear', params: { weights: [1, 2] } }));
@@ -68,7 +70,9 @@ describe('learned policies', () => {
     const direct = handleRun({ of3dRun: 1, id: 0, scenario: spec, duration: 1200 });
     expect(direct.ok && direct.result.kpis).toEqual(res!.kpis);
     pool.close();
-  });
+    // Two 1200 s runs through the pool: well under a second alone, but past vitest's 5 s
+    // default is possible on a loaded machine (a full check has run at load average 51).
+  }, 60_000);
 
   it('choice features list every reachable vehicle–pickup pair', () => {
     const c = choiceFeatures('assign', {
@@ -108,7 +112,7 @@ describe('ScenarioEnv', () => {
     expect(a.t).toBeCloseTo(1200, 6);
     expect(a.trace.length).toBeGreaterThan(10);
     expect(a.total).toBeGreaterThan(0);
-  });
+  }, 60_000); // about a second alone, past the 5 s default under load
 
   it('answers decisions one at a time without time passing, and drives order release', () => {
     const env = new ScenarioEnv(goodsToPersonSpec(), { drive: ['release'], horizon: 900 });
@@ -123,7 +127,7 @@ describe('ScenarioEnv', () => {
       rewarded += s.reward;
     }
     expect(rewarded).toBeGreaterThan(10);
-  });
+  }, 60_000); // about a second alone, past the 5 s default under load
 
   it('reports what can not be driven', () => {
     expect(() => new ScenarioEnv(distributionCentreSpec(), { drive: ['nope'] }).reset(1)).toThrow(/no fleet, crew or order release with id "nope"/);
@@ -148,5 +152,5 @@ describe('model decider', () => {
     const a = await run();
     expect(a.calls).toBeGreaterThan(5);
     expect(await run()).toEqual(a);
-  });
+  }, 60_000); // about a second alone, past the 5 s default under load
 });

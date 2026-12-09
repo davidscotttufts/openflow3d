@@ -79,5 +79,5 @@ describe('mountScene warm-up', () => {
     const v2 = mountScene({ title: 'C', scenario: crowd, view: { autoplay: false } } as never);
     expect(v2.maxStepsPerFrame).toBe(199); // 200,000 entity-steps ÷ 1003
     v2.dispose();
-  });
+  }, 60_000); // about a second alone, past the 5 s default under load
 });

@@ -3,6 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { CmaEs, type DecisionVariable, applyVariables, evaluateBatch, optimize } from '../src/ai/index.js';
 import { validateScenario } from '../src/scenario/index.js';
+import { inChild } from './helpers/child.js';
 
 /** Poisson arrivals (one a minute) to `capacity` parallel servers (exponential, mean 150 s), through a short queue conveyor. */
 const queue = {
@@ -70,15 +71,12 @@ describe('CMA-ES', () => {
     expect(a.score).toBe(0);
   });
 
-  it('finds the cheapest server count for a queue (validated by trying every count)', () => {
-    // Cost: €40 per server-hour of capacity vs €1 per minute a customer spends in the system, per hour of arrivals.
-    const objective = (k: Record<string, number>, v: Record<string, unknown>) => 40 * (v.servers as number) + (60 * k['Time in system']!) / 60;
-    const opts = { seeds: [1, 2, 3], duration: 4 * 3600, objective };
-    const all = evaluateBatch(queue, [servers], [[1], [2], [3], [4], [5], [6], [7], [8]], opts);
-    const truth = all.reduce((a, b) => (b.objective.mean < a.objective.mean ? b : a)).values.servers;
-    const res = optimize(queue, [servers], { ...opts, budget: 60, seed: 2 });
-    expect(res.best.values.servers).toBe(truth);
+  it('finds the cheapest server count for a queue (validated by trying every count)', async () => {
+    // In a child process (test/helpers/jobs/server-count.ts): the 84 runs held the test worker for
+    // seconds at a time under load. Cost: €40 per server vs €1 per minute in the system.
+    const r = await inChild<{ truth: number; best: number; tried: number[] }>(new URL('./helpers/jobs/server-count.ts', import.meta.url), 'cheapestServers', queue);
+    expect(r.best).toBe(r.truth);
     // Repeated integer candidates are run once.
-    expect(new Set(res.history.map((h) => h.values.servers)).size).toBe(res.history.length);
-  }, 120_000);
+    expect(new Set(r.tried).size).toBe(r.tried.length);
+  }, 300_000);
 });

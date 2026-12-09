@@ -12,7 +12,6 @@ import {
   Station,
   StorageAisle,
   buildScenario,
-  compareScenarios,
   failures,
   historyCSV,
   KpiRecorder,
@@ -25,6 +24,8 @@ import {
 } from '../src/core/index.js';
 import { goodsToPersonSpec } from '../examples/scenarios/goods-to-person.js';
 import { fulfilmentCentreSpec } from '../examples/scenarios/fulfilment-centre.js';
+import { inChild } from './helpers/child.js';
+import { runScenarioYielding } from './helpers/yielding.js';
 
 describe('distributions', () => {
   it('samples within bounds and near the mean', () => {
@@ -46,7 +47,7 @@ describe('distributions', () => {
     expect(se / n).toBeCloseTo(5, 0);
     expect(st / n).toBeCloseTo(3, 1);
     expect(sample({ choice: [[7, 1]] }, rng)).toBe(7);
-  });
+  }, 60_000); // about a second alone, past the 5 s default under load
 });
 
 describe('RateProfile', () => {
@@ -234,7 +235,7 @@ describe('several aisles on one loop', () => {
     }
     expect(returned).toBeGreaterThan(100);
     expect(built.aisles.map((a) => a.stored).reduce((a, b) => a + b, 0)).toBeGreaterThan(0);
-  });
+  }, 60_000); // about a second alone, past the 5 s default under load
 
   it("rejects an unknown returnTo", () => {
     const bad = structuredClone(spec);
@@ -322,7 +323,7 @@ describe('scenario JSON', () => {
     const k = Object.fromEntries(built.kpis.map((d) => [d.name, d.value(sim)]));
     expect(k['pick1 busy']).toBeGreaterThan(0.3);
     expect(k['Lines picked / h']).toBeGreaterThan(300);
-  });
+  }, 60_000); // about a second alone, past the 5 s default under load
 
   it('survives a JSON round trip', () => {
     const spec = JSON.parse(JSON.stringify(goodsToPersonSpec()));
@@ -370,27 +371,23 @@ describe('scenario JSON', () => {
 });
 
 describe('compare, monitor and export', () => {
-  it('compares variants on the same seed', () => {
-    const cmp = compareScenarios(
-      [
-        { name: '2 stations', scenario: goodsToPersonSpec({ stations: 2 }) },
-        { name: '4 stations', scenario: goodsToPersonSpec({ stations: 4 }) },
-      ],
-      { duration: 1800 },
-    );
+  it('compares variants on the same seed', async () => {
+    // In a child process (test/helpers/jobs/compare.ts): the two runs held the test worker for seconds under load.
+    const cmp = await inChild<{ kpis: string[]; runs: { values: number[] }[]; table: string }>(new URL('./helpers/jobs/compare.ts', import.meta.url), 'twoVsFourStations');
     expect(cmp.kpis).toContain('Lines picked / h');
     const i = cmp.kpis.indexOf('Orders completed');
     expect(cmp.runs[1]!.values[i]!).toBeGreaterThanOrEqual(cmp.runs[0]!.values[i]!);
-    const table = cmp.table();
+    const table = cmp.table;
     expect(table).toMatch(/2 stations \(baseline\)/);
     expect(table).toMatch(/%\)/);
-  });
+  }, 120_000);
 
-  it('same scenario, same numbers', () => {
-    const a = runScenario(goodsToPersonSpec(), { duration: 900 }).sim.metrics.snapshot();
-    const b = runScenario(goodsToPersonSpec(), { duration: 900 }).sim.metrics.snapshot();
+  it('same scenario, same numbers', async () => {
+    // runScenario, letting the test worker answer as it runs.
+    const a = (await runScenarioYielding(goodsToPersonSpec(), { duration: 900 })).sim.metrics.snapshot();
+    const b = (await runScenarioYielding(goodsToPersonSpec(), { duration: 900 })).sim.metrics.snapshot();
     expect(a).toEqual(b);
-  });
+  }, 60_000); // about a second alone, past the 5 s default under load
 
   it('monitor gives heat values in [0, 1]', () => {
     const sim = new Simulation({ seed: 7 });
@@ -404,7 +401,7 @@ describe('compare, monitor and export', () => {
     expect(util.get('pick1')).toBeGreaterThan(0.2);
     expect(util.has('aisle/lift/1')).toBe(true);
     expect(util.has('aisle/shuttle/7')).toBe(true);
-  });
+  }, 60_000); // about a second alone, past the 5 s default under load
 
   it('records KPIs and exports CSV, with load histories', () => {
     const sim = new Simulation({ seed: 7, recordHistory: true });
@@ -419,5 +416,5 @@ describe('compare, monitor and export', () => {
     expect(hist.startsWith('t,load,kind,at,event\n')).toBe(true);
     expect(hist).toMatch(/,retrieved\n/);
     expect(toCSV([{ a: 'x,"y"', b: 1 }])).toBe('a,b\n"x,""y""",1\n');
-  });
+  }, 60_000); // about a second alone, past the 5 s default under load
 });
