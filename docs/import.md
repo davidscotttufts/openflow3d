@@ -5,9 +5,14 @@ Start from the drawing you already have. `openflow3d import` turns a CAD plan
 refine: rates, process times, destinations, storage.
 
 ```sh
-npx -p openflow3d@next openflow3d import plan.dxf -o plan.json
-npx -p openflow3d@next openflow3d build plan.json -o plan.html
+npx openflow3d import plan.dxf -o plan.json
+npx openflow3d build plan.json -o plan.html
 ```
+
+Run these from a clone of GitHub `main` (`git clone https://github.com/davidscotttufts/openflow3d && cd openflow3d && npm install && npm run build`).
+The npm release (`openflow3d@next`, 1.0.0-rc.5) has an older `import`, without
+`--list-layers`, stable ids or the other behaviour this page describes. Both
+print the same `--version`; a clone adds "(source checkout)" to it.
 
 ## What it reads
 

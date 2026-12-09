@@ -2,7 +2,7 @@ import type { KpiDef } from '../core/export.js';
 import { Simulation } from '../core/simulation.js';
 import { type BuiltScenario, buildScenario } from './build.js';
 import { assertKnownKeys } from '../core/keys.js';
-import { checkDuration, checkSeed, checkWarmup } from './options.js';
+import { checkDuration, checkSeed, checkStreams, checkWarmup } from './options.js';
 import { assertScenario } from './validate.js';
 import { runMeasured } from './warmup.js';
 
@@ -55,6 +55,7 @@ export function compareScenarios(variants: Variant[], opts: CompareOptions = {})
   const duration = opts.duration ?? first.duration ?? 3600;
   checkSeed(seed, 'compareScenarios');
   checkDuration(opts.duration, 'compareScenarios');
+  checkStreams(opts.streams, 'compareScenarios');
   checkWarmup(opts.warmup, duration, 'compareScenarios');
   let names: string[] | null = null;
   const runs = variants.map((v) => {

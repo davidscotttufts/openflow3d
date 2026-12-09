@@ -61,11 +61,15 @@ export interface SweepPoint {
 
 export interface SweepResult {
   points: SweepPoint[];
-  /** The highest offered load that is still kept up with, or null if even the lowest is not. */
+  /**
+   * The highest offered load that is still kept up with, or null if none is. A
+   * lower load that falls short (throughput at a light load is noisy in short
+   * runs) does not hide a higher one that keeps up.
+   */
   knee: number | null;
   /** The highest mean throughput seen: what the system can do at most, within the loads tried. */
   capacity: number;
-  /** The busiest resource at the first load that is not kept up with (else at the highest load): the likely bottleneck. */
+  /** The busiest resource at the first load above the knee that is not kept up with (else at the highest load): the likely bottleneck. */
   binding: string | null;
 }
 
@@ -152,12 +156,11 @@ export async function capacitySweep(opts: SweepOptions): Promise<SweepResult> {
     return { load, throughput, summary, ratio, utilisation, values, busiest, keepsUp: ratio >= keepUp, ...(Object.keys(missing).length ? { missing } : {}) };
   });
   if (gaps.length) console.warn(`capacitySweep: left out of the mean, not counted as 0 (see each point's missing): ${gaps.slice(0, 9).join('; ')}${gaps[9] ? '; …' : ''}`);
+  // The highest load kept up with, not the last before the first miss: one noisy low load must not
+  // make the knee null while higher loads keep up (as the docs say).
   let knee: number | null = null;
-  for (const p of points) {
-    if (!p.keepsUp) break;
-    knee = p.load;
-  }
+  for (const p of points) if (p.keepsUp) knee = p.load;
   const capacity = Math.max(0, ...points.map((p) => p.throughput.mean));
-  const firstShort = points.find((p) => !p.keepsUp) ?? points[points.length - 1];
+  const firstShort = points.find((p) => !p.keepsUp && (knee === null || p.load > knee)) ?? points[points.length - 1];
   return { points, knee, capacity, binding: firstShort?.busiest ?? null };
 }

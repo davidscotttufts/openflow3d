@@ -181,6 +181,7 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
   const s = input;
   unknownKeys(s, 'scenario', '$');
   if (s.version !== 1) err('$.version', 'must be 1');
+  for (const k of ['name', 'description'] as const) if (s[k] !== undefined && typeof s[k] !== 'string') err(`$.${k}`, 'must be a string');
   if (s.seed !== undefined && !(isNum(s.seed) && Number.isInteger(s.seed) && s.seed >= 0 && s.seed <= L.maxSeed)) err('$.seed', `must be a whole number from 0 to ${L.maxSeed} (2^32 − 1)`);
   if (s.dt !== undefined && !(isNum(s.dt) && s.dt >= L.minDt && s.dt <= L.maxDt)) err('$.dt', `must be a time step in seconds from ${L.minDt} to ${L.maxDt} (default 0.02)`);
   positive(s, 'duration', '$', { max: L.maxDuration });

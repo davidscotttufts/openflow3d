@@ -18,7 +18,9 @@ import { failures } from '../core/failures.js';
 import type { BusySource, FlowNode, LoadInit } from '../core/load.js';
 import { Path } from '../core/path.js';
 import type { Rng } from '../core/rng.js';
-import { Simulation, type SimulationOptions } from '../core/simulation.js';
+import { SIM_OPTIONS, Simulation, type SimulationOptions } from '../core/simulation.js';
+import { assertKnownKeys } from '../core/keys.js';
+import { checkDuration } from './options.js';
 import { Timeline, type TimelineOptions } from '../core/timeline.js';
 import type { Track } from '../core/track.js';
 import type { KpiSpec, LoadSpec, PathSpec, ScenarioSpec } from './spec.js';
@@ -378,8 +380,15 @@ export function scenarioTimeline(input: unknown, opts: TimelineOptions = {}): Ti
   return new Timeline((sim) => buildScenario(sim, spec), { seed: spec.seed, dt: spec.dt, streams: spec.streams, ...opts });
 }
 
-/** Build and run a scenario headless. */
+/**
+ * Build and run a scenario headless. Like the other entry points, a misspelt
+ * option (`durration`) is an error, and the duration must be > 0 and at most
+ * SCENARIO_LIMITS.maxDuration (30 days). To build without running, use
+ * `buildScenario(new Simulation(...), spec)`.
+ */
 export function runScenario(input: unknown, opts: SimulationOptions & { duration?: number } = {}): { sim: Simulation; built: BuiltScenario } {
+  assertKnownKeys(opts, [...SIM_OPTIONS, 'duration'], 'runScenario');
+  checkDuration(opts?.duration, 'runScenario');
   const spec = assertScenario(input);
   const { duration, ...simOpts } = opts;
   const sim = new Simulation({ seed: spec.seed, dt: spec.dt, streams: spec.streams, ...simOpts });

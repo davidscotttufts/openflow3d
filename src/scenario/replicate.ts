@@ -2,7 +2,7 @@ import type { KpiDef } from '../core/export.js';
 import { Simulation } from '../core/simulation.js';
 import { type BuiltScenario, buildScenario } from './build.js';
 import { assertKnownKeys } from '../core/keys.js';
-import { checkDuration, checkLevel, checkSeeds, checkWarmup } from './options.js';
+import { checkDuration, checkLevel, checkSeeds, checkStreams, checkWarmup } from './options.js';
 import { assertScenario } from './validate.js';
 import { runMeasured } from './warmup.js';
 
@@ -142,6 +142,7 @@ export function replicateScenario(scenario: unknown, opts: ReplicateOptions = {}
   checkDuration(opts.duration, 'replicateScenario');
   checkWarmup(opts.warmup, opts.duration, 'replicateScenario');
   checkLevel(opts.level, 'replicateScenario');
+  checkStreams(opts.streams, 'replicateScenario');
   const runs = seeds.map((s) => runOnce(scenario, s, opts.duration, opts.kpis, opts.warmup, opts.streams));
   const kpis = runs[0]!.names;
   const values = kpis.map((_, k) => runs.map((r) => r.values[k] as number));
@@ -244,7 +245,8 @@ export function summarizeResults(results: readonly { kpis: { name: string; value
 /**
  * Paired differences between two sets of `ScenarioPool` results. Results that
  * carry their `seed` (every `ScenarioPool` result does) are paired by seed, in
- * any order; a seed in one set only is left out with a warning. Results
+ * any order; a seed in one set only is left out with a warning, and a seed
+ * given twice in one set is an error. Results
  * without seeds are paired by position, so give them in the same seed order.
  */
 export function pairResults(
@@ -260,6 +262,15 @@ export function pairResults(
   const seedOf = (r: object) => (r as { seed?: unknown }).seed;
   const seeded = [...baseline, ...variant].every((r) => typeof seedOf(r) === 'number');
   if (seeded) {
+    // A seed given twice would be paired twice, and the interval would be falsely narrow (as
+    // replicateScenario and capacitySweep refuse repeated seeds).
+    for (const [set, rs] of [['baseline', baseline], ['variant', variant]] as const) {
+      const seen = new Set<unknown>();
+      for (const r of rs) {
+        if (seen.has(seedOf(r))) throw new Error(`pairResults: the ${set} has seed ${String(seedOf(r))} more than once; give each seed once (a repeated run would make the interval falsely narrow)`);
+        seen.add(seedOf(r));
+      }
+    }
     const vs = new Map(variant.map((r) => [seedOf(r), r]));
     const bs = new Set(baseline.map(seedOf));
     const only = [...baseline.filter((r) => !vs.has(seedOf(r))), ...variant.filter((r) => !bs.has(seedOf(r)))].map((r) => seedOf(r) as number);

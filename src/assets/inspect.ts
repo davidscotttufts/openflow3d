@@ -429,7 +429,7 @@ function placementOf(b: NonNullable<AssetReport['bounds']>, generator = ''): Ass
   if (/sketchup/i.test(generator) && L > 10) [units, unitsReason] = ['in', `made by ${generator}, which works in inches`];
   else if (/unreal|3ds ?max|maya|fbx/i.test(generator) && L > 50) [units, unitsReason] = ['cm', `made by ${generator}, which works in centimetres`];
   else if (!(L > 0)) [units, unitsReason] = ['m', 'it has no size: every point is in one place (or a node scales it to 0)'];
-  else if (L <= 100) [units, unitsReason] = ['m', `${r2(L)} units across: a plausible size in metres`];
+  else if (L <= 100) [units, unitsReason] = ['m', `${r2(L)} ${r2(L) === 1 ? 'unit' : 'units'} across: a plausible size in metres`];
   else if (L / 1000 > ABSURD_M) [units, unitsReason] = ['mm', `${L.toPrecision(3)} units across: ${(L / 1e6).toPrecision(3)} km even in millimetres, too big for any plant (check the file)`];
   else if (L < 400) [units, unitsReason] = ['cm', `${r2(L)} units across: ${r2(L / 100)} m in centimetres, ${r2(L / 1000)} m in millimetres; assumed centimetres`];
   else [units, unitsReason] = ['mm', `${Math.round(L)} units across: ${r2(L / 1000)} m in millimetres, ${r2(L / 100)} m in centimetres; assumed millimetres, as CAD exports usually are`];
