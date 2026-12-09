@@ -91,10 +91,15 @@ From npm instead of a clone, prefix with `npx -p openflow3d@next` (e.g. `npx -p 
    example's KPIs identical. Check it:
 
    ```sh
-   git stash && npm run build && node scripts/kpi-snapshot.mjs > /tmp/kpis-before.txt && git stash pop
+   git fetch && git worktree add ../of3d-before origin/main
+   (cd ../of3d-before && npm ci && npm run build) && node ../of3d-before/scripts/kpi-snapshot.mjs > /tmp/kpis-before.txt
    npm run build && node scripts/kpi-snapshot.mjs > /tmp/kpis-after.txt
    diff /tmp/kpis-before.txt /tmp/kpis-after.txt   # must print nothing
+   git worktree remove --force ../of3d-before
    ```
+
+   Take the "before" snapshot in a separate worktree, not with `git stash`: the stash is shared by every
+   worktree of a clone, so agents working side by side can pop each other's changes.
 
    New behaviour goes behind an option whose default reproduces the old run bit for bit.
 3. **Public API: additions only.** After changing exports run `npm run build && npm run api -- --write`;

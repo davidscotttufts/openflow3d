@@ -2,7 +2,7 @@
 
 ## Measured
 
-**A correction (December 2026).** The stress page used to list each loop's loads back to front, but a conveyor keeps its loads front first. So loads weren't held behind one another and passed through each other, and the queueing work was skipped. With the page fixed, every load keeps its distance (the smallest gap over 10 simulated minutes on all 200 loops is the conveyor's 0.02 m spacing). A simulation step for all 20,000 loads now takes about 0.8 ms (Node, Apple-silicon laptop). That is about ten times the 0.07 ms below, and it is the real cost of 20,000 loads queueing. Side by side in Chrome on the same, busy machine, simulation per frame went from 0.5 ms to 5 ms, while sync and render didn't change. The table below is from before the fix, and will be re-measured on an idle machine.
+**A correction (December 2026).** The stress page used to list each loop's loads back to front, but a conveyor keeps its loads front first. So loads weren't held behind one another and passed through each other, and the queueing work was skipped. With the page fixed, every load keeps its distance (the smallest gap over 10 simulated minutes on all 200 loops is the conveyor's 0.02 m spacing). A simulation step for all 20,000 loads now takes about 1.2 ms (Node, Apple-silicon laptop; see the table below). That is about seventeen times the 0.07 ms below, and it is the real cost of 20,000 loads queueing. Side by side in Chrome on the same, busy machine, simulation per frame went from 0.5 ms to 5 ms, while sync and render didn't change. The table below is from before the fix, and will be re-measured on an idle machine.
 
 Measured on an Apple-silicon laptop in Chrome, using `examples/browser/stress.html?loops=200&per=100` (200 conveyor loops, 20,000 moving loads):
 
@@ -61,5 +61,5 @@ pool.close();
 
 ## Not done, and why
 
-- **The live simulation in a worker.** At about 0.8 ms per step for 20,000 queueing loads, the simulation is still a small part of the frame next to syncing poses into instance buffers, so moving it off the main thread wouldn't help much today.
+- **The live simulation in a worker.** At about 1.2 ms per step for 20,000 queueing loads, the simulation is still a small part of the frame next to syncing poses into instance buffers, so moving it off the main thread wouldn't help much today.
 - **A WebGPU renderer.** WebGL2 has the headroom shown above, and three.js's WebGPU build would roughly double the bundle size.
