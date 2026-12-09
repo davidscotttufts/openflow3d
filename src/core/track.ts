@@ -674,7 +674,7 @@ export class Track implements FlowNode {
    */
   private liesOver(exit: Track, load: LoadSize, other: LoadSize): boolean {
     const over = this.exitSpan(exit, load, other, 0)[0] !== Infinity;
-    if (over && !this.overWarned.has(exit)) {
+    if (over && exit !== this && !this.overWarned.has(exit)) {
       this.overWarned.add(exit);
       this.sim.warn(`Track "${this.id}" starts so close beside its exit "${exit.id}" that loads on the two can touch. To fix the layout, start "${this.id}" further from "${exit.id}", or join it at 90° or less`);
     }
@@ -801,7 +801,8 @@ export class Track implements FlowNode {
         const f = e.feeders[i]!;
         f.entryCache.clear();
         f.reach = Math.max(f.reach, win);
-        if (f.overWarned.has(e)) return;
+        // A track leading back into itself is a loop, not a merge of two belts.
+        if (f === e || f.overWarned.has(e)) return;
         // Where a load on f touches one on e that neither the merge nor the junction keeps apart: f beyond the merge
         // zone, or e beyond its first 5 m (in a ring, not where e's end leads back into f's start).
         const loop = ring(f, e);
@@ -1004,6 +1005,8 @@ function beltsOverlapEarly(a: Track, b: Track): number | null {
  * (more than twice the belts' half widths back, which any feeder meeting `n` at 150° or less keeps clear); null if nowhere.
  */
 function beltCrossesExit(f: Track, n: Track): number | null {
+  // A track leading back into itself is a loop, not a merge of two belts.
+  if (f === n) return null;
   const reach = (f.width + n.width) / 2 - 1e-6;
   // In a loop, the exit's end may also lead back into the feeder's start: that joint is not a crossing.
   const loop = ring(f, n);
