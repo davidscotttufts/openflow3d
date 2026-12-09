@@ -178,11 +178,10 @@ describe('crew walk graph and flags', () => {
     expect(() => crew({ walkGraph: { waypoints: { a: vec3() }, lanes: [['a']] } })).toThrow(/"c": walkGraph.lanes must be/);
   });
 
-  it('misspelt walk graph keys warn; empty shifts warn; returnHome must be a boolean', () => {
+  it('misspelt walk graph keys warn; returnHome must be a boolean', () => {
     const { sim, warnings } = world();
-    crew({ walkGraph: { waypoints: { a: vec3(), b: vec3(2, 0, 0) }, lanes: [['a', 'b']], lanse: [] }, shifts: [] }, sim);
+    crew({ walkGraph: { waypoints: { a: vec3(), b: vec3(2, 0, 0) }, lanes: [['a', 'b']], lanse: [] } }, sim);
     expect(warnings).toContain('Crew "c" walkGraph: unknown option "lanse" is ignored (did you mean "lanes"?)');
-    expect(warnings.some((w) => w.startsWith('"c": shifts is empty, so the crew works round the clock'))).toBe(true);
     expect(() => crew({ returnHome: 'no' })).toThrow(/"c": returnHome must be a boolean \(got "no"\)/);
   });
 });

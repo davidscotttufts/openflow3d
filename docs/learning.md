@@ -175,8 +175,12 @@ and +2.9 s in system, both significant).
 
 **Corridor, reserve.** The trained weights deliver about 9% more than the
 rule: more on 29 of the 30 seeds, less on one (at worst 48.5 loads/h).
-(Before the one-at-a-time lockup rescue, training ended at weights that
-gave 73.5 loads/h, +4.3: some of the candidates it tried locked up for good.) The rule delivers 64–74 loads/h on each of the 30
+These figures changed when the fleet gained a third lockup rescue (one
+vehicle at a time, see `traffic` in [equipment](equipment.md)): it frees
+candidates that used to freeze for good during training, so training now
+ends at other weights. Before, the trained row read 73.5 loads/h,
++4.3 [2.2, 6.4]. The rule's figures, the PIBT row and both loop rows were
+re-run with the same seeds and protocol and are unchanged. The rule delivers 64–74 loads/h on each of the 30
 seeds: the fleet's lockup rescue (see `traffic` in
 [equipment](equipment.md)) gets it going again every time. The trained
 weights `[-5, -0.471, 4.357, -1.597]` favour near pickups with many loads

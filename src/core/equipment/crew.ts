@@ -162,7 +162,6 @@ export class Crew implements FlowNode, BusySource {
     assertOneOf(opts.id, 'route', opts.route, ['manhattan', 'straight'] as const);
     if (opts.shifts !== undefined) {
       if (!Array.isArray(opts.shifts)) throw new Error(`"${opts.id}": shifts must be a list of [start, end] seconds of the day`);
-      if (!opts.shifts.length) sim.warn(`"${opts.id}": shifts is empty, so the crew works round the clock`);
       opts.shifts.forEach((sh, k) => {
         if (!(Array.isArray(sh) && sh.length === 2 && sh.every((v) => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 86400)))
           throw new Error(`"${opts.id}": shifts[${k}] must be [start, end] in seconds of the day, each from 0 to 86400 (got ${JSON.stringify(sh)})`);
