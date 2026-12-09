@@ -99,6 +99,7 @@ export interface Strings {
 }
 
 function englishDuration(s: number): string {
+  s = nonNegative(s);
   if (s < 60) return `${s.toFixed(0)} s`;
   const m = Math.floor(s / 60);
   if (m < 60) return `${m} min ${Math.floor(s % 60)} s`;
@@ -226,12 +227,15 @@ export function validLocale(tag: unknown): tag is string {
   }
 }
 
+/** Durations and clock times below 0, NaN or infinite count as 0. */
+export const nonNegative = (s: number): number => (Number.isFinite(s) ? Math.max(0, s) : 0);
+
 /**
  * Simulation time as hh:mm:ss. Negative times show as 00:00:00, and so do
  * NaN and infinite ones (they are not times).
  */
 export function clock(t: number): string {
-  const s = Number.isFinite(t) ? Math.max(0, Math.floor(t)) : 0;
+  const s = Math.floor(nonNegative(t));
   const p = (n: number) => String(n).padStart(2, '0');
   return `${p(Math.floor(s / 3600))}:${p(Math.floor(s / 60) % 60)}:${p(s % 60)}`;
 }

@@ -36,3 +36,13 @@ export const button = (on = false): CSSProperties => ({
 });
 
 export const muted: CSSProperties = { color: v.muted };
+
+/** A value for an error message: strings quoted. */
+export const shown = (x: unknown): string => (typeof x === 'string' ? JSON.stringify(x) : x === null ? 'null' : typeof x === 'object' ? (Array.isArray(x) ? 'a list' : 'an object') : String(x));
+
+/** A width or height prop: a number of pixels > 0 (else RangeError), or the fallback when unset. */
+export function pixels(owner: string, name: string, value: unknown, fallback: number): number {
+  if (value === undefined) return fallback;
+  if (typeof value === 'number' && value > 0 && value < Infinity) return value;
+  throw new RangeError(`${owner}: ${name} must be a number of pixels > 0, got ${shown(value)}`);
+}

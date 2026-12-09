@@ -1,5 +1,5 @@
 import { batchHitId, batchStatic } from './batch.js';
-import { type Strings, clock, defaultStrings, resolveStrings } from './strings.js';
+import { type Strings, clock, defaultStrings, nonNegative, resolveStrings } from './strings.js';
 import {
   ACESFilmicToneMapping,
   Box3,
@@ -33,7 +33,8 @@ import { Track } from '../core/track.js';
 import { pose as newPose } from '../core/math.js';
 import { Simulation } from '../core/simulation.js';
 import { Timeline } from '../core/timeline.js';
-import { type BuildContext, type EquipmentRenderer, type EquipmentVisual, defaultRenderers, materialCache } from './equipment.js';
+import { type BuildContext, type EquipmentRenderer, type EquipmentVisual, checkViewParts, defaultRenderers, materialCache, shown } from './equipment.js';
+import { warnUnknownKeys } from '../core/equipment/check.js';
 import { floorCuts, floorMesh, gridLines } from './ground.js';
 import { HeatLayer, heatGradientCSS } from './heat.js';
 import { LIGHTING_PRESETS, type Lighting, type LightingPreset, applyLighting } from './lighting.js';
@@ -93,7 +94,7 @@ export interface FlowViewOptions {
   maxSeekSteps?: number;
   /** Extra equipment renderers, tried before the built-in ones. */
   renderers?: EquipmentRenderer[];
-  /** Height in metres that conveyor hangers (`supports: "hangers"`) reach up to. Default 6. */
+  /** Height in metres that conveyor hangers (`supports: "hangers"`) reach up to: a number > 0 (else RangeError). Default 6. */
   ceiling?: number;
   /** Use this WebGL renderer instead of creating one. */
   renderer?: WebGLRenderer;
@@ -219,6 +220,7 @@ export class FlowView {
     if (opts.heat != null) checkHeat(opts.heat);
     if (opts.lighting != null && !LIGHTING_PRESETS.includes(opts.lighting))
       throw new RangeError(`FlowView: lighting must be one of ${LIGHTING_PRESETS.join(', ')}, got ${String(opts.lighting)}`);
+    checkViewOptions(opts);
     this.strings = resolveStrings(opts.strings, 'FlowView strings');
     const strings = this.strings;
     this.describe = opts.describe ?? ((l, s) => defaultDescribe(l, s, strings));
@@ -541,6 +543,7 @@ export class FlowView {
       t = reach;
     }
     if (this.source instanceof Timeline) this.source.seek(t);
+    else if (t < sim.time - sim.dt) console.warn(`openflow3d: seek(${t}) is before the simulation's time (${sim.time.toFixed(2)} s); a Simulation only runs forward (pass a Timeline to seek back)`);
     else sim.advanceTo(t, this.maxSeekSteps);
     this.wanted = this.sim.time;
     this.syncFrame();
@@ -585,6 +588,11 @@ export class FlowView {
     return this.loads.pick(this.raycaster);
   }
 
+  /**
+   * Listen for selection changes or frames. Returns a function that stops listening.
+   * A listener that throws doesn't stop playback or the other listeners: its
+   * first error is reported with `console.error`.
+   */
   on(event: 'select', fn: Listener<Load | null>): () => void;
   on(event: 'frame', fn: Listener<FlowView>): () => void;
   on(event: 'select' | 'frame', fn: Listener<never>): () => void {
@@ -599,8 +607,17 @@ export class FlowView {
   private emit(event: 'select', v: Load | null): void;
   private emit(event: 'frame', v: FlowView): void;
   private emit(event: 'select' | 'frame', v: unknown): void {
-    for (const fn of this.listeners[event] as Listener<unknown>[]) fn(v);
+    // A listener that throws doesn't stop playback or the other listeners (as `sim.on`): its first error is reported.
+    for (const fn of (this.listeners[event] as Listener<unknown>[]).slice())
+      try {
+        fn(v);
+      } catch (err) {
+        if (this.failed.has(fn)) continue;
+        this.failed.add(fn);
+        console.error(`openflow3d: a FlowView "${event}" listener threw (later errors from it are not reported):`, err);
+      }
   }
+  private readonly failed = new WeakSet<object>();
 
   // ------------------------------------------------------------ cameras
 
@@ -724,6 +741,17 @@ export class FlowView {
 
   private readonly tick = (now: number) => {
     if (!this.running || this.disposed) return;
+    try {
+      this.frame(now);
+    } catch (err) {
+      // The model or the renderer failed: stop, so \`playing\` says so, and let the error through.
+      this.pause();
+      throw err;
+    }
+    this.raf = requestAnimationFrame(this.tick);
+  };
+
+  private frame(now: number): void {
     const realDt = Math.min(0.1, (now - this.lastFrame) / 1000);
     this.lastFrame = now;
     const sim = this.sim;
@@ -744,8 +772,7 @@ export class FlowView {
     this.render();
     const t3 = performance.now();
     this.measure(realDt, t1 - t0, t2 - t1, t3 - t2, sim.stepCount - steps);
-    this.raf = requestAnimationFrame(this.tick);
-  };
+  }
 
   /** Smoothed frame timings and scene counts (updated every frame while playing). */
   readonly stats = { fps: 0, simMs: 0, syncMs: 0, renderMs: 0, steps: 0, loads: 0, drawCalls: 0, triangles: 0 };
@@ -1175,6 +1202,7 @@ export class FlowView {
   /** Swap the models in use (or go back to built-in shapes with null). The library stays yours to dispose. A slot it never draws (an unknown name, or `node:<id>` for a node not in the simulation) logs a warning with the likely slot. */
   setModels(models: ModelLibrary | null): void {
     this.assertLive('setModels');
+    if (!isModels(models)) throw new TypeError(`FlowView.setModels: models must be a ModelLibrary (from loadModels) or null, got ${shown(models)}`);
     for (const v of this.visuals.values()) {
       this.equipment.remove(v.object);
       this.freeObject(v.object);
@@ -1292,6 +1320,24 @@ const HEAT_KINDS: readonly HeatKind[] = ['congestion', 'utilisation'];
 
 const QUALITIES = ['auto', 'high', 'low'] as const;
 
+const OPTION_KEYS = 'container source models lighting heat theme speed autoplay startAt bottlenecks maxStepsPerFrame maxSeekSteps renderers ceiling renderer tooltip describe colorOf describeNode stats batch strings reducedMotion quality keyboard'.split(' ');
+
+/** Option kinds the constructor doesn't check elsewhere; unknown keys warn. */
+function checkViewOptions(opts: FlowViewOptions): void {
+  const o = opts as unknown as Record<string, unknown>;
+  warnUnknownKeys((m) => console.warn(`openflow3d: ${m}`), 'FlowView', o, OPTION_KEYS);
+  const want = (k: string, ok: (v: unknown) => boolean, what: string) => {
+    if (o[k] != null && !ok(o[k])) throw new TypeError(`FlowView: ${k} must be ${what}, got ${shown(o[k])}`);
+  };
+  for (const k of ['autoplay', 'tooltip', 'stats', 'keyboard', 'reducedMotion']) want(k, (v) => typeof v === 'boolean', 'true or false');
+  for (const k of ['describe', 'colorOf', 'describeNode']) want(k, (v) => typeof v === 'function', 'a function');
+  want('batch', (v) => v === true || v === false || v === 'auto', "true, false or 'auto'");
+  want('models', isModels, 'a ModelLibrary (from loadModels) or null');
+  checkViewParts('FlowView', o.ceiling, o.renderers);
+}
+
+const isModels = (v: unknown): boolean => v === null || (!!v && typeof (v as ModelLibrary).owns === 'function' && Array.isArray((v as ModelLibrary).slots));
+
 function wholeAtLeast1(name: string, v: number | undefined, fallback: number): number {
   if (v === undefined) return fallback;
   if (!(Number.isInteger(v) && v >= 1)) throw new RangeError(`FlowView: ${name} must be a whole number >= 1, got ${String(v)}`);
@@ -1374,7 +1420,7 @@ export function defaultDescribeNode(node: FlowNode, sim: Simulation, strings: St
   return node.id;
 }
 
-/** A duration in seconds as text (`strings.duration`; English by default). */
+/** A duration in seconds as text (`strings.duration`; English by default). Below 0, NaN and infinite durations show as 0. */
 export function formatDuration(s: number, strings: Strings = defaultStrings): string {
-  return strings.duration(s);
+  return strings.duration(nonNegative(s));
 }

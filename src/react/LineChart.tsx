@@ -1,7 +1,7 @@
 import type { JSX } from 'react';
 import { type CSSProperties, useId, useState } from 'react';
 import { type Strings, resolveStrings } from '../three/strings.js';
-import { v } from './styles.js';
+import { pixels, v } from './styles.js';
 
 export interface LineChartProps {
   /** Sample times (x) and values (y), same length, x increasing. */
@@ -28,8 +28,8 @@ export interface LineChartProps {
  */
 export function LineChart(props: LineChartProps): JSX.Element {
   const { xs, ys } = props;
-  const w = props.width ?? 220;
-  const h = props.height ?? 56;
+  const w = pixels('<LineChart>', 'width', props.width, 220);
+  const h = pixels('<LineChart>', 'height', props.height, 56);
   const fmt = props.format ?? ((y: number) => y.toFixed(0));
   const fmtX = props.formatX ?? ((x: number) => x.toFixed(0));
   const color = props.color ?? v.accent;
@@ -37,22 +37,58 @@ export function LineChart(props: LineChartProps): JSX.Element {
   const titleId = useId();
   const t = resolveStrings(props.strings, '<LineChart> strings');
   const pad = { l: 2, r: 2, t: 6, b: 4 };
-  if (xs.length < 2) {
+  // Points with a non-finite x or y (NaN, Infinity) are left out: the line has a gap there.
+  const n = Math.min(xs.length, ys.length);
+  const ok = (i: number) => Number.isFinite(xs[i]) && Number.isFinite(ys[i]);
+  let first = -1;
+  let last = -1;
+  let peak = -Infinity;
+  for (let i = 0; i < n; i++) {
+    if (!ok(i)) continue;
+    if (first < 0) first = i;
+    last = i;
+    if (ys[i]! > peak) peak = ys[i]!;
+  }
+  if (first < 0 || first === last) {
     return (
       <svg width={w} height={h} role="img" aria-label={t.chartCollecting(props.label)} style={props.style}>
         <line x1={0} x2={w} y1={h - pad.b} y2={h - pad.b} stroke={v.line} />
       </svg>
     );
   }
-  const x0 = xs[0]!;
-  const x1 = xs[xs.length - 1]!;
-  let yMax = 0;
-  for (const y of ys) if (y > yMax) yMax = y;
-  yMax = niceCeil(yMax || 1);
+  const x0 = xs[first]!;
+  const x1 = xs[last]!;
+  const yMax = niceCeil(peak > 0 ? peak : 1);
   const sx = (x: number) => pad.l + ((x - x0) / (x1 - x0 || 1)) * (w - pad.l - pad.r);
   const sy = (y: number) => pad.t + (1 - y / yMax) * (h - pad.t - pad.b);
+  // A long series is thinned to its lowest and highest point per group of
+  // samples (about two per pixel column), so the path stays small and every peak shows.
+  const group = Math.max(1, Math.floor(n / (2 * w)));
   let d = '';
-  for (let i = 0; i < xs.length; i++) d += `${i ? 'L' : 'M'}${sx(xs[i]!).toFixed(1)},${sy(ys[i]!).toFixed(1)}`;
+  let gap = true;
+  const to = (i: number) => {
+    d += `${gap ? 'M' : 'L'}${sx(xs[i]!).toFixed(1)},${sy(ys[i]!).toFixed(1)}`;
+    gap = false;
+  };
+  let low = -1;
+  let high = -1;
+  const flush = () => {
+    if (low < 0) return;
+    to(Math.min(low, high));
+    if (high !== low) to(Math.max(low, high));
+    low = high = -1;
+  };
+  for (let i = 0; i < n; i++) {
+    if (i % group === 0) flush();
+    if (!ok(i)) {
+      flush();
+      gap = true;
+      continue;
+    }
+    if (low < 0 || ys[i]! < ys[low]!) low = i;
+    if (high < 0 || ys[i]! > ys[high]!) high = i;
+  }
+  flush();
   const hi = hover;
   return (
     <svg
@@ -64,13 +100,13 @@ export function LineChart(props: LineChartProps): JSX.Element {
       onPointerMove={(e) => {
         const r = e.currentTarget.getBoundingClientRect();
         const x = x0 + ((e.clientX - r.left - pad.l) / (w - pad.l - pad.r)) * (x1 - x0);
-        let best = 0;
-        for (let i = 1; i < xs.length; i++) if (Math.abs(xs[i]! - x) < Math.abs(xs[best]! - x)) best = i;
+        let best = first;
+        for (let i = first + 1; i <= last; i++) if (ok(i) && Math.abs(xs[i]! - x) < Math.abs(xs[best]! - x)) best = i;
         setHover(best);
       }}
       onPointerLeave={() => setHover(null)}
     >
-      <title id={titleId}>{t.chartSummary(props.label, fmt(ys[ys.length - 1]!), fmt(Math.max(...ys)))}</title>
+      <title id={titleId}>{t.chartSummary(props.label, fmt(ys[last]!), fmt(peak))}</title>
       <line x1={pad.l} x2={w - pad.r} y1={sy(yMax)} y2={sy(yMax)} stroke={v.line} strokeDasharray="2 3" />
       <line x1={pad.l} x2={w - pad.r} y1={sy(0)} y2={sy(0)} stroke={v.line} />
       <text x={w - pad.r} y={sy(yMax) - 2} textAnchor="end" fontSize={9} fill={v.muted}>

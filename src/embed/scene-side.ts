@@ -24,10 +24,27 @@ export function serveEmbed(view: FlowView, info: { title: string; duration: numb
       time: sim.time,
       playing: view.playing,
       speed: view.speed,
-      kpis: info.kpis.map((k) => (k.unit ? { name: k.name, value: k.value(sim), unit: k.unit } : { name: k.name, value: k.value(sim) })),
+      kpis: info.kpis.map((k) => {
+        const value = kpiValue(k, sim);
+        return k.unit ? { name: k.name, value, unit: k.unit } : { name: k.name, value };
+      }),
       selected: view.selected?.id ?? null,
     });
   });
+  /** A KPI's value, or NaN when it throws: the scene plays on and the host gets one `error` per KPI. */
+  const failed = new Set<string>();
+  const kpiValue = (k: KpiDef, sim: FlowView['sim']): number => {
+    try {
+      return k.value(sim);
+    } catch (err) {
+      if (!failed.has(k.name)) {
+        failed.add(k.name);
+        console.error(`openflow3d: KPI "${k.name}" failed`, err);
+        post({ of3d: 1, type: 'error', message: `KPI "${k.name}" failed: ${err instanceof Error ? err.message : String(err)}` });
+      }
+      return Number.NaN;
+    }
+  };
   let isReady = false;
   const session = Math.random().toString(36).slice(2) + Date.now().toString(36);
   const announce = () => post({ of3d: 1, type: 'ready', title: info.title, duration: info.duration, kpis: info.kpis.map((k) => k.name), session });
@@ -81,6 +98,7 @@ export function serveEmbed(view: FlowView, info: { title: string; duration: numb
           last = 0;
           break;
         case 'render': {
+          if (!(Number.isInteger(m.id) && m.id >= 0)) throw new RangeError(`openflow3d: render needs id, a whole number >= 0 to match the answer, got ${shown(m.id)}`);
           const t = timeOf(m.time);
           await info.ready;
           if (view.playing) view.pause();

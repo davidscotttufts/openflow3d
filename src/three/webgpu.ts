@@ -24,26 +24,28 @@ export function hasWebGPU(): boolean {
  * Frame capture for video (`window.render(t)`) uses WebGL.
  */
 export async function createFlowView(opts: CreateViewOptions): Promise<FlowView & { backend: 'webgpu' | 'webgl' }> {
-  const want = opts.backend ?? 'auto';
+  const { backend, ...viewOpts } = opts;
+  const want = backend ?? 'auto';
   if (want !== 'auto' && want !== 'webgpu' && want !== 'webgl')
     throw new RangeError(`createFlowView: backend must be 'auto', 'webgpu' or 'webgl', got ${JSON.stringify(want)}`);
-  if (want === 'webgl' || (want === 'auto' && !hasWebGPU())) return Object.assign(new FlowView(opts), { backend: 'webgl' as const });
+  if (want === 'webgl' || (want === 'auto' && !hasWebGPU())) return Object.assign(new FlowView(viewOpts), { backend: 'webgl' as const });
   const mod = (await import('three/webgpu')) as unknown as { WebGPURenderer?: new (o: object) => WebGLRenderer & { init(): Promise<void>; backend?: { isWebGPUBackend?: boolean } } };
   // The standalone script leaves the WebGPU build out.
-  if (!mod.WebGPURenderer) return Object.assign(new FlowView(opts), { backend: 'webgl' as const });
+  if (!mod.WebGPURenderer) return Object.assign(new FlowView(viewOpts), { backend: 'webgl' as const });
   const low = opts.quality === 'low';
   const r = new mod.WebGPURenderer({ antialias: !low, powerPreference: low ? 'low-power' : 'high-performance' });
   try {
     await r.init();
   } catch (e) {
     // No adapter, a lost device, a blocklisted driver…: 'auto' carries on with WebGL.
-    r.dispose?.();
+    // three's dispose() waits for init() again, so it rejects with the same error (reported below).
+    Promise.resolve(r.dispose?.()).catch(() => {});
     const why = e instanceof Error ? e.message : String(e);
     if (want === 'webgpu') throw new Error(`createFlowView: WebGPU could not start (${why}); use backend 'auto' to fall back to WebGL`, { cause: e });
     console.warn(`openflow3d createFlowView: WebGPU could not start (${why}); using WebGL`);
-    return Object.assign(new FlowView(opts), { backend: 'webgl' as const });
+    return Object.assign(new FlowView(viewOpts), { backend: 'webgl' as const });
   }
-  const view = new FlowView({ ...opts, renderer: r });
+  const view = new FlowView({ ...viewOpts, renderer: r });
   const dispose = view.dispose.bind(view);
   view.dispose = () => {
     dispose();
