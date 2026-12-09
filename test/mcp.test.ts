@@ -33,7 +33,7 @@ describe('MCP server', () => {
       const init = await s.call('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'test', version: '0' } });
       expect(init.result.serverInfo.name).toBe('openflow3d');
       const tools = (await s.call('tools/list')).result.tools.map((t: { name: string }) => t.name);
-      expect(tools).toEqual(['scenario_schema', 'validate_scenario', 'run_scenario', 'compare_scenarios', 'capacity_sweep', 'show_scenario', 'list_policies', 'diff_scenarios', 'check_scenario', 'explain_bottleneck', 'kpi_series', 'sweep_parameters', 'optimize', 'agent_step']);
+      expect(tools).toEqual(['scenario_schema', 'validate_scenario', 'run_scenario', 'compare_scenarios', 'capacity_sweep', 'show_scenario', 'list_policies', 'diff_scenarios', 'check_scenario', 'explain_bottleneck', 'kpi_series', 'sweep_parameters', 'optimize', 'list_scenarios', 'agent_step']);
       const scenario = goodsToPersonSpec({ stations: 2 });
       const bad = await s.call('tools/call', { name: 'validate_scenario', arguments: { scenario: { ...scenario, nodes: [] } } });
       expect(bad.result.structuredContent.valid).toBe(false);

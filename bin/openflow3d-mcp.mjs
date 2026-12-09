@@ -11,14 +11,14 @@ import { createInterface } from 'node:readline';
 import { VERSION } from '../dist/core/index.js';
 import { buildMcpApp } from './build-scene.mjs';
 import { ToolPool } from './mcp-pool.mjs';
-import { LIMITS, TOOLS, checkArguments, handlers } from './mcp-tools.mjs';
+import { LIMITS, ROOT, TOOLS, checkArguments, handlers } from './mcp-tools.mjs';
 
 // Stateless 2026-07-28 clients call server/discover and send the version with
 // each request; older clients use initialize. Both are answered.
 const PROTOCOL = '2025-06-18';
 const VERSIONS = ['2026-07-28', '2025-11-25', '2025-06-18', '2025-03-26'];
 const INSTRUCTIONS =
-  'openflow3d simulates material flow (conveyors, storage aisles, shuttles, lifts, stations, sorters, AMR fleets, people). Read scenario_schema before writing a scenario; validate it; run check_scenario before quoting results; then run, compare, sweep, optimize or explain_bottleneck. Runs are deterministic: quote the seed and duration with any figure.';
+  `openflow3d simulates material flow (conveyors, storage aisles, shuttles, lifts, stations, sorters, AMR fleets, people). This server has its own files: every \`path\` argument is relative to its working folder, ${ROOT}. Call list_scenarios to see the scenario files there (and show_scenario with a \`path\` to show one in 3D) instead of asking the user for a folder. Read scenario_schema before writing a scenario; validate it; run check_scenario before quoting results; then run, compare, sweep, optimize or explain_bottleneck. Runs are deterministic: quote the seed and duration with any figure.`;
 const SERVER_INFO = { name: 'openflow3d', version: VERSION };
 const TASKS = 'io.modelcontextprotocol/tasks';
 const UI = 'io.modelcontextprotocol/ui';
@@ -29,7 +29,7 @@ const CAPABILITIES = { tools: {}, resources: {}, extensions: { [TASKS]: {}, [UI]
 // queued behind long runs, and a huge or hostile scenario can't block the
 // protocol (ping, cancel) or take the process down.
 const MAIN = new Set(['scenario_schema', 'list_policies']);
-const QUICK = new Set(['validate_scenario', 'diff_scenarios', 'show_scenario']);
+const QUICK = new Set(['validate_scenario', 'diff_scenarios', 'show_scenario', 'list_scenarios']);
 const LONG = new Set(['run_scenario', 'agent_step', 'capacity_sweep', 'compare_scenarios', 'sweep_parameters', 'optimize', 'explain_bottleneck', 'check_scenario', 'kpi_series']);
 const PLAYER = { uri: 'ui://openflow3d/player.html', name: 'openflow3d player', description: 'Interactive 3D playback of a scenario (MCP Apps view for show_scenario).', mimeType: 'text/html;profile=mcp-app' };
 let playerHtml = null;

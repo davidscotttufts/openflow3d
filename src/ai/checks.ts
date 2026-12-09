@@ -1,4 +1,5 @@
 import { busyTotals } from '../core/bottleneck.js';
+import { releasesOf } from '../core/demand.js';
 import { Crew } from '../core/equipment/crew.js';
 import { TruckDock } from '../core/equipment/dock.js';
 import { Sink } from '../core/equipment/sink.js';
@@ -20,8 +21,8 @@ export class FlowMonitor {
   readonly wip: [number, number][] = [];
   /**
    * Other work that can pile up without loads in the system growing, sampled
-   * with `wip`: `orders` (orders created and not yet completed: waiting for
-   * release, released or being picked), `tasks` (crew tasks waiting for a
+   * with `wip`: `orders` (orders given to an order release and not yet
+   * completed: waiting for release, released or being picked), `tasks` (crew tasks waiting for a
    * person) and `trucks` (trucks waiting in dock yards). Each is [t, count].
    */
   readonly backlogs: { orders: [number, number][]; tasks: [number, number][]; trucks: [number, number][] } = { orders: [], tasks: [], trucks: [] };
@@ -68,14 +69,15 @@ export class FlowMonitor {
 }
 
 /**
- * Work waiting that is not counted as loads in the system: orders created and
- * not completed (every order stream's `<id>.created` less `orders.completed`),
- * crew tasks waiting for a person, trucks waiting in dock yards.
+ * Work waiting that is not counted as loads in the system: orders given to
+ * each order release and not yet completed (`PickRelease.openOrders`: waiting
+ * for release, released or being picked), crew tasks waiting for a person,
+ * trucks waiting in dock yards. Read from the objects themselves, never from
+ * counter names.
  */
 function openBacklogs(sim: Simulation): { orders: number; tasks: number; trucks: number } {
-  let created = 0;
-  for (const [k, v] of Object.entries(sim.metrics.snapshot())) if (k.endsWith('.created')) created += v;
-  const orders = Math.max(0, created - sim.metrics.count('orders.completed'));
+  let orders = 0;
+  for (const r of releasesOf(sim)) orders += r.openOrders;
   let tasks = 0;
   let trucks = 0;
   for (const n of sim.nodes) {

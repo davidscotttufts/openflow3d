@@ -31,8 +31,10 @@ Made for an AI assistant, so treat every argument as untrusted input.
   probed. A file that does not hold a scenario (an object with `version` and a
   `nodes` list) is refused without listing its keys, and `diff_scenarios`
   validates both sides as scenarios, so no tool returns the content of another
-  `.json` file under the working directory. An error never quotes the file's
-  text. Apart from that, the server
+  `.json` file under the working directory. `list_scenarios` reads `.json`
+  files under it (not through links, not in dot folders or `node_modules`, at
+  most 2000 files of up to 4 MB) to validate them, and returns only the paths
+  of valid scenarios. An error never quotes the file's text. Apart from that, the server
   reads only its own code and the built library.
 - **What it writes.** Nothing. It makes no network requests.
 - **Input checks.** Every argument is checked against the tool's schema,

@@ -67,8 +67,8 @@ describe('MCP Apps view (mock host)', () => {
     window.dispatchEvent(new Event('resize'));
     expect(sizes()).toHaveLength(3);
 
-    // A second result does not mount twice; teardown is answered.
-    toView({ jsonrpc: '2.0', method: 'ui/notifications/tool-result', params: { structuredContent: { scene: { scenario: queue } } } });
+    // The same result again does not mount twice; teardown is answered.
+    toView({ jsonrpc: '2.0', method: 'ui/notifications/tool-result', params: { structuredContent: { scene: { title: 'Queue', scenario: queue } } } });
     expect(mounted).toHaveLength(1);
     toView({ jsonrpc: '2.0', id: 9, method: 'ui/resource-teardown', params: {} });
     expect(fromView.at(-1)).toEqual({ jsonrpc: '2.0', id: 9, result: {} });

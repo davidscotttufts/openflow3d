@@ -1,7 +1,9 @@
 // MCP Apps view (extension io.modelcontextprotocol/ui): the host renders this
 // page in a sandboxed iframe for the `show_scenario` tool. The page asks the host
 // to start (ui/initialize), then plays the scene from the tool's result:
-// structuredContent.scene = { scenario, title?, view? } (see SceneData).
+// structuredContent.scene = { scenario, title?, view? } (see SceneData). A
+// result that arrives before the host finished ui/initialize waits for it; a
+// later result with another scene replaces the view.
 import { validateScenario } from '../scenario/validate.js';
 import { mountScene } from './mount.js';
 import type { SceneData } from './scene-data.js';
@@ -60,16 +62,51 @@ function fail(message: string): void {
   watchSize();
 }
 
-let mounted = false;
-function show(result: { structuredContent?: { scene?: Partial<SceneData> }; isError?: boolean }): void {
-  if (mounted) return;
-  if (result?.isError) return fail('The tool reported an error; see the conversation.');
+type ToolResult = { structuredContent?: { scene?: Partial<SceneData> }; isError?: boolean };
+
+/** The view on screen, and the scene it shows (as JSON), if any. */
+let current: { view: { dispose(): void } | undefined; key: string } | null = null;
+/** True once the host answered ui/initialize and was told the view is ready. */
+let ready = false;
+/** The newest tool result that arrived before that: shown once ready. */
+let waiting: ToolResult | null = null;
+
+/** Take the page back to its empty shell: no view, toolbar, figures or error box. */
+function clear(): void {
+  current?.view?.dispose();
+  current = null;
+  for (const e of document.querySelectorAll('header, #kpis, [role=alert]')) e.remove();
+  document.getElementById('view')?.replaceChildren();
+}
+
+/**
+ * Show a tool result. Results that arrive before the host has finished
+ * ui/initialize wait (only the newest is kept). A later result with a
+ * different scene replaces the view; the same scene again changes nothing.
+ */
+function show(result: ToolResult): void {
+  if (!ready) {
+    waiting = result;
+    return;
+  }
+  if (result?.isError) {
+    clear();
+    return fail('The tool reported an error; see the conversation.');
+  }
   const scene = result?.structuredContent?.scene;
-  if (!scene || typeof scene !== 'object' || !scene.scenario) return fail('This result has no scenario to show.');
+  if (!scene || typeof scene !== 'object' || !scene.scenario) {
+    clear();
+    return fail('This result has no scenario to show.');
+  }
+  const data = { title: scene.title ?? scene.scenario.name ?? 'Simulation', scenario: scene.scenario, view: scene.view };
+  const key = JSON.stringify(data);
+  if (current?.key === key) return;
   const issues = validateScenario(scene.scenario);
+  clear();
   if (issues.length) return fail(`The scenario is not valid: ${issues.slice(0, 3).map((i) => `${i.path}: ${i.message}`).join('; ')}`);
-  mounted = true;
-  mountScene({ title: scene.title ?? scene.scenario.name ?? 'Simulation', scenario: scene.scenario, view: scene.view }, { embed: false });
+  const view = mountScene(data, { embed: false }) as { dispose(): void } | undefined;
+  current = { view, key };
+  sentHeight = 0;
   watchSize();
 }
 
@@ -89,4 +126,10 @@ window.addEventListener('message', (ev) => {
 void request('ui/initialize', { appCapabilities: {}, clientInfo: { name: 'openflow3d', version: '1' }, protocolVersion: '2026-01-26' }).then((r) => {
   if (r.error) return fail(`The host refused to start the view: ${r.error.message ?? 'error'}`);
   send({ method: 'ui/notifications/initialized', params: {} });
+  ready = true;
+  if (waiting) {
+    const r0 = waiting;
+    waiting = null;
+    show(r0);
+  }
 });
