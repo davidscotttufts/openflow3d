@@ -4,15 +4,15 @@ Open work for openflow3d, as of December 9, 2026. The current state is in [STATU
 
 ## Finishing now
 
-- [ ] Merge the step-cost fix (perf-step-cost): rebase onto #100 and #103's guards, re-measure 20,000 loads, update performance.md, why-openflow3d.md and ROADMAP.md with measured figures, and give the machine and load for each figure
-- [ ] Merge the scenario-tools and CLI fixes (fix-tools-round6)
-- [ ] Re-state the README's step-time figure (README line about "1.2 ms" for 20,000 loads) to match the new measurements
+- [x] Step-cost fix (#106)
+- [x] Scenario-tools and CLI fixes (#107)
+- [ ] Re-state the README's step-time figure: "about 1.2 ms" for 20,000 loads becomes "about 2.5 ms" (lines 25 and 228; wording in #106's description)
 
 ## Grading round 7 (paused until the maintainer says go)
 
 - [ ] Grade the core engine and equipment (not graded since round 5)
-- [ ] Grade #97, #99 and #102: gallery selection, walk-view racks and mezzanine, proofs, line sizing, equipment records, the OpenWOP pack, the proof digest check
-- [ ] Re-grade every area fixed after round 6 (#96, #98, #101, the tools fixes and the step-cost fix) to confirm the fixes
+- [ ] Grade #97, #99, #102 and #104: gallery selection, walk-view racks and mezzanine, proofs, line sizing, equipment records (also in pages and for assistants), the OpenWOP pack, the proof digest check
+- [ ] Re-grade every area fixed after round 6 (#96, #98, #101, #103, #106, #107) to confirm the fixes
 - [ ] Fix what round 7 finds, each with a test that fails on the old code
 - [ ] Stop when a round finds no real bugs, only nits and the items under "Needs the maintainer"
 
@@ -31,6 +31,8 @@ These are diffs proposed in #98's description, for whoever maintains the view an
 - [ ] Storage aisles with `queueCapacity` above 3 draw the infeed queue over the feeder belt (#103's note)
 - [ ] The synth module's Chrome figure ("262 of 326 loads visible") hasn't been re-measured in a real browser
 - [ ] There is no MQTT PINGRESP timeout (never documented as present)
+- [ ] `openflow3d prove -o` can overwrite its input scenario; the other CLI commands refuse to since #107
+- [ ] The JSON Schema accepts an empty id that the validator refuses (`minLength: 1` would change the exported type of `scenarioJsonSchema`, so it waits for an API decision)
 - [ ] A test that times a Buffer's long queue (`test/equipment-gaps.test.ts`, "stays fast with a long queue") uses a wall-clock ratio and failed once under load at 4.009 against 4; replace it with a count
 
 ## Needs the maintainer
@@ -40,4 +42,4 @@ These are diffs proposed in #98's description, for whoever maintains the view an
 - [ ] Test the WebGPU renderer on a machine with a GPU (graded B without one)
 - [ ] Publish a release to npm (`openflow3d`) and PyPI (`openflow3d-gym`) with the AI work, and attach a versioned results file
 - [ ] Find a site for the first published calibration against real data
-- [ ] Decide on the bundle budget before the next sizeable core feature (`openflow3d.js` is at 303.3 of 305 KiB)
+- [ ] Decide on the bundle budgets before the next sizeable feature (`openflow3d.js` is at 304.4 of 305 KiB and `scene.js` at 283.2 of 285)

@@ -1,13 +1,13 @@
 # Status
 
-Where openflow3d stands, December 9, 2026 (main at 920ba5b). Plans are in [ROADMAP.md](ROADMAP.md), open work in [TODO.md](TODO.md) and changes in [CHANGELOG.md](CHANGELOG.md).
+Where openflow3d stands, December 9, 2026 (main at a554a2d). Plans are in [ROADMAP.md](ROADMAP.md), open work in [TODO.md](TODO.md) and changes in [CHANGELOG.md](CHANGELOG.md).
 
 ## Summary
 
 - **Release:** 1.0 release candidate. npm has `1.0.0-rc.5` on the `next` tag. Everything since, including all of the AI work (roadmap v1.x, phases 0–6), is on GitHub main only.
 - **AI roadmap:** phases 0–6 are implemented. Two items stay open: checking the MCP Apps view in two real hosts, and a published benchmark of assistant-built scenarios (see TODO.md).
-- **Quality loop:** every feature is graded A to F by independent graders who haven't seen the fixes. The gaps are fixed with a test that fails on the old code, and the loop repeats. Six rounds have run. Round 7 is paused at the maintainer's request.
-- **Tests:** 1,354 on main, all passing. `npm run check` (typecheck, build, tests, API and docs checks) gates every merge.
+- **Quality loop:** every feature is graded A to F by independent graders who haven't seen the fixes. The gaps are fixed with a test that fails on the old code, and the loop repeats. Six rounds have run, and every round-6 finding below A now has a fix on main. Round 7 is paused at the maintainer's request.
+- **Tests:** 1,407 on main, all passing. `npm run check` (typecheck, build, tests, API and docs checks) gates every merge.
 - **Results:** the example scenarios' KPIs (the golden snapshot) only change by a decision recorded in the CHANGELOG. The latest such change was #100, which affected the three goods-to-person examples.
 
 ## Grades from round 6
@@ -47,7 +47,7 @@ Graders worked on main at 0d921aa, with no GPU and a software-WebGL browser. Eve
 | fitDistribution | B− | Winner always validates |
 | explain_bottleneck | C | Agrees with check_scenario on backlogs |
 
-### Scenario tools, CLI, docs (fixes in progress, branch fix-tools-round6)
+### Scenario tools, CLI, docs (fixes in #106 and #107)
 
 | Feature | Round 6 |
 |---|---|
@@ -62,12 +62,20 @@ Graders worked on main at 0d921aa, with no GPU and a software-WebGL browser. Eve
 ### Not graded in round 6
 
 - **Core engine and equipment:** last graded in round 5. Since then they've gained #86, #87, #94, #100 and #103.
-- **Added after round 6 began:** #97 (gallery selection, walk-view racks and mezzanine), #99 (proofs, line sizing, equipment records, draft OpenWOP pack) and #102 (proof digest check).
+- **Added after round 6 began:** #97 (gallery selection, walk-view racks and mezzanine), #99 (proofs, line sizing, equipment records, draft OpenWOP pack), #102 (proof digest check) and #104 (equipment records in pages and for assistants).
 
-## In progress
+## Since round 6
 
-- **Step-cost regression (branch perf-step-cost).** Curve and corner spacing (#74, #86) made a simulation step about 18× slower: 8.4 ms against 0.46 ms for 8,720 loads. The fix gets back to about 0.7 ms with byte-identical results, proved three ways: identical golden KPIs, identical load trajectories on every example and cookbook page, and a differential build that runs the old and new code side by side. A new test counts path lookups per step, so a regression like this fails CI. The README's "about 1.2 ms for 20,000 loads" was measured on an unloaded Apple-silicon laptop. It will be re-stated with the machine and load it was measured on.
-- **Scenario tools and CLI fixes (branch fix-tools-round6).** Outputs never overwrite inputs, JSON layouts refuse DXF-only flags, closed-polyline station centres are fixed, mirrored DXF arcs are placed correctly, the capacity knee survives a noisy lowest load, and stricter `runScenario` and `pairResults` checks.
+- **Step cost (#106).** Curve and corner spacing (#74, #86) had made a simulation step about 18× slower, and no test measured it. #106 brings it back with byte-identical results, proved three ways: identical golden KPIs, identical load trajectories on every example and cookbook page, and a differential build that runs the old and new code side by side. Measured back to back on an Apple M5 laptop that was busy with other work:
+
+  | Step | Before the slowdown (5a126db) | Before #106 | After #106 |
+  |---|---|---|---|
+  | 8,720 loads | 0.45–0.47 ms | 8.3–8.5 ms | 0.69–0.70 ms |
+  | 20,000 loads | 2.5–3.1 ms | 23.4 ms | 2.45–2.50 ms |
+
+  `test/step-cost.test.ts` counts path lookups per step, so a regression like this now fails the build. The docs say "about 2.5 ms" for 20,000 loads. The README's "about 1.2 ms" (from an unloaded machine) still needs the same correction (see TODO.md).
+- **Scenario tools and CLI (#107).** Outputs never overwrite inputs, JSON layouts refuse DXF-only flags, closed-polyline stations sit at their centroid, mirrored DXF entities are placed correctly, the capacity knee is the highest load kept up with, and `runScenario`, `pairResults` and the validator check more.
+- **Load overlaps (#100, #103).** Totes no longer stand inside one another at pick stations, aisle infeeds or fleet pickups. #100 changed the goods-to-person results (lines picked per hour 870→898, 728→736 and 939→889, none significant over 10 paired seeds). Its guard is on by default, which also slows a user station whose feed ends exactly at it (600→546/h in a test). The fix is to end the feed a load length short. #103 changed no results.
 
 ## Measured, and re-measured in round 6
 
@@ -75,7 +83,17 @@ Graders worked on main at 0d921aa, with no GPU and a software-WebGL browser. Eve
 - Dispatch study, 30 held-out seeds, corridor with reservation traffic: 69.2 → 75.2 loads/h, +6.0 [3.9, 8.0]. With PIBT traffic: +33.6 [20.0, 47.2].
 - PIBT grid: 1.85×, 5.14×, 7.73× and 4.10× the loads of reservation at 8, 16, 24 and 32 vehicles. The fleet-wide stall is at most 4.4 s. A single vehicle stands still for up to 24, 58, 124 and 194 s.
 - Fulfilment centre: 3 simulated hours in 11.5 s on one core.
+- Simulation step: about 0.7 ms for 8,720 loads and 2.5 ms for 20,000 (above).
 
 ## Bundle sizes
 
-`openflow3d.js` is about 303.3 KiB gzipped, against a budget of 305 KiB. The budget was raised twice, from 285 to 300 and then 305 (#88), each time by the maintainer's decision. The page bundles' budget is 285 KiB. The build warns within 2 KiB of any budget, so the next sizeable core feature needs trims or a decision.
+Two bundles are within 2 KiB of their budgets, so the next sizeable feature in either needs trims or a decision:
+
+| Bundle | Size (gzipped) | Budget |
+|---|---|---|
+| `openflow3d.js` | 304.4 KiB | 305 KiB |
+| `scene.js` | 283.2 KiB | 285 KiB |
+| `openflow3d-tools.js` | 35.0 KiB | 40 KiB |
+| `worker.js` | 63.7 KiB | 80 KiB |
+
+The `openflow3d.js` budget has been raised twice, from 285 to 300 and then 305 (#88), each time by the maintainer's decision.
