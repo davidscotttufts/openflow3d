@@ -257,9 +257,18 @@ export interface ReleasePolicy {
  *
  * Metrics: `<id>.lines` (picked), `orders.completed`, stat `orders.cycleTime`.
  */
+/** Every PickRelease made on a simulation, for the sanity checks (internal: not exported from the package). */
+const RELEASES = new WeakMap<Simulation, PickRelease[]>();
+/** @internal The PickReleases made on `sim`, in the order made. */
+export function releasesOf(sim: Simulation): readonly PickRelease[] {
+  return RELEASES.get(sim) ?? [];
+}
+
 export class PickRelease {
   readonly id: string;
   readonly backlog: OrderLine[] = [];
+  private ordersAdded = 0;
+  private ordersDone = 0;
   private readonly wip = new Map<string, number>();
   private readonly lineOf = new Map<Load, OrderLine>();
   private readonly stationOf = new Map<Load, Station>();
@@ -301,6 +310,9 @@ export class PickRelease {
     this.policy = checkPolicy((m) => sim.warn(m), `PickRelease "${id}"`, id, opts.policy, ['station', 'aisles']);
     this.skuOf = opts.skuOf ?? ((l) => l.data.sku as string | undefined);
     for (const st of opts.stations) this.wip.set(st.id, 0);
+    const list = RELEASES.get(sim);
+    if (list) list.push(this);
+    else RELEASES.set(sim, [this]);
     sim.on('processed', ({ station, load }) => this.onProcessed(station, load));
     sim.on('availability', ({ target, down }) => {
       if (down) this.onFailure(target);
@@ -319,8 +331,14 @@ export class PickRelease {
     return c;
   }
 
+  /** Orders given to it (`add`) and not yet completed: waiting for release, released or being picked. */
+  get openOrders(): number {
+    return this.ordersAdded - this.ordersDone;
+  }
+
   /** Add an order's lines to the backlog. */
   add(order: Order): void {
+    if (order.completedAt === undefined) this.ordersAdded++;
     for (const line of order.lines) this.backlog.push(line);
     this.pass();
   }
@@ -458,6 +476,7 @@ export class PickRelease {
     const order = line.order;
     if (order.completedAt === undefined && order.lines.every((l) => l.pickedAt !== undefined)) {
       order.completedAt = sim.time;
+      this.ordersDone++;
       sim.metrics.mark('orders.completed', sim.time);
       sim.metrics.stat('orders.cycleTime').add(sim.time - order.createdAt);
     }

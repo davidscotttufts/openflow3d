@@ -1141,6 +1141,7 @@
       "assigned: (stationId: string) => number",
       "backlog: OrderLine[]",
       "id: string",
+      "openOrders: number",
       "pass: () => void",
       "policy: ReleasePolicy",
       "sim: Simulation",

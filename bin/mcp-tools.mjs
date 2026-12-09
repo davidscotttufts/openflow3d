@@ -1,7 +1,7 @@
 // The openflow3d MCP tools: definitions and handlers, shared by the stdio
 // server (bin/openflow3d-mcp.mjs) and its worker threads for long runs.
-import { readFileSync, realpathSync } from 'node:fs';
-import { extname, isAbsolute, relative, resolve } from 'node:path';
+import { lstatSync, readFileSync, readdirSync, realpathSync } from 'node:fs';
+import { extname, isAbsolute, join, relative, resolve } from 'node:path';
 import {
   KpiRecorder,
   ShiftingBottleneck,
@@ -62,9 +62,18 @@ export const LIMITS = {
   depth: limit('DEPTH', 64, 10_000, '', true),
 };
 
+/** The folder `path` arguments resolve against: the server's working directory (links resolved). */
+export const ROOT = (() => {
+  try {
+    return realpathSync(process.cwd());
+  } catch {
+    return process.cwd();
+  }
+})();
+
 const scenarioArg = {
   scenario: { type: 'object', description: 'A scenario (openflow3d scenario JSON, version 1). Give this or `path`.' },
-  path: { type: 'string', description: 'Path to a scenario .json file. Give this or `scenario`.' },
+  path: { type: 'string', description: `Path to a scenario .json file, relative to this server's working folder (${ROOT}); list_scenarios lists the ones there. Give this or \`scenario\`.` },
 };
 const runArgs = {
   seed: { type: 'integer', description: "Random seed. Default: the scenario's seed." },
@@ -134,8 +143,7 @@ export const TOOLS = [
   },
   {
     name: 'show_scenario',
-    description:
-      'Show a scenario as an interactive 3D simulation in the chat (hosts with MCP Apps), with play, speed, seek and heat maps. Elsewhere it returns the scene and a short summary. Use it after building or changing a scenario, so the user can see it work.',
+    description: `Show a scenario as an interactive 3D simulation in the chat (hosts with MCP Apps), with play, speed, seek and heat maps. Elsewhere it returns the scene and a short summary. Use it after building or changing a scenario, so the user can see it work. To show a file, give its \`path\` relative to this server's working folder (${ROOT}): call list_scenarios to see the scenario files there instead of asking the user for a folder.`,
     inputSchema: { type: 'object', properties: { ...scenarioArg, seed: runArgs.seed, title: { type: 'string', description: 'Title shown above the view.' } } },
     _meta: { ui: { resourceUri: 'ui://openflow3d/player.html' } },
   },
@@ -210,6 +218,11 @@ export const TOOLS = [
     },
   },
   {
+    name: 'list_scenarios',
+    description: `List the scenario files this server can read: valid scenario .json files under its working folder (${ROOT}), as paths to give other tools' \`path\`. Read-only. Folders starting with "." and node_modules are skipped, links are not followed, and the list is capped.`,
+    inputSchema: { type: 'object', properties: { folder: { type: 'string', description: 'A folder under the working folder to list instead of all of it, e.g. "examples/scenarios".' } } },
+  },
+  {
     name: 'agent_step',
     description:
       'Act as the decision maker for a fleet, crew or order release, one decision at a time, without server state: give the scenario, what to drive, a seed and every choice made so far; the run is replayed exactly and the next decision (its choices and features) is returned, with the reward so far. Append your choice index to `actions` and call again.',
@@ -226,6 +239,79 @@ export const TOOLS = [
     },
   },
 ];
+/** list_scenarios: at most this many listed, files looked at, folder levels, and bytes per file read. */
+export const LIST_LIMITS = { listed: 200, files: 2000, depth: 8, bytes: 4 * 1024 * 1024 };
+
+/**
+ * Valid scenario .json files under the working folder (or `folder` within it),
+ * as paths relative to it, sorted. Links are not followed, dot folders and
+ * node_modules are skipped, and files over LIST_LIMITS.bytes are not read.
+ * Only the paths are returned, never what the files hold.
+ */
+function listScenarios(folder) {
+  let start = ROOT;
+  if (folder !== undefined) {
+    const refused = () => new Error(`folder "${folder}": no such folder under the server's working folder (${ROOT}).`);
+    let full;
+    try {
+      full = realpathSync(resolve(ROOT, folder));
+    } catch {
+      throw refused();
+    }
+    const rel = relative(ROOT, full);
+    if (rel.startsWith('..') || isAbsolute(rel)) throw refused();
+    try {
+      if (!lstatSync(full).isDirectory()) throw refused();
+    } catch {
+      throw refused();
+    }
+    start = full;
+  }
+  const found = [];
+  let looked = 0;
+  let truncated = false;
+  let skipped = 0;
+  const walk = (dir, depth) => {
+    if (depth > LIST_LIMITS.depth) return;
+    let entries;
+    try {
+      entries = readdirSync(dir, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+    } catch {
+      return;
+    }
+    for (const e of entries) {
+      if (truncated) return;
+      const full = join(dir, e.name);
+      if (e.isDirectory()) {
+        if (!e.name.startsWith('.') && e.name !== 'node_modules') walk(full, depth + 1);
+        continue;
+      }
+      if (!e.isFile() || extname(e.name).toLowerCase() !== '.json') continue; // links and others are not followed
+      if (++looked > LIST_LIMITS.files || found.length >= LIST_LIMITS.listed) {
+        truncated = true;
+        return;
+      }
+      try {
+        if (lstatSync(full).size > LIST_LIMITS.bytes) {
+          skipped++;
+          continue;
+        }
+        const spec = JSON.parse(readFileSync(full, 'utf8'));
+        if (!spec || typeof spec !== 'object' || Array.isArray(spec) || !Object.hasOwn(spec, 'version') || !Array.isArray(spec.nodes)) continue;
+        if (validateScenario(spec).length) {
+          skipped++;
+          continue;
+        }
+        found.push(relative(ROOT, full).split('\\').join('/'));
+      } catch {
+        // Not JSON, or unreadable: not a scenario.
+      }
+    }
+  };
+  walk(start, 0);
+  return { folder: ROOT, scenarios: found, ...(skipped ? { skipped } : {}), truncated };
+}
+
 /**
  * Read a scenario file named by a tool argument. Only `.json` files under the
  * server's working directory are read, and errors never quote the file's text.
@@ -751,6 +837,7 @@ const toolHandlers = {
       history: r.history.map(view),
     };
   },
+  list_scenarios: (a) => listScenarios(a.folder),
   agent_step: (a) => {
     const spec = checked(load(a));
     const env = new ScenarioEnv(spec, { drive: a.drive, horizon: a.horizon ?? 3600 });

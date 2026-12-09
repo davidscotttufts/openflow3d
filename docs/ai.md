@@ -34,6 +34,7 @@ openflow3d-mcp` gives the same server.
 | `optimize` | CMA-ES search over decision variables for the best KPI, optionally with a cost per unit |
 | `show_scenario` | The scenario as interactive 3D in the chat (hosts with MCP Apps); elsewhere, the scene and a summary |
 | `list_policies` | The named decision policies a scenario can use |
+| `list_scenarios` | The valid scenario `.json` files under the server's working folder, as paths for the other tools (read-only, capped) |
 | `agent_step` | Make fleet, crew or order-release decisions one at a time, with no server state: the run is replayed from the seed and your earlier choices |
 
 Runs are deterministic: the same scenario, seed and duration give the same
@@ -52,8 +53,9 @@ law holds as an exact identity over the run: the load-seconds spent in the
 system must equal the time recorded for each load. It also warns when a
 backlog keeps growing or when sources drop arrivals for lack of room. "Keeping
 up" compares the middle and last thirds of the run for loads in the system,
-open orders (created and not yet completed: waiting for release, released or
-being picked, which are not loads), crew tasks waiting for a person and trucks
+open orders (each order release's `openOrders`: orders given to it and not yet
+completed, waiting for release, released or being picked, which are not
+loads; read from the releases, so no counter name can be mistaken for one), crew tasks waiting for a person and trucks
 waiting in dock yards; any one growing is a warning. Both
 make averages depend on run length. It catches modelling errors too: loads
 sent where nothing leads (a failure naming the source, where its loads enter
@@ -84,6 +86,18 @@ where a 3D view starts playing.
 `streams: "separate"`, which puts demand and failures on their own random
 streams so variants that differ in structure still see the same arrivals. The
 default is the scenario's `streams` field, else `"shared"`.
+
+**Its own files.** Every `path` argument is relative to the server's working
+folder (the directory it was started in, which `.mcp.json` or the client's
+config sets). The server says so, with the folder, in its `instructions` and in
+the `show_scenario` and `path` descriptions, and `list_scenarios` lists the
+valid scenarios there (`{ folder, scenarios: [paths], truncated }`; give
+`folder` for a subfolder). Only paths are returned, never the files' content.
+Folders starting with `.` and `node_modules` are skipped, links are not
+followed, files over 4 MB are not read, and at most 200 paths are listed (2000
+files looked at, 8 folder levels). So an assistant can show
+`examples/scenarios/goods-to-person.json` without asking the user where the
+files are.
 
 **Arguments and files.** Every call's arguments are checked against the
 tool's input schema (required names, types, enums, no unknown names) and
@@ -127,7 +141,7 @@ must be whole numbers, or the server stops at start with a message.
 **Long runs.** Tool calls run on a pool of worker threads, up to four, so a
 sweep or an optimisation never blocks other calls. `scenario_schema` and
 `list_policies` answer on the main thread. `validate_scenario`,
-`diff_scenarios` and `show_scenario` run on a worker of their own, so they
+`diff_scenarios`, `show_scenario` and `list_scenarios` run on a worker of their own, so they
 answer at once even when every other worker is busy, and a huge scenario never
 blocks `ping` or a cancel. A worker that crashes (or runs out of its heap)
 fails its call and is replaced. Some clients support the
@@ -150,7 +164,10 @@ crashing.
 resource, an MCP Apps view. The view is one self-contained page with no
 network access. It asks the host to start (`ui/initialize`), plays the scene
 from the tool result (`ui/notifications/tool-result`) with play, speed, seek,
-plan view and heat maps. It asks for a height with
+plan view and heat maps. A result that arrives before the host has answered
+`ui/initialize` waits for it (only the newest is kept). A later result with a
+different scene replaces the view (the old one is disposed); the same scene
+again changes nothing, and an error result clears the view and says so. It asks for a height with
 `ui/notifications/size-changed`, sized from its content: 3:5 of the frame's
 width for the 3D view (320–720 px), or more if the panels over it reach
 further down. It asks again when the width or the panels change. Its handshake is tested against a mock host
