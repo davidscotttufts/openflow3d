@@ -135,6 +135,11 @@ export class Palletizer implements FlowNode, BusySource {
     load.holder = this;
     load.log(sim.time, this.id, 'enter');
     this.stack.push(load);
+    const PL = this.opts.pallet?.length ?? 1.2;
+    const PW = this.opts.pallet?.width ?? 0.8;
+    const fit = (a: number, b: number) => a <= b + 1e-6;
+    if (!((fit(load.length, PL) && fit(load.width, PW)) || (fit(load.width, PL) && fit(load.length, PW))))
+      sim.warn(`"${this.id}": a ${load.length} × ${load.width} m case overhangs the ${PL} × ${PW} m pallet`);
     this.placing = true;
     this.busy.set(sim.time, true);
     const duration = this.opts.cycleTime ?? 6;

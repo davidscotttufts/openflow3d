@@ -196,7 +196,7 @@ Utilisation is the share of carriers that are loaded.
 - **Arrivals:** trucks arrive every `interval` seconds (a number or a distribution, checked when the dock is built). If the door is busy, they wait in the yard. Draws come from `sim.rng`, or from the stream `demand:<id>` with `streams: 'separate'`, like sources.
 - **Inbound:** a truck is unloaded one load every `handlingTime` seconds onto `output`. Without an output the unloaded loads are removed (still counted in `<id>.loads`) and the dock raises a warning.
 - **Outbound:** a truck takes loads until it is full, or until `maxDwell` seconds have passed. It is full at `capacity` loads, or sooner when fewer of its loads fit in the trailer.
-- **Packing:** loads are packed inside the trailer (`trailer`, default 13.6 × 2.45 × 2.6 m) by their own size: across, then up in layers, then deeper. A truck never takes more than fits.
+- **Packing:** loads are packed inside the trailer (`trailer`, default 13.6 × 2.45 × 2.6 m) by their own size: across, then up in layers, then deeper. A truck never takes more than fits. A load bigger than the trailer fits 0 times (`dock.fits(size)`): an outbound truck won't take it (it waits where it is, with a warning), and an inbound `load` that big throws when the dock is built.
 - **Positioning:** trucks back up to the door along the dock's −x direction, so use `yaw` to point them out of the building.
 - **Moving loads:** while a truck is docked, the door's shutter is open and a ramp leads from the trailer floor (1.2 m) down to the hall floor.
   - An outbound load moves from where it was handed over (the end of a belt, a forklift's forks), over the sill, to its place. The truck leaves only once every load is in place.
@@ -357,6 +357,7 @@ new Crew(sim, {
 new Station(sim, { id: 'pack1', ..., crew, crewSkill: 'pack' });
 ```
 
+- `breaks` and `learning` need both their keys (a misspelt one, such as `afer`, warns and the missing key throws). `learning.first` is 1 to 10. `size` is at most 10 000.
 - `state` can be `break` or `off` as well as `idle`, `walking` and `working`.
 - Metrics: counter `<id>.breaks`, stats `<id>.breakTime` and `<id>.offShift`.
 - Utilisation counts all the time, so time off shift lowers it.

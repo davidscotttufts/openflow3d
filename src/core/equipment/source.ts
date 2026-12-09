@@ -74,6 +74,7 @@ export class Source {
       this.sim.metrics.inc(`${this.id}.blocked`);
     } else {
       const init = this.opts.make ? this.opts.make(this.sim, this.created + 1, this.rng) : {};
+      if (init !== null && init !== undefined && (typeof init !== 'object' || Array.isArray(init))) throw new TypeError(`Source "${this.id}": make must return an object or null (got ${JSON.stringify(init)})`);
       if (init) this.pending = init;
       this.tryRelease();
     }

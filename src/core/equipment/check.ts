@@ -8,24 +8,27 @@ const fail = (id: string, field: string, value: unknown, want: string): never =>
   throw new Error(`"${id}": ${field} must be ${want} (got ${String(value)})`);
 };
 
+/** A value as shown in a message: strings quoted, so `"2"` doesn't read as the number 2. */
+const shown = (v: unknown): unknown => (typeof v === 'string' ? JSON.stringify(v) : v);
+
 /** A finite number. */
 export function assertFinite(id: string, field: string, value: number | undefined): void {
-  if (value !== undefined && !(typeof value === 'number' && Number.isFinite(value))) fail(id, field, value, 'a finite number');
+  if (value !== undefined && !(typeof value === 'number' && Number.isFinite(value))) fail(id, field, shown(value), 'a finite number');
 }
 
 /** A finite number above zero. */
 export function assertPositive(id: string, field: string, value: number | undefined): void {
-  if (value !== undefined && !(typeof value === 'number' && Number.isFinite(value) && value > 0)) fail(id, field, value, 'a finite number above 0');
+  if (value !== undefined && !(typeof value === 'number' && Number.isFinite(value) && value > 0)) fail(id, field, shown(value), 'a finite number above 0');
 }
 
 /** A finite number, zero or more. */
 export function assertNonNegative(id: string, field: string, value: number | undefined): void {
-  if (value !== undefined && !(typeof value === 'number' && Number.isFinite(value) && value >= 0)) fail(id, field, value, 'a finite number, 0 or more');
+  if (value !== undefined && !(typeof value === 'number' && Number.isFinite(value) && value >= 0)) fail(id, field, shown(value), 'a finite number, 0 or more');
 }
 
 /** A positive number or Infinity (a count or capacity that may be unlimited). */
 export function assertCapacity(id: string, field: string, value: number | undefined): void {
-  if (value !== undefined && !(typeof value === 'number' && value > 0)) fail(id, field, value, 'above 0');
+  if (value !== undefined && !(typeof value === 'number' && value > 0)) fail(id, field, shown(value), 'above 0');
 }
 
 /** A Vec3 with finite coordinates. With `required`, leaving it out throws too. */
@@ -36,7 +39,7 @@ export function assertPoint(id: string, field: string, p: { x: number; y: number
 
 /** A whole number, `min` or more (default 1). Non-integers throw rather than being rounded. */
 export function assertInteger(id: string, field: string, value: number | undefined, min = 1): void {
-  if (value !== undefined && !(typeof value === 'number' && Number.isInteger(value) && value >= min)) fail(id, field, value, `a whole number, ${min} or more`);
+  if (value !== undefined && !(typeof value === 'number' && Number.isInteger(value) && value >= min)) fail(id, field, shown(value), `a whole number, ${min} or more`);
 }
 
 /** One of a fixed set of strings (catches typos such as "recirc" for "recirculate"). */
@@ -76,6 +79,30 @@ export function checkTime(id: string, field: string, value: unknown, detail = ''
   return value as number;
 }
 
+/** An [x, z] pair of finite numbers (an offset in a node's own frame), e.g. `operatorAt`. */
+export function assertPair(id: string, field: string, value: unknown, names = 'x, z'): void {
+  if (value !== undefined && !(Array.isArray(value) && value.length === 2 && value.every((v) => typeof v === 'number' && Number.isFinite(v)))) fail(id, field, JSON.stringify(value), `[${names}] with finite numbers`);
+}
+
+/**
+ * A policy object (docs/policies.md): an object whose known decisions, where
+ * given, are functions. A function under a key close to a decision's name
+ * (a misspelt decision, such as `asign`) warns, as it would otherwise be
+ * ignored; other keys are the policy's own (helpers, state).
+ * Returns the policy, or null when it is left out.
+ */
+export function checkPolicy<T extends object>(warn: (message: string) => void, owner: string, id: string, policy: T | undefined, decisions: readonly string[]): T | null {
+  if (policy === undefined || policy === null) return null;
+  if (typeof policy !== 'object') fail(id, 'policy', JSON.stringify(policy), `an object of ${decisions.join(', ')}`);
+  const p = policy as Record<string, unknown>;
+  for (const d of decisions) if (p[d] !== undefined && typeof p[d] !== 'function') fail(id, `policy.${d}`, typeof p[d], 'a function');
+  for (const k of Object.keys(p)) {
+    const near = typeof p[k] === 'function' && !decisions.includes(k) && closest(k, decisions);
+    if (near) warn(`${owner} policy: unknown decision "${k}" is ignored (did you mean "${near}"?)`);
+  }
+  return policy;
+}
+
 /**
  * Warn (through `warn`, normally `sim.warn`) about keys of an options object
  * that the constructor doesn't know, with a suggestion when one is close
@@ -92,10 +119,10 @@ export function warnUnknownKeys(warn: (message: string) => void, owner: string, 
   }
 }
 
-/** The known word nearest to `word`, if it is a likely typo of it (edit distance at most a third of its length, and at least 1). */
-function closest(word: string, known: readonly string[]): string | undefined {
+/** The known word nearest to `word`, if it is a likely typo of it (edit distance at most a third of its length, and at least `least`). */
+function closest(word: string, known: readonly string[], least = 1): string | undefined {
   let best: string | undefined;
-  let bestD = Math.max(1, Math.floor(word.length / 3)) + 1;
+  let bestD = Math.max(least, Math.floor(word.length / 3)) + 1;
   for (const k of known) {
     const d = editDistance(word.toLowerCase(), k.toLowerCase());
     if (d < bestD) {

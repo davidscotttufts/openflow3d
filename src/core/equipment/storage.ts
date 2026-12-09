@@ -4,7 +4,7 @@ import { type Frame, type Pose, type Vec3, toWorld } from '../math.js';
 import { BusyTracker } from '../metrics.js';
 import { type MotionLimits, Mover } from '../motion.js';
 import type { Simulation } from '../simulation.js';
-import { assertFinite, assertId, assertNode, assertNonNegative, assertPoint, assertPositive, warnUnknownKeys } from './check.js';
+import { assertFinite, assertId, assertInteger, assertNode, assertNonNegative, assertPoint, assertPositive, checkPolicy, warnUnknownKeys } from './check.js';
 
 export interface HandlerSpec extends MotionLimits {
   /** Seconds to pick up or set down a load. */
@@ -288,10 +288,7 @@ export class StorageAisle implements FlowNode {
     assertPoint(id, 'position', opts.position, true);
     assertFinite(id, 'yaw', opts.yaw);
     assertNode(id, 'output', opts.output, false);
-    for (const k of ['levels', 'bays', 'bufferCapacity', 'queueCapacity', 'liftLoads'] as const) {
-      const v = opts[k];
-      if (v !== undefined && !(Number.isInteger(v) && v >= 1)) throw new Error(`"${id}": ${k} must be a whole number, 1 or more (got ${v})`);
-    }
+    for (const k of ['levels', 'bays', 'bufferCapacity', 'queueCapacity', 'liftLoads'] as const) assertInteger(id, k, opts[k]);
     if (opts.depth !== undefined && opts.depth !== 1 && opts.depth !== 2) throw new Error(`"${id}": depth must be 1 or 2 (got ${opts.depth})`);
     if (opts.lifts !== undefined && opts.lifts !== 1 && opts.lifts !== 2) throw new Error(`"${id}": lifts must be 1 or 2 (got ${opts.lifts})`);
     for (const k of ['bayPitch', 'slotDepth', 'levelHeight'] as const) assertPositive(id, k, opts[k]);
@@ -302,7 +299,7 @@ export class StorageAisle implements FlowNode {
       assertPositive(id, `${h}.accel`, opts[h]?.accel);
       assertNonNegative(id, `${h}.handlingTime`, opts[h]?.handlingTime);
     }
-    this.policy = opts.policy ?? null;
+    this.policy = checkPolicy((m) => sim.warn(m), `StorageAisle "${id}"`, id, opts.policy, ['store', 'retrieve', 'lift', 'shuttle']);
     this.frame = { origin: { ...opts.position }, yaw: opts.yaw ?? 0 };
     this.levels = opts.levels ?? 8;
     this.bays = opts.bays ?? 20;
@@ -558,8 +555,17 @@ export class StorageAisle implements FlowNode {
     return this.slots.length - this.storedCount - this.reservedCount;
   }
 
-  /** Put a load straight into a slot (for setting up initial inventory). */
+  /**
+   * Put a load straight into a slot (for setting up initial inventory): `slot`
+   * (a whole-number slot index) or the first free one. Throws for a load that
+   * is already here, one that doesn't fit the slots (`fits`), or a slot that
+   * isn't a whole number in range.
+   */
   place(load: Load, slot?: number): number {
+    if (typeof load?.log !== 'function') throw new TypeError(`"${this.id}": place needs a load`);
+    if (slot !== undefined && !(Number.isInteger(slot) && slot >= 0 && slot < this.slots.length)) throw new RangeError(`"${this.id}": place: slot must be a whole number below ${this.slots.length} (got ${slot})`);
+    if (load.holder || this.spot.has(load)) throw new Error(`"${this.id}": place: load ${load.id} is already held`);
+    if (!this.fits(load)) throw new RangeError(`"${this.id}": place: load ${load.id} doesn't fit the slots`);
     const target = slot ?? this.chooseFreeSlot(null);
     if (target === null || target < 0 || target >= this.slots.length) throw new Error(`${this.id}: no free slot`);
     if (this.slots[target] || this.reserved[target]) throw new Error(`${this.id}: slot ${target} is not free`);
@@ -646,6 +652,7 @@ export class StorageAisle implements FlowNode {
 
   /** Retrieve the best-placed stored load matching `match` (least busy level, nearest bay). */
   retrieveWhere(match: (load: Load) => boolean, dest?: string | null): Load | null {
+    if (typeof match !== 'function') throw new TypeError(`"${this.id}": retrieveWhere needs a function`);
     if (this.policy?.retrieve) {
       const candidates: RetrieveOption[] = [];
       for (let i = 0; i < this.slots.length; i++) {

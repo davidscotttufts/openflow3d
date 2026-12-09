@@ -3,7 +3,7 @@ import type { BusySource, FailableParts, FlowNode, Load, LoadSize } from '../loa
 import { type Pose, pose } from '../math.js';
 import type { Path } from '../path.js';
 import type { Simulation } from '../simulation.js';
-import { assertId, assertInteger, assertNode, assertOneOf, assertPositive, warnUnknownKeys } from './check.js';
+import { assertId, assertInteger, assertNode, assertOneOf, assertPair, assertPositive, checkPolicy, warnUnknownKeys } from './check.js';
 
 /** Closest carriers may be, centre to centre, in metres: closer ones would overlap. */
 const MIN_CARRIER_PITCH = 0.3;
@@ -140,7 +140,7 @@ export class LoopSorter implements FlowNode, BusySource, FailableParts {
     warnUnknownKeys((m) => sim.warn(m), `LoopSorter "${opts.id}"`, opts, ['id', 'policy', 'path', 'carriers', 'pitch', 'speed', 'style', 'maxLaps']);
     assertPositive(opts.id, 'speed', opts.speed);
     assertPositive(opts.id, 'pitch', opts.pitch);
-    if (opts.carriers !== undefined && !(Number.isInteger(opts.carriers) && opts.carriers >= 1)) throw new Error(`"${opts.id}": carriers must be a whole number, 1 or more (got ${opts.carriers})`);
+    assertInteger(opts.id, 'carriers', opts.carriers);
     if (opts.maxLaps !== undefined && opts.maxLaps !== Infinity) assertInteger(opts.id, 'maxLaps', opts.maxLaps);
     if (!opts.path || typeof opts.path.pointAt !== 'function') throw new TypeError(`"${opts.id}": path is required (the closed loop, a Path)`);
     if (!(opts.path.length > 0)) throw new Error(`"${opts.id}": the loop path has no length`);
@@ -155,7 +155,7 @@ export class LoopSorter implements FlowNode, BusySource, FailableParts {
     const count = opts.carriers ?? Math.floor(opts.path.length / (opts.pitch ?? 1));
     if (count >= 1 && opts.path.length / count < MIN_CARRIER_PITCH - 1e-9)
       throw new Error(`"${opts.id}": ${count} carriers on a ${opts.path.length.toFixed(1)} m loop are ${((opts.path.length / count) * 100).toFixed(1)} cm apart; they need at least ${MIN_CARRIER_PITCH} m (at most ${Math.floor(opts.path.length / MIN_CARRIER_PITCH + 1e-9)} carriers)`);
-    this.policy = opts.policy ?? null;
+    this.policy = checkPolicy((m) => sim.warn(m), `LoopSorter "${opts.id}"`, opts.id, opts.policy, ['chute']);
     this.path = opts.path;
     this.style = opts.style ?? 'tilt-tray';
     this.speed = opts.speed ?? 2;
@@ -177,7 +177,7 @@ export class LoopSorter implements FlowNode, BusySource, FailableParts {
     warnUnknownKeys((m) => this.sim.warn(m), `LoopSorter "${this.id}" induct "${opts.id}"`, opts, ['id', 'at', 'capacity', 'place']);
     this.checkAt(opts.at, 'induct');
     assertInteger(opts.id, 'capacity', opts.capacity);
-    if (opts.place !== undefined && !(Array.isArray(opts.place) && opts.place.length === 2 && opts.place.every((v) => Number.isFinite(v)))) throw new Error(`"${opts.id}": place must be [dx, dz] with finite numbers (got ${JSON.stringify(opts.place)})`);
+    assertPair(opts.id, 'place', opts.place, 'dx, dz');
     const induct = new SorterInduct(this, opts);
     this.inductList.push(induct);
     this.sim.add(induct);
@@ -196,6 +196,13 @@ export class LoopSorter implements FlowNode, BusySource, FailableParts {
 
   private checkAt(at: number, what: string): void {
     if (!(at >= 0 && at < this.length)) throw new Error(`${this.id}: ${what} position ${at} is outside the loop (0–${this.length.toFixed(1)} m)`);
+    // Two inducts or chutes in one place would hand loads on and off the same carrier spot.
+    const len = this.length;
+    const near = (b: number) => {
+      const d = Math.abs(at - b) % len;
+      return Math.min(d, len - d) < MIN_CARRIER_PITCH;
+    };
+    if (this.chutes.some((c) => near(c.at)) || this.inductList.some((i) => near(i.at))) this.sim.warn(`"${this.id}": the ${what} at ${at} m is within ${MIN_CARRIER_PITCH} m of another chute or induct`);
   }
 
   get inducts(): readonly FlowNode[] {

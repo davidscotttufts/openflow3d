@@ -3,7 +3,7 @@ import type { BusySource, FlowNode, Load, LoadInit, LoadSize } from '../load.js'
 import { type Frame, type Pose, type Vec3, toWorld } from '../math.js';
 import { BusyTracker } from '../metrics.js';
 import type { Simulation } from '../simulation.js';
-import { assertFinite, assertId, assertNode, assertNonNegative, assertPoint, assertPositive, warnUnknownKeys } from './check.js';
+import { assertFinite, assertId, assertInteger, assertNode, assertNonNegative, assertPair, assertPoint, assertPositive, assertSizes, warnUnknownKeys } from './check.js';
 import type { Rng } from '../rng.js';
 
 export interface TruckDockOptions {
@@ -115,6 +115,7 @@ export class TruckDock implements FlowNode, BusySource {
     this.id = assertId('TruckDock', opts);
     warnUnknownKeys((m) => sim.warn(m), `TruckDock "${opts.id}"`, opts, ['id', 'position', 'yaw', 'mode', 'interval', 'firstAt', 'capacity', 'trailer', 'handlingTime', 'load', 'make', 'output', 'maxDwell', 'maneuverTime', 'unloadTo']);
     const id = opts.id;
+    warnUnknownKeys((m) => sim.warn(m), `TruckDock "${id}" trailer`, opts.trailer, ['length', 'width', 'height']);
     if (opts.mode !== 'inbound' && opts.mode !== 'outbound') throw new Error(`"${id}": mode must be "inbound" or "outbound" (got ${String(opts.mode)})`);
     assertPoint(id, 'position', opts.position, true);
     if (typeof opts.interval === 'number') assertPositive(id, 'interval', opts.interval);
@@ -125,8 +126,9 @@ export class TruckDock implements FlowNode, BusySource {
     assertFinite(id, 'yaw', opts.yaw);
     assertNode(id, 'output', opts.output, false);
     if (opts.make !== undefined && typeof opts.make !== 'function') throw new TypeError(`"${id}": make must be a function`);
-    if (opts.unloadTo !== undefined && !(Array.isArray(opts.unloadTo) && opts.unloadTo.length === 2 && opts.unloadTo.every((v) => Number.isFinite(v)))) throw new Error(`"${id}": unloadTo must be [x, z] with finite numbers (got ${JSON.stringify(opts.unloadTo)})`);
-    if (opts.capacity !== undefined && !(Number.isInteger(opts.capacity) && opts.capacity >= 1)) throw new Error(`"${id}": capacity must be a whole number, 1 or more (got ${opts.capacity})`);
+    assertPair(id, 'unloadTo', opts.unloadTo);
+    assertSizes(id, 'load', opts.load);
+    assertInteger(id, 'capacity', opts.capacity);
     for (const k of ['length', 'width', 'height'] as const) assertPositive(id, `trailer.${k}`, opts.trailer?.[k]);
     for (const k of ['firstAt', 'handlingTime', 'maxDwell', 'maneuverTime'] as const) assertNonNegative(id, k, opts[k]);
     this.frame = { origin: { ...opts.position }, yaw: opts.yaw ?? 0 };
@@ -134,6 +136,10 @@ export class TruckDock implements FlowNode, BusySource {
     this.capacity = opts.capacity ?? 26;
     this.trailer = { length: opts.trailer?.length ?? 13.6, width: opts.trailer?.width ?? 2.45, height: opts.trailer?.height ?? 2.6 };
     this.busy = new BusyTracker(sim.time);
+    if (opts.mode === 'inbound' && !opts.make) {
+      const l = { length: 1.2, width: 0.8, height: 1.2, ...opts.load };
+      if (this.fits(l) === 0) throw new RangeError(`"${id}": load doesn't fit the trailer`);
+    }
     sim.add(this);
     this.rng = sim.rngFor(`demand:${id}`);
     const arrive = () => {
@@ -162,7 +168,15 @@ export class TruckDock implements FlowNode, BusySource {
   }
 
   canAccept(load: LoadSize): boolean {
-    return this.mode === 'outbound' && this.docked && !this.down && this.loads.length < Math.min(this.capacity, this.fits(load));
+    if (this.mode !== 'outbound') return false;
+    const fit = this.fits(load);
+    if (fit === 0) this.tooBig(load);
+    return this.docked && !this.down && this.loads.length < Math.min(this.capacity, fit);
+  }
+
+  /** Warn (once per size) about a load no trailer here can take. */
+  private tooBig(load: LoadSize): void {
+    this.sim.warn(`"${this.id}": a ${load.length} × ${load.width} × ${load.height} m load doesn't fit the trailer; no truck takes it`);
   }
 
   /** How loads of this size are packed: across the trailer, then up in layers, then deeper. */
@@ -178,9 +192,9 @@ export class TruckDock implements FlowNode, BusySource {
     const wide = turned ? L : W;
     const deepDim = turned ? W : L;
     return {
-      across: Math.max(1, count(wide, T.width)),
-      up: Math.max(1, count(H, T.height)),
-      deep: Math.max(1, count(deepDim, T.length)),
+      across: count(wide, T.width),
+      up: count(H, T.height),
+      deep: count(deepDim, T.length),
       turned,
       pitchAcross: wide,
       pitchDeep: deepDim,
@@ -197,7 +211,7 @@ export class TruckDock implements FlowNode, BusySource {
     return first ? Math.min(this.capacity, this.fits(first)) : this.capacity;
   }
 
-  /** How many loads of this size fit in the trailer. */
+  /** How many loads of this size fit in the trailer: 0 for a load bigger than the trailer. */
   fits(load: LoadSize): number {
     const p = this.packing(load);
     return p.across * p.up * p.deep;
@@ -227,11 +241,14 @@ export class TruckDock implements FlowNode, BusySource {
   private slot(load: Load): { at: Way; front: Way; yaw: number } {
     const i = Math.max(0, this.loads.indexOf(load));
     const p = this.packing(load);
-    const a = i % p.across;
-    const u = Math.floor(i / p.across) % p.up;
-    const d = Math.min(p.deep - 1, Math.floor(i / (p.across * p.up)));
+    // At least one of each, so a load that doesn't fit (which no truck takes) still has a place to be drawn.
+    const across = Math.max(1, p.across);
+    const up = Math.max(1, p.up);
+    const a = i % across;
+    const u = Math.floor(i / across) % up;
+    const d = Math.min(Math.max(1, p.deep) - 1, Math.floor(i / (across * up)));
     const x = -(this.trailer.length - (d + 0.5) * p.pitchDeep);
-    const z = (a - (p.across - 1) / 2) * p.pitchAcross;
+    const z = (a - (across - 1) / 2) * p.pitchAcross;
     const y = u * p.height;
     return { at: [x, y, z], front: [Math.min(x + p.pitchDeep, SILL), y, z], yaw: p.turned ? Math.PI / 2 : 0 };
   }
@@ -265,9 +282,15 @@ export class TruckDock implements FlowNode, BusySource {
             let room = this.capacity;
             for (let i = 0; i < room; i++) {
               const l = sim.createLoad({ kind: 'pallet', length: 1.2, width: 0.8, height: 1.2, ...(this.opts.make ? this.opts.make(sim) : this.opts.load) }, this.id);
+              if (i === 0) room = Math.min(room, this.fits(l));
+              if (room === 0) {
+                // A load from `make` that is bigger than the trailer: the truck can't bring it.
+                this.tooBig(l);
+                sim.removeLoad(l);
+                break;
+              }
               l.holder = this;
               this.loads.push(l);
-              if (i === 0) room = Math.min(room, this.fits(l));
             }
             this.toUnload = this.loads.length;
           }

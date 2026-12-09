@@ -5,7 +5,7 @@ import type { StorageAisle } from './equipment/storage.js';
 import type { Load } from './load.js';
 import type { Rng } from './rng.js';
 import type { Simulation } from './simulation.js';
-import { assertInteger, assertOneOf, assertPositive, warnUnknownKeys } from './equipment/check.js';
+import { assertInteger, assertOneOf, assertPositive, checkPolicy, warnUnknownKeys } from './equipment/check.js';
 
 // ---------------------------------------------------------------- rate profile
 
@@ -226,7 +226,7 @@ export interface PickReleaseOptions {
   aisleChoice?: 'first' | 'rotate';
   /** SKU of a tote. Default `load.data.sku`. */
   skuOf?: (load: Load) => string | undefined;
-  /** How many lines from the front of the backlog to consider each time (avoids head-of-line blocking): a whole number, 1 or more. Default 20. */
+  /** How many lines from the front of the backlog to consider each time (avoids head-of-line blocking): a whole number, 1 or more. Default 20. Lines for a SKU no load in the simulation has are passed over (with a warning) and not counted. */
   lookahead?: number;
   /** Seconds between release passes: a finite number above 0. Default 1. */
   every?: number;
@@ -295,13 +295,10 @@ export class PickRelease {
     assertOneOf(id, 'returnTo', opts.returnTo, ['any', 'origin'] as const);
     assertOneOf(id, 'aisleChoice', opts.aisleChoice, ['first', 'rotate'] as const);
     if (opts.skuOf !== undefined && typeof opts.skuOf !== 'function') throw new TypeError(`PickRelease "${id}": skuOf must be a function (load) => SKU`);
-    if (opts.policy !== undefined) {
-      const pol = opts.policy as unknown;
-      if (!pol || typeof pol !== 'object') throw new TypeError(`PickRelease "${id}": policy must be an object with station() and/or aisles()`);
-      for (const k of ['station', 'aisles'] as const) if ((pol as ReleasePolicy)[k] !== undefined && typeof (pol as ReleasePolicy)[k] !== 'function') throw new TypeError(`PickRelease "${id}": policy.${k} must be a function`);
-    }
+    const dup = opts.stations.find((st, i) => opts.stations.findIndex((o) => o.id === st.id) !== i);
+    if (dup) throw new Error(`PickRelease "${id}": station "${dup.id}" is listed twice`);
     this.cap = opts.wip ?? 3;
-    this.policy = opts.policy ?? null;
+    this.policy = checkPolicy((m) => sim.warn(m), `PickRelease "${id}"`, id, opts.policy, ['station', 'aisles']);
     this.skuOf = opts.skuOf ?? ((l) => l.data.sku as string | undefined);
     for (const st of opts.stations) this.wip.set(st.id, 0);
     sim.on('processed', ({ station, load }) => this.onProcessed(station, load));
@@ -342,12 +339,49 @@ export class PickRelease {
     return this.opts.stations.filter((s) => !s.down && s.open);
   }
 
-  /** Release as many lines as station capacity allows. */
+  /** SKUs some load in the simulation has, as of the last look (`loadsCreated` then). */
+  private readonly skus = new Set<string | undefined>();
+  private skusAt = -1;
+
+  /**
+   * True if some load in the simulation has this SKU, so a line for it can be
+   * picked once that tote is free. Looks again only when loads have been
+   * created since the last look, so it costs nothing while every SKU is known.
+   */
+  private stocked(sku: string): boolean {
+    if (this.skus.has(sku)) return true;
+    const sim = this.sim;
+    if (this.skusAt !== sim.loadsCreated) {
+      this.skusAt = sim.loadsCreated;
+      for (const l of sim.loads) {
+        try {
+          this.skus.add(this.skuOf(l));
+        } catch {
+          // skuOf is written for totes; other loads (orders, cases) may not suit it.
+        }
+      }
+    }
+    if (this.skus.has(sku)) return true;
+    sim.warn(`"${this.id}": no load has SKU "${sku}"; its lines wait, passed over`);
+    return false;
+  }
+
+  /**
+   * Release as many lines as station capacity allows, looking at up to
+   * `lookahead` lines from the front of the backlog. Lines for a SKU no load
+   * has (see `stocked`) are passed over and don't count toward the lookahead.
+   */
   pass(): void {
     const stations = this.openStations();
     if (!stations.length || !this.backlog.length) return;
     const look = this.opts.lookahead ?? 20;
-    for (let i = 0; i < Math.min(look, this.backlog.length); ) {
+    let unstocked = 0;
+    for (let i = 0; i - unstocked < look && i < this.backlog.length; ) {
+      if (!this.stocked(this.backlog[i]!.sku)) {
+        unstocked++;
+        i++;
+        continue;
+      }
       let st: Station | null = null;
       let least = Infinity;
       const viaPolicy = this.policy?.station
@@ -386,7 +420,12 @@ export class PickRelease {
     }
     let aisles = up.sort((a, b) => a.pendingRetrievals().length - b.pendingRetrievals().length);
     const order = this.policy?.aisles?.({ release: this, line, station: st, aisles }, this.context('aisles'));
-    if (order !== undefined) aisles = order.map((id) => aisles.find((a) => a.id === id)).filter((a): a is StorageAisle => !!a);
+    if (order !== undefined) {
+      if (!Array.isArray(order)) throw new TypeError(`${this.id}: policy.aisles must return a list of aisle ids`);
+      for (const id of order) if (!this.opts.storage.some((a) => a.id === id)) throw new Error(`${this.id}: policy.aisles chose unknown aisle "${id}"`);
+      // An aisle that is down is passed over, as the built-in rule does.
+      aisles = order.map((id) => aisles.find((a) => a.id === id)).filter((a): a is StorageAisle => !!a);
+    }
     for (const a of aisles) {
       const tote = a.retrieveWhere((l) => this.skuOf(l) === line.sku, st.id);
       if (tote) {
