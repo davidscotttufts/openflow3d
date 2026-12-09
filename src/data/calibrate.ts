@@ -12,7 +12,7 @@ export interface CalibrationTarget {
 export interface CalibrateOptions {
   /** Seeds for fitting. Default [1, 2, 3]. */
   seeds?: number[];
-  /** Different seeds to report the error of the fitted model on (holdout). Default [101, 102, 103]. */
+  /** Different seeds to report the error of the fitted model on (holdout): none may be in `seeds`. Default [101, 102, 103]. */
   holdoutSeeds?: number[];
   duration?: number;
   /** Runs allowed for the search. Default 300. */
@@ -81,15 +81,35 @@ export function calibrate(scenario: unknown, vars: readonly DecisionVariable[], 
     if (t.weight !== undefined && !(typeof t.weight === 'number' && Number.isFinite(t.weight) && t.weight > 0))
       throw new Error(`calibrate: targets[${i}] ("${t.kpi}"): weight must be a number greater than 0, got ${String(t.weight)}`);
   });
+  if (!opts || typeof opts !== 'object' || Array.isArray(opts)) throw new Error('calibrate: options must be an object { seeds, holdoutSeeds, duration, budget, seed }');
+  // A misspelt option (budjet) would otherwise be ignored and its default used.
+  const OPTS = ['seeds', 'holdoutSeeds', 'duration', 'budget', 'seed'];
+  for (const k of Object.keys(opts)) if (!OPTS.includes(k)) throw new Error(`calibrate: unknown option "${k}" (options: ${OPTS.join(', ')})`);
+  targets.forEach((t, i) => {
+    for (const k of Object.keys(t)) if (!['kpi', 'observed', 'weight'].includes(k)) throw new Error(`calibrate: targets[${i}] ("${t.kpi}"): unknown key "${k}" (a target is { kpi, observed, weight? })`);
+  });
+  const fitSeeds = opts.seeds ?? [1, 2, 3];
+  const holdSeeds = opts.holdoutSeeds ?? [101, 102, 103];
+  for (const [name, list] of [['seeds', fitSeeds], ['holdoutSeeds', holdSeeds]] as const) {
+    if (!Array.isArray(list) || !list.length) throw new Error(`calibrate: ${name} must be a non-empty list of seeds`);
+    const seen = new Set<unknown>();
+    list.forEach((x, i) => {
+      if (seen.has(x)) throw new Error(`calibrate: ${name}[${i}]: seed ${String(x)} is listed twice; repeated seeds are not independent replications`);
+      seen.add(x);
+    });
+  }
+  // The holdout error is only a check on new runs if none of its seeds was fitted to.
+  const shared = holdSeeds.filter((x) => fitSeeds.includes(x));
+  if (shared.length) throw new Error(`calibrate: holdoutSeeds must differ from seeds (both have ${shared.join(', ')}): the holdout error would measure the runs the fit was tuned on`);
   const r = optimize(scenario, vars, {
-    seeds: opts.seeds ?? [1, 2, 3],
+    seeds: fitSeeds,
     duration: opts.duration,
     budget: opts.budget ?? 300,
     seed: opts.seed ?? 1,
     objective: (kpis) => loss(kpis, targets),
   });
   const fit = means(r.best);
-  const [hold] = evaluateBatch(scenario, vars, [r.best.values], { seeds: opts.holdoutSeeds ?? [101, 102, 103], duration: opts.duration, objective: (k) => loss(k, targets) });
+  const [hold] = evaluateBatch(scenario, vars, [r.best.values], { seeds: holdSeeds, duration: opts.duration, objective: (k) => loss(k, targets) });
   const ho = means(hold!);
   const rel = (v: number, o: number) => (v - o) / (Math.abs(o) || 1);
   return {

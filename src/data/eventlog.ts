@@ -75,7 +75,17 @@ export function toOcel(events: readonly LogEvent[], opts: LogOptions = {}): Ocel
   };
 }
 
-const xml = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' })[c]!);
+/**
+ * Text for an XML attribute: markup characters escaped (tab, newline and carriage
+ * return too, which a parser would otherwise turn into spaces), and characters XML 1.0
+ * forbids (control characters other than tab, newline and carriage return, lone
+ * surrogates, U+FFFE and U+FFFF) replaced by U+FFFD, since no escape can carry
+ * them and a parser would reject the file.
+ */
+const xml = (s: string) =>
+  s
+    .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]|[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g, '\ufffd')
+    .replace(/[&<>"'\t\n\r]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;', '\t': '&#9;', '\n': '&#10;', '\r': '&#13;' })[c]!);
 
 /**
  * An event log as XES (IEEE 1849): one trace per load, events with
@@ -214,7 +224,12 @@ export function readEventLog(text: string): LogEvent[] {
     const names = new Map(objects.filter((x) => x.type === 'equipment').map((x) => [x.id, String(x.attributes?.find((a) => a.name === 'name')?.value ?? x.id)]));
     const raw = events.map((e, i) => {
       if (!e || typeof e !== 'object') throw new Error(`readEventLog: events[${i}] is not an event object`);
-      const rel = Array.isArray(e.relationships) ? e.relationships : [];
+      if (typeof e.type !== 'string' || !e.type) throw new Error(`readEventLog: events[${i}]${typeof e.id === 'string' ? ` (${e.id})` : ''} has no "type" (the activity), got ${JSON.stringify(e.type) ?? 'nothing'}`);
+      if (e.relationships !== undefined && !Array.isArray(e.relationships)) throw new Error(`readEventLog: events[${i}] (${e.id}): "relationships" must be a list`);
+      const rel = e.relationships ?? [];
+      rel.forEach((r, j) => {
+        if (!r || typeof r !== 'object' || typeof r.objectId !== 'string') throw new Error(`readEventLog: events[${i}] (${e.id}): relationships[${j}] must be an object with an "objectId" string, got ${r === null ? 'null' : JSON.stringify(r)}`);
+      });
       const load = rel.find((r) => types.get(r.objectId) !== 'equipment') ?? rel[0];
       const at = rel.find((r) => types.get(r.objectId) === 'equipment');
       const id = load?.objectId ?? '';
@@ -236,7 +251,12 @@ export function readEventLog(text: string): LogEvent[] {
     const times = rows.map((r) => {
       if (r.cells.length < need) throw new Error(`readEventLog: line ${r.line}: ${r.cells.length} fields, expected at least ${need} (header: ${head.cells.length})`);
       const v = r.cells[ci.t]!.trim();
-      if (SECONDS.test(v)) return numeric++, Number(v) * 1000;
+      if (SECONDS.test(v)) {
+        numeric++;
+        const ms = Number(v) * 1000;
+        if (!Number.isFinite(ms)) throw new Error(`readEventLog: line ${r.line}: timestamp "${v}" is too large to be a time`);
+        return ms;
+      }
       const ms = Date.parse(v);
       if (Number.isNaN(ms)) throw new Error(`readEventLog: line ${r.line}: timestamp "${v}" is neither seconds nor a date`);
       return ms;

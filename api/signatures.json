@@ -3326,6 +3326,7 @@
     ],
     "FlowMonitor": [
       "new (sim: Simulation, every?: number) => FlowMonitor",
+      "backlogs: { orders: [number, number][]; tasks: [number, number][]; trucks: [number, number][]; }",
       "createdSince: number",
       "every: number",
       "loadSeconds: number",
@@ -3454,6 +3455,7 @@
       "after?: unknown",
       "before?: unknown",
       "kind: \"added\" | \"removed\" | \"changed\"",
+      "order?: true",
       "path: string"
     ],
     "ScenarioEnv": [

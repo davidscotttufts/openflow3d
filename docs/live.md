@@ -31,7 +31,9 @@ const conn = connectMqtt('wss://broker.example.com/mqtt', {
   `batteryState`, and `errors` (FATAL as a fault; `warnings: true` adds
   WARNING). `origin` places the vehicle map in the scene. With `mapId` set,
   messages on another map or with no `mapId` are ignored; a non-finite `theta`
-  is ignored too. Order, last node,
+  is ignored too. The vehicle's id is `<manufacturer>/<serialNumber>`; a
+  message without a `serialNumber` gives null (vehicles without one could not
+  be told apart). Order, last node,
   mode and charging go in `info` for an inspector.
 - **connectMqtt** is a small read-only MQTT 3.1.1 client over WebSocket (QoS 0
   subscriptions, keep-alive, reconnects), with no dependencies. `keepAlive` is
@@ -41,7 +43,11 @@ const conn = connectMqtt('wss://broker.example.com/mqtt', {
   `protocol websockets`; EMQX and HiveMQ have them by default). Put credentials
   in `username`/`password` only for a broker meant to be reached from the browser
   (a password needs a username). If the broker refuses the connection (bad
-  credentials, CONNACK code ≠ 0) it reports `error` and stops reconnecting; a
+  credentials, CONNACK code ≠ 0) it reports `error` and stops reconnecting. If
+  it refuses a subscription (SUBACK code 0x80) it reports `error` naming the
+  topics; when it refuses every topic, nothing can arrive, so it also closes
+  and stops reconnecting. A topic, client id, username or password over 65535
+  bytes of UTF-8 (the most an MQTT string holds) throws when you connect. A
   corrupt packet is reported through `onStatus` and the stream starts afresh.
   An error thrown by your `onMessage` is caught and reported through
   `onStatus` as `'error'`, and later messages are still delivered (WebSocket
@@ -51,8 +57,9 @@ const conn = connectMqtt('wss://broker.example.com/mqtt', {
   `staleAfter`, `dropAfter` and `smoothing` must be greater than 0;
   connections need a `url`, an `onMessage` function, `reconnect` 0 or more,
   and for MQTT a non-empty `topics` list. In `vda5050Report`, `errors` or
-  `loads` that are not lists and a battery charge that is not a number are
-  ignored rather than thrown on.
+  `loads` that are not lists and a battery charge that is not a number from 0
+  to 100 are ignored rather than thrown on (`LiveFleet.report` shows such a
+  charge as unknown, `null`).
 - **connectWebSocket** takes one JSON message per frame from any server: send
   `VehicleReport`s (`{ id, x, z, yaw, driving, loaded, error, battery }`)
   straight to `LiveFleet.report`.

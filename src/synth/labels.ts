@@ -4,7 +4,7 @@
 /** Colour of id `n` (0 … 2^24 − 2) in the ID pass: n + 1, so black is "nothing". */
 export function idColour(n: number): [number, number, number] {
   const v = n + 1;
-  if (!(v >= 1 && v < 1 << 24)) throw new Error(`idColour: id ${n} out of range`);
+  if (!(Number.isInteger(n) && v >= 1 && v < 1 << 24)) throw new Error(`idColour: id ${n} must be a whole number from 0 to ${(1 << 24) - 2}`);
   return [(v >> 16) & 255, (v >> 8) & 255, v & 255];
 }
 
@@ -112,6 +112,8 @@ export function cocoDataset(frames: readonly LabelledFrame[], description = 'ope
   frames.forEach((f, i) => {
     if (!f || typeof f !== 'object') throw new Error(`cocoDataset: frames[${i}] must be an object { file, width, height, objects }`);
     if (typeof f.file !== 'string') throw new Error(`cocoDataset: frames[${i}].file must be a file name`);
+    for (const k of ['width', 'height'] as const)
+      if (!(Number.isInteger(f[k]) && f[k] > 0)) throw new Error(`cocoDataset: frames[${i}].${k} must be a whole number of pixels greater than 0, got ${String(f[k])}`);
     if (!Array.isArray(f.objects as unknown)) throw new Error(`cocoDataset: frames[${i}].objects must be a list (renderIdPass(...).labels)`);
     (f.objects as unknown[]).forEach((o, j) => {
       if (!o || typeof o !== 'object' || typeof (o as { category?: unknown }).category !== 'string') throw new Error(`cocoDataset: frames[${i}].objects[${j}] must be a labelled object with a category`);

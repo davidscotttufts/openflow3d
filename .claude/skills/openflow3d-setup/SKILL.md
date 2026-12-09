@@ -88,7 +88,7 @@ The tools are listed in [docs/ai.md](../../../docs/ai.md).
 ```sh
 node bin/openflow3d.mjs --help | head -1                         # prints "openflow3d <version>"
 node bin/openflow3d.mjs validate examples/scenarios/*.json       # every line ✓
-node bin/openflow3d.mjs check examples/scenarios/goods-to-person.json --duration 1800   # pass
+node bin/openflow3d.mjs check examples/scenarios/fulfilment-centre.json --duration 1800 # pass
 ls -la scene.html                                                # about 1 MB
 ```
 

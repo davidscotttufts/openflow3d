@@ -86,6 +86,15 @@ export interface LabelledEvent extends LogEvent {
  * detect or diagnose faults from event streams.
  */
 export function labelFaults(events: readonly LogEvent[], intervals: readonly FaultInterval[]): LabelledEvent[] {
+  if (!Array.isArray(events)) throw new Error(`labelFaults: events must be a list of log events (eventLog(sim) or readEventLog(text)), got ${events === null ? 'null' : typeof events}`);
+  if (!Array.isArray(intervals)) throw new Error(`labelFaults: intervals must be a list of { target, from, to } (faultIntervals(sim)), got ${intervals === null ? 'null' : typeof intervals}`);
+  events.forEach((e, i) => {
+    if (!e || typeof e !== 'object' || typeof e.t !== 'number' || Number.isNaN(e.t)) throw new Error(`labelFaults: events[${i}] must be a log event with a time t`);
+  });
+  intervals.forEach((f, i) => {
+    if (!f || typeof f !== 'object' || typeof f.target !== 'string' || typeof f.from !== 'number' || Number.isNaN(f.from) || !(f.to === null || (typeof f.to === 'number' && !Number.isNaN(f.to))))
+      throw new Error(`labelFaults: intervals[${i}] must be { target, from, to } with numeric times (to null while still down)`);
+  });
   // A sweep in time order: intervals open as events pass their start and close
   // at their end, so the cost is O((events + intervals) log) plus the labels.
   const order = events.map((_, i) => i).sort((a, b) => events[a]!.t - events[b]!.t || a - b);

@@ -26,10 +26,11 @@ import { runMeasured } from '../dist/scenario/warmup.js';
  * Most work one tool call may ask for. Each can be changed with an environment
  * variable, e.g. OPENFLOW3D_MCP_MAX_DURATION=2592000 for 30 days.
  */
-const limit = (name, dflt, max = Infinity, why = '') => {
+const limit = (name, dflt, max = Infinity, why = '', whole = false) => {
   const raw = process.env[`OPENFLOW3D_MCP_MAX_${name}`];
   const v = raw === undefined || raw === '' ? dflt : Number(raw);
   if (!(Number.isFinite(v) && v > 0)) throw new Error(`OPENFLOW3D_MCP_MAX_${name} must be a positive number, not "${raw}"`);
+  if (whole && !Number.isInteger(v)) throw new Error(`OPENFLOW3D_MCP_MAX_${name} is a count and must be a whole number, not "${raw}"`);
   if (v > max) throw new Error(`OPENFLOW3D_MCP_MAX_${name} must be at most ${max}${why}, not ${raw}`);
   return v;
 };
@@ -37,13 +38,13 @@ export const LIMITS = {
   /** Simulated seconds per run (7 days); never more than SCENARIO_LIMITS.maxDuration (30 days), which the library enforces anyway. */
   duration: limit('DURATION', 7 * 86400, SCENARIO_LIMITS.maxDuration, ' (SCENARIO_LIMITS.maxDuration, 30 days)'),
   /** Seeds per call. */
-  seeds: limit('SEEDS', 100),
+  seeds: limit('SEEDS', 100, Infinity, '', true),
   /** Runs per call in all (candidates or rates × seeds, the optimiser's budget, variants). */
-  runs: limit('RUNS', 2000),
+  runs: limit('RUNS', 2000, Infinity, '', true),
   /** Points per call: rates in a capacity sweep, candidates in a parameter sweep. */
-  points: limit('POINTS', 200),
+  points: limit('POINTS', 200, Infinity, '', true),
   /** Decisions replayed by one agent_step call. */
-  actions: limit('ACTIONS', 100000),
+  actions: limit('ACTIONS', 100000, Infinity, '', true),
   /**
    * Wall-clock seconds one tool call may run in a worker (10 minutes). A call
    * over it is stopped (its worker is terminated) and answered with an error:
@@ -54,11 +55,11 @@ export const LIMITS = {
   /** Heap of each worker thread, in MB: a call that needs more fails alone instead of taking the server down. */
   memoryMb: limit('MEMORY_MB', 2048),
   /** Tasks working at once for this server's client (each stdio server has one client). */
-  tasks: limit('TASKS', 32),
+  tasks: limit('TASKS', 32, Infinity, '', true),
   /** Size of one request line in MB (the scenario is in it). */
   requestMb: limit('REQUEST_MB', 32),
   /** Nesting depth of one request's JSON (a scenario needs about 10). */
-  depth: limit('DEPTH', 64, 10_000),
+  depth: limit('DEPTH', 64, 10_000, '', true),
 };
 
 const scenarioArg = {
@@ -145,7 +146,7 @@ export const TOOLS = [
   },
   {
     name: 'diff_scenarios',
-    description: 'What changed between two scenarios: added, removed and changed values with their JSON paths (nodes and failures matched by id). Use it to explain or check an edit.',
+    description: 'What changed between two scenarios: added, removed and changed values with their JSON paths (nodes, demand and failures matched by id; a change in their order, which can change results, is reported with `order: true`). Both must be valid scenarios. Use it to explain or check an edit.',
     inputSchema: {
       type: 'object',
       properties: { before: { type: 'object', description: 'A scenario, or { path }.' }, after: { type: 'object', description: 'A scenario, or { path }.' } },
@@ -155,7 +156,7 @@ export const TOOLS = [
   {
     name: 'check_scenario',
     description:
-      "Run a scenario from time 0 and apply sanity checks: loads conserved, Little's law (load-seconds in the system match the loads' times), keeping up (no growing backlog), no dropped arrivals, utilisation within 0–100%, finite KPIs, every sink reached. Run it after building or editing a scenario, before quoting results.",
+      "Run a scenario from time 0 and apply sanity checks: loads conserved, Little's law (load-seconds in the system match the loads' times), keeping up (no growing backlog of loads, open orders, waiting crew tasks or trucks in the yard), no dropped arrivals, utilisation within 0–100%, finite KPIs, every sink reached. Run it after building or editing a scenario, before quoting results.",
     inputSchema: { type: 'object', properties: { ...scenarioArg, seed: runArgs.seed, duration: runArgs.duration } },
   },
   {
@@ -254,7 +255,10 @@ function readScenarioFile(path) {
   } catch {
     throw new Error(`path "${path}": the file is not valid JSON.`);
   }
-  if (!spec || typeof spec !== 'object' || Array.isArray(spec)) throw new Error(`path "${path}": the file does not hold a scenario object.`);
+  // Only a file shaped like a scenario goes further: a tool's errors and diffs
+  // of any other .json file (its keys, its values) would reveal what it holds.
+  if (!spec || typeof spec !== 'object' || Array.isArray(spec) || !Object.hasOwn(spec, 'version') || !Array.isArray(spec.nodes))
+    throw new Error(`path "${path}": the file does not hold a scenario (an object with "version" and a "nodes" list).`);
   return spec;
 }
 
@@ -302,10 +306,18 @@ const nonEmpty = (name) => (a, problems) => {
 const positiveItems = (name) => (a, problems) => {
   if (Array.isArray(a[name])) a[name].forEach((x, i) => typeof x === 'number' && !(x > 0) && problems.push(`${name}[${i}]: must be greater than 0, got ${x}`));
 };
+/** `before` / `after` of diff_scenarios: a scenario, { path } or { scenario }, nothing mixed. */
 const scenarioRefs = (names) => (a, problems) => {
   for (const name of names) {
     const v = a[name];
-    if (v && typeof v === 'object' && !Array.isArray(v) && v.path !== undefined && typeof v.path !== 'string') problems.push(`${name}.path: expected a string`);
+    if (!v || typeof v !== 'object' || Array.isArray(v)) continue;
+    for (const ref of ['path', 'scenario']) {
+      if (v[ref] === undefined) continue;
+      if (ref === 'path' && typeof v.path !== 'string') problems.push(`${name}.path: expected a string`);
+      if (ref === 'scenario' && typeOf(v.scenario) !== 'object') problems.push(`${name}.scenario: expected an object`);
+      const other = Object.keys(v).filter((k) => k !== ref);
+      if (other.length) problems.push(`${name}: give a scenario, { ${ref} } alone, or { ${ref === 'path' ? 'scenario' : 'path'} } alone; ${other.map((k) => `"${k}"`).join(', ')} cannot go with "${ref}"`);
+    }
   }
 };
 const eachVariant = (a, problems) => {
@@ -316,8 +328,19 @@ const eachVariant = (a, problems) => {
     if (v.scenario !== undefined && typeOf(v.scenario) !== 'object') problems.push(`variants[${i}].scenario: expected an object, got ${typeOf(v.scenario)}`);
     if (v.path !== undefined && typeof v.path !== 'string') problems.push(`variants[${i}].path: expected a string, got ${typeOf(v.path)}`);
     if (v.name !== undefined && typeof v.name !== 'string') problems.push(`variants[${i}].name: expected a string, got ${typeOf(v.name)}`);
+    for (const k of Object.keys(v)) if (!VARIANT_KEYS.includes(k)) problems.push(`variants[${i}].${k}: unknown key (a variant takes ${VARIANT_KEYS.join(', ')}${k === 'seed' ? '; give `seed` once, for every variant' : ''})`);
+  });
+  // Names label the results and their provenance hashes: two the same would merge.
+  const seen = new Map();
+  a.variants.forEach((v, i) => {
+    if (!v || typeof v !== 'object') return;
+    const name = typeof v.name === 'string' ? v.name : `variant ${i + 1}`;
+    if (seen.has(name)) problems.push(`variants[${i}].name: "${name}" is already the name of variants[${seen.get(name)}]; names must differ`);
+    else seen.set(name, i);
   });
 };
+const VARIANT_KEYS = ['name', 'scenario', 'path'];
+const VARIABLE_KEYS = ['name', 'path', 'type', 'min', 'max', 'choices'];
 
 /** Keys that would reach an object's prototype: refused anywhere in the arguments and in variable paths. */
 const UNSAFE = new Set(['__proto__', 'constructor', 'prototype']);
@@ -340,11 +363,40 @@ const safeVariables = (a, problems) => {
     else if (UNSAFE.has(v.name)) problems.push(`variables[${i}].name: "${v.name}" is not allowed`);
     if (typeof v.path !== 'string' || !v.path) problems.push(`variables[${i}].path: expected a non-empty string`);
     else if (UNSAFE_SEGMENT.test(v.path)) problems.push(`variables[${i}].path: "${v.path}" uses __proto__, constructor or prototype, which are not allowed in a path`);
+    for (const k of Object.keys(v)) if (!VARIABLE_KEYS.includes(k)) problems.push(`variables[${i}].${k}: unknown key (a variable takes ${VARIABLE_KEYS.join(', ')})${didYouMean(k, VARIABLE_KEYS)}`);
   });
 };
+/** Costs are per unit of a numeric variable: each key names one. */
 const safeCosts = (a, problems) => {
-  if (a.costs && typeof a.costs === 'object') for (const [k, c] of Object.entries(a.costs)) if (typeof c !== 'number' || !Number.isFinite(c)) problems.push(`costs.${k}: expected a number`);
+  if (!a.costs || typeof a.costs !== 'object') return;
+  const vars = Array.isArray(a.variables) ? a.variables.filter((v) => v && typeof v === 'object') : [];
+  const names = vars.map((v) => v.name).filter((n) => typeof n === 'string');
+  for (const [k, c] of Object.entries(a.costs)) {
+    if (typeof c !== 'number' || !Number.isFinite(c)) problems.push(`costs.${k}: expected a number`);
+    const v = vars.find((x) => x.name === k);
+    if (!v) problems.push(`costs.${k}: no variable is named "${k}" (variables: ${names.join(', ') || 'none'})${didYouMean(k, names)}`);
+    else if (v.type === 'choice' && !(Array.isArray(v.choices) && v.choices.every((x) => typeof x === 'number'))) problems.push(`costs.${k}: "${k}" is a choice of non-numbers, so it has no amount to cost`);
+  }
 };
+/** " (did you mean \"x\"?)" for a near miss, else "". */
+function didYouMean(k, names) {
+  const dist = (x, y) => {
+    const d = Array.from({ length: x.length + 1 }, (_, i) => [i, ...Array(y.length).fill(0)]);
+    for (let j = 1; j <= y.length; j++) d[0][j] = j;
+    for (let i = 1; i <= x.length; i++)
+      for (let j = 1; j <= y.length; j++) {
+        d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (x[i - 1] === y[j - 1] ? 0 : 1));
+        if (i > 1 && j > 1 && x[i - 1] === y[j - 2] && x[i - 2] === y[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1); // a swap
+      }
+    return d[x.length][y.length];
+  };
+  let best = null;
+  for (const n of names) {
+    const dd = dist(k.toLowerCase(), n.toLowerCase());
+    if (dd <= Math.max(1, Math.floor(n.length / 3)) && (!best || dd < best[1])) best = [n, dd];
+  }
+  return best ? ` (did you mean "${best[0]}"?)` : '';
+}
 /** Per-call work caps (LIMITS), with the limit and how to raise it in the message. */
 const atMost = (name, max, what, env) => (a, problems) => {
   const v = a[name];
@@ -590,8 +642,17 @@ const toolHandlers = {
     return { ...(a.kind ? { kind: a.kind } : {}), policies: policyNames(a.kind) };
   },
   diff_scenarios: (a) => {
-    const spec = (x) => (x && typeof x === 'object' && typeof x.path === 'string' && !x.nodes ? load(x) : x && typeof x === 'object' && x.scenario ? x.scenario : x);
-    const changes = diffScenarios(spec(a.before), spec(a.after));
+    // Both sides are checked as scenarios first: the diff of anything else
+    // (a .json file under the working directory that is not a scenario) is refused, never returned.
+    const spec = (x, name) => {
+      const s = x.path !== undefined ? load({ path: x.path }) : x.scenario !== undefined ? x.scenario : x;
+      try {
+        return checked(s);
+      } catch (e) {
+        throw new Error(`${name}: ${e.message}`);
+      }
+    };
+    const changes = diffScenarios(spec(a.before, 'before'), spec(a.after, 'after'));
     return { changes: changes.length, diff: changes };
   },
   check_scenario: (a) => {
@@ -725,7 +786,7 @@ export function provenance(name, args) {
   const p = { engine: VERSION, tool: name };
   if (name === 'compare_scenarios' && Array.isArray(args.variants)) p.scenarioHashes = Object.fromEntries(args.variants.map((v, i) => [v?.name ?? `variant ${i + 1}`, scenarioHash(v ?? {})]));
   else if (name === 'diff_scenarios') {
-    const one = (x) => (x && typeof x === 'object' && typeof x.path === 'string' && !x.nodes ? scenarioHash(x) : x && typeof x === 'object' && x.scenario ? scenarioHash({ scenario: x.scenario }) : hashOf(x));
+    const one = (x) => (x && typeof x === 'object' && x.path !== undefined ? scenarioHash({ path: x.path }) : x && typeof x === 'object' && x.scenario !== undefined ? scenarioHash({ scenario: x.scenario }) : hashOf(x));
     p.scenarioHashes = { before: one(args.before), after: one(args.after) };
   } else if (args.scenario !== undefined || args.path !== undefined) p.scenarioHash = scenarioHash(args);
   return p;

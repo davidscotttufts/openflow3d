@@ -71,7 +71,11 @@ export function vda5050Report(msg: Vda5050State, opts: Vda5050Options = {}): Veh
   // Malformed optional parts (errors or loads that are not lists, a battery that is not a number) are ignored, not thrown.
   const errors = Array.isArray(msg.errors) ? msg.errors.filter((e) => !!e && typeof e === 'object') : [];
   const fault = errors.find((e) => e.errorLevel === 'FATAL' || (opts.warnings && e.errorLevel === 'WARNING'));
-  const id = [msg.manufacturer, msg.serialNumber].filter(Boolean).join('/') || 'vehicle';
+  // The serial number tells vehicles apart (VDA 5050 requires it): without one,
+  // every such vehicle would share one id, so the message is not usable.
+  if (typeof msg.serialNumber !== 'string' || !msg.serialNumber) return null;
+  const id = typeof msg.manufacturer === 'string' && msg.manufacturer ? `${msg.manufacturer}/${msg.serialNumber}` : msg.serialNumber;
+  const charge = msg.batteryState?.batteryCharge;
   return {
     id,
     x: mx,
@@ -80,7 +84,7 @@ export function vda5050Report(msg: Vda5050State, opts: Vda5050Options = {}): Veh
     driving: msg.driving === true,
     loaded: Array.isArray(msg.loads) && msg.loads.length > 0,
     error: fault ? String(fault.errorDescription ?? fault.errorType ?? fault.errorLevel ?? 'error') : null,
-    battery: typeof msg.batteryState?.batteryCharge === 'number' && Number.isFinite(msg.batteryState.batteryCharge) ? msg.batteryState.batteryCharge : null,
+    battery: typeof charge === 'number' && charge >= 0 && charge <= 100 ? charge : null,
     ...(Number.isFinite(msg.headerId) ? { seq: msg.headerId } : {}),
     info: { orderId: msg.orderId, lastNodeId: msg.lastNodeId, operatingMode: msg.operatingMode, paused: msg.paused, mapId: p.mapId, charging: msg.batteryState?.charging },
   };
