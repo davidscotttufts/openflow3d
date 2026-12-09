@@ -1,6 +1,6 @@
 import { type Obb, box, newObb, obbOf, obbOverlap } from './collide/shapes.js';
 import type { Load, FlowNode, LoadSize } from './load.js';
-import { type Pose, pose } from './math.js';
+import { type Pose, type Vec3, pose } from './math.js';
 import type { Path } from './path.js';
 import { assertOneOf, warnUnknownKeys } from './equipment/check.js';
 import type { Simulation } from './simulation.js';
@@ -147,6 +147,7 @@ export class Track implements FlowNode {
     this.curveSpacing = opts.curveSpacing ?? sim.curveSpacing;
     this.id = opts.id;
     this.path = opts.path;
+    this.bendCells = this.path.points.length < 3 ? 0 : Math.ceil(this.path.length / BEND_CELL) + 2;
     this.speed = opts.speed ?? 0.8;
     this.spacing = opts.spacing ?? 0.05;
     this.policy = opts.policy ?? 'wait';
@@ -239,6 +240,8 @@ export class Track implements FlowNode {
 
   private readonly clearCache = new Map<string, number>();
   private readonly bendCache = new Map<string, Float32Array>();
+  /** The sizes (a's, then b's) and table of the last `bendGap` lookup. */
+  private readonly bendLast = { tab: null as Float32Array | null, al: 0, aw: 0, ah: 0, bl: 0, bw: 0, bh: 0 };
 
   /**
    * With `curveSpacing`: how much further back than on a straight a load of
@@ -246,24 +249,61 @@ export class Track implements FlowNode {
    * apart on a bend. Worked out once per 5 cm of track and pair of sizes.
    */
   private bendGap(a: Load, b: LoadSize): number {
-    if (!this.curveSpacing || this.path.points.length < 3) return 0;
+    if (!this.curveSpacing || this.bendCells === 0) return 0;
     const W = (b as Partial<Load>).width ?? b.length;
     const H = (b as Partial<Load>).height ?? 0.3;
-    const ra = Math.sqrt(a.length * a.length + a.width * a.width + a.height * a.height);
-    const rb = Math.sqrt(b.length * b.length + W * W + H * H);
-    const n = Math.ceil(this.path.length / BEND_CELL) + 2;
+    // Nearly every call is for the same pair of sizes as the last one: skip building the key then.
+    const m = this.bendLast;
+    const tab = m.tab && m.al === a.length && m.aw === a.width && m.ah === a.height && m.bl === b.length && m.bw === W && m.bh === H ? m.tab : this.bendTable(a, b, W, H);
+    const n = this.bendCells;
+    const k = Math.floor(Math.min(Math.max(a.s, 0), this.path.length) / BEND_CELL);
+    const v = tab[n + k]!;
+    return v >= 0 ? v : this.bendFill(tab, k, a, b.length, W, H);
+  }
+
+  private readonly reachLast = { l: NaN, w: NaN, h: NaN, r: 0 };
+
+  /** A load's box in bendGapAt, lengthened by the spacing: its diagonal. */
+  private bendReach(x: Load): number {
+    const m = this.reachLast;
+    if (m.l === x.length && m.w === x.width && m.h === x.height) return m.r;
+    m.l = x.length;
+    m.w = x.width;
+    m.h = x.height;
+    return (m.r = Math.hypot(x.length + (this.spacing + 0.008), x.width + 0.01, x.height));
+  }
+
+  /** Cells in each half of a `bendCache` table; 0 for a path with no inner points (one straight piece). */
+  private readonly bendCells: number;
+
+  /** The `bendCache` table for loads of size `a` (ahead) and L × W × H (behind), made the last one looked up. */
+  private bendTable(a: Load, b: LoadSize, W: number, H: number): Float32Array {
     // The gap each 5 cm cell needs (first n), and what a load must keep while the one ahead is in that cell (last n).
     const key = `${sizeKey(a)}/${sizeKey(b)}`;
     let tab = this.bendCache.get(key);
-    if (!tab) this.bendCache.set(key, (tab = new Float32Array(2 * n).fill(-1)));
-    const k = Math.floor(Math.min(Math.max(a.s, 0), this.path.length) / BEND_CELL);
-    if (tab[n + k]! >= 0) return tab[n + k]!;
+    if (!tab) this.bendCache.set(key, (tab = new Float32Array(2 * this.bendCells).fill(-1)));
+    const m = this.bendLast;
+    m.tab = tab;
+    m.al = a.length;
+    m.aw = a.width;
+    m.ah = a.height;
+    m.bl = b.length;
+    m.bw = W;
+    m.bh = H;
+    return tab;
+  }
+
+  /** Work out (and keep) what a load of size L × W × H must keep behind `a` while `a` is in cell `k`. */
+  private bendFill(tab: Float32Array, k: number, a: Load, L: number, W: number, H: number): number {
+    const n = this.bendCells;
+    const ra = Math.sqrt(a.length * a.length + a.width * a.width + a.height * a.height);
+    const rb = Math.sqrt(L * L + W * W + H * H);
     // The load ahead moves on while this one waits: where a wide load swings round a bend (most of all a corner)
     // it can need more room further on. So keep the most any cell ahead needs, less how far ahead it is.
     const look = Math.ceil((2 * (ra + rb)) / BEND_CELL) + 2;
     let need = 0;
     for (let i = k; i < Math.min(n - 1, k + look); i++) {
-      if (tab[i]! < 0) tab[i] = bendGapAt(this, i * BEND_CELL, a, b.length, W, H);
+      if (tab[i]! < 0) tab[i] = bendGapAt(this, i * BEND_CELL, a, L, W, H);
       need = Math.max(need, tab[i]! - Math.max(0, i - k - 1) * BEND_CELL);
     }
     return (tab[n + k] = need);
@@ -599,7 +639,10 @@ export class Track implements FlowNode {
     return obbOverlap(loadBox(load, this.path.pointAt(load.s, _at), _was), _other);
   }
 
-  private readonly zoneCache = new Map<string, [number, number]>();
+  private readonly zoneCache = new Map<string, Map<number, [number, number]>>();
+  /** The exit, pad, sizes and spans of the last four `exitSpan` tables looked up (sizes unpadded, as in the key). */
+  private readonly zoneLast = [0, 1, 2, 3].map(() => ({ spans: null as Map<number, [number, number]> | null, exit: '', pad: 0, L: 0, W: 0, H: 0, oL: 0, oW: 0, oH: 0 }));
+  private zoneNext = 0;
 
   /**
    * How far along `exit` a load of size `other` first touches a load of size
@@ -626,8 +669,24 @@ export class Track implements FlowNode {
     const oH = (other as Partial<Load>).height ?? 0.3;
     // Rounded down: a load stopped at its merge entry (where contact begins) must not count as past it.
     const mm = Math.floor(s * 1000);
-    const key = `${exit.id}|${sizeKey(load)}|${pad}|${sizeKey(other)}|${mm}`;
-    const hit = this.zoneCache.get(key);
+    // Spans by mm, for one exit, pad and pair of sizes. Calls cycle through a few of these (one per pad, say): keep the last four.
+    const w = (load as Partial<Load>).width ?? load.length;
+    let spans: Map<number, [number, number]> | null = null;
+    for (const z of this.zoneLast)
+      if (z.spans && z.exit === exit.id && z.pad === pad && z.L === load.length && z.W === w && z.H === H && z.oL === oL && z.oW === oW && z.oH === oH) {
+        spans = z.spans;
+        break;
+      }
+    if (!spans) {
+      const key = `${exit.id}|${sizeKey(load)}|${pad}|${sizeKey(other)}`;
+      let m = this.zoneCache.get(key);
+      if (!m) this.zoneCache.set(key, (m = new Map()));
+      spans = m;
+      const z = this.zoneLast[this.zoneNext]!;
+      this.zoneNext = (this.zoneNext + 1) & 3;
+      Object.assign(z, { spans, exit: exit.id, pad, L: load.length, W: w, H, oL, oW, oH });
+    }
+    const hit = spans.get(mm);
     if (hit !== undefined) return hit;
     const p = pose();
     const mine = loadBox({ length: L, width: W, height: H } as Load, this.path.pointAt(mm / 1000, p), newObb());
@@ -636,15 +695,31 @@ export class Track implements FlowNode {
     let from = Infinity;
     let to = -Infinity;
     const max = Math.min(exit.length, 5);
+    // The boxes can only meet where the exit's path point is within R of mine's centre (theirs sits at most 5 mm up plus half
+    // its height from the point; 1 mm spare). A point moves no further than the distance along the path, so while it is
+    // further away than that, skip the samples that can't come close enough.
+    const R = Math.hypot(mine.h[0]!, mine.h[1]!, mine.h[2]!) + Math.hypot(oL, oW, oH) / 2 + oH / 2 + 0.006;
+    const [cx, cy, cz] = mine.c as [number, number, number];
+    let skip = 0;
     for (let u = 0; u <= max + 1e-9; u += 0.02) {
-      if (obbOverlap(mine, loadBox(probe, exit.path.pointAt(u, p), theirs))) {
+      if (skip > 0) {
+        skip--;
+        continue;
+      }
+      exit.path.pointAt(u, p);
+      const D = Math.hypot(p.x - cx, p.y - cy, p.z - cz);
+      if (D > R) {
+        skip = Math.floor((D - R) / 0.02);
+        continue;
+      }
+      if (obbOverlap(mine, loadBox(probe, p, theirs))) {
         // The samples either side: the contact starts and ends somewhere in between.
         if (from === Infinity) from = Math.max(0, u - 0.02);
         to = u + 0.02;
       }
     }
     const span: [number, number] = [from, to];
-    this.zoneCache.set(key, span);
+    spans.set(mm, span);
     return span;
   }
 
@@ -897,6 +972,7 @@ export class Track implements FlowNode {
     if (!this.running) return;
     {
       const advance = this.speed * sim.dt;
+      const bent = this.curveSpacing && this.bendCells > 0;
       for (let i = 0; i < loads.length; i++) {
         const load = loads[i] as Load;
         if (load.movedStep === step) continue;
@@ -907,10 +983,16 @@ export class Track implements FlowNode {
           if (load.s + advance > len - load.length - this.spacing - 1.5) limit = this.frontLimit(load);
         } else {
           const ahead = loads[i - 1] as Load;
-          limit = ahead.s - ahead.length / 2 - this.spacing - load.length / 2 - this.bendGap(ahead, load);
+          // Far enough behind that no bend gap could hold it back this step (the bound is as in the loop below):
+          // the limit can't come below load.s + advance, so leave it out.
+          if (bent && ahead.s - this.bendReach(ahead) - this.bendReach(load) - 0.011 > load.s + advance) limit = Infinity;
+          else limit = ahead.s - ahead.length / 2 - this.spacing - load.length / 2 - this.bendGap(ahead, load);
           // On a bend, a wide load can reach past a small one ahead to the load in front of that.
           for (let j = i - 2; this.curveSpacing && j >= 0 && loads[j]!.s - load.s < 3; j--) {
             const o = loads[j]!;
+            // bendGap(o, load) is at most bendReach(o) + bendReach(load) - (o.length / 2 + spacing + load.length / 2)
+            // + 1 cm (see bendGapAt): skip it where even that leaves o further on than this load can go anyway.
+            if (o.s - this.bendReach(o) - this.bendReach(load) - 0.011 > Math.min(load.s + advance, limit)) continue;
             limit = Math.min(limit, o.s - o.length / 2 - this.spacing - load.length / 2 - this.bendGap(o, load));
           }
         }
@@ -966,21 +1048,77 @@ function bendGapAt(t: Track, s: number, a: LoadSize & { width: number; height: n
   // Along a bend the centres are closer than the distance along the path: look back as far as twice the
   // distance at which the boxes could touch on a straight (enough for any turn up to about 120° between them).
   const far = Math.ceil((Math.hypot(A.length, A.width, A.height) + Math.hypot(B.length, B.width, B.height) - (a.length / 2 + t.spacing + L / 2)) / 0.0025);
+  // Every pose sampled below lies within one straight piece of the path: both boxes then share their axes and
+  // stand at least 2 mm further apart along them than their half lengths, so none meet and the answer is 0.
+  if (straightBetween(t.path, s - a.length / 2 - t.spacing - L / 2 - far * 0.0025, Math.min(s + BEND_CELL, t.path.length))) return 0;
+  // Boxes can only meet where the path points (not the box centres) are within R: each centre sits at most
+  // 5 mm up plus half the height from its point, and each box lies within its half diagonal of its centre. 1 mm spare.
+  const R = Math.hypot(A.length, A.width, A.height) / 2 + Math.hypot(B.length, B.width, B.height) / 2 + A.height / 2 + B.height / 2 + 0.011;
   let need = 0;
   for (let j = 0; j <= 4; j++) {
     const at = Math.min(s + (j * BEND_CELL) / 4, t.path.length);
     const base = at - a.length / 2 - t.spacing - L / 2;
     const box = loadBox(A, t.path.pointAt(at, _p), _bend);
-    const hit = (d: number) => base - d > 0 && obbOverlap(box, loadBox(B, t.path.pointAt(base - d, _p), _other));
+    const ax = _p.x;
+    const ay = _p.y;
+    const az = _p.z;
     // The furthest place back where they meet: at a corner (or each vertex of an arc) the load behind turns at once,
     // so it can be clear just behind the load ahead and meet it again further back.
-    for (let k = far; k * 0.0025 > need; k--)
-      if (hit(k * 0.0025)) {
+    for (let k = far; k * 0.0025 > need; k--) {
+      const x = base - k * 0.0025;
+      if (!(x > 0)) continue;
+      t.path.pointAt(x, _p);
+      // A point along the path moves no further than the distance along it: while the points are more than R
+      // apart here, the next few samples back are still too far apart for the boxes to meet. Skip them.
+      const D = Math.hypot(_p.x - ax, _p.y - ay, _p.z - az);
+      if (D > R) {
+        k -= Math.floor((D - R) / 0.0025);
+        continue;
+      }
+      if (obbOverlap(box, loadBox(B, _p, _other))) {
         need = (k + 1) * 0.0025;
         break;
       }
+    }
   }
   return need > 0 ? need + 0.005 : 0;
+}
+
+/** Each path's cumulative distance at its points, as `Path` works it out. */
+const cumCache = new WeakMap<Path, Float64Array>();
+
+function cumOf(path: Path): Float64Array {
+  let cum = cumCache.get(path);
+  if (cum) return cum;
+  const pts = path.points;
+  cum = new Float64Array(pts.length);
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1] as Vec3;
+    const b = pts[i] as Vec3;
+    cum[i] = (cum[i - 1] as number) + Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z);
+  }
+  cumCache.set(path, cum);
+  return cum;
+}
+
+/**
+ * True when no inner point of `path` lies within 1 µm of [from, to]: `pointAt` then gives every distance in
+ * that span the same heading and pitch (from one straight piece). A turn of any size, even 0°, counts as a point.
+ */
+function straightBetween(path: Path, from: number, to: number): boolean {
+  const cum = cumOf(path);
+  const last = cum.length - 1;
+  // The first inner point at or past `from` (less the margin).
+  let lo = 0;
+  let hi = last;
+  const f = from - 1e-6;
+  while (hi - lo > 1) {
+    const mid = (lo + hi) >> 1;
+    if ((cum[mid] as number) < f) lo = mid;
+    else hi = mid;
+  }
+  // cum[hi] is the first point at or past f (or the end): straight when it is the end or lies beyond `to`.
+  return hi === last || (cum[hi] as number) > to + 1e-6;
 }
 
 /** How far back from a junction (m) the merge keeps loads on different approaches apart, at least. */
