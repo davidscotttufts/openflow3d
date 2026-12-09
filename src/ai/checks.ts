@@ -1,4 +1,6 @@
 import { busyTotals } from '../core/bottleneck.js';
+import { Crew } from '../core/equipment/crew.js';
+import { TruckDock } from '../core/equipment/dock.js';
 import { Sink } from '../core/equipment/sink.js';
 import { LoopSorter as Sorter } from '../core/equipment/sorter.js';
 import { Station } from '../core/equipment/station.js';
@@ -16,6 +18,13 @@ export class FlowMonitor {
   private readonly startCreated: number;
   /** Loads in the system, sampled every `every` seconds: [t, count]. */
   readonly wip: [number, number][] = [];
+  /**
+   * Other work that can pile up without loads in the system growing, sampled
+   * with `wip`: `orders` (orders created and not yet completed: waiting for
+   * release, released or being picked), `tasks` (crew tasks waiting for a
+   * person) and `trucks` (trucks waiting in dock yards). Each is [t, count].
+   */
+  readonly backlogs: { orders: [number, number][]; tasks: [number, number][]; trucks: [number, number][] } = { orders: [], tasks: [], trucks: [] };
   private nextSample: number;
 
   constructor(
@@ -34,7 +43,12 @@ export class FlowMonitor {
     this.area += sim.loadCount * (sim.time - this.last);
     this.last = sim.time;
     if (sim.time + 1e-9 >= this.nextSample) {
-      this.wip.push([Math.round(sim.time * 1000) / 1000, sim.loadCount]);
+      const t = Math.round(sim.time * 1000) / 1000;
+      this.wip.push([t, sim.loadCount]);
+      const b = openBacklogs(sim);
+      this.backlogs.orders.push([t, b.orders]);
+      this.backlogs.tasks.push([t, b.tasks]);
+      this.backlogs.trucks.push([t, b.trucks]);
       this.nextSample += this.every;
     }
   }
@@ -51,6 +65,24 @@ export class FlowMonitor {
   get createdSince(): number {
     return this.sim.loadsCreated - this.startCreated;
   }
+}
+
+/**
+ * Work waiting that is not counted as loads in the system: orders created and
+ * not completed (every order stream's `<id>.created` less `orders.completed`),
+ * crew tasks waiting for a person, trucks waiting in dock yards.
+ */
+function openBacklogs(sim: Simulation): { orders: number; tasks: number; trucks: number } {
+  let created = 0;
+  for (const [k, v] of Object.entries(sim.metrics.snapshot())) if (k.endsWith('.created')) created += v;
+  const orders = Math.max(0, created - sim.metrics.count('orders.completed'));
+  let tasks = 0;
+  let trucks = 0;
+  for (const n of sim.nodes) {
+    if (n instanceof Crew) tasks += n.waiting;
+    else if (n instanceof TruckDock) trucks += n.yard;
+  }
+  return { orders, tasks, trucks };
 }
 
 export type CheckStatus = 'pass' | 'warn' | 'fail' | 'skip';
@@ -129,22 +161,42 @@ export function sanityChecks(sim: Simulation, monitor: FlowMonitor, kpis?: Recor
     });
   }
 
-  // Keeping up: loads in the system should not keep growing.
+  // Keeping up: loads in the system, open orders, waiting crew tasks and
+  // trucks in the yard should not keep growing.
   const w = monitor.wip;
   let growing = false;
   if (w.length >= 9) {
     const third = Math.floor(w.length / 3);
     const mean = (a: [number, number][]) => a.reduce((s, x) => s + x[1], 0) / a.length;
-    const mid = mean(w.slice(third, 2 * third));
-    const end = mean(w.slice(2 * third));
-    growing = end > mid * 1.25 && end - mid > 10;
+    const trend = (a: [number, number][]) => [mean(a.slice(third, 2 * third)), mean(a.slice(2 * third))] as const;
+    const [mid, end] = trend(w);
+    // [key in values, what, series, smallest rise that counts]
+    const series: [string, string, [number, number][], number][] = [
+      ['', 'loads in the system', w, 10],
+      ['orders', 'open orders (created, not completed)', monitor.backlogs.orders, 10],
+      ['tasks', 'crew tasks waiting for a person', monitor.backlogs.tasks, 10],
+      ['trucks', 'trucks waiting in the yard', monitor.backlogs.trucks, 3],
+    ];
+    const grows: string[] = [];
+    const values: Record<string, number> = { middleThird: r3(mid), lastThird: r3(end) };
+    for (const [key, what, a, min] of series) {
+      if (a.length !== w.length) continue;
+      const [m, e] = trend(a);
+      if (key && !m && !e) continue;
+      if (key) {
+        values[`${key}MiddleThird`] = r3(m);
+        values[`${key}LastThird`] = r3(e);
+      }
+      if (e > m * 1.25 && e - m >= min) grows.push(`${what} grow from ${r3(m)} to ${r3(e)}`);
+    }
+    growing = grows.length > 0;
     out.push({
       name: 'keeping up',
       status: growing ? 'warn' : 'pass',
       detail: growing
-        ? `Loads in the system grow from ${r3(mid)} to ${r3(end)} on average (middle vs last third of the run): demand is above capacity somewhere, so averages depend on run length.`
-        : `Loads in the system are steady (${r3(mid)} then ${r3(end)} on average).`,
-      values: { middleThird: r3(mid), lastThird: r3(end) },
+        ? `${grows.join('; ')} on average (middle vs last third of the run): demand is above capacity somewhere, so averages depend on run length.`
+        : `Loads in the system${values.ordersMiddleThird !== undefined ? ', open orders' : ''}${values.tasksMiddleThird !== undefined ? ', waiting crew tasks' : ''}${values.trucksMiddleThird !== undefined ? ', trucks in the yard' : ''} are steady (loads ${r3(mid)} then ${r3(end)} on average).`,
+      values,
     });
   } else out.push({ name: 'keeping up', status: 'skip', detail: 'The run is too short to see a trend.' });
 
@@ -212,7 +264,7 @@ export function sanityChecks(sim: Simulation, monitor: FlowMonitor, kpis?: Recor
       out.push({
         name: 'overloaded',
         status: 'warn',
-        detail: `${full.map(([id, u]) => `${id} (${Math.round(u * 100)}% busy)`).join(', ')} ${full.length > 1 ? 'are' : 'is'} busy all the time while ${growing ? 'loads in the system keep growing' : 'arrivals are turned away'}: demand is above ${full.length > 1 ? 'their' : 'its'} capacity. Add capacity there, shorten its process time, or lower the demand.`,
+        detail: `${full.map(([id, u]) => `${id} (${Math.round(u * 100)}% busy)`).join(', ')} ${full.length > 1 ? 'are' : 'is'} busy all the time while ${growing ? 'a backlog keeps growing (see "keeping up")' : 'arrivals are turned away'}: demand is above ${full.length > 1 ? 'their' : 'its'} capacity. Add capacity there, shorten its process time, or lower the demand.`,
         values: Object.fromEntries(full.map(([id, u]) => [id, r3(u)])),
       });
   }

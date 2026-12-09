@@ -139,7 +139,8 @@ export class LiveFleet implements FlowNode {
     if (r.driving !== undefined) v.driving = r.driving;
     if (r.loaded !== undefined) v.loaded = r.loaded;
     if (r.error !== undefined) v.error = r.error;
-    if (r.battery !== undefined) v.battery = r.battery;
+    // A charge outside 0–100 (or not a number) is not shown: unknown, not 900%.
+    if (r.battery !== undefined) v.battery = typeof r.battery === 'number' && r.battery >= 0 && r.battery <= 100 ? r.battery : null;
     if (r.info) v.info = r.info;
     this.sim.metrics.inc(`${this.id}.reports`);
     if (v.error) this.sim.metrics.inc(`${this.id}.errors`);

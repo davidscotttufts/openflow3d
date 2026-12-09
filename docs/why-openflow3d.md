@@ -100,7 +100,7 @@ Coming from SimPy? [Here's the mapping](from-simpy.md).
 3. **Proof, not promises.**
    - Same scenario and seed, same run, on every machine.
    - Waits within 0.5% of queueing theory for M/M/1, M/D/1, M/G/1, M/M/2 and tandem queues ([validation](validation.md)).
-   - 20,000 loads moving and queueing in one tab, about 0.8 ms per simulation step ([performance](performance.md)).
+   - 20,000 loads moving and queueing in one tab, about 1.2 ms per simulation step ([performance](performance.md)).
 4. **Answers, not just animation.**
    - [Capacity sweeps](capacity.md) find the throughput knee and name the binding resource, in seconds, on the viewer's own machine.
    - Bottleneck callouts, heat maps and failure injection with rerouting.

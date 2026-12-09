@@ -26,10 +26,10 @@ openflow3d-mcp` gives the same server.
 | `run_scenario` | KPIs, every counter, and the busiest parts, measured after an optional warm-up |
 | `compare_scenarios` | Variants on the same seed, with % changes against the first |
 | `capacity_sweep` | Throughput at a range of demand rates and seeds: the knee, the capacity and the binding resource |
-| `check_scenario` | Sanity checks on a run: loads conserved, Little's law, no growing backlog, no dropped arrivals, utilisation and KPIs in range (and some defined), every load destination reachable (also on single-exit tracks), a time step fine for the process times and speeds, no overloaded or unused station, fed stations at their track's end, every sink reached (except a sink fed only by a sorter's reject chute, which stays empty when nothing is rejected) |
+| `check_scenario` | Sanity checks on a run: loads conserved, Little's law, no growing backlog (loads in the system, open orders, waiting crew tasks, trucks in the yard), no dropped arrivals, utilisation and KPIs in range (and some defined), every load destination reachable (also on single-exit tracks), a time step fine for the process times and speeds, no overloaded or unused station, fed stations at their track's end, every sink reached (except a sink fed only by a sorter's reject chute, which stays empty when nothing is rejected) |
 | `explain_bottleneck` | What limits throughput: utilisation, shifting-bottleneck shares, and the next constraint, in a sentence |
 | `kpi_series` | KPIs and loads in the system over time, one row per interval |
-| `diff_scenarios` | What changed between two scenarios, as JSON paths (nodes matched by id) |
+| `diff_scenarios` | What changed between two valid scenarios, as JSON paths (nodes, demand and failures matched by id; a change of their order, which can change results, is reported with `order: true`) |
 | `sweep_parameters` | Scenario variants from decision variables, all over the same seeds, with confidence intervals |
 | `optimize` | CMA-ES search over decision variables for the best KPI, optionally with a cost per unit |
 | `show_scenario` | The scenario as interactive 3D in the chat (hosts with MCP Apps); elsewhere, the scene and a summary |
@@ -49,8 +49,12 @@ JSON objects (`list_policies` lists them under `policies`).
 failures are silent: the model runs and gives wrong numbers. `check_scenario`
 catches the common ones. It checks that loads are conserved, and that Little's
 law holds as an exact identity over the run: the load-seconds spent in the
-system must equal the time recorded for each load. It also warns when the
-backlog keeps growing or when sources drop arrivals for lack of room. Both
+system must equal the time recorded for each load. It also warns when a
+backlog keeps growing or when sources drop arrivals for lack of room. "Keeping
+up" compares the middle and last thirds of the run for loads in the system,
+open orders (created and not yet completed: waiting for release, released or
+being picked, which are not loads), crew tasks waiting for a person and trucks
+waiting in dock yards; any one growing is a warning. Both
 make averages depend on run length. It catches modelling errors too: loads
 sent where nothing leads (a failure naming the source, where its loads enter
 and the destination, found from the layout graph before the run, so single-exit
@@ -85,11 +89,16 @@ default is the scenario's `streams` field, else `"shared"`.
 tool's input schema (required names, types, enums, no unknown names) and
 ranges (`duration` > 0, 0 ≤ `warmup` < duration, `agent_step` action indices
 within the decision's choices, no repeated seeds); a bad call returns a tool
-error naming each argument. A `__proto__` key anywhere in the arguments, and a
+error naming each argument. Unknown names are refused inside arguments too: a
+variant takes only `name`, `scenario` and `path` (and two variants may not
+share a name), a variable only `name`, `path`, `type`, `min`, `max` and
+`choices`, and each key of `costs` must name a numeric variable. A `__proto__` key anywhere in the arguments, and a
 variable path or name using `__proto__`, `constructor` or `prototype`, is
 refused, so no call can change the server's object prototypes. A `path`
 argument reads only `.json` files under the server's working directory (after
-resolving links), and errors never quote the file.
+resolving links) that hold a scenario (an object with `version` and a `nodes`
+list); errors never quote the file, and `diff_scenarios` validates both sides
+as scenarios, so no tool returns the content of any other file.
 
 **Limits per call.** So that one call cannot tie up the server, each call is
 capped, with a tool error that names the limit:
@@ -111,7 +120,9 @@ capped, with a tool error that names the limit:
 A scenario that makes events without end (a source with a rate of 1e12, or a
 zero interval) cannot hold a worker: the wall-clock limit stops it and the
 error says what to look for. A request over the size or depth limit is
-answered with `-32600 Invalid Request`, naming the limit.
+answered with `-32600 Invalid Request`, naming the limit; the size is measured
+in bytes of UTF-8. Count limits (seeds, runs, points, actions, tasks, depth)
+must be whole numbers, or the server stops at start with a message.
 
 **Long runs.** Tool calls run on a pool of worker threads, up to four, so a
 sweep or an optimisation never blocks other calls. `scenario_schema` and

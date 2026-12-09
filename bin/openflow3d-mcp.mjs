@@ -123,6 +123,7 @@ const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
 const validId = (id) => typeof id === 'string' || (typeof id === 'number' && Number.isFinite(id));
 
 async function onMessage(m) {
+  if (Array.isArray(m)) return error(null, -32600, 'Invalid Request: batches (a JSON array of requests) are not supported; send one JSON-RPC 2.0 object per line');
   if (!isObject(m)) return error(null, -32600, 'Invalid Request: expected a JSON-RPC 2.0 object');
   const hasId = 'id' in m;
   // A response from the client (we send no requests): ignore it.
@@ -257,6 +258,12 @@ function shutdown() {
  * Nesting depth of a parsed message, counted without recursion (a message
  * nested 100 000 deep must not overflow the stack), stopping past `max`.
  */
+/** Bytes as MB, with decimals below 10 MB (never "0 MB"). */
+const megabytes = (n) => {
+  const mb = n / 1048576;
+  return `${mb >= 10 ? Math.round(mb) : mb >= 0.01 ? mb.toFixed(2) : mb.toPrecision(2)} MB`;
+};
+
 function depthOver(v, max) {
   const stack = [[v, 1]];
   while (stack.length) {
@@ -270,8 +277,10 @@ function depthOver(v, max) {
 const rl = createInterface({ input: process.stdin });
 rl.on('line', (line) => {
   if (!line.trim() || stopping) return;
-  if (line.length > LIMITS.requestMb * 1024 * 1024)
-    return error(null, -32600, `Invalid Request: the message is ${Math.round(line.length / 1048576)} MB, over this server's limit of ${LIMITS.requestMb} MB (set OPENFLOW3D_MCP_MAX_REQUEST_MB to change it)`);
+  // The limit is in bytes of UTF-8, as the message arrived (a character is up to 3 bytes for 1 UTF-16 unit).
+  const cap = LIMITS.requestMb * 1024 * 1024;
+  const bytes = line.length * 3 > cap ? Buffer.byteLength(line, 'utf8') : line.length;
+  if (bytes > cap) return error(null, -32600, `Invalid Request: the message is ${megabytes(bytes)}, over this server's limit of ${LIMITS.requestMb} MB (set OPENFLOW3D_MCP_MAX_REQUEST_MB to change it)`);
   let m;
   try {
     m = JSON.parse(line);

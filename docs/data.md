@@ -22,7 +22,10 @@ every load event with its time, load, kind, place and event name. Two exports:
   standard. Each load is an object of its kind, each piece of equipment is an
   object of type `equipment`, and every event is linked to both.
 - **`toXes(events)`** writes XES (IEEE 1849). Each load is one trace, and each
-  event has `concept:name`, `org:resource` and `time:timestamp`.
+  event has `concept:name`, `org:resource` and `time:timestamp`. Values are
+  escaped for XML; characters XML 1.0 cannot hold at all (control characters
+  other than tab, newline and carriage return) become U+FFFD, so the file
+  always parses.
 
 PM4Py reads both files, with the right event, object and case counts. PM4Py
 is AGPL, so exchange files with it rather than bundling it.
@@ -35,8 +38,10 @@ separator can be a comma, semicolon or tab (read from the header line).
 Timestamps are either all seconds (`12`, `0.5`, `1e3`) or all dates; a mix is
 an error. Dates, and seconds of 10⁹ or more (Unix epoch seconds), are turned
 into seconds from the earliest event; smaller seconds are kept as they are, so
-a simulated log keeps its own clock. A short row or an unclosed quote throws
-with its line number. Two helpers then pull samples out of the
+a simulated log keeps its own clock. A short row, an unclosed quote or a
+timestamp too large to be a time (`1e400`) throws with its line number. In
+OCEL, an event without a `type` or with a relationship that is not
+`{ objectId, qualifier }` throws naming the event. Two helpers then pull samples out of the
 events:
 
 - `interarrivals(events, { at, event })`: the time between successive
@@ -71,6 +76,12 @@ const r = calibrate(scenario, [{ name: 'interval', path: 'nodes[id=in].interval.
 r.values; r.targets; // fitted values; observed vs simulated, with holdout error
 ```
 
+Options are `seeds` (default 1–3), `holdoutSeeds` (default 101–103),
+`duration`, `budget` (runs, default 300) and `seed` (the optimiser's). A
+misspelt option or target key is an error, and so are a seed listed twice and
+holdout seeds that are also fit seeds (the holdout error would then not test
+anything new).
+
 In a test, calibration started from a 100 s inter-arrival time and recovered
 the true 60 s to within 8%. The holdout error stayed under 5%.
 
@@ -98,8 +109,11 @@ hour?". The state can include:
 - which parts are down.
 
 Each id must name the right kind of node (a storage aisle, track or fleet), and
-each `s` must be a finite distance within its track; otherwise it throws
-naming the id and the field.
+each `s` must be a finite distance within its track, and each `slot` a whole
+slot index within its aisle; otherwise it throws naming the id and the field. A
+load takes `id`, `kind`, `dest`, `length`, `width`, `height` and `data` (plus
+`slot` or `s`), a vehicle `index` and `at`; any other key (a typo such as
+`dset`) is an error rather than a load with defaults.
 
 Two new methods do the placing: `Track.place` and `Fleet.placeVehicle`. In a
 test, eight runs were rebuilt from snapshots of a running queue. Their output
@@ -128,6 +142,15 @@ Results on a test queue with 10-minute windows and the default settings:
 
 Shorter windows catch stoppages sooner, at the cost of more noise. `every`
 must be positive and `horizon` at least one window, or `forecast` throws.
+
+By default the forecast covers every sink's `.consumed` and every counter a
+KPI reads (`count` or `rate`), so a plant whose output leaves through docks or
+palletizers is watched too. Give `counters` to choose. A counter nothing in the
+scenario records is an error with a suggestion (`"out.consumd", which nothing
+records (did you mean "out.consumed"?)`), as is an unknown option. In the same
+way, `observe` and the twin's `start` values refuse a name that is not one of
+the forecast's counters: a misspelt name would otherwise never be compared,
+and the twin would never alarm.
 
 ## Training data: trajectories and fault labels
 

@@ -28,13 +28,19 @@ Made for an AI assistant, so treat every argument as untrusted input.
   under the server's working directory. Links are resolved first, so a link
   can't point outside it, and `..` and absolute paths outside it are refused.
   "Outside" and "missing" give the same message, so nothing outside can be
-  probed. An error never quotes the file's text. Apart from that, the server
+  probed. A file that does not hold a scenario (an object with `version` and a
+  `nodes` list) is refused without listing its keys, and `diff_scenarios`
+  validates both sides as scenarios, so no tool returns the content of another
+  `.json` file under the working directory. An error never quotes the file's
+  text. Apart from that, the server
   reads only its own code and the built library.
 - **What it writes.** Nothing. It makes no network requests.
-- **Input checks.** Every argument is checked against the tool's schema. A
+- **Input checks.** Every argument is checked against the tool's schema,
+  including the keys inside variants, decision variables and `costs`. A
   `__proto__` key anywhere is refused, and so are `__proto__`, `constructor`
   and `prototype` in a variable name or path. The scenario is validated before
-  it runs.
+  it runs. Count limits below must be whole numbers, or the server does not
+  start.
 - **Resource limits.** Each limit can be changed with an environment variable
   (see "Limits per call" in [docs/ai.md](docs/ai.md)):
 
@@ -46,7 +52,7 @@ Made for an AI assistant, so treat every argument as untrusted input.
   | Wall-clock time per call (the worker is terminated and the call errors) | 600 s | `OPENFLOW3D_MCP_MAX_SECONDS` |
   | Heap per worker thread | 2048 MB | `OPENFLOW3D_MCP_MAX_MEMORY_MB` |
   | Tasks working at once | 32 | `OPENFLOW3D_MCP_MAX_TASKS` |
-  | Request size | 32 MB | `OPENFLOW3D_MCP_MAX_REQUEST_MB` |
+  | Request size (bytes of UTF-8) | 32 MB | `OPENFLOW3D_MCP_MAX_REQUEST_MB` |
   | Request nesting depth | 64 | `OPENFLOW3D_MCP_MAX_DEPTH` |
 
   Scenario tools run on worker threads, never on the thread that reads the
@@ -54,7 +60,8 @@ Made for an AI assistant, so treat every argument as untrusted input.
   events without end, such as a source with a rate of 1e12 or a zero interval,
   is stopped by the wall-clock limit. A call that runs out of its worker's
   heap fails on its own, and the worker is replaced. Finished tasks expire
-  after an hour, and at most the newest 256 are kept.
+  after an hour, and at most the newest 256 are kept (eight per allowed task
+  when `OPENFLOW3D_MCP_MAX_TASKS` is over 32).
 
 ### Environment server (`openflow3d-env`)
 

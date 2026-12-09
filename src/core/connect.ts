@@ -141,6 +141,9 @@ export function connectMqtt(url: string, opts: MqttOptions): LiveConnection {
     throw new Error('connectMqtt: topics must be a non-empty list of topic strings, e.g. [vda5050Topic()]');
   for (const k of ['clientId', 'username', 'password'] as const)
     if (opts[k] !== undefined && typeof opts[k] !== 'string') throw new Error(`connectMqtt: ${k} must be a string`);
+  // Checked now, not when the socket opens: MQTT strings carry a 2-byte length.
+  opts.topics.forEach((t, i) => str(t, `topics[${i}]`));
+  for (const k of ['clientId', 'username', 'password'] as const) if (opts[k] !== undefined) str(opts[k], k);
   if (opts.password !== undefined && opts.username === undefined) throw new Error('MQTT: a password needs a username (MQTT 3.1.1)');
   return keep(url, 'mqtt', opts, (ws, stop) => {
     let buf = new Uint8Array(0);
@@ -196,14 +199,29 @@ export function connectMqtt(url: string, opts: MqttOptions): LiveConnection {
             if (qos === 1) ws.send(new Uint8Array([0x40, 2, id >> 8, id & 255])); // PUBACK
           }
           deliver(opts, topic, parse(decoder.decode(pkt.body.subarray(at))));
+        } else if (type === 9) {
+          // SUBACK: a return code per topic, 0x80 where the broker refused it.
+          const codes = [...pkt.body.subarray(2)];
+          const refused = opts.topics.filter((_, i) => codes[i] === 0x80);
+          if (refused.length) {
+            const all = refused.length === opts.topics.length;
+            opts.onStatus?.('error', `broker refused the subscription to ${refused.map((t) => JSON.stringify(t)).join(', ')}${all ? ': nothing will arrive' : ''} (check the topic and this client's permissions)`);
+            if (all) {
+              stop();
+              ws.close();
+              return;
+            }
+          }
         }
       }
     };
   });
 }
 
-function str(s: string): number[] {
+/** An MQTT string: 2-byte length, then UTF-8. Throws past 65535 bytes (the length would wrap: a corrupt packet). */
+function str(s: string, what = 'string'): number[] {
   const b = [...encoder.encode(s)];
+  if (b.length > 65535) throw new Error(`MQTT: ${what} is ${b.length} bytes of UTF-8, over the 65535 an MQTT string can hold`);
   return [b.length >> 8, b.length & 255, ...b];
 }
 
@@ -226,15 +244,16 @@ export function mqttConnect(clientId: string, keepAlive: number, username?: stri
   let flags = 0x02;
   if (username !== undefined) flags |= 0x80;
   if (password !== undefined) flags |= 0x40;
-  const body = [...str('MQTT'), 4, flags, keepAlive >> 8, keepAlive & 255, ...str(clientId)];
-  if (username !== undefined) body.push(...str(username));
-  if (password !== undefined) body.push(...str(password));
+  const body = [...str('MQTT'), 4, flags, keepAlive >> 8, keepAlive & 255, ...str(clientId, 'clientId')];
+  if (username !== undefined) body.push(...str(username, 'username'));
+  if (password !== undefined) body.push(...str(password, 'password'));
   return packet(0x10, body);
 }
 
 /** An MQTT SUBSCRIBE packet for the topics at QoS 0. */
 export function mqttSubscribe(id: number, topics: string[]): Uint8Array {
-  return packet(0x82, [id >> 8, id & 255, ...topics.flatMap((t) => [...str(t), 0])]);
+  if (!(Number.isInteger(id) && id >= 1 && id <= 65535)) throw new Error(`MQTT: a packet id is a whole number from 1 to 65535, got ${id}`);
+  return packet(0x82, [id >> 8, id & 255, ...topics.flatMap((t, i) => [...str(t, `topics[${i}]`), 0])]);
 }
 
 /** Read one packet from the front of `buf`, or null if it isn't all there yet. */

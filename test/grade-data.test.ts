@@ -92,9 +92,9 @@ describe('diffScenarios', () => {
     expect(diffScenarios({ failures: [{ id: 'f1' }] }, { failures: [] })).toEqual([{ path: 'failures[id=f1]', kind: 'removed', before: { id: 'f1' } }]);
   });
 
-  it('reordering nodes is not a change; renaming an id is a remove and an add', () => {
+  it('reordering nodes is one order change (order can change results); renaming an id is a remove and an add', () => {
     const a = { nodes: [{ id: 'x', v: 1 }, { id: 'y', v: 2 }] };
-    expect(diffScenarios(a, { nodes: [a.nodes[1], a.nodes[0]] })).toEqual([]);
+    expect(diffScenarios(a, { nodes: [a.nodes[1], a.nodes[0]] })).toEqual([{ path: 'nodes', kind: 'changed', before: ['x', 'y'], after: ['y', 'x'], order: true }]);
     const d = diffScenarios(a, { nodes: [{ id: 'x', v: 1 }, { id: 'z', v: 2 }] });
     expect(d.map((c) => `${c.kind} ${c.path}`)).toEqual(['removed nodes[id=y]', 'added nodes[id=z]']);
   });

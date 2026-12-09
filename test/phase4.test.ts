@@ -81,7 +81,9 @@ describe('scenario diff', () => {
     const a = queue(3);
     const b = structuredClone(a) as ReturnType<typeof queue> & { nodes: Record<string, unknown>[] };
     b.nodes.reverse();
-    expect(diffScenarios(a, b)).toEqual([]);
+    // Order matters to the engine (equipment steps in list order): one order change, with the ids.
+    expect(diffScenarios(a, b)).toEqual([{ path: 'nodes', kind: 'changed', before: a.nodes.map((n) => n.id), after: b.nodes.map((n) => n.id), order: true }]);
+    b.nodes.reverse();
     (b.nodes.find((n) => n.id === 'servers') as Record<string, unknown>).capacity = 4;
     b.nodes.push({ type: 'sink', id: 'spare' });
     (b as Record<string, unknown>).dt = 0.25;
