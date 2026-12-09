@@ -1,4 +1,16 @@
-import { type BufferGeometry, Group, InstancedMesh, type Material, Matrix4, Mesh, type Object3D, Sphere, Vector3 } from 'three';
+import {
+  type BufferAttribute,
+  type BufferGeometry,
+  Float32BufferAttribute,
+  Group,
+  InstancedMesh,
+  type InterleavedBufferAttribute,
+  type Material,
+  Matrix4,
+  Mesh,
+  type Object3D,
+  Sphere,
+} from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 /** Where a merged mesh's triangles (or a merged instanced mesh's instances) came from. */
@@ -17,7 +29,6 @@ export interface BatchResult {
 }
 
 const _m = new Matrix4();
-const _v = new Vector3();
 const _s = new Sphere();
 
 /** The node id a batch hit came from: triangle `faceIndex` or instance `instanceId`. */
@@ -36,6 +47,24 @@ export function batchHitId(object: Object3D, faceIndex: number | null | undefine
   return o.ids[lo] ?? null;
 }
 
+/** Attributes a merged mesh keeps; everything else (tangents, joints, ...) is dropped. */
+const KEPT = ['position', 'normal', 'uv', 'uv1', 'color'];
+
+/**
+ * A plain float copy of `a`. Quantized glTF (KHR_mesh_quantization, meshopt,
+ * `assets optimize`) stores positions, normals and UVs as normalized Int16 or
+ * Int8 and puts the scale in the node's matrix; transforming those in place
+ * would clamp world coordinates to [-1, 1]. Reading through getComponent
+ * undoes the normalization and any interleaving.
+ */
+function toFloat(a: BufferAttribute | InterleavedBufferAttribute): Float32BufferAttribute {
+  const n = a.count;
+  const k = a.itemSize;
+  const out = new Float32Array(n * k);
+  for (let i = 0; i < n; i++) for (let c = 0; c < k; c++) out[i * k + c] = a.getComponent(i, c);
+  return new Float32BufferAttribute(out, k);
+}
+
 /**
  * Merge the static meshes of many objects into a few: plain meshes are merged
  * by material within each `cell`-metre square, and instanced meshes with the
@@ -51,7 +80,7 @@ export function batchStatic(
   opts: { cell?: number; keep?: (g: BufferGeometry) => boolean } = {},
 ): BatchResult {
   const cell = opts.cell ?? 40;
-  const plain = new Map<string, { material: Material; parts: { geometry: BufferGeometry; id: string }[] }>();
+  const plain = new Map<string, { material: Material; parts: { geometry: BufferGeometry; id: string; mesh: Mesh }[] }>();
   const inst = new Map<string, { mesh: InstancedMesh; mats: Matrix4[]; ids: string[] }>();
   const removed: Mesh[] = [];
   const cellOf = (o: Mesh) => {
@@ -83,15 +112,20 @@ export function batchStatic(
         removed.push(mesh);
         return;
       }
+      // Morph targets would have to be merged too; leave such meshes alone.
+      if (Object.keys(mesh.geometry.morphAttributes).length) return;
       const geometry = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry.clone();
-      for (const name of Object.keys(geometry.attributes)) if (name !== 'position' && name !== 'normal') geometry.deleteAttribute(name);
+      for (const name of Object.keys(geometry.attributes)) {
+        if (!KEPT.includes(name)) geometry.deleteAttribute(name);
+        else geometry.setAttribute(name, toFloat(geometry.attributes[name]!));
+      }
       if (!geometry.attributes.normal) geometry.computeVertexNormals();
       geometry.applyMatrix4(mesh.matrixWorld);
-      const key = `${cellOf(mesh)}|${mat.uuid}`;
+      // Only geometries with the same attributes can be merged.
+      const key = `${cellOf(mesh)}|${mat.uuid}|${Object.keys(geometry.attributes).sort().join(',')}`;
       let b = plain.get(key);
       if (!b) plain.set(key, (b = { material: mat, parts: [] }));
-      b.parts.push({ geometry, id: r.id });
-      removed.push(mesh);
+      b.parts.push({ geometry, id: r.id, mesh });
     });
   }
 
@@ -101,13 +135,18 @@ export function batchStatic(
   for (const b of plain.values()) {
     const geos = b.parts.map((p) => p.geometry);
     const merged = mergeGeometries(geos, false);
-    if (!merged) continue;
+    if (!merged) {
+      // Can't happen with matching attributes, but never lose the meshes.
+      for (const p of b.parts) p.geometry.dispose();
+      continue;
+    }
     const starts: number[] = [];
     let tri = 0;
     for (const p of b.parts) {
       starts.push(tri);
       tri += p.geometry.attributes.position!.count / 3;
       p.geometry.dispose();
+      removed.push(p.mesh);
     }
     const m = new Mesh(merged, b.material);
     m.castShadow = m.receiveShadow = true;
@@ -141,6 +180,5 @@ export function batchStatic(
     if (!shared.has(mesh.geometry) && !opts.keep?.(mesh.geometry)) mesh.geometry.dispose();
     if (mesh instanceof InstancedMesh && !shared.has(mesh.geometry)) mesh.dispose();
   }
-  void _v;
   return { group, merged: removed.length, batches };
 }

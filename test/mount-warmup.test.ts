@@ -80,4 +80,30 @@ describe('mountScene warm-up', () => {
     expect(v2.maxStepsPerFrame).toBe(199); // 200,000 entity-steps ÷ 1003
     v2.dispose();
   }, 60_000); // about a second alone, past the 5 s default under load
+
+  it('the toolbar\'s toggle buttons keep aria-pressed in step with the view, after clicks and after changes made elsewhere', () => {
+    fresh();
+    const v = mountScene({ title: 'Q', scenario: goodsToPersonSpec({ stations: 2 }), view: { autoplay: false } } as never);
+    const groups = [...document.querySelectorAll('#bar [role=group]')] as HTMLElement[];
+    const pressed = (i: number) => [...groups[i]!.querySelectorAll('button')].map((b) => b.getAttribute('aria-pressed'));
+    const [speeds, views, heats] = [0, 1, 2];
+    // Speed 10× (the default), 3D view, heat off.
+    expect(pressed(speeds)).toEqual(['false', 'true', 'false', 'false']);
+    expect(pressed(views)).toEqual(['true', 'false', 'false']);
+    expect(pressed(heats)).toEqual(['true', 'false', 'false']);
+    // A click.
+    (groups[views]!.querySelectorAll('button')[1] as HTMLButtonElement).click();
+    expect(v.view).toBe('plan');
+    expect(pressed(views)).toEqual(['false', 'true', 'false']);
+    (groups[speeds]!.querySelectorAll('button')[3] as HTMLButtonElement).click();
+    expect(pressed(speeds)).toEqual(['false', 'false', 'false', 'true']);
+    // Changed by a key or a script, not the toolbar: the next frame brings the buttons in line.
+    v.setHeat('utilisation');
+    v.setView('orbit');
+    v.pause();
+    v.renderAt(5);
+    expect(pressed(heats)).toEqual(['false', 'false', 'true']);
+    expect(pressed(views)).toEqual(['true', 'false', 'false']);
+    v.dispose();
+  }, 60_000);
 });

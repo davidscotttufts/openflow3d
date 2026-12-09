@@ -190,4 +190,24 @@ describe('scene link work budget', () => {
     // floor((10 + 5π + 10) / 2) = 17 carriers on the sorter loop at pitch 2.
     expect(w).toEqual({ slots: 2000, loads: 1000, entities: 51, warmupSteps: 2000, warmupWork: 102_000, workPerSecond: 1020, arrivalsPerHour: 600 + 2 + 300 });
   });
+
+  it('refuses a warm-up whose steps are within the cap but whose entity-steps are not', () => {
+    // 100 people for 3000 s at dt 0.02: 150,000 steps (under the step cap) and about 15 million entity-steps (under the work cap).
+    const crowd = (size: number, warmup: number) => ({
+      version: 1,
+      warmup,
+      nodes: [{ type: 'source', id: 'in', output: 'k', interval: 60 }, { type: 'sink', id: 'k' }, { type: 'crew', id: 'c', size, home: [0, 0, 0] }],
+    });
+    const ok = sceneWork(crowd(100, 3000));
+    expect(ok.warmupSteps).toBeLessThanOrEqual(LINK_BUDGET.maxWarmupSteps);
+    expect(ok.warmupWork).toBeLessThanOrEqual(LINK_BUDGET.maxWarmupWork);
+    expect(overLinkBudget(crowd(100, 3000))).toBeNull();
+    // Three times the people: the same steps, over the work cap.
+    const big = crowd(300, 3000);
+    const w = sceneWork(big);
+    expect(w.warmupSteps).toBeLessThanOrEqual(LINK_BUDGET.maxWarmupSteps);
+    expect(w.warmupWork).toBeGreaterThan(LINK_BUDGET.maxWarmupWork);
+    expect(w.entities).toBeLessThanOrEqual(LINK_BUDGET.maxEntities);
+    expect(overLinkBudget(big)).toMatch(/a warm-up of [\d.]+ million entity-steps \(at most 30 million: warmup ÷ dt × moving parts\)/);
+  });
 });

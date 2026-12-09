@@ -110,6 +110,32 @@ describe('connectScene', () => {
     c.disconnect();
   });
 
+  it('onFrame: a frame up to one animation frame (16 ms) early still counts, so a 300 ms subscriber gets every 300 ms frame', async () => {
+    const c = connectScene(iframe);
+    fromScene({ of3d: 1, type: 'ready', title: 'T', duration: 900, kpis: [] });
+    await c.ready;
+    const got: number[] = [];
+    c.onFrame((f) => got.push(f.time), 300);
+    let now = 1000;
+    const clock = globalThis.performance;
+    (globalThis as { performance: unknown }).performance = { now: () => now };
+    const frame = (time: number) => fromScene({ of3d: 1, type: 'frame', time, playing: true, speed: 1, kpis: [], selected: null });
+    try {
+      // The scene sends on animation frames, so 300 ms apart is often 290 ms.
+      for (const gap of [0, 290, 300, 286, 295]) {
+        now += gap;
+        frame(now);
+      }
+      // More than a frame early: dropped.
+      now += 250;
+      frame(now);
+    } finally {
+      (globalThis as { performance: unknown }).performance = clock;
+    }
+    expect(got).toEqual([1000, 1290, 1590, 1876, 2171]);
+    c.disconnect();
+  });
+
   it('render() rejects when the scene reports an error for that request', async () => {
     const c = connectScene(iframe);
     fromScene({ of3d: 1, type: 'ready', title: 'T', duration: 900, kpis: [] });

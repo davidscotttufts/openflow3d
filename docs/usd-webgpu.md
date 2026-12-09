@@ -49,13 +49,23 @@ console.log(view.backend); // 'webgpu' or 'webgl'
 ```
 
 `backend` is `'auto'` (the default), `'webgpu'` or `'webgl'`; anything else
-rejects with a `RangeError`. If the WebGPU renderer can't start (no adapter, a
-lost device, a blocklisted driver), `'auto'` warns and uses WebGL, and
-`'webgpu'` rejects with an error saying why. The renderer that failed is
-disposed without leaving an unhandled rejection behind.
+rejects with a `RangeError`. `view.backend` always says what is drawing:
 
-`createFlowView` uses three's WebGPURenderer (loaded on demand from
-`three/webgpu`) where the browser has WebGPU, otherwise WebGL. The view works
+| Browser | `'auto'` | `'webgpu'` | `'webgl'` |
+|---|---|---|---|
+| WebGPU with a working adapter | three's WebGPURenderer; `backend` is `'webgpu'` | the same | WebGL |
+| `navigator.gpu`, but no adapter (no GPU, a blocklisted driver) | warns, then plain WebGL; `backend` is `'webgl'` | three's WebGPURenderer on its own WebGL 2 backend; resolves, no warning, `backend` is `'webgl'` | WebGL |
+| No `navigator.gpu` | plain WebGL, no warning | as with no adapter | WebGL |
+| The WebGPU renderer throws while starting (a lost device) | warns, then plain WebGL | rejects with an error saying why | WebGL |
+
+So `'webgpu'` means "use three's WebGPU renderer", not "fail without a GPU":
+three switches that renderer to WebGL 2 by itself when it gets no adapter.
+Check `view.backend === 'webgpu'` if you need a real WebGPU device. A renderer
+that failed or was set aside is disposed without leaving an unhandled
+rejection behind.
+
+`createFlowView` loads three's WebGPURenderer on demand from
+`three/webgpu`. The view works
 the same way on both; scenes with many draw calls gain the most. `new FlowView`
 stays on WebGL, and video capture (`window.render(t)`) uses WebGL. On WebGPU
 the `studio` and `warehouse` lighting presets have no environment map (three's
@@ -66,7 +76,8 @@ later. The no-bundler script (`dist/standalone/openflow3d.js`) leaves WebGPU, US
 
 **Testing.** The tests (`test/webgpu.test.ts`) cover everything that needs no
 GPU, with three's WebGPU renderer replaced by a stand-in: backend choice with
-and without `navigator.gpu`, three's internal WebGL 2 fallback, a renderer that
+and without `navigator.gpu`, three's internal WebGL 2 fallback when there is
+no adapter (for both `'auto'` and `'webgpu'`), a renderer that
 fails to start, a build without the WebGPU renderer, the quality settings passed
 to it, and disposal. Rendering on a real WebGPU device is **not** tested: that
 needs a browser with a GPU in CI, which the project doesn't have yet. Treat

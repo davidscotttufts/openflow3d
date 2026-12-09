@@ -3,10 +3,11 @@ import { FlowView, type FlowViewOptions } from './view.js';
 
 export interface CreateViewOptions extends Omit<FlowViewOptions, 'renderer'> {
   /**
-   * 'webgpu' (falls back to WebGL 2 inside three's WebGPU renderer where WebGPU
-   * is missing; rejects if the renderer can't start at all), 'webgl', or 'auto'
-   * (WebGPU where the browser has it, and WebGL if WebGPU fails to start).
-   * Default 'auto'.
+   * 'webgpu' (always three's WebGPU renderer: where it gets no WebGPU adapter
+   * it runs on its own WebGL 2 backend and `view.backend` is 'webgl'; rejects
+   * only if the renderer can't start at all), 'webgl', or 'auto' (WebGPU where
+   * the browser has it and an adapter starts, else the plain WebGL renderer,
+   * with a warning saying why). Default 'auto'.
    */
   backend?: 'webgpu' | 'webgl' | 'auto';
 }
@@ -43,6 +44,14 @@ export async function createFlowView(opts: CreateViewOptions): Promise<FlowView 
     const why = e instanceof Error ? e.message : String(e);
     if (want === 'webgpu') throw new Error(`createFlowView: WebGPU could not start (${why}); use backend 'auto' to fall back to WebGL`, { cause: e });
     console.warn(`openflow3d createFlowView: WebGPU could not start (${why}); using WebGL`);
+    return Object.assign(new FlowView(viewOpts), { backend: 'webgl' as const });
+  }
+  // No adapter (navigator.gpu present, but no usable GPU): three's init()
+  // doesn't fail, it switches to its own WebGL 2 backend. 'auto' would rather
+  // have the plain WebGL renderer, the one new FlowView and video capture use.
+  if (want === 'auto' && !r.backend?.isWebGPUBackend) {
+    Promise.resolve(r.dispose?.()).catch(() => {});
+    console.warn('openflow3d createFlowView: WebGPU could not start (no WebGPU adapter); using WebGL');
     return Object.assign(new FlowView(viewOpts), { backend: 'webgl' as const });
   }
   const view = new FlowView({ ...viewOpts, renderer: r });
