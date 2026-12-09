@@ -168,7 +168,7 @@ export class Track implements FlowNode {
     for (const n of nodes) {
       if (n instanceof Track) {
         const turn = this.turnInto(n);
-        if (turn > 150 + 1e-6) this.sim.warn(`Track "${this.id}" joins "${n.id}" at a ${Math.round(turn)}° turn: it runs back over its exit, so its loads can hold up other approaches for long or touch loads on "${n.id}". To fix the layout, make "${this.id}" meet "${n.id}" at 150° or less: end it with an arc that turns it toward the direction "${n.id}" runs (90° is a side-on merge), or join it further along "${n.id}" from the side`);
+        if (turn > 150 + 1e-6) this.sim.warn(`Track "${this.id}" joins "${n.id}" at a ${Math.round(turn)}° turn, running back over it: loads can touch. To fix the layout, make "${this.id}" meet "${n.id}" at 150° or less: end it with an arc, or join it further along from the side`);
       }
       this.exits.push(n);
       if (n instanceof Track && !n.feeders.includes(this)) {
@@ -209,11 +209,18 @@ export class Track implements FlowNode {
    * so it never stands across a junction.
    */
   canAccept(load: LoadSize): boolean {
-    if (this.down) return false;
+    if (this.down || this.startHeld(load)) return false;
     const last = this.loads[this.loads.length - 1];
     if (!last) return true;
     const room = last.s - last.length / 2 - this.spacing - load.length / 2 - this.bendGap(last, load);
     return room >= Math.max(load.length / 2, this.junctionClear(load)) - EPS;
+  }
+
+  /** True if `load` would start inside a merge zone another approach holds against it (a short approach whose start lies in the merge). */
+  private startHeld(load: LoadSize): boolean {
+    for (const e of this.exits)
+      if (e instanceof Track) for (const g of e.feeders) if (g !== this) for (const o of g.loads) if (this.mergeEntry(e, load, o) === 0 && o.s > g.mergeEntry(e, o, load)) return true;
+    return false;
   }
 
   private readonly clearCache = new Map<string, number>();
@@ -348,11 +355,11 @@ export class Track implements FlowNode {
     const p = pose();
     for (const g of exit.feeders) {
       if (g === this) continue;
-      for (let u = 0; u <= Math.min(g.length, 3); u += 0.1) refs.push(loadBox(oProbe, g.path.pointAt(g.length - u, p), newObb()));
+      for (let u = 0; u <= Math.min(g.length, 3); u += 0.02) refs.push(loadBox(oProbe, g.path.pointAt(g.length - u, p), newObb()));
     }
     // Where a load from another approach lands, turned along the exit, and moves on along it (an
     // approach at more than 90° leans over the exit beyond the landing spot).
-    if (refs.length) for (let u = 0; u <= Math.min(exit.length, 5); u += 0.1) refs.push(loadBox(oProbe, exit.path.pointAt(u, p), newObb()));
+    if (refs.length) for (let u = 0; u <= Math.min(exit.length, 5); u += 0.02) refs.push(loadBox(oProbe, exit.path.pointAt(u, p), newObb()));
     let entry = Infinity;
     if (refs.length) {
       const mine = newObb();
@@ -439,6 +446,8 @@ export class Track implements FlowNode {
       // g can't come yet anyway (another approach holds the merge against its front load or w): no point waiting for it.
       const lead = g.loads[0] as Load;
       if (e.feeders.some((h) => h !== g && h !== this && (h.holdsMerge(e, w) || h.holdsMerge(e, lead)))) continue;
+      // Nor if a load behind this one holds the merge against w: w would wait for it, and it for this load.
+      if (this.loads.some((o) => o.s < load.s && o.s > this.mergeEntry(e, o, w))) continue;
       if (this.yieldsTo(e, g)) return false;
     }
     return true;
@@ -549,7 +558,8 @@ export class Track implements FlowNode {
     const oL = other.length;
     const oW = (other as Partial<Load>).width ?? oL;
     const oH = (other as Partial<Load>).height ?? 0.3;
-    const mm = Math.round(s * 1000);
+    // Rounded down: a load stopped at its merge entry (where contact begins) must not count as past it.
+    const mm = Math.floor(s * 1000);
     const key = `${exit.id}|${L}|${W}|${H}|${oL}|${oW}|${oH}|${mm}`;
     const hit = this.zoneCache.get(key);
     if (hit !== undefined) return hit;
@@ -577,16 +587,16 @@ export class Track implements FlowNode {
    * load on its exit that is still behind it (a feeder at more than 90°,
    * leaning over the exit): that load would run into it.
    */
-  private clearOfExitTraffic(load: Load, target: number, front?: Load): boolean {
+  private clearOfExitTraffic(load: Load, target: number, ahead = 0): boolean {
+    const front = ahead ? (this.loads[0] as Load) : undefined;
     const next = this.nextFor(front ?? load);
-    // The load ahead on this track will land at the start of its exit and then move along it, like a load already there.
-    if (front && next instanceof Track && this.leansOver(next, load, front)) {
+    // Each load ahead on this track will land at the start of its exit and then move along it, like a load already there.
+    for (let j = 0; j < ahead; j++) {
+      const a = this.loads[j] as Load;
+      const to = this.nextFor(a);
+      if (!(to instanceof Track && this.leansOver(to, load, a))) continue;
       // Anywhere along the exit (the sampled start of the contact may round down to 0), with a margin against near-misses.
-      const z = this.exitSpan(next, load, front, target, EXIT_PAD)[0];
-      if (z !== Infinity) {
-        const now = this.exitZone(next, load, front, load.s);
-        if (now === Infinity) return false;
-      }
+      if (this.exitSpan(to, load, a, target, EXIT_PAD)[0] !== Infinity && this.exitZone(to, load, a, load.s) === Infinity) return false;
     }
     for (const e of this.exits) {
       if (!(e instanceof Track) || (next !== null && e !== next) || !e.loads.length) continue;
@@ -756,7 +766,7 @@ export class Track implements FlowNode {
           continue;
         }
         if (i === 1 && !this.clearOfTurn(loads[0] as Load, load, target)) continue;
-        if (!this.clearOfExitTraffic(load, target, i === 1 ? (loads[0] as Load) : undefined)) continue;
+        if (!this.clearOfExitTraffic(load, target, i)) continue;
         if (this.mayEnter(load, target) && this.clearAt(load, this.path.pointAt(target, _at), this.path.pointAt(load.s, _from))) {
           load.s = target;
           for (const e of this.exits) if (e instanceof Track && e.mergePolicy !== 'first-come' && e.feeders.length > 1 && target > this.firstEntry(e, load)) e.chargeMerge(this, load);
