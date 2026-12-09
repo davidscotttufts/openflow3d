@@ -145,7 +145,9 @@ export const TOOLS = [
     name: 'show_scenario',
     description: `Show a scenario as an interactive 3D simulation in the chat (hosts with MCP Apps), with play, speed, seek and heat maps. Elsewhere it returns the scene and a short summary. Use it after building or changing a scenario, so the user can see it work. To show a file, give its \`path\` relative to this server's working folder (${ROOT}): call list_scenarios to see the scenario files there instead of asking the user for a folder.`,
     inputSchema: { type: 'object', properties: { ...scenarioArg, seed: runArgs.seed, title: { type: 'string', description: 'Title shown above the view.' } } },
-    _meta: { ui: { resourceUri: 'ui://openflow3d/player.html' } },
+    // ui.resourceUri is the MCP Apps key; the flat "ui/resourceUri" is its
+    // deprecated form, kept for hosts built before the nested one.
+    _meta: { ui: { resourceUri: 'ui://openflow3d/player.html' }, 'ui/resourceUri': 'ui://openflow3d/player.html' },
   },
   {
     name: 'list_policies',

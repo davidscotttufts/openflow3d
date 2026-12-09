@@ -32,6 +32,8 @@ describe('MCP server', () => {
     try {
       const init = await s.call('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'test', version: '0' } });
       expect(init.result.serverInfo.name).toBe('openflow3d');
+      // MCP Apps support is declared in initialize too, as in server/discover.
+      expect(init.result.capabilities.extensions).toEqual({ 'io.modelcontextprotocol/ui': {} });
       const tools = (await s.call('tools/list')).result.tools.map((t: { name: string }) => t.name);
       expect(tools).toEqual(['scenario_schema', 'validate_scenario', 'run_scenario', 'compare_scenarios', 'capacity_sweep', 'show_scenario', 'list_policies', 'diff_scenarios', 'check_scenario', 'explain_bottleneck', 'kpi_series', 'sweep_parameters', 'optimize', 'list_scenarios', 'agent_step']);
       const scenario = goodsToPersonSpec({ stations: 2 });
@@ -141,12 +143,23 @@ describe('MCP server', () => {
       const tools = (await s.call('tools/list')).result.tools;
       const show = tools.find((t: { name: string }) => t.name === 'show_scenario');
       expect(show._meta.ui.resourceUri).toBe('ui://openflow3d/player.html');
+      // The deprecated flat key too, for hosts built before the nested one.
+      expect(show._meta['ui/resourceUri']).toBe('ui://openflow3d/player.html');
+      // The listing carries the resource's UI metadata as well as resources/read.
+      const listed = (await s.call('resources/list')).result.resources;
+      expect(listed).toEqual([expect.objectContaining({ uri: 'ui://openflow3d/player.html', mimeType: 'text/html;profile=mcp-app', _meta: { ui: { prefersBorder: true } } })]);
       const res = (await s.call('resources/read', { uri: show._meta.ui.resourceUri })).result.contents[0];
       expect(res.mimeType).toBe('text/html;profile=mcp-app');
       expect(res.text).toContain('ui/initialize');
       expect(res.text).not.toMatch(/<script[^>]+src=/);
-      const shown = (await s.call('tools/call', { name: 'show_scenario', arguments: { scenario: queue, seed: 7 } })).result.structuredContent;
+      expect(res._meta).toEqual({ ui: { prefersBorder: true } });
+      // The view asks the host to start with the params the MCP Apps spec requires (appInfo, not clientInfo).
+      expect(res.text).toContain('appInfo');
+      const call = (await s.call('tools/call', { name: 'show_scenario', arguments: { scenario: queue, seed: 7 } })).result;
+      const shown = call.structuredContent;
       expect(shown.scene.scenario.seed).toBe(7);
+      // The text content carries the same scene, for hosts that pass the view no structuredContent.
+      expect(JSON.parse(call.content[0].text).scene).toEqual(shown.scene);
     } finally {
       s.close();
     }

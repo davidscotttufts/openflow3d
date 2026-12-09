@@ -31,7 +31,11 @@ const CAPABILITIES = { tools: {}, resources: {}, extensions: { [TASKS]: {}, [UI]
 const MAIN = new Set(['scenario_schema', 'list_policies']);
 const QUICK = new Set(['validate_scenario', 'diff_scenarios', 'show_scenario', 'list_scenarios']);
 const LONG = new Set(['run_scenario', 'agent_step', 'capacity_sweep', 'compare_scenarios', 'sweep_parameters', 'optimize', 'explain_bottleneck', 'check_scenario', 'kpi_series']);
-const PLAYER = { uri: 'ui://openflow3d/player.html', name: 'openflow3d player', description: 'Interactive 3D playback of a scenario (MCP Apps view for show_scenario).', mimeType: 'text/html;profile=mcp-app' };
+// The view needs no network and no outside resources, so it declares no CSP
+// domains: the host's restrictive default policy is enough (WebGL, inline
+// script and style, data: images).
+const PLAYER_META = { ui: { prefersBorder: true } };
+const PLAYER = { uri: 'ui://openflow3d/player.html', name: 'openflow3d player', description: 'Interactive 3D playback of a scenario (MCP Apps view for show_scenario).', mimeType: 'text/html;profile=mcp-app', _meta: PLAYER_META };
 let playerHtml = null;
 
 const budget = { timeoutMs: LIMITS.seconds * 1000, maxMemoryMb: LIMITS.memoryMb };
@@ -155,7 +159,8 @@ async function onMessage(m) {
     case 'initialize':
       return reply(id, {
         protocolVersion: VERSIONS.includes(params.protocolVersion) ? params.protocolVersion : PROTOCOL,
-        capabilities: { tools: {}, resources: {} },
+        // The MCP Apps extension is declared here too (SEP-1724), as server/discover does.
+        capabilities: { tools: {}, resources: {}, extensions: { [UI]: {} } },
         serverInfo: SERVER_INFO,
         instructions: INSTRUCTIONS,
       });
@@ -229,7 +234,7 @@ async function onMessage(m) {
     case 'resources/read': {
       if (params.uri !== PLAYER.uri) return error(id, -32002, `Resource not found: ${params.uri}`);
       playerHtml ??= buildMcpApp();
-      return reply(id, { contents: [{ uri: PLAYER.uri, mimeType: PLAYER.mimeType, text: playerHtml, _meta: { ui: { prefersBorder: true } } }] });
+      return reply(id, { contents: [{ uri: PLAYER.uri, mimeType: PLAYER.mimeType, text: playerHtml, _meta: PLAYER_META }] });
     }
     default:
       return error(id, -32601, `Method not found: ${method}`);
