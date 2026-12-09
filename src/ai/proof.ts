@@ -1,0 +1,551 @@
+// A proof for a scenario: the evidence that its figures can be trusted, as one
+// deterministic JSON document that anyone can check by running the scenario
+// again. It ties the figures to the exact scenario (a digest) and run (a
+// fingerprint), repeats the run to show it is deterministic, runs the sanity
+// checks on every seed, gives every KPI a confidence interval, and compares the
+// run with figures worked out from the scenario alone (and with any figures
+// from outside that the caller supplies).
+import { mean as distMean, type Dist } from '../core/dist.js';
+import { Buffer } from '../core/equipment/buffer.js';
+import { Sink } from '../core/equipment/sink.js';
+import { Source } from '../core/equipment/source.js';
+import { Station } from '../core/equipment/station.js';
+import { vec3 } from '../core/math.js';
+import { Simulation } from '../core/simulation.js';
+import { buildScenario } from '../scenario/build.js';
+import { type EquipmentRecord, equipmentConformance, equipmentDigest } from '../scenario/equipment.js';
+import { canonicalJson, runFingerprint, scenarioDigest, sha256Hex } from '../scenario/fingerprint.js';
+import { validateKpis } from '../scenario/kpicheck.js';
+import { summaryOf } from '../scenario/replicate.js';
+import type { ScenarioSpec, StationSpec } from '../scenario/spec.js';
+import { staticChecks } from '../scenario/static-checks.js';
+import { validateScenario } from '../scenario/validate.js';
+import { runMeasured } from '../scenario/warmup.js';
+import { FlowMonitor, type CheckStatus, sanityChecks } from './checks.js';
+
+/** The engine version a proof records: the same string as `VERSION` in openflow3d (a test keeps them equal). */
+export const PROOF_ENGINE = '1.0.0-rc.5';
+const ENGINE = PROOF_ENGINE;
+
+/** The proof format this module writes and reads. */
+export const PROOF_FORMAT = 'openflow3d.proof/1';
+
+export type ProofStatus = 'pass' | 'warn' | 'fail';
+
+/** One line of evidence. */
+export interface ProofCheck {
+  /** What was checked, e.g. "conservation" or "utilisation law: pack1". */
+  name: string;
+  /** `static`: read from the scenario; `run`: a sanity check on every seed; `reference`: against a figure worked out without the engine; `external`: against a figure supplied from outside. */
+  kind: 'static' | 'run' | 'reference' | 'external';
+  status: CheckStatus;
+  /** What was found, in a sentence. */
+  detail: string;
+  /** The seeds on which a run check did not pass (absent when it passed on all). */
+  seeds?: number[];
+  /** The figures behind it. */
+  values?: Record<string, number>;
+}
+
+/** A KPI over the seeds, with its confidence interval. */
+export interface ProofKpi {
+  name: string;
+  n: number;
+  mean: number;
+  /** Sample standard deviation over the seeds. */
+  sd: number;
+  /** Half-width of the confidence interval; null with one seed. */
+  half: number | null;
+  low: number | null;
+  high: number | null;
+  /** Half-width as a share of the mean (0.03 is ±3%); null when it cannot be given. */
+  relative: number | null;
+}
+
+/** A figure from outside the engine to compare a KPI with: another simulator, a spreadsheet, a measurement on site. */
+export interface ExternalReference {
+  /** The scenario KPI to compare. */
+  kpi: string;
+  /** The outside figure. */
+  value: number;
+  /** How far the KPI's mean may be from it, as a share of `value` (0.05 is ±5%). Default 0.05. */
+  tolerance?: number;
+  /** Where the figure comes from, in words. */
+  source: string;
+}
+
+/** One row of the engine's self-test: a small model with a known answer, run on this machine. */
+export interface SelfTestRow {
+  name: string;
+  expected: number;
+  got: number;
+  /** (got − expected) ÷ expected. */
+  error: number;
+  /** The largest |error| that passes. */
+  tolerance: number;
+  status: 'pass' | 'fail';
+}
+
+export interface ProofOptions {
+  /** Seeds, one run each: distinct whole numbers. The first is the reference run. Default 1–5. */
+  seeds?: number[];
+  /** Seconds to run. Default: the scenario's `duration`, else 3600. */
+  duration?: number;
+  /** Seconds at the start of each run that KPIs ignore. Default 0. */
+  warmup?: number;
+  /** Confidence level: 0.9, 0.95 (default) or 0.99. */
+  level?: number;
+  /** A KPI whose interval is wider than this share of its mean is reported as imprecise. Default 0.1 (±10%). */
+  precision?: number;
+  /** Figures from outside the engine to compare KPIs with. */
+  references?: ExternalReference[];
+  /** Run the engine's self-test (two small models with known answers). Default true. */
+  selfTest?: boolean;
+  /** Equipment records to check the scenario's `equipment` notes against (see `applyEquipment`). */
+  equipment?: EquipmentRecord[];
+}
+
+/** The evidence for a scenario's figures. Deterministic: the same scenario and options give the same proof, digest included. */
+export interface Proof {
+  format: typeof PROOF_FORMAT;
+  /** Engine version that wrote the proof. */
+  engine: string;
+  scenario: { name: string; digest: string; nodes: number };
+  settings: { seeds: number[]; duration: number; warmup: number; level: number; precision: number; dt: number; streams: 'shared' | 'separate'; selfTest: boolean };
+  /** The outside figures the proof was asked to compare with (also in `checks`, kind `external`). */
+  references: ExternalReference[];
+  /** The equipment records the scenario's nodes take their values from, with how good each record's figures are. Empty when none were checked. */
+  equipment: { node: string; id: string; version: string; digest: string; confidence: string; source: string }[];
+  /** The reference run (the first seed): run the scenario with this seed for `duration` seconds and its fingerprint must match. */
+  reference: { seed: number; fingerprint: string; kpis: Record<string, number | null> };
+  /** The reference run made twice. */
+  determinism: { status: 'pass' | 'fail'; detail: string };
+  checks: ProofCheck[];
+  kpis: ProofKpi[];
+  selfTest: SelfTestRow[];
+  /** `fail`: a check failed, so the figures are not to be used. `warn`: usable with the caveats listed. `pass`: every check passed. */
+  verdict: ProofStatus;
+  /** What the proof does not show, in sentences. */
+  limits: string[];
+  /** SHA-256 of this proof without `digest` (canonical JSON). */
+  digest: string;
+}
+
+const RANK: Record<CheckStatus, number> = { pass: 0, skip: 0, warn: 1, fail: 2 };
+const r4 = (x: number) => Number(x.toPrecision(4));
+const fin = (x: number): number | null => (Number.isFinite(x) ? x : null);
+
+/** The digest of a proof: SHA-256 of its canonical JSON without the `digest` field. */
+export function proofDigest(proof: Omit<Proof, 'digest'> | Proof): string {
+  const { digest: _d, ...rest } = proof as Proof;
+  return sha256Hex(canonicalJson(rest));
+}
+
+interface OneRun {
+  kpis: number[];
+  whole: Record<string, number>;
+  fingerprint: string;
+  checks: { name: string; status: CheckStatus; detail: string; values?: Record<string, number> }[];
+  created: number;
+  blocked: number;
+  time: number;
+  processed: Map<string, number>;
+  busy: Map<string, number>;
+}
+
+function runOnce(spec: ScenarioSpec, seed: number, duration: number, warmup: number): OneRun {
+  const sim = new Simulation({ seed, dt: spec.dt, streams: spec.streams });
+  const built = buildScenario(sim, spec);
+  const monitor = new FlowMonitor(sim);
+  const kpis = runMeasured(sim, built, built.kpis, duration, warmup);
+  const whole = Object.fromEntries(built.kpis.map((k) => [k.name, k.value(sim)]));
+  const snap = sim.metrics.snapshot();
+  const processed = new Map<string, number>();
+  const busy = new Map<string, number>();
+  for (const st of built.stations) {
+    processed.set(st.id, sim.metrics.count(`${st.id}.processed`));
+    busy.set(st.id, st.busy.busyTime(sim.time));
+  }
+  const checks = sanityChecks(sim, monitor, whole);
+  for (const w of built.warnings) checks.push({ name: 'settings', status: 'warn', detail: w });
+  return {
+    kpis,
+    whole,
+    fingerprint: runFingerprint(sim, whole),
+    checks,
+    created: sim.loadsCreated,
+    blocked: Object.entries(snap).reduce((a, [k, v]) => a + (k.endsWith('.blocked') ? v : 0), 0),
+    time: sim.time,
+    processed,
+    busy,
+  };
+}
+
+/** Arrivals per second a source is set to make, when that is one number; else null. */
+function sourceRate(n: { rate?: unknown; interval?: unknown }): number | null {
+  if (typeof n.rate === 'number') return n.rate / 3600;
+  if (n.rate !== undefined) return null; // a daily profile
+  if (n.interval === undefined) return null;
+  const m = distMean(n.interval as Dist);
+  return Number.isFinite(m) && m > 0 ? 1 / m : null;
+}
+
+/**
+ * Figures worked out from the scenario alone, compared with the runs: the
+ * arrivals the sources are set to make, and for each station the work its
+ * process time allows.
+ */
+function referenceChecks(spec: ScenarioSpec, runs: OneRun[], duration: number): ProofCheck[] {
+  const out: ProofCheck[] = [];
+  const n = runs.length;
+  const avg = (f: (r: OneRun) => number) => runs.reduce((a, r) => a + f(r), 0) / n;
+
+  // Demand: loads created (and arrivals turned away) against the sources' rates.
+  const sources = spec.nodes.filter((x) => x.type === 'source');
+  const others = spec.nodes.filter((x) => x.type === 'dock' || x.type === 'depalletizer' || x.type === 'palletizer' || (x.type === 'aisle' && x.fill)).map((x) => x.id);
+  if (!sources.length) out.push({ name: 'demand', kind: 'reference', status: 'skip', detail: 'The scenario has no source, so there is no arrival rate to compare with.' });
+  else if (others.length || spec.demand?.length)
+    out.push({ name: 'demand', kind: 'reference', status: 'skip', detail: `Loads are also created by ${[...others, ...(spec.demand?.length ? ['order demand'] : [])].join(', ')}, so the loads created cannot be compared with the sources' rates alone.` });
+  else {
+    let expected = 0;
+    let known = true;
+    for (const s of sources) {
+      const rate = sourceRate(s);
+      if (rate === null) known = false;
+      else expected += Math.min(rate * duration, s.limit ?? Number.POSITIVE_INFINITY);
+    }
+    if (!known) out.push({ name: 'demand', kind: 'reference', status: 'skip', detail: 'A source follows a daily rate profile, which this check does not integrate.' });
+    else {
+      const got = avg((r) => r.created + r.blocked);
+      // Poisson arrivals: the count over the seeds has standard error √(expected ÷ n).
+      const tol = 4 * Math.sqrt(expected / n) + 2;
+      out.push({
+        name: 'demand',
+        kind: 'reference',
+        status: Math.abs(got - expected) <= tol ? 'pass' : 'fail',
+        detail: `The sources are set to make ${r4(expected)} arrivals in ${duration} s; the runs made ${r4(got)} on average (allowed difference ${r4(tol)}).`,
+        values: { expected: r4(expected), simulated: r4(got), tolerance: r4(tol) },
+      });
+    }
+  }
+
+  // Stations: the work done against what the process time allows.
+  const failing = new Set((spec.failures ?? []).map((f) => f.target));
+  for (const st of spec.nodes.filter((x): x is StationSpec => x.type === 'station')) {
+    const s = distMean(st.processTime);
+    if (!(Number.isFinite(s) && s > 0)) continue;
+    const c = st.capacity ?? 1;
+    const done = avg((r) => r.processed.get(st.id) ?? 0);
+    const T = avg((r) => r.time);
+    const busy = avg((r) => r.busy.get(st.id) ?? 0) / T;
+    if (!done) continue; // "stations used" reports a station nothing reached
+    // The sum of `done` service times varies by about 1/√done; one unfinished load at each end.
+    const rel = 4 / Math.sqrt(done * n);
+    const most = ((c * T) / s) * (1 + rel) + c;
+    if (done > most) {
+      out.push({
+        name: `capacity bound: ${st.id}`,
+        kind: 'reference',
+        status: 'fail',
+        detail: `${st.id} processed ${r4(done)} loads per run, more than its ${c} place${c > 1 ? 's' : ''} and ${r4(s)} s mean process time allow in ${r4(T)} s (${r4((c * T) / s)}).`,
+        values: { processed: r4(done), limit: r4((c * T) / s) },
+      });
+      continue;
+    }
+    if (c !== 1 || st.crew || failing.has(st.id)) {
+      out.push({
+        name: `capacity bound: ${st.id}`,
+        kind: 'reference',
+        status: 'pass',
+        detail: `${st.id} processed ${r4(done)} loads per run, within the ${r4((c * T) / s)} its ${c} place${c > 1 ? 's' : ''} and ${r4(s)} s mean process time allow.`,
+        values: { processed: r4(done), limit: r4((c * T) / s) },
+      });
+      continue;
+    }
+    // One place, a dedicated operator, no failures: busy share = loads × mean process time ÷ run length.
+    const law = (done * s) / T;
+    const tol = law * rel + (2 * s) / T + 0.005;
+    const blockedShare = busy - law;
+    out.push({
+      name: `utilisation law: ${st.id}`,
+      kind: 'reference',
+      status: busy < law - tol ? 'fail' : 'pass',
+      detail:
+        busy < law - tol
+          ? `${st.id} was busy ${r4(busy * 100)}% of the run, less than its ${r4(done)} loads × ${r4(s)} s need (${r4(law * 100)}%): the work recorded does not fit in the time recorded.`
+          : blockedShare > tol
+            ? `${st.id} was busy ${r4(busy * 100)}% of the run; its ${r4(done)} loads × ${r4(s)} s explain ${r4(law * 100)}%. The other ${r4(blockedShare * 100)}% it held finished loads it could not pass on (blocked downstream).`
+            : `${st.id} was busy ${r4(busy * 100)}% of the run, as its ${r4(done)} loads × ${r4(s)} s mean process time give (${r4(law * 100)}%).`,
+      values: { simulated: r4(busy), expected: r4(law), tolerance: r4(tol) },
+    });
+  }
+  return out;
+}
+
+/**
+ * The engine against two small models with known answers, run on this
+ * machine: a deterministic line (exact), and an M/M/1 queue at 80% load over
+ * 500 simulated hours (utilisation 0.8; mean wait 240 s). Under a second.
+ */
+export function engineSelfTest(): SelfTestRow[] {
+  const rows: SelfTestRow[] = [];
+  const row = (name: string, expected: number, got: number, tolerance: number) => {
+    const error = (got - expected) / expected;
+    rows.push({ name, expected, got: Number(got.toPrecision(6)), error: Number(error.toPrecision(3)), tolerance, status: Math.abs(error) <= tolerance ? 'pass' : 'fail' });
+  };
+  {
+    // Every 10 s a load, 6 s of work each: exactly 360 an hour and 60% busy.
+    const sim = new Simulation({ seed: 1, dt: 0.5 });
+    const out = new Sink(sim, { id: 'out' });
+    const st = new Station(sim, { id: 's', position: vec3(), processTime: 6, output: out });
+    const q = new Buffer(sim, { id: 'q', output: st });
+    new Source(sim, { id: 'in', output: q, interval: 10 });
+    sim.run(36_000);
+    row('Deterministic line: loads per hour', 360, sim.metrics.count('out.consumed') / 10, 0.002);
+    row('Deterministic line: busy share', 0.6, st.utilisation(), 0.002);
+  }
+  {
+    const sim = new Simulation({ seed: 1, dt: 1 });
+    const out = new Sink(sim, { id: 'out' });
+    const st = new Station(sim, { id: 's', position: vec3(), processTime: (_l, s) => s.rng.exp(60), output: out });
+    const q = new Buffer(sim, { id: 'q', output: st });
+    new Source(sim, { id: 'in', output: q, interval: (s) => s.rng.exp(75) });
+    sim.run(500 * 3600);
+    row('M/M/1 at 80% load: busy share', 0.8, st.utilisation(), 0.02);
+    // One 500-hour run: the mean wait of a queue at 80% load is noisy; docs/validation.md has the 20 × 4,000 h figures.
+    row('M/M/1 at 80% load: mean wait (s)', 240, sim.metrics.stat('q.wait').mean, 0.15);
+  }
+  return rows;
+}
+
+/**
+ * Prove a scenario: run it on several seeds and gather the evidence that its
+ * figures can be trusted (see `Proof`). The proof is deterministic, so the
+ * same scenario and options give the same proof and digest on every machine;
+ * `verifyProof` runs it again and compares.
+ *
+ * An invalid scenario gives a proof whose verdict is `fail` with the problems
+ * listed, not an exception: a proof is a report.
+ */
+export function proveScenario(scenario: unknown, opts: ProofOptions = {}): Proof {
+  const seeds = opts.seeds ?? [1, 2, 3, 4, 5];
+  if (!Array.isArray(seeds) || !seeds.length || seeds.some((s) => !Number.isInteger(s) || s < 0) || new Set(seeds).size !== seeds.length)
+    throw new Error('proveScenario: seeds must be a non-empty list of distinct whole numbers, 0 or more');
+  const level = opts.level ?? 0.95;
+  const precision = opts.precision ?? 0.1;
+  if (!(precision > 0 && precision <= 1)) throw new Error(`proveScenario: precision must be a share between 0 and 1 (0.1 is ±10%), not ${String(opts.precision)}`);
+  const checks: ProofCheck[] = [];
+  const base = (spec: Partial<ScenarioSpec> | undefined, duration: number, warmup: number) => ({
+    format: PROOF_FORMAT as typeof PROOF_FORMAT,
+    engine: ENGINE,
+    scenario: { name: typeof spec?.name === 'string' ? spec.name : 'scenario', digest: scenario && typeof scenario === 'object' && !Array.isArray(scenario) ? scenarioDigest(scenario) : sha256Hex(canonicalJson(scenario)), nodes: Array.isArray(spec?.nodes) ? spec.nodes.length : 0 },
+    settings: { seeds, duration, warmup, level, precision, dt: typeof spec?.dt === 'number' ? spec.dt : 0.02, streams: spec?.streams === 'separate' ? ('separate' as const) : ('shared' as const), selfTest: opts.selfTest !== false },
+    references: (opts.references ?? []).map((r) => ({ kpi: r.kpi, value: r.value, tolerance: r.tolerance ?? 0.05, source: r.source })),
+    equipment: [] as Proof['equipment'],
+  });
+  const finish = (p: Omit<Proof, 'digest' | 'verdict'>): Proof => {
+    const worst = Math.max(p.determinism.status === 'fail' ? 2 : 0, ...p.checks.map((c) => RANK[c.status]), ...p.selfTest.map((r) => (r.status === 'fail' ? 2 : 0)));
+    const withVerdict = { ...p, verdict: (worst === 2 ? 'fail' : worst === 1 ? 'warn' : 'pass') as ProofStatus };
+    return { ...withVerdict, digest: proofDigest(withVerdict) };
+  };
+  const limits = [
+    'The checks show that the model is consistent with itself and with the figures in the scenario. They do not show that the scenario describes the real plant: process times, rates and routing are the author\'s inputs.',
+    'The reference checks are worked out by hand formulas (arrival rates, process times), not by a second simulator. Give outside figures as `references` to compare KPIs with another tool or with measurements.',
+  ];
+
+  const issues = validateScenario(scenario);
+  if (issues.length) {
+    checks.push({ name: 'valid', kind: 'static', status: 'fail', detail: issues.slice(0, 8).map((i) => `${i.path}: ${i.message}`).join('; ') + (issues.length > 8 ? `; and ${issues.length - 8} more` : '') });
+    return finish({ ...base(scenario as Partial<ScenarioSpec>, 0, 0), reference: { seed: seeds[0]!, fingerprint: '', kpis: {} }, determinism: { status: 'fail', detail: 'The scenario is not valid, so it was not run.' }, checks, kpis: [], selfTest: [], limits });
+  }
+  const spec = scenario as ScenarioSpec;
+  const duration = opts.duration ?? spec.duration ?? 3600;
+  const warmup = opts.warmup ?? 0;
+  if (!(Number.isFinite(duration) && duration > 0)) throw new Error(`proveScenario: duration must be more than 0 seconds, not ${String(duration)}`);
+  if (!(Number.isFinite(warmup) && warmup >= 0 && warmup < duration)) throw new Error(`proveScenario: warmup must be at least 0 and less than the duration (${duration} s), not ${String(warmup)}`);
+  checks.push({ name: 'valid', kind: 'static', status: 'pass', detail: 'The scenario is valid.' });
+
+  // KPI wiring and the static checks.
+  {
+    const sim = new Simulation({ seed: seeds[0], dt: spec.dt, streams: spec.streams });
+    const built = buildScenario(sim, spec);
+    const kpiIssues = validateKpis(sim, built);
+    checks.push(
+      kpiIssues.length
+        ? { name: 'KPI names', kind: 'static', status: 'warn', detail: kpiIssues.map((i) => `${i.path}: ${i.message}`).join('; ') }
+        : { name: 'KPI names', kind: 'static', status: 'pass', detail: 'Every KPI reads something the simulation records.' },
+    );
+  }
+  for (const c of staticChecks(spec)) checks.push({ ...c, kind: 'static' });
+
+  // Where the figures in the nodes come from.
+  const equipment: Proof['equipment'] = [];
+  if (spec.equipment?.length) {
+    if (!opts.equipment) checks.push({ name: 'equipment', kind: 'static', status: 'skip', detail: `${spec.equipment.length} node${spec.equipment.length > 1 ? 's take' : ' takes'} values from equipment records, which were not given, so they were not checked against the records.` });
+    else {
+      for (const f of equipmentConformance(spec, opts.equipment)) checks.push({ name: `equipment: ${f.node}`, kind: 'static', status: f.status, detail: f.detail });
+      for (const use of spec.equipment) {
+        const rec = opts.equipment.find((r) => r.id === use.id);
+        if (rec) equipment.push({ node: use.node, id: rec.id, version: rec.version, digest: equipmentDigest(rec), confidence: rec.basis.confidence, source: rec.basis.source });
+      }
+      const estimates = equipment.filter((e) => e.confidence === 'estimate').length;
+      if (estimates) limits.push(`${estimates} of the ${equipment.length} equipment records used are estimates, not data-sheet or measured figures.`);
+    }
+  }
+
+  // One run per seed; the reference seed twice.
+  const runs = seeds.map((s) => runOnce(spec, s, duration, warmup));
+  const again = runOnce(spec, seeds[0]!, duration, warmup);
+  const same = again.fingerprint === runs[0]!.fingerprint;
+  const determinism = {
+    status: same ? ('pass' as const) : ('fail' as const),
+    detail: same ? `Seed ${seeds[0]} run twice ended in the same state (fingerprint ${runs[0]!.fingerprint.slice(0, 12)}…).` : `Seed ${seeds[0]} run twice ended in different states (${runs[0]!.fingerprint.slice(0, 12)}… and ${again.fingerprint.slice(0, 12)}…): the model is not deterministic, so no figure from it can be reproduced.`,
+  };
+
+  // Sanity checks: the worst status over the seeds, naming the seeds that did not pass.
+  const names: string[] = [];
+  for (const r of runs) for (const c of r.checks) if (!names.includes(c.name)) names.push(c.name);
+  for (const name of names) {
+    let worst: OneRun['checks'][number] | undefined;
+    const bad: number[] = [];
+    runs.forEach((r, i) => {
+      for (const c of r.checks.filter((x) => x.name === name)) {
+        if (!worst || RANK[c.status] > RANK[worst.status]) worst = c;
+        if (RANK[c.status] > 0 && !bad.includes(seeds[i]!)) bad.push(seeds[i]!);
+      }
+    });
+    if (!worst) continue;
+    // A static check of the same name that is worse stands; else the run's.
+    const i = checks.findIndex((c) => c.name === name);
+    // Every destination can be reached on the drawing (the static check passed), so loads that found
+    // no way through were stopped by equipment that was down, which the scenario's failures ask for.
+    if (name === 'reachable' && worst.status === 'fail' && i >= 0 && checks[i]!.status === 'pass' && spec.failures?.length)
+      worst = { ...worst, status: 'warn', detail: `While equipment was down, loads found no way to their destination and queued or took another exit (${Object.entries(worst.values ?? {}).map(([k, v]) => `${k.replace(/\.unreachable$/, '')}: ${v} routing decisions`).join(', ')}). Every destination can be reached when nothing has failed.` };
+    const entry: ProofCheck = { name, kind: 'run', status: worst.status, detail: bad.length && bad.length < seeds.length ? `On seed${bad.length > 1 ? 's' : ''} ${bad.join(', ')} of ${seeds.length}: ${worst.detail}` : worst.detail, ...(bad.length ? { seeds: bad } : {}), ...(worst.values ? { values: worst.values } : {}) };
+    if (i < 0) checks.push(entry);
+    else if (RANK[entry.status] > RANK[checks[i]!.status]) checks[i] = entry;
+  }
+
+  // KPIs with confidence intervals.
+  const kpiNames = (spec.kpis ?? []).map((k) => k.name);
+  const kpis: ProofKpi[] = kpiNames.map((name, k) => {
+    const s = summaryOf(runs.map((r) => r.kpis[k] as number), level);
+    const half = fin(s.half);
+    return { name, n: s.n, mean: s.mean, sd: s.sd, half, low: fin(s.low), high: fin(s.high), relative: half !== null && s.mean !== 0 ? Math.abs(half / s.mean) : null };
+  });
+  if (seeds.length < 2) checks.push({ name: 'precision', kind: 'run', status: 'warn', detail: 'One seed gives no confidence interval: a single run says nothing about how much the figures vary. Use at least 3 seeds.' });
+  else {
+    const wide = kpis.filter((k) => k.relative !== null && k.relative > precision);
+    checks.push(
+      wide.length
+        ? { name: 'precision', kind: 'run', status: 'warn', detail: `${wide.map((k) => `${k.name} is ${r4(k.mean)} ± ${r4((k.relative as number) * 100)}%`).join('; ')}: wider than ±${r4(precision * 100)}%. Use more seeds or a longer run before quoting ${wide.length > 1 ? 'them' : 'it'}.`, values: Object.fromEntries(wide.map((k) => [k.name, r4(k.relative as number)])) }
+        : { name: 'precision', kind: 'run', status: 'pass', detail: kpis.length ? `Every KPI's ${Math.round(level * 100)}% interval over ${seeds.length} seeds is within ±${r4(precision * 100)}% of its mean.` : 'The scenario defines no KPIs.' },
+    );
+  }
+
+  checks.push(...referenceChecks(spec, runs, duration));
+
+  // Figures from outside.
+  for (const ref of opts.references ?? []) {
+    const k = kpis.find((x) => x.name === ref.kpi);
+    const tol = ref.tolerance ?? 0.05;
+    if (!k) {
+      checks.push({ name: `external: ${ref.kpi}`, kind: 'external', status: 'fail', detail: `The scenario has no KPI named "${ref.kpi}" to compare with ${ref.source}${kpiNames.length ? ` (it has ${kpiNames.map((x) => `"${x}"`).join(', ')})` : ''}.` });
+      continue;
+    }
+    if (!(typeof ref.value === 'number' && Number.isFinite(ref.value)) || !(tol > 0)) throw new Error(`proveScenario: references for "${ref.kpi}" need a finite value and a tolerance above 0`);
+    const diff = ref.value !== 0 ? (k.mean - ref.value) / Math.abs(ref.value) : k.mean;
+    // Agreement within the tolerance, allowing for the interval of the simulated mean.
+    const slack = k.half !== null && ref.value !== 0 ? k.half / Math.abs(ref.value) : 0;
+    checks.push({
+      name: `external: ${ref.kpi}`,
+      kind: 'external',
+      status: Math.abs(diff) <= tol + slack ? 'pass' : 'fail',
+      detail: `${ref.kpi} is ${r4(k.mean)}${k.half !== null ? ` ± ${r4(k.half)}` : ''} against ${r4(ref.value)} from ${ref.source}: ${diff >= 0 ? '+' : ''}${r4(diff * 100)}% (allowed ±${r4(tol * 100)}%).`,
+      values: { simulated: k.mean, reference: ref.value, difference: Number(diff.toPrecision(4)), tolerance: tol },
+    });
+  }
+  if (opts.references?.length) limits[1] = 'The outside figures are taken as given: the proof shows the model agrees with them, not that they are right.';
+
+  return finish({
+    ...base(spec, duration, warmup),
+    equipment,
+    reference: { seed: seeds[0]!, fingerprint: runs[0]!.fingerprint, kpis: Object.fromEntries(Object.entries(runs[0]!.whole).map(([k, v]) => [k, fin(v)])) },
+    determinism,
+    checks,
+    kpis,
+    selfTest: opts.selfTest === false ? [] : engineSelfTest(),
+    limits,
+  });
+}
+
+/** What `verifyProof` found. */
+export interface ProofVerification {
+  ok: boolean;
+  /** What does not match, in sentences; empty when `ok`. */
+  problems: string[];
+  /** What could not be repeated, without making the proof wrong: another engine version, equipment records not given. */
+  notes: string[];
+}
+
+/**
+ * Check a proof against a scenario by doing the work again: the proof's own
+ * digest, the scenario's digest, the reference run's fingerprint, and then the
+ * whole proof with the same settings (`full`, default true). Anyone holding
+ * the scenario can run this; nothing has to be taken on trust.
+ */
+export function verifyProof(scenario: unknown, proof: Proof, opts: { full?: boolean; equipment?: EquipmentRecord[] } = {}): ProofVerification {
+  const problems: string[] = [];
+  if (!proof || typeof proof !== 'object' || proof.format !== PROOF_FORMAT) return { ok: false, problems: [`Not a proof in the format ${PROOF_FORMAT}.`], notes: [] };
+  if (proofDigest(proof) !== proof.digest) problems.push('The proof was changed after it was written: its digest does not match its content.');
+  const digest = scenario && typeof scenario === 'object' && !Array.isArray(scenario) ? scenarioDigest(scenario) : '';
+  if (digest !== proof.scenario.digest) problems.push(`The proof is for another scenario (digest ${proof.scenario.digest.slice(0, 12)}…, this one is ${digest.slice(0, 12)}…).`);
+  const notes: string[] = [];
+  if (problems.length) return { ok: false, problems, notes };
+  if (proof.engine !== ENGINE) notes.push(`The proof was written by engine ${proof.engine}; this is ${ENGINE}. Results may differ between versions.`);
+  if (validateScenario(scenario).length) return { ok: false, problems: [...problems, 'The scenario is not valid.'], notes };
+  const spec = scenario as ScenarioSpec;
+  const s = proof.settings;
+  if (proof.reference.fingerprint) {
+    const run = runOnce(spec, proof.reference.seed, s.duration, s.warmup);
+    if (run.fingerprint !== proof.reference.fingerprint) problems.push(`The reference run (seed ${proof.reference.seed}, ${s.duration} s) ended in a different state here (fingerprint ${run.fingerprint.slice(0, 12)}…, the proof says ${proof.reference.fingerprint.slice(0, 12)}…).`);
+  }
+  if (opts.full !== false && !problems.length) {
+    const again = proveScenario(scenario, { seeds: s.seeds, duration: s.duration, warmup: s.warmup, level: s.level, precision: s.precision, references: proof.references, selfTest: s.selfTest, equipment: opts.equipment });
+    // The same engine gives the same proof, digest included; across versions, compare everything but the version.
+    // Without the equipment records, compare everything but what was read from them.
+    const comparable = (p: Proof) => {
+      if (opts.equipment || !proof.equipment.length) return proofDigest({ ...p, engine: proof.engine });
+      const estimate = (l: string) => / equipment records used are estimates/.test(l);
+      const { verdict: _v, ...rest } = p;
+      return proofDigest({ ...rest, engine: proof.engine, equipment: [], checks: p.checks.filter((c) => !c.name.startsWith('equipment')), limits: p.limits.filter((l) => !estimate(l)) } as unknown as Proof);
+    };
+    if (comparable(again) !== comparable(proof)) problems.push('Proving the scenario again with the same settings gives different evidence than the proof records.');
+    else if (proof.equipment.length && !opts.equipment) notes.push('The equipment records were not given, so the equipment checks were not repeated.');
+  }
+  return { ok: !problems.length, problems, notes };
+}
+
+/** A proof as lines of plain text, for a terminal or a report. */
+export function proofReport(proof: Proof): string[] {
+  const mark: Record<CheckStatus, string> = { pass: '✓', warn: '⚠', fail: '✗', skip: '-' };
+  const s = proof.settings;
+  const lines = [
+    `${mark[proof.verdict]} ${proof.scenario.name}: ${proof.verdict}`,
+    `  scenario ${proof.scenario.digest.slice(0, 16)}…  engine ${proof.engine}  ${s.seeds.length} seed${s.seeds.length > 1 ? 's' : ''} × ${s.duration} s${s.warmup ? ` (warm-up ${s.warmup} s)` : ''}`,
+    `  ${mark[proof.determinism.status]} deterministic  ${proof.determinism.detail}`,
+  ];
+  const w = Math.max(0, ...proof.checks.map((c) => c.name.length));
+  for (const c of proof.checks) lines.push(`  ${mark[c.status]} ${c.name.padEnd(w)}  ${c.detail}`);
+  if (proof.kpis.length) {
+    lines.push('  Figures:');
+    const kw = Math.max(...proof.kpis.map((k) => k.name.length));
+    for (const k of proof.kpis) lines.push(`    ${k.name.padEnd(kw)}  ${r4(k.mean)}${k.half !== null ? ` ± ${r4(k.half)}  (${Math.round(s.level * 100)}% interval ${r4(k.low as number)} to ${r4(k.high as number)})` : ''}`);
+  }
+  if (proof.selfTest.length) {
+    lines.push('  Engine self-test on this machine:');
+    for (const r of proof.selfTest) lines.push(`    ${mark[r.status]} ${r.name}: ${r.got} against ${r.expected} (${r.error >= 0 ? '+' : ''}${(r.error * 100).toFixed(2)}%)`);
+  }
+  lines.push(`  proof ${proof.digest.slice(0, 16)}…`);
+  return lines;
+}

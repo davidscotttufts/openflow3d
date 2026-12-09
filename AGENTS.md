@@ -16,7 +16,7 @@ The npm package is `openflow3d` (prerelease tag `@next`). It ships three binarie
 
 | Binary | File | What it does |
 |---|---|---|
-| `openflow3d` | `bin/openflow3d.mjs` | `validate`, `check` (validate + run + sanity checks), `run`, `compare`, `schema`, `build` (one self-contained HTML page), `import` (DXF → scenario; `--list-layers`), `assets inspect`, `assets optimize`, `models add` (write a models.json entry) |
+| `openflow3d` | `bin/openflow3d.mjs` | `validate`, `check` (validate + run + sanity checks), `run`, `compare`, `prove` and `verify` (the evidence for a scenario's figures, see docs/proof.md), `size` (stations for a demand), `equip` (set nodes from OpenEBF equipment records), `schema`, `build` (one self-contained HTML page), `import` (DXF → scenario; `--list-layers`), `assets inspect`, `assets optimize`, `models add` (write a models.json entry) |
 | `openflow3d-mcp` | `bin/openflow3d-mcp.mjs` | MCP server (stdio): schema, validate, run, compare, sweeps, checks, optimise, `agent_step` |
 | `openflow3d-env` | `bin/openflow3d-env.mjs` | JSON-lines environment server for reinforcement learning (used by `python/openflow3d-gym`) |
 
@@ -141,6 +141,7 @@ From npm instead of a clone, prefix with `npx -p openflow3d@next` (e.g. `npx -p 
 | Optimisation | [docs/optimisation.md](docs/optimisation.md) |
 | Statistics, replications, warm-up | [docs/statistics.md](docs/statistics.md) |
 | Capacity sweeps | [docs/capacity.md](docs/capacity.md) |
+| Proofs, sizing, equipment records | [docs/proof.md](docs/proof.md), [docs/sizing.md](docs/sizing.md), [docs/equipment-records.md](docs/equipment-records.md) |
 | MCP server | [docs/ai.md](docs/ai.md) |
 | Pages, embedding, video | [docs/embedding.md](docs/embedding.md) |
 | Live data, calibration | [docs/live.md](docs/live.md), [docs/data.md](docs/data.md) |

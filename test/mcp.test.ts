@@ -35,7 +35,7 @@ describe('MCP server', () => {
       // MCP Apps support is declared in initialize too, as in server/discover.
       expect(init.result.capabilities.extensions).toEqual({ 'io.modelcontextprotocol/ui': {} });
       const tools = (await s.call('tools/list')).result.tools.map((t: { name: string }) => t.name);
-      expect(tools).toEqual(['scenario_schema', 'validate_scenario', 'run_scenario', 'compare_scenarios', 'capacity_sweep', 'show_scenario', 'list_policies', 'diff_scenarios', 'check_scenario', 'explain_bottleneck', 'kpi_series', 'sweep_parameters', 'optimize', 'list_scenarios', 'agent_step', 'build_scene_page']);
+      expect(tools).toEqual(['scenario_schema', 'validate_scenario', 'run_scenario', 'compare_scenarios', 'capacity_sweep', 'show_scenario', 'list_policies', 'diff_scenarios', 'check_scenario', 'explain_bottleneck', 'kpi_series', 'sweep_parameters', 'optimize', 'list_scenarios', 'agent_step', 'prove_scenario', 'size_line', 'build_scene_page']);
       const scenario = goodsToPersonSpec({ stations: 2 });
       const bad = await s.call('tools/call', { name: 'validate_scenario', arguments: { scenario: { ...scenario, nodes: [] } } });
       expect(bad.result.structuredContent.valid).toBe(false);
@@ -86,6 +86,14 @@ describe('MCP server', () => {
       const servers = { name: 'servers', path: 'nodes[id=servers].capacity', type: 'int', min: 1, max: 8 };
       const best = await tool('optimize', { scenario: queue, variables: [servers], objective: 'Time in system', costs: { servers: 40 }, duration: 4 * 3600, budget: 45, seed: 2 });
       expect(best.structuredContent.best.values.servers).toBe(4);
+      const proof = await tool('prove_scenario', { scenario: queue, duration: 3600, seeds: [1, 2] });
+      expect(proof.structuredContent.format).toBe('openflow3d.proof/1');
+      expect(proof.structuredContent.scenario.digest).toMatch(/^[0-9a-f]{64}$/);
+      expect(proof.structuredContent.determinism.status).toBe('pass');
+      expect(proof.structuredContent.kpis[0].n).toBe(2);
+      const sized = await tool('size_line', { demandPerHour: 120, processTime: 20, hours: 0.5 });
+      expect(sized.structuredContent.stations).toBeGreaterThanOrEqual(1);
+      expect(sized.structuredContent.answer[0]).toMatch(/^You need/);
       const diff = await tool('diff_scenarios', { before: queue, after: { ...queue, dt: 0.25 } });
       expect(diff.structuredContent.diff).toEqual([{ path: 'dt', kind: 'changed', before: 0.5, after: 0.25 }]);
       const series = await tool('kpi_series', { scenario: queue, duration: 3600, every: 600 });

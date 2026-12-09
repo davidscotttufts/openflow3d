@@ -323,6 +323,18 @@ export interface KpiSpec {
   utilisation?: string;
 }
 
+/** An equipment record a node's values were taken from (see `applyEquipment`). */
+export interface EquipmentUse {
+  /** The node id. */
+  node: string;
+  /** The equipment record id. */
+  id: string;
+  /** The record's version. */
+  version: string;
+  /** SHA-256 of the record, so a changed record is noticed. */
+  digest: string;
+}
+
 export interface ScenarioSpec {
   version: 1;
   name?: string;
@@ -344,4 +356,6 @@ export interface ScenarioSpec {
   demand?: DemandSpec[];
   failures?: FailureSpec[];
   kpis?: KpiSpec[];
+  /** The equipment records node values were taken from. A note: the build does not read it. */
+  equipment?: EquipmentUse[];
 }

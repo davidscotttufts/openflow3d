@@ -1,6 +1,10 @@
 // Runtime for pages made by `openflow3d build`: reads the embedded scene, shows
 // it, and installs window.render(t) for frame-by-frame capture. No network.
-import { scenarioTimeline } from '../scenario/build.js';
+import { buildScenario, scenarioTimeline } from '../scenario/build.js';
+import { runFingerprint, scenarioDigest } from '../scenario/fingerprint.js';
+import { Simulation } from '../core/simulation.js';
+import type { Proof } from '../ai/proof.js';
+import type { ScenarioSpec } from '../scenario/spec.js';
 import type { HeatKind } from '../core/monitor.js';
 import { FlowView } from '../three/view.js';
 import { installRenderHook } from '../three/render-hook.js';
@@ -174,6 +178,7 @@ export function mountScene(data: SceneData, opts: MountOptions = {}): FlowView {
   const header = el('header');
   header.append(bar);
   document.body.append(header, kpis);
+  if (data.proof && !capture) document.body.append(proofPanel(data.proof, spec, t));
   const all = [...speeds.buttons, ...views.buttons, ...heats.buttons];
   function sync() {
     play.textContent = view.playing ? t.pause : t.play;
@@ -206,6 +211,51 @@ export function mountScene(data: SceneData, opts: MountOptions = {}): FlowView {
     sync();
   });
   return view;
+}
+
+const MARK: Record<string, string> = { pass: '✓', warn: '⚠', fail: '✗', skip: '–' };
+
+/**
+ * The evidence panel: the proof's verdict, checks and figures, and a button
+ * that runs the reference run again in this tab and compares its fingerprint
+ * with the proof's, so the viewer need not take the figures on trust.
+ */
+function proofPanel(proof: Proof, spec: ScenarioSpec, t: Strings): HTMLElement {
+  const box = el('details', { id: 'proof' });
+  const s = proof.settings;
+  const mine = scenarioDigest(spec) === proof.scenario.digest;
+  box.append(el('summary', {}, `${MARK[mine ? proof.verdict : 'fail']} ${t.evidence}: ${mine ? proof.verdict : 'fail'}`));
+  const body = el('div', { class: 'body' });
+  const list = el('ul');
+  const line = (mark: string, text: string) => list.append(el('li', {}, `${mark} ${text}`));
+  if (!mine) line(MARK.fail!, 'This proof is for another scenario than the one in this page.');
+  line(MARK[proof.determinism.status]!, proof.determinism.detail);
+  for (const c of proof.checks) line(MARK[c.status]!, `${c.name}: ${c.detail}`);
+  for (const k of proof.kpis) line('·', `${k.name}: ${formatKpi(k.mean)}${k.half !== null ? ` ± ${formatKpi(k.half)} (${Math.round(s.level * 100)}%, ${k.n} seeds)` : ''}`);
+  for (const l of proof.limits) list.append(el('li', { class: 'muted' }, l));
+  const check = el('button', { type: 'button' }, t.evidenceCheck);
+  const result = el('div', { role: 'status' });
+  check.onclick = () => {
+    check.disabled = true;
+    result.textContent = t.evidenceRunning;
+    const sim = new Simulation({ seed: proof.reference.seed, dt: spec.dt, streams: spec.streams });
+    const built = buildScenario(sim, spec);
+    const slice = () => {
+      const end = performance.now() + 30;
+      while (sim.time + sim.dt / 2 < s.duration && performance.now() < end) sim.advanceTo(s.duration, 200);
+      if (sim.time + sim.dt / 2 < s.duration) {
+        result.textContent = `${t.evidenceRunning} ${Math.floor((100 * sim.time) / s.duration)}%`;
+        return void setTimeout(slice, 0);
+      }
+      const same = runFingerprint(sim, Object.fromEntries(built.kpis.map((k) => [k.name, k.value(sim)]))) === proof.reference.fingerprint;
+      result.textContent = `${MARK[same ? 'pass' : 'fail']} ${same ? t.evidenceSame : t.evidenceDifferent}`;
+      check.disabled = false;
+    };
+    setTimeout(slice, 0);
+  };
+  body.append(list, check, result, el('div', {}, ''), el('code', {}, `scenario ${proof.scenario.digest.slice(0, 16)}… proof ${proof.digest.slice(0, 16)}… engine ${proof.engine}`));
+  box.append(body);
+  return box;
 }
 
 /** Entity-steps one frame may take (see maxStepsPerFrame in mountScene). */

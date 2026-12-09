@@ -300,6 +300,16 @@ export const scenarioJsonSchema = {
         properties: { target: { type: 'string', description: '"<node>", "<aisle>/shuttle/<level>", "<aisle>/lift/<i>", "<sorter>/chute/<i>" or "<fleet>/vehicle/<i>"' }, at: { type: 'number', minimum: 0 }, duration: { type: 'number', exclusiveMinimum: 0 }, mtbf: dist, mttr: dist },
       },
     },
+    equipment: {
+      type: 'array',
+      description: 'The equipment records node values were taken from (written by `openflow3d equip`). A note: the build does not read it.',
+      items: {
+        type: 'object',
+        required: ['node', 'id', 'version', 'digest'],
+        additionalProperties: false,
+        properties: { node: { type: 'string', description: 'A node id.' }, id: { type: 'string', description: 'The equipment record id.' }, version: { type: 'string' }, digest: { type: 'string', description: 'SHA-256 of the record.' } },
+      },
+    },
     kpis: {
       type: 'array',
       items: {

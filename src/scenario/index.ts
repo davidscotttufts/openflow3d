@@ -9,3 +9,4 @@ export { validateKpis } from './kpicheck.js';
 export { layoutToScenario, dxfToLayout, dxfLayers, parseDxf, type Layout, type LayoutOptions, type DxfOptions, type DxfLayer } from './layout.js';
 export { conveyorGraph, graphToScenario, type ConveyorGraph, type ConveyorGraphInput, type ConveyorGraphOptions, type ConveyorRun, type GraphSegment, type GraphScenarioOptions } from './graph.js';
 export { staticChecks, type StaticCheck } from './static-checks.js';
+export { sha256Hex, canonicalJson, scenarioDigest, runFingerprint, runState, type RunState } from './fingerprint.js';
