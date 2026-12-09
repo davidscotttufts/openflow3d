@@ -4,7 +4,7 @@ import type { BusySource, FailableParts, FlowNode, Load, LoadSize } from '../loa
 import { type Pose, type Vec3, setPose } from '../math.js';
 import { BusyTracker } from '../metrics.js';
 import type { Simulation } from '../simulation.js';
-import { assertId, assertInteger, assertNode, assertNonNegative, assertOneOf, assertPoint, assertPositive, warnUnknownKeys } from './check.js';
+import { assertFinite, assertId, assertInteger, assertNode, assertNonNegative, assertOneOf, assertPair, assertPoint, assertPositive, checkPolicy, warnUnknownKeys } from './check.js';
 
 export type VehicleKind = 'amr' | 'agv' | 'forklift';
 
@@ -267,6 +267,11 @@ export class Fleet implements FlowNode, BusySource, FailableParts {
     warnUnknownKeys((m) => sim.warn(m), `Fleet "${opts.id}"`, opts, ['id', 'waypoints', 'lanes', 'vehicles', 'homes', 'speed', 'handlingTime', 'kind', 'patience', 'carry', 'policy', 'traffic', 'deadlockAfter', 'untangleAfter']);
     warnUnknownKeys((m) => sim.warn(m), `Fleet "${opts.id}" carry`, opts.carry, ['ahead', 'height']);
     if (!(Number.isInteger(opts.vehicles) && opts.vehicles >= 0)) throw new Error(`"${opts.id}": vehicles must be a whole number, 0 or more (got ${opts.vehicles})`);
+    if (opts.vehicles === 0) sim.warn(`"${opts.id}": no vehicles, so loads wait for ever`);
+    if (opts.carry !== undefined && (opts.carry === null || typeof opts.carry !== 'object')) throw new TypeError(`"${opts.id}": carry must be { ahead?, height? }`);
+    assertFinite(opts.id, 'carry.ahead', opts.carry?.ahead);
+    assertFinite(opts.id, 'carry.height', opts.carry?.height);
+    if (opts.homes !== undefined && !(Array.isArray(opts.homes) && opts.homes.every((h) => typeof h === 'string'))) throw new TypeError(`"${opts.id}": homes must be a list of waypoint names`);
     assertPositive(opts.id, 'speed', opts.speed);
     assertNonNegative(opts.id, 'handlingTime', opts.handlingTime);
     assertNonNegative(opts.id, 'patience', opts.patience);
@@ -285,7 +290,7 @@ export class Fleet implements FlowNode, BusySource, FailableParts {
     this.traffic = opts.traffic ?? 'reserve';
     this.deadlockAfter = opts.deadlockAfter ?? Math.max(60, 6 * this.patience);
     this.lastProgress = sim.time;
-    this.policy = opts.policy ?? null;
+    this.policy = checkPolicy((m) => sim.warn(m), `Fleet "${opts.id}"`, opts.id, opts.policy, ['assign', 'dropoff', 'park', 'outranks']);
     const fork = this.kind === 'forklift';
     this.carry = { ahead: opts.carry?.ahead ?? (fork ? 1.1 : 0), height: opts.carry?.height ?? (fork ? 0.15 : 0.38) };
     this.waypointIds = Object.keys(opts.waypoints);
@@ -1263,7 +1268,7 @@ export class Fleet implements FlowNode, BusySource, FailableParts {
 }
 
 function checkPlace(id: string, place: unknown): void {
-  if (place !== undefined && !(Array.isArray(place) && place.length === 2 && place.every((v) => typeof v === 'number' && Number.isFinite(v)))) throw new Error(`"${id}": place must be [dx, dz] with finite numbers (got ${JSON.stringify(place)})`);
+  assertPair(id, 'place', place, 'dx, dz');
 }
 
 /** Where vehicles collect loads. */

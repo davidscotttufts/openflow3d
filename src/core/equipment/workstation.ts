@@ -2,7 +2,7 @@ import type { BusySource, Failable, FlowNode, Load, LoadSize } from '../load.js'
 import { type Frame, type Pose, type Vec3, toWorld } from '../math.js';
 import { BusyTracker } from '../metrics.js';
 import type { Simulation } from '../simulation.js';
-import { assertFinite, assertId, assertInteger, assertNode, assertNonNegative, assertOneOf, assertPoint, checkTime, warnUnknownKeys } from './check.js';
+import { assertFinite, assertId, assertInteger, assertNode, assertNonNegative, assertOneOf, assertPair, assertPoint, checkTime, warnUnknownKeys } from './check.js';
 
 export interface WorkstationOptions {
   id: string;
@@ -114,6 +114,8 @@ export class Workstation implements BusySource, Failable {
     assertNode(opts.id, 'sourceOutput', opts.sourceOutput, false);
     assertNode(opts.id, 'orderOutput', opts.orderOutput, false);
     assertNonNegative(opts.id, 'maxHold', opts.maxHold);
+    assertPair(opts.id, 'operatorAt', opts.operatorAt);
+    if (opts.maxHold !== undefined && !opts.holdSource) sim.warn(`"${opts.id}": maxHold does nothing without holdSource`);
     this.frame = { origin: { ...opts.position }, yaw: opts.yaw ?? 0 };
     this.busy = new BusyTracker(sim.time);
     this.operator = opts.operator ?? 'human';

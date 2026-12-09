@@ -26,6 +26,7 @@ export class Sink implements FlowNode {
     this.id = assertId('Sink', opts);
     warnUnknownKeys((m) => sim.warn(m), `Sink "${opts.id}"`, opts, ['id', 'position', 'onConsume']);
     assertPoint(opts.id, 'position', opts.position);
+    if (opts.onConsume !== undefined && typeof opts.onConsume !== 'function') throw new TypeError(`"${opts.id}": onConsume must be a function`);
     this.position = opts.position ?? { x: 0, y: 0, z: 0 };
     sim.add(this);
   }

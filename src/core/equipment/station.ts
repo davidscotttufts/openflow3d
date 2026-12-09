@@ -2,7 +2,7 @@ import type { FlowNode, Load, LoadSize } from '../load.js';
 import { type Frame, type Pose, type Vec3, toWorld } from '../math.js';
 import { BusyTracker } from '../metrics.js';
 import type { Simulation } from '../simulation.js';
-import { assertFinite, assertId, assertInteger, assertNode, assertNonNegative, assertOneOf, assertPoint, assertPositive, checkTime, warnUnknownKeys } from './check.js';
+import { assertFinite, assertId, assertInteger, assertNode, assertNonNegative, assertOneOf, assertPair, assertPoint, assertPositive, checkTime, warnUnknownKeys } from './check.js';
 import type { Crew } from './crew.js';
 
 export interface StationOptions {
@@ -115,8 +115,10 @@ export class Station implements FlowNode {
     assertOneOf(opts.id, 'operator', opts.operator, ['human', 'none'] as const);
     assertNode(opts.id, 'output', opts.output, false);
     assertFinite(opts.id, 'crewPriority', opts.crewPriority);
-    if (opts.operatorAt !== undefined && !(Array.isArray(opts.operatorAt) && opts.operatorAt.length === 2 && opts.operatorAt.every((v) => Number.isFinite(v)))) throw new Error(`"${opts.id}": operatorAt must be [x, z] with finite numbers (got ${JSON.stringify(opts.operatorAt)})`);
+    assertPair(opts.id, 'operatorAt', opts.operatorAt);
     assertPositive(opts.id, 'slotPitch', opts.slotPitch);
+    const c = opts.crew as Partial<Crew> | null | undefined;
+    if (c !== undefined && typeof c?.request !== 'function') throw new TypeError(`"${opts.id}": crew must be a Crew`);
     if (opts.crew && opts.crewSkill !== undefined && !opts.crew.hasSkill(opts.crewSkill)) throw new Error(`"${opts.id}": crewSkill "${opts.crewSkill}" is a skill nobody in crew "${opts.crew.id}" has`);
     this.frame = { origin: { ...opts.position }, yaw: opts.yaw ?? 0 };
     this.capacity = opts.capacity ?? 1;

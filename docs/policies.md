@@ -22,7 +22,9 @@ answers. It never moves anything itself.
 
 Every part is optional. Leave a decision out, or return `undefined` from it, and
 the built-in rule makes that decision. A run with no policy is exactly what it
-always was.
+always was. A policy that isn't an object, or a decision that isn't a function, throws
+when the equipment is built; a function under a misspelt decision name (`asign`)
+raises a warning naming the decision it probably meant.
 
 ## Writing one
 
