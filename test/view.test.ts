@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { InstancedMesh } from 'three';
-import { Path, Simulation, Sink, Source, Station, Timeline, vec3 } from '../src/core/index.js';
+import { InstancedMesh, Vector3 } from 'three';
+import { Crew, Fleet, Path, Simulation, Sink, Source, Station, Timeline, vec3 } from '../src/core/index.js';
 import { FlowView, defaultDescribeNode, defaultStrings, formatDuration } from '../src/three/index.js';
 
 /** A renderer that draws nothing: enough for FlowView in jsdom (no WebGL there). */
@@ -398,3 +398,52 @@ describe('FlowView walk view', () => {
   });
 });
 
+describe('FlowView riders: ride along with people, vehicles and machines', () => {
+  function riderView() {
+    const sim = new Simulation({ seed: 3 });
+    build(sim);
+    new Fleet(sim, { id: 'fl', kind: 'forklift', waypoints: { a: vec3(0, 0, 6), b: vec3(10, 0, 6) }, lanes: [['a', 'b']], vehicles: 2 });
+    const crew = new Crew(sim, { id: 'crew', home: vec3(2, 0, -4), size: 1, speed: 1 });
+    crew.request({ at: vec3(8, 0, -4), work: 100 });
+    return view({ source: sim });
+  }
+
+  it('lists the riders, selects one (clearing the load), rides it at eye height and hides its body', () => {
+    const { v } = riderView();
+    const ids = v.riders.map((r) => r.id);
+    expect(ids).toEqual(expect.arrayContaining(['fl/vehicle/0', 'fl/vehicle/1', 'crew/member/0', 'st/operator']));
+    expect(v.riders.find((r) => r.id === 'fl/vehicle/1')!.label).toBe('Forklift 2 (fl)');
+    const seen: (string | null)[] = [];
+    v.on('rider', (r) => seen.push(r?.id ?? null));
+    v.select([...v.sim.loads][0]?.id ?? null);
+    v.ride('fl/vehicle/0');
+    expect(v.selected).toBeNull();
+    expect(v.view).toBe('ride');
+    v.renderAt(1);
+    expect(v.camera.position.y).toBeCloseTo(1.9, 1); // a forklift driver's eyes
+    v.selectRider('crew/member/0');
+    v.renderAt(5);
+    // The person walks from x 2 towards x 8 along z -4; the camera is at their eyes, looking +x.
+    expect(v.camera.position.z).toBeCloseTo(-4, 0);
+    expect(v.camera.position.y).toBeGreaterThan(1);
+    const dir = v.camera.getWorldDirection(new Vector3());
+    expect(dir.x).toBeGreaterThan(0.8);
+    expect(seen).toEqual(['fl/vehicle/0', 'crew/member/0']);
+    // Selecting a load clears the rider and its ride.
+    v.select(null);
+    expect(v.rider).toBeNull();
+    expect(v.view).toBe('orbit');
+    expect(seen.at(-1)).toBeNull();
+  });
+
+  it('a station operator can be ridden; unknown ids are a clear error', () => {
+    const { v } = riderView();
+    v.ride('st/operator');
+    v.renderAt(1);
+    expect(v.view).toBe('ride');
+    expect(v.camera.position.x).toBeLessThan(6); // standing beside the station at x 5, facing it
+    expect(() => v.selectRider('nope')).toThrow(/no rider "nope"/);
+    v.setView('orbit');
+    expect(v.rider?.id).toBe('st/operator');
+  });
+});

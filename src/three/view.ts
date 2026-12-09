@@ -31,10 +31,10 @@ import type { FlowNode, Load } from '../core/load.js';
 import { Station } from '../core/equipment/station.js';
 import { StorageAisle } from '../core/equipment/storage.js';
 import { Track } from '../core/track.js';
-import { pose as newPose } from '../core/math.js';
+import { type Pose, pose as newPose } from '../core/math.js';
 import { Simulation } from '../core/simulation.js';
 import { Timeline } from '../core/timeline.js';
-import { type BuildContext, type EquipmentRenderer, type EquipmentVisual, checkViewParts, defaultRenderers, materialCache, shown } from './equipment.js';
+import { type BuildContext, type EquipmentRenderer, type EquipmentVisual, type Rider, checkViewParts, defaultRenderers, materialCache, shown } from './equipment.js';
 import { warnUnknownKeys } from '../core/equipment/check.js';
 import { floorCuts, floorMesh, gridLines } from './ground.js';
 import { HeatLayer, heatGradientCSS } from './heat.js';
@@ -49,6 +49,14 @@ import { type CollisionWorld, simulationWorld } from '../core/collide/index.js';
 
 /** Orbit (free 3D), plan (top-down), ride (behind the selected load) or walk (first person at eye height). */
 export type ViewMode = 'orbit' | 'plan' | 'ride' | 'walk';
+
+/** A person, vehicle or machine the ride view can look out of (`FlowView.riders`). */
+export interface RiderInfo {
+  id: string;
+  label: string;
+  /** Id of the equipment it belongs to (a fleet, a crew, an aisle). */
+  node: string;
+}
 
 /** A text marker pinned to a point in the scene (`FlowView.setMarkers`). */
 export interface ViewMarker {
@@ -186,7 +194,7 @@ export class FlowView {
   /** Simulation time the clock wants to be at; carries fractions of a step between frames. */
   private wanted = 0;
   private bounds = new Box3();
-  private listeners: { select: Listener<Load | null>[]; frame: Listener<FlowView>[] } = { select: [], frame: [] };
+  private listeners: { select: Listener<Load | null>[]; frame: Listener<FlowView>[]; rider: Listener<RiderInfo | null>[] } = { select: [], frame: [], rider: [] };
   private readonly scratchPose = newPose();
   private readonly heatLayer: HeatLayer;
   private readonly lighting: Lighting;
@@ -588,6 +596,7 @@ export class FlowView {
   /** Select a load by id (or null to clear). */
   select(id: number | null): void {
     this.assertLive('select');
+    if (this.riderId !== null) this.setRider(null);
     this.loads.selectedId = id;
     if (id === null && this.mode === 'ride') this.setView('orbit');
     this.emit('select', this.selected);
@@ -610,7 +619,9 @@ export class FlowView {
    */
   on(event: 'select', fn: Listener<Load | null>): () => void;
   on(event: 'frame', fn: Listener<FlowView>): () => void;
-  on(event: 'select' | 'frame', fn: Listener<never>): () => void {
+  /** A person, vehicle or machine was selected (or the selection cleared): see `selectRider`. */
+  on(event: 'rider', fn: Listener<RiderInfo | null>): () => void;
+  on(event: 'select' | 'frame' | 'rider', fn: Listener<never>): () => void {
     const list = this.listeners[event] as Listener<unknown>[];
     list.push(fn as Listener<unknown>);
     return () => {
@@ -621,7 +632,8 @@ export class FlowView {
 
   private emit(event: 'select', v: Load | null): void;
   private emit(event: 'frame', v: FlowView): void;
-  private emit(event: 'select' | 'frame', v: unknown): void {
+  private emit(event: 'rider', v: RiderInfo | null): void;
+  private emit(event: 'select' | 'frame' | 'rider', v: unknown): void {
     // A listener that throws doesn't stop playback or the other listeners (as `sim.on`): its first error is reported.
     for (const fn of (this.listeners[event] as Listener<unknown>[]).slice())
       try {
@@ -648,8 +660,9 @@ export class FlowView {
   setView(mode: ViewMode): void {
     this.assertLive('setView');
     if (!VIEW_MODES.includes(mode)) throw new RangeError(`FlowView.setView: view must be one of ${VIEW_MODES.join(', ')}, got ${String(mode)}`);
-    if (mode === 'ride' && !this.selected) mode = 'orbit';
+    if (mode === 'ride' && !this.selected && !this.rider) mode = 'orbit';
     const prev = this.mode;
+    if (prev === 'ride' && mode !== 'ride') this.showRiderBody(true);
     if (prev === 'walk' && mode !== 'walk') this.leaveWalk();
     this.mode = mode;
     const target = this.controls.target.clone();
@@ -755,6 +768,159 @@ export class FlowView {
     this.plan.right = half * (w / h);
     this.plan.updateProjectionMatrix();
     if (!this.running) this.render();
+  }
+
+  // ------------------------------------------------------------ riders
+
+  private readonly riderIndex = new Map<string, { rider: Rider; node: string }>();
+  private riderId: string | null = null;
+  private readonly riderPose = newPose();
+  private hiddenBody: Object3D | null = null;
+
+  /** Everything that can be ridden: people, vehicles, shuttles, lift carriages (from the renderers' `riders`). */
+  get riders(): RiderInfo[] {
+    return [...this.riderIndex.values()].map(({ rider, node }) => ({ id: rider.id, label: rider.label, node }));
+  }
+
+  /** The selected person, vehicle or machine, or null. */
+  get rider(): RiderInfo | null {
+    const r = this.riderId === null ? undefined : this.riderIndex.get(this.riderId);
+    return r ? { id: r.rider.id, label: r.rider.label, node: r.node } : null;
+  }
+
+  /**
+   * Select a person, vehicle or machine by id (see `riders`), or null to clear.
+   * Selecting one clears the load selection; the ride view (`setView('ride')`)
+   * then looks out through its eyes. Throws on an unknown id.
+   */
+  selectRider(id: string | null): void {
+    this.assertLive('selectRider');
+    if (id !== null && !this.riderIndex.has(id)) {
+      const known = [...this.riderIndex.keys()];
+      throw new RangeError(`FlowView.selectRider: no rider "${String(id)}"${known.length ? ` (there are ${known.length}, e.g. "${known[0]}")` : ' (nothing in this view can be ridden)'}`);
+    }
+    if (id !== null && this.loads.selectedId !== null) {
+      this.loads.selectedId = null;
+      this.emit('select', null);
+    }
+    this.setRider(id);
+    if (id !== null) this.announce(this.strings.selected(this.rider!.label));
+    this.syncFrame();
+    if (!this.running) this.render();
+  }
+
+  /** Select a person, vehicle or machine and ride along with it (`selectRider` then the ride view). */
+  ride(id: string): void {
+    this.selectRider(id);
+    this.setView('ride');
+  }
+
+  private setRider(id: string | null): void {
+    if (id === this.riderId) return;
+    this.showRiderBody(true);
+    this.riderId = id;
+    if (id === null && this.mode === 'ride' && !this.selected) this.setView('orbit');
+    this.emit('rider', this.rider);
+  }
+
+  private riderEye(): Pose | null {
+    const r = this.riderId === null ? undefined : this.riderIndex.get(this.riderId);
+    if (!r) return null;
+    let node: FlowNode;
+    try {
+      node = this.sim.node(r.node);
+    } catch {
+      return null;
+    }
+    return r.rider.eye(node, this.riderPose);
+  }
+
+  private readonly lookAhead = new Vector3();
+
+  private followRider(alpha: number): void {
+    const e = this.riderEye();
+    if (!e) return;
+    if (this.mode !== 'ride') {
+      // Selected, not ridden: the orbit camera keeps it in view as it does a selected load.
+      if (!this.follow) return;
+      const delta = new Vector3(e.x, e.y * 0.6, e.z).sub(this.controls.target).multiplyScalar(alpha);
+      this.controls.target.add(delta);
+      if (this.mode === 'orbit') this.perspective.position.add(delta);
+      else {
+        this.plan.position.x += delta.x;
+        this.plan.position.z += delta.z;
+      }
+      return;
+    }
+    this.showRiderBody(false);
+    const cam = this.perspective;
+    const cp = Math.cos(e.pitch);
+    const want = new Vector3(e.x, e.y, e.z);
+    // Eyes move with the rider; the gaze turns smoothly (people and vehicles turn on the spot).
+    const look = new Vector3(Math.cos(e.yaw) * cp, Math.sin(e.pitch), Math.sin(e.yaw) * cp);
+    if (alpha >= 1 || cam.position.distanceTo(want) > 3) {
+      cam.position.copy(want);
+      this.lookAhead.copy(look);
+    } else {
+      cam.position.lerp(want, Math.min(1, alpha * 3));
+      this.lookAhead.lerp(look, alpha).normalize();
+    }
+    cam.lookAt(cam.position.x + this.lookAhead.x, cam.position.y + this.lookAhead.y, cam.position.z + this.lookAhead.z);
+  }
+
+  /** The ridden body would fill the view: hide it from the camera (layer 1) while riding. */
+  private showRiderBody(show: boolean): void {
+    if (show) {
+      this.hiddenBody?.traverse((o) => o.layers.set(0));
+      this.hiddenBody = null;
+      return;
+    }
+    const body = this.riderId === null ? undefined : this.riderIndex.get(this.riderId)?.rider.object;
+    if (!body || body === this.hiddenBody) return;
+    this.hiddenBody?.traverse((o) => o.layers.set(0));
+    body.traverse((o) => o.layers.set(1));
+    this.hiddenBody = body;
+  }
+
+  /** The rider nearest a canvas pixel position (within 24 px of its body, eye to feet), or null. */
+  pickRider(clientX: number, clientY: number): string | null {
+    if (!this.riderIndex.size) return null;
+    const rect = this.renderer.domElement.getBoundingClientRect();
+    const w = rect.width || 1;
+    const h = rect.height || 1;
+    const cam = this.camera;
+    cam.updateMatrixWorld();
+    const p = new Vector3();
+    const q = new Vector3();
+    const out = newPose();
+    let best: string | null = null;
+    let bestD = 24;
+    for (const [id, { rider, node }] of this.riderIndex) {
+      let n: FlowNode;
+      try {
+        n = this.sim.node(node);
+      } catch {
+        continue;
+      }
+      const e = rider.eye(n, out);
+      if (!e) continue;
+      // The body as a line from the eye down to about the feet, on screen.
+      p.set(e.x, e.y, e.z).project(cam);
+      q.set(e.x, e.y - Math.min(1.5, e.y * 0.9), e.z).project(cam);
+      if (p.z > 1 || p.z < -1 || q.z > 1 || q.z < -1) continue;
+      const ax = rect.left + ((p.x + 1) / 2) * w;
+      const ay = rect.top + ((1 - p.y) / 2) * h;
+      const bx = rect.left + ((q.x + 1) / 2) * w;
+      const by = rect.top + ((1 - q.y) / 2) * h;
+      const len2 = (bx - ax) ** 2 + (by - ay) ** 2;
+      const t = len2 ? Math.max(0, Math.min(1, ((clientX - ax) * (bx - ax) + (clientY - ay) * (by - ay)) / len2)) : 0;
+      const d = Math.hypot(ax + t * (bx - ax) - clientX, ay + t * (by - ay) - clientY);
+      if (d < bestD) {
+        bestD = d;
+        best = id;
+      }
+    }
+    return best;
   }
 
   // ------------------------------------------------------------ walk
@@ -1007,6 +1173,20 @@ export class FlowView {
   }
 
   private updateSelection(): void {
+    if (this.riderId !== null) {
+      const e = this.riderEye();
+      if (!e) {
+        // It has gone (a vehicle that was removed, a rebuilt scene without it).
+        this.setRider(null);
+        return;
+      }
+      this.marker.visible = this.mode !== 'ride';
+      this.marker.position.set(e.x, 0.005, e.z);
+      this.marker.scale.setScalar(1);
+      this.labelEl.textContent = this.riderIndex.get(this.riderId)?.rider.label ?? '';
+      this.labelEl.style.display = 'block';
+      return;
+    }
     const load = this.selected;
     if (!load) {
       if (this.loads.selectedId !== null) {
@@ -1030,8 +1210,13 @@ export class FlowView {
   }
 
   private updateFollow(alpha: number): void {
+    if (this.mode === 'walk') return;
+    if (this.riderId !== null) {
+      this.followRider(alpha);
+      return;
+    }
     const load = this.selected;
-    if (!load || this.mode === 'walk') return;
+    if (!load) return;
     const p = this.sim.poseOf(load, this.scratchPose);
     if (!p) return;
     if (this.mode === 'ride') {
@@ -1246,6 +1431,13 @@ export class FlowView {
     this.downAt = null;
     if (moved > 5) return; // a drag, not a click
     const id = this.pickAt(e.clientX, e.clientY);
+    if (id === null && this.mode !== 'ride') {
+      const r = this.pickRider(e.clientX, e.clientY);
+      if (r !== null) {
+        this.selectRider(r);
+        return;
+      }
+    }
     if (this.mode === 'walk' && id === null) {
       this.walkToPointer(e.clientX, e.clientY);
       return;
@@ -1330,6 +1522,7 @@ export class FlowView {
         const v = r(node, ctx);
         if (v) {
           this.visuals.set(node.id, v);
+          for (const rd of v.riders ?? []) this.riderIndex.set(rd.id, { rider: rd, node: node.id });
           v.object.userData.nodeId = node.id;
           this.equipment.add(v.object);
           break;
@@ -1399,6 +1592,7 @@ export class FlowView {
       this.batchGroup = null;
     }
     this.visuals.clear();
+    this.riderIndex.clear();
     this.models = models;
     this.warnUnusedSlots(models);
     this.buildEquipment();

@@ -205,6 +205,7 @@ function makeView(startAt: number, cam?: number[]) {
   lastSample = -Infinity;
   view.on('frame', onFrame);
   view.on('select', () => sync());
+  view.on('rider', () => sync());
   (globalThis as unknown as { showcase: unknown }).showcase = { view, timeline, runSweep, tour };
   sync();
 }
@@ -278,7 +279,10 @@ for (const b of document.querySelectorAll<HTMLButtonElement>('[data-speed]')) {
 for (const b of document.querySelectorAll<HTMLButtonElement>('[data-view]')) {
   b.onclick = () => {
     view.setView(b.dataset.view as 'orbit' | 'plan' | 'ride' | 'walk');
-    if (b.dataset.view === 'ride' && !view.selected) follow();
+    if (b.dataset.view === 'ride' && !view.selected && !view.rider) {
+      follow();
+      view.setView('ride');
+    }
     sync();
   };
 }

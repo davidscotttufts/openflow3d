@@ -1,4 +1,4 @@
-import { BufferGeometry, CylinderGeometry, DoubleSide, Euler, Float32BufferAttribute, Group, InstancedMesh, type Material, Matrix4, Mesh, MeshStandardMaterial, type Object3D, Quaternion, SphereGeometry, Vector3 } from 'three';
+import { Box3, BufferGeometry, CylinderGeometry, DoubleSide, Euler, Float32BufferAttribute, Group, InstancedMesh, type Material, Matrix4, Mesh, MeshStandardMaterial, type Object3D, Quaternion, SphereGeometry, Vector3 } from 'three';
 import { DOCK_HEIGHT, RAMP_FOOT, TruckDock } from '../core/equipment/dock.js';
 
 import { Crew } from '../core/equipment/crew.js';
@@ -10,7 +10,7 @@ import { WorkstationPort } from '../core/equipment/workstation.js';
 import type { FlowNode } from '../core/load.js';
 import { type Pose, pose } from '../core/math.js';
 import type { Simulation } from '../core/simulation.js';
-import type { BuildContext, EquipmentRenderer } from './equipment.js';
+import type { BuildContext, EquipmentRenderer, Rider } from './equipment.js';
 import { keyOf, ModelAnimator, place } from './models.js';
 import { applyYawPitch, boxMatrix, rectProfile, sweep, unitBox } from './geometry.js';
 
@@ -203,7 +203,7 @@ export const fleetRenderer: EquipmentRenderer = (node, ctx) => {
       });
     };
     update(f);
-    return { object: shadow(g), update };
+    return { object: shadow(g), update, riders: vehicleRiders(f, copies) };
   }
   const bodyColor = f.kind === 'forklift' ? 0xe0882f : f.kind === 'agv' ? 0x4f6d8f : 0x2f3640;
   const bodies = new Movers(v, ctx.material(bodyColor, { roughness: 0.5, metalness: 0.2 }), `fleet:${f.id}:bodies`);
@@ -232,8 +232,71 @@ export const fleetRenderer: EquipmentRenderer = (node, ctx) => {
     extra.done();
   };
   update(f);
-  return { object: shadow(g), update };
+  return { object: shadow(g), update, riders: vehicleRiders(f) };
 };
+
+const _wp = new Vector3();
+const _wq = new Quaternion();
+const _fwd = new Vector3();
+const _box = new Box3();
+
+/**
+ * Ride along with a person (or a humanoid robot): their eyes, a little in front
+ * of the face, looking the way the figure faces (figures face their local +x).
+ */
+export function figureRider(id: string, label: string, o: Object3D, still = false): Rider {
+  let h: number | undefined;
+  const r: Rider = {
+    id,
+    label,
+    object: o,
+    eye: (_n: FlowNode, out: Pose) => {
+      o.updateWorldMatrix(true, false);
+      o.getWorldPosition(_wp);
+      if (h === undefined) {
+        o.updateWorldMatrix(true, true);
+        _box.setFromObject(o);
+        h = _box.isEmpty() ? 1.62 : Math.max(0.5, (_box.max.y - _wp.y) * 0.93);
+      }
+      _fwd.set(1, 0, 0).applyQuaternion(o.getWorldQuaternion(_wq));
+      const yaw = Math.atan2(_fwd.z, _fwd.x);
+      return setEye(out, _wp.x + Math.cos(yaw) * 0.15, _wp.y + h, _wp.z + Math.sin(yaw) * 0.15, yaw, -0.15);
+    },
+  };
+  if (!still) return r;
+  // Someone who stays put (a station's operator): measured once, now, as static equipment may be
+  // merged into batches later and leave its own objects out of the scene.
+  const at = r.eye(null as unknown as FlowNode, pose());
+  return { ...r, eye: (_n, out) => (at ? setEye(out, at.x, at.y, at.z, at.yaw, at.pitch) : null) };
+}
+
+const KIND_NAMES = { forklift: 'Forklift', amr: 'AMR', agv: 'AGV' } as const;
+
+/** A driver's eye on a forklift (seated behind the mast); a camera on the front of an AMR or AGV. */
+function vehicleRiders(f: Fleet, bodies?: Object3D[]): Rider[] {
+  const many = f.vehicles.length > 1;
+  return f.vehicles.map((_, i) => ({
+    id: `${f.id}/vehicle/${i}`,
+    label: `${KIND_NAMES[f.kind]}${many ? ` ${i + 1}` : ''} (${f.id})`,
+    object: bodies?.[i],
+    eye: (n: FlowNode, out: Pose) => {
+      const v = (n as Fleet).vehicles[i];
+      if (!v) return null;
+      const fork = f.kind === 'forklift';
+      const ahead = fork ? -0.35 : 0.4;
+      return setEye(out, v.pos.x + Math.cos(v.yaw) * ahead, v.pos.y + (fork ? 1.9 : 0.55), v.pos.z + Math.sin(v.yaw) * ahead, v.yaw, fork ? -0.12 : -0.08);
+    },
+  }));
+}
+
+function setEye(out: Pose, x: number, y: number, z: number, yaw: number, pitch: number): Pose {
+  out.x = x;
+  out.y = y;
+  out.z = z;
+  out.yaw = yaw;
+  out.pitch = pitch;
+  return out;
+}
 
 // ---------------------------------------------------------------- palletizer and depalletizer
 
@@ -456,7 +519,8 @@ export const crewRenderer: EquipmentRenderer = (node, ctx) => {
     });
   };
   update(node);
-  return { object: g, update };
+  const riders = figures.map((o, i) => figureRider(`${node.id}/member/${i}`, `${node.id}, person ${i + 1}`, o));
+  return { object: g, update, riders };
 };
 
 /**
