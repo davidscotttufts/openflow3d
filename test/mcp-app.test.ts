@@ -43,7 +43,7 @@ describe('MCP Apps view (mock host)', () => {
 
     await import('../src/standalone/mcp-app.js');
     await vi.waitFor(() => expect(fromView.map((m) => m.method)).toContain('ui/notifications/initialized'));
-    expect(fromView[0]).toMatchObject({ jsonrpc: '2.0', method: 'ui/initialize', params: { clientInfo: { name: 'openflow3d' } } });
+    expect(fromView[0]).toMatchObject({ jsonrpc: '2.0', method: 'ui/initialize', params: { appInfo: { name: 'openflow3d' } } });
     expect(mounted).toHaveLength(0);
 
     // A message from elsewhere (not the host) is ignored.
@@ -52,20 +52,21 @@ describe('MCP Apps view (mock host)', () => {
 
     toView({ jsonrpc: '2.0', method: 'ui/notifications/tool-result', params: { structuredContent: { scene: { title: 'Queue', scenario: queue } } } });
     expect(mounted).toEqual([{ title: 'Queue', scenario: queue, view: undefined }]);
-    // Sized from the content: the 3D view is 3:5 of the width (1000 px → 600).
+    // Sized from the content: the 3D view is 3:5 of the width (1000 px → 600),
+    // once on initialize (before the result) and again once the scene is mounted.
     const sizes = () => fromView.filter((m) => m.method === 'ui/notifications/size-changed').map((m) => m.params.height);
-    expect(sizes()).toEqual([600]);
+    expect(sizes()).toEqual([600, 600]);
     // A narrower frame: the view asks for less (but not under 320 px).
     width = 400;
     window.dispatchEvent(new Event('resize'));
-    expect(sizes()).toEqual([600, 320]);
+    expect(sizes()).toEqual([600, 600, 320]);
     // Panels taller than the view: it asks for enough to show them.
     kpisBottom = 700;
     window.dispatchEvent(new Event('resize'));
-    expect(sizes()).toEqual([600, 320, 708]);
+    expect(sizes()).toEqual([600, 600, 320, 708]);
     // Nothing changed: no repeat message.
     window.dispatchEvent(new Event('resize'));
-    expect(sizes()).toHaveLength(3);
+    expect(sizes()).toHaveLength(4);
 
     // The same result again does not mount twice; teardown is answered.
     toView({ jsonrpc: '2.0', method: 'ui/notifications/tool-result', params: { structuredContent: { scene: { title: 'Queue', scenario: queue } } } });
