@@ -36,7 +36,7 @@ export interface CrewOptions {
   shifts?: [number, number][];
   /** A break of `length` seconds once a person has worked `after` seconds since the last one (taken between tasks). Both are required. */
   breaks?: { after: number; length: number };
-  /** Work slows by this share per hour worked since the last break (0.05: 5% slower after an hour). Default 0. */
+  /** Work slows by this share per hour worked since the last break (0.05: 5% slower after an hour), 0 to 1. Default 0. */
   fatigue?: number;
   /** Learning curve: the first task takes `first` times as long (1 to 10), and the extra halves every `halfLife` tasks a person does. Both are required. */
   learning?: { first: number; halfLife: number };
@@ -171,6 +171,7 @@ export class Crew implements FlowNode, BusySource {
     if (opts.walkGraph) for (const [k, p] of Object.entries(opts.walkGraph.waypoints ?? {})) assertPoint(opts.id, `walkGraph.waypoints.${k}`, p, true);
     assertPositive(opts.id, 'speed', opts.speed);
     assertNonNegative(opts.id, 'fatigue', opts.fatigue);
+    if (opts.fatigue !== undefined && opts.fatigue > 1) throw new RangeError(`"${opts.id}": fatigue must be 0 to 1, the share work slows per hour (got ${opts.fatigue})`);
     // breaks and learning must be objects with their fields: learning: NaN (falsy) or a misspelt field ("frist") used to be ignored.
     for (const [f, keys] of [['breaks', ['after', 'length']], ['learning', ['first', 'halfLife']]] as const) {
       const v = opts[f] as Record<string, unknown> | undefined;

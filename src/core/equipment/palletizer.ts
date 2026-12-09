@@ -2,7 +2,7 @@ import type { BusySource, FlowNode, Load, LoadInit, LoadSize } from '../load.js'
 import { type Frame, type Pose, type Vec3, pose, toWorld } from '../math.js';
 import { BusyTracker } from '../metrics.js';
 import type { Simulation } from '../simulation.js';
-import { assertFinite, assertId, assertInteger, assertNode, assertNonNegative, assertPoint, assertSizes, warnUnknownKeys } from './check.js';
+import { assertFinite, assertId, assertInteger, assertNode, assertNonNegative, assertOneOf, assertPoint, assertSizes, warnUnknownKeys } from './check.js';
 
 /**
  * What is on a pallet, in `pallet.data.stack`, so views can draw it as it is: `cases`
@@ -50,6 +50,14 @@ export interface PalletizerOptions {
   output?: FlowNode;
   /** The pallet load to create. Default: kind "pallet", 1.2 × 0.8 m, height of the stack. */
   pallet?: LoadInit;
+  /**
+   * A case whose footprint is bigger than the pallet's (either way round):
+   * `'warn'` (default) stacks it anyway, overhanging, with a warning;
+   * `'refuse'` doesn't take it, so it waits where it is, counted once per
+   * size in `<id>.oversize`, with a warning (as a storage aisle does with a
+   * load too big for its slots).
+   */
+  overhang?: 'warn' | 'refuse';
 }
 
 /**
@@ -93,7 +101,7 @@ export class Palletizer implements FlowNode, BusySource {
     private readonly opts: PalletizerOptions,
   ) {
     this.id = assertId('Palletizer', opts);
-    warnUnknownKeys((m) => sim.warn(m), `Palletizer "${opts.id}"`, opts, ['id', 'position', 'yaw', 'perLayer', 'layers', 'cycleTime', 'output', 'pallet']);
+    warnUnknownKeys((m) => sim.warn(m), `Palletizer "${opts.id}"`, opts, ['id', 'position', 'yaw', 'perLayer', 'layers', 'cycleTime', 'output', 'pallet', 'overhang']);
     assertPoint(opts.id, 'position', opts.position, true);
     assertFinite(opts.id, 'yaw', opts.yaw);
     assertInteger(opts.id, 'perLayer', opts.perLayer);
@@ -101,6 +109,7 @@ export class Palletizer implements FlowNode, BusySource {
     assertNonNegative(opts.id, 'cycleTime', opts.cycleTime);
     assertNode(opts.id, 'output', opts.output, false);
     assertSizes(opts.id, 'pallet', opts.pallet);
+    assertOneOf(opts.id, 'overhang', opts.overhang, ['warn', 'refuse'] as const);
     this.frame = { origin: { ...opts.position }, yaw: opts.yaw ?? 0 };
     this.perLayer = opts.perLayer ?? 4;
     this.layers = opts.layers ?? 3;
@@ -125,7 +134,33 @@ export class Palletizer implements FlowNode, BusySource {
     return this.perLayer * this.layers;
   }
 
+  /** True if a case of this size fits on the pallet's footprint, either way round (a size the asker doesn't know counts as fitting). */
+  fitsPallet(c: LoadSize): boolean {
+    const PL = this.opts.pallet?.length ?? 1.2;
+    const PW = this.opts.pallet?.width ?? 0.8;
+    const L = c.length;
+    const W = c.width ?? 0;
+    const fit = (a: number, b: number) => a <= b + 1e-6;
+    return (fit(L, PL) && fit(W, PW)) || (fit(W, PL) && fit(L, PW));
+  }
+
+  /** Case sizes already warned about as bigger than the pallet. */
+  private readonly overhung = new Set<string>();
+
+  private overhangWarn(c: LoadSize): void {
+    const key = `${c.length} × ${c.width ?? '?'}`;
+    if (this.overhung.has(key)) return;
+    this.overhung.add(key);
+    const refuse = this.opts.overhang === 'refuse';
+    if (refuse) this.sim.metrics.inc(`${this.id}.oversize`);
+    this.sim.warn(`"${this.id}": a ${key} m case overhangs the ${this.opts.pallet?.length ?? 1.2} × ${this.opts.pallet?.width ?? 0.8} m pallet${refuse ? '; it is refused and waits where it is' : ''}`);
+  }
+
   canAccept(_load: LoadSize): boolean {
+    if (this.opts.overhang === 'refuse' && !this.fitsPallet(_load)) {
+      this.overhangWarn(_load);
+      return false;
+    }
     return !this.down && !this.placing && !this.finished && this.stack.length < this.size;
   }
 
@@ -135,11 +170,7 @@ export class Palletizer implements FlowNode, BusySource {
     load.holder = this;
     load.log(sim.time, this.id, 'enter');
     this.stack.push(load);
-    const PL = this.opts.pallet?.length ?? 1.2;
-    const PW = this.opts.pallet?.width ?? 0.8;
-    const fit = (a: number, b: number) => a <= b + 1e-6;
-    if (!((fit(load.length, PL) && fit(load.width, PW)) || (fit(load.width, PL) && fit(load.length, PW))))
-      sim.warn(`"${this.id}": a ${load.length} × ${load.width} m case overhangs the ${PL} × ${PW} m pallet`);
+    if (!this.fitsPallet(load)) this.overhangWarn(load);
     this.placing = true;
     this.busy.set(sim.time, true);
     const duration = this.opts.cycleTime ?? 6;

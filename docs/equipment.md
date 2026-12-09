@@ -184,6 +184,7 @@ Utilisation is the share of carriers that are loaded.
 - **Depalletizer:** sends a pallet's cases on one by one. Then the empty pallet leaves through `palletOutput`, or is removed. How many cases: the pallet's `data.cases` (a list, one entry per case, as the palletizer writes it, or a whole number), else `cases` (default 12). A pallet whose `data.cases` is an empty list sends no cases; any other kind of `data.cases` throws when the pallet arrives. Without an `output`, cases are removed as they come off.
 - **Counts:** `perLayer`, `layers` and `cases` are whole numbers, 1 or more. The `pallet` and `case` sizes are checked when built.
 - **Layers:** the palletizer lays each layer out to suit the case size. If `perLayer` cases don't fit on one layer, the stack gets more layers.
+- **Cases bigger than the pallet:** a case whose footprint doesn't fit the pallet's (either way round) is stacked anyway, overhanging, with a warning (`overhang: 'warn'`, the default). With `overhang: 'refuse'` the palletizer doesn't take it: the case waits where it is, counted once per size in `<id>.oversize`, with a warning, as a storage aisle does with a load too big for its slots. The pallet being built isn't closed early.
 - **Random destinations:** a `dest` given as a list draws one entry at random for each load.
 
 ## Truck dock
@@ -357,7 +358,7 @@ new Crew(sim, {
 new Station(sim, { id: 'pack1', ..., crew, crewSkill: 'pack' });
 ```
 
-- `breaks` and `learning` need both their keys (a misspelt one, such as `afer`, warns and the missing key throws). `learning.first` is 1 to 10. `size` is at most 10 000.
+- `breaks` and `learning` need both their keys (a misspelt one, such as `afer`, warns and the missing key throws). `learning.first` is 1 to 10. `fatigue` is 0 to 1. `size` is at most 10 000.
 - `state` can be `break` or `off` as well as `idle`, `walking` and `working`.
 - Metrics: counter `<id>.breaks`, stats `<id>.breakTime` and `<id>.offShift`.
 - Utilisation counts all the time, so time off shift lowers it.

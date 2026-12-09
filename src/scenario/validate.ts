@@ -39,7 +39,7 @@ const KNOWN: Record<string, string[]> = {
   sorter: ['type', 'id', 'path', 'carriers', 'pitch', 'speed', 'style', 'maxLaps', 'inducts', 'chutes', 'policy'],
   workstation: ['type', 'id', 'position', 'yaw', 'orderPorts', 'sourcePorts', 'holdSource', 'maxHold', 'pickTime', 'sourceOutput', 'orderOutput', 'operator', 'operatorAt'],
   fleet: ['type', 'id', 'kind', 'vehicles', 'speed', 'handlingTime', 'patience', 'traffic', 'waypoints', 'lanes', 'homes', 'pickups', 'dropoffs', 'policy', 'carry'],
-  palletizer: ['type', 'id', 'position', 'yaw', 'perLayer', 'layers', 'cycleTime', 'output', 'pallet'],
+  palletizer: ['type', 'id', 'position', 'yaw', 'perLayer', 'layers', 'cycleTime', 'output', 'pallet', 'overhang'],
   depalletizer: ['type', 'id', 'position', 'yaw', 'cycleTime', 'cases', 'case', 'output', 'palletOutput'],
   dock: ['type', 'id', 'position', 'yaw', 'mode', 'interval', 'firstAt', 'capacity', 'handlingTime', 'load', 'output', 'maxDwell', 'maneuverTime', 'unloadTo', 'trailer'],
   station: ['type', 'id', 'position', 'yaw', 'capacity', 'processTime', 'output', 'slotPitch', 'columns', 'operator', 'operatorAt', 'crew', 'crewPriority', 'crewSkill'],
@@ -327,7 +327,7 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
             if (a === b) err(`${p}.shifts[${j}]`, `start and end are the same time of day (${a} s), so the shift has no length; for round-the-clock work leave out shifts or use [0, 86400]`);
           });
         if (n.breaks !== undefined && !(isObj(n.breaks) && isNum(n.breaks.after) && n.breaks.after > 0 && isNum(n.breaks.length) && n.breaks.length >= 0)) err(`${p}.breaks`, 'must be { after > 0, length ≥ 0 } in seconds');
-        if (n.fatigue !== undefined && !(isNum(n.fatigue) && n.fatigue >= 0)) err(`${p}.fatigue`, 'must be ≥ 0');
+        if (n.fatigue !== undefined && !(isNum(n.fatigue) && n.fatigue >= 0 && n.fatigue <= 1)) err(`${p}.fatigue`, 'must be 0 to 1 (the share work slows per hour; 0.05 is 5%)');
         if (n.learning !== undefined && !(isObj(n.learning) && isNum(n.learning.first) && n.learning.first >= 1 && n.learning.first <= 10 && isNum(n.learning.halfLife) && n.learning.halfLife > 0)) err(`${p}.learning`, 'must be { first 1–10 (how many times slower at first), halfLife > 0 }');
         if (n.skills !== undefined && !(Array.isArray(n.skills) && n.skills.every((x) => Array.isArray(x) && x.every((v) => typeof v === 'string')))) err(`${p}.skills`, 'must be a list of skill lists, one per person');
         if (n.walkGraph !== undefined) {
@@ -468,6 +468,7 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
         positive(n, 'cycleTime', p, { min: 0 });
         out(n, 'output', p);
         load(n.pallet, `${p}.pallet`);
+        if (n.overhang !== undefined && n.overhang !== 'warn' && n.overhang !== 'refuse') err(`${p}.overhang`, 'must be "warn" or "refuse"');
         break;
       case 'depalletizer':
         unknownKeys(n, 'depalletizer', p);
