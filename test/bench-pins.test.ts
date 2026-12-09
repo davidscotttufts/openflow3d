@@ -45,16 +45,16 @@ const r1 = (x: number) => Math.round(x * 10) / 10;
 const r2 = (x: number) => Math.round(x * 100) / 100;
 
 describe.skipIf(!tsxCli && !requireTsx)('published benchmark figures', () => {
-  it('bench/dispatch.ts, corridor, reserve, 30 held-out seeds: 69.2 -> 73.5 loads/h, +4.3 [2.2, 6.4], significant', async () => {
+  it('bench/dispatch.ts, corridor, reserve, 30 held-out seeds: 69.2 -> 75.2 loads/h, +6.0 [3.9, 8.0], significant', async () => {
     if (!tsxCli) throw new Error('tsx (a devDependency) is not installed: run `npm ci` (or point OF3D_TSX at tsx/esm/api)');
     const r = await bench('dispatch.ts', ['--json', 'corridor', 'reserve']);
-    expect(r.weights.map((w: number) => Math.round(w * 1000) / 1000)).toEqual([-2.941, -0.766, 2.818, -0.157]);
+    expect(r.weights.map((w: number) => Math.round(w * 1000) / 1000)).toEqual([-5, -0.471, 4.357, -1.597]);
     const d = r.trained.find((x: { kpi: string }) => x.kpi === 'Delivered / h');
-    expect([d.base.mean, d.variant.mean, d.diff.mean, d.diff.low, d.diff.high].map(r1)).toEqual([69.2, 73.5, 4.3, 2.2, 6.4]);
+    expect([d.base.mean, d.variant.mean, d.diff.mean, d.diff.low, d.diff.high].map(r1)).toEqual([69.2, 75.2, 6, 3.9, 8]);
     expect(d.significant).toBe(true);
   }, 600_000);
 
-  it('bench/pibt-grid.ts: PIBT delivers 1.85× to 7.73× what reservation does, never stalls', async () => {
+  it('bench/pibt-grid.ts: PIBT delivers 1.85× to 7.73× what reservation does; fleet-wide and per-vehicle standstills', async () => {
     if (!tsxCli) throw new Error('tsx (a devDependency) is not installed: run `npm ci` (or point OF3D_TSX at tsx/esm/api)');
     const rows = await bench('pibt-grid.ts', ['--json']);
     expect(rows.map((r: { vehicles: number; reserve: number; pibt: number; ratio: number; lockups: number }) => [r.vehicles, Math.round(r.reserve * 20), Math.round(r.pibt * 20), r2(r.ratio), r.lockups])).toEqual([
@@ -65,5 +65,21 @@ describe.skipIf(!tsxCli && !requireTsx)('published benchmark figures', () => {
       [32, 1633, 6698, 4.1, 77],
     ]);
     for (const r of rows) expect(r.stallPibt).toBeLessThan(10);
+    // docs/equipment.md: fleet-wide, no vehicle started a move for at most 4.4 s; per vehicle on its way, the longest standstill.
+    expect(Math.max(...rows.map((r: { stallPibt: number }) => r.stallPibt))).toBeCloseTo(4.4, 5);
+    expect(rows.map((r: { stillPibt: number; stillReserve: number }) => [Math.round(r.stillPibt), Math.round(r.stillReserve)])).toEqual([
+      [24, 94],
+      [58, 1042],
+      [124, 997],
+      [194, 967],
+    ]);
+  }, 600_000);
+
+  it('bench/lockup-fuzz.ts: 300 random corridors with spurs and fewer vehicles than spurs all recover from every lockup', async () => {
+    if (!tsxCli) throw new Error('tsx (a devDependency) is not installed: run `npm ci` (or point OF3D_TSX at tsx/esm/api)');
+    const r = await bench('lockup-fuzz.ts', ['--json', '--cases', '300']);
+    // Before the one-at-a-time rescue, about one case in eight locked up for good.
+    expect(r.stuck).toEqual([]);
+    expect([r.cases, r.lockedUpCases, r.lockups, r.maxGap]).toEqual([300, 149, 1597, 760]);
   }, 600_000);
 });

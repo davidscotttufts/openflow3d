@@ -136,7 +136,11 @@ export class VerticalLift implements FlowNode, BusySource {
     this.transferTime = opts.transferTime ?? 1.5;
     this.mover = new Mover(this.levels[0] as number, { speed: opts.speed ?? 2, accel: opts.accel ?? 2 });
     this.busy = new BusyTracker(sim.time);
-    this.outputs = this.levels.map((_, k) => opts.output?.(k) ?? null);
+    this.outputs = this.levels.map((_, k) => {
+      const node = opts.output?.(k) ?? null;
+      if (node !== null) assertNode(this.id, `output(${k})`, node);
+      return node;
+    });
     sim.add(this);
     this.inlets = this.levels.map((_, k) => sim.add(new LiftInlet(this, `${opts.id}.in${k}`, k, opts.queueCapacity ?? 2)));
   }

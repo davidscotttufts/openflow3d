@@ -164,7 +164,7 @@ these results were run, and training is the same as before. Results:
 
 | Layout, traffic | Built-in rule | Trained | Difference [95% interval] |
 |---|---|---|---|
-| Corridor, reserve | 69.2 loads/h | 73.5 loads/h | +4.3 [2.2, 6.4] |
+| Corridor, reserve | 69.2 loads/h | 75.2 loads/h | +6.0 [3.9, 8.0] |
 | Corridor, pibt | 15.9 loads/h | 49.5 loads/h | +33.6 [20.0, 47.2] |
 | Loop, reserve | 255 s in system | 252 s | −3.1 [−5.8, −0.4] |
 | Loop, pibt | 305 s in system | 298 s | −7.2 [−12.4, −2.0] |
@@ -173,13 +173,18 @@ All four differences are significant at 95%. A random choice does no better
 than the rule on the corridor, and on the loop it is slightly worse (+3.5 s
 and +2.9 s in system, both significant).
 
-**Corridor, reserve.** The trained weights deliver about 6% more than the
-rule: more on 26 of the 30 seeds, the same on one, less on three (at
-worst 48.5 loads/h). The rule delivers 64–74 loads/h on each of the 30
+**Corridor, reserve.** The trained weights deliver about 9% more than the
+rule: more on 29 of the 30 seeds, less on one (at worst 48.5 loads/h).
+These figures changed when the fleet gained a third lockup rescue (one
+vehicle at a time, see `traffic` in [equipment](equipment.md)): it frees
+candidates that used to freeze for good during training, so training now
+ends at other weights. Before, the trained row read 73.5 loads/h,
++4.3 [2.2, 6.4]. The rule's figures, the PIBT row and both loop rows were
+re-run with the same seeds and protocol and are unchanged. The rule delivers 64–74 loads/h on each of the 30
 seeds: the fleet's lockup rescue (see `traffic` in
 [equipment](equipment.md)) gets it going again every time. The trained
-weights `[-2.941, -0.766, 2.818, -0.157]` favour near pickups with many loads
-waiting. Mean time in system also falls, from 1231 s to 540 s, but don't read
+weights `[-5, -0.471, 4.357, -1.597]` favour near pickups with many loads
+waiting. Mean time in system also falls, from 1231 s to 548 s, but don't read
 that as a win: it counts delivered loads only. The corridor is overloaded
 (demand is about 118 loads/h), and the trained weights leave the two far
 pickups full at the end of every run while serving the near ones. A

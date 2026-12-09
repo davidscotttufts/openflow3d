@@ -1,4 +1,4 @@
-import { type Dist, checkDist, sample } from '../dist.js';
+import { type Dist, checkDist, mean, sample } from '../dist.js';
 import type { BusySource, FlowNode, Load, LoadInit, LoadSize } from '../load.js';
 import { type Frame, type Pose, type Vec3, toWorld } from '../math.js';
 import { BusyTracker } from '../metrics.js';
@@ -122,7 +122,11 @@ export class TruckDock implements FlowNode, BusySource {
     else {
       const err = checkDist(opts.interval, { nonNegative: true });
       if (err) throw new Error(`"${id}": interval ${err} (got ${JSON.stringify(opts.interval)})`);
+      // A distribution that averages 0 s would bring a truck every step, as `interval: 0` would.
+      if (!(mean(opts.interval) > 0)) throw new RangeError(`"${id}": interval must average more than 0 s (got ${JSON.stringify(opts.interval)})`);
     }
+    if (opts.trailer !== undefined && (opts.trailer === null || typeof opts.trailer !== 'object' || Array.isArray(opts.trailer)))
+      throw new TypeError(`"${id}": trailer must be { length?, width?, height? } (got ${JSON.stringify(opts.trailer)})`);
     assertFinite(id, 'yaw', opts.yaw);
     assertNode(id, 'output', opts.output, false);
     if (opts.make !== undefined && typeof opts.make !== 'function') throw new TypeError(`"${id}": make must be a function`);
@@ -213,6 +217,7 @@ export class TruckDock implements FlowNode, BusySource {
 
   /** How many loads of this size fit in the trailer: 0 for a load bigger than the trailer. */
   fits(load: LoadSize): number {
+    assertSizes(this.id, 'fits: load', load ?? null);
     const p = this.packing(load);
     return p.across * p.up * p.deep;
   }

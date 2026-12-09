@@ -2,7 +2,7 @@ import type { BusySource, FlowNode, Load, LoadInit, LoadSize } from '../load.js'
 import { type Frame, type Pose, type Vec3, pose, toWorld } from '../math.js';
 import { BusyTracker } from '../metrics.js';
 import type { Simulation } from '../simulation.js';
-import { assertFinite, assertId, assertInteger, assertNode, assertNonNegative, assertOneOf, assertPoint, assertSizes, warnUnknownKeys } from './check.js';
+import { assertFinite, assertId, assertInteger, assertNode, assertNonNegative, assertOneOf, assertPoint, assertSizes, LOAD_KEYS, warnUnknownKeys } from './check.js';
 
 /**
  * What is on a pallet, in `pallet.data.stack`, so views can draw it as it is: `cases`
@@ -102,6 +102,7 @@ export class Palletizer implements FlowNode, BusySource {
   ) {
     this.id = assertId('Palletizer', opts);
     warnUnknownKeys((m) => sim.warn(m), `Palletizer "${opts.id}"`, opts, ['id', 'position', 'yaw', 'perLayer', 'layers', 'cycleTime', 'output', 'pallet', 'overhang']);
+    warnUnknownKeys((m) => sim.warn(m), `Palletizer "${opts.id}" pallet`, opts.pallet, LOAD_KEYS);
     assertPoint(opts.id, 'position', opts.position, true);
     assertFinite(opts.id, 'yaw', opts.yaw);
     assertInteger(opts.id, 'perLayer', opts.perLayer);
@@ -318,6 +319,7 @@ export class Depalletizer implements FlowNode, BusySource {
   ) {
     this.id = assertId('Depalletizer', opts);
     warnUnknownKeys((m) => sim.warn(m), `Depalletizer "${opts.id}"`, opts, ['id', 'position', 'yaw', 'cycleTime', 'cases', 'case', 'make', 'output', 'palletOutput']);
+    warnUnknownKeys((m) => sim.warn(m), `Depalletizer "${opts.id}" case`, opts.case, LOAD_KEYS);
     assertPoint(opts.id, 'position', opts.position, true);
     assertFinite(opts.id, 'yaw', opts.yaw);
     assertNonNegative(opts.id, 'cycleTime', opts.cycleTime);

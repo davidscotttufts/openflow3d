@@ -436,6 +436,45 @@ describe('FlowView riders: ride along with people, vehicles and machines', () =>
     expect(seen.at(-1)).toBeNull();
   });
 
+  it('a paused seek brings the ride camera along (riding a person, or a load), and leaves an unfollowed orbit camera alone', () => {
+    const tl = new Timeline(
+      (sim) => {
+        const crew = new Crew(sim, { id: 'crew', home: vec3(2, 0, -4), size: 1, speed: 1 });
+        crew.request({ at: vec3(8, 0, -4), work: 100 });
+        const sink = new Sink(sim, { id: 'k' });
+        const t = sim.track({ id: 't', path: Path.line(vec3(0, 0.8, 4), vec3(40, 0.8, 4)), speed: 1 }).connect(sink);
+        new Source(sim, { id: 'in', output: t, interval: 1000 });
+      },
+      { seed: 1 },
+    );
+    const { v } = view({ source: tl });
+    // Nothing followed or ridden: a paused seek doesn't move the orbit camera.
+    v.renderAt(1);
+    const still = v.camera.position.clone();
+    v.seek(6);
+    expect(v.camera.position.distanceTo(still)).toBe(0);
+    // Riding the person walking from x 2 to x 8: seek(8) alone (no renderAt) moves the camera with them.
+    v.ride('crew/member/0');
+    v.renderAt(1);
+    const x1 = v.camera.position.x;
+    v.seek(8);
+    expect(v.camera.position.x).toBeGreaterThan(x1 + 3);
+    // Riding a load on a 1 m/s belt: seek(20) moves the camera about 18 m along.
+    v.renderAt(2);
+    v.select([...v.sim.loads][0]!.id);
+    v.setView('ride');
+    v.renderAt(2);
+    const x2 = v.camera.position.x;
+    v.seek(20);
+    expect(v.camera.position.x - x2).toBeGreaterThan(15);
+    // Following the load in orbit: the view's target follows it on a paused seek too.
+    v.setView('orbit');
+    v.renderAt(20);
+    const target = v.controls.target.x;
+    v.seek(25);
+    expect(v.controls.target.x - target).toBeGreaterThan(4);
+  });
+
   it('a station operator can be ridden; unknown ids are a clear error', () => {
     const { v } = riderView();
     v.ride('st/operator');

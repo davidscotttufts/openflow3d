@@ -586,7 +586,11 @@ export class FlowView {
     else sim.advanceTo(t, this.maxSeekSteps);
     this.wanted = this.sim.time;
     this.syncFrame();
-    if (!this.running) this.render();
+    // Paused, the frame loop won't move a ride or follow camera: bring it along now (a no-op with nothing followed or ridden).
+    if (!this.running) {
+      this.updateFollow(1);
+      this.render();
+    }
   }
 
   /**

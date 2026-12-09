@@ -44,6 +44,20 @@ export function assertInteger(id: string, field: string, value: number | undefin
   if (value !== undefined && !(typeof value === 'number' && Number.isInteger(value) && value >= min)) fail(id, field, shown(value), `a whole number, ${min} or more`);
 }
 
+/** A whole number from `min` to `max` (a size with a bound, so a typo is an error rather than an out-of-memory crash). */
+export function assertBounded(id: string, field: string, value: number | undefined, min: number, max: number): void {
+  assertInteger(id, field, value, min);
+  if (value !== undefined && value > max) fail(id, field, value, `at most ${max.toLocaleString('en-US')}; is there a typo?`);
+}
+
+/** The keys of a load description (`LoadInit`), for warning about misspelt ones in nested options. */
+export const LOAD_KEYS: readonly string[] = ['kind', 'length', 'width', 'height', 'dest', 'color', 'data'];
+
+/** A value of this type, when given: a callback that is a function, or a flag that is a boolean (a string such as "no" would otherwise count as true). */
+export function assertType(id: string, field: string, value: unknown, type: 'function' | 'boolean'): void {
+  if (value !== undefined && typeof value !== type) fail(id, field, shown(value), `a ${type}`);
+}
+
 /** One of a fixed set of strings (catches typos such as "recirc" for "recirculate"). */
 export function assertOneOf<T extends string>(id: string, field: string, value: T | undefined, allowed: readonly T[]): void {
   if (value !== undefined && !allowed.includes(value)) fail(id, field, JSON.stringify(value), `one of ${allowed.map((a) => JSON.stringify(a)).join(', ')}`);

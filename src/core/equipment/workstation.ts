@@ -2,7 +2,7 @@ import type { BusySource, Failable, FlowNode, Load, LoadSize } from '../load.js'
 import { type Frame, type Pose, type Vec3, toWorld } from '../math.js';
 import { BusyTracker } from '../metrics.js';
 import type { Simulation } from '../simulation.js';
-import { assertFinite, assertId, assertInteger, assertNode, assertNonNegative, assertOneOf, assertPair, assertPoint, checkTime, warnUnknownKeys } from './check.js';
+import { assertFinite, assertId, assertInteger, assertNode, assertNonNegative, assertOneOf, assertPair, assertPoint, assertType, checkTime, warnUnknownKeys } from './check.js';
 
 export interface WorkstationOptions {
   id: string;
@@ -115,6 +115,9 @@ export class Workstation implements BusySource, Failable {
     assertNode(opts.id, 'orderOutput', opts.orderOutput, false);
     assertNonNegative(opts.id, 'maxHold', opts.maxHold);
     assertPair(opts.id, 'operatorAt', opts.operatorAt);
+    assertType(opts.id, 'picks', opts.picks, 'function');
+    assertType(opts.id, 'orderDone', opts.orderDone, 'function');
+    if (typeof opts.holdSource !== 'function') assertType(opts.id, 'holdSource', opts.holdSource, 'boolean');
     if (opts.maxHold !== undefined && !opts.holdSource) sim.warn(`"${opts.id}": maxHold does nothing without holdSource`);
     this.frame = { origin: { ...opts.position }, yaw: opts.yaw ?? 0 };
     this.busy = new BusyTracker(sim.time);
@@ -178,7 +181,7 @@ export class Workstation implements BusySource, Failable {
     if (n === undefined || n === null) return;
     if (typeof n !== 'object' || Array.isArray(n)) throw new Error(`"${this.id}": order load ${order.id} has data.need ${JSON.stringify(n)}; it must be an object of SKU → units`);
     for (const [sku, q] of Object.entries(n)) {
-      if (!(typeof q === 'number' && Number.isFinite(q))) throw new Error(`"${this.id}": order load ${order.id} has data.need.${sku} = ${typeof q === 'string' ? JSON.stringify(q) : String(q)}; each quantity must be a finite number of units`);
+      if (!(typeof q === 'number' && Number.isFinite(q) && q >= 0)) throw new Error(`"${this.id}": order load ${order.id} has data.need.${sku} = ${typeof q === 'string' ? JSON.stringify(q) : String(q)}; each quantity must be a finite number of units, 0 or more`);
     }
   }
 

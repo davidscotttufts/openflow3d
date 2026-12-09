@@ -359,8 +359,23 @@ export class PickRelease {
     return this.ordersAdded - this.ordersDone;
   }
 
-  /** Add an order's lines to the backlog. */
+  /**
+   * Add an order's lines to the backlog. The order needs a finite `createdAt`
+   * and a non-empty list of `lines`, each `{ order, sku }` with `order` the
+   * order itself (as `OrderStream` makes them); anything else throws.
+   */
   add(order: Order): void {
+    const bad = (field: string, want: string, got: unknown): never => {
+      throw new TypeError(`PickRelease "${this.id}": add: ${field} must be ${want} (got ${typeof got === 'string' ? JSON.stringify(got) : String(got)})`);
+    };
+    if (!order || typeof order !== 'object') bad('the order', 'an object', order);
+    if (!(typeof order.createdAt === 'number' && Number.isFinite(order.createdAt))) bad('createdAt', 'a finite number', order.createdAt);
+    if (!Array.isArray(order.lines) || !order.lines.length) bad('lines', 'a non-empty list', order.lines);
+    order.lines.forEach((l, i) => {
+      if (!l || typeof l !== 'object') bad(`lines[${i}]`, 'an object', l);
+      if (typeof l.sku !== 'string') bad(`lines[${i}].sku`, 'a string', l.sku);
+      if (l.order !== order) bad(`lines[${i}].order`, 'the order itself', l.order);
+    });
     if (order.completedAt === undefined) this.ordersAdded++;
     for (const line of order.lines) this.backlog.push(line);
     this.pass();
