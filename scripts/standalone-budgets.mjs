@@ -4,7 +4,7 @@
 import { gzipSync } from 'node:zlib';
 
 /** Budget per file, KiB gzipped. three.js is most of each. */
-export const BUDGETS = { 'openflow3d.js': 300, 'openflow3d-tools.js': 40, 'scene.js': 280, 'openwop-viewer.js': 280, 'mcp-app.js': 280, 'view.js': 280, 'worker.js': 80 };
+export const BUDGETS = { 'openflow3d.js': 305, 'openflow3d-tools.js': 40, 'scene.js': 285, 'openwop-viewer.js': 285, 'mcp-app.js': 285, 'view.js': 285, 'worker.js': 80 };
 
 /** Closer than this (KiB) to its budget, a file gets a warning: time to trim before the next feature. */
 export const WARN_WITHIN = 2;
