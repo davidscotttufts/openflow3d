@@ -30,10 +30,12 @@ such a link, so the page treats the fragment as untrusted input:
 - Before anything runs it refuses: more than 32,768 characters of data; data
   that unpacks to more than 1 MiB (unpacking stops at the cap, so a deflate
   bomb can't fill memory); characters outside base64url; bytes that are not
-  UTF-8; JSON that does not parse, or has a `__proto__`, `constructor` or
-  `prototype` key anywhere; fields other than the title (at most 200
-  characters) and the scenario; and a scenario `validateScenario` refuses,
-  limits included (`SCENARIO_LIMITS`). A format it does not know is named.
+  UTF-8; JSON that does not parse, or has a `__proto__` key anywhere
+  (`constructor` and `prototype` are ordinary keys, since a waypoint may be
+  called that, and round-trip); fields other than the title (at most 200
+  characters) and the scenario; a scenario `validateScenario` refuses,
+  limits included (`SCENARIO_LIMITS`); and a scenario over the link work
+  budget (`LINK_BUDGET`). A format it does not know is named.
 - Everything shown from a link (the title, error messages that quote node
   ids) is set as text, never parsed as HTML. Links never carry models, files
   or view code.

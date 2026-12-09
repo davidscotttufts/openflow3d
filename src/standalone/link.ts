@@ -138,7 +138,8 @@ export async function sceneLink(scene: { title?: string; scenario: object }, ver
 /**
  * Read a link's fragment (with or without "#"). Checks, in order: the format,
  * the size of the data, its characters, the inflated size, the JSON (no
- * __proto__, constructor or prototype keys) and its shape. Throws LinkError.
+ * __proto__ keys; constructor and prototype are ordinary keys) and its shape.
+ * Throws LinkError.
  * The scenario itself is not validated here: call validateScenario.
  */
 export async function decodeSceneLink(fragment: string): Promise<SceneLink> {
