@@ -1419,7 +1419,11 @@ export class FleetPickup implements FlowNode {
     // Waiting loads queue behind each other from the place, by their own lengths: on the floor
     // for forklifts, on a stand at deck height for other vehicles.
     const i = Math.max(0, this.waiting.indexOf(load));
+    const f = this.fleet;
+    const first = this.waiting[0]?.length ?? load.length;
     let d = 0;
+    // A vehicle still standing on the place with a load it took: the queue starts behind that load.
+    for (const v of f['vehicleList']) if (v.load && Math.hypot(f.poseOf(v.load, out).x - p.x - this.place[0], out.z - p.z - this.place[1]) < (v.load.length + first) / 2) d = v.load.length / 2 + first / 2 + 0.1;
     for (let j = 1; j <= i; j++) d += (this.waiting[j - 1] as Load).length / 2 + (this.waiting[j] as Load).length / 2 + 0.1;
     const q = this.queueHeading;
     const h = q === undefined ? 0 : (q * Math.PI) / 180;
