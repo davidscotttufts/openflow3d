@@ -4,6 +4,7 @@ import { type Pose, pose } from './math.js';
 import type { Path } from './path.js';
 import { assertOneOf, warnUnknownKeys } from './equipment/check.js';
 import type { Simulation } from './simulation.js';
+import type { Station } from './equipment/station.js';
 
 /**
  * What a load does when the exit it wants is full:
@@ -350,6 +351,23 @@ export class Track implements FlowNode {
         if (o !== load && blocks(o, e)) return false;
       }
     }
+    return true;
+  }
+
+  /**
+   * May the front load move to `target` when its exit is a station? Not into the load the station
+   * holds (one of this size at its first position) while it can't take this one, nor into a load
+   * still leaving along the station's output. As in clearAt, a load already touching one may move on.
+   */
+  private clearOfStation(load: Load, target: number): boolean {
+    const st = this.nextFor(load) as Station | null;
+    if (!st || !('slotPitch' in st)) return true;
+    loadBox(load, this.path.pointAt(target, _at), _mine);
+    loadBox(load, this.path.pointAt(load.s, _from), _was);
+    const out = st.output;
+    // While it can't take this load: clear of the one it holds, and of where that one will leave from.
+    if (!st.canAccept(load)) for (const at of [st.poseOf(load, _from), out instanceof Track && out.path.pointAt(0, _at)]) if (at && obbOverlap(_mine, loadBox(load, at, _sib)) && !obbOverlap(_was, _sib)) return false;
+    if (out instanceof Track) for (const o of out.loads) if (o.s - o.length / 2 < 3 && hits(o, out, _mine) && !hits(o, out, _was)) return false;
     return true;
   }
 
@@ -903,6 +921,7 @@ export class Track implements FlowNode {
         }
         if (i === 1 && !this.clearOfTurn(loads[0] as Load, load, target)) continue;
         if (!this.clearOfExitTraffic(load, target, i)) continue;
+        if (i === 0 && !this.clearOfStation(load, target)) continue;
         if (this.mayEnter(load, target) && this.clearAt(load, this.path.pointAt(target, _at), this.path.pointAt(load.s, _from))) {
           load.s = target;
           for (const e of this.exits) if (e instanceof Track && e.mergePolicy !== 'first-come' && e.feeders.length > 1 && target > this.firstEntry(e, load)) e.chargeMerge(this, load);
