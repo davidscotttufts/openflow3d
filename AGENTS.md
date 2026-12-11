@@ -107,7 +107,7 @@ From npm instead of a clone, prefix with `npx -p openflow3d@next` (e.g. `npx -p 
    (see [docs/api.md](docs/api.md)).
 4. **Core stays headless.** `src/core` and `src/scenario` import no DOM and no three.js.
 5. **Bundle budgets.** `scripts/standalone-budgets.mjs` holds gzip budgets per standalone bundle
-   (`openflow3d.js`, `openflow3d-tools.js`, `scene.js`, `openwop-viewer.js`, `mcp-app.js`, `view.js`, `worker.js`); `npm run build`
+   (`openflow3d.js`, `openflow3d-tools.js`, `scene.js`, `scene-evidence.js`, `openwop-viewer.js`, `mcp-app.js`, `view.js`, `worker.js`); `npm run build`
    prints each one's headroom and fails when one is exceeded, and a test warns when one is within 2 KiB.
 6. **Generated files are committed and must be up to date.** If you touch `src/scenario/schema.ts` or an
    example `.ts`, run `npm run scenarios` and commit `schema/scenario-v1.json`. CI fails on a diff.
