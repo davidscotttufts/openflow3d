@@ -182,8 +182,10 @@ export function buildScenePage(o) {
     }
   }
   const data = { title: o.title ?? o.scenario.name ?? 'openflow3d scene', scenario: o.scenario, models, files, meshopt, view: o.view ?? {}, ...(o.lang ? { lang: o.lang } : {}), ...(o.strings ? { strings: o.strings } : {}), ...(o.proof ? { proof: o.proof } : {}), ...(o.equipment?.length ? { equipment: o.equipment } : {}) };
-  const runtimePath = join(here, '../dist/standalone/scene.js');
-  if (!existsSync(runtimePath)) throw new Error('dist/standalone/scene.js is missing: run npm run build');
+  // A page with a proof or equipment records takes the runtime with the evidence panel and the equipment card.
+  const runtimeFile = data.proof || data.equipment ? 'scene-evidence.js' : 'scene.js';
+  const runtimePath = join(here, `../dist/standalone/${runtimeFile}`);
+  if (!existsSync(runtimePath)) throw new Error(`dist/standalone/${runtimeFile} is missing: run npm run build`);
   const runtime = readFileSync(runtimePath, 'utf8').replace(/<\/script/gi, '<\\/script') + legal(runtimePath);
   // Everything is inline; nothing may be fetched. WebAssembly only when meshopt models need it.
   const csp = [
