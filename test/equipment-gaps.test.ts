@@ -255,22 +255,19 @@ describe('buffer', () => {
     // The first went straight on to the station; the rest line up from the origin.
     expect(long.b.poseOf(long.loads[1]!, p).x).toBeCloseTo(0);
     expect(long.b.poseOf(long.loads[11]!, p).x).toBeCloseTo(7);
-    // The same 20 000 poseOf calls on a queue 8× shorter and on the long one: about the same
-    // cost if a pose costs the same at any queue length, about 8× more if it scans the queue
-    // (it did: 20 000 poses took seconds). A ratio of two timings in one run, not a limit in
-    // ms, so a loaded machine slows both alike (a 200 ms limit failed at load average 120).
-    const short = queue(2500);
-    const time = (q: { b: Buffer; loads: Load[] }, rounds: number) => {
-      let best = Infinity;
-      for (let k = 0; k < 5; k++) {
-        const t0 = performance.now();
-        for (let r = 0; r < rounds; r++) for (const l of q.loads) q.b.poseOf(l, p);
-        best = Math.min(best, performance.now() - t0);
-      }
-      return best;
-    };
-    const ratio = time(long, 1) / Math.max(time(short, 8), 0.5);
-    expect(ratio).toBeLessThan(4);
+    // A pose must not scan the queue (it did: 20 000 poses took seconds). Count the
+    // queue reads poseOf makes, instead of timing it: a timed ratio failed under load.
+    let reads = 0;
+    const counted = (long.b as unknown as { queue: unknown[] }).queue;
+    (long.b as unknown as { queue: unknown[] }).queue = new Proxy(counted, {
+      get(target, key, receiver) {
+        if ((typeof key === 'string' && /^\d+$/.test(key)) || key === Symbol.iterator || key === 'indexOf' || key === 'findIndex' || key === 'find' || key === 'some' || key === 'forEach') reads++;
+        return Reflect.get(target, key, receiver);
+      },
+    });
+    for (const l of long.loads) long.b.poseOf(l, p);
+    expect(reads).toBe(0);
+    expect(long.b.poseOf(long.loads[19999]!, p).x).toBeCloseTo(long.b.poseOf(long.loads[2]!, p).x + 19997 * 0.7, 3);
   }, 60_000);
 
   it('rejects a non-positive capacity', () => {

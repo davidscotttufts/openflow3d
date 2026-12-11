@@ -29,6 +29,12 @@ describe.skipIf(!built)('openflow3d prove, verify, size, equip', () => {
     expect(proof.format).toBe('openflow3d.proof/1');
     const row = JSON.parse(readFileSync(at('runs.ndjson'), 'utf8').trim());
     expect(row).toMatchObject({ proofDigest: proof.digest, scenarioDigest: proof.scenario.digest, verdict: proof.verdict });
+    // The proof never replaces the scenario it proves.
+    writeFileSync(at('own.json'), readFileSync(spur, 'utf8'));
+    const own = cli('prove', at('own.json'), '-o', at('own.json'), '--seeds', '1', '--duration', '60');
+    expect(own.code).not.toBe(0);
+    expect(own.err).toMatch(/the output is the input file/);
+    expect(JSON.parse(readFileSync(at('own.json'), 'utf8')).nodes).toBeDefined();
     expect(cli('verify', spur, '--proof', at('spur.proof.json')).out).toMatch(/^✓ .*proving it again gives the same evidence/m);
     const other = cli('verify', line, '--proof', at('spur.proof.json'));
     expect(other.code).toBe(1);

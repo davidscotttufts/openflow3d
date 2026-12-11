@@ -22,7 +22,7 @@ openflow3d puts the model itself where people look: **the simulation runs in the
 
 | | Measured |
 |---|---|
-| **Scale** | 20,000 loads moving and queueing on 200 conveyor loops in one tab; one simulation step for all of them takes about 1.2 ms on an Apple-silicon laptop ([stress demo](https://davidscotttufts.github.io/openflow3d/stress.html?loops=200&per=100), [performance](docs/performance.md)) |
+| **Scale** | 20,000 loads moving and queueing on 200 conveyor loops in one tab; one simulation step for all of them takes about 2.5 ms on an Apple-silicon laptop ([stress demo](https://davidscotttufts.github.io/openflow3d/stress.html?loops=200&per=100), [performance](docs/performance.md)) |
 | **Speed** | 3 simulated hours of the fulfilment centre (6,000+ loads) in about 16 s on one core; a 12-run capacity sweep in about 12 s across Web Workers in the browser |
 | **Correctness** | Waits within 0.5% of queueing theory for M/M/1, M/D/1, M/G/1, M/M/2 and tandem queues, 20 seeds × 4,000 h each ([validation](docs/validation.md)) |
 | **Repeatability** | Same scenario and seed, same run, on every machine, to the event. Seek to any second, backwards too |
@@ -225,7 +225,7 @@ Besides conveyors, stations and storage aisles, scenarios can use:
 
 ## Performance
 
-20,000 moving loads run in one tab, and one simulation step for all of them takes about 1.2 ms. Static equipment is batched into a few draw calls, and `stats: true` shows a profiling overlay. `ScenarioPool` from `openflow3d/worker` runs scenarios, sweeps and replications in Web Workers. See [docs/performance.md](docs/performance.md).
+20,000 moving loads run in one tab, and one simulation step for all of them takes about 2.5 ms. Static equipment is batched into a few draw calls, and `stats: true` shows a profiling overlay. `ScenarioPool` from `openflow3d/worker` runs scenarios, sweeps and replications in Web Workers. See [docs/performance.md](docs/performance.md).
 
 ## Experimental: AI, data and synthesis
 

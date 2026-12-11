@@ -6,7 +6,7 @@ Open work for openflow3d, as of December 9, 2026. The current state is in [STATU
 
 - [x] Step-cost fix (#106)
 - [x] Scenario-tools and CLI fixes (#107)
-- [ ] Re-state the README's step-time figure: "about 1.2 ms" for 20,000 loads becomes "about 2.5 ms" (lines 25 and 228; wording in #106's description)
+- [x] Re-state the README's step-time figure: "about 1.2 ms" for 20,000 loads becomes "about 2.5 ms" (lines 25 and 228; wording in #106's description)
 
 ## Grading round 7 (paused until the maintainer says go)
 
@@ -31,9 +31,9 @@ These are diffs proposed in #98's description, for whoever maintains the view an
 - [ ] Storage aisles with `queueCapacity` above 3 draw the infeed queue over the feeder belt (#103's note)
 - [ ] The synth module's Chrome figure ("262 of 326 loads visible") hasn't been re-measured in a real browser
 - [ ] There is no MQTT PINGRESP timeout (never documented as present)
-- [ ] `openflow3d prove -o` can overwrite its input scenario; the other CLI commands refuse to since #107
+- [x] `openflow3d prove -o` can overwrite its input scenario (now refused, as are `equip -o` and `size` outputs over the brief)
 - [ ] The JSON Schema accepts an empty id that the validator refuses (`minLength: 1` would change the exported type of `scenarioJsonSchema`, so it waits for an API decision)
-- [ ] A test that times a Buffer's long queue (`test/equipment-gaps.test.ts`, "stays fast with a long queue") uses a wall-clock ratio and failed once under load at 4.009 against 4; replace it with a count
+- [x] A test that times a Buffer's long queue (`test/equipment-gaps.test.ts`, "stays fast with a long queue") uses a wall-clock ratio and failed once under load at 4.009 against 4; replace it with a count
 
 ## Needs the maintainer
 

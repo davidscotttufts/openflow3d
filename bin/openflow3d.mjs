@@ -564,6 +564,7 @@ switch (cmd) {
   }
   case 'prove': {
     if (files.length !== 1) usage(`give one scenario file${files.length ? `, not ${files.length}` : ''}`, 'prove <scenario.json> [-o proof.json] [--seeds 1-5]');
+    for (const k of ['out', 'ledger']) if (flags[k] && sameFile(files[0], flags[k])) fail(`${flags[k]}: the ${k === 'out' ? 'output' : '--ledger file'} is the input file ${files[0]}; write it to another file`);
     const spec = read(files[0]);
     let references;
     if (flags.reference) {
@@ -621,6 +622,7 @@ switch (cmd) {
     break;
   }
   case 'size': {
+    for (const k of ['out', 'proof', 'page']) if (flags[k] && files[0] && sameFile(files[0], flags[k])) fail(`${flags[k]}: the --${k === 'out' ? 'out' : k} output is the brief file ${files[0]}; write it to another file`);
     if (files.length > 1) usage(`give one brief file or --demand and --process, not ${files.length} files`, 'size --demand per-hour --process s');
     let brief;
     if (files.length) {
@@ -660,6 +662,7 @@ switch (cmd) {
     if (files.length !== 1) usage(`give one scenario file${files.length ? `, not ${files.length}` : ''}`, 'equip <scenario.json> --use "node=record" -o <out.json>');
     if (!flags.use) usage('give --use "node=record,node*=record"', 'equip <scenario.json> --use "node=record" -o <out.json>');
     if (!flags.out) usage('give -o <out.json> for the scenario to write', 'equip <scenario.json> --use "node=record" -o <out.json>');
+    if (sameFile(files[0], flags.out)) fail(`${flags.out}: the output is the input file ${files[0]}; write the scenario to another file`);
     const uses = {};
     for (const part of flags.use.split(',')) {
       const m = /^\s*([^=\s]+)\s*=\s*([^=\s]+)\s*$/.exec(part);
