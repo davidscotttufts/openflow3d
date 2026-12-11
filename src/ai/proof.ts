@@ -24,7 +24,7 @@ import { runMeasured } from '../scenario/warmup.js';
 import { FlowMonitor, type CheckStatus, sanityChecks } from './checks.js';
 
 /** The engine version a proof records: the same string as `VERSION` in openflow3d (a test keeps them equal). */
-export const PROOF_ENGINE = '1.0.0-rc.5';
+export const PROOF_ENGINE = '1.0.0-rc.6';
 const ENGINE = PROOF_ENGINE;
 
 /** The proof format this module writes and reads. */

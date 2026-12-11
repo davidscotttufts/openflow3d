@@ -4,6 +4,8 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
 
 ## Unreleased
 
+## 1.0.0-rc.6 (2026-12-10)
+
 - **Pages: the evidence panel and equipment card in a runtime of their own.** `openflow3d build` uses the new `dist/standalone/scene-evidence.js` only for pages with a proof or equipment records; other pages keep `scene.js`, which no longer carries the panels, the hashing or the in-browser rerun (2 KiB smaller gzipped; `openwop-viewer.js` likewise). Budgets are unchanged; `scene-evidence.js` has its own, 285 KiB.
 - **Equipment records in pages and for assistants.** Pages built from a scenario set with `openflow3d equip` carry the records it names: click the equipment (or a station's operator) and a card shows the record's values, failures and basis, and whether it is still the record the scenario was set from. `openflow3d build --equipment` names the library (default: the generic library). New MCP tools `list_equipment` and `apply_equipment`; `prove_scenario` and `build_scene_page` take `library`. `bin/equipment-library.mjs` holds the library helpers the CLI and the MCP server share.
 - **CLI: outputs never replace inputs.** `run --csv` and `run --history` refuse to write over the scenario they read (it was replaced by the CSV, exit 0), or both to one file; `import -o` refuses to write over its input. The check compares resolved paths and, for files that exist, the file itself, so a symlink or another spelling of the name is caught too.
