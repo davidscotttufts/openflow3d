@@ -91,7 +91,8 @@ const EPS = 1e-9;
  * fails goes round until it is repaired.
  *
  * Inducts are separate nodes (`addInduct`), so conveyors can lead into them.
- * Counters: `<id>.inducted`, `<id>.sorted`, `<id>.recirculated`, `<id>.rejected`.
+ * Counters: `<id>.inducted`, `<id>.sorted`, `<id>.recirculated` (a load passing its full chute
+ * that will pass it again; not its last pass before the reject chute), `<id>.rejected`.
  * Utilisation is the share of carriers that are loaded.
  */
 /** How far apart, in metres, a sorter loop's end may be from its start. */
@@ -273,15 +274,18 @@ export class LoopSorter implements FlowNode, BusySource, FailableParts {
   /** Indices of carriers that pass distance `p` while carrier 0 moves from `from` by `adv`. */
   private *passing(p: number, from: number, adv: number): Generator<number> {
     const len = this.length;
-    const d = (((p - from) % len) + len) % len;
-    // Carrier k is at from + k·pitch; it passes p if 0 ≤ (p − its position) mod len < adv.
-    for (let k = Math.floor(d / this.pitch); k >= 0; k--) {
+    let d = (((p - from) % len) + len) % len;
+    // A carrier a hair past p (by rounding) is on p: it wasn't counted last step (r ≥ adv − EPS), so count it now.
+    if (d > len - EPS) d -= len;
+    const top = Math.floor((d + EPS) / this.pitch);
+    // Carrier k is at from + k·pitch; it passes p if −EPS ≤ (p − its position) mod len < adv − EPS.
+    for (let k = top; k >= 0; k--) {
       const r = d - k * this.pitch;
       if (r >= adv - EPS) break;
       if (r >= -EPS) yield k;
     }
     // Wrap-around: carriers behind carrier 0.
-    for (let k = this.carrierCount - 1; k > Math.floor(d / this.pitch); k--) {
+    for (let k = this.carrierCount - 1; k > top; k--) {
       const r = d + len - k * this.pitch;
       if (r >= adv - EPS) break;
       if (r >= -EPS) yield k;
@@ -331,7 +335,8 @@ export class LoopSorter implements FlowNode, BusySource, FailableParts {
           load.log(sim.time, this.id, chute.reject ? 'rejected' : 'sorted');
           sim.metrics.mark(chute.reject ? `${this.id}.rejected` : `${this.id}.sorted`, sim.time);
           chute.node.accept(load);
-        } else if (!chute.reject) {
+        } else if (!chute.reject && (c.laps < this.maxLaps || !this.rejectChute())) {
+          // Not on its last lap: it goes round again (on its last, it leaves at the reject chute).
           sim.metrics.mark(`${this.id}.recirculated`, sim.time);
         }
       }

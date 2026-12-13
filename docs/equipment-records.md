@@ -82,7 +82,7 @@ different value is reported as an override), and numeric values are inside the r
 | `goods-to-person-station` | `workstation` | `pickTime`, `orderPositions` → `orderPorts`, `sourcePositions` → `sourcePorts`, `operation` → `operator` |
 | `shuttle-aisle` | `aisle` | `shuttle.*` and `lift.*` (`acceleration` → `accel`), `lift.loadsPerTrip` → `liftLoads`, `lifts`, `storageDepth` → `depth`, `bufferPlacesPerLevel` → `bufferCapacity` |
 | `vehicle` | `fleet` | `vehicleType` → `kind`, `speed`, `handlingTime`, `trafficControl` → `traffic` |
-| `loop-sorter` | `sorter` | `sorterType` → `style`, `speed`, `carrierPitch` → `pitch`, `routing.maxRecirculations` → `maxLaps` |
+| `loop-sorter` | `sorter` | `sorterType` → `style`, `speed`, `carrierPitch` → `pitch`, `routing.maxRecirculations` → `maxLaps` (the same count: a load whose chute stays full goes round again that many times, then to the reject chute) |
 | `palletizer` | `palletizer` | `cycleTime`, `casesPerLayer` → `perLayer`, `layers` |
 | `depalletizer` | `depalletizer` | `cycleTime` |
 | `dock-door` | `dock` | `handlingTime`, `manoeuvreTime` → `maneuverTime`, `maxDwell` |
