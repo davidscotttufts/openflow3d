@@ -8,10 +8,10 @@ Open work for openflow3d, as of December 9, 2026. The current state is in [STATU
 - [x] Scenario-tools and CLI fixes (#107)
 - [x] Re-state the README's step-time figure: "about 1.2 ms" for 20,000 loads becomes "about 2.5 ms" (lines 25 and 228; wording in #106's description)
 
-## Grading round 7 (paused until the maintainer says go)
+## Grading round 7 (running)
 
 - [ ] Grade the core engine and equipment (not graded since round 5)
-- [ ] Grade #97, #99, #102 and #104: gallery selection, walk-view racks and mezzanine, proofs, line sizing, equipment records (also in pages and for assistants), the OpenWOP pack, the proof digest check
+- [ ] Grade #97, #99, #102, #104 and #109: gallery selection, walk-view racks and mezzanine, proofs, line sizing, equipment records (also in pages and for assistants), the OpenWOP pack, the proof digest check, the split evidence runtime
 - [ ] Re-grade every area fixed after round 6 (#96, #98, #101, #103, #106, #107) to confirm the fixes
 - [ ] Fix what round 7 finds, each with a test that fails on the old code
 - [ ] Stop when a round finds no real bugs, only nits and the items under "Needs the maintainer"
