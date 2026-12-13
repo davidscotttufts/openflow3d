@@ -310,7 +310,7 @@ export const TOOLS = [
   {
     name: 'size_line',
     description:
-      'How many stations does a line need? Give the units arriving per hour in the busiest hour and the seconds of work per unit; get the fewest stations that take that demand in simulation (nothing turned away, no growing backlog, no station busier than allowed), the scenario that shows it, the proof of its figures, and the answer in plain sentences for someone without simulation staff. Use it for a first sizing question before any layout exists.',
+      'How many stations does a line need? Give the units arriving per hour in the busiest hour and the seconds of work per unit; get the fewest stations that take that demand in simulation on every seed (at most 1% of arrivals turned away, no growing backlog, no station busier than allowed), the scenario that shows it, the proof of its figures, and the answer in plain sentences for someone without simulation staff. Use it for a first sizing question before any layout exists.',
     inputSchema: {
       type: 'object',
       required: ['demandPerHour', 'processTime'],
