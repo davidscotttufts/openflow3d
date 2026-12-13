@@ -9,10 +9,11 @@ npx openflow3d import plan.dxf -o plan.json
 npx openflow3d build plan.json -o plan.html
 ```
 
-Run these from a clone of GitHub `main` (`git clone https://github.com/davidscotttufts/openflow3d && cd openflow3d && npm install && npm run build`).
-The npm release (`openflow3d@next`, 1.0.0-rc.5) has an older `import`, without
-`--list-layers`, stable ids or the other behaviour this page describes. Both
-print the same `--version`; a clone adds "(source checkout)" to it.
+This page describes `import` as of openflow3d 1.0.0-rc.6, on npm as `openflow3d@next`
+(`npx openflow3d@next import …`). The `latest` tag (1.0.0-rc.2) has an older `import`, without
+`--list-layers`, stable ids or the other behaviour this page describes. `--version` says which you have;
+a clone of GitHub `main` adds "(source checkout)" to it. Changes since rc.6 are under "Unreleased" in
+the [CHANGELOG](../CHANGELOG.md).
 
 ## What it reads
 
@@ -81,7 +82,8 @@ that cannot reach their destination.
   ends that lead nowhere go to a sink, and a Throughput KPI is added.
 - A closed conveyor (a closed polyline, or pieces that join back to their
   start) is a loop: it feeds itself, after any conveyor that starts at the
-  seam. With no way off it, the import warns.
+  seam. With no way off it (no spur, no station), the import warns, also when
+  a conveyor merging into it has split it into pieces (the warning names them).
 - Lines of zero length, polylines with no points and conveyors whose points
   all coincide are skipped with a warning; so are entities (stations too) whose
   coordinates are not numbers, with a count at the end. If what is left is not a valid

@@ -92,11 +92,11 @@ Two bundles are within 2 KiB of their budgets, so the next sizeable feature in e
 | Bundle | Size (gzipped) | Budget |
 |---|---|---|
 | `openflow3d.js` | 304.4 KiB | 305 KiB |
-| `scene-evidence.js` | 283.7 KiB | 285 KiB |
+| `scene-evidence.js` | 283.9 KiB | 285 KiB |
 | `openwop-viewer.js` | 281.3 KiB | 285 KiB |
 | `scene.js` | 281.1 KiB | 285 KiB |
 | `mcp-app.js` and `view.js` | 252.9 KiB | 285 KiB |
 | `worker.js` | 63.7 KiB | 80 KiB |
-| `openflow3d-tools.js` | 35.0 KiB | 40 KiB |
+| `openflow3d-tools.js` | 35.3 KiB | 40 KiB |
 
 Pages that show proofs or equipment records load `scene-evidence.js`; other pages load the smaller `scene.js` (#109). The `openflow3d.js` budget has been raised twice, from 285 to 300 and then 305 (#88), each time by the maintainer's decision.

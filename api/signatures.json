@@ -3639,7 +3639,8 @@
     "ProofVerification": [
       "notes: string[]",
       "ok: boolean",
-      "problems: string[]"
+      "problems: string[]",
+      "rerun: boolean"
     ],
     "proveScenario": [
       "(scenario: unknown, opts?: ProofOptions) => Proof"

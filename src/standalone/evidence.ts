@@ -76,17 +76,20 @@ function equipmentCard(records: EquipmentRecord[], spec: ScenarioSpec, t: String
 /**
  * The evidence panel: the proof's verdict, checks and figures, and a button
  * that runs the reference run again in this tab and compares its fingerprint
- * with the proof's, so the viewer need not take the figures on trust.
+ * and KPIs with the proof's. The digest is not a signature (whoever edits a
+ * proof can compute a new one), so nothing is shown as passing until the
+ * viewer has re-run it; the figures over the other seeds stay the proof's own.
  */
 function proofPanel(proof: Proof, spec: ScenarioSpec, t: Strings): HTMLElement {
   const box = el('details', { id: 'proof' });
   const s = proof.settings;
   const { digest: _d, ...rest } = proof;
-  // The proof's own digest covers every figure shown here: a figure edited in the page no longer matches it.
+  // Catches a proof changed by mistake, not an edit whose author computed a new digest: that needs the re-run.
   const intact = sha256Hex(canonicalJson(rest)) === proof.digest;
   const mine = scenarioDigest(spec) === proof.scenario.digest;
   const ok = intact && mine;
-  box.append(el('summary', {}, `${MARK[ok ? proof.verdict : 'fail']} ${t.evidence}: ${ok ? proof.verdict : 'fail'}`));
+  const head = el('summary', {}, ok ? `${MARK.skip} ${t.evidence}: not re-run yet (the proof says ${proof.verdict})` : `${MARK.fail} ${t.evidence}: fail`);
+  box.append(head);
   const body = el('div', { class: 'body' });
   const list = el('ul');
   const line = (mark: string, text: string) => list.append(el('li', {}, `${mark} ${text}`));
@@ -95,6 +98,7 @@ function proofPanel(proof: Proof, spec: ScenarioSpec, t: Strings): HTMLElement {
   line(MARK[proof.determinism.status]!, proof.determinism.detail);
   for (const c of proof.checks) line(MARK[c.status]!, `${c.name}: ${c.detail}`);
   for (const k of proof.kpis) line('·', `${k.name}: ${formatKpi(k.mean)}${k.half !== null ? ` ± ${formatKpi(k.half)} (${Math.round(s.level * 100)}%, ${k.n} seeds)` : ''}`);
+  list.append(el('li', { class: 'muted' }, `These are the proof's figures. The button re-runs seed ${proof.reference.seed} here; openflow3d verify re-runs every seed.`));
   for (const l of proof.limits) list.append(el('li', { class: 'muted' }, l));
   const check = el('button', { type: 'button' }, t.evidenceCheck);
   const result = el('div', { role: 'status' });
@@ -110,8 +114,15 @@ function proofPanel(proof: Proof, spec: ScenarioSpec, t: Strings): HTMLElement {
         result.textContent = `${t.evidenceRunning} ${Math.floor((100 * sim.time) / s.duration)}%`;
         return void setTimeout(slice, 0);
       }
-      const same = runFingerprint(sim, Object.fromEntries(built.kpis.map((k) => [k.name, k.value(sim)]))) === proof.reference.fingerprint;
-      result.textContent = `${MARK[same ? 'pass' : 'fail']} ${same ? t.evidenceSame : t.evidenceDifferent}`;
+      const kpis = Object.fromEntries(built.kpis.map((k) => [k.name, k.value(sim)]));
+      // The fingerprint, and the reference run's KPIs as the proof records them (not finite: null).
+      const same =
+        ok &&
+        runFingerprint(sim, kpis) === proof.reference.fingerprint &&
+        canonicalJson(Object.fromEntries(Object.entries(kpis).map(([k, v]) => [k, Number.isFinite(v) ? v : null]))) === canonicalJson(proof.reference.kpis);
+      result.textContent = `${MARK[same ? 'pass' : 'fail']} ${same ? t.evidenceSame : t.evidenceDifferent} Seed ${proof.reference.seed} here: ${Object.entries(kpis).map(([k, v]) => `${k} ${formatKpi(v)}`).join(', ')}.`;
+      // Only the reference run was repeated: the verdict stays the proof's word.
+      head.textContent = same ? `${MARK.pass} ${t.evidence}: seed ${proof.reference.seed} re-run here, same (the proof says ${proof.verdict})` : `${MARK.fail} ${t.evidence}: fail`;
       check.disabled = false;
     };
     setTimeout(slice, 0);
@@ -120,4 +131,3 @@ function proofPanel(proof: Proof, spec: ScenarioSpec, t: Strings): HTMLElement {
   box.append(body);
   return box;
 }
-
