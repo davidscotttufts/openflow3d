@@ -1027,17 +1027,26 @@ const toolHandlers = {
     const w = warmupWithin(a.warmup ?? 0, end);
     let mark;
     let sb;
+    // Stations with several servers: server-seconds at the mark, for the share of capacity in use (what ShiftingBottleneck uses).
+    const multi = [...built.nodes.values()].filter((n) => typeof n.serverBusyTime === 'function' && n.capacity > 1);
+    const served = new Map();
     // From time 0, for the same keeping-up and dropped-arrival checks as check_scenario.
     const monitor = new FlowMonitor(sim);
     const kpiValues = runMeasured(sim, built, built.kpis, end, w, () => {
       mark = markBusy(sim);
+      for (const n of multi) served.set(n.id, n.serverBusyTime());
       sb = new ShiftingBottleneck(sim, { interval: a.interval ?? 60 });
     });
     const busiest = utilisationReport(sim, mark);
     const shares = sb.shares();
     const top = shares[0];
     const second = shares.find((s) => s.id !== top?.id && s.total > 0.05);
-    const busy = (id) => busiest.find((b) => b.id === id)?.busy ?? 0;
+    const span = sim.time - mark.time;
+    const busy = (id) => {
+      const n = multi.find((m) => m.id === id);
+      return n && span > 0 ? (n.serverBusyTime() - served.get(id)) / (n.capacity * span) : (busiest.find((b) => b.id === id)?.busy ?? 0);
+    };
+    const busyText = (id) => `${Math.round(busy(id) * 100)}% ${multi.some((m) => m.id === id) ? 'of its capacity in use' : 'busy'}`;
     // Is the run keeping up? Only then can throughput be set by demand. Behind
     // means a growing backlog or dropped arrivals (sanityChecks, as check_scenario
     // reports them), or more orders open at the end than were completed.
@@ -1060,9 +1069,10 @@ const toolHandlers = {
         if (interval > measured / 10) explanation += ` The sampling interval (${interval} s over ${round(measured)} s measured) may also be too coarse to see a part fully busy: try a shorter interval.`;
       }
     } else {
-      explanation = `${top.id} was the bottleneck ${Math.round(top.total * 100)}% of the time (${Math.round(top.sole * 100)}% alone), ${Math.round(busy(top.id) * 100)}% busy.`;
-      if (second) explanation += ` Next: ${second.id} (${Math.round(second.total * 100)}% of the time, ${Math.round(busy(second.id) * 100)}% busy); adding capacity at ${top.id} moves the limit there.`;
+      explanation = `${top.id} was the bottleneck ${Math.round(top.total * 100)}% of the time (${Math.round(top.sole * 100)}% alone), ${busyText(top.id)}.`;
+      if (second) explanation += ` Next: ${second.id} (${Math.round(second.total * 100)}% of the time, ${busyText(second.id)}); adding capacity at ${top.id} moves the limit there.`;
       else explanation += ' No other part shares the role: adding capacity there raises throughput until another part fills up.';
+      if (keepingUp) explanation += ' The run keeps up with demand overall, so this part limits the peaks, not the average throughput.';
     }
     return {
       explanation,
@@ -1139,7 +1149,7 @@ const toolHandlers = {
       done: s.terminated || s.truncated,
       reward: round(reward),
       step: actions.length,
-      decision: d ? { owner: d.owner, point: d.point, choices: d.choices.length, options: d.choices.map((c, i) => ({ index: i, choice: c, features: d.features[i].map(round) })) } : null,
+      decision: d ? { owner: d.owner, point: d.point, choices: d.choices.length, available: d.available, options: d.choices.map((c, i) => ({ index: i, choice: c, features: d.features[i].map(round) })) } : null,
       kpis: Object.fromEntries(env.kpis().map((k) => [k.name, round(k.value)])),
     };
   },

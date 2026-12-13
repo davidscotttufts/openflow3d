@@ -30,7 +30,9 @@ exception is an order change, `{ path: "nodes", order: true }`, whose `before`
 and `after` are the ids in order: the engine steps equipment in list order, so
 reordering nodes can change results, and `diffScenarios` reports it.)
 
-**Types.** `int` and `float` take `min` and `max`. `choice` takes `choices`,
+**Types.** `int` and `float` take `min` and `max`; an `int` variable's
+bounds must be whole numbers (`min: 0.4` is an error that suggests `1`, since
+rounding a value inside the range could fall outside it). `choice` takes `choices`,
 which may be any JSON value, including a policy name.
 
 **Applying values.** `applyVariables(scenario, vars, values)` returns a copy

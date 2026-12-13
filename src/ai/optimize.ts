@@ -120,10 +120,12 @@ function checkVariable(v: DecisionVariable, i: number): void {
   }
   for (const b of ['min', 'max'] as const) if (v[b] !== undefined && !Number.isFinite(v[b])) throw new Error(`${v.name}: ${b} must be a finite number, not ${String(v[b])}`);
   if (v.min !== undefined && v.max !== undefined && v.min > v.max) throw new Error(`${v.name}: min (${v.min}) is greater than max (${v.max})`);
+  // Rounding a value inside [0.4, 3] can give 0, outside the range: whole bounds only.
+  if (v.type === 'int') for (const b of ['min', 'max'] as const) if (v[b] !== undefined && !Number.isInteger(v[b])) throw new Error(`${v.name}: an int variable needs whole-number bounds; ${b} is ${v[b]} (use ${b === 'min' ? Math.ceil(v[b]!) : Math.floor(v[b]!)})`);
 }
 
 /** Check every variable, and that no two share a name (values are reported, and can be given, by name). */
-function checkVariables(vars: readonly DecisionVariable[]): void {
+export function checkVariables(vars: readonly DecisionVariable[]): void {
   vars.forEach(checkVariable);
   const seen = new Map<string, number>();
   vars.forEach((v, i) => {
