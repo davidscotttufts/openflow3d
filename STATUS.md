@@ -1,12 +1,12 @@
 # Status
 
-Where openflow3d stands, December 9, 2026 (main at a554a2d). Plans are in [ROADMAP.md](ROADMAP.md), open work in [TODO.md](TODO.md) and changes in [CHANGELOG.md](CHANGELOG.md).
+Where openflow3d stands, December 13, 2026 (main at 5a2c92c). Plans are in [ROADMAP.md](ROADMAP.md), open work in [TODO.md](TODO.md) and changes in [CHANGELOG.md](CHANGELOG.md).
 
 ## Summary
 
-- **Release:** 1.0 release candidate. npm has `1.0.0-rc.5` on the `next` tag. Everything since, including all of the AI work (roadmap v1.x, phases 0–6), is on GitHub main only.
+- **Release:** 1.0 release candidate. npm has `1.0.0-rc.6` on the `next` tag, with all of the AI work (roadmap v1.x, phases 0–6). The `latest` tag still points at `1.0.0-rc.2`.
 - **AI roadmap:** phases 0–6 are implemented. Two items stay open: checking the MCP Apps view in two real hosts, and a published benchmark of assistant-built scenarios (see TODO.md).
-- **Quality loop:** every feature is graded A to F by independent graders who haven't seen the fixes. The gaps are fixed with a test that fails on the old code, and the loop repeats. Six rounds have run, and every round-6 finding below A now has a fix on main. Round 7 is paused at the maintainer's request.
+- **Quality loop:** every feature is graded A to F by independent graders who haven't seen the fixes. The gaps are fixed with a test that fails on the old code, and the loop repeats. Six rounds have run, and every round-6 finding below A now has a fix on main. Round 7 is running.
 - **Tests:** 1,407 on main, all passing. `npm run check` (typecheck, build, tests, API and docs checks) gates every merge.
 - **Results:** the example scenarios' KPIs (the golden snapshot) only change by a decision recorded in the CHANGELOG. The latest such change was #100, which affected the three goods-to-person examples.
 
@@ -62,7 +62,7 @@ Graders worked on main at 0d921aa, with no GPU and a software-WebGL browser. Eve
 ### Not graded in round 6
 
 - **Core engine and equipment:** last graded in round 5. Since then they've gained #86, #87, #94, #100 and #103.
-- **Added after round 6 began:** #97 (gallery selection, walk-view racks and mezzanine), #99 (proofs, line sizing, equipment records, draft OpenWOP pack), #102 (proof digest check) and #104 (equipment records in pages and for assistants).
+- **Added after round 6 began:** #97 (gallery selection, walk-view racks and mezzanine), #99 (proofs, line sizing, equipment records, draft OpenWOP pack), #102 (proof digest check), #104 (equipment records in pages and for assistants) and #109 (the evidence panel and equipment card in a page runtime of their own, `scene-evidence.js`).
 
 ## Since round 6
 
@@ -73,7 +73,7 @@ Graders worked on main at 0d921aa, with no GPU and a software-WebGL browser. Eve
   | 8,720 loads | 0.45–0.47 ms | 8.3–8.5 ms | 0.69–0.70 ms |
   | 20,000 loads | 2.5–3.1 ms | 23.4 ms | 2.45–2.50 ms |
 
-  `test/step-cost.test.ts` counts path lookups per step, so a regression like this now fails the build. The docs say "about 2.5 ms" for 20,000 loads. The README's "about 1.2 ms" (from an unloaded machine) still needs the same correction (see TODO.md).
+  `test/step-cost.test.ts` counts path lookups per step, so a regression like this now fails the build. The docs say "about 2.5 ms" for 20,000 loads. The README now says the same (#109).
 - **Scenario tools and CLI (#107).** Outputs never overwrite inputs, JSON layouts refuse DXF-only flags, closed-polyline stations sit at their centroid, mirrored DXF entities are placed correctly, the capacity knee is the highest load kept up with, and `runScenario`, `pairResults` and the validator check more.
 - **Load overlaps (#100, #103).** Totes no longer stand inside one another at pick stations, aisle infeeds or fleet pickups. #100 changed the goods-to-person results (lines picked per hour 870→898, 728→736 and 939→889, none significant over 10 paired seeds). Its guard is on by default, which also slows a user station whose feed ends exactly at it (600→546/h in a test). The fix is to end the feed a load length short. #103 changed no results.
 
@@ -92,8 +92,11 @@ Two bundles are within 2 KiB of their budgets, so the next sizeable feature in e
 | Bundle | Size (gzipped) | Budget |
 |---|---|---|
 | `openflow3d.js` | 304.4 KiB | 305 KiB |
-| `scene.js` | 283.2 KiB | 285 KiB |
-| `openflow3d-tools.js` | 35.0 KiB | 40 KiB |
+| `scene-evidence.js` | 283.7 KiB | 285 KiB |
+| `openwop-viewer.js` | 281.3 KiB | 285 KiB |
+| `scene.js` | 281.1 KiB | 285 KiB |
+| `mcp-app.js` and `view.js` | 252.9 KiB | 285 KiB |
 | `worker.js` | 63.7 KiB | 80 KiB |
+| `openflow3d-tools.js` | 35.0 KiB | 40 KiB |
 
-The `openflow3d.js` budget has been raised twice, from 285 to 300 and then 305 (#88), each time by the maintainer's decision.
+Pages that show proofs or equipment records load `scene-evidence.js`; other pages load the smaller `scene.js` (#109). The `openflow3d.js` budget has been raised twice, from 285 to 300 and then 305 (#88), each time by the maintainer's decision.
