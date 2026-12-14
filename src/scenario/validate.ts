@@ -381,6 +381,7 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
           if (!isObj(g) || !isObj(g.waypoints) || !Array.isArray(g.lanes)) err(`${p}.walkGraph`, 'must be { waypoints: { id: [x, y, z] }, lanes: [[id, id]] }');
           else {
             closed(g, ['waypoints', 'lanes'], `${p}.walkGraph`);
+            if (!Object.keys(g.waypoints).length) err(`${p}.walkGraph.waypoints`, 'needs at least one waypoint');
             for (const [k, v] of Object.entries(g.waypoints)) if (!isPoint(v)) err(`${p}.walkGraph.waypoints.${k}`, pointMsg(v));
             g.lanes.forEach((l, j) => {
               if (!Array.isArray(l) || l.length !== 2 || !l.every((x) => typeof x === 'string' && Object.hasOwn(g.waypoints as Obj, x))) err(`${p}.walkGraph.lanes[${j}]`, 'must be two waypoint ids');
@@ -627,13 +628,15 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
           ref(id, `${p}.target`);
           if (ids.get(id ?? '') === 'source') err(`${p}.target`, `"${id}" is a source, which can't fail; to stop arrivals for a while, fail the track it feeds`);
           const parts = partsOf.get(id ?? '');
-          if (part !== undefined && parts) {
+          if (part !== undefined && (f.target.split('/').length > 3 || !/^(0|[1-9]\d*)$/.test(idx ?? '')))
+            err(`${p}.target`, 'expected "<id>" or "<id>/<part>/<index>", the index a whole number written plainly (0, 1, 2…)');
+          else if (part !== undefined && parts) {
             const n = Number(idx);
             if (part !== parts[0]) err(`${p}.target`, `expected "${id}/${parts[0]}/<index>"`);
             else if (!Number.isInteger(n) || n < 0 || n >= parts[1]) err(`${p}.target`, `"${id}" has ${parts[0]}s 0–${parts[1] - 1}`);
           } else if (part !== undefined) {
             const n = Number(idx);
-            if (ids.get(id ?? '') !== 'aisle') err(`${p}.target`, `"${id}" is not an aisle, so it has no ${part}`);
+            if (ids.get(id ?? '') !== 'aisle') err(`${p}.target`, `"${id}" is not an aisle, so it has no part "${part}"`);
             else if (part === 'shuttle') {
               if (!Number.isInteger(n) || n < 0 || n >= (levelsOf.get(id!) ?? 0)) err(`${p}.target`, `"${id}" has levels 0–${(levelsOf.get(id!) ?? 1) - 1}`);
             } else if (part === 'lift') {

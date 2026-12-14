@@ -26,7 +26,7 @@ export interface RandomFailureOptions {
   mtbf: Dist;
   /** Time to repair, in seconds. Draws under 1 s count as 1 s. */
   mttr: Dist;
-  /** Don't fail before this time. Default 0. */
+  /** Don't fail before this time (seconds, ≥ 0). The first up-time is drawn from this time, or from now if later. Default 0. */
   startAfter?: number;
 }
 
@@ -75,7 +75,9 @@ export class Failures {
   /** Check a target names something in the simulation; returns an error message or null. */
   check(target: FailureTarget): string | null {
     if (typeof target !== 'string') return `a target must be a string such as "belt-3" or "aisle-1/lift/0", got ${target === null ? 'null' : typeof target}`;
-    const [id, part, idx] = target.split('/');
+    const [id, part, idx, extra] = target.split('/');
+    // One spelling per target: "a/shuttle/01" or "a/shuttle/1.0" would be a second name for "a/shuttle/1".
+    if (extra !== undefined || (part !== undefined && !/^(0|[1-9]\d*)$/.test(idx ?? ''))) return `"${target}": expected "<node>" or "<node>/<part>/<index>", the index a whole number written plainly (0, 1, 2…)`;
     let node;
     try {
       node = this.sim.node(id ?? '');
@@ -85,12 +87,8 @@ export class Failures {
     }
     if (part === undefined) return null;
     const i = Number(idx);
-    if (isFailableParts(node)) {
-      if (!Number.isInteger(i)) return `"${target}": index must be a whole number`;
-      return node.checkPart(part, i);
-    }
+    if (isFailableParts(node)) return node.checkPart(part, i);
     if (!(node instanceof StorageAisle)) return `"${id}" has no parts that fail on their own`;
-    if (!Number.isInteger(i)) return `"${target}": index must be a whole number`;
     if (part === 'shuttle') return i >= 0 && i < node.levels ? null : `"${id}" has levels 0–${node.levels - 1}`;
     if (part === 'lift') return i >= 0 && i < node.liftCount ? null : `"${id}" has lifts 0–${node.liftCount - 1}`;
     return `"${target}": expected /shuttle/<level> or /lift/<index>`;
@@ -225,7 +223,7 @@ export class Failures {
       if (e) throw new Error(`Failures.random("${target}"): ${k} ${e}`);
     }
     const startAfter = opts.startAfter ?? 0;
-    if (!Number.isFinite(startAfter)) throw new Error(`Failures.random("${target}"): startAfter must be a finite time, got ${startAfter}`);
+    if (!(Number.isFinite(startAfter) && startAfter >= 0)) throw new Error(`Failures.random("${target}"): startAfter must be a finite time ≥ 0, got ${startAfter}`);
     const sim = this.sim;
     const rng = sim.rngFor(`failures:${target}`);
     let stopped = false;
@@ -242,7 +240,8 @@ export class Failures {
         if (!stopped) pending = sim.schedule(Math.max(1, sample(opts.mtbf, rng)), fail);
       });
     };
-    pending = sim.at(startAfter + Math.max(1, sample(opts.mtbf, rng)), fail);
+    // The first up-time counts from now (or from startAfter, if later), so random() called mid-run keeps it.
+    pending = sim.at(Math.max(sim.time, startAfter) + Math.max(1, sample(opts.mtbf, rng)), fail);
     return {
       stop() {
         stopped = true;

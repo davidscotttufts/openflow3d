@@ -4,10 +4,10 @@
 // records (the Open Equipment Behaviour Format, a simulator-neutral format);
 // this module is openflow3d's reader: it maps each OpenEBF class and parameter
 // to a scenario node type and field, and reports what it cannot represent.
-import type { Dist } from '../core/dist.js';
+import { type Dist, checkDist } from '../core/dist.js';
 import { canonicalJson, sha256Hex } from './fingerprint.js';
 import type { EquipmentUse, FailureSpec, NodeSpec, ScenarioSpec } from './spec.js';
-import { type ScenarioIssue, assertScenario } from './validate.js';
+import { type ScenarioIssue, assertScenario, validateScenario } from './validate.js';
 
 /** The OpenEBF version this reader understands. */
 export const OPENEBF_VERSION = '0.1';
@@ -195,7 +195,15 @@ export function validateEquipment(input: unknown): ScenarioIssue[] {
   if (!isObj(r.behaviour) || !Object.keys(r.behaviour).length) err('$.behaviour', 'must be an object with at least one parameter');
   else if (binding) {
     try {
-      nodeValues(r as unknown as EquipmentRecord);
+      // Each value must pass the scenario validator's own check of the node field it sets (crew breaks need both keys there, so a record may give one).
+      const node: Record<string, unknown> = { type: binding.node, id: 'x', ...(binding.node === 'crew' && { breaks: { after: 1, length: 0 } }) };
+      const values = nodeValues(r as unknown as EquipmentRecord);
+      for (const [f, v] of values) setPath(node, f, v);
+      for (const i of validateScenario({ version: 1, duration: 1, nodes: [node] })) {
+        const f = i.path.slice(9); // after "nodes[0]."
+        const path = Object.keys(binding.fields).find((k) => values.has(binding.fields[k]!) && `${binding.fields[k]}.`.startsWith(`${f}.`));
+        if (path) err(`$.behaviour.${path}`, i.message);
+      }
     } catch (e) {
       err('$.behaviour', (e as Error).message.replace(/^equipment record "[^"]*": /, ''));
     }
@@ -209,7 +217,8 @@ export function validateEquipment(input: unknown): ScenarioIssue[] {
         if (f.component !== undefined && (typeof f.component !== 'string' || !/^[a-z-]+(\/\d+)?$/.test(f.component))) err(`${p}.component`, 'must name a part, e.g. "lift/0"');
         for (const k of ['mtbf', 'mttr'])
           try {
-            toDist(f[k], `${p}.${k}`);
+            const e = checkDist(toDist(f[k], `${p}.${k}`), { nonNegative: true });
+            if (e) err(`${p}.${k}`, e);
           } catch (e) {
             err(`${p}.${k}`, (e as Error).message.replace(`${p}.${k}: `, ''));
           }
@@ -226,6 +235,10 @@ export function validateEquipment(input: unknown): ScenarioIssue[] {
       for (const [k, v] of Object.entries(r.validity)) {
         if (binding && !binding.fields[k]) err(`$.validity.${k}`, `not a parameter of the class ${r.class as string} that openflow3d knows`);
         if (!(Array.isArray(v) && v.length === 2 && v.every(isNum) && (v[0] as number) <= (v[1] as number))) err(`$.validity.${k}`, 'must be [low, high] with low ≤ high');
+        else {
+          const own = isObj(r.behaviour) ? getPath(r.behaviour, k) : undefined;
+          if (isNum(own) && !(own >= (v[0] as number) && own <= (v[1] as number))) err(`$.behaviour.${k}`, `is ${own}, outside the record's own validity range [${v[0]}, ${v[1]}]`);
+        }
       }
   }
   return issues;

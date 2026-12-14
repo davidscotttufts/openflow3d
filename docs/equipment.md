@@ -59,7 +59,7 @@ Give their ids wherever a node id is expected.
 - `curveSpacing`: `true` (the default, from `SimulationOptions.curveSpacing`) keeps `spacing` as a real gap in 3D where loads queue on a bend: on an arc, at a sharp corner between two straight segments (as a DXF import or a `to` path makes), and with `spacing` 0. A load stops the extra distance its corners need to clear the load ahead, and any load further ahead its corners could reach round the bend, and it leaves room for the load ahead to swing round the bend as it moves on. `false` spaces loads by distance along the path only, so on a bend neighbouring boxes overlap by a few centimetres (more at a sharp corner).
 - `supports`: `legs` (the default), `hangers` (up to the view's `ceiling`, 6 m by default; a belt at or above the ceiling gets none there, with a console warning) or `none`. Legs that would hit a lower belt, a table, an operator or a vehicle lane are moved along the belt, or left out.
 - **Junctions:** a track takes a load only when the whole load fits, plus what it needs to clear a divert or merge at its start. Loads near a junction move only where they are clear in 3D, and approaches to a merge take turns through the crossing. The crossing is worked out for each pair of load sizes, so a small load waits clear of a big one on the other approach; and the load behind one that turns onto its exit keeps clear of where that load will stand once turned (a load wider than it is long sticks out further back after a right-angle turn). An approach that turns more than 90° onto the exit leans over the exit beyond its start; its loads then also keep out of the way of loads still to come along the exit behind them, and a load waits to leave a merge while one on another approach stands in its way further along. Where the exit turns soon after the merge, or an approach ends in a bend, the back of a long load swings sideways as it goes round; loads on the approaches also keep out of that swing. The same holds at a divert whose exits bend at once: a load turning onto one exit swings its back corner over the end of the feeder, so the next load, bound for another exit, waits out of that swing, and loads just after the divert wait for one further along another exit to swing clear. A seeded fuzz of 15 such diverts (`test/core-round7.test.ts`: two or three arcs 30° to 70° apart, belts at different speeds, mixed and wide loads) runs with no overlaps and no lockups. A track that turns back more than 150° onto its exit runs back over it: connecting it raises a warning that says how to fix the layout (end the feeder with an arc so it meets the exit at 150° or less, or join it further along from the side), and until then its loads can touch loads on the exit or hold up the other approaches for long. The merge keeps loads apart over the last 3 m of each approach, or further back where the biggest loads seen so far on the approaches could touch (two narrow-angle feeders carrying loads wider than the belt take turns from where those loads first meet). Two approaches whose belts overlap before the last 3 m (feeders within about 10° of each other) raise a warning, as their loads will touch: spread them apart, or join one into the other first. With three or more approaches, a load held back by one approach also waits clear of the others, so the approaches can't each hold the merge against the next for ever. Three layouts are outside what the merge can keep apart, and each raises a warning when it is built or when the first load big enough arrives: a turn over 150°; an approach whose start lies beside its exit, so loads moving along the exit pass within reach of loads at that start; and an approach that passes so close to its exit away from the junction that its loads reach over the exit. Junctions turning up to 150° are collision-free with any load sizes unless one of these warnings is raised. A seeded fuzz of 60 random merges (`test/merge-fuzz.test.ts`: up to 150°, two or three approaches, mixed belt speeds, sizes and policies) runs with no overlaps and no lockups apart from the layouts that warn. A wider one (`test/merge-fuzz-wide.test.ts`) runs 2 to 5 approaches turning 5° to 175°, straight or ending in an arc, exits that are straight or turn, belt speeds of 0.3 to 2 m/s, loads up to 1.2 × 0.8 m (wider than the belt), all three policies, and in half the layouts a divert at the end of the exit (a spur turning 15° to 90° off, at its own speed): every layout either warns or runs with no overlaps and no lockups. A second search (`test/merge-ring.test.ts`) looked for a two-approach ring (two loads on one approach, one on the other, each waiting for the next) and found none: entries against a bigger load lie earlier on both approaches, so the two conditions it needs pull opposite ways. That search runs two approaches of mixed lengths, speeds and very mixed sizes (up to 0.9 × 0.7 m) under every policy.
-- **Merge policy:** `mergePolicy` on the track the others lead into says who goes first when loads wait on two approaches at once. `"first-come"` (the default) keeps the merge for the approach whose load got there first; on a saturated merge its loads keep coming, so another approach can wait a long time (at 0°/90° with mixed sizes, 190 loads against 8 in 5 minutes). `"alternate"` makes the approaches take turns, in proportion to each feeder's `mergeWeight` (default 1; weight 2 gets two turns for every one), which gives 99 against 98 in the same case. `"priority"` lets the feeder with the higher `mergePriority` (default 0) go first whenever its loads wait or are coming up to the end; the others get the gaps. Under every policy a load already in another approach's way finishes crossing first, so the policies never lock a merge up.
+- **Merge policy:** `mergePolicy` on the track the others lead into says who goes first when loads wait on two approaches at once. `"first-come"` (the default) keeps the merge for the approach whose load got there first; on a saturated merge its loads keep coming, so another approach can wait a long time (at 0°/90° with mixed sizes, 190 loads against 8 in 5 minutes). `"alternate"` makes the approaches take turns, in proportion to each feeder's `mergeWeight` (default 1; weight 2 gets two turns for every one), which gives 110 against 88 in the same case (the loads differ in size, so equal turns don't give equal counts; `test/merge-policy.test.ts` pins both figures). `"priority"` lets the feeder with the higher `mergePriority` (default 0) go first whenever its loads wait or are coming up to the end; the others get the gaps. Under every policy a load already in another approach's way finishes crossing first, so the policies never lock a merge up.
 - An `arc` takes an optional third number, a rise: a spiral is one arc of several turns.
 - `climb` makes inclines and declines.
 
@@ -98,7 +98,7 @@ Utilisation is the share of carriers that are loaded.
 - **Picking:** the operator picks from the source into each order that needs it. Each order's `data.need` is a map of SKU to units; the source's SKU is `data.sku`.
 - **Leaving:**
   - A source leaves when no order at the station needs it.
-  - An order leaves when its `need` lists no SKU with more than 0 units (so `{ "A": 0 }` is already complete).
+  - An order leaves when its `need` lists no SKU with more than 0 units (so `{ "A": 0 }` is already complete). An order that arrives complete leaves at once, also while a source is held.
 - **Without data:** each pair gets one pick.
 - **In code:** the matching rules can be replaced with the `picks` and `orderDone` options.
 - **Robot arm:** `operator: "robot"` draws a robot arm, and the arm swings while picking.
@@ -174,8 +174,9 @@ Utilisation is the share of carriers that are loaded.
     good; a seeded fuzz of 300 such layouts with fewer vehicles than spurs
     (`bench/lockup-fuzz.ts`, pinned in `test/bench-pins.test.ts`) always
     recovers: deliveries never stop for 15 minutes. Waiting for a failed vehicle is not a
-    lockup: while a vehicle's route runs through a failed one, the watch waits. A failed
-    vehicle in no one's way doesn't stop it. A layout that keeps locking up wants `"traffic": "pibt"`, fewer
+    lockup: a vehicle whose route runs through a failed one, or through a vehicle
+    already left out, is left out of the watch until the repair, and the other vehicles are still watched, so a lockup elsewhere
+    is still found and untangled. A failed vehicle in no one's way doesn't stop it. A layout that keeps locking up wants `"traffic": "pibt"`, fewer
     vehicles or more lanes: on an 8 × 6 grid with 20 vehicles the default now
     keeps delivering (it used to stop for good), but PIBT delivers several
     times more.
@@ -202,7 +203,7 @@ Utilisation is the share of carriers that are loaded.
 ```
 
 - **Palletizer:** builds a pallet from `perLayer × layers` cases, then sends it on as one load. The pallet's `data.cases` lists the case ids.
-- **Depalletizer:** sends a pallet's cases on one by one. Then the empty pallet leaves through `palletOutput`, or is removed. How many cases: the pallet's `data.cases` (a list, one entry per case, as the palletizer writes it, or a whole number), else `cases` (default 12). A pallet whose `data.cases` is an empty list sends no cases; any other kind of `data.cases` throws when the pallet arrives. Without an `output`, cases are removed as they come off.
+- **Depalletizer:** sends a pallet's cases on one by one. Then the empty pallet leaves through `palletOutput`, or is removed. How many cases: the pallet's `data.cases` (a list, one entry per case, as the palletizer writes it, or a whole number), else `cases` (default 12). A pallet whose `data.cases` is an empty list sends no cases; any other kind of `data.cases` throws when the pallet arrives. Without an `output`, cases are removed as they come off. In code, `make` is called once per case: a case made while the output is full waits until it has room.
 - **Counts:** `perLayer`, `layers` and `cases` are whole numbers, 1 or more. The `pallet` and `case` sizes are checked when built.
 - **Layers:** the palletizer lays each layer out to suit the case size. If `perLayer` cases don't fit on one layer, the stack gets more layers.
 - **Cases bigger than the pallet:** a case whose footprint doesn't fit the pallet's (either way round) is stacked anyway, overhanging, with a warning (`overhang: 'warn'`, the default). With `overhang: 'refuse'` the palletizer doesn't take it: the case waits where it is, counted once per size in `<id>.oversize`, with a warning, as a storage aisle does with a load too big for its slots. The pallet being built isn't closed early.
@@ -215,7 +216,7 @@ Utilisation is the share of carriers that are loaded.
 { "type": "dock", "id": "out-1", "position": [30, 0, 20], "yaw": -90, "mode": "outbound", "interval": 2700, "capacity": 26, "maxDwell": 2400 }
 ```
 
-- **Arrivals:** trucks arrive every `interval` seconds (a number or a distribution, checked when the dock is built). If the door is busy, they wait in the yard. Draws come from `sim.rng`, or from the stream `demand:<id>` with `streams: 'separate'`, like sources.
+- **Arrivals:** trucks arrive every `interval` seconds (a number or a distribution, checked when the dock is built). Each interval counts as at least 1 s, so `interval: 0.5` brings one truck a second. If the door is busy, they wait in the yard. Draws come from `sim.rng`, or from the stream `demand:<id>` with `streams: 'separate'`, like sources.
 - **Inbound:** a truck is unloaded one load every `handlingTime` seconds onto `output`. Without an output the unloaded loads are removed (still counted in `<id>.loads`) and the dock raises a warning.
 - **Outbound:** a truck takes loads until it is full, or until `maxDwell` seconds have passed. It is full at `capacity` loads, or sooner when fewer of its loads fit in the trailer.
 - **Packing:** loads are packed inside the trailer (`trailer`, default 13.6 × 2.45 × 2.6 m) by their own size: across, then up in layers, then deeper. A truck never takes more than fits. A load bigger than the trailer fits 0 times (`dock.fits(size)`): an outbound truck won't take it (it waits where it is, with a warning), and an inbound `load` that big throws when the dock is built.
@@ -263,8 +264,9 @@ const h = f.random('aisle-1/lift/0', { mtbf: { exp: 7200 }, mttr: { exp: 300 } }
 h.stop();                              // no more random failures (a repair under way still happens)
 ```
 
-- **Random failures:** the target runs for a draw of `mtbf`, is down for a draw of `mttr`, and so on. Each draw counts as **at least 1 s**, so a distribution with much of its weight under 1 s fails a little less often than its mean says. Over a long run, availability approaches `mean(mtbf) / (mean(mtbf) + mean(mttr))`. `startAfter` delays the first failure.
+- **Random failures:** the target runs for a draw of `mtbf`, is down for a draw of `mttr`, and so on. Each draw counts as **at least 1 s**, so a distribution with much of its weight under 1 s fails a little less often than its mean says. Over a long run, availability approaches `mean(mtbf) / (mean(mtbf) + mean(mttr))`. `startAfter` (seconds, ≥ 0) is the earliest time of the first failure: the first up-time is drawn from `startAfter`, or from now if `random()` is called later in the run.
 - **Validation:** `mtbf` and `mttr` must be valid distributions (`checkDist`), and a scheduled `duration` a finite number ≥ 0; anything else throws, naming the target.
+- **One spelling per target:** a part's index is a whole number written plainly (`"a/shuttle/1"`). `"a/shuttle/01"`, `"a/shuttle/1.0"`, `"a/shuttle/"` and `"a/shuttle/1/x"` throw, in `failures(sim)` and in a scenario's `failures`, so one part can't have two names.
 - **Several causes:** a target is down while any cause is: a failure by hand (`set(id, true)`, or `schedule` without a duration), an open scheduled window, or a random failure under way. Overlapping scheduled windows add up, and it comes back only when the last cause ends: a random repair inside a scheduled window, or of a target failed by hand, leaves it down. A repair by hand (`set(id, false)`) ends every cause at once; random failures then carry on with their next draw.
 - **Random numbers:** random failures draw from `sim.rng`. With `new Simulation({ streams: 'separate' })` they draw from the stream `failures:<target>`, and sources and order streams from `demand:<id>`, so adding a failure doesn't change arrivals (common random numbers across variants).
 - **Reacting:** `sim.on('availability', ({ target, down }) => ...)`. `f.downtime(target)` and `f.log` record what happened.
@@ -312,7 +314,7 @@ Throughput counters are recorded with timestamps, so `sim.metrics.ratePerHour(na
 
 ## Writing your own
 
-A custom component is a class that implements `FlowNode` (`canAccept`, `accept`, `poseOf`) and, if it moves over time, `step()`. Register it with `sim.add(...)`. Three optional hooks connect it to the rest of the library:
+A custom component is a class that implements `FlowNode` (`canAccept`, `accept`, `poseOf`) and, if it moves over time, `step()`. Register it with `sim.add(...)`. Four optional hooks connect it to the rest of the library:
 
 | Hook | Used by |
 |---|---|
@@ -372,7 +374,7 @@ new Crew(sim, {
   id: 'pickers', home, size: 6,
   shifts: [[6 * 3600, 14 * 3600], [14 * 3600, 22 * 3600]], // seconds of the day; people go off outside them
   breaks: { after: 2 * 3600, length: 15 * 60 },            // taken between tasks
-  fatigue: 0.03,                                            // 3% slower per hour since the last break
+  fatigue: 0.03,                                            // 3% slower per hour spent on tasks since the last break
   learning: { first: 1.6, halfLife: 25 },                   // new staff: 60% slower at first, the gap halving every 25 tasks
   skills: [['pick'], ['pick'], ['pick', 'pack']],           // per person, repeating
   walkGraph: { waypoints, lanes },                          // walk along marked walkways
@@ -393,7 +395,10 @@ new Station(sim, { id: 'pack1', ..., crew, crewSkill: 'pack' });
   Shifts may touch (`[[0, 28800], [28800, 57600]]`), and one may run past
   midnight (`[79200, 21600]`, 22:00 to 06:00).
 - If the walk graph is in unconnected parts, a walk between parts goes in a
-  straight line. `buildScenario` lists such graphs in `built.warnings`.
+  straight line. `buildScenario` lists such graphs in `built.warnings`. A walk
+  graph needs at least one waypoint.
+- `fatigue` counts the time spent on tasks (walking to them and working)
+  since the last break or the start of the shift. Idle time doesn't add to it.
 
 ### Near misses between people and vehicles
 
