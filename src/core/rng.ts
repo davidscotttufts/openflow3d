@@ -85,6 +85,7 @@ export class Rng {
 
 /** The seed of the named stream of `seed` (FNV-1a over the name, mixed with the seed). */
 export function streamSeed(seed: number, name: string): number {
+  if (typeof name !== 'string') throw new TypeError(`stream name must be a string, got ${typeof name}`);
   let h = 0x811c9dc5 ^ (seed >>> 0);
   for (let i = 0; i < name.length; i++) {
     h ^= name.charCodeAt(i);

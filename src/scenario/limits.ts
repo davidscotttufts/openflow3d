@@ -46,4 +46,13 @@ export const SCENARIO_LIMITS = {
    * may be. A gap longer than 100 m is a typo, not a conveyor setting.
    */
   maxSpacing: 100,
+  /**
+   * Lines in one order of an order stream: no number in `lines` (a mean, a
+   * bound, a choice's value; not a choice's weight) may be above this. The run
+   * makes one object per line, so an extra zero is an error here rather than a
+   * run that runs out of memory.
+   */
+  maxOrderLines: 10_000,
+  /** SKUs in one order stream's `skus.count` (the sampler keeps a table of this size). */
+  maxSkus: 10_000_000,
 } as const;

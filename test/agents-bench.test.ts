@@ -9,6 +9,7 @@ import { carefulScript, mockProvider, type Script } from '../bench/agents/provid
 import type { ScenarioSpec } from '../src/core/index.js';
 import { runNode } from './helpers/spawn.js';
 import { inChild } from './helpers/child.js';
+import { distFresh } from './helpers/dist.js';
 
 const mod = (m: string) => import(m) as Promise<any>;
 const { existsSync } = await mod('node:fs');
@@ -20,6 +21,9 @@ const tsxCli = ((): string | null => {
   const cli = fileURLToPath(new URL('../../cli.mjs', api));
   return existsSync(cli) ? cli : null;
 })();
+
+// The model's tools are the MCP server's (bin/mcp-tools.mjs), which run the built library.
+const built = distFresh();
 
 const task = (id: string) => {
   const t = TASKS.find((x) => x.id === id);
@@ -37,7 +41,7 @@ describe('assistant benchmark tasks', () => {
 
   // In a child process (test/helpers/agents-bench-run.ts): the mock answers at once, so the run never
   // yields, and in the Vitest worker it would block the worker's RPC for 40 s or more under load.
-  it.skipIf(!tsxCli && !proc.env.OF3D_REQUIRE_BUILD)('runs every task through the mock and grades every reference scenario correct', async () => {
+  it.skipIf((!tsxCli && !proc.env.OF3D_REQUIRE_BUILD) || !built)('runs every task through the mock and grades every reference scenario correct', async () => {
     if (!tsxCli) throw new Error('tsx (a devDependency) is not installed: run `npm ci` (or point OF3D_TSX at tsx/esm/api)');
     const ran = await runNode([tsxCli, fileURLToPath(new URL('./helpers/agents-bench-run.ts', import.meta.url))], { timeout: 170_000 });
     expect(ran.code, ran.err.slice(-2000)).toBe(0);
@@ -100,7 +104,7 @@ describe('assistant benchmark grading', () => {
     expect(grade(t, null, 'gave up: no idea')).toMatchObject({ outcome: 'caught', reason: 'no scenario: gave up: no idea' });
   });
 
-  it('caps tool calls, reminds once, and counts no hand-in as caught', async () => {
+  it.skipIf(!built)('caps tool calls, reminds once, and counts no hand-in as caught', async () => {
     const t = task('fixed-batch');
     const chatty: Script = (x) => [
       { calls: Array.from({ length: 10 }, () => ({ name: 'validate_scenario', input: { scenario: x.reference } })) },
@@ -117,7 +121,7 @@ describe('assistant benchmark grading', () => {
     expect(b!.turns).toBe(2);
   }, 60_000);
 
-  it('stops before the budget is exceeded', async () => {
+  it.skipIf(!built)('stops before the budget is exceeded', async () => {
     const r = await runBench(TASKS.slice(0, 3), mockProvider({ fallback: submit(null) }), { tries: 3, maxUsd: 0.18, maxTokens: 16000 });
     expect(r.summary.stopped).toMatch(/limit/);
     expect(r.attempts.length).toBeLessThan(9);

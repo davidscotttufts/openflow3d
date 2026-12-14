@@ -7,6 +7,9 @@ import type { LoadInit } from '../src/core/load.js';
 import { assertScenario, buildScenario, validateScenario } from '../src/scenario/index.js';
 import { pacer } from './helpers/yielding.js';
 
+// Loaded at run time, so the typecheck doesn't need Node's types.
+const { readFileSync } = (await import('node:fs' as string)) as { readFileSync: (u: URL, e: 'utf8') => string };
+
 const mixed = (n: number, i: number): LoadInit => ({ length: 0.3 + ((n * 7 + i * 3) % 6) * 0.1, width: 0.25 + ((n * 5 + i) % 5) * 0.1 });
 
 /** Feeders 3 m long at the given angles into one 8 m exit, a load every 1.5 s each (more than the exit can take). */
@@ -51,6 +54,15 @@ describe('merge policies', () => {
       expect(a + b).toBeGreaterThan(150);
       expect(r.overlaps).toBe(0);
     }
+  }, 60_000);
+
+  it('the figures docs/equipment.md gives for 0°/90° with mixed sizes: first-come 190 against 8, alternate 110 against 88', async () => {
+    const docs = readFileSync(new URL('../docs/equipment.md', import.meta.url), 'utf8');
+    const first = (await run([0, 90])).got;
+    const alt = (await run([0, 90], 'alternate')).got;
+    expect([first, alt]).toEqual([[190, 8], [110, 88]]);
+    expect(docs).toContain(`${first[0]} loads against ${first[1]} in 5 minutes`);
+    expect(docs).toContain(`gives ${alt[0]} against ${alt[1]} in the same case`);
   }, 60_000);
 
   it('"alternate" shares turns by mergeWeight', async () => {

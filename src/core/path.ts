@@ -30,6 +30,7 @@ export class Path {
   /** Start building a path at `start`, heading `headingDeg` degrees from +x toward +z. */
   static from(start: Vec3, headingDeg = 0): PathBuilder {
     finite('Path.from: heading', headingDeg);
+    if (!start || typeof start !== 'object') throw new TypeError(`Path.from: start must be a point { x, y, z }, got ${start}`);
     return new PathBuilder(start, headingDeg * DEG);
   }
 

@@ -294,12 +294,18 @@ rate when the system is under capacity, and utilisation close to λ/μ. The
 working for each range is in a comment above the task in
 `bench/agents/tasks.ts`.
 
-The model gets the same tools as an assistant connected to the MCP server
-(`scenario_schema`, `validate_scenario`, `run_scenario`, `check_scenario`,
-`explain_bottleneck`), run in-process. It also gets `submit_scenario` to
-hand in its answer and `give_up`. It may use up to 8 tool calls per attempt.
-The submitted scenario is then run on three fixed seeds, whatever seed it
-sets, and each attempt ends in one of four outcomes:
+The model gets five tools of the MCP server (`scenario_schema`,
+`validate_scenario`, `run_scenario`, `check_scenario`,
+`explain_bottleneck`). They are not copies: `bench/agents/tools.ts` calls the
+server's own handlers in `bin/mcp-tools.mjs`, in-process, so the names,
+descriptions, argument checks and results are the server's. There are two
+differences. Scenarios are given inline (the `path` argument is left out),
+and runs are capped at 2 days. The server's handlers run the built library,
+so run `npm run build` before the benchmark. The model also gets
+`submit_scenario` to hand in its answer and `give_up`. It may use up to 8
+tool calls per attempt. The submitted scenario is then run on three fixed
+seeds, whatever seed it sets, with its own `streams` setting, and each
+attempt ends in one of four outcomes:
 
 | Outcome | Meaning |
 |---|---|
@@ -311,9 +317,12 @@ sets, and each attempt ends in one of four outcomes:
 The report gives each rate with a 95% Wilson interval, overall and by
 category, and each task's outcomes try by try. Tries of one task are not
 independent (a task is usually right every time or wrong every time), so the
-intervals are clustered by task: they use the effective number of attempts,
-between the number of tasks and the number of attempts, not every attempt as
-if it were independent. With one try per task, that is the plain Wilson
+intervals are clustered by task: they use an effective number of attempts,
+not every attempt as if it were independent. It is never more than the
+number of attempts. When every task has the same number of tries, it is
+between the number of tasks and the number of attempts. When the
+tries per task differ (a run stopped early by the budget), it can be fewer
+than the number of tasks. With one try per task, it is the plain Wilson
 interval. It also gives tokens and an estimated cost per task (labelled
 nominal for the mock provider, whose token counts and price are made up), and the
 provenance: engine version and commit, model id (and the model the API

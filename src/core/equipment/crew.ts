@@ -179,7 +179,7 @@ export class Crew implements FlowNode, BusySource {
       const bad = (f: string, want: string, got: unknown) => new TypeError(`"${opts.id}": walkGraph${f} must be ${want} (got ${JSON.stringify(got)})`);
       if (wg === null || typeof wg !== 'object') throw bad('', '{ waypoints, lanes }', wg);
       warnUnknownKeys(warn, `Crew "${opts.id}" walkGraph`, wg, ['waypoints', 'lanes']);
-      if (!wg.waypoints || typeof wg.waypoints !== 'object' || Array.isArray(wg.waypoints)) throw bad('.waypoints', 'an object of named points', wg.waypoints);
+      if (!wg.waypoints || typeof wg.waypoints !== 'object' || Array.isArray(wg.waypoints) || !Object.keys(wg.waypoints).length) throw bad('.waypoints', 'an object of named points, at least one', wg.waypoints);
       for (const [k, p] of Object.entries(wg.waypoints)) assertPoint(opts.id, `walkGraph.waypoints.${k}`, p, true);
       if (!Array.isArray(wg.lanes) || !wg.lanes.every((l) => Array.isArray(l) && l.length === 2 && l.every((w) => typeof w === 'string'))) throw bad('.lanes', 'a list of [from, to] names', wg.lanes);
     }

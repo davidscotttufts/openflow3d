@@ -27,6 +27,7 @@ import { animate, handlingRenderers, instanced, operatorFigure, orientedBox, sea
 import { applyYawPitch, boxMatrix, rectProfile, sweep, unitBox } from './geometry.js';
 import { ModelAnimator, type ModelLibrary, place, type PreparedModel } from './models.js';
 import type { Theme } from './theme.js';
+import { type Strings, defaultStrings } from './strings.js';
 
 /** What an equipment renderer gives back: a static object, and optionally a per-frame update. */
 export interface EquipmentVisual {
@@ -62,6 +63,8 @@ export interface BuildContext {
   blocked?: (x: number, z: number, top: number, self: string) => boolean;
   /** Height that conveyor hangers reach up to, in metres. Default 6. */
   ceiling?: number;
+  /** The view's text, for the names of riders (`rider`). Default: English. */
+  strings?: Pick<Strings, 'rider'>;
 }
 
 /** Builds the visual for one node, or returns null if it does not handle that node. */
@@ -289,7 +292,7 @@ export const storageRenderer: EquipmentRenderer = (node, ctx) => {
   for (let l = 0; l < a.levels; l++) {
     riders.push({
       id: `${a.id}/shuttle/${l}`,
-      label: `${a.id} shuttle, level ${l + 1}`,
+      label: (ctx.strings ?? defaultStrings).rider('shuttle', a.id, l + 1),
       eye: (n, out) => {
         const aisle = n as StorageAisle;
         const x = aisle.shuttlePositions()[l];
@@ -305,7 +308,7 @@ export const storageRenderer: EquipmentRenderer = (node, ctx) => {
   lifts.forEach((_, i) =>
     riders.push({
       id: `${a.id}/lift/${i}`,
-      label: `${a.id} lift ${i + 1}`,
+      label: (ctx.strings ?? defaultStrings).rider('lift', a.id, i + 1),
       eye: (n, out) => {
         const aisle = n as StorageAisle;
         const st = aisle.liftStates()[i];
