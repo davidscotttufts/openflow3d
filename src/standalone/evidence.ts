@@ -11,12 +11,34 @@ import type { EquipmentRecord } from '../scenario/equipment.js';
 import type { FlowView } from '../three/view.js';
 import type { Strings } from '../three/strings.js';
 import type { SceneData } from './scene-data.js';
+import { validLocale } from '../three/strings.js';
 import { el, formatKpi } from './mount.js';
 
+/** The English text of the evidence strings, which defaultStrings leaves empty so that only this runtime carries it. */
+const EN = {
+  evidencePass: 'pass',
+  evidenceWarn: 'warn',
+  evidenceFail: 'fail',
+  evidenceNotRerun: 'not re-run yet',
+  evidenceRerunSame: 'its first seed re-run here, same',
+  evidenceProofSays: 'the proof says',
+  evidenceChanged: 'This proof was changed after it was written: its figures cannot be trusted.',
+  evidenceOtherScenario: 'This proof is for another scenario than the one in this page.',
+  evidenceOwnFigures: "These are the proof's figures. The button re-runs its first seed here; openflow3d verify re-runs every seed.",
+  evidenceThisRun: 'This run:',
+  evidenceSeeds: 'seeds',
+  equipmentMtbf: 'MTBF',
+  equipmentMttr: 'MTTR',
+};
+
 /** Adds the proof panel and the equipment card a page's data asks for (MountOptions.evidence). */
-export function showEvidence(data: SceneData, view: FlowView, t: Strings): void {
+export function showEvidence(data: SceneData, view: FlowView, given: Strings): void {
+  const t = { ...given };
+  for (const [k, v] of Object.entries(EN)) if (!t[k as keyof typeof EN]) t[k as keyof typeof EN] = v;
   const spec = data.scenario;
-  if (data.proof) document.body.append(proofPanel(data.proof, spec, t));
+  // Numbers as the KPI box gives them: strings.locale, else the page's language, else en-US.
+  const locale = validLocale(t.locale) ? t.locale : validLocale(data.lang) ? data.lang : 'en-US';
+  if (data.proof) document.body.append(proofPanel(data.proof, spec, t, locale));
   if (data.equipment?.length && spec.equipment?.length) {
     const card = equipmentCard(data.equipment, spec, t);
     document.body.append(card.box);
@@ -61,7 +83,7 @@ function equipmentCard(records: EquipmentRecord[], spec: ScenarioSpec, t: String
     const same = sha256Hex(canonicalJson(rest)) === note.digest;
     const list = el('ul');
     for (const [k, v] of behaviourRows(r.behaviour as Record<string, unknown>)) list.append(el('li', {}, `${k}: ${v}`));
-    for (const f of r.failures ?? []) list.append(el('li', {}, `${f.component ? `${f.component} ` : ''}MTBF ${quantityText(f.mtbf)} s, MTTR ${quantityText(f.mttr)} s`));
+    for (const f of r.failures ?? []) list.append(el('li', {}, `${f.component ? `${f.component} ` : ''}${t.equipmentMtbf} ${quantityText(f.mtbf)} s, ${t.equipmentMttr} ${quantityText(f.mttr)} s`));
     box.replaceChildren(
       el('b', {}, `${t.equipmentRecord}: ${label || note.node}`),
       el('div', {}, `${r.name} (${r.id} ${r.version}, ${r.class})`),
@@ -76,25 +98,35 @@ function equipmentCard(records: EquipmentRecord[], spec: ScenarioSpec, t: String
 /**
  * The evidence panel: the proof's verdict, checks and figures, and a button
  * that runs the reference run again in this tab and compares its fingerprint
- * with the proof's, so the viewer need not take the figures on trust.
+ * and KPIs with the proof's. The digest is not a signature (whoever edits a
+ * proof can compute a new one), so nothing is shown as passing until the
+ * viewer has re-run it; the figures over the other seeds stay the proof's own.
  */
-function proofPanel(proof: Proof, spec: ScenarioSpec, t: Strings): HTMLElement {
+function proofPanel(proof: Proof, spec: ScenarioSpec, t: Strings, locale: string): HTMLElement {
   const box = el('details', { id: 'proof' });
   const s = proof.settings;
   const { digest: _d, ...rest } = proof;
-  // The proof's own digest covers every figure shown here: a figure edited in the page no longer matches it.
+  // Catches a proof changed by mistake, not an edit whose author computed a new digest: that needs the re-run.
   const intact = sha256Hex(canonicalJson(rest)) === proof.digest;
   const mine = scenarioDigest(spec) === proof.scenario.digest;
   const ok = intact && mine;
-  box.append(el('summary', {}, `${MARK[ok ? proof.verdict : 'fail']} ${t.evidence}: ${ok ? proof.verdict : 'fail'}`));
+  const word = { pass: t.evidencePass, warn: t.evidenceWarn, fail: t.evidenceFail };
+  const says = ` (${t.evidenceProofSays} ${word[proof.verdict]})`;
+  const failed = `${MARK.fail} ${t.evidence}: ${t.evidenceFail}`;
+  // A KPI as the KPI box shows it: by the scenario's unit for it (percent, count), in the page's locale.
+  const units = new Map((spec.kpis ?? []).map((k) => [k.name, k.utilisation !== undefined ? ('percent' as const) : k.count !== undefined ? ('count' as const) : undefined]));
+  const fmt = (name: string, v: number) => formatKpi(v, units.get(name), locale);
+  const head = el('summary', {}, ok ? `${MARK.skip} ${t.evidence}: ${t.evidenceNotRerun}${says}` : failed);
+  box.append(head);
   const body = el('div', { class: 'body' });
   const list = el('ul');
   const line = (mark: string, text: string) => list.append(el('li', {}, `${mark} ${text}`));
-  if (!intact) line(MARK.fail!, 'This proof was changed after it was written: its figures cannot be trusted.');
-  if (!mine) line(MARK.fail!, 'This proof is for another scenario than the one in this page.');
+  if (!intact) line(MARK.fail!, t.evidenceChanged);
+  if (!mine) line(MARK.fail!, t.evidenceOtherScenario);
   line(MARK[proof.determinism.status]!, proof.determinism.detail);
   for (const c of proof.checks) line(MARK[c.status]!, `${c.name}: ${c.detail}`);
-  for (const k of proof.kpis) line('·', `${k.name}: ${formatKpi(k.mean)}${k.half !== null ? ` ± ${formatKpi(k.half)} (${Math.round(s.level * 100)}%, ${k.n} seeds)` : ''}`);
+  for (const k of proof.kpis) line('·', `${k.name}: ${fmt(k.name, k.mean)}${k.half !== null ? ` ± ${fmt(k.name, k.half)} (${Math.round(s.level * 100)}%, ${k.n} ${t.evidenceSeeds})` : ''}`);
+  list.append(el('li', { class: 'muted' }, t.evidenceOwnFigures));
   for (const l of proof.limits) list.append(el('li', { class: 'muted' }, l));
   const check = el('button', { type: 'button' }, t.evidenceCheck);
   const result = el('div', { role: 'status' });
@@ -110,8 +142,15 @@ function proofPanel(proof: Proof, spec: ScenarioSpec, t: Strings): HTMLElement {
         result.textContent = `${t.evidenceRunning} ${Math.floor((100 * sim.time) / s.duration)}%`;
         return void setTimeout(slice, 0);
       }
-      const same = runFingerprint(sim, Object.fromEntries(built.kpis.map((k) => [k.name, k.value(sim)]))) === proof.reference.fingerprint;
-      result.textContent = `${MARK[same ? 'pass' : 'fail']} ${same ? t.evidenceSame : t.evidenceDifferent}`;
+      const kpis = Object.fromEntries(built.kpis.map((k) => [k.name, k.value(sim)]));
+      // The fingerprint, and the reference run's KPIs as the proof records them (not finite: null).
+      const same =
+        ok &&
+        runFingerprint(sim, kpis) === proof.reference.fingerprint &&
+        canonicalJson(Object.fromEntries(Object.entries(kpis).map(([k, v]) => [k, Number.isFinite(v) ? v : null]))) === canonicalJson(proof.reference.kpis);
+      result.textContent = `${MARK[same ? 'pass' : 'fail']} ${same ? t.evidenceSame : t.evidenceDifferent} ${t.evidenceThisRun} ${Object.entries(kpis).map(([k, v]) => `${k} ${fmt(k, v)}`).join(', ')}.`;
+      // Only the reference run was repeated: the verdict stays the proof's word.
+      head.textContent = same ? `${MARK.pass} ${t.evidence}: ${t.evidenceRerunSame}${says}` : failed;
       check.disabled = false;
     };
     setTimeout(slice, 0);
@@ -120,4 +159,3 @@ function proofPanel(proof: Proof, spec: ScenarioSpec, t: Strings): HTMLElement {
   box.append(body);
   return box;
 }
-

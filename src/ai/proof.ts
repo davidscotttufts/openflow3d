@@ -453,15 +453,21 @@ export function proveScenario(scenario: unknown, opts: ProofOptions = {}): Proof
       checks.push({ name: `external: ${ref.kpi}`, kind: 'external', status: 'fail', detail: `The scenario has no KPI named "${ref.kpi}" to compare with ${ref.source}${kpiNames.length ? ` (it has ${kpiNames.map((x) => `"${x}"`).join(', ')})` : ''}.` });
       continue;
     }
-    if (!(typeof ref.value === 'number' && Number.isFinite(ref.value)) || !(tol > 0)) throw new Error(`proveScenario: references for "${ref.kpi}" need a finite value and a tolerance above 0`);
+    // A tolerance given as text ("0.05") would be added to the slack as text: refuse it.
+    if (!(typeof ref.value === 'number' && Number.isFinite(ref.value)) || !(typeof tol === 'number' && tol > 0)) throw new Error(`proveScenario: references for "${ref.kpi}" need a finite value and a tolerance above 0 (numbers)`);
     const diff = ref.value !== 0 ? (k.mean - ref.value) / Math.abs(ref.value) : k.mean;
     // Agreement within the tolerance, allowing for the interval of the simulated mean.
     const slack = k.half !== null && ref.value !== 0 ? k.half / Math.abs(ref.value) : 0;
+    const sign = diff >= 0 ? '+' : '';
     checks.push({
       name: `external: ${ref.kpi}`,
       kind: 'external',
       status: Math.abs(diff) <= tol + slack ? 'pass' : 'fail',
-      detail: `${ref.kpi} is ${r4(k.mean)}${k.half !== null ? ` ± ${r4(k.half)}` : ''} against ${r4(ref.value)} from ${ref.source}: ${diff >= 0 ? '+' : ''}${r4(diff * 100)}% (allowed ±${r4(tol * 100)}%).`,
+      detail:
+        `${ref.kpi} is ${r4(k.mean)}${k.half !== null ? ` ± ${r4(k.half)}` : ''} against ${r4(ref.value)} from ${ref.source}: ` +
+        (ref.value !== 0
+          ? `${sign}${r4(diff * 100)}% (allowed ±${r4(tol * 100)}%${slack ? `, ±${r4((tol + slack) * 100)}% with the interval` : ''}).`
+          : `${sign}${r4(diff)} (the outside figure is 0, so the difference is absolute; allowed ±${r4(tol)}).`),
       values: { simulated: k.mean, reference: ref.value, difference: Number(diff.toPrecision(4)), tolerance: tol },
     });
   }
@@ -486,31 +492,60 @@ export interface ProofVerification {
   problems: string[];
   /** What could not be repeated, without making the proof wrong: another engine version, equipment records not given. */
   notes: string[];
+  /**
+   * Whether the whole proof was proved again (`full`). When false, only its consistency was checked: the
+   * digests and the reference run. Its other seeds, checks, figures and verdict were not re-run, and as
+   * the digest is not a signature anyone could have edited them.
+   */
+  rerun: boolean;
+}
+
+/** What is missing from something that says it is a proof, or null when it has every part `verifyProof` reads. */
+function proofShape(p: Proof): string | null {
+  const obj = (x: unknown) => !!x && typeof x === 'object' && !Array.isArray(x);
+  const s = p.settings as Partial<Proof['settings']> | undefined;
+  const r = p.reference as Partial<Proof['reference']> | undefined;
+  if (typeof p.digest !== 'string') return 'no digest';
+  if (!obj(p.scenario) || typeof p.scenario.digest !== 'string') return 'no scenario digest';
+  if (!obj(s) || !Array.isArray(s!.seeds) || typeof s!.duration !== 'number' || typeof s!.warmup !== 'number') return 'no settings (seeds, duration, warm-up)';
+  if (!obj(r) || typeof r!.seed !== 'number' || typeof r!.fingerprint !== 'string') return 'no reference run (seed, fingerprint)';
+  for (const k of ['references', 'equipment', 'checks', 'kpis', 'limits'] as const) if (!Array.isArray(p[k])) return `no ${k} list`;
+  return null;
 }
 
 /**
  * Check a proof against a scenario by doing the work again: the proof's own
- * digest, the scenario's digest, the reference run's fingerprint, and then the
- * whole proof with the same settings (`full`, default true). Anyone holding
- * the scenario can run this; nothing has to be taken on trust.
+ * digest, the scenario's digest, the reference run (its fingerprint and KPIs),
+ * and then the whole proof with the same settings (`full`, default true).
+ * Anyone holding the scenario can run this; nothing has to be taken on trust.
+ *
+ * The digest is not a signature: whoever edits a proof can compute a new one.
+ * So with `full: false` an `ok` means only that the proof is consistent and
+ * its reference run repeats; its other seeds, checks, figures and verdict
+ * were not re-run (`rerun` is false).
  */
 export function verifyProof(scenario: unknown, proof: Proof, opts: { full?: boolean; equipment?: EquipmentRecord[] } = {}): ProofVerification {
   const problems: string[] = [];
-  if (!proof || typeof proof !== 'object' || proof.format !== PROOF_FORMAT) return { ok: false, problems: [`Not a proof in the format ${PROOF_FORMAT}.`], notes: [] };
+  const rerun = opts.full !== false;
+  if (!proof || typeof proof !== 'object' || proof.format !== PROOF_FORMAT) return { ok: false, problems: [`Not a proof in the format ${PROOF_FORMAT}.`], notes: [], rerun };
+  const missing = proofShape(proof);
+  if (missing) return { ok: false, problems: [`Not a complete proof: it has ${missing}.`], notes: [], rerun };
   if (proofDigest(proof) !== proof.digest) problems.push('The proof was changed after it was written: its digest does not match its content.');
   const digest = scenario && typeof scenario === 'object' && !Array.isArray(scenario) ? scenarioDigest(scenario) : '';
   if (digest !== proof.scenario.digest) problems.push(`The proof is for another scenario (digest ${proof.scenario.digest.slice(0, 12)}…, this one is ${digest.slice(0, 12)}…).`);
   const notes: string[] = [];
-  if (problems.length) return { ok: false, problems, notes };
+  if (problems.length) return { ok: false, problems, notes, rerun };
   if (proof.engine !== ENGINE) notes.push(`The proof was written by engine ${proof.engine}; this is ${ENGINE}. Results may differ between versions.`);
-  if (validateScenario(scenario).length) return { ok: false, problems: [...problems, 'The scenario is not valid.'], notes };
+  if (validateScenario(scenario).length) return { ok: false, problems: [...problems, 'The scenario is not valid.'], notes, rerun };
   const spec = scenario as ScenarioSpec;
   const s = proof.settings;
-  if (proof.reference.fingerprint) {
-    const run = runOnce(spec, proof.reference.seed, s.duration, s.warmup);
-    if (run.fingerprint !== proof.reference.fingerprint) problems.push(`The reference run (seed ${proof.reference.seed}, ${s.duration} s) ended in a different state here (fingerprint ${run.fingerprint.slice(0, 12)}…, the proof says ${proof.reference.fingerprint.slice(0, 12)}…).`);
-  }
-  if (opts.full !== false && !problems.length) {
+  // A valid scenario always has a reference run: a proof without one has nothing to check against.
+  if (!proof.reference.fingerprint) return { ok: false, problems: ['The proof records no reference run (its fingerprint is empty), so there is nothing to check its figures against.'], notes, rerun };
+  const run = runOnce(spec, proof.reference.seed, s.duration, s.warmup);
+  if (run.fingerprint !== proof.reference.fingerprint) problems.push(`The reference run (seed ${proof.reference.seed}, ${s.duration} s) ended in a different state here (fingerprint ${run.fingerprint.slice(0, 12)}…, the proof says ${proof.reference.fingerprint.slice(0, 12)}…).`);
+  else if (canonicalJson(Object.fromEntries(Object.entries(run.whole).map(([k, v]) => [k, fin(v)]))) !== canonicalJson(proof.reference.kpis))
+    problems.push(`The reference run's KPIs here are not the ones the proof records for it.`);
+  if (rerun && !problems.length) {
     const again = proveScenario(scenario, { seeds: s.seeds, duration: s.duration, warmup: s.warmup, level: s.level, precision: s.precision, references: proof.references, selfTest: s.selfTest, equipment: opts.equipment });
     // The same engine gives the same proof, digest included; across versions, compare everything but the version.
     // Without the equipment records, compare everything but what was read from them.
@@ -523,7 +558,7 @@ export function verifyProof(scenario: unknown, proof: Proof, opts: { full?: bool
     if (comparable(again) !== comparable(proof)) problems.push('Proving the scenario again with the same settings gives different evidence than the proof records.');
     else if (proof.equipment.length && !opts.equipment) notes.push('The equipment records were not given, so the equipment checks were not repeated.');
   }
-  return { ok: !problems.length, problems, notes };
+  return { ok: !problems.length, problems, notes, rerun };
 }
 
 /** A proof as lines of plain text, for a terminal or a report. */

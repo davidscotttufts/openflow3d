@@ -22,7 +22,7 @@ import {
 import { VERSION } from '../dist/core/index.js';
 import { applyEquipment, equipmentDigest, validateEquipment } from '../dist/data/index.js';
 import { genericRecords, recordsFor, recordsIn, summary } from './equipment-library.mjs';
-import { FlowMonitor, ScenarioEnv, diffScenarios, evaluateBatch, optimize, proveScenario, sanityChecks, sizeLine } from '../dist/ai/index.js';
+import { FlowMonitor, ScenarioEnv, diffScenarios, evaluateBatch, optimize, proveScenario, sanityChecks, sizeLine, verifyProof } from '../dist/ai/index.js';
 import { runMeasured } from '../dist/scenario/warmup.js';
 import { LinkError, sceneLink } from '../dist/standalone/link.js';
 import { buildScenePage } from './build-scene.mjs';
@@ -310,7 +310,7 @@ export const TOOLS = [
   {
     name: 'size_line',
     description:
-      'How many stations does a line need? Give the units arriving per hour in the busiest hour and the seconds of work per unit; get the fewest stations that take that demand in simulation (nothing turned away, no growing backlog, no station busier than allowed), the scenario that shows it, the proof of its figures, and the answer in plain sentences for someone without simulation staff. Use it for a first sizing question before any layout exists.',
+      'How many stations does a line need? Give the units arriving per hour in the busiest hour and the seconds of work per unit; get the fewest stations that take that demand in simulation on every seed (at most 1% of arrivals turned away, no growing backlog, no station busier than allowed), the scenario that shows it, the proof of its figures, and the answer in plain sentences for someone without simulation staff. Use it for a first sizing question before any layout exists.',
     inputSchema: {
       type: 'object',
       required: ['demandPerHour', 'processTime'],
@@ -334,6 +334,7 @@ export const TOOLS = [
         title: { type: 'string', description: 'Title shown on the page. Default: the scenario name.' },
         name: { type: 'string', description: 'File name without .html (letters, digits, - and _; up to 64). Default: from the title, with a short hash of the scenario.' },
         library: { type: 'string', description: 'For a scenario set from equipment records: the library they came from, so the page can show each record when its node is clicked. Default: the generic library.' },
+        proof: { type: 'object', description: "The scenario's proof (from prove_scenario or size_line), to show in the page as its evidence. It must be for this scenario: its digests and reference run are checked first. The page shows it as not re-run until a viewer re-runs it there." },
       },
     },
   },
@@ -713,6 +714,7 @@ const RANGES = {
   build_scene_page: [
     scenarioGiven,
     (a, problems) => {
+      if (a.proof !== undefined && (!a.proof || typeof a.proof !== 'object' || Array.isArray(a.proof))) problems.push(`proof: expected a proof object (openflow3d.proof/1), got ${typeOf(a.proof)}`);
       if (a.name !== undefined && !PAGE_NAME.test(a.name)) problems.push(`name: must be 1 to 64 letters, digits, - or _ (starting with a letter or digit), with no folder and no extension, got ${JSON.stringify(a.name)}`);
     },
   ],
@@ -916,7 +918,16 @@ const toolHandlers = {
     const name = a.name ?? `${slug}-${hashOf(scenario)}`;
     // The records the scenario's equipment notes name go in the page, shown when a node is clicked.
     const { used, missing } = scenario.equipment?.length || a.library !== undefined ? recordsFor(scenario, equipmentLibrary(a.library)) : { used: [], missing: [] };
-    const page = buildScenePage({ scenario, title, view: { autoplay: true }, equipment: used });
+    // A proof is checked before it goes in a page: its digests, and its reference run repeated here.
+    // prove_scenario's result (and size_line's proof) is passed as it came, with the `provenance` this server adds.
+    let proof;
+    if (a.proof !== undefined) {
+      const { provenance: _p, ...rest } = a.proof;
+      proof = rest;
+      const r = verifyProof(scenario, proof, { full: false });
+      if (!r.ok) throw new Error(`proof: it does not hold for this scenario${a.seed !== undefined ? ` (with seed ${a.seed}, it is another scenario)` : ''}: ${r.problems.join(' ')}`);
+    }
+    const page = buildScenePage({ scenario, title, view: { autoplay: true }, equipment: used, ...(proof ? { proof } : {}) });
     const html = page.html;
     const warnings = [...page.warnings, ...missing.map((m) => `equipment record ${m} is not in ${a.library ?? 'the generic library'}; give its library as \`library\``)];
     const bytes = Buffer.byteLength(html);

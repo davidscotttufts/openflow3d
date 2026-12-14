@@ -136,8 +136,10 @@ export function layoutToScenario(input: Layout, opts: LayoutOptions = {}): Scena
       if (d === c) continue;
       const at = splitPoint(d.points, end, snap);
       if (!at) continue;
-      const tail: [number, number][] = [at.point, ...d.points.slice(at.index)];
-      d.points = [...d.points.slice(0, at.index), at.point];
+      // At a corner, the corner is the split point: don't repeat it (a zero-length first or last segment).
+      const near = (q: [number, number] | undefined) => !!q && dist(q, at.point) < 0.001;
+      const tail: [number, number][] = [at.point, ...d.points.slice(near(d.points[at.index]) ? at.index + 1 : at.index)];
+      d.points = [...d.points.slice(0, near(d.points[at.index - 1]) ? at.index - 1 : at.index), at.point];
       const piece = { ...d, id: fresh(`${d.id}b`), points: tail, fed: false };
       const pos = convs.indexOf(d) + 1;
       convs.splice(pos, 0, piece);
@@ -166,11 +168,49 @@ export function layoutToScenario(input: Layout, opts: LayoutOptions = {}): Scena
       }
     }
     // A closed conveyor (its end back at its own start) is a loop: it feeds itself, after any spur that starts there.
-    if (!st && c.points.length > 2 && dist(c.points[0]!, end) <= snap) {
-      exits.push(c.id);
-      if (exits.length === 1) warn(`conveyor ${c.id} is a closed loop with no way off it: loads go round until something takes them off (add a spur or a station)`);
-    }
+    if (!st && c.points.length > 2 && dist(c.points[0]!, end) <= snap) exits.push(c.id);
     exitsOf.set(c.id, exits);
+  }
+  // Loops with no way off: conveyors whose exits only ever lead to each other (no station, no open end).
+  // A closed polyline that another conveyor merges into is split in two, so this follows the exits.
+  {
+    // Free: has a way off, or leads to a conveyor that has (backwards from the ways off; linear time).
+    const feeders = new Map<string, string[]>();
+    const todo: string[] = [];
+    for (const [id, ex] of exitsOf) {
+      if (!ex.length || ex.some((x) => !exitsOf.has(x))) todo.push(id);
+      for (const x of ex) {
+        if (!feeders.has(x)) feeders.set(x, []);
+        feeders.get(x)!.push(id);
+      }
+    }
+    const free = new Set(todo);
+    while (todo.length)
+      for (const f of feeders.get(todo.pop()!) ?? [])
+        if (!free.has(f)) {
+          free.add(f);
+          todo.push(f);
+        }
+    const reach = (id: string) => {
+      const seen = new Set<string>();
+      const todo = [...exitsOf.get(id)!];
+      while (todo.length) {
+        const x = todo.pop()!;
+        if (seen.has(x)) continue;
+        seen.add(x);
+        todo.push(...exitsOf.get(x)!);
+      }
+      return seen;
+    };
+    const told = new Set<string>();
+    for (const c of convs) {
+      if (free.has(c.id) || told.has(c.id)) continue;
+      const from = reach(c.id);
+      if (!from.has(c.id)) continue; // feeds a loop without being on it
+      const loop = convs.filter((d) => from.has(d.id) && reach(d.id).has(c.id)).map((d) => d.id);
+      for (const id of loop) told.add(id);
+      warn(`${loop.length > 1 ? `conveyors ${loop.join(', ')} form` : `conveyor ${c.id} is`} a closed loop with no way off it: loads go round until something takes them off (add a spur or a station)`);
+    }
   }
   // Station outputs: a conveyor starting next to it that nothing else feeds.
   for (const s of stations) {

@@ -4,20 +4,17 @@ openflow3d ships an [MCP](https://modelcontextprotocol.io) server, so an AI
 assistant (Claude Code, Claude Desktop, Copilot, Cursor and others) can write,
 check, run and size scenarios for you:
 
-The full tool set below is on GitHub `main` until the next release. The
-`openflow3d@next` package on npm (1.0.0-rc.5) has an older server with only
-five of these tools. Until the next release, run the server from a clone of
-`main`:
+The full tool set below is in openflow3d 1.0.0-rc.6, on npm as `openflow3d@next`
+(the `latest` tag, 1.0.0-rc.2, has an older server with only five of these tools):
 
 ```sh
-git clone https://github.com/davidscotttufts/openflow3d && cd openflow3d
-npm ci && npm run build
-claude mcp add openflow3d -- node "$PWD/bin/openflow3d-mcp.mjs"
+claude mcp add openflow3d -- npx -y -p openflow3d@next openflow3d-mcp
 ```
 
-For other clients, the command is `node /path/to/openflow3d/bin/openflow3d-mcp.mjs`
-(stdio transport). After the next release, `npx -y -p openflow3d@next
-openflow3d-mcp` gives the same server.
+For other clients, the command is `npx -y -p openflow3d@next openflow3d-mcp`
+(stdio transport). From a clone of GitHub `main` (`npm ci && npm run build`), it
+is `node /path/to/openflow3d/bin/openflow3d-mcp.mjs`; changes since rc.6 are under
+"Unreleased" in the [CHANGELOG](../CHANGELOG.md).
 
 | Tool | What it does |
 |---|---|
@@ -36,7 +33,7 @@ openflow3d-mcp` gives the same server.
 | `list_policies` | The named decision policies a scenario can use |
 | `list_scenarios` | The valid scenario `.json` files under the server's working folder, as paths for the other tools (read-only, capped) |
 | `agent_step` | Make fleet, crew or order-release decisions one at a time, with no server state: the run is replayed from the seed and your earlier choices |
-| `build_scene_page` | Write the scenario as one self-contained page running the engine, under `scenes/` in the working folder, and return its path (for hosts without MCP Apps, or a page to keep) |
+| `build_scene_page` | Write the scenario as one self-contained page running the engine, under `scenes/` in the working folder, and return its path (for hosts without MCP Apps, or a page to keep). Give `proof` (from `prove_scenario` or `size_line`) to show it as the page's evidence: it is checked against the scenario first, as `openflow3d build --proof` does |
 | `prove_scenario` | The evidence for a scenario's figures as one deterministic document: scenario digest, a reference run anyone can repeat, every sanity check on every seed, each KPI with its 95% interval, and checks against figures worked out from the scenario alone (see [proof.md](proof.md)) |
 | `list_equipment` | OpenEBF equipment records in a library (default: the generic library of planning estimates), by class, in summary or in full (see [equipment-records.md](equipment-records.md)) |
 | `apply_equipment` | Set scenario nodes from equipment records and return the new scenario, with the records noted for `prove_scenario` and pages |
@@ -241,7 +238,7 @@ one module (`src/standalone/link.ts`, `encodeSceneLink`, `decodeSceneLink`,
 `sceneLink`), used by the server and the page alike.
 
 **A page to open.** `build_scene_page` (`path` or `scenario`, `seed`, `title`,
-`name`) writes what `openflow3d build` makes: one self-contained HTML file
+`name`, `library`, `proof`) writes what `openflow3d build` makes: one self-contained HTML file
 (about 1 MB) with the engine, the scenario and the controls, with no network
 access, that works offline from the file. It goes to
 `scenes/<name>.html` under the working folder; `name` is letters, digits, `-`

@@ -55,6 +55,8 @@ openflow3d build plant.json -o plant.html --strings de.json
 { "lang": "de", "play": "Abspielen", "pause": "Pause", "speedGroup": "Tempo", "heatOff": "Aus" }
 ```
 
+The evidence panel and the equipment card of a page built with `--proof` or from equipment records take their words from the same file: `evidence`, `evidenceCheck`, `evidencePass`, `evidenceWarn`, `evidenceFail`, `evidenceNotRerun`, `evidenceRerunSame`, `evidenceProofSays`, `evidenceChanged`, `evidenceOtherScenario`, `evidenceOwnFigures`, `evidenceThisRun`, `evidenceSeeds`, `equipmentRecord`, `equipmentMtbf`, `equipmentMttr` and the rest. In `defaultStrings` the new evidence keys are empty: their English text is in the page runtime that shows them (`scene-evidence.js`), so the other bundles stay small. The panel's KPIs are formatted as the KPI box formats them: utilisation KPIs as percentages, in the page's locale.
+
 Phrases that take a number (`loadsInSystem`, `speed`, …) can only be translated in code. `build` refuses a strings file that sets one of them, and warns about unknown keys. A strings file that isn't a JSON object, or whose `lang` isn't a language tag, is an error naming the strings file. The time display is always hh:mm:ss (negative and NaN times show as 00:00:00, in `clock()` and React's `formatClock` alike; `formatDuration` shows them as 0 s).
 
 ### Numbers
