@@ -10,11 +10,11 @@ The view's canvas can take focus (Tab). It announces itself as "Simulation view"
 | + / − | Faster or slower (1× to 500×) |
 | , / . | Ten seconds back or forward |
 | N / P | Select the next or previous load |
-| Escape | Clear the selection |
+| Escape | Clear the selection (a load, person, vehicle or machine) |
 | 1 / 2 / 3 / 4 | Orbit, plan, ride or walk view |
 | Arrow keys | Pan the camera (in the walk view: walk and turn; W, A, S, D and Q, E also work, Shift hurries) |
 | H | Cycle the heat map |
-| S | Read a summary of what is on screen |
+| S | Read a summary of what is on screen (in the walk view, where S walks back: Shift+S) |
 
 Letter keys work with Caps Lock on. The walk letters go by where the key is, not what it types, so on an AZERTY keyboard the keys in the W, A, S, D places walk too.
 
@@ -37,7 +37,7 @@ To decide for the user, pass `reducedMotion: true | false`. An explicit `autopla
 
 ## Translation
 
-All the view's text is in `Strings`: the canvas name, keyboard help, heat-map legend, summary phrases, control labels, the default load label and equipment tooltips (`loadAt`, `loadTo`, `loadInSystem`, `duration`, `nodeStation`, `nodeAisle`, `nodeConveyor`), the standalone page's warm-up line (`warmingUp`), and the React kit's labels (`restart`, `inspectorAt`, `chartSummary`, `capacityTitle`, …). Every entry has an English default. To translate, pass the entries you change:
+All the view's text is in `Strings`: the canvas name, keyboard help, heat-map legend, summary phrases, control labels, the default load label and equipment tooltips (`loadAt`, `loadTo`, `loadInSystem`, `duration`, `nodeStation`, `nodeAisle`, `nodeConveyor`), the names of people, vehicles and machines you can select or ride (`rider`, as in "Forklift 2 (fl)" or "crew, person 1"), the standalone page's warm-up line (`warmingUp`), and the React kit's labels (`restart`, `inspectorAt`, `chartSummary`, `capacityTitle`, …). Every entry has an English default. Only the profiling overlay (`stats: true`) stays English; it is for developers and hidden from screen readers. To translate, pass the entries you change:
 
 ```ts
 new FlowView({ container, source, strings: { canvasLabel: 'Simulationsansicht', paused: 'Pausiert', loadsInSystem: (n) => `${n} Ladungen im System` } });

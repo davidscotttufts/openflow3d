@@ -2230,6 +2230,7 @@
       "ceiling?: number",
       "material: (color: number, opts?: { side?: Side; roughness?: number; metalness?: number; }) => Material",
       "models?: ModelLibrary",
+      "strings?: Pick<Strings, \"rider\">",
       "theme: Theme"
     ],
     "checkModelSlots": [
@@ -2756,6 +2757,7 @@
       "play: string",
       "playing: string",
       "restart: string",
+      "rider: (kind: \"operator\" | \"person\" | \"forklift\" | \"amr\" | \"agv\" | \"shuttle\" | \"lift\", id: string, n: number) => string",
       "scenario: string",
       "seek: string",
       "selected: (description: string) => string",

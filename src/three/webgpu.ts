@@ -54,7 +54,15 @@ export async function createFlowView(opts: CreateViewOptions): Promise<FlowView 
     console.warn('openflow3d createFlowView: WebGPU could not start (no WebGPU adapter); using WebGL');
     return Object.assign(new FlowView(viewOpts), { backend: 'webgl' as const });
   }
-  const view = new FlowView({ ...viewOpts, renderer: r });
+  let view: FlowView;
+  try {
+    view = new FlowView({ ...viewOpts, renderer: r });
+  } catch (e) {
+    // A bad view option: free the renderer made here, then report it.
+    r.dispose();
+    r.domElement.remove();
+    throw e;
+  }
   const dispose = view.dispose.bind(view);
   view.dispose = () => {
     dispose();

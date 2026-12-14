@@ -120,7 +120,8 @@ export const OpenFlowView = forwardRef<FlowView | null, OpenFlowViewProps>(funct
   useEffect(() => {
     if (!view || view !== live.current || applied.current.bottleneckKey === bottleneckKey) return;
     applied.current.bottleneckKey = bottleneckKey;
-    view.setBottlenecks(JSON.parse(bottleneckKey) as boolean | { threshold?: number; max?: number });
+    // The prop itself, not its JSON key: JSON turns NaN into null, which would make the error unclear.
+    view.setBottlenecks(optionsRef.current.bottlenecks ?? false);
   }, [view, bottleneckKey]);
 
   useEffect(() => {
