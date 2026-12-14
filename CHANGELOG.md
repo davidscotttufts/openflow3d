@@ -4,6 +4,11 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
 
 ## Unreleased
 
+- **The validator catches what the build used to refuse later.** `validateScenario` now checks a station's `slotPitch`, `columns` and `crewPriority`; a sorter chute's `reject`, and chute and induct positions beyond the loop; a pickup's or drop-off's `place` and a pickup's `queueHeading`; a whole number of SKUs; and a failure on a source. Misspelt keys are reported wherever the JSON Schema closes an object, also in chutes, inducts, pickups, drop-offs, paths and their segments, aisle `shuttle`, `lift` and `fill`, crew `walkGraph`, and demand `skus` and `release`. `test/validate-r7.test.ts` checks every closed object in the schema. What only the build can find (a sorter loop that doesn't close, two waypoints in one place) is now a `ScenarioError` with the path to the node, not a plain `Error`.
+- **`Track.place` moves a load that is already on a track** (this one or another), instead of leaving it in two queues at once. It refuses a load held by a station or other equipment.
+- **Smaller fixes:** `Rng.int` over a range wider than 2^32 uses two draws, so every value can come out (only every 256th could for `int(0, 2 ** 40)`); ranges up to 2^32 draw as before. `new Path([null, null])` names the bad point instead of throwing a raw `TypeError`. `Metrics.mark` documents what a fractional `n` does. The `Path` comment gives the arc sampling error (0.34 mm per metre of radius).
+- **Tests for step-cost guards that save no `pointAt` calls:** the far-ahead skip in `Track.step` and the size fast paths in `bendGap` and `exitSpan` are counted by the lookups they spare (`test/step-cost.test.ts`). The turn test's limit is now 320 `pointAt` calls per step (254 measured), so it also catches the loss of the straight-piece shortcut (386).
+
 ## 1.0.0-rc.6 (2026-12-10)
 
 - **Pages: the evidence panel and equipment card in a runtime of their own.** `openflow3d build` uses the new `dist/standalone/scene-evidence.js` only for pages with a proof or equipment records; other pages keep `scene.js`, which no longer carries the panels, the hashing or the in-browser rerun (2 KiB smaller gzipped; `openwop-viewer.js` likewise). Budgets are unchanged; `scene-evidence.js` has its own, 285 KiB.

@@ -926,15 +926,19 @@ export class Track implements FlowNode {
   /**
    * Put a load on the track at distance `s` (its centre, metres from the start),
    * for example to start a run from observed positions; a distance outside
-   * the track is clamped to it. Throws if it would overlap a load already
-   * there, or if `s` is not a finite number.
+   * the track is clamped to it. A load already on a track (this one or
+   * another) is moved. Throws if it would overlap a load already there, if
+   * something other than a track holds the load, or if `s` is not a finite number.
    */
   place(load: Load, s: number): void {
     if (!(typeof s === 'number' && Number.isFinite(s))) throw new RangeError(`${this.id}: place needs a finite distance along the track in metres, got ${s}`);
+    const was = load.holder;
+    if (was && !(was instanceof Track)) throw new Error(`${this.id}: load ${load.id} is held by "${was.id}"; only a load on a track, or on nothing, can be placed`);
     const len = this.path.length;
     const at = Math.min(Math.max(s, 0), len);
     for (const other of this.loads)
-      if (Math.abs(other.s - at) < (other.length + load.length) / 2 - 1e-9) throw new Error(`${this.id}: a load at ${at.toFixed(2)} m would overlap load ${other.id} at ${other.s.toFixed(2)} m`);
+      if (other !== load && Math.abs(other.s - at) < (other.length + load.length) / 2 - 1e-9) throw new Error(`${this.id}: a load at ${at.toFixed(2)} m would overlap load ${other.id} at ${other.s.toFixed(2)} m`);
+    was?.remove(load);
     this.noteSize(load);
     load.holder = this;
     load.s = at;
