@@ -1,102 +1,52 @@
 # Status
 
-Where openflow3d stands, December 13, 2026 (main at 5a2c92c). Plans are in [ROADMAP.md](ROADMAP.md), open work in [TODO.md](TODO.md) and changes in [CHANGELOG.md](CHANGELOG.md).
+Where openflow3d stands, December 14, 2026 (main at de4e335). Plans are in [ROADMAP.md](ROADMAP.md), open work in [TODO.md](TODO.md) and changes in [CHANGELOG.md](CHANGELOG.md).
 
 ## Summary
 
-- **Release:** 1.0 release candidate. npm has `1.0.0-rc.6` on the `next` tag, with all of the AI work (roadmap v1.x, phases 0–6). The `latest` tag still points at `1.0.0-rc.2`.
+- **Release:** 1.0 release candidate. npm has `1.0.0-rc.6` on the `next` tag, with all of the AI work (roadmap v1.x, phases 0–6). The `latest` tag still points at `1.0.0-rc.2`. Rounds 7 and 8's fixes are on main but not yet in a release.
 - **AI roadmap:** phases 0–6 are implemented. Two items stay open: checking the MCP Apps view in two real hosts, and a published benchmark of assistant-built scenarios (see TODO.md).
-- **Quality loop:** every feature is graded A to F by independent graders who haven't seen the fixes. The gaps are fixed with a test that fails on the old code, and the loop repeats. Six rounds have run, and every round-6 finding below A now has a fix on main. Round 7 is running.
-- **Tests:** 1,407 on main, all passing. `npm run check` (typecheck, build, tests, API and docs checks) gates every merge.
-- **Results:** the example scenarios' KPIs (the golden snapshot) only change by a decision recorded in the CHANGELOG. The latest such change was #100, which affected the three goods-to-person examples.
+- **Quality loop:** every feature is graded A to F by independent graders who haven't seen the fixes. The gaps are fixed with a test that fails on the old code, and the loop repeats. Eight rounds have run. From round 8, an A also needs a check that breaks the code on purpose and sees a test fail. Every round-8 finding has a fix on main (#119–#124); round 9 will confirm them.
+- **Tests:** 1,659 on main, all passing. `npm run check` (typecheck, build, tests, API and docs checks) gates every merge.
+- **Results:** the example scenarios' KPIs (the golden snapshot) only change by a decision recorded in the CHANGELOG. The latest such change was #117 (round 7's divert fix): order cycle times moved slightly in four examples, with throughput and orders completed unchanged. Round 8 changed no results.
 
-## Grades from round 6
+## Grades from round 8
 
-Graders worked on main at 0d921aa, with no GPU and a software-WebGL browser. Every finding below A has since been fixed, in the PR shown. **These fixes haven't been regraded yet**, so they stay unconfirmed until round 7.
+Graders worked on main at 4d8be21 (after round 7's fixes, #112–#118). Every grade below A has a fix on main in the PR shown. **These fixes haven't been regraded yet.**
 
-### AI phases 0–6 (fixes in #96)
+| Area | A | Below A (round 8) | Fixed in |
+|---|---|---|---|
+| Core engine | Event queue, tracks, routing, sources and sinks, stations, storage aisles, `Buffer`, JSON Schema, determinism, failures | Validator C+ (unbounded order sizes, unchecked types, unknown KPI parts), scenario KPIs B− (warm-up off by a step), docs B, merges and metrics B+, clock, RNG, paths, diverts and timeline A− | #120 |
+| Equipment | Station feed guards, vertical lift and buffer | Fleets B (lock-up watch switched off by one failed vehicle), failures B, crew B, workstations, palletizer and records B+, conveyors, sorter and docks A− | #119 |
+| AI phases 0–6 | Model decider, decision driver, CMA-ES, env server, bottleneck analysis | Assistant benchmark B (its tools were a stale copy of the MCP tools), surrogate search B+, `evaluateBatch`, `ScenarioEnv` and statistics A− | #122 |
+| Renderer and UI | LOD and `renderAt`, USDZ export | `KpiPanel` C (hang), markers and `LineChart` B−, keyboard, picking and translation B, `dispose`, inspector and bundles B+, 12 others A− | #121 |
+| Scenario tools and CLI | none | `verifyProof` C (a forged verdict passed), `build --proof` B− (unbounded duration), evidence panel, compare, CLI parsing and OpenWOP pack B, `verify` and the plugin target B+, prove, size, import, check and tools bundle A− | #124 |
+| MCP, data, live | Protocol, tasks, every per-call limit, queue caps, sandbox, tool checks, page builder, MCP Apps view, event logs, `fitDistribution`, `calibrate`, `startFromState`, WebSocket | README install line C, SECURITY.md and docs, shadow mode, MQTT, `LiveFleet` and VDA 5050 A− | #123 |
 
-| Feature | Round 6 | Fixed |
-|---|---|---|
-| Decision log, exact replay, DecisionDriver, modelDecider | A | |
-| Python openflow3d-gym (Gymnasium, PettingZoo) | A | |
-| Learned policies (linear, MLP) | A | |
-| Dispatch study, PIBT bench (all figures re-measured exactly) | A | |
-| Agents benchmark harness | A | |
-| Agents, env server, optimiser, pairedComparison | A− | Missing tests added |
-| ScenarioEnv, GP surrogate | B+ | Option checks, "reset() first" errors |
-| languageModelDecider | B | Offline replay exact after a fallback |
+Round 7 (main 5a2c92c, fixed in #112–#118) found the same kinds of gaps at a lower level: the MCP duration cap (C) and queue bounds (C+), `fitDistribution` (B−) and forged proofs passing a quick verify. Round 8 graded the MCP and data fixes A; it found a different forgery, through a full `verifyProof` without equipment records, now fixed in #124.
 
-### Renderer and UI (fixes in #98)
-
-| Feature | Round 6 | Fixed |
-|---|---|---|
-| Orbit, plan and follow views; gallery; r3f; USD export | A | |
-| Walk view, seek, embedding, scene links, React kit, i18n, people, bundle sizes, picking, labels | A− | Tests for 14 surviving mutants |
-| Heat maps and callouts, ride view, built pages, MCP Apps view | B+ | MCP Apps view shows mount errors |
-| Accessibility, model slots and LOD, WebGPU fallback | B | Tests, LOD warning, WebGPU behaviour documented |
-| Static batching | C | Quantized models keep their place and textures |
-
-### MCP server, data, live (fixes in #101)
-
-| Feature | Round 6 | Fixed |
-|---|---|---|
-| Protocol, limits, budgets, most tools, paths, provenance, shadow mode, synth labels | A | |
-| Tasks, arguments, capacity_sweep, sweeps, optimize, OCEL/XES, calibrate, trajectories | A− | Argument, OCEL and doc fixes |
-| kpi_series, list_scenarios, readEventLog, startFromState | B+ | Last row, truncation, option checks |
-| fitDistribution | B− | Winner always validates |
-| explain_bottleneck | C | Agrees with check_scenario on backlogs |
-
-### Scenario tools, CLI, docs (fixes in #106 and #107)
-
-| Feature | Round 6 |
-|---|---|
-| Agent harness; tutorial, from-simpy, validation, cookbook | A |
-| compareScenarios, ScenarioPool | A |
-| Most scenario tools, model tools, layout checks, CLI build, import and asset docs | A− |
-| SCENARIO_LIMITS, conveyorGraph | B+ |
-| CLI run/check, DXF import, capacitySweep, why-openflow3d.md, ROADMAP.md, capacity.md | B |
-| README measurable claims | C |
-| docs/performance.md (the step-time regression below) | D |
-
-### Not graded in round 6
-
-- **Core engine and equipment:** last graded in round 5. Since then they've gained #86, #87, #94, #100 and #103.
-- **Added after round 6 began:** #97 (gallery selection, walk-view racks and mezzanine), #99 (proofs, line sizing, equipment records, draft OpenWOP pack), #102 (proof digest check), #104 (equipment records in pages and for assistants) and #109 (the evidence panel and equipment card in a page runtime of their own, `scene-evidence.js`).
-
-## Since round 6
-
-- **Step cost (#106).** Curve and corner spacing (#74, #86) had made a simulation step about 18× slower, and no test measured it. #106 brings it back with byte-identical results, proved three ways: identical golden KPIs, identical load trajectories on every example and cookbook page, and a differential build that runs the old and new code side by side. Measured back to back on an Apple M5 laptop that was busy with other work:
-
-  | Step | Before the slowdown (5a126db) | Before #106 | After #106 |
-  |---|---|---|---|
-  | 8,720 loads | 0.45–0.47 ms | 8.3–8.5 ms | 0.69–0.70 ms |
-  | 20,000 loads | 2.5–3.1 ms | 23.4 ms | 2.45–2.50 ms |
-
-  `test/step-cost.test.ts` counts path lookups per step, so a regression like this now fails the build. The docs say "about 2.5 ms" for 20,000 loads. The README now says the same (#109).
-- **Scenario tools and CLI (#107).** Outputs never overwrite inputs, JSON layouts refuse DXF-only flags, closed-polyline stations sit at their centroid, mirrored DXF entities are placed correctly, the capacity knee is the highest load kept up with, and `runScenario`, `pairResults` and the validator check more.
-- **Load overlaps (#100, #103).** Totes no longer stand inside one another at pick stations, aisle infeeds or fleet pickups. #100 changed the goods-to-person results (lines picked per hour 870→898, 728→736 and 939→889, none significant over 10 paired seeds). Its guard is on by default, which also slows a user station whose feed ends exactly at it (600→546/h in a test). The fix is to end the feed a load length short. #103 changed no results.
-
-## Measured, and re-measured in round 6
+## Measured
 
 - Waiting times within 0.5% of queueing theory for M/M/1, M/D/1, M/G/1, M/M/2 and tandem queues (docs/validation.md). Re-run row for row.
 - Dispatch study, 30 held-out seeds, corridor with reservation traffic: 69.2 → 75.2 loads/h, +6.0 [3.9, 8.0]. With PIBT traffic: +33.6 [20.0, 47.2].
 - PIBT grid: 1.85×, 5.14×, 7.73× and 4.10× the loads of reservation at 8, 16, 24 and 32 vehicles. The fleet-wide stall is at most 4.4 s. A single vehicle stands still for up to 24, 58, 124 and 194 s.
 - Fulfilment centre: 3 simulated hours in 11.5 s on one core.
-- Simulation step: about 0.7 ms for 8,720 loads and 2.5 ms for 20,000 (above).
+- Simulation step: about 0.7 ms for 8,720 loads and 2.5 ms for 20,000, measured after #106 brought it back from an 18× slowdown. `test/step-cost.test.ts` counts path lookups per step, so a regression like that now fails the build.
+- Shadow mode: one false alarm in 160 healthy 6-hour runs, and every stoppage caught at exactly 30 minutes, the limit (#118, pinned by a test).
+- Queueing tables in docs/validation.md re-run from source in round 8: identical.
 
 ## Bundle sizes
 
-Sizes with all of round 7's fixes merged. `scene-evidence.js` and `openwop-viewer.js` are within 2.5 KiB of their budgets, so the next sizeable feature there needs trims or a decision:
+Sizes on main de4e335, with every round-8 fix merged. Three bundles are within 1.1 KiB of their budgets, so the next feature that lands in them needs trims or a decision:
 
 | Bundle | Size (gzipped) | Budget |
 |---|---|---|
-| `openflow3d.js` | 306.2 KiB | 310 KiB |
-| `scene-evidence.js` | 285.7 KiB | 287 KiB |
-| `openwop-viewer.js` | 282.9 KiB | 285 KiB |
-| `scene.js` | 282.7 KiB | 285 KiB |
-| `mcp-app.js` and `view.js` | 254.4 KiB | 285 KiB |
-| `worker.js` | 64.8 KiB | 80 KiB |
+| `openflow3d.js` | 307.5 KiB | 310 KiB |
+| `scene-evidence.js` | 286.9 KiB | 287 KiB |
+| `openwop-viewer.js` | 284.1 KiB | 285 KiB |
+| `scene.js` | 283.9 KiB | 285 KiB |
+| `mcp-app.js` and `view.js` | 255.7 KiB | 285 KiB |
+| `worker.js` | 65.6 KiB | 80 KiB |
 | `openflow3d-tools.js` | 35.3 KiB | 40 KiB |
 
 Pages that show proofs or equipment records load `scene-evidence.js`; other pages load the smaller `scene.js` (#109). The `openflow3d.js` budget has been raised three times, from 285 to 300, then 305 (#88), then 310 for round 7's correctness fixes, each time by the maintainer's decision. `scene-evidence.js` was raised from 285 to 287 KiB for the same round: most of its extra size is the SHA-256 code the evidence check needs.

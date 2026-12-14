@@ -1,6 +1,6 @@
 # To do
 
-Open work for openflow3d, as of December 9, 2026. The current state is in [STATUS.md](STATUS.md), and longer-term plans in [ROADMAP.md](ROADMAP.md).
+Open work for openflow3d, as of December 14, 2026. The current state is in [STATUS.md](STATUS.md), and longer-term plans in [ROADMAP.md](ROADMAP.md).
 
 ## Finishing now
 
@@ -8,28 +8,26 @@ Open work for openflow3d, as of December 9, 2026. The current state is in [STATU
 - [x] Scenario-tools and CLI fixes (#107)
 - [x] Re-state the README's step-time figure: "about 1.2 ms" for 20,000 loads becomes "about 2.5 ms" (lines 25 and 228; wording in #106's description)
 
-## Grading round 7 (running)
+## Grading rounds
 
-- [ ] Grade the core engine and equipment (not graded since round 5)
-- [ ] Grade #97, #99, #102, #104 and #109: gallery selection, walk-view racks and mezzanine, proofs, line sizing, equipment records (also in pages and for assistants), the OpenWOP pack, the proof digest check, the split evidence runtime
-- [ ] Re-grade every area fixed after round 6 (#96, #98, #101, #103, #106, #107) to confirm the fixes
-- [ ] Fix what round 7 finds, each with a test that fails on the old code
+- [x] Round 7 (main 5a2c92c): all six areas graded, every finding fixed (#112–#118)
+- [x] Round 8 (main 4d8be21): all six areas graded with break-the-code checks, every finding fixed (#119–#124)
+- [ ] Round 9: re-grade all six areas on main to confirm round 8's fixes
 - [ ] Stop when a round finds no real bugs, only nits and the items under "Needs the maintainer"
 
 ## Small fixes in files owned elsewhere
 
-These are diffs proposed in #98's description, for whoever maintains the view and README:
+These are diffs proposed in PR descriptions for whoever maintains README.md. #116 and #121 applied the earlier view, strings and walk-view items.
 
-- [ ] `src/three/view.ts`: `PCFSoftShadowMap` → `PCFShadowMap`. three r187 removed the soft variant and already draws PCF, so every page stops logging a deprecation warning
-- [ ] `onKeyDown`: lower-case single-character keys, so K, N, P, H and S work with Caps Lock or Shift
-- [ ] Walk view: document that S walks back there and doesn't read the summary (docs/accessibility.md and keyboardHelp)
-- [ ] README: level of detail works on load slots only
-- [ ] A `warmingUp(done, total, pct)` Strings entry, so the warm-up progress line can be translated
+- [ ] README: the `@next` MCP line. `@next` (1.0.0-rc.6) has all 20 tools; `latest` (rc.2) has the old five-tool server (#123)
+- [ ] README: the runtime size figure, 300 → 307 KiB, and the walk-view Shift+S line (#121)
+- [ ] README: the determinism rule about taking every random number from `sim.rng` (#120)
+- [ ] README: level of detail works on load slots only (#98)
 
 ## Known limitations
 
 - [ ] Storage aisles with `queueCapacity` above 3 draw the infeed queue over the feeder belt (#103's note)
-- [ ] The synth module's Chrome figure ("262 of 326 loads visible") hasn't been re-measured in a real browser
+- [ ] The synth module's Chrome figure ("262 of 326 loads visible") and the browser rows of docs/performance.md haven't been re-measured in a real browser with a GPU
 - [ ] There is no MQTT PINGRESP timeout (never documented as present)
 - [x] `openflow3d prove -o` can overwrite its input scenario (now refused, as are `equip -o` and `size` outputs over the brief)
 - [ ] The JSON Schema accepts an empty id that the validator refuses (`minLength: 1` would change the exported type of `scenarioJsonSchema`, so it waits for an API decision)
@@ -42,4 +40,6 @@ These are diffs proposed in #98's description, for whoever maintains the view an
 - [ ] Test the WebGPU renderer on a machine with a GPU (graded B without one)
 - [ ] Publish a release to npm (`openflow3d`) and PyPI (`openflow3d-gym`) with the AI work, and attach a versioned results file
 - [ ] Find a site for the first published calibration against real data
-- [x] Decide on the bundle budgets: `openflow3d.js` raised to 310 KiB for round 7's fixes (maintainer's decision, December 13). `scene-evidence.js` raised to 287 KiB in the same round (maintainer's decision, December 14); it is at 285.7
+- [x] Decide on the bundle budgets: `openflow3d.js` raised to 310 KiB for round 7's fixes (maintainer's decision, December 13). `scene-evidence.js` raised to 287 KiB in the same round (maintainer's decision, December 14)
+- [ ] `scene-evidence.js` is at 286.9 of 287 KiB after round 8, and `scene.js` and `openwop-viewer.js` are within 1.1 KiB: the next feature there needs trims or a budget decision
+- [ ] Publish 1.0.0-rc.7 with rounds 7 and 8's fixes, and decide when `latest` moves off rc.2
