@@ -27,7 +27,7 @@ openflow3d-mcp` gives the same server.
 | `compare_scenarios` | Variants on the same seed, with % changes against the first |
 | `capacity_sweep` | Throughput at a range of demand rates and seeds: the knee, the capacity and the binding resource. Throughput is a counter of finished work (`orders.completed` by default); a counter of what arrives, such as `orders.created`, follows demand whether or not the system keeps up, so the result then carries a `warning` |
 | `check_scenario` | Sanity checks on a run: loads conserved, Little's law, no growing backlog (loads in the system, open orders, waiting crew tasks, trucks in the yard), no dropped arrivals, utilisation and KPIs in range (and some defined), every load destination reachable (also on single-exit tracks), a time step fine for the process times and speeds, no overloaded or unused station, fed stations at their track's end, every sink reached (except a sink fed only by a sorter's reject chute, which stays empty when nothing is rejected) |
-| `explain_bottleneck` | What limits throughput: utilisation, shifting-bottleneck shares, and the next constraint, in a sentence. `keepingUp` is false when a backlog grows or arrivals are dropped (the same checks as `check_scenario`), or more orders are open at the end than were completed; then it never says throughput is set by demand, and points to release rules, WIP caps or blocking instead |
+| `explain_bottleneck` | What limits throughput: utilisation, shifting-bottleneck shares, and the next constraint, in a sentence. A station with several servers counts by the share of its capacity in use, not by "any server busy", so an 8-server station a third used is not named over a full single server. `keepingUp` is false when a backlog grows or arrivals are dropped (the same checks as `check_scenario`), or more orders are open at the end than were completed; then it never says throughput is set by demand, and points to release rules, WIP caps or blocking instead |
 | `kpi_series` | KPIs and loads in the system over time, one row per interval (`every` seconds, at least the duration / 500, so at most 500 rows, and at most the duration; an `every` outside that is an error naming the bound). The last row is always the end of the run, also when `every` does not divide the duration |
 | `diff_scenarios` | What changed between two valid scenarios, as JSON paths (nodes, demand and failures matched by id; a change of their order, which can change results, is reported with `order: true`) |
 | `sweep_parameters` | Scenario variants from decision variables, all over the same seeds, with confidence intervals (a candidate for an `int` variable must be a whole number: 1.5 is an error, not rounded) |
@@ -304,8 +304,13 @@ sets, and each attempt ends in one of four outcomes:
 | `flagged` | Missed an expectation; nothing failed, but a sanity check warned (for example, arrivals turned away). Correct scenarios raise such warnings too, so this is counted apart from `caught`. |
 | `silent` | Valid, ran clean (no sanity check failed or warned), but missed an expectation. The numbers are wrong and nothing says so. This is the dangerous case. |
 
-The report gives each rate with a 95% Wilson interval, overall, by category
-and by task. It also gives tokens and an estimated cost per task (labelled
+The report gives each rate with a 95% Wilson interval, overall and by
+category, and each task's outcomes try by try. Tries of one task are not
+independent (a task is usually right every time or wrong every time), so the
+intervals are clustered by task: they use the effective number of attempts,
+between the number of tasks and the number of attempts, not every attempt as
+if it were independent. With one try per task, that is the plain Wilson
+interval. It also gives tokens and an estimated cost per task (labelled
 nominal for the mock provider, whose token counts and price are made up), and the
 provenance: engine version and commit, model id (and the model the API
 reported answering), grading seeds, tries, tool cap and effort. It is
@@ -329,6 +334,9 @@ npm run bench:agents -- --provider anthropic --tasks all --tries 3 --max-usd 10
   model being measured.
 - Other options: `--tasks <id>,<category>`, `--concurrency` (default 4),
   `--tool-cap`, and `--list` to print the tasks.
+- An unknown option (`--maxusd` for `--max-usd`) or a `--tasks` entry that
+  names no task or category is an error before any run, so a typo never
+  runs with the default budget or drops a task.
 
 `--provider mock` (the default) plays scripted answers with no network. The
 test suite uses it to check that every task's reference scenario grades

@@ -1645,6 +1645,7 @@
       "poseOf: (load: Load, out: Pose) => Pose",
       "routeCost: number",
       "rows: number",
+      "serverBusyTime: () => number",
       "sim: Simulation",
       "slotPitch: number",
       "step: () => void",
@@ -3430,6 +3431,7 @@
       "number"
     ],
     "EnvDecision": [
+      "available: number",
       "choices: NonNullable<DecisionAnswer>[]",
       "features: number[][]",
       "id: number",
