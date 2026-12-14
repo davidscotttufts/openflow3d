@@ -160,10 +160,10 @@ for (const alarm of twin.observe({ 'out.consumed': liveCount })) notify(alarm);
 Results on a test queue with 10-minute windows and the default settings
 (`test/phase5.test.ts`, "shadow mode"):
 
-- one false alarm in 120 healthy six-hour runs (seeds 1–40, 301–340 and
-  1001–1040; the alarm was on seed 36);
-- every stoppage caught within 30 minutes (60 of 60 runs, each at the third
-  window after it, 30 minutes exactly).
+- one false alarm in 160 healthy six-hour runs (seeds 1–40, 101–140, 301–340
+  and 1001–1040; the alarm was on seed 36);
+- every stoppage caught within 30 minutes, but only at the limit: in all 80
+  runs the alarm came at exactly 30 minutes (the third window after it).
 
 Shorter windows catch stoppages sooner, at the cost of more noise. `every`
 must be positive and `horizon` at least one window, or `forecast` throws.

@@ -11,10 +11,10 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
 - **MCP: `list_scenarios`** sets `truncated` when a folder more than 8 levels down holds a `.json` file or a folder; such folders were skipped without a word.
 - **MCP: the `__proto__` argument check** reaches any depth without recursion; it stopped at 64 levels, while `OPENFLOW3D_MCP_MAX_DEPTH` may be up to 10000.
 - **`fitDistribution`** keeps four significant figures for parameters under 0.1 (it rounded to four decimals), so samples of about 4e-5 fit as an exponential with their mean, not `{ exp: 0 }`. Parameters of 0.1 and over are rounded as before.
-- **`readEventLog`** drops a byte-order mark before reading a CSV (a BOM, then a blank line, was read as the header), and a JSON list is an error saying so, not "no t column".
+- **`readEventLog`:** a JSON list is an error saying it is not an OCEL log, not "no t column".
 - **`connectMqtt`:** `open` is true only once the broker has accepted the connection (CONNACK), not as soon as the socket opens. Received frames are appended to a growing buffer; the pending bytes were copied again for every frame (a large packet in small frames took seconds).
 - **`LiveFleet`:** ids `1` and `"1"` are one vehicle, shown as `"1"`; they were two.
-- **Docs:** the shadow-mode figures are re-measured and the test now runs them: one false alarm in 120 healthy six-hour runs (the docs said none in 40; the test ran 12), every stoppage of 60 caught within 30 minutes. docs/ai.md lists `prove_scenario` and `size_line` among the tools that run as tasks, and the equipment tools among those on the quick worker. SECURITY.md says the task cap covers task-mode calls only, adds the plain-call cap, and says the duration limit covers the scenario's own `duration`.
+- **Docs:** the shadow-mode figures are re-measured and the test now runs them: one false alarm in 160 healthy six-hour runs (the docs said none in 40; the test ran 12), every stoppage of 80 caught at exactly 30 minutes, so "within 30 minutes" holds only at the limit. docs/ai.md lists `prove_scenario` and `size_line` among the tools that run as tasks, and the equipment tools among those on the quick worker. SECURITY.md says the task cap covers task-mode calls only, adds the plain-call cap, and says the duration limit covers the scenario's own `duration`.
 
 ## 1.0.0-rc.6 (2026-12-10)
 

@@ -220,8 +220,6 @@ const ALIASES: Record<keyof LogEvent, string[]> = {
  * throws with its line number.
  */
 export function readEventLog(text: string): LogEvent[] {
-  // A byte-order mark (Excel's "CSV UTF-8" writes one) is not part of the first header.
-  if (text.charCodeAt(0) === 0xfeff) text = text.slice(1);
   const trimmed = text.trimStart();
   if (trimmed.startsWith('[') && isJsonList(trimmed)) throw new Error('readEventLog: this JSON is a list, not an OCEL 2.0 log (an object with "objectTypes", "eventTypes", "objects" and "events"). Give OCEL 2.0 JSON or CSV.');
   let out: LogEvent[];

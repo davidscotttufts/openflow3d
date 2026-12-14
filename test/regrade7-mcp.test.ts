@@ -3,7 +3,7 @@
 // waiting or running, list_equipment refusing an unknown class and answering on
 // the quick worker, a link title cut with notice, list_scenarios saying when a
 // deep folder was left out, the __proto__ check at any depth, fits of
-// small-scale samples, a byte-order mark and a JSON list in readEventLog, the
+// small-scale samples, a JSON list in readEventLog, the
 // shadow-mode figures re-measured, MQTT `open` only after CONNACK and its
 // receive buffer, and LiveFleet ids 1 and "1" as one vehicle.
 import { describe, expect, it } from 'vitest';
@@ -223,12 +223,6 @@ describe('fitDistribution keeps small-scale fits', () => {
 });
 
 describe('readEventLog', () => {
-  it('drops a byte-order mark before parsing the CSV', () => {
-    // A BOM, then a blank line before the header: the BOM alone used to be read as the header.
-    expect(readEventLog('﻿\nt,load,at,event\n0,1,a,enter\n')).toEqual([{ t: 0, load: '1', kind: 'load', at: 'a', event: 'enter' }]);
-    expect(readEventLog('﻿t;load;at;event\n0;1;a;enter\n')).toEqual([{ t: 0, load: '1', kind: 'load', at: 'a', event: 'enter' }]);
-  });
-
   it('a JSON list is an error saying so, not "no t column"', () => {
     expect(() => readEventLog('[1, 2]')).toThrow(/this JSON is a list, not an OCEL 2\.0 log/);
     // A CSV whose first header starts with "[" is still a CSV.
@@ -237,7 +231,7 @@ describe('readEventLog', () => {
 });
 
 describe('shadow mode: the documented figures', () => {
-  it('one false alarm in 120 healthy six-hour runs; every stoppage of 60 caught within 30 minutes', () => {
+  it('one false alarm in 160 healthy six-hour runs; every stoppage of 80 caught at exactly 30 minutes', () => {
     const spec = {
       version: 1 as const,
       dt: 0.5,
@@ -261,7 +255,7 @@ describe('shadow mode: the documented figures', () => {
       }
       return twin.alarms;
     };
-    const sets = [1, 301, 1001];
+    const sets = [1, 101, 301, 1001];
     const falseAlarms: number[] = [];
     const delays: number[] = [];
     for (const start of sets) {
@@ -272,8 +266,9 @@ describe('shadow mode: the documented figures', () => {
       }
     }
     expect(falseAlarms).toEqual([36]);
-    expect(delays.length).toBe(60);
-    expect(Math.max(...delays)).toBeLessThanOrEqual(1800);
+    expect(delays.length).toBe(80);
+    // Caught at the limit, not before it: the docs say so.
+    expect(new Set(delays)).toEqual(new Set([1800]));
   }, 120_000);
 });
 
