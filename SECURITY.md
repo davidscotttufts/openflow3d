@@ -54,7 +54,8 @@ Made for an AI assistant, so treat every argument as untrusted input.
 
 - **Files it reads.** A tool's `path` argument can name only a `.json` file
   under the server's working directory. Links are resolved first, so a link
-  can't point outside it, and `..` and absolute paths outside it are refused
+  can't point outside it, and the file a link leads to must itself be a `.json`
+  file (a link `a.json` to `.env` is refused), and `..` and absolute paths outside it are refused
   (a name inside it that only starts with two dots, such as `..notes/a.json`,
   is inside and can be read).
   "Outside" and "missing" give the same message, so nothing outside can be

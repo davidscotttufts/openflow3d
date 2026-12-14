@@ -67,7 +67,8 @@ export interface LiveFleetOptions {
  *
  * Counters: `<id>.reports`, `<id>.errors` (reports with a fault),
  * `<id>.outOfOrder` (dropped: sequence number not above the last),
- * `<id>.invalid` (dropped: not an object, no id, or position or yaw not finite) and `<id>.dropped`
+ * `<id>.invalid` (dropped: not an object, no id, position or yaw not finite, `driving` or
+ * `loaded` not true/false, or `info` not an object) and `<id>.dropped`
  * (dropped: a new vehicle over `max`).
  */
 export class LiveFleet implements FlowNode {
@@ -118,7 +119,9 @@ export class LiveFleet implements FlowNode {
       return;
     }
     const target = { x: r.x, y: r.y ?? 0, z: r.z, yaw: r.yaw };
-    if (![target.x, target.y, target.z, target.yaw].every(Number.isFinite)) {
+    // Flags that are not true/false and info that is not an object are bad input too: "no" must not show as driving.
+    const notBool = (b: unknown) => b !== undefined && typeof b !== 'boolean';
+    if (![target.x, target.y, target.z, target.yaw].every(Number.isFinite) || notBool(r.driving) || notBool(r.loaded) || (r.info !== undefined && (!r.info || typeof r.info !== 'object' || Array.isArray(r.info)))) {
       this.sim.metrics.inc(`${this.id}.invalid`);
       return;
     }

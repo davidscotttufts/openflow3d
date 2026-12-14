@@ -24,7 +24,8 @@ const conn = connectMqtt('wss://broker.example.com/mqtt', {
   after `dropAfter` (120). Bad input is dropped and counted, never thrown:
   `<id>.outOfOrder` (a report's `seq`, the VDA 5050 `headerId`, is not above
   the vehicle's last one; a fall of more than 1000 counts as a restart),
-  `<id>.invalid` (not an object, no `id`, or position or yaw not finite) and `<id>.dropped` (a new vehicle
+  `<id>.invalid` (not an object, no `id`, position or yaw not finite, `driving`
+  or `loaded` not true or false, or `info` not an object) and `<id>.dropped` (a new vehicle
   over `max`, default 64).
 - **vda5050Report** reads a VDA 5050 v2 `state` message: `agvPosition`
   (map y becomes world −z; theta counter-clockwise), `driving`, `loads`,
@@ -66,7 +67,10 @@ const conn = connectMqtt('wss://broker.example.com/mqtt', {
   `reconect`, `keepalive`) throws naming it, with "did you mean", rather than
   falling back to the default. `vda5050Report` takes only `mapId`,
   `origin` (`x`, `y`, `rotation`) and `warnings`: a misspelt option such as
-  `mapid` throws, rather than silently showing vehicles from every map. In
+  `mapid` throws, rather than silently showing vehicles from every map, and so
+  does `mapId: ''`. `vda5050Topic` takes only `interfaceName`, `majorVersion`,
+  `manufacturer`, `serialNumber` and `topic`: a misspelt key such as `serial`
+  throws, rather than subscribing to every vehicle. In
   `vda5050Report`, `errors` or
   `loads` that are not lists and a battery charge that is not a number from 0
   to 100 are ignored rather than thrown on (`LiveFleet.report` shows such a

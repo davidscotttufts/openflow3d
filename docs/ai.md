@@ -121,7 +121,7 @@ share a name), a variable only `name`, `path`, `type`, `min`, `max` and
 variable path or name using `__proto__`, `constructor` or `prototype`, is
 refused, so no call can change the server's object prototypes. A `path`
 argument reads only `.json` files under the server's working directory (after
-resolving links) that hold a scenario (an object with `version` and a `nodes`
+resolving links: a link must lead to a `.json` file there) that hold a scenario (an object with `version` and a `nodes`
 list); errors never quote the file, and `diff_scenarios` validates both sides
 as scenarios, so no tool returns the content of any other file.
 

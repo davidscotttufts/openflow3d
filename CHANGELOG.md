@@ -4,6 +4,12 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
 
 ## Unreleased
 
+- **MCP: a link must lead to a `.json` file.** A `path` or `library` argument naming a link `a.json` that leads to `.env` (or to a folder) was read: the extension was checked on the name given, not on the file read. Nothing was quoted, but now it is refused like the name `.env`.
+- **MCP: `kpi_series`** without `every` uses at most the run's duration: a 30 s run gave `every: 60` with one row at 30 s. Runs of 60 s and more are unchanged.
+- **`vda5050Topic`** refuses an unknown key, naming the known ones: `{ serial: 'x' }` gave `uagv/v2/+/+/state`, which subscribes to every vehicle.
+- **`vda5050Report`** refuses `mapId: ''`. It turned the map filter off.
+- **`LiveFleet.report`** drops a report whose `driving` or `loaded` is not true or false, or whose `info` is not an object, and counts it in `<id>.invalid`. Before, `driving: "no"` showed the vehicle as driving.
+- **`ShadowTwin`:** `null` options give "ShadowTwin: options must be an object { k, h }", not a TypeError.
 - **Assistant benchmark: the tools are the MCP server's.** `bench/agents/tools.ts` had its own copy of five MCP tools, and the copy had drifted: `explain_bottleneck` said "throughput is set by demand" for a run that dropped arrivals, and gave a multi-server station's busy as "any server busy"; `run_scenario` and `explain_bottleneck` used the scenario's `warmup` field and read KPIs over the whole run; `check_scenario` had no layout checks; no tool took `streams`. The benchmark now calls the handlers in `bin/mcp-tools.mjs`, so it can't drift again (it needs `npm run build` first). A test checks that both give the same results.
 - **Assistant benchmark: the grader honours `streams`.** A submitted scenario with `"streams": "separate"` was graded with shared streams.
 - **`evaluateBatch`** checks `level` before any run, also with one seed (0.97 was accepted with one seed, and with more the error came from `tCritical`). `optimize` and `surrogateSearch` get the same check.
