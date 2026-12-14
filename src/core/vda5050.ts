@@ -33,6 +33,9 @@ export interface Vda5050Options {
 
 /** The VDA 5050 MQTT topic for vehicle state: `<interface>/<version>/<manufacturer>/<serialNumber>/state`. */
 export function vda5050Topic(opts: { interfaceName?: string; majorVersion?: string; manufacturer?: string; serialNumber?: string; topic?: string } = {}): string {
+  if (!opts || typeof opts !== 'object') throw new Error('vda5050Topic: options must be an object { interfaceName, majorVersion, manufacturer, serialNumber, topic }');
+  // A misspelt key ("serial") would otherwise subscribe to every vehicle.
+  assertKnownKeys(opts, ['interfaceName', 'majorVersion', 'manufacturer', 'serialNumber', 'topic'], 'vda5050Topic');
   const parts = { interfaceName: opts.interfaceName ?? 'uagv', majorVersion: opts.majorVersion ?? 'v2', manufacturer: opts.manufacturer ?? '+', serialNumber: opts.serialNumber ?? '+', topic: opts.topic ?? 'state' };
   for (const [name, v] of Object.entries(parts)) {
     // A whole-level wildcard is fine for subscribing ('+' anywhere, '#' as the last level).
@@ -56,7 +59,7 @@ export function vda5050Report(msg: Vda5050State, opts: Vda5050Options = {}): Veh
   // A misspelt option ("mapid") must not silently turn the map filter off.
   assertKnownKeys(opts, ['mapId', 'origin', 'warnings'], 'vda5050Report');
   if (opts.warnings !== undefined && typeof opts.warnings !== 'boolean') throw new Error(`vda5050Report: warnings must be true or false, got ${String(opts.warnings)}`);
-  if (opts.mapId !== undefined && typeof opts.mapId !== 'string') throw new Error(`vda5050Report: mapId must be a string, got ${typeof opts.mapId}`);
+  if (opts.mapId !== undefined && (typeof opts.mapId !== 'string' || !opts.mapId)) throw new Error(`vda5050Report: mapId must be a string, and not empty: got ${JSON.stringify(opts.mapId) ?? typeof opts.mapId}`);
   if (opts.origin !== undefined) {
     if (!opts.origin || typeof opts.origin !== 'object') throw new Error('vda5050Report: origin must be an object { x, y, rotation }');
     assertKnownKeys(opts.origin, ['x', 'y', 'rotation'], 'vda5050Report: origin', 'key');

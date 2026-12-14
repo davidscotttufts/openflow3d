@@ -151,6 +151,7 @@ export class ShadowTwin {
   ) {
     if (!forecast || typeof forecast !== 'object' || !Array.isArray(forecast.counters) || !Array.isArray(forecast.windows) || !(forecast.every > 0))
       throw new Error('ShadowTwin: needs a Forecast from forecast(scenario, state, opts): { every, counters, windows }');
+    if (!opts || typeof opts !== 'object' || Array.isArray(opts)) throw new Error('ShadowTwin: options must be an object { k, h }');
     this.k = opts.k ?? 1;
     this.h = opts.h ?? 4;
     if (!(typeof this.k === 'number' && Number.isFinite(this.k) && this.k >= 0)) throw new Error(`ShadowTwin: k (the CUSUM allowance) must be a number 0 or more, got ${String(opts.k)}`);

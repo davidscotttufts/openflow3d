@@ -1,6 +1,6 @@
 // The openflow3d MCP tools: definitions and handlers, shared by the stdio
 // server (bin/openflow3d-mcp.mjs) and its worker threads for long runs.
-import { lstatSync, readFileSync, readdirSync, realpathSync } from 'node:fs';
+import { lstatSync, readFileSync, readdirSync, realpathSync, statSync } from 'node:fs';
 import { extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { isMainThread } from 'node:worker_threads';
 import {
@@ -465,6 +465,14 @@ function readJsonUnderRoot(path) {
   }
   const rel = relative(root, full);
   if (rel === '' || leavesRoot(rel)) throw refused();
+  // The rules hold for the file read, not only the name given: a link "a.json"
+  // to ".env" (or to a folder or a pipe) is refused like the name ".env".
+  if (extname(full).toLowerCase() !== '.json') throw new Error(`path "${path}": only .json files can be read (a link must lead to a .json file).`);
+  let isFile = false;
+  try {
+    isFile = statSync(full).isFile();
+  } catch {}
+  if (!isFile) throw refused();
   let text;
   try {
     text = readFileSync(full, 'utf8');
@@ -1130,7 +1138,7 @@ const toolHandlers = {
     if (a.every !== undefined && a.every < end / 500) throw new Error(`every: ${a.every} s would give more than 500 rows over ${end} s; give at least ${round(end / 500)} s (the duration / 500), or a shorter duration`);
     // Longer than the run, there would be no row at all: an error too, not an empty list.
     if (a.every !== undefined && a.every > end) throw new Error(`every: ${a.every} s is longer than the run (${end} s), so there would be no row; give at most ${end} s`);
-    const every = a.every ?? Math.max(60, end / 60, end / 500);
+    const every = a.every ?? Math.min(end, Math.max(60, end / 60, end / 500)); // a default never longer than the run
     const kpis = [...built.kpis, { name: 'Loads in system', value: (s) => s.loadCount }];
     const rec = new KpiRecorder(sim, kpis, every);
     sim.run(end);

@@ -4,6 +4,12 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
 
 ## Unreleased
 
+- **MCP: a link must lead to a `.json` file.** A `path` or `library` argument naming a link `a.json` that leads to `.env` (or to a folder) was read: the extension was checked on the name given, not on the file read. Nothing was quoted, but now it is refused like the name `.env`.
+- **MCP: `kpi_series`** without `every` uses at most the run's duration: a 30 s run gave `every: 60` with one row at 30 s. Runs of 60 s and more are unchanged.
+- **`vda5050Topic`** refuses an unknown key, naming the known ones: `{ serial: 'x' }` gave `uagv/v2/+/+/state`, which subscribes to every vehicle.
+- **`vda5050Report`** refuses `mapId: ''`. It turned the map filter off.
+- **`LiveFleet.report`** drops a report whose `driving` or `loaded` is not true or false, or whose `info` is not an object, and counts it in `<id>.invalid`. Before, `driving: "no"` showed the vehicle as driving.
+- **`ShadowTwin`:** `null` options give "ShadowTwin: options must be an object { k, h }", not a TypeError.
 - **MCP: `prove_scenario` keeps to the duration limit.** A scenario whose own `duration` was over `OPENFLOW3D_MCP_MAX_DURATION` ran in full, (seeds + 1) times; only a `duration` argument was checked. It is now refused, as in every other run tool.
 - **MCP: plain tool calls are capped.** At most `OPENFLOW3D_MCP_MAX_CALLS` (default 32) tool calls without tasks wait for a worker or run at once; one more gets the JSON-RPC error `-32000` naming the limit. Before, a client could queue any number, each holding up to 32 MB of arguments. `scenario_schema` and `list_policies` are not counted.
 - **MCP: `list_equipment`** refuses an unknown `class` with "did you mean" (`conveyer` gave an empty list). It and `apply_equipment` now run on the quick worker, so they never wait behind long runs.
