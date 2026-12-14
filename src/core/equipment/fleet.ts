@@ -393,7 +393,6 @@ export class Fleet implements FlowNode, BusySource, FailableParts {
     if (!v) throw new Error(`${this.id}: no vehicle ${index}`);
     if (v.state !== 'idle' || v.moving || v.load || v.route.length) throw new Error(`${this.id}: vehicle ${index} is busy; place vehicles before the run starts`);
     const w = this.waypointIndex(waypoint);
-    if (w < 0) throw new Error(`${this.id}: unknown waypoint "${waypoint}"`);
     const owner = this.owner[w] as number;
     if (owner >= 0 && owner !== index) throw new Error(`${this.id}: waypoint "${waypoint}" is taken by vehicle ${owner}`);
     this.owner[v.node] = -1;
@@ -595,6 +594,11 @@ export class Fleet implements FlowNode, BusySource, FailableParts {
       }
       if (!free) return;
       if (!best || !this.go(best, pick.waypoint, 'toPickup')) {
+        // A vehicle that can reach it, busy or failed now, collects it later: not unreachable.
+        if (!best && this.vehicleList.some((v) => this.distance(v.moving ? v.segTo : v.node, pick.waypoint) < Infinity)) {
+          (skip ??= new Set()).add(pick);
+          continue;
+        }
         this.markUnreachable(pick.waiting[pick.claimed]!, `no free vehicle can reach pickup "${pick.id}"`);
         (skip ??= new Set()).add(pick);
         continue;
@@ -1021,9 +1025,12 @@ export class Fleet implements FlowNode, BusySource, FailableParts {
         break;
       }
     }
+    // Waiting for a failed vehicle to be repaired is not a lockup. A failed vehicle that no one's route runs through is not in the way.
+    const downAt = new Set<number>();
+    for (const o of this.vehicleList) if (o.down) downAt.add(o.moving ? o.segTo : o.node);
     for (const v of this.vehicleList) {
-      // Waiting for a failed vehicle to be repaired is not a lockup.
-      if (v.down) {
+      if (v.down) continue;
+      if (downAt.size && (v.waitRepair >= 0 || v.route.some((w) => downAt.has(w)))) {
         this.lastProgress = sim.time;
         return;
       }

@@ -395,14 +395,14 @@ export class Track implements FlowNode {
   }
 
   /**
-   * May the front load move to `target` when its exit is a station? Not into the load the station
-   * holds (one of this size at its first position) while it can't take this one, nor into a load
+   * May the front load move to `target` when its exit is a station? Not into a load the station
+   * holds (each at its own size and position) while it can't take this one, nor into a load
    * still leaving along the station's output. As in clearAt, a load already touching one may move on.
    */
-  private clearOfStation(load: Load, target: number): boolean {
+  private clearOfStation(load: Load, target: number, i: number): boolean {
     const st = this.nextFor(load) as Station | null;
     const q = (st as { infeed?: Load[] } | null)?.infeed;
-    if (!st || (!q && !('slotPitch' in st))) return true;
+    if (!st || (!q && !('slotPitch' in st)) || (i && q)) return true;
     loadBox(load, this.path.pointAt(target, _at), _mine);
     loadBox(load, this.path.pointAt(load.s, _from), _was);
     // A storage aisle: while it can't take this load, clear of the loads queued on its infeed.
@@ -411,9 +411,14 @@ export class Track implements FlowNode {
       return true;
     }
     const out = st.output;
-    // While it can't take this load: clear of the one it holds, and of where that one will leave from.
-    if (!st.canAccept(load)) for (const at of [st.poseOf(load, _from), out instanceof Track && out.path.pointAt(0, _at)]) if (at && obbOverlap(_mine, loadBox(load, at, _sib)) && !obbOverlap(_was, _sib)) return false;
-    if (out instanceof Track) for (const o of out.loads) if (o.s - o.length / 2 < 3 && hits(o, out, _mine) && !hits(o, out, _was)) return false;
+    const s = st as unknown as { slots: Map<Load, number>; capacity: number };
+    // While it can't take this load (the `i` loads ahead of it take the free places first): clear of each load
+    // it holds, at its own size and position, and of where that one will leave from.
+    if (!st.canAccept(load) || s.slots.size + i >= s.capacity) {
+      for (const o of s.slots.keys())
+        for (const at of [st.poseOf(o, _from), out instanceof Track && out.path.pointAt(0, _at)]) if (at && obbOverlap(_mine, loadBox(o, at, _sib)) && !obbOverlap(_was, _sib)) return false;
+    }
+    if (!i && out instanceof Track) for (const o of out.loads) if (o.s - o.length / 2 < 3 && hits(o, out, _mine) && !hits(o, out, _was)) return false;
     return true;
   }
 
@@ -1009,7 +1014,7 @@ export class Track implements FlowNode {
         }
         if (i === 1 && !this.clearOfTurn(loads[0] as Load, load, target)) continue;
         if (!this.clearOfExitTraffic(load, target, i)) continue;
-        if (i === 0 && !this.clearOfStation(load, target)) continue;
+        if (!this.clearOfStation(load, target, i)) continue;
         if (this.mayEnter(load, target) && this.clearAt(load, this.path.pointAt(target, _at), this.path.pointAt(load.s, _from))) {
           load.s = target;
           for (const e of this.exits) if (e instanceof Track && e.mergePolicy !== 'first-come' && e.feeders.length > 1 && target > this.firstEntry(e, load)) e.chargeMerge(this, load);

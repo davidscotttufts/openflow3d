@@ -33,6 +33,11 @@ same digest, so the log and the model cannot drift apart.
 The tool steps use the host's MCP client node (`core.openwop.mcp.invoke-tool`) against the openflow3d MCP
 server (`openflow3d-mcp`, stdio). The review is `core.approvalGate`. No custom node pack is needed.
 
+In both chains the proof goes to the review gate (the gate's `inputs`) and to `build_scene_page` (its
+`proof` argument), so the reviewer sees the evidence and the page carries it. `build_scene_page` checks the
+proof against the scenario before it writes the page. `size-a-line` takes `processTime` as a number or a
+distribution, as `size_line` does.
+
 The page the last step writes can be shown in the host with the viewer plugin
 (`openflow3d build --target openwop-plugin`, see [docs/embedding.md](../../docs/embedding.md)).
 
@@ -40,7 +45,8 @@ The page the last step writes can be shown in the host with the viewer plugin
 
 - **Node configuration.** OpenWOP fixes the manifest, not the `config` of `core.*` node types, which a host
   validates against its own schemas. Check `config.server`, `config.tool` and `config.arguments` of the MCP
-  node, the prompt node's `config`, and the `${nodes.<id>.output.<field>}` references against the host.
+  node, the prompt node's `config`, the review gates' `inputs`, and the `${nodes.<id>.output.<field>}`
+  references against the host.
 - **Version pins.** A chain must pin each node type's exact version. The pins here are `@1.0.0` as a
   placeholder; set them to the versions the host publishes.
 - **The MCP connection.** Register `openflow3d-mcp` with the host under the name given as `mcpServer`

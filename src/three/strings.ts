@@ -79,6 +79,31 @@ export interface Strings {
   equipmentSame: string;
   /** Shown when it does not: the record was changed after it was applied. */
   equipmentChanged: string;
+  // -- The evidence panel and equipment card (src/standalone/evidence.ts). Text only, so a strings file can set them.
+  // Left empty in defaultStrings: the English text is in evidence.ts, so only scene-evidence.js carries it. --
+  /** A proof's verdicts. */
+  evidencePass: string;
+  evidenceWarn: string;
+  evidenceFail: string;
+  /** The panel's heading before the viewer re-runs the proof, and after a re-run that matched. */
+  evidenceNotRerun: string;
+  evidenceRerunSame: string;
+  /** "the proof says" (its verdict, in brackets after the heading). */
+  evidenceProofSays: string;
+  /** The proof's digest does not match its content. */
+  evidenceChanged: string;
+  /** The proof is for another scenario than the page's. */
+  evidenceOtherScenario: string;
+  /** Under the figures: they are the proof's own, and what the button re-runs. */
+  evidenceOwnFigures: string;
+  /** Before the KPIs of the run made in this browser. */
+  evidenceThisRun: string;
+  /** After a KPI interval's seed count ("95%, 3 seeds"). */
+  evidenceSeeds: string;
+  /** Mean time between failures and to repair, on the equipment card. */
+  equipmentMtbf: string;
+  equipmentMttr: string;
+  // -- end of the evidence block --
   /** Restart button (React ControlBar). */
   restart: string;
   /** A duration in seconds as text ("42 s", "3 min 5 s", "2 h 4 min"). */
@@ -185,6 +210,21 @@ export const defaultStrings: Strings = {
   equipmentRecord: 'Equipment record',
   equipmentSame: 'The same record the scenario was set from.',
   equipmentChanged: 'Not the record the scenario was set from: it has changed since.',
+  // -- The evidence panel and equipment card (src/standalone/evidence.ts). Empty: its English text, which is kept in scene-evidence.js to keep the other bundles small. --
+  evidencePass: '',
+  evidenceWarn: '',
+  evidenceFail: '',
+  evidenceNotRerun: '',
+  evidenceRerunSame: '',
+  evidenceProofSays: '',
+  evidenceChanged: '',
+  evidenceOtherScenario: '',
+  evidenceOwnFigures: '',
+  evidenceThisRun: '',
+  evidenceSeeds: '',
+  equipmentMtbf: '',
+  equipmentMttr: '',
+  // -- end of the evidence block --
   restart: 'Restart',
   duration: englishDuration,
   loadAt: (h) => `at ${h}`,

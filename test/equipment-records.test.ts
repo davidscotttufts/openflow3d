@@ -89,7 +89,7 @@ describe('equipment records (OpenEBF)', () => {
     expect(proof.equipment.map((e) => e.node)).toEqual(['pack1', 'pack2', 'pack3']);
     expect(proof.equipment[0]).toMatchObject({ id: 'generic.station.manual-pack', confidence: 'estimate' });
     expect(proof.limits.join(' ')).toMatch(/3 of the 3 equipment records used are estimates/);
-    expect(verifyProof(scenario, proof, { equipment: library })).toEqual({ ok: true, problems: [], notes: [] });
+    expect(verifyProof(scenario, proof, { equipment: library })).toEqual({ ok: true, problems: [], notes: [], rerun: true });
     const without = verifyProof(scenario, proof);
     expect(without.ok).toBe(true);
     expect(without.notes[0]).toMatch(/equipment records were not given/);

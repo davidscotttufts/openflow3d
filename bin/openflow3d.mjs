@@ -298,6 +298,19 @@ function sameFile(a, b) {
 }
 
 /**
+ * Refuse to write over an input, or to write two outputs to one file. Each is
+ * [name, path] (a path left out is skipped); sameFile sees through links.
+ */
+function noClobber(inputs, outputs) {
+  const outs = outputs.filter(([, p]) => p);
+  for (const [o, op] of outs)
+    for (const [i, ip] of inputs) if (ip && sameFile(ip, op)) fail(`${op}: the ${o === '-o' ? '' : `${o} `}output is the input file ${ip} (${i}); write it to another file`);
+  outs.forEach(([a, ap], k) => {
+    for (const [b, bp] of outs.slice(k + 1)) if (sameFile(ap, bp)) fail(`${ap}: ${a} and ${b} name the same file; give each its own`);
+  });
+}
+
+/**
  * models add --scenario: warn when a load:<kind> or vehicle:<kind> slot names a
  * kind the scenario never gives (a warning, as code and policies can make
  * other kinds). Kinds: each load, case, pallet and fill load's "kind", the
@@ -416,7 +429,7 @@ switch (cmd) {
     if (!flags.out && !flags['list-layers']) usage('give -o <scenario.json> for the scenario, or --list-layers', 'import <plan.dxf|layout.json> -o <scenario.json>');
     if (flags.ids !== undefined && !['stable', 'index'].includes(flags.ids)) fail(`--ids must be stable or index, not "${flags.ids}"`);
     const f = files[0];
-    if (flags.out && sameFile(f, flags.out)) fail(`${flags.out}: the output is the input file ${f}; write the scenario to another file`);
+    noClobber([['the drawing', f]], [['-o', flags.out]]);
     let layout;
     if (/\.(dxf|dwg)$/i.test(f)) {
       let text;
@@ -511,9 +524,7 @@ switch (cmd) {
   case 'run': {
     if (files.length !== 1) usage(`give one scenario file${files.length ? `, not ${files.length}` : ''}`, 'run <scenario.json> [--duration s] [--seed n] [--json]');
     // --csv and --history must not replace the scenario they read, or each other.
-    for (const k of ['csv', 'history'])
-      if (flags[k] && sameFile(files[0], flags[k])) fail(`${flags[k]}: the --${k} output is the input file ${files[0]}; write it to another file`);
-    if (flags.csv && flags.history && sameFile(flags.csv, flags.history)) fail(`${flags.csv}: --csv and --history name the same file; give each its own`);
+    noClobber([['the scenario', files[0]]], [['--csv', flags.csv], ['--history', flags.history]]);
     const spec = read(files[0]);
     const issues = validateScenario(spec);
     if (issues.length) fail(issues.map((i) => `${i.path}: ${i.message}`).join('\n'));
@@ -564,13 +575,13 @@ switch (cmd) {
   }
   case 'prove': {
     if (files.length !== 1) usage(`give one scenario file${files.length ? `, not ${files.length}` : ''}`, 'prove <scenario.json> [-o proof.json] [--seeds 1-5]');
-    for (const k of ['out', 'ledger']) if (flags[k] && sameFile(files[0], flags[k])) fail(`${flags[k]}: the ${k === 'out' ? 'output' : '--ledger file'} is the input file ${files[0]}; write it to another file`);
+    noClobber([['the scenario', files[0]], ['--reference', flags.reference], ['--equipment', flags.equipment ?? GENERIC_LIBRARY]], [['-o', flags.out], ['--ledger', flags.ledger]]);
     const spec = read(files[0]);
     let references;
     if (flags.reference) {
       references = read(flags.reference);
-      if (!Array.isArray(references) || references.some((r) => !r || typeof r !== 'object' || typeof r.kpi !== 'string' || typeof r.value !== 'number' || typeof r.source !== 'string'))
-        fail(`${flags.reference}: must be a list of { "kpi": name, "value": number, "source": where it comes from, "tolerance"?: share }`);
+      if (!Array.isArray(references) || references.some((r) => !r || typeof r !== 'object' || typeof r.kpi !== 'string' || typeof r.value !== 'number' || typeof r.source !== 'string' || (r.tolerance !== undefined && typeof r.tolerance !== 'number')))
+        fail(`${flags.reference}: must be a list of { "kpi": name, "value": number, "source": where it comes from, "tolerance"?: share as a number (0.05, not "0.05") }`);
     }
     const proof = proveScenario(spec, {
       seeds: flags.seeds ? seedList(flags.seeds) : undefined,
@@ -613,7 +624,11 @@ switch (cmd) {
     const proof = read(flags.proof);
     const r = verifyProof(read(files[0]), proof, { full: !flags.quick, equipment: flags.equipment || proof?.equipment?.length ? equipmentLibrary() : undefined });
     for (const n of r.notes) console.log(`- ${n}`);
-    if (r.ok) console.log(`✓ ${flags.proof} holds for ${files[0]}: ${flags.quick ? 'the reference run ends in the state the proof records' : 'proving it again gives the same evidence'} (verdict ${proof.verdict}).`);
+    if (r.ok && !r.rerun)
+      console.log(
+        `✓ ${flags.proof} is consistent with ${files[0]}; not re-run: its digests match and the reference run (seed ${proof.reference.seed}) ends in the state the proof records. Its other seeds, checks, figures and verdict (${proof.verdict}) were not re-run; leave out --quick to re-run them.`,
+      );
+    else if (r.ok) console.log(`✓ ${flags.proof} holds for ${files[0]}: proving it again gives the same evidence (verdict ${proof.verdict}).`);
     else {
       console.log(`✗ ${flags.proof} does not hold for ${files[0]}:`);
       for (const p of r.problems) console.log(`  ${p}`);
@@ -622,7 +637,7 @@ switch (cmd) {
     break;
   }
   case 'size': {
-    for (const k of ['out', 'proof', 'page']) if (flags[k] && files[0] && sameFile(files[0], flags[k])) fail(`${flags[k]}: the --${k === 'out' ? 'out' : k} output is the brief file ${files[0]}; write it to another file`);
+    noClobber([['the brief', files[0]]], [['-o', flags.out], ['--proof', flags.proof], ['--page', flags.page]]);
     if (files.length > 1) usage(`give one brief file or --demand and --process, not ${files.length} files`, 'size --demand per-hour --process s');
     let brief;
     if (files.length) {
@@ -662,7 +677,7 @@ switch (cmd) {
     if (files.length !== 1) usage(`give one scenario file${files.length ? `, not ${files.length}` : ''}`, 'equip <scenario.json> --use "node=record" -o <out.json>');
     if (!flags.use) usage('give --use "node=record,node*=record"', 'equip <scenario.json> --use "node=record" -o <out.json>');
     if (!flags.out) usage('give -o <out.json> for the scenario to write', 'equip <scenario.json> --use "node=record" -o <out.json>');
-    if (sameFile(files[0], flags.out)) fail(`${flags.out}: the output is the input file ${files[0]}; write the scenario to another file`);
+    noClobber([['the scenario', files[0]], ['--equipment', flags.equipment ?? GENERIC_LIBRARY]], [['-o', flags.out]]);
     const uses = {};
     for (const part of flags.use.split(',')) {
       const m = /^\s*([^=\s]+)\s*=\s*([^=\s]+)\s*$/.exec(part);
@@ -797,6 +812,7 @@ switch (cmd) {
     if (flags.target === 'openwop-plugin') {
       if (!flags.out) usage('give -o <entry.html>', 'build --target openwop-plugin -o <entry.html>');
       if (files.length) fail(`--target openwop-plugin builds a viewer that reads twin artifacts when it runs; it takes no scenario file (got ${files.join(', ')})`);
+      if (!/\.html?$/i.test(flags.out)) fail(`${flags.out}: the output must end in .html (it is a web page)`);
       const html = buildOpenwopViewer();
       writeFileSync(flags.out, html);
       console.log(`${flags.out}: ${(Buffer.byteLength(html) / 1024).toFixed(0)} KiB: OpenWOP frontend-plugin entry (surface artifact-viewer, hostApi artifact.read)`);
@@ -804,10 +820,9 @@ switch (cmd) {
     }
     if (files.length !== 1) usage(`give one scenario file${files.length ? `, not ${files.length}` : ''}`, 'build <scenario.json> -o <scene.html>');
     if (!flags.out) usage('give -o <scene.html> for the page to write', 'build <scenario.json> -o <scene.html>');
-    // The page must not replace one of its inputs (the scenario, models.json, strings.json).
-    for (const input of [files[0], flags.models, flags.strings])
-      if (input && (resolve(input) === resolve(flags.out) || (existsSync(flags.out) && existsSync(input) && realpathSync(input) === realpathSync(flags.out))))
-        fail(`${flags.out}: the output is the input file ${input}; write the page to another file`);
+    // The page must not replace one of its inputs.
+    for (const input of [files[0], flags.models, flags.strings, flags.proof, flags.equipment ?? GENERIC_LIBRARY])
+      if (input && sameFile(input, flags.out)) fail(`${flags.out}: the output is the input file ${input}; write the page to another file`);
     if (!/\.html?$/i.test(flags.out)) fail(`${flags.out}: the output must end in .html (it is a web page)`);
     if (flags.lighting !== undefined && !LIGHTING_PRESETS.includes(flags.lighting)) fail(`--lighting must be one of ${LIGHTING_PRESETS.join(', ')}, not "${flags.lighting}"`);
     if (flags.heat !== undefined && !HEAT_KINDS.includes(flags.heat)) fail(`--heat must be one of ${HEAT_KINDS.join(', ')}, not "${flags.heat}"`);
@@ -817,6 +832,7 @@ switch (cmd) {
       proof = read(flags.proof);
       const r = verifyProof(scenario, proof, { full: false });
       if (!r.ok) fail(`${flags.proof} does not hold for ${files[0]}: ${r.problems.join(' ')}`);
+      console.log(`${flags.proof}: consistent with ${files[0]}, and its reference run repeats; not re-run otherwise (openflow3d verify re-runs every seed). The page shows it as not re-run until a viewer re-runs it.`);
     }
     // The records the scenario's equipment notes name go in the page, shown when a node is clicked.
     let equipment;
@@ -874,6 +890,8 @@ switch (cmd) {
     if (flags.units !== undefined && !(flags.units in FILE_UNITS)) fail(`--units must be one of ${Object.keys(FILE_UNITS).join(', ')}, not "${flags.units}"`);
     if (flags.units !== undefined && flags.scale !== undefined) fail('give --units or --scale, not both');
     const out = flags.models ?? 'models.json';
+    // models.json is read and written (that is the point); it must not be the scenario or the model.
+    noClobber([['--scenario', flags.scenario], ['the model', model]], [['--models', out]]);
     const ids = flags.scenario ? (() => {
       const spec = read(flags.scenario);
       try {

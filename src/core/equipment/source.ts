@@ -11,7 +11,7 @@ export interface SourceOptions {
    * Seconds between arrivals: a constant, or a function (e.g. `(sim, rng) => rng.exp(10)`).
    * `rng` is the source's own generator (`source.rng`): draw from it rather than
    * `sim.rng` so `streams: 'separate'` keeps arrivals apart from other draws.
-   * Infinity means no more arrivals.
+   * Infinity means no more arrivals. A function that returns 0 a thousand times in a row throws.
    */
   interval: number | ((sim: Simulation, rng: Rng) => number);
   /** Describe the next load; return null to skip this arrival. Default: a plain load. */
@@ -30,6 +30,8 @@ export interface SourceOptions {
 export class Source {
   readonly id: string;
   private pending: LoadInit | null = null;
+  /** Gaps of 0 in a row: a function that always returns 0 would run the source every microsecond. */
+  private zeros = 0;
   private created = 0;
   private stopped = false;
   /** Generator for this source's draws: `sim.rngFor('demand:<id>')` (`sim.rng` unless streams are separate). */
@@ -81,6 +83,8 @@ export class Source {
     const gap = this.nextInterval();
     if (gap === Infinity) return; // no more arrivals
     if (!(typeof gap === 'number' && gap >= 0)) throw new Error(`Source "${this.id}": interval must be a number of seconds, 0 or more, got ${gap}`);
+    this.zeros = gap > 0 ? 0 : this.zeros + 1;
+    if (this.zeros >= 1000) throw new Error(`Source "${this.id}": interval returned 0 1000 times in a row`);
     this.sim.schedule(Math.max(1e-6, gap), () => this.arrive());
   }
 

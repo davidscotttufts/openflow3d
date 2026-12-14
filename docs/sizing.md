@@ -11,8 +11,8 @@ openflow3d size --demand 300 --process 40 --page line.html -o line.json --proof 
 ```text
 You need 5 stations for 300 units an hour at 40 s each.
 With 5, the line finishes 301.5 units an hour and the busiest station works 77% of the time.
-Arithmetic alone says 4; the simulation needs 1 more, because work does not arrive evenly: the busiest
-station is busy 91% of the time, above the 85% allowed with 4.
+Arithmetic alone says 4; the simulation needs 1 more, because work does not arrive evenly: on seed 2 the
+busiest station is busy 95.11% of the time, above the 85% allowed with 4.
 One station down leaves 4, which does not take the demand: plan cover for breaks and absences.
 ```
 
@@ -34,8 +34,11 @@ openflow3d size brief.json --page line.html
 
 It starts at the fewest stations the arithmetic allows (demand × process time ÷ the busy share allowed,
 85% by default) and adds one at a time. A station count is accepted when a simulated line takes the demand
-on every seed: nothing is turned away at the infeed, no backlog keeps growing, and no station is busier
-than allowed. The arithmetic is often one or two stations short, because work does not arrive evenly and
+on every seed (1, 2 and 3 by default): at most 1% of arrivals are turned away at the infeed (two units
+arriving in the same instant can't both step onto the belt), no backlog keeps growing, and no station is
+busier than allowed. One seed over the limit is enough to add a station. The table of station counts tried
+shows the busiest station's share as the mean over the seeds, so a count can be refused with a mean
+below the limit; its reason names the seed. The arithmetic is often one or two stations short, because work does not arrive evenly and
 queues take up the difference.
 
 The model is a belt with one spur per station. Each unit is sent to a station at random, so the stations

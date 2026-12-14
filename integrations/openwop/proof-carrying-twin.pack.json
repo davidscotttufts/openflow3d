@@ -107,7 +107,11 @@
                 "refine"
               ]
             },
-            "inputs": {}
+            "inputs": {
+              "scenario": "${nodes.draft.output.scenario}",
+              "assumptions": "${nodes.draft.output.assumptions}",
+              "proof": "${nodes.prove.output}"
+            }
           },
           {
             "id": "publish",
@@ -121,7 +125,8 @@
               "server": "{{params.mcpServer}}",
               "tool": "build_scene_page",
               "arguments": {
-                "scenario": "${nodes.draft.output.scenario}"
+                "scenario": "${nodes.draft.output.scenario}",
+                "proof": "${nodes.prove.output}"
               }
             },
             "inputs": {}
@@ -191,8 +196,11 @@
             "description": "Units arriving per hour in the busiest hour."
           },
           "processTime": {
-            "type": "number",
-            "description": "Seconds of work per unit."
+            "type": [
+              "number",
+              "object"
+            ],
+            "description": "Seconds of work per unit: a number, or a distribution object such as { \"triangular\": [25, 40, 70] }."
           },
           "mcpServer": {
             "type": "string",
@@ -237,7 +245,11 @@
                 "reject"
               ]
             },
-            "inputs": {}
+            "inputs": {
+              "answer": "${nodes.size.output.answer}",
+              "trials": "${nodes.size.output.trials}",
+              "proof": "${nodes.size.output.proof}"
+            }
           },
           {
             "id": "publish",
@@ -251,7 +263,8 @@
               "server": "{{params.mcpServer}}",
               "tool": "build_scene_page",
               "arguments": {
-                "scenario": "${nodes.size.output.scenario}"
+                "scenario": "${nodes.size.output.scenario}",
+                "proof": "${nodes.size.output.proof}"
               }
             },
             "inputs": {}
