@@ -15,6 +15,7 @@ import { Simulation } from '../core/simulation.js';
 import { buildScenario } from '../scenario/build.js';
 import { type EquipmentRecord, equipmentConformance, equipmentDigest } from '../scenario/equipment.js';
 import { canonicalJson, runFingerprint, scenarioDigest, sha256Hex } from '../scenario/fingerprint.js';
+import { SCENARIO_LIMITS } from '../scenario/limits.js';
 import { validateKpis } from '../scenario/kpicheck.js';
 import { summaryOf } from '../scenario/replicate.js';
 import type { ScenarioSpec, StationSpec } from '../scenario/spec.js';
@@ -132,6 +133,13 @@ export interface Proof {
 }
 
 const RANK: Record<CheckStatus, number> = { pass: 0, skip: 0, warn: 1, fail: 2 };
+/** The verdict a proof's checks, determinism and self-test give: the worst of them. */
+const verdictOf = (p: Pick<Proof, 'determinism' | 'checks' | 'selfTest'>): ProofStatus => {
+  const worst = Math.max(p.determinism.status === 'fail' ? 2 : 0, ...p.checks.map((c) => RANK[c.status]), ...p.selfTest.map((r) => (r.status === 'fail' ? 2 : 0)));
+  return worst === 2 ? 'fail' : worst === 1 ? 'warn' : 'pass';
+};
+/** The most seeds a proof may list: as many as `openflow3d prove --seeds` takes. */
+const MAX_PROOF_SEEDS = 1000;
 const r4 = (x: number) => Number(x.toPrecision(4));
 const fin = (x: number): number | null => (Number.isFinite(x) ? x : null);
 
@@ -329,8 +337,8 @@ export function engineSelfTest(): SelfTestRow[] {
  */
 export function proveScenario(scenario: unknown, opts: ProofOptions = {}): Proof {
   const seeds = opts.seeds ?? [1, 2, 3, 4, 5];
-  if (!Array.isArray(seeds) || !seeds.length || seeds.some((s) => !Number.isInteger(s) || s < 0) || new Set(seeds).size !== seeds.length)
-    throw new Error('proveScenario: seeds must be a non-empty list of distinct whole numbers, 0 or more');
+  if (!Array.isArray(seeds) || !seeds.length || seeds.some((s) => !Number.isInteger(s) || s < 0 || s > SCENARIO_LIMITS.maxSeed) || new Set(seeds).size !== seeds.length)
+    throw new Error(`proveScenario: seeds must be a non-empty list of distinct whole numbers from 0 to ${SCENARIO_LIMITS.maxSeed}`);
   const level = opts.level ?? 0.95;
   const precision = opts.precision ?? 0.1;
   if (!(precision > 0 && precision <= 1)) throw new Error(`proveScenario: precision must be a share between 0 and 1 (0.1 is ±10%), not ${String(opts.precision)}`);
@@ -344,8 +352,7 @@ export function proveScenario(scenario: unknown, opts: ProofOptions = {}): Proof
     equipment: [] as Proof['equipment'],
   });
   const finish = (p: Omit<Proof, 'digest' | 'verdict'>): Proof => {
-    const worst = Math.max(p.determinism.status === 'fail' ? 2 : 0, ...p.checks.map((c) => RANK[c.status]), ...p.selfTest.map((r) => (r.status === 'fail' ? 2 : 0)));
-    const withVerdict = { ...p, verdict: (worst === 2 ? 'fail' : worst === 1 ? 'warn' : 'pass') as ProofStatus };
+    const withVerdict = { ...p, verdict: verdictOf(p) };
     return { ...withVerdict, digest: proofDigest(withVerdict) };
   };
   const limits = [
@@ -361,7 +368,7 @@ export function proveScenario(scenario: unknown, opts: ProofOptions = {}): Proof
   const spec = scenario as ScenarioSpec;
   const duration = opts.duration ?? spec.duration ?? 3600;
   const warmup = opts.warmup ?? 0;
-  if (!(Number.isFinite(duration) && duration > 0)) throw new Error(`proveScenario: duration must be more than 0 seconds, not ${String(duration)}`);
+  if (!(Number.isFinite(duration) && duration > 0 && duration <= SCENARIO_LIMITS.maxDuration)) throw new Error(`proveScenario: duration must be more than 0 seconds and at most ${SCENARIO_LIMITS.maxDuration} (30 days), not ${String(duration)}`);
   if (!(Number.isFinite(warmup) && warmup >= 0 && warmup < duration)) throw new Error(`proveScenario: warmup must be at least 0 and less than the duration (${duration} s), not ${String(warmup)}`);
   checks.push({ name: 'valid', kind: 'static', status: 'pass', detail: 'The scenario is valid.' });
 
@@ -495,7 +502,8 @@ export interface ProofVerification {
   /**
    * Whether the whole proof was proved again (`full`). When false, only its consistency was checked: the
    * digests and the reference run. Its other seeds, checks, figures and verdict were not re-run, and as
-   * the digest is not a signature anyone could have edited them.
+   * the digest is not a signature anyone could have edited them. Also false when the proof names
+   * equipment records and they were not given: its equipment checks and verdict were not proved again.
    */
   rerun: boolean;
 }
@@ -509,7 +517,25 @@ function proofShape(p: Proof): string | null {
   if (!obj(p.scenario) || typeof p.scenario.digest !== 'string') return 'no scenario digest';
   if (!obj(s) || !Array.isArray(s!.seeds) || typeof s!.duration !== 'number' || typeof s!.warmup !== 'number') return 'no settings (seeds, duration, warm-up)';
   if (!obj(r) || typeof r!.seed !== 'number' || typeof r!.fingerprint !== 'string') return 'no reference run (seed, fingerprint)';
-  for (const k of ['references', 'equipment', 'checks', 'kpis', 'limits'] as const) if (!Array.isArray(p[k])) return `no ${k} list`;
+  for (const k of ['references', 'equipment', 'checks', 'kpis', 'selfTest', 'limits'] as const) if (!Array.isArray(p[k])) return `no ${k} list`;
+  return null;
+}
+
+/**
+ * What in a proof's settings is out of the bounds a run may have (SCENARIO_LIMITS), or null. Checked
+ * before anything runs: a forged duration of 1e9 s would otherwise run for hours.
+ */
+function settingsProblem(p: Proof): string | null {
+  const { seeds, duration, warmup, level, precision } = p.settings;
+  const { maxDuration, maxSeed } = SCENARIO_LIMITS;
+  if (!(Number.isFinite(duration) && duration > 0 && duration <= maxDuration)) return `its duration must be more than 0 and at most ${maxDuration} s (30 days), not ${duration}`;
+  if (!(Number.isFinite(warmup) && warmup >= 0 && warmup < duration)) return `its warm-up must be at least 0 and less than its duration, not ${warmup}`;
+  if (!seeds.length || seeds.length > MAX_PROOF_SEEDS || seeds.some((x) => !Number.isSafeInteger(x) || x < 0 || x > maxSeed) || new Set(seeds).size !== seeds.length)
+    return `its seeds must be 1 to ${MAX_PROOF_SEEDS} distinct whole numbers from 0 to ${maxSeed}`;
+  if (p.reference.seed !== seeds[0]) return `its reference run must be on its first seed (${seeds[0]}), not ${p.reference.seed}`;
+  if (!(level > 0 && level < 1) || !(precision > 0 && precision <= 1)) return 'its level and precision must be shares between 0 and 1';
+  const statuses = [p.determinism?.status, ...p.checks.map((c) => c?.status)];
+  if (statuses.some((x) => !Object.hasOwn(RANK, x as string))) return 'every check status must be pass, warn, fail or skip';
   return null;
 }
 
@@ -522,11 +548,15 @@ function proofShape(p: Proof): string | null {
  * The digest is not a signature: whoever edits a proof can compute a new one.
  * So with `full: false` an `ok` means only that the proof is consistent and
  * its reference run repeats; its other seeds, checks, figures and verdict
- * were not re-run (`rerun` is false).
+ * were not re-run (`rerun` is false). Either way the verdict must follow from
+ * the proof's own checks, its equipment rows must be records the scenario's
+ * equipment notes name, and its settings must be within SCENARIO_LIMITS. A
+ * proof that names equipment records needs them (`equipment`) to be proved
+ * again in full; without them `rerun` is false.
  */
 export function verifyProof(scenario: unknown, proof: Proof, opts: { full?: boolean; equipment?: EquipmentRecord[] } = {}): ProofVerification {
   const problems: string[] = [];
-  const rerun = opts.full !== false;
+  let rerun = opts.full !== false;
   if (!proof || typeof proof !== 'object' || proof.format !== PROOF_FORMAT) return { ok: false, problems: [`Not a proof in the format ${PROOF_FORMAT}.`], notes: [], rerun };
   const missing = proofShape(proof);
   if (missing) return { ok: false, problems: [`Not a complete proof: it has ${missing}.`], notes: [], rerun };
@@ -535,10 +565,18 @@ export function verifyProof(scenario: unknown, proof: Proof, opts: { full?: bool
   if (digest !== proof.scenario.digest) problems.push(`The proof is for another scenario (digest ${proof.scenario.digest.slice(0, 12)}…, this one is ${digest.slice(0, 12)}…).`);
   const notes: string[] = [];
   if (problems.length) return { ok: false, problems, notes, rerun };
+  const bounds = settingsProblem(proof);
+  if (bounds) return { ok: false, problems: [`The proof cannot be checked: ${bounds}.`], notes, rerun };
+  // The verdict is the worst of the proof's own checks: one that does not follow from them was edited.
+  if (verdictOf(proof) !== proof.verdict) problems.push(`Its verdict (${proof.verdict}) does not follow from its own checks, which give ${verdictOf(proof)}.`);
   if (proof.engine !== ENGINE) notes.push(`The proof was written by engine ${proof.engine}; this is ${ENGINE}. Results may differ between versions.`);
   if (validateScenario(scenario).length) return { ok: false, problems: [...problems, 'The scenario is not valid.'], notes, rerun };
   const spec = scenario as ScenarioSpec;
   const s = proof.settings;
+  // Each equipment row must be a record the scenario's equipment notes name, on that node.
+  const stray = proof.equipment.find((e) => !spec.equipment?.some((u) => u.node === e?.node && u.id === e?.id));
+  if (stray) problems.push(`It lists equipment record ${String(stray?.id)} on node ${String(stray?.node)}, which the scenario's equipment notes do not name.`);
+  if (problems.length) return { ok: false, problems, notes, rerun };
   // A valid scenario always has a reference run: a proof without one has nothing to check against.
   if (!proof.reference.fingerprint) return { ok: false, problems: ['The proof records no reference run (its fingerprint is empty), so there is nothing to check its figures against.'], notes, rerun };
   const run = runOnce(spec, proof.reference.seed, s.duration, s.warmup);
@@ -548,15 +586,20 @@ export function verifyProof(scenario: unknown, proof: Proof, opts: { full?: bool
   if (rerun && !problems.length) {
     const again = proveScenario(scenario, { seeds: s.seeds, duration: s.duration, warmup: s.warmup, level: s.level, precision: s.precision, references: proof.references, selfTest: s.selfTest, equipment: opts.equipment });
     // The same engine gives the same proof, digest included; across versions, compare everything but the version.
-    // Without the equipment records, compare everything but what was read from them.
+    // Without the equipment records, compare everything but what was read from them: the equipment checks, and
+    // so the verdict, are then not proved again (`rerun` false).
+    const partial = !opts.equipment && proof.equipment.length > 0;
     const comparable = (p: Proof) => {
-      if (opts.equipment || !proof.equipment.length) return proofDigest({ ...p, engine: proof.engine });
+      if (!partial) return proofDigest({ ...p, engine: proof.engine });
       const estimate = (l: string) => / equipment records used are estimates/.test(l);
       const { verdict: _v, ...rest } = p;
       return proofDigest({ ...rest, engine: proof.engine, equipment: [], checks: p.checks.filter((c) => !c.name.startsWith('equipment')), limits: p.limits.filter((l) => !estimate(l)) } as unknown as Proof);
     };
     if (comparable(again) !== comparable(proof)) problems.push('Proving the scenario again with the same settings gives different evidence than the proof records.');
-    else if (proof.equipment.length && !opts.equipment) notes.push('The equipment records were not given, so the equipment checks were not repeated.');
+    else if (partial) {
+      rerun = false;
+      notes.push('The equipment records were not given, so the equipment checks, and the verdict that rests on them, were not proved again: give the records to prove it in full.');
+    }
   }
   return { ok: !problems.length, problems, notes, rerun };
 }

@@ -50,6 +50,29 @@ describe('OpenWOP workflow pack (draft)', () => {
     expect(pack.chains[1].parameters.properties.processTime.type).toEqual(['number', 'object']);
   });
 
+  it('typed parameters reach a node as whole-value tokens, so they keep their type (number, distribution object)', () => {
+    // OpenWOP's chain-pack spec: a string that is exactly one {{params.x}} token resolves to the parameter's typed
+    // value; a token with text around it is turned into a string, which size_line refuses.
+    for (const c of pack.chains)
+      for (const n of c.dag.nodes)
+        for (const [k, v] of Object.entries(n.config.arguments ?? {})) {
+          if (typeof v !== 'string' || !v.includes('{{params.')) continue;
+          const m = /^\{\{params\.([A-Za-z0-9_]+)\}\}$/.exec(v);
+          expect(m, `${c.chainId} ${n.id}.${k}`).not.toBeNull();
+          expect(Object.keys(c.parameters.properties), `${c.chainId} ${n.id}.${k}`).toContain(m![1]);
+        }
+    const size = pack.chains[1].dag.nodes.find((n: { id: string }) => n.id === 'size');
+    expect(size.config.arguments).toEqual({ demandPerHour: '{{params.demandPerHour}}', processTime: '{{params.processTime}}' });
+  });
+
+  it('brief-to-proven-twin proves only a draft that validates (the validate result was never read)', () => {
+    const edge = pack.chains[0].dag.edges.find((e: { from: string; to: string }) => e.from === 'validate' && e.to === 'prove');
+    // EdgeCondition (workflow-definition.schema.json v2): truthy takes `left` and no `right`.
+    expect(edge.condition).toEqual({ type: 'truthy', left: 'output.valid' });
+    // validate_scenario's result is { valid: true } or { valid: false, issues }.
+    expect(tools).toMatch(/return issues\.length \? \{ valid: false, issues \} : \{ valid: true \};/);
+  });
+
   it('calls only MCP tools the server has', () => {
     for (const c of pack.chains)
       for (const n of c.dag.nodes)

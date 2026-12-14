@@ -123,11 +123,12 @@ describe.skipIf(!distFresh())('CLI: proofs are not called checked unless they we
     const p = await cli('prove', scenario.path, '--seeds', '1-3', '-o', at('q.json'));
     expect(p.code, p.err).toBe(0);
     const proof = JSON.parse(readFileSync(at('q.json'), 'utf8'));
-    const forged = forge(proof, (f) => ((f.kpis[0].mean *= 3), (f.verdict = 'pass')), proofDigest);
+    // Figures only: a changed verdict is caught even by --quick now (it must follow from the checks; r8-tools-fix.test.ts).
+    const forged = forge(proof, (f) => void (f.kpis[0].mean *= 3), proofDigest);
     writeFileSync(at('forged.json'), json(forged));
     const q = await cli('verify', scenario.path, '--proof', at('forged.json'), '--quick');
     expect(q.code).toBe(0);
-    // Before: "✓ … holds … (verdict pass)".
+    // Before: "✓ … holds …".
     expect(q.out).toMatch(/is consistent with .*s\.json; not re-run: .*were not re-run; leave out --quick/);
     expect(q.out).not.toMatch(/holds/);
     expect((await cli('verify', scenario.path, '--proof', at('forged.json'))).code).toBe(1);
