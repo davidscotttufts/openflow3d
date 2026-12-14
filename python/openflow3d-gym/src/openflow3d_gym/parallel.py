@@ -8,7 +8,7 @@ import numpy as np
 from gymnasium import spaces
 from pettingzoo import ParallelEnv
 
-from .env import _check_limits, _choice_index
+from .env import _check_limits, _choice_index, _cut_info
 from .server import EnvServer
 
 
@@ -62,7 +62,7 @@ class Openflow3dParallelEnv(ParallelEnv):
         return {"features": np.asarray(d["features"], dtype=np.float64), "mask": np.asarray(d["mask"], dtype=np.int8)}
 
     def _infos(self):
-        return {a: {"action_mask": self._observe(a)["mask"]} for a in self.agents}
+        return {a: {"action_mask": self._observe(a)["mask"], **_cut_info(self._first(a), self.max_choices)} for a in self.agents}
 
     def reset(self, seed=None, options=None):
         if seed is None:
@@ -106,7 +106,7 @@ class Openflow3dParallelEnv(ParallelEnv):
         rewards = {a: float(r["reward"]) for a in live}
         terms = {a: bool(r["terminated"]) for a in live}
         truncs = {a: bool(r["truncated"]) for a in live}
-        infos = {a: {"action_mask": obs[a]["mask"]} for a in live}
+        infos = {a: {"action_mask": obs[a]["mask"], **_cut_info(self._first(a), self.max_choices)} for a in live}
         if r["terminated"] or r["truncated"]:
             self.agents = []
         return obs, rewards, terms, truncs, infos

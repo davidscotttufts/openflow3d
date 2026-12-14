@@ -67,6 +67,8 @@ describe.skipIf(!tsxCli && !requireTsx)('published benchmark figures', () => {
     for (const r of rows) expect(r.stallPibt).toBeLessThan(10);
     // docs/equipment.md: fleet-wide, no vehicle started a move for at most 4.4 s; per vehicle on its way, the longest standstill.
     expect(Math.max(...rows.map((r: { stallPibt: number }) => r.stallPibt))).toBeCloseTo(4.4, 5);
+    // docs/equipment.md: "(the default: up to 26 s)".
+    expect(Math.max(...rows.map((r: { stallReserve: number }) => r.stallReserve))).toBeCloseTo(25.5, 5);
     expect(rows.map((r: { stillPibt: number; stillReserve: number }) => [Math.round(r.stillPibt), Math.round(r.stillReserve)])).toEqual([
       [24, 94],
       [58, 1042],

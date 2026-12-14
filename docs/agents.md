@@ -187,7 +187,10 @@ writeFileSync('llm-cache.json', JSON.stringify(llm.cache));
   decisions on replay, not with the later answer. Every cache entry must be
   a completion (a string), and a `:fallbacks` entry a whole number (as a
   string); anything else is an error naming the key. Without `offline`, a
-  saved cache is reused as answers only: the fallback counts are ignored.
+  saved cache is reused as answers only: its fallback counts are dropped,
+  and `llm.cache` counts this run's own, so replaying it offline repeats
+  this run exactly. The cache you pass in is never changed; `llm.cache` is a
+  copy.
 - **Budgets.** Use `maxCalls` and `maxCallsPerSimHour`. Retries count as
   calls, and none is made past either limit. Over budget, decisions
   use the built-in rule. If the model often answers "wait", also create the

@@ -40,6 +40,15 @@ This "score each choice" layout stays the same size however many vehicles or
 stations a layout has. A policy that learns to score one row works on any
 layout.
 
+A decision with more real choices than `maxChoices` keeps only the first
+`maxChoices`; the rest are cut off and the agent never sees them. Each
+decision's `available` (Python: `info["choices_available"]`, with
+`info["choices_cut"]`) counts its real choices, and the simulation warns
+once per owner. A policy deployed as `fleet.linear` or `fleet.mlp` scores
+every choice, not just the first `maxChoices`, so set `maxChoices` high
+enough that nothing is cut while training; otherwise the deployed policy
+meets choices it never saw.
+
 A decision with nothing to choose (no free vehicle can reach a pickup, no task
 waiting, every station full) is never offered: the built-in rule handles it
 (with nothing to choose, it does nothing) and the episode goes on. So every

@@ -45,7 +45,12 @@ export interface EnvOptions {
   reward?: RewardSpec;
   /** Seconds per episode, at most 30 days. Default: the scenario's duration, else 3600. */
   horizon?: number;
-  /** Choices per decision the observation holds; more are cut off. Default 16, at most 4096. */
+  /**
+   * Choices per decision the observation holds. More are cut off (the first
+   * `maxChoices` are kept), with a warning and `EnvDecision.available` above
+   * `maxChoices`. A policy deployed as `fleet.linear`/`fleet.mlp` scores every
+   * choice, so train with enough room. Default 16, at most 4096.
+   */
   maxChoices?: number;
   /**
    * What a choice index that is not a real choice (out of range, past the
@@ -69,6 +74,11 @@ export interface EnvDecision {
   mask: boolean[];
   /** The answer each row stands for. */
   choices: NonNullable<DecisionAnswer>[];
+  /**
+   * Real choices the decision had. More than `maxChoices` means the rest were
+   * cut off: the agent never sees them (a warning says so once per owner).
+   */
+  available: number;
   /** The plain-JSON view (see docs/agents.md). */
   view: DecisionRequest['view'];
 }
@@ -204,13 +214,14 @@ export class ScenarioEnv {
     // A string or a list would otherwise be read by its indexes ("No waiting decision 0"), hiding the real mistake.
     if (!actions || typeof actions !== 'object' || Array.isArray(actions)) throw new Error(`actions must be an object of decision id → choice index or answer, like {"${this.driver.pending[0]?.id ?? 0}": 0} (got ${Array.isArray(actions) ? 'a list' : actions === null ? 'null' : typeof actions})`);
     const pending = new Map(this.driver.pending.map((r) => [r.id, r]));
-    for (const [k, a] of Object.entries(actions)) {
-      const id = Number(k);
-      const req = pending.get(id);
-      if (!req) throw new Error(`No waiting decision ${id}`);
+    // Check every id first, so a bad one answers none (not the ones before it).
+    const todo = Object.entries(actions).map(([k, a]) => {
+      const req = pending.get(Number(k));
+      if (!req) throw new Error(`No waiting decision ${Number(k)}`);
       // A number is a choice index (for crew tasks, the same as the task's index).
-      this.driver.answer(id, typeof a === 'number' ? this.choice(req, a) : a);
-    }
+      return [req.id, typeof a === 'number' ? this.choice(req, a) : a] as const;
+    });
+    for (const [id, a] of todo) this.driver.answer(id, a);
     if (this.driver.pending.length) return { decisions: this.decisions(), reward: 0, terminated: false, truncated: false, t: this.sim.time };
     return this.run();
   }
@@ -250,7 +261,9 @@ export class ScenarioEnv {
         features.push(Array.from({ length: ENV_FEATURES }, (_, k) => row[k] ?? 0));
         mask.push(i < n);
       }
-      return { id: r.id, owner: r.owner, point: r.point, t: r.t, features, mask, choices: c.answers.slice(0, n), view: r.view };
+      const all = c.answers.length;
+      if (all > n) this.sim.warn(`ScenarioEnv: a ${r.point} decision of ${r.owner} had more choices than maxChoices (${this.maxChoices}); the rest are cut off and the agent never sees them (EnvDecision.available counts them). Raise maxChoices to offer them all.`);
+      return { id: r.id, owner: r.owner, point: r.point, t: r.t, features, mask, choices: c.answers.slice(0, n), available: all, view: r.view };
     });
   }
 

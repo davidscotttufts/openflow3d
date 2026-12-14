@@ -20,7 +20,9 @@ export interface LanguageModelDeciderOptions {
    * completions it holds, under `<key>:fallbacks`, how many times a key fell
    * back to the built-in rule before it got a completion (a failed or
    * over-budget call), so an offline replay falls back at the same decisions.
-   * Default: a new, empty cache.
+   * Not changed: the decider works on a copy (`decider.cache`). Without
+   * `offline`, the copy keeps the completions and drops the fallback counts,
+   * so `decider.cache` replays this run, not the earlier one. Default: empty.
    */
   cache?: Record<string, string>;
   /**
@@ -344,7 +346,11 @@ export function languageModelDecider(opts: LanguageModelDeciderOptions): Languag
   if (opts.offline !== undefined && typeof opts.offline !== 'boolean') throw new Error(`languageModelDecider: offline must be true or false (got ${JSON.stringify(opts.offline)})`);
   if (opts.instructions !== undefined && typeof opts.instructions !== 'string') throw new Error('languageModelDecider: instructions must be a string');
   if (opts.shareKey !== undefined && typeof opts.shareKey !== 'function') throw new Error('languageModelDecider: shareKey must be a function (decision) => string');
-  const cache = opts.cache ?? {};
+  // A copy, so the caller's saved cache is never changed. A live run starts its
+  // fallback counts afresh: an earlier run's counts would stay in the cache it
+  // returns, and an offline replay of this run would fall back where it didn't.
+  const cache: Record<string, string> = {};
+  for (const [k, v] of Object.entries(opts.cache ?? {})) if (opts.offline || !k.endsWith(FALLBACKS)) cache[k] = v;
   const stats: DeciderStats = { calls: 0, cacheHits: 0, fallbacks: 0, invalid: 0, errors: 0 };
   const retries = opts.retries ?? 0;
   const m = opts?.model as Partial<LanguageModel> | undefined;
