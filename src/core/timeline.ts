@@ -51,7 +51,8 @@ export class Timeline<T = void> {
   /** Runs being advanced toward a checkpoint by warm(). */
   private readonly warming: Parked<T>[] = [];
   private furthest = 0;
-  private readonly setups: ((sim: Simulation) => void)[] = [];
+  /** Build hooks, with how many times each was added. */
+  private readonly setups = new Map<(sim: Simulation) => void, number>();
 
   constructor(
     private readonly build: ScenarioBuilder<T>,
@@ -96,7 +97,7 @@ export class Timeline<T = void> {
     for (const k of SIM_OPTIONS) if (k in this.opts) simOpts[k] = (this.opts as Record<string, unknown>)[k];
     const sim = new Simulation(simOpts as SimulationOptions);
     const ctx = this.build(sim);
-    for (const f of this.setups) f(sim);
+    for (const f of this.setups.keys()) f(sim);
     return { sim, ctx };
   }
 
@@ -104,14 +105,30 @@ export class Timeline<T = void> {
    * Run `fn` on every simulation this timeline builds from now on (including
    * spare runs for checkpoints), right after the scenario is built. Use it for
    * observers that must start at time 0 to be reproducible, such as monitors.
-   * Also runs on the current simulation if it is still at time 0.
+   * Also runs on the current simulation if it is still at time 0. Adding the
+   * same function again doesn't run it twice; it counts, for `offBuild`.
    */
   onBuild(fn: (sim: Simulation) => void): void {
-    this.setups.push(fn);
+    const n = this.setups.get(fn) ?? 0;
+    this.setups.set(fn, n + 1);
+    if (n) return;
     if (this.current.time === 0) fn(this.current);
     // Spare runs built before this hook don't have it: rebuild them.
     this.parked.length = 0;
     this.warming.length = 0;
+  }
+
+  /**
+   * Undo one `onBuild(fn)`: once it has been undone as often as it was added,
+   * simulations built from then on don't run `fn`. Returns false if `fn` wasn't
+   * added.
+   */
+  offBuild(fn: (sim: Simulation) => void): boolean {
+    const n = this.setups.get(fn);
+    if (!n) return false;
+    if (n > 1) this.setups.set(fn, n - 1);
+    else this.setups.delete(fn);
+    return true;
   }
 
   /** Rebuild from scratch at time 0. */

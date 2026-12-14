@@ -44,6 +44,9 @@ export function useView(explicit?: ViewLike | null): ViewLike | null {
 export function useFrameValue<T>(view: ViewLike | null, read: (v: ViewLike) => T, intervalMs = 250, equal: (a: T, b: T) => boolean = Object.is): T | undefined {
   const readRef = useRef(read);
   readRef.current = read;
+  // Like `read`, the latest `equal` is used without resubscribing (an inline function is new on every render).
+  const equalRef = useRef(equal);
+  equalRef.current = equal;
   const [value, setValue] = useState<T | undefined>(() => (view ? read(view) : undefined));
   useEffect(() => {
     if (!view) return;
@@ -56,7 +59,7 @@ export function useFrameValue<T>(view: ViewLike | null, read: (v: ViewLike) => T
       timer = null;
       last = now();
       const next = readRef.current(view);
-      if (!equal(prev, next)) {
+      if (!equalRef.current(prev, next)) {
         prev = next;
         setValue(next);
       }
