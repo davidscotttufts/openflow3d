@@ -289,11 +289,19 @@ export function sanityChecks(sim: Simulation, monitor: FlowMonitor, kpis?: Recor
   for (const t of sim.nodes) {
     if (!(t instanceof Track)) continue;
     const end = t.path.pointAt(t.length, at);
+    const { x, y, z } = end;
     for (const e of t.exits) {
+      if (e instanceof Track) {
+        // A track takes loads on at its start: one drawn elsewhere makes them jump.
+        handovers++;
+        const s = e.path.pointAt(0, at);
+        const d = Math.hypot(s.x - x, s.y - y, s.z - z);
+        if (d > 0.1) gaps.push(`${e.id} starts ${r1(d)} m from the end of ${t.id}`);
+      }
       if (!(e instanceof Station)) continue;
       handovers++;
       const o = e.frame.origin;
-      const d = Math.hypot(o.x - end.x, o.z - end.z);
+      const d = Math.hypot(o.x - x, o.z - z);
       if (d > 3) gaps.push(`${e.id} is ${r1(d)} m from the end of ${t.id}`);
     }
   }
@@ -301,9 +309,9 @@ export function sanityChecks(sim: Simulation, monitor: FlowMonitor, kpis?: Recor
     out.push({
       name: 'connected',
       status: 'warn',
-      detail: `${gaps.join('; ')}, where loads leave it: loads jump the gap. For stations along a line, cut the line at each station and add a spur to it (see docs/cookbook).`,
+      detail: `${gaps.join('; ')}, where loads leave it: loads jump the gap. Start a track where the one feeding it ends; for stations along a line, cut the line at each station and add a spur to it (see docs/cookbook).`,
     });
-  else if (handovers) out.push({ name: 'connected', status: 'pass', detail: 'Every station a conveyor feeds is at that conveyor\'s end.' });
+  else if (handovers) out.push({ name: 'connected', status: 'pass', detail: 'Every track and station a conveyor feeds starts at that conveyor\'s end.' });
 
   // Every sink receives something, except one fed only by a sorter's reject
   // chute: an empty reject sink means nothing was rejected, which is good news.
