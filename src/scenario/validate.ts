@@ -92,6 +92,8 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
     else if (opts.max !== undefined && v > opts.max) err(`${path}.${key}`, `must be ≤ ${opts.max.toLocaleString('en-US')} (got ${v.toLocaleString('en-US')}); is there a typo?`);
   };
   const L = SCENARIO_LIMITS;
+  /** A length made from layout values must fit in the plant, like a coordinate. */
+  const long = (m: number, at: string) => m > L.maxExtent && err(at, `makes it ${m} m long; at most ${L.maxExtent} m ${FAR}`);
   const cap = { int: true, min: 1, max: L.maxCapacity };
   const dist = (v: unknown, path: string) => {
     const m = checkDist(v, { nonNegative: true });
@@ -124,6 +126,8 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
     if (!isObj(v)) return err(path, 'must be an object');
     unknownKeys(v, 'load', path);
     for (const k of ['length', 'width', 'height']) positive(v, k, path);
+    if (v.kind !== undefined && typeof v.kind !== 'string') err(`${path}.kind`, 'must be a string');
+    if (v.data !== undefined && !isObj(v.data)) err(`${path}.data`, 'must be an object');
     if (v.dest !== undefined) {
       if (Array.isArray(v.dest)) {
         if (!v.dest.length) err(`${path}.dest`, 'must list at least one node id');
@@ -214,6 +218,7 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
   const levelsOf = new Map<string, number>();
   const liftsOf = new Map<string, number>();
   const partsOf = new Map<string, [string, number]>();
+  const crewSize = new Map<string, number>();
   s.nodes.forEach((n, i) => {
     const p = `nodes[${i}]`;
     if (!isObj(n)) return err(p, 'must be an object');
@@ -243,6 +248,7 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
       sub(n.dropoffs, 'dropoffs', 'dropoff');
       partsOf.set(n.id, ['vehicle', isNum(n.vehicles) ? n.vehicles : 0]);
     }
+    if (n.type === 'crew') crewSize.set(n.id, isNum(n.size) ? n.size : 1);
     if (n.type === 'workstation') {
       for (const port of ['source', 'order']) {
         const pid = `${n.id}.${port}`;
@@ -322,10 +328,11 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
       }
       case 'station':
         unknownKeys(n, 'station', p);
-        if (!isPoint(n.position)) err(`${p}.position`, pointMsg(n.position));
+        placed(n, p);
         positive(n, 'capacity', p, cap);
         positive(n, 'slotPitch', p);
         positive(n, 'columns', p, { int: true, min: 1 });
+        if (isNum(n.slotPitch)) long(n.slotPitch * Math.ceil((isNum(n.capacity) ? n.capacity : 1) / (isNum(n.columns) ? n.columns : 1)), `${p}.slotPitch`);
         if (n.crewPriority !== undefined && !isNum(n.crewPriority)) err(`${p}.crewPriority`, 'must be a number (higher first)');
         if (n.processTime === undefined) err(`${p}.processTime`, 'is required (seconds per load)');
         else dist(n.processTime, `${p}.processTime`);
@@ -354,6 +361,7 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
         positive(n, 'size', p, { int: true, min: 1, max: L.maxCrew });
         positive(n, 'speed', p);
         if (n.route !== undefined && n.route !== 'manhattan' && n.route !== 'straight') err(`${p}.route`, 'must be "manhattan" or "straight"');
+        if (n.returnHome !== undefined && typeof n.returnHome !== 'boolean') err(`${p}.returnHome`, 'must be true or false');
         if (n.shifts !== undefined && !(Array.isArray(n.shifts) && n.shifts.every((x) => Array.isArray(x) && x.length === 2 && x.every((v) => isNum(v) && v >= 0 && v <= 86400))))
           err(`${p}.shifts`, 'must be a list of [start, end] seconds of the day (0–86400)');
         else if (Array.isArray(n.shifts)) {
@@ -381,6 +389,7 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
           if (!isObj(g) || !isObj(g.waypoints) || !Array.isArray(g.lanes)) err(`${p}.walkGraph`, 'must be { waypoints: { id: [x, y, z] }, lanes: [[id, id]] }');
           else {
             closed(g, ['waypoints', 'lanes'], `${p}.walkGraph`);
+            if (!Object.keys(g.waypoints).length) err(`${p}.walkGraph.waypoints`, 'needs at least one waypoint');
             for (const [k, v] of Object.entries(g.waypoints)) if (!isPoint(v)) err(`${p}.walkGraph.waypoints.${k}`, pointMsg(v));
             g.lanes.forEach((l, j) => {
               if (!Array.isArray(l) || l.length !== 2 || !l.every((x) => typeof x === 'string' && Object.hasOwn(g.waypoints as Obj, x))) err(`${p}.walkGraph.lanes[${j}]`, 'must be two waypoint ids');
@@ -390,7 +399,7 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
         break;
       case 'aisle': {
         unknownKeys(n, 'aisle', p);
-        if (!isPoint(n.position)) err(`${p}.position`, pointMsg(n.position));
+        placed(n, p);
         positive(n, 'levels', p, { int: true, min: 1, max: L.maxLevels });
         positive(n, 'bays', p, { int: true, min: 1, max: L.maxBays });
         if (n.depth !== undefined && n.depth !== 1 && n.depth !== 2) err(`${p}.depth`, 'must be 1 or 2');
@@ -398,6 +407,10 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
         if (n.liftLoads !== undefined && !(Number.isInteger(n.liftLoads) && (n.liftLoads as number) >= 1)) err(`${p}.liftLoads`, 'must be a whole number, 1 or more');
         for (const k of ['bayPitch', 'levelHeight', 'firstLevel', 'transferHeight', 'slotDepth']) positive(n, k, p);
         positive(n, 'frontLength', p, { min: 0 });
+        const num = (k: string, d: number) => (isNum(n[k]) ? (n[k] as number) : d);
+        long(num('bays', 20) * num('bayPitch', 0.75), `${p}.bayPitch`);
+        long(num('firstLevel', 0.6) + num('levels', 8) * num('levelHeight', 0.5), `${p}.levelHeight`);
+        for (const k of ['slotDepth', 'transferHeight', 'frontLength']) long(num(k, 0), `${p}.${k}`);
         positive(n, 'bufferCapacity', p, cap);
         positive(n, 'queueCapacity', p, cap);
         for (const h of ['shuttle', 'lift']) {
@@ -593,9 +606,17 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
         if (d.type !== 'orders') return err(`${p}.type`, 'must be "orders"');
         unknownKeys(d, 'orders', p);
         rate(d.rate, `${p}.rate`, 'orders');
-        if (d.lines !== undefined) dist(d.lines, `${p}.lines`);
+        if (d.lines !== undefined) {
+          const before = issues.length;
+          dist(d.lines, `${p}.lines`);
+          // One object is made per line: no number in `lines` (a choice's weights aside) may be above the limit.
+          const v = d.lines as Obj;
+          const nums = isObj(v) ? ('choice' in v ? (v.choice as number[][]).map((c) => c[0]) : [Object.values(v)[0]].flat()) : [v];
+          if (issues.length === before && nums.some((x) => (x as number) > L.maxOrderLines)) err(`${p}.lines`, `must be at most ${L.maxOrderLines} lines an order (SCENARIO_LIMITS.maxOrderLines)`);
+        }
         if (!isObj(d.skus) || !isNum(d.skus.count) || d.skus.count < 1) err(`${p}.skus`, 'must be { count ≥ 1, zipf? }');
         else if (!Number.isInteger(d.skus.count)) err(`${p}.skus.count`, 'must be a whole number, 1 or more');
+        else if (d.skus.count > L.maxSkus) positive(d.skus, 'count', `${p}.skus`, { max: L.maxSkus });
         else if (d.skus.zipf !== undefined && !(isNum(d.skus.zipf) && d.skus.zipf >= 0)) err(`${p}.skus.zipf`, 'must be ≥ 0');
         if (isObj(d.skus)) closed(d.skus, ['count', 'zipf'], `${p}.skus`);
         const r = d.release;
@@ -627,13 +648,15 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
           ref(id, `${p}.target`);
           if (ids.get(id ?? '') === 'source') err(`${p}.target`, `"${id}" is a source, which can't fail; to stop arrivals for a while, fail the track it feeds`);
           const parts = partsOf.get(id ?? '');
-          if (part !== undefined && parts) {
+          if (part !== undefined && (f.target.split('/').length > 3 || !/^(0|[1-9]\d*)$/.test(idx ?? '')))
+            err(`${p}.target`, 'expected "<id>" or "<id>/<part>/<index>", the index a whole number written plainly (0, 1, 2…)');
+          else if (part !== undefined && parts) {
             const n = Number(idx);
             if (part !== parts[0]) err(`${p}.target`, `expected "${id}/${parts[0]}/<index>"`);
             else if (!Number.isInteger(n) || n < 0 || n >= parts[1]) err(`${p}.target`, `"${id}" has ${parts[0]}s 0–${parts[1] - 1}`);
           } else if (part !== undefined) {
             const n = Number(idx);
-            if (ids.get(id ?? '') !== 'aisle') err(`${p}.target`, `"${id}" is not an aisle, so it has no ${part}`);
+            if (ids.get(id ?? '') !== 'aisle') err(`${p}.target`, `"${id}" is not an aisle, so it has no part "${part}"`);
             else if (part === 'shuttle') {
               if (!Number.isInteger(n) || n < 0 || n >= (levelsOf.get(id!) ?? 0)) err(`${p}.target`, `"${id}" has levels 0–${(levelsOf.get(id!) ?? 1) - 1}`);
             } else if (part === 'lift') {
@@ -685,8 +708,17 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
         if (kinds.length !== 1) err(p, 'give exactly one of count, rate, mean, utilisation');
         else if (typeof k[kinds[0]!] !== 'string') err(`${p}.${kinds[0]}`, 'must be a string');
         else if (kinds[0] === 'utilisation') {
-          const [id] = String(k.utilisation).split('/');
-          ref(id, `${p}.utilisation`, ['station', 'aisle', 'workstation', 'sorter', 'fleet', 'palletizer', 'depalletizer', 'dock', 'crew']);
+          const at = `${p}.utilisation`;
+          const [id = '', part, idx, ...rest] = String(k.utilisation).split('/');
+          const before = issues.length;
+          ref(id, at, ['station', 'aisle', 'workstation', 'sorter', 'fleet', 'palletizer', 'depalletizer', 'dock', 'crew']);
+          if (part !== undefined && issues.length === before) {
+            // Only aisles, fleets and crews have parts; one that doesn't exist would read 0.
+            const t = ids.get(id);
+            const n = t === 'aisle' ? (part === 'shuttle' ? levelsOf : part === 'lift' ? liftsOf : null)?.get(id) : `${t}/${part}` === 'fleet/vehicle' ? partsOf.get(id)![1] : `${t}/${part}` === 'crew/person' ? crewSize.get(id) : undefined;
+            if (n === undefined || rest.length) err(at, `${t} "${id}" has no part "${String(k.utilisation).slice(id.length + 1)}"`);
+            else if (!/^\d+$/.test(idx ?? '') || +idx! >= n) err(at, `"${id}" has ${part}s 0–${n - 1}`);
+          }
         }
       });
   }

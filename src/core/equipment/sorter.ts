@@ -197,7 +197,7 @@ export class LoopSorter implements FlowNode, BusySource, FailableParts {
   }
 
   private checkAt(at: number, what: string): void {
-    if (!(at >= 0 && at < this.length)) throw new Error(`${this.id}: ${what} position ${at} is outside the loop (0–${this.length.toFixed(1)} m)`);
+    if (!(typeof at === 'number' && at >= 0 && at < this.length)) throw new Error(`${this.id}: ${what} position ${at} is outside the loop (0–${this.length.toFixed(1)} m)`);
     // Two inducts or chutes in one place would hand loads on and off the same carrier spot.
     const len = this.length;
     const near = (b: number) => {
