@@ -79,7 +79,9 @@ export function fitDistribution(samples: readonly number[]): Fit {
   // Samples near the largest double overflow the sums: an error, not {exp: null}.
   if (!Number.isFinite(mean) || !Number.isFinite(sd) || !Number.isFinite(max - min))
     throw new Error(`fitDistribution: the samples are too large to fit (from ${min} to ${max}): their mean or spread overflows a number; rescale them first (e.g. to hours)`);
-  const r = (x: number) => Math.round(x * 1e4) / 1e4;
+  // Four decimals, but never fewer than four significant figures: samples of
+  // about 1e-5 (hours, say) must not round to { exp: 0 }.
+  const r = (x: number) => (Math.abs(x) >= 0.1 ? Math.round(x * 1e4) / 1e4 : +x.toPrecision(4));
   const warn: string[] = [];
   if (n < 20) warn.push(`Only ${n} samples: the ranking and the KS p-values are unreliable below about 20.`);
   if (max - min < 1e-12) {

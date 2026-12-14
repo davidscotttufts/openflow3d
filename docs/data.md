@@ -72,9 +72,10 @@ says when there are too few samples (under 20) to trust the ranking. The KS
 p-value is optimistic, because the parameters come from the same data. Gamma
 and Weibull are not tried: scenarios can't express them yet. Every candidate
 is a `dist` a scenario accepts (the triangular's mode is kept within its own
-range, and a candidate that would not validate, such as a lognormal whose mean
-rounds to 0, is left out), so the winning `dist` can go straight into a
-scenario file:
+range, and a candidate that would not validate is left out), so the winning
+`dist` can go straight into a scenario file. Parameters are rounded to four
+decimals, or to four significant figures below 0.1, so samples of any scale
+keep their fit (samples of about 4e-5 used to fit as `{ exp: 0 }`):
 
 ```ts
 const service = fitDistribution(durations(log, { at: 'pick1', event: 'enter' }, { at: 'pick1', event: 'processed' }));
@@ -156,10 +157,13 @@ const twin = new ShadowTwin(forecast(scenario, state, { horizon: 4 * 3600, every
 for (const alarm of twin.observe({ 'out.consumed': liveCount })) notify(alarm);
 ```
 
-Results on a test queue with 10-minute windows and the default settings:
+Results on a test queue with 10-minute windows and the default settings
+(`test/phase5.test.ts`, "shadow mode"):
 
-- no false alarm in 40 healthy six-hour runs;
-- every stoppage caught within 30 minutes.
+- one false alarm in 160 healthy six-hour runs (seeds 1–40, 101–140, 301–340
+  and 1001–1040; the alarm was on seed 36);
+- every stoppage caught within 30 minutes, but only at the limit: in all 80
+  runs the alarm came at exactly 30 minutes (the third window after it).
 
 Shorter windows catch stoppages sooner, at the cost of more noise. `every`
 must be positive and `horizon` at least one window, or `forecast` throws.

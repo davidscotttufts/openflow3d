@@ -146,6 +146,15 @@ function delimiterOf(text: string): string {
   return n > 0 ? best : ',';
 }
 
+/** True if the text is a JSON list (a CSV whose first header starts with "[" is not). */
+function isJsonList(text: string): boolean {
+  try {
+    return Array.isArray(JSON.parse(text));
+  } catch {
+    return false;
+  }
+}
+
 /** CSV rows with the 1-based line each starts on. Throws on an unclosed quote. */
 function csvRows(text: string, sep: string): { cells: string[]; line: number }[] {
   const rows: { cells: string[]; line: number }[] = [];
@@ -212,6 +221,7 @@ const ALIASES: Record<keyof LogEvent, string[]> = {
  */
 export function readEventLog(text: string): LogEvent[] {
   const trimmed = text.trimStart();
+  if (trimmed.startsWith('[') && isJsonList(trimmed)) throw new Error('readEventLog: this JSON is a list, not an OCEL 2.0 log (an object with "objectTypes", "eventTypes", "objects" and "events"). Give OCEL 2.0 JSON or CSV.');
   let out: LogEvent[];
   if (trimmed.startsWith('{')) {
     let o: Partial<OcelLog>;

@@ -105,12 +105,13 @@ Made for an AI assistant, so treat every argument as untrusted input.
 
   | Limit | Default | Variable |
   |---|---|---|
-  | Simulated seconds per run | 7 days | `OPENFLOW3D_MCP_MAX_DURATION` |
+  | Simulated seconds per run (the `duration` or `horizon` argument, or the scenario's own `duration`, in every run tool) | 7 days | `OPENFLOW3D_MCP_MAX_DURATION` |
   | Seeds, runs and points per call | 100, 2000, 200 | `OPENFLOW3D_MCP_MAX_SEEDS`, `_RUNS`, `_POINTS` |
   | `agent_step` actions | 100000 | `OPENFLOW3D_MCP_MAX_ACTIONS` |
   | Wall-clock time per call (the worker is terminated and the call errors) | 600 s | `OPENFLOW3D_MCP_MAX_SECONDS` |
   | Heap per worker thread | 2048 MB | `OPENFLOW3D_MCP_MAX_MEMORY_MB` |
-  | Tasks working at once | 32 | `OPENFLOW3D_MCP_MAX_TASKS` |
+  | Tasks working at once (task-mode calls only) | 32 | `OPENFLOW3D_MCP_MAX_TASKS` |
+  | Plain tool calls waiting for a worker or running at once (one more gets JSON-RPC error `-32000`) | 32 | `OPENFLOW3D_MCP_MAX_CALLS` |
   | Request size (bytes of UTF-8, not counting the newline or a `\r` before it) | 32 MB | `OPENFLOW3D_MCP_MAX_REQUEST_MB` |
   | Request nesting depth | 64 (at most 10000) | `OPENFLOW3D_MCP_MAX_DEPTH` |
   | Pages written by `build_scene_page` per session | 20 | `OPENFLOW3D_MCP_MAX_PAGES` |
@@ -122,7 +123,12 @@ Made for an AI assistant, so treat every argument as untrusted input.
   by validation before it runs). A call that runs out of its worker's
   heap fails on its own, and the worker is replaced. Finished tasks expire
   after an hour, and at most the newest 256 are kept (eight per allowed task
-  when `OPENFLOW3D_MCP_MAX_TASKS` is over 32).
+  when `OPENFLOW3D_MCP_MAX_TASKS` is over 32). Calls that wait hold their
+  arguments in memory, so the two caps bound that memory: at most
+  (tasks + calls) × request size, 64 × 32 MB with the defaults. Lower
+  `OPENFLOW3D_MCP_MAX_CALLS` or `OPENFLOW3D_MCP_MAX_REQUEST_MB` to lower it.
+  `scenario_schema` and `list_policies` answer at once on the main thread and
+  are not counted.
 
 ### Environment server (`openflow3d-env`)
 

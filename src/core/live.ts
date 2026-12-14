@@ -122,7 +122,9 @@ export class LiveFleet implements FlowNode {
       this.sim.metrics.inc(`${this.id}.invalid`);
       return;
     }
-    let v = this.map.get(r.id);
+    // A number id is the same vehicle as its string (1 and "1"), and shows as a string.
+    const id = String(r.id);
+    let v = this.map.get(id);
     if (v && r.seq !== undefined && v.seq !== undefined && r.seq <= v.seq && v.seq - r.seq <= 1000) {
       this.sim.metrics.inc(`${this.id}.outOfOrder`);
       return;
@@ -132,8 +134,8 @@ export class LiveFleet implements FlowNode {
         this.sim.metrics.inc(`${this.id}.dropped`);
         return;
       }
-      v = { id: r.id, pos: { x: r.x, y: target.y, z: r.z }, yaw: r.yaw, driving: false, loaded: false, error: null, battery: null, info: {}, seen: now, stale: false, target };
-      this.map.set(r.id, v);
+      v = { id, pos: { x: r.x, y: target.y, z: r.z }, yaw: r.yaw, driving: false, loaded: false, error: null, battery: null, info: {}, seen: now, stale: false, target };
+      this.map.set(id, v);
     }
     v.target = target;
     if (r.seq !== undefined && Number.isFinite(r.seq)) v.seq = r.seq;
