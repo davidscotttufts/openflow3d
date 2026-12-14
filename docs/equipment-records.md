@@ -36,7 +36,10 @@ the library is a warning. The MCP tool `build_scene_page` does the same, with it
 | `prove_scenario`, `build_scene_page` | Take `library` for a scenario set from records, so the proof checks them and the page shows them |
 
 A `library` is a `.json` file under the server's working folder holding one record, a list, or
-`{ "records": [...] }`. Every record in it must be valid.
+`{ "records": [...] }`. Every record in it must be valid. `validateEquipment` checks the values too, not only
+their shape: each behaviour value gets the scenario validator's check of the node field it sets (`speed: -1`
+or `speed: "fast"` is refused), failure `mtbf` and `mttr` must be distributions that never draw below 0, and a
+value outside the record's own `validity` range is refused. The message names the record's field.
 
 ## A record
 

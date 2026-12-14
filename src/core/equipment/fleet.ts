@@ -1025,15 +1025,26 @@ export class Fleet implements FlowNode, BusySource, FailableParts {
         break;
       }
     }
-    // Waiting for a failed vehicle to be repaired is not a lockup. A failed vehicle that no one's route runs through is not in the way.
+    // Waiting for a failed vehicle to be repaired is not a lockup, and nor is queueing behind a vehicle that waits
+    // for one: those vehicles are left out, and the rest are still watched.
     const downAt = new Set<number>();
-    for (const o of this.vehicleList) if (o.down) downAt.add(o.moving ? o.segTo : o.node);
+    const excused = new Set<VehicleInternal>();
+    const at = (o: VehicleInternal) => {
+      downAt.add(o.node);
+      if (o.moving) downAt.add(o.segTo);
+    };
+    for (const o of this.vehicleList) if (o.down) at(o);
+    for (let more = downAt.size > 0; more; ) {
+      more = false;
+      for (const v of this.vehicleList)
+        if (!v.down && !excused.has(v) && (v.waitRepair >= 0 || v.route.some((w) => downAt.has(w)))) {
+          excused.add(v);
+          at(v);
+          more = true;
+        }
+    }
     for (const v of this.vehicleList) {
-      if (v.down) continue;
-      if (downAt.size && (v.waitRepair >= 0 || v.route.some((w) => downAt.has(w)))) {
-        this.lastProgress = sim.time;
-        return;
-      }
+      if (v.down || excused.has(v)) continue;
       // Progress (a hop that gets a vehicle closer to its pickup or drop-off than it has been), or waiting
       // on something other than traffic (handling a load, a full output). Stepping aside and back is not progress.
       if ((v.moving && v.improving) || v.state === 'loading' || v.state === 'unloading' || ((v.state === 'toDropoff' || v.state === 'toPickup') && !v.route.length)) {
