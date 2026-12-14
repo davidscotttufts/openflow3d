@@ -4,7 +4,7 @@ import { Rng } from '../core/rng.js';
 import { Simulation } from '../core/simulation.js';
 import { type BuiltScenario, buildScenario } from '../scenario/build.js';
 import { type Summary, summaryOf } from '../scenario/replicate.js';
-import { checkSeeds } from '../scenario/options.js';
+import { checkLevel, checkSeeds } from '../scenario/options.js';
 import { SCENARIO_LIMITS, assertScenario } from '../scenario/validate.js';
 
 /** Something in a scenario an optimiser may change. */
@@ -77,6 +77,8 @@ function setAt(root: Json, path: string, value: unknown): void {
     } else {
       if (!o || typeof o !== 'object') throw new Error(`${path}: "${String(k)}" is not inside an object or list`);
       const c = o as Record<string | number, unknown>;
+      // In a list only an index: "length" would cut the list short.
+      if (Array.isArray(o) && !(typeof k === 'number' || /^\d+$/.test(k))) throw new Error(`${path}: "${k}" is not an index into a list`);
       if (last) c[k] = value;
       else {
         if (!Object.hasOwn(c, k)) throw new Error(`${path}: no "${String(k)}"`);
@@ -248,6 +250,7 @@ export function evaluateBatch(scenario: unknown, vars: readonly DecisionVariable
   for (const s of seeds) if (!Number.isFinite(s)) throw new Error(`evaluateBatch: seed ${String(s)} is not a number`);
   // Distinct whole numbers: the same seed twice is the same run twice, a falsely narrow interval.
   checkSeeds(seeds, 'evaluateBatch');
+  checkLevel(opts.level, 'evaluateBatch');
   // maximize changes nothing here (the objective is reported as computed), but "yes" or 0 is still a mistake worth naming.
   if (opts.maximize != null && typeof opts.maximize !== 'boolean') throw new Error(`evaluateBatch: maximize must be true or false (got ${JSON.stringify(opts.maximize) ?? String(opts.maximize)})`);
   if (!Array.isArray(candidates)) throw new Error('evaluateBatch: candidates must be a list');
@@ -265,7 +268,7 @@ export function evaluateBatch(scenario: unknown, vars: readonly DecisionVariable
     const obj = opts.objective ?? names[0];
     if (obj === undefined) throw new Error('evaluateBatch: the scenario has no KPIs; give an objective function');
     const perSeed = runs.map((r, k) => {
-      const y = typeof obj === 'function' ? obj(r.kpis, values) : r.kpis[obj];
+      const y = typeof obj === 'function' ? obj(r.kpis, values) : Object.hasOwn(r.kpis, obj) ? r.kpis[obj] : undefined;
       if (y === undefined) throw new Error(`evaluateBatch: no KPI "${obj}" (KPIs: ${names.join(', ')})`);
       // ±Infinity is refused too: the summary would have mean Infinity and a NaN half-width (null in JSON), and the optimisers can't rank it.
       if (typeof y !== 'number' || !Number.isFinite(y)) throw new Error(`evaluateBatch: candidates[${ci}]: the objective is ${typeof y === 'number' ? String(y) : typeof y}, not a finite number, for seed ${seeds[k]}`);

@@ -4,6 +4,15 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
 
 ## Unreleased
 
+- **Assistant benchmark: the tools are the MCP server's.** `bench/agents/tools.ts` had its own copy of five MCP tools, and the copy had drifted: `explain_bottleneck` said "throughput is set by demand" for a run that dropped arrivals, and gave a multi-server station's busy as "any server busy"; `run_scenario` and `explain_bottleneck` used the scenario's `warmup` field and read KPIs over the whole run; `check_scenario` had no layout checks; no tool took `streams`. The benchmark now calls the handlers in `bin/mcp-tools.mjs`, so it can't drift again (it needs `npm run build` first). A test checks that both give the same results.
+- **Assistant benchmark: the grader honours `streams`.** A submitted scenario with `"streams": "separate"` was graded with shared streams.
+- **`evaluateBatch`** checks `level` before any run, also with one seed (0.97 was accepted with one seed, and with more the error came from `tCritical`). `optimize` and `surrogateSearch` get the same check.
+- **`evaluateBatch`** with `objective: "toString"` (or another `Object.prototype` name) now says there is no such KPI, instead of "the objective is function".
+- **`applyVariables`** refuses a path with a key that is not an index into a list, such as `nodes.length`, which cut the list short.
+- **`ScenarioEnv`** names a NaN or infinite reward weight as NaN or Infinity, not "null".
+- **Docs:** the default RL reward counts a sorter's reject sink like any other (docs/learning.md); the benchmark's effective number of attempts can be fewer than the number of tasks when tries per task differ (docs/ai.md).
+- **Tests** for the surrogate search's expected improvement, `ScenarioEnv`'s default `invalidAction: 'first'`, and the value of `relative` from `pairedComparison` and `pairResults`.
+
 - **MCP: `prove_scenario` keeps to the duration limit.** A scenario whose own `duration` was over `OPENFLOW3D_MCP_MAX_DURATION` ran in full, (seeds + 1) times; only a `duration` argument was checked. It is now refused, as in every other run tool.
 - **MCP: plain tool calls are capped.** At most `OPENFLOW3D_MCP_MAX_CALLS` (default 32) tool calls without tasks wait for a worker or run at once; one more gets the JSON-RPC error `-32000` naming the limit. Before, a client could queue any number, each holding up to 32 MB of arguments. `scenario_schema` and `list_policies` are not counted.
 - **MCP: `list_equipment`** refuses an unknown `class` with "did you mean" (`conveyer` gave an empty list). It and `apply_equipment` now run on the quick worker, so they never wait behind long runs.

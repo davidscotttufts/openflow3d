@@ -50,7 +50,7 @@ export interface Measured {
 export const GRADE_SEEDS = [1, 2, 3];
 
 export function measureRun(spec: ScenarioSpec, seed: number): RunMeasure {
-  const sim = new Simulation({ seed, dt: spec.dt });
+  const sim = new Simulation({ seed, dt: spec.dt, streams: spec.streams });
   const built = buildScenario(sim, spec);
   const monitor = new FlowMonitor(sim);
   const mark = markBusy(sim);
