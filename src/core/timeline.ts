@@ -127,7 +127,12 @@ export class Timeline<T = void> {
     const n = this.setups.get(fn);
     if (!n) return false;
     if (n > 1) this.setups.set(fn, n - 1);
-    else this.setups.delete(fn);
+    else {
+      this.setups.delete(fn);
+      // Spare runs built with the hook still run it: rebuild them without.
+      this.parked.length = 0;
+      this.warming.length = 0;
+    }
     return true;
   }
 

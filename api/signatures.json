@@ -1329,8 +1329,10 @@
       "maxDuration: 2592000",
       "maxExtent: 100000",
       "maxLevels: 200",
+      "maxOrderLines: 10000",
       "maxRate: 1000000",
       "maxSeed: 4294967295",
+      "maxSkus: 10000000",
       "maxSpacing: 100",
       "maxVehicles: 2000",
       "minDt: 0.0001"

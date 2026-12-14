@@ -451,7 +451,13 @@ export class Simulation {
     return n;
   }
 
-  /** Run for `duration` seconds of simulation time. Throws unless it is a finite number, 0 or more. */
+  /**
+   * Run for `duration` seconds of simulation time. Throws unless it is a
+   * finite number, 0 or more. The run stops at the step nearest to
+   * `time + duration`, so a duration that isn't a whole number of steps is
+   * rounded, and repeated short calls can drift (`run(0.03)` twice with dt
+   * 0.02 ends at 0.04). To end at an absolute time, use `advanceTo(t)`.
+   */
   run(duration: number): number {
     if (!(typeof duration === 'number' && Number.isFinite(duration) && duration >= 0)) throw new RangeError(`run: duration must be a finite number of seconds, 0 or more, got ${duration}`);
     if (duration / this.dt > Number.MAX_SAFE_INTEGER) throw new RangeError(`run: duration ${duration} s is more than 2^53 steps of ${this.dt} s; it would never finish`);

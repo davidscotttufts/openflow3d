@@ -150,7 +150,10 @@ export class Metrics {
         if ((s[mid] as number) <= t) lo = mid + 1;
         else hi = mid;
       }
-      s.splice(lo, 0, ...new Array<number>(Math.ceil(n)).fill(t));
+      // Not splice(lo, 0, ...many): spreading a large n overflows the call stack.
+      const tail = s.splice(lo);
+      for (let i = 0; i < n; i++) s.push(t);
+      for (const x of tail) s.push(x);
     }
     // Prune occasionally; the series is kept in time order.
     const last = s[s.length - 1] as number;
