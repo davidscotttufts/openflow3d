@@ -10,6 +10,7 @@ import type { FlowNode } from '../core/load.js';
 import { type Pose, pose } from '../core/math.js';
 import type { Simulation } from '../core/simulation.js';
 import type { BuildContext, EquipmentRenderer, EquipmentVisual, Rider } from './equipment.js';
+import { defaultStrings } from './strings.js';
 import { keyOf, ModelAnimator, place } from './models.js';
 import { applyYawPitch, boxMatrix, rectProfile, sweep, unitBox } from './geometry.js';
 import { liveFleetRenderer } from './live.js';
@@ -182,7 +183,7 @@ export function seatedOperator(ctx: BuildContext, g: Group, id: string, key: str
     o.rotation.y = Math.atan2(oz, -ox);
   }
   g.add(o);
-  const visual: EquipmentVisual = { object: shadow(g), riders: [figureRider(`${id}/operator`, `${id} operator`, o, !animators.length)] };
+  const visual: EquipmentVisual = { object: shadow(g), riders: [figureRider(`${id}/operator`, (ctx.strings ?? defaultStrings).rider('operator', id, 1), o, !animators.length)] };
   if (animators.length) visual.update = animate(animators);
   return visual;
 }
@@ -221,7 +222,7 @@ export const fleetRenderer: EquipmentRenderer = (node, ctx) => {
       });
     };
     update(f);
-    return { object: shadow(g), update, riders: vehicleRiders(f, copies) };
+    return { object: shadow(g), update, riders: vehicleRiders(ctx, f, copies) };
   }
   const bodyColor = f.kind === 'forklift' ? 0xe0882f : f.kind === 'agv' ? 0x4f6d8f : 0x2f3640;
   const bodies = new Movers(v, ctx.material(bodyColor, { roughness: 0.5, metalness: 0.2 }), `fleet:${f.id}:bodies`);
@@ -250,7 +251,7 @@ export const fleetRenderer: EquipmentRenderer = (node, ctx) => {
     extra.done();
   };
   update(f);
-  return { object: shadow(g), update, riders: vehicleRiders(f) };
+  return { object: shadow(g), update, riders: vehicleRiders(ctx, f) };
 };
 
 const _wp = new Vector3();
@@ -288,14 +289,12 @@ export function figureRider(id: string, label: string, o: Object3D, still = fals
   return { ...r, eye: (_n, out) => (at ? setEye(out, at.x, at.y, at.z, at.yaw, at.pitch) : null) };
 }
 
-const KIND_NAMES = { forklift: 'Forklift', amr: 'AMR', agv: 'AGV' } as const;
-
 /** A driver's eye on a forklift (seated behind the mast); a camera on the front of an AMR or AGV. */
-function vehicleRiders(f: Fleet, bodies?: Object3D[]): Rider[] {
+function vehicleRiders(ctx: BuildContext, f: Fleet, bodies?: Object3D[]): Rider[] {
   const many = f.vehicles.length > 1;
   return f.vehicles.map((_, i) => ({
     id: `${f.id}/vehicle/${i}`,
-    label: `${KIND_NAMES[f.kind]}${many ? ` ${i + 1}` : ''} (${f.id})`,
+    label: (ctx.strings ?? defaultStrings).rider(f.kind, f.id, many ? i + 1 : 0),
     object: bodies?.[i],
     eye: (n: FlowNode, out: Pose) => {
       const v = (n as Fleet).vehicles[i];
@@ -537,7 +536,7 @@ export const crewRenderer: EquipmentRenderer = (node, ctx) => {
     });
   };
   update(node);
-  const riders = figures.map((o, i) => figureRider(`${node.id}/member/${i}`, `${node.id}, person ${i + 1}`, o));
+  const riders = figures.map((o, i) => figureRider(`${node.id}/member/${i}`, (ctx.strings ?? defaultStrings).rider('person', node.id, i + 1), o));
   return { object: g, update, riders };
 };
 

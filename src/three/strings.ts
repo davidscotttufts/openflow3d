@@ -116,6 +116,12 @@ export interface Strings {
   nodeStation: (id: string, busyPercent: number, occupancy: number, capacity: number, open: boolean) => string;
   nodeAisle: (id: string, stored: number, slots: number, levels: number, liftBusyPercents: number[]) => string;
   nodeConveyor: (id: string, lengthM: number, loads: number, speed: number, blocked: boolean, running: boolean) => string;
+  /**
+   * Names of people, vehicles and machines you can select or ride, by `kind`, the
+   * equipment `id` and a number counted from 1 (0 for a fleet of one vehicle):
+   * "st operator", "Forklift 2 (fl)", "crew, person 1", "a1 shuttle, level 3", "a1 lift 2".
+   */
+  rider: (kind: 'operator' | 'person' | 'forklift' | 'amr' | 'agv' | 'shuttle' | 'lift', id: string, n: number) => string;
   /** React LoadInspector row labels. */
   inspectorAt: string;
   inspectorGoingTo: string;
@@ -159,7 +165,7 @@ export const defaultStrings: Strings = {
   keyboardHelp:
     'Space plays or pauses. Plus and minus change speed. Comma and full stop step back or forward ten seconds. ' +
     'N and P select the next or previous load; Escape clears the selection. 1, 2, 3 and 4 switch to orbit, plan, ride and walk views. ' +
-    'Arrow keys pan the camera; in the walk view they walk and turn. H cycles the heat map. S reads a summary.',
+    'Arrow keys pan the camera; in the walk view they walk and turn. H cycles the heat map. S reads a summary (Shift+S in the walk view, where S walks back).',
   heatCongestion: 'Conveyor congestion',
   heatUtilisation: 'Equipment utilisation',
   heatEmpty: 'empty',
@@ -178,7 +184,7 @@ export const defaultStrings: Strings = {
   viewOrbit: 'Orbit view',
   viewPlan: 'Plan view',
   viewRide: 'Ride view',
-  viewWalk: 'Walk view: arrows or W and S walk, A and D sidestep, left and right or Q and E turn, Shift hurries. Drag to look; click the floor to walk there.',
+  viewWalk: 'Walk view: arrows or W and S walk, A and D sidestep, left and right or Q and E turn, Shift hurries, Shift+S reads a summary. Drag to look; click the floor to walk there.',
   play: 'Play',
   pause: 'Pause',
   seek: 'Seek',
@@ -234,6 +240,16 @@ export const defaultStrings: Strings = {
   nodeAisle: (id, stored, slots, levels, lifts) => `${id} · storage aisle\n${stored} / ${slots} slots used\n${levels} levels · lifts busy ${lifts.map((p) => `${p}%`).join(' / ')}`,
   nodeConveyor: (id, length, loads, speed, blocked, running) =>
     `${id} · conveyor ${length.toFixed(1)} m\n${loads} load${loads === 1 ? '' : 's'} · ${speed} m/s${blocked ? ' · blocked' : ''}${running ? '' : ' · stopped'}`,
+  rider: (kind, id, n) =>
+    kind === 'operator'
+      ? `${id} operator`
+      : kind === 'person'
+        ? `${id}, person ${n}`
+        : kind === 'shuttle'
+          ? `${id} shuttle, level ${n}`
+          : kind === 'lift'
+            ? `${id} lift ${n}`
+            : `${kind === 'forklift' ? 'Forklift' : kind.toUpperCase()}${n ? ` ${n}` : ''} (${id})`,
   inspectorAt: 'At',
   inspectorGoingTo: 'Going to',
   inspectorInSystem: 'In system',

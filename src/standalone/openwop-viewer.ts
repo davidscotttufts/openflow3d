@@ -44,7 +44,12 @@ window.addEventListener('message', async (ev) => {
     const issues = validateScenario(payload.scenario);
     if (issues.length) return fail(`The scenario is not valid: ${issues.slice(0, 3).map((i) => `${i.path}: ${i.message}`).join('; ')}`);
     mounted = true;
-    mountScene({ title: payload.title ?? payload.scenario.name ?? 'Simulation', scenario: payload.scenario, models: payload.models, files: payload.files, meshopt: payload.meshopt, view: payload.view }, { loadModels });
+    try {
+      mountScene({ title: payload.title ?? payload.scenario.name ?? 'Simulation', scenario: payload.scenario, models: payload.models, files: payload.files, meshopt: payload.meshopt, view: payload.view }, { loadModels });
+    } catch (e) {
+      // A bad view block (say heat: 'bogus') throws here: say so in the frame.
+      fail(`The scenario could not be shown: ${e instanceof Error ? e.message : String(e)}`);
+    }
   }
 });
 parent.postMessage({ openwop: PROTO, type: 'event', event: 'plugin.ready' }, '*');

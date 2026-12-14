@@ -4,6 +4,22 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
 
 ## Unreleased
 
+- **View: `KpiPanel sampleEvery={0}` no longer hangs the page.** A `sampleEvery` of 0 or less sampled the same time for ever on the first frame. It is now a `RangeError`, and so are a `history` that isn't a whole number >= 1 and a `refreshMs` below 0.
+- **View: S in the walk view.** S walks back there (WASD), so it never read the summary, though the docs and the keyboard help said "S reads a summary". In the walk view, Shift+S now reads it; elsewhere S still does. The keyboard help, the walk view's announcement and docs/accessibility.md say so.
+- **View: Escape clears a selected person, vehicle or machine,** not just a selected load.
+- **View: the speed keys from a speed outside 1–500×.** At 1000× (set in code), + went down to 500×; at 0.5×, − went up to 1×. + now never slows down and − never speeds up; past the end of the list the speed stays.
+- **View: `setMarkers` and `renderWith` refuse anything but a function or null** with a `TypeError`. Before, `setMarkers('x')` was kept, and every later seek and frame threw until `setMarkers(null)`. A marker without a finite `at` is a `TypeError` naming it, and when a new marker function fails on its first call, the labels shown before stay.
+- **View: calls after `dispose()`.** `setBottlenecks`, `setMarkers`, `showStats`, `setCamera`, `resize`, `renderWith`, `pickAt` and `walkKey` throw "the view has been disposed", as the other methods do. `setMarkers` and `showStats` used to add new elements to the container.
+- **View: `select()` checks its id:** a whole number >= 0 or null, else a `RangeError` (as `<FlowScene selectedId>`). An id of a load that isn't in the system still selects nothing.
+- **View: the names of people, vehicles and machines are in `Strings`** (`rider`: "st operator", "Forklift 2 (fl)", "crew, person 1", "a1 shuttle, level 3", "a1 lift 2"). They were built in English, so a translated view still showed and announced "Selected: Forklift 2 (fl)". Renderers get them through `BuildContext.strings`.
+- **View: the profiling overlay no longer covers the heat legend.** Both sat at the bottom left; the stats box now moves above the legend while it is shown.
+- **`LineChart` no longer crashes when its series gets shorter while a point is hovered** (live data that restarts). The hover is dropped instead.
+- **`createFlowView` frees the WebGPU renderer when the view options are wrong** (`speed: -1`): the promise rejects with the view's error, as before, but the started renderer is disposed.
+- **`<OpenFlowView bottlenecks>` passes a changed value to the view as given.** It went through JSON, so `{ threshold: NaN }` was reported as "got null".
+- **The OpenWOP viewer reports a scene it can't show.** A `view` block the view refuses (`heat: 'bogus'`) left the frame empty, with an unhandled rejection; it now shows the error in the frame.
+- **Tests** for the default bottleneck threshold (0.85), picking batched equipment in the view, the 500× speed cap, `walkTo` into an occupied spot and `LoadInspector`'s history order (most recent last).
+- **Docs:** bundle and page sizes re-measured (docs/embedding.md). docs/performance.md says which rows of the browser table are from before the December correction, and no longer gives two different simulation figures.
+
 - **The validator bounds order sizes.** An order stream's `lines` and `skus.count` had no limit, so an extra zero ran out of memory or hung the build. New `SCENARIO_LIMITS.maxOrderLines` (10 000: no number in `lines`, a choice's weights aside, may be above it) and `SCENARIO_LIMITS.maxSkus` (10 000 000).
 - **The validator checks more field types.** A load's `kind` must be a string and its `data` an object (in sources, docks, palletizer pallets, depalletizer cases and aisle fills); `kind: null` passed and the run then threw a plain `TypeError`. A station's or aisle's `yaw` must be a number (`"90"` was built turned 90°). A crew's `returnHome` must be true or false (the build threw without a path).
 - **A `utilisation` KPI must name a part that exists.** `aisle/shuttle/99`, `aisle/lift/7`, `aisle/foo` and `pick1/whatever` passed and read 0, or another figure. Only aisles (`shuttle/<level>`, `lift/<i>`), fleets (`vehicle/<i>`) and crews (`person/<i>`) have parts; anything else is reported with its path.
