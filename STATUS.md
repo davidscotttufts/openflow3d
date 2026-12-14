@@ -87,16 +87,16 @@ Graders worked on main at 0d921aa, with no GPU and a software-WebGL browser. Eve
 
 ## Bundle sizes
 
-`scene-evidence.js` is within 2 KiB of its budget, so the next sizeable feature there needs trims or a decision:
+Sizes with all of round 7's fixes merged. `scene-evidence.js` and `openwop-viewer.js` are within 2.5 KiB of their budgets, so the next sizeable feature there needs trims or a decision:
 
 | Bundle | Size (gzipped) | Budget |
 |---|---|---|
-| `openflow3d.js` | 304.4 KiB | 310 KiB |
-| `scene-evidence.js` | 283.7 KiB | 285 KiB |
-| `openwop-viewer.js` | 281.3 KiB | 285 KiB |
-| `scene.js` | 281.1 KiB | 285 KiB |
-| `mcp-app.js` and `view.js` | 252.9 KiB | 285 KiB |
-| `worker.js` | 63.7 KiB | 80 KiB |
-| `openflow3d-tools.js` | 35.0 KiB | 40 KiB |
+| `openflow3d.js` | 306.2 KiB | 310 KiB |
+| `scene-evidence.js` | 285.7 KiB | 287 KiB |
+| `openwop-viewer.js` | 282.9 KiB | 285 KiB |
+| `scene.js` | 282.7 KiB | 285 KiB |
+| `mcp-app.js` and `view.js` | 254.4 KiB | 285 KiB |
+| `worker.js` | 64.8 KiB | 80 KiB |
+| `openflow3d-tools.js` | 35.3 KiB | 40 KiB |
 
-Pages that show proofs or equipment records load `scene-evidence.js`; other pages load the smaller `scene.js` (#109). The `openflow3d.js` budget has been raised three times, from 285 to 300, then 305 (#88), then 310 for round 7's correctness fixes, each time by the maintainer's decision.
+Pages that show proofs or equipment records load `scene-evidence.js`; other pages load the smaller `scene.js` (#109). The `openflow3d.js` budget has been raised three times, from 285 to 300, then 305 (#88), then 310 for round 7's correctness fixes, each time by the maintainer's decision. `scene-evidence.js` was raised from 285 to 287 KiB for the same round: most of its extra size is the SHA-256 code the evidence check needs.
