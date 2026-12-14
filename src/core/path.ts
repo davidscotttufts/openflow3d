@@ -1,8 +1,9 @@
 import { DEG, type Pose, type Vec3, vec3 } from './math.js';
 
 /**
- * A 3D polyline with a precomputed length table. Arcs are sampled finely, so
- * `pointAt` is accurate to well under a millimetre for typical conveyor radii.
+ * A 3D polyline with a precomputed length table. Arcs are sampled every 3° or less,
+ * so `pointAt` is off the true arc by at most r·(1 − cos 1.5°): 0.34 mm per
+ * metre of radius (1.7 mm on a 5 m sorter bend).
  */
 export class Path {
   readonly points: readonly Vec3[];
@@ -11,9 +12,9 @@ export class Path {
   readonly length: number;
 
   constructor(points: Vec3[]) {
-    if (points.length < 2) throw new Error('Path needs at least two points');
+    if (!Array.isArray(points) || points.length < 2) throw new Error('Path needs at least two points');
     points.forEach((p, i) => {
-      if (!(Number.isFinite(p.x) && Number.isFinite(p.y) && Number.isFinite(p.z))) throw new Error(`Path point ${i} must have finite x, y, z, got ${JSON.stringify(p)}`);
+      if (!(p && Number.isFinite(p.x) && Number.isFinite(p.y) && Number.isFinite(p.z))) throw new Error(`Path point ${i} must have finite x, y, z, got ${JSON.stringify(p)}`);
     });
     this.points = points;
     this.cum = new Float64Array(points.length);

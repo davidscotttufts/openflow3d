@@ -395,14 +395,14 @@ export class Track implements FlowNode {
   }
 
   /**
-   * May the front load move to `target` when its exit is a station? Not into the load the station
-   * holds (one of this size at its first position) while it can't take this one, nor into a load
+   * May the front load move to `target` when its exit is a station? Not into a load the station
+   * holds (each at its own size and position) while it can't take this one, nor into a load
    * still leaving along the station's output. As in clearAt, a load already touching one may move on.
    */
-  private clearOfStation(load: Load, target: number): boolean {
+  private clearOfStation(load: Load, target: number, i: number): boolean {
     const st = this.nextFor(load) as Station | null;
     const q = (st as { infeed?: Load[] } | null)?.infeed;
-    if (!st || (!q && !('slotPitch' in st))) return true;
+    if (!st || (!q && !('slotPitch' in st)) || (i && q)) return true;
     loadBox(load, this.path.pointAt(target, _at), _mine);
     loadBox(load, this.path.pointAt(load.s, _from), _was);
     // A storage aisle: while it can't take this load, clear of the loads queued on its infeed.
@@ -411,9 +411,14 @@ export class Track implements FlowNode {
       return true;
     }
     const out = st.output;
-    // While it can't take this load: clear of the one it holds, and of where that one will leave from.
-    if (!st.canAccept(load)) for (const at of [st.poseOf(load, _from), out instanceof Track && out.path.pointAt(0, _at)]) if (at && obbOverlap(_mine, loadBox(load, at, _sib)) && !obbOverlap(_was, _sib)) return false;
-    if (out instanceof Track) for (const o of out.loads) if (o.s - o.length / 2 < 3 && hits(o, out, _mine) && !hits(o, out, _was)) return false;
+    const s = st as unknown as { slots: Map<Load, number>; capacity: number };
+    // While it can't take this load (the `i` loads ahead of it take the free places first): clear of each load
+    // it holds, at its own size and position, and of where that one will leave from.
+    if (!st.canAccept(load) || s.slots.size + i >= s.capacity) {
+      for (const o of s.slots.keys())
+        for (const at of [st.poseOf(o, _from), out instanceof Track && out.path.pointAt(0, _at)]) if (at && obbOverlap(_mine, loadBox(o, at, _sib)) && !obbOverlap(_was, _sib)) return false;
+    }
+    if (!i && out instanceof Track) for (const o of out.loads) if (o.s - o.length / 2 < 3 && hits(o, out, _mine) && !hits(o, out, _was)) return false;
     return true;
   }
 
@@ -431,6 +436,32 @@ export class Track implements FlowNode {
         if (sib !== this && sib instanceof Track)
           for (const o of sib.loads)
             if (o.s - o.length / 2 < 3 && hits(o, sib, loadBox(load, this.path.pointAt(target, _at), _sib)) && !hits(o, sib, loadBox(load, this.path.pointAt(load.s, _from), _was))) return false;
+    return true;
+  }
+
+  /**
+   * Just after a divert whose exits bend at once: may `load` move to `target`?
+   * Not where a load further along another exit of the same feeder will still
+   * swing into it as it turns (its back corner sweeps back over the
+   * junction). Only the load behind waits, so two never wait for each other.
+   */
+  private clearOfSiblingSweep(load: Load, target: number): boolean {
+    for (const f of this.feeders)
+      for (const sib of f.exits) {
+        if (sib === this || !(sib instanceof Track) || !(sib.bends(true) || this.bends(true))) continue;
+        for (let i = sib.loads.length - 1; i >= 0; i--) {
+          const o = sib.loads[i] as Load;
+          if (o.s >= 5.05) break;
+          // Only a load further from the junction: the one behind waits, so two never wait for each other.
+          if (o.s < load.s || (o.s === load.s && o.id > load.id)) continue;
+          const [from, to] = this.exitSpan(sib, load, o, target, SWEEP_PAD);
+          if (!(from !== Infinity && o.s < to)) continue;
+          if (hits(o, sib, loadBox(load, this.path.pointAt(load.s, _at), _mine))) continue;
+          const [nf, nt] = this.exitSpan(sib, load, o, load.s);
+          if (nf !== Infinity && o.s < nt) continue;
+          return false;
+        }
+      }
     return true;
   }
 
@@ -742,13 +773,15 @@ export class Track implements FlowNode {
       if (this.exitSpan(to, load, a, target, leans ? EXIT_PAD : BEND_PAD)[0] !== Infinity && this.exitZone(to, load, a, load.s) === Infinity) return false;
     }
     for (const e of this.exits) {
-      if (!(e instanceof Track) || (next !== null && e !== next) || !e.loads.length) continue;
+      if (!(e instanceof Track) || !e.loads.length) continue;
+      const other = next !== null && e !== next;
+      if (other && !e.bends(true)) continue;
       const bends = e.bends(true) || this.bends(false);
       // Back to front: exitSpan only looks along the exit's first 5 m.
       for (let i = e.loads.length - 1; i >= 0; i--) {
         const o = e.loads[i] as Load;
         if (o.s >= 5.05) break;
-        const leans = this.leansOver(e, load, o);
+        const leans = !other && this.leansOver(e, load, o);
         if (!bends && !leans) continue;
         const [from, to] = this.exitSpan(e, load, o, target, leans ? EXIT_PAD : BEND_PAD);
         // Only a load not yet past.
@@ -926,15 +959,19 @@ export class Track implements FlowNode {
   /**
    * Put a load on the track at distance `s` (its centre, metres from the start),
    * for example to start a run from observed positions; a distance outside
-   * the track is clamped to it. Throws if it would overlap a load already
-   * there, or if `s` is not a finite number.
+   * the track is clamped to it. A load already on a track (this one or
+   * another) is moved. Throws if it would overlap a load already there, if
+   * something other than a track holds the load, or if `s` is not a finite number.
    */
   place(load: Load, s: number): void {
     if (!(typeof s === 'number' && Number.isFinite(s))) throw new RangeError(`${this.id}: place needs a finite distance along the track in metres, got ${s}`);
+    const was = load.holder;
+    if (was && !(was instanceof Track)) throw new Error(`${this.id}: load ${load.id} is held by "${was.id}"; only a load on a track, or on nothing, can be placed`);
     const len = this.path.length;
     const at = Math.min(Math.max(s, 0), len);
     for (const other of this.loads)
-      if (Math.abs(other.s - at) < (other.length + load.length) / 2 - 1e-9) throw new Error(`${this.id}: a load at ${at.toFixed(2)} m would overlap load ${other.id} at ${other.s.toFixed(2)} m`);
+      if (other !== load && Math.abs(other.s - at) < (other.length + load.length) / 2 - 1e-9) throw new Error(`${this.id}: a load at ${at.toFixed(2)} m would overlap load ${other.id} at ${other.s.toFixed(2)} m`);
+    was?.remove(load);
     this.noteSize(load);
     load.holder = this;
     load.s = at;
@@ -999,7 +1036,7 @@ export class Track implements FlowNode {
         const target = Math.min(load.s + advance, limit);
         if (target <= load.s) continue;
         // Just after a divert: not into a load that went the other way and is still beside this track's start.
-        if (load.s - load.length / 2 < 3 && !this.clearOfSiblings(load, target)) continue;
+        if (load.s - load.length / 2 < 3 && !(this.clearOfSiblings(load, target) && this.clearOfSiblingSweep(load, target))) continue;
         // Within 3 m of the end: into a merge zone only when no other approach holds it, and
         // only where the load is clear in 3D of the loads at the start of the exits.
         const near = target + load.length / 2 > len - this.reach && this.exits.length > 0;
@@ -1009,7 +1046,7 @@ export class Track implements FlowNode {
         }
         if (i === 1 && !this.clearOfTurn(loads[0] as Load, load, target)) continue;
         if (!this.clearOfExitTraffic(load, target, i)) continue;
-        if (i === 0 && !this.clearOfStation(load, target)) continue;
+        if (!this.clearOfStation(load, target, i)) continue;
         if (this.mayEnter(load, target) && this.clearAt(load, this.path.pointAt(target, _at), this.path.pointAt(load.s, _from))) {
           load.s = target;
           for (const e of this.exits) if (e instanceof Track && e.mergePolicy !== 'first-come' && e.feeders.length > 1 && target > this.firstEntry(e, load)) e.chargeMerge(this, load);
@@ -1187,6 +1224,8 @@ function beltCrossesExit(f: Track, n: Track): number | null {
 const EXIT_PAD = 0.01;
 /** The same where a junction bends: the back of a long load swinging round sweeps a thin sliver the 2 cm samples can miss. */
 const BEND_PAD = 0.025;
+/** The margin (m) a load just after a divert keeps from the swing of one further along another exit (clearOfSiblingSweep); more holds loads back at spur entries for nothing. */
+const SWEEP_PAD = 0.01;
 
 const _at = pose();
 const _from = pose();

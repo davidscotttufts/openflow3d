@@ -20,7 +20,8 @@ export interface SceneData {
     heat?: HeatKind | null;
     speed?: number;
     autoplay?: boolean;
-    view?: 'orbit' | 'plan';
+    /** The camera view at start: 'ride' rides the first load once there is one. */
+    view?: 'orbit' | 'plan' | 'ride' | 'walk';
     dark?: boolean;
     /** Label the busiest parts in 3D (see FlowView `bottlenecks`). */
     bottlenecks?: boolean;

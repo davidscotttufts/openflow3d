@@ -38,6 +38,18 @@ describe('OpenWOP workflow pack (draft)', () => {
     }
   });
 
+  it('every chain shows its proof at the review gate and publishes the page with it (build_scene_page takes `proof`)', () => {
+    expect(tools).toMatch(/proof: \{ type: 'object', description: "The scenario's proof/);
+    for (const c of pack.chains) {
+      const node = (id: string) => c.dag.nodes.find((n: { id: string }) => n.id === id);
+      const proof = c.chainId.endsWith('size-a-line') ? '${nodes.size.output.proof}' : '${nodes.prove.output}';
+      expect(node('review').inputs.proof, c.chainId).toBe(proof);
+      expect(node('publish').config.arguments.proof, c.chainId).toBe(proof);
+    }
+    // size_line takes a distribution for the process time, so the chain must too.
+    expect(pack.chains[1].parameters.properties.processTime.type).toEqual(['number', 'object']);
+  });
+
   it('calls only MCP tools the server has', () => {
     for (const c of pack.chains)
       for (const n of c.dag.nodes)

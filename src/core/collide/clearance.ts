@@ -109,6 +109,7 @@ const notLane = (id: string): boolean => /#lane\d+$/.test(id);
  * Layout mistakes that make vehicles drive into things:
  * - a forklift pickup whose waiting load stands under the stopped forklift (its `place`
  *   should be about `carry.ahead` in front of the waypoint);
+ * - two pickups whose waiting loads stand in one place (one waypoint, `place` under 0.5 m apart);
  * - a vehicle lane running through fixed equipment (conveyors, tables, cell posts) or the
  *   building's structure (`opts.structure`);
  * - structure standing in a truck bay: the doorway, the trailer's place outside, or the
@@ -139,6 +140,8 @@ export function layoutProblems(sim: Simulation, opts: ClearanceOptions = {}): st
       const reach = Math.hypot(pk.place[0], pk.place[1]);
       if (n.kind === 'forklift' && reach < b.front + 0.2)
         out.push(`${pk.id}: waiting loads stand ${reach.toFixed(2)} m from the stop of ${n.id}, under the forklift; set place about ${n.carry.ahead} m ahead of waypoint ${n.waypointIds[pk.waypoint]}`);
+      const o = n.pickups.find((q) => q instanceof FleetPickup && q.waypoint === pk.waypoint && Math.hypot(q.place[0] - pk.place[0], q.place[1] - pk.place[1]) < 0.5);
+      if (o !== pk) out.push(`${pk.id}: waiting loads stand inside those of ${o!.id} (same waypoint and place)`);
     }
     n.lanes.forEach(([a, c]) => {
       const A = n.waypoints[a]!;

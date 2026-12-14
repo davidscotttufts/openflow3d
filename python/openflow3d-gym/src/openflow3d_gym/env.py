@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import warnings
 from typing import Any
 
 import gymnasium as gym
@@ -21,6 +22,17 @@ def _choice_index(action) -> int:
     if np.issubdtype(a.dtype, np.floating) and np.isfinite(a) and float(a).is_integer():
         return int(a)
     raise ValueError(f"action must be a whole number (a choice index), not {action!r}")
+
+
+def _cut_info(d, max_choices: int) -> dict[str, int]:
+    """How many real choices a decision had and how many were cut off past ``max_choices`` (with a warning)."""
+    if d is None:
+        return {"choices_available": 0, "choices_cut": 0}
+    available = int(d.get("available", len(d["choices"])))
+    cut = max(0, available - max_choices)
+    if cut:
+        warnings.warn(f"a {d['point']} decision of {d['owner']} had {available} choices but max_choices is {max_choices}; the agent never sees the last {cut} (info['choices_cut']). Raise max_choices to offer them all.", stacklevel=3)
+    return {"choices_available": available, "choices_cut": cut}
 
 
 MAX_CHOICES = 4096  # as the server (src/ai/env.ts)
@@ -48,6 +60,10 @@ class Openflow3dEnv(gym.Env):
     repeatable. Reward earned before the first decision (Gymnasium's ``reset``
     returns none) is in ``info["reset_reward"]``. The time limit (``horizon``
     seconds) ends an episode with ``truncated=True``.
+
+    A decision with more than ``max_choices`` real choices offers only the
+    first ``max_choices``: ``info["choices_available"]`` counts them all,
+    ``info["choices_cut"]`` the ones left out, and a warning says so.
 
     ``invalid_action`` says what an action that is not a real choice (masked
     out or out of range) does: ``"first"`` (default) takes the first choice,
@@ -109,6 +125,7 @@ class Openflow3dEnv(gym.Env):
             "t": self._t,
             "decision": None if d is None else {"owner": d["owner"], "point": d["point"], "view": d["view"], "choices": d["choices"]},
             "waiting": len(self._decisions),
+            **_cut_info(d, self.max_choices),
         }
 
     def reset(self, *, seed: int | None = None, options: dict | None = None):

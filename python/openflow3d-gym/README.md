@@ -9,9 +9,15 @@ The simulation runs in Node (the `openflow3d-env` server from the `openflow3d`
 npm package); this package talks to it over stdio, so an environment step costs
 one round trip and episodes are exactly repeatable for a given seed.
 
+This package is not on PyPI yet. Install it from a clone of the openflow3d
+repository, which also has the simulator:
+
 ```sh
-npm install openflow3d          # the simulator
-pip install openflow3d-gym      # this package (add [pettingzoo] for multi-agent)
+git clone https://github.com/davidscotttufts/openflow3d && cd openflow3d
+npm ci && npm run build                        # the simulator and openflow3d-env
+pip install -e python/openflow3d-gym           # this package
+pip install -e "python/openflow3d-gym[pettingzoo]"   # with multi-agent support
+export OPENFLOW3D_ENV="$PWD/bin/openflow3d-env.mjs"
 ```
 
 ```python
@@ -39,7 +45,14 @@ while not done:
   with an all-zero mask simply has nothing to decide this step.
 - **Observations** are raw features (metres, seconds, counts, priorities), so
   the Box is unbounded; normalise in your agent.
-- **Rewards** count loads delivered into sinks by default; pass
+- **Choices past `max_choices`** (default 16) are cut off: the agent sees
+  only the first `max_choices`. `info["choices_available"]` counts a
+  decision's real choices, `info["choices_cut"]` the ones left out, and a
+  warning says so. A policy deployed inside openflow3d (`fleet.linear`,
+  `fleet.mlp`) scores every choice, so set `max_choices` high enough that
+  nothing is cut while training.
+- **Rewards** count what the scenario delivers by default: loads into sinks,
+  loads onto outbound trucks and order lines picked; pass
   `reward={"counters": {"out.consumed": 1}, "perSecond": -0.01}` to change it.
   Reward earned before the first decision is in `info["reset_reward"]` after
   `reset`.

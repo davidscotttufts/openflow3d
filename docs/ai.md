@@ -4,20 +4,17 @@ openflow3d ships an [MCP](https://modelcontextprotocol.io) server, so an AI
 assistant (Claude Code, Claude Desktop, Copilot, Cursor and others) can write,
 check, run and size scenarios for you:
 
-The full tool set below is on GitHub `main` until the next release. The
-`openflow3d@next` package on npm (1.0.0-rc.5) has an older server with only
-five of these tools. Until the next release, run the server from a clone of
-`main`:
+The full tool set below is in openflow3d 1.0.0-rc.6, on npm as `openflow3d@next`
+(the `latest` tag, 1.0.0-rc.2, has an older server with only five of these tools):
 
 ```sh
-git clone https://github.com/davidscotttufts/openflow3d && cd openflow3d
-npm ci && npm run build
-claude mcp add openflow3d -- node "$PWD/bin/openflow3d-mcp.mjs"
+claude mcp add openflow3d -- npx -y -p openflow3d@next openflow3d-mcp
 ```
 
-For other clients, the command is `node /path/to/openflow3d/bin/openflow3d-mcp.mjs`
-(stdio transport). After the next release, `npx -y -p openflow3d@next
-openflow3d-mcp` gives the same server.
+For other clients, the command is `npx -y -p openflow3d@next openflow3d-mcp`
+(stdio transport). From a clone of GitHub `main` (`npm ci && npm run build`), it
+is `node /path/to/openflow3d/bin/openflow3d-mcp.mjs`; changes since rc.6 are under
+"Unreleased" in the [CHANGELOG](../CHANGELOG.md).
 
 | Tool | What it does |
 |---|---|
@@ -27,7 +24,7 @@ openflow3d-mcp` gives the same server.
 | `compare_scenarios` | Variants on the same seed, with % changes against the first |
 | `capacity_sweep` | Throughput at a range of demand rates and seeds: the knee, the capacity and the binding resource. Throughput is a counter of finished work (`orders.completed` by default); a counter of what arrives, such as `orders.created`, follows demand whether or not the system keeps up, so the result then carries a `warning` |
 | `check_scenario` | Sanity checks on a run: loads conserved, Little's law, no growing backlog (loads in the system, open orders, waiting crew tasks, trucks in the yard), no dropped arrivals, utilisation and KPIs in range (and some defined), every load destination reachable (also on single-exit tracks), a time step fine for the process times and speeds, no overloaded or unused station, fed stations at their track's end, every sink reached (except a sink fed only by a sorter's reject chute, which stays empty when nothing is rejected) |
-| `explain_bottleneck` | What limits throughput: utilisation, shifting-bottleneck shares, and the next constraint, in a sentence. `keepingUp` is false when a backlog grows or arrivals are dropped (the same checks as `check_scenario`), or more orders are open at the end than were completed; then it never says throughput is set by demand, and points to release rules, WIP caps or blocking instead |
+| `explain_bottleneck` | What limits throughput: utilisation, shifting-bottleneck shares, and the next constraint, in a sentence. A station with several servers counts by the share of its capacity in use, not by "any server busy", so an 8-server station a third used is not named over a full single server. `keepingUp` is false when a backlog grows or arrivals are dropped (the same checks as `check_scenario`), or more orders are open at the end than were completed; then it never says throughput is set by demand, and points to release rules, WIP caps or blocking instead |
 | `kpi_series` | KPIs and loads in the system over time, one row per interval (`every` seconds, at least the duration / 500, so at most 500 rows, and at most the duration; an `every` outside that is an error naming the bound). The last row is always the end of the run, also when `every` does not divide the duration |
 | `diff_scenarios` | What changed between two valid scenarios, as JSON paths (nodes, demand and failures matched by id; a change of their order, which can change results, is reported with `order: true`) |
 | `sweep_parameters` | Scenario variants from decision variables, all over the same seeds, with confidence intervals (a candidate for an `int` variable must be a whole number: 1.5 is an error, not rounded) |
@@ -36,7 +33,7 @@ openflow3d-mcp` gives the same server.
 | `list_policies` | The named decision policies a scenario can use |
 | `list_scenarios` | The valid scenario `.json` files under the server's working folder, as paths for the other tools (read-only, capped) |
 | `agent_step` | Make fleet, crew or order-release decisions one at a time, with no server state: the run is replayed from the seed and your earlier choices |
-| `build_scene_page` | Write the scenario as one self-contained page running the engine, under `scenes/` in the working folder, and return its path (for hosts without MCP Apps, or a page to keep) |
+| `build_scene_page` | Write the scenario as one self-contained page running the engine, under `scenes/` in the working folder, and return its path (for hosts without MCP Apps, or a page to keep). Give `proof` (from `prove_scenario` or `size_line`) to show it as the page's evidence: it is checked against the scenario first, as `openflow3d build --proof` does |
 | `prove_scenario` | The evidence for a scenario's figures as one deterministic document: scenario digest, a reference run anyone can repeat, every sanity check on every seed, each KPI with its 95% interval, and checks against figures worked out from the scenario alone (see [proof.md](proof.md)) |
 | `list_equipment` | OpenEBF equipment records in a library (default: the generic library of planning estimates), by class, in summary or in full (see [equipment-records.md](equipment-records.md)) |
 | `apply_equipment` | Set scenario nodes from equipment records and return the new scenario, with the records noted for `prove_scenario` and pages |
@@ -248,7 +245,7 @@ one module (`src/standalone/link.ts`, `encodeSceneLink`, `decodeSceneLink`,
 `sceneLink`), used by the server and the page alike.
 
 **A page to open.** `build_scene_page` (`path` or `scenario`, `seed`, `title`,
-`name`) writes what `openflow3d build` makes: one self-contained HTML file
+`name`, `library`, `proof`) writes what `openflow3d build` makes: one self-contained HTML file
 (about 1 MB) with the engine, the scenario and the controls, with no network
 access, that works offline from the file. It goes to
 `scenes/<name>.html` under the working folder; `name` is letters, digits, `-`
@@ -311,8 +308,13 @@ sets, and each attempt ends in one of four outcomes:
 | `flagged` | Missed an expectation; nothing failed, but a sanity check warned (for example, arrivals turned away). Correct scenarios raise such warnings too, so this is counted apart from `caught`. |
 | `silent` | Valid, ran clean (no sanity check failed or warned), but missed an expectation. The numbers are wrong and nothing says so. This is the dangerous case. |
 
-The report gives each rate with a 95% Wilson interval, overall, by category
-and by task. It also gives tokens and an estimated cost per task (labelled
+The report gives each rate with a 95% Wilson interval, overall and by
+category, and each task's outcomes try by try. Tries of one task are not
+independent (a task is usually right every time or wrong every time), so the
+intervals are clustered by task: they use the effective number of attempts,
+between the number of tasks and the number of attempts, not every attempt as
+if it were independent. With one try per task, that is the plain Wilson
+interval. It also gives tokens and an estimated cost per task (labelled
 nominal for the mock provider, whose token counts and price are made up), and the
 provenance: engine version and commit, model id (and the model the API
 reported answering), grading seeds, tries, tool cap and effort. It is
@@ -336,6 +338,9 @@ npm run bench:agents -- --provider anthropic --tasks all --tries 3 --max-usd 10
   model being measured.
 - Other options: `--tasks <id>,<category>`, `--concurrency` (default 4),
   `--tool-cap`, and `--list` to print the tasks.
+- An unknown option (`--maxusd` for `--max-usd`) or a `--tasks` entry that
+  names no task or category is an error before any run, so a typo never
+  runs with the default budget or drops a task.
 
 `--provider mock` (the default) plays scripted answers with no network. The
 test suite uses it to check that every task's reference scenario grades
