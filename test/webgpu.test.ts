@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Path, Simulation, Sink, Station, vec3 } from '../src/core/index.js';
 
 // three/webgpu needs a GPU; stand in for its renderer. `webgpuBackend` decides what it reports.
-const state = vi.hoisted(() => ({ webgpuBackend: true, made: 0, inits: 0, initError: null as Error | null, noRenderer: false, options: [] as object[], webgl: 0 }));
+const state = vi.hoisted(() => ({ webgpuBackend: true, made: 0, inits: 0, initError: null as Error | null, noRenderer: false, options: [] as object[], webgl: 0, last: null as { disposed: boolean; domElement: HTMLCanvasElement } | null }));
 // jsdom has no WebGL either: a WebGL fallback gets a renderer that draws nothing.
 vi.mock('three', async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -31,6 +31,7 @@ const WebGPURenderer = class {
     backend = { isWebGPUBackend: state.webgpuBackend };
     disposed = false;
     constructor(o: object) {
+      state.last = this;
       state.made++;
       state.options.push(o);
     }
@@ -201,6 +202,16 @@ describe('createFlowView without a GPU (capability paths)', () => {
     expect(warn.mock.calls.filter((c) => /unknown option/.test(String(c[0])))).toEqual([]);
     warn.mockRestore();
     view.dispose();
+  });
+
+  it('a bad view option after WebGPU started disposes the renderer made for it', async () => {
+    withGpu(true);
+    const container = document.createElement('div');
+    await expect(createFlowView({ container, source: sim(), autoplay: false, speed: -1 })).rejects.toThrow(/speed/);
+    expect(state.made).toBe(1);
+    expect(state.last!.disposed).toBe(true);
+    expect(state.last!.domElement.parentElement).toBeNull();
+    expect(container.children.length).toBe(0);
   });
 
   it("'webgl' never loads the WebGPU renderer, even where the browser has WebGPU", async () => {

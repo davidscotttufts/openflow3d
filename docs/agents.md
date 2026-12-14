@@ -213,7 +213,10 @@ volume, and give a few agents a model.
 ## Seeing agents in the 3D view
 
 `FlowView.setMarkers(fn)` pins text labels to points in the scene. It calls
-`fn` every frame. `openflow3d/ai` makes the usual ones:
+`fn` every frame (`null` removes the labels). Anything but a function or null
+is a `TypeError`, and so is a marker without a finite `at: { x, y, z }`; when
+the first call of a new `fn` fails, the labels shown before stay.
+`openflow3d/ai` makes the usual ones:
 
 ```ts
 // Pass the equipment (the Fleet and Crew objects), not their agent policies.

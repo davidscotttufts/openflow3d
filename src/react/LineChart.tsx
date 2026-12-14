@@ -96,7 +96,8 @@ export function LineChart(props: LineChartProps): JSX.Element {
     if (high < 0 || ys[i]! > ys[high]!) high = i;
   }
   flush();
-  const hi = hover;
+  // The series may have shrunk or changed since the pointer moved: only a point still there.
+  const hi = hover !== null && hover < n && ok(hover) ? hover : null;
   return (
     <svg
       width={w}

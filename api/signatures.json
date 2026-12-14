@@ -1329,8 +1329,10 @@
       "maxDuration: 2592000",
       "maxExtent: 100000",
       "maxLevels: 200",
+      "maxOrderLines: 10000",
       "maxRate: 1000000",
       "maxSeed: 4294967295",
+      "maxSkus: 10000000",
       "maxSpacing: 100",
       "maxVehicles: 2000",
       "minDt: 0.0001"
@@ -2230,6 +2232,7 @@
       "ceiling?: number",
       "material: (color: number, opts?: { side?: Side; roughness?: number; metalness?: number; }) => Material",
       "models?: ModelLibrary",
+      "strings?: Pick<Strings, \"rider\">",
       "theme: Theme"
     ],
     "checkModelSlots": [
@@ -2756,6 +2759,7 @@
       "play: string",
       "playing: string",
       "restart: string",
+      "rider: (kind: \"operator\" | \"person\" | \"forklift\" | \"amr\" | \"agv\" | \"shuttle\" | \"lift\", id: string, n: number) => string",
       "scenario: string",
       "seek: string",
       "selected: (description: string) => string",

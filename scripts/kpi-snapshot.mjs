@@ -1,9 +1,11 @@
 #!/usr/bin/env node
 // Print every example scenario's KPIs (its own seed, up to one simulated hour),
 // one line per file, from the built library (dist/). Default results must not
-// change, so run this before and after a change and diff the two:
+// change, so run it on main and on your change and diff the two (no `git stash`:
+// see AGENTS.md; use a second worktree of main instead):
 //
-//   git stash && npm run build && node scripts/kpi-snapshot.mjs > /tmp/kpis-before.txt && git stash pop
+//   git worktree add ../of3d-main origin/main      # once; then npm ci && npm run build there
+//   (cd ../of3d-main && node scripts/kpi-snapshot.mjs) > /tmp/kpis-before.txt
 //   npm run build && node scripts/kpi-snapshot.mjs > /tmp/kpis-after.txt
 //   diff /tmp/kpis-before.txt /tmp/kpis-after.txt     # must print nothing
 //

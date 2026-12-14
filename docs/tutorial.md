@@ -31,7 +31,7 @@ const stations = [3, 6, 9].map((x, i) =>
 ```
 
 A `Station` holds a tote for its process time, then hands it to its `output`.
-A `Sink` takes totes out of the system and counts them (`done.consumed`).
+A `Sink` takes totes out of the system and counts them in the counter `done.consumed` (read it with `sim.metrics.count('done.consumed')`).
 
 ## 3. The main line and its spurs
 

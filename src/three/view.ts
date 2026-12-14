@@ -418,15 +418,22 @@ export class FlowView {
   private readonly onKeyDown = (e: KeyboardEvent) => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const t = this.strings;
-    if (this.walkKey(walkKeyOf(e), true)) {
+    const wk = walkKeyOf(e);
+    // In the walk view S walks back, so Shift+S reads the summary there.
+    if (wk === 's' && e.shiftKey && this.mode === 'walk') {
+      e.preventDefault();
+      if (!e.repeat) this.announce(this.summary());
+      return;
+    }
+    if (this.walkKey(wk, true)) {
       e.preventDefault();
       return;
     }
     const speeds = [1, 2, 5, 10, 20, 50, 100, 200, 500];
+    // The next step up or down from any speed; never slower on + or faster on − (outside 1–500× it stays).
     const step = (dir: 1 | -1) => {
-      const i = speeds.findIndex((x) => x >= this.speedValue);
-      const at = i < 0 ? speeds.length - 1 : i;
-      const next = speeds[Math.max(0, Math.min(speeds.length - 1, speeds[at] === this.speedValue ? at + dir : dir > 0 ? at : at - 1))]!;
+      const v = this.speedValue;
+      const next = dir > 0 ? (speeds.find((x) => x > v) ?? Math.max(v, 500)) : ([...speeds].reverse().find((x) => x < v) ?? Math.min(v, 1));
       this.speed = next;
       this.announce(t.speed(next));
     };
@@ -476,7 +483,7 @@ export class FlowView {
         break;
       }
       case 'Escape':
-        if (this.loads.selectedId === null) handled = false;
+        if (this.loads.selectedId === null && this.riderId === null) handled = false;
         else this.select(null);
         break;
       case '1':
@@ -622,9 +629,10 @@ export class FlowView {
     return id === null ? null : (this.sim.getLoad(id) ?? null);
   }
 
-  /** Select a load by id (or null to clear). */
+  /** Select a load by id (or null to clear). An id of a load not in the system selects nothing. */
   select(id: number | null): void {
     this.assertLive('select');
+    if (id !== null && !(Number.isInteger(id) && id >= 0)) throw new RangeError(`FlowView.select: id must be a load id (a whole number >= 0) or null, got ${shown(id)}`);
     this.loads.selectedId = id;
     if (this.riderId !== null) this.setRider(null, id !== null);
     if (id === null && this.mode === 'ride') this.setView('orbit');
@@ -636,6 +644,7 @@ export class FlowView {
 
   /** Id of the load at a canvas pixel position, or null. */
   pickAt(clientX: number, clientY: number): number | null {
+    this.assertLive('pickAt');
     const rect = this.renderer.domElement.getBoundingClientRect();
     this.pointer.set(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1);
     this.raycaster.setFromCamera(this.pointer, this.camera);
@@ -761,6 +770,7 @@ export class FlowView {
 
   /** Put the 3D camera at `position`, looking at `target` (world metres), and switch to the 3D view. */
   setCamera(position: { x: number; y: number; z: number }, target: { x: number; y: number; z: number }): void {
+    this.assertLive('setCamera');
     checkPoint('position', position);
     checkPoint('target', target);
     if (this.mode !== 'orbit') this.setView('orbit');
@@ -793,6 +803,7 @@ export class FlowView {
   }
 
   resize(): void {
+    this.assertLive('resize');
     const w = this.container.clientWidth || 1;
     const h = this.container.clientHeight || 1;
     this.renderer.setSize(w, h, false);
@@ -906,7 +917,7 @@ export class FlowView {
       return null;
     }
     // Built afresh: the view's own copy may be merged into batches with its neighbours.
-    const ctx: BuildContext = { theme: this.theme, material: this.materials, models: this.models, ceiling: this.ceiling };
+    const ctx: BuildContext = { theme: this.theme, material: this.materials, models: this.models, ceiling: this.ceiling, strings: this.strings };
     for (const r of this.renderers) {
       const v = r(node, ctx);
       if (!v) continue;
@@ -1231,6 +1242,7 @@ export class FlowView {
    * view, a walk key.
    */
   walkKey(key: string, down: boolean): boolean {
+    this.assertLive('walkKey');
     // Any string is fine (keys it doesn't use return false); only a non-string is a mistake.
     if (typeof key !== 'string') throw new TypeError(`FlowView.walkKey: key must be a KeyboardEvent.key string such as "w" or "ArrowUp", got ${key === null ? 'null' : typeof key}`);
     const k = key.toLowerCase();
@@ -1312,6 +1324,7 @@ export class FlowView {
 
   /** Show or hide the profiling overlay. */
   showStats(show: boolean): void {
+    this.assertLive('showStats');
     if (show && !this.statsEl) {
       const el = document.createElement('div');
       el.className = 'of3d-stats';
@@ -1320,10 +1333,16 @@ export class FlowView {
         'position:absolute;left:12px;bottom:12px;padding:6px 9px;border-radius:6px;background:rgba(17,22,28,0.78);color:#e9eef3;font:11px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace;white-space:pre;pointer-events:none;z-index:3';
       this.container.append(el);
       this.statsEl = el;
+      this.placeStats();
     } else if (!show && this.statsEl) {
       this.statsEl.remove();
       this.statsEl = null;
     }
+  }
+
+  /** The stats box sits above the heat legend while that is shown (both are bottom left). */
+  private placeStats(): void {
+    if (this.statsEl) this.statsEl.style.bottom = this.legendEl.style.display === 'block' ? `${(this.legendEl.offsetHeight || 64) + 20}px` : '12px';
   }
 
   /** Copy the simulation state into the scene (equipment, loads, labels). */
@@ -1428,6 +1447,8 @@ export class FlowView {
    * camera in use (it changes between plan and 3D). Pass null to go back.
    */
   renderWith(fn: ((renderer: WebGLRenderer, scene: Scene, camera: PerspectiveCamera | OrthographicCamera) => void) | null): void {
+    this.assertLive('renderWith');
+    checkFn('renderWith', fn);
     this.renderStep = fn;
     if (!this.running) this.render();
   }
@@ -1446,8 +1467,18 @@ export class FlowView {
    * remove them. Markers are visual only (hidden from screen readers).
    */
   setMarkers(fn: ((sim: Simulation) => readonly ViewMarker[]) | null): void {
+    this.assertLive('setMarkers');
+    checkFn('setMarkers', fn);
+    const was = this.markerFn;
     this.markerFn = fn;
-    if (fn) this.updateMarkers();
+    // A function that fails now would fail every frame: keep the markers shown before.
+    if (fn)
+      try {
+        this.updateMarkers();
+      } catch (e) {
+        this.markerFn = was;
+        throw e;
+      }
     else for (const m of this.markerEls) for (const e of [m.el, m.leader]) if (e) e.style.display = 'none';
   }
 
@@ -1466,6 +1497,8 @@ export class FlowView {
         for (const e of [m.el, m.leader]) if (e) e.style.display = 'none';
         return;
       }
+      if (!(Number.isFinite(k.at?.x) && Number.isFinite(k.at?.y) && Number.isFinite(k.at?.z)))
+        throw new TypeError(`FlowView.setMarkers: marker ${i} needs at: { x, y, z } with finite numbers, got ${shown(k.at)}`);
       if (m.el.textContent !== k.text) {
         m.el.textContent = k.text;
         // 12px text, 1.4 line height, 6 × 9 px padding and a 3 px border: about 6.6 px a character.
@@ -1538,6 +1571,7 @@ export class FlowView {
 
   /** Turn bottleneck callouts on (true or options) or off. */
   setBottlenecks(on: boolean | { threshold?: number; max?: number }): void {
+    this.assertLive('setBottlenecks');
     if (typeof on !== 'boolean') {
       if (!on || typeof on !== 'object' || Array.isArray(on))
         throw new TypeError(`FlowView.setBottlenecks: expected true, false or { threshold, max }, got ${typeof on === 'string' ? JSON.stringify(on) : on === null ? 'null' : typeof on}`);
@@ -1746,7 +1780,7 @@ export class FlowView {
   // ------------------------------------------------------------ equipment and models
 
   private buildEquipment(): void {
-    const ctx: BuildContext = { theme: this.theme, material: this.materials, models: this.models, blocked: floorCheck(this.sim), ceiling: this.ceiling };
+    const ctx: BuildContext = { theme: this.theme, material: this.materials, models: this.models, blocked: floorCheck(this.sim), ceiling: this.ceiling, strings: this.strings };
     for (const node of this.sim.nodes) {
       for (const r of this.renderers) {
         const v = r(node, ctx);
@@ -1875,6 +1909,7 @@ export class FlowView {
       this.legendEl.style.display = 'block';
       this.heatLayer.update(this.sim);
     } else this.legendEl.style.display = 'none';
+    this.placeStats();
     this.notify();
     if (!this.running) this.render();
   }
@@ -1930,6 +1965,10 @@ const CANVAS_ATTRS = ['tabindex', 'role', 'aria-describedby', 'aria-label'];
 /** One hook for every view of a timeline: added once, removed with the last view (Timeline counts them). */
 const monitorHook = (sim: Simulation): void => void monitor(sim);
 /** The walk key for a key event: letters by their place on the keyboard (so W A S D sit together on AZERTY too), else `key`. */
+/** A callback argument must be a function or null. */
+const checkFn = (what: string, fn: unknown): void => {
+  if (fn !== null && typeof fn !== 'function') throw new TypeError(`FlowView.${what}: expected a function or null, got ${shown(fn)}`);
+};
 const walkKeyOf = (e: KeyboardEvent): string => (/^Key[A-Z]$/.test(e.code ?? '') ? e.code[3]!.toLowerCase() : e.key);
 const HEAT_KINDS: readonly HeatKind[] = ['congestion', 'utilisation'];
 const WALK_KEYS = new Set(['arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'w', 'a', 's', 'd', 'q', 'e', 'shift']);

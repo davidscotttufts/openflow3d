@@ -197,11 +197,9 @@ export class Workstation implements BusySource, Failable {
   kick(): void {
     this.release();
     if (this.working || this.down) return;
-    if (!this.sourcePort.loads.length) {
-      // Orders that are already complete (nothing to pick) leave at once.
-      for (const o of [...this.orderPort.loads]) if (this.isDone(o)) this.send(o, 'order');
-      return;
-    }
+    // Orders that are already complete (nothing to pick) leave at once, even while a source is held.
+    for (const o of [...this.orderPort.loads]) if (this.isDone(o)) this.send(o, 'order');
+    if (!this.sourcePort.loads.length) return;
     // Sources in arrival order. One held for an inbound order doesn't stop picks from the others.
     for (const source of [...this.sourcePort.loads]) {
       for (const order of this.orderPort.loads) {

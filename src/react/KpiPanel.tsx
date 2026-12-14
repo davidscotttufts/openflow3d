@@ -61,6 +61,10 @@ export function KpiPanel(props: KpiPanelProps): JSX.Element | null {
   const sampleEvery = props.sampleEvery ?? 30;
   const keep = props.history ?? 120;
   const refreshMs = props.refreshMs ?? 250;
+  // Checked here: a step of 0 or less would sample at the same time for ever.
+  if (!(sampleEvery > 0 && sampleEvery < Infinity)) throw new RangeError(`<KpiPanel>: sampleEvery must be simulated seconds > 0, got ${String(sampleEvery)}`);
+  if (!(Number.isInteger(keep) && keep >= 1)) throw new RangeError(`<KpiPanel>: history must be a whole number >= 1, got ${String(keep)}`);
+  if (!(refreshMs >= 0 && refreshMs < Infinity)) throw new RangeError(`<KpiPanel>: refreshMs must be milliseconds >= 0, got ${String(refreshMs)}`);
   const narrow = useNarrow(640, props.sheet === 'auto' || props.sheet === undefined);
   const asSheet = props.sheet === true || narrow;
   const [open, setOpen] = useState(false);

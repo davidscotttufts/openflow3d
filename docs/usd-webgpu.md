@@ -62,7 +62,8 @@ So `'webgpu'` means "use three's WebGPU renderer", not "fail without a GPU":
 three switches that renderer to WebGL 2 by itself when it gets no adapter.
 Check `view.backend === 'webgpu'` if you need a real WebGPU device. A renderer
 that failed or was set aside is disposed without leaving an unhandled
-rejection behind.
+rejection behind. So is one whose view options are wrong (`speed: -1`, say):
+the promise rejects with the view's error and the renderer is freed.
 
 `createFlowView` loads three's WebGPURenderer on demand from
 `three/webgpu`. The view works
