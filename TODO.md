@@ -40,6 +40,6 @@ These are diffs proposed in #98's description, for whoever maintains the view an
 - [ ] Check the MCP Apps view in Claude Desktop and one other real MCP Apps host (ROADMAP phase 4)
 - [ ] Run the paid assistant benchmark: `npm run bench:agents -- --provider anthropic --tasks all --tries 3 --max-usd 10`, then publish its correct, caught and silent-failure rates (ROADMAP phase 4)
 - [ ] Test the WebGPU renderer on a machine with a GPU (graded B without one)
-- [ ] Publish a release to PyPI (`openflow3d-gym`) with the AI work, and attach a versioned results file (npm has it: `openflow3d@next` is 1.0.0-rc.6)
+- [ ] Publish a release to npm (`openflow3d`) and PyPI (`openflow3d-gym`) with the AI work, and attach a versioned results file
 - [ ] Find a site for the first published calibration against real data
-- [ ] Decide on the bundle budgets before the next sizeable feature (`openflow3d.js` is at 304.5 of 305 KiB and `scene-evidence.js` at 284.2 of 285; `scene.js` is at 281.2)
+- [ ] Decide on the bundle budgets before the next sizeable feature (`openflow3d.js` is at 304.4 of 305 KiB and `scene.js` at 283.2 of 285)
