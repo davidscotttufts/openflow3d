@@ -5,9 +5,14 @@ import { assertKnownKeys } from './keys.js';
 
 /** Cumulative busy seconds of every busy-reporting part, keyed like failure targets ("pick1", "aisle/lift/0", "amr/vehicle/2"). */
 export function busyTotals(sim: Simulation): Map<string, number> {
+  return totals(sim);
+}
+
+/** `busyTotals`; with `perServer`, a station of capacity n counts its server-seconds ÷ n (busy only when every server works). */
+function totals(sim: Simulation, perServer?: boolean): Map<string, number> {
   const out = new Map<string, number>();
   for (const node of sim.nodes) {
-    if (node instanceof Station) out.set(node.id, node.busy.busyTime(sim.time));
+    if (node instanceof Station) out.set(node.id, perServer ? node.serverBusyTime() / node.capacity : node.busy.busyTime(sim.time));
     else if (node instanceof StorageAisle) {
       for (let l = 0; l < node.levels; l++) out.set(`${node.id}/shuttle/${l}`, node.shuttleBusyTime(l));
       for (let i = 0; i < node.liftCount; i++) out.set(`${node.id}/lift/${i}`, node.liftBusyTime(i));
@@ -74,7 +79,7 @@ export interface BottleneckShare {
 /**
  * The shifting-bottleneck (active-period) method, sampled: every `interval`
  * seconds each part is active if it was busy for at least `active` of the
- * interval, and the part with the longest unbroken active period is the
+ * interval (a station with several servers: its capacity in use, so all of them), and the part with the longest unbroken active period is the
  * bottleneck at that moment. Where the bottleneck changes and the old and new
  * parts are both active, the overlap counts as shifting for both. Shows which
  * parts limit the system and how often the limit moves, not just which is busiest.
@@ -117,14 +122,14 @@ export class ShiftingBottleneck {
     this.started = sim.time;
     this.next = sim.time + this.interval;
     // Measure from now: the first interval counts too.
-    this.last = busyTotals(sim);
+    this.last = totals(sim, true);
     this.lastTime = sim.time;
     sim.add(this);
   }
 
   /** Forget everything measured so far (e.g. after a warm-up). */
   reset(): void {
-    this.last = busyTotals(this.sim);
+    this.last = totals(this.sim, true);
     this.lastTime = this.sim.time;
     this.runStart.clear();
     this.sole.clear();
@@ -140,9 +145,9 @@ export class ShiftingBottleneck {
     if (now + 1e-9 < this.next) return;
     // With an interval under the step size, sample once per step without falling behind.
     while (this.next <= now + 1e-9) this.next += this.interval;
-    const totals = busyTotals(this.sim);
+    const cur = totals(this.sim, true);
     if (!this.last) {
-      this.last = totals;
+      this.last = cur;
       this.lastTime = now;
       return;
     }
@@ -151,7 +156,7 @@ export class ShiftingBottleneck {
     let best: string | null = null;
     let bestLen = -1;
     const active = new Set<string>();
-    for (const [id, total] of totals) {
+    for (const [id, total] of cur) {
       if (!this.include(id)) continue;
       const share = (total - (this.last.get(id) ?? 0)) / span;
       if (share >= this.activeAt) {
@@ -172,7 +177,7 @@ export class ShiftingBottleneck {
     }
     this.prev = best;
     this.measured += span;
-    this.last = totals;
+    this.last = cur;
     this.lastTime = now;
   }
 

@@ -219,3 +219,24 @@ def test_reset_seed_out_of_range_is_a_clear_error():
         env.reset(seed=2**32)
     env.reset(seed=0)
     env.close()
+
+
+def test_choices_past_max_choices_are_reported_and_warned():
+    # A decision with more real choices than max_choices offers only the first
+    # max_choices: info says how many there were and how many were cut, with a warning.
+    import warnings as _w
+
+    env = Openflow3dEnv(DC, drive=["forklifts"], horizon=1800, max_choices=1)
+    with _w.catch_warnings(record=True) as caught:
+        _w.simplefilter("always")
+        obs, info = env.reset(seed=1)
+        cut = []
+        for _ in range(200):
+            assert info["choices_available"] == len(info["decision"]["choices"]) + info["choices_cut"]
+            cut.append(info["choices_cut"])
+            obs, r, term, trunc, info = env.step(0)
+            if term or trunc:
+                break
+    assert max(cut) > 0
+    assert any("max_choices is 1" in str(w.message) for w in caught)
+    env.close()

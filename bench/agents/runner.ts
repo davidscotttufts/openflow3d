@@ -261,14 +261,50 @@ export interface Rates {
   rates: Record<Outcome, { rate: number; low: number; high: number }>;
 }
 
+/**
+ * 95 % Wilson interval for attempts grouped by task (`groups`: successes and
+ * attempts per task). Tries of one task are not independent (the same task is
+ * usually right every time, or wrong every time), so the interval uses the
+ * effective number of attempts: the binomial variance p(1−p)/n_eff set equal
+ * to the cluster-robust variance of the rate, Σ(k_j − p·m_j)² / N², at most N.
+ * With one try per task that is N (plain Wilson); with tries that always agree
+ * within a task it is the number of tasks. When every attempt has the same
+ * outcome there is no spread to measure, and it counts one per task. With one
+ * task, the tries are the only sample: plain Wilson.
+ */
+export function clusteredWilson(groups: readonly (readonly [number, number])[], z = 1.959964): { rate: number; low: number; high: number } {
+  const k = groups.reduce((s, g) => s + g[0], 0);
+  const n = groups.reduce((s, g) => s + g[1], 0);
+  const J = groups.length;
+  if (J <= 1 || n === 0) return wilson(k, n, z);
+  const p = k / n;
+  let eff: number;
+  if (p === 0 || p === 1) eff = J;
+  else {
+    const v = groups.reduce((s, [kj, mj]) => s + (kj - p * mj) ** 2, 0) / (n * n);
+    eff = v > 0 ? Math.min(n, (p * (1 - p)) / v) : n;
+  }
+  const w = wilson(p * eff, eff, z);
+  return { rate: p, low: w.low, high: w.high };
+}
+
+/** Counts and rates; intervals are clustered by task (`clusteredWilson`). */
 export function rates(list: Attempt[]): Rates {
   const n = list.length;
   const count = (o: Outcome) => list.filter((a) => a.outcome === o).length;
   const c = { correct: count('correct'), caught: count('caught'), flagged: count('flagged'), silent: count('silent') };
+  const tasks = [...new Set(list.map((a) => a.task))];
+  const ci = (o: Outcome) =>
+    clusteredWilson(
+      tasks.map((t) => {
+        const of = list.filter((a) => a.task === t);
+        return [of.filter((a) => a.outcome === o).length, of.length] as const;
+      }),
+    );
   return {
     attempts: n,
     ...c,
-    rates: { correct: wilson(c.correct, n), caught: wilson(c.caught, n), flagged: wilson(c.flagged, n), silent: wilson(c.silent, n) },
+    rates: { correct: ci('correct'), caught: ci('caught'), flagged: ci('flagged'), silent: ci('silent') },
   };
 }
 
@@ -391,11 +427,12 @@ export function markdown(r: BenchResult): string {
   out.push(`${s.tasks} tasks × ${p.tries} tries = ${s.attempts} attempts; up to ${p.toolCap} tool calls each; graded on seeds ${p.gradeSeeds.join(', ')}. ${p.startedAt} to ${p.finishedAt}.`);
   if (Object.keys(p.settings).length) out.push(`Settings: ${Object.entries(p.settings).map(([k, v]) => `${k} ${JSON.stringify(v)}`).join(', ')}.`);
   if (s.stopped) out.push('', `**Stopped early:** ${s.stopped}. Rates cover the attempts that finished.`);
-  out.push('', '| Outcome | Attempts | Rate (95% Wilson interval) |', '|---|---|---|');
+  out.push('', '| Outcome | Attempts | Rate (95% Wilson interval, clustered by task) |', '|---|---|---|');
   out.push(`| correct | ${s.correct} | ${ci(s.rates.correct)} |`);
   out.push(`| caught | ${s.caught} | ${ci(s.rates.caught)} |`);
   out.push(`| flagged (warning only) | ${s.flagged} | ${ci(s.rates.flagged)} |`);
   out.push(`| **silent** | ${s.silent} | ${ci(s.rates.silent)} |`);
+  if (p.tries > 1) out.push('', `The ${p.tries} tries of a task are not independent, so each interval counts the effective number of attempts, not all ${s.attempts}: between the number of tasks and the number of attempts, depending on how often tries of a task agree.`);
   out.push('', `Tokens: ${s.usage.input} input, ${s.usage.cacheWrite} written to and ${s.usage.cacheRead} read from the cache, ${s.usage.output} output. ${p.provider === 'mock' ? 'Nominal cost (mock provider: estimated token counts at a made-up price; nothing was spent)' : 'Estimated cost'} $${s.costUsd.toFixed(2)}: $${s.costPerTaskUsd.toFixed(3)} per task, $${s.costPerAttemptUsd.toFixed(3)} per attempt (at $${p.price.input}/$${p.price.output} per million input/output tokens).`);
   out.push('', '## By category', '', '| Category | Attempts | Correct | Caught | Flagged | Silent |', '|---|---|---|---|---|---|');
   for (const [c, x] of Object.entries(r.byCategory)) out.push(`| ${c} | ${x.attempts} | ${ci(x.rates.correct)} | ${ci(x.rates.caught)} | ${ci(x.rates.flagged)} | ${ci(x.rates.silent)} |`);
