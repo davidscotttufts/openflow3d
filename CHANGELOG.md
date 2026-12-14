@@ -4,6 +4,15 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
 
 ## Unreleased
 
+- **Assistant benchmark: the tools are the MCP server's.** `bench/agents/tools.ts` had its own copy of five MCP tools, and the copy had drifted: `explain_bottleneck` said "throughput is set by demand" for a run that dropped arrivals, and gave a multi-server station's busy as "any server busy"; `run_scenario` and `explain_bottleneck` used the scenario's `warmup` field and read KPIs over the whole run; `check_scenario` had no layout checks; no tool took `streams`. The benchmark now calls the handlers in `bin/mcp-tools.mjs`, so it can't drift again (it needs `npm run build` first). A test checks that both give the same results.
+- **Assistant benchmark: the grader honours `streams`.** A submitted scenario with `"streams": "separate"` was graded with shared streams.
+- **`evaluateBatch`** checks `level` before any run, also with one seed (0.97 was accepted with one seed, and with more the error came from `tCritical`). `optimize` and `surrogateSearch` get the same check.
+- **`evaluateBatch`** with `objective: "toString"` (or another `Object.prototype` name) now says there is no such KPI, instead of "the objective is function".
+- **`applyVariables`** refuses a path with a key that is not an index into a list, such as `nodes.length`, which cut the list short.
+- **`ScenarioEnv`** names a NaN or infinite reward weight as NaN or Infinity, not "null".
+- **Docs:** the default RL reward counts a sorter's reject sink like any other (docs/learning.md); the benchmark's effective number of attempts can be fewer than the number of tasks when tries per task differ (docs/ai.md).
+- **Tests** for the surrogate search's expected improvement, `ScenarioEnv`'s default `invalidAction: 'first'`, and the value of `relative` from `pairedComparison` and `pairResults`.
+
 - **View: `KpiPanel sampleEvery={0}` no longer hangs the page.** A `sampleEvery` of 0 or less sampled the same time for ever on the first frame. It is now a `RangeError`, and so are a `history` that isn't a whole number >= 1 and a `refreshMs` below 0.
 - **View: S in the walk view.** S walks back there (WASD), so it never read the summary, though the docs and the keyboard help said "S reads a summary". In the walk view, Shift+S now reads it; elsewhere S still does. The keyboard help, the walk view's announcement and docs/accessibility.md say so.
 - **View: Escape clears a selected person, vehicle or machine,** not just a selected load.

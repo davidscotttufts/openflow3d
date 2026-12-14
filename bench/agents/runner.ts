@@ -6,7 +6,7 @@
 import { VERSION } from '../../src/core/index.js';
 import { grade, type Grade } from './grade.js';
 import { GRADE_SEEDS } from './measure.js';
-import { GIVE_UP, SUBMIT, SYSTEM_PROMPT, TOOLS, callTool, scenarioOf, type ToolDef } from './tools.js';
+import { GIVE_UP, SUBMIT, SYSTEM_PROMPT, loadTools, scenarioOf, type BenchTools, type ToolDef } from './tools.js';
 import type { Outcome, Task } from './types.js';
 
 // ---------------------------------------------------------------- the conversation
@@ -146,7 +146,7 @@ export interface RunOptions {
 /** Model turns allowed per attempt: room for every tool call, a reminder, and the hand-in. */
 const turnCap = (toolCap: number) => toolCap + 4;
 
-async function attempt(task: Task, n: number, provider: Provider, budget: Budget, opts: Required<Pick<RunOptions, 'toolCap' | 'maxTokens'>>): Promise<Attempt> {
+async function attempt(task: Task, n: number, provider: Provider, budget: Budget, opts: Required<Pick<RunOptions, 'toolCap' | 'maxTokens'>>, bench: BenchTools): Promise<Attempt> {
   const t0 = Date.now();
   const messages: Message[] = [{ role: 'user', content: [{ type: 'text', text: task.prompt }] }];
   let usage = zero();
@@ -156,7 +156,7 @@ async function attempt(task: Task, n: number, provider: Provider, budget: Budget
   let gaveUp: string | null = null;
   let reminded = false;
   let stopReason = '';
-  let lastInput = tokensOf({ system: SYSTEM_PROMPT, tools: TOOLS });
+  let lastInput = tokensOf({ system: SYSTEM_PROMPT, tools: bench.tools });
   while (submitted === null && gaveUp === null) {
     if (turns >= turnCap(opts.toolCap)) {
       gaveUp = `no hand-in after ${turns} turns`;
@@ -167,7 +167,7 @@ async function attempt(task: Task, n: number, provider: Provider, budget: Budget
     budget.reserve(reserve);
     let turn: Turn;
     try {
-      turn = await provider.complete({ system: SYSTEM_PROMPT, tools: TOOLS, messages, maxTokens: opts.maxTokens, task, attempt: n });
+      turn = await provider.complete({ system: SYSTEM_PROMPT, tools: bench.tools, messages, maxTokens: opts.maxTokens, task, attempt: n });
     } catch (e) {
       budget.settle(reserve, 0);
       throw e;
@@ -214,7 +214,7 @@ async function attempt(task: Task, n: number, provider: Provider, budget: Budget
         results.push({ type: 'tool_result', tool_use_id: u.id, content: `No tool calls left (${opts.toolCap} used). Hand in your scenario with ${SUBMIT} now, or call ${GIVE_UP}.`, is_error: true });
       } else {
         toolCalls++;
-        const r = callTool(u.name, u.input);
+        const r = await bench.call(u.name, u.input);
         results.push({ type: 'tool_result', tool_use_id: u.id, content: r.text, ...(r.isError ? { is_error: true } : {}) });
       }
     }
@@ -353,6 +353,7 @@ export async function runBench(tasks: Task[], provider: Provider, opts: RunOptio
   for (const [name, v] of [['tries', opts.tries], ['toolCap', opts.toolCap], ['maxTokens', opts.maxTokens], ['concurrency', opts.concurrency]] as const)
     if (v !== undefined && !(Number.isSafeInteger(v) && v >= 1)) throw new Error(`runBench: ${name} must be a whole number 1 or more, got ${v}`);
   if (!(typeof opts.maxUsd === 'number' && opts.maxUsd >= 0)) throw new Error(`runBench: maxUsd must be a number 0 or more, got ${opts.maxUsd}`);
+  const bench = await loadTools();
   // Attempts in a fixed order (task by task, try by try); results keep that order.
   const queue = tasks.flatMap((t) => Array.from({ length: opts.tries }, (_, i) => ({ task: t, n: i + 1 })));
   const done: (Attempt | undefined)[] = new Array(queue.length);
@@ -362,7 +363,7 @@ export async function runBench(tasks: Task[], provider: Provider, opts: RunOptio
       const i = next++;
       const { task, n } = queue[i]!;
       try {
-        const a = await attempt(task, n, wrapped, budget, { toolCap, maxTokens });
+        const a = await attempt(task, n, wrapped, budget, { toolCap, maxTokens }, bench);
         done[i] = a;
         log(`${a.outcome.padEnd(7)} ${task.id} #${n}  ${a.toolCalls} tools, ${a.turns} turns, $${a.costUsd.toFixed(4)}  ${a.outcome === 'correct' ? '' : a.reason.slice(0, 160)}`);
       } catch (e) {

@@ -13,7 +13,7 @@ import { type DecisionAnswer, DecisionDriver, type DecisionRequest } from './dri
 
 /** How rewards are counted between two decisions. */
 export interface RewardSpec {
-  /** Counter weights: reward += weight × the counter's increase (e.g. `{ "out.consumed": 1 }`). Default: 1 per load into a sink or onto an outbound truck, and per order line picked. */
+  /** Counter weights: reward += weight × the counter's increase (e.g. `{ "out.consumed": 1 }`). Default: 1 per load into a sink (a sorter's reject sink too) or onto an outbound truck, and per order line picked. */
   counters?: Record<string, number>;
   /** Reward per simulated second (negative for a cost of time). Default 0. */
   perSecond?: number;
@@ -22,17 +22,20 @@ export interface RewardSpec {
 /** The most choices per decision an observation can hold (`EnvOptions.maxChoices`). */
 const MAX_CHOICES = 4096;
 
+/** A value as an error message shows it: NaN and Infinity as themselves (JSON would say null). */
+const shown = (v: unknown): string => (typeof v === 'number' ? String(v) : (JSON.stringify(v) ?? String(v)));
+
 /** Check a reward spec up front: counter weights and `perSecond` must be finite numbers, so a reward is never NaN. */
 function checkReward(r: unknown): void {
   if (r == null) return;
   if (typeof r !== 'object' || Array.isArray(r)) throw new Error('reward must be { counters?: { name: weight }, perSecond? }');
   const o = r as Record<string, unknown>;
   for (const k of Object.keys(o)) if (k !== 'counters' && k !== 'perSecond') throw new Error(`reward: unknown key "${k}" (known: counters, perSecond)`);
-  if (o.perSecond !== undefined && !(typeof o.perSecond === 'number' && Number.isFinite(o.perSecond))) throw new Error(`reward.perSecond must be a finite number (got ${JSON.stringify(o.perSecond)})`);
+  if (o.perSecond !== undefined && !(typeof o.perSecond === 'number' && Number.isFinite(o.perSecond))) throw new Error(`reward.perSecond must be a finite number (got ${shown(o.perSecond)})`);
   if (o.counters !== undefined) {
     const c = o.counters;
     if (!c || typeof c !== 'object' || Array.isArray(c)) throw new Error('reward.counters must be an object of counter name → weight');
-    for (const [k, w] of Object.entries(c)) if (!(typeof w === 'number' && Number.isFinite(w))) throw new Error(`reward.counters["${k}"] must be a finite number (got ${JSON.stringify(w)})`);
+    for (const [k, w] of Object.entries(c)) if (!(typeof w === 'number' && Number.isFinite(w))) throw new Error(`reward.counters["${k}"] must be a finite number (got ${shown(w)})`);
   }
 }
 

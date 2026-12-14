@@ -56,7 +56,10 @@ decision the agent sees has at least one real row in its mask, and
 `invalidAction: 'error'` can always be satisfied by a masked choice.
 
 **Rewards.** By default the reward counts what the scenario delivers: loads
-into sinks, loads onto outbound trucks, and order lines picked. To change it,
+into sinks, loads onto outbound trucks, and order lines picked. Every sink
+counts 1, a sorter's reject sink too, so a rejected load earns the same as a
+delivered one. If rejects matter, give the counters yourself and leave the
+reject sink out or give it a negative weight. To change it,
 pass counters with weights and a cost per second:
 `reward: { counters: { 'out.consumed': 1 }, perSecond: -0.01 }`. Weights and
 `perSecond` must be finite numbers, and each counter must be one the scenario
