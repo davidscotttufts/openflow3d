@@ -278,7 +278,7 @@ export interface DepalletizerOptions {
   cases?: number;
   /** The case loads to create. Default: kind "case", 0.4 × 0.3 × 0.25 m. */
   case?: LoadInit;
-  /** Describe each case (overrides `case`), e.g. to draw a destination at random. */
+  /** Describe each case (overrides `case`), e.g. to draw a destination at random. Called once per case. */
   make?: (sim: Simulation, pallet: Load) => LoadInit;
   /** Where cases go. Without one, cases are removed as they are taken off (still counted in `<id>.cases`). */
   output?: FlowNode;
@@ -311,6 +311,8 @@ export class Depalletizer implements FlowNode, BusySource {
   private pallet: Load | null = null;
   private left = 0;
   private readyAt = 0;
+  /** The next case, made and waiting for room at the output. */
+  private next: LoadInit | null = null;
   private empty: Load | null = null;
 
   constructor(
@@ -395,8 +397,10 @@ export class Depalletizer implements FlowNode, BusySource {
     // A pallet with no cases (left) on it is simply emptied.
     if (this.left <= 0) return this.emptied(p);
     const out = this.opts.output;
-    const init: LoadInit = { kind: 'case', length: 0.4, width: 0.3, height: 0.25, dest: p.dest, ...(this.opts.make ? this.opts.make(sim, p) : this.opts.case) };
+    // make() runs once per case: the case waits here, made, while the output is full.
+    const init: LoadInit = (this.next ??= { kind: 'case', length: 0.4, width: 0.3, height: 0.25, dest: p.dest, ...(this.opts.make ? this.opts.make(sim, p) : this.opts.case) });
     if (out && !out.canAccept({ length: init.length ?? 0.4, width: init.width ?? 0.3, height: init.height ?? 0.25 })) return;
+    this.next = null;
     const c = sim.createLoad(init, this.id);
     sim.metrics.mark(`${this.id}.cases`, sim.time);
     if (out) out.accept(c);
