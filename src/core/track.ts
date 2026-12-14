@@ -435,6 +435,32 @@ export class Track implements FlowNode {
   }
 
   /**
+   * Just after a divert whose exits bend at once: may `load` move to `target`?
+   * Not where a load further along another exit of the same feeder will still
+   * swing into it as it turns (its back corner sweeps back over the
+   * junction). Only the load behind waits, so two never wait for each other.
+   */
+  private clearOfSiblingSweep(load: Load, target: number): boolean {
+    for (const f of this.feeders)
+      for (const sib of f.exits) {
+        if (sib === this || !(sib instanceof Track) || !(sib.bends(true) || this.bends(true))) continue;
+        for (let i = sib.loads.length - 1; i >= 0; i--) {
+          const o = sib.loads[i] as Load;
+          if (o.s >= 5.05) break;
+          // Only a load further from the junction: the one behind waits, so two never wait for each other.
+          if (o.s < load.s || (o.s === load.s && o.id > load.id)) continue;
+          const [from, to] = this.exitSpan(sib, load, o, target, SWEEP_PAD);
+          if (!(from !== Infinity && o.s < to)) continue;
+          if (hits(o, sib, loadBox(load, this.path.pointAt(load.s, _at), _mine))) continue;
+          const [nf, nt] = this.exitSpan(sib, load, o, load.s);
+          if (nf !== Infinity && o.s < nt) continue;
+          return false;
+        }
+      }
+    return true;
+  }
+
+  /**
    * Where, along this track, a load of this size starts to cross the path of
    * another track leading into `exit` (a merge whose approaches overlap),
    * assuming the loads on the other approaches are `other`-sized (default:
@@ -742,13 +768,15 @@ export class Track implements FlowNode {
       if (this.exitSpan(to, load, a, target, leans ? EXIT_PAD : BEND_PAD)[0] !== Infinity && this.exitZone(to, load, a, load.s) === Infinity) return false;
     }
     for (const e of this.exits) {
-      if (!(e instanceof Track) || (next !== null && e !== next) || !e.loads.length) continue;
+      if (!(e instanceof Track) || !e.loads.length) continue;
+      const other = next !== null && e !== next;
+      if (other && !e.bends(true)) continue;
       const bends = e.bends(true) || this.bends(false);
       // Back to front: exitSpan only looks along the exit's first 5 m.
       for (let i = e.loads.length - 1; i >= 0; i--) {
         const o = e.loads[i] as Load;
         if (o.s >= 5.05) break;
-        const leans = this.leansOver(e, load, o);
+        const leans = !other && this.leansOver(e, load, o);
         if (!bends && !leans) continue;
         const [from, to] = this.exitSpan(e, load, o, target, leans ? EXIT_PAD : BEND_PAD);
         // Only a load not yet past.
@@ -1003,7 +1031,7 @@ export class Track implements FlowNode {
         const target = Math.min(load.s + advance, limit);
         if (target <= load.s) continue;
         // Just after a divert: not into a load that went the other way and is still beside this track's start.
-        if (load.s - load.length / 2 < 3 && !this.clearOfSiblings(load, target)) continue;
+        if (load.s - load.length / 2 < 3 && !(this.clearOfSiblings(load, target) && this.clearOfSiblingSweep(load, target))) continue;
         // Within 3 m of the end: into a merge zone only when no other approach holds it, and
         // only where the load is clear in 3D of the loads at the start of the exits.
         const near = target + load.length / 2 > len - this.reach && this.exits.length > 0;
@@ -1191,6 +1219,8 @@ function beltCrossesExit(f: Track, n: Track): number | null {
 const EXIT_PAD = 0.01;
 /** The same where a junction bends: the back of a long load swinging round sweeps a thin sliver the 2 cm samples can miss. */
 const BEND_PAD = 0.025;
+/** The margin (m) a load just after a divert keeps from the swing of one further along another exit (clearOfSiblingSweep); more holds loads back at spur entries for nothing. */
+const SWEEP_PAD = 0.01;
 
 const _at = pose();
 const _from = pose();
