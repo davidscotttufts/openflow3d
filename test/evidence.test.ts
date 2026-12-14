@@ -92,6 +92,15 @@ describe('the proof panel', () => {
     expect(summary()).toMatch(/^✗/);
   });
 
+  it('an honest proof with a warm-up that is not a whole number of steps re-runs the same (it showed fail)', async () => {
+    // The page runs straight to the duration; the proof's run stopped one step short of it after a warm-up of 100.01 s.
+    for (const warmup of [100.01, 0.01]) {
+      show(proveScenario(line(), { seeds: [3, 4], duration: 300, warmup, selfTest: false }));
+      expect(await rerun(), String(warmup)).toContain(t.evidenceSame);
+      expect(summary()).toMatch(/^✓ Evidence: its first seed re-run here, same/);
+    }
+  });
+
   it('a proof changed without a new digest, or for another scenario, shows as fail at once', () => {
     const edited = JSON.parse(JSON.stringify(proof)) as Proof;
     edited.kpis[0]!.mean += 1;

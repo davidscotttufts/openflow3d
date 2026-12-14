@@ -36,7 +36,13 @@ server (`openflow3d-mcp`, stdio). The review is `core.approvalGate`. No custom n
 In both chains the proof goes to the review gate (the gate's `inputs`) and to `build_scene_page` (its
 `proof` argument), so the reviewer sees the evidence and the page carries it. `build_scene_page` checks the
 proof against the scenario before it writes the page. `size-a-line` takes `processTime` as a number or a
-distribution, as `size_line` does.
+distribution, as `size_line` does. Its `size` step passes `demandPerHour` and `processTime` as whole-value
+tokens (`"{{params.processTime}}"` with nothing around it). OpenWOP's parameter substitution rule says such a
+token takes the parameter's own type, so a number stays a number and a distribution stays an object (see
+"Whole-value vs embedded tokens" in the workflow-chain-packs spec).
+
+In `brief-to-proven-twin`, the edge from `validate` to `prove` has the condition `truthy` on `output.valid`.
+An invalid draft stops at `validate`, whose result lists the problems; it does not reach `prove`.
 
 The page the last step writes can be shown in the host with the viewer plugin
 (`openflow3d build --target openwop-plugin`, see [docs/embedding.md](../../docs/embedding.md)).
@@ -45,8 +51,8 @@ The page the last step writes can be shown in the host with the viewer plugin
 
 - **Node configuration.** OpenWOP fixes the manifest, not the `config` of `core.*` node types, which a host
   validates against its own schemas. Check `config.server`, `config.tool` and `config.arguments` of the MCP
-  node, the prompt node's `config`, the review gates' `inputs`, and the `${nodes.<id>.output.<field>}`
-  references against the host.
+  node, the prompt node's `config`, the review gates' `inputs`, the `${nodes.<id>.output.<field>}`
+  references and the `left` path of the `validate` edge's condition against the host.
 - **Version pins.** A chain must pin each node type's exact version. The pins here are `@1.0.0` as a
   placeholder; set them to the versions the host publishes.
 - **The MCP connection.** Register `openflow3d-mcp` with the host under the name given as `mcpServer`

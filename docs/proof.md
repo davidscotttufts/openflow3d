@@ -45,6 +45,18 @@ for everything else. So `verify --quick` says the proof is "consistent; not re-r
 checks, figures and verdict were not checked. Only a full `verify` re-runs them. A proof with no reference
 run (an empty fingerprint) is refused, and so is a proof with a part missing.
 
+Both checks also refuse, before anything runs:
+
+- a proof whose verdict does not follow from its own checks (the verdict is the worst of them);
+- a proof that lists an equipment record the scenario's equipment notes do not name;
+- a proof whose settings are out of bounds: a duration over 30 days, a warm-up not shorter than the
+  duration, more than 1000 seeds, or a seed out of range.
+
+A proof that names equipment records is proved again in full only with those records. `openflow3d verify`
+loads the generic library for it, or the one `--equipment` names. In code, give them as `equipment`.
+Without them, `verifyProof` re-runs everything else, but its result has `rerun: false`: the equipment
+checks, and the verdict that rests on them, were not proved again.
+
 `openflow3d build --proof` makes the quick check (steps 1 to 3) before it writes the page, and says so. The
 page shows the evidence in a panel. Its heading says "not re-run yet" until the viewer presses the button,
 which repeats step 3 in their browser: then it says the reference run was re-run and is the same, or
@@ -89,7 +101,8 @@ import { proveScenario, verifyProof, proofReport } from 'openflow3d/ai';
 const proof = proveScenario(scenario, { seeds: [1, 2, 3, 4, 5], warmup: 600 });
 console.log(proofReport(proof).join('\n'));
 if (proof.verdict === 'fail') throw new Error('do not quote these figures');
-const check = verifyProof(scenario, proof); // { ok, problems, notes }
+const check = verifyProof(scenario, proof); // { ok, problems, notes, rerun }
+// A proof that names equipment records: verifyProof(scenario, proof, { equipment: records })
 ```
 
 `scenarioDigest`, `runFingerprint`, `canonicalJson` and `sha256Hex` are in `openflow3d`. The MCP tool is

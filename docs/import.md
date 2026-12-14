@@ -84,6 +84,7 @@ that cannot reach their destination.
   start) is a loop: it feeds itself, after any conveyor that starts at the
   seam. With no way off it (no spur, no station), the import warns, also when
   a conveyor merging into it has split it into pieces (the warning names them).
+- A station that no conveyor ends at gets a warning: nothing reaches it.
 - Lines of zero length, polylines with no points and conveyors whose points
   all coincide are skipped with a warning; so are entities (stations too) whose
   coordinates are not numbers, with a count at the end. If what is left is not a valid
@@ -104,7 +105,7 @@ layoutToScenario({
 });
 ```
 
-A `Layout` is the neutral form: conveyor polylines and station points in metres
+A `Layout` is the neutral form: conveyor polylines and station points in metres, each `[x, y]`
 (`stations` may be left out). Both functions take `onWarning` to hear about what
 was skipped.
 Write a small converter to it from any other source (a WMS export, a spreadsheet,

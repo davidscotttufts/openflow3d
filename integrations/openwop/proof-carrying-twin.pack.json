@@ -139,7 +139,11 @@
           },
           {
             "from": "validate",
-            "to": "prove"
+            "to": "prove",
+            "condition": {
+              "type": "truthy",
+              "left": "output.valid"
+            }
           },
           {
             "from": "prove",

@@ -123,20 +123,20 @@ const setFlag = (key, value) => {
   if (key in flags) fail(`--${key === 'out' ? 'o' : key} is given twice; give it once`);
   flags[key] = value;
 };
+const KNOWN = new Set([...BOOL, 'out', 'duration', 'seed', 'every', 'csv', 'history', 'models', 'title', 'strings', 'lighting', 'heat', 'speed', 'budget', 'target', 'scale', 'process', 'rate', 'conveyor-layer', 'station-layer', 'simplify', 'seeds', 'warmup', 'ids', 'scenario', 'units', 'up', 'streams', 'reference', 'equipment', 'proof', 'demand', 'max-utilisation', 'max-stations', 'hours', 'page', 'use', 'ledger']);
+// An option's value is the next argument, unless that is another option: `--csv --json` is --csv without
+// its value (an error), not a file named "--json".
+const valueAfter = (i, name) => (args[i + 1] === undefined || args[i + 1].startsWith('--') ? fail(`${name} needs a value${name === '-o' ? ' (the file to write)' : ''}`) : args[i + 1]);
 for (let i = 0; i < args.length; i++) {
   const a = args[i];
-  if (a === '-o') {
-    if (args[i + 1] === undefined) fail('-o needs a value (the file to write)');
-    setFlag('out', args[++i]);
-  }
+  if (a === '-o' || a === '--o') setFlag('out', valueAfter(i++, '-o'));
   else if (a.startsWith('--')) {
     const key = a.slice(2);
     if (BOOL.has(key)) setFlag(key, true);
-    else if (key === 'o') setFlag('out', args[++i]);
+    else if (KNOWN.has(key)) setFlag(key, valueAfter(i++, a));
     else setFlag(key, args[++i]);
   } else files.push(a);
 }
-const KNOWN = new Set([...BOOL, 'out', 'duration', 'seed', 'every', 'csv', 'history', 'models', 'title', 'strings', 'lighting', 'heat', 'speed', 'budget', 'target', 'scale', 'process', 'rate', 'conveyor-layer', 'station-layer', 'simplify', 'seeds', 'warmup', 'ids', 'scenario', 'units', 'up', 'streams', 'reference', 'equipment', 'proof', 'demand', 'max-utilisation', 'max-stations', 'hours', 'page', 'use', 'ledger']);
 for (const k of Object.keys(flags)) {
   if (!KNOWN.has(k)) fail(`unknown option --${k} (see openflow3d --help)`);
   if (!BOOL.has(k) && flags[k] === undefined) fail(`--${k} needs a value`);
@@ -158,8 +158,10 @@ const FOR = {
   'assets inspect': ['json'],
   'assets optimize': ['simplify', 'ktx2', 'keep-names'],
   'models add': ['models', 'scenario', 'scale', 'units', 'up'],
+  // The viewer entry holds no scene: it takes no proof, no style flags, only where to write it.
+  'build --target openwop-plugin': ['target', 'out'],
 };
-const usedBy = cmd === 'assets' || cmd === 'models' ? `${cmd} ${files[0]}` : cmd;
+const usedBy = cmd === 'assets' || cmd === 'models' ? `${cmd} ${files[0]}` : cmd === 'build' && flags.target === 'openwop-plugin' ? 'build --target openwop-plugin' : cmd;
 if (FOR[usedBy])
   for (const k of Object.keys(flags))
     if (k !== 'debug' && !FOR[usedBy].includes(k)) fail(`--${k === 'out' ? 'o' : k} does not apply to ${usedBy}${k === 'every' ? ' (it sets the --csv interval of run)' : ''} (see openflow3d --help)`);
@@ -557,8 +559,10 @@ switch (cmd) {
     if (!files.length) usage('give at least one scenario file', 'check <scenario.json>... [--duration s] [--seed n] [--json] [--strict]');
     let bad = 0;
     const all = [];
-    for (const f of files) {
-      const r = checkScenario(f, read(f));
+    // Every file is read first: a missing one is an error before any result, not after the first file's.
+    const specs = files.map((f) => read(f));
+    for (const [i, f] of files.entries()) {
+      const r = checkScenario(f, specs[i]);
       const status = worstOf(r.checks);
       if (status === 'fail' || (status === 'warn' && flags.strict)) bad++;
       if (flags.json) {

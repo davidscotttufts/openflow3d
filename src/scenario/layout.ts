@@ -28,7 +28,8 @@ export interface LayoutOptions {
   onWarning?: (message: string) => void;
 }
 
-const isFiniteXY = (p: unknown): p is [number, number] => Array.isArray(p) && p.length >= 2 && Number.isFinite(p[0]) && Number.isFinite(p[1]);
+// Exactly two numbers: a third coordinate would be dropped without a word.
+const isFiniteXY = (p: unknown): p is [number, number] => Array.isArray(p) && p.length === 2 && Number.isFinite(p[0]) && Number.isFinite(p[1]);
 
 /** Check a layout's shape (missing lists are empty), throwing an error that names the bad entry. */
 function checkLayout(layout: unknown): Layout {
@@ -153,13 +154,18 @@ export function layoutToScenario(input: Layout, opts: LayoutOptions = {}): Scena
   let needSink = false;
 
   const exitsOf = new Map<string, string[]>();
+  // The conveyors each conveyor feeds (none when it ends at a station): a station may share a conveyor's id.
+  const onward = new Map<string, string[]>();
+  const reached = new Set<string>(); // stations a conveyor ends at
   for (const c of convs) {
     const end = c.points[c.points.length - 1]!;
     const exits: string[] = [];
     // Into a station?
     const st = stations[Math.min(...stationGrid.near(end, reach).filter((k) => dist(stations[k]!.at, end) <= reach))];
-    if (st) exits.push(st.id);
-    else {
+    if (st) {
+      exits.push(st.id);
+      reached.add(st.id);
+    } else {
       // Onto the start of another conveyor (a continuation or, after splitting, a merge).
       const d = firstIn(convs, startGrid.near(end, snap).filter((d) => d !== c && dist(d.points[0]!, end) <= snap));
       if (d) {
@@ -170,6 +176,7 @@ export function layoutToScenario(input: Layout, opts: LayoutOptions = {}): Scena
     // A closed conveyor (its end back at its own start) is a loop: it feeds itself, after any spur that starts there.
     if (!st && c.points.length > 2 && dist(c.points[0]!, end) <= snap) exits.push(c.id);
     exitsOf.set(c.id, exits);
+    onward.set(c.id, st ? [] : exits);
   }
   // Loops with no way off: conveyors whose exits only ever lead to each other (no station, no open end).
   // A closed polyline that another conveyor merges into is split in two, so this follows the exits.
@@ -177,8 +184,8 @@ export function layoutToScenario(input: Layout, opts: LayoutOptions = {}): Scena
     // Free: has a way off, or leads to a conveyor that has (backwards from the ways off; linear time).
     const feeders = new Map<string, string[]>();
     const todo: string[] = [];
-    for (const [id, ex] of exitsOf) {
-      if (!ex.length || ex.some((x) => !exitsOf.has(x))) todo.push(id);
+    for (const [id, ex] of onward) {
+      if (!ex.length || ex.some((x) => !onward.has(x))) todo.push(id);
       for (const x of ex) {
         if (!feeders.has(x)) feeders.set(x, []);
         feeders.get(x)!.push(id);
@@ -193,12 +200,12 @@ export function layoutToScenario(input: Layout, opts: LayoutOptions = {}): Scena
         }
     const reach = (id: string) => {
       const seen = new Set<string>();
-      const todo = [...exitsOf.get(id)!];
+      const todo = [...onward.get(id)!];
       while (todo.length) {
         const x = todo.pop()!;
         if (seen.has(x)) continue;
         seen.add(x);
-        todo.push(...exitsOf.get(x)!);
+        todo.push(...onward.get(x)!);
       }
       return seen;
     };
@@ -239,6 +246,7 @@ export function layoutToScenario(input: Layout, opts: LayoutOptions = {}): Scena
     if (!c.fed) nodes.push({ type: 'source', id: fresh(`${c.id}-in`), output: c.id, interval: { exp: round(3600 / rate) } });
   }
   for (const s of stations) {
+    if (!reached.has(s.id)) warn(`station ${s.id}: no conveyor ends at it, so nothing reaches it`);
     if (!s.out) needSink = true;
     nodes.push({ type: 'station', id: s.id, position: w(s.at), yaw: s.yaw ?? 0, processTime: s.processTime ?? opts.processTime ?? 30, output: s.out ?? sinkId });
   }
