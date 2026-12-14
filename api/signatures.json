@@ -1862,6 +1862,7 @@
       "new <T = void>(build: ScenarioBuilder<T>, opts?: TimelineOptions) => Timeline<T>",
       "checkpoints: number[]",
       "context: T",
+      "offBuild: (fn: (sim: Simulation) => void) => boolean",
       "onBuild: (fn: (sim: Simulation) => void) => void",
       "rebuilds: number",
       "reset: () => void",
@@ -2756,7 +2757,8 @@
       "viewRide: string",
       "viewRideShort: string",
       "viewWalk: string",
-      "viewWalkShort: string"
+      "viewWalkShort: string",
+      "warmingUp: string"
     ],
     "surfaceHeight": [
       "(s: WalkSurface, x: number, z: number) => number | null"
