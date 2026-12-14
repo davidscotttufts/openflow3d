@@ -29,11 +29,18 @@ export class Rng {
     return Number.isFinite(d) ? min + d * u : min * (1 - u) + max * u;
   }
 
-  /** Uniform integer in [min, max] (inclusive). Throws if either isn't a whole number, or max < min. */
+  /**
+   * Uniform integer in [min, max] (inclusive). Throws if either isn't a whole number, or max < min.
+   * One draw covers up to 2^32 values; a wider range takes two, so every value in it can come out.
+   */
   int(min: number, max: number): number {
     if (!Number.isSafeInteger(min) || !Number.isSafeInteger(max)) throw new RangeError(`Rng.int: min and max must be whole numbers, got ${min} and ${max}`);
     if (!(max >= min)) throw new RangeError(`Rng.int: max (${max}) must be ≥ min (${min})`);
-    return min + Math.floor(this.next() * (max - min + 1));
+    const span = max - min + 1;
+    if (span <= 4294967296) return min + Math.floor(this.next() * span);
+    // 53 random bits: 21 from one draw, 32 from the next.
+    const u = (Math.floor(this.next() * 2097152) * 4294967296 + this.next() * 4294967296) / 9007199254740992;
+    return Math.min(max, min + Math.floor(u * span));
   }
 
   /** A random element of a non-empty array (or other array-like: a typed array, or a string for a random character). */

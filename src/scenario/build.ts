@@ -24,7 +24,7 @@ import { checkDuration } from './options.js';
 import { Timeline, type TimelineOptions } from '../core/timeline.js';
 import type { Track } from '../core/track.js';
 import type { KpiSpec, LoadSpec, PathSpec, ScenarioSpec } from './spec.js';
-import { assertScenario, buildPath } from './validate.js';
+import { ScenarioError, assertScenario, buildPath } from './validate.js';
 
 export { buildPath };
 
@@ -95,9 +95,23 @@ export function buildScenario(sim: Simulation, input: unknown, options: BuildOpt
   const pol = <T extends object>(kind: PolicyKind, id: string, ref: string | PolicyRef | undefined): T | undefined => (options.policy?.(kind, id) as T | undefined) ?? (ref !== undefined ? makePolicy<T>(kind, ref) : undefined);
   const nodes = new Map<string, FlowNode>();
   const out: BuiltScenario = { spec, nodes, tracks: [], stations: [], aisles: [], releases: [], equipment: [], orders: [], kpis: [], warnings: [] };
-  const later: (() => void)[] = [];
+  const later: ((() => void) & { where: string })[] = [];
   const node = (id: string) => nodes.get(id) as FlowNode;
   const pos = (n: { position: [number, number, number]; yaw?: number }) => ({ position: vec3(...n.position), yaw: (n.yaw ?? 0) * DEG });
+  // An input the validator passes can still be refused while building (a chute beyond the loop): report it as a
+  // ScenarioError with the path to the part, as the validator would.
+  let where = '$';
+  const at = (path: string, fn: () => void) => {
+    where = path;
+    try {
+      fn();
+    } catch (e) {
+      if (e instanceof ScenarioError) throw e;
+      throw new ScenarioError([{ path, message: e instanceof Error ? e.message : String(e) }]);
+    }
+  };
+  /** Work for pass 2 that belongs to the node being built. */
+  const wherever = (fn: () => void) => Object.assign(fn, { where });
 
   // Crews first, so stations can name them wherever they are listed.
   const crews = new Map<string, Crew>();
@@ -123,7 +137,7 @@ export function buildScenario(sim: Simulation, input: unknown, options: BuildOpt
   }
 
   // Pass 1: create every node.
-  for (const n of spec.nodes) {
+  for (const [i, n] of spec.nodes.entries()) at(`nodes[${i}]`, () => {
     switch (n.type) {
       case 'crew':
         break;
@@ -188,9 +202,9 @@ export function buildScenario(sim: Simulation, input: unknown, options: BuildOpt
         const so = new LoopSorter(sim, { id: n.id, path: buildPath(n.path), carriers: n.carriers, pitch: n.pitch, speed: n.speed, style: n.style, maxLaps: n.maxLaps, policy: pol('sorter', n.id, n.policy) });
         nodes.set(n.id, so);
         for (const i of n.inducts) nodes.set(i.id, so.addInduct(i));
-        later.push(() => {
+        later.push(wherever(() => {
           for (const c of n.chutes) so.addChute({ at: c.at, node: node(c.to), reject: c.reject });
-        });
+        }));
         out.equipment.push(so);
         break;
       }
@@ -209,10 +223,10 @@ export function buildScenario(sim: Simulation, input: unknown, options: BuildOpt
         });
         nodes.set(ws.sourcePort.id, ws.sourcePort);
         nodes.set(ws.orderPort.id, ws.orderPort);
-        later.push(() => {
+        later.push(wherever(() => {
           if (n.sourceOutput) ws.sourceOutput = node(n.sourceOutput);
           if (n.orderOutput) ws.orderOutput = node(n.orderOutput);
-        });
+        }));
         out.equipment.push(ws);
         break;
       }
@@ -221,18 +235,18 @@ export function buildScenario(sim: Simulation, input: unknown, options: BuildOpt
         const f = new Fleet(sim, { id: n.id, kind: n.kind, vehicles: n.vehicles, speed: n.speed, handlingTime: n.handlingTime, patience: n.patience, traffic: n.traffic, waypoints, lanes: n.lanes, homes: n.homes, carry: n.carry, policy: pol<FleetPolicy>('fleet', n.id, n.policy) });
         nodes.set(n.id, f);
         for (const pk of n.pickups) nodes.set(pk.id, f.addPickup(pk));
-        later.push(() => {
+        later.push(wherever(() => {
           for (const d of n.dropoffs) nodes.set(d.id, f.addDropoff({ id: d.id, at: d.at, output: node(d.output), place: d.place }));
-        });
+        }));
         out.equipment.push(f);
         break;
       }
       case 'palletizer': {
         const pz = new Palletizer(sim, { id: n.id, ...pos(n), perLayer: n.perLayer, layers: n.layers, cycleTime: n.cycleTime, pallet: n.pallet ? loadInit(n.pallet) : undefined, overhang: n.overhang });
         nodes.set(n.id, pz);
-        later.push(() => {
+        later.push(wherever(() => {
           if (n.output) pz.output = node(n.output);
-        });
+        }));
         out.equipment.push(pz);
         break;
       }
@@ -240,10 +254,10 @@ export function buildScenario(sim: Simulation, input: unknown, options: BuildOpt
         const cs = n.case;
         const dz = new Depalletizer(sim, { id: n.id, ...pos(n), cycleTime: n.cycleTime, cases: n.cases, make: cs ? () => loadInit(cs, sim) : undefined });
         nodes.set(n.id, dz);
-        later.push(() => {
+        later.push(wherever(() => {
           if (n.output) dz.output = node(n.output);
           if (n.palletOutput) dz.palletOutput = node(n.palletOutput);
-        });
+        }));
         out.equipment.push(dz);
         break;
       }
@@ -264,18 +278,18 @@ export function buildScenario(sim: Simulation, input: unknown, options: BuildOpt
           trailer: n.trailer,
         });
         nodes.set(n.id, dk);
-        later.push(() => {
+        later.push(wherever(() => {
           if (n.output) dk.output = node(n.output);
-        });
+        }));
         out.equipment.push(dk);
         break;
       }
     }
-  }
+  });
 
   // Pass 2: connections, sources, stock.
-  for (const f of later) f();
-  for (const n of spec.nodes) {
+  for (const f of later) at(f.where, f);
+  for (const [i, n] of spec.nodes.entries()) at(`nodes[${i}]`, () => {
     if (n.type === 'track' && n.exits) (nodes.get(n.id) as Track).connect(...n.exits.map((e) => nodes.get(e)!));
     if (n.type === 'station' && n.output) (nodes.get(n.id) as Station).output = nodes.get(n.output);
     if (n.type === 'aisle') {
@@ -301,10 +315,10 @@ export function buildScenario(sim: Simulation, input: unknown, options: BuildOpt
       });
       nodes.set(n.id, src as unknown as FlowNode);
     }
-  }
+  });
 
   // Demand.
-  for (const d of spec.demand ?? []) {
+  for (const [i, d] of (spec.demand ?? []).entries()) at(`demand[${i}]`, () => {
     const releaseId = d.id ? `${d.id}.release` : 'release';
     const release = new PickRelease(sim, {
       id: releaseId,
@@ -324,14 +338,15 @@ export function buildScenario(sim: Simulation, input: unknown, options: BuildOpt
     });
     out.releases.push(release);
     out.orders.push(stream);
-  }
+  });
 
   // Failures.
   const f = failures(sim);
-  for (const x of spec.failures ?? []) {
-    if (x.at !== undefined) f.schedule(x.target, x.at, x.duration);
-    else f.random(x.target, { mtbf: x.mtbf!, mttr: x.mttr! });
-  }
+  for (const [i, x] of (spec.failures ?? []).entries())
+    at(`failures[${i}]`, () => {
+      if (x.at !== undefined) f.schedule(x.target, x.at, x.duration);
+      else f.random(x.target, { mtbf: x.mtbf!, mttr: x.mttr! });
+    });
 
   out.kpis = (spec.kpis ?? []).map((k) => kpiDef(k, nodes));
   return out;

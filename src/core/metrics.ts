@@ -127,6 +127,9 @@ export class Metrics {
    * Record that an event in series `name` happened at `t` (and bump its
    * counter). Times may come out of order (a back-filled event): the series
    * is kept sorted, so `ratePerHour` counts them where they belong.
+   * `n` events at once add `n` to the counter and `n` times to the series;
+   * a fractional `n` (2.5 kg picked) adds 2.5 to the counter but counts as
+   * 3 events in the series, so the rate rounds it up.
    */
   mark(name: string, t: number, n = 1): void {
     if (!(typeof n === 'number' && Number.isFinite(n) && n >= 0)) throw new RangeError(`metrics.mark("${name}"): n must be a finite number, 0 or more, got ${n}`);
