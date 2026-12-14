@@ -198,3 +198,31 @@ describe.skipIf(!distFresh())('MCP build_scene_page carries a proof', () => {
     }
   }, 120_000);
 });
+
+describe.skipIf(!distFresh())('build: which runtime a page gets', () => {
+  // The page carries its runtime inline: scene-evidence.js (with the evidence panel and the equipment card)
+  // for a page with a proof or equipment records, else the smaller scene.js. Forcing either one broke nothing before.
+  const runtime = (f: string) => readFileSync(`${root}/dist/standalone/${f}`, 'utf8').replace(/<\/script/gi, '<\\/script');
+  const evidenceJs = runtime('scene-evidence.js');
+  const sceneJs = runtime('scene.js');
+
+  it('the two runtimes differ, and neither contains the other', () => {
+    expect(evidenceJs).not.toBe(sceneJs);
+    expect(evidenceJs.includes(sceneJs) || sceneJs.includes(evidenceJs)).toBe(false);
+  });
+
+  it('a plain page gets scene.js; a page with a proof, or with equipment records, gets scene-evidence.js', async () => {
+    const { buildScenePage } = await import(`${root}/bin/build-scene.mjs`);
+    const { proveScenario } = await import(`${root}/dist/ai/index.js`);
+    const plain = buildScenePage({ scenario: line }).html;
+    expect(plain).toContain(sceneJs);
+    expect(plain).not.toContain(evidenceJs);
+    const proved = buildScenePage({ scenario: line, proof: proveScenario(line, { seeds: [1, 2], selfTest: false }) }).html;
+    expect(proved).toContain(evidenceJs);
+    expect(proved).not.toContain(sceneJs);
+    const lib = JSON.parse(library.text).records;
+    const record = lib.find((r: { id: string }) => r.id === 'generic.station.manual-pack');
+    const withRecords = buildScenePage({ scenario: line, equipment: [record] }).html;
+    expect(withRecords).toContain(evidenceJs);
+  }, 120_000);
+});

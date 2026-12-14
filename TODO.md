@@ -42,4 +42,4 @@ These are diffs proposed in #98's description, for whoever maintains the view an
 - [ ] Test the WebGPU renderer on a machine with a GPU (graded B without one)
 - [ ] Publish a release to PyPI (`openflow3d-gym`) with the AI work, and attach a versioned results file (npm has it: `openflow3d@next` is 1.0.0-rc.6)
 - [ ] Find a site for the first published calibration against real data
-- [ ] Decide on the bundle budgets before the next sizeable feature (`openflow3d.js` is at 304.4 of 305 KiB and `scene-evidence.js` at 283.9 of 285; `scene.js` is at 281.1)
+- [ ] Decide on the bundle budgets before the next sizeable feature (`openflow3d.js` is at 304.5 of 305 KiB and `scene-evidence.js` at 284.2 of 285; `scene.js` is at 281.2)

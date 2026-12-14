@@ -37,10 +37,10 @@ const fakeView = () => {
   const v = { pick: null as ((p: Pick) => void) | null, riders: [] as { id: string; node: string }[], on: (_e: string, cb: (p: Pick) => void) => void (v.pick = cb) };
   return v;
 };
-const show = (p: Proof | undefined, scenario = line(), equipment?: EquipmentRecord[]) => {
+const show = (p: Proof | undefined, scenario: unknown = line(), equipment?: EquipmentRecord[], strings = t, lang?: string) => {
   document.body.innerHTML = '';
   const view = fakeView();
-  showEvidence({ title: 'x', scenario, proof: p, equipment } as never, view as never, t);
+  showEvidence({ title: 'x', scenario, proof: p, equipment, lang } as never, view as never, strings);
   return view;
 };
 const summary = () => document.querySelector('#proof summary')!.textContent!;
@@ -59,8 +59,8 @@ describe('the proof panel', () => {
     expect(summary()).not.toMatch(/✓/);
     const result = await rerun();
     expect(result).toContain(t.evidenceSame);
-    expect(result).toMatch(/Seed 1 here: Shipped \/ h /);
-    expect(summary()).toMatch(/^✓ Evidence: seed 1 re-run here, same/);
+    expect(result).toMatch(/This run: Shipped \/ h /);
+    expect(summary()).toMatch(/^✓ Evidence: its first seed re-run here, same \(the proof says (pass|warn)\)$/);
   });
 
   it('never shows a re-digested proof with edited figures as passing before the re-run', () => {
@@ -73,7 +73,7 @@ describe('the proof panel', () => {
     // Before: the digest matched, so the panel said "✓ Evidence: pass" with the tripled figures.
     expect(summary()).not.toMatch(/✓/);
     expect(summary()).toMatch(/not re-run yet/);
-    expect(document.querySelector('#proof ul')!.textContent).toMatch(/These are the proof's figures\. The button re-runs seed 1 here/);
+    expect(document.querySelector('#proof ul')!.textContent).toMatch(/These are the proof's figures\. The button re-runs its first seed here/);
   });
 
   it('the re-run fails a proof whose reference run figures were edited and re-digested', async () => {
@@ -105,6 +105,44 @@ describe('the proof panel', () => {
   });
 });
 
+describe('the proof panel: numbers and words as the page gives them', () => {
+  const busy = { ...line(), kpis: [...line().kpis, { name: 'Pack busy', utilisation: 'pack' }, { name: 'Shipped', count: 'out.consumed' }] };
+  const p2 = proveScenario(busy, { seeds: [1, 2, 3], duration: 300, selfTest: false });
+  const kpiLine = (name: string) => [...document.querySelectorAll('#proof li')].map((li) => li.textContent!).find((x) => x.startsWith(`· ${name}:`))!;
+
+  it('a utilisation KPI is a percentage, as in the KPI box (it was "0.7 ± 0.07")', () => {
+    show(p2, busy);
+    expect(kpiLine('Pack busy')).toMatch(/^· Pack busy: \d+% ± \d+% \(95%, 3 seeds\)$/);
+    expect(kpiLine('Shipped')).toMatch(/^· Shipped: \d+ ± \d+ /);
+  });
+
+  it("numbers follow the page's language, and every word comes from the strings", () => {
+    const de = {
+      ...t,
+      evidence: 'Nachweis',
+      evidenceNotRerun: 'noch nicht wiederholt',
+      evidenceProofSays: 'laut Nachweis',
+      evidencePass: 'bestanden',
+      evidenceWarn: 'Warnung',
+      evidenceFail: 'durchgefallen',
+      evidenceSeeds: 'Startwerte',
+      evidenceOwnFigures: 'Die Zahlen des Nachweises.',
+      evidenceChanged: 'Geändert.',
+    };
+    show(p2, busy, undefined, de, 'de');
+    expect(document.querySelector('#proof summary')!.textContent).toMatch(/^– Nachweis: noch nicht wiederholt \(laut Nachweis (bestanden|Warnung)\)$/);
+    expect(kpiLine('Shipped / h')).toMatch(/\(95%, 3 Startwerte\)$/);
+    expect(document.querySelector('#proof ul')!.textContent).toContain('Die Zahlen des Nachweises.');
+    // German numbers: "62 %" (with a no-break space), not "62%".
+    expect(kpiLine('Pack busy')).toMatch(/^· Pack busy: \d+\s%[\s\S]*\d+\s% /);
+    const edited = JSON.parse(JSON.stringify(p2)) as Proof;
+    edited.kpis[0]!.mean += 1;
+    show(edited, busy, undefined, de, 'de');
+    expect(document.querySelector('#proof summary')!.textContent).toBe('✗ Nachweis: durchgefallen');
+    expect(document.querySelector('#proof ul')!.textContent).toContain('✗ Geändert.');
+  });
+});
+
 describe('the equipment card', () => {
   const library: EquipmentRecord[] = JSON.parse(readFileSync(`${(globalThis as any).process.cwd()}/equipment/generic.json`, 'utf8')).records;
   const { scenario } = applyEquipment(line() as never, library, { pack: 'generic.station.manual-pack' });
@@ -127,6 +165,14 @@ describe('the equipment card', () => {
     const view = show(undefined, scenario as never, [changed]);
     view.pick!({ kind: 'equipment', id: 'pack', label: 'Pack' });
     expect(document.querySelector('#equip')!.textContent).toContain(`✗ ${t.equipmentChanged}`);
+  });
+
+  it('MTBF and MTTR come from the strings', () => {
+    const failing = { ...record, failures: [{ mtbf: 3600, mttr: 120 }] } as EquipmentRecord;
+    const { scenario: sc } = applyEquipment(line() as never, [failing], { pack: failing.id });
+    const view = show(undefined, sc as never, [failing], { ...t, equipmentMtbf: 'MZA', equipmentMttr: 'MRZ' });
+    view.pick!({ kind: 'equipment', id: 'pack', label: 'Pack' });
+    expect(document.querySelector('#equip')!.textContent).toContain('MZA 3600 s, MRZ 120 s');
   });
 
   it('a click on the operator standing on a station shows the station record', () => {
