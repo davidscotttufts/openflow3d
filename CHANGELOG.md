@@ -14,6 +14,7 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
 - **Python README:** `openflow3d-gym` is not on PyPI yet; it says to install from a clone (`pip install -e python/openflow3d-gym`). Its reward line lists outbound trucks and order lines too.
 - **Smaller fixes:** `ScenarioEnv.step({ 1: 0, 99: 0 })` with a bad id answers none of the decisions (it answered 1, then threw). `surrogateSearch` names itself in errors about `seeds` and `maximize` (they said `evaluateBatch:`), and `seeds: 'abc'` is refused as not a list.
 - **Tests for mutants that survived grading:** a replay that differs from the recording only in time, the first-on-a-tie rule of scoring policies, and the units of the GP leave-one-out error (`test/r7-ai.test.ts`). Each fails with the code mutated.
+- **Bundle budget:** `openflow3d.js` may now be 310 KiB gzipped (was 305), by the maintainer's decision, to fit round 7's correctness fixes in the engine and validator. `scene-evidence.js` may now be 287 KiB (was 285) for the same reason.
 
 ## 1.0.0-rc.6 (2026-12-10)
 
