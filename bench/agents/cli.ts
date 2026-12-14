@@ -20,12 +20,19 @@ import { markdown, runBench, type Price, type Provider } from './runner.js';
 import { mockProvider } from './providers/mock.js';
 import { TASKS } from './tasks.js';
 
+const FLAGS = ['provider', 'model', 'effort', 'tasks', 'tries', 'max-usd', 'tool-cap', 'max-tokens', 'concurrency', 'price', 'out', 'list'];
+
+/** The flags, by name. An unknown flag is an error: a misspelt --max-usd must never run with the default budget. */
 function args(argv: string[]): Record<string, string> {
   const out: Record<string, string> = {};
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i]!;
     if (!a.startsWith('--')) throw new Error(`Unexpected argument "${a}"`);
     const [k, v] = a.slice(2).split('=', 2) as [string, string | undefined];
+    if (!FLAGS.includes(k)) {
+      const near = FLAGS.find((f) => f.replace(/-/g, '') === k.replace(/[-_]/g, '').toLowerCase());
+      throw new Error(`Unknown option --${k}${near ? ` (did you mean --${near}?)` : ''}; the options are ${FLAGS.map((f) => `--${f}`).join(', ')}`);
+    }
     if (v !== undefined) out[k] = v;
     else if (argv[i + 1] !== undefined && !argv[i + 1]!.startsWith('--')) out[k] = argv[++i]!;
     else out[k] = 'true';
@@ -53,18 +60,22 @@ function commit(): string | null {
   }
 }
 
+/** The tasks for --tasks: all, or ids and categories separated by commas. One that names no task or category is an error, not dropped. */
+function selectTasks(which: string): typeof TASKS {
+  if (which === 'all') return TASKS;
+  const names = which.split(',').map((w) => w.trim());
+  const unknown = names.filter((w) => !TASKS.some((t) => t.id === w || t.category === w));
+  if (unknown.length) throw new Error(`--tasks: no task or category ${unknown.map((w) => `"${w}"`).join(', ')} (see --list)`);
+  return TASKS.filter((t) => names.some((w) => w === t.id || w === t.category));
+}
+
 async function main() {
   const a = args(process.argv.slice(2));
   if (a.list) {
     for (const t of TASKS) console.log(`${t.id.padEnd(24)} ${t.category.padEnd(10)} ${t.prompt}`);
     return;
   }
-  const which = a.tasks ?? 'all';
-  const tasks =
-    which === 'all'
-      ? TASKS
-      : TASKS.filter((t) => which.split(',').some((w) => w === t.id || w === t.category));
-  if (!tasks.length) throw new Error(`No tasks match "${which}" (see --list)`);
+  const tasks = selectTasks(a.tasks ?? 'all');
   const tries = count('tries', a.tries, 3);
   const maxUsd = positive('max-usd', a['max-usd'], 10);
   const effort = a.effort ?? 'medium';

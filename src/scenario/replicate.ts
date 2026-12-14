@@ -248,6 +248,7 @@ export function summarizeResults(results: readonly { kpis: { name: string; value
  * any order; a seed in one set only is left out with a warning, and a seed
  * given twice in one set is an error. Results
  * without seeds are paired by position, so give them in the same seed order.
+ * Some with a seed and some without is an error.
  */
 export function pairResults(
   baseline: readonly { kpis: { name: string; value: number }[] }[],
@@ -261,6 +262,8 @@ export function pairResults(
   // ScenarioPool results carry `seed` (RunResult.seed).
   const seedOf = (r: object) => (r as { seed?: unknown }).seed;
   const seeded = [...baseline, ...variant].every((r) => typeof seedOf(r) === 'number');
+  // Some with seeds and some without would pair the seeded ones by position too: a wrong statistic, silently.
+  if (!seeded && [...baseline, ...variant].some((r) => seedOf(r) !== undefined)) throw new Error('pairResults: some results have a seed and some do not; give every result its seed (to pair by seed) or none (to pair by position)');
   if (seeded) {
     // A seed given twice would be paired twice, and the interval would be falsely narrow (as
     // replicateScenario and capacitySweep refuse repeated seeds).

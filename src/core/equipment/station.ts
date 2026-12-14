@@ -58,6 +58,8 @@ export class Station implements FlowNode {
   private readonly processing: Load[] = [];
   private readonly finished: Load[] = [];
   readonly busy: BusyTracker;
+  private served = 0;
+  private servedAt: number;
   /** When false the station takes no new loads (for example, staff on a break). */
   open = true;
   private downFlag = false;
@@ -132,6 +134,7 @@ export class Station implements FlowNode {
     this.crew = opts.crew ?? null;
     this.operatorAt = opts.operatorAt ?? [Math.max(0.95, (this.columns * this.slotPitch) / 2 + 0.5), 0];
     this.busy = new BusyTracker(sim.time);
+    this.servedAt = sim.time;
     sim.add(this);
   }
 
@@ -168,6 +171,7 @@ export class Station implements FlowNode {
     this.slots.set(load, k);
     load.holder = this;
     load.log(sim.time, this.id, 'enter');
+    this.serverBusyTime();
     this.processing.push(load);
     this.busy.set(sim.time, true);
     const pt = this.opts.processTime;
@@ -193,6 +197,7 @@ export class Station implements FlowNode {
   private finish(load: Load): void {
     const sim = this.sim;
     const i = this.processing.indexOf(load);
+    this.serverBusyTime();
     if (i >= 0) this.processing.splice(i, 1);
     if (!this.processing.length) this.busy.set(sim.time, false);
     load.log(sim.time, this.id, 'processed');
@@ -227,6 +232,18 @@ export class Station implements FlowNode {
 
   utilisation(): number {
     return this.busy.utilisation(this.sim.time);
+  }
+
+  /**
+   * Server-seconds worked so far: each load in work counts, so a station of
+   * capacity 4 with 2 loads in work adds 2 a second (`busy` counts 1 while any
+   * works). Divided by capacity, the time its capacity was in use.
+   */
+  serverBusyTime(): number {
+    const now = this.sim.time;
+    this.served += this.processing.length * (now - this.servedAt);
+    this.servedAt = now;
+    return this.served;
   }
 
   poseOf(load: Load, out: Pose): Pose {

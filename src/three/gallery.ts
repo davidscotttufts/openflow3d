@@ -189,7 +189,7 @@ export class Gallery {
       // Keep focus inside the dialog.
       const items = [...this.element.querySelectorAll<HTMLElement>('button, canvas')];
       const i = items.indexOf(document.activeElement as HTMLElement);
-      const next = items[(i + (e.shiftKey ? items.length - 1 : 1)) % items.length];
+      const next = i < 0 ? items[e.shiftKey ? items.length - 1 : 0] : items[(i + (e.shiftKey ? items.length - 1 : 1)) % items.length];
       if (next) {
         e.preventDefault();
         next.focus();

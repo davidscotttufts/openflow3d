@@ -1645,6 +1645,7 @@
       "poseOf: (load: Load, out: Pose) => Pose",
       "routeCost: number",
       "rows: number",
+      "serverBusyTime: () => number",
       "sim: Simulation",
       "slotPitch: number",
       "step: () => void",
@@ -1862,6 +1863,7 @@
       "new <T = void>(build: ScenarioBuilder<T>, opts?: TimelineOptions) => Timeline<T>",
       "checkpoints: number[]",
       "context: T",
+      "offBuild: (fn: (sim: Simulation) => void) => boolean",
       "onBuild: (fn: (sim: Simulation) => void) => void",
       "rebuilds: number",
       "reset: () => void",
@@ -2700,13 +2702,26 @@
       "duration: (seconds: number) => string",
       "equipmentChanged: string",
       "equipmentDown: (ids: string[]) => string",
+      "equipmentMtbf: string",
+      "equipmentMttr: string",
       "equipmentRecord: string",
       "equipmentSame: string",
       "evidence: string",
+      "evidenceChanged: string",
       "evidenceCheck: string",
       "evidenceDifferent: string",
+      "evidenceFail: string",
+      "evidenceNotRerun: string",
+      "evidenceOtherScenario: string",
+      "evidenceOwnFigures: string",
+      "evidencePass: string",
+      "evidenceProofSays: string",
+      "evidenceRerunSame: string",
       "evidenceRunning: string",
       "evidenceSame: string",
+      "evidenceSeeds: string",
+      "evidenceThisRun: string",
+      "evidenceWarn: string",
       "gallery: string",
       "galleryClose: string",
       "galleryHelp: string",
@@ -2756,7 +2771,8 @@
       "viewRide: string",
       "viewRideShort: string",
       "viewWalk: string",
-      "viewWalkShort: string"
+      "viewWalkShort: string",
+      "warmingUp: string"
     ],
     "surfaceHeight": [
       "(s: WalkSurface, x: number, z: number) => number | null"
@@ -3430,6 +3446,7 @@
       "number"
     ],
     "EnvDecision": [
+      "available: number",
       "choices: NonNullable<DecisionAnswer>[]",
       "features: number[][]",
       "id: number",
@@ -3639,7 +3656,8 @@
     "ProofVerification": [
       "notes: string[]",
       "ok: boolean",
-      "problems: string[]"
+      "problems: string[]",
+      "rerun: boolean"
     ],
     "proveScenario": [
       "(scenario: unknown, opts?: ProofOptions) => Proof"

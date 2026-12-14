@@ -1,6 +1,7 @@
 import { Rng } from '../core/rng.js';
 import { assertKnownKeys, pickKeys } from '../core/keys.js';
-import { type DecisionVariable, EVALUATE_KEYS, type EvaluateOptions, type Evaluation, decodeValue, evaluateBatch } from './optimize.js';
+import { checkSeeds } from '../scenario/options.js';
+import { type DecisionVariable, EVALUATE_KEYS, type EvaluateOptions, type Evaluation, checkVariables, decodeValue, evaluateBatch } from './optimize.js';
 
 /** Predicts an objective from a point in unit space ([0, 1] per variable). */
 export interface Surrogate {
@@ -162,8 +163,12 @@ export function surrogateSearch(scenario: unknown, vars: readonly DecisionVariab
       if (!v.choices?.length) throw new Error(`surrogateSearch: ${v.name} needs choices`);
     } else if (v.min === undefined || v.max === undefined || !(v.max >= v.min)) throw new Error(`surrogateSearch: ${v.name} needs min and max (min ≤ max)`);
   }
+  checkVariables(vars);
   const seeds = opts.seeds ?? [1, 2, 3];
-  if (!seeds.length) throw new Error('surrogateSearch: seeds must list at least one seed');
+  if (!Array.isArray(seeds) || !seeds.length) throw new Error('surrogateSearch: seeds must list at least one seed');
+  // Its own name in these errors, not evaluateBatch's.
+  checkSeeds(seeds, 'surrogateSearch');
+  if (opts.maximize != null && typeof opts.maximize !== 'boolean') throw new Error(`surrogateSearch: maximize must be true or false (got ${JSON.stringify(opts.maximize) ?? String(opts.maximize)})`);
   // NaN or a string would make every budget comparison false (no limit, no search); 0 or -3 initial candidates, or 0 screened points, would silently search nothing.
   for (const k of ['budget', 'initial', 'screen'] as const) {
     const v = opts[k];

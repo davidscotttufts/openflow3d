@@ -34,13 +34,23 @@ for byte, with the same digest.
 
 `openflow3d verify` does the work again:
 
-1. the proof's own digest matches its content (it was not edited);
+1. the proof's own digest matches its content;
 2. the scenario's digest matches (it is the scenario the proof is about);
-3. the reference run ends in the recorded state;
+3. the reference run ends in the recorded state, with the KPIs the proof records for it;
 4. proving the scenario again with the same settings gives the same evidence (leave this out with `--quick`).
 
-A page built with `--proof` shows the evidence in a panel, with a button that repeats step 3 in the
-viewer's browser. The scenario runs there, on their machine: the check does not ask your server anything.
+The digest is not a signature. Anyone who edits a proof can compute a new digest, so step 1 only catches
+a proof changed by mistake. Edited figures are caught by re-running: step 3 for the reference run, step 4
+for everything else. So `verify --quick` says the proof is "consistent; not re-run": its other seeds,
+checks, figures and verdict were not checked. Only a full `verify` re-runs them. A proof with no reference
+run (an empty fingerprint) is refused, and so is a proof with a part missing.
+
+`openflow3d build --proof` makes the quick check (steps 1 to 3) before it writes the page, and says so. The
+page shows the evidence in a panel. Its heading says "not re-run yet" until the viewer presses the button,
+which repeats step 3 in their browser: then it says the reference run was re-run and is the same, or
+`fail`. The figures over the other seeds, the checks and the verdict stay the proof's own; the panel says
+that the button re-runs one seed and `openflow3d verify` re-runs them all. The scenario runs on the
+viewer's machine: the check does not ask your server anything.
 
 ## Outside figures
 
@@ -58,7 +68,9 @@ openflow3d prove plant.json --reference measured.json -o plant.proof.json
 ```
 
 Each one becomes a check: the KPI's mean must be within the tolerance of the outside figure, allowing for
-the KPI's own confidence interval. The proof records the figures it was given, and says that it takes them
+the KPI's own confidence interval (the check's detail gives both: "allowed ±5%, ±7.2% with the
+interval"). `tolerance` is a number; text such as `"0.05"` is refused. For an outside figure of 0 the
+tolerance and the difference are absolute, not shares. The proof records the figures it was given, and says that it takes them
 as given.
 
 ## What a proof does not show

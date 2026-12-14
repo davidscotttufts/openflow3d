@@ -115,6 +115,8 @@ function trial(brief: SizingBrief, stations: number, seeds: number[], maxUtilisa
   const warmup = Math.round(duration * 0.1);
   let throughput = 0;
   let busiest = 0;
+  // The busy limit holds on every seed, not on the mean: the worst seed and its share.
+  let worst = { seed: seeds[0]!, share: 0 };
   const reasons: string[] = [];
   for (const seed of seeds) {
     const sim = new Simulation({ seed, dt: spec.dt });
@@ -124,6 +126,7 @@ function trial(brief: SizingBrief, stations: number, seeds: number[], maxUtilisa
     throughput += v[0]! / seeds.length;
     const top = Math.max(...built.stations.map((st) => st.utilisation()));
     busiest += top / seeds.length;
+    if (top > worst.share) worst = { seed, share: top };
     for (const c of sanityChecks(sim, monitor)) {
       // Two arrivals in the same instant cannot both step onto a belt: a few turned away is not a full line.
       if (c.name === 'arrivals turned away' && c.status !== 'pass') {
@@ -140,7 +143,7 @@ function trial(brief: SizingBrief, stations: number, seeds: number[], maxUtilisa
   if (reasons.includes('keeping up') || reasons.includes('overloaded')) why.push('work piles up faster than it is done');
   for (const r of reasons) if (!['arrivals turned away', 'keeping up', 'overloaded'].includes(r)) why.push(`the check "${r}" failed`);
   if (throughput < 0.97 * brief.demandPerHour && !why.length) why.push(`only ${r1(throughput)} of ${brief.demandPerHour} units an hour get through`);
-  if (busiest > maxUtilisation && !why.length) why.push(`the busiest station is busy ${Math.round(busiest * 100)}% of the time, above the ${Math.round(maxUtilisation * 100)}% allowed`);
+  if (worst.share > maxUtilisation && !why.length) why.push(`on seed ${worst.seed} the busiest station is busy ${Number((worst.share * 100).toPrecision(4))}% of the time, above the ${Math.round(maxUtilisation * 100)}% allowed`);
   return { stations, throughput: r1(throughput), busiest: Math.round(busiest * 1000) / 1000, meets: !why.length, ...(why.length ? { reason: why.join('; ') } : {}) };
 }
 

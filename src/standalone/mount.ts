@@ -104,9 +104,16 @@ export function mountScene(data: SceneData, opts: MountOptions = {}): FlowView {
       return c;
     },
   });
-  if (data.view?.view === 'plan') view.setView('plan');
+  const mode = data.view?.view;
+  if (mode === 'ride') {
+    // Ride the first load in the system, once there is one.
+    const off = view.on('frame', () => {
+      const l = view.sim.loads.next().value;
+      if (l) off(), view.select(l.id), view.setView('ride');
+    });
+  } else if (mode && mode !== 'orbit') view.setView(mode);
   (globalThis as unknown as { view: FlowView }).view = view;
-  if (warmup > 0) warmUp(view, timeline, warmup, autoplay);
+  if (warmup > 0) warmUp(view, timeline, warmup, autoplay, view.strings.warmingUp);
 
   // Models, from embedded files.
   let ready: Promise<unknown> = Promise.resolve();
@@ -224,7 +231,7 @@ const FRAME_WORK = 200_000;
  * (role=status), then play if the page autoplays. Seeking, playing or closing
  * the view stops it: the viewer took over.
  */
-function warmUp(view: FlowView, timeline: ReturnType<typeof scenarioTimeline>, until: number, autoplay: boolean): void {
+function warmUp(view: FlowView, timeline: ReturnType<typeof scenarioTimeline>, until: number, autoplay: boolean, text: string): void {
   const note = el('div', { role: 'status', class: 'of3d-warmup' });
   note.style.cssText = 'position:absolute;left:16px;bottom:16px;padding:8px 12px;border-radius:8px;font:13px system-ui;background:#11161c14';
   document.body.append(note);
@@ -248,14 +255,14 @@ function warmUp(view: FlowView, timeline: ReturnType<typeof scenarioTimeline>, u
     }
     at = view.sim.time;
     if (at < until - sim.dt / 2) {
-      note.textContent = `Warming up: ${clock(at)} of ${clock(until)} (${Math.floor((100 * at) / until)}%)`;
+      note.textContent = `${text}: ${clock(at)} / ${clock(until)} (${Math.floor((100 * at) / until)}%)`;
       setTimeout(slice, 0);
     } else {
       note.remove();
       if (autoplay) view.play();
     }
   };
-  note.textContent = `Warming up: ${clock(0)} of ${clock(until)} (0%)`;
+  note.textContent = `${text}: ${clock(0)} / ${clock(until)} (0%)`;
   setTimeout(slice, 0);
 }
 

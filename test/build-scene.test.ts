@@ -11,6 +11,7 @@ const execPath = (globalThis as any).process.execPath as string;
 import { goodsToPersonSpec } from '../examples/scenarios/goods-to-person.js';
 import { boxMesh, writeGlb } from '../src/assets/index.js';
 import { LIGHTING_PRESETS } from '../src/three/lighting.js';
+import { VIEW_MODES } from '../src/three/view.js';
 import { formatKpi } from '../src/standalone/mount.js';
 import { kpiDef } from '../src/scenario/build.js';
 
@@ -53,6 +54,9 @@ describe('scene builder', async () => {
   it.skipIf(!built)('keeps the lists it checks equal to the renderer’s', () => {
     expect(mod.LIGHTING_PRESETS).toEqual([...LIGHTING_PRESETS]);
     expect(mod.HEAT_KINDS).toEqual(['congestion', 'utilisation']);
+    // Every camera view FlowView takes: a page can start in any of them.
+    expect(mod.VIEW_MODES).toEqual([...VIEW_MODES]);
+    for (const view of VIEW_MODES) expect(() => mod.checkViewOptions({ view })).not.toThrow();
   });
 
   it.skipIf(!built)('two model files with the same name in different folders both get embedded', () => {

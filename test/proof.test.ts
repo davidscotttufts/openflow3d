@@ -73,7 +73,7 @@ describe('proveScenario', () => {
     for (const name of ['valid', 'conservation', "Little's law", 'demand', 'utilisation law: a', 'utilisation law: b', 'precision']) expect(a.checks.map((c) => c.name)).toContain(name);
     expect(a.checks.find((c) => c.name === 'demand')!.status).toBe('pass');
     expect(a.checks.find((c) => c.name === 'utilisation law: a')!.status).toBe('pass');
-    expect(verifyProof(line(), a)).toEqual({ ok: true, problems: [], notes: [] });
+    expect(verifyProof(line(), a)).toEqual({ ok: true, problems: [], notes: [], rerun: true });
     expect(verifyProof(line(), a, { full: false }).ok).toBe(true);
     expect(proofReport(a)[0]).toMatch(/Two packers: (pass|warn)/);
   }, 120_000);

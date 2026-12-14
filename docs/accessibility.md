@@ -16,7 +16,9 @@ The view's canvas can take focus (Tab). It announces itself as "Simulation view"
 | H | Cycle the heat map |
 | S | Read a summary of what is on screen |
 
-To turn the keys off, pass `keyboard: false`. The canvas then becomes a named image.
+Letter keys work with Caps Lock on. The walk letters go by where the key is, not what it types, so on an AZERTY keyboard the keys in the W, A, S, D places walk too.
+
+To turn the keys off, pass `keyboard: false`. The canvas then becomes a named image. With a canvas you pass in (`renderer`), `dispose()` gives it back the `tabindex`, `role`, `aria-label` and `aria-describedby` it had.
 
 ## Screen readers
 
@@ -35,7 +37,7 @@ To decide for the user, pass `reducedMotion: true | false`. An explicit `autopla
 
 ## Translation
 
-All the view's text is in `Strings`: the canvas name, keyboard help, heat-map legend, summary phrases, control labels, the default load label and equipment tooltips (`loadAt`, `loadTo`, `loadInSystem`, `duration`, `nodeStation`, `nodeAisle`, `nodeConveyor`), and the React kit's labels (`restart`, `inspectorAt`, `chartSummary`, `capacityTitle`, …). Every entry has an English default. To translate, pass the entries you change:
+All the view's text is in `Strings`: the canvas name, keyboard help, heat-map legend, summary phrases, control labels, the default load label and equipment tooltips (`loadAt`, `loadTo`, `loadInSystem`, `duration`, `nodeStation`, `nodeAisle`, `nodeConveyor`), the standalone page's warm-up line (`warmingUp`), and the React kit's labels (`restart`, `inspectorAt`, `chartSummary`, `capacityTitle`, …). Every entry has an English default. To translate, pass the entries you change:
 
 ```ts
 new FlowView({ container, source, strings: { canvasLabel: 'Simulationsansicht', paused: 'Pausiert', loadsInSystem: (n) => `${n} Ladungen im System` } });
@@ -54,6 +56,8 @@ openflow3d build plant.json -o plant.html --strings de.json
 ```json
 { "lang": "de", "play": "Abspielen", "pause": "Pause", "speedGroup": "Tempo", "heatOff": "Aus" }
 ```
+
+The evidence panel and the equipment card of a page built with `--proof` or from equipment records take their words from the same file: `evidence`, `evidenceCheck`, `evidencePass`, `evidenceWarn`, `evidenceFail`, `evidenceNotRerun`, `evidenceRerunSame`, `evidenceProofSays`, `evidenceChanged`, `evidenceOtherScenario`, `evidenceOwnFigures`, `evidenceThisRun`, `evidenceSeeds`, `equipmentRecord`, `equipmentMtbf`, `equipmentMttr` and the rest. In `defaultStrings` the new evidence keys are empty: their English text is in the page runtime that shows them (`scene-evidence.js`), so the other bundles stay small. The panel's KPIs are formatted as the KPI box formats them: utilisation KPIs as percentages, in the page's locale.
 
 Phrases that take a number (`loadsInSystem`, `speed`, …) can only be translated in code. `build` refuses a strings file that sets one of them, and warns about unknown keys. A strings file that isn't a JSON object, or whose `lang` isn't a language tag, is an error naming the strings file. The time display is always hh:mm:ss (negative and NaN times show as 00:00:00, in `clock()` and React's `formatClock` alike; `formatDuration` shows them as 0 s).
 
