@@ -20,11 +20,11 @@ import {
   validateScenario,
 } from '../dist/core/index.js';
 import { VERSION } from '../dist/core/index.js';
-import { applyEquipment, equipmentDigest, validateEquipment } from '../dist/data/index.js';
+import { EQUIPMENT_BINDING, applyEquipment, equipmentDigest, validateEquipment } from '../dist/data/index.js';
 import { genericRecords, recordsFor, recordsIn, summary } from './equipment-library.mjs';
 import { FlowMonitor, ScenarioEnv, diffScenarios, evaluateBatch, optimize, proveScenario, sanityChecks, sizeLine } from '../dist/ai/index.js';
 import { runMeasured } from '../dist/scenario/warmup.js';
-import { LinkError, sceneLink } from '../dist/standalone/link.js';
+import { LINK_LIMITS, LinkError, sceneLink } from '../dist/standalone/link.js';
 import { buildScenePage } from './build-scene.mjs';
 
 /**
@@ -69,6 +69,12 @@ export const LIMITS = {
   memoryMb: limit('MEMORY_MB', 2048),
   /** Tasks working at once for this server's client (each stdio server has one client). */
   tasks: limit('TASKS', 32, Infinity, '', true),
+  /**
+   * Plain (non-task) tool calls waiting for a worker or running at once. One
+   * more is refused with a JSON-RPC error (-32000), so a client can't queue
+   * calls (each up to requestMb of arguments) without bound.
+   */
+  calls: limit('CALLS', 32, Infinity, '', true),
   /** Size of one request line in MB (the scenario is in it). */
   requestMb: limit('REQUEST_MB', 32),
   /** Nesting depth of one request's JSON (a scenario needs about 10). */
@@ -164,7 +170,7 @@ export const TOOLS = [
   {
     name: 'show_scenario',
     description: `Show a scenario as an interactive 3D simulation in the chat (hosts with MCP Apps), with play, speed, seek and heat maps, and get a link that opens the same simulation in any browser. Use it after building or changing a scenario, so the user can see it work. Its text says whether this host shows the view; where it doesn't, give the user the link (or, for a local file that works offline, call build_scene_page) instead of writing a 3D version yourself. To show a file, give its \`path\` relative to this server's working folder (${ROOT}): call list_scenarios to see the scenario files there instead of asking the user for a folder.`,
-    inputSchema: { type: 'object', properties: { ...scenarioArg, seed: runArgs.seed, title: { type: 'string', description: 'Title shown above the view.' } } },
+    inputSchema: { type: 'object', properties: { ...scenarioArg, seed: runArgs.seed, title: { type: 'string', description: `Title shown above the view. The link carries only its first ${LINK_LIMITS.maxTitle} characters (the result's \`linkTitleCut\` says when it was cut).` } } },
     // ui.resourceUri is the MCP Apps key; the flat "ui/resourceUri" is its
     // deprecated form, kept for hosts built before the nested one.
     _meta: { ui: { resourceUri: 'ui://openflow3d/player.html' }, 'ui/resourceUri': 'ui://openflow3d/player.html' },
@@ -241,7 +247,7 @@ export const TOOLS = [
   },
   {
     name: 'list_scenarios',
-    description: `List the scenario files this server can read: valid scenario .json files under its working folder (${ROOT}), as paths to give other tools' \`path\`. Read-only. Folders starting with "." and node_modules are skipped, links are not followed, and the list is capped (200 paths, 2000 .json files looked at): \`truncated\` is true only when a valid scenario or a file to look at was left out. \`skipped\` (when not 0) counts .json files not listed because they are over 4 MB or hold an invalid scenario.`,
+    description: `List the scenario files this server can read: valid scenario .json files under its working folder (${ROOT}), as paths to give other tools' \`path\`. Read-only. Folders starting with "." and node_modules are skipped, links are not followed, and the list is capped (200 paths, 2000 .json files looked at, folders 8 deep): \`truncated\` is true only when a valid scenario or a file to look at was left out, or a folder more than 8 levels down that holds a .json file or a folder was not searched. \`skipped\` (when not 0) counts .json files not listed because they are over 4 MB or hold an invalid scenario.`,
     inputSchema: { type: 'object', properties: { folder: { type: 'string', description: 'A folder under the working folder to list instead of all of it, e.g. "examples/scenarios".' } } },
   },
   {
@@ -377,12 +383,18 @@ function listScenarios(folder) {
   let looked = 0;
   let truncated = false;
   let skipped = 0;
+  // Folders deeper than LIST_LIMITS.depth are not searched: if one holds a
+  // .json file or a folder to search, something may be left out (truncated).
+  let tooDeep = false;
   const walk = (dir, depth) => {
-    if (depth > LIST_LIMITS.depth) return;
     let entries;
     try {
       entries = readdirSync(dir, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
     } catch {
+      return;
+    }
+    if (depth > LIST_LIMITS.depth) {
+      if (entries.some((e) => (e.isDirectory() && !e.name.startsWith('.') && e.name !== 'node_modules') || (e.isFile() && extname(e.name).toLowerCase() === '.json'))) tooDeep = true;
       return;
     }
     for (const e of entries) {
@@ -422,7 +434,7 @@ function listScenarios(folder) {
     }
   };
   walk(start, 0);
-  return { folder: ROOT, scenarios: found, ...(skipped ? { skipped } : {}), truncated };
+  return { folder: ROOT, scenarios: found, ...(skipped ? { skipped } : {}), truncated: truncated || tooDeep };
 }
 
 /**
@@ -568,12 +580,19 @@ const VARIABLE_KEYS = ['name', 'path', 'type', 'min', 'max', 'choices'];
 const UNSAFE = new Set(['__proto__', 'constructor', 'prototype']);
 const UNSAFE_SEGMENT = /(^|[.[\]"=])(__proto__|constructor|prototype)(?=$|[.[\]"])/;
 /** No `__proto__` key anywhere in the arguments (JSON.parse keeps it as a plain key; a later copy could turn it into a prototype). */
-function protoKeys(v, at, problems, depth = 0) {
-  if (!v || typeof v !== 'object' || depth > 64) return;
-  if (Array.isArray(v)) return v.forEach((x, i) => protoKeys(x, `${at}[${i}]`, problems, depth + 1));
-  for (const k of Object.keys(v)) {
-    if (k === '__proto__') problems.push(`${at ? `${at}.` : ''}__proto__: this key is not allowed`);
-    else protoKeys(v[k], at ? `${at}.${k}` : k, problems, depth + 1);
+function protoKeys(v, at, problems) {
+  // Without recursion and to any depth: the request's depth limit (LIMITS.depth) may be raised to 10 000.
+  const stack = [[v, at]];
+  while (stack.length) {
+    const [x, path, proto] = stack.pop();
+    if (proto) problems.push(`${path}: this key is not allowed`);
+    if (!x || typeof x !== 'object') continue;
+    if (Array.isArray(x)) {
+      for (let i = x.length - 1; i >= 0; i--) stack.push([x[i], `${path}[${i}]`]);
+      continue;
+    }
+    const keys = Object.keys(x);
+    for (let i = keys.length - 1; i >= 0; i--) stack.push(keys[i] === '__proto__' ? [null, `${path ? `${path}.` : ''}__proto__`, true] : [x[keys[i]], path ? `${path}.${keys[i]}` : keys[i]]);
   }
 }
 /** Decision variables: a safe name and path. */
@@ -948,6 +967,8 @@ const toolHandlers = {
       link,
       ...(linkProblem ? { linkProblem } : {}),
       ...(overBudget ? { overBudget } : {}),
+      // The link carries at most LINK_LIMITS.maxTitle characters of the title: say so, rather than cut it silently.
+      ...(link && String(title).length > LINK_LIMITS.maxTitle ? { linkTitleCut: `The link shows only the first ${LINK_LIMITS.maxTitle} of the title's ${String(title).length} characters; the view in the chat shows all of it.` } : {}),
     };
   },
   list_policies: (a) => {
@@ -973,10 +994,16 @@ const toolHandlers = {
     const spec = checked(load(a));
     // A scenario set from equipment records is proved with its library, so the proof checks the records.
     const equipment = spec.equipment?.length || a.library !== undefined ? equipmentLibrary(a.library) : undefined;
-    return proveScenario(spec, { seeds: a.seeds, duration: a.duration, warmup: a.warmup, references: a.references, equipment });
+    // The scenario's own duration is held to the server's limit too, as every other run tool does.
+    return proveScenario(spec, { seeds: a.seeds, duration: endOf(a.duration, spec), warmup: a.warmup, references: a.references, equipment });
   },
   list_equipment: (a) => {
     const records = equipmentLibrary(a.library);
+    // A misspelt class is an error, not an empty list.
+    if (a.class !== undefined) {
+      const classes = [...new Set([...Object.keys(EQUIPMENT_BINDING), ...records.map((r) => r?.class).filter((c) => typeof c === 'string')])];
+      if (!classes.includes(a.class)) throw new Error(`class: unknown OpenEBF class "${a.class}"${didYouMean(a.class, classes)} (classes: ${classes.join(', ')})`);
+    }
     const chosen = a.class === undefined ? records : records.filter((r) => r?.class === a.class);
     const out = { library: a.library ?? 'generic', records: chosen.map(summary) };
     if (a.ids?.length) {

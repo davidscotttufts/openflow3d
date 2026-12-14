@@ -53,7 +53,11 @@ const conn = connectMqtt('wss://broker.example.com/mqtt', {
   (and reconnected), rather than buffering everything after it.
   An error thrown by your `onMessage` is caught and reported through
   `onStatus` as `'error'`, and later messages are still delivered (WebSocket
-  and MQTT).
+  and MQTT). A connection's `open` is true while connected; for MQTT that is
+  once the broker has accepted the connection (CONNACK), not when the socket
+  opens.
+- A vehicle id may be a string or a number; `1` and `"1"` are the same vehicle,
+  shown with the id `"1"`.
 - Options are checked when you create things, and a bad one throws at once
   naming it: a `LiveFleet` needs an `id`, and `max` (a whole number),
   `staleAfter`, `dropAfter` and `smoothing` must be greater than 0;

@@ -31,7 +31,7 @@ const CAPABILITIES = { tools: {}, resources: {}, extensions: { [TASKS]: {}, [UI]
 // queued behind long runs, and a huge or hostile scenario can't block the
 // protocol (ping, cancel) or take the process down.
 const MAIN = new Set(['scenario_schema', 'list_policies']);
-const QUICK = new Set(['validate_scenario', 'diff_scenarios', 'show_scenario', 'list_scenarios', 'build_scene_page']);
+const QUICK = new Set(['validate_scenario', 'diff_scenarios', 'show_scenario', 'list_scenarios', 'build_scene_page', 'list_equipment', 'apply_equipment']);
 const LONG = new Set(['run_scenario', 'agent_step', 'capacity_sweep', 'compare_scenarios', 'sweep_parameters', 'optimize', 'explain_bottleneck', 'check_scenario', 'kpi_series', 'prove_scenario', 'size_line']);
 // The view needs no network and no outside resources, so it declares no CSP
 // domains: the host's restrictive default policy is enough (WebGL, inline
@@ -47,6 +47,8 @@ const quick = new ToolPool(1, undefined, budget);
 const tasks = new Map();
 /** Jobs of plain (non-task) requests, by request id, for notifications/cancelled. */
 const requestJobs = new Map();
+/** Plain tools/call requests waiting for or running on a worker (at most LIMITS.calls). */
+let plainCalls = 0;
 const TASK_TTL = 3600_000;
 
 /**
@@ -69,7 +71,8 @@ function showsViews(ext) {
  * nor writes its own approximation. The scene is in structuredContent (for the view).
  */
 function showScenarioText(out, ui) {
-  const { summary, link, linkProblem, overBudget } = out;
+  const { summary, linkProblem, overBudget, linkTitleCut } = out;
+  const link = out.link && linkTitleCut ? `${out.link}\n(${linkTitleCut})` : out.link;
   if (overBudget)
     return `${summary}\n\nThis scenario is too big for a link or for the view in the chat (${linkProblem}) Call build_scene_page with the same scenario instead: it writes a self-contained page that runs the openflow3d engine and returns its path for the user to open in a browser. Don't write an approximate 3D version yourself: its timings and figures would not be the engine's.`;
   if (ui)
@@ -261,8 +264,19 @@ async function onMessage(m) {
         });
         return reply(id, { ...taskView(t), resultType: 'task', pollIntervalMs: 1000 });
       }
+      // Plain calls bound for a worker are capped too: without it a client could
+      // queue any number of them, each holding its arguments in memory.
+      const queued = !MAIN.has(params.name);
+      if (queued && plainCalls >= LIMITS.calls)
+        return error(id, -32000, `Server busy: ${LIMITS.calls} tool calls are already waiting or running, this server's limit (set OPENFLOW3D_MCP_MAX_CALLS to change it). Wait for one to finish, then try again.`);
       const owner = QUICK.has(params.name) ? quick : pool;
-      const r = await callTool(params.name, args, (job) => requestJobs.set(id, { pool: owner, id: job }), ctx);
+      if (queued) plainCalls++;
+      let r;
+      try {
+        r = await callTool(params.name, args, (job) => requestJobs.set(id, { pool: owner, id: job }), ctx);
+      } finally {
+        if (queued) plainCalls--;
+      }
       requestJobs.delete(id);
       if (r.cancelled) return; // the client cancelled: no reply
       if (r.failed) return error(id, r.failed.code, r.failed.message);

@@ -3,7 +3,7 @@ import { assertKnownKeys } from './keys.js';
 /** A connection to a live data source. */
 export interface LiveConnection {
   close(): void;
-  /** True while connected. */
+  /** True while connected: for MQTT, once the broker has accepted the connection (CONNACK). */
   readonly open: boolean;
 }
 
@@ -79,9 +79,11 @@ function ctor(opts: ConnectOptions): SocketCtor {
 }
 
 /** Keep a socket open, reconnecting when it drops. */
-function keep(url: string, protocols: string | undefined, opts: ConnectOptions, setup: (ws: SocketLike, stop: () => void) => void): LiveConnection {
+function keep(url: string, protocols: string | undefined, opts: ConnectOptions, setup: (ws: SocketLike, stop: () => void) => (() => boolean) | void): LiveConnection {
   const W = ctor(opts);
   let ws: SocketLike | null = null;
+  // MQTT is open once the broker accepts (CONNACK), not when the socket opens.
+  let ready: (() => boolean) | void;
   let closed = false;
   let timer: ReturnType<typeof setTimeout> | null = null;
   // Give up for good (for example the broker refused the credentials): no reconnect.
@@ -99,7 +101,7 @@ function keep(url: string, protocols: string | undefined, opts: ConnectOptions, 
       const wait = opts.reconnect ?? 3;
       if (!closed && wait > 0) timer = setTimeout(open, wait * 1000);
     };
-    setup(ws, stop);
+    ready = setup(ws, stop);
   };
   open();
   return {
@@ -109,7 +111,7 @@ function keep(url: string, protocols: string | undefined, opts: ConnectOptions, 
       ws?.close();
     },
     get open() {
-      return ws?.readyState === 1;
+      return ws?.readyState === 1 && (!ready || ready());
     },
   };
 }
@@ -154,7 +156,12 @@ export function connectMqtt(url: string, opts: MqttOptions): LiveConnection {
   for (const k of ['clientId', 'username', 'password'] as const) if (opts[k] !== undefined) str(opts[k], k);
   if (opts.password !== undefined && opts.username === undefined) throw new Error('MQTT: a password needs a username (MQTT 3.1.1)');
   return keep(url, 'mqtt', opts, (ws, stop) => {
+    // Received bytes are buf[at..end): a frame is appended without copying the
+    // pending bytes each time (a 16 MiB packet in 1 KiB frames was quadratic).
     let buf = new Uint8Array(0);
+    let at = 0;
+    let end = 0;
+    let accepted = false;
     let ping: ReturnType<typeof setInterval> | null = null;
     ws.onopen = () => {
       ws.send(mqttConnect(opts.clientId ?? `openflow3d-${Math.random().toString(36).slice(2, 10)}`, keepAlive, opts.username, opts.password));
@@ -166,24 +173,29 @@ export function connectMqtt(url: string, opts: MqttOptions): LiveConnection {
     };
     ws.onmessage = (ev) => {
       const chunk = typeof ev.data === 'string' ? encoder.encode(ev.data) : new Uint8Array(ev.data as ArrayBuffer);
-      const joined = new Uint8Array(buf.length + chunk.length);
-      joined.set(buf);
-      joined.set(chunk, buf.length);
-      buf = joined;
+      if (end + chunk.length > buf.length) {
+        const next = new Uint8Array(2 * (end - at + chunk.length));
+        next.set(buf.subarray(at, end));
+        buf = next;
+        end -= at;
+        at = 0;
+      }
+      buf.set(chunk, end);
+      end += chunk.length;
       for (;;) {
         let pkt: ReturnType<typeof readPacket>;
         try {
-          pkt = readPacket(buf);
+          pkt = readPacket(buf.subarray(at, end));
         } catch (e) {
           // A corrupt stream cannot be resynchronised: report it and start afresh.
           opts.onStatus?.('error', e instanceof Error ? e.message : String(e));
-          buf = new Uint8Array(0);
+          at = end = 0;
           // Over the size cap, the rest of the packet would arrive as garbage: reconnect instead.
           if (e instanceof MqttTooLarge) ws.close();
           break;
         }
         if (!pkt) break;
-        buf = buf.slice(pkt.size);
+        at += pkt.size;
         const type = pkt.header >> 4;
         if (type === 2) {
           // CONNACK
@@ -194,6 +206,7 @@ export function connectMqtt(url: string, opts: MqttOptions): LiveConnection {
             ws.close();
             return;
           }
+          accepted = true;
           ws.send(mqttSubscribe(1, opts.topics));
           if (keepAlive > 0) ping = setInterval(() => ws.send(new Uint8Array([0xc0, 0])), (keepAlive * 1000) / 2);
           opts.onStatus?.('open');
@@ -224,7 +237,9 @@ export function connectMqtt(url: string, opts: MqttOptions): LiveConnection {
           }
         }
       }
+      if (at === end) at = end = 0;
     };
+    return () => accepted;
   });
 }
 

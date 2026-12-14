@@ -103,8 +103,9 @@ valid scenarios there (`{ folder, scenarios: [paths], skipped, truncated }`; giv
 `folder` for a subfolder). `skipped`, present when not 0, counts `.json` files
 left out because they are over 4 MB or hold an invalid scenario.
 `truncated` is true only when something was left out by the caps below: a
-201st valid scenario, or a 2001st `.json` file to look at (200 valid scenarios
-followed only by other files is not truncated). Only paths are returned, never the files' content.
+201st valid scenario, a 2001st `.json` file to look at, or a folder more than 8
+levels down that holds a `.json` file or a folder (200 valid scenarios followed
+only by other files is not truncated). Only paths are returned, never the files' content.
 Folders starting with `.` and `node_modules` are skipped, links are not
 followed, files over 4 MB are not read, and at most 200 paths are listed (2000
 files looked at, 8 folder levels). So an assistant can show
@@ -140,7 +141,8 @@ capped, with a tool error that names the limit:
 | `agent_step` actions | 100000 | `OPENFLOW3D_MCP_MAX_ACTIONS` |
 | Wall-clock time per call: a call over it is stopped (its worker is terminated) and answered with an error | 600 s; at most 2147483 | `OPENFLOW3D_MCP_MAX_SECONDS` |
 | Heap per worker thread: a call that needs more fails alone, the server carries on | 2048 MB | `OPENFLOW3D_MCP_MAX_MEMORY_MB` |
-| Tasks working at once | 32 | `OPENFLOW3D_MCP_MAX_TASKS` |
+| Tasks working at once (task-mode calls) | 32 | `OPENFLOW3D_MCP_MAX_TASKS` |
+| Plain tool calls waiting for a worker or running at once | 32 | `OPENFLOW3D_MCP_MAX_CALLS` |
 | Size of one request (one JSON-RPC line, not counting its newline or a `\r` before it) | 32 MB | `OPENFLOW3D_MCP_MAX_REQUEST_MB` |
 | Nesting depth of one request (a scenario needs about 10) | 64; at most 10000 | `OPENFLOW3D_MCP_MAX_DEPTH` |
 | Pages `build_scene_page` writes in one session (one server process) | 20; at most 1000 | `OPENFLOW3D_MCP_MAX_PAGES` |
@@ -154,23 +156,28 @@ answered with `-32600 Invalid Request`, naming the limit; the size is measured
 in bytes of UTF-8. A line over the size limit is counted, never held in memory,
 so even a line of gigabytes with no newline gets that error and the server
 carries on. Every limit must be a positive number, and the count limits
-(seeds, runs, points, actions, tasks, depth, pages) whole numbers, or the server
+(seeds, runs, points, actions, tasks, calls, depth, pages) whole numbers, or the server
 stops at start with a one-line message naming the variable.
 
 **Long runs.** Tool calls run on a pool of worker threads, up to four, so a
 sweep or an optimisation never blocks other calls. `scenario_schema` and
 `list_policies` answer on the main thread. `validate_scenario`,
-`diff_scenarios`, `show_scenario`, `list_scenarios` and `build_scene_page` run on a worker of their own, so they
+`diff_scenarios`, `show_scenario`, `list_scenarios`, `build_scene_page`,
+`list_equipment` and `apply_equipment` run on a worker of their own, so they
 answer at once even when every other worker is busy, and a huge scenario never
 blocks `ping` or a cancel. A worker that crashes (or runs out of its heap)
 fails its call and is replaced. Some clients support the
 MCP tasks extension. For those, long tools (`run_scenario`, `agent_step`,
 `capacity_sweep`, `compare_scenarios`, `sweep_parameters`, `optimize`,
-`explain_bottleneck`, `check_scenario`, `kpi_series`) return a task straight away. Poll it with
+`explain_bottleneck`, `check_scenario`, `kpi_series`, `prove_scenario`,
+`size_line`) return a task straight away. Poll it with
 `tasks/get`, list them with `tasks/list` and stop one with `tasks/cancel` (a
 finished task cannot be cancelled: that is an error). At most
 `OPENFLOW3D_MCP_MAX_TASKS` tasks work at once; one more is refused with an
-error saying so. A finished task can be polled for an hour, then it expires;
+error saying so. Plain calls (without tasks) are capped too: at most
+`OPENFLOW3D_MCP_MAX_CALLS` (32) wait for a worker or run at once, and one more
+gets the JSON-RPC error `-32000` ("Server busy", naming the limit) at once.
+`scenario_schema` and `list_policies` are not counted. A finished task can be polled for an hour, then it expires;
 the server keeps at most the 256 newest finished tasks. A tool error makes the task `failed`, with the
 tool's result attached. When a client cancels a plain request
 (`notifications/cancelled`), its run stops too. When the client closes stdin,

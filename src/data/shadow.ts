@@ -121,8 +121,8 @@ export interface ShadowOptions {
  * on the standardised gap (observed − forecast) / sd raises an alarm when the
  * system runs persistently below or above its forecast. The spread is at least
  * √mean (Poisson), so a quiet forecast does not alarm on single loads. With the
- * defaults, on a test queue with 10-minute windows: no false alarm in 40 healthy
- * 6-hour runs, and every stoppage caught within 30 minutes.
+ * defaults, on a test queue with 10-minute windows: one false alarm in 120
+ * healthy 6-hour runs, and every stoppage caught within 30 minutes (60 of 60).
  */
 export class ShadowTwin {
   private readonly k: number;

@@ -4,6 +4,18 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
 
 ## Unreleased
 
+- **MCP: `prove_scenario` keeps to the duration limit.** A scenario whose own `duration` was over `OPENFLOW3D_MCP_MAX_DURATION` ran in full, (seeds + 1) times; only a `duration` argument was checked. It is now refused, as in every other run tool.
+- **MCP: plain tool calls are capped.** At most `OPENFLOW3D_MCP_MAX_CALLS` (default 32) tool calls without tasks wait for a worker or run at once; one more gets the JSON-RPC error `-32000` naming the limit. Before, a client could queue any number, each holding up to 32 MB of arguments. `scenario_schema` and `list_policies` are not counted.
+- **MCP: `list_equipment`** refuses an unknown `class` with "did you mean" (`conveyer` gave an empty list). It and `apply_equipment` now run on the quick worker, so they never wait behind long runs.
+- **MCP: `show_scenario`** says when the link cut a title over 200 characters (`linkTitleCut`, and a line in the text); the chat view has the full title.
+- **MCP: `list_scenarios`** sets `truncated` when a folder more than 8 levels down holds a `.json` file or a folder; such folders were skipped without a word.
+- **MCP: the `__proto__` argument check** reaches any depth without recursion; it stopped at 64 levels, while `OPENFLOW3D_MCP_MAX_DEPTH` may be up to 10000.
+- **`fitDistribution`** keeps four significant figures for parameters under 0.1 (it rounded to four decimals), so samples of about 4e-5 fit as an exponential with their mean, not `{ exp: 0 }`. Parameters of 0.1 and over are rounded as before.
+- **`readEventLog`** drops a byte-order mark before reading a CSV (a BOM, then a blank line, was read as the header), and a JSON list is an error saying so, not "no t column".
+- **`connectMqtt`:** `open` is true only once the broker has accepted the connection (CONNACK), not as soon as the socket opens. Received frames are appended to a growing buffer; the pending bytes were copied again for every frame (a large packet in small frames took seconds).
+- **`LiveFleet`:** ids `1` and `"1"` are one vehicle, shown as `"1"`; they were two.
+- **Docs:** the shadow-mode figures are re-measured and the test now runs them: one false alarm in 120 healthy six-hour runs (the docs said none in 40; the test ran 12), every stoppage of 60 caught within 30 minutes. docs/ai.md lists `prove_scenario` and `size_line` among the tools that run as tasks, and the equipment tools among those on the quick worker. SECURITY.md says the task cap covers task-mode calls only, adds the plain-call cap, and says the duration limit covers the scenario's own `duration`.
+
 ## 1.0.0-rc.6 (2026-12-10)
 
 - **Pages: the evidence panel and equipment card in a runtime of their own.** `openflow3d build` uses the new `dist/standalone/scene-evidence.js` only for pages with a proof or equipment records; other pages keep `scene.js`, which no longer carries the panels, the hashing or the in-browser rerun (2 KiB smaller gzipped; `openwop-viewer.js` likewise). Budgets are unchanged; `scene-evidence.js` has its own, 285 KiB.
