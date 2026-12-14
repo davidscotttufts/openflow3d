@@ -87,11 +87,11 @@ Graders worked on main at 0d921aa, with no GPU and a software-WebGL browser. Eve
 
 ## Bundle sizes
 
-Two bundles are within 2 KiB of their budgets, so the next sizeable feature in either needs trims or a decision:
+`scene-evidence.js` is within 2 KiB of its budget, so the next sizeable feature there needs trims or a decision:
 
 | Bundle | Size (gzipped) | Budget |
 |---|---|---|
-| `openflow3d.js` | 304.4 KiB | 305 KiB |
+| `openflow3d.js` | 304.4 KiB | 310 KiB |
 | `scene-evidence.js` | 283.7 KiB | 285 KiB |
 | `openwop-viewer.js` | 281.3 KiB | 285 KiB |
 | `scene.js` | 281.1 KiB | 285 KiB |
@@ -99,4 +99,4 @@ Two bundles are within 2 KiB of their budgets, so the next sizeable feature in e
 | `worker.js` | 63.7 KiB | 80 KiB |
 | `openflow3d-tools.js` | 35.0 KiB | 40 KiB |
 
-Pages that show proofs or equipment records load `scene-evidence.js`; other pages load the smaller `scene.js` (#109). The `openflow3d.js` budget has been raised twice, from 285 to 300 and then 305 (#88), each time by the maintainer's decision.
+Pages that show proofs or equipment records load `scene-evidence.js`; other pages load the smaller `scene.js` (#109). The `openflow3d.js` budget has been raised three times, from 285 to 300, then 305 (#88), then 310 for round 7's correctness fixes, each time by the maintainer's decision.
