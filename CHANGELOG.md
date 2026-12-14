@@ -4,6 +4,8 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
 
 ## Unreleased
 
+- **Bundle budget:** `openflow3d.js` may now be 310 KiB gzipped (was 305), by the maintainer's decision, to fit round 7's correctness fixes in the engine and validator. `scene-evidence.js` may now be 287 KiB (was 285) for the same reason.
+
 ## 1.0.0-rc.6 (2026-12-10)
 
 - **Pages: the evidence panel and equipment card in a runtime of their own.** `openflow3d build` uses the new `dist/standalone/scene-evidence.js` only for pages with a proof or equipment records; other pages keep `scene.js`, which no longer carries the panels, the hashing or the in-browser rerun (2 KiB smaller gzipped; `openwop-viewer.js` likewise). Budgets are unchanged; `scene-evidence.js` has its own, 285 KiB.
