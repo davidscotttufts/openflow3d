@@ -19,7 +19,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 // The values FlowView accepts (kept equal to src/three's lists by a test).
 export const LIGHTING_PRESETS = ['daylight', 'studio', 'warehouse', 'flat'];
 export const HEAT_KINDS = ['congestion', 'utilisation'];
-export const VIEW_MODES = ['orbit', 'plan', 'ride'];
+export const VIEW_MODES = ['orbit', 'plan', 'ride', 'walk'];
 
 /** Throws on view settings FlowView would reject at page load (better at build time). */
 export function checkViewOptions(view = {}) {

@@ -4,6 +4,14 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
 
 ## Unreleased
 
+- **`renderAt(t)` gives the same picture for the same `t` in the ride and follow views with level-of-detail load models.** It chose each load's model from where the camera was before the camera moved, so the frame depended on the frame drawn before it. Seeking while paused had the same lag.
+- **Letter shortcuts work with Caps Lock.** K, N, P, H and S did nothing when the key came as a capital letter.
+- **Walk keys go by key position** (`KeyboardEvent.code`), so W, A, S, D, Q and E walk on AZERTY keyboards too. Events without a `code` use `key`, as before.
+- **Pages: every camera view.** `buildScenePage`'s `view.view` refused `walk`, and the page ignored `ride`. It now takes `orbit`, `plan`, `ride` (rides the first load once there is one) and `walk`. A test keeps the build's list equal to FlowView's.
+- **`dispose()` cleans up after itself.** A canvas you passed in gets back its own `tabindex`, `role`, `aria-label` and `aria-describedby` (it kept `tabindex 0` and pointed at a removed help element). The view's heat-map hook is removed from a shared `Timeline`; before, each view added one more hook, and each one threw away the timeline's spare runs. New `Timeline.offBuild(fn)`. `onBuild` with a function already added doesn't run it twice.
+- **Translation: the page's warm-up line** is the new `Strings.warmingUp` ("Warming up"). The line reads "Warming up: 00:05:00 / 00:15:00 (33%)"; it said "of" in English only.
+- **Smaller fixes.** A walker on a deck or stair that `setSurfaces` removes stands on what is under it now (it kept its height). The gallery's Shift+Tab, with focus outside its controls, goes to the last control (it went to the one before). `useFrameValue` uses the latest `equal` it is given. React's `ControlBar` clock shows 00:01:00 at 59.9999999 s, as `formatClock` does. The view uses `PCFShadowMap`; three.js r187 dropped `PCFSoftShadowMap` and warned on every page.
+
 ## 1.0.0-rc.6 (2026-12-10)
 
 - **Pages: the evidence panel and equipment card in a runtime of their own.** `openflow3d build` uses the new `dist/standalone/scene-evidence.js` only for pages with a proof or equipment records; other pages keep `scene.js`, which no longer carries the panels, the hashing or the in-browser rerun (2 KiB smaller gzipped; `openwop-viewer.js` likewise). Budgets are unchanged; `scene-evidence.js` has its own, 285 KiB.

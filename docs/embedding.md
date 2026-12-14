@@ -18,7 +18,7 @@ Hosts that allow only inline scripts can show it unchanged. The page reports its
 
 `models.json` maps model slots to files next to it, in the same format as `loadModels` (see [assets.md](assets.md)). Meshopt-compressed models add `'wasm-unsafe-eval'` to the policy, because the decoder is WebAssembly. Draco and KTX2 files need external decoder files, so `build` refuses them. Use `assets optimize` without `--ktx2` for embedded scenes.
 
-Options: `--title`, `--lighting daylight|studio|warehouse|flat`, `--heat congestion|utilisation`, `--speed n`, `--plan` (start in plan view) and `--dark`.
+Options: `--title`, `--lighting daylight|studio|warehouse|flat`, `--heat congestion|utilisation`, `--speed n`, `--plan` (start in plan view) and `--dark`. From code, `buildScenePage({ view: { view } })` takes any view `FlowView.setView` takes: `orbit`, `plan`, `ride` (rides the first load once there is one) or `walk`.
 
 ## The frame-by-frame contract
 
@@ -46,7 +46,7 @@ const timeline = new Timeline(build, { checkpoints: { every: 600, keep: 8 } });
 
 A simulation can't be copied, because its pending work holds closures. Instead, the timeline keeps spare runs parked at checkpoint times. `FlowView` prepares them while the browser is idle, using `timeline.warm(ms)`. A backward seek continues from the nearest parked run at or before the target, so it doesn't replay from zero. After 8 checkpoints (`keep`, at most 1000: each one is a whole simulation in memory) the spacing doubles. `warm(ms)` builds spare runs one at a time and advances them 250 steps at a time, so a call overruns its budget by at most one scenario build or 250 steps. Pages made by `build` use checkpoints every 1/8 of the run.
 
-`timeline.onBuild(fn)` runs `fn` on every simulation the timeline creates, including the spare runs. Use it for observers that must start at time 0.
+`timeline.onBuild(fn)` runs `fn` on every simulation the timeline creates, including the spare runs. Use it for observers that must start at time 0. Adding the same `fn` again doesn't run it twice. `timeline.offBuild(fn)` undoes one `onBuild(fn)`. A `FlowView` adds its heat-map hook once per timeline and removes it when the last view of that timeline is disposed.
 
 ## Controlling a framed scene
 

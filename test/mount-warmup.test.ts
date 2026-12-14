@@ -38,7 +38,7 @@ describe('mountScene warm-up', () => {
     expect(view.sim.time).toBe(0);
     expect(performance.now() - t0).toBeLessThan(5000);
     expect(view.playing).toBe(false);
-    expect(status()).toMatch(/^Warming up: 00:00:00 of 00:15:00 \(0%\)$/);
+    expect(status()).toMatch(/^Warming up: 00:00:00 \/ 00:15:00 \(0%\)$/);
     await vi.waitFor(() => expect(view.playing).toBe(true), { timeout: 30_000, interval: 20 });
     expect(status()).toBeNull();
     view.pause();

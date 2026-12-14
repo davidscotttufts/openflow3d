@@ -20,7 +20,7 @@ import {
   Vector3,
   WebGLRenderer,
   type LineBasicMaterial,
-  PCFSoftShadowMap,
+  PCFShadowMap,
   MeshBasicMaterial,
   DoubleSide,
   type Object3D,
@@ -202,6 +202,7 @@ export class FlowView {
   private pointerMoved = false;
   private readonly resizeObserver: ResizeObserver | null;
   private readonly ownsRenderer: boolean;
+  private readonly canvasAttrs: (string | null)[] = [];
   private mode: ViewMode = 'orbit';
   private running = false;
   private raf = 0;
@@ -271,7 +272,7 @@ export class FlowView {
     this.renderer.outputColorSpace = SRGBColorSpace;
     this.renderer.toneMapping = ACESFilmicToneMapping;
     this.renderer.shadowMap.enabled = this.theme.shadows && !low;
-    this.renderer.shadowMap.type = PCFSoftShadowMap;
+    this.renderer.shadowMap.type = PCFShadowMap;
     const canvas = this.renderer.domElement;
     canvas.style.display = 'block';
     canvas.style.width = '100%';
@@ -285,6 +286,8 @@ export class FlowView {
     this.liveEl = hidden(this.container);
     this.liveEl.setAttribute('aria-live', 'polite');
     this.liveEl.setAttribute('role', 'status');
+    // A caller's canvas gets its own attributes back on dispose.
+    for (const a of CANVAS_ATTRS) this.canvasAttrs.push(canvas.getAttribute(a));
     canvas.setAttribute('aria-label', this.strings.canvasLabel);
     if (this.keyboard) {
       canvas.tabIndex = 0;
@@ -383,7 +386,7 @@ export class FlowView {
     this.setHeat(opts.heat ?? null);
     this.syncFrame();
     // Heat maps must sample from time 0 in every run, or seeking would change them.
-    if (this.source instanceof Timeline) this.source.onBuild((sim) => monitor(sim));
+    if (this.source instanceof Timeline) this.source.onBuild(monitorHook);
     else monitor(this.sim);
     if (opts.startAt && opts.startAt > this.sim.time) this.seek(opts.startAt);
     this.scheduleWarm();
@@ -415,7 +418,7 @@ export class FlowView {
   private readonly onKeyDown = (e: KeyboardEvent) => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const t = this.strings;
-    if (this.walkKey(e.key, true)) {
+    if (this.walkKey(walkKeyOf(e), true)) {
       e.preventDefault();
       return;
     }
@@ -437,7 +440,9 @@ export class FlowView {
       this.controls.update();
     };
     let handled = true;
-    switch (e.key) {
+    // Letters work with Caps Lock or Shift held too.
+    const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+    switch (key) {
       case ' ':
       case 'k':
         if (this.running) this.pause();
@@ -454,7 +459,7 @@ export class FlowView {
         break;
       case ',':
       case '.':
-        this.seek(Math.max(0, this.sim.time + (e.key === '.' ? 10 : -10)));
+        this.seek(Math.max(0, this.sim.time + (key === '.' ? 10 : -10)));
         this.announce(t.time(clock(this.sim.time)));
         break;
       case 'n':
@@ -463,7 +468,7 @@ export class FlowView {
         if (!ids.length) break;
         const cur = this.loads.selectedId;
         let i = cur === null ? -1 : ids.findIndex((x) => x >= cur);
-        if (e.key === 'n') i = cur === null || i < 0 ? 0 : ids[i] === cur ? (i + 1) % ids.length : i;
+        if (key === 'n') i = cur === null || i < 0 ? 0 : ids[i] === cur ? (i + 1) % ids.length : i;
         else i = cur === null || i < 0 ? ids.length - 1 : (i - 1 + ids.length) % ids.length;
         this.select(ids[i]!);
         const l = this.selected;
@@ -590,6 +595,7 @@ export class FlowView {
     // Paused, the frame loop won't move a ride or follow camera: bring it along now (a no-op with nothing followed or ridden).
     if (!this.running) {
       this.updateFollow(1);
+      this.syncLoads();
       this.render();
     }
   }
@@ -603,6 +609,8 @@ export class FlowView {
     this.seek(t);
     this.controls.update();
     this.updateFollow(1);
+    // Level-of-detail models follow the camera's distance: choose them where the camera is now.
+    this.syncLoads();
     this.render();
   }
 
@@ -1213,7 +1221,7 @@ export class FlowView {
   }
 
   private readonly onKeyUp = (e: KeyboardEvent) => {
-    this.walkKey(e.key, false);
+    this.walkKey(walkKeyOf(e), false);
   };
 
   /**
@@ -1331,14 +1339,18 @@ export class FlowView {
       }
       v.update(node, sim);
     }
-    const old: InstancedMesh | null = this.loads.sync(sim, this.camera);
-    old?.dispose();
+    this.syncLoads();
     this.heatLayer.update(sim);
     this.updateCallouts();
     this.updateMarkers();
     this.updateHover();
     this.updateSelection();
     this.emit('frame', this);
+  }
+
+  private syncLoads(): void {
+    const old: InstancedMesh | null = this.loads.sync(this.sim, this.camera);
+    old?.dispose();
   }
 
   private updateSelection(): void {
@@ -1902,16 +1914,23 @@ export class FlowView {
     this.liveEl.remove();
     this.helpEl.remove();
     this.statsEl?.remove();
+    if (this.source instanceof Timeline) this.source.offBuild(monitorHook);
     if (this.ownsRenderer) {
       this.renderer.dispose();
       canvas.remove();
-    }
+    } else CANVAS_ATTRS.forEach((a, i) => (this.canvasAttrs[i] == null ? canvas.removeAttribute(a) : canvas.setAttribute(a, this.canvasAttrs[i]!)));
   }
 }
 
 let viewCount = 0;
 
-const VIEW_MODES: readonly ViewMode[] = ['orbit', 'plan', 'ride', 'walk'];
+/** The camera views `setView` takes (bin/build-scene.mjs keeps its list equal to this one; a test checks). */
+export const VIEW_MODES: readonly ViewMode[] = ['orbit', 'plan', 'ride', 'walk'];
+const CANVAS_ATTRS = ['tabindex', 'role', 'aria-describedby', 'aria-label'];
+/** One hook for every view of a timeline: added once, removed with the last view (Timeline counts them). */
+const monitorHook = (sim: Simulation): void => void monitor(sim);
+/** The walk key for a key event: letters by their place on the keyboard (so W A S D sit together on AZERTY too), else `key`. */
+const walkKeyOf = (e: KeyboardEvent): string => (/^Key[A-Z]$/.test(e.code ?? '') ? e.code[3]!.toLowerCase() : e.key);
 const HEAT_KINDS: readonly HeatKind[] = ['congestion', 'utilisation'];
 const WALK_KEYS = new Set(['arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'w', 'a', 's', 'd', 'q', 'e', 'shift']);
 const FLOOR = new Plane(new Vector3(0, 1, 0), 0);

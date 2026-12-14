@@ -62,6 +62,8 @@ export interface Strings {
   heatEquipment: string;
   controls: string;
   keyFigures: string;
+  /** The standalone page's warm-up progress line: "{warmingUp}: 00:05:00 / 00:15:00 (33%)". */
+  warmingUp: string;
   /** The evidence panel of a page built with a proof (`openflow3d build --proof`). */
   evidence: string;
   /** Button that repeats the proof's reference run in this browser. */
@@ -174,6 +176,7 @@ export const defaultStrings: Strings = {
   heatEquipment: 'Equipment',
   controls: 'Simulation controls',
   keyFigures: 'Key figures',
+  warmingUp: 'Warming up',
   evidence: 'Evidence',
   evidenceCheck: 'Check it in this browser',
   evidenceRunning: 'Running the reference run again…',

@@ -114,6 +114,13 @@ export class Walker {
   setSurfaces(surfaces: readonly WalkSurface[]): void {
     if (!Array.isArray(surfaces)) throw new TypeError('Walker.setSurfaces: surfaces must be a list of stairs and decks');
     this.surfaces = surfaces.map(checkSurface);
+    // Feet on a deck or stair that went away: stand on what is under them now.
+    let g = 0;
+    for (const s of this.surfaces) {
+      const h = surfaceHeight(s, this.x, this.z);
+      if (h !== null && h <= this.y + this.opts.step) g = Math.max(g, h);
+    }
+    this.y = g;
   }
 
   /**

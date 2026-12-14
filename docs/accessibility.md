@@ -16,7 +16,9 @@ The view's canvas can take focus (Tab). It announces itself as "Simulation view"
 | H | Cycle the heat map |
 | S | Read a summary of what is on screen |
 
-To turn the keys off, pass `keyboard: false`. The canvas then becomes a named image.
+Letter keys work with Caps Lock on. The walk letters go by where the key is, not what it types, so on an AZERTY keyboard the keys in the W, A, S, D places walk too.
+
+To turn the keys off, pass `keyboard: false`. The canvas then becomes a named image. With a canvas you pass in (`renderer`), `dispose()` gives it back the `tabindex`, `role`, `aria-label` and `aria-describedby` it had.
 
 ## Screen readers
 
@@ -35,7 +37,7 @@ To decide for the user, pass `reducedMotion: true | false`. An explicit `autopla
 
 ## Translation
 
-All the view's text is in `Strings`: the canvas name, keyboard help, heat-map legend, summary phrases, control labels, the default load label and equipment tooltips (`loadAt`, `loadTo`, `loadInSystem`, `duration`, `nodeStation`, `nodeAisle`, `nodeConveyor`), and the React kit's labels (`restart`, `inspectorAt`, `chartSummary`, `capacityTitle`, …). Every entry has an English default. To translate, pass the entries you change:
+All the view's text is in `Strings`: the canvas name, keyboard help, heat-map legend, summary phrases, control labels, the default load label and equipment tooltips (`loadAt`, `loadTo`, `loadInSystem`, `duration`, `nodeStation`, `nodeAisle`, `nodeConveyor`), the standalone page's warm-up line (`warmingUp`), and the React kit's labels (`restart`, `inspectorAt`, `chartSummary`, `capacityTitle`, …). Every entry has an English default. To translate, pass the entries you change:
 
 ```ts
 new FlowView({ container, source, strings: { canvasLabel: 'Simulationsansicht', paused: 'Pausiert', loadsInSystem: (n) => `${n} Ladungen im System` } });

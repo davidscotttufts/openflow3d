@@ -40,7 +40,7 @@ export function ControlBar(props: ControlBarProps): JSX.Element | null {
   const view = useView(props.view);
   const state = useFrameValue(
     view,
-    (v) => ({ playing: v.playing, time: Math.floor(v.time), speed: v.speed, mode: v.view, lagging: v.lagging, heat: v.heat ?? null }),
+    (v) => ({ playing: v.playing, time: Math.floor(v.time + 1e-6), speed: v.speed, mode: v.view, lagging: v.lagging, heat: v.heat ?? null }),
     100,
     (a, b) => a.playing === b.playing && a.time === b.time && a.speed === b.speed && a.mode === b.mode && a.lagging === b.lagging && a.heat === b.heat,
   );
