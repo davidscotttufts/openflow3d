@@ -1,25 +1,14 @@
 import { type Dist, checkDist, mean as distMean } from '../core/dist.js';
 import { editDistance } from '../core/keys.js';
-import { vec3 } from '../core/math.js';
 import { overlappingShifts } from '../core/shifts.js';
-import { Path } from '../core/path.js';
 import { type PolicyKind, hasPolicy, makePolicy, policyNames } from '../core/policy.js';
 import '../core/policies.js';
 import { SCENARIO_LIMITS } from './limits.js';
 import type { PathSpec, ScenarioSpec } from './spec.js';
+import { ScenarioError, type ScenarioIssue } from './error.js';
+import { buildPath } from './build-path.js';
 
-export interface ScenarioIssue {
-  /** Where the problem is, like "nodes[3].exits[1]". */
-  path: string;
-  message: string;
-}
-
-export class ScenarioError extends Error {
-  constructor(readonly issues: ScenarioIssue[]) {
-    super(`Invalid scenario:\n${issues.map((i) => `  ${i.path}: ${i.message}`).join('\n')}`);
-    this.name = 'ScenarioError';
-  }
-}
+export { ScenarioError, type ScenarioIssue };
 
 export { SCENARIO_LIMITS } from './limits.js';
 
@@ -723,18 +712,6 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
       });
   }
   return issues;
-}
-
-/** The path a path spec describes (re-exported by build.ts). */
-export function buildPath(p: PathSpec): Path {
-  const b = Path.from(vec3(...p.start), p.heading ?? 0);
-  for (const seg of p.segments) {
-    if ('straight' in seg) b.straight(seg.straight);
-    else if ('arc' in seg) b.arc(seg.arc[0], seg.arc[1], seg.arc[2] ?? 0);
-    else if ('climb' in seg) b.climb(seg.climb[0], seg.climb[1]);
-    else b.to(vec3(...seg.to));
-  }
-  return b.build();
 }
 
 /**
