@@ -40,7 +40,7 @@ Sizes on main c25aa4e (with #134) and the version bumped to rc.7 (`npm run build
 |---|---|---|
 | `openflow3d.js` | 308.5 KiB | 310 KiB |
 | `openwop-viewer.js` | 284.2 KiB | 285 KiB |
-| `scene-cinema.js` (new since rc.7) | 352.5 KiB | 358 KiB |
+| `scene-cinema.js` (new since rc.7) | 352.8 KiB | 358 KiB |
 | `scene-evidence.js` | 278.0 KiB | 287 KiB |
 | `scene.js` | 274.8 KiB | 285 KiB |
 | `view.js` | 255.9 KiB | 285 KiB |

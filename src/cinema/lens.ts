@@ -47,16 +47,20 @@ const AO = `${HEAD}${DEPTH}
 uniform vec2 px; // one pixel of the depth picture
 uniform vec2 size; // of this picture
 uniform float radius;
-vec3 at( vec2 uv ) { float z = metres( uv ); return vec3( ( uv * 2.0 - 1.0 ) * cam.zw * z, -z ); }
+// Where the surface seen at \`uv\` is. Read at the middle of a depth pixel: this picture is half the size, so its own
+// pixels fall on the edge between two of them, and rounding would pick the same one twice on some rows.
+vec3 at( vec2 uv ) { uv = ( floor( uv / px + 0.25 ) + 0.5 ) * px; float z = metres( uv ); return vec3( ( uv * 2.0 - 1.0 ) * cam.zw * z, -z ); }
 void main() {
   vec3 p = at( vUv );
   if ( -p.z > 400.0 ) { outColor = vec4( 1.0, -p.z, 0.0, 1.0 ); return; }
   // The surface's normal from the nearer neighbour on each side, so edges stay crisp.
   vec3 l = p - at( vUv - vec2( px.x, 0. ) ), r = at( vUv + vec2( px.x, 0. ) ) - p;
   vec3 b = p - at( vUv - vec2( 0., px.y ) ), t = at( vUv + vec2( 0., px.y ) ) - p;
-  vec3 n = normalize( cross( abs( l.z ) < abs( r.z ) ? l : r, abs( b.z ) < abs( t.z ) ? b : t ) );
+  bool useL = vUv.x > 1.0 - px.x || ( vUv.x > px.x && abs( l.z ) < abs( r.z ) );
+  bool useB = vUv.y > 1.0 - px.y || ( vUv.y > px.y && abs( b.z ) < abs( t.z ) );
+  vec3 n = normalize( cross( useL ? l : r, useB ? b : t ) );
   float a = ign( gl_FragCoord.xy ) * 6.2831853;
-  float sum = 0.0;
+  float sum = 0.0, used = 0.0;
   const int N = 14;
   float reach = radius / ( -p.z * cam.w * 2.0 ); // share of the picture's height
   reach = min( reach, 0.22 );
@@ -64,12 +68,16 @@ void main() {
     float f = ( float( i ) + 0.5 ) / float( N );
     float th = a + float( i ) * 2.3999632;
     vec2 o = vec2( cos( th ), sin( th ) ) * f * reach;
-    vec3 v = at( vUv + o * vec2( size.y / size.x, 1.0 ) ) - p;
+    vec2 uv = vUv + o * vec2( size.y / size.x, 1.0 );
+    // Nothing is known beyond the picture's edge: counting it darkens a band along the edge.
+    if ( uv != clamp( uv, 0.0, 1.0 ) ) continue;
+    used += 1.0;
+    vec3 v = at( uv ) - p;
     float d2 = dot( v, v );
     float w = max( 0.0, 1.0 - d2 / ( radius * radius ) );
     sum += max( 0.0, dot( v, n ) - 0.004 * -p.z * 0.35 - 0.01 ) / ( sqrt( d2 ) + 0.02 ) * w;
   }
-  float ao = max( 0.0, 1.0 - sum * 2.1 / float( N ) );
+  float ao = max( 0.0, 1.0 - sum * 2.1 / max( used, 1.0 ) );
   outColor = vec4( mix( ao, 1.0, smoothstep( 120.0, 260.0, -p.z ) ), -p.z, 0.0, 1.0 );
 }`;
 
