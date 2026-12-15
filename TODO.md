@@ -24,5 +24,5 @@ Open work for openflow3d, as of December 15, 2026. The current state is in [STAT
 - [ ] Test the WebGPU renderer on a machine with a GPU (graded B without one)
 - [ ] Publish `openflow3d-gym` to PyPI, and attach a versioned results file to a release
 - [ ] Find a site for the first published calibration against real data
-- [ ] Tag and publish 1.0.0-rc.7 to npm (`next`), then decide when `latest` moves off 1.0.0-rc.2
+- [ ] Decide when npm `latest` moves off 1.0.0-rc.2 (1.0.0-rc.7 is on `next`)
 - [ ] Bundle headroom: `openwop-viewer.js` is at 284.2 of 285 KiB (0.8 KiB left) and `openflow3d.js` at 308.5 of 310 KiB (1.5 KiB left). The next feature in either needs trims or a budget decision
