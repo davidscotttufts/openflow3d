@@ -86,7 +86,7 @@ This writes the entry page of an OpenWOP `frontend-plugin` pack (`surface: "arti
 
 ## Filming: a scripted camera
 
-`openflow3d build scenario.json --cinema film.json` adds a camera path, a sky, docking trucks and a building cutaway to the page, all read from `t`, so `render(t)` and the capture script below work the same. See [cinema.md](cinema.md).
+`openflow3d build scenario.json --cinema film.json` adds a camera path, a sky, docking trucks and a building cutaway to the page, all read from `t`, so `render(t)` and the capture script below work the same. Its models and logo come from `--assets <folder>`. See [cinema.md](cinema.md).
 
 ## Capturing video
 

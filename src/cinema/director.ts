@@ -2,15 +2,22 @@
 // on a FlowView, all read from the view's simulation time. It draws through
 // `FlowView.renderWith`, so live playback, seeking, `renderAt(t)` and the
 // `window.render(t)` capture contract all show the same frame for the same t.
-import type { PerspectiveCamera, Scene, WebGLRenderer } from 'three';
+import { Color, type PerspectiveCamera, type Scene, type Texture, Vector3, type WebGLRenderer } from 'three';
 import { type RenderHookOptions, installRenderHook } from '../three/render-hook.js';
 import type { FlowView } from '../three/view.js';
 import { type CameraPose, CameraPath, type Shot, type TargetPose, type TargetResolver } from './camera.js';
 import type { Dollhouse, WallFader } from './cutaway.js';
 import type { EnvironmentSpec, SkyState } from './environment.js';
+import { type LookSpec, type LookState, lookAt } from './look.js';
+import { Lens } from './lens.js';
+import type { FloorMirror } from './mirror.js';
+import { SkyLight } from './light.js';
 import { type QualityName, applyQuality } from './quality.js';
-import { CinemaSky, type SkyOptions } from './sky.js';
+import { CinemaSky, type SkyOptions, skyLights } from './sky.js';
 import { simTarget } from './targets.js';
+
+const WHITE = new Color();
+const AT = new Vector3();
 
 /** Something drawn each frame from the time (a truck, a person, a light): called with t before the camera is set. */
 export type CinemaActor = (t: number, cinema: Cinema) => void;
@@ -21,6 +28,16 @@ export interface CinemaOptions {
   /** Sky, sun and weather. Without it, the view's lighting stays as it is. */
   sky?: EnvironmentSpec | null;
   skyOptions?: SkyOptions;
+  /**
+   * Cinematic light and lens: reflections and soft light from the film's own
+   * sky, glow, ambient occlusion, depth of field and a filmic grade. true for
+   * the defaults. The 'draft' and 'phone' qualities keep the light and skip the lens.
+   */
+  look?: LookSpec | boolean | null;
+  /** A floor's reflection to draw first while the look is indoors (`makeInterior` makes one). Only where the lens is used. */
+  mirror?: FloorMirror | null;
+  /** Called each frame with the look and how dark it is outside (0 day, 1 night): for lamps and windows. */
+  onLook?: (look: LookState, night: number) => void;
   /** A quality preset to apply (pixel ratio, shadows). */
   quality?: QualityName | null;
   dollhouse?: Dollhouse | null;
@@ -56,6 +73,13 @@ export class Cinema {
   private active: boolean;
   private lastPose: CameraPose | null = null;
   private lastSky: SkyState | null = null;
+  private readonly lookSpec: LookSpec | null;
+  private lastLook: LookState | null = null;
+  private lens: Lens | null = null;
+  private skyLight: SkyLight | null = null;
+  private lensOn = true;
+  private before: { environment: Texture | null; intensity: number; sun: [number, number, number, number, number, number, number, number, number] | null } | null = null;
+  private focusDistance = 10;
   private readonly caption: HTMLElement | null;
   private captionKey = '';
   private readonly fov0: number;
@@ -73,7 +97,10 @@ export class Cinema {
     this.fov0 = view.perspective.fov;
     const still = typeof location !== 'undefined' && new URLSearchParams(location.search).has('still');
     this.reducedMotion = opts.reducedMotion ?? (view.reducedMotion || still);
-    this.sky = opts.sky ? new CinemaSky(opts.sky, view.scene, opts.skyOptions) : null;
+    this.lookSpec = opts.look ? (opts.look === true ? {} : opts.look) : null;
+    if (this.lookSpec) lookAt(this.lookSpec, 0);
+    const sky = opts.sky ?? (this.lookSpec ? {} : null);
+    this.sky = sky ? new CinemaSky(sky, view.scene, { ...(this.lookSpec ? { clouds: true, size: 260 } : {}), ...opts.skyOptions }) : null;
     if (opts.quality) this.setQuality(opts.quality);
     for (const a of opts.actors ?? []) this.actors.push(a);
     // Captions: over the canvas, announced politely once per shot.
@@ -84,7 +111,7 @@ export class Cinema {
       this.caption.setAttribute('role', 'status');
       this.caption.setAttribute('aria-live', 'polite');
       this.caption.style.cssText =
-        'position:absolute;left:50%;bottom:7%;transform:translateX(-50%);max-width:min(80%,720px);padding:10px 18px;border-radius:10px;background:rgba(12,16,22,.68);color:#f4f6f8;font:600 20px/1.35 system-ui,sans-serif;text-align:center;pointer-events:none;z-index:2;display:none';
+        'position:absolute;left:5%;bottom:8%;max-width:min(78%,640px);padding:14px 20px 14px 18px;border-left:4px solid var(--of3d-caption-accent,#e8b51e);background:linear-gradient(90deg,rgba(10,13,18,.82),rgba(10,13,18,.5));color:#f6f7f8;font:650 24px/1.25 system-ui,sans-serif;letter-spacing:-.01em;text-align:left;pointer-events:none;z-index:2;display:none';
       host.append(this.caption);
     } else this.caption = null;
     view.renderWith((renderer, scene, camera) => this.step(renderer, scene, camera as PerspectiveCamera));
@@ -125,6 +152,10 @@ export class Cinema {
   }
   get skyState(): SkyState | null {
     return this.lastSky;
+  }
+  /** The look last drawn (null without one). */
+  get lookState(): LookState | null {
+    return this.lastLook;
   }
 
   /** True while the path drives the camera. Set it to take the camera back, or give it to the viewer. */
@@ -169,6 +200,7 @@ export class Cinema {
   /** Apply a quality preset and resize the view. */
   setQuality(name: QualityName): void {
     applyQuality(this.view.renderer, this.view.scene, name);
+    this.lensOn = name === 'standard' || name === 'final';
     this.view.resize();
   }
 
@@ -208,8 +240,23 @@ export class Cinema {
     this.caption?.remove();
     this.opts.dollhouse?.reset();
     this.opts.fader?.reset();
-    this.sky?.dispose();
+    this.lens?.dispose();
+    this.skyLight?.dispose();
     const v = this.view;
+    if (this.before) {
+      v.scene.environment = this.before.environment;
+      v.scene.environmentIntensity = this.before.intensity;
+      const { sun } = skyLights(v.scene);
+      const b = this.before.sun;
+      if (sun && b) {
+        const c = sun.shadow.camera;
+        [c.left, c.right, c.top, c.bottom, c.near, c.far] = b.slice(0, 6) as [number, number, number, number, number, number];
+        c.updateProjectionMatrix();
+        sun.target.position.set(b[6], b[7], b[8]);
+        sun.target.updateMatrixWorld();
+      }
+    }
+    this.sky?.dispose();
     v.controls.enabled = true;
     v.perspective.fov = this.fov0;
     v.perspective.updateProjectionMatrix();
@@ -236,8 +283,75 @@ export class Cinema {
   private step(renderer: WebGLRenderer, scene: Scene, camera: PerspectiveCamera): void {
     const t = this.exact ?? this.view.time;
     this.apply(t, renderer, camera);
-    if (this.opts.render) this.opts.render(renderer, scene, camera);
-    else renderer.render(scene, camera);
+    if (this.opts.render) return this.opts.render(renderer, scene, camera);
+    // The lens needs WebGL and a perspective camera (not the plan view).
+    if (this.lastLook && this.lensOn && (renderer as { isWebGLRenderer?: boolean }).isWebGLRenderer && camera.isPerspectiveCamera) {
+      this.opts.mirror?.render(renderer, scene, camera, Math.max(0, this.lastLook.interior * 2 - 1));
+      this.lens ??= new Lens(renderer);
+      this.lens.render(scene, camera, this.lastLook, this.lastSky?.exposure ?? 1, this.focusDistance);
+    } else renderer.render(scene, camera);
+  }
+
+  /** Light the scene for the look at time t: the environment picture, the sun or the hall's lights, and shadows fitted to the shot. */
+  private light(t: number, renderer: WebGLRenderer, camera: PerspectiveCamera, target: { x: number; y: number; z: number }): void {
+    const look = (this.lastLook = lookAt(this.lookSpec, t));
+    const sky = this.lastSky!;
+    const scene = this.view.scene;
+    const { sun, hemisphere } = skyLights(scene);
+    if (!this.before) {
+      const c = sun?.shadow.camera;
+      this.before = {
+        environment: scene.environment,
+        intensity: scene.environmentIntensity,
+        sun: sun && c ? [c.left, c.right, c.top, c.bottom, c.near, c.far, sun.target.position.x, sun.target.position.y, sun.target.position.z] : null,
+      };
+    }
+    const k = look.interior;
+    const mix = (a: number, b: number) => a + (b - a) * k;
+    if ((renderer as { isWebGLRenderer?: boolean }).isWebGLRenderer) {
+      this.skyLight ??= new SkyLight(renderer);
+      scene.environment = this.skyLight.at(sky, k, this.opts.sky?.seed ?? 1);
+      // Night skies light little; a hall's lamps the same day and night.
+      scene.environmentIntensity = mix(0.95, 1.0);
+      // The hemisphere light would light everything twice: keep a little, for colour in deep shade.
+      if (hemisphere) hemisphere.intensity *= mix(0.16, 0.2);
+    }
+    if (sun) {
+      const d = sky.sun.direction;
+      const dir = new Vector3(mix(d.x, 0.22), mix(Math.max(0.08, d.y), 1), mix(d.z, 0.3)).normalize();
+      // A low sun is warmer the warmer the look; a hall's lamps are nearly white.
+      sun.color.lerp(WHITE.set(0xffab58), (1 - k) * Math.min(1, Math.max(0, look.warmth) * 2.4) * Math.min(1, Math.max(0, (0.55 - d.y) / 0.4)));
+      sun.color.lerp(WHITE.set(0xfff6ea), k);
+      sun.intensity = mix(sun.intensity * 1.75, 1.5);
+      // Shadows cover what the shot looks at, sharper the closer it is. The size goes in
+      // steps and the middle in whole shadow pixels, so edges don't crawl as the camera moves.
+      const dist = camera.position.distanceTo(AT.set(target.x, target.y, target.z));
+      const r = Math.min(150, Math.max(12, 12 * Math.pow(1.35, Math.ceil(Math.log(Math.max(1, (dist * 1.25 + 6) / 12)) / Math.log(1.35)))));
+      const mid = AT.lerp(camera.position, 0.28);
+      mid.y = Math.min(6, Math.max(-1, mid.y));
+      const right = new Vector3(0, 1, 0).cross(dir).normalize();
+      const up = new Vector3().crossVectors(dir, right);
+      const texel = (2 * r) / sun.shadow.mapSize.x;
+      const a = Math.round(mid.dot(right) / texel) * texel;
+      const b = Math.round(mid.dot(up) / texel) * texel;
+      const c = mid.dot(dir);
+      mid.set(0, 0, 0).addScaledVector(right, a).addScaledVector(up, b).addScaledVector(dir, c);
+      sun.target.position.copy(mid);
+      sun.position.copy(mid).addScaledVector(dir, 2 * r + 60);
+      sun.target.updateMatrixWorld();
+      sun.updateMatrixWorld();
+      const cam = sun.shadow.camera;
+      cam.left = cam.bottom = -r;
+      cam.right = cam.top = r;
+      cam.near = 1;
+      cam.far = 4 * r + 120;
+      cam.updateProjectionMatrix();
+      sun.shadow.normalBias = texel * 1.2;
+    }
+    if (k > 0.5) this.sky!.clearAir();
+    const elevation = (sky.sun.elevation * 180) / Math.PI;
+    const n = Math.min(1, Math.max(0, (12 - elevation) / 16));
+    this.opts.onLook?.(look, n * n * (3 - 2 * n));
   }
 
   private apply(t: number, renderer: WebGLRenderer, camera: PerspectiveCamera): void {
@@ -263,6 +377,8 @@ export class Cinema {
     }
     this.opts.fader?.update(camera.position, target, t);
     if (this.sky) this.lastSky = this.sky.update(t, camera.position, { renderer, still: this.reducedMotion });
+    this.focusDistance = Math.hypot(camera.position.x - target.x, camera.position.y - target.y, camera.position.z - target.z);
+    if (this.lookSpec && this.sky) this.light(t, renderer, camera, target);
     this.updateCaption(t);
   }
 
@@ -284,7 +400,7 @@ export class Cinema {
     if (c.caption) {
       const s = document.createElement('div');
       s.textContent = c.caption;
-      s.style.cssText = 'font-weight:400;font-size:15px;opacity:.9';
+      s.style.cssText = 'font-weight:400;font-size:15px;line-height:1.4;letter-spacing:0;margin-top:3px;opacity:.92';
       el.append(s);
     }
   }

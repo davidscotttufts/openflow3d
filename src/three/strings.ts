@@ -60,6 +60,8 @@ export interface Strings {
   cameraGroup: string;
   cameraFilm: string;
   cameraFree: string;
+  /** Heads the credits of a film's models. */
+  modelCredits: string;
   heatGroup: string;
   heatOff: string;
   heatConveyors: string;
@@ -208,6 +210,7 @@ export const defaultStrings: Strings = {
   cameraGroup: 'Camera',
   cameraFilm: 'Film',
   cameraFree: 'Free',
+  modelCredits: 'Model credits',
   heatGroup: 'Heat',
   heatOff: 'Off',
   heatConveyors: 'Conveyors',

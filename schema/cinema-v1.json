@@ -173,7 +173,7 @@
                                   "minLength": 1
                                 }
                               ],
-                              "description": "A point [x, y, z], or the name of something that moves: \"node:<id>\", \"load:<id>\", \"vehicle:<fleet>/<i>\", \"truck:<dock id>\", \"selected\"."
+                              "description": "A point [x, y, z], or the name of something that moves: \"node:<id>\", \"load:<id>\", \"vehicle:<fleet>/<i>\", \"truck:<dock id>\", \"loader:<dock id>\", \"selected\"."
                             }
                           }
                         }
@@ -302,7 +302,7 @@
                             "minLength": 1
                           }
                         ],
-                        "description": "A point [x, y, z], or the name of something that moves: \"node:<id>\", \"load:<id>\", \"vehicle:<fleet>/<i>\", \"truck:<dock id>\", \"selected\"."
+                        "description": "A point [x, y, z], or the name of something that moves: \"node:<id>\", \"load:<id>\", \"vehicle:<fleet>/<i>\", \"truck:<dock id>\", \"loader:<dock id>\", \"selected\"."
                       },
                       "radius": {
                         "type": "number",
@@ -459,7 +459,7 @@
                             "minLength": 1
                           }
                         ],
-                        "description": "A point [x, y, z], or the name of something that moves: \"node:<id>\", \"load:<id>\", \"vehicle:<fleet>/<i>\", \"truck:<dock id>\", \"selected\"."
+                        "description": "A point [x, y, z], or the name of something that moves: \"node:<id>\", \"load:<id>\", \"vehicle:<fleet>/<i>\", \"truck:<dock id>\", \"loader:<dock id>\", \"selected\"."
                       }
                     }
                   },
@@ -585,7 +585,7 @@
                             "minLength": 1
                           }
                         ],
-                        "description": "A point [x, y, z], or the name of something that moves: \"node:<id>\", \"load:<id>\", \"vehicle:<fleet>/<i>\", \"truck:<dock id>\", \"selected\"."
+                        "description": "A point [x, y, z], or the name of something that moves: \"node:<id>\", \"load:<id>\", \"vehicle:<fleet>/<i>\", \"truck:<dock id>\", \"loader:<dock id>\", \"selected\"."
                       },
                       "distance": {
                         "type": "number",
@@ -857,7 +857,7 @@
                             "minLength": 1
                           }
                         ],
-                        "description": "A point [x, y, z], or the name of something that moves: \"node:<id>\", \"load:<id>\", \"vehicle:<fleet>/<i>\", \"truck:<dock id>\", \"selected\"."
+                        "description": "A point [x, y, z], or the name of something that moves: \"node:<id>\", \"load:<id>\", \"vehicle:<fleet>/<i>\", \"truck:<dock id>\", \"loader:<dock id>\", \"selected\"."
                       }
                     }
                   }
@@ -898,7 +898,7 @@
                         "minLength": 1
                       }
                     ],
-                    "description": "A point [x, y, z], or the name of something that moves: \"node:<id>\", \"load:<id>\", \"vehicle:<fleet>/<i>\", \"truck:<dock id>\", \"selected\"."
+                    "description": "A point [x, y, z], or the name of something that moves: \"node:<id>\", \"load:<id>\", \"vehicle:<fleet>/<i>\", \"truck:<dock id>\", \"loader:<dock id>\", \"selected\"."
                   },
                   "distance": {
                     "type": "number",
@@ -1174,9 +1174,54 @@
               "height": {
                 "type": "number",
                 "exclusiveMinimum": 0
+              },
+              "kind": {
+                "enum": [
+                  "dock",
+                  "door"
+                ]
+              },
+              "label": {
+                "type": "string",
+                "description": "The number over a dock door. Default: its place in the list."
+              },
+              "closed": {
+                "type": "boolean"
+              },
+              "trailer": {
+                "type": "boolean",
+                "description": "A trailer left on this dock (scenery)."
               }
             }
           }
+        },
+        "style": {
+          "enum": [
+            "plain",
+            "warehouse"
+          ],
+          "description": "warehouse: cladding, parapet, dock shelters, doors, signs, roof steel and lights."
+        },
+        "sign": {
+          "anyOf": [
+            {
+              "const": false
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "at": {
+                  "type": "number",
+                  "description": "Where along the dock wall its middle is."
+                }
+              }
+            }
+          ]
+        },
+        "office": {
+          "type": "boolean",
+          "description": "An office annexe on the x1 side."
         }
       }
     },
@@ -1286,6 +1331,1086 @@
     "speed": {
       "type": "number",
       "exclusiveMinimum": 0
+    },
+    "look": {
+      "description": "Light and lens: reflections, glow, ambient occlusion, depth of field, grading. true for the defaults.",
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "preset": {
+              "enum": [
+                "natural",
+                "golden",
+                "interior",
+                "crisp"
+              ]
+            },
+            "interior": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    },
+                    "minItems": 2,
+                    "maxItems": 2
+                  },
+                  "minItems": 1
+                }
+              ],
+              "description": "0 to 1, or [time, value] pairs."
+            },
+            "exposure": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    },
+                    "minItems": 2,
+                    "maxItems": 2
+                  },
+                  "minItems": 1
+                }
+              ],
+              "description": "0.05 to 20, or [time, value] pairs."
+            },
+            "contrast": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    },
+                    "minItems": 2,
+                    "maxItems": 2
+                  },
+                  "minItems": 1
+                }
+              ],
+              "description": "0.2 to 3, or [time, value] pairs."
+            },
+            "saturation": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    },
+                    "minItems": 2,
+                    "maxItems": 2
+                  },
+                  "minItems": 1
+                }
+              ],
+              "description": "0 to 3, or [time, value] pairs."
+            },
+            "warmth": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    },
+                    "minItems": 2,
+                    "maxItems": 2
+                  },
+                  "minItems": 1
+                }
+              ],
+              "description": "-1 to 1, or [time, value] pairs."
+            },
+            "bloom": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    },
+                    "minItems": 2,
+                    "maxItems": 2
+                  },
+                  "minItems": 1
+                }
+              ],
+              "description": "0 to 1, or [time, value] pairs."
+            },
+            "occlusion": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    },
+                    "minItems": 2,
+                    "maxItems": 2
+                  },
+                  "minItems": 1
+                }
+              ],
+              "description": "0 to 1, or [time, value] pairs."
+            },
+            "vignette": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    },
+                    "minItems": 2,
+                    "maxItems": 2
+                  },
+                  "minItems": 1
+                }
+              ],
+              "description": "0 to 1, or [time, value] pairs."
+            },
+            "blur": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    },
+                    "minItems": 2,
+                    "maxItems": 2
+                  },
+                  "minItems": 1
+                }
+              ],
+              "description": "0 to 1, or [time, value] pairs."
+            },
+            "focus": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    },
+                    "minItems": 2,
+                    "maxItems": 2
+                  },
+                  "minItems": 1
+                }
+              ],
+              "description": "0 to 10000, or [time, value] pairs."
+            }
+          }
+        }
+      ]
+    },
+    "theme": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "colors": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "wall": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 16777215
+                },
+                {
+                  "type": "string",
+                  "pattern": "^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$"
+                }
+              ]
+            },
+            "band": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 16777215
+                },
+                {
+                  "type": "string",
+                  "pattern": "^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$"
+                }
+              ]
+            },
+            "plinth": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 16777215
+                },
+                {
+                  "type": "string",
+                  "pattern": "^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$"
+                }
+              ]
+            },
+            "roof": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 16777215
+                },
+                {
+                  "type": "string",
+                  "pattern": "^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$"
+                }
+              ]
+            },
+            "door": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 16777215
+                },
+                {
+                  "type": "string",
+                  "pattern": "^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$"
+                }
+              ]
+            },
+            "floor": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 16777215
+                },
+                {
+                  "type": "string",
+                  "pattern": "^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$"
+                }
+              ]
+            },
+            "line": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 16777215
+                },
+                {
+                  "type": "string",
+                  "pattern": "^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$"
+                }
+              ]
+            },
+            "walkway": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 16777215
+                },
+                {
+                  "type": "string",
+                  "pattern": "^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$"
+                }
+              ]
+            },
+            "steel": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 16777215
+                },
+                {
+                  "type": "string",
+                  "pattern": "^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$"
+                }
+              ]
+            },
+            "rack": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 16777215
+                },
+                {
+                  "type": "string",
+                  "pattern": "^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$"
+                }
+              ]
+            },
+            "beam": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 16777215
+                },
+                {
+                  "type": "string",
+                  "pattern": "^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$"
+                }
+              ]
+            },
+            "yard": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 16777215
+                },
+                {
+                  "type": "string",
+                  "pattern": "^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$"
+                }
+              ]
+            },
+            "yardLine": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 16777215
+                },
+                {
+                  "type": "string",
+                  "pattern": "^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$"
+                }
+              ]
+            },
+            "safety": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 16777215
+                },
+                {
+                  "type": "string",
+                  "pattern": "^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$"
+                }
+              ]
+            },
+            "accent": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 16777215
+                },
+                {
+                  "type": "string",
+                  "pattern": "^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$"
+                }
+              ]
+            },
+            "vest": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 16777215
+                },
+                {
+                  "type": "string",
+                  "pattern": "^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$"
+                }
+              ]
+            },
+            "cab": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 16777215
+                },
+                {
+                  "type": "string",
+                  "pattern": "^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$"
+                }
+              ]
+            },
+            "trailer": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 16777215
+                },
+                {
+                  "type": "string",
+                  "pattern": "^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$"
+                }
+              ]
+            },
+            "stripe": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 16777215
+                },
+                {
+                  "type": "string",
+                  "pattern": "^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$"
+                }
+              ]
+            }
+          }
+        },
+        "surfaces": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "floor": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "map": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "A file name in the film folder, a URL or a data: URL."
+                },
+                "tile": {
+                  "type": "number",
+                  "minimum": 0.01,
+                  "description": "Metres a tile of the picture covers."
+                },
+                "roughness": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "metalness": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "texture": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                }
+              }
+            },
+            "wall": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "map": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "A file name in the film folder, a URL or a data: URL."
+                },
+                "tile": {
+                  "type": "number",
+                  "minimum": 0.01,
+                  "description": "Metres a tile of the picture covers."
+                },
+                "roughness": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "metalness": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "texture": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                }
+              }
+            },
+            "yard": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "map": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "A file name in the film folder, a URL or a data: URL."
+                },
+                "tile": {
+                  "type": "number",
+                  "minimum": 0.01,
+                  "description": "Metres a tile of the picture covers."
+                },
+                "roughness": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "metalness": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "texture": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                }
+              }
+            },
+            "apron": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "map": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "A file name in the film folder, a URL or a data: URL."
+                },
+                "tile": {
+                  "type": "number",
+                  "minimum": 0.01,
+                  "description": "Metres a tile of the picture covers."
+                },
+                "roughness": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "metalness": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "texture": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                }
+              }
+            },
+            "grass": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "map": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "A file name in the film folder, a URL or a data: URL."
+                },
+                "tile": {
+                  "type": "number",
+                  "minimum": 0.01,
+                  "description": "Metres a tile of the picture covers."
+                },
+                "roughness": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "metalness": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "texture": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                }
+              }
+            }
+          }
+        },
+        "logo": {
+          "type": "object",
+          "required": [
+            "src"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "src": {
+              "type": "string",
+              "minLength": 1,
+              "description": "A file name in the film folder, a URL or a data: URL."
+            },
+            "aspect": {
+              "type": "number",
+              "minimum": 0.01
+            },
+            "width": {
+              "type": "number",
+              "minimum": 0.1
+            },
+            "trailers": {
+              "type": "boolean"
+            }
+          }
+        },
+        "vests": {
+          "type": "boolean"
+        }
+      },
+      "description": "Colours, logo and surface materials."
+    },
+    "models": {
+      "type": "object",
+      "description": "Model files by key: tractor, trailer, forklift, agv, person, pallet, case, or a model slot such as node:<id>.",
+      "additionalProperties": {
+        "anyOf": [
+          {
+            "type": "string",
+            "minLength": 1
+          },
+          {
+            "type": "object",
+            "required": [
+              "src"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "src": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "minItems": 1
+                  }
+                ]
+              },
+              "rotateY": {
+                "type": "number"
+              },
+              "offset": {},
+              "up": {},
+              "scale": {},
+              "rotation": {},
+              "fit": {},
+              "tint": {},
+              "animation": {},
+              "node": {
+                "type": "string",
+                "minLength": 1
+              },
+              "hitch": {
+                "type": "number"
+              },
+              "steer": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "wheels": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "wheelbase": {
+                "type": "number"
+              },
+              "shell": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "reach": {
+                "type": "number"
+              },
+              "forks": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  {
+                    "type": "number"
+                  }
+                ]
+              }
+            }
+          }
+        ]
+      }
+    },
+    "yard": {
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "drop": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 5
+            },
+            "depth": {
+              "type": "number",
+              "minimum": 20,
+              "maximum": 400
+            },
+            "margin": {
+              "type": "number",
+              "minimum": 2,
+              "maximum": 400
+            },
+            "parked": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 60
+            },
+            "surroundings": {
+              "type": "boolean"
+            },
+            "seed": {
+              "type": "number"
+            }
+          }
+        }
+      ],
+      "description": "A yard at dock height round the building."
+    },
+    "interior": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "racks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "x0",
+              "x1",
+              "z0",
+              "z1"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "x0": {
+                "type": "number"
+              },
+              "x1": {
+                "type": "number"
+              },
+              "z0": {
+                "type": "number"
+              },
+              "z1": {
+                "type": "number"
+              },
+              "along": {
+                "enum": [
+                  "x",
+                  "z"
+                ]
+              },
+              "levels": {
+                "type": "number",
+                "minimum": 1,
+                "maximum": 12
+              },
+              "pitch": {
+                "type": "number",
+                "minimum": 0.5,
+                "maximum": 10
+              },
+              "aisle": {
+                "type": "number",
+                "minimum": 1,
+                "maximum": 20
+              },
+              "fill": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              }
+            }
+          }
+        },
+        "zones": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "kind",
+              "x0",
+              "x1",
+              "z0",
+              "z1"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "enum": [
+                  "staging",
+                  "hatch",
+                  "walkway"
+                ]
+              },
+              "x0": {
+                "type": "number"
+              },
+              "x1": {
+                "type": "number"
+              },
+              "z0": {
+                "type": "number"
+              },
+              "z1": {
+                "type": "number"
+              }
+            }
+          }
+        },
+        "stock": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "x",
+              "z"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "x": {
+                "type": "number"
+              },
+              "z": {
+                "type": "number"
+              },
+              "yaw": {
+                "type": "number"
+              },
+              "height": {
+                "type": "number",
+                "minimum": 0.05,
+                "maximum": 5
+              }
+            }
+          }
+        },
+        "rails": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "from",
+              "to"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "from": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 2,
+                "maxItems": 2
+              },
+              "to": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 2,
+                "maxItems": 2
+              }
+            }
+          }
+        },
+        "columns": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 2,
+          "maxItems": 2,
+          "description": "Spacing across x and z, metres."
+        },
+        "clear": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 2,
+            "maxItems": 2
+          },
+          "description": "Points where no column stands."
+        },
+        "seed": {
+          "type": "number"
+        }
+      }
+    },
+    "people": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "path"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "enum": [
+              "walk",
+              "carry",
+              "push",
+              "stand",
+              "work",
+              "lift"
+            ]
+          },
+          "path": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            },
+            "minItems": 1
+          },
+          "facing": {
+            "type": "number",
+            "description": "Degrees (0 = +X, 90 = +Z), for someone who stays put."
+          },
+          "start": {
+            "type": "number"
+          },
+          "speed": {
+            "type": "number",
+            "minimum": 0.05,
+            "maximum": 10
+          },
+          "loop": {
+            "type": "boolean"
+          },
+          "look": {
+            "type": "number"
+          }
+        }
+      }
+    },
+    "loaders": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Outbound docks whose trailers a forklift loads."
+    },
+    "xray": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 2,
+            "maxItems": 2
+          },
+          "minItems": 1
+        }
+      ],
+      "description": "How see-through the trailers are, 0 to 1."
+    },
+    "edit": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "from",
+          "to"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "from": {
+            "type": "number"
+          },
+          "to": {
+            "type": "number"
+          },
+          "rate": {
+            "type": "number",
+            "minimum": 0.01,
+            "maximum": 1000,
+            "description": "Simulated seconds a second."
+          }
+        }
+      },
+      "description": "The finished cut: stretches of simulation time and how fast each plays."
     }
   }
 }

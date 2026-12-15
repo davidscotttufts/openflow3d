@@ -10,7 +10,11 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
   - People: `makePerson`, `lifter` and an IK `Rig` for carrying, pushing and lifting.
   - Scene: `Dollhouse` and `WallFader` (cutaway, and walls that fade in front of the camera), `buildingShell`, `CinemaSky` (sun by hour and latitude, cloud, rain, fog, lightning) and quality presets `draft`, `standard`, `final` (2× supersampling, 8K shadows) and `phone`.
   - As data: a cinema script (`schema/cinema-v1.json`, `validateCinema`) beside a scenario. `openflow3d build scenario.json --cinema film.json` makes one offline page with a Film or Free camera control. The scenario format is unchanged.
-  - Only those pages load it, in a bundle of their own, `scene-cinema.js` (299.7 KiB gzipped, budget 308). The other bundles grow by 0.1 KiB or less (three new `Strings`: `cameraGroup`, `cameraFilm`, `cameraFree`).
+  - Only those pages load it, in a bundle of their own, `scene-cinema.js` (352.8 KiB gzipped, budget 358). The other bundles grow by 0.1 KiB or less (four new `Strings`: `cameraGroup`, `cameraFilm`, `cameraFree`, `modelCredits`).
+  - Scenery from the script: a warehouse building (`building.style`), a `yard`, an `interior` (racking, markings, stock, columns), `people`, and `loaders` (a forklift per dock that fills the trailer with `forkRun`). Textures are made in the page.
+  - Light and lens (`look`): an environment map made from the film's own sky, ambient occlusion, glow, depth of field and grading, with `natural`, `golden`, `interior` and `crisp` presets.
+  - Your brand and models: `theme` (colours, logo, surface materials, vests) and `models` (a GLB by key from a local folder: `loadCinemaAssets`, or `openflow3d build --assets <folder>`). Models' credit lines are read from the files, returned as `credits` and shown in a built page.
+  - `edit`: the finished cut, with a speed per clip. A page plays it and `capture.mjs --edit` renders it.
   - Reduced motion and `?still` hold each shot still. Example: `examples/cinema/`, live in `site/cinema.html`. See docs/cinema.md.
 - **docs/api.md says how the API may grow during the release candidate:** additions only, a large one as an experimental entry point of its own.
 

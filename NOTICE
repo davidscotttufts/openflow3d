@@ -40,6 +40,9 @@ robot.glb
   Humanoid robot made for openflow3d (CC0 1.0) on the MakeHuman "game_engine" rig (CC0), with
   the same Idle, Walk and Work motions as the people.
 
+demo-logo.svg
+  A stand-in logo made for openflow3d's demo film (CC0 1.0).
+
 case.glb, pallet-load.glb (cartons and stretch wrap)
   Made for openflow3d; cardboard texture "Cardboard004" from ambientCG.com, CC0 1.0.
 

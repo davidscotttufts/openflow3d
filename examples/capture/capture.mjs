@@ -4,6 +4,7 @@
 //   npm install playwright && npx playwright install chromium   (once)
 //   node examples/capture/capture.mjs scene.html out.mp4 --from 0 --to 120 --fps 30 --speed 10
 //
+// --edit: follow the cut in the page's cinema script (its `edit`): each clip at its own speed, nothing between.
 // --speed: simulated seconds per video second. Every frame is drawn by
 // window.render(t), so the video is the same on any machine, however slow.
 // The page is opened with ?capture (controls hidden), and every request
@@ -13,13 +14,14 @@ import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const args = process.argv.slice(2);
-const [page, out = 'out.mp4'] = args.filter((a, i) => !a.startsWith('--') && !args[i - 1]?.startsWith('--'));
+const FLAGS = ['--edit', '--gpu', '--no-captions']; // take no value
+const [page, out = 'out.mp4'] = args.filter((a, i) => !a.startsWith('--') && (!args[i - 1]?.startsWith('--') || FLAGS.includes(args[i - 1])));
 const opt = (k, d) => {
   const i = args.indexOf(`--${k}`);
   return i >= 0 ? Number(args[i + 1]) : d;
 };
 if (!page) {
-  console.error('usage: node capture.mjs <scene.html> [out.mp4] [--from s] [--to s] [--fps n] [--speed n] [--width px] [--height px] [--cam x,y,z,tx,ty,tz] [--channel chrome] [--gpu]');
+  console.error('usage: node capture.mjs <scene.html> [out.mp4] [--from s] [--to s] [--fps n] [--speed n | --edit] [--width px] [--height px] [--cam x,y,z,tx,ty,tz] [--channel chrome] [--gpu]');
   process.exit(1);
 }
 const fps = opt('fps', 30);
@@ -62,22 +64,27 @@ if (args.includes('--cam')) {
   await tab.evaluate(([x, y, z, tx, ty, tz]) => window.view.setCamera({ x, y, z }, { x: tx, y: ty, z: tz }), [x, y, z, tx, ty, tz]);
 }
 const to = opt('to', await tab.evaluate(() => window.duration ?? 60));
-const frames = Math.max(1, Math.round(((to - from) / speed) * fps));
+const cut = args.includes('--edit') ? await tab.evaluate(() => window.filmEdit?.duration ?? null) : null;
+if (args.includes('--edit') && !cut) throw new Error('--edit: the page has no cinema script with an `edit`');
+const frames = Math.max(1, Math.round((cut ?? (to - from) / speed) * fps));
+// With --edit, the simulation time of every frame, asked for once.
+const times = cut ? await tab.evaluate(([n, r]) => Array.from({ length: n }, (_, f) => window.filmEdit.simTime(f / r)), [frames, fps]) : null;
 
 const ffmpeg = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', String(fps), '-i', '-', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '20', out], {
   stdio: ['pipe', 'inherit', 'inherit'],
 });
 const done = new Promise((res, rej) => ffmpeg.on('close', (c) => (c === 0 ? res() : rej(new Error(`ffmpeg exited with ${c}`)))));
-const canvas = tab.locator('canvas').first();
+// The whole view, so a film's captions are in the picture (--no-captions: the canvas alone).
+const shot = tab.locator(args.includes('--no-captions') || !cut ? 'canvas' : '#view').first();
 const t0 = Date.now();
 for (let f = 0; f < frames; f++) {
-  const t = from + (f / fps) * speed;
+  const t = times ? times[f] : from + (f / fps) * speed;
   await tab.evaluate((time) => window.render(time), t);
-  const png = await canvas.screenshot({ type: 'png' });
+  const png = await shot.screenshot({ type: 'png' });
   if (!ffmpeg.stdin.write(png)) await new Promise((r) => ffmpeg.stdin.once('drain', r));
   if (f % fps === 0) process.stdout.write(`\rframe ${f + 1}/${frames}  sim ${t.toFixed(0)} s`);
 }
 ffmpeg.stdin.end();
 await done;
 await browser.close();
-console.log(`\n${out}: ${frames} frames (${(frames / fps).toFixed(1)} s of video, sim ${from}–${to} s) in ${((Date.now() - t0) / 1000).toFixed(1)} s`);
+console.log(`\n${out}: ${frames} frames (${(frames / fps).toFixed(1)} s of video, ${cut ? 'the cut' : `sim ${from}–${to} s`}) in ${((Date.now() - t0) / 1000).toFixed(1)} s`);

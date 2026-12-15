@@ -202,6 +202,14 @@ export interface WallOpening {
   at: number;
   width?: number;
   height?: number;
+  /** What stands in it, in a 'warehouse' building: 'dock' (a dock door with its shelter, number and lights) or 'door'. Default a plain opening. */
+  kind?: 'dock' | 'door';
+  /** The sign over a dock door. Default its number along the wall. */
+  label?: string;
+  /** A shut door fills it (docks the scenario doesn't use are always shut). */
+  closed?: boolean;
+  /** A trailer stands at this dock door (scenery, with a yard). */
+  trailer?: boolean;
 }
 
 export interface BuildingShellOptions {
@@ -220,6 +228,12 @@ export interface BuildingShellOptions {
   roofColor?: number;
   /** Wall and roof thickness, m. Default 0.25. */
   thickness?: number;
+  /** 'plain' walls (default), or a 'warehouse': cladding, parapet, dock shelters, lights, roof steel (in a script; see `dressFacade`). */
+  style?: 'plain' | 'warehouse';
+  /** In a 'warehouse': a panel for the logo beside the docks, its middle at `at` along the wall. false for none. */
+  sign?: { at?: number } | false;
+  /** In a 'warehouse': a two-storey glass office on the x1 side. Default false. */
+  office?: boolean;
 }
 
 /** A building shell: one group per storey (its four walls, and the floor slab of storeys above the ground), and the roof. */
@@ -238,17 +252,18 @@ export interface BuildingShell {
 /**
  * A plain building round a layout: walls with openings, storeys and a flat
  * roof. Generic cladding colours; for a real building, use your own models
- * with `Dollhouse` and `WallFader` instead.
+ * with `Dollhouse` and `WallFader` instead. `mats` replaces the wall and roof
+ * materials (freed with the shell).
  */
-export function buildingShell(o: BuildingShellOptions): BuildingShell {
+export function buildingShell(o: BuildingShellOptions, mats: { wall?: Material; roof?: Material } = {}): BuildingShell {
   for (const k of ['x0', 'x1', 'z0', 'z1'] as const) if (!Number.isFinite(o?.[k])) throw new RangeError(`buildingShell: ${k} must be a finite number of metres`);
   if (!(o.x1 > o.x0) || !(o.z1 > o.z0)) throw new RangeError('buildingShell: x1 must be > x0 and z1 > z0');
   const H = o.height ?? 10;
   const n = Math.max(1, Math.floor(o.storeys ?? 1));
   const T = o.thickness ?? 0.25;
   if (!(H > 0) || !(T > 0)) throw new RangeError('buildingShell: height and thickness must be > 0');
-  const wallMat = new MeshStandardMaterial({ color: o.wallColor ?? 0xc9cdd2, roughness: 0.85, metalness: 0.15 });
-  const roofMat = new MeshStandardMaterial({ color: o.roofColor ?? 0x8e959c, roughness: 0.9, metalness: 0.1 });
+  const wallMat = mats.wall ?? new MeshStandardMaterial({ color: o.wallColor ?? 0xc9cdd2, roughness: 0.85, metalness: 0.15 });
+  const roofMat = mats.roof ?? new MeshStandardMaterial({ color: o.roofColor ?? 0x8e959c, roughness: 0.9, metalness: 0.1 });
   const slabMat = new MeshStandardMaterial({ color: 0xa9adb2, roughness: 0.95 });
   const group = new Group();
   group.name = 'building';

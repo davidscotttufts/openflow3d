@@ -1,5 +1,0 @@
-{
-  "load:case": { "src": "../assets/case.glb", "tint": false },
-  "load:pallet": { "src": "../assets/pallet-load.glb", "tint": false },
-  "operator": { "src": "../assets/picker.glb", "animation": { "clip": "pick" } }
-}

@@ -2,8 +2,9 @@
 // functions of time: the clip is posed at t, then the IK rig puts the hands on
 // what they hold. Works with the figures of the `operator` model slot
 // (human-male.glb, human-female.glb, robot.glb) and any rig with the same bones.
-import { type AnimationClip, AnimationMixer, Group, type Object3D, Vector3 } from 'three';
+import { type AnimationClip, AnimationMixer, BoxGeometry, CylinderGeometry, Group, Mesh, MeshStandardMaterial, type Object3D, Vector3 } from 'three';
 import { wrapAngle } from './math.js';
+import { cartonsTexture } from './signs.js';
 import type { Pt } from './vehicles.js';
 import { type HoldTarget, Rig, type RigPose, carryPose, liftPose, pushPose } from './rig.js';
 
@@ -205,4 +206,134 @@ export function lifter(o: { object: Object3D; animations?: readonly AnimationCli
     rig.apply(pose, o.at.yaw);
   };
   return { group, update, boxAt };
+}
+
+// ---------------------------------------------------------------- people from data
+
+/** A person in a cinema script: where they go and what they do. */
+export interface PersonSpec {
+  /**
+   * - 'walk', 'carry' (a carton), 'push' (a trolley): along `path`
+   * - 'stand', 'work' (hands busy in front of them): at the first point of `path`
+   * - 'lift': at the first point, putting cartons from low to high on a shelf in front
+   */
+  action?: PersonAction | 'stand' | 'work' | 'lift';
+  /** Points on the floor, [x, z]. */
+  path: [number, number][];
+  /** For someone who stays put: the way they face, degrees (0 = +X, 90 = +Z). Default 0. */
+  facing?: number;
+  /** Simulation time they set off, s. Default 0. May be negative, so they are on their way at the start. */
+  start?: number;
+  speed?: number;
+  /** Back and forth for as long as the film runs. Default true. */
+  loop?: boolean;
+  /** Which person: the same number is always the same one. Default their place in the list. */
+  look?: number;
+}
+
+/** A crowd made from data: an actor for `attachCinema`. */
+export interface Crowd {
+  group: Group;
+  people: { spec: PersonSpec; at(t: number): { x: number; y: number; z: number; yaw: number } }[];
+  update(t: number): void;
+  dispose(): void;
+}
+
+/**
+ * People from a script. `figure(key)` gives each one a body: a copy of a
+ * rigged model with its clips (front along +X, feet on y = 0), or a plain
+ * figure without clips.
+ */
+export function makeCrowd(specs: readonly PersonSpec[], figure: (key: number) => { object: Object3D; animations?: readonly AnimationClip[] }): Crowd {
+  const group = new Group();
+  group.name = 'people';
+  const cardboard = new MeshStandardMaterial({ color: 0xffffff, roughness: 0.88, map: cartonsTexture(1, 1, 6) });
+  const steel = new MeshStandardMaterial({ color: 0x8b949d, roughness: 0.4, metalness: 0.7 });
+  const tyre = new MeshStandardMaterial({ color: 0x1b1c1e, roughness: 0.9 });
+  const cube = new BoxGeometry(1, 1, 1);
+  const castor = new CylinderGeometry(0.06, 0.06, 0.04, 14).rotateX(Math.PI / 2);
+  const block = (to: Object3D, m: MeshStandardMaterial, w: number, h: number, d: number, x: number, y: number, z: number, g: BoxGeometry | CylinderGeometry = cube) => {
+    const b = new Mesh(g, m);
+    if (g === cube) b.scale.set(w, h, d);
+    b.position.set(x, y, z);
+    b.castShadow = b.receiveShadow = true;
+    to.add(b);
+    return b;
+  };
+  /** A two-deck trolley, its handles at (−0.35, 1.0, ±0.22). */
+  const trolley = (k: number) => {
+    const g = new Group();
+    for (const y of [0.22, 0.72]) block(g, steel, 1.0, 0.035, 0.6, 0.18, y, 0);
+    for (const x of [-0.3, 0.66]) for (const z of [-0.27, 0.27]) {
+      block(g, steel, 0.035, x < 0 ? 0.9 : 0.62, 0.035, x, x < 0 ? 0.55 : 0.42, z);
+      block(g, tyre, 0, 0, 0, x, 0.06, z, castor);
+    }
+    block(g, steel, 0.035, 0.035, 0.58, -0.34, 1.0, 0);
+    block(g, cardboard, 0.45, 0.3, 0.4, -0.02, 0.89, 0.02);
+    block(g, cardboard, 0.36, 0.24, 0.45, 0.42, 0.86, -0.02);
+    if (k % 2) block(g, cardboard, 0.4, 0.28, 0.45, 0.35, 0.38, 0);
+    return g;
+  };
+  const rad = Math.PI / 180;
+  const acts: ((t: number) => void)[] = [];
+  const people = specs.map((spec, i): Crowd['people'][number] => {
+    const body = figure(spec.look ?? i * 7 + 3);
+    const path = spec.path.map(([x, z]) => ({ x, z }));
+    const here = path[0]!;
+    const action = spec.action ?? 'walk';
+    body.object.traverse((o) => ((o as Mesh).isMesh && ((o.castShadow = true), (o.frustumCulled = false))));
+    if (action === 'lift') {
+      const h = -(spec.facing ?? 0) * rad;
+      const f = (d: number, y: number) => new Vector3(here.x + Math.cos(h) * d, y, here.z - Math.sin(h) * d);
+      const p = lifter({ ...body, at: { ...here, yaw: h }, from: f(0.58, 0.5), to: f(0.58, 1.26), width: 0.45, cycle: 7, start: spec.start ?? -i });
+      const shelf = new Group();
+      for (const y of [0.32, 1.08, 1.8]) block(shelf, steel, 0.55, 0.035, 2.3, 0, y, 0);
+      for (const x of [-0.26, 0.26]) for (const z of [-1.13, 1.13]) block(shelf, steel, 0.05, 2.1, 0.05, x, 1.05, z);
+      for (const [y, z] of [[0.49, -0.75], [0.49, 0.72], [1.25, -0.8], [1.25, 0.8], [1.97, -0.5], [1.97, 0.2]] as const) block(shelf, cardboard, 0.4, 0.3, 0.45, 0.03, y, z);
+      shelf.position.copy(f(0.68, 0));
+      shelf.rotation.y = h;
+      const box = block(group, cardboard, 0.4, 0.3, 0.45, 0, 0, 0);
+      box.rotation.y = h;
+      group.add(p.group, shelf);
+      acts.push((t) => {
+        p.update(t);
+        box.position.copy(p.boxAt(t).position);
+      });
+      return { spec, at: () => ({ ...here, y: 0, yaw: h }) };
+    }
+    if (action === 'stand' || action === 'work') {
+      const g = new Group();
+      g.name = 'person';
+      g.add(body.object);
+      g.position.set(here.x, 0, here.z);
+      g.rotation.y = -(spec.facing ?? 0) * rad;
+      group.add(g);
+      const clip = body.animations?.find((c) => c.name === (action === 'work' ? 'Work' : 'Idle')) ?? body.animations?.[0];
+      if (clip) {
+        const mixer = new AnimationMixer(body.object);
+        mixer.clipAction(clip).play();
+        acts.push((t) => mixer.setTime((((t - (spec.start ?? -i * 1.7)) % clip.duration) + clip.duration) % clip.duration));
+      }
+      return { spec, at: () => ({ ...here, y: 0, yaw: g.rotation.y }) };
+    }
+    const p = makePerson({ ...body, path, start: spec.start, speed: spec.speed, loop: spec.loop ?? true, action, box: { length: 0.4, width: 0.5 }, cart: action === 'push' ? trolley(i) : null });
+    group.add(p.group);
+    const box = action === 'carry' ? block(group, cardboard, 0.4, 0.3, 0.5, 0, 0, 0) : null;
+    acts.push((t) => {
+      p.update(t);
+      if (box) placeCarried(box, p, t);
+    });
+    return { spec, at: (t) => p.at(t) };
+  });
+  return {
+    group,
+    people,
+    update(t) {
+      for (const a of acts) a(t);
+    },
+    dispose() {
+      group.removeFromParent();
+      for (const x of [cardboard, steel, tyre, cube, castor]) x.dispose();
+    },
+  };
 }

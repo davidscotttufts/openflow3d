@@ -33,7 +33,7 @@ All three run the **built** library in `dist/`, so run `npm run build` before us
 | `src/ai/` | Agents, recording/replay, outside deciders, language-model decider, `ScenarioEnv`, optimiser, surrogate, sanity checks |
 | `src/data/` | Event logs (XES/OCEL), distribution fitting, calibration, shadow mode |
 | `src/assets/` | `inspectGltf`, `writeGlb`, `boxMesh` (no three.js) |
-| `src/cinema/` | films of a simulation (`openflow3d/cinema`, experimental): camera paths, docking trucks, cutaway, people, sky, cinema scripts. Everything is a pure function of t: never add up frame times. docs/cinema.md |
+| `src/cinema/` | films of a simulation (`openflow3d/cinema`, experimental): camera paths, docking trucks, cutaway, yard and hall, people, sky, look, themes and model files by key, cinema scripts. `script.ts`, `theme.ts` and `look.ts` hold no three.js (the CLI loads them). Everything is a pure function of t: never add up frame times. docs/cinema.md |
 | `src/embed/`, `src/worker/`, `src/standalone/`, `src/synth/` | iframe embedding, worker pool, standalone bundles, synthetic camera data |
 | `bin/` | CLI, MCP server (`mcp-tools.mjs` holds the tools), env server, page builder (`build-scene.mjs`) |
 | `schema/scenario-v1.json` | Generated JSON Schema (from `src/scenario/schema.ts`, via `npm run scenarios`) |

@@ -1,11 +1,13 @@
 // The JSON Schema of a cinema script, in its own file so a page that runs a
 // script doesn't carry it. `validateCinema` (script.ts) checks more than a
 // schema can (names in the scenario, overlapping shots); keep the two in step.
+import { LOOK_NAMES, LOOK_RANGES } from './look.js';
 import { EASES } from './math.js';
 import { QUALITY_NAMES } from './quality.js';
+import { DEFAULT_COLORS, SURFACE_NAMES } from './theme.js';
 
 const point = { type: 'array', items: { type: 'number' }, minItems: 3, maxItems: 3 };
-const aim = { anyOf: [point, { type: 'string', minLength: 1 }], description: 'A point [x, y, z], or the name of something that moves: "node:<id>", "load:<id>", "vehicle:<fleet>/<i>", "truck:<dock id>", "selected".' };
+const aim = { anyOf: [point, { type: 'string', minLength: 1 }], description: 'A point [x, y, z], or the name of something that moves: "node:<id>", "load:<id>", "vehicle:<fleet>/<i>", "truck:<dock id>", "loader:<dock id>", "selected".' };
 const ease = { enum: [...EASES] };
 const keyedNumber = (description: string) => ({ anyOf: [{ type: 'number' }, { type: 'array', items: { type: 'array', items: { type: 'number' }, minItems: 2, maxItems: 2 }, minItems: 1 }], description });
 const shotBase = {
@@ -20,6 +22,17 @@ const shotBase = {
 };
 const shot = (kind: string, required: string[], properties: Record<string, unknown>) => ({ type: 'object', required: ['kind', 'start', 'end', ...required], additionalProperties: false, properties: { kind: { const: kind }, ...shotBase, ...properties } });
 const num = { type: 'number' };
+const text = { type: 'string', minLength: 1 };
+const flag = { type: 'boolean' };
+const share = { type: 'number', minimum: 0, maximum: 1 };
+const pair = { type: 'array', items: num, minItems: 2, maxItems: 2 };
+const names = { type: 'array', items: { type: 'string' } };
+const object = (properties: Record<string, unknown>, required?: string[], description?: string) => ({ type: 'object', ...(required ? { required } : {}), additionalProperties: false, properties, ...(description ? { description } : {}) });
+const list = (items: unknown, description?: string) => ({ type: 'array', items, ...(description ? { description } : {}) });
+const color = { anyOf: [{ type: 'integer', minimum: 0, maximum: 16777215 }, { type: 'string', pattern: '^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$' }] };
+const file = { ...text, description: 'A file name in the film folder, a URL or a data: URL.' };
+const area = { x0: num, x1: num, z0: num, z1: num };
+const corners = ['x0', 'x1', 'z0', 'z1'];
 
 /** The JSON Schema of a cinema script (schema/cinema-v1.json). */
 export const cinemaJsonSchema: Record<string, unknown> = {
@@ -115,7 +128,10 @@ export const cinemaJsonSchema: Record<string, unknown> = {
         wallColor: { type: 'integer', minimum: 0, maximum: 16777215 },
         roofColor: { type: 'integer', minimum: 0, maximum: 16777215 },
         yardColor: { type: 'integer', minimum: 0, maximum: 16777215, description: 'Asphalt outside the building, in this colour.' },
-        openings: { type: 'array', items: { type: 'object', required: ['wall', 'at'], additionalProperties: false, properties: { wall: { enum: ['x0', 'x1', 'z0', 'z1'] }, at: num, width: { type: 'number', exclusiveMinimum: 0 }, height: { type: 'number', exclusiveMinimum: 0 } } } },
+        openings: { type: 'array', items: { type: 'object', required: ['wall', 'at'], additionalProperties: false, properties: { wall: { enum: ['x0', 'x1', 'z0', 'z1'] }, at: num, width: { type: 'number', exclusiveMinimum: 0 }, height: { type: 'number', exclusiveMinimum: 0 }, kind: { enum: ['dock', 'door'] }, label: { type: 'string', description: 'The number over a dock door. Default: its place in the list.' }, closed: flag, trailer: { ...flag, description: 'A trailer left on this dock (scenery).' } } } },
+        style: { enum: ['plain', 'warehouse'], description: 'warehouse: cladding, parapet, dock shelters, doors, signs, roof steel and lights.' },
+        sign: { anyOf: [{ const: false }, object({ at: { ...num, description: 'Where along the dock wall its middle is.' } })] },
+        office: { ...flag, description: 'An office annexe on the x1 side.' },
       },
     },
     cutaway: {
@@ -127,5 +143,43 @@ export const cinemaJsonSchema: Record<string, unknown> = {
     fadeWalls: { anyOf: [{ type: 'boolean' }, { type: 'object', additionalProperties: false, properties: { min: { type: 'number', minimum: 0, maximum: 1 }, margin: { type: 'number', minimum: 0 }, amount: keyedNumber('How much walls may fade, 0 to 1, or [time, value] pairs.') } }] },
     captions: { enum: [true, false, 'always'] },
     speed: { type: 'number', exclusiveMinimum: 0 },
+    look: {
+      description: 'Light and lens: reflections, glow, ambient occlusion, depth of field, grading. true for the defaults.',
+      anyOf: [flag, object({ preset: { enum: [...LOOK_NAMES] }, ...Object.fromEntries(Object.entries(LOOK_RANGES).map(([k, [lo, hi]]) => [k, keyedNumber(`${lo} to ${hi}, or [time, value] pairs.`)])) })],
+    },
+    theme: object(
+      {
+        colors: object(Object.fromEntries(Object.keys(DEFAULT_COLORS).map((k) => [k, color]))),
+        surfaces: object(Object.fromEntries(SURFACE_NAMES.map((k) => [k, object({ map: file, tile: { type: 'number', minimum: 0.01, description: 'Metres a tile of the picture covers.' }, roughness: share, metalness: share, texture: share })]))),
+        logo: object({ src: file, aspect: { type: 'number', minimum: 0.01 }, width: { type: 'number', minimum: 0.1 }, trailers: flag }, ['src']),
+        vests: flag,
+      },
+      undefined,
+      'Colours, logo and surface materials.',
+    ),
+    models: {
+      type: 'object',
+      description: 'Model files by key: tractor, trailer, forklift, agv, person, pallet, case, or a model slot such as node:<id>.',
+      additionalProperties: {
+        anyOf: [
+          text,
+          object({ src: { anyOf: [text, { type: 'array', items: text, minItems: 1 }] }, rotateY: num, offset: {}, up: {}, scale: {}, rotation: {}, fit: {}, tint: {}, animation: {}, node: text, hitch: num, steer: names, wheels: names, wheelbase: num, shell: names, reach: num, forks: { anyOf: [text, num] } }, ['src']),
+        ],
+      },
+    },
+    yard: { anyOf: [flag, object({ drop: { type: 'number', minimum: 0, maximum: 5 }, depth: { type: 'number', minimum: 20, maximum: 400 }, margin: { type: 'number', minimum: 2, maximum: 400 }, parked: { type: 'number', minimum: 0, maximum: 60 }, surroundings: flag, seed: num })], description: 'A yard at dock height round the building.' },
+    interior: object({
+      racks: list(object({ ...area, along: { enum: ['x', 'z'] }, levels: { type: 'number', minimum: 1, maximum: 12 }, pitch: { type: 'number', minimum: 0.5, maximum: 10 }, aisle: { type: 'number', minimum: 1, maximum: 20 }, fill: share }, corners)),
+      zones: list(object({ kind: { enum: ['staging', 'hatch', 'walkway'] }, ...area }, ['kind', ...corners])),
+      stock: list(object({ x: num, z: num, yaw: num, height: { type: 'number', minimum: 0.05, maximum: 5 } }, ['x', 'z'])),
+      rails: list(object({ from: pair, to: pair }, ['from', 'to'])),
+      columns: { ...pair, description: 'Spacing across x and z, metres.' },
+      clear: list(pair, 'Points where no column stands.'),
+      seed: num,
+    }),
+    people: list(object({ action: { enum: ['walk', 'carry', 'push', 'stand', 'work', 'lift'] }, path: { type: 'array', items: pair, minItems: 1 }, facing: { ...num, description: 'Degrees (0 = +X, 90 = +Z), for someone who stays put.' }, start: num, speed: { type: 'number', minimum: 0.05, maximum: 10 }, loop: flag, look: num }, ['path'])),
+    loaders: list({ type: 'string' }, 'Outbound docks whose trailers a forklift loads.'),
+    xray: keyedNumber('How see-through the trailers are, 0 to 1.'),
+    edit: { type: 'array', minItems: 1, items: object({ from: num, to: num, rate: { type: 'number', minimum: 0.01, maximum: 1000, description: 'Simulated seconds a second.' } }, ['from', 'to']), description: 'The finished cut: stretches of simulation time and how fast each plays.' },
   },
 };

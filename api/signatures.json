@@ -2674,6 +2674,7 @@
       "wood: { readonly color: Color; readonly roughness: 0.85; readonly metalness: 0; }"
     ],
     "PeopleOptions": [
+      "file?: (name: string) => string | ArrayBuffer",
       "robots?: number"
     ],
     "peopleSlot": [
@@ -2805,6 +2806,7 @@
       "loadsInSystem: (n: number) => string",
       "locale?: string",
       "maxSpeed: string",
+      "modelCredits: string",
       "nodeAisle: (id: string, stored: number, slots: number, levels: number, liftBusyPercents: number[]) => string",
       "nodeConveyor: (id: string, lengthM: number, loads: number, speed: number, blocked: boolean, running: boolean) => string",
       "nodeStation: (id: string, busyPercent: number, occupancy: number, capacity: number, open: boolean) => string",
@@ -4475,12 +4477,18 @@
     "AppliedScript": [
       "building: BuildingShell",
       "cinema: Cinema",
+      "credits: readonly ModelCredit[]",
       "dispose: () => void",
+      "edit: FilmEdit",
+      "interior: Interior",
+      "loaders: DockLoader",
+      "people: Crowd",
       "trucks: DockTrucks",
-      "wrappers: StretchWrapper[]"
+      "wrappers: StretchWrapper[]",
+      "yard: Yard"
     ],
     "applyCinemaScript": [
-      "(view: FlowView, script: CinemaScript, opts?: { scenario?: ScenarioSpec; capture?: boolean; reducedMotion?: boolean; }) => AppliedScript"
+      "(view: FlowView, script: CinemaScript, opts?: { scenario?: ScenarioSpec; capture?: boolean; reducedMotion?: boolean; assets?: CinemaAssets | null; }) => AppliedScript"
     ],
     "applyQuality": [
       "(renderer: WebGLRenderer, scene: Object3D, name: QualityName, devicePixelRatio?: number) => { pixelRatio: number; shadowMapSize: number; }"
@@ -4500,7 +4508,7 @@
       "VehicleGeometry"
     ],
     "buildingShell": [
-      "(o: BuildingShellOptions) => BuildingShell"
+      "(o: BuildingShellOptions, mats?: { wall?: Material; roof?: Material; }) => BuildingShell"
     ],
     "BuildingShell": [
       "dispose: () => void",
@@ -4512,9 +4520,12 @@
     ],
     "BuildingShellOptions": [
       "height?: number",
+      "office?: boolean",
       "openings?: WallOpening[]",
       "roofColor?: number",
+      "sign?: false | { at?: number; }",
       "storeys?: number",
+      "style?: \"warehouse\" | \"plain\"",
       "thickness?: number",
       "wallColor?: number",
       "x0: number",
@@ -4555,6 +4566,7 @@
       "directing: boolean",
       "dispose: () => void",
       "installRenderHook: (opts?: RenderHookOptions) => void",
+      "lookState: LookState",
       "onYield: (fn: () => void) => () => void",
       "path: CameraPath",
       "pose: CameraPose",
@@ -4567,18 +4579,48 @@
       "view: FlowView"
     ],
     "CINEMA_FIELDS": [
-      "building: readonly [\"x0\", \"x1\", \"z0\", \"z1\", \"height\", \"storeys\", \"openings\", \"wallColor\", \"roofColor\", \"yardColor\", \"thickness\"]",
+      "building: readonly [\"x0\", \"x1\", \"z0\", \"z1\", \"height\", \"storeys\", \"openings\", \"wallColor\", \"roofColor\", \"yardColor\", \"thickness\", \"style\", \"sign\", \"office\"]",
+      "clip: readonly [\"from\", \"to\", \"rate\"]",
       "cutaway: readonly [\"open\", \"lift\", \"stagger\", \"fade\", \"ease\"]",
       "fadeWalls: readonly [\"min\", \"margin\", \"amount\"]",
-      "opening: readonly [\"wall\", \"at\", \"width\", \"height\"]",
+      "interior: readonly [\"racks\", \"zones\", \"stock\", \"rails\", \"columns\", \"clear\", \"seed\"]",
+      "logo: readonly [\"src\", \"aspect\", \"width\", \"trailers\"]",
+      "look: readonly [\"preset\", \"interior\", \"exposure\", \"contrast\", \"saturation\", \"warmth\", \"bloom\", \"occlusion\", \"vignette\", \"blur\", \"focus\"]",
+      "model: readonly [\"src\", \"rotateY\", \"offset\", \"up\", \"scale\", \"rotation\", \"fit\", \"tint\", \"animation\", \"node\", \"hitch\", \"steer\", \"wheels\", \"wheelbase\", \"shell\", \"reach\", \"forks\"]",
+      "opening: readonly [\"wall\", \"at\", \"width\", \"height\", \"kind\", \"label\", \"closed\", \"trailer\"]",
+      "person: readonly [\"action\", \"path\", \"facing\", \"start\", \"speed\", \"loop\", \"look\"]",
       "poi: readonly [\"at\", \"distance\", \"azimuth\", \"elevation\", \"stop\", \"title\", \"caption\"]",
-      "script: readonly [\"cinema\", \"$schema\", \"title\", \"camera\", \"sky\", \"quality\", \"trucks\", \"wrappers\", \"building\", \"cutaway\", \"fadeWalls\", \"captions\", \"speed\"]",
+      "racks: readonly [\"x0\", \"x1\", \"z0\", \"z1\", \"along\", \"levels\", \"pitch\", \"aisle\", \"fill\"]",
+      "rail: readonly [\"from\", \"to\"]",
+      "script: readonly [\"cinema\", \"$schema\", \"title\", \"camera\", \"sky\", \"quality\", \"trucks\", \"wrappers\", \"building\", \"cutaway\", \"fadeWalls\", \"captions\", \"speed\", \"look\", \"theme\", \"models\", \"yard\", \"interior\", \"people\", \"loaders\", \"xray\", \"edit\"]",
       "sky: readonly [\"hour\", \"latitude\", \"day\", \"north\", \"weather\", \"seed\"]",
+      "stock: readonly [\"x\", \"z\", \"yaw\", \"height\"]",
+      "surface: readonly [\"map\", \"tile\", \"roughness\", \"metalness\", \"texture\"]",
+      "theme: readonly [\"colors\", \"surfaces\", \"logo\", \"vests\"]",
       "tour: readonly [\"tour\", \"start\", \"stop\", \"move\", \"drift\", \"arc\", \"loops\"]",
-      "weather: readonly [\"cloud\", \"rain\", \"fog\", \"lightning\", \"variation\"]"
+      "weather: readonly [\"cloud\", \"rain\", \"fog\", \"lightning\", \"variation\"]",
+      "yard: readonly [\"drop\", \"depth\", \"margin\", \"parked\", \"surroundings\", \"seed\"]",
+      "zone: readonly [\"kind\", \"x0\", \"x1\", \"z0\", \"z1\"]"
     ],
     "CinemaActor": [
       "(t: number, cinema: Cinema) => void"
+    ],
+    "CinemaAssetOptions": [
+      "base?: string",
+      "file?: (name: string) => string | ArrayBuffer",
+      "meshopt?: boolean"
+    ],
+    "CinemaAssets": [
+      "credits: ModelCredit[]",
+      "forklift: { reach?: number; forks?: string | number; }",
+      "library: ModelLibrary",
+      "logo: { texture: Texture; aspect: number; }",
+      "surfaces: Partial<Record<SurfaceName, Texture<unknown, TextureEventMap>>>",
+      "tractor: TractorModel",
+      "trailer: TrailerModel"
+    ],
+    "cinemaFiles": [
+      "(script: CinemaScript) => { name: string; key: string; }[]"
     ],
     "CinemaIssue": [
       "message: string",
@@ -4587,12 +4629,34 @@
     "cinemaJsonSchema": [
       "Record<string, unknown>"
     ],
+    "CinemaModelSpec": [
+      "animation?: { clip?: string; drive?: AnimationDrive; states?: Record<string, string>; }",
+      "fit?: ModelFit",
+      "forks?: string | number",
+      "hitch?: number",
+      "node?: string",
+      "offset?: [number, number, number]",
+      "reach?: number",
+      "rotateY?: number",
+      "rotation?: [number, number, number]",
+      "scale?: number | [number, number, number]",
+      "shell?: string[]",
+      "src: string | string[]",
+      "steer?: string[]",
+      "tint?: boolean",
+      "up?: \"y\" | \"z\"",
+      "wheelbase?: number",
+      "wheels?: string[]"
+    ],
     "CinemaOptions": [
       "actors?: readonly CinemaActor[]",
       "camera?: CameraPath | readonly Shot[]",
       "captions?: boolean",
       "dollhouse?: Dollhouse",
       "fader?: WallFader",
+      "look?: boolean | LookSpec",
+      "mirror?: FloorMirror",
+      "onLook?: (look: LookState, night: number) => void",
       "quality?: QualityName",
       "reducedMotion?: boolean",
       "render?: (renderer: WebGLRenderer, scene: Scene, camera: PerspectiveCamera) => void",
@@ -4607,20 +4671,36 @@
       "captions?: boolean | \"always\"",
       "cinema: 1",
       "cutaway?: DollhouseOptions",
+      "edit?: EditClip[]",
       "fadeWalls?: boolean | WallFaderOptions",
+      "interior?: InteriorOptions",
+      "loaders?: string[]",
+      "look?: boolean | LookSpec",
+      "models?: Record<string, string | CinemaModelSpec>",
+      "people?: PersonSpec[]",
       "quality?: QualityName",
       "sky?: EnvironmentSpec",
       "speed?: number",
+      "theme?: CinemaTheme",
       "title?: string",
       "trucks?: boolean | string[]",
-      "wrappers?: string[]"
+      "wrappers?: string[]",
+      "xray?: Keyed",
+      "yard?: boolean | YardOptions"
     ],
     "CinemaSky": [
       "new (spec: EnvironmentSpec, scene: Scene, opts?: SkyOptions) => CinemaSky",
+      "clearAir: () => void",
       "dispose: () => void",
       "group: Group<Object3DEventMap>",
       "setSpec: (spec: EnvironmentSpec) => void",
       "update: (t: number, camera: { x: number; y: number; z: number; }, opts?: { renderer?: WebGLRenderer | null; still?: boolean; }) => SkyState"
+    ],
+    "CinemaTheme": [
+      "colors?: Partial<ThemeColors>",
+      "logo?: LogoSpec",
+      "surfaces?: Partial<Record<SurfaceName, SurfaceSpec>>",
+      "vests?: boolean"
     ],
     "CraneShot": [
       "azimuth: number",
@@ -4638,6 +4718,15 @@
       "toHeight: number",
       "transition?: Transition"
     ],
+    "Crowd": [
+      "dispose: () => void",
+      "group: Group<Object3DEventMap>",
+      "people: { spec: PersonSpec; at(t: number): { x: number; y: number; z: number; yaw: number; }; }[]",
+      "update: (t: number) => void"
+    ],
+    "DEFAULT_COLORS": [
+      "Readonly<Record<keyof ThemeColors, number>>"
+    ],
     "DockingInput": [
       "dock: BodyPose",
       "duration: number",
@@ -4647,18 +4736,51 @@
       "start?: BodyPose",
       "straight?: number"
     ],
+    "dockLoader": [
+      "(view: FlowView, o: DockLoaderOptions) => DockLoader"
+    ],
+    "DockLoader": [
+      "dispose: () => void",
+      "offsetOf: (id: number) => Matrix4 | null",
+      "resolve: (name: string, t: number) => TargetPose | null",
+      "runs: ReadonlyMap<string, readonly DockRun[]>",
+      "update: (t: number) => void"
+    ],
+    "DockLoaderOptions": [
+      "color?: number",
+      "docks: readonly string[]",
+      "forks?: string | number",
+      "reach?: number",
+      "scenario: ScenarioSpec",
+      "until?: number",
+      "vehicle: () => Object3D"
+    ],
+    "DockRun": [
+      "end: number",
+      "from: Pose",
+      "load: number",
+      "run: ForkRun",
+      "slot: Pose",
+      "start: number",
+      "taken: number",
+      "twist: number"
+    ],
     "dockTrucks": [
       "(view: FlowView, opts?: DockTrucksOptions) => DockTrucks"
     ],
     "DockTrucks": [
       "dispose: () => void",
+      "offsetOf: (id: number) => Matrix4 | null",
       "resolve: TargetResolver",
       "targetIn: (sim: Simulation, name: string) => TargetPose | null",
-      "update: () => void"
+      "update: (t?: number) => void"
     ],
     "DockTrucksOptions": [
       "docks?: string[]",
-      "truck?: Omit<TruckOptions, \"length\" | \"floor\">"
+      "ground?: \"wells\" | \"level\"",
+      "straight?: number",
+      "truck?: Omit<TruckOptions, \"length\" | \"floor\">",
+      "xray?: Keyed"
     ],
     "Dollhouse": [
       "new (parts: readonly Object3D[], opts: DollhouseOptions) => Dollhouse",
@@ -4688,6 +4810,16 @@
       "to: Point3",
       "transition?: Transition"
     ],
+    "dressFacade": [
+      "(shell: BuildingShell, o: BuildingShellOptions, f: FacadeOptions) => { update(night: number): void; dispose(): void; }"
+    ],
+    "Dressing": [
+      "dispose: () => void",
+      "update: (t: number) => void"
+    ],
+    "dressMachines": [
+      "(view: FlowView, colors: Record<keyof ThemeColors, number>, ids?: readonly string[]) => Dressing"
+    ],
     "ease": [
       "(curve: Ease, u: number) => number"
     ],
@@ -4697,6 +4829,11 @@
     "EASES": [
       "readonly Ease[]"
     ],
+    "EditClip": [
+      "from: number",
+      "rate?: number",
+      "to: number"
+    ],
     "EnvironmentSpec": [
       "day?: number",
       "hour?: Keyed",
@@ -4705,10 +4842,38 @@
       "seed?: number",
       "weather?: WeatherSpec"
     ],
+    "FacadeOptions": [
+      "colors: Record<keyof ThemeColors, number>",
+      "drop: number",
+      "live?: { wall: WallOpening[\"wall\"]; at: number; }[]",
+      "logo?: { texture: Texture; width: number; height: number; }"
+    ],
+    "filmEdit": [
+      "(clips: readonly EditClip[]) => FilmEdit"
+    ],
+    "FilmEdit": [
+      "clipAt: (s: number) => number",
+      "clips: readonly Required<EditClip>[]",
+      "duration: number",
+      "simTime: (s: number) => number"
+    ],
     "FlatPose": [
       "h: number",
       "x: number",
       "z: number"
+    ],
+    "FloorMirror": [
+      "new (y: number, hide: readonly Object3D[]) => FloorMirror",
+      "dispose: () => void",
+      "render: (r: WebGLRenderer, scene: Scene, camera: PerspectiveCamera, amount: number) => void",
+      "state: MirrorState"
+    ],
+    "FloorZone": [
+      "kind: \"walkway\" | \"staging\" | \"hatch\"",
+      "x0: number",
+      "x1: number",
+      "z0: number",
+      "z1: number"
     ],
     "FollowShot": [
       "ahead?: number",
@@ -4776,6 +4941,28 @@
       "width: number",
       "yaw: number"
     ],
+    "Interior": [
+      "dispose: () => void",
+      "group: Group<Object3DEventMap>",
+      "mirror: FloorMirror"
+    ],
+    "InteriorLook": [
+      "colors: Record<keyof ThemeColors, number>",
+      "floor?: SurfaceSpec",
+      "floorMap?: Texture<unknown, TextureEventMap>",
+      "low?: boolean",
+      "mirror?: boolean",
+      "textureSize?: number"
+    ],
+    "InteriorOptions": [
+      "clear?: [number, number][]",
+      "columns?: number[] | [number, number]",
+      "racks?: RackBlock[]",
+      "rails?: { from: [number, number]; to: [number, number]; }[]",
+      "seed?: number",
+      "stock?: { x: number; z: number; yaw?: number; height?: number; }[]",
+      "zones?: FloorZone[]"
+    ],
     "Keyed": [
       "number | readonly (readonly [number, number])[]"
     ],
@@ -4794,11 +4981,86 @@
       "title?: string",
       "transition?: Transition"
     ],
+    "Lens": [
+      "new (renderer: WebGLRenderer, samples?: number) => Lens",
+      "dispose: () => void",
+      "render: (scene: Scene, camera: PerspectiveCamera, look: LookState, exposure: number, focus: number) => void"
+    ],
     "lifter": [
       "(o: { object: Object3D; animations?: readonly AnimationClip[]; at: { x: number; z: number; yaw: number; }; from: Vector3; to: Vector3; width?: number; cycle?: number; start?: number; }) => { group: Group; update(t: number): void; boxAt(t: number): { position: Vector3; yaw: number; held: boolean; }; }"
     ],
     "liftPose": [
       "(u: number, from: HoldTarget, to: HoldTarget) => RigPose"
+    ],
+    "loadCinemaAssets": [
+      "(script: CinemaScript, o?: CinemaAssetOptions) => Promise<CinemaAssets>"
+    ],
+    "LogoSpec": [
+      "aspect?: number",
+      "src: string",
+      "trailers?: boolean",
+      "width?: number"
+    ],
+    "LOOK_NAMES": [
+      "readonly LookName[]"
+    ],
+    "LOOK_RANGES": [
+      "Readonly<Record<keyof LookState, readonly [number, number]>>"
+    ],
+    "lookAt": [
+      "(spec: LookSpec | null | undefined, t: number) => LookState"
+    ],
+    "LookName": [
+      "\"interior\" | \"natural\" | \"golden\" | \"crisp\""
+    ],
+    "LOOKS": [
+      "Readonly<Record<LookName, Readonly<LookState>>>"
+    ],
+    "LookSpec": [
+      "bloom?: Keyed",
+      "blur?: Keyed",
+      "contrast?: Keyed",
+      "exposure?: Keyed",
+      "focus?: Keyed",
+      "interior?: Keyed",
+      "occlusion?: Keyed",
+      "preset?: LookName",
+      "saturation?: Keyed",
+      "vignette?: Keyed",
+      "warmth?: Keyed"
+    ],
+    "LookState": [
+      "bloom: number",
+      "blur: number",
+      "contrast: number",
+      "exposure: number",
+      "focus: number",
+      "interior: number",
+      "occlusion: number",
+      "saturation: number",
+      "vignette: number",
+      "warmth: number"
+    ],
+    "makeAgv": [
+      "(c: Colors) => Group"
+    ],
+    "makeCarton": [
+      "() => Group"
+    ],
+    "makeCrowd": [
+      "(specs: readonly PersonSpec[], figure: (key: number) => { object: Object3D; animations?: readonly AnimationClip[]; }) => Crowd"
+    ],
+    "makeFigure": [
+      "(c: Colors, key?: number) => Group"
+    ],
+    "makeForklift": [
+      "(c: Colors) => Group"
+    ],
+    "makeInterior": [
+      "(b: BuildingShellOptions, o: InteriorOptions, look: InteriorLook) => Interior"
+    ],
+    "makePalletLoad": [
+      "() => Group"
     ],
     "makePerson": [
       "(o: PersonOptions) => Person"
@@ -4806,8 +5068,27 @@
     "makeTruck": [
       "(opts?: TruckOptions) => TruckModel"
     ],
+    "makeYard": [
+      "(b: BuildingShellOptions, o: YardOptions | undefined, look: YardLook) => Yard"
+    ],
+    "MirrorState": [
+      "amount: { value: number; }",
+      "map: { value: Texture | null; }",
+      "matrix: { value: Matrix4; }"
+    ],
     "mixColor": [
       "(a: number, b: number, u: number) => number"
+    ],
+    "modelCredit": [
+      "(bytes: ArrayBuffer) => string | null"
+    ],
+    "ModelCredit": [
+      "credit: string",
+      "file: string",
+      "key: string"
+    ],
+    "needsAssets": [
+      "(script: CinemaScript) => boolean"
     ],
     "offsetRight": [
       "(pts: Pt[], d: number) => Pt[]"
@@ -4829,6 +5110,19 @@
       "to: number",
       "transition?: Transition"
     ],
+    "palletStacks": [
+      "(view: FlowView, o?: { model?: PreparedModel | null; offsetOf?: (id: number) => Matrix4 | null; }) => PalletStacks"
+    ],
+    "PalletStacks": [
+      "dispose: () => void",
+      "update: (t: number) => void"
+    ],
+    "parseColor": [
+      "(c: unknown) => number | null"
+    ],
+    "PEOPLE_FILES": [
+      "readonly string[]"
+    ],
     "Person": [
       "at: (t: number) => { x: number; y: number; z: number; yaw: number; moving: boolean; }",
       "group: Group<Object3DEventMap>",
@@ -4846,6 +5140,15 @@
       "loop?: boolean",
       "object: Object3D<Object3DEventMap>",
       "path: readonly Pt[]",
+      "speed?: number",
+      "start?: number"
+    ],
+    "PersonSpec": [
+      "action?: \"lift\" | PersonAction | \"stand\" | \"work\"",
+      "facing?: number",
+      "look?: number",
+      "loop?: boolean",
+      "path: [number, number][]",
       "speed?: number",
       "start?: number"
     ],
@@ -4876,6 +5179,9 @@
       "road: Pt[]",
       "start: BodyPose"
     ],
+    "playEdit": [
+      "(view: FlowView, edit: FilmEdit, o?: { on?: () => boolean; loop?: boolean; }) => () => void"
+    ],
     "Point3": [
       "readonly [number, number, number]"
     ],
@@ -4887,6 +5193,9 @@
       "elevation?: number",
       "stop?: number",
       "title?: string"
+    ],
+    "proceduralTexture": [
+      "(kind: TextureKind, size?: number) => DataTexture"
     ],
     "Pt": [
       "x: number",
@@ -4915,6 +5224,17 @@
       "shadowRadius: number",
       "shadows: boolean",
       "view: \"high\" | \"low\""
+    ],
+    "RackBlock": [
+      "aisle?: number",
+      "along?: \"z\" | \"x\"",
+      "fill?: number",
+      "levels?: number",
+      "pitch?: number",
+      "x0: number",
+      "x1: number",
+      "z0: number",
+      "z1: number"
     ],
     "RecordOptions": [
       "find?: (sim: Simulation, name: string) => TargetPose | null",
@@ -4970,10 +5290,16 @@
     "skyAt": [
       "(spec: EnvironmentSpec | undefined, t: number) => SkyState"
     ],
+    "SkyLight": [
+      "new (renderer: WebGLRenderer) => SkyLight",
+      "at: (s: SkyState, interior: number, seed: number) => Texture",
+      "dispose: () => void"
+    ],
     "skyLights": [
       "(scene: Object3D) => { sun: DirectionalLight | null; hemisphere: HemisphereLight | null; }"
     ],
     "SkyOptions": [
+      "clouds?: boolean",
       "dome?: boolean",
       "drops?: number",
       "size?: number"
@@ -5006,7 +5332,9 @@
     ],
     "StretchWrapperOptions": [
       "color?: number",
+      "film?: boolean",
       "height?: number",
+      "offsetOf?: (id: number) => Matrix4 | null",
       "reach?: number",
       "rpm?: number"
     ],
@@ -5018,6 +5346,132 @@
       "direction: Vec3",
       "elevation: number"
     ],
+    "SURFACE_NAMES": [
+      "readonly SurfaceName[]"
+    ],
+    "surfaceMaterial": [
+      "(name: SurfaceName, color: number, spec?: SurfaceSpec, map?: Texture | null, size?: number, mirror?: MirrorState | null) => SurfaceMaterial"
+    ],
+    "SurfaceMaterial": [
+      "new (o?: SurfaceOptions) => SurfaceMaterial",
+      "addEventListener: <T extends \"dispose\">(type: T, listener: EventListener<MaterialEventMap[T], T, SurfaceMaterial>) => void",
+      "allowOverride: boolean",
+      "alphaHash: boolean",
+      "alphaMap: Texture<unknown, TextureEventMap>",
+      "alphaTest: number",
+      "alphaToCoverage: boolean",
+      "aoMap: Texture<unknown, TextureEventMap>",
+      "aoMapIntensity: number",
+      "blendAlpha: number",
+      "blendColor: Color",
+      "blendDst: BlendingDstFactor",
+      "blendDstAlpha: BlendingDstFactor",
+      "blendEquation: BlendingEquation",
+      "blendEquationAlpha: BlendingEquation",
+      "blendSrc: BlendingSrcFactor",
+      "blendSrcAlpha: BlendingSrcFactor",
+      "blending: Blending",
+      "bumpMap: Texture<unknown, TextureEventMap>",
+      "bumpScale: number",
+      "clipIntersection: boolean",
+      "clipShadows: boolean",
+      "clippingPlanes: Plane[]",
+      "clone: () => SurfaceMaterial",
+      "color: Color",
+      "colorWrite: boolean",
+      "copy: (source: SurfaceMaterial) => SurfaceMaterial",
+      "customProgramCacheKey: () => string",
+      "defines?: Record<string, unknown>",
+      "depthFunc: DepthModes",
+      "depthTest: boolean",
+      "depthWrite: boolean",
+      "dispatchEvent: <T extends \"dispose\">(event: BaseEvent<T> & MaterialEventMap[T]) => void",
+      "displacementBias: number",
+      "displacementMap: Texture<unknown, TextureEventMap>",
+      "displacementScale: number",
+      "dispose: () => void",
+      "dithering: boolean",
+      "emissive: Color",
+      "emissiveIntensity: number",
+      "emissiveMap: Texture<unknown, TextureEventMap>",
+      "envMap: Texture<unknown, TextureEventMap>",
+      "envMapIntensity: number",
+      "envMapRotation: Euler",
+      "flatShading: boolean",
+      "fog: boolean",
+      "forceSinglePass: boolean",
+      "fromJSON: (json: MaterialJSON, textures: Record<string, Texture>) => SurfaceMaterial",
+      "hasEventListener: <T extends \"dispose\">(type: T, listener: EventListener<MaterialEventMap[T], T, SurfaceMaterial>) => boolean",
+      "id: number",
+      "isMaterial: boolean",
+      "isMeshStandardMaterial: boolean",
+      "lightMap: Texture<unknown, TextureEventMap>",
+      "lightMapIntensity: number",
+      "map: Texture<unknown, TextureEventMap>",
+      "metalness: number",
+      "metalnessMap: Texture<unknown, TextureEventMap>",
+      "name: string",
+      "needsUpdate: boolean",
+      "normalMap: Texture<unknown, TextureEventMap>",
+      "normalMapType: NormalMapTypes",
+      "normalScale: Vector2",
+      "onBeforeCompile: (shader: { uniforms: Record<string, { value: unknown; }>; vertexShader: string; fragmentShader: string; }) => void",
+      "onBeforeRender: (renderer: WebGLRenderer, scene: Scene, camera: Camera, geometry: BufferGeometry, object: Object3D, group: Group) => void",
+      "opacity: number",
+      "polygonOffset: boolean",
+      "polygonOffsetFactor: number",
+      "polygonOffsetUnits: number",
+      "precision: \"highp\" | \"mediump\" | \"lowp\"",
+      "premultipliedAlpha: boolean",
+      "removeEventListener: <T extends \"dispose\">(type: T, listener: EventListener<MaterialEventMap[T], T, SurfaceMaterial>) => void",
+      "roughness: number",
+      "roughnessMap: Texture<unknown, TextureEventMap>",
+      "setValues: (values?: MeshStandardMaterialParameters) => void",
+      "shadowSide: Side",
+      "side: Side",
+      "stencilFail: StencilOp",
+      "stencilFunc: StencilFunc",
+      "stencilFuncMask: number",
+      "stencilRef: number",
+      "stencilWrite: boolean",
+      "stencilWriteMask: number",
+      "stencilZFail: StencilOp",
+      "stencilZPass: StencilOp",
+      "toJSON: (meta?: JSONMeta) => MaterialJSON",
+      "toneMapped: boolean",
+      "transparent: boolean",
+      "type: string",
+      "userData: Record<string, any>",
+      "uuid: string",
+      "version: number",
+      "vertexColors: boolean",
+      "visible: boolean",
+      "wireframe: boolean",
+      "wireframeLinecap: \"round\" | \"bevel\" | \"miter\"",
+      "wireframeLinejoin: \"round\" | \"bevel\" | \"miter\"",
+      "wireframeLinewidth: number"
+    ],
+    "SurfaceName": [
+      "\"floor\" | \"yard\" | \"wall\" | \"apron\" | \"grass\""
+    ],
+    "SurfaceOptions": [
+      "color?: number",
+      "metalness?: number",
+      "mirror?: MirrorState",
+      "relief?: number",
+      "roughness?: number",
+      "sheen?: number",
+      "strength?: number",
+      "texture?: Texture<unknown, TextureEventMap>",
+      "tile?: number"
+    ],
+    "SurfaceSpec": [
+      "map?: string",
+      "metalness?: number",
+      "roughness?: number",
+      "texture?: number",
+      "tile?: number"
+    ],
     "TargetPose": [
       "x: number",
       "y: number",
@@ -5026,6 +5480,36 @@
     ],
     "TargetResolver": [
       "(name: string, t: number) => TargetPose | null"
+    ],
+    "TextureKind": [
+      "\"grass\" | \"concrete\" | \"asphalt\" | \"cladding\" | \"slab\""
+    ],
+    "ThemeColor": [
+      "string | number"
+    ],
+    "themeColors": [
+      "(theme?: CinemaTheme | null) => Record<keyof ThemeColors, number>"
+    ],
+    "ThemeColors": [
+      "accent: ThemeColor",
+      "band: ThemeColor",
+      "beam: ThemeColor",
+      "cab: ThemeColor",
+      "door: ThemeColor",
+      "floor: ThemeColor",
+      "line: ThemeColor",
+      "plinth: ThemeColor",
+      "rack: ThemeColor",
+      "roof: ThemeColor",
+      "safety: ThemeColor",
+      "steel: ThemeColor",
+      "stripe: ThemeColor",
+      "trailer: ThemeColor",
+      "vest: ThemeColor",
+      "walkway: ThemeColor",
+      "wall: ThemeColor",
+      "yard: ThemeColor",
+      "yardLine: ThemeColor"
     ],
     "tour": [
       "(pois: readonly PointOfInterest[], opts?: TourOptions) => Shot[]"
@@ -5041,8 +5525,32 @@
     "TRACTOR_TRAILER": [
       "VehicleGeometry"
     ],
+    "tractorFrom": [
+      "(model: Object3D, spec?: TractorSpec) => TractorModel"
+    ],
+    "TractorModel": [
+      "L1: number",
+      "c: number",
+      "object: Object3D<Object3DEventMap>",
+      "steer: string[]",
+      "wheelRadius: number",
+      "wheels: string[]"
+    ],
     "tractorPose": [
       "(g: VehicleGeometry, p: BodyPose & { phi: number; }) => { x: number; z: number; h: number; }"
+    ],
+    "TractorSpec": [
+      "hitch?: number",
+      "node?: string",
+      "rotateY?: number",
+      "scale?: number",
+      "steer?: string[]",
+      "wheelbase?: number",
+      "wheels?: string[]"
+    ],
+    "TrailerModel": [
+      "object: Object3D<Object3DEventMap>",
+      "shell: string[]"
     ],
     "Transition": [
       "\"cut\" | { blend: number; ease?: Ease; arc?: number; }"
@@ -5061,7 +5569,7 @@
       "setGate: (u: number) => void",
       "setRearDoors: (u: number) => void",
       "setSideDoor: (i: number, u: number) => void",
-      "setXray: (on: boolean) => void"
+      "setXray: (on: boolean | number) => void"
     ],
     "TruckOptions": [
       "bodyColor?: number",
@@ -5071,8 +5579,12 @@
       "kind?: \"tractor-trailer\" | \"box-truck\"",
       "length?: number",
       "liftGate?: boolean",
+      "logo?: { texture: Texture; aspect: number; }",
+      "parked?: boolean",
       "sideDoors?: { at: number; width?: number; }[]",
       "stripeColor?: number",
+      "tractor?: TractorModel",
+      "trailer?: { object: Object3D; shell: string[]; }",
       "width?: number",
       "xray?: boolean"
     ],
@@ -5137,7 +5649,11 @@
     ],
     "WallOpening": [
       "at: number",
+      "closed?: boolean",
       "height?: number",
+      "kind?: \"dock\" | \"door\"",
+      "label?: string",
+      "trailer?: boolean",
       "wall: \"x0\" | \"x1\" | \"z0\" | \"z1\"",
       "width?: number"
     ],
@@ -5156,6 +5672,28 @@
       "flash: number",
       "fog: number",
       "rain: number"
+    ],
+    "Yard": [
+      "dispose: () => void",
+      "drop: number",
+      "group: Group<Object3DEventMap>",
+      "update: (night: number) => void"
+    ],
+    "YardLook": [
+      "colors: Record<keyof ThemeColors, number>",
+      "logo?: { texture: Texture; aspect: number; }",
+      "maps?: Partial<Record<SurfaceName, Texture<unknown, TextureEventMap>>>",
+      "surfaces?: Partial<Record<SurfaceName, SurfaceSpec>>",
+      "textureSize?: number",
+      "trailer?: () => import(\"three\").Object3D"
+    ],
+    "YardOptions": [
+      "depth?: number",
+      "drop?: number",
+      "margin?: number",
+      "parked?: number",
+      "seed?: number",
+      "surroundings?: boolean"
     ],
     "yardSurface": [
       "(scene: Object3D, o: Pick<BuildingShellOptions, \"x0\" | \"x1\" | \"z0\" | \"z1\">, opts?: { color?: number; size?: number; }) => Mesh"

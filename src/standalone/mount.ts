@@ -65,7 +65,7 @@ export interface MountOptions {
    * installs the render contract itself, and may add a camera control to the
    * bar. Only scene-cinema.js passes it.
    */
-  cinema?: (data: SceneData, view: FlowView, o: { capture: boolean; hook: RenderHookOptions }) => ((bar: HTMLElement) => void) | null;
+  cinema?: (data: SceneData, view: FlowView, o: { capture: boolean; hook: RenderHookOptions; ready: Promise<unknown> }) => ((bar: HTMLElement) => void) | null;
 }
 
 /** Show a scene (scenario, optional models and view settings) in the page: #view plus controls. */
@@ -140,7 +140,7 @@ export function mountScene(data: SceneData, opts: MountOptions = {}): FlowView {
       .catch((e) => console.error('openflow3d: models failed to load', e));
   }
   const hook = { ready: capture ? ready : undefined, duration };
-  const film = data.cinema && opts.cinema ? opts.cinema(data, view, { capture, hook }) : undefined;
+  const film = data.cinema && opts.cinema ? opts.cinema(data, view, { capture, hook, ready }) : undefined;
   if (film === undefined) installRenderHook(view, hook);
   if (opts.embed) opts.embed(view, { title: data.title, duration, kpis: timeline.context.kpis, ready });
 

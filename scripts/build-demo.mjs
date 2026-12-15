@@ -39,7 +39,7 @@ for (const [name, file] of pages) {
 // Sample models used by the demos.
 mkdirSync(join(out, 'assets'), { recursive: true });
 if (existsSync(join(root, 'dist/standalone/worker.js'))) copyFileSync(join(root, 'dist/standalone/worker.js'), join(out, 'openflow3d-worker.js'));
-for (const f of readdirSync(join(root, 'examples/assets'))) if (/\.(glb|webp)$/.test(f)) copyFileSync(join(root, 'examples/assets', f), join(out, 'assets', f));
+for (const f of readdirSync(join(root, 'examples/assets'))) if (/\.(glb|webp|svg)$/.test(f)) copyFileSync(join(root, 'examples/assets', f), join(out, 'assets', f));
 console.log('site/assets/*.{glb,webp}');
 
 // A self-contained scene page made by the offline builder (needs npm run build first).
@@ -54,7 +54,7 @@ if (existsSync(join(root, 'dist/standalone/scene.js'))) {
   console.log('site/distribution-centre.html');
   // The cinema demo as data: a scenario and a cinema script in one offline file (docs/cinema.md).
   const film = (f) => JSON.parse(readFileSync(join(root, 'examples/cinema', f), 'utf8'));
-  writeFileSync(join(out, 'cinema-scene.html'), buildScenePage({ scenario: film('distribution-centre.json'), cinema: film('distribution-centre-film.json'), modelsFile: join(root, 'examples/cinema/models.json') }).html);
+  writeFileSync(join(out, 'cinema-scene.html'), buildScenePage({ scenario: film('distribution-centre.json'), cinema: film('distribution-centre-film.json'), assets: join(root, 'examples/assets') }).html);
   console.log('site/cinema-scene.html');
   const { buildOpenwopViewer, buildViewerPage } = await import('../bin/build-scene.mjs');
   writeFileSync(join(out, 'openwop-entry.html'), buildOpenwopViewer());
