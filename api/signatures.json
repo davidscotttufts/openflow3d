@@ -4080,7 +4080,7 @@
       "(input: unknown, opts?: LoadPlanOptions) => LoadPlan"
     ],
     "blockingCases": [
-      "(cases: readonly CaseSpec[], stops: readonly string[], stop: string, tolerance?: number, rule?: BlockRule) => string[]"
+      "(cases: readonly CaseSpec[], stops: readonly string[], stop: string, tolerance?: number, rule?: BlockRule, supportTolerance?: number) => string[]"
     ],
     "BlockRule": [
       "\"rests-on\" | \"above\""
@@ -4094,7 +4094,7 @@
       "z1: number"
     ],
     "buildOrder": [
-      "(cases: readonly CaseSpec[], tolerance?: number) => number[]"
+      "(cases: readonly CaseSpec[], tolerance?: number, supportTolerance?: number) => number[]"
     ],
     "buildPallets": [
       "(plan: LoadPlan, opts?: LoadPlanOptions) => PalletBuild[]"
@@ -4127,6 +4127,9 @@
       "rehandle: 10",
       "seed: 1",
       "trips: { readonly cases: 8; readonly kg: 120; readonly distance: 20; readonly speed: 1; readonly drop: 15; }"
+    ],
+    "DELIVERY_SUPPORT_TOLERANCE": [
+      "0.005"
     ],
     "DELIVERY_TOLERANCE": [
       "0.001"
@@ -4192,13 +4195,14 @@
     "DeliveryOptions": [
       "access?: boolean | AccessModel",
       "rule?: BlockRule",
+      "supportTolerance?: number",
       "timing?: DeliveryTiming",
       "tolerance?: number"
     ],
     "DeliveryResult": [
       "conservation: DeliveryConservation",
       "name?: string",
-      "options: { access: false | AccessModel; rule: BlockRule; tolerance: number; timing: boolean; }",
+      "options: { access: false | AccessModel; rule: BlockRule; tolerance: number; supportTolerance: number; timing: boolean; }",
       "pallets: PalletBuild[]",
       "stops: StopResult[]",
       "totals: { cases: number; unloaded: number; rehandled: number; palletMoves: number; time?: number; fill: number; compartments: { compartment: string; cases: number; unloaded: number; rehandled: number; }[]; }"
@@ -4233,6 +4237,7 @@
       "passes?: number",
       "restack?: boolean",
       "rule?: BlockRule",
+      "supportTolerance?: number",
       "tolerance?: number",
       "trailer?: boolean"
     ],
@@ -4287,6 +4292,7 @@
       "path: string"
     ],
     "LoadPlanOptions": [
+      "supportTolerance?: number",
       "tolerance?: number"
     ],
     "PalletBuild": [
@@ -4316,7 +4322,7 @@
       "restacked: { pallet: string; casesMoved: number; rehandledBefore: number; rehandledAfter: number; }[]"
     ],
     "restsOn": [
-      "(upper: Box | Pick<CaseSpec, \"size\" | \"position\" | \"rotated\">, lower: Box | Pick<CaseSpec, \"size\" | \"position\" | \"rotated\">, tolerance?: number) => boolean"
+      "(upper: Box | Pick<CaseSpec, \"size\" | \"position\" | \"rotated\">, lower: Box | Pick<CaseSpec, \"size\" | \"position\" | \"rotated\">, tolerance?: number, supportTolerance?: number) => boolean"
     ],
     "simulateDelivery": [
       "(plan: LoadPlan, opts?: DeliveryOptions) => DeliveryResult"

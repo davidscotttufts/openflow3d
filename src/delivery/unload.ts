@@ -5,7 +5,7 @@
 import { type Dist, sample } from '../core/dist.js';
 import { Rng } from '../core/rng.js';
 import { type BlockRule, blockingCases, buildOrder, caseBox, footprintOverlap, restsOn } from './geometry.js';
-import { type CaseSpec, type LoadPlan, type LoadPlanOptions, assertLoadPlan, toleranceOf } from './plan.js';
+import { type CaseSpec, type LoadPlan, type LoadPlanOptions, assertLoadPlan, supportToleranceOf, toleranceOf } from './plan.js';
 
 /** Where pallets come out: one rear door, or a door per compartment. */
 export type AccessModel = 'rear' | 'doors';
@@ -172,7 +172,7 @@ export interface DeliveryConservation {
 /** The result of `simulateDelivery`: plain JSON. */
 export interface DeliveryResult {
   name?: string;
-  options: { access: false | AccessModel; rule: BlockRule; tolerance: number; timing: boolean };
+  options: { access: false | AccessModel; rule: BlockRule; tolerance: number; supportTolerance: number; timing: boolean };
   stops: StopResult[];
   pallets: PalletBuild[];
   totals: { cases: number; unloaded: number; rehandled: number; palletMoves: number; time?: number; fill: number; compartments: { compartment: string; cases: number; unloaded: number; rehandled: number }[] };
@@ -224,6 +224,7 @@ export function palletPlaces(plan: Pick<LoadPlan, 'trailer'>): Map<string, { com
 export function buildPallets(plan: LoadPlan, opts?: LoadPlanOptions): PalletBuild[] {
   assertLoadPlan(plan, opts);
   const tol = toleranceOf(opts);
+  const support = supportToleranceOf(opts);
   const places = palletPlaces(plan);
   return plan.pallets.map((p) => {
     const cases = plan.cases.filter((c) => c.pallet === p.id);
@@ -232,7 +233,7 @@ export function buildPallets(plan: LoadPlan, opts?: LoadPlanOptions): PalletBuil
     return {
       pallet: p.id,
       compartment: places.get(p.id)!.compartment,
-      order: buildOrder(cases, tol).map((i) => cases[i]!.id),
+      order: buildOrder(cases, tol, support).map((i) => cases[i]!.id),
       volume: round(volume),
       capacity: round(capacity),
       fill: round(volume / capacity, 4),
@@ -253,6 +254,7 @@ export function buildPallets(plan: LoadPlan, opts?: LoadPlanOptions): PalletBuil
 export function simulateDelivery(plan: LoadPlan, opts: DeliveryOptions = {}): DeliveryResult {
   if (!opts || typeof opts !== 'object') throw new TypeError('simulateDelivery: options must be an object');
   const tol = toleranceOf(opts);
+  const support = supportToleranceOf(opts);
   const pallets = buildPallets(plan, opts);
   const timing = opts.timing;
   const access = accessModel(opts.access);
@@ -298,7 +300,7 @@ export function simulateDelivery(plan: LoadPlan, opts: DeliveryOptions = {}): De
       const cases = onBoard.get(p.id)!;
       const before = palletVolume.get(p.id)!;
       const needed = cases.filter((c) => c.stop === stop);
-      const blockers = needed.length ? blockingCases(cases, plan.stops, stop, tol, rule) : [];
+      const blockers = needed.length ? blockingCases(cases, plan.stops, stop, tol, rule, support) : [];
       for (const c of needed) {
         unloadedIds.push(c.id);
         events.push({ case: c.id, stop });
@@ -383,7 +385,7 @@ export function simulateDelivery(plan: LoadPlan, opts: DeliveryOptions = {}): De
   if (left.length || running.unloaded !== plan.cases.length) conservation.ok = false;
 
   const result: DeliveryResult = {
-    options: { access, rule, tolerance: tol, timing: !!timing },
+    options: { access, rule, tolerance: tol, supportTolerance: support, timing: !!timing },
     stops,
     pallets,
     totals: {
@@ -494,6 +496,7 @@ export interface DeliveryCheck {
  */
 export function checkDelivery(plan: LoadPlan, result: DeliveryResult, opts: DeliveryOptions = {}): DeliveryCheck {
   const tol = toleranceOf(opts);
+  const support = supportToleranceOf(opts);
   const rule = opts.rule ?? 'above';
   const access = accessModel(opts.access);
   const mismatches: string[] = [];
@@ -501,7 +504,7 @@ export function checkDelivery(plan: LoadPlan, result: DeliveryResult, opts: Deli
     if (JSON.stringify(got) !== JSON.stringify(want)) mismatches.push(`${what}: the result has ${JSON.stringify(got)}, counting again gives ${JSON.stringify(want)}`);
   };
   const rank = new Map(plan.stops.map((s, i) => [s, i]));
-  const on = (u: CaseSpec, l: CaseSpec) => (rule === 'above' ? caseBox(u).z0 >= caseBox(l).z1 - tol && footprintOverlap(u, l, tol) > 0 : restsOn(u, l, tol));
+  const on = (u: CaseSpec, l: CaseSpec) => (rule === 'above' ? caseBox(u).z0 >= caseBox(l).z1 - tol && footprintOverlap(u, l, tol) > 0 : restsOn(u, l, tol, support));
   let left = [...plan.cases];
   const place = new Map<string, { compartment: string; row: number; lane: number }>();
   let row = 0;

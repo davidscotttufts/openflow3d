@@ -57,7 +57,7 @@ npx openflow3d deliver docs/cookbook/delivery/plan.json
 npx openflow3d deliver docs/cookbook/delivery/plan.csv --access --handle 6 --rehandle 15 --pallet-move 60
 npx openflow3d deliver docs/cookbook/delivery/plan.json --improve -o better.json --csv stops.csv
 npx openflow3d deliver docs/cookbook/delivery/plan.json --doors --timing
-npx openflow3d deliver docs/cookbook/delivery/plan.json --rule rests-on --tolerance 0.005
+npx openflow3d deliver docs/cookbook/delivery/plan.json --rule rests-on --support-tolerance 0.02
 ```
 
 ```
@@ -88,11 +88,23 @@ Cases for the same stop in the pile are just unloaded. A case moved at two
 stops counts twice.
 
 `rule: 'rests-on'` (CLI `--rule rests-on`) counts only cases resting on one:
-bottom at its top within the tolerance (`restsOn`), then the cases resting
-on those. It differs from the default when a case is held up by a taller
+bottom at most the support tolerance above its top (`restsOn`, see "Layer
+gaps" below), then the cases resting on those. It differs from the default when a case is held up by a taller
 neighbour and hangs over a lower case without touching it.
 
 The tolerance defaults to 1 mm (`tolerance: 0.001`, CLI `--tolerance`).
+
+**Layer gaps** (`supportTolerance`, CLI `--support-tolerance`, default 5 mm).
+Pallets are often built in layers: a layer goes at the height of its
+tallest case, so it sits a few millimetres above the shorter cases under
+it. A case is held up when the highest case top under any part of its
+footprint (or the deck) is at most `supportTolerance` below its base. With
+`rule: 'rests-on'`, a case rests on every case under its footprint whose top
+is within that gap, the highest one included, so a case over a short case
+still blocks it. The default rule, `'above'`, already counts cases over a
+gap. This is separate from `tolerance`, which is the slack for faces that
+touch: overlaps are refused whatever the support tolerance. For pallets
+with gaps of up to 2 cm: `--support-tolerance 0.02`.
 
 **The top-down overlap test** (`footprintOverlap`). Two footprints overlap
 when they share more than the tolerance in both x and y. Cases side by side,
@@ -200,16 +212,18 @@ width and z up from the deck (z = 0).
 | `trailer.compartments` | Front (nose) to back (door). Each has `rows`, front to back; each row lists pallet ids side by side, lane 0 first, with `null` for an empty place. |
 
 `validateLoadPlan(plan)` returns every problem with its path, such as
-`cases[12].position: case "c13" floats: nothing under it at z 0.5`. It
-checks:
+`cases[12].position: case "c13" floats: its base at z 0.5 is 0.02 m above
+the highest support under it (z 0.48), more than supportTolerance 0.005 m`.
+It checks:
 
 - duplicate ids (cases, pallets, stops, compartments);
 - unknown stops, pallets and compartments, with a suggestion for a typo;
 - cases that overlap, stick out of the pallet or above `maxHeight`, or float
-  (nothing under them);
+  (the highest support under them more than `supportTolerance` below);
 - every pallet has exactly one place in the trailer, in its own compartment.
 
-The tolerance for touching faces defaults to 1 mm (`{ tolerance: 0.001 }`).
+The tolerance for touching faces defaults to 1 mm (`{ tolerance: 0.001 }`)
+and the support gap to 5 mm (`{ supportTolerance: 0.005 }`).
 `assertLoadPlan` throws a `LoadPlanError` with the same list.
 
 ## The load plan (CSV)

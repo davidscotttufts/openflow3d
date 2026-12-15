@@ -49,6 +49,22 @@ describe.skipIf(!built)('openflow3d deliver', () => {
     const d = JSON.parse((await cli('deliver', example('plan.json'), '--doors', '--rule', 'rests-on', '--timing', '--json')).out);
     expect(d.options).toMatchObject({ access: 'doors', rule: 'rests-on', timing: true });
     expect(d.totals.rehandled).toBe(105);
+    // A layer 15 mm above the shorter cases under it: refused at the default 5 mm, accepted with --support-tolerance.
+    const gapped = JSON.parse(readFileSync(example('plan.json'), 'utf8'));
+    gapped.cases = [
+      { id: 'low', size: [0.4, 0.4, 0.235], position: [0, 0, 0], pallet: 'F1', order: 'o', stop: 'stop-1' },
+      { id: 'top', size: [0.4, 0.4, 0.2], position: [0, 0, 0.25], pallet: 'F1', order: 'o', stop: 'stop-2' },
+      ...gapped.stops.slice(2).map((s: string, i: number) => ({ id: `x${i}`, size: [0.2, 0.2, 0.2], position: [1, 0.6, 0], pallet: gapped.pallets[i].id, order: 'o', stop: s })),
+      ...gapped.pallets.slice(4).map((p: { id: string }, i: number) => ({ id: `y${i}`, size: [0.2, 0.2, 0.2], position: [0, 0, 0], pallet: p.id, order: 'o', stop: 'stop-6' })),
+    ];
+    writeFileSync(at('gapped.json'), JSON.stringify(gapped));
+    const refused = await cli('deliver', at('gapped.json'));
+    expect(refused.code).toBe(1);
+    expect(refused.err).toMatch(/cases\[1\]\.position: case "top" floats: .* more than supportTolerance 0\.005 m/);
+    const g = JSON.parse((await cli('deliver', at('gapped.json'), '--support-tolerance', '0.02', '--rule', 'rests-on', '--json')).out);
+    expect(g.options).toMatchObject({ supportTolerance: 0.02, tolerance: 0.001 });
+    expect(g.stops[0].rehandledIds).toEqual(['top']);
+    expect((await cli('deliver', at('gapped.json'), '--support-tolerance', '0.5')).err).toMatch(/--support-tolerance must be at most 0\.1/);
     expect(d.stops[0].events[0]).toMatchObject({ kind: 'park', t0: 0, t1: 120 });
     expect(d.stops.every((s: { trips: number }) => s.trips > 0)).toBe(true);
     expect(d.check).toEqual({ ok: true, mismatches: [] });

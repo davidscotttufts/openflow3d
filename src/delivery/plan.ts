@@ -3,9 +3,9 @@
 // could write it; `validateLoadPlan` checks it and names the path of each
 // problem, `loadPlanFromCsv` reads the flat one-row-per-case form.
 import { editDistance } from '../core/keys.js';
-import { DELIVERY_TOLERANCE, caseBox, footprintOverlap, type Box } from './geometry.js';
+import { DELIVERY_SUPPORT_TOLERANCE, DELIVERY_TOLERANCE, caseBox, footprintOverlap, type Box } from './geometry.js';
 
-export { DELIVERY_TOLERANCE };
+export { DELIVERY_SUPPORT_TOLERANCE, DELIVERY_TOLERANCE };
 
 /**
  * A pallet: its footprint and the most a load on it may rise.
@@ -81,6 +81,13 @@ export interface LoadPlanOptions {
    * the pallet or float by up to this much. Default 0.001 (1 mm).
    */
   tolerance?: number;
+  /**
+   * Largest gap in metres between a case's base and the highest case top
+   * under its footprint (or the deck) that still holds it up. Layer-built
+   * pallets leave gaps where a layer sits on its tallest case. Separate from
+   * `tolerance`. Default 0.005 (5 mm).
+   */
+  supportTolerance?: number;
 }
 
 /** The plan is not valid; `issues` lists every problem. */
@@ -118,16 +125,25 @@ export function toleranceOf(opts: LoadPlanOptions | undefined): number {
   return t;
 }
 
+/** The support tolerance to use: a finite number ≥ 0, else a RangeError. */
+export function supportToleranceOf(opts: LoadPlanOptions | undefined): number {
+  const t = opts?.supportTolerance ?? DELIVERY_SUPPORT_TOLERANCE;
+  if (!(isNum(t) && t >= 0 && t < 0.5)) throw new RangeError(`supportTolerance must be a number of metres from 0 to 0.5, got ${String(t)}`);
+  return t;
+}
+
 /**
  * Every problem in a load plan, each with its path. Checks the shape of each
  * field; duplicate ids; unknown stops, pallets and compartments; cases that
  * overlap, stick out of their pallet (footprint or `maxHeight`) or float
- * (nothing under them within the tolerance); and that every case is unloaded
+ * (the highest case top under them, or the deck, more than
+ * `supportTolerance` below their base); and that every case is unloaded
  * exactly once: a stop listed twice, or a pallet with no place in the
  * trailer (or placed twice), is an error. An empty list means the plan is valid.
  */
 export function validateLoadPlan(input: unknown, opts?: LoadPlanOptions): LoadPlanIssue[] {
   const tol = toleranceOf(opts);
+  const support = supportToleranceOf(opts);
   const issues: LoadPlanIssue[] = [];
   const add = (path: string, message: string) => issues.push({ path, message });
   if (!isObj(input)) return [{ path: '', message: 'a load plan must be an object { stops, pallets, cases, trailer }' }];
@@ -266,11 +282,13 @@ export function validateLoadPlan(input: unknown, opts?: LoadPlanOptions): LoadPl
           }
         }
       }
-      // Support: on the deck, or resting on a case whose top is within the tolerance.
+      // Support: the highest top under the footprint (the deck at 0, or a case
+      // top not above the base) is at most `support` below the base.
       for (const A of list) {
-        if (A.box.z0 <= tol) continue;
-        if (!list.some((B) => B !== A && Math.abs(B.box.z1 - A.box.z0) <= tol && footprintOverlap(A.box, B.box, tol) > 0))
-          add(`cases[${A.index}].position`, `case ${q(String((input.cases as Obj[])[A.index]!.id))} floats: nothing under it at z ${fmt(A.box.z0)} (within ${fmt(tol)} m) on pallet ${q(pid)}`);
+        let top = 0;
+        for (const B of list) if (B !== A && B.box.z1 <= A.box.z0 + tol && B.box.z1 > top && footprintOverlap(A.box, B.box, tol) > 0) top = B.box.z1;
+        if (A.box.z0 - top > support)
+          add(`cases[${A.index}].position`, `case ${q(String((input.cases as Obj[])[A.index]!.id))} floats: its base at z ${fmt(A.box.z0)} is ${fmt(A.box.z0 - top)} m above the highest support under it (${top ? `z ${fmt(top)}` : 'the deck'}), more than supportTolerance ${fmt(support)} m, on pallet ${q(pid)}`);
       }
     }
   }

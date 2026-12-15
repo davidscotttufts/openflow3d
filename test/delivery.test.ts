@@ -93,7 +93,9 @@ describe('the rehandle rule', () => {
     // A gap within the tolerance still rests; a bigger one does not.
     expect(restsOn(box('u', 'S1', [0, 0, 0.2508]), cases[0]!)).toBe(true);
     expect(restsOn(box('u', 'S1', [0, 0, 0.26]), cases[0]!)).toBe(false);
-    expect(restsOn(box('u', 'S1', [0, 0, 0.26]), cases[0]!, 0.02)).toBe(true);
+    expect(restsOn(box('u', 'S1', [0, 0, 0.26]), cases[0]!, 0.001, 0.02)).toBe(true);
+    // Never below the top by more than the tolerance (that would be an overlap).
+    expect(restsOn(box('u', 'S1', [0, 0, 0.245]), cases[0]!)).toBe(false);
   });
 
   it('a rotated case turns its footprint', () => {
@@ -126,7 +128,8 @@ describe('load plan checks', () => {
     expect(validateLoadPlan(plan([box('a', 'S1', [0.803, 0, 0])])).map((i) => i.path)).toEqual(['cases[0].position']);
     expect(validateLoadPlan(plan([box('a', 'S1', [0.803, 0, 0])]), { tolerance: 0.005 })).toEqual([]);
     // A bigger tolerance accepts more; a bad one is an error.
-    expect(validateLoadPlan(plan([box('a', 'S1', [0, 0, 0]), box('b', 'S1', [0, 0, 0.27])]), { tolerance: 0.03 })).toEqual([]);
+    expect(validateLoadPlan(plan([box('a', 'S1', [0, 0, 0]), box('b', 'S1', [0, 0, 0.27])]), { supportTolerance: 0.03 })).toEqual([]);
+    expect(() => validateLoadPlan(plan([]), { supportTolerance: Number.NaN })).toThrow(/supportTolerance/);
     expect(() => validateLoadPlan(plan([]), { tolerance: -1 })).toThrow(/tolerance/);
   });
 
@@ -598,6 +601,62 @@ describe('time model', () => {
     expect(validateLoadPlan(p).map((i) => `${i.path}: ${i.message}`)).toEqual(['cases[2].weight: must be a mass in kg, from 0 to 10000']);
     const csv = 'case,order,stop,stop_seq,pallet,pallet_length,pallet_width,pallet_max_height,length,width,height,x,y,z,weight\na,o,S1,1,P,1.2,0.8,2,0.4,0.3,0.25,0,0,0,12.5\nb,o,S1,1,P,1.2,0.8,2,0.4,0.3,0.25,0.4,0,0,';
     expect(loadPlanFromCsv(csv).cases.map((c) => c.weight)).toEqual([12.5, undefined]);
+  });
+});
+
+describe('layer gaps (supportTolerance)', () => {
+  /**
+   * A layer-built pallet, invented: the bottom layer has cases of three
+   * heights (0.25, 0.24 and 0.235 m), and the layer above goes at the
+   * tallest, z = 0.25, leaving 10 and 15 mm gaps over the shorter ones.
+   */
+  const layered = (): LoadPlan => {
+    const heights = [0.25, 0.24, 0.235];
+    const bottom: CaseSpec[] = [];
+    for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) bottom.push(box(`b${i}${j}`, 'S1', [i * 0.4, j * 0.4, 0], [0.4, 0.4, heights[i]!]));
+    // Top layer: each case straddles two columns of the bottom, so it is over a tall one and a short one, or two short ones.
+    const top = [box('t0', 'S2', [0.2, 0, 0.25], [0.4, 0.4, 0.2]), box('t1', 'S2', [0.6, 0.4, 0.25], [0.4, 0.4, 0.2]), box('t2', 'S2', [0.8, 0, 0.25], [0.4, 0.4, 0.2])];
+    return plan([...bottom, ...top]);
+  };
+
+  it('a case over a gap within supportTolerance is held up; a bigger gap floats', () => {
+    // t0 is over b0x (0.25, flush) and b1x (10 mm below); t1 over b1x and b2x (10 and 15 mm); t2 over b2x only (15 mm).
+    expect(validateLoadPlan(layered(), { supportTolerance: 0.011 }).map((i) => i.path)).toEqual(['cases[8].position']);
+    const out = validateLoadPlan(layered()).map((i) => `${i.path}: ${i.message}`);
+    expect(out).toEqual([
+      'cases[7].position: case "t1" floats: its base at z 0.25 is 0.01 m above the highest support under it (z 0.24), more than supportTolerance 0.005 m, on pallet "P1"',
+      'cases[8].position: case "t2" floats: its base at z 0.25 is 0.015 m above the highest support under it (z 0.235), more than supportTolerance 0.005 m, on pallet "P1"',
+    ]);
+    expect(validateLoadPlan(layered(), { supportTolerance: 0.02 })).toEqual([]);
+    // The rehandle tolerance stays separate: it does not hold up a case.
+    expect(validateLoadPlan(layered(), { tolerance: 0.02 }).length).toBe(2);
+    // Overlaps are still refused, whatever the support tolerance.
+    const p = layered();
+    p.cases.push(box('x', 'S2', [0, 0, 0.24], [0.4, 0.4, 0.1]));
+    const bad = validateLoadPlan(p, { supportTolerance: 0.02 });
+    expect(bad.length).toBeGreaterThan(0);
+    expect(bad.every((i) => i.path === 'cases[9].position')).toBe(true);
+    expect(bad.map((i) => i.message)).toContainEqual(expect.stringMatching(/^case "x" overlaps case "b00"/));
+  });
+
+  it("both rules count the cases over the gaps; 'rests-on' rests on every case within the gap", () => {
+    const opts = { supportTolerance: 0.02 };
+    // Stop 1 unloads the whole bottom layer: every top case (stop 2) is in the way.
+    expect(simulateDelivery(layered(), opts).stops[0]!.rehandledIds).toEqual(['t0', 't1', 't2']);
+    expect(simulateDelivery(layered(), { ...opts, rule: 'rests-on' }).stops[0]!.rehandledIds).toEqual(['t0', 't1', 't2']);
+    // Only the 15 mm-short column (b2x) for stop 1: t1 and t2 are over it.
+    const p = layered();
+    for (const c of p.cases) if (c.id.startsWith('b') && !c.id.startsWith('b2')) c.stop = 'S3';
+    expect(simulateDelivery(p, opts).stops[0]!.rehandledIds).toEqual(['t1', 't2']);
+    expect(simulateDelivery(p, { ...opts, rule: 'rests-on' }).stops[0]!.rehandledIds).toEqual(['t1', 't2']);
+    expect(blockingCases(p.cases, S, 'S1', 0.001, 'rests-on', 0.02)).toEqual(['t1', 't2']);
+    // With a smaller support gap, 'rests-on' no longer sees t1 on the short column (it rests on b1x only).
+    expect(blockingCases(p.cases, S, 'S1', 0.001, 'rests-on', 0.012)).toEqual([]);
+    expect(blockingCases(p.cases, S, 'S1', 0.001, 'above', 0.012)).toEqual(['t1', 't2']);
+    // The build order puts every bottom case first; the independent check agrees.
+    expect(buildPallets(layered(), opts)[0]!.order.slice(-3).sort()).toEqual(['t0', 't1', 't2']);
+    for (const rule of ['above', 'rests-on'] as const) expect(checkDelivery(p, simulateDelivery(p, { ...opts, rule }), { ...opts, rule }).ok).toBe(true);
+    expect(simulateDelivery(layered(), opts).options.supportTolerance).toBe(0.02);
   });
 });
 

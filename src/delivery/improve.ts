@@ -2,7 +2,7 @@
 // pallet's identical cases so later stops go lower, then swap pallets' floor
 // places so pallets needed early stand nearer the door. Greedy, not optimal.
 import { type BlockRule, blockingCases, caseBox } from './geometry.js';
-import { type CaseSpec, type LoadPlan, type LoadPlanOptions, assertLoadPlan, toleranceOf } from './plan.js';
+import { type CaseSpec, type LoadPlan, type LoadPlanOptions, assertLoadPlan, supportToleranceOf, toleranceOf } from './plan.js';
 import { type AccessModel, palletPlaces } from './unload.js';
 
 /** Options for `improveLoadPlan`. */
@@ -35,12 +35,12 @@ export interface PlanImprovement {
 }
 
 /** Rehandles of one pallet's cases over the whole route. */
-function palletRehandles(cases: readonly CaseSpec[], stops: readonly string[], tol: number, rule: BlockRule): number {
+function palletRehandles(cases: readonly CaseSpec[], stops: readonly string[], tol: number, rule: BlockRule, support: number): number {
   let left = cases;
   let n = 0;
   for (const s of stops) {
     if (!left.some((c) => c.stop === s)) continue;
-    n += blockingCases(left, stops, s, tol, rule).length;
+    n += blockingCases(left, stops, s, tol, rule, support).length;
     left = left.filter((c) => c.stop !== s);
   }
   return n;
@@ -80,6 +80,7 @@ export function accessMoves(plan: LoadPlan, access: AccessModel = 'rear'): numbe
 export function improveLoadPlan(plan: LoadPlan, opts: ImproveOptions = {}): PlanImprovement {
   assertLoadPlan(plan, opts);
   const tol = toleranceOf(opts);
+  const support = supportToleranceOf(opts);
   const passes = opts.passes ?? 20;
   if (!(Number.isInteger(passes) && passes >= 0 && passes <= 1000)) throw new RangeError(`improveLoadPlan: passes must be a whole number from 0 to 1000, got ${passes}`);
   const out = JSON.parse(JSON.stringify(plan)) as LoadPlan;
@@ -89,7 +90,7 @@ export function improveLoadPlan(plan: LoadPlan, opts: ImproveOptions = {}): Plan
   let after = 0;
   for (const p of out.pallets) {
     const cases = out.cases.filter((c) => c.pallet === p.id);
-    const was = palletRehandles(cases, out.stops, tol, opts.rule ?? 'above');
+    const was = palletRehandles(cases, out.stops, tol, opts.rule ?? 'above', support);
     before += was;
     if (opts.restack === false || !was) {
       after += was;
@@ -111,7 +112,7 @@ export function improveLoadPlan(plan: LoadPlan, opts: ImproveOptions = {}): Plan
         c.position = slots[i]!;
       });
     }
-    const now = moved ? palletRehandles(cases, out.stops, tol, opts.rule ?? 'above') : was;
+    const now = moved ? palletRehandles(cases, out.stops, tol, opts.rule ?? 'above', support) : was;
     if (now < was) {
       after += now;
       restacked.push({ pallet: p.id, casesMoved: cases.filter((c, i) => c.position !== saved[i]!.position).length, rehandledBefore: was, rehandledAfter: now });

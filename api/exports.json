@@ -660,6 +660,7 @@
     "checkDelivery": "function",
     "CompartmentSpec": "interface",
     "DEFAULT_DELIVERY_TIMING": "const",
+    "DELIVERY_SUPPORT_TOLERANCE": "const",
     "DELIVERY_TOLERANCE": "const",
     "DeliveryCheck": "interface",
     "deliveryConservation": "function",

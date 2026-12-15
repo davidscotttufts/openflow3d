@@ -6,6 +6,13 @@ import type { CaseSpec } from './plan.js';
 /** Default slack for touching faces, metres (1 mm). */
 export const DELIVERY_TOLERANCE = 0.001;
 
+/**
+ * Default support gap, metres (5 mm): a case is held up by the cases under
+ * it whose tops are at most this far below its base. Layer-built pallets
+ * leave such gaps: a layer goes at the height of its tallest case.
+ */
+export const DELIVERY_SUPPORT_TOLERANCE = 0.005;
+
 /** A case as an axis-aligned box on its pallet, metres: lowest corner (x0, y0, z0), highest (x1, y1, z1). */
 export interface Box {
   x0: number;
@@ -41,14 +48,18 @@ export function footprintOverlap(a: Box | Pick<CaseSpec, 'size' | 'position' | '
 }
 
 /**
- * Whether `upper` rests on `lower`: its bottom is at `lower`'s top (within
- * `tolerance`) and their footprints overlap (`footprintOverlap` > 0). Both
- * must be on the same pallet; the caller checks that.
+ * Whether `upper` rests on `lower`: their footprints overlap
+ * (`footprintOverlap` > 0) and `lower`'s top is under `upper`'s base by at
+ * most `supportTolerance` (and not above it by more than `tolerance`). So
+ * with layer-built pallets a case rests on every case under it within the
+ * support gap, the highest included. Both must be on the same pallet; the
+ * caller checks that.
  */
-export function restsOn(upper: Box | Pick<CaseSpec, 'size' | 'position' | 'rotated'>, lower: Box | Pick<CaseSpec, 'size' | 'position' | 'rotated'>, tolerance = DELIVERY_TOLERANCE): boolean {
+export function restsOn(upper: Box | Pick<CaseSpec, 'size' | 'position' | 'rotated'>, lower: Box | Pick<CaseSpec, 'size' | 'position' | 'rotated'>, tolerance = DELIVERY_TOLERANCE, supportTolerance = DELIVERY_SUPPORT_TOLERANCE): boolean {
   const U = boxOf(upper);
   const L = boxOf(lower);
-  return Math.abs(U.z0 - L.z1) <= tolerance && footprintOverlap(U, L, tolerance) > 0;
+  const gap = U.z0 - L.z1;
+  return gap >= -tolerance && gap <= supportTolerance && footprintOverlap(U, L, tolerance) > 0;
 }
 
 /**
@@ -56,8 +67,8 @@ export function restsOn(upper: Box | Pick<CaseSpec, 'size' | 'position' | 'rotat
  * - 'above' (default): every case whose bottom is at or above its top (less
  *   the tolerance) with an overlapping footprint, touching or not; then
  *   theirs. Whatever is above a case must come off before it can.
- * - 'rests-on': only cases resting on it (`restsOn`): bottom at its top
- *   within the tolerance, footprints overlapping; then their own, and so on.
+ * - 'rests-on': only cases resting on it (`restsOn`): bottom at most the
+ *   support tolerance above its top, footprints overlapping; then theirs.
  *   It leaves out a case held up by a taller neighbour that hangs over it.
  */
 export type BlockRule = 'rests-on' | 'above';
@@ -71,13 +82,13 @@ export type BlockRule = 'rests-on' | 'above';
  * that pile are unloaded, not rehandled; a case for an earlier stop is not
  * counted (it should be gone already). Ids come in the order of `cases`.
  */
-export function blockingCases(cases: readonly CaseSpec[], stops: readonly string[], stop: string, tolerance = DELIVERY_TOLERANCE, rule: BlockRule = 'above'): string[] {
+export function blockingCases(cases: readonly CaseSpec[], stops: readonly string[], stop: string, tolerance = DELIVERY_TOLERANCE, rule: BlockRule = 'above', supportTolerance = DELIVERY_SUPPORT_TOLERANCE): string[] {
   if (rule !== 'rests-on' && rule !== 'above') throw new RangeError(`blockingCases: rule must be 'rests-on' or 'above', got ${JSON.stringify(rule)}`);
   const rank = new Map(stops.map((s, i) => [s, i]));
   const at = rank.get(stop);
   if (at === undefined) throw new RangeError(`blockingCases: stop ${JSON.stringify(stop)} is not in the stop list`);
   const boxes = cases.map(caseBox);
-  const above = rule === 'above' ? aboveGraph(boxes, tolerance) : supportGraph(boxes, tolerance).above;
+  const above = rule === 'above' ? aboveGraph(boxes, tolerance) : supportGraph(boxes, tolerance, supportTolerance).above;
   const seen = new Uint8Array(cases.length);
   const queue: number[] = [];
   cases.forEach((c, i) => {
@@ -99,8 +110,8 @@ function aboveGraph(boxes: readonly Box[], tolerance: number): number[][] {
   return boxes.map((l, i) => boxes.map((_, u) => u).filter((u) => u !== i && boxes[u]!.z0 >= l.z1 - tolerance && footprintOverlap(boxes[u]!, l, tolerance) > 0));
 }
 
-/** For each box, the boxes resting on it (`above`) and the boxes it rests on (`below`), by index. */
-export function supportGraph(boxes: readonly Box[], tolerance = DELIVERY_TOLERANCE): { above: number[][]; below: number[][] } {
+/** For each box, the boxes resting on it (`above`) and the boxes it rests on (`below`), by index (see `restsOn`). */
+export function supportGraph(boxes: readonly Box[], tolerance = DELIVERY_TOLERANCE, supportTolerance = DELIVERY_SUPPORT_TOLERANCE): { above: number[][]; below: number[][] } {
   const above: number[][] = boxes.map(() => []);
   const below: number[][] = boxes.map(() => []);
   // Sorted by top and bottom, so each pair whose faces meet is found without testing every pair.
@@ -112,7 +123,7 @@ export function supportGraph(boxes: readonly Box[], tolerance = DELIVERY_TOLERAN
     let hi = tops.length;
     while (lo < hi) {
       const mid = (lo + hi) >> 1;
-      if (tops[mid]! < z - tolerance) lo = mid + 1;
+      if (tops[mid]! < z - supportTolerance) lo = mid + 1;
       else hi = mid;
     }
     for (let k = lo; k < tops.length && tops[k]! <= z + tolerance; k++) {
@@ -132,9 +143,9 @@ export function supportGraph(boxes: readonly Box[], tolerance = DELIVERY_TOLERAN
  * it rests on. Among cases that are free to go next, the lowest goes first,
  * then the one listed first. Returns indices into `cases`.
  */
-export function buildOrder(cases: readonly CaseSpec[], tolerance = DELIVERY_TOLERANCE): number[] {
+export function buildOrder(cases: readonly CaseSpec[], tolerance = DELIVERY_TOLERANCE, supportTolerance = DELIVERY_SUPPORT_TOLERANCE): number[] {
   const boxes = cases.map(caseBox);
-  const { above, below } = supportGraph(boxes, tolerance);
+  const { above, below } = supportGraph(boxes, tolerance, supportTolerance);
   const waiting = below.map((b) => b.length);
   const ready = cases.map((_, i) => i).filter((i) => waiting[i] === 0);
   const before = (a: number, b: number) => boxes[a]!.z0 - boxes[b]!.z0 || a - b;

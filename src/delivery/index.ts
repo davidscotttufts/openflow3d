@@ -8,6 +8,7 @@ export {
   loadPlanFromCsv,
   LoadPlanError,
   DELIVERY_TOLERANCE,
+  DELIVERY_SUPPORT_TOLERANCE,
   LOAD_PLAN_LIMITS,
   LOAD_PLAN_CSV_COLUMNS,
   type LoadPlan,
