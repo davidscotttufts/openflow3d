@@ -96,6 +96,8 @@ export function applyLighting(scene: Scene, renderer: WebGLRenderer | null, pres
     environment,
     dispose() {
       for (const o of objects) o.removeFromParent();
+      // The shadow map is a render target on the renderer: free it, or a shared renderer keeps it.
+      sun?.shadow.dispose();
       if (environment && scene.environment === environment) scene.environment = null;
       (environment as Texture | null)?.dispose();
       (pmrem as PMREMGenerator | null)?.dispose();

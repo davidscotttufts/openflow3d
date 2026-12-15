@@ -4,6 +4,7 @@ import type { BusySource, FailableParts, FlowNode, Load, LoadSize } from '../loa
 import { type Pose, type Vec3, setPose } from '../math.js';
 import { BusyTracker } from '../metrics.js';
 import type { Simulation } from '../simulation.js';
+import { samePlace } from './layout.js';
 import { assertFinite, assertId, assertInteger, assertNode, assertNonNegative, assertOneOf, assertPair, assertPoint, assertPositive, checkPolicy, warnUnknownKeys } from './check.js';
 
 export type VehicleKind = 'amr' | 'agv' | 'forklift';
@@ -187,20 +188,6 @@ interface VehicleInternal extends Vehicle {
   blockedSince: number | null;
   /** The failed vehicle this one is waiting for (no route around it), or −1. */
   waitRepair: number;
-}
-
-/**
- * Two waypoints in one place (to the millimetre) would let two vehicles stand in the same spot.
- * Returns the first two found, or undefined. The scenario validator uses it too.
- */
-export function samePlace(points: [string, Vec3][]): [string, string] | undefined {
-  const seen = new Map<string, string>();
-  for (const [k, p] of points) {
-    const key = [p.x, p.y, p.z].map((x) => Math.round(x * 1000)).join();
-    const other = seen.get(key);
-    if (other !== undefined) return [other, k];
-    seen.set(key, k);
-  }
 }
 
 /**

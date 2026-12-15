@@ -126,7 +126,7 @@ export class Simulation {
   constructor(opts: SimulationOptions = {}) {
     if (!opts || typeof opts !== 'object') throw new TypeError(`Simulation: options must be an object such as { seed: 1 }, got ${String(opts)}`);
     this.dt = opts.dt ?? 0.02;
-    if (!(this.dt > 0) || !Number.isFinite(this.dt)) throw new Error(`dt must be a positive finite number, got ${opts.dt}`);
+    if (!(this.dt > 0) || !Number.isFinite(this.dt)) throw new Error(`dt must be a positive finite number, got ${typeof opts.dt === 'string' ? JSON.stringify(opts.dt) : opts.dt}`);
     this.seed = opts.seed ?? 1;
     if (!Number.isSafeInteger(this.seed)) throw new Error(`seed must be a whole number, got ${typeof opts.seed === 'string' ? JSON.stringify(opts.seed) : opts.seed}`);
     this.rng = new Rng(this.seed);

@@ -1,7 +1,10 @@
 import type { FlowNode, LoadInit } from '../load.js';
 import type { Rng } from '../rng.js';
 import type { Simulation } from '../simulation.js';
-import { assertCapacity, assertId, assertInteger, assertNode, assertNonNegative, warnUnknownKeys } from './check.js';
+import { assertId, assertInteger, assertNode, assertNonNegative, warnUnknownKeys } from './check.js';
+
+/** Shortest gap between arrivals, in seconds: a shorter one (0 included) is kept as this. */
+const MIN_GAP = 1e-6;
 
 export interface SourceOptions {
   id: string;
@@ -12,6 +15,8 @@ export interface SourceOptions {
    * `rng` is the source's own generator (`source.rng`): draw from it rather than
    * `sim.rng` so `streams: 'separate'` keeps arrivals apart from other draws.
    * Infinity means no more arrivals. A function that returns 0 a thousand times in a row throws.
+   * Gaps shorter than 1 µs (0 included) are kept as 1 µs, so a source makes at most
+   * a million loads a second; a constant interval below 1 µs throws.
    */
   interval: number | ((sim: Simulation, rng: Rng) => number);
   /** Describe the next load; return null to skip this arrival. Default: a plain load. */
@@ -44,8 +49,10 @@ export class Source {
     this.id = assertId('Source', opts);
     warnUnknownKeys((m) => sim.warn(m), `Source "${opts.id}"`, opts, ['id', 'output', 'interval', 'make', 'limit', 'startAt']);
     assertNode(opts.id, 'output', opts.output);
-    if (typeof opts.interval === 'number') assertCapacity(opts.id, 'interval', opts.interval); // Infinity: one arrival only
-    else if (typeof opts.interval !== 'function') throw new TypeError(`"${opts.id}": interval is required: a number of seconds or a function (got ${opts.interval === undefined ? 'nothing' : typeof opts.interval})`);
+    // Infinity: one arrival only. NaN, 0 and gaps under 1 µs throw.
+    if (typeof opts.interval === 'number') {
+      if (!(opts.interval >= MIN_GAP)) throw new Error(`"${opts.id}": interval must be at least 1e-6 s (got ${opts.interval})`);
+    } else if (typeof opts.interval !== 'function') throw new TypeError(`"${opts.id}": interval is required: a number of seconds or a function (got ${opts.interval === undefined ? 'nothing' : typeof opts.interval})`);
     if (opts.make !== undefined && typeof opts.make !== 'function') throw new TypeError(`"${opts.id}": make must be a function`);
     if (opts.limit !== Infinity) assertInteger(opts.id, 'limit', opts.limit);
     this.rng = sim.rngFor(`demand:${opts.id}`);
@@ -85,7 +92,7 @@ export class Source {
     if (!(typeof gap === 'number' && gap >= 0)) throw new Error(`Source "${this.id}": interval must be a number of seconds, 0 or more, got ${gap}`);
     this.zeros = gap > 0 ? 0 : this.zeros + 1;
     if (this.zeros >= 1000) throw new Error(`Source "${this.id}": interval returned 0 1000 times in a row`);
-    this.sim.schedule(Math.max(1e-6, gap), () => this.arrive());
+    this.sim.schedule(Math.max(MIN_GAP, gap), () => this.arrive());
   }
 
   private tryRelease(): void {

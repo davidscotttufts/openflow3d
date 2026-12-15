@@ -261,6 +261,8 @@ export function pairResults(
   if (!baseline.length || !variant.length) return [];
   // ScenarioPool results carry `seed` (RunResult.seed).
   const seedOf = (r: object) => (r as { seed?: unknown }).seed;
+  const odd = [...baseline, ...variant].find((r) => seedOf(r) !== undefined && typeof seedOf(r) !== 'number');
+  if (odd) throw new Error(`pairResults: a seed must be a number, not ${JSON.stringify(seedOf(odd))}`);
   const seeded = [...baseline, ...variant].every((r) => typeof seedOf(r) === 'number');
   // Some with seeds and some without would pair the seeded ones by position too: a wrong statistic, silently.
   if (!seeded && [...baseline, ...variant].some((r) => seedOf(r) !== undefined)) throw new Error('pairResults: some results have a seed and some do not; give every result its seed (to pair by seed) or none (to pair by position)');

@@ -1,27 +1,15 @@
 import { type Dist, checkDist, mean as distMean } from '../core/dist.js';
 import { editDistance } from '../core/keys.js';
-import { type Vec3, vec3 } from '../core/math.js';
-import { samePlace } from '../core/equipment/fleet.js';
-import { openLoop } from '../core/equipment/sorter.js';
+import { samePlace, openLoop } from '../core/equipment/layout.js';
 import { overlappingShifts } from '../core/shifts.js';
-import { Path } from '../core/path.js';
 import { type PolicyKind, hasPolicy, makePolicy, policyNames } from '../core/policy.js';
 import '../core/policies.js';
 import { SCENARIO_LIMITS } from './limits.js';
 import type { PathSpec, ScenarioSpec } from './spec.js';
+import { ScenarioError, type ScenarioIssue } from './error.js';
+import { buildPath } from './build-path.js';
 
-export interface ScenarioIssue {
-  /** Where the problem is, like "nodes[3].exits[1]". */
-  path: string;
-  message: string;
-}
-
-export class ScenarioError extends Error {
-  constructor(readonly issues: ScenarioIssue[]) {
-    super(`Invalid scenario:\n${issues.map((i) => `  ${i.path}: ${i.message}`).join('\n')}`);
-    this.name = 'ScenarioError';
-  }
-}
+export { ScenarioError, type ScenarioIssue };
 
 export { SCENARIO_LIMITS } from './limits.js';
 
@@ -405,7 +393,7 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
         positive(n, 'bays', p, { int: true, min: 1, max: L.maxBays });
         if (n.depth !== undefined && n.depth !== 1 && n.depth !== 2) err(`${p}.depth`, 'must be 1 or 2');
         if (n.lifts !== undefined && n.lifts !== 1 && n.lifts !== 2) err(`${p}.lifts`, 'must be 1 or 2');
-        if (n.liftLoads !== undefined && !(Number.isInteger(n.liftLoads) && (n.liftLoads as number) >= 1)) err(`${p}.liftLoads`, 'must be a whole number, 1 or more');
+        positive(n, 'liftLoads', p, cap);
         for (const k of ['bayPitch', 'levelHeight', 'firstLevel', 'transferHeight', 'slotDepth']) positive(n, k, p);
         positive(n, 'frontLength', p, { min: 0 });
         const num = (k: string, d: number) => (isNum(n[k]) ? (n[k] as number) : d);
@@ -535,7 +523,7 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
             way(l[1], `${p}.lanes[${j}][1]`);
             if (typeof l[0] === 'string' && l[0] === l[1]) err(`${p}.lanes[${j}]`, `goes from waypoint "${l[0]}" to itself`);
           });
-        const twin = wp && samePlace(Object.entries(wp).flatMap(([k, v]) => (isPoint(v) ? [[k, vec3(...(v as [number, number, number]))] as [string, Vec3]] : [])));
+        const twin = wp && samePlace(Object.entries(wp).flatMap(([k, v]) => (isPoint(v) ? [[k, { x: (v as number[])[0]!, y: (v as number[])[1]!, z: (v as number[])[2]! }] as [string, { x: number; y: number; z: number }]] : [])));
         if (twin) err(`${p}.waypoints.${twin[1]}`, `is in the same place as waypoint "${twin[0]}"; merge them or move one`);
         if (isNum(n.vehicles) && n.vehicles > names.length) err(`${p}.vehicles`, `${n.vehicles} vehicles need at least as many waypoints (there are ${names.length})`);
         if (n.homes !== undefined) {
@@ -730,18 +718,6 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
       });
   }
   return issues;
-}
-
-/** The path a path spec describes (re-exported by build.ts). */
-export function buildPath(p: PathSpec): Path {
-  const b = Path.from(vec3(...p.start), p.heading ?? 0);
-  for (const seg of p.segments) {
-    if ('straight' in seg) b.straight(seg.straight);
-    else if ('arc' in seg) b.arc(seg.arc[0], seg.arc[1], seg.arc[2] ?? 0);
-    else if ('climb' in seg) b.climb(seg.climb[0], seg.climb[1]);
-    else b.to(vec3(...seg.to));
-  }
-  return b.build();
 }
 
 /**

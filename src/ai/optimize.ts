@@ -188,8 +188,10 @@ function applyDecoded(scenario: unknown, vars: readonly DecisionVariable[], valu
       checkCandidate(v, raw);
       value = decodeValue(v, raw);
     } else {
+      // Not a number, and (by name) not one of the choices: refuse it, never apply it unchecked.
       assertSafeValue(raw, v.name);
-      value = raw;
+      const shown = (x: unknown) => (JSON.stringify(x) ?? String(x)).slice(0, 200);
+      throw new Error(v.type === 'choice' ? `${v.name}: ${shown(raw)} is not one of its choices ${shown(v.choices)}, nor a choice index` : `${v.name}: takes a number (${v.type ?? 'float'}), not ${shown(raw)}`);
     }
     setAt(s, v.path, value);
     decoded[v.name] = value;
