@@ -114,7 +114,12 @@ describe('React UI kit', () => {
     const { container } = render(
       <KpiPanel view={view} sampleEvery={1} kpis={[{ label: 'Processed', value: (s) => s.metrics.count('pick.processed'), chart: true }]} />,
     );
-    await view.run(30);
+    // A frame a second (round 9: one jump of 30 s gives one point, not 30 invented ones).
+    for (let i = 0; i < 30; i++) {
+      sim.run(1);
+      act(() => view.frame());
+    }
+    await view.run(0);
     expect(sim.metrics.count('pick.processed')).toBe(1);
     expect(screen.getByText('Processed')).toBeTruthy();
     expect(container.querySelector('path')?.getAttribute('d')?.length).toBeGreaterThan(20);

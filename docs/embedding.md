@@ -27,7 +27,7 @@ Pages made by `build`, and any page that calls `installRenderHook(view, { ready,
 | Global | Meaning |
 |---|---|
 | `renderReady` | Promise; resolves when frames can be drawn (models loaded) |
-| `render(t)` | Draws exactly simulation time `t` (seconds) and resolves once the frame is on the canvas. The first call pauses live playback. `t` must be finite (else it rejects with a RangeError); it is clamped to `[0, duration]`. |
+| `render(t)` | Draws exactly simulation time `t` (seconds) and resolves once the frame is on the canvas. The first call pauses live playback. `t` must be a finite number (else it rejects with a RangeError); it is not converted, so `null`, `''`, `true` and `"42"` are rejected, as on the postMessage path. It is clamped to `[0, duration]`. |
 | `duration` | Run length in seconds |
 | `fps` | Suggested frames per second (30) |
 
