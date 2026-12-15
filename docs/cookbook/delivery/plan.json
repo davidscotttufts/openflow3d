@@ -1,0 +1,8369 @@
+{
+ "version": 1,
+ "name": "Invented 6-stop delivery (seed 7)",
+ "stops": [
+  "stop-1",
+  "stop-2",
+  "stop-3",
+  "stop-4",
+  "stop-5",
+  "stop-6"
+ ],
+ "pallets": [
+  {
+   "id": "F1",
+   "size": [
+    1.2,
+    0.8
+   ],
+   "maxHeight": 1.4,
+   "compartment": "frozen"
+  },
+  {
+   "id": "F2",
+   "size": [
+    1.2,
+    0.8
+   ],
+   "maxHeight": 1.4,
+   "compartment": "frozen"
+  },
+  {
+   "id": "C1",
+   "size": [
+    1.2,
+    0.8
+   ],
+   "maxHeight": 1.6,
+   "compartment": "chilled"
+  },
+  {
+   "id": "C2",
+   "size": [
+    1.2,
+    0.8
+   ],
+   "maxHeight": 1.6,
+   "compartment": "chilled"
+  },
+  {
+   "id": "C3",
+   "size": [
+    1.2,
+    0.8
+   ],
+   "maxHeight": 1.6,
+   "compartment": "chilled"
+  },
+  {
+   "id": "A1",
+   "size": [
+    1.2,
+    0.8
+   ],
+   "maxHeight": 1.6,
+   "compartment": "ambient"
+  },
+  {
+   "id": "A2",
+   "size": [
+    1.2,
+    0.8
+   ],
+   "maxHeight": 1.6,
+   "compartment": "ambient"
+  },
+  {
+   "id": "A3",
+   "size": [
+    1.2,
+    0.8
+   ],
+   "maxHeight": 1.6,
+   "compartment": "ambient"
+  },
+  {
+   "id": "A4",
+   "size": [
+    1.2,
+    0.8
+   ],
+   "maxHeight": 1.6,
+   "compartment": "ambient"
+  },
+  {
+   "id": "A5",
+   "size": [
+    1.2,
+    0.8
+   ],
+   "maxHeight": 1.6,
+   "compartment": "ambient"
+  }
+ ],
+ "cases": [
+  {
+   "id": "c0001",
+   "size": [
+    0.4,
+    0.3,
+    0.2
+   ],
+   "position": [
+    0,
+    0,
+    0
+   ],
+   "pallet": "F1",
+   "order": "stop-5-frozen",
+   "stop": "stop-5",
+   "rotated": true
+  },
+  {
+   "id": "c0002",
+   "size": [
+    0.4,
+    0.3,
+    0.2
+   ],
+   "position": [
+    0,
+    0.4,
+    0
+   ],
+   "pallet": "F1",
+   "order": "stop-5-frozen",
+   "stop": "stop-5",
+   "rotated": true
+  },
+  {
+   "id": "c0003",
+   "size": [
+    0.4,
+    0.3,
+    0.2
+   ],
+   "position": [
+    0.3,
+    0,
+    0
+   ],
+   "pallet": "F1",
+   "order": "stop-5-frozen",
+   "stop": "stop-5",
+   "rotated": true
+  },
+  {
+   "id": "c0004",
+   "size": [
+    0.4,
+    0.3,
+    0.2
+   ],
+   "position": [
+    0.3,
+    0.4,
+    0
+   ],
+   "pallet": "F1",
+   "order": "stop-5-frozen",
+   "stop": "stop-5",
+   "rotated": true
+  },
+  {
+   "id": "c0005",
+   "size": [
+    0.4,
+    0.3,
+    0.2
+   ],
+   "position": [
+    0.6,
+    0,
+    0
+   ],
+   "pallet": "F1",
+   "order": "stop-5-frozen",
+   "stop": "stop-5",
+   "rotated": true
+  },
+  {
+   "id": "c0006",
+   "size": [
+    0.4,
+    0.3,
+    0.2
+   ],
+   "position": [
+    0.6,
+    0.4,
+    0
+   ],
+   "pallet": "F1",
+   "order": "stop-5-frozen",
+   "stop": "stop-5",
+   "rotated": true
+  },
+  {
+   "id": "c0007",
+   "size": [
+    0.4,
+    0.3,
+    0.2
+   ],
+   "position": [
+    0.9,
+    0,
+    0
+   ],
+   "pallet": "F1",
+   "order": "stop-2-frozen",
+   "stop": "stop-2",
+   "rotated": true
+  },
+  {
+   "id": "c0008",
+   "size": [
+    0.4,
+    0.3,
+    0.2
+   ],
+   "position": [
+    0.9,
+    0.4,
+    0
+   ],
+   "pallet": "F1",
+   "order": "stop-5-frozen",
+   "stop": "stop-5",
+   "rotated": true
+  },
+  {
+   "id": "c0009",
+   "size": [
+    0.4,
+    0.3,
+    0.2
+   ],
+   "position": [
+    0,
+    0,
+    0.2
+   ],
+   "pallet": "F1",
+   "order": "stop-5-frozen",
+   "stop": "stop-5",
+   "rotated": true
+  },
+  {
+   "id": "c0010",
+   "size": [
+    0.4,
+    0.3,
+    0.2
+   ],
+   "position": [
+    0,
+    0.4,
+    0.2
+   ],
+   "pallet": "F1",
+   "order": "stop-5-frozen",
+   "stop": "stop-5",
+   "rotated": true
+  },
+  {
+   "id": "c0011",
+   "size": [
+    0.4,
+    0.3,
+    0.2
+   ],
+   "position": [
+    0.3,
+    0,
+    0.2
+   ],
+   "pallet": "F1",
+   "order": "stop-2-frozen",
+   "stop": "stop-2",
+   "rotated": true
+  },
+  {
+   "id": "c0012",
+   "size": [
+    0.4,
+    0.3,
+    0.2
+   ],
+   "position": [
+    0.3,
+    0.4,
+    0.2
+   ],
+   "pallet": "F1",
+   "order": "stop-5-frozen",
+   "stop": "stop-5",
+   "rotated": true
+  },
+  {
+   "id": "c0013",
+   "size": [
+    0.4,
+    0.3,
+    0.2
+   ],
+   "position": [
+    0.6,
+    0,
+    0.2
+   ],
+   "pallet": "F1",
+   "order": "stop-5-frozen",
+   "stop": "stop-5",
+   "rotated": true
+  },
+  {
+   "id": "c0014",
+   "size": [
+    0.4,
+    0.3,
+    0.2
+   ],
+   "position": [
+    0.6,
+    0.4,
+    0.2
+   ],
+   "pallet": "F1",
+   "order": "stop-5-frozen",
+   "stop": "stop-5",
+   "rotated": true
+  },
+  {
+   "id": "c0015",
+   "size": [
+    0.4,
+    0.3,
+    0.2
+   ],
+   "position": [
+    0.9,
+    0,
+    0.2
+   ],
+   "pallet": "F1",
+   "order": "stop-5-frozen",
+   "stop": "stop-5",
+   "rotated": true
+  },
+  {
+   "id": "c0016",
+   "size": [
+    0.4,
+    0.3,
+    0.2
+   ],
+   "position": [
+    0.9,
+    0.4,
+    0.2
+   ],
+   "pallet": "F1",
+   "order": "stop-5-frozen",
+   "stop": "stop-5",
+   "rotated": true
+  },
+  {
+   "id": "c0017",
+   "size": [
+    0.3,
+    0.2,
+    0.15
+   ],
+   "position": [
+    0,
+    0,
+    0.4
+   ],
+   "pallet": "F1",
+   "order": "stop-2-frozen",
+   "stop": "stop-2"
+  },
+  {
+   "id": "c0018",
+   "size": [
+    0.3,
+    0.2,
+    0.15
+   ],
+   "position": [
+    0,
+    0.4,
+    0.4
+   ],
+   "pallet": "F1",
+   "order": "stop-5-frozen",
+   "stop": "stop-5"
+  },
+  {
+   "id": "c0019",
+   "size": [
+    0.3,
+    0.2,
+    0.15
+   ],
+   "position": [
+    0,
+    0.6,
+    0.4
+   ],
+   "pallet": "F1",
+   "order": "stop-5-frozen",
+   "stop": "stop-5"
+  },
+  {
+   "id": "c0020",
+   "size": [
+    0.3,
+    0.2,
+    0.15
+   ],
+   "position": [
+    0.3,
+    0,
+    0.4
+   ],
+   "pallet": "F1",
+   "order": "stop-5-frozen",
+   "stop": "stop-5"
+  },
+  {
+   "id": "c0021",
+   "size": [
+    0.3,
+    0.2,
+    0.15
+   ],
+   "position": [
+    0.3,
+    0.2,
+    0.4
+   ],
+   "pallet": "F1",
+   "order": "stop-3-frozen",
+   "stop": "stop-3"
+  },
+  {
+   "id": "c0022",
+   "size": [
+    0.3,
+    0.2,
+    0.15
+   ],
+   "position": [
+    0.3,
+    0.4,
+    0.4
+   ],
+   "pallet": "F1",
+   "order": "stop-3-frozen",
+   "stop": "stop-3"
+  },
+  {
+   "id": "c0023",
+   "size": [
+    0.3,
+    0.2,
+    0.15
+   ],
+   "position": [
+    0.3,
+    0.6,
+    0.4
+   ],
+   "pallet": "F1",
+   "order": "stop-3-frozen",
+   "stop": "stop-3"
+  },
+  {
+   "id": "c0024",
+   "size": [
+    0.3,
+    0.2,
+    0.15
+   ],
+   "position": [
+    0.6,
+    0,
+    0.4
+   ],
+   "pallet": "F1",
+   "order": "stop-3-frozen",
+   "stop": "stop-3"
+  },
+  {
+   "id": "c0025",
+   "size": [
+    0.3,
+    0.2,
+    0.15
+   ],
+   "position": [
+    0.6,
+    0.2,
+    0.4
+   ],
+   "pallet": "F1",
+   "order": "stop-3-frozen",
+   "stop": "stop-3"
+  },
+  {
+   "id": "c0026",
+   "size": [
+    0.3,
+    0.2,
+    0.15
+   ],
+   "position": [
+    0.6,
+    0.6,
+    0.4
+   ],
+   "pallet": "F1",
+   "order": "stop-3-frozen",
+   "stop": "stop-3"
+  },
+  {
+   "id": "c0027",
+   "size": [
+    0.3,
+    0.2,
+    0.15
+   ],
+   "position": [
+    0.9,
+    0,
+    0.4
+   ],
+   "pallet": "F1",
+   "order": "stop-3-frozen",
+   "stop": "stop-3"
+  },
+  {
+   "id": "c0028",
+   "size": [
+    0.3,
+    0.2,
+    0.15
+   ],
+   "position": [
+    0.9,
+    0.2,
+    0.4
+   ],
+   "pallet": "F1",
+   "order": "stop-3-frozen",
+   "stop": "stop-3"
+  },
+  {
+   "id": "c0029",
+   "size": [
+    0.4,
+    0.3,
+    0.2
+   ],
+   "position": [
+    0,
+    0,
+    0.55
+   ],
+   "pallet": "F1",
+   "order": "stop-3-frozen",
+   "stop": "stop-3",
+   "rotated": true
+  },
+  {
+   "id": "c0030",
+   "size": [
+    0.4,
+    0.3,
+    0.2
+   ],
+   "position": [
+    0,
+    0.4,
+    0.55
+   ],
+   "pallet": "F1",
+   "order": "stop-3-frozen",
+   "stop": "stop-3",
+   "rotated": true
+  },
+  {
+   "id": "c0031",
+   "size": [
+    0.4,
+    0.3,
+    0.2
+   ],
+   "position": [
+    0.3,
+    0,
+    0.55
+   ],
+   "pallet": "F1",
+   "order": "stop-3-frozen",
+   "stop": "stop-3",
+   "rotated": true
+  },
+  {
+   "id": "c0032",
+   "size": [
+    0.4,
+    0.3,
+    0.2
+   ],
+   "position": [
+    0.3,
+    0.4,
+    0.55
+   ],
+   "pallet": "F1",
+   "order": "stop-3-frozen",
+   "stop": "stop-3",
+   "rotated": true
+  },
+  {
+   "id": "c0033",
+   "size": [
+    0.4,
+    0.3,
+    0.2
+   ],
+   "position": [
+    0.6,
+    0,
+    0.55
+   ],
+   "pallet": "F1",
+   "order": "stop-3-frozen",
+   "stop": "stop-3",
+   "rotated": true
+  },
+  {
+   "id": "c0034",
+   "size": [
+    0.4,
+    0.3,
+    0.2
+   ],
+   "position": [
+    0.6,
+    0.4,
+    0.55
+   ],
+   "pallet": "F1",
+   "order": "stop-3-frozen",
+   "stop": "stop-3",
+   "rotated": true
+  },
+  {
+   "id": "c0035",
+   "size": [
+    0.4,
+    0.3,
+    0.2
+   ],
+   "position": [
+    0.9,
+    0,
+    0.55
+   ],
+   "pallet": "F1",
+   "order": "stop-3-frozen",
+   "stop": "stop-3",
+   "rotated": true
+  },
+  {
+   "id": "c0036",
+   "size": [
+    0.3,
+    0.2,
+    0.15
+   ],
+   "position": [
+    0,
+    0,
+    0.75
+   ],
+   "pallet": "F1",
+   "order": "stop-3-frozen",
+   "stop": "stop-3"
+  },
+  {
+   "id": "c0037",
+   "size": [
+    0.3,
+    0.2,
+    0.15
+   ],
+   "position": [
+    0,
+    0.2,
+    0.75
+   ],
+   "pallet": "F1",
+   "order": "stop-5-frozen",
+   "stop": "stop-5"
+  },
+  {
+   "id": "c0038",
+   "size": [
+    0.3,
+    0.2,
+    0.15
+   ],
+   "position": [
+    0,
+    0.4,
+    0.75
+   ],
+   "pallet": "F1",
+   "order": "stop-3-frozen",
+   "stop": "stop-3"
+  },
+  {
+   "id": "c0039",
+   "size": [
+    0.3,
+    0.2,
+    0.15
+   ],
+   "position": [
+    0,
+    0.6,
+    0.75
+   ],
+   "pallet": "F1",
+   "order": "stop-3-frozen",
+   "stop": "stop-3"
+  },
+  {
+   "id": "c0040",
+   "size": [
+    0.3,
+    0.2,
+    0.15
+   ],
+   "position": [
+    0.3,
+    0.2,
+    0.75
+   ],
+   "pallet": "F1",
+   "order": "stop-3-frozen",
+   "stop": "stop-3"
+  },
+  {
+   "id": "c0041",
+   "size": [
+    0.3,
+    0.2,
+    0.15
+   ],
+   "position": [
+    0.3,
+    0.4,
+    0.75
+   ],
+   "pallet": "F1",
+   "order": "stop-2-frozen",
+   "stop": "stop-2"
+  },
+  {
+   "id": "c0042",
+   "size": [
+    0.3,
+    0.2,
+    0.15
+   ],
+   "position": [
+    0.3,
+    0.6,
+    0.75
+   ],
+   "pallet": "F1",
+   "order": "stop-2-frozen",
+   "stop": "stop-2"
+  },
+  {
+   "id": "c0043",
+   "size": [
+    0.3,
+    0.2,
+    0.15
+   ],
+   "position": [
+    0.6,
+    0,
+    0.75
+   ],
+   "pallet": "F1",
+   "order": "stop-2-frozen",
+   "stop": "stop-2"
+  },
+  {
+   "id": "c0044",
+   "size": [
+    0.3,
+    0.2,
+    0.15
+   ],
+   "position": [
+    0.6,
+    0.2,
+    0.75
+   ],
+   "pallet": "F1",
+   "order": "stop-2-frozen",
+   "stop": "stop-2"
+  },
+  {
+   "id": "c0045",
+   "size": [
+    0.3,
+    0.2,
+    0.15
+   ],
+   "position": [
+    0.6,
+    0.4,
+    0.75
+   ],
+   "pallet": "F1",
+   "order": "stop-5-frozen",
+   "stop": "stop-5"
+  },
+  {
+   "id": "c0046",
+   "size": [
+    0.3,
+    0.2,
+    0.15
+   ],
+   "position": [
+    0.9,
+    0,
+    0.75
+   ],
+   "pallet": "F1",
+   "order": "stop-3-frozen",
+   "stop": "stop-3"
+  },
+  {
+   "id": "c0047",
+   "size": [
+    0.3,
+    0.2,
+    0.15
+   ],
+   "position": [
+    0.9,
+    0.2,
+    0.75
+   ],
+   "pallet": "F1",
+   "order": "stop-2-frozen",
+   "stop": "stop-2"
+  },
+  {
+   "id": "c0048",
+   "size": [
+    0.3,
+    0.2,
+    0.15
+   ],
+   "position": [
+    0,
+    0,
+    0.9
+   ],
+   "pallet": "F1",
+   "order": "stop-2-frozen",
+   "stop": "stop-2"
+  },
+  {
+   "id": "c0049",
+   "size": [
+    0.3,
+    0.2,
+    0.15
+   ],
+   "position": [
+    0,
+    0.2,
+    0.9
+   ],
+   "pallet": "F1",
+   "order": "stop-2-frozen",
+   "stop": "stop-2"
+  },
+  {
+   "id": "c0050",
+   "size": [
+    0.3,
+    0.2,
+    0.15
+   ],
+   "position": [
+    0,
+    0.4,
+    0.9
+   ],
+   "pallet": "F1",
+   "order": "stop-2-frozen",
+   "stop": "stop-2"
+  },
+  {
+   "id": "c0051",
+   "size": [
+    0.3,
+    0.2,
+    0.15
+   ],
+   "position": [
+    0,
+    0.6,
+    0.9
+   ],
+   "pallet": "F1",
+   "order": "stop-2-frozen",
+   "stop": "stop-2"
+  },
+  {
+   "id": "c0052",
+   "size": [
+    0.3,
+    0.2,
+    0.15
+   ],
+   "position": [
+    0.3,
+    0.2,
+    0.9
+   ],
+   "pallet": "F1",
+   "order": "stop-2-frozen",
+   "stop": "stop-2"
+  },
+  {
+   "id": "c0053",
+   "size": [
+    0.3,
+    0.2,
+    0.15
+   ],
+   "position": [
+    0.3,
+    0.4,
+    0.9
+   ],
+   "pallet": "F1",
+   "order": "stop-2-frozen",
+   "stop": "stop-2"
+  },
+  {
+   "id": "c0054",
+   "size": [
+    0.3,
+    0.2,
+    0.15
+   ],
+   "position": [
+    0.3,
+    0.6,
+    0.9
+   ],
+   "pallet": "F1",
+   "order": "stop-2-frozen",
+   "stop": "stop-2"
+  },
+  {
+   "id": "c0055",
+   "size": [
+    0.3,
+    0.2,
+    0.15
+   ],
+   "position": [
+    0.6,
+    0,
+    0.9
+   ],
+   "pallet": "F1",
+   "order": "stop-2-frozen",
+   "stop": "stop-2"
+  },
+  {
+   "id": "c0056",
+   "size": [
+    0.3,
+    0.2,
+    0.15
+   ],
+   "position": [
+    0.6,
+    0.2,
+    0.9
+   ],
+   "pallet": "F1",
+   "order": "stop-2-frozen",
+   "stop": "stop-2"
+  },
+  {
+   "id": "c0057",
+   "size": [
+    0.3,
+    0.2,
+    0.15
+   ],
+   "position": [
+    0.6,
+    0.4,
+    0.9
+   ],
+   "pallet": "F1",
+   "order": "stop-2-frozen",
+   "stop": "stop-2"
+  },
+  {
+   "id": "c0058",
+   "size": [
+    0.3,
+    0.2,
+    0.15
+   ],
+   "position": [
+    0.9,
+    0,
+    0.9
+   ],
+   "pallet": "F1",
+   "order": "stop-2-frozen",
+   "stop": "stop-2"
+  },
+  {
+   "id": "c0059",
+   "size": [
+    0.3,
+    0.2,
+    0.15
+   ],
+   "position": [
+    0.9,
+    0.2,
+    0.9
+   ],
+   "pallet": "F1",
+   "order": "stop-5-frozen",
+   "stop": "stop-5"
+  },
+  {
+   "id": "c0060",
+   "size": [
+    0.4,
+    0.3,
+    0.2
+   ],
+   "position": [
+    0,
+    0,
+    0
+   ],
+   "pallet": "F2",
+   "order": "stop-5-frozen",
+   "stop": "stop-5",
+   "rotated": true
+  },
+  {
+   "id": "c0061",
+   "size": [
+    0.4,
+    0.3,
+    0.2
+   ],
+   "position": [
+    0,
+    0.4,
+    0
+   ],
+   "pallet": "F2",
+   "order": "stop-5-frozen",
+   "stop": "stop-5",
+   "rotated": true
+  },
+  {
+   "id": "c0062",
+   "size": [
+    0.4,
+    0.3,
+    0.2
+   ],
+   "position": [
+    0.3,
+    0,
+    0
+   ],
+   "pallet": "F2",
+   "order": "stop-1-frozen",
+   "stop": "stop-1",
+   "rotated": true
+  },
+  {
+   "id": "c0063",
+   "size": [
+    0.4,
+    0.3,
+    0.2
+   ],
+   "position": [
+    0.3,
+    0.4,
+    0
+   ],
+   "pallet": "F2",
+   "order": "stop-5-frozen",
+   "stop": "stop-5",
+   "rotated": true
+  },
+  {
+   "id": "c0064",
+   "size": [
+    0.4,
+    0.3,
+    0.2
+   ],
+   "position": [
+    0.6,
+    0,
+    0
+   ],
+   "pallet": "F2",
+   "order": "stop-5-frozen",
+   "stop": "stop-5",
+   "rotated": true
+  },
+  {
+   "id": "c0065",
+   "size": [
+    0.4,
+    0.3,
+    0.2
+   ],
+   "position": [
+    0.6,
+    0.4,
+    0
+   ],
+   "pallet": "F2",
+   "order": "stop-5-frozen",
+   "stop": "stop-5",
+   "rotated": true
+  },
+  {
+   "id": "c0066",
+   "size": [
+    0.4,
+    0.3,
+    0.2
+   ],
+   "position": [
+    0.9,
+    0,
+    0
+   ],
+   "pallet": "F2",
+   "order": "stop-5-frozen",
+   "stop": "stop-5",
+   "rotated": true
+  },
+  {
+   "id": "c0067",
+   "size": [
+    0.4,
+    0.3,
+    0.2
+   ],
+   "position": [
+    0.9,
+    0.4,
+    0
+   ],
+   "pallet": "F2",
+   "order": "stop-5-frozen",
+   "stop": "stop-5",
+   "rotated": true
+  },
+  {
+   "id": "c0068",
+   "size": [
+    0.3,
+    0.2,
+    0.15
+   ],
+   "position": [
+    0,
+    0,
+    0.2
+   ],
+   "pallet": "F2",
+   "order": "stop-5-frozen",
+   "stop": "stop-5"
+  },
+  {
+   "id": "c0069",
+   "size": [
+    0.3,
+    0.2,
+    0.15
+   ],
+   "position": [
+    0,
+    0.2,
+    0.2
+   ],
+   "pallet": "F2",
+   "order": "stop-5-frozen",
+   "stop": "stop-5"
+  },
+  {
+   "id": "c0070",
+   "size": [
+    0.3,
+    0.2,
+    0.15
+   ],
+   "position": [
+    0,
+    0.4,
+    0.2
+   ],
+   "pallet": "F2",
+   "order": "stop-5-frozen",
+   "stop": "stop-5"
+  },
+  {
+   "id": "c0071",
+   "size": [
+    0.3,
+    0.2,
+    0.15
+   ],
+   "position": [
+    0,
+    0.6,
+    0.2
+   ],
+   "pallet": "F2",
+   "order": "stop-5-frozen",
+   "stop": "stop-5"
+  },
+  {
+   "id": "c0072",
+   "size": [
+    0.3,
+    0.2,
+    0.15
+   ],
+   "position": [
+    0.3,
+    0,
+    0.2
+   ],
+   "pallet": "F2",
+   "order": "stop-5-frozen",
+   "stop": "stop-5"
+  },
+  {
+   "id": "c0073",
+   "size": [
+    0.3,
+    0.2,
+    0.15
+   ],
+   "position": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "pallet": "F2",
+   "order": "stop-5-frozen",
+   "stop": "stop-5"
+  },
+  {
+   "id": "c0074",
+   "size": [
+    0.3,
+    0.2,
+    0.15
+   ],
+   "position": [
+    0.3,
+    0.4,
+    0.2
+   ],
+   "pallet": "F2",
+   "order": "stop-5-frozen",
+   "stop": "stop-5"
+  },
+  {
+   "id": "c0075",
+   "size": [
+    0.3,
+    0.2,
+    0.15
+   ],
+   "position": [
+    0.3,
+    0.6,
+    0.2
+   ],
+   "pallet": "F2",
+   "order": "stop-5-frozen",
+   "stop": "stop-5"
+  },
+  {
+   "id": "c0076",
+   "size": [
+    0.3,
+    0.2,
+    0.15
+   ],
+   "position": [
+    0.6,
+    0,
+    0.2
+   ],
+   "pallet": "F2",
+   "order": "stop-5-frozen",
+   "stop": "stop-5"
+  },
+  {
+   "id": "c0077",
+   "size": [
+    0.3,
+    0.2,
+    0.15
+   ],
+   "position": [
+    0.6,
+    0.2,
+    0.2
+   ],
+   "pallet": "F2",
+   "order": "stop-5-frozen",
+   "stop": "stop-5"
+  },
+  {
+   "id": "c0078",
+   "size": [
+    0.3,
+    0.2,
+    0.15
+   ],
+   "position": [
+    0.6,
+    0.4,
+    0.2
+   ],
+   "pallet": "F2",
+   "order": "stop-1-frozen",
+   "stop": "stop-1"
+  },
+  {
+   "id": "c0079",
+   "size": [
+    0.3,
+    0.2,
+    0.15
+   ],
+   "position": [
+    0.6,
+    0.6,
+    0.2
+   ],
+   "pallet": "F2",
+   "order": "stop-5-frozen",
+   "stop": "stop-5"
+  },
+  {
+   "id": "c0080",
+   "size": [
+    0.3,
+    0.2,
+    0.15
+   ],
+   "position": [
+    0.9,
+    0,
+    0.2
+   ],
+   "pallet": "F2",
+   "order": "stop-5-frozen",
+   "stop": "stop-5"
+  },
+  {
+   "id": "c0081",
+   "size": [
+    0.3,
+    0.2,
+    0.15
+   ],
+   "position": [
+    0.9,
+    0.2,
+    0.2
+   ],
+   "pallet": "F2",
+   "order": "stop-5-frozen",
+   "stop": "stop-5"
+  },
+  {
+   "id": "c0082",
+   "size": [
+    0.3,
+    0.2,
+    0.15
+   ],
+   "position": [
+    0.9,
+    0.4,
+    0.2
+   ],
+   "pallet": "F2",
+   "order": "stop-5-frozen",
+   "stop": "stop-5"
+  },
+  {
+   "id": "c0083",
+   "size": [
+    0.3,
+    0.2,
+    0.15
+   ],
+   "position": [
+    0.9,
+    0.6,
+    0.2
+   ],
+   "pallet": "F2",
+   "order": "stop-5-frozen",
+   "stop": "stop-5"
+  },
+  {
+   "id": "c0084",
+   "size": [
+    0.4,
+    0.3,
+    0.2
+   ],
+   "position": [
+    0,
+    0,
+    0.35
+   ],
+   "pallet": "F2",
+   "order": "stop-5-frozen",
+   "stop": "stop-5",
+   "rotated": true
+  },
+  {
+   "id": "c0085",
+   "size": [
+    0.4,
+    0.3,
+    0.2
+   ],
+   "position": [
+    0,
+    0.4,
+    0.35
+   ],
+   "pallet": "F2",
+   "order": "stop-5-frozen",
+   "stop": "stop-5",
+   "rotated": true
+  },
+  {
+   "id": "c0086",
+   "size": [
+    0.4,
+    0.3,
+    0.2
+   ],
+   "position": [
+    0.3,
+    0,
+    0.35
+   ],
+   "pallet": "F2",
+   "order": "stop-5-frozen",
+   "stop": "stop-5",
+   "rotated": true
+  },
+  {
+   "id": "c0087",
+   "size": [
+    0.4,
+    0.3,
+    0.2
+   ],
+   "position": [
+    0.3,
+    0.4,
+    0.35
+   ],
+   "pallet": "F2",
+   "order": "stop-5-frozen",
+   "stop": "stop-5",
+   "rotated": true
+  },
+  {
+   "id": "c0088",
+   "size": [
+    0.4,
+    0.3,
+    0.2
+   ],
+   "position": [
+    0.6,
+    0,
+    0.35
+   ],
+   "pallet": "F2",
+   "order": "stop-5-frozen",
+   "stop": "stop-5",
+   "rotated": true
+  },
+  {
+   "id": "c0089",
+   "size": [
+    0.4,
+    0.3,
+    0.2
+   ],
+   "position": [
+    0.6,
+    0.4,
+    0.35
+   ],
+   "pallet": "F2",
+   "order": "stop-5-frozen",
+   "stop": "stop-5",
+   "rotated": true
+  },
+  {
+   "id": "c0090",
+   "size": [
+    0.4,
+    0.3,
+    0.2
+   ],
+   "position": [
+    0.9,
+    0.4,
+    0.35
+   ],
+   "pallet": "F2",
+   "order": "stop-5-frozen",
+   "stop": "stop-5",
+   "rotated": true
+  },
+  {
+   "id": "c0091",
+   "size": [
+    0.3,
+    0.2,
+    0.15
+   ],
+   "position": [
+    0,
+    0,
+    0.55
+   ],
+   "pallet": "F2",
+   "order": "stop-5-frozen",
+   "stop": "stop-5"
+  },
+  {
+   "id": "c0092",
+   "size": [
+    0.3,
+    0.2,
+    0.15
+   ],
+   "position": [
+    0,
+    0.2,
+    0.55
+   ],
+   "pallet": "F2",
+   "order": "stop-5-frozen",
+   "stop": "stop-5"
+  },
+  {
+   "id": "c0093",
+   "size": [
+    0.3,
+    0.2,
+    0.15
+   ],
+   "position": [
+    0,
+    0.6,
+    0.55
+   ],
+   "pallet": "F2",
+   "order": "stop-1-frozen",
+   "stop": "stop-1"
+  },
+  {
+   "id": "c0094",
+   "size": [
+    0.3,
+    0.2,
+    0.15
+   ],
+   "position": [
+    0.3,
+    0,
+    0.55
+   ],
+   "pallet": "F2",
+   "order": "stop-5-frozen",
+   "stop": "stop-5"
+  },
+  {
+   "id": "c0095",
+   "size": [
+    0.3,
+    0.2,
+    0.15
+   ],
+   "position": [
+    0.3,
+    0.2,
+    0.55
+   ],
+   "pallet": "F2",
+   "order": "stop-1-frozen",
+   "stop": "stop-1"
+  },
+  {
+   "id": "c0096",
+   "size": [
+    0.3,
+    0.2,
+    0.15
+   ],
+   "position": [
+    0.3,
+    0.4,
+    0.55
+   ],
+   "pallet": "F2",
+   "order": "stop-1-frozen",
+   "stop": "stop-1"
+  },
+  {
+   "id": "c0097",
+   "size": [
+    0.3,
+    0.2,
+    0.15
+   ],
+   "position": [
+    0.3,
+    0.6,
+    0.55
+   ],
+   "pallet": "F2",
+   "order": "stop-1-frozen",
+   "stop": "stop-1"
+  },
+  {
+   "id": "c0098",
+   "size": [
+    0.3,
+    0.2,
+    0.15
+   ],
+   "position": [
+    0.6,
+    0,
+    0.55
+   ],
+   "pallet": "F2",
+   "order": "stop-1-frozen",
+   "stop": "stop-1"
+  },
+  {
+   "id": "c0099",
+   "size": [
+    0.3,
+    0.2,
+    0.15
+   ],
+   "position": [
+    0.6,
+    0.2,
+    0.55
+   ],
+   "pallet": "F2",
+   "order": "stop-1-frozen",
+   "stop": "stop-1"
+  },
+  {
+   "id": "c0100",
+   "size": [
+    0.3,
+    0.2,
+    0.15
+   ],
+   "position": [
+    0.6,
+    0.4,
+    0.55
+   ],
+   "pallet": "F2",
+   "order": "stop-1-frozen",
+   "stop": "stop-1"
+  },
+  {
+   "id": "c0101",
+   "size": [
+    0.3,
+    0.2,
+    0.15
+   ],
+   "position": [
+    0.6,
+    0.6,
+    0.55
+   ],
+   "pallet": "F2",
+   "order": "stop-1-frozen",
+   "stop": "stop-1"
+  },
+  {
+   "id": "c0102",
+   "size": [
+    0.3,
+    0.2,
+    0.15
+   ],
+   "position": [
+    0.9,
+    0.4,
+    0.55
+   ],
+   "pallet": "F2",
+   "order": "stop-5-frozen",
+   "stop": "stop-5"
+  },
+  {
+   "id": "c0103",
+   "size": [
+    0.3,
+    0.2,
+    0.15
+   ],
+   "position": [
+    0.9,
+    0.6,
+    0.55
+   ],
+   "pallet": "F2",
+   "order": "stop-1-frozen",
+   "stop": "stop-1"
+  },
+  {
+   "id": "c0104",
+   "size": [
+    0.3,
+    0.2,
+    0.15
+   ],
+   "position": [
+    0,
+    0,
+    0.7
+   ],
+   "pallet": "F2",
+   "order": "stop-1-frozen",
+   "stop": "stop-1"
+  },
+  {
+   "id": "c0105",
+   "size": [
+    0.3,
+    0.2,
+    0.15
+   ],
+   "position": [
+    0,
+    0.2,
+    0.7
+   ],
+   "pallet": "F2",
+   "order": "stop-1-frozen",
+   "stop": "stop-1"
+  },
+  {
+   "id": "c0106",
+   "size": [
+    0.3,
+    0.2,
+    0.15
+   ],
+   "position": [
+    0,
+    0.6,
+    0.7
+   ],
+   "pallet": "F2",
+   "order": "stop-1-frozen",
+   "stop": "stop-1"
+  },
+  {
+   "id": "c0107",
+   "size": [
+    0.3,
+    0.2,
+    0.15
+   ],
+   "position": [
+    0.3,
+    0,
+    0.7
+   ],
+   "pallet": "F2",
+   "order": "stop-1-frozen",
+   "stop": "stop-1"
+  },
+  {
+   "id": "c0108",
+   "size": [
+    0.3,
+    0.2,
+    0.15
+   ],
+   "position": [
+    0.3,
+    0.2,
+    0.7
+   ],
+   "pallet": "F2",
+   "order": "stop-1-frozen",
+   "stop": "stop-1"
+  },
+  {
+   "id": "c0109",
+   "size": [
+    0.3,
+    0.2,
+    0.15
+   ],
+   "position": [
+    0.3,
+    0.4,
+    0.7
+   ],
+   "pallet": "F2",
+   "order": "stop-1-frozen",
+   "stop": "stop-1"
+  },
+  {
+   "id": "c0110",
+   "size": [
+    0.3,
+    0.2,
+    0.15
+   ],
+   "position": [
+    0.3,
+    0.6,
+    0.7
+   ],
+   "pallet": "F2",
+   "order": "stop-1-frozen",
+   "stop": "stop-1"
+  },
+  {
+   "id": "c0111",
+   "size": [
+    0.3,
+    0.2,
+    0.15
+   ],
+   "position": [
+    0.6,
+    0,
+    0.7
+   ],
+   "pallet": "F2",
+   "order": "stop-1-frozen",
+   "stop": "stop-1"
+  },
+  {
+   "id": "c0112",
+   "size": [
+    0.3,
+    0.2,
+    0.15
+   ],
+   "position": [
+    0.6,
+    0.2,
+    0.7
+   ],
+   "pallet": "F2",
+   "order": "stop-1-frozen",
+   "stop": "stop-1"
+  },
+  {
+   "id": "c0113",
+   "size": [
+    0.3,
+    0.2,
+    0.15
+   ],
+   "position": [
+    0.6,
+    0.4,
+    0.7
+   ],
+   "pallet": "F2",
+   "order": "stop-1-frozen",
+   "stop": "stop-1"
+  },
+  {
+   "id": "c0114",
+   "size": [
+    0.3,
+    0.2,
+    0.15
+   ],
+   "position": [
+    0.6,
+    0.6,
+    0.7
+   ],
+   "pallet": "F2",
+   "order": "stop-1-frozen",
+   "stop": "stop-1"
+  },
+  {
+   "id": "c0115",
+   "size": [
+    0.3,
+    0.2,
+    0.15
+   ],
+   "position": [
+    0.9,
+    0.4,
+    0.7
+   ],
+   "pallet": "F2",
+   "order": "stop-1-frozen",
+   "stop": "stop-1"
+  },
+  {
+   "id": "c0116",
+   "size": [
+    0.3,
+    0.2,
+    0.15
+   ],
+   "position": [
+    0.9,
+    0.6,
+    0.7
+   ],
+   "pallet": "F2",
+   "order": "stop-1-frozen",
+   "stop": "stop-1"
+  },
+  {
+   "id": "c0117",
+   "size": [
+    0.3,
+    0.2,
+    0.15
+   ],
+   "position": [
+    0,
+    0,
+    0.85
+   ],
+   "pallet": "F2",
+   "order": "stop-5-frozen",
+   "stop": "stop-5"
+  },
+  {
+   "id": "c0118",
+   "size": [
+    0.3,
+    0.2,
+    0.15
+   ],
+   "position": [
+    0,
+    0.2,
+    0.85
+   ],
+   "pallet": "F2",
+   "order": "stop-1-frozen",
+   "stop": "stop-1"
+  },
+  {
+   "id": "c0119",
+   "size": [
+    0.3,
+    0.2,
+    0.15
+   ],
+   "position": [
+    0,
+    0.6,
+    0.85
+   ],
+   "pallet": "F2",
+   "order": "stop-1-frozen",
+   "stop": "stop-1"
+  },
+  {
+   "id": "c0120",
+   "size": [
+    0.3,
+    0.2,
+    0.15
+   ],
+   "position": [
+    0.3,
+    0,
+    0.85
+   ],
+   "pallet": "F2",
+   "order": "stop-1-frozen",
+   "stop": "stop-1"
+  },
+  {
+   "id": "c0121",
+   "size": [
+    0.3,
+    0.2,
+    0.15
+   ],
+   "position": [
+    0.3,
+    0.2,
+    0.85
+   ],
+   "pallet": "F2",
+   "order": "stop-1-frozen",
+   "stop": "stop-1"
+  },
+  {
+   "id": "c0122",
+   "size": [
+    0.3,
+    0.2,
+    0.15
+   ],
+   "position": [
+    0.3,
+    0.4,
+    0.85
+   ],
+   "pallet": "F2",
+   "order": "stop-1-frozen",
+   "stop": "stop-1"
+  },
+  {
+   "id": "c0123",
+   "size": [
+    0.3,
+    0.2,
+    0.15
+   ],
+   "position": [
+    0.3,
+    0.6,
+    0.85
+   ],
+   "pallet": "F2",
+   "order": "stop-1-frozen",
+   "stop": "stop-1"
+  },
+  {
+   "id": "c0124",
+   "size": [
+    0.3,
+    0.2,
+    0.15
+   ],
+   "position": [
+    0.6,
+    0,
+    0.85
+   ],
+   "pallet": "F2",
+   "order": "stop-1-frozen",
+   "stop": "stop-1"
+  },
+  {
+   "id": "c0125",
+   "size": [
+    0.3,
+    0.2,
+    0.15
+   ],
+   "position": [
+    0.6,
+    0.2,
+    0.85
+   ],
+   "pallet": "F2",
+   "order": "stop-1-frozen",
+   "stop": "stop-1"
+  },
+  {
+   "id": "c0126",
+   "size": [
+    0.3,
+    0.2,
+    0.15
+   ],
+   "position": [
+    0.6,
+    0.4,
+    0.85
+   ],
+   "pallet": "F2",
+   "order": "stop-1-frozen",
+   "stop": "stop-1"
+  },
+  {
+   "id": "c0127",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0,
+    0,
+    0
+   ],
+   "pallet": "C1",
+   "order": "stop-1-chilled",
+   "stop": "stop-1"
+  },
+  {
+   "id": "c0128",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0,
+    0.2,
+    0
+   ],
+   "pallet": "C1",
+   "order": "stop-6-chilled",
+   "stop": "stop-6"
+  },
+  {
+   "id": "c0129",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0,
+    0.4,
+    0
+   ],
+   "pallet": "C1",
+   "order": "stop-6-chilled",
+   "stop": "stop-6"
+  },
+  {
+   "id": "c0130",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0,
+    0.6,
+    0
+   ],
+   "pallet": "C1",
+   "order": "stop-6-chilled",
+   "stop": "stop-6"
+  },
+  {
+   "id": "c0131",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.3,
+    0,
+    0
+   ],
+   "pallet": "C1",
+   "order": "stop-6-chilled",
+   "stop": "stop-6"
+  },
+  {
+   "id": "c0132",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.3,
+    0.2,
+    0
+   ],
+   "pallet": "C1",
+   "order": "stop-6-chilled",
+   "stop": "stop-6"
+  },
+  {
+   "id": "c0133",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.3,
+    0.4,
+    0
+   ],
+   "pallet": "C1",
+   "order": "stop-6-chilled",
+   "stop": "stop-6"
+  },
+  {
+   "id": "c0134",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.3,
+    0.6,
+    0
+   ],
+   "pallet": "C1",
+   "order": "stop-6-chilled",
+   "stop": "stop-6"
+  },
+  {
+   "id": "c0135",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.6,
+    0,
+    0
+   ],
+   "pallet": "C1",
+   "order": "stop-6-chilled",
+   "stop": "stop-6"
+  },
+  {
+   "id": "c0136",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.6,
+    0.2,
+    0
+   ],
+   "pallet": "C1",
+   "order": "stop-6-chilled",
+   "stop": "stop-6"
+  },
+  {
+   "id": "c0137",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.6,
+    0.4,
+    0
+   ],
+   "pallet": "C1",
+   "order": "stop-1-chilled",
+   "stop": "stop-1"
+  },
+  {
+   "id": "c0138",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.6,
+    0.6,
+    0
+   ],
+   "pallet": "C1",
+   "order": "stop-4-chilled",
+   "stop": "stop-4"
+  },
+  {
+   "id": "c0139",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.9,
+    0,
+    0
+   ],
+   "pallet": "C1",
+   "order": "stop-6-chilled",
+   "stop": "stop-6"
+  },
+  {
+   "id": "c0140",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.9,
+    0.2,
+    0
+   ],
+   "pallet": "C1",
+   "order": "stop-6-chilled",
+   "stop": "stop-6"
+  },
+  {
+   "id": "c0141",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.9,
+    0.6,
+    0
+   ],
+   "pallet": "C1",
+   "order": "stop-6-chilled",
+   "stop": "stop-6"
+  },
+  {
+   "id": "c0142",
+   "size": [
+    0.4,
+    0.4,
+    0.2
+   ],
+   "position": [
+    0,
+    0,
+    0.2
+   ],
+   "pallet": "C1",
+   "order": "stop-6-chilled",
+   "stop": "stop-6"
+  },
+  {
+   "id": "c0143",
+   "size": [
+    0.4,
+    0.4,
+    0.2
+   ],
+   "position": [
+    0,
+    0.4,
+    0.2
+   ],
+   "pallet": "C1",
+   "order": "stop-6-chilled",
+   "stop": "stop-6"
+  },
+  {
+   "id": "c0144",
+   "size": [
+    0.4,
+    0.4,
+    0.2
+   ],
+   "position": [
+    0.4,
+    0,
+    0.2
+   ],
+   "pallet": "C1",
+   "order": "stop-6-chilled",
+   "stop": "stop-6"
+  },
+  {
+   "id": "c0145",
+   "size": [
+    0.4,
+    0.4,
+    0.2
+   ],
+   "position": [
+    0.4,
+    0.4,
+    0.2
+   ],
+   "pallet": "C1",
+   "order": "stop-6-chilled",
+   "stop": "stop-6"
+  },
+  {
+   "id": "c0146",
+   "size": [
+    0.4,
+    0.4,
+    0.2
+   ],
+   "position": [
+    0.8,
+    0.4,
+    0.2
+   ],
+   "pallet": "C1",
+   "order": "stop-4-chilled",
+   "stop": "stop-4"
+  },
+  {
+   "id": "c0147",
+   "size": [
+    0.4,
+    0.3,
+    0.25
+   ],
+   "position": [
+    0,
+    0,
+    0.4
+   ],
+   "pallet": "C1",
+   "order": "stop-4-chilled",
+   "stop": "stop-4",
+   "rotated": true
+  },
+  {
+   "id": "c0148",
+   "size": [
+    0.4,
+    0.3,
+    0.25
+   ],
+   "position": [
+    0,
+    0.4,
+    0.4
+   ],
+   "pallet": "C1",
+   "order": "stop-4-chilled",
+   "stop": "stop-4",
+   "rotated": true
+  },
+  {
+   "id": "c0149",
+   "size": [
+    0.4,
+    0.3,
+    0.25
+   ],
+   "position": [
+    0.3,
+    0,
+    0.4
+   ],
+   "pallet": "C1",
+   "order": "stop-4-chilled",
+   "stop": "stop-4",
+   "rotated": true
+  },
+  {
+   "id": "c0150",
+   "size": [
+    0.4,
+    0.3,
+    0.25
+   ],
+   "position": [
+    0.3,
+    0.4,
+    0.4
+   ],
+   "pallet": "C1",
+   "order": "stop-4-chilled",
+   "stop": "stop-4",
+   "rotated": true
+  },
+  {
+   "id": "c0151",
+   "size": [
+    0.4,
+    0.3,
+    0.25
+   ],
+   "position": [
+    0.6,
+    0,
+    0.4
+   ],
+   "pallet": "C1",
+   "order": "stop-4-chilled",
+   "stop": "stop-4",
+   "rotated": true
+  },
+  {
+   "id": "c0152",
+   "size": [
+    0.4,
+    0.3,
+    0.25
+   ],
+   "position": [
+    0.6,
+    0.4,
+    0.4
+   ],
+   "pallet": "C1",
+   "order": "stop-1-chilled",
+   "stop": "stop-1",
+   "rotated": true
+  },
+  {
+   "id": "c0153",
+   "size": [
+    0.4,
+    0.3,
+    0.25
+   ],
+   "position": [
+    0.9,
+    0.4,
+    0.4
+   ],
+   "pallet": "C1",
+   "order": "stop-6-chilled",
+   "stop": "stop-6",
+   "rotated": true
+  },
+  {
+   "id": "c0154",
+   "size": [
+    0.4,
+    0.3,
+    0.25
+   ],
+   "position": [
+    0,
+    0,
+    0.65
+   ],
+   "pallet": "C1",
+   "order": "stop-4-chilled",
+   "stop": "stop-4",
+   "rotated": true
+  },
+  {
+   "id": "c0155",
+   "size": [
+    0.4,
+    0.3,
+    0.25
+   ],
+   "position": [
+    0,
+    0.4,
+    0.65
+   ],
+   "pallet": "C1",
+   "order": "stop-4-chilled",
+   "stop": "stop-4",
+   "rotated": true
+  },
+  {
+   "id": "c0156",
+   "size": [
+    0.4,
+    0.3,
+    0.25
+   ],
+   "position": [
+    0.3,
+    0,
+    0.65
+   ],
+   "pallet": "C1",
+   "order": "stop-4-chilled",
+   "stop": "stop-4",
+   "rotated": true
+  },
+  {
+   "id": "c0157",
+   "size": [
+    0.4,
+    0.3,
+    0.25
+   ],
+   "position": [
+    0.6,
+    0,
+    0.65
+   ],
+   "pallet": "C1",
+   "order": "stop-4-chilled",
+   "stop": "stop-4",
+   "rotated": true
+  },
+  {
+   "id": "c0158",
+   "size": [
+    0.4,
+    0.3,
+    0.25
+   ],
+   "position": [
+    0.6,
+    0.4,
+    0.65
+   ],
+   "pallet": "C1",
+   "order": "stop-6-chilled",
+   "stop": "stop-6",
+   "rotated": true
+  },
+  {
+   "id": "c0159",
+   "size": [
+    0.4,
+    0.3,
+    0.25
+   ],
+   "position": [
+    0.9,
+    0.4,
+    0.65
+   ],
+   "pallet": "C1",
+   "order": "stop-4-chilled",
+   "stop": "stop-4",
+   "rotated": true
+  },
+  {
+   "id": "c0160",
+   "size": [
+    0.4,
+    0.3,
+    0.25
+   ],
+   "position": [
+    0,
+    0,
+    0.9
+   ],
+   "pallet": "C1",
+   "order": "stop-4-chilled",
+   "stop": "stop-4",
+   "rotated": true
+  },
+  {
+   "id": "c0161",
+   "size": [
+    0.4,
+    0.3,
+    0.25
+   ],
+   "position": [
+    0,
+    0.4,
+    0.9
+   ],
+   "pallet": "C1",
+   "order": "stop-4-chilled",
+   "stop": "stop-4",
+   "rotated": true
+  },
+  {
+   "id": "c0162",
+   "size": [
+    0.4,
+    0.3,
+    0.25
+   ],
+   "position": [
+    0.3,
+    0,
+    0.9
+   ],
+   "pallet": "C1",
+   "order": "stop-4-chilled",
+   "stop": "stop-4",
+   "rotated": true
+  },
+  {
+   "id": "c0163",
+   "size": [
+    0.4,
+    0.3,
+    0.25
+   ],
+   "position": [
+    0.6,
+    0,
+    0.9
+   ],
+   "pallet": "C1",
+   "order": "stop-4-chilled",
+   "stop": "stop-4",
+   "rotated": true
+  },
+  {
+   "id": "c0164",
+   "size": [
+    0.4,
+    0.3,
+    0.25
+   ],
+   "position": [
+    0.9,
+    0.4,
+    0.9
+   ],
+   "pallet": "C1",
+   "order": "stop-1-chilled",
+   "stop": "stop-1",
+   "rotated": true
+  },
+  {
+   "id": "c0165",
+   "size": [
+    0.4,
+    0.4,
+    0.2
+   ],
+   "position": [
+    0,
+    0,
+    1.15
+   ],
+   "pallet": "C1",
+   "order": "stop-4-chilled",
+   "stop": "stop-4"
+  },
+  {
+   "id": "c0166",
+   "size": [
+    0.4,
+    0.4,
+    0.2
+   ],
+   "position": [
+    0,
+    0.4,
+    1.15
+   ],
+   "pallet": "C1",
+   "order": "stop-1-chilled",
+   "stop": "stop-1"
+  },
+  {
+   "id": "c0167",
+   "size": [
+    0.4,
+    0.4,
+    0.2
+   ],
+   "position": [
+    0.4,
+    0,
+    1.15
+   ],
+   "pallet": "C1",
+   "order": "stop-1-chilled",
+   "stop": "stop-1"
+  },
+  {
+   "id": "c0168",
+   "size": [
+    0.4,
+    0.4,
+    0.2
+   ],
+   "position": [
+    0.8,
+    0,
+    1.15
+   ],
+   "pallet": "C1",
+   "order": "stop-4-chilled",
+   "stop": "stop-4"
+  },
+  {
+   "id": "c0169",
+   "size": [
+    0.4,
+    0.4,
+    0.2
+   ],
+   "position": [
+    0.8,
+    0.4,
+    1.15
+   ],
+   "pallet": "C1",
+   "order": "stop-1-chilled",
+   "stop": "stop-1"
+  },
+  {
+   "id": "c0170",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0,
+    0,
+    1.35
+   ],
+   "pallet": "C1",
+   "order": "stop-6-chilled",
+   "stop": "stop-6"
+  },
+  {
+   "id": "c0171",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0,
+    0.2,
+    1.35
+   ],
+   "pallet": "C1",
+   "order": "stop-1-chilled",
+   "stop": "stop-1"
+  },
+  {
+   "id": "c0172",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0,
+    0.4,
+    1.35
+   ],
+   "pallet": "C1",
+   "order": "stop-1-chilled",
+   "stop": "stop-1"
+  },
+  {
+   "id": "c0173",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0,
+    0.6,
+    1.35
+   ],
+   "pallet": "C1",
+   "order": "stop-1-chilled",
+   "stop": "stop-1"
+  },
+  {
+   "id": "c0174",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.3,
+    0,
+    1.35
+   ],
+   "pallet": "C1",
+   "order": "stop-4-chilled",
+   "stop": "stop-4"
+  },
+  {
+   "id": "c0175",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.3,
+    0.2,
+    1.35
+   ],
+   "pallet": "C1",
+   "order": "stop-1-chilled",
+   "stop": "stop-1"
+  },
+  {
+   "id": "c0176",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.3,
+    0.4,
+    1.35
+   ],
+   "pallet": "C1",
+   "order": "stop-1-chilled",
+   "stop": "stop-1"
+  },
+  {
+   "id": "c0177",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.3,
+    0.6,
+    1.35
+   ],
+   "pallet": "C1",
+   "order": "stop-1-chilled",
+   "stop": "stop-1"
+  },
+  {
+   "id": "c0178",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.6,
+    0,
+    1.35
+   ],
+   "pallet": "C1",
+   "order": "stop-1-chilled",
+   "stop": "stop-1"
+  },
+  {
+   "id": "c0179",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.6,
+    0.2,
+    1.35
+   ],
+   "pallet": "C1",
+   "order": "stop-1-chilled",
+   "stop": "stop-1"
+  },
+  {
+   "id": "c0180",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.6,
+    0.4,
+    1.35
+   ],
+   "pallet": "C1",
+   "order": "stop-1-chilled",
+   "stop": "stop-1"
+  },
+  {
+   "id": "c0181",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.6,
+    0.6,
+    1.35
+   ],
+   "pallet": "C1",
+   "order": "stop-1-chilled",
+   "stop": "stop-1"
+  },
+  {
+   "id": "c0182",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.9,
+    0.2,
+    1.35
+   ],
+   "pallet": "C1",
+   "order": "stop-1-chilled",
+   "stop": "stop-1"
+  },
+  {
+   "id": "c0183",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.9,
+    0.4,
+    1.35
+   ],
+   "pallet": "C1",
+   "order": "stop-6-chilled",
+   "stop": "stop-6"
+  },
+  {
+   "id": "c0184",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.9,
+    0.6,
+    1.35
+   ],
+   "pallet": "C1",
+   "order": "stop-1-chilled",
+   "stop": "stop-1"
+  },
+  {
+   "id": "c0185",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0,
+    0,
+    0
+   ],
+   "pallet": "C2",
+   "order": "stop-5-chilled",
+   "stop": "stop-5"
+  },
+  {
+   "id": "c0186",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0,
+    0.4,
+    0
+   ],
+   "pallet": "C2",
+   "order": "stop-5-chilled",
+   "stop": "stop-5"
+  },
+  {
+   "id": "c0187",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0,
+    0.6,
+    0
+   ],
+   "pallet": "C2",
+   "order": "stop-5-chilled",
+   "stop": "stop-5"
+  },
+  {
+   "id": "c0188",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.3,
+    0,
+    0
+   ],
+   "pallet": "C2",
+   "order": "stop-2-chilled",
+   "stop": "stop-2"
+  },
+  {
+   "id": "c0189",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.3,
+    0.2,
+    0
+   ],
+   "pallet": "C2",
+   "order": "stop-3-chilled",
+   "stop": "stop-3"
+  },
+  {
+   "id": "c0190",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.3,
+    0.4,
+    0
+   ],
+   "pallet": "C2",
+   "order": "stop-5-chilled",
+   "stop": "stop-5"
+  },
+  {
+   "id": "c0191",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.3,
+    0.6,
+    0
+   ],
+   "pallet": "C2",
+   "order": "stop-5-chilled",
+   "stop": "stop-5"
+  },
+  {
+   "id": "c0192",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.6,
+    0,
+    0
+   ],
+   "pallet": "C2",
+   "order": "stop-5-chilled",
+   "stop": "stop-5"
+  },
+  {
+   "id": "c0193",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.6,
+    0.4,
+    0
+   ],
+   "pallet": "C2",
+   "order": "stop-5-chilled",
+   "stop": "stop-5"
+  },
+  {
+   "id": "c0194",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.6,
+    0.6,
+    0
+   ],
+   "pallet": "C2",
+   "order": "stop-5-chilled",
+   "stop": "stop-5"
+  },
+  {
+   "id": "c0195",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.9,
+    0.4,
+    0
+   ],
+   "pallet": "C2",
+   "order": "stop-5-chilled",
+   "stop": "stop-5"
+  },
+  {
+   "id": "c0196",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.9,
+    0.6,
+    0
+   ],
+   "pallet": "C2",
+   "order": "stop-3-chilled",
+   "stop": "stop-3"
+  },
+  {
+   "id": "c0197",
+   "size": [
+    0.4,
+    0.4,
+    0.2
+   ],
+   "position": [
+    0,
+    0,
+    0.2
+   ],
+   "pallet": "C2",
+   "order": "stop-5-chilled",
+   "stop": "stop-5"
+  },
+  {
+   "id": "c0198",
+   "size": [
+    0.4,
+    0.4,
+    0.2
+   ],
+   "position": [
+    0,
+    0.4,
+    0.2
+   ],
+   "pallet": "C2",
+   "order": "stop-5-chilled",
+   "stop": "stop-5"
+  },
+  {
+   "id": "c0199",
+   "size": [
+    0.4,
+    0.4,
+    0.2
+   ],
+   "position": [
+    0.4,
+    0,
+    0.2
+   ],
+   "pallet": "C2",
+   "order": "stop-5-chilled",
+   "stop": "stop-5"
+  },
+  {
+   "id": "c0200",
+   "size": [
+    0.4,
+    0.4,
+    0.2
+   ],
+   "position": [
+    0.4,
+    0.4,
+    0.2
+   ],
+   "pallet": "C2",
+   "order": "stop-3-chilled",
+   "stop": "stop-3"
+  },
+  {
+   "id": "c0201",
+   "size": [
+    0.4,
+    0.4,
+    0.2
+   ],
+   "position": [
+    0.8,
+    0,
+    0.2
+   ],
+   "pallet": "C2",
+   "order": "stop-5-chilled",
+   "stop": "stop-5"
+  },
+  {
+   "id": "c0202",
+   "size": [
+    0.4,
+    0.4,
+    0.2
+   ],
+   "position": [
+    0.8,
+    0.4,
+    0.2
+   ],
+   "pallet": "C2",
+   "order": "stop-3-chilled",
+   "stop": "stop-3"
+  },
+  {
+   "id": "c0203",
+   "size": [
+    0.4,
+    0.4,
+    0.2
+   ],
+   "position": [
+    0,
+    0,
+    0.4
+   ],
+   "pallet": "C2",
+   "order": "stop-3-chilled",
+   "stop": "stop-3"
+  },
+  {
+   "id": "c0204",
+   "size": [
+    0.4,
+    0.4,
+    0.2
+   ],
+   "position": [
+    0,
+    0.4,
+    0.4
+   ],
+   "pallet": "C2",
+   "order": "stop-1-chilled",
+   "stop": "stop-1"
+  },
+  {
+   "id": "c0205",
+   "size": [
+    0.4,
+    0.4,
+    0.2
+   ],
+   "position": [
+    0.4,
+    0,
+    0.4
+   ],
+   "pallet": "C2",
+   "order": "stop-5-chilled",
+   "stop": "stop-5"
+  },
+  {
+   "id": "c0206",
+   "size": [
+    0.4,
+    0.4,
+    0.2
+   ],
+   "position": [
+    0.4,
+    0.4,
+    0.4
+   ],
+   "pallet": "C2",
+   "order": "stop-1-chilled",
+   "stop": "stop-1"
+  },
+  {
+   "id": "c0207",
+   "size": [
+    0.4,
+    0.4,
+    0.2
+   ],
+   "position": [
+    0.8,
+    0,
+    0.4
+   ],
+   "pallet": "C2",
+   "order": "stop-3-chilled",
+   "stop": "stop-3"
+  },
+  {
+   "id": "c0208",
+   "size": [
+    0.4,
+    0.4,
+    0.2
+   ],
+   "position": [
+    0.8,
+    0.4,
+    0.4
+   ],
+   "pallet": "C2",
+   "order": "stop-3-chilled",
+   "stop": "stop-3"
+  },
+  {
+   "id": "c0209",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0,
+    0,
+    0.6
+   ],
+   "pallet": "C2",
+   "order": "stop-3-chilled",
+   "stop": "stop-3"
+  },
+  {
+   "id": "c0210",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0,
+    0.2,
+    0.6
+   ],
+   "pallet": "C2",
+   "order": "stop-5-chilled",
+   "stop": "stop-5"
+  },
+  {
+   "id": "c0211",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0,
+    0.4,
+    0.6
+   ],
+   "pallet": "C2",
+   "order": "stop-3-chilled",
+   "stop": "stop-3"
+  },
+  {
+   "id": "c0212",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0,
+    0.6,
+    0.6
+   ],
+   "pallet": "C2",
+   "order": "stop-3-chilled",
+   "stop": "stop-3"
+  },
+  {
+   "id": "c0213",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.3,
+    0,
+    0.6
+   ],
+   "pallet": "C2",
+   "order": "stop-3-chilled",
+   "stop": "stop-3"
+  },
+  {
+   "id": "c0214",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.3,
+    0.2,
+    0.6
+   ],
+   "pallet": "C2",
+   "order": "stop-3-chilled",
+   "stop": "stop-3"
+  },
+  {
+   "id": "c0215",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.3,
+    0.4,
+    0.6
+   ],
+   "pallet": "C2",
+   "order": "stop-1-chilled",
+   "stop": "stop-1"
+  },
+  {
+   "id": "c0216",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.3,
+    0.6,
+    0.6
+   ],
+   "pallet": "C2",
+   "order": "stop-5-chilled",
+   "stop": "stop-5"
+  },
+  {
+   "id": "c0217",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.6,
+    0,
+    0.6
+   ],
+   "pallet": "C2",
+   "order": "stop-3-chilled",
+   "stop": "stop-3"
+  },
+  {
+   "id": "c0218",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.6,
+    0.4,
+    0.6
+   ],
+   "pallet": "C2",
+   "order": "stop-2-chilled",
+   "stop": "stop-2"
+  },
+  {
+   "id": "c0219",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.6,
+    0.6,
+    0.6
+   ],
+   "pallet": "C2",
+   "order": "stop-2-chilled",
+   "stop": "stop-2"
+  },
+  {
+   "id": "c0220",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.9,
+    0,
+    0.6
+   ],
+   "pallet": "C2",
+   "order": "stop-2-chilled",
+   "stop": "stop-2"
+  },
+  {
+   "id": "c0221",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.9,
+    0.2,
+    0.6
+   ],
+   "pallet": "C2",
+   "order": "stop-2-chilled",
+   "stop": "stop-2"
+  },
+  {
+   "id": "c0222",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.9,
+    0.4,
+    0.6
+   ],
+   "pallet": "C2",
+   "order": "stop-2-chilled",
+   "stop": "stop-2"
+  },
+  {
+   "id": "c0223",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.9,
+    0.6,
+    0.6
+   ],
+   "pallet": "C2",
+   "order": "stop-2-chilled",
+   "stop": "stop-2"
+  },
+  {
+   "id": "c0224",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0,
+    0,
+    0.8
+   ],
+   "pallet": "C2",
+   "order": "stop-2-chilled",
+   "stop": "stop-2"
+  },
+  {
+   "id": "c0225",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0,
+    0.2,
+    0.8
+   ],
+   "pallet": "C2",
+   "order": "stop-2-chilled",
+   "stop": "stop-2"
+  },
+  {
+   "id": "c0226",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0,
+    0.4,
+    0.8
+   ],
+   "pallet": "C2",
+   "order": "stop-2-chilled",
+   "stop": "stop-2"
+  },
+  {
+   "id": "c0227",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0,
+    0.6,
+    0.8
+   ],
+   "pallet": "C2",
+   "order": "stop-2-chilled",
+   "stop": "stop-2"
+  },
+  {
+   "id": "c0228",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.3,
+    0,
+    0.8
+   ],
+   "pallet": "C2",
+   "order": "stop-5-chilled",
+   "stop": "stop-5"
+  },
+  {
+   "id": "c0229",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.3,
+    0.2,
+    0.8
+   ],
+   "pallet": "C2",
+   "order": "stop-2-chilled",
+   "stop": "stop-2"
+  },
+  {
+   "id": "c0230",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.3,
+    0.4,
+    0.8
+   ],
+   "pallet": "C2",
+   "order": "stop-2-chilled",
+   "stop": "stop-2"
+  },
+  {
+   "id": "c0231",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.3,
+    0.6,
+    0.8
+   ],
+   "pallet": "C2",
+   "order": "stop-2-chilled",
+   "stop": "stop-2"
+  },
+  {
+   "id": "c0232",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.6,
+    0,
+    0.8
+   ],
+   "pallet": "C2",
+   "order": "stop-2-chilled",
+   "stop": "stop-2"
+  },
+  {
+   "id": "c0233",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.6,
+    0.4,
+    0.8
+   ],
+   "pallet": "C2",
+   "order": "stop-2-chilled",
+   "stop": "stop-2"
+  },
+  {
+   "id": "c0234",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.6,
+    0.6,
+    0.8
+   ],
+   "pallet": "C2",
+   "order": "stop-1-chilled",
+   "stop": "stop-1"
+  },
+  {
+   "id": "c0235",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.9,
+    0.2,
+    0.8
+   ],
+   "pallet": "C2",
+   "order": "stop-3-chilled",
+   "stop": "stop-3"
+  },
+  {
+   "id": "c0236",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.9,
+    0.4,
+    0.8
+   ],
+   "pallet": "C2",
+   "order": "stop-1-chilled",
+   "stop": "stop-1"
+  },
+  {
+   "id": "c0237",
+   "size": [
+    0.4,
+    0.3,
+    0.25
+   ],
+   "position": [
+    0,
+    0,
+    1
+   ],
+   "pallet": "C2",
+   "order": "stop-3-chilled",
+   "stop": "stop-3",
+   "rotated": true
+  },
+  {
+   "id": "c0238",
+   "size": [
+    0.4,
+    0.3,
+    0.25
+   ],
+   "position": [
+    0,
+    0.4,
+    1
+   ],
+   "pallet": "C2",
+   "order": "stop-1-chilled",
+   "stop": "stop-1",
+   "rotated": true
+  },
+  {
+   "id": "c0239",
+   "size": [
+    0.4,
+    0.3,
+    0.25
+   ],
+   "position": [
+    0.3,
+    0,
+    1
+   ],
+   "pallet": "C2",
+   "order": "stop-3-chilled",
+   "stop": "stop-3",
+   "rotated": true
+  },
+  {
+   "id": "c0240",
+   "size": [
+    0.4,
+    0.3,
+    0.25
+   ],
+   "position": [
+    0.3,
+    0.4,
+    1
+   ],
+   "pallet": "C2",
+   "order": "stop-1-chilled",
+   "stop": "stop-1",
+   "rotated": true
+  },
+  {
+   "id": "c0241",
+   "size": [
+    0.4,
+    0.3,
+    0.25
+   ],
+   "position": [
+    0.6,
+    0,
+    1
+   ],
+   "pallet": "C2",
+   "order": "stop-1-chilled",
+   "stop": "stop-1",
+   "rotated": true
+  },
+  {
+   "id": "c0242",
+   "size": [
+    0.4,
+    0.3,
+    0.25
+   ],
+   "position": [
+    0.6,
+    0.4,
+    1
+   ],
+   "pallet": "C2",
+   "order": "stop-1-chilled",
+   "stop": "stop-1",
+   "rotated": true
+  },
+  {
+   "id": "c0243",
+   "size": [
+    0.4,
+    0.3,
+    0.25
+   ],
+   "position": [
+    0.9,
+    0,
+    1
+   ],
+   "pallet": "C2",
+   "order": "stop-1-chilled",
+   "stop": "stop-1",
+   "rotated": true
+  },
+  {
+   "id": "c0244",
+   "size": [
+    0.4,
+    0.3,
+    0.25
+   ],
+   "position": [
+    0,
+    0,
+    1.25
+   ],
+   "pallet": "C2",
+   "order": "stop-1-chilled",
+   "stop": "stop-1",
+   "rotated": true
+  },
+  {
+   "id": "c0245",
+   "size": [
+    0.4,
+    0.3,
+    0.25
+   ],
+   "position": [
+    0,
+    0.4,
+    1.25
+   ],
+   "pallet": "C2",
+   "order": "stop-1-chilled",
+   "stop": "stop-1",
+   "rotated": true
+  },
+  {
+   "id": "c0246",
+   "size": [
+    0.4,
+    0.3,
+    0.25
+   ],
+   "position": [
+    0.3,
+    0,
+    1.25
+   ],
+   "pallet": "C2",
+   "order": "stop-1-chilled",
+   "stop": "stop-1",
+   "rotated": true
+  },
+  {
+   "id": "c0247",
+   "size": [
+    0.4,
+    0.3,
+    0.25
+   ],
+   "position": [
+    0.3,
+    0.4,
+    1.25
+   ],
+   "pallet": "C2",
+   "order": "stop-1-chilled",
+   "stop": "stop-1",
+   "rotated": true
+  },
+  {
+   "id": "c0248",
+   "size": [
+    0.4,
+    0.3,
+    0.25
+   ],
+   "position": [
+    0.6,
+    0,
+    1.25
+   ],
+   "pallet": "C2",
+   "order": "stop-1-chilled",
+   "stop": "stop-1",
+   "rotated": true
+  },
+  {
+   "id": "c0249",
+   "size": [
+    0.4,
+    0.3,
+    0.25
+   ],
+   "position": [
+    0.6,
+    0.4,
+    1.25
+   ],
+   "pallet": "C2",
+   "order": "stop-1-chilled",
+   "stop": "stop-1",
+   "rotated": true
+  },
+  {
+   "id": "c0250",
+   "size": [
+    0.4,
+    0.3,
+    0.25
+   ],
+   "position": [
+    0,
+    0.4,
+    0
+   ],
+   "pallet": "C3",
+   "order": "stop-3-chilled",
+   "stop": "stop-3",
+   "rotated": true
+  },
+  {
+   "id": "c0251",
+   "size": [
+    0.4,
+    0.3,
+    0.25
+   ],
+   "position": [
+    0.3,
+    0.4,
+    0
+   ],
+   "pallet": "C3",
+   "order": "stop-3-chilled",
+   "stop": "stop-3",
+   "rotated": true
+  },
+  {
+   "id": "c0252",
+   "size": [
+    0.4,
+    0.3,
+    0.25
+   ],
+   "position": [
+    0.6,
+    0,
+    0
+   ],
+   "pallet": "C3",
+   "order": "stop-3-chilled",
+   "stop": "stop-3",
+   "rotated": true
+  },
+  {
+   "id": "c0253",
+   "size": [
+    0.4,
+    0.3,
+    0.25
+   ],
+   "position": [
+    0.6,
+    0.4,
+    0
+   ],
+   "pallet": "C3",
+   "order": "stop-3-chilled",
+   "stop": "stop-3",
+   "rotated": true
+  },
+  {
+   "id": "c0254",
+   "size": [
+    0.4,
+    0.3,
+    0.25
+   ],
+   "position": [
+    0.9,
+    0,
+    0
+   ],
+   "pallet": "C3",
+   "order": "stop-3-chilled",
+   "stop": "stop-3",
+   "rotated": true
+  },
+  {
+   "id": "c0255",
+   "size": [
+    0.4,
+    0.3,
+    0.25
+   ],
+   "position": [
+    0.9,
+    0.4,
+    0
+   ],
+   "pallet": "C3",
+   "order": "stop-2-chilled",
+   "stop": "stop-2",
+   "rotated": true
+  },
+  {
+   "id": "c0256",
+   "size": [
+    0.4,
+    0.4,
+    0.2
+   ],
+   "position": [
+    0,
+    0.4,
+    0.25
+   ],
+   "pallet": "C3",
+   "order": "stop-3-chilled",
+   "stop": "stop-3"
+  },
+  {
+   "id": "c0257",
+   "size": [
+    0.4,
+    0.4,
+    0.2
+   ],
+   "position": [
+    0.4,
+    0,
+    0.25
+   ],
+   "pallet": "C3",
+   "order": "stop-3-chilled",
+   "stop": "stop-3"
+  },
+  {
+   "id": "c0258",
+   "size": [
+    0.4,
+    0.4,
+    0.2
+   ],
+   "position": [
+    0.4,
+    0.4,
+    0.25
+   ],
+   "pallet": "C3",
+   "order": "stop-3-chilled",
+   "stop": "stop-3"
+  },
+  {
+   "id": "c0259",
+   "size": [
+    0.4,
+    0.4,
+    0.2
+   ],
+   "position": [
+    0.8,
+    0,
+    0.25
+   ],
+   "pallet": "C3",
+   "order": "stop-1-chilled",
+   "stop": "stop-1"
+  },
+  {
+   "id": "c0260",
+   "size": [
+    0.4,
+    0.4,
+    0.2
+   ],
+   "position": [
+    0.8,
+    0.4,
+    0.25
+   ],
+   "pallet": "C3",
+   "order": "stop-3-chilled",
+   "stop": "stop-3"
+  },
+  {
+   "id": "c0261",
+   "size": [
+    0.4,
+    0.4,
+    0.2
+   ],
+   "position": [
+    0,
+    0.4,
+    0.45
+   ],
+   "pallet": "C3",
+   "order": "stop-3-chilled",
+   "stop": "stop-3"
+  },
+  {
+   "id": "c0262",
+   "size": [
+    0.4,
+    0.4,
+    0.2
+   ],
+   "position": [
+    0.4,
+    0.4,
+    0.45
+   ],
+   "pallet": "C3",
+   "order": "stop-3-chilled",
+   "stop": "stop-3"
+  },
+  {
+   "id": "c0263",
+   "size": [
+    0.4,
+    0.4,
+    0.2
+   ],
+   "position": [
+    0.8,
+    0,
+    0.45
+   ],
+   "pallet": "C3",
+   "order": "stop-2-chilled",
+   "stop": "stop-2"
+  },
+  {
+   "id": "c0264",
+   "size": [
+    0.4,
+    0.4,
+    0.2
+   ],
+   "position": [
+    0.8,
+    0.4,
+    0.45
+   ],
+   "pallet": "C3",
+   "order": "stop-2-chilled",
+   "stop": "stop-2"
+  },
+  {
+   "id": "c0265",
+   "size": [
+    0.4,
+    0.3,
+    0.25
+   ],
+   "position": [
+    0,
+    0.4,
+    0.65
+   ],
+   "pallet": "C3",
+   "order": "stop-2-chilled",
+   "stop": "stop-2",
+   "rotated": true
+  },
+  {
+   "id": "c0266",
+   "size": [
+    0.4,
+    0.3,
+    0.25
+   ],
+   "position": [
+    0.3,
+    0.4,
+    0.65
+   ],
+   "pallet": "C3",
+   "order": "stop-2-chilled",
+   "stop": "stop-2",
+   "rotated": true
+  },
+  {
+   "id": "c0267",
+   "size": [
+    0.4,
+    0.3,
+    0.25
+   ],
+   "position": [
+    0.6,
+    0,
+    0.65
+   ],
+   "pallet": "C3",
+   "order": "stop-2-chilled",
+   "stop": "stop-2",
+   "rotated": true
+  },
+  {
+   "id": "c0268",
+   "size": [
+    0.4,
+    0.3,
+    0.25
+   ],
+   "position": [
+    0.6,
+    0.4,
+    0.65
+   ],
+   "pallet": "C3",
+   "order": "stop-2-chilled",
+   "stop": "stop-2",
+   "rotated": true
+  },
+  {
+   "id": "c0269",
+   "size": [
+    0.4,
+    0.3,
+    0.25
+   ],
+   "position": [
+    0.9,
+    0,
+    0.65
+   ],
+   "pallet": "C3",
+   "order": "stop-2-chilled",
+   "stop": "stop-2",
+   "rotated": true
+  },
+  {
+   "id": "c0270",
+   "size": [
+    0.4,
+    0.3,
+    0.25
+   ],
+   "position": [
+    0.9,
+    0.4,
+    0.65
+   ],
+   "pallet": "C3",
+   "order": "stop-3-chilled",
+   "stop": "stop-3",
+   "rotated": true
+  },
+  {
+   "id": "c0271",
+   "size": [
+    0.4,
+    0.3,
+    0.25
+   ],
+   "position": [
+    0,
+    0.4,
+    0.9
+   ],
+   "pallet": "C3",
+   "order": "stop-2-chilled",
+   "stop": "stop-2",
+   "rotated": true
+  },
+  {
+   "id": "c0272",
+   "size": [
+    0.4,
+    0.3,
+    0.25
+   ],
+   "position": [
+    0.3,
+    0.4,
+    0.9
+   ],
+   "pallet": "C3",
+   "order": "stop-2-chilled",
+   "stop": "stop-2",
+   "rotated": true
+  },
+  {
+   "id": "c0273",
+   "size": [
+    0.4,
+    0.3,
+    0.25
+   ],
+   "position": [
+    0.6,
+    0,
+    0.9
+   ],
+   "pallet": "C3",
+   "order": "stop-2-chilled",
+   "stop": "stop-2",
+   "rotated": true
+  },
+  {
+   "id": "c0274",
+   "size": [
+    0.4,
+    0.3,
+    0.25
+   ],
+   "position": [
+    0.6,
+    0.4,
+    0.9
+   ],
+   "pallet": "C3",
+   "order": "stop-2-chilled",
+   "stop": "stop-2",
+   "rotated": true
+  },
+  {
+   "id": "c0275",
+   "size": [
+    0.4,
+    0.3,
+    0.25
+   ],
+   "position": [
+    0.9,
+    0,
+    0.9
+   ],
+   "pallet": "C3",
+   "order": "stop-1-chilled",
+   "stop": "stop-1",
+   "rotated": true
+  },
+  {
+   "id": "c0276",
+   "size": [
+    0.4,
+    0.3,
+    0.25
+   ],
+   "position": [
+    0.9,
+    0.4,
+    0.9
+   ],
+   "pallet": "C3",
+   "order": "stop-1-chilled",
+   "stop": "stop-1",
+   "rotated": true
+  },
+  {
+   "id": "c0277",
+   "size": [
+    0.4,
+    0.3,
+    0.25
+   ],
+   "position": [
+    0,
+    0.4,
+    1.15
+   ],
+   "pallet": "C3",
+   "order": "stop-3-chilled",
+   "stop": "stop-3",
+   "rotated": true
+  },
+  {
+   "id": "c0278",
+   "size": [
+    0.4,
+    0.3,
+    0.25
+   ],
+   "position": [
+    0.3,
+    0.4,
+    1.15
+   ],
+   "pallet": "C3",
+   "order": "stop-1-chilled",
+   "stop": "stop-1",
+   "rotated": true
+  },
+  {
+   "id": "c0279",
+   "size": [
+    0.4,
+    0.3,
+    0.25
+   ],
+   "position": [
+    0.6,
+    0,
+    1.15
+   ],
+   "pallet": "C3",
+   "order": "stop-1-chilled",
+   "stop": "stop-1",
+   "rotated": true
+  },
+  {
+   "id": "c0280",
+   "size": [
+    0.4,
+    0.3,
+    0.25
+   ],
+   "position": [
+    0.9,
+    0,
+    1.15
+   ],
+   "pallet": "C3",
+   "order": "stop-1-chilled",
+   "stop": "stop-1",
+   "rotated": true
+  },
+  {
+   "id": "c0281",
+   "size": [
+    0.4,
+    0.3,
+    0.25
+   ],
+   "position": [
+    0.9,
+    0.4,
+    1.15
+   ],
+   "pallet": "C3",
+   "order": "stop-1-chilled",
+   "stop": "stop-1",
+   "rotated": true
+  },
+  {
+   "id": "c0282",
+   "size": [
+    0.4,
+    0.4,
+    0.2
+   ],
+   "position": [
+    0,
+    0.4,
+    1.4
+   ],
+   "pallet": "C3",
+   "order": "stop-1-chilled",
+   "stop": "stop-1"
+  },
+  {
+   "id": "c0283",
+   "size": [
+    0.4,
+    0.4,
+    0.2
+   ],
+   "position": [
+    0.4,
+    0,
+    1.4
+   ],
+   "pallet": "C3",
+   "order": "stop-1-chilled",
+   "stop": "stop-1"
+  },
+  {
+   "id": "c0284",
+   "size": [
+    0.4,
+    0.4,
+    0.2
+   ],
+   "position": [
+    0.4,
+    0.4,
+    1.4
+   ],
+   "pallet": "C3",
+   "order": "stop-1-chilled",
+   "stop": "stop-1"
+  },
+  {
+   "id": "c0285",
+   "size": [
+    0.4,
+    0.4,
+    0.2
+   ],
+   "position": [
+    0.8,
+    0,
+    1.4
+   ],
+   "pallet": "C3",
+   "order": "stop-1-chilled",
+   "stop": "stop-1"
+  },
+  {
+   "id": "c0286",
+   "size": [
+    0.4,
+    0.4,
+    0.2
+   ],
+   "position": [
+    0.8,
+    0.4,
+    1.4
+   ],
+   "pallet": "C3",
+   "order": "stop-1-chilled",
+   "stop": "stop-1"
+  },
+  {
+   "id": "c0287",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0,
+    0,
+    0
+   ],
+   "pallet": "A1",
+   "order": "stop-4-ambient",
+   "stop": "stop-4"
+  },
+  {
+   "id": "c0288",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0,
+    0.2,
+    0
+   ],
+   "pallet": "A1",
+   "order": "stop-4-ambient",
+   "stop": "stop-4"
+  },
+  {
+   "id": "c0289",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0,
+    0.6,
+    0
+   ],
+   "pallet": "A1",
+   "order": "stop-4-ambient",
+   "stop": "stop-4"
+  },
+  {
+   "id": "c0290",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.3,
+    0,
+    0
+   ],
+   "pallet": "A1",
+   "order": "stop-1-ambient",
+   "stop": "stop-1"
+  },
+  {
+   "id": "c0291",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.3,
+    0.2,
+    0
+   ],
+   "pallet": "A1",
+   "order": "stop-4-ambient",
+   "stop": "stop-4"
+  },
+  {
+   "id": "c0292",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.3,
+    0.4,
+    0
+   ],
+   "pallet": "A1",
+   "order": "stop-4-ambient",
+   "stop": "stop-4"
+  },
+  {
+   "id": "c0293",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.3,
+    0.6,
+    0
+   ],
+   "pallet": "A1",
+   "order": "stop-4-ambient",
+   "stop": "stop-4"
+  },
+  {
+   "id": "c0294",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.6,
+    0,
+    0
+   ],
+   "pallet": "A1",
+   "order": "stop-4-ambient",
+   "stop": "stop-4"
+  },
+  {
+   "id": "c0295",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.6,
+    0.2,
+    0
+   ],
+   "pallet": "A1",
+   "order": "stop-4-ambient",
+   "stop": "stop-4"
+  },
+  {
+   "id": "c0296",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.6,
+    0.6,
+    0
+   ],
+   "pallet": "A1",
+   "order": "stop-1-ambient",
+   "stop": "stop-1"
+  },
+  {
+   "id": "c0297",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.9,
+    0,
+    0
+   ],
+   "pallet": "A1",
+   "order": "stop-4-ambient",
+   "stop": "stop-4"
+  },
+  {
+   "id": "c0298",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.9,
+    0.2,
+    0
+   ],
+   "pallet": "A1",
+   "order": "stop-4-ambient",
+   "stop": "stop-4"
+  },
+  {
+   "id": "c0299",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.9,
+    0.4,
+    0
+   ],
+   "pallet": "A1",
+   "order": "stop-4-ambient",
+   "stop": "stop-4"
+  },
+  {
+   "id": "c0300",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.9,
+    0.6,
+    0
+   ],
+   "pallet": "A1",
+   "order": "stop-4-ambient",
+   "stop": "stop-4"
+  },
+  {
+   "id": "c0301",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0,
+    0,
+    0.2
+   ],
+   "pallet": "A1",
+   "order": "stop-4-ambient",
+   "stop": "stop-4"
+  },
+  {
+   "id": "c0302",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0,
+    0.2,
+    0.2
+   ],
+   "pallet": "A1",
+   "order": "stop-4-ambient",
+   "stop": "stop-4"
+  },
+  {
+   "id": "c0303",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0,
+    0.6,
+    0.2
+   ],
+   "pallet": "A1",
+   "order": "stop-4-ambient",
+   "stop": "stop-4"
+  },
+  {
+   "id": "c0304",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "pallet": "A1",
+   "order": "stop-4-ambient",
+   "stop": "stop-4"
+  },
+  {
+   "id": "c0305",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.3,
+    0.4,
+    0.2
+   ],
+   "pallet": "A1",
+   "order": "stop-3-ambient",
+   "stop": "stop-3"
+  },
+  {
+   "id": "c0306",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.3,
+    0.6,
+    0.2
+   ],
+   "pallet": "A1",
+   "order": "stop-3-ambient",
+   "stop": "stop-3"
+  },
+  {
+   "id": "c0307",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.6,
+    0,
+    0.2
+   ],
+   "pallet": "A1",
+   "order": "stop-3-ambient",
+   "stop": "stop-3"
+  },
+  {
+   "id": "c0308",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.6,
+    0.6,
+    0.2
+   ],
+   "pallet": "A1",
+   "order": "stop-3-ambient",
+   "stop": "stop-3"
+  },
+  {
+   "id": "c0309",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.9,
+    0,
+    0.2
+   ],
+   "pallet": "A1",
+   "order": "stop-3-ambient",
+   "stop": "stop-3"
+  },
+  {
+   "id": "c0310",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.9,
+    0.2,
+    0.2
+   ],
+   "pallet": "A1",
+   "order": "stop-3-ambient",
+   "stop": "stop-3"
+  },
+  {
+   "id": "c0311",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.9,
+    0.4,
+    0.2
+   ],
+   "pallet": "A1",
+   "order": "stop-3-ambient",
+   "stop": "stop-3"
+  },
+  {
+   "id": "c0312",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.9,
+    0.6,
+    0.2
+   ],
+   "pallet": "A1",
+   "order": "stop-1-ambient",
+   "stop": "stop-1"
+  },
+  {
+   "id": "c0313",
+   "size": [
+    0.4,
+    0.4,
+    0.3
+   ],
+   "position": [
+    0,
+    0,
+    0.4
+   ],
+   "pallet": "A1",
+   "order": "stop-3-ambient",
+   "stop": "stop-3"
+  },
+  {
+   "id": "c0314",
+   "size": [
+    0.4,
+    0.4,
+    0.3
+   ],
+   "position": [
+    0,
+    0.4,
+    0.4
+   ],
+   "pallet": "A1",
+   "order": "stop-3-ambient",
+   "stop": "stop-3"
+  },
+  {
+   "id": "c0315",
+   "size": [
+    0.4,
+    0.4,
+    0.3
+   ],
+   "position": [
+    0.4,
+    0,
+    0.4
+   ],
+   "pallet": "A1",
+   "order": "stop-3-ambient",
+   "stop": "stop-3"
+  },
+  {
+   "id": "c0316",
+   "size": [
+    0.4,
+    0.4,
+    0.3
+   ],
+   "position": [
+    0.4,
+    0.4,
+    0.4
+   ],
+   "pallet": "A1",
+   "order": "stop-1-ambient",
+   "stop": "stop-1"
+  },
+  {
+   "id": "c0317",
+   "size": [
+    0.4,
+    0.4,
+    0.3
+   ],
+   "position": [
+    0.8,
+    0,
+    0.4
+   ],
+   "pallet": "A1",
+   "order": "stop-3-ambient",
+   "stop": "stop-3"
+  },
+  {
+   "id": "c0318",
+   "size": [
+    0.4,
+    0.4,
+    0.3
+   ],
+   "position": [
+    0.8,
+    0.4,
+    0.4
+   ],
+   "pallet": "A1",
+   "order": "stop-3-ambient",
+   "stop": "stop-3"
+  },
+  {
+   "id": "c0319",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0,
+    0,
+    0.7
+   ],
+   "pallet": "A1",
+   "order": "stop-3-ambient",
+   "stop": "stop-3"
+  },
+  {
+   "id": "c0320",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0,
+    0.2,
+    0.7
+   ],
+   "pallet": "A1",
+   "order": "stop-3-ambient",
+   "stop": "stop-3"
+  },
+  {
+   "id": "c0321",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0,
+    0.4,
+    0.7
+   ],
+   "pallet": "A1",
+   "order": "stop-3-ambient",
+   "stop": "stop-3"
+  },
+  {
+   "id": "c0322",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0,
+    0.6,
+    0.7
+   ],
+   "pallet": "A1",
+   "order": "stop-3-ambient",
+   "stop": "stop-3"
+  },
+  {
+   "id": "c0323",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.3,
+    0,
+    0.7
+   ],
+   "pallet": "A1",
+   "order": "stop-1-ambient",
+   "stop": "stop-1"
+  },
+  {
+   "id": "c0324",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.3,
+    0.4,
+    0.7
+   ],
+   "pallet": "A1",
+   "order": "stop-1-ambient",
+   "stop": "stop-1"
+  },
+  {
+   "id": "c0325",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.6,
+    0,
+    0.7
+   ],
+   "pallet": "A1",
+   "order": "stop-1-ambient",
+   "stop": "stop-1"
+  },
+  {
+   "id": "c0326",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.6,
+    0.2,
+    0.7
+   ],
+   "pallet": "A1",
+   "order": "stop-1-ambient",
+   "stop": "stop-1"
+  },
+  {
+   "id": "c0327",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.6,
+    0.4,
+    0.7
+   ],
+   "pallet": "A1",
+   "order": "stop-3-ambient",
+   "stop": "stop-3"
+  },
+  {
+   "id": "c0328",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.6,
+    0.6,
+    0.7
+   ],
+   "pallet": "A1",
+   "order": "stop-1-ambient",
+   "stop": "stop-1"
+  },
+  {
+   "id": "c0329",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.9,
+    0.2,
+    0.7
+   ],
+   "pallet": "A1",
+   "order": "stop-1-ambient",
+   "stop": "stop-1"
+  },
+  {
+   "id": "c0330",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.9,
+    0.4,
+    0.7
+   ],
+   "pallet": "A1",
+   "order": "stop-1-ambient",
+   "stop": "stop-1"
+  },
+  {
+   "id": "c0331",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.9,
+    0.6,
+    0.7
+   ],
+   "pallet": "A1",
+   "order": "stop-1-ambient",
+   "stop": "stop-1"
+  },
+  {
+   "id": "c0332",
+   "size": [
+    0.4,
+    0.3,
+    0.25
+   ],
+   "position": [
+    0,
+    0,
+    0.9
+   ],
+   "pallet": "A1",
+   "order": "stop-3-ambient",
+   "stop": "stop-3",
+   "rotated": true
+  },
+  {
+   "id": "c0333",
+   "size": [
+    0.4,
+    0.3,
+    0.25
+   ],
+   "position": [
+    0,
+    0.4,
+    0.9
+   ],
+   "pallet": "A1",
+   "order": "stop-1-ambient",
+   "stop": "stop-1",
+   "rotated": true
+  },
+  {
+   "id": "c0334",
+   "size": [
+    0.4,
+    0.3,
+    0.25
+   ],
+   "position": [
+    0.3,
+    0,
+    0.9
+   ],
+   "pallet": "A1",
+   "order": "stop-4-ambient",
+   "stop": "stop-4",
+   "rotated": true
+  },
+  {
+   "id": "c0335",
+   "size": [
+    0.4,
+    0.3,
+    0.25
+   ],
+   "position": [
+    0.3,
+    0.4,
+    0.9
+   ],
+   "pallet": "A1",
+   "order": "stop-1-ambient",
+   "stop": "stop-1",
+   "rotated": true
+  },
+  {
+   "id": "c0336",
+   "size": [
+    0.4,
+    0.3,
+    0.25
+   ],
+   "position": [
+    0.6,
+    0,
+    0.9
+   ],
+   "pallet": "A1",
+   "order": "stop-1-ambient",
+   "stop": "stop-1",
+   "rotated": true
+  },
+  {
+   "id": "c0337",
+   "size": [
+    0.4,
+    0.3,
+    0.25
+   ],
+   "position": [
+    0.6,
+    0.4,
+    0.9
+   ],
+   "pallet": "A1",
+   "order": "stop-4-ambient",
+   "stop": "stop-4",
+   "rotated": true
+  },
+  {
+   "id": "c0338",
+   "size": [
+    0.4,
+    0.3,
+    0.25
+   ],
+   "position": [
+    0.9,
+    0,
+    0.9
+   ],
+   "pallet": "A1",
+   "order": "stop-1-ambient",
+   "stop": "stop-1",
+   "rotated": true
+  },
+  {
+   "id": "c0339",
+   "size": [
+    0.4,
+    0.3,
+    0.25
+   ],
+   "position": [
+    0.9,
+    0.4,
+    0.9
+   ],
+   "pallet": "A1",
+   "order": "stop-1-ambient",
+   "stop": "stop-1",
+   "rotated": true
+  },
+  {
+   "id": "c0340",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0,
+    0,
+    0
+   ],
+   "pallet": "A2",
+   "order": "stop-6-ambient",
+   "stop": "stop-6"
+  },
+  {
+   "id": "c0341",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0,
+    0.2,
+    0
+   ],
+   "pallet": "A2",
+   "order": "stop-6-ambient",
+   "stop": "stop-6"
+  },
+  {
+   "id": "c0342",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0,
+    0.4,
+    0
+   ],
+   "pallet": "A2",
+   "order": "stop-6-ambient",
+   "stop": "stop-6"
+  },
+  {
+   "id": "c0343",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0,
+    0.6,
+    0
+   ],
+   "pallet": "A2",
+   "order": "stop-4-ambient",
+   "stop": "stop-4"
+  },
+  {
+   "id": "c0344",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.3,
+    0,
+    0
+   ],
+   "pallet": "A2",
+   "order": "stop-4-ambient",
+   "stop": "stop-4"
+  },
+  {
+   "id": "c0345",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.3,
+    0.2,
+    0
+   ],
+   "pallet": "A2",
+   "order": "stop-6-ambient",
+   "stop": "stop-6"
+  },
+  {
+   "id": "c0346",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.3,
+    0.4,
+    0
+   ],
+   "pallet": "A2",
+   "order": "stop-6-ambient",
+   "stop": "stop-6"
+  },
+  {
+   "id": "c0347",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.3,
+    0.6,
+    0
+   ],
+   "pallet": "A2",
+   "order": "stop-6-ambient",
+   "stop": "stop-6"
+  },
+  {
+   "id": "c0348",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.6,
+    0,
+    0
+   ],
+   "pallet": "A2",
+   "order": "stop-6-ambient",
+   "stop": "stop-6"
+  },
+  {
+   "id": "c0349",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.6,
+    0.2,
+    0
+   ],
+   "pallet": "A2",
+   "order": "stop-6-ambient",
+   "stop": "stop-6"
+  },
+  {
+   "id": "c0350",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.6,
+    0.4,
+    0
+   ],
+   "pallet": "A2",
+   "order": "stop-6-ambient",
+   "stop": "stop-6"
+  },
+  {
+   "id": "c0351",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.6,
+    0.6,
+    0
+   ],
+   "pallet": "A2",
+   "order": "stop-6-ambient",
+   "stop": "stop-6"
+  },
+  {
+   "id": "c0352",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.9,
+    0.2,
+    0
+   ],
+   "pallet": "A2",
+   "order": "stop-6-ambient",
+   "stop": "stop-6"
+  },
+  {
+   "id": "c0353",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.9,
+    0.4,
+    0
+   ],
+   "pallet": "A2",
+   "order": "stop-6-ambient",
+   "stop": "stop-6"
+  },
+  {
+   "id": "c0354",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.9,
+    0.6,
+    0
+   ],
+   "pallet": "A2",
+   "order": "stop-6-ambient",
+   "stop": "stop-6"
+  },
+  {
+   "id": "c0355",
+   "size": [
+    0.4,
+    0.3,
+    0.25
+   ],
+   "position": [
+    0,
+    0,
+    0.2
+   ],
+   "pallet": "A2",
+   "order": "stop-6-ambient",
+   "stop": "stop-6",
+   "rotated": true
+  },
+  {
+   "id": "c0356",
+   "size": [
+    0.4,
+    0.3,
+    0.25
+   ],
+   "position": [
+    0,
+    0.4,
+    0.2
+   ],
+   "pallet": "A2",
+   "order": "stop-3-ambient",
+   "stop": "stop-3",
+   "rotated": true
+  },
+  {
+   "id": "c0357",
+   "size": [
+    0.4,
+    0.3,
+    0.25
+   ],
+   "position": [
+    0.3,
+    0,
+    0.2
+   ],
+   "pallet": "A2",
+   "order": "stop-4-ambient",
+   "stop": "stop-4",
+   "rotated": true
+  },
+  {
+   "id": "c0358",
+   "size": [
+    0.4,
+    0.3,
+    0.25
+   ],
+   "position": [
+    0.3,
+    0.4,
+    0.2
+   ],
+   "pallet": "A2",
+   "order": "stop-4-ambient",
+   "stop": "stop-4",
+   "rotated": true
+  },
+  {
+   "id": "c0359",
+   "size": [
+    0.4,
+    0.3,
+    0.25
+   ],
+   "position": [
+    0.6,
+    0,
+    0.2
+   ],
+   "pallet": "A2",
+   "order": "stop-6-ambient",
+   "stop": "stop-6",
+   "rotated": true
+  },
+  {
+   "id": "c0360",
+   "size": [
+    0.4,
+    0.3,
+    0.25
+   ],
+   "position": [
+    0.6,
+    0.4,
+    0.2
+   ],
+   "pallet": "A2",
+   "order": "stop-4-ambient",
+   "stop": "stop-4",
+   "rotated": true
+  },
+  {
+   "id": "c0361",
+   "size": [
+    0.4,
+    0.3,
+    0.25
+   ],
+   "position": [
+    0.9,
+    0,
+    0.2
+   ],
+   "pallet": "A2",
+   "order": "stop-4-ambient",
+   "stop": "stop-4",
+   "rotated": true
+  },
+  {
+   "id": "c0362",
+   "size": [
+    0.4,
+    0.3,
+    0.25
+   ],
+   "position": [
+    0.9,
+    0.4,
+    0.2
+   ],
+   "pallet": "A2",
+   "order": "stop-4-ambient",
+   "stop": "stop-4",
+   "rotated": true
+  },
+  {
+   "id": "c0363",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0,
+    0,
+    0.45
+   ],
+   "pallet": "A2",
+   "order": "stop-3-ambient",
+   "stop": "stop-3"
+  },
+  {
+   "id": "c0364",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0,
+    0.2,
+    0.45
+   ],
+   "pallet": "A2",
+   "order": "stop-4-ambient",
+   "stop": "stop-4"
+  },
+  {
+   "id": "c0365",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0,
+    0.4,
+    0.45
+   ],
+   "pallet": "A2",
+   "order": "stop-6-ambient",
+   "stop": "stop-6"
+  },
+  {
+   "id": "c0366",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0,
+    0.6,
+    0.45
+   ],
+   "pallet": "A2",
+   "order": "stop-4-ambient",
+   "stop": "stop-4"
+  },
+  {
+   "id": "c0367",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.3,
+    0,
+    0.45
+   ],
+   "pallet": "A2",
+   "order": "stop-4-ambient",
+   "stop": "stop-4"
+  },
+  {
+   "id": "c0368",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.3,
+    0.2,
+    0.45
+   ],
+   "pallet": "A2",
+   "order": "stop-4-ambient",
+   "stop": "stop-4"
+  },
+  {
+   "id": "c0369",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.3,
+    0.4,
+    0.45
+   ],
+   "pallet": "A2",
+   "order": "stop-4-ambient",
+   "stop": "stop-4"
+  },
+  {
+   "id": "c0370",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.3,
+    0.6,
+    0.45
+   ],
+   "pallet": "A2",
+   "order": "stop-4-ambient",
+   "stop": "stop-4"
+  },
+  {
+   "id": "c0371",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.6,
+    0.2,
+    0.45
+   ],
+   "pallet": "A2",
+   "order": "stop-3-ambient",
+   "stop": "stop-3"
+  },
+  {
+   "id": "c0372",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.6,
+    0.4,
+    0.45
+   ],
+   "pallet": "A2",
+   "order": "stop-3-ambient",
+   "stop": "stop-3"
+  },
+  {
+   "id": "c0373",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.6,
+    0.6,
+    0.45
+   ],
+   "pallet": "A2",
+   "order": "stop-3-ambient",
+   "stop": "stop-3"
+  },
+  {
+   "id": "c0374",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.9,
+    0,
+    0.45
+   ],
+   "pallet": "A2",
+   "order": "stop-3-ambient",
+   "stop": "stop-3"
+  },
+  {
+   "id": "c0375",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.9,
+    0.2,
+    0.45
+   ],
+   "pallet": "A2",
+   "order": "stop-3-ambient",
+   "stop": "stop-3"
+  },
+  {
+   "id": "c0376",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.9,
+    0.4,
+    0.45
+   ],
+   "pallet": "A2",
+   "order": "stop-3-ambient",
+   "stop": "stop-3"
+  },
+  {
+   "id": "c0377",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.9,
+    0.6,
+    0.45
+   ],
+   "pallet": "A2",
+   "order": "stop-3-ambient",
+   "stop": "stop-3"
+  },
+  {
+   "id": "c0378",
+   "size": [
+    0.4,
+    0.3,
+    0.25
+   ],
+   "position": [
+    0,
+    0,
+    0.65
+   ],
+   "pallet": "A2",
+   "order": "stop-3-ambient",
+   "stop": "stop-3",
+   "rotated": true
+  },
+  {
+   "id": "c0379",
+   "size": [
+    0.4,
+    0.3,
+    0.25
+   ],
+   "position": [
+    0,
+    0.4,
+    0.65
+   ],
+   "pallet": "A2",
+   "order": "stop-4-ambient",
+   "stop": "stop-4",
+   "rotated": true
+  },
+  {
+   "id": "c0380",
+   "size": [
+    0.4,
+    0.3,
+    0.25
+   ],
+   "position": [
+    0.3,
+    0,
+    0.65
+   ],
+   "pallet": "A2",
+   "order": "stop-3-ambient",
+   "stop": "stop-3",
+   "rotated": true
+  },
+  {
+   "id": "c0381",
+   "size": [
+    0.4,
+    0.3,
+    0.25
+   ],
+   "position": [
+    0.3,
+    0.4,
+    0.65
+   ],
+   "pallet": "A2",
+   "order": "stop-3-ambient",
+   "stop": "stop-3",
+   "rotated": true
+  },
+  {
+   "id": "c0382",
+   "size": [
+    0.4,
+    0.3,
+    0.25
+   ],
+   "position": [
+    0.6,
+    0,
+    0.65
+   ],
+   "pallet": "A2",
+   "order": "stop-3-ambient",
+   "stop": "stop-3",
+   "rotated": true
+  },
+  {
+   "id": "c0383",
+   "size": [
+    0.4,
+    0.3,
+    0.25
+   ],
+   "position": [
+    0.6,
+    0.4,
+    0.65
+   ],
+   "pallet": "A2",
+   "order": "stop-3-ambient",
+   "stop": "stop-3",
+   "rotated": true
+  },
+  {
+   "id": "c0384",
+   "size": [
+    0.4,
+    0.3,
+    0.25
+   ],
+   "position": [
+    0.9,
+    0,
+    0.65
+   ],
+   "pallet": "A2",
+   "order": "stop-4-ambient",
+   "stop": "stop-4",
+   "rotated": true
+  },
+  {
+   "id": "c0385",
+   "size": [
+    0.4,
+    0.3,
+    0.25
+   ],
+   "position": [
+    0.9,
+    0.4,
+    0.65
+   ],
+   "pallet": "A2",
+   "order": "stop-3-ambient",
+   "stop": "stop-3",
+   "rotated": true
+  },
+  {
+   "id": "c0386",
+   "size": [
+    0.4,
+    0.4,
+    0.3
+   ],
+   "position": [
+    0,
+    0.4,
+    0
+   ],
+   "pallet": "A3",
+   "order": "stop-4-ambient",
+   "stop": "stop-4"
+  },
+  {
+   "id": "c0387",
+   "size": [
+    0.4,
+    0.4,
+    0.3
+   ],
+   "position": [
+    0.4,
+    0,
+    0
+   ],
+   "pallet": "A3",
+   "order": "stop-4-ambient",
+   "stop": "stop-4"
+  },
+  {
+   "id": "c0388",
+   "size": [
+    0.4,
+    0.4,
+    0.3
+   ],
+   "position": [
+    0.4,
+    0.4,
+    0
+   ],
+   "pallet": "A3",
+   "order": "stop-4-ambient",
+   "stop": "stop-4"
+  },
+  {
+   "id": "c0389",
+   "size": [
+    0.4,
+    0.4,
+    0.3
+   ],
+   "position": [
+    0.8,
+    0.4,
+    0
+   ],
+   "pallet": "A3",
+   "order": "stop-3-ambient",
+   "stop": "stop-3"
+  },
+  {
+   "id": "c0390",
+   "size": [
+    0.4,
+    0.3,
+    0.25
+   ],
+   "position": [
+    0,
+    0.4,
+    0.3
+   ],
+   "pallet": "A3",
+   "order": "stop-4-ambient",
+   "stop": "stop-4",
+   "rotated": true
+  },
+  {
+   "id": "c0391",
+   "size": [
+    0.4,
+    0.3,
+    0.25
+   ],
+   "position": [
+    0.3,
+    0,
+    0.3
+   ],
+   "pallet": "A3",
+   "order": "stop-4-ambient",
+   "stop": "stop-4",
+   "rotated": true
+  },
+  {
+   "id": "c0392",
+   "size": [
+    0.4,
+    0.3,
+    0.25
+   ],
+   "position": [
+    0.3,
+    0.4,
+    0.3
+   ],
+   "pallet": "A3",
+   "order": "stop-4-ambient",
+   "stop": "stop-4",
+   "rotated": true
+  },
+  {
+   "id": "c0393",
+   "size": [
+    0.4,
+    0.3,
+    0.25
+   ],
+   "position": [
+    0.6,
+    0.4,
+    0.3
+   ],
+   "pallet": "A3",
+   "order": "stop-4-ambient",
+   "stop": "stop-4",
+   "rotated": true
+  },
+  {
+   "id": "c0394",
+   "size": [
+    0.4,
+    0.3,
+    0.25
+   ],
+   "position": [
+    0.9,
+    0.4,
+    0.3
+   ],
+   "pallet": "A3",
+   "order": "stop-4-ambient",
+   "stop": "stop-4",
+   "rotated": true
+  },
+  {
+   "id": "c0395",
+   "size": [
+    0.4,
+    0.4,
+    0.3
+   ],
+   "position": [
+    0,
+    0,
+    0.55
+   ],
+   "pallet": "A3",
+   "order": "stop-4-ambient",
+   "stop": "stop-4"
+  },
+  {
+   "id": "c0396",
+   "size": [
+    0.4,
+    0.4,
+    0.3
+   ],
+   "position": [
+    0,
+    0.4,
+    0.55
+   ],
+   "pallet": "A3",
+   "order": "stop-4-ambient",
+   "stop": "stop-4"
+  },
+  {
+   "id": "c0397",
+   "size": [
+    0.4,
+    0.4,
+    0.3
+   ],
+   "position": [
+    0.4,
+    0,
+    0.55
+   ],
+   "pallet": "A3",
+   "order": "stop-4-ambient",
+   "stop": "stop-4"
+  },
+  {
+   "id": "c0398",
+   "size": [
+    0.4,
+    0.4,
+    0.3
+   ],
+   "position": [
+    0.4,
+    0.4,
+    0.55
+   ],
+   "pallet": "A3",
+   "order": "stop-4-ambient",
+   "stop": "stop-4"
+  },
+  {
+   "id": "c0399",
+   "size": [
+    0.6,
+    0.4,
+    0.3
+   ],
+   "position": [
+    0,
+    0,
+    0.85
+   ],
+   "pallet": "A3",
+   "order": "stop-3-ambient",
+   "stop": "stop-3"
+  },
+  {
+   "id": "c0400",
+   "size": [
+    0.6,
+    0.4,
+    0.3
+   ],
+   "position": [
+    0,
+    0.4,
+    0.85
+   ],
+   "pallet": "A3",
+   "order": "stop-3-ambient",
+   "stop": "stop-3"
+  },
+  {
+   "id": "c0401",
+   "size": [
+    0.6,
+    0.4,
+    0.3
+   ],
+   "position": [
+    0.6,
+    0,
+    0.85
+   ],
+   "pallet": "A3",
+   "order": "stop-3-ambient",
+   "stop": "stop-3"
+  },
+  {
+   "id": "c0402",
+   "size": [
+    0.6,
+    0.4,
+    0.3
+   ],
+   "position": [
+    0.6,
+    0.4,
+    0.85
+   ],
+   "pallet": "A3",
+   "order": "stop-3-ambient",
+   "stop": "stop-3"
+  },
+  {
+   "id": "c0403",
+   "size": [
+    0.4,
+    0.3,
+    0.25
+   ],
+   "position": [
+    0,
+    0,
+    1.15
+   ],
+   "pallet": "A3",
+   "order": "stop-3-ambient",
+   "stop": "stop-3",
+   "rotated": true
+  },
+  {
+   "id": "c0404",
+   "size": [
+    0.4,
+    0.3,
+    0.25
+   ],
+   "position": [
+    0,
+    0.4,
+    1.15
+   ],
+   "pallet": "A3",
+   "order": "stop-3-ambient",
+   "stop": "stop-3",
+   "rotated": true
+  },
+  {
+   "id": "c0405",
+   "size": [
+    0.4,
+    0.3,
+    0.25
+   ],
+   "position": [
+    0.3,
+    0,
+    1.15
+   ],
+   "pallet": "A3",
+   "order": "stop-3-ambient",
+   "stop": "stop-3",
+   "rotated": true
+  },
+  {
+   "id": "c0406",
+   "size": [
+    0.4,
+    0.3,
+    0.25
+   ],
+   "position": [
+    0.3,
+    0.4,
+    1.15
+   ],
+   "pallet": "A3",
+   "order": "stop-3-ambient",
+   "stop": "stop-3",
+   "rotated": true
+  },
+  {
+   "id": "c0407",
+   "size": [
+    0.4,
+    0.3,
+    0.25
+   ],
+   "position": [
+    0.6,
+    0,
+    1.15
+   ],
+   "pallet": "A3",
+   "order": "stop-3-ambient",
+   "stop": "stop-3",
+   "rotated": true
+  },
+  {
+   "id": "c0408",
+   "size": [
+    0.4,
+    0.3,
+    0.25
+   ],
+   "position": [
+    0.6,
+    0.4,
+    1.15
+   ],
+   "pallet": "A3",
+   "order": "stop-3-ambient",
+   "stop": "stop-3",
+   "rotated": true
+  },
+  {
+   "id": "c0409",
+   "size": [
+    0.4,
+    0.3,
+    0.25
+   ],
+   "position": [
+    0.9,
+    0,
+    1.15
+   ],
+   "pallet": "A3",
+   "order": "stop-3-ambient",
+   "stop": "stop-3",
+   "rotated": true
+  },
+  {
+   "id": "c0410",
+   "size": [
+    0.4,
+    0.3,
+    0.25
+   ],
+   "position": [
+    0.9,
+    0.4,
+    1.15
+   ],
+   "pallet": "A3",
+   "order": "stop-4-ambient",
+   "stop": "stop-4",
+   "rotated": true
+  },
+  {
+   "id": "c0411",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0,
+    0,
+    0
+   ],
+   "pallet": "A4",
+   "order": "stop-6-ambient",
+   "stop": "stop-6"
+  },
+  {
+   "id": "c0412",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0,
+    0.2,
+    0
+   ],
+   "pallet": "A4",
+   "order": "stop-3-ambient",
+   "stop": "stop-3"
+  },
+  {
+   "id": "c0413",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0,
+    0.4,
+    0
+   ],
+   "pallet": "A4",
+   "order": "stop-6-ambient",
+   "stop": "stop-6"
+  },
+  {
+   "id": "c0414",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0,
+    0.6,
+    0
+   ],
+   "pallet": "A4",
+   "order": "stop-6-ambient",
+   "stop": "stop-6"
+  },
+  {
+   "id": "c0415",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.3,
+    0,
+    0
+   ],
+   "pallet": "A4",
+   "order": "stop-6-ambient",
+   "stop": "stop-6"
+  },
+  {
+   "id": "c0416",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.3,
+    0.2,
+    0
+   ],
+   "pallet": "A4",
+   "order": "stop-6-ambient",
+   "stop": "stop-6"
+  },
+  {
+   "id": "c0417",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.3,
+    0.4,
+    0
+   ],
+   "pallet": "A4",
+   "order": "stop-2-ambient",
+   "stop": "stop-2"
+  },
+  {
+   "id": "c0418",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.3,
+    0.6,
+    0
+   ],
+   "pallet": "A4",
+   "order": "stop-6-ambient",
+   "stop": "stop-6"
+  },
+  {
+   "id": "c0419",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.6,
+    0,
+    0
+   ],
+   "pallet": "A4",
+   "order": "stop-6-ambient",
+   "stop": "stop-6"
+  },
+  {
+   "id": "c0420",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.6,
+    0.2,
+    0
+   ],
+   "pallet": "A4",
+   "order": "stop-6-ambient",
+   "stop": "stop-6"
+  },
+  {
+   "id": "c0421",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.6,
+    0.4,
+    0
+   ],
+   "pallet": "A4",
+   "order": "stop-5-ambient",
+   "stop": "stop-5"
+  },
+  {
+   "id": "c0422",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.6,
+    0.6,
+    0
+   ],
+   "pallet": "A4",
+   "order": "stop-5-ambient",
+   "stop": "stop-5"
+  },
+  {
+   "id": "c0423",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.9,
+    0,
+    0
+   ],
+   "pallet": "A4",
+   "order": "stop-5-ambient",
+   "stop": "stop-5"
+  },
+  {
+   "id": "c0424",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.9,
+    0.2,
+    0
+   ],
+   "pallet": "A4",
+   "order": "stop-5-ambient",
+   "stop": "stop-5"
+  },
+  {
+   "id": "c0425",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.9,
+    0.4,
+    0
+   ],
+   "pallet": "A4",
+   "order": "stop-5-ambient",
+   "stop": "stop-5"
+  },
+  {
+   "id": "c0426",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.9,
+    0.6,
+    0
+   ],
+   "pallet": "A4",
+   "order": "stop-5-ambient",
+   "stop": "stop-5"
+  },
+  {
+   "id": "c0427",
+   "size": [
+    0.4,
+    0.3,
+    0.25
+   ],
+   "position": [
+    0,
+    0,
+    0.2
+   ],
+   "pallet": "A4",
+   "order": "stop-5-ambient",
+   "stop": "stop-5",
+   "rotated": true
+  },
+  {
+   "id": "c0428",
+   "size": [
+    0.4,
+    0.3,
+    0.25
+   ],
+   "position": [
+    0.3,
+    0,
+    0.2
+   ],
+   "pallet": "A4",
+   "order": "stop-6-ambient",
+   "stop": "stop-6",
+   "rotated": true
+  },
+  {
+   "id": "c0429",
+   "size": [
+    0.4,
+    0.3,
+    0.25
+   ],
+   "position": [
+    0.3,
+    0.4,
+    0.2
+   ],
+   "pallet": "A4",
+   "order": "stop-2-ambient",
+   "stop": "stop-2",
+   "rotated": true
+  },
+  {
+   "id": "c0430",
+   "size": [
+    0.4,
+    0.3,
+    0.25
+   ],
+   "position": [
+    0.6,
+    0,
+    0.2
+   ],
+   "pallet": "A4",
+   "order": "stop-5-ambient",
+   "stop": "stop-5",
+   "rotated": true
+  },
+  {
+   "id": "c0431",
+   "size": [
+    0.4,
+    0.3,
+    0.25
+   ],
+   "position": [
+    0.9,
+    0,
+    0.2
+   ],
+   "pallet": "A4",
+   "order": "stop-5-ambient",
+   "stop": "stop-5",
+   "rotated": true
+  },
+  {
+   "id": "c0432",
+   "size": [
+    0.4,
+    0.3,
+    0.25
+   ],
+   "position": [
+    0.9,
+    0.4,
+    0.2
+   ],
+   "pallet": "A4",
+   "order": "stop-5-ambient",
+   "stop": "stop-5",
+   "rotated": true
+  },
+  {
+   "id": "c0433",
+   "size": [
+    0.6,
+    0.4,
+    0.3
+   ],
+   "position": [
+    0,
+    0,
+    0.45
+   ],
+   "pallet": "A4",
+   "order": "stop-3-ambient",
+   "stop": "stop-3"
+  },
+  {
+   "id": "c0434",
+   "size": [
+    0.6,
+    0.4,
+    0.3
+   ],
+   "position": [
+    0,
+    0.4,
+    0.45
+   ],
+   "pallet": "A4",
+   "order": "stop-3-ambient",
+   "stop": "stop-3"
+  },
+  {
+   "id": "c0435",
+   "size": [
+    0.6,
+    0.4,
+    0.3
+   ],
+   "position": [
+    0.6,
+    0,
+    0.45
+   ],
+   "pallet": "A4",
+   "order": "stop-3-ambient",
+   "stop": "stop-3"
+  },
+  {
+   "id": "c0436",
+   "size": [
+    0.6,
+    0.4,
+    0.3
+   ],
+   "position": [
+    0.6,
+    0.4,
+    0.45
+   ],
+   "pallet": "A4",
+   "order": "stop-3-ambient",
+   "stop": "stop-3"
+  },
+  {
+   "id": "c0437",
+   "size": [
+    0.4,
+    0.3,
+    0.25
+   ],
+   "position": [
+    0,
+    0,
+    0.75
+   ],
+   "pallet": "A4",
+   "order": "stop-3-ambient",
+   "stop": "stop-3",
+   "rotated": true
+  },
+  {
+   "id": "c0438",
+   "size": [
+    0.4,
+    0.3,
+    0.25
+   ],
+   "position": [
+    0,
+    0.4,
+    0.75
+   ],
+   "pallet": "A4",
+   "order": "stop-3-ambient",
+   "stop": "stop-3",
+   "rotated": true
+  },
+  {
+   "id": "c0439",
+   "size": [
+    0.4,
+    0.3,
+    0.25
+   ],
+   "position": [
+    0.3,
+    0,
+    0.75
+   ],
+   "pallet": "A4",
+   "order": "stop-3-ambient",
+   "stop": "stop-3",
+   "rotated": true
+  },
+  {
+   "id": "c0440",
+   "size": [
+    0.4,
+    0.3,
+    0.25
+   ],
+   "position": [
+    0.3,
+    0.4,
+    0.75
+   ],
+   "pallet": "A4",
+   "order": "stop-3-ambient",
+   "stop": "stop-3",
+   "rotated": true
+  },
+  {
+   "id": "c0441",
+   "size": [
+    0.4,
+    0.3,
+    0.25
+   ],
+   "position": [
+    0.6,
+    0,
+    0.75
+   ],
+   "pallet": "A4",
+   "order": "stop-3-ambient",
+   "stop": "stop-3",
+   "rotated": true
+  },
+  {
+   "id": "c0442",
+   "size": [
+    0.4,
+    0.3,
+    0.25
+   ],
+   "position": [
+    0.6,
+    0.4,
+    0.75
+   ],
+   "pallet": "A4",
+   "order": "stop-6-ambient",
+   "stop": "stop-6",
+   "rotated": true
+  },
+  {
+   "id": "c0443",
+   "size": [
+    0.4,
+    0.3,
+    0.25
+   ],
+   "position": [
+    0.9,
+    0,
+    0.75
+   ],
+   "pallet": "A4",
+   "order": "stop-3-ambient",
+   "stop": "stop-3",
+   "rotated": true
+  },
+  {
+   "id": "c0444",
+   "size": [
+    0.4,
+    0.3,
+    0.25
+   ],
+   "position": [
+    0.9,
+    0.4,
+    0.75
+   ],
+   "pallet": "A4",
+   "order": "stop-6-ambient",
+   "stop": "stop-6",
+   "rotated": true
+  },
+  {
+   "id": "c0445",
+   "size": [
+    0.4,
+    0.3,
+    0.25
+   ],
+   "position": [
+    0,
+    0,
+    1
+   ],
+   "pallet": "A4",
+   "order": "stop-2-ambient",
+   "stop": "stop-2",
+   "rotated": true
+  },
+  {
+   "id": "c0446",
+   "size": [
+    0.4,
+    0.3,
+    0.25
+   ],
+   "position": [
+    0,
+    0.4,
+    1
+   ],
+   "pallet": "A4",
+   "order": "stop-2-ambient",
+   "stop": "stop-2",
+   "rotated": true
+  },
+  {
+   "id": "c0447",
+   "size": [
+    0.4,
+    0.3,
+    0.25
+   ],
+   "position": [
+    0.3,
+    0.4,
+    1
+   ],
+   "pallet": "A4",
+   "order": "stop-2-ambient",
+   "stop": "stop-2",
+   "rotated": true
+  },
+  {
+   "id": "c0448",
+   "size": [
+    0.4,
+    0.3,
+    0.25
+   ],
+   "position": [
+    0.6,
+    0,
+    1
+   ],
+   "pallet": "A4",
+   "order": "stop-2-ambient",
+   "stop": "stop-2",
+   "rotated": true
+  },
+  {
+   "id": "c0449",
+   "size": [
+    0.4,
+    0.3,
+    0.25
+   ],
+   "position": [
+    0.6,
+    0.4,
+    1
+   ],
+   "pallet": "A4",
+   "order": "stop-2-ambient",
+   "stop": "stop-2",
+   "rotated": true
+  },
+  {
+   "id": "c0450",
+   "size": [
+    0.4,
+    0.3,
+    0.25
+   ],
+   "position": [
+    0.9,
+    0,
+    1
+   ],
+   "pallet": "A4",
+   "order": "stop-5-ambient",
+   "stop": "stop-5",
+   "rotated": true
+  },
+  {
+   "id": "c0451",
+   "size": [
+    0.6,
+    0.4,
+    0.3
+   ],
+   "position": [
+    0,
+    0,
+    1.25
+   ],
+   "pallet": "A4",
+   "order": "stop-2-ambient",
+   "stop": "stop-2"
+  },
+  {
+   "id": "c0452",
+   "size": [
+    0.6,
+    0.4,
+    0.3
+   ],
+   "position": [
+    0,
+    0.4,
+    1.25
+   ],
+   "pallet": "A4",
+   "order": "stop-2-ambient",
+   "stop": "stop-2"
+  },
+  {
+   "id": "c0453",
+   "size": [
+    0.6,
+    0.4,
+    0.3
+   ],
+   "position": [
+    0.6,
+    0,
+    1.25
+   ],
+   "pallet": "A4",
+   "order": "stop-2-ambient",
+   "stop": "stop-2"
+  },
+  {
+   "id": "c0454",
+   "size": [
+    0.6,
+    0.4,
+    0.3
+   ],
+   "position": [
+    0.6,
+    0.4,
+    1.25
+   ],
+   "pallet": "A4",
+   "order": "stop-2-ambient",
+   "stop": "stop-2"
+  },
+  {
+   "id": "c0455",
+   "size": [
+    0.4,
+    0.3,
+    0.25
+   ],
+   "position": [
+    0,
+    0,
+    0
+   ],
+   "pallet": "A5",
+   "order": "stop-6-ambient",
+   "stop": "stop-6",
+   "rotated": true
+  },
+  {
+   "id": "c0456",
+   "size": [
+    0.4,
+    0.3,
+    0.25
+   ],
+   "position": [
+    0,
+    0.4,
+    0
+   ],
+   "pallet": "A5",
+   "order": "stop-6-ambient",
+   "stop": "stop-6",
+   "rotated": true
+  },
+  {
+   "id": "c0457",
+   "size": [
+    0.4,
+    0.3,
+    0.25
+   ],
+   "position": [
+    0.3,
+    0,
+    0
+   ],
+   "pallet": "A5",
+   "order": "stop-6-ambient",
+   "stop": "stop-6",
+   "rotated": true
+  },
+  {
+   "id": "c0458",
+   "size": [
+    0.4,
+    0.3,
+    0.25
+   ],
+   "position": [
+    0.3,
+    0.4,
+    0
+   ],
+   "pallet": "A5",
+   "order": "stop-6-ambient",
+   "stop": "stop-6",
+   "rotated": true
+  },
+  {
+   "id": "c0459",
+   "size": [
+    0.4,
+    0.3,
+    0.25
+   ],
+   "position": [
+    0.6,
+    0,
+    0
+   ],
+   "pallet": "A5",
+   "order": "stop-3-ambient",
+   "stop": "stop-3",
+   "rotated": true
+  },
+  {
+   "id": "c0460",
+   "size": [
+    0.4,
+    0.3,
+    0.25
+   ],
+   "position": [
+    0.9,
+    0,
+    0
+   ],
+   "pallet": "A5",
+   "order": "stop-6-ambient",
+   "stop": "stop-6",
+   "rotated": true
+  },
+  {
+   "id": "c0461",
+   "size": [
+    0.4,
+    0.3,
+    0.25
+   ],
+   "position": [
+    0.9,
+    0.4,
+    0
+   ],
+   "pallet": "A5",
+   "order": "stop-6-ambient",
+   "stop": "stop-6",
+   "rotated": true
+  },
+  {
+   "id": "c0462",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0,
+    0,
+    0.25
+   ],
+   "pallet": "A5",
+   "order": "stop-6-ambient",
+   "stop": "stop-6"
+  },
+  {
+   "id": "c0463",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0,
+    0.2,
+    0.25
+   ],
+   "pallet": "A5",
+   "order": "stop-6-ambient",
+   "stop": "stop-6"
+  },
+  {
+   "id": "c0464",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0,
+    0.4,
+    0.25
+   ],
+   "pallet": "A5",
+   "order": "stop-6-ambient",
+   "stop": "stop-6"
+  },
+  {
+   "id": "c0465",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.3,
+    0,
+    0.25
+   ],
+   "pallet": "A5",
+   "order": "stop-4-ambient",
+   "stop": "stop-4"
+  },
+  {
+   "id": "c0466",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.3,
+    0.2,
+    0.25
+   ],
+   "pallet": "A5",
+   "order": "stop-6-ambient",
+   "stop": "stop-6"
+  },
+  {
+   "id": "c0467",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.3,
+    0.4,
+    0.25
+   ],
+   "pallet": "A5",
+   "order": "stop-6-ambient",
+   "stop": "stop-6"
+  },
+  {
+   "id": "c0468",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.3,
+    0.6,
+    0.25
+   ],
+   "pallet": "A5",
+   "order": "stop-6-ambient",
+   "stop": "stop-6"
+  },
+  {
+   "id": "c0469",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.6,
+    0,
+    0.25
+   ],
+   "pallet": "A5",
+   "order": "stop-4-ambient",
+   "stop": "stop-4"
+  },
+  {
+   "id": "c0470",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.6,
+    0.2,
+    0.25
+   ],
+   "pallet": "A5",
+   "order": "stop-2-ambient",
+   "stop": "stop-2"
+  },
+  {
+   "id": "c0471",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.9,
+    0,
+    0.25
+   ],
+   "pallet": "A5",
+   "order": "stop-2-ambient",
+   "stop": "stop-2"
+  },
+  {
+   "id": "c0472",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.9,
+    0.2,
+    0.25
+   ],
+   "pallet": "A5",
+   "order": "stop-4-ambient",
+   "stop": "stop-4"
+  },
+  {
+   "id": "c0473",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.9,
+    0.4,
+    0.25
+   ],
+   "pallet": "A5",
+   "order": "stop-6-ambient",
+   "stop": "stop-6"
+  },
+  {
+   "id": "c0474",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.9,
+    0.6,
+    0.25
+   ],
+   "pallet": "A5",
+   "order": "stop-4-ambient",
+   "stop": "stop-4"
+  },
+  {
+   "id": "c0475",
+   "size": [
+    0.6,
+    0.4,
+    0.3
+   ],
+   "position": [
+    0,
+    0,
+    0.45
+   ],
+   "pallet": "A5",
+   "order": "stop-4-ambient",
+   "stop": "stop-4"
+  },
+  {
+   "id": "c0476",
+   "size": [
+    0.6,
+    0.4,
+    0.3
+   ],
+   "position": [
+    0,
+    0.4,
+    0.45
+   ],
+   "pallet": "A5",
+   "order": "stop-4-ambient",
+   "stop": "stop-4"
+  },
+  {
+   "id": "c0477",
+   "size": [
+    0.6,
+    0.4,
+    0.3
+   ],
+   "position": [
+    0.6,
+    0,
+    0.45
+   ],
+   "pallet": "A5",
+   "order": "stop-4-ambient",
+   "stop": "stop-4"
+  },
+  {
+   "id": "c0478",
+   "size": [
+    0.6,
+    0.4,
+    0.3
+   ],
+   "position": [
+    0.6,
+    0.4,
+    0.45
+   ],
+   "pallet": "A5",
+   "order": "stop-4-ambient",
+   "stop": "stop-4"
+  },
+  {
+   "id": "c0479",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0,
+    0,
+    0.75
+   ],
+   "pallet": "A5",
+   "order": "stop-4-ambient",
+   "stop": "stop-4"
+  },
+  {
+   "id": "c0480",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0,
+    0.2,
+    0.75
+   ],
+   "pallet": "A5",
+   "order": "stop-3-ambient",
+   "stop": "stop-3"
+  },
+  {
+   "id": "c0481",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0,
+    0.4,
+    0.75
+   ],
+   "pallet": "A5",
+   "order": "stop-3-ambient",
+   "stop": "stop-3"
+  },
+  {
+   "id": "c0482",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.3,
+    0,
+    0.75
+   ],
+   "pallet": "A5",
+   "order": "stop-3-ambient",
+   "stop": "stop-3"
+  },
+  {
+   "id": "c0483",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.3,
+    0.2,
+    0.75
+   ],
+   "pallet": "A5",
+   "order": "stop-3-ambient",
+   "stop": "stop-3"
+  },
+  {
+   "id": "c0484",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.3,
+    0.6,
+    0.75
+   ],
+   "pallet": "A5",
+   "order": "stop-3-ambient",
+   "stop": "stop-3"
+  },
+  {
+   "id": "c0485",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.6,
+    0,
+    0.75
+   ],
+   "pallet": "A5",
+   "order": "stop-3-ambient",
+   "stop": "stop-3"
+  },
+  {
+   "id": "c0486",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.6,
+    0.2,
+    0.75
+   ],
+   "pallet": "A5",
+   "order": "stop-3-ambient",
+   "stop": "stop-3"
+  },
+  {
+   "id": "c0487",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.6,
+    0.4,
+    0.75
+   ],
+   "pallet": "A5",
+   "order": "stop-3-ambient",
+   "stop": "stop-3"
+  },
+  {
+   "id": "c0488",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.6,
+    0.6,
+    0.75
+   ],
+   "pallet": "A5",
+   "order": "stop-3-ambient",
+   "stop": "stop-3"
+  },
+  {
+   "id": "c0489",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.9,
+    0,
+    0.75
+   ],
+   "pallet": "A5",
+   "order": "stop-2-ambient",
+   "stop": "stop-2"
+  },
+  {
+   "id": "c0490",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.9,
+    0.2,
+    0.75
+   ],
+   "pallet": "A5",
+   "order": "stop-3-ambient",
+   "stop": "stop-3"
+  },
+  {
+   "id": "c0491",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.9,
+    0.4,
+    0.75
+   ],
+   "pallet": "A5",
+   "order": "stop-4-ambient",
+   "stop": "stop-4"
+  },
+  {
+   "id": "c0492",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.9,
+    0.6,
+    0.75
+   ],
+   "pallet": "A5",
+   "order": "stop-4-ambient",
+   "stop": "stop-4"
+  },
+  {
+   "id": "c0493",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0,
+    0,
+    0.95
+   ],
+   "pallet": "A5",
+   "order": "stop-2-ambient",
+   "stop": "stop-2"
+  },
+  {
+   "id": "c0494",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0,
+    0.2,
+    0.95
+   ],
+   "pallet": "A5",
+   "order": "stop-2-ambient",
+   "stop": "stop-2"
+  },
+  {
+   "id": "c0495",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0,
+    0.4,
+    0.95
+   ],
+   "pallet": "A5",
+   "order": "stop-2-ambient",
+   "stop": "stop-2"
+  },
+  {
+   "id": "c0496",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.3,
+    0,
+    0.95
+   ],
+   "pallet": "A5",
+   "order": "stop-3-ambient",
+   "stop": "stop-3"
+  },
+  {
+   "id": "c0497",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.3,
+    0.2,
+    0.95
+   ],
+   "pallet": "A5",
+   "order": "stop-2-ambient",
+   "stop": "stop-2"
+  },
+  {
+   "id": "c0498",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.3,
+    0.6,
+    0.95
+   ],
+   "pallet": "A5",
+   "order": "stop-2-ambient",
+   "stop": "stop-2"
+  },
+  {
+   "id": "c0499",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.6,
+    0,
+    0.95
+   ],
+   "pallet": "A5",
+   "order": "stop-3-ambient",
+   "stop": "stop-3"
+  },
+  {
+   "id": "c0500",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.6,
+    0.4,
+    0.95
+   ],
+   "pallet": "A5",
+   "order": "stop-2-ambient",
+   "stop": "stop-2"
+  },
+  {
+   "id": "c0501",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.6,
+    0.6,
+    0.95
+   ],
+   "pallet": "A5",
+   "order": "stop-4-ambient",
+   "stop": "stop-4"
+  },
+  {
+   "id": "c0502",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.9,
+    0,
+    0.95
+   ],
+   "pallet": "A5",
+   "order": "stop-2-ambient",
+   "stop": "stop-2"
+  },
+  {
+   "id": "c0503",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.9,
+    0.2,
+    0.95
+   ],
+   "pallet": "A5",
+   "order": "stop-2-ambient",
+   "stop": "stop-2"
+  },
+  {
+   "id": "c0504",
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "position": [
+    0.9,
+    0.4,
+    0.95
+   ],
+   "pallet": "A5",
+   "order": "stop-2-ambient",
+   "stop": "stop-2"
+  }
+ ],
+ "trailer": {
+  "compartments": [
+   {
+    "id": "frozen",
+    "rows": [
+     [
+      "F1",
+      "F2"
+     ]
+    ]
+   },
+   {
+    "id": "chilled",
+    "rows": [
+     [
+      "C1",
+      "C3"
+     ],
+     [
+      "C2",
+      null
+     ]
+    ]
+   },
+   {
+    "id": "ambient",
+    "rows": [
+     [
+      "A1",
+      "A4"
+     ],
+     [
+      "A2",
+      "A5"
+     ],
+     [
+      "A3",
+      null
+     ]
+    ]
+   }
+  ]
+ }
+}

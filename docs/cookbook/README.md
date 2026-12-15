@@ -25,6 +25,10 @@ all). Each has a short page saying when to use it and what to change.
 | [Crew and stations](crew-stations.md) | [crew-stations.json](crew-stations.json) | Fewer people than stations: one operator walking between two |
 | [Stations along a line](stations-along-line.md) | [stations-along-line.json](stations-along-line.json) | Several stations along one conveyor, each on its own spur |
 
+Not a scenario: [delivery/](delivery/make-plan.mjs) holds an invented
+multi-stop delivery load plan (`plan.json`, `plan.csv`) and the seeded script
+that writes it, for `openflow3d deliver` (see [delivery routes](../delivery.md)).
+
 ## Rules that every pattern follows
 
 - **Units:** metres, seconds, rates per hour; y is up, so conveyors usually run

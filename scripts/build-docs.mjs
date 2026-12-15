@@ -28,6 +28,7 @@ const pages = [
   ['docs/optimisation.md', 'optimisation.html', 'Optimisation'],
   ['docs/data.md', 'data.html', 'Live data and calibration'],
   ['docs/synth.md', 'synth.html', 'Synthetic camera data'],
+  ['docs/delivery.md', 'delivery.html', 'Delivery routes and rehandles'],
   ['docs/ai.md', 'ai.html', 'AI assistants (MCP)'],
   ['docs/agents-harness.md', 'agents-harness.html', 'Coding agents'],
   ['docs/assets.md', 'assets.html', '3D models'],

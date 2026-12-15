@@ -1,0 +1,76 @@
+// `openflow3d deliver`: the per-stop table, JSON, CSV out, CSV in, the
+// improvement heuristic and the errors. Runs the built CLI (dist/).
+import { describe, expect, it } from 'vitest';
+import { distFresh } from './helpers/dist.js';
+import { runNode } from './helpers/spawn.js';
+
+const mod = (m: string) => import(m) as Promise<any>;
+const { mkdtempSync, writeFileSync, readFileSync, existsSync } = await mod('node:fs');
+const { tmpdir } = await mod('node:os');
+const { join } = await mod('node:path');
+
+const built = distFresh();
+const bin = new URL('../bin/openflow3d.mjs', import.meta.url).pathname;
+const dir: string = mkdtempSync(join(tmpdir(), 'of3d-deliver-'));
+const at = (f: string) => join(dir, f);
+const example = (f: string) => new URL(`../docs/cookbook/delivery/${f}`, import.meta.url).pathname;
+const cli = async (...args: string[]) => {
+  const r = await runNode([bin, ...args], { timeout: 55_000 });
+  return { code: r.code ?? -1, out: r.out, err: r.err };
+};
+
+describe.skipIf(!built)('openflow3d deliver', () => {
+  it('prints a per-stop table, totals and the conservation check', async () => {
+    const r = await cli('deliver', example('plan.json'));
+    expect(r.code).toBe(0);
+    expect(r.out).toMatch(/6 stops, 10 pallets in 3 compartments \(frozen, chilled, ambient\), 504 cases/);
+    expect(r.out).toMatch(/^ {2}stop-1 +97 +42 +70\.4% → 58\.6% +42$/m);
+    expect(r.out).toMatch(/^ {2}total +504 +105$/m);
+    expect(r.out).toMatch(/Conservation: all 504 cases unloaded once/);
+    expect(r.out).not.toMatch(/pallet moves/);
+  }, 60_000);
+
+  it('--json is the simulateDelivery result; the CSV plan gives the same figures', async () => {
+    const a = JSON.parse((await cli('deliver', example('plan.json'), '--json', '--access')).out);
+    expect(a.totals).toMatchObject({ cases: 504, unloaded: 504, rehandled: 105, palletMoves: 13 });
+    expect(a.conservation.ok).toBe(true);
+    expect(a.stops).toHaveLength(6);
+    const b = JSON.parse((await cli('deliver', example('plan.csv'), '--json', '--access')).out);
+    expect(b.stops).toEqual(a.stops);
+    expect(b.totals).toEqual(a.totals);
+  }, 60_000);
+
+  it('times, --csv out, and --improve with -o', async () => {
+    const r = await cli('deliver', example('plan.json'), '--access', '--handle', '6', '--rehandle', '15', '--pallet-move', '60', '--csv', at('stops.csv'), '--improve', '-o', at('better.json'));
+    expect(r.code).toBe(0);
+    // 504 × 6 + 105 × 15 + 13 × 60
+    expect(r.out).toMatch(new RegExp(`^ {2}total +504 +105 +13 +${504 * 6 + 105 * 15 + 13 * 60}$`, 'm'));
+    expect(r.out).toMatch(/Improvement \(a greedy heuristic, not an optimum\): rehandles 105 → 28, pallet moves \(counted with --access\) 13 → 7/);
+    expect(readFileSync(at('stops.csv'), 'utf8').split('\n')[0]).toMatch(/^stop,stop_seq,pallet,compartment,unloaded,rehandled/);
+    const again = JSON.parse((await cli('deliver', at('better.json'), '--json', '--access')).out);
+    expect(again.totals).toMatchObject({ rehandled: 28, palletMoves: 7 });
+  }, 60_000);
+
+  it('errors: an invalid plan names each path (and the CSV line); bad flags', async () => {
+    const plan = JSON.parse(readFileSync(example('plan.json'), 'utf8'));
+    plan.cases[3].position[2] = 5;
+    writeFileSync(at('bad.json'), JSON.stringify(plan));
+    const r = await cli('deliver', at('bad.json'));
+    expect(r.code).toBe(1);
+    expect(r.err).toMatch(/not a valid load plan:\n {2}cases\[3\]\.position: .*maxHeight/);
+    const csv = readFileSync(example('plan.csv'), 'utf8').split('\n');
+    csv[2] = csv[2].replace(/,stop-5,5,/, ',stop-9,5,');
+    writeFileSync(at('bad.csv'), csv.join('\n'));
+    const c = await cli('deliver', at('bad.csv'));
+    expect(c.code).toBe(1);
+    expect(c.err).toMatch(/line 3: stop_seq 5 is stop "stop-5" on an earlier row, not "stop-9"/);
+    expect((await cli('deliver')).err).toMatch(/give one load plan file/);
+    expect((await cli('deliver', example('plan.json'), '-o', at('x.json'))).err).toMatch(/give --improve too/);
+    expect((await cli('deliver', example('plan.json'), '--pallet-move', '5')).err).toMatch(/give --access too/);
+    expect((await cli('deliver', example('plan.json'), '--handle', '-1')).code).toBe(1);
+    expect((await cli('deliver', example('plan.json'), '--seed', '1')).err).toMatch(/--seed does not apply to deliver/);
+    expect((await cli('deliver', example('plan.json'), '--csv', example('plan.json'))).code).toBe(1);
+    expect(existsSync(at('x.json'))).toBe(false);
+    expect((await cli('--help')).out).toMatch(/openflow3d deliver <plan\.json\|plan\.csv>/);
+  }, 60_000);
+});
