@@ -121,6 +121,8 @@ interface Person extends CrewMember {
   busy: BusyTracker;
   walkBusy: number;
   walkSince: number;
+  /** Counts walks, so the end of a walk home given up for a task is ignored. */
+  walkId: number;
 }
 
 /**
@@ -229,7 +231,7 @@ export class Crew implements FlowNode, BusySource {
       // Stand side by side at home.
       const pos = { x: this.home.x + (i - (n - 1) / 2) * 0.8, y: this.home.y, z: this.home.z };
       const sk = opts.skills?.length ? (opts.skills[i % opts.skills.length] as string[]) : null;
-      this.people.push({ index: i, state: 'idle', pos: { ...pos }, yaw: 0, task: null, walked: 0, worked: 0, done: 0, skills: sk ? new Set(sk) : null, poly: null, polyLen: [], from: { ...pos }, to: { ...pos }, departAt: 0, arriveAt: 0, busy: new BusyTracker(sim.time), walkBusy: 0, walkSince: 0 });
+      this.people.push({ index: i, state: 'idle', pos: { ...pos }, yaw: 0, task: null, walked: 0, worked: 0, done: 0, skills: sk ? new Set(sk) : null, poly: null, polyLen: [], from: { ...pos }, to: { ...pos }, departAt: 0, arriveAt: 0, busy: new BusyTracker(sim.time), walkBusy: 0, walkSince: 0, walkId: 0 });
     }
     sim.add(this);
     if (opts.shifts?.length) {
@@ -321,7 +323,9 @@ export class Crew implements FlowNode, BusySource {
     // A task nobody can ever do would wait for ever: say so instead.
     warnUnknownKeys((m) => this.sim.warn(m), `Crew "${this.id}" task${task.from ? ` from "${task.from}"` : ''}`, task, TASK_KEYS);
     if (task.needs && !this.hasSkill(task.needs)) throw new Error(`"${this.id}": a task${task.from ? ` from "${task.from}"` : ''} needs skill "${task.needs}", which nobody in the crew has`);
-    const free = this.people.filter((p) => p.state === 'idle' && this.qualified(p, task));
+    // Someone walking home (with no task) is free too, on shift: they turn round from where they are.
+    const free = this.people.filter((p) => (p.state === 'idle' || (p.state === 'walking' && !p.task && this.onShift(this.sim.time))) && this.qualified(p, task));
+    for (const p of free) this.place(p, this.sim.time);
     if (free.length && this.policy?.choosePerson) {
       const who = this.policy.choosePerson({ crew: this, task, free }, this.context('choosePerson'));
       if (who !== undefined) {
@@ -343,6 +347,8 @@ export class Crew implements FlowNode, BusySource {
 
   private assign(p: Person, task: CrewTask): void {
     const sim = this.sim;
+    // Give up a walk home where they are; the part walked counts.
+    if (p.state === 'walking') this.addWalk(p, (sim.time - p.departAt) * this.speed);
     p.task = task;
     p.busy.set(sim.time, true);
     const started = sim.time;
@@ -414,15 +420,22 @@ export class Crew implements FlowNode, BusySource {
     p.arriveAt = sim.time + d / this.speed;
     p.state = 'walking';
     p.walkSince = sim.time;
+    const id = ++p.walkId;
     if (d > 1e-6) p.yaw = Math.atan2(to.z - p.pos.z, to.x - p.pos.x);
     sim.schedule(d / this.speed, () => {
+      if (p.walkId !== id) return;
       p.pos = { ...to };
-      p.walked += d;
-      p.walkBusy += sim.time - p.walkSince;
-      sim.metrics.stat(`${this.id}.walkDistance`).add(d);
-      sim.metrics.stat(`${this.id}.walkTime`).add(sim.time - p.walkSince);
+      this.addWalk(p, d);
       then();
     });
+  }
+
+  /** Count a walk, or the part of one walked. */
+  private addWalk(p: Person, d: number): void {
+    p.walked += d;
+    p.walkBusy += this.sim.time - p.walkSince;
+    this.sim.metrics.stat(`${this.id}.walkDistance`).add(d);
+    this.sim.metrics.stat(`${this.id}.walkTime`).add(this.sim.time - p.walkSince);
   }
 
   private next(p: Person): void {
@@ -474,7 +487,7 @@ export class Crew implements FlowNode, BusySource {
     if (this.returnHome && this.distance(p.pos, this.home) > 0.5) {
       this.walk(p, this.home, () => {
         p.state = 'idle';
-        // A task may have come in on the way home.
+        // A task may have come in on the way home (one a policy held back).
         if (this.queue.length) this.next(p);
       });
       p.state = 'walking';
@@ -509,41 +522,44 @@ export class Crew implements FlowNode, BusySource {
     if (this.policy && this.queue.length) for (const p of this.people) if (p.state === 'idle' && this.queue.length) this.next(p);
     // At the end of a shift, people with nothing to do go off.
     if (this.opts.shifts?.length && !this.onShift(t)) for (const p of this.people) if (p.state === 'idle') this.goOff(p);
-    for (const p of this.people) {
-      if (p.state !== 'walking' || p.arriveAt <= p.departAt) continue;
-      const f = Math.min(1, Math.max(0, (t - p.departAt) / (p.arriveAt - p.departAt)));
-      if (p.poly) {
-        const s = f * p.polyLen[p.polyLen.length - 1]!;
-        let i = 1;
-        while (i < p.poly.length - 1 && p.polyLen[i]! < s) i++;
-        const a = p.poly[i - 1]!;
-        const b = p.poly[i]!;
-        const seg = p.polyLen[i]! - p.polyLen[i - 1]!;
-        const u = seg > 1e-9 ? (s - p.polyLen[i - 1]!) / seg : 1;
-        p.pos.x = a.x + (b.x - a.x) * u;
-        p.pos.z = a.z + (b.z - a.z) * u;
-        if (seg > 1e-6) p.yaw = Math.atan2(b.z - a.z, b.x - a.x);
-      } else if (this.route === 'manhattan') {
-        // Along x first, then z.
-        const dx = p.to.x - p.from.x;
-        const dz = p.to.z - p.from.z;
-        const total = Math.abs(dx) + Math.abs(dz);
-        const s = f * total;
-        if (s <= Math.abs(dx)) {
-          p.pos.x = p.from.x + Math.sign(dx) * s;
-          p.pos.z = p.from.z;
-          if (Math.abs(dx) > 1e-6) p.yaw = dx > 0 ? 0 : Math.PI;
-        } else {
-          p.pos.x = p.to.x;
-          p.pos.z = p.from.z + Math.sign(dz) * (s - Math.abs(dx));
-          if (Math.abs(dz) > 1e-6) p.yaw = dz > 0 ? Math.PI / 2 : -Math.PI / 2;
-        }
+    for (const p of this.people) if (p.state === 'walking') this.place(p, t);
+  }
+
+  /** Put a walking person where they are at time `t` on their route. */
+  private place(p: Person, t: number): void {
+    if (p.arriveAt <= p.departAt) return;
+    const f = Math.min(1, Math.max(0, (t - p.departAt) / (p.arriveAt - p.departAt)));
+    if (p.poly) {
+      const s = f * p.polyLen[p.polyLen.length - 1]!;
+      let i = 1;
+      while (i < p.poly.length - 1 && p.polyLen[i]! < s) i++;
+      const a = p.poly[i - 1]!;
+      const b = p.poly[i]!;
+      const seg = p.polyLen[i]! - p.polyLen[i - 1]!;
+      const u = seg > 1e-9 ? (s - p.polyLen[i - 1]!) / seg : 1;
+      p.pos.x = a.x + (b.x - a.x) * u;
+      p.pos.z = a.z + (b.z - a.z) * u;
+      if (seg > 1e-6) p.yaw = Math.atan2(b.z - a.z, b.x - a.x);
+    } else if (this.route === 'manhattan') {
+      // Along x first, then z.
+      const dx = p.to.x - p.from.x;
+      const dz = p.to.z - p.from.z;
+      const total = Math.abs(dx) + Math.abs(dz);
+      const s = f * total;
+      if (s <= Math.abs(dx)) {
+        p.pos.x = p.from.x + Math.sign(dx) * s;
+        p.pos.z = p.from.z;
+        if (Math.abs(dx) > 1e-6) p.yaw = dx > 0 ? 0 : Math.PI;
       } else {
-        p.pos.x = p.from.x + (p.to.x - p.from.x) * f;
-        p.pos.z = p.from.z + (p.to.z - p.from.z) * f;
+        p.pos.x = p.to.x;
+        p.pos.z = p.from.z + Math.sign(dz) * (s - Math.abs(dx));
+        if (Math.abs(dz) > 1e-6) p.yaw = dz > 0 ? Math.PI / 2 : -Math.PI / 2;
       }
-      p.pos.y = p.from.y + (p.to.y - p.from.y) * f;
+    } else {
+      p.pos.x = p.from.x + (p.to.x - p.from.x) * f;
+      p.pos.z = p.from.z + (p.to.z - p.from.z) * f;
     }
+    p.pos.y = p.from.y + (p.to.y - p.from.y) * f;
   }
 
   // A crew holds no loads; it is a node so renderers and inspectors can find it.

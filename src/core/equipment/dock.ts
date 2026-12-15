@@ -61,8 +61,11 @@ export interface TruckDockOptions {
  * every `handlingTime` seconds onto `output`; outbound trucks take loads
  * until full (or until `maxDwell`), then leave with them.
  *
- * A truck is full at `capacity` loads, or sooner when fewer of its loads fit
- * in the trailer.
+ * A truck is full at `capacity` loads, or sooner when the trailer is: loads
+ * go in rows across it and up, from the front, and a load of another size
+ * starts a new row. With mixed sizes it is also full once it turns a load
+ * away for lack of room. Without `maxDwell`, a truck that takes no load for
+ * an hour and isn't full raises a warning.
  *
  * Counters: `<id>.trucks`, `<id>.loads`; statistics `<id>.fill` (share of
  * the truck's room used, outbound: of `capacity`, or of what fits if fewer)
@@ -142,7 +145,7 @@ export class TruckDock implements FlowNode, BusySource {
     this.busy = new BusyTracker(sim.time);
     if (opts.mode === 'inbound' && !opts.make) {
       const l = { length: 1.2, width: 0.8, height: 1.2, ...opts.load };
-      if (this.fits(l) === 0) throw new RangeError(`"${id}": load doesn't fit the trailer`);
+      if (this.fitCount(l) === 0) throw new RangeError(`"${id}": load doesn't fit the trailer`);
     }
     sim.add(this);
     this.rng = sim.rngFor(`demand:${id}`);
@@ -173,9 +176,43 @@ export class TruckDock implements FlowNode, BusySource {
 
   canAccept(load: LoadSize): boolean {
     if (this.mode !== 'outbound') return false;
-    const fit = this.fits(load);
+    const fit = this.fitCount(load);
     if (fit === 0) this.tooBig(load);
-    return this.docked && !this.down && this.loads.length < Math.min(this.capacity, fit);
+    const n = this.loads.length;
+    if (!this.docked || this.down || n >= this.capacity || fit === 0) return false;
+    if (this.row(n, load).depth <= this.trailer.length + 1e-6) return true;
+    // Turned away for lack of room: the truck is full, as this load is next and nothing gets in ahead of it.
+    this.refused = true;
+    return false;
+  }
+
+  /** The truck at the door has turned a load away for lack of room; when it docked or last took a load; the warning about a truck that never fills was given. */
+  private refused = false;
+  private lastLoad = 0;
+  private warned = false;
+
+  /**
+   * Rows from the front of the trailer: a load joins the row before it if it
+   * is the same size and the row has room, else starts a new row. Returns
+   * where load `i` (`next` for the one after the last) goes: the depth its
+   * row starts at and its place in the row, and the depth the rows take up.
+   */
+  private row(i: number, next?: LoadSize): { x0: number; k: number; depth: number } {
+    let x0 = 0;
+    let k = 0;
+    let depth = 0;
+    let key = '';
+    for (let j = 0; j <= i; j++) {
+      const l = this.loads[j] ?? next!;
+      const p = this.packing(l);
+      const s = `${l.length} ${l.width} ${l.height}`;
+      if (j && s === key && ++k < Math.max(1, p.across) * Math.max(1, p.up)) continue;
+      x0 = depth;
+      depth += p.pitchDeep;
+      k = 0;
+      key = s;
+    }
+    return { x0, k, depth };
   }
 
   /** Warn (once per size) about a load no trailer here can take. */
@@ -206,18 +243,14 @@ export class TruckDock implements FlowNode, BusySource {
     };
   }
 
-  /**
-   * Loads the truck at the door can take in all: its capacity, or fewer when
-   * fewer of the loads already in it fit in the trailer.
-   */
-  private truckRoom(): number {
-    const first = this.loads[0];
-    return first ? Math.min(this.capacity, this.fits(first)) : this.capacity;
-  }
-
-  /** How many loads of this size fit in the trailer: 0 for a load bigger than the trailer. */
+  /** How many loads of this size fit in the trailer: 0 for a load bigger than the trailer. Throws unless `length`, `width` and `height` are all numbers above 0. */
   fits(load: LoadSize): number {
     assertSizes(this.id, 'fits: load', load ?? null);
+    if (load.width === undefined || load.height === undefined) throw new TypeError(`"${this.id}": fits needs a length, width and height`);
+    return this.fitCount(load);
+  }
+
+  private fitCount(load: LoadSize): number {
     const p = this.packing(load);
     return p.across * p.up * p.deep;
   }
@@ -237,6 +270,7 @@ export class TruckDock implements FlowNode, BusySource {
     load.holder = this;
     load.log(this.sim.time, this.id, 'loaded');
     this.loads.push(load);
+    this.lastLoad = this.sim.time;
     this.sim.metrics.mark(`${this.id}.loads`, this.sim.time);
     const m = this.moving.get(load);
     if (m) m.t1 = m.t0 + length(this.inWay(load, m.from)) / MOVE_SPEED;
@@ -244,15 +278,13 @@ export class TruckDock implements FlowNode, BusySource {
 
   /** Slot of a load in the trailer at the door, in the dock's frame: x, y, z, yaw, and the point just in front. */
   private slot(load: Load): { at: Way; front: Way; yaw: number } {
-    const i = Math.max(0, this.loads.indexOf(load));
+    const r = this.row(Math.max(0, this.loads.indexOf(load)), load);
     const p = this.packing(load);
-    // At least one of each, so a load that doesn't fit (which no truck takes) still has a place to be drawn.
+    // At least one across, so a load that doesn't fit (which no truck takes) still has a place to be drawn.
     const across = Math.max(1, p.across);
-    const up = Math.max(1, p.up);
-    const a = i % across;
-    const u = Math.floor(i / across) % up;
-    const d = Math.min(Math.max(1, p.deep) - 1, Math.floor(i / (across * up)));
-    const x = -(this.trailer.length - (d + 0.5) * p.pitchDeep);
+    const a = r.k % across;
+    const u = Math.floor(r.k / across);
+    const x = -(this.trailer.length - r.x0 - p.pitchDeep / 2);
     const z = (a - (across - 1) / 2) * p.pitchAcross;
     const y = u * p.height;
     return { at: [x, y, z], front: [Math.min(x + p.pitchDeep, SILL), y, z], yaw: p.turned ? Math.PI / 2 : 0 };
@@ -287,10 +319,10 @@ export class TruckDock implements FlowNode, BusySource {
             let room = this.capacity;
             for (let i = 0; i < room; i++) {
               const l = sim.createLoad({ kind: 'pallet', length: 1.2, width: 0.8, height: 1.2, ...(this.opts.make ? this.opts.make(sim) : this.opts.load) }, this.id);
-              if (i === 0) room = Math.min(room, this.fits(l));
-              if (room === 0) {
-                // A load from `make` that is bigger than the trailer: the truck can't bring it.
-                this.tooBig(l);
+              if (i === 0) room = Math.min(room, this.fitCount(l));
+              if (room === 0 || this.row(i, l).depth > this.trailer.length + 1e-6) {
+                // A load from `make` that is bigger than the trailer: the truck can't bring it. Or, with mixed sizes, the trailer is full.
+                if (room === 0) this.tooBig(l);
                 sim.removeLoad(l);
                 break;
               }
@@ -308,6 +340,8 @@ export class TruckDock implements FlowNode, BusySource {
         this.phase = 'docked';
         this.docked = true;
         this.dockedAt = t;
+        this.lastLoad = t;
+        this.refused = false;
         this.nextSince = t;
         this.nextHandle = t + (this.opts.handlingTime ?? 30);
         this.truckPosition = 1;
@@ -332,8 +366,14 @@ export class TruckDock implements FlowNode, BusySource {
           }
           if (this.loads.length === 0) this.depart();
         } else {
-          const full = this.loads.length >= this.truckRoom();
+          const n = this.loads.length;
+          // Full: at capacity, a load turned away, or no room for another like the last.
+          const full = n >= this.capacity || this.refused || (n > 0 && this.row(n, this.loads[n - 1]).depth > this.trailer.length + 1e-6);
           const late = this.opts.maxDwell !== undefined && t - this.dockedAt >= this.opts.maxDwell;
+          if (!full && this.opts.maxDwell === undefined && !this.warned && t - this.lastLoad >= 3600) {
+            this.warned = true;
+            sim.warn(`"${this.id}": a truck has waited an hour at the door for a load; set maxDwell to let it leave part-full`);
+          }
           // Leave only once every load has finished moving into place.
           let settling = false;
           for (const m of this.moving.values()) if (m.t1 > t + 1e-9) settling = true;
@@ -361,7 +401,10 @@ export class TruckDock implements FlowNode, BusySource {
     sim.metrics.mark(`${this.id}.trucks`, sim.time);
     sim.metrics.stat(`${this.id}.dwell`).add(t - this.dockedAt);
     if (this.mode === 'outbound') {
-      sim.metrics.stat(`${this.id}.fill`).add(this.loads.length / this.truckRoom());
+      // Of capacity, or of how many fit if fewer; with mixed sizes, of the trailer's length if more.
+      const n = this.loads.length;
+      const fit = n ? this.fitCount(this.loads[0]!) : 1;
+      sim.metrics.stat(`${this.id}.fill`).add(Math.max(n / this.capacity, this.loads.every((l) => this.fitCount(l) === fit) ? n / fit : this.row(n - 1).depth / this.trailer.length));
       for (const l of this.loads) l.log(t, this.id, 'shipped');
     }
   }

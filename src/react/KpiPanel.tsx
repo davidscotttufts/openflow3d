@@ -19,7 +19,11 @@ export interface Kpi {
 export interface KpiPanelProps {
   kpis: Kpi[];
   view?: ViewLike | null;
-  /** Simulated seconds between chart samples. Default 30. */
+  /**
+   * Simulated seconds between chart samples. Default 30. A jump over sample
+   * times (a seek, `startAt`, a long frame at high speed) leaves a gap in the
+   * charts: the panel only plots values it saw.
+   */
   sampleEvery?: number;
   /** Samples kept per chart. Default 120. */
   history?: number;
@@ -83,7 +87,10 @@ export function KpiPanel(props: KpiPanelProps): JSX.Element | null {
         nextSample.current = 0;
       }
       lastTime = sim.time;
-      while (sim.time >= nextSample.current) {
+      if (sim.time >= nextSample.current) {
+        // One sample, at the last sample time reached. Values are only known now, so sample
+        // times a jump passed over (a seek, startAt, a long frame) get a gap, never a copy of now.
+        const at = Math.max(nextSample.current, Math.floor(sim.time / sampleEvery) * sampleEvery);
         for (const k of kpisRef.current) {
           if (!k.chart) continue;
           let s = series.current.get(k.label);
@@ -91,15 +98,18 @@ export function KpiPanel(props: KpiPanelProps): JSX.Element | null {
             s = { xs: [], ys: [] };
             series.current.set(k.label, s);
           }
-          s.xs.push(nextSample.current);
+          if (at > nextSample.current && s.xs.length) {
+            s.xs.push(nextSample.current);
+            s.ys.push(NaN);
+          }
+          s.xs.push(at);
           s.ys.push(k.value(sim));
-          if (s.xs.length > keep) {
+          while (s.xs.length > keep) {
             s.xs.shift();
             s.ys.shift();
           }
         }
-        nextSample.current += sampleEvery;
-        if (sim.time - nextSample.current > sampleEvery * keep) nextSample.current = Math.floor(sim.time / sampleEvery) * sampleEvery;
+        nextSample.current = at + sampleEvery;
       }
       const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
       if (now - lastPaint >= refreshMs) {

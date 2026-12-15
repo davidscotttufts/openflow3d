@@ -68,7 +68,8 @@ export interface LiveFleetOptions {
  * Counters: `<id>.reports`, `<id>.errors` (reports with a fault),
  * `<id>.outOfOrder` (dropped: sequence number not above the last),
  * `<id>.invalid` (dropped: not an object, no id, position or yaw not finite, `driving` or
- * `loaded` not true/false, or `info` not an object) and `<id>.dropped`
+ * `loaded` not true/false, `info` not an object, `error` not a string or null, or
+ * `seq` not a finite number) and `<id>.dropped`
  * (dropped: a new vehicle over `max`).
  */
 export class LiveFleet implements FlowNode {
@@ -121,7 +122,15 @@ export class LiveFleet implements FlowNode {
     const target = { x: r.x, y: r.y ?? 0, z: r.z, yaw: r.yaw };
     // Flags that are not true/false and info that is not an object are bad input too: "no" must not show as driving.
     const notBool = (b: unknown) => b !== undefined && typeof b !== 'boolean';
-    if (![target.x, target.y, target.z, target.yaw].every(Number.isFinite) || notBool(r.driving) || notBool(r.loaded) || (r.info !== undefined && (!r.info || typeof r.info !== 'object' || Array.isArray(r.info)))) {
+    // So are an error that is not text or null, and a sequence number that is not a finite number ("2" would compare as text).
+    if (
+      ![target.x, target.y, target.z, target.yaw].every(Number.isFinite) ||
+      notBool(r.driving) ||
+      notBool(r.loaded) ||
+      (r.info !== undefined && (!r.info || typeof r.info !== 'object' || Array.isArray(r.info))) ||
+      (r.error != null && typeof r.error !== 'string') ||
+      (r.seq !== undefined && !(typeof r.seq === 'number' && Number.isFinite(r.seq)))
+    ) {
       this.sim.metrics.inc(`${this.id}.invalid`);
       return;
     }
@@ -141,7 +150,7 @@ export class LiveFleet implements FlowNode {
       this.map.set(id, v);
     }
     v.target = target;
-    if (r.seq !== undefined && Number.isFinite(r.seq)) v.seq = r.seq;
+    if (r.seq !== undefined) v.seq = r.seq;
     v.seen = now;
     v.stale = false;
     if (r.driving !== undefined) v.driving = r.driving;

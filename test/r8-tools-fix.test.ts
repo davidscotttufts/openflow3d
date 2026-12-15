@@ -139,7 +139,8 @@ describe("a proof's settings are held to SCENARIO_LIMITS before anything runs (f
     refused((f) => void (f.settings.seeds = [1, 2, 2 ** 40]), /its seeds must be/);
     refused((f) => void (f.settings.seeds = [1, 1, 2]), /its seeds must be/);
     refused((f) => void (f.reference.seed = 9), /its reference run must be on its first seed \(1\), not 9/);
-    refused((f) => void (f.settings.level = 5), /level and precision/);
+    refused((f) => void (f.settings.level = 5), /its level must be 0\.9, 0\.95 or 0\.99, not 5/);
+    refused((f) => void (f.settings.precision = 0), /its precision must be a share between 0 and 1/);
   });
 
   it('proveScenario refuses a duration over 30 days and a seed over the largest, before it runs', () => {

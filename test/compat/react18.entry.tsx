@@ -28,7 +28,11 @@ await act(async () => {
     React.createElement(ScenarioSliders, { params: [{ key: 'n', label: 'N', min: 1, max: 5 }], values: { n: 2 }, onChange() {} }),
   ));
 });
-sim.run(20);
+// A frame a second, as playback gives: KpiPanel charts only the samples it sees, so one 20 s jump would be one point and no line.
+for (let i = 0; i < 20; i++) {
+  sim.run(1);
+  await act(async () => { for (const f of frames) f(); });
+}
 await new Promise((r) => setTimeout(r, 300));
 await act(async () => { for (const f of frames) f(); });
 const html = document.getElementById('root')!.innerHTML;

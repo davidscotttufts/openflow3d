@@ -24,6 +24,7 @@ import {
 } from '../dist/core/index.js';
 import { FILE_UNITS, checkModelSlots, formatReport, inspectGltf } from '../dist/assets/index.js';
 import { applyEquipment } from '../dist/data/index.js';
+import { DEFAULT_DELIVERY_TIMING, LoadPlanError, checkDelivery, deliveryCsv, improveLoadPlan, loadPlanFromCsv, simulateDelivery, validateLoadPlan } from '../dist/delivery/index.js';
 import { GENERIC_LIBRARY, recordsFor, recordsIn } from './equipment-library.mjs';
 import { FlowMonitor, conservation, conservationLine, proofReport, proveScenario, sanityChecks, sizeLine, verifyProof } from '../dist/ai/index.js';
 import { DRACO_PAGE, HEAT_KINDS, LIGHTING_PRESETS, buildOpenwopViewer, buildScenePage } from './build-scene.mjs';
@@ -69,6 +70,21 @@ Usage:
   openflow3d equip --list [--equipment library]
                                the records in the library
   openflow3d schema            print the scenario JSON Schema
+  openflow3d deliver <plan.json|plan.csv> [--json] [--csv out.csv] [--access | --doors] [--rule above|rests-on]
+                     [--timing] [--handle s] [--rehandle s] [--pallet-move s] [--tolerance m]
+                     [--support-tolerance m] [--improve [-o improved.json]]
+                               unload a multi-stop delivery load plan stop by stop: cases unloaded and
+                               rehandled (moved off and put back to reach them) per stop, fill, totals, and a
+                               check that every case comes off once (exit 1 if not); --access also counts
+                               pallets moved out of the way at the rear door, --doors at each compartment's
+                               own door; --rule rests-on: only cases resting on one (default above: every
+                               case above); the counts are checked again independently; --timing: a time per
+                               stop from invented default times (park, doors, cases, pallets, hand-truck trips),
+                               --handle/--rehandle/--pallet-move set those seconds; --tolerance (default 0.001):
+                               slack for touching faces; --support-tolerance (default 0.005): largest gap under a
+                               case that still holds it up (layer-built pallets); --csv: one row per stop and pallet;
+                               --improve: a greedy heuristic (restack, swap floor places), before and after
+                               (see docs/delivery.md)
   openflow3d build <scenario.json> -o <scene.html> [--models models.json] [--title text] [--strings strings.json]
                    [--lighting daylight|studio|warehouse|flat] [--heat congestion|utilisation]
                    [--speed n] [--plan] [--dark] [--bottlenecks] [--budget KiB] [--strict] [--proof proof.json]
@@ -104,7 +120,7 @@ Errors are one line (or a list of scenario problems); --debug adds the stack tra
 
 const args = process.argv.slice(2);
 const cmd = args.shift();
-const COMMANDS = ['validate', 'run', 'check', 'compare', 'prove', 'verify', 'size', 'equip', 'schema', 'build', 'import', 'assets', 'models', 'help'];
+const COMMANDS = ['validate', 'run', 'check', 'compare', 'prove', 'verify', 'size', 'equip', 'schema', 'build', 'import', 'assets', 'models', 'deliver', 'help'];
 if (cmd === '--version' || cmd === '-v' || cmd === 'version') {
   if (args.length) fail(`${cmd} takes no arguments (got ${args.join(' ')})`);
   // A clone of main prints the same version as the npm release it follows, but can do more: say which it is.
@@ -118,14 +134,14 @@ if (cmd === undefined || cmd === 'help' || cmd === '--help' || cmd === '-h') {
 if (!COMMANDS.includes(cmd))
   fail(`unknown command "${cmd}"${cmd.startsWith('-') ? ' (give the command first, then its options)' : ''}; commands: ${COMMANDS.filter((c) => c !== 'help').join(', ')} (see openflow3d --help)`);
 const flags = {};
-const BOOL = new Set(['json', 'ktx2', 'keep-names', 'plan', 'dark', 'bottlenecks', 'strict', 'list-layers', 'debug', 'quick', 'list']);
+const BOOL = new Set(['json', 'ktx2', 'keep-names', 'plan', 'dark', 'bottlenecks', 'strict', 'list-layers', 'debug', 'quick', 'list', 'access', 'improve', 'doors', 'timing']);
 const files = [];
 // A flag given twice is an error (it used to take the last silently: --seed 1 --seed 2 ran seed 2).
 const setFlag = (key, value) => {
   if (key in flags) fail(`--${key === 'out' ? 'o' : key} is given twice; give it once`);
   flags[key] = value;
 };
-const KNOWN = new Set([...BOOL, 'out', 'duration', 'seed', 'every', 'csv', 'history', 'models', 'title', 'strings', 'lighting', 'heat', 'speed', 'budget', 'target', 'scale', 'process', 'rate', 'conveyor-layer', 'station-layer', 'simplify', 'seeds', 'warmup', 'ids', 'scenario', 'units', 'up', 'streams', 'reference', 'equipment', 'proof', 'demand', 'max-utilisation', 'max-stations', 'hours', 'page', 'use', 'ledger']);
+const KNOWN = new Set([...BOOL, 'out', 'duration', 'seed', 'every', 'csv', 'history', 'models', 'title', 'strings', 'lighting', 'heat', 'speed', 'budget', 'target', 'scale', 'process', 'rate', 'conveyor-layer', 'station-layer', 'simplify', 'seeds', 'warmup', 'ids', 'scenario', 'units', 'up', 'streams', 'reference', 'equipment', 'proof', 'demand', 'max-utilisation', 'max-stations', 'hours', 'page', 'use', 'ledger', 'handle', 'rehandle', 'pallet-move', 'tolerance', 'rule', 'support-tolerance']);
 // An option's value is the next argument, unless that is another option: `--csv --json` is --csv without
 // its value (an error), not a file named "--json".
 const valueAfter = (i, name) => (args[i + 1] === undefined || args[i + 1].startsWith('--') ? fail(`${name} needs a value${name === '-o' ? ' (the file to write)' : ''}`) : args[i + 1]);
@@ -154,6 +170,7 @@ const FOR = {
   verify: ['proof', 'equipment', 'quick'],
   size: ['demand', 'process', 'out', 'proof', 'page', 'max-utilisation', 'max-stations', 'hours', 'json'],
   equip: ['use', 'out', 'equipment', 'list'],
+  deliver: ['json', 'csv', 'access', 'doors', 'rule', 'timing', 'improve', 'out', 'handle', 'rehandle', 'pallet-move', 'tolerance', 'support-tolerance'],
   schema: [],
   build: ['proof', 'equipment', 'out', 'models', 'title', 'strings', 'lighting', 'heat', 'speed', 'plan', 'dark', 'bottlenecks', 'budget', 'strict', 'target'],
   import: ['out', 'scale', 'process', 'rate', 'conveyor-layer', 'station-layer', 'ids', 'list-layers'],
@@ -170,7 +187,7 @@ if (FOR[usedBy])
 // Flags that must be > 0 (not just ≥ 0), and upper bounds.
 const POSITIVE = new Set(['duration', 'every', 'scale', 'budget', 'speed', 'simplify', 'demand', 'max-utilisation', 'max-stations', 'hours']);
 // --scale is metres per drawing unit (import) or the model's scale (models add): micrometres to 10 km either way.
-const MAX = { duration: SCENARIO_LIMITS.maxDuration, seed: SCENARIO_LIMITS.maxSeed, simplify: 1, rate: SCENARIO_LIMITS.maxRate, scale: 10_000, warmup: SCENARIO_LIMITS.maxDuration, every: SCENARIO_LIMITS.maxDuration, process: SCENARIO_LIMITS.maxDuration };
+const MAX = { tolerance: 0.1, 'support-tolerance': 0.1, handle: 86_400, rehandle: 86_400, 'pallet-move': 86_400, duration: SCENARIO_LIMITS.maxDuration, seed: SCENARIO_LIMITS.maxSeed, simplify: 1, rate: SCENARIO_LIMITS.maxRate, scale: 10_000, warmup: SCENARIO_LIMITS.maxDuration, every: SCENARIO_LIMITS.maxDuration, process: SCENARIO_LIMITS.maxDuration };
 const MIN = { scale: 0.000001 };
 /** A plain decimal number ("12", "0.5", "1e3"); not hex, binary, octal, "Infinity" or blank, which Number() would take. */
 const DECIMAL = /^[+]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?$/;
@@ -188,7 +205,7 @@ const num = (k) => {
   return v;
 };
 // Every number given is checked now, whether or not this run reads it.
-for (const k of ['duration', 'seed', 'every', 'budget', 'speed', 'scale', 'process', 'rate', 'simplify', 'warmup', 'demand', 'max-utilisation', 'max-stations', 'hours']) num(k);
+for (const k of ['duration', 'seed', 'every', 'budget', 'speed', 'scale', 'process', 'rate', 'simplify', 'warmup', 'demand', 'max-utilisation', 'max-stations', 'hours', 'handle', 'rehandle', 'pallet-move', 'tolerance', 'support-tolerance']) num(k);
 if (flags.every !== undefined && flags.csv === undefined) fail('--every sets how often --csv records the KPIs; give --csv too');
 if (flags.target !== undefined && flags.target !== 'openwop-plugin') fail(`--target must be openwop-plugin, not "${flags.target}" (leave it out for a scene page)`);
 
@@ -538,6 +555,8 @@ switch (cmd) {
     const rec = flags.csv ? new KpiRecorder(sim, built.kpis, everyFlag(spec)) : null;
     const monitor = new FlowMonitor(sim);
     const duration = num('duration') ?? spec.duration ?? 3600;
+    // Simulation.run rounds to the nearest step: 0.001 s ran no step and said "0.001 s simulated".
+    if (Math.round(duration / sim.dt) < 1) fail(`--duration ${duration} s is less than half a step (dt ${sim.dt} s): nothing would run`);
     const t0 = performance.now();
     sim.run(duration);
     const ms = performance.now() - t0;
@@ -548,7 +567,7 @@ switch (cmd) {
     if (flags.history) writeFileSync(flags.history, historyCSV(sim));
     if (flags.json) console.log(JSON.stringify({ scenario: spec.name ?? basename(files[0]), kpis, ...summary(sim), checks: findings, conservation: conserved }, null, 2));
     else {
-      console.log(`${spec.name ?? basename(files[0])}: ${duration} s simulated in ${(ms / 1000).toFixed(2)} s (seed ${sim.seed})`);
+      console.log(`${spec.name ?? basename(files[0])}: ${Number(sim.time.toFixed(6))} s simulated in ${(ms / 1000).toFixed(2)} s (seed ${sim.seed})`);
       const w = Math.max(...Object.keys(kpis).map((k) => k.length), 4);
       for (const [k, v] of Object.entries(kpis)) console.log(`  ${k.padEnd(w)}  ${fmt(v)}`);
       if (flags.csv) console.log(`KPIs every ${everyFlag(spec)} s → ${flags.csv}`);
@@ -586,6 +605,8 @@ switch (cmd) {
   case 'prove': {
     if (files.length !== 1) usage(`give one scenario file${files.length ? `, not ${files.length}` : ''}`, 'prove <scenario.json> [-o proof.json] [--seeds 1-5]');
     noClobber([['the scenario', files[0]], ['--reference', flags.reference], ['--equipment', flags.equipment ?? GENERIC_LIBRARY]], [['-o', flags.out], ['--ledger', flags.ledger]]);
+    // Before anything is written: a ledger in a missing folder failed after the proof was written.
+    for (const [flag, f] of [['-o', flags.out], ['--ledger', flags.ledger]]) if (f && !existsSync(dirname(resolve(f)))) fail(`${flag} ${f}: the folder ${dirname(f)} does not exist`);
     const spec = read(files[0]);
     let references;
     if (flags.reference) {
@@ -642,6 +663,7 @@ switch (cmd) {
     else {
       console.log(`✗ ${flags.proof} does not hold for ${files[0]}:`);
       for (const p of r.problems) console.log(`  ${p}`);
+      if (!flags.equipment && r.problems.some((p) => p.startsWith('The records given do not include'))) console.log('  verify loaded the generic library: give the library the proof was made with, with --equipment.');
     }
     process.exit(r.ok ? 0 : 1);
     break;
@@ -662,6 +684,9 @@ switch (cmd) {
     if (flags['max-stations'] !== undefined) brief.maxStations = num('max-stations');
     if (flags.hours !== undefined) brief.hours = num('hours');
     if (flags.page && !/\.html?$/i.test(flags.page)) fail(`${flags.page}: --page must end in .html`);
+    // Each station count tried simulates every unit on every seed: a large demand takes minutes, so say so first.
+    const units = (typeof brief.demandPerHour === 'number' ? brief.demandPerHour : 0) * (typeof brief.hours === 'number' ? brief.hours : 2) * (Array.isArray(brief.seeds) ? brief.seeds.length : 3);
+    if (units > 20_000) console.error(`Each station count tried simulates about ${Math.round(units).toLocaleString('en-US')} units; this can take minutes.`);
     const r = sizeLine(brief);
     if (flags.out) writeFileSync(flags.out, `${JSON.stringify(r.scenario, null, 2)}\n`);
     if (flags.proof) writeFileSync(flags.proof, `${JSON.stringify(r.proof, null, 2)}\n`);
@@ -970,6 +995,8 @@ switch (cmd) {
     if (existsSync(out)) {
       models = read(out);
       if (!models || typeof models !== 'object' || Array.isArray(models)) fail(`${out}: must be a JSON object of slot: model`);
+      // A scenario is a JSON object too: writing a slot into it breaks it (version and nodes are never slots).
+      if ('nodes' in models || 'version' in models) fail(`${out} is a scenario (it has ${'nodes' in models ? 'nodes' : 'version'}), not a models file of slot: model. Give the models file with --models, and the scenario with --scenario; ${out} is unchanged.`);
     }
     const had = slot in models;
     const prev = typeof models[slot] === 'object' && models[slot] ? models[slot] : {};
@@ -979,6 +1006,83 @@ switch (cmd) {
     writeFileSync(out, `${JSON.stringify(models, null, 2)}\n`);
     console.log(`${out}: ${had ? 'updated' : 'added'} "${slot}": ${JSON.stringify(models[slot])}`);
     console.log('Check the picture: `openflow3d build <scenario.json> -o scene.html --models ' + out + '`.');
+    break;
+  }
+  case 'deliver': {
+    const syntax = 'deliver <plan.json|plan.csv> [--json] [--csv out.csv] [--access] [--improve [-o improved.json]]';
+    if (files.length !== 1) usage(`give one load plan file${files.length ? `, not ${files.length}` : ''}`, syntax);
+    if (flags.out && !flags.improve) fail('-o writes the improved plan: give --improve too');
+    noClobber([['the plan', files[0]]], [['--csv', flags.csv], ['-o', flags.out]]);
+    const isCsv = /\.csv$/i.test(files[0]);
+    let plan;
+    if (isCsv) {
+      let text;
+      try {
+        text = readFileSync(files[0], 'utf8');
+      } catch (e) {
+        fail(`${files[0]}: ${e.message}`);
+      }
+      try {
+        plan = loadPlanFromCsv(text, basename(files[0]));
+      } catch (e) {
+        fail(`${files[0]}: ${e.message}`);
+      }
+    } else plan = read(files[0]);
+    const tolerance = num('tolerance');
+    const supportTolerance = num('support-tolerance');
+    if (flags.access && flags.doors) fail('give --access (one rear door) or --doors (a door per compartment), not both');
+    if (flags.rule !== undefined && flags.rule !== 'rests-on' && flags.rule !== 'above') fail(`--rule must be above or rests-on, not "${flags.rule}"`);
+    const opts = { access: flags.doors ? 'doors' : !!flags.access, ...(flags.rule ? { rule: flags.rule } : {}), ...(tolerance === undefined ? {} : { tolerance }), ...(supportTolerance === undefined ? {} : { supportTolerance }) };
+    // A CSV's cases[i] is its data row i + 1, on line i + 2.
+    const where = (path) => (isCsv ? path.replace(/^cases\[(\d+)\]/, (m, i) => `${m} (line ${Number(i) + 2})`) : path);
+    const issues = validateLoadPlan(plan, opts);
+    if (issues.length) fail(`${files[0]}: not a valid load plan:\n${issues.map((i) => `  ${where(i.path)}: ${i.message}`).join('\n')}`);
+    const times = ['handle', 'rehandle', 'pallet-move'].filter((k) => flags[k] !== undefined);
+    if (flags['pallet-move'] !== undefined && !opts.access) fail('--pallet-move is the time to move a pallet out of the way: give --access or --doors too');
+    const given = { ...(flags.handle !== undefined ? { handle: num('handle') } : {}), ...(flags.rehandle !== undefined ? { rehandle: num('rehandle') } : {}), ...(flags['pallet-move'] !== undefined ? { palletMove: num('pallet-move') } : {}) };
+    const timing = flags.timing ? { ...DEFAULT_DELIVERY_TIMING, ...given } : times.length ? given : undefined;
+    let r;
+    try {
+      r = simulateDelivery(plan, { ...opts, ...(timing ? { timing } : {}) });
+    } catch (e) {
+      if (e instanceof LoadPlanError) fail(`${files[0]}: ${e.message}`);
+      throw e;
+    }
+    const check = checkDelivery(plan, r, opts);
+    if (!check.ok) process.exitCode = 1;
+    const imp = flags.improve ? improveLoadPlan(plan, { ...(tolerance === undefined ? {} : { tolerance }), ...(supportTolerance === undefined ? {} : { supportTolerance }), ...(flags.rule ? { rule: flags.rule } : {}), access: flags.doors ? 'doors' : 'rear' }) : null;
+    if (flags.csv) writeFileSync(flags.csv, deliveryCsv(r));
+    if (imp && flags.out) writeFileSync(flags.out, `${JSON.stringify(imp.plan, null, 1)}\n`);
+    if (flags.json) {
+      const out = { plan: plan.name ?? basename(files[0]), ...r, check };
+      if (imp) out.improvement = { heuristic: imp.heuristic, before: imp.before, after: imp.after, restacked: imp.restacked, palletsMoved: imp.palletsMoved };
+      console.log(JSON.stringify(out, null, 2));
+    } else {
+      const pct = (v) => `${(v * 100).toFixed(1)}%`;
+      const comps = r.totals.compartments.map((c) => c.compartment);
+      console.log(`${plan.name ?? basename(files[0])}: ${r.stops.length} stops, ${r.pallets.length} pallets in ${comps.length} compartment${comps.length > 1 ? 's' : ''} (${comps.join(', ')}), ${r.totals.cases} cases; loaded fill ${pct(r.totals.fill)}`);
+      const w = Math.max(4, ...r.stops.map((s) => s.stop.length));
+      const cols = [['unloaded', (s) => s.unloaded], ['rehandled', (s) => s.rehandled], ['spread', (s) => s.spread], ...(r.options.access ? [['pallet moves', (s) => s.palletMoves], ['touched', (s) => s.palletsTouched]] : []), ...(timing?.trips ? [['trips', (s) => s.trips]] : []), ...(timing ? [['time s', (s) => s.time.toFixed(0)]] : []), ['fill before → after', (s) => `${pct(s.fillBefore)} → ${pct(s.fillAfter)}`], ['running rehandled', (s) => s.running.rehandled]];
+      console.log(`  ${'stop'.padEnd(w)}  ${cols.map(([h]) => h.padStart(Math.max(h.length, 9))).join('  ')}`);
+      for (const s of r.stops) console.log(`  ${s.stop.padEnd(w)}  ${cols.map(([h, f]) => String(f(s)).padStart(Math.max(h.length, 9))).join('  ')}`);
+      const t = r.totals;
+      console.log(`  ${'total'.padEnd(w)}  ${[t.unloaded, t.rehandled, '', ...(r.options.access ? [t.palletMoves, ''] : []), ...(timing?.trips ? [r.stops.reduce((n, s) => n + s.trips, 0)] : []), ...(timing ? [t.time.toFixed(0)] : [])].map((v, i) => String(v).padStart(Math.max(cols[i][0].length, 9))).join('  ')}`.trimEnd());
+      console.log(`Rehandles per 100 cases: ${((t.rehandled / t.cases) * 100).toFixed(1)}`);
+      for (const c of t.compartments) console.log(`  ${c.compartment}: ${c.cases} cases, ${c.rehandled} rehandled`);
+      const cons = r.conservation;
+      if (cons.ok) console.log(`Conservation: all ${cons.planned} cases unloaded once, each at its own stop; nothing left on board ✓`);
+      else console.log(`Conservation FAILED: ${cons.unloaded} unloads for ${cons.planned} cases; twice: ${cons.unloadedTwice.join(', ') || '-'}; never: ${cons.neverUnloaded.join(', ') || '-'}; wrong stop: ${cons.wrongStop.join(', ') || '-'} ✗`);
+      if (check.ok) console.log('Independent check: every count found again ✓');
+      else console.log(`Independent check FAILED ✗\n${check.mismatches.map((m) => `  ${m}`).join('\n')}`);
+      if (imp) {
+        console.log(`Improvement (a greedy heuristic, not an optimum): rehandles ${imp.before.rehandled} → ${imp.after.rehandled}, pallet moves (counted with ${flags.doors ? '--doors' : '--access'}) ${imp.before.palletMoves} → ${imp.after.palletMoves}`);
+        console.log(`  restacked ${imp.restacked.length} pallet${imp.restacked.length === 1 ? '' : 's'}${imp.restacked.length ? ` (${imp.restacked.map((p) => p.pallet).join(', ')})` : ''}; moved ${imp.palletsMoved.length} pallet${imp.palletsMoved.length === 1 ? '' : 's'} in the trailer${imp.palletsMoved.length ? ` (${imp.palletsMoved.join(', ')})` : ''}`);
+        if (flags.out) console.log(`${flags.out}: the improved plan`);
+      }
+      if (flags.csv) console.log(`Per stop and pallet → ${flags.csv}`);
+    }
+    // Not process.exit: that can cut off a long --json written to a pipe.
+    if (!r.conservation.ok) process.exitCode = 1;
     break;
   }
   case 'schema':
@@ -994,6 +1098,7 @@ switch (cmd) {
 // A library error is a message, not a stack trace (unless --debug).
 main().catch((e) => {
   if (flags.debug) console.error(e);
-  else console.error(`openflow3d ${cmd}: ${e instanceof Error ? e.message : String(e)}`);
+  // Without the library function's name ("compareScenarios: …"): the command is named already.
+  else console.error(`openflow3d ${cmd}: ${(e instanceof Error ? e.message : String(e)).replace(/^[a-z]+[A-Z]\w*: /, '')}`);
   process.exit(1);
 });
