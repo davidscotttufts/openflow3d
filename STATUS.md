@@ -1,14 +1,14 @@
 # Status
 
-Where openflow3d stands, December 15, 2026 (main at 3d9220a, release 1.0.0-rc.7). Plans are in [ROADMAP.md](ROADMAP.md), open work in [TODO.md](TODO.md) and changes in [CHANGELOG.md](CHANGELOG.md).
+Where openflow3d stands, December 15, 2026 (main at c25aa4e, release 1.0.0-rc.7). Plans are in [ROADMAP.md](ROADMAP.md), open work in [TODO.md](TODO.md) and changes in [CHANGELOG.md](CHANGELOG.md).
 
 ## Summary
 
 - **Release:** 1.0 release candidate. 1.0.0-rc.7 goes to npm on the `next` tag, with rounds 7, 8 and 9's fixes and the features below. The `latest` tag still points at `1.0.0-rc.2`.
-- **New in rc.7:** delivery routes (`openflow3d/delivery`, #133): a multi-stop load plan unloaded stop by stop, with rehandles counted per stop, pallet and compartment, and `openflow3d deliver` ([docs/delivery.md](docs/delivery.md)). A load conservation check (#132): `conservation(sim)`, a "loads conserved" check on every seed of a proof, and a count at the end of `openflow3d run` ([docs/proof.md](docs/proof.md)). Smaller page scripts (#131). The showcase semi-truck's fifth wheel sits under the 1.2 m trailer floor (#138).
+- **New in rc.7:** delivery routes (`openflow3d/delivery`, #133): a multi-stop load plan unloaded stop by stop, with rehandles counted per stop, pallet and compartment, and `openflow3d deliver` ([docs/delivery.md](docs/delivery.md)). A load conservation check (#132): `conservation(sim)`, a "loads conserved" check on every seed of a proof, and a count at the end of `openflow3d run` ([docs/proof.md](docs/proof.md)). A resource-state recorder and `<GanttChart>` (#134): `recordStates(sim)` logs each station, shuttle, lift, vehicle and person's state over time, `openflow3d run --states` writes it, and the React kit draws it ([docs/gantt.md](docs/gantt.md)). Smaller page scripts (#131). The showcase semi-truck's fifth wheel sits under the 1.2 m trailer floor (#138).
 - **AI roadmap:** phases 0–6 are implemented. Two items stay open: checking the MCP Apps view in two real hosts, and a published benchmark of assistant-built scenarios (see TODO.md).
 - **Quality loop:** every feature is graded A to F by independent graders who haven't seen the fixes. The gaps are fixed with a test that fails on the old code. Nine rounds have run; every finding of rounds 7, 8 and 9 has a fix on main (#112–#130, #136). Round 10, which would confirm round 9's fixes, has not started: the maintainer decided to release what is on main first.
-- **Tests:** 1,837 in 179 files, all passing (rc.7, December 15). `npm run check` (typecheck, build, tests, API and docs checks) gates every merge.
+- **Tests:** 1,861 in 182 files, all passing (rc.7, December 15). `npm run check` (typecheck, build, tests, API and docs checks) gates every merge.
 - **Results:** the example scenarios' KPIs (the golden snapshot) only change by a decision recorded in the CHANGELOG. The latest such change was #117 (round 7's divert fix). Rounds 8 and 9 changed no results.
 
 ## Grading rounds 7 to 9
@@ -33,17 +33,17 @@ Round 7 found the MCP duration cap (C), queue bounds (C+), `fitDistribution` (B�
 
 ## Bundle sizes
 
-Sizes on main 3d9220a with the version bumped to rc.7 (`npm run build`). Two bundles are within 2 KiB of their budgets, so the next feature that lands in them needs trims or a decision:
+Sizes on main c25aa4e (with #134) and the version bumped to rc.7 (`npm run build`). Two bundles are within 2 KiB of their budgets, so the next feature that lands in them needs trims or a decision:
 
 | Bundle | Size (gzipped) | Budget |
 |---|---|---|
-| `openflow3d.js` | 308.3 KiB | 310 KiB |
+| `openflow3d.js` | 308.5 KiB | 310 KiB |
 | `openwop-viewer.js` | 284.2 KiB | 285 KiB |
 | `scene-evidence.js` | 278.0 KiB | 287 KiB |
 | `scene.js` | 274.8 KiB | 285 KiB |
 | `view.js` | 255.9 KiB | 285 KiB |
 | `mcp-app.js` | 255.6 KiB | 285 KiB |
 | `worker.js` | 66.4 KiB | 80 KiB |
-| `openflow3d-tools.js` | 35.4 KiB | 40 KiB |
+| `openflow3d-tools.js` | 37.6 KiB | 40 KiB |
 
-Pages that show proofs or equipment records load `scene-evidence.js`; other pages load the smaller `scene.js` (#109). Since #131 neither carries the scenario validator: `openflow3d build` validates a scenario before it writes the page, which took about 9 KiB off each. The delivery module is in no page bundle. The `openflow3d.js` budget has been raised three times, from 285 to 300, then 305 (#88), then 310 for round 7's correctness fixes, each time by the maintainer's decision. `scene-evidence.js` was raised from 285 to 287 KiB in the same round.
+Pages that show proofs or equipment records load `scene-evidence.js`; other pages load the smaller `scene.js` (#109). Since #131 neither carries the scenario validator: `openflow3d build` validates a scenario before it writes the page, which took about 9 KiB off each. The delivery module is in no page bundle. The state recorder is a tool in `openflow3d-tools.js` (+2.2 KiB there); `openflow3d.js` carries only a stub for it. The `openflow3d.js` budget has been raised three times, from 285 to 300, then 305 (#88), then 310 for round 7's correctness fixes, each time by the maintainer's decision. `scene-evidence.js` was raised from 285 to 287 KiB in the same round.

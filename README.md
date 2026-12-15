@@ -209,6 +209,7 @@ The building blocks are also usable from code:
 | `failures(sim)` | `schedule(target, at, duration)`, `random(target, { mtbf, mttr })` or `set(target, down)` for any node, `"aisle/shuttle/3"` or `"aisle/lift/0"`. Routing avoids failed conveyors; a surviving lift serves both directions. |
 | `monitor(sim)` | Moving-average congestion (conveyors) and utilisation (stations, shuttles, lifts) for heat maps. `view.setHeat('congestion' \| 'utilisation' \| null)` draws them. |
 | `KpiRecorder`, `toCSV`, `historyCSV`, `summary` | KPI time series and load histories as CSV or JSON (`recordHistory: true` keeps every load event). |
+| `recordStates`, `statesCSV` | Each station, shuttle, lift, vehicle and person's state over time (busy, blocked, travel, starved, idle, off, down); `openflow3d run --states` writes it and `<GanttChart>` in `openflow3d/react` draws it ([resource states](docs/gantt.md)). |
 
 **Capacity sweeps:** `capacitySweep` runs a scenario at a range of offered loads and seeds, finds the knee and names the bottleneck; `CapacityCurve` (in `openflow3d/react`) draws it. See [Capacity sweeps](docs/capacity.md).
 
