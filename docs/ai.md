@@ -110,7 +110,9 @@ files looked at, 8 folder levels). So an assistant can show
 files are.
 
 **Arguments and files.** Every call's arguments are checked against the
-tool's input schema (required names, types, enums, no unknown names; `scenario`
+tool's input schema, nested objects and list items included (required names,
+types, enums, no unknown names; a `prove_scenario` reference without its
+`source`, or with a key it does not take, is refused; `scenario`
 and `path` together are an error, not one of them silently used) and
 ranges (`duration` > 0, 0 ≤ `warmup` < duration, `agent_step` action indices
 within the decision's choices, no repeated seeds or `capacity_sweep` rates); a bad call returns a tool
@@ -252,7 +254,8 @@ access, that works offline from the file. It goes to
 and `_` (up to 64), by default from the title plus a short hash of the
 scenario, so variants don't overwrite each other. The result has the path, the
 size and a `resource_link` to a `file://` URI (protocol 2025-06-18 and later),
-which `resources/read` serves for pages written in the same session; the HTML
+which `resources/read` serves for pages written in the same session (while
+the page is still a plain file in `scenes/`, not a link); the HTML
 never goes into the assistant's context. The server's only write is fenced:
 `scenes` must be a plain folder (not a link); an existing file is replaced
 only if it is a plain file this tool wrote in this folder and nobody has
