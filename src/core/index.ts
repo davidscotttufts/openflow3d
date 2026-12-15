@@ -62,6 +62,8 @@ export {
 export { Failures, failures, type FailureTarget, type FailureEvent, type RandomFailureOptions, type RandomFailureHandle } from './failures.js';
 export { Monitor, monitor, type HeatKind, type MonitorOptions } from './monitor.js';
 export { busyTotals, markBusy, utilisationReport, ShiftingBottleneck, type BusyMark, type BusyShare, type ShiftingOptions, type BottleneckShare } from './bottleneck.js';
+export { RESOURCE_STATES, type ResourceState, type StateSegment, type StateSummary, type StateLog, type StateRecorder, type RecordStatesOptions } from './states.js';
+export { recordStates, summarizeStates, statesCSV, stateSummaryCSV } from './state-recorder.js';
 export * from './collide/index.js';
 export { KpiRecorder, toCSV, historyCSV, summary, type KpiDef, type KpiUnit, type KpiRow, type StatSummary } from './export.js';
 export type { SimEvents, HistoryRow } from './simulation.js';
