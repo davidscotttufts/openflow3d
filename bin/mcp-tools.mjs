@@ -527,6 +527,16 @@ function checkValue(v, schema, at, problems) {
   if (Array.isArray(v)) {
     if (schema.minItems !== undefined && v.length < schema.minItems) problems.push(`${at}: needs at least ${schema.minItems} item${schema.minItems > 1 ? 's' : ''}`);
     if (schema.items) v.forEach((x, i) => checkValue(x, schema.items, `${at}[${i}]`, problems));
+  } else if (typeOf(v) === 'object') {
+    // Nested objects are held to their schema at every depth: required keys,
+    // known keys (additionalProperties: false) and each value's own schema.
+    const props = schema.properties ?? {};
+    for (const r of schema.required ?? []) if (v[r] === undefined) problems.push(`${at}.${r}: required`);
+    for (const [k, x] of Object.entries(v)) {
+      if (Object.hasOwn(props, k)) checkValue(x, props[k], `${at}.${k}`, problems);
+      else if (schema.additionalProperties === false) problems.push(`${at}.${k}: unknown key (it takes ${Object.keys(props).join(', ')})${didYouMean(k, Object.keys(props))}`);
+      else if (schema.additionalProperties && typeof schema.additionalProperties === 'object') checkValue(x, schema.additionalProperties, `${at}.${k}`, problems);
+    }
   }
 }
 
