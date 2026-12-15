@@ -71,7 +71,7 @@ operator: {
 
 ## Level of detail
 
-`lod` lists simpler versions for distant views. Each entry applies beyond its `distance` from the camera, in metres; `src: null` means the built-in box. Loads switch per load, every frame, and are still drawn with instancing: one draw call per model part. Keep load models small (hundreds of triangles), because thousands of them can be on screen.
+`lod` lists simpler versions for distant views. Each entry applies beyond its `distance` from the camera, in metres; `src: null` means the built-in box. Loads switch per load, every frame, and are still drawn with instancing: one draw call per model part. In the plan view, which zooms without moving its camera, the distance is that of the 3D camera seeing the same span from straight above: zooming in shows the detailed models, as moving closer does in 3D. Keep load models small (hundreds of triangles), because thousands of them can be on screen.
 
 Only load slots (`load` and `load:<kind>`) use `lod`. Equipment, people and vehicles (`station`, `node:<id>`, `operator`, `aisle.*`, `vehicle:<kind>` and so on) always show their full model: there are far fewer of them than loads, and large layouts are batched instead (see [performance](performance.md)). `lod` on one of those slots is accepted but does nothing, and `loadModels` and `modelLibrary` warn about it.
 

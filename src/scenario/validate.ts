@@ -1,25 +1,15 @@
 import { type Dist, checkDist, mean as distMean } from '../core/dist.js';
 import { editDistance } from '../core/keys.js';
-import { vec3 } from '../core/math.js';
+import { samePlace, openLoop } from '../core/equipment/layout.js';
 import { overlappingShifts } from '../core/shifts.js';
-import { Path } from '../core/path.js';
 import { type PolicyKind, hasPolicy, makePolicy, policyNames } from '../core/policy.js';
 import '../core/policies.js';
 import { SCENARIO_LIMITS } from './limits.js';
 import type { PathSpec, ScenarioSpec } from './spec.js';
+import { ScenarioError, type ScenarioIssue } from './error.js';
+import { buildPath } from './build-path.js';
 
-export interface ScenarioIssue {
-  /** Where the problem is, like "nodes[3].exits[1]". */
-  path: string;
-  message: string;
-}
-
-export class ScenarioError extends Error {
-  constructor(readonly issues: ScenarioIssue[]) {
-    super(`Invalid scenario:\n${issues.map((i) => `  ${i.path}: ${i.message}`).join('\n')}`);
-    this.name = 'ScenarioError';
-  }
-}
+export { ScenarioError, type ScenarioIssue };
 
 export { SCENARIO_LIMITS } from './limits.js';
 
@@ -65,8 +55,7 @@ const KNOWN: Record<string, string[]> = {
  * ("snk.in") passes and reads 0. To catch those, call `validateKpis` after
  * building (or after a run), or use `openflow3d check` or `validate --strict`.
  *
- * A few layout problems only show when the equipment is built (a sorter loop
- * that doesn't close, two fleet waypoints in one place): `buildScenario`
+ * A few layout problems only show when the equipment is built: `buildScenario`
  * reports those as a ScenarioError with the path to the node.
  */
 export function validateScenario(input: unknown): ScenarioIssue[] {
@@ -404,7 +393,7 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
         positive(n, 'bays', p, { int: true, min: 1, max: L.maxBays });
         if (n.depth !== undefined && n.depth !== 1 && n.depth !== 2) err(`${p}.depth`, 'must be 1 or 2');
         if (n.lifts !== undefined && n.lifts !== 1 && n.lifts !== 2) err(`${p}.lifts`, 'must be 1 or 2');
-        if (n.liftLoads !== undefined && !(Number.isInteger(n.liftLoads) && (n.liftLoads as number) >= 1)) err(`${p}.liftLoads`, 'must be a whole number, 1 or more');
+        positive(n, 'liftLoads', p, cap);
         for (const k of ['bayPitch', 'levelHeight', 'firstLevel', 'transferHeight', 'slotDepth']) positive(n, k, p);
         positive(n, 'frontLength', p, { min: 0 });
         const num = (k: string, d: number) => (isNum(n[k]) ? (n[k] as number) : d);
@@ -460,7 +449,10 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
         let loop = Infinity;
         if (isObj(n.path) && issues.length === before) {
           try {
-            loop = buildPath(n.path as unknown as PathSpec).length;
+            const path = buildPath(n.path as unknown as PathSpec);
+            loop = path.length;
+            const open = openLoop(path);
+            if (open) err(`${p}.path`, `must be a closed loop, but it ${open}`);
           } catch {
             loop = Infinity;
           }
@@ -529,7 +521,10 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
             if (!Array.isArray(l) || l.length < 2 || l.length > 3 || (l.length === 3 && l[2] !== 'one-way')) return err(`${p}.lanes[${j}]`, 'must be [from, to] or [from, to, "one-way"]');
             way(l[0], `${p}.lanes[${j}][0]`);
             way(l[1], `${p}.lanes[${j}][1]`);
+            if (typeof l[0] === 'string' && l[0] === l[1]) err(`${p}.lanes[${j}]`, `goes from waypoint "${l[0]}" to itself`);
           });
+        const twin = wp && samePlace(Object.entries(wp).flatMap(([k, v]) => (isPoint(v) ? [[k, { x: (v as number[])[0]!, y: (v as number[])[1]!, z: (v as number[])[2]! }] as [string, { x: number; y: number; z: number }]] : [])));
+        if (twin) err(`${p}.waypoints.${twin[1]}`, `is in the same place as waypoint "${twin[0]}"; merge them or move one`);
         if (isNum(n.vehicles) && n.vehicles > names.length) err(`${p}.vehicles`, `${n.vehicles} vehicles need at least as many waypoints (there are ${names.length})`);
         if (n.homes !== undefined) {
           if (!Array.isArray(n.homes)) err(`${p}.homes`, 'must be a list of waypoint names');
@@ -656,7 +651,7 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
             else if (!Number.isInteger(n) || n < 0 || n >= parts[1]) err(`${p}.target`, `"${id}" has ${parts[0]}s 0–${parts[1] - 1}`);
           } else if (part !== undefined) {
             const n = Number(idx);
-            if (ids.get(id ?? '') !== 'aisle') err(`${p}.target`, `"${id}" is not an aisle, so it has no part "${part}"`);
+            if (ids.get(id ?? '') !== 'aisle') err(`${p}.target`, `"${id}" has no part "${part}" that can fail`);
             else if (part === 'shuttle') {
               if (!Number.isInteger(n) || n < 0 || n >= (levelsOf.get(id!) ?? 0)) err(`${p}.target`, `"${id}" has levels 0–${(levelsOf.get(id!) ?? 1) - 1}`);
             } else if (part === 'lift') {
@@ -723,18 +718,6 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
       });
   }
   return issues;
-}
-
-/** The path a path spec describes (re-exported by build.ts). */
-export function buildPath(p: PathSpec): Path {
-  const b = Path.from(vec3(...p.start), p.heading ?? 0);
-  for (const seg of p.segments) {
-    if ('straight' in seg) b.straight(seg.straight);
-    else if ('arc' in seg) b.arc(seg.arc[0], seg.arc[1], seg.arc[2] ?? 0);
-    else if ('climb' in seg) b.climb(seg.climb[0], seg.climb[1]);
-    else b.to(vec3(...seg.to));
-  }
-  return b.build();
 }
 
 /**

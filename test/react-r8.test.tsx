@@ -85,8 +85,11 @@ describe('KpiPanel options', () => {
   it('a valid sampleEvery still samples', () => {
     const v = new StubView(line());
     const { container } = render(<KpiPanel view={v} sampleEvery={5} refreshMs={0} kpis={kpis} />);
-    v.sim.run(60);
-    v.frame();
+    // A frame every 5 s (round 9: a single jump of 60 s gives one point, not 12 invented ones).
+    for (let i = 0; i < 12; i++) {
+      v.sim.run(5);
+      v.frame();
+    }
     expect(container.querySelector('path')?.getAttribute('d')?.length).toBeGreaterThan(20);
   });
 });

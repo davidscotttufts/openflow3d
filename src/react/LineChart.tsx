@@ -24,7 +24,8 @@ export interface LineChartProps {
 
 /**
  * A small single-series line chart: 2px line, a light baseline and top gridline,
- * the latest value labelled, and a crosshair with a tooltip on hover.
+ * the top of the scale labelled (and the bottom, below zero), and a crosshair
+ * with a tooltip on hover. The latest value is in the accessible description.
  */
 export function LineChart(props: LineChartProps): JSX.Element {
   const { xs, ys } = props;

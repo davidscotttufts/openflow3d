@@ -87,7 +87,7 @@ describe('one spelling per failure target', () => {
   it('the scenario validator refuses them too, with a whole message', () => {
     const spec = (target: string) => ({ version: 1, duration: 10, nodes: [{ type: 'sink', id: 'st' }], failures: [{ target, at: 1, duration: 1 }] });
     for (const t of ['st/', 'st/x/01', 'st/x/1/2']) expect(validateScenario(spec(t)), t).toEqual([{ path: 'failures[0].target', message: expect.stringMatching(/written plainly/) }]);
-    expect(validateScenario(spec('st//1'))).toEqual([{ path: 'failures[0].target', message: '"st" is not an aisle, so it has no part ""' }]);
+    expect(validateScenario(spec('st//1'))).toEqual([{ path: 'failures[0].target', message: '"st" has no part "" that can fail' }]);
   });
 });
 

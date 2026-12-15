@@ -1,0 +1,102 @@
+// `openflow3d deliver`: the per-stop table, JSON, CSV out, CSV in, the
+// improvement heuristic and the errors. Runs the built CLI (dist/).
+import { describe, expect, it } from 'vitest';
+import { distFresh } from './helpers/dist.js';
+import { runNode } from './helpers/spawn.js';
+
+const mod = (m: string) => import(m) as Promise<any>;
+const { mkdtempSync, writeFileSync, readFileSync, existsSync } = await mod('node:fs');
+const { tmpdir } = await mod('node:os');
+const { join } = await mod('node:path');
+
+const built = distFresh();
+const bin = new URL('../bin/openflow3d.mjs', import.meta.url).pathname;
+const dir: string = mkdtempSync(join(tmpdir(), 'of3d-deliver-'));
+const at = (f: string) => join(dir, f);
+const example = (f: string) => new URL(`../docs/cookbook/delivery/${f}`, import.meta.url).pathname;
+const cli = async (...args: string[]) => {
+  const r = await runNode([bin, ...args], { timeout: 55_000 });
+  return { code: r.code ?? -1, out: r.out, err: r.err };
+};
+
+describe.skipIf(!built)('openflow3d deliver', () => {
+  it('prints a per-stop table, totals and the conservation check', async () => {
+    const r = await cli('deliver', example('plan.json'));
+    expect(r.code).toBe(0);
+    expect(r.out).toMatch(/6 stops, 10 pallets in 3 compartments \(frozen, chilled, ambient\), 504 cases/);
+    expect(r.out).toMatch(/^ {2}stop-1 +97 +47 +5 +70\.4% → 58\.6% +47$/m);
+    expect(r.out).toMatch(/Independent check: every count found again/);
+    expect(r.out).toMatch(/^ {2}total +504 +117$/m);
+    expect(r.out).toMatch(/Conservation: all 504 cases unloaded once/);
+    expect(r.out).not.toMatch(/pallet moves/);
+  }, 60_000);
+
+  it('--json is the simulateDelivery result; the CSV plan gives the same figures', async () => {
+    const a = JSON.parse((await cli('deliver', example('plan.json'), '--json', '--access')).out);
+    expect(a.totals).toMatchObject({ cases: 504, unloaded: 504, rehandled: 117, palletMoves: 13 });
+    expect(a.conservation.ok).toBe(true);
+    expect(a.stops).toHaveLength(6);
+    const b = JSON.parse((await cli('deliver', example('plan.csv'), '--json', '--access')).out);
+    expect(b.stops).toEqual(a.stops);
+    expect(b.totals).toEqual(a.totals);
+  }, 60_000);
+
+  it('times, --csv out, and --improve with -o', async () => {
+    const r = await cli('deliver', example('plan.json'), '--access', '--handle', '6', '--rehandle', '15', '--pallet-move', '60', '--csv', at('stops.csv'), '--improve', '-o', at('better.json'));
+    expect(r.code).toBe(0);
+    // 504 × 6 + 117 × 15 + 13 × 60
+    expect(r.out).toMatch(new RegExp(`^ {2}total +504 +117 +13 +${504 * 6 + 117 * 15 + 13 * 60}$`, 'm'));
+    const d = JSON.parse((await cli('deliver', example('plan.json'), '--doors', '--rule', 'rests-on', '--timing', '--json')).out);
+    expect(d.options).toMatchObject({ access: 'doors', rule: 'rests-on', timing: true });
+    expect(d.totals.rehandled).toBe(105);
+    // A layer 15 mm above the shorter cases under it: refused at the default 5 mm, accepted with --support-tolerance.
+    const gapped = JSON.parse(readFileSync(example('plan.json'), 'utf8'));
+    gapped.cases = [
+      { id: 'low', size: [0.4, 0.4, 0.235], position: [0, 0, 0], pallet: 'F1', order: 'o', stop: 'stop-1' },
+      { id: 'top', size: [0.4, 0.4, 0.2], position: [0, 0, 0.25], pallet: 'F1', order: 'o', stop: 'stop-2' },
+      ...gapped.stops.slice(2).map((s: string, i: number) => ({ id: `x${i}`, size: [0.2, 0.2, 0.2], position: [1, 0.6, 0], pallet: gapped.pallets[i].id, order: 'o', stop: s })),
+      ...gapped.pallets.slice(4).map((p: { id: string }, i: number) => ({ id: `y${i}`, size: [0.2, 0.2, 0.2], position: [0, 0, 0], pallet: p.id, order: 'o', stop: 'stop-6' })),
+    ];
+    writeFileSync(at('gapped.json'), JSON.stringify(gapped));
+    const refused = await cli('deliver', at('gapped.json'));
+    expect(refused.code).toBe(1);
+    expect(refused.err).toMatch(/cases\[1\]\.position: case "top" floats: .* more than supportTolerance 0\.005 m/);
+    const g = JSON.parse((await cli('deliver', at('gapped.json'), '--support-tolerance', '0.02', '--rule', 'rests-on', '--json')).out);
+    expect(g.options).toMatchObject({ supportTolerance: 0.02, tolerance: 0.001 });
+    expect(g.stops[0].rehandledIds).toEqual(['top']);
+    expect((await cli('deliver', at('gapped.json'), '--support-tolerance', '0.5')).err).toMatch(/--support-tolerance must be at most 0\.1/);
+    expect(d.stops[0].events[0]).toMatchObject({ kind: 'park', t0: 0, t1: 120 });
+    expect(d.stops.every((s: { trips: number }) => s.trips > 0)).toBe(true);
+    expect(d.check).toEqual({ ok: true, mismatches: [] });
+    expect(d.stops[0]).toMatchObject({ spread: expect.any(Number), palletsTouched: expect.any(Number) });
+    expect((await cli('deliver', example('plan.json'), '--doors', '--access')).err).toMatch(/not both/);
+    expect((await cli('deliver', example('plan.json'), '--rule', 'top')).err).toMatch(/--rule must be above or rests-on/);
+    expect(r.out).toMatch(/Improvement \(a greedy heuristic, not an optimum\): rehandles 117 → 28, pallet moves \(counted with --access\) 13 → 7/);
+    expect(readFileSync(at('stops.csv'), 'utf8').split('\n')[0]).toMatch(/^stop,stop_seq,pallet,compartment,unloaded,rehandled/);
+    const again = JSON.parse((await cli('deliver', at('better.json'), '--json', '--access')).out);
+    expect(again.totals).toMatchObject({ rehandled: 28, palletMoves: 7 });
+  }, 60_000);
+
+  it('errors: an invalid plan names each path (and the CSV line); bad flags', async () => {
+    const plan = JSON.parse(readFileSync(example('plan.json'), 'utf8'));
+    plan.cases[3].position[2] = 5;
+    writeFileSync(at('bad.json'), JSON.stringify(plan));
+    const r = await cli('deliver', at('bad.json'));
+    expect(r.code).toBe(1);
+    expect(r.err).toMatch(/not a valid load plan:\n {2}cases\[3\]\.position: .*maxHeight/);
+    const csv = readFileSync(example('plan.csv'), 'utf8').split('\n');
+    csv[2] = csv[2].replace(/,stop-5,5,/, ',stop-9,5,');
+    writeFileSync(at('bad.csv'), csv.join('\n'));
+    const c = await cli('deliver', at('bad.csv'));
+    expect(c.code).toBe(1);
+    expect(c.err).toMatch(/line 3: stop_seq 5 is stop "stop-5" on an earlier row, not "stop-9"/);
+    expect((await cli('deliver')).err).toMatch(/give one load plan file/);
+    expect((await cli('deliver', example('plan.json'), '-o', at('x.json'))).err).toMatch(/give --improve too/);
+    expect((await cli('deliver', example('plan.json'), '--pallet-move', '5')).err).toMatch(/give --access or --doors too/);
+    expect((await cli('deliver', example('plan.json'), '--handle', '-1')).code).toBe(1);
+    expect((await cli('deliver', example('plan.json'), '--seed', '1')).err).toMatch(/--seed does not apply to deliver/);
+    expect((await cli('deliver', example('plan.json'), '--csv', example('plan.json'))).code).toBe(1);
+    expect(existsSync(at('x.json'))).toBe(false);
+    expect((await cli('--help')).out).toMatch(/openflow3d deliver <plan\.json\|plan\.csv>/);
+  }, 60_000);
+});

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// Round-8 grading findings in the renderer: Shift+S in the walk view, Escape
+// Round-8 grading findings in the renderer: the summary key in the walk view, Escape
 // with a rider selected, the speed keys outside 1–500×, overlay callbacks that
 // aren't functions, calls after dispose, select() validation, rider names in
 // Strings, the stats box over the heat legend, the default bottleneck
@@ -64,11 +64,17 @@ const press = (v: FlowView, key: string, init: KeyboardEventInit = {}) => {
 const live = (c: HTMLElement) => c.querySelector('[aria-live="polite"]')!.textContent;
 const tick = () => new Promise((r) => setTimeout(r, 0));
 
-describe('S and Shift+S', () => {
-  it('in the walk view S walks back and Shift+S reads the summary; elsewhere S reads it', async () => {
+describe('S, Shift+S and I', () => {
+  it('in the walk view S and Shift+S walk back; I reads the summary in every view; elsewhere S reads it too', async () => {
     const { v, container } = view();
+    const held = () => [...(v as unknown as { walkKeys: Set<string> }).walkKeys].sort();
     v.seek(20);
     press(v, 's', { code: 'KeyS' });
+    await tick();
+    expect(live(container)).toBe(v.summary());
+    v.announce('cleared');
+    await tick();
+    press(v, 'i', { code: 'KeyI' });
     await tick();
     expect(live(container)).toBe(v.summary());
     v.walkTo({ x: 2, z: 3 }, 0);
@@ -79,17 +85,32 @@ describe('S and Shift+S', () => {
     await tick();
     expect(live(container)).toBe('cleared');
     v.renderer.domElement.dispatchEvent(new KeyboardEvent('keyup', { key: 's', code: 'KeyS' }));
-    // Shift+S reads it, and doesn't walk.
+    // Shift (hurry) and S: hurries back, reads nothing (round 9: Shift+S read the summary here).
+    press(v, 'Shift', { code: 'ShiftLeft', shiftKey: true });
     const e = press(v, 'S', { code: 'KeyS', shiftKey: true });
     await tick();
     expect(e.defaultPrevented).toBe(true);
+    expect(live(container)).toBe('cleared');
+    expect(held()).toEqual(['s', 'shift']);
+    v.renderer.domElement.dispatchEvent(new KeyboardEvent('keyup', { key: 'S', code: 'KeyS' }));
+    v.renderer.domElement.dispatchEvent(new KeyboardEvent('keyup', { key: 'Shift', code: 'ShiftLeft' }));
+    // I reads it in the walk view too, and doesn't walk.
+    const i = press(v, 'i', { code: 'KeyI' });
+    await tick();
+    expect(i.defaultPrevented).toBe(true);
     expect(live(container)).toBe(v.summary());
-    expect(v.walkKey('s', false)).toBe(false); // S was not held down
+    expect(held()).toEqual([]);
+    // Q and E still turn.
+    press(v, 'q', { code: 'KeyQ' });
+    press(v, 'e', { code: 'KeyE' });
+    expect(held()).toEqual(['e', 'q']);
   });
 
   it('the keyboard help and the walk view text say so', () => {
-    expect(defaultStrings.keyboardHelp).toMatch(/Shift\+S in the walk view/);
-    expect(defaultStrings.viewWalk).toMatch(/Shift\+S reads a summary/);
+    expect(defaultStrings.keyboardHelp).toMatch(/I reads a summary \(so does S, except in the walk view, where S walks back\)/);
+    expect(defaultStrings.keyboardHelp).not.toMatch(/Shift\+S/);
+    expect(defaultStrings.viewWalk).toMatch(/Q and E turn, Shift hurries, I reads a summary/);
+    expect(defaultStrings.viewWalk).not.toMatch(/Shift\+S/);
   });
 });
 

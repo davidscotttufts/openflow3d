@@ -326,7 +326,7 @@ describe.skipIf(!built)('CLI: one-line errors, bounds, import, assets, build', (
   it('prints a library error as one line, and the stack only with --debug', () => {
     const w = cli('compare', S, S, '--duration', '100', '--warmup', '200');
     expect(w.code).toBe(1);
-    expect(w.err).toBe('openflow3d compare: compareScenarios: warmup must be less than the duration (100 s), not 200 s\n');
+    expect(w.err).toBe('openflow3d compare: warmup must be less than the duration (100 s), not 200 s\n');
     const d = cli('compare', S, S, '--duration', '100', '--warmup', '200', '--debug');
     expect(d.code).toBe(1);
     expect(d.err).toMatch(/\n\s+at /);
