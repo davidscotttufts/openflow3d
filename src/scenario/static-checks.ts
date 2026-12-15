@@ -24,7 +24,8 @@ const PITCH_SHARE = 1;
 /** Load length when a source does not give one (Load's default). */
 const LOAD_LENGTH = 0.6;
 
-const r3 = (x: number) => Math.round(x * 1000) / 1000;
+/** Three decimals; a small positive figure keeps two significant figures instead of showing as 0. */
+const r3 = (x: number) => (x > 0 && x < 5e-4 ? +x.toPrecision(2) : Math.round(x * 1000) / 1000);
 
 /**
  * Checks of a valid scenario that need no run:

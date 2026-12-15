@@ -404,7 +404,7 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
         positive(n, 'bays', p, { int: true, min: 1, max: L.maxBays });
         if (n.depth !== undefined && n.depth !== 1 && n.depth !== 2) err(`${p}.depth`, 'must be 1 or 2');
         if (n.lifts !== undefined && n.lifts !== 1 && n.lifts !== 2) err(`${p}.lifts`, 'must be 1 or 2');
-        if (n.liftLoads !== undefined && !(Number.isInteger(n.liftLoads) && (n.liftLoads as number) >= 1)) err(`${p}.liftLoads`, 'must be a whole number, 1 or more');
+        positive(n, 'liftLoads', p, cap);
         for (const k of ['bayPitch', 'levelHeight', 'firstLevel', 'transferHeight', 'slotDepth']) positive(n, k, p);
         positive(n, 'frontLength', p, { min: 0 });
         const num = (k: string, d: number) => (isNum(n[k]) ? (n[k] as number) : d);
