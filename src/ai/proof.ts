@@ -132,6 +132,10 @@ export interface Proof {
   digest: string;
 }
 
+/** The confidence levels tCritical has a table for. */
+const LEVELS = [0.9, 0.95, 0.99];
+const LEVEL_TEXT = '0.9, 0.95 or 0.99';
+
 const RANK: Record<CheckStatus, number> = { pass: 0, skip: 0, warn: 1, fail: 2 };
 /** The verdict a proof's checks, determinism and self-test give: the worst of them. */
 const verdictOf = (p: Pick<Proof, 'determinism' | 'checks' | 'selfTest'>): ProofStatus => {
@@ -340,6 +344,7 @@ export function proveScenario(scenario: unknown, opts: ProofOptions = {}): Proof
   if (!Array.isArray(seeds) || !seeds.length || seeds.some((s) => !Number.isInteger(s) || s < 0 || s > SCENARIO_LIMITS.maxSeed) || new Set(seeds).size !== seeds.length)
     throw new Error(`proveScenario: seeds must be a non-empty list of distinct whole numbers from 0 to ${SCENARIO_LIMITS.maxSeed}`);
   const level = opts.level ?? 0.95;
+  if (!LEVELS.includes(level)) throw new Error(`proveScenario: level must be ${LEVEL_TEXT} (a confidence level), not ${String(opts.level)}`);
   const precision = opts.precision ?? 0.1;
   if (!(precision > 0 && precision <= 1)) throw new Error(`proveScenario: precision must be a share between 0 and 1 (0.1 is ±10%), not ${String(opts.precision)}`);
   const checks: ProofCheck[] = [];
@@ -518,6 +523,20 @@ function proofShape(p: Proof): string | null {
   if (!obj(s) || !Array.isArray(s!.seeds) || typeof s!.duration !== 'number' || typeof s!.warmup !== 'number') return 'no settings (seeds, duration, warm-up)';
   if (!obj(r) || typeof r!.seed !== 'number' || typeof r!.fingerprint !== 'string') return 'no reference run (seed, fingerprint)';
   for (const k of ['references', 'equipment', 'checks', 'kpis', 'selfTest', 'limits'] as const) if (!Array.isArray(p[k])) return `no ${k} list`;
+  // Each entry as the page's panel, proofReport and a full verify read it: a null KPI broke the page halfway.
+  const str = (x: unknown) => typeof x === 'string';
+  const num = (x: unknown) => typeof x === 'number';
+  const numOrNull = (x: unknown) => x === null || num(x);
+  const d = p.determinism as Partial<Proof['determinism']> | undefined;
+  if (!obj(d) || !str(d!.detail)) return 'no determinism (status, detail)';
+  if (!obj(r!.kpis)) return 'no reference run KPIs';
+  const bad = (k: string, test: (x: any) => boolean) => ((p as any)[k] as unknown[]).some((x) => !obj(x) || !test(x));
+  if (bad('kpis', (k) => str(k.name) && num(k.n) && numOrNull(k.mean) && numOrNull(k.half) && numOrNull(k.low) && numOrNull(k.high))) return 'a KPI that is not { name, n, mean, half, low, high }';
+  if (bad('checks', (c) => str(c.name) && str(c.detail))) return 'a check that is not { name, status, detail }';
+  if (bad('references', (x) => str(x.kpi) && num(x.value) && str(x.source) && (x.tolerance === undefined || num(x.tolerance)))) return 'an outside figure that is not { kpi, value, source }';
+  if (bad('equipment', (e) => str(e.node) && str(e.id) && str(e.version))) return 'an equipment row that is not { node, id, version }';
+  if (bad('selfTest', (x) => str(x.name) && num(x.expected) && num(x.got) && num(x.error))) return 'a self-test row that is not { name, expected, got, error }';
+  if (p.limits.some((l) => !str(l))) return 'a limit that is not text';
   return null;
 }
 
@@ -533,7 +552,8 @@ function settingsProblem(p: Proof): string | null {
   if (!seeds.length || seeds.length > MAX_PROOF_SEEDS || seeds.some((x) => !Number.isSafeInteger(x) || x < 0 || x > maxSeed) || new Set(seeds).size !== seeds.length)
     return `its seeds must be 1 to ${MAX_PROOF_SEEDS} distinct whole numbers from 0 to ${maxSeed}`;
   if (p.reference.seed !== seeds[0]) return `its reference run must be on its first seed (${seeds[0]}), not ${p.reference.seed}`;
-  if (!(level > 0 && level < 1) || !(precision > 0 && precision <= 1)) return 'its level and precision must be shares between 0 and 1';
+  if (!LEVELS.includes(level)) return `its level must be ${LEVEL_TEXT}, not ${level}`;
+  if (!(precision > 0 && precision <= 1)) return 'its precision must be a share between 0 and 1';
   const statuses = [p.determinism?.status, ...p.checks.map((c) => c?.status)];
   if (statuses.some((x) => !Object.hasOwn(RANK, x as string))) return 'every check status must be pass, warn, fail or skip';
   return null;
@@ -595,8 +615,13 @@ export function verifyProof(scenario: unknown, proof: Proof, opts: { full?: bool
       const { verdict: _v, ...rest } = p;
       return proofDigest({ ...rest, engine: proof.engine, equipment: [], checks: p.checks.filter((c) => !c.name.startsWith('equipment')), limits: p.limits.filter((l) => !estimate(l)) } as unknown as Proof);
     };
-    if (comparable(again) !== comparable(proof)) problems.push('Proving the scenario again with the same settings gives different evidence than the proof records.');
-    else if (partial) {
+    if (comparable(again) !== comparable(proof)) {
+      problems.push('Proving the scenario again with the same settings gives different evidence than the proof records.');
+      // An honest proof made with other records reads as tampered: name the records that were not given.
+      const absent = proof.equipment.filter((e) => !opts.equipment?.some((r) => r.id === e.id && r.version === e.version));
+      if (opts.equipment && absent.length)
+        problems.push(`The records given do not include ${[...new Set(absent.map((e) => `${e.id} ${e.version}`))].join(', ')}, which the proof names: give the equipment records it was made with.`);
+    } else if (partial) {
       rerun = false;
       notes.push('The equipment records were not given, so the equipment checks, and the verdict that rests on them, were not proved again: give the records to prove it in full.');
     }

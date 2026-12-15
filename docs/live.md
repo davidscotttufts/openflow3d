@@ -25,8 +25,10 @@ const conn = connectMqtt('wss://broker.example.com/mqtt', {
   `<id>.outOfOrder` (a report's `seq`, the VDA 5050 `headerId`, is not above
   the vehicle's last one; a fall of more than 1000 counts as a restart),
   `<id>.invalid` (not an object, no `id`, position or yaw not finite, `driving`
-  or `loaded` not true or false, or `info` not an object) and `<id>.dropped` (a new vehicle
-  over `max`, default 64).
+  or `loaded` not true or false, `info` not an object, `error` not a string
+  or null, or `seq` not a finite number) and `<id>.dropped` (a new vehicle
+  over `max`, default 64). A report more than 5 m from the shown position is a
+  relocation: the vehicle is shown there at once, not eased.
 - **vda5050Report** reads a VDA 5050 v2 `state` message: `agvPosition`
   (map y becomes world −z; theta counter-clockwise), `driving`, `loads`,
   `batteryState`, and `errors` (FATAL as a fault; `warnings: true` adds
@@ -56,7 +58,8 @@ const conn = connectMqtt('wss://broker.example.com/mqtt', {
   `onStatus` as `'error'`, and later messages are still delivered (WebSocket
   and MQTT). A connection's `open` is true while connected; for MQTT that is
   once the broker has accepted the connection (CONNACK), not when the socket
-  opens.
+  opens. A second CONNACK on the same connection is ignored: it does not
+  subscribe again or start another keep-alive timer.
 - A vehicle id may be a string or a number; `1` and `"1"` are the same vehicle,
   shown with the id `"1"`.
 - Options are checked when you create things, and a bad one throws at once
