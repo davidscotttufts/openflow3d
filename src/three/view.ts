@@ -193,10 +193,10 @@ export class FlowView {
   private readonly tooltipEl: HTMLDivElement | null;
   private readonly labelEl: HTMLDivElement;
   private calloutOpts: { threshold: number; max: number } | null = null;
-  private readonly callouts: { el: HTMLDivElement; at: Vector3 | null }[] = [];
+  private readonly callouts: Pinned[] = [];
   private markerFn: ((sim: Simulation) => readonly ViewMarker[]) | null = null;
   /** Marker labels: the element, its anchor, its estimated size in px (from its text, no layout read) and a leader line, made when first needed. */
-  private readonly markerEls: { el: HTMLDivElement; at: Vector3; w: number; h: number; leader?: HTMLDivElement }[] = [];
+  private readonly markerEls: Pinned[] = [];
   private readonly describe: (load: Load, sim: Simulation) => string;
   private readonly describeNode: (node: FlowNode, sim: Simulation) => string | null;
   private pointerMoved = false;
@@ -1484,7 +1484,7 @@ export class FlowView {
         this.markerFn = was;
         throw e;
       }
-    else for (const m of this.markerEls) for (const e of [m.el, m.leader]) if (e) e.style.display = 'none';
+    else this.markerEls.forEach(hidePinned);
   }
 
   private updateMarkers(): void {
@@ -1499,21 +1499,12 @@ export class FlowView {
     }
     this.markerEls.forEach((m, i) => {
       const k = list[i];
-      if (!k) {
-        for (const e of [m.el, m.leader]) if (e) e.style.display = 'none';
-        return;
-      }
+      if (!k) return hidePinned(m);
       if (!(Number.isFinite(k.at?.x) && Number.isFinite(k.at?.y) && Number.isFinite(k.at?.z)))
         throw new TypeError(`FlowView.setMarkers: marker ${i} needs at: { x, y, z } with finite numbers, got ${shown(k.at)}`);
       if (typeof k.text !== 'string') throw new TypeError(`FlowView.setMarkers: marker ${i} needs text, got ${shown(k.text)}`);
       if (k.color != null && k.color !== (k.color & 0xffffff)) throw new TypeError(`FlowView.setMarkers: marker ${i} needs color: a number 0xRRGGBB, got ${shown(k.color)}`);
-      if (m.el.textContent !== k.text) {
-        m.el.textContent = k.text;
-        // 12px text, 1.4 line height, 6 × 9 px padding and a 3 px border: about 6.6 px a character.
-        const lines: string[] = k.text.split('\n');
-        m.w = Math.max(...lines.map((l) => l.length)) * 6.6 + 21;
-        m.h = lines.length * 16.8 + 12;
-      }
+      setPinnedText(m, k.text);
       const border = `3px solid #${(k.color ?? this.theme.highlight).toString(16).padStart(6, '0')}`;
       if (m.el.style.borderLeft !== border) m.el.style.borderLeft = border;
       m.el.style.display = 'block';
@@ -1523,9 +1514,13 @@ export class FlowView {
   }
 
   private placeMarkers(): void {
-    if (!this.markerFn) return;
-    const shown: { m: FlowView["markerEls"][number]; x: number; y: number; z: number; i: number; dy: number }[] = [];
-    this.markerEls.forEach((m, i) => {
+    if (this.markerFn) this.placePinned(this.markerEls);
+  }
+
+  /** Put labels at their points on screen, moved apart where they would overlap. */
+  private placePinned(labels: Pinned[]): void {
+    const shown: { m: Pinned; x: number; y: number; z: number; i: number; dy: number }[] = [];
+    labels.forEach((m, i) => {
       if (m.el.style.display === 'none') return;
       const [x, y, z] = this.onScreen(m.at, m.el);
       if (z <= 1) shown.push({ m, x, y, z, i, dy: 0 });
@@ -1582,7 +1577,7 @@ export class FlowView {
       if (max !== undefined && !(Number.isInteger(max) && max >= 0)) throw new RangeError(`FlowView.setBottlenecks: max must be a whole number >= 0, got ${String(max)}`);
     }
     this.calloutOpts = on ? { threshold: (on === true ? undefined : on.threshold) ?? 0.85, max: (on === true ? undefined : on.max) ?? 3 } : null;
-    if (!this.calloutOpts) for (const c of this.callouts) c.el.style.display = 'none';
+    if (!this.calloutOpts) this.callouts.forEach(hidePinned);
     else this.updateCallouts();
   }
 
@@ -1604,29 +1599,20 @@ export class FlowView {
       const el = overlay(this.container, 'of3d-bottleneck', this.theme);
       el.style.borderLeft = '3px solid #d2491b';
       el.setAttribute('aria-hidden', 'true');
-      this.callouts.push({ el, at: null });
+      this.callouts.push({ el, at: new Vector3(), w: 0, h: 0 });
     }
     this.callouts.forEach((c, i) => {
       const b = list[i];
-      if (!b) {
-        c.el.style.display = 'none';
-        c.at = null;
-        return;
-      }
-      const text = this.strings.bottleneck(b.id, Math.round(b.value * 100), b.kind);
-      if (c.el.textContent !== text) c.el.textContent = text;
+      const at = b && this.heatLayer.anchor(b.id);
+      if (!at) return hidePinned(c);
+      setPinnedText(c, this.strings.bottleneck(b.id, Math.round(b.value * 100), b.kind));
       c.el.style.display = 'block';
-      c.at = this.heatLayer.anchor(b.id);
+      c.at.copy(at);
     });
   }
 
   private placeCallouts(): void {
-    if (!this.calloutOpts) return;
-    for (const c of this.callouts) {
-      if (!c.at || c.el.style.display === 'none') continue;
-      const [x, y] = this.onScreen(c.at, c.el);
-      c.el.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px) translate(-50%, -100%)`;
-    }
+    if (this.calloutOpts) this.placePinned(this.callouts);
   }
 
   /** A world point in the container's pixels, and its depth (> 1: off screen, where `el` is hidden). */
@@ -1936,8 +1922,7 @@ export class FlowView {
     this.materials.dispose();
     this.heatLayer.dispose();
     this.labelEl.remove();
-    for (const c of this.callouts) c.el.remove();
-    for (const m of this.markerEls) m.el.remove(), m.leader?.remove();
+    for (const m of [...this.callouts, ...this.markerEls]) m.el.remove(), m.leader?.remove();
     this.legendEl.remove();
     this.tooltipEl?.remove();
     this.liveEl.remove();
@@ -1971,6 +1956,22 @@ const walkKeyOf = (e: KeyboardEvent): string => (/^Key[A-Z]$/.test(e.code ?? '')
 const HEAT_KINDS: readonly HeatKind[] = ['congestion', 'utilisation'];
 const WALK_KEYS = new Set(['arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'w', 'a', 's', 'd', 'q', 'e', 'shift']);
 const FLOOR = new Plane(new Vector3(0, 1, 0), 0);
+/** A label pinned to a point in the scene (a marker or a bottleneck callout), its size in px and its leader line. */
+type Pinned = { el: HTMLDivElement; at: Vector3; w: number; h: number; leader?: HTMLDivElement };
+
+const hidePinned = (m: Pinned): void => {
+  for (const e of [m.el, m.leader]) if (e) e.style.display = 'none';
+};
+
+function setPinnedText(m: Pinned, text: string): void {
+  if (m.el.textContent === text) return;
+  m.el.textContent = text;
+  // 12px text, 1.4 line height, 6 × 9 px padding and a 3 px border: about 6.6 px a character.
+  const lines = text.split('\n');
+  m.w = Math.max(...lines.map((l) => l.length)) * 6.6 + 21;
+  m.h = lines.length * 16.8 + 12;
+}
+
 const LOD_EYE = new Object3D();
 const _screen = new Vector3();
 
