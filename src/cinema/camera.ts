@@ -220,9 +220,15 @@ export class CameraPath {
     return { position, target: lerp3(prev.target, own.target, u), ...(fov !== undefined ? { fov } : {}), shot: i };
   }
 
-  /** The caption in force at time t: the current shot's title and caption, if it has either. */
+  /**
+   * The caption in force at time t: the current shot's title and caption, if
+   * it has either. During a blend the words change halfway, with the picture.
+   */
   captionAt(t: number): { title?: string; caption?: string } | null {
-    const s = this.shotAt(t);
+    const i = this.shotIndex(t);
+    const now = i < 0 ? null : this.shots[i]!;
+    const blend = now && typeof now.transition === 'object' ? now.transition.blend : 0;
+    const s = now && i > 0 && t - now.start < blend / 2 ? this.shots[i - 1]! : now;
     return s && (s.title || s.caption) ? { ...(s.title ? { title: s.title } : {}), ...(s.caption ? { caption: s.caption } : {}) } : null;
   }
 

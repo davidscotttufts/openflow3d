@@ -21,17 +21,18 @@ carries it (`scene-cinema.js`).
 
 ## Quick start
 
-The demo is a small distribution centre. A truck arrives and reverses onto a
-dock. Cartons are picked along a belt, palletized and stretch wrapped. An AGV
-takes the pallets into the trailer.
+The demo is a small distribution centre, from the yard to the trailer. A truck
+arrives and reverses onto a dock. Cartons are picked along a belt, palletized
+by a robot and stretch wrapped. AGVs take the pallets to the dock, where a
+forklift loads the trailer.
 
 ```sh
 npx openflow3d build examples/cinema/distribution-centre.json \
   --cinema examples/cinema/distribution-centre-film.json \
-  --models examples/cinema/models.json -o film.html
+  --assets examples/assets --budget 12000 -o film.html
 
-# Play it: open film.html. Or render it to video (Playwright and ffmpeg):
-node examples/capture/capture.mjs film.html film.mp4 --to 375 --speed 6 --fps 30 --width 1920 --height 1080 --gpu
+# Play it: open film.html. Or render its cut to video (Playwright and ffmpeg):
+node examples/capture/capture.mjs film.html film.mp4 --edit --fps 30 --width 1920 --height 1080 --gpu
 ```
 
 `npm run demo` also writes `site/cinema.html`, the live version: play, seek,
@@ -50,7 +51,7 @@ stations, AGVs), and take the camera or give it back.
   "building": { "x0": -33, "x1": 14, "z0": 0, "z1": 22, "height": 9, "openings": [{ "wall": "z1", "at": 3, "height": 4.2 }] },
   "cutaway": { "open": [[95, 0], [125, 1]] },
   "fadeWalls": true,
-  "sky": { "hour": [[0, 7], [375, 10]], "seed": 7, "weather": { "cloud": 0.2 } },
+  "sky": { "hour": [[0, 7], [900, 10]], "seed": 7, "weather": { "cloud": 0.2 } },
   "camera": { "shots": [
     { "kind": "orbit", "start": 0, "end": 30, "around": [-9, 0, 18], "radius": 60, "height": 26, "from": 50, "to": 85, "title": "Morning" },
     { "kind": "follow", "start": 30, "end": 62, "target": "truck:out-1", "back": -21, "up": 6, "side": 9, "transition": { "blend": 5 } }
@@ -65,7 +66,12 @@ stations, AGVs), and take the camera or give it back.
 | `quality` | `draft`, `standard`, `final` or `phone` |
 | `trucks` | `true`, or a list of dock ids: trucks that really drive to those doors |
 | `wrappers` | Stations to draw as stretch wrappers |
-| `building` | A plain shell: footprint, `height`, `storeys`, `openings`, colours. `yardColor` lays asphalt outside it |
+| `building` | A shell: footprint, `height`, `storeys`, `openings`, colours. `"style": "warehouse"` dresses it: cladding, parapet, dock shelters, roof steel, lights, and a blank sign for a logo. `yardColor` lays asphalt outside it |
+| `yard`, `interior`, `people`, `loaders` | [What fills the scene](#filling-the-scene) |
+| `look` | [Light and lens](#light-and-lens) |
+| `theme`, `models` | [Your brand and your models](#your-brand-and-your-models) |
+| `xray` | How see-through the trailers are, 0 to 1 |
+| `edit` | [The finished cut](#the-cut) |
 | `cutaway` | Lifts the roof and upper storeys: `open` from 0 to 1 |
 | `fadeWalls` | Fades the side of the building between the camera and its subject. `amount` sets when |
 | `captions` | Each shot's `title` and `caption` on screen. They are left out of captured frames unless you set `"always"` |
@@ -82,6 +88,107 @@ camera.shots[1].target: no dock "out-9" in the scenario
 
 The scenario format itself is unchanged. It is frozen for 1.0, so a film is a
 file of its own, not a scenario field.
+
+## Filling the scene
+
+Nothing here is drawn unless the script asks for it.
+
+```json
+"building": { "x0": -34, "x1": 30, "z0": -8, "z1": 22, "height": 8, "style": "warehouse",
+  "openings": [{ "wall": "z1", "at": 3, "kind": "dock", "label": "7" }, { "wall": "z1", "at": 8, "kind": "dock", "closed": true, "trailer": true }] },
+"yard": true,
+"interior": {
+  "racks": [{ "x0": -30, "x1": -10, "z0": -6, "z1": 6, "along": "z", "levels": 4 }],
+  "zones": [{ "kind": "walkway", "x0": -30, "x1": 20, "z0": 7, "z1": 8.4 }],
+  "columns": [10, 10]
+},
+"people": [
+  { "action": "walk", "path": [[-20, 8], [10, 8]], "loop": true },
+  { "action": "work", "path": [[-4, 11]], "facing": 90 }
+],
+"loaders": ["out-1"]
+```
+
+- **`yard`** is at dock height (1.2 m below the floor): marked bays, a road,
+  parked trailers, lights, a fence and trees.
+- **`interior`** holds blocks of racking with stock, floor zones (`staging`,
+  `hatch`, `walkway`), pallets on the floor (`stock`), guard `rails` and
+  `columns`. No column stands on a `clear` point.
+- **`people`** `walk`, `carry`, `push`, `stand`, `work` or `lift`. They follow
+  `path` from `start`, at `speed`. They are scenery: the simulation doesn't
+  know them.
+- **`loaders`** give an outbound dock a forklift. It takes each pallet from
+  where the simulation left it to its place in the trailer, one `forkRun` after
+  another, and is done before the truck leaves. `loader:<dock>` is a camera
+  target.
+
+## Light and lens
+
+`"look": true`, or a `preset` (`natural`, `golden`, `interior`, `crisp`) with
+any of its numbers changed:
+
+```json
+"look": { "preset": "golden", "interior": [[130, 0], [130, 1], [640, 1], [640, 0]], "blur": 0.4 }
+```
+
+The scene is then lit by its own sky (an environment map made from it), with
+ambient occlusion, glow, depth of field and grading. `interior` goes from
+daylight (0) to a hall's lights (1); two pairs at one time change it on a cut.
+The others are `exposure`, `contrast`, `saturation`, `warmth`, `bloom`,
+`occlusion`, `vignette`, `blur` and `focus`. The `phone` preset keeps the
+lighting and leaves out the rest.
+
+## Your brand and your models
+
+`theme` dresses the generic parts; `models` replaces them with your files.
+
+```json
+"theme": {
+  "colors": { "accent": "#0057b8", "wall": "#eceff1", "cab": "#0057b8" },
+  "logo": { "src": "logo.svg" },
+  "surfaces": { "floor": { "map": "floor.webp", "tile": 4 }, "yard": { "texture": 0.5 } }
+},
+"models": {
+  "tractor": { "src": "our-truck.glb", "rotateY": 180, "hitch": 5.9 },
+  "forklift": { "src": "our-forklift.glb", "reach": 0.9, "forks": "mast" },
+  "person": "people/",
+  "node:wrapper": "our-wrapper.glb"
+}
+```
+
+- Colours are `0xRRGGBB` numbers or `"#rrggbb"`; `DEFAULT_COLORS` lists them.
+  Surfaces are `floor`, `wall`, `yard`, `apron` and `grass`. Their textures are
+  made in the page, so they add no files.
+- Model keys are `tractor`, `trailer`, `forklift`, `agv`, `person`, `pallet`,
+  `case`, or any model slot of the view (`node:<id>`, `load:<kind>`). Without a
+  file, the built-in shape stands in.
+- `person` takes a file, a list of them, or a folder with openflow3d's own
+  people files (`PEOPLE_FILES`).
+- For a forklift, `reach` is how far forward the middle of its load is, and
+  `forks` is what lifts: a part's name or, for a model in one piece, how many
+  metres forward its forks begin.
+- **Your files stay yours.** `openflow3d build` reads them from `--assets
+  <folder>` (or beside the script) and puts them in the page. They never need
+  to be in a public repository, but whoever has the page has the models.
+- **Credits.** Each model's own credit line comes back as `credits`, and a
+  built page shows them under "Model credits". CC BY models, such as
+  `semi-truck.glb` and `forklift.glb`, need theirs shown with the film.
+
+Models make a page large: the demo is about 9.4 MB, so it needs `--budget`.
+
+## The cut
+
+`edit` is the finished film: stretches of simulation time and how fast each
+plays. A page plays it while the film has the camera; `capture.mjs --edit`
+renders it.
+
+```json
+"edit": [{ "from": 46, "to": 55, "rate": 1.5 }, { "from": 163, "to": 171 }]
+```
+
+Keep each clip inside one shot, so a caption never runs over the next picture.
+In code, `filmEdit(script.edit).simTime(s)` is the simulation time to draw `s`
+seconds into the film. In a page it is `window.filmEdit`.
 
 ## Shots
 
@@ -101,7 +208,7 @@ A shot starts with a cut, or with `"transition": { "blend": 3, "arc": 4 }`: a
 `linear`, `smooth`, `in`, `out`, `in-out` or `hold`. `fov` zooms.
 
 **Targets** are a point, or the name of something that moves:
-`truck:<dock>`, `vehicle:<fleet>/<i>`, `load:<id>`, `node:<id>` or `selected`.
+`truck:<dock>`, `loader:<dock>`, `vehicle:<fleet>/<i>`, `load:<id>`, `node:<id>` or `selected`.
 
 A hand-held follow camera is usually damped frame by frame, so its picture
 depends on the frames before it and it can't seek. Here a follow shot averages
@@ -115,15 +222,17 @@ undrawn, and records where the targets go (`recordTargets`).
 import { assembledTimeline } from 'openflow3d';
 import type { ScenarioSpec } from 'openflow3d';
 import { FlowView } from 'openflow3d/three';
-import { applyCinemaScript, attachCinema, tour, type CinemaScript } from 'openflow3d/cinema';
+import { applyCinemaScript, attachCinema, loadCinemaAssets, tour, type CinemaScript } from 'openflow3d/cinema';
 
 declare const scenario: ScenarioSpec;
 declare const script: CinemaScript;
 
 // A whole script on a view…
 const view = new FlowView({ container: document.body, source: assembledTimeline(scenario), autoplay: false });
-const film = applyCinemaScript(view, script, { scenario });
-film.cinema.installRenderHook({ duration: 375 }); // window.render(t), for capture
+const assets = await loadCinemaAssets(script, { base: '/film/' }); // only if it names files
+const film = applyCinemaScript(view, script, { scenario, assets });
+console.log(film.credits); // show these with the film
+film.cinema.installRenderHook({ duration: 900 }); // window.render(t), for capture
 
 // …or only the parts you want.
 const other = new FlowView({ container: document.body, source: assembledTimeline(scenario) });
@@ -170,8 +279,8 @@ Headings `h` turn as three.js `rotation.y` does: forward is
 `makePerson` walks a figure along a path while it carries a box or pushes a
 trolley; `lifter` lifts a box again and again. The walk clip is posed at `t`,
 then inverse kinematics (`Rig`) puts the hands on the load. They work with the
-figures in `examples/assets` and any rig with the same bone names. These are
-code only: a script can't place people yet.
+figures in `examples/assets` and any rig with the same bone names. `makeCrowd`
+makes a script's `people`.
 
 ### Cutaway, sky and quality
 
@@ -204,5 +313,7 @@ the resolution when a live view can't keep up.
 - A view fed by hand-written code has no scenario to record, so follow shots
   there lock rigidly to their target. Pass your own `resolve(name, t)` to
   smooth them.
-- The building is a plain shell. For a real one, use your own model.
+- The building, yard and hall are generic scenery. For a real site, use your own models.
+- A forklift has no driver: call it automated, or use a model with one.
+- A `theme` doesn't repaint a model file.
 - Distances, speeds and timings are generic, not measured from any site.

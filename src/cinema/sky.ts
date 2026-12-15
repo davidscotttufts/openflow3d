@@ -19,11 +19,13 @@ import {
   MeshBasicMaterial,
   type Object3D,
   type Scene,
+  type ShaderMaterial,
   SphereGeometry,
   type WebGLRenderer,
 } from 'three';
 import { type EnvironmentSpec, type SkyState, skyAt } from './environment.js';
 import { hash01 } from './math.js';
+import { paintSky, skyMaterial } from './light.js';
 
 export interface SkyOptions {
   /** Scene size, m: how far clear air reaches, and the dome's size. Default 200. */
@@ -32,6 +34,8 @@ export interface SkyOptions {
   drops?: number;
   /** Draw the sky dome. Default true (false: only the background colour changes). */
   dome?: boolean;
+  /** Draw the sky with clouds, the sun's disc and a finer gradient (one shader; what `look` uses). Default false. */
+  clouds?: boolean;
 }
 
 interface Saved {
@@ -48,7 +52,8 @@ interface Saved {
  */
 export class CinemaSky {
   readonly group = new Group();
-  private readonly dome: Mesh<SphereGeometry, MeshBasicMaterial> | null;
+  private readonly dome: Mesh<SphereGeometry, MeshBasicMaterial | ShaderMaterial> | null;
+  private readonly clouds: boolean;
   private readonly rain: LineSegments<BufferGeometry, LineBasicMaterial>;
   private readonly rainPos: Float32Array;
   private readonly drops: number;
@@ -67,10 +72,11 @@ export class CinemaSky {
     if (!(this.size > 0)) throw new RangeError(`CinemaSky: size must be > 0 metres, got ${String(opts.size)}`);
     this.drops = Math.max(0, Math.floor(opts.drops ?? 2500));
     this.group.name = 'cinema-sky';
+    this.clouds = opts.clouds ?? false;
     if (opts.dome ?? true) {
       const geo = new SphereGeometry(1, 48, 24);
       geo.setAttribute('color', new Float32BufferAttribute(new Float32Array(geo.attributes.position!.count * 3), 3));
-      this.dome = new Mesh(geo, new MeshBasicMaterial({ vertexColors: true, side: BackSide, fog: false, depthWrite: false, toneMapped: false }));
+      this.dome = new Mesh(geo, this.clouds ? skyMaterial() : new MeshBasicMaterial({ vertexColors: true, side: BackSide, fog: false, depthWrite: false, toneMapped: false }));
       this.dome.name = 'sky-dome';
       this.dome.renderOrder = -10;
       this.dome.frustumCulled = false;
@@ -134,13 +140,20 @@ export class CinemaSky {
       // Inside the camera's far plane but beyond the scene.
       this.dome.scale.setScalar(Math.min(this.size * 4, 1800));
       const key = `${s.zenith}|${s.horizon}|${s.ground}|${s.sunColor}|${s.sun.direction.x.toFixed(3)}|${s.sun.direction.y.toFixed(3)}|${s.sun.direction.z.toFixed(3)}|${s.weather.cloud.toFixed(2)}`;
-      if (key !== this.lastKey) {
+      if (this.clouds) paintSky(this.dome.material as ShaderMaterial, s, opts.still ? 0 : t * 0.0011, true, this.spec.seed ?? 1);
+      else if (key !== this.lastKey) {
         this.lastKey = key;
         this.paintDome(s);
       }
     }
     this.placeRain(s.weather.rain, opts.still ? 0 : t, camera);
     return s;
+  }
+
+  /** No haze until the next update (indoors, where the sky's fog doesn't reach). */
+  clearAir(): void {
+    this.fog.near = 400;
+    this.fog.far = 2000;
   }
 
   private hemisphere(): HemisphereLight | null {

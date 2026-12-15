@@ -3,347 +3,1379 @@
   "cinema": 1,
   "title": "A distribution centre, from the yard to the trailer",
   "quality": "standard",
-  "speed": 3,
+  "captions": "always",
+  "speed": 2,
   "trucks": true,
   "wrappers": [
     "wrapper"
   ],
+  "loaders": [
+    "out-1",
+    "out-2"
+  ],
+  "models": {
+    "tractor": {
+      "src": "semi-truck.glb",
+      "node": "tractor",
+      "rotateY": 180,
+      "hitch": 12.5,
+      "steer": [
+        "front_left_tire",
+        "front_right_tire"
+      ],
+      "wheels": [
+        "rear_wheel_set_1_L",
+        "rear_wheel_set_1_R",
+        "rear_wheel_set_2_L",
+        "rear_wheel_set_2_R"
+      ]
+    },
+    "forklift": {
+      "src": "forklift.glb",
+      "reach": 1.05,
+      "forks": 0.465
+    },
+    "person": "./",
+    "pallet": "pallet-load.glb",
+    "case": "case.glb"
+  },
   "building": {
-    "x0": -33,
-    "x1": 14,
-    "z0": 0,
+    "x0": -36,
+    "x1": 30,
+    "z0": -34,
     "z1": 22,
-    "height": 9,
-    "wallColor": 14935784,
-    "roofColor": 12173510,
-    "yardColor": 8093831,
-    "storeys": 1,
+    "height": 11,
+    "style": "warehouse",
+    "office": true,
+    "sign": {
+      "at": -24
+    },
     "openings": [
       {
         "wall": "z1",
-        "at": 3,
+        "at": -30,
         "width": 3.2,
-        "height": 4.2
+        "height": 3.4,
+        "kind": "dock",
+        "trailer": true
+      },
+      {
+        "wall": "z1",
+        "at": -24.5,
+        "width": 3.2,
+        "height": 3.4,
+        "kind": "dock"
+      },
+      {
+        "wall": "z1",
+        "at": -19,
+        "width": 3.2,
+        "height": 3.4,
+        "kind": "dock",
+        "trailer": true
+      },
+      {
+        "wall": "z1",
+        "at": -13.5,
+        "width": 3.2,
+        "height": 3.4,
+        "kind": "dock",
+        "trailer": true
       },
       {
         "wall": "z1",
         "at": -8,
         "width": 3.2,
-        "height": 4.2
+        "height": 3.4,
+        "kind": "dock"
       },
       {
-        "wall": "x0",
-        "at": 4,
-        "width": 4,
-        "height": 4.5
+        "wall": "z1",
+        "at": -2.5,
+        "width": 3.2,
+        "height": 3.4,
+        "kind": "dock",
+        "trailer": true
+      },
+      {
+        "wall": "z1",
+        "at": 3,
+        "width": 3.2,
+        "height": 3.4,
+        "kind": "dock"
+      },
+      {
+        "wall": "z1",
+        "at": 8.5,
+        "width": 3.2,
+        "height": 3.4,
+        "kind": "dock"
+      },
+      {
+        "wall": "z1",
+        "at": 14,
+        "width": 3.2,
+        "height": 3.4,
+        "kind": "dock"
+      },
+      {
+        "wall": "z1",
+        "at": 19.5,
+        "width": 3.2,
+        "height": 3.4,
+        "kind": "dock",
+        "trailer": true
+      },
+      {
+        "wall": "z1",
+        "at": 25,
+        "width": 3.2,
+        "height": 3.4,
+        "kind": "dock"
       }
     ]
   },
+  "theme": {
+    "logo": {
+      "src": "demo-logo.svg",
+      "width": 11
+    }
+  },
+  "yard": {
+    "parked": 9,
+    "seed": 4
+  },
+  "interior": {
+    "racks": [
+      {
+        "x0": -34,
+        "x1": 28,
+        "z0": -33,
+        "z1": -4.6,
+        "along": "z"
+      }
+    ],
+    "columns": [
+      11,
+      15.5
+    ],
+    "clear": [
+      [
+        8,
+        12.5
+      ],
+      [
+        -25,
+        12.5
+      ]
+    ],
+    "zones": [
+      {
+        "kind": "staging",
+        "x0": -31.6,
+        "x1": -28.4,
+        "z0": 13.8,
+        "z1": 19.6
+      },
+      {
+        "kind": "staging",
+        "x0": -26.1,
+        "x1": -22.9,
+        "z0": 13.8,
+        "z1": 19.6
+      },
+      {
+        "kind": "staging",
+        "x0": -20.6,
+        "x1": -17.4,
+        "z0": 13.8,
+        "z1": 19.6
+      },
+      {
+        "kind": "staging",
+        "x0": -15.1,
+        "x1": -11.9,
+        "z0": 13.8,
+        "z1": 19.6
+      },
+      {
+        "kind": "staging",
+        "x0": -9.6,
+        "x1": -6.4,
+        "z0": 13.8,
+        "z1": 19.6
+      },
+      {
+        "kind": "staging",
+        "x0": -4.1,
+        "x1": -0.8999999999999999,
+        "z0": 13.8,
+        "z1": 19.6
+      },
+      {
+        "kind": "staging",
+        "x0": 6.9,
+        "x1": 10.1,
+        "z0": 13.8,
+        "z1": 19.6
+      },
+      {
+        "kind": "staging",
+        "x0": 17.9,
+        "x1": 21.1,
+        "z0": 13.8,
+        "z1": 19.6
+      },
+      {
+        "kind": "staging",
+        "x0": 23.4,
+        "x1": 26.6,
+        "z0": 13.8,
+        "z1": 19.6
+      },
+      {
+        "kind": "hatch",
+        "x0": -31.5,
+        "x1": -28.5,
+        "z0": 20,
+        "z1": 21.5
+      },
+      {
+        "kind": "hatch",
+        "x0": -26,
+        "x1": -23,
+        "z0": 20,
+        "z1": 21.5
+      },
+      {
+        "kind": "hatch",
+        "x0": -20.5,
+        "x1": -17.5,
+        "z0": 20,
+        "z1": 21.5
+      },
+      {
+        "kind": "hatch",
+        "x0": -15,
+        "x1": -12,
+        "z0": 20,
+        "z1": 21.5
+      },
+      {
+        "kind": "hatch",
+        "x0": -9.5,
+        "x1": -6.5,
+        "z0": 20,
+        "z1": 21.5
+      },
+      {
+        "kind": "hatch",
+        "x0": -4,
+        "x1": -1,
+        "z0": 20,
+        "z1": 21.5
+      },
+      {
+        "kind": "hatch",
+        "x0": 1.5,
+        "x1": 4.5,
+        "z0": 20,
+        "z1": 21.5
+      },
+      {
+        "kind": "hatch",
+        "x0": 7,
+        "x1": 10,
+        "z0": 20,
+        "z1": 21.5
+      },
+      {
+        "kind": "hatch",
+        "x0": 12.5,
+        "x1": 15.5,
+        "z0": 20,
+        "z1": 21.5
+      },
+      {
+        "kind": "hatch",
+        "x0": 18,
+        "x1": 21,
+        "z0": 20,
+        "z1": 21.5
+      },
+      {
+        "kind": "hatch",
+        "x0": 23.5,
+        "x1": 26.5,
+        "z0": 20,
+        "z1": 21.5
+      },
+      {
+        "kind": "walkway",
+        "x0": -35,
+        "x1": 12,
+        "z0": 0.1,
+        "z1": 1.5
+      },
+      {
+        "kind": "walkway",
+        "x0": -35,
+        "x1": -33.6,
+        "z0": 1.5,
+        "z1": 21
+      }
+    ],
+    "stock": [
+      {
+        "x": -30.72,
+        "z": 14.6,
+        "yaw": 0
+      },
+      {
+        "x": -30.72,
+        "z": 15.95,
+        "yaw": 0
+      },
+      {
+        "x": -29.28,
+        "z": 15.95,
+        "yaw": 0
+      },
+      {
+        "x": -30.72,
+        "z": 17.3,
+        "yaw": 0
+      },
+      {
+        "x": -30.72,
+        "z": 18.65,
+        "yaw": 0
+      },
+      {
+        "x": -29.28,
+        "z": 18.65,
+        "yaw": 0
+      },
+      {
+        "x": -25.22,
+        "z": 14.6,
+        "yaw": 0
+      },
+      {
+        "x": -23.78,
+        "z": 14.6,
+        "yaw": 0
+      },
+      {
+        "x": -23.78,
+        "z": 15.95,
+        "yaw": 0
+      },
+      {
+        "x": -25.22,
+        "z": 17.3,
+        "yaw": 0
+      },
+      {
+        "x": -23.78,
+        "z": 17.3,
+        "yaw": 0
+      },
+      {
+        "x": -23.78,
+        "z": 18.65,
+        "yaw": 0
+      },
+      {
+        "x": -19.72,
+        "z": 14.6,
+        "yaw": 0
+      },
+      {
+        "x": -18.28,
+        "z": 14.6,
+        "yaw": 0
+      },
+      {
+        "x": -19.72,
+        "z": 17.3,
+        "yaw": 0
+      },
+      {
+        "x": -18.28,
+        "z": 17.3,
+        "yaw": 0
+      },
+      {
+        "x": -14.22,
+        "z": 14.6,
+        "yaw": 0
+      },
+      {
+        "x": -12.78,
+        "z": 14.6,
+        "yaw": 0
+      },
+      {
+        "x": -14.22,
+        "z": 15.95,
+        "yaw": 0
+      },
+      {
+        "x": -14.22,
+        "z": 17.3,
+        "yaw": 0
+      },
+      {
+        "x": -12.78,
+        "z": 17.3,
+        "yaw": 0
+      },
+      {
+        "x": -14.22,
+        "z": 18.65,
+        "yaw": 0
+      },
+      {
+        "x": -7.28,
+        "z": 14.6,
+        "yaw": 0
+      },
+      {
+        "x": -8.72,
+        "z": 15.95,
+        "yaw": 0
+      },
+      {
+        "x": -7.28,
+        "z": 15.95,
+        "yaw": 0
+      },
+      {
+        "x": -7.28,
+        "z": 17.3,
+        "yaw": 0
+      },
+      {
+        "x": -8.72,
+        "z": 18.65,
+        "yaw": 0
+      },
+      {
+        "x": -7.28,
+        "z": 18.65,
+        "yaw": 0
+      },
+      {
+        "x": 18.78,
+        "z": 15.95,
+        "yaw": 0
+      },
+      {
+        "x": 20.22,
+        "z": 15.95,
+        "yaw": 0
+      },
+      {
+        "x": 18.78,
+        "z": 18.65,
+        "yaw": 0
+      },
+      {
+        "x": 20.22,
+        "z": 18.65,
+        "yaw": 0
+      },
+      {
+        "x": 24.28,
+        "z": 14.6,
+        "yaw": 0
+      },
+      {
+        "x": 24.28,
+        "z": 15.95,
+        "yaw": 0
+      },
+      {
+        "x": 25.72,
+        "z": 15.95,
+        "yaw": 0
+      },
+      {
+        "x": 24.28,
+        "z": 17.3,
+        "yaw": 0
+      },
+      {
+        "x": 24.28,
+        "z": 18.65,
+        "yaw": 0
+      },
+      {
+        "x": 25.72,
+        "z": 18.65,
+        "yaw": 0
+      }
+    ],
+    "rails": [
+      {
+        "from": [
+          -33,
+          2.2
+        ],
+        "to": [
+          -12,
+          2.2
+        ]
+      },
+      {
+        "from": [
+          -9,
+          2.2
+        ],
+        "to": [
+          9,
+          2.2
+        ]
+      },
+      {
+        "from": [
+          12.6,
+          3
+        ],
+        "to": [
+          12.6,
+          12
+        ]
+      }
+    ],
+    "seed": 4
+  },
+  "people": [
+    {
+      "action": "carry",
+      "path": [
+        [
+          -31,
+          0.8
+        ],
+        [
+          -4,
+          0.8
+        ]
+      ],
+      "start": -10
+    },
+    {
+      "action": "push",
+      "path": [
+        [
+          8,
+          0.8
+        ],
+        [
+          -20,
+          0.8
+        ]
+      ],
+      "start": -6,
+      "speed": 1.1
+    },
+    {
+      "action": "walk",
+      "path": [
+        [
+          -34.3,
+          20
+        ],
+        [
+          -34.3,
+          0.8
+        ],
+        [
+          -12,
+          0.8
+        ]
+      ],
+      "start": -30
+    },
+    {
+      "action": "lift",
+      "path": [
+        [
+          -28,
+          9.2
+        ]
+      ],
+      "facing": 180
+    },
+    {
+      "action": "stand",
+      "path": [
+        [
+          0.2,
+          8.6
+        ]
+      ],
+      "facing": 40
+    },
+    {
+      "action": "stand",
+      "path": [
+        [
+          8.9,
+          8.4
+        ]
+      ],
+      "facing": 130
+    },
+    {
+      "action": "stand",
+      "path": [
+        [
+          6.2,
+          18.6
+        ]
+      ],
+      "facing": 150
+    }
+  ],
   "cutaway": {
     "open": [
       [
-        95,
+        118,
         0
       ],
       [
-        125,
+        127,
         1
       ],
       [
-        330,
+        132.9,
         1
       ],
       [
-        352,
+        133,
         0
       ]
     ],
-    "lift": 14,
-    "stagger": 0.2,
-    "fade": 0.75
+    "lift": 34,
+    "fade": 0,
+    "ease": "smooth"
   },
-  "fadeWalls": {
-    "min": 0.1,
-    "margin": 2,
-    "amount": [
+  "xray": [
+    [
+      655,
+      0
+    ],
+    [
+      655,
+      1
+    ],
+    [
+      688,
+      1
+    ],
+    [
+      688,
+      0
+    ]
+  ],
+  "look": {
+    "preset": "golden",
+    "interior": [
       [
-        95,
+        118,
         0
       ],
       [
-        115,
+        127,
+        0.55
+      ],
+      [
+        133,
+        0.55
+      ],
+      [
+        133,
         1
       ],
       [
-        330,
+        655,
         1
       ],
       [
-        352,
+        655,
+        0
+      ]
+    ],
+    "exposure": [
+      [
+        118,
+        1
+      ],
+      [
+        127,
+        0.86
+      ],
+      [
+        133,
+        0.86
+      ],
+      [
+        133,
+        0.74
+      ],
+      [
+        655,
+        0.74
+      ],
+      [
+        655,
+        1
+      ]
+    ],
+    "warmth": [
+      [
+        118,
+        0.26
+      ],
+      [
+        127,
+        0.1
+      ],
+      [
+        133,
+        0.1
+      ],
+      [
+        133,
+        0.04
+      ],
+      [
+        655,
+        0.04
+      ],
+      [
+        655,
+        0.26
+      ]
+    ],
+    "blur": [
+      [
+        133,
+        0
+      ],
+      [
+        160,
+        0
+      ],
+      [
+        160,
+        0.5
+      ],
+      [
+        244,
+        0.5
+      ],
+      [
+        244,
+        0.35
+      ],
+      [
+        325,
+        0.35
+      ],
+      [
+        325,
         0
       ]
     ]
   },
   "sky": {
-    "hour": [
-      [
-        0,
-        7.2
-      ],
-      [
-        375,
-        10.5
-      ]
-    ],
+    "hour": 5.75,
     "latitude": 48,
-    "day": 140,
-    "north": 310,
+    "day": 150,
+    "north": 197,
     "seed": 7,
     "weather": {
-      "cloud": [
-        [
-          0,
-          0.15
-        ],
-        [
-          375,
-          0.35
-        ]
-      ],
-      "fog": [
-        [
-          0,
-          0.25
-        ],
-        [
-          160,
-          0.05
-        ]
-      ]
+      "cloud": 0.3,
+      "fog": 0.12
     }
   },
   "camera": {
     "shots": [
       {
-        "kind": "orbit",
-        "start": 0,
-        "end": 30,
-        "around": [
-          -9,
-          0,
-          18
-        ],
-        "radius": 62,
-        "height": 26,
-        "from": 52,
-        "to": 84,
-        "title": "Morning at the distribution centre",
-        "caption": "The first truck is on its way in."
-      },
-      {
-        "kind": "follow",
-        "start": 30,
-        "end": 62,
-        "target": "truck:out-1",
-        "back": -21,
-        "up": 6,
-        "side": 9,
-        "ahead": 1,
-        "smooth": 2,
-        "transition": {
-          "blend": 5,
-          "arc": 4
-        },
-        "title": "A truck arrives",
-        "fallback": [
-          3,
-          0,
-          60
-        ]
-      },
-      {
-        "kind": "crane",
-        "start": 62,
-        "end": 98,
-        "target": [
-          3,
-          1,
-          33
-        ],
-        "distance": 30,
-        "azimuth": 28,
-        "fromHeight": 5,
-        "toHeight": 17,
-        "transition": {
-          "blend": 6,
-          "arc": 3
-        },
-        "title": "Reversing onto the dock",
-        "caption": "The trailer follows its tractor, steered along a path planned once and read by time."
-      },
-      {
-        "kind": "orbit",
-        "start": 98,
-        "end": 140,
-        "around": [
-          -8,
-          0,
-          12
-        ],
-        "radius": 36,
-        "height": 34,
-        "from": 60,
-        "to": 20,
-        "transition": {
-          "blend": 8,
-          "ease": "in-out"
-        },
-        "title": "Opening the building",
-        "caption": "The roof lifts away, and the whole operation shows."
-      },
-      {
         "kind": "keys",
-        "start": 140,
-        "end": 200,
-        "ease": "in-out",
+        "start": 40,
+        "end": 57,
+        "title": "Arrival",
+        "caption": "A truck turns into the yard for door 7.",
+        "fov": 34,
         "keys": [
           {
             "at": 0,
             "position": [
-              -28,
-              4.2,
-              14.5
+              -27,
+              0,
+              61
+            ],
+            "target": "truck:out-1"
+          },
+          {
+            "at": 17,
+            "position": [
+              -24,
+              0.5,
+              58
+            ],
+            "target": "truck:out-1"
+          }
+        ]
+      },
+      {
+        "kind": "keys",
+        "start": 84,
+        "end": 110,
+        "title": "Backing on",
+        "caption": "It reverses onto the dock, between the parked trailers.",
+        "fov": 42,
+        "keys": [
+          {
+            "at": 0,
+            "position": [
+              9.6,
+              0.4,
+              27
             ],
             "target": [
-              -22,
+              -4,
+              1.5,
+              48
+            ]
+          },
+          {
+            "at": 14,
+            "position": [
+              10.4,
+              0.7,
+              29
+            ],
+            "target": [
+              2,
+              1.2,
+              44
+            ]
+          },
+          {
+            "at": 26,
+            "position": [
+              12.2,
+              1.6,
+              41
+            ],
+            "target": [
+              4,
+              1.2,
+              31
+            ]
+          }
+        ]
+      },
+      {
+        "kind": "keys",
+        "start": 116,
+        "end": 133,
+        "title": "Inside the building",
+        "caption": "Racks, picking, palletizing and docks under one roof.",
+        "fov": 40,
+        "keys": [
+          {
+            "at": 0,
+            "position": [
+              -40,
+              20,
+              60
+            ],
+            "target": [
+              -3,
+              3,
+              10
+            ]
+          },
+          {
+            "at": 10,
+            "position": [
+              -31,
+              40,
+              45
+            ],
+            "target": [
+              -4,
+              0,
+              1
+            ]
+          },
+          {
+            "at": 17,
+            "position": [
+              -27,
+              41,
+              40
+            ],
+            "target": [
+              -4,
+              0,
+              1
+            ]
+          }
+        ]
+      },
+      {
+        "kind": "keys",
+        "start": 133,
+        "end": 144,
+        "title": "The floor",
+        "caption": "Cartons run along the belt to each picker.",
+        "fov": 48,
+        "keys": [
+          {
+            "at": 0,
+            "position": [
+              -28.6,
+              2.9,
+              13
+            ],
+            "target": [
+              -8,
               1,
+              5
+            ]
+          },
+          {
+            "at": 11,
+            "position": [
+              -24.4,
+              4.3,
+              13
+            ],
+            "target": [
+              -3,
+              0.6,
+              5
+            ]
+          }
+        ]
+      },
+      {
+        "kind": "keys",
+        "start": 144,
+        "end": 160,
+        "title": "Reserve stock",
+        "caption": "Forklifts bring full pallets out of the racks.",
+        "fov": 40,
+        "keys": [
+          {
+            "at": 0,
+            "position": [
+              14.3,
+              0.8,
+              1.2
+            ],
+            "target": "vehicle:forklifts/0"
+          },
+          {
+            "at": 16,
+            "position": [
+              14.1,
+              1.1,
+              6.5
+            ],
+            "target": "vehicle:forklifts/0"
+          }
+        ]
+      },
+      {
+        "kind": "keys",
+        "start": 162,
+        "end": 176,
+        "title": "Picking",
+        "caption": "Each order is picked by hand at a numbered station.",
+        "fov": 34,
+        "keys": [
+          {
+            "at": 0,
+            "position": [
+              -12.6,
+              1.7,
+              10
+            ],
+            "target": [
+              -16.4,
+              1.15,
               7
+            ]
+          },
+          {
+            "at": 14,
+            "position": [
+              -13.5,
+              1.5,
+              9.4
+            ],
+            "target": [
+              -16.4,
+              1.15,
+              7
+            ]
+          }
+        ]
+      },
+      {
+        "kind": "keys",
+        "start": 196,
+        "end": 220,
+        "title": "Palletizing",
+        "caption": "A robot builds each pallet, case by case.",
+        "fov": 40,
+        "keys": [
+          {
+            "at": 0,
+            "position": [
+              5.4,
+              1.5,
+              14.2
+            ],
+            "target": [
+              2.4,
+              1,
+              10.7
             ]
           },
           {
             "at": 24,
             "position": [
-              -18.5,
-              2.7,
-              11.2
+              2.4,
+              1.15,
+              14.6
             ],
             "target": [
-              -15.5,
-              1.1,
-              7
+              2.5,
+              1,
+              10.6
+            ]
+          }
+        ]
+      },
+      {
+        "kind": "keys",
+        "start": 226,
+        "end": 244,
+        "title": "Wrapping",
+        "caption": "The arm winds stretch film round the pallet.",
+        "fov": 38,
+        "keys": [
+          {
+            "at": 0,
+            "position": [
+              10,
+              1.2,
+              13.2
+            ],
+            "target": [
+              6.6,
+              0.95,
+              11
             ]
           },
           {
-            "at": 42,
+            "at": 18,
             "position": [
-              -7,
-              3,
+              9.2,
+              1.7,
               14
             ],
             "target": [
-              -1,
-              1,
-              9.5
-            ]
-          },
-          {
-            "at": 60,
-            "position": [
-              2.5,
-              4.2,
-              17.5
-            ],
-            "target": [
-              4,
-              0.9,
+              6.6,
+              0.95,
               11
             ]
           }
-        ],
-        "transition": {
-          "blend": 12,
-          "ease": "in-out"
-        },
-        "title": "Picking",
-        "caption": "Pickers take cartons from the belt and send them on."
+        ]
       },
       {
-        "kind": "orbit",
-        "start": 200,
-        "end": 244,
-        "around": [
-          5,
-          0.6,
-          11.2
-        ],
-        "radius": 7.5,
-        "height": 3.6,
-        "from": 110,
-        "to": 40,
-        "transition": {
-          "blend": 5
-        },
-        "title": "Palletizing and wrapping",
-        "caption": "Eight cartons to a pallet, then a stretch wrap."
+        "kind": "keys",
+        "start": 258,
+        "end": 271,
+        "title": "To the dock",
+        "caption": "An automated vehicle takes it to the dock lane.",
+        "fov": 42,
+        "keys": [
+          {
+            "at": 0,
+            "position": [
+              6.2,
+              0.45,
+              17.6
+            ],
+            "target": "vehicle:agvs/0"
+          },
+          {
+            "at": 13,
+            "position": [
+              0.6,
+              0.6,
+              17.9
+            ],
+            "target": "vehicle:agvs/0"
+          }
+        ]
       },
       {
-        "kind": "follow",
-        "start": 244,
-        "end": 267,
-        "target": "vehicle:agvs/0",
-        "back": 6.5,
-        "up": 3.6,
-        "azimuth": 125,
-        "ahead": 0.5,
-        "smooth": 3,
-        "transition": {
-          "blend": 5,
-          "arc": 1
-        },
-        "title": "An AGV takes the pallet to the dock"
+        "kind": "keys",
+        "start": 290,
+        "end": 303,
+        "title": "Loading",
+        "caption": "An automated forklift lifts the pallet and drives it into the trailer.",
+        "fov": 46,
+        "keys": [
+          {
+            "at": 0,
+            "position": [
+              7.6,
+              1.3,
+              13
+            ],
+            "target": "loader:out-1"
+          },
+          {
+            "at": 13,
+            "position": [
+              5.6,
+              1.2,
+              15.2
+            ],
+            "target": "loader:out-1"
+          }
+        ]
       },
       {
-        "kind": "orbit",
-        "start": 267,
-        "end": 291,
-        "around": [
-          3,
-          0.8,
-          28
-        ],
-        "radius": 14,
-        "height": 8,
-        "from": 150,
-        "to": 110,
-        "transition": {
-          "blend": 4,
-          "ease": "in-out",
-          "arc": 2
-        },
+        "kind": "keys",
+        "start": 303,
+        "end": 316,
         "title": "Into the trailer",
-        "caption": "The trailer is drawn see-through, so the load builds up in view."
+        "caption": "It sets each pallet down in its place.",
+        "fov": 52,
+        "keys": [
+          {
+            "at": 0,
+            "position": [
+              2,
+              1.8,
+              34.8
+            ],
+            "target": "loader:out-1"
+          },
+          {
+            "at": 13,
+            "position": [
+              2.05,
+              1.7,
+              35.3
+            ],
+            "target": "loader:out-1"
+          }
+        ]
       },
       {
-        "kind": "orbit",
-        "start": 291,
-        "end": 375,
-        "around": [
-          -9,
-          0,
-          16
-        ],
-        "radius": 50,
-        "height": 24,
-        "from": 110,
-        "to": 60,
-        "transition": {
-          "blend": 10,
-          "ease": "in-out",
-          "arc": 6
-        },
-        "title": "Away",
-        "caption": "The building closes, and the next truck can come."
+        "kind": "keys",
+        "start": 655,
+        "end": 688,
+        "title": "Filling up",
+        "caption": "Pallet by pallet, the trailer fills.",
+        "fov": 36,
+        "keys": [
+          {
+            "at": 0,
+            "position": [
+              13.5,
+              3.2,
+              43
+            ],
+            "target": [
+              3.2,
+              0.8,
+              29
+            ]
+          },
+          {
+            "at": 33,
+            "position": [
+              9,
+              2,
+              42
+            ],
+            "target": [
+              3,
+              0.6,
+              29
+            ]
+          }
+        ]
+      },
+      {
+        "kind": "keys",
+        "start": 757,
+        "end": 790,
+        "title": "Departure",
+        "caption": "Doors closed, the load is on its way.",
+        "fov": 38,
+        "keys": [
+          {
+            "at": 0,
+            "position": [
+              -13,
+              0.2,
+              66
+            ],
+            "target": [
+              2,
+              1.6,
+              34
+            ]
+          },
+          {
+            "at": 14,
+            "position": [
+              -14.5,
+              0.5,
+              68
+            ],
+            "target": [
+              1,
+              1.4,
+              42
+            ]
+          },
+          {
+            "at": 33,
+            "position": [
+              -21,
+              1.2,
+              75
+            ],
+            "target": "truck:out-1"
+          }
+        ]
+      },
+      {
+        "kind": "keys",
+        "start": 790,
+        "end": 816,
+        "title": "The site",
+        "caption": "The whole run, from the yard to the trailer, comes from one simulation.",
+        "fov": 38,
+        "keys": [
+          {
+            "at": 0,
+            "position": [
+              -47,
+              5,
+              58
+            ],
+            "target": [
+              -6,
+              3.5,
+              24
+            ]
+          },
+          {
+            "at": 26,
+            "position": [
+              -58,
+              17,
+              66
+            ],
+            "target": [
+              -6,
+              2,
+              20
+            ]
+          }
+        ]
       }
     ]
-  }
+  },
+  "edit": [
+    {
+      "from": 46.5,
+      "to": 55.5,
+      "rate": 1.5
+    },
+    {
+      "from": 85,
+      "to": 110,
+      "rate": 2.5
+    },
+    {
+      "from": 117,
+      "to": 133,
+      "rate": 2
+    },
+    {
+      "from": 133,
+      "to": 141,
+      "rate": 1.25
+    },
+    {
+      "from": 146,
+      "to": 159,
+      "rate": 1.6
+    },
+    {
+      "from": 163,
+      "to": 171,
+      "rate": 1.25
+    },
+    {
+      "from": 198,
+      "to": 212,
+      "rate": 1.75
+    },
+    {
+      "from": 226.5,
+      "to": 240,
+      "rate": 2
+    },
+    {
+      "from": 260,
+      "to": 270,
+      "rate": 1.6
+    },
+    {
+      "from": 291,
+      "to": 303,
+      "rate": 1.75
+    },
+    {
+      "from": 304.5,
+      "to": 312.4,
+      "rate": 1.6
+    },
+    {
+      "from": 656,
+      "to": 687,
+      "rate": 4
+    },
+    {
+      "from": 759,
+      "to": 787.5,
+      "rate": 3.5
+    },
+    {
+      "from": 791,
+      "to": 815,
+      "rate": 2.75
+    }
+  ]
 }

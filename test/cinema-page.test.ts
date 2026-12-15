@@ -20,7 +20,7 @@ describe.skipIf(!distFresh())('a page with a cinema script', () => {
 
   it('builds one offline page holding the script, titled by it, within the page budget', () => {
     const out = join(dir, 'film.html');
-    const r = build(film, out, '--models', 'examples/cinema/models.json');
+    const r = build(film, out, '--assets', 'examples/assets', '--budget', '11000');
     expect(r.stderr).toBe('');
     expect(r.status).toBe(0);
     const html = readFileSync(out, 'utf8');
@@ -29,7 +29,10 @@ describe.skipIf(!distFresh())('a page with a cinema script', () => {
     const data = JSON.parse(/<script[^>]*id="of3d-scene"[^>]*>([\s\S]*?)<\/script>/.exec(html)![1]!);
     const { $schema: _, ...script } = JSON.parse(readFileSync(film, 'utf8'));
     expect(data.cinema).toMatchObject(script);
-    expect(data.view.speed).toBe(3);
+    expect(data.view.speed).toBe(2);
+    // Its models are in the page, and the licences' credits are reported.
+    expect(Object.keys(data.files)).toContain('film:semi-truck.glb');
+    expect(r.stdout).toMatch(/credits shown in the page:[\s\S]*semi-truck\.glb: .*CC BY/);
   }, 60_000);
 
   it('refuses a script that names things the scenario lacks, with the path, and writes nothing', () => {
@@ -40,6 +43,18 @@ describe.skipIf(!distFresh())('a page with a cinema script', () => {
     expect(r.status).toBe(1);
     expect(r.stderr).toContain('camera.shots[0].target: no dock "nope" in the scenario');
     expect(existsSync(out)).toBe(false);
+  }, 60_000);
+
+  it('refuses a model it cannot find, or one on the web, naming its key', () => {
+    const build1 = (src: string) => {
+      const f = join(dir, 'models.json');
+      writeFileSync(f, JSON.stringify({ cinema: 1, models: { tractor: src } }));
+      const r = build(f, join(dir, 'x.html'));
+      expect(r.status).toBe(1);
+      return r.stderr as string;
+    };
+    expect(build1('nope.glb')).toMatch(/models\.tractor: nope\.glb not found/);
+    expect(build1('https://example.com/a.glb')).toMatch(/models\.tractor: .* is a URL/);
   }, 60_000);
 
   it('never overwrites the script', () => {

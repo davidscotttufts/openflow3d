@@ -281,18 +281,27 @@ describe('cinema scripts', () => {
     expect(read('schema/cinema-v1.json')).toEqual(JSON.parse(JSON.stringify(cinemaJsonSchema)));
   });
 
-  it('the demo film cuts nowhere: its camera moves without jumps', () => {
+  it('the demo film moves smoothly within each shot, and every shot of its cut has its own caption', () => {
     const spec = filmCentreSpec();
-    const shots = scriptShots(filmCentreScript());
+    const script = filmCentreScript();
+    const shots = scriptShots(script);
     const p = new CameraPath(shots);
-    // The truck's path needs a view; its fallback does here.
-    p.setResolver(recordTargets(spec, shotTargets(shots), { until: p.end }));
-    expect(p.cuts()).toEqual([]);
-    let last = p.at(0);
-    for (let t = 1 / 30; t <= p.end; t += 1 / 30) {
-      const now = p.at(t);
-      expect(gap(last.position, now.position), `at ${t.toFixed(2)}`).toBeLessThan(1);
-      last = now;
+    // The truck's path and the loader's need a view; their fallback does here.
+    p.setResolver(recordTargets(spec, shotTargets(shots).filter((n) => !n.startsWith('loader:')), { until: p.end }));
+    for (const s of shots) {
+      let last = p.at(s.start);
+      for (let t = s.start + 1 / 30; t < s.end; t += 1 / 30) {
+        const now = p.at(t);
+        expect(gap(last.position, now.position), `${s.title} at ${t.toFixed(2)}`).toBeLessThan(0.5);
+        last = now;
+      }
+    }
+    // Every clip of the cut lies inside one shot, so a caption never runs over another shot's picture.
+    for (const c of script.edit!) {
+      const i = p.shotIndex(c.from);
+      expect(c.to).toBeLessThanOrEqual(shots[i]!.end);
+      expect(c.from).toBeGreaterThanOrEqual(shots[i]!.start);
+      expect(shots[i]!.caption).toBeTruthy();
     }
   });
 
@@ -308,6 +317,12 @@ describe('cinema scripts', () => {
     expect(paths({ ...ok, building: { x0: 0, x1: -5, z0: 0, z1: 5 } })).toEqual(['building.x1']);
     expect(paths({ ...ok, camera: { shots: [], tour: [] } })).toEqual(['camera']);
     expect(paths({ ...ok, camera: { tour: [{ at: [0, 0, 0], stop: 0 }] } })).toEqual(['camera.tour[0].stop']);
+    expect(paths({ ...ok, look: { preset: 'noir', bloom: 3, shine: 1 } })).toEqual(['look.shine', 'look.preset', 'look.bloom']);
+    expect(paths({ ...ok, theme: { colors: { wall: 'red', walls: 1 }, logo: {}, surfaces: { floor: { roughness: 2 } } } })).toEqual(['theme.colors.walls', 'theme.colors.wall', 'theme.surfaces.floor.roughness', 'theme.logo.src']);
+    expect(paths({ ...ok, models: { tractor: '', agv: 'folder/', person: 'people/', forklift: { file: 'x.glb' } } })).toEqual(['models.tractor', 'models.agv', 'models.forklift.file', 'models.forklift.src']);
+    expect(paths({ ...ok, yard: true, interior: { racks: [{ x0: 1, x1: 0, z0: 0, z1: 1 }], zones: [{ kind: 'lawn', x0: 0, x1: 1, z0: 0, z1: 1 }] } })).toEqual(['yard', 'interior', 'interior.racks[0].x1', 'interior.zones[0].kind']);
+    expect(paths({ ...ok, people: [{ action: 'dance', path: [[0, 0]] }, { path: [] }] })).toEqual(['people[0].action', 'people[1].path']);
+    expect(paths({ ...ok, edit: [{ from: 5, to: 1 }] })).toEqual(['edit[0].to']);
   });
 
   it('checks names against the scenario', () => {
@@ -320,6 +335,9 @@ describe('cinema scripts', () => {
     expect(paths({ ...follow('truck:out-1'), trucks: undefined }, sc)).toEqual(['camera.shots[0].target']);
     expect(paths({ ...ok, trucks: ['wrapper'] }, sc)).toEqual(['trucks[0]']);
     expect(paths({ ...ok, wrappers: ['out-1'] }, sc)).toEqual(['wrappers[0]']);
+    expect(paths({ ...ok, loaders: ['out-1', 'wrapper'] }, sc)).toEqual(['loaders[1]']);
+    expect(paths({ ...follow('loader:out-1'), loaders: ['out-1'] }, sc)).toEqual([]);
+    expect(paths(follow('loader:out-1'), sc)).toEqual(['camera.shots[0].target']);
   });
 
   it('the JSON Schema lists the same fields as the validator', () => {
@@ -335,6 +353,16 @@ describe('cinema scripts', () => {
     same(p.building!.properties.openings!.items, CINEMA_FIELDS.opening);
     same(p.cutaway!, CINEMA_FIELDS.cutaway);
     same(p.fadeWalls!.anyOf[1]!, CINEMA_FIELDS.fadeWalls);
+    same(p.look!.anyOf[1]!, CINEMA_FIELDS.look);
+    same(p.theme!, CINEMA_FIELDS.theme);
+    same(p.theme!.properties.surfaces!.properties.floor!, CINEMA_FIELDS.surface);
+    same(p.theme!.properties.logo!, CINEMA_FIELDS.logo);
+    same((p.models as unknown as { additionalProperties: S }).additionalProperties.anyOf[1]!, CINEMA_FIELDS.model);
+    same(p.yard!.anyOf[1]!, CINEMA_FIELDS.yard);
+    same(p.interior!, CINEMA_FIELDS.interior);
+    for (const [k, f] of [['racks', 'racks'], ['zones', 'zone'], ['stock', 'stock'], ['rails', 'rail']] as const) same(p.interior!.properties[k]!.items, CINEMA_FIELDS[f]);
+    same(p.people!.items, CINEMA_FIELDS.person);
+    same(p.edit!.items, CINEMA_FIELDS.clip);
     // Every shot kind's schema takes exactly the fields the shot checker takes.
     for (const s of p.camera!.oneOf[0]!.properties.shots!.items.oneOf) {
       const kind = (s.properties.kind as unknown as { const: string }).const;

@@ -39,17 +39,18 @@
 <div id="view"></div>
 <details id="whatif" class="panel">
   <summary>What if…</summary>
-  <div class="row"><label for="pickTime">Seconds to pick a carton</label><output id="pickTime-out"></output><input id="pickTime" type="range" min="4" max="24" step="1" value="10" /></div>
-  <div class="row"><label for="rate">Cartons an hour arriving</label><output id="rate-out"></output><input id="rate" type="range" min="240" max="1200" step="60" value="780" /></div>
+  <div class="row"><label for="pickTime">Seconds to pick a carton</label><output id="pickTime-out"></output><input id="pickTime" type="range" min="4" max="24" step="1" value="12" /></div>
+  <div class="row"><label for="rate">Cartons an hour arriving</label><output id="rate-out"></output><input id="rate" type="range" min="240" max="1200" step="60" value="900" /></div>
   <div class="row"><label for="stations">Pick stations</label><output id="stations-out"></output><input id="stations" type="range" min="1" max="3" step="1" value="3" /></div>
   <div class="row"><label for="agvs">AGVs</label><output id="agvs-out"></output><input id="agvs" type="range" min="1" max="3" step="1" value="2" /></div>
   <dl id="kpis"></dl>
+  <details><summary>Model credits</summary><div id="credits"></div></details>
 </details>
 <div id="bar" class="panel" role="group" aria-label="Playback">
   <button id="play" type="button">Pause</button>
   <span id="clock" role="timer" aria-label="Simulation time"></span>
   <div id="scrub"><input id="seek" type="range" min="0" step="0.5" value="0" aria-label="Seek" /><div id="shots" role="group" aria-label="Shots"></div></div>
-  <span><label for="speed">Speed</label> <select id="speed"><option value="1">1×</option><option value="3" selected>3×</option><option value="6">6×</option><option value="12">12×</option></select></span>
+  <span><label for="speed">Speed</label> <select id="speed"><option value="film" selected>Film</option><option value="1">1×</option><option value="3">3×</option><option value="6">6×</option><option value="12">12×</option></select></span>
   <span role="group" aria-label="Camera"><button id="film" type="button">Film</button> <button id="free" type="button">Free</button></span>
   <span><label for="quality">Quality</label> <select id="quality"><option value="phone">Phone</option><option value="draft">Draft</option><option value="standard">Standard</option><option value="final">Final</option></select></span>
 </div>

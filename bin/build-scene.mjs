@@ -11,7 +11,7 @@ import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { checkModelOptions, checkModelSlots, inspectGltf } from '../dist/assets/index.js';
 import { Simulation, buildScenario, validateScenario } from '../dist/core/index.js';
-import { assertCinema } from '../dist/cinema/script.js';
+import { assertCinema, cinemaFiles, modelCredit } from '../dist/cinema/script.js';
 import { checkStrings, validLocale } from '../dist/three/strings.js';
 import { overLinkBudget } from '../dist/standalone/budget.js';
 
@@ -47,6 +47,8 @@ const safeJson = (v) => JSON.stringify(v).replace(/</g, '\\u003c').replace(/>/g,
  * @param {string} [o.lang]  the page's language (a BCP 47 tag); KPI numbers follow it unless strings.locale is set
  * @param {object[]} [o.equipment]  OpenEBF records the scenario's `equipment` notes name, shown when a node is clicked
  * @param {object} [o.cinema]  a cinema script (openflow3d/cinema): camera path, sky, trucks, cutaway
+ * @param {string} [o.cinemaFile]  where the cinema script came from: its models, logo and pictures are found beside it
+ * @param {string} [o.assets]  the folder they are in instead
  * @param {object} [o.proof]  a proof of the scenario (openflow3d prove), shown in the page as its evidence
  * @param {boolean} [o.strict]  throw on model slots that are never drawn (else they are returned as warnings)
  * @returns {{ html: string, report: string[], warnings: string[] }}
@@ -185,6 +187,41 @@ export function buildScenePage(o) {
   }
   if (o.cinema) {
     assertCinema(o.cinema, { scenario: o.scenario });
+    // Its models, logo and pictures go in the page too, under their own names.
+    const at = o.cinemaFile ?? 'the cinema script';
+    const base = resolve(o.assets ?? (o.cinemaFile ? dirname(resolve(o.cinemaFile)) : '.'));
+    const credits = new Set();
+    const bad = (key, msg) => {
+      const e = new Error(`${at}: ${key}: ${msg}`);
+      e.file = at;
+      throw e;
+    };
+    const remote = [...Object.entries(o.cinema.models ?? {}).flatMap(([k, m]) => [typeof m === 'string' ? m : m.src].flat().map((f) => [`models.${k}`, f])), ['theme.logo', o.cinema.theme?.logo?.src], ...Object.entries(o.cinema.theme?.surfaces ?? {}).map(([k, v]) => [`theme.surfaces.${k}`, v.map])].find(([, f]) => /^https?:/i.test(f ?? ''));
+    if (remote) bad(remote[0], `${remote[1]} is a URL; build embeds local files only (the page fetches nothing), so download it and give its name`);
+    for (const { name, key } of cinemaFiles(o.cinema)) {
+      let buf;
+      try {
+        buf = readFileSync(resolve(base, name));
+      } catch (e) {
+        bad(key, e.code === 'ENOENT' ? `${name} not found in ${base} (--assets gives another folder)` : e.message);
+      }
+      if (/\.(glb|gltf)$/i.test(name)) {
+        let r;
+        try {
+          r = inspectGltf(new Uint8Array(buf));
+        } catch (e) {
+          bad(key, `${name}: ${e.message}`);
+        }
+        if (r.extensionsUsed.includes('EXT_meshopt_compression')) meshopt = true;
+        if (r.extensionsRequired.includes('KHR_draco_mesh_compression')) bad(key, `${name}: ${DRACO_PAGE}`);
+        if (r.extensionsUsed.includes('KHR_texture_basisu')) bad(key, `${name}: KTX2 textures need transcoder files and can't be embedded offline`);
+        const c = modelCredit(new Uint8Array(buf).buffer);
+        if (c) credits.add(`${name}: ${c}`);
+      }
+      files[`film:${name}`] = buf.toString('base64');
+      report.push(`film ${key} ${name}: ${Math.round(buf.length / 1024)} KiB`);
+    }
+    if (credits.size) report.push(`credits shown in the page:\n    ${[...credits].join('\n    ')}`);
     if (o.cinema.speed !== undefined && o.view?.speed == null) o = { ...o, view: { ...o.view, speed: o.cinema.speed } };
   }
   const data = { title: o.title ?? o.cinema?.title ?? o.scenario.name ?? 'openflow3d scene', scenario: o.scenario, models, files, meshopt, view: o.view ?? {}, ...(o.lang ? { lang: o.lang } : {}), ...(o.strings ? { strings: o.strings } : {}), ...(o.proof ? { proof: o.proof } : {}), ...(o.cinema ? { cinema: o.cinema } : {}), ...(o.equipment?.length ? { equipment: o.equipment } : {}) };
@@ -245,7 +282,10 @@ function pageShell({ title, csp, dark, runtime, sceneJson, lang = 'en' }) {
   #equip { position: absolute; right: 12px; bottom: 12px; max-width: min(360px, calc(100vw - 24px)); max-height: 46vh; overflow: auto; padding: 8px 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,.08); }
   #equip ul { margin: 6px 0; padding-left: 16px; }
   #equip .muted { color: var(--muted); }
-  body.capture #proof, body.capture #equip { display: none !important; }
+  #credits { position: absolute; right: 12px; bottom: 12px; max-width: min(420px, calc(100vw - 24px)); max-height: 40vh; overflow: auto; padding: 6px 12px; font-size: 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
+  #credits summary { cursor: pointer; }
+  #credits p { margin: 6px 0; color: var(--muted); }
+  body.capture #proof, body.capture #equip, body.capture #credits { display: none !important; }
   .of3d-heat-legend { bottom: 12px !important; }
   body.capture #bar, body.capture #kpis, body.capture .of3d-tooltip { display: none !important; }
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

@@ -4,10 +4,11 @@
 // times, reduced motion and ?still hold the camera, dragging gives it back, and dispose leaves
 // the view as it was. Also the people rig, and the page `build --cinema` makes.
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { Bone, DirectionalLight, Group, InstancedMesh, type Material, Mesh, type Object3D, Scene, Vector3 } from 'three';
+import { Bone, BoxGeometry, DirectionalLight, Group, InstancedMesh, type Material, Mesh, MeshStandardMaterial, type Object3D, Scene, Vector3 } from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Simulation, Timeline, buildScenario } from '../src/core/index.js';
 import { FlowView } from '../src/three/index.js';
-import { type CinemaScript, Dollhouse, Rig, WallFader, applyCinemaScript, applyQuality, buildingShell, carryPose, makePerson, makeTruck } from '../src/cinema/index.js';
+import { type CinemaScript, Dollhouse, Rig, WallFader, applyCinemaScript, applyQuality, buildingShell, carryPose, dockLoader, makePerson, makeTruck } from '../src/cinema/index.js';
 import { filmCentreScript, filmCentreSpec } from '../examples/cinema/film.js';
 
 function stubRenderer() {
@@ -48,7 +49,13 @@ function picture(v: FlowView): string {
   const out: unknown[] = [];
   const r = (n: number) => Math.round(n * 1e6) / 1e6;
   v.scene.updateMatrixWorld(true);
+  // Loads are drawn in a batch per model, made in the order they are first needed: compare those as a set too.
+  const loads: string[] = [];
   v.scene.traverseVisible((o) => {
+    if (o instanceof InstancedMesh && o.parent === v.loads.object) {
+      for (let i = 0; i < o.count; i++) loads.push(`${v.loads.idOf(o, i)}:${Array.from(o.instanceMatrix.array.slice(i * 16, i * 16 + 16)).map(r).join()}`);
+      return;
+    }
     out.push(o.name, ...o.matrixWorld.elements.map(r));
     if (o instanceof InstancedMesh) {
       // Instances are drawn in any order: compare them as a set.
@@ -61,54 +68,45 @@ function picture(v: FlowView): string {
     const l = o as DirectionalLight;
     if (l.isLight) out.push(l.color.getHex(), r(l.intensity));
   });
-  out.push(v.perspective.matrixWorld.elements.map(r), v.perspective.fov);
+  out.push(loads.sort(), v.perspective.matrixWorld.elements.map(r), v.perspective.fov);
   return JSON.stringify(out);
 }
 
-describe('a film on a FlowView', () => {
+describe('a film on a FlowView', { timeout: 60_000 }, () => {
   it('draws the same picture at the same t, seeking forward, back or from a fresh view', () => {
     const a = filmed();
     const b = filmed();
-    const at = [30, 64, 90, 118, 155, 205, 255, 280, 330];
+    const at = [50, 98, 125, 150, 205, 236, 265, 298, 310, 670, 780];
     const forward = at.map((t) => (a.film.cinema.renderAt(t), picture(a.view)));
     [...at].reverse().forEach((t, i) => {
       b.film.cinema.renderAt(t);
       expect(picture(b.view) === forward[at.length - 1 - i], `t = ${t}`).toBe(true);
     });
-  }, 60_000);
+  });
 
   it('drives each truck from the yard onto its door, with its load riding in the trailer when it leaves', () => {
     const { view, film } = filmed();
     const truck = () => film.trucks!.resolve('truck:out-1', view.time)!;
-    film.cinema.renderAt(30);
+    film.cinema.renderAt(50);
     const far = truck();
-    film.cinema.renderAt(100);
+    film.cinema.renderAt(130);
     const docked = truck();
     expect(docked.z).toBeLessThan(far.z);
     expect(Math.abs(docked.x - 3)).toBeLessThan(0.3);
     // Leaving: the pallets stay within the trailer's length of its middle.
-    film.cinema.renderAt(320);
+    film.cinema.renderAt(768);
     const p = truck();
     expect(Math.hypot(p.x - docked.x, p.z - docked.z)).toBeGreaterThan(3);
     const dock = view.sim.node('out-1') as unknown as { loads: { id: number }[] };
     const ids = new Set(dock.loads.map((l) => l.id));
-    expect(ids.size).toBe(4);
-    let seen = 0;
-    const v = new Vector3();
-    for (const c of view.loads.object.children) {
-      const mesh = c as InstancedMesh;
-      if (!mesh.isInstancedMesh || !mesh.visible) continue;
-      for (let i = 0; i < mesh.count; i++) {
-        const id = view.loads.idOf(mesh, i);
-        if (id === null || !ids.has(id)) continue;
-        seen++;
-        const e = mesh.instanceMatrix.array;
-        v.set(e[i * 16 + 12]!, e[i * 16 + 13]!, e[i * 16 + 14]!);
-        expect(Math.hypot(v.x - p.x, v.z - p.z)).toBeLessThan(9);
-      }
+    expect(ids.size).toBe(14);
+    for (const l of view.sim.loads) {
+      if (!ids.has(l.id)) continue;
+      const at = view.sim.poseOf(l)!;
+      const v = new Vector3(at.x, at.y, at.z).applyMatrix4(film.trucks!.offsetOf(l.id)!);
+      expect(Math.hypot(v.x - p.x, v.z - p.z)).toBeLessThan(9);
     }
-    expect(seen).toBeGreaterThanOrEqual(4);
-  }, 30_000);
+  });
 
   it('keeps the two trucks of the demo apart in the yard', () => {
     const { film } = filmed();
@@ -117,7 +115,7 @@ describe('a film on a FlowView', () => {
     buildScenario(sim, spec);
     // Points along each rig, from the trailer's doors to the cab.
     const rig = (p: { x: number; z: number; yaw?: number }) => Array.from({ length: 20 }, (_, i) => [p.x + Math.cos(p.yaw!) * (i - 7), p.z + Math.sin(p.yaw!) * (i - 7)] as const);
-    for (let t = 0; t < 375; t += 1) {
+    for (let t = 0; t < 840; t += 1) {
       sim.advanceTo(t, Infinity);
       const a = film.trucks!.targetIn(sim, 'truck:out-1');
       const b = film.trucks!.targetIn(sim, 'truck:out-2');
@@ -125,21 +123,21 @@ describe('a film on a FlowView', () => {
       const near = Math.min(...rig(a).flatMap((p) => rig(b).map((q) => Math.hypot(p[0] - q[0], p[1] - q[1]))));
       expect(near, `at ${t} s`).toBeGreaterThan(6);
     }
-  }, 30_000);
+  });
 
   it('window.render(t) draws exact times between simulation steps, and clamps to the duration', async () => {
-    const { film, view } = filmed({}, { capture: true });
+    const { film, view } = filmed({ captions: true }, { capture: true });
     const target: Record<string, unknown> = {};
-    film.cinema.installRenderHook({ target, duration: 375 });
+    film.cinema.installRenderHook({ target, duration: 900 });
     const render = target.render as (t: number) => Promise<void>;
-    await render(10.003);
+    await render(50.003);
     const a = film.cinema.pose!.position.x;
-    await render(10.013);
+    await render(50.013);
     expect(film.cinema.pose!.position.x).not.toBe(a);
-    await render(10.003);
+    await render(50.003);
     expect(film.cinema.pose!.position.x).toBe(a);
     await render(9999);
-    expect(film.cinema.time).toBe(375);
+    expect(film.cinema.time).toBe(900);
     await expect(render(Number.NaN)).rejects.toThrow(/finite/);
     // No caption over captured frames.
     expect(view.renderer.domElement.parentElement!.querySelector('.of3d-caption')).toBeNull();
@@ -147,9 +145,9 @@ describe('a film on a FlowView', () => {
 
   it('captions the shot in a status region, and with reduced motion holds each shot still', () => {
     const { film, view } = filmed({}, { reducedMotion: true });
-    film.cinema.renderAt(150);
+    film.cinema.renderAt(164);
     const a = { ...film.cinema.pose! };
-    film.cinema.renderAt(195);
+    film.cinema.renderAt(172);
     expect(film.cinema.pose).toEqual(a);
     const cap = view.renderer.domElement.parentElement!.querySelector('[role=status].of3d-caption')!;
     expect(cap.textContent).toContain('Picking');
@@ -170,13 +168,81 @@ describe('a film on a FlowView', () => {
   it('dispose puts the view back', () => {
     const { film, view } = filmed();
     film.cinema.renderAt(120);
-    const names = () => ['building', 'yard', 'cinema-sky', 'wrapper:wrapper'].filter((n) => view.scene.getObjectByName(n));
-    expect(names()).toHaveLength(4);
+    const extra = ['building', 'yard', 'interior', 'machines', 'people', 'loader:out-1', 'pallet-stacks', 'film:wrapper', 'cinema-sky', 'wrapper:wrapper'];
+    const names = () => extra.filter((n) => view.scene.getObjectByName(n));
+    expect(names()).toEqual(extra);
     film.dispose();
     expect(names()).toEqual([]);
     expect(view.controls.enabled).toBe(true);
     expect((view.renderer as unknown as { toneMappingExposure: number }).toneMappingExposure).toBe(1);
     view.renderAt(130);
+    // Nothing of the film's is left hidden or skipped.
+    expect(view.loads.skip).toBeUndefined();
+    expect(view.scene.getObjectByName('palletizer:palletizer')!.visible).toBe(true);
+  });
+
+  it('a plain script draws as it did: no new look, yard or machines unless asked', () => {
+    const { film, view } = filmed({ camera: undefined, look: undefined, yard: undefined, interior: undefined, people: undefined, loaders: undefined, theme: undefined, edit: undefined, building: { x0: -34, x1: 30, z0: -8, z1: 22, height: 7, yardColor: 0x5b5f63, openings: [{ wall: 'z1', at: 3 }] } });
+    film.cinema.renderAt(60);
+    for (const n of ['interior', 'machines', 'people', 'loader:out-1', 'pallet-stacks']) expect(view.scene.getObjectByName(n), n).toBeUndefined();
+    expect(film).toMatchObject({ yard: null, interior: null, people: null, loaders: null, edit: null, credits: [] });
+    expect(film.cinema.lookState).toBeNull();
+    expect(film.trucks!.resolve('truck:out-1', 60)).not.toBeNull();
+  });
+
+  it('loads each pallet once, one run after another, done before its truck leaves', () => {
+    const { film, view } = filmed();
+    for (const [id, runs] of film.loaders!.runs) {
+      expect(runs.length, id).toBeGreaterThan(8);
+      expect(new Set(runs.map((r) => r.load)).size).toBe(runs.length);
+      runs.forEach((r, i) => {
+        expect(r.start).toBeGreaterThanOrEqual(r.taken);
+        if (i) expect(r.start).toBeGreaterThanOrEqual(runs[i - 1]!.end - 1e-9);
+      });
+    }
+    const runs = film.loaders!.runs.get('out-1')!;
+    expect(runs.at(-1)!.end).toBeLessThan(756);
+    // Before its run a pallet waits where it was left; after it, it is in its place.
+    const r = runs[3]!;
+    const drawn = (t: number) => {
+      film.cinema.renderAt(t);
+      const l = [...view.sim.loads].find((x) => x.id === r.load)!;
+      const p = view.sim.poseOf(l)!;
+      const m = film.loaders!.offsetOf(l.id);
+      const v = new Vector3(p.x, p.y, p.z);
+      return m ? v.applyMatrix4(m) : v;
+    };
+    expect(drawn(r.start + 1).distanceTo(new Vector3(r.from.x, r.from.y, r.from.z))).toBeLessThan(0.01);
+    expect(drawn(r.end + 0.5).distanceTo(new Vector3(r.slot.x, r.slot.y, r.slot.z))).toBeLessThan(0.01);
+  });
+
+  it('lifts the forks of a forklift modelled in one piece, and leaves the rest of it whole', () => {
+    const { view } = filmed({ camera: undefined, loaders: undefined });
+    const spec = filmCentreSpec();
+    const vehicle = () => {
+      // One mesh: a body from x = -1 to 0.6, and two tines from 0.5 to 1.5.
+      const parts = [new BoxGeometry(1.6, 1.5, 1).translate(-0.2, 0.75, 0), ...[-0.2, 0.2].map((z) => new BoxGeometry(1, 0.05, 0.1).translate(1, 0.05, z))];
+      return new Group().add(new Mesh(mergeGeometries(parts), new MeshStandardMaterial()));
+    };
+    const loader = dockLoader(view, { docks: ['out-1'], scenario: spec, vehicle, reach: 1, forks: 0.45 });
+    const v = view.scene.getObjectByName('loader:out-1')!;
+    const tines = v.getObjectByName('carriage')!;
+    // The heights its triangles use (the two parts share one set of vertices).
+    const heights = (m: Mesh) => Array.from(m.geometry.index!.array, (i) => m.geometry.getAttribute('position').getY(i));
+    const fork = heights(tines.children[0] as Mesh);
+    expect((tines.children[0] as Mesh).geometry.index!.count + ((v.children[0] as Mesh).geometry.index!.count)).toBe(3 * 36);
+    expect(Math.max(...fork) - Math.min(...fork)).toBeCloseTo(0.05, 6);
+    expect(Math.max(...heights(v.children[0] as Mesh))).toBeCloseTo(1.5, 6);
+    const r = loader.runs.get('out-1')![0]!;
+    let top = 0;
+    for (let t = r.start; t < r.end; t += 0.25) {
+      loader.update(t);
+      top = Math.max(top, tines.position.y);
+      expect(v.position.y).toBe(0);
+    }
+    expect(top).toBeGreaterThan(0.1);
+    loader.dispose();
+    expect(view.scene.getObjectByName('loader:out-1')).toBeUndefined();
   });
 
   it('refuses an invalid script with the path to each problem', () => {

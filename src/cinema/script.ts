@@ -5,8 +5,29 @@
 import { type PointOfInterest, type Shot, type TourOptions, shotIssues, tour } from './camera.js';
 import type { BuildingShellOptions, DollhouseOptions, WallFaderOptions } from './cutaway.js';
 import type { EnvironmentSpec } from './environment.js';
-import { EASES } from './math.js';
+import { type EditClip, LOOK_NAMES, LOOK_RANGES, type LookSpec } from './look.js';
+import { EASES, type Keyed } from './math.js';
+import type { InteriorOptions } from './interior.js';
+import type { PersonSpec } from './people.js';
 import { QUALITY_NAMES, type QualityName } from './quality.js';
+import { type CinemaTheme, DEFAULT_COLORS, SURFACE_NAMES, parseColor } from './theme.js';
+import type { TractorSpec } from './truck.js';
+import type { YardOptions } from './yard.js';
+import type { ModelSpec } from '../three/models.js';
+
+/**
+ * A model file for a script's `models`: its name in the caller's folder, with
+ * how to fit it. `src` may be a list for people (each person is one of them),
+ * or a folder ending in "/" that holds openflow3d's own people files.
+ */
+export interface CinemaModelSpec extends Pick<ModelSpec, 'rotateY' | 'offset' | 'up' | 'scale' | 'rotation' | 'fit' | 'tint' | 'animation'>, Pick<TractorSpec, 'node' | 'hitch' | 'steer' | 'wheels' | 'wheelbase'> {
+  src: string | string[];
+  /** For `trailer`: names of the parts that can turn see-through. */
+  shell?: string[];
+  /** For `forklift`: metres from the model's origin forward to the middle of the load on its forks (default 0.6), and what goes up and down: a part's name or, for a model in one piece, how many metres forward its forks begin. */
+  reach?: number;
+  forks?: string | number;
+}
 
 /** A cinema script (version 1). */
 export interface CinemaScript {
@@ -29,6 +50,29 @@ export interface CinemaScript {
   cutaway?: DollhouseOptions;
   /** Fade walls between the camera and its subject: true, or options. Needs `building`. */
   fadeWalls?: boolean | WallFaderOptions;
+  /** Light and lens: reflections, glow, ambient occlusion, depth of field, grading. true for the defaults. */
+  look?: boolean | LookSpec;
+  /** Colours, logo and surface materials of the building, yard, trucks and people. */
+  theme?: CinemaTheme;
+  /**
+   * Model files that replace built-in shapes, by key: `tractor`, `trailer`,
+   * `forklift`, `agv`, `person`, `pallet`, `case`, or any of the view's model
+   * slots (`node:<id>`, `vehicle:<kind>`, `load:<kind>`...). Loaded with
+   * `loadCinemaAssets`, or embedded by `openflow3d build`.
+   */
+  models?: Record<string, string | CinemaModelSpec>;
+  /** A yard at dock height round the building: bays, road, parked trailers, lights, trees. true for the defaults. Needs `building`. */
+  yard?: boolean | YardOptions;
+  /** What fills the hall: racking, floor markings, stock, rails, columns. Needs `building`. */
+  interior?: InteriorOptions;
+  /** People walking, carrying, pushing, working and lifting. */
+  people?: PersonSpec[];
+  /** Outbound docks whose trailers a forklift loads, pallet by pallet: a list of dock ids. */
+  loaders?: string[];
+  /** How see-through the trailers are, 0 to 1. Default 1, or 0 with a `yard`. */
+  xray?: Keyed;
+  /** The finished film's cut: stretches of simulation time and how fast each plays (see `filmEdit`). */
+  edit?: EditClip[];
   /** Captions from the shots' titles: true (default; hidden in a capture), 'always' (burned into captured frames too), or false. */
   captions?: boolean | 'always';
   /** Playback speed of a built page, simulated seconds per second. */
@@ -46,15 +90,28 @@ const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 
 
 /** Fields each part of a script may have (also what the JSON Schema lists). */
 export const CINEMA_FIELDS = {
-  script: ['cinema', '$schema', 'title', 'camera', 'sky', 'quality', 'trucks', 'wrappers', 'building', 'cutaway', 'fadeWalls', 'captions', 'speed'],
+  script: ['cinema', '$schema', 'title', 'camera', 'sky', 'quality', 'trucks', 'wrappers', 'building', 'cutaway', 'fadeWalls', 'captions', 'speed', 'look', 'theme', 'models', 'yard', 'interior', 'people', 'loaders', 'xray', 'edit'],
   tour: ['tour', 'start', 'stop', 'move', 'drift', 'arc', 'loops'],
   poi: ['at', 'distance', 'azimuth', 'elevation', 'stop', 'title', 'caption'],
   sky: ['hour', 'latitude', 'day', 'north', 'weather', 'seed'],
   weather: ['cloud', 'rain', 'fog', 'lightning', 'variation'],
-  building: ['x0', 'x1', 'z0', 'z1', 'height', 'storeys', 'openings', 'wallColor', 'roofColor', 'yardColor', 'thickness'],
-  opening: ['wall', 'at', 'width', 'height'],
+  building: ['x0', 'x1', 'z0', 'z1', 'height', 'storeys', 'openings', 'wallColor', 'roofColor', 'yardColor', 'thickness', 'style', 'sign', 'office'],
+  opening: ['wall', 'at', 'width', 'height', 'kind', 'label', 'closed', 'trailer'],
   cutaway: ['open', 'lift', 'stagger', 'fade', 'ease'],
   fadeWalls: ['min', 'margin', 'amount'],
+  look: ['preset', 'interior', 'exposure', 'contrast', 'saturation', 'warmth', 'bloom', 'occlusion', 'vignette', 'blur', 'focus'],
+  theme: ['colors', 'surfaces', 'logo', 'vests'],
+  surface: ['map', 'tile', 'roughness', 'metalness', 'texture'],
+  logo: ['src', 'aspect', 'width', 'trailers'],
+  model: ['src', 'rotateY', 'offset', 'up', 'scale', 'rotation', 'fit', 'tint', 'animation', 'node', 'hitch', 'steer', 'wheels', 'wheelbase', 'shell', 'reach', 'forks'],
+  yard: ['drop', 'depth', 'margin', 'parked', 'surroundings', 'seed'],
+  interior: ['racks', 'zones', 'stock', 'rails', 'columns', 'clear', 'seed'],
+  racks: ['x0', 'x1', 'z0', 'z1', 'along', 'levels', 'pitch', 'aisle', 'fill'],
+  zone: ['kind', 'x0', 'x1', 'z0', 'z1'],
+  stock: ['x', 'z', 'yaw', 'height'],
+  rail: ['from', 'to'],
+  person: ['action', 'path', 'facing', 'start', 'speed', 'loop', 'look'],
+  clip: ['from', 'to', 'rate'],
 } as const;
 
 const suggest = (k: string, known: readonly string[]) => {
@@ -97,6 +154,10 @@ export function validateCinema(script: unknown, opts: { scenario?: { nodes?: { i
     if (o[k] !== undefined && (!isNum(o[k]) || (o[k] as number) < min || (o[k] as number) > max)) err(`${path}.${k}`, `must be a number${min > -Infinity ? ` from ${min}${max < Infinity ? ` to ${max}` : ''}` : ''}`);
   };
 
+  const flag = (o: Record<string, unknown>, k: string, path: string) => {
+    if (o[k] !== undefined && typeof o[k] !== 'boolean') err(`${path}.${k}`, 'must be true or false');
+  };
+
   const ids = opts.scenario?.nodes ? new Set(opts.scenario.nodes.map((n) => String(n?.id))) : null;
   const docks = opts.scenario?.nodes ? new Set(opts.scenario.nodes.filter((n) => n?.type === 'dock').map((n) => String(n.id))) : null;
   const ref = (a: unknown, path: string) => {
@@ -105,6 +166,7 @@ export function validateCinema(script: unknown, opts: { scenario?: { nodes?: { i
     if (kind === 'node' && ids && !ids.has(id)) err(path, `no node "${id}" in the scenario`);
     if (kind === 'vehicle' && ids && !ids.has(id.split('/')[0]!)) err(path, `no fleet "${id.split('/')[0]}" in the scenario`);
     if (kind === 'truck' && docks && !docks.has(id)) err(path, `no dock "${id}" in the scenario`);
+    if (kind === 'loader' && !(Array.isArray(s.loaders) && s.loaders.includes(id))) err(path, `"${a}" needs "${id}" in the script's "loaders"`);
     if (kind === 'truck' && !s.trucks) err(path, `"${a}" needs "trucks" in the script`);
   };
 
@@ -199,7 +261,19 @@ export function validateCinema(script: unknown, opts: { scenario?: { nodes?: { i
             if (!isNum(o.at)) err(`${p}.at`, 'must be a number of metres (along the wall)');
             number(o, 'width', p, 0.1);
             number(o, 'height', p, 0.1);
+            if (o.kind !== undefined && o.kind !== 'dock' && o.kind !== 'door') err(`${p}.kind`, 'must be "dock" or "door"');
+            if (o.label !== undefined && typeof o.label !== 'string') err(`${p}.label`, 'must be text');
+            for (const k of ['closed', 'trailer']) flag(o, k, p);
           });
+      }
+      if (b.style !== undefined && b.style !== 'plain' && b.style !== 'warehouse') err('building.style', 'must be "plain" or "warehouse"');
+      flag(b, 'office', 'building');
+      if (b.sign !== undefined && b.sign !== false) {
+        if (!isObj(b.sign)) err('building.sign', 'must be false or { at? }');
+        else {
+          known(b.sign, ['at'], 'building.sign');
+          number(b.sign, 'at', 'building.sign');
+        }
       }
     }
   }
@@ -231,7 +305,206 @@ export function validateCinema(script: unknown, opts: { scenario?: { nodes?: { i
       }
     }
   }
+  validateScene(s, { err, known, number, keyed, flag, docks, needsBuilding });
   return out;
+}
+
+interface Checks {
+  err(path: string, message: string): unknown;
+  known(o: Record<string, unknown>, fields: readonly string[], path: string): void;
+  number(o: Record<string, unknown>, k: string, path: string, min?: number, max?: number): void;
+  keyed(v: unknown, path: string, min?: number, max?: number): void;
+  flag(o: Record<string, unknown>, k: string, path: string): void;
+  docks: Set<string> | null;
+  needsBuilding(k: string): void;
+}
+
+/** The parts of a script that dress its scene: look, theme, models, yard, interior, people, loaders, edit. */
+function validateScene(s: Record<string, unknown>, { err, known, number, keyed, flag, docks, needsBuilding }: Checks): void {
+  const object = (v: unknown, path: string, fields: readonly string[], what = 'an object'): Record<string, unknown> | null => {
+    if (!isObj(v)) return err(path, `must be ${what}`), null;
+    known(v, fields, path);
+    return v;
+  };
+  const list = (v: unknown, path: string, what: string, each: (x: unknown, path: string) => void) => {
+    if (!Array.isArray(v)) err(path, `must be a list of ${what}`);
+    else v.forEach((x, i) => each(x, `${path}[${i}]`));
+  };
+  const file = (v: unknown, path: string) => (typeof v !== 'string' || !v) && err(path, 'must be a file name, a URL or a data: URL');
+  const pair = (v: unknown) => Array.isArray(v) && v.length === 2 && v.every(isNum);
+  const names = (v: unknown, path: string) => (!Array.isArray(v) || v.some((x) => typeof x !== 'string')) && err(path, 'must be a list of node names');
+
+  if (s.look !== undefined && typeof s.look !== 'boolean') {
+    const o = object(s.look, 'look', CINEMA_FIELDS.look, 'true, false or an object');
+    if (o) {
+      if (o.preset !== undefined && !LOOK_NAMES.includes(o.preset as never)) err('look.preset', `must be one of ${LOOK_NAMES.join(', ')}`);
+      for (const [k, [lo, hi]] of Object.entries(LOOK_RANGES)) if (o[k] !== undefined) keyed(o[k], `look.${k}`, lo, hi);
+    }
+  }
+  if (s.xray !== undefined) keyed(s.xray, 'xray', 0, 1);
+
+  const th = s.theme === undefined ? null : object(s.theme, 'theme', CINEMA_FIELDS.theme);
+  if (th) {
+    flag(th, 'vests', 'theme');
+    const c = th.colors === undefined ? null : object(th.colors, 'theme.colors', Object.keys(DEFAULT_COLORS));
+    for (const [k, v] of Object.entries(c ?? {})) if (k in DEFAULT_COLORS && parseColor(v) === null) err(`theme.colors.${k}`, 'must be a colour: "#rrggbb", or 0xRRGGBB as a whole number');
+    const f = th.surfaces === undefined ? null : object(th.surfaces, 'theme.surfaces', SURFACE_NAMES);
+    for (const n of SURFACE_NAMES) {
+      const o = f?.[n] === undefined ? null : object(f[n], `theme.surfaces.${n}`, CINEMA_FIELDS.surface);
+      if (!o) continue;
+      if (o.map !== undefined) file(o.map, `theme.surfaces.${n}.map`);
+      number(o, 'tile', `theme.surfaces.${n}`, 0.01);
+      for (const k of ['roughness', 'metalness', 'texture']) number(o, k, `theme.surfaces.${n}`, 0, 1);
+    }
+    const l = th.logo === undefined ? null : object(th.logo, 'theme.logo', CINEMA_FIELDS.logo);
+    if (l) {
+      file(l.src, 'theme.logo.src');
+      number(l, 'aspect', 'theme.logo', 0.01);
+      number(l, 'width', 'theme.logo', 0.1);
+      flag(l, 'trailers', 'theme.logo');
+    }
+  }
+
+  if (s.models !== undefined) {
+    if (!isObj(s.models)) err('models', 'must be an object of key: model file');
+    else
+      for (const [k, v] of Object.entries(s.models)) {
+        const p = `models.${k}`;
+        if (typeof v === 'string') {
+          if (!v) err(p, 'the file name is empty');
+          if (v.endsWith('/') && k !== 'person' && k !== 'operator') err(p, 'only "person" takes a folder');
+          continue;
+        }
+        const o = object(v, p, CINEMA_FIELDS.model, 'a file name or { src, ... }');
+        if (!o) continue;
+        if (Array.isArray(o.src) ? !o.src.length || o.src.some((x) => typeof x !== 'string' || !x) : typeof o.src !== 'string' || !o.src) err(`${p}.src`, 'must be a file name, or a list of them');
+        for (const n of ['rotateY', 'hitch', 'wheelbase', 'reach']) number(o, n, p);
+        if (o.forks !== undefined && !isNum(o.forks) && (typeof o.forks !== 'string' || !o.forks)) err(`${p}.forks`, 'must be a node name, or metres');
+        for (const n of ['steer', 'wheels', 'shell']) if (o[n] !== undefined) names(o[n], `${p}.${n}`);
+      }
+  }
+
+  if (s.yard !== undefined && s.yard !== false) {
+    needsBuilding('yard');
+    if (s.yard !== true) {
+      const o = object(s.yard, 'yard', CINEMA_FIELDS.yard, 'true, false or an object');
+      if (o) {
+        number(o, 'drop', 'yard', 0, 5);
+        number(o, 'depth', 'yard', 20, 400);
+        number(o, 'margin', 'yard', 2, 400);
+        number(o, 'parked', 'yard', 0, 60);
+        number(o, 'seed', 'yard');
+        flag(o, 'surroundings', 'yard');
+      }
+    }
+  }
+  const it = s.interior === undefined ? null : object(s.interior, 'interior', CINEMA_FIELDS.interior);
+  if (it) {
+    needsBuilding('interior');
+    const area = (x: unknown, p: string, fields: readonly string[]) => {
+      const o = object(x, p, fields);
+      if (!o) return null;
+      for (const k of ['x0', 'x1', 'z0', 'z1']) if (!isNum(o[k])) err(`${p}.${k}`, 'must be a number of metres');
+      if (isNum(o.x0) && isNum(o.x1) && o.x1 <= o.x0) err(`${p}.x1`, 'must be > x0');
+      if (isNum(o.z0) && isNum(o.z1) && o.z1 <= o.z0) err(`${p}.z1`, 'must be > z0');
+      return o;
+    };
+    if (it.racks !== undefined)
+      list(it.racks, 'interior.racks', 'rack blocks', (x, p) => {
+        const o = area(x, p, CINEMA_FIELDS.racks);
+        if (!o) return;
+        if (o.along !== undefined && o.along !== 'x' && o.along !== 'z') err(`${p}.along`, 'must be "x" or "z"');
+        number(o, 'levels', p, 1, 12);
+        number(o, 'pitch', p, 0.5, 10);
+        number(o, 'aisle', p, 1, 20);
+        number(o, 'fill', p, 0, 1);
+      });
+    if (it.zones !== undefined)
+      list(it.zones, 'interior.zones', 'floor areas', (x, p) => {
+        const o = area(x, p, CINEMA_FIELDS.zone);
+        if (o && !['staging', 'hatch', 'walkway'].includes(o.kind as string)) err(`${p}.kind`, 'must be "staging", "hatch" or "walkway"');
+      });
+    if (it.stock !== undefined)
+      list(it.stock, 'interior.stock', 'pallets { x, z }', (x, p) => {
+        const o = object(x, p, CINEMA_FIELDS.stock);
+        if (!o) return;
+        for (const k of ['x', 'z']) if (!isNum(o[k])) err(`${p}.${k}`, 'must be a number of metres');
+        number(o, 'yaw', p);
+        number(o, 'height', p, 0.05, 5);
+      });
+    if (it.rails !== undefined)
+      list(it.rails, 'interior.rails', 'rails { from, to }', (x, p) => {
+        const o = object(x, p, CINEMA_FIELDS.rail);
+        for (const k of ['from', 'to']) if (o && !pair(o[k])) err(`${p}.${k}`, 'must be a point [x, z]');
+      });
+    if (it.columns !== undefined && !pair(it.columns)) err('interior.columns', 'must be [spacing across x, across z] in metres');
+    if (it.clear !== undefined) list(it.clear, 'interior.clear', 'points [x, z]', (x, p) => !pair(x) && err(p, 'must be a point [x, z]'));
+    number(it, 'seed', 'interior');
+  }
+
+  if (s.people !== undefined)
+    list(s.people, 'people', 'people { path, action? }', (x, p) => {
+      const o = object(x, p, CINEMA_FIELDS.person);
+      if (!o) return;
+      const acts = ['walk', 'carry', 'push', 'stand', 'work', 'lift'];
+      if (o.action !== undefined && !acts.includes(o.action as string)) err(`${p}.action`, `must be one of ${acts.join(', ')}`);
+      if (!Array.isArray(o.path) || !o.path.length || !o.path.every(pair)) err(`${p}.path`, 'must be a list of points [x, z]');
+      number(o, 'facing', p);
+      number(o, 'start', p);
+      number(o, 'speed', p, 0.05, 10);
+      number(o, 'look', p);
+      flag(o, 'loop', p);
+    });
+  if (s.loaders !== undefined)
+    list(s.loaders, 'loaders', 'dock ids', (id, p) => {
+      if (typeof id !== 'string') err(p, 'must be a dock id');
+      else if (docks && !docks.has(id)) err(p, `no dock "${id}" in the scenario`);
+    });
+  if (s.edit !== undefined) {
+    if (Array.isArray(s.edit) && !s.edit.length) err('edit', 'must have at least one clip');
+    list(s.edit, 'edit', 'clips { from, to, rate? }', (x, p) => {
+      const o = object(x, p, CINEMA_FIELDS.clip);
+      if (!o) return;
+      for (const k of ['from', 'to']) if (!isNum(o[k])) err(`${p}.${k}`, 'must be a simulation time, seconds');
+      if (isNum(o.from) && isNum(o.to) && o.to <= o.from) err(`${p}.to`, 'must be after from');
+      number(o, 'rate', p, 0.01, 1000);
+    });
+  }
+}
+
+/** The files in openflow3d's people folder, for `person: "people/"`. */
+export const PEOPLE_FILES: readonly string[] = ['human-male.glb', 'human-female.glb', ...['male', 'female'].flatMap((s) => ['african', 'asian', 'european', 'medium'].map((k) => `skin-${s}-${k}.webp`))];
+
+/** Every file a script names, in order, without repeats (a people folder gives each of its files). */
+export function cinemaFiles(script: CinemaScript): { name: string; key: string }[] {
+  const out = new Map<string, string>();
+  const add = (name: string | undefined, key: string) => name && !/^(data|blob|https?):/i.test(name) && !out.has(name) && out.set(name, key);
+  for (const [key, given] of Object.entries(script.models ?? {}))
+    for (const src of [typeof given === 'string' ? given : given.src].flat()) {
+      if (src.endsWith('/')) for (const f of PEOPLE_FILES) add(src + f, `models.${key}`);
+      else add(src, `models.${key}`);
+    }
+  add(script.theme?.logo?.src, 'theme.logo');
+  for (const n of SURFACE_NAMES) add(script.theme?.surfaces?.[n]?.map, `theme.surfaces.${n}`);
+  return [...out].map(([name, key]) => ({ name, key }));
+}
+
+/** Does a script name any file? */
+export const needsAssets = (script: CinemaScript): boolean => !!(Object.keys(script.models ?? {}).length || script.theme?.logo || SURFACE_NAMES.some((n) => script.theme?.surfaces?.[n]?.map));
+
+/** The credit in a glTF or GLB file: `asset.extras.credit`, else `asset.copyright`, else null. */
+export function modelCredit(bytes: ArrayBuffer): string | null {
+  try {
+    const v = new DataView(bytes);
+    const json = v.getUint32(0, true) === 0x46546c67 ? new Uint8Array(bytes, 20, v.getUint32(12, true)) : new Uint8Array(bytes);
+    const asset = (JSON.parse(new TextDecoder().decode(json)) as { asset?: { copyright?: unknown; extras?: { credit?: unknown; author?: unknown; license?: unknown } } }).asset;
+    const e = asset?.extras;
+    // Sketchfab's exports give an author and a licence.
+    const c = e?.credit ?? (typeof e?.author === 'string' ? [e.author, e.license].filter(Boolean).join(', ') : undefined) ?? asset?.copyright;
+    return typeof c === 'string' && c.trim() ? c.trim() : null;
+  } catch {
+    return null;
+  }
 }
 
 /** The script, or an error listing every problem with its path. */

@@ -91,6 +91,8 @@ export interface PeopleOptions {
    * 0 to 1. Default 0. They are spread evenly through the crew and stations (see `robotPicker`), and stay the same for the same layout.
    */
   robots?: number;
+  /** Where each file really is, for files that aren't in a folder by their own names (embedded in a page, say): gives a URL, or a model's bytes. Default `base` + the name. */
+  file?: (name: string) => string | ArrayBuffer;
 }
 
 /**
@@ -106,13 +108,14 @@ export interface PeopleOptions {
 export function peopleSlot(base: string, opts: PeopleOptions = {}): ModelSpec {
   const share = Math.min(1, Math.max(0, opts.robots ?? 0));
   const isRobot = robotPicker(share);
+  const at = opts.file ?? ((name: string) => base + name);
   const loader = new TextureLoader();
   const skins = new Map<string, Texture>();
   const skinTexture = (sex: string, skin: string) => {
     const k = `${sex}-${skin}`;
     let t = skins.get(k);
     if (!t) {
-      t = loader.load(`${base}skin-${k}.webp`);
+      t = loader.load(textureUrl(at(`skin-${k}.webp`)));
       t.colorSpace = SRGBColorSpace;
       t.flipY = false; // glTF texture convention
       skins.set(k, t);
@@ -131,8 +134,8 @@ export function peopleSlot(base: string, opts: PeopleOptions = {}): ModelSpec {
     return c;
   };
   return {
-    src: `${base}human-male.glb`,
-    variants: share > 0 ? [`${base}human-female.glb`, `${base}robot.glb`] : [`${base}human-female.glb`],
+    src: at('human-male.glb'),
+    variants: share > 0 ? [at('human-female.glb'), at('robot.glb')] : [at('human-female.glb')],
     rotateY: 90,
     animation: { clip: 'Work', states: { walking: 'Walk', working: 'Work', idle: 'Idle', break: 'Idle', off: 'Idle' } },
     variant: (key) => (isRobot(key) ? 2 : dnaOf(key).sex === 'male' ? 0 : 1),
@@ -170,4 +173,9 @@ export function peopleSlot(base: string, opts: PeopleOptions = {}): ModelSpec {
       });
     },
   };
+}
+
+/** A URL for an image given as a URL or as bytes. */
+function textureUrl(src: string | ArrayBuffer): string {
+  return typeof src === 'string' ? src : URL.createObjectURL(new Blob([src]));
 }

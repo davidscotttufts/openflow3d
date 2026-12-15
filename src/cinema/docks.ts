@@ -4,13 +4,15 @@
 // reversing onto it down the dock well, and away again, with the trailer's
 // load riding inside. The pose is a function of the dock's state at the
 // simulation time, so it is the same however the time was reached.
-import { Group, type InstancedMesh, Matrix4, type Object3D } from 'three';
+import { Group, Matrix4, type Object3D } from 'three';
 import { DOCK_HEIGHT, TruckDock } from '../core/equipment/dock.js';
 import { toWorld } from '../core/math.js';
 import type { Simulation } from '../core/simulation.js';
 import type { FlowView } from '../three/view.js';
 import { TRUCK_WELL } from '../three/handling.js';
 import type { TargetPose, TargetResolver } from './camera.js';
+import { LoadMover } from './carry.js';
+import { type Keyed, keyedAt } from './math.js';
 import { type TruckModel, type TruckOptions, makeTruck } from './truck.js';
 import { type BodyPose, type VehiclePose, type VehicleTrajectory, headingOf, planDeparture, planDocking, vehiclePoseAt } from './vehicles.js';
 
@@ -19,6 +21,17 @@ export interface DockTrucksOptions {
   docks?: string[];
   /** How the trucks look (see `makeTruck`); the length follows each dock's trailer. */
   truck?: Omit<TruckOptions, 'length' | 'floor'>;
+  /**
+   * 'wells' (default): the yard is at hall level and slopes down to each dock
+   * in the view's own truck well. 'level': the whole yard lies at dock height
+   * below the hall (as `makeYard` draws it), so trucks stay level and the
+   * view's wells are hidden.
+   */
+  ground?: 'wells' | 'level';
+  /** How see-through the trailers are, 0 to 1, by time. Default 1. */
+  xray?: Keyed;
+  /** Seconds before a truck is at the door when it starts to back on, as metres of straight run-in. Default: from the well. */
+  straight?: number;
 }
 
 interface DockTruck {
@@ -28,15 +41,15 @@ interface DockTruck {
   departure: VehicleTrajectory;
   docked: BodyPose;
   group: Object3D | null;
-  /** Loads moved to ride with the truck in the last update: mesh, instance, and their matrix as the view drew it. */
-  moved: { mesh: InstancedMesh; i: number; from: Matrix4; to: Matrix4 }[];
   last: VehiclePose | null;
 }
 
 /** Cinematic trucks at dock doors: an actor for `attachCinema`, and camera targets named `truck:<dock id>`. */
 export interface DockTrucks {
-  /** Draw every truck for the view's current simulation state. */
-  update(): void;
+  /** How far a load is drawn from where the simulation has it now (it is in a moving trailer), or null. */
+  offsetOf(id: number): Matrix4 | null;
+  /** Draw every truck for the view's current simulation state (`t` sets the see-through amount; default the view's time). */
+  update(t?: number): void;
   /** Resolves `truck:<dock id>` to the truck's pose now (null while there is none). */
   resolve: TargetResolver;
   /** The same in another run of the scenario (for `recordTargets`). */
@@ -67,6 +80,8 @@ function groundAt(x: number, z: number, pad: number): number {
  * loads in its trailer carried along.
  */
 export function dockTrucks(view: FlowView, opts: DockTrucksOptions = {}): DockTrucks {
+  const level = opts.ground === 'level';
+  const mover = new LoadMover(view);
   const want = opts.docks ? new Set(opts.docks) : null;
   const trucks = new Map<string, DockTruck>();
   for (const n of view.sim.nodes) {
@@ -75,11 +90,11 @@ export function dockTrucks(view: FlowView, opts: DockTrucksOptions = {}): DockTr
     model.group.visible = false;
     // The dock's own frame: the door at the origin, the yard along −x, the truck backed on facing −x.
     const docked: BodyPose = { x: -0.1, z: 0, h: Math.PI };
-    const straight = n.trailer.length + 8 + DOCK_HEIGHT / TRUCK_WELL.grade + 2;
+    const straight = opts.straight ?? (level ? 17 : n.trailer.length + 8 + DOCK_HEIGHT / TRUCK_WELL.grade + 2);
     const arrival = planDocking({ geom: model.geom, dock: docked, duration: 1, straight });
     const ax = -(straight + (model.geom.L2 ?? 0) + model.geom.L1 + 24);
     const departure = planDeparture({ geom: model.geom, dock: docked, exit: { x: ax, z: -90, h: headingOf(0, -1) }, duration: 1, straight });
-    trucks.set(n.id, { dock: n, model, arrival, departure, docked, group: null, moved: [], last: null });
+    trucks.set(n.id, { dock: n, model, arrival, departure, docked, group: null, last: null });
   }
   if (want) for (const id of want) if (!trucks.has(id)) throw new RangeError(`dockTrucks: no dock "${id}" in this scenario`);
 
@@ -97,6 +112,7 @@ export function dockTrucks(view: FlowView, opts: DockTrucksOptions = {}): DockTr
 
   /** Height and pitch of the rig on the ground (the well, or the yard) for a pose in the dock's frame. */
   const ride = (tr: DockTruck, p: VehiclePose): { y: number; pitch: number } => {
+    if (level) return { y: -DOCK_HEIGHT, pitch: 0 };
     const pad = tr.dock.trailer.length + 8;
     const f = { x: Math.cos(p.h), z: -Math.sin(p.h) };
     const rear = { x: p.x + f.x * tr.model.geom.rearOverhang, z: p.z + f.z * tr.model.geom.rearOverhang };
@@ -108,22 +124,12 @@ export function dockTrucks(view: FlowView, opts: DockTrucksOptions = {}): DockTr
     return { y: yr - Math.sin(pitch) * tr.model.geom.rearOverhang, pitch };
   };
 
-  const restore = (tr: DockTruck) => {
-    for (const e of tr.moved) {
-      // Only if the view hasn't redrawn the instance since (it rewrites them every step).
-      e.mesh.getMatrixAt(e.i, m);
-      if (m.equals(e.to)) {
-        e.mesh.setMatrixAt(e.i, e.from);
-        e.mesh.instanceMatrix.needsUpdate = true;
-      }
-    }
-    tr.moved.length = 0;
-  };
-
-  const update = () => {
+  const update = (t = view.time) => {
     const sim = view.sim;
+    mover.restore();
+    const xray = Math.min(1, Math.max(0, keyedAt(opts.xray ?? 1, t)));
     for (const tr of trucks.values()) {
-      restore(tr);
+      tr.model.setXray(xray);
       // The dock's group: rebuilt when models load, so find it again if it left the scene.
       if (!tr.group || !inScene(tr.group, view.scene)) {
         tr.group = view.scene.getObjectByName(`dock:${tr.dock.id}`) ?? null;
@@ -133,6 +139,7 @@ export function dockTrucks(view: FlowView, opts: DockTrucksOptions = {}): DockTr
       if (!g) continue;
       const old = g.children.find((c) => c.name === 'truck');
       if (old) for (const c of old.children) c.visible = false;
+      if (level) hideWell(g, false);
       const p = poseOf(tr, sim);
       tr.last = p;
       tr.model.group.visible = !!p;
@@ -161,25 +168,7 @@ export function dockTrucks(view: FlowView, opts: DockTrucksOptions = {}): DockTr
         .multiply(inv.copy(at.matrix).invert())
         .multiply(new Matrix4().makeTranslation(away, 0, 0))
         .multiply(inv.copy(g.matrixWorld).invert());
-      for (const c of view.loads.object.children) {
-        const mesh = c as InstancedMesh;
-        if (!mesh.isInstancedMesh || !mesh.visible) continue;
-        let touched = false;
-        for (let i = 0; i < mesh.count; i++) {
-          const id = view.loads.idOf(mesh, i);
-          if (id === null || !ids.has(id)) continue;
-          const from = new Matrix4();
-          mesh.getMatrixAt(i, from);
-          const to = new Matrix4().multiplyMatrices(move, from);
-          mesh.setMatrixAt(i, to);
-          // The instance stores 32-bit floats: compare with what it holds, not with the 64-bit product.
-          const held = new Matrix4();
-          mesh.getMatrixAt(i, held);
-          tr.moved.push({ mesh, i, from, to: held });
-          touched = true;
-        }
-        if (touched) mesh.instanceMatrix.needsUpdate = true;
-      }
+      mover.move((id) => (ids.has(id) ? move : null));
     }
   };
 
@@ -196,11 +185,13 @@ export function dockTrucks(view: FlowView, opts: DockTrucksOptions = {}): DockTr
 
   return {
     update,
+    offsetOf: (id) => mover.offsetOf(id),
     resolve: (name) => targetIn(view.sim, name),
     targetIn,
     dispose() {
+      mover.restore();
       for (const tr of trucks.values()) {
-        restore(tr);
+        if (level && tr.group) hideWell(tr.group, true);
         tr.model.group.removeFromParent();
         tr.model.dispose();
         const old = tr.group?.children.find((c) => c.name === 'truck');
@@ -218,4 +209,13 @@ function inScene(o: Object3D, scene: Object3D): boolean {
     p = p.parent;
   }
   return false;
+}
+
+/** Show or hide the sunken approach the view draws at a dock: its ground, and the walls drawn next after it. */
+function hideWell(g: Object3D, show: boolean): void {
+  const i = g.children.findIndex((c) => c.name === 'dock-well');
+  if (i < 0) return;
+  g.children[i]!.visible = show;
+  const walls = g.children[i + 1];
+  if (walls) walls.visible = show;
 }
