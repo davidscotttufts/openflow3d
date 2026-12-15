@@ -133,8 +133,10 @@ if (cmd === '--version' || cmd === '-v' || cmd === 'version') {
   process.exit(0);
 }
 if (cmd === undefined || cmd === 'help' || cmd === '--help' || cmd === '-h') {
-  console.log(HELP);
-  process.exit(0);
+  // Exit only once the help is written: it is longer than a pipe's 8 KiB buffer, and process.exit()
+  // right after console.log cut `openflow3d --help | less` (and a test reading it) at 8 KiB.
+  process.stdout.write(`${HELP}\n`, () => process.exit(0));
+  await new Promise(() => {});
 }
 if (!COMMANDS.includes(cmd))
   fail(`unknown command "${cmd}"${cmd.startsWith('-') ? ' (give the command first, then its options)' : ''}; commands: ${COMMANDS.filter((c) => c !== 'help').join(', ')} (see openflow3d --help)`);
