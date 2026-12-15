@@ -9,7 +9,7 @@ import { type BuiltScenario, buildScenario } from '../scenario/build.js';
 import { validateKpis } from '../scenario/kpicheck.js';
 import { SCENARIO_LIMITS, assertScenario } from '../scenario/validate.js';
 import type { ScenarioSpec } from '../scenario/spec.js';
-import { type DecisionAnswer, DecisionDriver, type DecisionRequest } from './driver.js';
+import { checkAnswer, type DecisionAnswer, DecisionDriver, type DecisionRequest } from './driver.js';
 
 /** How rewards are counted between two decisions. */
 export interface RewardSpec {
@@ -217,12 +217,14 @@ export class ScenarioEnv {
     // A string or a list would otherwise be read by its indexes ("No waiting decision 0"), hiding the real mistake.
     if (!actions || typeof actions !== 'object' || Array.isArray(actions)) throw new Error(`actions must be an object of decision id → choice index or answer, like {"${this.driver.pending[0]?.id ?? 0}": 0} (got ${Array.isArray(actions) ? 'a list' : actions === null ? 'null' : typeof actions})`);
     const pending = new Map(this.driver.pending.map((r) => [r.id, r]));
-    // Check every id first, so a bad one answers none (not the ones before it).
+    // Check every id and answer first, so a bad one answers none (not the ones before it).
     const todo = Object.entries(actions).map(([k, a]) => {
       const req = pending.get(Number(k));
       if (!req) throw new Error(`No waiting decision ${Number(k)}`);
       // A number is a choice index (for crew tasks, the same as the task's index).
-      return [req.id, typeof a === 'number' ? this.choice(req, a) : a] as const;
+      const answer = typeof a === 'number' ? this.choice(req, a) : a;
+      checkAnswer(req, answer);
+      return [req.id, answer] as const;
     });
     for (const [id, a] of todo) this.driver.answer(id, a);
     if (this.driver.pending.length) return { decisions: this.decisions(), reward: 0, terminated: false, truncated: false, t: this.sim.time };
