@@ -18,6 +18,7 @@ The public API is everything exported from the package's entry points, and nothi
 | `openflow3d/ai` | Agents, decision driver and replay, language-model adapter, optimisation (CMA-ES, surrogate search), sanity checks, scenario diff. **Experimental (v1.x):** may change in a minor release, with a CHANGELOG note |
 | `openflow3d/data` | Event logs (OCEL 2.0, XES), distribution fitting, calibration, observed state, shadow mode, trajectories. **Experimental (v1.x)** |
 | `openflow3d/synth` | ID render pass, masks and COCO labels. **Experimental (v1.x)** |
+| `openflow3d/delivery` | Multi-stop delivery load plans: validation, CSV, pallet build order, stop-by-stop rehandles, an improvement heuristic, three.js boxes (three passed in). **Experimental (v1.x)** |
 | `openflow3d/standalone/*` | The prebuilt script bundles (`openflow3d.js`, `worker.js`, `scene.js`, ...) and their `.LEGAL.txt` licence notices, to serve as files |
 
 Every export and its kind is listed in [`api/exports.json`](../api/exports.json), and each export's type (function signatures, class and interface members, type aliases) in [`api/signatures.json`](../api/signatures.json). CI fails if the built package differs from either file (`npm run api -- --check`), and names the signatures that changed. A change to the API, including a changed parameter or a removed field, therefore always shows up in review.

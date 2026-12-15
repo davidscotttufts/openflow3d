@@ -48,6 +48,10 @@
       "types": "./dist/synth/index.d.ts",
       "import": "./dist/synth/index.js"
     },
+    "./delivery": {
+      "types": "./dist/delivery/index.d.ts",
+      "import": "./dist/delivery/index.js"
+    },
     "./standalone/*": "./dist/standalone/*"
   },
   "files": [
