@@ -71,45 +71,27 @@ export class Gallery {
     // The backdrop and the dialog.
     const back = document.createElement('div');
     back.className = 'of3d-gallery';
-    Object.assign(back.style, {
-      position: 'fixed',
-      inset: '0',
-      // Over the page's own panels and toolbars, whatever their stacking.
-      zIndex: '2147483000',
-      display: 'grid',
-      placeItems: 'center',
-      background: 'rgba(15, 20, 28, 0.55)',
-      font: '14px/1.4 system-ui, -apple-system, Segoe UI, sans-serif',
-    });
+    // Over the page's own panels and toolbars, whatever their stacking.
+    back.style.cssText = 'position:fixed;inset:0;z-index:2147483000;display:grid;place-items:center;background:rgba(15,20,28,.55);font:14px/1.4 system-ui,-apple-system,Segoe UI,sans-serif';
     const box = document.createElement('div');
     box.setAttribute('role', 'dialog');
     box.setAttribute('aria-modal', 'true');
-    Object.assign(box.style, {
-      position: 'relative',
-      width: 'min(92%, 960px)',
-      height: 'min(86%, 680px)',
-      display: 'grid',
-      gridTemplateRows: 'auto 1fr auto',
-      background: `#${new Color(t.background).getHexString()}`,
-      color: t.labelText,
-      borderRadius: '12px',
-      overflow: 'hidden',
-      boxShadow: '0 20px 60px rgba(0,0,0,0.35)',
-    });
+    box.style.cssText = `position:relative;width:min(92%,960px);height:min(86%,680px);display:grid;grid-template-rows:auto 1fr auto;background:#${new Color(t.background).getHexString()};border-radius:12px;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.35)`;
+    box.style.color = t.labelText;
     const head = document.createElement('div');
-    Object.assign(head.style, { display: 'flex', alignItems: 'center', gap: '12px', padding: '12px 16px', background: t.labelBackground });
+    head.style.cssText = 'display:flex;align-items:center;gap:12px;padding:12px 16px';
+    head.style.background = t.labelBackground;
     const titles = document.createElement('div');
-    titles.style.flex = '1';
-    titles.style.minWidth = '0';
+    titles.style.cssText = 'flex:1;min-width:0';
     const h = document.createElement('h2');
     h.id = `of3d-gallery-title-${++galleryCount}`;
     h.textContent = opts.title;
-    Object.assign(h.style, { margin: '0', font: '600 16px/1.3 system-ui, -apple-system, Segoe UI, sans-serif', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' });
+    h.style.cssText = 'margin:0;font:600 16px/1.3 system-ui,-apple-system,Segoe UI,sans-serif;overflow:hidden;text-overflow:ellipsis;white-space:nowrap';
     titles.append(h);
     if (opts.subtitle) {
       const sub = document.createElement('div');
       sub.textContent = opts.subtitle;
-      Object.assign(sub.style, { opacity: '0.7', fontSize: '13px', whiteSpace: 'pre-line' });
+      sub.style.cssText = 'opacity:.7;font-size:13px;white-space:pre-line';
       titles.append(sub);
     }
     box.setAttribute('aria-labelledby', h.id);
@@ -117,7 +99,7 @@ export class Gallery {
       const b = document.createElement('button');
       b.type = 'button';
       b.textContent = label;
-      Object.assign(b.style, { minHeight: '36px', padding: '0 14px', borderRadius: '8px', border: '1px solid rgba(0,0,0,0.15)', background: 'white', color: '#1a1f27', font: 'inherit', cursor: 'pointer' });
+      b.style.cssText = 'min-height:36px;padding:0 14px;border-radius:8px;border:1px solid rgba(0,0,0,.15);background:white;color:#1a1f27;font:inherit;cursor:pointer';
       b.onclick = on;
       return b;
     };
@@ -126,10 +108,11 @@ export class Gallery {
     close.setAttribute('aria-label', opts.text.close);
     head.append(titles, reset, close);
     const stage = document.createElement('div');
-    Object.assign(stage.style, { position: 'relative', minHeight: '0' });
+    stage.style.cssText = 'position:relative;min-height:0';
     const help = document.createElement('div');
     help.textContent = opts.text.help;
-    Object.assign(help.style, { padding: '8px 16px', fontSize: '12px', opacity: '0.75', background: t.labelBackground });
+    help.style.cssText = 'padding:8px 16px;font-size:12px;opacity:.75';
+    help.style.background = t.labelBackground;
     box.append(head, stage, help);
     back.append(box);
     this.element = back;

@@ -536,6 +536,8 @@ switch (cmd) {
     const rec = flags.csv ? new KpiRecorder(sim, built.kpis, everyFlag(spec)) : null;
     const monitor = new FlowMonitor(sim);
     const duration = num('duration') ?? spec.duration ?? 3600;
+    // Simulation.run rounds to the nearest step: 0.001 s ran no step and said "0.001 s simulated".
+    if (Math.round(duration / sim.dt) < 1) fail(`--duration ${duration} s is less than half a step (dt ${sim.dt} s): nothing would run`);
     const t0 = performance.now();
     sim.run(duration);
     const ms = performance.now() - t0;
@@ -545,7 +547,7 @@ switch (cmd) {
     if (flags.history) writeFileSync(flags.history, historyCSV(sim));
     if (flags.json) console.log(JSON.stringify({ scenario: spec.name ?? basename(files[0]), kpis, ...summary(sim), checks: findings }, null, 2));
     else {
-      console.log(`${spec.name ?? basename(files[0])}: ${duration} s simulated in ${(ms / 1000).toFixed(2)} s (seed ${sim.seed})`);
+      console.log(`${spec.name ?? basename(files[0])}: ${Number(sim.time.toFixed(6))} s simulated in ${(ms / 1000).toFixed(2)} s (seed ${sim.seed})`);
       const w = Math.max(...Object.keys(kpis).map((k) => k.length), 4);
       for (const [k, v] of Object.entries(kpis)) console.log(`  ${k.padEnd(w)}  ${fmt(v)}`);
       if (flags.csv) console.log(`KPIs every ${everyFlag(spec)} s → ${flags.csv}`);
@@ -580,6 +582,8 @@ switch (cmd) {
   case 'prove': {
     if (files.length !== 1) usage(`give one scenario file${files.length ? `, not ${files.length}` : ''}`, 'prove <scenario.json> [-o proof.json] [--seeds 1-5]');
     noClobber([['the scenario', files[0]], ['--reference', flags.reference], ['--equipment', flags.equipment ?? GENERIC_LIBRARY]], [['-o', flags.out], ['--ledger', flags.ledger]]);
+    // Before anything is written: a ledger in a missing folder failed after the proof was written.
+    for (const [flag, f] of [['-o', flags.out], ['--ledger', flags.ledger]]) if (f && !existsSync(dirname(resolve(f)))) fail(`${flag} ${f}: the folder ${dirname(f)} does not exist`);
     const spec = read(files[0]);
     let references;
     if (flags.reference) {
@@ -636,6 +640,7 @@ switch (cmd) {
     else {
       console.log(`✗ ${flags.proof} does not hold for ${files[0]}:`);
       for (const p of r.problems) console.log(`  ${p}`);
+      if (!flags.equipment && r.problems.some((p) => p.startsWith('The records given do not include'))) console.log('  verify loaded the generic library: give the library the proof was made with, with --equipment.');
     }
     process.exit(r.ok ? 0 : 1);
     break;
@@ -656,6 +661,9 @@ switch (cmd) {
     if (flags['max-stations'] !== undefined) brief.maxStations = num('max-stations');
     if (flags.hours !== undefined) brief.hours = num('hours');
     if (flags.page && !/\.html?$/i.test(flags.page)) fail(`${flags.page}: --page must end in .html`);
+    // Each station count tried simulates every unit on every seed: a large demand takes minutes, so say so first.
+    const units = (typeof brief.demandPerHour === 'number' ? brief.demandPerHour : 0) * (typeof brief.hours === 'number' ? brief.hours : 2) * (Array.isArray(brief.seeds) ? brief.seeds.length : 3);
+    if (units > 20_000) console.error(`Each station count tried simulates about ${Math.round(units).toLocaleString('en-US')} units; this can take minutes.`);
     const r = sizeLine(brief);
     if (flags.out) writeFileSync(flags.out, `${JSON.stringify(r.scenario, null, 2)}\n`);
     if (flags.proof) writeFileSync(flags.proof, `${JSON.stringify(r.proof, null, 2)}\n`);
@@ -964,6 +972,8 @@ switch (cmd) {
     if (existsSync(out)) {
       models = read(out);
       if (!models || typeof models !== 'object' || Array.isArray(models)) fail(`${out}: must be a JSON object of slot: model`);
+      // A scenario is a JSON object too: writing a slot into it breaks it (version and nodes are never slots).
+      if ('nodes' in models || 'version' in models) fail(`${out} is a scenario (it has ${'nodes' in models ? 'nodes' : 'version'}), not a models file of slot: model. Give the models file with --models, and the scenario with --scenario; ${out} is unchanged.`);
     }
     const had = slot in models;
     const prev = typeof models[slot] === 'object' && models[slot] ? models[slot] : {};
@@ -988,6 +998,7 @@ switch (cmd) {
 // A library error is a message, not a stack trace (unless --debug).
 main().catch((e) => {
   if (flags.debug) console.error(e);
-  else console.error(`openflow3d ${cmd}: ${e instanceof Error ? e.message : String(e)}`);
+  // Without the library function's name ("compareScenarios: …"): the command is named already.
+  else console.error(`openflow3d ${cmd}: ${(e instanceof Error ? e.message : String(e)).replace(/^[a-z]+[A-Z]\w*: /, '')}`);
   process.exit(1);
 });

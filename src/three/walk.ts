@@ -1,4 +1,5 @@
 import { type CollisionWorld, cylinder } from '../core/collide/index.js';
+import { warnUnknownKeys } from '../core/equipment/check.js';
 
 /** Walking in first person: eye height, body size and pace, metres and seconds. */
 export interface WalkOptions {
@@ -63,7 +64,8 @@ export function walkOptions(opts: WalkOptions = {}): Required<WalkOptions> {
   // null means the defaults, as undefined does (FlowView's option check skips it too).
   if ((opts as WalkOptions | null) == null) opts = {};
   if (typeof opts !== 'object' || Array.isArray(opts)) throw new TypeError(`walk must be an object of options (eyeHeight, radius, pace, step), got ${typeof opts}`);
-  for (const k of Object.keys(opts)) if (!(k in DEFAULTS)) console.warn(`openflow3d: walk: unknown option "${k}" (options: eyeHeight, radius, pace, step)`);
+  // As FlowView's own options: with the likely one for a typo.
+  warnUnknownKeys((m) => console.warn(`openflow3d: ${m}`), 'walk', opts, Object.keys(DEFAULTS));
   const o = { ...DEFAULTS, ...opts };
   num('eyeHeight', o.eyeHeight, 0.2, 10);
   num('radius', o.radius, 0.05, 5);

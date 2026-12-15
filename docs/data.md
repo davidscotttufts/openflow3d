@@ -67,7 +67,10 @@ otherwise match every event and return wrong samples).
 
 `fitDistribution(samples)` tries five families and ranks them by AIC:
 exponential, normal, lognormal, uniform and triangular. Each comes with a
-Kolmogorov–Smirnov test, scored with the parameters it reports. `warnings`
+Kolmogorov–Smirnov test, scored with the parameters it reports. The uniform
+spans the sample widened by one spacing at each end. The triangular's ends are
+widened further, by the gap where its CDF is 1/(n + 1) (at least one spacing),
+because its density falls to 0 at the ends; its mode comes from the mean. `warnings`
 says when there are too few samples (under 20) to trust the ranking. The KS
 p-value is optimistic, because the parameters come from the same data. Gamma
 and Weibull are not tried: scenarios can't express them yet. Every candidate

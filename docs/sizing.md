@@ -36,7 +36,9 @@ It starts at the fewest stations the arithmetic allows (demand Ã— process time Ã
 85% by default) and adds one at a time. A station count is accepted when a simulated line takes the demand
 on every seed (1, 2 and 3 by default): at most 1% of arrivals are turned away at the infeed (two units
 arriving in the same instant can't both step onto the belt), no backlog keeps growing, and no station is
-busier than allowed. One seed over the limit is enough to add a station. The table of station counts tried
+busier than allowed. One seed over the busy limit is enough to add a station. The line must also deliver
+at least 97% of the demand over the seeds, unless the shortfall is within three times the Poisson error of
+the count: at 1 or 2 units an hour, a couple of arrivals more or less is chance, not a limit. The table of station counts tried
 shows the busiest station's share as the mean over the seeds, so a count can be refused with a mean
 below the limit; its reason names the seed. The arithmetic is often one or two stations short, because work does not arrive evenly and
 queues take up the difference.

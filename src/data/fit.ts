@@ -61,7 +61,8 @@ interface Family {
 /**
  * Fit a distribution to observed durations (process times, inter-arrival
  * times): exponential, normal, lognormal, uniform and triangular, by maximum
- * likelihood (triangular by its moments), ranked by AIC, each with a KS test.
+ * likelihood (triangular: its mode from the mean, its ends just outside the
+ * sample's), ranked by AIC, each with a KS test.
  * The result's `dist` drops straight into a scenario file. Every sample must
  * be a finite number (NaN or Infinity is an error, naming the first).
  */
@@ -107,18 +108,30 @@ export function fitDistribution(samples: readonly number[]): Fit {
   // Scored on the range it reports (clamped at 0 for non-negative data).
   const ua = Math.max(min >= 0 ? 0 : -Infinity, a);
   fams.push({ k: 2, dist: { uniform: [r(ua), r(b)] }, logpdf: () => -Math.log(b - ua), cdf: (x) => Math.min(1, Math.max(0, (x - ua) / (b - ua))) });
-  // The mode lies within the range it reports: [ta, b], with ta clamped at 0
+  // Triangular: near an end its density falls to 0, so the sample's extremes
+  // sit about sqrt((b - a)(c - a) / (n + 1)) inside the true ends (where the CDF
+  // is 1 / (n + 1)), not one spacing: widen each end by that gap (at least one
+  // spacing), with the mode from the mean, until the ends settle.
+  let ta = a;
+  let tb = b;
+  const mode = () => Math.min(tb, Math.max(ta, 3 * mean - ta - tb));
+  for (let i = 0; i < 50; i++) {
+    const m = mode();
+    ta = min - Math.max(pad, Math.sqrt(((tb - ta) * (m - ta)) / (n + 1)));
+    tb = max + Math.max(pad, Math.sqrt(((tb - ta) * (tb - m)) / (n + 1)));
+  }
+  // The mode lies within the range it reports: [ta, tb], with ta clamped at 0
   // for non-negative data (clamping it to [a, b] let it fall below ta).
-  const ta = Math.max(min >= 0 ? 0 : -Infinity, a);
-  const c = Math.min(b, Math.max(ta, 3 * mean - ta - b));
+  ta = Math.max(min >= 0 ? 0 : -Infinity, ta);
+  const c = mode();
   fams.push({
     k: 3,
-    dist: { triangular: [r(ta), r(c), r(b)] },
+    dist: { triangular: [r(ta), r(c), r(tb)] },
     logpdf: (x) => {
-      const d = x < c ? (2 * (x - ta)) / ((b - ta) * (c - ta || 1e-12)) : (2 * (b - x)) / ((b - ta) * (b - c || 1e-12));
+      const d = x < c ? (2 * (x - ta)) / ((tb - ta) * (c - ta || 1e-12)) : (2 * (tb - x)) / ((tb - ta) * (tb - c || 1e-12));
       return Math.log(Math.max(d, 1e-300));
     },
-    cdf: (x) => (x <= ta ? 0 : x >= b ? 1 : x < c ? (x - ta) ** 2 / ((b - ta) * (c - ta || 1e-12)) : 1 - (b - x) ** 2 / ((b - ta) * (b - c || 1e-12))),
+    cdf: (x) => (x <= ta ? 0 : x >= tb ? 1 : x < c ? (x - ta) ** 2 / ((tb - ta) * (c - ta || 1e-12)) : 1 - (tb - x) ** 2 / ((tb - ta) * (tb - c || 1e-12))),
   });
   // Only a dist a scenario accepts is offered (rounding can make one invalid,
   // e.g. a lognormal mean that rounds to 0 for tiny samples).
