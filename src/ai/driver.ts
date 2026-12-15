@@ -202,7 +202,7 @@ function noChoice(point: DriverPoint, view: DecisionRequest['view']): boolean {
 }
 
 /** Throw if `answer` can't be an answer to `req` as it was asked. */
-function checkAnswer(req: DecisionRequest, answer: DecisionAnswer): void {
+export function checkAnswer(req: DecisionRequest, answer: DecisionAnswer): void {
   if (answer === undefined || answer === null) return;
   const bad = (why: string): never => {
     throw new Error(`Decision ${req.id} (${req.owner} ${req.point} at t=${req.t.toFixed(2)} s): malformed answer ${JSON.stringify(answer) ?? String(answer)}: ${why}`);

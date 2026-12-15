@@ -39,7 +39,8 @@ which may be any JSON value, including a policy name.
 with the values set. A list of values must have one per variable. A number
 outside a variable's `min`–`max` (or a choice index outside `choices`) is an
 error, not clamped; integers and choice indices are rounded. By name, a choice
-may also be given as its value. A path that doesn't exist throws an error that
+may also be given as its value; any other value that isn't a number is an
+error naming the variable. A path that doesn't exist throws an error that
 names it, and paths and values may not use the keys `__proto__`, `constructor`
 or `prototype`. Variable names must be unique. `CmaEs` needs `sigma` > 0.
 `evaluateBatch` refuses a `duration` over 30 days

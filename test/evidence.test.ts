@@ -114,6 +114,38 @@ describe('the proof panel', () => {
   });
 });
 
+describe('the proof panel: a proof it cannot trust stays fail after the re-run (regrade 9, finding 5)', () => {
+  it('an edited proof without a new digest, or one for another scenario, is not "same" after the button', async () => {
+    // The reference run itself is untouched, so it repeats: only `ok` (intact and this scenario) keeps it at fail.
+    const edited = JSON.parse(JSON.stringify(proof)) as Proof;
+    edited.kpis[0]!.mean += 1;
+    for (const [p, scenario] of [
+      [edited, line()],
+      [proof, { ...line(), name: 'another' }],
+    ] as const) {
+      show(p, scenario);
+      const result = await rerun();
+      expect(result).toContain(t.evidenceDifferent);
+      expect(result).not.toContain(t.evidenceSame);
+      expect(summary()).toBe(`✗ ${t.evidence}: fail`);
+    }
+  });
+});
+
+describe('the proof panel: a malformed proof fails cleanly (regrade 9, finding 2)', () => {
+  it('a null KPI, a null check or no settings: one fail line, no throw, the equipment card still added', () => {
+    const library: EquipmentRecord[] = JSON.parse(readFileSync(`${(globalThis as any).process.cwd()}/equipment/generic.json`, 'utf8')).records;
+    const { scenario } = applyEquipment(line() as never, library, { pack: 'generic.station.manual-pack' });
+    const record = library.find((r) => r.id === 'generic.station.manual-pack')!;
+    for (const edit of [(f: any) => void (f.kpis = [null]), (f: any) => void f.checks.push(null), (f: any) => void delete f.settings, (f: any) => void (f.determinism = null)]) {
+      const bad = forge(proveScenario(scenario, { seeds: [1, 2], duration: 300, selfTest: false, equipment: library }), edit);
+      expect(() => show(bad, scenario, [record])).not.toThrow();
+      expect(document.querySelector('#proof')!.textContent).toBe(`✗ ${t.evidence}: fail`);
+      expect(document.querySelector('#equip')).toBeTruthy();
+    }
+  });
+});
+
 describe('the proof panel: numbers and words as the page gives them', () => {
   const busy = { ...line(), kpis: [...line().kpis, { name: 'Pack busy', utilisation: 'pack' }, { name: 'Shipped', count: 'out.consumed' }] };
   const p2 = proveScenario(busy, { seeds: [1, 2, 3], duration: 300, selfTest: false });

@@ -7,11 +7,10 @@
 // Every run is deterministic: the same scenario, seed and duration give the
 // same answer, so an assistant's numbers can be checked by re-running them.
 import { randomUUID } from 'node:crypto';
-import { readFileSync } from 'node:fs';
 import { VERSION } from '../dist/core/index.js';
 import { buildMcpApp } from './build-scene.mjs';
 import { readLines } from './line-reader.mjs';
-import { writeScenePage, writtenPage } from './mcp-pages.mjs';
+import { readWrittenPage, writeScenePage, writtenPage } from './mcp-pages.mjs';
 import { ToolPool } from './mcp-pool.mjs';
 import { LIMITS, ROOT, TOOLS, checkArguments, handlers } from './mcp-tools.mjs';
 
@@ -306,12 +305,12 @@ async function onMessage(m) {
       return reply(id, { resources: [PLAYER] });
     case 'resources/read': {
       // A page build_scene_page wrote this session (its resource_link): served as written.
-      const page = typeof params.uri === 'string' ? writtenPage(params.uri) : undefined;
-      if (page !== undefined) {
+      // A page swapped for a link (or a folder) since is refused, as the write path refuses it.
+      if (typeof params.uri === 'string' && writtenPage(params.uri) !== undefined) {
         try {
-          return reply(id, { contents: [{ uri: params.uri, mimeType: 'text/html', text: readFileSync(page, 'utf8') }] });
+          return reply(id, { contents: [{ uri: params.uri, mimeType: 'text/html', text: readWrittenPage(params.uri) }] });
         } catch {
-          return error(id, -32002, `Resource not found: ${params.uri} (the page is gone)`);
+          return error(id, -32002, `Resource not found: ${params.uri} (the page is gone, or is no longer a plain file in the scenes folder)`);
         }
       }
       if (params.uri !== PLAYER.uri) return error(id, -32002, `Resource not found: ${params.uri}`);

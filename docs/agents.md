@@ -214,8 +214,11 @@ volume, and give a few agents a model.
 
 `FlowView.setMarkers(fn)` pins text labels to points in the scene. It calls
 `fn` every frame (`null` removes the labels). Anything but a function or null
-is a `TypeError`, and so is a marker without a finite `at: { x, y, z }`; when
-the first call of a new `fn` fails, the labels shown before stay.
+is a `TypeError`, and so is an `fn` that returns something other than a list,
+or a marker without a finite `at: { x, y, z }`, without text, or with a `color`
+that isn't a whole number from 0 to 0xffffff. The error names the marker and
+the field. When the first call of a new `fn` fails, the labels shown before
+stay. When a later call fails, playback pauses and the error is thrown.
 `openflow3d/ai` makes the usual ones:
 
 ```ts

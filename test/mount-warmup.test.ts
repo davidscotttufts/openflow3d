@@ -68,6 +68,36 @@ describe('mountScene warm-up', () => {
     expect(status()).toBeNull();
   }, 60_000);
 
+  it('the progress line sits above the heat legend while that is shown (both are bottom left)', async () => {
+    fresh();
+    const spec = { ...goodsToPersonSpec({ stations: 2 }), warmup: 3000, duration: 3600 };
+    const view = mountScene({ title: 'W', scenario: spec, view: { autoplay: false, heat: 'utilisation' } } as never);
+    const note = () => document.querySelector<HTMLElement>('.of3d-warmup')!;
+    const legend = document.querySelector<HTMLElement>('.of3d-heat-legend')!;
+    expect(legend.style.display).toBe('block');
+    // The legend is 12 px up and 80 px tall (measured in Chromium; jsdom has no layout): the line goes above it.
+    expect(parseFloat(note().style.bottom)).toBeGreaterThanOrEqual(12 + 80 + 8);
+    // Heat off (the H key): the line moves back down with the next slice.
+    view.setHeat(null);
+    await vi.waitFor(() => expect(note().style.bottom).toBe('16px'), { timeout: 10_000, interval: 10 });
+    view.dispose();
+  }, 60_000);
+
+  it("the heat legend's percentages follow the page's language, as the KPI box does", () => {
+    const legend = () => document.querySelector<HTMLElement>('.of3d-heat-legend')!.textContent;
+    for (const [lang, strings, want] of [
+      ['de', undefined, /0\s%.*100\s%/],
+      ['de', { locale: '' }, /0\s%.*100\s%/],
+      ['de', { locale: 'en-US' }, /0% .*100% /],
+      [undefined, undefined, /0% .*100% /],
+    ] as const) {
+      fresh();
+      const v = mountScene({ title: 'L', lang, strings, scenario: goodsToPersonSpec({ stations: 2 }), view: { autoplay: false, heat: 'utilisation' } } as never);
+      expect(legend(), `${lang} ${JSON.stringify(strings)}`).toMatch(want);
+      v.dispose();
+    }
+  }, 60_000);
+
   it('a scene with no warm-up starts at once with no progress line; big scenes take fewer steps per frame', () => {
     fresh();
     const v = mountScene({ title: 'Q', scenario: goodsToPersonSpec({ stations: 2 }), view: { autoplay: false } } as never);
