@@ -16,7 +16,7 @@
 // - the page is written to a new temporary file and renamed over the target;
 // - one session (one server process) writes at most LIMITS.pages pages.
 import { createHash } from 'node:crypto';
-import { closeSync, lstatSync, mkdirSync, openSync, readSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { closeSync, constants, fstatSync, lstatSync, mkdirSync, openSync, readFileSync, readSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join, relative, isAbsolute } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { LIMITS, PAGE_LIMITS, PAGE_NAME, ROOT } from './mcp-tools.mjs';
@@ -106,11 +106,34 @@ export function writeScenePage(out, root = ROOT) {
   }
   written++;
   const uri = pathToFileURL(full).href;
-  pages.set(uri, full);
+  pages.set(uri, { full, root });
   return { path: full, uri, replaced, bytes: Buffer.byteLength(html, 'utf8') };
 }
 
 /** A page written this session, by its file:// URI (for resources/read), else undefined. */
 export function writtenPage(uri) {
-  return pages.get(uri);
+  return pages.get(uri)?.full;
+}
+
+/**
+ * The text of a page written this session, for resources/read, under the same
+ * fence as the write: "scenes" must still be a plain folder in the working
+ * folder, and the page a plain file there, not a link (the file is opened
+ * without following one). Returns undefined for a URI this session did not
+ * write; throws when the page is gone or has been replaced by anything else.
+ */
+export function readWrittenPage(uri) {
+  const entry = pages.get(uri);
+  if (entry === undefined) return undefined;
+  const { full, root } = entry;
+  const dir = join(root, PAGE_LIMITS.folder);
+  const d = lstatSync(dir);
+  if (d.isSymbolicLink() || !d.isDirectory() || relative(realpathSync(root), realpathSync(dir)) !== PAGE_LIMITS.folder) throw new Error('not in the scenes folder');
+  const fd = openSync(full, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0));
+  try {
+    if (!fstatSync(fd).isFile()) throw new Error('not a plain file');
+    return readFileSync(fd, 'utf8');
+  } finally {
+    closeSync(fd);
+  }
 }

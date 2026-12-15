@@ -88,10 +88,13 @@ Made for an AI assistant, so treat every argument as untrusted input.
   is the same as `openflow3d build`'s: the scenario is embedded as escaped
   JSON, its title HTML-escaped, and its content security policy allows no
   network access. `resources/read` serves back only the pages written in
-  the same session. It makes no network requests (the link `show_scenario`
+  the same session, and only while each is still a plain file in `scenes/`
+  (a page replaced by a link is refused, as the write refuses it). It makes no network requests (the link `show_scenario`
   returns is made locally; nothing is sent to the site).
-- **Input checks.** Every argument is checked against the tool's schema,
-  including the keys inside variants, decision variables and `costs`. A
+- **Input checks.** Every argument is checked against the tool's schema at
+  every depth (required keys, types, enums, unknown keys where the schema
+  allows none, such as a `prove_scenario` reference), including the keys
+  inside variants, decision variables and `costs`. A
   `__proto__` key anywhere is refused, and so are `__proto__`, `constructor`
   and `prototype` in a variable name or path. The scenario is validated before
   it runs. Count limits below must be whole numbers, or the server does not

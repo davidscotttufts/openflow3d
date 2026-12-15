@@ -57,6 +57,9 @@ export interface SizingResult {
 const PITCH = 4;
 /** The share of arrivals that may find the belt entry taken before a line counts as full. */
 const TURNED_AWAY = 0.01;
+
+/** "1 unit an hour", "2 units an hour". */
+const perHour = (n: number) => `${n} unit${n === 1 ? '' : 's'} an hour`;
 const r1 = (x: number) => Math.round(x * 10) / 10;
 
 /**
@@ -78,7 +81,7 @@ export function sizingScenario(brief: SizingBrief, stations: number): ScenarioSp
   nodes.push({ type: 'sink', id: 'done' });
   return {
     version: 1,
-    name: brief.name ?? `${stations} station${stations > 1 ? 's' : ''} for ${brief.demandPerHour} units an hour`,
+    name: brief.name ?? `${stations} station${stations > 1 ? 's' : ''} for ${perHour(brief.demandPerHour)}`,
     description: `Sizing model: ${brief.demandPerHour} units an hour arrive, each takes ${JSON.stringify(brief.processTime)} s at one of ${stations} stations.`,
     seed: 1,
     dt: 0.1,
@@ -94,7 +97,7 @@ export function sizingScenario(brief: SizingBrief, stations: number): ScenarioSp
 function checkBrief(b: SizingBrief): Required<Pick<SizingBrief, 'maxUtilisation' | 'maxStations' | 'hours' | 'seeds'>> {
   if (!b || typeof b !== 'object') throw new TypeError('sizeLine: give a brief { demandPerHour, processTime }');
   for (const k of Object.keys(b)) if (!['demandPerHour', 'processTime', 'maxUtilisation', 'maxStations', 'hours', 'seeds', 'name'].includes(k)) throw new Error(`sizeLine: unknown field "${k}" in the brief (it takes demandPerHour, processTime, maxUtilisation, maxStations, hours, seeds, name)`);
-  if (!(typeof b.demandPerHour === 'number' && Number.isFinite(b.demandPerHour) && b.demandPerHour > 0 && b.demandPerHour <= 100_000)) throw new Error(`sizeLine: demandPerHour must be units per hour, more than 0 and at most 100,000, not ${String(b.demandPerHour)}`);
+  if (!(typeof b.demandPerHour === 'number' && Number.isFinite(b.demandPerHour) && b.demandPerHour > 0 && b.demandPerHour <= 100_000)) throw new Error(`sizeLine: demandPerHour must be units per hour, more than 0 and at most 100,000, not ${typeof b.demandPerHour === 'string' ? `the text "${b.demandPerHour}"` : String(b.demandPerHour)}`);
   const bad = typeof b.processTime === 'number' ? (b.processTime > 0 ? null : 'must be more than 0') : b.processTime === undefined ? 'is required' : checkDist(b.processTime, { nonNegative: true });
   if (bad) throw new Error(`sizeLine: processTime (seconds per unit) ${bad}`);
   if (!(distMean(b.processTime) > 0)) throw new Error('sizeLine: processTime must have a mean above 0 seconds');
@@ -142,7 +145,11 @@ function trial(brief: SizingBrief, stations: number, seeds: number[], maxUtilisa
   if (reasons.includes('arrivals turned away')) why.push('arrivals found the line full');
   if (reasons.includes('keeping up') || reasons.includes('overloaded')) why.push('work piles up faster than it is done');
   for (const r of reasons) if (!['arrivals turned away', 'keeping up', 'overloaded'].includes(r)) why.push(`the check "${r}" failed`);
-  if (throughput < 0.97 * brief.demandPerHour && !why.length) why.push(`only ${r1(throughput)} of ${brief.demandPerHour} units an hour get through`);
+  // Arrivals are random: over the measured hours a count of E units varies by about √E. At 1 or 2 units an
+  // hour that is most of the count, so a shortfall must also be more than three times that to count.
+  const expected = (brief.demandPerHour * (duration - warmup) * seeds.length) / 3600;
+  const short = ((brief.demandPerHour - throughput) * (duration - warmup) * seeds.length) / 3600;
+  if (throughput < 0.97 * brief.demandPerHour && short > 3 * Math.sqrt(expected) && !why.length) why.push(`only ${r1(throughput)} of ${perHour(brief.demandPerHour)} get through`);
   if (worst.share > maxUtilisation && !why.length) why.push(`on seed ${worst.seed} the busiest station is busy ${Number((worst.share * 100).toPrecision(4))}% of the time, above the ${Math.round(maxUtilisation * 100)}% allowed`);
   return { stations, throughput: r1(throughput), busiest: Math.round(busiest * 1000) / 1000, meets: !why.length, ...(why.length ? { reason: why.join('; ') } : {}) };
 }
@@ -174,11 +181,11 @@ export function sizeLine(brief: SizingBrief): SizingResult {
   const last = trials[trials.length - 1]!;
   const answer: string[] = [];
   if (found === null) {
-    answer.push(`No line of up to ${maxStations} stations takes ${brief.demandPerHour} units an hour at ${r1(s)} s each: with ${last.stations}, ${last.reason}.`);
+    answer.push(`No line of up to ${maxStations} station${maxStations > 1 ? 's' : ''} takes ${perHour(brief.demandPerHour)} at ${r1(s)} s each: with ${last.stations}, ${last.reason}.`);
     answer.push(arithmetic > maxStations ? `The arithmetic alone needs ${arithmetic} stations (${brief.demandPerHour} × ${r1(s)} s ÷ 3600 ÷ ${Math.round(maxUtilisation * 100)}%). Raise maxStations, shorten the process time, or split the demand over two lines.` : 'The stations have the time, so something else limits the line: look at the conveyor feeding them.');
   } else {
-    answer.push(`You need ${found} station${found > 1 ? 's' : ''} for ${brief.demandPerHour} units an hour at ${r1(s)} s each.`);
-    answer.push(`With ${found}, the line finishes ${last.throughput} units an hour and the busiest station works ${Math.round(last.busiest * 100)}% of the time.`);
+    answer.push(`You need ${found} station${found > 1 ? 's' : ''} for ${perHour(brief.demandPerHour)} at ${r1(s)} s each.`);
+    answer.push(`With ${found}, the line finishes ${perHour(last.throughput)} and the busiest station works ${Math.round(last.busiest * 100)}% of the time.`);
     if (found > arithmetic) answer.push(`Arithmetic alone says ${arithmetic}; the simulation needs ${found - arithmetic} more, because work does not arrive evenly: ${trials[trials.length - 2]?.reason ?? 'queues build up'} with ${found - 1}.`);
     else answer.push(`That is also the fewest the arithmetic allows (${brief.demandPerHour} × ${r1(s)} s ÷ 3600 ÷ ${Math.round(maxUtilisation * 100)}% = ${r1((brief.demandPerHour * s) / 3600 / maxUtilisation)}).`);
     if (found > 1) answer.push(`One station down leaves ${found - 1}, which ${trials.some((t) => t.stations === found! - 1 && !t.meets) ? 'does not take the demand' : 'was not tried'}: plan cover for breaks and absences.`);

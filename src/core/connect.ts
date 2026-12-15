@@ -198,7 +198,8 @@ export function connectMqtt(url: string, opts: MqttOptions): LiveConnection {
         at += pkt.size;
         const type = pkt.header >> 4;
         if (type === 2) {
-          // CONNACK
+          // CONNACK. The broker sends one; another would subscribe again and start a second keep-alive timer.
+          if (accepted) continue;
           const code = pkt.body[1] ?? 0;
           if (code !== 0) {
             opts.onStatus?.('error', `broker refused the connection (code ${code})`);

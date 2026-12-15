@@ -110,7 +110,9 @@ files looked at, 8 folder levels). So an assistant can show
 files are.
 
 **Arguments and files.** Every call's arguments are checked against the
-tool's input schema (required names, types, enums, no unknown names; `scenario`
+tool's input schema, nested objects and list items included (required names,
+types, enums, no unknown names; a `prove_scenario` reference without its
+`source`, or with a key it does not take, is refused; `scenario`
 and `path` together are an error, not one of them silently used) and
 ranges (`duration` > 0, 0 ≤ `warmup` < duration, `agent_step` action indices
 within the decision's choices, no repeated seeds or `capacity_sweep` rates); a bad call returns a tool
@@ -252,7 +254,8 @@ access, that works offline from the file. It goes to
 and `_` (up to 64), by default from the title plus a short hash of the
 scenario, so variants don't overwrite each other. The result has the path, the
 size and a `resource_link` to a `file://` URI (protocol 2025-06-18 and later),
-which `resources/read` serves for pages written in the same session; the HTML
+which `resources/read` serves for pages written in the same session (while
+the page is still a plain file in `scenes/`, not a link); the HTML
 never goes into the assistant's context. The server's only write is fenced:
 `scenes` must be a plain folder (not a link); an existing file is replaced
 only if it is a plain file this tool wrote in this folder and nobody has
@@ -340,9 +343,22 @@ npm run bench:agents -- --provider anthropic --tasks all --tries 3 --max-usd 10
 - The default model is `claude-sonnet-5-5` (`--model` for another), with
   adaptive thinking at `--effort medium`.
 - The run estimates cost from the token usage of each response. Before each
-  request it reserves what that request could cost at most. It stops before
-  the estimate would pass `--max-usd` (default 10) and reports the attempts
-  that finished.
+  request it reserves an estimate of the most that request could cost: the
+  previous turn's token counts plus the new message at about 3.5 characters
+  a token, all written to the cache, and the full output allowance. It is an
+  estimate, not a bound, so spend can pass `--max-usd` (default 10) by a
+  little.
+- A request that doesn't fit waits while others are in flight. Attempts
+  run at once (`--concurrency`) only while the money left covers the worst
+  case of all of them: every turn each has left, at its latest request's
+  estimate. Otherwise a new attempt waits for the others, so near the limit
+  attempts run one at a time, and running them at once doesn't leave
+  several half done where one at a time would have finished them.
+- When a request doesn't fit and there is nothing to wait for, the run
+  stops: no new attempt starts, and an attempt under way goes on while its
+  requests fit. An attempt cut short is not graded, but its cost is counted:
+  the reported cost is everything spent, and `summary.unfinished` lists the
+  attempts cut short.
 - Refusals are not retried on another model, so every answer comes from the
   model being measured.
 - Other options: `--tasks <id>,<category>`, `--concurrency` (default 4),

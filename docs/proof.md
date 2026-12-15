@@ -43,24 +43,30 @@ The digest is not a signature. Anyone who edits a proof can compute a new digest
 a proof changed by mistake. Edited figures are caught by re-running: step 3 for the reference run, step 4
 for everything else. So `verify --quick` says the proof is "consistent; not re-run": its other seeds,
 checks, figures and verdict were not checked. Only a full `verify` re-runs them. A proof with no reference
-run (an empty fingerprint) is refused, and so is a proof with a part missing.
+run (an empty fingerprint) is refused, and so is a proof with a part missing or of the wrong shape: a KPI
+that is not an object with a name and numbers, a check with no detail, a limit that is not text.
 
 Both checks also refuse, before anything runs:
 
 - a proof whose verdict does not follow from its own checks (the verdict is the worst of them);
 - a proof that lists an equipment record the scenario's equipment notes do not name;
 - a proof whose settings are out of bounds: a duration over 30 days, a warm-up not shorter than the
-  duration, more than 1000 seeds, or a seed out of range.
+  duration, more than 1000 seeds, a seed out of range, or a confidence level other than 0.9, 0.95 or 0.99
+  (`proveScenario` refuses other levels too).
 
 A proof that names equipment records is proved again in full only with those records. `openflow3d verify`
 loads the generic library for it, or the one `--equipment` names. In code, give them as `equipment`.
 Without them, `verifyProof` re-runs everything else, but its result has `rerun: false`: the equipment
-checks, and the verdict that rests on them, were not proved again.
+checks, and the verdict that rests on them, were not proved again. When the records given lack ones the
+proof names (a proof made with your own library, verified with the generic one), the full check fails and
+says which records are missing; `verify` adds that it loaded the generic library, so give yours with
+`--equipment`.
 
 `openflow3d build --proof` makes the quick check (steps 1 to 3) before it writes the page, and says so. The
 page shows the evidence in a panel. Its heading says "not re-run yet" until the viewer presses the button,
 which repeats step 3 in their browser: then it says the reference run was re-run and is the same, or
-`fail`. The figures over the other seeds, the checks and the verdict stay the proof's own; the panel says
+`fail`. A proof the panel cannot read (say, a hand-edited page) shows as one `fail` line, and the rest of
+the page works. The figures over the other seeds, the checks and the verdict stay the proof's own; the panel says
 that the button re-runs one seed and `openflow3d verify` re-runs them all. The scenario runs on the
 viewer's machine: the check does not ask your server anything.
 

@@ -2,7 +2,7 @@
 // (verdict, checks, figures, and a rerun of the reference run in this tab) and
 // the equipment card (the OpenEBF record of a clicked node). Pages without a
 // proof or records use scene.js, which leaves all of this out.
-import { buildScenario } from '../scenario/build.js';
+import { assembleScenario } from '../scenario/assemble.js';
 import { canonicalJson, runFingerprint, scenarioDigest, sha256Hex } from '../scenario/fingerprint.js';
 import { Simulation } from '../core/simulation.js';
 import type { Proof } from '../ai/proof.js';
@@ -38,7 +38,13 @@ export function showEvidence(data: SceneData, view: FlowView, given: Strings): v
   const spec = data.scenario;
   // Numbers as the KPI box gives them: strings.locale, else the page's language, else en-US.
   const locale = validLocale(t.locale) ? t.locale : validLocale(data.lang) ? data.lang : 'en-US';
-  if (data.proof) document.body.append(proofPanel(data.proof, spec, t, locale));
+  // A malformed proof (a hand-edited page) says fail, and the page still mounts in full: it threw halfway.
+  if (data.proof)
+    try {
+      document.body.append(proofPanel(data.proof, spec, t, locale));
+    } catch {
+      document.body.append(el('div', { id: 'proof' }, `${MARK.fail} ${t.evidence}: ${t.evidenceFail}`));
+    }
   if (data.equipment?.length && spec.equipment?.length) {
     const card = equipmentCard(data.equipment, spec, t);
     document.body.append(card.box);
@@ -134,7 +140,7 @@ function proofPanel(proof: Proof, spec: ScenarioSpec, t: Strings, locale: string
     check.disabled = true;
     result.textContent = t.evidenceRunning;
     const sim = new Simulation({ seed: proof.reference.seed, dt: spec.dt, streams: spec.streams });
-    const built = buildScenario(sim, spec);
+    const built = assembleScenario(sim, spec);
     const slice = () => {
       const end = performance.now() + 30;
       while (sim.time + sim.dt / 2 < s.duration && performance.now() < end) sim.advanceTo(s.duration, 200);
@@ -143,11 +149,8 @@ function proofPanel(proof: Proof, spec: ScenarioSpec, t: Strings, locale: string
         return void setTimeout(slice, 0);
       }
       const kpis = Object.fromEntries(built.kpis.map((k) => [k.name, k.value(sim)]));
-      // The fingerprint, and the reference run's KPIs as the proof records them (not finite: null).
-      const same =
-        ok &&
-        runFingerprint(sim, kpis) === proof.reference.fingerprint &&
-        canonicalJson(Object.fromEntries(Object.entries(kpis).map(([k, v]) => [k, Number.isFinite(v) ? v : null]))) === canonicalJson(proof.reference.kpis);
+      // The fingerprint, and the reference run's KPIs as the proof records them (canonicalJson writes a value that is not finite as null, as the proof does).
+      const same = ok && runFingerprint(sim, kpis) === proof.reference.fingerprint && canonicalJson(kpis) === canonicalJson(proof.reference.kpis);
       result.textContent = `${MARK[same ? 'pass' : 'fail']} ${same ? t.evidenceSame : t.evidenceDifferent} ${t.evidenceThisRun} ${Object.entries(kpis).map(([k, v]) => `${k} ${fmt(k, v)}`).join(', ')}.`;
       // Only the reference run was repeated: the verdict stays the proof's word.
       head.textContent = same ? `${MARK.pass} ${t.evidence}: ${t.evidenceRerunSame}${says}` : failed;
@@ -155,7 +158,7 @@ function proofPanel(proof: Proof, spec: ScenarioSpec, t: Strings, locale: string
     };
     setTimeout(slice, 0);
   };
-  body.append(list, check, result, el('div', {}, ''), el('code', {}, `scenario ${proof.scenario.digest.slice(0, 16)}… proof ${proof.digest.slice(0, 16)}… engine ${proof.engine}`));
+  body.append(list, check, result, el('div'), el('code', {}, `scenario ${proof.scenario.digest.slice(0, 16)}… proof ${proof.digest.slice(0, 16)}… engine ${proof.engine}`));
   box.append(body);
   return box;
 }
