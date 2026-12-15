@@ -1,0 +1,242 @@
+{
+  "format": "openflow3d.proof/1",
+  "engine": "1.0.0-rc.6",
+  "scenario": {
+    "name": "Two packers (proof fixture)",
+    "digest": "9700f92def46d6056162aa21499ffbc90a2e3c3ca29a439b22731234e22aff9c",
+    "nodes": 7
+  },
+  "settings": {
+    "seeds": [
+      1,
+      2,
+      3
+    ],
+    "duration": 900,
+    "warmup": 0,
+    "level": 0.95,
+    "precision": 0.1,
+    "dt": 0.1,
+    "streams": "shared",
+    "selfTest": true
+  },
+  "references": [],
+  "equipment": [],
+  "reference": {
+    "seed": 1,
+    "fingerprint": "fa29621ab12a35f3e975e8b36031dafa24cd7bc7d73957b944a5cf4096939640",
+    "kpis": {
+      "Packed / h": 116,
+      "a busy": 0.7943438765077541
+    }
+  },
+  "determinism": {
+    "status": "pass",
+    "detail": "Seed 1 run twice ended in the same state (fingerprint fa29621ab12a…)."
+  },
+  "checks": [
+    {
+      "name": "valid",
+      "kind": "static",
+      "status": "pass",
+      "detail": "The scenario is valid."
+    },
+    {
+      "name": "KPI names",
+      "kind": "static",
+      "status": "pass",
+      "detail": "Every KPI reads something the simulation records."
+    },
+    {
+      "name": "reachable",
+      "status": "pass",
+      "detail": "Every load destination can be reached from where its loads enter.",
+      "kind": "static"
+    },
+    {
+      "name": "time step",
+      "status": "pass",
+      "detail": "dt 0.1 s is fine next to the process times and conveyor speeds.",
+      "values": {
+        "dt": 0.1
+      },
+      "kind": "static"
+    },
+    {
+      "name": "conservation",
+      "kind": "run",
+      "status": "pass",
+      "detail": "34 created = 5 in the system + 29 into sinks.",
+      "values": {
+        "created": 34,
+        "inSystem": 5,
+        "consumed": 29,
+        "removedElsewhere": 0
+      }
+    },
+    {
+      "name": "Little's law",
+      "kind": "run",
+      "status": "pass",
+      "detail": "Mean loads in the system 4.341; throughput × mean time in system = 3.996 (116/h × 124.005 s), plus 5 still inside.",
+      "values": {
+        "meanInSystem": 4.341,
+        "throughputPerHour": 116,
+        "meanTimeInSystem": 124.005,
+        "loadSeconds": 3906.8,
+        "expectedLoadSeconds": 3906.536
+      }
+    },
+    {
+      "name": "keeping up",
+      "kind": "run",
+      "status": "pass",
+      "detail": "Loads in the system are steady (loads 6 then 5.167 on average).",
+      "values": {
+        "middleThird": 6,
+        "lastThird": 5.167
+      }
+    },
+    {
+      "name": "arrivals turned away",
+      "kind": "run",
+      "status": "pass",
+      "detail": "No source dropped an arrival."
+    },
+    {
+      "name": "utilisation",
+      "kind": "run",
+      "status": "pass",
+      "detail": "Every busy share is between 0 and 100%."
+    },
+    {
+      "name": "KPIs",
+      "kind": "run",
+      "status": "pass",
+      "detail": "2 KPIs are finite numbers."
+    },
+    {
+      "name": "stations used",
+      "kind": "run",
+      "status": "pass",
+      "detail": "All 2 stations processed loads."
+    },
+    {
+      "name": "connected",
+      "kind": "run",
+      "status": "pass",
+      "detail": "Every track and station a conveyor feeds starts at that conveyor's end."
+    },
+    {
+      "name": "sinks reached",
+      "kind": "run",
+      "status": "pass",
+      "detail": "All 1 sinks received loads."
+    },
+    {
+      "name": "precision",
+      "kind": "run",
+      "status": "warn",
+      "detail": "Packed / h is 133.3 ± 30.12%; a busy is 0.6774 ± 39.21%: wider than ±10%. Use more seeds or a longer run before quoting them.",
+      "values": {
+        "Packed / h": 0.3012,
+        "a busy": 0.3921
+      }
+    },
+    {
+      "name": "demand",
+      "kind": "reference",
+      "status": "pass",
+      "detail": "The sources are set to make 37.5 arrivals in 900 s; the runs made 36.33 on average (allowed difference 16.14).",
+      "values": {
+        "expected": 37.5,
+        "simulated": 36.33,
+        "tolerance": 16.14
+      }
+    },
+    {
+      "name": "utilisation law: a",
+      "kind": "reference",
+      "status": "pass",
+      "detail": "a was busy 67.74% of the run, as its 14.67 loads × 40 s mean process time give (65.19%).",
+      "values": {
+        "simulated": 0.6774,
+        "expected": 0.6519,
+        "tolerance": 0.487
+      }
+    },
+    {
+      "name": "utilisation law: b",
+      "kind": "reference",
+      "status": "pass",
+      "detail": "b was busy 81.74% of the run, as its 18.67 loads × 40 s mean process time give (82.96%).",
+      "values": {
+        "simulated": 0.8174,
+        "expected": 0.8296,
+        "tolerance": 0.5373
+      }
+    }
+  ],
+  "kpis": [
+    {
+      "name": "Packed / h",
+      "n": 3,
+      "mean": 133.33333333333334,
+      "sd": 16.165807537309522,
+      "half": 40.16133333333334,
+      "low": 93.172,
+      "high": 173.4946666666667,
+      "relative": 0.30121000000000003
+    },
+    {
+      "name": "a busy",
+      "n": 3,
+      "mean": 0.6774280399412468,
+      "sd": 0.10690926152057473,
+      "half": 0.2655987632191554,
+      "low": 0.4118292767220914,
+      "high": 0.9430268031604021,
+      "relative": 0.3920693380837774
+    }
+  ],
+  "selfTest": [
+    {
+      "name": "Deterministic line: loads per hour",
+      "expected": 360,
+      "got": 360,
+      "error": 0,
+      "tolerance": 0.002,
+      "status": "pass"
+    },
+    {
+      "name": "Deterministic line: busy share",
+      "expected": 0.6,
+      "got": 0.6,
+      "error": 0,
+      "tolerance": 0.002,
+      "status": "pass"
+    },
+    {
+      "name": "M/M/1 at 80% load: busy share",
+      "expected": 0.8,
+      "got": 0.804597,
+      "error": 0.00575,
+      "tolerance": 0.02,
+      "status": "pass"
+    },
+    {
+      "name": "M/M/1 at 80% load: mean wait (s)",
+      "expected": 240,
+      "got": 249.724,
+      "error": 0.0405,
+      "tolerance": 0.15,
+      "status": "pass"
+    }
+  ],
+  "limits": [
+    "The checks show that the model is consistent with itself and with the figures in the scenario. They do not show that the scenario describes the real plant: process times, rates and routing are the author's inputs.",
+    "The reference checks are worked out by hand formulas (arrival rates, process times), not by a second simulator. Give outside figures as `references` to compare KPIs with another tool or with measurements."
+  ],
+  "verdict": "warn",
+  "digest": "5d1984b9cfdaadc0169af9157937beeacd0983818a3447606164ad6af38923ff"
+}
