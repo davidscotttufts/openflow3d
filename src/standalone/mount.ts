@@ -15,12 +15,7 @@ import { sceneWork } from './budget.js';
 
 const PALETTE = [0x2f6fd6, 0x0f9d8a, 0x8a4fd1, 0xd1662f, 0xc23b6c, 0x5c8a1f, 0x1f7a9c, 0xa8781a];
 
-function bytes(b64: string): ArrayBuffer {
-  const s = atob(b64);
-  const out = new Uint8Array(s.length);
-  for (let i = 0; i < s.length; i++) out[i] = s.charCodeAt(i);
-  return out.buffer;
-}
+const bytes = (b64: string): ArrayBuffer => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)).buffer;
 
 export function el<K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Record<string, string> = {}, text?: string): HTMLElementTagNameMap[K] {
   const e = document.createElement(tag);
@@ -93,7 +88,7 @@ export function mountScene(data: SceneData, opts: MountOptions = {}): FlowView {
     maxStepsPerFrame,
     bottlenecks: data.view?.bottlenecks ?? false,
     theme: data.view?.dark ? darkTheme : undefined,
-    strings: textStrings(data.strings),
+    strings: textStrings(data.strings, data.lang),
     colorOf: (l) => {
       if (!l.dest) return undefined;
       let c = colours.get(l.dest);
@@ -200,8 +195,8 @@ export function mountScene(data: SceneData, opts: MountOptions = {}): FlowView {
   sync();
 
   const kpiDefs = timeline.context.kpis;
-  // Numbers follow strings.locale, else the page's language, else en-US.
-  const locale = validLocale(t.locale) ? t.locale : validLocale(data.lang) ? data.lang : 'en-US';
+  // Numbers follow strings.locale, else the page's language (textStrings), else en-US.
+  const locale = t.locale || 'en-US';
   let last = 0;
   view.on('frame', () => {
     const now = performance.now();
@@ -233,10 +228,16 @@ const FRAME_WORK = 200_000;
  */
 function warmUp(view: FlowView, timeline: ReturnType<typeof scenarioTimeline>, until: number, autoplay: boolean, text: string): void {
   const note = el('div', { role: 'status', class: 'of3d-warmup' });
-  note.style.cssText = 'position:absolute;left:16px;bottom:16px;padding:8px 12px;border-radius:8px;font:13px system-ui;background:#11161c14';
+  note.style.cssText = 'position:absolute;left:16px;padding:8px 12px;border-radius:8px;font:13px system-ui;background:#11161c14';
   document.body.append(note);
   let chunk = 50;
   let at = view.sim.time;
+  const show = () => {
+    // Above the heat legend while that is shown (both sit bottom left). The legend is
+    // four lines of fixed-size text, 80 px tall, 12 px up: the line goes 12 px above it.
+    note.style.bottom = view.heat ? '104px' : '16px';
+    note.textContent = `${text}: ${clock(at)} / ${clock(until)} (${Math.floor((100 * at) / until)}%)`;
+  };
   const slice = () => {
     // Stop when the view was closed (or its page cleared), played or seeked.
     if (!note.isConnected || view.playing || view.sim.time !== at) return note.remove();
@@ -255,20 +256,19 @@ function warmUp(view: FlowView, timeline: ReturnType<typeof scenarioTimeline>, u
     }
     at = view.sim.time;
     if (at < until - sim.dt / 2) {
-      note.textContent = `${text}: ${clock(at)} / ${clock(until)} (${Math.floor((100 * at) / until)}%)`;
+      show();
       setTimeout(slice, 0);
     } else {
       note.remove();
       if (autoplay) view.play();
     }
   };
-  note.textContent = `${text}: ${clock(0)} / ${clock(until)} (0%)`;
+  show();
   setTimeout(slice, 0);
 }
 
 /** The plain-text entries of a page's `strings` (functions can't travel in JSON). */
-function textStrings(given: Record<string, string> | undefined): Partial<Strings> | undefined {
-  if (!given) return undefined;
+function textStrings(given: Record<string, string> = {}, lang?: string): Partial<Strings> {
   const out: Record<string, string> = {};
   for (const [k, v] of Object.entries(given)) {
     // Entries that format values are functions: text can't replace them here.
@@ -276,5 +276,7 @@ function textStrings(given: Record<string, string> | undefined): Partial<Strings
     else if (k in defaultStrings) console.warn(`openflow3d: strings.${k} is formatted by code and can't be set from page JSON; ignored`);
     else out[k] = v; // unknown: FlowView warns about it
   }
+  // Without a locale, numbers (the KPI box, the heat legend) follow the page's language.
+  if (!out.locale && validLocale(lang)) out.locale = lang;
   return out as Partial<Strings>;
 }

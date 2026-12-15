@@ -12,13 +12,15 @@ The view's canvas can take focus (Tab). It announces itself as "Simulation view"
 | N / P | Select the next or previous load |
 | Escape | Clear the selection (a load, person, vehicle or machine) |
 | 1 / 2 / 3 / 4 | Orbit, plan, ride or walk view |
-| Arrow keys | Pan the camera (in the walk view: walk and turn; W, A, S, D and Q, E also work, Shift hurries) |
+| Arrow keys | Pan the camera (in the walk view: walk and turn; W, A, S, D also walk, Shift hurries) |
 | H | Cycle the heat map |
-| S | Read a summary of what is on screen (in the walk view, where S walks back: Shift+S) |
+| S | Read a summary of what is on screen (in the walk view, where S and Shift+S walk back: Q) |
 
-Letter keys work with Caps Lock on. The walk letters go by where the key is, not what it types, so on an AZERTY keyboard the keys in the W, A, S, D places walk too.
+Letter keys work with Caps Lock on. The walk letters go by where the key is, not what it types, so on an AZERTY keyboard the keys in the W, A, S, D places walk too, and the key in the Q place reads the summary.
 
-To turn the keys off, pass `keyboard: false`. The canvas then becomes a named image. With a canvas you pass in (`renderer`), `dispose()` gives it back the `tabindex`, `role`, `aria-label` and `aria-describedby` it had.
+In the walk view, the left and right arrows turn. Q and E no longer turn: Q reads the summary there, so Shift can hurry in every direction.
+
+To turn the keys off, pass `keyboard: false`. The canvas then becomes a named image. With a canvas you pass in (`renderer`), `dispose()` gives it back the `tabindex`, `role`, `aria-label` and `aria-describedby` it had, and its inline style. It also puts back the container's inline `position`, which the view sets to `relative` when the container has none.
 
 ## Screen readers
 
@@ -63,7 +65,7 @@ Phrases that take a number (`loadsInSystem`, `speed`, …) can only be translate
 
 ### Numbers
 
-KPI values are formatted with `Intl.NumberFormat`. The `locale` string (a BCP 47 tag such as `"de-DE"`) sets the locale; it is text, so it works in a strings file too. Left empty (the default), the page made by `build` uses its `lang` (else en-US), so `"lang": "de"` shows `1.234` and `25 %`; React's `KpiPanel` and `CapacityCurve` use the browser's locale. A tag that `Intl` doesn't accept is a `TypeError` naming `strings.locale` (an error naming the file, for `build`).
+KPI values are formatted with `Intl.NumberFormat`. The `locale` string (a BCP 47 tag such as `"de-DE"`) sets the locale; it is text, so it works in a strings file too. Left empty (the default), the page made by `build` uses its `lang` (else en-US), so `"lang": "de"` shows `1.234` and `25 %`, and the heat legend `0 %` and `100 %` (the view's legend uses `locale`, else en-US); React's `KpiPanel` and `CapacityCurve` use the browser's locale. A tag that `Intl` doesn't accept is a `TypeError` naming `strings.locale` (an error naming the file, for `build`).
 
 ## Automated checks
 

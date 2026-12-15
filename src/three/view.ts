@@ -23,7 +23,7 @@ import {
   PCFShadowMap,
   MeshBasicMaterial,
   DoubleSide,
-  type Object3D,
+  Object3D,
   Plane,
   BoxGeometry,
 } from 'three';
@@ -203,6 +203,7 @@ export class FlowView {
   private readonly resizeObserver: ResizeObserver | null;
   private readonly ownsRenderer: boolean;
   private readonly canvasAttrs: (string | null)[] = [];
+  private readonly styles: [string, string];
   private mode: ViewMode = 'orbit';
   private running = false;
   private raf = 0;
@@ -234,7 +235,7 @@ export class FlowView {
   constructor(opts: FlowViewOptions) {
     if (!opts || typeof opts !== 'object') throw new TypeError(`FlowView: options must be an object with container and source, got ${String(opts)}`);
     if (!opts.container || typeof (opts.container as Partial<HTMLElement>).appendChild !== 'function')
-      throw new TypeError(`FlowView: container must be an HTML element to draw in, got ${opts.container === null ? 'null' : typeof opts.container}`);
+      throw new TypeError(`FlowView: container must be an HTML element to draw in, got ${shown(opts.container)}`);
     if (!(opts.source instanceof Timeline) && typeof (opts.source as Partial<Simulation> | undefined)?.advanceTo !== 'function')
       throw new TypeError(
         `FlowView: source must be a Simulation or a Timeline, got ${opts.source === undefined ? 'nothing (is the source option missing?)' : opts.source === null ? 'null' : typeof opts.source === 'object' ? 'another object' : typeof opts.source}`,
@@ -246,7 +247,7 @@ export class FlowView {
     this.maxStepsPerFrame = wholeAtLeast1('maxStepsPerFrame', opts.maxStepsPerFrame, 5000);
     this.maxSeekSteps = wholeAtLeast1('maxSeekSteps', opts.maxSeekSteps, 10_000_000);
     if (opts.startAt !== undefined && !(typeof opts.startAt === 'number' && Number.isFinite(opts.startAt) && opts.startAt >= 0))
-      throw new RangeError(`FlowView: startAt must be a finite number of seconds >= 0, got ${typeof opts.startAt === 'string' ? JSON.stringify(opts.startAt) : String(opts.startAt)}`);
+      throw new RangeError(`FlowView: startAt must be a finite number of seconds >= 0, got ${shown(opts.startAt)}`);
     if (opts.quality !== undefined && !QUALITIES.includes(opts.quality))
       throw new RangeError(`FlowView: quality must be one of ${QUALITIES.join(', ')}, got ${JSON.stringify(opts.quality)}`);
     if (opts.heat != null) checkHeat(opts.heat);
@@ -274,10 +275,9 @@ export class FlowView {
     this.renderer.shadowMap.enabled = this.theme.shadows && !low;
     this.renderer.shadowMap.type = PCFShadowMap;
     const canvas = this.renderer.domElement;
-    canvas.style.display = 'block';
-    canvas.style.width = '100%';
-    canvas.style.height = '100%';
-    canvas.style.touchAction = 'none';
+    // dispose() puts back the inline styles changed here (a caller's canvas, the container's position).
+    this.styles = [canvas.style.cssText, this.container.style.position];
+    canvas.style.cssText += ';display:block;width:100%;height:100%;touch-action:none';
     if (getComputedStyle(this.container).position === 'static') this.container.style.position = 'relative';
     this.container.appendChild(canvas);
     // Accessibility: a focusable, named canvas with keyboard help and a live region for announcements.
@@ -419,8 +419,8 @@ export class FlowView {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const t = this.strings;
     const wk = walkKeyOf(e);
-    // In the walk view S walks back, so Shift+S reads the summary there.
-    if (wk === 's' && e.shiftKey && this.mode === 'walk') {
+    // In the walk view S walks back (Shift+S hurries back), so Q reads the summary there.
+    if (wk === 'q' && this.mode === 'walk') {
       e.preventDefault();
       if (!e.repeat) this.announce(this.summary());
       return;
@@ -633,7 +633,8 @@ export class FlowView {
   select(id: number | null): void {
     this.assertLive('select');
     if (id !== null && !(Number.isInteger(id) && id >= 0)) throw new RangeError(`FlowView.select: id must be a load id (a whole number >= 0) or null, got ${shown(id)}`);
-    this.loads.selectedId = id;
+    // An id not in the system selects nothing (so the frame update doesn't clear it again).
+    this.loads.selectedId = id !== null && this.sim.getLoad(id) ? id : null;
     if (this.riderId !== null) this.setRider(null, id !== null);
     if (id === null && this.mode === 'ride') this.setView('orbit');
     this.pickLoad();
@@ -645,10 +646,15 @@ export class FlowView {
   /** Id of the load at a canvas pixel position, or null. */
   pickAt(clientX: number, clientY: number): number | null {
     this.assertLive('pickAt');
-    const rect = this.renderer.domElement.getBoundingClientRect();
-    this.pointer.set(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1);
-    this.raycaster.setFromCamera(this.pointer, this.camera);
+    this.aim(clientX, clientY);
     return this.loads.pick(this.raycaster);
+  }
+
+  /** Point the raycaster through a canvas pixel position. */
+  private aim(cx: number, cy: number): void {
+    const rect = this.renderer.domElement.getBoundingClientRect();
+    this.pointer.set(((cx - rect.left) / (rect.width || 1)) * 2 - 1, -((cy - rect.top) / (rect.height || 1)) * 2 + 1);
+    this.raycaster.setFromCamera(this.pointer, this.camera);
   }
 
   /**
@@ -1045,6 +1051,7 @@ export class FlowView {
 
   /** The rider nearest a canvas pixel position (within 24 px of its body, eye to feet), or null. */
   pickRider(clientX: number, clientY: number): string | null {
+    this.assertLive('pickRider');
     if (!this.riderIndex.size) return null;
     const rect = this.renderer.domElement.getBoundingClientRect();
     const w = rect.width || 1;
@@ -1186,7 +1193,7 @@ export class FlowView {
     return {
       forward: k('arrowup', 'w') - k('arrowdown', 's'),
       side: k('d') - k('a'),
-      turn: k('arrowright', 'e') - k('arrowleft', 'q'),
+      turn: k('arrowright') - k('arrowleft'),
       hurry: k('shift') === 1,
     };
   }
@@ -1216,9 +1223,7 @@ export class FlowView {
   }
 
   private walkToPointer(cx: number, cy: number): void {
-    const rect = this.renderer.domElement.getBoundingClientRect();
-    this.pointer.set(((cx - rect.left) / (rect.width || 1)) * 2 - 1, -((cy - rect.top) / (rect.height || 1)) * 2 + 1);
-    this.raycaster.setFromCamera(this.pointer, this.perspective);
+    this.aim(cx, cy); // the walk view's camera is the perspective one
     // A tap walks on the level the walker stands on (stairs take it to another).
     const w = this.walker;
     FLOOR.constant = -w.y;
@@ -1236,7 +1241,7 @@ export class FlowView {
   };
 
   /**
-   * Press (`down` true) or release a walk key: an arrow, W, A, S, D, Q, E or
+   * Press (`down` true) or release a walk key: an arrow, W, A, S, D or
    * Shift (`KeyboardEvent.key` values). For pages with `keyboard: false` that
    * handle keys themselves. Returns true when the key was used: in the walk
    * view, a walk key.
@@ -1302,19 +1307,15 @@ export class FlowView {
 
   private measure(realDt: number, simMs: number, syncMs: number, renderMs: number, steps: number): void {
     const st = this.stats;
-    const a = 0.1;
-    st.fps += ((realDt > 0 ? 1 / realDt : 0) - st.fps) * a;
-    st.simMs += (simMs - st.simMs) * a;
-    st.syncMs += (syncMs - st.syncMs) * a;
-    st.renderMs += (renderMs - st.renderMs) * a;
-    st.steps += (steps - st.steps) * a;
+    const now = { fps: realDt > 0 ? 1 / realDt : 0, simMs, syncMs, renderMs, steps };
+    for (const k in now) st[k as keyof typeof now] += (now[k as keyof typeof now] - st[k as keyof typeof now]) * 0.1;
     st.loads = this.sim.loadCount;
     st.drawCalls = this.renderer.info.render.calls;
     st.triangles = this.renderer.info.render.triangles;
     const el = this.statsEl;
-    const now = performance.now();
-    if (el && now - this.statsShownAt > 250) {
-      this.statsShownAt = now;
+    const at = performance.now();
+    if (el && at - this.statsShownAt > 250) {
+      this.statsShownAt = at;
       el.textContent =
         `${st.fps.toFixed(0)} fps · ${st.loads.toLocaleString('en')} loads\n` +
         `sim ${st.simMs.toFixed(1)} ms (${st.steps.toFixed(0)} steps) · sync ${st.syncMs.toFixed(1)} ms · render ${st.renderMs.toFixed(1)} ms\n` +
@@ -1368,7 +1369,15 @@ export class FlowView {
   }
 
   private syncLoads(): void {
-    const old: InstancedMesh | null = this.loads.sync(this.sim, this.camera);
+    let cam: Object3D = this.camera;
+    const p = this.plan;
+    if (cam === p) {
+      // The plan zooms without moving: LOD as for the 3D camera (45° high) seeing the same span from straight above.
+      LOD_EYE.position.set(p.position.x, ((p.top - p.bottom) / p.zoom) * 1.207, p.position.z);
+      LOD_EYE.updateMatrixWorld();
+      cam = LOD_EYE;
+    }
+    const old: InstancedMesh | null = this.loads.sync(this.sim, cam);
     old?.dispose();
   }
 
@@ -1486,6 +1495,7 @@ export class FlowView {
     const fn = this.markerFn;
     if (!fn) return;
     const list = fn(this.sim);
+    if (!Array.isArray(list)) throw new TypeError(`FlowView.setMarkers: the function must return a list of markers, got ${shown(list)}`);
     while (this.markerEls.length < list.length) {
       const el = overlay(this.container, 'of3d-marker', this.theme);
       el.setAttribute('aria-hidden', 'true');
@@ -1499,10 +1509,12 @@ export class FlowView {
       }
       if (!(Number.isFinite(k.at?.x) && Number.isFinite(k.at?.y) && Number.isFinite(k.at?.z)))
         throw new TypeError(`FlowView.setMarkers: marker ${i} needs at: { x, y, z } with finite numbers, got ${shown(k.at)}`);
+      if (typeof k.text !== 'string') throw new TypeError(`FlowView.setMarkers: marker ${i} needs text, got ${shown(k.text)}`);
+      if (k.color != null && k.color !== (k.color & 0xffffff)) throw new TypeError(`FlowView.setMarkers: marker ${i} needs color: a number 0xRRGGBB, got ${shown(k.color)}`);
       if (m.el.textContent !== k.text) {
         m.el.textContent = k.text;
         // 12px text, 1.4 line height, 6 × 9 px padding and a 3 px border: about 6.6 px a character.
-        const lines = k.text.split('\n');
+        const lines: string[] = k.text.split('\n');
         m.w = Math.max(...lines.map((l) => l.length)) * 6.6 + 21;
         m.h = lines.length * 16.8 + 12;
       }
@@ -1516,18 +1528,11 @@ export class FlowView {
 
   private placeMarkers(): void {
     if (!this.markerFn) return;
-    const w = this.container.clientWidth;
-    const h = this.container.clientHeight;
-    const v = new Vector3();
     const shown: { m: FlowView["markerEls"][number]; x: number; y: number; z: number; i: number; dy: number }[] = [];
     this.markerEls.forEach((m, i) => {
       if (m.el.style.display === 'none') return;
-      v.copy(m.at).project(this.camera);
-      const x = (v.x * 0.5 + 0.5) * w;
-      const y = (-v.y * 0.5 + 0.5) * h;
-      const off = v.z > 1 || x < 0 || y < 0 || x > w || y > h;
-      m.el.style.visibility = off ? 'hidden' : 'visible';
-      if (!off) shown.push({ m, x, y, z: v.z, i, dy: 0 });
+      const [x, y, z] = this.onScreen(m.at, m.el);
+      if (z <= 1) shown.push({ m, x, y, z, i, dy: 0 });
       else if (m.leader) m.leader.style.display = 'none';
     });
     // Declutter: nearest first (then text, then order), each label moved up just
@@ -1574,7 +1579,7 @@ export class FlowView {
     this.assertLive('setBottlenecks');
     if (typeof on !== 'boolean') {
       if (!on || typeof on !== 'object' || Array.isArray(on))
-        throw new TypeError(`FlowView.setBottlenecks: expected true, false or { threshold, max }, got ${typeof on === 'string' ? JSON.stringify(on) : on === null ? 'null' : typeof on}`);
+        throw new TypeError(`FlowView.setBottlenecks: expected true, false or { threshold, max }, got ${shown(on)}`);
       const { threshold, max } = on;
       if (threshold !== undefined && !(typeof threshold === 'number' && threshold >= 0 && threshold <= 1))
         throw new RangeError(`FlowView.setBottlenecks: threshold must be a number from 0 to 1, got ${String(threshold)}`);
@@ -1621,18 +1626,23 @@ export class FlowView {
 
   private placeCallouts(): void {
     if (!this.calloutOpts) return;
-    const w = this.container.clientWidth;
-    const h = this.container.clientHeight;
-    const v = new Vector3();
     for (const c of this.callouts) {
       if (!c.at || c.el.style.display === 'none') continue;
-      v.copy(c.at).project(this.camera);
-      const x = (v.x * 0.5 + 0.5) * w;
-      const y = (-v.y * 0.5 + 0.5) * h;
-      const off = v.z > 1 || x < 0 || y < 0 || x > w || y > h;
-      c.el.style.visibility = off ? 'hidden' : 'visible';
+      const [x, y] = this.onScreen(c.at, c.el);
       c.el.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px) translate(-50%, -100%)`;
     }
+  }
+
+  /** A world point in the container's pixels, and its depth (> 1: off screen, where `el` is hidden). */
+  private onScreen(at: Vector3, el: HTMLElement): [number, number, number] {
+    const v = _screen.copy(at).project(this.camera);
+    const w = this.container.clientWidth;
+    const h = this.container.clientHeight;
+    const x = (v.x * 0.5 + 0.5) * w;
+    const y = (-v.y * 0.5 + 0.5) * h;
+    const z = v.z > 1 || x < 0 || y < 0 || x > w || y > h ? 2 : v.z;
+    el.style.visibility = z > 1 ? 'hidden' : 'visible';
+    return [x, y, z];
   }
 
   private placeLabel(): void {
@@ -1640,13 +1650,7 @@ export class FlowView {
     if (!load || this.labelEl.style.display === 'none') return;
     const p = this.sim.poseOf(load, this.scratchPose);
     if (!p) return;
-    const v = new Vector3(p.x, p.y + load.height + 0.15, p.z).project(this.camera);
-    const w = this.container.clientWidth;
-    const h = this.container.clientHeight;
-    const x = (v.x * 0.5 + 0.5) * w;
-    const y = (-v.y * 0.5 + 0.5) * h;
-    const off = v.z > 1 || x < 0 || y < 0 || x > w || y > h;
-    this.labelEl.style.visibility = off ? 'hidden' : 'visible';
+    const [x, y] = this.onScreen(new Vector3(p.x, p.y + load.height + 0.15, p.z), this.labelEl);
     this.labelEl.style.transform = `translate(${Math.round(x + 14)}px, ${Math.round(y - 14)}px) translateY(-100%)`;
   }
 
@@ -1887,26 +1891,20 @@ export class FlowView {
       const title = kind === 'congestion' ? t.heatCongestion : t.heatUtilisation;
       const lo = kind === 'congestion' ? t.heatEmpty : t.heatIdle;
       const hi = kind === 'congestion' ? t.heatFull : t.heatBusy;
-      this.legendEl.innerHTML = '';
-      const h = document.createElement('div');
-      h.textContent = title;
-      h.style.fontWeight = '600';
-      h.style.marginBottom = '4px';
-      const bar = document.createElement('div');
-      Object.assign(bar.style, { height: '8px', borderRadius: '4px', background: heatGradientCSS() });
-      const ends = document.createElement('div');
-      Object.assign(ends.style, { display: 'flex', justifyContent: 'space-between', marginTop: '3px', opacity: '0.8' });
-      const a = document.createElement('span');
-      a.textContent = `0% ${lo}`;
-      const b = document.createElement('span');
-      b.textContent = `100% ${hi}`;
-      ends.append(a, b);
-      const down = document.createElement('div');
-      Object.assign(down.style, { marginTop: '3px', opacity: '0.8' });
-      down.innerHTML = '<span style="display:inline-block;width:10px;height:8px;border-radius:2px;background:#5b6170;margin-right:5px"></span>';
-      down.append(t.heatDown);
-      this.legendEl.append(h, bar, ends, down);
-      this.legendEl.style.display = 'block';
+      // The markup is fixed; the text (from strings) goes in as text.
+      const el = this.legendEl;
+      el.innerHTML =
+        `<div style="font-weight:600;margin-bottom:4px"></div><div style="height:8px;border-radius:4px;background:${heatGradientCSS()}"></div>` +
+        '<div style="display:flex;justify-content:space-between;margin-top:3px;opacity:.8"><span></span><span></span></div>' +
+        '<div style="margin-top:3px;opacity:.8"><span style="display:inline-block;width:10px;height:8px;border-radius:2px;background:#5b6170;margin-right:5px"></span></div>';
+      const [h, , ends, down] = el.children;
+      // Percentages in the strings' locale, as the KPI box writes them ("0 %" in German).
+      const pc = new Intl.NumberFormat(t.locale || 'en-US', { style: 'percent' }).format;
+      h!.textContent = title;
+      ends!.children[0]!.textContent = `${pc(0)} ${lo}`;
+      ends!.children[1]!.textContent = `${pc(1)} ${hi}`;
+      down!.append(t.heatDown);
+      el.style.display = 'block';
       this.heatLayer.update(this.sim);
     } else this.legendEl.style.display = 'none';
     this.placeStats();
@@ -1953,7 +1951,11 @@ export class FlowView {
     if (this.ownsRenderer) {
       this.renderer.dispose();
       canvas.remove();
-    } else CANVAS_ATTRS.forEach((a, i) => (this.canvasAttrs[i] == null ? canvas.removeAttribute(a) : canvas.setAttribute(a, this.canvasAttrs[i]!)));
+    } else {
+      CANVAS_ATTRS.forEach((a, i) => (this.canvasAttrs[i] == null ? canvas.removeAttribute(a) : canvas.setAttribute(a, this.canvasAttrs[i]!)));
+      canvas.style.cssText = this.styles[0];
+    }
+    this.container.style.position = this.styles[1];
   }
 }
 
@@ -1971,8 +1973,10 @@ const checkFn = (what: string, fn: unknown): void => {
 };
 const walkKeyOf = (e: KeyboardEvent): string => (/^Key[A-Z]$/.test(e.code ?? '') ? e.code[3]!.toLowerCase() : e.key);
 const HEAT_KINDS: readonly HeatKind[] = ['congestion', 'utilisation'];
-const WALK_KEYS = new Set(['arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'w', 'a', 's', 'd', 'q', 'e', 'shift']);
+const WALK_KEYS = new Set(['arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'w', 'a', 's', 'd', 'shift']);
 const FLOOR = new Plane(new Vector3(0, 1, 0), 0);
+const LOD_EYE = new Object3D();
+const _screen = new Vector3();
 
 
 const QUALITIES = ['auto', 'high', 'low'] as const;
@@ -2037,21 +2041,10 @@ function autoQuality(): 'high' | 'low' {
 function overlay(container: HTMLElement, cls: string, theme: Theme): HTMLDivElement {
   const el = document.createElement('div');
   el.className = cls;
-  Object.assign(el.style, {
-    position: 'absolute',
-    left: '0',
-    top: '0',
-    display: 'none',
-    pointerEvents: 'none',
-    whiteSpace: 'pre',
-    font: '12px/1.4 system-ui, -apple-system, Segoe UI, sans-serif',
-    color: theme.labelText,
-    background: theme.labelBackground,
-    padding: '6px 9px',
-    borderRadius: '6px',
-    boxShadow: '0 2px 10px rgba(0,0,0,0.18)',
-    zIndex: '2',
-  } satisfies Partial<CSSStyleDeclaration>);
+  el.style.cssText = 'position:absolute;left:0;top:0;display:none;pointer-events:none;white-space:pre;font:12px/1.4 system-ui,-apple-system,Segoe UI,sans-serif;padding:6px 9px;border-radius:6px;box-shadow:0 2px 10px rgba(0,0,0,.18);z-index:2';
+  // Theme colours by property: a bad one is dropped on its own.
+  el.style.color = theme.labelText;
+  el.style.background = theme.labelBackground;
   container.appendChild(el);
   return el;
 }
