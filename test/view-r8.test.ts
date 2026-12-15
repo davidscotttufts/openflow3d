@@ -64,12 +64,17 @@ const press = (v: FlowView, key: string, init: KeyboardEventInit = {}) => {
 const live = (c: HTMLElement) => c.querySelector('[aria-live="polite"]')!.textContent;
 const tick = () => new Promise((r) => setTimeout(r, 0));
 
-describe('S, Shift+S and Q', () => {
-  it('in the walk view S and Shift+S walk back and Q reads the summary; elsewhere S reads it', async () => {
+describe('S, Shift+S and I', () => {
+  it('in the walk view S and Shift+S walk back; I reads the summary in every view; elsewhere S reads it too', async () => {
     const { v, container } = view();
     const held = () => [...(v as unknown as { walkKeys: Set<string> }).walkKeys].sort();
     v.seek(20);
     press(v, 's', { code: 'KeyS' });
+    await tick();
+    expect(live(container)).toBe(v.summary());
+    v.announce('cleared');
+    await tick();
+    press(v, 'i', { code: 'KeyI' });
     await tick();
     expect(live(container)).toBe(v.summary());
     v.walkTo({ x: 2, z: 3 }, 0);
@@ -89,40 +94,23 @@ describe('S, Shift+S and Q', () => {
     expect(held()).toEqual(['s', 'shift']);
     v.renderer.domElement.dispatchEvent(new KeyboardEvent('keyup', { key: 'S', code: 'KeyS' }));
     v.renderer.domElement.dispatchEvent(new KeyboardEvent('keyup', { key: 'Shift', code: 'ShiftLeft' }));
-    // Q reads it, and doesn't walk or turn.
-    const q = press(v, 'q', { code: 'KeyQ' });
+    // I reads it in the walk view too, and doesn't walk.
+    const i = press(v, 'i', { code: 'KeyI' });
     await tick();
-    expect(q.defaultPrevented).toBe(true);
+    expect(i.defaultPrevented).toBe(true);
     expect(live(container)).toBe(v.summary());
     expect(held()).toEqual([]);
-    // By place, as the walk keys: on AZERTY the key in the Q place types "a".
-    v.announce('cleared');
-    await tick();
-    press(v, 'a', { code: 'KeyQ' });
-    await tick();
-    expect(live(container)).toBe(v.summary());
-    // Q and E don't turn any more; the arrows do.
-    expect(v.walkKey('e', true)).toBe(false);
-    expect(v.walkKey('q', true)).toBe(false);
-    expect(v.walkKey('ArrowLeft', true)).toBe(true);
-    v.walkKey('ArrowLeft', false);
-    // Outside the walk view, Q does nothing and S still reads the summary.
-    v.setView('orbit');
-    v.announce('cleared');
-    await tick();
-    expect(press(v, 'q', { code: 'KeyQ' }).defaultPrevented).toBe(false);
-    await tick();
-    expect(live(container)).toBe('cleared');
-    press(v, 'S', { code: 'KeyS', shiftKey: true });
-    await tick();
-    expect(live(container)).toBe(v.summary());
+    // Q and E still turn.
+    press(v, 'q', { code: 'KeyQ' });
+    press(v, 'e', { code: 'KeyE' });
+    expect(held()).toEqual(['e', 'q']);
   });
 
   it('the keyboard help and the walk view text say so', () => {
-    expect(defaultStrings.keyboardHelp).toMatch(/S reads a summary \(Q in the walk view, where S walks back\)/);
+    expect(defaultStrings.keyboardHelp).toMatch(/I reads a summary \(so does S, except in the walk view, where S walks back\)/);
     expect(defaultStrings.keyboardHelp).not.toMatch(/Shift\+S/);
-    expect(defaultStrings.viewWalk).toMatch(/Shift hurries, Q reads a summary/);
-    expect(defaultStrings.viewWalk).not.toMatch(/Q and E|Shift\+S/);
+    expect(defaultStrings.viewWalk).toMatch(/Q and E turn, Shift hurries, I reads a summary/);
+    expect(defaultStrings.viewWalk).not.toMatch(/Shift\+S/);
   });
 });
 

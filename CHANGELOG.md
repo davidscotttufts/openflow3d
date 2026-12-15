@@ -4,7 +4,7 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
 
 ## Unreleased
 
-- **View: Q reads the summary in the walk view.** There, Shift+S read the summary, so you couldn't hurry backward with S. Now S and Shift+S walk back (Shift hurries) and Q reads the summary. Q and E no longer turn; the left and right arrows do. Outside the walk view, S still reads the summary. The keyboard help, `viewWalk` and docs/accessibility.md say so.
+- **View: I reads the summary, in every view.** In the walk view, Shift+S read the summary, so you couldn't hurry backward with S. Now S and Shift+S walk back there (Shift hurries), and I reads the summary in every view, the walk view included. Outside the walk view, S still reads it too. Q and E still turn. The keyboard help, `viewWalk` and docs/accessibility.md say so.
 - **View: the page's warm-up line sits above the heat legend.** With a heat map on, "Warming up: …" was hidden under the legend. It now moves up while the legend is shown, as the stats box does.
 - **View: `dispose()` frees the sun's shadow map.** On a renderer you pass in (`renderer`, React's `renderer` prop), each view left its 2048×2048 shadow map and depth texture behind: two GPU textures per view. The lighting's `dispose()` now frees them.
 - **View: level of detail in the plan view follows the zoom.** The plan camera zooms without moving, so loads used the far model at every zoom when a `lod` distance was under about 50 m. In the plan view the distance is now that of the 3D camera seeing the same span from straight above.

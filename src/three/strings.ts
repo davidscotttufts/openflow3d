@@ -165,7 +165,7 @@ export const defaultStrings: Strings = {
   keyboardHelp:
     'Space plays or pauses. Plus and minus change speed. Comma and full stop step ten seconds back or forward. ' +
     'N and P select the next or previous load; Escape clears it. 1 to 4 switch to orbit, plan, ride and walk views. ' +
-    'Arrows pan, or in the walk view walk and turn. H cycles the heat map. S reads a summary (Q in the walk view, where S walks back).',
+    'Arrows pan, or in the walk view walk and turn. H cycles the heat map. I reads a summary (so does S, except in the walk view, where S walks back).',
   heatCongestion: 'Conveyor congestion',
   heatUtilisation: 'Equipment utilisation',
   heatEmpty: 'empty',
@@ -184,7 +184,7 @@ export const defaultStrings: Strings = {
   viewOrbit: 'Orbit view',
   viewPlan: 'Plan view',
   viewRide: 'Ride view',
-  viewWalk: 'Walk view: arrows or W and S walk, A and D sidestep, left and right turn, Shift hurries, Q reads a summary. Drag to look; click the floor to walk there.',
+  viewWalk: 'Walk view: arrows or W and S walk, A and D sidestep, left and right or Q and E turn, Shift hurries, I reads a summary. Drag to look; click the floor to walk there.',
   play: 'Play',
   pause: 'Pause',
   seek: 'Seek',

@@ -419,12 +419,6 @@ export class FlowView {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const t = this.strings;
     const wk = walkKeyOf(e);
-    // In the walk view S walks back (Shift+S hurries back), so Q reads the summary there.
-    if (wk === 'q' && this.mode === 'walk') {
-      e.preventDefault();
-      if (!e.repeat) this.announce(this.summary());
-      return;
-    }
     if (this.walkKey(wk, true)) {
       e.preventDefault();
       return;
@@ -502,6 +496,8 @@ export class FlowView {
         this.announce(next === 'congestion' ? t.heatCongestion : next === 'utilisation' ? t.heatUtilisation : t.heatOff);
         break;
       }
+      // I reads the summary in every view; S too, except in the walk view, where S (and Shift+S) walks back.
+      case 'i':
       case 's':
         this.announce(this.summary());
         break;
@@ -1193,7 +1189,7 @@ export class FlowView {
     return {
       forward: k('arrowup', 'w') - k('arrowdown', 's'),
       side: k('d') - k('a'),
-      turn: k('arrowright') - k('arrowleft'),
+      turn: k('arrowright', 'e') - k('arrowleft', 'q'),
       hurry: k('shift') === 1,
     };
   }
@@ -1241,7 +1237,7 @@ export class FlowView {
   };
 
   /**
-   * Press (`down` true) or release a walk key: an arrow, W, A, S, D or
+   * Press (`down` true) or release a walk key: an arrow, W, A, S, D, Q, E or
    * Shift (`KeyboardEvent.key` values). For pages with `keyboard: false` that
    * handle keys themselves. Returns true when the key was used: in the walk
    * view, a walk key.
@@ -1973,7 +1969,7 @@ const checkFn = (what: string, fn: unknown): void => {
 };
 const walkKeyOf = (e: KeyboardEvent): string => (/^Key[A-Z]$/.test(e.code ?? '') ? e.code[3]!.toLowerCase() : e.key);
 const HEAT_KINDS: readonly HeatKind[] = ['congestion', 'utilisation'];
-const WALK_KEYS = new Set(['arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'w', 'a', 's', 'd', 'shift']);
+const WALK_KEYS = new Set(['arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'w', 'a', 's', 'd', 'q', 'e', 'shift']);
 const FLOOR = new Plane(new Vector3(0, 1, 0), 0);
 const LOD_EYE = new Object3D();
 const _screen = new Vector3();
