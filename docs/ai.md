@@ -340,9 +340,22 @@ npm run bench:agents -- --provider anthropic --tasks all --tries 3 --max-usd 10
 - The default model is `claude-sonnet-5-5` (`--model` for another), with
   adaptive thinking at `--effort medium`.
 - The run estimates cost from the token usage of each response. Before each
-  request it reserves what that request could cost at most. It stops before
-  the estimate would pass `--max-usd` (default 10) and reports the attempts
-  that finished.
+  request it reserves an estimate of the most that request could cost: the
+  previous turn's token counts plus the new message at about 3.5 characters
+  a token, all written to the cache, and the full output allowance. It is an
+  estimate, not a bound, so spend can pass `--max-usd` (default 10) by a
+  little.
+- A request that doesn't fit waits while others are in flight. Attempts
+  run at once (`--concurrency`) only while the money left covers the worst
+  case of all of them: every turn each has left, at its latest request's
+  estimate. Otherwise a new attempt waits for the others, so near the limit
+  attempts run one at a time, and running them at once doesn't leave
+  several half done where one at a time would have finished them.
+- When a request doesn't fit and there is nothing to wait for, the run
+  stops: no new attempt starts, and an attempt under way goes on while its
+  requests fit. An attempt cut short is not graded, but its cost is counted:
+  the reported cost is everything spent, and `summary.unfinished` lists the
+  attempts cut short.
 - Refusals are not retried on another model, so every answer comes from the
   model being measured.
 - Other options: `--tasks <id>,<category>`, `--concurrency` (default 4),
