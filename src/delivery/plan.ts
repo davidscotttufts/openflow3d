@@ -37,6 +37,8 @@ export interface CaseSpec {
   order: string;
   /** The stop the order is delivered at (an id in `stops`). */
   stop: string;
+  /** Mass, kg. Optional; used for the hand-truck limit of the time model. */
+  weight?: number;
 }
 
 /** A temperature compartment and the pallets on its floor. */
@@ -76,7 +78,7 @@ export interface LoadPlanIssue {
 export interface LoadPlanOptions {
   /**
    * Slack in metres for touching faces: cases may interpenetrate, overhang
-   * the pallet or float by up to this much. Default 0.005 (5 mm).
+   * the pallet or float by up to this much. Default 0.001 (1 mm).
    */
   tolerance?: number;
 }
@@ -215,7 +217,7 @@ export function validateLoadPlan(input: unknown, opts?: LoadPlanOptions): LoadPl
   if (!Array.isArray(input.cases) || !input.cases.length) add('cases', 'must be a non-empty list of cases { id, size, position, pallet, order, stop, rotated? }');
   else if (input.cases.length > LOAD_PLAN_LIMITS.maxCases) add('cases', `at most ${LOAD_PLAN_LIMITS.maxCases} cases, got ${input.cases.length}`);
   else {
-    const fields = ['id', 'size', 'position', 'rotated', 'pallet', 'order', 'stop'];
+    const fields = ['id', 'size', 'position', 'rotated', 'pallet', 'order', 'stop', 'weight'];
     input.cases.forEach((c, i) => {
       const path = `cases[${i}]`;
       if (!isObj(c)) return add(path, 'must be an object { id, size, position, pallet, order, stop, rotated? }');
@@ -228,6 +230,7 @@ export function validateLoadPlan(input: unknown, opts?: LoadPlanOptions): LoadPl
       if (!(Array.isArray(c.size) && c.size.length === 3 && c.size.every((v) => isNum(v) && v > 0 && v <= LOAD_PLAN_LIMITS.maxSize))) bad('size', `must be [length, width, height] in metres, each > 0 and at most ${LOAD_PLAN_LIMITS.maxSize}`);
       if (!(Array.isArray(c.position) && c.position.length === 3 && c.position.every((v) => isNum(v) && Math.abs(v) <= LOAD_PLAN_LIMITS.maxSize))) bad('position', 'must be [x, y, z] in metres on the pallet (z = 0 is the deck)');
       if (c.rotated !== undefined && typeof c.rotated !== 'boolean') bad('rotated', 'must be true or false');
+      if (c.weight !== undefined && !(isNum(c.weight) && c.weight >= 0 && c.weight <= 10_000)) bad('weight', 'must be a mass in kg, from 0 to 10000');
       if (!isId(c.order)) bad('order', 'must be a non-empty string (the order id)');
       if (!isId(c.stop)) bad('stop', 'must be a non-empty string');
       else if (stops.size && !stops.has(c.stop)) bad('stop', `unknown stop ${q(c.stop)}${suggest(c.stop, stops.keys())}; the case would never be unloaded`);
@@ -287,7 +290,7 @@ export function assertLoadPlan(input: unknown, opts?: LoadPlanOptions): LoadPlan
  * The columns of the flat CSV form, one row per case. A header row names
  * them, in any order; names are case-insensitive. Required: case, order,
  * stop, stop_seq, pallet, pallet_length, pallet_width, pallet_max_height,
- * length, width, height, x, y, z. Optional: rotated, compartment, row, lane.
+ * length, width, height, x, y, z. Optional: rotated, weight, compartment, row, lane.
  */
 export const LOAD_PLAN_CSV_COLUMNS = {
   case: 'case id (unique)',
@@ -305,6 +308,7 @@ export const LOAD_PLAN_CSV_COLUMNS = {
   y: 'case position along the pallet width, m',
   z: 'case position above the deck, m',
   rotated: 'optional: 1/true when the case is turned 90° about the vertical (default 0)',
+  weight: 'optional: the case’s mass, kg',
   compartment: 'optional: the pallet’s temperature compartment (default "main")',
   row: 'optional: the pallet’s floor row, 1 = the trailer’s nose, counted over the whole trailer',
   lane: 'optional: the pallet’s lane in its row, 1 = first (with row; default 1)',
@@ -414,6 +418,7 @@ export function loadPlanFromCsv(text: string, name?: string): LoadPlan {
     if (!['', '0', '1', 'true', 'false'].includes(rot)) throw new Error(`CSV line ${line}, column rotated: ${q(rot)} is not 0, 1, true or false`);
     const c: CaseSpec = { id: str('case'), size: [num('length'), num('width'), num('height')], position: [num('x'), num('y'), num('z')], pallet: pid, order: str('order'), stop };
     if (rot === '1' || rot === 'true') c.rotated = true;
+    if (get('weight') !== '') c.weight = num('weight');
     cases.push(c);
   }
   if (!cases.length) throw new Error('CSV: no data rows after the header');

@@ -10,16 +10,68 @@ import { type CaseSpec, type LoadPlan, type LoadPlanOptions, assertLoadPlan, tol
 /** Where pallets come out: one rear door, or a door per compartment. */
 export type AccessModel = 'rear' | 'doors';
 
-/** Handling times, seconds: a number or a distribution (see `Dist`). */
+/** Hand-truck trips from the truck to the customer's door. */
+export interface DeliveryTrips {
+  /** Most cases on one trip. Default 8. */
+  cases?: number;
+  /** Most kilograms on one trip (needs case `weight`s; a heavier case goes alone). Default no limit. */
+  kg?: number;
+  /** Walk from the truck to the drop point, m (each trip walks it there and back). Default 20. */
+  distance?: number;
+  /** Walking speed, m/s. Default 1. */
+  speed?: number;
+  /** Time at the drop point per trip, s. Default 0. */
+  drop?: Dist;
+}
+
+/**
+ * Handling times, seconds: each a number or a distribution (see `Dist`).
+ * A part left out takes no time. `DEFAULT_DELIVERY_TIMING` fills them all.
+ */
 export interface DeliveryTiming {
-  /** Time to unload one case. Default 0. */
+  /** Arrive and park at the stop. */
+  park?: Dist;
+  /** Open and close one door (the rear door, or each compartment's door that is used, with `access: 'doors'`). */
+  door?: Dist;
+  /** Take one case off its pallet for the stop. */
   handle?: Dist;
-  /** Time to move one blocking case off and put it back. Default 0. */
+  /** Move one blocking case off and put it back. */
   rehandle?: Dist;
-  /** Time to take one blocking pallet out of the trailer and put it back (with `access`). Default 0. */
+  /** Take one blocking pallet out and put it back (with `access`). */
   palletMove?: Dist;
+  /** Carry the stop's cases to the customer in hand-truck trips. Without it, there are no trips. */
+  trips?: DeliveryTrips;
   /** Seed of the random draws. Default 1. */
   seed?: number;
+}
+
+/**
+ * Invented, round figures to start from, not measurements: park 120 s, a
+ * door 20 s, 5 s a case, 10 s a rehandle, 45 s a pallet moved, trips of up
+ * to 8 cases and 120 kg over 20 m at 1 m/s with 15 s at the drop point.
+ * Replace them with your own.
+ */
+export const DEFAULT_DELIVERY_TIMING = {
+  park: 120,
+  door: 20,
+  handle: 5,
+  rehandle: 10,
+  palletMove: 45,
+  trips: { cases: 8, kg: 120, distance: 20, speed: 1, drop: 15 },
+  seed: 1,
+} as const satisfies DeliveryTiming;
+
+/** One step of the work at a stop, in seconds from arrival (with `timing`), for an animation. */
+export interface DeliveryEvent {
+  kind: 'park' | 'door-open' | 'shift-out' | 'move-off' | 'pick' | 'move-on' | 'shift-in' | 'trip' | 'door-close';
+  t0: number;
+  t1: number;
+  /** The pallet worked or moved, the case picked or moved, the compartment whose door, the trip's number and its cases. */
+  pallet?: string;
+  case?: string;
+  compartment?: string;
+  trip?: number;
+  cases?: string[];
 }
 
 /** Options for `simulateDelivery`. */
@@ -36,7 +88,7 @@ export interface DeliveryOptions extends LoadPlanOptions {
    *   only pallets in the same compartment and lane, nearer that door, block.
    */
   access?: boolean | AccessModel;
-  /** Which cases count as on top of a case (`BlockRule`). Default 'rests-on'. */
+  /** Which cases count as on top of a case (`BlockRule`). Default 'above'. */
   rule?: BlockRule;
   /** Per-case and per-rehandle times; gives each stop a `time`. Without it there are no times. */
   timing?: DeliveryTiming;
@@ -84,6 +136,12 @@ export interface StopResult {
   palletsTouched: number;
   /** Seconds at this stop (only with `timing`). */
   time?: number;
+  /** Seconds by part (only with `timing`). */
+  timeParts?: { park: number; doors: number; shifts: number; moves: number; picks: number; trips: number };
+  /** Hand-truck trips (only with `timing.trips`). */
+  trips?: number;
+  /** The work in order, for an animation (only with `timing`); the last ends at `time`. */
+  events?: DeliveryEvent[];
   /** Whole-trailer fill (cases' volume over every pallet's capacity) before and after. */
   fillBefore: number;
   fillAfter: number;
@@ -198,8 +256,9 @@ export function simulateDelivery(plan: LoadPlan, opts: DeliveryOptions = {}): De
   const pallets = buildPallets(plan, opts);
   const timing = opts.timing;
   const access = accessModel(opts.access);
-  const rule = opts.rule ?? 'rests-on';
+  const rule = opts.rule ?? 'above';
   if (rule !== 'rests-on' && rule !== 'above') throw new RangeError(`simulateDelivery: rule must be 'rests-on' or 'above', got ${JSON.stringify(rule)}`);
+  if (timing) checkTiming(timing);
   const rng = timing ? new Rng(timing.seed ?? 1) : null;
   const draw = (d: Dist | undefined) => (d === undefined || !rng ? 0 : sample(d, rng));
   const places = palletPlaces(plan);
@@ -232,7 +291,7 @@ export function simulateDelivery(plan: LoadPlan, opts: DeliveryOptions = {}): De
     const fillBefore = [...palletVolume.values()].reduce((a, b) => a + b, 0) / totalCapacity;
     const unloadedIds: string[] = [];
     const rehandledIds: string[] = [];
-    let time = 0;
+    const work: { pallet: string; needed: CaseSpec[]; blockers: string[] }[] = [];
     const palletRows: StopResult['pallets'] = [];
     const compCount = new Map(compartments.map((c) => [c, { unloaded: 0, rehandled: 0 }]));
     for (const p of plan.pallets) {
@@ -243,12 +302,9 @@ export function simulateDelivery(plan: LoadPlan, opts: DeliveryOptions = {}): De
       for (const c of needed) {
         unloadedIds.push(c.id);
         events.push({ case: c.id, stop });
-        time += draw(timing?.handle);
       }
-      for (const id of blockers) {
-        rehandledIds.push(id);
-        time += draw(timing?.rehandle);
-      }
+      rehandledIds.push(...blockers);
+      if (needed.length) work.push({ pallet: p.id, needed, blockers });
       if (needed.length) {
         onBoard.set(p.id, cases.filter((c) => c.stop !== stop));
         palletVolume.set(p.id, Math.max(0, before - needed.reduce((s, c) => s + vol(c), 0)));
@@ -275,13 +331,12 @@ export function simulateDelivery(plan: LoadPlan, opts: DeliveryOptions = {}): De
           const np = places.get(n)!;
           return np.lane === at.lane && at.row > np.row && (access === 'rear' || np.compartment === at.compartment);
         });
-        if (blocks) {
-          movedPallets.push(p.id);
-          time += draw(timing?.palletMove);
-        }
+        if (blocks) movedPallets.push(p.id);
       }
     }
 
+    const timed = timing ? timeStop(work, movedPallets, places, access, timing, draw) : null;
+    const time = timed?.time ?? 0;
     const compAfter = compVolume();
     const compRows = compartments.map((c) => {
       const cc = compCount.get(c)!;
@@ -312,7 +367,12 @@ export function simulateDelivery(plan: LoadPlan, opts: DeliveryOptions = {}): De
       compartments: compRows,
       running: { ...running },
     };
-    if (timing) row.time = round(time, 3);
+    if (timed) {
+      row.time = round(time, 3);
+      row.timeParts = timed.parts;
+      if (timing!.trips) row.trips = timed.trips;
+      row.events = timed.events;
+    }
     stops.push(row);
   });
 
@@ -341,6 +401,76 @@ export function simulateDelivery(plan: LoadPlan, opts: DeliveryOptions = {}): De
   return result;
 }
 
+/**
+ * The work at one stop, timed: park; open the doors used; shift the blocking
+ * pallets out; on each pallet worked, move the blockers off, pick the
+ * stop's cases, put the blockers back; shift the pallets back in; carry the
+ * cases in hand-truck trips; close the doors.
+ */
+function timeStop(work: { pallet: string; needed: CaseSpec[]; blockers: string[] }[], moved: string[], places: Map<string, { compartment: string; row: number; lane: number }>, access: false | AccessModel, timing: DeliveryTiming, draw: (d: Dist | undefined) => number) {
+  const events: DeliveryEvent[] = [];
+  const parts = { park: 0, doors: 0, shifts: 0, moves: 0, picks: 0, trips: 0 };
+  let t = 0;
+  const step = (part: keyof typeof parts, e: Omit<DeliveryEvent, 't0' | 't1'>, d: number) => {
+    events.push({ ...e, t0: round(t, 3), t1: round(t + d, 3) });
+    t += d;
+    parts[part] += d;
+  };
+  step('park', { kind: 'park' }, draw(timing.park));
+  const doors = access === 'doors' ? [...new Set(work.map((w) => places.get(w.pallet)!.compartment))] : [undefined];
+  const doorTimes = doors.map(() => draw(timing.door));
+  doors.forEach((c, i) => step('doors', c === undefined ? { kind: 'door-open' } : { kind: 'door-open', compartment: c }, doorTimes[i]! / 2));
+  const shiftTimes = moved.map(() => draw(timing.palletMove));
+  moved.forEach((p, i) => step('shifts', { kind: 'shift-out', pallet: p }, shiftTimes[i]! / 2));
+  for (const w of work) {
+    const moveTimes = w.blockers.map(() => draw(timing.rehandle));
+    w.blockers.forEach((c, i) => step('moves', { kind: 'move-off', pallet: w.pallet, case: c }, moveTimes[i]! / 2));
+    for (const c of w.needed) step('picks', { kind: 'pick', pallet: w.pallet, case: c.id }, draw(timing.handle));
+    [...w.blockers].reverse().forEach((c, i) => step('moves', { kind: 'move-on', pallet: w.pallet, case: c }, moveTimes[w.blockers.length - 1 - i]! / 2));
+  }
+  [...moved].reverse().forEach((p, i) => step('shifts', { kind: 'shift-in', pallet: p }, shiftTimes[moved.length - 1 - i]! / 2));
+  let trips = 0;
+  if (timing.trips) {
+    const tr = timing.trips;
+    const most = tr.cases ?? 8;
+    const kg = tr.kg ?? Infinity;
+    const walk = (2 * (tr.distance ?? 20)) / (tr.speed ?? 1);
+    let load: CaseSpec[] = [];
+    let mass = 0;
+    const go = () => {
+      if (!load.length) return;
+      trips++;
+      step('trips', { kind: 'trip', trip: trips, cases: load.map((c) => c.id) }, walk + draw(tr.drop));
+      load = [];
+      mass = 0;
+    };
+    for (const c of work.flatMap((w) => w.needed)) {
+      const m = c.weight ?? 0;
+      if (load.length >= most || (load.length && mass + m > kg)) go();
+      load.push(c);
+      mass += m;
+    }
+    go();
+  }
+  [...doors].reverse().forEach((c, i) => step('doors', c === undefined ? { kind: 'door-close' } : { kind: 'door-close', compartment: c }, doorTimes[doors.length - 1 - i]! / 2));
+  for (const k of Object.keys(parts) as (keyof typeof parts)[]) parts[k] = round(parts[k], 3);
+  return { time: t, events, parts, trips };
+}
+
+/** Check the hand-truck settings once, before any stop. */
+function checkTiming(t: DeliveryTiming): void {
+  if (!t || typeof t !== 'object') throw new TypeError('timing must be an object (see DEFAULT_DELIVERY_TIMING)');
+  const tr = t.trips;
+  if (tr === undefined) return;
+  const pos = (v: unknown, name: string, whole = false) => {
+    if (v !== undefined && !(typeof v === 'number' && Number.isFinite(v) && v > 0 && (!whole || Number.isInteger(v)))) throw new RangeError(`timing.trips.${name} must be ${whole ? 'a whole number' : 'a number'} > 0, got ${String(v)}`);
+  };
+  pos(tr.cases, 'cases', true);
+  pos(tr.kg, 'kg');
+  pos(tr.speed, 'speed');
+  if (tr.distance !== undefined && !(typeof tr.distance === 'number' && Number.isFinite(tr.distance) && tr.distance >= 0)) throw new RangeError(`timing.trips.distance must be a number ≥ 0, got ${String(tr.distance)}`);
+}
+
 /** The access model of an `access` option: false, 'rear' or 'doors'. */
 function accessModel(a: DeliveryOptions['access']): false | AccessModel {
   if (a === undefined || a === false) return false;
@@ -364,7 +494,7 @@ export interface DeliveryCheck {
  */
 export function checkDelivery(plan: LoadPlan, result: DeliveryResult, opts: DeliveryOptions = {}): DeliveryCheck {
   const tol = toleranceOf(opts);
-  const rule = opts.rule ?? 'rests-on';
+  const rule = opts.rule ?? 'above';
   const access = accessModel(opts.access);
   const mismatches: string[] = [];
   const diff = (what: string, got: unknown, want: unknown) => {

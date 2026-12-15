@@ -24,16 +24,16 @@ describe.skipIf(!built)('openflow3d deliver', () => {
     const r = await cli('deliver', example('plan.json'));
     expect(r.code).toBe(0);
     expect(r.out).toMatch(/6 stops, 10 pallets in 3 compartments \(frozen, chilled, ambient\), 504 cases/);
-    expect(r.out).toMatch(/^ {2}stop-1 +97 +42 +5 +70\.4% → 58\.6% +42$/m);
+    expect(r.out).toMatch(/^ {2}stop-1 +97 +47 +5 +70\.4% → 58\.6% +47$/m);
     expect(r.out).toMatch(/Independent check: every count found again/);
-    expect(r.out).toMatch(/^ {2}total +504 +105$/m);
+    expect(r.out).toMatch(/^ {2}total +504 +117$/m);
     expect(r.out).toMatch(/Conservation: all 504 cases unloaded once/);
     expect(r.out).not.toMatch(/pallet moves/);
   }, 60_000);
 
   it('--json is the simulateDelivery result; the CSV plan gives the same figures', async () => {
     const a = JSON.parse((await cli('deliver', example('plan.json'), '--json', '--access')).out);
-    expect(a.totals).toMatchObject({ cases: 504, unloaded: 504, rehandled: 105, palletMoves: 13 });
+    expect(a.totals).toMatchObject({ cases: 504, unloaded: 504, rehandled: 117, palletMoves: 13 });
     expect(a.conservation.ok).toBe(true);
     expect(a.stops).toHaveLength(6);
     const b = JSON.parse((await cli('deliver', example('plan.csv'), '--json', '--access')).out);
@@ -44,15 +44,18 @@ describe.skipIf(!built)('openflow3d deliver', () => {
   it('times, --csv out, and --improve with -o', async () => {
     const r = await cli('deliver', example('plan.json'), '--access', '--handle', '6', '--rehandle', '15', '--pallet-move', '60', '--csv', at('stops.csv'), '--improve', '-o', at('better.json'));
     expect(r.code).toBe(0);
-    // 504 × 6 + 105 × 15 + 13 × 60
-    expect(r.out).toMatch(new RegExp(`^ {2}total +504 +105 +13 +${504 * 6 + 105 * 15 + 13 * 60}$`, 'm'));
-    const d = JSON.parse((await cli('deliver', example('plan.json'), '--doors', '--rule', 'above', '--json')).out);
-    expect(d.options).toMatchObject({ access: 'doors', rule: 'above' });
+    // 504 × 6 + 117 × 15 + 13 × 60
+    expect(r.out).toMatch(new RegExp(`^ {2}total +504 +117 +13 +${504 * 6 + 117 * 15 + 13 * 60}$`, 'm'));
+    const d = JSON.parse((await cli('deliver', example('plan.json'), '--doors', '--rule', 'rests-on', '--timing', '--json')).out);
+    expect(d.options).toMatchObject({ access: 'doors', rule: 'rests-on', timing: true });
+    expect(d.totals.rehandled).toBe(105);
+    expect(d.stops[0].events[0]).toMatchObject({ kind: 'park', t0: 0, t1: 120 });
+    expect(d.stops.every((s: { trips: number }) => s.trips > 0)).toBe(true);
     expect(d.check).toEqual({ ok: true, mismatches: [] });
     expect(d.stops[0]).toMatchObject({ spread: expect.any(Number), palletsTouched: expect.any(Number) });
     expect((await cli('deliver', example('plan.json'), '--doors', '--access')).err).toMatch(/not both/);
-    expect((await cli('deliver', example('plan.json'), '--rule', 'top')).err).toMatch(/--rule must be rests-on or above/);
-    expect(r.out).toMatch(/Improvement \(a greedy heuristic, not an optimum\): rehandles 105 → 28, pallet moves \(counted with --access\) 13 → 7/);
+    expect((await cli('deliver', example('plan.json'), '--rule', 'top')).err).toMatch(/--rule must be above or rests-on/);
+    expect(r.out).toMatch(/Improvement \(a greedy heuristic, not an optimum\): rehandles 117 → 28, pallet moves \(counted with --access\) 13 → 7/);
     expect(readFileSync(at('stops.csv'), 'utf8').split('\n')[0]).toMatch(/^stop,stop_seq,pallet,compartment,unloaded,rehandled/);
     const again = JSON.parse((await cli('deliver', at('better.json'), '--json', '--access')).out);
     expect(again.totals).toMatchObject({ rehandled: 28, palletMoves: 7 });

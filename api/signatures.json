@@ -4109,7 +4109,8 @@
       "position: [number, number, number]",
       "rotated?: boolean",
       "size: [number, number, number]",
-      "stop: string"
+      "stop: string",
+      "weight?: number"
     ],
     "checkDelivery": [
       "(plan: LoadPlan, result: DeliveryResult, opts?: DeliveryOptions) => DeliveryCheck"
@@ -4118,8 +4119,17 @@
       "id: string",
       "rows: string[][]"
     ],
+    "DEFAULT_DELIVERY_TIMING": [
+      "door: 20",
+      "handle: 5",
+      "palletMove: 45",
+      "park: 120",
+      "rehandle: 10",
+      "seed: 1",
+      "trips: { readonly cases: 8; readonly kg: 120; readonly distance: 20; readonly speed: 1; readonly drop: 15; }"
+    ],
     "DELIVERY_TOLERANCE": [
-      "0.005"
+      "0.001"
     ],
     "DeliveryCheck": [
       "mismatches: string[]",
@@ -4146,6 +4156,16 @@
     ],
     "deliveryCsv": [
       "(result: DeliveryResult) => string"
+    ],
+    "DeliveryEvent": [
+      "case?: string",
+      "cases?: string[]",
+      "compartment?: string",
+      "kind: \"pick\" | \"park\" | \"door-open\" | \"shift-out\" | \"move-off\" | \"move-on\" | \"shift-in\" | \"trip\" | \"door-close\"",
+      "pallet?: string",
+      "t0: number",
+      "t1: number",
+      "trip?: number"
     ],
     "DeliveryHighlight": [
       "hidden?: Iterable<string>",
@@ -4187,10 +4207,20 @@
       "{ Group: typeof ThreeNS.Group; Mesh: typeof ThreeNS.Mesh; BoxGeometry: typeof ThreeNS.BoxGeometry; MeshStandardMaterial: typeof ThreeNS.MeshStandardMaterial; Color: typeof ThreeNS.Color; }"
     ],
     "DeliveryTiming": [
+      "door?: Dist",
       "handle?: Dist",
       "palletMove?: Dist",
+      "park?: Dist",
       "rehandle?: Dist",
-      "seed?: number"
+      "seed?: number",
+      "trips?: DeliveryTrips"
+    ],
+    "DeliveryTrips": [
+      "cases?: number",
+      "distance?: number",
+      "drop?: Dist",
+      "kg?: number",
+      "speed?: number"
     ],
     "footprintOverlap": [
       "(a: Box | Pick<CaseSpec, \"size\" | \"position\" | \"rotated\">, b: Box | Pick<CaseSpec, \"size\" | \"position\" | \"rotated\">, tolerance?: number) => number"
@@ -4221,6 +4251,7 @@
       "row: \"optional: the pallet’s floor row, 1 = the trailer’s nose, counted over the whole trailer\"",
       "stop: \"stop id\"",
       "stop_seq: \"the stop’s place in the delivery sequence, 1 = first; the same for every row of a stop\"",
+      "weight: \"optional: the case’s mass, kg\"",
       "width: \"case width, m\"",
       "x: \"case position along the pallet length, m (its lowest corner)\"",
       "y: \"case position along the pallet width, m\"",
@@ -4292,6 +4323,7 @@
     ],
     "StopResult": [
       "compartments: (DeliveryCount & { compartment: string; })[]",
+      "events?: DeliveryEvent[]",
       "fillAfter: number",
       "fillBefore: number",
       "index: number",
@@ -4305,6 +4337,8 @@
       "spread: number",
       "stop: string",
       "time?: number",
+      "timeParts?: { park: number; doors: number; shifts: number; moves: number; picks: number; trips: number; }",
+      "trips?: number",
       "unloaded: number",
       "unloadedIds: string[]"
     ],

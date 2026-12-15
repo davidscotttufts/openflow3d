@@ -11,7 +11,7 @@ export interface ImproveOptions extends LoadPlanOptions {
   restack?: boolean;
   /** Swap pallets' floor places within each compartment. Default true. */
   trailer?: boolean;
-  /** The rehandle rule (see `BlockRule`). Default 'rests-on'. */
+  /** The rehandle rule (see `BlockRule`). Default 'above'. */
   rule?: BlockRule;
   /** The access model the pallet moves are counted with (see `DeliveryOptions.access`). Default 'rear'. */
   access?: AccessModel;
@@ -89,7 +89,7 @@ export function improveLoadPlan(plan: LoadPlan, opts: ImproveOptions = {}): Plan
   let after = 0;
   for (const p of out.pallets) {
     const cases = out.cases.filter((c) => c.pallet === p.id);
-    const was = palletRehandles(cases, out.stops, tol, opts.rule ?? 'rests-on');
+    const was = palletRehandles(cases, out.stops, tol, opts.rule ?? 'above');
     before += was;
     if (opts.restack === false || !was) {
       after += was;
@@ -111,7 +111,7 @@ export function improveLoadPlan(plan: LoadPlan, opts: ImproveOptions = {}): Plan
         c.position = slots[i]!;
       });
     }
-    const now = moved ? palletRehandles(cases, out.stops, tol, opts.rule ?? 'rests-on') : was;
+    const now = moved ? palletRehandles(cases, out.stops, tol, opts.rule ?? 'above') : was;
     if (now < was) {
       after += now;
       restacked.push({ pallet: p.id, casesMoved: cases.filter((c, i) => c.position !== saved[i]!.position).length, rehandledBefore: was, rehandledAfter: now });

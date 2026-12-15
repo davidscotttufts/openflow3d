@@ -3,8 +3,8 @@
 // order a pallet is built in.
 import type { CaseSpec } from './plan.js';
 
-/** Default slack for touching faces, metres (5 mm). */
-export const DELIVERY_TOLERANCE = 0.005;
+/** Default slack for touching faces, metres (1 mm). */
+export const DELIVERY_TOLERANCE = 0.001;
 
 /** A case as an axis-aligned box on its pallet, metres: lowest corner (x0, y0, z0), highest (x1, y1, z1). */
 export interface Box {
@@ -53,23 +53,25 @@ export function restsOn(upper: Box | Pick<CaseSpec, 'size' | 'position' | 'rotat
 
 /**
  * Which cases count as "on top of" a case, for the rehandle rule:
- * - 'rests-on' (default): cases resting on it (`restsOn`): bottom at its top
+ * - 'above' (default): every case whose bottom is at or above its top (less
+ *   the tolerance) with an overlapping footprint, touching or not; then
+ *   theirs. Whatever is above a case must come off before it can.
+ * - 'rests-on': only cases resting on it (`restsOn`): bottom at its top
  *   within the tolerance, footprints overlapping; then their own, and so on.
- * - 'above': every case whose bottom is at or above its top (less the
- *   tolerance) with an overlapping footprint, touching or not; then theirs.
- *   It also counts a case held up by a taller neighbour that hangs over it.
+ *   It leaves out a case held up by a taller neighbour that hangs over it.
  */
 export type BlockRule = 'rests-on' | 'above';
 
 /**
  * The rehandle rule. Given the cases still on one pallet, the cases that
  * must be moved off and put back to unload every case for `stop`: each case
- * resting on a case for `stop`, directly or through other cases (transitively,
- * by `restsOn`, or by `rule: 'above'`), whose own stop comes later in `stops`. Cases for `stop` in
+ * above a case for `stop` with an overlapping footprint (`rule` 'above', the
+ * default; or only resting on it, 'rests-on'), directly or through other
+ * cases (transitively), whose own stop comes later in `stops`. Cases for `stop` in
  * that pile are unloaded, not rehandled; a case for an earlier stop is not
  * counted (it should be gone already). Ids come in the order of `cases`.
  */
-export function blockingCases(cases: readonly CaseSpec[], stops: readonly string[], stop: string, tolerance = DELIVERY_TOLERANCE, rule: BlockRule = 'rests-on'): string[] {
+export function blockingCases(cases: readonly CaseSpec[], stops: readonly string[], stop: string, tolerance = DELIVERY_TOLERANCE, rule: BlockRule = 'above'): string[] {
   if (rule !== 'rests-on' && rule !== 'above') throw new RangeError(`blockingCases: rule must be 'rests-on' or 'above', got ${JSON.stringify(rule)}`);
   const rank = new Map(stops.map((s, i) => [s, i]));
   const at = rank.get(stop);

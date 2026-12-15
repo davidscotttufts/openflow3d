@@ -24,7 +24,7 @@ import {
 } from '../dist/core/index.js';
 import { FILE_UNITS, checkModelSlots, formatReport, inspectGltf } from '../dist/assets/index.js';
 import { applyEquipment } from '../dist/data/index.js';
-import { LoadPlanError, checkDelivery, deliveryCsv, improveLoadPlan, loadPlanFromCsv, simulateDelivery, validateLoadPlan } from '../dist/delivery/index.js';
+import { DEFAULT_DELIVERY_TIMING, LoadPlanError, checkDelivery, deliveryCsv, improveLoadPlan, loadPlanFromCsv, simulateDelivery, validateLoadPlan } from '../dist/delivery/index.js';
 import { GENERIC_LIBRARY, recordsFor, recordsIn } from './equipment-library.mjs';
 import { FlowMonitor, proofReport, proveScenario, sanityChecks, sizeLine, verifyProof } from '../dist/ai/index.js';
 import { DRACO_PAGE, HEAT_KINDS, LIGHTING_PRESETS, buildOpenwopViewer, buildScenePage } from './build-scene.mjs';
@@ -68,15 +68,16 @@ Usage:
   openflow3d equip --list [--equipment library]
                                the records in the library
   openflow3d schema            print the scenario JSON Schema
-  openflow3d deliver <plan.json|plan.csv> [--json] [--csv out.csv] [--access | --doors] [--rule rests-on|above]
-                     [--handle s] [--rehandle s] [--pallet-move s] [--tolerance m] [--improve [-o improved.json]]
+  openflow3d deliver <plan.json|plan.csv> [--json] [--csv out.csv] [--access | --doors] [--rule above|rests-on]
+                     [--timing] [--handle s] [--rehandle s] [--pallet-move s] [--tolerance m] [--improve [-o improved.json]]
                                unload a multi-stop delivery load plan stop by stop: cases unloaded and
                                rehandled (moved off and put back to reach them) per stop, fill, totals, and a
                                check that every case comes off once (exit 1 if not); --access also counts
                                pallets moved out of the way at the rear door, --doors at each compartment's
-                               own door; --rule above: every case above, not only those resting on one;
-                               the counts are checked again independently; --handle/--rehandle/--pallet-move:
-                               seconds each, for a time per stop; --csv: one row per stop and pallet;
+                               own door; --rule rests-on: only cases resting on one (default above: every
+                               case above); the counts are checked again independently; --timing: a time per
+                               stop from invented default times (park, doors, cases, pallets, hand-truck trips),
+                               --handle/--rehandle/--pallet-move set those seconds; --csv: one row per stop and pallet;
                                --improve: a greedy heuristic (restack, swap floor places), before and after
                                (see docs/delivery.md)
   openflow3d build <scenario.json> -o <scene.html> [--models models.json] [--title text] [--strings strings.json]
@@ -128,7 +129,7 @@ if (cmd === undefined || cmd === 'help' || cmd === '--help' || cmd === '-h') {
 if (!COMMANDS.includes(cmd))
   fail(`unknown command "${cmd}"${cmd.startsWith('-') ? ' (give the command first, then its options)' : ''}; commands: ${COMMANDS.filter((c) => c !== 'help').join(', ')} (see openflow3d --help)`);
 const flags = {};
-const BOOL = new Set(['json', 'ktx2', 'keep-names', 'plan', 'dark', 'bottlenecks', 'strict', 'list-layers', 'debug', 'quick', 'list', 'access', 'improve', 'doors']);
+const BOOL = new Set(['json', 'ktx2', 'keep-names', 'plan', 'dark', 'bottlenecks', 'strict', 'list-layers', 'debug', 'quick', 'list', 'access', 'improve', 'doors', 'timing']);
 const files = [];
 // A flag given twice is an error (it used to take the last silently: --seed 1 --seed 2 ran seed 2).
 const setFlag = (key, value) => {
@@ -164,7 +165,7 @@ const FOR = {
   verify: ['proof', 'equipment', 'quick'],
   size: ['demand', 'process', 'out', 'proof', 'page', 'max-utilisation', 'max-stations', 'hours', 'json'],
   equip: ['use', 'out', 'equipment', 'list'],
-  deliver: ['json', 'csv', 'access', 'doors', 'rule', 'improve', 'out', 'handle', 'rehandle', 'pallet-move', 'tolerance'],
+  deliver: ['json', 'csv', 'access', 'doors', 'rule', 'timing', 'improve', 'out', 'handle', 'rehandle', 'pallet-move', 'tolerance'],
   schema: [],
   build: ['proof', 'equipment', 'out', 'models', 'title', 'strings', 'lighting', 'heat', 'speed', 'plan', 'dark', 'bottlenecks', 'budget', 'strict', 'target'],
   import: ['out', 'scale', 'process', 'rate', 'conveyor-layer', 'station-layer', 'ids', 'list-layers'],
@@ -1010,7 +1011,7 @@ switch (cmd) {
     } else plan = read(files[0]);
     const tolerance = num('tolerance');
     if (flags.access && flags.doors) fail('give --access (one rear door) or --doors (a door per compartment), not both');
-    if (flags.rule !== undefined && flags.rule !== 'rests-on' && flags.rule !== 'above') fail(`--rule must be rests-on or above, not "${flags.rule}"`);
+    if (flags.rule !== undefined && flags.rule !== 'rests-on' && flags.rule !== 'above') fail(`--rule must be above or rests-on, not "${flags.rule}"`);
     const opts = { access: flags.doors ? 'doors' : !!flags.access, ...(flags.rule ? { rule: flags.rule } : {}), ...(tolerance === undefined ? {} : { tolerance }) };
     // A CSV's cases[i] is its data row i + 1, on line i + 2.
     const where = (path) => (isCsv ? path.replace(/^cases\[(\d+)\]/, (m, i) => `${m} (line ${Number(i) + 2})`) : path);
@@ -1018,7 +1019,8 @@ switch (cmd) {
     if (issues.length) fail(`${files[0]}: not a valid load plan:\n${issues.map((i) => `  ${where(i.path)}: ${i.message}`).join('\n')}`);
     const times = ['handle', 'rehandle', 'pallet-move'].filter((k) => flags[k] !== undefined);
     if (flags['pallet-move'] !== undefined && !opts.access) fail('--pallet-move is the time to move a pallet out of the way: give --access or --doors too');
-    const timing = times.length ? { handle: num('handle') ?? 0, rehandle: num('rehandle') ?? 0, palletMove: num('pallet-move') ?? 0 } : undefined;
+    const given = { ...(flags.handle !== undefined ? { handle: num('handle') } : {}), ...(flags.rehandle !== undefined ? { rehandle: num('rehandle') } : {}), ...(flags['pallet-move'] !== undefined ? { palletMove: num('pallet-move') } : {}) };
+    const timing = flags.timing ? { ...DEFAULT_DELIVERY_TIMING, ...given } : times.length ? given : undefined;
     let r;
     try {
       r = simulateDelivery(plan, { ...opts, ...(timing ? { timing } : {}) });
@@ -1040,11 +1042,11 @@ switch (cmd) {
       const comps = r.totals.compartments.map((c) => c.compartment);
       console.log(`${plan.name ?? basename(files[0])}: ${r.stops.length} stops, ${r.pallets.length} pallets in ${comps.length} compartment${comps.length > 1 ? 's' : ''} (${comps.join(', ')}), ${r.totals.cases} cases; loaded fill ${pct(r.totals.fill)}`);
       const w = Math.max(4, ...r.stops.map((s) => s.stop.length));
-      const cols = [['unloaded', (s) => s.unloaded], ['rehandled', (s) => s.rehandled], ['spread', (s) => s.spread], ...(r.options.access ? [['pallet moves', (s) => s.palletMoves], ['touched', (s) => s.palletsTouched]] : []), ...(timing ? [['time s', (s) => s.time.toFixed(0)]] : []), ['fill before → after', (s) => `${pct(s.fillBefore)} → ${pct(s.fillAfter)}`], ['running rehandled', (s) => s.running.rehandled]];
+      const cols = [['unloaded', (s) => s.unloaded], ['rehandled', (s) => s.rehandled], ['spread', (s) => s.spread], ...(r.options.access ? [['pallet moves', (s) => s.palletMoves], ['touched', (s) => s.palletsTouched]] : []), ...(timing?.trips ? [['trips', (s) => s.trips]] : []), ...(timing ? [['time s', (s) => s.time.toFixed(0)]] : []), ['fill before → after', (s) => `${pct(s.fillBefore)} → ${pct(s.fillAfter)}`], ['running rehandled', (s) => s.running.rehandled]];
       console.log(`  ${'stop'.padEnd(w)}  ${cols.map(([h]) => h.padStart(Math.max(h.length, 9))).join('  ')}`);
       for (const s of r.stops) console.log(`  ${s.stop.padEnd(w)}  ${cols.map(([h, f]) => String(f(s)).padStart(Math.max(h.length, 9))).join('  ')}`);
       const t = r.totals;
-      console.log(`  ${'total'.padEnd(w)}  ${[t.unloaded, t.rehandled, '', ...(r.options.access ? [t.palletMoves, ''] : []), ...(timing ? [t.time.toFixed(0)] : [])].map((v, i) => String(v).padStart(Math.max(cols[i][0].length, 9))).join('  ')}`.trimEnd());
+      console.log(`  ${'total'.padEnd(w)}  ${[t.unloaded, t.rehandled, '', ...(r.options.access ? [t.palletMoves, ''] : []), ...(timing?.trips ? [r.stops.reduce((n, s) => n + s.trips, 0)] : []), ...(timing ? [t.time.toFixed(0)] : [])].map((v, i) => String(v).padStart(Math.max(cols[i][0].length, 9))).join('  ')}`.trimEnd());
       console.log(`Rehandles per 100 cases: ${((t.rehandled / t.cases) * 100).toFixed(1)}`);
       for (const c of t.compartments) console.log(`  ${c.compartment}: ${c.cases} cases, ${c.rehandled} rehandled`);
       const cons = r.conservation;

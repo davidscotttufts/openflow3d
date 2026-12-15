@@ -56,45 +56,48 @@ From the command line, with the invented example
 npx openflow3d deliver docs/cookbook/delivery/plan.json
 npx openflow3d deliver docs/cookbook/delivery/plan.csv --access --handle 6 --rehandle 15 --pallet-move 60
 npx openflow3d deliver docs/cookbook/delivery/plan.json --improve -o better.json --csv stops.csv
-npx openflow3d deliver docs/cookbook/delivery/plan.json --doors --rule above
+npx openflow3d deliver docs/cookbook/delivery/plan.json --doors --timing
+npx openflow3d deliver docs/cookbook/delivery/plan.json --rule rests-on --tolerance 0.005
 ```
 
 ```
 Invented 6-stop delivery (seed 7): 6 stops, 10 pallets in 3 compartments (frozen, chilled, ambient), 504 cases; loaded fill 70.4%
-  stop     unloaded  rehandled  fill before → after  running rehandled
-  stop-1         97         42        70.4% → 58.6%                 42
-  stop-2         70         37        58.6% → 49.4%                 79
+  stop     unloaded  rehandled     spread  fill before → after  running rehandled
+  stop-1         97         47          5        70.4% → 58.6%                 47
+  stop-2         70         37          5        58.6% → 49.4%                 84
   ...
-  total         504        105
+  total         504        117
 ```
 
 `--json` prints the `simulateDelivery` result. `--csv out.csv` writes one row
-per stop and pallet. The command exits 1 if the plan is invalid or the
-conservation check fails. The example files come from
+per stop and pallet. The command exits 1 if the plan is invalid, the
+conservation check fails, or the independent check finds a difference. The example files come from
 [make-plan.mjs](cookbook/delivery/make-plan.mjs), a seeded script:
 `node docs/cookbook/delivery/make-plan.mjs` writes them again, and
 `--seed 3` prints another plan.
 
 ## What it measures
 
-**The rehandle rule** (`blockingCases`). Case B *rests on* case A when they
-are on the same pallet, B's bottom is at A's top (within the tolerance), and
-their footprints overlap seen from above (`restsOn`). To unload the cases for
-a stop, every case resting on them, directly or through other cases, whose
-stop is later, is moved off and put back. Each such case counts as one
-rehandle at that stop. Cases for the same stop in the pile are just
-unloaded. A case moved at two stops counts twice.
+**The rehandle rule** (`blockingCases`). Whatever is above a case must come
+off before it can. Case B is *above* case A when they are on the same
+pallet, B's bottom is at or above A's top (less the tolerance), and their
+footprints overlap seen from above. To unload the cases for a stop, every
+case above them, directly or through other cases, whose stop is later, is
+moved off and put back. Each such case counts as one rehandle at that stop.
+Cases for the same stop in the pile are just unloaded. A case moved at two
+stops counts twice.
 
-`rule: 'above'` (CLI `--rule above`) widens "on top of": every case whose
-bottom is at or above the needed case's top (less the tolerance) with an
-overlapping footprint, touching or not. It differs from the default only
-when a case is held up by a taller neighbour and hangs over a lower case.
-For a tighter fit test, pass a smaller `tolerance` (for example `0.001`).
+`rule: 'rests-on'` (CLI `--rule rests-on`) counts only cases resting on one:
+bottom at its top within the tolerance (`restsOn`), then the cases resting
+on those. It differs from the default when a case is held up by a taller
+neighbour and hangs over a lower case without touching it.
+
+The tolerance defaults to 1 mm (`tolerance: 0.001`, CLI `--tolerance`).
 
 **The top-down overlap test** (`footprintOverlap`). Two footprints overlap
 when they share more than the tolerance in both x and y. Cases side by side,
 touching or a sliver apart, never block each other. A case across two below
-rests on both, so it blocks both.
+is above both, so it blocks both.
 
 **Access blockers** (off by default). To work on a pallet, it must be
 reachable from a door. A pallet in the same lane, in a row nearer the door,
@@ -114,11 +117,30 @@ stop's `pallets` rows give cases unloaded and rehandled per pallet.
 **Fill** is the cases' volume over footprint × `maxHeight`, for a pallet, a
 compartment or the whole trailer.
 
-**Timing** (optional). `timing: { handle, rehandle, palletMove, seed }` gives
-seconds per case unloaded, per rehandle (off and back on), and per pallet
-moved. Each is a number or a distribution from `Dist` (for example
-`{ triangular: [5, 8, 15] }`), drawn from a seeded generator, so the same
-plan and seed give the same times.
+**Timing** (optional). `timing` gives each stop a time in seconds, its
+parts (`timeParts`), and an ordered list of `events` for an animation:
+park, open the door(s), shift blocking pallets out, on each pallet move the
+blockers off, pick the stop's cases and put the blockers back, shift the
+pallets back in, carry the cases in hand-truck trips, close the door(s).
+Each event has `t0` and `t1`; the last ends at the stop's `time`.
+
+| Field | Seconds for |
+|---|---|
+| `park` | arriving and parking |
+| `door` | opening and closing one door: the rear door, or each compartment's door used, with `access: 'doors'` |
+| `handle` | taking one case off for the stop |
+| `rehandle` | moving one blocking case off and back |
+| `palletMove` | taking one blocking pallet out and back (with `access`) |
+| `trips` | `{ cases, kg, distance, speed, drop }`: hand-truck trips of at most `cases` cases and `kg` kilograms (with case `weight`s; a heavier case goes alone), walking `distance` m each way at `speed` m/s, plus `drop` seconds at the door |
+
+Each time is a number or a distribution from `Dist` (for example
+`{ triangular: [5, 8, 15] }`), drawn from a generator seeded by `seed`, so
+the same plan and seed give the same times. A part left out takes no time.
+`DEFAULT_DELIVERY_TIMING` (CLI `--timing`) fills every part with invented,
+round figures (park 120 s, a door 20 s, 5 s a case, 10 s a rehandle, 45 s a
+pallet, trips of up to 8 cases and 120 kg over 20 m at 1 m/s plus 15 s).
+They are a starting point, not measurements: replace them with your own.
+`--handle`, `--rehandle` and `--pallet-move` set those three.
 
 **Conservation.** The unload logs each case it takes off, then
 `deliveryConservation` checks the log: every case unloaded exactly once, at
@@ -173,6 +195,7 @@ width and z up from the deck (z = 0).
 | `cases[].size` | `[length, width, height]`. |
 | `cases[].position` | The case's lowest corner `[x, y, z]` on its pallet. |
 | `cases[].rotated` | Optional. Turned 90° about the vertical: length runs along y. |
+| `cases[].weight` | Optional. kg; used for the hand-truck limit. |
 | `cases[].order`, `.stop` | The order it belongs to and the stop it goes to. |
 | `trailer.compartments` | Front (nose) to back (door). Each has `rows`, front to back; each row lists pallet ids side by side, lane 0 first, with `null` for an empty place. |
 
@@ -186,7 +209,7 @@ checks:
   (nothing under them);
 - every pallet has exactly one place in the trailer, in its own compartment.
 
-The tolerance for touching faces defaults to 5 mm (`{ tolerance: 0.005 }`).
+The tolerance for touching faces defaults to 1 mm (`{ tolerance: 0.001 }`).
 `assertLoadPlan` throws a `LoadPlanError` with the same list.
 
 ## The load plan (CSV)
@@ -206,6 +229,7 @@ place in the sequence, repeat on each row and must agree.
 | `length`, `width`, `height` | yes | The case, m. |
 | `x`, `y`, `z` | yes | The case's lowest corner on the pallet, m. |
 | `rotated` | no | `1`/`true` if turned 90°; default `0`. |
+| `weight` | no | The case's mass, kg. |
 | `compartment` | no | Default `main`. |
 | `row`, `lane` | no | The pallet's floor place: row 1 is the nose, counted over the whole trailer; lane 1 is the first. Without them, pallets stand one per row in the order they first appear. |
 
@@ -227,7 +251,7 @@ and after. It is a heuristic, not an optimiser.
    `access`. Pallets needed early end up nearer the door. Repeated until no
    swap helps (at most `passes`, default 20).
 
-On the example: rehandles 105 → 28, pallet moves 13 → 7. The input plan is
+On the example: rehandles 117 → 28, pallet moves 13 → 7. The input plan is
 not changed; `result.plan` is a new plan.
 
 ## 3D

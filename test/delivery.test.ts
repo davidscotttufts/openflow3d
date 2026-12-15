@@ -7,6 +7,7 @@ import {
   accessMoves,
   assertLoadPlan,
   checkDelivery,
+  DEFAULT_DELIVERY_TIMING,
   blockingCases,
   buildOrder,
   buildPallets,
@@ -55,7 +56,7 @@ describe('the rehandle rule', () => {
   });
 
   it('two cases side by side never block each other, touching or not', () => {
-    for (const x of [0.4, 0.5, 0.4 - 0.004]) {
+    for (const x of [0.4, 0.5, 0.4 - 0.0008]) {
       const p = plan([box('a', 'S1', [0, 0, 0]), box('b', 'S3', [x, 0, 0])]);
       expect(rehandles(p)).toBe(0);
     }
@@ -68,7 +69,7 @@ describe('the rehandle rule', () => {
     const r = simulateDelivery(p);
     expect(r.stops.map((s) => s.rehandledIds)).toEqual([['u'], [], []]);
     // Only a sliver within the tolerance over a: it rests on b alone.
-    const sliver = plan([box('a', 'S1', [0, 0, 0]), box('b', 'S3', [0.4, 0, 0]), box('u', 'S2', [0.397, 0, 0.25])]);
+    const sliver = plan([box('a', 'S1', [0, 0, 0]), box('b', 'S3', [0.4, 0, 0]), box('u', 'S2', [0.3995, 0, 0.25])]);
     expect(rehandles(sliver)).toBe(0);
     expect(footprintOverlap(box('a', 'S1', [0, 0, 0]), box('u', 'S1', [0.2, 0.1, 0]))).toBeCloseTo(0.2 * 0.2, 9);
   });
@@ -90,7 +91,7 @@ describe('the rehandle rule', () => {
     expect(restsOn(cases[0]!, cases[1]!)).toBe(false);
     expect(restsOn(cases[2]!, cases[0]!)).toBe(false); // above, but not on it
     // A gap within the tolerance still rests; a bigger one does not.
-    expect(restsOn(box('u', 'S1', [0, 0, 0.254]), cases[0]!)).toBe(true);
+    expect(restsOn(box('u', 'S1', [0, 0, 0.2508]), cases[0]!)).toBe(true);
     expect(restsOn(box('u', 'S1', [0, 0, 0.26]), cases[0]!)).toBe(false);
     expect(restsOn(box('u', 'S1', [0, 0, 0.26]), cases[0]!, 0.02)).toBe(true);
   });
@@ -120,8 +121,10 @@ describe('load plan checks', () => {
     expect(out).toContainEqual(expect.stringMatching(/^cases\[2\]\.position: the case .* is outside pallet "P1"/));
     expect(out).toContainEqual(expect.stringMatching(/^cases\[3\]\.position: case "d" floats/));
     expect(out).toContainEqual(expect.stringMatching(/^cases\[4\]\.position: the case's top \(2\.15 m\) is above pallet "P1"'s maxHeight 2 m/));
-    // Within the tolerance: a 3 mm overhang, a 3 mm overlap and a 3 mm gap are accepted.
-    expect(validateLoadPlan(plan([box('a', 'S1', [0.803, 0, 0]), box('b', 'S1', [0.406, 0, 0]), box('c', 'S1', [0.406, 0, 0.253])]))).toEqual([]);
+    // Within the 1 mm tolerance: a 0.8 mm overhang, overlap and gap are accepted; 3 mm is not.
+    expect(validateLoadPlan(plan([box('a', 'S1', [0.8008, 0, 0]), box('b', 'S1', [0.4016, 0, 0]), box('c', 'S1', [0.4016, 0, 0.2508])]))).toEqual([]);
+    expect(validateLoadPlan(plan([box('a', 'S1', [0.803, 0, 0])])).map((i) => i.path)).toEqual(['cases[0].position']);
+    expect(validateLoadPlan(plan([box('a', 'S1', [0.803, 0, 0])]), { tolerance: 0.005 })).toEqual([]);
     // A bigger tolerance accepts more; a bad one is an error.
     expect(validateLoadPlan(plan([box('a', 'S1', [0, 0, 0]), box('b', 'S1', [0, 0, 0.27])]), { tolerance: 0.03 })).toEqual([]);
     expect(() => validateLoadPlan(plan([]), { tolerance: -1 })).toThrow(/tolerance/);
@@ -462,13 +465,16 @@ describe('rule, door model, spread and the independent check', () => {
   // a (S1) and b (S3) side by side, b taller; u (S2) sits on b and hangs over a with a 5 cm gap.
   const overhang = () => plan([box('a', 'S1', [0, 0, 0], [0.4, 0.3, 0.2]), box('b', 'S3', [0.4, 0, 0]), box('u', 'S2', [0.2, 0, 0.25])]);
 
-  it("rule 'above' counts a case over a needed one without resting on it; 'rests-on' does not", () => {
+  it("rule 'above' (the default) counts a case over a needed one without resting on it; 'rests-on' does not", () => {
     expect(validateLoadPlan(overhang())).toEqual([]);
-    expect(simulateDelivery(overhang()).stops[0]!.rehandledIds).toEqual([]);
-    expect(simulateDelivery(overhang(), { rule: 'above' }).stops[0]!.rehandledIds).toEqual(['u']);
-    expect(blockingCases(overhang().cases, S, 'S1', 0.005, 'above')).toEqual(['u']);
+    // 'above' is the default.
+    expect(simulateDelivery(overhang()).stops[0]!.rehandledIds).toEqual(['u']);
+    expect(simulateDelivery(overhang(), { rule: 'rests-on' }).stops[0]!.rehandledIds).toEqual([]);
+    expect(blockingCases(overhang().cases, S, 'S1')).toEqual(['u']);
+    expect(blockingCases(overhang().cases, S, 'S1', 0.001, 'rests-on')).toEqual([]);
+    expect(simulateDelivery(overhang()).options.rule).toBe('above');
     // On a plain column both rules agree.
-    for (const order of [['S1', 'S2', 'S3'], ['S3', 'S1', 'S2']]) expect(simulateDelivery(plan(column(order)), { rule: 'above' }).totals.rehandled).toBe(rehandles(plan(column(order))));
+    for (const order of [['S1', 'S2', 'S3'], ['S3', 'S1', 'S2']]) expect(simulateDelivery(plan(column(order)), { rule: 'rests-on' }).totals.rehandled).toBe(rehandles(plan(column(order))));
     expect(() => simulateDelivery(overhang(), { rule: 'top' as never })).toThrow(/rule must be/);
     expect(simulateDelivery(overhang(), { rule: 'above' }).options.rule).toBe('above');
   });
@@ -531,6 +537,67 @@ describe('rule, door model, spread and the independent check', () => {
     expect(checkDelivery(p, bad, { access: 'rear' }).mismatches.some((m) => m.startsWith('totals'))).toBe(true);
     // Checked with other options than the result's, it disagrees too.
     expect(checkDelivery(p, r, {}).ok).toBe(false);
+  });
+});
+
+describe('time model', () => {
+  /** Stop S1: two cases on P1 under one S2 case; P2 (S2) stands in front of P1 at the door. */
+  const timed = (): LoadPlan => ({
+    stops: ['S1', 'S2'],
+    pallets: [{ id: 'P1', size: [1.2, 0.8], maxHeight: 2, compartment: 'c1' }, { id: 'P2', size: [1.2, 0.8], maxHeight: 2, compartment: 'c1' }],
+    cases: [
+      { ...box('a', 'S1', [0, 0, 0]), weight: 30 },
+      { ...box('b', 'S1', [0.4, 0, 0]), weight: 30 },
+      { ...box('c', 'S1', [0.8, 0, 0]), weight: 70 },
+      box('u', 'S2', [0, 0, 0.25]),
+      box('v', 'S2', [0, 0, 0], undefined, 'P2'),
+    ],
+    trailer: { compartments: [{ id: 'c1', rows: [['P1'], ['P2']] }] },
+  });
+
+  it('parts add up: park, door, shifts, moves, picks and trips, in order', () => {
+    const timing = { park: 100, door: 20, handle: 5, rehandle: 10, palletMove: 40, trips: { cases: 2, kg: 80, distance: 10, speed: 1, drop: 7 } };
+    const s = simulateDelivery(timed(), { access: 'rear', timing }).stops[0]!;
+    // Trips: a+b (2 cases), c alone (would be 130 kg with them): 2 trips of 20 s walking + 7 s.
+    expect(s.trips).toBe(2);
+    expect(s.timeParts).toEqual({ park: 100, doors: 20, shifts: 40, moves: 10, picks: 15, trips: 54 });
+    expect(s.time).toBe(239);
+    expect(s.events!.map((e) => e.kind)).toEqual(['park', 'door-open', 'shift-out', 'move-off', 'pick', 'pick', 'pick', 'move-on', 'shift-in', 'trip', 'trip', 'door-close']);
+    expect(s.events!.filter((e) => e.kind === 'trip').map((e) => e.cases)).toEqual([['a', 'b'], ['c']]);
+    // Back to back, from 0 to the stop's time.
+    expect(s.events![0]!.t0).toBe(0);
+    for (let i = 1; i < s.events!.length; i++) expect(s.events![i]!.t0).toBe(s.events![i - 1]!.t1);
+    expect(s.events!.at(-1)!.t1).toBe(s.time);
+    expect(s.events!.find((e) => e.kind === 'move-off')).toMatchObject({ pallet: 'P1', case: 'u' });
+  });
+
+  it("with access 'doors', each compartment used opens its own door", () => {
+    const p = makePlan();
+    const r = simulateDelivery(p, { access: 'doors', timing: { door: 20 } });
+    for (const s of r.stops) {
+      const comps = new Set(s.pallets.filter((x) => x.unloaded > 0).map((x) => x.compartment));
+      expect(s.timeParts!.doors).toBe(20 * comps.size);
+      expect(s.events!.filter((e) => e.kind === 'door-open').map((e) => e.compartment).sort()).toEqual([...comps].sort());
+    }
+    expect(simulateDelivery(p, { timing: { door: 20 } }).stops.every((s) => s.timeParts!.doors === 20)).toBe(true);
+  });
+
+  it('the invented defaults run, and are seeded', () => {
+    const a = simulateDelivery(makePlan(), { access: 'doors', timing: DEFAULT_DELIVERY_TIMING });
+    expect(a.totals.time).toBeGreaterThan(0);
+    expect(a.stops.every((s) => s.trips! >= Math.ceil(s.unloaded / 8))).toBe(true);
+    expect(simulateDelivery(makePlan(), { access: 'doors', timing: DEFAULT_DELIVERY_TIMING })).toEqual(a);
+    expect(simulateDelivery(makePlan()).stops[0]!.events).toBeUndefined();
+    expect(() => simulateDelivery(timed(), { timing: { trips: { cases: 0 } } })).toThrow(/trips.cases/);
+    expect(() => simulateDelivery(timed(), { timing: { trips: { speed: -1 } } })).toThrow(/trips.speed/);
+  });
+
+  it('case weights: checked, read from CSV', () => {
+    const p = timed();
+    p.cases[2]!.weight = -1;
+    expect(validateLoadPlan(p).map((i) => `${i.path}: ${i.message}`)).toEqual(['cases[2].weight: must be a mass in kg, from 0 to 10000']);
+    const csv = 'case,order,stop,stop_seq,pallet,pallet_length,pallet_width,pallet_max_height,length,width,height,x,y,z,weight\na,o,S1,1,P,1.2,0.8,2,0.4,0.3,0.25,0,0,0,12.5\nb,o,S1,1,P,1.2,0.8,2,0.4,0.3,0.25,0.4,0,0,';
+    expect(loadPlanFromCsv(csv).cases.map((c) => c.weight)).toEqual([12.5, undefined]);
   });
 });
 

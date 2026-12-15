@@ -117,7 +117,8 @@
    "pallet": "F1",
    "order": "stop-5-frozen",
    "stop": "stop-5",
-   "rotated": true
+   "rotated": true,
+   "weight": 7.2
   },
   {
    "id": "c0002",
@@ -134,7 +135,8 @@
    "pallet": "F1",
    "order": "stop-5-frozen",
    "stop": "stop-5",
-   "rotated": true
+   "rotated": true,
+   "weight": 7.2
   },
   {
    "id": "c0003",
@@ -151,7 +153,8 @@
    "pallet": "F1",
    "order": "stop-5-frozen",
    "stop": "stop-5",
-   "rotated": true
+   "rotated": true,
+   "weight": 7.2
   },
   {
    "id": "c0004",
@@ -168,7 +171,8 @@
    "pallet": "F1",
    "order": "stop-5-frozen",
    "stop": "stop-5",
-   "rotated": true
+   "rotated": true,
+   "weight": 7.2
   },
   {
    "id": "c0005",
@@ -185,7 +189,8 @@
    "pallet": "F1",
    "order": "stop-5-frozen",
    "stop": "stop-5",
-   "rotated": true
+   "rotated": true,
+   "weight": 7.2
   },
   {
    "id": "c0006",
@@ -202,7 +207,8 @@
    "pallet": "F1",
    "order": "stop-5-frozen",
    "stop": "stop-5",
-   "rotated": true
+   "rotated": true,
+   "weight": 7.2
   },
   {
    "id": "c0007",
@@ -219,7 +225,8 @@
    "pallet": "F1",
    "order": "stop-2-frozen",
    "stop": "stop-2",
-   "rotated": true
+   "rotated": true,
+   "weight": 7.2
   },
   {
    "id": "c0008",
@@ -236,7 +243,8 @@
    "pallet": "F1",
    "order": "stop-5-frozen",
    "stop": "stop-5",
-   "rotated": true
+   "rotated": true,
+   "weight": 7.2
   },
   {
    "id": "c0009",
@@ -253,7 +261,8 @@
    "pallet": "F1",
    "order": "stop-5-frozen",
    "stop": "stop-5",
-   "rotated": true
+   "rotated": true,
+   "weight": 7.2
   },
   {
    "id": "c0010",
@@ -270,7 +279,8 @@
    "pallet": "F1",
    "order": "stop-5-frozen",
    "stop": "stop-5",
-   "rotated": true
+   "rotated": true,
+   "weight": 7.2
   },
   {
    "id": "c0011",
@@ -287,7 +297,8 @@
    "pallet": "F1",
    "order": "stop-2-frozen",
    "stop": "stop-2",
-   "rotated": true
+   "rotated": true,
+   "weight": 7.2
   },
   {
    "id": "c0012",
@@ -304,7 +315,8 @@
    "pallet": "F1",
    "order": "stop-5-frozen",
    "stop": "stop-5",
-   "rotated": true
+   "rotated": true,
+   "weight": 7.2
   },
   {
    "id": "c0013",
@@ -321,7 +333,8 @@
    "pallet": "F1",
    "order": "stop-5-frozen",
    "stop": "stop-5",
-   "rotated": true
+   "rotated": true,
+   "weight": 7.2
   },
   {
    "id": "c0014",
@@ -338,7 +351,8 @@
    "pallet": "F1",
    "order": "stop-5-frozen",
    "stop": "stop-5",
-   "rotated": true
+   "rotated": true,
+   "weight": 7.2
   },
   {
    "id": "c0015",
@@ -355,7 +369,8 @@
    "pallet": "F1",
    "order": "stop-5-frozen",
    "stop": "stop-5",
-   "rotated": true
+   "rotated": true,
+   "weight": 7.2
   },
   {
    "id": "c0016",
@@ -372,7 +387,8 @@
    "pallet": "F1",
    "order": "stop-5-frozen",
    "stop": "stop-5",
-   "rotated": true
+   "rotated": true,
+   "weight": 7.2
   },
   {
    "id": "c0017",
@@ -388,7 +404,8 @@
    ],
    "pallet": "F1",
    "order": "stop-2-frozen",
-   "stop": "stop-2"
+   "stop": "stop-2",
+   "weight": 2.7
   },
   {
    "id": "c0018",
@@ -404,7 +421,8 @@
    ],
    "pallet": "F1",
    "order": "stop-5-frozen",
-   "stop": "stop-5"
+   "stop": "stop-5",
+   "weight": 2.7
   },
   {
    "id": "c0019",
@@ -420,7 +438,8 @@
    ],
    "pallet": "F1",
    "order": "stop-5-frozen",
-   "stop": "stop-5"
+   "stop": "stop-5",
+   "weight": 2.7
   },
   {
    "id": "c0020",
@@ -436,7 +455,8 @@
    ],
    "pallet": "F1",
    "order": "stop-5-frozen",
-   "stop": "stop-5"
+   "stop": "stop-5",
+   "weight": 2.7
   },
   {
    "id": "c0021",
@@ -452,7 +472,8 @@
    ],
    "pallet": "F1",
    "order": "stop-3-frozen",
-   "stop": "stop-3"
+   "stop": "stop-3",
+   "weight": 2.7
   },
   {
    "id": "c0022",
@@ -468,7 +489,8 @@
    ],
    "pallet": "F1",
    "order": "stop-3-frozen",
-   "stop": "stop-3"
+   "stop": "stop-3",
+   "weight": 2.7
   },
   {
    "id": "c0023",
@@ -484,7 +506,8 @@
    ],
    "pallet": "F1",
    "order": "stop-3-frozen",
-   "stop": "stop-3"
+   "stop": "stop-3",
+   "weight": 2.7
   },
   {
    "id": "c0024",
@@ -500,7 +523,8 @@
    ],
    "pallet": "F1",
    "order": "stop-3-frozen",
-   "stop": "stop-3"
+   "stop": "stop-3",
+   "weight": 2.7
   },
   {
    "id": "c0025",
@@ -516,7 +540,8 @@
    ],
    "pallet": "F1",
    "order": "stop-3-frozen",
-   "stop": "stop-3"
+   "stop": "stop-3",
+   "weight": 2.7
   },
   {
    "id": "c0026",
@@ -532,7 +557,8 @@
    ],
    "pallet": "F1",
    "order": "stop-3-frozen",
-   "stop": "stop-3"
+   "stop": "stop-3",
+   "weight": 2.7
   },
   {
    "id": "c0027",
@@ -548,7 +574,8 @@
    ],
    "pallet": "F1",
    "order": "stop-3-frozen",
-   "stop": "stop-3"
+   "stop": "stop-3",
+   "weight": 2.7
   },
   {
    "id": "c0028",
@@ -564,7 +591,8 @@
    ],
    "pallet": "F1",
    "order": "stop-3-frozen",
-   "stop": "stop-3"
+   "stop": "stop-3",
+   "weight": 2.7
   },
   {
    "id": "c0029",
@@ -581,7 +609,8 @@
    "pallet": "F1",
    "order": "stop-3-frozen",
    "stop": "stop-3",
-   "rotated": true
+   "rotated": true,
+   "weight": 7.2
   },
   {
    "id": "c0030",
@@ -598,7 +627,8 @@
    "pallet": "F1",
    "order": "stop-3-frozen",
    "stop": "stop-3",
-   "rotated": true
+   "rotated": true,
+   "weight": 7.2
   },
   {
    "id": "c0031",
@@ -615,7 +645,8 @@
    "pallet": "F1",
    "order": "stop-3-frozen",
    "stop": "stop-3",
-   "rotated": true
+   "rotated": true,
+   "weight": 7.2
   },
   {
    "id": "c0032",
@@ -632,7 +663,8 @@
    "pallet": "F1",
    "order": "stop-3-frozen",
    "stop": "stop-3",
-   "rotated": true
+   "rotated": true,
+   "weight": 7.2
   },
   {
    "id": "c0033",
@@ -649,7 +681,8 @@
    "pallet": "F1",
    "order": "stop-3-frozen",
    "stop": "stop-3",
-   "rotated": true
+   "rotated": true,
+   "weight": 7.2
   },
   {
    "id": "c0034",
@@ -666,7 +699,8 @@
    "pallet": "F1",
    "order": "stop-3-frozen",
    "stop": "stop-3",
-   "rotated": true
+   "rotated": true,
+   "weight": 7.2
   },
   {
    "id": "c0035",
@@ -683,7 +717,8 @@
    "pallet": "F1",
    "order": "stop-3-frozen",
    "stop": "stop-3",
-   "rotated": true
+   "rotated": true,
+   "weight": 7.2
   },
   {
    "id": "c0036",
@@ -699,7 +734,8 @@
    ],
    "pallet": "F1",
    "order": "stop-3-frozen",
-   "stop": "stop-3"
+   "stop": "stop-3",
+   "weight": 2.7
   },
   {
    "id": "c0037",
@@ -715,7 +751,8 @@
    ],
    "pallet": "F1",
    "order": "stop-5-frozen",
-   "stop": "stop-5"
+   "stop": "stop-5",
+   "weight": 2.7
   },
   {
    "id": "c0038",
@@ -731,7 +768,8 @@
    ],
    "pallet": "F1",
    "order": "stop-3-frozen",
-   "stop": "stop-3"
+   "stop": "stop-3",
+   "weight": 2.7
   },
   {
    "id": "c0039",
@@ -747,7 +785,8 @@
    ],
    "pallet": "F1",
    "order": "stop-3-frozen",
-   "stop": "stop-3"
+   "stop": "stop-3",
+   "weight": 2.7
   },
   {
    "id": "c0040",
@@ -763,7 +802,8 @@
    ],
    "pallet": "F1",
    "order": "stop-3-frozen",
-   "stop": "stop-3"
+   "stop": "stop-3",
+   "weight": 2.7
   },
   {
    "id": "c0041",
@@ -779,7 +819,8 @@
    ],
    "pallet": "F1",
    "order": "stop-2-frozen",
-   "stop": "stop-2"
+   "stop": "stop-2",
+   "weight": 2.7
   },
   {
    "id": "c0042",
@@ -795,7 +836,8 @@
    ],
    "pallet": "F1",
    "order": "stop-2-frozen",
-   "stop": "stop-2"
+   "stop": "stop-2",
+   "weight": 2.7
   },
   {
    "id": "c0043",
@@ -811,7 +853,8 @@
    ],
    "pallet": "F1",
    "order": "stop-2-frozen",
-   "stop": "stop-2"
+   "stop": "stop-2",
+   "weight": 2.7
   },
   {
    "id": "c0044",
@@ -827,7 +870,8 @@
    ],
    "pallet": "F1",
    "order": "stop-2-frozen",
-   "stop": "stop-2"
+   "stop": "stop-2",
+   "weight": 2.7
   },
   {
    "id": "c0045",
@@ -843,7 +887,8 @@
    ],
    "pallet": "F1",
    "order": "stop-5-frozen",
-   "stop": "stop-5"
+   "stop": "stop-5",
+   "weight": 2.7
   },
   {
    "id": "c0046",
@@ -859,7 +904,8 @@
    ],
    "pallet": "F1",
    "order": "stop-3-frozen",
-   "stop": "stop-3"
+   "stop": "stop-3",
+   "weight": 2.7
   },
   {
    "id": "c0047",
@@ -875,7 +921,8 @@
    ],
    "pallet": "F1",
    "order": "stop-2-frozen",
-   "stop": "stop-2"
+   "stop": "stop-2",
+   "weight": 2.7
   },
   {
    "id": "c0048",
@@ -891,7 +938,8 @@
    ],
    "pallet": "F1",
    "order": "stop-2-frozen",
-   "stop": "stop-2"
+   "stop": "stop-2",
+   "weight": 2.7
   },
   {
    "id": "c0049",
@@ -907,7 +955,8 @@
    ],
    "pallet": "F1",
    "order": "stop-2-frozen",
-   "stop": "stop-2"
+   "stop": "stop-2",
+   "weight": 2.7
   },
   {
    "id": "c0050",
@@ -923,7 +972,8 @@
    ],
    "pallet": "F1",
    "order": "stop-2-frozen",
-   "stop": "stop-2"
+   "stop": "stop-2",
+   "weight": 2.7
   },
   {
    "id": "c0051",
@@ -939,7 +989,8 @@
    ],
    "pallet": "F1",
    "order": "stop-2-frozen",
-   "stop": "stop-2"
+   "stop": "stop-2",
+   "weight": 2.7
   },
   {
    "id": "c0052",
@@ -955,7 +1006,8 @@
    ],
    "pallet": "F1",
    "order": "stop-2-frozen",
-   "stop": "stop-2"
+   "stop": "stop-2",
+   "weight": 2.7
   },
   {
    "id": "c0053",
@@ -971,7 +1023,8 @@
    ],
    "pallet": "F1",
    "order": "stop-2-frozen",
-   "stop": "stop-2"
+   "stop": "stop-2",
+   "weight": 2.7
   },
   {
    "id": "c0054",
@@ -987,7 +1040,8 @@
    ],
    "pallet": "F1",
    "order": "stop-2-frozen",
-   "stop": "stop-2"
+   "stop": "stop-2",
+   "weight": 2.7
   },
   {
    "id": "c0055",
@@ -1003,7 +1057,8 @@
    ],
    "pallet": "F1",
    "order": "stop-2-frozen",
-   "stop": "stop-2"
+   "stop": "stop-2",
+   "weight": 2.7
   },
   {
    "id": "c0056",
@@ -1019,7 +1074,8 @@
    ],
    "pallet": "F1",
    "order": "stop-2-frozen",
-   "stop": "stop-2"
+   "stop": "stop-2",
+   "weight": 2.7
   },
   {
    "id": "c0057",
@@ -1035,7 +1091,8 @@
    ],
    "pallet": "F1",
    "order": "stop-2-frozen",
-   "stop": "stop-2"
+   "stop": "stop-2",
+   "weight": 2.7
   },
   {
    "id": "c0058",
@@ -1051,7 +1108,8 @@
    ],
    "pallet": "F1",
    "order": "stop-2-frozen",
-   "stop": "stop-2"
+   "stop": "stop-2",
+   "weight": 2.7
   },
   {
    "id": "c0059",
@@ -1067,7 +1125,8 @@
    ],
    "pallet": "F1",
    "order": "stop-5-frozen",
-   "stop": "stop-5"
+   "stop": "stop-5",
+   "weight": 2.7
   },
   {
    "id": "c0060",
@@ -1084,7 +1143,8 @@
    "pallet": "F2",
    "order": "stop-5-frozen",
    "stop": "stop-5",
-   "rotated": true
+   "rotated": true,
+   "weight": 7.2
   },
   {
    "id": "c0061",
@@ -1101,7 +1161,8 @@
    "pallet": "F2",
    "order": "stop-5-frozen",
    "stop": "stop-5",
-   "rotated": true
+   "rotated": true,
+   "weight": 7.2
   },
   {
    "id": "c0062",
@@ -1118,7 +1179,8 @@
    "pallet": "F2",
    "order": "stop-1-frozen",
    "stop": "stop-1",
-   "rotated": true
+   "rotated": true,
+   "weight": 7.2
   },
   {
    "id": "c0063",
@@ -1135,7 +1197,8 @@
    "pallet": "F2",
    "order": "stop-5-frozen",
    "stop": "stop-5",
-   "rotated": true
+   "rotated": true,
+   "weight": 7.2
   },
   {
    "id": "c0064",
@@ -1152,7 +1215,8 @@
    "pallet": "F2",
    "order": "stop-5-frozen",
    "stop": "stop-5",
-   "rotated": true
+   "rotated": true,
+   "weight": 7.2
   },
   {
    "id": "c0065",
@@ -1169,7 +1233,8 @@
    "pallet": "F2",
    "order": "stop-5-frozen",
    "stop": "stop-5",
-   "rotated": true
+   "rotated": true,
+   "weight": 7.2
   },
   {
    "id": "c0066",
@@ -1186,7 +1251,8 @@
    "pallet": "F2",
    "order": "stop-5-frozen",
    "stop": "stop-5",
-   "rotated": true
+   "rotated": true,
+   "weight": 7.2
   },
   {
    "id": "c0067",
@@ -1203,7 +1269,8 @@
    "pallet": "F2",
    "order": "stop-5-frozen",
    "stop": "stop-5",
-   "rotated": true
+   "rotated": true,
+   "weight": 7.2
   },
   {
    "id": "c0068",
@@ -1219,7 +1286,8 @@
    ],
    "pallet": "F2",
    "order": "stop-5-frozen",
-   "stop": "stop-5"
+   "stop": "stop-5",
+   "weight": 2.7
   },
   {
    "id": "c0069",
@@ -1235,7 +1303,8 @@
    ],
    "pallet": "F2",
    "order": "stop-5-frozen",
-   "stop": "stop-5"
+   "stop": "stop-5",
+   "weight": 2.7
   },
   {
    "id": "c0070",
@@ -1251,7 +1320,8 @@
    ],
    "pallet": "F2",
    "order": "stop-5-frozen",
-   "stop": "stop-5"
+   "stop": "stop-5",
+   "weight": 2.7
   },
   {
    "id": "c0071",
@@ -1267,7 +1337,8 @@
    ],
    "pallet": "F2",
    "order": "stop-5-frozen",
-   "stop": "stop-5"
+   "stop": "stop-5",
+   "weight": 2.7
   },
   {
    "id": "c0072",
@@ -1283,7 +1354,8 @@
    ],
    "pallet": "F2",
    "order": "stop-5-frozen",
-   "stop": "stop-5"
+   "stop": "stop-5",
+   "weight": 2.7
   },
   {
    "id": "c0073",
@@ -1299,7 +1371,8 @@
    ],
    "pallet": "F2",
    "order": "stop-5-frozen",
-   "stop": "stop-5"
+   "stop": "stop-5",
+   "weight": 2.7
   },
   {
    "id": "c0074",
@@ -1315,7 +1388,8 @@
    ],
    "pallet": "F2",
    "order": "stop-5-frozen",
-   "stop": "stop-5"
+   "stop": "stop-5",
+   "weight": 2.7
   },
   {
    "id": "c0075",
@@ -1331,7 +1405,8 @@
    ],
    "pallet": "F2",
    "order": "stop-5-frozen",
-   "stop": "stop-5"
+   "stop": "stop-5",
+   "weight": 2.7
   },
   {
    "id": "c0076",
@@ -1347,7 +1422,8 @@
    ],
    "pallet": "F2",
    "order": "stop-5-frozen",
-   "stop": "stop-5"
+   "stop": "stop-5",
+   "weight": 2.7
   },
   {
    "id": "c0077",
@@ -1363,7 +1439,8 @@
    ],
    "pallet": "F2",
    "order": "stop-5-frozen",
-   "stop": "stop-5"
+   "stop": "stop-5",
+   "weight": 2.7
   },
   {
    "id": "c0078",
@@ -1379,7 +1456,8 @@
    ],
    "pallet": "F2",
    "order": "stop-1-frozen",
-   "stop": "stop-1"
+   "stop": "stop-1",
+   "weight": 2.7
   },
   {
    "id": "c0079",
@@ -1395,7 +1473,8 @@
    ],
    "pallet": "F2",
    "order": "stop-5-frozen",
-   "stop": "stop-5"
+   "stop": "stop-5",
+   "weight": 2.7
   },
   {
    "id": "c0080",
@@ -1411,7 +1490,8 @@
    ],
    "pallet": "F2",
    "order": "stop-5-frozen",
-   "stop": "stop-5"
+   "stop": "stop-5",
+   "weight": 2.7
   },
   {
    "id": "c0081",
@@ -1427,7 +1507,8 @@
    ],
    "pallet": "F2",
    "order": "stop-5-frozen",
-   "stop": "stop-5"
+   "stop": "stop-5",
+   "weight": 2.7
   },
   {
    "id": "c0082",
@@ -1443,7 +1524,8 @@
    ],
    "pallet": "F2",
    "order": "stop-5-frozen",
-   "stop": "stop-5"
+   "stop": "stop-5",
+   "weight": 2.7
   },
   {
    "id": "c0083",
@@ -1459,7 +1541,8 @@
    ],
    "pallet": "F2",
    "order": "stop-5-frozen",
-   "stop": "stop-5"
+   "stop": "stop-5",
+   "weight": 2.7
   },
   {
    "id": "c0084",
@@ -1476,7 +1559,8 @@
    "pallet": "F2",
    "order": "stop-5-frozen",
    "stop": "stop-5",
-   "rotated": true
+   "rotated": true,
+   "weight": 7.2
   },
   {
    "id": "c0085",
@@ -1493,7 +1577,8 @@
    "pallet": "F2",
    "order": "stop-5-frozen",
    "stop": "stop-5",
-   "rotated": true
+   "rotated": true,
+   "weight": 7.2
   },
   {
    "id": "c0086",
@@ -1510,7 +1595,8 @@
    "pallet": "F2",
    "order": "stop-5-frozen",
    "stop": "stop-5",
-   "rotated": true
+   "rotated": true,
+   "weight": 7.2
   },
   {
    "id": "c0087",
@@ -1527,7 +1613,8 @@
    "pallet": "F2",
    "order": "stop-5-frozen",
    "stop": "stop-5",
-   "rotated": true
+   "rotated": true,
+   "weight": 7.2
   },
   {
    "id": "c0088",
@@ -1544,7 +1631,8 @@
    "pallet": "F2",
    "order": "stop-5-frozen",
    "stop": "stop-5",
-   "rotated": true
+   "rotated": true,
+   "weight": 7.2
   },
   {
    "id": "c0089",
@@ -1561,7 +1649,8 @@
    "pallet": "F2",
    "order": "stop-5-frozen",
    "stop": "stop-5",
-   "rotated": true
+   "rotated": true,
+   "weight": 7.2
   },
   {
    "id": "c0090",
@@ -1578,7 +1667,8 @@
    "pallet": "F2",
    "order": "stop-5-frozen",
    "stop": "stop-5",
-   "rotated": true
+   "rotated": true,
+   "weight": 7.2
   },
   {
    "id": "c0091",
@@ -1594,7 +1684,8 @@
    ],
    "pallet": "F2",
    "order": "stop-5-frozen",
-   "stop": "stop-5"
+   "stop": "stop-5",
+   "weight": 2.7
   },
   {
    "id": "c0092",
@@ -1610,7 +1701,8 @@
    ],
    "pallet": "F2",
    "order": "stop-5-frozen",
-   "stop": "stop-5"
+   "stop": "stop-5",
+   "weight": 2.7
   },
   {
    "id": "c0093",
@@ -1626,7 +1718,8 @@
    ],
    "pallet": "F2",
    "order": "stop-1-frozen",
-   "stop": "stop-1"
+   "stop": "stop-1",
+   "weight": 2.7
   },
   {
    "id": "c0094",
@@ -1642,7 +1735,8 @@
    ],
    "pallet": "F2",
    "order": "stop-5-frozen",
-   "stop": "stop-5"
+   "stop": "stop-5",
+   "weight": 2.7
   },
   {
    "id": "c0095",
@@ -1658,7 +1752,8 @@
    ],
    "pallet": "F2",
    "order": "stop-1-frozen",
-   "stop": "stop-1"
+   "stop": "stop-1",
+   "weight": 2.7
   },
   {
    "id": "c0096",
@@ -1674,7 +1769,8 @@
    ],
    "pallet": "F2",
    "order": "stop-1-frozen",
-   "stop": "stop-1"
+   "stop": "stop-1",
+   "weight": 2.7
   },
   {
    "id": "c0097",
@@ -1690,7 +1786,8 @@
    ],
    "pallet": "F2",
    "order": "stop-1-frozen",
-   "stop": "stop-1"
+   "stop": "stop-1",
+   "weight": 2.7
   },
   {
    "id": "c0098",
@@ -1706,7 +1803,8 @@
    ],
    "pallet": "F2",
    "order": "stop-1-frozen",
-   "stop": "stop-1"
+   "stop": "stop-1",
+   "weight": 2.7
   },
   {
    "id": "c0099",
@@ -1722,7 +1820,8 @@
    ],
    "pallet": "F2",
    "order": "stop-1-frozen",
-   "stop": "stop-1"
+   "stop": "stop-1",
+   "weight": 2.7
   },
   {
    "id": "c0100",
@@ -1738,7 +1837,8 @@
    ],
    "pallet": "F2",
    "order": "stop-1-frozen",
-   "stop": "stop-1"
+   "stop": "stop-1",
+   "weight": 2.7
   },
   {
    "id": "c0101",
@@ -1754,7 +1854,8 @@
    ],
    "pallet": "F2",
    "order": "stop-1-frozen",
-   "stop": "stop-1"
+   "stop": "stop-1",
+   "weight": 2.7
   },
   {
    "id": "c0102",
@@ -1770,7 +1871,8 @@
    ],
    "pallet": "F2",
    "order": "stop-5-frozen",
-   "stop": "stop-5"
+   "stop": "stop-5",
+   "weight": 2.7
   },
   {
    "id": "c0103",
@@ -1786,7 +1888,8 @@
    ],
    "pallet": "F2",
    "order": "stop-1-frozen",
-   "stop": "stop-1"
+   "stop": "stop-1",
+   "weight": 2.7
   },
   {
    "id": "c0104",
@@ -1802,7 +1905,8 @@
    ],
    "pallet": "F2",
    "order": "stop-1-frozen",
-   "stop": "stop-1"
+   "stop": "stop-1",
+   "weight": 2.7
   },
   {
    "id": "c0105",
@@ -1818,7 +1922,8 @@
    ],
    "pallet": "F2",
    "order": "stop-1-frozen",
-   "stop": "stop-1"
+   "stop": "stop-1",
+   "weight": 2.7
   },
   {
    "id": "c0106",
@@ -1834,7 +1939,8 @@
    ],
    "pallet": "F2",
    "order": "stop-1-frozen",
-   "stop": "stop-1"
+   "stop": "stop-1",
+   "weight": 2.7
   },
   {
    "id": "c0107",
@@ -1850,7 +1956,8 @@
    ],
    "pallet": "F2",
    "order": "stop-1-frozen",
-   "stop": "stop-1"
+   "stop": "stop-1",
+   "weight": 2.7
   },
   {
    "id": "c0108",
@@ -1866,7 +1973,8 @@
    ],
    "pallet": "F2",
    "order": "stop-1-frozen",
-   "stop": "stop-1"
+   "stop": "stop-1",
+   "weight": 2.7
   },
   {
    "id": "c0109",
@@ -1882,7 +1990,8 @@
    ],
    "pallet": "F2",
    "order": "stop-1-frozen",
-   "stop": "stop-1"
+   "stop": "stop-1",
+   "weight": 2.7
   },
   {
    "id": "c0110",
@@ -1898,7 +2007,8 @@
    ],
    "pallet": "F2",
    "order": "stop-1-frozen",
-   "stop": "stop-1"
+   "stop": "stop-1",
+   "weight": 2.7
   },
   {
    "id": "c0111",
@@ -1914,7 +2024,8 @@
    ],
    "pallet": "F2",
    "order": "stop-1-frozen",
-   "stop": "stop-1"
+   "stop": "stop-1",
+   "weight": 2.7
   },
   {
    "id": "c0112",
@@ -1930,7 +2041,8 @@
    ],
    "pallet": "F2",
    "order": "stop-1-frozen",
-   "stop": "stop-1"
+   "stop": "stop-1",
+   "weight": 2.7
   },
   {
    "id": "c0113",
@@ -1946,7 +2058,8 @@
    ],
    "pallet": "F2",
    "order": "stop-1-frozen",
-   "stop": "stop-1"
+   "stop": "stop-1",
+   "weight": 2.7
   },
   {
    "id": "c0114",
@@ -1962,7 +2075,8 @@
    ],
    "pallet": "F2",
    "order": "stop-1-frozen",
-   "stop": "stop-1"
+   "stop": "stop-1",
+   "weight": 2.7
   },
   {
    "id": "c0115",
@@ -1978,7 +2092,8 @@
    ],
    "pallet": "F2",
    "order": "stop-1-frozen",
-   "stop": "stop-1"
+   "stop": "stop-1",
+   "weight": 2.7
   },
   {
    "id": "c0116",
@@ -1994,7 +2109,8 @@
    ],
    "pallet": "F2",
    "order": "stop-1-frozen",
-   "stop": "stop-1"
+   "stop": "stop-1",
+   "weight": 2.7
   },
   {
    "id": "c0117",
@@ -2010,7 +2126,8 @@
    ],
    "pallet": "F2",
    "order": "stop-5-frozen",
-   "stop": "stop-5"
+   "stop": "stop-5",
+   "weight": 2.7
   },
   {
    "id": "c0118",
@@ -2026,7 +2143,8 @@
    ],
    "pallet": "F2",
    "order": "stop-1-frozen",
-   "stop": "stop-1"
+   "stop": "stop-1",
+   "weight": 2.7
   },
   {
    "id": "c0119",
@@ -2042,7 +2160,8 @@
    ],
    "pallet": "F2",
    "order": "stop-1-frozen",
-   "stop": "stop-1"
+   "stop": "stop-1",
+   "weight": 2.7
   },
   {
    "id": "c0120",
@@ -2058,7 +2177,8 @@
    ],
    "pallet": "F2",
    "order": "stop-1-frozen",
-   "stop": "stop-1"
+   "stop": "stop-1",
+   "weight": 2.7
   },
   {
    "id": "c0121",
@@ -2074,7 +2194,8 @@
    ],
    "pallet": "F2",
    "order": "stop-1-frozen",
-   "stop": "stop-1"
+   "stop": "stop-1",
+   "weight": 2.7
   },
   {
    "id": "c0122",
@@ -2090,7 +2211,8 @@
    ],
    "pallet": "F2",
    "order": "stop-1-frozen",
-   "stop": "stop-1"
+   "stop": "stop-1",
+   "weight": 2.7
   },
   {
    "id": "c0123",
@@ -2106,7 +2228,8 @@
    ],
    "pallet": "F2",
    "order": "stop-1-frozen",
-   "stop": "stop-1"
+   "stop": "stop-1",
+   "weight": 2.7
   },
   {
    "id": "c0124",
@@ -2122,7 +2245,8 @@
    ],
    "pallet": "F2",
    "order": "stop-1-frozen",
-   "stop": "stop-1"
+   "stop": "stop-1",
+   "weight": 2.7
   },
   {
    "id": "c0125",
@@ -2138,7 +2262,8 @@
    ],
    "pallet": "F2",
    "order": "stop-1-frozen",
-   "stop": "stop-1"
+   "stop": "stop-1",
+   "weight": 2.7
   },
   {
    "id": "c0126",
@@ -2154,7 +2279,8 @@
    ],
    "pallet": "F2",
    "order": "stop-1-frozen",
-   "stop": "stop-1"
+   "stop": "stop-1",
+   "weight": 2.7
   },
   {
    "id": "c0127",
@@ -2170,7 +2296,8 @@
    ],
    "pallet": "C1",
    "order": "stop-1-chilled",
-   "stop": "stop-1"
+   "stop": "stop-1",
+   "weight": 3.6
   },
   {
    "id": "c0128",
@@ -2186,7 +2313,8 @@
    ],
    "pallet": "C1",
    "order": "stop-6-chilled",
-   "stop": "stop-6"
+   "stop": "stop-6",
+   "weight": 3.6
   },
   {
    "id": "c0129",
@@ -2202,7 +2330,8 @@
    ],
    "pallet": "C1",
    "order": "stop-6-chilled",
-   "stop": "stop-6"
+   "stop": "stop-6",
+   "weight": 3.6
   },
   {
    "id": "c0130",
@@ -2218,7 +2347,8 @@
    ],
    "pallet": "C1",
    "order": "stop-6-chilled",
-   "stop": "stop-6"
+   "stop": "stop-6",
+   "weight": 3.6
   },
   {
    "id": "c0131",
@@ -2234,7 +2364,8 @@
    ],
    "pallet": "C1",
    "order": "stop-6-chilled",
-   "stop": "stop-6"
+   "stop": "stop-6",
+   "weight": 3.6
   },
   {
    "id": "c0132",
@@ -2250,7 +2381,8 @@
    ],
    "pallet": "C1",
    "order": "stop-6-chilled",
-   "stop": "stop-6"
+   "stop": "stop-6",
+   "weight": 3.6
   },
   {
    "id": "c0133",
@@ -2266,7 +2398,8 @@
    ],
    "pallet": "C1",
    "order": "stop-6-chilled",
-   "stop": "stop-6"
+   "stop": "stop-6",
+   "weight": 3.6
   },
   {
    "id": "c0134",
@@ -2282,7 +2415,8 @@
    ],
    "pallet": "C1",
    "order": "stop-6-chilled",
-   "stop": "stop-6"
+   "stop": "stop-6",
+   "weight": 3.6
   },
   {
    "id": "c0135",
@@ -2298,7 +2432,8 @@
    ],
    "pallet": "C1",
    "order": "stop-6-chilled",
-   "stop": "stop-6"
+   "stop": "stop-6",
+   "weight": 3.6
   },
   {
    "id": "c0136",
@@ -2314,7 +2449,8 @@
    ],
    "pallet": "C1",
    "order": "stop-6-chilled",
-   "stop": "stop-6"
+   "stop": "stop-6",
+   "weight": 3.6
   },
   {
    "id": "c0137",
@@ -2330,7 +2466,8 @@
    ],
    "pallet": "C1",
    "order": "stop-1-chilled",
-   "stop": "stop-1"
+   "stop": "stop-1",
+   "weight": 3.6
   },
   {
    "id": "c0138",
@@ -2346,7 +2483,8 @@
    ],
    "pallet": "C1",
    "order": "stop-4-chilled",
-   "stop": "stop-4"
+   "stop": "stop-4",
+   "weight": 3.6
   },
   {
    "id": "c0139",
@@ -2362,7 +2500,8 @@
    ],
    "pallet": "C1",
    "order": "stop-6-chilled",
-   "stop": "stop-6"
+   "stop": "stop-6",
+   "weight": 3.6
   },
   {
    "id": "c0140",
@@ -2378,7 +2517,8 @@
    ],
    "pallet": "C1",
    "order": "stop-6-chilled",
-   "stop": "stop-6"
+   "stop": "stop-6",
+   "weight": 3.6
   },
   {
    "id": "c0141",
@@ -2394,7 +2534,8 @@
    ],
    "pallet": "C1",
    "order": "stop-6-chilled",
-   "stop": "stop-6"
+   "stop": "stop-6",
+   "weight": 3.6
   },
   {
    "id": "c0142",
@@ -2410,7 +2551,8 @@
    ],
    "pallet": "C1",
    "order": "stop-6-chilled",
-   "stop": "stop-6"
+   "stop": "stop-6",
+   "weight": 9.6
   },
   {
    "id": "c0143",
@@ -2426,7 +2568,8 @@
    ],
    "pallet": "C1",
    "order": "stop-6-chilled",
-   "stop": "stop-6"
+   "stop": "stop-6",
+   "weight": 9.6
   },
   {
    "id": "c0144",
@@ -2442,7 +2585,8 @@
    ],
    "pallet": "C1",
    "order": "stop-6-chilled",
-   "stop": "stop-6"
+   "stop": "stop-6",
+   "weight": 9.6
   },
   {
    "id": "c0145",
@@ -2458,7 +2602,8 @@
    ],
    "pallet": "C1",
    "order": "stop-6-chilled",
-   "stop": "stop-6"
+   "stop": "stop-6",
+   "weight": 9.6
   },
   {
    "id": "c0146",
@@ -2474,7 +2619,8 @@
    ],
    "pallet": "C1",
    "order": "stop-4-chilled",
-   "stop": "stop-4"
+   "stop": "stop-4",
+   "weight": 9.6
   },
   {
    "id": "c0147",
@@ -2491,7 +2637,8 @@
    "pallet": "C1",
    "order": "stop-4-chilled",
    "stop": "stop-4",
-   "rotated": true
+   "rotated": true,
+   "weight": 9
   },
   {
    "id": "c0148",
@@ -2508,7 +2655,8 @@
    "pallet": "C1",
    "order": "stop-4-chilled",
    "stop": "stop-4",
-   "rotated": true
+   "rotated": true,
+   "weight": 9
   },
   {
    "id": "c0149",
@@ -2525,7 +2673,8 @@
    "pallet": "C1",
    "order": "stop-4-chilled",
    "stop": "stop-4",
-   "rotated": true
+   "rotated": true,
+   "weight": 9
   },
   {
    "id": "c0150",
@@ -2542,7 +2691,8 @@
    "pallet": "C1",
    "order": "stop-4-chilled",
    "stop": "stop-4",
-   "rotated": true
+   "rotated": true,
+   "weight": 9
   },
   {
    "id": "c0151",
@@ -2559,7 +2709,8 @@
    "pallet": "C1",
    "order": "stop-4-chilled",
    "stop": "stop-4",
-   "rotated": true
+   "rotated": true,
+   "weight": 9
   },
   {
    "id": "c0152",
@@ -2576,7 +2727,8 @@
    "pallet": "C1",
    "order": "stop-1-chilled",
    "stop": "stop-1",
-   "rotated": true
+   "rotated": true,
+   "weight": 9
   },
   {
    "id": "c0153",
@@ -2593,7 +2745,8 @@
    "pallet": "C1",
    "order": "stop-6-chilled",
    "stop": "stop-6",
-   "rotated": true
+   "rotated": true,
+   "weight": 9
   },
   {
    "id": "c0154",
@@ -2610,7 +2763,8 @@
    "pallet": "C1",
    "order": "stop-4-chilled",
    "stop": "stop-4",
-   "rotated": true
+   "rotated": true,
+   "weight": 9
   },
   {
    "id": "c0155",
@@ -2627,7 +2781,8 @@
    "pallet": "C1",
    "order": "stop-4-chilled",
    "stop": "stop-4",
-   "rotated": true
+   "rotated": true,
+   "weight": 9
   },
   {
    "id": "c0156",
@@ -2644,7 +2799,8 @@
    "pallet": "C1",
    "order": "stop-4-chilled",
    "stop": "stop-4",
-   "rotated": true
+   "rotated": true,
+   "weight": 9
   },
   {
    "id": "c0157",
@@ -2661,7 +2817,8 @@
    "pallet": "C1",
    "order": "stop-4-chilled",
    "stop": "stop-4",
-   "rotated": true
+   "rotated": true,
+   "weight": 9
   },
   {
    "id": "c0158",
@@ -2678,7 +2835,8 @@
    "pallet": "C1",
    "order": "stop-6-chilled",
    "stop": "stop-6",
-   "rotated": true
+   "rotated": true,
+   "weight": 9
   },
   {
    "id": "c0159",
@@ -2695,7 +2853,8 @@
    "pallet": "C1",
    "order": "stop-4-chilled",
    "stop": "stop-4",
-   "rotated": true
+   "rotated": true,
+   "weight": 9
   },
   {
    "id": "c0160",
@@ -2712,7 +2871,8 @@
    "pallet": "C1",
    "order": "stop-4-chilled",
    "stop": "stop-4",
-   "rotated": true
+   "rotated": true,
+   "weight": 9
   },
   {
    "id": "c0161",
@@ -2729,7 +2889,8 @@
    "pallet": "C1",
    "order": "stop-4-chilled",
    "stop": "stop-4",
-   "rotated": true
+   "rotated": true,
+   "weight": 9
   },
   {
    "id": "c0162",
@@ -2746,7 +2907,8 @@
    "pallet": "C1",
    "order": "stop-4-chilled",
    "stop": "stop-4",
-   "rotated": true
+   "rotated": true,
+   "weight": 9
   },
   {
    "id": "c0163",
@@ -2763,7 +2925,8 @@
    "pallet": "C1",
    "order": "stop-4-chilled",
    "stop": "stop-4",
-   "rotated": true
+   "rotated": true,
+   "weight": 9
   },
   {
    "id": "c0164",
@@ -2780,7 +2943,8 @@
    "pallet": "C1",
    "order": "stop-1-chilled",
    "stop": "stop-1",
-   "rotated": true
+   "rotated": true,
+   "weight": 9
   },
   {
    "id": "c0165",
@@ -2796,7 +2960,8 @@
    ],
    "pallet": "C1",
    "order": "stop-4-chilled",
-   "stop": "stop-4"
+   "stop": "stop-4",
+   "weight": 9.6
   },
   {
    "id": "c0166",
@@ -2812,7 +2977,8 @@
    ],
    "pallet": "C1",
    "order": "stop-1-chilled",
-   "stop": "stop-1"
+   "stop": "stop-1",
+   "weight": 9.6
   },
   {
    "id": "c0167",
@@ -2828,7 +2994,8 @@
    ],
    "pallet": "C1",
    "order": "stop-1-chilled",
-   "stop": "stop-1"
+   "stop": "stop-1",
+   "weight": 9.6
   },
   {
    "id": "c0168",
@@ -2844,7 +3011,8 @@
    ],
    "pallet": "C1",
    "order": "stop-4-chilled",
-   "stop": "stop-4"
+   "stop": "stop-4",
+   "weight": 9.6
   },
   {
    "id": "c0169",
@@ -2860,7 +3028,8 @@
    ],
    "pallet": "C1",
    "order": "stop-1-chilled",
-   "stop": "stop-1"
+   "stop": "stop-1",
+   "weight": 9.6
   },
   {
    "id": "c0170",
@@ -2876,7 +3045,8 @@
    ],
    "pallet": "C1",
    "order": "stop-6-chilled",
-   "stop": "stop-6"
+   "stop": "stop-6",
+   "weight": 3.6
   },
   {
    "id": "c0171",
@@ -2892,7 +3062,8 @@
    ],
    "pallet": "C1",
    "order": "stop-1-chilled",
-   "stop": "stop-1"
+   "stop": "stop-1",
+   "weight": 3.6
   },
   {
    "id": "c0172",
@@ -2908,7 +3079,8 @@
    ],
    "pallet": "C1",
    "order": "stop-1-chilled",
-   "stop": "stop-1"
+   "stop": "stop-1",
+   "weight": 3.6
   },
   {
    "id": "c0173",
@@ -2924,7 +3096,8 @@
    ],
    "pallet": "C1",
    "order": "stop-1-chilled",
-   "stop": "stop-1"
+   "stop": "stop-1",
+   "weight": 3.6
   },
   {
    "id": "c0174",
@@ -2940,7 +3113,8 @@
    ],
    "pallet": "C1",
    "order": "stop-4-chilled",
-   "stop": "stop-4"
+   "stop": "stop-4",
+   "weight": 3.6
   },
   {
    "id": "c0175",
@@ -2956,7 +3130,8 @@
    ],
    "pallet": "C1",
    "order": "stop-1-chilled",
-   "stop": "stop-1"
+   "stop": "stop-1",
+   "weight": 3.6
   },
   {
    "id": "c0176",
@@ -2972,7 +3147,8 @@
    ],
    "pallet": "C1",
    "order": "stop-1-chilled",
-   "stop": "stop-1"
+   "stop": "stop-1",
+   "weight": 3.6
   },
   {
    "id": "c0177",
@@ -2988,7 +3164,8 @@
    ],
    "pallet": "C1",
    "order": "stop-1-chilled",
-   "stop": "stop-1"
+   "stop": "stop-1",
+   "weight": 3.6
   },
   {
    "id": "c0178",
@@ -3004,7 +3181,8 @@
    ],
    "pallet": "C1",
    "order": "stop-1-chilled",
-   "stop": "stop-1"
+   "stop": "stop-1",
+   "weight": 3.6
   },
   {
    "id": "c0179",
@@ -3020,7 +3198,8 @@
    ],
    "pallet": "C1",
    "order": "stop-1-chilled",
-   "stop": "stop-1"
+   "stop": "stop-1",
+   "weight": 3.6
   },
   {
    "id": "c0180",
@@ -3036,7 +3215,8 @@
    ],
    "pallet": "C1",
    "order": "stop-1-chilled",
-   "stop": "stop-1"
+   "stop": "stop-1",
+   "weight": 3.6
   },
   {
    "id": "c0181",
@@ -3052,7 +3232,8 @@
    ],
    "pallet": "C1",
    "order": "stop-1-chilled",
-   "stop": "stop-1"
+   "stop": "stop-1",
+   "weight": 3.6
   },
   {
    "id": "c0182",
@@ -3068,7 +3249,8 @@
    ],
    "pallet": "C1",
    "order": "stop-1-chilled",
-   "stop": "stop-1"
+   "stop": "stop-1",
+   "weight": 3.6
   },
   {
    "id": "c0183",
@@ -3084,7 +3266,8 @@
    ],
    "pallet": "C1",
    "order": "stop-6-chilled",
-   "stop": "stop-6"
+   "stop": "stop-6",
+   "weight": 3.6
   },
   {
    "id": "c0184",
@@ -3100,7 +3283,8 @@
    ],
    "pallet": "C1",
    "order": "stop-1-chilled",
-   "stop": "stop-1"
+   "stop": "stop-1",
+   "weight": 3.6
   },
   {
    "id": "c0185",
@@ -3116,7 +3300,8 @@
    ],
    "pallet": "C2",
    "order": "stop-5-chilled",
-   "stop": "stop-5"
+   "stop": "stop-5",
+   "weight": 3.6
   },
   {
    "id": "c0186",
@@ -3132,7 +3317,8 @@
    ],
    "pallet": "C2",
    "order": "stop-5-chilled",
-   "stop": "stop-5"
+   "stop": "stop-5",
+   "weight": 3.6
   },
   {
    "id": "c0187",
@@ -3148,7 +3334,8 @@
    ],
    "pallet": "C2",
    "order": "stop-5-chilled",
-   "stop": "stop-5"
+   "stop": "stop-5",
+   "weight": 3.6
   },
   {
    "id": "c0188",
@@ -3164,7 +3351,8 @@
    ],
    "pallet": "C2",
    "order": "stop-2-chilled",
-   "stop": "stop-2"
+   "stop": "stop-2",
+   "weight": 3.6
   },
   {
    "id": "c0189",
@@ -3180,7 +3368,8 @@
    ],
    "pallet": "C2",
    "order": "stop-3-chilled",
-   "stop": "stop-3"
+   "stop": "stop-3",
+   "weight": 3.6
   },
   {
    "id": "c0190",
@@ -3196,7 +3385,8 @@
    ],
    "pallet": "C2",
    "order": "stop-5-chilled",
-   "stop": "stop-5"
+   "stop": "stop-5",
+   "weight": 3.6
   },
   {
    "id": "c0191",
@@ -3212,7 +3402,8 @@
    ],
    "pallet": "C2",
    "order": "stop-5-chilled",
-   "stop": "stop-5"
+   "stop": "stop-5",
+   "weight": 3.6
   },
   {
    "id": "c0192",
@@ -3228,7 +3419,8 @@
    ],
    "pallet": "C2",
    "order": "stop-5-chilled",
-   "stop": "stop-5"
+   "stop": "stop-5",
+   "weight": 3.6
   },
   {
    "id": "c0193",
@@ -3244,7 +3436,8 @@
    ],
    "pallet": "C2",
    "order": "stop-5-chilled",
-   "stop": "stop-5"
+   "stop": "stop-5",
+   "weight": 3.6
   },
   {
    "id": "c0194",
@@ -3260,7 +3453,8 @@
    ],
    "pallet": "C2",
    "order": "stop-5-chilled",
-   "stop": "stop-5"
+   "stop": "stop-5",
+   "weight": 3.6
   },
   {
    "id": "c0195",
@@ -3276,7 +3470,8 @@
    ],
    "pallet": "C2",
    "order": "stop-5-chilled",
-   "stop": "stop-5"
+   "stop": "stop-5",
+   "weight": 3.6
   },
   {
    "id": "c0196",
@@ -3292,7 +3487,8 @@
    ],
    "pallet": "C2",
    "order": "stop-3-chilled",
-   "stop": "stop-3"
+   "stop": "stop-3",
+   "weight": 3.6
   },
   {
    "id": "c0197",
@@ -3308,7 +3504,8 @@
    ],
    "pallet": "C2",
    "order": "stop-5-chilled",
-   "stop": "stop-5"
+   "stop": "stop-5",
+   "weight": 9.6
   },
   {
    "id": "c0198",
@@ -3324,7 +3521,8 @@
    ],
    "pallet": "C2",
    "order": "stop-5-chilled",
-   "stop": "stop-5"
+   "stop": "stop-5",
+   "weight": 9.6
   },
   {
    "id": "c0199",
@@ -3340,7 +3538,8 @@
    ],
    "pallet": "C2",
    "order": "stop-5-chilled",
-   "stop": "stop-5"
+   "stop": "stop-5",
+   "weight": 9.6
   },
   {
    "id": "c0200",
@@ -3356,7 +3555,8 @@
    ],
    "pallet": "C2",
    "order": "stop-3-chilled",
-   "stop": "stop-3"
+   "stop": "stop-3",
+   "weight": 9.6
   },
   {
    "id": "c0201",
@@ -3372,7 +3572,8 @@
    ],
    "pallet": "C2",
    "order": "stop-5-chilled",
-   "stop": "stop-5"
+   "stop": "stop-5",
+   "weight": 9.6
   },
   {
    "id": "c0202",
@@ -3388,7 +3589,8 @@
    ],
    "pallet": "C2",
    "order": "stop-3-chilled",
-   "stop": "stop-3"
+   "stop": "stop-3",
+   "weight": 9.6
   },
   {
    "id": "c0203",
@@ -3404,7 +3606,8 @@
    ],
    "pallet": "C2",
    "order": "stop-3-chilled",
-   "stop": "stop-3"
+   "stop": "stop-3",
+   "weight": 9.6
   },
   {
    "id": "c0204",
@@ -3420,7 +3623,8 @@
    ],
    "pallet": "C2",
    "order": "stop-1-chilled",
-   "stop": "stop-1"
+   "stop": "stop-1",
+   "weight": 9.6
   },
   {
    "id": "c0205",
@@ -3436,7 +3640,8 @@
    ],
    "pallet": "C2",
    "order": "stop-5-chilled",
-   "stop": "stop-5"
+   "stop": "stop-5",
+   "weight": 9.6
   },
   {
    "id": "c0206",
@@ -3452,7 +3657,8 @@
    ],
    "pallet": "C2",
    "order": "stop-1-chilled",
-   "stop": "stop-1"
+   "stop": "stop-1",
+   "weight": 9.6
   },
   {
    "id": "c0207",
@@ -3468,7 +3674,8 @@
    ],
    "pallet": "C2",
    "order": "stop-3-chilled",
-   "stop": "stop-3"
+   "stop": "stop-3",
+   "weight": 9.6
   },
   {
    "id": "c0208",
@@ -3484,7 +3691,8 @@
    ],
    "pallet": "C2",
    "order": "stop-3-chilled",
-   "stop": "stop-3"
+   "stop": "stop-3",
+   "weight": 9.6
   },
   {
    "id": "c0209",
@@ -3500,7 +3708,8 @@
    ],
    "pallet": "C2",
    "order": "stop-3-chilled",
-   "stop": "stop-3"
+   "stop": "stop-3",
+   "weight": 3.6
   },
   {
    "id": "c0210",
@@ -3516,7 +3725,8 @@
    ],
    "pallet": "C2",
    "order": "stop-5-chilled",
-   "stop": "stop-5"
+   "stop": "stop-5",
+   "weight": 3.6
   },
   {
    "id": "c0211",
@@ -3532,7 +3742,8 @@
    ],
    "pallet": "C2",
    "order": "stop-3-chilled",
-   "stop": "stop-3"
+   "stop": "stop-3",
+   "weight": 3.6
   },
   {
    "id": "c0212",
@@ -3548,7 +3759,8 @@
    ],
    "pallet": "C2",
    "order": "stop-3-chilled",
-   "stop": "stop-3"
+   "stop": "stop-3",
+   "weight": 3.6
   },
   {
    "id": "c0213",
@@ -3564,7 +3776,8 @@
    ],
    "pallet": "C2",
    "order": "stop-3-chilled",
-   "stop": "stop-3"
+   "stop": "stop-3",
+   "weight": 3.6
   },
   {
    "id": "c0214",
@@ -3580,7 +3793,8 @@
    ],
    "pallet": "C2",
    "order": "stop-3-chilled",
-   "stop": "stop-3"
+   "stop": "stop-3",
+   "weight": 3.6
   },
   {
    "id": "c0215",
@@ -3596,7 +3810,8 @@
    ],
    "pallet": "C2",
    "order": "stop-1-chilled",
-   "stop": "stop-1"
+   "stop": "stop-1",
+   "weight": 3.6
   },
   {
    "id": "c0216",
@@ -3612,7 +3827,8 @@
    ],
    "pallet": "C2",
    "order": "stop-5-chilled",
-   "stop": "stop-5"
+   "stop": "stop-5",
+   "weight": 3.6
   },
   {
    "id": "c0217",
@@ -3628,7 +3844,8 @@
    ],
    "pallet": "C2",
    "order": "stop-3-chilled",
-   "stop": "stop-3"
+   "stop": "stop-3",
+   "weight": 3.6
   },
   {
    "id": "c0218",
@@ -3644,7 +3861,8 @@
    ],
    "pallet": "C2",
    "order": "stop-2-chilled",
-   "stop": "stop-2"
+   "stop": "stop-2",
+   "weight": 3.6
   },
   {
    "id": "c0219",
@@ -3660,7 +3878,8 @@
    ],
    "pallet": "C2",
    "order": "stop-2-chilled",
-   "stop": "stop-2"
+   "stop": "stop-2",
+   "weight": 3.6
   },
   {
    "id": "c0220",
@@ -3676,7 +3895,8 @@
    ],
    "pallet": "C2",
    "order": "stop-2-chilled",
-   "stop": "stop-2"
+   "stop": "stop-2",
+   "weight": 3.6
   },
   {
    "id": "c0221",
@@ -3692,7 +3912,8 @@
    ],
    "pallet": "C2",
    "order": "stop-2-chilled",
-   "stop": "stop-2"
+   "stop": "stop-2",
+   "weight": 3.6
   },
   {
    "id": "c0222",
@@ -3708,7 +3929,8 @@
    ],
    "pallet": "C2",
    "order": "stop-2-chilled",
-   "stop": "stop-2"
+   "stop": "stop-2",
+   "weight": 3.6
   },
   {
    "id": "c0223",
@@ -3724,7 +3946,8 @@
    ],
    "pallet": "C2",
    "order": "stop-2-chilled",
-   "stop": "stop-2"
+   "stop": "stop-2",
+   "weight": 3.6
   },
   {
    "id": "c0224",
@@ -3740,7 +3963,8 @@
    ],
    "pallet": "C2",
    "order": "stop-2-chilled",
-   "stop": "stop-2"
+   "stop": "stop-2",
+   "weight": 3.6
   },
   {
    "id": "c0225",
@@ -3756,7 +3980,8 @@
    ],
    "pallet": "C2",
    "order": "stop-2-chilled",
-   "stop": "stop-2"
+   "stop": "stop-2",
+   "weight": 3.6
   },
   {
    "id": "c0226",
@@ -3772,7 +3997,8 @@
    ],
    "pallet": "C2",
    "order": "stop-2-chilled",
-   "stop": "stop-2"
+   "stop": "stop-2",
+   "weight": 3.6
   },
   {
    "id": "c0227",
@@ -3788,7 +4014,8 @@
    ],
    "pallet": "C2",
    "order": "stop-2-chilled",
-   "stop": "stop-2"
+   "stop": "stop-2",
+   "weight": 3.6
   },
   {
    "id": "c0228",
@@ -3804,7 +4031,8 @@
    ],
    "pallet": "C2",
    "order": "stop-5-chilled",
-   "stop": "stop-5"
+   "stop": "stop-5",
+   "weight": 3.6
   },
   {
    "id": "c0229",
@@ -3820,7 +4048,8 @@
    ],
    "pallet": "C2",
    "order": "stop-2-chilled",
-   "stop": "stop-2"
+   "stop": "stop-2",
+   "weight": 3.6
   },
   {
    "id": "c0230",
@@ -3836,7 +4065,8 @@
    ],
    "pallet": "C2",
    "order": "stop-2-chilled",
-   "stop": "stop-2"
+   "stop": "stop-2",
+   "weight": 3.6
   },
   {
    "id": "c0231",
@@ -3852,7 +4082,8 @@
    ],
    "pallet": "C2",
    "order": "stop-2-chilled",
-   "stop": "stop-2"
+   "stop": "stop-2",
+   "weight": 3.6
   },
   {
    "id": "c0232",
@@ -3868,7 +4099,8 @@
    ],
    "pallet": "C2",
    "order": "stop-2-chilled",
-   "stop": "stop-2"
+   "stop": "stop-2",
+   "weight": 3.6
   },
   {
    "id": "c0233",
@@ -3884,7 +4116,8 @@
    ],
    "pallet": "C2",
    "order": "stop-2-chilled",
-   "stop": "stop-2"
+   "stop": "stop-2",
+   "weight": 3.6
   },
   {
    "id": "c0234",
@@ -3900,7 +4133,8 @@
    ],
    "pallet": "C2",
    "order": "stop-1-chilled",
-   "stop": "stop-1"
+   "stop": "stop-1",
+   "weight": 3.6
   },
   {
    "id": "c0235",
@@ -3916,7 +4150,8 @@
    ],
    "pallet": "C2",
    "order": "stop-3-chilled",
-   "stop": "stop-3"
+   "stop": "stop-3",
+   "weight": 3.6
   },
   {
    "id": "c0236",
@@ -3932,7 +4167,8 @@
    ],
    "pallet": "C2",
    "order": "stop-1-chilled",
-   "stop": "stop-1"
+   "stop": "stop-1",
+   "weight": 3.6
   },
   {
    "id": "c0237",
@@ -3949,7 +4185,8 @@
    "pallet": "C2",
    "order": "stop-3-chilled",
    "stop": "stop-3",
-   "rotated": true
+   "rotated": true,
+   "weight": 9
   },
   {
    "id": "c0238",
@@ -3966,7 +4203,8 @@
    "pallet": "C2",
    "order": "stop-1-chilled",
    "stop": "stop-1",
-   "rotated": true
+   "rotated": true,
+   "weight": 9
   },
   {
    "id": "c0239",
@@ -3983,7 +4221,8 @@
    "pallet": "C2",
    "order": "stop-3-chilled",
    "stop": "stop-3",
-   "rotated": true
+   "rotated": true,
+   "weight": 9
   },
   {
    "id": "c0240",
@@ -4000,7 +4239,8 @@
    "pallet": "C2",
    "order": "stop-1-chilled",
    "stop": "stop-1",
-   "rotated": true
+   "rotated": true,
+   "weight": 9
   },
   {
    "id": "c0241",
@@ -4017,7 +4257,8 @@
    "pallet": "C2",
    "order": "stop-1-chilled",
    "stop": "stop-1",
-   "rotated": true
+   "rotated": true,
+   "weight": 9
   },
   {
    "id": "c0242",
@@ -4034,7 +4275,8 @@
    "pallet": "C2",
    "order": "stop-1-chilled",
    "stop": "stop-1",
-   "rotated": true
+   "rotated": true,
+   "weight": 9
   },
   {
    "id": "c0243",
@@ -4051,7 +4293,8 @@
    "pallet": "C2",
    "order": "stop-1-chilled",
    "stop": "stop-1",
-   "rotated": true
+   "rotated": true,
+   "weight": 9
   },
   {
    "id": "c0244",
@@ -4068,7 +4311,8 @@
    "pallet": "C2",
    "order": "stop-1-chilled",
    "stop": "stop-1",
-   "rotated": true
+   "rotated": true,
+   "weight": 9
   },
   {
    "id": "c0245",
@@ -4085,7 +4329,8 @@
    "pallet": "C2",
    "order": "stop-1-chilled",
    "stop": "stop-1",
-   "rotated": true
+   "rotated": true,
+   "weight": 9
   },
   {
    "id": "c0246",
@@ -4102,7 +4347,8 @@
    "pallet": "C2",
    "order": "stop-1-chilled",
    "stop": "stop-1",
-   "rotated": true
+   "rotated": true,
+   "weight": 9
   },
   {
    "id": "c0247",
@@ -4119,7 +4365,8 @@
    "pallet": "C2",
    "order": "stop-1-chilled",
    "stop": "stop-1",
-   "rotated": true
+   "rotated": true,
+   "weight": 9
   },
   {
    "id": "c0248",
@@ -4136,7 +4383,8 @@
    "pallet": "C2",
    "order": "stop-1-chilled",
    "stop": "stop-1",
-   "rotated": true
+   "rotated": true,
+   "weight": 9
   },
   {
    "id": "c0249",
@@ -4153,7 +4401,8 @@
    "pallet": "C2",
    "order": "stop-1-chilled",
    "stop": "stop-1",
-   "rotated": true
+   "rotated": true,
+   "weight": 9
   },
   {
    "id": "c0250",
@@ -4170,7 +4419,8 @@
    "pallet": "C3",
    "order": "stop-3-chilled",
    "stop": "stop-3",
-   "rotated": true
+   "rotated": true,
+   "weight": 9
   },
   {
    "id": "c0251",
@@ -4187,7 +4437,8 @@
    "pallet": "C3",
    "order": "stop-3-chilled",
    "stop": "stop-3",
-   "rotated": true
+   "rotated": true,
+   "weight": 9
   },
   {
    "id": "c0252",
@@ -4204,7 +4455,8 @@
    "pallet": "C3",
    "order": "stop-3-chilled",
    "stop": "stop-3",
-   "rotated": true
+   "rotated": true,
+   "weight": 9
   },
   {
    "id": "c0253",
@@ -4221,7 +4473,8 @@
    "pallet": "C3",
    "order": "stop-3-chilled",
    "stop": "stop-3",
-   "rotated": true
+   "rotated": true,
+   "weight": 9
   },
   {
    "id": "c0254",
@@ -4238,7 +4491,8 @@
    "pallet": "C3",
    "order": "stop-3-chilled",
    "stop": "stop-3",
-   "rotated": true
+   "rotated": true,
+   "weight": 9
   },
   {
    "id": "c0255",
@@ -4255,7 +4509,8 @@
    "pallet": "C3",
    "order": "stop-2-chilled",
    "stop": "stop-2",
-   "rotated": true
+   "rotated": true,
+   "weight": 9
   },
   {
    "id": "c0256",
@@ -4271,7 +4526,8 @@
    ],
    "pallet": "C3",
    "order": "stop-3-chilled",
-   "stop": "stop-3"
+   "stop": "stop-3",
+   "weight": 9.6
   },
   {
    "id": "c0257",
@@ -4287,7 +4543,8 @@
    ],
    "pallet": "C3",
    "order": "stop-3-chilled",
-   "stop": "stop-3"
+   "stop": "stop-3",
+   "weight": 9.6
   },
   {
    "id": "c0258",
@@ -4303,7 +4560,8 @@
    ],
    "pallet": "C3",
    "order": "stop-3-chilled",
-   "stop": "stop-3"
+   "stop": "stop-3",
+   "weight": 9.6
   },
   {
    "id": "c0259",
@@ -4319,7 +4577,8 @@
    ],
    "pallet": "C3",
    "order": "stop-1-chilled",
-   "stop": "stop-1"
+   "stop": "stop-1",
+   "weight": 9.6
   },
   {
    "id": "c0260",
@@ -4335,7 +4594,8 @@
    ],
    "pallet": "C3",
    "order": "stop-3-chilled",
-   "stop": "stop-3"
+   "stop": "stop-3",
+   "weight": 9.6
   },
   {
    "id": "c0261",
@@ -4351,7 +4611,8 @@
    ],
    "pallet": "C3",
    "order": "stop-3-chilled",
-   "stop": "stop-3"
+   "stop": "stop-3",
+   "weight": 9.6
   },
   {
    "id": "c0262",
@@ -4367,7 +4628,8 @@
    ],
    "pallet": "C3",
    "order": "stop-3-chilled",
-   "stop": "stop-3"
+   "stop": "stop-3",
+   "weight": 9.6
   },
   {
    "id": "c0263",
@@ -4383,7 +4645,8 @@
    ],
    "pallet": "C3",
    "order": "stop-2-chilled",
-   "stop": "stop-2"
+   "stop": "stop-2",
+   "weight": 9.6
   },
   {
    "id": "c0264",
@@ -4399,7 +4662,8 @@
    ],
    "pallet": "C3",
    "order": "stop-2-chilled",
-   "stop": "stop-2"
+   "stop": "stop-2",
+   "weight": 9.6
   },
   {
    "id": "c0265",
@@ -4416,7 +4680,8 @@
    "pallet": "C3",
    "order": "stop-2-chilled",
    "stop": "stop-2",
-   "rotated": true
+   "rotated": true,
+   "weight": 9
   },
   {
    "id": "c0266",
@@ -4433,7 +4698,8 @@
    "pallet": "C3",
    "order": "stop-2-chilled",
    "stop": "stop-2",
-   "rotated": true
+   "rotated": true,
+   "weight": 9
   },
   {
    "id": "c0267",
@@ -4450,7 +4716,8 @@
    "pallet": "C3",
    "order": "stop-2-chilled",
    "stop": "stop-2",
-   "rotated": true
+   "rotated": true,
+   "weight": 9
   },
   {
    "id": "c0268",
@@ -4467,7 +4734,8 @@
    "pallet": "C3",
    "order": "stop-2-chilled",
    "stop": "stop-2",
-   "rotated": true
+   "rotated": true,
+   "weight": 9
   },
   {
    "id": "c0269",
@@ -4484,7 +4752,8 @@
    "pallet": "C3",
    "order": "stop-2-chilled",
    "stop": "stop-2",
-   "rotated": true
+   "rotated": true,
+   "weight": 9
   },
   {
    "id": "c0270",
@@ -4501,7 +4770,8 @@
    "pallet": "C3",
    "order": "stop-3-chilled",
    "stop": "stop-3",
-   "rotated": true
+   "rotated": true,
+   "weight": 9
   },
   {
    "id": "c0271",
@@ -4518,7 +4788,8 @@
    "pallet": "C3",
    "order": "stop-2-chilled",
    "stop": "stop-2",
-   "rotated": true
+   "rotated": true,
+   "weight": 9
   },
   {
    "id": "c0272",
@@ -4535,7 +4806,8 @@
    "pallet": "C3",
    "order": "stop-2-chilled",
    "stop": "stop-2",
-   "rotated": true
+   "rotated": true,
+   "weight": 9
   },
   {
    "id": "c0273",
@@ -4552,7 +4824,8 @@
    "pallet": "C3",
    "order": "stop-2-chilled",
    "stop": "stop-2",
-   "rotated": true
+   "rotated": true,
+   "weight": 9
   },
   {
    "id": "c0274",
@@ -4569,7 +4842,8 @@
    "pallet": "C3",
    "order": "stop-2-chilled",
    "stop": "stop-2",
-   "rotated": true
+   "rotated": true,
+   "weight": 9
   },
   {
    "id": "c0275",
@@ -4586,7 +4860,8 @@
    "pallet": "C3",
    "order": "stop-1-chilled",
    "stop": "stop-1",
-   "rotated": true
+   "rotated": true,
+   "weight": 9
   },
   {
    "id": "c0276",
@@ -4603,7 +4878,8 @@
    "pallet": "C3",
    "order": "stop-1-chilled",
    "stop": "stop-1",
-   "rotated": true
+   "rotated": true,
+   "weight": 9
   },
   {
    "id": "c0277",
@@ -4620,7 +4896,8 @@
    "pallet": "C3",
    "order": "stop-3-chilled",
    "stop": "stop-3",
-   "rotated": true
+   "rotated": true,
+   "weight": 9
   },
   {
    "id": "c0278",
@@ -4637,7 +4914,8 @@
    "pallet": "C3",
    "order": "stop-1-chilled",
    "stop": "stop-1",
-   "rotated": true
+   "rotated": true,
+   "weight": 9
   },
   {
    "id": "c0279",
@@ -4654,7 +4932,8 @@
    "pallet": "C3",
    "order": "stop-1-chilled",
    "stop": "stop-1",
-   "rotated": true
+   "rotated": true,
+   "weight": 9
   },
   {
    "id": "c0280",
@@ -4671,7 +4950,8 @@
    "pallet": "C3",
    "order": "stop-1-chilled",
    "stop": "stop-1",
-   "rotated": true
+   "rotated": true,
+   "weight": 9
   },
   {
    "id": "c0281",
@@ -4688,7 +4968,8 @@
    "pallet": "C3",
    "order": "stop-1-chilled",
    "stop": "stop-1",
-   "rotated": true
+   "rotated": true,
+   "weight": 9
   },
   {
    "id": "c0282",
@@ -4704,7 +4985,8 @@
    ],
    "pallet": "C3",
    "order": "stop-1-chilled",
-   "stop": "stop-1"
+   "stop": "stop-1",
+   "weight": 9.6
   },
   {
    "id": "c0283",
@@ -4720,7 +5002,8 @@
    ],
    "pallet": "C3",
    "order": "stop-1-chilled",
-   "stop": "stop-1"
+   "stop": "stop-1",
+   "weight": 9.6
   },
   {
    "id": "c0284",
@@ -4736,7 +5019,8 @@
    ],
    "pallet": "C3",
    "order": "stop-1-chilled",
-   "stop": "stop-1"
+   "stop": "stop-1",
+   "weight": 9.6
   },
   {
    "id": "c0285",
@@ -4752,7 +5036,8 @@
    ],
    "pallet": "C3",
    "order": "stop-1-chilled",
-   "stop": "stop-1"
+   "stop": "stop-1",
+   "weight": 9.6
   },
   {
    "id": "c0286",
@@ -4768,7 +5053,8 @@
    ],
    "pallet": "C3",
    "order": "stop-1-chilled",
-   "stop": "stop-1"
+   "stop": "stop-1",
+   "weight": 9.6
   },
   {
    "id": "c0287",
@@ -4784,7 +5070,8 @@
    ],
    "pallet": "A1",
    "order": "stop-4-ambient",
-   "stop": "stop-4"
+   "stop": "stop-4",
+   "weight": 3.6
   },
   {
    "id": "c0288",
@@ -4800,7 +5087,8 @@
    ],
    "pallet": "A1",
    "order": "stop-4-ambient",
-   "stop": "stop-4"
+   "stop": "stop-4",
+   "weight": 3.6
   },
   {
    "id": "c0289",
@@ -4816,7 +5104,8 @@
    ],
    "pallet": "A1",
    "order": "stop-4-ambient",
-   "stop": "stop-4"
+   "stop": "stop-4",
+   "weight": 3.6
   },
   {
    "id": "c0290",
@@ -4832,7 +5121,8 @@
    ],
    "pallet": "A1",
    "order": "stop-1-ambient",
-   "stop": "stop-1"
+   "stop": "stop-1",
+   "weight": 3.6
   },
   {
    "id": "c0291",
@@ -4848,7 +5138,8 @@
    ],
    "pallet": "A1",
    "order": "stop-4-ambient",
-   "stop": "stop-4"
+   "stop": "stop-4",
+   "weight": 3.6
   },
   {
    "id": "c0292",
@@ -4864,7 +5155,8 @@
    ],
    "pallet": "A1",
    "order": "stop-4-ambient",
-   "stop": "stop-4"
+   "stop": "stop-4",
+   "weight": 3.6
   },
   {
    "id": "c0293",
@@ -4880,7 +5172,8 @@
    ],
    "pallet": "A1",
    "order": "stop-4-ambient",
-   "stop": "stop-4"
+   "stop": "stop-4",
+   "weight": 3.6
   },
   {
    "id": "c0294",
@@ -4896,7 +5189,8 @@
    ],
    "pallet": "A1",
    "order": "stop-4-ambient",
-   "stop": "stop-4"
+   "stop": "stop-4",
+   "weight": 3.6
   },
   {
    "id": "c0295",
@@ -4912,7 +5206,8 @@
    ],
    "pallet": "A1",
    "order": "stop-4-ambient",
-   "stop": "stop-4"
+   "stop": "stop-4",
+   "weight": 3.6
   },
   {
    "id": "c0296",
@@ -4928,7 +5223,8 @@
    ],
    "pallet": "A1",
    "order": "stop-1-ambient",
-   "stop": "stop-1"
+   "stop": "stop-1",
+   "weight": 3.6
   },
   {
    "id": "c0297",
@@ -4944,7 +5240,8 @@
    ],
    "pallet": "A1",
    "order": "stop-4-ambient",
-   "stop": "stop-4"
+   "stop": "stop-4",
+   "weight": 3.6
   },
   {
    "id": "c0298",
@@ -4960,7 +5257,8 @@
    ],
    "pallet": "A1",
    "order": "stop-4-ambient",
-   "stop": "stop-4"
+   "stop": "stop-4",
+   "weight": 3.6
   },
   {
    "id": "c0299",
@@ -4976,7 +5274,8 @@
    ],
    "pallet": "A1",
    "order": "stop-4-ambient",
-   "stop": "stop-4"
+   "stop": "stop-4",
+   "weight": 3.6
   },
   {
    "id": "c0300",
@@ -4992,7 +5291,8 @@
    ],
    "pallet": "A1",
    "order": "stop-4-ambient",
-   "stop": "stop-4"
+   "stop": "stop-4",
+   "weight": 3.6
   },
   {
    "id": "c0301",
@@ -5008,7 +5308,8 @@
    ],
    "pallet": "A1",
    "order": "stop-4-ambient",
-   "stop": "stop-4"
+   "stop": "stop-4",
+   "weight": 3.6
   },
   {
    "id": "c0302",
@@ -5024,7 +5325,8 @@
    ],
    "pallet": "A1",
    "order": "stop-4-ambient",
-   "stop": "stop-4"
+   "stop": "stop-4",
+   "weight": 3.6
   },
   {
    "id": "c0303",
@@ -5040,7 +5342,8 @@
    ],
    "pallet": "A1",
    "order": "stop-4-ambient",
-   "stop": "stop-4"
+   "stop": "stop-4",
+   "weight": 3.6
   },
   {
    "id": "c0304",
@@ -5056,7 +5359,8 @@
    ],
    "pallet": "A1",
    "order": "stop-4-ambient",
-   "stop": "stop-4"
+   "stop": "stop-4",
+   "weight": 3.6
   },
   {
    "id": "c0305",
@@ -5072,7 +5376,8 @@
    ],
    "pallet": "A1",
    "order": "stop-3-ambient",
-   "stop": "stop-3"
+   "stop": "stop-3",
+   "weight": 3.6
   },
   {
    "id": "c0306",
@@ -5088,7 +5393,8 @@
    ],
    "pallet": "A1",
    "order": "stop-3-ambient",
-   "stop": "stop-3"
+   "stop": "stop-3",
+   "weight": 3.6
   },
   {
    "id": "c0307",
@@ -5104,7 +5410,8 @@
    ],
    "pallet": "A1",
    "order": "stop-3-ambient",
-   "stop": "stop-3"
+   "stop": "stop-3",
+   "weight": 3.6
   },
   {
    "id": "c0308",
@@ -5120,7 +5427,8 @@
    ],
    "pallet": "A1",
    "order": "stop-3-ambient",
-   "stop": "stop-3"
+   "stop": "stop-3",
+   "weight": 3.6
   },
   {
    "id": "c0309",
@@ -5136,7 +5444,8 @@
    ],
    "pallet": "A1",
    "order": "stop-3-ambient",
-   "stop": "stop-3"
+   "stop": "stop-3",
+   "weight": 3.6
   },
   {
    "id": "c0310",
@@ -5152,7 +5461,8 @@
    ],
    "pallet": "A1",
    "order": "stop-3-ambient",
-   "stop": "stop-3"
+   "stop": "stop-3",
+   "weight": 3.6
   },
   {
    "id": "c0311",
@@ -5168,7 +5478,8 @@
    ],
    "pallet": "A1",
    "order": "stop-3-ambient",
-   "stop": "stop-3"
+   "stop": "stop-3",
+   "weight": 3.6
   },
   {
    "id": "c0312",
@@ -5184,7 +5495,8 @@
    ],
    "pallet": "A1",
    "order": "stop-1-ambient",
-   "stop": "stop-1"
+   "stop": "stop-1",
+   "weight": 3.6
   },
   {
    "id": "c0313",
@@ -5200,7 +5512,8 @@
    ],
    "pallet": "A1",
    "order": "stop-3-ambient",
-   "stop": "stop-3"
+   "stop": "stop-3",
+   "weight": 14.4
   },
   {
    "id": "c0314",
@@ -5216,7 +5529,8 @@
    ],
    "pallet": "A1",
    "order": "stop-3-ambient",
-   "stop": "stop-3"
+   "stop": "stop-3",
+   "weight": 14.4
   },
   {
    "id": "c0315",
@@ -5232,7 +5546,8 @@
    ],
    "pallet": "A1",
    "order": "stop-3-ambient",
-   "stop": "stop-3"
+   "stop": "stop-3",
+   "weight": 14.4
   },
   {
    "id": "c0316",
@@ -5248,7 +5563,8 @@
    ],
    "pallet": "A1",
    "order": "stop-1-ambient",
-   "stop": "stop-1"
+   "stop": "stop-1",
+   "weight": 14.4
   },
   {
    "id": "c0317",
@@ -5264,7 +5580,8 @@
    ],
    "pallet": "A1",
    "order": "stop-3-ambient",
-   "stop": "stop-3"
+   "stop": "stop-3",
+   "weight": 14.4
   },
   {
    "id": "c0318",
@@ -5280,7 +5597,8 @@
    ],
    "pallet": "A1",
    "order": "stop-3-ambient",
-   "stop": "stop-3"
+   "stop": "stop-3",
+   "weight": 14.4
   },
   {
    "id": "c0319",
@@ -5296,7 +5614,8 @@
    ],
    "pallet": "A1",
    "order": "stop-3-ambient",
-   "stop": "stop-3"
+   "stop": "stop-3",
+   "weight": 3.6
   },
   {
    "id": "c0320",
@@ -5312,7 +5631,8 @@
    ],
    "pallet": "A1",
    "order": "stop-3-ambient",
-   "stop": "stop-3"
+   "stop": "stop-3",
+   "weight": 3.6
   },
   {
    "id": "c0321",
@@ -5328,7 +5648,8 @@
    ],
    "pallet": "A1",
    "order": "stop-3-ambient",
-   "stop": "stop-3"
+   "stop": "stop-3",
+   "weight": 3.6
   },
   {
    "id": "c0322",
@@ -5344,7 +5665,8 @@
    ],
    "pallet": "A1",
    "order": "stop-3-ambient",
-   "stop": "stop-3"
+   "stop": "stop-3",
+   "weight": 3.6
   },
   {
    "id": "c0323",
@@ -5360,7 +5682,8 @@
    ],
    "pallet": "A1",
    "order": "stop-1-ambient",
-   "stop": "stop-1"
+   "stop": "stop-1",
+   "weight": 3.6
   },
   {
    "id": "c0324",
@@ -5376,7 +5699,8 @@
    ],
    "pallet": "A1",
    "order": "stop-1-ambient",
-   "stop": "stop-1"
+   "stop": "stop-1",
+   "weight": 3.6
   },
   {
    "id": "c0325",
@@ -5392,7 +5716,8 @@
    ],
    "pallet": "A1",
    "order": "stop-1-ambient",
-   "stop": "stop-1"
+   "stop": "stop-1",
+   "weight": 3.6
   },
   {
    "id": "c0326",
@@ -5408,7 +5733,8 @@
    ],
    "pallet": "A1",
    "order": "stop-1-ambient",
-   "stop": "stop-1"
+   "stop": "stop-1",
+   "weight": 3.6
   },
   {
    "id": "c0327",
@@ -5424,7 +5750,8 @@
    ],
    "pallet": "A1",
    "order": "stop-3-ambient",
-   "stop": "stop-3"
+   "stop": "stop-3",
+   "weight": 3.6
   },
   {
    "id": "c0328",
@@ -5440,7 +5767,8 @@
    ],
    "pallet": "A1",
    "order": "stop-1-ambient",
-   "stop": "stop-1"
+   "stop": "stop-1",
+   "weight": 3.6
   },
   {
    "id": "c0329",
@@ -5456,7 +5784,8 @@
    ],
    "pallet": "A1",
    "order": "stop-1-ambient",
-   "stop": "stop-1"
+   "stop": "stop-1",
+   "weight": 3.6
   },
   {
    "id": "c0330",
@@ -5472,7 +5801,8 @@
    ],
    "pallet": "A1",
    "order": "stop-1-ambient",
-   "stop": "stop-1"
+   "stop": "stop-1",
+   "weight": 3.6
   },
   {
    "id": "c0331",
@@ -5488,7 +5818,8 @@
    ],
    "pallet": "A1",
    "order": "stop-1-ambient",
-   "stop": "stop-1"
+   "stop": "stop-1",
+   "weight": 3.6
   },
   {
    "id": "c0332",
@@ -5505,7 +5836,8 @@
    "pallet": "A1",
    "order": "stop-3-ambient",
    "stop": "stop-3",
-   "rotated": true
+   "rotated": true,
+   "weight": 9
   },
   {
    "id": "c0333",
@@ -5522,7 +5854,8 @@
    "pallet": "A1",
    "order": "stop-1-ambient",
    "stop": "stop-1",
-   "rotated": true
+   "rotated": true,
+   "weight": 9
   },
   {
    "id": "c0334",
@@ -5539,7 +5872,8 @@
    "pallet": "A1",
    "order": "stop-4-ambient",
    "stop": "stop-4",
-   "rotated": true
+   "rotated": true,
+   "weight": 9
   },
   {
    "id": "c0335",
@@ -5556,7 +5890,8 @@
    "pallet": "A1",
    "order": "stop-1-ambient",
    "stop": "stop-1",
-   "rotated": true
+   "rotated": true,
+   "weight": 9
   },
   {
    "id": "c0336",
@@ -5573,7 +5908,8 @@
    "pallet": "A1",
    "order": "stop-1-ambient",
    "stop": "stop-1",
-   "rotated": true
+   "rotated": true,
+   "weight": 9
   },
   {
    "id": "c0337",
@@ -5590,7 +5926,8 @@
    "pallet": "A1",
    "order": "stop-4-ambient",
    "stop": "stop-4",
-   "rotated": true
+   "rotated": true,
+   "weight": 9
   },
   {
    "id": "c0338",
@@ -5607,7 +5944,8 @@
    "pallet": "A1",
    "order": "stop-1-ambient",
    "stop": "stop-1",
-   "rotated": true
+   "rotated": true,
+   "weight": 9
   },
   {
    "id": "c0339",
@@ -5624,7 +5962,8 @@
    "pallet": "A1",
    "order": "stop-1-ambient",
    "stop": "stop-1",
-   "rotated": true
+   "rotated": true,
+   "weight": 9
   },
   {
    "id": "c0340",
@@ -5640,7 +5979,8 @@
    ],
    "pallet": "A2",
    "order": "stop-6-ambient",
-   "stop": "stop-6"
+   "stop": "stop-6",
+   "weight": 3.6
   },
   {
    "id": "c0341",
@@ -5656,7 +5996,8 @@
    ],
    "pallet": "A2",
    "order": "stop-6-ambient",
-   "stop": "stop-6"
+   "stop": "stop-6",
+   "weight": 3.6
   },
   {
    "id": "c0342",
@@ -5672,7 +6013,8 @@
    ],
    "pallet": "A2",
    "order": "stop-6-ambient",
-   "stop": "stop-6"
+   "stop": "stop-6",
+   "weight": 3.6
   },
   {
    "id": "c0343",
@@ -5688,7 +6030,8 @@
    ],
    "pallet": "A2",
    "order": "stop-4-ambient",
-   "stop": "stop-4"
+   "stop": "stop-4",
+   "weight": 3.6
   },
   {
    "id": "c0344",
@@ -5704,7 +6047,8 @@
    ],
    "pallet": "A2",
    "order": "stop-4-ambient",
-   "stop": "stop-4"
+   "stop": "stop-4",
+   "weight": 3.6
   },
   {
    "id": "c0345",
@@ -5720,7 +6064,8 @@
    ],
    "pallet": "A2",
    "order": "stop-6-ambient",
-   "stop": "stop-6"
+   "stop": "stop-6",
+   "weight": 3.6
   },
   {
    "id": "c0346",
@@ -5736,7 +6081,8 @@
    ],
    "pallet": "A2",
    "order": "stop-6-ambient",
-   "stop": "stop-6"
+   "stop": "stop-6",
+   "weight": 3.6
   },
   {
    "id": "c0347",
@@ -5752,7 +6098,8 @@
    ],
    "pallet": "A2",
    "order": "stop-6-ambient",
-   "stop": "stop-6"
+   "stop": "stop-6",
+   "weight": 3.6
   },
   {
    "id": "c0348",
@@ -5768,7 +6115,8 @@
    ],
    "pallet": "A2",
    "order": "stop-6-ambient",
-   "stop": "stop-6"
+   "stop": "stop-6",
+   "weight": 3.6
   },
   {
    "id": "c0349",
@@ -5784,7 +6132,8 @@
    ],
    "pallet": "A2",
    "order": "stop-6-ambient",
-   "stop": "stop-6"
+   "stop": "stop-6",
+   "weight": 3.6
   },
   {
    "id": "c0350",
@@ -5800,7 +6149,8 @@
    ],
    "pallet": "A2",
    "order": "stop-6-ambient",
-   "stop": "stop-6"
+   "stop": "stop-6",
+   "weight": 3.6
   },
   {
    "id": "c0351",
@@ -5816,7 +6166,8 @@
    ],
    "pallet": "A2",
    "order": "stop-6-ambient",
-   "stop": "stop-6"
+   "stop": "stop-6",
+   "weight": 3.6
   },
   {
    "id": "c0352",
@@ -5832,7 +6183,8 @@
    ],
    "pallet": "A2",
    "order": "stop-6-ambient",
-   "stop": "stop-6"
+   "stop": "stop-6",
+   "weight": 3.6
   },
   {
    "id": "c0353",
@@ -5848,7 +6200,8 @@
    ],
    "pallet": "A2",
    "order": "stop-6-ambient",
-   "stop": "stop-6"
+   "stop": "stop-6",
+   "weight": 3.6
   },
   {
    "id": "c0354",
@@ -5864,7 +6217,8 @@
    ],
    "pallet": "A2",
    "order": "stop-6-ambient",
-   "stop": "stop-6"
+   "stop": "stop-6",
+   "weight": 3.6
   },
   {
    "id": "c0355",
@@ -5881,7 +6235,8 @@
    "pallet": "A2",
    "order": "stop-6-ambient",
    "stop": "stop-6",
-   "rotated": true
+   "rotated": true,
+   "weight": 9
   },
   {
    "id": "c0356",
@@ -5898,7 +6253,8 @@
    "pallet": "A2",
    "order": "stop-3-ambient",
    "stop": "stop-3",
-   "rotated": true
+   "rotated": true,
+   "weight": 9
   },
   {
    "id": "c0357",
@@ -5915,7 +6271,8 @@
    "pallet": "A2",
    "order": "stop-4-ambient",
    "stop": "stop-4",
-   "rotated": true
+   "rotated": true,
+   "weight": 9
   },
   {
    "id": "c0358",
@@ -5932,7 +6289,8 @@
    "pallet": "A2",
    "order": "stop-4-ambient",
    "stop": "stop-4",
-   "rotated": true
+   "rotated": true,
+   "weight": 9
   },
   {
    "id": "c0359",
@@ -5949,7 +6307,8 @@
    "pallet": "A2",
    "order": "stop-6-ambient",
    "stop": "stop-6",
-   "rotated": true
+   "rotated": true,
+   "weight": 9
   },
   {
    "id": "c0360",
@@ -5966,7 +6325,8 @@
    "pallet": "A2",
    "order": "stop-4-ambient",
    "stop": "stop-4",
-   "rotated": true
+   "rotated": true,
+   "weight": 9
   },
   {
    "id": "c0361",
@@ -5983,7 +6343,8 @@
    "pallet": "A2",
    "order": "stop-4-ambient",
    "stop": "stop-4",
-   "rotated": true
+   "rotated": true,
+   "weight": 9
   },
   {
    "id": "c0362",
@@ -6000,7 +6361,8 @@
    "pallet": "A2",
    "order": "stop-4-ambient",
    "stop": "stop-4",
-   "rotated": true
+   "rotated": true,
+   "weight": 9
   },
   {
    "id": "c0363",
@@ -6016,7 +6378,8 @@
    ],
    "pallet": "A2",
    "order": "stop-3-ambient",
-   "stop": "stop-3"
+   "stop": "stop-3",
+   "weight": 3.6
   },
   {
    "id": "c0364",
@@ -6032,7 +6395,8 @@
    ],
    "pallet": "A2",
    "order": "stop-4-ambient",
-   "stop": "stop-4"
+   "stop": "stop-4",
+   "weight": 3.6
   },
   {
    "id": "c0365",
@@ -6048,7 +6412,8 @@
    ],
    "pallet": "A2",
    "order": "stop-6-ambient",
-   "stop": "stop-6"
+   "stop": "stop-6",
+   "weight": 3.6
   },
   {
    "id": "c0366",
@@ -6064,7 +6429,8 @@
    ],
    "pallet": "A2",
    "order": "stop-4-ambient",
-   "stop": "stop-4"
+   "stop": "stop-4",
+   "weight": 3.6
   },
   {
    "id": "c0367",
@@ -6080,7 +6446,8 @@
    ],
    "pallet": "A2",
    "order": "stop-4-ambient",
-   "stop": "stop-4"
+   "stop": "stop-4",
+   "weight": 3.6
   },
   {
    "id": "c0368",
@@ -6096,7 +6463,8 @@
    ],
    "pallet": "A2",
    "order": "stop-4-ambient",
-   "stop": "stop-4"
+   "stop": "stop-4",
+   "weight": 3.6
   },
   {
    "id": "c0369",
@@ -6112,7 +6480,8 @@
    ],
    "pallet": "A2",
    "order": "stop-4-ambient",
-   "stop": "stop-4"
+   "stop": "stop-4",
+   "weight": 3.6
   },
   {
    "id": "c0370",
@@ -6128,7 +6497,8 @@
    ],
    "pallet": "A2",
    "order": "stop-4-ambient",
-   "stop": "stop-4"
+   "stop": "stop-4",
+   "weight": 3.6
   },
   {
    "id": "c0371",
@@ -6144,7 +6514,8 @@
    ],
    "pallet": "A2",
    "order": "stop-3-ambient",
-   "stop": "stop-3"
+   "stop": "stop-3",
+   "weight": 3.6
   },
   {
    "id": "c0372",
@@ -6160,7 +6531,8 @@
    ],
    "pallet": "A2",
    "order": "stop-3-ambient",
-   "stop": "stop-3"
+   "stop": "stop-3",
+   "weight": 3.6
   },
   {
    "id": "c0373",
@@ -6176,7 +6548,8 @@
    ],
    "pallet": "A2",
    "order": "stop-3-ambient",
-   "stop": "stop-3"
+   "stop": "stop-3",
+   "weight": 3.6
   },
   {
    "id": "c0374",
@@ -6192,7 +6565,8 @@
    ],
    "pallet": "A2",
    "order": "stop-3-ambient",
-   "stop": "stop-3"
+   "stop": "stop-3",
+   "weight": 3.6
   },
   {
    "id": "c0375",
@@ -6208,7 +6582,8 @@
    ],
    "pallet": "A2",
    "order": "stop-3-ambient",
-   "stop": "stop-3"
+   "stop": "stop-3",
+   "weight": 3.6
   },
   {
    "id": "c0376",
@@ -6224,7 +6599,8 @@
    ],
    "pallet": "A2",
    "order": "stop-3-ambient",
-   "stop": "stop-3"
+   "stop": "stop-3",
+   "weight": 3.6
   },
   {
    "id": "c0377",
@@ -6240,7 +6616,8 @@
    ],
    "pallet": "A2",
    "order": "stop-3-ambient",
-   "stop": "stop-3"
+   "stop": "stop-3",
+   "weight": 3.6
   },
   {
    "id": "c0378",
@@ -6257,7 +6634,8 @@
    "pallet": "A2",
    "order": "stop-3-ambient",
    "stop": "stop-3",
-   "rotated": true
+   "rotated": true,
+   "weight": 9
   },
   {
    "id": "c0379",
@@ -6274,7 +6652,8 @@
    "pallet": "A2",
    "order": "stop-4-ambient",
    "stop": "stop-4",
-   "rotated": true
+   "rotated": true,
+   "weight": 9
   },
   {
    "id": "c0380",
@@ -6291,7 +6670,8 @@
    "pallet": "A2",
    "order": "stop-3-ambient",
    "stop": "stop-3",
-   "rotated": true
+   "rotated": true,
+   "weight": 9
   },
   {
    "id": "c0381",
@@ -6308,7 +6688,8 @@
    "pallet": "A2",
    "order": "stop-3-ambient",
    "stop": "stop-3",
-   "rotated": true
+   "rotated": true,
+   "weight": 9
   },
   {
    "id": "c0382",
@@ -6325,7 +6706,8 @@
    "pallet": "A2",
    "order": "stop-3-ambient",
    "stop": "stop-3",
-   "rotated": true
+   "rotated": true,
+   "weight": 9
   },
   {
    "id": "c0383",
@@ -6342,7 +6724,8 @@
    "pallet": "A2",
    "order": "stop-3-ambient",
    "stop": "stop-3",
-   "rotated": true
+   "rotated": true,
+   "weight": 9
   },
   {
    "id": "c0384",
@@ -6359,7 +6742,8 @@
    "pallet": "A2",
    "order": "stop-4-ambient",
    "stop": "stop-4",
-   "rotated": true
+   "rotated": true,
+   "weight": 9
   },
   {
    "id": "c0385",
@@ -6376,7 +6760,8 @@
    "pallet": "A2",
    "order": "stop-3-ambient",
    "stop": "stop-3",
-   "rotated": true
+   "rotated": true,
+   "weight": 9
   },
   {
    "id": "c0386",
@@ -6392,7 +6777,8 @@
    ],
    "pallet": "A3",
    "order": "stop-4-ambient",
-   "stop": "stop-4"
+   "stop": "stop-4",
+   "weight": 14.4
   },
   {
    "id": "c0387",
@@ -6408,7 +6794,8 @@
    ],
    "pallet": "A3",
    "order": "stop-4-ambient",
-   "stop": "stop-4"
+   "stop": "stop-4",
+   "weight": 14.4
   },
   {
    "id": "c0388",
@@ -6424,7 +6811,8 @@
    ],
    "pallet": "A3",
    "order": "stop-4-ambient",
-   "stop": "stop-4"
+   "stop": "stop-4",
+   "weight": 14.4
   },
   {
    "id": "c0389",
@@ -6440,7 +6828,8 @@
    ],
    "pallet": "A3",
    "order": "stop-3-ambient",
-   "stop": "stop-3"
+   "stop": "stop-3",
+   "weight": 14.4
   },
   {
    "id": "c0390",
@@ -6457,7 +6846,8 @@
    "pallet": "A3",
    "order": "stop-4-ambient",
    "stop": "stop-4",
-   "rotated": true
+   "rotated": true,
+   "weight": 9
   },
   {
    "id": "c0391",
@@ -6474,7 +6864,8 @@
    "pallet": "A3",
    "order": "stop-4-ambient",
    "stop": "stop-4",
-   "rotated": true
+   "rotated": true,
+   "weight": 9
   },
   {
    "id": "c0392",
@@ -6491,7 +6882,8 @@
    "pallet": "A3",
    "order": "stop-4-ambient",
    "stop": "stop-4",
-   "rotated": true
+   "rotated": true,
+   "weight": 9
   },
   {
    "id": "c0393",
@@ -6508,7 +6900,8 @@
    "pallet": "A3",
    "order": "stop-4-ambient",
    "stop": "stop-4",
-   "rotated": true
+   "rotated": true,
+   "weight": 9
   },
   {
    "id": "c0394",
@@ -6525,7 +6918,8 @@
    "pallet": "A3",
    "order": "stop-4-ambient",
    "stop": "stop-4",
-   "rotated": true
+   "rotated": true,
+   "weight": 9
   },
   {
    "id": "c0395",
@@ -6541,7 +6935,8 @@
    ],
    "pallet": "A3",
    "order": "stop-4-ambient",
-   "stop": "stop-4"
+   "stop": "stop-4",
+   "weight": 14.4
   },
   {
    "id": "c0396",
@@ -6557,7 +6952,8 @@
    ],
    "pallet": "A3",
    "order": "stop-4-ambient",
-   "stop": "stop-4"
+   "stop": "stop-4",
+   "weight": 14.4
   },
   {
    "id": "c0397",
@@ -6573,7 +6969,8 @@
    ],
    "pallet": "A3",
    "order": "stop-4-ambient",
-   "stop": "stop-4"
+   "stop": "stop-4",
+   "weight": 14.4
   },
   {
    "id": "c0398",
@@ -6589,7 +6986,8 @@
    ],
    "pallet": "A3",
    "order": "stop-4-ambient",
-   "stop": "stop-4"
+   "stop": "stop-4",
+   "weight": 14.4
   },
   {
    "id": "c0399",
@@ -6605,7 +7003,8 @@
    ],
    "pallet": "A3",
    "order": "stop-3-ambient",
-   "stop": "stop-3"
+   "stop": "stop-3",
+   "weight": 21.6
   },
   {
    "id": "c0400",
@@ -6621,7 +7020,8 @@
    ],
    "pallet": "A3",
    "order": "stop-3-ambient",
-   "stop": "stop-3"
+   "stop": "stop-3",
+   "weight": 21.6
   },
   {
    "id": "c0401",
@@ -6637,7 +7037,8 @@
    ],
    "pallet": "A3",
    "order": "stop-3-ambient",
-   "stop": "stop-3"
+   "stop": "stop-3",
+   "weight": 21.6
   },
   {
    "id": "c0402",
@@ -6653,7 +7054,8 @@
    ],
    "pallet": "A3",
    "order": "stop-3-ambient",
-   "stop": "stop-3"
+   "stop": "stop-3",
+   "weight": 21.6
   },
   {
    "id": "c0403",
@@ -6670,7 +7072,8 @@
    "pallet": "A3",
    "order": "stop-3-ambient",
    "stop": "stop-3",
-   "rotated": true
+   "rotated": true,
+   "weight": 9
   },
   {
    "id": "c0404",
@@ -6687,7 +7090,8 @@
    "pallet": "A3",
    "order": "stop-3-ambient",
    "stop": "stop-3",
-   "rotated": true
+   "rotated": true,
+   "weight": 9
   },
   {
    "id": "c0405",
@@ -6704,7 +7108,8 @@
    "pallet": "A3",
    "order": "stop-3-ambient",
    "stop": "stop-3",
-   "rotated": true
+   "rotated": true,
+   "weight": 9
   },
   {
    "id": "c0406",
@@ -6721,7 +7126,8 @@
    "pallet": "A3",
    "order": "stop-3-ambient",
    "stop": "stop-3",
-   "rotated": true
+   "rotated": true,
+   "weight": 9
   },
   {
    "id": "c0407",
@@ -6738,7 +7144,8 @@
    "pallet": "A3",
    "order": "stop-3-ambient",
    "stop": "stop-3",
-   "rotated": true
+   "rotated": true,
+   "weight": 9
   },
   {
    "id": "c0408",
@@ -6755,7 +7162,8 @@
    "pallet": "A3",
    "order": "stop-3-ambient",
    "stop": "stop-3",
-   "rotated": true
+   "rotated": true,
+   "weight": 9
   },
   {
    "id": "c0409",
@@ -6772,7 +7180,8 @@
    "pallet": "A3",
    "order": "stop-3-ambient",
    "stop": "stop-3",
-   "rotated": true
+   "rotated": true,
+   "weight": 9
   },
   {
    "id": "c0410",
@@ -6789,7 +7198,8 @@
    "pallet": "A3",
    "order": "stop-4-ambient",
    "stop": "stop-4",
-   "rotated": true
+   "rotated": true,
+   "weight": 9
   },
   {
    "id": "c0411",
@@ -6805,7 +7215,8 @@
    ],
    "pallet": "A4",
    "order": "stop-6-ambient",
-   "stop": "stop-6"
+   "stop": "stop-6",
+   "weight": 3.6
   },
   {
    "id": "c0412",
@@ -6821,7 +7232,8 @@
    ],
    "pallet": "A4",
    "order": "stop-3-ambient",
-   "stop": "stop-3"
+   "stop": "stop-3",
+   "weight": 3.6
   },
   {
    "id": "c0413",
@@ -6837,7 +7249,8 @@
    ],
    "pallet": "A4",
    "order": "stop-6-ambient",
-   "stop": "stop-6"
+   "stop": "stop-6",
+   "weight": 3.6
   },
   {
    "id": "c0414",
@@ -6853,7 +7266,8 @@
    ],
    "pallet": "A4",
    "order": "stop-6-ambient",
-   "stop": "stop-6"
+   "stop": "stop-6",
+   "weight": 3.6
   },
   {
    "id": "c0415",
@@ -6869,7 +7283,8 @@
    ],
    "pallet": "A4",
    "order": "stop-6-ambient",
-   "stop": "stop-6"
+   "stop": "stop-6",
+   "weight": 3.6
   },
   {
    "id": "c0416",
@@ -6885,7 +7300,8 @@
    ],
    "pallet": "A4",
    "order": "stop-6-ambient",
-   "stop": "stop-6"
+   "stop": "stop-6",
+   "weight": 3.6
   },
   {
    "id": "c0417",
@@ -6901,7 +7317,8 @@
    ],
    "pallet": "A4",
    "order": "stop-2-ambient",
-   "stop": "stop-2"
+   "stop": "stop-2",
+   "weight": 3.6
   },
   {
    "id": "c0418",
@@ -6917,7 +7334,8 @@
    ],
    "pallet": "A4",
    "order": "stop-6-ambient",
-   "stop": "stop-6"
+   "stop": "stop-6",
+   "weight": 3.6
   },
   {
    "id": "c0419",
@@ -6933,7 +7351,8 @@
    ],
    "pallet": "A4",
    "order": "stop-6-ambient",
-   "stop": "stop-6"
+   "stop": "stop-6",
+   "weight": 3.6
   },
   {
    "id": "c0420",
@@ -6949,7 +7368,8 @@
    ],
    "pallet": "A4",
    "order": "stop-6-ambient",
-   "stop": "stop-6"
+   "stop": "stop-6",
+   "weight": 3.6
   },
   {
    "id": "c0421",
@@ -6965,7 +7385,8 @@
    ],
    "pallet": "A4",
    "order": "stop-5-ambient",
-   "stop": "stop-5"
+   "stop": "stop-5",
+   "weight": 3.6
   },
   {
    "id": "c0422",
@@ -6981,7 +7402,8 @@
    ],
    "pallet": "A4",
    "order": "stop-5-ambient",
-   "stop": "stop-5"
+   "stop": "stop-5",
+   "weight": 3.6
   },
   {
    "id": "c0423",
@@ -6997,7 +7419,8 @@
    ],
    "pallet": "A4",
    "order": "stop-5-ambient",
-   "stop": "stop-5"
+   "stop": "stop-5",
+   "weight": 3.6
   },
   {
    "id": "c0424",
@@ -7013,7 +7436,8 @@
    ],
    "pallet": "A4",
    "order": "stop-5-ambient",
-   "stop": "stop-5"
+   "stop": "stop-5",
+   "weight": 3.6
   },
   {
    "id": "c0425",
@@ -7029,7 +7453,8 @@
    ],
    "pallet": "A4",
    "order": "stop-5-ambient",
-   "stop": "stop-5"
+   "stop": "stop-5",
+   "weight": 3.6
   },
   {
    "id": "c0426",
@@ -7045,7 +7470,8 @@
    ],
    "pallet": "A4",
    "order": "stop-5-ambient",
-   "stop": "stop-5"
+   "stop": "stop-5",
+   "weight": 3.6
   },
   {
    "id": "c0427",
@@ -7062,7 +7488,8 @@
    "pallet": "A4",
    "order": "stop-5-ambient",
    "stop": "stop-5",
-   "rotated": true
+   "rotated": true,
+   "weight": 9
   },
   {
    "id": "c0428",
@@ -7079,7 +7506,8 @@
    "pallet": "A4",
    "order": "stop-6-ambient",
    "stop": "stop-6",
-   "rotated": true
+   "rotated": true,
+   "weight": 9
   },
   {
    "id": "c0429",
@@ -7096,7 +7524,8 @@
    "pallet": "A4",
    "order": "stop-2-ambient",
    "stop": "stop-2",
-   "rotated": true
+   "rotated": true,
+   "weight": 9
   },
   {
    "id": "c0430",
@@ -7113,7 +7542,8 @@
    "pallet": "A4",
    "order": "stop-5-ambient",
    "stop": "stop-5",
-   "rotated": true
+   "rotated": true,
+   "weight": 9
   },
   {
    "id": "c0431",
@@ -7130,7 +7560,8 @@
    "pallet": "A4",
    "order": "stop-5-ambient",
    "stop": "stop-5",
-   "rotated": true
+   "rotated": true,
+   "weight": 9
   },
   {
    "id": "c0432",
@@ -7147,7 +7578,8 @@
    "pallet": "A4",
    "order": "stop-5-ambient",
    "stop": "stop-5",
-   "rotated": true
+   "rotated": true,
+   "weight": 9
   },
   {
    "id": "c0433",
@@ -7163,7 +7595,8 @@
    ],
    "pallet": "A4",
    "order": "stop-3-ambient",
-   "stop": "stop-3"
+   "stop": "stop-3",
+   "weight": 21.6
   },
   {
    "id": "c0434",
@@ -7179,7 +7612,8 @@
    ],
    "pallet": "A4",
    "order": "stop-3-ambient",
-   "stop": "stop-3"
+   "stop": "stop-3",
+   "weight": 21.6
   },
   {
    "id": "c0435",
@@ -7195,7 +7629,8 @@
    ],
    "pallet": "A4",
    "order": "stop-3-ambient",
-   "stop": "stop-3"
+   "stop": "stop-3",
+   "weight": 21.6
   },
   {
    "id": "c0436",
@@ -7211,7 +7646,8 @@
    ],
    "pallet": "A4",
    "order": "stop-3-ambient",
-   "stop": "stop-3"
+   "stop": "stop-3",
+   "weight": 21.6
   },
   {
    "id": "c0437",
@@ -7228,7 +7664,8 @@
    "pallet": "A4",
    "order": "stop-3-ambient",
    "stop": "stop-3",
-   "rotated": true
+   "rotated": true,
+   "weight": 9
   },
   {
    "id": "c0438",
@@ -7245,7 +7682,8 @@
    "pallet": "A4",
    "order": "stop-3-ambient",
    "stop": "stop-3",
-   "rotated": true
+   "rotated": true,
+   "weight": 9
   },
   {
    "id": "c0439",
@@ -7262,7 +7700,8 @@
    "pallet": "A4",
    "order": "stop-3-ambient",
    "stop": "stop-3",
-   "rotated": true
+   "rotated": true,
+   "weight": 9
   },
   {
    "id": "c0440",
@@ -7279,7 +7718,8 @@
    "pallet": "A4",
    "order": "stop-3-ambient",
    "stop": "stop-3",
-   "rotated": true
+   "rotated": true,
+   "weight": 9
   },
   {
    "id": "c0441",
@@ -7296,7 +7736,8 @@
    "pallet": "A4",
    "order": "stop-3-ambient",
    "stop": "stop-3",
-   "rotated": true
+   "rotated": true,
+   "weight": 9
   },
   {
    "id": "c0442",
@@ -7313,7 +7754,8 @@
    "pallet": "A4",
    "order": "stop-6-ambient",
    "stop": "stop-6",
-   "rotated": true
+   "rotated": true,
+   "weight": 9
   },
   {
    "id": "c0443",
@@ -7330,7 +7772,8 @@
    "pallet": "A4",
    "order": "stop-3-ambient",
    "stop": "stop-3",
-   "rotated": true
+   "rotated": true,
+   "weight": 9
   },
   {
    "id": "c0444",
@@ -7347,7 +7790,8 @@
    "pallet": "A4",
    "order": "stop-6-ambient",
    "stop": "stop-6",
-   "rotated": true
+   "rotated": true,
+   "weight": 9
   },
   {
    "id": "c0445",
@@ -7364,7 +7808,8 @@
    "pallet": "A4",
    "order": "stop-2-ambient",
    "stop": "stop-2",
-   "rotated": true
+   "rotated": true,
+   "weight": 9
   },
   {
    "id": "c0446",
@@ -7381,7 +7826,8 @@
    "pallet": "A4",
    "order": "stop-2-ambient",
    "stop": "stop-2",
-   "rotated": true
+   "rotated": true,
+   "weight": 9
   },
   {
    "id": "c0447",
@@ -7398,7 +7844,8 @@
    "pallet": "A4",
    "order": "stop-2-ambient",
    "stop": "stop-2",
-   "rotated": true
+   "rotated": true,
+   "weight": 9
   },
   {
    "id": "c0448",
@@ -7415,7 +7862,8 @@
    "pallet": "A4",
    "order": "stop-2-ambient",
    "stop": "stop-2",
-   "rotated": true
+   "rotated": true,
+   "weight": 9
   },
   {
    "id": "c0449",
@@ -7432,7 +7880,8 @@
    "pallet": "A4",
    "order": "stop-2-ambient",
    "stop": "stop-2",
-   "rotated": true
+   "rotated": true,
+   "weight": 9
   },
   {
    "id": "c0450",
@@ -7449,7 +7898,8 @@
    "pallet": "A4",
    "order": "stop-5-ambient",
    "stop": "stop-5",
-   "rotated": true
+   "rotated": true,
+   "weight": 9
   },
   {
    "id": "c0451",
@@ -7465,7 +7915,8 @@
    ],
    "pallet": "A4",
    "order": "stop-2-ambient",
-   "stop": "stop-2"
+   "stop": "stop-2",
+   "weight": 21.6
   },
   {
    "id": "c0452",
@@ -7481,7 +7932,8 @@
    ],
    "pallet": "A4",
    "order": "stop-2-ambient",
-   "stop": "stop-2"
+   "stop": "stop-2",
+   "weight": 21.6
   },
   {
    "id": "c0453",
@@ -7497,7 +7949,8 @@
    ],
    "pallet": "A4",
    "order": "stop-2-ambient",
-   "stop": "stop-2"
+   "stop": "stop-2",
+   "weight": 21.6
   },
   {
    "id": "c0454",
@@ -7513,7 +7966,8 @@
    ],
    "pallet": "A4",
    "order": "stop-2-ambient",
-   "stop": "stop-2"
+   "stop": "stop-2",
+   "weight": 21.6
   },
   {
    "id": "c0455",
@@ -7530,7 +7984,8 @@
    "pallet": "A5",
    "order": "stop-6-ambient",
    "stop": "stop-6",
-   "rotated": true
+   "rotated": true,
+   "weight": 9
   },
   {
    "id": "c0456",
@@ -7547,7 +8002,8 @@
    "pallet": "A5",
    "order": "stop-6-ambient",
    "stop": "stop-6",
-   "rotated": true
+   "rotated": true,
+   "weight": 9
   },
   {
    "id": "c0457",
@@ -7564,7 +8020,8 @@
    "pallet": "A5",
    "order": "stop-6-ambient",
    "stop": "stop-6",
-   "rotated": true
+   "rotated": true,
+   "weight": 9
   },
   {
    "id": "c0458",
@@ -7581,7 +8038,8 @@
    "pallet": "A5",
    "order": "stop-6-ambient",
    "stop": "stop-6",
-   "rotated": true
+   "rotated": true,
+   "weight": 9
   },
   {
    "id": "c0459",
@@ -7598,7 +8056,8 @@
    "pallet": "A5",
    "order": "stop-3-ambient",
    "stop": "stop-3",
-   "rotated": true
+   "rotated": true,
+   "weight": 9
   },
   {
    "id": "c0460",
@@ -7615,7 +8074,8 @@
    "pallet": "A5",
    "order": "stop-6-ambient",
    "stop": "stop-6",
-   "rotated": true
+   "rotated": true,
+   "weight": 9
   },
   {
    "id": "c0461",
@@ -7632,7 +8092,8 @@
    "pallet": "A5",
    "order": "stop-6-ambient",
    "stop": "stop-6",
-   "rotated": true
+   "rotated": true,
+   "weight": 9
   },
   {
    "id": "c0462",
@@ -7648,7 +8109,8 @@
    ],
    "pallet": "A5",
    "order": "stop-6-ambient",
-   "stop": "stop-6"
+   "stop": "stop-6",
+   "weight": 3.6
   },
   {
    "id": "c0463",
@@ -7664,7 +8126,8 @@
    ],
    "pallet": "A5",
    "order": "stop-6-ambient",
-   "stop": "stop-6"
+   "stop": "stop-6",
+   "weight": 3.6
   },
   {
    "id": "c0464",
@@ -7680,7 +8143,8 @@
    ],
    "pallet": "A5",
    "order": "stop-6-ambient",
-   "stop": "stop-6"
+   "stop": "stop-6",
+   "weight": 3.6
   },
   {
    "id": "c0465",
@@ -7696,7 +8160,8 @@
    ],
    "pallet": "A5",
    "order": "stop-4-ambient",
-   "stop": "stop-4"
+   "stop": "stop-4",
+   "weight": 3.6
   },
   {
    "id": "c0466",
@@ -7712,7 +8177,8 @@
    ],
    "pallet": "A5",
    "order": "stop-6-ambient",
-   "stop": "stop-6"
+   "stop": "stop-6",
+   "weight": 3.6
   },
   {
    "id": "c0467",
@@ -7728,7 +8194,8 @@
    ],
    "pallet": "A5",
    "order": "stop-6-ambient",
-   "stop": "stop-6"
+   "stop": "stop-6",
+   "weight": 3.6
   },
   {
    "id": "c0468",
@@ -7744,7 +8211,8 @@
    ],
    "pallet": "A5",
    "order": "stop-6-ambient",
-   "stop": "stop-6"
+   "stop": "stop-6",
+   "weight": 3.6
   },
   {
    "id": "c0469",
@@ -7760,7 +8228,8 @@
    ],
    "pallet": "A5",
    "order": "stop-4-ambient",
-   "stop": "stop-4"
+   "stop": "stop-4",
+   "weight": 3.6
   },
   {
    "id": "c0470",
@@ -7776,7 +8245,8 @@
    ],
    "pallet": "A5",
    "order": "stop-2-ambient",
-   "stop": "stop-2"
+   "stop": "stop-2",
+   "weight": 3.6
   },
   {
    "id": "c0471",
@@ -7792,7 +8262,8 @@
    ],
    "pallet": "A5",
    "order": "stop-2-ambient",
-   "stop": "stop-2"
+   "stop": "stop-2",
+   "weight": 3.6
   },
   {
    "id": "c0472",
@@ -7808,7 +8279,8 @@
    ],
    "pallet": "A5",
    "order": "stop-4-ambient",
-   "stop": "stop-4"
+   "stop": "stop-4",
+   "weight": 3.6
   },
   {
    "id": "c0473",
@@ -7824,7 +8296,8 @@
    ],
    "pallet": "A5",
    "order": "stop-6-ambient",
-   "stop": "stop-6"
+   "stop": "stop-6",
+   "weight": 3.6
   },
   {
    "id": "c0474",
@@ -7840,7 +8313,8 @@
    ],
    "pallet": "A5",
    "order": "stop-4-ambient",
-   "stop": "stop-4"
+   "stop": "stop-4",
+   "weight": 3.6
   },
   {
    "id": "c0475",
@@ -7856,7 +8330,8 @@
    ],
    "pallet": "A5",
    "order": "stop-4-ambient",
-   "stop": "stop-4"
+   "stop": "stop-4",
+   "weight": 21.6
   },
   {
    "id": "c0476",
@@ -7872,7 +8347,8 @@
    ],
    "pallet": "A5",
    "order": "stop-4-ambient",
-   "stop": "stop-4"
+   "stop": "stop-4",
+   "weight": 21.6
   },
   {
    "id": "c0477",
@@ -7888,7 +8364,8 @@
    ],
    "pallet": "A5",
    "order": "stop-4-ambient",
-   "stop": "stop-4"
+   "stop": "stop-4",
+   "weight": 21.6
   },
   {
    "id": "c0478",
@@ -7904,7 +8381,8 @@
    ],
    "pallet": "A5",
    "order": "stop-4-ambient",
-   "stop": "stop-4"
+   "stop": "stop-4",
+   "weight": 21.6
   },
   {
    "id": "c0479",
@@ -7920,7 +8398,8 @@
    ],
    "pallet": "A5",
    "order": "stop-4-ambient",
-   "stop": "stop-4"
+   "stop": "stop-4",
+   "weight": 3.6
   },
   {
    "id": "c0480",
@@ -7936,7 +8415,8 @@
    ],
    "pallet": "A5",
    "order": "stop-3-ambient",
-   "stop": "stop-3"
+   "stop": "stop-3",
+   "weight": 3.6
   },
   {
    "id": "c0481",
@@ -7952,7 +8432,8 @@
    ],
    "pallet": "A5",
    "order": "stop-3-ambient",
-   "stop": "stop-3"
+   "stop": "stop-3",
+   "weight": 3.6
   },
   {
    "id": "c0482",
@@ -7968,7 +8449,8 @@
    ],
    "pallet": "A5",
    "order": "stop-3-ambient",
-   "stop": "stop-3"
+   "stop": "stop-3",
+   "weight": 3.6
   },
   {
    "id": "c0483",
@@ -7984,7 +8466,8 @@
    ],
    "pallet": "A5",
    "order": "stop-3-ambient",
-   "stop": "stop-3"
+   "stop": "stop-3",
+   "weight": 3.6
   },
   {
    "id": "c0484",
@@ -8000,7 +8483,8 @@
    ],
    "pallet": "A5",
    "order": "stop-3-ambient",
-   "stop": "stop-3"
+   "stop": "stop-3",
+   "weight": 3.6
   },
   {
    "id": "c0485",
@@ -8016,7 +8500,8 @@
    ],
    "pallet": "A5",
    "order": "stop-3-ambient",
-   "stop": "stop-3"
+   "stop": "stop-3",
+   "weight": 3.6
   },
   {
    "id": "c0486",
@@ -8032,7 +8517,8 @@
    ],
    "pallet": "A5",
    "order": "stop-3-ambient",
-   "stop": "stop-3"
+   "stop": "stop-3",
+   "weight": 3.6
   },
   {
    "id": "c0487",
@@ -8048,7 +8534,8 @@
    ],
    "pallet": "A5",
    "order": "stop-3-ambient",
-   "stop": "stop-3"
+   "stop": "stop-3",
+   "weight": 3.6
   },
   {
    "id": "c0488",
@@ -8064,7 +8551,8 @@
    ],
    "pallet": "A5",
    "order": "stop-3-ambient",
-   "stop": "stop-3"
+   "stop": "stop-3",
+   "weight": 3.6
   },
   {
    "id": "c0489",
@@ -8080,7 +8568,8 @@
    ],
    "pallet": "A5",
    "order": "stop-2-ambient",
-   "stop": "stop-2"
+   "stop": "stop-2",
+   "weight": 3.6
   },
   {
    "id": "c0490",
@@ -8096,7 +8585,8 @@
    ],
    "pallet": "A5",
    "order": "stop-3-ambient",
-   "stop": "stop-3"
+   "stop": "stop-3",
+   "weight": 3.6
   },
   {
    "id": "c0491",
@@ -8112,7 +8602,8 @@
    ],
    "pallet": "A5",
    "order": "stop-4-ambient",
-   "stop": "stop-4"
+   "stop": "stop-4",
+   "weight": 3.6
   },
   {
    "id": "c0492",
@@ -8128,7 +8619,8 @@
    ],
    "pallet": "A5",
    "order": "stop-4-ambient",
-   "stop": "stop-4"
+   "stop": "stop-4",
+   "weight": 3.6
   },
   {
    "id": "c0493",
@@ -8144,7 +8636,8 @@
    ],
    "pallet": "A5",
    "order": "stop-2-ambient",
-   "stop": "stop-2"
+   "stop": "stop-2",
+   "weight": 3.6
   },
   {
    "id": "c0494",
@@ -8160,7 +8653,8 @@
    ],
    "pallet": "A5",
    "order": "stop-2-ambient",
-   "stop": "stop-2"
+   "stop": "stop-2",
+   "weight": 3.6
   },
   {
    "id": "c0495",
@@ -8176,7 +8670,8 @@
    ],
    "pallet": "A5",
    "order": "stop-2-ambient",
-   "stop": "stop-2"
+   "stop": "stop-2",
+   "weight": 3.6
   },
   {
    "id": "c0496",
@@ -8192,7 +8687,8 @@
    ],
    "pallet": "A5",
    "order": "stop-3-ambient",
-   "stop": "stop-3"
+   "stop": "stop-3",
+   "weight": 3.6
   },
   {
    "id": "c0497",
@@ -8208,7 +8704,8 @@
    ],
    "pallet": "A5",
    "order": "stop-2-ambient",
-   "stop": "stop-2"
+   "stop": "stop-2",
+   "weight": 3.6
   },
   {
    "id": "c0498",
@@ -8224,7 +8721,8 @@
    ],
    "pallet": "A5",
    "order": "stop-2-ambient",
-   "stop": "stop-2"
+   "stop": "stop-2",
+   "weight": 3.6
   },
   {
    "id": "c0499",
@@ -8240,7 +8738,8 @@
    ],
    "pallet": "A5",
    "order": "stop-3-ambient",
-   "stop": "stop-3"
+   "stop": "stop-3",
+   "weight": 3.6
   },
   {
    "id": "c0500",
@@ -8256,7 +8755,8 @@
    ],
    "pallet": "A5",
    "order": "stop-2-ambient",
-   "stop": "stop-2"
+   "stop": "stop-2",
+   "weight": 3.6
   },
   {
    "id": "c0501",
@@ -8272,7 +8772,8 @@
    ],
    "pallet": "A5",
    "order": "stop-4-ambient",
-   "stop": "stop-4"
+   "stop": "stop-4",
+   "weight": 3.6
   },
   {
    "id": "c0502",
@@ -8288,7 +8789,8 @@
    ],
    "pallet": "A5",
    "order": "stop-2-ambient",
-   "stop": "stop-2"
+   "stop": "stop-2",
+   "weight": 3.6
   },
   {
    "id": "c0503",
@@ -8304,7 +8806,8 @@
    ],
    "pallet": "A5",
    "order": "stop-2-ambient",
-   "stop": "stop-2"
+   "stop": "stop-2",
+   "weight": 3.6
   },
   {
    "id": "c0504",
@@ -8320,7 +8823,8 @@
    ],
    "pallet": "A5",
    "order": "stop-2-ambient",
-   "stop": "stop-2"
+   "stop": "stop-2",
+   "weight": 3.6
   }
  ],
  "trailer": {

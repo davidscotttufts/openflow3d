@@ -84,8 +84,12 @@ export function makePlan(seed = 7) {
           [c.stop, other.stop] = [other.stop, c.stop];
         }
       for (const c of onPallet) {
-        const item = { id: `c${String(++n).padStart(4, '0')}`, size: c.size, position: c.position, pallet: id, order: `${c.stop}-${comp.id}`, stop: c.stop };
+        // Weight: 300 kg/m³, a round invented density.
+        const item = { id: `c${String(++n).padStart(4, '0')}`, size: c.size, position: c.position, pallet: id, order: `${c.stop}-${comp.id}`, stop: c.stop, weight: Math.round(c.size[0] * c.size[1] * c.size[2] * 3000) / 10 };
         if (c.rotated) item.rotated = true;
+        const { weight } = item;
+        delete item.weight;
+        item.weight = weight; // after rotated, as loadPlanFromCsv writes it
         cases.push(item);
       }
     }
@@ -108,11 +112,11 @@ export function planToCsv(plan) {
       r.forEach((id, lane) => id && place.set(id, [row, lane + 1]));
     }
   const pallet = new Map(plan.pallets.map((p) => [p.id, p]));
-  const head = 'case,order,stop,stop_seq,pallet,pallet_length,pallet_width,pallet_max_height,compartment,row,lane,length,width,height,x,y,z,rotated';
+  const head = 'case,order,stop,stop_seq,pallet,pallet_length,pallet_width,pallet_max_height,compartment,row,lane,length,width,height,x,y,z,rotated,weight';
   const lines = plan.cases.map((c) => {
     const p = pallet.get(c.pallet);
     const [r, l] = place.get(c.pallet);
-    return [c.id, c.order, c.stop, plan.stops.indexOf(c.stop) + 1, p.id, p.size[0], p.size[1], p.maxHeight, p.compartment, r, l, ...c.size, ...c.position, c.rotated ? 1 : 0].join(',');
+    return [c.id, c.order, c.stop, plan.stops.indexOf(c.stop) + 1, p.id, p.size[0], p.size[1], p.maxHeight, p.compartment, r, l, ...c.size, ...c.position, c.rotated ? 1 : 0, c.weight ?? ''].join(',');
   });
   return `${[head, ...lines].join('\n')}\n`;
 }
