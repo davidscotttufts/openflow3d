@@ -4,6 +4,7 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
 
 ## Unreleased
 
+- **Showcase semi-truck: the hitch no longer comes up through the trailer floor.** The tractor's fifth wheel stood 1.52 m high, above the 1.2 m trailer floor the docks use, so it showed inside the load at the trailer's nose. In `examples/assets/semi-truck.glb` the fifth wheel is squashed and the fender tops behind the cab flattened, to 1.17 m; nothing else in the model changed (its other 45 buffers decode byte for byte the same) and it is 668 bytes smaller. NOTICE lists the change.
 - **`validateScenario` bounds an aisle's `liftLoads`** at `SCENARIO_LIMITS.maxCapacity` (100,000), as it does `bufferCapacity` and `queueCapacity`. Before, it passed 100,001, and the error came only at build, without the field in its path.
 - **`Source`: a constant `interval` below 1 µs throws** ("interval must be at least 1e-6 s"). A source keeps at least 1 µs between arrivals, so `interval: 1e-7` made a tenth of the loads asked for, silently. A function's gaps under 1 µs are still kept as 1 µs; docs/equipment.md and the option's doc now say so. Scenario files are unchanged: their floor is 0.0036 s.
 - **`new Simulation({ dt: '0.1' })`** quotes the string in its error (`got "0.1"`), as the seed error does; it read like a valid number.
