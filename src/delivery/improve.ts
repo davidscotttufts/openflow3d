@@ -1,9 +1,9 @@
 // A simple heuristic to lower the rehandles of a load plan: restack each
 // pallet's identical cases so later stops go lower, then swap pallets' floor
 // places so pallets needed early stand nearer the door. Greedy, not optimal.
-import { blockingCases, caseBox } from './geometry.js';
+import { type BlockRule, blockingCases, caseBox } from './geometry.js';
 import { type CaseSpec, type LoadPlan, type LoadPlanOptions, assertLoadPlan, toleranceOf } from './plan.js';
-import { palletPlaces } from './unload.js';
+import { type AccessModel, palletPlaces } from './unload.js';
 
 /** Options for `improveLoadPlan`. */
 export interface ImproveOptions extends LoadPlanOptions {
@@ -11,6 +11,10 @@ export interface ImproveOptions extends LoadPlanOptions {
   restack?: boolean;
   /** Swap pallets' floor places within each compartment. Default true. */
   trailer?: boolean;
+  /** The rehandle rule (see `BlockRule`). Default 'rests-on'. */
+  rule?: BlockRule;
+  /** The access model the pallet moves are counted with (see `DeliveryOptions.access`). Default 'rear'. */
+  access?: AccessModel;
   /** Most rounds of pallet swaps. Default 20. */
   passes?: number;
 }
@@ -31,19 +35,19 @@ export interface PlanImprovement {
 }
 
 /** Rehandles of one pallet's cases over the whole route. */
-function palletRehandles(cases: readonly CaseSpec[], stops: readonly string[], tol: number): number {
+function palletRehandles(cases: readonly CaseSpec[], stops: readonly string[], tol: number, rule: BlockRule): number {
   let left = cases;
   let n = 0;
   for (const s of stops) {
     if (!left.some((c) => c.stop === s)) continue;
-    n += blockingCases(left, stops, s, tol).length;
+    n += blockingCases(left, stops, s, tol, rule).length;
     left = left.filter((c) => c.stop !== s);
   }
   return n;
 }
 
-/** Pallet moves over the whole route with access counting (as `simulateDelivery` with `access: true`). */
-export function accessMoves(plan: LoadPlan): number {
+/** Pallet moves over the whole route with access counting (as `simulateDelivery` with that `access`; default 'rear'). */
+export function accessMoves(plan: LoadPlan, access: AccessModel = 'rear'): number {
   const places = palletPlaces(plan);
   const rank = new Map(plan.stops.map((s, i) => [s, i]));
   const stopsOf = new Map<string, Set<number>>(plan.pallets.map((p) => [p.id, new Set()]));
@@ -55,7 +59,7 @@ export function accessMoves(plan: LoadPlan): number {
     for (const p of plan.pallets) {
       if (stopsOf.get(p.id)!.has(k) || last.get(p.id)! < k) continue;
       const at = places.get(p.id)!;
-      if (needed.some((n) => n.lane === at.lane && at.row > n.row)) moves++;
+      if (needed.some((n) => n.lane === at.lane && at.row > n.row && (access === 'rear' || n.compartment === at.compartment))) moves++;
     }
   }
   return moves;
@@ -85,7 +89,7 @@ export function improveLoadPlan(plan: LoadPlan, opts: ImproveOptions = {}): Plan
   let after = 0;
   for (const p of out.pallets) {
     const cases = out.cases.filter((c) => c.pallet === p.id);
-    const was = palletRehandles(cases, out.stops, tol);
+    const was = palletRehandles(cases, out.stops, tol, opts.rule ?? 'rests-on');
     before += was;
     if (opts.restack === false || !was) {
       after += was;
@@ -107,7 +111,7 @@ export function improveLoadPlan(plan: LoadPlan, opts: ImproveOptions = {}): Plan
         c.position = slots[i]!;
       });
     }
-    const now = moved ? palletRehandles(cases, out.stops, tol) : was;
+    const now = moved ? palletRehandles(cases, out.stops, tol, opts.rule ?? 'rests-on') : was;
     if (now < was) {
       after += now;
       restacked.push({ pallet: p.id, casesMoved: cases.filter((c, i) => c.position !== saved[i]!.position).length, rehandledBefore: was, rehandledAfter: now });
@@ -118,7 +122,9 @@ export function improveLoadPlan(plan: LoadPlan, opts: ImproveOptions = {}): Plan
   }
   for (const c of out.cases) c.position = [...c.position];
 
-  const movesBefore = accessMoves(out);
+  const model = opts.access ?? 'rear';
+  if (model !== 'rear' && model !== 'doors') throw new RangeError(`improveLoadPlan: access must be 'rear' or 'doors', got ${JSON.stringify(model)}`);
+  const movesBefore = accessMoves(out, model);
   let moves = movesBefore;
   const home = palletPlaces(out);
   if (opts.trailer !== false) {
@@ -136,7 +142,7 @@ export function improveLoadPlan(plan: LoadPlan, opts: ImproveOptions = {}): Plan
             if (A === B) continue; // both empty
             comp.rows[ra]![la] = B;
             comp.rows[rb]![lb] = A;
-            const m = accessMoves(out);
+            const m = accessMoves(out, model);
             if (m < moves) {
               moves = m;
               better = true;

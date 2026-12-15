@@ -24,7 +24,7 @@ import {
 } from '../dist/core/index.js';
 import { FILE_UNITS, checkModelSlots, formatReport, inspectGltf } from '../dist/assets/index.js';
 import { applyEquipment } from '../dist/data/index.js';
-import { LoadPlanError, deliveryCsv, improveLoadPlan, loadPlanFromCsv, simulateDelivery, validateLoadPlan } from '../dist/delivery/index.js';
+import { LoadPlanError, checkDelivery, deliveryCsv, improveLoadPlan, loadPlanFromCsv, simulateDelivery, validateLoadPlan } from '../dist/delivery/index.js';
 import { GENERIC_LIBRARY, recordsFor, recordsIn } from './equipment-library.mjs';
 import { FlowMonitor, proofReport, proveScenario, sanityChecks, sizeLine, verifyProof } from '../dist/ai/index.js';
 import { DRACO_PAGE, HEAT_KINDS, LIGHTING_PRESETS, buildOpenwopViewer, buildScenePage } from './build-scene.mjs';
@@ -68,12 +68,14 @@ Usage:
   openflow3d equip --list [--equipment library]
                                the records in the library
   openflow3d schema            print the scenario JSON Schema
-  openflow3d deliver <plan.json|plan.csv> [--json] [--csv out.csv] [--access] [--handle s] [--rehandle s]
-                     [--pallet-move s] [--tolerance m] [--improve [-o improved.json]]
+  openflow3d deliver <plan.json|plan.csv> [--json] [--csv out.csv] [--access | --doors] [--rule rests-on|above]
+                     [--handle s] [--rehandle s] [--pallet-move s] [--tolerance m] [--improve [-o improved.json]]
                                unload a multi-stop delivery load plan stop by stop: cases unloaded and
                                rehandled (moved off and put back to reach them) per stop, fill, totals, and a
                                check that every case comes off once (exit 1 if not); --access also counts
-                               pallets moved out of the way at the door; --handle/--rehandle/--pallet-move:
+                               pallets moved out of the way at the rear door, --doors at each compartment's
+                               own door; --rule above: every case above, not only those resting on one;
+                               the counts are checked again independently; --handle/--rehandle/--pallet-move:
                                seconds each, for a time per stop; --csv: one row per stop and pallet;
                                --improve: a greedy heuristic (restack, swap floor places), before and after
                                (see docs/delivery.md)
@@ -126,14 +128,14 @@ if (cmd === undefined || cmd === 'help' || cmd === '--help' || cmd === '-h') {
 if (!COMMANDS.includes(cmd))
   fail(`unknown command "${cmd}"${cmd.startsWith('-') ? ' (give the command first, then its options)' : ''}; commands: ${COMMANDS.filter((c) => c !== 'help').join(', ')} (see openflow3d --help)`);
 const flags = {};
-const BOOL = new Set(['json', 'ktx2', 'keep-names', 'plan', 'dark', 'bottlenecks', 'strict', 'list-layers', 'debug', 'quick', 'list', 'access', 'improve']);
+const BOOL = new Set(['json', 'ktx2', 'keep-names', 'plan', 'dark', 'bottlenecks', 'strict', 'list-layers', 'debug', 'quick', 'list', 'access', 'improve', 'doors']);
 const files = [];
 // A flag given twice is an error (it used to take the last silently: --seed 1 --seed 2 ran seed 2).
 const setFlag = (key, value) => {
   if (key in flags) fail(`--${key === 'out' ? 'o' : key} is given twice; give it once`);
   flags[key] = value;
 };
-const KNOWN = new Set([...BOOL, 'out', 'duration', 'seed', 'every', 'csv', 'history', 'models', 'title', 'strings', 'lighting', 'heat', 'speed', 'budget', 'target', 'scale', 'process', 'rate', 'conveyor-layer', 'station-layer', 'simplify', 'seeds', 'warmup', 'ids', 'scenario', 'units', 'up', 'streams', 'reference', 'equipment', 'proof', 'demand', 'max-utilisation', 'max-stations', 'hours', 'page', 'use', 'ledger', 'handle', 'rehandle', 'pallet-move', 'tolerance']);
+const KNOWN = new Set([...BOOL, 'out', 'duration', 'seed', 'every', 'csv', 'history', 'models', 'title', 'strings', 'lighting', 'heat', 'speed', 'budget', 'target', 'scale', 'process', 'rate', 'conveyor-layer', 'station-layer', 'simplify', 'seeds', 'warmup', 'ids', 'scenario', 'units', 'up', 'streams', 'reference', 'equipment', 'proof', 'demand', 'max-utilisation', 'max-stations', 'hours', 'page', 'use', 'ledger', 'handle', 'rehandle', 'pallet-move', 'tolerance', 'rule']);
 // An option's value is the next argument, unless that is another option: `--csv --json` is --csv without
 // its value (an error), not a file named "--json".
 const valueAfter = (i, name) => (args[i + 1] === undefined || args[i + 1].startsWith('--') ? fail(`${name} needs a value${name === '-o' ? ' (the file to write)' : ''}`) : args[i + 1]);
@@ -162,7 +164,7 @@ const FOR = {
   verify: ['proof', 'equipment', 'quick'],
   size: ['demand', 'process', 'out', 'proof', 'page', 'max-utilisation', 'max-stations', 'hours', 'json'],
   equip: ['use', 'out', 'equipment', 'list'],
-  deliver: ['json', 'csv', 'access', 'improve', 'out', 'handle', 'rehandle', 'pallet-move', 'tolerance'],
+  deliver: ['json', 'csv', 'access', 'doors', 'rule', 'improve', 'out', 'handle', 'rehandle', 'pallet-move', 'tolerance'],
   schema: [],
   build: ['proof', 'equipment', 'out', 'models', 'title', 'strings', 'lighting', 'heat', 'speed', 'plan', 'dark', 'bottlenecks', 'budget', 'strict', 'target'],
   import: ['out', 'scale', 'process', 'rate', 'conveyor-layer', 'station-layer', 'ids', 'list-layers'],
@@ -1007,13 +1009,15 @@ switch (cmd) {
       }
     } else plan = read(files[0]);
     const tolerance = num('tolerance');
-    const opts = { access: !!flags.access, ...(tolerance === undefined ? {} : { tolerance }) };
+    if (flags.access && flags.doors) fail('give --access (one rear door) or --doors (a door per compartment), not both');
+    if (flags.rule !== undefined && flags.rule !== 'rests-on' && flags.rule !== 'above') fail(`--rule must be rests-on or above, not "${flags.rule}"`);
+    const opts = { access: flags.doors ? 'doors' : !!flags.access, ...(flags.rule ? { rule: flags.rule } : {}), ...(tolerance === undefined ? {} : { tolerance }) };
     // A CSV's cases[i] is its data row i + 1, on line i + 2.
     const where = (path) => (isCsv ? path.replace(/^cases\[(\d+)\]/, (m, i) => `${m} (line ${Number(i) + 2})`) : path);
     const issues = validateLoadPlan(plan, opts);
     if (issues.length) fail(`${files[0]}: not a valid load plan:\n${issues.map((i) => `  ${where(i.path)}: ${i.message}`).join('\n')}`);
     const times = ['handle', 'rehandle', 'pallet-move'].filter((k) => flags[k] !== undefined);
-    if (flags['pallet-move'] !== undefined && !flags.access) fail('--pallet-move is the time to move a pallet out of the way: give --access too');
+    if (flags['pallet-move'] !== undefined && !opts.access) fail('--pallet-move is the time to move a pallet out of the way: give --access or --doors too');
     const timing = times.length ? { handle: num('handle') ?? 0, rehandle: num('rehandle') ?? 0, palletMove: num('pallet-move') ?? 0 } : undefined;
     let r;
     try {
@@ -1022,11 +1026,13 @@ switch (cmd) {
       if (e instanceof LoadPlanError) fail(`${files[0]}: ${e.message}`);
       throw e;
     }
-    const imp = flags.improve ? improveLoadPlan(plan, opts) : null;
+    const check = checkDelivery(plan, r, opts);
+    if (!check.ok) process.exitCode = 1;
+    const imp = flags.improve ? improveLoadPlan(plan, { ...(tolerance === undefined ? {} : { tolerance }), ...(flags.rule ? { rule: flags.rule } : {}), access: flags.doors ? 'doors' : 'rear' }) : null;
     if (flags.csv) writeFileSync(flags.csv, deliveryCsv(r));
     if (imp && flags.out) writeFileSync(flags.out, `${JSON.stringify(imp.plan, null, 1)}\n`);
     if (flags.json) {
-      const out = { plan: plan.name ?? basename(files[0]), ...r };
+      const out = { plan: plan.name ?? basename(files[0]), ...r, check };
       if (imp) out.improvement = { heuristic: imp.heuristic, before: imp.before, after: imp.after, restacked: imp.restacked, palletsMoved: imp.palletsMoved };
       console.log(JSON.stringify(out, null, 2));
     } else {
@@ -1034,18 +1040,20 @@ switch (cmd) {
       const comps = r.totals.compartments.map((c) => c.compartment);
       console.log(`${plan.name ?? basename(files[0])}: ${r.stops.length} stops, ${r.pallets.length} pallets in ${comps.length} compartment${comps.length > 1 ? 's' : ''} (${comps.join(', ')}), ${r.totals.cases} cases; loaded fill ${pct(r.totals.fill)}`);
       const w = Math.max(4, ...r.stops.map((s) => s.stop.length));
-      const cols = [['unloaded', (s) => s.unloaded], ['rehandled', (s) => s.rehandled], ...(r.options.access ? [['pallet moves', (s) => s.palletMoves]] : []), ...(timing ? [['time s', (s) => s.time.toFixed(0)]] : []), ['fill before → after', (s) => `${pct(s.fillBefore)} → ${pct(s.fillAfter)}`], ['running rehandled', (s) => s.running.rehandled]];
+      const cols = [['unloaded', (s) => s.unloaded], ['rehandled', (s) => s.rehandled], ['spread', (s) => s.spread], ...(r.options.access ? [['pallet moves', (s) => s.palletMoves], ['touched', (s) => s.palletsTouched]] : []), ...(timing ? [['time s', (s) => s.time.toFixed(0)]] : []), ['fill before → after', (s) => `${pct(s.fillBefore)} → ${pct(s.fillAfter)}`], ['running rehandled', (s) => s.running.rehandled]];
       console.log(`  ${'stop'.padEnd(w)}  ${cols.map(([h]) => h.padStart(Math.max(h.length, 9))).join('  ')}`);
       for (const s of r.stops) console.log(`  ${s.stop.padEnd(w)}  ${cols.map(([h, f]) => String(f(s)).padStart(Math.max(h.length, 9))).join('  ')}`);
       const t = r.totals;
-      console.log(`  ${'total'.padEnd(w)}  ${[t.unloaded, t.rehandled, ...(r.options.access ? [t.palletMoves] : []), ...(timing ? [t.time.toFixed(0)] : [])].map((v, i) => String(v).padStart(Math.max(cols[i][0].length, 9))).join('  ')}`);
+      console.log(`  ${'total'.padEnd(w)}  ${[t.unloaded, t.rehandled, '', ...(r.options.access ? [t.palletMoves, ''] : []), ...(timing ? [t.time.toFixed(0)] : [])].map((v, i) => String(v).padStart(Math.max(cols[i][0].length, 9))).join('  ')}`.trimEnd());
       console.log(`Rehandles per 100 cases: ${((t.rehandled / t.cases) * 100).toFixed(1)}`);
       for (const c of t.compartments) console.log(`  ${c.compartment}: ${c.cases} cases, ${c.rehandled} rehandled`);
       const cons = r.conservation;
       if (cons.ok) console.log(`Conservation: all ${cons.planned} cases unloaded once, each at its own stop; nothing left on board ✓`);
       else console.log(`Conservation FAILED: ${cons.unloaded} unloads for ${cons.planned} cases; twice: ${cons.unloadedTwice.join(', ') || '-'}; never: ${cons.neverUnloaded.join(', ') || '-'}; wrong stop: ${cons.wrongStop.join(', ') || '-'} ✗`);
+      if (check.ok) console.log('Independent check: every count found again ✓');
+      else console.log(`Independent check FAILED ✗\n${check.mismatches.map((m) => `  ${m}`).join('\n')}`);
       if (imp) {
-        console.log(`Improvement (a greedy heuristic, not an optimum): rehandles ${imp.before.rehandled} → ${imp.after.rehandled}, pallet moves (counted with --access) ${imp.before.palletMoves} → ${imp.after.palletMoves}`);
+        console.log(`Improvement (a greedy heuristic, not an optimum): rehandles ${imp.before.rehandled} → ${imp.after.rehandled}, pallet moves (counted with ${flags.doors ? '--doors' : '--access'}) ${imp.before.palletMoves} → ${imp.after.palletMoves}`);
         console.log(`  restacked ${imp.restacked.length} pallet${imp.restacked.length === 1 ? '' : 's'}${imp.restacked.length ? ` (${imp.restacked.map((p) => p.pallet).join(', ')})` : ''}; moved ${imp.palletsMoved.length} pallet${imp.palletsMoved.length === 1 ? '' : 's'} in the trailer${imp.palletsMoved.length ? ` (${imp.palletsMoved.join(', ')})` : ''}`);
         if (flags.out) console.log(`${flags.out}: the improved plan`);
       }

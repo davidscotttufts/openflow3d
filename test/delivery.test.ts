@@ -6,6 +6,7 @@ import {
   LoadPlanError,
   accessMoves,
   assertLoadPlan,
+  checkDelivery,
   blockingCases,
   buildOrder,
   buildPallets,
@@ -456,3 +457,80 @@ describe('deliveryObjects (three.js)', () => {
     expect(() => deliveryObjects(p, {} as never)).toThrow(/pass three.js/);
   });
 });
+
+describe('rule, door model, spread and the independent check', () => {
+  // a (S1) and b (S3) side by side, b taller; u (S2) sits on b and hangs over a with a 5 cm gap.
+  const overhang = () => plan([box('a', 'S1', [0, 0, 0], [0.4, 0.3, 0.2]), box('b', 'S3', [0.4, 0, 0]), box('u', 'S2', [0.2, 0, 0.25])]);
+
+  it("rule 'above' counts a case over a needed one without resting on it; 'rests-on' does not", () => {
+    expect(validateLoadPlan(overhang())).toEqual([]);
+    expect(simulateDelivery(overhang()).stops[0]!.rehandledIds).toEqual([]);
+    expect(simulateDelivery(overhang(), { rule: 'above' }).stops[0]!.rehandledIds).toEqual(['u']);
+    expect(blockingCases(overhang().cases, S, 'S1', 0.005, 'above')).toEqual(['u']);
+    // On a plain column both rules agree.
+    for (const order of [['S1', 'S2', 'S3'], ['S3', 'S1', 'S2']]) expect(simulateDelivery(plan(column(order)), { rule: 'above' }).totals.rehandled).toBe(rehandles(plan(column(order))));
+    expect(() => simulateDelivery(overhang(), { rule: 'top' as never })).toThrow(/rule must be/);
+    expect(simulateDelivery(overhang(), { rule: 'above' }).options.rule).toBe('above');
+  });
+
+  /** Two compartments, one lane each row: chilled (P1 nose, P2 its door end), ambient (P3) behind at the rear. */
+  const doors = (): LoadPlan => ({
+    stops: S,
+    pallets: ['P1', 'P2', 'P3'].map((id) => ({ id, size: [1.2, 0.8] as [number, number], maxHeight: 2 })),
+    cases: [box('a', 'S1', [0, 0, 0]), box('b', 'S2', [0, 0, 0], undefined, 'P2'), box('c', 'S3', [0, 0, 0], undefined, 'P3')],
+    trailer: { compartments: [{ id: 'chilled', rows: [['P1'], ['P2']] }, { id: 'ambient', rows: [['P3']] }] },
+  });
+
+  it("access 'doors': only pallets in the same compartment and lane, nearer its door, block", () => {
+    const rear = simulateDelivery(doors(), { access: 'rear' });
+    const own = simulateDelivery(doors(), { access: 'doors' });
+    expect(rear.stops.map((s) => s.movedPallets)).toEqual([['P2', 'P3'], ['P3'], []]);
+    expect(own.stops.map((s) => s.movedPallets)).toEqual([['P2'], [], []]);
+    expect(simulateDelivery(doors(), { access: true })).toEqual(rear);
+    expect(own.options.access).toBe('doors');
+    expect(accessMoves(doors(), 'doors')).toBe(1);
+    expect(improveLoadPlan(doors(), { access: 'doors' }).after.palletMoves).toBe(0);
+    expect(() => simulateDelivery(doors(), { access: 'side' as never })).toThrow(/access must be/);
+  });
+
+  it('spread and pallets touched per stop', () => {
+    const r = simulateDelivery(doors(), { access: 'rear' });
+    expect(r.stops.map((s) => [s.spread, s.palletsTouched])).toEqual([[1, 3], [1, 2], [1, 1]]);
+    const p: LoadPlan = makePlan();
+    const e = simulateDelivery(p);
+    for (const s of e.stops) {
+      expect(s.spread).toBe(new Set(p.cases.filter((c) => c.stop === s.stop).map((c) => c.pallet)).size);
+      expect(s.palletsTouched).toBe(s.spread);
+      expect(s.pallets.filter((x) => x.unloaded > 0).length).toBe(s.spread);
+    }
+  });
+
+  it('checkDelivery counts again and agrees, under every rule and access model', () => {
+    const p: LoadPlan = makePlan();
+    for (const opts of [{}, { rule: 'above' as const }, { access: 'rear' as const }, { access: 'doors' as const, rule: 'above' as const }]) {
+      expect(checkDelivery(p, simulateDelivery(p, opts), opts)).toEqual({ ok: true, mismatches: [] });
+      expect(checkDelivery(doors(), simulateDelivery(doors(), opts), opts).ok).toBe(true);
+    }
+  });
+
+  it('checkDelivery finds a changed result', () => {
+    const p: LoadPlan = makePlan();
+    const r = simulateDelivery(p, { access: 'rear' });
+    const bad = JSON.parse(JSON.stringify(r));
+    bad.stops[0].rehandledIds.pop();
+    bad.stops[0].rehandled--;
+    bad.stops[1].unloadedIds.push(bad.stops[0].unloadedIds[0]);
+    bad.stops[2].movedPallets = [];
+    const c = checkDelivery(p, bad, { access: 'rear' });
+    expect(c.ok).toBe(false);
+    expect(c.mismatches.some((m) => m.startsWith('stops[0].rehandledIds'))).toBe(true);
+    expect(c.mismatches.some((m) => m.startsWith('stops[1].unloadedIds'))).toBe(true);
+    expect(c.mismatches.some((m) => m.startsWith('conservation: twice'))).toBe(true);
+    expect(c.mismatches.some((m) => m.startsWith('stops[2].movedPallets'))).toBe(true);
+    bad.totals.rehandled = 0;
+    expect(checkDelivery(p, bad, { access: 'rear' }).mismatches.some((m) => m.startsWith('totals'))).toBe(true);
+    // Checked with other options than the result's, it disagrees too.
+    expect(checkDelivery(p, r, {}).ok).toBe(false);
+  });
+});
+

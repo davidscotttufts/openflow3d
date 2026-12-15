@@ -52,19 +52,30 @@ export function restsOn(upper: Box | Pick<CaseSpec, 'size' | 'position' | 'rotat
 }
 
 /**
+ * Which cases count as "on top of" a case, for the rehandle rule:
+ * - 'rests-on' (default): cases resting on it (`restsOn`): bottom at its top
+ *   within the tolerance, footprints overlapping; then their own, and so on.
+ * - 'above': every case whose bottom is at or above its top (less the
+ *   tolerance) with an overlapping footprint, touching or not; then theirs.
+ *   It also counts a case held up by a taller neighbour that hangs over it.
+ */
+export type BlockRule = 'rests-on' | 'above';
+
+/**
  * The rehandle rule. Given the cases still on one pallet, the cases that
  * must be moved off and put back to unload every case for `stop`: each case
  * resting on a case for `stop`, directly or through other cases (transitively,
- * by `restsOn`), whose own stop comes later in `stops`. Cases for `stop` in
+ * by `restsOn`, or by `rule: 'above'`), whose own stop comes later in `stops`. Cases for `stop` in
  * that pile are unloaded, not rehandled; a case for an earlier stop is not
  * counted (it should be gone already). Ids come in the order of `cases`.
  */
-export function blockingCases(cases: readonly CaseSpec[], stops: readonly string[], stop: string, tolerance = DELIVERY_TOLERANCE): string[] {
+export function blockingCases(cases: readonly CaseSpec[], stops: readonly string[], stop: string, tolerance = DELIVERY_TOLERANCE, rule: BlockRule = 'rests-on'): string[] {
+  if (rule !== 'rests-on' && rule !== 'above') throw new RangeError(`blockingCases: rule must be 'rests-on' or 'above', got ${JSON.stringify(rule)}`);
   const rank = new Map(stops.map((s, i) => [s, i]));
   const at = rank.get(stop);
   if (at === undefined) throw new RangeError(`blockingCases: stop ${JSON.stringify(stop)} is not in the stop list`);
   const boxes = cases.map(caseBox);
-  const above = supportGraph(boxes, tolerance).above;
+  const above = rule === 'above' ? aboveGraph(boxes, tolerance) : supportGraph(boxes, tolerance).above;
   const seen = new Uint8Array(cases.length);
   const queue: number[] = [];
   cases.forEach((c, i) => {
@@ -79,6 +90,11 @@ export function blockingCases(cases: readonly CaseSpec[], stops: readonly string
     if (seen[i] && (rank.get(c.stop) ?? Infinity) > at) out.push(c.id);
   });
   return out;
+}
+
+/** For each box, every box above it with an overlapping footprint (bottom ≥ its top − tolerance), by index. */
+function aboveGraph(boxes: readonly Box[], tolerance: number): number[][] {
+  return boxes.map((l, i) => boxes.map((_, u) => u).filter((u) => u !== i && boxes[u]!.z0 >= l.z1 - tolerance && footprintOverlap(boxes[u]!, l, tolerance) > 0));
 }
 
 /** For each box, the boxes resting on it (`above`) and the boxes it rests on (`below`), by index. */

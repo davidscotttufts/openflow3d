@@ -4070,14 +4070,20 @@
     ]
   },
   "./delivery": {
+    "AccessModel": [
+      "\"rear\" | \"doors\""
+    ],
     "accessMoves": [
-      "(plan: LoadPlan) => number"
+      "(plan: LoadPlan, access?: AccessModel) => number"
     ],
     "assertLoadPlan": [
       "(input: unknown, opts?: LoadPlanOptions) => LoadPlan"
     ],
     "blockingCases": [
-      "(cases: readonly CaseSpec[], stops: readonly string[], stop: string, tolerance?: number) => string[]"
+      "(cases: readonly CaseSpec[], stops: readonly string[], stop: string, tolerance?: number, rule?: BlockRule) => string[]"
+    ],
+    "BlockRule": [
+      "\"rests-on\" | \"above\""
     ],
     "Box": [
       "x0: number",
@@ -4105,12 +4111,19 @@
       "size: [number, number, number]",
       "stop: string"
     ],
+    "checkDelivery": [
+      "(plan: LoadPlan, result: DeliveryResult, opts?: DeliveryOptions) => DeliveryCheck"
+    ],
     "CompartmentSpec": [
       "id: string",
       "rows: string[][]"
     ],
     "DELIVERY_TOLERANCE": [
       "0.005"
+    ],
+    "DeliveryCheck": [
+      "mismatches: string[]",
+      "ok: boolean"
     ],
     "deliveryConservation": [
       "(plan: Pick<LoadPlan, \"cases\">, events: readonly { case: string; stop: string; }[]) => DeliveryConservation"
@@ -4157,14 +4170,15 @@
       "stopColours?: Record<string, string | number>"
     ],
     "DeliveryOptions": [
-      "access?: boolean",
+      "access?: boolean | AccessModel",
+      "rule?: BlockRule",
       "timing?: DeliveryTiming",
       "tolerance?: number"
     ],
     "DeliveryResult": [
       "conservation: DeliveryConservation",
       "name?: string",
-      "options: { access: boolean; tolerance: number; timing: boolean; }",
+      "options: { access: false | AccessModel; rule: BlockRule; tolerance: number; timing: boolean; }",
       "pallets: PalletBuild[]",
       "stops: StopResult[]",
       "totals: { cases: number; unloaded: number; rehandled: number; palletMoves: number; time?: number; fill: number; compartments: { compartment: string; cases: number; unloaded: number; rehandled: number; }[]; }"
@@ -4185,8 +4199,10 @@
       "(plan: LoadPlan, opts?: ImproveOptions) => PlanImprovement"
     ],
     "ImproveOptions": [
+      "access?: AccessModel",
       "passes?: number",
       "restack?: boolean",
+      "rule?: BlockRule",
       "tolerance?: number",
       "trailer?: boolean"
     ],
@@ -4282,9 +4298,11 @@
       "movedPallets: string[]",
       "palletMoves: number",
       "pallets: (DeliveryCount & { pallet: string; compartment: string; })[]",
+      "palletsTouched: number",
       "rehandled: number",
       "rehandledIds: string[]",
       "running: { unloaded: number; rehandled: number; palletMoves: number; time?: number; }",
+      "spread: number",
       "stop: string",
       "time?: number",
       "unloaded: number",

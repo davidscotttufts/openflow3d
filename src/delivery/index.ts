@@ -18,12 +18,15 @@ export {
   type LoadPlanIssue,
   type LoadPlanOptions,
 } from './plan.js';
-export { caseBox, footprintOverlap, restsOn, blockingCases, buildOrder, type Box } from './geometry.js';
+export { caseBox, footprintOverlap, restsOn, blockingCases, buildOrder, type Box, type BlockRule } from './geometry.js';
 export {
   simulateDelivery,
   buildPallets,
   deliveryConservation,
   deliveryCsv,
+  checkDelivery,
+  type AccessModel,
+  type DeliveryCheck,
   palletPlaces,
   type DeliveryOptions,
   type DeliveryTiming,

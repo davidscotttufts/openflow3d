@@ -24,7 +24,8 @@ describe.skipIf(!built)('openflow3d deliver', () => {
     const r = await cli('deliver', example('plan.json'));
     expect(r.code).toBe(0);
     expect(r.out).toMatch(/6 stops, 10 pallets in 3 compartments \(frozen, chilled, ambient\), 504 cases/);
-    expect(r.out).toMatch(/^ {2}stop-1 +97 +42 +70\.4% → 58\.6% +42$/m);
+    expect(r.out).toMatch(/^ {2}stop-1 +97 +42 +5 +70\.4% → 58\.6% +42$/m);
+    expect(r.out).toMatch(/Independent check: every count found again/);
     expect(r.out).toMatch(/^ {2}total +504 +105$/m);
     expect(r.out).toMatch(/Conservation: all 504 cases unloaded once/);
     expect(r.out).not.toMatch(/pallet moves/);
@@ -45,6 +46,12 @@ describe.skipIf(!built)('openflow3d deliver', () => {
     expect(r.code).toBe(0);
     // 504 × 6 + 105 × 15 + 13 × 60
     expect(r.out).toMatch(new RegExp(`^ {2}total +504 +105 +13 +${504 * 6 + 105 * 15 + 13 * 60}$`, 'm'));
+    const d = JSON.parse((await cli('deliver', example('plan.json'), '--doors', '--rule', 'above', '--json')).out);
+    expect(d.options).toMatchObject({ access: 'doors', rule: 'above' });
+    expect(d.check).toEqual({ ok: true, mismatches: [] });
+    expect(d.stops[0]).toMatchObject({ spread: expect.any(Number), palletsTouched: expect.any(Number) });
+    expect((await cli('deliver', example('plan.json'), '--doors', '--access')).err).toMatch(/not both/);
+    expect((await cli('deliver', example('plan.json'), '--rule', 'top')).err).toMatch(/--rule must be rests-on or above/);
     expect(r.out).toMatch(/Improvement \(a greedy heuristic, not an optimum\): rehandles 105 → 28, pallet moves \(counted with --access\) 13 → 7/);
     expect(readFileSync(at('stops.csv'), 'utf8').split('\n')[0]).toMatch(/^stop,stop_seq,pallet,compartment,unloaded,rehandled/);
     const again = JSON.parse((await cli('deliver', at('better.json'), '--json', '--access')).out);
@@ -66,7 +73,7 @@ describe.skipIf(!built)('openflow3d deliver', () => {
     expect(c.err).toMatch(/line 3: stop_seq 5 is stop "stop-5" on an earlier row, not "stop-9"/);
     expect((await cli('deliver')).err).toMatch(/give one load plan file/);
     expect((await cli('deliver', example('plan.json'), '-o', at('x.json'))).err).toMatch(/give --improve too/);
-    expect((await cli('deliver', example('plan.json'), '--pallet-move', '5')).err).toMatch(/give --access too/);
+    expect((await cli('deliver', example('plan.json'), '--pallet-move', '5')).err).toMatch(/give --access or --doors too/);
     expect((await cli('deliver', example('plan.json'), '--handle', '-1')).code).toBe(1);
     expect((await cli('deliver', example('plan.json'), '--seed', '1')).err).toMatch(/--seed does not apply to deliver/);
     expect((await cli('deliver', example('plan.json'), '--csv', example('plan.json'))).code).toBe(1);

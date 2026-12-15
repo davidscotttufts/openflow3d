@@ -11,9 +11,11 @@ It reports, per stop, per pallet and per compartment:
 - cases unloaded and rehandled;
 - fill (case volume over pallet capacity) before and after the stop;
 - running totals;
-- optionally, pallets moved out of the way at the door, and a time per stop.
+- spread (pallets holding the stop's cases) and pallets touched;
+- optionally, pallets moved out of the way at a door, and a time per stop.
 
-It also checks that every case comes off exactly once. The module is
+It also checks that every case comes off exactly once, and `checkDelivery`
+counts everything again in a separate, simpler way. The module is
 experimental (v1.x): it may change in a minor release, with a CHANGELOG note.
 It is not part of `openflow3d.js` or any page bundle.
 
@@ -54,6 +56,7 @@ From the command line, with the invented example
 npx openflow3d deliver docs/cookbook/delivery/plan.json
 npx openflow3d deliver docs/cookbook/delivery/plan.csv --access --handle 6 --rehandle 15 --pallet-move 60
 npx openflow3d deliver docs/cookbook/delivery/plan.json --improve -o better.json --csv stops.csv
+npx openflow3d deliver docs/cookbook/delivery/plan.json --doors --rule above
 ```
 
 ```
@@ -82,17 +85,31 @@ stop is later, is moved off and put back. Each such case counts as one
 rehandle at that stop. Cases for the same stop in the pile are just
 unloaded. A case moved at two stops counts twice.
 
+`rule: 'above'` (CLI `--rule above`) widens "on top of": every case whose
+bottom is at or above the needed case's top (less the tolerance) with an
+overlapping footprint, touching or not. It differs from the default only
+when a case is held up by a taller neighbour and hangs over a lower case.
+For a tighter fit test, pass a smaller `tolerance` (for example `0.001`).
+
 **The top-down overlap test** (`footprintOverlap`). Two footprints overlap
 when they share more than the tolerance in both x and y. Cases side by side,
 touching or a sliver apart, never block each other. A case across two below
 rests on both, so it blocks both.
 
-**Access blockers** (`access: true`, off by default). To work on a pallet,
-it must be reachable from the rear door. A pallet in the same lane, in a
-row nearer the door, that still holds cases and has none for this stop, is
-taken out and put back. Each counts once per stop in `palletMoves`. An
-emptied pallet no longer blocks. Lanes are counted the same way in every
-compartment.
+**Access blockers** (off by default). To work on a pallet, it must be
+reachable from a door. A pallet in the same lane, in a row nearer the door,
+that still holds cases and has none for this stop, is taken out and put
+back. Each counts once per stop in `palletMoves` (the ids are in
+`movedPallets`). An emptied pallet no longer blocks.
+
+- `access: true` or `'rear'` (CLI `--access`): one door at the back of the
+  trailer. A pallet in any compartment nearer the back can block.
+- `access: 'doors'` (CLI `--doors`): each compartment has its own door at its
+  back end. Only pallets in the same compartment and lane block.
+
+**Spread and pallets touched.** `spread` is the number of pallets holding the
+stop's cases. `palletsTouched` adds the pallets moved out of the way. Each
+stop's `pallets` rows give cases unloaded and rehandled per pallet.
 
 **Fill** is the cases' volume over footprint × `maxHeight`, for a pallet, a
 compartment or the whole trailer.
@@ -110,6 +127,12 @@ The result's `conservation.ok` says whether it held. A plan that would
 unload a case twice (a stop listed twice, a pallet placed twice) or never (an
 unknown stop, a pallet with no place in the trailer) is refused by the
 validator before the unload.
+
+**Independent check** (`checkDelivery(plan, result, options)`). Counts each
+stop again with plain pairwise loops, not the support graph the unload uses:
+unloaded and rehandled ids, pallets moved, spread, touched, running totals,
+totals and conservation. It returns `{ ok, mismatches }`, each mismatch
+naming the field. The CLI runs it every time and exits 1 if it fails.
 
 **Pallet build** (`buildPallets`, `buildOrder`). Each pallet's cases in the
 order to build it, bottom up: a case comes after every case it rests on.
