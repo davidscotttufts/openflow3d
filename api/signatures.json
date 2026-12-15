@@ -3342,6 +3342,22 @@
     "combineMarkers": [
       "(...fns: ((sim: Simulation) => AgentMarker[])[]) => (sim: Simulation) => AgentMarker[]"
     ],
+    "conservation": [
+      "(sim: Simulation) => Conservation"
+    ],
+    "Conservation": [
+      "byNode: Record<string, number>",
+      "created: number",
+      "duplicated: number",
+      "inSystem: number",
+      "left: number",
+      "ok: boolean",
+      "rejected: number",
+      "unplaced: number"
+    ],
+    "conservationLine": [
+      "(c: Conservation) => string"
+    ],
     "crewAgents": [
       "(opts?: CrewAgentsOptions) => CrewAgents"
     ],
@@ -3609,6 +3625,7 @@
       "limits: string[]",
       "reference: { seed: number; fingerprint: string; kpis: Record<string, number | null>; }",
       "references: ExternalReference[]",
+      "revision?: number",
       "scenario: { name: string; digest: string; nodes: number; }",
       "selfTest: SelfTestRow[]",
       "settings: { seeds: number[]; duration: number; warmup: number; level: number; precision: number; dt: number; streams: \"shared\" | \"separate\"; selfTest: boolean; }",
@@ -3619,6 +3636,9 @@
     ],
     "PROOF_FORMAT": [
       "\"openflow3d.proof/1\""
+    ],
+    "PROOF_REVISION": [
+      "2"
     ],
     "ProofCheck": [
       "detail: string",
@@ -3642,6 +3662,7 @@
       "sd: number"
     ],
     "ProofOptions": [
+      "conservation?: boolean",
       "duration?: number",
       "equipment?: EquipmentRecord[]",
       "level?: number",

@@ -17,6 +17,12 @@ classes any model uses.
 Little's law (L = λW) holds exactly in every run (it is checked in the tests),
 and utilisation matches λ/μ within sampling error.
 
+**Loads conserved:** at the end of every run of every example and cookbook
+scenario, on seeds 1 to 3, loads created = loads that left + loads in the
+system, each counted at the node that holds it, with none lost and none
+counted twice (`test/conservation.test.ts`). Proofs check it on every seed
+([proof.md](proof.md#loads-conserved)).
+
 **Determinism:** the same scenario, seed and duration give identical results on
 every run and machine; step size doesn't change event timing (the queues above
 give the same waits with `dt` 1 s and 0.02 s).
