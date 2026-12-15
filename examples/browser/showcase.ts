@@ -291,6 +291,8 @@ for (const b of document.querySelectorAll<HTMLButtonElement>('[data-speed]')) {
 for (const b of document.querySelectorAll<HTMLButtonElement>('[data-view]')) {
   b.onclick = () => {
     view.setView(b.dataset.view as 'orbit' | 'plan' | 'ride' | 'walk');
+    // 3D is the way back to the whole building, from anywhere.
+    if (b.dataset.view === 'orbit') view.frameAll();
     if (b.dataset.view === 'ride' && !view.selected && !view.rider) {
       follow();
       view.setView('ride');
@@ -298,6 +300,36 @@ for (const b of document.querySelectorAll<HTMLButtonElement>('[data-view]')) {
     sync();
   };
 }
+/** The plan view with the whole layout between the panels at the top and bottom of the page. */
+function fitPlan() {
+  view.frameAll();
+  const cam = view.plan;
+  const h = container.clientHeight || 1;
+  let top = 0, bottom = h;
+  for (const id of ['bar', 'proof']) {
+    const r = $(id).getBoundingClientRect();
+    if (!r.height) continue; // hidden (?clean=1)
+    if (r.top + r.bottom < h) top = Math.max(top, r.bottom);
+    else bottom = Math.min(bottom, r.top);
+  }
+  top += 8; // a little air
+  bottom -= 8;
+  if (bottom - top < h / 4) return; // a very small window: no room between the panels
+  cam.zoom = (bottom - top) / h;
+  cam.updateProjectionMatrix();
+  // Centre the layout in the free strip: the camera goes the other way.
+  const perPx = (cam.top - cam.bottom) / cam.zoom / h;
+  const move = new Vector3().setFromMatrixColumn(cam.matrixWorld, 1).setY(0).normalize().multiplyScalar(((top + bottom) / 2 - h / 2) * perPx);
+  cam.position.add(move);
+  view.controls.target.add(move);
+  view.controls.update();
+}
+// The panel about the selected load goes under the control bar, however many rows that has.
+new ResizeObserver(() => {
+  const r = $('bar').getBoundingClientRect();
+  const above = r.height > 0 && r.top + r.bottom < innerHeight;
+  $('info').style.setProperty('--info-top', above ? `${Math.round(r.bottom + 8)}px` : '120px');
+}).observe($('bar'));
 for (const b of document.querySelectorAll<HTMLButtonElement>('[data-nav]')) {
   b.onclick = () => {
     setNav(b.dataset.nav === 'pan');
@@ -441,7 +473,17 @@ let simAt = 0;
 let wallAt = performance.now();
 let achieved = 0;
 
+let lastView: FlowView['view'] = 'orbit';
+
 function onFrame(v: FlowView) {
+  // However the view changed (a button, the keys 1 to 4), frame it for this page.
+  if (v.view !== lastView) {
+    const was = lastView;
+    lastView = v.view;
+    if (v.view === 'plan') fitPlan();
+    else if (v.view === 'orbit' && was === 'walk') v.frameAll();
+    sync();
+  }
   building.update(v.camera);
   props?.update(v.sim.time);
   skuLabels.update(v.sim, v.camera);
@@ -474,7 +516,7 @@ function onFrame(v: FlowView) {
   for (const l of sim.loads) if (l.holder && !l.holder.id.startsWith('aisle')) moving++;
   const ordersPerHour = sim.metrics.ratePerHour('orders.completed', sim.time, 900);
   const cells: [string, string][] = [
-    ['Loads simulated', num(sim.loadCount)],
+    ['Loads in the model', num(sim.loadCount)],
     ['Moving now', num(moving)],
     ['Simulated time', clock(sim.time)],
     ['Running at', `${achieved > 0 ? Math.round(achieved) : '–'}× real time`],
