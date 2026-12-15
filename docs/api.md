@@ -19,6 +19,7 @@ The public API is everything exported from the package's entry points, and nothi
 | `openflow3d/data` | Event logs (OCEL 2.0, XES), distribution fitting, calibration, observed state, shadow mode, trajectories. **Experimental (v1.x)** |
 | `openflow3d/synth` | ID render pass, masks and COCO labels. **Experimental (v1.x)** |
 | `openflow3d/delivery` | Multi-stop delivery load plans: validation, CSV, pallet build order, stop-by-stop rehandles, an improvement heuristic, three.js boxes (three passed in). **Experimental (v1.x)** |
+| `openflow3d/cinema` | Films of a simulation: camera paths and tours, trucks that dock, cutaway, people, sky and weather, quality presets, cinema scripts ([cinema.md](cinema.md)). **Experimental (v1.x)** |
 | `openflow3d/standalone/*` | The prebuilt script bundles (`openflow3d.js`, `worker.js`, `scene.js`, ...) and their `.LEGAL.txt` licence notices, to serve as files |
 
 Every export and its kind is listed in [`api/exports.json`](../api/exports.json), and each export's type (function signatures, class and interface members, type aliases) in [`api/signatures.json`](../api/signatures.json). CI fails if the built package differs from either file (`npm run api -- --check`), and names the signatures that changed. A change to the API, including a changed parameter or a removed field, therefore always shows up in review.
@@ -41,7 +42,18 @@ Anything reached by a deep import (`openflow3d/dist/...`), private or `#`-prefix
 These may change in a minor version. Each change is noted in the changelog:
 - `openflow3d/r3f`;
 - `openflow3d/worker`;
+- the cinema script format (`cinema: 1`, `schema/cinema-v1.json`) and `openflow3d build --cinema`;
 - the renderer toolkit in `openflow3d/three` for writing your own `EquipmentRenderer`: `sweep`, `rectProfile`, `orientedBox`, `writeMatrix`, `boxMatrix`, `unitBox` and `applyYawPitch`.
+
+## Adding to the API during the release candidate
+
+The 1.0 API is frozen: during the release candidate nothing in it is removed or
+changed. Something new may still be added, if it leaves everything else as it is:
+
+- a large feature is a new entry point of its own, marked **Experimental (v1.x)** in the table above, as `openflow3d/delivery` and `openflow3d/cinema` are;
+- it stays out of `openflow3d.js` and the existing page bundles, unless a page asks for it;
+- frozen formats (the scenario format) don't get new fields for it: it has a file or option of its own;
+- `git diff api/` shows only added lines, and the example scenarios' results don't change.
 
 ## Deprecation
 

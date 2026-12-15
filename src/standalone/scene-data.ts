@@ -4,6 +4,7 @@ import type { LightingPreset } from '../three/lighting.js';
 import type { ModelSpec } from '../three/models.js';
 import type { Proof } from '../ai/proof.js';
 import type { EquipmentRecord } from '../scenario/equipment.js';
+import type { CinemaScript } from '../cinema/script.js';
 
 /** What the offline scene builder embeds in a page (as JSON in a script tag). */
 export interface SceneData {
@@ -30,6 +31,8 @@ export interface SceneData {
   proof?: Proof;
   /** The equipment records the scenario's `equipment` notes name (`openflow3d build`), shown when a node is clicked. */
   equipment?: EquipmentRecord[];
+  /** A cinema script (camera, sky, trucks, cutaway), shown by scene-cinema.js. */
+  cinema?: CinemaScript;
   /** Page language (the html lang attribute), e.g. "de". */
   lang?: string;
   /** Translated interface text: any plain-text entry of `Strings` (see openflow3d/three). */

@@ -56,6 +56,10 @@ export interface Strings {
   /** Shown when the simulation can't keep up with the chosen speed. */
   maxSpeed: string;
   clearSelection: string;
+  /** The camera control of pages with a cinema script: the film's camera, or the viewer's. */
+  cameraGroup: string;
+  cameraFilm: string;
+  cameraFree: string;
   heatGroup: string;
   heatOff: string;
   heatConveyors: string;
@@ -201,6 +205,9 @@ export const defaultStrings: Strings = {
   timeLabel: 'Simulation time',
   maxSpeed: 'max speed',
   clearSelection: 'Clear selection',
+  cameraGroup: 'Camera',
+  cameraFilm: 'Film',
+  cameraFree: 'Free',
   heatGroup: 'Heat',
   heatOff: 'Off',
   heatConveyors: 'Conveyors',

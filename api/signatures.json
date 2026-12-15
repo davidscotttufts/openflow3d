@@ -2738,6 +2738,9 @@
     ],
     "Strings": [
       "bottleneck: (id: string, percent: number, kind: \"utilisation\" | \"congestion\") => string",
+      "cameraFilm: string",
+      "cameraFree: string",
+      "cameraGroup: string",
       "canvasLabel: string",
       "capacityAchieved: string",
       "capacityBusiest: string",
@@ -4463,6 +4466,699 @@
     ],
     "validateLoadPlan": [
       "(input: unknown, opts?: LoadPlanOptions) => LoadPlanIssue[]"
+    ]
+  },
+  "./cinema": {
+    "Aim": [
+      "string | Point3"
+    ],
+    "AppliedScript": [
+      "building: BuildingShell",
+      "cinema: Cinema",
+      "dispose: () => void",
+      "trucks: DockTrucks",
+      "wrappers: StretchWrapper[]"
+    ],
+    "applyCinemaScript": [
+      "(view: FlowView, script: CinemaScript, opts?: { scenario?: ScenarioSpec; capture?: boolean; reducedMotion?: boolean; }) => AppliedScript"
+    ],
+    "applyQuality": [
+      "(renderer: WebGLRenderer, scene: Object3D, name: QualityName, devicePixelRatio?: number) => { pixelRatio: number; shadowMapSize: number; }"
+    ],
+    "assertCinema": [
+      "(script: unknown, opts?: Parameters<typeof validateCinema>[1]) => CinemaScript"
+    ],
+    "attachCinema": [
+      "(view: FlowView, opts?: CinemaOptions) => Cinema"
+    ],
+    "BodyPose": [
+      "h: number",
+      "x: number",
+      "z: number"
+    ],
+    "BOX_TRUCK": [
+      "VehicleGeometry"
+    ],
+    "buildingShell": [
+      "(o: BuildingShellOptions) => BuildingShell"
+    ],
+    "BuildingShell": [
+      "dispose: () => void",
+      "group: Group<Object3DEventMap>",
+      "parts: Object3D<Object3DEventMap>[]",
+      "roof: Object3D<Object3DEventMap>",
+      "sides: Object3D<Object3DEventMap>[]",
+      "walls: Mesh<BufferGeometry<NormalBufferAttributes, BufferGeometryEventMap>, Material<MaterialEventMap> | Material<MaterialEventMap>[], Object3DEventMap>[]"
+    ],
+    "BuildingShellOptions": [
+      "height?: number",
+      "openings?: WallOpening[]",
+      "roofColor?: number",
+      "storeys?: number",
+      "thickness?: number",
+      "wallColor?: number",
+      "x0: number",
+      "x1: number",
+      "z0: number",
+      "z1: number"
+    ],
+    "CameraAtOptions": [
+      "reduced?: boolean"
+    ],
+    "CameraPath": [
+      "new (shots: readonly Shot[], opts?: CameraPathOptions) => CameraPath",
+      "at: (t: number, opts?: CameraAtOptions) => CameraPose",
+      "captionAt: (t: number) => { title?: string; caption?: string; } | null",
+      "cuts: () => number[]",
+      "end: number",
+      "setResolver: (fn: TargetResolver | null) => void",
+      "shotAt: (t: number) => Shot | null",
+      "shotIndex: (t: number) => number",
+      "shots: readonly Shot[]",
+      "start: number"
+    ],
+    "CameraPathOptions": [
+      "resolve?: TargetResolver"
+    ],
+    "CameraPose": [
+      "fov?: number",
+      "position: Vec3",
+      "shot: number",
+      "target: Vec3"
+    ],
+    "carryPose": [
+      "(box: HoldTarget) => RigPose"
+    ],
+    "Cinema": [
+      "new (view: FlowView, opts?: CinemaOptions) => Cinema",
+      "add: (actor: CinemaActor) => () => void",
+      "directing: boolean",
+      "dispose: () => void",
+      "installRenderHook: (opts?: RenderHookOptions) => void",
+      "onYield: (fn: () => void) => () => void",
+      "path: CameraPath",
+      "pose: CameraPose",
+      "reducedMotion: boolean",
+      "renderAt: (t: number) => void",
+      "setQuality: (name: QualityName) => void",
+      "sky: CinemaSky",
+      "skyState: SkyState",
+      "time: number",
+      "view: FlowView"
+    ],
+    "CINEMA_FIELDS": [
+      "building: readonly [\"x0\", \"x1\", \"z0\", \"z1\", \"height\", \"storeys\", \"openings\", \"wallColor\", \"roofColor\", \"yardColor\", \"thickness\"]",
+      "cutaway: readonly [\"open\", \"lift\", \"stagger\", \"fade\", \"ease\"]",
+      "fadeWalls: readonly [\"min\", \"margin\", \"amount\"]",
+      "opening: readonly [\"wall\", \"at\", \"width\", \"height\"]",
+      "poi: readonly [\"at\", \"distance\", \"azimuth\", \"elevation\", \"stop\", \"title\", \"caption\"]",
+      "script: readonly [\"cinema\", \"$schema\", \"title\", \"camera\", \"sky\", \"quality\", \"trucks\", \"wrappers\", \"building\", \"cutaway\", \"fadeWalls\", \"captions\", \"speed\"]",
+      "sky: readonly [\"hour\", \"latitude\", \"day\", \"north\", \"weather\", \"seed\"]",
+      "tour: readonly [\"tour\", \"start\", \"stop\", \"move\", \"drift\", \"arc\", \"loops\"]",
+      "weather: readonly [\"cloud\", \"rain\", \"fog\", \"lightning\", \"variation\"]"
+    ],
+    "CinemaActor": [
+      "(t: number, cinema: Cinema) => void"
+    ],
+    "CinemaIssue": [
+      "message: string",
+      "path: string"
+    ],
+    "cinemaJsonSchema": [
+      "Record<string, unknown>"
+    ],
+    "CinemaOptions": [
+      "actors?: readonly CinemaActor[]",
+      "camera?: CameraPath | readonly Shot[]",
+      "captions?: boolean",
+      "dollhouse?: Dollhouse",
+      "fader?: WallFader",
+      "quality?: QualityName",
+      "reducedMotion?: boolean",
+      "render?: (renderer: WebGLRenderer, scene: Scene, camera: PerspectiveCamera) => void",
+      "resolve?: TargetResolver",
+      "sky?: EnvironmentSpec",
+      "skyOptions?: SkyOptions"
+    ],
+    "CinemaScript": [
+      "$schema?: string",
+      "building?: BuildingShellOptions & { yardColor?: number; }",
+      "camera?: { shots: Shot[]; } | { tour: PointOfInterest[]; start?: number; stop?: number; move?: number; drift?: number; arc?: number; loops?: number; }",
+      "captions?: boolean | \"always\"",
+      "cinema: 1",
+      "cutaway?: DollhouseOptions",
+      "fadeWalls?: boolean | WallFaderOptions",
+      "quality?: QualityName",
+      "sky?: EnvironmentSpec",
+      "speed?: number",
+      "title?: string",
+      "trucks?: boolean | string[]",
+      "wrappers?: string[]"
+    ],
+    "CinemaSky": [
+      "new (spec: EnvironmentSpec, scene: Scene, opts?: SkyOptions) => CinemaSky",
+      "dispose: () => void",
+      "group: Group<Object3DEventMap>",
+      "setSpec: (spec: EnvironmentSpec) => void",
+      "update: (t: number, camera: { x: number; y: number; z: number; }, opts?: { renderer?: WebGLRenderer | null; still?: boolean; }) => SkyState"
+    ],
+    "CraneShot": [
+      "azimuth: number",
+      "caption?: string",
+      "distance: number",
+      "ease?: Ease",
+      "end: number",
+      "fallback?: Point3",
+      "fov?: Keyed",
+      "fromHeight: number",
+      "kind: \"crane\"",
+      "start: number",
+      "target: Aim",
+      "title?: string",
+      "toHeight: number",
+      "transition?: Transition"
+    ],
+    "DockingInput": [
+      "dock: BodyPose",
+      "duration: number",
+      "geom?: VehicleGeometry",
+      "lane?: number",
+      "road?: Pt[]",
+      "start?: BodyPose",
+      "straight?: number"
+    ],
+    "dockTrucks": [
+      "(view: FlowView, opts?: DockTrucksOptions) => DockTrucks"
+    ],
+    "DockTrucks": [
+      "dispose: () => void",
+      "resolve: TargetResolver",
+      "targetIn: (sim: Simulation, name: string) => TargetPose | null",
+      "update: () => void"
+    ],
+    "DockTrucksOptions": [
+      "docks?: string[]",
+      "truck?: Omit<TruckOptions, \"length\" | \"floor\">"
+    ],
+    "Dollhouse": [
+      "new (parts: readonly Object3D[], opts: DollhouseOptions) => Dollhouse",
+      "liftAt: (i: number, t: number) => number",
+      "parts: readonly Object3D<Object3DEventMap>[]",
+      "reset: () => void",
+      "update: (t: number) => void"
+    ],
+    "DollhouseOptions": [
+      "ease?: Ease",
+      "fade?: number",
+      "lift?: number",
+      "open: Keyed",
+      "stagger?: number"
+    ],
+    "DollyShot": [
+      "caption?: string",
+      "ease?: Ease",
+      "end: number",
+      "fallback?: Point3",
+      "fov?: Keyed",
+      "from: Point3",
+      "kind: \"dolly\"",
+      "start: number",
+      "target: Aim",
+      "title?: string",
+      "to: Point3",
+      "transition?: Transition"
+    ],
+    "ease": [
+      "(curve: Ease, u: number) => number"
+    ],
+    "Ease": [
+      "\"in\" | \"out\" | \"linear\" | \"hold\" | \"in-out\" | \"smooth\" | \"smoother\""
+    ],
+    "EASES": [
+      "readonly Ease[]"
+    ],
+    "EnvironmentSpec": [
+      "day?: number",
+      "hour?: Keyed",
+      "latitude?: number",
+      "north?: number",
+      "seed?: number",
+      "weather?: WeatherSpec"
+    ],
+    "FlatPose": [
+      "h: number",
+      "x: number",
+      "z: number"
+    ],
+    "FollowShot": [
+      "ahead?: number",
+      "azimuth?: number",
+      "back?: number",
+      "caption?: string",
+      "ease?: Ease",
+      "end: number",
+      "fallback?: Point3",
+      "fov?: Keyed",
+      "kind: \"follow\"",
+      "side?: number",
+      "smooth?: number",
+      "start: number",
+      "target: string",
+      "title?: string",
+      "transition?: Transition",
+      "up?: number"
+    ],
+    "ForkPose": [
+      "along: number",
+      "carried: boolean",
+      "h: number",
+      "lift: number",
+      "moving: boolean",
+      "x: number",
+      "z: number"
+    ],
+    "forkRun": [
+      "(o: ForkRunInput) => ForkRun"
+    ],
+    "ForkRun": [
+      "((s: number) => ForkPose) & { leave: number; duration: number; }"
+    ],
+    "ForkRunInput": [
+      "carry?: number",
+      "dock: { x: number; z: number; }",
+      "duration: number",
+      "pick: FlatPose",
+      "rise?: number",
+      "slot: FlatPose",
+      "start: FlatPose"
+    ],
+    "headingDir": [
+      "(h: number) => Pt"
+    ],
+    "headingOf": [
+      "(dx: number, dz: number) => number"
+    ],
+    "HoldShot": [
+      "caption?: string",
+      "ease?: Ease",
+      "end: number",
+      "fallback?: Point3",
+      "fov?: Keyed",
+      "kind: \"hold\"",
+      "position: Point3",
+      "start: number",
+      "target: Aim",
+      "title?: string",
+      "transition?: Transition"
+    ],
+    "HoldTarget": [
+      "centre: Vector3",
+      "width: number",
+      "yaw: number"
+    ],
+    "Keyed": [
+      "number | readonly (readonly [number, number])[]"
+    ],
+    "keyedAt": [
+      "(k: Keyed, t: number, curve?: Ease) => number"
+    ],
+    "KeysShot": [
+      "caption?: string",
+      "ease?: Ease",
+      "end: number",
+      "fallback?: Point3",
+      "fov?: Keyed",
+      "keys: { at: number; position: Point3; target: Aim; }[]",
+      "kind: \"keys\"",
+      "start: number",
+      "title?: string",
+      "transition?: Transition"
+    ],
+    "lifter": [
+      "(o: { object: Object3D; animations?: readonly AnimationClip[]; at: { x: number; z: number; yaw: number; }; from: Vector3; to: Vector3; width?: number; cycle?: number; start?: number; }) => { group: Group; update(t: number): void; boxAt(t: number): { position: Vector3; yaw: number; held: boolean; }; }"
+    ],
+    "liftPose": [
+      "(u: number, from: HoldTarget, to: HoldTarget) => RigPose"
+    ],
+    "makePerson": [
+      "(o: PersonOptions) => Person"
+    ],
+    "makeTruck": [
+      "(opts?: TruckOptions) => TruckModel"
+    ],
+    "mixColor": [
+      "(a: number, b: number, u: number) => number"
+    ],
+    "offsetRight": [
+      "(pts: Pt[], d: number) => Pt[]"
+    ],
+    "OrbitShot": [
+      "around: Aim",
+      "caption?: string",
+      "ease?: Ease",
+      "end: number",
+      "fallback?: Point3",
+      "fov?: Keyed",
+      "from: number",
+      "height: number",
+      "kind: \"orbit\"",
+      "lookUp?: number",
+      "radius: number",
+      "start: number",
+      "title?: string",
+      "to: number",
+      "transition?: Transition"
+    ],
+    "Person": [
+      "at: (t: number) => { x: number; y: number; z: number; yaw: number; moving: boolean; }",
+      "group: Group<Object3DEventMap>",
+      "update: (t: number) => void"
+    ],
+    "PersonAction": [
+      "\"walk\" | \"carry\" | \"push\""
+    ],
+    "PersonOptions": [
+      "action?: PersonAction",
+      "animations?: readonly AnimationClip[]",
+      "box?: { length?: number; height?: number; width?: number; }",
+      "cart?: Object3D<Object3DEventMap>",
+      "clips?: { walk?: string; work?: string; idle?: string; }",
+      "loop?: boolean",
+      "object: Object3D<Object3DEventMap>",
+      "path: readonly Pt[]",
+      "speed?: number",
+      "start?: number"
+    ],
+    "pickQuality": [
+      "(search?: string) => QualityName"
+    ],
+    "placeCarried": [
+      "(box: Object3D, person: Person, t: number, size?: { length: number; }) => void"
+    ],
+    "planDeparture": [
+      "(o: { geom?: VehicleGeometry; dock: BodyPose; exit: BodyPose; road?: Pt[]; duration: number; lane?: number; straight?: number; }) => VehicleTrajectory"
+    ],
+    "planDocking": [
+      "(o: DockingInput) => VehicleTrajectory"
+    ],
+    "planLeg": [
+      "(o: PlanLegInput) => VehicleTrajectory"
+    ],
+    "PlanLegInput": [
+      "aLat?: number",
+      "arrive: \"forward\" | \"reverse\"",
+      "duration: number",
+      "end: BodyPose",
+      "entryStraight?: number",
+      "exitStraight?: number",
+      "geom: VehicleGeometry",
+      "lane?: number",
+      "road: Pt[]",
+      "start: BodyPose"
+    ],
+    "Point3": [
+      "readonly [number, number, number]"
+    ],
+    "PointOfInterest": [
+      "at: Aim",
+      "azimuth?: number",
+      "caption?: string",
+      "distance?: number",
+      "elevation?: number",
+      "stop?: number",
+      "title?: string"
+    ],
+    "Pt": [
+      "x: number",
+      "z: number"
+    ],
+    "pushPose": [
+      "(handles: [Vector3, Vector3], effort?: number) => RigPose"
+    ],
+    "QUALITY_NAMES": [
+      "readonly QualityName[]"
+    ],
+    "QUALITY_PRESETS": [
+      "Readonly<Record<QualityName, Readonly<QualityPreset>>>"
+    ],
+    "QualityName": [
+      "\"draft\" | \"standard\" | \"final\" | \"phone\""
+    ],
+    "qualityPixelRatio": [
+      "(name: QualityName, devicePixelRatio?: number) => number"
+    ],
+    "QualityPreset": [
+      "maxRatio: number",
+      "minRatio: number",
+      "scale: number",
+      "shadowMapSize: number",
+      "shadowRadius: number",
+      "shadows: boolean",
+      "view: \"high\" | \"low\""
+    ],
+    "RecordOptions": [
+      "find?: (sim: Simulation, name: string) => TargetPose | null",
+      "step?: number",
+      "until?: number"
+    ],
+    "recordTargets": [
+      "(spec: ScenarioSpec, names: readonly string[], opts?: RecordOptions) => TargetResolver"
+    ],
+    "resample": [
+      "(pts: Pt[], step: number) => Pt[]"
+    ],
+    "Rig": [
+      "new (root: Object3D) => Rig",
+      "apply: (pose: RigPose, yaw: number) => void",
+      "ok: boolean",
+      "reset: () => void"
+    ],
+    "RigPose": [
+      "hands?: [Vector3, Vector3]",
+      "lean?: number",
+      "squat?: number"
+    ],
+    "RoadGraph": [
+      "new () => RoadGraph",
+      "node: (id: string, at: Pt) => RoadGraph",
+      "path: (a: string, b: string) => Pt[] | null",
+      "road: (a: string, b: string, opts?: { oneWay?: boolean; weight?: number; }) => RoadGraph",
+      "route: (a: string, b: string) => string[] | null"
+    ],
+    "scriptShots": [
+      "(script: CinemaScript) => Shot[]"
+    ],
+    "Shot": [
+      "KeysShot | OrbitShot | DollyShot | CraneShot | FollowShot | HoldShot"
+    ],
+    "SHOT_KINDS": [
+      "readonly [\"keys\", \"orbit\", \"dolly\", \"crane\", \"follow\", \"hold\"]"
+    ],
+    "ShotIssue": [
+      "message: string",
+      "path: string"
+    ],
+    "shotIssues": [
+      "(shots: unknown, base?: string) => ShotIssue[]"
+    ],
+    "shotTargets": [
+      "(shots: readonly Shot[]) => string[]"
+    ],
+    "simTarget": [
+      "(sim: Simulation, name: string) => TargetPose | null"
+    ],
+    "skyAt": [
+      "(spec: EnvironmentSpec | undefined, t: number) => SkyState"
+    ],
+    "skyLights": [
+      "(scene: Object3D) => { sun: DirectionalLight | null; hemisphere: HemisphereLight | null; }"
+    ],
+    "SkyOptions": [
+      "dome?: boolean",
+      "drops?: number",
+      "size?: number"
+    ],
+    "SkyState": [
+      "exposure: number",
+      "fogColor: number",
+      "fogReach: number",
+      "ground: number",
+      "horizon: number",
+      "hour: number",
+      "skyColor: number",
+      "skyIntensity: number",
+      "sun: SunPosition",
+      "sunColor: number",
+      "sunIntensity: number",
+      "weather: WeatherState",
+      "zenith: number"
+    ],
+    "splinePoint": [
+      "(pts: readonly Vec3[], u: number) => Vec3"
+    ],
+    "stretchWrapper": [
+      "(view: FlowView, id: string, opts?: StretchWrapperOptions) => StretchWrapper"
+    ],
+    "StretchWrapper": [
+      "dispose: () => void",
+      "group: Group<Object3DEventMap>",
+      "update: CinemaActor"
+    ],
+    "StretchWrapperOptions": [
+      "color?: number",
+      "height?: number",
+      "reach?: number",
+      "rpm?: number"
+    ],
+    "sunPosition": [
+      "(hour: number, latitude?: number, day?: number, north?: number) => SunPosition"
+    ],
+    "SunPosition": [
+      "azimuth: number",
+      "direction: Vec3",
+      "elevation: number"
+    ],
+    "TargetPose": [
+      "x: number",
+      "y: number",
+      "yaw?: number",
+      "z: number"
+    ],
+    "TargetResolver": [
+      "(name: string, t: number) => TargetPose | null"
+    ],
+    "tour": [
+      "(pois: readonly PointOfInterest[], opts?: TourOptions) => Shot[]"
+    ],
+    "TourOptions": [
+      "arc?: number",
+      "drift?: number",
+      "loops?: number",
+      "move?: number",
+      "start?: number",
+      "stop?: number"
+    ],
+    "TRACTOR_TRAILER": [
+      "VehicleGeometry"
+    ],
+    "tractorPose": [
+      "(g: VehicleGeometry, p: BodyPose & { phi: number; }) => { x: number; z: number; h: number; }"
+    ],
+    "Transition": [
+      "\"cut\" | { blend: number; ease?: Ease; arc?: number; }"
+    ],
+    "TruckModel": [
+      "articulate: (phi: number, steer: number) => void",
+      "bodyLength: number",
+      "cargo: (x: number, y: number, z: number, out?: Vector3) => Vector3",
+      "dispose: () => void",
+      "floor: number",
+      "geom: VehicleGeometry",
+      "group: Group<Object3DEventMap>",
+      "insideWidth: number",
+      "pose: (p: VehiclePose, y?: number, pitch?: number) => void",
+      "roll: (metres: number) => void",
+      "setGate: (u: number) => void",
+      "setRearDoors: (u: number) => void",
+      "setSideDoor: (i: number, u: number) => void",
+      "setXray: (on: boolean) => void"
+    ],
+    "TruckOptions": [
+      "bodyColor?: number",
+      "cabColor?: number",
+      "floor?: number",
+      "height?: number",
+      "kind?: \"tractor-trailer\" | \"box-truck\"",
+      "length?: number",
+      "liftGate?: boolean",
+      "sideDoors?: { at: number; width?: number; }[]",
+      "stripeColor?: number",
+      "width?: number",
+      "xray?: boolean"
+    ],
+    "validateCinema": [
+      "(script: unknown, opts?: { scenario?: { nodes?: { id?: unknown; type?: unknown; }[]; }; }) => CinemaIssue[]"
+    ],
+    "Vec3": [
+      "x: number",
+      "y: number",
+      "z: number"
+    ],
+    "vehicleAt": [
+      "(p: FlatPose, back?: number) => { x: number; z: number; }"
+    ],
+    "VehicleGeometry": [
+      "L1: number",
+      "L2?: number",
+      "c: number",
+      "deltaMax: number",
+      "deltaPerMetre: number",
+      "rearOverhang: number"
+    ],
+    "VehiclePose": [
+      "gear: number",
+      "h: number",
+      "phi: number",
+      "s: number",
+      "steer: number",
+      "x: number",
+      "z: number"
+    ],
+    "vehiclePoseAt": [
+      "(tr: VehicleTrajectory, tau: number) => VehiclePose"
+    ],
+    "vehicleTarget": [
+      "(p: BodyPose, bodyLength?: number, height?: number) => TargetPose"
+    ],
+    "VehicleTrajectory": [
+      "ds: number",
+      "duration: number",
+      "gear: Int8Array<ArrayBuffer>",
+      "h: Float64Array<ArrayBuffer>",
+      "length: number",
+      "phi: Float64Array<ArrayBuffer>",
+      "s: Float64Array<ArrayBuffer>",
+      "steer: Float64Array<ArrayBuffer>",
+      "t: Float64Array<ArrayBuffer>",
+      "x: Float64Array<ArrayBuffer>",
+      "z: Float64Array<ArrayBuffer>"
+    ],
+    "WallFader": [
+      "new (objects: readonly Object3D[], opts?: WallFaderOptions) => WallFader",
+      "amounts: (from: { x: number; y: number; z: number; }, to: { x: number; y: number; z: number; }) => number[]",
+      "refresh: () => void",
+      "reset: () => void",
+      "update: (from: { x: number; y: number; z: number; }, to: { x: number; y: number; z: number; }, t?: number) => void"
+    ],
+    "WallFaderOptions": [
+      "amount?: Keyed",
+      "margin?: number",
+      "min?: number"
+    ],
+    "WallOpening": [
+      "at: number",
+      "height?: number",
+      "wall: \"x0\" | \"x1\" | \"z0\" | \"z1\"",
+      "width?: number"
+    ],
+    "weatherAt": [
+      "(spec: WeatherSpec | undefined, t: number, seed?: number) => WeatherState"
+    ],
+    "WeatherSpec": [
+      "cloud?: Keyed",
+      "fog?: Keyed",
+      "lightning?: boolean",
+      "rain?: Keyed",
+      "variation?: number"
+    ],
+    "WeatherState": [
+      "cloud: number",
+      "flash: number",
+      "fog: number",
+      "rain: number"
+    ],
+    "yardSurface": [
+      "(scene: Object3D, o: Pick<BuildingShellOptions, \"x0\" | \"x1\" | \"z0\" | \"z1\">, opts?: { color?: number; size?: number; }) => Mesh"
     ]
   }
 }
