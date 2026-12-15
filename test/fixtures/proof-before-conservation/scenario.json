@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "name": "Two packers (proof fixture)",
+  "dt": 0.1,
+  "duration": 900,
+  "nodes": [
+    { "type": "source", "id": "in", "output": "belt", "rate": 150, "load": { "dest": ["a", "b"] } },
+    { "type": "track", "id": "belt", "path": { "start": [0, 0.8, 0], "segments": [{ "straight": 6 }] }, "speed": 1, "exits": ["sa", "sb"] },
+    { "type": "track", "id": "sa", "path": { "start": [6, 0.8, 0], "segments": [{ "to": [7, 0.8, 1] }, { "to": [7, 0.8, 4] }] }, "speed": 0.5, "exits": ["a"] },
+    { "type": "track", "id": "sb", "path": { "start": [6, 0.8, 0], "segments": [{ "to": [7, 0.8, -1] }, { "to": [7, 0.8, -4] }] }, "speed": 0.5, "exits": ["b"] },
+    { "type": "station", "id": "a", "position": [7, 0.8, 4.6], "processTime": { "uniform": [30, 50] }, "output": "out" },
+    { "type": "station", "id": "b", "position": [7, 0.8, -4.6], "processTime": { "uniform": [30, 50] }, "output": "out" },
+    { "type": "sink", "id": "out" }
+  ],
+  "kpis": [
+    { "name": "Packed / h", "rate": "out.consumed" },
+    { "name": "a busy", "utilisation": "a" }
+  ]
+}

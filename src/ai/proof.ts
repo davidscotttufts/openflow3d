@@ -23,6 +23,7 @@ import { staticChecks } from '../scenario/static-checks.js';
 import { validateScenario } from '../scenario/validate.js';
 import { runMeasured } from '../scenario/warmup.js';
 import { FlowMonitor, type CheckStatus, sanityChecks } from './checks.js';
+import { type Conservation, conservation, conservationLine } from './conservation.js';
 
 /** The engine version a proof records: the same string as `VERSION` in openflow3d (a test keeps them equal). */
 export const PROOF_ENGINE = '1.0.0-rc.6';
@@ -30,6 +31,9 @@ const ENGINE = PROOF_ENGINE;
 
 /** The proof format this module writes and reads. */
 export const PROOF_FORMAT = 'openflow3d.proof/1';
+
+/** The revision of the format a proof with the "loads conserved" check records (`Proof.revision`); proofs without it have none. */
+export const PROOF_REVISION = 2;
 
 export type ProofStatus = 'pass' | 'warn' | 'fail';
 
@@ -104,6 +108,12 @@ export interface ProofOptions {
   selfTest?: boolean;
   /** Equipment records to check the scenario's `equipment` notes against (see `applyEquipment`). */
   equipment?: EquipmentRecord[];
+  /**
+   * Add the "loads conserved" check: on every seed, loads created = loads that left + loads in the system,
+   * counted by the node that holds them (see `conservation`). Default true. Such a proof has `revision: 2`;
+   * `verifyProof` turns it off to prove again a proof written before the check (no `revision`).
+   */
+  conservation?: boolean;
 }
 
 /** The evidence for a scenario's figures. Deterministic: the same scenario and options give the same proof, digest included. */
@@ -111,6 +121,11 @@ export interface Proof {
   format: typeof PROOF_FORMAT;
   /** Engine version that wrote the proof. */
   engine: string;
+  /**
+   * What the proof holds, within its format: absent in proofs written before the "loads conserved" check,
+   * 2 in proofs that have it (`PROOF_REVISION`). `verifyProof` proves a proof again as its revision was written.
+   */
+  revision?: number;
   scenario: { name: string; digest: string; nodes: number };
   settings: { seeds: number[]; duration: number; warmup: number; level: number; precision: number; dt: number; streams: 'shared' | 'separate'; selfTest: boolean };
   /** The outside figures the proof was asked to compare with (also in `checks`, kind `external`). */
@@ -163,6 +178,7 @@ interface OneRun {
   time: number;
   processed: Map<string, number>;
   busy: Map<string, number>;
+  conserved: Conservation;
 }
 
 function runOnce(spec: ScenarioSpec, seed: number, duration: number, warmup: number): OneRun {
@@ -190,6 +206,36 @@ function runOnce(spec: ScenarioSpec, seed: number, duration: number, warmup: num
     time: sim.time,
     processed,
     busy,
+    conserved: conservation(sim),
+  };
+}
+
+/** The name of the load-conservation check in a proof. */
+const CONSERVED = 'loads conserved';
+/** The figures a "loads conserved" check records: the reference run's. */
+const conservedValues = (c: Conservation): Record<string, number> => ({ created: c.created, left: c.left, inSystem: c.inSystem, rejected: c.rejected, unplaced: c.unplaced, duplicated: c.duplicated });
+
+/** The "loads conserved" check over the runs: fail when a seed lost or duplicated a load; its figures are the reference run's. */
+function conservedCheck(runs: OneRun[], seeds: number[]): ProofCheck {
+  const bad = seeds.filter((_, i) => !runs[i]!.conserved.ok);
+  const ref = runs[0]!.conserved;
+  const values = conservedValues(ref);
+  if (!bad.length)
+    return {
+      name: CONSERVED,
+      kind: 'run',
+      status: 'pass',
+      detail: `On every seed, loads created = loads that left + loads in the system, counted where they are. Seed ${seeds[0]}: ${ref.created} = ${ref.left} + ${ref.inSystem}${ref.rejected ? `; ${ref.rejected} arrival${ref.rejected > 1 ? 's' : ''} turned away` : ''}.`,
+      values,
+    };
+  const first = runs[seeds.indexOf(bad[0]!)]!.conserved;
+  return {
+    name: CONSERVED,
+    kind: 'run',
+    status: 'fail',
+    detail: `On seed${bad.length > 1 ? 's' : ''} ${bad.join(', ')} of ${seeds.length} a load was lost or counted twice, a modelling or engine bug (seed ${bad[0]}: ${conservationLine(first)}).`,
+    seeds: bad,
+    values,
   };
 }
 
@@ -347,10 +393,12 @@ export function proveScenario(scenario: unknown, opts: ProofOptions = {}): Proof
   if (!LEVELS.includes(level)) throw new Error(`proveScenario: level must be ${LEVEL_TEXT} (a confidence level), not ${String(opts.level)}`);
   const precision = opts.precision ?? 0.1;
   if (!(precision > 0 && precision <= 1)) throw new Error(`proveScenario: precision must be a share between 0 and 1 (0.1 is ±10%), not ${String(opts.precision)}`);
+  if (opts.conservation !== undefined && typeof opts.conservation !== 'boolean') throw new TypeError(`proveScenario: conservation must be true or false, not ${JSON.stringify(opts.conservation)}`);
   const checks: ProofCheck[] = [];
   const base = (spec: Partial<ScenarioSpec> | undefined, duration: number, warmup: number) => ({
     format: PROOF_FORMAT as typeof PROOF_FORMAT,
     engine: ENGINE,
+    ...(opts.conservation !== false ? { revision: PROOF_REVISION } : {}),
     scenario: { name: typeof spec?.name === 'string' ? spec.name : 'scenario', digest: scenario && typeof scenario === 'object' && !Array.isArray(scenario) ? scenarioDigest(scenario) : sha256Hex(canonicalJson(scenario)), nodes: Array.isArray(spec?.nodes) ? spec.nodes.length : 0 },
     settings: { seeds, duration, warmup, level, precision, dt: typeof spec?.dt === 'number' ? spec.dt : 0.02, streams: spec?.streams === 'separate' ? ('separate' as const) : ('shared' as const), selfTest: opts.selfTest !== false },
     references: (opts.references ?? []).map((r) => ({ kpi: r.kpi, value: r.value, tolerance: r.tolerance ?? 0.05, source: r.source })),
@@ -437,6 +485,7 @@ export function proveScenario(scenario: unknown, opts: ProofOptions = {}): Proof
     if (i < 0) checks.push(entry);
     else if (RANK[entry.status] > RANK[checks[i]!.status]) checks[i] = entry;
   }
+  if (opts.conservation !== false) checks.push(conservedCheck(runs, seeds));
 
   // KPIs with confidence intervals.
   const kpiNames = (spec.kpis ?? []).map((k) => k.name);
@@ -554,6 +603,7 @@ function settingsProblem(p: Proof): string | null {
   if (p.reference.seed !== seeds[0]) return `its reference run must be on its first seed (${seeds[0]}), not ${p.reference.seed}`;
   if (!LEVELS.includes(level)) return `its level must be ${LEVEL_TEXT}, not ${level}`;
   if (!(precision > 0 && precision <= 1)) return 'its precision must be a share between 0 and 1';
+  if (p.revision !== undefined && p.revision !== PROOF_REVISION) return `its revision must be ${PROOF_REVISION}, or absent in a proof written before the "loads conserved" check, not ${JSON.stringify(p.revision)}`;
   const statuses = [p.determinism?.status, ...p.checks.map((c) => c?.status)];
   if (statuses.some((x) => !Object.hasOwn(RANK, x as string))) return 'every check status must be pass, warn, fail or skip';
   return null;
@@ -603,8 +653,16 @@ export function verifyProof(scenario: unknown, proof: Proof, opts: { full?: bool
   if (run.fingerprint !== proof.reference.fingerprint) problems.push(`The reference run (seed ${proof.reference.seed}, ${s.duration} s) ended in a different state here (fingerprint ${run.fingerprint.slice(0, 12)}…, the proof says ${proof.reference.fingerprint.slice(0, 12)}…).`);
   else if (canonicalJson(Object.fromEntries(Object.entries(run.whole).map(([k, v]) => [k, fin(v)]))) !== canonicalJson(proof.reference.kpis))
     problems.push(`The reference run's KPIs here are not the ones the proof records for it.`);
+  // Load conservation, only in proofs that have it: its figures are the reference run's, so even a quick check repeats them.
+  const conserves = proof.revision === PROOF_REVISION;
+  if (conserves) {
+    const c = proof.checks.find((x) => x?.name === CONSERVED);
+    if (!c) problems.push(`It is revision ${PROOF_REVISION}, which checks that loads are conserved, but it has no "${CONSERVED}" check.`);
+    else if (!problems.length && canonicalJson(c.values ?? {}) !== canonicalJson(conservedValues(run.conserved)))
+      problems.push(`The reference run's load counts here (${conservationLine(run.conserved)}) are not the ones its "${CONSERVED}" check records.`);
+  } else notes.push(`The proof was written before proofs checked that loads are conserved, so it has no "${CONSERVED}" check; \`openflow3d prove\` writes a proof with it.`);
   if (rerun && !problems.length) {
-    const again = proveScenario(scenario, { seeds: s.seeds, duration: s.duration, warmup: s.warmup, level: s.level, precision: s.precision, references: proof.references, selfTest: s.selfTest, equipment: opts.equipment });
+    const again = proveScenario(scenario, { seeds: s.seeds, duration: s.duration, warmup: s.warmup, level: s.level, precision: s.precision, references: proof.references, selfTest: s.selfTest, equipment: opts.equipment, conservation: conserves });
     // The same engine gives the same proof, digest included; across versions, compare everything but the version.
     // Without the equipment records, compare everything but what was read from them: the equipment checks, and
     // so the verdict, are then not proved again (`rerun` false).

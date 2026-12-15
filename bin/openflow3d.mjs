@@ -29,7 +29,7 @@ import { FILE_UNITS, checkModelSlots, formatReport, inspectGltf } from '../dist/
 import { applyEquipment } from '../dist/data/index.js';
 import { DEFAULT_DELIVERY_TIMING, LoadPlanError, checkDelivery, deliveryCsv, improveLoadPlan, loadPlanFromCsv, simulateDelivery, validateLoadPlan } from '../dist/delivery/index.js';
 import { GENERIC_LIBRARY, recordsFor, recordsIn } from './equipment-library.mjs';
-import { FlowMonitor, proofReport, proveScenario, sanityChecks, sizeLine, verifyProof } from '../dist/ai/index.js';
+import { FlowMonitor, conservation, conservationLine, proofReport, proveScenario, sanityChecks, sizeLine, verifyProof } from '../dist/ai/index.js';
 import { DRACO_PAGE, HEAT_KINDS, LIGHTING_PRESETS, buildOpenwopViewer, buildScenePage } from './build-scene.mjs';
 
 const HELP = `openflow3d ${VERSION}
@@ -43,6 +43,8 @@ Usage:
                                --every (default 60) sets the --csv interval: at least the scenario's dt;
                                --states: each resource's state over time (busy, blocked, travel, starved, off, idle, down);
                                .json holds segments and summary, .csv the segments (summary beside it in <name>.summary.csv)
+                               the last line says whether loads are conserved (created = left + in the system);
+                               --strict exits 1 when they are not, or when a KPI reads a counter nothing records
   openflow3d check <scenario.json>... [--duration s] [--seed n] [--json] [--strict]
                                validate, run, then sanity-check: pass / warn / fail per check;
                                exits 1 on a fail (and on a warn with --strict)
@@ -568,6 +570,7 @@ switch (cmd) {
     const ms = performance.now() - t0;
     const kpis = Object.fromEntries(built.kpis.map((k) => [k.name, k.value(sim)]));
     const findings = withStatic(spec, sanityChecks(sim, monitor, kpis)).filter((c) => c.status === 'warn' || c.status === 'fail');
+    const conserved = conservation(sim);
     if (rec) writeFileSync(flags.csv, rec.toCSV());
     if (flags.history) writeFileSync(flags.history, historyCSV(sim));
     if (states) {
@@ -578,7 +581,7 @@ switch (cmd) {
       } else writeFileSync(flags.states, `${JSON.stringify(log, null, 2)}\n`);
       if (log.dropped) console.error(`--states: the oldest ${log.dropped} segments were dropped (over 100,000); the summary still covers the whole run`);
     }
-    if (flags.json) console.log(JSON.stringify({ scenario: spec.name ?? basename(files[0]), kpis, ...summary(sim), checks: findings }, null, 2));
+    if (flags.json) console.log(JSON.stringify({ scenario: spec.name ?? basename(files[0]), kpis, ...summary(sim), checks: findings, conservation: conserved }, null, 2));
     else {
       console.log(`${spec.name ?? basename(files[0])}: ${Number(sim.time.toFixed(6))} s simulated in ${(ms / 1000).toFixed(2)} s (seed ${sim.seed})`);
       const w = Math.max(...Object.keys(kpis).map((k) => k.length), 4);
@@ -588,7 +591,10 @@ switch (cmd) {
       if (flags.states) console.log(`Resource states → ${flags.states}${statesSummary ? ` (summary → ${statesSummary})` : ''}`);
       for (const c of findings) console.error(`${MARK[c.status]} ${c.name}: ${c.detail}`);
       if (findings.length) console.error(`(sanity checks; \`openflow3d check ${files[0]}\` lists them all)`);
+      (conserved.ok ? console.log : console.error)(`${conserved.ok ? MARK.pass : MARK.fail} ${conservationLine(conserved)}`);
     }
+    // A load lost or counted twice is a modelling or engine bug: --strict makes it an error.
+    if (!conserved.ok && flags.strict) process.exit(1);
     break;
   }
   case 'check': {
