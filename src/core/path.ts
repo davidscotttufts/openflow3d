@@ -57,7 +57,12 @@ export class Path {
     return out;
   }
 
-  /** Position and heading at distance `s` along the path (clamped to [0, length]), written into `out` if given. */
+  /**
+   * Position and heading at distance `s` along the path (clamped to [0, length]), written into `out` if given.
+   * The heading is the direction of the polyline segment at `s`, so on an arc it is
+   * the chord's: up to 1.5° off the true tangent (a 90° arc ends at 88.5°). The
+   * builder's `headingDeg` is exact.
+   */
   pointAt(s: number, out: Pose = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 }): Pose {
     if (s !== s) throw new RangeError('Path.pointAt: distance is NaN');
     const cum = this.cum;
