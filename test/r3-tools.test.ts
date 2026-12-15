@@ -274,6 +274,17 @@ describe('API "additions only" diff', () => {
       '.  a: no longer has  (x: number) => void',
     ]);
   });
+
+  it("lets a version constant move from the release's version to the next, and nothing else", () => {
+    const rel = { tag: 'v1.0.0-rc.6', exports: { '.': { VERSION: 'const' } }, signatures: { '.': { VERSION: ['"1.0.0-rc.6"'] } } };
+    const sig = (v: string) => ({ exports: { '.': { VERSION: 'const' } }, signatures: { '.': { VERSION: [v] } } });
+    expect(apiRemovals(rel, sig('"1.0.0-rc.7"'))).toEqual([]);
+    expect(apiRemovals(rel, sig('"1.0.0"'))).toEqual([]);
+    expect(apiRemovals(rel, sig('string'))).toEqual(['.  VERSION: no longer has  "1.0.0-rc.6"']);
+    // A constant that held some other value is still held to additions only.
+    const other = { ...rel, signatures: { '.': { VERSION: ['"1.0.0-rc.5"'] } } };
+    expect(apiRemovals(other, sig('"1.0.0-rc.7"'))).toEqual(['.  VERSION: no longer has  "1.0.0-rc.5"']);
+  });
 });
 
 describe.skipIf(!distFresh())('CLI: strict numbers, caps, compare without shared KPIs, model sizes', () => {
