@@ -26,7 +26,7 @@ openflow3d puts the model itself where people look: **the simulation runs in the
 | **Speed** | 3 simulated hours of the fulfilment centre (6,000+ loads) in about 16 s on one core; a 12-run capacity sweep in about 12 s across Web Workers in the browser |
 | **Correctness** | Waits within 0.5% of queueing theory for M/M/1, M/D/1, M/G/1, M/M/2 and tandem queues, 20 seeds × 4,000 h each ([validation](docs/validation.md)) |
 | **Repeatability** | Same scenario and seed, same run, on every machine, to the event. Seek to any second, backwards too |
-| **Footprint** | The engine and its 3D view in one script about 300 KiB gzipped; the core has no runtime dependencies |
+| **Footprint** | The engine and its 3D view in one script about 308 KiB gzipped; the core has no runtime dependencies |
 
 - **Answers, not just pictures.** [Capacity sweeps](docs/capacity.md) find the knee of the throughput curve and the binding resource. Bottleneck callouts label the busiest parts in 3D. Heat maps show conveyor congestion and equipment use. Failures, planned or random, reroute work the way real controls do.
 - **From the drawing to a running model.** `openflow3d import plan.dxf` turns a CAD plan into a runnable scenario, and `conveyorGraph` does the same for the loose conveyor pieces of a planning export ([import](docs/import.md)). A whole layout is one JSON file with a schema, so editors complete it and the validator points at mistakes by path.
@@ -128,7 +128,7 @@ If your app already uses react-three-fiber, drop `<FlowScene source={sim} />` fr
 
 ## Your own 3D models
 
-Swap built-in shapes for glTF/GLB models through model slots, such as `load:tote`, `operator`, `aisle.shuttle` or `node:<id>`. Slots support level of detail and animations that follow simulation time, and the view has lighting presets:
+Swap built-in shapes for glTF/GLB models through model slots, such as `load:tote`, `operator`, `aisle.shuttle` or `node:<id>`. Load slots support level of detail, every slot supports animations that follow simulation time, and the view has lighting presets:
 
 ```ts
 import { loadModels } from 'openflow3d/three';
@@ -143,7 +143,7 @@ new FlowView({ container, source, models, lighting: 'studio' });
 
 A clone of this repository is ready for coding agents: [AGENTS.md](AGENTS.md) and [CLAUDE.md](CLAUDE.md) say how the project works and what a change must keep, [.mcp.json](.mcp.json) declares the MCP server, and `.claude/skills/` has step-by-step procedures with helper scripts. Ask the agent to bring your own plant in: `openflow3d import plan.dxf` (see `--list-layers`) turns a CAD plan into a scenario, `openflow3d check` catches modelling mistakes before you trust a figure, and `openflow3d models add` brings in your 3D models. See [Working with coding agents](docs/agents-harness.md) and the [scenario cookbook](docs/cookbook/README.md).
 
-These commands are on GitHub `main` and not yet in the npm release: use a clone (`git clone https://github.com/davidscotttufts/openflow3d && cd openflow3d && npm install && npm run build`).
+These commands are in `openflow3d@next` (1.0.0-rc.7). The `latest` tag, 1.0.0-rc.2, predates them; use `@next` or a clone (`git clone https://github.com/davidscotttufts/openflow3d && cd openflow3d && npm install && npm run build`).
 
 ## Embed it, or render a video
 
@@ -196,6 +196,8 @@ npx openflow3d run examples/scenarios/goods-to-person.json --csv kpis.csv --hist
 npx openflow3d compare examples/scenarios/goods-to-person.json examples/scenarios/goods-to-person-5-stations.json
 ```
 
+`run` ends with a load count: every load created has left or is still in the system (`--strict` exits 1 when it doesn't hold). `openflow3d prove` repeats that check, and others, on every seed ([proofs](docs/proof.md)).
+
 The building blocks are also usable from code:
 
 | Piece | What it does |
@@ -207,10 +209,11 @@ The building blocks are also usable from code:
 | `failures(sim)` | `schedule(target, at, duration)`, `random(target, { mtbf, mttr })` or `set(target, down)` for any node, `"aisle/shuttle/3"` or `"aisle/lift/0"`. Routing avoids failed conveyors; a surviving lift serves both directions. |
 | `monitor(sim)` | Moving-average congestion (conveyors) and utilisation (stations, shuttles, lifts) for heat maps. `view.setHeat('congestion' \| 'utilisation' \| null)` draws them. |
 | `KpiRecorder`, `toCSV`, `historyCSV`, `summary` | KPI time series and load histories as CSV or JSON (`recordHistory: true` keeps every load event). |
+| `recordStates`, `statesCSV` | Each station, shuttle, lift, vehicle and person's state over time (busy, blocked, travel, starved, idle, off, down); `openflow3d run --states` writes it and `<GanttChart>` in `openflow3d/react` draws it ([resource states](docs/gantt.md)). |
 
 **Capacity sweeps:** `capacitySweep` runs a scenario at a range of offered loads and seeds, finds the knee and names the bottleneck; `CapacityCurve` (in `openflow3d/react`) draws it. See [Capacity sweeps](docs/capacity.md).
 
-**AI assistants:** `openflow3d-mcp` is an MCP server, so Claude, Copilot and others can validate, run, compare and size scenarios. Until the next release, run the full server from a clone of `main` (`npm ci && npm run build`, then `claude mcp add openflow3d -- node /path/to/openflow3d/bin/openflow3d-mcp.mjs`); the `openflow3d@next` package on npm has an older server with only five tools. See [AI assistants](docs/ai.md).
+**AI assistants:** `openflow3d-mcp` is an MCP server, so Claude, Copilot and others can validate, run, compare and size scenarios. `claude mcp add openflow3d -- npx -y -p openflow3d@next openflow3d-mcp` adds it with all 20 tools; the `latest` tag (1.0.0-rc.2) has an older server with only five. See [AI assistants](docs/ai.md).
 
 ## Equipment
 
@@ -229,15 +232,16 @@ Besides conveyors, stations and storage aisles, scenarios can use:
 
 ## Experimental: AI, data and synthesis
 
-These entry points are new and may change between releases. They are on GitHub `main` and not yet in the npm release; until then, use a clone of `main` and `npm run build` (see [Development](#development)).
+These entry points are new and may change between releases. They are in `openflow3d@next`, not in the `latest` tag (1.0.0-rc.2).
 
 - `openflow3d/ai`: agents for people and vehicles; recording and exact replay of every decision; outside deciders (a person, a language model, a learning agent); and sanity checks for a model before you trust its figures ([agents](docs/agents.md), [learning](docs/learning.md), [optimisation](docs/optimisation.md)).
 - `openflow3d/data`: event logs for process-mining tools, distributions fitted to real logs, calibration and shadow mode against a live system ([live data](docs/data.md)).
 - `openflow3d/synth`: labelled images of the 3D view (ids, COCO datasets) for training camera detection and segmentation models ([synthetic data](docs/synth.md)).
+- `openflow3d/delivery`: multi-stop delivery load plans, unloaded stop by stop, with rehandles counted per stop, pallet and compartment; `openflow3d deliver` on the command line ([delivery routes](docs/delivery.md)).
 
 ## Accessibility and translation
 
-The view can be used from the keyboard: play, speed, step, select loads, switch views and pan. It announces what happens to screen readers, and S reads a summary. It also respects reduced-motion settings. All of its text can be translated through `strings`. See [docs/accessibility.md](docs/accessibility.md).
+The view can be used from the keyboard: play, speed, step, select loads, switch views and pan. It announces what happens to screen readers, and I reads a summary. It also respects reduced-motion settings. All of its text can be translated through `strings`. See [docs/accessibility.md](docs/accessibility.md).
 
 ## Concepts
 

@@ -22,6 +22,10 @@ export function apiRemovals(was, now) {
       const is = now.signatures?.[entry]?.[name];
       if (!is) continue; // a removed export is listed above
       const have = new Set(is);
+      // A version constant (VERSION, PROOF_ENGINE) is the release's own version as a literal type:
+      // it changes at every release by design, so the old release's version giving way to another
+      // version string is not a removal. Any other change to it still is.
+      if (was.tag && lines.length === 1 && lines[0] === JSON.stringify(was.tag.replace(/^v/, '')) && is.length === 1 && /^"\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?"$/.test(is[0])) continue;
       for (const l of lines) if (!have.has(l)) out.push(`${entry}  ${name}: no longer has  ${l}`);
     }
   return out;

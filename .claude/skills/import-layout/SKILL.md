@@ -50,7 +50,7 @@ conversion commands when the file is a DWG or a binary DXF.
 node bin/openflow3d.mjs import plan.dxf -o plan.json --conveyor-layer "^CONV" --station-layer "^PICK" --process 30 --rate 120
 ```
 
-(Use openflow3d 1.0.0-rc.6 or later, `npx openflow3d@next`, or a clone of `main`: the npm `latest` tag, 1.0.0-rc.2, has an older `import`, without `--list-layers` or stable ids.) It lists the layers on stderr, prints the number of
+(Use openflow3d 1.0.0-rc.7 or later, `npx openflow3d@next`, or a clone of `main`: the npm `latest` tag, 1.0.0-rc.2, has an older `import`, without `--list-layers` or stable ids.) It lists the layers on stderr, prints the number of
 conveyors, stations and sources, and exits 1 when a layer pattern matches nothing, no conveyor is found, or the
 scenario does not validate.
 

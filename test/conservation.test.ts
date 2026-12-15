@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Path, Simulation, Sink, Source, Station, runScenario, vec3 } from '../src/core/index.js';
-import { PROOF_REVISION, conservation, conservationLine, proofDigest, proveScenario, verifyProof, type Proof } from '../src/ai/index.js';
+import { PROOF_ENGINE, PROOF_REVISION, conservation, conservationLine, proofDigest, proveScenario, verifyProof, type Proof } from '../src/ai/index.js';
 import { distFresh } from './helpers/dist.js';
 import { runNode } from './helpers/spawn.js';
 
@@ -149,10 +149,14 @@ describe('the "loads conserved" check in proofs', () => {
     expect(full.ok).toBe(true);
     expect(full.rerun).toBe(true);
     expect(full.problems).toEqual([]);
-    expect(full.notes).toEqual([expect.stringContaining('written before proofs checked that loads are conserved')]);
+    // The fixture keeps the engine version that wrote it; a later engine adds a note saying so.
+    const engineNote = p.engine === PROOF_ENGINE ? [] : [expect.stringContaining(`written by engine ${p.engine}`)];
+    expect(full.notes).toEqual([...engineNote, expect.stringContaining('written before proofs checked that loads are conserved')]);
     expect(verifyProof(spec, p, { full: false })).toMatchObject({ ok: true, problems: [], rerun: false });
-    // Without the check, proving again gives main's proof exactly.
-    const again = proveScenario(spec, { seeds: p.settings.seeds, conservation: false });
+    // Without the check, proving again gives main's proof exactly, apart from the engine version (and so the digest).
+    const fresh = proveScenario(spec, { seeds: p.settings.seeds, conservation: false });
+    const again = { ...fresh, engine: p.engine };
+    again.digest = proofDigest(again);
     expect(JSON.stringify(again, null, 2) + '\n').toBe(readFileSync(join(root, `${fixture}/proof.json`), 'utf8'));
   }, 120_000);
 

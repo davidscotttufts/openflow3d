@@ -1,52 +1,49 @@
 # Status
 
-Where openflow3d stands, December 14, 2026 (main at de4e335). Plans are in [ROADMAP.md](ROADMAP.md), open work in [TODO.md](TODO.md) and changes in [CHANGELOG.md](CHANGELOG.md).
+Where openflow3d stands, December 15, 2026 (main at c25aa4e, release 1.0.0-rc.7). Plans are in [ROADMAP.md](ROADMAP.md), open work in [TODO.md](TODO.md) and changes in [CHANGELOG.md](CHANGELOG.md).
 
 ## Summary
 
-- **Release:** 1.0 release candidate. npm has `1.0.0-rc.6` on the `next` tag, with all of the AI work (roadmap v1.x, phases 0–6). The `latest` tag still points at `1.0.0-rc.2`. Rounds 7 and 8's fixes are on main but not yet in a release.
+- **Release:** 1.0 release candidate. 1.0.0-rc.7 goes to npm on the `next` tag, with rounds 7, 8 and 9's fixes and the features below. The `latest` tag still points at `1.0.0-rc.2`.
+- **New in rc.7:** delivery routes (`openflow3d/delivery`, #133): a multi-stop load plan unloaded stop by stop, with rehandles counted per stop, pallet and compartment, and `openflow3d deliver` ([docs/delivery.md](docs/delivery.md)). A load conservation check (#132): `conservation(sim)`, a "loads conserved" check on every seed of a proof, and a count at the end of `openflow3d run` ([docs/proof.md](docs/proof.md)). A resource-state recorder and `<GanttChart>` (#134): `recordStates(sim)` logs each station, shuttle, lift, vehicle and person's state over time, `openflow3d run --states` writes it, and the React kit draws it ([docs/gantt.md](docs/gantt.md)). Smaller page scripts (#131). The showcase semi-truck's fifth wheel sits under the 1.2 m trailer floor (#138).
 - **AI roadmap:** phases 0–6 are implemented. Two items stay open: checking the MCP Apps view in two real hosts, and a published benchmark of assistant-built scenarios (see TODO.md).
-- **Quality loop:** every feature is graded A to F by independent graders who haven't seen the fixes. The gaps are fixed with a test that fails on the old code, and the loop repeats. Eight rounds have run. From round 8, an A also needs a check that breaks the code on purpose and sees a test fail. Every round-8 finding has a fix on main (#119–#124); round 9 will confirm them.
-- **Tests:** 1,659 on main, all passing. `npm run check` (typecheck, build, tests, API and docs checks) gates every merge.
-- **Results:** the example scenarios' KPIs (the golden snapshot) only change by a decision recorded in the CHANGELOG. The latest such change was #117 (round 7's divert fix): order cycle times moved slightly in four examples, with throughput and orders completed unchanged. Round 8 changed no results.
+- **Quality loop:** every feature is graded A to F by independent graders who haven't seen the fixes. The gaps are fixed with a test that fails on the old code. Nine rounds have run; every finding of rounds 7, 8 and 9 has a fix on main (#112–#130, #136). Round 10, which would confirm round 9's fixes, has not started: the maintainer decided to release what is on main first.
+- **Tests:** 1,861 in 182 files, all passing (rc.7, December 15). `npm run check` (typecheck, build, tests, API and docs checks) gates every merge.
+- **Results:** the example scenarios' KPIs (the golden snapshot) only change by a decision recorded in the CHANGELOG. The latest such change was #117 (round 7's divert fix). Rounds 8 and 9 changed no results.
 
-## Grades from round 8
+## Grading rounds 7 to 9
 
-Graders worked on main at 4d8be21 (after round 7's fixes, #112–#118). Every grade below A has a fix on main in the PR shown. **These fixes haven't been regraded yet.**
+| Round | Graded on | Fixed in |
+|---|---|---|
+| 7 | main 5a2c92c | #112–#118 |
+| 8 | main 4d8be21, with a check that breaks the code on purpose and sees a test fail | #119–#124 |
+| 9 | main after round 8's fixes | #126 tools, #127 MCP, live and data, #128 UI, #129 equipment, #130 AI, #136 core; also #131 (slimmer pages) and #137 (demo page) |
 
-| Area | A | Below A (round 8) | Fixed in |
-|---|---|---|---|
-| Core engine | Event queue, tracks, routing, sources and sinks, stations, storage aisles, `Buffer`, JSON Schema, determinism, failures | Validator C+ (unbounded order sizes, unchecked types, unknown KPI parts), scenario KPIs B− (warm-up off by a step), docs B, merges and metrics B+, clock, RNG, paths, diverts and timeline A− | #120 |
-| Equipment | Station feed guards, vertical lift and buffer | Fleets B (lock-up watch switched off by one failed vehicle), failures B, crew B, workstations, palletizer and records B+, conveyors, sorter and docks A− | #119 |
-| AI phases 0–6 | Model decider, decision driver, CMA-ES, env server, bottleneck analysis | Assistant benchmark B (its tools were a stale copy of the MCP tools), surrogate search B+, `evaluateBatch`, `ScenarioEnv` and statistics A− | #122 |
-| Renderer and UI | LOD and `renderAt`, USDZ export | `KpiPanel` C (hang), markers and `LineChart` B−, keyboard, picking and translation B, `dispose`, inspector and bundles B+, 12 others A− | #121 |
-| Scenario tools and CLI | none | `verifyProof` C (a forged verdict passed), `build --proof` B− (unbounded duration), evidence panel, compare, CLI parsing and OpenWOP pack B, `verify` and the plugin target B+, prove, size, import, check and tools bundle A− | #124 |
-| MCP, data, live | Protocol, tasks, every per-call limit, queue caps, sandbox, tool checks, page builder, MCP Apps view, event logs, `fitDistribution`, `calibrate`, `startFromState`, WebSocket | README install line C, SECURITY.md and docs, shadow mode, MQTT, `LiveFleet` and VDA 5050 A− | #123 |
-
-Round 7 (main 5a2c92c, fixed in #112–#118) found the same kinds of gaps at a lower level: the MCP duration cap (C) and queue bounds (C+), `fitDistribution` (B−) and forged proofs passing a quick verify. Round 8 graded the MCP and data fixes A; it found a different forgery, through a full `verifyProof` without equipment records, now fixed in #124.
+Round 7 found the MCP duration cap (C), queue bounds (C+), `fitDistribution` (B−) and forged proofs passing a quick verify. Round 8 found a forged verdict passing a full `verifyProof` without equipment records (C), a `KpiPanel` hang (C) and the validator (C+). Round 9's findings are in the CHANGELOG under 1.0.0-rc.7. None of round 9's fixes has been regraded.
 
 ## Measured
 
-- Waiting times within 0.5% of queueing theory for M/M/1, M/D/1, M/G/1, M/M/2 and tandem queues (docs/validation.md). Re-run row for row.
+- Waiting times within 0.5% of queueing theory for M/M/1, M/D/1, M/G/1, M/M/2 and tandem queues (docs/validation.md). Re-run with rc.7: every table identical.
 - Dispatch study, 30 held-out seeds, corridor with reservation traffic: 69.2 → 75.2 loads/h, +6.0 [3.9, 8.0]. With PIBT traffic: +33.6 [20.0, 47.2].
 - PIBT grid: 1.85×, 5.14×, 7.73× and 4.10× the loads of reservation at 8, 16, 24 and 32 vehicles. The fleet-wide stall is at most 4.4 s. A single vehicle stands still for up to 24, 58, 124 and 194 s.
 - Fulfilment centre: 3 simulated hours in 11.5 s on one core.
-- Simulation step: about 0.7 ms for 8,720 loads and 2.5 ms for 20,000, measured after #106 brought it back from an 18× slowdown. `test/step-cost.test.ts` counts path lookups per step, so a regression like that now fails the build.
+- Simulation step: about 0.7 ms for 8,720 loads and 2.5 ms for 20,000, measured after #106 brought it back from an 18× slowdown. `test/step-cost.test.ts` counts path lookups per step, so a regression like that fails the build.
 - Shadow mode: one false alarm in 160 healthy 6-hour runs, and every stoppage caught at exactly 30 minutes, the limit (#118, pinned by a test).
-- Queueing tables in docs/validation.md re-run from source in round 8: identical.
+- Every example and cookbook scenario conserves loads on seeds 1 to 3 (#132).
 
 ## Bundle sizes
 
-Sizes on main de4e335, with every round-8 fix merged. Three bundles are within 1.1 KiB of their budgets, so the next feature that lands in them needs trims or a decision:
+Sizes on main c25aa4e (with #134) and the version bumped to rc.7 (`npm run build`). Two bundles are within 2 KiB of their budgets, so the next feature that lands in them needs trims or a decision:
 
 | Bundle | Size (gzipped) | Budget |
 |---|---|---|
-| `openflow3d.js` | 307.5 KiB | 310 KiB |
-| `scene-evidence.js` | 286.9 KiB | 287 KiB |
-| `openwop-viewer.js` | 284.1 KiB | 285 KiB |
-| `scene.js` | 283.9 KiB | 285 KiB |
-| `mcp-app.js` and `view.js` | 255.7 KiB | 285 KiB |
-| `worker.js` | 65.6 KiB | 80 KiB |
-| `openflow3d-tools.js` | 35.3 KiB | 40 KiB |
+| `openflow3d.js` | 308.5 KiB | 310 KiB |
+| `openwop-viewer.js` | 284.2 KiB | 285 KiB |
+| `scene-evidence.js` | 278.0 KiB | 287 KiB |
+| `scene.js` | 274.8 KiB | 285 KiB |
+| `view.js` | 255.9 KiB | 285 KiB |
+| `mcp-app.js` | 255.6 KiB | 285 KiB |
+| `worker.js` | 66.4 KiB | 80 KiB |
+| `openflow3d-tools.js` | 37.6 KiB | 40 KiB |
 
-Pages that show proofs or equipment records load `scene-evidence.js`; other pages load the smaller `scene.js` (#109). The `openflow3d.js` budget has been raised three times, from 285 to 300, then 305 (#88), then 310 for round 7's correctness fixes, each time by the maintainer's decision. `scene-evidence.js` was raised from 285 to 287 KiB for the same round: most of its extra size is the SHA-256 code the evidence check needs.
+Pages that show proofs or equipment records load `scene-evidence.js`; other pages load the smaller `scene.js` (#109). Since #131 neither carries the scenario validator: `openflow3d build` validates a scenario before it writes the page, which took about 9 KiB off each. The delivery module is in no page bundle. The state recorder is a tool in `openflow3d-tools.js` (+2.2 KiB there); `openflow3d.js` carries only a stub for it. The `openflow3d.js` budget has been raised three times, from 285 to 300, then 305 (#88), then 310 for round 7's correctness fixes, each time by the maintainer's decision. `scene-evidence.js` was raised from 285 to 287 KiB in the same round.
