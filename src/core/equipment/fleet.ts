@@ -4,6 +4,7 @@ import type { BusySource, FailableParts, FlowNode, Load, LoadSize } from '../loa
 import { type Pose, type Vec3, setPose } from '../math.js';
 import { BusyTracker } from '../metrics.js';
 import type { Simulation } from '../simulation.js';
+import { samePlace } from './layout.js';
 import { assertFinite, assertId, assertInteger, assertNode, assertNonNegative, assertOneOf, assertPair, assertPoint, assertPositive, checkPolicy, warnUnknownKeys } from './check.js';
 
 export type VehicleKind = 'amr' | 'agv' | 'forklift';
@@ -40,13 +41,15 @@ export interface FleetOptions {
    * "pibt": a central planner (priority inheritance with backtracking) picks
    * every stopped vehicle's next hop together each step; a vehicle may push
    * a lower-priority one out of its way, which pushes in turn. Suits dense
-   * fleets on grids, where waiting and detouring stall.
+   * fleets on grids, where waiting and detouring stall. Either way, vehicles
+   * go round a failed vehicle where there is another way (`<id>.detours`).
    *
    * Either way the fleet watches for a lockup: vehicles on their way to a
    * pickup or drop-off while none has got closer to it (or loaded or
    * unloaded) for `deadlockAfter` seconds, whether they stand still or step
-   * aside and back (not while a vehicle is down: waiting for a repair is not
-   * a lockup).
+   * aside and back. Vehicles waiting for a failed vehicle to be repaired, and
+   * those queued behind them, are left out (waiting for a repair is not a
+   * lockup); the rest are still watched.
    * Each one counts in `<id>.deadlocks` and raises a `sim.warn`ing. With
    * "reserve", the fleet then plans with PIBT for `deadlockAfter` seconds to
    * untangle it (twice as long after each further lockup), then goes back to
@@ -234,6 +237,8 @@ export class Fleet implements FlowNode, BusySource, FailableParts {
   readonly untangleAfter: number | undefined;
   /** Vehicles down now. */
   private downCount = 0;
+  /** Shortest ways to each goal that pass no failed vehicle (see toward), until a vehicle fails or is repaired. */
+  private towardCache = new Map<number, { dist: Float64Array; prev: Int32Array }>();
   readonly waypointIds: readonly string[];
   readonly waypoints: readonly Vec3[];
   /** Lanes as [from, to, oneWay] waypoint indices. */
@@ -301,13 +306,10 @@ export class Fleet implements FlowNode, BusySource, FailableParts {
     this.carry = { ahead: opts.carry?.ahead ?? (fork ? 1.1 : 0), height: opts.carry?.height ?? (fork ? 0.15 : 0.38) };
     this.waypointIds = Object.keys(opts.waypoints);
     this.waypoints = this.waypointIds.map((k) => ({ ...(opts.waypoints[k] as Vec3) }));
-    // Two waypoints in one place would let two vehicles stand in the same spot.
-    const seen = new Map<string, string>();
-    for (const [i, p] of this.waypoints.entries()) {
-      const key = `${Math.round(p.x * 1000)},${Math.round(p.y * 1000)},${Math.round(p.z * 1000)}`;
-      const other = seen.get(key);
-      if (other !== undefined) throw new Error(`"${this.id}": waypoints "${other}" and "${this.waypointIds[i]}" are in the same place (${p.x}, ${p.y}, ${p.z}); merge them or move one`);
-      seen.set(key, this.waypointIds[i]!);
+    const twin = samePlace(this.waypointIds.map((k, i) => [k, this.waypoints[i]!]));
+    if (twin) {
+      const p = opts.waypoints[twin[1]]!;
+      throw new Error(`"${this.id}": waypoints "${twin[0]}" and "${twin[1]}" are in the same place (${p.x}, ${p.y}, ${p.z}); merge them or move one`);
     }
     const index = new Map(this.waypointIds.map((k, i) => [k, i]));
     this.indexOf = index;
@@ -471,7 +473,11 @@ export class Fleet implements FlowNode, BusySource, FailableParts {
   setPartDown(_part: string, index: number, down: boolean): void {
     const v = this.vehicleList[index];
     if (!v) return;
-    if (v.down !== down) this.downCount += down ? 1 : -1;
+    if (v.down !== down) {
+      this.downCount += down ? 1 : -1;
+      // A way round may have opened or closed.
+      this.towardCache.clear();
+    }
     v.down = down;
     if (down && v.pickup && !v.load && (v.state === 'toPickup' || v.state === 'loading')) {
       v.pickup.claimed--;
@@ -489,18 +495,13 @@ export class Fleet implements FlowNode, BusySource, FailableParts {
   private treeFrom(a: number): { dist: Float64Array; prev: Int32Array } {
     let t = this.tree.get(a);
     if (t) return t;
-    t = this.dijkstra(a, -1);
+    t = shortestTree(this.waypoints.length, this.adj, a);
     this.tree.set(a, t);
     return t;
   }
 
-  private dijkstra(a: number, avoid: number): { dist: Float64Array; prev: Int32Array } {
-    return shortestTree(this.waypoints.length, this.adj, a, avoid);
-  }
-
-  /** Waypoints after `a` on the shortest path to `b` (empty if a = b, null if unreachable). */
-  private path(a: number, b: number, avoid = -1): number[] | null {
-    const t = avoid < 0 ? this.treeFrom(a) : this.dijkstra(a, avoid);
+  /** Waypoints after `a` on the shortest path to `b` (empty if a = b, null if unreachable); `t`: a tree from `a`. */
+  private path(a: number, b: number, t = this.treeFrom(a)): number[] | null {
     if (a !== b && t.prev[b] === -1) return null;
     const out: number[] = [];
     for (let u = b; u !== a; u = t.prev[u]!) out.push(u);
@@ -798,29 +799,40 @@ export class Fleet implements FlowNode, BusySource, FailableParts {
 
   /** Shortest path from `a` to `b` that passes through none of `avoid` (except b). */
   private pathAvoiding(a: number, b: number, avoid: Set<number>): number[] | null {
-    const n = this.waypoints.length;
-    const dist = new Float64Array(n).fill(Infinity);
-    const prev = new Int32Array(n).fill(-1);
-    const done = new Uint8Array(n);
-    dist[a] = 0;
-    for (;;) {
-      let u = -1;
-      for (let i = 0; i < n; i++) if (!done[i] && dist[i]! < Infinity && (u < 0 || dist[i]! < dist[u]!)) u = i;
-      if (u < 0 || u === b) break;
-      done[u] = 1;
-      for (const e of this.adj[u]!) {
-        if (e.to !== b && avoid.has(e.to)) continue;
-        const d = dist[u]! + e.len;
-        if (d < dist[e.to]!) {
-          dist[e.to] = d;
-          prev[e.to] = u;
-        }
-      }
+    return this.path(a, b, shortestTree(this.waypoints.length, this.adj.map((es) => es.filter((e) => e.to === b || !avoid.has(e.to))), a));
+  }
+
+  /**
+   * Shortest ways to `goal` from every waypoint that pass no failed vehicle
+   * on the way (`prev` is the next hop), worked out backwards from the goal.
+   */
+  private toward(goal: number): { dist: Float64Array; prev: Int32Array } {
+    let t = this.towardCache.get(goal);
+    if (!t) {
+      const down = this.downAt();
+      const back: { to: number; len: number }[][] = this.waypoints.map(() => []);
+      this.adj.forEach((es, u) => es.forEach((e) => (e.to === goal || !down.has(e.to)) && back[e.to]!.push({ to: u, len: e.len })));
+      this.towardCache.set(goal, (t = shortestTree(this.waypoints.length, back, goal)));
     }
-    if (a !== b && prev[b] === -1) return null;
+    return t;
+  }
+
+  /** The hops from `c` to the goal of `toward`'s tree `t`. */
+  private hops(t: { prev: Int32Array }, c: number): number[] {
     const out: number[] = [];
-    for (let u = b; u !== a; u = prev[u]!) out.push(u);
-    return out.reverse();
+    for (let u = t.prev[c]!; u >= 0; u = t.prev[u]!) out.push(u);
+    return out;
+  }
+
+  /** Waypoints failed vehicles stand on or were heading into. */
+  private downAt(): Set<number> {
+    const at = new Set<number>();
+    for (const o of this.vehicleList)
+      if (o.down) {
+        at.add(o.node);
+        if (o.moving) at.add(o.segTo);
+      }
+    return at;
   }
 
   /** True while `v` waits in its refuge for the vehicle it gave way to. */
@@ -878,7 +890,7 @@ export class Fleet implements FlowNode, BusySource, FailableParts {
       }
       if (v.route.length) {
         if (v.yieldTo !== null && v.node === v.yieldAt && this.yielding(v)) continue;
-        if (this.downCount) this.aroundFailed(v, !hold);
+        if (this.downCount) this.aroundFailed(v, hold);
         else v.waitRepair = -1;
         if (hold?.has(v)) {
           if (v.waitingSince === null) {
@@ -951,37 +963,36 @@ export class Fleet implements FlowNode, BusySource, FailableParts {
   }
 
   /**
-   * A stopped vehicle whose route runs through a failed vehicle: with
-   * "reserve" traffic (`reroute`), take a route around it if there is one
-   * (`<id>.detours`). Otherwise it waits for the repair: counted once per
-   * wait in `<id>.blockedByFailure`, with a warning.
+   * A stopped vehicle whose route runs through a failed vehicle takes a way
+   * round it if there is one (`<id>.detours`). While a planner moves the
+   * vehicles (`hold`: PIBT, or a rescue), that is only a vehicle it keeps
+   * still, or one whose planned hop starts the way round; it steers the rest
+   * round itself (see planPibt). With no way round, the vehicle waits for the
+   * repair: counted once per wait in `<id>.blockedByFailure`, with a warning.
    */
-  private aroundFailed(v: VehicleInternal, reroute: boolean): void {
-    let blocker: VehicleInternal | undefined;
-    const downAt = new Set<number>();
-    for (const o of this.vehicleList) {
-      if (!o.down) continue;
-      downAt.add(o.node);
-      if (o.moving) downAt.add(o.segTo);
-    }
+  private aroundFailed(v: VehicleInternal, hold: Set<VehicleInternal> | null): void {
+    const downAt = this.downAt();
     // A failed vehicle on the goal itself is waited for like any busy waypoint; one on the way is the problem.
     const hit = v.route.find((w, i) => downAt.has(w) && i < v.route.length - 1);
     if (hit === undefined) {
       v.waitRepair = -1;
       return;
     }
-    for (const o of this.vehicleList) if (o.down && (o.node === hit || (o.moving && o.segTo === hit))) blocker = o;
-    if (!blocker || v.waitRepair === blocker.index) return;
+    const blocker = this.vehicleList.find((o) => o.down && (o.node === hit || (o.moving && o.segTo === hit)));
+    if (!blocker) return;
     const goal = v.route.at(-1) as number;
-    if (reroute) {
-      const around = this.pathAvoiding(v.node, goal, downAt);
-      if (around) {
+    const t = this.toward(goal);
+    if (Number.isFinite(t.dist[v.node]!)) {
+      v.waitRepair = -1;
+      const around = this.hops(t, v.node);
+      if (!hold || hold.has(v) || around[0] === v.route[0]) {
         v.route = around;
         v.waitingSince = null;
         this.sim.metrics.inc(`${this.id}.detours`);
-        return;
       }
+      return;
     }
+    if (v.waitRepair === blocker.index) return;
     v.waitRepair = blocker.index;
     this.sim.metrics.inc(`${this.id}.blockedByFailure`);
     this.sim.warn(
@@ -1027,13 +1038,12 @@ export class Fleet implements FlowNode, BusySource, FailableParts {
     }
     // Waiting for a failed vehicle to be repaired is not a lockup, and nor is queueing behind a vehicle that waits
     // for one: those vehicles are left out, and the rest are still watched.
-    const downAt = new Set<number>();
+    const downAt = this.downAt();
     const excused = new Set<VehicleInternal>();
     const at = (o: VehicleInternal) => {
       downAt.add(o.node);
       if (o.moving) downAt.add(o.segTo);
     };
-    for (const o of this.vehicleList) if (o.down) at(o);
     for (let more = downAt.size > 0; more; ) {
       more = false;
       for (const v of this.vehicleList)
@@ -1246,6 +1256,14 @@ export class Fleet implements FlowNode, BusySource, FailableParts {
       else claimed.add(v.node);
     }
     const decided = new Map<VehicleInternal, number>();
+    // With a vehicle down, steer round it where there is a way round; where there isn't, the plain
+    // distance still orders the choices, after every choice that has one.
+    const down = this.downCount > 0;
+    const far = (c: number, goal: number) => {
+      const d = this.distance(c, goal);
+      const a = down && Number.isFinite(d) ? this.toward(goal).dist[c]! : d;
+      return Number.isFinite(a) ? a : 1e12 + d;
+    };
     // A vehicle giving way heads for its refuge first.
     const goalOf = (v: VehicleInternal) => (!v.route.length ? -1 : v.yieldTo !== null && v.yieldAt >= 0 && v.node !== v.yieldAt ? v.yieldAt : (v.route.at(-1) as number));
     /** True if following the chain of planned moves from `u` (into the next vehicle's waypoint, and so on) reaches `v`. */
@@ -1263,7 +1281,7 @@ export class Fleet implements FlowNode, BusySource, FailableParts {
     const pibt = (v: VehicleInternal, forbidden: number): boolean => {
       const goal = goalOf(v);
       const options = forbidden < 0 ? [v.node, ...this.adj[v.node]!.map((e) => e.to)] : this.adj[v.node]!.map((e) => e.to);
-      const key = (c: number) => (goal >= 0 ? this.distance(c, goal) : (this.service.has(c) ? 1 : 0));
+      const key = (c: number) => (goal >= 0 ? far(c, goal) : (this.service.has(c) ? 1 : 0));
       options.sort((p, q) => key(p) - key(q) || (p === v.node ? -1 : q === v.node ? 1 : p - q));
       for (const c of options) {
         if (c === forbidden || claimed.has(c) || !Number.isFinite(key(c))) continue;
@@ -1310,7 +1328,7 @@ export class Fleet implements FlowNode, BusySource, FailableParts {
       }
       if (c === v.route[0]) continue;
       const end = v.route.at(-1) as number;
-      const rest = c === goal ? [] : this.path(c, goal);
+      const rest = down && Number.isFinite(this.toward(goal).dist[c]!) ? this.hops(this.toward(goal), c) : c === goal ? [] : this.path(c, goal);
       const after = goal === end ? [] : this.path(goal, end);
       if (rest && after) v.route = [c, ...rest, ...after];
       else hold.add(v);

@@ -4068,5 +4068,291 @@
     "renderIdPass": [
       "(view: FlowView, opts?: IdPassOptions) => { labels: LabelledFrame[\"objects\"]; width: number; height: number; pixels: Uint8Array; }"
     ]
+  },
+  "./delivery": {
+    "AccessModel": [
+      "\"rear\" | \"doors\""
+    ],
+    "accessMoves": [
+      "(plan: LoadPlan, access?: AccessModel) => number"
+    ],
+    "assertLoadPlan": [
+      "(input: unknown, opts?: LoadPlanOptions) => LoadPlan"
+    ],
+    "blockingCases": [
+      "(cases: readonly CaseSpec[], stops: readonly string[], stop: string, tolerance?: number, rule?: BlockRule, supportTolerance?: number) => string[]"
+    ],
+    "BlockRule": [
+      "\"rests-on\" | \"above\""
+    ],
+    "Box": [
+      "x0: number",
+      "x1: number",
+      "y0: number",
+      "y1: number",
+      "z0: number",
+      "z1: number"
+    ],
+    "buildOrder": [
+      "(cases: readonly CaseSpec[], tolerance?: number, supportTolerance?: number) => number[]"
+    ],
+    "buildPallets": [
+      "(plan: LoadPlan, opts?: LoadPlanOptions) => PalletBuild[]"
+    ],
+    "caseBox": [
+      "(c: Pick<CaseSpec, \"size\" | \"position\" | \"rotated\">) => Box"
+    ],
+    "CaseSpec": [
+      "id: string",
+      "order: string",
+      "pallet: string",
+      "position: [number, number, number]",
+      "rotated?: boolean",
+      "size: [number, number, number]",
+      "stop: string",
+      "weight?: number"
+    ],
+    "checkDelivery": [
+      "(plan: LoadPlan, result: DeliveryResult, opts?: DeliveryOptions) => DeliveryCheck"
+    ],
+    "CompartmentSpec": [
+      "id: string",
+      "rows: string[][]"
+    ],
+    "DEFAULT_DELIVERY_TIMING": [
+      "door: 20",
+      "handle: 5",
+      "palletMove: 45",
+      "park: 120",
+      "rehandle: 10",
+      "seed: 1",
+      "trips: { readonly cases: 8; readonly kg: 120; readonly distance: 20; readonly speed: 1; readonly drop: 15; }"
+    ],
+    "DELIVERY_SUPPORT_TOLERANCE": [
+      "0.005"
+    ],
+    "DELIVERY_TOLERANCE": [
+      "0.001"
+    ],
+    "DeliveryCheck": [
+      "mismatches: string[]",
+      "ok: boolean"
+    ],
+    "deliveryConservation": [
+      "(plan: Pick<LoadPlan, \"cases\">, events: readonly { case: string; stop: string; }[]) => DeliveryConservation"
+    ],
+    "DeliveryConservation": [
+      "neverUnloaded: string[]",
+      "ok: boolean",
+      "planned: number",
+      "unknown: string[]",
+      "unloaded: number",
+      "unloadedTwice: string[]",
+      "wrongStop: string[]"
+    ],
+    "DeliveryCount": [
+      "fillAfter: number",
+      "fillBefore: number",
+      "rehandled: number",
+      "running: { unloaded: number; rehandled: number; }",
+      "unloaded: number"
+    ],
+    "deliveryCsv": [
+      "(result: DeliveryResult) => string"
+    ],
+    "DeliveryEvent": [
+      "case?: string",
+      "cases?: string[]",
+      "compartment?: string",
+      "kind: \"pick\" | \"park\" | \"door-open\" | \"shift-out\" | \"move-off\" | \"move-on\" | \"shift-in\" | \"trip\" | \"door-close\"",
+      "pallet?: string",
+      "t0: number",
+      "t1: number",
+      "trip?: number"
+    ],
+    "DeliveryHighlight": [
+      "hidden?: Iterable<string>",
+      "moved?: Iterable<string>",
+      "unloading?: Iterable<string>"
+    ],
+    "deliveryObjects": [
+      "(plan: LoadPlan, three: DeliveryThree, opts?: DeliveryObjectsOptions) => DeliveryObjects"
+    ],
+    "DeliveryObjects": [
+      "cases: Map<string, ThreeNS.Mesh<ThreeNS.BufferGeometry<ThreeNS.NormalBufferAttributes, ThreeNS.BufferGeometryEventMap>, ThreeNS.Material<ThreeNS.MaterialEventMap> | ThreeNS.Material<ThreeNS.MaterialEventMap>[], ThreeNS.Object3DEventMap>>",
+      "dispose: () => void",
+      "group: ThreeNS.Group<ThreeNS.Object3DEventMap>",
+      "highlight: (h?: DeliveryHighlight) => void",
+      "pallets: Map<string, ThreeNS.Mesh<ThreeNS.BufferGeometry<ThreeNS.NormalBufferAttributes, ThreeNS.BufferGeometryEventMap>, ThreeNS.Material<ThreeNS.MaterialEventMap> | ThreeNS.Material<ThreeNS.MaterialEventMap>[], ThreeNS.Object3DEventMap>>",
+      "stopColours: Map<string, number>"
+    ],
+    "DeliveryObjectsOptions": [
+      "compartmentGap?: number",
+      "deck?: number",
+      "gap?: number",
+      "stopColours?: Record<string, string | number>"
+    ],
+    "DeliveryOptions": [
+      "access?: boolean | AccessModel",
+      "rule?: BlockRule",
+      "supportTolerance?: number",
+      "timing?: DeliveryTiming",
+      "tolerance?: number"
+    ],
+    "DeliveryResult": [
+      "conservation: DeliveryConservation",
+      "name?: string",
+      "options: { access: false | AccessModel; rule: BlockRule; tolerance: number; supportTolerance: number; timing: boolean; }",
+      "pallets: PalletBuild[]",
+      "stops: StopResult[]",
+      "totals: { cases: number; unloaded: number; rehandled: number; palletMoves: number; time?: number; fill: number; compartments: { compartment: string; cases: number; unloaded: number; rehandled: number; }[]; }"
+    ],
+    "DeliveryThree": [
+      "{ Group: typeof ThreeNS.Group; Mesh: typeof ThreeNS.Mesh; BoxGeometry: typeof ThreeNS.BoxGeometry; MeshStandardMaterial: typeof ThreeNS.MeshStandardMaterial; Color: typeof ThreeNS.Color; }"
+    ],
+    "DeliveryTiming": [
+      "door?: Dist",
+      "handle?: Dist",
+      "palletMove?: Dist",
+      "park?: Dist",
+      "rehandle?: Dist",
+      "seed?: number",
+      "trips?: DeliveryTrips"
+    ],
+    "DeliveryTrips": [
+      "cases?: number",
+      "distance?: number",
+      "drop?: Dist",
+      "kg?: number",
+      "speed?: number"
+    ],
+    "footprintOverlap": [
+      "(a: Box | Pick<CaseSpec, \"size\" | \"position\" | \"rotated\">, b: Box | Pick<CaseSpec, \"size\" | \"position\" | \"rotated\">, tolerance?: number) => number"
+    ],
+    "improveLoadPlan": [
+      "(plan: LoadPlan, opts?: ImproveOptions) => PlanImprovement"
+    ],
+    "ImproveOptions": [
+      "access?: AccessModel",
+      "passes?: number",
+      "restack?: boolean",
+      "rule?: BlockRule",
+      "supportTolerance?: number",
+      "tolerance?: number",
+      "trailer?: boolean"
+    ],
+    "LOAD_PLAN_CSV_COLUMNS": [
+      "case: \"case id (unique)\"",
+      "compartment: \"optional: the pallet’s temperature compartment (default \\\"main\\\")\"",
+      "height: \"case height, m\"",
+      "lane: \"optional: the pallet’s lane in its row, 1 = first (with row; default 1)\"",
+      "length: \"case length, m\"",
+      "order: \"order id\"",
+      "pallet: \"pallet id\"",
+      "pallet_length: \"pallet length, m (the same on every row of a pallet)\"",
+      "pallet_max_height: \"highest point a case may reach above the deck, m\"",
+      "pallet_width: \"pallet width, m\"",
+      "rotated: \"optional: 1/true when the case is turned 90° about the vertical (default 0)\"",
+      "row: \"optional: the pallet’s floor row, 1 = the trailer’s nose, counted over the whole trailer\"",
+      "stop: \"stop id\"",
+      "stop_seq: \"the stop’s place in the delivery sequence, 1 = first; the same for every row of a stop\"",
+      "weight: \"optional: the case’s mass, kg\"",
+      "width: \"case width, m\"",
+      "x: \"case position along the pallet length, m (its lowest corner)\"",
+      "y: \"case position along the pallet width, m\"",
+      "z: \"case position above the deck, m\""
+    ],
+    "LOAD_PLAN_LIMITS": [
+      "maxCases: number",
+      "maxCasesPerPallet: number",
+      "maxPallets: number",
+      "maxSize: number",
+      "maxStops: number"
+    ],
+    "LoadPlan": [
+      "cases: CaseSpec[]",
+      "name?: string",
+      "pallets: PalletSpec[]",
+      "stops: string[]",
+      "trailer: TrailerSpec",
+      "version?: 1"
+    ],
+    "LoadPlanError": [
+      "new (issues: LoadPlanIssue[]) => LoadPlanError",
+      "issues: LoadPlanIssue[]",
+      "message: string",
+      "name: string",
+      "stack?: string"
+    ],
+    "loadPlanFromCsv": [
+      "(text: string, name?: string) => LoadPlan"
+    ],
+    "LoadPlanIssue": [
+      "message: string",
+      "path: string"
+    ],
+    "LoadPlanOptions": [
+      "supportTolerance?: number",
+      "tolerance?: number"
+    ],
+    "PalletBuild": [
+      "capacity: number",
+      "compartment: string",
+      "fill: number",
+      "height: number",
+      "order: string[]",
+      "pallet: string",
+      "volume: number"
+    ],
+    "palletPlaces": [
+      "(plan: Pick<LoadPlan, \"trailer\">) => Map<string, { compartment: string; row: number; lane: number; }>"
+    ],
+    "PalletSpec": [
+      "compartment?: string",
+      "id: string",
+      "maxHeight: number",
+      "size: [number, number]"
+    ],
+    "PlanImprovement": [
+      "after: { rehandled: number; palletMoves: number; }",
+      "before: { rehandled: number; palletMoves: number; }",
+      "heuristic: string",
+      "palletsMoved: string[]",
+      "plan: LoadPlan",
+      "restacked: { pallet: string; casesMoved: number; rehandledBefore: number; rehandledAfter: number; }[]"
+    ],
+    "restsOn": [
+      "(upper: Box | Pick<CaseSpec, \"size\" | \"position\" | \"rotated\">, lower: Box | Pick<CaseSpec, \"size\" | \"position\" | \"rotated\">, tolerance?: number, supportTolerance?: number) => boolean"
+    ],
+    "simulateDelivery": [
+      "(plan: LoadPlan, opts?: DeliveryOptions) => DeliveryResult"
+    ],
+    "StopResult": [
+      "compartments: (DeliveryCount & { compartment: string; })[]",
+      "events?: DeliveryEvent[]",
+      "fillAfter: number",
+      "fillBefore: number",
+      "index: number",
+      "movedPallets: string[]",
+      "palletMoves: number",
+      "pallets: (DeliveryCount & { pallet: string; compartment: string; })[]",
+      "palletsTouched: number",
+      "rehandled: number",
+      "rehandledIds: string[]",
+      "running: { unloaded: number; rehandled: number; palletMoves: number; time?: number; }",
+      "spread: number",
+      "stop: string",
+      "time?: number",
+      "timeParts?: { park: number; doors: number; shifts: number; moves: number; picks: number; trips: number; }",
+      "trips?: number",
+      "unloaded: number",
+      "unloadedIds: string[]"
+    ],
+    "TrailerSpec": [
+      "compartments: CompartmentSpec[]"
+    ],
+    "validateLoadPlan": [
+      "(input: unknown, opts?: LoadPlanOptions) => LoadPlanIssue[]"
+    ]
   }
 }
