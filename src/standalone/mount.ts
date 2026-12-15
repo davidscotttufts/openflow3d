@@ -1,6 +1,6 @@
 // Runtime for pages made by `openflow3d build`: reads the embedded scene, shows
 // it, and installs window.render(t) for frame-by-frame capture. No network.
-import { scenarioTimeline } from '../scenario/build.js';
+import { assembledTimeline } from '../scenario/assemble.js';
 import type { ScenarioSpec } from '../scenario/spec.js';
 import type { HeatKind } from '../core/monitor.js';
 import { FlowView } from '../three/view.js';
@@ -73,7 +73,7 @@ export function mountScene(data: SceneData, opts: MountOptions = {}): FlowView {
   if (capture) document.body.classList.add('capture');
   const spec = data.scenario;
   const duration = spec.duration ?? 3600;
-  const timeline = scenarioTimeline(spec, { checkpoints: { every: Math.max(60, duration / 8), keep: 8, horizon: duration } });
+  const timeline = assembledTimeline(spec, { checkpoints: { every: Math.max(60, duration / 8), keep: 8, horizon: duration } });
   const warmup = capture ? 0 : spec.warmup ?? 0;
   const autoplay = !capture && (data.view?.autoplay ?? true);
   // Steps per frame scale down with the scene's moving parts, so one frame of
@@ -231,7 +231,7 @@ const FRAME_WORK = 200_000;
  * (role=status), then play if the page autoplays. Seeking, playing or closing
  * the view stops it: the viewer took over.
  */
-function warmUp(view: FlowView, timeline: ReturnType<typeof scenarioTimeline>, until: number, autoplay: boolean, text: string): void {
+function warmUp(view: FlowView, timeline: ReturnType<typeof assembledTimeline>, until: number, autoplay: boolean, text: string): void {
   const note = el('div', { role: 'status', class: 'of3d-warmup' });
   note.style.cssText = 'position:absolute;left:16px;bottom:16px;padding:8px 12px;border-radius:8px;font:13px system-ui;background:#11161c14';
   document.body.append(note);

@@ -2,7 +2,7 @@
 // (verdict, checks, figures, and a rerun of the reference run in this tab) and
 // the equipment card (the OpenEBF record of a clicked node). Pages without a
 // proof or records use scene.js, which leaves all of this out.
-import { buildScenario } from '../scenario/build.js';
+import { assembleScenario } from '../scenario/assemble.js';
 import { canonicalJson, runFingerprint, scenarioDigest, sha256Hex } from '../scenario/fingerprint.js';
 import { Simulation } from '../core/simulation.js';
 import type { Proof } from '../ai/proof.js';
@@ -134,7 +134,7 @@ function proofPanel(proof: Proof, spec: ScenarioSpec, t: Strings, locale: string
     check.disabled = true;
     result.textContent = t.evidenceRunning;
     const sim = new Simulation({ seed: proof.reference.seed, dt: spec.dt, streams: spec.streams });
-    const built = buildScenario(sim, spec);
+    const built = assembleScenario(sim, spec);
     const slice = () => {
       const end = performance.now() + 30;
       while (sim.time + sim.dt / 2 < s.duration && performance.now() < end) sim.advanceTo(s.duration, 200);
