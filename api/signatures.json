@@ -1249,6 +1249,14 @@
       "period: number",
       "rateAt: (t: number) => number"
     ],
+    "recordStates": [
+      "(sim: Simulation, opts?: RecordStatesOptions) => StateRecorder"
+    ],
+    "RecordStatesOptions": [
+      "maxSegments?: number",
+      "nodes?: readonly string[]",
+      "since?: number"
+    ],
     "registerPolicy": [
       "(name: string, kind: PolicyKind, make: (params: Record<string, unknown>) => object, description?: string) => void"
     ],
@@ -1278,6 +1286,12 @@
       "seeds: number[]",
       "summary: Summary[]",
       "values: number[][]"
+    ],
+    "RESOURCE_STATES": [
+      "readonly ResourceState[]"
+    ],
+    "ResourceState": [
+      "\"idle\" | \"off\" | \"busy\" | \"travel\" | \"blocked\" | \"starved\" | \"down\""
     ],
     "RetrieveOption": [
       "address: SlotAddress",
@@ -1618,6 +1632,40 @@
       "sum: number",
       "variance: number"
     ],
+    "StateLog": [
+      "dropped: number",
+      "from: number",
+      "resources: string[]",
+      "segments: StateSegment[]",
+      "summary: StateSummary[]",
+      "to: number"
+    ],
+    "StateRecorder": [
+      "dropped: number",
+      "log: () => StateLog",
+      "maxSegments: number",
+      "sim: Simulation",
+      "since: number",
+      "stop: () => void",
+      "stopped: boolean"
+    ],
+    "statesCSV": [
+      "(log: Pick<StateLog, \"segments\">) => string"
+    ],
+    "StateSegment": [
+      "from: number",
+      "resource: string",
+      "state: ResourceState",
+      "to: number"
+    ],
+    "StateSummary": [
+      "resource: string",
+      "share: Record<ResourceState, number>",
+      "time: Record<ResourceState, number>"
+    ],
+    "stateSummaryCSV": [
+      "(log: Pick<StateLog, \"summary\">) => string"
+    ],
     "StaticCheck": [
       "detail: string",
       "name: string",
@@ -1816,6 +1864,9 @@
     ],
     "summarizeResults": [
       "(results: readonly { kpis: { name: string; value: number; }[]; }[], level?: number) => { kpi: string; summary: Summary; }[]"
+    ],
+    "summarizeStates": [
+      "(log: Pick<StateLog, \"segments\" | \"resources\" | \"from\" | \"to\">, from?: number, to?: number) => StateSummary[]"
     ],
     "summary": [
       "(sim: Simulation) => { time: number; seed: number; counters: Record<string, number>; stats: Record<string, StatSummary>; }"
@@ -2903,11 +2954,49 @@
       "view?: ViewLike",
       "views?: { mode: ViewMode; label: string; }[]"
     ],
+    "defaultGanttStrings": [
+      "GanttStrings"
+    ],
     "FlowViewContext": [
       "Context<ViewLike>"
     ],
     "formatClock": [
       "(time: number) => string"
+    ],
+    "GanttChart": [
+      "(props: GanttChartProps) => JSX.Element"
+    ],
+    "GanttChartProps": [
+      "className?: string",
+      "formatTime?: (t: number) => string",
+      "labelWidth?: number",
+      "log: Pick<StateLog, \"segments\" | \"resources\" | \"from\" | \"to\"> & Partial<Pick<StateLog, \"summary\" | \"dropped\">>",
+      "now?: number | \"view\"",
+      "onSelect?: (segment: StateSegment) => void",
+      "rowHeight?: number",
+      "showTable?: boolean",
+      "strings?: Partial<GanttStrings>",
+      "style?: CSSProperties",
+      "theme?: \"light\" | \"dark\"",
+      "view?: ViewLike",
+      "width?: number"
+    ],
+    "GanttStrings": [
+      "dropped: (n: number) => string",
+      "duration: (seconds: number) => string",
+      "empty: string",
+      "keyboardHelp: string",
+      "locale: string",
+      "now: string",
+      "resetZoom: string",
+      "resource: string",
+      "segment: (resource: string, state: string, from: string, to: string, duration: string) => string",
+      "showTable: string",
+      "states: Record<ResourceState, string>",
+      "summary: (resources: number, from: string, to: string) => string",
+      "title: string",
+      "zoomIn: string",
+      "zoomOut: string"
     ],
     "Kpi": [
       "chart?: boolean",

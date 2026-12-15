@@ -67,7 +67,8 @@ describe.skipIf(!distFresh())('openflow3d.js and openflow3d-tools.js', () => {
 
   it('openflow3d-tools.js holds only the tools: none of the library or three.js is bundled again', () => {
     const code: string = readFileSync(`${root}dist/standalone/openflow3d-tools.js`, 'utf8');
-    expect(code.length).toBeLessThan(100_000);
+    // About 99 kB of tools before the resource-state recorder (7 kB) came in.
+    expect(code.length).toBeLessThan(110_000);
     expect(code).not.toContain('class FlowView');
     expect(code).not.toContain('WebGLRenderer');
     expect(code).toContain('globalThis.OpenFlow3D');
@@ -103,7 +104,7 @@ describe('what openflow3d-tools.js takes from the OpenFlow3D global', () => {
   it('the global provides every name the tools use (pinned, so a change shows here)', async () => {
     const { meta, provided } = await tooling();
     expect(tools.neededFromGlobal(meta, root)).toEqual([
-      'FILE_UNITS', 'SCENARIO_LIMITS', 'Simulation', 'Track', '_three.BufferAttribute', '_three.Color', '_three.DoubleSide', '_three.Group', '_three.InstancedMesh', '_three.Matrix4', '_three.Mesh', '_three.MeshStandardMaterial', '_three.NoColorSpace', '_three.PropertyBinding', '_three.SkinnedMesh', '_three.Vector3', '_three.Vector4', 'assertScenario', 'buildScenario', 'distMean', 'glbProblem',
+      'BusyTracker', 'Crew', 'FILE_UNITS', 'Fleet', 'RESOURCE_STATES', 'SCENARIO_LIMITS', 'Simulation', 'Station', 'StorageAisle', 'Track', '_three.BufferAttribute', '_three.Color', '_three.DoubleSide', '_three.Group', '_three.InstancedMesh', '_three.Matrix4', '_three.Mesh', '_three.MeshStandardMaterial', '_three.NoColorSpace', '_three.PropertyBinding', '_three.SkinnedMesh', '_three.Vector3', '_three.Vector4', 'assertScenario', 'buildScenario', 'distMean', 'failures', 'glbProblem',
     ]);
     expect(tools.missingFromGlobal(meta, root, provided)).toEqual([]);
   }, 120_000);
@@ -116,7 +117,7 @@ describe('what openflow3d-tools.js takes from the OpenFlow3D global', () => {
   }, 120_000);
 
   it('the registry and _three hold exactly their declared names', async () => {
-    const registry: Record<keyof OpenFlow3DToolsRegistry, true> = { scenarioJsonSchema: true, layoutToScenario: true, dxfToLayout: true, dxfLayers: true, parseDxf: true, conveyorGraph: true, graphToScenario: true, staticChecks: true, validateKpis: true, exportUSDZ: true, flattenForExport: true, inspectGltf: true, formatReport: true, writeGlb: true, boxMesh: true };
+    const registry: Record<keyof OpenFlow3DToolsRegistry, true> = { scenarioJsonSchema: true, layoutToScenario: true, dxfToLayout: true, dxfLayers: true, parseDxf: true, conveyorGraph: true, graphToScenario: true, staticChecks: true, validateKpis: true, exportUSDZ: true, flattenForExport: true, inspectGltf: true, formatReport: true, writeGlb: true, boxMesh: true, recordStates: true, summarizeStates: true, statesCSV: true, stateSummaryCSV: true };
     expect(Object.keys(registry).sort()).toEqual(Object.values(tools.TOOLS_OUT as Record<string, string[]>).flat().sort());
     const three: Record<keyof SharedThree, true> = { BufferAttribute: true, Color: true, DoubleSide: true, Group: true, InstancedMesh: true, Matrix4: true, Mesh: true, MeshStandardMaterial: true, NoColorSpace: true, PropertyBinding: true, SkinnedMesh: true, Vector3: true, Vector4: true };
     const { _three } = await import('../src/standalone/global.js');

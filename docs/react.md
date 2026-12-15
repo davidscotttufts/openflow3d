@@ -65,3 +65,33 @@ What `<FlowScene>` does not have, compared with `FlowView` / `<OpenFlowView>`: n
 What rebuilds the scene: a new `source`, `models` or `ceiling`, or a `theme` with different values. The theme is compared by value, so an inline object does not rebuild the scene on every render. When the scene is rebuilt or unmounted, its geometries and materials are freed, except those that belong to the model library (yours to dispose) and the shared material cache.
 
 `drei` is only used in the example; openflow3d does not depend on it.
+
+## Resource states: `<GanttChart>`
+
+`<GanttChart>` draws each resource's states over time (busy, travel, blocked, starved, idle, off, down) from a `recordStates` log; `now="view"` adds a line at the view's current time. [gantt.md](gantt.md) has the recorder, the chart's props and the CLI.
+
+```tsx
+import { useRef } from 'react';
+import { recordStates, type Simulation, type StateRecorder } from 'openflow3d';
+import { GanttChart, OpenFlowView, useFrameValue, useView } from 'openflow3d/react';
+
+function States() {
+  const view = useView();
+  const rec = useRef<{ sim: Simulation; rec: StateRecorder } | null>(null);
+  // A fresh log about once a second. A backward seek replaces the simulation, so record the new one.
+  const log = useFrameValue(
+    view,
+    (v) => {
+      if (rec.current?.sim !== v.sim) rec.current = { sim: v.sim, rec: recordStates(v.sim) };
+      return rec.current.rec.log();
+    },
+    1000,
+    () => false,
+  );
+  return log ? <GanttChart log={log} now="view" /> : null;
+}
+
+<OpenFlowView source={timeline}>
+  <States />
+</OpenFlowView>;
+```
