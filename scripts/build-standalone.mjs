@@ -18,6 +18,7 @@ const entries = [
   ['src/standalone/tools.ts', 'openflow3d-tools.js', undefined],
   ['src/standalone/scene.ts', 'scene.js', undefined],
   ['src/standalone/scene-evidence.ts', 'scene-evidence.js', undefined],
+  ['src/standalone/scene-cinema.ts', 'scene-cinema.js', undefined],
   ['src/standalone/openwop-viewer.ts', 'openwop-viewer.js', undefined],
   ['src/standalone/mcp-app.ts', 'mcp-app.js', undefined],
   ['src/standalone/view.ts', 'view.js', undefined],
@@ -67,7 +68,7 @@ const noLiveFleet = {
     b.onLoad({ filter: /[\\/]src[\\/]three[\\/]live\.ts$/ }, () => ({ contents: 'export const liveFleetRenderer = () => null;', loader: 'js' }));
   },
 };
-const pages = new Set(['scene.js', 'scene-evidence.js', 'openwop-viewer.js', 'mcp-app.js', 'view.js']);
+const pages = new Set(['scene.js', 'scene-evidence.js', 'scene-cinema.js', 'openwop-viewer.js', 'mcp-app.js', 'view.js']);
 let over = false;
 let provided = new Set();
 for (const [entry, file, globalName] of entries) {

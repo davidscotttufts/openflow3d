@@ -27,6 +27,7 @@ import {
 } from '../dist/core/index.js';
 import { FILE_UNITS, checkModelSlots, formatReport, inspectGltf } from '../dist/assets/index.js';
 import { applyEquipment } from '../dist/data/index.js';
+import { validateCinema } from '../dist/cinema/script.js';
 import { DEFAULT_DELIVERY_TIMING, LoadPlanError, checkDelivery, deliveryCsv, improveLoadPlan, loadPlanFromCsv, simulateDelivery, validateLoadPlan } from '../dist/delivery/index.js';
 import { GENERIC_LIBRARY, recordsFor, recordsIn } from './equipment-library.mjs';
 import { FlowMonitor, conservation, conservationLine, proofReport, proveScenario, sanityChecks, sizeLine, verifyProof } from '../dist/ai/index.js';
@@ -93,8 +94,10 @@ Usage:
   openflow3d build <scenario.json> -o <scene.html> [--models models.json] [--title text] [--strings strings.json]
                    [--lighting daylight|studio|warehouse|flat] [--heat congestion|utilisation]
                    [--speed n] [--plan] [--dark] [--bottlenecks] [--budget KiB] [--strict] [--proof proof.json]
-                   [--equipment library]
+                   [--equipment library] [--cinema film.json]
                                one self-contained HTML file: no network, window.render(t) for video;
+                               --cinema: a cinema script (camera path or tour, sky and weather, trucks at
+                               the docks, a cutaway building; schema/cinema-v1.json, docs/cinema.md);
                                models.json slots that are never drawn (typos, node:<id> not in the
                                scenario) are warnings, errors with --strict; --proof puts the evidence in
                                the page, where a viewer can repeat the reference run in their own browser;
@@ -148,7 +151,7 @@ const setFlag = (key, value) => {
   if (key in flags) fail(`--${key === 'out' ? 'o' : key} is given twice; give it once`);
   flags[key] = value;
 };
-const KNOWN = new Set([...BOOL, 'out', 'duration', 'seed', 'every', 'csv', 'history', 'states', 'models', 'title', 'strings', 'lighting', 'heat', 'speed', 'budget', 'target', 'scale', 'process', 'rate', 'conveyor-layer', 'station-layer', 'simplify', 'seeds', 'warmup', 'ids', 'scenario', 'units', 'up', 'streams', 'reference', 'equipment', 'proof', 'demand', 'max-utilisation', 'max-stations', 'hours', 'page', 'use', 'ledger', 'handle', 'rehandle', 'pallet-move', 'tolerance', 'rule', 'support-tolerance']);
+const KNOWN = new Set([...BOOL, 'out', 'duration', 'seed', 'every', 'csv', 'history', 'states', 'models', 'title', 'strings', 'lighting', 'heat', 'speed', 'budget', 'target', 'scale', 'process', 'rate', 'conveyor-layer', 'station-layer', 'simplify', 'seeds', 'warmup', 'ids', 'scenario', 'units', 'up', 'streams', 'reference', 'equipment', 'proof', 'demand', 'max-utilisation', 'max-stations', 'hours', 'page', 'use', 'ledger', 'handle', 'rehandle', 'pallet-move', 'tolerance', 'rule', 'support-tolerance', 'cinema']);
 // An option's value is the next argument, unless that is another option: `--csv --json` is --csv without
 // its value (an error), not a file named "--json".
 const valueAfter = (i, name) => (args[i + 1] === undefined || args[i + 1].startsWith('--') ? fail(`${name} needs a value${name === '-o' ? ' (the file to write)' : ''}`) : args[i + 1]);
@@ -179,7 +182,7 @@ const FOR = {
   equip: ['use', 'out', 'equipment', 'list'],
   deliver: ['json', 'csv', 'access', 'doors', 'rule', 'timing', 'improve', 'out', 'handle', 'rehandle', 'pallet-move', 'tolerance', 'support-tolerance'],
   schema: [],
-  build: ['proof', 'equipment', 'out', 'models', 'title', 'strings', 'lighting', 'heat', 'speed', 'plan', 'dark', 'bottlenecks', 'budget', 'strict', 'target'],
+  build: ['cinema', 'proof', 'equipment', 'out', 'models', 'title', 'strings', 'lighting', 'heat', 'speed', 'plan', 'dark', 'bottlenecks', 'budget', 'strict', 'target'],
   import: ['out', 'scale', 'process', 'rate', 'conveyor-layer', 'station-layer', 'ids', 'list-layers'],
   'assets inspect': ['json'],
   'assets optimize': ['simplify', 'ktx2', 'keep-names'],
@@ -875,7 +878,7 @@ switch (cmd) {
     if (files.length !== 1) usage(`give one scenario file${files.length ? `, not ${files.length}` : ''}`, 'build <scenario.json> -o <scene.html>');
     if (!flags.out) usage('give -o <scene.html> for the page to write', 'build <scenario.json> -o <scene.html>');
     // The page must not replace one of its inputs.
-    for (const input of [files[0], flags.models, flags.strings, flags.proof, flags.equipment ?? GENERIC_LIBRARY])
+    for (const input of [files[0], flags.models, flags.strings, flags.proof, flags.cinema, flags.equipment ?? GENERIC_LIBRARY])
       if (input && sameFile(input, flags.out)) fail(`${flags.out}: the output is the input file ${input}; write the page to another file`);
     if (!/\.html?$/i.test(flags.out)) fail(`${flags.out}: the output must end in .html (it is a web page)`);
     if (flags.lighting !== undefined && !LIGHTING_PRESETS.includes(flags.lighting)) fail(`--lighting must be one of ${LIGHTING_PRESETS.join(', ')}, not "${flags.lighting}"`);
@@ -895,11 +898,18 @@ switch (cmd) {
       for (const m of missing) console.warn(`openflow3d: ${files[0]}: equipment record ${m} is not in ${flags.equipment ?? 'the generic library'}; give its library with --equipment`);
       equipment = used;
     }
+    let cinema;
+    if (flags.cinema) {
+      cinema = read(flags.cinema);
+      const issues = validateCinema(cinema, { scenario });
+      if (issues.length) fail(`${flags.cinema}:\n${issues.map((i) => `  ${i.path || '(root)'}: ${i.message}`).join('\n')}`);
+    }
     let page;
     try {
       page = buildScenePage({
         scenario,
         proof,
+        cinema,
         equipment,
         modelsFile: flags.models,
         strict: !!flags.strict,

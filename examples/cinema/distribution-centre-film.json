@@ -1,0 +1,349 @@
+{
+  "$schema": "../../schema/cinema-v1.json",
+  "cinema": 1,
+  "title": "A distribution centre, from the yard to the trailer",
+  "quality": "standard",
+  "speed": 3,
+  "trucks": true,
+  "wrappers": [
+    "wrapper"
+  ],
+  "building": {
+    "x0": -33,
+    "x1": 14,
+    "z0": 0,
+    "z1": 22,
+    "height": 9,
+    "wallColor": 14935784,
+    "roofColor": 12173510,
+    "yardColor": 8093831,
+    "storeys": 1,
+    "openings": [
+      {
+        "wall": "z1",
+        "at": 3,
+        "width": 3.2,
+        "height": 4.2
+      },
+      {
+        "wall": "z1",
+        "at": -8,
+        "width": 3.2,
+        "height": 4.2
+      },
+      {
+        "wall": "x0",
+        "at": 4,
+        "width": 4,
+        "height": 4.5
+      }
+    ]
+  },
+  "cutaway": {
+    "open": [
+      [
+        95,
+        0
+      ],
+      [
+        125,
+        1
+      ],
+      [
+        330,
+        1
+      ],
+      [
+        352,
+        0
+      ]
+    ],
+    "lift": 14,
+    "stagger": 0.2,
+    "fade": 0.75
+  },
+  "fadeWalls": {
+    "min": 0.1,
+    "margin": 2,
+    "amount": [
+      [
+        95,
+        0
+      ],
+      [
+        115,
+        1
+      ],
+      [
+        330,
+        1
+      ],
+      [
+        352,
+        0
+      ]
+    ]
+  },
+  "sky": {
+    "hour": [
+      [
+        0,
+        7.2
+      ],
+      [
+        375,
+        10.5
+      ]
+    ],
+    "latitude": 48,
+    "day": 140,
+    "north": 310,
+    "seed": 7,
+    "weather": {
+      "cloud": [
+        [
+          0,
+          0.15
+        ],
+        [
+          375,
+          0.35
+        ]
+      ],
+      "fog": [
+        [
+          0,
+          0.25
+        ],
+        [
+          160,
+          0.05
+        ]
+      ]
+    }
+  },
+  "camera": {
+    "shots": [
+      {
+        "kind": "orbit",
+        "start": 0,
+        "end": 30,
+        "around": [
+          -9,
+          0,
+          18
+        ],
+        "radius": 62,
+        "height": 26,
+        "from": 52,
+        "to": 84,
+        "title": "Morning at the distribution centre",
+        "caption": "The first truck is on its way in."
+      },
+      {
+        "kind": "follow",
+        "start": 30,
+        "end": 62,
+        "target": "truck:out-1",
+        "back": -21,
+        "up": 6,
+        "side": 9,
+        "ahead": 1,
+        "smooth": 2,
+        "transition": {
+          "blend": 5,
+          "arc": 4
+        },
+        "title": "A truck arrives",
+        "fallback": [
+          3,
+          0,
+          60
+        ]
+      },
+      {
+        "kind": "crane",
+        "start": 62,
+        "end": 98,
+        "target": [
+          3,
+          1,
+          33
+        ],
+        "distance": 30,
+        "azimuth": 28,
+        "fromHeight": 5,
+        "toHeight": 17,
+        "transition": {
+          "blend": 6,
+          "arc": 3
+        },
+        "title": "Reversing onto the dock",
+        "caption": "The trailer follows its tractor, steered along a path planned once and read by time."
+      },
+      {
+        "kind": "orbit",
+        "start": 98,
+        "end": 140,
+        "around": [
+          -8,
+          0,
+          12
+        ],
+        "radius": 36,
+        "height": 34,
+        "from": 60,
+        "to": 20,
+        "transition": {
+          "blend": 8,
+          "ease": "in-out"
+        },
+        "title": "Opening the building",
+        "caption": "The roof lifts away, and the whole operation shows."
+      },
+      {
+        "kind": "keys",
+        "start": 140,
+        "end": 200,
+        "ease": "in-out",
+        "keys": [
+          {
+            "at": 0,
+            "position": [
+              -28,
+              4.2,
+              14.5
+            ],
+            "target": [
+              -22,
+              1,
+              7
+            ]
+          },
+          {
+            "at": 24,
+            "position": [
+              -18.5,
+              2.7,
+              11.2
+            ],
+            "target": [
+              -15.5,
+              1.1,
+              7
+            ]
+          },
+          {
+            "at": 42,
+            "position": [
+              -7,
+              3,
+              14
+            ],
+            "target": [
+              -1,
+              1,
+              9.5
+            ]
+          },
+          {
+            "at": 60,
+            "position": [
+              2.5,
+              4.2,
+              17.5
+            ],
+            "target": [
+              4,
+              0.9,
+              11
+            ]
+          }
+        ],
+        "transition": {
+          "blend": 12,
+          "ease": "in-out"
+        },
+        "title": "Picking",
+        "caption": "Pickers take cartons from the belt and send them on."
+      },
+      {
+        "kind": "orbit",
+        "start": 200,
+        "end": 244,
+        "around": [
+          5,
+          0.6,
+          11.2
+        ],
+        "radius": 7.5,
+        "height": 3.6,
+        "from": 110,
+        "to": 40,
+        "transition": {
+          "blend": 5
+        },
+        "title": "Palletizing and wrapping",
+        "caption": "Eight cartons to a pallet, then a stretch wrap."
+      },
+      {
+        "kind": "follow",
+        "start": 244,
+        "end": 267,
+        "target": "vehicle:agvs/0",
+        "back": 6.5,
+        "up": 3.6,
+        "azimuth": 125,
+        "ahead": 0.5,
+        "smooth": 3,
+        "transition": {
+          "blend": 5,
+          "arc": 1
+        },
+        "title": "An AGV takes the pallet to the dock"
+      },
+      {
+        "kind": "orbit",
+        "start": 267,
+        "end": 291,
+        "around": [
+          3,
+          0.8,
+          28
+        ],
+        "radius": 14,
+        "height": 8,
+        "from": 150,
+        "to": 110,
+        "transition": {
+          "blend": 4,
+          "ease": "in-out",
+          "arc": 2
+        },
+        "title": "Into the trailer",
+        "caption": "The trailer is drawn see-through, so the load builds up in view."
+      },
+      {
+        "kind": "orbit",
+        "start": 291,
+        "end": 375,
+        "around": [
+          -9,
+          0,
+          16
+        ],
+        "radius": 50,
+        "height": 24,
+        "from": 110,
+        "to": 60,
+        "transition": {
+          "blend": 10,
+          "ease": "in-out",
+          "arc": 6
+        },
+        "title": "Away",
+        "caption": "The building closes, and the next truck can come."
+      }
+    ]
+  }
+}

@@ -4,6 +4,16 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
 
 ## Unreleased
 
+- **Films of a simulation (`openflow3d/cinema`, new entry point, experimental).** A scripted camera, docking trucks, a building that opens, people and a sky, each a pure function of simulation time and a seed: live playback, seeking either way and `window.render(t)` show the same frame at the same `t`.
+  - Camera: `CameraPath` (keyframed splines, orbit, dolly, crane, follow and hold shots, with cuts or blends, easing and field of view), and `tour()` from points of interest. A follow shot averages its target's recorded path (`recordTargets`) instead of damping frame by frame.
+  - Vehicles: `planDocking`, `planDeparture` and `planLeg` (a tractor and trailer, or a rigid truck, within its steering limits), `RoadGraph`, `forkRun` (a forklift or AGV loading a trailer), `makeTruck` (see-through, with doors and a lift gate), and `dockTrucks`, which drives trucks to a scenario's docks with their loads inside. `stretchWrapper` draws a wrapper over a station.
+  - People: `makePerson`, `lifter` and an IK `Rig` for carrying, pushing and lifting.
+  - Scene: `Dollhouse` and `WallFader` (cutaway, and walls that fade in front of the camera), `buildingShell`, `CinemaSky` (sun by hour and latitude, cloud, rain, fog, lightning) and quality presets `draft`, `standard`, `final` (2× supersampling, 8K shadows) and `phone`.
+  - As data: a cinema script (`schema/cinema-v1.json`, `validateCinema`) beside a scenario. `openflow3d build scenario.json --cinema film.json` makes one offline page with a Film or Free camera control. The scenario format is unchanged.
+  - Only those pages load it, in a bundle of their own, `scene-cinema.js` (299.7 KiB gzipped, budget 308). The other bundles grow by 0.1 KiB or less (three new `Strings`: `cameraGroup`, `cameraFilm`, `cameraFree`).
+  - Reduced motion and `?still` hold each shot still. Example: `examples/cinema/`, live in `site/cinema.html`. See docs/cinema.md.
+- **docs/api.md says how the API may grow during the release candidate:** additions only, a large one as an experimental entry point of its own.
+
 ## 1.0.0-rc.7 (2026-12-15)
 
 - **CLI: `openflow3d --help` is no longer cut off when piped.** The help is now longer than a pipe's 8 KiB buffer, and the CLI exited before it was all written, so `openflow3d --help | less` lost its last lines. It now exits once the help is written.

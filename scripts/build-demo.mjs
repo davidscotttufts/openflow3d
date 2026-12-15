@@ -11,6 +11,7 @@ mkdirSync(out, { recursive: true });
 const pages = [
   ['showcase', 'index.html'],
   ['demo', 'goods-to-person.html'],
+  ['cinema', 'cinema.html'],
   ['stress', 'stress.html'],
   ['react', 'react.html'],
   ['r3f', 'r3f.html'],
@@ -51,6 +52,10 @@ if (existsSync(join(root, 'dist/standalone/scene.js'))) {
   const dc = JSON.parse(readFileSync(join(root, 'examples/scenarios/distribution-centre.json'), 'utf8'));
   writeFileSync(join(out, 'distribution-centre.html'), buildScenePage({ scenario: dc, view: { heat: 'utilisation', lighting: 'studio', speed: 20 } }).html);
   console.log('site/distribution-centre.html');
+  // The cinema demo as data: a scenario and a cinema script in one offline file (docs/cinema.md).
+  const film = (f) => JSON.parse(readFileSync(join(root, 'examples/cinema', f), 'utf8'));
+  writeFileSync(join(out, 'cinema-scene.html'), buildScenePage({ scenario: film('distribution-centre.json'), cinema: film('distribution-centre-film.json'), modelsFile: join(root, 'examples/cinema/models.json') }).html);
+  console.log('site/cinema-scene.html');
   const { buildOpenwopViewer, buildViewerPage } = await import('../bin/build-scene.mjs');
   writeFileSync(join(out, 'openwop-entry.html'), buildOpenwopViewer());
   console.log('site/openwop-entry.html');

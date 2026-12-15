@@ -122,7 +122,7 @@ function Twin() {
 
 If your app already uses react-three-fiber, drop `<FlowScene source={sim} />` from `openflow3d/r3f` into your own `<Canvas>`.
 
-**Demos:** `npm run demo` writes the fulfilment-centre showcase to `site/index.html` and a goods-to-person demo to `site/goods-to-person.html` (which accepts `?levels=20&bays=150&stations=5`), plus `site/stress.html` with 5,000 moving loads, `site/react.html` (the React kit) and `site/r3f.html` (react-three-fiber).
+**Demos:** `npm run demo` writes the fulfilment-centre showcase to `site/index.html` and a goods-to-person demo to `site/goods-to-person.html` (which accepts `?levels=20&bays=150&stations=5`), `site/cinema.html` (a distribution centre filmed: a truck docks, the building opens, pallets are built and loaded; see [docs/cinema.md](docs/cinema.md)), plus `site/stress.html` with 5,000 moving loads, `site/react.html` (the React kit) and `site/r3f.html` (react-three-fiber).
 
 `examples/headless.mjs` runs a fuller system: a storage aisle feeding two pick stations, with returning totes. Run it with `npm run build && node examples/headless.mjs`.
 
@@ -238,6 +238,7 @@ These entry points are new and may change between releases. They are in `openflo
 - `openflow3d/data`: event logs for process-mining tools, distributions fitted to real logs, calibration and shadow mode against a live system ([live data](docs/data.md)).
 - `openflow3d/synth`: labelled images of the 3D view (ids, COCO datasets) for training camera detection and segmentation models ([synthetic data](docs/synth.md)).
 - `openflow3d/delivery`: multi-stop delivery load plans, unloaded stop by stop, with rehandles counted per stop, pallet and compartment; `openflow3d deliver` on the command line ([delivery routes](docs/delivery.md)).
+- `openflow3d/cinema`: films of a simulation that seek and capture frame by frame: camera paths and tours, trucks that reverse onto a dock, a dollhouse cutaway, people, sky and weather; `openflow3d build --cinema film.json` on the command line ([cinema](docs/cinema.md)).
 
 ## Accessibility and translation
 

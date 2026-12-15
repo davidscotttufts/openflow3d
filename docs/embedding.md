@@ -84,6 +84,10 @@ npx openflow3d build --target openwop-plugin -o entry.html
 
 This writes the entry page of an OpenWOP `frontend-plugin` pack (`surface: "artifact-viewer"`, `hostApi: ["artifact.read"]`). It holds no scene. On `host.init` it reads the artifact over `ui-plugin/1`, expects a payload of `{ scenario, title?, view?, models?, files? }`, validates the scenario, and shows it. If the scenario is invalid, it shows the problems in the frame. It makes no network requests and is about 1,022 KiB, under the 2 MiB entry limit. It keeps the full validator, because its scenarios come from the host. `examples/browser/openwop-host.html` is a stand-in host that runs the handshake.
 
+## Filming: a scripted camera
+
+`openflow3d build scenario.json --cinema film.json` adds a camera path, a sky, docking trucks and a building cutaway to the page, all read from `t`, so `render(t)` and the capture script below work the same. See [cinema.md](cinema.md).
+
 ## Capturing video
 
 [`examples/capture/capture.mjs`](../examples/capture/capture.mjs) opens a page with Playwright, blocks every request except the page itself, calls `render(t)` for each frame, and pipes the frames into ffmpeg:

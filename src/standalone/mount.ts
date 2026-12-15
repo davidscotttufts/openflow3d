@@ -4,7 +4,7 @@ import { assembledTimeline } from '../scenario/assemble.js';
 import type { ScenarioSpec } from '../scenario/spec.js';
 import type { HeatKind } from '../core/monitor.js';
 import { FlowView } from '../three/view.js';
-import { installRenderHook } from '../three/render-hook.js';
+import { type RenderHookOptions, installRenderHook } from '../three/render-hook.js';
 import type { serveEmbed } from '../embed/scene-side.js';
 import type { ModelLibrary, ModelSource, loadModels } from '../three/models.js';
 import { darkTheme } from '../three/theme.js';
@@ -60,6 +60,12 @@ export interface MountOptions {
    * out, keeping the panels, hashing and the in-browser rerun out of their scripts.
    */
   evidence?: (data: SceneData, view: FlowView, t: Strings) => void;
+  /**
+   * Puts the scene's cinema script on the view (src/standalone/film.ts): it
+   * installs the render contract itself, and may add a camera control to the
+   * bar. Only scene-cinema.js passes it.
+   */
+  cinema?: (data: SceneData, view: FlowView, o: { capture: boolean; hook: RenderHookOptions }) => ((bar: HTMLElement) => void) | null;
 }
 
 /** Show a scene (scenario, optional models and view settings) in the page: #view plus controls. */
@@ -133,7 +139,9 @@ export function mountScene(data: SceneData, opts: MountOptions = {}): FlowView {
       .then((lib: ModelLibrary) => view.setModels(lib))
       .catch((e) => console.error('openflow3d: models failed to load', e));
   }
-  installRenderHook(view, { ready: capture ? ready : undefined, duration });
+  const hook = { ready: capture ? ready : undefined, duration };
+  const film = data.cinema && opts.cinema ? opts.cinema(data, view, { capture, hook }) : undefined;
+  if (film === undefined) installRenderHook(view, hook);
   if (opts.embed) opts.embed(view, { title: data.title, duration, kpis: timeline.context.kpis, ready });
 
   // Interface: title, controls, KPIs.
@@ -178,6 +186,7 @@ export function mountScene(data: SceneData, opts: MountOptions = {}): FlowView {
   };
   seek.oninput = () => view.seek(Number(seek.value));
   bar.append(title, play, time, seek, speeds.g, views.g, heats.g);
+  film?.(bar);
   const kpis = el('div', { id: 'kpis', role: 'region', 'aria-label': t.keyFigures });
   // Every part of the page sits in a landmark: the toolbar in a banner, the scene in <main> (the page shell).
   const header = el('header');
