@@ -22,6 +22,7 @@ const pages = [
   ['docs/equipment.md', 'equipment.html', 'Equipment'],
   ['docs/capacity.md', 'capacity.html', 'Capacity sweeps'],
   ['docs/statistics.md', 'statistics.html', 'Statistics and replications'],
+  ['docs/gantt.md', 'gantt.html', 'Resource states (Gantt)'],
   ['docs/policies.md', 'policies.html', 'Decision policies'],
   ['docs/agents.md', 'agents.html', 'Agents and outside deciders'],
   ['docs/learning.md', 'learning.html', 'Learning agents'],

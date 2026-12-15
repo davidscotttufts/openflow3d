@@ -11,6 +11,7 @@ import type { staticChecks } from '../scenario/static-checks.js';
 import type { exportUSDZ, flattenForExport } from '../three/usd.js';
 import type { formatReport, inspectGltf } from '../assets/inspect.js';
 import type { boxMesh, writeGlb } from '../assets/glb.js';
+import type { recordStates, stateSummaryCSV, statesCSV, summarizeStates } from '../core/state-recorder.js';
 
 /** The three.js classes and constants openflow3d.js shares as `OpenFlow3D._three` (what USDZ export uses). */
 export interface SharedThree {
@@ -46,6 +47,10 @@ export interface OpenFlow3DToolsRegistry {
   formatReport: typeof formatReport;
   writeGlb: typeof writeGlb;
   boxMesh: typeof boxMesh;
+  recordStates: typeof recordStates;
+  summarizeStates: typeof summarizeStates;
+  statesCSV: typeof statesCSV;
+  stateSummaryCSV: typeof stateSummaryCSV;
 }
 
 declare global {
