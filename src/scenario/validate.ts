@@ -1,6 +1,8 @@
 import { type Dist, checkDist, mean as distMean } from '../core/dist.js';
 import { editDistance } from '../core/keys.js';
-import { vec3 } from '../core/math.js';
+import { type Vec3, vec3 } from '../core/math.js';
+import { samePlace } from '../core/equipment/fleet.js';
+import { openLoop } from '../core/equipment/sorter.js';
 import { overlappingShifts } from '../core/shifts.js';
 import { Path } from '../core/path.js';
 import { type PolicyKind, hasPolicy, makePolicy, policyNames } from '../core/policy.js';
@@ -65,8 +67,7 @@ const KNOWN: Record<string, string[]> = {
  * ("snk.in") passes and reads 0. To catch those, call `validateKpis` after
  * building (or after a run), or use `openflow3d check` or `validate --strict`.
  *
- * A few layout problems only show when the equipment is built (a sorter loop
- * that doesn't close, two fleet waypoints in one place): `buildScenario`
+ * A few layout problems only show when the equipment is built: `buildScenario`
  * reports those as a ScenarioError with the path to the node.
  */
 export function validateScenario(input: unknown): ScenarioIssue[] {
@@ -460,7 +461,10 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
         let loop = Infinity;
         if (isObj(n.path) && issues.length === before) {
           try {
-            loop = buildPath(n.path as unknown as PathSpec).length;
+            const path = buildPath(n.path as unknown as PathSpec);
+            loop = path.length;
+            const open = openLoop(path);
+            if (open) err(`${p}.path`, `must be a closed loop, but it ${open}`);
           } catch {
             loop = Infinity;
           }
@@ -529,7 +533,10 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
             if (!Array.isArray(l) || l.length < 2 || l.length > 3 || (l.length === 3 && l[2] !== 'one-way')) return err(`${p}.lanes[${j}]`, 'must be [from, to] or [from, to, "one-way"]');
             way(l[0], `${p}.lanes[${j}][0]`);
             way(l[1], `${p}.lanes[${j}][1]`);
+            if (typeof l[0] === 'string' && l[0] === l[1]) err(`${p}.lanes[${j}]`, `goes from waypoint "${l[0]}" to itself`);
           });
+        const twin = wp && samePlace(Object.entries(wp).flatMap(([k, v]) => (isPoint(v) ? [[k, vec3(...(v as [number, number, number]))] as [string, Vec3]] : [])));
+        if (twin) err(`${p}.waypoints.${twin[1]}`, `is in the same place as waypoint "${twin[0]}"; merge them or move one`);
         if (isNum(n.vehicles) && n.vehicles > names.length) err(`${p}.vehicles`, `${n.vehicles} vehicles need at least as many waypoints (there are ${names.length})`);
         if (n.homes !== undefined) {
           if (!Array.isArray(n.homes)) err(`${p}.homes`, 'must be a list of waypoint names');
@@ -656,7 +663,7 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
             else if (!Number.isInteger(n) || n < 0 || n >= parts[1]) err(`${p}.target`, `"${id}" has ${parts[0]}s 0–${parts[1] - 1}`);
           } else if (part !== undefined) {
             const n = Number(idx);
-            if (ids.get(id ?? '') !== 'aisle') err(`${p}.target`, `"${id}" is not an aisle, so it has no part "${part}"`);
+            if (ids.get(id ?? '') !== 'aisle') err(`${p}.target`, `"${id}" has no part "${part}" that can fail`);
             else if (part === 'shuttle') {
               if (!Number.isInteger(n) || n < 0 || n >= (levelsOf.get(id!) ?? 0)) err(`${p}.target`, `"${id}" has levels 0–${(levelsOf.get(id!) ?? 1) - 1}`);
             } else if (part === 'lift') {

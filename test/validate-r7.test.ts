@@ -71,7 +71,7 @@ const base = (): Obj => {
     { type: 'station', id: 'zz-st', position: [11, 0.8, -30], processTime: 5, output: 'zz-sink', crew: 'zz-crew' },
     { type: 'crew', id: 'zz-crew', home: [11, 0, -28], breaks: { after: 3600, length: 600 }, learning: { first: 1.5, halfLife: 50 }, walkGraph: { waypoints: { a: [11, 0, -28], b: [11, 0, -29] }, lanes: [['a', 'b']] }, policy: { name: 'crew.nearest' } },
     { type: 'source', id: 'zz-src', output: 'zz-track', interval: 30, load: { kind: 'tote' } },
-    { type: 'sorter', id: 'zz-sorter', path: { start: [0, 0.8, -60], segments: [{ straight: 5 }, { climb: [2, 0.2] }, { to: [0, 0.8, -55] }] }, inducts: [{ id: 'zz-induct', at: 1 }], chutes: [{ at: 4, to: 'zz-sink' }] },
+    { type: 'sorter', id: 'zz-sorter', path: { start: [0, 0.8, -60], segments: [{ straight: 5 }, { climb: [2, 0.2] }, { to: [0, 0.8, -55] }, { to: [0, 0.8, -60] }] }, inducts: [{ id: 'zz-induct', at: 1 }], chutes: [{ at: 4, to: 'zz-sink' }] },
     { type: 'workstation', id: 'zz-ws', position: [20, 0.8, -30], pickTime: 4, sourceOutput: 'zz-sink', orderOutput: 'zz-sink' },
   );
   s.failures = [{ target: 'zz-track', mtbf: 3600, mttr: 60 }];
@@ -179,13 +179,13 @@ describe('inputs the validator passed and the build then refused without a path'
   });
 
   it('what only the build can refuse is a ScenarioError with the path to it', () => {
-    // Two waypoints in one place: the validator doesn't look; the fleet refuses it.
+    // Two waypoints in one place: the validator refuses it (since round 9), naming the waypoint; the fleet refuses it too.
     const s = fc();
     const i = first(s, 'fleet');
     const wp = s.nodes[i]!.waypoints as Record<string, number[]>;
     const [a, b] = Object.keys(wp);
     wp[b!] = [...wp[a!]!];
-    expect(validateScenario(s)).toEqual([]);
+    expect(validateScenario(s)).toEqual([{ path: `nodes[${i}].waypoints.${b}`, message: `is in the same place as waypoint "${a}"; merge them or move one` }]);
     let e: unknown;
     try {
       buildScenario(new Simulation({ seed: 1 }), s);
@@ -193,6 +193,6 @@ describe('inputs the validator passed and the build then refused without a path'
       e = x;
     }
     expect(e).toBeInstanceOf(ScenarioError);
-    expect((e as ScenarioError).issues).toEqual([{ path: `nodes[${i}]`, message: expect.stringMatching(/same place/) }]);
+    expect((e as ScenarioError).issues).toEqual([{ path: `nodes[${i}].waypoints.${b}`, message: expect.stringMatching(/same place/) }]);
   });
 });
