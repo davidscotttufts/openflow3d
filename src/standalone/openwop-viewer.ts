@@ -37,13 +37,17 @@ window.addEventListener('message', async (ev) => {
     return;
   }
   if (msg.type === 'event' && msg.event === 'host.init' && !mounted) {
+    // Set before the read: a host.init repeated while it is pending mounted the scene twice.
+    mounted = true;
     const res = await callHost('artifact.read', { artifactId: msg.data?.artifactId ?? '' });
-    if (!res.ok) return fail(`Could not read the artifact (${res.error?.code ?? 'error'}).`);
+    if (!res.ok) {
+      mounted = false; // a later host.init may try the read again
+      return fail(`Could not read the artifact (${res.error?.code ?? 'error'}).`);
+    }
     const payload = res.result?.payload as Partial<SceneData> | undefined;
     if (!payload || typeof payload !== 'object' || !payload.scenario) return fail('This artifact has no scenario to show.');
     const issues = validateScenario(payload.scenario);
     if (issues.length) return fail(`The scenario is not valid: ${issues.slice(0, 3).map((i) => `${i.path}: ${i.message}`).join('; ')}`);
-    mounted = true;
     try {
       mountScene({ title: payload.title ?? payload.scenario.name ?? 'Simulation', scenario: payload.scenario, models: payload.models, files: payload.files, meshopt: payload.meshopt, view: payload.view }, { loadModels });
     } catch (e) {
