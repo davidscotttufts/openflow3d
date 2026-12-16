@@ -4,6 +4,8 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
 
 ## Unreleased
 
+- **Standalone scripts are smaller, and draw the same.** Shaders lose their comments and padding, and the meshopt decoder keeps only the WebAssembly build that runs everywhere (the same bytes; the example models take 5 ms to decode instead of 3). Page scripts also leave out three.js's VR/AR support and the shaders of materials they never make.
+
 ## 1.0.0-rc.8 (2026-12-16)
 
 - **Changed results: a full belt carries speed / (length + spacing).** A load entered a belt only once the one ahead was half a load length further on than `spacing` asks, so a saturated belt carried a quarter to a third less than its ideal rate, with no warning. A load from a source, or from a track whose only exit the belt is, now follows at its length plus the spacing: with 0.6 m loads and the default `dt` of 0.02 s, 99% of the ideal at 0.5 m/s, 97% at 1 m/s and 92% at 2 m/s, the rest being rounding to the time step. Where tracks merge or divide, or equipment leads in, the rule is as before. KPIs of the example and cookbook scenarios are unchanged. A model with busy belts can give other figures, and a proof of one written by an earlier version may not prove again (`openflow3d verify` names the version that wrote it): write it again with `openflow3d prove`. docs/equipment.md gives the rates, with those of merges, diverts and corners.

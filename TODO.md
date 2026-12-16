@@ -24,4 +24,4 @@ Open work for openflow3d, as of December 16, 2026. The current state is in [STAT
 - [ ] Publish `openflow3d-gym` to PyPI, and attach a versioned results file to a release
 - [ ] Find a site for the first published calibration against real data
 - [x] npm `latest` moved from 1.0.0-rc.2 to 1.0.0-rc.8 (December 16). Release candidates publish to `next` only, so each later one needs `npm dist-tag add openflow3d@<version> latest` to become the default
-- [ ] Bundle headroom: `openwop-viewer.js` is at 284.0 of 285 KiB (1.0 KiB left) and `openflow3d.js` at 308.0 of 310 KiB (2.0 KiB left). A large feature in either needs trims or a budget decision
+- [x] Bundle headroom: trimming three.js in the standalone build left `openwop-viewer.js` at 274.9 of 285 KiB (10.1 KiB left) and `openflow3d.js` at 303.9 of 310 KiB (6.1 KiB left)
