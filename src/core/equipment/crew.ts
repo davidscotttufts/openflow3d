@@ -12,7 +12,7 @@ const isPoint = (v: unknown): v is Vec3 => !!v && typeof v === 'object' && Numbe
 /** Most people a crew can have (each is simulated one by one). */
 const MAX_CREW = 10_000;
 /** Keys of a crew task (`CrewTask`). */
-const TASK_KEYS = ['at', 'work', 'priority', 'onArrive', 'onDone', 'from', 'needs', 'via', 'until', 'then'];
+const TASK_KEYS = ['at', 'work', 'priority', 'onArrive', 'onDone', 'from', 'needs', 'via', 'until', 'then', 'about'];
 
 export interface CrewOptions {
   id: string;
@@ -88,6 +88,8 @@ export interface CrewTask {
   onDone?: (sim: Simulation, person: number) => void;
   /** Who asked (for metrics and display), e.g. a station id. */
   from?: string;
+  /** What it is about, for the record of it (`SimEvents.activity`), e.g. `{ load: 12 }` or `{ order: 3, sku: 'SKU-0007' }`. */
+  about?: Readonly<Record<string, unknown>>;
   /** A skill the person must have (`CrewOptions.skills`). Default: anyone. */
   needs?: string;
   /**
@@ -396,8 +398,10 @@ export class Crew implements FlowNode, BusySource {
     return i >= 0;
   }
 
-  private assign(p: Person, task: CrewTask): void {
+  private assign(p: Person, task: CrewTask, asked = this.sim.time): void {
     const sim = this.sim;
+    const load = task.about?.load;
+    const act = sim.begin(() => ({ kind: 'task', actor: `${this.id}/person/${p.index}`, place: task.from, ...(typeof load === 'number' && { load }), ...(task.about && { about: task.about }), asked, began: sim.time }));
     // Give up a walk home where they are; the part walked counts.
     if (p.state === 'walking') this.addWalk(p, (sim.time - p.departAt) * this.speed);
     p.task = task;
@@ -405,12 +409,14 @@ export class Crew implements FlowNode, BusySource {
     p.started = sim.time;
     const via = typeof task.via === 'function' ? task.via({ ...p.pos }) : task.via;
     this.walk(p, task.at, () => {
+      if (act) act.reached = sim.time;
       task.onArrive?.(sim, p.index);
       p.state = 'working';
       let w = typeof task.work === 'number' ? task.work : checkTime(this.id, `work of a task${task.from ? ` from "${task.from}"` : ''}`, task.work(sim), ' (returned by its work function)');
       if (this.opts.fatigue || this.opts.learning) w = this.pace(p, w);
       const done = () => {
         if (p.task !== task) return;
+        if (act) act.ended = sim.time;
         sim.metrics.mark(`${this.id}.tasks`, sim.time);
         p.worked += sim.time - p.started;
         p.done++;
@@ -522,7 +528,7 @@ export class Crew implements FlowNode, BusySource {
     if (chosen !== undefined && chosen !== null) {
       const [q] = this.queue.splice(chosen, 1);
       sim.metrics.stat(`${this.id}.taskWait`).add(sim.time - q!.since);
-      this.assign(p, q!.task);
+      this.assign(p, q!.task, q!.since);
       return;
     }
     if (this.queue.length && chosen === undefined) {
@@ -537,7 +543,7 @@ export class Crew implements FlowNode, BusySource {
       if (bi >= 0) {
         const [q] = this.queue.splice(bi, 1);
         sim.metrics.stat(`${this.id}.taskWait`).add(sim.time - q!.since);
-        this.assign(p, q!.task);
+        this.assign(p, q!.task, q!.since);
         return;
       }
     }

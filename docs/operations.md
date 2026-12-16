@@ -186,6 +186,37 @@ Not modelled: a driver for the short moves an empty vehicle makes to get out of
 another's way, including off a charger (it makes them by itself), and batteries
 that are swapped.
 
+## What everyone did
+
+`recordActivities` keeps a record of every task: a person's, a vehicle's move of
+one load, and a station's work on one. It only watches, so the run's results are
+the same with it or without it.
+
+```ts
+import { activitiesCSV, buildOperations, recordActivities } from 'openflow3d/operations';
+
+const site = buildOperations(sim, scenario, operations);
+const log = recordActivities(sim); // after building, before running
+sim.run(8 * 3600);
+
+log.rows({ order: 12 });                    // all that was done for order 12
+log.rows({ actor: 'pickers', from: 3600, to: 7200 });
+log.at(5400);                               // the tasks under way then, each with `doing`: travel or handling
+activitiesCSV(log.rows());
+```
+
+On the command line: `openflow3d run site.json --operations ops.json --activities
+tasks.csv` (or `.json`). It works for a scenario without operations too.
+
+- Each row has the `actor`, the `place`, the `load`, `orders` and `sku` it was for, when it was asked for, when it started and ended, and its seconds of `travel` and `handling`. Travel includes waiting for traffic and for room at the drop-off.
+- A row without an `end` is still in hand. `dropped` marks a move that was given up, because the vehicle failed, handed it over or found nothing to collect.
+- A vehicle that needs a driver gives two kinds of rows: the driver's one long task from getting on to getting off, and the vehicle's moves.
+- Orders are known for pick tours and for loads whose `data.order` says so. Each order stream numbers its orders from 1, so with several streams one number can mean two orders.
+- The newest 100,000 tasks are kept (`maxRows`); `log.dropped` counts the rest.
+
+Recorded: crews, fleets and stations. Not yet: shuttles, lifts, sorters,
+palletizers, and the loading of trucks, which `door.visits` covers per truck.
+
 ## In 3D
 
 `DockDoor`s are drawn as docks, and staged loads stand on the floor; the area

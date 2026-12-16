@@ -1,7 +1,7 @@
 import type { FlowNode, Load, LoadSize } from '../load.js';
 import { type Frame, type Pose, type Vec3, toWorld } from '../math.js';
 import { BusyTracker } from '../metrics.js';
-import type { Simulation } from '../simulation.js';
+import type { Activity, Simulation } from '../simulation.js';
 import { assertFinite, assertId, assertInteger, assertNode, assertNonNegative, assertOneOf, assertPair, assertPoint, assertPositive, checkTime, assertType, warnUnknownKeys } from './check.js';
 import type { Crew } from './crew.js';
 
@@ -169,6 +169,9 @@ export class Station implements FlowNode {
     this.sim.warn(`"${this.id}": loads ${+load.length.toFixed(2)} × ${+load.width.toFixed(2)} m overlap at a slotPitch of ${this.slotPitch} m. Results are not affected; to draw them apart, set slotPitch to ${+need.toFixed(2)} or more`);
   }
 
+  /** Records of the work in hand, if anyone listens for them. */
+  private acts: Map<Load, Activity> | undefined;
+
   /** The position each load holds, from when it arrives until it leaves. */
   private readonly slots = new Map<Load, number>();
 
@@ -184,6 +187,8 @@ export class Station implements FlowNode {
     load.log(sim.time, this.id, 'enter');
     this.serverBusyTime();
     this.processing.push(load);
+    const act = sim.begin(() => ({ kind: 'process', actor: this.id, place: this.id, load: load.id, began: sim.time }));
+    if (act) (this.acts ??= new Map()).set(load, act);
     this.busy.set(sim.time, true);
     const pt = this.opts.processTime;
     const crew = this.crew;
@@ -193,6 +198,7 @@ export class Station implements FlowNode {
       crew.request({
         at: { x: at.x, y: 0, z: at.z },
         from: this.id,
+        about: { load: load.id },
         priority: this.opts.crewPriority,
         needs: this.opts.crewSkill,
         work: (s) => (typeof pt === 'number' ? pt : checkTime(this.id, 'processTime', pt(load, s), ` (returned for load ${load.id})`)),
@@ -208,6 +214,11 @@ export class Station implements FlowNode {
   private finish(load: Load): void {
     const sim = this.sim;
     const i = this.processing.indexOf(load);
+    const act = this.acts?.get(load);
+    if (act) {
+      act.ended = sim.time;
+      this.acts!.delete(load);
+    }
     this.serverBusyTime();
     if (i >= 0) this.processing.splice(i, 1);
     if (!this.processing.length) this.busy.set(sim.time, false);

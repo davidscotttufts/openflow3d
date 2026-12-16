@@ -1,5 +1,6 @@
 {
   ".": {
+    "Activity": "interface",
     "AisleSpec": "interface",
     "AisleSpot": "type",
     "AMR_BODY": "const",
@@ -911,6 +912,10 @@
     "yardSurface": "function"
   },
   "./operations": {
+    "activitiesCSV": "function",
+    "ActivityFilter": "interface",
+    "ActivityLog": "class",
+    "ActivityRow": "interface",
     "AppointmentSpec": "interface",
     "assertOperations": "function",
     "buildOperations": "function",
@@ -934,6 +939,8 @@
     "PickAreaSpec": "interface",
     "PickOrdersSpec": "interface",
     "PickPlace": "interface",
+    "recordActivities": "function",
+    "RecordActivitiesOptions": "interface",
     "runOperations": "function",
     "ServiceLevel": "interface",
     "ShippingSpec": "interface",

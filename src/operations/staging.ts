@@ -49,6 +49,8 @@ export class Staging implements FlowNode {
     this.at = o.at ?? [3, 0];
     this.columns = o.columns ?? 6;
     this.pitch = o.pitch ?? 0.8;
+    // It holds loads, so counts of what is where have to know it.
+    sim.add(this);
   }
 
   /** The loads here, first come first. */

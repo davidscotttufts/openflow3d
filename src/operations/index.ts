@@ -6,6 +6,7 @@
 // A file beside the scenario describes them (schema/operations-v1.json); the
 // scenario stays as it is. Not part of openflow3d.js or the page scripts. What
 // draws a pick area is in openflow3d/operations/three, so this needs no three.js.
+export { ActivityLog, activitiesCSV, recordActivities, type ActivityFilter, type ActivityRow, type RecordActivitiesOptions } from './activities.js';
 export { DockDoor, type DockDoorOptions, type DoorPlan } from './dock-door.js';
 export { Staging, type StagingOptions } from './staging.js';
 export { ShipPlan, type ServiceLevel, type ShipPlanOptions, type ShipRecord } from './ship-plan.js';

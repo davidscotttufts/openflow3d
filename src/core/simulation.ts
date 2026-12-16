@@ -54,7 +54,40 @@ export interface SimulationOptions {
 /** The keys of SimulationOptions (for warnings about misspelt ones). */
 export const SIM_OPTIONS: readonly string[] = ['seed', 'recordHistory', 'keepSamples', 'dt', 'loadHistory', 'streams', 'routeThroughStations', 'curveSpacing'];
 const LOAD_KEYS: readonly string[] = ['kind', 'length', 'width', 'height', 'dest', 'color', 'data'];
-const SIM_EVENTS: readonly (keyof SimEvents)[] = ['availability', 'processed', 'warning', 'end'];
+const SIM_EVENTS: readonly (keyof SimEvents)[] = ['availability', 'processed', 'activity', 'warning', 'end'];
+
+/**
+ * One piece of work by a person, a vehicle or a station. It is announced when
+ * the work starts (`SimEvents.activity`), and the engine fills in the rest as
+ * it happens, so a time is missing until then. Times are simulation seconds.
+ */
+export interface Activity {
+  /** A person's task, a vehicle's move of one load, or a station's work on one. */
+  readonly kind: 'task' | 'move' | 'process';
+  /** Who does it, spelled like a failure target: "crew/person/0", "amr/vehicle/2", "pick1". */
+  readonly actor: string;
+  /** Task: who asked for it (`CrewTask.from`). Move: the pickup. Process: the station. */
+  readonly place: string | undefined;
+  /** Move: the drop-off, once the load is aboard. */
+  to?: string;
+  /** Id of the load it is about. */
+  load?: number;
+  /** What else the task is about (`CrewTask.about`). */
+  readonly about?: Readonly<Record<string, unknown>>;
+  /** Task: when it was asked for. */
+  readonly asked?: number;
+  /** Set off, or began to process. */
+  readonly began: number;
+  /** Arrived where the work or the load is. */
+  reached?: number;
+  /** Move: set off with the load. */
+  lifted?: number;
+  /** Move: at the drop-off, with room there to set the load down. */
+  delivered?: number;
+  ended?: number;
+  /** True if it ended before it was done: the vehicle failed or handed the job over, or there was nothing to collect. */
+  dropped?: boolean;
+}
 
 /** Events the simulation announces to listeners. */
 export interface SimEvents {
@@ -62,6 +95,8 @@ export interface SimEvents {
   availability: { target: string; down: boolean };
   /** A station finished processing a load (before it is released). */
   processed: { station: string; load: Load };
+  /** A person, a vehicle or a station started a piece of work. Keep the record: its later times are filled in as they happen. */
+  activity: Activity;
   /**
    * Something looks like a modelling mistake but the run can go on (an
    * unknown destination id, a fleet that has stopped moving, ...). Each
@@ -235,6 +270,14 @@ export class Simulation {
   }
 
   private readonly failedListeners = new WeakSet<object>();
+
+  /** Announce the start of a piece of work. Undefined if nobody listens; else the record to fill in. For equipment to call. */
+  begin(make: () => Activity): Activity | undefined {
+    if (!this.listeners.get('activity')?.length) return undefined;
+    const a = make();
+    this.emit('activity', a);
+    return a;
+  }
 
   // ---------------------------------------------------------------- registry
 
