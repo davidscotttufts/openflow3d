@@ -1,0 +1,1304 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/davidscotttufts/openflow3d/schema/operations-v1.json",
+  "title": "openflow3d operations",
+  "description": "How a scenario's site is run: booked trucks, yards and people picking. Kept beside the scenario. Experimental (v1.x). Times are in seconds.",
+  "type": "object",
+  "required": [
+    "operations"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "operations": {
+      "const": 1
+    },
+    "name": {
+      "type": "string"
+    },
+    "description": {
+      "type": "string"
+    },
+    "docks": {
+      "type": "object",
+      "description": "By the id of a dock in the scenario.",
+      "additionalProperties": {
+        "type": "object",
+        "required": [],
+        "additionalProperties": false,
+        "properties": {
+          "mode": {
+            "const": "both",
+            "description": "Each truck is unloaded and then loaded again."
+          },
+          "appointments": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "at"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "at": {
+                  "type": "number",
+                  "minimum": 0,
+                  "description": "Booked arrival."
+                },
+                "late": {
+                  "description": "Seconds it arrives after `at`; below 0 is early.",
+                  "oneOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "const"
+                      ],
+                      "properties": {
+                        "const": {
+                          "type": "number"
+                        }
+                      },
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "uniform"
+                      ],
+                      "properties": {
+                        "uniform": {
+                          "type": "array",
+                          "items": {
+                            "type": "number"
+                          },
+                          "minItems": 2,
+                          "maxItems": 2
+                        }
+                      },
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "exp"
+                      ],
+                      "properties": {
+                        "exp": {
+                          "type": "number",
+                          "minimum": 0
+                        }
+                      },
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "normal"
+                      ],
+                      "properties": {
+                        "normal": {
+                          "type": "array",
+                          "items": {
+                            "type": "number"
+                          },
+                          "minItems": 2,
+                          "maxItems": 2
+                        }
+                      },
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "triangular"
+                      ],
+                      "properties": {
+                        "triangular": {
+                          "type": "array",
+                          "items": {
+                            "type": "number"
+                          },
+                          "minItems": 3,
+                          "maxItems": 3
+                        }
+                      },
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "lognormal"
+                      ],
+                      "properties": {
+                        "lognormal": {
+                          "type": "array",
+                          "items": {
+                            "type": "number"
+                          },
+                          "minItems": 2,
+                          "maxItems": 2
+                        }
+                      },
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "choice"
+                      ],
+                      "properties": {
+                        "choice": {
+                          "type": "array",
+                          "items": {
+                            "type": "array",
+                            "items": {
+                              "type": "number"
+                            },
+                            "minItems": 2,
+                            "maxItems": 2
+                          }
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  ]
+                },
+                "noShow": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1,
+                  "description": "Chance that it never comes."
+                },
+                "loads": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "description": "Loads it brings (inbound) or leaves with (outbound)."
+                },
+                "takes": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "description": "At a \"both\" door: loads it leaves with once unloaded."
+                },
+                "direction": {
+                  "enum": [
+                    "inbound",
+                    "outbound",
+                    "both"
+                  ]
+                },
+                "load": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "type": "string"
+                    },
+                    "length": {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    },
+                    "width": {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    },
+                    "height": {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    },
+                    "dest": {
+                      "oneOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "minItems": 1
+                        }
+                      ],
+                      "description": "A node id; a list draws one at random per load."
+                    },
+                    "color": {
+                      "oneOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^#[0-9a-fA-F]{6}$"
+                        },
+                        {
+                          "type": "number"
+                        }
+                      ]
+                    },
+                    "data": {
+                      "type": "object"
+                    }
+                  }
+                },
+                "leaveBy": {
+                  "type": "number",
+                  "minimum": 0,
+                  "description": "When it has to have left."
+                }
+              }
+            },
+            "description": "Trucks booked to come to this door."
+          },
+          "closures": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "from",
+                "to"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "from": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "to": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "reason": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Times the door takes no new truck."
+          },
+          "interval": {
+            "description": "Seconds between trucks that aren't booked. Default: none with appointments or in a yard, else the dock's own.",
+            "oneOf": [
+              {
+                "type": "number",
+                "minimum": 0
+              },
+              {
+                "type": "object",
+                "required": [
+                  "const"
+                ],
+                "properties": {
+                  "const": {
+                    "type": "number"
+                  }
+                },
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "required": [
+                  "uniform"
+                ],
+                "properties": {
+                  "uniform": {
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    },
+                    "minItems": 2,
+                    "maxItems": 2
+                  }
+                },
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "required": [
+                  "exp"
+                ],
+                "properties": {
+                  "exp": {
+                    "type": "number",
+                    "minimum": 0
+                  }
+                },
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "required": [
+                  "normal"
+                ],
+                "properties": {
+                  "normal": {
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    },
+                    "minItems": 2,
+                    "maxItems": 2
+                  }
+                },
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "required": [
+                  "triangular"
+                ],
+                "properties": {
+                  "triangular": {
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    },
+                    "minItems": 3,
+                    "maxItems": 3
+                  }
+                },
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "required": [
+                  "lognormal"
+                ],
+                "properties": {
+                  "lognormal": {
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    },
+                    "minItems": 2,
+                    "maxItems": 2
+                  }
+                },
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "required": [
+                  "choice"
+                ],
+                "properties": {
+                  "choice": {
+                    "type": "array",
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "number"
+                      },
+                      "minItems": 2,
+                      "maxItems": 2
+                    }
+                  }
+                },
+                "additionalProperties": false
+              }
+            ]
+          }
+        }
+      }
+    },
+    "yards": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "doors"
+        ],
+        "additionalProperties": false,
+        "anyOf": [
+          {
+            "required": [
+              "interval"
+            ]
+          },
+          {
+            "required": [
+              "appointments"
+            ]
+          }
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "doors": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "description": "Ids of docks in the scenario."
+          },
+          "appointments": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "at"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "at": {
+                  "type": "number",
+                  "minimum": 0,
+                  "description": "Booked arrival."
+                },
+                "late": {
+                  "description": "Seconds it arrives after `at`; below 0 is early.",
+                  "oneOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "const"
+                      ],
+                      "properties": {
+                        "const": {
+                          "type": "number"
+                        }
+                      },
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "uniform"
+                      ],
+                      "properties": {
+                        "uniform": {
+                          "type": "array",
+                          "items": {
+                            "type": "number"
+                          },
+                          "minItems": 2,
+                          "maxItems": 2
+                        }
+                      },
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "exp"
+                      ],
+                      "properties": {
+                        "exp": {
+                          "type": "number",
+                          "minimum": 0
+                        }
+                      },
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "normal"
+                      ],
+                      "properties": {
+                        "normal": {
+                          "type": "array",
+                          "items": {
+                            "type": "number"
+                          },
+                          "minItems": 2,
+                          "maxItems": 2
+                        }
+                      },
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "triangular"
+                      ],
+                      "properties": {
+                        "triangular": {
+                          "type": "array",
+                          "items": {
+                            "type": "number"
+                          },
+                          "minItems": 3,
+                          "maxItems": 3
+                        }
+                      },
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "lognormal"
+                      ],
+                      "properties": {
+                        "lognormal": {
+                          "type": "array",
+                          "items": {
+                            "type": "number"
+                          },
+                          "minItems": 2,
+                          "maxItems": 2
+                        }
+                      },
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "choice"
+                      ],
+                      "properties": {
+                        "choice": {
+                          "type": "array",
+                          "items": {
+                            "type": "array",
+                            "items": {
+                              "type": "number"
+                            },
+                            "minItems": 2,
+                            "maxItems": 2
+                          }
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  ]
+                },
+                "noShow": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1,
+                  "description": "Chance that it never comes."
+                },
+                "loads": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "description": "Loads it brings (inbound) or leaves with (outbound)."
+                },
+                "takes": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "description": "At a \"both\" door: loads it leaves with once unloaded."
+                },
+                "direction": {
+                  "enum": [
+                    "inbound",
+                    "outbound",
+                    "both"
+                  ]
+                },
+                "load": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "type": "string"
+                    },
+                    "length": {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    },
+                    "width": {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    },
+                    "height": {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    },
+                    "dest": {
+                      "oneOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "minItems": 1
+                        }
+                      ],
+                      "description": "A node id; a list draws one at random per load."
+                    },
+                    "color": {
+                      "oneOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^#[0-9a-fA-F]{6}$"
+                        },
+                        {
+                          "type": "number"
+                        }
+                      ]
+                    },
+                    "data": {
+                      "type": "object"
+                    }
+                  }
+                },
+                "leaveBy": {
+                  "type": "number",
+                  "minimum": 0,
+                  "description": "When it has to have left."
+                },
+                "doors": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              }
+            },
+            "description": "Trucks booked to come."
+          },
+          "interval": {
+            "description": "Seconds (or a count): a number, or a distribution object.",
+            "oneOf": [
+              {
+                "type": "number",
+                "minimum": 0
+              },
+              {
+                "type": "object",
+                "required": [
+                  "const"
+                ],
+                "properties": {
+                  "const": {
+                    "type": "number"
+                  }
+                },
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "required": [
+                  "uniform"
+                ],
+                "properties": {
+                  "uniform": {
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    },
+                    "minItems": 2,
+                    "maxItems": 2
+                  }
+                },
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "required": [
+                  "exp"
+                ],
+                "properties": {
+                  "exp": {
+                    "type": "number",
+                    "minimum": 0
+                  }
+                },
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "required": [
+                  "normal"
+                ],
+                "properties": {
+                  "normal": {
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    },
+                    "minItems": 2,
+                    "maxItems": 2
+                  }
+                },
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "required": [
+                  "triangular"
+                ],
+                "properties": {
+                  "triangular": {
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    },
+                    "minItems": 3,
+                    "maxItems": 3
+                  }
+                },
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "required": [
+                  "lognormal"
+                ],
+                "properties": {
+                  "lognormal": {
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    },
+                    "minItems": 2,
+                    "maxItems": 2
+                  }
+                },
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "required": [
+                  "choice"
+                ],
+                "properties": {
+                  "choice": {
+                    "type": "array",
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "number"
+                      },
+                      "minItems": 2,
+                      "maxItems": 2
+                    }
+                  }
+                },
+                "additionalProperties": false
+              }
+            ]
+          },
+          "firstAt": {
+            "type": "number",
+            "minimum": 0
+          },
+          "serve": {
+            "enum": [
+              "arrival",
+              "leaveBy"
+            ]
+          },
+          "doorChoice": {
+            "enum": [
+              "listed",
+              "idle"
+            ]
+          }
+        }
+      },
+      "description": "One queue of trucks for several docks."
+    },
+    "pickAreas": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "position",
+          "aisles",
+          "bays",
+          "crew"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "position": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 3,
+            "maxItems": 3,
+            "description": "[x, y, z] in metres, y up"
+          },
+          "yaw": {
+            "type": "number",
+            "description": "Degrees."
+          },
+          "aisles": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "bays": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "levels": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "bayPitch": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "aislePitch": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "crossAisle": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "crew": {
+            "type": "string",
+            "description": "Id of the scenario's crew that picks."
+          },
+          "crewPriority": {
+            "type": "number"
+          },
+          "crewSkill": {
+            "type": "string"
+          },
+          "pickTime": {
+            "description": "Seconds (or a count): a number, or a distribution object.",
+            "oneOf": [
+              {
+                "type": "number",
+                "minimum": 0
+              },
+              {
+                "type": "object",
+                "required": [
+                  "const"
+                ],
+                "properties": {
+                  "const": {
+                    "type": "number"
+                  }
+                },
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "required": [
+                  "uniform"
+                ],
+                "properties": {
+                  "uniform": {
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    },
+                    "minItems": 2,
+                    "maxItems": 2
+                  }
+                },
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "required": [
+                  "exp"
+                ],
+                "properties": {
+                  "exp": {
+                    "type": "number",
+                    "minimum": 0
+                  }
+                },
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "required": [
+                  "normal"
+                ],
+                "properties": {
+                  "normal": {
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    },
+                    "minItems": 2,
+                    "maxItems": 2
+                  }
+                },
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "required": [
+                  "triangular"
+                ],
+                "properties": {
+                  "triangular": {
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    },
+                    "minItems": 3,
+                    "maxItems": 3
+                  }
+                },
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "required": [
+                  "lognormal"
+                ],
+                "properties": {
+                  "lognormal": {
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    },
+                    "minItems": 2,
+                    "maxItems": 2
+                  }
+                },
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "required": [
+                  "choice"
+                ],
+                "properties": {
+                  "choice": {
+                    "type": "array",
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "number"
+                      },
+                      "minItems": 2,
+                      "maxItems": 2
+                    }
+                  }
+                },
+                "additionalProperties": false
+              }
+            ]
+          },
+          "setupTime": {
+            "type": "number",
+            "minimum": 0
+          },
+          "dropTime": {
+            "type": "number",
+            "minimum": 0
+          },
+          "desk": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 2,
+            "maxItems": 2,
+            "description": "[x, z] offset where tours start and end; x at 0 or below. Default [-2, 0]."
+          },
+          "batch": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Orders on one tour, at most. Default 1."
+          },
+          "route": {
+            "enum": [
+              "serpentine",
+              "return",
+              "short"
+            ]
+          },
+          "slotting": {
+            "enum": [
+              "spread",
+              "near"
+            ]
+          },
+          "output": {
+            "type": "string",
+            "description": "Id of the scenario's node each picked order goes to."
+          },
+          "load": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "type": "string"
+              },
+              "length": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "width": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "height": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "dest": {
+                "oneOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "minItems": 1
+                  }
+                ],
+                "description": "A node id; a list draws one at random per load."
+              },
+              "color": {
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^#[0-9a-fA-F]{6}$"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ]
+              },
+              "data": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      },
+      "description": "Rack aisles that people walk with a pick list."
+    },
+    "orders": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "rate",
+          "skus",
+          "area"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "rate": {
+            "description": "Per hour: a number, or a daily profile of [hour, per hour] points.",
+            "oneOf": [
+              {
+                "type": "number",
+                "minimum": 0
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  },
+                  "minItems": 2,
+                  "maxItems": 2
+                },
+                "minItems": 1
+              }
+            ]
+          },
+          "lines": {
+            "description": "Seconds (or a count): a number, or a distribution object.",
+            "oneOf": [
+              {
+                "type": "number",
+                "minimum": 0
+              },
+              {
+                "type": "object",
+                "required": [
+                  "const"
+                ],
+                "properties": {
+                  "const": {
+                    "type": "number"
+                  }
+                },
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "required": [
+                  "uniform"
+                ],
+                "properties": {
+                  "uniform": {
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    },
+                    "minItems": 2,
+                    "maxItems": 2
+                  }
+                },
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "required": [
+                  "exp"
+                ],
+                "properties": {
+                  "exp": {
+                    "type": "number",
+                    "minimum": 0
+                  }
+                },
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "required": [
+                  "normal"
+                ],
+                "properties": {
+                  "normal": {
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    },
+                    "minItems": 2,
+                    "maxItems": 2
+                  }
+                },
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "required": [
+                  "triangular"
+                ],
+                "properties": {
+                  "triangular": {
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    },
+                    "minItems": 3,
+                    "maxItems": 3
+                  }
+                },
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "required": [
+                  "lognormal"
+                ],
+                "properties": {
+                  "lognormal": {
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    },
+                    "minItems": 2,
+                    "maxItems": 2
+                  }
+                },
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "required": [
+                  "choice"
+                ],
+                "properties": {
+                  "choice": {
+                    "type": "array",
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "number"
+                      },
+                      "minItems": 2,
+                      "maxItems": 2
+                    }
+                  }
+                },
+                "additionalProperties": false
+              }
+            ]
+          },
+          "skus": {
+            "type": "object",
+            "required": [
+              "count"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "count": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "zipf": {
+                "type": "number",
+                "minimum": 0
+              }
+            }
+          },
+          "area": {
+            "type": "string",
+            "description": "Id of the pick area."
+          }
+        }
+      },
+      "description": "Orders picked in a pick area."
+    },
+    "kpis": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "count": {
+            "type": "string"
+          },
+          "rate": {
+            "type": "string"
+          },
+          "mean": {
+            "type": "string"
+          },
+          "utilisation": {
+            "type": "string"
+          }
+        }
+      },
+      "description": "Added to the scenario's own KPIs."
+    }
+  }
+}

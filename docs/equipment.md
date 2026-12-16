@@ -218,6 +218,9 @@ Utilisation is the share of carriers that are loaded.
 { "type": "dock", "id": "out-1", "position": [30, 0, 20], "yaw": -90, "mode": "outbound", "interval": 2700, "capacity": 26, "maxDwell": 2400 }
 ```
 
+For trucks with booked times, a yard shared by several doors, or a truck that is
+unloaded and loaded again, see [operations](operations.md).
+
 - **Arrivals:** trucks arrive every `interval` seconds (a number or a distribution, checked when the dock is built). Each interval counts as at least 1 s, so `interval: 0.5` brings one truck a second. If the door is busy, they wait in the yard. Draws come from `sim.rng`, or from the stream `demand:<id>` with `streams: 'separate'`, like sources.
 - **Inbound:** a truck is unloaded one load every `handlingTime` seconds onto `output`. Without an output the unloaded loads are removed (still counted in `<id>.loads`) and the dock raises a warning.
 - **Outbound:** a truck takes loads until it is full, or until `maxDwell` seconds have passed. It is full at `capacity` loads, or sooner when the trailer is full. Loads go in rows across the trailer and up, from the front. A load joins the last row if it is the same size and the row has room; otherwise it starts a new row behind it, if the trailer is deep enough. So with loads of one size a truck takes `dock.fits(size)` of them. With mixed sizes, a truck is also full as soon as it turns a load away for lack of room: that load is next, and nothing gets in ahead of it.
@@ -370,6 +373,8 @@ crew.request({ at: vec3(4, 0, 9), work: 120, priority: 1 }); // any other manual
   `<station>.operatorWait`. Each person is `<id>/person/<i>` in
   `utilisationReport` and in utilisation KPIs.
 - The `operator` model slot replaces the built-in figure.
+- A task can have `via`, points to walk through on the way, and `then`, which gives
+  the same person's next task. [Pick tours](operations.md#pick-areas) are made of these.
 
 ### People factors
 

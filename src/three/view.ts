@@ -1118,6 +1118,7 @@ export class FlowView {
           w.add(`${n.id}#${i}`, box(run + 0.05, 1.4, Math.max(0.4, p.y)), { x: (p.x + q.x) / 2, y: 0, z: (p.z + q.z) / 2, yaw: Math.atan2(q.z - p.z, q.x - p.x) }, n.id);
         }
       }
+      (n as FlowNode).solids?.().forEach((s, i) => w.add(`${n.id}#solid${i}`, box(s.length, s.width, s.height), s.at, n.id));
       if (!(n instanceof StorageAisle)) continue;
       const len = n.frontLength + n.rackLength;
       toWorld(n.frame, len / 2, 0, 0, p);

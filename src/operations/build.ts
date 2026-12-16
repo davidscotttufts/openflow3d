@@ -1,0 +1,147 @@
+import { OrderStream } from '../core/demand.js';
+import type { TruckDock } from '../core/equipment/dock.js';
+import type { Crew } from '../core/equipment/crew.js';
+import { assertKnownKeys } from '../core/keys.js';
+import { DEG, vec3 } from '../core/math.js';
+import { SIM_OPTIONS, Simulation, type SimulationOptions } from '../core/simulation.js';
+import { Timeline, type TimelineOptions } from '../core/timeline.js';
+import { loadInit } from '../scenario/assemble.js';
+import { type BuildOptions, type BuiltScenario, buildScenario, kpiDef } from '../scenario/build.js';
+import { ScenarioError, type ScenarioIssue } from '../scenario/error.js';
+import { validateKpis } from '../scenario/kpicheck.js';
+import { checkDuration } from '../scenario/options.js';
+import type { ScenarioSpec } from '../scenario/spec.js';
+import { DockDoor } from './dock-door.js';
+import { PickArea } from './pick-area.js';
+import type { AppointmentSpec, OperationsSpec } from './spec.js';
+import type { TruckAppointment } from './truck.js';
+import { assertOperations } from './validate.js';
+import { TruckYard } from './yard.js';
+
+/** What building a scenario with its operations gives back. `orders` and `kpis` hold the scenario's and then the operations'. */
+export interface BuiltOperations extends BuiltScenario {
+  operations: OperationsSpec;
+  /** The docks the operations change, or that a yard sends trucks to. */
+  doors: DockDoor[];
+  yards: TruckYard[];
+  pickAreas: PickArea[];
+}
+
+/** Booked trucks; each load is made anew, so a list of destinations draws one per load. */
+const booked = (list: AppointmentSpec[] | undefined, sim: Simulation): TruckAppointment[] | undefined =>
+  list?.map(({ load, ...a }) => ({ ...a, ...(load && { load: loadInit({ ...load, dest: undefined }), make: () => loadInit(load, sim) }) }));
+
+/**
+ * Build a scenario and its operations into a simulation. Throws a
+ * ScenarioError if either is invalid. The scenario file is not changed.
+ */
+export function buildOperations(sim: Simulation, scenario: unknown, operations: unknown, options: BuildOptions = {}): BuiltOperations {
+  const ops = assertOperations(operations, scenario);
+  const inYard = new Set((ops.yards ?? []).flatMap((y) => y.doors));
+  const doors: DockDoor[] = [];
+  const built = buildScenario(sim, scenario, {
+    ...options,
+    dock: (s, o): TruckDock | undefined => {
+      const own = options.dock?.(s, o);
+      const d = ops.docks && Object.hasOwn(ops.docks, o.id) ? ops.docks[o.id]! : undefined;
+      if (own || (!d && !inYard.has(o.id))) return own;
+      const door = new DockDoor(s, {
+        ...o,
+        mode: d?.mode ?? o.mode,
+        interval: d?.interval ?? (d?.appointments || inYard.has(o.id) ? undefined : o.interval),
+        appointments: booked(d?.appointments, s),
+        closures: d?.closures,
+      });
+      doors.push(door);
+      return door;
+    },
+  });
+  const node = (id: string) => built.nodes.get(id)!;
+  const at = <T>(path: string, fn: () => T): T => {
+    try {
+      return fn();
+    } catch (e) {
+      // A layout problem that only building shows, such as a load too big for the trailer.
+      throw e instanceof ScenarioError ? e : new ScenarioError([{ path, message: e instanceof Error ? e.message : String(e) }]);
+    }
+  };
+  const yards = (ops.yards ?? []).map((y, i) => at(`yards[${i}]`, () => new TruckYard(sim, { ...y, doors: y.doors.map((d) => node(d) as DockDoor), appointments: booked(y.appointments, sim) })));
+  const pickAreas = (ops.pickAreas ?? []).map((a, i) =>
+    at(`pickAreas[${i}]`, () => {
+      const { crew, crewPriority, crewSkill, output, load, position, yaw, ...o } = a;
+      const area = new PickArea(sim, {
+        ...o,
+        position: vec3(...position),
+        yaw: (yaw ?? 0) * DEG,
+        crew: node(crew) as Crew,
+        priority: crewPriority,
+        needs: crewSkill,
+        output: output === undefined ? undefined : node(output),
+        load: load && (() => loadInit(load, sim)),
+      });
+      built.nodes.set(a.id, area);
+      return area;
+    }),
+  );
+  for (const [i, { area, id = 'orders', ...o }] of (ops.orders ?? []).entries())
+    at(`orders[${i}]`, () => {
+      const to = node(area) as PickArea;
+      built.orders.push(new OrderStream(sim, { ...o, id, onOrder: (order) => to.add(order) }));
+    });
+  for (const k of ops.kpis ?? []) built.kpis.push(kpiDef(k, built.nodes));
+  return { ...built, operations: ops, doors, yards, pickAreas };
+}
+
+/** A seekable timeline of a scenario with its operations, as `scenarioTimeline` gives for a scenario alone. */
+export function operationsTimeline(scenario: unknown, operations: unknown, opts: TimelineOptions = {}): Timeline<BuiltOperations> {
+  assertOperations(operations, scenario);
+  const spec = scenario as ScenarioSpec;
+  return new Timeline((sim) => buildOperations(sim, spec, operations), { seed: spec.seed, dt: spec.dt, streams: spec.streams, ...opts });
+}
+
+/** Build and run a scenario with its operations, headless, as `runScenario` does for a scenario alone. */
+export function runOperations(scenario: unknown, operations: unknown, opts: SimulationOptions & { duration?: number } = {}): { sim: Simulation; built: BuiltOperations } {
+  assertKnownKeys(opts, [...SIM_OPTIONS, 'duration'], 'runOperations');
+  checkDuration(opts?.duration, 'runOperations');
+  assertOperations(operations, scenario);
+  const spec = scenario as ScenarioSpec;
+  const { duration, ...simOpts } = opts;
+  const sim = new Simulation({ seed: spec.seed, dt: spec.dt, streams: spec.streams, ...simOpts });
+  const built = buildOperations(sim, spec, operations);
+  sim.run(duration ?? spec.duration ?? 3600);
+  return { sim, built };
+}
+
+const DOOR_COUNTS = ['noShows', 'leftLate', 'loaded'];
+const YARD_COUNTS = ['arrivals', 'trucks', 'noShows', 'leftLate'];
+
+/**
+ * `validateKpis` for a scenario with its operations: one issue per KPI, of
+ * either file, that reads something nothing records and so stays 0. Paths of
+ * the scenario's KPIs start with "scenario".
+ */
+export function validateOperationsKpis(sim: Simulation, built: BuiltOperations): ScenarioIssue[] {
+  const counts = new Set<string>();
+  const stats = new Set<string>();
+  const add = (to: Set<string>, id: string, names: string[]) => names.forEach((n) => to.add(`${id}.${n}`));
+  for (const d of built.doors) {
+    add(counts, d.id, DOOR_COUNTS);
+    add(stats, d.id, ['lateness']);
+  }
+  for (const y of built.yards) {
+    add(counts, y.id, YARD_COUNTS);
+    add(stats, y.id, ['wait', 'yardMax', 'lateness']);
+  }
+  for (const a of built.pickAreas) {
+    add(counts, a.id, ['lines', 'tours']);
+    add(stats, a.id, ['tourTime', 'tourDistance', 'tourLines']);
+  }
+  for (const o of built.operations.orders ?? []) add(counts, o.id ?? 'orders', ['created', 'lines']);
+  const known = (k: { count?: string; rate?: string; mean?: string }) => counts.has(k.count ?? k.rate ?? '') || stats.has(k.mean ?? '');
+  const check = (kpis: ScenarioSpec['kpis'], prefix: string) => {
+    const left = (kpis ?? []).map((k, i) => ({ k, i })).filter(({ k }) => !known(k));
+    const found = validateKpis(sim, { ...built, spec: { ...built.spec, kpis: left.map(({ k }) => k) } });
+    return found.map((f) => ({ ...f, path: `${prefix}${f.path.replace(/\d+/, (n) => String(left[Number(n)]!.i))}` }));
+  };
+  return [...check(built.spec.kpis, 'scenario.'), ...check(built.operations.kpis, '')];
+}

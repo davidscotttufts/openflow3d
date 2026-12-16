@@ -56,6 +56,14 @@
       "types": "./dist/cinema/index.d.ts",
       "import": "./dist/cinema/index.js"
     },
+    "./operations": {
+      "types": "./dist/operations/index.d.ts",
+      "import": "./dist/operations/index.js"
+    },
+    "./operations/three": {
+      "types": "./dist/operations/three.d.ts",
+      "import": "./dist/operations/three.js"
+    },
     "./standalone/*": "./dist/standalone/*"
   },
   "files": [

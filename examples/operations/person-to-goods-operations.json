@@ -1,0 +1,68 @@
+{
+  "$schema": "../../schema/operations-v1.json",
+  "operations": 1,
+  "name": "Person-to-goods picking",
+  "description": "People walk rack aisles with a pick list, batch three orders on a tour, and send each order down a conveyor to packing.",
+  "pickAreas": [
+    {
+      "id": "picks",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "aisles": 5,
+      "bays": 14,
+      "levels": 3,
+      "crew": "pickers",
+      "pickTime": {
+        "lognormal": [
+          12,
+          4
+        ]
+      },
+      "batch": 3,
+      "route": "short",
+      "slotting": "near",
+      "desk": [
+        -3,
+        8
+      ],
+      "output": "belt"
+    }
+  ],
+  "orders": [
+    {
+      "rate": 110,
+      "lines": {
+        "uniform": [
+          1,
+          6
+        ]
+      },
+      "skus": {
+        "count": 400,
+        "zipf": 1
+      },
+      "area": "picks"
+    }
+  ],
+  "kpis": [
+    {
+      "name": "Orders picked / h",
+      "rate": "orders.completed"
+    },
+    {
+      "name": "Order cycle time (s)",
+      "mean": "orders.cycleTime"
+    },
+    {
+      "name": "Walk per tour (m)",
+      "mean": "picks.tourDistance"
+    },
+    {
+      "name": "Lines per tour",
+      "mean": "picks.tourLines"
+    }
+  ]
+}

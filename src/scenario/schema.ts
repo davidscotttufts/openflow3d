@@ -1,7 +1,7 @@
 /** An id or a name: not empty, as the validator has it. Its type leaves `minLength` out, so the exported type of the schema stays as released. */
-const filled = { type: 'string', minLength: 1 } as { readonly type: 'string' };
+export const filled = { type: 'string', minLength: 1 } as { readonly type: 'string' };
 /** JSON Schema (2020-12) for scenario files, for editor completion and checks. */
-const dist = {
+export const dist = {
   description: 'Seconds (or a count): a number, or a distribution object.',
   oneOf: [
     { type: 'number', minimum: 0 },
@@ -18,12 +18,12 @@ const policy = {
   description: 'A named decision rule (e.g. "fleet.nearestLoad"), or { name, params }. Default: the built-in rule. See docs/policies.md.',
   oneOf: [{ type: 'string' }, { type: 'object', required: ['name'], additionalProperties: false, properties: { name: { type: 'string' }, params: { type: 'object' } } }],
 };
-const point = { type: 'array', items: { type: 'number' }, minItems: 3, maxItems: 3, description: '[x, y, z] in metres, y up' };
-const rate = {
+export const point = { type: 'array', items: { type: 'number' }, minItems: 3, maxItems: 3, description: '[x, y, z] in metres, y up' };
+export const rate = {
   description: 'Per hour: a number, or a daily profile of [hour, per hour] points.',
   oneOf: [{ type: 'number', minimum: 0 }, { type: 'array', items: { type: 'array', items: { type: 'number' }, minItems: 2, maxItems: 2 }, minItems: 1 }],
 };
-const load = {
+export const load = {
   type: 'object',
   additionalProperties: false,
   properties: {

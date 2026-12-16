@@ -15,6 +15,7 @@ Open work for openflow3d, as of December 16, 2026. The current state is in [STAT
 - [ ] The synth module's Chrome figure ("262 of 326 loads visible") and the browser rows of docs/performance.md haven't been re-measured in a real browser with a GPU
 - [ ] At full load a merge passes about 53% of a belt's rate, a divert 57% even with every load going straight on, and a 90° corner between two belts 70% (docs/equipment.md, "Capacity")
 - [ ] Loads can overlap where a buffer feeds its output track, and at a 2-place station with 1.2 m loads (seen in a probe while working on #146; both were there before it). Not yet pinned by a test
+- [ ] Operations files work with `run`, `check` and `validate`, not yet with `prove`, `compare` or `build`. `check` doesn't trace the destinations of booked trucks' loads and picked orders beforehand; a load that can't be routed still shows in the run
 
 ## Needs the maintainer
 

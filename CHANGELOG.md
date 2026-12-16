@@ -4,6 +4,12 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
 
 ## Unreleased
 
+- **How a site is run (`openflow3d/operations`, new entry point, experimental).** A file beside the scenario (`schema/operations-v1.json`, `validateOperations`) adds what follows; the scenario format is unchanged and the scenario still runs alone. `openflow3d run`, `check` and `validate` take it as `--operations file.json`. See docs/operations.md and `examples/operations/`.
+  - Booked trucks at a dock: a booked time, how late or early it may come, a chance of not coming, its own loads and a time to leave by. `door.visits` records what happened to every truck, and `<id>.noShows`, `<id>.leftLate` and `<id>.lateness` count it. Doors can be closed for a time and a reason.
+  - A yard: one queue of trucks for several doors, served by arrival or by the time a truck has to leave, to the first free door or the one idle longest.
+  - A truck that is unloaded and then loaded again at the same door (`mode: "both"`).
+  - Pick areas: a crew walks rack aisles with a pick list, one order or several on a tour, by a serpentine, return or short route, with best sellers near the desk or spread out. `openflow3d/operations/three` draws the racks.
+- **Crew tasks can have a way to walk and a next task:** `via` and `then`. A `FlowNode` can say what the walk view can't pass through (`solids`), and `buildScenario` can be given another kind of dock (`dock`).
 - **Standalone scripts are smaller, and draw the same.** Shaders lose their comments and padding, and the meshopt decoder keeps only the WebAssembly build that runs everywhere (the same bytes; the example models take 5 ms to decode instead of 3). Page scripts also leave out three.js's VR/AR support and the shaders of materials they never make.
 
 ## 1.0.0-rc.8 (2026-12-16)

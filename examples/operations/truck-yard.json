@@ -1,0 +1,170 @@
+{
+  "$schema": "../../schema/scenario-v1.json",
+  "version": 1,
+  "name": "Receiving with three doors",
+  "description": "Three doors, conveyors and a check. truck-yard-operations.json adds the day's booked trucks.",
+  "seed": 4,
+  "duration": 28800,
+  "nodes": [
+    {
+      "type": "dock",
+      "id": "door1",
+      "position": [
+        0,
+        0,
+        5
+      ],
+      "mode": "inbound",
+      "interval": 5400,
+      "capacity": 24,
+      "handlingTime": 60,
+      "output": "lane1"
+    },
+    {
+      "type": "track",
+      "id": "lane1",
+      "path": {
+        "start": [
+          1.5,
+          0.4,
+          5
+        ],
+        "segments": [
+          {
+            "straight": 8
+          }
+        ]
+      },
+      "speed": 0.3,
+      "exits": [
+        "check1"
+      ]
+    },
+    {
+      "type": "station",
+      "id": "check1",
+      "position": [
+        10.5,
+        0.4,
+        5
+      ],
+      "processTime": {
+        "lognormal": [
+          50,
+          15
+        ]
+      },
+      "output": "stock"
+    },
+    {
+      "type": "dock",
+      "id": "door2",
+      "position": [
+        0,
+        0,
+        10
+      ],
+      "mode": "inbound",
+      "interval": 5400,
+      "capacity": 24,
+      "handlingTime": 60,
+      "output": "lane2"
+    },
+    {
+      "type": "track",
+      "id": "lane2",
+      "path": {
+        "start": [
+          1.5,
+          0.4,
+          10
+        ],
+        "segments": [
+          {
+            "straight": 8
+          }
+        ]
+      },
+      "speed": 0.3,
+      "exits": [
+        "check2"
+      ]
+    },
+    {
+      "type": "station",
+      "id": "check2",
+      "position": [
+        10.5,
+        0.4,
+        10
+      ],
+      "processTime": {
+        "lognormal": [
+          50,
+          15
+        ]
+      },
+      "output": "stock"
+    },
+    {
+      "type": "dock",
+      "id": "door3",
+      "position": [
+        0,
+        0,
+        15
+      ],
+      "mode": "inbound",
+      "interval": 5400,
+      "capacity": 24,
+      "handlingTime": 60,
+      "output": "lane3"
+    },
+    {
+      "type": "track",
+      "id": "lane3",
+      "path": {
+        "start": [
+          1.5,
+          0.4,
+          15
+        ],
+        "segments": [
+          {
+            "straight": 8
+          }
+        ]
+      },
+      "speed": 0.3,
+      "exits": [
+        "check3"
+      ]
+    },
+    {
+      "type": "station",
+      "id": "check3",
+      "position": [
+        10.5,
+        0.4,
+        15
+      ],
+      "processTime": {
+        "lognormal": [
+          50,
+          15
+        ]
+      },
+      "output": "stock"
+    },
+    {
+      "type": "sink",
+      "id": "stock"
+    }
+  ],
+  "kpis": [
+    {
+      "name": "Pallets received",
+      "count": "stock.consumed"
+    }
+  ]
+}

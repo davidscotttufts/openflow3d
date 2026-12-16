@@ -16,7 +16,7 @@ import { Fleet, type FleetPolicy } from '../core/equipment/fleet.js';
 import { type PolicyKind, type PolicyRef, makePolicy } from '../core/policy.js';
 import '../core/policies.js';
 import { Depalletizer, Palletizer } from '../core/equipment/palletizer.js';
-import { TruckDock } from '../core/equipment/dock.js';
+import { TruckDock, type TruckDockOptions } from '../core/equipment/dock.js';
 import type { KpiDef } from '../core/export.js';
 import { failures } from '../core/failures.js';
 import type { BusySource, FlowNode, LoadInit } from '../core/load.js';
@@ -51,7 +51,7 @@ export interface BuiltScenario {
   warnings: string[];
 }
 
-function loadInit(l: LoadSpec | undefined, sim?: Simulation, rng?: Rng): LoadInit {
+export function loadInit(l: LoadSpec | undefined, sim?: Simulation, rng?: Rng): LoadInit {
   if (!l) return {};
   const color = typeof l.color === 'string' ? Number.parseInt(l.color.slice(1), 16) : l.color;
   const dest = Array.isArray(l.dest) ? (sim ? (rng ?? sim.rng).pick(l.dest) : l.dest[0]) : l.dest;
@@ -70,6 +70,8 @@ export interface BuildOptions {
    * file, such as a `DecisionDriver`'s.
    */
   policy?: (kind: PolicyKind, id: string) => object | undefined;
+  /** Makes a truck dock in place of the plain one, from the options it would get; return undefined for the plain one. */
+  dock?: (sim: Simulation, options: TruckDockOptions) => TruckDock | undefined;
 }
 
 /**
@@ -238,7 +240,7 @@ export function assembleScenario(sim: Simulation, spec: ScenarioSpec, options: B
       }
       case 'dock': {
         const iv = n.interval;
-        const dk = new TruckDock(sim, {
+        const o: TruckDockOptions = {
           id: n.id,
           ...pos(n),
           mode: n.mode,
@@ -251,7 +253,8 @@ export function assembleScenario(sim: Simulation, spec: ScenarioSpec, options: B
           maneuverTime: n.maneuverTime,
           unloadTo: n.unloadTo,
           trailer: n.trailer,
-        });
+        };
+        const dk = options.dock?.(sim, o) ?? new TruckDock(sim, o);
         nodes.set(n.id, dk);
         later.push(wherever(() => {
           if (n.output) dk.output = node(n.output);
