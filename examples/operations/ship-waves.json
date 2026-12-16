@@ -1,0 +1,157 @@
+{
+  "$schema": "../../schema/scenario-v1.json",
+  "version": 1,
+  "name": "Orders out on time",
+  "description": "A crew, packing and two outbound doors. ship-waves-operations.json adds the racks, the orders, the booked trucks and the plan that gets one onto the other.",
+  "seed": 7,
+  "duration": 28800,
+  "nodes": [
+    {
+      "type": "crew",
+      "id": "pickers",
+      "home": [
+        -4,
+        0,
+        2
+      ],
+      "size": 5,
+      "speed": 1.3
+    },
+    {
+      "type": "track",
+      "id": "belt",
+      "path": {
+        "start": [
+          -5,
+          0.8,
+          8
+        ],
+        "heading": 90,
+        "segments": [
+          {
+            "straight": 12
+          }
+        ]
+      },
+      "speed": 0.5,
+      "exits": [
+        "pack"
+      ]
+    },
+    {
+      "type": "station",
+      "id": "pack",
+      "position": [
+        -5,
+        0.8,
+        20.8
+      ],
+      "yaw": 90,
+      "capacity": 2,
+      "processTime": {
+        "lognormal": [
+          35,
+          10
+        ]
+      },
+      "output": "packed"
+    },
+    {
+      "type": "track",
+      "id": "packed",
+      "path": {
+        "start": [
+          -5,
+          0.8,
+          22
+        ],
+        "heading": 90,
+        "segments": [
+          {
+            "straight": 6
+          }
+        ]
+      },
+      "speed": 0.5,
+      "exits": [
+        "to-1",
+        "on"
+      ]
+    },
+    {
+      "type": "track",
+      "id": "to-1",
+      "path": {
+        "start": [
+          -5,
+          0.8,
+          28
+        ],
+        "heading": 180,
+        "segments": [
+          {
+            "straight": 3
+          }
+        ]
+      },
+      "speed": 0.5,
+      "exits": [
+        "door-1"
+      ]
+    },
+    {
+      "type": "track",
+      "id": "on",
+      "path": {
+        "start": [
+          -5,
+          0.8,
+          28
+        ],
+        "heading": 90,
+        "segments": [
+          {
+            "straight": 9
+          },
+          {
+            "arc": [
+              1,
+              90
+            ]
+          },
+          {
+            "straight": 2
+          }
+        ]
+      },
+      "speed": 0.5,
+      "exits": [
+        "door-2"
+      ]
+    },
+    {
+      "type": "dock",
+      "id": "door-1",
+      "position": [
+        -19,
+        0,
+        28
+      ],
+      "mode": "outbound",
+      "interval": 7200,
+      "capacity": 80
+    },
+    {
+      "type": "dock",
+      "id": "door-2",
+      "position": [
+        -19,
+        0,
+        38
+      ],
+      "mode": "outbound",
+      "interval": 7200,
+      "capacity": 80
+    }
+  ]
+}

@@ -249,7 +249,7 @@ Status: stage A started. The engine's part is an entry point of its own, `openfl
 - [x] A group of doors with one yard queue, a door-choice rule, and doors closed for a reason and a time
 - [x] One truck that unloads, then loads again for a later departure, so a slow unload delays the next load
 - [x] Person-to-goods picking: pickers walk or ride rack aisles through a pick list (serpentine, return or a short route), on foot or at an order-picking truck's speed
-- [ ] Orders with a service level and a ship-by time, released in waves, then packed, staged by door and loaded
+- [x] Orders with a service level and a ship-by time, released in waves, then packed, staged by door and loaded
 - [ ] Forklifts and people as a joint need: a task takes a person *and* a truck, so three people with one forklift do one forklift's work. Battery charging for vehicles
 
 ### Stage B: one record of what happened

@@ -1,0 +1,239 @@
+{
+  "$schema": "../../schema/operations-v1.json",
+  "operations": 1,
+  "name": "Orders out on time",
+  "description": "Each order is promised a truck when it is placed. Orders are released for picking in waves, soonest truck first, then packed, staged at its door and loaded.",
+  "docks": {
+    "door-1": {
+      "staging": {
+        "capacity": 80,
+        "loadTime": 12,
+        "at": [
+          2.5,
+          -2.8
+        ],
+        "columns": 8
+      },
+      "appointments": [
+        {
+          "id": "north-1",
+          "at": 4200,
+          "late": {
+            "triangular": [
+              -300,
+              0,
+              1200
+            ]
+          },
+          "leaveBy": 7200
+        },
+        {
+          "id": "north-2",
+          "at": 11400,
+          "late": {
+            "triangular": [
+              -300,
+              0,
+              1200
+            ]
+          },
+          "leaveBy": 14400
+        },
+        {
+          "id": "north-3",
+          "at": 18600,
+          "late": {
+            "triangular": [
+              -300,
+              0,
+              1200
+            ]
+          },
+          "leaveBy": 21600
+        },
+        {
+          "id": "north-4",
+          "at": 25800,
+          "late": {
+            "triangular": [
+              -300,
+              0,
+              1200
+            ]
+          },
+          "leaveBy": 28800
+        }
+      ]
+    },
+    "door-2": {
+      "staging": {
+        "capacity": 80,
+        "loadTime": 12,
+        "at": [
+          2.5,
+          -2.8
+        ],
+        "columns": 8
+      },
+      "appointments": [
+        {
+          "id": "south-1",
+          "at": 7800,
+          "late": {
+            "triangular": [
+              -300,
+              0,
+              1200
+            ]
+          },
+          "leaveBy": 10800
+        },
+        {
+          "id": "south-2",
+          "at": 15000,
+          "late": {
+            "triangular": [
+              -300,
+              0,
+              1200
+            ]
+          },
+          "leaveBy": 18000
+        },
+        {
+          "id": "south-3",
+          "at": 22200,
+          "late": {
+            "triangular": [
+              -300,
+              0,
+              1200
+            ]
+          },
+          "leaveBy": 25200
+        },
+        {
+          "id": "south-4",
+          "at": 29400,
+          "late": {
+            "triangular": [
+              -300,
+              0,
+              1200
+            ]
+          },
+          "leaveBy": 32400
+        }
+      ]
+    }
+  },
+  "pickAreas": [
+    {
+      "id": "picks",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "aisles": 5,
+      "bays": 14,
+      "levels": 3,
+      "crew": "pickers",
+      "pickTime": {
+        "lognormal": [
+          12,
+          4
+        ]
+      },
+      "batch": 3,
+      "route": "short",
+      "slotting": "near",
+      "desk": [
+        -3,
+        8
+      ],
+      "output": "belt"
+    }
+  ],
+  "shipping": [
+    {
+      "id": "ship",
+      "doors": [
+        "door-1",
+        "door-2"
+      ],
+      "services": [
+        {
+          "name": "express",
+          "share": 0.3,
+          "lead": 4500
+        },
+        {
+          "name": "standard",
+          "share": 0.7,
+          "lead": 7200
+        }
+      ],
+      "waves": {
+        "every": 1800,
+        "ahead": 7200
+      }
+    }
+  ],
+  "orders": [
+    {
+      "rate": [
+        [
+          0,
+          70
+        ],
+        [
+          4,
+          70
+        ],
+        [
+          5,
+          30
+        ],
+        [
+          8,
+          30
+        ]
+      ],
+      "lines": {
+        "uniform": [
+          1,
+          6
+        ]
+      },
+      "skus": {
+        "count": 400,
+        "zipf": 1
+      },
+      "area": "picks",
+      "shipping": "ship"
+    }
+  ],
+  "kpis": [
+    {
+      "name": "Orders shipped",
+      "count": "ship.shipped"
+    },
+    {
+      "name": "Shipped late",
+      "count": "ship.late"
+    },
+    {
+      "name": "Moved to a later truck",
+      "count": "ship.moved"
+    },
+    {
+      "name": "No truck left for it",
+      "count": "ship.unplanned"
+    },
+    {
+      "name": "Lines picked / h",
+      "rate": "picks.lines"
+    }
+  ]
+}

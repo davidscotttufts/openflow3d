@@ -1,7 +1,8 @@
 import { type Dist, sample } from '../core/dist.js';
-import type { Load, LoadInit } from '../core/load.js';
+import type { Load, LoadInit, LoadSize } from '../core/load.js';
 import type { Simulation } from '../core/simulation.js';
 import { TruckDock, type TruckDockOptions } from '../core/equipment/dock.js';
+import { Staging, type StagingOptions } from './staging.js';
 import { type DoorClosure, type Truck, type TruckAppointment, type TruckVisit, bookTrucks, checkAppointments, checkClosures } from './truck.js';
 
 export interface DockDoorOptions extends Omit<TruckDockOptions, 'mode' | 'interval'> {
@@ -23,6 +24,18 @@ export interface DockDoorOptions extends Omit<TruckDockOptions, 'mode' | 'interv
    * else). A truck already at the door is finished first.
    */
   closures?: readonly DoorClosure[];
+  /** A floor area inside an outbound door where loads wait for their truck. Default: loads wait on the conveyor. */
+  staging?: StagingOptions;
+}
+
+/** Says which truck each staged load is for, and when a truck is finished (`ShipPlan`). */
+export interface DoorPlan {
+  /** Id of the truck this load goes on; undefined for any truck. */
+  truckFor(load: Load): string | undefined;
+  staged(load: Load): void;
+  loaded(load: Load): void;
+  /** May this truck leave? `waiting` is how many loads for it are still staged here. Undefined: the plan doesn't know the truck. */
+  finished(visit: TruckVisit, waiting: number): boolean | undefined;
 }
 
 /**
@@ -46,6 +59,13 @@ export class DockDoor extends TruckDock {
   readonly visits: TruckVisit[] = [];
   /** The truck at the door, or docking or pulling away. */
   visit: TruckVisit | undefined;
+  /** The trucks booked at this door, each with its name. */
+  readonly booked: readonly (TruckAppointment & { id: string })[];
+  /** Where loads wait for their truck, if the door has such an area. */
+  readonly staging: Staging | undefined;
+  /** Set by a `ShipPlan`. */
+  plan: DoorPlan | undefined;
+  private nextLoad = 0;
   private readonly closures: readonly DoorClosure[];
   /** The trucks in the yard, first come first. */
   private readonly waiting: Truck[] = [];
@@ -53,12 +73,15 @@ export class DockDoor extends TruckDock {
   private visitors = 0;
 
   constructor(sim: Simulation, options: DockDoorOptions) {
-    const { mode, interval, appointments, closures, ...rest } = options;
+    const { mode, interval, appointments, closures, staging, ...rest } = options;
     // The base needs an interval even if no truck comes by one; startArrivals below ignores it.
     super(sim, { ...rest, mode: mode === 'both' ? 'inbound' : mode, interval: interval ?? 3600 });
     this.kind = mode;
     const id = this.id;
     const booked = checkAppointments(sim, `DockDoor "${id}"`, id, appointments, [this]);
+    this.booked = booked.map((a, i) => ({ ...a, id: a.id ?? `${id}/${i + 1}` }));
+    if (staging && mode === 'inbound') throw new Error(`"${id}": staging is for doors that load trucks (mode "outbound" or "both")`);
+    this.staging = staging && new Staging(sim, `${id}.staging`, this.frame, staging);
     this.closures = checkClosures(sim, `DockDoor "${id}"`, id, closures);
     const arrive = (truck: Truck) => {
       truck.visit.arrived = sim.time;
@@ -139,7 +162,48 @@ export class DockDoor extends TruckDock {
     return b?.make ? b.make(this.sim) : (b?.load ?? super.brings());
   }
 
+  /** The truck at the door is being loaded, and this load is for it. */
+  private takes(load: Load): boolean {
+    const id = this.plan?.truckFor(load);
+    return (id === undefined || id === this.visit?.id) && this.fits(load) > 0;
+  }
+
+  protected override get finished(): boolean {
+    const v = this.visit;
+    if (!v || !this.plan) return false;
+    return this.plan.finished(v, this.staging!.loads.filter((l) => this.takes(l)).length) ?? false;
+  }
+
+  /** With a staging area, a load is taken whenever there is room in it, truck or no truck. */
+  override canAccept(load: LoadSize): boolean {
+    return this.staging ? this.staging.free > 0 : super.canAccept(load);
+  }
+
   override accept(load: Load): void {
+    if (!this.staging) return this.putOn(load);
+    if (this.fits(load) === 0) this.sim.warn(`"${this.id}": a ${load.length} × ${load.width} × ${load.height} m load doesn't fit the trailer; it stays in the staging area`);
+    this.staging.add(load);
+    this.plan?.staged(load);
+  }
+
+  /** Move the next staged load for this truck onto it, one every `loadTime` seconds. */
+  private loadNext(): void {
+    const s = this.staging;
+    const t = this.sim.time;
+    if (!s || !this.docked || this.way !== 'outbound' || this.down) return;
+    // Waiting for its own loads is no sign of a truck that never fills.
+    if (this.plan) this.lastLoad = t;
+    if (t + 1e-9 < this.nextLoad) return;
+    const next = s.loads.find((l) => this.takes(l));
+    if (!next && !s.free) this.sim.warn(`"${this.id}": the staging area is full of loads for other trucks while one waits at the door; its own loads can't get in. Give it more capacity, or release orders later`);
+    if (!next || !super.canAccept(next)) return;
+    this.nextLoad = t + s.loadTime;
+    s.remove(next);
+    this.putOn(next);
+    this.plan?.loaded(next);
+  }
+
+  private putOn(load: Load): void {
     super.accept(load);
     if (this.visit) this.visit.loaded++;
     if (this.kind === 'both') this.sim.metrics.mark(`${this.id}.loaded`, this.sim.time);
@@ -149,6 +213,7 @@ export class DockDoor extends TruckDock {
     const was = this.phase;
     const unloading = was === 'docked' && this.way === 'inbound' ? this.loads.length : 0;
     super.step();
+    this.loadNext();
     const v = this.visit;
     if (v && unloading) v.unloaded += unloading - this.loads.length;
     if (v && was === 'arriving' && this.phase === 'docked') v.docked = this.sim.time;

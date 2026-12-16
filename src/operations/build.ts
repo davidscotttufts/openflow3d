@@ -1,4 +1,4 @@
-import { OrderStream } from '../core/demand.js';
+import { type Order, OrderStream } from '../core/demand.js';
 import type { TruckDock } from '../core/equipment/dock.js';
 import type { Crew } from '../core/equipment/crew.js';
 import { assertKnownKeys } from '../core/keys.js';
@@ -13,6 +13,7 @@ import { checkDuration } from '../scenario/options.js';
 import type { ScenarioSpec } from '../scenario/spec.js';
 import { DockDoor } from './dock-door.js';
 import { PickArea } from './pick-area.js';
+import { ShipPlan } from './ship-plan.js';
 import type { AppointmentSpec, OperationsSpec } from './spec.js';
 import type { TruckAppointment } from './truck.js';
 import { assertOperations } from './validate.js';
@@ -25,6 +26,7 @@ export interface BuiltOperations extends BuiltScenario {
   doors: DockDoor[];
   yards: TruckYard[];
   pickAreas: PickArea[];
+  shipping: ShipPlan[];
 }
 
 /** Booked trucks; each load is made anew, so a list of destinations draws one per load. */
@@ -51,6 +53,7 @@ export function buildOperations(sim: Simulation, scenario: unknown, operations: 
         interval: d?.interval ?? (d?.appointments || inYard.has(o.id) ? undefined : o.interval),
         appointments: booked(d?.appointments, s),
         closures: d?.closures,
+        staging: d?.staging,
       });
       doors.push(door);
       return door;
@@ -66,6 +69,9 @@ export function buildOperations(sim: Simulation, scenario: unknown, operations: 
     }
   };
   const yards = (ops.yards ?? []).map((y, i) => at(`yards[${i}]`, () => new TruckYard(sim, { ...y, doors: y.doors.map((d) => node(d) as DockDoor), appointments: booked(y.appointments, sim) })));
+  const shipping = (ops.shipping ?? []).map((s, i) => at(`shipping[${i}]`, () => new ShipPlan(sim, { ...s, doors: s.doors.map((d) => node(d) as DockDoor) })));
+  /** The plan an order ships by, if it has one. */
+  const shipsBy = new Map<Order, ShipPlan>();
   const pickAreas = (ops.pickAreas ?? []).map((a, i) =>
     at(`pickAreas[${i}]`, () => {
       const { crew, crewPriority, crewSkill, output, load, position, yaw, ...o } = a;
@@ -77,19 +83,30 @@ export function buildOperations(sim: Simulation, scenario: unknown, operations: 
         priority: crewPriority,
         needs: crewSkill,
         output: output === undefined ? undefined : node(output),
-        load: load && (() => loadInit(load, sim)),
+        load: (order) => {
+          const own = load ? loadInit(load, sim) : {};
+          const label = shipsBy.get(order)?.label(order);
+          shipsBy.delete(order);
+          return label ? { ...own, ...label, data: { ...own.data, ...label.data } } : own;
+        },
       });
       built.nodes.set(a.id, area);
       return area;
     }),
   );
-  for (const [i, { area, id = 'orders', ...o }] of (ops.orders ?? []).entries())
+  for (const [i, { area, shipping: by, id = 'orders', ...o }] of (ops.orders ?? []).entries())
     at(`orders[${i}]`, () => {
       const to = node(area) as PickArea;
-      built.orders.push(new OrderStream(sim, { ...o, id, onOrder: (order) => to.add(order) }));
+      const plan = shipping.find((s) => s.id === by);
+      const onOrder = (order: Order) => {
+        if (!plan) return to.add(order);
+        shipsBy.set(order, plan);
+        if (!plan.add(order, (x) => to.add(x))) shipsBy.delete(order);
+      };
+      built.orders.push(new OrderStream(sim, { ...o, id, onOrder }));
     });
   for (const k of ops.kpis ?? []) built.kpis.push(kpiDef(k, built.nodes));
-  return { ...built, operations: ops, doors, yards, pickAreas };
+  return { ...built, operations: ops, doors, yards, pickAreas, shipping };
 }
 
 /** A seekable timeline of a scenario with its operations, as `scenarioTimeline` gives for a scenario alone. */
@@ -135,6 +152,10 @@ export function validateOperationsKpis(sim: Simulation, built: BuiltOperations):
   for (const a of built.pickAreas) {
     add(counts, a.id, ['lines', 'tours']);
     add(stats, a.id, ['tourTime', 'tourDistance', 'tourLines']);
+  }
+  for (const p of built.operations.shipping ?? []) {
+    add(counts, p.id, ['orders', 'unplanned', 'shipped', 'late', 'moved', 'stranded', ...(p.waves ? ['waves'] : []), ...p.services.flatMap((s) => [`${s.name}.shipped`, `${s.name}.late`])]);
+    add(stats, p.id, ['lateness']);
   }
   for (const o of built.operations.orders ?? []) add(counts, o.id ?? 'orders', ['created', 'lines']);
   const known = (k: { count?: string; rate?: string; mean?: string }) => counts.has(k.count ?? k.rate ?? '') || stats.has(k.mean ?? '');

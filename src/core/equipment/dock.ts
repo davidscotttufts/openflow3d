@@ -190,6 +190,11 @@ export class TruckDock implements FlowNode, BusySource {
     return this.opts.make ? this.opts.make(this.sim) : this.opts.load;
   }
 
+  /** True when an outbound truck should leave before it is full. */
+  protected get finished(): boolean {
+    return false;
+  }
+
   /** The last load came off the truck. */
   protected emptied(): void {
     this.depart();
@@ -416,7 +421,7 @@ export class TruckDock implements FlowNode, BusySource {
           // Leave only once every load has finished moving into place.
           let settling = false;
           for (const m of this.moving.values()) if (m.t1 > t + 1e-9) settling = true;
-          if ((full || late) && !settling) this.depart();
+          if ((full || late || this.finished) && !settling) this.depart();
         }
         return;
       case 'leaving':
