@@ -110,16 +110,31 @@ export function buildOperations(sim: Simulation, scenario: unknown, operations: 
       return area;
     }),
   );
-  for (const [i, { area, shipping: by, id = 'orders', ...o }] of (ops.orders ?? []).entries())
+  for (const [i, { area, shipping: by, id = 'orders', list, rate, skus, lines }] of (ops.orders ?? []).entries())
     at(`orders[${i}]`, () => {
       const to = node(area) as PickArea;
       const plan = shipping.find((s) => s.id === by);
-      const onOrder = (order: Order) => {
+      const onOrder = (order: Order, truck?: string) => {
         if (!plan) return to.add(order);
         shipsBy.set(order, plan);
-        if (!plan.add(order, (x) => to.add(x))) shipsBy.delete(order);
+        if (!plan.add(order, (x) => to.add(x), truck)) shipsBy.delete(order);
       };
-      built.orders.push(new OrderStream(sim, { ...o, id, onOrder }));
+      if (!list) {
+        built.orders.push(new OrderStream(sim, { rate: rate!, skus: skus!, lines, id, onOrder: (order) => onOrder(order) }));
+        return;
+      }
+      list.forEach((l, n) => {
+        if (l.truck !== undefined) plan?.expect(l.truck);
+        sim.at(l.at, () => {
+          const order: Order = { id: n + 1, stream: id, ...(l.id !== undefined && { ref: l.id }), createdAt: sim.time, lines: [] };
+          for (const sku of l.skus) order.lines.push({ order, sku });
+          // The counters an OrderStream keeps.
+          sim.metrics.mark(`${id}.created`, sim.time);
+          sim.metrics.inc(`${id}.lines`, l.skus.length);
+          sim.emit('ordered', order);
+          onOrder(order, l.truck);
+        });
+      });
     });
   for (const k of ops.kpis ?? []) built.kpis.push(kpiDef(k, built.nodes));
   return { ...built, operations: ops, doors, fleets, yards, pickAreas, shipping };

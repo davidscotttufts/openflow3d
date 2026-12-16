@@ -62,7 +62,9 @@ const AREA: Record<string, Check> = {
   desk: must((v) => Array.isArray(v) && v.length === 2 && v.every(isNum) && (v[0] as number) <= 0, '[x, z] in metres, in front of the racks (x at 0 or below)'),
   batch: count, route: oneOf('serpentine', 'return', 'short'), slotting: oneOf('spread', 'near'), output: any, load: any,
 };
-const ORDERS: Record<string, Check> = { id, rate, lines, skus: any, area: any, shipping: any };
+const ORDERS: Record<string, Check> = { id, rate, lines, skus: any, area: any, shipping: any, list: any };
+const name = must((v) => typeof v === 'string' && v !== '', 'a non-empty string');
+const LISTED: Record<string, Check> = { id: name, at: seconds, truck: name, skus: must((v) => Array.isArray(v) && v.length > 0 && v.length <= L.maxOrderLines && v.every((s) => typeof s === 'string' && s !== ''), `a list of 1 to ${L.maxOrderLines} item names`) };
 const SKUS: Record<string, Check> = { count: must((v) => Number.isInteger(v) && (v as number) >= 1 && (v as number) <= L.maxSkus, `a whole number from 1 to ${L.maxSkus}`), zipf: must((v) => isNum(v) && v >= 0, '0 or more') };
 const KPI: Record<string, Check> = { name: must((v) => typeof v === 'string' && v !== '', 'a non-empty string'), count: text, rate: text, mean: text, utilisation: text };
 const TOP: Record<string, Check> = { $schema: text, operations: must((v) => v === 1, '1 (the format version)'), name: text, description: text, docks: any, fleets: any, yards: any, pickAreas: any, shipping: any, orders: any, kpis: any };
@@ -259,12 +261,14 @@ export function validateOperations(input: unknown, scenario: unknown): ScenarioI
 
   const plans = new Map<string, string>();
   const planOf = new Map<string, string>();
+  const trucksOf = new Map<unknown, Set<string>>();
   each(input.shipping, 'shipping', (s, p) => {
     if (!fields(s, SHIPPING, p, ['id', 'doors', 'services'])) return;
     fresh(s.id, `${p}.id`);
     if (typeof s.id === 'string') plans.set(s.id, 'shipping plan');
     if (s.waves !== undefined) fields(s.waves, { every: positive, ahead: positive }, `${p}.waves`, ['every', 'ahead']);
     const trucks = new Set<string>();
+    trucksOf.set(s.id, trucks);
     if (Array.isArray(s.doors) && !s.doors.length) err(`${p}.doors`, 'must list at least one dock');
     each(s.doors, `${p}.doors`, (d, q) => {
       ref(d, q, ['dock']);
@@ -313,7 +317,20 @@ export function validateOperations(input: unknown, scenario: unknown): ScenarioI
   });
 
   each(input.orders, 'orders', (o, p) => {
-    if (!fields(o, ORDERS, p, ['rate', 'skus', 'area'])) return;
+    if (!fields(o, ORDERS, p, isObj(o) && o.list !== undefined ? ['area'] : ['rate', 'skus', 'area'])) return;
+    if (o.list !== undefined) {
+      for (const k of ['rate', 'skus', 'lines']) if (o[k] !== undefined) err(`${p}.${k}`, 'is for orders drawn at random; leave it out with a list');
+      const numbers = new Set<string>();
+      each(o.list, `${p}.list`, (l, q, n) => {
+        if (!fields(l, LISTED, q, ['at', 'skus'])) return;
+        const own = String(l.id ?? n + 1);
+        if (numbers.has(own)) err(`${q}.id`, `"${own}" is used twice`);
+        numbers.add(own);
+        if (l.truck === undefined) return;
+        if (o.shipping === undefined) err(`${q}.truck`, 'needs the orders to have a shipping plan (shipping)');
+        else if (trucksOf.has(o.shipping) && !trucksOf.get(o.shipping)!.has(l.truck as string)) err(`${q}.truck`, `no truck "${String(l.truck)}" is booked at the doors of "${String(o.shipping)}" with a leaveBy`);
+      });
+    }
     if (o.id === undefined) {
       if (taken.has('orders')) err(`${p}.id`, 'is required: "orders", the default, is already an id');
       taken.add('orders');

@@ -242,7 +242,7 @@ Every item here is opt-in and additive: new entry points (`openflow3d/ai`, `open
 
 *Why: people who run a warehouse ask "will this truck leave on time, and if not, what do I do?" The engine can already answer much of that; nothing shows it in those terms.*
 
-Status: stage A is built, on main; stage B started. The engine's part is an entry point of its own, `openflow3d/operations` (experimental), with a file beside the scenario: the scenario format doesn't change ([docs/operations.md](docs/operations.md)). Everything is opt-in and additive, under the same rules as v1.x. Most screens of this kind work from arithmetic (loads booked against people and forklifts). Here each answer comes from runs that start at the current state, so it carries a spread and can be repeated. Stages are in build order: A and B come first because the later ones draw on them.
+Status: stage A is built, on main; so is stage B. The engine's part is an entry point of its own, `openflow3d/operations` (experimental), with a file beside the scenario: the scenario format doesn't change ([docs/operations.md](docs/operations.md)). Everything is opt-in and additive, under the same rules as v1.x. Most screens of this kind work from arithmetic (loads booked against people and forklifts). Here each answer comes from runs that start at the current state, so it carries a spread and can be repeated. Stages are in build order: A and B come first because the later ones draw on them.
 
 ### Stage A: the work a warehouse floor does
 - [x] Truck appointments: a list of trucks with booked time, direction, contents and a time to leave by, as data, with early, late and no-show arrivals, and a record of what happened to each
@@ -255,7 +255,7 @@ Status: stage A is built, on main; stage B started. The engine's part is an entr
 ### Stage B: one record of what happened
 - [x] An activity ledger: every task with its order, actor, place, start, end, and travel and handling time, queryable at any time `t`, exported beside the event log (crews, fleets and stations; docs/operations.md)
 - [x] Links between records (truck → load → order → line → item → pallet), so selecting one finds the others (docs/operations.md)
-- [ ] A documented import for warehouse, yard and transport system exports (CSV), reporting the rows it could not match
+- [x] A documented import for warehouse, yard and transport system exports (CSV), reporting the rows it could not match (booked trucks and order lines; docs/operations.md)
 
 ### Stage C: answers, not just figures
 - [ ] "Will it leave on time?": finish time per truck with its spread and the chance of missing the booking, from replications of the current state

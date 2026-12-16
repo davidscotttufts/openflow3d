@@ -1,0 +1,11 @@
+Trailer,Dock Door,ETA,Cutoff,In/Out,Carrier
+north-1,D1,2026-03-02 07:10,2026-03-02 08:00,OUT,Example Haulage
+north-2,D1,2026-03-02 09:10,2026-03-02 10:00,OUT,Example Haulage
+north-3,D1,2026-03-02 11:10,2026-03-02 12:00,OUT,Example Haulage
+north-4,D1,2026-03-02 13:10,2026-03-02 13:59,OUT,Example Haulage
+south-1,D2,2026-03-02 08:10,2026-03-02 09:00,OUT,Example Haulage
+south-2,D2,2026-03-02 10:10,2026-03-02 11:00,OUT,Example Haulage
+south-3,D2,2026-03-02 12:10,2026-03-02 13:00,OUT,Example Haulage
+south-4,D2,2026-03-02 13:30,2026-03-02 14:30,OUT,Example Haulage
+west-1,D7,2026-03-02 08:30,2026-03-02 09:20,OUT,Example Haulage
+south-9,D2,2026-03-02 11:33,2026-03-02 11:16,OUT,Example Haulage

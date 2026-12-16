@@ -1038,6 +1038,7 @@
       "createdAt: number",
       "id: number",
       "lines: OrderLine[]",
+      "ref?: string",
       "stream?: string"
     ],
     "OrderLine": [
@@ -5896,6 +5897,32 @@
       "battery?: FleetBattery",
       "drivers?: { crew: string; crewSkill?: string; crewPriority?: number; boardTime?: number; }"
     ],
+    "ImportIssue": [
+      "file: \"orders\" | \"trucks\"",
+      "line: number",
+      "message: string",
+      "used: boolean"
+    ],
+    "importOperations": [
+      "(scenario: unknown, operations: unknown, opts: ImportOptions) => ImportResult"
+    ],
+    "ImportOptions": [
+      "area?: string",
+      "columns?: { trucks?: Partial<Record<TruckField, string>>; orders?: Partial<Record<OrderField, string>>; }",
+      "doors?: Record<string, string>",
+      "orders?: string",
+      "start?: string",
+      "trucks?: string"
+    ],
+    "ImportResult": [
+      "ignored: { trucks: string[]; orders: string[]; }",
+      "issues: ImportIssue[]",
+      "operations: OperationsSpec",
+      "orders: { rows: number; used: number; orders: number; }",
+      "problems: ScenarioIssue[]",
+      "start?: string",
+      "trucks: { rows: number; used: number; }"
+    ],
     "LinkedLoad": [
       "broughtBy?: string",
       "carries: readonly number[]",
@@ -5925,6 +5952,12 @@
       "orders: LinkedOrder[]",
       "skus: string[]",
       "trucks: LinkedTruck[]"
+    ],
+    "ListedOrder": [
+      "at: number",
+      "id?: string",
+      "skus: string[]",
+      "truck?: string"
     ],
     "ManagedFleet": [
       "new (sim: Simulation, options: ManagedFleetOptions) => ManagedFleet",
@@ -6002,7 +6035,7 @@
       "(scenario: unknown, operations: unknown, opts?: TimelineOptions) => Timeline<BuiltOperations>"
     ],
     "orderKey": [
-      "(order: Pick<Order, \"id\" | \"stream\">) => string"
+      "(order: Pick<Order, \"id\" | \"stream\" | \"ref\">) => string"
     ],
     "PickArea": [
       "new (sim: Simulation, opts: PickAreaOptions) => PickArea",
@@ -6087,9 +6120,10 @@
       "area: string",
       "id?: string",
       "lines?: Dist",
-      "rate: number | [number, number][]",
+      "list?: ListedOrder[]",
+      "rate?: number | [number, number][]",
       "shipping?: string",
-      "skus: { count: number; zipf?: number; }"
+      "skus?: { count: number; zipf?: number; }"
     ],
     "PickPlace": [
       "aisle: number",
@@ -6128,7 +6162,8 @@
     ],
     "ShipPlan": [
       "new (sim: Simulation, opts: ShipPlanOptions) => ShipPlan",
-      "add: (order: Order, release: (order: Order) => void) => ShipRecord | undefined",
+      "add: (order: Order, release: (order: Order) => void, truck?: string) => ShipRecord | undefined",
+      "expect: (truck: string) => void",
       "finished: (visit: TruckVisit, waiting: number) => boolean | undefined",
       "id: string",
       "label: (order: Order) => Pick<LoadInit, \"dest\" | \"data\">",
@@ -6243,7 +6278,7 @@
       "firstAt?: number",
       "id: string",
       "interval?: Dist",
-      "serve?: \"arrival\" | \"leaveBy\""
+      "serve?: \"leaveBy\" | \"arrival\""
     ],
     "validateOperations": [
       "(input: unknown, scenario: unknown) => ScenarioIssue[]"
@@ -6261,7 +6296,7 @@
       "firstAt?: number",
       "id: string",
       "interval?: Dist",
-      "serve?: \"arrival\" | \"leaveBy\""
+      "serve?: \"leaveBy\" | \"arrival\""
     ]
   },
   "./operations/three": {

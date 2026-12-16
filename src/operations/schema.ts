@@ -133,7 +133,7 @@ export const operationsJsonSchema: Record<string, unknown> = {
       'Plans orders onto booked trucks.',
     ),
     orders: list(
-      closed(['rate', 'skus', 'area'], { id: filled, rate, lines: dist, skus: closed(['count'], { count, zipf: seconds }), area: { type: 'string', description: 'Id of the pick area.' }, shipping: { type: 'string', description: 'Id of the shipping plan that puts them on trucks.' } }),
+      closed(['area'], { id: filled, list: list(closed(['at', 'skus'], { id: filled, at: seconds, skus: { type: 'array', minItems: 1, items: filled }, truck: { type: 'string', description: 'Id of the booked truck it goes on.' } }), 'The orders themselves, in place of rate, lines and skus.'), rate, lines: dist, skus: closed(['count'], { count, zipf: seconds }), area: { type: 'string', description: 'Id of the pick area.' }, shipping: { type: 'string', description: 'Id of the shipping plan that puts them on trucks.' } }, { anyOf: [{ required: ['rate', 'skus'] }, { required: ['list'] }] }),
       'Orders picked in a pick area.',
     ),
     kpis: list(

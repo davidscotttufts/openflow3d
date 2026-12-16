@@ -7,6 +7,7 @@
 // scenario stays as it is. Not part of openflow3d.js or the page scripts. What
 // draws a pick area is in openflow3d/operations/three, so this needs no three.js.
 export { ActivityLog, activitiesCSV, recordActivities, type ActivityFilter, type ActivityRow, type RecordActivitiesOptions } from './activities.js';
+export { importOperations, type ImportIssue, type ImportOptions, type ImportResult } from './import.js';
 export { SiteLinks, recordLinks, type LinkFrom, type LinkedLoad, type LinkedOrder, type LinkedTruck, type Links, type RecordLinksOptions } from './links.js';
 export { orderKey } from './order-key.js';
 export { DockDoor, type DockDoorOptions, type DoorPlan } from './dock-door.js';
@@ -16,7 +17,7 @@ export type { DoorClosure, Truck, TruckAppointment, TruckVisit } from './truck.j
 export { ManagedFleet, type FleetBattery, type FleetDrivers, type ManagedFleetOptions } from './managed-fleet.js';
 export { TruckYard, yardsOf, type TruckYardOptions } from './yard.js';
 export { PickArea, pickAreasOf, type PickAreaOptions, type PickPlace } from './pick-area.js';
-export type { AppointmentSpec, DoorSpec, FleetNeedsSpec, OperationsSpec, PickAreaSpec, PickOrdersSpec, ShippingSpec, YardSpec } from './spec.js';
+export type { AppointmentSpec, DoorSpec, FleetNeedsSpec, ListedOrder, OperationsSpec, PickAreaSpec, PickOrdersSpec, ShippingSpec, YardSpec } from './spec.js';
 export { assertOperations, validateOperations } from './validate.js';
 export { buildOperations, operationsTimeline, runOperations, validateOperationsKpis, type BuiltOperations } from './build.js';
 export { operationsJsonSchema } from './schema.js';

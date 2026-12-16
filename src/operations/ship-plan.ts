@@ -92,6 +92,8 @@ export class ShipPlan implements DoorPlan {
   private readonly waiting: { r: ShipRecord; to: (o: Order) => void }[] = [];
   private readonly byOrder = new Map<Order, ShipRecord>();
   private readonly seen = new Map<DockDoor, number>();
+  /** Orders still to come that name their truck. */
+  private readonly expected = new Map<string, number>();
   private readonly total: number;
 
   constructor(
@@ -152,13 +154,27 @@ export class ShipPlan implements DoorPlan {
     }
   }
 
-  /** Plan a new order; `release` is called when it is to be picked. Returns its record, or undefined if no truck can take it. */
-  add(order: Order, release: (order: Order) => void): ShipRecord | undefined {
+  /** Say that an order for this truck is still to come, so the truck waits for it until its `leaveBy`. */
+  expect(truck: string): void {
+    if (!this.byTruck.has(truck)) throw new Error(`"${this.id}": no truck "${truck}" is booked at its doors with a leaveBy`);
+    this.expected.set(truck, (this.expected.get(truck) ?? 0) + 1);
+  }
+
+  /**
+   * Plan a new order; `release` is called when it is to be picked. `truck`
+   * asks for a booked truck by id; if that is full or gone, or without one,
+   * it goes on the first that can take it. Returns its record, or undefined
+   * if no truck can.
+   */
+  add(order: Order, release: (order: Order) => void, truck?: string): ShipRecord | undefined {
     const { sim, id } = this;
     let u = this.rng.next() * this.total;
     const service = this.opts.services.find((s) => (u -= s.share ?? 1) < 0) ?? this.opts.services.at(-1)!;
     sim.metrics.mark(`${id}.orders`, sim.time);
-    const d = this.next(service, sim.time + service.lead);
+    const named = truck === undefined ? undefined : this.byTruck.get(truck);
+    const left = truck === undefined ? 0 : (this.expected.get(truck) ?? 0);
+    if (left) this.expected.set(truck!, left - 1);
+    const d = named && !named.gone && named.records.size < named.room ? named : this.next(service, sim.time + service.lead);
     if (!d) {
       sim.metrics.mark(`${id}.unplanned`, sim.time);
       return undefined;
@@ -215,6 +231,7 @@ export class ShipPlan implements DoorPlan {
     if (!this.opts.hold && t + 1e-9 >= d.leaveBy) return true;
     // Nothing more can be planned on it, and all of it is on board.
     if (d.records.size < d.room && this.leads(d).some((lead) => t + lead <= d.leaveBy)) return false;
+    if (d.records.size < d.room && this.expected.get(d.id)) return false;
     for (const r of d.records) if (r.loaded === undefined) return false;
     return true;
   }

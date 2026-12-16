@@ -119,8 +119,24 @@ export interface PickAreaSpec {
   load?: LoadSpec;
 }
 
-/** Orders picked by people in a pick area. */
-export interface PickOrdersSpec extends Omit<OrdersSpec, 'type' | 'release'> {
+/** One order that is known beforehand, such as one from a warehouse system. */
+export interface ListedOrder {
+  /** Its number there; unique in the list. Default: its place in the list, from 1. */
+  id?: string;
+  /** Seconds at which it comes in. */
+  at: number;
+  /** The item of each line. */
+  skus: string[];
+  /** Id of the booked truck it goes on. If that can't take it (full, gone or never comes), the next one that can does. Default: the plan chooses. */
+  truck?: string;
+}
+
+/** Orders picked by people in a pick area: drawn at random (`rate` and `skus`), or a `list`. */
+export interface PickOrdersSpec extends Omit<OrdersSpec, 'type' | 'release' | 'rate' | 'skus'> {
+  rate?: OrdersSpec['rate'];
+  skus?: OrdersSpec['skus'];
+  /** The orders themselves, in place of `rate`, `lines` and `skus`. */
+  list?: ListedOrder[];
   /** Id of the pick area. */
   area: string;
   /** Id of the shipping plan that puts them on trucks. The area needs an `output` that leads to its doors. */
