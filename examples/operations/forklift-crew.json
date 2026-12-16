@@ -1,0 +1,251 @@
+{
+  "$schema": "../../schema/scenario-v1.json",
+  "version": 1,
+  "name": "Forklifts and their drivers",
+  "description": "Pallets from a receiving belt go to two storage points on three forklifts. forklift-crew-operations.json says who drives them and where they charge.",
+  "seed": 7,
+  "duration": 28800,
+  "nodes": [
+    {
+      "type": "source",
+      "id": "receiving",
+      "interval": {
+        "uniform": [
+          40,
+          100
+        ]
+      },
+      "load": {
+        "kind": "pallet",
+        "length": 1.2,
+        "width": 0.8,
+        "height": 1.2,
+        "dest": [
+          "reserve",
+          "overflow"
+        ]
+      },
+      "output": "infeed"
+    },
+    {
+      "type": "track",
+      "id": "infeed",
+      "path": {
+        "start": [
+          -12,
+          0.4,
+          0
+        ],
+        "heading": 0,
+        "segments": [
+          {
+            "straight": 10
+          }
+        ]
+      },
+      "speed": 0.3,
+      "spacing": 0.3,
+      "exits": [
+        "in"
+      ]
+    },
+    {
+      "type": "crew",
+      "id": "floor",
+      "home": [
+        4,
+        0,
+        -6
+      ],
+      "size": 3,
+      "speed": 1.3,
+      "breaks": {
+        "after": 7200,
+        "length": 900
+      }
+    },
+    {
+      "type": "fleet",
+      "id": "forklifts",
+      "kind": "forklift",
+      "vehicles": 3,
+      "speed": 2,
+      "handlingTime": 15,
+      "waypoints": {
+        "w-in": [
+          1.1,
+          0,
+          0
+        ],
+        "n1": [
+          10,
+          0,
+          0
+        ],
+        "n2": [
+          30,
+          0,
+          0
+        ],
+        "w-res": [
+          40,
+          0,
+          0
+        ],
+        "w-over": [
+          40,
+          0,
+          8
+        ],
+        "s2": [
+          30,
+          0,
+          8
+        ],
+        "s1": [
+          10,
+          0,
+          8
+        ],
+        "s0": [
+          1.1,
+          0,
+          8
+        ],
+        "p1": [
+          14,
+          0,
+          -4
+        ],
+        "p2": [
+          18,
+          0,
+          -4
+        ],
+        "p3": [
+          22,
+          0,
+          -4
+        ],
+        "m": [
+          18,
+          0,
+          0
+        ]
+      },
+      "lanes": [
+        [
+          "w-in",
+          "n1"
+        ],
+        [
+          "n1",
+          "m"
+        ],
+        [
+          "m",
+          "n2"
+        ],
+        [
+          "n2",
+          "w-res"
+        ],
+        [
+          "w-res",
+          "w-over"
+        ],
+        [
+          "w-over",
+          "s2"
+        ],
+        [
+          "s2",
+          "s1"
+        ],
+        [
+          "s1",
+          "s0"
+        ],
+        [
+          "s0",
+          "w-in"
+        ],
+        [
+          "n2",
+          "s2"
+        ],
+        [
+          "n1",
+          "s1"
+        ],
+        [
+          "n1",
+          "p1"
+        ],
+        [
+          "m",
+          "p2"
+        ],
+        [
+          "n2",
+          "p3"
+        ]
+      ],
+      "homes": [
+        "p1",
+        "p2",
+        "p3"
+      ],
+      "pickups": [
+        {
+          "id": "in",
+          "at": "w-in",
+          "capacity": 6,
+          "place": [
+            -1.1,
+            0
+          ],
+          "queueHeading": 180
+        }
+      ],
+      "dropoffs": [
+        {
+          "id": "to-reserve",
+          "at": "w-res",
+          "output": "reserve",
+          "place": [
+            1.1,
+            0
+          ]
+        },
+        {
+          "id": "to-overflow",
+          "at": "w-over",
+          "output": "overflow",
+          "place": [
+            1.1,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "type": "sink",
+      "id": "reserve"
+    },
+    {
+      "type": "sink",
+      "id": "overflow"
+    }
+  ],
+  "kpis": [
+    {
+      "name": "Pallets to reserve",
+      "count": "reserve.consumed"
+    },
+    {
+      "name": "Pallets to overflow",
+      "count": "overflow.consumed"
+    }
+  ]
+}

@@ -441,6 +441,103 @@
         }
       }
     },
+    "fleets": {
+      "type": "object",
+      "description": "By the id of a fleet in the scenario.",
+      "additionalProperties": {
+        "type": "object",
+        "required": [],
+        "additionalProperties": false,
+        "properties": {
+          "drivers": {
+            "type": "object",
+            "required": [
+              "crew"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "crew": {
+                "type": "string",
+                "description": "Id of the scenario's crew that drives."
+              },
+              "crewSkill": {
+                "type": "string"
+              },
+              "crewPriority": {
+                "type": "number"
+              },
+              "boardTime": {
+                "type": "number",
+                "minimum": 0,
+                "description": "Seconds to get on and be ready to drive. Default 10."
+              }
+            },
+            "description": "Each vehicle needs a person aboard to move loads."
+          },
+          "battery": {
+            "type": "object",
+            "required": [
+              "runtime",
+              "chargeTime",
+              "chargers"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "runtime": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "description": "Seconds of driving and handling on a full battery."
+              },
+              "chargeTime": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "description": "Seconds to charge an empty battery to full."
+              },
+              "chargers": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "description": "Waypoints with a charger, each for one vehicle."
+              },
+              "low": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1,
+                "description": "Share of a full battery at which a vehicle goes to charge. Default 0.2."
+              },
+              "resume": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1,
+                "description": "Share at which it may be given work again. Default 0.8."
+              },
+              "start": {
+                "description": "Share each vehicle starts with; a list repeats. Default 1.",
+                "oneOf": [
+                  {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  },
+                  {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
     "yards": {
       "type": "array",
       "items": {

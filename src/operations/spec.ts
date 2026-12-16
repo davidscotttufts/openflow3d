@@ -1,5 +1,6 @@
 import type { Dist } from '../core/dist.js';
 import type { KpiSpec, LoadSpec, OrdersSpec, Point } from '../scenario/spec.js';
+import type { FleetBattery } from './managed-fleet.js';
 import type { ServiceLevel } from './ship-plan.js';
 import type { StagingOptions } from './staging.js';
 
@@ -41,6 +42,20 @@ export interface DoorSpec {
   interval?: Dist;
   /** Outbound and "both" doors: a floor area where loads wait for their truck. Default: they wait on the conveyor. */
   staging?: StagingOptions;
+}
+
+/** What one of the scenario's fleets needs to run: drivers, charging or both. `ManagedFleet` has the details. */
+export interface FleetNeedsSpec {
+  /** One person from this crew to a vehicle. */
+  drivers?: {
+    /** Id of the scenario's crew. */
+    crew: string;
+    crewSkill?: string;
+    crewPriority?: number;
+    /** Seconds to get on and be ready to drive. Default 10. */
+    boardTime?: number;
+  };
+  battery?: FleetBattery;
 }
 
 /** Plans orders onto the trucks booked at some doors. `ShipPlan` has the details. */
@@ -124,6 +139,8 @@ export interface OperationsSpec {
   description?: string;
   /** By the id of a dock in the scenario. */
   docks?: Record<string, DoorSpec>;
+  /** By the id of a fleet in the scenario. */
+  fleets?: Record<string, FleetNeedsSpec>;
   yards?: YardSpec[];
   pickAreas?: PickAreaSpec[];
   shipping?: ShippingSpec[];

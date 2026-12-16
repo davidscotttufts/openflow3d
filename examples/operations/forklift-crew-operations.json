@@ -1,0 +1,37 @@
+{
+  "$schema": "../../schema/operations-v1.json",
+  "operations": 1,
+  "name": "Forklifts and their drivers",
+  "description": "Three people share three forklifts; one of the three parking places has no charger.",
+  "fleets": {
+    "forklifts": {
+      "drivers": {
+        "crew": "floor",
+        "boardTime": 15
+      },
+      "battery": {
+        "runtime": 14400,
+        "chargeTime": 5400,
+        "chargers": [
+          "p1",
+          "p2"
+        ],
+        "start": [
+          1,
+          0.7,
+          0.4
+        ]
+      }
+    }
+  },
+  "kpis": [
+    {
+      "name": "Times a forklift charged",
+      "count": "forklifts.charges"
+    },
+    {
+      "name": "Walk to a forklift or task (s)",
+      "mean": "floor.walkTime"
+    }
+  ]
+}

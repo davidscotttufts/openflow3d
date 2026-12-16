@@ -2,8 +2,8 @@
 
 `openflow3d/operations` describes how a site is run: trucks with booked times,
 a yard that shares them out over doors, doors that unload and load the same
-truck, people who pick orders from racks, and which truck each order leaves on.
-It is **experimental (v1.x)**: it may change in a minor release, with a note in
+truck, people who pick orders from racks, and which truck each order leaves on,
+and forklifts that need a driver and a charged battery. It is **experimental (v1.x)**: it may change in a minor release, with a note in
 the changelog.
 
 It comes as a file beside the scenario. The scenario format is unchanged, and
@@ -17,8 +17,8 @@ npx openflow3d validate truck-yard.json --operations truck-yard-operations.json
 
 The examples are in [`examples/operations/`](../examples/operations): a day of
 booked trucks at three doors (`truck-yard`), people picking orders
-(`person-to-goods`), and orders promised a truck and picked in waves
-(`ship-waves`). The JSON Schema is `schema/operations-v1.json`.
+(`person-to-goods`), orders promised a truck and picked in waves
+(`ship-waves`), and three people sharing three forklifts (`forklift-crew`). The JSON Schema is `schema/operations-v1.json`.
 
 ## The file
 
@@ -57,12 +57,12 @@ console.log(built.doors[0]!.visits[0]!.left, sim.metrics.count('door.leftLate'))
 | Function | Use |
 |---|---|
 | `validateOperations(file, scenario)` | Every problem in either file, with its path |
-| `buildOperations(sim, scenario, file)` | As `buildScenario`; also gives `doors`, `yards`, `pickAreas` and `shipping` |
+| `buildOperations(sim, scenario, file)` | As `buildScenario`; also gives `doors`, `fleets`, `yards`, `pickAreas` and `shipping` |
 | `runOperations(scenario, file, { duration, seed })` | As `runScenario` |
 | `operationsTimeline(scenario, file)` | As `scenarioTimeline`: seekable, for a 3D view |
 | `validateOperationsKpis(sim, built)` | KPIs that read something nothing records |
 
-The classes `DockDoor`, `TruckYard`, `PickArea` and `ShipPlan` can also be used without a file.
+The classes `DockDoor`, `TruckYard`, `PickArea`, `ShipPlan` and `ManagedFleet` can also be used without a file.
 
 ## Booked trucks
 
@@ -164,6 +164,27 @@ A staging area full of loads for later trucks keeps out those for the one at the
 door, and warns. Release orders later (a shorter `ahead`) or give it more room.
 
 Not modelled: several orders packed onto one pallet, and changing a wave by hand.
+
+## Drivers and charging
+
+By default a fleet's vehicles drive themselves and never run down. Both can be
+changed for any fleet in the scenario:
+
+```json
+"fleets": { "forklifts": {
+  "drivers": { "crew": "floor", "crewSkill": "forklift", "boardTime": 15 },
+  "battery": { "runtime": 14400, "chargeTime": 5400, "chargers": ["p1", "p2"] }
+} }
+```
+
+- **Drivers.** A vehicle moves loads only with someone from the crew aboard, so three people with one forklift do one forklift's work. When loads wait, a free person walks to the nearest free vehicle and gets on (`boardTime`, default 10 s). They stay on while there is another load to move, and get off when there is none, or when a break, the end of the shift or a task with a higher priority is due. The load on the forks is always delivered first. The same crew can also pick or work at stations.
+- **Battery.** `runtime` is seconds of driving and handling on a full battery; standing still uses none. At `low` (default 0.2 of full) a vehicle finishes its job and goes to the nearest empty charger. From `resume` (default 0.8) it can be given work again. `start` is what each vehicle starts with, so they don't all run low together.
+- **Chargers** are waypoints, each for one vehicle. Keep them off the through lanes. A vehicle with nothing to do at a charger charges too, so chargers make good `homes`.
+- **Figures:** counters `<id>.charges` and `<id>.flat` (ran empty before it reached a charger: it warns and drives on) and the statistic `<id>.chargeTime`. Waiting for a driver shows in the crew's `taskWait` and `walkTime`. In code, `fleet.charge(i)`, `fleet.charging(i)` and `fleet.driver(i)`.
+
+Not modelled: a driver for the short moves an empty vehicle makes to get out of
+another's way, including off a charger (it makes them by itself), and batteries
+that are swapped.
 
 ## In 3D
 
