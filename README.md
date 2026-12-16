@@ -8,6 +8,12 @@
 
 8 shuttle aisles (96 shuttles, 16 lifts), 10 goods-to-person stations on one 130 m loop, a tilt-tray sorter, palletizers, forklifts and trucks: over 6,000 loads, each one simulated in your browser and drawn at frame rate. Take the guided tour, change the order rate, or break an aisle and watch the work reroute. Click **Measure its capacity** and the page runs a 12-simulation capacity study on your machine's cores (about 12 seconds on a recent laptop). Nothing runs on a server.
 
+### [▶ Watch the film: from the yard to the trailer](https://davidscotttufts.github.io/openflow3d/film.html)
+
+[![Scenes from a film of one simulated distribution centre: a truck reverses onto a dock, the roof lifts off the building, a person picks an order, a robot builds a pallet, a forklift loads the trailer, and the whole site with trucks at its docks](docs/media/film.webp)](https://davidscotttufts.github.io/openflow3d/film.html)
+
+A 102-second film of one simulation, made with [`openflow3d/cinema`](docs/cinema.md) (experimental, not on npm yet). [Open it live](https://davidscotttufts.github.io/openflow3d/cinema.html) to take the camera or change the operation. <sub>Truck, forklift and pallet models: CC BY 4.0, [credits](https://davidscotttufts.github.io/openflow3d/film.html#credits).</sub>
+
 openflow3d is an open-source (Apache-2.0) **discrete-event simulation engine and real-time 3D renderer, built as one thing**, for conveyors, automated storage, shuttles, lifts, sorters, robots, workstations and the loads moving between them.
 
 > **Status: 1.0 release candidate.** The public API is frozen (see [API and versioning](docs/api.md)). Changes are in the [changelog](CHANGELOG.md), later plans in the [roadmap](ROADMAP.md).
