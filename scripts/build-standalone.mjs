@@ -68,12 +68,41 @@ const noLiveFleet = {
     b.onLoad({ filter: /[\\/]src[\\/]three[\\/]live\.ts$/ }, () => ({ contents: 'export const liveFleetRenderer = () => null;', loader: 'js' }));
   },
 };
-// three.js keeps its shaders as strings, which esbuild doesn't minify. Drop the tabs that
-// indent their lines: GLSL ignores them, and it takes about 0.9 KiB off each gzipped script.
-const shaderIndent = {
-  name: 'shader-indent',
+// three.js keeps its shaders as strings, which esbuild doesn't minify: drop their tabs,
+// comments, blank lines and the spaces round operators, which GLSL ignores. Preprocessor
+// lines (#define, #include) and line ends stay as they are.
+const trimShader = (q) => {
+  if ((q.match(/\\n/g) ?? []).length < 2 || !/[;#]/.test(q)) return q;
+  const lines = q
+    .slice(1, -1)
+    .split('\\n')
+    .map((l) => {
+      l = l.replace(/(?:\\t)+/g, ' ').replace(/\/\/.*$/, '').trim();
+      return l.startsWith('#') ? l : l.replace(/ +/g, ' ').replace(/ ?([-+*/=<>!&|?:,;(){}[\]]) ?/g, '$1');
+    });
+  return `"${lines.filter((l, k) => l || k === 0 || k === lines.length - 1).join('\\n')}"`;
+};
+// Nothing here starts a VR or AR session, so three's WebXR manager (about 1,000 lines) is
+// one that never presents. The npm package has the real one.
+const NO_XR = `class WebXRManager extends EventDispatcher {
+  enabled = false; isPresenting = false; cameraAutoUpdate = true;
+  getEnvironmentBlendMode() {} hasDepthSensing() { return false; } getDepthSensingMesh() { return null; }
+  setAnimationLoop() {} updateCamera() {} getCamera() {} dispose() {} getSession() { return null; }
+  async setSession() { throw new Error('VR and AR sessions need the npm package (openflow3d/three), not the standalone script'); }
+}
+`;
+const threeTrim = {
+  name: 'three-trim',
   setup(b) {
-    b.onLoad({ filter: /[\\/]three[\\/]build[\\/]three\.(module|core)\.js$/ }, (a) => ({ contents: readFileSync(a.path, 'utf8').replace(/\\n(?:\\t)+/g, '\\n'), loader: 'js' }));
+    b.onLoad({ filter: /[\\/]three[\\/]build[\\/]three\.(module|core)\.js$/ }, (a) => {
+      let src = readFileSync(a.path, 'utf8');
+      if (a.path.endsWith('three.module.js')) {
+        const n = src.length;
+        src = src.replace(/^class WebXRManager extends EventDispatcher \{[\s\S]*?^\}\n/m, NO_XR);
+        if (src.length > n - 20_000) throw new Error('build-standalone: WebXRManager not found in three.module.js; check the three-trim step after the three.js upgrade');
+      }
+      return { contents: src.replace(/"(?:[^"\\\n]|\\.)*"/g, trimShader), loader: 'js' };
+    });
   },
 };
 const pages = new Set(['scene.js', 'scene-evidence.js', 'scene-cinema.js', 'openwop-viewer.js', 'mcp-app.js', 'view.js']);
@@ -93,7 +122,7 @@ for (const [entry, file, globalName] of entries) {
     logLevel: 'error',
     // Not an ES module: give modules that resolve files against their own URL the page's URL.
     define: { 'import.meta.url': 'document.baseURI' },
-    plugins: [shaderIndent, ...(file === 'openflow3d.js' ? [noWebGPU, toolsOutPlugin] : file === 'openflow3d-tools.js' ? [shareGlobalPlugin(root)] : pages.has(file) ? [noWebGPU, noDraco, noLiveFleet] : [noWebGPU])],
+    plugins: [threeTrim, ...(file === 'openflow3d.js' ? [noWebGPU, toolsOutPlugin] : file === 'openflow3d-tools.js' ? [shareGlobalPlugin(root)] : pages.has(file) ? [noWebGPU, noDraco, noLiveFleet] : [noWebGPU])],
     metafile: true,
   });
   if (file === 'openflow3d.js') {

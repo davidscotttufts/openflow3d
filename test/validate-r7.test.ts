@@ -72,6 +72,9 @@ const base = (): Obj => {
     { type: 'crew', id: 'zz-crew', home: [11, 0, -28], breaks: { after: 3600, length: 600 }, learning: { first: 1.5, halfLife: 50 }, walkGraph: { waypoints: { a: [11, 0, -28], b: [11, 0, -29] }, lanes: [['a', 'b']] }, policy: { name: 'crew.nearest' } },
     { type: 'source', id: 'zz-src', output: 'zz-track', interval: 30, load: { kind: 'tote' } },
     { type: 'sorter', id: 'zz-sorter', path: { start: [0, 0.8, -60], segments: [{ straight: 5 }, { climb: [2, 0.2] }, { to: [0, 0.8, -55] }, { to: [0, 0.8, -60] }] }, inducts: [{ id: 'zz-induct', at: 1 }], chutes: [{ at: 4, to: 'zz-sink' }] },
+    { type: 'dock', id: 'zz-dock', position: [40, 0, -30], mode: 'both', output: 'zz-sink', maxDwell: 60, closures: [{ from: 5, to: 9, reason: 'repair' }], appointments: [{ at: 10, late: 5, loads: 2, takes: 2, load: { kind: 'pallet' } }] },
+    { type: 'dock', id: 'zz-door', position: [40, 0, -36], mode: 'inbound', output: 'zz-sink', appointments: [] },
+    { type: 'yard', id: 'zz-yard', doors: ['zz-door'], interval: 900, appointments: [{ at: 10, late: 5, doors: ['zz-door'], load: { kind: 'pallet' } }] },
     { type: 'workstation', id: 'zz-ws', position: [20, 0.8, -30], pickTime: 4, sourceOutput: 'zz-sink', orderOutput: 'zz-sink' },
   );
   s.failures = [{ target: 'zz-track', mtbf: 3600, mttr: 60 }];
