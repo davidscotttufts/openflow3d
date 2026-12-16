@@ -16,6 +16,10 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
   - Your brand and models: `theme` (colours, logo, surface materials, vests) and `models` (a GLB by key from a local folder: `loadCinemaAssets`, or `openflow3d build --assets <folder>`). Models' credit lines are read from the files, returned as `credits` and shown in a built page.
   - `edit`: the finished cut, with a speed per clip. A page plays it and `capture.mjs --edit` renders it.
   - Reduced motion and `?still` hold each shot still. Example: `examples/cinema/`, live in `site/cinema.html`. See docs/cinema.md.
+- **`connectMqtt` notices a dead link.** If the broker has sent nothing since the last PINGREQ when the next is due (half of `keepAlive`), `onStatus` reports `error` ("no answer from the broker for 15 s") and the connection is closed and reconnected. Before, a link that died without closing looked open until the socket itself gave up.
+- **A real ONNX model, checked in CI:** `examples/onnx/` dispatches AMRs with a network trained in scikit-learn and run by ONNX Runtime. It makes the same decisions as the same weights as JSON. See docs/learning.md.
+- **Docs:** the site's menu lists Equipment records, Sizing a line and Proofs; docs/equipment.md says where an aisle's feeding track must end for a longer `queueCapacity`; `scripts/validation.mjs` no longer drops the "Loads conserved" paragraph when it rewrites docs/validation.md.
+- **Page scripts are about 0.8 KiB smaller (gzipped):** the tabs that indent three.js's shader source are left out of the standalone files. What they draw is unchanged.
 - **docs/api.md says how the API may grow during the release candidate:** additions only, a large one as an experimental entry point of its own.
 
 ## 1.0.0-rc.7 (2026-12-15)

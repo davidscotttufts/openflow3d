@@ -150,6 +150,19 @@ With a runtime that computes the same way every time, runs repeat exactly. One
 example is ONNX Runtime on its CPU or WebAssembly backend with one thread. A
 float32 model won't match the float64 `fleet.mlp` bit for bit.
 
+`examples/onnx/` is a checked example, run in CI. `train.py` fits a small
+scikit-learn network to the dispatch rule trained below and exports it with
+skl2onnx; `run.mjs` lets it dispatch the AMRs of the corridor layout through
+ONNX Runtime. Over 3 held-out seeds (931 decisions) it makes the same choice
+every time as the same weights as JSON, its scores are within 2 × 10⁻⁵ of
+them, and each run repeats exactly. It delivers 75.0 to 78.0 loads/h, where
+the built-in rule delivers 67.3 to 70.5.
+
+```sh
+npm run build && npm install --no-save onnxruntime-web
+node examples/onnx/run.mjs
+```
+
 ## Choosing a benchmark
 
 Pick a layout where the driven decision limits throughput. In the

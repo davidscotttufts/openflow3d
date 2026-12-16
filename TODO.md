@@ -12,9 +12,7 @@ Open work for openflow3d, as of December 15, 2026. The current state is in [STAT
 
 ## Known limitations
 
-- [ ] Storage aisles with `queueCapacity` above 3 draw the infeed queue over the feeder belt (#103's note)
 - [ ] The synth module's Chrome figure ("262 of 326 loads visible") and the browser rows of docs/performance.md haven't been re-measured in a real browser with a GPU
-- [ ] There is no MQTT PINGRESP timeout (never documented as present)
 - [ ] The JSON Schema accepts an empty id that the validator refuses (`minLength: 1` would change the exported type of `scenarioJsonSchema`, so it waits for an API decision)
 
 ## Needs the maintainer
@@ -25,4 +23,4 @@ Open work for openflow3d, as of December 15, 2026. The current state is in [STAT
 - [ ] Publish `openflow3d-gym` to PyPI, and attach a versioned results file to a release
 - [ ] Find a site for the first published calibration against real data
 - [ ] Decide when npm `latest` moves off 1.0.0-rc.2 (1.0.0-rc.7 is on `next`)
-- [ ] Bundle headroom: `openwop-viewer.js` is at 284.2 of 285 KiB (0.8 KiB left) and `openflow3d.js` at 308.5 of 310 KiB (1.5 KiB left). The next feature in either needs trims or a budget decision
+- [ ] Bundle headroom: `openwop-viewer.js` is at 283.5 of 285 KiB (1.5 KiB left) and `openflow3d.js` at 307.9 of 310 KiB (2.1 KiB left). A large feature in either needs trims or a budget decision

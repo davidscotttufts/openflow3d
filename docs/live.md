@@ -41,7 +41,10 @@ const conn = connectMqtt('wss://broker.example.com/mqtt', {
 - **connectMqtt** is a small read-only MQTT 3.1.1 client over WebSocket (QoS 0
   subscriptions, keep-alive, reconnects), with no dependencies. `keepAlive` is
   whole seconds from 0 to 65535 (default 30); 0 turns keep-alive off, so no
-  PINGREQ is sent, as MQTT 3.1.1 defines. Brokers need
+  PINGREQ is sent, as MQTT 3.1.1 defines. A PINGREQ goes out every half
+  `keepAlive`; if the broker has sent nothing by the time the next one is due,
+  `onStatus` reports `error` ("no answer from the broker for 15 s") and the
+  connection is closed and reconnected. Brokers need
   WebSocket listeners for browsers (Mosquitto `listener 9001` +
   `protocol websockets`; EMQX and HiveMQ have them by default). Put credentials
   in `username`/`password` only for a broker meant to be reached from the browser
