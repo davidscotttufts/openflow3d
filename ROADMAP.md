@@ -238,6 +238,54 @@ Every item here is opt-in and additive: new entry points (`openflow3d/ai`, `open
 - [x] ID render pass and COCO labels for training camera models (`openflow3d/synth`)
 - [x] Agent trajectory and fault-labelled event export
 
+## v1.y: The operations view
+
+*Why: people who run a warehouse ask "will this truck leave on time, and if not, what do I do?" The engine can already answer much of that; nothing shows it in those terms.*
+
+Status: planned, not started. Everything is opt-in and additive, under the same rules as v1.x. Most screens of this kind work from arithmetic (loads booked against people and forklifts). Here each answer comes from runs that start at the current state, so it carries a spread and can be repeated. Stages are in build order: A and B come first because the later ones draw on them.
+
+### Stage A: the work a warehouse floor does
+- [ ] Truck appointments: a list of trucks with booked time, direction, contents and cutoff, as data in a scenario, with early, late and no-show arrivals. Today a dock draws its arrivals from an interval between trucks
+- [ ] A group of doors with one yard queue, a door-choice policy, and doors closed for a reason and a time
+- [ ] One truck that unloads, then loads again for a later departure, so a slow unload delays the next load
+- [ ] Person-to-goods picking: pickers walk or ride rack aisles through a pick list (serpentine or shortest route), on foot or on an order-picking truck
+- [ ] Orders with a service level and a ship-by time, released in waves, then packed, staged by door and loaded
+- [ ] Forklifts and people as a joint need: a task takes a person *and* a truck, so three people with one forklift do one forklift's work. Battery charging for vehicles
+
+### Stage B: one record of what happened
+- [ ] An activity ledger: every task with its order, actor, place, start, end, and travel and handling time, queryable at any time `t`, exported beside the event log
+- [ ] Links between records (truck → load → order → line → item → pallet), so selecting one finds the others
+- [ ] A documented import for warehouse, yard and transport system exports (CSV), reporting the rows it could not match
+
+### Stage C: answers, not just figures
+- [ ] "Will it leave on time?": finish time per truck with its spread and the chance of missing the booking, from replications of the current state
+- [ ] Needed against possible, by hour: people and forklifts the booked work needs, what the shift can do, and the backlog carried to the next hour
+- [ ] Try a change and compare: one more forklift from 17:00, a shift moved by an hour, a truck taken out of use. Same random draws, so the difference is the change
+- [ ] Knock-on chain: for a late truck, the steps that made it late, what waits on it, and the smallest tried change that fixes it
+- [ ] Findings: a ranked list of problems in a run (late, short, blocked, congested, idle), each with its evidence, time and place, and a link that takes the 3D view there
+- [ ] Planned maintenance and daily checks as a calendar of equipment being unavailable, with the days that leave too few
+
+### Stage D: screens (`openflow3d/react`)
+- [ ] Door board: a card per door (free, booked, loading, unloading, ready, blocked) with progress and time left, beside the 3D dock face carrying the same states
+- [ ] Inbound and outbound lists side by side, joined where one truck serves both, with the late links marked
+- [ ] Staffing chart with shifts as bars that can be dragged; each drag reruns the comparison in a worker
+- [ ] Plan against actual: cumulative work finished, booked and forecast, with a "now" line and the time it is level again
+- [ ] Stock view: rack fill by row, one item highlighted and the rest faded, damaged and held stock apart, free places
+- [ ] Wave progress by service level; planned, picked, packed, shipped
+- [ ] Inspector for trucks, people and orders as well as loads, reading the ledger
+- [ ] Shift handover: one printable page (where we are, what to do first, doors, late customers, next hours), built from the run
+- [ ] Equipment viewer with numbered points on the model that pair with a checklist
+
+### Stage E: in the 3D view
+- [ ] Floor heat maps from where people and vehicles went: pick density by rack bay, traffic, and congestion (time spent waiting). Today's heat covers conveyors, stations, shuttles and lifts
+- [ ] Fade racks and buildings when following something inside them, so a picker stays visible between aisles
+- [ ] Labels that pin to a truck, person or door and follow it, with its current task and its planned path
+- [ ] Zone names on the floor (storage, pack, receiving, yard) that show from far away and hide close up
+
+### Left to other systems
+- Being the system of record: bookings, check-in desks, rotas, messages to customers. The view reads them and proposes; it changes nothing there
+- A map of trucks on the road. Arrival times come in as data
+
 ## Later and ideas
 
 - Live data connectors (WebSocket, MQTT) for true digital-twin mode: vehicles and VDA 5050 done (`LiveFleet`, `connectMqtt`); conveyor and PLC states next
