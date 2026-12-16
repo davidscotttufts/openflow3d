@@ -222,7 +222,7 @@ export class Track implements FlowNode {
    * merge, a divert or an equipment output the load must also be able to move
    * fully onto this track, so it never stands across a junction or in the
    * equipment's next load. Where only belts and sources lead in, that room may
-   * still be opening up: it is enough that the load would come to rest clear
+   * still be opening up, except in a loop: it is enough that the load would come to rest clear
    * of the junction with every load here queued to the end (`queueRoom`).
    */
   canAccept(load: LoadSize): boolean {
@@ -281,13 +281,31 @@ export class Track implements FlowNode {
       // Equipment holds its next load at the start.
       if (this.belts) for (const n of this.sim.nodes) if (!(n instanceof Track) && ((n as { output?: unknown }).output === this || n.outlets?.().includes(this))) this.belts = false;
       this.plain = this.belts && (f.length ? f.length === 1 && (f[0] as Track).exits.length === 1 : this.sourceFed);
+      if (this.belts && !this.plain && this.inLoop()) this.belts = false;
     }
     return this.plain;
   }
 
   private belts = false;
 
-  /** Only tracks and sources lead in: no equipment holds a load at this track's start. */
+  /** True if loads can come back to this track along tracks alone (a recirculating loop). */
+  private inLoop(): boolean {
+    const seen = new Set<Track>();
+    const next = this.exits.filter((e): e is Track => e instanceof Track);
+    for (let t = next.pop(); t; t = next.pop()) {
+      if (t === this) return true;
+      if (seen.has(t)) continue;
+      seen.add(t);
+      for (const e of t.exits) if (e instanceof Track) next.push(e);
+    }
+    return false;
+  }
+
+  /**
+   * Only tracks and sources lead in, so no equipment holds a load at this
+   * track's start, and it isn't part of a loop: a loop filled that tightly
+   * locks up sooner, as every load then waits for the one ahead.
+   */
   private beltFed(): boolean {
     this.plainStart();
     return this.belts;

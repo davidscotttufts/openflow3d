@@ -65,6 +65,27 @@ describe('saturated junctions', () => {
   });
 });
 
+describe('loops', () => {
+  it('a merge into a loop keeps the stricter rule, as a loop filled tightly locks up', () => {
+    const room = (loop: boolean) => {
+      const sim = new Simulation({ seed: 1, dt: 0.02 });
+      const e = track(sim, 'e', v(10, 0), v(20, 0));
+      const back = track(sim, 'back', v(20, 0), v(10, 10));
+      const b = track(sim, 'b', v(10, 10), v(10, 0)).connect(e);
+      if (loop) e.connect(back.connect(b));
+      const a = track(sim, 'a', v(0, 0), v(10, 0)).connect(e);
+      void a;
+      const size = { length: 0.6, width: 0.4, height: 0.3 };
+      e.accept(sim.createLoad({ kind: 'box', ...size }, 'x'));
+      let t = 0;
+      while (!e.canAccept(size)) sim.advanceTo((t += 0.02));
+      return t;
+    };
+    expect(room(false)).toBeLessThan(0.75); // its length and the gap, at 1 m/s
+    expect(room(true)).toBeGreaterThan(0.95); // and clear of the junction
+  });
+});
+
 describe('loads too big for their places', () => {
   const run = (make: (sim: Simulation, out: Sink) => void) => {
     const warned: string[] = [];
