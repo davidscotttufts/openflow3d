@@ -249,7 +249,8 @@ export const scenarioJsonSchema = {
           {
             type: 'object',
             description: 'Truck dock door: inbound trucks are unloaded onto output; outbound trucks take loads.',
-            required: ['type', 'id', 'position', 'mode', 'interval'],
+            required: ['type', 'id', 'position', 'mode'],
+            anyOf: [{ required: ['interval'] }, { required: ['appointments'] }],
             additionalProperties: false,
             properties: {
               type: { const: 'dock' },
@@ -258,6 +259,24 @@ export const scenarioJsonSchema = {
               yaw: { type: 'number' },
               mode: { enum: ['inbound', 'outbound'] },
               interval: dist,
+              appointments: {
+                type: 'array',
+                description: 'Trucks booked to come; times in seconds.',
+                items: {
+                  type: 'object',
+                  required: ['at'],
+                  additionalProperties: false,
+                  properties: {
+                    id: filled,
+                    at: { type: 'number', minimum: 0 },
+                    late: dist,
+                    noShow: { type: 'number', minimum: 0, maximum: 1 },
+                    loads: { type: 'integer', minimum: 1 },
+                    load,
+                    leaveBy: { type: 'number', minimum: 0 },
+                  },
+                },
+              },
               firstAt: { type: 'number', minimum: 0 },
               capacity: { type: 'integer', minimum: 1 },
               trailer: { type: 'object', additionalProperties: false, properties: { length: { type: 'number', exclusiveMinimum: 0 }, width: { type: 'number', exclusiveMinimum: 0 }, height: { type: 'number', exclusiveMinimum: 0 } } },

@@ -249,6 +249,22 @@ export interface DepalletizerSpec {
   output?: string;
   palletOutput?: string;
 }
+/** A truck booked to come to a dock door; times in seconds. */
+export interface AppointmentSpec {
+  id?: string;
+  /** Booked arrival. */
+  at: number;
+  /** Seconds it arrives after `at`; below 0 is early. Default 0. */
+  late?: Dist;
+  /** Chance that it never comes, 0 to 1. */
+  noShow?: number;
+  /** Loads it brings (inbound) or leaves with (outbound). Default: the dock's capacity. */
+  loads?: number;
+  /** Inbound: what it brings, in place of the dock's `load`. */
+  load?: LoadSpec;
+  /** When it has to have left; later counts in `<dock>.leftLate`. */
+  leaveBy?: number;
+}
 /** A truck dock door: inbound trucks are unloaded, outbound trucks are loaded. */
 export interface DockSpec {
   type: 'dock';
@@ -256,8 +272,10 @@ export interface DockSpec {
   position: Point;
   yaw?: number;
   mode: 'inbound' | 'outbound';
-  /** Seconds between truck arrivals. */
-  interval: Dist;
+  /** Seconds between truck arrivals. Required unless `appointments` is given. */
+  interval?: Dist;
+  /** Trucks booked to come, with their own times and loads. */
+  appointments?: AppointmentSpec[];
   firstAt?: number;
   capacity?: number;
   handlingTime?: number;

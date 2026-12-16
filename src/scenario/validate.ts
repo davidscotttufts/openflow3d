@@ -34,7 +34,7 @@ const KNOWN: Record<string, string[]> = {
   fleet: ['type', 'id', 'kind', 'vehicles', 'speed', 'handlingTime', 'patience', 'traffic', 'waypoints', 'lanes', 'homes', 'pickups', 'dropoffs', 'policy', 'carry'],
   palletizer: ['type', 'id', 'position', 'yaw', 'perLayer', 'layers', 'cycleTime', 'output', 'pallet', 'overhang'],
   depalletizer: ['type', 'id', 'position', 'yaw', 'cycleTime', 'cases', 'case', 'output', 'palletOutput'],
-  dock: ['type', 'id', 'position', 'yaw', 'mode', 'interval', 'firstAt', 'capacity', 'handlingTime', 'load', 'output', 'maxDwell', 'maneuverTime', 'unloadTo', 'trailer'],
+  dock: ['type', 'id', 'position', 'yaw', 'mode', 'interval', 'appointments', 'firstAt', 'capacity', 'handlingTime', 'load', 'output', 'maxDwell', 'maneuverTime', 'unloadTo', 'trailer'],
   station: ['type', 'id', 'position', 'yaw', 'capacity', 'processTime', 'output', 'slotPitch', 'columns', 'operator', 'operatorAt', 'crew', 'crewPriority', 'crewSkill'],
   crew: ['type', 'id', 'home', 'size', 'speed', 'route', 'returnHome', 'policy', 'shifts', 'breaks', 'fatigue', 'learning', 'skills', 'walkGraph'],
   aisle: ['type', 'id', 'position', 'yaw', 'levels', 'bays', 'depth', 'lifts', 'liftLoads', 'bayPitch', 'levelHeight', 'firstLevel', 'transferHeight', 'slotDepth', 'frontLength', 'bufferCapacity', 'queueCapacity', 'shuttle', 'lift', 'output', 'fill', 'policy'],
@@ -570,8 +570,39 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
         unknownKeys(n, 'dock', p);
         placed(n, p);
         if (n.mode !== 'inbound' && n.mode !== 'outbound') err(`${p}.mode`, 'must be "inbound" or "outbound"');
-        if (n.interval === undefined) err(`${p}.interval`, 'is required (seconds between trucks)');
-        else gap(n.interval, `${p}.interval`);
+        if (n.interval !== undefined) gap(n.interval, `${p}.interval`);
+        else if (n.appointments === undefined) err(`${p}.interval`, 'is required (seconds between trucks), or appointments');
+        if (n.appointments !== undefined) {
+          if (!Array.isArray(n.appointments)) err(`${p}.appointments`, 'must be a list of { at, ... }');
+          else {
+            const names = new Map<string, number>();
+            n.appointments.forEach((a: unknown, j: number) => {
+              const q = `${p}.appointments[${j}]`;
+              if (!isObj(a)) return err(q, 'must be { at, ... }');
+              closed(a, ['id', 'at', 'late', 'noShow', 'loads', 'load', 'leaveBy'], q);
+              if (a.id !== undefined && (typeof a.id !== 'string' || a.id === '')) err(`${q}.id`, 'must be a non-empty string');
+              else {
+                const name = (a.id as string | undefined) ?? `${String(n.id)}/${j + 1}`;
+                if (names.has(name)) err(`${q}.id`, `"${name}" is already the truck at appointments[${names.get(name)}]`);
+                else names.set(name, j);
+              }
+              if (a.at === undefined) err(`${q}.at`, 'is required (the booked time in seconds)');
+              positive(a, 'at', q, { min: 0 });
+              positive(a, 'leaveBy', q, { min: 0 });
+              if (isNum(a.at) && isNum(a.leaveBy) && a.leaveBy <= a.at) err(`${q}.leaveBy`, 'must be after at');
+              if (a.late !== undefined) {
+                const m = checkDist(a.late);
+                if (m) err(`${q}.late`, m);
+              }
+              if (a.noShow !== undefined && !(isNum(a.noShow) && a.noShow >= 0 && a.noShow <= 1)) err(`${q}.noShow`, 'must be a number from 0 to 1');
+              positive(a, 'loads', q, { int: true, min: 1 });
+              const most = isNum(n.capacity) ? n.capacity : 26;
+              if (isNum(a.loads) && a.loads > most) err(`${q}.loads`, `must be at most the dock's capacity, ${most}`);
+              load(a.load, `${q}.load`);
+              if (n.mode === 'outbound' && a.load !== undefined) err(`${q}.load`, 'is for inbound docks');
+            });
+          }
+        }
         positive(n, 'firstAt', p, { min: 0 });
         positive(n, 'capacity', p, cap);
         for (const k of ['handlingTime', 'maxDwell', 'maneuverTime']) positive(n, k, p, { min: 0 });

@@ -101,7 +101,10 @@ function reachable(spec: ScenarioSpec): StaticCheck {
         checkLoad(n.id, n.output, n.load);
         break;
       case 'dock':
-        if (n.mode === 'inbound') checkLoad(n.id, n.output, n.load);
+        if (n.mode !== 'inbound') break;
+        // The dock's own load, unless every truck brings its own.
+        if (n.interval !== undefined || !n.appointments?.every((a) => a.load)) checkLoad(n.id, n.output, n.load);
+        for (const a of n.appointments ?? []) checkLoad(n.id, n.output, a.load);
         break;
       case 'palletizer':
         checkLoad(n.id, n.output, n.pallet);

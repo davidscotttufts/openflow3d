@@ -219,6 +219,21 @@ Utilisation is the share of carriers that are loaded.
 ```
 
 - **Arrivals:** trucks arrive every `interval` seconds (a number or a distribution, checked when the dock is built). Each interval counts as at least 1 s, so `interval: 0.5` brings one truck a second. If the door is busy, they wait in the yard. Draws come from `sim.rng`, or from the stream `demand:<id>` with `streams: 'separate'`, like sources.
+- **Booked trucks:** `appointments` lists trucks with their own times, instead of `interval` or as well as it:
+
+  ```json
+  { "type": "dock", "id": "out-2", "position": [30, 0, 26], "yaw": -90, "mode": "outbound",
+    "appointments": [
+      { "id": "north-1", "at": 3600, "late": { "triangular": [-600, 0, 2400] }, "loads": 22, "leaveBy": 7200 },
+      { "id": "north-2", "at": 7200, "noShow": 0.05 }
+    ] }
+  ```
+
+  - `at` is the booked time in seconds. `late` is how long after it the truck comes: a distribution, below 0 for early (`uniform`, `triangular` and `choice` can go below 0; the others can't). `noShow` is the chance that it never comes.
+  - `loads` is how many it brings, or leaves with; by default, and at most, the dock's `capacity`. An inbound truck can have its own `load`.
+  - `leaveBy` is when it has to have left. Leaving later is counted, not prevented: to send trucks off part-full, set `maxDwell`.
+  - Trucks are served in the order they arrive, not the order they were booked. Lateness and no-shows are drawn when the dock is built, so a seed always gives the same trucks.
+- **What happened to each truck:** `dock.visits` has a record per truck, booked or not: `id`, `booked`, `leaveBy`, `planned`, `noShow`, the times it `arrived`, `docked` and `left`, and the loads `unloaded` and `loaded` so far. `dock.visit` is the truck at the door. Booked trucks also give the counters `<id>.noShows` and `<id>.leftLate`, and the statistic `<id>.lateness` (seconds after `leaveBy`, 0 when in time).
 - **Inbound:** a truck is unloaded one load every `handlingTime` seconds onto `output`. Without an output the unloaded loads are removed (still counted in `<id>.loads`) and the dock raises a warning.
 - **Outbound:** a truck takes loads until it is full, or until `maxDwell` seconds have passed. It is full at `capacity` loads, or sooner when the trailer is full. Loads go in rows across the trailer and up, from the front. A load joins the last row if it is the same size and the row has room; otherwise it starts a new row behind it, if the trailer is deep enough. So with loads of one size a truck takes `dock.fits(size)` of them. With mixed sizes, a truck is also full as soon as it turns a load away for lack of room: that load is next, and nothing gets in ahead of it.
 - **A truck that never fills:** with no `maxDwell`, a truck that has taken no load for an hour and isn't full raises a warning (once per dock), since it would wait at the door for ever.
@@ -311,7 +326,7 @@ feed.connect(lift.inlet(0));
 
 Throughput counters are recorded with timestamps, so `sim.metrics.ratePerHour(name, now, window)` works on them (events after `now` don't count; times marked out of order are counted where they belong; `metrics.inc` and `mark` throw on a count that isn't a finite number). `toCSV` writes numbers to 15 significant digits, so 1e303 and 1e-7 come out as they are. A `KpiRecorder` whose `every` is under the step size records one row per step and warns. These counters are:
 - the sorter's `sorted`, `rejected`, `recirculated` and `inducted`;
-- the dock's `arrivals`, `loads` and `trucks`;
+- the dock's `arrivals`, `loads` and `trucks`, and with booked trucks `noShows` and `leftLate`;
 - the palletizer's `cases` and `pallets`;
 - the workstation's `picks`, `lines`, `orders` and `sources`.
 

@@ -243,6 +243,7 @@ export function assembleScenario(sim: Simulation, spec: ScenarioSpec, options: B
           ...pos(n),
           mode: n.mode,
           interval: iv,
+          appointments: n.appointments?.map(({ load, ...a }) => ({ ...a, ...(load && { make: () => loadInit(load, sim) }) })),
           firstAt: n.firstAt,
           capacity: n.capacity,
           handlingTime: n.handlingTime,

@@ -4,6 +4,10 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
 
 ## Unreleased
 
+## Unreleased
+
+- **Trucks can be booked (`appointments` on a dock).** Each has a booked time, how late or early it may come, a chance of not coming, its own loads and a time it has to leave by. `dock.visits` records what happened to every truck, and `<id>.noShows`, `<id>.leftLate` and `<id>.lateness` count it. `interval` is now optional when there are appointments. Docks without them run exactly as before.
+
 ## 1.0.0-rc.8 (2026-12-16)
 
 - **Changed results: a full belt carries speed / (length + spacing).** A load entered a belt only once the one ahead was half a load length further on than `spacing` asks, so a saturated belt carried a quarter to a third less than its ideal rate, with no warning. A load from a source, or from a track whose only exit the belt is, now follows at its length plus the spacing: with 0.6 m loads and the default `dt` of 0.02 s, 99% of the ideal at 0.5 m/s, 97% at 1 m/s and 92% at 2 m/s, the rest being rounding to the time step. Where tracks merge or divide, or equipment leads in, the rule is as before. KPIs of the example and cookbook scenarios are unchanged. A model with busy belts can give other figures, and a proof of one written by an earlier version may not prove again (`openflow3d verify` names the version that wrote it): write it again with `openflow3d prove`. docs/equipment.md gives the rates, with those of merges, diverts and corners.
