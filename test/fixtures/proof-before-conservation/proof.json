@@ -1,9 +1,9 @@
 {
   "format": "openflow3d.proof/1",
-  "engine": "1.0.0-rc.6",
+  "engine": "1.0.0-rc.7",
   "scenario": {
     "name": "Two packers (proof fixture)",
-    "digest": "9700f92def46d6056162aa21499ffbc90a2e3c3ca29a439b22731234e22aff9c",
+    "digest": "f6b90b8165a00bcd82020d96afd2a542890b0866fa5fa8500f38f556d3f5f4e5",
     "nodes": 7
   },
   "settings": {
@@ -24,15 +24,15 @@
   "equipment": [],
   "reference": {
     "seed": 1,
-    "fingerprint": "fa29621ab12a35f3e975e8b36031dafa24cd7bc7d73957b944a5cf4096939640",
+    "fingerprint": "44fb23d8ac024f5dcd6b08ba1fd1238ed48cbbaf3e2cdae4a8bfd12ac02159dd",
     "kpis": {
-      "Packed / h": 116,
-      "a busy": 0.7943438765077541
+      "Packed / h": 144,
+      "a busy": 0.7976968916431069
     }
   },
   "determinism": {
     "status": "pass",
-    "detail": "Seed 1 run twice ended in the same state (fingerprint fa29621ab12a…)."
+    "detail": "Seed 1 run twice ended in the same state (fingerprint 44fb23d8ac02…)."
   },
   "checks": [
     {
@@ -66,11 +66,11 @@
       "name": "conservation",
       "kind": "run",
       "status": "pass",
-      "detail": "34 created = 5 in the system + 29 into sinks.",
+      "detail": "39 created = 3 in the system + 36 into sinks.",
       "values": {
-        "created": 34,
-        "inSystem": 5,
-        "consumed": 29,
+        "created": 39,
+        "inSystem": 3,
+        "consumed": 36,
         "removedElsewhere": 0
       }
     },
@@ -78,23 +78,23 @@
       "name": "Little's law",
       "kind": "run",
       "status": "pass",
-      "detail": "Mean loads in the system 4.341; throughput × mean time in system = 3.996 (116/h × 124.005 s), plus 5 still inside.",
+      "detail": "Mean loads in the system 3.166; throughput × mean time in system = 3.069 (144/h × 76.731 s), plus 3 still inside.",
       "values": {
-        "meanInSystem": 4.341,
-        "throughputPerHour": 116,
-        "meanTimeInSystem": 124.005,
-        "loadSeconds": 3906.8,
-        "expectedLoadSeconds": 3906.536
+        "meanInSystem": 3.166,
+        "throughputPerHour": 144,
+        "meanTimeInSystem": 76.731,
+        "loadSeconds": 2849.7,
+        "expectedLoadSeconds": 2849.804
       }
     },
     {
       "name": "keeping up",
       "kind": "run",
       "status": "pass",
-      "detail": "Loads in the system are steady (loads 6 then 5.167 on average).",
+      "detail": "Loads in the system are steady (loads 3.4 then 3.167 on average).",
       "values": {
-        "middleThird": 6,
-        "lastThird": 5.167
+        "middleThird": 3.4,
+        "lastThird": 3.167
       }
     },
     {
@@ -137,20 +137,20 @@
       "name": "precision",
       "kind": "run",
       "status": "warn",
-      "detail": "Packed / h is 133.3 ± 30.12%; a busy is 0.6774 ± 39.21%: wider than ±10%. Use more seeds or a longer run before quoting them.",
+      "detail": "Packed / h is 136 ± 12.66%; a busy is 0.7912 ± 23.63%: wider than ±10%. Use more seeds or a longer run before quoting them.",
       "values": {
-        "Packed / h": 0.3012,
-        "a busy": 0.3921
+        "Packed / h": 0.1266,
+        "a busy": 0.2363
       }
     },
     {
       "name": "demand",
       "kind": "reference",
       "status": "pass",
-      "detail": "The sources are set to make 37.5 arrivals in 900 s; the runs made 36.33 on average (allowed difference 16.14).",
+      "detail": "The sources are set to make 37.5 arrivals in 900 s; the runs made 38 on average (allowed difference 16.14).",
       "values": {
         "expected": 37.5,
-        "simulated": 36.33,
+        "simulated": 38,
         "tolerance": 16.14
       }
     },
@@ -158,22 +158,22 @@
       "name": "utilisation law: a",
       "kind": "reference",
       "status": "pass",
-      "detail": "a was busy 67.74% of the run, as its 14.67 loads × 40 s mean process time give (65.19%).",
+      "detail": "a was busy 79.12% of the run, as its 17 loads × 40 s mean process time give (75.56%).",
       "values": {
-        "simulated": 0.6774,
-        "expected": 0.6519,
-        "tolerance": 0.487
+        "simulated": 0.7912,
+        "expected": 0.7556,
+        "tolerance": 0.5171
       }
     },
     {
       "name": "utilisation law: b",
       "kind": "reference",
       "status": "pass",
-      "detail": "b was busy 81.74% of the run, as its 18.67 loads × 40 s mean process time give (82.96%).",
+      "detail": "b was busy 79.93% of the run, as its 17 loads × 40 s mean process time give (75.56%).",
       "values": {
-        "simulated": 0.8174,
-        "expected": 0.8296,
-        "tolerance": 0.5373
+        "simulated": 0.7993,
+        "expected": 0.7556,
+        "tolerance": 0.5171
       }
     }
   ],
@@ -181,22 +181,22 @@
     {
       "name": "Packed / h",
       "n": 3,
-      "mean": 133.33333333333334,
-      "sd": 16.165807537309522,
-      "half": 40.16133333333334,
-      "low": 93.172,
-      "high": 173.4946666666667,
-      "relative": 0.30121000000000003
+      "mean": 136,
+      "sd": 6.928203230275509,
+      "half": 17.212,
+      "low": 118.788,
+      "high": 153.212,
+      "relative": 0.12655882352941175
     },
     {
       "name": "a busy",
       "n": 3,
-      "mean": 0.6774280399412468,
-      "sd": 0.10690926152057473,
-      "half": 0.2655987632191554,
-      "low": 0.4118292767220914,
-      "high": 0.9430268031604021,
-      "relative": 0.3920693380837774
+      "mean": 0.7911991240699533,
+      "sd": 0.07525672204211273,
+      "half": 0.18696315000236133,
+      "low": 0.604235974067592,
+      "high": 0.9781622740723146,
+      "relative": 0.23630353512099075
     }
   ],
   "selfTest": [
@@ -238,5 +238,5 @@
     "The reference checks are worked out by hand formulas (arrival rates, process times), not by a second simulator. Give outside figures as `references` to compare KPIs with another tool or with measurements."
   ],
   "verdict": "warn",
-  "digest": "5d1984b9cfdaadc0169af9157937beeacd0983818a3447606164ad6af38923ff"
+  "digest": "4d027922bf82f450fde710cc894bada2887237d7e8acc03dbdb6ce84c740d8c4"
 }

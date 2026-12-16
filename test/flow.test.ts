@@ -32,10 +32,38 @@ describe('Track', () => {
       assertNoOverlap(t);
     }
     // Loads are placed by their centre: front at s = 5, then every 0.7 m (0.6 m load + 0.1 m gap)
-    // down to s = 0.8. A ninth would not fit wholly on the track, so it is not taken -> 7 loads.
-    expect(t.loads.length).toBe(7);
+    // down to s = 0.1 -> 8 loads. A source's load may stop with its back over the start: nothing else stands there.
+    expect(t.loads.length).toBe(8);
     expect(t.blocked).toBe(true);
     expect(t.loads[0]!.s).toBeCloseTo(5, 5);
+  });
+
+  it('a full belt carries speed / (length + spacing), also through belts joined end to end', () => {
+    for (const joints of [0, 3]) {
+      const sim = new Simulation();
+      const out = new Sink(sim, { id: 'out' });
+      const n = joints + 1;
+      const belts = Array.from({ length: n }, (_, i) => sim.track({ id: `b${i}`, path: Path.line(vec3((20 * i) / n, 0, 0), vec3((20 * (i + 1)) / n, 0, 0)), speed: 0.5, spacing: 0.1 }));
+      belts.forEach((b, i) => b.connect(belts[i + 1] ?? out));
+      new Source(sim, { id: 'src', output: belts[0]!, interval: 0.5 });
+      sim.run(60);
+      const n0 = sim.metrics.count('out.consumed');
+      sim.run(900);
+      const ideal = (900 * 0.5) / 0.7;
+      expect((sim.metrics.count('out.consumed') - n0) / ideal, `${joints} joints`).toBeGreaterThan(0.97);
+      expect((sim.metrics.count('out.consumed') - n0) / ideal, `${joints} joints`).toBeLessThanOrEqual(1.001);
+    }
+  });
+
+  it('where equipment leads in, a load still needs room to move fully onto the belt', () => {
+    // A station hands on to a blocked belt: the last load stops clear of the start, where the station's next one stands.
+    const sim = new Simulation();
+    const belt = sim.track({ id: 'b', path: Path.line(vec3(), vec3(5, 0, 0)), speed: 1, spacing: 0.1 });
+    const st = new Station(sim, { id: 'st', position: vec3(-0.7, 0, 0), processTime: 0.1, output: belt });
+    new Source(sim, { id: 'src', output: st, interval: 0.5 });
+    sim.run(60);
+    expect(belt.loads.length).toBe(7);
+    expect(belt.loads.at(-1)!.s).toBeCloseTo(0.8, 5);
   });
 
   it('a stopped track holds everything still', () => {

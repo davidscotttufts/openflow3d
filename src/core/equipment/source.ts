@@ -1,6 +1,7 @@
 import type { FlowNode, LoadInit } from '../load.js';
 import type { Rng } from '../rng.js';
 import type { Simulation } from '../simulation.js';
+import { Track } from '../track.js';
 import { assertId, assertInteger, assertNode, assertNonNegative, warnUnknownKeys } from './check.js';
 
 /** Shortest gap between arrivals, in seconds: a shorter one (0 included) is kept as this. */
@@ -57,6 +58,10 @@ export class Source {
     if (opts.limit !== Infinity) assertInteger(opts.id, 'limit', opts.limit);
     this.rng = sim.rngFor(`demand:${opts.id}`);
     assertNonNegative(opts.id, 'startAt', opts.startAt);
+    if (opts.output instanceof Track) {
+      opts.output['sourceFed'] = true;
+      sim.invalidateRoutes();
+    }
     sim.add(this);
     sim.at(opts.startAt ?? 0, () => this.arrive());
   }

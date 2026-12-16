@@ -66,7 +66,8 @@
                 "const": "track"
               },
               "id": {
-                "type": "string"
+                "type": "string",
+                "minLength": 1
               },
               "path": {
                 "type": "object",
@@ -242,7 +243,8 @@
                 "const": "station"
               },
               "id": {
-                "type": "string"
+                "type": "string",
+                "minLength": 1
               },
               "position": {
                 "type": "array",
@@ -437,7 +439,8 @@
                 "const": "crew"
               },
               "id": {
-                "type": "string"
+                "type": "string",
+                "minLength": 1
               },
               "home": {
                 "type": "array",
@@ -604,7 +607,8 @@
                 "const": "aisle"
               },
               "id": {
-                "type": "string"
+                "type": "string",
+                "minLength": 1
               },
               "position": {
                 "type": "array",
@@ -817,7 +821,8 @@
                 "const": "source"
               },
               "id": {
-                "type": "string"
+                "type": "string",
+                "minLength": 1
               },
               "output": {
                 "type": "string"
@@ -1033,7 +1038,8 @@
                 "const": "sink"
               },
               "id": {
-                "type": "string"
+                "type": "string",
+                "minLength": 1
               },
               "position": {
                 "type": "array",
@@ -1062,7 +1068,8 @@
                 "const": "sorter"
               },
               "id": {
-                "type": "string"
+                "type": "string",
+                "minLength": 1
               },
               "path": {
                 "type": "object",
@@ -1196,7 +1203,8 @@
                   "additionalProperties": false,
                   "properties": {
                     "id": {
-                      "type": "string"
+                      "type": "string",
+                      "minLength": 1
                     },
                     "at": {
                       "type": "number",
@@ -1280,7 +1288,8 @@
                 "const": "workstation"
               },
               "id": {
-                "type": "string"
+                "type": "string",
+                "minLength": 1
               },
               "position": {
                 "type": "array",
@@ -1473,7 +1482,8 @@
                 "const": "fleet"
               },
               "id": {
-                "type": "string"
+                "type": "string",
+                "minLength": 1
               },
               "kind": {
                 "enum": [
@@ -1555,7 +1565,8 @@
                   "additionalProperties": false,
                   "properties": {
                     "id": {
-                      "type": "string"
+                      "type": "string",
+                      "minLength": 1
                     },
                     "at": {
                       "type": "string"
@@ -1591,7 +1602,8 @@
                   "additionalProperties": false,
                   "properties": {
                     "id": {
-                      "type": "string"
+                      "type": "string",
+                      "minLength": 1
                     },
                     "at": {
                       "type": "string"
@@ -1660,7 +1672,8 @@
                 "const": "palletizer"
               },
               "id": {
-                "type": "string"
+                "type": "string",
+                "minLength": 1
               },
               "position": {
                 "type": "array",
@@ -1761,7 +1774,8 @@
                 "const": "depalletizer"
               },
               "id": {
-                "type": "string"
+                "type": "string",
+                "minLength": 1
               },
               "position": {
                 "type": "array",
@@ -1857,7 +1871,8 @@
                 "const": "dock"
               },
               "id": {
-                "type": "string"
+                "type": "string",
+                "minLength": 1
               },
               "position": {
                 "type": "array",
@@ -2119,7 +2134,8 @@
             "const": "orders"
           },
           "id": {
-            "type": "string"
+            "type": "string",
+            "minLength": 1
           },
           "rate": {
             "description": "Per hour: a number, or a daily profile of [hour, per hour] points.",
@@ -2630,14 +2646,17 @@
         "properties": {
           "node": {
             "type": "string",
+            "minLength": 1,
             "description": "A node id."
           },
           "id": {
             "type": "string",
+            "minLength": 1,
             "description": "The equipment record id."
           },
           "version": {
-            "type": "string"
+            "type": "string",
+            "minLength": 1
           },
           "digest": {
             "type": "string",
@@ -2656,7 +2675,8 @@
         "additionalProperties": false,
         "properties": {
           "name": {
-            "type": "string"
+            "type": "string",
+            "minLength": 1
           },
           "count": {
             "type": "string"

@@ -122,7 +122,10 @@ describe('conservation', () => {
 describe('the "loads conserved" check in proofs', () => {
   const fixture = 'test/fixtures/proof-before-conservation';
   const spec = json(`${fixture}/scenario.json`);
-  /** A proof written by main before the check (proveScenario on main, seeds 1-3; see the fixture). */
+  /**
+   * A proof as written before the check (no `revision`, seeds 1-3), by the engine before loads entered a plain
+   * start at their length plus the spacing. Its loads come 18 s or more apart, so that change doesn't touch it.
+   */
   const old = (): Proof => json(`${fixture}/proof.json`);
 
   it('a new proof has it, with the reference run\'s counts, and is revision 2', () => {
@@ -139,6 +142,14 @@ describe('the "loads conserved" check in proofs', () => {
     expect(p.checks.some((x) => x.name === 'conservation')).toBe(true);
     expect(verifyProof(spec, p)).toEqual({ ok: true, problems: [], notes: [], rerun: true });
     expect(verifyProof(spec, p, { full: false })).toMatchObject({ ok: true, problems: [], notes: [] });
+  }, 120_000);
+
+  it('an rc.6 proof of a line whose loads bunch up no longer proves again (loads enter a belt closer together now), and says which engine wrote it', () => {
+    const dir = 'test/fixtures/proof-rc6';
+    const v = verifyProof(json(`${dir}/scenario.json`), json(`${dir}/proof.json`));
+    expect(v.ok).toBe(false);
+    expect(v.problems).toEqual([expect.stringContaining('different evidence')]);
+    expect(v.notes[0]).toMatch(/written by engine 1\.0\.0-rc\.6; this is .* Results may differ between versions/);
   }, 120_000);
 
   it('a proof saved by main before the check still verifies, full and quick, and proves again byte for byte', () => {

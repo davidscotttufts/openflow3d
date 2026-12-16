@@ -40,6 +40,20 @@ describe('validator and JSON Schema agree on field names', () => {
     }
   });
 
+  it('both refuse an empty id or KPI name', () => {
+    const none: string[] = [];
+    const walk = (s: unknown, at: string): void => {
+      if (!s || typeof s !== 'object') return;
+      for (const [k, v] of Object.entries(s)) {
+        if (k === 'id' && (v as { type?: string }).type === 'string' && (v as { minLength?: number }).minLength !== 1) none.push(`${at}.id`);
+        walk(v, `${at}.${k}`);
+      }
+    };
+    walk(scenarioJsonSchema, '$');
+    expect(none).toEqual([]);
+    expect(validateScenario({ version: 1, nodes: [{ type: 'sink', id: '' }] })).toEqual([expect.objectContaining({ path: 'nodes[0].id', message: 'must be a non-empty string' })]);
+  });
+
   it('checks the values of supports, operatorAt, carry, trailer and unloadTo', () => {
     const issues = validateScenario({
       version: 1,
