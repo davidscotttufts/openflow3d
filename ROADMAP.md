@@ -246,7 +246,7 @@ Status: stage A started. Everything is opt-in and additive, under the same rules
 
 ### Stage A: the work a warehouse floor does
 - [x] Truck appointments (`appointments` on a dock): trucks with booked time, contents and a time to leave by, as data in a scenario, with early, late and no-show arrivals, and a record of what happened to each
-- [ ] A group of doors with one yard queue, a door-choice policy, and doors closed for a reason and a time
+- [x] A group of doors with one yard queue (`yard`), a door-choice rule, and doors closed for a reason and a time (`closures`)
 - [ ] One truck that unloads, then loads again for a later departure, so a slow unload delays the next load
 - [ ] Person-to-goods picking: pickers walk or ride rack aisles through a pick list (serpentine or shortest route), on foot or on an order-picking truck
 - [ ] Orders with a service level and a ship-by time, released in waves, then packed, staged by door and loaded

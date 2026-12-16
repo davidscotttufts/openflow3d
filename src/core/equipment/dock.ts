@@ -5,54 +5,9 @@ import { BusyTracker } from '../metrics.js';
 import type { Simulation } from '../simulation.js';
 import { assertFinite, assertId, assertInteger, assertNode, assertNonNegative, assertPair, assertPoint, assertPositive, assertSizes, warnUnknownKeys } from './check.js';
 import type { Rng } from '../rng.js';
+import { type DoorClosure, PALLET, type Truck, type TruckAppointment, type TruckVisit, bookTrucks, checkAppointments, checkClosures } from './truck.js';
 
-/** A truck booked to come to a dock door. Times are seconds of simulated time. */
-export interface TruckAppointment {
-  /** Name of the truck, unique at its dock. Default `<dock id>/<n>`, n counting the list from 1. */
-  id?: string;
-  /** When it is booked to arrive. */
-  at: number;
-  /**
-   * Seconds it arrives after `at`; below 0 is early, e.g. `{ uniform: [-600, 1800] }`.
-   * A plain number, `const`, `exp`, `normal` and `lognormal` are never below 0. Default 0.
-   */
-  late?: Dist;
-  /** Chance that it never comes, 0 to 1. Default 0. */
-  noShow?: number;
-  /** Inbound: loads it brings. Outbound: loads it leaves with. Default and most: the dock's `capacity`. */
-  loads?: number;
-  /** Inbound: what it brings, in place of the dock's `load` and `make`. */
-  load?: LoadInit;
-  /** Inbound: describe each load it brings (overrides `load`). */
-  make?: (sim: Simulation) => LoadInit;
-  /**
-   * When it has to have left. A truck that leaves later counts in
-   * `<dock id>.leftLate`; it isn't sent off part-full (that is `maxDwell`).
-   */
-  leaveBy?: number;
-}
-
-/** What happened to one truck, in `dock.visits`. A time is missing until it happens. */
-export interface TruckVisit {
-  readonly id: string;
-  /** Booked time; missing for a truck that came by `interval`. */
-  readonly booked?: number;
-  readonly leaveBy?: number;
-  /** Loads it was booked with; missing when the booking doesn't say. */
-  readonly planned?: number;
-  /** True for a booked truck that never came (known from its booked time on). */
-  noShow?: boolean;
-  /** Reached the yard. */
-  arrived?: number;
-  /** Stood at the door, ready to be unloaded or loaded. */
-  docked?: number;
-  /** Finished, and began to pull away from the door. */
-  left?: number;
-  /** Loads taken off it so far. */
-  unloaded: number;
-  /** Loads put on it so far. */
-  loaded: number;
-}
+export type { DoorClosure, TruckAppointment, TruckVisit } from './truck.js';
 
 export interface TruckDockOptions {
   id: string;
@@ -75,6 +30,11 @@ export interface TruckDockOptions {
    * served in the order they arrive, not in the order they were booked.
    */
   appointments?: readonly TruckAppointment[];
+  /**
+   * Times the door takes no new truck (a repair, a door kept for something
+   * else). A truck already at the door is finished first.
+   */
+  closures?: readonly DoorClosure[];
   /** Time of the first arrival. Default 0. */
   firstAt?: number;
   /**
@@ -184,13 +144,13 @@ export class TruckDock implements FlowNode, BusySource {
     private readonly opts: TruckDockOptions,
   ) {
     this.id = assertId('TruckDock', opts);
-    warnUnknownKeys((m) => sim.warn(m), `TruckDock "${opts.id}"`, opts, ['id', 'position', 'yaw', 'mode', 'interval', 'appointments', 'firstAt', 'capacity', 'trailer', 'handlingTime', 'load', 'make', 'output', 'maxDwell', 'maneuverTime', 'unloadTo']);
+    warnUnknownKeys((m) => sim.warn(m), `TruckDock "${opts.id}"`, opts, ['id', 'position', 'yaw', 'mode', 'interval', 'appointments', 'closures', 'firstAt', 'capacity', 'trailer', 'handlingTime', 'load', 'make', 'output', 'maxDwell', 'maneuverTime', 'unloadTo']);
     const id = opts.id;
     warnUnknownKeys((m) => sim.warn(m), `TruckDock "${id}" trailer`, opts.trailer, ['length', 'width', 'height']);
     if (opts.mode !== 'inbound' && opts.mode !== 'outbound') throw new Error(`"${id}": mode must be "inbound" or "outbound" (got ${String(opts.mode)})`);
     assertPoint(id, 'position', opts.position, true);
     if (opts.interval === undefined) {
-      if (opts.appointments === undefined) throw new TypeError(`"${id}": interval is required (seconds between trucks), or appointments`);
+      if (opts.appointments === undefined) throw new TypeError(`"${id}": interval is required (seconds between trucks), or appointments (an empty list for a door that a TruckYard sends its trucks to)`);
     } else if (typeof opts.interval === 'number') assertPositive(id, 'interval', opts.interval);
     else {
       const err = checkDist(opts.interval, { nonNegative: true });
@@ -217,7 +177,8 @@ export class TruckDock implements FlowNode, BusySource {
       const l = { length: 1.2, width: 0.8, height: 1.2, ...opts.load };
       if (this.fitCount(l) === 0) throw new RangeError(`"${id}": load doesn't fit the trailer`);
     }
-    const booked = this.checkAppointments(opts.appointments);
+    const booked = checkAppointments(sim, `TruckDock "${id}"`, id, opts.appointments, [this]);
+    this.closures = checkClosures(sim, `TruckDock "${id}"`, id, opts.closures);
     sim.add(this);
     this.rng = sim.rngFor(`demand:${id}`);
     const interval = opts.interval;
@@ -228,58 +189,35 @@ export class TruckDock implements FlowNode, BusySource {
       };
       sim.at(opts.firstAt ?? 0, arrive);
     }
-    booked.forEach((a, i) => {
-      // Both drawn for every truck that has them, so one truck's luck doesn't move the next one's.
-      const missing = a.noShow !== undefined && this.rng.next() < a.noShow;
-      const late = a.late === undefined ? 0 : sample(a.late, this.rng);
-      const visit: TruckVisit = {
-        id: a.id ?? `${id}/${i + 1}`,
-        booked: a.at,
-        ...(a.leaveBy !== undefined && { leaveBy: a.leaveBy }),
-        ...(a.loads !== undefined && { planned: a.loads }),
-        unloaded: 0,
-        loaded: 0,
-      };
-      if (missing)
-        sim.at(Math.max(sim.time, a.at), () => {
-          visit.noShow = true;
-          this.visits.push(visit);
-          sim.metrics.mark(`${id}.noShows`, sim.time);
-        });
-      else sim.at(Math.max(sim.time, a.at + late), () => this.arrive({ visit, booking: a }));
+    bookTrucks(sim, this.rng, id, booked, {
+      arrive: (t) => this.arrive(t),
+      missing: (visit) => {
+        this.visits.push(visit);
+        sim.metrics.mark(`${id}.noShows`, sim.time);
+      },
     });
   }
 
-  private checkAppointments(list: readonly TruckAppointment[] | undefined): readonly TruckAppointment[] {
-    if (list === undefined) return [];
-    const id = this.id;
-    if (!Array.isArray(list)) throw new TypeError(`"${id}": appointments must be a list of { at, ... } (got ${JSON.stringify(list)})`);
-    const names = new Set<string>();
-    (list as readonly TruckAppointment[]).forEach((a, i) => {
-      const f = `appointments[${i}]`;
-      if (a === null || typeof a !== 'object' || Array.isArray(a)) throw new TypeError(`"${id}": ${f} must be { at, ... } (got ${JSON.stringify(a)})`);
-      warnUnknownKeys((m) => this.sim.warn(m), `TruckDock "${id}" ${f}`, a, ['id', 'at', 'late', 'noShow', 'loads', 'load', 'make', 'leaveBy']);
-      if (a.at === undefined) throw new TypeError(`"${id}": ${f}.at is required (the booked time in seconds)`);
-      assertNonNegative(id, `${f}.at`, a.at);
-      assertNonNegative(id, `${f}.leaveBy`, a.leaveBy);
-      if (a.leaveBy !== undefined && a.leaveBy <= a.at) throw new RangeError(`"${id}": ${f}.leaveBy must be after at (got ${a.leaveBy} for ${a.at})`);
-      if (a.noShow !== undefined && !(a.noShow >= 0 && a.noShow <= 1)) throw new RangeError(`"${id}": ${f}.noShow must be a number from 0 to 1 (got ${a.noShow})`);
-      assertInteger(id, `${f}.loads`, a.loads);
-      if (a.loads !== undefined && a.loads > this.capacity) throw new RangeError(`"${id}": ${f}.loads must be at most the dock's capacity, ${this.capacity} (got ${a.loads})`);
-      if (a.late !== undefined) {
-        const err = checkDist(a.late);
-        if (err) throw new Error(`"${id}": ${f}.late ${err} (got ${JSON.stringify(a.late)})`);
-      }
-      if (a.make !== undefined && typeof a.make !== 'function') throw new TypeError(`"${id}": ${f}.make must be a function`);
-      assertSizes(id, `${f}.load`, a.load);
-      if (this.mode === 'outbound' && (a.load !== undefined || a.make !== undefined)) throw new Error(`"${id}": ${f}: load and make are for inbound docks`);
-      if (a.load && !a.make && this.fitCount({ ...PALLET, ...a.load }) === 0) throw new RangeError(`"${id}": ${f}.load doesn't fit the trailer`);
-      if (a.id !== undefined && (typeof a.id !== 'string' || a.id === '')) throw new TypeError(`"${id}": ${f}.id must be a non-empty string`);
-      const name = a.id ?? `${id}/${i + 1}`;
-      if (names.has(name)) throw new Error(`"${id}": ${f}.id "${name}" is used twice`);
-      names.add(name);
-    });
-    return list;
+  private readonly closures: readonly DoorClosure[];
+
+  /** Why the door is closed now (the closure's `reason`, or "closed"); null while it is open. */
+  get closed(): string | null {
+    const t = this.sim.time;
+    for (const c of this.closures) if (t + 1e-9 >= c.from && t + 1e-9 < c.to) return c.reason ?? 'closed';
+    return null;
+  }
+
+  /** True when a truck could back up to the door now: nothing at it or waiting for it, open and not failed. */
+  get free(): boolean {
+    return this.phase === 'empty' && this.yard === 0 && !this.down && this.closed === null;
+  }
+
+  /** Send a truck to this door from elsewhere (a `TruckYard`). It counts as an arrival here. */
+  receive(truck: Truck): void {
+    this.yard++;
+    this.visits.push(truck.visit);
+    this.waiting.push(truck);
+    this.sim.metrics.mark(`${this.id}.arrivals`, this.sim.time);
   }
 
   /** A truck that isn't booked. */
@@ -454,7 +392,7 @@ export class TruckDock implements FlowNode, BusySource {
     const man = this.opts.maneuverTime ?? 60;
     switch (this.phase) {
       case 'empty':
-        if (this.yard > 0 && !this.down) {
+        if (this.yard > 0 && !this.down && this.closed === null) {
           // `yard` can be set from outside (an observed state): those trucks have no record yet, and were there first.
           this.truck = this.yard > this.waiting.length ? undefined : this.waiting.shift();
           this.yard--;
@@ -565,6 +503,7 @@ export class TruckDock implements FlowNode, BusySource {
         sim.metrics.stat(`${this.id}.lateness`).add(Math.max(0, t - v.leaveBy));
         if (t > v.leaveBy + 1e-9) sim.metrics.mark(`${this.id}.leftLate`, t);
       }
+      this.truck?.onLeft?.(v);
     }
     if (this.mode === 'outbound') {
       // Of capacity, or of how many fit if fewer; with mixed sizes, of the trailer's length if more.
@@ -648,10 +587,6 @@ const SILL = -0.3;
 export const RAMP_FOOT = 1.4;
 /** Speed of loads moving in and out of the trailer, in m/s. */
 const MOVE_SPEED = 1.2;
-
-/** A truck in the yard or at the door, with its booking if it has one. */
-type Truck = { visit: TruckVisit; booking?: TruckAppointment };
-const PALLET = { kind: 'pallet', length: 1.2, width: 0.8, height: 1.2 };
 
 type Way = [number, number, number];
 const seg = (a: Way, b: Way) => Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);

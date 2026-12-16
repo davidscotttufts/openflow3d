@@ -40,7 +40,9 @@ export {
   type FleetAssignObservation,
 } from './equipment/fleet.js';
 export { Palletizer, Depalletizer, palletPattern, type PalletStack, type PalletizerOptions, type DepalletizerOptions } from './equipment/palletizer.js';
-export { DOCK_HEIGHT, TruckDock, type TruckAppointment, type TruckDockOptions, type TruckVisit } from './equipment/dock.js';
+export { DOCK_HEIGHT, TruckDock, type DoorClosure, type TruckAppointment, type TruckDockOptions, type TruckVisit } from './equipment/dock.js';
+export { TruckYard, type TruckYardOptions, yardsOf } from './equipment/yard.js';
+export type { Truck } from './equipment/truck.js';
 export { VerticalLift, LiftInlet, type VerticalLiftOptions } from './equipment/lift.js';
 export { Crew, type CrewOptions, type CrewTask, type CrewMember, type CrewPolicy, type WaitingTask } from './equipment/crew.js';
 export { Buffer, type BufferOptions } from './equipment/buffer.js';

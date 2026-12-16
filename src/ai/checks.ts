@@ -2,6 +2,7 @@ import { busyTotals } from '../core/bottleneck.js';
 import { releasesOf } from '../core/demand.js';
 import { Crew } from '../core/equipment/crew.js';
 import { TruckDock } from '../core/equipment/dock.js';
+import { yardsOf } from '../core/equipment/yard.js';
 import { Sink } from '../core/equipment/sink.js';
 import { LoopSorter as Sorter } from '../core/equipment/sorter.js';
 import { Station } from '../core/equipment/station.js';
@@ -84,6 +85,7 @@ function openBacklogs(sim: Simulation): { orders: number; tasks: number; trucks:
     if (n instanceof Crew) tasks += n.waiting;
     else if (n instanceof TruckDock) trucks += n.yard;
   }
+  for (const y of yardsOf(sim)) trucks += y.waiting.length;
   return { orders, tasks, trucks };
 }
 

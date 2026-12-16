@@ -36,6 +36,16 @@ const load = {
     data: { type: 'object' },
   },
 };
+/** A truck booked to come to a dock or a yard. */
+const appointment = {
+  id: filled,
+  at: { type: 'number', minimum: 0, description: 'Booked arrival.' },
+  late: { ...dist, description: 'Seconds it arrives after `at`; below 0 is early.' },
+  noShow: { type: 'number', minimum: 0, maximum: 1, description: 'Chance that it never comes.' },
+  loads: { type: 'integer', minimum: 1 },
+  load,
+  leaveBy: { type: 'number', minimum: 0, description: 'When it has to have left.' },
+};
 const handler = { type: 'object', additionalProperties: false, properties: { speed: { type: 'number' }, accel: { type: 'number' }, handlingTime: { type: 'number' } } };
 const segment = {
   oneOf: [
@@ -259,24 +269,8 @@ export const scenarioJsonSchema = {
               yaw: { type: 'number' },
               mode: { enum: ['inbound', 'outbound'] },
               interval: dist,
-              appointments: {
-                type: 'array',
-                description: 'Trucks booked to come; times in seconds.',
-                items: {
-                  type: 'object',
-                  required: ['at'],
-                  additionalProperties: false,
-                  properties: {
-                    id: filled,
-                    at: { type: 'number', minimum: 0 },
-                    late: dist,
-                    noShow: { type: 'number', minimum: 0, maximum: 1 },
-                    loads: { type: 'integer', minimum: 1 },
-                    load,
-                    leaveBy: { type: 'number', minimum: 0 },
-                  },
-                },
-              },
+              appointments: { type: 'array', description: 'Trucks booked to come; times in seconds.', items: { type: 'object', required: ['at'], additionalProperties: false, properties: appointment } },
+              closures: { type: 'array', description: 'Times the door takes no new truck, in seconds.', items: { type: 'object', required: ['from', 'to'], additionalProperties: false, properties: { from: { type: 'number', minimum: 0 }, to: { type: 'number', exclusiveMinimum: 0 }, reason: { type: 'string' } } } },
               firstAt: { type: 'number', minimum: 0 },
               capacity: { type: 'integer', minimum: 1 },
               trailer: { type: 'object', additionalProperties: false, properties: { length: { type: 'number', exclusiveMinimum: 0 }, width: { type: 'number', exclusiveMinimum: 0 }, height: { type: 'number', exclusiveMinimum: 0 } } },
@@ -286,6 +280,27 @@ export const scenarioJsonSchema = {
               maxDwell: { type: 'number', minimum: 0 },
               maneuverTime: { type: 'number', minimum: 0 },
               unloadTo: { type: 'array', items: { type: 'number' }, minItems: 2, maxItems: 2 },
+            },
+          },
+          {
+            type: 'object',
+            description: 'One queue of trucks for a group of dock doors.',
+            required: ['type', 'id', 'doors'],
+            anyOf: [{ required: ['interval'] }, { required: ['appointments'] }],
+            additionalProperties: false,
+            properties: {
+              type: { const: 'yard' },
+              id: filled,
+              doors: { type: 'array', minItems: 1, items: filled },
+              appointments: {
+                type: 'array',
+                description: 'Trucks booked to come; times in seconds.',
+                items: { type: 'object', required: ['at'], additionalProperties: false, properties: { ...appointment, doors: { type: 'array', minItems: 1, items: filled }, direction: { enum: ['inbound', 'outbound'] } } },
+              },
+              interval: dist,
+              firstAt: { type: 'number', minimum: 0 },
+              serve: { enum: ['arrival', 'leaveBy'] },
+              doorChoice: { enum: ['listed', 'idle'] },
             },
           },
         ],

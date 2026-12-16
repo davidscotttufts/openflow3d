@@ -16,7 +16,8 @@ import { Fleet, type FleetPolicy } from '../core/equipment/fleet.js';
 import { type PolicyKind, type PolicyRef, makePolicy } from '../core/policy.js';
 import '../core/policies.js';
 import { Depalletizer, Palletizer } from '../core/equipment/palletizer.js';
-import { TruckDock } from '../core/equipment/dock.js';
+import { TruckDock, type TruckAppointment } from '../core/equipment/dock.js';
+import { TruckYard } from '../core/equipment/yard.js';
 import type { KpiDef } from '../core/export.js';
 import { failures } from '../core/failures.js';
 import type { BusySource, FlowNode, LoadInit } from '../core/load.js';
@@ -25,7 +26,7 @@ import type { Rng } from '../core/rng.js';
 import type { Simulation } from '../core/simulation.js';
 import { Timeline, type TimelineOptions } from '../core/timeline.js';
 import type { Track } from '../core/track.js';
-import type { KpiSpec, LoadSpec, PathSpec, ScenarioSpec } from './spec.js';
+import type { AppointmentSpec, KpiSpec, LoadSpec, PathSpec, ScenarioSpec } from './spec.js';
 import { ScenarioError } from './error.js';
 import { buildPath } from './build-path.js';
 
@@ -39,6 +40,8 @@ export interface BuiltScenario {
   releases: PickRelease[];
   /** Sorters, workstations, fleets, palletizers and docks. */
   equipment: (LoopSorter | Workstation | Fleet | Palletizer | Depalletizer | TruckDock)[];
+  /** Yards that share trucks out over a group of docks. */
+  yards: TruckYard[];
   orders: OrderStream[];
   /** The scenario's KPIs, ready to evaluate or record. */
   kpis: KpiDef[];
@@ -50,6 +53,10 @@ export interface BuiltScenario {
    */
   warnings: string[];
 }
+
+/** Booked trucks; each load is made anew, so a list of destinations draws one per load. */
+const booked = (list: AppointmentSpec[] | undefined, sim: Simulation): TruckAppointment[] | undefined =>
+  list?.map(({ load, ...a }) => ({ ...a, ...(load && { load: loadInit({ ...load, dest: undefined }), make: () => loadInit(load, sim) }) }));
 
 function loadInit(l: LoadSpec | undefined, sim?: Simulation, rng?: Rng): LoadInit {
   if (!l) return {};
@@ -83,7 +90,7 @@ export interface BuildOptions {
 export function assembleScenario(sim: Simulation, spec: ScenarioSpec, options: BuildOptions = {}): BuiltScenario {
   const pol = <T extends object>(kind: PolicyKind, id: string, ref: string | PolicyRef | undefined): T | undefined => (options.policy?.(kind, id) as T | undefined) ?? (ref !== undefined ? makePolicy<T>(kind, ref) : undefined);
   const nodes = new Map<string, FlowNode>();
-  const out: BuiltScenario = { spec, nodes, tracks: [], stations: [], aisles: [], releases: [], equipment: [], orders: [], kpis: [], warnings: [] };
+  const out: BuiltScenario = { spec, nodes, tracks: [], stations: [], aisles: [], releases: [], equipment: [], yards: [], orders: [], kpis: [], warnings: [] };
   const later: ((() => void) & { where: string })[] = [];
   const node = (id: string) => nodes.get(id) as FlowNode;
   const pos = (n: { position: [number, number, number]; yaw?: number }) => ({ position: vec3(...n.position), yaw: (n.yaw ?? 0) * DEG });
@@ -115,6 +122,7 @@ export function assembleScenario(sim: Simulation, spec: ScenarioSpec, options: B
   for (const [i, n] of spec.nodes.entries()) at(`nodes[${i}]`, () => {
     switch (n.type) {
       case 'crew':
+      case 'yard': // after its doors exist
         break;
       case 'track': {
         const t = sim.track({ id: n.id, path: buildPath(n.path), speed: n.speed, spacing: n.spacing, curveSpacing: n.curveSpacing, width: n.width, policy: n.policy, style: n.style, supports: n.supports, mergePolicy: n.mergePolicy, mergeWeight: n.mergeWeight, mergePriority: n.mergePriority });
@@ -243,7 +251,8 @@ export function assembleScenario(sim: Simulation, spec: ScenarioSpec, options: B
           ...pos(n),
           mode: n.mode,
           interval: iv,
-          appointments: n.appointments?.map(({ load, ...a }) => ({ ...a, ...(load && { make: () => loadInit(load, sim) }) })),
+          appointments: booked(n.appointments, sim),
+          closures: n.closures,
           firstAt: n.firstAt,
           capacity: n.capacity,
           handlingTime: n.handlingTime,
@@ -266,6 +275,8 @@ export function assembleScenario(sim: Simulation, spec: ScenarioSpec, options: B
   // Pass 2: connections, sources, stock.
   for (const f of later) at(f.where, f);
   for (const [i, n] of spec.nodes.entries()) at(`nodes[${i}]`, () => {
+    if (n.type === 'yard')
+      out.yards.push(new TruckYard(sim, { id: n.id, doors: n.doors.map((d) => nodes.get(d) as TruckDock), appointments: booked(n.appointments, sim), interval: n.interval, firstAt: n.firstAt, serve: n.serve, doorChoice: n.doorChoice }));
     if (n.type === 'track' && n.exits) (nodes.get(n.id) as Track).connect(...n.exits.map((e) => nodes.get(e)!));
     if (n.type === 'station' && n.output) (nodes.get(n.id) as Station).output = nodes.get(n.output);
     if (n.type === 'aisle') {

@@ -12,6 +12,7 @@ Each type of equipment is a class in `openflow3d` (core) and a node `type` in sc
 | `fleet` | `Fleet` | AMRs, AGVs or forklifts on a waypoint graph |
 | `palletizer` / `depalletizer` | `Palletizer` / `Depalletizer` | Build pallets from cases, or break them into cases |
 | `dock` | `TruckDock` | Inbound or outbound truck door |
+| `yard` | `TruckYard` | One queue of trucks for a group of docks |
 | `source` / `sink` | `Source` / `Sink` | Where loads enter and leave |
 | (code only) | `Buffer` | A waiting area with no travel time |
 | (code only) | `VerticalLift` | A vertical conveyor between levels |
@@ -233,6 +234,7 @@ Utilisation is the share of carriers that are loaded.
   - `loads` is how many it brings, or leaves with; by default, and at most, the dock's `capacity`. An inbound truck can have its own `load`.
   - `leaveBy` is when it has to have left. Leaving later is counted, not prevented: to send trucks off part-full, set `maxDwell`.
   - Trucks are served in the order they arrive, not the order they were booked. Lateness and no-shows are drawn when the dock is built, so a seed always gives the same trucks.
+- **Closed doors:** `closures` lists times the door takes no new truck: `[{ "from": 14400, "to": 18000, "reason": "leveler repair" }]`. A truck already at the door is finished first. `dock.closed` is the reason now, or null. For breakdowns, which stop the work at the door too, use `failures`.
 - **What happened to each truck:** `dock.visits` has a record per truck, booked or not: `id`, `booked`, `leaveBy`, `planned`, `noShow`, the times it `arrived`, `docked` and `left`, and the loads `unloaded` and `loaded` so far. `dock.visit` is the truck at the door. Booked trucks also give the counters `<id>.noShows` and `<id>.leftLate`, and the statistic `<id>.lateness` (seconds after `leaveBy`, 0 when in time).
 - **Inbound:** a truck is unloaded one load every `handlingTime` seconds onto `output`. Without an output the unloaded loads are removed (still counted in `<id>.loads`) and the dock raises a warning.
 - **Outbound:** a truck takes loads until it is full, or until `maxDwell` seconds have passed. It is full at `capacity` loads, or sooner when the trailer is full. Loads go in rows across the trailer and up, from the front. A load joins the last row if it is the same size and the row has room; otherwise it starts a new row behind it, if the trailer is deep enough. So with loads of one size a truck takes `dock.fits(size)` of them. With mixed sizes, a truck is also full as soon as it turns a load away for lack of room: that load is next, and nothing gets in ahead of it.
@@ -246,6 +248,23 @@ Utilisation is the share of carriers that are loaded.
 - **Pallets waiting for forklifts:** they stand on the floor. The forks slide into the pallet's openings, so forks and a waiting pallet overlap while a forklift is loading.
 - **Checks:** `interval` is a number above 0 or a distribution that averages more than 0 s (`{ const: 0 }` throws, as `0` does); `trailer` is `{ length?, width?, height? }`; `dock.fits(size)` throws unless `length`, `width` and `height` are all numbers above 0.
 - **Statistics:** `<id>.trucks`, `<id>.loads`, `<id>.fill` and `<id>.dwell`. `fill` is the share of the truck's room used: of `capacity`, or of the loads that fit if fewer. With mixed sizes, it is of `capacity`, or of the trailer's length the rows take up if that is more.
+
+## Truck yard
+
+```json
+{ "type": "dock", "id": "door-1", "position": [0, 0, 0], "mode": "inbound", "appointments": [], "output": "in" },
+{ "type": "dock", "id": "door-2", "position": [0, 0, 4], "mode": "inbound", "appointments": [], "output": "in" },
+{ "type": "yard", "id": "yard", "doors": ["door-1", "door-2"], "serve": "leaveBy",
+  "appointments": [{ "id": "north-1", "at": 600, "loads": 20, "leaveBy": 4200 }, { "id": "cold-1", "at": 900, "doors": ["door-2"] }] }
+```
+
+A yard holds one queue of trucks for a group of doors. A truck waits until a door that can take it is free: open, not failed, and with no truck at it. Give each door `"appointments": []`, so that it brings no trucks of its own.
+
+- **Trucks:** `appointments` as for a dock, plus `doors` (the ones it may go to) and, when the yard has doors of both kinds, `direction`. `interval` brings trucks that aren't booked; it needs doors of one kind. A door takes a truck only if its `capacity` covers the booked `loads` and its trailer fits the `load`.
+- **Which truck goes first:** `serve` is `"arrival"` (default) or `"leaveBy"`, soonest first. A truck that no free door can take doesn't hold up the ones behind it.
+- **Which door it gets:** `doorChoice` is `"listed"` (default: the first free one in `doors`) or `"idle"` (the one free the longest). In code, `choose(truck, doors)` decides it yourself.
+- **Figures:** counters `<id>.arrivals`, `<id>.trucks`, `<id>.noShows` and `<id>.leftLate`; statistics `<id>.wait` (seconds from arriving to being sent to a door), `<id>.yardMax` and `<id>.lateness`. `yard.visits` has each truck's record with its `door`, `yard.waiting` the trucks waiting now, and `yardsOf(sim)` every yard.
+- The yard isn't drawn: waiting trucks appear only at a door.
 
 ## Storage aisle
 
@@ -326,6 +345,7 @@ feed.connect(lift.inlet(0));
 
 Throughput counters are recorded with timestamps, so `sim.metrics.ratePerHour(name, now, window)` works on them (events after `now` don't count; times marked out of order are counted where they belong; `metrics.inc` and `mark` throw on a count that isn't a finite number). `toCSV` writes numbers to 15 significant digits, so 1e303 and 1e-7 come out as they are. A `KpiRecorder` whose `every` is under the step size records one row per step and warns. These counters are:
 - the sorter's `sorted`, `rejected`, `recirculated` and `inducted`;
+- the yard's `arrivals`, `trucks`, `noShows` and `leftLate`;
 - the dock's `arrivals`, `loads` and `trucks`, and with booked trucks `noShows` and `leftLate`;
 - the palletizer's `cases` and `pallets`;
 - the workstation's `picks`, `lines`, `orders` and `sources`.

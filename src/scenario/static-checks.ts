@@ -106,6 +106,12 @@ function reachable(spec: ScenarioSpec): StaticCheck {
         if (n.interval !== undefined || !n.appointments?.every((a) => a.load)) checkLoad(n.id, n.output, n.load);
         for (const a of n.appointments ?? []) checkLoad(n.id, n.output, a.load);
         break;
+      case 'yard':
+        for (const d of n.doors) {
+          const door = spec.nodes.find((x) => x.id === d);
+          if (door?.type === 'dock' && door.mode === 'inbound') for (const a of n.appointments ?? []) if (!a.doors || a.doors.includes(d)) checkLoad(n.id, door.output, a.load);
+        }
+        break;
       case 'palletizer':
         checkLoad(n.id, n.output, n.pallet);
         break;

@@ -112,6 +112,7 @@ export function sceneWork(scenario: object): SceneWork {
         arrivalsPerHour += n.rate !== undefined ? perHour(n.rate) : fromInterval(n.interval);
         break;
       case 'dock':
+      case 'yard':
         arrivalsPerHour += fromInterval(n.interval);
         break;
     }

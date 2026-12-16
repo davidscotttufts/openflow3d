@@ -24,7 +24,7 @@ const pointMsg = (v: unknown) => (Array.isArray(v) && v.length === 3 && v.every(
 const isXZ = (v: unknown) => Array.isArray(v) && v.length === 2 && v.every(isNum);
 
 const SEGMENTS = ['straight', 'arc', 'climb', 'to'];
-const NODE_TYPES = ['track', 'station', 'crew', 'aisle', 'source', 'sink', 'sorter', 'workstation', 'fleet', 'palletizer', 'depalletizer', 'dock'];
+const NODE_TYPES = ['track', 'station', 'crew', 'aisle', 'source', 'sink', 'sorter', 'workstation', 'fleet', 'palletizer', 'depalletizer', 'dock', 'yard'];
 
 const KNOWN: Record<string, string[]> = {
   scenario: ['version', 'name', 'description', 'seed', 'dt', 'duration', 'warmup', 'streams', 'nodes', 'demand', 'failures', 'kpis', 'equipment', '$schema'],
@@ -34,7 +34,8 @@ const KNOWN: Record<string, string[]> = {
   fleet: ['type', 'id', 'kind', 'vehicles', 'speed', 'handlingTime', 'patience', 'traffic', 'waypoints', 'lanes', 'homes', 'pickups', 'dropoffs', 'policy', 'carry'],
   palletizer: ['type', 'id', 'position', 'yaw', 'perLayer', 'layers', 'cycleTime', 'output', 'pallet', 'overhang'],
   depalletizer: ['type', 'id', 'position', 'yaw', 'cycleTime', 'cases', 'case', 'output', 'palletOutput'],
-  dock: ['type', 'id', 'position', 'yaw', 'mode', 'interval', 'appointments', 'firstAt', 'capacity', 'handlingTime', 'load', 'output', 'maxDwell', 'maneuverTime', 'unloadTo', 'trailer'],
+  yard: ['type', 'id', 'doors', 'appointments', 'interval', 'firstAt', 'serve', 'doorChoice'],
+  dock: ['type', 'id', 'position', 'yaw', 'mode', 'interval', 'appointments', 'closures', 'firstAt', 'capacity', 'handlingTime', 'load', 'output', 'maxDwell', 'maneuverTime', 'unloadTo', 'trailer'],
   station: ['type', 'id', 'position', 'yaw', 'capacity', 'processTime', 'output', 'slotPitch', 'columns', 'operator', 'operatorAt', 'crew', 'crewPriority', 'crewSkill'],
   crew: ['type', 'id', 'home', 'size', 'speed', 'route', 'returnHome', 'policy', 'shifts', 'breaks', 'fatigue', 'learning', 'skills', 'walkGraph'],
   aisle: ['type', 'id', 'position', 'yaw', 'levels', 'bays', 'depth', 'lifts', 'liftLoads', 'bayPitch', 'levelHeight', 'firstLevel', 'transferHeight', 'slotDepth', 'frontLength', 'bufferCapacity', 'queueCapacity', 'shuttle', 'lift', 'output', 'fill', 'policy'],
@@ -266,6 +267,59 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
       return [];
     }
     return v.filter((x, j) => (isObj(x) ? true : (err(`${path}[${j}]`, 'must be an object'), false))) as Obj[];
+  };
+
+  const nodes = s.nodes as unknown[];
+  /** Which yard each dock belongs to. */
+  const yardOf = new Map<string, string>();
+  /** Booked trucks of a dock (`doors` is the dock itself) or of a yard. */
+  const appointments = (n: Obj, p: string, doors: Obj[]) => {
+    if (n.appointments === undefined) return;
+    if (!Array.isArray(n.appointments)) return err(`${p}.appointments`, 'must be a list of { at, ... }');
+    const yard = n.type === 'yard';
+    const room = (d: Obj) => (isNum(d.capacity) ? d.capacity : 26);
+    const names = new Map<string, number>();
+    n.appointments.forEach((a: unknown, j: number) => {
+      const q = `${p}.appointments[${j}]`;
+      if (!isObj(a)) return err(q, 'must be { at, ... }');
+      closed(a, ['id', 'at', 'late', 'noShow', 'loads', 'load', 'leaveBy', ...(yard ? ['doors', 'direction'] : [])], q);
+      if (a.id !== undefined && (typeof a.id !== 'string' || a.id === '')) err(`${q}.id`, 'must be a non-empty string');
+      else {
+        const name = (a.id as string | undefined) ?? `${String(n.id)}/${j + 1}`;
+        if (names.has(name)) err(`${q}.id`, `"${name}" is already the truck at appointments[${names.get(name)}]`);
+        else names.set(name, j);
+      }
+      if (a.at === undefined) err(`${q}.at`, 'is required (the booked time in seconds)');
+      positive(a, 'at', q, { min: 0 });
+      positive(a, 'leaveBy', q, { min: 0 });
+      if (isNum(a.at) && isNum(a.leaveBy) && a.leaveBy <= a.at) err(`${q}.leaveBy`, 'must be after at');
+      if (a.late !== undefined) {
+        const m = checkDist(a.late);
+        if (m) err(`${q}.late`, m);
+      }
+      if (a.noShow !== undefined && !(isNum(a.noShow) && a.noShow >= 0 && a.noShow <= 1)) err(`${q}.noShow`, 'must be a number from 0 to 1');
+      positive(a, 'loads', q, { int: true, min: 1 });
+      load(a.load, `${q}.load`);
+      let able = doors;
+      if (yard) {
+        if (a.direction !== undefined && a.direction !== 'inbound' && a.direction !== 'outbound') return err(`${q}.direction`, 'must be "inbound" or "outbound"');
+        if (a.doors !== undefined) {
+          if (!Array.isArray(a.doors) || !a.doors.length) return err(`${q}.doors`, 'must be a non-empty list of dock ids');
+          const mine = Array.isArray(n.doors) ? n.doors : [];
+          a.doors.forEach((d, k) => mine.includes(d) || err(`${q}.doors[${k}]`, `"${String(d)}" is not one of the yard's doors`));
+          able = able.filter((d) => (a.doors as unknown[]).includes(d.id));
+        }
+        if (a.direction === undefined && new Set(able.map((d) => d.mode)).size > 1) return err(`${q}.direction`, 'is required ("inbound" or "outbound"), as the truck could go to doors of both kinds');
+        if (a.direction !== undefined && able.length) {
+          able = able.filter((d) => d.mode === a.direction);
+          if (!able.length) return err(`${q}.direction`, `none of its doors is ${String(a.direction)}`);
+        }
+      }
+      if (!able.length) return;
+      const most = Math.max(...able.map(room));
+      if (isNum(a.loads) && a.loads > most) err(`${q}.loads`, `must be at most the ${yard ? "largest door's" : "dock's"} capacity, ${most}`);
+      if (able[0]!.mode === 'outbound' && a.load !== undefined) err(`${q}.load`, 'is for inbound docks');
+    });
   };
 
   const checkPolicy = (v: unknown, kind: PolicyKind, path: string) => {
@@ -572,36 +626,21 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
         if (n.mode !== 'inbound' && n.mode !== 'outbound') err(`${p}.mode`, 'must be "inbound" or "outbound"');
         if (n.interval !== undefined) gap(n.interval, `${p}.interval`);
         else if (n.appointments === undefined) err(`${p}.interval`, 'is required (seconds between trucks), or appointments');
-        if (n.appointments !== undefined) {
-          if (!Array.isArray(n.appointments)) err(`${p}.appointments`, 'must be a list of { at, ... }');
-          else {
-            const names = new Map<string, number>();
-            n.appointments.forEach((a: unknown, j: number) => {
-              const q = `${p}.appointments[${j}]`;
-              if (!isObj(a)) return err(q, 'must be { at, ... }');
-              closed(a, ['id', 'at', 'late', 'noShow', 'loads', 'load', 'leaveBy'], q);
-              if (a.id !== undefined && (typeof a.id !== 'string' || a.id === '')) err(`${q}.id`, 'must be a non-empty string');
-              else {
-                const name = (a.id as string | undefined) ?? `${String(n.id)}/${j + 1}`;
-                if (names.has(name)) err(`${q}.id`, `"${name}" is already the truck at appointments[${names.get(name)}]`);
-                else names.set(name, j);
+        appointments(n, p, [n]);
+        if (n.closures !== undefined) {
+          if (!Array.isArray(n.closures)) err(`${p}.closures`, 'must be a list of { from, to, reason? }');
+          else
+            n.closures.forEach((c: unknown, j: number) => {
+              const q = `${p}.closures[${j}]`;
+              if (!isObj(c)) return err(q, 'must be { from, to, reason? }');
+              closed(c, ['from', 'to', 'reason'], q);
+              for (const k of ['from', 'to']) {
+                if (c[k] === undefined) err(`${q}.${k}`, 'is required (seconds)');
+                positive(c, k, q, { min: 0 });
               }
-              if (a.at === undefined) err(`${q}.at`, 'is required (the booked time in seconds)');
-              positive(a, 'at', q, { min: 0 });
-              positive(a, 'leaveBy', q, { min: 0 });
-              if (isNum(a.at) && isNum(a.leaveBy) && a.leaveBy <= a.at) err(`${q}.leaveBy`, 'must be after at');
-              if (a.late !== undefined) {
-                const m = checkDist(a.late);
-                if (m) err(`${q}.late`, m);
-              }
-              if (a.noShow !== undefined && !(isNum(a.noShow) && a.noShow >= 0 && a.noShow <= 1)) err(`${q}.noShow`, 'must be a number from 0 to 1');
-              positive(a, 'loads', q, { int: true, min: 1 });
-              const most = isNum(n.capacity) ? n.capacity : 26;
-              if (isNum(a.loads) && a.loads > most) err(`${q}.loads`, `must be at most the dock's capacity, ${most}`);
-              load(a.load, `${q}.load`);
-              if (n.mode === 'outbound' && a.load !== undefined) err(`${q}.load`, 'is for inbound docks');
+              if (isNum(c.from) && isNum(c.to) && c.to <= c.from) err(`${q}.to`, 'must be after from');
+              if (c.reason !== undefined && typeof c.reason !== 'string') err(`${q}.reason`, 'must be a string');
             });
-          }
         }
         positive(n, 'firstAt', p, { min: 0 });
         positive(n, 'capacity', p, cap);
@@ -618,6 +657,33 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
         }
         if (n.mode === 'outbound' && (n.output !== undefined || n.load !== undefined)) err(p, 'an outbound dock takes loads; output and load are for inbound docks');
         break;
+      case 'yard': {
+        unknownKeys(n, 'yard', p);
+        const doors: Obj[] = [];
+        if (!Array.isArray(n.doors) || !n.doors.length) err(`${p}.doors`, 'must be a non-empty list of dock ids');
+        else
+          n.doors.forEach((d: unknown, j: number) => {
+            const q = `${p}.doors[${j}]`;
+            ref(d, q, ['dock']);
+            if ((n.doors as unknown[]).indexOf(d) !== j) err(q, `"${String(d)}" is listed twice`);
+            else if (typeof d === 'string') {
+              const other = yardOf.get(d);
+              if (other !== undefined) err(q, `"${d}" already belongs to the yard "${other}"`);
+              else yardOf.set(d, String(n.id));
+              const door = nodes.find((x) => isObj(x) && x.id === d && x.type === 'dock');
+              if (door) doors.push(door as Obj);
+            }
+          });
+        if (n.interval !== undefined) {
+          gap(n.interval, `${p}.interval`);
+          if (new Set(doors.map((d) => d.mode)).size > 1) err(`${p}.interval`, 'needs doors of one kind, inbound or outbound; use appointments with a direction, or a yard for each');
+        } else if (n.appointments === undefined) err(`${p}.appointments`, 'is required (trucks booked to come), or interval');
+        positive(n, 'firstAt', p, { min: 0 });
+        if (n.serve !== undefined && n.serve !== 'arrival' && n.serve !== 'leaveBy') err(`${p}.serve`, 'must be "arrival" or "leaveBy"');
+        if (n.doorChoice !== undefined && n.doorChoice !== 'listed' && n.doorChoice !== 'idle') err(`${p}.doorChoice`, 'must be "listed" or "idle"');
+        appointments(n, p, doors);
+        break;
+      }
       default:
         err(`${p}.type`, `must be one of ${NODE_TYPES.join(', ')}${typeof n.type === 'string' ? suggest(n.type, NODE_TYPES) : ''}`);
     }

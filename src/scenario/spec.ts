@@ -264,6 +264,25 @@ export interface AppointmentSpec {
   load?: LoadSpec;
   /** When it has to have left; later counts in `<dock>.leftLate`. */
   leaveBy?: number;
+  /** In a yard: the doors it may go to. Default any that can take it. */
+  doors?: string[];
+  /** In a yard with doors of both kinds: which kind it needs. */
+  direction?: 'inbound' | 'outbound';
+}
+/** One queue of trucks for a group of dock doors. */
+export interface YardSpec {
+  type: 'yard';
+  id: string;
+  /** Docks, each with `appointments: []` so it brings no trucks of its own. */
+  doors: string[];
+  appointments?: AppointmentSpec[];
+  /** Seconds between trucks that aren't booked. Needs doors of one kind. */
+  interval?: Dist;
+  firstAt?: number;
+  /** Which waiting truck goes first. Default "arrival". */
+  serve?: 'arrival' | 'leaveBy';
+  /** Which free door it gets: the first listed (default), or the one free the longest. */
+  doorChoice?: 'listed' | 'idle';
 }
 /** A truck dock door: inbound trucks are unloaded, outbound trucks are loaded. */
 export interface DockSpec {
@@ -276,6 +295,8 @@ export interface DockSpec {
   interval?: Dist;
   /** Trucks booked to come, with their own times and loads. */
   appointments?: AppointmentSpec[];
+  /** Times (seconds) the door takes no new truck, and why. */
+  closures?: { from: number; to: number; reason?: string }[];
   firstAt?: number;
   capacity?: number;
   handlingTime?: number;
@@ -299,7 +320,8 @@ export type NodeSpec =
   | FleetSpec
   | PalletizerSpec
   | DepalletizerSpec
-  | DockSpec;
+  | DockSpec
+  | YardSpec;
 
 export interface OrdersSpec {
   type: 'orders';
