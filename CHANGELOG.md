@@ -22,6 +22,7 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
 - **A real ONNX model, checked in CI:** `examples/onnx/` dispatches AMRs with a network trained in scikit-learn and run by ONNX Runtime. It makes the same decisions as the same weights as JSON. See docs/learning.md.
 - **Docs:** the site's menu lists Equipment records, Sizing a line and Proofs; docs/equipment.md says where an aisle's feeding track must end for a longer `queueCapacity`; `scripts/validation.mjs` no longer drops the "Loads conserved" paragraph when it rewrites docs/validation.md.
 - **Page scripts are about 0.8 KiB smaller (gzipped):** the tabs that indent three.js's shader source are left out of the standalone files. What they draw is unchanged.
+- **Showcase page:** the keys 1 to 4 change the view without clicking the 3D view first. Space pauses when the 3D view has the focus (it paused and resumed at once). Ctrl, Cmd and Alt shortcuts are left to the browser. In a narrow window the control bar no longer covers the figures or the introduction.
 - **docs/api.md says how the API may grow during the release candidate:** additions only, a large one as an experimental entry point of its own.
 
 ## 1.0.0-rc.7 (2026-12-15)

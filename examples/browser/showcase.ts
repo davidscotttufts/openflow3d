@@ -324,12 +324,19 @@ function fitPlan() {
   view.controls.target.add(move);
   view.controls.update();
 }
-// The panel about the selected load goes under the control bar, however many rows that has.
-new ResizeObserver(() => {
-  const r = $('bar').getBoundingClientRect();
-  const above = r.height > 0 && r.top + r.bottom < innerHeight;
-  $('info').style.setProperty('--info-top', above ? `${Math.round(r.bottom + 8)}px` : '120px');
-}).observe($('bar'));
+// Panels clear each other however many rows they have: in a narrow window the control bar sits above
+// the figures and the introduction ends above the bar; in a wide one the panel about the selected load
+// goes under the bar.
+const layout = new ResizeObserver(() => {
+  const css = document.documentElement.style;
+  const proof = $('proof').getBoundingClientRect();
+  if (proof.height) css.setProperty('--bar-bottom', `${Math.round(innerHeight - proof.top + 8)}px`);
+  const bar = $('bar').getBoundingClientRect();
+  const above = bar.height > 0 && bar.top + bar.bottom < innerHeight;
+  css.setProperty('--info-top', above ? `${Math.round(bar.bottom + 8)}px` : '120px');
+  css.setProperty('--hero-max', above || !bar.height ? 'none' : `${Math.max(160, Math.round(bar.top - 24))}px`);
+});
+for (const el of [document.documentElement, $('bar'), $('proof')]) layout.observe(el);
 for (const b of document.querySelectorAll<HTMLButtonElement>('[data-nav]')) {
   b.onclick = () => {
     setNav(b.dataset.nav === 'pan');
@@ -450,7 +457,17 @@ function sync() {
 
 document.addEventListener('keydown', (e) => {
   if ((e.target as HTMLElement).closest('dialog, select, input')) return;
-  if (e.key === ' ') {
+  if (e.ctrlKey || e.metaKey || e.altKey) return; // the browser's own shortcuts
+  // With the focus on the 3D view, the view has already taken Space and 1 to 4 itself.
+  const taken = e.defaultPrevented;
+  const mode = (['orbit', 'plan', 'ride', 'walk'] as const)[Number(e.key) - 1];
+  if (mode && !taken) {
+    e.preventDefault();
+    document.querySelector<HTMLButtonElement>(`[data-view="${mode}"]`)!.click();
+    // The walk keys are the view's own, so it needs the focus.
+    if (mode === 'walk') container.querySelector('canvas')?.focus({ preventScroll: true });
+  } else if (e.key === ' ') {
+    if (taken) return sync();
     e.preventDefault();
     $('play').click();
   } else if (e.key === 'Escape') {

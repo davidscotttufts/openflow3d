@@ -90,13 +90,13 @@
 
   body.clean .glass { display: none !important; }
   @media (max-width: 1100px) {
-    #bar { max-width: none; left: 16px; right: 16px; top: auto; bottom: 120px; justify-content: flex-start; }
+    #bar { max-width: none; left: 16px; right: 16px; top: auto; bottom: var(--bar-bottom, 120px); justify-content: flex-start; }
     #proof { grid-template-columns: repeat(4, 1fr); row-gap: 8px; }
-    #hero { width: min(380px, calc(100vw - 32px)); }
+    #hero { width: min(460px, calc(100vw - 32px)); max-height: var(--hero-max, none); overflow: auto; }
     #hero h1 { font-size: 22px; }
   }
   @media (max-width: 700px) {
-    #bar { bottom: 84px; padding: 6px; gap: 6px; }
+    #bar { bottom: var(--bar-bottom, 84px); padding: 6px; gap: 6px; }
     #bar .label, #bottlenecks, #restart, #link, #bar [data-speed="1"], #bar [data-heat="congestion"], #res { display: none; }
     #bar .row { justify-content: flex-start; gap: 6px; }
     button { padding: 4px 8px; }
