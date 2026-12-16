@@ -909,5 +909,37 @@
     "YardLook": "interface",
     "YardOptions": "interface",
     "yardSurface": "function"
+  },
+  "./operations": {
+    "AppointmentSpec": "interface",
+    "assertOperations": "function",
+    "buildOperations": "function",
+    "BuiltOperations": "interface",
+    "DockDoor": "class",
+    "DockDoorOptions": "interface",
+    "DoorClosure": "interface",
+    "DoorSpec": "interface",
+    "operationsJsonSchema": "const",
+    "OperationsSpec": "interface",
+    "operationsTimeline": "function",
+    "PickArea": "class",
+    "PickAreaOptions": "interface",
+    "pickAreasOf": "function",
+    "PickAreaSpec": "interface",
+    "PickOrdersSpec": "interface",
+    "PickPlace": "interface",
+    "runOperations": "function",
+    "Truck": "interface",
+    "TruckAppointment": "interface",
+    "TruckVisit": "interface",
+    "TruckYard": "class",
+    "TruckYardOptions": "interface",
+    "validateOperations": "function",
+    "validateOperationsKpis": "function",
+    "yardsOf": "function",
+    "YardSpec": "interface"
+  },
+  "./operations/three": {
+    "pickAreaRenderer": "const"
   }
 }
