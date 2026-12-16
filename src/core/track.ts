@@ -216,9 +216,12 @@ export class Track implements FlowNode {
   }
 
   /**
-   * True when there is room at the start for the whole load: it enters with
-   * its centre at the start and must be able to move fully onto this track,
-   * so it never stands across a junction.
+   * True when there is room at the start for the load, which enters with its
+   * centre there. At a plain start (fed by a source, or by one track with no
+   * other exit) loads follow each other at their length plus the spacing. At a
+   * merge, a divert or an equipment output the load must also be able to move
+   * fully onto this track, so it never stands across a junction or in the
+   * equipment's next load.
    */
   canAccept(load: LoadSize): boolean {
     if (this.down || this.startHeld(load)) return false;
@@ -228,10 +231,22 @@ export class Track implements FlowNode {
     return room >= (this.plainStart() ? 0 : Math.max(load.length / 2, this.junctionClear(load))) - EPS;
   }
 
-  /** Nothing crosses this track's start: no track leads in, or one does and this is its only exit. */
+  /** Set by a `Source` that outputs here. */
+  private sourceFed = false;
+  private plain = false;
+  /** The simulation's route cache when `plain` was worked out: a new one means the graph changed. */
+  private plainAt: unknown = null;
+
+  /** Nothing else stands or crosses at this track's start: only sources lead in, or one track whose only exit this is. */
   private plainStart(): boolean {
-    const f = this.feeders;
-    return !f.length || (f.length === 1 && (f[0] as Track).exits.length === 1);
+    if (this.plainAt !== this.sim['routeCache']) {
+      this.plainAt = this.sim['routeCache'];
+      const f = this.feeders;
+      this.plain = f.length ? f.length === 1 && (f[0] as Track).exits.length === 1 : this.sourceFed;
+      // Equipment holds its next load at the start.
+      if (this.plain) for (const n of this.sim.nodes) if (!(n instanceof Track) && ((n as { output?: unknown }).output === this || n.outlets?.().includes(this))) this.plain = false;
+    }
+    return this.plain;
   }
 
   /** True if `load` would start inside a merge zone another approach holds against it (a short approach whose start lies in the merge). */

@@ -1,3 +1,5 @@
+/** An id or a name: not empty, as the validator has it. Its type leaves `minLength` out, so the exported type of the schema stays as released. */
+const filled = { type: 'string', minLength: 1 } as { readonly type: 'string' };
 /** JSON Schema (2020-12) for scenario files, for editor completion and checks. */
 const dist = {
   description: 'Seconds (or a count): a number, or a distribution object.',
@@ -75,7 +77,7 @@ export const scenarioJsonSchema = {
             additionalProperties: false,
             properties: {
               type: { const: 'track' },
-              id: { type: 'string' },
+              id: filled,
               path,
               speed: { type: 'number', exclusiveMinimum: 0 },
               spacing: { type: 'number', minimum: 0, maximum: 100, description: 'Gap in metres kept between queued loads (SCENARIO_LIMITS.maxSpacing at most). Default 0.05.' },
@@ -96,7 +98,7 @@ export const scenarioJsonSchema = {
             additionalProperties: false,
             properties: {
               type: { const: 'station' },
-              id: { type: 'string' },
+              id: filled,
               position: point,
               yaw: { type: 'number' },
               capacity: { type: 'integer', minimum: 1 },
@@ -118,7 +120,7 @@ export const scenarioJsonSchema = {
             description: 'A pool of people who walk to the stations that name it as their crew.',
             properties: {
               type: { const: 'crew' },
-              id: { type: 'string' },
+              id: filled,
               home: point,
               size: { type: 'integer', minimum: 1, maximum: 2000 },
               speed: { type: 'number', exclusiveMinimum: 0, description: 'Walking speed in m/s. Default 1.2.' },
@@ -139,7 +141,7 @@ export const scenarioJsonSchema = {
             additionalProperties: false,
             properties: {
               type: { const: 'aisle' },
-              id: { type: 'string' },
+              id: filled,
               position: point,
               yaw: { type: 'number' },
               levels: { type: 'integer', minimum: 1, maximum: 200 },
@@ -166,9 +168,9 @@ export const scenarioJsonSchema = {
             type: 'object',
             required: ['type', 'id', 'output'],
             additionalProperties: false,
-            properties: { type: { const: 'source' }, id: { type: 'string' }, output: { type: 'string' }, interval: dist, rate, limit: { type: 'integer', minimum: 1 }, load },
+            properties: { type: { const: 'source' }, id: filled, output: { type: 'string' }, interval: dist, rate, limit: { type: 'integer', minimum: 1 }, load },
           },
-          { type: 'object', required: ['type', 'id'], additionalProperties: false, properties: { type: { const: 'sink' }, id: { type: 'string' }, position: point } },
+          { type: 'object', required: ['type', 'id'], additionalProperties: false, properties: { type: { const: 'sink' }, id: filled, position: point } },
           {
             type: 'object',
             description: 'Closed-loop tilt-tray or cross-belt sorter. Inducts are node ids that tracks lead into.',
@@ -176,14 +178,14 @@ export const scenarioJsonSchema = {
             additionalProperties: false,
             properties: {
               type: { const: 'sorter' },
-              id: { type: 'string' },
+              id: filled,
               path,
               carriers: { type: 'integer', minimum: 1, maximum: 20000 },
               pitch: { type: 'number', exclusiveMinimum: 0 },
               speed: { type: 'number', exclusiveMinimum: 0 },
               style: { enum: ['tilt-tray', 'cross-belt'] },
               maxLaps: { type: 'integer', minimum: 1 },
-              inducts: { type: 'array', minItems: 1, items: { type: 'object', required: ['id', 'at'], additionalProperties: false, properties: { id: { type: 'string' }, at: { type: 'number', minimum: 0 }, capacity: { type: 'integer', minimum: 1 }, place: { type: 'array', items: { type: 'number' }, minItems: 2, maxItems: 2 } } } },
+              inducts: { type: 'array', minItems: 1, items: { type: 'object', required: ['id', 'at'], additionalProperties: false, properties: { id: filled, at: { type: 'number', minimum: 0 }, capacity: { type: 'integer', minimum: 1 }, place: { type: 'array', items: { type: 'number' }, minItems: 2, maxItems: 2 } } } },
               chutes: { type: 'array', minItems: 1, items: { type: 'object', required: ['at', 'to'], additionalProperties: false, properties: { at: { type: 'number', minimum: 0 }, to: { type: 'string' }, reject: { type: 'boolean' } } } },
               policy,
             },
@@ -195,7 +197,7 @@ export const scenarioJsonSchema = {
             additionalProperties: false,
             properties: {
               type: { const: 'workstation' },
-              id: { type: 'string' },
+              id: filled,
               position: point,
               yaw: { type: 'number' },
               orderPorts: { type: 'integer', minimum: 1 },
@@ -216,7 +218,7 @@ export const scenarioJsonSchema = {
             additionalProperties: false,
             properties: {
               type: { const: 'fleet' },
-              id: { type: 'string' },
+              id: filled,
               kind: { enum: ['amr', 'agv', 'forklift'] },
               vehicles: { type: 'integer', minimum: 1, maximum: 2000 },
               speed: { type: 'number', exclusiveMinimum: 0 },
@@ -226,8 +228,8 @@ export const scenarioJsonSchema = {
               waypoints: { type: 'object', additionalProperties: point },
               lanes: { type: 'array', minItems: 1, items: { type: 'array', minItems: 2, maxItems: 3, prefixItems: [{ type: 'string' }, { type: 'string' }, { const: 'one-way' }] } },
               homes: { type: 'array', items: { type: 'string' } },
-              pickups: { type: 'array', minItems: 1, items: { type: 'object', required: ['id', 'at'], additionalProperties: false, properties: { id: { type: 'string' }, at: { type: 'string' }, capacity: { type: 'integer', minimum: 1 }, place: { type: 'array', items: { type: 'number' }, minItems: 2, maxItems: 2 }, queueHeading: { type: 'number' } } } },
-              dropoffs: { type: 'array', minItems: 1, items: { type: 'object', required: ['id', 'at', 'output'], additionalProperties: false, properties: { id: { type: 'string' }, at: { type: 'string' }, output: { type: 'string' }, place: { type: 'array', items: { type: 'number' }, minItems: 2, maxItems: 2 } } } },
+              pickups: { type: 'array', minItems: 1, items: { type: 'object', required: ['id', 'at'], additionalProperties: false, properties: { id: filled, at: { type: 'string' }, capacity: { type: 'integer', minimum: 1 }, place: { type: 'array', items: { type: 'number' }, minItems: 2, maxItems: 2 }, queueHeading: { type: 'number' } } } },
+              dropoffs: { type: 'array', minItems: 1, items: { type: 'object', required: ['id', 'at', 'output'], additionalProperties: false, properties: { id: filled, at: { type: 'string' }, output: { type: 'string' }, place: { type: 'array', items: { type: 'number' }, minItems: 2, maxItems: 2 } } } },
               carry: { type: 'object', additionalProperties: false, properties: { ahead: { type: 'number' }, height: { type: 'number' } } },
               policy,
             },
@@ -236,13 +238,13 @@ export const scenarioJsonSchema = {
             type: 'object',
             required: ['type', 'id', 'position'],
             additionalProperties: false,
-            properties: { type: { const: 'palletizer' }, id: { type: 'string' }, position: point, yaw: { type: 'number' }, perLayer: { type: 'integer', minimum: 1 }, layers: { type: 'integer', minimum: 1 }, cycleTime: { type: 'number', minimum: 0 }, output: { type: 'string' }, pallet: load, overhang: { enum: ['warn', 'refuse'], description: 'A case bigger than the pallet: stack it anyway with a warning (default), or refuse it.' } },
+            properties: { type: { const: 'palletizer' }, id: filled, position: point, yaw: { type: 'number' }, perLayer: { type: 'integer', minimum: 1 }, layers: { type: 'integer', minimum: 1 }, cycleTime: { type: 'number', minimum: 0 }, output: { type: 'string' }, pallet: load, overhang: { enum: ['warn', 'refuse'], description: 'A case bigger than the pallet: stack it anyway with a warning (default), or refuse it.' } },
           },
           {
             type: 'object',
             required: ['type', 'id', 'position'],
             additionalProperties: false,
-            properties: { type: { const: 'depalletizer' }, id: { type: 'string' }, position: point, yaw: { type: 'number' }, cycleTime: { type: 'number', minimum: 0 }, cases: { type: 'integer', minimum: 1 }, case: load, output: { type: 'string' }, palletOutput: { type: 'string' } },
+            properties: { type: { const: 'depalletizer' }, id: filled, position: point, yaw: { type: 'number' }, cycleTime: { type: 'number', minimum: 0 }, cases: { type: 'integer', minimum: 1 }, case: load, output: { type: 'string' }, palletOutput: { type: 'string' } },
           },
           {
             type: 'object',
@@ -251,7 +253,7 @@ export const scenarioJsonSchema = {
             additionalProperties: false,
             properties: {
               type: { const: 'dock' },
-              id: { type: 'string' },
+              id: filled,
               position: point,
               yaw: { type: 'number' },
               mode: { enum: ['inbound', 'outbound'] },
@@ -278,7 +280,7 @@ export const scenarioJsonSchema = {
         additionalProperties: false,
         properties: {
           type: { const: 'orders' },
-          id: { type: 'string' },
+          id: filled,
           rate,
           lines: dist,
           skus: { type: 'object', required: ['count'], additionalProperties: false, properties: { count: { type: 'integer', minimum: 1 }, zipf: { type: 'number', minimum: 0 } } },
@@ -307,7 +309,7 @@ export const scenarioJsonSchema = {
         type: 'object',
         required: ['node', 'id', 'version', 'digest'],
         additionalProperties: false,
-        properties: { node: { type: 'string', description: 'A node id.' }, id: { type: 'string', description: 'The equipment record id.' }, version: { type: 'string' }, digest: { type: 'string', description: 'SHA-256 of the record.' } },
+        properties: { node: { type: 'string', minLength: 1, description: 'A node id.' } as { readonly type: 'string'; readonly description: 'A node id.' }, id: { type: 'string', minLength: 1, description: 'The equipment record id.' } as { readonly type: 'string'; readonly description: 'The equipment record id.' }, version: filled, digest: { type: 'string', description: 'SHA-256 of the record.' } },
       },
     },
     kpis: {
@@ -316,7 +318,7 @@ export const scenarioJsonSchema = {
         type: 'object',
         required: ['name'],
         additionalProperties: false,
-        properties: { name: { type: 'string' }, count: { type: 'string' }, rate: { type: 'string' }, mean: { type: 'string' }, utilisation: { type: 'string' } },
+        properties: { name: filled, count: { type: 'string' }, rate: { type: 'string' }, mean: { type: 'string' }, utilisation: { type: 'string' } },
       },
     },
   },

@@ -56,11 +56,11 @@ describe('merge policies', () => {
     }
   }, 60_000);
 
-  it('the figures docs/equipment.md gives for 0°/90° with mixed sizes: first-come 190 against 8, alternate 110 against 88', async () => {
+  it('the figures docs/equipment.md gives for 0°/90° with mixed sizes: first-come 190 against 8, alternate 99 against 98', async () => {
     const docs = readFileSync(new URL('../docs/equipment.md', import.meta.url), 'utf8');
     const first = (await run([0, 90])).got;
     const alt = (await run([0, 90], 'alternate')).got;
-    expect([first, alt]).toEqual([[190, 8], [110, 88]]);
+    expect([first, alt]).toEqual([[190, 8], [99, 98]]);
     expect(docs).toContain(`${first[0]} loads against ${first[1]} in 5 minutes`);
     expect(docs).toContain(`gives ${alt[0]} against ${alt[1]} in the same case`);
   }, 60_000);

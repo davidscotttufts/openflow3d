@@ -114,7 +114,7 @@ describe('validation against analytic equipment capacity', { timeout: 60_000 }, 
     }
   });
 
-  it('conveyor: queued loads sit at pitch = length + spacing; free flow = speed / (1.5 length + spacing)', async () => {
+  it('conveyor: queued loads sit at pitch = length + spacing; a full belt carries speed / (length + spacing)', async () => {
     for (const [v, len, sp] of [[1, 0.6, 0.05], [0.5, 0.4, 0.2], [2, 0.6, 0.1]] as const) {
       // Accumulation behind a station that never finishes.
       const a = new Simulation({ seed: 1, dt: 0.01 });
@@ -124,12 +124,11 @@ describe('validation against analytic equipment capacity', { timeout: 60_000 }, 
       await runYielding(a, 120);
       expect(belt.loads.length).toBeGreaterThan(20);
       for (let i = 1; i < belt.loads.length; i++) expect(belt.loads[i - 1]!.s - belt.loads[i]!.s).toBeCloseTo(len + sp, 6);
-      // Free flow from a saturated source: a load enters with its centre at the
-      // start and needs room to move fully on, so loads enter 1.5 lengths + spacing apart.
+      // A saturated source: loads enter one behind the other at their length plus the spacing.
       const f = new Simulation({ seed: 1, dt: 0.01 });
       const t = f.track({ id: 't', path: Path.line(vec3(0, 1, 0), vec3(20, 1, 0)), speed: v, spacing: sp }).connect(new Sink(f, { id: 'out' }));
       new Source(f, { id: 'src', output: t, interval: 0.001, make: () => ({ length: len }) });
-      const expected = (3600 * v) / (1.5 * len + sp);
+      const expected = (3600 * v) / (len + sp);
       const r = (await rate(f, 'out.consumed', 60, 900)) / expected;
       expect(r).toBeGreaterThan(0.97); // up to a couple of steps of latency per load
       expect(r).toBeLessThanOrEqual(1.002);
