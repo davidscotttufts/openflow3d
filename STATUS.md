@@ -34,17 +34,17 @@ Round 7 found the MCP duration cap (C), queue bounds (C+), `fitDistribution` (Bâ
 
 ## Bundle sizes
 
-Sizes on main c25aa4e (with #134) and the version bumped to rc.7 (`npm run build`). Two bundles are within 2 KiB of their budgets, so the next feature that lands in them needs trims or a decision:
+Sizes of the main branch on December 15, 2026, after the shader indentation came out (`npm run build`). `openwop-viewer.js` is within 2 KiB of its budget, so the next feature that lands in it needs trims or a decision:
 
 | Bundle | Size (gzipped) | Budget |
 |---|---|---|
-| `openflow3d.js` | 308.5 KiB | 310 KiB |
-| `openwop-viewer.js` | 284.2 KiB | 285 KiB |
-| `scene-cinema.js` (new since rc.7) | 352.8 KiB | 358 KiB |
-| `scene-evidence.js` | 278.0 KiB | 287 KiB |
-| `scene.js` | 274.8 KiB | 285 KiB |
-| `view.js` | 255.9 KiB | 285 KiB |
-| `mcp-app.js` | 255.6 KiB | 285 KiB |
+| `openflow3d.js` | 307.9 KiB | 310 KiB |
+| `openwop-viewer.js` | 283.5 KiB | 285 KiB |
+| `scene-cinema.js` (new since rc.7) | 352.0 KiB | 358 KiB |
+| `scene-evidence.js` | 277.2 KiB | 287 KiB |
+| `scene.js` | 274.1 KiB | 285 KiB |
+| `view.js` | 255.2 KiB | 285 KiB |
+| `mcp-app.js` | 254.9 KiB | 285 KiB |
 | `worker.js` | 66.4 KiB | 80 KiB |
 | `openflow3d-tools.js` | 37.6 KiB | 40 KiB |
 

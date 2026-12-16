@@ -68,6 +68,14 @@ const noLiveFleet = {
     b.onLoad({ filter: /[\\/]src[\\/]three[\\/]live\.ts$/ }, () => ({ contents: 'export const liveFleetRenderer = () => null;', loader: 'js' }));
   },
 };
+// three.js keeps its shaders as strings, which esbuild doesn't minify. Drop the tabs that
+// indent their lines: GLSL ignores them, and it takes about 0.9 KiB off each gzipped script.
+const shaderIndent = {
+  name: 'shader-indent',
+  setup(b) {
+    b.onLoad({ filter: /[\\/]three[\\/]build[\\/]three\.(module|core)\.js$/ }, (a) => ({ contents: readFileSync(a.path, 'utf8').replace(/\\n(?:\\t)+/g, '\\n'), loader: 'js' }));
+  },
+};
 const pages = new Set(['scene.js', 'scene-evidence.js', 'scene-cinema.js', 'openwop-viewer.js', 'mcp-app.js', 'view.js']);
 let over = false;
 let provided = new Set();
@@ -85,7 +93,7 @@ for (const [entry, file, globalName] of entries) {
     logLevel: 'error',
     // Not an ES module: give modules that resolve files against their own URL the page's URL.
     define: { 'import.meta.url': 'document.baseURI' },
-    plugins: file === 'openflow3d.js' ? [noWebGPU, toolsOutPlugin] : file === 'openflow3d-tools.js' ? [shareGlobalPlugin(root)] : pages.has(file) ? [noWebGPU, noDraco, noLiveFleet] : [noWebGPU],
+    plugins: [shaderIndent, ...(file === 'openflow3d.js' ? [noWebGPU, toolsOutPlugin] : file === 'openflow3d-tools.js' ? [shareGlobalPlugin(root)] : pages.has(file) ? [noWebGPU, noDraco, noLiveFleet] : [noWebGPU])],
     metafile: true,
   });
   if (file === 'openflow3d.js') {

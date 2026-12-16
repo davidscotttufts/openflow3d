@@ -40,6 +40,11 @@ jobs:
       - run: npm run demo
       - run: npm run docs
       - run: npm run check:react18
+      # A trained ONNX model in ONNX Runtime, decision by decision against the same weights as JSON.
+      - name: ONNX model dispatches a fleet
+        run: |
+          npm install --no-save --no-audit --no-fund onnxruntime-web@1.31
+          node examples/onnx/run.mjs
       # The StackBlitz starter, built against this commit's library (not the npm release).
       - name: Starter builds against this commit
         run: |

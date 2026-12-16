@@ -100,6 +100,43 @@ describe('MQTT connection: robustness', () => {
     }
   });
 
+  it('closes and reconnects when the broker stops answering; any traffic counts as an answer', () => {
+    vi.useFakeTimers();
+    try {
+      const { sockets, FakeSocket } = fakeSocket();
+      const statuses: string[] = [];
+      const conn = connectMqtt('ws://b', { topics: ['#'], keepAlive: 20, onMessage: () => {}, onStatus: (s, d) => statuses.push(`${s}${d ? `: ${d}` : ''}`), WebSocket: FakeSocket, reconnect: 1 });
+      const pings = (i: number) => sockets[i].sent.filter((p: Uint8Array) => p[0] === 0xc0).length;
+      sockets[0].onopen();
+      sockets[0].onmessage(buf([0x20, 2, 0, 0]));
+      vi.advanceTimersByTime(10_000);
+      sockets[0].onmessage(buf([0xd0, 0])); // PINGRESP
+      vi.advanceTimersByTime(10_000);
+      sockets[0].onmessage(buf([0x30, 4, 0, 1, 116, 49])); // a message instead of a PINGRESP
+      vi.advanceTimersByTime(10_000);
+      expect(pings(0)).toBe(3);
+      expect(conn.open).toBe(true);
+      // Silence from here: the next ping is due at 40 s.
+      vi.advanceTimersByTime(9_999);
+      expect(conn.open).toBe(true);
+      vi.advanceTimersByTime(1);
+      expect(conn.open).toBe(false);
+      expect(statuses.slice(-2)).toEqual(['error: no answer from the broker for 10 s', 'closed']);
+      expect(pings(0)).toBe(3);
+      vi.advanceTimersByTime(1000);
+      expect(sockets).toHaveLength(2);
+      // The new connection starts afresh.
+      sockets[1].onopen();
+      sockets[1].onmessage(buf([0x20, 2, 0, 0]));
+      vi.advanceTimersByTime(10_000);
+      expect(pings(1)).toBe(1);
+      expect(conn.open).toBe(true);
+      conn.close();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('still reconnects after an ordinary drop', () => {
     vi.useFakeTimers();
     try {

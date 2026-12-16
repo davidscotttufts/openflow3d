@@ -124,7 +124,7 @@ export interface StorageAisleOptions {
   liftLoads?: number;
   /** In-rack buffer positions per level, each direction. Default 2. */
   bufferCapacity?: number;
-  /** Infeed and outfeed queue positions at the front. Default 3. */
+  /** Infeed and outfeed queue positions at the front, 0.7 m apart: end the feeding track at x = -(1.2 + 0.7 × (queueCapacity - 1)) in the aisle's frame, or further out. Default 3. */
   queueCapacity?: number;
   /** Where retrieved loads are sent. */
   output?: FlowNode;
