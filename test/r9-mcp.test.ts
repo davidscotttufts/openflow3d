@@ -226,7 +226,9 @@ describe('connectMqtt keep-alive timers', () => {
       expect(vi.getTimerCount()).toBe(1);
       expect(subscribes(sockets[0])).toBe(1);
       expect(statuses.filter((st) => st === 'open')).toHaveLength(1);
-      vi.advanceTimersByTime(2100); // a PINGREQ every keepAlive / 2 = 1 s
+      vi.advanceTimersByTime(1050); // a PINGREQ every keepAlive / 2 = 1 s
+      sockets[0].onmessage({ data: new Uint8Array([0xd0, 0]).buffer }); // PINGRESP: without it the link counts as dead
+      vi.advanceTimersByTime(1050);
       expect(pings(sockets[0])).toBe(2);
       conn.close();
       expect(vi.getTimerCount()).toBe(0);
