@@ -4,7 +4,7 @@ openflow3d ships an [MCP](https://modelcontextprotocol.io) server, so an AI
 assistant (Claude Code, Claude Desktop, Copilot, Cursor and others) can write,
 check, run and size scenarios for you:
 
-The full tool set below is in openflow3d 1.0.0-rc.7, on npm as `openflow3d@next`
+The full tool set below is in openflow3d 1.0.0-rc.8, on npm as `openflow3d@next`
 (the `latest` tag, 1.0.0-rc.2, has an older server with only five of these tools):
 
 ```sh
@@ -13,7 +13,7 @@ claude mcp add openflow3d -- npx -y -p openflow3d@next openflow3d-mcp
 
 For other clients, the command is `npx -y -p openflow3d@next openflow3d-mcp`
 (stdio transport). From a clone of GitHub `main` (`npm ci && npm run build`), it
-is `node /path/to/openflow3d/bin/openflow3d-mcp.mjs`; changes since rc.7 are under
+is `node /path/to/openflow3d/bin/openflow3d-mcp.mjs`; changes since rc.8 are under
 "Unreleased" in the [CHANGELOG](../CHANGELOG.md).
 
 | Tool | What it does |

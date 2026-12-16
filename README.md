@@ -12,7 +12,7 @@
 
 [![Scenes from a film of one simulated distribution centre: a truck reverses onto a dock, the roof lifts off the building, a person picks an order, a robot builds a pallet, a forklift loads the trailer, and the whole site with trucks at its docks](docs/media/film.webp)](https://davidscotttufts.github.io/openflow3d/film.html)
 
-A 102-second film of one simulation, made with [`openflow3d/cinema`](docs/cinema.md) (experimental, not on npm yet). [Open it live](https://davidscotttufts.github.io/openflow3d/cinema.html) to take the camera or change the operation. <sub>Truck, forklift and pallet models: CC BY 4.0, [credits](https://davidscotttufts.github.io/openflow3d/film.html#credits).</sub>
+A 102-second film of one simulation, made with [`openflow3d/cinema`](docs/cinema.md) (experimental, in `openflow3d@next`). [Open it live](https://davidscotttufts.github.io/openflow3d/cinema.html) to take the camera or change the operation. <sub>Truck, forklift and pallet models: CC BY 4.0, [credits](https://davidscotttufts.github.io/openflow3d/film.html#credits).</sub>
 
 openflow3d is an open-source (Apache-2.0) **discrete-event simulation engine and real-time 3D renderer, built as one thing**, for conveyors, automated storage, shuttles, lifts, sorters, robots, workstations and the loads moving between them.
 
@@ -149,7 +149,7 @@ new FlowView({ container, source, models, lighting: 'studio' });
 
 A clone of this repository is ready for coding agents: [AGENTS.md](AGENTS.md) and [CLAUDE.md](CLAUDE.md) say how the project works and what a change must keep, [.mcp.json](.mcp.json) declares the MCP server, and `.claude/skills/` has step-by-step procedures with helper scripts. Ask the agent to bring your own plant in: `openflow3d import plan.dxf` (see `--list-layers`) turns a CAD plan into a scenario, `openflow3d check` catches modelling mistakes before you trust a figure, and `openflow3d models add` brings in your 3D models. See [Working with coding agents](docs/agents-harness.md) and the [scenario cookbook](docs/cookbook/README.md).
 
-These commands are in `openflow3d@next` (1.0.0-rc.7). The `latest` tag, 1.0.0-rc.2, predates them; use `@next` or a clone (`git clone https://github.com/davidscotttufts/openflow3d && cd openflow3d && npm install && npm run build`).
+These commands are in `openflow3d@next` (1.0.0-rc.8). The `latest` tag, 1.0.0-rc.2, predates them; use `@next` or a clone (`git clone https://github.com/davidscotttufts/openflow3d && cd openflow3d && npm install && npm run build`).
 
 ## Embed it, or render a video
 

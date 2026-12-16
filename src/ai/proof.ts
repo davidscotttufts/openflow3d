@@ -26,7 +26,7 @@ import { FlowMonitor, type CheckStatus, sanityChecks } from './checks.js';
 import { type Conservation, conservation, conservationLine } from './conservation.js';
 
 /** The engine version a proof records: the same string as `VERSION` in openflow3d (a test keeps them equal). */
-export const PROOF_ENGINE = '1.0.0-rc.7';
+export const PROOF_ENGINE = '1.0.0-rc.8';
 const ENGINE = PROOF_ENGINE;
 
 /** The proof format this module writes and reads. */

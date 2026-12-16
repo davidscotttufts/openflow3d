@@ -9,10 +9,10 @@ npx openflow3d import plan.dxf -o plan.json
 npx openflow3d build plan.json -o plan.html
 ```
 
-This page describes `import` as of openflow3d 1.0.0-rc.7, on npm as `openflow3d@next`
+This page describes `import` as of openflow3d 1.0.0-rc.8, on npm as `openflow3d@next`
 (`npx openflow3d@next import …`). The `latest` tag (1.0.0-rc.2) has an older `import`, without
 `--list-layers`, stable ids or the other behaviour this page describes. `--version` says which you have;
-a clone of GitHub `main` adds "(source checkout)" to it. Changes since rc.7 are under "Unreleased" in
+a clone of GitHub `main` adds "(source checkout)" to it. Changes since rc.8 are under "Unreleased" in
 the [CHANGELOG](../CHANGELOG.md).
 
 ## What it reads

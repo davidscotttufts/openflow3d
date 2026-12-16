@@ -1,16 +1,16 @@
 # Status
 
-Where openflow3d stands, December 15, 2026 (main at c25aa4e, release 1.0.0-rc.7). Plans are in [ROADMAP.md](ROADMAP.md), open work in [TODO.md](TODO.md) and changes in [CHANGELOG.md](CHANGELOG.md).
+Where openflow3d stands, December 16, 2026 (main at fad4c30, release 1.0.0-rc.8). Plans are in [ROADMAP.md](ROADMAP.md), open work in [TODO.md](TODO.md) and changes in [CHANGELOG.md](CHANGELOG.md).
 
 ## Summary
 
-- **Release:** 1.0 release candidate. 1.0.0-rc.7 is on npm on the `next` tag, with rounds 7, 8 and 9's fixes and the features below. The `latest` tag still points at `1.0.0-rc.2`.
+- **Release:** 1.0 release candidate. 1.0.0-rc.8 is the current release, published to the `next` tag, with rounds 7, 8 and 9's fixes and the features below. The `latest` tag still points at `1.0.0-rc.2`.
 - **New in rc.7:** delivery routes (`openflow3d/delivery`, #133): a multi-stop load plan unloaded stop by stop, with rehandles counted per stop, pallet and compartment, and `openflow3d deliver` ([docs/delivery.md](docs/delivery.md)). A load conservation check (#132): `conservation(sim)`, a "loads conserved" check on every seed of a proof, and a count at the end of `openflow3d run` ([docs/proof.md](docs/proof.md)). A resource-state recorder and `<GanttChart>` (#134): `recordStates(sim)` logs each station, shuttle, lift, vehicle and person's state over time, `openflow3d run --states` writes it, and the React kit draws it ([docs/gantt.md](docs/gantt.md)). Smaller page scripts (#131). The showcase semi-truck's fifth wheel sits under the 1.2 m trailer floor (#138).
-- **On main since rc.7:** films of a simulation (`openflow3d/cinema`, experimental): a camera path, trucks that dock, a cutaway building, a yard and a furnished hall, people and a sky, all read from simulation time, with the caller's own theme and models, and `openflow3d build --cinema` ([docs/cinema.md](docs/cinema.md)). Not graded yet.
+- **New in rc.8:** films of a simulation (`openflow3d/cinema`, experimental): a camera path, trucks that dock, a cutaway building, a yard and a furnished hall, people and a sky, all read from simulation time, with the caller's own theme and models, and `openflow3d build --cinema` ([docs/cinema.md](docs/cinema.md)). Not graded yet. A full belt now carries its ideal rate (#146), `connectMqtt` notices a dead link, and a real ONNX model is checked in CI (#144).
 - **AI roadmap:** phases 0–6 are implemented. Two items stay open: checking the MCP Apps view in two real hosts, and a published benchmark of assistant-built scenarios (see TODO.md).
 - **Quality loop:** every feature is graded A to F by independent graders who haven't seen the fixes. The gaps are fixed with a test that fails on the old code. Nine rounds have run; every finding of rounds 7, 8 and 9 has a fix on main (#112–#130, #136). Round 10, which would confirm round 9's fixes, has not started: the maintainer decided to release what is on main first.
-- **Tests:** 1,918 in 186 files, all passing (main with the cinema module and its look, December 15); rc.7 had 1,861 in 182. `npm run check` (typecheck, build, tests, API and docs checks) gates every merge.
-- **Results:** the example scenarios' KPIs (the golden snapshot) only change by a decision recorded in the CHANGELOG. The latest such change was #117 (round 7's divert fix). Rounds 8 and 9 changed no results.
+- **Tests:** 1,923 in 186 files, all passing (rc.8, December 16); rc.7 had 1,861 in 182. `npm run check` (typecheck, build, tests, API and docs checks) gates every merge.
+- **Results:** the example scenarios' KPIs (the golden snapshot) only change by a decision recorded in the CHANGELOG. The latest such change was #117 (round 7's divert fix). #146 (belt capacity, rc.8) leaves them unchanged, but a model with busy belts can give other figures, and an older proof of one may need writing again.
 
 ## Grading rounds 7 to 9
 
@@ -24,7 +24,7 @@ Round 7 found the MCP duration cap (C), queue bounds (C+), `fitDistribution` (B�
 
 ## Measured
 
-- Waiting times within 0.5% of queueing theory for M/M/1, M/D/1, M/G/1, M/M/2 and tandem queues (docs/validation.md). Re-run with rc.7: every table identical.
+- Waiting times within 0.5% of queueing theory for M/M/1, M/D/1, M/G/1, M/M/2 and tandem queues (docs/validation.md). Re-run with rc.8: every table identical.
 - Dispatch study, 30 held-out seeds, corridor with reservation traffic: 69.2 → 75.2 loads/h, +6.0 [3.9, 8.0]. With PIBT traffic: +33.6 [20.0, 47.2].
 - PIBT grid: 1.85×, 5.14×, 7.73× and 4.10× the loads of reservation at 8, 16, 24 and 32 vehicles. The fleet-wide stall is at most 4.4 s. A single vehicle stands still for up to 24, 58, 124 and 194 s.
 - Fulfilment centre: 3 simulated hours in 11.5 s on one core.
@@ -40,7 +40,7 @@ Sizes of the main branch on December 15, 2026, after the shader indentation came
 |---|---|---|
 | `openflow3d.js` | 308.0 KiB | 310 KiB |
 | `openwop-viewer.js` | 284.0 KiB | 285 KiB |
-| `scene-cinema.js` (new since rc.7) | 352.0 KiB | 358 KiB |
+| `scene-cinema.js` (new in rc.8) | 352.0 KiB | 358 KiB |
 | `scene-evidence.js` | 277.7 KiB | 287 KiB |
 | `scene.js` | 274.1 KiB | 285 KiB |
 | `view.js` | 255.2 KiB | 285 KiB |

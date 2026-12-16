@@ -1,19 +1,20 @@
 # To do
 
-Open work for openflow3d, as of December 15, 2026. The current state is in [STATUS.md](STATUS.md), and longer-term plans in [ROADMAP.md](ROADMAP.md).
+Open work for openflow3d, as of December 16, 2026. The current state is in [STATUS.md](STATUS.md), and longer-term plans in [ROADMAP.md](ROADMAP.md).
 
 ## Grading rounds
 
 - [x] Round 7 (main 5a2c92c): all six areas graded, every finding fixed (#112–#118)
 - [x] Round 8 (main 4d8be21): all six areas graded with break-the-code checks, every finding fixed (#119–#124)
 - [x] Round 9: all six areas graded again, every finding fixed (#126–#130, #136), plus slimmer page scripts (#131) and the demo page (#137)
-- [ ] Round 10: not started, by the maintainer's decision; 1.0.0-rc.7 releases what is on main
+- [ ] Round 10: not started, by the maintainer's decision; 1.0.0-rc.7 and 1.0.0-rc.8 release what is on main
 - [ ] Stop when a round finds no real bugs, only nits and the items under "Needs the maintainer"
 
 ## Known limitations
 
 - [ ] The synth module's Chrome figure ("262 of 326 loads visible") and the browser rows of docs/performance.md haven't been re-measured in a real browser with a GPU
 - [ ] At full load a merge passes about 53% of a belt's rate, a divert 57% even with every load going straight on, and a 90° corner between two belts 70% (docs/equipment.md, "Capacity")
+- [ ] Loads can overlap where a buffer feeds its output track, and at a 2-place station with 1.2 m loads (seen in a probe while working on #146; both were there before it). Not yet pinned by a test
 
 ## Needs the maintainer
 
@@ -22,5 +23,5 @@ Open work for openflow3d, as of December 15, 2026. The current state is in [STAT
 - [ ] Test the WebGPU renderer on a machine with a GPU (graded B without one)
 - [ ] Publish `openflow3d-gym` to PyPI, and attach a versioned results file to a release
 - [ ] Find a site for the first published calibration against real data
-- [ ] Decide when npm `latest` moves off 1.0.0-rc.2 (1.0.0-rc.7 is on `next`)
+- [ ] Decide when npm `latest` moves off 1.0.0-rc.2 (1.0.0-rc.8 is on `next`)
 - [ ] Bundle headroom: `openwop-viewer.js` is at 284.0 of 285 KiB (1.0 KiB left) and `openflow3d.js` at 308.0 of 310 KiB (2.0 KiB left). A large feature in either needs trims or a budget decision
