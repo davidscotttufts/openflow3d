@@ -225,7 +225,13 @@ export class Track implements FlowNode {
     const last = this.loads[this.loads.length - 1];
     if (!last) return true;
     const room = last.s - last.length / 2 - this.spacing - load.length / 2 - this.bendGap(last, load);
-    return room >= Math.max(load.length / 2, this.junctionClear(load)) - EPS;
+    return room >= (this.plainStart() ? 0 : Math.max(load.length / 2, this.junctionClear(load))) - EPS;
+  }
+
+  /** Nothing crosses this track's start: no track leads in, or one does and this is its only exit. */
+  private plainStart(): boolean {
+    const f = this.feeders;
+    return !f.length || (f.length === 1 && (f[0] as Track).exits.length === 1);
   }
 
   /** True if `load` would start inside a merge zone another approach holds against it (a short approach whose start lies in the merge). */
