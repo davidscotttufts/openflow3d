@@ -38,14 +38,14 @@ const split = (code) => {
   const body = code.replace(/^import [\s\S]*?from '[^']+';\s*$/gm, (m) => (imports.push(m), ''));
   return { imports, body };
 };
-const SUBPATHS = ['three', 'react', 'r3f', 'assets', 'embed', 'worker', 'ai', 'data', 'synth', 'delivery', 'cinema'];
+const SUBPATHS = ['three', 'react', 'r3f', 'assets', 'embed', 'worker', 'ai', 'data', 'synth', 'delivery', 'cinema', 'operations', 'operations/three'];
 
 const dir = mkdtempSync(join(tmpdir(), 'of3d-snippets-'));
 let failed = 0;
 try {
   // 1. Type-check every page as a strict module against src/.
   const paths = { openflow3d: [join(root, 'src/core/index.ts')] };
-  for (const s of SUBPATHS) paths[`openflow3d/${s}`] = [join(root, `src/${s}/index.ts`)];
+  for (const s of SUBPATHS) paths[`openflow3d/${s}`] = [join(root, s === 'operations/three' ? `src/${s}.ts` : `src/${s}/index.ts`)];
   const tsFiles = pages.map((p, i) => {
     const { imports, body } = split(p.code);
     const file = join(dir, `page${i}.ts`);

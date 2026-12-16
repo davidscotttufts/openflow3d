@@ -84,6 +84,7 @@
       "position?: Vec3"
     ],
     "BuildOptions": [
+      "dock?: (sim: Simulation, options: TruckDockOptions) => TruckDock | undefined",
       "policy?: (kind: PolicyKind, id: string) => object | undefined"
     ],
     "buildPath": [
@@ -341,6 +342,8 @@
       "onArrive?: (sim: Simulation, person: number) => void",
       "onDone?: (sim: Simulation, person: number) => void",
       "priority?: number",
+      "then?: (sim: Simulation, person: number) => CrewTask | null | undefined",
+      "via?: readonly Vec3[] | ((from: Vec3) => readonly Vec3[])",
       "work: number | ((sim: Simulation) => number)"
     ],
     "cylinder": [
@@ -646,7 +649,8 @@
       "id: string",
       "outlets?: () => readonly FlowNode[]",
       "poseOf: (load: Load, out: Pose) => Pose",
-      "routeCost?: number"
+      "routeCost?: number",
+      "solids?: () => readonly { length: number; width: number; height: number; at: { x: number; y: number; z: number; yaw: number; }; }[]"
     ],
     "FORKLIFT_BODY": [
       "VehicleBody"
@@ -5697,6 +5701,293 @@
     ],
     "yardSurface": [
       "(scene: Object3D, o: Pick<BuildingShellOptions, \"x0\" | \"x1\" | \"z0\" | \"z1\">, opts?: { color?: number; size?: number; }) => Mesh"
+    ]
+  },
+  "./operations": {
+    "AppointmentSpec": [
+      "at: number",
+      "direction?: \"both\" | \"inbound\" | \"outbound\"",
+      "doors?: string[]",
+      "id?: string",
+      "late?: Dist",
+      "leaveBy?: number",
+      "load?: LoadSpec",
+      "loads?: number",
+      "noShow?: number",
+      "takes?: number"
+    ],
+    "assertOperations": [
+      "(input: unknown, scenario: unknown) => OperationsSpec"
+    ],
+    "buildOperations": [
+      "(sim: Simulation, scenario: unknown, operations: unknown, options?: BuildOptions) => BuiltOperations"
+    ],
+    "BuiltOperations": [
+      "aisles: StorageAisle[]",
+      "doors: DockDoor[]",
+      "equipment: (LoopSorter | Workstation | Fleet | Palletizer | Depalletizer | TruckDock)[]",
+      "kpis: KpiDef[]",
+      "nodes: Map<string, FlowNode>",
+      "operations: OperationsSpec",
+      "orders: OrderStream[]",
+      "pickAreas: PickArea[]",
+      "releases: PickRelease[]",
+      "spec: ScenarioSpec",
+      "stations: Station[]",
+      "tracks: Track[]",
+      "warnings: string[]",
+      "yards: TruckYard[]"
+    ],
+    "DockDoor": [
+      "new (sim: Simulation, options: DockDoorOptions) => DockDoor",
+      "accept: (load: Load) => void",
+      "busy: BusyTracker",
+      "busyTimes: (now: number) => Iterable<[string, number]>",
+      "canAccept: (load: LoadSize) => boolean",
+      "capacity: number",
+      "closed: string",
+      "docked: boolean",
+      "down: boolean",
+      "fits: (load: LoadSize) => number",
+      "frame: Frame",
+      "free: boolean",
+      "id: string",
+      "isMoving: (load: Load) => boolean",
+      "kind: \"both\" | \"inbound\" | \"outbound\"",
+      "loads: Load[]",
+      "mode: \"inbound\" | \"outbound\"",
+      "outlets: () => readonly FlowNode[]",
+      "output: FlowNode",
+      "packing: (load: LoadSize) => { across: number; up: number; deep: number; turned: boolean; pitchAcross: number; pitchDeep: number; height: number; }",
+      "poseOf: (load: Load, out: Pose) => Pose",
+      "receive: (truck: Truck) => void",
+      "rng: Rng",
+      "sim: Simulation",
+      "step: () => void",
+      "trailer: { readonly length: number; readonly width: number; readonly height: number; }",
+      "truckPosition: number",
+      "utilisation: () => number",
+      "visit: TruckVisit",
+      "visits: TruckVisit[]",
+      "yard: number"
+    ],
+    "DockDoorOptions": [
+      "appointments?: readonly TruckAppointment[]",
+      "capacity?: number",
+      "closures?: readonly DoorClosure[]",
+      "firstAt?: number",
+      "handlingTime?: number",
+      "id: string",
+      "interval?: Dist",
+      "load?: LoadInit",
+      "make?: (sim: Simulation) => LoadInit",
+      "maneuverTime?: number",
+      "maxDwell?: number",
+      "mode: \"both\" | \"inbound\" | \"outbound\"",
+      "output?: FlowNode",
+      "position: Vec3",
+      "trailer?: { length?: number; width?: number; height?: number; }",
+      "unloadTo?: [x: number, z: number]",
+      "yaw?: number"
+    ],
+    "DoorClosure": [
+      "from: number",
+      "reason?: string",
+      "to: number"
+    ],
+    "DoorSpec": [
+      "appointments?: AppointmentSpec[]",
+      "closures?: { from: number; to: number; reason?: string; }[]",
+      "interval?: Dist",
+      "mode?: \"both\""
+    ],
+    "operationsJsonSchema": [
+      "Record<string, unknown>"
+    ],
+    "OperationsSpec": [
+      "$schema?: string",
+      "description?: string",
+      "docks?: Record<string, DoorSpec>",
+      "kpis?: KpiSpec[]",
+      "name?: string",
+      "operations: 1",
+      "orders?: PickOrdersSpec[]",
+      "pickAreas?: PickAreaSpec[]",
+      "yards?: YardSpec[]"
+    ],
+    "operationsTimeline": [
+      "(scenario: unknown, operations: unknown, opts?: TimelineOptions) => Timeline<BuiltOperations>"
+    ],
+    "PickArea": [
+      "new (sim: Simulation, opts: PickAreaOptions) => PickArea",
+      "accept: (_load: Load) => void",
+      "add: (order: Order) => void",
+      "aislePitch: number",
+      "aisles: number",
+      "back: number",
+      "backlog: Order[]",
+      "bayPitch: number",
+      "bays: number",
+      "canAccept: (_load: LoadSize) => boolean",
+      "crossAisle: number",
+      "desk: readonly [number, number]",
+      "frame: Frame",
+      "id: string",
+      "levels: number",
+      "locate: (sku: string) => PickPlace",
+      "openOrders: number",
+      "outlets: () => readonly FlowNode[]",
+      "output: FlowNode",
+      "places: number",
+      "poseOf: (_load: Load, out: Pose) => Pose",
+      "rackDepth: number",
+      "rng: Rng",
+      "sim: Simulation",
+      "solids: () => { length: number; width: number; height: number; at: { x: number; y: number; z: number; yaw: number; }; }[]",
+      "standAt: (p: PickPlace) => Vec3",
+      "step: () => void"
+    ],
+    "PickAreaOptions": [
+      "aislePitch?: number",
+      "aisles: number",
+      "batch?: number",
+      "bayPitch?: number",
+      "bays: number",
+      "crew: Crew",
+      "crossAisle?: number",
+      "desk?: [x: number, z: number]",
+      "dropTime?: number",
+      "id: string",
+      "levels?: number",
+      "load?: LoadInit | ((order: Order) => LoadInit)",
+      "locate?: (sku: string) => PickPlace",
+      "needs?: string",
+      "output?: FlowNode",
+      "pickTime?: Dist",
+      "position: Vec3",
+      "priority?: number",
+      "route?: \"serpentine\" | \"return\" | \"short\"",
+      "setupTime?: number",
+      "slotting?: \"spread\" | \"near\"",
+      "yaw?: number"
+    ],
+    "pickAreasOf": [
+      "(sim: Simulation) => readonly PickArea[]"
+    ],
+    "PickAreaSpec": [
+      "aislePitch?: number",
+      "aisles: number",
+      "batch?: number",
+      "bayPitch?: number",
+      "bays: number",
+      "crew: string",
+      "crewPriority?: number",
+      "crewSkill?: string",
+      "crossAisle?: number",
+      "desk?: [number, number]",
+      "dropTime?: number",
+      "id: string",
+      "levels?: number",
+      "load?: LoadSpec",
+      "output?: string",
+      "pickTime?: Dist",
+      "position: Point",
+      "route?: \"serpentine\" | \"return\" | \"short\"",
+      "setupTime?: number",
+      "slotting?: \"spread\" | \"near\"",
+      "yaw?: number"
+    ],
+    "PickOrdersSpec": [
+      "area: string",
+      "id?: string",
+      "lines?: Dist",
+      "rate: number | [number, number][]",
+      "skus: { count: number; zipf?: number; }"
+    ],
+    "PickPlace": [
+      "aisle: number",
+      "bay: number",
+      "level: number",
+      "side: 0 | 1"
+    ],
+    "runOperations": [
+      "(scenario: unknown, operations: unknown, opts?: SimulationOptions & { duration?: number; }) => { sim: Simulation; built: BuiltOperations; }"
+    ],
+    "Truck": [
+      "booking?: TruckAppointment",
+      "onLeft?: (visit: TruckVisit) => void",
+      "visit: TruckVisit"
+    ],
+    "TruckAppointment": [
+      "at: number",
+      "direction?: \"both\" | \"inbound\" | \"outbound\"",
+      "doors?: readonly string[]",
+      "id?: string",
+      "late?: Dist",
+      "leaveBy?: number",
+      "load?: LoadInit",
+      "loads?: number",
+      "make?: (sim: Simulation) => LoadInit",
+      "noShow?: number",
+      "takes?: number"
+    ],
+    "TruckVisit": [
+      "arrived?: number",
+      "booked?: number",
+      "docked?: number",
+      "door?: string",
+      "emptied?: number",
+      "id: string",
+      "leaveBy?: number",
+      "left?: number",
+      "loaded: number",
+      "noShow?: boolean",
+      "planned?: number",
+      "takes?: number",
+      "unloaded: number"
+    ],
+    "TruckYard": [
+      "new (sim: Simulation, opts: TruckYardOptions) => TruckYard",
+      "doors: readonly DockDoor[]",
+      "id: string",
+      "rng: Rng",
+      "sim: Simulation",
+      "step: () => void",
+      "visits: TruckVisit[]",
+      "waiting: readonly TruckVisit[]"
+    ],
+    "TruckYardOptions": [
+      "appointments?: readonly TruckAppointment[]",
+      "choose?: (truck: TruckVisit, doors: readonly DockDoor[]) => DockDoor | undefined",
+      "doorChoice?: \"idle\" | \"listed\"",
+      "doors: readonly DockDoor[]",
+      "firstAt?: number",
+      "id: string",
+      "interval?: Dist",
+      "serve?: \"arrival\" | \"leaveBy\""
+    ],
+    "validateOperations": [
+      "(input: unknown, scenario: unknown) => ScenarioIssue[]"
+    ],
+    "validateOperationsKpis": [
+      "(sim: Simulation, built: BuiltOperations) => ScenarioIssue[]"
+    ],
+    "yardsOf": [
+      "(sim: Simulation) => readonly TruckYard[]"
+    ],
+    "YardSpec": [
+      "appointments?: AppointmentSpec[]",
+      "doorChoice?: \"idle\" | \"listed\"",
+      "doors: string[]",
+      "firstAt?: number",
+      "id: string",
+      "interval?: Dist",
+      "serve?: \"arrival\" | \"leaveBy\""
+    ]
+  },
+  "./operations/three": {
+    "pickAreaRenderer": [
+      "EquipmentRenderer"
     ]
   }
 }

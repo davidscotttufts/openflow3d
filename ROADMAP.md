@@ -242,13 +242,13 @@ Every item here is opt-in and additive: new entry points (`openflow3d/ai`, `open
 
 *Why: people who run a warehouse ask "will this truck leave on time, and if not, what do I do?" The engine can already answer much of that; nothing shows it in those terms.*
 
-Status: planned, not started. Everything is opt-in and additive, under the same rules as v1.x. Most screens of this kind work from arithmetic (loads booked against people and forklifts). Here each answer comes from runs that start at the current state, so it carries a spread and can be repeated. Stages are in build order: A and B come first because the later ones draw on them.
+Status: stage A started. The engine's part is an entry point of its own, `openflow3d/operations` (experimental), with a file beside the scenario: the scenario format doesn't change ([docs/operations.md](docs/operations.md)). Everything is opt-in and additive, under the same rules as v1.x. Most screens of this kind work from arithmetic (loads booked against people and forklifts). Here each answer comes from runs that start at the current state, so it carries a spread and can be repeated. Stages are in build order: A and B come first because the later ones draw on them.
 
 ### Stage A: the work a warehouse floor does
-- [ ] Truck appointments: a list of trucks with booked time, direction, contents and cutoff, as data in a scenario, with early, late and no-show arrivals. Today a dock draws its arrivals from an interval between trucks
-- [ ] A group of doors with one yard queue, a door-choice policy, and doors closed for a reason and a time
-- [ ] One truck that unloads, then loads again for a later departure, so a slow unload delays the next load
-- [ ] Person-to-goods picking: pickers walk or ride rack aisles through a pick list (serpentine or shortest route), on foot or on an order-picking truck
+- [x] Truck appointments: a list of trucks with booked time, direction, contents and a time to leave by, as data, with early, late and no-show arrivals, and a record of what happened to each
+- [x] A group of doors with one yard queue, a door-choice rule, and doors closed for a reason and a time
+- [x] One truck that unloads, then loads again for a later departure, so a slow unload delays the next load
+- [x] Person-to-goods picking: pickers walk or ride rack aisles through a pick list (serpentine, return or a short route), on foot or at an order-picking truck's speed
 - [ ] Orders with a service level and a ship-by time, released in waves, then packed, staged by door and loaded
 - [ ] Forklifts and people as a joint need: a task takes a person *and* a truck, so three people with one forklift do one forklift's work. Battery charging for vehicles
 

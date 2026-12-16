@@ -7,10 +7,12 @@ import { BusyTracker } from '../metrics.js';
 import type { Simulation } from '../simulation.js';
 import { assertId, assertInteger, assertNonNegative, assertOneOf, assertPoint, assertPositive, assertType, checkPolicy, checkTime, warnUnknownKeys } from './check.js';
 
+const isPoint = (v: unknown): v is Vec3 => !!v && typeof v === 'object' && Number.isFinite((v as Vec3).x) && Number.isFinite((v as Vec3).z);
+
 /** Most people a crew can have (each is simulated one by one). */
 const MAX_CREW = 10_000;
 /** Keys of a crew task (`CrewTask`). */
-const TASK_KEYS = ['at', 'work', 'priority', 'onArrive', 'onDone', 'from', 'needs'];
+const TASK_KEYS = ['at', 'work', 'priority', 'onArrive', 'onDone', 'from', 'needs', 'via', 'then'];
 
 export interface CrewOptions {
   id: string;
@@ -88,6 +90,18 @@ export interface CrewTask {
   from?: string;
   /** A skill the person must have (`CrewOptions.skills`). Default: anyone. */
   needs?: string;
+  /**
+   * Points to walk through on the way to `at`, in order, straight from one to
+   * the next (round the end of a rack, say). A function gets where the person
+   * starts from. Replaces the crew's `route` and `walkGraph` for this walk.
+   */
+  via?: readonly Vec3[] | ((from: Vec3) => readonly Vec3[]);
+  /**
+   * Called after `onDone`: the same person's next task, taken up at once, with
+   * no break, end of shift or other task in between. Return nothing to set the
+   * person free. For a job with several stops, such as a pick tour.
+   */
+  then?: (sim: Simulation, person: number) => CrewTask | null | undefined;
 }
 
 /** A crew member's state, for display and inspection. */
@@ -312,17 +326,24 @@ export class Crew implements FlowNode, BusySource {
     return c;
   }
 
-  /** Ask for a person. The task waits until someone is free. */
-  request(task: CrewTask): void {
+  /** Throws for a task that makes no sense, naming the field. */
+  private check(task: CrewTask): void {
     const who = `"${this.id}": a task${task?.from ? ` from "${task.from}"` : ''}`;
     if (!task || typeof task !== 'object') throw new TypeError(`"${this.id}": request needs a task ({ at, work, ... })`);
     if (!(task.at && Number.isFinite(task.at.x) && Number.isFinite(task.at.y ?? 0) && Number.isFinite(task.at.z))) throw new Error(`${who}: at must be a point with finite x, y and z (got ${JSON.stringify(task.at)})`);
     if (typeof task.work === 'number') checkTime(this.id, `work of a task${task.from ? ` from "${task.from}"` : ''}`, task.work);
     else if (typeof task.work !== 'function') throw new TypeError(`${who}: work must be a number of seconds or a function (got ${typeof task.work})`);
     if (task.priority !== undefined && !Number.isFinite(task.priority)) throw new Error(`${who}: priority must be a finite number (got ${task.priority})`);
+    if (task.then !== undefined && typeof task.then !== 'function') throw new TypeError(`${who}: then must be a function that returns the next task`);
+    if (task.via !== undefined && typeof task.via !== 'function' && !(Array.isArray(task.via) && task.via.every(isPoint))) throw new TypeError(`${who}: via must be a list of points with finite x and z, or a function that returns one`);
     // A task nobody can ever do would wait for ever: say so instead.
     warnUnknownKeys((m) => this.sim.warn(m), `Crew "${this.id}" task${task.from ? ` from "${task.from}"` : ''}`, task, TASK_KEYS);
     if (task.needs && !this.hasSkill(task.needs)) throw new Error(`"${this.id}": a task${task.from ? ` from "${task.from}"` : ''} needs skill "${task.needs}", which nobody in the crew has`);
+  }
+
+  /** Ask for a person. The task waits until someone is free. */
+  request(task: CrewTask): void {
+    this.check(task);
     // Someone walking home (with no task) is free too, on shift: they turn round from where they are.
     const free = this.people.filter((p) => (p.state === 'idle' || (p.state === 'walking' && !p.task && this.onShift(this.sim.time))) && this.qualified(p, task));
     for (const p of free) this.place(p, this.sim.time);
@@ -352,6 +373,7 @@ export class Crew implements FlowNode, BusySource {
     p.task = task;
     p.busy.set(sim.time, true);
     const started = sim.time;
+    const via = typeof task.via === 'function' ? task.via({ ...p.pos }) : task.via;
     this.walk(p, task.at, () => {
       task.onArrive?.(sim, p.index);
       p.state = 'working';
@@ -363,9 +385,13 @@ export class Crew implements FlowNode, BusySource {
         p.done++;
         p.task = null;
         task.onDone?.(sim, p.index);
-        this.next(p);
+        const more = task.then?.(sim, p.index);
+        if (more) {
+          this.check(more);
+          this.assign(p, more);
+        } else this.next(p);
       });
-    });
+    }, via);
   }
 
   private nearestPoint(v: Vec3): number {
@@ -404,15 +430,16 @@ export class Crew implements FlowNode, BusySource {
     return { pts, len };
   }
 
-  private walk(p: Person, to: Vec3, then: () => void): void {
+  private walk(p: Person, to: Vec3, then: () => void, via?: readonly Vec3[]): void {
     const sim = this.sim;
     let d: number;
-    if (this.graph) {
-      const r = this.graphRoute(p.pos, to);
-      d = r.len;
-      p.poly = r.pts.map((q) => ({ ...q }));
+    p.poly = null;
+    if (via || this.graph) {
+      const pts = via ? [p.pos, ...via, to] : this.graphRoute(p.pos, to).pts;
+      p.poly = pts.map((q) => ({ ...q }));
       p.polyLen = [0];
       for (let i = 1; i < p.poly.length; i++) p.polyLen.push(p.polyLen[i - 1]! + Math.hypot(p.poly[i]!.x - p.poly[i - 1]!.x, p.poly[i]!.z - p.poly[i - 1]!.z));
+      d = p.polyLen[p.polyLen.length - 1]!;
     } else d = this.distance(p.pos, to);
     p.from = { ...p.pos };
     p.to = { ...to };

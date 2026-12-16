@@ -13,6 +13,7 @@ await build({
                export { fulfilmentCentreSpec } from './examples/scenarios/fulfilment-centre.ts';
                export { scenarioJsonSchema } from './src/scenario/schema.ts';
                export { cinemaJsonSchema } from './src/cinema/schema.ts';
+               export { operationsJsonSchema } from './src/operations/schema.ts';
                export { filmCentreSpec, filmCentreScript } from './examples/cinema/film.ts';`,
     resolveDir: root,
     loader: 'ts',
@@ -23,7 +24,7 @@ await build({
   outfile: out,
   logLevel: 'error',
 });
-const { goodsToPersonSpec, distributionCentreSpec, fulfilmentCentreSpec, scenarioJsonSchema, cinemaJsonSchema, filmCentreSpec, filmCentreScript } = await import(pathToFileURL(out).href);
+const { goodsToPersonSpec, distributionCentreSpec, fulfilmentCentreSpec, scenarioJsonSchema, cinemaJsonSchema, operationsJsonSchema, filmCentreSpec, filmCentreScript } = await import(pathToFileURL(out).href);
 const schemaRef = '../../schema/scenario-v1.json';
 const write = (file, spec) => writeFileSync(join(root, file), `${JSON.stringify({ $schema: schemaRef, ...spec }, null, 2)}\n`);
 
@@ -55,4 +56,5 @@ writeFileSync(join(root, 'schema/scenario-v1.json'), `${JSON.stringify(scenarioJ
 write('examples/cinema/distribution-centre.json', filmCentreSpec());
 writeFileSync(join(root, 'examples/cinema/distribution-centre-film.json'), `${JSON.stringify({ $schema: '../../schema/cinema-v1.json', ...filmCentreScript() }, null, 2)}\n`);
 writeFileSync(join(root, 'schema/cinema-v1.json'), `${JSON.stringify(cinemaJsonSchema, null, 2)}\n`);
-console.log('wrote examples/scenarios/*.json, schema/scenario-v1.json and schema/cinema-v1.json');
+writeFileSync(join(root, 'schema/operations-v1.json'), `${JSON.stringify(operationsJsonSchema, null, 2)}\n`);
+console.log('wrote examples/scenarios/*.json, schema/scenario-v1.json, schema/cinema-v1.json and schema/operations-v1.json');

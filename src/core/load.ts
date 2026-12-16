@@ -59,6 +59,8 @@ export interface FlowNode {
    * through one only when no way around it leads to its destination.
    */
   readonly routeCost?: number;
+  /** Solid boxes it stands on the floor as, for the walk view: `at` is the middle of the base. Equipment the view knows needs none. */
+  solids?(): readonly { length: number; width: number; height: number; at: { x: number; y: number; z: number; yaw: number } }[];
 }
 
 /** Something with busy time to report per part (for utilisation heat and KPIs). */

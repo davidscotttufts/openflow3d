@@ -1,0 +1,96 @@
+// The JSON Schema of an operations file. `validateOperations` (validate.ts)
+// checks more than a schema can (ids in the scenario, trucks no door can
+// take); keep the two in step.
+import { dist, filled, load, point, rate } from '../scenario/schema.js';
+
+const seconds = { type: 'number', minimum: 0 };
+const count = { type: 'integer', minimum: 1 };
+const metres = { type: 'number', exclusiveMinimum: 0 };
+const ids = { type: 'array', minItems: 1, items: filled };
+const closed = (required: string[], properties: Record<string, unknown>, more: Record<string, unknown> = {}) => ({ type: 'object', required, additionalProperties: false, ...more, properties });
+const list = (items: unknown, description: string) => ({ type: 'array', items, description });
+
+const appointment = {
+  id: filled,
+  at: { ...seconds, description: 'Booked arrival.' },
+  late: { description: 'Seconds it arrives after `at`; below 0 is early.', oneOf: [{ type: 'number' }, ...dist.oneOf.slice(1)] },
+  noShow: { type: 'number', minimum: 0, maximum: 1, description: 'Chance that it never comes.' },
+  loads: { ...count, description: 'Loads it brings (inbound) or leaves with (outbound).' },
+  takes: { ...count, description: 'At a "both" door: loads it leaves with once unloaded.' },
+  direction: { enum: ['inbound', 'outbound', 'both'] },
+  load,
+  leaveBy: { ...seconds, description: 'When it has to have left.' },
+};
+
+export const operationsJsonSchema: Record<string, unknown> = {
+  $schema: 'https://json-schema.org/draft/2020-12/schema',
+  $id: 'https://github.com/davidscotttufts/openflow3d/schema/operations-v1.json',
+  title: 'openflow3d operations',
+  description: 'How a scenario\'s site is run: booked trucks, yards and people picking. Kept beside the scenario. Experimental (v1.x). Times are in seconds.',
+  ...closed(['operations'], {
+    $schema: { type: 'string' },
+    operations: { const: 1 },
+    name: { type: 'string' },
+    description: { type: 'string' },
+    docks: {
+      type: 'object',
+      description: 'By the id of a dock in the scenario.',
+      additionalProperties: closed([], {
+        mode: { const: 'both', description: 'Each truck is unloaded and then loaded again.' },
+        appointments: list(closed(['at'], appointment), 'Trucks booked to come to this door.'),
+        closures: list(closed(['from', 'to'], { from: seconds, to: metres, reason: { type: 'string' } }), 'Times the door takes no new truck.'),
+        interval: { ...dist, description: 'Seconds between trucks that aren\'t booked. Default: none with appointments or in a yard, else the dock\'s own.' },
+      }),
+    },
+    yards: list(
+      closed(
+        ['id', 'doors'],
+        {
+          id: filled,
+          doors: { ...ids, description: 'Ids of docks in the scenario.' },
+          appointments: list(closed(['at'], { ...appointment, doors: ids }), 'Trucks booked to come.'),
+          interval: dist,
+          firstAt: seconds,
+          serve: { enum: ['arrival', 'leaveBy'] },
+          doorChoice: { enum: ['listed', 'idle'] },
+        },
+        { anyOf: [{ required: ['interval'] }, { required: ['appointments'] }] },
+      ),
+      'One queue of trucks for several docks.',
+    ),
+    pickAreas: list(
+      closed(['id', 'position', 'aisles', 'bays', 'crew'], {
+        id: filled,
+        position: point,
+        yaw: { type: 'number', description: 'Degrees.' },
+        aisles: count,
+        bays: count,
+        levels: count,
+        bayPitch: metres,
+        aislePitch: metres,
+        crossAisle: metres,
+        crew: { type: 'string', description: 'Id of the scenario\'s crew that picks.' },
+        crewPriority: { type: 'number' },
+        crewSkill: { type: 'string' },
+        pickTime: dist,
+        setupTime: seconds,
+        dropTime: seconds,
+        desk: { type: 'array', items: { type: 'number' }, minItems: 2, maxItems: 2, description: '[x, z] offset where tours start and end; x at 0 or below. Default [-2, 0].' },
+        batch: { ...count, description: 'Orders on one tour, at most. Default 1.' },
+        route: { enum: ['serpentine', 'return', 'short'] },
+        slotting: { enum: ['spread', 'near'] },
+        output: { type: 'string', description: 'Id of the scenario\'s node each picked order goes to.' },
+        load,
+      }),
+      'Rack aisles that people walk with a pick list.',
+    ),
+    orders: list(
+      closed(['rate', 'skus', 'area'], { id: filled, rate, lines: dist, skus: closed(['count'], { count, zipf: seconds }), area: { type: 'string', description: 'Id of the pick area.' } }),
+      'Orders picked in a pick area.',
+    ),
+    kpis: list(
+      closed(['name'], { name: { type: 'string' }, count: { type: 'string' }, rate: { type: 'string' }, mean: { type: 'string' }, utilisation: { type: 'string' } }),
+      'Added to the scenario\'s own KPIs.',
+    ),
+  }),
+};

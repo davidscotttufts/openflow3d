@@ -1,0 +1,36 @@
+// `--operations` on run, check and validate. Runs the built CLI.
+import { describe, expect, it } from 'vitest';
+import { distFresh } from './helpers/dist.js';
+import { runNode } from './helpers/spawn.js';
+
+const built = distFresh();
+const path = (f: string) => new URL(`../${f}`, import.meta.url).pathname;
+const site = path('examples/operations/truck-yard.json');
+const ops = path('examples/operations/truck-yard-operations.json');
+const picks = path('examples/operations/person-to-goods-operations.json');
+const cli = async (...args: string[]) => {
+  const r = await runNode([path('bin/openflow3d.mjs'), ...args], { timeout: 55_000 });
+  return { code: r.code ?? -1, out: r.out, err: r.err };
+};
+
+describe.skipIf(!built)('openflow3d --operations', () => {
+  it('runs a scenario with its operations: their KPIs follow the scenario\'s', async () => {
+    const r = await cli('run', site, '--operations', ops, '--duration', '7200', '--json');
+    expect(r.code).toBe(0);
+    const { kpis } = JSON.parse(r.out);
+    expect(Object.keys(kpis)).toEqual(['Pallets received', 'Trucks served', 'No-shows', 'Left after their time', 'Wait for a door (s)']);
+    expect(kpis['Trucks served']).toBeGreaterThan(3);
+  }, 60_000);
+
+  it('validate and check take it, and name a file that doesn\'t fit the scenario', async () => {
+    expect((await cli('validate', site, '--operations', ops, '--strict')).code).toBe(0);
+    expect((await cli('check', site, '--operations', ops, '--duration', '3600')).code).toBe(0);
+    const wrong = await cli('validate', site, '--operations', picks);
+    expect(wrong.code).toBe(1);
+    expect(wrong.out).toMatch(/pickAreas\[0\]\.crew: there is no "pickers"/);
+    const two = await cli('validate', site, site, '--operations', ops);
+    expect(two.code).toBe(1);
+    expect(two.err).toMatch(/one scenario file, not 2/);
+    expect((await cli('compare', site, site, '--operations', ops)).err).toMatch(/--operations does not apply to compare/);
+  }, 120_000);
+});

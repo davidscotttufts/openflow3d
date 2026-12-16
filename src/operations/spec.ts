@@ -1,0 +1,114 @@
+import type { Dist } from '../core/dist.js';
+import type { KpiSpec, LoadSpec, OrdersSpec, Point } from '../scenario/spec.js';
+
+/** A truck booked to come; times in seconds. `TruckAppointment` has the details. */
+export interface AppointmentSpec {
+  id?: string;
+  /** Booked arrival. */
+  at: number;
+  /** Seconds it arrives after `at`; below 0 is early. Default 0. */
+  late?: Dist;
+  /** Chance that it never comes, 0 to 1. */
+  noShow?: number;
+  /** Loads it brings (inbound) or leaves with (outbound). Default: the dock's capacity. */
+  loads?: number;
+  /** At a "both" door: loads it leaves with once unloaded. Default: the dock's capacity. */
+  takes?: number;
+  /** Inbound: what it brings, in place of the dock's `load`. */
+  load?: LoadSpec;
+  /** When it has to have left; later counts in `<id>.leftLate`. */
+  leaveBy?: number;
+  /** In a yard: the doors it may go to. Default any that can take it. */
+  doors?: string[];
+  /** Only unload it, only load it, or both; required in a yard whose doors differ. */
+  direction?: 'inbound' | 'outbound' | 'both';
+}
+
+/** What changes at one of the scenario's docks. */
+export interface DoorSpec {
+  /** "both": each truck is unloaded and then loaded again. Default: the dock's own mode. */
+  mode?: 'both';
+  /** Trucks booked to come to this door. */
+  appointments?: AppointmentSpec[];
+  /** Times (seconds) the door takes no new truck, and why. */
+  closures?: { from: number; to: number; reason?: string }[];
+  /**
+   * Seconds between trucks that aren't booked. Default: none if the door has
+   * `appointments` or belongs to a yard, else the dock's own `interval`.
+   */
+  interval?: Dist;
+}
+
+/** One queue of trucks for several of the scenario's docks. */
+export interface YardSpec {
+  id: string;
+  /** Ids of the docks. */
+  doors: string[];
+  appointments?: AppointmentSpec[];
+  /** Seconds between trucks that aren't booked. Needs doors of one kind. */
+  interval?: Dist;
+  firstAt?: number;
+  /** Which waiting truck goes first. Default "arrival". */
+  serve?: 'arrival' | 'leaveBy';
+  /** Which free door it gets: the first listed (default), or the one free the longest. */
+  doorChoice?: 'listed' | 'idle';
+}
+
+/** Rack aisles that people walk with a pick list: person-to-goods picking. */
+export interface PickAreaSpec {
+  id: string;
+  /** Where the front cross-aisle meets the first aisle's centre line. */
+  position: Point;
+  /** Degrees, as in a scenario. */
+  yaw?: number;
+  aisles: number;
+  bays: number;
+  levels?: number;
+  bayPitch?: number;
+  aislePitch?: number;
+  crossAisle?: number;
+  /** Id of the scenario's crew that picks. */
+  crew: string;
+  crewPriority?: number;
+  /** A skill a picker must have. */
+  crewSkill?: string;
+  /** Seconds per line, at its place. Default 12. */
+  pickTime?: Dist;
+  /** Seconds at the desk before and after a tour. Default 20 each. */
+  setupTime?: number;
+  dropTime?: number;
+  /** [x, z] offset where tours start and end. Default [-2, 0]. */
+  desk?: [number, number];
+  /** Orders on one tour, at most. Default 1. */
+  batch?: number;
+  route?: 'serpentine' | 'return' | 'short';
+  slotting?: 'spread' | 'near';
+  /** Id of the scenario's node each picked order goes to, as one load. */
+  output?: string;
+  load?: LoadSpec;
+}
+
+/** Orders picked by people in a pick area. */
+export interface PickOrdersSpec extends Omit<OrdersSpec, 'type' | 'release'> {
+  /** Id of the pick area. */
+  area: string;
+}
+
+/**
+ * An operations file: how a scenario's site is run, kept beside the scenario,
+ * which stays as it is and still runs alone. Experimental (v1.x).
+ */
+export interface OperationsSpec {
+  $schema?: string;
+  /** Format version. */
+  operations: 1;
+  name?: string;
+  description?: string;
+  /** By the id of a dock in the scenario. */
+  docks?: Record<string, DoorSpec>;
+  yards?: YardSpec[];
+  pickAreas?: PickAreaSpec[];
+  orders?: PickOrdersSpec[];
+  /** Added to the scenario's own KPIs. */
+  kpis?: KpiSpec[];
+}

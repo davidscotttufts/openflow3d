@@ -75,7 +75,11 @@ export interface TruckDockOptions {
 export class TruckDock implements FlowNode, BusySource {
   readonly id: string;
   readonly frame: Frame;
-  readonly mode: 'inbound' | 'outbound';
+  get mode(): 'inbound' | 'outbound' {
+    return this.way;
+  }
+  /** What the door does now. Fixed here; a subclass may turn it round between trucks, or while one is at the door. */
+  protected way: 'inbound' | 'outbound';
   readonly capacity: number;
   readonly busy: BusyTracker;
   private downFlag = false;
@@ -101,9 +105,11 @@ export class TruckDock implements FlowNode, BusySource {
   readonly trailer: { readonly length: number; readonly width: number; readonly height: number };
   /** 0 = no truck, 1 = truck at the door; in between while docking or pulling away. */
   truckPosition = 0;
-  private phase: 'empty' | 'arriving' | 'docked' | 'leaving' = 'empty';
+  protected phase: 'empty' | 'arriving' | 'docked' | 'leaving' = 'empty';
   private phaseUntil = 0;
   private dockedAt = 0;
+  /** When the truck at the door could first take a load. */
+  protected loadingSince = 0;
   private nextHandle = 0;
   private toUnload = 0;
   /** Loads moving between the door and their place in the trailer: where they started (local) and when. */
@@ -113,7 +119,7 @@ export class TruckDock implements FlowNode, BusySource {
 
   constructor(
     readonly sim: Simulation,
-    private readonly opts: TruckDockOptions,
+    protected readonly opts: TruckDockOptions,
   ) {
     this.id = assertId('TruckDock', opts);
     warnUnknownKeys((m) => sim.warn(m), `TruckDock "${opts.id}"`, opts, ['id', 'position', 'yaw', 'mode', 'interval', 'firstAt', 'capacity', 'trailer', 'handlingTime', 'load', 'make', 'output', 'maxDwell', 'maneuverTime', 'unloadTo']);
@@ -139,7 +145,7 @@ export class TruckDock implements FlowNode, BusySource {
     for (const k of ['length', 'width', 'height'] as const) assertPositive(id, `trailer.${k}`, opts.trailer?.[k]);
     for (const k of ['firstAt', 'handlingTime', 'maxDwell', 'maneuverTime'] as const) assertNonNegative(id, k, opts[k]);
     this.frame = { origin: { ...opts.position }, yaw: opts.yaw ?? 0 };
-    this.mode = opts.mode;
+    this.way = opts.mode;
     this.capacity = opts.capacity ?? 26;
     this.trailer = { length: opts.trailer?.length ?? 13.6, width: opts.trailer?.width ?? 2.45, height: opts.trailer?.height ?? 2.6 };
     this.busy = new BusyTracker(sim.time);
@@ -149,6 +155,14 @@ export class TruckDock implements FlowNode, BusySource {
     }
     sim.add(this);
     this.rng = sim.rngFor(`demand:${id}`);
+    this.startArrivals();
+  }
+
+  // What a dock with trucks of its own kind changes (`DockDoor` in openflow3d/operations).
+
+  /** Schedule the trucks. Called once, at the end of the constructor: a subclass's own fields aren't set yet. */
+  protected startArrivals(): void {
+    const { sim, opts } = this;
     const arrive = () => {
       this.yard++;
       sim.metrics.mark(`${this.id}.arrivals`, sim.time);
@@ -156,6 +170,29 @@ export class TruckDock implements FlowNode, BusySource {
       sim.schedule(Math.max(1, sample(opts.interval, this.rng)), arrive);
     };
     sim.at(opts.firstAt ?? 0, arrive);
+  }
+
+  /** May the next truck in the yard back up to the door? */
+  protected get open(): boolean {
+    return true;
+  }
+
+  /** The next truck starts to back up; it has just left the yard. */
+  protected called(): void {}
+
+  /** Loads the truck at the door brings or takes at most. */
+  protected get limit(): number {
+    return this.capacity;
+  }
+
+  /** The next load an inbound truck brings. */
+  protected brings(): LoadInit | undefined {
+    return this.opts.make ? this.opts.make(this.sim) : this.opts.load;
+  }
+
+  /** The last load came off the truck. */
+  protected emptied(): void {
+    this.depart();
   }
 
   /** Generator for truck arrivals: `sim.rngFor('demand:<id>')` (`sim.rng` unless streams are separate). */
@@ -179,7 +216,7 @@ export class TruckDock implements FlowNode, BusySource {
     const fit = this.fitCount(load);
     if (fit === 0) this.tooBig(load);
     const n = this.loads.length;
-    if (!this.docked || this.down || n >= this.capacity || fit === 0) return false;
+    if (!this.docked || this.down || n >= this.limit || fit === 0) return false;
     if (this.row(n, load).depth <= this.trailer.length + 1e-6) return true;
     // Turned away for lack of room: the truck is full, as this load is next and nothing gets in ahead of it.
     this.refused = true;
@@ -188,7 +225,7 @@ export class TruckDock implements FlowNode, BusySource {
 
   /** The truck at the door has turned a load away for lack of room; when it docked or last took a load; the warning about a truck that never fills was given. */
   private refused = false;
-  private lastLoad = 0;
+  protected lastLoad = 0;
   private warned = false;
 
   /**
@@ -309,16 +346,17 @@ export class TruckDock implements FlowNode, BusySource {
     const man = this.opts.maneuverTime ?? 60;
     switch (this.phase) {
       case 'empty':
-        if (this.yard > 0 && !this.down) {
+        if (this.yard > 0 && !this.down && this.open) {
           this.yard--;
+          this.called();
           this.phase = 'arriving';
           this.phaseUntil = t + man;
           this.busy.set(t, true);
           if (this.mode === 'inbound') {
             // As many as the truck carries and the trailer holds.
-            let room = this.capacity;
+            let room = this.limit;
             for (let i = 0; i < room; i++) {
-              const l = sim.createLoad({ kind: 'pallet', length: 1.2, width: 0.8, height: 1.2, ...(this.opts.make ? this.opts.make(sim) : this.opts.load) }, this.id);
+              const l = sim.createLoad({ kind: 'pallet', length: 1.2, width: 0.8, height: 1.2, ...this.brings() }, this.id);
               if (i === 0) room = Math.min(room, this.fitCount(l));
               if (room === 0 || this.row(i, l).depth > this.trailer.length + 1e-6) {
                 // A load from `make` that is bigger than the trailer: the truck can't bring it. Or, with mixed sizes, the trailer is full.
@@ -340,6 +378,7 @@ export class TruckDock implements FlowNode, BusySource {
         this.phase = 'docked';
         this.docked = true;
         this.dockedAt = t;
+        this.loadingSince = t;
         this.lastLoad = t;
         this.refused = false;
         this.nextSince = t;
@@ -364,12 +403,12 @@ export class TruckDock implements FlowNode, BusySource {
             }
             this.nextHandle = t + (this.opts.handlingTime ?? 30);
           }
-          if (this.loads.length === 0) this.depart();
+          if (this.loads.length === 0) this.emptied();
         } else {
           const n = this.loads.length;
           // Full: at capacity, a load turned away, or no room for another like the last.
-          const full = n >= this.capacity || this.refused || (n > 0 && this.row(n, this.loads[n - 1]).depth > this.trailer.length + 1e-6);
-          const late = this.opts.maxDwell !== undefined && t - this.dockedAt >= this.opts.maxDwell;
+          const full = n >= this.limit || this.refused || (n > 0 && this.row(n, this.loads[n - 1]).depth > this.trailer.length + 1e-6);
+          const late = this.opts.maxDwell !== undefined && t - this.loadingSince >= this.opts.maxDwell;
           if (!full && this.opts.maxDwell === undefined && !this.warned && t - this.lastLoad >= 3600) {
             this.warned = true;
             sim.warn(`"${this.id}": a truck has waited an hour at the door for a load; set maxDwell to let it leave part-full`);
@@ -391,7 +430,7 @@ export class TruckDock implements FlowNode, BusySource {
     }
   }
 
-  private depart(): void {
+  protected depart(): void {
     const sim = this.sim;
     this.moving.clear();
     const t = sim.time;
@@ -404,7 +443,7 @@ export class TruckDock implements FlowNode, BusySource {
       // Of capacity, or of how many fit if fewer; with mixed sizes, of the trailer's length if more.
       const n = this.loads.length;
       const fit = n ? this.fitCount(this.loads[0]!) : 1;
-      sim.metrics.stat(`${this.id}.fill`).add(Math.max(n / this.capacity, this.loads.every((l) => this.fitCount(l) === fit) ? n / fit : this.row(n - 1).depth / this.trailer.length));
+      sim.metrics.stat(`${this.id}.fill`).add(Math.max(n / this.limit, this.loads.every((l) => this.fitCount(l) === fit) ? n / fit : this.row(n - 1).depth / this.trailer.length));
       for (const l of this.loads) l.log(t, this.id, 'shipped');
     }
   }

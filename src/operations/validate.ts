@@ -1,0 +1,266 @@
+import { type Dist, checkDist, mean } from '../core/dist.js';
+import { ScenarioError, type ScenarioIssue } from '../scenario/error.js';
+import { SCENARIO_LIMITS as L } from '../scenario/limits.js';
+import type { ScenarioSpec } from '../scenario/spec.js';
+import { validateScenario } from '../scenario/validate.js';
+import type { OperationsSpec } from './spec.js';
+
+type Obj = Record<string, unknown>;
+/** What is wrong with a value, or null. */
+type Check = (v: unknown) => string | null;
+
+const isObj = (v: unknown): v is Obj => !!v && typeof v === 'object' && !Array.isArray(v);
+const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+const must = (ok: (v: unknown) => boolean, message: string): Check => (v) => (ok(v) ? null : `must be ${message}`);
+const any: Check = () => null;
+const text = must((v) => typeof v === 'string', 'a string');
+const id: Check = (v) => (typeof v !== 'string' || !v ? 'must be a non-empty string' : v.includes('/') ? 'must not contain "/"' : null);
+const number = must(isNum, 'a number');
+const seconds = must((v) => isNum(v) && v >= 0, 'a number of seconds, 0 or more');
+const metres = must((v) => isNum(v) && v > 0 && v <= L.maxExtent, `a length in metres, above 0 and at most ${L.maxExtent}`);
+const count = must((v) => Number.isInteger(v) && (v as number) >= 1 && (v as number) <= L.maxCapacity, `a whole number from 1 to ${L.maxCapacity}`);
+const oneOf = (...names: string[]) => must((v) => names.includes(v as string), names.map((n) => JSON.stringify(n)).join(' or '));
+const duration: Check = (v) => checkDist(v, { nonNegative: true });
+const gap: Check = (v) => duration(v) ?? (mean(v as Dist) >= 3600 / L.maxRate ? null : `must average at least ${3600 / L.maxRate} s`);
+const point = must((v) => Array.isArray(v) && v.length === 3 && v.every((x) => isNum(x) && Math.abs(x) <= L.maxExtent), `[x, y, z] in metres, within ±${L.maxExtent}`);
+const perHour = (v: unknown) => isNum(v) && v >= 0 && v <= L.maxRate;
+const rate = must(
+  (v) => perHour(v) || (Array.isArray(v) && v.length > 0 && v.every((p) => Array.isArray(p) && p.length === 2 && isNum(p[0]) && p[0] >= 0 && p[0] <= 24 && perHour(p[1]))),
+  `orders per hour (0 to ${L.maxRate}), or a list of [hour 0-24, orders per hour] points`,
+);
+/** Lines an order: an object is made for each, so no value may be huge. */
+const lines: Check = (v) => {
+  const bad = duration(v);
+  if (bad) return bad;
+  const o = v as Obj;
+  const nums = isObj(v) ? ('choice' in o ? (o.choice as number[][]).map((c) => c[0]) : [Object.values(o)[0]].flat()) : [v];
+  return nums.some((x) => (x as number) > L.maxOrderLines) ? `must be at most ${L.maxOrderLines} lines an order` : null;
+};
+
+const LOAD: Record<string, Check> = {
+  kind: text, length: metres, width: metres, height: metres, dest: any, data: must(isObj, 'an object'),
+  color: must((v) => isNum(v) || (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v)), '"#rrggbb" or a number'),
+};
+const APPOINTMENT: Record<string, Check> = {
+  id: must((v) => typeof v === 'string' && v !== '', 'a non-empty string'), at: seconds, late: (v) => checkDist(v),
+  noShow: must((v) => isNum(v) && v >= 0 && v <= 1, 'a number from 0 to 1'),
+  loads: count, takes: count, load: any, leaveBy: seconds, direction: oneOf('inbound', 'outbound', 'both'),
+};
+const DOOR: Record<string, Check> = { mode: must((v) => v === 'both', '"both" (leave it out for the dock\'s own mode)'), appointments: any, closures: any, interval: gap };
+const YARD: Record<string, Check> = { id, doors: any, appointments: any, interval: gap, firstAt: seconds, serve: oneOf('arrival', 'leaveBy'), doorChoice: oneOf('listed', 'idle') };
+const AREA: Record<string, Check> = {
+  id, position: point, yaw: number, aisles: count, bays: count, levels: count, bayPitch: metres, aislePitch: metres, crossAisle: metres,
+  crew: any, crewPriority: number, crewSkill: text, pickTime: duration, setupTime: seconds, dropTime: seconds,
+  desk: must((v) => Array.isArray(v) && v.length === 2 && v.every(isNum) && (v[0] as number) <= 0, '[x, z] in metres, in front of the racks (x at 0 or below)'),
+  batch: count, route: oneOf('serpentine', 'return', 'short'), slotting: oneOf('spread', 'near'), output: any, load: any,
+};
+const ORDERS: Record<string, Check> = { id, rate, lines, skus: any, area: any };
+const SKUS: Record<string, Check> = { count: must((v) => Number.isInteger(v) && (v as number) >= 1 && (v as number) <= L.maxSkus, `a whole number from 1 to ${L.maxSkus}`), zipf: must((v) => isNum(v) && v >= 0, '0 or more') };
+const KPI: Record<string, Check> = { name: must((v) => typeof v === 'string' && v !== '', 'a non-empty string'), count: text, rate: text, mean: text, utilisation: text };
+const TOP: Record<string, Check> = { $schema: text, operations: must((v) => v === 1, '1 (the format version)'), name: text, description: text, docks: any, yards: any, pickAreas: any, orders: any, kpis: any };
+
+/** Where a load can be sent: node types of a scenario that take loads, and the parts of nodes that do. */
+const TAKES = ['track', 'station', 'aisle', 'sink', 'induct', 'port', 'pickup', 'palletizer', 'depalletizer', 'dock'];
+
+/** Every id of a valid scenario, with its type. */
+function idsOf(spec: ScenarioSpec): Map<string, string> {
+  const ids = new Map<string, string>();
+  for (const n of spec.nodes) {
+    ids.set(n.id, n.type);
+    if (n.type === 'sorter') for (const x of n.inducts ?? []) ids.set(x.id, 'induct');
+    if (n.type === 'fleet') {
+      for (const x of n.pickups ?? []) ids.set(x.id, 'pickup');
+      for (const x of n.dropoffs ?? []) ids.set(x.id, 'dropoff');
+    }
+    if (n.type === 'workstation') for (const port of ['source', 'order']) ids.set(`${n.id}.${port}`, 'port');
+  }
+  return ids;
+}
+
+/**
+ * Check an operations file against its scenario. Returns every problem found,
+ * each with the path to the value; a problem in the scenario itself has a path
+ * that starts with "scenario". An empty list means it can be built.
+ */
+export function validateOperations(input: unknown, scenario: unknown): ScenarioIssue[] {
+  const issues: ScenarioIssue[] = [];
+  const err = (path: string, message: string) => void issues.push({ path, message });
+  for (const i of validateScenario(scenario)) err(`scenario.${i.path.replace(/^\$\.?/, '')}`, i.message);
+  if (issues.length) return issues;
+  const spec = scenario as ScenarioSpec;
+  if (!isObj(input)) {
+    err('$', 'an operations file must be a JSON object');
+    return issues;
+  }
+  const ids = idsOf(spec);
+  const taken = new Set([...ids.keys(), ...(spec.demand ?? []).flatMap((d) => [d.id ?? 'orders', d.id ? `${d.id}.release` : 'release'])]);
+
+  /** Check an object's fields by table; false if it isn't an object. */
+  const fields = (v: unknown, table: Record<string, Check>, path: string, required: string[] = []): v is Obj => {
+    if (!isObj(v)) {
+      err(path, 'must be an object');
+      return false;
+    }
+    const at = (k: string) => (path === '$' ? k : `${path}.${k}`);
+    for (const k of Object.keys(v)) {
+      if (!Object.hasOwn(table, k)) err(at(k), `unknown field (expected ${Object.keys(table).join(', ')})`);
+      else if (v[k] !== undefined) {
+        const bad = table[k]!(v[k]);
+        if (bad) err(at(k), bad);
+      }
+    }
+    for (const k of required) if (v[k] === undefined) err(at(k), 'is required');
+    return true;
+  };
+  const each = (v: unknown, path: string, fn: (x: unknown, path: string, i: number) => void) => {
+    if (v === undefined) return;
+    if (!Array.isArray(v)) return err(path, 'must be a list');
+    v.forEach((x, i) => fn(x, `${path}[${i}]`, i));
+  };
+  const ref = (v: unknown, path: string, types?: string[], known = ids) => {
+    if (typeof v !== 'string') return err(path, 'must be an id');
+    const t = known.get(v);
+    if (t === undefined) err(path, `there is no "${v}"${types ? ` (a ${types.length > 1 ? 'node that takes loads' : types[0]})` : ''}`);
+    else if (types && !types.includes(t)) err(path, `"${v}" is a ${t}; expected ${types.length > 1 ? 'a node that takes loads' : `a ${types[0]}`}`);
+  };
+  const load = (v: unknown, path: string) => {
+    if (v === undefined || !fields(v, LOAD, path) || v.dest === undefined) return;
+    if (!Array.isArray(v.dest)) return ref(v.dest, `${path}.dest`);
+    if (!v.dest.length) err(`${path}.dest`, 'must list at least one node id');
+    v.dest.forEach((d, i) => ref(d, `${path}.dest[${i}]`));
+  };
+  /** An id for something new: not one the scenario or this file already has. */
+  const fresh = (v: unknown, path: string) => {
+    if (typeof v !== 'string') return;
+    if (taken.has(v)) err(path, `"${v}" is already an id`);
+    taken.add(v);
+  };
+
+  fields(input, TOP, '$', ['operations']);
+
+  interface Door {
+    id: string;
+    mode: 'inbound' | 'outbound' | 'both';
+    capacity: number;
+  }
+  const given = isObj(input.docks) ? input.docks : {};
+  const doorOf = (d: string): Door | undefined => {
+    const n = spec.nodes.find((x) => x.id === d);
+    if (n?.type !== 'dock') return undefined;
+    const o = Object.hasOwn(given, d) ? given[d] : undefined;
+    return { id: d, mode: isObj(o) && o.mode === 'both' ? 'both' : n.mode, capacity: n.capacity ?? 26 };
+  };
+
+  /** Booked trucks of a dock (`doors` is the dock itself) or of a yard. */
+  const appointments = (v: unknown, path: string, owner: string, doors: Door[], yard: boolean) => {
+    const names = new Set<string>();
+    const table = yard ? { ...APPOINTMENT, doors: any } : APPOINTMENT;
+    const whose = yard ? "largest door's" : "dock's";
+    each(v, path, (a, p, i) => {
+      if (!fields(a, table, p, ['at'])) return;
+      const name = typeof a.id === 'string' ? a.id : `${owner}/${i + 1}`;
+      if (names.has(name)) err(`${p}.id`, `"${name}" is used twice`);
+      names.add(name);
+      if (isNum(a.at) && isNum(a.leaveBy) && a.leaveBy <= a.at) err(`${p}.leaveBy`, 'must be after at');
+      load(a.load, `${p}.load`);
+      let able = doors;
+      if (yard && a.doors !== undefined) {
+        if (!Array.isArray(a.doors) || !a.doors.length) return err(`${p}.doors`, 'must be a non-empty list of dock ids');
+        a.doors.forEach((d, j) => doors.some((x) => x.id === d) || err(`${p}.doors[${j}]`, `"${String(d)}" is not one of the yard's doors`));
+        able = able.filter((d) => (a.doors as unknown[]).includes(d.id));
+      }
+      if (a.takes !== undefined && a.direction !== undefined && a.direction !== 'both') return err(`${p}.takes`, 'is for a truck that is unloaded and then loaded (direction "both")');
+      const job = a.direction ?? (a.takes !== undefined ? 'both' : undefined);
+      if (!able.length) return;
+      if (job === undefined && new Set(able.map((d) => d.mode)).size > 1) return err(`${p}.direction`, 'is required ("inbound", "outbound" or "both"), as the truck could go to doors of different kinds');
+      if (job !== undefined) {
+        able = able.filter((d) => d.mode === job || d.mode === 'both');
+        if (!able.length) return err(`${p}.${a.direction === undefined ? 'takes' : 'direction'}`, yard ? `none of its doors is "${String(job)}" or "both"` : `doesn't suit a dock whose mode is "${doors[0]!.mode}"`);
+      }
+      const most = Math.max(...able.map((d) => d.capacity));
+      for (const k of ['loads', 'takes']) if (isNum(a[k]) && a[k] > most) err(`${p}.${k}`, `must be at most the ${whose} capacity, ${most}`);
+      if ((job ?? able[0]!.mode) === 'outbound' && a.load !== undefined) err(`${p}.load`, 'is for trucks that are unloaded');
+    });
+  };
+
+  if (input.docks !== undefined && !isObj(input.docks)) err('docks', 'must be an object, by dock id');
+  for (const [d, o] of Object.entries(given)) {
+    const p = `docks.${d}`;
+    const door = doorOf(d);
+    if (!door) {
+      ref(d, p, ['dock']);
+      continue;
+    }
+    if (!fields(o, DOOR, p)) continue;
+    appointments(o.appointments, `${p}.appointments`, d, [door], false);
+    each(o.closures, `${p}.closures`, (c, q) => {
+      if (fields(c, { from: seconds, to: seconds, reason: text }, q, ['from', 'to']) && isNum(c.from) && isNum(c.to) && c.to <= c.from) err(`${q}.to`, 'must be after from');
+    });
+  }
+
+  const yardOf = new Map<string, string>();
+  each(input.yards, 'yards', (y, p) => {
+    if (!fields(y, YARD, p, ['id', 'doors'])) return;
+    fresh(y.id, `${p}.id`);
+    const doors: Door[] = [];
+    if (Array.isArray(y.doors) && !y.doors.length) err(`${p}.doors`, 'must list at least one dock');
+    each(y.doors, `${p}.doors`, (d, q) => {
+      ref(d, q, ['dock']);
+      const door = typeof d === 'string' ? doorOf(d) : undefined;
+      if (!door) return;
+      if (yardOf.has(door.id)) return err(q, `"${door.id}" already belongs to the yard "${yardOf.get(door.id)}"`);
+      yardOf.set(door.id, String(y.id));
+      doors.push(door);
+    });
+    if (y.interval === undefined && y.appointments === undefined) err(`${p}.appointments`, 'is required (trucks booked to come), or interval');
+    if (y.interval !== undefined && new Set(doors.map((d) => d.mode)).size > 1) err(`${p}.interval`, 'needs doors of one kind (mode); use appointments with a direction, or a yard for each');
+    appointments(y.appointments, `${p}.appointments`, String(y.id), doors, true);
+  });
+
+  const areas = new Map<string, string>();
+  each(input.pickAreas, 'pickAreas', (a, p) => {
+    if (!fields(a, AREA, p, ['id', 'position', 'aisles', 'bays', 'crew'])) return;
+    fresh(a.id, `${p}.id`);
+    if (typeof a.id === 'string') areas.set(a.id, 'pick area');
+    const n = (k: string, d: number) => (isNum(a[k]) ? a[k] : d);
+    if (2 * n('aisles', 1) * n('bays', 1) * n('levels', 1) > L.maxCapacity) err(p, `has more than ${L.maxCapacity} places`);
+    if (n('aisles', 1) * n('aislePitch', 4) > L.maxExtent) err(`${p}.aisles`, `makes it more than ${L.maxExtent} m wide`);
+    if (n('bays', 1) * n('bayPitch', 1.4) > L.maxExtent) err(`${p}.bays`, `makes it more than ${L.maxExtent} m long`);
+    if (a.crew !== undefined) ref(a.crew, `${p}.crew`, ['crew']);
+    if (typeof a.crewSkill === 'string') {
+      const crew = spec.nodes.find((x) => x.id === a.crew);
+      // Person i has skills[i % skills.length], so lists beyond the crew's size go unused.
+      if (crew?.type === 'crew' && !(crew.skills ?? []).slice(0, crew.size ?? 1).some((s) => s.includes(a.crewSkill as string))) err(`${p}.crewSkill`, `"${a.crewSkill}" is a skill nobody in crew "${crew.id}" has`);
+    }
+    if (a.output !== undefined) ref(a.output, `${p}.output`, TAKES);
+    load(a.load, `${p}.load`);
+  });
+
+  each(input.orders, 'orders', (o, p) => {
+    if (!fields(o, ORDERS, p, ['rate', 'skus', 'area'])) return;
+    if (o.id === undefined) {
+      if (taken.has('orders')) err(`${p}.id`, 'is required: "orders", the default, is already an id');
+      taken.add('orders');
+    } else fresh(o.id, `${p}.id`);
+    if (o.skus !== undefined) fields(o.skus, SKUS, `${p}.skus`, ['count']);
+    if (o.area !== undefined) ref(o.area, `${p}.area`, ['pick area'], areas);
+  });
+
+  const kpiNames = new Set((spec.kpis ?? []).map((k) => k.name));
+  each(input.kpis, 'kpis', (k, p) => {
+    if (!fields(k, KPI, p, ['name'])) return;
+    if (['count', 'rate', 'mean', 'utilisation'].filter((x) => k[x] !== undefined).length !== 1) err(p, 'needs exactly one of count, rate, mean or utilisation');
+    if (typeof k.utilisation === 'string' && !ids.has(k.utilisation.split('/')[0]!)) err(`${p}.utilisation`, `there is no node "${k.utilisation.split('/')[0]}" in the scenario`);
+    if (typeof k.name !== 'string') return;
+    if (kpiNames.has(k.name)) err(`${p}.name`, `there is already a KPI "${k.name}"`);
+    kpiNames.add(k.name);
+  });
+  return issues;
+}
+
+/** `validateOperations`, but throws a ScenarioError with every problem. Returns the file, typed. */
+export function assertOperations(input: unknown, scenario: unknown): OperationsSpec {
+  const issues = validateOperations(input, scenario);
+  if (issues.length) throw new ScenarioError(issues);
+  return input as OperationsSpec;
+}

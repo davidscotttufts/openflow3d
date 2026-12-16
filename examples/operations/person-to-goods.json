@@ -1,0 +1,74 @@
+{
+  "$schema": "../../schema/scenario-v1.json",
+  "version": 1,
+  "name": "Person-to-goods picking",
+  "description": "A crew, a conveyor and a packing station. person-to-goods-operations.json adds the racks they pick from and the orders.",
+  "seed": 7,
+  "duration": 14400,
+  "nodes": [
+    {
+      "type": "crew",
+      "id": "pickers",
+      "home": [
+        -4,
+        0,
+        2
+      ],
+      "size": 6,
+      "speed": 1.3,
+      "breaks": {
+        "after": 7200,
+        "length": 900
+      }
+    },
+    {
+      "type": "track",
+      "id": "belt",
+      "path": {
+        "start": [
+          -5,
+          0.8,
+          8
+        ],
+        "heading": 90,
+        "segments": [
+          {
+            "straight": 12
+          }
+        ]
+      },
+      "speed": 0.5,
+      "exits": [
+        "pack"
+      ]
+    },
+    {
+      "type": "station",
+      "id": "pack",
+      "position": [
+        -5,
+        0.8,
+        20.8
+      ],
+      "yaw": 90,
+      "capacity": 2,
+      "processTime": {
+        "lognormal": [
+          35,
+          10
+        ]
+      },
+      "output": "shipped"
+    },
+    {
+      "type": "sink",
+      "id": "shipped"
+    }
+  ],
+  "kpis": [
+    {
+      "name": "Orders packed",
+      "count": "shipped.consumed"
+    }
+  ]
+}

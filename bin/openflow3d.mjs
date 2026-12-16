@@ -28,6 +28,8 @@ import {
 import { FILE_UNITS, checkModelSlots, formatReport, inspectGltf } from '../dist/assets/index.js';
 import { applyEquipment } from '../dist/data/index.js';
 import { validateCinema } from '../dist/cinema/script.js';
+import { buildOperations, validateOperationsKpis } from '../dist/operations/build.js';
+import { validateOperations } from '../dist/operations/validate.js';
 import { DEFAULT_DELIVERY_TIMING, LoadPlanError, checkDelivery, deliveryCsv, improveLoadPlan, loadPlanFromCsv, simulateDelivery, validateLoadPlan } from '../dist/delivery/index.js';
 import { GENERIC_LIBRARY, recordsFor, recordsIn } from './equipment-library.mjs';
 import { FlowMonitor, conservation, conservationLine, proofReport, proveScenario, sanityChecks, sizeLine, verifyProof } from '../dist/ai/index.js';
@@ -37,16 +39,18 @@ const HELP = `openflow3d ${VERSION}
 
 Usage:
   openflow3d --version         print the version
-  openflow3d validate <scenario.json>... [--strict]
+  openflow3d validate <scenario.json>... [--strict] [--operations ops.json]
                                --strict: KPIs that read a counter nothing records are errors, not warnings
-  openflow3d run <scenario.json> [--duration s] [--seed n] [--every s] [--csv kpis.csv] [--history loads.csv] [--states states.csv|.json] [--json] [--strict]
+  openflow3d run <scenario.json> [--duration s] [--seed n] [--every s] [--csv kpis.csv] [--history loads.csv] [--states states.csv|.json] [--json] [--strict] [--operations ops.json]
+                               --operations: how the site is run, for that one scenario: booked trucks, yards, people picking
+                               (schema/operations-v1.json, docs/operations.md; validate and check take it too);
                                sanity warnings (unreachable routes, overloaded or unused stations…) follow the KPIs, on stderr;
                                --every (default 60) sets the --csv interval: at least the scenario's dt;
                                --states: each resource's state over time (busy, blocked, travel, starved, off, idle, down);
                                .json holds segments and summary, .csv the segments (summary beside it in <name>.summary.csv)
                                the last line says whether loads are conserved (created = left + in the system);
                                --strict exits 1 when they are not, or when a KPI reads a counter nothing records
-  openflow3d check <scenario.json>... [--duration s] [--seed n] [--json] [--strict]
+  openflow3d check <scenario.json>... [--duration s] [--seed n] [--json] [--strict] [--operations ops.json]
                                validate, run, then sanity-check: pass / warn / fail per check;
                                exits 1 on a fail (and on a warn with --strict)
   openflow3d compare <a.json> <b.json>... [--duration s] [--seed n] [--seeds 1-10|N|1,2,3] [--warmup s] [--streams shared|separate] [--json]
@@ -152,7 +156,7 @@ const setFlag = (key, value) => {
   if (key in flags) fail(`--${key === 'out' ? 'o' : key} is given twice; give it once`);
   flags[key] = value;
 };
-const KNOWN = new Set([...BOOL, 'out', 'duration', 'seed', 'every', 'csv', 'history', 'states', 'models', 'title', 'strings', 'lighting', 'heat', 'speed', 'budget', 'target', 'scale', 'process', 'rate', 'conveyor-layer', 'station-layer', 'simplify', 'seeds', 'warmup', 'ids', 'scenario', 'units', 'up', 'streams', 'reference', 'equipment', 'proof', 'demand', 'max-utilisation', 'max-stations', 'hours', 'page', 'use', 'ledger', 'handle', 'rehandle', 'pallet-move', 'tolerance', 'rule', 'support-tolerance', 'cinema', 'assets']);
+const KNOWN = new Set([...BOOL, 'out', 'duration', 'seed', 'every', 'csv', 'history', 'states', 'models', 'title', 'strings', 'lighting', 'heat', 'speed', 'budget', 'target', 'scale', 'process', 'rate', 'conveyor-layer', 'station-layer', 'simplify', 'seeds', 'warmup', 'ids', 'scenario', 'units', 'up', 'streams', 'reference', 'equipment', 'proof', 'demand', 'max-utilisation', 'max-stations', 'hours', 'page', 'use', 'ledger', 'handle', 'rehandle', 'pallet-move', 'tolerance', 'rule', 'support-tolerance', 'cinema', 'assets', 'operations']);
 // An option's value is the next argument, unless that is another option: `--csv --json` is --csv without
 // its value (an error), not a file named "--json".
 const valueAfter = (i, name) => (args[i + 1] === undefined || args[i + 1].startsWith('--') ? fail(`${name} needs a value${name === '-o' ? ' (the file to write)' : ''}`) : args[i + 1]);
@@ -173,9 +177,9 @@ for (const k of Object.keys(flags)) {
 // The flags each command reads: any other is an error, not silently ignored (--every without
 // --csv, --budget on run). --debug goes with every command.
 const FOR = {
-  validate: ['strict'],
-  run: ['duration', 'seed', 'every', 'csv', 'history', 'states', 'json', 'strict', 'streams'],
-  check: ['duration', 'seed', 'json', 'strict', 'streams'],
+  validate: ['strict', 'operations'],
+  run: ['duration', 'seed', 'every', 'csv', 'history', 'states', 'json', 'strict', 'streams', 'operations'],
+  check: ['duration', 'seed', 'json', 'strict', 'streams', 'operations'],
   compare: ['duration', 'seed', 'seeds', 'warmup', 'streams', 'json'],
   prove: ['out', 'seeds', 'duration', 'warmup', 'reference', 'equipment', 'ledger', 'json', 'strict'],
   verify: ['proof', 'equipment', 'quick'],
@@ -300,9 +304,19 @@ function seedList(v) {
   return out;
 }
 
+/** The --operations file, read; undefined without the flag. It belongs to one scenario. */
+function operationsFlag() {
+  if (flags.operations === undefined) return undefined;
+  if (files.length > 1) fail(`--operations goes with one scenario file, not ${files.length}`);
+  return read(flags.operations);
+}
+const issuesOf = (spec, ops) => (ops === undefined ? validateScenario(spec) : validateOperations(ops, spec));
+const buildWith = (sim, spec, ops) => (ops === undefined ? buildScenario(sim, spec) : buildOperations(sim, spec, ops));
+const kpiIssuesOf = (sim, built) => (built.operations ? validateOperationsKpis(sim, built) : validateKpis(sim, built));
+
 /** KPI warnings (names nothing records); true when there were any. */
 function kpiWarnings(file, sim, built) {
-  const issues = validateKpis(sim, built);
+  const issues = kpiIssuesOf(sim, built);
   for (const i of issues) console.error(`${flags.strict ? '✗' : '⚠'} ${file}: ${i.path}: ${i.message}`);
   return issues.length > 0;
 }
@@ -377,9 +391,9 @@ function noSharedKpis(variants) {
 const MARK = { pass: '✓', warn: '⚠', fail: '✗', skip: '-' };
 
 /** Validate, build, run with a FlowMonitor, and sanity-check: every finding as { name, status, detail }. */
-function checkScenario(file, spec) {
+function checkScenario(file, spec, ops) {
   const checks = [];
-  const issues = validateScenario(spec);
+  const issues = issuesOf(spec, ops);
   if (issues.length) {
     checks.push({ name: 'valid', status: 'fail', detail: issues.map((i) => `${i.path}: ${i.message}`).join('; ') });
     return { checks, kpis: {}, seed: undefined, duration: 0 };
@@ -389,12 +403,12 @@ function checkScenario(file, spec) {
   let built;
   try {
     sim = new Simulation({ seed: num('seed') ?? spec.seed, dt: spec.dt, streams: streamsFlag() ?? spec.streams });
-    built = buildScenario(sim, spec);
+    built = buildWith(sim, spec, ops);
   } catch (e) {
     checks.push({ name: 'builds', status: 'fail', detail: e.message });
     return { checks, kpis: {}, seed: undefined, duration: 0 };
   }
-  const kpiIssues = validateKpis(sim, built);
+  const kpiIssues = kpiIssuesOf(sim, built);
   checks.push(
     kpiIssues.length
       ? { name: 'KPI names', status: 'warn', detail: kpiIssues.map((i) => `${i.path}: ${i.message}`).join('; ') }
@@ -525,15 +539,16 @@ switch (cmd) {
   case 'validate': {
     if (!files.length) usage('give at least one scenario file', 'validate <scenario.json>... [--strict]');
     let bad = 0;
+    const ops = operationsFlag();
     for (const f of files) {
       const spec = read(f);
-      const issues = validateScenario(spec);
+      const issues = issuesOf(spec, ops);
       if (!issues.length) {
         // Valid: also check that every KPI reads something that is recorded.
         let warned = false;
         try {
           const sim = new Simulation({ seed: spec.seed, dt: spec.dt, streams: spec.streams });
-          warned = kpiWarnings(f, sim, buildScenario(sim, spec));
+          warned = kpiWarnings(f, sim, buildWith(sim, spec, ops));
         } catch (e) {
           bad++;
           console.log(`✗ ${f}`);
@@ -558,12 +573,13 @@ switch (cmd) {
     // --csv and --history must not replace the scenario they read, or each other.
     if (flags.states !== undefined && !/\.(csv|json)$/i.test(flags.states)) fail(`--states must name a .csv or .json file, not "${flags.states}"`);
     const statesSummary = flags.states && /\.csv$/i.test(flags.states) ? flags.states.replace(/\.csv$/i, '.summary.csv') : undefined;
-    noClobber([['the scenario', files[0]]], [['--csv', flags.csv], ['--history', flags.history], ['--states', flags.states], ['--states summary', statesSummary]]);
+    noClobber([['the scenario', files[0]], ['--operations', flags.operations]], [['--csv', flags.csv], ['--history', flags.history], ['--states', flags.states], ['--states summary', statesSummary]]);
     const spec = read(files[0]);
-    const issues = validateScenario(spec);
+    const ops = operationsFlag();
+    const issues = issuesOf(spec, ops);
     if (issues.length) fail(issues.map((i) => `${i.path}: ${i.message}`).join('\n'));
     const sim = new Simulation({ seed: num('seed') ?? spec.seed, dt: spec.dt, streams: streamsFlag() ?? spec.streams, recordHistory: !!flags.history });
-    const built = buildScenario(sim, spec);
+    const built = buildWith(sim, spec, ops);
     if (kpiWarnings(files[0], sim, built) && flags.strict) process.exit(1);
     const rec = flags.csv ? new KpiRecorder(sim, built.kpis, everyFlag(spec)) : null;
     const monitor = new FlowMonitor(sim);
@@ -609,8 +625,9 @@ switch (cmd) {
     const all = [];
     // Every file is read first: a missing one is an error before any result, not after the first file's.
     const specs = files.map((f) => read(f));
+    const ops = operationsFlag();
     for (const [i, f] of files.entries()) {
-      const r = checkScenario(f, specs[i]);
+      const r = checkScenario(f, specs[i], ops);
       const status = worstOf(r.checks);
       if (status === 'fail' || (status === 'warn' && flags.strict)) bad++;
       if (flags.json) {

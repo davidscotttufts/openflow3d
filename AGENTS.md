@@ -34,6 +34,7 @@ All three run the **built** library in `dist/`, so run `npm run build` before us
 | `src/data/` | Event logs (XES/OCEL), distribution fitting, calibration, shadow mode |
 | `src/assets/` | `inspectGltf`, `writeGlb`, `boxMesh` (no three.js) |
 | `src/cinema/` | films of a simulation (`openflow3d/cinema`, experimental): camera paths, docking trucks, cutaway, yard and hall, people, sky, look, themes and model files by key, cinema scripts. `script.ts`, `theme.ts` and `look.ts` hold no three.js (the CLI loads them). Everything is a pure function of t: never add up frame times. docs/cinema.md |
+| `src/operations/` | how a site is run (`openflow3d/operations`, experimental): booked trucks (`dock-door.ts`, a `TruckDock` through its protected hooks), yards, pick areas, and their file beside the scenario. Only `three.ts` (`openflow3d/operations/three`) imports three.js. New operations features go here, not in the scenario format. docs/operations.md |
 | `src/embed/`, `src/worker/`, `src/standalone/`, `src/synth/` | iframe embedding, worker pool, standalone bundles, synthetic camera data |
 | `bin/` | CLI, MCP server (`mcp-tools.mjs` holds the tools), env server, page builder (`build-scene.mjs`) |
 | `schema/scenario-v1.json` | Generated JSON Schema (from `src/scenario/schema.ts`, via `npm run scenarios`) |
@@ -112,7 +113,7 @@ From npm instead of a clone, prefix with `npx -p openflow3d@next` (e.g. `npx -p 
    prints each one's headroom and fails when one is exceeded, and a test warns when one is within 2 KiB.
 6. **Generated files are committed and must be up to date.** If you touch `src/scenario/schema.ts` or an
    example `.ts`, run `npm run scenarios` and commit `schema/scenario-v1.json`. The same goes for
-   `src/cinema/schema.ts` (`schema/cinema-v1.json`) and `examples/cinema/film.ts` (its two JSON files). CI fails on a diff.
+   `src/cinema/schema.ts` (`schema/cinema-v1.json`), `src/operations/schema.ts` (`schema/operations-v1.json`) and `examples/cinema/film.ts` (its two JSON files). CI fails on a diff.
 7. **Slow tests need explicit timeouts.** CI is about 3× slower than a laptop: `it('…', () => { … }, 60_000)`.
    Tests that run `dist/`, `bin/` or helper scripts guard with `distFresh()` from `test/helpers/dist.ts`; CI sets
    `OF3D_REQUIRE_BUILD=1`, which turns their skip into a failure.
