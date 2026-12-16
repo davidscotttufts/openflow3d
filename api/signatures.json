@@ -406,6 +406,7 @@
       "id: string",
       "outlets: () => readonly FlowNode[]",
       "output: FlowNode",
+      "palletHere: Load",
       "palletOutput: FlowNode",
       "poseOf: (_load: Load, out: Pose) => Pose",
       "remaining: number",
@@ -1036,7 +1037,8 @@
       "completedAt?: number",
       "createdAt: number",
       "id: number",
-      "lines: OrderLine[]"
+      "lines: OrderLine[]",
+      "stream?: string"
     ],
     "OrderLine": [
       "order: Order",
@@ -1470,6 +1472,7 @@
       "activity: Activity",
       "availability: { target: string; down: boolean; }",
       "end: { time: number; }",
+      "ordered: Order",
       "processed: { station: string; load: Load; }",
       "warning: { message: string; }"
     ],
@@ -5734,7 +5737,7 @@
       "from?: number",
       "kind?: \"task\" | \"move\" | \"process\"",
       "load?: number",
-      "order?: number",
+      "order?: string | number",
       "place?: string",
       "sku?: string",
       "to?: number"
@@ -5758,7 +5761,7 @@
       "kind: \"task\" | \"move\" | \"process\"",
       "load?: number",
       "loadKind?: string",
-      "orders: readonly number[]",
+      "orders: readonly string[]",
       "place?: string",
       "sku?: string",
       "start: number",
@@ -5893,6 +5896,36 @@
       "battery?: FleetBattery",
       "drivers?: { crew: string; crewSkill?: string; crewPriority?: number; boardTime?: number; }"
     ],
+    "LinkedLoad": [
+      "broughtBy?: string",
+      "carries: readonly number[]",
+      "created: number",
+      "from?: number",
+      "id: number",
+      "kind: string",
+      "order?: string",
+      "sku?: string",
+      "takenBy?: string"
+    ],
+    "LinkedOrder": [
+      "key: string",
+      "order: Order",
+      "shipping?: ShipRecord"
+    ],
+    "LinkedTruck": [
+      "door: string",
+      "id: string",
+      "visit: TruckVisit"
+    ],
+    "LinkFrom": [
+      "{ truck: string; } | { load: number; } | { order: string | number; } | { sku: string; }"
+    ],
+    "Links": [
+      "loads: LinkedLoad[]",
+      "orders: LinkedOrder[]",
+      "skus: string[]",
+      "trucks: LinkedTruck[]"
+    ],
     "ManagedFleet": [
       "new (sim: Simulation, options: ManagedFleetOptions) => ManagedFleet",
       "accept: (_load: Load) => void",
@@ -5967,6 +6000,9 @@
     ],
     "operationsTimeline": [
       "(scenario: unknown, operations: unknown, opts?: TimelineOptions) => Timeline<BuiltOperations>"
+    ],
+    "orderKey": [
+      "(order: Pick<Order, \"id\" | \"stream\">) => string"
     ],
     "PickArea": [
       "new (sim: Simulation, opts: PickAreaOptions) => PickArea",
@@ -6067,6 +6103,13 @@
     "RecordActivitiesOptions": [
       "maxRows?: number"
     ],
+    "recordLinks": [
+      "(sim: Simulation, opts?: RecordLinksOptions) => SiteLinks"
+    ],
+    "RecordLinksOptions": [
+      "maxRecords?: number",
+      "shipping?: readonly ShipPlan[]"
+    ],
     "runOperations": [
       "(scenario: unknown, operations: unknown, opts?: SimulationOptions & { duration?: number; }) => { sim: Simulation; built: BuiltOperations; }"
     ],
@@ -6090,6 +6133,7 @@
       "id: string",
       "label: (order: Order) => Pick<LoadInit, \"dest\" | \"data\">",
       "loaded: (load: Load) => void",
+      "recordFor: (order: Order) => ShipRecord | undefined",
       "records: ShipRecord[]",
       "rng: Rng",
       "sim: Simulation",
@@ -6117,6 +6161,16 @@
       "shipBy: number",
       "staged?: number",
       "truck: string"
+    ],
+    "SiteLinks": [
+      "new (sim: Simulation, opts?: RecordLinksOptions) => SiteLinks",
+      "dropped: number",
+      "load: (id: number) => LinkedLoad | undefined",
+      "order: (key: string | number) => LinkedOrder | undefined",
+      "related: (from: LinkFrom) => Links",
+      "sim: Simulation",
+      "step: () => void",
+      "truck: (id: string) => LinkedTruck | undefined"
     ],
     "Staging": [
       "new (sim: Simulation, id: string, frame: Frame, o: StagingOptions) => Staging",

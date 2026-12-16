@@ -6,6 +6,7 @@ import type { Rng } from '../core/rng.js';
 import type { Simulation } from '../core/simulation.js';
 import { assertFinite, assertId, assertInteger, assertNode, assertNonNegative, assertOneOf, assertPair, assertPoint, assertPositive, assertSizes, assertType, warnUnknownKeys } from '../core/equipment/check.js';
 import { Crew, type CrewTask } from '../core/equipment/crew.js';
+import { orderKey } from './order-key.js';
 
 /** A storage place in a pick area. */
 export interface PickPlace {
@@ -63,7 +64,7 @@ export interface PickAreaOptions {
   locate?: (sku: string) => PickPlace;
   /** Where each picked order goes, as one load. It waits at the desk until there is room. Default: nowhere. */
   output?: FlowNode;
-  /** The load a picked order becomes, or a function that makes it. Default a 0.6 × 0.4 × 0.3 m tote. Its `data.order` is the order's id. */
+  /** The load a picked order becomes, or a function that makes it. Default a 0.6 × 0.4 × 0.3 m tote. Its `data.order` is the order's id, and `data.orderStream` the stream it came from. */
   load?: LoadInit | ((order: Order) => LoadInit);
   /** Priority of its tours among the crew's tasks. Default 0. */
   priority?: number;
@@ -293,7 +294,7 @@ export class PickArea implements FlowNode {
       const tour: { orders: Order[]; stops: Stop[]; began: number; metres: number } = { orders: [], stops: [], began: 0, metres: 0 };
       const base = { from: this.id, priority: this.opts.priority ?? 0, needs: this.opts.needs };
       /** Filled in when the tour begins, once its orders are known. */
-      const about: { orders: number[] } = { orders: [] };
+      const about: { orders: string[] } = { orders: [] };
       let at: Stop | null = null; // null: at the desk
       const next = (): CrewTask => {
         const s = tour.stops.shift();
@@ -311,7 +312,7 @@ export class PickArea implements FlowNode {
           };
         return {
           ...base,
-          about: { order: s.line.order.id, sku: s.line.sku },
+          about: { order: orderKey(s.line.order), sku: s.line.sku },
           at: this.world(s.x, s.a * this.aislePitch),
           via: way.via,
           work: () => sample(this.opts.pickTime ?? 12, this.rng),
@@ -332,7 +333,7 @@ export class PickArea implements FlowNode {
           this.asked--;
           tour.began = this.sim.time;
           tour.orders = this.backlog.splice(0, this.batch);
-          about.orders = tour.orders.map((o) => o.id);
+          about.orders = tour.orders.map(orderKey);
           tour.stops = this.sequence(tour.orders.flatMap((o) => o.lines));
         },
         then: () => (tour.orders.length ? next() : null),
@@ -354,7 +355,7 @@ export class PickArea implements FlowNode {
       m.stat('orders.cycleTime').add(sim.time - o.createdAt);
       if (this.opts.output) {
         const made = typeof this.opts.load === 'function' ? this.opts.load(o) : this.opts.load;
-        this.ready.push({ kind: 'tote', length: 0.6, width: 0.4, height: 0.3, ...made, data: { ...made?.data, order: o.id } });
+        this.ready.push({ kind: 'tote', length: 0.6, width: 0.4, height: 0.3, ...made, data: { ...made?.data, order: o.id, ...(o.stream !== undefined && { orderStream: o.stream }) } });
       }
     }
   }

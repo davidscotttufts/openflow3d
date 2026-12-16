@@ -199,7 +199,7 @@ const site = buildOperations(sim, scenario, operations);
 const log = recordActivities(sim); // after building, before running
 sim.run(8 * 3600);
 
-log.rows({ order: 12 });                    // all that was done for order 12
+log.rows({ order: 'orders/12' });           // all that was done for order 12
 log.rows({ actor: 'pickers', from: 3600, to: 7200 });
 log.at(5400);                               // the tasks under way then, each with `doing`: travel or handling
 activitiesCSV(log.rows());
@@ -211,11 +211,38 @@ tasks.csv` (or `.json`). It works for a scenario without operations too.
 - Each row has the `actor`, the `place`, the `load`, `orders` and `sku` it was for, when it was asked for, when it started and ended, and its seconds of `travel` and `handling`. Travel includes waiting for traffic and for room at the drop-off.
 - A row without an `end` is still in hand. `dropped` marks a move that was given up, because the vehicle failed, handed it over or found nothing to collect.
 - A vehicle that needs a driver gives two kinds of rows: the driver's one long task from getting on to getting off, and the vehicle's moves.
-- Orders are known for pick tours and for loads whose `data.order` says so. Each order stream numbers its orders from 1, so with several streams one number can mean two orders.
+- Orders are known for pick tours and for loads whose `data.order` says so. They are named by stream and number, `orders/12` (`orderKey`), as each stream numbers its orders from 1; `rows({ order: 12 })` takes number 12 of any stream.
 - The newest 100,000 tasks are kept (`maxRows`); `log.dropped` counts the rest.
 
 Recorded: crews, fleets and stations. Not yet: shuttles, lifts, sorters,
 palletizers, and the loading of trucks, which `door.visits` covers per truck.
+
+## What belongs together
+
+`recordLinks` keeps track of which truck, load, order and item belong together,
+so that selecting one finds the others.
+
+```ts
+import { buildOperations, recordLinks } from 'openflow3d/operations';
+
+const site = buildOperations(sim, scenario, operations);
+const links = recordLinks(sim, { shipping: site.shipping }); // after building, before running
+sim.run(8 * 3600);
+
+links.related({ truck: 'noon' });       // { trucks, loads, orders, skus }
+links.related({ order: 'orders/12' });
+links.related({ sku: 'SKU-0007' });
+links.order('orders/12')?.shipping;     // the truck it was promised, and when it was picked, staged and loaded
+```
+
+- `related` looks down from what you give it (a truck's loads, what they carry, their orders, the items) and up (an item's orders, their loads, the trucks), but not back down again. One case finds its pallet and truck, not the cases beside it.
+- Loads stay known after they have left. A pallet knows the cases stacked on it, and a case the pallet it was taken off.
+- A truck is known once it has been called to a door. The truck an order is promised to is in `order.shipping` before that.
+- The newest 100,000 loads and orders are kept (`maxRecords`).
+
+Not linked: the orders that goods-to-person stations pick from totes, trucks at
+docks the operations file doesn't name, and, in a run with `loadHistory: 0`,
+loads to the truck or pallet they came from.
 
 ## In 3D
 

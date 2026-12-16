@@ -181,6 +181,11 @@ export class ShipPlan implements DoorPlan {
     return { dest: r.door ?? this.opts.doors[0]!.id, data: { [KEY]: this.records.indexOf(r) } };
   }
 
+  /** What was promised and done for an order, if this plan has it. */
+  recordFor(order: Order): ShipRecord | undefined {
+    return this.byOrder.get(order);
+  }
+
   private recordOf(load: Load): ShipRecord | undefined {
     const i = (load.data as Record<string, unknown> | undefined)?.[KEY];
     return typeof i === 'number' ? this.records[i] : undefined;
