@@ -296,6 +296,7 @@ export class ManagedFleet extends Fleet {
       needs: d.needs,
       priority: d.priority,
       from: this.id,
+      about: { vehicle: v.index },
       until: (off, _sim, person) => {
         x.asked = null;
         x.driver = { person, off };

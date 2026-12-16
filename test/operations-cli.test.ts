@@ -22,6 +22,30 @@ describe.skipIf(!built)('openflow3d --operations', () => {
     expect(kpis['Trucks served']).toBeGreaterThan(3);
   }, 60_000);
 
+  for (const name of ['truck-yard', 'person-to-goods', 'ship-waves', 'forklift-crew'])
+    it(`run --strict passes on ${name}, so every load is accounted for`, async () => {
+      const r = await cli('run', path(`examples/operations/${name}.json`), '--operations', path(`examples/operations/${name}-operations.json`), '--strict');
+      expect(r.out).toContain('loads conserved');
+      expect(r.code).toBe(0);
+    }, 60_000);
+
+  it('writes the tasks of a run as CSV or JSON, and refuses another kind of file', async () => {
+    const { mkdtempSync, readFileSync, rmSync } = await ((m: string) => import(m) as Promise<any>)('node:fs');
+    const dir = mkdtempSync('/tmp/of3d-tasks-');
+    try {
+      for (const ext of ['csv', 'json']) expect((await cli('run', site, '--operations', ops, '--duration', '7200', '--activities', `${dir}/t.${ext}`)).code).toBe(0);
+      const rows = JSON.parse(readFileSync(`${dir}/t.json`, 'utf8'));
+      const csv = readFileSync(`${dir}/t.csv`, 'utf8').trimEnd().split('\n');
+      expect(rows.length).toBeGreaterThan(0);
+      expect(csv).toHaveLength(rows.length + 1);
+      const bad = await cli('run', site, '--activities', `${dir}/t.txt`);
+      expect(bad.code).toBe(1);
+      expect(bad.err).toContain('--activities must name a .csv or .json file');
+    } finally {
+      rmSync(dir, { recursive: true });
+    }
+  }, 120_000);
+
   it('runs the forklift example\'s checks', async () => {
     const r = await cli('check', path('examples/operations/forklift-crew.json'), '--operations', path('examples/operations/forklift-crew-operations.json'));
     expect(r.out + r.err).not.toMatch(/fail/i);

@@ -29,6 +29,7 @@ import { FILE_UNITS, checkModelSlots, formatReport, inspectGltf } from '../dist/
 import { applyEquipment } from '../dist/data/index.js';
 import { validateCinema } from '../dist/cinema/script.js';
 import { buildOperations, validateOperationsKpis } from '../dist/operations/build.js';
+import { activitiesCSV, recordActivities } from '../dist/operations/activities.js';
 import { validateOperations } from '../dist/operations/validate.js';
 import { DEFAULT_DELIVERY_TIMING, LoadPlanError, checkDelivery, deliveryCsv, improveLoadPlan, loadPlanFromCsv, simulateDelivery, validateLoadPlan } from '../dist/delivery/index.js';
 import { GENERIC_LIBRARY, recordsFor, recordsIn } from './equipment-library.mjs';
@@ -41,7 +42,7 @@ Usage:
   openflow3d --version         print the version
   openflow3d validate <scenario.json>... [--strict] [--operations ops.json]
                                --strict: KPIs that read a counter nothing records are errors, not warnings
-  openflow3d run <scenario.json> [--duration s] [--seed n] [--every s] [--csv kpis.csv] [--history loads.csv] [--states states.csv|.json] [--json] [--strict] [--operations ops.json]
+  openflow3d run <scenario.json> [--duration s] [--seed n] [--every s] [--csv kpis.csv] [--history loads.csv] [--states states.csv|.json] [--activities tasks.csv|.json] [--json] [--strict] [--operations ops.json]
                                --operations: how the site is run, for that one scenario: booked trucks, yards, people picking
                                (schema/operations-v1.json, docs/operations.md; validate and check take it too);
                                sanity warnings (unreachable routes, overloaded or unused stations…) follow the KPIs, on stderr;
@@ -156,7 +157,7 @@ const setFlag = (key, value) => {
   if (key in flags) fail(`--${key === 'out' ? 'o' : key} is given twice; give it once`);
   flags[key] = value;
 };
-const KNOWN = new Set([...BOOL, 'out', 'duration', 'seed', 'every', 'csv', 'history', 'states', 'models', 'title', 'strings', 'lighting', 'heat', 'speed', 'budget', 'target', 'scale', 'process', 'rate', 'conveyor-layer', 'station-layer', 'simplify', 'seeds', 'warmup', 'ids', 'scenario', 'units', 'up', 'streams', 'reference', 'equipment', 'proof', 'demand', 'max-utilisation', 'max-stations', 'hours', 'page', 'use', 'ledger', 'handle', 'rehandle', 'pallet-move', 'tolerance', 'rule', 'support-tolerance', 'cinema', 'assets', 'operations']);
+const KNOWN = new Set([...BOOL, 'out', 'duration', 'seed', 'every', 'csv', 'history', 'states', 'activities', 'models', 'title', 'strings', 'lighting', 'heat', 'speed', 'budget', 'target', 'scale', 'process', 'rate', 'conveyor-layer', 'station-layer', 'simplify', 'seeds', 'warmup', 'ids', 'scenario', 'units', 'up', 'streams', 'reference', 'equipment', 'proof', 'demand', 'max-utilisation', 'max-stations', 'hours', 'page', 'use', 'ledger', 'handle', 'rehandle', 'pallet-move', 'tolerance', 'rule', 'support-tolerance', 'cinema', 'assets', 'operations']);
 // An option's value is the next argument, unless that is another option: `--csv --json` is --csv without
 // its value (an error), not a file named "--json".
 const valueAfter = (i, name) => (args[i + 1] === undefined || args[i + 1].startsWith('--') ? fail(`${name} needs a value${name === '-o' ? ' (the file to write)' : ''}`) : args[i + 1]);
@@ -178,7 +179,7 @@ for (const k of Object.keys(flags)) {
 // --csv, --budget on run). --debug goes with every command.
 const FOR = {
   validate: ['strict', 'operations'],
-  run: ['duration', 'seed', 'every', 'csv', 'history', 'states', 'json', 'strict', 'streams', 'operations'],
+  run: ['duration', 'seed', 'every', 'csv', 'history', 'states', 'activities', 'json', 'strict', 'streams', 'operations'],
   check: ['duration', 'seed', 'json', 'strict', 'streams', 'operations'],
   compare: ['duration', 'seed', 'seeds', 'warmup', 'streams', 'json'],
   prove: ['out', 'seeds', 'duration', 'warmup', 'reference', 'equipment', 'ledger', 'json', 'strict'],
@@ -572,8 +573,9 @@ switch (cmd) {
     if (files.length !== 1) usage(`give one scenario file${files.length ? `, not ${files.length}` : ''}`, 'run <scenario.json> [--duration s] [--seed n] [--json]');
     // --csv and --history must not replace the scenario they read, or each other.
     if (flags.states !== undefined && !/\.(csv|json)$/i.test(flags.states)) fail(`--states must name a .csv or .json file, not "${flags.states}"`);
+    if (flags.activities !== undefined && !/\.(csv|json)$/i.test(flags.activities)) fail(`--activities must name a .csv or .json file, not "${flags.activities}"`);
     const statesSummary = flags.states && /\.csv$/i.test(flags.states) ? flags.states.replace(/\.csv$/i, '.summary.csv') : undefined;
-    noClobber([['the scenario', files[0]], ['--operations', flags.operations]], [['--csv', flags.csv], ['--history', flags.history], ['--states', flags.states], ['--states summary', statesSummary]]);
+    noClobber([['the scenario', files[0]], ['--operations', flags.operations]], [['--csv', flags.csv], ['--history', flags.history], ['--states', flags.states], ['--states summary', statesSummary], ['--activities', flags.activities]]);
     const spec = read(files[0]);
     const ops = operationsFlag();
     const issues = issuesOf(spec, ops);
@@ -584,6 +586,7 @@ switch (cmd) {
     const rec = flags.csv ? new KpiRecorder(sim, built.kpis, everyFlag(spec)) : null;
     const monitor = new FlowMonitor(sim);
     const states = flags.states ? recordStates(sim) : null;
+    const tasks = flags.activities ? recordActivities(sim) : null;
     const duration = num('duration') ?? spec.duration ?? 3600;
     // Simulation.run rounds to the nearest step: 0.001 s ran no step and said "0.001 s simulated".
     if (Math.round(duration / sim.dt) < 1) fail(`--duration ${duration} s is less than half a step (dt ${sim.dt} s): nothing would run`);
@@ -603,6 +606,11 @@ switch (cmd) {
       } else writeFileSync(flags.states, `${JSON.stringify(log, null, 2)}\n`);
       if (log.dropped) console.error(`--states: the oldest ${log.dropped} segments were dropped (over 100,000); the summary still covers the whole run`);
     }
+    if (tasks) {
+      const rows = tasks.rows();
+      writeFileSync(flags.activities, /\.csv$/i.test(flags.activities) ? activitiesCSV(rows) : `${JSON.stringify(rows, null, 2)}\n`);
+      if (tasks.dropped) console.error(`--activities: the oldest ${tasks.dropped} tasks were dropped (over 100,000)`);
+    }
     if (flags.json) console.log(JSON.stringify({ scenario: spec.name ?? basename(files[0]), kpis, ...summary(sim), checks: findings, conservation: conserved }, null, 2));
     else {
       console.log(`${spec.name ?? basename(files[0])}: ${Number(sim.time.toFixed(6))} s simulated in ${(ms / 1000).toFixed(2)} s (seed ${sim.seed})`);
@@ -611,6 +619,7 @@ switch (cmd) {
       if (flags.csv) console.log(`KPIs every ${everyFlag(spec)} s → ${flags.csv}`);
       if (flags.history) console.log(`Load history → ${flags.history}`);
       if (flags.states) console.log(`Resource states → ${flags.states}${statesSummary ? ` (summary → ${statesSummary})` : ''}`);
+      if (flags.activities) console.log(`Tasks → ${flags.activities}`);
       for (const c of findings) console.error(`${MARK[c.status]} ${c.name}: ${c.detail}`);
       if (findings.length) console.error(`(sanity checks; \`openflow3d check ${files[0]}\` lists them all)`);
       (conserved.ok ? console.log : console.error)(`${conserved.ok ? MARK.pass : MARK.fail} ${conservationLine(conserved)}`);

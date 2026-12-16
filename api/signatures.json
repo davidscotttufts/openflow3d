@@ -1,5 +1,20 @@
 {
   ".": {
+    "Activity": [
+      "about?: Readonly<Record<string, unknown>>",
+      "actor: string",
+      "asked?: number",
+      "began: number",
+      "delivered?: number",
+      "dropped?: boolean",
+      "ended?: number",
+      "kind: \"task\" | \"move\" | \"process\"",
+      "lifted?: number",
+      "load?: number",
+      "place: string",
+      "reached?: number",
+      "to?: string"
+    ],
     "AisleSpec": [
       "bayPitch?: number",
       "bays?: number",
@@ -339,6 +354,7 @@
       "walkGraph?: { waypoints: Record<string, Point>; lanes: [string, string][]; }"
     ],
     "CrewTask": [
+      "about?: Readonly<Record<string, unknown>>",
       "at: Vec3",
       "from?: string",
       "needs?: string",
@@ -1451,6 +1467,7 @@
       "retrieveQueue: readonly Load[]"
     ],
     "SimEvents": [
+      "activity: Activity",
       "availability: { target: string; down: boolean; }",
       "end: { time: number; }",
       "processed: { station: string; load: Load; }",
@@ -1461,6 +1478,7 @@
       "add: <T extends object>(item: T) => T",
       "advanceTo: (t: number, maxSteps?: number) => number",
       "at: (t: number, fn: () => void) => ScheduledEvent",
+      "begin: (make: () => Activity) => Activity | undefined",
       "busySources: readonly BusySource[]",
       "cancel: (ev: ScheduledEvent) => void",
       "closestTo: (candidates: readonly FlowNode[], dest: string | null) => FlowNode | null",
@@ -5708,6 +5726,45 @@
     ]
   },
   "./operations": {
+    "activitiesCSV": [
+      "(rows: readonly ActivityRow[]) => string"
+    ],
+    "ActivityFilter": [
+      "actor?: string",
+      "from?: number",
+      "kind?: \"task\" | \"move\" | \"process\"",
+      "load?: number",
+      "order?: number",
+      "place?: string",
+      "sku?: string",
+      "to?: number"
+    ],
+    "ActivityLog": [
+      "new (sim: Simulation, opts?: RecordActivitiesOptions) => ActivityLog",
+      "at: (t: number) => (ActivityRow & { doing: \"travel\" | \"handling\"; })[]",
+      "dropped: number",
+      "rows: (filter?: ActivityFilter) => ActivityRow[]",
+      "sim: Simulation",
+      "step: () => void",
+      "stop: () => void"
+    ],
+    "ActivityRow": [
+      "actor: string",
+      "asked?: number",
+      "dropped?: boolean",
+      "end?: number",
+      "handling: number",
+      "id: number",
+      "kind: \"task\" | \"move\" | \"process\"",
+      "load?: number",
+      "loadKind?: string",
+      "orders: readonly number[]",
+      "place?: string",
+      "sku?: string",
+      "start: number",
+      "to?: string",
+      "travel: number"
+    ],
     "AppointmentSpec": [
       "at: number",
       "direction?: \"both\" | \"inbound\" | \"outbound\"",
@@ -6003,6 +6060,12 @@
       "bay: number",
       "level: number",
       "side: 0 | 1"
+    ],
+    "recordActivities": [
+      "(sim: Simulation, opts?: RecordActivitiesOptions) => ActivityLog"
+    ],
+    "RecordActivitiesOptions": [
+      "maxRows?: number"
     ],
     "runOperations": [
       "(scenario: unknown, operations: unknown, opts?: SimulationOptions & { duration?: number; }) => { sim: Simulation; built: BuiltOperations; }"

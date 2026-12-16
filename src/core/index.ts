@@ -66,7 +66,7 @@ export { RESOURCE_STATES, type ResourceState, type StateSegment, type StateSumma
 export { recordStates, summarizeStates, statesCSV, stateSummaryCSV } from './state-recorder.js';
 export * from './collide/index.js';
 export { KpiRecorder, toCSV, historyCSV, summary, type KpiDef, type KpiUnit, type KpiRow, type StatSummary } from './export.js';
-export type { SimEvents, HistoryRow } from './simulation.js';
+export type { Activity, SimEvents, HistoryRow } from './simulation.js';
 export * from '../scenario/index.js';
 
 export const VERSION = '1.0.0-rc.8';

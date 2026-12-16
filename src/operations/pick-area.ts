@@ -292,6 +292,8 @@ export class PickArea implements FlowNode {
       this.asked++;
       const tour: { orders: Order[]; stops: Stop[]; began: number; metres: number } = { orders: [], stops: [], began: 0, metres: 0 };
       const base = { from: this.id, priority: this.opts.priority ?? 0, needs: this.opts.needs };
+      /** Filled in when the tour begins, once its orders are known. */
+      const about: { orders: number[] } = { orders: [] };
       let at: Stop | null = null; // null: at the desk
       const next = (): CrewTask => {
         const s = tour.stops.shift();
@@ -301,6 +303,7 @@ export class PickArea implements FlowNode {
         if (!s)
           return {
             ...base,
+            about,
             at: this.world(...this.desk),
             via: way.via,
             work: this.opts.dropTime ?? 20,
@@ -308,6 +311,7 @@ export class PickArea implements FlowNode {
           };
         return {
           ...base,
+          about: { order: s.line.order.id, sku: s.line.sku },
           at: this.world(s.x, s.a * this.aislePitch),
           via: way.via,
           work: () => sample(this.opts.pickTime ?? 12, this.rng),
@@ -320,6 +324,7 @@ export class PickArea implements FlowNode {
       };
       this.crew.request({
         ...base,
+        about,
         at: this.world(...this.desk),
         work: this.opts.setupTime ?? 20,
         onArrive: () => {
@@ -327,6 +332,7 @@ export class PickArea implements FlowNode {
           this.asked--;
           tour.began = this.sim.time;
           tour.orders = this.backlog.splice(0, this.batch);
+          about.orders = tour.orders.map((o) => o.id);
           tour.stops = this.sequence(tour.orders.flatMap((o) => o.lines));
         },
         then: () => (tour.orders.length ? next() : null),

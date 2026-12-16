@@ -3,7 +3,7 @@ import { shortestTree } from '../shortest.js';
 import type { BusySource, FailableParts, FlowNode, Load, LoadSize } from '../load.js';
 import { type Pose, type Vec3, setPose } from '../math.js';
 import { BusyTracker } from '../metrics.js';
-import type { Simulation } from '../simulation.js';
+import type { Activity, Simulation } from '../simulation.js';
 import { samePlace } from './layout.js';
 import { assertFinite, assertId, assertInteger, assertNode, assertNonNegative, assertOneOf, assertPair, assertPoint, assertPositive, checkPolicy, warnUnknownKeys } from './check.js';
 
@@ -188,6 +188,8 @@ interface VehicleInternal extends Vehicle {
   blockedSince: number | null;
   /** The failed vehicle this one is waiting for (no route around it), or −1. */
   waitRepair: number;
+  /** Record of the move in hand, if anyone listens for them. */
+  act?: Activity | undefined;
 }
 
 /**
@@ -481,6 +483,7 @@ export class Fleet implements FlowNode, BusySource, FailableParts {
     v.down = down;
     if (down && v.pickup && !v.load && (v.state === 'toPickup' || v.state === 'loading')) {
       v.pickup.claimed--;
+      this.endRecord(v, true);
       v.pickup = null;
       v.route = [];
       v.state = 'idle';
@@ -639,6 +642,7 @@ export class Fleet implements FlowNode, BusySource, FailableParts {
       }
       best.pickup = pick;
       best.busy.set(this.sim.time, true);
+      this.record(best, pick);
       pick.claimed++;
     }
   }
@@ -670,8 +674,20 @@ export class Fleet implements FlowNode, BusySource, FailableParts {
       if (!this.go(v, pick.waypoint, 'toPickup')) return true;
       v.pickup = pick;
       v.busy.set(this.sim.time, true);
+      this.record(v, pick);
       pick.claimed++;
     }
+  }
+
+  private record(v: VehicleInternal, p: FleetPickup): void {
+    v.act = this.sim.begin(() => ({ kind: 'move', actor: `${this.id}/vehicle/${v.index}`, place: p.id, began: this.sim.time }));
+  }
+
+  private endRecord(v: VehicleInternal, dropped = false): void {
+    if (!v.act) return;
+    v.act.ended = this.sim.time;
+    if (dropped) v.act.dropped = true;
+    v.act = undefined;
   }
 
   private park(v: VehicleInternal): void {
@@ -740,6 +756,8 @@ export class Fleet implements FlowNode, BusySource, FailableParts {
     b.pickup = p;
     b.state = 'toPickup';
     b.busy.set(this.sim.time, true);
+    this.endRecord(v, true);
+    this.record(b, p);
     v.pickup = null;
     v.route = [];
     v.waitingSince = null;
@@ -1385,6 +1403,7 @@ export class Fleet implements FlowNode, BusySource, FailableParts {
     switch (v.state) {
       case 'toPickup':
         v.state = 'loading';
+        if (v.act) v.act.reached = sim.time;
         v.handleUntil = sim.time + this.handlingTime;
         this.face(v, (v.pickup as FleetPickup).place);
         return;
@@ -1394,7 +1413,10 @@ export class Fleet implements FlowNode, BusySource, FailableParts {
         const load = p.waiting.shift();
         p.claimed--;
         v.pickup = null;
-        if (!load) return this.park(v);
+        if (!load) {
+          this.endRecord(v, true);
+          return this.park(v);
+        }
         v.load = load;
         load.holder = this;
         load.log(sim.time, this.id, 'picked-up');
@@ -1413,12 +1435,18 @@ export class Fleet implements FlowNode, BusySource, FailableParts {
         node ??= this.dropoffFor(load, v.node);
         if (!node || !this.go(v, node.waypoint, 'toDropoff')) throw new Error(`${this.id}: no lane leads from "${this.waypointIds[v.node]}" to a drop-off`);
         v.dropoff = node;
+        if (v.act) {
+          v.act.load = load.id;
+          v.act.to = node.id;
+          v.act.lifted = sim.time;
+        }
         return;
       }
       case 'toDropoff': {
         const load = v.load as Load;
         if (!(v.dropoff as FleetDropoff).output.canAccept(load)) return;
         v.state = 'unloading';
+        if (v.act) v.act.delivered = sim.time;
         v.handleUntil = sim.time + this.handlingTime;
         this.face(v, (v.dropoff as FleetDropoff).place);
         return;
@@ -1432,6 +1460,7 @@ export class Fleet implements FlowNode, BusySource, FailableParts {
         out.accept(load);
         v.load = null;
         v.dropoff = null;
+        this.endRecord(v);
         this.park(v);
         return;
       }
