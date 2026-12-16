@@ -16,8 +16,8 @@ looked at, and the MCP server connected. Work through the steps in order and sto
 | Only building scenarios and pages in your own project | **npm**: `npm i openflow3d@next three` (`@next` is the current prerelease; plain `openflow3d` may be older) |
 
 Check what npm has before relying on a feature from the docs: `npm view openflow3d dist-tags` and
-`npm view openflow3d@next bin exports --json`. At the time of writing the published prerelease lacked
-`openflow3d/ai`, `openflow3d-env` and most MCP tools; if so, use a clone.
+`npm view openflow3d@next bin exports --json`. 1.0.0-rc.8 has `openflow3d/ai`, `openflow3d-env` and all 20
+MCP tools; for anything newer, use a clone.
 
 ## 1. Install and build (clone)
 
