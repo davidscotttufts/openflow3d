@@ -43,6 +43,8 @@ const appointment = {
   late: { ...dist, description: 'Seconds it arrives after `at`; below 0 is early.' },
   noShow: { type: 'number', minimum: 0, maximum: 1, description: 'Chance that it never comes.' },
   loads: { type: 'integer', minimum: 1 },
+  takes: { type: 'integer', minimum: 1, description: 'At a "both" door: loads it leaves with once unloaded.' },
+  direction: { enum: ['inbound', 'outbound', 'both'] },
   load,
   leaveBy: { type: 'number', minimum: 0, description: 'When it has to have left.' },
 };
@@ -267,7 +269,7 @@ export const scenarioJsonSchema = {
               id: filled,
               position: point,
               yaw: { type: 'number' },
-              mode: { enum: ['inbound', 'outbound'] },
+              mode: { enum: ['inbound', 'outbound', 'both'] },
               interval: dist,
               appointments: { type: 'array', description: 'Trucks booked to come; times in seconds.', items: { type: 'object', required: ['at'], additionalProperties: false, properties: appointment } },
               closures: { type: 'array', description: 'Times the door takes no new truck, in seconds.', items: { type: 'object', required: ['from', 'to'], additionalProperties: false, properties: { from: { type: 'number', minimum: 0 }, to: { type: 'number', exclusiveMinimum: 0 }, reason: { type: 'string' } } } },
@@ -295,7 +297,7 @@ export const scenarioJsonSchema = {
               appointments: {
                 type: 'array',
                 description: 'Trucks booked to come; times in seconds.',
-                items: { type: 'object', required: ['at'], additionalProperties: false, properties: { ...appointment, doors: { type: 'array', minItems: 1, items: filled }, direction: { enum: ['inbound', 'outbound'] } } },
+                items: { type: 'object', required: ['at'], additionalProperties: false, properties: { ...appointment, doors: { type: 'array', minItems: 1, items: filled } } },
               },
               interval: dist,
               firstAt: { type: 'number', minimum: 0 },

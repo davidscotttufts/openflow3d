@@ -8,6 +8,7 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
 
 - **Trucks can be booked (`appointments` on a dock).** Each has a booked time, how late or early it may come, a chance of not coming, its own loads and a time it has to leave by. `dock.visits` records what happened to every truck, and `<id>.noShows`, `<id>.leftLate` and `<id>.lateness` count it. `interval` is now optional when there are appointments. Docks without them run exactly as before.
 - **A yard shares trucks out over a group of doors (node type `yard`, class `TruckYard`).** One queue, served by arrival or by the time a truck has to leave, to the first free door or the one idle longest. Doors can be closed for a time and a reason (`closures` on a dock).
+- **A truck can be unloaded and then loaded again at the same door (`mode: 'both'` on a dock).** `takes` in an appointment says how many loads it leaves with. `dock.kind` is what a door is for; `dock.mode` is now what it is doing at the moment, the same thing for inbound and outbound docks.
 
 ## 1.0.0-rc.8 (2026-12-16)
 

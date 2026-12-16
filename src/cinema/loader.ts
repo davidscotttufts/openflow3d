@@ -45,7 +45,7 @@ function recordDocks(spec: ScenarioSpec, ids: readonly string[], until: number):
   const docks = ids.map((id) => {
     const d = [...sim.nodes].find((n) => n.id === id);
     if (!(d instanceof TruckDock)) throw new RangeError(`dockLoader: no dock "${id}" in this scenario`);
-    if (d.mode !== 'outbound') throw new RangeError(`dockLoader: dock "${id}" is inbound; only outbound docks are loaded`);
+    if (d.kind !== 'outbound') throw new RangeError(`dockLoader: dock "${id}" is ${d.kind === 'both' ? 'for both directions' : 'inbound'}; only outbound docks are loaded`);
     const rec = { taken: [] as Taken[], dock: { x: d.frame.origin.x, z: d.frame.origin.z, yaw: d.frame.yaw } };
     out.set(id, rec);
     return { d, rec, seen: new Map<number, Taken>(), was: false };

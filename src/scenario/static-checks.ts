@@ -101,7 +101,7 @@ function reachable(spec: ScenarioSpec): StaticCheck {
         checkLoad(n.id, n.output, n.load);
         break;
       case 'dock':
-        if (n.mode !== 'inbound') break;
+        if (n.mode === 'outbound') break;
         // The dock's own load, unless every truck brings its own.
         if (n.interval !== undefined || !n.appointments?.every((a) => a.load)) checkLoad(n.id, n.output, n.load);
         for (const a of n.appointments ?? []) checkLoad(n.id, n.output, a.load);
@@ -109,7 +109,7 @@ function reachable(spec: ScenarioSpec): StaticCheck {
       case 'yard':
         for (const d of n.doors) {
           const door = spec.nodes.find((x) => x.id === d);
-          if (door?.type === 'dock' && door.mode === 'inbound') for (const a of n.appointments ?? []) if (!a.doors || a.doors.includes(d)) checkLoad(n.id, door.output, a.load);
+          if (door?.type === 'dock' && door.mode !== 'outbound') for (const a of n.appointments ?? []) if (!a.doors || a.doors.includes(d)) checkLoad(n.id, door.output, a.load);
         }
         break;
       case 'palletizer':

@@ -103,7 +103,7 @@ export function defaultRewardCounters(built: BuiltScenario): Record<string, numb
   const out: Record<string, number> = {};
   for (const n of built.nodes.values()) {
     if (n instanceof Sink) out[`${n.id}.consumed`] = 1;
-    else if (n instanceof TruckDock && n.mode === 'outbound') out[`${n.id}.loads`] = 1;
+    else if (n instanceof TruckDock && n.kind !== 'inbound') out[`${n.id}.${n.kind === 'both' ? 'loaded' : 'loads'}`] = 1;
   }
   for (const r of built.releases) out[`${r.id}.lines`] = 1;
   return out;

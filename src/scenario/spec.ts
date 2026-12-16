@@ -266,8 +266,10 @@ export interface AppointmentSpec {
   leaveBy?: number;
   /** In a yard: the doors it may go to. Default any that can take it. */
   doors?: string[];
-  /** In a yard with doors of both kinds: which kind it needs. */
-  direction?: 'inbound' | 'outbound';
+  /** At a "both" door: loads it leaves with once unloaded. Default: the dock's capacity. */
+  takes?: number;
+  /** Only unload it, only load it, or both; required in a yard whose doors differ. */
+  direction?: 'inbound' | 'outbound' | 'both';
 }
 /** One queue of trucks for a group of dock doors. */
 export interface YardSpec {
@@ -290,7 +292,8 @@ export interface DockSpec {
   id: string;
   position: Point;
   yaw?: number;
-  mode: 'inbound' | 'outbound';
+  /** "both": a truck is unloaded and then loaded again at the same door. */
+  mode: 'inbound' | 'outbound' | 'both';
   /** Seconds between truck arrivals. Required unless `appointments` is given. */
   interval?: Dist;
   /** Trucks booked to come, with their own times and loads. */

@@ -15,8 +15,11 @@ export interface TruckDockOptions {
   position: Vec3;
   /** Heading in radians. Default 0. */
   yaw?: number;
-  /** "inbound": trucks arrive full and are unloaded; "outbound": trucks arrive empty and are loaded. */
-  mode: 'inbound' | 'outbound';
+  /**
+   * "inbound": trucks arrive full and are unloaded; "outbound": trucks arrive empty and are loaded;
+   * "both": a truck is unloaded and then loaded again at the same door, unless its booking says only one of them.
+   */
+  mode: 'inbound' | 'outbound' | 'both';
   /**
    * Seconds between truck arrivals (a `Dist`; draws under 1 s count as 1 s).
    * Drawn from `sim.rng`, or from the stream `demand:<id>` when the simulation
@@ -57,7 +60,7 @@ export interface TruckDockOptions {
    * `sim.warn`ing once, since that is rarely meant.
    */
   output?: FlowNode;
-  /** Outbound: seconds a truck waits at the door before it leaves part-full. Default: until full. */
+  /** Outbound: seconds a truck waits at the door before it leaves part-full (counted from when it was empty, if it was unloaded first). Default: until full. */
   maxDwell?: number;
   /** Seconds to dock or pull away. Default 60. */
   maneuverTime?: number;
@@ -82,6 +85,10 @@ export interface TruckDockOptions {
  * away for lack of room. Without `maxDwell`, a truck that takes no load for
  * an hour and isn't full raises a warning.
  *
+ * A "both" door unloads a truck and then loads it again, so a slow unload
+ * makes the truck's next load late. It also counts `<id>.loaded`, the part of
+ * `<id>.loads` that went out.
+ *
  * With `appointments`, booked trucks come at their own times, with their own
  * loads. `visits` tells what happened to each truck.
  *
@@ -95,7 +102,13 @@ export interface TruckDockOptions {
 export class TruckDock implements FlowNode, BusySource {
   readonly id: string;
   readonly frame: Frame;
-  readonly mode: 'inbound' | 'outbound';
+  /** What the door is for, as given in `mode` of its options. */
+  readonly kind: 'inbound' | 'outbound' | 'both';
+  /** What it does now: a "both" door is "outbound" while its truck is being loaded, else "inbound". */
+  get mode(): 'inbound' | 'outbound' {
+    return this.way;
+  }
+  private way: 'inbound' | 'outbound';
   readonly capacity: number;
   readonly busy: BusyTracker;
   private downFlag = false;
@@ -132,6 +145,8 @@ export class TruckDock implements FlowNode, BusySource {
   private phase: 'empty' | 'arriving' | 'docked' | 'leaving' = 'empty';
   private phaseUntil = 0;
   private dockedAt = 0;
+  /** When the truck at the door could first take a load. */
+  private loadingSince = 0;
   private nextHandle = 0;
   private toUnload = 0;
   /** Loads moving between the door and their place in the trailer: where they started (local) and when. */
@@ -147,7 +162,7 @@ export class TruckDock implements FlowNode, BusySource {
     warnUnknownKeys((m) => sim.warn(m), `TruckDock "${opts.id}"`, opts, ['id', 'position', 'yaw', 'mode', 'interval', 'appointments', 'closures', 'firstAt', 'capacity', 'trailer', 'handlingTime', 'load', 'make', 'output', 'maxDwell', 'maneuverTime', 'unloadTo']);
     const id = opts.id;
     warnUnknownKeys((m) => sim.warn(m), `TruckDock "${id}" trailer`, opts.trailer, ['length', 'width', 'height']);
-    if (opts.mode !== 'inbound' && opts.mode !== 'outbound') throw new Error(`"${id}": mode must be "inbound" or "outbound" (got ${String(opts.mode)})`);
+    if (opts.mode !== 'inbound' && opts.mode !== 'outbound' && opts.mode !== 'both') throw new Error(`"${id}": mode must be "inbound", "outbound" or "both" (got ${String(opts.mode)})`);
     assertPoint(id, 'position', opts.position, true);
     if (opts.interval === undefined) {
       if (opts.appointments === undefined) throw new TypeError(`"${id}": interval is required (seconds between trucks), or appointments (an empty list for a door that a TruckYard sends its trucks to)`);
@@ -169,11 +184,12 @@ export class TruckDock implements FlowNode, BusySource {
     for (const k of ['length', 'width', 'height'] as const) assertPositive(id, `trailer.${k}`, opts.trailer?.[k]);
     for (const k of ['firstAt', 'handlingTime', 'maxDwell', 'maneuverTime'] as const) assertNonNegative(id, k, opts[k]);
     this.frame = { origin: { ...opts.position }, yaw: opts.yaw ?? 0 };
-    this.mode = opts.mode;
+    this.kind = opts.mode;
+    this.way = opts.mode === 'outbound' ? 'outbound' : 'inbound';
     this.capacity = opts.capacity ?? 26;
     this.trailer = { length: opts.trailer?.length ?? 13.6, width: opts.trailer?.width ?? 2.45, height: opts.trailer?.height ?? 2.6 };
     this.busy = new BusyTracker(sim.time);
-    if (opts.mode === 'inbound' && !opts.make) {
+    if (opts.mode !== 'outbound' && !opts.make) {
       const l = { length: 1.2, width: 0.8, height: 1.2, ...opts.load };
       if (this.fitCount(l) === 0) throw new RangeError(`"${id}": load doesn't fit the trailer`);
     }
@@ -235,9 +251,15 @@ export class TruckDock implements FlowNode, BusySource {
     sim.metrics.stat(`${this.id}.yardMax`).add(this.yard);
   }
 
+  /** True when the truck here is to be unloaded and then loaded again. */
+  private get turns(): boolean {
+    return this.kind === 'both' && (this.truck?.booking?.direction ?? 'both') === 'both';
+  }
+
   /** Loads the truck at the door brings or takes at most. */
   private get limit(): number {
-    return this.truck?.booking?.loads ?? this.capacity;
+    const b = this.truck?.booking;
+    return (this.way === 'outbound' && this.turns ? b?.takes : b?.loads) ?? this.capacity;
   }
 
   /** Generator for truck arrivals: `sim.rngFor('demand:<id>')` (`sim.rng` unless streams are separate). */
@@ -355,6 +377,7 @@ export class TruckDock implements FlowNode, BusySource {
     if (this.visit) this.visit.loaded++;
     this.lastLoad = this.sim.time;
     this.sim.metrics.mark(`${this.id}.loads`, this.sim.time);
+    if (this.kind === 'both') this.sim.metrics.mark(`${this.id}.loaded`, this.sim.time);
     const m = this.moving.get(load);
     if (m) m.t1 = m.t0 + length(this.inWay(load, m.from)) / MOVE_SPEED;
   }
@@ -401,6 +424,7 @@ export class TruckDock implements FlowNode, BusySource {
             this.visits.push(this.truck.visit);
           }
           this.visit = this.truck.visit;
+          if (this.kind === 'both') this.way = this.truck.booking?.direction === 'outbound' ? 'outbound' : 'inbound';
           this.phase = 'arriving';
           this.phaseUntil = t + man;
           this.busy.set(t, true);
@@ -432,6 +456,7 @@ export class TruckDock implements FlowNode, BusySource {
         this.phase = 'docked';
         this.docked = true;
         this.dockedAt = t;
+        this.loadingSince = t;
         if (this.visit) this.visit.docked = t;
         this.lastLoad = t;
         this.refused = false;
@@ -458,12 +483,20 @@ export class TruckDock implements FlowNode, BusySource {
             }
             this.nextHandle = t + (this.opts.handlingTime ?? 30);
           }
-          if (this.loads.length === 0) this.depart();
+          if (this.loads.length === 0) {
+            if (this.visit) this.visit.emptied = t;
+            if (this.turns) {
+              // The same truck now takes loads.
+              this.way = 'outbound';
+              this.loadingSince = t;
+              this.lastLoad = t;
+            } else this.depart();
+          }
         } else {
           const n = this.loads.length;
           // Full: at capacity, a load turned away, or no room for another like the last.
           const full = n >= this.limit || this.refused || (n > 0 && this.row(n, this.loads[n - 1]).depth > this.trailer.length + 1e-6);
-          const late = this.opts.maxDwell !== undefined && t - this.dockedAt >= this.opts.maxDwell;
+          const late = this.opts.maxDwell !== undefined && t - this.loadingSince >= this.opts.maxDwell;
           if (!full && this.opts.maxDwell === undefined && !this.warned && t - this.lastLoad >= 3600) {
             this.warned = true;
             sim.warn(`"${this.id}": a truck has waited an hour at the door for a load; set maxDwell to let it leave part-full`);
@@ -481,6 +514,7 @@ export class TruckDock implements FlowNode, BusySource {
         this.phase = 'empty';
         this.truck = undefined;
         this.visit = undefined;
+        if (this.kind === 'both') this.way = 'inbound';
         this.truckPosition = 0;
         this.busy.set(t, false);
         return;

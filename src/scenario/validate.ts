@@ -282,7 +282,7 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
     n.appointments.forEach((a: unknown, j: number) => {
       const q = `${p}.appointments[${j}]`;
       if (!isObj(a)) return err(q, 'must be { at, ... }');
-      closed(a, ['id', 'at', 'late', 'noShow', 'loads', 'load', 'leaveBy', ...(yard ? ['doors', 'direction'] : [])], q);
+      closed(a, ['id', 'at', 'late', 'noShow', 'loads', 'load', 'leaveBy', 'takes', 'direction', ...(yard ? ['doors'] : [])], q);
       if (a.id !== undefined && (typeof a.id !== 'string' || a.id === '')) err(`${q}.id`, 'must be a non-empty string');
       else {
         const name = (a.id as string | undefined) ?? `${String(n.id)}/${j + 1}`;
@@ -300,25 +300,29 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
       if (a.noShow !== undefined && !(isNum(a.noShow) && a.noShow >= 0 && a.noShow <= 1)) err(`${q}.noShow`, 'must be a number from 0 to 1');
       positive(a, 'loads', q, { int: true, min: 1 });
       load(a.load, `${q}.load`);
+      positive(a, 'takes', q, { int: true, min: 1 });
       let able = doors;
+      if (a.direction !== undefined && a.direction !== 'inbound' && a.direction !== 'outbound' && a.direction !== 'both') return err(`${q}.direction`, 'must be "inbound", "outbound" or "both"');
+      if (a.takes !== undefined && a.direction !== undefined && a.direction !== 'both') return err(`${q}.takes`, 'is for a truck that is unloaded and then loaded (direction "both")');
+      const job = a.direction ?? (a.takes !== undefined ? 'both' : undefined);
       if (yard) {
-        if (a.direction !== undefined && a.direction !== 'inbound' && a.direction !== 'outbound') return err(`${q}.direction`, 'must be "inbound" or "outbound"');
         if (a.doors !== undefined) {
           if (!Array.isArray(a.doors) || !a.doors.length) return err(`${q}.doors`, 'must be a non-empty list of dock ids');
           const mine = Array.isArray(n.doors) ? n.doors : [];
           a.doors.forEach((d, k) => mine.includes(d) || err(`${q}.doors[${k}]`, `"${String(d)}" is not one of the yard's doors`));
           able = able.filter((d) => (a.doors as unknown[]).includes(d.id));
         }
-        if (a.direction === undefined && new Set(able.map((d) => d.mode)).size > 1) return err(`${q}.direction`, 'is required ("inbound" or "outbound"), as the truck could go to doors of both kinds');
-        if (a.direction !== undefined && able.length) {
-          able = able.filter((d) => d.mode === a.direction);
-          if (!able.length) return err(`${q}.direction`, `none of its doors is ${String(a.direction)}`);
-        }
+        if (job === undefined && new Set(able.map((d) => d.mode)).size > 1) return err(`${q}.direction`, 'is required ("inbound", "outbound" or "both"), as the truck could go to doors of different kinds');
+      }
+      if (job !== undefined && able.length) {
+        able = able.filter((d) => d.mode === job || d.mode === 'both');
+        if (!able.length) return err(`${q}.${a.direction === undefined ? 'takes' : 'direction'}`, yard ? `none of its doors is "${String(job)}" or "both"` : `doesn't suit a dock whose mode is ${JSON.stringify(n.mode)}`);
       }
       if (!able.length) return;
       const most = Math.max(...able.map(room));
       if (isNum(a.loads) && a.loads > most) err(`${q}.loads`, `must be at most the ${yard ? "largest door's" : "dock's"} capacity, ${most}`);
-      if (able[0]!.mode === 'outbound' && a.load !== undefined) err(`${q}.load`, 'is for inbound docks');
+      if (isNum(a.takes) && a.takes > most) err(`${q}.takes`, `must be at most the ${yard ? "largest door's" : "dock's"} capacity, ${most}`);
+      if ((job ?? able[0]!.mode) === 'outbound' && a.load !== undefined) err(`${q}.load`, 'is for inbound docks');
     });
   };
 
@@ -623,7 +627,7 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
       case 'dock':
         unknownKeys(n, 'dock', p);
         placed(n, p);
-        if (n.mode !== 'inbound' && n.mode !== 'outbound') err(`${p}.mode`, 'must be "inbound" or "outbound"');
+        if (n.mode !== 'inbound' && n.mode !== 'outbound' && n.mode !== 'both') err(`${p}.mode`, 'must be "inbound", "outbound" or "both"');
         if (n.interval !== undefined) gap(n.interval, `${p}.interval`);
         else if (n.appointments === undefined) err(`${p}.interval`, 'is required (seconds between trucks), or appointments');
         appointments(n, p, [n]);
@@ -676,7 +680,7 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
           });
         if (n.interval !== undefined) {
           gap(n.interval, `${p}.interval`);
-          if (new Set(doors.map((d) => d.mode)).size > 1) err(`${p}.interval`, 'needs doors of one kind, inbound or outbound; use appointments with a direction, or a yard for each');
+          if (new Set(doors.map((d) => d.mode)).size > 1) err(`${p}.interval`, 'needs doors of one kind (mode); use appointments with a direction, or a yard for each');
         } else if (n.appointments === undefined) err(`${p}.appointments`, 'is required (trucks booked to come), or interval');
         positive(n, 'firstAt', p, { min: 0 });
         if (n.serve !== undefined && n.serve !== 'arrival' && n.serve !== 'leaveBy') err(`${p}.serve`, 'must be "arrival" or "leaveBy"');

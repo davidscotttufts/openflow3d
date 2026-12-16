@@ -19,6 +19,8 @@ export interface TruckAppointment {
   noShow?: number;
   /** Inbound: loads it brings. Outbound: loads it leaves with. Default and most: the dock's `capacity`. */
   loads?: number;
+  /** At a "both" door: loads it leaves with once it is unloaded. Default and most: the dock's `capacity`. */
+  takes?: number;
   /** Inbound: what it brings, in place of the dock's `load` and `make`. */
   load?: LoadInit;
   /** Inbound: describe each load it brings (overrides `load`, which then only says what size to expect). */
@@ -30,8 +32,13 @@ export interface TruckAppointment {
   leaveBy?: number;
   /** In a `TruckYard`: the doors it may go to, by id. Default any that fits. */
   doors?: readonly string[];
-  /** In a `TruckYard` with doors of both kinds: which kind it needs. */
-  direction?: 'inbound' | 'outbound';
+  /**
+   * What is to be done with it, where a door or a yard could do more than one
+   * thing: "inbound" only unloads it, "outbound" only loads it, "both" unloads
+   * and then loads it (needs a "both" door). Required in a `TruckYard` whose
+   * doors differ; at a "both" door the default is "both".
+   */
+  direction?: 'inbound' | 'outbound' | 'both';
 }
 
 /** What happened to one truck, in `dock.visits`. A time is missing until it happens. */
@@ -42,6 +49,8 @@ export interface TruckVisit {
   readonly leaveBy?: number;
   /** Loads it was booked with; missing when the booking doesn't say. */
   readonly planned?: number;
+  /** Loads it was booked to take after being unloaded. */
+  readonly takes?: number;
   /** True for a booked truck that never came (known from its booked time on). */
   noShow?: boolean;
   /** The door it was sent to by a `TruckYard`. */
@@ -50,6 +59,8 @@ export interface TruckVisit {
   arrived?: number;
   /** Stood at the door, ready to be unloaded or loaded. */
   docked?: number;
+  /** The last load came off it. */
+  emptied?: number;
   /** Finished, and began to pull away from the door. */
   left?: number;
   /** Loads taken off it so far. */
@@ -79,7 +90,7 @@ export const PALLET = { kind: 'pallet', length: 1.2, width: 0.8, height: 1.2 };
 /** What an appointment needs to know of a door. */
 interface Door {
   readonly id: string;
-  readonly mode: 'inbound' | 'outbound';
+  readonly kind: 'inbound' | 'outbound' | 'both';
   readonly capacity: number;
   fits(load: LoadSize): number;
 }
@@ -88,9 +99,10 @@ interface Door {
 export function suits(door: Door, a: TruckAppointment | undefined): boolean {
   if (!a) return true;
   if (a.doors && !a.doors.includes(door.id)) return false;
-  if ((a.direction ?? door.mode) !== door.mode) return false;
-  if (a.loads !== undefined && a.loads > door.capacity) return false;
-  return !(door.mode === 'inbound' && a.load && door.fits({ ...PALLET, ...a.load }) === 0);
+  const job = a.direction ?? (a.takes !== undefined ? 'both' : door.kind);
+  if (door.kind !== 'both' && job !== door.kind) return false;
+  if (Math.max(a.loads ?? 0, a.takes ?? 0) > door.capacity) return false;
+  return !(job !== 'outbound' && a.load && door.fits({ ...PALLET, ...a.load }) === 0);
 }
 
 /** Throws, naming the field, for a booking that makes no sense at these doors. */
@@ -102,7 +114,7 @@ export function checkAppointments(sim: Simulation, owner: string, id: string, li
   (list as readonly TruckAppointment[]).forEach((a, i) => {
     const f = `appointments[${i}]`;
     if (a === null || typeof a !== 'object' || Array.isArray(a)) throw new TypeError(`"${id}": ${f} must be { at, ... } (got ${JSON.stringify(a)})`);
-    warnUnknownKeys((m) => sim.warn(m), `${owner} ${f}`, a, ['id', 'at', 'late', 'noShow', 'loads', 'load', 'make', 'leaveBy', ...(yard ? ['doors', 'direction'] : [])]);
+    warnUnknownKeys((m) => sim.warn(m), `${owner} ${f}`, a, ['id', 'at', 'late', 'noShow', 'loads', 'load', 'make', 'leaveBy', 'takes', 'direction', ...(yard ? ['doors'] : [])]);
     if (a.at === undefined) throw new TypeError(`"${id}": ${f}.at is required (the booked time in seconds)`);
     assertNonNegative(id, `${f}.at`, a.at);
     assertNonNegative(id, `${f}.leaveBy`, a.leaveBy);
@@ -110,21 +122,29 @@ export function checkAppointments(sim: Simulation, owner: string, id: string, li
     if (a.noShow !== undefined && !(a.noShow >= 0 && a.noShow <= 1)) throw new RangeError(`"${id}": ${f}.noShow must be a number from 0 to 1 (got ${a.noShow})`);
     assertInteger(id, `${f}.loads`, a.loads);
     if (a.loads !== undefined && a.loads > most) throw new RangeError(`"${id}": ${f}.loads must be at most the ${yard ? "largest door's" : "dock's"} capacity, ${most} (got ${a.loads})`);
+    assertInteger(id, `${f}.takes`, a.takes);
+    if (a.takes !== undefined && a.takes > most) throw new RangeError(`"${id}": ${f}.takes must be at most the ${yard ? "largest door's" : "dock's"} capacity, ${most} (got ${a.takes})`);
     if (a.late !== undefined) {
       const err = checkDist(a.late);
       if (err) throw new Error(`"${id}": ${f}.late ${err} (got ${JSON.stringify(a.late)})`);
     }
     if (a.make !== undefined && typeof a.make !== 'function') throw new TypeError(`"${id}": ${f}.make must be a function`);
     assertSizes(id, `${f}.load`, a.load);
-    if (a.direction !== undefined && a.direction !== 'inbound' && a.direction !== 'outbound') throw new Error(`"${id}": ${f}.direction must be "inbound" or "outbound" (got ${String(a.direction)})`);
+    if (a.direction !== undefined && a.direction !== 'inbound' && a.direction !== 'outbound' && a.direction !== 'both') throw new Error(`"${id}": ${f}.direction must be "inbound", "outbound" or "both" (got ${String(a.direction)})`);
     if (a.doors !== undefined) {
       if (!Array.isArray(a.doors) || !a.doors.length) throw new TypeError(`"${id}": ${f}.doors must be a list of door ids`);
       for (const d of a.doors) if (!doors.some((x) => x.id === d)) throw new Error(`"${id}": ${f}.doors: "${String(d)}" is not one of its doors (${doors.map((x) => x.id).join(', ')})`);
     }
-    const ways = new Set(doors.filter((d) => !a.doors || a.doors.includes(d.id)).map((d) => d.mode));
-    if (a.direction === undefined && ways.size > 1) throw new Error(`"${id}": ${f}.direction is required ("inbound" or "outbound"), as the truck could go to doors of both kinds`);
-    if ((a.direction ?? [...ways][0]) === 'outbound' && (a.load !== undefined || a.make !== undefined)) throw new Error(`"${id}": ${f}: load and make are for inbound docks`);
-    if (!doors.some((d) => suits(d, a))) throw new RangeError(yard ? `"${id}": ${f}: no door can take this truck (check its direction, doors, loads and load)` : `"${id}": ${f}.load doesn't fit the trailer`);
+    if (a.takes !== undefined && a.direction !== undefined && a.direction !== 'both') throw new Error(`"${id}": ${f}.takes is for a truck that is unloaded and then loaded (direction "both")`);
+    const kinds = new Set(doors.filter((d) => !a.doors || a.doors.includes(d.id)).map((d) => d.kind));
+    const job = a.direction ?? (a.takes !== undefined ? 'both' : undefined);
+    if (job === undefined && kinds.size > 1) throw new Error(`"${id}": ${f}.direction is required ("inbound", "outbound" or "both"), as the truck could go to doors of different kinds`);
+    if ((job ?? [...kinds][0]) === 'outbound' && (a.load !== undefined || a.make !== undefined)) throw new Error(`"${id}": ${f}: load and make are for inbound docks`);
+    if (!doors.some((d) => suits(d, a))) {
+      if (yard) throw new RangeError(`"${id}": ${f}: no door can take this truck (check its direction, doors, loads, takes and load)`);
+      if (job !== undefined && doors[0]!.kind !== 'both' && job !== doors[0]!.kind) throw new Error(`"${id}": ${f}: ${a.direction === undefined ? 'takes' : `direction "${job}"`} doesn't suit this dock, whose mode is "${doors[0]!.kind}"`);
+      throw new RangeError(`"${id}": ${f}.load doesn't fit the trailer`);
+    }
     if (a.id !== undefined && (typeof a.id !== 'string' || a.id === '')) throw new TypeError(`"${id}": ${f}.id must be a non-empty string`);
     const name = a.id ?? `${id}/${i + 1}`;
     if (names.has(name)) throw new Error(`"${id}": ${f}.id "${name}" is used twice`);
@@ -159,6 +179,7 @@ export function bookTrucks(sim: Simulation, rng: Rng, id: string, list: readonly
       booked: a.at,
       ...(a.leaveBy !== undefined && { leaveBy: a.leaveBy }),
       ...(a.loads !== undefined && { planned: a.loads }),
+      ...(a.takes !== undefined && { takes: a.takes }),
       unloaded: 0,
       loaded: 0,
     };

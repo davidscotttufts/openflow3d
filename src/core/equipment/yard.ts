@@ -73,7 +73,7 @@ export class TruckYard {
       const err = checkDist(interval, { nonNegative: true });
       if (err) throw new Error(`"${id}": interval ${err} (got ${JSON.stringify(interval)})`);
       if (!(mean(interval) > 0)) throw new RangeError(`"${id}": interval must average more than 0 s (got ${JSON.stringify(interval)})`);
-      if (new Set(opts.doors.map((d) => d.mode)).size > 1) throw new Error(`"${id}": interval needs doors of one kind, inbound or outbound; use appointments with a direction, or a yard for each`);
+      if (new Set(opts.doors.map((d) => d.kind)).size > 1) throw new Error(`"${id}": interval needs doors of one kind (mode); use appointments with a direction, or a yard for each`);
     }
     this.doors = [...opts.doors];
     const booked = checkAppointments(sim, `TruckYard "${id}"`, id, opts.appointments, this.doors, true);
