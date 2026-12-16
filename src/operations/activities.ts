@@ -1,5 +1,6 @@
 import { assertKnownKeys } from '../core/keys.js';
 import type { Activity, Simulation } from '../core/simulation.js';
+import { loadOrder, sameOrder } from './order-key.js';
 
 /** One task in the activity log. Times are seconds of simulated time; one that hasn't happened yet is missing. */
 export interface ActivityRow {
@@ -15,8 +16,8 @@ export interface ActivityRow {
   /** The load's id and kind. */
   load?: number;
   loadKind?: string;
-  /** The orders it was for. Order streams number their orders each from 1. */
-  orders: readonly number[];
+  /** The orders it was for, as `orderKey` names them: "orders/12". */
+  orders: readonly string[];
   sku?: string;
   /** When it was asked for (tasks of people). */
   asked?: number;
@@ -38,7 +39,8 @@ export interface ActivityFilter {
   /** Where it was asked for, or a vehicle's drop-off. */
   place?: string;
   load?: number;
-  order?: number;
+  /** An order's key, "orders/12", or its number in any stream. */
+  order?: string | number;
   sku?: string;
   /** Tasks under way at some time from `from` up to `to`. */
   from?: number;
@@ -55,7 +57,7 @@ interface Entry {
   a: Activity;
   /** Looked up while the load is there to ask. */
   loadKind?: string;
-  loadOrder?: number;
+  loadOrder?: string;
 }
 
 const FILTER_KEYS = ['actor', 'kind', 'place', 'load', 'order', 'sku', 'from', 'to'];
@@ -105,7 +107,8 @@ export class ActivityLog {
     const load = this.sim.getLoad(e.a.load);
     if (load) {
       e.loadKind = load.kind;
-      if (typeof load.data.order === 'number') e.loadOrder = load.data.order;
+      const order = loadOrder(load);
+      if (order !== undefined) e.loadOrder = order;
     }
     return true;
   }
@@ -139,7 +142,7 @@ export class ActivityLog {
       // A task that begins and ends at one moment is under way at that moment.
       if (a.began >= to || ((a.ended ?? Infinity) <= from && !(a.began === a.ended && a.began === from))) continue;
       const row = toRow(e, now);
-      if (order !== undefined && !row.orders.includes(order)) continue;
+      if (order !== undefined && !row.orders.some((k) => sameOrder(k, order))) continue;
       if (sku !== undefined && row.sku !== sku) continue;
       out.push(row);
     }
@@ -171,7 +174,7 @@ function legs(a: Activity, now: number): [number, number][] {
 function toRow({ id, a, loadKind, loadOrder }: Entry, now: number): ActivityRow {
   const travel = legs(a, now).reduce((s, [p, q]) => s + q - p, 0);
   const about = a.about ?? {};
-  const orders = Array.isArray(about.orders) ? [...(about.orders as number[])] : typeof about.order === 'number' ? [about.order] : loadOrder !== undefined ? [loadOrder] : [];
+  const orders = Array.isArray(about.orders) ? about.orders.map(String) : about.order !== undefined ? [String(about.order)] : loadOrder !== undefined ? [loadOrder] : [];
   return {
     id,
     kind: a.kind,
@@ -199,7 +202,7 @@ function toRow({ id, a, loadKind, loadOrder }: Entry, now: number): ActivityRow 
  * ```ts
  * const log = recordActivities(sim);
  * sim.run(3600);
- * log.rows({ order: 12 }); // all that was done for order 12
+ * log.rows({ order: 'orders/12' }); // all that was done for order 12
  * log.at(1800);            // what everyone was doing at half past
  * ```
  */

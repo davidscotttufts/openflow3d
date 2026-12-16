@@ -1,3 +1,4 @@
+import type { Order } from './demand.js';
 import { EventQueue, type ScheduledEvent } from './events.js';
 import type { HistoryEntry } from './load.js';
 import { Load, type BusySource, type Failable, type FlowNode, type LoadInit } from './load.js';
@@ -54,7 +55,7 @@ export interface SimulationOptions {
 /** The keys of SimulationOptions (for warnings about misspelt ones). */
 export const SIM_OPTIONS: readonly string[] = ['seed', 'recordHistory', 'keepSamples', 'dt', 'loadHistory', 'streams', 'routeThroughStations', 'curveSpacing'];
 const LOAD_KEYS: readonly string[] = ['kind', 'length', 'width', 'height', 'dest', 'color', 'data'];
-const SIM_EVENTS: readonly (keyof SimEvents)[] = ['availability', 'processed', 'activity', 'warning', 'end'];
+const SIM_EVENTS: readonly (keyof SimEvents)[] = ['availability', 'processed', 'activity', 'ordered', 'warning', 'end'];
 
 /**
  * One piece of work by a person, a vehicle or a station. It is announced when
@@ -97,6 +98,8 @@ export interface SimEvents {
   processed: { station: string; load: Load };
   /** A person, a vehicle or a station started a piece of work. Keep the record: its later times are filled in as they happen. */
   activity: Activity;
+  /** An `OrderStream` created an order. Sent before its `onOrder`. */
+  ordered: Order;
   /**
    * Something looks like a modelling mistake but the run can go on (an
    * unknown destination id, a fleet that has stopped moving, ...). Each

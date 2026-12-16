@@ -429,6 +429,11 @@ export class Depalletizer implements FlowNode, BusySource {
     return this.busy.utilisation(this.sim.time);
   }
 
+  /** The pallet here: being emptied, or empty and waiting to leave. */
+  get palletHere(): Load | null {
+    return this.pallet ?? this.empty;
+  }
+
   /** Cases still on the pallet being emptied. */
   get remaining(): number {
     return this.pallet ? this.left : 0;

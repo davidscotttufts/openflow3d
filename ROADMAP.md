@@ -254,7 +254,7 @@ Status: stage A is built, on main; stage B started. The engine's part is an entr
 
 ### Stage B: one record of what happened
 - [x] An activity ledger: every task with its order, actor, place, start, end, and travel and handling time, queryable at any time `t`, exported beside the event log (crews, fleets and stations; docs/operations.md)
-- [ ] Links between records (truck → load → order → line → item → pallet), so selecting one finds the others
+- [x] Links between records (truck → load → order → line → item → pallet), so selecting one finds the others (docs/operations.md)
 - [ ] A documented import for warehouse, yard and transport system exports (CSV), reporting the rows it could not match
 
 ### Stage C: answers, not just figures

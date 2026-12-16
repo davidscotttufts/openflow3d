@@ -147,6 +147,8 @@ export interface OrderLine {
 
 export interface Order {
   id: number;
+  /** Id of the `OrderStream` it came from. Each stream numbers its orders from 1. */
+  stream?: string;
   createdAt: number;
   lines: OrderLine[];
   completedAt?: number;
@@ -214,10 +216,11 @@ export class OrderStream {
     const sim = this.sim;
     const name = this.opts.skuName ?? skuName;
     const lineCount = Math.max(1, Math.round(sample(this.opts.lines ?? 1, this.rng)));
-    const order: Order = { id: ++this.n, createdAt: sim.time, lines: [] };
+    const order: Order = { id: ++this.n, stream: this.id, createdAt: sim.time, lines: [] };
     for (let i = 0; i < lineCount; i++) order.lines.push({ order, sku: name(this.sampler.draw(this.rng)) });
     sim.metrics.mark(`${this.id}.created`, sim.time);
     sim.metrics.inc(`${this.id}.lines`, lineCount);
+    sim.emit('ordered', order);
     this.opts.onOrder(order, sim);
   }
 }

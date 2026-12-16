@@ -24,7 +24,7 @@ describe('recordActivities', () => {
     expect(log.rows()[0]).not.toHaveProperty('end');
     sim.run(40);
     const [a, b] = log.rows();
-    expect(a).toMatchObject({ id: 1, kind: 'task', actor: 'crew/person/0', place: 'a', orders: [3], sku: 'X', asked: 0, start: 0, end: 15, travel: 10, handling: 5 });
+    expect(a).toMatchObject({ id: 1, kind: 'task', actor: 'crew/person/0', place: 'a', orders: ['3'], sku: 'X', asked: 0, start: 0, end: 15, travel: 10, handling: 5 });
     expect(b!.asked).toBe(0);
     expect(b!.start).toBeCloseTo(15, 6);
     expect(b!.travel).toBeCloseTo(4, 6);
@@ -50,7 +50,7 @@ describe('recordActivities', () => {
     sim.run(60);
     const rows = log.rows({ kind: 'move' });
     expect(rows.map((r) => r.dropped ?? false)).toEqual([true, false]);
-    expect(rows[1]).toMatchObject({ actor: 'amr/vehicle/0', place: 'in', to: 'drop', loadKind: 'tote', orders: [9] });
+    expect(rows[1]).toMatchObject({ actor: 'amr/vehicle/0', place: 'in', to: 'drop', loadKind: 'tote', orders: ['9'] });
     expect(rows[1]!.handling).toBeCloseTo(6, 0);
     expect(rows[1]!.travel + rows[1]!.handling).toBeCloseTo(rows[1]!.end! - rows[1]!.start, 6);
     expect(log.rows({ order: 9 })).toHaveLength(1);
