@@ -12,8 +12,8 @@ const { readFileSync } = (await import('node:fs' as string)) as { readFileSync: 
 
 const mixed = (n: number, i: number): LoadInit => ({ length: 0.3 + ((n * 7 + i * 3) % 6) * 0.1, width: 0.25 + ((n * 5 + i) % 5) * 0.1 });
 
-/** Feeders 3 m long at the given angles into one 8 m exit, a load every 1.5 s each (more than the exit can take). */
-const run = async (angles: number[], policy?: MergePolicy, feeder: (i: number) => Partial<TrackOptions> = () => ({}), size: (n: number, i: number) => LoadInit = mixed) => {
+/** Feeders 3 m long at the given angles into one 8 m exit, a load every `interval` s each (0.5 s: more than the exit can take). */
+const run = async (angles: number[], policy?: MergePolicy, feeder: (i: number) => Partial<TrackOptions> = () => ({}), size: (n: number, i: number) => LoadInit = mixed, interval = 1.5) => {
   const sim = new Simulation({ seed: 1 });
   sim.on('warning', () => {});
   const k = new Sink(sim, { id: 'k' });
@@ -22,7 +22,7 @@ const run = async (angles: number[], policy?: MergePolicy, feeder: (i: number) =
   angles.forEach((deg, i) => {
     const a = (deg * Math.PI) / 180;
     const f = sim.track({ id: `f${i}`, path: Path.line(vec3(-Math.cos(a) * 3, 0, -Math.sin(a) * 3), vec3(0, 0, 0)), ...feeder(i) }).connect(out);
-    new Source(sim, { id: `s${i}`, output: f, interval: 1.5, make: (_s, n) => ({ ...size(n, i), data: { feeder: i } }) });
+    new Source(sim, { id: `s${i}`, output: f, interval, make: (_s, n) => ({ ...size(n, i), data: { feeder: i } }) });
   });
   const take = k.accept.bind(k);
   k.accept = (l) => {
@@ -41,7 +41,7 @@ const run = async (angles: number[], policy?: MergePolicy, feeder: (i: number) =
 
 describe('merge policies', () => {
   it('first-come (the default) keeps the merge for whoever got there first: one approach starves', async () => {
-    const r = await run([0, 90]);
+    const r = await run([0, 90], undefined, undefined, mixed, 0.5);
     expect(r.got[0]).toBeGreaterThan(150);
     expect(r.got[1]).toBeLessThan(20);
   }, 60_000);
@@ -56,11 +56,11 @@ describe('merge policies', () => {
     }
   }, 60_000);
 
-  it('the figures docs/equipment.md gives for 0°/90° with mixed sizes: first-come 190 against 8, alternate 99 against 98', async () => {
+  it('the figures docs/equipment.md gives for 0°/90° with mixed sizes: first-come 345 against 0, alternate 140 against 138', async () => {
     const docs = readFileSync(new URL('../docs/equipment.md', import.meta.url), 'utf8');
-    const first = (await run([0, 90])).got;
-    const alt = (await run([0, 90], 'alternate')).got;
-    expect([first, alt]).toEqual([[190, 8], [99, 98]]);
+    const first = (await run([0, 90], undefined, undefined, mixed, 0.5)).got;
+    const alt = (await run([0, 90], 'alternate', undefined, mixed, 0.5)).got;
+    expect([first, alt]).toEqual([[345, 0], [140, 138]]);
     expect(docs).toContain(`${first[0]} loads against ${first[1]} in 5 minutes`);
     expect(docs).toContain(`gives ${alt[0]} against ${alt[1]} in the same case`);
   }, 60_000);
@@ -73,7 +73,7 @@ describe('merge policies', () => {
   }, 60_000);
 
   it('"priority" lets the higher mergePriority go first; the other gets the gaps', async () => {
-    const r = await run([0, 90], 'priority', (i) => ({ mergePriority: i }));
+    const r = await run([0, 90], 'priority', (i) => ({ mergePriority: i }), mixed, 0.5);
     expect(r.got[1]).toBeGreaterThan(170);
     expect(r.got[0]).toBeLessThan(30);
     expect(r.overlaps).toBe(0);
