@@ -12,7 +12,7 @@ import { Crew } from '../core/equipment/crew.js';
 import { StorageAisle } from '../core/equipment/storage.js';
 import { LoopSorter } from '../core/equipment/sorter.js';
 import { Workstation } from '../core/equipment/workstation.js';
-import { Fleet, type FleetPolicy } from '../core/equipment/fleet.js';
+import { Fleet, type FleetOptions, type FleetPolicy } from '../core/equipment/fleet.js';
 import { type PolicyKind, type PolicyRef, makePolicy } from '../core/policy.js';
 import '../core/policies.js';
 import { Depalletizer, Palletizer } from '../core/equipment/palletizer.js';
@@ -72,6 +72,8 @@ export interface BuildOptions {
   policy?: (kind: PolicyKind, id: string) => object | undefined;
   /** Makes a truck dock in place of the plain one, from the options it would get; return undefined for the plain one. */
   dock?: (sim: Simulation, options: TruckDockOptions) => TruckDock | undefined;
+  /** Makes a fleet in place of the plain one, likewise. */
+  fleet?: (sim: Simulation, options: FleetOptions) => Fleet | undefined;
 }
 
 /**
@@ -209,7 +211,8 @@ export function assembleScenario(sim: Simulation, spec: ScenarioSpec, options: B
       }
       case 'fleet': {
         const waypoints = Object.fromEntries(Object.entries(n.waypoints).map(([k, v]) => [k, vec3(...v)]));
-        const f = new Fleet(sim, { id: n.id, kind: n.kind, vehicles: n.vehicles, speed: n.speed, handlingTime: n.handlingTime, patience: n.patience, traffic: n.traffic, waypoints, lanes: n.lanes, homes: n.homes, carry: n.carry, policy: pol<FleetPolicy>('fleet', n.id, n.policy) });
+        const o: FleetOptions = { id: n.id, kind: n.kind, vehicles: n.vehicles, speed: n.speed, handlingTime: n.handlingTime, patience: n.patience, traffic: n.traffic, waypoints, lanes: n.lanes, homes: n.homes, carry: n.carry, policy: pol<FleetPolicy>('fleet', n.id, n.policy) };
+        const f = options.fleet?.(sim, o) ?? new Fleet(sim, o);
         nodes.set(n.id, f);
         for (const pk of n.pickups) nodes.set(pk.id, f.addPickup(pk));
         later.push(wherever(() => {

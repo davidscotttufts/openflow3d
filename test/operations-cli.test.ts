@@ -22,6 +22,12 @@ describe.skipIf(!built)('openflow3d --operations', () => {
     expect(kpis['Trucks served']).toBeGreaterThan(3);
   }, 60_000);
 
+  it('runs the forklift example\'s checks', async () => {
+    const r = await cli('check', path('examples/operations/forklift-crew.json'), '--operations', path('examples/operations/forklift-crew-operations.json'));
+    expect(r.out + r.err).not.toMatch(/fail/i);
+    expect(r.code).toBe(0);
+  }, 60_000);
+
   it('runs the shipping example\'s checks, loads in staging areas included', async () => {
     const ship = [path('examples/operations/ship-waves.json'), '--operations', path('examples/operations/ship-waves-operations.json')];
     expect((await cli('validate', ...ship, '--strict')).code).toBe(0);

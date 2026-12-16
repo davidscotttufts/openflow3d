@@ -12,6 +12,7 @@ import { validateKpis } from '../scenario/kpicheck.js';
 import { checkDuration } from '../scenario/options.js';
 import type { ScenarioSpec } from '../scenario/spec.js';
 import { DockDoor } from './dock-door.js';
+import { ManagedFleet } from './managed-fleet.js';
 import { PickArea } from './pick-area.js';
 import { ShipPlan } from './ship-plan.js';
 import type { AppointmentSpec, OperationsSpec } from './spec.js';
@@ -24,6 +25,8 @@ export interface BuiltOperations extends BuiltScenario {
   operations: OperationsSpec;
   /** The docks the operations change, or that a yard sends trucks to. */
   doors: DockDoor[];
+  /** The fleets that need drivers or charging. */
+  fleets: ManagedFleet[];
   yards: TruckYard[];
   pickAreas: PickArea[];
   shipping: ShipPlan[];
@@ -41,6 +44,7 @@ export function buildOperations(sim: Simulation, scenario: unknown, operations: 
   const ops = assertOperations(operations, scenario);
   const inYard = new Set((ops.yards ?? []).flatMap((y) => y.doors));
   const doors: DockDoor[] = [];
+  const fleets: ManagedFleet[] = [];
   const built = buildScenario(sim, scenario, {
     ...options,
     dock: (s, o): TruckDock | undefined => {
@@ -58,6 +62,14 @@ export function buildOperations(sim: Simulation, scenario: unknown, operations: 
       doors.push(door);
       return door;
     },
+    fleet: (s, o) => {
+      const own = options.fleet?.(s, o);
+      const f = ops.fleets && Object.hasOwn(ops.fleets, o.id) ? ops.fleets[o.id]! : undefined;
+      if (own || !f) return own;
+      const fleet = new ManagedFleet(s, { ...o, battery: f.battery });
+      fleets.push(fleet);
+      return fleet;
+    },
   });
   const node = (id: string) => built.nodes.get(id)!;
   const at = <T>(path: string, fn: () => T): T => {
@@ -68,6 +80,10 @@ export function buildOperations(sim: Simulation, scenario: unknown, operations: 
       throw e instanceof ScenarioError ? e : new ScenarioError([{ path, message: e instanceof Error ? e.message : String(e) }]);
     }
   };
+  for (const f of fleets) {
+    const d = ops.fleets![f.id]!.drivers;
+    if (d) f.drivers = { crew: node(d.crew) as Crew, needs: d.crewSkill, priority: d.crewPriority, boardTime: d.boardTime };
+  }
   const yards = (ops.yards ?? []).map((y, i) => at(`yards[${i}]`, () => new TruckYard(sim, { ...y, doors: y.doors.map((d) => node(d) as DockDoor), appointments: booked(y.appointments, sim) })));
   const shipping = (ops.shipping ?? []).map((s, i) => at(`shipping[${i}]`, () => new ShipPlan(sim, { ...s, doors: s.doors.map((d) => node(d) as DockDoor) })));
   /** The plan an order ships by, if it has one. */
@@ -106,7 +122,7 @@ export function buildOperations(sim: Simulation, scenario: unknown, operations: 
       built.orders.push(new OrderStream(sim, { ...o, id, onOrder }));
     });
   for (const k of ops.kpis ?? []) built.kpis.push(kpiDef(k, built.nodes));
-  return { ...built, operations: ops, doors, yards, pickAreas, shipping };
+  return { ...built, operations: ops, doors, fleets, yards, pickAreas, shipping };
 }
 
 /** A seekable timeline of a scenario with its operations, as `scenarioTimeline` gives for a scenario alone. */
@@ -144,6 +160,11 @@ export function validateOperationsKpis(sim: Simulation, built: BuiltOperations):
   for (const d of built.doors) {
     add(counts, d.id, DOOR_COUNTS);
     add(stats, d.id, ['lateness']);
+  }
+  for (const f of built.fleets) {
+    if (!built.operations.fleets![f.id]!.battery) continue;
+    add(counts, f.id, ['charges', 'flat']);
+    add(stats, f.id, ['chargeTime']);
   }
   for (const y of built.yards) {
     add(counts, y.id, YARD_COUNTS);

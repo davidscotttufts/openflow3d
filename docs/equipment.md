@@ -375,6 +375,7 @@ crew.request({ at: vec3(4, 0, 9), work: 120, priority: 1 }); // any other manual
 - The `operator` model slot replaces the built-in figure.
 - A task can have `via`, points to walk through on the way, and `then`, which gives
   the same person's next task. [Pick tours](operations.md#pick-areas) are made of these.
+  `until` is for work whose end isn't known beforehand: it gets a function that ends the task, and `crew.due(person)` says when a break, the end of the shift or more urgent work is due. `crew.cancel(task)` takes back one that still waits.
 
 ### People factors
 

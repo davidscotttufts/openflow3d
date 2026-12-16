@@ -561,6 +561,39 @@ export class Fleet implements FlowNode, BusySource, FailableParts {
     this.sim.warn(`"${this.id}": ${why}; loads there wait (counted in ${this.id}.unreachable)`);
   }
 
+  // What a fleet whose vehicles need drivers or charging changes (`ManagedFleet` in openflow3d/operations).
+
+  /** May this vehicle be given work, as far as anything but its task and failures is concerned? */
+  protected ready(_v: Vehicle): boolean {
+    return true;
+  }
+
+  /** Send a vehicle with nothing to do to a waypoint. False if it can't get there. */
+  protected send(v: Vehicle, waypoint: number): boolean {
+    return this.go(v as VehicleInternal, waypoint, 'parking');
+  }
+
+  /** Waypoints with a pickup or drop-off. */
+  protected servicePoints(): ReadonlySet<number> {
+    return this.service;
+  }
+
+  /** The waypoint a vehicle is on its way to, or stands at. */
+  protected goalOf(v: Vehicle): number {
+    const i = v as VehicleInternal;
+    return i.route.at(-1) ?? (i.moving ? i.segTo : i.node);
+  }
+
+  /** Pickups with loads not yet promised to a vehicle. */
+  protected unclaimed(): FleetPickupView[] {
+    const out: FleetPickupView[] = [];
+    for (const p of this.pickupList) {
+      const unclaimed = p.waiting.length - p.claimed;
+      if (unclaimed > 0) out.push({ id: p.id, waypoint: this.waypointIds[p.waypoint]!, waiting: p.waiting.length, unclaimed, next: p.waiting[p.claimed] ?? null });
+    }
+    return out;
+  }
+
   /** Give waiting loads to idle vehicles, oldest load first, each to the nearest idle vehicle. */
   private assign(): void {
     if (this.policy?.assign) {
@@ -585,7 +618,7 @@ export class Fleet implements FlowNode, BusySource, FailableParts {
       let bestD = Infinity;
       let free = false;
       for (const v of this.vehicleList) {
-        if (v.down || v.load || (v.state !== 'idle' && v.state !== 'parking')) continue;
+        if (v.down || v.load || (v.state !== 'idle' && v.state !== 'parking') || !this.ready(v)) continue;
         free = true;
         const d = this.distance(v.moving ? v.segTo : v.node, pick.waypoint);
         if (d < bestD) {
@@ -620,13 +653,9 @@ export class Fleet implements FlowNode, BusySource, FailableParts {
   private assignByPolicy(): boolean {
     const policy = this.policy!;
     for (;;) {
-      const pickups: FleetPickupView[] = [];
-      for (const p of this.pickupList) {
-        const unclaimed = p.waiting.length - p.claimed;
-        if (unclaimed > 0) pickups.push({ id: p.id, waypoint: this.waypointIds[p.waypoint]!, waiting: p.waiting.length, unclaimed, next: p.waiting[p.claimed] ?? null });
-      }
+      const pickups = this.unclaimed();
       if (!pickups.length) return true;
-      const free = this.vehicleList.filter((v) => !v.down && !v.load && (v.state === 'idle' || v.state === 'parking'));
+      const free = this.vehicleList.filter((v) => !v.down && !v.load && (v.state === 'idle' || v.state === 'parking') && this.ready(v));
       if (!free.length) return true;
       const choice = policy.assign!({ fleet: this, pickups, vehicles: free }, this.context('assign'));
       if (choice === undefined) return false;
@@ -707,7 +736,7 @@ export class Fleet implements FlowNode, BusySource, FailableParts {
   private handOver(v: VehicleInternal, holder: number): boolean {
     const b = this.vehicleList[holder];
     const p = v.pickup;
-    if (!b || !p || v.state !== 'toPickup' || b.down || b.moving || b.load || b.route.length || b.state !== 'idle' || b.node !== p.waypoint) return false;
+    if (!b || !p || v.state !== 'toPickup' || b.down || b.moving || b.load || b.route.length || b.state !== 'idle' || b.node !== p.waypoint || !this.ready(b)) return false;
     b.pickup = p;
     b.state = 'toPickup';
     b.busy.set(this.sim.time, true);

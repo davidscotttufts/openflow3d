@@ -12,7 +12,7 @@ const isPoint = (v: unknown): v is Vec3 => !!v && typeof v === 'object' && Numbe
 /** Most people a crew can have (each is simulated one by one). */
 const MAX_CREW = 10_000;
 /** Keys of a crew task (`CrewTask`). */
-const TASK_KEYS = ['at', 'work', 'priority', 'onArrive', 'onDone', 'from', 'needs', 'via', 'then'];
+const TASK_KEYS = ['at', 'work', 'priority', 'onArrive', 'onDone', 'from', 'needs', 'via', 'until', 'then'];
 
 export interface CrewOptions {
   id: string;
@@ -97,6 +97,12 @@ export interface CrewTask {
    */
   via?: readonly Vec3[] | ((from: Vec3) => readonly Vec3[]);
   /**
+   * For work whose end isn't known beforehand, such as driving a truck: called
+   * after `work` seconds with a function that ends the task. `Crew.due` says
+   * when to.
+   */
+  until?: (done: () => void, sim: Simulation, person: number) => void;
+  /**
    * Called after `onDone`: the same person's next task, taken up at once, with
    * no break, end of shift or other task in between. Return nothing to set the
    * person free. For a job with several stops, such as a pick tour.
@@ -122,6 +128,8 @@ export interface CrewMember {
 interface Person extends CrewMember {
   /** Worked seconds since the last break. */
   worked: number;
+  /** When the task being done was taken up. */
+  started: number;
   /** Tasks done. */
   done: number;
   skills: ReadonlySet<string> | null;
@@ -245,7 +253,7 @@ export class Crew implements FlowNode, BusySource {
       // Stand side by side at home.
       const pos = { x: this.home.x + (i - (n - 1) / 2) * 0.8, y: this.home.y, z: this.home.z };
       const sk = opts.skills?.length ? (opts.skills[i % opts.skills.length] as string[]) : null;
-      this.people.push({ index: i, state: 'idle', pos: { ...pos }, yaw: 0, task: null, walked: 0, worked: 0, done: 0, skills: sk ? new Set(sk) : null, poly: null, polyLen: [], from: { ...pos }, to: { ...pos }, departAt: 0, arriveAt: 0, busy: new BusyTracker(sim.time), walkBusy: 0, walkSince: 0, walkId: 0 });
+      this.people.push({ index: i, state: 'idle', pos: { ...pos }, yaw: 0, task: null, walked: 0, worked: 0, started: 0, done: 0, skills: sk ? new Set(sk) : null, poly: null, polyLen: [], from: { ...pos }, to: { ...pos }, departAt: 0, arriveAt: 0, busy: new BusyTracker(sim.time), walkBusy: 0, walkSince: 0, walkId: 0 });
     }
     sim.add(this);
     if (opts.shifts?.length) {
@@ -335,10 +343,25 @@ export class Crew implements FlowNode, BusySource {
     else if (typeof task.work !== 'function') throw new TypeError(`${who}: work must be a number of seconds or a function (got ${typeof task.work})`);
     if (task.priority !== undefined && !Number.isFinite(task.priority)) throw new Error(`${who}: priority must be a finite number (got ${task.priority})`);
     if (task.then !== undefined && typeof task.then !== 'function') throw new TypeError(`${who}: then must be a function that returns the next task`);
+    if (task.until !== undefined && typeof task.until !== 'function') throw new TypeError(`${who}: until must be a function`);
     if (task.via !== undefined && typeof task.via !== 'function' && !(Array.isArray(task.via) && task.via.every(isPoint))) throw new TypeError(`${who}: via must be a list of points with finite x and z, or a function that returns one`);
     // A task nobody can ever do would wait for ever: say so instead.
     warnUnknownKeys((m) => this.sim.warn(m), `Crew "${this.id}" task${task.from ? ` from "${task.from}"` : ''}`, task, TASK_KEYS);
     if (task.needs && !this.hasSkill(task.needs)) throw new Error(`"${this.id}": a task${task.from ? ` from "${task.from}"` : ''} needs skill "${task.needs}", which nobody in the crew has`);
+  }
+
+  /**
+   * Should a person on a long task (`CrewTask.until`) be let go at the next
+   * chance? True when their break or the end of their shift is due, or when a
+   * task they can do waits that has a priority above `priority`.
+   */
+  due(person: number, priority = 0): boolean {
+    const p = this.people[person];
+    if (!p) throw new RangeError(`"${this.id}": no person ${person}`);
+    if (!this.onShift(this.sim.time)) return true;
+    const br = this.opts.breaks;
+    if (br && p.worked + (p.task ? this.sim.time - p.started : 0) >= br.after) return true;
+    return this.queue.some((q) => (q.task.priority ?? 0) > priority && this.qualified(p, q.task));
   }
 
   /** Ask for a person. The task waits until someone is free. */
@@ -366,22 +389,30 @@ export class Crew implements FlowNode, BusySource {
     this.queue.push({ task, since: this.sim.time, seq: this.seq++ });
   }
 
+  /** Take back a task (the object given to `request`) that still waits for a person. False if someone has taken it up, or it isn't here. */
+  cancel(task: CrewTask): boolean {
+    const i = this.queue.findIndex((q) => q.task === task);
+    if (i >= 0) this.queue.splice(i, 1);
+    return i >= 0;
+  }
+
   private assign(p: Person, task: CrewTask): void {
     const sim = this.sim;
     // Give up a walk home where they are; the part walked counts.
     if (p.state === 'walking') this.addWalk(p, (sim.time - p.departAt) * this.speed);
     p.task = task;
     p.busy.set(sim.time, true);
-    const started = sim.time;
+    p.started = sim.time;
     const via = typeof task.via === 'function' ? task.via({ ...p.pos }) : task.via;
     this.walk(p, task.at, () => {
       task.onArrive?.(sim, p.index);
       p.state = 'working';
       let w = typeof task.work === 'number' ? task.work : checkTime(this.id, `work of a task${task.from ? ` from "${task.from}"` : ''}`, task.work(sim), ' (returned by its work function)');
       if (this.opts.fatigue || this.opts.learning) w = this.pace(p, w);
-      sim.schedule(Math.max(0, w), () => {
+      const done = () => {
+        if (p.task !== task) return;
         sim.metrics.mark(`${this.id}.tasks`, sim.time);
-        p.worked += sim.time - started;
+        p.worked += sim.time - p.started;
         p.done++;
         p.task = null;
         task.onDone?.(sim, p.index);
@@ -390,7 +421,8 @@ export class Crew implements FlowNode, BusySource {
           this.check(more);
           this.assign(p, more);
         } else this.next(p);
-      });
+      };
+      sim.schedule(Math.max(0, w), () => (task.until ? task.until(done, sim, p.index) : done()));
     }, via);
   }
 

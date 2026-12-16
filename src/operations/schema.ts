@@ -5,6 +5,7 @@ import { dist, filled, load, point, rate } from '../scenario/schema.js';
 
 const seconds = { type: 'number', minimum: 0 };
 const count = { type: 'integer', minimum: 1 };
+const share = { type: 'number', minimum: 0, maximum: 1 };
 const metres = { type: 'number', exclusiveMinimum: 0 };
 const ids = { type: 'array', minItems: 1, items: filled };
 const closed = (required: string[], properties: Record<string, unknown>, more: Record<string, unknown> = {}) => ({ type: 'object', required, additionalProperties: false, ...more, properties });
@@ -50,6 +51,29 @@ export const operationsJsonSchema: Record<string, unknown> = {
           description: 'A floor area inside a door that loads trucks, where loads wait for theirs.',
         },
         interval: { ...dist, description: 'Seconds between trucks that aren\'t booked. Default: none with appointments or in a yard, else the dock\'s own.' },
+      }),
+    },
+    fleets: {
+      type: 'object',
+      description: 'By the id of a fleet in the scenario.',
+      additionalProperties: closed([], {
+        drivers: {
+          ...closed(['crew'], {
+            crew: { type: 'string', description: 'Id of the scenario\'s crew that drives.' },
+            crewSkill: { type: 'string' },
+            crewPriority: { type: 'number' },
+            boardTime: { ...seconds, description: 'Seconds to get on and be ready to drive. Default 10.' },
+          }),
+          description: 'Each vehicle needs a person aboard to move loads.',
+        },
+        battery: closed(['runtime', 'chargeTime', 'chargers'], {
+          runtime: { ...metres, description: 'Seconds of driving and handling on a full battery.' },
+          chargeTime: { ...metres, description: 'Seconds to charge an empty battery to full.' },
+          chargers: { ...ids, description: 'Waypoints with a charger, each for one vehicle.' },
+          low: { ...share, description: 'Share of a full battery at which a vehicle goes to charge. Default 0.2.' },
+          resume: { ...share, description: 'Share at which it may be given work again. Default 0.8.' },
+          start: { description: 'Share each vehicle starts with; a list repeats. Default 1.', oneOf: [share, { type: 'array', minItems: 1, items: share }] },
+        }),
       }),
     },
     yards: list(

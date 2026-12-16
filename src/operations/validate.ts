@@ -47,6 +47,9 @@ const APPOINTMENT: Record<string, Check> = {
   loads: count, takes: count, load: any, leaveBy: seconds, direction: oneOf('inbound', 'outbound', 'both'),
 };
 const DOOR: Record<string, Check> = { mode: must((v) => v === 'both', '"both" (leave it out for the dock\'s own mode)'), appointments: any, closures: any, interval: gap, staging: any };
+const share = must((v) => isNum(v) && v >= 0 && v <= 1, 'a number from 0 to 1');
+const DRIVERS: Record<string, Check> = { crew: any, crewSkill: text, crewPriority: number, boardTime: seconds };
+const BATTERY: Record<string, Check> = { runtime: must((v) => isNum(v) && v > 0, 'a number of seconds above 0'), chargeTime: must((v) => isNum(v) && v > 0, 'a number of seconds above 0'), chargers: any, low: share, resume: share, start: (v) => (Array.isArray(v) ? (v.length && v.every((x) => !share(x)) ? null : 'must be a list of numbers from 0 to 1') : share(v)) };
 const STAGING: Record<string, Check> = { capacity: count, loadTime: seconds, at: must((v) => Array.isArray(v) && v.length === 2 && v.every(isNum), '[x, z] in metres'), columns: count, pitch: metres };
 const positive = must((v) => isNum(v) && v > 0, 'a number of seconds above 0');
 const flag = must((v) => typeof v === 'boolean', 'true or false');
@@ -62,7 +65,7 @@ const AREA: Record<string, Check> = {
 const ORDERS: Record<string, Check> = { id, rate, lines, skus: any, area: any, shipping: any };
 const SKUS: Record<string, Check> = { count: must((v) => Number.isInteger(v) && (v as number) >= 1 && (v as number) <= L.maxSkus, `a whole number from 1 to ${L.maxSkus}`), zipf: must((v) => isNum(v) && v >= 0, '0 or more') };
 const KPI: Record<string, Check> = { name: must((v) => typeof v === 'string' && v !== '', 'a non-empty string'), count: text, rate: text, mean: text, utilisation: text };
-const TOP: Record<string, Check> = { $schema: text, operations: must((v) => v === 1, '1 (the format version)'), name: text, description: text, docks: any, yards: any, pickAreas: any, shipping: any, orders: any, kpis: any };
+const TOP: Record<string, Check> = { $schema: text, operations: must((v) => v === 1, '1 (the format version)'), name: text, description: text, docks: any, fleets: any, yards: any, pickAreas: any, shipping: any, orders: any, kpis: any };
 
 /** Where a load can be sent: node types of a scenario that take loads, and the parts of nodes that do. */
 const TAKES = ['track', 'station', 'aisle', 'sink', 'induct', 'port', 'pickup', 'palletizer', 'depalletizer', 'dock'];
@@ -204,6 +207,37 @@ export function validateOperations(input: unknown, scenario: unknown): ScenarioI
     });
   }
 
+  /** A crew of the scenario, and a skill someone in it has. */
+  const crewWith = (crew: unknown, skill: unknown, path: string) => {
+    if (crew === undefined) return;
+    ref(crew, `${path}.crew`, ['crew']);
+    const c = spec.nodes.find((x) => x.id === crew);
+    // Person i has skills[i % skills.length], so lists beyond the crew's size go unused.
+    if (typeof skill === 'string' && c?.type === 'crew' && !(c.skills ?? []).slice(0, c.size ?? 1).some((s) => s.includes(skill))) err(`${path}.crewSkill`, `"${skill}" is a skill nobody in crew "${c.id}" has`);
+  };
+
+  if (input.fleets !== undefined && !isObj(input.fleets)) err('fleets', 'must be an object, by fleet id');
+  for (const [f, o] of Object.entries(isObj(input.fleets) ? input.fleets : {})) {
+    const p = `fleets.${f}`;
+    const n = spec.nodes.find((x) => x.id === f);
+    if (n?.type !== 'fleet') {
+      ref(f, p, ['fleet']);
+      continue;
+    }
+    if (!fields(o, { drivers: any, battery: any }, p)) continue;
+    if (o.drivers !== undefined && fields(o.drivers, DRIVERS, `${p}.drivers`, ['crew'])) crewWith(o.drivers.crew, o.drivers.crewSkill, `${p}.drivers`);
+    const b = o.battery;
+    const q = `${p}.battery`;
+    if (b === undefined || !fields(b, BATTERY, q, ['runtime', 'chargeTime', 'chargers'])) continue;
+    if ((isNum(b.low) ? b.low : 0.2) >= (isNum(b.resume) ? b.resume : 0.8)) err(`${q}.${b.low === undefined ? 'resume' : 'low'}`, 'low must be below resume (defaults 0.2 and 0.8)');
+    const busy = new Set([...n.pickups, ...n.dropoffs].map((x) => x.at));
+    if (Array.isArray(b.chargers) && !b.chargers.length) err(`${q}.chargers`, 'must list at least one waypoint');
+    each(b.chargers, `${q}.chargers`, (w, r) => {
+      if (typeof w !== 'string' || !Object.hasOwn(n.waypoints, w)) err(r, `"${String(w)}" is not a waypoint of "${f}"`);
+      else if (busy.has(w)) err(r, `"${w}" is a pickup or drop-off; a vehicle charging there would be in the way`);
+    });
+  }
+
   const yardOf = new Map<string, string>();
   each(input.yards, 'yards', (y, p) => {
     if (!fields(y, YARD, p, ['id', 'doors'])) return;
@@ -272,12 +306,7 @@ export function validateOperations(input: unknown, scenario: unknown): ScenarioI
     if (2 * n('aisles', 1) * n('bays', 1) * n('levels', 1) > L.maxCapacity) err(p, `has more than ${L.maxCapacity} places`);
     if (n('aisles', 1) * n('aislePitch', 4) > L.maxExtent) err(`${p}.aisles`, `makes it more than ${L.maxExtent} m wide`);
     if (n('bays', 1) * n('bayPitch', 1.4) > L.maxExtent) err(`${p}.bays`, `makes it more than ${L.maxExtent} m long`);
-    if (a.crew !== undefined) ref(a.crew, `${p}.crew`, ['crew']);
-    if (typeof a.crewSkill === 'string') {
-      const crew = spec.nodes.find((x) => x.id === a.crew);
-      // Person i has skills[i % skills.length], so lists beyond the crew's size go unused.
-      if (crew?.type === 'crew' && !(crew.skills ?? []).slice(0, crew.size ?? 1).some((s) => s.includes(a.crewSkill as string))) err(`${p}.crewSkill`, `"${a.crewSkill}" is a skill nobody in crew "${crew.id}" has`);
-    }
+    crewWith(a.crew, a.crewSkill, p);
     if (a.output !== undefined) feeds.add(a.id);
     if (a.output !== undefined) ref(a.output, `${p}.output`, TAKES);
     load(a.load, `${p}.load`);
