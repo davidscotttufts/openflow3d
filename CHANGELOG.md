@@ -4,6 +4,8 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
 
 ## Unreleased
 
+- **Changed results: merges and diverts carry nearly a full belt.** A track after a merge or divert took its next load only once the one ahead had cleared the junction, so a saturated junction passed little more than half the belt's rate, even with every load going straight on or only one approach in use. It now also takes a load that would come to rest clear of the junction with everything ahead queued to the end of the belt, so a queue still never leaves a load standing across the junction. At right angles with 10 m belts: a divert with every load going straight on 57% → 95% of the belt's rate, a merge with one busy approach 54% → 94%, two taking turns 54% → 83%. Corners, arcs, tracks in a recirculating loop and tracks led into by equipment are as before. docs/equipment.md gives the rates.
+- **Stations and buffers warn when loads are too big for their places.** Loads wider than a station's `slotPitch`, or longer than a buffer's `pitch` (both 0.7 m by default), were drawn inside each other without a word. The warning names the value to set. Results are not affected.
 - **Standalone scripts are smaller, and draw the same.** Shaders lose their comments and padding, and the meshopt decoder keeps only the WebAssembly build that runs everywhere (the same bytes; the example models take 5 ms to decode instead of 3). Page scripts also leave out three.js's VR/AR support and the shaders of materials they never make.
 
 ## 1.0.0-rc.8 (2026-12-16)

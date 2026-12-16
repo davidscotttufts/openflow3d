@@ -13,8 +13,9 @@ Open work for openflow3d, as of December 16, 2026. The current state is in [STAT
 ## Known limitations
 
 - [ ] The synth module's Chrome figure ("262 of 326 loads visible") and the browser rows of docs/performance.md haven't been re-measured in a real browser with a GPU
-- [ ] At full load a merge passes about 53% of a belt's rate, a divert 57% even with every load going straight on, and a 90° corner between two belts 70% (docs/equipment.md, "Capacity")
-- [ ] Loads can overlap where a buffer feeds its output track, and at a 2-place station with 1.2 m loads (seen in a probe while working on #146; both were there before it). Not yet pinned by a test
+- [ ] A 90° corner between two belts passes about 71% of a full belt's rate and an arc of 1 m radius 84%, because loads turn as rigid boxes about their centre (docs/equipment.md, "Capacity")
+- [ ] In a full recirculating ring whose loads differ in size, two loads can briefly overlap at a right-angle corner: 4 of 48,000 one-second samples over 40 ring layouts, all in one layout and at one corner (3 before the junction rule changed). The same layouts lock up in 3 of 40 cases when the ring is filled faster than its stations empty it
+- [x] Loads overlapping at a buffer's output and at a 2-place station: both were layouts whose places were too tight for the loads, or a buffer drawn over its output track. Stations and buffers now warn
 
 ## Needs the maintainer
 

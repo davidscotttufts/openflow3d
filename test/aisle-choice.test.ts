@@ -16,8 +16,8 @@ const withChoice = (choice?: string) => ({ ...fc, demand: fc.demand.map((d: any)
  * Vitest's own messages to the worker to time out ("Timeout calling onTaskUpdate").
  * advanceTo in pieces takes exactly the steps run() would; run(0) at the end sends 'end'.
  */
-async function liftBusy(spec: unknown, seconds: number) {
-  const sim = new Simulation({ seed: 3, dt: (spec as { dt?: number }).dt });
+async function liftBusy(spec: unknown, seconds: number, seed = 3) {
+  const sim = new Simulation({ seed, dt: (spec as { dt?: number }).dt });
   const built = buildScenario(sim, spec as never);
   for (let t = 60; t < seconds; t += 60) {
     sim.advanceTo(t);
@@ -41,9 +41,17 @@ describe('PickRelease aisleChoice', () => {
     const rot = await liftBusy(withChoice('rotate'), 1200);
     for (const b of rot.lifts) expect(b).toBeGreaterThan(0.15);
     expect(Math.max(...rot.lifts) / Math.min(...rot.lifts)).toBeLessThan(1.6);
-    // Spreading the work keeps up about as well (within 5% here; over seeds 1-5 it ranges from -10% to +2%).
-    expect(rot.kpis['Order lines / h']).toBeGreaterThanOrEqual(0.95 * (first.kpis['Order lines / h'] as number));
-  }, 120_000);
+    // Spreading the work keeps up as well: over 12 seeds the difference is 2 ± 97 lines an hour of
+    // about 1,900. One 20-minute run varies by 8% either way, so compare the means of four.
+    const lines = (r: typeof first) => r.kpis['Order lines / h'] as number;
+    let a = lines(first);
+    let b = lines(rot);
+    for (const seed of [4, 5, 6]) {
+      a += lines(await liftBusy(withChoice(), 1200, seed));
+      b += lines(await liftBusy(withChoice('rotate'), 1200, seed));
+    }
+    expect(b).toBeGreaterThanOrEqual(0.9 * a);
+  }, 240_000);
 
   it('is checked by the validator and by PickRelease', () => {
     expect(validateScenario(withChoice('rotate'))).toEqual([]);

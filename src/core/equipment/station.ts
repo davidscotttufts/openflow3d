@@ -159,6 +159,16 @@ export class Station implements FlowNode {
     return this.open && !this.down && this.occupancy < this.capacity;
   }
 
+  private tight = false;
+
+  /** Warn once when a load is too big for `slotPitch`, so it stands inside its neighbour. */
+  private checkPitch(load: Load): void {
+    const need = Math.max(this.columns > 1 ? load.length : 0, this.rows > 1 ? load.width : 0);
+    if (need <= this.slotPitch + 1e-9) return;
+    this.tight = true;
+    this.sim.warn(`"${this.id}": loads ${+load.length.toFixed(2)} × ${+load.width.toFixed(2)} m overlap at a slotPitch of ${this.slotPitch} m. Results are not affected; to draw them apart, set slotPitch to ${+need.toFixed(2)} or more`);
+  }
+
   /** The position each load holds, from when it arrives until it leaves. */
   private readonly slots = new Map<Load, number>();
 
@@ -169,6 +179,7 @@ export class Station implements FlowNode {
     let k = 0;
     while (used.has(k)) k++;
     this.slots.set(load, k);
+    if (!this.tight && this.slots.size > 1) this.checkPitch(load);
     load.holder = this;
     load.log(sim.time, this.id, 'enter');
     this.serverBusyTime();
