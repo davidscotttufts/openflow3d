@@ -9,7 +9,11 @@ export interface BufferOptions {
   output: FlowNode;
   /** Loads it holds at most. Default unlimited. */
   capacity?: number;
-  /** Where the buffer is drawn; waiting loads line up along +x from here. Default the origin. */
+  /**
+   * Where the buffer is drawn; waiting loads line up along +x from here. Default the origin.
+   * Keep that line clear of other equipment: place the buffer beside its output track, or
+   * `capacity` × `pitch` back from the track's start.
+   */
   position?: Vec3;
   /** Spacing of waiting loads when drawn, in metres. Default 0.7. */
   pitch?: number;
@@ -46,6 +50,7 @@ export class Buffer implements FlowNode {
   private served = 0;
   private readonly origin: Vec3;
   private readonly pitch: number;
+  private tight = false;
   private area = 0;
   private lastChange = 0;
 
@@ -103,6 +108,10 @@ export class Buffer implements FlowNode {
     this.queue.push({ load, since: this.sim.time });
     this.seqOf.set(load, this.arrivals++);
     this.push();
+    if (!this.tight && this.queue.length > 1 && load.length > this.pitch + 1e-9) {
+      this.tight = true;
+      this.sim.warn(`"${this.id}": waiting loads ${+load.length.toFixed(2)} m long overlap at a pitch of ${this.pitch} m. Results are not affected; to draw them apart, set pitch to ${+load.length.toFixed(2)} or more`);
+    }
   }
 
   private push(): void {

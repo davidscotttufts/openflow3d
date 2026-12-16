@@ -221,14 +221,49 @@ export class Track implements FlowNode {
    * other exit) loads follow each other at their length plus the spacing. At a
    * merge, a divert or an equipment output the load must also be able to move
    * fully onto this track, so it never stands across a junction or in the
-   * equipment's next load.
+   * equipment's next load. Where only belts and sources lead in, that room may
+   * still be opening up: it is enough that the load would come to rest clear
+   * of the junction with every load here queued to the end (`queueRoom`).
    */
   canAccept(load: LoadSize): boolean {
     if (this.down || this.startHeld(load)) return false;
     const last = this.loads[this.loads.length - 1];
     if (!last) return true;
     const room = last.s - last.length / 2 - this.spacing - load.length / 2 - this.bendGap(last, load);
-    return room >= (this.plainStart() ? 0 : Math.max(load.length / 2, this.junctionClear(load))) - EPS;
+    if (room < -EPS) return false;
+    if (this.plainStart()) return true;
+    const clear = Math.max(load.length / 2, this.junctionClear(load));
+    return room >= clear - EPS || (this.beltFed() && this.queueRoom(load) >= clear - EPS);
+  }
+
+  /**
+   * How far past this track's start `load` would come to rest if every load
+   * here ran on and queued at the end: room that will open up even if nothing
+   * leaves. -Infinity while this track stands still.
+   */
+  private queueRoom(load: LoadSize): number {
+    if (!this.running || this.speed <= 0) return -Infinity;
+    const front = this.loads[0] as Load;
+    // Where the front load may have to wait: short of a merge it leads into, or of a load just on the next belt.
+    let at = this.path.length;
+    for (const e of this.exits) {
+      if (!(e instanceof Track)) at = Math.min(at, this.path.length - front.length);
+      else at = Math.min(at, this.path.length - front.length - this.spacing, e.feeders.length > 1 ? this.firstEntry(e, front) : Infinity);
+    }
+    // A load already further on than that stays where it is.
+    let pos = Math.max(front.s, at);
+    let ahead = front;
+    for (let i = 1; i <= this.loads.length; i++) {
+      const b = i < this.loads.length ? (this.loads[i] as Load) : load;
+      _ahead.s = pos;
+      _ahead.length = ahead.length;
+      _ahead.width = ahead.width;
+      _ahead.height = ahead.height;
+      pos -= ahead.length / 2 + this.spacing + b.length / 2 + this.bendGap(_ahead as Load, b);
+      if (pos < 0) return pos;
+      ahead = b as Load;
+    }
+    return pos;
   }
 
   /** Set by a `Source` that outputs here. */
@@ -242,11 +277,20 @@ export class Track implements FlowNode {
     if (this.plainAt !== this.sim['routeCache']) {
       this.plainAt = this.sim['routeCache'];
       const f = this.feeders;
-      this.plain = f.length ? f.length === 1 && (f[0] as Track).exits.length === 1 : this.sourceFed;
+      this.belts = f.length > 0 || this.sourceFed;
       // Equipment holds its next load at the start.
-      if (this.plain) for (const n of this.sim.nodes) if (!(n instanceof Track) && ((n as { output?: unknown }).output === this || n.outlets?.().includes(this))) this.plain = false;
+      if (this.belts) for (const n of this.sim.nodes) if (!(n instanceof Track) && ((n as { output?: unknown }).output === this || n.outlets?.().includes(this))) this.belts = false;
+      this.plain = this.belts && (f.length ? f.length === 1 && (f[0] as Track).exits.length === 1 : this.sourceFed);
     }
     return this.plain;
+  }
+
+  private belts = false;
+
+  /** Only tracks and sources lead in: no equipment holds a load at this track's start. */
+  private beltFed(): boolean {
+    this.plainStart();
+    return this.belts;
   }
 
   /** True if `load` would start inside a merge zone another approach holds against it (a short approach whose start lies in the merge). */
@@ -1248,6 +1292,7 @@ const BEND_PAD = 0.025;
 /** The margin (m) a load just after a divert keeps from the swing of one further along another exit (clearOfSiblingSweep); more holds loads back at spur entries for nothing. */
 const SWEEP_PAD = 0.01;
 
+const _ahead = { s: 0, length: 0, width: 0, height: 0 };
 const _at = pose();
 const _from = pose();
 const _was = newObb();
