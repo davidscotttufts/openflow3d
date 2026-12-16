@@ -68,14 +68,75 @@ const noLiveFleet = {
     b.onLoad({ filter: /[\\/]src[\\/]three[\\/]live\.ts$/ }, () => ({ contents: 'export const liveFleetRenderer = () => null;', loader: 'js' }));
   },
 };
-// three.js keeps its shaders as strings, which esbuild doesn't minify. Drop the tabs that
-// indent their lines: GLSL ignores them, and it takes about 0.9 KiB off each gzipped script.
-const shaderIndent = {
-  name: 'shader-indent',
+// three.js keeps its shaders as strings, which esbuild doesn't minify: drop their tabs,
+// comments, blank lines and the spaces round operators, which GLSL ignores. Preprocessor
+// lines (#define, #include) and line ends stay as they are.
+const trimLines = (lines) =>
+  lines
+    .map((l) => {
+      l = l.replace(/\/\/.*$/, '').trim();
+      return l.startsWith('#') ? l : l.replace(/\s+/g, ' ').replace(/ ?([-+*/=<>!&|?:,;(){}[\]]) ?/g, '$1');
+    })
+    .filter((l, k, all) => l || k === 0 || k === all.length - 1);
+const trimShader = (q) => {
+  if ((q.match(/\\n/g) ?? []).length < 2 || !/[;#]/.test(q)) return q;
+  return `"${trimLines(q.slice(1, -1).split('\\n').map((l) => l.replace(/(?:\\t)+/g, ' '))).join('\\n')}"`;
+};
+// Nothing in a page script starts a VR or AR session, so there three's WebXR manager (about
+// 1,000 lines) is one that never presents. openflow3d.js and the npm package have the real one.
+const NO_XR = `class WebXRManager extends EventDispatcher {
+  enabled = false; isPresenting = false; cameraAutoUpdate = true;
+  getEnvironmentBlendMode() {} hasDepthSensing() { return false; } getDepthSensingMesh() { return null; }
+  setAnimationLoop() {} updateCamera() {} getCamera() {} dispose() {} getSession() { return null; }
+  async setSession() { throw new Error('VR and AR sessions need openflow3d.js or the npm package, not a page script'); }
+}
+`;
+// Shaders of materials nothing in a page script makes: the views and the glTF loader use basic,
+// standard, physical, line and points materials. openflow3d.js keeps them, for pages with
+// renderers of their own.
+const PAGE_UNUSED = /^(linedashed|meshlambert|meshmatcap|meshnormal|meshphong|meshtoon|shadow|sprite)_(vert|frag)$|^lights_(lambert|phong|toon)_|^gradientmap_/;
+const dropShaders = (src) => {
+  const chunks = /^const ShaderChunk = \{\n([\s\S]*?)^\};/m.exec(src)?.[1];
+  let n = 0;
+  for (const [, key, name] of chunks?.matchAll(/^\t(\w+): ([\w$]+)/gm) ?? []) {
+    if (!PAGE_UNUSED.test(key)) continue;
+    const line = new RegExp(`^(const|var) ${name.replace('$', '\\$')} = ".*";$`, 'm');
+    if (line.test(src)) n++;
+    src = src.replace(line, () => `const ${name} = "";`);
+  }
+  if (n !== 23) throw new Error(`build-standalone: expected 23 unused shader chunks in three.module.js, found ${n}; check the three-trim step after the three.js upgrade`);
+  return src;
+};
+/** Replace one part of a three.js file; an upgrade that moves it fails the build instead of quietly growing the scripts. */
+const swap = (src, re, to, what) => {
+  if (!re.test(src)) throw new Error(`build-standalone: ${what} not found; check the trims after the three.js upgrade`);
+  return src.replace(re, () => to);
+};
+// The meshopt decoder carries two WebAssembly builds. The plain one runs everywhere and gives
+// the same bytes; the SIMD one (about 14 KB of text that hardly compresses) is in the npm package.
+const oneMeshopt = {
+  name: 'one-meshopt',
   setup(b) {
-    b.onLoad({ filter: /[\\/]three[\\/]build[\\/]three\.(module|core)\.js$/ }, (a) => ({ contents: readFileSync(a.path, 'utf8').replace(/\\n(?:\\t)+/g, '\\n'), loader: 'js' }));
+    b.onLoad({ filter: /[\\/]meshopt_decoder\.module\.js$/ }, (a) => ({
+      contents: swap(swap(readFileSync(a.path, 'utf8'), /var wasm_simd =\s*'[^']*';/, '', 'the SIMD meshopt build'), /WebAssembly\.validate\(detector\) \? unpack\(wasm_simd\) : unpack\(wasm_base\)/, 'unpack(wasm_base)', 'the choice of meshopt build'),
+      loader: 'js',
+    }));
   },
 };
+const threeTrim = (page) => ({
+  name: 'three-trim',
+  setup(b) {
+    b.onLoad({ filter: /[\\/]three[\\/]build[\\/]three\.(module|core)\.js$/ }, (a) => {
+      let src = readFileSync(a.path, 'utf8');
+      if (a.path.endsWith('three.module.js')) {
+        if (page) src = swap(src, /^class WebXRManager extends EventDispatcher \{[\s\S]*?^\}\n/m, NO_XR, 'WebXRManager');
+        if (page) src = dropShaders(src);
+      }
+      src = src.replace(/(\/\* glsl \*\/ ?`)([^`]*)`/g, (_, open, body) => `${open}${trimLines(body.split('\n')).join('\n')}`.concat('`'));
+      return { contents: src.replace(/"(?:[^"\\\n]|\\.)*"/g, trimShader), loader: 'js' };
+    });
+  },
+});
 const pages = new Set(['scene.js', 'scene-evidence.js', 'scene-cinema.js', 'openwop-viewer.js', 'mcp-app.js', 'view.js']);
 let over = false;
 let provided = new Set();
@@ -93,7 +154,7 @@ for (const [entry, file, globalName] of entries) {
     logLevel: 'error',
     // Not an ES module: give modules that resolve files against their own URL the page's URL.
     define: { 'import.meta.url': 'document.baseURI' },
-    plugins: [shaderIndent, ...(file === 'openflow3d.js' ? [noWebGPU, toolsOutPlugin] : file === 'openflow3d-tools.js' ? [shareGlobalPlugin(root)] : pages.has(file) ? [noWebGPU, noDraco, noLiveFleet] : [noWebGPU])],
+    plugins: [threeTrim(pages.has(file)), oneMeshopt, ...(file === 'openflow3d.js' ? [noWebGPU, toolsOutPlugin] : file === 'openflow3d-tools.js' ? [shareGlobalPlugin(root)] : pages.has(file) ? [noWebGPU, noDraco, noLiveFleet] : [noWebGPU])],
     metafile: true,
   });
   if (file === 'openflow3d.js') {
