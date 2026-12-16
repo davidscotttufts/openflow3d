@@ -134,7 +134,10 @@ export interface MqttOptions extends ConnectOptions {
   clientId?: string;
   username?: string;
   password?: string;
-  /** Keep-alive in whole seconds, 0 to 65535; 0 turns it off (no PINGREQ is sent, as MQTT 3.1.1 defines). Default 30. */
+  /**
+   * Keep-alive in whole seconds, 0 to 65535; 0 turns it off (no PINGREQ is sent, as MQTT 3.1.1 defines). Default 30.
+   * A PINGREQ goes out every half of it; if nothing arrives before the next is due, the connection is closed (and reconnected).
+   */
   keepAlive?: number;
 }
 
@@ -163,6 +166,8 @@ export function connectMqtt(url: string, opts: MqttOptions): LiveConnection {
     let end = 0;
     let accepted = false;
     let ping: ReturnType<typeof setInterval> | null = null;
+    /** A PINGREQ is out and nothing has arrived since. */
+    let waiting = false;
     ws.onopen = () => {
       ws.send(mqttConnect(opts.clientId ?? `openflow3d-${Math.random().toString(36).slice(2, 10)}`, keepAlive, opts.username, opts.password));
     };
@@ -172,6 +177,7 @@ export function connectMqtt(url: string, opts: MqttOptions): LiveConnection {
       prevClose?.(ev);
     };
     ws.onmessage = (ev) => {
+      waiting = false;
       const chunk = typeof ev.data === 'string' ? encoder.encode(ev.data) : new Uint8Array(ev.data as ArrayBuffer);
       if (end + chunk.length > buf.length) {
         const next = new Uint8Array(2 * (end - at + chunk.length));
@@ -209,7 +215,19 @@ export function connectMqtt(url: string, opts: MqttOptions): LiveConnection {
           }
           accepted = true;
           ws.send(mqttSubscribe(1, opts.topics));
-          if (keepAlive > 0) ping = setInterval(() => ws.send(new Uint8Array([0xc0, 0])), (keepAlive * 1000) / 2);
+          if (keepAlive > 0)
+            ping = setInterval(() => {
+              // Silent since the last PINGREQ (no PINGRESP, no message): the link is dead, though the socket may look open for minutes.
+              if (waiting) {
+                if (ping) clearInterval(ping);
+                ping = null;
+                opts.onStatus?.('error', `no answer from the broker for ${keepAlive / 2} s`);
+                ws.close();
+                return;
+              }
+              waiting = true;
+              ws.send(new Uint8Array([0xc0, 0]));
+            }, (keepAlive * 1000) / 2);
           opts.onStatus?.('open');
         } else if (type === 3) {
           // PUBLISH
