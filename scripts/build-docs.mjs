@@ -156,6 +156,8 @@ for (const [src, html, name] of pages) {
 
 // Examples gallery.
 const examples = [
+  ['film.html', 'The film: from the yard to the trailer', 'A 102-second film of one simulation: a truck docks, the building opens, orders are picked, palletized and wrapped, and a forklift loads the trailer.', 'Video · openflow3d/cinema'],
+  ['cinema.html', 'The same film, live', 'The distribution centre of the film running in your browser: play, seek, jump to a shot, ask “what if”, or take the camera yourself.', 'openflow3d/cinema · experimental'],
   ['index.html', 'Fulfilment centre', 'The flagship: 8 shuttle aisles, 10 pick stations on one loop, a sorter, forklifts and trucks, over 6,000 loads live. Break an aisle, find the bottlenecks, or run a capacity sweep in Web Workers.', 'Scenario JSON · workers · capacity sweep'],
   ['goods-to-person.html', 'Goods-to-person', 'Storage aisle with shuttles and lifts, a loop conveyor and pick stations. Click a tote to follow it; try the ride view.', 'FlowView · React-free'],
   ['distribution-centre.html', 'Distribution centre', 'Inbound trucks, depalletizing, a tilt-tray sorter, palletizers, a forklift fleet and outbound trucks: one offline page.', 'Scenario JSON · openflow3d build'],
@@ -173,8 +175,29 @@ const gallery = shell({
   title: 'Examples',
   current: '',
   base: 'docs/',
-  body: `<h1>Examples</h1><p>Every example runs in the browser with no server. Sources are in <a href="${REPO}/tree/main/examples">examples/</a>. With the canvas focused, press S for a spoken summary, or see the <a href="docs/accessibility.html">keyboard controls</a>.</p><div class="cards">${cards}</div>`,
+  body: `<h1>Examples</h1><p>Every example except the film runs live in the browser with no server. Sources are in <a href="${REPO}/tree/main/examples">examples/</a>. With the canvas focused, press S for a spoken summary, or see the <a href="docs/accessibility.html">keyboard controls</a>.</p><div class="cards">${cards}</div>`,
 }).replace(`href="docs/../gallery.html"`, `href="gallery.html" aria-current="page"`).replace(/href="docs\/\.\.\//g, 'href="');
 writeFileSync(join(root, 'site/gallery.html'), gallery);
 console.log('site/gallery.html');
+
+// The demo film (docs/media/film.mp4), with the credits its CC BY models ask for (NOTICE).
+const by = (name, who, url) => `<li><a href="${url}">${esc(name)}</a> by ${esc(who)}</li>`;
+const film = shell({
+  title: 'The film: from the yard to the trailer',
+  current: '',
+  base: 'docs/',
+  // On a phone the film comes first, not the docs menu.
+  body: `<style>@media (max-width: 800px) { aside { order: 1; } }</style><h1>From the yard to the trailer</h1><p>One simulated distribution centre, filmed with <a href="docs/cinema.html">openflow3d/cinema</a>. The simulation moves the loads, stations and vehicles. A JSON script adds the camera, the building and the scenery.</p>
+<video controls playsinline preload="metadata" poster="docs/media/film-poster.jpg" width="1920" height="1080" style="width:100%;height:auto;border-radius:10px;background:#000" aria-describedby="film-text"><source src="docs/media/film.mp4" type="video/mp4"><a href="docs/media/film.mp4">Download the film (MP4)</a></video>
+<p id="film-text">102 seconds, no sound. A truck turns into the yard and reverses onto a dock. The roof lifts off to show the racks, the picking line and the docks. Forklifts bring pallets out of the racks, people pick at numbered stations, a robot builds each pallet, and a machine wraps it. Automated vehicles take the pallets to the dock, a forklift loads the trailer, and the truck leaves.</p>
+<p><a href="cinema.html"><strong>Open it live</strong></a> to take the camera or change the operation, or <a href="docs/cinema.html">make your own film</a> from a scenario and a JSON script.</p>
+<h2 id="credits">Model credits</h2><p>These models are used under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, with changes listed in <a href="${REPO}/blob/main/NOTICE">NOTICE</a>:</p><ul>${[
+    by('Semi Truck Baked', '3DE_Study', 'https://sketchfab.com/3d-models/semi-truck-baked-3e8c5275aeab487fa37d227ce0bd1a9a'),
+    by('Truck Trailer', 'cmitche1', 'https://sketchfab.com/3d-models/truck-trailer-cd9a5677626f4b648a4a3b1e0d9ca5b9'),
+    by('Forklift', 'Ethian74', 'https://sketchfab.com/3d-models/forklift-d40cae50e04145dd997cdca415cd72ad'),
+    by('Pallet_Standard', 'Open Robotics (Cole Biesemeyer)', 'https://fuel.gazebosim.org/1.0/OpenRobotics/models/Pallet_Standard'),
+  ].join('')}</ul>`,
+}).replace(/href="docs\/\.\.\//g, 'href="');
+writeFileSync(join(root, 'site/film.html'), film);
+console.log('site/film.html');
 void basename;
