@@ -1,0 +1,289 @@
+import type { Order } from '../core/demand.js';
+import { assertId, assertNonNegative, assertPositive, assertType, warnUnknownKeys } from '../core/equipment/check.js';
+import type { Load, LoadInit } from '../core/load.js';
+import type { Rng } from '../core/rng.js';
+import type { Simulation } from '../core/simulation.js';
+import { DockDoor, type DoorPlan } from './dock-door.js';
+import type { TruckVisit } from './truck.js';
+
+/** A promise to customers: how long after it is placed an order may leave, at the earliest. */
+export interface ServiceLevel {
+  name: string;
+  /** Its part of the orders, relative to the others'. Default 1. */
+  share?: number;
+  /** Seconds an order needs, at least, between being placed and its truck's `leaveBy`. It goes on the first truck after that. */
+  lead: number;
+  /** Doors whose trucks it may go on, by id. Default all of the plan's. */
+  doors?: readonly string[];
+}
+
+export interface ShipPlanOptions {
+  id: string;
+  /** Doors that load trucks, each with `staging` and with booked trucks that have a `leaveBy`. */
+  doors: readonly DockDoor[];
+  services: readonly ServiceLevel[];
+  /**
+   * Release orders for picking together, every `every` seconds: those whose
+   * truck has to leave within `ahead` seconds, soonest first. Default: each
+   * order is released when it is placed.
+   */
+  waves?: { every: number; ahead: number };
+  /** True: a truck waits for all its orders, and may leave late. Default false: it leaves at `leaveBy` with what is staged for it. */
+  hold?: boolean;
+}
+
+/** One order's way out, in `plan.records`. A time is missing until it happens. */
+export interface ShipRecord {
+  readonly order: Order;
+  readonly service: string;
+  readonly placed: number;
+  /** `leaveBy` of the truck it was first planned on: what was promised. */
+  readonly shipBy: number;
+  /** The truck it is planned on now, and its door; undefined if no truck is left that could take it. */
+  truck: string | undefined;
+  door: string | undefined;
+  /** Times it was moved to a later truck. */
+  moved: number;
+  released?: number;
+  picked?: number;
+  staged?: number;
+  loaded?: number;
+  /** Its truck pulled away. */
+  left?: number;
+}
+
+interface Departure {
+  readonly id: string;
+  readonly door: DockDoor;
+  readonly leaveBy: number;
+  readonly room: number;
+  readonly records: Set<ShipRecord>;
+  visit?: TruckVisit;
+  gone: boolean;
+}
+
+/** Key in a load's `data` that says which record it is. */
+const KEY = 'shipment';
+
+/**
+ * Plans each order onto a booked truck, releases orders for picking in waves,
+ * and tells the doors which staged load goes on which truck.
+ *
+ * An order goes on the first truck that has room and leaves at least its
+ * service's `lead` after it is placed. If that truck never comes, or leaves
+ * without it, the order moves to the next one; once it is picked, to the next
+ * at the same door.
+ *
+ * Counters: `<id>.orders`, `<id>.unplanned` (no truck could take it, so it
+ * isn't picked), `<id>.waves`, `<id>.shipped`, `<id>.late` (its truck left
+ * after the time first promised), `<id>.moved`, and `<id>.stranded` (no later
+ * truck). `<id>.<service>.shipped` and `<id>.<service>.late` count one
+ * service. Statistic `<id>.lateness`: seconds after the promised time, 0 when
+ * in time.
+ */
+export class ShipPlan implements DoorPlan {
+  readonly id: string;
+  /** Every order that was planned on a truck, in the order they were placed. */
+  readonly records: ShipRecord[] = [];
+  /** Generator for service levels: `sim.rngFor('demand:<id>')`. */
+  readonly rng: Rng;
+  private readonly departures: Departure[] = [];
+  private readonly byTruck = new Map<string, Departure>();
+  private readonly waiting: { r: ShipRecord; to: (o: Order) => void }[] = [];
+  private readonly byOrder = new Map<Order, ShipRecord>();
+  private readonly seen = new Map<DockDoor, number>();
+  private readonly total: number;
+
+  constructor(
+    readonly sim: Simulation,
+    private readonly opts: ShipPlanOptions,
+  ) {
+    const id = (this.id = assertId('ShipPlan', opts));
+    warnUnknownKeys((m) => sim.warn(m), `ShipPlan "${id}"`, opts, ['id', 'doors', 'services', 'waves', 'hold']);
+    if (!Array.isArray(opts.doors) || !opts.doors.length || !opts.doors.every((d) => d instanceof DockDoor)) throw new TypeError(`"${id}": doors must be a list of one or more DockDoors`);
+    if (!Array.isArray(opts.services) || !opts.services.length) throw new TypeError(`"${id}": services must list at least one { name, lead }`);
+    if (opts.hold !== undefined) assertType(id, 'hold', opts.hold, 'boolean');
+    if (opts.waves) {
+      for (const k of ['every', 'ahead'] as const) {
+        if (opts.waves[k] === undefined) throw new TypeError(`"${id}": waves.${k} is required (seconds)`);
+        assertPositive(id, `waves.${k}`, opts.waves[k]);
+      }
+    }
+    const names = new Set<string>();
+    opts.services.forEach((s, i) => {
+      const f = `services[${i}]`;
+      if (!s || typeof s.name !== 'string' || !s.name) throw new TypeError(`"${id}": ${f}.name must be a non-empty string`);
+      if (names.has(s.name)) throw new Error(`"${id}": ${f}.name "${s.name}" is used twice`);
+      names.add(s.name);
+      if (s.lead === undefined) throw new TypeError(`"${id}": ${f}.lead is required (seconds)`);
+      assertNonNegative(id, `${f}.lead`, s.lead);
+      assertNonNegative(id, `${f}.share`, s.share);
+      for (const d of s.doors ?? []) if (!opts.doors.some((x) => x.id === d)) throw new Error(`"${id}": ${f}.doors: "${d}" is not one of its doors`);
+    });
+    this.total = opts.services.reduce((n, s) => n + (s.share ?? 1), 0);
+    if (!(this.total > 0)) throw new RangeError(`"${id}": at least one service needs a share above 0`);
+    for (const door of opts.doors) {
+      if (!door.staging) throw new Error(`"${id}": door "${door.id}" needs a staging area`);
+      if (door.plan) throw new Error(`"${id}": door "${door.id}" already has a plan`);
+    }
+    for (const door of opts.doors) {
+      door.plan = this;
+      this.seen.set(door, 0);
+      for (const a of door.booked) {
+        const job = a.direction ?? door.kind;
+        if (job === 'inbound' || a.leaveBy === undefined) continue;
+        if (this.byTruck.has(a.id)) throw new Error(`"${id}": two trucks are called "${a.id}"`);
+        const d: Departure = { id: a.id, door, leaveBy: a.leaveBy, room: (job === 'both' ? a.takes : a.loads) ?? door.capacity, records: new Set(), gone: false };
+        this.departures.push(d);
+        this.byTruck.set(a.id, d);
+      }
+    }
+    if (!this.departures.length) throw new Error(`"${id}": its doors have no booked trucks to load with a leaveBy`);
+    this.departures.sort((a, b) => a.leaveBy - b.leaveBy);
+    sim.add(this);
+    this.rng = sim.rngFor(`demand:${id}`);
+    const w = opts.waves;
+    if (w) {
+      const wave = () => {
+        this.release(sim.time + w.ahead);
+        sim.schedule(w.every, wave);
+      };
+      sim.schedule(w.every, wave);
+    }
+  }
+
+  /** Plan a new order; `release` is called when it is to be picked. Returns its record, or undefined if no truck can take it. */
+  add(order: Order, release: (order: Order) => void): ShipRecord | undefined {
+    const { sim, id } = this;
+    let u = this.rng.next() * this.total;
+    const service = this.opts.services.find((s) => (u -= s.share ?? 1) < 0) ?? this.opts.services.at(-1)!;
+    sim.metrics.mark(`${id}.orders`, sim.time);
+    const d = this.next(service, sim.time + service.lead);
+    if (!d) {
+      sim.metrics.mark(`${id}.unplanned`, sim.time);
+      return undefined;
+    }
+    const r: ShipRecord = { order, service: service.name, placed: sim.time, shipBy: d.leaveBy, truck: d.id, door: d.door.id, moved: 0 };
+    d.records.add(r);
+    this.records.push(r);
+    this.byOrder.set(order, r);
+    this.waiting.push({ r, to: release });
+    if (!this.opts.waves) this.release(Infinity);
+    return r;
+  }
+
+  /** What the picked order's load needs to find its truck: spread it into the load. */
+  label(order: Order): Pick<LoadInit, 'dest' | 'data'> {
+    const r = this.byOrder.get(order);
+    if (!r) return {};
+    r.picked = this.sim.time;
+    // With no truck left it still goes to a door's staging area, where it stands.
+    return { dest: r.door ?? this.opts.doors[0]!.id, data: { [KEY]: this.records.indexOf(r) } };
+  }
+
+  private recordOf(load: Load): ShipRecord | undefined {
+    const i = (load.data as Record<string, unknown> | undefined)?.[KEY];
+    return typeof i === 'number' ? this.records[i] : undefined;
+  }
+
+  truckFor(load: Load): string | undefined {
+    const r = this.recordOf(load);
+    // A stranded order is for no truck at all, not for any.
+    return r ? (r.truck ?? '') : undefined;
+  }
+
+  staged(load: Load): void {
+    const r = this.recordOf(load);
+    if (r) r.staged = this.sim.time;
+  }
+
+  loaded(load: Load): void {
+    const r = this.recordOf(load);
+    if (r) r.loaded = this.sim.time;
+  }
+
+  finished(visit: TruckVisit, waiting: number): boolean | undefined {
+    const d = this.byTruck.get(visit.id);
+    if (!d) return undefined;
+    if (waiting) return false;
+    const t = this.sim.time;
+    if (!this.opts.hold && t + 1e-9 >= d.leaveBy) return true;
+    // Nothing more can be planned on it, and all of it is on board.
+    if (d.records.size < d.room && this.leads(d).some((lead) => t + lead <= d.leaveBy)) return false;
+    for (const r of d.records) if (r.loaded === undefined) return false;
+    return true;
+  }
+
+  private leads(d: Departure): number[] {
+    return this.opts.services.filter((s) => (s.share ?? 1) > 0 && (!s.doors || s.doors.includes(d.door.id))).map((s) => s.lead);
+  }
+
+  /** The first truck that leaves at `from` or later, isn't gone, and has room. */
+  private next(service: ServiceLevel, from: number, door?: DockDoor): Departure | undefined {
+    return this.departures.find((d) => !d.gone && d.leaveBy >= from && d.records.size < d.room && (door ? d.door === door : !service.doors || service.doors.includes(d.door.id)));
+  }
+
+  private release(until: number): void {
+    const { sim } = this;
+    const due = (r: ShipRecord) => this.byTruck.get(r.truck ?? '')?.leaveBy ?? r.shipBy;
+    const now = this.waiting.filter(({ r }) => due(r) <= until).sort((a, b) => due(a.r) - due(b.r));
+    if (!now.length) return;
+    if (this.opts.waves) sim.metrics.mark(`${this.id}.waves`, sim.time);
+    const out = new Set(now);
+    this.waiting.splice(0, Infinity, ...this.waiting.filter((w) => !out.has(w)));
+    for (const { r, to } of now) {
+      r.released = sim.time;
+      to(r.order);
+    }
+  }
+
+  step(): void {
+    for (const door of this.opts.doors) {
+      for (let i = this.seen.get(door)!; i < door.visits.length; i++) {
+        const v = door.visits[i]!;
+        const d = this.byTruck.get(v.id);
+        if (d) d.visit = v;
+        if (d && v.noShow) this.gone(d);
+        this.seen.set(door, i + 1);
+      }
+      const v = door.visit;
+      const d = v && this.byTruck.get(v.id);
+      if (d && !d.gone && v.left !== undefined) this.gone(d);
+    }
+  }
+
+  /** A truck has left, or won't come: count what it took, and move the rest to later ones. */
+  private gone(d: Departure): void {
+    const { sim, id } = this;
+    const m = sim.metrics;
+    d.gone = true;
+    for (const r of [...d.records]) {
+      if (r.loaded !== undefined) {
+        r.left = d.visit!.left!;
+        m.mark(`${id}.shipped`, sim.time);
+        m.mark(`${id}.${r.service}.shipped`, sim.time);
+        m.stat(`${id}.lateness`).add(Math.max(0, r.left - r.shipBy));
+        if (r.left > r.shipBy + 1e-9) {
+          m.mark(`${id}.late`, sim.time);
+          m.mark(`${id}.${r.service}.late`, sim.time);
+        }
+        continue;
+      }
+      d.records.delete(r);
+      const service = this.opts.services.find((s) => s.name === r.service)!;
+      const to = this.next(service, sim.time, r.picked === undefined ? undefined : d.door);
+      r.truck = to?.id;
+      if (to) {
+        r.door = to.door.id;
+        r.moved++;
+        to.records.add(r);
+        m.mark(`${id}.moved`, sim.time);
+      } else {
+        m.mark(`${id}.stranded`, sim.time);
+        // Not picked yet: it never is.
+        const i = this.waiting.findIndex((w) => w.r === r);
+        if (i >= 0) this.waiting.splice(i, 1);
+      }
+    }
+  }
+}

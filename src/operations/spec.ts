@@ -1,5 +1,7 @@
 import type { Dist } from '../core/dist.js';
 import type { KpiSpec, LoadSpec, OrdersSpec, Point } from '../scenario/spec.js';
+import type { ServiceLevel } from './ship-plan.js';
+import type { StagingOptions } from './staging.js';
 
 /** A truck booked to come; times in seconds. `TruckAppointment` has the details. */
 export interface AppointmentSpec {
@@ -37,6 +39,20 @@ export interface DoorSpec {
    * `appointments` or belongs to a yard, else the dock's own `interval`.
    */
   interval?: Dist;
+  /** Outbound and "both" doors: a floor area where loads wait for their truck. Default: they wait on the conveyor. */
+  staging?: StagingOptions;
+}
+
+/** Plans orders onto the trucks booked at some doors. `ShipPlan` has the details. */
+export interface ShippingSpec {
+  id: string;
+  /** Ids of docks that load trucks, each with `staging` and booked trucks with a `leaveBy`. */
+  doors: string[];
+  services: ServiceLevel[];
+  /** Release orders together every `every` seconds: those due to leave within `ahead` seconds. Default: each when it is placed. */
+  waves?: { every: number; ahead: number };
+  /** True: trucks wait for all their orders. Default false: they leave at `leaveBy`. */
+  hold?: boolean;
 }
 
 /** One queue of trucks for several of the scenario's docks. */
@@ -92,6 +108,8 @@ export interface PickAreaSpec {
 export interface PickOrdersSpec extends Omit<OrdersSpec, 'type' | 'release'> {
   /** Id of the pick area. */
   area: string;
+  /** Id of the shipping plan that puts them on trucks. The area needs an `output` that leads to its doors. */
+  shipping?: string;
 }
 
 /**
@@ -108,6 +126,7 @@ export interface OperationsSpec {
   docks?: Record<string, DoorSpec>;
   yards?: YardSpec[];
   pickAreas?: PickAreaSpec[];
+  shipping?: ShippingSpec[];
   orders?: PickOrdersSpec[];
   /** Added to the scenario's own KPIs. */
   kpis?: KpiSpec[];

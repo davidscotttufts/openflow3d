@@ -1,9 +1,10 @@
-# Operations: trucks, yards and people picking
+# Operations: trucks, yards, picking and shipping
 
 `openflow3d/operations` describes how a site is run: trucks with booked times,
 a yard that shares them out over doors, doors that unload and load the same
-truck, and people who pick orders from racks. It is **experimental (v1.x)**: it
-may change in a minor release, with a note in the changelog.
+truck, people who pick orders from racks, and which truck each order leaves on.
+It is **experimental (v1.x)**: it may change in a minor release, with a note in
+the changelog.
 
 It comes as a file beside the scenario. The scenario format is unchanged, and
 the scenario still runs alone.
@@ -14,9 +15,10 @@ npx openflow3d check truck-yard.json --operations truck-yard-operations.json
 npx openflow3d validate truck-yard.json --operations truck-yard-operations.json
 ```
 
-Both examples are in [`examples/operations/`](../examples/operations): a day of
-booked trucks at three doors (`truck-yard`), and people picking orders
-(`person-to-goods`). The JSON Schema is `schema/operations-v1.json`.
+The examples are in [`examples/operations/`](../examples/operations): a day of
+booked trucks at three doors (`truck-yard`), people picking orders
+(`person-to-goods`), and orders promised a truck and picked in waves
+(`ship-waves`). The JSON Schema is `schema/operations-v1.json`.
 
 ## The file
 
@@ -26,6 +28,7 @@ booked trucks at three doors (`truck-yard`), and people picking orders
   "docks": { "door-2": { "closures": [{ "from": 14400, "to": 18000, "reason": "leveler repair" }] } },
   "yards": [{ "id": "yard", "doors": ["door-1", "door-2"], "appointments": [{ "id": "north-1", "at": 3600, "loads": 22, "leaveBy": 7200 }] }],
   "pickAreas": [],
+  "shipping": [],
   "orders": [],
   "kpis": [{ "name": "Left after their time", "count": "yard.leftLate" }]
 }
@@ -54,12 +57,12 @@ console.log(built.doors[0]!.visits[0]!.left, sim.metrics.count('door.leftLate'))
 | Function | Use |
 |---|---|
 | `validateOperations(file, scenario)` | Every problem in either file, with its path |
-| `buildOperations(sim, scenario, file)` | As `buildScenario`; also gives `doors`, `yards` and `pickAreas` |
+| `buildOperations(sim, scenario, file)` | As `buildScenario`; also gives `doors`, `yards`, `pickAreas` and `shipping` |
 | `runOperations(scenario, file, { duration, seed })` | As `runScenario` |
 | `operationsTimeline(scenario, file)` | As `scenarioTimeline`: seekable, for a 3D view |
 | `validateOperationsKpis(sim, built)` | KPIs that read something nothing records |
 
-The classes `DockDoor`, `TruckYard` and `PickArea` can also be used without a file.
+The classes `DockDoor`, `TruckYard`, `PickArea` and `ShipPlan` can also be used without a file.
 
 ## Booked trucks
 
@@ -89,6 +92,15 @@ lead to it.
 - In an appointment, `loads` is what it brings and `takes` what it leaves with (each by default the dock's `capacity`). `"direction": "inbound"` or `"outbound"` does only one of them.
 - The dock's `maxDwell` counts from when the truck was empty.
 - `door.mode` is what the door is doing now, `door.kind` what it is for. The counter `<id>.loaded` is the part of `<id>.loads` that went out, and a truck's record has the time it was `emptied`.
+
+### A staging area
+
+`"staging": { "capacity": 80, "loadTime": 12 }` on a door that loads trucks gives
+it floor space where loads wait for their truck. Without it, they wait on the
+conveyor.
+
+- The door then takes loads whether or not a truck is there, up to `capacity`. A docked truck gets one every `loadTime` seconds (default 10), first come first.
+- `at` is the [x, z] offset of the first place from the door (default [3, 0]), `columns` how many stand side by side (default 6) and `pitch` the distance between them (default 0.8 m). `door.staging.loads` is what stands there now.
 
 ## Yards
 
@@ -126,9 +138,37 @@ Not modelled: people waiting for one another in an aisle, a pick time that
 depends on the level (give a longer `pickTime` for high racks), and stock
 running out.
 
+## Shipping
+
+A shipping plan promises each order a truck when it is placed, releases orders
+for picking in waves, and sees that each truck gets its own orders. The rest of
+the way is the scenario's: the pick area's `output`, packing stations, and
+tracks that lead to the doors.
+
+```json
+"docks": { "door-1": { "staging": { "capacity": 80 }, "appointments": [{ "id": "north-1", "at": 4200, "leaveBy": 7200 }] } },
+"shipping": [{ "id": "ship", "doors": ["door-1"],
+               "services": [{ "name": "express", "share": 0.3, "lead": 4500 }, { "name": "standard", "share": 0.7, "lead": 7200 }],
+               "waves": { "every": 1800, "ahead": 7200 } }],
+"orders": [{ "rate": 60, "skus": { "count": 400 }, "area": "picks", "shipping": "ship" }]
+```
+
+- **Doors** are docks that load trucks, each with a staging area and with booked trucks that have a `leaveBy`. Those trucks are what can be promised, so trucks by `interval` or booked at a yard don't count.
+- **Services.** Each order gets one at random, by `share`. It goes on the first truck that has room and leaves at least `lead` seconds after the order is placed, at one of the service's `doors` if it lists any. An order is one load; a truck has room for its `loads` (`takes` at a "both" door).
+- **Waves.** Every `every` seconds, orders whose truck has to leave within `ahead` seconds are released for picking, soonest truck first. Without `waves`, an order is released when it is placed.
+- **When a truck leaves.** At its `leaveBy`, with what is staged for it by then; sooner if it is full, or if all its orders are on board and no new one could still make it. With `"hold": true` it waits for all its orders. The dock's `maxDwell` still sends it off.
+- **Missed it.** An order left behind, or whose truck never came, moves to the next truck: once picked, at the same door. With no truck left it is stranded, and stays in the staging area if it was already picked. A truck that is only late keeps its orders.
+- **Figures:** counters `<id>.orders`, `<id>.unplanned` (no truck could take it, so it isn't picked), `<id>.waves`, `<id>.shipped`, `<id>.late` (left after the time first promised), `<id>.moved` and `<id>.stranded`; `<id>.<service>.shipped` and `<id>.<service>.late` for one service; and the statistic `<id>.lateness` (seconds). `plan.records` has each order's truck, door and promised time, and when it was placed, released, picked, staged, loaded and gone.
+
+A staging area full of loads for later trucks keeps out those for the one at the
+door, and warns. Release orders later (a shorter `ahead`) or give it more room.
+
+Not modelled: several orders packed onto one pallet, and changing a wave by hand.
+
 ## In 3D
 
-`DockDoor`s are drawn as docks. For the racks, add the pick area's renderer:
+`DockDoor`s are drawn as docks, and staged loads stand on the floor; the area
+itself isn't marked. For the racks, add the pick area's renderer:
 
 ```ts
 import { FlowView } from 'openflow3d/three';

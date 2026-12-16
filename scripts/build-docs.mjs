@@ -33,7 +33,7 @@ const pages = [
   ['docs/data.md', 'data.html', 'Live data and calibration'],
   ['docs/synth.md', 'synth.html', 'Synthetic camera data'],
   ['docs/cinema.md', 'cinema.html', 'Cinema: films of a simulation'],
-  ['docs/operations.md', 'operations.html', 'Operations: trucks, yards and people picking'],
+  ['docs/operations.md', 'operations.html', 'Operations: trucks, yards, picking and shipping'],
   ['docs/delivery.md', 'delivery.html', 'Delivery routes and rehandles'],
   ['docs/ai.md', 'ai.html', 'AI assistants (MCP)'],
   ['docs/agents-harness.md', 'agents-harness.html', 'Coding agents'],

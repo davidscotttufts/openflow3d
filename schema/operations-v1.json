@@ -279,6 +279,43 @@
             },
             "description": "Times the door takes no new truck."
           },
+          "staging": {
+            "type": "object",
+            "required": [
+              "capacity"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "capacity": {
+                "type": "integer",
+                "minimum": 1,
+                "description": "Loads it holds."
+              },
+              "loadTime": {
+                "type": "number",
+                "minimum": 0,
+                "description": "Seconds to move one load onto the truck. Default 10."
+              },
+              "at": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 2,
+                "maxItems": 2,
+                "description": "[x, z] offset of its first place from the door. Default [3, 0]."
+              },
+              "columns": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "pitch": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              }
+            },
+            "description": "A floor area inside a door that loads trucks, where loads wait for theirs."
+          },
           "interval": {
             "description": "Seconds between trucks that aren't booked. Default: none with appointments or in a yard, else the dock's own.",
             "oneOf": [
@@ -1089,6 +1126,92 @@
       },
       "description": "Rack aisles that people walk with a pick list."
     },
+    "shipping": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "doors",
+          "services"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "doors": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "description": "Docks that load trucks, each with staging and booked trucks with a leaveBy."
+          },
+          "services": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "required": [
+                "name",
+                "lead"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "share": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "lead": {
+                  "type": "number",
+                  "minimum": 0,
+                  "description": "Seconds an order needs, at least, before its truck's leaveBy."
+                },
+                "doors": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              }
+            }
+          },
+          "waves": {
+            "type": "object",
+            "required": [
+              "every",
+              "ahead"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "every": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "ahead": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              }
+            },
+            "description": "Release orders together every `every` seconds: those due to leave within `ahead` seconds."
+          },
+          "hold": {
+            "type": "boolean",
+            "description": "Trucks wait for all their orders instead of leaving at leaveBy."
+          }
+        }
+      },
+      "description": "Plans orders onto booked trucks."
+    },
     "orders": {
       "type": "array",
       "items": {
@@ -1267,6 +1390,10 @@
           "area": {
             "type": "string",
             "description": "Id of the pick area."
+          },
+          "shipping": {
+            "type": "string",
+            "description": "Id of the shipping plan that puts them on trucks."
           }
         }
       },

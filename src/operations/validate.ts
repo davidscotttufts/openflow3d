@@ -46,7 +46,12 @@ const APPOINTMENT: Record<string, Check> = {
   noShow: must((v) => isNum(v) && v >= 0 && v <= 1, 'a number from 0 to 1'),
   loads: count, takes: count, load: any, leaveBy: seconds, direction: oneOf('inbound', 'outbound', 'both'),
 };
-const DOOR: Record<string, Check> = { mode: must((v) => v === 'both', '"both" (leave it out for the dock\'s own mode)'), appointments: any, closures: any, interval: gap };
+const DOOR: Record<string, Check> = { mode: must((v) => v === 'both', '"both" (leave it out for the dock\'s own mode)'), appointments: any, closures: any, interval: gap, staging: any };
+const STAGING: Record<string, Check> = { capacity: count, loadTime: seconds, at: must((v) => Array.isArray(v) && v.length === 2 && v.every(isNum), '[x, z] in metres'), columns: count, pitch: metres };
+const positive = must((v) => isNum(v) && v > 0, 'a number of seconds above 0');
+const flag = must((v) => typeof v === 'boolean', 'true or false');
+const SHIPPING: Record<string, Check> = { id, doors: any, services: any, waves: any, hold: flag };
+const SERVICE: Record<string, Check> = { name: must((v) => typeof v === 'string' && v !== '', 'a non-empty string'), share: must((v) => isNum(v) && v >= 0, '0 or more'), lead: seconds, doors: any };
 const YARD: Record<string, Check> = { id, doors: any, appointments: any, interval: gap, firstAt: seconds, serve: oneOf('arrival', 'leaveBy'), doorChoice: oneOf('listed', 'idle') };
 const AREA: Record<string, Check> = {
   id, position: point, yaw: number, aisles: count, bays: count, levels: count, bayPitch: metres, aislePitch: metres, crossAisle: metres,
@@ -54,10 +59,10 @@ const AREA: Record<string, Check> = {
   desk: must((v) => Array.isArray(v) && v.length === 2 && v.every(isNum) && (v[0] as number) <= 0, '[x, z] in metres, in front of the racks (x at 0 or below)'),
   batch: count, route: oneOf('serpentine', 'return', 'short'), slotting: oneOf('spread', 'near'), output: any, load: any,
 };
-const ORDERS: Record<string, Check> = { id, rate, lines, skus: any, area: any };
+const ORDERS: Record<string, Check> = { id, rate, lines, skus: any, area: any, shipping: any };
 const SKUS: Record<string, Check> = { count: must((v) => Number.isInteger(v) && (v as number) >= 1 && (v as number) <= L.maxSkus, `a whole number from 1 to ${L.maxSkus}`), zipf: must((v) => isNum(v) && v >= 0, '0 or more') };
 const KPI: Record<string, Check> = { name: must((v) => typeof v === 'string' && v !== '', 'a non-empty string'), count: text, rate: text, mean: text, utilisation: text };
-const TOP: Record<string, Check> = { $schema: text, operations: must((v) => v === 1, '1 (the format version)'), name: text, description: text, docks: any, yards: any, pickAreas: any, orders: any, kpis: any };
+const TOP: Record<string, Check> = { $schema: text, operations: must((v) => v === 1, '1 (the format version)'), name: text, description: text, docks: any, yards: any, pickAreas: any, shipping: any, orders: any, kpis: any };
 
 /** Where a load can be sent: node types of a scenario that take loads, and the parts of nodes that do. */
 const TAKES = ['track', 'station', 'aisle', 'sink', 'induct', 'port', 'pickup', 'palletizer', 'depalletizer', 'dock'];
@@ -192,6 +197,7 @@ export function validateOperations(input: unknown, scenario: unknown): ScenarioI
       continue;
     }
     if (!fields(o, DOOR, p)) continue;
+    if (o.staging !== undefined && fields(o.staging, STAGING, `${p}.staging`, ['capacity']) && door.mode === 'inbound') err(`${p}.staging`, 'is for a dock that loads trucks (mode "outbound" or "both")');
     appointments(o.appointments, `${p}.appointments`, d, [door], false);
     each(o.closures, `${p}.closures`, (c, q) => {
       if (fields(c, { from: seconds, to: seconds, reason: text }, q, ['from', 'to']) && isNum(c.from) && isNum(c.to) && c.to <= c.from) err(`${q}.to`, 'must be after from');
@@ -217,7 +223,47 @@ export function validateOperations(input: unknown, scenario: unknown): ScenarioI
     appointments(y.appointments, `${p}.appointments`, String(y.id), doors, true);
   });
 
+  const plans = new Map<string, string>();
+  const planOf = new Map<string, string>();
+  each(input.shipping, 'shipping', (s, p) => {
+    if (!fields(s, SHIPPING, p, ['id', 'doors', 'services'])) return;
+    fresh(s.id, `${p}.id`);
+    if (typeof s.id === 'string') plans.set(s.id, 'shipping plan');
+    if (s.waves !== undefined) fields(s.waves, { every: positive, ahead: positive }, `${p}.waves`, ['every', 'ahead']);
+    const trucks = new Set<string>();
+    if (Array.isArray(s.doors) && !s.doors.length) err(`${p}.doors`, 'must list at least one dock');
+    each(s.doors, `${p}.doors`, (d, q) => {
+      ref(d, q, ['dock']);
+      const door = typeof d === 'string' ? doorOf(d) : undefined;
+      if (!door) return;
+      if (planOf.has(door.id)) return err(q, `"${door.id}" already belongs to the shipping plan "${planOf.get(door.id)}"`);
+      planOf.set(door.id, String(s.id));
+      const o = Object.hasOwn(given, door.id) ? given[door.id] : undefined;
+      if (!isObj(o) || o.staging === undefined) err(q, `"${door.id}" needs a staging area (docks.${door.id}.staging)`);
+      const list = isObj(o) && Array.isArray(o.appointments) ? (o.appointments as unknown[]) : [];
+      const out = list.map((a, i) => ({ a, name: isObj(a) && typeof a.id === 'string' ? a.id : `${door.id}/${i + 1}` })).filter(({ a }) => isObj(a) && a.leaveBy !== undefined && (a.direction ?? door.mode) !== 'inbound');
+      if (!out.length) err(q, `"${door.id}" has no booked truck to load that has a leaveBy (docks.${door.id}.appointments)`);
+      for (const { name } of out) {
+        if (trucks.has(name)) err(q, `two trucks of this plan are called "${name}"`);
+        trucks.add(name);
+      }
+    });
+    const names = new Set<string>();
+    let share = 0;
+    if (Array.isArray(s.services) && !s.services.length) err(`${p}.services`, 'must list at least one service');
+    each(s.services, `${p}.services`, (v, q) => {
+      if (!fields(v, SERVICE, q, ['name', 'lead'])) return;
+      if (typeof v.name === 'string' && names.has(v.name)) err(`${q}.name`, `"${v.name}" is used twice`);
+      names.add(String(v.name));
+      share += isNum(v.share) ? v.share : 1;
+      if (Array.isArray(v.doors) && !v.doors.length) err(`${q}.doors`, 'must list at least one dock');
+      each(v.doors, `${q}.doors`, (d, r) => Array.isArray(s.doors) && !s.doors.includes(d) && err(r, `"${String(d)}" is not one of the plan's doors`));
+    });
+    if (names.size && !(share > 0)) err(`${p}.services`, 'need at least one share above 0');
+  });
+
   const areas = new Map<string, string>();
+  const feeds = new Set<unknown>();
   each(input.pickAreas, 'pickAreas', (a, p) => {
     if (!fields(a, AREA, p, ['id', 'position', 'aisles', 'bays', 'crew'])) return;
     fresh(a.id, `${p}.id`);
@@ -232,6 +278,7 @@ export function validateOperations(input: unknown, scenario: unknown): ScenarioI
       // Person i has skills[i % skills.length], so lists beyond the crew's size go unused.
       if (crew?.type === 'crew' && !(crew.skills ?? []).slice(0, crew.size ?? 1).some((s) => s.includes(a.crewSkill as string))) err(`${p}.crewSkill`, `"${a.crewSkill}" is a skill nobody in crew "${crew.id}" has`);
     }
+    if (a.output !== undefined) feeds.add(a.id);
     if (a.output !== undefined) ref(a.output, `${p}.output`, TAKES);
     load(a.load, `${p}.load`);
   });
@@ -244,6 +291,9 @@ export function validateOperations(input: unknown, scenario: unknown): ScenarioI
     } else fresh(o.id, `${p}.id`);
     if (o.skus !== undefined) fields(o.skus, SKUS, `${p}.skus`, ['count']);
     if (o.area !== undefined) ref(o.area, `${p}.area`, ['pick area'], areas);
+    if (o.shipping === undefined) return;
+    ref(o.shipping, `${p}.shipping`, ['shipping plan'], plans);
+    if (areas.has(o.area as string) && !feeds.has(o.area)) err(`${p}.shipping`, `needs an output on the pick area "${String(o.area)}" that leads to the doors`);
   });
 
   const kpiNames = new Set((spec.kpis ?? []).map((k) => k.name));

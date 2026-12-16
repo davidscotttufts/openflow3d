@@ -5732,6 +5732,7 @@
       "orders: OrderStream[]",
       "pickAreas: PickArea[]",
       "releases: PickRelease[]",
+      "shipping: ShipPlan[]",
       "spec: ScenarioSpec",
       "stations: Station[]",
       "tracks: Track[]",
@@ -5741,6 +5742,7 @@
     "DockDoor": [
       "new (sim: Simulation, options: DockDoorOptions) => DockDoor",
       "accept: (load: Load) => void",
+      "booked: readonly (TruckAppointment & { id: string; })[]",
       "busy: BusyTracker",
       "busyTimes: (now: number) => Iterable<[string, number]>",
       "canAccept: (load: LoadSize) => boolean",
@@ -5759,10 +5761,12 @@
       "outlets: () => readonly FlowNode[]",
       "output: FlowNode",
       "packing: (load: LoadSize) => { across: number; up: number; deep: number; turned: boolean; pitchAcross: number; pitchDeep: number; height: number; }",
+      "plan: DoorPlan",
       "poseOf: (load: Load, out: Pose) => Pose",
       "receive: (truck: Truck) => void",
       "rng: Rng",
       "sim: Simulation",
+      "staging: Staging",
       "step: () => void",
       "trailer: { readonly length: number; readonly width: number; readonly height: number; }",
       "truckPosition: number",
@@ -5786,6 +5790,7 @@
       "mode: \"both\" | \"inbound\" | \"outbound\"",
       "output?: FlowNode",
       "position: Vec3",
+      "staging?: StagingOptions",
       "trailer?: { length?: number; width?: number; height?: number; }",
       "unloadTo?: [x: number, z: number]",
       "yaw?: number"
@@ -5795,11 +5800,18 @@
       "reason?: string",
       "to: number"
     ],
+    "DoorPlan": [
+      "finished: (visit: TruckVisit, waiting: number) => boolean | undefined",
+      "loaded: (load: Load) => void",
+      "staged: (load: Load) => void",
+      "truckFor: (load: Load) => string | undefined"
+    ],
     "DoorSpec": [
       "appointments?: AppointmentSpec[]",
       "closures?: { from: number; to: number; reason?: string; }[]",
       "interval?: Dist",
-      "mode?: \"both\""
+      "mode?: \"both\"",
+      "staging?: StagingOptions"
     ],
     "operationsJsonSchema": [
       "Record<string, unknown>"
@@ -5813,6 +5825,7 @@
       "operations: 1",
       "orders?: PickOrdersSpec[]",
       "pickAreas?: PickAreaSpec[]",
+      "shipping?: ShippingSpec[]",
       "yards?: YardSpec[]"
     ],
     "operationsTimeline": [
@@ -5902,6 +5915,7 @@
       "id?: string",
       "lines?: Dist",
       "rate: number | [number, number][]",
+      "shipping?: string",
       "skus: { count: number; zipf?: number; }"
     ],
     "PickPlace": [
@@ -5912,6 +5926,74 @@
     ],
     "runOperations": [
       "(scenario: unknown, operations: unknown, opts?: SimulationOptions & { duration?: number; }) => { sim: Simulation; built: BuiltOperations; }"
+    ],
+    "ServiceLevel": [
+      "doors?: readonly string[]",
+      "lead: number",
+      "name: string",
+      "share?: number"
+    ],
+    "ShippingSpec": [
+      "doors: string[]",
+      "hold?: boolean",
+      "id: string",
+      "services: ServiceLevel[]",
+      "waves?: { every: number; ahead: number; }"
+    ],
+    "ShipPlan": [
+      "new (sim: Simulation, opts: ShipPlanOptions) => ShipPlan",
+      "add: (order: Order, release: (order: Order) => void) => ShipRecord | undefined",
+      "finished: (visit: TruckVisit, waiting: number) => boolean | undefined",
+      "id: string",
+      "label: (order: Order) => Pick<LoadInit, \"dest\" | \"data\">",
+      "loaded: (load: Load) => void",
+      "records: ShipRecord[]",
+      "rng: Rng",
+      "sim: Simulation",
+      "staged: (load: Load) => void",
+      "step: () => void",
+      "truckFor: (load: Load) => string | undefined"
+    ],
+    "ShipPlanOptions": [
+      "doors: readonly DockDoor[]",
+      "hold?: boolean",
+      "id: string",
+      "services: readonly ServiceLevel[]",
+      "waves?: { every: number; ahead: number; }"
+    ],
+    "ShipRecord": [
+      "door: string",
+      "left?: number",
+      "loaded?: number",
+      "moved: number",
+      "order: Order",
+      "picked?: number",
+      "placed: number",
+      "released?: number",
+      "service: string",
+      "shipBy: number",
+      "staged?: number",
+      "truck: string"
+    ],
+    "Staging": [
+      "new (sim: Simulation, id: string, frame: Frame, o: StagingOptions) => Staging",
+      "accept: () => void",
+      "add: (load: Load) => void",
+      "canAccept: () => boolean",
+      "capacity: number",
+      "free: number",
+      "id: string",
+      "loadTime: number",
+      "loads: readonly Load[]",
+      "poseOf: (load: Load, out: Pose) => Pose",
+      "remove: (load: Load) => void"
+    ],
+    "StagingOptions": [
+      "at?: [x: number, z: number]",
+      "capacity: number",
+      "columns?: number",
+      "loadTime?: number",
+      "pitch?: number"
     ],
     "Truck": [
       "booking?: TruckAppointment",

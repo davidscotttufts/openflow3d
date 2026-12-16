@@ -39,6 +39,16 @@ export const operationsJsonSchema: Record<string, unknown> = {
         mode: { const: 'both', description: 'Each truck is unloaded and then loaded again.' },
         appointments: list(closed(['at'], appointment), 'Trucks booked to come to this door.'),
         closures: list(closed(['from', 'to'], { from: seconds, to: metres, reason: { type: 'string' } }), 'Times the door takes no new truck.'),
+        staging: {
+          ...closed(['capacity'], {
+            capacity: { ...count, description: 'Loads it holds.' },
+            loadTime: { ...seconds, description: 'Seconds to move one load onto the truck. Default 10.' },
+            at: { type: 'array', items: { type: 'number' }, minItems: 2, maxItems: 2, description: '[x, z] offset of its first place from the door. Default [3, 0].' },
+            columns: count,
+            pitch: metres,
+          }),
+          description: 'A floor area inside a door that loads trucks, where loads wait for theirs.',
+        },
         interval: { ...dist, description: 'Seconds between trucks that aren\'t booked. Default: none with appointments or in a yard, else the dock\'s own.' },
       }),
     },
@@ -84,8 +94,22 @@ export const operationsJsonSchema: Record<string, unknown> = {
       }),
       'Rack aisles that people walk with a pick list.',
     ),
+    shipping: list(
+      closed(['id', 'doors', 'services'], {
+        id: filled,
+        doors: { ...ids, description: 'Docks that load trucks, each with staging and booked trucks with a leaveBy.' },
+        services: {
+          type: 'array',
+          minItems: 1,
+          items: closed(['name', 'lead'], { name: filled, share: seconds, lead: { ...seconds, description: 'Seconds an order needs, at least, before its truck\'s leaveBy.' }, doors: ids }),
+        },
+        waves: { ...closed(['every', 'ahead'], { every: metres, ahead: metres }), description: 'Release orders together every `every` seconds: those due to leave within `ahead` seconds.' },
+        hold: { type: 'boolean', description: 'Trucks wait for all their orders instead of leaving at leaveBy.' },
+      }),
+      'Plans orders onto booked trucks.',
+    ),
     orders: list(
-      closed(['rate', 'skus', 'area'], { id: filled, rate, lines: dist, skus: closed(['count'], { count, zipf: seconds }), area: { type: 'string', description: 'Id of the pick area.' } }),
+      closed(['rate', 'skus', 'area'], { id: filled, rate, lines: dist, skus: closed(['count'], { count, zipf: seconds }), area: { type: 'string', description: 'Id of the pick area.' }, shipping: { type: 'string', description: 'Id of the shipping plan that puts them on trucks.' } }),
       'Orders picked in a pick area.',
     ),
     kpis: list(
