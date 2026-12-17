@@ -1,7 +1,7 @@
 import type { BusySource, FlowNode, Load, LoadInit, LoadSize } from '../load.js';
 import { type Frame, type Pose, type Vec3, pose, toWorld } from '../math.js';
 import { BusyTracker } from '../metrics.js';
-import type { Simulation } from '../simulation.js';
+import type { Activity, Simulation } from '../simulation.js';
 import { assertFinite, assertId, assertInteger, assertNode, assertNonNegative, assertOneOf, assertPoint, assertSizes, LOAD_KEYS, warnUnknownKeys } from './check.js';
 
 /**
@@ -176,7 +176,9 @@ export class Palletizer implements FlowNode, BusySource {
     this.busy.set(sim.time, true);
     const duration = this.opts.cycleTime ?? 6;
     this.placement = { load, since: sim.time, duration, from: { ...from } };
+    const act = sim.begin(() => ({ kind: 'process', work: 'stack', actor: this.id, place: this.id, load: load.id, began: sim.time }));
     sim.schedule(duration, () => {
+      if (act) act.ended = sim.time;
       this.placing = false;
       this.placement = null;
       this.busy.set(sim.time, false);
@@ -309,6 +311,8 @@ export class Depalletizer implements FlowNode, BusySource {
     this.sim.invalidateRoutes();
   }
   private pallet: Load | null = null;
+  /** The record of emptying it. */
+  private act: Activity | undefined;
   private left = 0;
   private readyAt = 0;
   /** The next case, made and waiting for room at the output. */
@@ -378,6 +382,7 @@ export class Depalletizer implements FlowNode, BusySource {
     }
     this.readyAt = sim.time + (this.opts.cycleTime ?? 5);
     this.busy.set(sim.time, true);
+    this.act = sim.begin(() => ({ kind: 'process', work: 'unstack', actor: this.id, place: this.id, load: load.id, began: sim.time }));
   }
 
   step(): void {
@@ -415,6 +420,8 @@ export class Depalletizer implements FlowNode, BusySource {
   private emptied(p: Load): void {
     const sim = this.sim;
     this.pallet = null;
+    if (this.act) this.act.ended = sim.time;
+    this.act = undefined;
     this.busy.set(sim.time, false);
     sim.metrics.mark(`${this.id}.pallets`, sim.time);
     p.log(sim.time, this.id, 'emptied');

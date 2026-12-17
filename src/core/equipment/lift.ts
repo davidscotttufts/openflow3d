@@ -2,7 +2,7 @@ import type { BusySource, FlowNode, Load, LoadSize } from '../load.js';
 import { type Frame, type Pose, type Vec3, toWorld } from '../math.js';
 import { BusyTracker } from '../metrics.js';
 import { Mover } from '../motion.js';
-import type { Simulation } from '../simulation.js';
+import type { Activity, Simulation } from '../simulation.js';
 import { assertFinite, assertId, assertInteger, assertNode, assertNonNegative, assertPoint, assertPositive, warnUnknownKeys } from './check.js';
 
 export interface VerticalLiftOptions {
@@ -99,7 +99,9 @@ export class VerticalLift implements FlowNode, BusySource {
   private readonly outputs: (FlowNode | null)[];
   private readonly mover: Mover;
   /** Loads on the carriage, with the level each leaves at. */
-  private readonly carried: { load: Load; to: number }[] = [];
+  private readonly carried: { load: Load; to: number; act?: Activity }[] = [];
+  /** The record of fetching the load that has waited longest, until it is aboard. */
+  private fetching: Activity | undefined;
   private phase: 'idle' | 'moving' | 'transfer' = 'idle';
   private readonly arrived = new Map<Load, number>();
   private trips = 0;
@@ -247,6 +249,12 @@ export class VerticalLift implements FlowNode, BusySource {
     return !this.mover.isMoving(this.sim.time) && Math.abs(this.mover.positionAt(this.sim.time) - (this.levels[k] as number)) < 1e-6;
   }
 
+  /** Announce the ride of a load, from when the carriage sets off for it. */
+  private begin(load: Load, inl: LiftInlet): Activity | undefined {
+    const asked = this.arrived.get(load);
+    return this.sim.begin(() => ({ kind: 'move', work: 'ride', actor: this.id, place: inl.id, load: load.id, ...(asked !== undefined && { asked }), began: this.sim.time }));
+  }
+
   private moveTo(k: number): void {
     const sim = this.sim;
     this.phase = 'moving';
@@ -276,6 +284,7 @@ export class VerticalLift implements FlowNode, BusySource {
       }
       this.phase = 'transfer';
       this.busy.set(sim.time, true);
+      if (first.act) first.act.delivered = sim.time;
       sim.schedule(this.transferTime, () => {
         this.phase = 'idle';
         if (!out.canAccept(first.load)) {
@@ -283,6 +292,7 @@ export class VerticalLift implements FlowNode, BusySource {
           return;
         }
         this.carried.shift();
+        if (first.act) first.act.ended = sim.time;
         out.accept(first.load);
         sim.metrics.mark(`${this.id}.moved`, sim.time);
         if (!this.carried.length) this.trips++;
@@ -316,10 +326,21 @@ export class VerticalLift implements FlowNode, BusySource {
       return;
     }
     if (!this.atLevel(pick.level)) {
+      this.fetch(pick.loads[0] as Load, pick);
       this.moveTo(pick.level);
       return;
     }
     this.board(pick);
+  }
+
+  /** The record of fetching `load`; one begun for another load that it turned from is given up. */
+  private fetch(load: Load, inl: LiftInlet): Activity | undefined {
+    if (this.fetching && this.fetching.load !== load.id) {
+      this.fetching.ended = this.sim.time;
+      this.fetching.dropped = true;
+      this.fetching = undefined;
+    }
+    return (this.fetching ??= this.begin(load, inl));
   }
 
   /** Take loads from `inl` one by one while they leave at the same level. */
@@ -343,12 +364,19 @@ export class VerticalLift implements FlowNode, BusySource {
     }
     this.phase = 'transfer';
     this.busy.set(sim.time, true);
+    const act = this.fetch(load, inl);
+    if (act) act.reached = sim.time;
     sim.schedule(this.transferTime, () => {
+      this.fetching = undefined;
+      if (act) {
+        act.lifted = sim.time;
+        act.to = this.outputs[to]?.id;
+      }
       inl.loads.shift();
       this.arrived.delete(load);
       load.holder = this;
       load.log(sim.time, this.id, 'enter');
-      this.carried.push({ load, to });
+      this.carried.push({ load, to, act });
       this.phase = 'idle';
       if (this.carried.length < this.carriageLoads && inl.loads.length) this.board(inl);
       else this.kick();

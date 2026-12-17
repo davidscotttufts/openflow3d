@@ -3,7 +3,7 @@ import type { FlowNode, Load, LoadSize } from '../load.js';
 import { type Frame, type Pose, type Vec3, toWorld } from '../math.js';
 import { BusyTracker } from '../metrics.js';
 import { type MotionLimits, Mover } from '../motion.js';
-import type { Simulation } from '../simulation.js';
+import type { Activity, ActivityWork, Simulation } from '../simulation.js';
 import { assertFinite, assertId, assertInteger, assertNode, assertNonNegative, assertPoint, assertPositive, assertBounded, assertType, assertSizes, checkPolicy, warnUnknownKeys } from './check.js';
 import { SCENARIO_LIMITS } from '../../scenario/limits.js';
 
@@ -820,6 +820,16 @@ export class StorageAisle implements FlowNode {
     }
   }
 
+  /** Announce a shuttle's or a lift's move of `load` within the aisle. */
+  private begin(part: string, work: ActivityWork, load: Load): Activity | undefined {
+    return this.sim.begin(() => ({ kind: 'move', work, actor: `${this.id}/${part}`, place: this.id, to: this.id, load: load.id, began: this.sim.time }));
+  }
+
+  /** Note in each record that it got as far as `at` now. */
+  private note(acts: readonly (Activity | undefined)[], at: 'reached' | 'lifted' | 'delivered' | 'ended'): void {
+    for (const a of acts) if (a) a[at] = this.sim.time;
+  }
+
   private after(delay: number, fn: () => void): void {
     this.sim.schedule(delay, fn);
   }
@@ -921,8 +931,11 @@ export class StorageAisle implements FlowNode {
         this.inBufReserved[level] = (this.inBufReserved[level] as number) + 1;
         inbound.push({ load: l, level, slot });
       }
-      this.moveThen(lift.mover, this.transferHeight, () =>
+      const acts = inbound.map((x) => this.begin(`lift/${liftIdx}`, 'store', x.load));
+      this.moveThen(lift.mover, this.transferHeight, () => {
+        this.note(acts, 'reached');
         this.after(h, () => {
+          this.note(acts, 'lifted');
           inbound.forEach(({ load }, i) => {
             this.infeed.splice(this.infeed.indexOf(load), 1);
             this.spot.set(load, { k: 'lift', lift: liftIdx, i });
@@ -932,8 +945,11 @@ export class StorageAisle implements FlowNode {
           const next = (k: number): void => {
             if (k >= stops.length) return this.liftDone(lift);
             const level = stops[k] as number;
-            this.moveThen(lift.mover, this.levelY(level), () =>
+            const off = acts.filter((_, i) => inbound[i]!.level === level);
+            this.moveThen(lift.mover, this.levelY(level), () => {
+              this.note(off, 'delivered');
               this.after(h, () => {
+                this.note(off, 'ended');
                 for (const { load } of inbound.filter((x) => x.level === level)) {
                   this.inBufReserved[level] = (this.inBufReserved[level] as number) - 1;
                   (this.inBuf[level] as Load[]).push(load);
@@ -941,12 +957,12 @@ export class StorageAisle implements FlowNode {
                   this.claimed.delete(load);
                 }
                 next(k + 1);
-              }),
-            );
+              });
+            });
           };
           next(0);
-        }),
-      );
+        });
+      });
       return;
     }
 
@@ -967,10 +983,13 @@ export class StorageAisle implements FlowNode {
     const stops = [...new Set(picks.map((x) => x.level))].sort((p, q) => this.levelY(q) - this.levelY(p));
     if (stops.length > 1 && Math.abs(this.levelY(stops.at(-1) as number) - y) < Math.abs(this.levelY(stops[0] as number) - y)) stops.reverse();
     let carried = 0;
+    const acts = picks.map((x) => this.begin(`lift/${liftIdx}`, 'retrieve', x.load));
     const next = (k: number): void => {
       if (k >= stops.length) {
-        this.moveThen(lift.mover, this.transferHeight, () =>
+        this.moveThen(lift.mover, this.transferHeight, () => {
+          this.note(acts, 'delivered');
           this.after(h, () => {
+            this.note(acts, 'ended');
             for (const { load } of picks) {
               this.outfeedReserved--;
               this.outfeed.push(load);
@@ -979,21 +998,24 @@ export class StorageAisle implements FlowNode {
             }
             this.liftDone(lift);
             this.releaseOutfeed();
-          }),
-        );
+          });
+        });
         return;
       }
       const level = stops[k] as number;
-      this.moveThen(lift.mover, this.levelY(level), () =>
+      const on = acts.filter((_, i) => picks[i]!.level === level);
+      this.moveThen(lift.mover, this.levelY(level), () => {
+        this.note(on, 'reached');
         this.after(h, () => {
+          this.note(on, 'lifted');
           const buf = this.outBuf[level] as Load[];
           for (const { load } of picks.filter((x) => x.level === level)) {
             buf.splice(buf.indexOf(load), 1);
             this.spot.set(load, { k: 'lift', lift: liftIdx, i: carried++ });
           }
           next(k + 1);
-        }),
-      );
+        });
+      });
     };
     next(0);
   }
@@ -1075,13 +1097,18 @@ export class StorageAisle implements FlowNode {
       const load = inbound;
       const slot = this.targetSlot.get(load) as number;
       this.claimed.add(load);
-      this.moveThen(sh.mover, this.handoverX, () =>
+      const act = [this.begin(`shuttle/${level}`, 'store', load)];
+      this.moveThen(sh.mover, this.handoverX, () => {
+        this.note(act, 'reached');
         this.after(h, () => {
+          this.note(act, 'lifted');
           const buf = this.inBuf[level] as Load[];
           buf.splice(buf.indexOf(load), 1);
           this.spot.set(load, { k: 'shuttle', level });
-          this.moveThen(sh.mover, this.slotLocal(slot)[0], () =>
+          this.moveThen(sh.mover, this.slotLocal(slot)[0], () => {
+            this.note(act, 'delivered');
             this.after(h, () => {
+              this.note(act, 'ended');
               this.slots[slot] = load;
               this.reserved[slot] = false;
               this.reservedCount--;
@@ -1093,10 +1120,10 @@ export class StorageAisle implements FlowNode {
               this.sim.metrics.mark(`${this.id}.stored`, this.sim.time);
               this.opts.onStored?.(load, this.sim);
               this.shuttleDone(sh);
-            }),
-          );
-        }),
-      );
+            });
+          });
+        });
+      });
       return;
     }
 
@@ -1172,12 +1199,17 @@ export class StorageAisle implements FlowNode {
     const blocker = this.slots[from] as Load;
     this.reserved[to] = true;
     this.reservedCount++;
-    this.moveThen(sh.mover, this.slotLocal(from)[0], () =>
+    const act = [this.begin(`shuttle/${level}`, 'relocate', blocker)];
+    this.moveThen(sh.mover, this.slotLocal(from)[0], () => {
+      this.note(act, 'reached');
       this.after(h, () => {
+        this.note(act, 'lifted');
         this.slots[from] = null;
         this.spot.set(blocker, { k: 'shuttle', level });
-        this.moveThen(sh.mover, this.slotLocal(to)[0], () =>
+        this.moveThen(sh.mover, this.slotLocal(to)[0], () => {
+          this.note(act, 'delivered');
           this.after(h, () => {
+            this.note(act, 'ended');
             this.slots[to] = blocker;
             this.reserved[to] = false;
             this.reservedCount--;
@@ -1185,30 +1217,35 @@ export class StorageAisle implements FlowNode {
             blocker.log(this.sim.time, this.id, 'relocated');
             this.sim.metrics.inc(`${this.id}.relocations`);
             then();
-          }),
-        );
-      }),
-    );
+          });
+        });
+      });
+    });
   }
 
   private retrieveFrom(sh: Shuttle, level: number, load: Load, slot: number): void {
     const h = this.shuttleSpec.handlingTime;
     this.outBufReserved[level] = (this.outBufReserved[level] as number) + 1;
-    this.moveThen(sh.mover, this.slotLocal(slot)[0], () =>
+    const act = [this.begin(`shuttle/${level}`, 'retrieve', load)];
+    this.moveThen(sh.mover, this.slotLocal(slot)[0], () => {
+      this.note(act, 'reached');
       this.after(h, () => {
+        this.note(act, 'lifted');
         this.slots[slot] = null;
         this.storedCount--;
         this.spot.set(load, { k: 'shuttle', level });
-        this.moveThen(sh.mover, this.handoverX, () =>
+        this.moveThen(sh.mover, this.handoverX, () => {
+          this.note(act, 'delivered');
           this.after(h, () => {
+            this.note(act, 'ended');
             this.outBufReserved[level] = (this.outBufReserved[level] as number) - 1;
             (this.outBuf[level] as Load[]).push(load);
             this.spot.set(load, { k: 'outBuffer', level });
             this.shuttleDone(sh);
-          }),
-        );
-      }),
-    );
+          });
+        });
+      });
+    });
   }
 
   private shuttleDone(sh: Shuttle): void {

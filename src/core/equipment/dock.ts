@@ -2,7 +2,7 @@ import { type Dist, checkDist, mean, sample } from '../dist.js';
 import type { BusySource, FlowNode, Load, LoadInit, LoadSize } from '../load.js';
 import { type Frame, type Pose, type Vec3, toWorld } from '../math.js';
 import { BusyTracker } from '../metrics.js';
-import type { Simulation } from '../simulation.js';
+import type { Activity, Simulation } from '../simulation.js';
 import { assertFinite, assertId, assertInteger, assertNode, assertNonNegative, assertPair, assertPoint, assertPositive, assertSizes, warnUnknownKeys } from './check.js';
 import type { Rng } from '../rng.js';
 
@@ -113,7 +113,9 @@ export class TruckDock implements FlowNode, BusySource {
   private nextHandle = 0;
   private toUnload = 0;
   /** Loads moving between the door and their place in the trailer: where they started (local) and when. */
-  private readonly moving = new Map<Load, { from: [number, number, number, number]; t0: number; t1: number }>();
+  private readonly moving = new Map<Load, { from: [number, number, number, number]; t0: number; t1: number; act?: Activity }>();
+  /** The record of unloading the next load. */
+  private act: Activity | undefined;
   /** When the load nearest the door became the next to unload. */
   private nextSince = 0;
 
@@ -333,6 +335,14 @@ export class TruckDock implements FlowNode, BusySource {
     this.sim.metrics.mark(`${this.id}.loads`, this.sim.time);
     const m = this.moving.get(load);
     if (m) m.t1 = m.t0 + length(this.inWay(load, m.from)) / MOVE_SPEED;
+    const act = this.begin('load', load);
+    // Its end is noted when it stands in its place.
+    if (m) m.act = act;
+    else if (act) act.ended = act.began;
+  }
+
+  private begin(work: 'load' | 'unload', load: Load | undefined): Activity | undefined {
+    return load && this.sim.begin(() => ({ kind: 'process', work, actor: this.id, place: this.id, load: load.id, began: this.sim.time }));
   }
 
   /** Slot of a load in the trailer at the door, in the dock's frame: x, y, z, yaw, and the point just in front. */
@@ -406,6 +416,7 @@ export class TruckDock implements FlowNode, BusySource {
         this.nextSince = t;
         this.nextHandle = t + (this.opts.handlingTime ?? 30);
         this.truckPosition = 1;
+        if (this.mode === 'inbound') this.act = this.begin('unload', this.loads.at(-1));
         return;
       case 'docked':
         if (this.mode === 'inbound') {
@@ -413,6 +424,7 @@ export class TruckDock implements FlowNode, BusySource {
           const next = this.loads[this.loads.length - 1];
           if (next && t + 1e-9 >= this.nextHandle && !this.down && (!out || out.canAccept(next))) {
             this.loads.pop();
+            if (this.act) this.act.ended = t;
             this.moving.delete(next);
             this.nextSince = t;
             this.toUnload--;
@@ -424,6 +436,7 @@ export class TruckDock implements FlowNode, BusySource {
               sim.removeLoad(next);
             }
             this.nextHandle = t + (this.opts.handlingTime ?? 30);
+            this.act = this.begin('unload', this.loads.at(-1));
           }
           if (this.loads.length === 0) this.emptied();
         } else {
@@ -437,7 +450,13 @@ export class TruckDock implements FlowNode, BusySource {
           }
           // Leave only once every load has finished moving into place.
           let settling = false;
-          for (const m of this.moving.values()) if (m.t1 > t + 1e-9) settling = true;
+          for (const m of this.moving.values()) {
+            if (m.t1 > t + 1e-9) settling = true;
+            else if (m.act) {
+              m.act.ended = t;
+              m.act = undefined;
+            }
+          }
           if ((full || late || this.finished) && !settling) this.depart();
         }
         return;

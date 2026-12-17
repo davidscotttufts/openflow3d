@@ -275,6 +275,15 @@ describe('API "additions only" diff', () => {
     ]);
   });
 
+  it('takes a union of literals as the same in any order, and still sees one taken away', () => {
+    const api = (line: string) => ({ exports: { '.': { V: 'type' } }, signatures: { '.': { V: [line] } } });
+    const rel = api('mode?: "orbit" | "plan" | "ride"');
+    expect(apiRemovals(rel, api('mode?: "ride" | "orbit" | "plan"'))).toEqual([]);
+    expect(apiRemovals(rel, api('mode?: "ride" | "orbit"'))).toEqual(['.  V: no longer has  mode?: "orbit" | "plan" | "ride"']);
+    expect(apiRemovals(rel, api('mode: "ride" | "orbit" | "plan"'))).toHaveLength(1);
+    expect(apiRemovals(api('"a" | "b" & X'), api('"b" | "a" & X'))).toHaveLength(1);
+  });
+
   it("lets a version constant move from the release's version to the next, and nothing else", () => {
     const rel = { tag: 'v1.0.0-rc.6', exports: { '.': { VERSION: 'const' } }, signatures: { '.': { VERSION: ['"1.0.0-rc.6"'] } } };
     const sig = (v: string) => ({ exports: { '.': { VERSION: 'const' } }, signatures: { '.': { VERSION: [v] } } });

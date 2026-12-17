@@ -1,6 +1,7 @@
 {
   ".": {
     "Activity": "interface",
+    "ActivityWork": "type",
     "AisleSpec": "interface",
     "AisleSpot": "type",
     "AMR_BODY": "const",

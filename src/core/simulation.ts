@@ -63,9 +63,11 @@ const SIM_EVENTS: readonly (keyof SimEvents)[] = ['availability', 'processed', '
  * it happens, so a time is missing until then. Times are simulation seconds.
  */
 export interface Activity {
-  /** A person's task, a vehicle's move of one load, or a station's work on one. */
+  /** A person's task, a move of one load by a vehicle or machine, or the work of a station or machine on one. */
   readonly kind: 'task' | 'move' | 'process';
-  /** Who does it, spelled like a failure target: "crew/person/0", "amr/vehicle/2", "pick1". */
+  /** What a machine or a dock door does with the load; absent for crews, fleets and stations. */
+  readonly work?: ActivityWork;
+  /** Who does it, spelled like a failure target: "crew/person/0", "amr/vehicle/2", "aisle1/shuttle/3", "pick1". */
   readonly actor: string;
   /** Task: who asked for it (`CrewTask.from`). Move: the pickup. Process: the station. */
   readonly place: string | undefined;
@@ -92,13 +94,16 @@ export interface Activity {
   dropped?: boolean;
 }
 
+/** See `Activity.work`. `ride` is a lift's or a sorter's. */
+export type ActivityWork = 'store' | 'retrieve' | 'relocate' | 'ride' | 'stack' | 'unstack' | 'pick' | 'load' | 'unload';
+
 /** Events the simulation announces to listeners. */
 export interface SimEvents {
   /** A failure target went down or came back. */
   availability: { target: string; down: boolean };
   /** A station finished processing a load (before it is released). */
   processed: { station: string; load: Load };
-  /** A person, a vehicle or a station started a piece of work. Keep the record: its later times are filled in as they happen. */
+  /** A person, a vehicle, a station or a machine started a piece of work. Keep the record: its later times are filled in as they happen. */
   activity: Activity;
   /** An `OrderStream` created an order. Sent before its `onOrder`. */
   ordered: Order;

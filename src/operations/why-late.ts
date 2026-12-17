@@ -133,7 +133,10 @@ export class Watch {
     private readonly doors: readonly DockDoor[],
     private readonly handling: ReadonlyMap<string, number>,
   ) {
-    sim.on('activity', (a) => void this.activities.push(a));
+    // People, vehicles and stations: a lift's queue is no team that is short of hands.
+    sim.on('activity', (a) => {
+      if (a.work === undefined) this.activities.push(a);
+    });
     sim.add(this);
   }
 

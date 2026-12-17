@@ -2,7 +2,7 @@ import { type DecisionContext, decisionContext } from '../policy.js';
 import type { BusySource, FailableParts, FlowNode, Load, LoadSize } from '../load.js';
 import { type Pose, pose } from '../math.js';
 import type { Path } from '../path.js';
-import type { Simulation } from '../simulation.js';
+import type { Activity, Simulation } from '../simulation.js';
 import { openLoop } from './layout.js';
 import { assertId, assertInteger, assertNode, assertOneOf, assertPair, assertPositive, assertType, checkPolicy, warnUnknownKeys } from './check.js';
 
@@ -70,6 +70,8 @@ interface Carrier {
   target: Chute | null;
   laps: number;
   inductAt: number;
+  /** The record of its ride. */
+  act?: Activity;
 }
 
 interface Chute {
@@ -325,6 +327,11 @@ export class LoopSorter implements FlowNode, BusySource, FailableParts {
         if (chute.node.canAccept(load)) {
           c.load = null;
           c.target = null;
+          if (c.act) {
+            c.act.to = chute.node.id;
+            c.act.delivered = c.act.ended = sim.time;
+            c.act = undefined;
+          }
           load.log(sim.time, this.id, chute.reject ? 'rejected' : 'sorted');
           sim.metrics.mark(chute.reject ? `${this.id}.rejected` : `${this.id}.sorted`, sim.time);
           chute.node.accept(load);
@@ -369,6 +376,7 @@ export class LoopSorter implements FlowNode, BusySource, FailableParts {
         }
         induct.waiting.shift();
         c.load = load;
+        c.act = sim.begin(() => ({ kind: 'move', work: 'ride', actor: this.id, place: induct.id, load: load.id, began: sim.time, reached: sim.time, lifted: sim.time }));
         c.target = target;
         c.laps = 0;
         c.inductAt = induct.at;

@@ -21,7 +21,7 @@ export interface InspectorStrings {
   workerStatus: Record<WorkerDetails['status'], string>;
   tasks: string;
   /** What a task was: kind, place and, for a vehicle, where to. */
-  task: (kind: ActivityRow['kind'], place: string | undefined, to: string | undefined) => string;
+  task: (kind: ActivityRow['kind'], place: string | undefined, to: string | undefined, work?: ActivityRow['work']) => string;
   facts: Record<'at' | 'status' | 'booked' | 'leaveBy' | 'unloaded' | 'loaded' | 'orders' | 'leftBehind' | 'items' | 'service' | 'truck' | 'moved' | 'walked' | 'charge' | 'driver' | 'carries' | 'share' | 'done', string>;
   share: (travel: number, handling: number) => string;
   /** So many more than are shown. */
@@ -29,6 +29,8 @@ export interface InspectorStrings {
 }
 
 const percent = (x: number) => `${Math.round(x * 100)}%`;
+
+const WORK = { store: 'Store in', retrieve: 'Retrieve from', relocate: 'Move within', stack: 'Stack at', unstack: 'Unstack at', pick: 'Pick at', load: 'Load at', unload: 'Unload at' } as const;
 
 export const defaultInspectorStrings: InspectorStrings = {
   truck: 'Truck',
@@ -43,7 +45,7 @@ export const defaultInspectorStrings: InspectorStrings = {
   orderSteps: { placed: 'Placed', released: 'Released for picking', picked: 'Picked', staged: 'At the door', loaded: 'On the truck', left: 'Left' },
   workerStatus: { idle: 'Free', walking: 'Walking', working: 'Working', break: 'On a break', off: 'Off shift', away: 'Away', charging: 'Charging', down: 'Out of order', toPickup: 'On the way to collect', loading: 'Collecting', toDropoff: 'Taking a load', unloading: 'Setting down', parking: 'Moving out of the way' },
   tasks: 'What was done',
-  task: (kind, place, to) => (kind === 'move' ? `Move ${place ?? ''} → ${to ?? '…'}` : kind === 'process' ? `Work at ${place ?? ''}` : `Task for ${place ?? ''}`),
+  task: (kind, place, to, work) => (work !== undefined && work !== 'ride' ? `${WORK[work]} ${place ?? ''}` : kind === 'move' ? `Move ${place ?? ''} → ${to ?? '…'}` : kind === 'process' ? `Work at ${place ?? ''}` : `Task for ${place ?? ''}`),
   facts: { at: 'Booked at', status: 'Now', booked: 'Booked', leaveBy: 'Has to leave by', unloaded: 'Unloaded', loaded: 'Loaded', orders: 'Orders', leftBehind: 'Orders it left without', items: 'Items', service: 'Service', truck: 'Truck', moved: 'Moved to a later truck', walked: 'Walked', charge: 'Charge', driver: 'Driver', carries: 'Carries load', share: 'Time so far', done: 'Tasks done' },
   share: (travel, handling) => `${percent(travel)} on the way, ${percent(handling)} working`,
   more: (n) => `and ${n} more`,
@@ -173,7 +175,7 @@ export function Inspector(props: InspectorProps): JSX.Element | null {
               <li key={a.id} style={row}>
                 <span>{clock(a.start)}</span>
                 <span>
-                  {t.task(a.kind, a.place, a.to)}
+                  {t.task(a.kind, a.place, a.to, a.work)}
                   {a.sku !== undefined ? ` · ${a.sku}` : ''} {d?.kind === 'worker' ? a.orders.slice(0, 3).map((k) => link({ order: k }, k)) : /\/(person|vehicle)\/\d+$/.test(a.actor) ? link({ worker: a.actor }, a.actor) : null}
                 </span>
               </li>
