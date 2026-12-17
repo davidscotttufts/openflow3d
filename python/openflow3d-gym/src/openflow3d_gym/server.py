@@ -13,6 +13,11 @@ class EnvServerError(RuntimeError):
     pass
 
 
+def _operations(operations: Any) -> dict[str, Any]:
+    """The ``operations`` parameter, left out when there is none: the server in openflow3d 1.0.0-rc.8 and earlier doesn't know it."""
+    return {} if operations is None else {"operations": operations}
+
+
 class EnvServer:
     """One Node process; it can hold many environments.
 

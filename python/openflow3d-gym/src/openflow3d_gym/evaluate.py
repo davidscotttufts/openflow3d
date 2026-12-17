@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any, Sequence
 
-from .server import EnvServer
+from .server import EnvServer, _operations
 
 
 def evaluate(
@@ -34,7 +34,7 @@ def evaluate(
         return server.call(
             "evaluate",
             scenario=scenario,
-            operations=operations,
+            **_operations(operations),
             variables=list(variables),
             candidates=[c if isinstance(c, dict) else list(c) for c in candidates],
             seeds=list(seeds),

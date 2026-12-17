@@ -22,7 +22,7 @@ Open work for openflow3d, as of December 16, 2026. The current state is in [STAT
 - [ ] Check the MCP Apps view in Claude Desktop and one other real MCP Apps host (ROADMAP phase 4)
 - [ ] Run the paid assistant benchmark: `npm run bench:agents -- --provider anthropic --tasks all --tries 3 --max-usd 10`, then publish its correct, caught and silent-failure rates (ROADMAP phase 4)
 - [x] Test the WebGPU renderer on a machine with a GPU: done on an Apple M5; it found and fixed dark `studio` and `warehouse` lighting (docs/usd-webgpu.md). CI still has no GPU
-- [ ] Publish `openflow3d-gym` to PyPI, and attach a versioned results file to a release
+- [ ] Publish `openflow3d-gym` to PyPI: add the pending publisher on pypi.org (steps in `.github/workflows/publish-gym.yml`), then push the tag `gym-v0.1.0`. Also attach a versioned results file to a release
 - [ ] Find a site for the first published calibration against real data
 - [x] npm `latest` moved from 1.0.0-rc.2 to 1.0.0-rc.8 (December 16). Release candidates publish to `next` only, so each later one needs `npm dist-tag add openflow3d@<version> latest` to become the default
 - [x] Bundle headroom: trimming three.js in the standalone build left `openwop-viewer.js` at 274.9 of 285 KiB (10.1 KiB left) and `openflow3d.js` at 303.9 of 310 KiB (6.1 KiB left)
