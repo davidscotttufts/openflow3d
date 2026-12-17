@@ -734,6 +734,8 @@ export class Track implements FlowNode {
       // g can't come yet anyway (another approach holds the merge against its front load or w): no point waiting for it.
       const lead = g.loads[0] as Load;
       if (e.feeders.some((h) => h !== g && h !== this && (h.holdsMerge(e, w) || h.holdsMerge(e, lead)))) continue;
+      // Nor if this merge is part of a loop that g leads into from outside, and w has to wait for room on it: this load may be what fills it.
+      if (e.loop().length && !e.loop().includes(g) && !g.leavesRoom(e, w, g.path.length + 1)) continue;
       // Nor if a load behind this one holds the merge against w: w would wait for it, and it for this load.
       if (this.loads.some((o) => o.s < load.s && o.s > this.mergeEntry(e, o, w))) continue;
       if (this.yieldsTo(e, g)) return false;
