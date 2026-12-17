@@ -58,6 +58,7 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
 - **WebGPU: `studio` and `warehouse` lighting are as bright as on WebGL.** They had no environment map there, so the scene came out far too dark. Found by the first check on a real WebGPU device; the rest matched WebGL.
 - **`renderIdPass` on a WebGPU view says that it needs WebGL**, instead of "readRenderTargetPixels is not a function".
 - **Browser speed measured again** (docs/performance.md): 36 fps with 20,000 loads on a busy laptop. The docs said 122, from before loads kept their distance.
+- **`openflow3d-gym` is ready for PyPI**: a tag `gym-vX.Y.Z` publishes it. It no longer sends `operations` when there is no operations file, which the server in rc.8 and earlier refused.
 
 ## 1.0.0-rc.8 (2026-12-16)
 

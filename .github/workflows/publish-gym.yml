@@ -1,0 +1,66 @@
+name: Publish gym
+
+# Publishes python/openflow3d-gym to PyPI when a maintainer pushes a tag
+# gym-vX.Y.Z that matches its pyproject.toml, after its tests pass against this
+# checkout and against the built wheel.
+#
+# Auth is PyPI Trusted Publishing (OIDC): no token secret.
+#
+# One-time setup, before the first tag:
+#   pypi.org → Your account → Publishing → Add a new pending publisher (GitHub):
+#     project openflow3d-gym, owner davidscotttufts, repository openflow3d,
+#     workflow publish-gym.yml, environment left empty
+
+on:
+  push:
+    tags: ['gym-v*']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Tag matches pyproject.toml
+        run: |
+          VER=$(python -c 'import tomllib; print(tomllib.load(open("python/openflow3d-gym/pyproject.toml", "rb"))["project"]["version"])')
+          test "gym-v$VER" = "$GITHUB_REF_NAME"
+      - run: npm ci
+      - run: npm run build
+      - run: pip install build twine
+      - run: python -m build python/openflow3d-gym
+      - run: twine check --strict python/openflow3d-gym/dist/*
+      - name: Test the wheel
+        run: |
+          pip install "$(ls python/openflow3d-gym/dist/*.whl)[test]"
+          python -m pytest -q python/openflow3d-gym/tests
+        env:
+          OPENFLOW3D_ENV: ${{ github.workspace }}/bin/openflow3d-env.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gym-dist
+          path: python/openflow3d-gym/dist/
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write # PyPI Trusted Publishing (OIDC)
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: gym-dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          skip-existing: true

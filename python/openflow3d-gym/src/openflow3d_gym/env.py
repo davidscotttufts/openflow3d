@@ -9,7 +9,7 @@ import gymnasium as gym
 import numpy as np
 from gymnasium import spaces
 
-from .server import EnvServer
+from .server import EnvServer, _operations
 
 
 def _choice_index(action) -> int:
@@ -101,7 +101,7 @@ class Openflow3dEnv(gym.Env):
             raise TypeError(f"drive must be a list of ids, such as [{drive!r}], not a single string")
         self._own = server is None
         self._server = server or EnvServer()
-        info = self._server.call("create", scenario=scenario, operations=operations, drive=drive, reward=reward, horizon=None if horizon is None else float(horizon), maxChoices=int(max_choices), invalidAction=invalid_action)
+        info = self._server.call("create", scenario=scenario, **_operations(operations), drive=drive, reward=reward, horizon=None if horizon is None else float(horizon), maxChoices=int(max_choices), invalidAction=invalid_action)
         self._env = info["env"]
         self.max_choices = info["maxChoices"]
         self.feature_count = info["featureCount"]

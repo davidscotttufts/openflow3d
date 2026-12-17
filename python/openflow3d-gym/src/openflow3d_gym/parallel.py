@@ -9,7 +9,7 @@ from gymnasium import spaces
 from pettingzoo import ParallelEnv
 
 from .env import _check_limits, _choice_index, _cut_info
-from .server import EnvServer
+from .server import EnvServer, _operations
 
 
 class Openflow3dParallelEnv(ParallelEnv):
@@ -31,7 +31,7 @@ class Openflow3dParallelEnv(ParallelEnv):
             raise TypeError(f"drive must be a list of ids, such as [{drive!r}], not a single string")
         self._own = server is None
         self._server = server or EnvServer()
-        info = self._server.call("create", scenario=scenario, operations=operations, drive=drive, reward=reward, horizon=None if horizon is None else float(horizon), maxChoices=int(max_choices), invalidAction=invalid_action)
+        info = self._server.call("create", scenario=scenario, **_operations(operations), drive=drive, reward=reward, horizon=None if horizon is None else float(horizon), maxChoices=int(max_choices), invalidAction=invalid_action)
         self._env = info["env"]
         self.max_choices = info["maxChoices"]
         self.feature_count = info["featureCount"]
