@@ -268,6 +268,8 @@ export class StorageAisle implements FlowNode {
   private readonly shuttleList: Shuttle[];
   private storedCount = 0;
   private reservedCount = 0;
+  /** Loads on a shuttle between two slots: stored, but in none (the place they go to is reserved). */
+  private aloft = 0;
 
   /** The policy in use, if any (`StorageAisleOptions.policy`). */
   readonly policy: StoragePolicy | null;
@@ -561,7 +563,7 @@ export class StorageAisle implements FlowNode {
   // ------------------------------------------------------------ inventory
 
   private freeUnreserved(): number {
-    return this.slots.length - this.storedCount - this.reservedCount;
+    return this.slots.length - this.storedCount - this.reservedCount + this.aloft;
   }
 
   /**
@@ -1205,12 +1207,14 @@ export class StorageAisle implements FlowNode {
       this.after(h, () => {
         this.note(act, 'lifted');
         this.slots[from] = null;
+        this.aloft++;
         this.spot.set(blocker, { k: 'shuttle', level });
         this.moveThen(sh.mover, this.slotLocal(to)[0], () => {
           this.note(act, 'delivered');
           this.after(h, () => {
             this.note(act, 'ended');
             this.slots[to] = blocker;
+            this.aloft--;
             this.reserved[to] = false;
             this.reservedCount--;
             this.spot.set(blocker, { k: 'slot', slot: to });
