@@ -3762,6 +3762,7 @@
       "format: \"openflow3d.proof/1\"",
       "kpis: ProofKpi[]",
       "limits: string[]",
+      "operations?: { digest: string; }",
       "reference: { seed: number; fingerprint: string; kpis: Record<string, number | null>; }",
       "references: ExternalReference[]",
       "revision?: number",
@@ -6526,6 +6527,9 @@
       "problems: Problem[]",
       "seed: number"
     ],
+    "proveSite": [
+      "(scenario: unknown, operations: unknown, opts?: ProofOptions) => Proof"
+    ],
     "recordActivities": [
       "(sim: Simulation, opts?: RecordActivitiesOptions) => ActivityLog"
     ],
@@ -6827,6 +6831,9 @@
       "reason?: string",
       "to?: number",
       "vehicle: number"
+    ],
+    "verifySiteProof": [
+      "(scenario: unknown, operations: unknown, proof: Proof, opts?: { full?: boolean; equipment?: EquipmentRecord[]; }) => ProofVerification"
     ],
     "whyLate": [
       "(scenario: unknown, operations: unknown, opts?: WhyLateOptions) => WhyLate | undefined"

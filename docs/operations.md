@@ -18,6 +18,17 @@ npx openflow3d validate truck-yard.json --operations truck-yard-operations.json
 `check` also follows where booked trucks' loads and picked orders are sent, and
 fails if nothing leads there (`operationsChecks` in code).
 
+`prove` makes the [proof](proof.md) of the KPIs of both files:
+
+```sh
+npx openflow3d prove truck-yard.json --operations truck-yard-operations.json -o yard-proof.json
+npx openflow3d verify truck-yard.json --operations truck-yard-operations.json --proof yard-proof.json
+```
+
+It records the digest of the operations file beside the scenario's, and holds
+only with both: `verify` without the file, or with another one, says so. In code
+these are `proveSite` and `verifySiteProof`.
+
 To compare whole sites, give `compare` one operations file for each scenario, in
 the same order, or a single file for all of them:
 

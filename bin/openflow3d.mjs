@@ -31,6 +31,7 @@ import { validateCinema } from '../dist/cinema/script.js';
 import { buildOperations, validateOperationsKpis } from '../dist/operations/build.js';
 import { activitiesCSV, recordActivities } from '../dist/operations/activities.js';
 import { importOperations } from '../dist/operations/import.js';
+import { proveSite, verifySiteProof } from '../dist/operations/proof.js';
 import { operationsChecks } from '../dist/operations/checks.js';
 import { compareSites } from '../dist/operations/compare-sites.js';
 import { handover } from '../dist/operations/handover.js';
@@ -93,7 +94,7 @@ Usage:
                                (mean difference ± 95% half-width, * when the interval excludes 0)
                                --streams separate: demand and failures on their own random streams, so
                                variants that differ in structure still see the same arrivals (run and check take it too)
-  openflow3d prove <scenario.json> [-o proof.json] [--seeds 1-5] [--duration s] [--warmup s] [--reference refs.json]
+  openflow3d prove <scenario.json> [--operations ops.json] [-o proof.json] [--seeds 1-5] [--duration s] [--warmup s] [--reference refs.json]
                    [--equipment library] [--ledger runs.ndjson] [--json] [--strict]
                                the evidence for the scenario's figures, as one deterministic file: the scenario's
                                digest, a replayable reference run, the sanity checks on every seed, each KPI with
@@ -101,8 +102,9 @@ Usage:
                                --reference: outside figures to compare KPIs with, [{ kpi, value, tolerance?, source }];
                                --ledger: add one line of JSON for this proof to a file (newline-delimited JSON,
                                which BigQuery, DuckDB, Postgres and Snowflake load as it is);
+                               --operations: prove it as run with that file; the proof then holds only with both;
                                exits 1 when the verdict is fail (and on warn with --strict)
-  openflow3d verify <scenario.json> --proof proof.json [--equipment library] [--quick]
+  openflow3d verify <scenario.json> --proof proof.json [--operations ops.json] [--equipment library] [--quick]
                                run it again and compare with the proof; --quick repeats only the reference run
   openflow3d size --demand per-hour --process s [-o scenario.json] [--proof proof.json] [--page scene.html]
                   [--max-utilisation 0.85] [--max-stations 24] [--hours 2] [--json]
@@ -227,8 +229,8 @@ const FOR = {
   'work-by-hour': ['operations', 'duration', 'every', 'seeds', 'json'],
   'import-operations': ['operations', 'trucks', 'orders', 'out', 'start', 'docks', 'area', 'json', 'strict'],
   compare: ['operations', 'duration', 'seed', 'seeds', 'warmup', 'streams', 'json'],
-  prove: ['out', 'seeds', 'duration', 'warmup', 'reference', 'equipment', 'ledger', 'json', 'strict'],
-  verify: ['proof', 'equipment', 'quick'],
+  prove: ['operations', 'out', 'seeds', 'duration', 'warmup', 'reference', 'equipment', 'ledger', 'json', 'strict'],
+  verify: ['operations', 'proof', 'equipment', 'quick'],
   size: ['demand', 'process', 'out', 'proof', 'page', 'max-utilisation', 'max-stations', 'hours', 'json'],
   equip: ['use', 'out', 'equipment', 'list'],
   deliver: ['json', 'csv', 'access', 'doors', 'rule', 'timing', 'improve', 'out', 'handle', 'rehandle', 'pallet-move', 'tolerance', 'support-tolerance'],
@@ -698,7 +700,7 @@ switch (cmd) {
   }
   case 'prove': {
     if (files.length !== 1) usage(`give one scenario file${files.length ? `, not ${files.length}` : ''}`, 'prove <scenario.json> [-o proof.json] [--seeds 1-5]');
-    noClobber([['the scenario', files[0]], ['--reference', flags.reference], ['--equipment', flags.equipment ?? GENERIC_LIBRARY]], [['-o', flags.out], ['--ledger', flags.ledger]]);
+    noClobber([['the scenario', files[0]], ['--operations', flags.operations], ['--reference', flags.reference], ['--equipment', flags.equipment ?? GENERIC_LIBRARY]], [['-o', flags.out], ['--ledger', flags.ledger]]);
     // Before anything is written: a ledger in a missing folder failed after the proof was written.
     for (const [flag, f] of [['-o', flags.out], ['--ledger', flags.ledger]]) if (f && !existsSync(dirname(resolve(f)))) fail(`${flag} ${f}: the folder ${dirname(f)} does not exist`);
     const spec = read(files[0]);
@@ -708,7 +710,8 @@ switch (cmd) {
       if (!Array.isArray(references) || references.some((r) => !r || typeof r !== 'object' || typeof r.kpi !== 'string' || typeof r.value !== 'number' || typeof r.source !== 'string' || (r.tolerance !== undefined && typeof r.tolerance !== 'number')))
         fail(`${flags.reference}: must be a list of { "kpi": name, "value": number, "source": where it comes from, "tolerance"?: share as a number (0.05, not "0.05") }`);
     }
-    const proof = proveScenario(spec, {
+    const ops = operationsFlag();
+    const proof = (ops === undefined ? proveScenario : (s, o) => proveSite(s, ops, o))(spec, {
       seeds: flags.seeds ? seedList(flags.seeds) : undefined,
       duration: num('duration'),
       warmup: num('warmup'),
@@ -722,6 +725,7 @@ switch (cmd) {
         recordedAt: new Date().toISOString(),
         scenario: proof.scenario.name,
         scenarioDigest: proof.scenario.digest,
+        ...(proof.operations && { operationsDigest: proof.operations.digest }),
         proofDigest: proof.digest,
         engine: proof.engine,
         verdict: proof.verdict,
@@ -747,7 +751,8 @@ switch (cmd) {
     if (files.length !== 1) usage(`give one scenario file${files.length ? `, not ${files.length}` : ''}`, 'verify <scenario.json> --proof proof.json');
     if (!flags.proof) usage('give --proof <proof.json>', 'verify <scenario.json> --proof proof.json');
     const proof = read(flags.proof);
-    const r = verifyProof(read(files[0]), proof, { full: !flags.quick, equipment: flags.equipment || proof?.equipment?.length ? equipmentLibrary() : undefined });
+    const ops = operationsFlag();
+    const r = (ops === undefined ? verifyProof : (s, p, o) => verifySiteProof(s, ops, p, o))(read(files[0]), proof, { full: !flags.quick, equipment: flags.equipment || proof?.equipment?.length ? equipmentLibrary() : undefined });
     for (const n of r.notes) console.log(`- ${n}`);
     if (r.ok && !r.rerun)
       console.log(
