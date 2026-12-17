@@ -2,7 +2,7 @@ import { type Dist, sample } from '../core/dist.js';
 import type { Load, LoadInit, LoadSize } from '../core/load.js';
 import type { Simulation } from '../core/simulation.js';
 import { TruckDock, type TruckDockOptions } from '../core/equipment/dock.js';
-import { Staging, type StagingOptions } from './staging.js';
+import { Staging, type StagingOptions, ordersOn } from './staging.js';
 import { type DoorClosure, type Truck, type TruckAppointment, type TruckVisit, bookTrucks, checkAppointments, checkClosures } from './truck.js';
 
 export interface DockDoorOptions extends Omit<TruckDockOptions, 'mode' | 'interval'> {
@@ -34,6 +34,10 @@ export interface DoorPlan {
   truckFor(load: Load): string | undefined;
   staged(load: Load): void;
   loaded(load: Load): void;
+  /** The load of an order was put on a pallet. */
+  stacked?(load: Load, pallet: Load): void;
+  /** Will no more orders come for this truck, or too late to be loaded if that takes `seconds`? Then a pallet that isn't full goes too. */
+  complete?(truck: string, seconds: number): boolean;
   /** May this truck leave? `waiting` is how many loads for it are still staged here. Undefined: the plan doesn't know the truck. */
   finished(visit: TruckVisit, waiting: number): boolean | undefined;
   /** Loads planned on this truck so far; undefined if the plan doesn't know it. */
@@ -50,7 +54,8 @@ export interface DoorPlan {
  *
  * Counters beyond a `TruckDock`'s: `<id>.noShows`, `<id>.leftLate` (left after
  * `leaveBy`) and, at a "both" door, `<id>.loaded` (the part of `<id>.loads`
- * that went out). Statistic `<id>.lateness`: seconds after `leaveBy`, 0 when in
+ * that went out) and, with `staging.pallets`, `<id>.pallets` (pallets of orders
+ * loaded), with the statistic `<id>.palletOrders` (orders on each). Statistic `<id>.lateness`: seconds after `leaveBy`, 0 when in
  * time, for trucks that have one. `<id>.fill` is the share of the booked
  * `loads`, where a booking gives them.
  */
@@ -130,8 +135,19 @@ export class DockDoor extends TruckDock {
     const v = this.visit;
     if (!v || v.docked === undefined || v.left !== undefined) return undefined;
     if (this.way === 'inbound') return { done: v.unloaded, total: v.unloaded + this.loads.length, seconds: this.loads.length * (this.opts.handlingTime ?? 30) };
-    const total = Math.max(v.loaded, this.plan?.planned?.(v.id) ?? this.limit);
+    const total = Math.max(v.loaded, this.plannedLoads(v.id) ?? this.limit);
     return { done: v.loaded, total, ...(this.staging && { seconds: (total - v.loaded) * this.staging.loadTime }) };
+  }
+
+  /** Loads planned on this truck. Orders that are still on their way to a pallet count as full pallets, after those that top up the open one. */
+  private plannedLoads(truck: string): number | undefined {
+    const n = this.plan?.planned?.(truck);
+    const full = this.staging?.pallets?.orders;
+    if (n === undefined || !full) return n;
+    const here = this.staging!.loads.filter((l) => this.plan!.truckFor(l) === truck);
+    const on = [...this.loads, ...here];
+    const room = here.reduce((s, l) => s + (ordersOn(l) ? full - ordersOn(l) : 0), 0);
+    return on.length + Math.ceil(Math.max(0, n - on.reduce((s, l) => s + (ordersOn(l) || 1), 0) - room) / full);
   }
 
   /** Send a truck to this door from elsewhere (a `TruckYard`). It counts as an arrival here. */
@@ -187,6 +203,15 @@ export class DockDoor extends TruckDock {
     return (id === undefined || id === this.visit?.id) && this.fits(load) > 0;
   }
 
+  /** A pallet goes on the truck once it is full, or once no other order is coming for it. */
+  private ready(load: Load): boolean {
+    const s = this.staging!;
+    const n = s.pallets ? ordersOn(load) : 0;
+    if (!n || n >= s.pallets!.orders) return true;
+    const mine = s.loads.filter((l) => this.takes(l)).length;
+    return this.plan?.complete?.(this.visit!.id, mine * s.loadTime) ?? true;
+  }
+
   protected override get finished(): boolean {
     const v = this.visit;
     if (!v || !this.plan) return false;
@@ -195,11 +220,26 @@ export class DockDoor extends TruckDock {
 
   /** With a staging area, a load is taken whenever there is room in it, truck or no truck. */
   override canAccept(load: LoadSize): boolean {
-    return this.staging ? this.staging.free > 0 : super.canAccept(load);
+    const s = this.staging;
+    return s ? s.free > 0 || (!!s.pallets && !!this.palletFor(load as Load)) : super.canAccept(load);
+  }
+
+  /** The pallet this order goes on: undefined to start one, null if the load isn't an order's. */
+  private palletFor(load: Load): Load | undefined | null {
+    const truck = this.plan?.truckFor(load);
+    return truck === undefined || ordersOn(load) ? null : this.staging!.openPallet(truck, (l) => this.plan!.truckFor(l));
   }
 
   override accept(load: Load): void {
     if (!this.staging) return this.putOn(load);
+    const pallet = this.staging.pallets ? this.palletFor(load) : null;
+    if (pallet !== null) {
+      this.plan!.staged(load);
+      const onto = this.staging.stack(load, pallet);
+      this.plan!.stacked?.(load, onto);
+      if (this.fits(onto) === 0) this.sim.warn(`"${this.id}": a pallet of ${ordersOn(onto)} orders is ${onto.height} m high and doesn't fit the trailer; put fewer orders on one (staging.pallets.orders)`);
+      return;
+    }
     if (this.fits(load) === 0) this.sim.warn(`"${this.id}": a ${load.length} × ${load.width} × ${load.height} m load doesn't fit the trailer; it stays in the staging area`);
     this.staging.add(load);
     this.plan?.staged(load);
@@ -213,13 +253,18 @@ export class DockDoor extends TruckDock {
     // Waiting for its own loads is no sign of a truck that never fills.
     if (this.plan) this.lastLoad = t;
     if (t + 1e-9 < this.nextLoad) return;
-    const next = s.loads.find((l) => this.takes(l));
+    const next = s.loads.find((l) => this.takes(l) && this.ready(l));
     if (!next && !s.free) this.sim.warn(`"${this.id}": the staging area is full of loads for other trucks while one waits at the door; its own loads can't get in. Give it more capacity, or release orders later`);
     if (!next || !super.canAccept(next)) return;
     this.nextLoad = t + s.loadTime;
     s.remove(next);
     this.putOn(next);
     this.plan?.loaded(next);
+    const n = s.pallets ? ordersOn(next) : 0;
+    if (n) {
+      this.sim.metrics.mark(`${this.id}.pallets`, t);
+      this.sim.metrics.stat(`${this.id}.palletOrders`).add(n);
+    }
   }
 
   private putOn(load: Load): void {

@@ -138,6 +138,7 @@ it floor space where loads wait for their truck. Without it, they wait on the
 conveyor.
 
 - The door then takes loads whether or not a truck is there, up to `capacity`. A docked truck gets one every `loadTime` seconds (default 10), first come first.
+- `"pallets": { "orders": 8 }` puts the orders for one truck together on pallets, here on the floor. See [Orders on pallets](#orders-on-pallets).
 - `at` is the [x, z] offset of the first place from the door (default [3, 0]), `columns` how many stand side by side (default 6) and `pitch` the distance between them (default 0.8 m). `door.staging.loads` is what stands there now.
 
 ## Yards
@@ -201,7 +202,22 @@ tracks that lead to the doors.
 A staging area full of loads for later trucks keeps out those for the one at the
 door, and warns. Release orders later (a shorter `ahead`) or give it more room.
 
-Not modelled: several orders packed onto one pallet, and changing a wave by hand.
+### Orders on pallets
+
+With `"pallets": { "orders": 8 }` in a door's `staging`, an order that reaches
+the door is put on a pallet with others for the same truck:
+
+- A pallet is one load: it takes one place on the floor, one of the truck's `loads` and one `loadTime`. A truck booked for 20 `loads` has room for 160 orders.
+- It is loaded once it is full. One that isn't full is loaded when no more orders can come for its truck, or just in time for its `leaveBy`; with `"hold": true`, only when all its orders are there.
+- Orders on one pallet stay together. If the truck leaves without it, the whole pallet moves to the next truck at that door with room for all of it.
+- `length` and `width` are its footprint (default 1.2 × 0.8 m), and places stand 1.3 m apart unless you set `pitch`. Its height follows from the orders on it.
+- The counter `<door>.pallets` is the pallets loaded and the statistic `<door>.palletOrders` the orders on each. Each order still has its own record in `plan.records`.
+
+Putting an order on a pallet takes no time or person of its own; add it to the
+packing time. Orders aren't sorted by size or weight, and a pallet isn't
+checked for either.
+
+Not modelled: changing a wave by hand.
 
 ## Drivers and charging
 

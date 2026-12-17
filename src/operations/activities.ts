@@ -1,6 +1,6 @@
 import { assertKnownKeys } from '../core/keys.js';
 import type { Activity, Simulation } from '../core/simulation.js';
-import { loadOrder, sameOrder } from './order-key.js';
+import { loadOrders, sameOrder } from './order-key.js';
 
 /** One task in the activity log. Times are seconds of simulated time; one that hasn't happened yet is missing. */
 export interface ActivityRow {
@@ -60,7 +60,7 @@ interface Entry {
   a: Activity;
   /** Looked up while the load is there to ask. */
   loadKind?: string;
-  loadOrder?: string;
+  loadOrders?: string[];
 }
 
 const FILTER_KEYS = ['actor', 'kind', 'work', 'place', 'load', 'order', 'sku', 'from', 'to'];
@@ -110,8 +110,8 @@ export class ActivityLog {
     const load = this.sim.getLoad(e.a.load);
     if (load) {
       e.loadKind = load.kind;
-      const order = loadOrder(load);
-      if (order !== undefined) e.loadOrder = order;
+      const orders = loadOrders(load);
+      if (orders.length) e.loadOrders = orders;
     }
     return true;
   }
@@ -175,10 +175,10 @@ function legs(a: Activity, now: number): [number, number][] {
   return out;
 }
 
-function toRow({ id, a, loadKind, loadOrder }: Entry, now: number): ActivityRow {
+function toRow({ id, a, loadKind, loadOrders = [] }: Entry, now: number): ActivityRow {
   const travel = legs(a, now).reduce((s, [p, q]) => s + q - p, 0);
   const about = a.about ?? {};
-  const orders = Array.isArray(about.orders) ? about.orders.map(String) : about.order !== undefined ? [String(about.order)] : loadOrder !== undefined ? [loadOrder] : [];
+  const orders = Array.isArray(about.orders) ? about.orders.map(String) : about.order !== undefined ? [String(about.order)] : [...loadOrders];
   return {
     id,
     kind: a.kind,

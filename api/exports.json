@@ -997,6 +997,7 @@
     "ORDER_STAGES": "const",
     "OrderDetails": "interface",
     "orderKey": "function",
+    "OrderPallets": "interface",
     "orderProgress": "function",
     "OrderProgress": "interface",
     "OrderStage": "type",

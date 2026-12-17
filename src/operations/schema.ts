@@ -49,6 +49,7 @@ export const operationsJsonSchema: Record<string, unknown> = {
             at: { type: 'array', items: { type: 'number' }, minItems: 2, maxItems: 2, description: '[x, z] offset of its first place from the door. Default [3, 0].' },
             columns: count,
             pitch: metres,
+            pallets: { ...closed(['orders'], { orders: { ...count, description: 'Orders that make a pallet full.' }, length: metres, width: metres }), description: 'Put the orders for one truck together on pallets; a pallet is one load of the truck. Needs a shipping plan. Default: each order is a load.' },
           }),
           description: 'A floor area inside a door that loads trucks, where loads wait for theirs.',
         },

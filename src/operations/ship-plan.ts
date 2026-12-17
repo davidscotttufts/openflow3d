@@ -96,6 +96,8 @@ export class ShipPlan implements DoorPlan {
   private readonly waiting: { r: ShipRecord; to: (o: Order) => void }[] = [];
   private readonly byOrder = new Map<Order, ShipRecord>();
   private readonly seen = new Map<DockDoor, number>();
+  /** The pallet an order was stacked on. */
+  private readonly palletOf = new Map<ShipRecord, Load>();
   /** Orders still to come that name their truck. */
   private readonly expected = new Map<string, number>();
   private readonly total: number;
@@ -139,7 +141,7 @@ export class ShipPlan implements DoorPlan {
         const job = a.direction ?? door.kind;
         if (job === 'inbound' || a.leaveBy === undefined) continue;
         if (this.byTruck.has(a.id)) throw new Error(`"${id}": two trucks are called "${a.id}"`);
-        const d: Departure = { id: a.id, door, leaveBy: a.leaveBy, room: (job === 'both' ? a.takes : a.loads) ?? door.capacity, records: new Set(), gone: false, behind: 0 };
+        const d: Departure = { id: a.id, door, leaveBy: a.leaveBy, room: ((job === 'both' ? a.takes : a.loads) ?? door.capacity) * (door.staging!.pallets?.orders ?? 1), records: new Set(), gone: false, behind: 0 };
         this.departures.push(d);
         this.byTruck.set(a.id, d);
       }
@@ -222,25 +224,39 @@ export class ShipPlan implements DoorPlan {
     return this.byOrder.get(order);
   }
 
-  private recordOf(load: Load): ShipRecord | undefined {
+  /** The orders a load is, or a pallet carries: those on one pallet are always for the same truck. */
+  private recordsOf(load: Load): ShipRecord[] {
     const i = (load.data as Record<string, unknown> | undefined)?.[KEY];
-    return typeof i === 'number' ? this.records[i] : undefined;
+    return (Array.isArray(i) ? i : [i]).flatMap((k) => (typeof k === 'number' && this.records[k]) || []);
   }
 
   truckFor(load: Load): string | undefined {
-    const r = this.recordOf(load);
+    const r = this.recordsOf(load)[0];
     // A stranded order is for no truck at all, not for any.
     return r ? (r.truck ?? '') : undefined;
   }
 
   staged(load: Load): void {
-    const r = this.recordOf(load);
-    if (r) r.staged = this.sim.time;
+    for (const r of this.recordsOf(load)) r.staged = this.sim.time;
+  }
+
+  stacked(load: Load, pallet: Load): void {
+    const all = ((pallet.data as Record<string, unknown>)[KEY] ??= []) as number[];
+    for (const r of this.recordsOf(load)) {
+      all.push(this.records.indexOf(r));
+      this.palletOf.set(r, pallet);
+    }
+  }
+
+  complete(truck: string, seconds: number): boolean {
+    const d = this.byTruck.get(truck);
+    if (!d) return false;
+    if (!this.opts.hold && this.sim.time + seconds + 1e-9 >= d.leaveBy) return true;
+    return !this.mayGrow(d) && [...d.records].every((r) => r.staged !== undefined);
   }
 
   loaded(load: Load): void {
-    const r = this.recordOf(load);
-    if (r) r.loaded = this.sim.time;
+    for (const r of this.recordsOf(load)) r.loaded = this.sim.time;
   }
 
   finished(visit: TruckVisit, waiting: number): boolean | undefined {
@@ -250,19 +266,23 @@ export class ShipPlan implements DoorPlan {
     const t = this.sim.time;
     if (!this.opts.hold && t + 1e-9 >= d.leaveBy) return true;
     // Nothing more can be planned on it, and all of it is on board.
-    if (d.records.size < d.room && this.leads(d).some((lead) => t + lead <= d.leaveBy)) return false;
-    if (d.records.size < d.room && this.expected.get(d.id)) return false;
+    if (this.mayGrow(d)) return false;
     for (const r of d.records) if (r.loaded === undefined) return false;
     return true;
+  }
+
+  /** Can another order still be planned on it? */
+  private mayGrow(d: Departure): boolean {
+    return d.records.size < d.room && (this.leads(d).some((lead) => this.sim.time + lead <= d.leaveBy) || !!this.expected.get(d.id));
   }
 
   private leads(d: Departure): number[] {
     return this.opts.services.filter((s) => (s.share ?? 1) > 0 && (!s.doors || s.doors.includes(d.door.id))).map((s) => s.lead);
   }
 
-  /** The first truck that leaves at `from` or later, isn't gone, and has room. */
-  private next(service: ServiceLevel, from: number, door?: DockDoor): Departure | undefined {
-    return this.departures.find((d) => !d.gone && d.leaveBy >= from && d.records.size < d.room && (door ? d.door === door : !service.doors || service.doors.includes(d.door.id)));
+  /** The first truck that leaves at `from` or later, isn't gone, and has room for `orders` more. */
+  private next(service: ServiceLevel, from: number, door?: DockDoor, orders = 1): Departure | undefined {
+    return this.departures.find((d) => !d.gone && d.leaveBy >= from && d.records.size + orders <= d.room && (door ? d.door === door : !service.doors || service.doors.includes(d.door.id)));
   }
 
   private release(until: number): void {
@@ -299,6 +319,13 @@ export class ShipPlan implements DoorPlan {
     const { sim, id } = this;
     const m = sim.metrics;
     d.gone = true;
+    /** Where each pallet goes: all its orders move together. */
+    const moves = new Map<Load, Departure | undefined>();
+    const left = new Map<Load, number>();
+    for (const r of d.records) {
+      const p = this.palletOf.get(r);
+      if (p && r.loaded === undefined) left.set(p, (left.get(p) ?? 0) + 1);
+    }
     for (const r of [...d.records]) {
       if (r.loaded !== undefined) {
         r.left = d.visit!.left!;
@@ -314,7 +341,9 @@ export class ShipPlan implements DoorPlan {
       d.records.delete(r);
       d.behind++;
       const service = this.opts.services.find((s) => s.name === r.service)!;
-      const to = this.next(service, sim.time, r.picked === undefined ? undefined : d.door);
+      const pallet = this.palletOf.get(r);
+      if (pallet && !moves.has(pallet)) moves.set(pallet, this.next(service, sim.time, d.door, left.get(pallet)));
+      const to = pallet ? moves.get(pallet) : this.next(service, sim.time, r.picked === undefined ? undefined : d.door);
       r.truck = to?.id;
       if (to) {
         r.door = to.door.id;
