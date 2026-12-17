@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 from gymnasium.utils.env_checker import check_env
 
-from openflow3d_gym import EnvServer, Openflow3dEnv
+from openflow3d_gym import EnvServer, Openflow3dEnv, evaluate
 
 ROOT = pathlib.Path(__file__).resolve().parents[3]
 os.environ.setdefault("OPENFLOW3D_ENV", str(ROOT / "bin" / "openflow3d-env.mjs"))
@@ -240,3 +240,14 @@ def test_choices_past_max_choices_are_reported_and_warned():
     assert max(cut) > 0
     assert any("max_choices is 1" in str(w.message) for w in caught)
     env.close()
+
+
+def test_operations_file():
+    folder = ROOT / "examples" / "operations"
+    site = {"scenario": str(folder / "person-to-goods.json"), "operations": str(folder / "person-to-goods-operations.json")}
+    env = Openflow3dEnv(**site, drive=["pickers"], horizon=900)
+    total, steps = run_episode(env, nearest, seed=1)
+    assert steps > 5
+    env.close()
+    [r] = evaluate(**site, variables=[{"name": "people", "path": "nodes[id=pickers].size"}], candidates=[[3]], seeds=[1], duration=900)
+    assert r["values"] == {"people": 3}

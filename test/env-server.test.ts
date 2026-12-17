@@ -27,6 +27,19 @@ function server() {
 }
 
 describe('openflow3d-env', () => {
+  it.skipIf(!built)('takes an operations file, as JSON or a path, for an environment and for evaluate', async () => {
+    const s = server();
+    const at = (f: string) => new URL(`../examples/operations/${f}`, import.meta.url).pathname;
+    const site = { scenario: at('person-to-goods.json'), operations: at('person-to-goods-operations.json') };
+    const { result: info } = await s.call('create', { ...site, drive: ['pickers'], horizon: 900 });
+    expect((await s.call('reset', { env: info.env, seed: 1 })).result.decisions[0].owner).toBe('pickers');
+    const { result } = await s.call('evaluate', { ...site, variables: [{ name: 'people', path: 'nodes[id=pickers].size' }], candidates: [[2], [4]], seeds: [1], duration: 900 });
+    expect(result).toHaveLength(2);
+    expect((await s.call('create', { ...site, operations: { operations: 1, docks: { nowhere: {} } }, drive: ['pickers'] })).error.message).toContain('nowhere');
+    expect((await s.call('create', { ...site, operations: 'none.json', drive: ['pickers'] })).error.message).toMatch(/^operations "none.json"/);
+    s.close();
+  }, 60_000);
+
   it.skipIf(!built)('creates environments, steps them by choice index, and repeats exactly', async () => {
     const s = server();
     const episode = async () => {

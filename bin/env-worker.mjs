@@ -5,23 +5,24 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { parentPort } from 'node:worker_threads';
 import { ScenarioEnv, ENV_FEATURES, evaluateBatch } from '../dist/ai/index.js';
+import { SiteEnv, sweepSite } from '../dist/operations/index.js';
 import { CHOICE_FEATURES, policyNames } from '../dist/core/index.js';
 
 const envs = new Map();
 
 /** A scenario object, or one read from a JSON file. Errors name the file but never quote its text. */
-function scenarioOf(s) {
+function scenarioOf(s, what = 'scenario') {
   if (typeof s !== 'string') return s;
   let text;
   try {
     text = readFileSync(resolve(s), 'utf8');
   } catch (e) {
-    throw new Error(`scenario "${s}": the file could not be read (${e && e.code ? e.code : 'error'})`);
+    throw new Error(`${what} "${s}": the file could not be read (${e && e.code ? e.code : 'error'})`);
   }
   try {
     return JSON.parse(text);
   } catch {
-    throw new Error(`scenario "${s}": the file is not valid JSON`);
+    throw new Error(`${what} "${s}": the file is not valid JSON`);
   }
 }
 
@@ -34,7 +35,9 @@ function get(id) {
 const methods = {
   /** `id` is given by the main thread, which numbers environments across worker restarts. */
   create(p, id) {
-    const env = new ScenarioEnv(scenarioOf(p.scenario), { drive: p.drive ?? [], reward: p.reward, horizon: p.horizon, maxChoices: p.maxChoices, invalidAction: p.invalidAction });
+    const scenario = scenarioOf(p.scenario);
+    const opts = { drive: p.drive ?? [], reward: p.reward, horizon: p.horizon, maxChoices: p.maxChoices, invalidAction: p.invalidAction };
+    const env = p.operations == null ? new ScenarioEnv(scenario, opts) : new SiteEnv({ scenario, operations: scenarioOf(p.operations, 'operations') }, opts);
     envs.set(id, env);
     return { env: id, maxChoices: env.maxChoices, featureCount: ENV_FEATURES, features: CHOICE_FEATURES };
   },
@@ -47,7 +50,12 @@ const methods = {
     return true;
   },
   policies: () => policyNames(),
-  evaluate: (p) => evaluateBatch(scenarioOf(p.scenario), p.variables ?? [], p.candidates ?? [], { seeds: p.seeds, duration: p.duration, objective: p.objective, maximize: p.maximize }),
+  evaluate(p) {
+    const scenario = scenarioOf(p.scenario);
+    const opts = { seeds: p.seeds, duration: p.duration, objective: p.objective, maximize: p.maximize };
+    const [variables, candidates] = [p.variables ?? [], p.candidates ?? []];
+    return p.operations == null ? evaluateBatch(scenario, variables, candidates, opts) : sweepSite({ scenario, operations: scenarioOf(p.operations, 'operations') }, variables, candidates, opts);
+  },
 };
 export const METHODS = Object.keys(methods);
 

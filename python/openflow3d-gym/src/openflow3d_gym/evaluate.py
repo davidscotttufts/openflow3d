@@ -15,6 +15,7 @@ def evaluate(
     duration: float | None = None,
     objective: str | None = None,
     server: EnvServer | None = None,
+    operations: dict | str | None = None,
 ) -> list[dict]:
     """Run each candidate over the same seeds (common random numbers).
 
@@ -23,6 +24,9 @@ def evaluate(
     of values in that order, or a dict by name. Returns, per candidate,
     ``{"values", "objective", "perSeed", "kpis"}`` where ``objective`` and each
     KPI are summaries ``{"mean", "sd", "half", "low", "high", "n", "level"}``.
+
+    ``operations`` is the operations file the scenario is run with (a dict or a
+    path); a variable whose path starts with ``operations.`` is in it.
     """
     own = server is None
     server = server or EnvServer()
@@ -30,6 +34,7 @@ def evaluate(
         return server.call(
             "evaluate",
             scenario=scenario,
+            operations=operations,
             variables=list(variables),
             candidates=[c if isinstance(c, dict) else list(c) for c in candidates],
             seeds=list(seeds),

@@ -5,6 +5,8 @@
 //
 // Format s1:  <viewer>#s1=<data>&v=<engine version>
 //   data = base64url (no padding) of deflate-raw of the UTF-8 JSON {"t": title, "s": scenario}
+// Format s2 is for a scenario with an operations file: the same, with "o": operations.
+// A viewer from before s2 refuses it by name, rather than play the scenario without its operations.
 // The fragment is never sent to the server that hosts the viewer.
 import { overLinkBudget } from './budget.js';
 
@@ -41,6 +43,8 @@ export class LinkError extends Error {
 export interface SceneLink {
   title: string;
   scenario: { version: unknown; nodes: unknown[]; [k: string]: unknown };
+  /** The operations file the scenario is run with (a link of format s2). */
+  operations?: Record<string, unknown>;
   /** The engine version that made the link, if it said. */
   version?: string;
 }
@@ -52,6 +56,8 @@ const DATA_RE = /^[A-Za-z0-9_-]+$/;
 // "prototype" are valid ids (a waypoint may be called that) and plain own keys
 // here; the encoder refuses exactly what the decoder refuses.
 const FORBIDDEN = '__proto__';
+
+const isObj = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === 'object' && !Array.isArray(v);
 
 function toBase64Url(bytes: Uint8Array): string {
   let s = '';
@@ -102,22 +108,24 @@ async function through(bytes: Uint8Array, t: CompressionStream | DecompressionSt
 }
 
 /**
- * The fragment (without "#") for a scene: format s1 with the engine version.
+ * The fragment (without "#") for a scene: format s1, or s2 with operations, and the engine version.
  * Throws LinkError 'too-large' when the link would pass LINK_LIMITS,
  * 'over-budget' when the viewer would refuse the scene (LINK_BUDGET), 'json'
  * for a "__proto__" key (which the decoder refuses) and
- * 'shape' when `scenario` is not a scenario object.
+ * 'shape' when `scenario` is not a scenario object or `operations` not an object.
  */
-export async function encodeSceneLink(scene: { title?: string; scenario: object }, version: string): Promise<string> {
+export async function encodeSceneLink(scene: { title?: string; scenario: object; operations?: object }, version: string): Promise<string> {
   const sc = scene?.scenario as { version?: unknown; nodes?: unknown } | null | undefined;
   if (!sc || typeof sc !== 'object' || Array.isArray(sc) || !Object.hasOwn(sc, 'version') || !Array.isArray(sc.nodes))
     throw new LinkError('shape', 'A link carries a scenario: an object with "version" and a "nodes" list.');
-  const heavy = overLinkBudget(sc);
+  const ops = scene.operations;
+  if (ops !== undefined && !isObj(ops)) throw new LinkError('shape', 'The operations of a link must be an object.');
+  const heavy = overLinkBudget(sc, undefined, ops);
   if (heavy) throw new LinkError('over-budget', heavy);
   if (!VERSION_RE.test(version)) throw new LinkError('format', `version must be 1 to 32 letters, digits, ".", "+" or "-", got ${JSON.stringify(version)}`);
   const title = String(scene.title ?? '').slice(0, LINK_LIMITS.maxTitle);
   const json = new TextEncoder().encode(
-    JSON.stringify({ t: title, s: scene.scenario }, function (k, v) {
+    JSON.stringify({ t: title, s: scene.scenario, o: ops }, function (k, v) {
       // Own keys only (JSON.stringify never sees an inherited one): the same rule as the decoder.
       if (k === FORBIDDEN && Object.hasOwn(this, k)) throw new LinkError('json', `The scenario has a "${k}" key, which a link may never carry.`);
       return v;
@@ -127,11 +135,11 @@ export async function encodeSceneLink(scene: { title?: string; scenario: object 
   const packed = await through(json, new CompressionStream('deflate-raw'), Infinity, () => new Error('unreachable'));
   const data = toBase64Url(packed);
   if (data.length > LINK_LIMITS.maxData) throw new LinkError('too-large', `The scenario packs to ${data.length} characters, over the ${LINK_LIMITS.maxData} a link may carry.`);
-  return `s1=${data}&v=${version}`;
+  return `${ops ? 's2' : 's1'}=${data}&v=${version}`;
 }
 
 /** A full link to the hosted viewer for a scene. */
-export async function sceneLink(scene: { title?: string; scenario: object }, version: string, viewer = VIEWER_URL): Promise<string> {
+export async function sceneLink(scene: { title?: string; scenario: object; operations?: object }, version: string, viewer = VIEWER_URL): Promise<string> {
   return `${viewer}#${await encodeSceneLink(scene, version)}`;
 }
 
@@ -140,7 +148,7 @@ export async function sceneLink(scene: { title?: string; scenario: object }, ver
  * the size of the data, its characters, the inflated size, the JSON (no
  * __proto__ keys; constructor and prototype are ordinary keys) and its shape.
  * Throws LinkError.
- * The scenario itself is not validated here: call validateScenario.
+ * The files themselves are not validated here: call validateScenario (and validateOperations).
  */
 export async function decodeSceneLink(fragment: string): Promise<SceneLink> {
   const hash = fragment.startsWith('#') ? fragment.slice(1) : fragment;
@@ -153,13 +161,14 @@ export async function decodeSceneLink(fragment: string): Promise<SceneLink> {
     if (fields.has(key)) throw new LinkError('format', `The link names "${key.slice(0, 16)}" twice.`);
     fields.set(key, eq < 0 ? '' : part.slice(eq + 1));
   }
-  const data = fields.get('s1');
+  const format = fields.has('s2') ? 's2' : 's1';
+  const data = fields.get(format);
   if (data === undefined) {
     const other = [...fields.keys()].find((k) => /^s[0-9]{1,3}$/.test(k));
     if (other) throw new LinkError('newer-format', `This link uses scene format ${other}, which this viewer does not know: it was made by a newer openflow3d. Open it in a newer viewer.`);
-    throw new LinkError('format', 'This is not an openflow3d scene link (it has no s1 scenario).');
+    throw new LinkError('format', 'This is not an openflow3d scene link (it has no s1 or s2 scenario).');
   }
-  for (const k of fields.keys()) if (k !== 's1' && k !== 'v') throw new LinkError('format', `The link has a field this viewer does not know: "${k.slice(0, 16)}".`);
+  for (const k of fields.keys()) if (k !== format && k !== 'v') throw new LinkError('format', `The link has a field this viewer does not know: "${k.slice(0, 16)}".`);
   const version = fields.get('v');
   if (version !== undefined && !VERSION_RE.test(version)) throw new LinkError('format', 'The link names its openflow3d version in a form this viewer does not know.');
   if (!data || !DATA_RE.test(data) || data.length % 4 === 1) throw new LinkError('encoding', 'The link\'s scenario is not valid base64url: it may have been cut short or changed when it was copied.');
@@ -188,12 +197,13 @@ export async function decodeSceneLink(fragment: string): Promise<SceneLink> {
     if (e instanceof RangeError) throw new LinkError('json', "The link's scenario is nested too deeply to read.");
     throw new LinkError('json', "The link's scenario is not valid JSON.");
   }
-  const isObj = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === 'object' && !Array.isArray(v);
   if (!isObj(value)) throw new LinkError('shape', 'The link does not carry a scene (an object with a title and a scenario).');
-  for (const k of Object.keys(value)) if (k !== 't' && k !== 's') throw new LinkError('shape', `The link's scene has a field this viewer does not know: "${k.slice(0, 16)}".`);
+  for (const k of Object.keys(value)) if (k !== 't' && k !== 's' && !(k === 'o' && format === 's2')) throw new LinkError('shape', `The link's scene has a field this viewer does not know: "${k.slice(0, 16)}".`);
   const t = value.t ?? '';
   if (typeof t !== 'string' || t.length > LINK_LIMITS.maxTitle) throw new LinkError('shape', `The link's title must be text of at most ${LINK_LIMITS.maxTitle} characters.`);
   const s = value.s;
   if (!isObj(s) || !Object.hasOwn(s, 'version') || !Array.isArray(s.nodes)) throw new LinkError('shape', 'The link does not carry a scenario (an object with "version" and a "nodes" list).');
-  return { title: t, scenario: s as SceneLink['scenario'], ...(version !== undefined ? { version } : {}) };
+  const o = value.o;
+  if (format === 's2' && !isObj(o)) throw new LinkError('shape', 'The link does not carry the operations its format says it has.');
+  return { title: t, scenario: s as SceneLink['scenario'], ...(isObj(o) ? { operations: o } : {}), ...(version !== undefined ? { version } : {}) };
 }

@@ -71,6 +71,9 @@ class Openflow3dEnv(gym.Env):
     (``1.7``) always raises ``ValueError``. ``horizon`` must be finite and > 0,
     ``max_choices`` at least 1.
 
+    ``operations`` is the operations file the scenario is run with (a dict or a
+    path): booked trucks, people picking, shifts. Rewards can count what it adds.
+
     The feature Box is unbounded on purpose: features are raw quantities
     (metres, seconds waited, load counts, priorities) with no natural upper
     limit, and priorities can be negative. Normalise them in the agent (for
@@ -88,6 +91,7 @@ class Openflow3dEnv(gym.Env):
         max_choices: int = 16,
         server: EnvServer | None = None,
         invalid_action: str = "first",
+        operations: dict | str | None = None,
     ):
         super().__init__()
         if invalid_action not in ("first", "error"):
@@ -97,7 +101,7 @@ class Openflow3dEnv(gym.Env):
             raise TypeError(f"drive must be a list of ids, such as [{drive!r}], not a single string")
         self._own = server is None
         self._server = server or EnvServer()
-        info = self._server.call("create", scenario=scenario, drive=drive, reward=reward, horizon=None if horizon is None else float(horizon), maxChoices=int(max_choices), invalidAction=invalid_action)
+        info = self._server.call("create", scenario=scenario, operations=operations, drive=drive, reward=reward, horizon=None if horizon is None else float(horizon), maxChoices=int(max_choices), invalidAction=invalid_action)
         self._env = info["env"]
         self.max_choices = info["maxChoices"]
         self.feature_count = info["featureCount"]

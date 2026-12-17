@@ -23,7 +23,7 @@ class Openflow3dParallelEnv(ParallelEnv):
 
     metadata = {"name": "openflow3d_v0", "render_modes": []}
 
-    def __init__(self, scenario, drive, reward=None, horizon=None, max_choices=16, server: EnvServer | None = None, invalid_action: str = "first"):
+    def __init__(self, scenario, drive, reward=None, horizon=None, max_choices=16, server: EnvServer | None = None, invalid_action: str = "first", operations=None):
         if invalid_action not in ("first", "error"):
             raise ValueError(f'invalid_action must be "first" or "error", not {invalid_action!r}')
         _check_limits(horizon, max_choices)
@@ -31,7 +31,7 @@ class Openflow3dParallelEnv(ParallelEnv):
             raise TypeError(f"drive must be a list of ids, such as [{drive!r}], not a single string")
         self._own = server is None
         self._server = server or EnvServer()
-        info = self._server.call("create", scenario=scenario, drive=drive, reward=reward, horizon=None if horizon is None else float(horizon), maxChoices=int(max_choices), invalidAction=invalid_action)
+        info = self._server.call("create", scenario=scenario, operations=operations, drive=drive, reward=reward, horizon=None if horizon is None else float(horizon), maxChoices=int(max_choices), invalidAction=invalid_action)
         self._env = info["env"]
         self.max_choices = info["maxChoices"]
         self.feature_count = info["featureCount"]

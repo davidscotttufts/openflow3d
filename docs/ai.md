@@ -46,7 +46,7 @@ orders, shifts and charging. Its KPIs are reported with the scenario's, and the
 provenance has its hash (`operationsHash`, or `operationsHashes` by variant).
 In `sweep_parameters` and `optimize`, a variable's path that starts with
 `operations.` is in that file. `scenario_schema` with `file: "operations"` gives
-its schema. `show_scenario` and `agent_step` run the scenario alone.
+its schema.
 Experimental, like the file format.
 
 Runs are deterministic: the same scenario, seed and duration give the same
@@ -223,14 +223,16 @@ whose view stayed empty did exactly that, from 10 KB of scenario JSON.)
 The link opens the hosted viewer,
 `https://davidscotttufts.github.io/openflow3d/view.html`, with the scenario in
 the fragment: `#s1=<data>&v=<engine version>`, where `data` is the base64url
-of the deflated JSON `{"t": title, "s": scenario}`. The examples give links of
+of the deflated JSON `{"t": title, "s": scenario}`. With an operations file it is
+`#s2=…`, with `"o": operations` added: a viewer from before that format says so
+instead of playing the scenario without its operations. The examples give links of
 1.2 to 3.9 KB. The browser never sends the fragment to the site, so the
 scenario stays between the chat and the user's browser, but anyone the link
 is passed to can read the scenario. The viewer is the same engine and
 controls as a built page (play, speed, seek, plan, walk and heat maps), with no
 network access. It refuses, each with its own message: a fragment over 32,768
 characters, data that unpacks to over 1 MiB, anything that is not this format
-(a newer format such as `s2` is named as such), JSON with a `__proto__` key
+(a newer format such as `s3` is named as such), JSON with a `__proto__` key
 (`constructor` and `prototype` are valid ids and round-trip), fields it does
 not know, and a scenario
 that `validateScenario` (with its limits) refuses. A valid scenario of a few

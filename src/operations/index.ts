@@ -28,6 +28,7 @@ export { FloorLog, recordFloor, type FloorCell, type FloorMeasure, type RecordFl
 export { proveSite, verifySiteProof } from './proof.js';
 export { operationsChecks } from './checks.js';
 export { optimizeSite, sweepSite, type Site } from './sweep-site.js';
+export { SiteEnv } from './site-env.js';
 export { compareSites, type CompareSitesOptions, type SiteComparison, type SiteVariant } from './compare-sites.js';
 export { plannedPath, positionOf } from './whereabouts.js';
 export { orderKey } from './order-key.js';

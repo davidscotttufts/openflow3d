@@ -188,6 +188,9 @@ describe('scene link work budget', () => {
     });
     // Moving parts: 6 nodes, 10 shuttles + 2 lifts, 12 vehicles, 4 people, and
     // floor((10 + 5π + 10) / 2) = 17 carriers on the sorter loop at pitch 2.
+    const ops = { operations: 1, pickAreas: [{ id: 'racks', aisles: 3, bays: 10, levels: 2 }], orders: [{ rate: 60, area: 'racks' }], yards: [{ interval: 1800 }], docks: { d: { interval: 3600 } } };
+    const both = sceneWork({ version: 1, nodes: [{ type: 'sink', id: 'k' }] }, ops);
+    expect([both.slots, both.entities, both.arrivalsPerHour]).toEqual([120, 2, 63]);
     expect(w).toEqual({ slots: 2000, loads: 1000, entities: 51, warmupSteps: 2000, warmupWork: 102_000, workPerSecond: 1020, arrivalsPerHour: 600 + 2 + 300 });
   });
 

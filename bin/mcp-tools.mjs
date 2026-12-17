@@ -29,6 +29,7 @@ import { buildOperations, validateOperationsKpis } from '../dist/operations/buil
 import { buildSite } from '../dist/operations/build-site.js';
 import { operationsChecks } from '../dist/operations/checks.js';
 import { proveSite, verifySiteProof } from '../dist/operations/proof.js';
+import { SiteEnv } from '../dist/operations/site-env.js';
 import { optimizeSite, sweepSite } from '../dist/operations/sweep-site.js';
 import { operationsJsonSchema } from '../dist/operations/schema.js';
 import { validateOperations } from '../dist/operations/validate.js';
@@ -184,7 +185,7 @@ export const TOOLS = [
   {
     name: 'show_scenario',
     description: `Show a scenario as an interactive 3D simulation in the chat (hosts with MCP Apps), with play, speed, seek and heat maps, and get a link that opens the same simulation in any browser. Use it after building or changing a scenario, so the user can see it work. Its text says whether this host shows the view; where it doesn't, give the user the link (or, for a local file that works offline, call build_scene_page) instead of writing a 3D version yourself. To show a file, give its \`path\` relative to this server's working folder (${ROOT}): call list_scenarios to see the scenario files there instead of asking the user for a folder.`,
-    inputSchema: { type: 'object', properties: { ...scenarioArg, seed: runArgs.seed, title: { type: 'string', description: `Title shown above the view. The link carries only its first ${LINK_LIMITS.maxTitle} characters (the result's \`linkTitleCut\` says when it was cut).` } } },
+    inputSchema: { type: 'object', properties: { ...scenarioArg, ...operationsArg, seed: runArgs.seed, title: { type: 'string', description: `Title shown above the view. The link carries only its first ${LINK_LIMITS.maxTitle} characters (the result's \`linkTitleCut\` says when it was cut).` } } },
     // ui.resourceUri is the MCP Apps key; the flat "ui/resourceUri" is its
     // deprecated form, kept for hosts built before the nested one.
     _meta: { ui: { resourceUri: 'ui://openflow3d/player.html' }, 'ui/resourceUri': 'ui://openflow3d/player.html' },
@@ -274,6 +275,7 @@ export const TOOLS = [
       type: 'object',
       properties: {
         ...scenarioArg,
+        ...operationsArg,
         drive: { type: 'array', items: { type: 'string' }, description: 'Ids of fleets, crews or order releases to decide for.' },
         seed: { type: 'integer', description: 'Default 1.' },
         actions: { type: 'array', items: { type: 'integer' }, description: 'Choice indices made so far, in order. Default [].' },
@@ -1023,8 +1025,10 @@ const toolHandlers = {
     return { file: `${PAGE_LIMITS.folder}/${name}.html`, title, bytes, seed: scenario.seed ?? 1, warnings, html };
   },
   show_scenario: async (a) => {
-    const spec = checked(load(a));
+    const operations = loadOperations(a);
+    const spec = checked(load(a), undefined, operations);
     const scenario = a.seed === undefined ? spec : { ...spec, seed: a.seed };
+    const site = { scenario, ...(operations === undefined ? {} : { operations }) };
     const kinds = {};
     for (const n of scenario.nodes) kinds[n.type] = (kinds[n.type] ?? 0) + 1;
     const title = a.title ?? scenario.name ?? 'Simulation';
@@ -1033,7 +1037,7 @@ const toolHandlers = {
     let linkProblem;
     let overBudget = false;
     try {
-      link = await sceneLink({ title, scenario }, VERSION);
+      link = await sceneLink({ title, ...site }, VERSION);
     } catch (e) {
       if (!(e instanceof LinkError)) throw e;
       linkProblem = e.message;
@@ -1041,8 +1045,8 @@ const toolHandlers = {
       overBudget = e.code === 'over-budget';
     }
     return {
-      summary: `${scenario.name ?? 'Scenario'}: ${Object.entries(kinds).map(([k, n]) => `${n} ${k}${n > 1 ? 's' : ''}`).join(', ')}; seed ${scenario.seed ?? 1}.`,
-      scene: { title, scenario, view: { autoplay: true } },
+      summary: `${scenario.name ?? 'Scenario'}: ${Object.entries(kinds).map(([k, n]) => `${n} ${k}${n > 1 ? 's' : ''}`).join(', ')}; seed ${scenario.seed ?? 1}${operations === undefined ? '' : ', run with its operations file'}.`,
+      scene: { title, ...site, view: { autoplay: true } },
       link,
       ...(linkProblem ? { linkProblem } : {}),
       ...(overBudget ? { overBudget } : {}),
@@ -1246,8 +1250,10 @@ const toolHandlers = {
   },
   list_scenarios: (a) => listScenarios(a.folder),
   agent_step: (a) => {
-    const spec = checked(load(a));
-    const env = new ScenarioEnv(spec, { drive: a.drive, horizon: a.horizon ?? 3600 });
+    const operations = loadOperations(a);
+    const spec = checked(load(a), undefined, operations);
+    const opts = { drive: a.drive, horizon: a.horizon ?? 3600 };
+    const env = operations === undefined ? new ScenarioEnv(spec, opts) : new SiteEnv({ scenario: spec, operations }, opts);
     let s = env.reset(a.seed ?? 1);
     let reward = s.reward;
     const actions = a.actions ?? [];

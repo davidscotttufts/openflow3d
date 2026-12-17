@@ -4,14 +4,16 @@
 // appCapabilities as the spec requires: a host built on the official
 // @modelcontextprotocol/ext-apps AppBridge refuses the request otherwise), then
 // plays the scene from the tool's result: structuredContent.scene =
-// { scenario, title?, view? } (see SceneData), or the same object as JSON in
+// { scenario, operations?, title?, view? } (see SceneData), or the same object as JSON in
 // the result's text content when a host passes no structuredContent. A result
 // that arrives before the host finished ui/initialize waits for it; a later
 // result with another scene replaces the view.
+import { validateOperations } from '../operations/validate.js';
 import { validateScenario } from '../scenario/validate.js';
 import { overLinkBudget } from './budget.js';
 import { mountScene } from './mount.js';
 import type { SceneData } from './scene-data.js';
+import { siteParts } from './site-parts.js';
 
 let nextId = 1;
 const pending = new Map<number, (m: { result?: unknown; error?: { message?: string } }) => void>();
@@ -145,19 +147,21 @@ function show(result: ToolResult): void {
     clear();
     return fail('This result has no scenario to show.');
   }
-  const data = { title: scene.title ?? scene.scenario.name ?? 'Simulation', scenario: scene.scenario, view: scene.view };
+  const data = { title: scene.title ?? scene.scenario.name ?? 'Simulation', scenario: scene.scenario, ...(scene.operations ? { operations: scene.operations } : {}), view: scene.view };
   const key = JSON.stringify(data);
   if (current?.key === key) return;
   const issues = validateScenario(scene.scenario);
   clear();
+  const wrong = issues.length || !scene.operations ? [] : validateOperations(scene.operations, scene.scenario);
+  if (wrong.length) return fail(`The operations file is not valid: ${wrong.slice(0, 3).map((i) => `${i.path}: ${i.message}`).join('; ')}`);
   if (issues.length) return fail(`The scenario is not valid: ${issues.slice(0, 3).map((i) => `${i.path}: ${i.message}`).join('; ')}`);
-  const heavy = overLinkBudget(scene.scenario as never, 'in this view');
+  const heavy = overLinkBudget(scene.scenario as never, 'in this view', scene.operations);
   if (heavy) return fail(heavy);
   const g = globalThis as { view?: { dispose(): void } };
   const before = g.view;
   let view: { dispose(): void } | undefined;
   try {
-    view = mountScene(data);
+    view = mountScene(data, scene.operations && { site: siteParts(data) });
   } catch (e) {
     // Options the scene can't be built with (a bad `view.heat`, say): say so
     // rather than leave an empty frame. A view built before the throw goes too.

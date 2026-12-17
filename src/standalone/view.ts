@@ -3,10 +3,12 @@
 // network requests; the fragment never leaves the browser. Everything shown
 // from the link is set as text, never parsed as HTML.
 import { VERSION } from '../core/index.js';
+import { validateOperations } from '../operations/validate.js';
 import { validateScenario } from '../scenario/validate.js';
 import { LINK_LIMITS, LinkError, decodeSceneLink, overLinkBudget } from './link.js';
 import { mountScene } from './mount.js';
 import type { SceneData } from './scene-data.js';
+import { siteParts } from './site-parts.js';
 
 /** A message over the view: role=alert for errors, role=status for notices. */
 function say(text: string, kind: 'error' | 'notice'): HTMLElement {
@@ -33,14 +35,19 @@ export async function showFromLink(hash: string = location.hash): Promise<'shown
     return 'error';
   }
   // Every check the engine makes of a scenario, its limits included, before anything runs.
-  const issues = validateScenario(link.scenario);
+  let issues = validateScenario(link.scenario);
+  let what = 'scenario';
+  if (!issues.length && link.operations) {
+    issues = validateOperations(link.operations, link.scenario);
+    what = 'operations file';
+  }
   if (issues.length) {
     const shown = issues.slice(0, 3).map((i) => `${i.path}: ${i.message}`.slice(0, 300));
-    say(`The scenario in this link is not valid: ${shown.join('; ')}${issues.length > 3 ? ` (and ${issues.length - 3} more)` : ''}`, 'error');
+    say(`The ${what} in this link is not valid: ${shown.join('; ')}${issues.length > 3 ? ` (and ${issues.length - 3} more)` : ''}`, 'error');
     return 'error';
   }
   // Then the work it asks for (memory, moving parts, warm-up), from the spec, before anything is built.
-  const heavy = overLinkBudget(link.scenario);
+  const heavy = overLinkBudget(link.scenario, undefined, link.operations);
   if (heavy) {
     say(heavy, 'error');
     return 'error';
@@ -48,9 +55,9 @@ export async function showFromLink(hash: string = location.hash): Promise<'shown
   if (link.version !== undefined && link.version !== VERSION)
     say(`This link was made by openflow3d ${link.version}; this page runs ${VERSION}. The scenario plays, but its timings and figures may differ from those the server reported.`, 'notice');
   const title = (link.title || String(link.scenario.name ?? '') || 'Simulation').slice(0, LINK_LIMITS.maxTitle);
-  const data = { title, scenario: link.scenario, view: { autoplay: true } } as unknown as SceneData;
+  const data = { title, scenario: link.scenario, operations: link.operations, view: { autoplay: true } } as unknown as SceneData;
   try {
-    mountScene(data);
+    mountScene(data, data.operations && { site: siteParts(data) });
   } catch (e) {
     say(`The scenario could not be shown: ${e instanceof Error ? e.message : String(e)}`, 'error');
     return 'error';
