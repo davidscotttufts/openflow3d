@@ -229,6 +229,10 @@ export function validateOperationsKpis(sim: Simulation, built: BuiltOperations):
     if (!built.operations.fleets![f.id]!.battery) continue;
     add(counts, f.id, ['charges', 'flat']);
     add(stats, f.id, ['chargeTime']);
+    if (built.operations.fleets![f.id]!.battery!.swap) {
+      add(counts, f.id, ['swaps']);
+      add(stats, f.id, ['swapWait']);
+    }
   }
   for (const y of built.yards) {
     add(counts, y.id, YARD_COUNTS);

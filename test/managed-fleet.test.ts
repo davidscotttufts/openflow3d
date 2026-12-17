@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Crew, type CrewOptions, Fleet, Simulation, Sink, vec3 } from '../src/core/index.js';
 import { ManagedFleet, type ManagedFleetOptions, operationsJsonSchema, runOperations, validateOperations, validateOperationsKpis } from '../src/operations/index.js';
+import { driveShare } from '../src/operations/managed-fleet.js';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const { readFileSync } = await ((m: string) => import(m) as Promise<any>)('node:fs');
@@ -160,7 +161,7 @@ describe('a fleet that needs charging', () => {
   it('keeps going over many layouts: no lockups, and no vehicle stuck low', () => {
     for (let k = 0; k < 24; k++) {
       const vehicles = 1 + (k % 4);
-      const { sim, f, give, moved } = site(vehicles, k % 3 ? 1 + (k % 5) : null, { traffic: k % 2 ? 'pibt' : 'reserve', battery: { ...battery, chargers: k % 4 < 2 ? ['c0', 'c1'] : k % 8 < 4 ? ['c1'] : ['p0', 'p1'], start: [1, 0.5, 0.1] } });
+      const { sim, f, give, moved } = site(vehicles, k % 3 ? 1 + (k % 5) : null, { traffic: k % 2 ? 'pibt' : 'reserve', battery: { ...battery, chargers: k % 4 < 2 ? ['c0', 'c1'] : k % 8 < 4 ? ['c1'] : ['p0', 'p1'], start: [1, 0.5, 0.1], ...(k % 6 > 3 && { swap: { time: 60, spares: 1 } }) } });
       give(2000);
       let last = 0;
       for (let h = 0; h < 8; h++) {
@@ -172,6 +173,56 @@ describe('a fleet that needs charging', () => {
       expect(f.vehicles.length).toBe(vehicles);
     }
   }, 120_000);
+
+  it('changes batteries instead of charging: full in `time` seconds, waiting only for a charged spare', () => {
+    const work = (more: Loose) => {
+      const x = site(2, null, { battery: { ...battery, ...more } });
+      x.give(500);
+      x.sim.run(3600);
+      return x;
+    };
+    const charge = work({});
+    const enough = work({ swap: { time: 20, spares: 4 } });
+    const short = work({ swap: { time: 20, spares: 1 } });
+    const m = enough.sim.metrics;
+    expect(m.count('f.swaps')).toBeGreaterThan(5);
+    expect(m.count('f.charges')).toBe(0);
+    expect(m.count('f.flat')).toBe(0);
+    expect(m.stat('f.swapWait').max).toBe(0);
+    expect(m.stat('f.chargeTime').mean).toBeCloseTo(20, 1);
+    expect(short.sim.metrics.stat('f.swapWait').mean).toBeGreaterThan(5);
+    expect(enough.moved()).toBeGreaterThan(short.moved());
+    expect(short.moved()).toBeGreaterThan(charge.moved());
+    // None is lost or made: what is not in a vehicle is on the shelf.
+    enough.sim.run(600);
+    expect(enough.f.charged).toBeLessThanOrEqual(4);
+    const still = site(2, null, { battery: { ...battery, start: 0.1, swap: { time: 20, spares: 2 } } });
+    expect(still.f.charged).toBe(2);
+    still.sim.run(120);
+    expect([still.f.charged, still.f.charge(0), still.f.charge(1)]).toEqual([0, 1, 1]);
+    still.sim.run(400); // the two taken out are charged again
+    expect(still.f.charged).toBe(2);
+  });
+
+  it('a vehicle that breaks down halfway leaves the charged battery on its shelf', () => {
+    const { sim, f } = site(1, null, { battery: { ...battery, start: 0.1, swap: { time: 100 } } });
+    while (!f.charging(0)) sim.run(0.5);
+    sim.run(10);
+    expect(f.charged).toBe(0);
+    f.setPartDown('vehicle', 0, true);
+    sim.run(1);
+    expect([f.charged, f.charging(0), f.needsCharge(0)]).toEqual([1, false, true]);
+    f.setPartDown('vehicle', 0, false);
+    sim.run(120);
+    expect([sim.metrics.count('f.swaps'), f.charge(0)]).toEqual([1, 1]);
+  });
+
+  it('says how much of the time the batteries let a fleet drive', () => {
+    const b = { runtime: 1000, chargeTime: 1000, chargers: ['c0'] };
+    expect(driveShare(b, 4)).toBe(0.5);
+    expect(driveShare({ ...b, swap: { time: 200, spares: 2 } }, 4)).toBeCloseTo(0.75, 9); // six batteries for four
+    expect(driveShare({ ...b, swap: { time: 200, spares: 8 } }, 4)).toBeCloseTo(0.8, 9); // 800 s of driving, 200 s to change
+  });
 
   it('counts a battery that runs flat, and says when no charger can be reached', () => {
     const { sim, give } = site(1, null, { battery: { ...battery, runtime: 40 } });
@@ -259,6 +310,7 @@ describe('fleets in an operations file', () => {
     expect(bad((f) => (f.drivers = { crew: 'in', boardTime: -1 }))).toEqual(['drivers.boardTime', 'drivers.crew']);
     expect(bad((f) => (f.drivers.crewSkill = 'x'))).toEqual(['drivers.crewSkill']);
     expect(bad((f) => (f.battery = { runtime: 0, chargers: ['w-in', 'q'], low: 0.9, start: [] }))).toEqual(['battery.runtime', 'battery.start', 'battery.chargeTime', 'battery.low', 'battery.chargers[0]', 'battery.chargers[1]']);
+    expect(bad((f) => (f.battery.swap = { spares: 0 }))).toEqual(['battery.swap.spares', 'battery.swap.time']);
     expect(validateOperations({ operations: 1, fleets: { floor: {}, z: {} } }, s).map((i) => i.path)).toEqual(['fleets.floor', 'fleets.z']);
     const props = (operationsJsonSchema as Loose).properties.fleets.additionalProperties.properties;
     expect(Object.keys(o.fleets.forklifts.battery).every((k) => k in props.battery.properties)).toBe(true);

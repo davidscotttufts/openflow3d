@@ -555,6 +555,26 @@
                     }
                   }
                 ]
+              },
+              "swap": {
+                "type": "object",
+                "required": [
+                  "time"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "time": {
+                    "type": "number",
+                    "exclusiveMinimum": 0,
+                    "description": "Seconds to change one."
+                  },
+                  "spares": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "Batteries beyond those in the vehicles, charged at the start. Default 1."
+                  }
+                },
+                "description": "Change the battery at a charger instead of charging it in the vehicle."
               }
             }
           },

@@ -76,6 +76,7 @@ export const operationsJsonSchema: Record<string, unknown> = {
           low: { ...share, description: 'Share of a full battery at which a vehicle goes to charge. Default 0.2.' },
           resume: { ...share, description: 'Share at which it may be given work again. Default 0.8.' },
           start: { description: 'Share each vehicle starts with; a list repeats. Default 1.', oneOf: [share, { type: 'array', minItems: 1, items: share }] },
+          swap: { ...closed(['time'], { time: { ...metres, description: 'Seconds to change one.' }, spares: { ...count, description: 'Batteries beyond those in the vehicles, charged at the start. Default 1.' } }), description: 'Change the battery at a charger instead of charging it in the vehicle.' },
         }),
         away: away('vehicle', 'Times a vehicle isn\'t used: maintenance, a daily check, or before it is hired.'),
       }),

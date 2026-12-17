@@ -1,4 +1,4 @@
-import { assertFinite, assertNonNegative, assertPositive, warnUnknownKeys } from '../core/equipment/check.js';
+import { assertFinite, assertInteger, assertNonNegative, assertPositive, warnUnknownKeys } from '../core/equipment/check.js';
 import { Crew, type CrewTask } from '../core/equipment/crew.js';
 import { Fleet, type FleetOptions, type Vehicle } from '../core/equipment/fleet.js';
 import type { Vec3 } from '../core/math.js';
@@ -31,6 +31,31 @@ export interface FleetBattery {
   resume?: number;
   /** Share each vehicle starts with, by index (the list repeats). Default 1. */
   start?: number | readonly number[];
+  /**
+   * Change the battery at a charger instead of charging it in the vehicle,
+   * which leaves with a full one. The one taken out charges beside it and is
+   * the next spare. Default: none, vehicles charge.
+   */
+  swap?: BatterySwap;
+}
+
+/**
+ * The share of the time a fleet's vehicles can drive when they never stand
+ * still for lack of work: the rest they charge, or have their battery changed.
+ */
+export function driveShare(b: FleetBattery, vehicles: number): number {
+  const batteries = b.runtime / (b.runtime + b.chargeTime);
+  if (!b.swap) return batteries;
+  const drive = (1 - (b.low ?? 0.2)) * b.runtime;
+  // Held up by the changing itself, or by how soon the batteries are charged again.
+  return Math.min(drive / (drive + b.swap.time), ((vehicles + (b.swap.spares ?? 1)) / vehicles) * batteries);
+}
+
+export interface BatterySwap {
+  /** Seconds to change one. */
+  time: number;
+  /** Batteries beyond those in the vehicles, all charged at the start. Default 1. */
+  spares?: number;
 }
 
 export interface ManagedFleetOptions extends FleetOptions {
@@ -60,6 +85,8 @@ interface Extra {
   /** The request for a driver who isn't aboard yet. */
   asked: CrewTask | null;
   driver: { person: number; off: () => void } | null;
+  /** When its battery will have been changed, once a charged one is at hand. */
+  swapped: number | null;
 }
 
 /**
@@ -75,6 +102,10 @@ interface Extra {
  * done. One that stands at a charger with nothing to do charges as well, and
  * moves off by itself once it is charged and a low one needs the place.
  *
+ * With `battery.swap`, it gets another battery there instead, and waits while
+ * none is charged: `<id>.swaps` counts them and the statistic `<id>.swapWait`
+ * has the seconds each waited for a charged one.
+ *
  * Counters: `<id>.charges` (times a vehicle began to charge) and `<id>.flat`
  * (times one ran empty; it drives on all the same, with a warning). Statistic
  * `<id>.chargeTime`: seconds at a charger. Waiting for a driver is in the
@@ -84,7 +115,9 @@ export class ManagedFleet extends Fleet {
   private readonly extras: Extra[];
   private people: FleetDrivers | undefined;
   private readonly gone: readonly VehicleAway[];
-  private readonly battery: (Required<Omit<FleetBattery, 'chargers' | 'start'>> & { at: number[] }) | undefined;
+  private readonly battery: (Required<Omit<FleetBattery, 'chargers' | 'start' | 'swap'>> & { at: number[]; swap: Required<BatterySwap> | undefined }) | undefined;
+  /** When each spare battery is charged, soonest first. */
+  private spares: number[] = [];
 
   constructor(sim: Simulation, options: ManagedFleetOptions) {
     const { drivers, battery, away, ...rest } = options;
@@ -103,7 +136,7 @@ export class ManagedFleet extends Fleet {
     let start: readonly number[] = [1];
     if (battery !== undefined) {
       if (!battery || typeof battery !== 'object') throw new TypeError(`"${id}": battery must be { runtime, chargeTime, chargers }`);
-      warnUnknownKeys((m) => sim.warn(m), `"${id}" battery`, battery, ['runtime', 'chargeTime', 'chargers', 'low', 'resume', 'start']);
+      warnUnknownKeys((m) => sim.warn(m), `"${id}" battery`, battery, ['runtime', 'chargeTime', 'chargers', 'low', 'resume', 'start', 'swap']);
       for (const k of ['runtime', 'chargeTime'] as const) {
         if (battery[k] === undefined) throw new TypeError(`"${id}": battery.${k} is required (seconds)`);
         assertPositive(id, `battery.${k}`, battery[k]);
@@ -115,11 +148,22 @@ export class ManagedFleet extends Fleet {
       if (!start.length) throw new TypeError(`"${id}": battery.start is an empty list`);
       if (low >= resume) throw new RangeError(`"${id}": battery.low (${low}) must be below battery.resume (${resume})`);
       const at = battery.chargers.map((c: string) => this.waypointIndex(c));
-      this.battery = { runtime, chargeTime, low, resume, at };
+      let swap: Required<BatterySwap> | undefined;
+      if (battery.swap !== undefined) {
+        const w = battery.swap;
+        if (!w || typeof w !== 'object') throw new TypeError(`"${id}": battery.swap must be { time, spares? }`);
+        warnUnknownKeys((m) => sim.warn(m), `"${id}" battery.swap`, w, ['time', 'spares']);
+        if (w.time === undefined) throw new TypeError(`"${id}": battery.swap.time is required (seconds)`);
+        assertPositive(id, 'battery.swap.time', w.time);
+        assertInteger(id, 'battery.swap.spares', w.spares);
+        swap = { time: w.time, spares: w.spares ?? 1 };
+        this.spares = new Array<number>(swap.spares).fill(0);
+      }
+      this.battery = { runtime, chargeTime, low, resume, at, swap };
     }
     this.extras = this.vehicles.map((_, i) => {
       const charge = start[i % start.length]!;
-      return { charge, low: !!this.battery && charge <= this.battery.low, plugged: null, asked: null, driver: null };
+      return { charge, low: !!this.battery && charge <= this.battery.low, plugged: null, asked: null, driver: null, swapped: null };
     });
     if (drivers) this.drivers = drivers;
   }
@@ -147,7 +191,12 @@ export class ManagedFleet extends Fleet {
     return this.extra(vehicle).charge;
   }
 
-  /** True while a vehicle stands at a charger, charging. */
+  /** Spare batteries that are charged now (0 without `battery.swap`). */
+  get charged(): number {
+    return this.spares.filter((t) => t <= this.sim.time).length;
+  }
+
+  /** True while a vehicle stands at a charger, charging or having its battery changed. */
   charging(vehicle: number): boolean {
     return this.extra(vehicle).plugged !== null;
   }
@@ -207,6 +256,9 @@ export class ManagedFleet extends Fleet {
         sim.warn(`"${id}": a vehicle ran its battery flat before it got to a charger (it drives on all the same); raise battery.low, or add chargers`);
       }
       if (x.charge <= b.low) x.low = true;
+    } else if (b.swap) {
+      if (!v.down && v.state === 'idle' && b.at.includes(v.node) && x.low) this.swap(x, b.swap.time);
+      else if (x.plugged !== null) this.unplug(x);
     } else if (!v.down && v.state === 'idle' && b.at.includes(v.node) && (x.plugged !== null || x.charge < 1)) {
       if (x.plugged === null) {
         x.plugged = sim.time;
@@ -218,7 +270,34 @@ export class ManagedFleet extends Fleet {
     } else if (x.plugged !== null) this.unplug(x);
   }
 
+  /** One step of changing a vehicle's battery. */
+  private swap(x: Extra, time: number): void {
+    const { sim, id } = this;
+    const t = sim.time;
+    x.plugged ??= t;
+    if (x.swapped === null) {
+      const i = this.spares.findIndex((at) => at <= t);
+      if (i < 0) return;
+      this.spares.splice(i, 1);
+      sim.metrics.stat(`${id}.swapWait`).add(t - x.plugged);
+      x.swapped = t + time;
+    }
+    if (t + 1e-9 < x.swapped) return;
+    this.spares.push(t + this.battery!.chargeTime * (1 - x.charge));
+    this.spares.sort((a, b) => a - b);
+    x.swapped = null;
+    x.charge = 1;
+    x.low = false;
+    sim.metrics.mark(`${id}.swaps`, t);
+    this.unplug(x);
+  }
+
   private unplug(x: Extra): void {
+    // It broke down halfway: the charged one goes back on its shelf.
+    if (x.swapped !== null) {
+      this.spares.unshift(this.sim.time);
+      x.swapped = null;
+    }
     this.sim.metrics.stat(`${this.id}.chargeTime`).add(this.sim.time - x.plugged!);
     x.plugged = null;
   }

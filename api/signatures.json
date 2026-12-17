@@ -5821,6 +5821,10 @@
     "assertOperations": [
       "(input: unknown, scenario: unknown) => OperationsSpec"
     ],
+    "BatterySwap": [
+      "spares?: number",
+      "time: number"
+    ],
     "buildOperations": [
       "(sim: Simulation, scenario: unknown, operations: unknown, options?: OperationsBuildOptions) => BuiltOperations"
     ],
@@ -5994,7 +5998,8 @@
       "low?: number",
       "resume?: number",
       "runtime: number",
-      "start?: number | readonly number[]"
+      "start?: number | readonly number[]",
+      "swap?: BatterySwap"
     ],
     "FleetDrivers": [
       "boardTime?: number",
@@ -6271,6 +6276,7 @@
       "canAccept: (_load: LoadSize) => boolean",
       "carry: { readonly ahead: number; readonly height: number; }",
       "charge: (vehicle: number) => number",
+      "charged: number",
       "charging: (vehicle: number) => boolean",
       "checkPart: (part: string, index: number) => string | null",
       "deadlockAfter: number",

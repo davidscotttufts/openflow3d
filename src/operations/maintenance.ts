@@ -1,5 +1,6 @@
 import { assertKnownKeys } from '../core/keys.js';
 import type { ScenarioSpec } from '../scenario/spec.js';
+import { driveShare } from './managed-fleet.js';
 import { assertOperations } from './validate.js';
 import { type Change, applyChanges } from './try-changes.js';
 import { workByHour } from './work-by-hour.js';
@@ -140,7 +141,7 @@ export function maintenanceCalendar(scenario: unknown, operations: unknown, jobs
     for (const t of work?.teams ?? []) {
       // With fewer vehicles each works more, so none can charge in quiet moments: count the time that takes.
       const battery = ops.fleets && Object.hasOwn(ops.fleets, t.id) ? ops.fleets[t.id]!.battery : undefined;
-      const run = battery ? battery.runtime / (battery.runtime + battery.chargeTime) : 1;
+      const run = battery ? driveShare(battery, t.size) : 1;
       // Each person or vehicle by itself, so that two jobs on one at the same time count once.
       const spans = Array.from({ length: t.size }, (_, i) => out.filter((o) => o.what === t.id || o.what === `${t.id}/${t.kind === 'crew' ? 'person' : 'vehicle'}/${i}`));
       for (const h of t.hours) {

@@ -50,7 +50,7 @@ const APPOINTMENT: Record<string, Check> = {
 const DOOR: Record<string, Check> = { mode: must((v) => v === 'both', '"both" (leave it out for the dock\'s own mode)'), appointments: any, closures: any, interval: gap, staging: any };
 const share = must((v) => isNum(v) && v >= 0 && v <= 1, 'a number from 0 to 1');
 const DRIVERS: Record<string, Check> = { crew: any, crewSkill: text, crewPriority: number, boardTime: seconds };
-const BATTERY: Record<string, Check> = { runtime: must((v) => isNum(v) && v > 0, 'a number of seconds above 0'), chargeTime: must((v) => isNum(v) && v > 0, 'a number of seconds above 0'), chargers: any, low: share, resume: share, start: (v) => (Array.isArray(v) ? (v.length && v.every((x) => !share(x)) ? null : 'must be a list of numbers from 0 to 1') : share(v)) };
+const BATTERY: Record<string, Check> = { runtime: must((v) => isNum(v) && v > 0, 'a number of seconds above 0'), chargeTime: must((v) => isNum(v) && v > 0, 'a number of seconds above 0'), chargers: any, swap: any, low: share, resume: share, start: (v) => (Array.isArray(v) ? (v.length && v.every((x) => !share(x)) ? null : 'must be a list of numbers from 0 to 1') : share(v)) };
 const STAGING: Record<string, Check> = { capacity: count, loadTime: seconds, at: must((v) => Array.isArray(v) && v.length === 2 && v.every(isNum), '[x, z] in metres'), columns: count, pitch: metres, pallets: any };
 const PALLETS: Record<string, Check> = { orders: count, length: metres, width: metres };
 const positive = must((v) => isNum(v) && v > 0, 'a number of seconds above 0');
@@ -275,6 +275,7 @@ export function validateOperations(input: unknown, scenario: unknown): ScenarioI
     const q = `${p}.battery`;
     if (b === undefined || !fields(b, BATTERY, q, ['runtime', 'chargeTime', 'chargers'])) continue;
     if ((isNum(b.low) ? b.low : 0.2) >= (isNum(b.resume) ? b.resume : 0.8)) err(`${q}.${b.low === undefined ? 'resume' : 'low'}`, 'low must be below resume (defaults 0.2 and 0.8)');
+    if (b.swap !== undefined) fields(b.swap, { time: positive, spares: count }, `${q}.swap`, ['time']);
     const busy = new Set([...n.pickups, ...n.dropoffs].map((x) => x.at));
     if (Array.isArray(b.chargers) && !b.chargers.length) err(`${q}.chargers`, 'must list at least one waypoint');
     each(b.chargers, `${q}.chargers`, (w, r) => {
