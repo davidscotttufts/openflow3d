@@ -66,6 +66,18 @@ export interface CrewNeedsSpec {
   away?: { person: number; from: number; to?: number; reason?: string }[];
 }
 
+/** Stock of one of the scenario's storage aisles that isn't to be picked from the start of the run. */
+export interface HoldSpec {
+  /** Such as "damaged" or "quality check". */
+  reason: string;
+  /** Share of the loads in stock at the start, drawn at random. */
+  share?: number;
+  /** Or all loads of these items. */
+  skus?: string[];
+  /** Seconds at which they can be picked again. Default: never. */
+  until?: number;
+}
+
 /** Plans orders onto the trucks booked at some doors. `ShipPlan` has the details. */
 export interface ShippingSpec {
   id: string;
@@ -167,6 +179,8 @@ export interface OperationsSpec {
   fleets?: Record<string, FleetNeedsSpec>;
   /** By the id of a crew in the scenario. */
   crews?: Record<string, CrewNeedsSpec>;
+  /** By the id of a storage aisle in the scenario. */
+  stock?: Record<string, { hold: HoldSpec[] }>;
   yards?: YardSpec[];
   pickAreas?: PickAreaSpec[];
   shipping?: ShippingSpec[];

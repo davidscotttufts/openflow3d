@@ -265,14 +265,14 @@ Status: stage A is built, on main; so is stage B. The engine's part is an entry 
 - [x] Findings (`findProblems`, `showProblem`, `openflow3d find-problems`): a ranked list of problems in a run (late, short, blocked, congested, idle), each with its evidence, time and place, and a link that takes the 3D view there
 - [x] Planned maintenance and daily checks (`maintenanceCalendar`, `openflow3d maintenance`) as a calendar of equipment being unavailable, with the days that leave too few
 
-### Stage D: screens (`openflow3d/react`)
-- [ ] Door board: a card per door (free, booked, loading, unloading, ready, blocked) with progress and time left, beside the 3D dock face carrying the same states
-- [ ] Inbound and outbound lists side by side, joined where one truck serves both, with the late links marked
+### Stage D: screens (`openflow3d/operations/react`, experimental)
+- [x] Door board (`<DoorBoard>`, `doorMarkers`): a card per door (free, booked, loading, unloading, ready, blocked) with progress and time left, beside the 3D dock face carrying the same states
+- [x] Inbound and outbound lists (`<TruckLists>`) side by side, joined where one truck serves both, with the late links marked
 - [ ] Staffing chart with shifts as bars that can be dragged; each drag reruns the comparison in a worker
-- [ ] Plan against actual: cumulative work finished, booked and forecast, with a "now" line and the time it is level again
-- [ ] Stock view: rack fill by row, one item highlighted and the rest faded, damaged and held stock apart, free places
-- [ ] Wave progress by service level; planned, picked, packed, shipped
-- [ ] Inspector for trucks, people and orders as well as loads, reading the ledger
+- [x] Plan against actual (`planAgainstActual`, `<PlanChart>`): cumulative work finished, booked and forecast, with a "now" line and the time it is level again
+- [x] Stock view (`stockState`, `<StockView>`, `stockColors`): rack fill by row, one item highlighted and the rest faded, damaged and held stock apart, free places
+- [x] Wave progress (`orderProgress`, `<OrderProgressChart>`) by service level; planned, picked, packed, shipped
+- [x] Inspector (`inspect`, `<Inspector>`) for trucks, people, vehicles and orders as well as loads, reading the ledger
 - [ ] Shift handover: one printable page (where we are, what to do first, doors, late customers, next hours), built from the run
 - [ ] Equipment viewer with numbered points on the model that pair with a checklist
 

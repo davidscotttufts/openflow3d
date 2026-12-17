@@ -20,6 +20,12 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
   - Why was it late? `openflow3d why-late` (`whyLate`) follows a late truck step by step, and the trucks before it that kept it waiting; it gives what waited in turn, and the smallest change of each kind that gets it away in time.
   - What went wrong? `openflow3d find-problems` (`findProblems`) lists the problems of a run, worst first, each with its size, time, place and figures; `showProblem` takes the 3D view there.
   - Planned maintenance: `openflow3d maintenance` (`maintenanceCalendar`) lays jobs and daily checks out over the coming days and finds the days that leave too few vehicles, or close a dock with a truck booked.
+  - Screens, in the new `openflow3d/operations/react`: `<DoorBoard>`, a card per door with what it does and how far it is, and `<TruckLists>`, inbound and outbound side by side, joined where one truck does both. `doorMarkers` shows the same states in the 3D view. `doorStates` and `truckStates` give them as data.
+  - `planAgainstActual`, `<PlanChart>` and `openflow3d plan-actual`: loads booked and done over the day, with a forecast, when the work is level again, and how far behind it still gets.
+  - `orderProgress` and `<OrderProgressChart>`: how far the orders are, by service level, wave or truck.
+  - Stock held back: `stock` in the operations file takes a share of the loads in a storage aisle, or some items, out of picking ("damaged", "quality check"), until a time or for good. `StorageAisle` has `hold`, `unhold`, `heldFor` and `freePlaces`. `stockState`, `<StockView>` and `stockColors` show the racks place by place, with held stock apart and one item standing out.
+  - `inspect` and `<Inspector>`: all about one truck, order, person or vehicle, with links from one to the other. `buildOperations`, `runOperations` and `operationsTimeline` take `activities: true` to record the tasks it lists. `<TruckLists>` has `onSelect`.
+  - `TruckDock.blocked` and `DockDoor.work`.
   - `ShipRecord.promised`: the truck an order was first planned on.
   - `TruckVisit.called`: when a truck's door was free.
   - `away` in the operations file (`crews`, `fleets`) and `CrewOptions.away`: times one person or vehicle isn't there.

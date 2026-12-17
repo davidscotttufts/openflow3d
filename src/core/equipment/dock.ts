@@ -204,6 +204,13 @@ export class TruckDock implements FlowNode, BusySource {
   /** Generator for truck arrivals: `sim.rngFor('demand:<id>')` (`sim.rng` unless streams are separate). */
   readonly rng: Rng;
 
+  /** True while the next load could be unloaded, but there is no room for it on the way out. */
+  get blocked(): boolean {
+    const next = this.loads[this.loads.length - 1];
+    const out = this.opts.output;
+    return this.docked && this.mode === 'inbound' && !!next && !!out && !this.down && this.sim.time + 1e-9 >= this.nextHandle && !out.canAccept(next);
+  }
+
   get output(): FlowNode | undefined {
     return this.opts.output;
   }

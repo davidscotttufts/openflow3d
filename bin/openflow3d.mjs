@@ -31,6 +31,7 @@ import { validateCinema } from '../dist/cinema/script.js';
 import { buildOperations, validateOperationsKpis } from '../dist/operations/build.js';
 import { activitiesCSV, recordActivities } from '../dist/operations/activities.js';
 import { importOperations } from '../dist/operations/import.js';
+import { planAgainstActual } from '../dist/operations/plan-actual.js';
 import { forecastTrucks } from '../dist/operations/truck-forecast.js';
 import { tryChanges } from '../dist/operations/try-changes.js';
 import { findProblems } from '../dist/operations/find-problems.js';
@@ -61,6 +62,7 @@ Usage:
   openflow3d import-operations <scenario.json> --operations ops.json [--trucks trucks.csv] [--orders orders.csv] -o <new-ops.json> [--start 2026-03-02] [--docks "D1=door-1,D2=door-2"] [--area id] [--json] [--strict]
                                booked trucks and order lines from a warehouse's own CSV exports, in place of those in ops.json;
                                every row that can't be used is listed with its line (--strict: then exit 1 and write nothing)
+  openflow3d plan-actual <scenario.json> --operations ops.json [--now s] [--until s] [--seed n] [--seeds 1-20] [--json]
   openflow3d forecast-trucks <scenario.json> --operations ops.json [--now s] [--until s] [--seed n] [--seeds 1-40] [--json]
                                will each booked truck leave on time? When it pulls away and its chance of being late,
                                from many runs on from the moment --now (seconds, default 0)
@@ -161,7 +163,7 @@ Errors are one line (or a list of scenario problems); --debug adds the stack tra
 
 const args = process.argv.slice(2);
 const cmd = args.shift();
-const COMMANDS = ['validate', 'run', 'check', 'compare', 'prove', 'verify', 'size', 'equip', 'schema', 'build', 'import', 'assets', 'models', 'deliver', 'import-operations', 'forecast-trucks', 'work-by-hour', 'try-changes', 'why-late', 'find-problems', 'maintenance', 'help'];
+const COMMANDS = ['validate', 'run', 'check', 'compare', 'prove', 'verify', 'size', 'equip', 'schema', 'build', 'import', 'assets', 'models', 'deliver', 'import-operations', 'forecast-trucks', 'plan-actual', 'work-by-hour', 'try-changes', 'why-late', 'find-problems', 'maintenance', 'help'];
 if (cmd === '--version' || cmd === '-v' || cmd === 'version') {
   if (args.length) fail(`${cmd} takes no arguments (got ${args.join(' ')})`);
   // A clone of main prints the same version as the npm release it follows, but can do more: say which it is.
@@ -209,6 +211,7 @@ const FOR = {
   run: ['duration', 'seed', 'every', 'csv', 'history', 'states', 'activities', 'json', 'strict', 'streams', 'operations'],
   check: ['duration', 'seed', 'json', 'strict', 'streams', 'operations'],
   'forecast-trucks': ['operations', 'now', 'until', 'seed', 'seeds', 'json'],
+  'plan-actual': ['operations', 'now', 'until', 'seed', 'seeds', 'json'],
   maintenance: ['operations', 'jobs', 'days', 'seeds', 'json'],
   'find-problems': ['operations', 'duration', 'seed', 'streams', 'json'],
   'why-late': ['operations', 'truck', 'duration', 'seed', 'seeds', 'no-fixes', 'json'],
@@ -1120,6 +1123,32 @@ switch (cmd) {
     const rows = [['Truck', 'Now', 'Leave by', 'Leaves (early / middle / latest)', 'Late', 'Never comes', ...(short ? ['Without some orders'] : [])]];
     for (const t of f.trucks) rows.push([t.id, t.now === 'at the door' ? `at ${t.door}` : t.now, clock(t.leaveBy), t.now === 'left' ? `left ${clock(t.leaves.middle)}` : [t.leaves.early, t.leaves.middle, t.leaves.latest].map(clock).join(' / '), pct(t.late), pct(t.missing), ...(short ? [pct(t.short)] : [])]);
     console.log(`${f.runs} runs on from ${clock(f.now)}; times are hours and minutes of simulated time. In brackets, the 95% range of each chance.`);
+    const w = rows[0].map((_, i) => Math.max(...rows.map((r) => r[i].length)));
+    for (const r of rows) console.log(`  ${r.map((c, i) => c.padEnd(w[i])).join('  ').trimEnd()}`);
+    break;
+  }
+  case 'plan-actual': {
+    const syntax = 'plan-actual <scenario.json> --operations ops.json [--now s] [--seeds 1-20]';
+    if (files.length !== 1) usage(`give one scenario file${files.length ? `, not ${files.length}` : ''}`, syntax);
+    if (!flags.operations) usage('give --operations, the file with the booked trucks', syntax);
+    let p;
+    try {
+      p = planAgainstActual(read(files[0]), operationsFlag(), { now: num('now'), until: num('until'), seed: num('seed'), seeds: flags.seeds === undefined ? undefined : seedList(flags.seeds) });
+    } catch (e) {
+      fail(e.message);
+    }
+    if (flags.json) {
+      console.log(JSON.stringify(p, null, 2));
+      break;
+    }
+    const clock = (t) => `${Math.floor(Math.round(t / 60) / 60)}:${String(Math.round(t / 60) % 60).padStart(2, '0')}`;
+    const n = Math.round(p.behind);
+    console.log(`At ${clock(p.now)}: ${n > 0 ? `${n} load${n === 1 ? '' : 's'} behind the bookings` : n < 0 ? `${-n} load${n === -1 ? '' : 's'} ahead of the bookings` : 'level with the bookings'}. Times are hours and minutes of simulated time.`);
+    if (n > 0) console.log(p.level.middle === undefined ? `Not level again by ${clock(p.until)} in most of ${p.runs} runs.` : `Level again about ${clock(p.level.middle)} (${p.runs} runs)${p.level.latest === undefined ? '' : `, by ${clock(p.level.latest)} in 9 of 10`}.`);
+    if (p.worst.behind >= 0.5 && p.worst.behind > p.behind + 0.5) console.log(`Furthest behind at ${clock(p.worst.t)}: ${Math.round(p.worst.behind)} loads.`);
+    // Every hour is enough to read; --json has every point.
+    const rows = [['Time', 'Booked', 'Done', 'Forecast (low / middle / high)']];
+    for (const x of p.points) if (x.t % 3600 === 0 || x.t === p.now || x.t === p.until) rows.push([`${clock(x.t)}${x.t === p.now ? ' now' : ''}`, String(Math.round(x.booked)), x.done === undefined ? '-' : String(x.done), x.forecast && x.t > p.now ? [x.forecast.low, x.forecast.middle, x.forecast.high].join(' / ') : '-']);
     const w = rows[0].map((_, i) => Math.max(...rows.map((r) => r[i].length)));
     for (const r of rows) console.log(`  ${r.map((c, i) => c.padEnd(w[i])).join('  ').trimEnd()}`);
     break;

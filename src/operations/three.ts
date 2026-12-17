@@ -1,11 +1,17 @@
 // openflow3d/operations/three (experimental): draws what openflow3d/operations adds.
 import { Group, type Matrix4 } from 'three';
+import { StorageAisle } from '../core/equipment/storage.js';
+import type { Load } from '../core/load.js';
 import type { EquipmentRenderer } from '../three/equipment.js';
 import { applyYawPitch, boxMatrix } from '../three/geometry.js';
 import { instanced } from '../three/handling.js';
-import type { FlowView } from '../three/view.js';
+import type { FlowView, ViewMarker } from '../three/view.js';
+import type { BuiltOperations } from './build.js';
+import { DOOR_COLORS, DOOR_STATUS, LATE_COLOR } from './door-look.js';
 import type { Problem } from './find-problems.js';
 import { PickArea } from './pick-area.js';
+import { STOCK_COLORS } from './stock-look.js';
+import { type DoorStatus, doorStates } from './site-state.js';
 
 const PICK_LEVEL = 0.55;
 
@@ -62,4 +68,37 @@ export function showProblem(view: FlowView, problem: Problem, opts: { /** Metres
   const [x, y, z] = problem.position;
   // From above and the side: for a door that isn't turned, from inside the hall.
   view.setCamera({ x: x + d * 0.6, y: y + d * 0.6, z: z + d * 0.55 }, { x, y: y + 1, z });
+}
+
+/**
+ * The colours of `<StockView>` for the loads in the racks, for the `colorOf`
+ * option of a view: held stock apart, and with an item chosen, that item
+ * standing out from the rest. `item` is asked for each frame. Other loads keep
+ * their own colour.
+ */
+export function stockColors(item: () => string | undefined = () => undefined): (load: Load) => number | undefined {
+  return (load) => {
+    const aisle = load.holder;
+    if (!(aisle instanceof StorageAisle) || aisle.locate(load)?.at !== 'slot') return undefined;
+    const want = item();
+    if (want !== undefined) return load.data.sku === want ? (aisle.heldFor(load) === undefined ? STOCK_COLORS.item : STOCK_COLORS.held) : STOCK_COLORS.faded;
+    return aisle.heldFor(load) === undefined ? STOCK_COLORS.stock : STOCK_COLORS.held;
+  };
+}
+
+/**
+ * A label over every dock door with the state `<DoorBoard>` shows, for
+ * `view.setMarkers(doorMarkers(site))`. With a timeline give a function,
+ * `() => timeline.context`. Late doors are red and say so.
+ */
+export function doorMarkers(site: BuiltOperations | (() => BuiltOperations), opts: { /** Names in another language. */ status?: Partial<Record<DoorStatus, string>>; late?: string } = {}): () => ViewMarker[] {
+  return () => {
+    const s = typeof site === 'function' ? site() : site;
+    return doorStates(s).map((d, i) => {
+      const at = s.doors[i]!.frame.origin;
+      const name = opts.status?.[d.status] ?? DOOR_STATUS[d.status];
+      const work = d.total ? ` ${d.done}/${d.total}` : '';
+      return { at: { x: at.x, y: at.y + 4.6, z: at.z }, text: `${d.id}: ${name}${d.truck === undefined ? '' : ` ${d.truck}`}${work}${d.late ? ` (${opts.late ?? 'late'})` : ''}`, color: d.late ? LATE_COLOR : DOOR_COLORS[d.status] };
+    });
+  };
 }

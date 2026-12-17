@@ -253,6 +253,25 @@ Not linked: the orders that goods-to-person stations pick from totes, trucks at
 docks the operations file doesn't name, and, in a run with `loadHistory: 0`,
 loads to the truck or pallet they came from.
 
+## Stock held back
+
+Some stock is in the rack but can't be picked: damaged, or waiting for a check.
+
+```json
+"stock": { "aisle-1": { "hold": [
+  { "reason": "damaged", "share": 0.02 },
+  { "reason": "quality check", "skus": ["SKU-0003"], "until": 7200 }
+] } }
+```
+
+`share` is of the loads the aisle starts with, drawn at random; `skus` takes all
+loads of those items. Picking passes them over until `until`, or for good. They
+still take up places and are still moved out of the way in a rack two deep. An
+order line for an item of which all stock is held waits, as for one out of stock.
+
+This is for storage aisles with a `fill`. The places of a pick area don't run
+out, so they can't be held. In code: `aisle.hold(load, reason)`.
+
 ## Your own trucks and orders
 
 `openflow3d import-operations` reads booked trucks and order lines from CSV, as a
@@ -308,6 +327,22 @@ haven't come yet (`sim.reseed`). Work already under way keeps the end it had.
 
 `now` is a moment of the simulated day. It doesn't read which trucks have really
 come to a real site; the forecast is as good as the model and its bookings.
+
+## Plan against actual
+
+```sh
+openflow3d plan-actual truck-yard.json --operations truck-yard-operations.json --now 9000
+```
+
+`planAgainstActual` adds up the loads of all booked trucks with a `leaveBy`:
+those booked, those done by `now`, and a forecast over 20 runs on from there. A
+load counts as booked when its truck has to have left, so being ahead is normal,
+and being behind means that trucks are late. An order counts with the truck it
+was first planned on, and as done on any.
+
+It gives how far `behind` the work is now, when it is `level` again, how often it
+`never` is before the runs stop, and the `worst` point still to come: a site can
+be ahead now and far behind an hour later. `<PlanChart plan={...} />` draws it.
 
 ## Needed against possible
 
@@ -459,6 +494,53 @@ hour or so that is on the safe side. Other equipment is only listed, as nothing 
 
 It is a sum, not a run. To see what such a day would be like, give its `changes`
 to `tryChanges`.
+
+## Screens
+
+`openflow3d/operations/react` (React 18 and 19) has screens that follow a view:
+
+```tsx
+import { OpenFlowView } from 'openflow3d/react';
+import { DoorBoard, TruckLists } from 'openflow3d/operations/react';
+import { doorMarkers } from 'openflow3d/operations/three';
+
+const timeline = operationsTimeline(scenario, operations);
+const site = () => timeline.context;
+
+<OpenFlowView source={timeline} onReady={(view) => view.setMarkers(doorMarkers(site))}>
+  <DoorBoard site={site} />
+  <TruckLists site={site} forecast={forecastTrucks(scenario, operations).trucks} />
+</OpenFlowView>;
+```
+
+- **`<DoorBoard>`**: a card per door: free, booked, backing up, unloading, loading, ready to leave, blocked, pulling away, closed or out of order; its truck, loads done, when that has to leave, when it can be ready at the soonest, and the next truck. `onSelect` makes the cards buttons.
+- **`<TruckLists>`**: the booked trucks, inbound on the left and outbound on the right. A truck that does both is one row, joined by a line. With `forecast` it shows the chance that each leaves late; `keep` leaves out those long gone.
+- **`<OrderProgressChart>`**: how many orders are planned, being picked, picked, at the door, on the truck and shipped, and how many are late: a row for each service level, or with `by` each `"wave"` or `"truck"`. As data: `orderProgress`.
+- **`<PlanChart>`**: [plan against actual](#plan-against-actual), with the forecast as a line and the range of 8 in 10 runs. It doesn't follow the view: give it a new `plan` when you want it later in the day. Arrow keys read it, and a button shows it as a table.
+- **`<StockView>`**: every place of every storage aisle, full or free, with [held stock](#stock-held-back) hatched. Choose an item and it stands out from the rest. As data: `stockState`. For the same colours in 3D, give the view `colorOf={stockColors(() => item)}` from `openflow3d/operations/three`.
+- **`<Inspector>`**: all about one truck, order, person or vehicle: what it does now, what happened when, and what it has to do with the others. As data: `inspect`.
+- **`doorMarkers`**: the same states as labels over the doors in 3D.
+
+The inspector shows what you choose, such as a truck clicked on the door board,
+and passes on clicks on the names in it: from a truck to an order, to who picked it.
+
+```tsx
+const [what, setWhat] = useState<Inspected | null>(null);
+
+<DoorBoard site={site} onSelect={(door) => door.truck && setWhat({ truck: door.truck })} />
+<TruckLists site={site} onSelect={(truck) => setWhat({ truck: truck.id, at: truck.at })} />
+<Inspector site={site} what={what} onWhat={setWhat} />
+```
+
+It lists tasks if the site records them: `operationsTimeline(scenario, operations,
+{ activities: true })`. Other choices are `{ order: 'orders/12' }`, `{ worker:
+'pickers/person/0' }` and `{ worker: 'forklifts/vehicle/2' }`.
+
+"Late" is a truck that left after its `leaveBy`, is still here after it, or can't
+be ready by then even with nothing in the way. `site` is what `buildOperations`
+gives; with a timeline pass a function, as going back builds it again. All text
+can be translated with `strings`. `doorStates` and `truckStates`
+(`openflow3d/operations`) give the same as data.
 
 ## In 3D
 

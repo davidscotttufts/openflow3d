@@ -114,6 +114,17 @@ describe.skipIf(!built)('openflow3d --operations', () => {
     }
   }, 120_000);
 
+  it('plan-actual says how far the work is behind its bookings, and how far it still gets', async () => {
+    const args = ['plan-actual', site, '--operations', ops, '--now', '9000', '--seeds', '1-3'];
+    const r = await cli(...args);
+    expect(r.code).toBe(0);
+    expect(r.out).toMatch(/^At 2:30: \d+ loads? (ahead of|behind) the bookings/);
+    expect(r.out).toMatch(/2:30 now/);
+    const j = JSON.parse((await cli(...args, '--json')).out);
+    expect(j).toMatchObject({ now: 9000, runs: 3 });
+    expect((await cli('plan-actual', site)).err).toMatch(/give --operations/);
+  }, 120_000);
+
   it('runs the forklift example\'s checks', async () => {
     const r = await cli('check', path('examples/operations/forklift-crew.json'), '--operations', path('examples/operations/forklift-crew-operations.json'));
     expect(r.out + r.err).not.toMatch(/fail/i);

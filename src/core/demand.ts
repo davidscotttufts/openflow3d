@@ -434,7 +434,7 @@ export class PickRelease {
       this.skus.clear();
       const aisles: unknown[] = this.opts.storage;
       for (const l of sim.loads)
-        if (aisles.includes(l.holder) || (l.dest != null && this.opts.storage.some((a) => a.id === l.dest)))
+        if (aisles.includes(l.holder) ? (l.holder as StorageAisle).heldFor(l) === undefined : (l.dest != null && this.opts.storage.some((a) => a.id === l.dest)))
           try {
             this.skus.add(this.skuOf(l));
           } catch {

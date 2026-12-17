@@ -60,6 +60,10 @@
       "types": "./dist/operations/index.d.ts",
       "import": "./dist/operations/index.js"
     },
+    "./operations/react": {
+      "types": "./dist/operations/react/index.d.ts",
+      "import": "./dist/operations/react/index.js"
+    },
     "./operations/three": {
       "types": "./dist/operations/three.d.ts",
       "import": "./dist/operations/three.js"

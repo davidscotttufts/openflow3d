@@ -212,6 +212,11 @@ export class ShipPlan implements DoorPlan {
     return d?.gone ? d.behind : undefined;
   }
 
+  /** Orders planned on this truck now, those on board included. */
+  planned(truck: string): number | undefined {
+    return this.byTruck.get(truck)?.records.size;
+  }
+
   /** What was promised and done for an order, if this plan has it. */
   recordFor(order: Order): ShipRecord | undefined {
     return this.byOrder.get(order);

@@ -255,6 +255,7 @@ export class StorageAisle implements FlowNode {
   private readonly targetSlot = new Map<Load, number>();
   private readonly claimed = new Set<Load>();
   private readonly requested = new Set<Load>();
+  private readonly held = new WeakMap<Load, string>();
 
   private readonly infeed: Load[] = [];
   private readonly outfeed: Load[] = [];
@@ -636,10 +637,33 @@ export class StorageAisle implements FlowNode {
     return out;
   }
 
-  /** Loads currently stored in slots and not yet requested for retrieval. */
+  /** Places with nothing in them and nothing on its way to them. */
+  get freePlaces(): number {
+    return this.freeUnreserved();
+  }
+
+  /**
+   * Hold a load back, such as a damaged one: `retrieveWhere` and `available`
+   * pass it over until `unhold`. One already requested still comes out, and
+   * `retrieve` still fetches it.
+   */
+  hold(load: Load, reason: string): void {
+    this.held.set(load, reason);
+  }
+
+  unhold(load: Load): void {
+    this.held.delete(load);
+  }
+
+  /** Why a load is held back, if it is. */
+  heldFor(load: Load): string | undefined {
+    return this.held.get(load);
+  }
+
+  /** Loads currently stored in slots, not yet requested for retrieval and not held back. */
   available(): Load[] {
     const out: Load[] = [];
-    for (const l of this.slots) if (l && !this.requested.has(l)) out.push(l);
+    for (const l of this.slots) if (l && !this.requested.has(l) && !this.held.has(l)) out.push(l);
     return out;
   }
 
@@ -665,7 +689,7 @@ export class StorageAisle implements FlowNode {
       const candidates: RetrieveOption[] = [];
       for (let i = 0; i < this.slots.length; i++) {
         const l = this.slots[i];
-        if (!l || this.requested.has(l) || !match(l)) continue;
+        if (!l || this.requested.has(l) || this.held.has(l) || !match(l)) continue;
         const a = this.slotAddress(i);
         const sh = this.shuttleList[a.level] as Shuttle;
         if (sh.down) continue;
@@ -686,7 +710,7 @@ export class StorageAisle implements FlowNode {
     let bestScore = Infinity;
     for (let i = 0; i < this.slots.length; i++) {
       const l = this.slots[i];
-      if (!l || this.requested.has(l) || !match(l)) continue;
+      if (!l || this.requested.has(l) || this.held.has(l) || !match(l)) continue;
       const a = this.slotAddress(i);
       const sh = this.shuttleList[a.level] as Shuttle;
       if (sh.down) continue;
