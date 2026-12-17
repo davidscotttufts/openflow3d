@@ -5849,6 +5849,16 @@
       "differences: PairedDifference[]",
       "name: string"
     ],
+    "compareSites": [
+      "(variants: readonly SiteVariant[], opts?: CompareSitesOptions) => SiteComparison"
+    ],
+    "CompareSitesOptions": [
+      "duration?: number",
+      "level?: number",
+      "seeds?: readonly number[]",
+      "streams?: \"shared\" | \"separate\"",
+      "warmup?: number"
+    ],
     "compareStaffing": [
       "(scenario: unknown, operations: unknown, changes: readonly Change[], opts?: CompareStaffingOptions) => StaffingResult"
     ],
@@ -6309,6 +6319,9 @@
       "floor?: boolean | RecordFloorOptions",
       "policy?: (kind: PolicyKind, id: string) => object | undefined"
     ],
+    "operationsChecks": [
+      "(scenario: unknown, operations: unknown) => StaticCheck[]"
+    ],
     "operationsJsonSchema": [
       "Record<string, unknown>"
     ],
@@ -6589,6 +6602,11 @@
       "staged?: number",
       "truck: string"
     ],
+    "SiteComparison": [
+      "duration: number",
+      "results: { name: string; differences: PairedDifference[]; }[]",
+      "seeds: number[]"
+    ],
     "SiteLinks": [
       "new (sim: Simulation, opts?: RecordLinksOptions) => SiteLinks",
       "dropped: number",
@@ -6598,6 +6616,11 @@
       "sim: Simulation",
       "step: () => void",
       "truck: (id: string) => LinkedTruck | undefined"
+    ],
+    "SiteVariant": [
+      "name: string",
+      "operations?: unknown",
+      "scenario: unknown"
     ],
     "StaffCrew": [
       "id: string",

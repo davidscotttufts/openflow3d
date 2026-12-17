@@ -16,7 +16,7 @@ Open work for openflow3d, as of December 16, 2026. The current state is in [STAT
 - [ ] A 90° corner between two belts passes about 71% of a full belt's rate and an arc of 1 m radius 84%, because loads turn as rigid boxes about their centre (docs/equipment.md, "Capacity")
 - [ ] In a full recirculating ring whose loads differ in size, two loads can briefly overlap at a right-angle corner: 4 of 48,000 one-second samples over 40 ring layouts, all in one layout and at one corner (3 before the junction rule changed). The same layouts lock up in 3 of 40 cases when the ring is filled faster than its stations empty it
 - [x] Loads overlapping at a buffer's output and at a 2-place station: both were layouts whose places were too tight for the loads, or a buffer drawn over its output track. Stations and buffers now warn
-- [ ] Operations files work with `run`, `check` and `validate`, not yet with `prove`, `compare` or `build`. `check` doesn't trace the destinations of booked trucks' loads and picked orders beforehand; a load that can't be routed still shows in the run
+- [ ] Operations files work with `run`, `check`, `validate` and `compare`, not yet with `prove` or `build`
 
 ## Needs the maintainer
 

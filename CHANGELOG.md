@@ -30,6 +30,7 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
   - `handover` and `handoverPage`, and `openflow3d handover`: one page to print at the end of a shift, with where the site stands, what to do first, doors, trucks, late orders and the hours ahead.
   - `<EquipmentCheck>`: one machine in 3D with numbered points, beside a checklist of them. Without React: `EquipmentViewer` and `equipmentModel` in `openflow3d/operations/three`.
   - Colours on the floor for where people and vehicles went, where vehicles waited for each other, and which rack bays were picked from: `floorHeat` in `openflow3d/operations/three`, `<FloorHeatBar>` with buttons and a legend, and the option `floor` of `buildOperations`, `runOperations` and `operationsTimeline`.
+  - `openflow3d compare --operations` compares whole sites, each with its operations file (`compareSites`), and `openflow3d check --operations` also follows where booked trucks' loads and picked orders are sent (`operationsChecks`).
   - In the 3D view: `follow` keeps the camera on a person, vehicle or truck and thins out the racks in front of it (`seeThrough`), `taskLabels` and `showPaths` show what each one does and where it is going, and `zoneNames` writes names over the parts of the hall. `<SiteOverlay>` does all of these. As data: `positionOf` and `plannedPath`.
   - `TruckDock.blocked` and `DockDoor.work`.
   - `ShipRecord.promised`: the truck an order was first planned on.

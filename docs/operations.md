@@ -15,6 +15,21 @@ npx openflow3d check truck-yard.json --operations truck-yard-operations.json
 npx openflow3d validate truck-yard.json --operations truck-yard-operations.json
 ```
 
+`check` also follows where booked trucks' loads and picked orders are sent, and
+fails if nothing leads there (`operationsChecks` in code).
+
+To compare whole sites, give `compare` one operations file for each scenario, in
+the same order, or a single file for all of them:
+
+```sh
+npx openflow3d compare a.json b.json --operations a-ops.json,b-ops.json --seeds 1-10
+```
+
+It compares the KPIs of both files. Orders and failures have random numbers of
+their own by default here, so that both sites see the same ones
+(`--streams shared` for the other way). In code this is `compareSites`. For one
+change to one site, [`try-changes`](#what-if) is shorter.
+
 The examples are in [`examples/operations/`](../examples/operations): a day of
 booked trucks at three doors (`truck-yard`), people picking orders
 (`person-to-goods`), orders promised a truck and picked in waves

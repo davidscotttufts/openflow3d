@@ -44,10 +44,11 @@ const r3 = (x: number) => (x > 0 && x < 5e-4 ? +x.toPrecision(2) : Math.round(x 
  */
 export function staticChecks(scenario: unknown): StaticCheck[] {
   const spec = assertScenario(scenario);
-  return [reachable(spec), timeStep(spec)];
+  return [reachableCheck(spec), timeStep(spec)];
 }
 
-function reachable(spec: ScenarioSpec): StaticCheck {
+/** The `reachable` check, with loads that something beside the scenario sends in. `spec` has to be valid. */
+export function reachableCheck(spec: ScenarioSpec, more: readonly { owner: string; entry: string; load: LoadSpec }[] = []): StaticCheck {
   const sim = new Simulation({ seed: spec.seed, dt: spec.dt });
   buildScenario(sim, spec);
   const byId = new Map<string, FlowNode>();
@@ -114,6 +115,7 @@ function reachable(spec: ScenarioSpec): StaticCheck {
         break;
     }
   }
+  for (const m of more) checkLoad(m.owner, m.entry, m.load);
   for (const [i, d] of (spec.demand ?? []).entries()) {
     for (const a of d.release.from) {
       const seen = from(a);
