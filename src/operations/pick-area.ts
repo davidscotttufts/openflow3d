@@ -355,7 +355,7 @@ export class PickArea implements FlowNode {
       m.stat('orders.cycleTime').add(sim.time - o.createdAt);
       if (this.opts.output) {
         const made = typeof this.opts.load === 'function' ? this.opts.load(o) : this.opts.load;
-        this.ready.push({ kind: 'tote', length: 0.6, width: 0.4, height: 0.3, ...made, data: { ...made?.data, order: o.id, ...(o.stream !== undefined && { orderStream: o.stream }) } });
+        this.ready.push({ kind: 'tote', length: 0.6, width: 0.4, height: 0.3, ...made, data: { ...made?.data, order: o.ref ?? o.id, ...(o.stream !== undefined && { orderStream: o.stream }) } });
       }
     }
   }

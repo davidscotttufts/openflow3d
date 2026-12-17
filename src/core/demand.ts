@@ -149,6 +149,8 @@ export interface Order {
   id: number;
   /** Id of the `OrderStream` it came from. Each stream numbers its orders from 1. */
   stream?: string;
+  /** Its number in the system it was imported from, e.g. "SO-1042". */
+  ref?: string;
   createdAt: number;
   lines: OrderLine[];
   completedAt?: number;

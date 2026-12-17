@@ -46,6 +46,23 @@ describe.skipIf(!built)('openflow3d --operations', () => {
     }
   }, 120_000);
 
+  it('import-operations writes a file that runs, lists the rows left out, and with --strict writes nothing', async () => {
+    const { existsSync, mkdtempSync, rmSync } = await ((m: string) => import(m) as Promise<any>)('node:fs');
+    const dir = mkdtempSync('/tmp/of3d-import-');
+    const ship = path('examples/operations/ship-waves.json');
+    const args = ['import-operations', ship, '--operations', path('examples/operations/ship-waves-operations.json'), '--trucks', path('examples/operations/import/trucks.csv'), '--orders', path('examples/operations/import/orders.csv'), '--docks', 'D1=door-1,D2=door-2', '--start', '2026-03-02 06:00'];
+    try {
+      const r = await cli(...args, '-o', `${dir}/ops.json`);
+      expect(r.code).toBe(0);
+      expect(r.err).toContain('trucks.csv:10: there is no dock "D7"');
+      expect((await cli('validate', ship, '--operations', `${dir}/ops.json`, '--strict')).code).toBe(0);
+      const strict = await cli(...args, '-o', `${dir}/strict.json`, '--strict');
+      expect([strict.code, existsSync(`${dir}/strict.json`)]).toEqual([1, false]);
+    } finally {
+      rmSync(dir, { recursive: true });
+    }
+  }, 120_000);
+
   it('runs the forklift example\'s checks', async () => {
     const r = await cli('check', path('examples/operations/forklift-crew.json'), '--operations', path('examples/operations/forklift-crew-operations.json'));
     expect(r.out + r.err).not.toMatch(/fail/i);

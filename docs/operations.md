@@ -244,6 +244,39 @@ Not linked: the orders that goods-to-person stations pick from totes, trucks at
 docks the operations file doesn't name, and, in a run with `loadHistory: 0`,
 loads to the truck or pallet they came from.
 
+## Your own trucks and orders
+
+`openflow3d import-operations` reads booked trucks and order lines from CSV, as a
+yard, transport or warehouse system exports them, and writes a new operations file:
+
+```sh
+openflow3d import-operations site.json --operations ops.json \
+  --trucks trucks.csv --orders orders.csv \
+  --docks "D1=door-1,D2=door-2" --start "2026-03-02 06:00" -o monday.json
+openflow3d run site.json --operations monday.json
+```
+
+`ops.json` says how the site is run: staging, pick areas, shipping. The trucks in
+the file replace **all** its booked trucks, with their `late` and `noShow`, and
+the orders replace those of the pick area. In code it is `importOperations`.
+
+- **Trucks,** one a row: the truck and its arrival, and if there are such columns its door, time to leave by, direction, and loads (`loads`, and `takes` for those it leaves with).
+- **Orders,** one line a row: the order and item, and if there are such columns the time it came in and the truck it goes on. Without a time, all orders are there from the start.
+- **Columns** are found by their usual names ("Dock Door", "ETA", "Order No"). The command lists those it read nothing from. In code, `columns` names them yourself.
+- **Times** are `2026-03-02 14:30`, with or without an offset, `14:30` on the first day, or seconds. Dates such as 02/03/2026 are refused, as they can mean two days. Time 0 is `--start`, or midnight before the earliest date in the files.
+- **Nothing is guessed.** A row that can't be used is left out and listed with its line and the reason: an unknown door, a truck listed twice or too big for the door, a time that can't be read. An order for a truck that isn't booked stays, and goes on the first truck that can take it. With `--strict` any such row means nothing is written.
+
+Quantities of order lines aren't used: a line is one stop of a picker. An order
+list can also be written by hand, as `list` in place of `rate` and `skus`:
+
+```json
+"orders": [{ "area": "picks", "shipping": "ship", "list": [
+  { "id": "SO-1042", "at": 600, "skus": ["SKU-0007", "SKU-0031"], "truck": "north-1" }
+] }]
+```
+
+`examples/operations/import/` has invented exports for the `ship-waves` site.
+
 ## In 3D
 
 `DockDoor`s are drawn as docks, and staged loads stand on the floor; the area

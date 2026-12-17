@@ -1,4 +1,5 @@
 import { assertKnownKeys } from '../core/keys.js';
+import { csvRows, delimiterOf } from './csv.js';
 import type { HistoryRow, Simulation } from '../core/simulation.js';
 
 /** One event of a load, as recorded with `recordHistory` or read from a log. */
@@ -132,20 +133,6 @@ export function toXes(events: readonly LogEvent[], opts: LogOptions = {}): strin
   return out.join('\n');
 }
 
-/** The delimiter of a CSV header line: the most frequent of comma, semicolon and tab outside quotes. */
-function delimiterOf(text: string): string {
-  const counts: Record<string, number> = { ',': 0, ';': 0, '\t': 0 };
-  let q = false;
-  for (let i = 0; i < text.length; i++) {
-    const c = text[i]!;
-    if (c === '"') q = !q;
-    else if (!q && (c === '\n' || c === '\r')) break;
-    else if (!q && c in counts) counts[c]!++;
-  }
-  const [best, n] = Object.entries(counts).sort((x, y) => y[1] - x[1])[0]!;
-  return n > 0 ? best : ',';
-}
-
 /** True if the text is a JSON list (a CSV whose first header starts with "[" is not). */
 function isJsonList(text: string): boolean {
   try {
@@ -153,41 +140,6 @@ function isJsonList(text: string): boolean {
   } catch {
     return false;
   }
-}
-
-/** CSV rows with the 1-based line each starts on. Throws on an unclosed quote. */
-function csvRows(text: string, sep: string): { cells: string[]; line: number }[] {
-  const rows: { cells: string[]; line: number }[] = [];
-  let row: string[] = [];
-  let cell = '';
-  let q = false;
-  let line = 1;
-  let rowLine = 1;
-  let quoteLine = 1;
-  for (let i = 0; i < text.length; i++) {
-    const c = text[i]!;
-    if (q) {
-      if (c === '"' && text[i + 1] === '"') (cell += '"'), i++;
-      else if (c === '"') q = false;
-      else {
-        if (c === '\n') line++;
-        cell += c;
-      }
-    } else if (c === '"') (q = true), (quoteLine = line);
-    else if (c === sep) row.push(cell), (cell = '');
-    else if (c === '\n' || c === '\r') {
-      if (c === '\r' && text[i + 1] === '\n') i++;
-      row.push(cell);
-      if (row.some((x) => x !== '')) rows.push({ cells: row, line: rowLine });
-      row = [];
-      cell = '';
-      rowLine = ++line;
-    } else cell += c;
-  }
-  if (q) throw new Error(`readEventLog: line ${quoteLine}: a quoted field is never closed`);
-  row.push(cell);
-  if (row.some((x) => x !== '')) rows.push({ cells: row, line: rowLine });
-  return rows;
 }
 
 /** Seconds as a plain number (also 1e3, .5, -2). */
@@ -262,7 +214,7 @@ export function readEventLog(text: string): LogEvent[] {
     const t0 = minOf(raw.map((r) => r.ms));
     out = raw.map((r) => ({ t: (r.ms - t0) / 1000, load: r.load, kind: r.kind, at: r.at, event: r.event }));
   } else {
-    const [head, ...rows] = csvRows(text, delimiterOf(text));
+    const [head, ...rows] = csvRows(text, delimiterOf(text), 'readEventLog');
     if (!head) return [];
     const lower = head.cells.map((h) => h.trim().toLowerCase());
     const col = (k: keyof LogEvent) => lower.findIndex((h) => ALIASES[k].includes(h));
