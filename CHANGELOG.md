@@ -30,6 +30,7 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
   - `handover` and `handoverPage`, and `openflow3d handover`: one page to print at the end of a shift, with where the site stands, what to do first, doors, trucks, late orders and the hours ahead.
   - `<EquipmentCheck>`: one machine in 3D with numbered points, beside a checklist of them. Without React: `EquipmentViewer` and `equipmentModel` in `openflow3d/operations/three`.
   - Colours on the floor for where people and vehicles went, where vehicles waited for each other, and which rack bays were picked from: `floorHeat` in `openflow3d/operations/three`, `<FloorHeatBar>` with buttons and a legend, and the option `floor` of `buildOperations`, `runOperations` and `operationsTimeline`.
+  - Battery swaps: `battery.swap` gives a low vehicle a charged battery instead of charging it, from as many spares as there are.
   - Orders on pallets: `staging.pallets` puts the orders for one truck together at its door, so a pallet takes one place, one of the truck's loads and one loading time.
   - `sweepSite` and `optimizeSite`: `evaluateBatch` and `optimize` for a scenario with its operations file. A variable's path that starts with `operations.` is in that file.
   - The activity log also records machines: shuttles and lifts, sorters, palletizers and depalletizers, workstations, and loads going into and out of trucks. A row's `work` says which (`Activity.work`), and the CSV has it as its last column. It keeps the newest 250,000 tasks instead of 100,000.

@@ -35,7 +35,7 @@ export { DockDoor, type DockDoorOptions, type DoorPlan } from './dock-door.js';
 export { Staging, type OrderPallets, type StagingOptions } from './staging.js';
 export { ShipPlan, type ServiceLevel, type ShipPlanOptions, type ShipRecord } from './ship-plan.js';
 export type { DoorClosure, Truck, TruckAppointment, TruckVisit } from './truck.js';
-export { ManagedFleet, type FleetBattery, type FleetDrivers, type ManagedFleetOptions, type VehicleAway } from './managed-fleet.js';
+export { ManagedFleet, type BatterySwap, type FleetBattery, type FleetDrivers, type ManagedFleetOptions, type VehicleAway } from './managed-fleet.js';
 export { TruckYard, yardsOf, type TruckYardOptions } from './yard.js';
 export { PickArea, pickAreasOf, type PickAreaOptions, type PickPlace } from './pick-area.js';
 export type { AppointmentSpec, CrewNeedsSpec, DoorSpec, FleetNeedsSpec, ListedOrder, OperationsSpec, PickAreaSpec, PickOrdersSpec, ShippingSpec, YardSpec } from './spec.js';

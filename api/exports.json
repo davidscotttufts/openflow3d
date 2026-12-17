@@ -921,6 +921,7 @@
     "applyChanges": "function",
     "AppointmentSpec": "interface",
     "assertOperations": "function",
+    "BatterySwap": "interface",
     "buildOperations": "function",
     "BuiltOperations": "interface",
     "Chance": "interface",
