@@ -5905,6 +5905,14 @@
       "mode?: \"both\"",
       "staging?: StagingOptions"
     ],
+    "findProblems": [
+      "(scenario: unknown, operations?: unknown, opts?: FindProblemsOptions) => Problems"
+    ],
+    "FindProblemsOptions": [
+      "duration?: number",
+      "seed?: number",
+      "streams?: \"shared\" | \"separate\""
+    ],
     "FleetBattery": [
       "chargeTime: number",
       "chargers: readonly string[]",
@@ -6208,6 +6216,25 @@
       "changes: Change[]",
       "name: string"
     ],
+    "Problem": [
+      "evidence: Record<string, number>",
+      "from: number",
+      "kind: ProblemKind",
+      "level: 2 | 1 | 3",
+      "place?: string",
+      "position?: [x: number, y: number, z: number]",
+      "seconds: number",
+      "to: number",
+      "what: string"
+    ],
+    "ProblemKind": [
+      "\"idle\" | \"blocked\" | \"late\" | \"left behind\" | \"short-handed\" | \"congested\""
+    ],
+    "Problems": [
+      "duration: number",
+      "problems: Problem[]",
+      "seed: number"
+    ],
     "recordActivities": [
       "(sim: Simulation, opts?: RecordActivitiesOptions) => ActivityLog"
     ],
@@ -6270,6 +6297,7 @@
       "order: Order",
       "picked?: number",
       "placed: number",
+      "promised: string",
       "released?: number",
       "service: string",
       "shipBy: number",
@@ -6466,6 +6494,9 @@
   "./operations/three": {
     "pickAreaRenderer": [
       "EquipmentRenderer"
+    ],
+    "showProblem": [
+      "(view: FlowView, problem: Problem, opts?: { distance?: number; }) => void"
     ]
   }
 }

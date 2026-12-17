@@ -3,6 +3,8 @@ import { Group, type Matrix4 } from 'three';
 import type { EquipmentRenderer } from '../three/equipment.js';
 import { applyYawPitch, boxMatrix } from '../three/geometry.js';
 import { instanced } from '../three/handling.js';
+import type { FlowView } from '../three/view.js';
+import type { Problem } from './find-problems.js';
 import { PickArea } from './pick-area.js';
 
 const PICK_LEVEL = 0.55;
@@ -45,3 +47,19 @@ export const pickAreaRenderer: EquipmentRenderer = (node, ctx) => {
   g.add(instanced([boxMatrix(dx - 1.2, 0, dz - 0.8, dx - 0.6, 0.9, dz + 0.8)], ctx.material(t.station)));
   return { object: g };
 };
+
+/**
+ * Take a view to a problem from `findProblems`: to the moment it began to be at
+ * its worst, looking at where that was. The view must show the same site with
+ * the same seed, from a timeline (`operationsTimeline`) so that it can go back.
+ * A problem without a place keeps the camera where it is.
+ */
+export function showProblem(view: FlowView, problem: Problem, opts: { /** Metres from the place. Default 14. */ distance?: number } = {}): void {
+  const d = opts.distance ?? 14;
+  if (!(typeof d === 'number' && Number.isFinite(d) && d > 0)) throw new RangeError(`showProblem: distance must be a number of metres above 0, not ${String(d)}`);
+  view.seek(problem.from);
+  if (!problem.position) return;
+  const [x, y, z] = problem.position;
+  // From above and the side: for a door that isn't turned, from inside the hall.
+  view.setCamera({ x: x + d * 0.6, y: y + d * 0.6, z: z + d * 0.55 }, { x, y: y + 1, z });
+}

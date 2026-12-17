@@ -33,6 +33,7 @@ import { activitiesCSV, recordActivities } from '../dist/operations/activities.j
 import { importOperations } from '../dist/operations/import.js';
 import { forecastTrucks } from '../dist/operations/truck-forecast.js';
 import { tryChanges } from '../dist/operations/try-changes.js';
+import { findProblems } from '../dist/operations/find-problems.js';
 import { whyLate } from '../dist/operations/why-late.js';
 import { workByHour } from '../dist/operations/work-by-hour.js';
 import { validateOperations } from '../dist/operations/validate.js';
@@ -64,6 +65,9 @@ Usage:
                                from many runs on from the moment --now (seconds, default 0)
   openflow3d work-by-hour <scenario.json> [--operations ops.json] [--duration s] [--every 3600] [--seeds 1-8] [--json]
                                people and vehicles needed against possible in each hour, and the work carried to the next
+  openflow3d find-problems <scenario.json> [--operations ops.json] [--seed n] [--duration s] [--streams separate] [--json]
+                               what went wrong in a run, worst first: late trucks, orders left behind, too few people or
+                               vehicles, blocked or congested places, idle crews; each with when and where (docs/operations.md)
   openflow3d why-late <scenario.json> --operations ops.json [--truck id] [--seed n] [--seeds 1-10] [--duration s] [--no-fixes] [--json]
                                the steps that made a truck late (default: the latest one) and the trucks before it that did, what
                                waited because of it, and the smallest changes that get it away in time (docs/operations.md)
@@ -153,7 +157,7 @@ Errors are one line (or a list of scenario problems); --debug adds the stack tra
 
 const args = process.argv.slice(2);
 const cmd = args.shift();
-const COMMANDS = ['validate', 'run', 'check', 'compare', 'prove', 'verify', 'size', 'equip', 'schema', 'build', 'import', 'assets', 'models', 'deliver', 'import-operations', 'forecast-trucks', 'work-by-hour', 'try-changes', 'why-late', 'help'];
+const COMMANDS = ['validate', 'run', 'check', 'compare', 'prove', 'verify', 'size', 'equip', 'schema', 'build', 'import', 'assets', 'models', 'deliver', 'import-operations', 'forecast-trucks', 'work-by-hour', 'try-changes', 'why-late', 'find-problems', 'help'];
 if (cmd === '--version' || cmd === '-v' || cmd === 'version') {
   if (args.length) fail(`${cmd} takes no arguments (got ${args.join(' ')})`);
   // A clone of main prints the same version as the npm release it follows, but can do more: say which it is.
@@ -201,6 +205,7 @@ const FOR = {
   run: ['duration', 'seed', 'every', 'csv', 'history', 'states', 'activities', 'json', 'strict', 'streams', 'operations'],
   check: ['duration', 'seed', 'json', 'strict', 'streams', 'operations'],
   'forecast-trucks': ['operations', 'now', 'until', 'seed', 'seeds', 'json'],
+  'find-problems': ['operations', 'duration', 'seed', 'streams', 'json'],
   'why-late': ['operations', 'truck', 'duration', 'seed', 'seeds', 'no-fixes', 'json'],
   'try-changes': ['operations', 'changes', 'duration', 'seeds', 'json'],
   'work-by-hour': ['operations', 'duration', 'every', 'seeds', 'json'],
@@ -1112,6 +1117,41 @@ switch (cmd) {
     console.log(`${f.runs} runs on from ${clock(f.now)}; times are hours and minutes of simulated time. In brackets, the 95% range of each chance.`);
     const w = rows[0].map((_, i) => Math.max(...rows.map((r) => r[i].length)));
     for (const r of rows) console.log(`  ${r.map((c, i) => c.padEnd(w[i])).join('  ').trimEnd()}`);
+    break;
+  }
+  case 'find-problems': {
+    if (files.length !== 1) usage(`give one scenario file${files.length ? `, not ${files.length}` : ''}`, 'find-problems <scenario.json> [--operations ops.json] [--seed n]');
+    let r;
+    try {
+      r = findProblems(read(files[0]), operationsFlag(), { duration: num('duration'), seed: num('seed'), streams: streamsFlag() });
+    } catch (e) {
+      fail(e.message);
+    }
+    if (flags.json) {
+      console.log(JSON.stringify(r, null, 2));
+      break;
+    }
+    if (!r.problems.length) {
+      console.log(`no problems found in this run (seed ${r.seed})`);
+      break;
+    }
+    const clock = (t) => `${Math.floor(Math.round(t / 60) / 60)}:${String(Math.round(t / 60) % 60).padStart(2, '0')}`;
+    const min = (s) => `${fmt(s / 60)} min`;
+    const pct = (x) => `${Math.round(x * 100)}%`;
+    const tell = ({ kind, what, seconds, evidence: e }) => {
+      if (kind === 'late') return `left ${min(seconds)} late${e.left === undefined ? ' so far' : ''}${e.cameAfterBooked > 60 ? `; it came ${min(e.cameAfterBooked)} after its time` : ''}${e.waitedForDoor > 60 ? `; it waited ${min(e.waitedForDoor)} for a door` : ''}`;
+      if (kind === 'left behind') return `${e.orders} orders didn't go on it${e.stillHere ? `; ${e.stillHere} haven't shipped at all` : `; the last shipped ${min(seconds)} after its promised time`}`;
+      if (kind === 'short-handed') return `${fmt(e.needed / 3600)} h of work for ${fmt(e.possible / 3600)} h that ${what} could do: at least ${e.more} more needed; work waited up to ${min(e.longestWait)}`;
+      if (kind === 'blocked') return `held up for ${min(seconds)} (${pct(e.share)} of its time), ${e.times} times`;
+      if (kind === 'congested') return `vehicles waited for each other for ${min(seconds)} (${pct(e.share)} of their work)`;
+      return `nothing to do for ${pct(e.share)} of its time`;
+    };
+    const rows = [['', 'Problem', 'What', 'Worst', 'Where', ''], ...r.problems.map((p, i) => [String(i + 1), p.kind, p.what, `${clock(p.from)}-${clock(p.to)}`, p.place ?? '', tell(p)])];
+    const w = rows[0].map((_, c) => Math.max(...rows.map((y) => y[c].length)));
+    console.log(`One run (seed ${r.seed}), worst first; times are hours and minutes of simulated time.`);
+    for (const y of rows) console.log(`  ${y.map((c, i) => c.padEnd(w[i])).join('  ').trimEnd()}`);
+    const late = r.problems.find((p) => p.kind === 'late');
+    if (late) console.log(flags.streams === 'separate' ? `\nWhy ${late.what} was late: openflow3d why-late with --truck ${late.what} --seed ${r.seed}` : '\nTo ask why-late about one of these trucks, run this with --streams separate, so that both look at the same run.');
     break;
   }
   case 'why-late': {

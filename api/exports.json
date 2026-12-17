@@ -930,6 +930,8 @@
     "DoorClosure": "interface",
     "DoorPlan": "interface",
     "DoorSpec": "interface",
+    "findProblems": "function",
+    "FindProblemsOptions": "interface",
     "FleetBattery": "interface",
     "FleetDrivers": "interface",
     "FleetNeedsSpec": "interface",
@@ -963,6 +965,9 @@
     "PickOrdersSpec": "interface",
     "PickPlace": "interface",
     "Plan": "interface",
+    "Problem": "interface",
+    "ProblemKind": "type",
+    "Problems": "interface",
     "recordActivities": "function",
     "RecordActivitiesOptions": "interface",
     "recordLinks": "function",
@@ -1001,6 +1006,7 @@
     "YardSpec": "interface"
   },
   "./operations/three": {
-    "pickAreaRenderer": "const"
+    "pickAreaRenderer": "const",
+    "showProblem": "function"
   }
 }

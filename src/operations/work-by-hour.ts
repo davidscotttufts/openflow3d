@@ -61,7 +61,7 @@ interface Job {
   ended: number | undefined;
 }
 
-interface Sums {
+export interface Sums {
   needed: number[];
   possible: number[];
   done: number[];
@@ -72,7 +72,8 @@ function spread(into: number[], every: number, from: number, to: number, k = 1):
   for (let i = Math.floor(from / every + 1e-9); i < into.length && i * every < to; i++) into[i]! += k * Math.max(0, Math.min(to, (i + 1) * every) - Math.max(from, i * every));
 }
 
-function run(sim: Simulation, teams: (Crew | Fleet)[], every: number, duration: number): Sums[] {
+/** Watch the work of these teams. Call it before the run; what it returns gives the sums (seconds) once the run is over. */
+export function watchWork(sim: Simulation, teams: readonly (Crew | Fleet)[], every: number, duration: number): () => Sums[] {
   const periods = Math.ceil(duration / every - 1e-9);
   const zeros = () => Array.from({ length: periods }, () => 0);
   const out = teams.map((): Sums => ({ needed: zeros(), possible: zeros(), done: zeros() }));
@@ -105,38 +106,39 @@ function run(sim: Simulation, teams: (Crew | Fleet)[], every: number, duration: 
     },
   });
 
-  sim.run(duration);
-  const end = sim.time;
-  for (const { job, last } of records.values()) job.ended = last.ended;
+  return () => {
+    const end = sim.time;
+    for (const { job, last } of records.values()) job.ended = last.ended;
 
-  // How long a piece of work takes, for what is still to do at the end.
-  const times = new Map<string, { n: number; s: number }>();
-  const all = teams.map(() => ({ n: 0, s: 0 }));
-  for (const j of jobs) {
-    if (j.ended === undefined) continue;
-    const key = `${j.team} ${j.place}`;
-    const t = times.get(key) ?? { n: 0, s: 0 };
-    times.set(key, t);
-    for (const x of [t, all[j.team]!]) {
-      x.n++;
-      x.s += j.ended - j.began;
+    // How long a piece of work takes, for what is still to do at the end.
+    const times = new Map<string, { n: number; s: number }>();
+    const all = teams.map(() => ({ n: 0, s: 0 }));
+    for (const j of jobs) {
+      if (j.ended === undefined) continue;
+      const key = `${j.team} ${j.place}`;
+      const t = times.get(key) ?? { n: 0, s: 0 };
+      times.set(key, t);
+      for (const x of [t, all[j.team]!]) {
+        x.n++;
+        x.s += j.ended - j.began;
+      }
     }
-  }
-  const usual = (team: number, place: string) => {
-    const t = times.get(`${team} ${place}`) ?? all[team]!;
-    return t.n ? t.s / t.n : 0;
+    const usual = (team: number, place: string) => {
+      const t = times.get(`${team} ${place}`) ?? all[team]!;
+      return t.n ? t.s / t.n : 0;
+    };
+    for (const j of jobs) {
+      const { needed, done } = out[j.team]!;
+      spread(done, every, j.began, j.ended ?? end);
+      spread(needed, every, j.asked, Math.min(end, j.asked + (j.ended === undefined ? Math.max(end - j.began, usual(j.team, j.place)) : j.ended - j.began)));
+    }
+    const waits = (team: number, place: string, since: number) => spread(out[team]!.needed, every, since, Math.min(end, since + usual(team, place)));
+    teams.forEach((t, i) => {
+      if (t instanceof Crew) for (const w of t.waitingTasks) waits(i, w.task.from ?? '', w.since);
+      else for (const p of t.pickups as readonly FleetPickup[]) for (const l of p.waiting.slice(p.claimed)) waits(i, p.id, p.cameAt(l) ?? l.createdAt);
+    });
+    return out;
   };
-  for (const j of jobs) {
-    const { needed, done } = out[j.team]!;
-    spread(done, every, j.began, j.ended ?? end);
-    spread(needed, every, j.asked, Math.min(end, j.asked + (j.ended === undefined ? Math.max(end - j.began, usual(j.team, j.place)) : j.ended - j.began)));
-  }
-  const waits = (team: number, place: string, since: number) => spread(out[team]!.needed, every, since, Math.min(end, since + usual(team, place)));
-  teams.forEach((t, i) => {
-    if (t instanceof Crew) for (const w of t.waitingTasks) waits(i, w.task.from ?? '', w.since);
-    else for (const p of t.pickups as readonly FleetPickup[]) for (const l of p.waiting.slice(p.claimed)) waits(i, p.id, p.cameAt(l) ?? l.createdAt);
-  });
-  return out;
 }
 
 /**
@@ -170,7 +172,9 @@ export function workByHour(scenario: unknown, operations?: unknown, opts: WorkBy
     const teams = [...built.nodes.values()].filter((n): n is Crew | Fleet => n instanceof Crew || n instanceof Fleet);
     if (!teams.length) throw new Error(`${who}: the scenario has no crew and no fleet`);
     found = teams.map((t) => ({ id: t.id, kind: t instanceof Crew ? 'crew' : 'fleet', size: t instanceof Crew ? t.members.length : t.vehicles.length }));
-    return run(sim, teams, every, duration);
+    const sums = watchWork(sim, teams, every, duration);
+    sim.run(duration);
+    return sums();
   });
 
   const n = runs.length;

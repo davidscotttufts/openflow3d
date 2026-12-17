@@ -39,6 +39,8 @@ export interface ShipRecord {
   readonly placed: number;
   /** `leaveBy` of the truck it was first planned on: what was promised. */
   readonly shipBy: number;
+  /** The truck it was first planned on. */
+  readonly promised: string;
   /** The truck it is planned on now, and its door; undefined if no truck is left that could take it. */
   truck: string | undefined;
   door: string | undefined;
@@ -181,7 +183,7 @@ export class ShipPlan implements DoorPlan {
       sim.metrics.mark(`${id}.unplanned`, sim.time);
       return undefined;
     }
-    const r: ShipRecord = { order, service: service.name, placed: sim.time, shipBy: d.leaveBy, truck: d.id, door: d.door.id, moved: 0 };
+    const r: ShipRecord = { order, service: service.name, placed: sim.time, shipBy: d.leaveBy, promised: d.id, truck: d.id, door: d.door.id, moved: 0 };
     d.records.add(r);
     this.records.push(r);
     this.byOrder.set(order, r);
