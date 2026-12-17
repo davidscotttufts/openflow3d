@@ -230,6 +230,12 @@ export interface Evaluation {
   kpis: Record<string, Summary>;
 }
 
+/**
+ * One run of a candidate: its KPIs by name.
+ * @internal
+ */
+export type RunCandidate = (spec: unknown, seed: number, duration?: number) => { kpis: Record<string, number> };
+
 function runOnce(spec: unknown, seed: number, duration?: number): { kpis: Record<string, number> } {
   const s = assertScenario(spec);
   const sim = new Simulation({ seed, dt: s.dt, streams: s.streams });
@@ -245,6 +251,14 @@ function runOnce(spec: unknown, seed: number, duration?: number): { kpis: Record
  * as computed; `maximize` has no effect here.
  */
 export function evaluateBatch(scenario: unknown, vars: readonly DecisionVariable[], candidates: readonly (readonly number[] | Record<string, unknown>)[], opts: EvaluateOptions = {}): Evaluation[] {
+  return evaluateWith(runOnce, scenario, vars, candidates, opts);
+}
+
+/**
+ * `evaluateBatch` with another way to run a candidate.
+ * @internal
+ */
+export function evaluateWith(run: RunCandidate, scenario: unknown, vars: readonly DecisionVariable[], candidates: readonly (readonly number[] | Record<string, unknown>)[], opts: EvaluateOptions): Evaluation[] {
   if (opts === null || typeof opts !== 'object' || Array.isArray(opts)) throw new Error('evaluateBatch: options must be an object');
   assertKnownKeys(opts, EVALUATE_KEYS, 'evaluateBatch');
   const seeds = opts.seeds ?? [1, 2, 3];
@@ -265,7 +279,7 @@ export function evaluateBatch(scenario: unknown, vars: readonly DecisionVariable
       throw new Error(`evaluateBatch: candidates[${ci}]: ${e instanceof Error ? e.message.replace(/^applyVariables: /, '') : String(e)}`);
     }
     const { spec, values } = applied;
-    const runs = seeds.map((s) => runOnce(spec, s, opts.duration));
+    const runs = seeds.map((s) => run(spec, s, opts.duration));
     const names = Object.keys(runs[0]!.kpis);
     const obj = opts.objective ?? names[0];
     if (obj === undefined) throw new Error('evaluateBatch: the scenario has no KPIs; give an objective function');
@@ -476,6 +490,14 @@ export interface OptimizeResult {
  * with integers) are evaluated once.
  */
 export function optimize(scenario: unknown, vars: readonly DecisionVariable[], opts: OptimizeOptions = {}): OptimizeResult {
+  return optimizeWith(runOnce, scenario, vars, opts);
+}
+
+/**
+ * `optimize` with another way to run a candidate.
+ * @internal
+ */
+export function optimizeWith(run: RunCandidate, scenario: unknown, vars: readonly DecisionVariable[], opts: OptimizeOptions): OptimizeResult {
   if (opts === null || typeof opts !== 'object' || Array.isArray(opts)) throw new Error('optimize: options must be an object');
   // A misspelt option ("budjet") would otherwise run with the default silently.
   assertKnownKeys(opts, [...EVALUATE_KEYS, ...CMA_KEYS, 'budget', 'patience'], 'optimize');
@@ -500,7 +522,7 @@ export function optimize(scenario: unknown, vars: readonly DecisionVariable[], o
       let e = seen.get(key);
       if (!e) {
         if (runs + seeds.length > budget) return Infinity;
-        e = evaluateBatch(scenario, vars, [c], { ...pickKeys(opts, EVALUATE_KEYS), seeds })[0]!;
+        e = evaluateWith(run, scenario, vars, [c], { ...pickKeys(opts, EVALUATE_KEYS), seeds })[0]!;
         runs += seeds.length;
         seen.set(key, e);
         history.push(e);

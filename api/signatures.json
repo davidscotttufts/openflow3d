@@ -6350,6 +6350,9 @@
     "operationsTimeline": [
       "(scenario: unknown, operations: unknown, opts?: TimelineOptions & Pick<OperationsBuildOptions, \"activities\" | \"floor\">) => Timeline<BuiltOperations>"
     ],
+    "optimizeSite": [
+      "(site: Site, vars: readonly DecisionVariable[], opts?: OptimizeOptions) => OptimizeResult"
+    ],
     "ORDER_STAGES": [
       "readonly OrderStage[]"
     ],
@@ -6612,6 +6615,10 @@
       "staged?: number",
       "truck: string"
     ],
+    "Site": [
+      "operations: unknown",
+      "scenario: unknown"
+    ],
     "SiteComparison": [
       "duration: number",
       "results: { name: string; differences: PairedDifference[]; }[]",
@@ -6705,6 +6712,9 @@
     "StockState": [
       "aisles: AisleStock[]",
       "items: StockItem[]"
+    ],
+    "sweepSite": [
+      "(site: Site, vars: readonly DecisionVariable[], candidates: readonly (readonly number[] | Record<string, unknown>)[], opts?: EvaluateOptions) => Evaluation[]"
     ],
     "Truck": [
       "booking?: TruckAppointment",

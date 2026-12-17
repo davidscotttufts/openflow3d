@@ -29,6 +29,7 @@ import { buildOperations, validateOperationsKpis } from '../dist/operations/buil
 import { buildSite } from '../dist/operations/build-site.js';
 import { operationsChecks } from '../dist/operations/checks.js';
 import { proveSite } from '../dist/operations/proof.js';
+import { optimizeSite, sweepSite } from '../dist/operations/sweep-site.js';
 import { operationsJsonSchema } from '../dist/operations/schema.js';
 import { validateOperations } from '../dist/operations/validate.js';
 import { LINK_LIMITS, LinkError, sceneLink } from '../dist/standalone/link.js';
@@ -168,6 +169,7 @@ export const TOOLS = [
       type: 'object',
       properties: {
         ...scenarioArg,
+        ...operationsArg,
         rates: { type: 'array', items: { type: 'number' }, description: 'Demand rates to try (per hour), e.g. [200, 400, 600, 800].' },
         counter: { type: 'string', description: 'Counter of finished work that measures throughput, e.g. "orders.completed" or "<sink id>.consumed". Default "orders.completed". A counter of what arrives (such as "orders.created") follows demand whether or not the system keeps up: the result then carries a `warning`.' },
         demand: { type: 'integer', description: 'Index of the demand entry whose rate is varied. Default 0.' },
@@ -211,21 +213,22 @@ export const TOOLS = [
     name: 'explain_bottleneck',
     description:
       'Find what limits throughput: utilisation of every part after the warm-up, the shifting-bottleneck shares (how long each part was the longest-running fully busy part), and a short explanation with the next constraint. `keepingUp` is false when a backlog grows, arrivals are dropped or more orders are open than completed (as check_scenario sees it); then throughput is never said to be set by demand.',
-    inputSchema: { type: 'object', properties: { ...scenarioArg, ...runArgs, ...streamsArg, interval: { type: 'number', description: 'Sampling interval for the shifting-bottleneck method, seconds. Default 60.' } } },
+    inputSchema: { type: 'object', properties: { ...scenarioArg, ...operationsArg, ...runArgs, ...streamsArg, interval: { type: 'number', description: 'Sampling interval for the shifting-bottleneck method, seconds. Default 60.' } } },
   },
   {
     name: 'kpi_series',
     description: "The scenario's KPIs and the number of loads in the system over time, one row per interval. For charts and for seeing warm-up, peaks and drift.",
-    inputSchema: { type: 'object', properties: { ...scenarioArg, seed: runArgs.seed, duration: runArgs.duration, every: { type: 'number', description: 'Seconds between rows, at least the duration / 500 (at most 500 rows) and at most the duration. Default: the duration / 60, at least 60. The last row is always the end of the run, also when every does not divide the duration.' } } },
+    inputSchema: { type: 'object', properties: { ...scenarioArg, ...operationsArg, seed: runArgs.seed, duration: runArgs.duration, every: { type: 'number', description: 'Seconds between rows, at least the duration / 500 (at most 500 rows) and at most the duration. Default: the duration / 60, at least 60. The last row is always the end of the run, also when every does not divide the duration.' } } },
   },
   {
     name: 'sweep_parameters',
     description:
-      'Run scenario variants given as decision variables and candidate values, every candidate over the same seeds (common random numbers), and return the objective and every KPI per candidate with confidence intervals. Variables: { name, path: "nodes[id=pick].capacity", type: "int"|"float"|"choice", min, max, choices }. A candidate value for an "int" variable must be a whole number.',
+      'Run scenario variants given as decision variables and candidate values, every candidate over the same seeds (common random numbers), and return the objective and every KPI per candidate with confidence intervals. Variables: { name, path: "nodes[id=pick].capacity", type: "int"|"float"|"choice", min, max, choices }. A candidate value for an "int" variable must be a whole number. With operations, a path that starts with "operations." is in that file, e.g. "operations.pickAreas[id=racks].cart".',
     inputSchema: {
       type: 'object',
       properties: {
         ...scenarioArg,
+        ...operationsArg,
         variables: { type: 'array', items: { type: 'object' } },
         candidates: { type: 'array', items: {}, description: 'Values per candidate: a list in variable order, or an object by variable name.' },
         seeds: { type: 'array', items: { type: 'integer' }, description: 'Default [1, 2, 3].' },
@@ -239,11 +242,12 @@ export const TOOLS = [
   {
     name: 'optimize',
     description:
-      'Search decision variables for the best value of a KPI with CMA-ES (integers and choices allowed), each candidate over the same seeds. Optionally add a cost per unit of each variable, e.g. { "servers": 40 }, to trade capacity against performance. Deterministic for a seed. `evaluated` counts the distinct candidates run (each over every seed); `generations` counts the search\'s rounds, including rounds that only proposed candidates already run (it stops after 30 such rounds in a row), so with integer variables it can be far above `evaluated`.',
+      'Search decision variables for the best value of a KPI with CMA-ES (integers and choices allowed), each candidate over the same seeds. Optionally add a cost per unit of each variable, e.g. { "servers": 40 }, to trade capacity against performance. Deterministic for a seed. `evaluated` counts the distinct candidates run (each over every seed); `generations` counts the search\'s rounds, including rounds that only proposed candidates already run (it stops after 30 such rounds in a row), so with integer variables it can be far above `evaluated`. With operations, a variable\'s path that starts with "operations." is in that file.',
     inputSchema: {
       type: 'object',
       properties: {
         ...scenarioArg,
+        ...operationsArg,
         variables: { type: 'array', items: { type: 'object' }, description: 'Decision variables with min and max (or choices).' },
         objective: { type: 'string', description: 'KPI name. Default: the first KPI.' },
         maximize: { type: 'boolean', description: 'Maximise the KPI instead of minimising. Default false.' },
@@ -762,6 +766,7 @@ const RANGES = {
   compare_scenarios: [eachVariant, positive('duration'), capDuration(), nonNegative('warmup'), warmupBeforeEnd, atMost('variants', LIMITS.points, 'variants', 'OPENFLOW3D_MCP_MAX_POINTS')],
   capacity_sweep: [
     scenarioGiven,
+    operationsOnce,
     nonEmpty('rates'),
     positiveItems('rates'),
     distinctRates,
@@ -797,10 +802,11 @@ const RANGES = {
       else for (const [k, v] of Object.entries(a.uses)) if (typeof v !== 'string') problems.push(`uses.${k}: expected a record id (a string), got ${typeOf(v)}`);
     },
   ],
-  explain_bottleneck: [scenarioGiven, positive('duration'), capDuration(), nonNegative('warmup'), warmupBeforeEnd, positive('interval')],
-  kpi_series: [scenarioGiven, positive('duration'), capDuration(), positive('every')],
+  explain_bottleneck: [scenarioGiven, operationsOnce, positive('duration'), capDuration(), nonNegative('warmup'), warmupBeforeEnd, positive('interval')],
+  kpi_series: [scenarioGiven, operationsOnce, positive('duration'), capDuration(), positive('every')],
   sweep_parameters: [
     scenarioGiven,
+    operationsOnce,
     nonEmpty('variables'),
     safeVariables,
     nonEmpty('candidates'),
@@ -815,6 +821,7 @@ const RANGES = {
   ],
   optimize: [
     scenarioGiven,
+    operationsOnce,
     nonEmpty('variables'),
     safeVariables,
     safeCosts,
@@ -950,9 +957,10 @@ const toolHandlers = {
     return { kpis: cmp.kpis, runs: cmp.runs.map((r) => ({ name: r.name, values: r.values.map(round) })), table: cmp.table() };
   },
   capacity_sweep: async (a) => {
-    const spec = checked(load(a), a.streams);
+    const operations = loadOperations(a);
+    const spec = checked(load(a), a.streams, operations);
     const di = a.demand ?? 0;
-    if (!spec.demand?.[di]) throw new Error(`The scenario has no demand[${di}] to vary.`);
+    if (!spec.demand?.[di]) throw new Error(`The scenario has no demand[${di}] to vary.${operations?.orders?.length ? ' To vary orders of the operations file, use sweep_parameters with the path "operations.orders[0].rate".' : ''}`);
     const counter = a.counter ?? 'orders.completed';
     let named = false;
     const r = await capacitySweep({
@@ -960,10 +968,11 @@ const toolHandlers = {
       seeds: a.seeds,
       run: (rate, seed) => {
         const s = { ...spec, demand: spec.demand.map((d, i) => (i === di ? { ...d, rate } : d)) };
-        const m = measure(s, { seed, duration: a.duration, warmup: a.warmup });
+        const m = measure(s, { seed, duration: a.duration, warmup: a.warmup }, operations);
         if (!named) {
           // A counter nothing records (a typo) would read 0 at every rate: capacity 0 and a "binding" resource that means nothing.
-          const issue = validateKpis(m.sim, { ...m.built, spec: { ...m.built.spec, kpis: [{ name: 'throughput', count: counter }] } })[0];
+          const kpis = [{ name: 'throughput', count: counter }];
+          const issue = operations === undefined ? validateKpis(m.sim, { ...m.built, spec: { ...m.built.spec, kpis } })[0] : validateOperationsKpis(m.sim, { ...m.built, spec: { ...m.built.spec, kpis }, operations: { ...m.built.operations, kpis: [] } })[0];
           if (issue) throw new Error(`counter: ${issue.message.replace(/^KPI "throughput" reads /, '')}`.replace(/; it will read 0$/, '; the sweep would read 0 at every rate'));
           named = true;
         }
@@ -1121,9 +1130,10 @@ const toolHandlers = {
     return { status: worst, seed: sim.seed, simulated: sim.time, checks, kpis: Object.fromEntries(Object.entries(kpis).map(([k, v]) => [k, round(v)])) };
   },
   explain_bottleneck: (a) => {
-    const spec = checked(load(a), a.streams);
+    const operations = loadOperations(a);
+    const spec = checked(load(a), a.streams, operations);
     const sim = new Simulation({ seed: a.seed ?? spec.seed, dt: spec.dt, streams: spec.streams });
-    const built = buildScenario(sim, spec);
+    const built = operations === undefined ? buildScenario(sim, spec) : buildSite(sim, spec, operations);
     const end = endOf(a.duration, spec);
     const w = warmupWithin(a.warmup ?? 0, end);
     let mark;
@@ -1185,9 +1195,10 @@ const toolHandlers = {
     };
   },
   kpi_series: (a) => {
-    const spec = checked(load(a));
+    const operations = loadOperations(a);
+    const spec = checked(load(a), undefined, operations);
     const sim = new Simulation({ seed: a.seed ?? spec.seed, dt: spec.dt, streams: spec.streams });
-    const built = buildScenario(sim, spec);
+    const built = operations === undefined ? buildScenario(sim, spec) : buildSite(sim, spec, operations);
     const end = endOf(a.duration, spec);
     // At most 500 rows: a shorter interval is an error naming the shortest allowed, not a silent change.
     if (a.every !== undefined && a.every < end / 500) throw new Error(`every: ${a.every} s would give more than 500 rows over ${end} s; give at least ${round(end / 500)} s (the duration / 500), or a shorter duration`);
@@ -1204,13 +1215,16 @@ const toolHandlers = {
     return { every, columns: ['t', ...kpis.map((k) => k.name)], rows: rows.map((r) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, round(v)]))) };
   },
   sweep_parameters: (a) => {
-    const spec = checked(load(a), a.streams);
-    const res = evaluateBatch(spec, a.variables, a.candidates, { seeds: a.seeds, duration: endOf(a.duration, spec), objective: a.objective });
+    const operations = loadOperations(a);
+    const spec = checked(load(a), a.streams, operations);
+    const opts = { seeds: a.seeds, duration: endOf(a.duration, spec), objective: a.objective };
+    const res = operations === undefined ? evaluateBatch(spec, a.variables, a.candidates, opts) : sweepSite({ scenario: spec, operations }, a.variables, a.candidates, opts);
     const sum = (x) => ({ mean: round(x.mean), half: round(x.half), low: round(x.low), high: round(x.high), n: x.n });
     return { seeds: a.seeds ?? [1, 2, 3], results: res.map((r) => ({ values: r.values, objective: sum(r.objective), perSeed: r.perSeed.map(round), kpis: Object.fromEntries(Object.entries(r.kpis).map(([k, v]) => [k, sum(v)])) })) };
   },
   optimize: (a) => {
-    const spec = checked(load(a), a.streams);
+    const operations = loadOperations(a);
+    const spec = checked(load(a), a.streams, operations);
     const costs = a.costs ?? {};
     const sign = a.maximize ? -1 : 1;
     const objective = (kpis, values) => {
@@ -1220,7 +1234,8 @@ const toolHandlers = {
       for (const [k, c] of Object.entries(costs)) y += c * (Number(values[k]) || 0);
       return y;
     };
-    const r = optimize(spec, a.variables, { objective, seeds: a.seeds, duration: endOf(a.duration, spec), budget: a.budget ?? 120, seed: a.seed });
+    const opts = { objective, seeds: a.seeds, duration: endOf(a.duration, spec), budget: a.budget ?? 120, seed: a.seed };
+    const r = operations === undefined ? optimize(spec, a.variables, opts) : optimizeSite({ scenario: spec, operations }, a.variables, opts);
     const view = (e) => ({ values: e.values, score: round(e.objective.mean), half: round(e.objective.half), kpis: Object.fromEntries(Object.entries(e.kpis).map(([k, s]) => [k, round(s.mean)])) });
     return {
       score: `${a.maximize ? '−' : ''}${a.objective ?? 'first KPI'}${Object.keys(costs).length ? ' + costs' : ''} (lower is better)`,
