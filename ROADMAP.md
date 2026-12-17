@@ -277,7 +277,7 @@ Status: stages A to D are built; E is next. The engine's part is an entry point 
 - [x] Equipment viewer (`<EquipmentCheck>`, `EquipmentViewer`, `equipmentModel`) with numbered points on the model that pair with a checklist
 
 ### Stage E: in the 3D view
-- [ ] Floor heat maps from where people and vehicles went: pick density by rack bay, traffic, and congestion (time spent waiting). Today's heat covers conveyors, stations, shuttles and lifts
+- [x] Floor heat maps (`floorHeat`, `<FloorHeatBar>`, `recordFloor`) from where people and vehicles went: pick density by rack bay, traffic, and congestion (time spent waiting). Today's heat covers conveyors, stations, shuttles and lifts
 - [ ] Fade racks and buildings when following something inside them, so a picker stays visible between aisles
 - [ ] Labels that pin to a truck, person or door and follow it, with its current task and its planned path
 - [ ] Zone names on the floor (storage, pack, receiving, yard) that show from far away and hide close up

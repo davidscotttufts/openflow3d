@@ -24,6 +24,7 @@ export { inspect, type Details, type Inspected, type InspectedStep, type OrderDe
 export { compareStaffing, handleStaffing, staffing, staffingInWorker, type CompareStaffingOptions, type StaffCrew, type StaffMember, type StaffingReply, type StaffingRequest, type StaffingResult, type StaffingWorker } from './staffing.js';
 export { handover, type Handover, type HandoverOptions, type HandoverOut, type HandoverTask, type LateOrder } from './handover.js';
 export { defaultHandoverStrings, handoverPage, type HandoverPageOptions, type HandoverStrings } from './handover-page.js';
+export { FloorLog, recordFloor, type FloorCell, type FloorMeasure, type RecordFloorOptions } from './floor-log.js';
 export { orderKey } from './order-key.js';
 export { DockDoor, type DockDoorOptions, type DoorPlan } from './dock-door.js';
 export { Staging, type StagingOptions } from './staging.js';

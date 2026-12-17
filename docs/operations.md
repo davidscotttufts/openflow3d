@@ -640,5 +640,28 @@ import { pickAreaRenderer } from 'openflow3d/operations/three';
 const view = new FlowView({ container, source: operationsTimeline(scenario, operations), renderers: [pickAreaRenderer] });
 ```
 
+### Where everyone went
+
+Build the site with `floor: true`, and put the buttons over the view:
+
+```tsx
+const timeline = operationsTimeline(scenario, operations, { floor: true });
+
+<OpenFlowView source={timeline} renderers={[pickAreaRenderer]}>
+  <FloorHeatBar site={() => timeline.context} />
+</OpenFlowView>;
+```
+
+- **Traffic**: how many times a person or a vehicle came into each square of floor.
+- **Waiting**: how long vehicles stood in it waiting for each other. People pass each other freely, so they never wait.
+- **Picks**: lines picked from each bay, drawn on top of the racks. It needs no `floor`.
+
+Counts are from the start of the run up to the time shown. The darkest colour is
+for the top fiftieth of the squares, so that one busy corner doesn't make the
+rest look empty; the legend says how much that is. Squares are 1 m; for another
+size, `floor: { cell: 2 }`. Without React use `floorHeat(view, site, 'traffic')`
+from `openflow3d/operations/three`, and `built.floor.values('traffic')` for the
+figures.
+
 `openflow3d build` doesn't take an operations file yet, so there is no offline
 page of one.

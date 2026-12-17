@@ -29,6 +29,7 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
   - `<StaffingChart>`: who works when, as bars to drag. `staffingInWorker` works out what each drag would do in a worker (`openflow3d/operations/worker`). As data: `staffing` and `compareStaffing`.
   - `handover` and `handoverPage`, and `openflow3d handover`: one page to print at the end of a shift, with where the site stands, what to do first, doors, trucks, late orders and the hours ahead.
   - `<EquipmentCheck>`: one machine in 3D with numbered points, beside a checklist of them. Without React: `EquipmentViewer` and `equipmentModel` in `openflow3d/operations/three`.
+  - Colours on the floor for where people and vehicles went, where vehicles waited for each other, and which rack bays were picked from: `floorHeat` in `openflow3d/operations/three`, `<FloorHeatBar>` with buttons and a legend, and the option `floor` of `buildOperations`, `runOperations` and `operationsTimeline`.
   - `TruckDock.blocked` and `DockDoor.work`.
   - `ShipRecord.promised`: the truck an order was first planned on.
   - `TruckVisit.called`: when a truck's door was free.

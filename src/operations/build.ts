@@ -1,6 +1,7 @@
 import { type Order, OrderStream } from '../core/demand.js';
 import type { TruckDock } from '../core/equipment/dock.js';
-import type { Crew } from '../core/equipment/crew.js';
+import { Crew } from '../core/equipment/crew.js';
+import { Fleet } from '../core/equipment/fleet.js';
 import type { StorageAisle } from '../core/equipment/storage.js';
 import { assertKnownKeys } from '../core/keys.js';
 import { DEG, vec3 } from '../core/math.js';
@@ -13,6 +14,7 @@ import { ScenarioError, type ScenarioIssue } from '../scenario/error.js';
 import { validateKpis } from '../scenario/kpicheck.js';
 import { checkDuration } from '../scenario/options.js';
 import type { ScenarioSpec } from '../scenario/spec.js';
+import { type FloorLog, type RecordFloorOptions, recordFloor } from './floor-log.js';
 import { type ActivityLog, type RecordActivitiesOptions, recordActivities } from './activities.js';
 import { DockDoor } from './dock-door.js';
 import { ManagedFleet } from './managed-fleet.js';
@@ -35,12 +37,16 @@ export interface BuiltOperations extends BuiltScenario {
   shipping: ShipPlan[];
   /** With the option `activities`: a record of every task. */
   activities?: ActivityLog;
+  /** With the option `floor`: where people and vehicles went. */
+  floor?: FloorLog;
 }
 
 /** Options for `buildOperations`. */
 export interface OperationsBuildOptions extends BuildOptions {
   /** Record every task, as `recordActivities` does; the result has it as `activities`. Default false. */
   activities?: boolean | RecordActivitiesOptions;
+  /** Keep count of where people and vehicles go, as `recordFloor` does; the result has it as `floor`. Default false. */
+  floor?: boolean | RecordFloorOptions;
 }
 
 /** Booked trucks; each load is made anew, so a list of destinations draws one per load. */
@@ -163,27 +169,38 @@ export function buildOperations(sim: Simulation, scenario: unknown, operations: 
       });
     });
   for (const k of ops.kpis ?? []) built.kpis.push(kpiDef(k, built.nodes));
-  const { activities } = options;
-  return { ...built, operations: ops, doors, fleets, yards, pickAreas, shipping, ...(activities && { activities: recordActivities(sim, activities === true ? {} : activities) }) };
+  const { activities, floor } = options;
+  const all = [...built.nodes.values()];
+  return {
+    ...built,
+    operations: ops,
+    doors,
+    fleets,
+    yards,
+    pickAreas,
+    shipping,
+    ...(activities && { activities: recordActivities(sim, activities === true ? {} : activities) }),
+    ...(floor && { floor: recordFloor(sim, { crews: all.filter((n): n is Crew => n instanceof Crew), fleets: all.filter((n): n is Fleet => n instanceof Fleet) }, floor === true ? {} : floor) }),
+  };
 }
 
 /** A seekable timeline of a scenario with its operations, as `scenarioTimeline` gives for a scenario alone. */
-export function operationsTimeline(scenario: unknown, operations: unknown, opts: TimelineOptions & Pick<OperationsBuildOptions, 'activities'> = {}): Timeline<BuiltOperations> {
+export function operationsTimeline(scenario: unknown, operations: unknown, opts: TimelineOptions & Pick<OperationsBuildOptions, 'activities' | 'floor'> = {}): Timeline<BuiltOperations> {
   assertOperations(operations, scenario);
   const spec = scenario as ScenarioSpec;
-  const { activities, ...rest } = opts;
-  return new Timeline((sim) => buildOperations(sim, spec, operations, { activities }), { seed: spec.seed, dt: spec.dt, streams: spec.streams, ...rest });
+  const { activities, floor, ...rest } = opts;
+  return new Timeline((sim) => buildOperations(sim, spec, operations, { activities, floor }), { seed: spec.seed, dt: spec.dt, streams: spec.streams, ...rest });
 }
 
 /** Build and run a scenario with its operations, headless, as `runScenario` does for a scenario alone. */
-export function runOperations(scenario: unknown, operations: unknown, opts: SimulationOptions & Pick<OperationsBuildOptions, 'activities'> & { duration?: number } = {}): { sim: Simulation; built: BuiltOperations } {
-  assertKnownKeys(opts, [...SIM_OPTIONS, 'duration', 'activities'], 'runOperations');
+export function runOperations(scenario: unknown, operations: unknown, opts: SimulationOptions & Pick<OperationsBuildOptions, 'activities' | 'floor'> & { duration?: number } = {}): { sim: Simulation; built: BuiltOperations } {
+  assertKnownKeys(opts, [...SIM_OPTIONS, 'duration', 'activities', 'floor'], 'runOperations');
   checkDuration(opts?.duration, 'runOperations');
   assertOperations(operations, scenario);
   const spec = scenario as ScenarioSpec;
-  const { duration, activities, ...simOpts } = opts;
+  const { duration, activities, floor, ...simOpts } = opts;
   const sim = new Simulation({ seed: spec.seed, dt: spec.dt, streams: spec.streams, ...simOpts });
-  const built = buildOperations(sim, spec, operations, { activities });
+  const built = buildOperations(sim, spec, operations, { activities, floor });
   sim.run(duration ?? spec.duration ?? 3600);
   return { sim, built };
 }
