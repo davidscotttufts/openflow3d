@@ -46,7 +46,7 @@
         "shared",
         "separate"
       ],
-      "description": "Random streams: \"shared\" (default) or \"separate\" (demand and failures on their own streams, for common random numbers across structural variants)."
+      "description": "Random streams: \"separate\" (default: demand and failures on their own streams, for common random numbers across structural variants) or \"shared\" (one for everything)."
     },
     "nodes": {
       "type": "array",
@@ -216,7 +216,7 @@
                   "alternate",
                   "priority"
                 ],
-                "description": "Where several tracks lead into this one: who goes first when loads wait on two at once. \"first-come\" (default) keeps the merge for the approach that got there first; \"alternate\" takes turns by mergeWeight; \"priority\" lets the higher mergePriority go first."
+                "description": "Where several tracks lead into this one: who goes first when loads wait on two at once. \"alternate\" (default) takes turns by mergeWeight; \"first-come\" keeps the merge for the approach that got there first; \"priority\" lets the higher mergePriority go first."
               },
               "mergeWeight": {
                 "type": "number",

@@ -99,10 +99,11 @@ describe('random streams in the scenario format and the runners', () => {
       replicateScenario(spec, { seeds: [1, 2, 3, 4], duration: 3600, streams, kpis: () => [{ name: 'created', value: (sim: Simulation) => sim.loadCount + sim.metrics.count('out.consumed') }] }).values[0];
     expect(arrivals(withFailure, 'separate')).toEqual(arrivals(queue, 'separate'));
     expect(arrivals({ ...withFailure, streams: 'separate' })).toEqual(arrivals({ ...queue, streams: 'separate' }));
-    expect(arrivals(withFailure)).not.toEqual(arrivals(queue)); // shared (the default) is unchanged
+    expect(arrivals(withFailure)).toEqual(arrivals(queue)); // the default
+    expect(arrivals(withFailure, 'shared')).not.toEqual(arrivals(queue, 'shared'));
     // compareScenarios takes it too; the option overrides the scenario's field.
     const c = (o: object) => compareScenarios([{ name: 'a', scenario: { ...queue, streams: 'separate' } }], { duration: 1800, ...o }).runs[0]!.values;
-    expect(c({ streams: 'shared' })).toEqual(compareScenarios([{ name: 'a', scenario: queue }], { duration: 1800 }).runs[0]!.values);
+    expect(c({ streams: 'shared' })).toEqual(compareScenarios([{ name: 'a', scenario: { ...queue, streams: 'shared' } }], { duration: 1800 }).runs[0]!.values);
   }, 60_000);
 });
 
@@ -395,7 +396,8 @@ describe.runIf(built)('CLI --streams and the env server', () => {
     const sep = JSON.parse(run('--streams', 'separate').stdout);
     const lib = pairedComparison(queue, { ...queue, failures: [{ target: 'servers', mtbf: { exp: 900 }, mttr: { exp: 60 } }] }, { seeds: [1, 2, 3], duration: 1800, streams: 'separate' });
     expect(sep.variants[0].diffs.map((d: any) => d.diff.mean)).toEqual(lib.map((d) => d.diff.mean));
-    const shared = JSON.parse(run().stdout);
+    expect(JSON.parse(run().stdout).variants).toEqual(sep.variants); // the default
+    const shared = JSON.parse(run('--streams', 'shared').stdout);
     expect(shared.variants[0].diffs.map((d: any) => d.diff.mean)).not.toEqual(lib.map((d) => d.diff.mean));
     const bad = run('--streams', 'both');
     expect(bad.status).not.toBe(0);

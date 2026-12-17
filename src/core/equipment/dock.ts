@@ -16,8 +16,8 @@ export interface TruckDockOptions {
   mode: 'inbound' | 'outbound';
   /**
    * Seconds between truck arrivals (a `Dist`; draws under 1 s count as 1 s).
-   * Drawn from `sim.rng`, or from the stream `demand:<id>` when the simulation
-   * uses `streams: 'separate'`.
+   * Drawn from the stream `demand:<id>`, or from `sim.rng` when the simulation
+   * uses `streams: 'shared'`.
    */
   interval: Dist;
   /** Time of the first arrival. Default 0. */
@@ -203,7 +203,7 @@ export class TruckDock implements FlowNode, BusySource {
     this.depart();
   }
 
-  /** Generator for truck arrivals: `sim.rngFor('demand:<id>')` (`sim.rng` unless streams are separate). */
+  /** Generator for truck arrivals: `sim.rngFor('demand:<id>')` (`sim.rng` with `streams: 'shared'`). */
   readonly rng: Rng;
 
   /** True while the next load could be unloaded, but there is no room for it on the way out. */

@@ -1,7 +1,7 @@
 import type { Order } from './demand.js';
 import { EventQueue, type ScheduledEvent } from './events.js';
 import type { HistoryEntry } from './load.js';
-import { Load, type BusySource, type Failable, type FlowNode, type LoadInit } from './load.js';
+import { Load, STATION_COST, type BusySource, type Failable, type FlowNode, type LoadInit } from './load.js';
 import { type Pose, pose } from './math.js';
 import { Metrics } from './metrics.js';
 import { Rng, streamSeed } from './rng.js';
@@ -28,11 +28,12 @@ export interface SimulationOptions {
    */
   loadHistory?: number;
   /**
-   * Random streams. `"shared"` (default): everything draws from `sim.rng`.
-   * `"separate"`: sources and order streams draw from `sim.stream('demand:<id>')`
-   * and random failures from `sim.stream('failures:<target>')`, so adding or
-   * changing failures (or other random draws) never shifts arrivals, and the
-   * other way round (common random numbers across variants).
+   * Random streams. `"separate"` (default): sources and order streams draw
+   * from `sim.stream('demand:<id>')` and random failures from
+   * `sim.stream('failures:<target>')`, so adding or changing failures (or
+   * other random draws) never shifts arrivals, and the other way round (common
+   * random numbers across variants). `"shared"`: everything draws from
+   * `sim.rng`, as 1.0-rc.8 and earlier did by default.
    */
   streams?: 'shared' | 'separate';
   /**
@@ -182,7 +183,7 @@ export class Simulation {
       throw new Error(`loadHistory must be a whole number, at least 1, got ${JSON.stringify(opts.loadHistory)}`);
     for (const k of ['recordHistory', 'keepSamples'] as const)
       if (opts[k] !== undefined && typeof opts[k] !== 'boolean') throw new TypeError(`${k} must be true or false, got ${JSON.stringify(opts[k])}`);
-    this.streamMode = opts.streams ?? 'shared';
+    this.streamMode = opts.streams ?? 'separate';
     if (this.streamMode !== 'shared' && this.streamMode !== 'separate') throw new Error(`streams must be "shared" or "separate", got ${JSON.stringify(opts.streams)}`);
     if (opts.keepSamples) this.metrics.keepSamples = true;
     if (opts.routeThroughStations !== undefined && typeof opts.routeThroughStations !== 'boolean') throw new TypeError(`routeThroughStations must be true or false, got ${JSON.stringify(opts.routeThroughStations)}`);
@@ -216,8 +217,8 @@ export class Simulation {
 
   /**
    * The generator a component should draw from for `name` (e.g. `demand:src1`):
-   * `rng` by default, or `stream(name)` when the simulation was created with
-   * `streams: 'separate'`.
+   * `stream(name)`, or `rng` when the simulation was created with
+   * `streams: 'shared'`.
    */
   rngFor(name: string): Rng {
     return this.streamMode === 'separate' ? this.stream(name) : this.rng;
@@ -498,7 +499,8 @@ export class Simulation {
    * order or unbooked truck) is drawn again, given that it hasn't come yet.
    * Work under way keeps the end it was given, and so does the next load of a
    * `Source`. For "what can still happen from here?": run to a moment, then
-   * reseed, once for each future.
+   * reseed, once for each future. Give it other seeds than the run's own: with
+   * that one, its random streams start over and draw the same numbers again.
    */
   reseed(seed: number): void {
     if (!Number.isSafeInteger(seed)) throw new Error(`reseed: seed must be a whole number, got ${String(seed)}`);
@@ -697,7 +699,8 @@ export class Simulation {
    * Choose the exit a load should take from the end of `track`; null means wait.
    * With a destination: the exit that is up and fewest hops (graph edges, not
    * metres) from it, ties to the earlier exit. If that exit is full and the
-   * track's policy is `recirculate`, the next-fewest-hops exit with room.
+   * track's policy is `recirculate`, the next-fewest-hops exit with room that
+   * doesn't lead through a station the best way avoids.
    * Without one: the first exit that is up. A track `router` overrides all of this.
    */
   route(track: Track, load: Load): FlowNode | null {
@@ -751,7 +754,8 @@ export class Simulation {
     for (const e of exits) {
       if (e === best || e.down) continue;
       const d = dist.get(e);
-      if (d !== undefined && d < altD && e.canAccept(load)) {
+      // Not through a station it has no work at: a full exit is worth waiting for, or another way round, but not that.
+      if (d !== undefined && d < altD && d < bestD + STATION_COST && e.canAccept(load)) {
         alt = e;
         altD = d;
       }

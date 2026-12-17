@@ -46,7 +46,7 @@ export interface TrackSpec {
   style?: 'roller' | 'belt';
   /** How a raised conveyor is held up: floor legs (kept clear of equipment below), ceiling hangers, or none. Default "legs". */
   supports?: 'legs' | 'hangers' | 'none';
-  /** Where several tracks lead into this one: who goes first when loads wait on two at once. Default "first-come". */
+  /** Where several tracks lead into this one: who goes first when loads wait on two at once. Default "alternate" (they take turns). */
   mergePolicy?: 'first-come' | 'alternate' | 'priority';
   /** This track's share of turns at an "alternate" merge it leads into. Default 1. */
   mergeWeight?: number;
@@ -292,7 +292,7 @@ export interface OrdersSpec {
   skus: { count: number; zipf?: number };
   /**
    * Goods-to-person release: from these aisles to these stations. `returnTo: 'origin'` sends picked totes back to their own aisle.
-   * `aisleChoice: 'rotate'` spreads retrievals over every aisle when their queues are equally short (default `'first'`: aisles in `from` order).
+   * `aisleChoice: 'rotate'` spreads retrievals over every aisle when their queues are equally short (the default); `'first'` takes aisles in `from` order.
    */
   release: { from: string[]; to: string[]; wip?: number; returnTo?: 'any' | 'origin'; aisleChoice?: 'first' | 'rotate'; policy?: string | PolicyRef };
 }
@@ -346,10 +346,10 @@ export interface ScenarioSpec {
   /** Seconds to run before a view shows the first frame, so it opens on a working system. Default 0. */
   warmup?: number;
   /**
-   * Random streams (`SimulationOptions.streams`). `"shared"` (default): every
-   * draw comes from one generator. `"separate"`: demand and random failures
-   * draw from their own named streams, so variants that differ in structure
-   * still see the same arrivals and failures (tighter paired comparisons).
+   * Random streams (`SimulationOptions.streams`). `"separate"`
+   * (default): demand and random failures draw from their own named streams, so
+   * variants that differ in structure still see the same arrivals and failures
+   * (tighter paired comparisons). `"shared"`: every draw comes from one generator.
    */
   streams?: 'shared' | 'separate';
   nodes: NodeSpec[];

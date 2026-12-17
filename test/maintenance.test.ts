@@ -37,9 +37,11 @@ describe('maintenanceCalendar', () => {
     expect(days[2]!.hours).toHaveLength(8);
     for (const h of days[2]!.hours) expect(h.needed).toBeGreaterThan(h.left);
     await breathe();
-    const r = tryChanges(...site(), [{ name: 'one out', changes: days[0]!.changes }, { name: 'two out', changes: days[2]!.changes }], { seeds: [1, 2] }).results;
+    const r = tryChanges(...site(), [{ name: 'one out', changes: days[0]!.changes }, { name: 'two out', changes: days[2]!.changes }], { seeds: [1, 2, 3, 4] }).results;
     const moved = r.map((x) => x.differences.find((d) => d.kpi === 'Pallets to reserve')!);
-    expect(Math.abs(moved[0]!.diff.mean)).toBeLessThan(2);
+    // One fewer makes no difference that four days can tell (over eight: +0.5 ± 4.2 of about 204).
+    expect(moved[0]!.significant).toBe(false);
+    expect(Math.abs(moved[0]!.diff.mean)).toBeLessThan(8);
     expect(moved[1]!.diff.mean).toBeLessThan(-20);
   }, 120_000);
 

@@ -78,7 +78,7 @@ describe('MCP server', () => {
         kpis: [{ name: 'Time in system', mean: 'out.timeInSystem' }],
       };
       const tool = async (name: string, args: unknown) => (await s.call('tools/call', { name, arguments: args, ...meta })).result;
-      const check = await tool('check_scenario', { scenario: queue, duration: 7200 });
+      const check = await tool('check_scenario', { scenario: queue, duration: 8 * 3600 }); // long enough for its 83% load to settle
       expect(check.structuredContent.status).toBe('pass');
       expect(check.structuredContent.provenance.scenarioHash).toMatch(/^[0-9a-f]{8}$/);
       const why = await tool('explain_bottleneck', { scenario: { ...queue, nodes: queue.nodes.map((n) => (n.id === 'in' ? { ...n, interval: { exp: 40 } } : n)) }, duration: 7200, warmup: 600 });

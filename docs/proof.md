@@ -124,7 +124,9 @@ step and changes nothing.
 They still verify, quick and full: `verifyProof` proves them again without the check, so the evidence is
 the same byte for byte, and adds a note that the check was not made. A revision 2 proof must have the
 check, with the reference run's counts, and another revision is refused. To write a proof without the
-check, pass `conservation: false` to `proveScenario`.
+check, pass `conservation: false` to `proveScenario`. A proof also records the random
+streams it ran with (`settings.streams`), and is checked with those, so a proof
+from before `"separate"` became the default still repeats its runs.
 
 ## Outside figures
 

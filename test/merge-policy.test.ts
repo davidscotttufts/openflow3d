@@ -40,8 +40,8 @@ const run = async (angles: number[], policy?: MergePolicy, feeder: (i: number) =
 };
 
 describe('merge policies', () => {
-  it('first-come (the default) keeps the merge for whoever got there first: one approach starves', async () => {
-    const r = await run([0, 90], undefined, undefined, mixed, 0.5);
+  it('first-come keeps the merge for whoever got there first: one approach starves', async () => {
+    const r = await run([0, 90], 'first-come', undefined, mixed, 0.5);
     expect(r.got[0]).toBeGreaterThan(150);
     expect(r.got[1]).toBeLessThan(20);
   }, 60_000);
@@ -58,8 +58,8 @@ describe('merge policies', () => {
 
   it('the figures docs/equipment.md gives for 0°/90° with mixed sizes: first-come 345 against 0, alternate 140 against 138', async () => {
     const docs = readFileSync(new URL('../docs/equipment.md', import.meta.url), 'utf8');
-    const first = (await run([0, 90], undefined, undefined, mixed, 0.5)).got;
-    const alt = (await run([0, 90], 'alternate', undefined, mixed, 0.5)).got;
+    const first = (await run([0, 90], 'first-come', undefined, mixed, 0.5)).got;
+    const alt = (await run([0, 90], undefined, undefined, mixed, 0.5)).got;
     expect([first, alt]).toEqual([[345, 0], [140, 138]]);
     expect(docs).toContain(`${first[0]} loads against ${first[1]} in 5 minutes`);
     expect(docs).toContain(`gives ${alt[0]} against ${alt[1]} in the same case`);

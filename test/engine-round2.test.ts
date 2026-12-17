@@ -89,11 +89,11 @@ describe('fleet lockups with reserve traffic', () => {
       }
     return { waypoints, lanes };
   };
-  const dense = (traffic: 'reserve' | 'pibt', vehicles = 20) => {
+  const dense = (traffic: 'reserve' | 'pibt', vehicles = 20, untangleAfter?: number) => {
     const sim = new Simulation({ seed: 1 });
     const warnings: string[] = [];
     sim.on('warning', (w) => warnings.push(w.message));
-    const f = new Fleet(sim, { id: 'amr', ...grid(8, 6), vehicles, traffic, speed: 1.5, handlingTime: 2 });
+    const f = new Fleet(sim, { id: 'amr', ...grid(8, 6), vehicles, traffic, speed: 1.5, handlingTime: 2, untangleAfter });
     const p1 = f.addPickup({ id: 'in1', at: 'w00' });
     const p2 = f.addPickup({ id: 'in2', at: 'w05' });
     f.addDropoff({ id: 'o1', at: 'w75', output: new Sink(sim, { id: 'a' }) });
@@ -105,7 +105,8 @@ describe('fleet lockups with reserve traffic', () => {
   };
 
   it('detects a lockup, warns, and untangles it instead of stopping for good', async () => {
-    const { sim, warnings, delivered } = dense('reserve');
+    // With untangleAfter off, as it was by default up to 1.0.0-rc.8: on a grid it now settles standoffs before they get this far.
+    const { sim, warnings, delivered } = dense('reserve', 20, Infinity);
     await runYielding(sim, 1800); // sim.run, letting the test worker answer as it runs
     // 20 vehicles on an 8 × 6 grid used to deliver nothing at all, with no sign why.
     expect(sim.metrics.count('amr.deadlocks')).toBeGreaterThan(0);
@@ -114,6 +115,14 @@ describe('fleet lockups with reserve traffic', () => {
     expect(before).toBeGreaterThan(20);
     await runYielding(sim, 1800);
     expect(delivered() - before).toBeGreaterThan(20);
+  }, 60_000);
+
+  it('does not lock up with the default untangleAfter, and delivers far more', async () => {
+    const [off, on] = [dense('reserve', 20, Infinity), dense('reserve')];
+    await runYielding(off.sim, 1800);
+    await runYielding(on.sim, 1800);
+    expect(on.sim.metrics.count('amr.deadlocks')).toBe(0);
+    expect(on.delivered()).toBeGreaterThan(1.5 * off.delivered());
   }, 60_000);
 
   it('counts nothing on a fleet that keeps moving, or while a vehicle is down', async () => {

@@ -80,7 +80,7 @@ Usage:
   openflow3d maintenance <scenario.json> --jobs jobs.json [--operations ops.json] [--days 28] [--seeds 1-8] [--json]
                                planned maintenance and daily checks, day by day, with the days that leave too few vehicles for the
                                work or close a dock with a truck booked (docs/operations.md)
-  openflow3d find-problems <scenario.json> [--operations ops.json] [--seed n] [--duration s] [--streams separate] [--json]
+  openflow3d find-problems <scenario.json> [--operations ops.json] [--seed n] [--duration s] [--streams shared|separate] [--json]
                                what went wrong in a run, worst first: late trucks, orders left behind, too few people or
                                vehicles, blocked or congested places, idle crews; each with when and where (docs/operations.md)
   openflow3d why-late <scenario.json> --operations ops.json [--truck id] [--seed n] [--seeds 1-10] [--duration s] [--no-fixes] [--json]
@@ -95,8 +95,9 @@ Usage:
   openflow3d compare <a.json> <b.json>... [--operations ops.json|a-ops.json,b-ops.json] [--duration s] [--seed n] [--seeds 1-10|N|1,2,3] [--warmup s] [--streams shared|separate] [--json]
                                --seeds: replications paired by seed; each variant against the first
                                (mean difference ± 95% half-width, * when the interval excludes 0)
-                               --streams separate: demand and failures on their own random streams, so
-                               variants that differ in structure still see the same arrivals (run and check take it too)
+                               --streams separate (the default): demand and failures on their own random
+                               streams, so variants that differ in structure still see the same arrivals;
+                               shared: one stream for everything (run and check take it too)
   openflow3d prove <scenario.json> [--operations ops.json] [-o proof.json] [--seeds 1-5] [--duration s] [--warmup s] [--reference refs.json]
                    [--equipment library] [--ledger runs.ndjson] [--json] [--strict]
                                the evidence for the scenario's figures, as one deterministic file: the scenario's
@@ -1281,7 +1282,7 @@ switch (cmd) {
     console.log(`One run (seed ${r.seed}), worst first; times are hours and minutes of simulated time.`);
     for (const y of rows) console.log(`  ${y.map((c, i) => c.padEnd(w[i])).join('  ').trimEnd()}`);
     const late = r.problems.find((p) => p.kind === 'late');
-    if (late) console.log(flags.streams === 'separate' ? `\nWhy ${late.what} was late: openflow3d why-late with --truck ${late.what} --seed ${r.seed}` : '\nTo ask why-late about one of these trucks, run this with --streams separate, so that both look at the same run.');
+    if (late) console.log((streamsFlag() ?? read(files[0]).streams) !== 'shared' ? `\nWhy ${late.what} was late: openflow3d why-late with --truck ${late.what} --seed ${r.seed}` : '\nTo ask why-late about one of these trucks, run this with --streams separate, so that both look at the same run.');
     break;
   }
   case 'why-late': {

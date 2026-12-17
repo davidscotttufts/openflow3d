@@ -32,7 +32,7 @@ export interface CompareOptions {
    * Random streams for every run: `"separate"` puts demand and random failures
    * on their own named streams, so variants that differ in structure still see
    * the same arrivals and failures (see docs/statistics.md). Default: the
-   * scenario's `streams`, else `"shared"`.
+   * scenario's `streams`, else `"separate"`.
    */
   streams?: 'shared' | 'separate';
 }

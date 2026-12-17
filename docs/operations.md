@@ -509,7 +509,7 @@ how much (`seconds`), when it was at its worst (`from`, `to`), where (`place`,
 Level 1 is what a customer notices, 2 what holds work up, 3 what isn't used.
 Loads that queue on a conveyor aren't a problem of their own: look for what is
 blocked or short-handed behind them. It is one run, so one day's luck; look at a
-few seeds before you act on it. With `--streams separate` it is the same run as
+few seeds before you act on it. It is the same run as
 `why-late` with the same seed, so you can ask that about a truck listed here.
 
 In 3D, go to the moment and the place:

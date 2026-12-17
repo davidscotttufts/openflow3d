@@ -79,9 +79,9 @@ describe('findProblems', () => {
     expect(jam!.position![0]).toBe(Number(jam!.place!.slice(1)) * 3);
   }, 60_000);
 
-  it('looks at the same run as whyLate with separate streams', () => {
+  it('looks at the same run as whyLate', () => {
     const [s, o] = [read('truck-yard'), read('truck-yard-operations')];
-    const late = of(findProblems(s, o, { seed: 5, streams: 'separate' }).problems, 'late')[0]!;
+    const late = of(findProblems(s, o, { seed: 5 }).problems, 'late')[0]!;
     const why = whyLate(s, o, { seed: 5, fixes: false })!.chain[0]!;
     expect([late.what, late.seconds]).toEqual([why.id, why.late]);
   }, 60_000);

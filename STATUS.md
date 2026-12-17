@@ -11,7 +11,7 @@ Where openflow3d stands, December 16, 2026 (main at fad4c30, release 1.0.0-rc.8)
 - **AI roadmap:** phases 0–6 are implemented. Two items stay open: checking the MCP Apps view in two real hosts, and a published benchmark of assistant-built scenarios (see TODO.md).
 - **Quality loop:** every feature is graded A to F by independent graders who haven't seen the fixes. The gaps are fixed with a test that fails on the old code. Nine rounds have run; every finding of rounds 7, 8 and 9 has a fix on main (#112–#130, #136). Round 10, which would confirm round 9's fixes, has not started: the maintainer decided to release what is on main first.
 - **Tests:** 1,923 in 186 files, all passing (rc.8, December 16); rc.7 had 1,861 in 182. `npm run check` (typecheck, build, tests, API and docs checks) gates every merge.
-- **Results:** the example scenarios' KPIs (the golden snapshot) only change by a decision recorded in the CHANGELOG. The latest such change was #117 (round 7's divert fix). #146 (belt capacity, rc.8) leaves them unchanged, but a model with busy belts can give other figures, and an older proof of one may need writing again.
+- **Results:** the example scenarios' KPIs (the golden snapshot) only change by a decision recorded in the CHANGELOG. The latest such change is the fairer defaults (#182, after rc.8): separate random streams, merges that take turns, aisles in turn, and grids that untangle; the one before was #117 (round 7's divert fix). #146 (belt capacity, rc.8) leaves them unchanged, but a model with busy belts can give other figures, and an older proof of one may need writing again.
 
 ## Grading rounds 7 to 9
 
@@ -26,11 +26,11 @@ Round 7 found the MCP duration cap (C), queue bounds (C+), `fitDistribution` (B�
 ## Measured
 
 - Waiting times within 0.5% of queueing theory for M/M/1, M/D/1, M/G/1, M/M/2 and tandem queues (docs/validation.md). Re-run with rc.8: every table identical.
-- Dispatch study, 30 held-out seeds, corridor with reservation traffic: 69.2 → 75.2 loads/h, +6.0 [3.9, 8.0]. With PIBT traffic: +33.6 [20.0, 47.2].
-- PIBT grid: 1.85×, 5.14×, 7.73× and 4.10× the loads of reservation at 8, 16, 24 and 32 vehicles. The fleet-wide stall is at most 4.4 s. A single vehicle stands still for up to 24, 58, 124 and 194 s.
+- Dispatch study, 30 held-out seeds, corridor with reservation traffic: 69.2 → 71.7 loads/h, +2.5 [1.2, 3.7]. With PIBT traffic: +29.1 [16.5, 41.7]. The weights trained with rc.8 still do better, +6.6 [5.6, 7.6]: five training seeds don't find the best every time.
+- PIBT grid: 1.19×, 1.19×, 1.03× and 0.93× the loads of reservation at 8, 16, 24 and 32 vehicles, now that reservation untangles standoffs by default (it delivers 1.6× to 7.5× what it did). PIBT's fleet-wide stall is at most 4.4 s. A single vehicle stands still for up to 24, 58, 124 and 194 s.
 - Fulfilment centre: 3 simulated hours in 11.5 s on one core.
 - Simulation step: about 0.7 ms for 8,720 loads and 2.5 ms for 20,000, measured after #106 brought it back from an 18× slowdown. `test/step-cost.test.ts` counts path lookups per step, so a regression like that fails the build.
-- Shadow mode: one false alarm in 160 healthy 6-hour runs, and every stoppage caught at exactly 30 minutes, the limit (#118, pinned by a test).
+- Shadow mode: one false alarm in 160 healthy 6-hour runs, and every stoppage caught within 30 minutes, 78 of 80 at exactly 30, the limit (pinned by a test).
 - Every example and cookbook scenario conserves loads on seeds 1 to 3 (#132).
 
 ## Bundle sizes

@@ -177,7 +177,7 @@ export class OrderStream {
   readonly profile: RateProfile;
   private readonly sampler: SkuSampler;
   private n = 0;
-  /** Generator for this stream's draws: `sim.rngFor('demand:<id>')` (`sim.rng` unless streams are separate). */
+  /** Generator for this stream's draws: `sim.rngFor('demand:<id>')` (`sim.rng` with `streams: 'shared'`). */
   readonly rng: Rng;
 
   constructor(
@@ -245,11 +245,11 @@ export interface PickReleaseOptions {
   returnTo?: 'any' | 'origin';
   /**
    * How the built-in rule picks among aisles whose retrieval queues are equally
-   * short (usually all of them, as retrievals start at once): `'first'`
-   * (default) takes them in `storage` order, which concentrates work on the
-   * first aisles when every aisle stocks every SKU; `'rotate'` starts each
-   * choice one aisle further on, which spreads the work over all of them. A
-   * `policy.aisles` overrides both.
+   * short (usually all of them, as retrievals start at once): `'rotate'`
+   * (default) starts each choice one aisle further on, which spreads the work
+   * over all of them; `'first'` (the default in 1.0-rc.8 and earlier) takes
+   * them in `storage` order, which concentrates work on the first aisles when
+   * every aisle stocks every SKU. A `policy.aisles` overrides both.
    */
   aisleChoice?: 'first' | 'rotate';
   /** SKU of a tote. Default `load.data.sku`. */
@@ -301,7 +301,7 @@ export class PickRelease {
   private readonly lineOf = new Map<Load, OrderLine>();
   private readonly stationOf = new Map<Load, Station>();
   private readonly aisleOf = new Map<Load, StorageAisle>();
-  /** Where the next aisle choice starts, with `aisleChoice: 'rotate'`. */
+  /** Where the next aisle choice starts, unless `aisleChoice` is `'first'`. */
   private turn = 0;
   private readonly cap: number;
   private readonly skuOf: (l: Load) => string | undefined;
@@ -489,10 +489,10 @@ export class PickRelease {
   }
 
   private request(line: OrderLine, st: Station): boolean {
-    // The aisle with the shortest retrieval queue that has the SKU; ties in
-    // storage order, or (aisleChoice 'rotate') starting one aisle further on each time.
+    // The aisle with the shortest retrieval queue that has the SKU; ties
+    // starting one aisle further on each time, or (aisleChoice 'first') in storage order.
     let up = [...this.opts.storage].filter((a) => !a.down);
-    if (this.opts.aisleChoice === 'rotate' && up.length > 1) {
+    if (this.opts.aisleChoice !== 'first' && up.length > 1) {
       const k = this.turn++ % up.length;
       up = [...up.slice(k), ...up.slice(0, k)];
     }

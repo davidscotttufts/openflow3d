@@ -16,6 +16,7 @@ Open work for openflow3d, as of December 16, 2026. The current state is in [STAT
 - [x] A 90° corner between two belts passes about 71% of a full belt's rate and an arc of 1 m radius 84%: worked out, and that is the geometric limit (the corner) or within 2% of it (the arc) for boxes that turn about their centre, not a loss in the model (docs/equipment.md, "Capacity"; `test/ring-corner.test.ts`)
 - [x] In a full recirculating ring two loads could briefly overlap at a right-angle corner, and the ring could stand still for good: no overlaps and no lock-ups in 160 ring layouts now (there were lock-ups in 12). A load joins a ring from a track only while it leaves the others room to go round (docs/equipment.md, "Junctions"; `test/ring-corner.test.ts`)
 - [x] Loads overlapping at a buffer's output and at a 2-place station: both were layouts whose places were too tight for the loads, or a buffer drawn over its output track. Stations and buffers now warn
+- [x] Fairer defaults (#182): separate random streams, merges that take turns, aisles in turn, and grids that untangle standoffs; measured before and after in the CHANGELOG
 
 ## Needs the maintainer
 

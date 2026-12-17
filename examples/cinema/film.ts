@@ -113,6 +113,7 @@ export function filmCentreSpec(opts: FilmCentreOptions = {}): ScenarioSpec {
     name: 'A distribution centre, filmed',
     description: 'Cartons are picked at stations along a belt, palletized, stretch wrapped and carried by AGVs to a dock, where a forklift loads the truck; other forklifts bring full pallets from the racks. Every figure is invented.',
     seed: 7,
+    streams: 'shared', // the shots are cut to this run, filmed when this was the default
     dt: 0.02,
     duration: DURATION,
     nodes,

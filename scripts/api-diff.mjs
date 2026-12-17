@@ -15,6 +15,15 @@ const unionOrder = (line) =>
   line.replace(/"[^"]*"(?: \| "[^"]*")*/g, (run, at) => (line.slice(0, at).endsWith('& ') || line.slice(at + run.length).startsWith(' &') ? run : run.match(/"[^"]*"/g).sort().join(' | ')));
 
 /**
+ * A signature line without the wording of its `description` texts: the JSON
+ * Schema constants (scenarioJsonSchema) carry their help texts as literal
+ * types, and a reworded one changes nothing a caller depends on.
+ */
+const withoutDescriptions = (line) => line.replace(/\bdescription: "(?:[^"\\]|\\.)*"/g, 'description: string');
+
+const comparable = (line) => unionOrder(withoutDescriptions(line));
+
+/**
  * Lines describing each removal or change, empty when `now` only adds to `was`.
  * `was` and `now` are { exports, signatures } (signatures may be missing in `was`).
  */
@@ -30,12 +39,12 @@ export function apiRemovals(was, now) {
     for (const [name, lines] of Object.entries(names)) {
       const is = now.signatures?.[entry]?.[name];
       if (!is) continue; // a removed export is listed above
-      const have = new Set(is.map(unionOrder));
+      const have = new Set(is.map(comparable));
       // A version constant (VERSION, PROOF_ENGINE) is the release's own version as a literal type:
       // it changes at every release by design, so the old release's version giving way to another
       // version string is not a removal. Any other change to it still is.
       if (was.tag && lines.length === 1 && lines[0] === JSON.stringify(was.tag.replace(/^v/, '')) && is.length === 1 && /^"\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?"$/.test(is[0])) continue;
-      for (const l of lines) if (!have.has(unionOrder(l))) out.push(`${entry}  ${name}: no longer has  ${l}`);
+      for (const l of lines) if (!have.has(comparable(l))) out.push(`${entry}  ${name}: no longer has  ${l}`);
     }
   return out;
 }

@@ -6,8 +6,8 @@ import { sizeLine } from '../src/ai/sizing.js';
 
 describe('sizeLine', () => {
   it('keeps the busy limit on every seed, not on the mean over seeds', () => {
-    // 270/h × 40 s: with 4 stations the mean busiest is 82.9%, but on seed 2 it is 85.6% (> 85%).
-    const r = sizeLine({ demandPerHour: 270, processTime: 40 });
+    // 275/h × 40 s: with 4 stations the mean busiest is 83.8%, but on seed 2 it is 85.6% (> 85%).
+    const r = sizeLine({ demandPerHour: 275, processTime: 40 });
     expect(r.trials[0]).toMatchObject({ stations: 4, meets: false });
     expect(r.trials[0]!.busiest).toBeLessThan(0.85);
     expect(r.trials[0]!.reason).toMatch(/^on seed 2 the busiest station is busy 85\.\d+% of the time, above the 85% allowed$/);

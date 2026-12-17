@@ -33,7 +33,7 @@ function filmed(script: Partial<CinemaScript> = {}, opts: { reducedMotion?: bool
   const spec = filmCentreSpec();
   const container = document.createElement('div');
   document.body.append(container);
-  const view = new FlowView({ container, source: new Timeline((sim) => buildScenario(sim, spec), { seed: spec.seed, dt: spec.dt }), renderer: stubRenderer(), autoplay: false } as never);
+  const view = new FlowView({ container, source: new Timeline((sim) => buildScenario(sim, spec), { seed: spec.seed, dt: spec.dt, streams: spec.streams }), renderer: stubRenderer(), autoplay: false } as never);
   views.push(view);
   const film = applyCinemaScript(view, { ...filmCentreScript(), ...script }, { scenario: spec, ...opts });
   return { view, film };

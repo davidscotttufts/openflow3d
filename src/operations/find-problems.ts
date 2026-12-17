@@ -58,7 +58,7 @@ export interface FindProblemsOptions {
   seed?: number;
   /** Seconds to run. Default: the scenario's duration, else 3600. */
   duration?: number;
-  /** Random streams. Default: the scenario's. `whyLate` and `tryChanges` use "separate", so with that it is the same run as theirs. */
+  /** Random streams. Default: the scenario's, else "separate", which is the same run as that of `whyLate` and `tryChanges`. */
   streams?: 'shared' | 'separate';
 }
 

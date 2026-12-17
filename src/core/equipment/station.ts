@@ -1,4 +1,4 @@
-import type { FlowNode, Load, LoadSize } from '../load.js';
+import { STATION_COST, type FlowNode, type Load, type LoadSize } from '../load.js';
 import { type Frame, type Pose, type Vec3, toWorld } from '../math.js';
 import { BusyTracker } from '../metrics.js';
 import type { Activity, Simulation } from '../simulation.js';
@@ -144,7 +144,7 @@ export class Station implements FlowNode {
   }
 
   /** Extra hops a route through a station counts: one is taken only when no other way leads to the destination. */
-  readonly routeCost: number = 1000;
+  readonly routeCost: number = STATION_COST;
 
   /**
    * Where loads go next, for routing by destination: its output, when the

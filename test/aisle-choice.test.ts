@@ -1,5 +1,5 @@
 // Order release: which aisle serves a line when every retrieval queue is equally
-// short. 'first' (default) keeps the order of `from`; 'rotate' spreads the work.
+// short. 'rotate' (default) spreads the work; 'first' keeps the order of `from`.
 import { describe, expect, it } from 'vitest';
 import { Simulation } from '../src/core/index.js';
 import { PickRelease } from '../src/core/demand.js';
@@ -31,14 +31,14 @@ async function liftBusy(spec: unknown, seconds: number, seed = 3) {
 }
 
 describe('PickRelease aisleChoice', () => {
-  it("'rotate' spreads lift work over every aisle; 'first' (the default) is unchanged", async () => {
-    const first = await liftBusy(withChoice(), 1200);
-    // The default concentrates work: the last aisle's lift barely moves.
+  it("'rotate' (the default) spreads lift work over every aisle; 'first' piles it on the first", async () => {
+    const first = await liftBusy(withChoice('first'), 1200);
+    // It concentrates work: the last aisle's lift barely moves.
     expect(first.lifts[7]).toBeLessThan(0.02);
     expect(first.lifts[0]).toBeGreaterThan(0.5);
-    // Explicit 'first' is the default, number for number.
-    expect((await liftBusy(withChoice('first'), 1200)).kpis).toEqual(first.kpis);
-    const rot = await liftBusy(withChoice('rotate'), 1200);
+    const rot = await liftBusy(withChoice(), 1200);
+    // Explicit 'rotate' is the default, number for number.
+    expect((await liftBusy(withChoice('rotate'), 1200)).kpis).toEqual(rot.kpis);
     for (const b of rot.lifts) expect(b).toBeGreaterThan(0.15);
     expect(Math.max(...rot.lifts) / Math.min(...rot.lifts)).toBeLessThan(1.6);
     // Spreading the work keeps up as well: over 12 seeds the difference is 2 ± 97 lines an hour of
@@ -47,7 +47,7 @@ describe('PickRelease aisleChoice', () => {
     let a = lines(first);
     let b = lines(rot);
     for (const seed of [4, 5, 6]) {
-      a += lines(await liftBusy(withChoice(), 1200, seed));
+      a += lines(await liftBusy(withChoice('first'), 1200, seed));
       b += lines(await liftBusy(withChoice('rotate'), 1200, seed));
     }
     expect(b).toBeGreaterThanOrEqual(0.9 * a);

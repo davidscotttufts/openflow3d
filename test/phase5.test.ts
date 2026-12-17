@@ -7,6 +7,7 @@ import { ShadowTwin, durations, eventLog, fitDistribution, forecast, interarriva
 import { distributionCentreSpec } from '../examples/scenarios/distribution-centre.js';
 import { goodsToPersonSpec } from '../examples/scenarios/goods-to-person.js';
 import { inChild } from './helpers/child.js';
+import { breathe } from './helpers/yielding.js';
 
 const JOBS = new URL('./helpers/jobs/phase5.ts', import.meta.url);
 
@@ -117,25 +118,27 @@ describe('starting from observed state', () => {
     expect(() => startFromState(distributionCentreSpec(), { vehicles: { forklifts: [{ index: 0, at: 'b0' }] } })).toThrow(/taken/);
   }, 60_000);
 
-  it('a run started from a snapshot of queue contents matches the continuous run', () => {
+  it('a run started from a snapshot of queue contents matches the continuous run', async () => {
     // Snapshot each running system's buffer at 2 h, rebuild from it with another seed,
     // and compare the next half hour's output with the continuous runs, over seeds.
     const spec = queue(50, 3);
     let cont = 0;
     let rebuilt = 0;
-    const seeds = [1, 2, 3, 4, 5, 6, 7, 8];
-    for (const seed of seeds) {
+    // One run's half hour varies by a third either way, so it takes a few dozen to compare the means.
+    for (let seed = 1; seed <= 40; seed++) {
+      await breathe();
       const sim = new Simulation({ seed, dt: 0.5 });
       buildScenario(sim, spec);
       sim.run(2 * 3600);
       const q = sim.node('q') as unknown as { loads: { s: number }[] };
-      const inService = sim.loadCount - q.loads.length;
+      const waiting = q.loads.map((l) => ({ s: l.s })); // now, before the run goes on
+      const inService = sim.loadCount - waiting.length;
       const before = sim.metrics.count('out.consumed');
       sim.run(1800);
       cont += sim.metrics.count('out.consumed') - before;
       // Loads in service are not part of the snapshot: put them at the front of the buffer.
-      const front = Array.from({ length: inService }, (_, i) => ({ s: 39.4 - 0.3 - i * 0.65 })).filter((l) => !q.loads.some((x) => Math.abs(x.s - l.s) < 0.65));
-      const r = startFromState(spec, { tracks: { q: [...q.loads.map((l) => ({ s: l.s })), ...front].filter((l, i, all) => all.findIndex((m) => Math.abs(m.s - l.s) < 0.62) === i) } }, { seed: seed + 100 });
+      const front = Array.from({ length: inService }, (_, i) => ({ s: 39.4 - 0.3 - i * 0.65 })).filter((l) => !waiting.some((x) => Math.abs(x.s - l.s) < 0.65));
+      const r = startFromState(spec, { tracks: { q: [...waiting, ...front].filter((l, i, all) => all.findIndex((m) => Math.abs(m.s - l.s) < 0.62) === i) } }, { seed: seed + 100 });
       r.sim.run(1800);
       rebuilt += r.sim.metrics.count('out.consumed');
     }
@@ -162,7 +165,8 @@ describe('shadow mode', () => {
     for (let seed = 301; seed <= 312; seed++) falseAlarms += live(seed).length ? 1 : 0;
     expect(falseAlarms).toBeLessThanOrEqual(1);
     for (const seed of [401, 402, 403]) {
-      const a = live(seed, 3 * 3600);
+      // A busy hour before the stoppage can raise an alarm of its own ("high"): about one run in 40.
+      const a = live(seed, 3 * 3600).filter((x) => x.t > 3 * 3600);
       expect(a.length).toBeGreaterThan(0);
       expect(a[0]!.direction).toBe('low');
       expect(a[0]!.t).toBeGreaterThan(3 * 3600);

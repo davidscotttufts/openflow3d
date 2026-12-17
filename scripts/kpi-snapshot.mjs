@@ -23,7 +23,7 @@ const { Simulation, assertScenario, buildScenario } = await import('../dist/core
 const dir = `${root}examples/scenarios`;
 for (const f of readdirSync(dir).filter((x) => x.endsWith('.json')).sort()) {
   const spec = assertScenario(JSON.parse(readFileSync(`${dir}/${f}`, 'utf8')));
-  const sim = new Simulation({ seed: spec.seed ?? 1, dt: spec.dt });
+  const sim = new Simulation({ seed: spec.seed ?? 1, dt: spec.dt, streams: spec.streams });
   const built = buildScenario(sim, spec);
   sim.run(Math.min(spec.duration ?? 3600, 3600));
   console.log(f, JSON.stringify(built.kpis.map((k) => [k.name, k.value(sim)])), JSON.stringify(sim.metrics.snapshot()).length);

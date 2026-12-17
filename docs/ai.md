@@ -98,9 +98,10 @@ where a 3D view starts playing.
 
 **Random streams.** `run_scenario`, `compare_scenarios`, `capacity_sweep`,
 `explain_bottleneck`, `sweep_parameters` and `optimize` take
-`streams: "separate"`, which puts demand and failures on their own random
-streams so variants that differ in structure still see the same arrivals. The
-default is the scenario's `streams` field, else `"shared"`.
+`streams`: `"separate"` puts demand and failures on their own random streams,
+so variants that differ in structure still see the same arrivals; `"shared"`
+uses one for everything. The default is the scenario's `streams` field, else
+`"separate"`.
 
 **Its own files.** Every `path` argument is relative to the server's working
 folder (the directory it was started in, which `.mcp.json` or the client's
