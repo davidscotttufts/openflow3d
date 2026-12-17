@@ -72,6 +72,14 @@ describe.skipIf(!built)('openflow3d --operations', () => {
     expect(JSON.parse((await cli(...args, '--json')).out).results).toHaveLength(3);
   }, 120_000);
 
+  it('find-problems lists what went wrong, worst first', async () => {
+    const args = ['find-problems', path('examples/operations/truck-yard.json'), '--operations', path('examples/operations/truck-yard-operations.json'), '--seed', '5'];
+    const r = await cli(...args);
+    expect([r.code, r.err]).toEqual([0, '']);
+    expect(r.out).toMatch(/\n +1 +late +T14 [^\n]+door3 +left [^\n]+ late; it came [^]+--streams separate/);
+    expect(JSON.parse((await cli(...args, '--json')).out).problems[0]).toMatchObject({ kind: 'late', level: 1 });
+  }, 120_000);
+
   it('why-late tells how a truck came to be late', async () => {
     const args = ['why-late', path('examples/operations/truck-yard.json'), '--operations', path('examples/operations/truck-yard-operations.json'), '--seed', '5', '--seeds', '1-2'];
     const r = await cli(...args);

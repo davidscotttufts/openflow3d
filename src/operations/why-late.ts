@@ -118,7 +118,7 @@ const start = (scenario: ScenarioSpec, operations: OperationsSpec, seed: number)
 };
 
 /** What has to be noted while it runs. */
-class Watch {
+export class Watch {
   readonly activities: Activity[] = [];
   /** Load id to the truck it came or went on, and to its door. */
   readonly truckOf = new Map<number, { visit: TruckVisit; door: string }>();
@@ -160,6 +160,9 @@ class Watch {
     }
   }
 }
+
+/** Seconds each dock takes to unload a load. */
+export const handlingTimes = (s: ScenarioSpec): Map<string, number> => new Map(s.nodes.flatMap((n) => (n.type === 'dock' ? [[n.id, n.handlingTime ?? 30] as const] : [])));
 
 /** Seconds that two spans share. */
 const shared = (a: number, b: number, c: number, d: number) => Math.max(0, Math.min(b, d) - Math.max(a, c));
@@ -336,7 +339,7 @@ export function whyLate(scenario: unknown, operations: unknown, opts: WhyLateOpt
   const seed = opts.seed ?? base.scenario.seed ?? 1;
   const duration = opts.duration ?? base.scenario.duration ?? 3600;
   const docks = base.scenario.nodes.filter((n) => n.type === 'dock');
-  const handling = new Map(docks.map((n) => [n.id, n.handlingTime ?? 30]));
+  const handling = handlingTimes(base.scenario);
   const maneuver = new Map(docks.map((n) => [n.id, n.maneuverTime ?? 60]));
 
   const { sim, built } = start(base.scenario, base.operations, seed);

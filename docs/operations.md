@@ -331,6 +331,41 @@ It works without an operations file too. Keep in mind:
 - How long work takes that is still waiting when the run ends is a guess: the mean for that place.
 - A crew is counted as a whole. If only one person has a skill, look at that work in the task record.
 
+## What went wrong?
+
+```sh
+openflow3d find-problems truck-yard.json --operations truck-yard-operations.json --seed 5
+```
+
+`findProblems` runs the site once and lists its problems, worst first. Each has
+how much (`seconds`), when it was at its worst (`from`, `to`), where (`place`,
+`position`) and the figures it rests on (`evidence`):
+
+| Problem | Listed when | Evidence |
+|---|---|---|
+| `late` (level 1) | A truck left after its `leaveBy`, or is still there | `leaveBy`, `left`, `cameAfterBooked`, `waitedForDoor` |
+| `left behind` (1) | A truck left without orders planned on it | `orders`, `stillHere` (not shipped by the end), `noTruckLeft` |
+| `short-handed` (2) | In some quarter of an hour a crew or fleet had more work than it could do | `needed`, `possible` (seconds, until it has caught up), `more` (people or vehicles, at least), `longestWait` |
+| `blocked` (2) | A station couldn't hand its load on, or a door couldn't unload as the way out was full, for 5% of its time | `share`, `times` |
+| `congested` (2) | Vehicles waited for each other for 5% of the time they worked | `share`, `here` (seconds at that waypoint) |
+| `idle` (3) | A crew or fleet had nothing to do for half its time | `share`, `size` |
+
+Level 1 is what a customer notices, 2 what holds work up, 3 what isn't used.
+Loads that queue on a conveyor aren't a problem of their own: look for what is
+blocked or short-handed behind them. It is one run, so one day's luck; look at a
+few seeds before you act on it. With `--streams separate` it is the same run as
+`why-late` with the same seed, so you can ask that about a truck listed here.
+
+In 3D, go to the moment and the place:
+
+```ts
+import { showProblem } from 'openflow3d/operations/three';
+
+const { problems } = findProblems(scenario, operations);
+const view = new FlowView({ container, source: operationsTimeline(scenario, operations) });
+showProblem(view, problems[0]);
+```
+
 ## Why was it late?
 
 ```sh
