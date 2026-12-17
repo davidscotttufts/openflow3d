@@ -233,17 +233,18 @@ export class Track implements FlowNode {
     if (room < -EPS) return false;
     if (this.plainStart()) return true;
     const clear = Math.max(load.length / 2, this.junctionClear(load));
-    return room >= clear - EPS || (this.beltFed() && this.queueRoom(load) >= clear - EPS);
+    return room >= clear - EPS || (this.beltFed() && this.running && this.speed > 0 && this.queueRoom(load) >= clear - EPS);
   }
 
   /**
    * How far past this track's start `load` would come to rest if every load
    * here ran on and queued at the end: room that will open up even if nothing
-   * leaves. -Infinity while this track stands still.
+   * leaves. With `then`: how far that load would, coming after `load`.
+   * It counts as if this track runs, also while it stands still.
    */
-  private queueRoom(load: LoadSize): number {
-    if (!this.running || this.speed <= 0) return -Infinity;
-    const front = this.loads[0] as Load;
+  private queueRoom(load: LoadSize, then?: LoadSize): number {
+    const more = then ? [load, then] : [load];
+    const front = (this.loads[0] ?? more.shift()) as Load;
     // Where the front load may have to wait: short of a merge it leads into, or of a load just on the next belt.
     let at = this.path.length;
     for (const e of this.exits) {
@@ -251,16 +252,16 @@ export class Track implements FlowNode {
       else at = Math.min(at, this.path.length - front.length - this.spacing, e.feeders.length > 1 ? this.firstEntry(e, front) : Infinity);
     }
     // A load already further on than that stays where it is.
-    let pos = Math.max(front.s, at);
+    let pos = Math.max(front.s ?? 0, at);
     let ahead = front;
-    for (let i = 1; i <= this.loads.length; i++) {
-      const b = i < this.loads.length ? (this.loads[i] as Load) : load;
+    const here = Math.max(this.loads.length, 1);
+    for (let i = 1; i < here + more.length; i++) {
+      const b = (i < here ? this.loads[i] : more[i - here]) as Load;
       _ahead.s = pos;
       _ahead.length = ahead.length;
       _ahead.width = ahead.width;
       _ahead.height = ahead.height;
       pos -= ahead.length / 2 + this.spacing + b.length / 2 + this.bendGap(_ahead as Load, b);
-      if (pos < 0) return pos;
       ahead = b as Load;
     }
     return pos;
@@ -281,24 +282,88 @@ export class Track implements FlowNode {
       // Equipment holds its next load at the start.
       if (this.belts) for (const n of this.sim.nodes) if (!(n instanceof Track) && ((n as { output?: unknown }).output === this || n.outlets?.().includes(this))) this.belts = false;
       this.plain = this.belts && (f.length ? f.length === 1 && (f[0] as Track).exits.length === 1 : this.sourceFed);
-      if (this.belts && !this.plain && this.inLoop()) this.belts = false;
+      if (this.belts && !this.plain && this.loop().length) this.belts = false;
     }
     return this.plain;
   }
 
   private belts = false;
 
-  /** True if loads can come back to this track along tracks alone (a recirculating loop). */
-  private inLoop(): boolean {
-    const seen = new Set<Track>();
-    const next = this.exits.filter((e): e is Track => e instanceof Track);
-    for (let t = next.pop(); t; t = next.pop()) {
-      if (t === this) return true;
-      if (seen.has(t)) continue;
-      seen.add(t);
-      for (const e of t.exits) if (e instanceof Track) next.push(e);
+  private loopAt: unknown = null;
+  private loopTracks: readonly Track[] = [];
+
+  /** The tracks of the recirculating loops this track is in (it and every track that leads to it and back); empty if none. */
+  private loop(): readonly Track[] {
+    if (this.loopAt !== this.sim['routeCache']) {
+      this.loopAt = this.sim['routeCache'];
+      const reach = (from: Track, next: (t: Track) => readonly unknown[]): Set<Track> => {
+        const seen = new Set<Track>();
+        const todo: Track[] = [from];
+        for (let t = todo.pop(); t; t = todo.pop())
+          for (const n of next(t)) if (n instanceof Track && !seen.has(n)) (seen.add(n), todo.push(n));
+        return seen;
+      };
+      const on = reach(this, (t) => t.exits);
+      this.loopTracks = on.has(this) ? [...reach(this, (t) => t.feeders)].filter((t) => on.has(t)) : [];
     }
-    return false;
+    return this.loopTracks;
+  }
+
+  /** Where `load` enters the merge zone of `e` against a load as big each way as any seen there: before its entry against any of them. */
+  private widestEntry(e: Track, load: Load): number {
+    const [length, width, height] = e.zoneDims;
+    return this.mergeEntry(e, load, { length, width, height } as Load);
+  }
+
+  /** How far before this track's end its front load may have to wait for a merge it leads into. */
+  private mergeZone(): number {
+    let zone = 0;
+    for (const e of this.exits) if (e instanceof Track && e.feeders.length > 1) zone = Math.max(zone, e.mergeWin + 0.05);
+    return zone;
+  }
+
+  /**
+   * May `load`, from a track outside the loop that `e` is in, join it there?
+   * Only if the loop keeps enough free length for its loads to move. A full
+   * one can stand still for good, as the loads at its exits may all be for
+   * another exit than theirs. Each track takes its next load only with some
+   * free length at its start, so with that much for all of them together one
+   * always has it, however the loads are spread: going round changes nothing
+   * in the sum. The loop is always open to its first load.
+   */
+  private leavesRoom(e: Track, load: Load, target: number): boolean {
+    const loop = e.loop();
+    let big: Load = load;
+    let empty = true;
+    for (const t of loop)
+      for (const o of t.loads) {
+        empty = false;
+        if (o.length > big.length) big = o;
+      }
+    if (empty) return true;
+    // Cheap first, as nearly always there is plenty: at least this much is free, with every front load as far back as it can wait.
+    let least = -load.length - e.spacing;
+    for (const t of loop) {
+      if (t.curveSpacing && t.bendCells > 0) {
+        least = -Infinity;
+        break;
+      }
+      least += t.path.length - Math.max(t.mergeZone(), big.length + t.spacing) - big.length * 2 - t.spacing - t.junctionClear(big);
+      for (const o of t.loads) least -= o.length + t.spacing;
+      for (const f of t.feeders) if (!loop.includes(f)) for (const o of f.loads) if (f.length - o.s < t.mergeWin + 0.1) least -= o.length + t.spacing;
+    }
+    if (least >= 0) return true;
+    // Only where it would cross into the merge: before that it may move up, and once in it has to go on.
+    const entry = this.widestEntry(e, load);
+    if (load.s > entry || target <= entry) return true;
+    let spare = 0;
+    for (const t of loop) {
+      spare += (t === e ? t.queueRoom(load, big) : t.queueRoom(big)) - Math.max(big.length / 2, t.junctionClear(big));
+      // Loads already let in from outside, here or at another of the loop's merges, take up room too.
+      for (const f of t.feeders)
+        if (!loop.includes(f)) for (const o of f.loads) if (o !== load && f.length - o.s < t.mergeWin + 0.1 && inZone(o.s, f.widestEntry(t, o)) && f.nextFor(o) === t) spare -= o.length + t.spacing;
+    }
+    return spare >= 0;
   }
 
   /**
@@ -634,6 +699,9 @@ export class Track implements FlowNode {
         }
       }
       if (e.mergePolicy !== 'first-come' && !this.winsMerge(e, load, target)) return false;
+      if (e.loop().length && !e.loop().includes(this)) {
+        if (!this.leavesRoom(e, load, target)) return false;
+      }
     }
     return true;
   }
@@ -741,8 +809,17 @@ export class Track implements FlowNode {
    * than it is long, or turned at an angle, sticks out further back then.
    */
   private clearOfTurn(front: Load, load: Load, target: number): boolean {
+    // One that goes round when its way is full can take another exit at the last moment: keep clear of each.
+    if (this.policy === 'recirculate' && this.exits.length > 1) {
+      for (const e of this.exits) if (e instanceof Track && !this.clearOfLanding(front, e, load, target)) return false;
+      return true;
+    }
     const next = this.nextFor(front);
-    if (!(next instanceof Track)) return true;
+    return !(next instanceof Track) || this.clearOfLanding(front, next, load, target);
+  }
+
+  /** `clearOfTurn` for one exit. */
+  private clearOfLanding(front: Load, next: Track, load: Load, target: number): boolean {
     const end = this.path.pointAt(this.path.length, _at);
     const land = next.path.pointAt(0, _from);
     // Same heading at the junction: the front load lands where it stands, ahead of this one.
