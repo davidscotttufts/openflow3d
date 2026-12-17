@@ -6036,6 +6036,47 @@
       "skus: string[]",
       "truck?: string"
     ],
+    "maintenanceCalendar": [
+      "(scenario: unknown, operations: unknown, jobs: readonly MaintenanceJob[], opts?: MaintenanceCalendarOptions) => MaintenanceCalendar"
+    ],
+    "MaintenanceCalendar": [
+      "days: MaintenanceDay[]"
+    ],
+    "MaintenanceCalendarOptions": [
+      "days?: number",
+      "seeds?: readonly number[]"
+    ],
+    "MaintenanceDay": [
+      "changes: Change[]",
+      "day: number",
+      "hours: MaintenanceHour[]",
+      "out: MaintenanceOut[]",
+      "tooFew: boolean",
+      "trucks: { truck: string; door: string; at: number; }[]"
+    ],
+    "MaintenanceHour": [
+      "from: number",
+      "left: number",
+      "level: \"short\" | \"tight\"",
+      "needed: number",
+      "team: string",
+      "to: number"
+    ],
+    "MaintenanceJob": [
+      "at: number",
+      "every?: number",
+      "first?: number",
+      "reason?: string",
+      "takes: number",
+      "turn?: \"after\" | \"days\"",
+      "what: string | string[]"
+    ],
+    "MaintenanceOut": [
+      "from: number",
+      "reason?: string",
+      "to: number",
+      "what: string"
+    ],
     "ManagedFleet": [
       "new (sim: Simulation, options: ManagedFleetOptions) => ManagedFleet",
       "accept: (_load: Load) => void",
@@ -6166,7 +6207,7 @@
       "pickTime?: Dist",
       "position: Vec3",
       "priority?: number",
-      "route?: \"serpentine\" | \"return\" | \"short\"",
+      "route?: \"short\" | \"serpentine\" | \"return\"",
       "setupTime?: number",
       "slotting?: \"spread\" | \"near\"",
       "yaw?: number"
@@ -6192,7 +6233,7 @@
       "output?: string",
       "pickTime?: Dist",
       "position: Point",
-      "route?: \"serpentine\" | \"return\" | \"short\"",
+      "route?: \"short\" | \"serpentine\" | \"return\"",
       "setupTime?: number",
       "slotting?: \"spread\" | \"near\"",
       "yaw?: number"

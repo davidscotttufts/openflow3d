@@ -429,6 +429,37 @@ late, and how long work waits for each crew and fleet.
 - With many figures and plans, one in twenty looks like more than chance when it isn't.
 - New vehicles start at the free waypoints after the `homes`, so a fleet needs room for them. A new person gets the next skills in the crew's list.
 
+## Planned maintenance
+
+```sh
+openflow3d maintenance forklift-crew.json --operations forklift-crew-operations.json \
+  --jobs forklift-crew-maintenance.json --days 14
+```
+
+The file lists what takes equipment out of use:
+
+```json
+[
+  { "what": "forklifts/vehicle/*", "at": 0, "takes": 600, "every": 1, "reason": "daily check" },
+  { "what": "forklifts/vehicle/*", "at": 3600, "takes": 14400, "first": 2, "every": 14, "turn": "days", "reason": "service" }
+]
+```
+
+- `what` is a vehicle, a dock, or other equipment, named as in a scenario's `failures`. `/vehicle/*` is every vehicle of a fleet, one after another; a list works the same way. With `"turn": "days"` the next one is done the next day.
+- `at` is seconds after the start of the day, `takes` seconds for each; it may last for days. `first` is the first day (from 0) and `every` the days between; without `every` it is done once.
+
+`maintenanceCalendar` gives each day what is out of use and when, and the hours
+that leave too little because of it: **short**, if the work needs more than is
+left, or **tight**, if it needs more than 85% of it. A truck booked at a dock
+that is out of use is listed too. The work of each hour comes from
+[work-by-hour](#needed-against-possible), and every day is taken to have the
+same. Vehicles with a battery count for the share of the time they can drive, as
+with fewer of them there are no quiet moments to charge in; for an outage of an
+hour or so that is on the safe side. Other equipment is only listed, as nothing says how much of it is needed.
+
+It is a sum, not a run. To see what such a day would be like, give its `changes`
+to `tryChanges`.
+
 ## In 3D
 
 `DockDoor`s are drawn as docks, and staged loads stand on the floor; the area

@@ -1,0 +1,5 @@
+[
+  { "what": "forklifts/vehicle/*", "at": 0, "takes": 600, "every": 1, "reason": "daily check" },
+  { "what": "forklifts/vehicle/*", "at": 3600, "takes": 14400, "first": 2, "every": 14, "turn": "days", "reason": "service" },
+  { "what": "forklifts/vehicle/0", "at": 0, "takes": 172800, "first": 3, "reason": "new mast" }
+]

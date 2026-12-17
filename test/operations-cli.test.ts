@@ -80,6 +80,15 @@ describe.skipIf(!built)('openflow3d --operations', () => {
     expect(JSON.parse((await cli(...args, '--json')).out).problems[0]).toMatchObject({ kind: 'late', level: 1 });
   }, 120_000);
 
+  it('maintenance lists the days and those that leave too few', async () => {
+    const args = ['maintenance', path('examples/operations/forklift-crew.json'), '--operations', path('examples/operations/forklift-crew-operations.json'), '--jobs', path('examples/operations/forklift-crew-maintenance.json'), '--days', '7', '--seeds', '1-2'];
+    const r = await cli(...args);
+    expect([r.code, r.err]).toEqual([0, '']);
+    expect(r.out).toMatch(/^7 days, from day 0. Days that leave too few: 2 \(3, 4\)\. Tight: none\./);
+    expect(r.out).toMatch(/Day 3: too few\n[^]+ ! 1:00-2:00 +forklifts: /);
+    expect(JSON.parse((await cli(...args, '--json')).out).days).toHaveLength(7);
+  }, 120_000);
+
   it('why-late tells how a truck came to be late', async () => {
     const args = ['why-late', path('examples/operations/truck-yard.json'), '--operations', path('examples/operations/truck-yard-operations.json'), '--seed', '5', '--seeds', '1-2'];
     const r = await cli(...args);
