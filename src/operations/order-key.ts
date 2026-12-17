@@ -14,6 +14,14 @@ export function loadOrder(load: Load): string | undefined {
   return typeof orderStream === 'string' ? `${orderStream}/${order}` : String(order);
 }
 
+/** The keys of every order a load is or carries: several for a pallet stacked at a door. */
+export function loadOrders(load: Load): string[] {
+  const { orders } = load.data;
+  if (Array.isArray(orders)) return orders.map(String);
+  const one = loadOrder(load);
+  return one === undefined ? [] : [one];
+}
+
 /** Is `key` the order asked for: by its key, or by its own number in any stream? */
 export function sameOrder(key: string, want: string | number): boolean {
   return key === String(want) || key.endsWith(`/${want}`);

@@ -220,6 +220,10 @@ export function validateOperationsKpis(sim: Simulation, built: BuiltOperations):
   for (const d of built.doors) {
     add(counts, d.id, DOOR_COUNTS);
     add(stats, d.id, ['lateness']);
+    if (d.staging?.pallets) {
+      add(counts, d.id, ['pallets']);
+      add(stats, d.id, ['palletOrders']);
+    }
   }
   for (const f of built.fleets) {
     if (!built.operations.fleets![f.id]!.battery) continue;

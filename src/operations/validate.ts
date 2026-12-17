@@ -51,7 +51,8 @@ const DOOR: Record<string, Check> = { mode: must((v) => v === 'both', '"both" (l
 const share = must((v) => isNum(v) && v >= 0 && v <= 1, 'a number from 0 to 1');
 const DRIVERS: Record<string, Check> = { crew: any, crewSkill: text, crewPriority: number, boardTime: seconds };
 const BATTERY: Record<string, Check> = { runtime: must((v) => isNum(v) && v > 0, 'a number of seconds above 0'), chargeTime: must((v) => isNum(v) && v > 0, 'a number of seconds above 0'), chargers: any, low: share, resume: share, start: (v) => (Array.isArray(v) ? (v.length && v.every((x) => !share(x)) ? null : 'must be a list of numbers from 0 to 1') : share(v)) };
-const STAGING: Record<string, Check> = { capacity: count, loadTime: seconds, at: must((v) => Array.isArray(v) && v.length === 2 && v.every(isNum), '[x, z] in metres'), columns: count, pitch: metres };
+const STAGING: Record<string, Check> = { capacity: count, loadTime: seconds, at: must((v) => Array.isArray(v) && v.length === 2 && v.every(isNum), '[x, z] in metres'), columns: count, pitch: metres, pallets: any };
+const PALLETS: Record<string, Check> = { orders: count, length: metres, width: metres };
 const positive = must((v) => isNum(v) && v > 0, 'a number of seconds above 0');
 const flag = must((v) => typeof v === 'boolean', 'true or false');
 const SHIPPING: Record<string, Check> = { id, doors: any, services: any, waves: any, hold: flag };
@@ -196,6 +197,7 @@ export function validateOperations(input: unknown, scenario: unknown): ScenarioI
   };
 
   if (input.docks !== undefined && !isObj(input.docks)) err('docks', 'must be an object, by dock id');
+  const palletsAt = new Set<string>();
   for (const [d, o] of Object.entries(given)) {
     const p = `docks.${d}`;
     const door = doorOf(d);
@@ -205,6 +207,8 @@ export function validateOperations(input: unknown, scenario: unknown): ScenarioI
     }
     if (!fields(o, DOOR, p)) continue;
     if (o.staging !== undefined && fields(o.staging, STAGING, `${p}.staging`, ['capacity']) && door.mode === 'inbound') err(`${p}.staging`, 'is for a dock that loads trucks (mode "outbound" or "both")');
+    const pallets = isObj(o.staging) ? o.staging.pallets : undefined;
+    if (pallets !== undefined && fields(pallets, PALLETS, `${p}.staging.pallets`, ['orders'])) palletsAt.add(d);
     appointments(o.appointments, `${p}.appointments`, d, [door], false);
     each(o.closures, `${p}.closures`, (c, q) => {
       if (fields(c, { from: seconds, to: seconds, reason: text }, q, ['from', 'to']) && isNum(c.from) && isNum(c.to) && c.to <= c.from) err(`${q}.to`, 'must be after from');
@@ -338,6 +342,8 @@ export function validateOperations(input: unknown, scenario: unknown): ScenarioI
     });
     if (names.size && !(share > 0)) err(`${p}.services`, 'need at least one share above 0');
   });
+
+  for (const d of palletsAt) if (!planOf.has(d)) err(`docks.${d}.staging.pallets`, `needs a shipping plan that has "${d}" among its doors: it says which orders go on the same truck`);
 
   const areas = new Map<string, string>();
   const feeds = new Set<unknown>();

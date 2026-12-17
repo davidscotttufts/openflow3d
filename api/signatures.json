@@ -5946,9 +5946,11 @@
       "to: number"
     ],
     "DoorPlan": [
+      "complete?: (truck: string, seconds: number) => boolean",
       "finished: (visit: TruckVisit, waiting: number) => boolean | undefined",
       "loaded: (load: Load) => void",
       "planned?: (truck: string) => number | undefined",
+      "stacked?: (load: Load, pallet: Load) => void",
       "staged: (load: Load) => void",
       "truckFor: (load: Load) => string | undefined"
     ],
@@ -6372,6 +6374,11 @@
     "orderKey": [
       "(order: Pick<Order, \"id\" | \"stream\" | \"ref\">) => string"
     ],
+    "OrderPallets": [
+      "length?: number",
+      "orders: number",
+      "width?: number"
+    ],
     "orderProgress": [
       "(site: BuiltOperations, by?: \"service\" | \"wave\" | \"truck\") => OrderProgress[]"
     ],
@@ -6577,6 +6584,7 @@
     "ShipPlan": [
       "new (sim: Simulation, opts: ShipPlanOptions) => ShipPlan",
       "add: (order: Order, release: (order: Order) => void, truck?: string) => ShipRecord | undefined",
+      "complete: (truck: string, seconds: number) => boolean",
       "expect: (truck: string) => void",
       "finished: (visit: TruckVisit, waiting: number) => boolean | undefined",
       "hasTruck: (truck: string, door: string) => boolean",
@@ -6589,6 +6597,7 @@
       "records: ShipRecord[]",
       "rng: Rng",
       "sim: Simulation",
+      "stacked: (load: Load, pallet: Load) => void",
       "staged: (load: Load) => void",
       "step: () => void",
       "truckFor: (load: Load) => string | undefined"
@@ -6685,14 +6694,18 @@
       "id: string",
       "loadTime: number",
       "loads: readonly Load[]",
+      "openPallet: (truck: string, truckOf: (load: Load) => string | undefined) => Load | undefined",
+      "pallets: Readonly<Required<OrderPallets>>",
       "poseOf: (load: Load, out: Pose) => Pose",
-      "remove: (load: Load) => void"
+      "remove: (load: Load) => void",
+      "stack: (load: Load, pallet: Load | undefined) => Load"
     ],
     "StagingOptions": [
       "at?: [x: number, z: number]",
       "capacity: number",
       "columns?: number",
       "loadTime?: number",
+      "pallets?: OrderPallets",
       "pitch?: number"
     ],
     "StockCell": [

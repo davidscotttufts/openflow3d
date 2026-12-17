@@ -312,6 +312,29 @@
               "pitch": {
                 "type": "number",
                 "exclusiveMinimum": 0
+              },
+              "pallets": {
+                "type": "object",
+                "required": [
+                  "orders"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "orders": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "Orders that make a pallet full."
+                  },
+                  "length": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "width": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  }
+                },
+                "description": "Put the orders for one truck together on pallets; a pallet is one load of the truck. Needs a shipping plan. Default: each order is a load."
               }
             },
             "description": "A floor area inside a door that loads trucks, where loads wait for theirs."

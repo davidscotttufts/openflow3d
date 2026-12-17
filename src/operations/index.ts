@@ -32,7 +32,7 @@ export { compareSites, type CompareSitesOptions, type SiteComparison, type SiteV
 export { plannedPath, positionOf } from './whereabouts.js';
 export { orderKey } from './order-key.js';
 export { DockDoor, type DockDoorOptions, type DoorPlan } from './dock-door.js';
-export { Staging, type StagingOptions } from './staging.js';
+export { Staging, type OrderPallets, type StagingOptions } from './staging.js';
 export { ShipPlan, type ServiceLevel, type ShipPlanOptions, type ShipRecord } from './ship-plan.js';
 export type { DoorClosure, Truck, TruckAppointment, TruckVisit } from './truck.js';
 export { ManagedFleet, type FleetBattery, type FleetDrivers, type ManagedFleetOptions, type VehicleAway } from './managed-fleet.js';

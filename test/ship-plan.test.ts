@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Order } from '../src/core/demand.js';
 import { Simulation, vec3 } from '../src/core/index.js';
-import { DockDoor, type DockDoorOptions, ShipPlan, type ShipPlanOptions, buildOperations, operationsJsonSchema, runOperations, validateOperations, validateOperationsKpis } from '../src/operations/index.js';
+import { DockDoor, type DockDoorOptions, ShipPlan, type ShipPlanOptions, buildOperations, operationsJsonSchema, recordActivities, runOperations, validateOperations, validateOperationsKpis } from '../src/operations/index.js';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const { readFileSync } = await ((m: string) => import(m) as Promise<any>)('node:fs');
@@ -200,5 +200,103 @@ describe('shipping in an operations file', () => {
     expect(Object.keys(o.docks['door-1'].staging).every((k) => k in props.docks.additionalProperties.properties.staging.properties)).toBe(true);
     expect('shipping' in props.orders.items.properties).toBe(true);
     expect(buildOperations(new Simulation({ seed: 1 }), s, o).shipping.map((p) => p.id)).toEqual(['ship']);
+  });
+});
+
+describe('orders on pallets', () => {
+  const pallets = (orders: number, more: Loose = {}) => ({ capacity: 10, loadTime: 5, pallets: { orders }, ...more });
+  const booked = (...a: Loose[]) => a as unknown as NonNullable<DockDoorOptions['appointments']>;
+
+  it('stacks the orders for a truck together, and loads the last pallet when nothing more can come', () => {
+    const { sim, doors, ship, give, count } = site([{ id: 'a', staging: pallets(3), appointments: booked({ id: 'T1', at: 30, leaveBy: 200 }) }]);
+    for (let i = 0; i < 7; i++) give();
+    sim.run(25);
+    const [d] = doors;
+    expect(d!.staging!.loads.map((l) => [l.kind, (l.data.orders as string[]).length])).toEqual([['pallet', 3], ['pallet', 3], ['pallet', 1]]);
+    expect(sim.loadCount).toBe(3);
+    // One of 1.2 x 0.8 m holds four totes to a layer: one layer on the deck.
+    expect(d!.staging!.loads[0]!.height).toBeCloseTo(0.45, 6);
+    sim.run(100 - 25);
+    expect(d!.visits[0]!.loaded).toBe(2); // until 140 s another order could still be planned on it
+    expect(d!.work).toMatchObject({ done: 2, total: 3 });
+    sim.run(300 - 100);
+    expect(d!.visits[0]).toMatchObject({ loaded: 3 });
+    expect(d!.visits[0]!.left!).toBeLessThan(160);
+    expect([count('shipped'), count('late'), sim.metrics.count('a.pallets'), sim.metrics.stat('a.palletOrders').mean]).toEqual([7, 0, 3, 7 / 3]);
+    expect(ship.records.every((r) => r.staged! <= r.loaded! && r.loaded! <= r.left!)).toBe(true);
+    expect(sim.loadCount).toBe(0);
+  });
+
+  it('has room for `loads` times the orders on one', () => {
+    const { ship, give, count } = site([{ id: 'a', staging: pallets(4), appointments: booked({ id: 'T1', at: 30, leaveBy: 200, loads: 2 }) }]);
+    for (let i = 0; i < 10; i++) give();
+    expect([ship.planned('T1'), count('unplanned')]).toEqual([8, 2]);
+  });
+
+  it('a full floor still takes an order for a pallet that stands there', () => {
+    const { sim, doors, ship } = site([{ id: 'a', staging: pallets(2, { capacity: 1 }), appointments: booked({ id: 'T1', at: 500, leaveBy: 900, loads: 1 }, { id: 'T2', at: 1000, leaveBy: 2000 }) }]);
+    const d = doors[0]!;
+    const loads = [1, 2, 3].map((i) => {
+      const o = order(sim, i);
+      ship.add(o, () => {});
+      return sim.createLoad({ ...tote, ...ship.label(o) }, 'test');
+    });
+    expect(ship.records.map((r) => r.truck)).toEqual(['T1', 'T1', 'T2']);
+    d.accept(loads[0]!);
+    expect(loads.slice(1).map((l) => d.canAccept(l))).toEqual([true, false]);
+    d.accept(loads[1]!);
+    expect(d.staging!.loads).toHaveLength(1);
+  });
+
+  it('moves a pallet that missed its truck whole, to one with room for all of it', () => {
+    const { sim, doors, ship, give, count } = site([
+      { id: 'a', staging: pallets(3), appointments: booked({ id: 'T1', at: 10, noShow: 1, leaveBy: 100, loads: 1 }, { id: 'T2', at: 150, leaveBy: 260, loads: 1 }, { id: 'T3', at: 300, leaveBy: 500, loads: 1 }) },
+    ]);
+    for (let i = 0; i < 5; i++) give(); // three for T1, two for T2
+    sim.run(700);
+    expect(count('moved')).toBe(3);
+    // T2 has room for one more order, not for the three on the pallet.
+    expect(ship.records.map((r) => r.truck)).toEqual(['T3', 'T3', 'T3', 'T2', 'T2']);
+    expect(ship.records.every((r) => r.left !== undefined)).toBe(true);
+    expect(doors[0]!.visits.map((v) => v.loaded)).toEqual([0, 1, 1]);
+  });
+
+  it('a truck that waits for all its orders waits for those still to be stacked', () => {
+    const { sim, doors, give } = site([{ id: 'a', staging: pallets(5), appointments: booked({ id: 'T1', at: 10, leaveBy: 100 }) }], { hold: true }, 150);
+    give();
+    give();
+    sim.run(400);
+    expect(doors[0]!.visits[0]).toMatchObject({ loaded: 1 });
+    expect(doors[0]!.visits[0]!.left!).toBeGreaterThan(150);
+  });
+
+  it('in a file: needs a plan, names what is wrong, and ships the example with fewer loads', () => {
+    const [s, o] = example();
+    for (const d of Object.values(o.docks) as Loose[]) d.staging.pallets = { orders: 4 };
+    expect(validateOperations(o, s)).toEqual([]);
+    const bad = structuredClone(o);
+    (Object.values(bad.docks)[0] as Loose).staging.pallets = { order: 4 };
+    expect(validateOperations(bad, s).map((i) => i.path).join()).toContain('staging.pallets');
+    const { shipping: _, ...alone } = structuredClone(o);
+    expect(validateOperations({ ...alone, orders: undefined, kpis: undefined }, s).some((i) => /needs a shipping plan/.test(i.message))).toBe(true);
+    o.kpis = [{ name: 'Pallets', count: `${Object.keys(o.docks)[0]}.pallets` }, { name: 'On each', mean: `${Object.keys(o.docks)[0]}.palletOrders` }];
+    const { sim, built } = runOperations(s, o, { duration: 8000 });
+    const plan = built.shipping[0]!;
+    const gone = plan.records.filter((r) => r.left !== undefined);
+    expect(gone.length).toBeGreaterThan(10);
+    const loads = built.doors.flatMap((d) => d.visits).reduce((n, v) => n + v.loaded, 0);
+    expect(loads).toBeLessThan(gone.length / 2);
+    expect(validateOperationsKpis(sim, built)).toEqual([]);
+  });
+
+  it('the log and the links know which orders are on a pallet', () => {
+    const { sim, give } = site([{ id: 'a', staging: pallets(2), appointments: booked({ id: 'T1', at: 30, leaveBy: 200 }) }]);
+    const log = recordActivities(sim);
+    give();
+    give();
+    sim.run(300);
+    const rows = log.rows({ work: 'load' });
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.orders).toHaveLength(2);
   });
 });
