@@ -211,7 +211,12 @@ export class Workstation implements BusySource, Failable {
         this.working = true;
         this.heldSince.delete(source);
         this.busy.set(this.sim.time, true);
-        this.sim.schedule(n * each, () => this.picked(source, order, n));
+        const { sku } = source.data;
+        const act = this.sim.begin(() => ({ kind: 'process', work: 'pick', actor: this.id, place: this.id, load: order.id, ...(typeof sku === 'string' && { about: { sku } }), began: this.sim.time }));
+        this.sim.schedule(n * each, () => {
+          if (act) act.ended = this.sim.time;
+          this.picked(source, order, n);
+        });
         return;
       }
       // Nothing at the station needs this source: hold it if an order for it is coming.

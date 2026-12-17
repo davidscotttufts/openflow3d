@@ -14,7 +14,11 @@
       "load?: number",
       "place: string",
       "reached?: number",
-      "to?: string"
+      "to?: string",
+      "work?: ActivityWork"
+    ],
+    "ActivityWork": [
+      "\"store\" | \"retrieve\" | \"relocate\" | \"ride\" | \"stack\" | \"unstack\" | \"pick\" | \"load\" | \"unload\""
     ],
     "AisleSpec": [
       "bayPitch?: number",
@@ -2727,7 +2731,7 @@
     ],
     "PickedAsset": [
       "id: string",
-      "kind: \"rider\" | \"equipment\" | \"load\"",
+      "kind: \"load\" | \"rider\" | \"equipment\"",
       "label: string"
     ],
     "PreparedModel": [
@@ -2931,7 +2935,7 @@
       "text: string"
     ],
     "ViewMode": [
-      "\"orbit\" | \"plan\" | \"ride\" | \"walk\""
+      "\"ride\" | \"orbit\" | \"plan\" | \"walk\""
     ],
     "Walker": [
       "new (world: CollisionWorld | null, opts?: WalkOptions) => Walker",
@@ -3108,7 +3112,7 @@
       "describeNode?: (node: FlowNode, sim: Simulation) => string | null",
       "galleryRenderer?: () => WebGLRenderer",
       "heat?: HeatKind",
-      "initialView?: \"orbit\" | \"plan\" | \"ride\" | \"walk\"",
+      "initialView?: \"ride\" | \"orbit\" | \"plan\" | \"walk\"",
       "keyboard?: boolean",
       "lighting?: LightingPreset",
       "maxSeekSteps?: number",
@@ -5757,7 +5761,8 @@
       "order?: string | number",
       "place?: string",
       "sku?: string",
-      "to?: number"
+      "to?: number",
+      "work?: ActivityWork"
     ],
     "ActivityLog": [
       "new (sim: Simulation, opts?: RecordActivitiesOptions) => ActivityLog",
@@ -5783,7 +5788,8 @@
       "sku?: string",
       "start: number",
       "to?: string",
-      "travel: number"
+      "travel: number",
+      "work?: ActivityWork"
     ],
     "AisleStock": [
       "bays: number",
@@ -6163,7 +6169,7 @@
       "from: number",
       "least: number",
       "lost: number",
-      "step: \"wait\" | \"dock\" | \"load\" | \"arrive\" | \"unload\"",
+      "step: \"wait\" | \"load\" | \"unload\" | \"dock\" | \"arrive\"",
       "to: number"
     ],
     "LateTruck": [
@@ -7037,7 +7043,7 @@
       "orderSteps: Record<\"left\" | \"released\" | \"picked\" | \"staged\" | \"loaded\" | \"placed\", string>",
       "person: string",
       "share: (travel: number, handling: number) => string",
-      "task: (kind: ActivityRow[\"kind\"], place: string | undefined, to: string | undefined) => string",
+      "task: (kind: ActivityRow[\"kind\"], place: string | undefined, to: string | undefined, work?: ActivityRow[\"work\"]) => string",
       "tasks: string",
       "truck: string",
       "truckStatus: Record<\"due\" | \"waiting\" | \"at the door\" | \"left\" | \"missing\" | \"overdue\", string>",

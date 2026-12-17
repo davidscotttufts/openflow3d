@@ -7,7 +7,9 @@ export interface ActivityRow {
   /** Number of the task, from 1, in the order they were begun. */
   id: number;
   kind: Activity['kind'];
-  /** Who did it: "crew/person/0", "amr/vehicle/2" or a station's id. */
+  /** What a machine or a dock door did with the load: "store", "ride", "unload". Missing for people, vehicles and stations. */
+  work?: Activity['work'];
+  /** Who did it: "crew/person/0", "amr/vehicle/2", "aisle1/shuttle/3", or the id of a station, machine or door. */
   actor: string;
   /** Who asked for it, or where the load was collected or worked on. */
   place?: string;
@@ -36,6 +38,7 @@ export interface ActivityFilter {
   /** One actor, or everyone of a crew or fleet by its id. */
   actor?: string;
   kind?: Activity['kind'];
+  work?: Activity['work'];
   /** Where it was asked for, or a vehicle's drop-off. */
   place?: string;
   load?: number;
@@ -48,7 +51,7 @@ export interface ActivityFilter {
 }
 
 export interface RecordActivitiesOptions {
-  /** Most tasks kept. Past it the oldest are dropped, and counted in `dropped`. Default 100,000. */
+  /** Most tasks kept. Past it the oldest are dropped, and counted in `dropped`. Default 250,000. */
   maxRows?: number;
 }
 
@@ -60,9 +63,9 @@ interface Entry {
   loadOrder?: string;
 }
 
-const FILTER_KEYS = ['actor', 'kind', 'place', 'load', 'order', 'sku', 'from', 'to'];
+const FILTER_KEYS = ['actor', 'kind', 'work', 'place', 'load', 'order', 'sku', 'from', 'to'];
 
-/** The tasks of people, vehicles and stations in a run, from `recordActivities`. */
+/** The tasks of people, vehicles, stations and machines in a run, from `recordActivities`. */
 export class ActivityLog {
   private readonly entries: Entry[] = [];
   /** Entries whose load isn't known yet. */
@@ -79,7 +82,7 @@ export class ActivityLog {
   ) {
     if (!opts || typeof opts !== 'object' || Array.isArray(opts)) throw new TypeError('recordActivities: options must be an object, { maxRows? }');
     assertKnownKeys(opts, ['maxRows'], 'recordActivities');
-    this.max = opts.maxRows ?? 100_000;
+    this.max = opts.maxRows ?? 250_000;
     if (!(Number.isInteger(this.max) && this.max >= 1)) throw new RangeError(`recordActivities: maxRows must be a whole number of 1 or more, got ${opts.maxRows}`);
     this.off = sim.on('activity', (a) => {
       const e: Entry = { id: ++this.count, a };
@@ -129,13 +132,14 @@ export class ActivityLog {
   /** The tasks so far, in the order they were begun. */
   rows(filter: ActivityFilter = {}): ActivityRow[] {
     assertKnownKeys(filter, FILTER_KEYS, 'rows');
-    const { actor, kind, place, load, order, sku, from = -Infinity, to = Infinity } = filter;
+    const { actor, kind, work, place, load, order, sku, from = -Infinity, to = Infinity } = filter;
     const now = this.sim.time;
     const out: ActivityRow[] = [];
     for (let i = this.head; i < this.entries.length; i++) {
       const e = this.entries[i]!;
       const a = e.a;
       if (kind !== undefined && a.kind !== kind) continue;
+      if (work !== undefined && a.work !== work) continue;
       if (actor !== undefined && a.actor !== actor && !a.actor.startsWith(`${actor}/`)) continue;
       if (place !== undefined && a.place !== place && a.to !== place) continue;
       if (load !== undefined && a.load !== load) continue;
@@ -178,6 +182,7 @@ function toRow({ id, a, loadKind, loadOrder }: Entry, now: number): ActivityRow 
   return {
     id,
     kind: a.kind,
+    ...(a.work !== undefined && { work: a.work }),
     actor: a.actor,
     ...(a.place !== undefined && { place: a.place }),
     ...(a.to !== undefined && { to: a.to }),
@@ -215,6 +220,6 @@ const cell = (s = '') => (/[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s)
 
 /** Tasks as CSV, one row each. Several orders are separated by spaces; a task in hand has no end. */
 export function activitiesCSV(rows: readonly ActivityRow[]): string {
-  const head = 'id,kind,actor,place,to,load,loadKind,orders,sku,asked,start,end,travel,handling,dropped';
-  return [head, ...rows.map((r) => [r.id, r.kind, cell(r.actor), cell(r.place), cell(r.to), num(r.load), cell(r.loadKind), r.orders.join(' '), cell(r.sku), num(r.asked), num(r.start), num(r.end), num(r.travel), num(r.handling), r.dropped ? 'yes' : ''].join(','))].join('\n') + '\n';
+  const head = 'id,kind,actor,place,to,load,loadKind,orders,sku,asked,start,end,travel,handling,dropped,work';
+  return [head, ...rows.map((r) => [r.id, r.kind, cell(r.actor), cell(r.place), cell(r.to), num(r.load), cell(r.loadKind), r.orders.join(' '), cell(r.sku), num(r.asked), num(r.start), num(r.end), num(r.travel), num(r.handling), r.dropped ? 'yes' : '', r.work ?? ''].join(','))].join('\n') + '\n';
 }

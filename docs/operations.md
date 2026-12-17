@@ -226,8 +226,8 @@ that are swapped.
 
 ## What everyone did
 
-`recordActivities` keeps a record of every task: a person's, a vehicle's move of
-one load, and a station's work on one. It only watches, so the run's results are
+`recordActivities` keeps a record of every task: a person's, a move of one load by
+a vehicle or a machine, and the work of a station, machine or dock door on one. It only watches, so the run's results are
 the same with it or without it.
 
 ```ts
@@ -250,10 +250,22 @@ tasks.csv` (or `.json`). It works for a scenario without operations too.
 - A row without an `end` is still in hand. `dropped` marks a move that was given up, because the vehicle failed, handed it over or found nothing to collect.
 - A vehicle that needs a driver gives two kinds of rows: the driver's one long task from getting on to getting off, and the vehicle's moves.
 - Orders are known for pick tours and for loads whose `data.order` says so. They are named by stream and number, `orders/12` (`orderKey`), as each stream numbers its orders from 1; `rows({ order: 12 })` takes number 12 of any stream.
-- The newest 100,000 tasks are kept (`maxRows`); `log.dropped` counts the rest.
+- `work` says what a machine or door did, also as a filter: `rows({ work: 'retrieve' })`. See the table below.
+- The newest 250,000 tasks are kept (`maxRows`); `log.dropped` counts the rest.
 
-Recorded: crews, fleets and stations. Not yet: shuttles, lifts, sorters,
-palletizers, and the loading of trucks, which `door.visits` covers per truck.
+| `work` | `actor` | What it is |
+|---|---|---|
+| none | `pickers/person/0`, `amr/vehicle/2`, `pack1` | a person's task, a vehicle's move, a station's work |
+| `store`, `retrieve`, `relocate` | `aisle1/shuttle/3`, `aisle1/lift/0` | a move inside a storage aisle; `relocate` clears the way to a load behind |
+| `ride` | `lift1`, `sorter1` | up or down a lift, with its wait at the inlet as `asked`; or round a sorter, from induct to chute |
+| `stack`, `unstack` | `pal1`, `depal1` | one load put on a pallet; one pallet emptied |
+| `pick` | `gtp1` | one line at a workstation, about the order's load, with its `sku` |
+| `load`, `unload` | `door1` | one load into or out of a truck |
+
+A lift that carries several loads gives a row for each, so their times overlap:
+don't add them up for how busy it was (`busyTimes` has that). Unloading includes
+waiting for room behind the door. Conveyors have no rows; a load's own history
+has when it entered each.
 
 ## What belongs together
 

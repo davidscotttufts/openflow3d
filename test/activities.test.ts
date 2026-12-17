@@ -113,6 +113,6 @@ describe('recordActivities', () => {
       for (const a of site.pickAreas) expect(log.rows({ kind: 'task', place: a.id }).filter((r) => r.sku !== undefined && r.end !== undefined)).toHaveLength(sim.metrics.count(`${a.id}.lines`));
       const csv = activitiesCSV(rows).trimEnd().split('\n');
       expect(csv).toHaveLength(rows.length + 1);
-      expect(new Set(csv.map((l) => l.split(',').length))).toEqual(new Set([15]));
+      expect(new Set(csv.map((l) => l.split(',').length))).toEqual(new Set([16]));
     }, 60_000);
 });

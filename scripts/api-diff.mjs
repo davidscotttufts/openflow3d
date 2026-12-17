@@ -6,6 +6,15 @@
 import { execFileSync } from 'node:child_process';
 
 /**
+ * A signature line with each run of string literals in a union in alphabetical
+ * order. TypeScript prints them in the order it first met each literal, so a new
+ * type anywhere can reorder one that nobody touched; the type is the same.
+ * A run next to an `&` is left alone.
+ */
+const unionOrder = (line) =>
+  line.replace(/"[^"]*"(?: \| "[^"]*")*/g, (run, at) => (line.slice(0, at).endsWith('& ') || line.slice(at + run.length).startsWith(' &') ? run : run.match(/"[^"]*"/g).sort().join(' | ')));
+
+/**
  * Lines describing each removal or change, empty when `now` only adds to `was`.
  * `was` and `now` are { exports, signatures } (signatures may be missing in `was`).
  */
@@ -21,12 +30,12 @@ export function apiRemovals(was, now) {
     for (const [name, lines] of Object.entries(names)) {
       const is = now.signatures?.[entry]?.[name];
       if (!is) continue; // a removed export is listed above
-      const have = new Set(is);
+      const have = new Set(is.map(unionOrder));
       // A version constant (VERSION, PROOF_ENGINE) is the release's own version as a literal type:
       // it changes at every release by design, so the old release's version giving way to another
       // version string is not a removal. Any other change to it still is.
       if (was.tag && lines.length === 1 && lines[0] === JSON.stringify(was.tag.replace(/^v/, '')) && is.length === 1 && /^"\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?"$/.test(is[0])) continue;
-      for (const l of lines) if (!have.has(l)) out.push(`${entry}  ${name}: no longer has  ${l}`);
+      for (const l of lines) if (!have.has(unionOrder(l))) out.push(`${entry}  ${name}: no longer has  ${l}`);
     }
   return out;
 }
