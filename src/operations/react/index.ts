@@ -8,4 +8,6 @@ export { StockView, defaultStockViewStrings, type StockViewProps, type StockView
 export { Inspector, defaultInspectorStrings, type InspectorProps, type InspectorStrings } from './Inspector.js';
 export { StaffingChart, defaultStaffingChartStrings, type StaffingChartProps, type StaffingChartStrings } from './StaffingChart.js';
 export { EquipmentCheck, defaultEquipmentCheckStrings, type CheckPoint, type CheckResult, type EquipmentCheckProps, type EquipmentCheckStrings } from './EquipmentCheck.js';
+export { FloorHeatBar, defaultFloorHeatBarStrings, type FloorHeatBarProps, type FloorHeatBarStrings } from './FloorHeatBar.js';
+export { SiteOverlay, type SiteOverlayProps } from './SiteOverlay.js';
 export { hourMinute, type Site, type SiteProps } from './common.js';

@@ -74,6 +74,8 @@ export interface PickAreaOptions {
 
 interface Stop {
   line: OrderLine;
+  /** Its bay, in `picked`. */
+  from: number;
   x: number;
   /** Aisle number. */
   a: number;
@@ -121,6 +123,8 @@ export class PickArea implements FlowNode {
   private open = 0;
   private near: number[] | null = null;
   private readonly step1: number;
+  /** Lines picked so far from each bay: aisle by aisle, bay by bay, side 0 then 1. */
+  private readonly picked: number[];
 
   constructor(
     readonly sim: Simulation,
@@ -163,6 +167,7 @@ export class PickArea implements FlowNode {
     let k = Math.max(1, Math.round(n * 0.618));
     while (gcd(k, n) !== 1) k++;
     this.step1 = k;
+    this.picked = Array.from({ length: this.aisles * this.bays * 2 }, () => 0);
     sim.add(this);
     areas.set(sim, [...pickAreasOf(sim), this]);
     this.rng = sim.rngFor(`picks:${id}`);
@@ -171,6 +176,16 @@ export class PickArea implements FlowNode {
   /** Storage places in the area. */
   get places(): number {
     return this.aisles * this.bays * 2 * this.levels;
+  }
+
+  /** Height of the racks in metres, as drawn. */
+  get height(): number {
+    return this.levels * 0.55 + 0.15;
+  }
+
+  /** Lines picked so far from each bay that any were picked from. */
+  picksByBay(): { aisle: number; bay: number; side: 0 | 1; picks: number }[] {
+    return this.picked.flatMap((picks, i) => (picks ? [{ aisle: Math.floor(i / 2 / this.bays), bay: Math.floor(i / 2) % this.bays, side: (i % 2) as 0 | 1, picks }] : []));
   }
 
   /** Orders given to it and not yet completed. */
@@ -318,6 +333,7 @@ export class PickArea implements FlowNode {
           work: () => sample(this.opts.pickTime ?? 12, this.rng),
           onDone: () => {
             s.line.pickedAt = this.sim.time;
+            this.picked[s.from]!++;
             this.sim.metrics.mark(`${this.id}.lines`, this.sim.time);
           },
           then: next,
@@ -375,7 +391,7 @@ export class PickArea implements FlowNode {
   private sequence(lines: OrderLine[]): Stop[] {
     const stops = lines.map((line): Stop => {
       const p = this.locate(line.sku);
-      return { line, x: this.bayX(p.bay), a: p.aisle };
+      return { line, from: (p.aisle * this.bays + p.bay) * 2 + p.side, x: this.bayX(p.bay), a: p.aisle };
     });
     const way = this.opts.route ?? 'serpentine';
     if (way === 'serpentine') return this.serpentine(stops);

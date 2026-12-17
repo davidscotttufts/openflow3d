@@ -13,6 +13,7 @@ import { PickArea } from './pick-area.js';
 import { STOCK_COLORS } from './stock-look.js';
 import { type DoorStatus, doorStates } from './site-state.js';
 
+/** As in `PickArea.height`. */
 const PICK_LEVEL = 0.55;
 
 /** A pick area: racks with a box in every place either side of each aisle, and the desk. */
@@ -28,7 +29,7 @@ export const pickAreaRenderer: EquipmentRenderer = (node, ctx) => {
   const x1 = x0 + a.bays * a.bayPitch;
   const depth = a.rackDepth;
   const half = a.aislePitch / 2;
-  const top = a.levels * PICK_LEVEL + 0.15;
+  const top = a.height;
   const posts: Matrix4[] = [];
   const shelves: Matrix4[] = [];
   const boxes: Matrix4[] = [];
@@ -103,4 +104,7 @@ export function doorMarkers(site: BuiltOperations | (() => BuiltOperations), opt
   };
 }
 
+export { FLOOR_HEAT_KINDS, floorHeat, type FloorHeat, type FloorHeatKind } from './floor-heat.js';
 export { EquipmentViewer, POINT_COLORS, equipmentModel, type EquipmentModelOptions, type EquipmentPoint, type EquipmentViewerOptions, type PointMark } from './equipment-viewer.js';
+export { follow, labelText, seeThrough, showPaths, taskLabels, type FollowOptions, type LabelText } from './follow.js';
+export { zoneNames, zonesOf, type Zone, type ZoneNamesOptions } from './zones.js';

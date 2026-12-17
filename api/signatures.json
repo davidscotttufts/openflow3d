@@ -5823,6 +5823,7 @@
       "doors: DockDoor[]",
       "equipment: (LoopSorter | Workstation | Fleet | Palletizer | Depalletizer | TruckDock)[]",
       "fleets: ManagedFleet[]",
+      "floor?: FloorLog",
       "kpis: KpiDef[]",
       "nodes: Map<string, FlowNode>",
       "operations: OperationsSpec",
@@ -5986,6 +5987,21 @@
       "away?: VehicleAway[]",
       "battery?: FleetBattery",
       "drivers?: { crew: string; crewSkill?: string; crewPriority?: number; boardTime?: number; }"
+    ],
+    "FloorCell": [
+      "value: number",
+      "x: number",
+      "y: number",
+      "z: number"
+    ],
+    "FloorLog": [
+      "new (sim: Simulation, crews: readonly Crew[], fleets: readonly Fleet[], opts?: RecordFloorOptions) => FloorLog",
+      "cell: number",
+      "values: (measure: FloorMeasure) => FloorCell[]",
+      "vehicles: number"
+    ],
+    "FloorMeasure": [
+      "\"waiting\" | \"traffic\""
     ],
     "forecastTrucks": [
       "(scenario: unknown, operations: unknown, opts?: ForecastTrucksOptions) => TrucksForecast"
@@ -6290,6 +6306,7 @@
       "crew?: (id: string) => Pick<CrewOptions, \"away\" | \"hours\"> | undefined",
       "dock?: (sim: Simulation, options: TruckDockOptions) => TruckDock | undefined",
       "fleet?: (sim: Simulation, options: FleetOptions) => Fleet | undefined",
+      "floor?: boolean | RecordFloorOptions",
       "policy?: (kind: PolicyKind, id: string) => object | undefined"
     ],
     "operationsJsonSchema": [
@@ -6311,7 +6328,7 @@
       "yards?: YardSpec[]"
     ],
     "operationsTimeline": [
-      "(scenario: unknown, operations: unknown, opts?: TimelineOptions & Pick<OperationsBuildOptions, \"activities\">) => Timeline<BuiltOperations>"
+      "(scenario: unknown, operations: unknown, opts?: TimelineOptions & Pick<OperationsBuildOptions, \"activities\" | \"floor\">) => Timeline<BuiltOperations>"
     ],
     "ORDER_STAGES": [
       "readonly OrderStage[]"
@@ -6359,12 +6376,14 @@
       "crossAisle: number",
       "desk: readonly [number, number]",
       "frame: Frame",
+      "height: number",
       "id: string",
       "levels: number",
       "locate: (sku: string) => PickPlace",
       "openOrders: number",
       "outlets: () => readonly FlowNode[]",
       "output: FlowNode",
+      "picksByBay: () => { aisle: number; bay: number; side: 0 | 1; picks: number; }[]",
       "places: number",
       "poseOf: (_load: Load, out: Pose) => Pose",
       "rackDepth: number",
@@ -6463,11 +6482,17 @@
       "seeds?: readonly number[]",
       "until?: number"
     ],
+    "plannedPath": [
+      "(site: BuiltOperations, worker: string) => Vec3[]"
+    ],
     "PlanPoint": [
       "booked: number",
       "done?: number",
       "forecast?: { low: number; middle: number; high: number; }",
       "t: number"
+    ],
+    "positionOf": [
+      "(site: BuiltOperations, what: Inspected) => Vec3 | undefined"
     ],
     "Problem": [
       "evidence: Record<string, number>",
@@ -6494,6 +6519,12 @@
     "RecordActivitiesOptions": [
       "maxRows?: number"
     ],
+    "recordFloor": [
+      "(sim: Simulation, movers: { crews?: readonly Crew[]; fleets?: readonly Fleet[]; }, opts?: RecordFloorOptions) => FloorLog"
+    ],
+    "RecordFloorOptions": [
+      "cell?: number"
+    ],
     "recordLinks": [
       "(sim: Simulation, opts?: RecordLinksOptions) => SiteLinks"
     ],
@@ -6502,7 +6533,7 @@
       "shipping?: readonly ShipPlan[]"
     ],
     "runOperations": [
-      "(scenario: unknown, operations: unknown, opts?: SimulationOptions & Pick<OperationsBuildOptions, \"activities\"> & { duration?: number; }) => { sim: Simulation; built: BuiltOperations; }"
+      "(scenario: unknown, operations: unknown, opts?: SimulationOptions & Pick<OperationsBuildOptions, \"activities\" | \"floor\"> & { duration?: number; }) => { sim: Simulation; built: BuiltOperations; }"
     ],
     "ServiceLevel": [
       "doors?: readonly string[]",
@@ -6863,6 +6894,9 @@
     "defaultEquipmentCheckStrings": [
       "EquipmentCheckStrings"
     ],
+    "defaultFloorHeatBarStrings": [
+      "FloorHeatBarStrings"
+    ],
     "defaultInspectorStrings": [
       "InspectorStrings"
     ],
@@ -6927,6 +6961,24 @@
       "ok: string",
       "progress: (done: number, total: number, faults: number) => string",
       "whole: string"
+    ],
+    "FloorHeatBar": [
+      "(props: FloorHeatBarProps) => JSX.Element"
+    ],
+    "FloorHeatBarProps": [
+      "className?: string",
+      "initial?: FloorHeatKind",
+      "site: Site",
+      "strings?: Partial<FloorHeatBarStrings>",
+      "style?: CSSProperties",
+      "view?: FlowView"
+    ],
+    "FloorHeatBarStrings": [
+      "kinds: Record<FloorHeatKind, string>",
+      "most: (kind: FloorHeatKind, value: number) => string",
+      "none: string",
+      "off: string",
+      "title: string"
     ],
     "hourMinute": [
       "(t: number) => string"
@@ -7010,6 +7062,20 @@
     ],
     "Site": [
       "BuiltOperations | (() => BuiltOperations)"
+    ],
+    "SiteOverlay": [
+      "(props: SiteOverlayProps) => null"
+    ],
+    "SiteOverlayProps": [
+      "follow?: Inspected",
+      "followOptions?: FollowOptions",
+      "labelText?: LabelText",
+      "labels?: readonly Inspected[]",
+      "markers?: () => readonly ViewMarker[]",
+      "paths?: boolean",
+      "site: Site",
+      "view?: FlowView",
+      "zones?: readonly Zone[]"
     ],
     "SiteProps": [
       "site: Site",
@@ -7143,6 +7209,34 @@
       "renderer?: WebGLRenderer",
       "theme?: Partial<Theme>"
     ],
+    "FLOOR_HEAT_KINDS": [
+      "readonly FloorHeatKind[]"
+    ],
+    "floorHeat": [
+      "(view: FlowView, site: BuiltOperations | (() => BuiltOperations), kind?: FloorHeatKind | null) => FloorHeat"
+    ],
+    "FloorHeat": [
+      "dispose: () => void",
+      "kind: FloorHeatKind",
+      "show: (kind: FloorHeatKind | null) => void",
+      "top: number"
+    ],
+    "FloorHeatKind": [
+      "\"waiting\" | \"traffic\" | \"picks\""
+    ],
+    "follow": [
+      "(view: FlowView, site: Site, what: Inspected, opts?: FollowOptions) => () => void"
+    ],
+    "FollowOptions": [
+      "path?: boolean",
+      "seeThrough?: number | false"
+    ],
+    "labelText": [
+      "LabelText"
+    ],
+    "LabelText": [
+      "(details: Details) => string"
+    ],
     "pickAreaRenderer": [
       "EquipmentRenderer"
     ],
@@ -7154,11 +7248,36 @@
     "PointMark": [
       "\"ok\" | \"fault\""
     ],
+    "seeThrough": [
+      "(view: FlowView, at: () => Vec3 | undefined, opts?: { radius?: number; }) => () => void"
+    ],
+    "showPaths": [
+      "(view: FlowView, site: Site, workers: () => readonly string[]) => () => void"
+    ],
     "showProblem": [
       "(view: FlowView, problem: Problem, opts?: { distance?: number; }) => void"
     ],
     "stockColors": [
       "(item?: () => string | undefined) => (load: Load) => number | undefined"
+    ],
+    "taskLabels": [
+      "(site: Site, what: readonly Inspected[] | (() => readonly Inspected[]), opts?: { text?: LabelText; }) => () => ViewMarker[]"
+    ],
+    "Zone": [
+      "at: readonly [x: number, y: number, z: number]",
+      "size: readonly [length: number, width: number]",
+      "text: string",
+      "yaw?: number"
+    ],
+    "zoneNames": [
+      "(view: FlowView, zones: readonly Zone[], opts?: ZoneNamesOptions) => () => void"
+    ],
+    "ZoneNamesOptions": [
+      "color?: string",
+      "fade?: readonly [near: number, far: number]"
+    ],
+    "zonesOf": [
+      "(site: BuiltOperations, names?: Readonly<Record<string, string>>) => Zone[]"
     ]
   }
 }

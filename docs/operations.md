@@ -640,5 +640,52 @@ import { pickAreaRenderer } from 'openflow3d/operations/three';
 const view = new FlowView({ container, source: operationsTimeline(scenario, operations), renderers: [pickAreaRenderer] });
 ```
 
+### Where everyone went
+
+Build the site with `floor: true`, and put the buttons over the view:
+
+```tsx
+const timeline = operationsTimeline(scenario, operations, { floor: true });
+
+<OpenFlowView source={timeline} renderers={[pickAreaRenderer]}>
+  <FloorHeatBar site={() => timeline.context} />
+</OpenFlowView>;
+```
+
+- **Traffic**: how many times a person or a vehicle came into each square of floor.
+- **Waiting**: how long vehicles stood in it waiting for each other. People pass each other freely, so they never wait.
+- **Picks**: lines picked from each bay, drawn on top of the racks. It needs no `floor`.
+
+Counts are from the start of the run up to the time shown. The darkest colour is
+for the top fiftieth of the squares, so that one busy corner doesn't make the
+rest look empty; the legend says how much that is. Squares are 1 m; for another
+size, `floor: { cell: 2 }`. Without React use `floorHeat(view, site, 'traffic')`
+from `openflow3d/operations/three`, and `built.floor.values('traffic')` for the
+figures.
+
+### Following, labels and names
+
+```tsx
+<OpenFlowView source={timeline} renderers={[pickAreaRenderer]}>
+  <SiteOverlay
+    site={() => timeline.context}
+    follow={{ worker: 'pickers/person/1' }}
+    labels={[{ truck: 'north-1' }, { worker: 'pickers/person/2' }]}
+    paths
+    zones={zonesOf(timeline.context, { picks: 'Picking' })}
+  />
+</OpenFlowView>;
+```
+
+- **`follow`** keeps the camera on a person, a vehicle or a truck at its door. Turn and zoom as usual. Racks and other equipment in front of it go faint around the line of sight, and a line on the floor shows the way it still has to go.
+- **`labels`** stay with each one and say what it does now; with `activities: true` they name the task and the order too. `paths` draws the way ahead of each. A truck has a label only while it is at a door. Give `labelText` for other words.
+- **`zones`** are names over the parts of the hall, for finding your way from far off. They fade as you come near. `zonesOf` makes them for the pick areas, storage aisles and doors; add your own as `{ text, at: [x, y, z], size: [length, width], yaw }`.
+
+Without React, `openflow3d/operations/three` has `follow`, `seeThrough`,
+`showPaths`, `taskLabels` and `zoneNames`; each returns a function that ends it,
+except `taskLabels`, which is for `view.setMarkers`. Seeing through racks
+doesn't work in the plan view, with the WebGPU renderer, or for materials of
+your own that aren't lit.
+
 `openflow3d build` doesn't take an operations file yet, so there is no offline
 page of one.
