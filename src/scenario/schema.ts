@@ -65,7 +65,7 @@ export const scenarioJsonSchema = {
     dt: { type: 'number', minimum: 0.0001, maximum: 10 },
     duration: { type: 'number', exclusiveMinimum: 0, maximum: 2592000 },
     warmup: { type: 'number', minimum: 0, description: 'Seconds to run before a view shows the first frame.' },
-    streams: { enum: ['shared', 'separate'], description: 'Random streams: "shared" (default) or "separate" (demand and failures on their own streams, for common random numbers across structural variants).' },
+    streams: { enum: ['shared', 'separate'], description: 'Random streams: "separate" (default: demand and failures on their own streams, for common random numbers across structural variants) or "shared" (one for everything).' },
     nodes: {
       type: 'array',
       minItems: 1,
@@ -87,7 +87,7 @@ export const scenarioJsonSchema = {
               exits: { type: 'array', items: { type: 'string' } },
               style: { enum: ['roller', 'belt'] },
               supports: { enum: ['legs', 'hangers', 'none'], description: 'How a raised conveyor is held up. Default "legs".' },
-              mergePolicy: { enum: ['first-come', 'alternate', 'priority'], description: 'Where several tracks lead into this one: who goes first when loads wait on two at once. "first-come" (default) keeps the merge for the approach that got there first; "alternate" takes turns by mergeWeight; "priority" lets the higher mergePriority go first.' },
+              mergePolicy: { enum: ['first-come', 'alternate', 'priority'], description: 'Where several tracks lead into this one: who goes first when loads wait on two at once. "alternate" (default) takes turns by mergeWeight; "first-come" keeps the merge for the approach that got there first; "priority" lets the higher mergePriority go first.' },
               mergeWeight: { type: 'number', exclusiveMinimum: 0, description: 'Share of turns at an "alternate" merge this track leads into. Default 1.' },
               mergePriority: { type: 'number', description: 'Rank at a "priority" merge this track leads into; higher goes first. Default 0.' },
             },

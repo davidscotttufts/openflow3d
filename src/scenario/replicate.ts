@@ -86,7 +86,7 @@ export interface ReplicateOptions {
    * Random streams for every run: `"separate"` puts demand and random failures
    * on their own named streams, so variants that differ in structure still see
    * the same arrivals and failures (see docs/statistics.md). Default: the
-   * scenario's `streams`, else `"shared"`.
+   * scenario's `streams`, else `"separate"`.
    */
   streams?: 'shared' | 'separate';
   /** Confidence level: 0.9, 0.95 (default) or 0.99. */
@@ -176,8 +176,8 @@ export interface PairedDifference {
  * draws. That holds when the variants differ only in parameters; a variant
  * with a different structure (more stations, another route) consumes random
  * numbers in another order, so its demand and failures are not the same draws
- * unless separate random streams (opt-in) are used. Pairing is still valid
- * then, just less tight.
+ * with `streams: "shared"`. Pairing is still valid then, just less tight; the
+ * default, separate random streams, keeps them the same.
  */
 export function pairedComparison(baseline: unknown, variant: unknown, opts: ReplicateOptions = {}): PairedDifference[] {
   const a = replicateScenario(baseline, opts);

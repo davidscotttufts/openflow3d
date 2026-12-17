@@ -40,12 +40,13 @@ export interface TrackOptions {
   supports?: 'legs' | 'hangers' | 'none';
   /**
    * For a track that several tracks lead into (a merge): who goes first when
-   * loads on two approaches wait to cross at the same time. "first-come"
-   * (default): the approach whose load got there first, which keeps the
-   * merge while its loads keep coming, so on a saturated merge another
-   * approach can wait for long. "alternate": the approaches take turns, in
-   * proportion to their `mergeWeight`. "priority": the approach with the
-   * higher `mergePriority` goes first (ties: first come).
+   * loads on two approaches wait to cross at the same time. "alternate"
+   * (default): the approaches take turns, in proportion to their
+   * `mergeWeight`. "first-come" (the default in 1.0-rc.8 and earlier): the
+   * approach whose load got there first, which keeps the merge while its loads
+   * keep coming, so on a saturated merge another approach can wait for long.
+   * "priority": the approach with the higher `mergePriority` goes first (ties:
+   * first come).
    */
   mergePolicy?: MergePolicy;
   /** This track's share of turns where it leads into an "alternate" merge: a finite number above 0. Default 1. */
@@ -140,7 +141,7 @@ export class Track implements FlowNode {
     assertOneOf(opts.id, 'mergePolicy', opts.mergePolicy, ['first-come', 'alternate', 'priority'] as const);
     if (opts.mergeWeight !== undefined && !(typeof opts.mergeWeight === 'number' && Number.isFinite(opts.mergeWeight) && opts.mergeWeight > 0)) throw new Error(`Track "${opts.id}": mergeWeight must be a finite number above 0, got ${opts.mergeWeight}`);
     if (opts.mergePriority !== undefined && !(typeof opts.mergePriority === 'number' && Number.isFinite(opts.mergePriority))) throw new Error(`Track "${opts.id}": mergePriority must be a finite number, got ${opts.mergePriority}`);
-    this.mergePolicy = opts.mergePolicy ?? 'first-come';
+    this.mergePolicy = opts.mergePolicy ?? 'alternate';
     this.mergeWeight = opts.mergeWeight ?? 1;
     this.mergePriority = opts.mergePriority ?? 0;
     if (opts.curveSpacing !== undefined && typeof opts.curveSpacing !== 'boolean') throw new TypeError(`Track "${opts.id}": curveSpacing must be true or false, got ${JSON.stringify(opts.curveSpacing)}`);

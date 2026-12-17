@@ -66,9 +66,12 @@ export interface FleetOptions {
   /**
    * With "reserve" traffic: seconds one vehicle may stand behind others before
    * the fleet plans with PIBT for 4 × `patience` seconds to untangle it
-   * (counted in `<id>.untangles`). Default: off, so only a lockup of the whole
-   * fleet (`deadlockAfter`) does. Busy grids, where face-to-face standoffs
-   * keep vehicles waiting, deliver much more with it on (about `patience`).
+   * (counted in `<id>.untangles`). Default: `patience` where the lanes have a
+   * loop, so that a vehicle can go round another (busy grids, where
+   * face-to-face standoffs keep vehicles waiting, deliver much more with it),
+   * and off on lanes without one, such as a corridor with side bays, where
+   * PIBT delivers less. `Infinity` turns it off everywhere, as in 1.0-rc.8 and
+   * earlier: then only a lockup of the whole fleet (`deadlockAfter`) does.
    */
   untangleAfter?: number;
 }
@@ -235,7 +238,7 @@ export class Fleet implements FlowNode, BusySource, FailableParts {
   private serialWorked = false;
   /** Lockups seen so far. */
   private lockups = 0;
-  /** Seconds one blocked vehicle waits before the fleet untangles with PIBT (`FleetOptions.untangleAfter`), if set. */
+  /** Seconds one blocked vehicle waits before the fleet untangles with PIBT (`FleetOptions.untangleAfter`); undefined when that is off. */
   readonly untangleAfter: number | undefined;
   /** Vehicles down now. */
   private downCount = 0;
@@ -289,8 +292,7 @@ export class Fleet implements FlowNode, BusySource, FailableParts {
     assertNonNegative(opts.id, 'handlingTime', opts.handlingTime);
     assertNonNegative(opts.id, 'patience', opts.patience);
     assertPositive(opts.id, 'deadlockAfter', opts.deadlockAfter);
-    assertPositive(opts.id, 'untangleAfter', opts.untangleAfter);
-    this.untangleAfter = opts.untangleAfter;
+    if (opts.untangleAfter !== Infinity) assertPositive(opts.id, 'untangleAfter', opts.untangleAfter);
     assertOneOf(opts.id, 'kind', opts.kind, ['amr', 'agv', 'forklift'] as const);
     assertOneOf(opts.id, 'traffic', opts.traffic, ['reserve', 'pibt'] as const);
     if (!opts.waypoints || typeof opts.waypoints !== 'object') throw new Error(`"${opts.id}": waypoints must be an object of named points`);
@@ -333,6 +335,8 @@ export class Fleet implements FlowNode, BusySource, FailableParts {
       if (one !== 'one-way') this.adj[ib]!.push({ to: ia, len });
       return [ia, ib, one === 'one-way'] as [number, number, boolean];
     });
+    const untangleAfter = opts.untangleAfter ?? (this.lanesLoop() ? this.patience : 0);
+    this.untangleAfter = untangleAfter > 0 && untangleAfter < Infinity ? untangleAfter : undefined;
     this.owner = new Int32Array(this.waypoints.length).fill(-1);
     this.homes = (opts.homes ?? this.waypointIds.slice(0, opts.vehicles)).map((h) => idx(h, 'homes'));
     if (opts.vehicles > this.waypoints.length) throw new Error(`${this.id}: ${opts.vehicles} vehicles need at least as many waypoints`);
@@ -1065,6 +1069,24 @@ export class Fleet implements FlowNode, BusySource, FailableParts {
     if (v.improving) v.bestD = d;
   }
 
+  /** Whether the lanes have a loop anywhere (two lanes between the same two waypoints count as one): some vehicle can go round another. */
+  private lanesLoop(): boolean {
+    const root = this.waypoints.map((_, i) => i);
+    const find = (i: number): number => {
+      while (root[i] !== i) i = root[i] = root[root[i]!]!;
+      return i;
+    };
+    const seen = new Set<number>();
+    for (const [a, b] of this.lanes) {
+      const key = Math.min(a, b) * this.waypoints.length + Math.max(a, b);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      if (find(a) === find(b)) return true;
+      root[find(a)] = find(b);
+    }
+    return false;
+  }
+
   /**
    * Lockup watch: if vehicles wait on traffic and none has moved, loaded or
    * unloaded for `deadlockAfter` seconds, count it, warn, and (with
@@ -1073,7 +1095,7 @@ export class Fleet implements FlowNode, BusySource, FailableParts {
   private watchTraffic(): void {
     const sim = this.sim;
     let waiting = 0;
-    // Opt-in (`untangleAfter`): one vehicle stuck behind others for that long is enough to plan with PIBT for a while.
+    // `untangleAfter`: one vehicle stuck behind others for that long is enough to plan with PIBT for a while.
     if (this.untangleAfter !== undefined && this.traffic === 'reserve' && sim.time >= this.rescueUntil) {
       for (const v of this.vehicleList) {
         if (v.down || v.moving || !v.route.length || v.waitRepair >= 0 || v.blockedSince === null || sim.time - v.blockedSince < this.untangleAfter) continue;

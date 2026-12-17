@@ -127,7 +127,7 @@ const streamsArg = {
   streams: {
     type: 'string',
     enum: ['shared', 'separate'],
-    description: 'Random streams: "separate" puts demand and failures on their own streams, so variants that differ in structure see the same arrivals (tighter comparisons). Default: the scenario\'s `streams`, else "shared".',
+    description: 'Random streams: "separate" puts demand and failures on their own streams, so variants that differ in structure see the same arrivals (tighter comparisons). Default: the scenario\'s `streams`, else "separate".',
   },
 };
 

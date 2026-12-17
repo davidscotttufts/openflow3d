@@ -28,11 +28,12 @@ export interface SimulationOptions {
    */
   loadHistory?: number;
   /**
-   * Random streams. `"shared"` (default): everything draws from `sim.rng`.
-   * `"separate"`: sources and order streams draw from `sim.stream('demand:<id>')`
-   * and random failures from `sim.stream('failures:<target>')`, so adding or
-   * changing failures (or other random draws) never shifts arrivals, and the
-   * other way round (common random numbers across variants).
+   * Random streams. `"separate"` (default): sources and order streams draw
+   * from `sim.stream('demand:<id>')` and random failures from
+   * `sim.stream('failures:<target>')`, so adding or changing failures (or
+   * other random draws) never shifts arrivals, and the other way round (common
+   * random numbers across variants). `"shared"`: everything draws from
+   * `sim.rng`, as 1.0-rc.8 and earlier did by default.
    */
   streams?: 'shared' | 'separate';
   /**
@@ -182,7 +183,7 @@ export class Simulation {
       throw new Error(`loadHistory must be a whole number, at least 1, got ${JSON.stringify(opts.loadHistory)}`);
     for (const k of ['recordHistory', 'keepSamples'] as const)
       if (opts[k] !== undefined && typeof opts[k] !== 'boolean') throw new TypeError(`${k} must be true or false, got ${JSON.stringify(opts[k])}`);
-    this.streamMode = opts.streams ?? 'shared';
+    this.streamMode = opts.streams ?? 'separate';
     if (this.streamMode !== 'shared' && this.streamMode !== 'separate') throw new Error(`streams must be "shared" or "separate", got ${JSON.stringify(opts.streams)}`);
     if (opts.keepSamples) this.metrics.keepSamples = true;
     if (opts.routeThroughStations !== undefined && typeof opts.routeThroughStations !== 'boolean') throw new TypeError(`routeThroughStations must be true or false, got ${JSON.stringify(opts.routeThroughStations)}`);
@@ -216,8 +217,8 @@ export class Simulation {
 
   /**
    * The generator a component should draw from for `name` (e.g. `demand:src1`):
-   * `rng` by default, or `stream(name)` when the simulation was created with
-   * `streams: 'separate'`.
+   * `stream(name)`, or `rng` when the simulation was created with
+   * `streams: 'shared'`.
    */
   rngFor(name: string): Rng {
     return this.streamMode === 'separate' ? this.stream(name) : this.rng;

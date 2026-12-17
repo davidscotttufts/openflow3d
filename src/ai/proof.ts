@@ -426,7 +426,7 @@ export function proveWith(scenario: unknown, opts: ProofOptions, site?: ProofSit
     ...(opts.conservation !== false ? { revision: PROOF_REVISION } : {}),
     scenario: { name: typeof spec?.name === 'string' ? spec.name : 'scenario', digest: scenario && typeof scenario === 'object' && !Array.isArray(scenario) ? scenarioDigest(scenario) : sha256Hex(canonicalJson(scenario)), nodes: Array.isArray(spec?.nodes) ? spec.nodes.length : 0 },
     ...(site ? { operations: { digest: site.digest } } : {}),
-    settings: { seeds, duration, warmup, level, precision, dt: typeof spec?.dt === 'number' ? spec.dt : 0.02, streams: spec?.streams === 'separate' ? ('separate' as const) : ('shared' as const), selfTest: opts.selfTest !== false },
+    settings: { seeds, duration, warmup, level, precision, dt: typeof spec?.dt === 'number' ? spec.dt : 0.02, streams: spec?.streams === 'shared' ? ('shared' as const) : ('separate' as const), selfTest: opts.selfTest !== false },
     references: (opts.references ?? []).map((r) => ({ kpi: r.kpi, value: r.value, tolerance: r.tolerance ?? 0.05, source: r.source })),
     equipment: [] as Proof['equipment'],
   });
