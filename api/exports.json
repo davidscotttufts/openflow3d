@@ -1060,7 +1060,10 @@
     "YardSpec": "interface"
   },
   "./operations/react": {
+    "CheckPoint": "interface",
+    "CheckResult": "type",
     "defaultDoorBoardStrings": "const",
+    "defaultEquipmentCheckStrings": "const",
     "defaultInspectorStrings": "const",
     "defaultOrderProgressStrings": "const",
     "defaultPlanChartStrings": "const",
@@ -1070,6 +1073,9 @@
     "DoorBoard": "function",
     "DoorBoardProps": "interface",
     "DoorBoardStrings": "interface",
+    "EquipmentCheck": "function",
+    "EquipmentCheckProps": "interface",
+    "EquipmentCheckStrings": "interface",
     "hourMinute": "function",
     "Inspector": "function",
     "InspectorProps": "interface",
@@ -1095,7 +1101,14 @@
   "./operations/worker": {},
   "./operations/three": {
     "doorMarkers": "function",
+    "equipmentModel": "function",
+    "EquipmentModelOptions": "interface",
+    "EquipmentPoint": "interface",
+    "EquipmentViewer": "class",
+    "EquipmentViewerOptions": "interface",
     "pickAreaRenderer": "const",
+    "POINT_COLORS": "const",
+    "PointMark": "type",
     "showProblem": "function",
     "stockColors": "function"
   }

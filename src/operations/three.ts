@@ -102,3 +102,5 @@ export function doorMarkers(site: BuiltOperations | (() => BuiltOperations), opt
     });
   };
 }
+
+export { EquipmentViewer, POINT_COLORS, equipmentModel, type EquipmentModelOptions, type EquipmentPoint, type EquipmentViewerOptions, type PointMark } from './equipment-viewer.js';

@@ -554,6 +554,7 @@ const site = () => timeline.context;
 - **`<StockView>`**: every place of every storage aisle, full or free, with [held stock](#stock-held-back) hatched. Choose an item and it stands out from the rest. As data: `stockState`. For the same colours in 3D, give the view `colorOf={stockColors(() => item)}` from `openflow3d/operations/three`.
 - **`<Inspector>`**: all about one truck, order, person or vehicle: what it does now, what happened when, and what it has to do with the others. As data: `inspect`.
 - **`<StaffingChart>`**: who works when, as [bars to drag](#dragging-someones-hours).
+- **`<EquipmentCheck>`**: one machine in 3D, with [numbers that match a checklist](#checking-a-machine).
 - **`doorMarkers`**: the same states as labels over the doors in 3D.
 
 The inspector shows what you choose, such as a truck clicked on the door board,
@@ -601,6 +602,30 @@ const staff = staffingInWorker(() => new Worker(new URL('./staffing.worker.ts', 
 A new drag ends the comparison under way. `onChanges` gives the changes, for
 `applyChanges` to make the new files. Keep `scenario` and `operations` the same
 objects from one render to the next, or each render starts a comparison.
+
+### Checking a machine
+
+```tsx
+const points = [
+  { at: [1, 0.02, 0.3], text: 'Forks', help: 'No cracks or bends; both at the same height.' },
+  { at: [0.15, 0.1, 1], text: 'Right rear tyre' },
+];
+
+<EquipmentCheck site={built} what="forklifts/vehicle/0" points={points} onFound={save} />;
+```
+
+Click a line and the model turns to its number; click a number and its line
+stands out. Each line is marked OK or Fault, and `onFound` gives the marks so
+far by index (`{ 0: 'ok', 1: 'fault' }`); the component saves nothing.
+
+`at` is a share of the model's size, from 0 to 1: along it (1 is the front), up,
+and across (1 is the right-hand side). So the same list fits a model of another
+size. The built-in shapes are plain boxes; give `models` to show yours. What to
+check on a machine is for its manual and your rules to say: there is no list
+built in.
+
+To see what a vehicle found faulty means for the day, take it out with
+`{ "out": "forklifts/vehicle/0", "from": 21600 }` in [a change](#what-if).
 
 ## In 3D
 

@@ -6849,8 +6849,19 @@
     ]
   },
   "./operations/react": {
+    "CheckPoint": [
+      "at: readonly [along: number, up: number, across: number]",
+      "help?: string",
+      "text: string"
+    ],
+    "CheckResult": [
+      "{ readonly [x: number]: PointMark; }"
+    ],
     "defaultDoorBoardStrings": [
       "DoorBoardStrings"
+    ],
+    "defaultEquipmentCheckStrings": [
+      "EquipmentCheckStrings"
     ],
     "defaultInspectorStrings": [
       "InspectorStrings"
@@ -6892,6 +6903,30 @@
       "status: Record<DoorStatus, string>",
       "title: string",
       "waiting: (truck: string, time: string) => string"
+    ],
+    "EquipmentCheck": [
+      "(props: EquipmentCheckProps) => JSX.Element"
+    ],
+    "EquipmentCheckProps": [
+      "className?: string",
+      "found?: Readonly<Record<number, PointMark>>",
+      "height?: number",
+      "makeRenderer?: () => WebGLRenderer",
+      "models?: ModelLibrary",
+      "onFound?: (found: CheckResult) => void",
+      "points: readonly CheckPoint[]",
+      "site: BuiltOperations",
+      "strings?: Partial<EquipmentCheckStrings>",
+      "style?: CSSProperties",
+      "what: string"
+    ],
+    "EquipmentCheckStrings": [
+      "fault: string",
+      "model: (what: string) => string",
+      "no3d: string",
+      "ok: string",
+      "progress: (done: number, total: number, faults: number) => string",
+      "whole: string"
     ],
     "hourMinute": [
       "(t: number) => string"
@@ -7075,8 +7110,49 @@
     "doorMarkers": [
       "(site: BuiltOperations | (() => BuiltOperations), opts?: { status?: Partial<Record<DoorStatus, string>>; late?: string; }) => () => ViewMarker[]"
     ],
+    "equipmentModel": [
+      "(site: BuiltOperations, what: string, opts?: EquipmentModelOptions) => { object: Object3D; free: () => void; }"
+    ],
+    "EquipmentModelOptions": [
+      "models?: ModelLibrary",
+      "renderers?: EquipmentRenderer[]",
+      "theme?: Partial<Theme>"
+    ],
+    "EquipmentPoint": [
+      "at: readonly [along: number, up: number, across: number]",
+      "text: string"
+    ],
+    "EquipmentViewer": [
+      "new (opts: EquipmentViewerOptions) => EquipmentViewer",
+      "camera: PerspectiveCamera",
+      "controls: OrbitControls<Camera>",
+      "dispose: () => void",
+      "look: (index: number) => void",
+      "mark: (index: number, found: PointMark | undefined) => void",
+      "render: () => void",
+      "renderer: WebGLRenderer",
+      "reset: () => void"
+    ],
+    "EquipmentViewerOptions": [
+      "container: HTMLElement",
+      "label?: string",
+      "object: Object3D<Object3DEventMap>",
+      "onPoint?: (index: number) => void",
+      "points?: readonly EquipmentPoint[]",
+      "reducedMotion?: boolean",
+      "renderer?: WebGLRenderer",
+      "theme?: Partial<Theme>"
+    ],
     "pickAreaRenderer": [
       "EquipmentRenderer"
+    ],
+    "POINT_COLORS": [
+      "fault: 12726540",
+      "none: 1119772",
+      "ok: 1997642"
+    ],
+    "PointMark": [
+      "\"ok\" | \"fault\""
     ],
     "showProblem": [
       "(view: FlowView, problem: Problem, opts?: { distance?: number; }) => void"

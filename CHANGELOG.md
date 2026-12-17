@@ -28,6 +28,7 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
   - Hours of one person: `crews.<id>.hours` in the operations file, `hours` in `CrewOptions`, and the change `{ "hours": "pickers/person/2", "shifts": [[21600, 50400]] }` for `tryChanges`.
   - `<StaffingChart>`: who works when, as bars to drag. `staffingInWorker` works out what each drag would do in a worker (`openflow3d/operations/worker`). As data: `staffing` and `compareStaffing`.
   - `handover` and `handoverPage`, and `openflow3d handover`: one page to print at the end of a shift, with where the site stands, what to do first, doors, trucks, late orders and the hours ahead.
+  - `<EquipmentCheck>`: one machine in 3D with numbered points, beside a checklist of them. Without React: `EquipmentViewer` and `equipmentModel` in `openflow3d/operations/three`.
   - `TruckDock.blocked` and `DockDoor.work`.
   - `ShipRecord.promised`: the truck an order was first planned on.
   - `TruckVisit.called`: when a truck's door was free.
