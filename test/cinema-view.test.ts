@@ -181,6 +181,26 @@ describe('a film on a FlowView', { timeout: 60_000 }, () => {
     expect(view.scene.getObjectByName('palletizer:palletizer')!.visible).toBe(true);
   });
 
+  it('frees everything too when the view was disposed first', () => {
+    const { view, film } = filmed();
+    const { group } = film.building!;
+    let freed = 0;
+    let shapes = 0;
+    group.traverse((o) => {
+      const g = (o as Mesh).geometry;
+      if (!g) return;
+      shapes++;
+      g.addEventListener('dispose', () => freed++);
+    });
+    view.dispose();
+    freed = 0;
+    expect(() => film.dispose()).not.toThrow();
+    expect(shapes).toBeGreaterThan(0);
+    expect(freed).toBeGreaterThan(0);
+    expect(group.parent).toBeNull();
+    for (const part of [film.yard, film.interior, film.people]) expect(part!.group.parent).toBeNull();
+  });
+
   it('a plain script draws as it did: no new look, yard or machines unless asked', () => {
     const { film, view } = filmed({ camera: undefined, look: undefined, yard: undefined, interior: undefined, people: undefined, loaders: undefined, theme: undefined, edit: undefined, building: { x0: -34, x1: 30, z0: -8, z1: 22, height: 7, yardColor: 0x5b5f63, openings: [{ wall: 'z1', at: 3 }] } });
     film.cinema.renderAt(60);

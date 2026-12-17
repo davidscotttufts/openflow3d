@@ -87,7 +87,8 @@ export function flattenForExport(root: Object3D, opts: UsdzOptions = {}): Group 
   const pbr = new Map<string, MeshStandardMaterial>();
   const standard = (m: Material, tint?: Color): MeshStandardMaterial => {
     const base = m as Partial<MeshStandardMaterial> & { color?: Color };
-    const color = tint ?? base.color ?? new Color(0xcccccc);
+    // An instance's colour multiplies the material's, as on screen.
+    const color = tint && base.color ? tint.multiply(base.color) : (tint ?? base.color ?? new Color(0xcccccc));
     const key = `${m.uuid}|${tint ? tint.getHexString() : ''}`;
     let s = pbr.get(key);
     if (!s) {

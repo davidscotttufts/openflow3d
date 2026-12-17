@@ -16,7 +16,8 @@ Houdini and other OpenUSD tools. It's a snapshot; motion isn't exported.
 - Instanced meshes (loads, rollers, rack uprights) are written as one placed copy
   per instance, sharing geometry, so files stay small: the 5-station
   goods-to-person example is about 3.4 MB.
-- Per-instance colours become materials; basic materials become PBR.
+- Per-instance colours become materials, multiplied with the colour of the mesh's own
+  material as on screen; basic materials become PBR.
 - Skinned meshes (the bundled people and robots) are written in the pose they
   show at that moment, with the bone transforms applied to their vertices.
 - Hidden objects are left out; `exclude` drops more by name (a `/g` or `/y`

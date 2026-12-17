@@ -260,7 +260,11 @@ export class Cinema {
     v.controls.enabled = true;
     v.perspective.fov = this.fov0;
     v.perspective.updateProjectionMatrix();
-    v.renderWith(null);
+    try {
+      v.renderWith(null);
+    } catch {
+      // The view went first.
+    }
   }
 
   private takeCamera(): void {

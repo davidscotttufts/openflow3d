@@ -35,12 +35,14 @@ export const defaultEquipmentCheckStrings: EquipmentCheckStrings = {
 /** What was found, by index of the point. */
 export type CheckResult = Readonly<Record<number, PointMark>>;
 
+const NOTHING: CheckResult = {};
+
 export interface EquipmentCheckProps {
   site: BuiltOperations;
   /** A vehicle (`forklifts/vehicle/0`) or other equipment, by id. */
   what: string;
   points: readonly CheckPoint[];
-  /** What was found so far. Without it the component remembers it itself. */
+  /** What was found so far. Without it the component remembers it itself, for each `what`. */
   found?: CheckResult;
   onFound?: (found: CheckResult) => void;
   models?: EquipmentModelOptions['models'];
@@ -60,8 +62,12 @@ export function EquipmentCheck(props: EquipmentCheckProps): JSX.Element {
   if (!Array.isArray(points)) throw new TypeError(`${who}: points must be a list, got ${shown(points)}`);
   const t = useStrings('EquipmentCheck', defaultEquipmentCheckStrings, props.strings);
   const height = pixels(who, 'height', props.height, 360);
-  const [own, setOwn] = useState<CheckResult>({});
-  const found = props.found ?? own;
+  // A list written in the render is a new one each time: only a change of what's in it counts.
+  const key = JSON.stringify(points.map((p) => [p.at, p.text]));
+  // Of each machine and list by itself: what was found on one says nothing of another.
+  const [own, setOwn] = useState<Readonly<Record<string, CheckResult>>>({});
+  const mine = `${what} ${key}`;
+  const found = props.found ?? own[mine] ?? NOTHING;
   // The latest, for two clicks before the next render.
   const latest = useRef(found);
   latest.current = found;
@@ -70,8 +76,6 @@ export function EquipmentCheck(props: EquipmentCheckProps): JSX.Element {
   const host = useRef<HTMLDivElement>(null);
   const lines = useRef<(HTMLLIElement | null)[]>([]);
   const viewer = useRef<EquipmentViewer | null>(null);
-  // A list written in the render is a new one each time: only a change of what's in it counts.
-  const key = JSON.stringify(points.map((p) => [p.at, p.text]));
   const label = useMemo(() => t.model(what), [t, what]);
   const make = useRef(makeRenderer);
   make.current = makeRenderer;
@@ -117,7 +121,7 @@ export function EquipmentCheck(props: EquipmentCheckProps): JSX.Element {
     // Pressed again: not checked yet after all.
     const next = was === m ? rest : { ...rest, [i]: m };
     latest.current = next;
-    if (props.found === undefined) setOwn(next);
+    if (props.found === undefined) setOwn((o) => ({ ...o, [mine]: next }));
     setChosen(i);
     props.onFound?.(next);
   };
