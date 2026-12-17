@@ -27,6 +27,8 @@ const unit = new BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
  */
 export function renderIdPass(view: FlowView, opts: IdPassOptions = {}): { labels: LabelledFrame['objects']; width: number; height: number; pixels: Uint8Array } {
   const renderer = view.renderer;
+  if (typeof renderer.readRenderTargetPixels !== 'function')
+    throw new Error("renderIdPass needs a WebGL view: three's WebGPU renderer can't read the pixels back in one go. Use new FlowView, or createFlowView with backend 'webgl'");
   const canvas = renderer.domElement;
   const width = opts.width ?? canvas.width;
   const height = opts.height ?? canvas.height;

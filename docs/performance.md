@@ -2,17 +2,19 @@
 
 ## Measured
 
-**A correction (December 2026).** The stress page used to list each loop's loads back to front, but a conveyor keeps its loads front first. So loads weren't held behind one another and passed through each other, and the queueing work was skipped. With the page fixed, every load keeps its distance (the smallest gap over 10 simulated minutes on all 200 loops is the conveyor's 0.02 m spacing). A simulation step for all 20,000 loads now takes about 2.5 ms (Node, Apple-silicon laptop; see the table below). That is about 35 times the 0.07 ms below, and it is the real cost of 20,000 loads queueing. Side by side in Chrome on the same, busy machine, simulation per frame went from 0.5 ms to 5 ms, about ten times as much, while sync, render and draw calls didn't change. In the table below, the frame-rate and simulation rows are from before the fix: expect about ten times the simulation figure and a lower frame rate. The sync, render and draw-call rows still hold. The table will be re-measured on an idle machine.
+In the browser: Chrome 159 on an Apple M5 laptop, 17 December 2026, `examples/browser/stress.html?loops=200&per=100` (200 conveyor loops, 20,000 moving loads, every one simulated and drawn), in a 1512 × 861 window on a 2× screen. The laptop was busy (load average 7 to 10), so read these as a low bound. Typical value, with the range over 25 one-second samples after the first two in brackets:
 
-Measured on an Apple-silicon laptop in Chrome, using `examples/browser/stress.html?loops=200&per=100` (200 conveyor loops, 20,000 moving loads):
+| | 20,000 loads |
+|---|---|
+| Frame rate | 36 fps (26 to 50) |
+| Simulation, per step | about 8 ms (7 to 10) |
+| Sync (poses into instance buffers), per frame | 12 ms (10 to 15) |
+| Render, per frame | 4.4 ms (3.6 to 6.2) |
+| Draw calls | 250 |
 
-| | Before batching | With batching |
-|---|---|---|
-| Frame rate (before the fix) | 113 fps | 122 fps |
-| Simulation per frame (before the fix) | 0.07 ms | 0.07 ms |
-| Sync (poses into instance buffers) | 3.9 ms | 3.9 ms |
-| Render | 4.9 ms | 1.2 ms |
-| Draw calls | 1,974 | 261 |
+With 5,000 loads (`?loops=50&per=100`) the same machine drew 55 fps, with 3.1 ms of simulation, 3.6 ms of sync and 5.0 ms of rendering a frame. The same 20,000-load layout takes about 2.4 ms a step in Node.
+
+**This replaces an older table** that gave 122 fps. Its frame rate and simulation time were from before a fix to the stress page, which had let loads pass through each other, and from before loads kept their gap on bends. The version of 8 December, run side by side, has the same sync and render times as now and a step about a third as long: the rest is the cost of keeping loads apart on bends and at junctions. Batching (below) is what keeps the draw calls low: the same page took 1,974 before it.
 
 Headless (`npm run bench`, Node 22, Apple M5 laptop, re-measured 9 December 2026 on a busy machine, load average 6 to 40, each run next to one of 5a126db, the commit that first published these rows):
 
@@ -22,8 +24,6 @@ Headless (`npm run bench`, Node 22, Apple M5 laptop, re-measured 9 December 2026
 | 20,000 (`LINES=200 PER=100 npm run bench`) | 2.5 ms | 1.1 ms |
 
 On the same machine and load, 5a126db took 0.46 ms and 2.1 to 2.5 ms, so the 0.45 ms and 1.2 ms published before were from a quieter run and can't be reached here now. The 20,000-load step is as fast as at 5a126db, while keeping the curve and corner spacing added since; the 8,720-load step, where the loops are nearly full, is about 0.25 ms slower, the cost of that spacing for loads queued close together. Before the fix for that (December 2026) the same steps took 8.4 ms and 23 ms here: the spacing was worked out by sampling boxes along straight track too, hundreds of times for every 5 cm the queue reached. `test/step-cost.test.ts` now counts that work.
-
-At 60 fps with one step per frame, 20,000 queueing loads use about 15% of the frame for the simulation. The browser table above marks the rows from before the correction.
 
 ## The profiling overlay
 
@@ -64,5 +64,5 @@ pool.close();
 
 ## Not done, and why
 
-- **The live simulation in a worker.** At about 2.5 ms per step for 20,000 queueing loads, the simulation is still a smaller part of the frame than syncing poses into instance buffers, so moving it off the main thread wouldn't help much today.
+- **The live simulation in a worker.** With 20,000 loads, syncing poses into instance buffers takes longer than a simulation step, and it has to stay on the main thread. It would also have to wait for poses to be copied over. It may be worth it for layouts near that size on a slower machine; below about 5,000 loads it isn't needed.
 - **WebGPU by default.** `new FlowView` and the built pages stay on WebGL2, which has the headroom shown above. `createFlowView` from the npm package can use three's WebGPU renderer (see [OpenUSD and WebGPU](usd-webgpu.md)), but the no-bundler scripts leave it out, because three.js's WebGPU build would roughly double their size.

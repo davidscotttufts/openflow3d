@@ -12,7 +12,7 @@ Open work for openflow3d, as of December 16, 2026. The current state is in [STAT
 
 ## Known limitations
 
-- [ ] The synth module's Chrome figure ("262 of 326 loads visible") and the browser rows of docs/performance.md haven't been re-measured in a real browser with a GPU
+- [x] The synth module's Chrome figure and the browser rows of docs/performance.md: measured again in Chrome on an Apple M5, 17 December 2026 (36 fps with 20,000 loads on a busy machine, where the docs had said 122)
 - [x] A 90° corner between two belts passes about 71% of a full belt's rate and an arc of 1 m radius 84%: worked out, and that is the geometric limit (the corner) or within 2% of it (the arc) for boxes that turn about their centre, not a loss in the model (docs/equipment.md, "Capacity"; `test/ring-corner.test.ts`)
 - [x] In a full recirculating ring two loads could briefly overlap at a right-angle corner, and the ring could stand still for good: no overlaps and no lock-ups in 160 ring layouts now (there were lock-ups in 12). A load joins a ring from a track only while it leaves the others room to go round (docs/equipment.md, "Junctions"; `test/ring-corner.test.ts`)
 - [x] Loads overlapping at a buffer's output and at a 2-place station: both were layouts whose places were too tight for the loads, or a buffer drawn over its output track. Stations and buffers now warn
@@ -21,7 +21,7 @@ Open work for openflow3d, as of December 16, 2026. The current state is in [STAT
 
 - [ ] Check the MCP Apps view in Claude Desktop and one other real MCP Apps host (ROADMAP phase 4)
 - [ ] Run the paid assistant benchmark: `npm run bench:agents -- --provider anthropic --tasks all --tries 3 --max-usd 10`, then publish its correct, caught and silent-failure rates (ROADMAP phase 4)
-- [ ] Test the WebGPU renderer on a machine with a GPU (graded B without one)
+- [x] Test the WebGPU renderer on a machine with a GPU: done on an Apple M5; it found and fixed dark `studio` and `warehouse` lighting (docs/usd-webgpu.md). CI still has no GPU
 - [ ] Publish `openflow3d-gym` to PyPI, and attach a versioned results file to a release
 - [ ] Find a site for the first published calibration against real data
 - [x] npm `latest` moved from 1.0.0-rc.2 to 1.0.0-rc.8 (December 16). Release candidates publish to `next` only, so each later one needs `npm dist-tag add openflow3d@<version> latest` to become the default
