@@ -6,6 +6,7 @@ import { assembleScenario } from '../scenario/assemble.js';
 import { canonicalJson, runFingerprint, scenarioDigest, sha256Hex } from '../scenario/fingerprint.js';
 import { Simulation } from '../core/simulation.js';
 import type { Proof } from '../ai/proof.js';
+import type { BuiltScenario } from '../scenario/build.js';
 import type { ScenarioSpec } from '../scenario/spec.js';
 import type { EquipmentRecord } from '../scenario/equipment.js';
 import type { FlowView } from '../three/view.js';
@@ -13,6 +14,8 @@ import type { Strings } from '../three/strings.js';
 import type { SceneData } from './scene-data.js';
 import { validLocale } from '../three/strings.js';
 import { el, formatKpi } from './mount.js';
+
+type Build = (sim: Simulation, spec: ScenarioSpec) => Pick<BuiltScenario, 'kpis'>;
 
 /** The English text of the evidence strings, which defaultStrings leaves empty so that only this runtime carries it. */
 const EN = {
@@ -31,8 +34,11 @@ const EN = {
   equipmentMttr: 'MTTR',
 };
 
-/** Adds the proof panel and the equipment card a page's data asks for (MountOptions.evidence). */
-export function showEvidence(data: SceneData, view: FlowView, given: Strings): void {
+/**
+ * Adds the proof panel and the equipment card a page's data asks for (MountOptions.evidence).
+ * `build` makes the model the proof's reference run is of: by default the scenario alone.
+ */
+export function showEvidence(data: SceneData, view: FlowView, given: Strings, build: Build = assembleScenario): void {
   const t = { ...given };
   for (const [k, v] of Object.entries(EN)) if (!t[k as keyof typeof EN]) t[k as keyof typeof EN] = v;
   const spec = data.scenario;
@@ -41,7 +47,7 @@ export function showEvidence(data: SceneData, view: FlowView, given: Strings): v
   // A malformed proof (a hand-edited page) says fail, and the page still mounts in full: it threw halfway.
   if (data.proof)
     try {
-      document.body.append(proofPanel(data.proof, spec, t, locale));
+      document.body.append(proofPanel(data.proof, data, t, locale, build));
     } catch {
       document.body.append(el('div', { id: 'proof' }, `${MARK.fail} ${t.evidence}: ${t.evidenceFail}`));
     }
@@ -108,19 +114,20 @@ function equipmentCard(records: EquipmentRecord[], spec: ScenarioSpec, t: String
  * proof can compute a new one), so nothing is shown as passing until the
  * viewer has re-run it; the figures over the other seeds stay the proof's own.
  */
-function proofPanel(proof: Proof, spec: ScenarioSpec, t: Strings, locale: string): HTMLElement {
+function proofPanel(proof: Proof, { scenario: spec, operations }: SceneData, t: Strings, locale: string, build: Build): HTMLElement {
   const box = el('details', { id: 'proof' });
   const s = proof.settings;
   const { digest: _d, ...rest } = proof;
   // Catches a proof changed by mistake, not an edit whose author computed a new digest: that needs the re-run.
   const intact = sha256Hex(canonicalJson(rest)) === proof.digest;
-  const mine = scenarioDigest(spec) === proof.scenario.digest;
+  // A proof with an operations file is of both, and one without is of the scenario alone.
+  const mine = scenarioDigest(spec) === proof.scenario.digest && proof.operations?.digest === (operations && scenarioDigest(operations));
   const ok = intact && mine;
   const word = { pass: t.evidencePass, warn: t.evidenceWarn, fail: t.evidenceFail };
   const says = ` (${t.evidenceProofSays} ${word[proof.verdict]})`;
   const failed = `${MARK.fail} ${t.evidence}: ${t.evidenceFail}`;
   // A KPI as the KPI box shows it: by the scenario's unit for it (percent, count), in the page's locale.
-  const units = new Map((spec.kpis ?? []).map((k) => [k.name, k.utilisation !== undefined ? ('percent' as const) : k.count !== undefined ? ('count' as const) : undefined]));
+  const units = new Map([...(spec.kpis ?? []), ...(operations?.kpis ?? [])].map((k) => [k.name, k.utilisation !== undefined ? ('percent' as const) : k.count !== undefined ? ('count' as const) : undefined]));
   const fmt = (name: string, v: number) => formatKpi(v, units.get(name), locale);
   const head = el('summary', {}, ok ? `${MARK.skip} ${t.evidence}: ${t.evidenceNotRerun}${says}` : failed);
   box.append(head);
@@ -140,7 +147,7 @@ function proofPanel(proof: Proof, spec: ScenarioSpec, t: Strings, locale: string
     check.disabled = true;
     result.textContent = t.evidenceRunning;
     const sim = new Simulation({ seed: proof.reference.seed, dt: spec.dt, streams: spec.streams });
-    const built = assembleScenario(sim, spec);
+    const built = build(sim, spec);
     const slice = () => {
       const end = performance.now() + 30;
       while (sim.time + sim.dt / 2 < s.duration && performance.now() < end) sim.advanceTo(s.duration, 200);
@@ -158,7 +165,7 @@ function proofPanel(proof: Proof, spec: ScenarioSpec, t: Strings, locale: string
     };
     setTimeout(slice, 0);
   };
-  body.append(list, check, result, el('div'), el('code', {}, `scenario ${proof.scenario.digest.slice(0, 16)}… proof ${proof.digest.slice(0, 16)}… engine ${proof.engine}`));
+  body.append(list, check, result, el('div'), el('code', {}, `scenario ${proof.scenario.digest.slice(0, 16)}…${proof.operations ? ` operations ${proof.operations.digest.slice(0, 16)}…` : ''} proof ${proof.digest.slice(0, 16)}… engine ${proof.engine}`));
   box.append(body);
   return box;
 }

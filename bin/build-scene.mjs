@@ -70,8 +70,6 @@ export function buildScenePage(o) {
   if (o.operations !== undefined) {
     const wrong = validateOperations(o.operations, o.scenario);
     if (wrong.length) throw new Error(wrong.map((i) => `${i.path}: ${i.message}`).join('\n'));
-    // Each has a runtime of its own, and a proof is of the scenario alone.
-    for (const k of ['cinema', 'proof']) if (o[k]) throw new Error(`a page with an operations file can't have a ${k === 'cinema' ? 'cinema script' : 'proof'} too`);
   }
   checkViewOptions(o.view);
   const report = [];
@@ -235,10 +233,11 @@ export function buildScenePage(o) {
     if (o.cinema.speed !== undefined && o.view?.speed == null) o = { ...o, view: { ...o.view, speed: o.cinema.speed } };
   }
   const data = { title: o.title ?? o.cinema?.title ?? o.scenario.name ?? 'openflow3d scene', scenario: o.scenario, models, files, meshopt, view: o.view ?? {}, ...(o.lang ? { lang: o.lang } : {}), ...(o.strings ? { strings: o.strings } : {}), ...(o.proof ? { proof: o.proof } : {}), ...(o.cinema ? { cinema: o.cinema } : {}), ...(o.operations ? { operations: o.operations } : {}), ...(o.equipment?.length ? { equipment: o.equipment } : {}) };
-  // A page with an operations file takes the runtime that runs both (with the equipment card too).
+  // A page with an operations file takes the runtime that runs both (with the evidence panel and the equipment card too), and the one with
+  // the film if it has a cinema script.
   // A page with a cinema script takes the cinema runtime (which has the evidence panel too); one with a proof
   // or equipment records takes the runtime with the evidence panel and the equipment card.
-  const runtimeFile = data.operations ? 'scene-operations.js' : data.cinema ? 'scene-cinema.js' : data.proof || data.equipment ? 'scene-evidence.js' : 'scene.js';
+  const runtimeFile = data.operations ? (data.cinema ? 'scene-operations-cinema.js' : 'scene-operations.js') : data.cinema ? 'scene-cinema.js' : data.proof || data.equipment ? 'scene-evidence.js' : 'scene.js';
   const runtimePath = join(here, `../dist/standalone/${runtimeFile}`);
   if (!existsSync(runtimePath)) throw new Error(`dist/standalone/${runtimeFile} is missing: run npm run build`);
   const runtime = readFileSync(runtimePath, 'utf8').replace(/<\/script/gi, '<\\/script') + legal(runtimePath);
