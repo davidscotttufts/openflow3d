@@ -742,7 +742,7 @@ switch (cmd) {
     if (flags.json) console.log(JSON.stringify(proof, null, 2));
     else {
       for (const l of proofReport(proof)) console.log(l);
-      if (flags.out) console.log(`${flags.out}: anyone with the scenario can check it: openflow3d verify ${files[0]} --proof ${flags.out}`);
+      if (flags.out) console.log(`${flags.out}: anyone with the scenario can check it: openflow3d verify ${files[0]}${flags.operations ? ` --operations ${flags.operations}` : ''} --proof ${flags.out}`);
     }
     process.exit(proof.verdict === 'fail' || (proof.verdict === 'warn' && flags.strict) ? 1 : 0);
     break;
@@ -971,15 +971,14 @@ switch (cmd) {
     const scenario = read(files[0]);
     const operations = operationsFlag();
     if (operations !== undefined) {
-      for (const k of ['cinema', 'proof']) if (flags[k]) fail(`--operations and --${k} can't go in one page yet`);
       const issues = validateOperations(operations, scenario);
       if (issues.length) fail(`${flags.operations} with ${files[0]}:\n${issues.map((i) => `  ${i.path || '(root)'}: ${i.message}`).join('\n')}`);
     }
     let proof;
     if (flags.proof) {
       proof = read(flags.proof);
-      const r = verifyProof(scenario, proof, { full: false });
-      if (!r.ok) fail(`${flags.proof} does not hold for ${files[0]}: ${r.problems.join(' ')}`);
+      const r = operations === undefined ? verifyProof(scenario, proof, { full: false }) : verifySiteProof(scenario, operations, proof, { full: false });
+      if (!r.ok) fail(`${flags.proof} does not hold for ${files[0]}${operations === undefined ? '' : ` with ${flags.operations}`}: ${r.problems.join(' ')}`);
       console.log(`${flags.proof}: consistent with ${files[0]}, and its reference run repeats; not re-run otherwise (openflow3d verify re-runs every seed). The page shows it as not re-run until a viewer re-runs it.`);
     }
     // The records the scenario's equipment notes name go in the page, shown when a node is clicked.

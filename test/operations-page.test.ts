@@ -35,13 +35,41 @@ describe.skipIf(!distFresh())('a page with an operations file', () => {
     expect(readFileSync(plain, 'utf8')).not.toContain('planned-paths');
   }, 60_000);
 
-  it('refuses a file that does not fit, and a film or proof beside it, and writes nothing', () => {
+  it('carries a proof of both files, and refuses one of the scenario alone', () => {
+    const proof = join(dir, 'proof.json');
+    const alone = join(dir, 'alone.json');
+    const cli = (...a: string[]) => spawnSync(execPath, ['bin/openflow3d.mjs', ...a], { encoding: 'utf8', timeout: 55_000 });
+    const quick = ['--seeds', '1,2', '--duration', '600'];
+    cli('prove', site, '--operations', ops, '-o', proof, ...quick);
+    cli('prove', site, '-o', alone, ...quick);
+    const out = join(dir, 'proved.html');
+    const r = build(out, '--operations', ops, '--proof', proof);
+    expect([r.status, r.stderr]).toEqual([0, '']);
+    const data = JSON.parse(/<script[^>]*id="of3d-scene"[^>]*>([\s\S]*?)<\/script>/.exec(readFileSync(out, 'utf8'))![1]!);
+    expect(data.proof.operations.digest).toMatch(/^[0-9a-f]{64}$/);
+    expect(build(join(dir, 'no.html'), '--operations', ops, '--proof', alone).stderr).toMatch(/does not hold for .*person-to-goods\.json with .*operations\.json/);
+    expect(build(join(dir, 'no.html'), '--proof', proof).stderr).toMatch(/does not hold/);
+    expect(existsSync(join(dir, 'no.html'))).toBe(false);
+  }, 60_000);
+
+  it('carries a film, with the script that shows both', () => {
+    const film = join(dir, 'film.json');
+    writeFileSync(film, JSON.stringify({ cinema: 1, sky: { hour: 10 } }));
+    const out = join(dir, 'film.html');
+    const r = build(out, '--operations', ops, '--cinema', film);
+    expect([r.status, r.stderr]).toEqual([0, '']);
+    const html = readFileSync(out, 'utf8');
+    expect(html).toContain(readFileSync('dist/standalone/scene-operations-cinema.js', 'utf8').slice(0, 2000));
+    expect(html).toContain('"cinema":{');
+  }, 60_000);
+
+  it('refuses a file that does not fit, and writes nothing', () => {
     const out = join(dir, 'bad.html');
     const bad = join(dir, 'bad.json');
     writeFileSync(bad, JSON.stringify({ operations: 1, docks: { nowhere: {} } }));
     expect(build(out, '--operations', bad).stderr).toContain('nowhere');
-    expect(build(out, '--operations', ops, '--cinema', ops).stderr).toMatch(/--operations and --cinema can't go in one page/);
-    expect(build(out, '--operations', ops, '--proof', ops).stderr).toMatch(/--operations and --proof/);
+    expect(build(out, '--operations', ops, '--cinema', ops).status).not.toBe(0);
+    expect(build(out, '--operations', ops, '--proof', ops).status).not.toBe(0);
     expect(existsSync(out)).toBe(false);
   }, 60_000);
 

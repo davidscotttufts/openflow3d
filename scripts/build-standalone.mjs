@@ -20,6 +20,7 @@ const entries = [
   ['src/standalone/scene-evidence.ts', 'scene-evidence.js', undefined],
   ['src/standalone/scene-cinema.ts', 'scene-cinema.js', undefined],
   ['src/standalone/scene-operations.ts', 'scene-operations.js', undefined],
+  ['src/standalone/scene-operations-cinema.ts', 'scene-operations-cinema.js', undefined],
   ['src/standalone/openwop-viewer.ts', 'openwop-viewer.js', undefined],
   ['src/standalone/mcp-app.ts', 'mcp-app.js', undefined],
   ['src/standalone/view.ts', 'view.js', undefined],
@@ -138,7 +139,7 @@ const threeTrim = (page) => ({
     });
   },
 });
-const pages = new Set(['scene.js', 'scene-evidence.js', 'scene-cinema.js', 'scene-operations.js', 'openwop-viewer.js', 'mcp-app.js', 'view.js']);
+const pages = new Set(['scene.js', 'scene-evidence.js', 'scene-cinema.js', 'scene-operations.js', 'scene-operations-cinema.js', 'openwop-viewer.js', 'mcp-app.js', 'view.js']);
 let over = false;
 let provided = new Set();
 for (const [entry, file, globalName] of entries) {

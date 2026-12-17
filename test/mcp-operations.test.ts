@@ -58,7 +58,9 @@ describe.skipIf(!built)('MCP tools with operations', () => {
     const page = await h.build_scene_page({ scenario, operations: operations() });
     expect(page.html).toContain('"pickAreas"');
     expect(page.file).not.toBe((await h.build_scene_page({ scenario })).file);
-    await expect(h.build_scene_page({ scenario, operations: operations(), proof })).rejects.toThrow(/can't show a proof yet/);
+    expect((await h.build_scene_page({ scenario, operations: operations(), proof })).html).toContain(proof.digest);
+    await expect(h.build_scene_page({ scenario, operations: operations(3), proof })).rejects.toThrow(/does not hold for this scenario with these operations/);
+    await expect(h.build_scene_page({ scenario, proof })).rejects.toThrow(/does not hold/);
   });
 
   it('the sweeps, the optimiser, the bottleneck and the series take them', async () => {

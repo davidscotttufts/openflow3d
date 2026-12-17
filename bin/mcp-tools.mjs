@@ -28,7 +28,7 @@ import { comparisonOf } from '../dist/scenario/compare.js';
 import { buildOperations, validateOperationsKpis } from '../dist/operations/build.js';
 import { buildSite } from '../dist/operations/build-site.js';
 import { operationsChecks } from '../dist/operations/checks.js';
-import { proveSite } from '../dist/operations/proof.js';
+import { proveSite, verifySiteProof } from '../dist/operations/proof.js';
 import { optimizeSite, sweepSite } from '../dist/operations/sweep-site.js';
 import { operationsJsonSchema } from '../dist/operations/schema.js';
 import { validateOperations } from '../dist/operations/validate.js';
@@ -998,7 +998,6 @@ const toolHandlers = {
   },
   build_scene_page: (a) => {
     const operations = loadOperations(a);
-    if (operations !== undefined && a.proof !== undefined) throw new Error('proof: a page with operations can\'t show a proof yet; leave one of them out.');
     const spec = checked(load(a), undefined, operations);
     const scenario = a.seed === undefined ? spec : { ...spec, seed: a.seed };
     const title = a.title ?? scenario.name ?? 'Simulation';
@@ -1012,8 +1011,8 @@ const toolHandlers = {
     if (a.proof !== undefined) {
       const { provenance: _p, ...rest } = a.proof;
       proof = rest;
-      const r = verifyProof(scenario, proof, { full: false });
-      if (!r.ok) throw new Error(`proof: it does not hold for this scenario${a.seed !== undefined ? ` (with seed ${a.seed}, it is another scenario)` : ''}: ${r.problems.join(' ')}`);
+      const r = operations === undefined ? verifyProof(scenario, proof, { full: false }) : verifySiteProof(scenario, operations, proof, { full: false });
+      if (!r.ok) throw new Error(`proof: it does not hold for this scenario${operations === undefined ? '' : ' with these operations'}${a.seed !== undefined ? ` (with seed ${a.seed}, it is another scenario)` : ''}: ${r.problems.join(' ')}`);
     }
     const page = buildScenePage({ scenario, operations, title, view: { autoplay: true }, equipment: used, ...(proof ? { proof } : {}) });
     const html = page.html;

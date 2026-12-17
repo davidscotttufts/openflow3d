@@ -17,7 +17,8 @@ There are two ways to use it:
 The module is experimental (v1.x): it may change in a minor release, with a
 CHANGELOG note. See [how the API can grow](api.md#experimental). It is not
 part of `openflow3d.js` or of other pages: only a page built with `--cinema`
-carries it (`scene-cinema.js`).
+carries it (`scene-cinema.js`, or `scene-operations-cinema.js` together with an
+[operations file](operations.md)).
 
 ## Quick start
 

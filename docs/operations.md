@@ -764,5 +764,6 @@ One file that opens without a network and runs the site with its operations.
 Each door has a label with its truck. **Tasks** labels what every person and
 vehicle is doing, and **Floor** colours where they went. The buttons only show
 where the site has something for them. `window.render(t)` works as in any
-[built page](embedding.md), and the KPIs of both files are shown. A page can't
-have an operations file together with `--cinema` or `--proof` yet.
+[built page](embedding.md), and the KPIs of both files are shown. With `--proof`
+it carries the proof of both files, and a button that repeats its reference run
+in the browser; with `--cinema`, a [film](cinema.md) of the site.
