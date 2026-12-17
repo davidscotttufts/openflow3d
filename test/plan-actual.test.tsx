@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ORDER_STAGES, orderProgress, planAgainstActual, runOperations } from '../src/operations/index.js';
 import { OrderProgressChart, PlanChart } from '../src/operations/react/index.js';
+import { breathe } from './helpers/yielding.js';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Loose = any;
@@ -27,7 +28,11 @@ const three = trucks([
   { id: 'C', at: 3000, loads: 10 },
 ]);
 
-afterEach(cleanup);
+// The runs are seconds of work in one go: lets the test worker answer in between.
+afterEach(async () => {
+  cleanup();
+  await breathe();
+});
 
 describe('planAgainstActual', () => {
   it('counts a load as booked when its truck has to have left, and as done when it is moved', () => {
