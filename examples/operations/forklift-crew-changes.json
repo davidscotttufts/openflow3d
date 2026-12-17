@@ -1,0 +1,5 @@
+[
+  { "name": "One more forklift from 4:00", "changes": [{ "add": "forklifts", "from": 14400 }] },
+  { "name": "A forklift in the workshop", "changes": [{ "out": "forklifts/vehicle/0", "from": 7200, "to": 21600, "reason": "yearly check" }] },
+  { "name": "Two forklifts down, one person more", "changes": [{ "out": "forklifts/vehicle/0" }, { "out": "forklifts/vehicle/1" }, { "add": "floor" }] }
+]

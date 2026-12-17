@@ -67,7 +67,7 @@ const name = must((v) => typeof v === 'string' && v !== '', 'a non-empty string'
 const LISTED: Record<string, Check> = { id: name, at: seconds, truck: name, skus: must((v) => Array.isArray(v) && v.length > 0 && v.length <= L.maxOrderLines && v.every((s) => typeof s === 'string' && s !== ''), `a list of 1 to ${L.maxOrderLines} item names`) };
 const SKUS: Record<string, Check> = { count: must((v) => Number.isInteger(v) && (v as number) >= 1 && (v as number) <= L.maxSkus, `a whole number from 1 to ${L.maxSkus}`), zipf: must((v) => isNum(v) && v >= 0, '0 or more') };
 const KPI: Record<string, Check> = { name: must((v) => typeof v === 'string' && v !== '', 'a non-empty string'), count: text, rate: text, mean: text, utilisation: text };
-const TOP: Record<string, Check> = { $schema: text, operations: must((v) => v === 1, '1 (the format version)'), name: text, description: text, docks: any, fleets: any, yards: any, pickAreas: any, shipping: any, orders: any, kpis: any };
+const TOP: Record<string, Check> = { $schema: text, operations: must((v) => v === 1, '1 (the format version)'), name: text, description: text, docks: any, fleets: any, crews: any, yards: any, pickAreas: any, shipping: any, orders: any, kpis: any };
 
 /** Where a load can be sent: node types of a scenario that take loads, and the parts of nodes that do. */
 const TAKES = ['track', 'station', 'aisle', 'sink', 'induct', 'port', 'pickup', 'palletizer', 'depalletizer', 'dock'];
@@ -218,6 +218,21 @@ export function validateOperations(input: unknown, scenario: unknown): ScenarioI
     if (typeof skill === 'string' && c?.type === 'crew' && !(c.skills ?? []).slice(0, c.size ?? 1).some((s) => s.includes(skill))) err(`${path}.crewSkill`, `"${skill}" is a skill nobody in crew "${c.id}" has`);
   };
 
+  /** Times that one of a crew or fleet isn't there. */
+  const awayTimes = (v: unknown, path: string, who: 'person' | 'vehicle', size: number) =>
+    each(v, path, (a, p) => {
+      if (!fields(a, { [who]: must((x) => Number.isInteger(x) && (x as number) >= 0, 'a whole number, from 0'), from: seconds, to: seconds, reason: text }, p, [who, 'from'])) return;
+      if (isNum(a[who]) && a[who] >= size) err(`${p}.${who}`, `must be at most ${size - 1}: there are ${size}, counted from 0`);
+      if (isNum(a.from) && isNum(a.to) && a.to <= a.from) err(`${p}.to`, 'must be after from');
+    });
+
+  if (input.crews !== undefined && !isObj(input.crews)) err('crews', 'must be an object, by crew id');
+  for (const [c, o] of Object.entries(isObj(input.crews) ? input.crews : {})) {
+    const n = spec.nodes.find((x) => x.id === c);
+    if (n?.type !== 'crew') ref(c, `crews.${c}`, ['crew']);
+    else if (fields(o, { away: any }, `crews.${c}`)) awayTimes(o.away, `crews.${c}.away`, 'person', n.size ?? 1);
+  }
+
   if (input.fleets !== undefined && !isObj(input.fleets)) err('fleets', 'must be an object, by fleet id');
   for (const [f, o] of Object.entries(isObj(input.fleets) ? input.fleets : {})) {
     const p = `fleets.${f}`;
@@ -226,7 +241,8 @@ export function validateOperations(input: unknown, scenario: unknown): ScenarioI
       ref(f, p, ['fleet']);
       continue;
     }
-    if (!fields(o, { drivers: any, battery: any }, p)) continue;
+    if (!fields(o, { drivers: any, battery: any, away: any }, p)) continue;
+    awayTimes(o.away, `${p}.away`, 'vehicle', n.vehicles);
     if (o.drivers !== undefined && fields(o.drivers, DRIVERS, `${p}.drivers`, ['crew'])) crewWith(o.drivers.crew, o.drivers.crewSkill, `${p}.drivers`);
     const b = o.battery;
     const q = `${p}.battery`;

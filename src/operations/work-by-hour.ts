@@ -25,7 +25,7 @@ export interface WorkHour {
   to: number;
   /** Work there would have been if someone had always been free at once, travel included. */
   needed: number;
-  /** Time people were on shift and not on a break; vehicles not failed and not away to charge. */
+  /** Time people were there and not on a break; vehicles not failed, not away and not off to charge. */
   possible: number;
   /** Work done. */
   done: number;
@@ -96,7 +96,7 @@ function run(sim: Simulation, teams: (Crew | Fleet)[], every: number, duration: 
   const able = teams.map((t) =>
     t instanceof Crew
       ? () => t.members.filter((m) => m.state !== 'off' && m.state !== 'break').length
-      : () => t.vehicles.filter((v) => !v.down && !down.isDown(t.id) && !(t instanceof ManagedFleet && t.needsCharge(v.index) && !v.load && (v.state === 'idle' || v.state === 'parking'))).length,
+      : () => t.vehicles.filter((v) => !v.down && !down.isDown(t.id) && !(t instanceof ManagedFleet && (t.needsCharge(v.index) || t.away(v.index) !== null) && !v.load && (v.state === 'idle' || v.state === 'parking'))).length,
   );
   sim.add({
     step() {

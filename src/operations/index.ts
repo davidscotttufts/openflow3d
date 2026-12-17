@@ -12,15 +12,16 @@ export { SiteLinks, recordLinks, type LinkFrom, type LinkedLoad, type LinkedOrde
 export type { Chance } from './chance.js';
 export { workByHour, type WorkByHour, type WorkByHourOptions, type WorkHour, type WorkTeam } from './work-by-hour.js';
 export { forecastTrucks, type ForecastTrucksOptions, type TruckForecast, type TrucksForecast } from './truck-forecast.js';
+export { applyChanges, tryChanges, type Change, type ChangeResult, type Plan, type TryChangesOptions, type TryChangesResult } from './try-changes.js';
 export { orderKey } from './order-key.js';
 export { DockDoor, type DockDoorOptions, type DoorPlan } from './dock-door.js';
 export { Staging, type StagingOptions } from './staging.js';
 export { ShipPlan, type ServiceLevel, type ShipPlanOptions, type ShipRecord } from './ship-plan.js';
 export type { DoorClosure, Truck, TruckAppointment, TruckVisit } from './truck.js';
-export { ManagedFleet, type FleetBattery, type FleetDrivers, type ManagedFleetOptions } from './managed-fleet.js';
+export { ManagedFleet, type FleetBattery, type FleetDrivers, type ManagedFleetOptions, type VehicleAway } from './managed-fleet.js';
 export { TruckYard, yardsOf, type TruckYardOptions } from './yard.js';
 export { PickArea, pickAreasOf, type PickAreaOptions, type PickPlace } from './pick-area.js';
-export type { AppointmentSpec, DoorSpec, FleetNeedsSpec, ListedOrder, OperationsSpec, PickAreaSpec, PickOrdersSpec, ShippingSpec, YardSpec } from './spec.js';
+export type { AppointmentSpec, CrewNeedsSpec, DoorSpec, FleetNeedsSpec, ListedOrder, OperationsSpec, PickAreaSpec, PickOrdersSpec, ShippingSpec, YardSpec } from './spec.js';
 export { assertOperations, validateOperations } from './validate.js';
 export { buildOperations, operationsTimeline, runOperations, validateOperationsKpis, type BuiltOperations } from './build.js';
 export { operationsJsonSchema } from './schema.js';

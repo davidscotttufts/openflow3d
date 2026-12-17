@@ -100,6 +100,7 @@
       "position?: Vec3"
     ],
     "BuildOptions": [
+      "crew?: (id: string) => Pick<CrewOptions, \"away\"> | undefined",
       "dock?: (sim: Simulation, options: TruckDockOptions) => TruckDock | undefined",
       "fleet?: (sim: Simulation, options: FleetOptions) => Fleet | undefined",
       "policy?: (kind: PolicyKind, id: string) => object | undefined"
@@ -293,6 +294,7 @@
       "onShift: (t: number) => boolean",
       "policy: CrewPolicy",
       "poseOf: (_load: Load, out: Pose) => Pose",
+      "present: (person: number) => boolean",
       "request: (task: CrewTask) => void",
       "route: \"manhattan\" | \"straight\"",
       "sim: Simulation",
@@ -321,6 +323,7 @@
       "CrewPolicy"
     ],
     "CrewOptions": [
+      "away?: readonly { person: number; from: number; to?: number; }[]",
       "breaks?: { after: number; length: number; }",
       "fatigue?: number",
       "home: Vec3",
@@ -5774,6 +5777,9 @@
       "to?: string",
       "travel: number"
     ],
+    "applyChanges": [
+      "(scenario: unknown, operations: unknown, changes: readonly Change[]) => { scenario: ScenarioSpec; operations: OperationsSpec; }"
+    ],
     "AppointmentSpec": [
       "at: number",
       "direction?: \"both\" | \"inbound\" | \"outbound\"",
@@ -5814,6 +5820,16 @@
       "high: number",
       "low: number",
       "share: number"
+    ],
+    "Change": [
+      "{ add: string; count?: number; from?: number; to?: number; } | { out: string; from?: number; to?: number; reason?: string; } | { shift: string; by: number; } | { truck: string; at?: number; leaveBy?: number; doors?: string[]; cancel?: boolean; }"
+    ],
+    "ChangeResult": [
+      "differences: PairedDifference[]",
+      "name: string"
+    ],
+    "CrewNeedsSpec": [
+      "away?: { person: number; from: number; to?: number; reason?: string; }[]"
     ],
     "DockDoor": [
       "new (sim: Simulation, options: DockDoorOptions) => DockDoor",
@@ -5904,6 +5920,7 @@
       "priority?: number"
     ],
     "FleetNeedsSpec": [
+      "away?: VehicleAway[]",
       "battery?: FleetBattery",
       "drivers?: { crew: string; crewSkill?: string; crewPriority?: number; boardTime?: number; }"
     ],
@@ -5983,6 +6000,7 @@
       "accept: (_load: Load) => void",
       "addDropoff: (opts: DropoffOptions) => FlowNode",
       "addPickup: (opts: PickupOptions) => FlowNode",
+      "away: (vehicle: number) => string | null",
       "busyTimes: (now: number) => Iterable<[string, number]>",
       "canAccept: (_load: LoadSize) => boolean",
       "carry: { readonly ahead: number; readonly height: number; }",
@@ -6018,6 +6036,7 @@
       "waypoints: readonly Vec3[]"
     ],
     "ManagedFleetOptions": [
+      "away?: readonly VehicleAway[]",
       "battery?: FleetBattery",
       "carry?: { ahead?: number; height?: number; }",
       "deadlockAfter?: number",
@@ -6040,6 +6059,7 @@
     ],
     "OperationsSpec": [
       "$schema?: string",
+      "crews?: Record<string, CrewNeedsSpec>",
       "description?: string",
       "docks?: Record<string, DoorSpec>",
       "fleets?: Record<string, FleetNeedsSpec>",
@@ -6150,6 +6170,10 @@
       "bay: number",
       "level: number",
       "side: 0 | 1"
+    ],
+    "Plan": [
+      "changes: Change[]",
+      "name: string"
     ],
     "recordActivities": [
       "(sim: Simulation, opts?: RecordActivitiesOptions) => ActivityLog"
@@ -6320,11 +6344,30 @@
       "interval?: Dist",
       "serve?: \"leaveBy\" | \"arrival\""
     ],
+    "tryChanges": [
+      "(scenario: unknown, operations: unknown, plans: readonly Plan[], opts?: TryChangesOptions) => TryChangesResult"
+    ],
+    "TryChangesOptions": [
+      "duration?: number",
+      "level?: number",
+      "seeds?: readonly number[]"
+    ],
+    "TryChangesResult": [
+      "duration: number",
+      "results: ChangeResult[]",
+      "seeds: number[]"
+    ],
     "validateOperations": [
       "(input: unknown, scenario: unknown) => ScenarioIssue[]"
     ],
     "validateOperationsKpis": [
       "(sim: Simulation, built: BuiltOperations) => ScenarioIssue[]"
+    ],
+    "VehicleAway": [
+      "from: number",
+      "reason?: string",
+      "to?: number",
+      "vehicle: number"
     ],
     "workByHour": [
       "(scenario: unknown, operations?: unknown, opts?: WorkByHourOptions) => WorkByHour"

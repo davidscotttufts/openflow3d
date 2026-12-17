@@ -185,10 +185,12 @@ export function bookTrucks(sim: Simulation, rng: Rng, id: string, list: readonly
       on.missing(visit);
     };
     const arrive = () => on.arrive({ visit, booking: a });
+    // With separate streams each truck has its own, so that taking one out or adding one leaves the others' luck alone.
+    const luck = sim.streamMode === 'separate' ? sim.stream(`demand:${id}/${visit.id}`) : rng;
     sim.atDrawn(() => {
       // Both drawn for every truck that has them, so one truck's luck doesn't move the next one's.
-      const never = a.noShow !== undefined && rng.next() < a.noShow;
-      const late = a.late === undefined ? 0 : sample(a.late, rng);
+      const never = a.noShow !== undefined && luck.next() < a.noShow;
+      const late = a.late === undefined ? 0 : sample(a.late, luck);
       return never ? [a.at, missing] : [a.at + late, arrive];
     });
   });

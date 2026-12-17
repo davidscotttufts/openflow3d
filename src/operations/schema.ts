@@ -11,6 +11,8 @@ const ids = { type: 'array', minItems: 1, items: filled };
 const closed = (required: string[], properties: Record<string, unknown>, more: Record<string, unknown> = {}) => ({ type: 'object', required, additionalProperties: false, ...more, properties });
 const list = (items: unknown, description: string) => ({ type: 'array', items, description });
 
+const away = (who: string, description: string) => list(closed([who, 'from'], { [who]: { type: 'integer', minimum: 0, description: 'Counted from 0.' }, from: seconds, to: { ...seconds, description: 'Default: to the end.' }, reason: { type: 'string' } }), description);
+
 const appointment = {
   id: filled,
   at: { ...seconds, description: 'Booked arrival.' },
@@ -74,7 +76,13 @@ export const operationsJsonSchema: Record<string, unknown> = {
           resume: { ...share, description: 'Share at which it may be given work again. Default 0.8.' },
           start: { description: 'Share each vehicle starts with; a list repeats. Default 1.', oneOf: [share, { type: 'array', minItems: 1, items: share }] },
         }),
+        away: away('vehicle', 'Times a vehicle isn\'t used: maintenance, a daily check, or before it is hired.'),
       }),
+    },
+    crews: {
+      type: 'object',
+      description: 'By the id of a crew in the scenario.',
+      additionalProperties: closed([], { away: away('person', 'Times one person isn\'t there, on top of the crew\'s shifts.') }),
     },
     yards: list(
       closed(

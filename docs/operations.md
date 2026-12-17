@@ -182,6 +182,15 @@ changed for any fleet in the scenario:
 - **Chargers** are waypoints, each for one vehicle. Keep them off the through lanes. A vehicle with nothing to do at a charger charges too, so chargers make good `homes`.
 - **Figures:** counters `<id>.charges` and `<id>.flat` (ran empty before it reached a charger: it warns and drives on) and the statistic `<id>.chargeTime`. Waiting for a driver shows in the crew's `taskWait` and `walkTime`. In code, `fleet.charge(i)`, `fleet.charging(i)` and `fleet.driver(i)`.
 
+A person or a vehicle can be `away` for a while, whether or not the fleet needs
+drivers: maintenance, a late start, a hired truck that comes at noon. Both are
+counted from 0, and finish what they are doing first. Without `to` it is to the end.
+
+```json
+"fleets": { "forklifts": { "away": [{ "vehicle": 2, "from": 7200, "to": 10800, "reason": "daily check" }] } },
+"crews": { "floor": { "away": [{ "person": 0, "from": 0, "to": 3600 }] } }
+```
+
 Not modelled: a driver for the short moves an empty vehicle makes to get out of
 another's way, including off a charger (it makes them by itself), and batteries
 that are swapped.
@@ -321,6 +330,41 @@ It works without an operations file too. Keep in mind:
 - Work that doesn't reach a team isn't counted, such as loads held up on a conveyor because a pickup is full.
 - How long work takes that is still waiting when the run ends is a guess: the mean for that place.
 - A crew is counted as a whole. If only one person has a skill, look at that work in the task record.
+
+## What if?
+
+```sh
+openflow3d try-changes forklift-crew.json --operations forklift-crew-operations.json \
+  --changes forklift-crew-changes.json
+```
+
+The file has plans to try, each a name and a list of changes made together:
+
+```json
+[{ "name": "Late shift gets help", "changes": [
+  { "add": "forklifts", "from": 61200 },
+  { "truck": "north-4", "at": 64800, "leaveBy": 68400 }
+] }]
+```
+
+| Change | What it does |
+|---|---|
+| `{ "add": "forklifts", "count": 1, "from": 61200, "to": 72000 }` | More vehicles in a fleet, or people in a crew, for that time |
+| `{ "out": "forklifts/vehicle/2", "from": 0, "to": 3600 }` | Out of use: a vehicle, a person (`pickers/person/0`), a dock (takes no new truck), or other equipment, named as in a scenario's `failures` |
+| `{ "shift": "pickers", "by": -3600 }` | Move a crew's shifts; below 0 is earlier |
+| `{ "truck": "north-4", "at": 64800 }` | Book it for another time (`at`, `leaveBy`) or other doors (`doors`), or take it off the list (`cancel`) |
+
+`tryChanges` runs the site as it is and with each plan, 10 times, in pairs that
+have the same luck: the same trucks are late by as much, the same orders come
+in, the same equipment breaks down. So the difference is the change. It gives
+the mean of each KPI, the difference with its 95% interval, and whether that is
+more than chance. Beside the KPIs of the files it gives the trucks that leave
+late, and how long work waits for each crew and fleet.
+
+- `applyChanges` gives the changed scenario and operations, to save, look at or run.
+- The runs use separate random streams (docs/statistics.md), so figures differ a little from `run` with the same seed. How long a pick or a process takes is drawn as it comes up, so that isn't the same for each order in both runs.
+- With many figures and plans, one in twenty looks like more than chance when it isn't.
+- New vehicles start at the free waypoints after the `homes`, so a fleet needs room for them. A new person gets the next skills in the crew's list.
 
 ## In 3D
 

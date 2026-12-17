@@ -36,6 +36,19 @@ export interface FleetBattery {
 export interface ManagedFleetOptions extends FleetOptions {
   drivers?: FleetDrivers;
   battery?: FleetBattery;
+  /** Times a vehicle isn't used, such as for maintenance, or before it is hired. It finishes its job first. */
+  away?: readonly VehicleAway[];
+}
+
+/** A time one vehicle isn't used, in seconds of simulated time. */
+export interface VehicleAway {
+  /** Its index, from 0. */
+  vehicle: number;
+  from: number;
+  /** Default: to the end. */
+  to?: number;
+  /** Why, for people to read. */
+  reason?: string;
 }
 
 interface Extra {
@@ -70,12 +83,23 @@ interface Extra {
 export class ManagedFleet extends Fleet {
   private readonly extras: Extra[];
   private people: FleetDrivers | undefined;
+  private readonly gone: readonly VehicleAway[];
   private readonly battery: (Required<Omit<FleetBattery, 'chargers' | 'start'>> & { at: number[] }) | undefined;
 
   constructor(sim: Simulation, options: ManagedFleetOptions) {
-    const { drivers, battery, ...rest } = options;
+    const { drivers, battery, away, ...rest } = options;
     super(sim, rest);
     const id = this.id;
+    this.gone = away ?? [];
+    this.gone.forEach((a, i) => {
+      const f = `away[${i}]`;
+      if (!a || !Number.isInteger(a.vehicle) || !this.vehicles[a.vehicle]) throw new RangeError(`"${id}": ${f}.vehicle must be from 0 to ${this.vehicles.length - 1} (got ${JSON.stringify(a?.vehicle)})`);
+      warnUnknownKeys((m) => sim.warn(m), `"${id}" ${f}`, a, ['vehicle', 'from', 'to', 'reason']);
+      if (a.from === undefined) throw new TypeError(`"${id}": ${f}.from is required (seconds)`);
+      assertNonNegative(id, `${f}.from`, a.from);
+      assertNonNegative(id, `${f}.to`, a.to);
+      if (a.to !== undefined && a.to <= a.from) throw new RangeError(`"${id}": ${f}.to must be after from (got ${a.to} for ${a.from})`);
+    });
     let start: readonly number[] = [1];
     if (battery !== undefined) {
       if (!battery || typeof battery !== 'object') throw new TypeError(`"${id}": battery must be { runtime, chargeTime, chargers }`);
@@ -128,6 +152,13 @@ export class ManagedFleet extends Fleet {
     return this.extra(vehicle).plugged !== null;
   }
 
+  /** Why a vehicle isn't used now (its `reason`, or "away"); null while it is. */
+  away(vehicle: number): string | null {
+    const t = this.sim.time;
+    const a = this.gone.find((x) => x.vehicle === vehicle && t >= x.from && t < (x.to ?? Infinity));
+    return a ? (a.reason ?? 'away') : null;
+  }
+
   /** True while a vehicle is low and not charged up again: it is given no work. */
   needsCharge(vehicle: number): boolean {
     return this.extra(vehicle).low;
@@ -146,7 +177,7 @@ export class ManagedFleet extends Fleet {
 
   protected override ready(v: Vehicle): boolean {
     const x = this.extras[v.index]!;
-    return !x.low && (!this.people || (!!x.driver && !this.people.crew.due(x.driver.person, this.people.priority)));
+    return !x.low && this.away(v.index) === null && (!this.people || (!!x.driver && !this.people.crew.due(x.driver.person, this.people.priority)));
   }
 
   /** Empty, working, and not on a job. */
@@ -264,8 +295,8 @@ export class ManagedFleet extends Fleet {
   private call(): void {
     // No loads are left for a vehicle nobody has set off for yet: don't make them walk there for nothing.
     const waiting = this.unclaimed().sort((a, b) => a.next!.createdAt - b.next!.createdAt);
-    for (const x of this.extras) if (x.asked && !x.low && !waiting.length && this.people!.crew.cancel(x.asked)) x.asked = null;
-    const free = this.vehicles.filter((v) => this.spare(v) && v.state === 'idle' && !this.extras[v.index]!.driver && !this.extras[v.index]!.asked);
+    for (const [i, x] of this.extras.entries()) if (x.asked && !x.low && (!waiting.length || this.away(i) !== null) && this.people!.crew.cancel(x.asked)) x.asked = null;
+    const free = this.vehicles.filter((v) => this.spare(v) && v.state === 'idle' && this.away(v.index) === null && !this.extras[v.index]!.driver && !this.extras[v.index]!.asked);
     if (!free.length) return;
     // Vehicles with a driver and no job, and those a driver is walking to for one, take a load each.
     let cover = this.vehicles.filter((v) => !this.extras[v.index]!.low && (this.extras[v.index]!.asked || (this.spare(v) && this.ready(v)))).length;
