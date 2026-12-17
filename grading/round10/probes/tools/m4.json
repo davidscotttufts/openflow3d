@@ -1,0 +1,11 @@
+{
+  "aisle.shuttle": {
+    "src": "mm.glb",
+    "scale": 0.001,
+    "offset": [
+      -0.4,
+      0,
+      -0.4
+    ]
+  }
+}

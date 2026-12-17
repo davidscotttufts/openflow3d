@@ -1,0 +1,4074 @@
+{
+  "inputs": {
+    "dist/core/events.js": {
+      "bytes": 1641,
+      "imports": [],
+      "format": "esm"
+    },
+    "dist/core/load.js": {
+      "bytes": 2144,
+      "imports": [],
+      "format": "esm"
+    },
+    "dist/core/math.js": {
+      "bytes": 868,
+      "imports": [],
+      "format": "esm"
+    },
+    "dist/core/metrics.js": {
+      "bytes": 7983,
+      "imports": [],
+      "format": "esm"
+    },
+    "dist/core/rng.js": {
+      "bytes": 4869,
+      "imports": [],
+      "format": "esm"
+    },
+    "dist/core/collide/shapes.js": {
+      "bytes": 13434,
+      "imports": [],
+      "format": "esm"
+    },
+    "dist/core/keys.js": {
+      "bytes": 1868,
+      "imports": [],
+      "format": "esm"
+    },
+    "dist/core/equipment/check.js": {
+      "bytes": 8197,
+      "imports": [
+        {
+          "path": "dist/core/keys.js",
+          "kind": "import-statement",
+          "original": "../keys.js"
+        }
+      ],
+      "format": "esm"
+    },
+    "dist/core/track.js": {
+      "bytes": 70726,
+      "imports": [
+        {
+          "path": "dist/core/collide/shapes.js",
+          "kind": "import-statement",
+          "original": "./collide/shapes.js"
+        },
+        {
+          "path": "dist/core/math.js",
+          "kind": "import-statement",
+          "original": "./math.js"
+        },
+        {
+          "path": "dist/core/equipment/check.js",
+          "kind": "import-statement",
+          "original": "./equipment/check.js"
+        }
+      ],
+      "format": "esm"
+    },
+    "dist/core/simulation.js": {
+      "bytes": 28926,
+      "imports": [
+        {
+          "path": "dist/core/events.js",
+          "kind": "import-statement",
+          "original": "./events.js"
+        },
+        {
+          "path": "dist/core/load.js",
+          "kind": "import-statement",
+          "original": "./load.js"
+        },
+        {
+          "path": "dist/core/math.js",
+          "kind": "import-statement",
+          "original": "./math.js"
+        },
+        {
+          "path": "dist/core/metrics.js",
+          "kind": "import-statement",
+          "original": "./metrics.js"
+        },
+        {
+          "path": "dist/core/rng.js",
+          "kind": "import-statement",
+          "original": "./rng.js"
+        },
+        {
+          "path": "dist/core/track.js",
+          "kind": "import-statement",
+          "original": "./track.js"
+        },
+        {
+          "path": "dist/core/equipment/check.js",
+          "kind": "import-statement",
+          "original": "./equipment/check.js"
+        }
+      ],
+      "format": "esm"
+    },
+    "dist/core/timeline.js": {
+      "bytes": 9169,
+      "imports": [
+        {
+          "path": "dist/core/simulation.js",
+          "kind": "import-statement",
+          "original": "./simulation.js"
+        },
+        {
+          "path": "dist/core/equipment/check.js",
+          "kind": "import-statement",
+          "original": "./equipment/check.js"
+        }
+      ],
+      "format": "esm"
+    },
+    "dist/core/path.js": {
+      "bytes": 7878,
+      "imports": [
+        {
+          "path": "dist/core/math.js",
+          "kind": "import-statement",
+          "original": "./math.js"
+        }
+      ],
+      "format": "esm"
+    },
+    "dist/core/motion.js": {
+      "bytes": 2410,
+      "imports": [],
+      "format": "esm"
+    },
+    "dist/core/equipment/source.js": {
+      "bytes": 4385,
+      "imports": [
+        {
+          "path": "dist/core/track.js",
+          "kind": "import-statement",
+          "original": "../track.js"
+        },
+        {
+          "path": "dist/core/equipment/check.js",
+          "kind": "import-statement",
+          "original": "./check.js"
+        }
+      ],
+      "format": "esm"
+    },
+    "dist/core/equipment/sink.js": {
+      "bytes": 1393,
+      "imports": [
+        {
+          "path": "dist/core/math.js",
+          "kind": "import-statement",
+          "original": "../math.js"
+        },
+        {
+          "path": "dist/core/equipment/check.js",
+          "kind": "import-statement",
+          "original": "./check.js"
+        }
+      ],
+      "format": "esm"
+    },
+    "dist/core/equipment/station.js": {
+      "bytes": 10183,
+      "imports": [
+        {
+          "path": "dist/core/load.js",
+          "kind": "import-statement",
+          "original": "../load.js"
+        },
+        {
+          "path": "dist/core/math.js",
+          "kind": "import-statement",
+          "original": "../math.js"
+        },
+        {
+          "path": "dist/core/metrics.js",
+          "kind": "import-statement",
+          "original": "../metrics.js"
+        },
+        {
+          "path": "dist/core/equipment/check.js",
+          "kind": "import-statement",
+          "original": "./check.js"
+        }
+      ],
+      "format": "esm"
+    },
+    "dist/core/policy.js": {
+      "bytes": 1784,
+      "imports": [],
+      "format": "esm"
+    },
+    "dist/scenario/limits.js": {
+      "bytes": 2480,
+      "imports": [],
+      "format": "esm"
+    },
+    "dist/core/equipment/storage.js": {
+      "bytes": 48458,
+      "imports": [
+        {
+          "path": "dist/core/policy.js",
+          "kind": "import-statement",
+          "original": "../policy.js"
+        },
+        {
+          "path": "dist/core/math.js",
+          "kind": "import-statement",
+          "original": "../math.js"
+        },
+        {
+          "path": "dist/core/metrics.js",
+          "kind": "import-statement",
+          "original": "../metrics.js"
+        },
+        {
+          "path": "dist/core/motion.js",
+          "kind": "import-statement",
+          "original": "../motion.js"
+        },
+        {
+          "path": "dist/core/equipment/check.js",
+          "kind": "import-statement",
+          "original": "./check.js"
+        },
+        {
+          "path": "dist/scenario/limits.js",
+          "kind": "import-statement",
+          "original": "../../scenario/limits.js"
+        }
+      ],
+      "format": "esm"
+    },
+    "dist/core/equipment/layout.js": {
+      "bytes": 1223,
+      "imports": [],
+      "format": "esm"
+    },
+    "dist/core/equipment/sorter.js": {
+      "bytes": 15967,
+      "imports": [
+        {
+          "path": "dist/core/policy.js",
+          "kind": "import-statement",
+          "original": "../policy.js"
+        },
+        {
+          "path": "dist/core/math.js",
+          "kind": "import-statement",
+          "original": "../math.js"
+        },
+        {
+          "path": "dist/core/equipment/layout.js",
+          "kind": "import-statement",
+          "original": "./layout.js"
+        },
+        {
+          "path": "dist/core/equipment/check.js",
+          "kind": "import-statement",
+          "original": "./check.js"
+        }
+      ],
+      "format": "esm"
+    },
+    "dist/core/equipment/workstation.js": {
+      "bytes": 14304,
+      "imports": [
+        {
+          "path": "dist/core/math.js",
+          "kind": "import-statement",
+          "original": "../math.js"
+        },
+        {
+          "path": "dist/core/metrics.js",
+          "kind": "import-statement",
+          "original": "../metrics.js"
+        },
+        {
+          "path": "dist/core/equipment/check.js",
+          "kind": "import-statement",
+          "original": "./check.js"
+        }
+      ],
+      "format": "esm"
+    },
+    "dist/core/shortest.js": {
+      "bytes": 2181,
+      "imports": [],
+      "format": "esm"
+    },
+    "dist/core/equipment/fleet.js": {
+      "bytes": 67411,
+      "imports": [
+        {
+          "path": "dist/core/policy.js",
+          "kind": "import-statement",
+          "original": "../policy.js"
+        },
+        {
+          "path": "dist/core/shortest.js",
+          "kind": "import-statement",
+          "original": "../shortest.js"
+        },
+        {
+          "path": "dist/core/math.js",
+          "kind": "import-statement",
+          "original": "../math.js"
+        },
+        {
+          "path": "dist/core/metrics.js",
+          "kind": "import-statement",
+          "original": "../metrics.js"
+        },
+        {
+          "path": "dist/core/equipment/layout.js",
+          "kind": "import-statement",
+          "original": "./layout.js"
+        },
+        {
+          "path": "dist/core/equipment/check.js",
+          "kind": "import-statement",
+          "original": "./check.js"
+        }
+      ],
+      "format": "esm"
+    },
+    "dist/core/equipment/palletizer.js": {
+      "bytes": 15116,
+      "imports": [
+        {
+          "path": "dist/core/math.js",
+          "kind": "import-statement",
+          "original": "../math.js"
+        },
+        {
+          "path": "dist/core/metrics.js",
+          "kind": "import-statement",
+          "original": "../metrics.js"
+        },
+        {
+          "path": "dist/core/equipment/check.js",
+          "kind": "import-statement",
+          "original": "./check.js"
+        }
+      ],
+      "format": "esm"
+    },
+    "dist/core/dist.js": {
+      "bytes": 6657,
+      "imports": [],
+      "format": "esm"
+    },
+    "dist/core/equipment/dock.js": {
+      "bytes": 23896,
+      "imports": [
+        {
+          "path": "dist/core/dist.js",
+          "kind": "import-statement",
+          "original": "../dist.js"
+        },
+        {
+          "path": "dist/core/math.js",
+          "kind": "import-statement",
+          "original": "../math.js"
+        },
+        {
+          "path": "dist/core/metrics.js",
+          "kind": "import-statement",
+          "original": "../metrics.js"
+        },
+        {
+          "path": "dist/core/equipment/check.js",
+          "kind": "import-statement",
+          "original": "./check.js"
+        }
+      ],
+      "format": "esm"
+    },
+    "dist/core/equipment/lift.js": {
+      "bytes": 14490,
+      "imports": [
+        {
+          "path": "dist/core/math.js",
+          "kind": "import-statement",
+          "original": "../math.js"
+        },
+        {
+          "path": "dist/core/metrics.js",
+          "kind": "import-statement",
+          "original": "../metrics.js"
+        },
+        {
+          "path": "dist/core/motion.js",
+          "kind": "import-statement",
+          "original": "../motion.js"
+        },
+        {
+          "path": "dist/core/equipment/check.js",
+          "kind": "import-statement",
+          "original": "./check.js"
+        }
+      ],
+      "format": "esm"
+    },
+    "dist/core/shifts.js": {
+      "bytes": 1388,
+      "imports": [],
+      "format": "esm"
+    },
+    "dist/core/equipment/crew.js": {
+      "bytes": 29518,
+      "imports": [
+        {
+          "path": "dist/core/policy.js",
+          "kind": "import-statement",
+          "original": "../policy.js"
+        },
+        {
+          "path": "dist/core/shifts.js",
+          "kind": "import-statement",
+          "original": "../shifts.js"
+        },
+        {
+          "path": "dist/core/shortest.js",
+          "kind": "import-statement",
+          "original": "../shortest.js"
+        },
+        {
+          "path": "dist/core/metrics.js",
+          "kind": "import-statement",
+          "original": "../metrics.js"
+        },
+        {
+          "path": "dist/core/equipment/check.js",
+          "kind": "import-statement",
+          "original": "./check.js"
+        }
+      ],
+      "format": "esm"
+    },
+    "dist/core/equipment/buffer.js": {
+      "bytes": 4108,
+      "imports": [
+        {
+          "path": "dist/core/math.js",
+          "kind": "import-statement",
+          "original": "../math.js"
+        },
+        {
+          "path": "dist/core/equipment/check.js",
+          "kind": "import-statement",
+          "original": "./check.js"
+        }
+      ],
+      "format": "esm"
+    },
+    "dist/core/demand.js": {
+      "bytes": 23389,
+      "imports": [
+        {
+          "path": "dist/core/policy.js",
+          "kind": "import-statement",
+          "original": "./policy.js"
+        },
+        {
+          "path": "dist/core/dist.js",
+          "kind": "import-statement",
+          "original": "./dist.js"
+        },
+        {
+          "path": "dist/core/equipment/check.js",
+          "kind": "import-statement",
+          "original": "./equipment/check.js"
+        }
+      ],
+      "format": "esm"
+    },
+    "dist/core/failures.js": {
+      "bytes": 10820,
+      "imports": [
+        {
+          "path": "dist/core/dist.js",
+          "kind": "import-statement",
+          "original": "./dist.js"
+        },
+        {
+          "path": "dist/core/equipment/station.js",
+          "kind": "import-statement",
+          "original": "./equipment/station.js"
+        },
+        {
+          "path": "dist/core/equipment/storage.js",
+          "kind": "import-statement",
+          "original": "./equipment/storage.js"
+        },
+        {
+          "path": "dist/core/track.js",
+          "kind": "import-statement",
+          "original": "./track.js"
+        },
+        {
+          "path": "dist/core/equipment/check.js",
+          "kind": "import-statement",
+          "original": "./equipment/check.js"
+        }
+      ],
+      "format": "esm"
+    },
+    "dist/core/bottleneck.js": {
+      "bytes": 7638,
+      "imports": [
+        {
+          "path": "dist/core/equipment/station.js",
+          "kind": "import-statement",
+          "original": "./equipment/station.js"
+        },
+        {
+          "path": "dist/core/equipment/storage.js",
+          "kind": "import-statement",
+          "original": "./equipment/storage.js"
+        },
+        {
+          "path": "dist/core/keys.js",
+          "kind": "import-statement",
+          "original": "./keys.js"
+        }
+      ],
+      "format": "esm"
+    },
+    "dist/core/monitor.js": {
+      "bytes": 5462,
+      "imports": [
+        {
+          "path": "dist/core/bottleneck.js",
+          "kind": "import-statement",
+          "original": "./bottleneck.js"
+        },
+        {
+          "path": "dist/core/equipment/station.js",
+          "kind": "import-statement",
+          "original": "./equipment/station.js"
+        },
+        {
+          "path": "dist/core/equipment/storage.js",
+          "kind": "import-statement",
+          "original": "./equipment/storage.js"
+        },
+        {
+          "path": "dist/core/track.js",
+          "kind": "import-statement",
+          "original": "./track.js"
+        },
+        {
+          "path": "dist/core/equipment/check.js",
+          "kind": "import-statement",
+          "original": "./equipment/check.js"
+        }
+      ],
+      "format": "esm"
+    },
+    "dist/core/states.js": {
+      "bytes": 195,
+      "imports": [],
+      "format": "esm"
+    },
+    "dist/core/state-recorder.js": {
+      "bytes": 12603,
+      "imports": [
+        {
+          "path": "dist/core/equipment/crew.js",
+          "kind": "import-statement",
+          "original": "./equipment/crew.js"
+        },
+        {
+          "path": "dist/core/equipment/fleet.js",
+          "kind": "import-statement",
+          "original": "./equipment/fleet.js"
+        },
+        {
+          "path": "dist/core/equipment/station.js",
+          "kind": "import-statement",
+          "original": "./equipment/station.js"
+        },
+        {
+          "path": "dist/core/equipment/storage.js",
+          "kind": "import-statement",
+          "original": "./equipment/storage.js"
+        },
+        {
+          "path": "dist/core/failures.js",
+          "kind": "import-statement",
+          "original": "./failures.js"
+        },
+        {
+          "path": "dist/core/metrics.js",
+          "kind": "import-statement",
+          "original": "./metrics.js"
+        },
+        {
+          "path": "dist/core/states.js",
+          "kind": "import-statement",
+          "original": "./states.js"
+        },
+        {
+          "path": "dist/core/keys.js",
+          "kind": "import-statement",
+          "original": "./keys.js"
+        }
+      ],
+      "format": "esm"
+    },
+    "dist/core/collide/world.js": {
+      "bytes": 7349,
+      "imports": [
+        {
+          "path": "dist/core/collide/shapes.js",
+          "kind": "import-statement",
+          "original": "./shapes.js"
+        }
+      ],
+      "format": "esm"
+    },
+    "dist/core/collide/sim.js": {
+      "bytes": 5317,
+      "imports": [
+        {
+          "path": "dist/core/equipment/fleet.js",
+          "kind": "import-statement",
+          "original": "../equipment/fleet.js"
+        },
+        {
+          "path": "dist/core/equipment/palletizer.js",
+          "kind": "import-statement",
+          "original": "../equipment/palletizer.js"
+        },
+        {
+          "path": "dist/core/equipment/station.js",
+          "kind": "import-statement",
+          "original": "../equipment/station.js"
+        },
+        {
+          "path": "dist/core/equipment/workstation.js",
+          "kind": "import-statement",
+          "original": "../equipment/workstation.js"
+        },
+        {
+          "path": "dist/core/math.js",
+          "kind": "import-statement",
+          "original": "../math.js"
+        },
+        {
+          "path": "dist/core/track.js",
+          "kind": "import-statement",
+          "original": "../track.js"
+        },
+        {
+          "path": "dist/core/collide/shapes.js",
+          "kind": "import-statement",
+          "original": "./shapes.js"
+        },
+        {
+          "path": "dist/core/collide/world.js",
+          "kind": "import-statement",
+          "original": "./world.js"
+        }
+      ],
+      "format": "esm"
+    },
+    "dist/core/collide/clearance.js": {
+      "bytes": 6719,
+      "imports": [
+        {
+          "path": "dist/core/equipment/dock.js",
+          "kind": "import-statement",
+          "original": "../equipment/dock.js"
+        },
+        {
+          "path": "dist/core/equipment/fleet.js",
+          "kind": "import-statement",
+          "original": "../equipment/fleet.js"
+        },
+        {
+          "path": "dist/core/math.js",
+          "kind": "import-statement",
+          "original": "../math.js"
+        },
+        {
+          "path": "dist/core/collide/shapes.js",
+          "kind": "import-statement",
+          "original": "./shapes.js"
+        },
+        {
+          "path": "dist/core/collide/sim.js",
+          "kind": "import-statement",
+          "original": "./sim.js"
+        },
+        {
+          "path": "dist/core/collide/world.js",
+          "kind": "import-statement",
+          "original": "./world.js"
+        }
+      ],
+      "format": "esm"
+    },
+    "dist/core/collide/index.js": {
+      "bytes": 435,
+      "imports": [
+        {
+          "path": "dist/core/collide/shapes.js",
+          "kind": "import-statement",
+          "original": "./shapes.js"
+        },
+        {
+          "path": "dist/core/collide/world.js",
+          "kind": "import-statement",
+          "original": "./world.js"
+        },
+        {
+          "path": "dist/core/collide/sim.js",
+          "kind": "import-statement",
+          "original": "./sim.js"
+        },
+        {
+          "path": "dist/core/collide/clearance.js",
+          "kind": "import-statement",
+          "original": "./clearance.js"
+        }
+      ],
+      "format": "esm"
+    },
+    "dist/core/export.js": {
+      "bytes": 6009,
+      "imports": [],
+      "format": "esm"
+    },
+    "dist/core/views.js": {
+      "bytes": 1327,
+      "imports": [],
+      "format": "esm"
+    },
+    "dist/core/learned.js": {
+      "bytes": 6929,
+      "imports": [
+        {
+          "path": "dist/core/keys.js",
+          "kind": "import-statement",
+          "original": "./keys.js"
+        },
+        {
+          "path": "dist/core/policy.js",
+          "kind": "import-statement",
+          "original": "./policy.js"
+        },
+        {
+          "path": "dist/core/views.js",
+          "kind": "import-statement",
+          "original": "./views.js"
+        }
+      ],
+      "format": "esm"
+    },
+    "dist/core/policies.js": {
+      "bytes": 9152,
+      "imports": [
+        {
+          "path": "dist/core/keys.js",
+          "kind": "import-statement",
+          "original": "./keys.js"
+        },
+        {
+          "path": "dist/core/policy.js",
+          "kind": "import-statement",
+          "original": "./policy.js"
+        },
+        {
+          "path": "dist/core/learned.js",
+          "kind": "import-statement",
+          "original": "./learned.js"
+        }
+      ],
+      "format": "esm"
+    },
+    "dist/scenario/error.js": {
+      "bytes": 444,
+      "imports": [],
+      "format": "esm"
+    },
+    "dist/scenario/build-path.js": {
+      "bytes": 670,
+      "imports": [
+        {
+          "path": "dist/core/math.js",
+          "kind": "import-statement",
+          "original": "../core/math.js"
+        },
+        {
+          "path": "dist/core/path.js",
+          "kind": "import-statement",
+          "original": "../core/path.js"
+        }
+      ],
+      "format": "esm"
+    },
+    "dist/scenario/validate.js": {
+      "bytes": 55391,
+      "imports": [
+        {
+          "path": "dist/core/dist.js",
+          "kind": "import-statement",
+          "original": "../core/dist.js"
+        },
+        {
+          "path": "dist/core/keys.js",
+          "kind": "import-statement",
+          "original": "../core/keys.js"
+        },
+        {
+          "path": "dist/core/equipment/layout.js",
+          "kind": "import-statement",
+          "original": "../core/equipment/layout.js"
+        },
+        {
+          "path": "dist/core/shifts.js",
+          "kind": "import-statement",
+          "original": "../core/shifts.js"
+        },
+        {
+          "path": "dist/core/policy.js",
+          "kind": "import-statement",
+          "original": "../core/policy.js"
+        },
+        {
+          "path": "dist/core/policies.js",
+          "kind": "import-statement",
+          "original": "../core/policies.js"
+        },
+        {
+          "path": "dist/scenario/limits.js",
+          "kind": "import-statement",
+          "original": "./limits.js"
+        },
+        {
+          "path": "dist/scenario/error.js",
+          "kind": "import-statement",
+          "original": "./error.js"
+        },
+        {
+          "path": "dist/scenario/build-path.js",
+          "kind": "import-statement",
+          "original": "./build-path.js"
+        },
+        {
+          "path": "dist/scenario/limits.js",
+          "kind": "import-statement",
+          "original": "./limits.js"
+        }
+      ],
+      "format": "esm"
+    },
+    "dist/scenario/options.js": {
+      "bytes": 3162,
+      "imports": [
+        {
+          "path": "dist/scenario/limits.js",
+          "kind": "import-statement",
+          "original": "./limits.js"
+        }
+      ],
+      "format": "esm"
+    },
+    "dist/scenario/assemble.js": {
+      "bytes": 17515,
+      "imports": [
+        {
+          "path": "dist/core/math.js",
+          "kind": "import-statement",
+          "original": "../core/math.js"
+        },
+        {
+          "path": "dist/core/demand.js",
+          "kind": "import-statement",
+          "original": "../core/demand.js"
+        },
+        {
+          "path": "dist/core/dist.js",
+          "kind": "import-statement",
+          "original": "../core/dist.js"
+        },
+        {
+          "path": "dist/core/equipment/sink.js",
+          "kind": "import-statement",
+          "original": "../core/equipment/sink.js"
+        },
+        {
+          "path": "dist/core/equipment/source.js",
+          "kind": "import-statement",
+          "original": "../core/equipment/source.js"
+        },
+        {
+          "path": "dist/core/equipment/station.js",
+          "kind": "import-statement",
+          "original": "../core/equipment/station.js"
+        },
+        {
+          "path": "dist/core/equipment/crew.js",
+          "kind": "import-statement",
+          "original": "../core/equipment/crew.js"
+        },
+        {
+          "path": "dist/core/equipment/storage.js",
+          "kind": "import-statement",
+          "original": "../core/equipment/storage.js"
+        },
+        {
+          "path": "dist/core/equipment/sorter.js",
+          "kind": "import-statement",
+          "original": "../core/equipment/sorter.js"
+        },
+        {
+          "path": "dist/core/equipment/workstation.js",
+          "kind": "import-statement",
+          "original": "../core/equipment/workstation.js"
+        },
+        {
+          "path": "dist/core/equipment/fleet.js",
+          "kind": "import-statement",
+          "original": "../core/equipment/fleet.js"
+        },
+        {
+          "path": "dist/core/policy.js",
+          "kind": "import-statement",
+          "original": "../core/policy.js"
+        },
+        {
+          "path": "dist/core/policies.js",
+          "kind": "import-statement",
+          "original": "../core/policies.js"
+        },
+        {
+          "path": "dist/core/equipment/palletizer.js",
+          "kind": "import-statement",
+          "original": "../core/equipment/palletizer.js"
+        },
+        {
+          "path": "dist/core/equipment/dock.js",
+          "kind": "import-statement",
+          "original": "../core/equipment/dock.js"
+        },
+        {
+          "path": "dist/core/failures.js",
+          "kind": "import-statement",
+          "original": "../core/failures.js"
+        },
+        {
+          "path": "dist/core/path.js",
+          "kind": "import-statement",
+          "original": "../core/path.js"
+        },
+        {
+          "path": "dist/core/timeline.js",
+          "kind": "import-statement",
+          "original": "../core/timeline.js"
+        },
+        {
+          "path": "dist/scenario/error.js",
+          "kind": "import-statement",
+          "original": "./error.js"
+        },
+        {
+          "path": "dist/scenario/build-path.js",
+          "kind": "import-statement",
+          "original": "./build-path.js"
+        }
+      ],
+      "format": "esm"
+    },
+    "dist/scenario/build.js": {
+      "bytes": 4144,
+      "imports": [
+        {
+          "path": "dist/core/simulation.js",
+          "kind": "import-statement",
+          "original": "../core/simulation.js"
+        },
+        {
+          "path": "dist/core/keys.js",
+          "kind": "import-statement",
+          "original": "../core/keys.js"
+        },
+        {
+          "path": "dist/core/timeline.js",
+          "kind": "import-statement",
+          "original": "../core/timeline.js"
+        },
+        {
+          "path": "dist/scenario/options.js",
+          "kind": "import-statement",
+          "original": "./options.js"
+        },
+        {
+          "path": "dist/scenario/assemble.js",
+          "kind": "import-statement",
+          "original": "./assemble.js"
+        },
+        {
+          "path": "dist/scenario/build-path.js",
+          "kind": "import-statement",
+          "original": "./build-path.js"
+        },
+        {
+          "path": "dist/scenario/validate.js",
+          "kind": "import-statement",
+          "original": "./validate.js"
+        }
+      ],
+      "format": "esm"
+    },
+    "dist/scenario/warmup.js": {
+      "bytes": 2900,
+      "imports": [],
+      "format": "esm"
+    },
+    "dist/scenario/compare.js": {
+      "bytes": 4045,
+      "imports": [
+        {
+          "path": "dist/core/simulation.js",
+          "kind": "import-statement",
+          "original": "../core/simulation.js"
+        },
+        {
+          "path": "dist/scenario/build.js",
+          "kind": "import-statement",
+          "original": "./build.js"
+        },
+        {
+          "path": "dist/core/keys.js",
+          "kind": "import-statement",
+          "original": "../core/keys.js"
+        },
+        {
+          "path": "dist/scenario/options.js",
+          "kind": "import-statement",
+          "original": "./options.js"
+        },
+        {
+          "path": "dist/scenario/validate.js",
+          "kind": "import-statement",
+          "original": "./validate.js"
+        },
+        {
+          "path": "dist/scenario/warmup.js",
+          "kind": "import-statement",
+          "original": "./warmup.js"
+        }
+      ],
+      "format": "esm"
+    },
+    "dist/scenario/replicate.js": {
+      "bytes": 13726,
+      "imports": [
+        {
+          "path": "dist/core/simulation.js",
+          "kind": "import-statement",
+          "original": "../core/simulation.js"
+        },
+        {
+          "path": "dist/scenario/build.js",
+          "kind": "import-statement",
+          "original": "./build.js"
+        },
+        {
+          "path": "dist/core/keys.js",
+          "kind": "import-statement",
+          "original": "../core/keys.js"
+        },
+        {
+          "path": "dist/scenario/options.js",
+          "kind": "import-statement",
+          "original": "./options.js"
+        },
+        {
+          "path": "dist/scenario/validate.js",
+          "kind": "import-statement",
+          "original": "./validate.js"
+        },
+        {
+          "path": "dist/scenario/warmup.js",
+          "kind": "import-statement",
+          "original": "./warmup.js"
+        }
+      ],
+      "format": "esm"
+    },
+    "dist/scenario/sweep.js": {
+      "bytes": 6306,
+      "imports": [
+        {
+          "path": "dist/core/keys.js",
+          "kind": "import-statement",
+          "original": "../core/keys.js"
+        },
+        {
+          "path": "dist/scenario/options.js",
+          "kind": "import-statement",
+          "original": "./options.js"
+        },
+        {
+          "path": "dist/scenario/replicate.js",
+          "kind": "import-statement",
+          "original": "./replicate.js"
+        }
+      ],
+      "format": "esm"
+    },
+    "dist/scenario/schema.js": {
+      "bytes": 24123,
+      "imports": [],
+      "format": "esm"
+    },
+    "dist/scenario/kpicheck.js": {
+      "bytes": 6869,
+      "imports": [],
+      "format": "esm"
+    },
+    "dist/scenario/layout.js": {
+      "bytes": 35636,
+      "imports": [
+        {
+          "path": "dist/core/keys.js",
+          "kind": "import-statement",
+          "original": "../core/keys.js"
+        },
+        {
+          "path": "dist/scenario/limits.js",
+          "kind": "import-statement",
+          "original": "./limits.js"
+        }
+      ],
+      "format": "esm"
+    },
+    "dist/scenario/graph.js": {
+      "bytes": 21946,
+      "imports": [
+        {
+          "path": "dist/core/keys.js",
+          "kind": "import-statement",
+          "original": "../core/keys.js"
+        },
+        {
+          "path": "dist/scenario/limits.js",
+          "kind": "import-statement",
+          "original": "./limits.js"
+        }
+      ],
+      "format": "esm"
+    },
+    "dist/scenario/static-checks.js": {
+      "bytes": 8053,
+      "imports": [
+        {
+          "path": "dist/core/dist.js",
+          "kind": "import-statement",
+          "original": "../core/dist.js"
+        },
+        {
+          "path": "dist/core/simulation.js",
+          "kind": "import-statement",
+          "original": "../core/simulation.js"
+        },
+        {
+          "path": "dist/core/track.js",
+          "kind": "import-statement",
+          "original": "../core/track.js"
+        },
+        {
+          "path": "dist/scenario/build.js",
+          "kind": "import-statement",
+          "original": "./build.js"
+        },
+        {
+          "path": "dist/scenario/validate.js",
+          "kind": "import-statement",
+          "original": "./validate.js"
+        }
+      ],
+      "format": "esm"
+    },
+    "dist/scenario/fingerprint.js": {
+      "bytes": 5385,
+      "imports": [],
+      "format": "esm"
+    },
+    "dist/scenario/index.js": {
+      "bytes": 834,
+      "imports": [
+        {
+          "path": "dist/scenario/validate.js",
+          "kind": "import-statement",
+          "original": "./validate.js"
+        },
+        {
+          "path": "dist/scenario/build.js",
+          "kind": "import-statement",
+          "original": "./build.js"
+        },
+        {
+          "path": "dist/scenario/compare.js",
+          "kind": "import-statement",
+          "original": "./compare.js"
+        },
+        {
+          "path": "dist/scenario/replicate.js",
+          "kind": "import-statement",
+          "original": "./replicate.js"
+        },
+        {
+          "path": "dist/scenario/sweep.js",
+          "kind": "import-statement",
+          "original": "./sweep.js"
+        },
+        {
+          "path": "dist/scenario/schema.js",
+          "kind": "import-statement",
+          "original": "./schema.js"
+        },
+        {
+          "path": "dist/scenario/kpicheck.js",
+          "kind": "import-statement",
+          "original": "./kpicheck.js"
+        },
+        {
+          "path": "dist/scenario/layout.js",
+          "kind": "import-statement",
+          "original": "./layout.js"
+        },
+        {
+          "path": "dist/scenario/graph.js",
+          "kind": "import-statement",
+          "original": "./graph.js"
+        },
+        {
+          "path": "dist/scenario/static-checks.js",
+          "kind": "import-statement",
+          "original": "./static-checks.js"
+        },
+        {
+          "path": "dist/scenario/fingerprint.js",
+          "kind": "import-statement",
+          "original": "./fingerprint.js"
+        }
+      ],
+      "format": "esm"
+    },
+    "dist/core/live.js": {
+      "bytes": 6557,
+      "imports": [
+        {
+          "path": "dist/core/keys.js",
+          "kind": "import-statement",
+          "original": "./keys.js"
+        }
+      ],
+      "format": "esm"
+    },
+    "dist/core/vda5050.js": {
+      "bytes": 5314,
+      "imports": [
+        {
+          "path": "dist/core/keys.js",
+          "kind": "import-statement",
+          "original": "./keys.js"
+        }
+      ],
+      "format": "esm"
+    },
+    "dist/core/connect.js": {
+      "bytes": 13533,
+      "imports": [
+        {
+          "path": "dist/core/keys.js",
+          "kind": "import-statement",
+          "original": "./keys.js"
+        }
+      ],
+      "format": "esm"
+    },
+    "dist/core/proximity.js": {
+      "bytes": 6234,
+      "imports": [
+        {
+          "path": "dist/core/equipment/check.js",
+          "kind": "import-statement",
+          "original": "./equipment/check.js"
+        }
+      ],
+      "format": "esm"
+    },
+    "dist/core/index.js": {
+      "bytes": 2693,
+      "imports": [
+        {
+          "path": "dist/core/simulation.js",
+          "kind": "import-statement",
+          "original": "./simulation.js"
+        },
+        {
+          "path": "dist/core/timeline.js",
+          "kind": "import-statement",
+          "original": "./timeline.js"
+        },
+        {
+          "path": "dist/core/track.js",
+          "kind": "import-statement",
+          "original": "./track.js"
+        },
+        {
+          "path": "dist/core/path.js",
+          "kind": "import-statement",
+          "original": "./path.js"
+        },
+        {
+          "path": "dist/core/load.js",
+          "kind": "import-statement",
+          "original": "./load.js"
+        },
+        {
+          "path": "dist/core/metrics.js",
+          "kind": "import-statement",
+          "original": "./metrics.js"
+        },
+        {
+          "path": "dist/core/rng.js",
+          "kind": "import-statement",
+          "original": "./rng.js"
+        },
+        {
+          "path": "dist/core/events.js",
+          "kind": "import-statement",
+          "original": "./events.js"
+        },
+        {
+          "path": "dist/core/motion.js",
+          "kind": "import-statement",
+          "original": "./motion.js"
+        },
+        {
+          "path": "dist/core/math.js",
+          "kind": "import-statement",
+          "original": "./math.js"
+        },
+        {
+          "path": "dist/core/equipment/source.js",
+          "kind": "import-statement",
+          "original": "./equipment/source.js"
+        },
+        {
+          "path": "dist/core/equipment/sink.js",
+          "kind": "import-statement",
+          "original": "./equipment/sink.js"
+        },
+        {
+          "path": "dist/core/equipment/station.js",
+          "kind": "import-statement",
+          "original": "./equipment/station.js"
+        },
+        {
+          "path": "dist/core/equipment/storage.js",
+          "kind": "import-statement",
+          "original": "./equipment/storage.js"
+        },
+        {
+          "path": "dist/core/equipment/sorter.js",
+          "kind": "import-statement",
+          "original": "./equipment/sorter.js"
+        },
+        {
+          "path": "dist/core/equipment/workstation.js",
+          "kind": "import-statement",
+          "original": "./equipment/workstation.js"
+        },
+        {
+          "path": "dist/core/equipment/fleet.js",
+          "kind": "import-statement",
+          "original": "./equipment/fleet.js"
+        },
+        {
+          "path": "dist/core/equipment/palletizer.js",
+          "kind": "import-statement",
+          "original": "./equipment/palletizer.js"
+        },
+        {
+          "path": "dist/core/equipment/dock.js",
+          "kind": "import-statement",
+          "original": "./equipment/dock.js"
+        },
+        {
+          "path": "dist/core/equipment/lift.js",
+          "kind": "import-statement",
+          "original": "./equipment/lift.js"
+        },
+        {
+          "path": "dist/core/equipment/crew.js",
+          "kind": "import-statement",
+          "original": "./equipment/crew.js"
+        },
+        {
+          "path": "dist/core/equipment/buffer.js",
+          "kind": "import-statement",
+          "original": "./equipment/buffer.js"
+        },
+        {
+          "path": "dist/core/dist.js",
+          "kind": "import-statement",
+          "original": "./dist.js"
+        },
+        {
+          "path": "dist/core/demand.js",
+          "kind": "import-statement",
+          "original": "./demand.js"
+        },
+        {
+          "path": "dist/core/failures.js",
+          "kind": "import-statement",
+          "original": "./failures.js"
+        },
+        {
+          "path": "dist/core/monitor.js",
+          "kind": "import-statement",
+          "original": "./monitor.js"
+        },
+        {
+          "path": "dist/core/bottleneck.js",
+          "kind": "import-statement",
+          "original": "./bottleneck.js"
+        },
+        {
+          "path": "dist/core/states.js",
+          "kind": "import-statement",
+          "original": "./states.js"
+        },
+        {
+          "path": "dist/core/state-recorder.js",
+          "kind": "import-statement",
+          "original": "./state-recorder.js"
+        },
+        {
+          "path": "dist/core/collide/index.js",
+          "kind": "import-statement",
+          "original": "./collide/index.js"
+        },
+        {
+          "path": "dist/core/export.js",
+          "kind": "import-statement",
+          "original": "./export.js"
+        },
+        {
+          "path": "dist/scenario/index.js",
+          "kind": "import-statement",
+          "original": "../scenario/index.js"
+        },
+        {
+          "path": "dist/core/live.js",
+          "kind": "import-statement",
+          "original": "./live.js"
+        },
+        {
+          "path": "dist/core/vda5050.js",
+          "kind": "import-statement",
+          "original": "./vda5050.js"
+        },
+        {
+          "path": "dist/core/connect.js",
+          "kind": "import-statement",
+          "original": "./connect.js"
+        },
+        {
+          "path": "dist/core/policy.js",
+          "kind": "import-statement",
+          "original": "./policy.js"
+        },
+        {
+          "path": "dist/core/policies.js",
+          "kind": "import-statement",
+          "original": "./policies.js"
+        },
+        {
+          "path": "dist/core/proximity.js",
+          "kind": "import-statement",
+          "original": "./proximity.js"
+        },
+        {
+          "path": "dist/core/learned.js",
+          "kind": "import-statement",
+          "original": "./learned.js"
+        },
+        {
+          "path": "dist/core/views.js",
+          "kind": "import-statement",
+          "original": "./views.js"
+        }
+      ],
+      "format": "esm"
+    },
+    "dist/assets/glb.js": {
+      "bytes": 7966,
+      "imports": [],
+      "format": "esm"
+    },
+    "dist/assets/glb-check.js": {
+      "bytes": 1803,
+      "imports": [],
+      "format": "esm"
+    },
+    "dist/assets/inspect.js": {
+      "bytes": 24381,
+      "imports": [
+        {
+          "path": "dist/assets/glb-check.js",
+          "kind": "import-statement",
+          "original": "./glb-check.js"
+        }
+      ],
+      "format": "esm"
+    },
+    "dist/assets/slots.js": {
+      "bytes": 2787,
+      "imports": [
+        {
+          "path": "dist/core/keys.js",
+          "kind": "import-statement",
+          "original": "../core/keys.js"
+        }
+      ],
+      "format": "esm"
+    },
+    "dist/assets/spec.js": {
+      "bytes": 5538,
+      "imports": [],
+      "format": "esm"
+    },
+    "dist/assets/index.js": {
+      "bytes": 349,
+      "imports": [
+        {
+          "path": "dist/assets/glb.js",
+          "kind": "import-statement",
+          "original": "./glb.js"
+        },
+        {
+          "path": "dist/assets/inspect.js",
+          "kind": "import-statement",
+          "original": "./inspect.js"
+        },
+        {
+          "path": "dist/assets/glb-check.js",
+          "kind": "import-statement",
+          "original": "./glb-check.js"
+        },
+        {
+          "path": "dist/assets/slots.js",
+          "kind": "import-statement",
+          "original": "./slots.js"
+        },
+        {
+          "path": "dist/assets/spec.js",
+          "kind": "import-statement",
+          "original": "./spec.js"
+        }
+      ],
+      "format": "esm"
+    },
+    "dist/data/csv.js": {
+      "bytes": 2029,
+      "imports": [],
+      "format": "esm"
+    },
+    "dist/data/eventlog.js": {
+      "bytes": 14707,
+      "imports": [
+        {
+          "path": "dist/core/keys.js",
+          "kind": "import-statement",
+          "original": "../core/keys.js"
+        },
+        {
+          "path": "dist/data/csv.js",
+          "kind": "import-statement",
+          "original": "./csv.js"
+        }
+      ],
+      "format": "esm"
+    },
+    "dist/data/fit.js": {
+      "bytes": 6968,
+      "imports": [
+        {
+          "path": "dist/core/dist.js",
+          "kind": "import-statement",
+          "original": "../core/dist.js"
+        }
+      ],
+      "format": "esm"
+    },
+    "dist/ai/optimize.js": {
+      "bytes": 24892,
+      "imports": [
+        {
+          "path": "dist/core/keys.js",
+          "kind": "import-statement",
+          "original": "../core/keys.js"
+        },
+        {
+          "path": "dist/core/rng.js",
+          "kind": "import-statement",
+          "original": "../core/rng.js"
+        },
+        {
+          "path": "dist/core/simulation.js",
+          "kind": "import-statement",
+          "original": "../core/simulation.js"
+        },
+        {
+          "path": "dist/scenario/build.js",
+          "kind": "import-statement",
+          "original": "../scenario/build.js"
+        },
+        {
+          "path": "dist/scenario/replicate.js",
+          "kind": "import-statement",
+          "original": "../scenario/replicate.js"
+        },
+        {
+          "path": "dist/scenario/options.js",
+          "kind": "import-statement",
+          "original": "../scenario/options.js"
+        },
+        {
+          "path": "dist/scenario/validate.js",
+          "kind": "import-statement",
+          "original": "../scenario/validate.js"
+        }
+      ],
+      "format": "esm"
+    },
+    "dist/data/calibrate.js": {
+      "bytes": 5181,
+      "imports": [
+        {
+          "path": "dist/ai/optimize.js",
+          "kind": "import-statement",
+          "original": "../ai/optimize.js"
+        }
+      ],
+      "format": "esm"
+    },
+    "dist/data/state.js": {
+      "bytes": 6739,
+      "imports": [
+        {
+          "path": "dist/core/equipment/fleet.js",
+          "kind": "import-statement",
+          "original": "../core/equipment/fleet.js"
+        },
+        {
+          "path": "dist/core/equipment/storage.js",
+          "kind": "import-statement",
+          "original": "../core/equipment/storage.js"
+        },
+        {
+          "path": "dist/core/failures.js",
+          "kind": "import-statement",
+          "original": "../core/failures.js"
+        },
+        {
+          "path": "dist/core/simulation.js",
+          "kind": "import-statement",
+          "original": "../core/simulation.js"
+        },
+        {
+          "path": "dist/core/track.js",
+          "kind": "import-statement",
+          "original": "../core/track.js"
+        },
+        {
+          "path": "dist/scenario/build.js",
+          "kind": "import-statement",
+          "original": "../scenario/build.js"
+        },
+        {
+          "path": "dist/scenario/validate.js",
+          "kind": "import-statement",
+          "original": "../scenario/validate.js"
+        },
+        {
+          "path": "dist/core/keys.js",
+          "kind": "import-statement",
+          "original": "../core/keys.js"
+        }
+      ],
+      "format": "esm"
+    },
+    "dist/data/shadow.js": {
+      "bytes": 11134,
+      "imports": [
+        {
+          "path": "dist/scenario/kpicheck.js",
+          "kind": "import-statement",
+          "original": "../scenario/kpicheck.js"
+        },
+        {
+          "path": "dist/data/state.js",
+          "kind": "import-statement",
+          "original": "./state.js"
+        }
+      ],
+      "format": "esm"
+    },
+    "dist/data/trajectories.js": {
+      "bytes": 4806,
+      "imports": [
+        {
+          "path": "dist/core/equipment/crew.js",
+          "kind": "import-statement",
+          "original": "../core/equipment/crew.js"
+        },
+        {
+          "path": "dist/core/equipment/fleet.js",
+          "kind": "import-statement",
+          "original": "../core/equipment/fleet.js"
+        },
+        {
+          "path": "dist/core/failures.js",
+          "kind": "import-statement",
+          "original": "../core/failures.js"
+        }
+      ],
+      "format": "esm"
+    },
+    "dist/scenario/equipment.js": {
+      "bytes": 18617,
+      "imports": [
+        {
+          "path": "dist/core/dist.js",
+          "kind": "import-statement",
+          "original": "../core/dist.js"
+        },
+        {
+          "path": "dist/scenario/fingerprint.js",
+          "kind": "import-statement",
+          "original": "./fingerprint.js"
+        },
+        {
+          "path": "dist/scenario/validate.js",
+          "kind": "import-statement",
+          "original": "./validate.js"
+        }
+      ],
+      "format": "esm"
+    },
+    "dist/data/index.js": {
+      "bytes": 631,
+      "imports": [
+        {
+          "path": "dist/data/eventlog.js",
+          "kind": "import-statement",
+          "original": "./eventlog.js"
+        },
+        {
+          "path": "dist/data/fit.js",
+          "kind": "import-statement",
+          "original": "./fit.js"
+        },
+        {
+          "path": "dist/data/calibrate.js",
+          "kind": "import-statement",
+          "original": "./calibrate.js"
+        },
+        {
+          "path": "dist/data/state.js",
+          "kind": "import-statement",
+          "original": "./state.js"
+        },
+        {
+          "path": "dist/data/shadow.js",
+          "kind": "import-statement",
+          "original": "./shadow.js"
+        },
+        {
+          "path": "dist/data/trajectories.js",
+          "kind": "import-statement",
+          "original": "./trajectories.js"
+        },
+        {
+          "path": "dist/scenario/equipment.js",
+          "kind": "import-statement",
+          "original": "../scenario/equipment.js"
+        }
+      ],
+      "format": "esm"
+    },
+    "dist/cinema/math.js": {
+      "bytes": 5438,
+      "imports": [],
+      "format": "esm"
+    },
+    "dist/cinema/camera.js": {
+      "bytes": 18853,
+      "imports": [
+        {
+          "path": "dist/cinema/math.js",
+          "kind": "import-statement",
+          "original": "./math.js"
+        }
+      ],
+      "format": "esm"
+    },
+    "dist/cinema/look.js": {
+      "bytes": 3056,
+      "imports": [
+        {
+          "path": "dist/cinema/math.js",
+          "kind": "import-statement",
+          "original": "./math.js"
+        }
+      ],
+      "format": "esm"
+    },
+    "dist/cinema/quality.js": {
+      "bytes": 3674,
+      "imports": [],
+      "format": "esm"
+    },
+    "dist/cinema/theme.js": {
+      "bytes": 1963,
+      "imports": [],
+      "format": "esm"
+    },
+    "dist/cinema/script.js": {
+      "bytes": 27555,
+      "imports": [
+        {
+          "path": "dist/cinema/camera.js",
+          "kind": "import-statement",
+          "original": "./camera.js"
+        },
+        {
+          "path": "dist/cinema/look.js",
+          "kind": "import-statement",
+          "original": "./look.js"
+        },
+        {
+          "path": "dist/cinema/math.js",
+          "kind": "import-statement",
+          "original": "./math.js"
+        },
+        {
+          "path": "dist/cinema/quality.js",
+          "kind": "import-statement",
+          "original": "./quality.js"
+        },
+        {
+          "path": "dist/cinema/theme.js",
+          "kind": "import-statement",
+          "original": "./theme.js"
+        }
+      ],
+      "format": "esm"
+    },
+    "dist/operations/floor-log.js": {
+      "bytes": 3270,
+      "imports": [
+        {
+          "path": "dist/core/keys.js",
+          "kind": "import-statement",
+          "original": "../core/keys.js"
+        }
+      ],
+      "format": "esm"
+    },
+    "dist/operations/order-key.js": {
+      "bytes": 1188,
+      "imports": [],
+      "format": "esm"
+    },
+    "dist/operations/activities.js": {
+      "bytes": 7252,
+      "imports": [
+        {
+          "path": "dist/core/keys.js",
+          "kind": "import-statement",
+          "original": "../core/keys.js"
+        },
+        {
+          "path": "dist/operations/order-key.js",
+          "kind": "import-statement",
+          "original": "./order-key.js"
+        }
+      ],
+      "format": "esm"
+    },
+    "dist/operations/staging.js": {
+      "bytes": 6073,
+      "imports": [
+        {
+          "path": "dist/core/equipment/check.js",
+          "kind": "import-statement",
+          "original": "../core/equipment/check.js"
+        },
+        {
+          "path": "dist/core/equipment/palletizer.js",
+          "kind": "import-statement",
+          "original": "../core/equipment/palletizer.js"
+        },
+        {
+          "path": "dist/core/math.js",
+          "kind": "import-statement",
+          "original": "../core/math.js"
+        },
+        {
+          "path": "dist/operations/order-key.js",
+          "kind": "import-statement",
+          "original": "./order-key.js"
+        }
+      ],
+      "format": "esm"
+    },
+    "dist/operations/truck.js": {
+      "bytes": 9133,
+      "imports": [
+        {
+          "path": "dist/core/dist.js",
+          "kind": "import-statement",
+          "original": "../core/dist.js"
+        },
+        {
+          "path": "dist/core/rng.js",
+          "kind": "import-statement",
+          "original": "../core/rng.js"
+        },
+        {
+          "path": "dist/core/equipment/check.js",
+          "kind": "import-statement",
+          "original": "../core/equipment/check.js"
+        }
+      ],
+      "format": "esm"
+    },
+    "dist/operations/dock-door.js": {
+      "bytes": 12311,
+      "imports": [
+        {
+          "path": "dist/core/dist.js",
+          "kind": "import-statement",
+          "original": "../core/dist.js"
+        },
+        {
+          "path": "dist/core/equipment/dock.js",
+          "kind": "import-statement",
+          "original": "../core/equipment/dock.js"
+        },
+        {
+          "path": "dist/operations/staging.js",
+          "kind": "import-statement",
+          "original": "./staging.js"
+        },
+        {
+          "path": "dist/operations/truck.js",
+          "kind": "import-statement",
+          "original": "./truck.js"
+        }
+      ],
+      "format": "esm"
+    },
+    "dist/operations/managed-fleet.js": {
+      "bytes": 17231,
+      "imports": [
+        {
+          "path": "dist/core/equipment/check.js",
+          "kind": "import-statement",
+          "original": "../core/equipment/check.js"
+        },
+        {
+          "path": "dist/core/equipment/crew.js",
+          "kind": "import-statement",
+          "original": "../core/equipment/crew.js"
+        },
+        {
+          "path": "dist/core/equipment/fleet.js",
+          "kind": "import-statement",
+          "original": "../core/equipment/fleet.js"
+        }
+      ],
+      "format": "esm"
+    },
+    "dist/operations/pick-area.js": {
+      "bytes": 16533,
+      "imports": [
+        {
+          "path": "dist/core/dist.js",
+          "kind": "import-statement",
+          "original": "../core/dist.js"
+        },
+        {
+          "path": "dist/core/math.js",
+          "kind": "import-statement",
+          "original": "../core/math.js"
+        },
+        {
+          "path": "dist/core/equipment/check.js",
+          "kind": "import-statement",
+          "original": "../core/equipment/check.js"
+        },
+        {
+          "path": "dist/core/equipment/crew.js",
+          "kind": "import-statement",
+          "original": "../core/equipment/crew.js"
+        },
+        {
+          "path": "dist/operations/order-key.js",
+          "kind": "import-statement",
+          "original": "./order-key.js"
+        }
+      ],
+      "format": "esm"
+    },
+    "dist/operations/ship-plan.js": {
+      "bytes": 13737,
+      "imports": [
+        {
+          "path": "dist/core/equipment/check.js",
+          "kind": "import-statement",
+          "original": "../core/equipment/check.js"
+        },
+        {
+          "path": "dist/operations/dock-door.js",
+          "kind": "import-statement",
+          "original": "./dock-door.js"
+        }
+      ],
+      "format": "esm"
+    },
+    "dist/operations/validate.js": {
+      "bytes": 27542,
+      "imports": [
+        {
+          "path": "dist/core/dist.js",
+          "kind": "import-statement",
+          "original": "../core/dist.js"
+        },
+        {
+          "path": "dist/scenario/error.js",
+          "kind": "import-statement",
+          "original": "../scenario/error.js"
+        },
+        {
+          "path": "dist/core/shifts.js",
+          "kind": "import-statement",
+          "original": "../core/shifts.js"
+        },
+        {
+          "path": "dist/scenario/limits.js",
+          "kind": "import-statement",
+          "original": "../scenario/limits.js"
+        },
+        {
+          "path": "dist/scenario/validate.js",
+          "kind": "import-statement",
+          "original": "../scenario/validate.js"
+        }
+      ],
+      "format": "esm"
+    },
+    "dist/operations/yard.js": {
+      "bytes": 6751,
+      "imports": [
+        {
+          "path": "dist/core/dist.js",
+          "kind": "import-statement",
+          "original": "../core/dist.js"
+        },
+        {
+          "path": "dist/core/equipment/check.js",
+          "kind": "import-statement",
+          "original": "../core/equipment/check.js"
+        },
+        {
+          "path": "dist/operations/dock-door.js",
+          "kind": "import-statement",
+          "original": "./dock-door.js"
+        },
+        {
+          "path": "dist/operations/truck.js",
+          "kind": "import-statement",
+          "original": "./truck.js"
+        }
+      ],
+      "format": "esm"
+    },
+    "dist/operations/build.js": {
+      "bytes": 11560,
+      "imports": [
+        {
+          "path": "dist/core/demand.js",
+          "kind": "import-statement",
+          "original": "../core/demand.js"
+        },
+        {
+          "path": "dist/core/equipment/crew.js",
+          "kind": "import-statement",
+          "original": "../core/equipment/crew.js"
+        },
+        {
+          "path": "dist/core/equipment/fleet.js",
+          "kind": "import-statement",
+          "original": "../core/equipment/fleet.js"
+        },
+        {
+          "path": "dist/core/keys.js",
+          "kind": "import-statement",
+          "original": "../core/keys.js"
+        },
+        {
+          "path": "dist/core/math.js",
+          "kind": "import-statement",
+          "original": "../core/math.js"
+        },
+        {
+          "path": "dist/core/rng.js",
+          "kind": "import-statement",
+          "original": "../core/rng.js"
+        },
+        {
+          "path": "dist/core/simulation.js",
+          "kind": "import-statement",
+          "original": "../core/simulation.js"
+        },
+        {
+          "path": "dist/core/timeline.js",
+          "kind": "import-statement",
+          "original": "../core/timeline.js"
+        },
+        {
+          "path": "dist/scenario/assemble.js",
+          "kind": "import-statement",
+          "original": "../scenario/assemble.js"
+        },
+        {
+          "path": "dist/scenario/build.js",
+          "kind": "import-statement",
+          "original": "../scenario/build.js"
+        },
+        {
+          "path": "dist/scenario/error.js",
+          "kind": "import-statement",
+          "original": "../scenario/error.js"
+        },
+        {
+          "path": "dist/scenario/kpicheck.js",
+          "kind": "import-statement",
+          "original": "../scenario/kpicheck.js"
+        },
+        {
+          "path": "dist/scenario/options.js",
+          "kind": "import-statement",
+          "original": "../scenario/options.js"
+        },
+        {
+          "path": "dist/operations/floor-log.js",
+          "kind": "import-statement",
+          "original": "./floor-log.js"
+        },
+        {
+          "path": "dist/operations/activities.js",
+          "kind": "import-statement",
+          "original": "./activities.js"
+        },
+        {
+          "path": "dist/operations/dock-door.js",
+          "kind": "import-statement",
+          "original": "./dock-door.js"
+        },
+        {
+          "path": "dist/operations/managed-fleet.js",
+          "kind": "import-statement",
+          "original": "./managed-fleet.js"
+        },
+        {
+          "path": "dist/operations/pick-area.js",
+          "kind": "import-statement",
+          "original": "./pick-area.js"
+        },
+        {
+          "path": "dist/operations/ship-plan.js",
+          "kind": "import-statement",
+          "original": "./ship-plan.js"
+        },
+        {
+          "path": "dist/operations/validate.js",
+          "kind": "import-statement",
+          "original": "./validate.js"
+        },
+        {
+          "path": "dist/operations/yard.js",
+          "kind": "import-statement",
+          "original": "./yard.js"
+        }
+      ],
+      "format": "esm"
+    },
+    "dist/operations/csv-table.js": {
+      "bytes": 4169,
+      "imports": [
+        {
+          "path": "dist/core/keys.js",
+          "kind": "import-statement",
+          "original": "../core/keys.js"
+        },
+        {
+          "path": "dist/data/csv.js",
+          "kind": "import-statement",
+          "original": "../data/csv.js"
+        }
+      ],
+      "format": "esm"
+    },
+    "dist/operations/arrivals.js": {
+      "bytes": 5641,
+      "imports": [
+        {
+          "path": "dist/core/rng.js",
+          "kind": "import-statement",
+          "original": "../core/rng.js"
+        },
+        {
+          "path": "dist/operations/csv-table.js",
+          "kind": "import-statement",
+          "original": "./csv-table.js"
+        }
+      ],
+      "format": "esm"
+    },
+    "dist/operations/import.js": {
+      "bytes": 13060,
+      "imports": [
+        {
+          "path": "dist/core/keys.js",
+          "kind": "import-statement",
+          "original": "../core/keys.js"
+        },
+        {
+          "path": "dist/operations/csv-table.js",
+          "kind": "import-statement",
+          "original": "./csv-table.js"
+        },
+        {
+          "path": "dist/operations/validate.js",
+          "kind": "import-statement",
+          "original": "./validate.js"
+        }
+      ],
+      "format": "esm"
+    },
+    "dist/ai/checks.js": {
+      "bytes": 19722,
+      "imports": [
+        {
+          "path": "dist/core/bottleneck.js",
+          "kind": "import-statement",
+          "original": "../core/bottleneck.js"
+        },
+        {
+          "path": "dist/core/demand.js",
+          "kind": "import-statement",
+          "original": "../core/demand.js"
+        },
+        {
+          "path": "dist/core/equipment/crew.js",
+          "kind": "import-statement",
+          "original": "../core/equipment/crew.js"
+        },
+        {
+          "path": "dist/core/equipment/dock.js",
+          "kind": "import-statement",
+          "original": "../core/equipment/dock.js"
+        },
+        {
+          "path": "dist/core/equipment/sink.js",
+          "kind": "import-statement",
+          "original": "../core/equipment/sink.js"
+        },
+        {
+          "path": "dist/core/equipment/sorter.js",
+          "kind": "import-statement",
+          "original": "../core/equipment/sorter.js"
+        },
+        {
+          "path": "dist/core/equipment/station.js",
+          "kind": "import-statement",
+          "original": "../core/equipment/station.js"
+        },
+        {
+          "path": "dist/core/track.js",
+          "kind": "import-statement",
+          "original": "../core/track.js"
+        }
+      ],
+      "format": "esm"
+    },
+    "dist/ai/conservation.js": {
+      "bytes": 3398,
+      "imports": [
+        {
+          "path": "dist/core/track.js",
+          "kind": "import-statement",
+          "original": "../core/track.js"
+        }
+      ],
+      "format": "esm"
+    },
+    "dist/ai/proof.js": {
+      "bytes": 40658,
+      "imports": [
+        {
+          "path": "dist/core/dist.js",
+          "kind": "import-statement",
+          "original": "../core/dist.js"
+        },
+        {
+          "path": "dist/core/equipment/buffer.js",
+          "kind": "import-statement",
+          "original": "../core/equipment/buffer.js"
+        },
+        {
+          "path": "dist/core/equipment/sink.js",
+          "kind": "import-statement",
+          "original": "../core/equipment/sink.js"
+        },
+        {
+          "path": "dist/core/equipment/source.js",
+          "kind": "import-statement",
+          "original": "../core/equipment/source.js"
+        },
+        {
+          "path": "dist/core/equipment/station.js",
+          "kind": "import-statement",
+          "original": "../core/equipment/station.js"
+        },
+        {
+          "path": "dist/core/math.js",
+          "kind": "import-statement",
+          "original": "../core/math.js"
+        },
+        {
+          "path": "dist/core/simulation.js",
+          "kind": "import-statement",
+          "original": "../core/simulation.js"
+        },
+        {
+          "path": "dist/scenario/build.js",
+          "kind": "import-statement",
+          "original": "../scenario/build.js"
+        },
+        {
+          "path": "dist/scenario/equipment.js",
+          "kind": "import-statement",
+          "original": "../scenario/equipment.js"
+        },
+        {
+          "path": "dist/scenario/fingerprint.js",
+          "kind": "import-statement",
+          "original": "../scenario/fingerprint.js"
+        },
+        {
+          "path": "dist/scenario/limits.js",
+          "kind": "import-statement",
+          "original": "../scenario/limits.js"
+        },
+        {
+          "path": "dist/scenario/kpicheck.js",
+          "kind": "import-statement",
+          "original": "../scenario/kpicheck.js"
+        },
+        {
+          "path": "dist/scenario/replicate.js",
+          "kind": "import-statement",
+          "original": "../scenario/replicate.js"
+        },
+        {
+          "path": "dist/scenario/static-checks.js",
+          "kind": "import-statement",
+          "original": "../scenario/static-checks.js"
+        },
+        {
+          "path": "dist/scenario/validate.js",
+          "kind": "import-statement",
+          "original": "../scenario/validate.js"
+        },
+        {
+          "path": "dist/scenario/warmup.js",
+          "kind": "import-statement",
+          "original": "../scenario/warmup.js"
+        },
+        {
+          "path": "dist/ai/checks.js",
+          "kind": "import-statement",
+          "original": "./checks.js"
+        },
+        {
+          "path": "dist/ai/conservation.js",
+          "kind": "import-statement",
+          "original": "./conservation.js"
+        }
+      ],
+      "format": "esm"
+    },
+    "dist/operations/build-site.js": {
+      "bytes": 473,
+      "imports": [
+        {
+          "path": "dist/operations/build.js",
+          "kind": "import-statement",
+          "original": "./build.js"
+        }
+      ],
+      "format": "esm"
+    },
+    "dist/operations/checks.js": {
+      "bytes": 1541,
+      "imports": [
+        {
+          "path": "dist/scenario/static-checks.js",
+          "kind": "import-statement",
+          "original": "../scenario/static-checks.js"
+        },
+        {
+          "path": "dist/operations/validate.js",
+          "kind": "import-statement",
+          "original": "./validate.js"
+        }
+      ],
+      "format": "esm"
+    },
+    "dist/operations/proof.js": {
+      "bytes": 1981,
+      "imports": [
+        {
+          "path": "dist/ai/proof.js",
+          "kind": "import-statement",
+          "original": "../ai/proof.js"
+        },
+        {
+          "path": "dist/core/simulation.js",
+          "kind": "import-statement",
+          "original": "../core/simulation.js"
+        },
+        {
+          "path": "dist/scenario/fingerprint.js",
+          "kind": "import-statement",
+          "original": "../scenario/fingerprint.js"
+        },
+        {
+          "path": "dist/operations/build.js",
+          "kind": "import-statement",
+          "original": "./build.js"
+        },
+        {
+          "path": "dist/operations/build-site.js",
+          "kind": "import-statement",
+          "original": "./build-site.js"
+        },
+        {
+          "path": "dist/operations/checks.js",
+          "kind": "import-statement",
+          "original": "./checks.js"
+        },
+        {
+          "path": "dist/operations/validate.js",
+          "kind": "import-statement",
+          "original": "./validate.js"
+        }
+      ],
+      "format": "esm"
+    },
+    "dist/operations/compare-sites.js": {
+      "bytes": 2868,
+      "imports": [
+        {
+          "path": "dist/core/keys.js",
+          "kind": "import-statement",
+          "original": "../core/keys.js"
+        },
+        {
+          "path": "dist/core/simulation.js",
+          "kind": "import-statement",
+          "original": "../core/simulation.js"
+        },
+        {
+          "path": "dist/scenario/options.js",
+          "kind": "import-statement",
+          "original": "../scenario/options.js"
+        },
+        {
+          "path": "dist/scenario/replicate.js",
+          "kind": "import-statement",
+          "original": "../scenario/replicate.js"
+        },
+        {
+          "path": "dist/scenario/warmup.js",
+          "kind": "import-statement",
+          "original": "../scenario/warmup.js"
+        },
+        {
+          "path": "dist/operations/build-site.js",
+          "kind": "import-statement",
+          "original": "./build-site.js"
+        },
+        {
+          "path": "dist/operations/validate.js",
+          "kind": "import-statement",
+          "original": "./validate.js"
+        }
+      ],
+      "format": "esm"
+    },
+    "dist/operations/order-progress.js": {
+      "bytes": 1974,
+      "imports": [],
+      "format": "esm"
+    },
+    "dist/operations/booked.js": {
+      "bytes": 988,
+      "imports": [],
+      "format": "esm"
+    },
+    "dist/operations/chance.js": {
+      "bytes": 511,
+      "imports": [],
+      "format": "esm"
+    },
+    "dist/operations/plan-actual.js": {
+      "bytes": 6117,
+      "imports": [
+        {
+          "path": "dist/core/keys.js",
+          "kind": "import-statement",
+          "original": "../core/keys.js"
+        },
+        {
+          "path": "dist/core/rng.js",
+          "kind": "import-statement",
+          "original": "../core/rng.js"
+        },
+        {
+          "path": "dist/core/simulation.js",
+          "kind": "import-statement",
+          "original": "../core/simulation.js"
+        },
+        {
+          "path": "dist/scenario/limits.js",
+          "kind": "import-statement",
+          "original": "../scenario/limits.js"
+        },
+        {
+          "path": "dist/scenario/options.js",
+          "kind": "import-statement",
+          "original": "../scenario/options.js"
+        },
+        {
+          "path": "dist/operations/booked.js",
+          "kind": "import-statement",
+          "original": "./booked.js"
+        },
+        {
+          "path": "dist/operations/build.js",
+          "kind": "import-statement",
+          "original": "./build.js"
+        },
+        {
+          "path": "dist/operations/arrivals.js",
+          "kind": "import-statement",
+          "original": "./arrivals.js"
+        },
+        {
+          "path": "dist/operations/chance.js",
+          "kind": "import-statement",
+          "original": "./chance.js"
+        },
+        {
+          "path": "dist/operations/validate.js",
+          "kind": "import-statement",
+          "original": "./validate.js"
+        }
+      ],
+      "format": "esm"
+    },
+    "dist/operations/site-state.js": {
+      "bytes": 4025,
+      "imports": [
+        {
+          "path": "dist/operations/booked.js",
+          "kind": "import-statement",
+          "original": "./booked.js"
+        }
+      ],
+      "format": "esm"
+    },
+    "dist/operations/truck-forecast.js": {
+      "bytes": 6342,
+      "imports": [
+        {
+          "path": "dist/core/keys.js",
+          "kind": "import-statement",
+          "original": "../core/keys.js"
+        },
+        {
+          "path": "dist/core/rng.js",
+          "kind": "import-statement",
+          "original": "../core/rng.js"
+        },
+        {
+          "path": "dist/core/simulation.js",
+          "kind": "import-statement",
+          "original": "../core/simulation.js"
+        },
+        {
+          "path": "dist/scenario/limits.js",
+          "kind": "import-statement",
+          "original": "../scenario/limits.js"
+        },
+        {
+          "path": "dist/scenario/options.js",
+          "kind": "import-statement",
+          "original": "../scenario/options.js"
+        },
+        {
+          "path": "dist/operations/build.js",
+          "kind": "import-statement",
+          "original": "./build.js"
+        },
+        {
+          "path": "dist/operations/arrivals.js",
+          "kind": "import-statement",
+          "original": "./arrivals.js"
+        },
+        {
+          "path": "dist/operations/chance.js",
+          "kind": "import-statement",
+          "original": "./chance.js"
+        },
+        {
+          "path": "dist/operations/validate.js",
+          "kind": "import-statement",
+          "original": "./validate.js"
+        }
+      ],
+      "format": "esm"
+    },
+    "dist/operations/work-by-hour.js": {
+      "bytes": 6919,
+      "imports": [
+        {
+          "path": "dist/core/equipment/crew.js",
+          "kind": "import-statement",
+          "original": "../core/equipment/crew.js"
+        },
+        {
+          "path": "dist/core/equipment/fleet.js",
+          "kind": "import-statement",
+          "original": "../core/equipment/fleet.js"
+        },
+        {
+          "path": "dist/core/failures.js",
+          "kind": "import-statement",
+          "original": "../core/failures.js"
+        },
+        {
+          "path": "dist/core/keys.js",
+          "kind": "import-statement",
+          "original": "../core/keys.js"
+        },
+        {
+          "path": "dist/core/simulation.js",
+          "kind": "import-statement",
+          "original": "../core/simulation.js"
+        },
+        {
+          "path": "dist/scenario/options.js",
+          "kind": "import-statement",
+          "original": "../scenario/options.js"
+        },
+        {
+          "path": "dist/operations/build.js",
+          "kind": "import-statement",
+          "original": "./build.js"
+        },
+        {
+          "path": "dist/operations/chance.js",
+          "kind": "import-statement",
+          "original": "./chance.js"
+        },
+        {
+          "path": "dist/operations/managed-fleet.js",
+          "kind": "import-statement",
+          "original": "./managed-fleet.js"
+        }
+      ],
+      "format": "esm"
+    },
+    "dist/operations/handover.js": {
+      "bytes": 6718,
+      "imports": [
+        {
+          "path": "dist/core/keys.js",
+          "kind": "import-statement",
+          "original": "../core/keys.js"
+        },
+        {
+          "path": "dist/scenario/options.js",
+          "kind": "import-statement",
+          "original": "../scenario/options.js"
+        },
+        {
+          "path": "dist/core/simulation.js",
+          "kind": "import-statement",
+          "original": "../core/simulation.js"
+        },
+        {
+          "path": "dist/operations/arrivals.js",
+          "kind": "import-statement",
+          "original": "./arrivals.js"
+        },
+        {
+          "path": "dist/operations/build.js",
+          "kind": "import-statement",
+          "original": "./build.js"
+        },
+        {
+          "path": "dist/operations/order-key.js",
+          "kind": "import-statement",
+          "original": "./order-key.js"
+        },
+        {
+          "path": "dist/operations/order-progress.js",
+          "kind": "import-statement",
+          "original": "./order-progress.js"
+        },
+        {
+          "path": "dist/operations/plan-actual.js",
+          "kind": "import-statement",
+          "original": "./plan-actual.js"
+        },
+        {
+          "path": "dist/operations/site-state.js",
+          "kind": "import-statement",
+          "original": "./site-state.js"
+        },
+        {
+          "path": "dist/operations/truck-forecast.js",
+          "kind": "import-statement",
+          "original": "./truck-forecast.js"
+        },
+        {
+          "path": "dist/operations/validate.js",
+          "kind": "import-statement",
+          "original": "./validate.js"
+        },
+        {
+          "path": "dist/operations/work-by-hour.js",
+          "kind": "import-statement",
+          "original": "./work-by-hour.js"
+        }
+      ],
+      "format": "esm"
+    },
+    "dist/operations/door-look.js": {
+      "bytes": 812,
+      "imports": [],
+      "format": "esm"
+    },
+    "dist/operations/handover-page.js": {
+      "bytes": 9129,
+      "imports": [
+        {
+          "path": "dist/core/keys.js",
+          "kind": "import-statement",
+          "original": "../core/keys.js"
+        },
+        {
+          "path": "dist/operations/door-look.js",
+          "kind": "import-statement",
+          "original": "./door-look.js"
+        },
+        {
+          "path": "dist/operations/order-progress.js",
+          "kind": "import-statement",
+          "original": "./order-progress.js"
+        }
+      ],
+      "format": "esm"
+    },
+    "dist/operations/try-changes.js": {
+      "bytes": 12131,
+      "imports": [
+        {
+          "path": "dist/core/equipment/crew.js",
+          "kind": "import-statement",
+          "original": "../core/equipment/crew.js"
+        },
+        {
+          "path": "dist/core/equipment/fleet.js",
+          "kind": "import-statement",
+          "original": "../core/equipment/fleet.js"
+        },
+        {
+          "path": "dist/core/keys.js",
+          "kind": "import-statement",
+          "original": "../core/keys.js"
+        },
+        {
+          "path": "dist/core/simulation.js",
+          "kind": "import-statement",
+          "original": "../core/simulation.js"
+        },
+        {
+          "path": "dist/scenario/error.js",
+          "kind": "import-statement",
+          "original": "../scenario/error.js"
+        },
+        {
+          "path": "dist/scenario/options.js",
+          "kind": "import-statement",
+          "original": "../scenario/options.js"
+        },
+        {
+          "path": "dist/scenario/replicate.js",
+          "kind": "import-statement",
+          "original": "../scenario/replicate.js"
+        },
+        {
+          "path": "dist/operations/build.js",
+          "kind": "import-statement",
+          "original": "./build.js"
+        },
+        {
+          "path": "dist/operations/booked.js",
+          "kind": "import-statement",
+          "original": "./booked.js"
+        },
+        {
+          "path": "dist/operations/validate.js",
+          "kind": "import-statement",
+          "original": "./validate.js"
+        }
+      ],
+      "format": "esm"
+    },
+    "dist/operations/why-late.js": {
+      "bytes": 16705,
+      "imports": [
+        {
+          "path": "dist/core/keys.js",
+          "kind": "import-statement",
+          "original": "../core/keys.js"
+        },
+        {
+          "path": "dist/core/simulation.js",
+          "kind": "import-statement",
+          "original": "../core/simulation.js"
+        },
+        {
+          "path": "dist/scenario/options.js",
+          "kind": "import-statement",
+          "original": "../scenario/options.js"
+        },
+        {
+          "path": "dist/operations/booked.js",
+          "kind": "import-statement",
+          "original": "./booked.js"
+        },
+        {
+          "path": "dist/operations/build.js",
+          "kind": "import-statement",
+          "original": "./build.js"
+        },
+        {
+          "path": "dist/operations/chance.js",
+          "kind": "import-statement",
+          "original": "./chance.js"
+        },
+        {
+          "path": "dist/operations/order-key.js",
+          "kind": "import-statement",
+          "original": "./order-key.js"
+        },
+        {
+          "path": "dist/operations/truck.js",
+          "kind": "import-statement",
+          "original": "./truck.js"
+        },
+        {
+          "path": "dist/operations/try-changes.js",
+          "kind": "import-statement",
+          "original": "./try-changes.js"
+        }
+      ],
+      "format": "esm"
+    },
+    "dist/operations/find-problems.js": {
+      "bytes": 10191,
+      "imports": [
+        {
+          "path": "dist/core/equipment/crew.js",
+          "kind": "import-statement",
+          "original": "../core/equipment/crew.js"
+        },
+        {
+          "path": "dist/core/equipment/fleet.js",
+          "kind": "import-statement",
+          "original": "../core/equipment/fleet.js"
+        },
+        {
+          "path": "dist/core/equipment/station.js",
+          "kind": "import-statement",
+          "original": "../core/equipment/station.js"
+        },
+        {
+          "path": "dist/core/keys.js",
+          "kind": "import-statement",
+          "original": "../core/keys.js"
+        },
+        {
+          "path": "dist/core/simulation.js",
+          "kind": "import-statement",
+          "original": "../core/simulation.js"
+        },
+        {
+          "path": "dist/core/state-recorder.js",
+          "kind": "import-statement",
+          "original": "../core/state-recorder.js"
+        },
+        {
+          "path": "dist/scenario/options.js",
+          "kind": "import-statement",
+          "original": "../scenario/options.js"
+        },
+        {
+          "path": "dist/operations/booked.js",
+          "kind": "import-statement",
+          "original": "./booked.js"
+        },
+        {
+          "path": "dist/operations/build.js",
+          "kind": "import-statement",
+          "original": "./build.js"
+        },
+        {
+          "path": "dist/operations/validate.js",
+          "kind": "import-statement",
+          "original": "./validate.js"
+        },
+        {
+          "path": "dist/operations/why-late.js",
+          "kind": "import-statement",
+          "original": "./why-late.js"
+        },
+        {
+          "path": "dist/operations/work-by-hour.js",
+          "kind": "import-statement",
+          "original": "./work-by-hour.js"
+        }
+      ],
+      "format": "esm"
+    },
+    "dist/operations/maintenance.js": {
+      "bytes": 6612,
+      "imports": [
+        {
+          "path": "dist/core/keys.js",
+          "kind": "import-statement",
+          "original": "../core/keys.js"
+        },
+        {
+          "path": "dist/operations/managed-fleet.js",
+          "kind": "import-statement",
+          "original": "./managed-fleet.js"
+        },
+        {
+          "path": "dist/operations/validate.js",
+          "kind": "import-statement",
+          "original": "./validate.js"
+        },
+        {
+          "path": "dist/operations/try-changes.js",
+          "kind": "import-statement",
+          "original": "./try-changes.js"
+        },
+        {
+          "path": "dist/operations/work-by-hour.js",
+          "kind": "import-statement",
+          "original": "./work-by-hour.js"
+        }
+      ],
+      "format": "esm"
+    },
+    "dist/delivery/geometry.js": {
+      "bytes": 6592,
+      "imports": [],
+      "format": "esm"
+    },
+    "dist/delivery/plan.js": {
+      "bytes": 25860,
+      "imports": [
+        {
+          "path": "dist/core/keys.js",
+          "kind": "import-statement",
+          "original": "../core/keys.js"
+        },
+        {
+          "path": "dist/delivery/geometry.js",
+          "kind": "import-statement",
+          "original": "./geometry.js"
+        }
+      ],
+      "format": "esm"
+    },
+    "dist/delivery/unload.js": {
+      "bytes": 21308,
+      "imports": [
+        {
+          "path": "dist/core/dist.js",
+          "kind": "import-statement",
+          "original": "../core/dist.js"
+        },
+        {
+          "path": "dist/core/rng.js",
+          "kind": "import-statement",
+          "original": "../core/rng.js"
+        },
+        {
+          "path": "dist/delivery/geometry.js",
+          "kind": "import-statement",
+          "original": "./geometry.js"
+        },
+        {
+          "path": "dist/delivery/plan.js",
+          "kind": "import-statement",
+          "original": "./plan.js"
+        }
+      ],
+      "format": "esm"
+    },
+    "dist/delivery/improve.js": {
+      "bytes": 7021,
+      "imports": [
+        {
+          "path": "dist/delivery/geometry.js",
+          "kind": "import-statement",
+          "original": "./geometry.js"
+        },
+        {
+          "path": "dist/delivery/plan.js",
+          "kind": "import-statement",
+          "original": "./plan.js"
+        },
+        {
+          "path": "dist/delivery/unload.js",
+          "kind": "import-statement",
+          "original": "./unload.js"
+        }
+      ],
+      "format": "esm"
+    },
+    "dist/delivery/three.js": {
+      "bytes": 5077,
+      "imports": [
+        {
+          "path": "dist/delivery/geometry.js",
+          "kind": "import-statement",
+          "original": "./geometry.js"
+        },
+        {
+          "path": "dist/delivery/unload.js",
+          "kind": "import-statement",
+          "original": "./unload.js"
+        }
+      ],
+      "format": "esm"
+    },
+    "dist/delivery/index.js": {
+      "bytes": 845,
+      "imports": [
+        {
+          "path": "dist/delivery/plan.js",
+          "kind": "import-statement",
+          "original": "./plan.js"
+        },
+        {
+          "path": "dist/delivery/geometry.js",
+          "kind": "import-statement",
+          "original": "./geometry.js"
+        },
+        {
+          "path": "dist/delivery/unload.js",
+          "kind": "import-statement",
+          "original": "./unload.js"
+        },
+        {
+          "path": "dist/delivery/improve.js",
+          "kind": "import-statement",
+          "original": "./improve.js"
+        },
+        {
+          "path": "dist/delivery/three.js",
+          "kind": "import-statement",
+          "original": "./three.js"
+        }
+      ],
+      "format": "esm"
+    },
+    "bin/equipment-library.mjs": {
+      "bytes": 1813,
+      "imports": [
+        {
+          "path": "node:fs",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "node:url",
+          "kind": "import-statement",
+          "external": true
+        }
+      ],
+      "format": "esm"
+    },
+    "dist/ai/agents.js": {
+      "bytes": 7526,
+      "imports": [
+        {
+          "path": "dist/core/rng.js",
+          "kind": "import-statement",
+          "original": "../core/rng.js"
+        }
+      ],
+      "format": "esm"
+    },
+    "dist/ai/record.js": {
+      "bytes": 10479,
+      "imports": [
+        {
+          "path": "dist/core/keys.js",
+          "kind": "import-statement",
+          "original": "../core/keys.js"
+        },
+        {
+          "path": "dist/core/load.js",
+          "kind": "import-statement",
+          "original": "../core/load.js"
+        }
+      ],
+      "format": "esm"
+    },
+    "dist/ai/driver.js": {
+      "bytes": 9806,
+      "imports": [
+        {
+          "path": "dist/core/keys.js",
+          "kind": "import-statement",
+          "original": "../core/keys.js"
+        },
+        {
+          "path": "dist/core/learned.js",
+          "kind": "import-statement",
+          "original": "../core/learned.js"
+        },
+        {
+          "path": "dist/core/views.js",
+          "kind": "import-statement",
+          "original": "../core/views.js"
+        }
+      ],
+      "format": "esm"
+    },
+    "dist/ai/llm.js": {
+      "bytes": 18453,
+      "imports": [
+        {
+          "path": "dist/core/keys.js",
+          "kind": "import-statement",
+          "original": "../core/keys.js"
+        }
+      ],
+      "format": "esm"
+    },
+    "dist/ai/overlays.js": {
+      "bytes": 5463,
+      "imports": [
+        {
+          "path": "dist/core/equipment/crew.js",
+          "kind": "import-statement",
+          "original": "../core/equipment/crew.js"
+        },
+        {
+          "path": "dist/core/keys.js",
+          "kind": "import-statement",
+          "original": "../core/keys.js"
+        }
+      ],
+      "format": "esm"
+    },
+    "dist/ai/env.js": {
+      "bytes": 12867,
+      "imports": [
+        {
+          "path": "dist/core/equipment/dock.js",
+          "kind": "import-statement",
+          "original": "../core/equipment/dock.js"
+        },
+        {
+          "path": "dist/core/equipment/sink.js",
+          "kind": "import-statement",
+          "original": "../core/equipment/sink.js"
+        },
+        {
+          "path": "dist/core/learned.js",
+          "kind": "import-statement",
+          "original": "../core/learned.js"
+        },
+        {
+          "path": "dist/core/keys.js",
+          "kind": "import-statement",
+          "original": "../core/keys.js"
+        },
+        {
+          "path": "dist/scenario/options.js",
+          "kind": "import-statement",
+          "original": "../scenario/options.js"
+        },
+        {
+          "path": "dist/core/simulation.js",
+          "kind": "import-statement",
+          "original": "../core/simulation.js"
+        },
+        {
+          "path": "dist/scenario/build.js",
+          "kind": "import-statement",
+          "original": "../scenario/build.js"
+        },
+        {
+          "path": "dist/scenario/kpicheck.js",
+          "kind": "import-statement",
+          "original": "../scenario/kpicheck.js"
+        },
+        {
+          "path": "dist/scenario/validate.js",
+          "kind": "import-statement",
+          "original": "../scenario/validate.js"
+        },
+        {
+          "path": "dist/ai/driver.js",
+          "kind": "import-statement",
+          "original": "./driver.js"
+        }
+      ],
+      "format": "esm"
+    },
+    "dist/ai/model.js": {
+      "bytes": 1654,
+      "imports": [
+        {
+          "path": "dist/core/learned.js",
+          "kind": "import-statement",
+          "original": "../core/learned.js"
+        }
+      ],
+      "format": "esm"
+    },
+    "dist/ai/diff.js": {
+      "bytes": 5768,
+      "imports": [],
+      "format": "esm"
+    },
+    "dist/ai/surrogate.js": {
+      "bytes": 12309,
+      "imports": [
+        {
+          "path": "dist/core/rng.js",
+          "kind": "import-statement",
+          "original": "../core/rng.js"
+        },
+        {
+          "path": "dist/core/keys.js",
+          "kind": "import-statement",
+          "original": "../core/keys.js"
+        },
+        {
+          "path": "dist/scenario/options.js",
+          "kind": "import-statement",
+          "original": "../scenario/options.js"
+        },
+        {
+          "path": "dist/ai/optimize.js",
+          "kind": "import-statement",
+          "original": "./optimize.js"
+        }
+      ],
+      "format": "esm"
+    },
+    "dist/ai/sizing.js": {
+      "bytes": 11694,
+      "imports": [
+        {
+          "path": "dist/core/dist.js",
+          "kind": "import-statement",
+          "original": "../core/dist.js"
+        },
+        {
+          "path": "dist/core/simulation.js",
+          "kind": "import-statement",
+          "original": "../core/simulation.js"
+        },
+        {
+          "path": "dist/scenario/build.js",
+          "kind": "import-statement",
+          "original": "../scenario/build.js"
+        },
+        {
+          "path": "dist/scenario/warmup.js",
+          "kind": "import-statement",
+          "original": "../scenario/warmup.js"
+        },
+        {
+          "path": "dist/ai/checks.js",
+          "kind": "import-statement",
+          "original": "./checks.js"
+        },
+        {
+          "path": "dist/ai/proof.js",
+          "kind": "import-statement",
+          "original": "./proof.js"
+        }
+      ],
+      "format": "esm"
+    },
+    "dist/ai/index.js": {
+      "bytes": 1296,
+      "imports": [
+        {
+          "path": "dist/ai/agents.js",
+          "kind": "import-statement",
+          "original": "./agents.js"
+        },
+        {
+          "path": "dist/ai/record.js",
+          "kind": "import-statement",
+          "original": "./record.js"
+        },
+        {
+          "path": "dist/ai/driver.js",
+          "kind": "import-statement",
+          "original": "./driver.js"
+        },
+        {
+          "path": "dist/ai/llm.js",
+          "kind": "import-statement",
+          "original": "./llm.js"
+        },
+        {
+          "path": "dist/ai/overlays.js",
+          "kind": "import-statement",
+          "original": "./overlays.js"
+        },
+        {
+          "path": "dist/ai/env.js",
+          "kind": "import-statement",
+          "original": "./env.js"
+        },
+        {
+          "path": "dist/ai/model.js",
+          "kind": "import-statement",
+          "original": "./model.js"
+        },
+        {
+          "path": "dist/ai/optimize.js",
+          "kind": "import-statement",
+          "original": "./optimize.js"
+        },
+        {
+          "path": "dist/ai/checks.js",
+          "kind": "import-statement",
+          "original": "./checks.js"
+        },
+        {
+          "path": "dist/ai/conservation.js",
+          "kind": "import-statement",
+          "original": "./conservation.js"
+        },
+        {
+          "path": "dist/ai/diff.js",
+          "kind": "import-statement",
+          "original": "./diff.js"
+        },
+        {
+          "path": "dist/ai/surrogate.js",
+          "kind": "import-statement",
+          "original": "./surrogate.js"
+        },
+        {
+          "path": "dist/ai/proof.js",
+          "kind": "import-statement",
+          "original": "./proof.js"
+        },
+        {
+          "path": "dist/ai/sizing.js",
+          "kind": "import-statement",
+          "original": "./sizing.js"
+        }
+      ],
+      "format": "esm"
+    },
+    "dist/core/dev.js": {
+      "bytes": 631,
+      "imports": [],
+      "format": "esm"
+    },
+    "dist/three/strings.js": {
+      "bytes": 8621,
+      "imports": [
+        {
+          "path": "dist/assets/slots.js",
+          "kind": "import-statement",
+          "original": "../assets/slots.js"
+        },
+        {
+          "path": "dist/core/dev.js",
+          "kind": "import-statement",
+          "original": "../core/dev.js"
+        }
+      ],
+      "format": "esm"
+    },
+    "dist/standalone/budget.js": {
+      "bytes": 7671,
+      "imports": [
+        {
+          "path": "dist/core/dist.js",
+          "kind": "import-statement",
+          "original": "../core/dist.js"
+        }
+      ],
+      "format": "esm"
+    },
+    "bin/build-scene.mjs": {
+      "bytes": 21756,
+      "imports": [
+        {
+          "path": "node:fs",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "node:path",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "node:url",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "dist/assets/index.js",
+          "kind": "import-statement",
+          "original": "../dist/assets/index.js"
+        },
+        {
+          "path": "dist/core/index.js",
+          "kind": "import-statement",
+          "original": "../dist/core/index.js"
+        },
+        {
+          "path": "dist/cinema/script.js",
+          "kind": "import-statement",
+          "original": "../dist/cinema/script.js"
+        },
+        {
+          "path": "dist/operations/build.js",
+          "kind": "import-statement",
+          "original": "../dist/operations/build.js"
+        },
+        {
+          "path": "dist/operations/validate.js",
+          "kind": "import-statement",
+          "original": "../dist/operations/validate.js"
+        },
+        {
+          "path": "dist/three/strings.js",
+          "kind": "import-statement",
+          "original": "../dist/three/strings.js"
+        },
+        {
+          "path": "dist/standalone/budget.js",
+          "kind": "import-statement",
+          "original": "../dist/standalone/budget.js"
+        }
+      ],
+      "format": "esm"
+    },
+    "bin/openflow3d.mjs": {
+      "bytes": 102270,
+      "imports": [
+        {
+          "path": "node:child_process",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "node:fs",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "node:path",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "dist/core/index.js",
+          "kind": "import-statement",
+          "original": "../dist/core/index.js"
+        },
+        {
+          "path": "dist/assets/index.js",
+          "kind": "import-statement",
+          "original": "../dist/assets/index.js"
+        },
+        {
+          "path": "dist/data/index.js",
+          "kind": "import-statement",
+          "original": "../dist/data/index.js"
+        },
+        {
+          "path": "dist/cinema/script.js",
+          "kind": "import-statement",
+          "original": "../dist/cinema/script.js"
+        },
+        {
+          "path": "dist/operations/build.js",
+          "kind": "import-statement",
+          "original": "../dist/operations/build.js"
+        },
+        {
+          "path": "dist/operations/activities.js",
+          "kind": "import-statement",
+          "original": "../dist/operations/activities.js"
+        },
+        {
+          "path": "dist/operations/arrivals.js",
+          "kind": "import-statement",
+          "original": "../dist/operations/arrivals.js"
+        },
+        {
+          "path": "dist/operations/import.js",
+          "kind": "import-statement",
+          "original": "../dist/operations/import.js"
+        },
+        {
+          "path": "dist/operations/proof.js",
+          "kind": "import-statement",
+          "original": "../dist/operations/proof.js"
+        },
+        {
+          "path": "dist/operations/checks.js",
+          "kind": "import-statement",
+          "original": "../dist/operations/checks.js"
+        },
+        {
+          "path": "dist/operations/compare-sites.js",
+          "kind": "import-statement",
+          "original": "../dist/operations/compare-sites.js"
+        },
+        {
+          "path": "dist/operations/handover.js",
+          "kind": "import-statement",
+          "original": "../dist/operations/handover.js"
+        },
+        {
+          "path": "dist/operations/handover-page.js",
+          "kind": "import-statement",
+          "original": "../dist/operations/handover-page.js"
+        },
+        {
+          "path": "dist/operations/plan-actual.js",
+          "kind": "import-statement",
+          "original": "../dist/operations/plan-actual.js"
+        },
+        {
+          "path": "dist/operations/truck-forecast.js",
+          "kind": "import-statement",
+          "original": "../dist/operations/truck-forecast.js"
+        },
+        {
+          "path": "dist/operations/try-changes.js",
+          "kind": "import-statement",
+          "original": "../dist/operations/try-changes.js"
+        },
+        {
+          "path": "dist/operations/find-problems.js",
+          "kind": "import-statement",
+          "original": "../dist/operations/find-problems.js"
+        },
+        {
+          "path": "dist/operations/maintenance.js",
+          "kind": "import-statement",
+          "original": "../dist/operations/maintenance.js"
+        },
+        {
+          "path": "dist/operations/why-late.js",
+          "kind": "import-statement",
+          "original": "../dist/operations/why-late.js"
+        },
+        {
+          "path": "dist/operations/work-by-hour.js",
+          "kind": "import-statement",
+          "original": "../dist/operations/work-by-hour.js"
+        },
+        {
+          "path": "dist/operations/validate.js",
+          "kind": "import-statement",
+          "original": "../dist/operations/validate.js"
+        },
+        {
+          "path": "dist/delivery/index.js",
+          "kind": "import-statement",
+          "original": "../dist/delivery/index.js"
+        },
+        {
+          "path": "bin/equipment-library.mjs",
+          "kind": "import-statement",
+          "original": "./equipment-library.mjs"
+        },
+        {
+          "path": "dist/ai/index.js",
+          "kind": "import-statement",
+          "original": "../dist/ai/index.js"
+        },
+        {
+          "path": "bin/build-scene.mjs",
+          "kind": "import-statement",
+          "original": "./build-scene.mjs"
+        },
+        {
+          "path": "three/examples/jsm/libs/meshopt_decoder.module.js",
+          "kind": "dynamic-import",
+          "external": true
+        }
+      ],
+      "format": "esm"
+    }
+  },
+  "outputs": {
+    "_grade/b.mjs": {
+      "imports": [
+        {
+          "path": "node:child_process",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "node:fs",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "node:path",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "node:url",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "node:fs",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "node:path",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "node:url",
+          "kind": "import-statement",
+          "external": true
+        },
+        {
+          "path": "three/examples/jsm/libs/meshopt_decoder.module.js",
+          "kind": "dynamic-import",
+          "external": true
+        }
+      ],
+      "exports": [],
+      "entryPoint": "bin/openflow3d.mjs",
+      "inputs": {
+        "bin/openflow3d.mjs": {
+          "bytesInOutput": 95446
+        },
+        "dist/core/events.js": {
+          "bytesInOutput": 1210
+        },
+        "dist/core/load.js": {
+          "bytesInOutput": 1858
+        },
+        "dist/core/math.js": {
+          "bytesInOutput": 590
+        },
+        "dist/core/metrics.js": {
+          "bytesInOutput": 6575
+        },
+        "dist/core/rng.js": {
+          "bytesInOutput": 4039
+        },
+        "dist/core/collide/shapes.js": {
+          "bytesInOutput": 3151
+        },
+        "dist/core/keys.js": {
+          "bytesInOutput": 971
+        },
+        "dist/core/equipment/check.js": {
+          "bytesInOutput": 4923
+        },
+        "dist/core/track.js": {
+          "bytesInOutput": 53957
+        },
+        "dist/core/simulation.js": {
+          "bytesInOutput": 24465
+        },
+        "dist/core/index.js": {
+          "bytesInOutput": 28
+        },
+        "dist/core/path.js": {
+          "bytesInOutput": 6545
+        },
+        "dist/core/motion.js": {
+          "bytesInOutput": 1766
+        },
+        "dist/core/equipment/source.js": {
+          "bytesInOutput": 3320
+        },
+        "dist/core/equipment/sink.js": {
+          "bytesInOutput": 1005
+        },
+        "dist/core/equipment/station.js": {
+          "bytesInOutput": 8584
+        },
+        "dist/core/policy.js": {
+          "bytesInOutput": 1121
+        },
+        "dist/scenario/limits.js": {
+          "bytesInOutput": 1914
+        },
+        "dist/core/equipment/storage.js": {
+          "bytesInOutput": 39755
+        },
+        "dist/core/equipment/layout.js": {
+          "bytesInOutput": 666
+        },
+        "dist/core/equipment/sorter.js": {
+          "bytesInOutput": 11802
+        },
+        "dist/core/equipment/workstation.js": {
+          "bytesInOutput": 11437
+        },
+        "dist/core/shortest.js": {
+          "bytesInOutput": 1464
+        },
+        "dist/core/equipment/fleet.js": {
+          "bytesInOutput": 54394
+        },
+        "dist/core/equipment/palletizer.js": {
+          "bytesInOutput": 12641
+        },
+        "dist/core/dist.js": {
+          "bytesInOutput": 4949
+        },
+        "dist/core/equipment/dock.js": {
+          "bytesInOutput": 18512
+        },
+        "dist/core/shifts.js": {
+          "bytesInOutput": 826
+        },
+        "dist/core/equipment/crew.js": {
+          "bytesInOutput": 24472
+        },
+        "dist/core/equipment/buffer.js": {
+          "bytesInOutput": 3160
+        },
+        "dist/core/demand.js": {
+          "bytesInOutput": 18651
+        },
+        "dist/core/failures.js": {
+          "bytesInOutput": 9007
+        },
+        "dist/core/bottleneck.js": {
+          "bytesInOutput": 701
+        },
+        "dist/core/states.js": {
+          "bytesInOutput": 87
+        },
+        "dist/core/state-recorder.js": {
+          "bytesInOutput": 8972
+        },
+        "dist/core/export.js": {
+          "bytesInOutput": 4185
+        },
+        "dist/core/views.js": {
+          "bytesInOutput": 1032
+        },
+        "dist/core/learned.js": {
+          "bytesInOutput": 5482
+        },
+        "dist/core/policies.js": {
+          "bytesInOutput": 6355
+        },
+        "dist/scenario/error.js": {
+          "bytesInOutput": 235
+        },
+        "dist/scenario/build-path.js": {
+          "bytesInOutput": 402
+        },
+        "dist/scenario/validate.js": {
+          "bytesInOutput": 44967
+        },
+        "dist/scenario/index.js": {
+          "bytesInOutput": 0
+        },
+        "dist/scenario/options.js": {
+          "bytesInOutput": 2131
+        },
+        "dist/scenario/assemble.js": {
+          "bytesInOutput": 12116
+        },
+        "dist/scenario/build.js": {
+          "bytesInOutput": 2086
+        },
+        "dist/scenario/warmup.js": {
+          "bytesInOutput": 1556
+        },
+        "dist/scenario/compare.js": {
+          "bytesInOutput": 2930
+        },
+        "dist/scenario/replicate.js": {
+          "bytesInOutput": 8922
+        },
+        "dist/scenario/schema.js": {
+          "bytesInOutput": 20613
+        },
+        "dist/scenario/kpicheck.js": {
+          "bytesInOutput": 5543
+        },
+        "dist/scenario/layout.js": {
+          "bytesInOutput": 26466
+        },
+        "dist/scenario/static-checks.js": {
+          "bytesInOutput": 5554
+        },
+        "dist/scenario/fingerprint.js": {
+          "bytesInOutput": 3864
+        },
+        "dist/assets/glb-check.js": {
+          "bytesInOutput": 1170
+        },
+        "dist/assets/inspect.js": {
+          "bytesInOutput": 19975
+        },
+        "dist/assets/index.js": {
+          "bytesInOutput": 0
+        },
+        "dist/assets/slots.js": {
+          "bytesInOutput": 1742
+        },
+        "dist/assets/spec.js": {
+          "bytesInOutput": 4486
+        },
+        "dist/data/csv.js": {
+          "bytesInOutput": 1496
+        },
+        "dist/scenario/equipment.js": {
+          "bytesInOutput": 14445
+        },
+        "dist/data/index.js": {
+          "bytesInOutput": 0
+        },
+        "dist/cinema/math.js": {
+          "bytesInOutput": 77
+        },
+        "dist/cinema/camera.js": {
+          "bytesInOutput": 6054
+        },
+        "dist/cinema/look.js": {
+          "bytesInOutput": 825
+        },
+        "dist/cinema/quality.js": {
+          "bytesInOutput": 61
+        },
+        "dist/cinema/theme.js": {
+          "bytesInOutput": 799
+        },
+        "dist/cinema/script.js": {
+          "bytesInOutput": 22822
+        },
+        "dist/operations/floor-log.js": {
+          "bytesInOutput": 2432
+        },
+        "dist/operations/order-key.js": {
+          "bytesInOutput": 664
+        },
+        "dist/operations/activities.js": {
+          "bytesInOutput": 5640
+        },
+        "dist/operations/staging.js": {
+          "bytesInOutput": 4878
+        },
+        "dist/operations/truck.js": {
+          "bytesInOutput": 7459
+        },
+        "dist/operations/dock-door.js": {
+          "bytesInOutput": 9922
+        },
+        "dist/operations/managed-fleet.js": {
+          "bytesInOutput": 13370
+        },
+        "dist/operations/pick-area.js": {
+          "bytesInOutput": 13457
+        },
+        "dist/operations/ship-plan.js": {
+          "bytesInOutput": 11137
+        },
+        "dist/operations/validate.js": {
+          "bytesInOutput": 24609
+        },
+        "dist/operations/yard.js": {
+          "bytesInOutput": 5265
+        },
+        "dist/operations/build.js": {
+          "bytesInOutput": 7695
+        },
+        "dist/operations/csv-table.js": {
+          "bytesInOutput": 3087
+        },
+        "dist/operations/arrivals.js": {
+          "bytesInOutput": 4592
+        },
+        "dist/operations/import.js": {
+          "bytesInOutput": 10908
+        },
+        "dist/ai/checks.js": {
+          "bytesInOutput": 13134
+        },
+        "dist/ai/conservation.js": {
+          "bytesInOutput": 1831
+        },
+        "dist/ai/proof.js": {
+          "bytesInOutput": 31397
+        },
+        "dist/operations/build-site.js": {
+          "bytesInOutput": 206
+        },
+        "dist/operations/checks.js": {
+          "bytesInOutput": 1049
+        },
+        "dist/operations/proof.js": {
+          "bytesInOutput": 1146
+        },
+        "dist/operations/compare-sites.js": {
+          "bytesInOutput": 2058
+        },
+        "dist/operations/order-progress.js": {
+          "bytesInOutput": 1443
+        },
+        "dist/operations/booked.js": {
+          "bytesInOutput": 725
+        },
+        "dist/operations/chance.js": {
+          "bytesInOutput": 374
+        },
+        "dist/operations/plan-actual.js": {
+          "bytesInOutput": 4639
+        },
+        "dist/operations/site-state.js": {
+          "bytesInOutput": 1791
+        },
+        "dist/operations/truck-forecast.js": {
+          "bytesInOutput": 4615
+        },
+        "dist/operations/work-by-hour.js": {
+          "bytesInOutput": 4984
+        },
+        "dist/operations/handover.js": {
+          "bytesInOutput": 4982
+        },
+        "dist/operations/door-look.js": {
+          "bytesInOutput": 252
+        },
+        "dist/operations/handover-page.js": {
+          "bytesInOutput": 8484
+        },
+        "dist/operations/try-changes.js": {
+          "bytesInOutput": 9405
+        },
+        "dist/operations/why-late.js": {
+          "bytesInOutput": 13340
+        },
+        "dist/operations/find-problems.js": {
+          "bytesInOutput": 7886
+        },
+        "dist/operations/maintenance.js": {
+          "bytesInOutput": 5024
+        },
+        "dist/delivery/geometry.js": {
+          "bytesInOutput": 3935
+        },
+        "dist/delivery/plan.js": {
+          "bytesInOutput": 20971
+        },
+        "dist/delivery/index.js": {
+          "bytesInOutput": 0
+        },
+        "dist/delivery/unload.js": {
+          "bytesInOutput": 16895
+        },
+        "dist/delivery/improve.js": {
+          "bytesInOutput": 5047
+        },
+        "bin/equipment-library.mjs": {
+          "bytesInOutput": 791
+        },
+        "dist/ai/index.js": {
+          "bytesInOutput": 0
+        },
+        "dist/ai/sizing.js": {
+          "bytesInOutput": 9489
+        },
+        "bin/build-scene.mjs": {
+          "bytesInOutput": 16121
+        },
+        "dist/three/strings.js": {
+          "bytesInOutput": 6745
+        },
+        "dist/standalone/budget.js": {
+          "bytesInOutput": 5599
+        }
+      },
+      "bytes": 1004141
+    }
+  }
+}

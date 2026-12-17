@@ -1,0 +1,2 @@
+import {readFileSync} from 'node:fs';import {Box3} from 'three';import {loadModels} from '../dist/three/index.js';
+const m=JSON.parse(readFileSync('mr.json')).station;console.log(JSON.stringify(m));const b=readFileSync(m.src);const p=(await loadModels({station:{...m,src:b.buffer.slice(b.byteOffset,b.byteOffset+b.length)}})).get('station');const x=new Box3().setFromObject(p.object??p.root??p.scene??p.template);console.log('centre x,z:',((x.min.x+x.max.x)/2).toFixed(3),((x.min.z+x.max.z)/2).toFixed(3));

@@ -1,0 +1,8 @@
+{"version":1,"name":"div only","duration":3600,"nodes":[
+{"type":"source","id":"in","output":"belt","rate":900,"load":{"dest":["a","b"]}},
+{"type":"track","id":"belt","path":{"start":[0,0.8,0],"segments":[{"straight":10}]},"exits":["s1","s2"]},
+{"type":"track","id":"s1","path":{"start":[10,0.8,0],"segments":[{"straight":10}]},"exits":["a"]},
+{"type":"track","id":"s2","path":{"start":[10,0.8,0],"heading":90,"segments":[{"straight":10}]},"exits":["b"]},
+{"type":"station","id":"a","position":[21,0.8,0],"processTime":7,"output":"out"},
+{"type":"station","id":"b","position":[10,0.8,11],"processTime":7,"output":"out"},
+{"type":"sink","id":"out"}],"kpis":[{"name":"Out/h","rate":"out.consumed"}]}

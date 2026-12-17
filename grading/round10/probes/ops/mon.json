@@ -1,0 +1,1744 @@
+{
+  "$schema": "../../schema/operations-v1.json",
+  "operations": 1,
+  "name": "Orders out on time",
+  "description": "Each order is promised a truck when it is placed. Orders are released for picking in waves, soonest truck first, then packed, staged at its door and loaded.",
+  "docks": {
+    "door-1": {
+      "staging": {
+        "capacity": 80,
+        "loadTime": 12,
+        "at": [
+          2.5,
+          -2.8
+        ],
+        "columns": 8
+      },
+      "appointments": [
+        {
+          "id": "north-1",
+          "at": 4200,
+          "leaveBy": 7200,
+          "direction": "outbound"
+        },
+        {
+          "id": "north-2",
+          "at": 11400,
+          "leaveBy": 14400,
+          "direction": "outbound"
+        },
+        {
+          "id": "north-3",
+          "at": 18600,
+          "leaveBy": 21600,
+          "direction": "outbound"
+        },
+        {
+          "id": "north-4",
+          "at": 25800,
+          "leaveBy": 28740,
+          "direction": "outbound"
+        }
+      ]
+    },
+    "door-2": {
+      "staging": {
+        "capacity": 80,
+        "loadTime": 12,
+        "at": [
+          2.5,
+          -2.8
+        ],
+        "columns": 8
+      },
+      "appointments": [
+        {
+          "id": "south-1",
+          "at": 7800,
+          "leaveBy": 10800,
+          "direction": "outbound"
+        },
+        {
+          "id": "south-2",
+          "at": 15000,
+          "leaveBy": 18000,
+          "direction": "outbound"
+        },
+        {
+          "id": "south-3",
+          "at": 22200,
+          "leaveBy": 25200,
+          "direction": "outbound"
+        },
+        {
+          "id": "south-4",
+          "at": 27000,
+          "leaveBy": 30600,
+          "direction": "outbound"
+        }
+      ]
+    }
+  },
+  "pickAreas": [
+    {
+      "id": "picks",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "aisles": 5,
+      "bays": 14,
+      "levels": 3,
+      "crew": "pickers",
+      "pickTime": {
+        "lognormal": [
+          12,
+          4
+        ]
+      },
+      "batch": 3,
+      "route": "short",
+      "slotting": "near",
+      "desk": [
+        -3,
+        8
+      ],
+      "output": "belt"
+    }
+  ],
+  "shipping": [
+    {
+      "id": "ship",
+      "doors": [
+        "door-1",
+        "door-2"
+      ],
+      "services": [
+        {
+          "name": "express",
+          "share": 0.3,
+          "lead": 4500
+        },
+        {
+          "name": "standard",
+          "share": 0.7,
+          "lead": 7200
+        }
+      ],
+      "waves": {
+        "every": 1800,
+        "ahead": 7200
+      }
+    }
+  ],
+  "orders": [
+    {
+      "list": [
+        {
+          "id": "SO-1001",
+          "at": 120,
+          "skus": [
+            "SKU-0354",
+            "SKU-0379",
+            "SKU-0334"
+          ],
+          "truck": "north-1"
+        },
+        {
+          "id": "SO-1002",
+          "at": 300,
+          "skus": [
+            "SKU-0239"
+          ],
+          "truck": "north-1"
+        },
+        {
+          "id": "SO-1003",
+          "at": 420,
+          "skus": [
+            "SKU-0081"
+          ],
+          "truck": "north-1"
+        },
+        {
+          "id": "SO-1004",
+          "at": 480,
+          "skus": [
+            "SKU-0241",
+            "SKU-0127",
+            "SKU-0195"
+          ],
+          "truck": "north-1"
+        },
+        {
+          "id": "SO-1005",
+          "at": 720,
+          "skus": [
+            "SKU-0294"
+          ],
+          "truck": "north-1"
+        },
+        {
+          "id": "SO-1006",
+          "at": 840,
+          "skus": [
+            "SKU-0375"
+          ],
+          "truck": "north-1"
+        },
+        {
+          "id": "SO-1007",
+          "at": 960,
+          "skus": [
+            "SKU-0144",
+            "SKU-0094",
+            "SKU-0393",
+            "SKU-0200"
+          ],
+          "truck": "north-1"
+        },
+        {
+          "id": "SO-1008",
+          "at": 1020,
+          "skus": [
+            "SKU-0072"
+          ],
+          "truck": "north-1"
+        },
+        {
+          "id": "SO-1009",
+          "at": 1200,
+          "skus": [
+            "SKU-0068",
+            "SKU-0001"
+          ],
+          "truck": "north-1"
+        },
+        {
+          "id": "SO-1010",
+          "at": 1260,
+          "skus": [
+            "SKU-0397",
+            "SKU-0111"
+          ],
+          "truck": "north-1"
+        },
+        {
+          "id": "SO-1011",
+          "at": 1380,
+          "skus": [
+            "SKU-0149",
+            "SKU-0161"
+          ],
+          "truck": "north-1"
+        },
+        {
+          "id": "SO-1012",
+          "at": 1500,
+          "skus": [
+            "SKU-0348",
+            "SKU-0321",
+            "SKU-0105",
+            "SKU-0094",
+            "SKU-0354"
+          ],
+          "truck": "north-1"
+        },
+        {
+          "id": "SO-1013",
+          "at": 1620,
+          "skus": [
+            "SKU-0153",
+            "SKU-0012",
+            "SKU-0185",
+            "SKU-0213"
+          ],
+          "truck": "north-1"
+        },
+        {
+          "id": "SO-1014",
+          "at": 1680,
+          "skus": [
+            "SKU-0136",
+            "SKU-0034"
+          ],
+          "truck": "north-1"
+        },
+        {
+          "id": "SO-1015",
+          "at": 1860,
+          "skus": [
+            "SKU-0309",
+            "SKU-0301",
+            "SKU-0002"
+          ],
+          "truck": "north-1"
+        },
+        {
+          "id": "SO-1016",
+          "at": 1980,
+          "skus": [
+            "SKU-0159"
+          ],
+          "truck": "north-1"
+        },
+        {
+          "id": "SO-1017",
+          "at": 2160,
+          "skus": [
+            "SKU-0247",
+            "SKU-0357",
+            "SKU-0162"
+          ],
+          "truck": "north-1"
+        },
+        {
+          "id": "SO-1018",
+          "at": 2220,
+          "skus": [
+            "SKU-0242",
+            "SKU-0361",
+            "SKU-0091",
+            "SKU-0030"
+          ],
+          "truck": "north-1"
+        },
+        {
+          "id": "SO-1019",
+          "at": 2340,
+          "skus": [
+            "SKU-0384"
+          ],
+          "truck": "north-1"
+        },
+        {
+          "id": "SO-1020",
+          "at": 2520,
+          "skus": [
+            "SKU-0010",
+            "SKU-0282",
+            "SKU-0215",
+            "SKU-0188"
+          ],
+          "truck": "north-1"
+        },
+        {
+          "id": "SO-1021",
+          "at": 2700,
+          "skus": [
+            "SKU-0005",
+            "SKU-0232",
+            "SKU-0024",
+            "SKU-0363",
+            "SKU-0093"
+          ]
+        },
+        {
+          "id": "SO-1022",
+          "at": 2760,
+          "skus": [
+            "SKU-0387"
+          ],
+          "truck": "south-1"
+        },
+        {
+          "id": "SO-1023",
+          "at": 2880,
+          "skus": [
+            "SKU-0177",
+            "SKU-0263",
+            "SKU-0182",
+            "SKU-0269"
+          ],
+          "truck": "south-1"
+        },
+        {
+          "id": "SO-1024",
+          "at": 3060,
+          "skus": [
+            "SKU-0056",
+            "SKU-0302",
+            "SKU-0384",
+            "SKU-0400"
+          ],
+          "truck": "south-1"
+        },
+        {
+          "id": "SO-1025",
+          "at": 3180,
+          "skus": [
+            "SKU-0019",
+            "SKU-0222",
+            "SKU-0047"
+          ],
+          "truck": "south-1"
+        },
+        {
+          "id": "SO-1026",
+          "at": 3300,
+          "skus": [
+            "SKU-0263",
+            "SKU-0313",
+            "SKU-0186"
+          ],
+          "truck": "south-1"
+        },
+        {
+          "id": "SO-1027",
+          "at": 3420,
+          "skus": [
+            "SKU-0142",
+            "SKU-0360",
+            "SKU-0280"
+          ],
+          "truck": "south-1"
+        },
+        {
+          "id": "SO-1028",
+          "at": 3480,
+          "skus": [
+            "SKU-0352",
+            "SKU-0163",
+            "SKU-0157"
+          ],
+          "truck": "south-1"
+        },
+        {
+          "id": "SO-1029",
+          "at": 3600,
+          "skus": [
+            "SKU-0321"
+          ],
+          "truck": "south-1"
+        },
+        {
+          "id": "SO-1030",
+          "at": 3660,
+          "skus": [
+            "SKU-0248",
+            "SKU-0083",
+            "SKU-0369"
+          ],
+          "truck": "south-1"
+        },
+        {
+          "id": "SO-1031",
+          "at": 3780,
+          "skus": [
+            "SKU-0308"
+          ],
+          "truck": "south-1"
+        },
+        {
+          "id": "SO-1032",
+          "at": 3960,
+          "skus": [
+            "SKU-0017",
+            "SKU-0122",
+            "SKU-0380",
+            "SKU-0305"
+          ],
+          "truck": "south-1"
+        },
+        {
+          "id": "SO-1033",
+          "at": 4080,
+          "skus": [
+            "SKU-0234",
+            "SKU-0334",
+            "SKU-0216"
+          ],
+          "truck": "south-1"
+        },
+        {
+          "id": "SO-1035",
+          "at": 4260,
+          "skus": [
+            "SKU-0172",
+            "SKU-0107",
+            "SKU-0067",
+            "SKU-0375"
+          ],
+          "truck": "south-1"
+        },
+        {
+          "id": "SO-1036",
+          "at": 4380,
+          "skus": [
+            "SKU-0055",
+            "SKU-0087",
+            "SKU-0223",
+            "SKU-0191"
+          ],
+          "truck": "south-1"
+        },
+        {
+          "id": "SO-1037",
+          "at": 4440,
+          "skus": [
+            "SKU-0216"
+          ],
+          "truck": "south-1"
+        },
+        {
+          "id": "SO-1038",
+          "at": 4560,
+          "skus": [
+            "SKU-0233",
+            "SKU-0318"
+          ],
+          "truck": "south-1"
+        },
+        {
+          "id": "SO-1039",
+          "at": 4680,
+          "skus": [
+            "SKU-0233",
+            "SKU-0250",
+            "SKU-0353",
+            "SKU-0374",
+            "SKU-0163"
+          ],
+          "truck": "south-1"
+        },
+        {
+          "id": "SO-1040",
+          "at": 4860,
+          "skus": [
+            "SKU-0150",
+            "SKU-0241",
+            "SKU-0207"
+          ],
+          "truck": "south-1"
+        },
+        {
+          "id": "SO-1041",
+          "at": 4980,
+          "skus": [
+            "SKU-0194"
+          ],
+          "truck": "south-1"
+        },
+        {
+          "id": "SO-1042",
+          "at": 5160,
+          "skus": [
+            "SKU-0322",
+            "SKU-0256"
+          ],
+          "truck": "south-1"
+        },
+        {
+          "id": "SO-1043",
+          "at": 5340,
+          "skus": [
+            "SKU-0046",
+            "SKU-0252"
+          ],
+          "truck": "south-1"
+        },
+        {
+          "id": "SO-1044",
+          "at": 5460,
+          "skus": [
+            "SKU-0281",
+            "SKU-0258",
+            "SKU-0185",
+            "SKU-0033",
+            "SKU-0397"
+          ],
+          "truck": "south-1"
+        },
+        {
+          "id": "SO-1045",
+          "at": 5580,
+          "skus": [
+            "SKU-0340",
+            "SKU-0018",
+            "SKU-0389",
+            "SKU-0157",
+            "SKU-0187"
+          ],
+          "truck": "south-1"
+        },
+        {
+          "id": "SO-1046",
+          "at": 5700,
+          "skus": [
+            "SKU-0136",
+            "SKU-0395",
+            "SKU-0354",
+            "SKU-0367"
+          ],
+          "truck": "south-1"
+        },
+        {
+          "id": "SO-1047",
+          "at": 5880,
+          "skus": [
+            "SKU-0333",
+            "SKU-0092",
+            "SKU-0298"
+          ],
+          "truck": "south-1"
+        },
+        {
+          "id": "SO-1048",
+          "at": 5940,
+          "skus": [
+            "SKU-0281",
+            "SKU-0397",
+            "SKU-0129",
+            "SKU-0167"
+          ],
+          "truck": "south-1"
+        },
+        {
+          "id": "SO-1049",
+          "at": 6060,
+          "skus": [
+            "SKU-0148",
+            "SKU-0257",
+            "SKU-0332",
+            "SKU-0345"
+          ],
+          "truck": "south-1"
+        },
+        {
+          "id": "SO-1050",
+          "at": 6180,
+          "skus": [
+            "SKU-0141",
+            "SKU-0330",
+            "SKU-0177"
+          ],
+          "truck": "south-1"
+        },
+        {
+          "id": "SO-1051",
+          "at": 6360,
+          "skus": [
+            "SKU-0089",
+            "SKU-0353",
+            "SKU-0231"
+          ],
+          "truck": "north-2"
+        },
+        {
+          "id": "SO-1052",
+          "at": 6540,
+          "skus": [
+            "SKU-0266",
+            "SKU-0073",
+            "SKU-0272"
+          ],
+          "truck": "north-2"
+        },
+        {
+          "id": "SO-1053",
+          "at": 6600,
+          "skus": [
+            "SKU-0186",
+            "SKU-0245"
+          ],
+          "truck": "north-2"
+        },
+        {
+          "id": "SO-1054",
+          "at": 6780,
+          "skus": [
+            "SKU-0369"
+          ],
+          "truck": "north-2"
+        },
+        {
+          "id": "SO-1055",
+          "at": 6900,
+          "skus": [
+            "SKU-0316",
+            "SKU-0400"
+          ],
+          "truck": "north-2"
+        },
+        {
+          "id": "SO-1056",
+          "at": 7140,
+          "skus": [
+            "SKU-0155",
+            "SKU-0320",
+            "SKU-0284",
+            "SKU-0397"
+          ],
+          "truck": "north-2"
+        },
+        {
+          "id": "SO-1057",
+          "at": 7260,
+          "skus": [
+            "SKU-0101"
+          ],
+          "truck": "north-2"
+        },
+        {
+          "id": "SO-1058",
+          "at": 7320,
+          "skus": [
+            "SKU-0226",
+            "SKU-0320",
+            "SKU-0333",
+            "SKU-0093",
+            "SKU-0113"
+          ],
+          "truck": "north-2"
+        },
+        {
+          "id": "SO-1059",
+          "at": 7440,
+          "skus": [
+            "SKU-0242"
+          ],
+          "truck": "north-2"
+        },
+        {
+          "id": "SO-1060",
+          "at": 7560,
+          "skus": [
+            "SKU-0028",
+            "SKU-0069"
+          ],
+          "truck": "north-2"
+        },
+        {
+          "id": "SO-1061",
+          "at": 7680,
+          "skus": [
+            "SKU-0093",
+            "SKU-0248",
+            "SKU-0100"
+          ],
+          "truck": "north-2"
+        },
+        {
+          "id": "SO-1062",
+          "at": 7860,
+          "skus": [
+            "SKU-0213"
+          ],
+          "truck": "north-2"
+        },
+        {
+          "id": "SO-1063",
+          "at": 8040,
+          "skus": [
+            "SKU-0195",
+            "SKU-0340",
+            "SKU-0314"
+          ],
+          "truck": "north-2"
+        },
+        {
+          "id": "SO-1064",
+          "at": 8100,
+          "skus": [
+            "SKU-0105",
+            "SKU-0122",
+            "SKU-0368",
+            "SKU-0192",
+            "SKU-0001"
+          ],
+          "truck": "north-2"
+        },
+        {
+          "id": "SO-1065",
+          "at": 8280,
+          "skus": [
+            "SKU-0143",
+            "SKU-0210",
+            "SKU-0059",
+            "SKU-0353"
+          ],
+          "truck": "north-2"
+        },
+        {
+          "id": "SO-1066",
+          "at": 8460,
+          "skus": [
+            "SKU-0019",
+            "SKU-0282",
+            "SKU-0315"
+          ],
+          "truck": "north-2"
+        },
+        {
+          "id": "SO-1067",
+          "at": 8580,
+          "skus": [
+            "SKU-0152"
+          ],
+          "truck": "north-2"
+        },
+        {
+          "id": "SO-1068",
+          "at": 8820,
+          "skus": [
+            "SKU-0174",
+            "SKU-0298",
+            "SKU-0151",
+            "SKU-0181",
+            "SKU-0067"
+          ],
+          "truck": "north-2"
+        },
+        {
+          "id": "SO-1069",
+          "at": 8940,
+          "skus": [
+            "SKU-0289",
+            "SKU-0329",
+            "SKU-0276",
+            "SKU-0190"
+          ],
+          "truck": "north-2"
+        },
+        {
+          "id": "SO-1070",
+          "at": 9120,
+          "skus": [
+            "SKU-0081",
+            "SKU-0306"
+          ],
+          "truck": "north-2"
+        },
+        {
+          "id": "SO-1071",
+          "at": 9300,
+          "skus": [
+            "SKU-0245",
+            "SKU-0102",
+            "SKU-0069",
+            "SKU-0312",
+            "SKU-0047"
+          ],
+          "truck": "north-2"
+        },
+        {
+          "id": "SO-1072",
+          "at": 9420,
+          "skus": [
+            "SKU-0196"
+          ],
+          "truck": "north-2"
+        },
+        {
+          "id": "SO-1073",
+          "at": 9540,
+          "skus": [
+            "SKU-0290",
+            "SKU-0315",
+            "SKU-0277"
+          ],
+          "truck": "north-2"
+        },
+        {
+          "id": "SO-1074",
+          "at": 9600,
+          "skus": [
+            "SKU-0323",
+            "SKU-0289",
+            "SKU-0193"
+          ],
+          "truck": "north-2"
+        },
+        {
+          "id": "SO-1075",
+          "at": 9780,
+          "skus": [
+            "SKU-0116",
+            "SKU-0253",
+            "SKU-0150",
+            "SKU-0246"
+          ],
+          "truck": "north-2"
+        },
+        {
+          "id": "SO-1076",
+          "at": 9960,
+          "skus": [
+            "SKU-0082",
+            "SKU-0306",
+            "SKU-0305",
+            "SKU-0134"
+          ],
+          "truck": "south-2"
+        },
+        {
+          "id": "SO-1077",
+          "at": 10080,
+          "skus": [
+            "SKU-0129",
+            "SKU-0213",
+            "SKU-0011",
+            "SKU-0164"
+          ],
+          "truck": "south-2"
+        },
+        {
+          "id": "SO-1078",
+          "at": 10200,
+          "skus": [
+            "SKU-0147",
+            "SKU-0074",
+            "SKU-0245",
+            "SKU-0013"
+          ],
+          "truck": "south-2"
+        },
+        {
+          "id": "SO-1079",
+          "at": 10320,
+          "skus": [
+            "SKU-0228",
+            "SKU-0126",
+            "SKU-0151",
+            "SKU-0021",
+            "SKU-0070"
+          ],
+          "truck": "south-2"
+        },
+        {
+          "id": "SO-1080",
+          "at": 10500,
+          "skus": [
+            "SKU-0246"
+          ],
+          "truck": "south-2"
+        },
+        {
+          "id": "SO-1081",
+          "at": 10680,
+          "skus": [
+            "SKU-0141",
+            "SKU-0125",
+            "SKU-0243",
+            "SKU-0019",
+            "SKU-0126"
+          ],
+          "truck": "south-2"
+        },
+        {
+          "id": "SO-1082",
+          "at": 10860,
+          "skus": [
+            "SKU-0080",
+            "SKU-0370",
+            "SKU-0147"
+          ],
+          "truck": "south-2"
+        },
+        {
+          "id": "SO-1083",
+          "at": 10980,
+          "skus": [
+            "SKU-0312",
+            "SKU-0244",
+            "SKU-0266",
+            "SKU-0331"
+          ],
+          "truck": "south-2"
+        },
+        {
+          "id": "SO-1084",
+          "at": 11100,
+          "skus": [
+            "SKU-0390"
+          ],
+          "truck": "south-2"
+        },
+        {
+          "id": "SO-1085",
+          "at": 11160,
+          "skus": [
+            "SKU-0145",
+            "SKU-0274",
+            "SKU-0363"
+          ],
+          "truck": "south-2"
+        },
+        {
+          "id": "SO-1086",
+          "at": 11340,
+          "skus": [
+            "SKU-0152",
+            "SKU-0375",
+            "SKU-0272",
+            "SKU-0014",
+            "SKU-0238"
+          ],
+          "truck": "south-2"
+        },
+        {
+          "id": "SO-1087",
+          "at": 11460,
+          "skus": [
+            "SKU-0350",
+            "SKU-0382",
+            "SKU-0303"
+          ],
+          "truck": "south-2"
+        },
+        {
+          "id": "SO-1088",
+          "at": 11580,
+          "skus": [
+            "SKU-0002"
+          ],
+          "truck": "south-2"
+        },
+        {
+          "id": "SO-1089",
+          "at": 11700,
+          "skus": [
+            "SKU-0234",
+            "SKU-0352",
+            "SKU-0056",
+            "SKU-0352",
+            "SKU-0280"
+          ],
+          "truck": "south-2"
+        },
+        {
+          "id": "SO-1090",
+          "at": 11820,
+          "skus": [
+            "SKU-0220"
+          ],
+          "truck": "south-2"
+        },
+        {
+          "id": "SO-1091",
+          "at": 11940,
+          "skus": [
+            "SKU-0295",
+            "SKU-0353",
+            "SKU-0363",
+            "SKU-0324",
+            "SKU-0333"
+          ],
+          "truck": "south-2"
+        },
+        {
+          "id": "SO-1092",
+          "at": 12120,
+          "skus": [
+            "SKU-0244",
+            "SKU-0201",
+            "SKU-0350",
+            "SKU-0369"
+          ],
+          "truck": "south-2"
+        },
+        {
+          "id": "SO-1093",
+          "at": 12240,
+          "skus": [
+            "SKU-0239",
+            "SKU-0389",
+            "SKU-0034"
+          ],
+          "truck": "south-2"
+        },
+        {
+          "id": "SO-1094",
+          "at": 12420,
+          "skus": [
+            "SKU-0356"
+          ],
+          "truck": "south-2"
+        },
+        {
+          "id": "SO-1095",
+          "at": 12540,
+          "skus": [
+            "SKU-0147",
+            "SKU-0332",
+            "SKU-0400",
+            "SKU-0242",
+            "SKU-0160"
+          ],
+          "truck": "south-2"
+        },
+        {
+          "id": "SO-1096",
+          "at": 12660,
+          "skus": [
+            "SKU-0245",
+            "SKU-0356"
+          ],
+          "truck": "south-2"
+        },
+        {
+          "id": "SO-1097",
+          "at": 12840,
+          "skus": [
+            "SKU-0170",
+            "SKU-0276",
+            "SKU-0079",
+            "SKU-0218"
+          ],
+          "truck": "south-2"
+        },
+        {
+          "id": "SO-1098",
+          "at": 13080,
+          "skus": [
+            "SKU-0036"
+          ],
+          "truck": "south-2"
+        },
+        {
+          "id": "SO-1099",
+          "at": 13200,
+          "skus": [
+            "SKU-0044",
+            "SKU-0033",
+            "SKU-0340"
+          ],
+          "truck": "south-2"
+        },
+        {
+          "id": "SO-1100",
+          "at": 13260,
+          "skus": [
+            "SKU-0370",
+            "SKU-0220",
+            "SKU-0036"
+          ],
+          "truck": "south-2"
+        },
+        {
+          "id": "SO-1101",
+          "at": 13380,
+          "skus": [
+            "SKU-0026",
+            "SKU-0064",
+            "SKU-0063",
+            "SKU-0113"
+          ],
+          "truck": "south-2"
+        },
+        {
+          "id": "SO-1102",
+          "at": 13500,
+          "skus": [
+            "SKU-0150",
+            "SKU-0362"
+          ],
+          "truck": "north-3"
+        },
+        {
+          "id": "SO-1103",
+          "at": 13680,
+          "skus": [
+            "SKU-0094",
+            "SKU-0313"
+          ],
+          "truck": "north-3"
+        },
+        {
+          "id": "SO-1104",
+          "at": 13800,
+          "skus": [
+            "SKU-0083",
+            "SKU-0035",
+            "SKU-0319",
+            "SKU-0110"
+          ],
+          "truck": "north-3"
+        },
+        {
+          "id": "SO-1105",
+          "at": 13860,
+          "skus": [
+            "SKU-0056",
+            "SKU-0339",
+            "SKU-0195",
+            "SKU-0382",
+            "SKU-0037"
+          ],
+          "truck": "north-3"
+        },
+        {
+          "id": "SO-1106",
+          "at": 13980,
+          "skus": [
+            "SKU-0293"
+          ],
+          "truck": "north-3"
+        },
+        {
+          "id": "SO-1107",
+          "at": 14040,
+          "skus": [
+            "SKU-0320",
+            "SKU-0069",
+            "SKU-0006",
+            "SKU-0222"
+          ],
+          "truck": "north-3"
+        },
+        {
+          "id": "SO-1108",
+          "at": 14160,
+          "skus": [
+            "SKU-0351",
+            "SKU-0308",
+            "SKU-0251"
+          ],
+          "truck": "north-3"
+        },
+        {
+          "id": "SO-1109",
+          "at": 14340,
+          "skus": [
+            "SKU-0336",
+            "SKU-0192",
+            "SKU-0029"
+          ],
+          "truck": "north-3"
+        },
+        {
+          "id": "SO-1110",
+          "at": 14400,
+          "skus": [
+            "SKU-0078",
+            "SKU-0292",
+            "SKU-0324"
+          ],
+          "truck": "north-3"
+        },
+        {
+          "id": "SO-1111",
+          "at": 14640,
+          "skus": [
+            "SKU-0285",
+            "SKU-0282",
+            "SKU-0318"
+          ],
+          "truck": "north-3"
+        },
+        {
+          "id": "SO-1112",
+          "at": 14760,
+          "skus": [
+            "SKU-0033",
+            "SKU-0283",
+            "SKU-0121"
+          ],
+          "truck": "north-3"
+        },
+        {
+          "id": "SO-1113",
+          "at": 14880,
+          "skus": [
+            "SKU-0265",
+            "SKU-0069",
+            "SKU-0121"
+          ],
+          "truck": "north-3"
+        },
+        {
+          "id": "SO-1114",
+          "at": 15000,
+          "skus": [
+            "SKU-0378",
+            "SKU-0200",
+            "SKU-0092",
+            "SKU-0068"
+          ],
+          "truck": "north-3"
+        },
+        {
+          "id": "SO-1115",
+          "at": 15060,
+          "skus": [
+            "SKU-0044",
+            "SKU-0294",
+            "SKU-0342"
+          ],
+          "truck": "north-3"
+        },
+        {
+          "id": "SO-1116",
+          "at": 15120,
+          "skus": [
+            "SKU-0064"
+          ],
+          "truck": "north-3"
+        },
+        {
+          "id": "SO-1117",
+          "at": 15360,
+          "skus": [
+            "SKU-0233",
+            "SKU-0123",
+            "SKU-0200",
+            "SKU-0237",
+            "SKU-0246"
+          ],
+          "truck": "north-3"
+        },
+        {
+          "id": "SO-1118",
+          "at": 15480,
+          "skus": [
+            "SKU-0272"
+          ],
+          "truck": "north-3"
+        },
+        {
+          "id": "SO-1119",
+          "at": 15540,
+          "skus": [
+            "SKU-0372",
+            "SKU-0197",
+            "SKU-0028",
+            "SKU-0078",
+            "SKU-0220"
+          ],
+          "truck": "north-3"
+        },
+        {
+          "id": "SO-1120",
+          "at": 15660,
+          "skus": [
+            "SKU-0043"
+          ],
+          "truck": "north-3"
+        },
+        {
+          "id": "SO-1121",
+          "at": 15840,
+          "skus": [
+            "SKU-0072",
+            "SKU-0360"
+          ],
+          "truck": "north-3"
+        },
+        {
+          "id": "SO-1122",
+          "at": 16020,
+          "skus": [
+            "SKU-0121",
+            "SKU-0149",
+            "SKU-0171"
+          ],
+          "truck": "north-3"
+        },
+        {
+          "id": "SO-1123",
+          "at": 16140,
+          "skus": [
+            "SKU-0194",
+            "SKU-0070",
+            "SKU-0371",
+            "SKU-0184"
+          ],
+          "truck": "north-3"
+        },
+        {
+          "id": "SO-1124",
+          "at": 16260,
+          "skus": [
+            "SKU-0186",
+            "SKU-0265",
+            "SKU-0019",
+            "SKU-0304"
+          ],
+          "truck": "north-3"
+        },
+        {
+          "id": "SO-1125",
+          "at": 16380,
+          "skus": [
+            "SKU-0203",
+            "SKU-0033"
+          ],
+          "truck": "north-3"
+        },
+        {
+          "id": "SO-1126",
+          "at": 16500,
+          "skus": [
+            "SKU-0017"
+          ],
+          "truck": "north-3"
+        },
+        {
+          "id": "SO-1127",
+          "at": 16620,
+          "skus": [
+            "SKU-0101",
+            "SKU-0021"
+          ],
+          "truck": "north-3"
+        },
+        {
+          "id": "SO-1128",
+          "at": 16800,
+          "skus": [
+            "SKU-0339",
+            "SKU-0390",
+            "SKU-0179",
+            "SKU-0001"
+          ],
+          "truck": "north-3"
+        },
+        {
+          "id": "SO-1129",
+          "at": 16920,
+          "skus": [
+            "SKU-0154",
+            "SKU-0318",
+            "SKU-0220",
+            "SKU-0166"
+          ],
+          "truck": "north-3"
+        },
+        {
+          "id": "SO-1130",
+          "at": 17100,
+          "skus": [
+            "SKU-0052",
+            "SKU-0099",
+            "SKU-0080",
+            "SKU-0335"
+          ],
+          "truck": "south-3"
+        },
+        {
+          "id": "SO-1131",
+          "at": 17220,
+          "skus": [
+            "SKU-0192"
+          ],
+          "truck": "south-3"
+        },
+        {
+          "id": "SO-1132",
+          "at": 17400,
+          "skus": [
+            "SKU-0078",
+            "SKU-0283",
+            "SKU-0131",
+            "SKU-0057"
+          ],
+          "truck": "south-3"
+        },
+        {
+          "id": "SO-1133",
+          "at": 17520,
+          "skus": [
+            "SKU-0385",
+            "SKU-0147"
+          ],
+          "truck": "south-3"
+        },
+        {
+          "id": "SO-1134",
+          "at": 17640,
+          "skus": [
+            "SKU-0247"
+          ],
+          "truck": "south-3"
+        },
+        {
+          "id": "SO-1135",
+          "at": 17700,
+          "skus": [
+            "SKU-0386",
+            "SKU-0189",
+            "SKU-0162"
+          ],
+          "truck": "south-3"
+        },
+        {
+          "id": "SO-1136",
+          "at": 17760,
+          "skus": [
+            "SKU-0345"
+          ],
+          "truck": "south-3"
+        },
+        {
+          "id": "SO-1137",
+          "at": 17940,
+          "skus": [
+            "SKU-0080",
+            "SKU-0061",
+            "SKU-0343",
+            "SKU-0167"
+          ],
+          "truck": "south-3"
+        },
+        {
+          "id": "SO-1138",
+          "at": 18060,
+          "skus": [
+            "SKU-0346",
+            "SKU-0123",
+            "SKU-0374",
+            "SKU-0084"
+          ],
+          "truck": "south-3"
+        },
+        {
+          "id": "SO-1139",
+          "at": 18180,
+          "skus": [
+            "SKU-0366",
+            "SKU-0013"
+          ],
+          "truck": "south-3"
+        },
+        {
+          "id": "SO-1140",
+          "at": 18300,
+          "skus": [
+            "SKU-0317"
+          ],
+          "truck": "south-3"
+        },
+        {
+          "id": "SO-1141",
+          "at": 18420,
+          "skus": [
+            "SKU-0349",
+            "SKU-0160",
+            "SKU-0095"
+          ],
+          "truck": "south-3"
+        },
+        {
+          "id": "SO-1142",
+          "at": 18600,
+          "skus": [
+            "SKU-0145",
+            "SKU-0035",
+            "SKU-0375"
+          ],
+          "truck": "south-3"
+        },
+        {
+          "id": "SO-1143",
+          "at": 18780,
+          "skus": [
+            "SKU-0398",
+            "SKU-0124"
+          ],
+          "truck": "south-3"
+        },
+        {
+          "id": "SO-1144",
+          "at": 18900,
+          "skus": [
+            "SKU-0023",
+            "SKU-0331"
+          ],
+          "truck": "south-3"
+        },
+        {
+          "id": "SO-1145",
+          "at": 19080,
+          "skus": [
+            "SKU-0004",
+            "SKU-0237",
+            "SKU-0032"
+          ],
+          "truck": "south-3"
+        },
+        {
+          "id": "SO-1146",
+          "at": 19260,
+          "skus": [
+            "SKU-0087",
+            "SKU-0024",
+            "SKU-0018",
+            "SKU-0281"
+          ],
+          "truck": "south-3"
+        },
+        {
+          "id": "SO-1147",
+          "at": 19440,
+          "skus": [
+            "SKU-0180",
+            "SKU-0049",
+            "SKU-0367",
+            "SKU-0037",
+            "SKU-0122"
+          ],
+          "truck": "south-3"
+        },
+        {
+          "id": "SO-1148",
+          "at": 19620,
+          "skus": [
+            "SKU-0242"
+          ],
+          "truck": "south-3"
+        },
+        {
+          "id": "SO-1149",
+          "at": 19680,
+          "skus": [
+            "SKU-0330",
+            "SKU-0026"
+          ],
+          "truck": "south-3"
+        },
+        {
+          "id": "SO-1150",
+          "at": 19860,
+          "skus": [
+            "SKU-0031",
+            "SKU-0025",
+            "SKU-0131",
+            "SKU-0209"
+          ],
+          "truck": "south-3"
+        },
+        {
+          "id": "SO-1151",
+          "at": 20040,
+          "skus": [
+            "SKU-0328",
+            "SKU-0027",
+            "SKU-0020"
+          ],
+          "truck": "south-3"
+        },
+        {
+          "id": "SO-1152",
+          "at": 20160,
+          "skus": [
+            "SKU-0357",
+            "SKU-0261"
+          ],
+          "truck": "south-3"
+        },
+        {
+          "id": "SO-1153",
+          "at": 20340,
+          "skus": [
+            "SKU-0273",
+            "SKU-0120"
+          ],
+          "truck": "south-3"
+        },
+        {
+          "id": "SO-1154",
+          "at": 20400,
+          "skus": [
+            "SKU-0056",
+            "SKU-0045",
+            "SKU-0278"
+          ],
+          "truck": "south-3"
+        },
+        {
+          "id": "SO-1155",
+          "at": 20520,
+          "skus": [
+            "SKU-0039",
+            "SKU-0374",
+            "SKU-0110",
+            "SKU-0320",
+            "SKU-0009"
+          ],
+          "truck": "south-3"
+        },
+        {
+          "id": "SO-1156",
+          "at": 20700,
+          "skus": [
+            "SKU-0184",
+            "SKU-0250",
+            "SKU-0217",
+            "SKU-0293",
+            "SKU-0394"
+          ],
+          "truck": "north-4"
+        },
+        {
+          "id": "SO-1157",
+          "at": 20820,
+          "skus": [
+            "SKU-0321",
+            "SKU-0068",
+            "SKU-0372",
+            "SKU-0007",
+            "SKU-0388"
+          ],
+          "truck": "north-4"
+        },
+        {
+          "id": "SO-1158",
+          "at": 21000,
+          "skus": [
+            "SKU-0115",
+            "SKU-0284",
+            "SKU-0060",
+            "SKU-0072"
+          ],
+          "truck": "north-4"
+        },
+        {
+          "id": "SO-1159",
+          "at": 21120,
+          "skus": [
+            "SKU-0045",
+            "SKU-0400",
+            "SKU-0396",
+            "SKU-0135"
+          ],
+          "truck": "north-4"
+        },
+        {
+          "id": "SO-1160",
+          "at": 21300,
+          "skus": [
+            "SKU-0068",
+            "SKU-0067",
+            "SKU-0275"
+          ],
+          "truck": "north-4"
+        }
+      ],
+      "area": "picks",
+      "shipping": "ship"
+    }
+  ],
+  "kpis": [
+    {
+      "name": "Orders shipped",
+      "count": "ship.shipped"
+    },
+    {
+      "name": "Shipped late",
+      "count": "ship.late"
+    },
+    {
+      "name": "Moved to a later truck",
+      "count": "ship.moved"
+    },
+    {
+      "name": "No truck left for it",
+      "count": "ship.unplanned"
+    },
+    {
+      "name": "Lines picked / h",
+      "rate": "picks.lines"
+    }
+  ]
+}

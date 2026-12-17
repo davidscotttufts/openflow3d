@@ -1,0 +1,10 @@
+import * as S from '../dist/scenario/equipment.js';
+const base=(c,b,x={})=>({openebf:'0.1',id:'t.x',version:'1.0.0',name:'n',class:c,behaviour:b,basis:{source:'s',confidence:'estimate'},...x});
+const v=(n,r)=>console.log(n,'=>',S.validateEquipment(r).map(i=>i.path+': '+i.message).join(' | ').slice(0,260)||'ok');
+v('good',base('conveyor',{speed:.5}));v('neg',base('conveyor',{speed:-1}));v('unknown',base('conveyor',{sped:1}));v('fixed',base('conveyor',{accumulation:'zero'}));
+v('validity out',base('conveyor',{speed:3},{validity:{speed:[.1,1.5]}}));v('validity on edge',base('conveyor',{speed:1.5},{validity:{speed:[.1,1.5]}}));v('mtbf',base('station',{cycleTime:4},{failures:[{mtbf:{distribution:'normal',mean:1,sd:5},mttr:-1}]}));v('proto',base('toString',{a:1}));v('null',null);
+const sc={version:1,duration:600,nodes:[{type:'track',id:'m1',path:{start:[0,0,0],segments:[{straight:5}]},speed:1,exits:['k']},{type:'track',id:'m2',path:{start:[0,0,3],segments:[{straight:5}]},exits:['k']},{type:'sink',id:'k'},{type:'source',id:'s',output:'m1',interval:9}]};
+const t=(n,f)=>{try{console.log(n,'=>',f())}catch(e){console.log(n,'THROWS',e.message.slice(0,200))}};
+const before=JSON.stringify(sc);const rec=base('conveyor',{speed:.5,routing:{whenBlocked:'recirculate'}},{failures:[{mtbf:{distribution:'exponential',mean:100},mttr:10}]});
+t('apply',()=>{const a=S.applyEquipment(sc,[rec],{'m*':'t.x'});const twice=S.applyEquipment(a.scenario,[rec],{'m*':'t.x'});return JSON.stringify(a.changes)+' again '+twice.changes.length+' input kept '+(JSON.stringify(sc)===before)+' '+S.equipmentConformance(a.scenario,[rec]).map(x=>x.status)+' '+S.equipmentConformance(a.scenario,[{...rec,name:'z'}]).map(x=>x.status)});
+t('no match',()=>S.applyEquipment(sc,[rec],{'zz*':'t.x'}));t('wrong type',()=>S.applyEquipment(sc,[rec],{k:'t.x'}));

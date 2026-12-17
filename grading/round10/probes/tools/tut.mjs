@@ -1,0 +1,11 @@
+import {Path,Simulation,Sink,Source,Station,vec3} from '../dist/core/index.js';
+console.warn=()=>{};
+const go=(seed,xs,iv)=>{const sim=new Simulation({seed,streams:process.argv[2]});const H=.8;const done=new Sink(sim,{id:'done'});
+const st=xs.map((x,i)=>new Station(sim,{id:`pick${i+1}`,position:vec3(x,H,2.2),processTime:(_l,s)=>20+s.rng.next()*20,output:sim.track({id:`out${i+1}`,path:Path.line(vec3(x,H,2.9),vec3(x,H,5))}).connect(done)}));
+const sp=xs.map((x,i)=>sim.track({id:`spur${i+1}`,path:Path.line(vec3(x,H,0),vec3(x,H,1.6))}).connect(st[i]));
+const pr=(l,t)=>t.exits.find(e=>e.canAccept(l))??null;
+const sg=xs.map((x,i)=>sim.track({id:`main${i+1}`,path:Path.line(vec3(i?xs[i-1]:0,H,0),vec3(x,H,0)),speed:.6,router:pr}));
+sg.forEach((s,i)=>s.connect(sp[i],...(sg[i+1]?[sg[i+1]]:[])));
+new Source(sim,{id:'arrivals',output:sg[0],interval:s=>s.rng.exp(iv)});sim.run(3600);
+return [sim.metrics.count('done.consumed'),sim.metrics.count('arrivals.blocked'),...st.map(s=>Math.round(s.utilisation()*100))].join(' ')};
+for(const [n,xs,iv] of [['3',[3,6,9],8],['4',[3,6,9,12],8],['5s',[3,6,9],5]])for(const s of [1,2,3])console.log(n,s,go(s,xs,iv));

@@ -1,0 +1,52 @@
+{
+  "load:tote": {
+    "src": "mm.glb",
+    "scale": 0.001,
+    "offset": [
+      -0.4,
+      0,
+      -0.4
+    ]
+  },
+  "operator": {
+    "src": "zup.glb",
+    "up": "z",
+    "offset": [
+      -0.6,
+      0,
+      0.4
+    ]
+  },
+  "station": {
+    "src": "rot.glb",
+    "up": "z",
+    "offset": [
+      -1,
+      0,
+      -1.5
+    ]
+  },
+  "load:carton": {
+    "src": "neg.glb",
+    "scale": 0.001,
+    "up": "z"
+  },
+  "node:pack": {
+    "src": "mm.glb",
+    "scale": 0.001,
+    "offset": [
+      -0.4,
+      0,
+      -0.4
+    ]
+  },
+  "vehicle:amr": {
+    "src": "mm.glb",
+    "scale": 0.001,
+    "offset": [
+      -0.4,
+      0,
+      -0.4
+    ]
+  }
+}

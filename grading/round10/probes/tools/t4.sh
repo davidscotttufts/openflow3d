@@ -1,0 +1,4 @@
+rm -f m.json
+for a in "load:tote mm.glb" "operator zup.glb --up z" "station rot.glb" "load tiny.glb" "load:carton neg.glb --units mm --up z" "node:pack mm.glb --scenario line.json" "node:pak mm.glb --scenario line.json" "vehicle:amr mm.glb --scenario line.json" "operater mm.glb" "load:tote mm.glb --scale 0" "load:tote nofile.glb" "load:tote line.json"; do echo "\$ $a"; ./o models add $a --models m.json 2>&1 | grep -v "Check the pic" | cut -c1-300; done
+cat m.json; ./o build line.json --models m.json -o p.html | tail -3 ; ./o assets inspect rot.glb zup.glb | cut -c1-200; ./o assets inspect mm.glb rot.glb --json | python3 -c "import json,sys; json.load(sys.stdin)" 2>&1 | tail -1
+echo '{"load:tote":{"src":"mm.glb","tint":false,"scale":5}}' > m2.json; ./o models add load:tote mm.glb --models m2.json; cat m2.json; echo '[1]' > m3.json;  ./o models add load:tote mm.glb --models m3.json

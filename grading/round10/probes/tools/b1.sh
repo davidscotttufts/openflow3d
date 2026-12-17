@@ -1,0 +1,6 @@
+B=_grade/brk.sh
+$B src/scenario/replicate.ts "significant: n > 1 && (diff.low > 0 || diff.high < 0)" "significant: n > 1 && (diff.low > 0 || diff.high > 0)" test/phase0.test.ts test/r2-tools.test.ts test/r3-tools.test.ts test/warmup.test.ts test/core-r9.test.ts test/cli.test.ts test/r6-ai.test.ts test/bench-pins.test.ts test/try-changes.test.ts
+$B src/scenario/replicate.ts "2.776, 2.571, 2.447" "2.776, 2.371, 2.447" test/phase0.test.ts test/r5-tools.test.ts test/r7-tools-fix.test.ts test/r9-tools.test.ts test/sweep.test.ts test/batch.test.ts test/warmup.test.ts test/proof.test.ts test/operations-compare.test.ts test/try-changes.test.ts
+$B src/scenario/sweep.ts "if (p.keepsUp) knee = p.load;" "if (p.keepsUp) knee = p.load; else break;" test/sweep.test.ts test/r2-tools.test.ts test/r7-tools.test.ts
+$B src/scenario/layout.ts "1 / 64 ? [nz, 0, -nx]" "1 / 64 ? [1, 0, -nx]" test/r7-tools.test.ts
+$B src/scenario/schema.ts "spacing: { type: 'number', minimum: 0, maximum: 100," "spacing: { type: 'number', minimum: 1, maximum: 100," test/operations-file.test.ts test/r3-tools.test.ts test/r5-tools.test.ts test/r7-tools.test.ts test/validate-r7.test.ts test/validate-schema.test.ts test/scenario.test.ts test/scenarios.test.ts test/standalone-tools.test.ts

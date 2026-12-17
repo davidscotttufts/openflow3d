@@ -1,0 +1,5 @@
+{"version":1,"name":"bursts","duration":28800,"nodes":[
+{"type":"source","id":"in","output":"belt","interval":{"choice":[[2,0.95],[400,0.05]]}},
+{"type":"track","id":"belt","path":{"start":[0,0.8,0],"segments":[{"straight":30}]},"exits":["pack"]},
+{"type":"station","id":"pack","position":[31,0.8,0],"processTime":5,"output":"out"},
+{"type":"sink","id":"out"}],"kpis":[{"name":"Out/h","rate":"out.consumed"}]}

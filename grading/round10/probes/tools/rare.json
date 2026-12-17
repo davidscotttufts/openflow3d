@@ -1,0 +1,5 @@
+{"version":1,"name":"rare","duration":28800,"nodes":[
+{"type":"source","id":"in","output":"belt","interval":60},
+{"type":"track","id":"belt","path":{"start":[0,0.8,0],"segments":[{"straight":60}]},"exits":["pack"]},
+{"type":"station","id":"pack","position":[61,0.8,0],"processTime":{"choice":[[5,0.995],[1800,0.005]]},"output":"out"},
+{"type":"sink","id":"out"}],"kpis":[{"name":"Out/h","rate":"out.consumed"}]}

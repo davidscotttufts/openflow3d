@@ -1,0 +1,5282 @@
+[
+  {
+    "file": "line.json",
+    "status": "pass",
+    "seed": 1,
+    "duration": 100,
+    "checks": [
+      {
+        "name": "valid",
+        "status": "pass",
+        "detail": "The scenario is valid."
+      },
+      {
+        "name": "KPI names",
+        "status": "pass",
+        "detail": "Every KPI reads something the simulation records."
+      },
+      {
+        "name": "conservation",
+        "status": "pass",
+        "detail": "11 created = 3 in the system + 8 into sinks.",
+        "values": {
+          "created": 11,
+          "inSystem": 3,
+          "consumed": 8,
+          "removedElsewhere": 0
+        }
+      },
+      {
+        "name": "Little's law",
+        "status": "pass",
+        "detail": "Mean loads in the system 3.714; throughput × mean time in system = 3.018 (288/h × 37.73 s), plus 3 still inside.",
+        "values": {
+          "meanInSystem": 3.714,
+          "throughputPerHour": 288,
+          "meanTimeInSystem": 37.73,
+          "loadSeconds": 371.36,
+          "expectedLoadSeconds": 371.291
+        }
+      },
+      {
+        "name": "keeping up",
+        "status": "skip",
+        "detail": "The run is too short to see a trend."
+      },
+      {
+        "name": "arrivals turned away",
+        "status": "pass",
+        "detail": "No source dropped an arrival."
+      },
+      {
+        "name": "utilisation",
+        "status": "pass",
+        "detail": "Every busy share is between 0 and 100%."
+      },
+      {
+        "name": "KPIs",
+        "status": "pass",
+        "detail": "2 KPIs are finite numbers."
+      },
+      {
+        "name": "reachable",
+        "status": "pass",
+        "detail": "Every load could be routed towards its destination."
+      },
+      {
+        "name": "connected",
+        "status": "pass",
+        "detail": "Every track and station a conveyor feeds starts at that conveyor's end."
+      },
+      {
+        "name": "sinks reached",
+        "status": "pass",
+        "detail": "All 1 sinks received loads."
+      },
+      {
+        "name": "time step",
+        "status": "pass",
+        "detail": "dt 0.02 s is fine next to the process times and conveyor speeds.",
+        "values": {
+          "dt": 0.02
+        }
+      }
+    ],
+    "kpis": {
+      "Out/h": 288,
+      "Busy": 0.7086548428844661
+    }
+  },
+  {
+    "file": "line.json",
+    "status": "pass",
+    "seed": 1,
+    "duration": 100,
+    "checks": [
+      {
+        "name": "valid",
+        "status": "pass",
+        "detail": "The scenario is valid."
+      },
+      {
+        "name": "KPI names",
+        "status": "pass",
+        "detail": "Every KPI reads something the simulation records."
+      },
+      {
+        "name": "conservation",
+        "status": "pass",
+        "detail": "11 created = 3 in the system + 8 into sinks.",
+        "values": {
+          "created": 11,
+          "inSystem": 3,
+          "consumed": 8,
+          "removedElsewhere": 0
+        }
+      },
+      {
+        "name": "Little's law",
+        "status": "pass",
+        "detail": "Mean loads in the system 3.714; throughput × mean time in system = 3.018 (288/h × 37.73 s), plus 3 still inside.",
+        "values": {
+          "meanInSystem": 3.714,
+          "throughputPerHour": 288,
+          "meanTimeInSystem": 37.73,
+          "loadSeconds": 371.36,
+          "expectedLoadSeconds": 371.291
+        }
+      },
+      {
+        "name": "keeping up",
+        "status": "skip",
+        "detail": "The run is too short to see a trend."
+      },
+      {
+        "name": "arrivals turned away",
+        "status": "pass",
+        "detail": "No source dropped an arrival."
+      },
+      {
+        "name": "utilisation",
+        "status": "pass",
+        "detail": "Every busy share is between 0 and 100%."
+      },
+      {
+        "name": "KPIs",
+        "status": "pass",
+        "detail": "2 KPIs are finite numbers."
+      },
+      {
+        "name": "reachable",
+        "status": "pass",
+        "detail": "Every load could be routed towards its destination."
+      },
+      {
+        "name": "connected",
+        "status": "pass",
+        "detail": "Every track and station a conveyor feeds starts at that conveyor's end."
+      },
+      {
+        "name": "sinks reached",
+        "status": "pass",
+        "detail": "All 1 sinks received loads."
+      },
+      {
+        "name": "time step",
+        "status": "pass",
+        "detail": "dt 0.02 s is fine next to the process times and conveyor speeds.",
+        "values": {
+          "dt": 0.02
+        }
+      }
+    ],
+    "kpis": {
+      "Out/h": 288,
+      "Busy": 0.7086548428844661
+    }
+  },
+  {
+    "file": "line.json",
+    "status": "pass",
+    "seed": 1,
+    "duration": 100,
+    "checks": [
+      {
+        "name": "valid",
+        "status": "pass",
+        "detail": "The scenario is valid."
+      },
+      {
+        "name": "KPI names",
+        "status": "pass",
+        "detail": "Every KPI reads something the simulation records."
+      },
+      {
+        "name": "conservation",
+        "status": "pass",
+        "detail": "11 created = 3 in the system + 8 into sinks.",
+        "values": {
+          "created": 11,
+          "inSystem": 3,
+          "consumed": 8,
+          "removedElsewhere": 0
+        }
+      },
+      {
+        "name": "Little's law",
+        "status": "pass",
+        "detail": "Mean loads in the system 3.714; throughput × mean time in system = 3.018 (288/h × 37.73 s), plus 3 still inside.",
+        "values": {
+          "meanInSystem": 3.714,
+          "throughputPerHour": 288,
+          "meanTimeInSystem": 37.73,
+          "loadSeconds": 371.36,
+          "expectedLoadSeconds": 371.291
+        }
+      },
+      {
+        "name": "keeping up",
+        "status": "skip",
+        "detail": "The run is too short to see a trend."
+      },
+      {
+        "name": "arrivals turned away",
+        "status": "pass",
+        "detail": "No source dropped an arrival."
+      },
+      {
+        "name": "utilisation",
+        "status": "pass",
+        "detail": "Every busy share is between 0 and 100%."
+      },
+      {
+        "name": "KPIs",
+        "status": "pass",
+        "detail": "2 KPIs are finite numbers."
+      },
+      {
+        "name": "reachable",
+        "status": "pass",
+        "detail": "Every load could be routed towards its destination."
+      },
+      {
+        "name": "connected",
+        "status": "pass",
+        "detail": "Every track and station a conveyor feeds starts at that conveyor's end."
+      },
+      {
+        "name": "sinks reached",
+        "status": "pass",
+        "detail": "All 1 sinks received loads."
+      },
+      {
+        "name": "time step",
+        "status": "pass",
+        "detail": "dt 0.02 s is fine next to the process times and conveyor speeds.",
+        "values": {
+          "dt": 0.02
+        }
+      }
+    ],
+    "kpis": {
+      "Out/h": 288,
+      "Busy": 0.7086548428844661
+    }
+  },
+  {
+    "file": "line.json",
+    "status": "pass",
+    "seed": 1,
+    "duration": 100,
+    "checks": [
+      {
+        "name": "valid",
+        "status": "pass",
+        "detail": "The scenario is valid."
+      },
+      {
+        "name": "KPI names",
+        "status": "pass",
+        "detail": "Every KPI reads something the simulation records."
+      },
+      {
+        "name": "conservation",
+        "status": "pass",
+        "detail": "11 created = 3 in the system + 8 into sinks.",
+        "values": {
+          "created": 11,
+          "inSystem": 3,
+          "consumed": 8,
+          "removedElsewhere": 0
+        }
+      },
+      {
+        "name": "Little's law",
+        "status": "pass",
+        "detail": "Mean loads in the system 3.714; throughput × mean time in system = 3.018 (288/h × 37.73 s), plus 3 still inside.",
+        "values": {
+          "meanInSystem": 3.714,
+          "throughputPerHour": 288,
+          "meanTimeInSystem": 37.73,
+          "loadSeconds": 371.36,
+          "expectedLoadSeconds": 371.291
+        }
+      },
+      {
+        "name": "keeping up",
+        "status": "skip",
+        "detail": "The run is too short to see a trend."
+      },
+      {
+        "name": "arrivals turned away",
+        "status": "pass",
+        "detail": "No source dropped an arrival."
+      },
+      {
+        "name": "utilisation",
+        "status": "pass",
+        "detail": "Every busy share is between 0 and 100%."
+      },
+      {
+        "name": "KPIs",
+        "status": "pass",
+        "detail": "2 KPIs are finite numbers."
+      },
+      {
+        "name": "reachable",
+        "status": "pass",
+        "detail": "Every load could be routed towards its destination."
+      },
+      {
+        "name": "connected",
+        "status": "pass",
+        "detail": "Every track and station a conveyor feeds starts at that conveyor's end."
+      },
+      {
+        "name": "sinks reached",
+        "status": "pass",
+        "detail": "All 1 sinks received loads."
+      },
+      {
+        "name": "time step",
+        "status": "pass",
+        "detail": "dt 0.02 s is fine next to the process times and conveyor speeds.",
+        "values": {
+          "dt": 0.02
+        }
+      }
+    ],
+    "kpis": {
+      "Out/h": 288,
+      "Busy": 0.7086548428844661
+    }
+  },
+  {
+    "file": "line.json",
+    "status": "pass",
+    "seed": 1,
+    "duration": 100,
+    "checks": [
+      {
+        "name": "valid",
+        "status": "pass",
+        "detail": "The scenario is valid."
+      },
+      {
+        "name": "KPI names",
+        "status": "pass",
+        "detail": "Every KPI reads something the simulation records."
+      },
+      {
+        "name": "conservation",
+        "status": "pass",
+        "detail": "11 created = 3 in the system + 8 into sinks.",
+        "values": {
+          "created": 11,
+          "inSystem": 3,
+          "consumed": 8,
+          "removedElsewhere": 0
+        }
+      },
+      {
+        "name": "Little's law",
+        "status": "pass",
+        "detail": "Mean loads in the system 3.714; throughput × mean time in system = 3.018 (288/h × 37.73 s), plus 3 still inside.",
+        "values": {
+          "meanInSystem": 3.714,
+          "throughputPerHour": 288,
+          "meanTimeInSystem": 37.73,
+          "loadSeconds": 371.36,
+          "expectedLoadSeconds": 371.291
+        }
+      },
+      {
+        "name": "keeping up",
+        "status": "skip",
+        "detail": "The run is too short to see a trend."
+      },
+      {
+        "name": "arrivals turned away",
+        "status": "pass",
+        "detail": "No source dropped an arrival."
+      },
+      {
+        "name": "utilisation",
+        "status": "pass",
+        "detail": "Every busy share is between 0 and 100%."
+      },
+      {
+        "name": "KPIs",
+        "status": "pass",
+        "detail": "2 KPIs are finite numbers."
+      },
+      {
+        "name": "reachable",
+        "status": "pass",
+        "detail": "Every load could be routed towards its destination."
+      },
+      {
+        "name": "connected",
+        "status": "pass",
+        "detail": "Every track and station a conveyor feeds starts at that conveyor's end."
+      },
+      {
+        "name": "sinks reached",
+        "status": "pass",
+        "detail": "All 1 sinks received loads."
+      },
+      {
+        "name": "time step",
+        "status": "pass",
+        "detail": "dt 0.02 s is fine next to the process times and conveyor speeds.",
+        "values": {
+          "dt": 0.02
+        }
+      }
+    ],
+    "kpis": {
+      "Out/h": 288,
+      "Busy": 0.7086548428844661
+    }
+  },
+  {
+    "file": "line.json",
+    "status": "pass",
+    "seed": 1,
+    "duration": 100,
+    "checks": [
+      {
+        "name": "valid",
+        "status": "pass",
+        "detail": "The scenario is valid."
+      },
+      {
+        "name": "KPI names",
+        "status": "pass",
+        "detail": "Every KPI reads something the simulation records."
+      },
+      {
+        "name": "conservation",
+        "status": "pass",
+        "detail": "11 created = 3 in the system + 8 into sinks.",
+        "values": {
+          "created": 11,
+          "inSystem": 3,
+          "consumed": 8,
+          "removedElsewhere": 0
+        }
+      },
+      {
+        "name": "Little's law",
+        "status": "pass",
+        "detail": "Mean loads in the system 3.714; throughput × mean time in system = 3.018 (288/h × 37.73 s), plus 3 still inside.",
+        "values": {
+          "meanInSystem": 3.714,
+          "throughputPerHour": 288,
+          "meanTimeInSystem": 37.73,
+          "loadSeconds": 371.36,
+          "expectedLoadSeconds": 371.291
+        }
+      },
+      {
+        "name": "keeping up",
+        "status": "skip",
+        "detail": "The run is too short to see a trend."
+      },
+      {
+        "name": "arrivals turned away",
+        "status": "pass",
+        "detail": "No source dropped an arrival."
+      },
+      {
+        "name": "utilisation",
+        "status": "pass",
+        "detail": "Every busy share is between 0 and 100%."
+      },
+      {
+        "name": "KPIs",
+        "status": "pass",
+        "detail": "2 KPIs are finite numbers."
+      },
+      {
+        "name": "reachable",
+        "status": "pass",
+        "detail": "Every load could be routed towards its destination."
+      },
+      {
+        "name": "connected",
+        "status": "pass",
+        "detail": "Every track and station a conveyor feeds starts at that conveyor's end."
+      },
+      {
+        "name": "sinks reached",
+        "status": "pass",
+        "detail": "All 1 sinks received loads."
+      },
+      {
+        "name": "time step",
+        "status": "pass",
+        "detail": "dt 0.02 s is fine next to the process times and conveyor speeds.",
+        "values": {
+          "dt": 0.02
+        }
+      }
+    ],
+    "kpis": {
+      "Out/h": 288,
+      "Busy": 0.7086548428844661
+    }
+  },
+  {
+    "file": "line.json",
+    "status": "pass",
+    "seed": 1,
+    "duration": 100,
+    "checks": [
+      {
+        "name": "valid",
+        "status": "pass",
+        "detail": "The scenario is valid."
+      },
+      {
+        "name": "KPI names",
+        "status": "pass",
+        "detail": "Every KPI reads something the simulation records."
+      },
+      {
+        "name": "conservation",
+        "status": "pass",
+        "detail": "11 created = 3 in the system + 8 into sinks.",
+        "values": {
+          "created": 11,
+          "inSystem": 3,
+          "consumed": 8,
+          "removedElsewhere": 0
+        }
+      },
+      {
+        "name": "Little's law",
+        "status": "pass",
+        "detail": "Mean loads in the system 3.714; throughput × mean time in system = 3.018 (288/h × 37.73 s), plus 3 still inside.",
+        "values": {
+          "meanInSystem": 3.714,
+          "throughputPerHour": 288,
+          "meanTimeInSystem": 37.73,
+          "loadSeconds": 371.36,
+          "expectedLoadSeconds": 371.291
+        }
+      },
+      {
+        "name": "keeping up",
+        "status": "skip",
+        "detail": "The run is too short to see a trend."
+      },
+      {
+        "name": "arrivals turned away",
+        "status": "pass",
+        "detail": "No source dropped an arrival."
+      },
+      {
+        "name": "utilisation",
+        "status": "pass",
+        "detail": "Every busy share is between 0 and 100%."
+      },
+      {
+        "name": "KPIs",
+        "status": "pass",
+        "detail": "2 KPIs are finite numbers."
+      },
+      {
+        "name": "reachable",
+        "status": "pass",
+        "detail": "Every load could be routed towards its destination."
+      },
+      {
+        "name": "connected",
+        "status": "pass",
+        "detail": "Every track and station a conveyor feeds starts at that conveyor's end."
+      },
+      {
+        "name": "sinks reached",
+        "status": "pass",
+        "detail": "All 1 sinks received loads."
+      },
+      {
+        "name": "time step",
+        "status": "pass",
+        "detail": "dt 0.02 s is fine next to the process times and conveyor speeds.",
+        "values": {
+          "dt": 0.02
+        }
+      }
+    ],
+    "kpis": {
+      "Out/h": 288,
+      "Busy": 0.7086548428844661
+    }
+  },
+  {
+    "file": "line.json",
+    "status": "pass",
+    "seed": 1,
+    "duration": 100,
+    "checks": [
+      {
+        "name": "valid",
+        "status": "pass",
+        "detail": "The scenario is valid."
+      },
+      {
+        "name": "KPI names",
+        "status": "pass",
+        "detail": "Every KPI reads something the simulation records."
+      },
+      {
+        "name": "conservation",
+        "status": "pass",
+        "detail": "11 created = 3 in the system + 8 into sinks.",
+        "values": {
+          "created": 11,
+          "inSystem": 3,
+          "consumed": 8,
+          "removedElsewhere": 0
+        }
+      },
+      {
+        "name": "Little's law",
+        "status": "pass",
+        "detail": "Mean loads in the system 3.714; throughput × mean time in system = 3.018 (288/h × 37.73 s), plus 3 still inside.",
+        "values": {
+          "meanInSystem": 3.714,
+          "throughputPerHour": 288,
+          "meanTimeInSystem": 37.73,
+          "loadSeconds": 371.36,
+          "expectedLoadSeconds": 371.291
+        }
+      },
+      {
+        "name": "keeping up",
+        "status": "skip",
+        "detail": "The run is too short to see a trend."
+      },
+      {
+        "name": "arrivals turned away",
+        "status": "pass",
+        "detail": "No source dropped an arrival."
+      },
+      {
+        "name": "utilisation",
+        "status": "pass",
+        "detail": "Every busy share is between 0 and 100%."
+      },
+      {
+        "name": "KPIs",
+        "status": "pass",
+        "detail": "2 KPIs are finite numbers."
+      },
+      {
+        "name": "reachable",
+        "status": "pass",
+        "detail": "Every load could be routed towards its destination."
+      },
+      {
+        "name": "connected",
+        "status": "pass",
+        "detail": "Every track and station a conveyor feeds starts at that conveyor's end."
+      },
+      {
+        "name": "sinks reached",
+        "status": "pass",
+        "detail": "All 1 sinks received loads."
+      },
+      {
+        "name": "time step",
+        "status": "pass",
+        "detail": "dt 0.02 s is fine next to the process times and conveyor speeds.",
+        "values": {
+          "dt": 0.02
+        }
+      }
+    ],
+    "kpis": {
+      "Out/h": 288,
+      "Busy": 0.7086548428844661
+    }
+  },
+  {
+    "file": "line.json",
+    "status": "pass",
+    "seed": 1,
+    "duration": 100,
+    "checks": [
+      {
+        "name": "valid",
+        "status": "pass",
+        "detail": "The scenario is valid."
+      },
+      {
+        "name": "KPI names",
+        "status": "pass",
+        "detail": "Every KPI reads something the simulation records."
+      },
+      {
+        "name": "conservation",
+        "status": "pass",
+        "detail": "11 created = 3 in the system + 8 into sinks.",
+        "values": {
+          "created": 11,
+          "inSystem": 3,
+          "consumed": 8,
+          "removedElsewhere": 0
+        }
+      },
+      {
+        "name": "Little's law",
+        "status": "pass",
+        "detail": "Mean loads in the system 3.714; throughput × mean time in system = 3.018 (288/h × 37.73 s), plus 3 still inside.",
+        "values": {
+          "meanInSystem": 3.714,
+          "throughputPerHour": 288,
+          "meanTimeInSystem": 37.73,
+          "loadSeconds": 371.36,
+          "expectedLoadSeconds": 371.291
+        }
+      },
+      {
+        "name": "keeping up",
+        "status": "skip",
+        "detail": "The run is too short to see a trend."
+      },
+      {
+        "name": "arrivals turned away",
+        "status": "pass",
+        "detail": "No source dropped an arrival."
+      },
+      {
+        "name": "utilisation",
+        "status": "pass",
+        "detail": "Every busy share is between 0 and 100%."
+      },
+      {
+        "name": "KPIs",
+        "status": "pass",
+        "detail": "2 KPIs are finite numbers."
+      },
+      {
+        "name": "reachable",
+        "status": "pass",
+        "detail": "Every load could be routed towards its destination."
+      },
+      {
+        "name": "connected",
+        "status": "pass",
+        "detail": "Every track and station a conveyor feeds starts at that conveyor's end."
+      },
+      {
+        "name": "sinks reached",
+        "status": "pass",
+        "detail": "All 1 sinks received loads."
+      },
+      {
+        "name": "time step",
+        "status": "pass",
+        "detail": "dt 0.02 s is fine next to the process times and conveyor speeds.",
+        "values": {
+          "dt": 0.02
+        }
+      }
+    ],
+    "kpis": {
+      "Out/h": 288,
+      "Busy": 0.7086548428844661
+    }
+  },
+  {
+    "file": "line.json",
+    "status": "pass",
+    "seed": 1,
+    "duration": 100,
+    "checks": [
+      {
+        "name": "valid",
+        "status": "pass",
+        "detail": "The scenario is valid."
+      },
+      {
+        "name": "KPI names",
+        "status": "pass",
+        "detail": "Every KPI reads something the simulation records."
+      },
+      {
+        "name": "conservation",
+        "status": "pass",
+        "detail": "11 created = 3 in the system + 8 into sinks.",
+        "values": {
+          "created": 11,
+          "inSystem": 3,
+          "consumed": 8,
+          "removedElsewhere": 0
+        }
+      },
+      {
+        "name": "Little's law",
+        "status": "pass",
+        "detail": "Mean loads in the system 3.714; throughput × mean time in system = 3.018 (288/h × 37.73 s), plus 3 still inside.",
+        "values": {
+          "meanInSystem": 3.714,
+          "throughputPerHour": 288,
+          "meanTimeInSystem": 37.73,
+          "loadSeconds": 371.36,
+          "expectedLoadSeconds": 371.291
+        }
+      },
+      {
+        "name": "keeping up",
+        "status": "skip",
+        "detail": "The run is too short to see a trend."
+      },
+      {
+        "name": "arrivals turned away",
+        "status": "pass",
+        "detail": "No source dropped an arrival."
+      },
+      {
+        "name": "utilisation",
+        "status": "pass",
+        "detail": "Every busy share is between 0 and 100%."
+      },
+      {
+        "name": "KPIs",
+        "status": "pass",
+        "detail": "2 KPIs are finite numbers."
+      },
+      {
+        "name": "reachable",
+        "status": "pass",
+        "detail": "Every load could be routed towards its destination."
+      },
+      {
+        "name": "connected",
+        "status": "pass",
+        "detail": "Every track and station a conveyor feeds starts at that conveyor's end."
+      },
+      {
+        "name": "sinks reached",
+        "status": "pass",
+        "detail": "All 1 sinks received loads."
+      },
+      {
+        "name": "time step",
+        "status": "pass",
+        "detail": "dt 0.02 s is fine next to the process times and conveyor speeds.",
+        "values": {
+          "dt": 0.02
+        }
+      }
+    ],
+    "kpis": {
+      "Out/h": 288,
+      "Busy": 0.7086548428844661
+    }
+  },
+  {
+    "file": "line.json",
+    "status": "pass",
+    "seed": 1,
+    "duration": 100,
+    "checks": [
+      {
+        "name": "valid",
+        "status": "pass",
+        "detail": "The scenario is valid."
+      },
+      {
+        "name": "KPI names",
+        "status": "pass",
+        "detail": "Every KPI reads something the simulation records."
+      },
+      {
+        "name": "conservation",
+        "status": "pass",
+        "detail": "11 created = 3 in the system + 8 into sinks.",
+        "values": {
+          "created": 11,
+          "inSystem": 3,
+          "consumed": 8,
+          "removedElsewhere": 0
+        }
+      },
+      {
+        "name": "Little's law",
+        "status": "pass",
+        "detail": "Mean loads in the system 3.714; throughput × mean time in system = 3.018 (288/h × 37.73 s), plus 3 still inside.",
+        "values": {
+          "meanInSystem": 3.714,
+          "throughputPerHour": 288,
+          "meanTimeInSystem": 37.73,
+          "loadSeconds": 371.36,
+          "expectedLoadSeconds": 371.291
+        }
+      },
+      {
+        "name": "keeping up",
+        "status": "skip",
+        "detail": "The run is too short to see a trend."
+      },
+      {
+        "name": "arrivals turned away",
+        "status": "pass",
+        "detail": "No source dropped an arrival."
+      },
+      {
+        "name": "utilisation",
+        "status": "pass",
+        "detail": "Every busy share is between 0 and 100%."
+      },
+      {
+        "name": "KPIs",
+        "status": "pass",
+        "detail": "2 KPIs are finite numbers."
+      },
+      {
+        "name": "reachable",
+        "status": "pass",
+        "detail": "Every load could be routed towards its destination."
+      },
+      {
+        "name": "connected",
+        "status": "pass",
+        "detail": "Every track and station a conveyor feeds starts at that conveyor's end."
+      },
+      {
+        "name": "sinks reached",
+        "status": "pass",
+        "detail": "All 1 sinks received loads."
+      },
+      {
+        "name": "time step",
+        "status": "pass",
+        "detail": "dt 0.02 s is fine next to the process times and conveyor speeds.",
+        "values": {
+          "dt": 0.02
+        }
+      }
+    ],
+    "kpis": {
+      "Out/h": 288,
+      "Busy": 0.7086548428844661
+    }
+  },
+  {
+    "file": "line.json",
+    "status": "pass",
+    "seed": 1,
+    "duration": 100,
+    "checks": [
+      {
+        "name": "valid",
+        "status": "pass",
+        "detail": "The scenario is valid."
+      },
+      {
+        "name": "KPI names",
+        "status": "pass",
+        "detail": "Every KPI reads something the simulation records."
+      },
+      {
+        "name": "conservation",
+        "status": "pass",
+        "detail": "11 created = 3 in the system + 8 into sinks.",
+        "values": {
+          "created": 11,
+          "inSystem": 3,
+          "consumed": 8,
+          "removedElsewhere": 0
+        }
+      },
+      {
+        "name": "Little's law",
+        "status": "pass",
+        "detail": "Mean loads in the system 3.714; throughput × mean time in system = 3.018 (288/h × 37.73 s), plus 3 still inside.",
+        "values": {
+          "meanInSystem": 3.714,
+          "throughputPerHour": 288,
+          "meanTimeInSystem": 37.73,
+          "loadSeconds": 371.36,
+          "expectedLoadSeconds": 371.291
+        }
+      },
+      {
+        "name": "keeping up",
+        "status": "skip",
+        "detail": "The run is too short to see a trend."
+      },
+      {
+        "name": "arrivals turned away",
+        "status": "pass",
+        "detail": "No source dropped an arrival."
+      },
+      {
+        "name": "utilisation",
+        "status": "pass",
+        "detail": "Every busy share is between 0 and 100%."
+      },
+      {
+        "name": "KPIs",
+        "status": "pass",
+        "detail": "2 KPIs are finite numbers."
+      },
+      {
+        "name": "reachable",
+        "status": "pass",
+        "detail": "Every load could be routed towards its destination."
+      },
+      {
+        "name": "connected",
+        "status": "pass",
+        "detail": "Every track and station a conveyor feeds starts at that conveyor's end."
+      },
+      {
+        "name": "sinks reached",
+        "status": "pass",
+        "detail": "All 1 sinks received loads."
+      },
+      {
+        "name": "time step",
+        "status": "pass",
+        "detail": "dt 0.02 s is fine next to the process times and conveyor speeds.",
+        "values": {
+          "dt": 0.02
+        }
+      }
+    ],
+    "kpis": {
+      "Out/h": 288,
+      "Busy": 0.7086548428844661
+    }
+  },
+  {
+    "file": "line.json",
+    "status": "pass",
+    "seed": 1,
+    "duration": 100,
+    "checks": [
+      {
+        "name": "valid",
+        "status": "pass",
+        "detail": "The scenario is valid."
+      },
+      {
+        "name": "KPI names",
+        "status": "pass",
+        "detail": "Every KPI reads something the simulation records."
+      },
+      {
+        "name": "conservation",
+        "status": "pass",
+        "detail": "11 created = 3 in the system + 8 into sinks.",
+        "values": {
+          "created": 11,
+          "inSystem": 3,
+          "consumed": 8,
+          "removedElsewhere": 0
+        }
+      },
+      {
+        "name": "Little's law",
+        "status": "pass",
+        "detail": "Mean loads in the system 3.714; throughput × mean time in system = 3.018 (288/h × 37.73 s), plus 3 still inside.",
+        "values": {
+          "meanInSystem": 3.714,
+          "throughputPerHour": 288,
+          "meanTimeInSystem": 37.73,
+          "loadSeconds": 371.36,
+          "expectedLoadSeconds": 371.291
+        }
+      },
+      {
+        "name": "keeping up",
+        "status": "skip",
+        "detail": "The run is too short to see a trend."
+      },
+      {
+        "name": "arrivals turned away",
+        "status": "pass",
+        "detail": "No source dropped an arrival."
+      },
+      {
+        "name": "utilisation",
+        "status": "pass",
+        "detail": "Every busy share is between 0 and 100%."
+      },
+      {
+        "name": "KPIs",
+        "status": "pass",
+        "detail": "2 KPIs are finite numbers."
+      },
+      {
+        "name": "reachable",
+        "status": "pass",
+        "detail": "Every load could be routed towards its destination."
+      },
+      {
+        "name": "connected",
+        "status": "pass",
+        "detail": "Every track and station a conveyor feeds starts at that conveyor's end."
+      },
+      {
+        "name": "sinks reached",
+        "status": "pass",
+        "detail": "All 1 sinks received loads."
+      },
+      {
+        "name": "time step",
+        "status": "pass",
+        "detail": "dt 0.02 s is fine next to the process times and conveyor speeds.",
+        "values": {
+          "dt": 0.02
+        }
+      }
+    ],
+    "kpis": {
+      "Out/h": 288,
+      "Busy": 0.7086548428844661
+    }
+  },
+  {
+    "file": "line.json",
+    "status": "pass",
+    "seed": 1,
+    "duration": 100,
+    "checks": [
+      {
+        "name": "valid",
+        "status": "pass",
+        "detail": "The scenario is valid."
+      },
+      {
+        "name": "KPI names",
+        "status": "pass",
+        "detail": "Every KPI reads something the simulation records."
+      },
+      {
+        "name": "conservation",
+        "status": "pass",
+        "detail": "11 created = 3 in the system + 8 into sinks.",
+        "values": {
+          "created": 11,
+          "inSystem": 3,
+          "consumed": 8,
+          "removedElsewhere": 0
+        }
+      },
+      {
+        "name": "Little's law",
+        "status": "pass",
+        "detail": "Mean loads in the system 3.714; throughput × mean time in system = 3.018 (288/h × 37.73 s), plus 3 still inside.",
+        "values": {
+          "meanInSystem": 3.714,
+          "throughputPerHour": 288,
+          "meanTimeInSystem": 37.73,
+          "loadSeconds": 371.36,
+          "expectedLoadSeconds": 371.291
+        }
+      },
+      {
+        "name": "keeping up",
+        "status": "skip",
+        "detail": "The run is too short to see a trend."
+      },
+      {
+        "name": "arrivals turned away",
+        "status": "pass",
+        "detail": "No source dropped an arrival."
+      },
+      {
+        "name": "utilisation",
+        "status": "pass",
+        "detail": "Every busy share is between 0 and 100%."
+      },
+      {
+        "name": "KPIs",
+        "status": "pass",
+        "detail": "2 KPIs are finite numbers."
+      },
+      {
+        "name": "reachable",
+        "status": "pass",
+        "detail": "Every load could be routed towards its destination."
+      },
+      {
+        "name": "connected",
+        "status": "pass",
+        "detail": "Every track and station a conveyor feeds starts at that conveyor's end."
+      },
+      {
+        "name": "sinks reached",
+        "status": "pass",
+        "detail": "All 1 sinks received loads."
+      },
+      {
+        "name": "time step",
+        "status": "pass",
+        "detail": "dt 0.02 s is fine next to the process times and conveyor speeds.",
+        "values": {
+          "dt": 0.02
+        }
+      }
+    ],
+    "kpis": {
+      "Out/h": 288,
+      "Busy": 0.7086548428844661
+    }
+  },
+  {
+    "file": "line.json",
+    "status": "pass",
+    "seed": 1,
+    "duration": 100,
+    "checks": [
+      {
+        "name": "valid",
+        "status": "pass",
+        "detail": "The scenario is valid."
+      },
+      {
+        "name": "KPI names",
+        "status": "pass",
+        "detail": "Every KPI reads something the simulation records."
+      },
+      {
+        "name": "conservation",
+        "status": "pass",
+        "detail": "11 created = 3 in the system + 8 into sinks.",
+        "values": {
+          "created": 11,
+          "inSystem": 3,
+          "consumed": 8,
+          "removedElsewhere": 0
+        }
+      },
+      {
+        "name": "Little's law",
+        "status": "pass",
+        "detail": "Mean loads in the system 3.714; throughput × mean time in system = 3.018 (288/h × 37.73 s), plus 3 still inside.",
+        "values": {
+          "meanInSystem": 3.714,
+          "throughputPerHour": 288,
+          "meanTimeInSystem": 37.73,
+          "loadSeconds": 371.36,
+          "expectedLoadSeconds": 371.291
+        }
+      },
+      {
+        "name": "keeping up",
+        "status": "skip",
+        "detail": "The run is too short to see a trend."
+      },
+      {
+        "name": "arrivals turned away",
+        "status": "pass",
+        "detail": "No source dropped an arrival."
+      },
+      {
+        "name": "utilisation",
+        "status": "pass",
+        "detail": "Every busy share is between 0 and 100%."
+      },
+      {
+        "name": "KPIs",
+        "status": "pass",
+        "detail": "2 KPIs are finite numbers."
+      },
+      {
+        "name": "reachable",
+        "status": "pass",
+        "detail": "Every load could be routed towards its destination."
+      },
+      {
+        "name": "connected",
+        "status": "pass",
+        "detail": "Every track and station a conveyor feeds starts at that conveyor's end."
+      },
+      {
+        "name": "sinks reached",
+        "status": "pass",
+        "detail": "All 1 sinks received loads."
+      },
+      {
+        "name": "time step",
+        "status": "pass",
+        "detail": "dt 0.02 s is fine next to the process times and conveyor speeds.",
+        "values": {
+          "dt": 0.02
+        }
+      }
+    ],
+    "kpis": {
+      "Out/h": 288,
+      "Busy": 0.7086548428844661
+    }
+  },
+  {
+    "file": "line.json",
+    "status": "pass",
+    "seed": 1,
+    "duration": 100,
+    "checks": [
+      {
+        "name": "valid",
+        "status": "pass",
+        "detail": "The scenario is valid."
+      },
+      {
+        "name": "KPI names",
+        "status": "pass",
+        "detail": "Every KPI reads something the simulation records."
+      },
+      {
+        "name": "conservation",
+        "status": "pass",
+        "detail": "11 created = 3 in the system + 8 into sinks.",
+        "values": {
+          "created": 11,
+          "inSystem": 3,
+          "consumed": 8,
+          "removedElsewhere": 0
+        }
+      },
+      {
+        "name": "Little's law",
+        "status": "pass",
+        "detail": "Mean loads in the system 3.714; throughput × mean time in system = 3.018 (288/h × 37.73 s), plus 3 still inside.",
+        "values": {
+          "meanInSystem": 3.714,
+          "throughputPerHour": 288,
+          "meanTimeInSystem": 37.73,
+          "loadSeconds": 371.36,
+          "expectedLoadSeconds": 371.291
+        }
+      },
+      {
+        "name": "keeping up",
+        "status": "skip",
+        "detail": "The run is too short to see a trend."
+      },
+      {
+        "name": "arrivals turned away",
+        "status": "pass",
+        "detail": "No source dropped an arrival."
+      },
+      {
+        "name": "utilisation",
+        "status": "pass",
+        "detail": "Every busy share is between 0 and 100%."
+      },
+      {
+        "name": "KPIs",
+        "status": "pass",
+        "detail": "2 KPIs are finite numbers."
+      },
+      {
+        "name": "reachable",
+        "status": "pass",
+        "detail": "Every load could be routed towards its destination."
+      },
+      {
+        "name": "connected",
+        "status": "pass",
+        "detail": "Every track and station a conveyor feeds starts at that conveyor's end."
+      },
+      {
+        "name": "sinks reached",
+        "status": "pass",
+        "detail": "All 1 sinks received loads."
+      },
+      {
+        "name": "time step",
+        "status": "pass",
+        "detail": "dt 0.02 s is fine next to the process times and conveyor speeds.",
+        "values": {
+          "dt": 0.02
+        }
+      }
+    ],
+    "kpis": {
+      "Out/h": 288,
+      "Busy": 0.7086548428844661
+    }
+  },
+  {
+    "file": "line.json",
+    "status": "pass",
+    "seed": 1,
+    "duration": 100,
+    "checks": [
+      {
+        "name": "valid",
+        "status": "pass",
+        "detail": "The scenario is valid."
+      },
+      {
+        "name": "KPI names",
+        "status": "pass",
+        "detail": "Every KPI reads something the simulation records."
+      },
+      {
+        "name": "conservation",
+        "status": "pass",
+        "detail": "11 created = 3 in the system + 8 into sinks.",
+        "values": {
+          "created": 11,
+          "inSystem": 3,
+          "consumed": 8,
+          "removedElsewhere": 0
+        }
+      },
+      {
+        "name": "Little's law",
+        "status": "pass",
+        "detail": "Mean loads in the system 3.714; throughput × mean time in system = 3.018 (288/h × 37.73 s), plus 3 still inside.",
+        "values": {
+          "meanInSystem": 3.714,
+          "throughputPerHour": 288,
+          "meanTimeInSystem": 37.73,
+          "loadSeconds": 371.36,
+          "expectedLoadSeconds": 371.291
+        }
+      },
+      {
+        "name": "keeping up",
+        "status": "skip",
+        "detail": "The run is too short to see a trend."
+      },
+      {
+        "name": "arrivals turned away",
+        "status": "pass",
+        "detail": "No source dropped an arrival."
+      },
+      {
+        "name": "utilisation",
+        "status": "pass",
+        "detail": "Every busy share is between 0 and 100%."
+      },
+      {
+        "name": "KPIs",
+        "status": "pass",
+        "detail": "2 KPIs are finite numbers."
+      },
+      {
+        "name": "reachable",
+        "status": "pass",
+        "detail": "Every load could be routed towards its destination."
+      },
+      {
+        "name": "connected",
+        "status": "pass",
+        "detail": "Every track and station a conveyor feeds starts at that conveyor's end."
+      },
+      {
+        "name": "sinks reached",
+        "status": "pass",
+        "detail": "All 1 sinks received loads."
+      },
+      {
+        "name": "time step",
+        "status": "pass",
+        "detail": "dt 0.02 s is fine next to the process times and conveyor speeds.",
+        "values": {
+          "dt": 0.02
+        }
+      }
+    ],
+    "kpis": {
+      "Out/h": 288,
+      "Busy": 0.7086548428844661
+    }
+  },
+  {
+    "file": "line.json",
+    "status": "pass",
+    "seed": 1,
+    "duration": 100,
+    "checks": [
+      {
+        "name": "valid",
+        "status": "pass",
+        "detail": "The scenario is valid."
+      },
+      {
+        "name": "KPI names",
+        "status": "pass",
+        "detail": "Every KPI reads something the simulation records."
+      },
+      {
+        "name": "conservation",
+        "status": "pass",
+        "detail": "11 created = 3 in the system + 8 into sinks.",
+        "values": {
+          "created": 11,
+          "inSystem": 3,
+          "consumed": 8,
+          "removedElsewhere": 0
+        }
+      },
+      {
+        "name": "Little's law",
+        "status": "pass",
+        "detail": "Mean loads in the system 3.714; throughput × mean time in system = 3.018 (288/h × 37.73 s), plus 3 still inside.",
+        "values": {
+          "meanInSystem": 3.714,
+          "throughputPerHour": 288,
+          "meanTimeInSystem": 37.73,
+          "loadSeconds": 371.36,
+          "expectedLoadSeconds": 371.291
+        }
+      },
+      {
+        "name": "keeping up",
+        "status": "skip",
+        "detail": "The run is too short to see a trend."
+      },
+      {
+        "name": "arrivals turned away",
+        "status": "pass",
+        "detail": "No source dropped an arrival."
+      },
+      {
+        "name": "utilisation",
+        "status": "pass",
+        "detail": "Every busy share is between 0 and 100%."
+      },
+      {
+        "name": "KPIs",
+        "status": "pass",
+        "detail": "2 KPIs are finite numbers."
+      },
+      {
+        "name": "reachable",
+        "status": "pass",
+        "detail": "Every load could be routed towards its destination."
+      },
+      {
+        "name": "connected",
+        "status": "pass",
+        "detail": "Every track and station a conveyor feeds starts at that conveyor's end."
+      },
+      {
+        "name": "sinks reached",
+        "status": "pass",
+        "detail": "All 1 sinks received loads."
+      },
+      {
+        "name": "time step",
+        "status": "pass",
+        "detail": "dt 0.02 s is fine next to the process times and conveyor speeds.",
+        "values": {
+          "dt": 0.02
+        }
+      }
+    ],
+    "kpis": {
+      "Out/h": 288,
+      "Busy": 0.7086548428844661
+    }
+  },
+  {
+    "file": "line.json",
+    "status": "pass",
+    "seed": 1,
+    "duration": 100,
+    "checks": [
+      {
+        "name": "valid",
+        "status": "pass",
+        "detail": "The scenario is valid."
+      },
+      {
+        "name": "KPI names",
+        "status": "pass",
+        "detail": "Every KPI reads something the simulation records."
+      },
+      {
+        "name": "conservation",
+        "status": "pass",
+        "detail": "11 created = 3 in the system + 8 into sinks.",
+        "values": {
+          "created": 11,
+          "inSystem": 3,
+          "consumed": 8,
+          "removedElsewhere": 0
+        }
+      },
+      {
+        "name": "Little's law",
+        "status": "pass",
+        "detail": "Mean loads in the system 3.714; throughput × mean time in system = 3.018 (288/h × 37.73 s), plus 3 still inside.",
+        "values": {
+          "meanInSystem": 3.714,
+          "throughputPerHour": 288,
+          "meanTimeInSystem": 37.73,
+          "loadSeconds": 371.36,
+          "expectedLoadSeconds": 371.291
+        }
+      },
+      {
+        "name": "keeping up",
+        "status": "skip",
+        "detail": "The run is too short to see a trend."
+      },
+      {
+        "name": "arrivals turned away",
+        "status": "pass",
+        "detail": "No source dropped an arrival."
+      },
+      {
+        "name": "utilisation",
+        "status": "pass",
+        "detail": "Every busy share is between 0 and 100%."
+      },
+      {
+        "name": "KPIs",
+        "status": "pass",
+        "detail": "2 KPIs are finite numbers."
+      },
+      {
+        "name": "reachable",
+        "status": "pass",
+        "detail": "Every load could be routed towards its destination."
+      },
+      {
+        "name": "connected",
+        "status": "pass",
+        "detail": "Every track and station a conveyor feeds starts at that conveyor's end."
+      },
+      {
+        "name": "sinks reached",
+        "status": "pass",
+        "detail": "All 1 sinks received loads."
+      },
+      {
+        "name": "time step",
+        "status": "pass",
+        "detail": "dt 0.02 s is fine next to the process times and conveyor speeds.",
+        "values": {
+          "dt": 0.02
+        }
+      }
+    ],
+    "kpis": {
+      "Out/h": 288,
+      "Busy": 0.7086548428844661
+    }
+  },
+  {
+    "file": "line.json",
+    "status": "pass",
+    "seed": 1,
+    "duration": 100,
+    "checks": [
+      {
+        "name": "valid",
+        "status": "pass",
+        "detail": "The scenario is valid."
+      },
+      {
+        "name": "KPI names",
+        "status": "pass",
+        "detail": "Every KPI reads something the simulation records."
+      },
+      {
+        "name": "conservation",
+        "status": "pass",
+        "detail": "11 created = 3 in the system + 8 into sinks.",
+        "values": {
+          "created": 11,
+          "inSystem": 3,
+          "consumed": 8,
+          "removedElsewhere": 0
+        }
+      },
+      {
+        "name": "Little's law",
+        "status": "pass",
+        "detail": "Mean loads in the system 3.714; throughput × mean time in system = 3.018 (288/h × 37.73 s), plus 3 still inside.",
+        "values": {
+          "meanInSystem": 3.714,
+          "throughputPerHour": 288,
+          "meanTimeInSystem": 37.73,
+          "loadSeconds": 371.36,
+          "expectedLoadSeconds": 371.291
+        }
+      },
+      {
+        "name": "keeping up",
+        "status": "skip",
+        "detail": "The run is too short to see a trend."
+      },
+      {
+        "name": "arrivals turned away",
+        "status": "pass",
+        "detail": "No source dropped an arrival."
+      },
+      {
+        "name": "utilisation",
+        "status": "pass",
+        "detail": "Every busy share is between 0 and 100%."
+      },
+      {
+        "name": "KPIs",
+        "status": "pass",
+        "detail": "2 KPIs are finite numbers."
+      },
+      {
+        "name": "reachable",
+        "status": "pass",
+        "detail": "Every load could be routed towards its destination."
+      },
+      {
+        "name": "connected",
+        "status": "pass",
+        "detail": "Every track and station a conveyor feeds starts at that conveyor's end."
+      },
+      {
+        "name": "sinks reached",
+        "status": "pass",
+        "detail": "All 1 sinks received loads."
+      },
+      {
+        "name": "time step",
+        "status": "pass",
+        "detail": "dt 0.02 s is fine next to the process times and conveyor speeds.",
+        "values": {
+          "dt": 0.02
+        }
+      }
+    ],
+    "kpis": {
+      "Out/h": 288,
+      "Busy": 0.7086548428844661
+    }
+  },
+  {
+    "file": "line.json",
+    "status": "pass",
+    "seed": 1,
+    "duration": 100,
+    "checks": [
+      {
+        "name": "valid",
+        "status": "pass",
+        "detail": "The scenario is valid."
+      },
+      {
+        "name": "KPI names",
+        "status": "pass",
+        "detail": "Every KPI reads something the simulation records."
+      },
+      {
+        "name": "conservation",
+        "status": "pass",
+        "detail": "11 created = 3 in the system + 8 into sinks.",
+        "values": {
+          "created": 11,
+          "inSystem": 3,
+          "consumed": 8,
+          "removedElsewhere": 0
+        }
+      },
+      {
+        "name": "Little's law",
+        "status": "pass",
+        "detail": "Mean loads in the system 3.714; throughput × mean time in system = 3.018 (288/h × 37.73 s), plus 3 still inside.",
+        "values": {
+          "meanInSystem": 3.714,
+          "throughputPerHour": 288,
+          "meanTimeInSystem": 37.73,
+          "loadSeconds": 371.36,
+          "expectedLoadSeconds": 371.291
+        }
+      },
+      {
+        "name": "keeping up",
+        "status": "skip",
+        "detail": "The run is too short to see a trend."
+      },
+      {
+        "name": "arrivals turned away",
+        "status": "pass",
+        "detail": "No source dropped an arrival."
+      },
+      {
+        "name": "utilisation",
+        "status": "pass",
+        "detail": "Every busy share is between 0 and 100%."
+      },
+      {
+        "name": "KPIs",
+        "status": "pass",
+        "detail": "2 KPIs are finite numbers."
+      },
+      {
+        "name": "reachable",
+        "status": "pass",
+        "detail": "Every load could be routed towards its destination."
+      },
+      {
+        "name": "connected",
+        "status": "pass",
+        "detail": "Every track and station a conveyor feeds starts at that conveyor's end."
+      },
+      {
+        "name": "sinks reached",
+        "status": "pass",
+        "detail": "All 1 sinks received loads."
+      },
+      {
+        "name": "time step",
+        "status": "pass",
+        "detail": "dt 0.02 s is fine next to the process times and conveyor speeds.",
+        "values": {
+          "dt": 0.02
+        }
+      }
+    ],
+    "kpis": {
+      "Out/h": 288,
+      "Busy": 0.7086548428844661
+    }
+  },
+  {
+    "file": "line.json",
+    "status": "pass",
+    "seed": 1,
+    "duration": 100,
+    "checks": [
+      {
+        "name": "valid",
+        "status": "pass",
+        "detail": "The scenario is valid."
+      },
+      {
+        "name": "KPI names",
+        "status": "pass",
+        "detail": "Every KPI reads something the simulation records."
+      },
+      {
+        "name": "conservation",
+        "status": "pass",
+        "detail": "11 created = 3 in the system + 8 into sinks.",
+        "values": {
+          "created": 11,
+          "inSystem": 3,
+          "consumed": 8,
+          "removedElsewhere": 0
+        }
+      },
+      {
+        "name": "Little's law",
+        "status": "pass",
+        "detail": "Mean loads in the system 3.714; throughput × mean time in system = 3.018 (288/h × 37.73 s), plus 3 still inside.",
+        "values": {
+          "meanInSystem": 3.714,
+          "throughputPerHour": 288,
+          "meanTimeInSystem": 37.73,
+          "loadSeconds": 371.36,
+          "expectedLoadSeconds": 371.291
+        }
+      },
+      {
+        "name": "keeping up",
+        "status": "skip",
+        "detail": "The run is too short to see a trend."
+      },
+      {
+        "name": "arrivals turned away",
+        "status": "pass",
+        "detail": "No source dropped an arrival."
+      },
+      {
+        "name": "utilisation",
+        "status": "pass",
+        "detail": "Every busy share is between 0 and 100%."
+      },
+      {
+        "name": "KPIs",
+        "status": "pass",
+        "detail": "2 KPIs are finite numbers."
+      },
+      {
+        "name": "reachable",
+        "status": "pass",
+        "detail": "Every load could be routed towards its destination."
+      },
+      {
+        "name": "connected",
+        "status": "pass",
+        "detail": "Every track and station a conveyor feeds starts at that conveyor's end."
+      },
+      {
+        "name": "sinks reached",
+        "status": "pass",
+        "detail": "All 1 sinks received loads."
+      },
+      {
+        "name": "time step",
+        "status": "pass",
+        "detail": "dt 0.02 s is fine next to the process times and conveyor speeds.",
+        "values": {
+          "dt": 0.02
+        }
+      }
+    ],
+    "kpis": {
+      "Out/h": 288,
+      "Busy": 0.7086548428844661
+    }
+  },
+  {
+    "file": "line.json",
+    "status": "pass",
+    "seed": 1,
+    "duration": 100,
+    "checks": [
+      {
+        "name": "valid",
+        "status": "pass",
+        "detail": "The scenario is valid."
+      },
+      {
+        "name": "KPI names",
+        "status": "pass",
+        "detail": "Every KPI reads something the simulation records."
+      },
+      {
+        "name": "conservation",
+        "status": "pass",
+        "detail": "11 created = 3 in the system + 8 into sinks.",
+        "values": {
+          "created": 11,
+          "inSystem": 3,
+          "consumed": 8,
+          "removedElsewhere": 0
+        }
+      },
+      {
+        "name": "Little's law",
+        "status": "pass",
+        "detail": "Mean loads in the system 3.714; throughput × mean time in system = 3.018 (288/h × 37.73 s), plus 3 still inside.",
+        "values": {
+          "meanInSystem": 3.714,
+          "throughputPerHour": 288,
+          "meanTimeInSystem": 37.73,
+          "loadSeconds": 371.36,
+          "expectedLoadSeconds": 371.291
+        }
+      },
+      {
+        "name": "keeping up",
+        "status": "skip",
+        "detail": "The run is too short to see a trend."
+      },
+      {
+        "name": "arrivals turned away",
+        "status": "pass",
+        "detail": "No source dropped an arrival."
+      },
+      {
+        "name": "utilisation",
+        "status": "pass",
+        "detail": "Every busy share is between 0 and 100%."
+      },
+      {
+        "name": "KPIs",
+        "status": "pass",
+        "detail": "2 KPIs are finite numbers."
+      },
+      {
+        "name": "reachable",
+        "status": "pass",
+        "detail": "Every load could be routed towards its destination."
+      },
+      {
+        "name": "connected",
+        "status": "pass",
+        "detail": "Every track and station a conveyor feeds starts at that conveyor's end."
+      },
+      {
+        "name": "sinks reached",
+        "status": "pass",
+        "detail": "All 1 sinks received loads."
+      },
+      {
+        "name": "time step",
+        "status": "pass",
+        "detail": "dt 0.02 s is fine next to the process times and conveyor speeds.",
+        "values": {
+          "dt": 0.02
+        }
+      }
+    ],
+    "kpis": {
+      "Out/h": 288,
+      "Busy": 0.7086548428844661
+    }
+  },
+  {
+    "file": "line.json",
+    "status": "pass",
+    "seed": 1,
+    "duration": 100,
+    "checks": [
+      {
+        "name": "valid",
+        "status": "pass",
+        "detail": "The scenario is valid."
+      },
+      {
+        "name": "KPI names",
+        "status": "pass",
+        "detail": "Every KPI reads something the simulation records."
+      },
+      {
+        "name": "conservation",
+        "status": "pass",
+        "detail": "11 created = 3 in the system + 8 into sinks.",
+        "values": {
+          "created": 11,
+          "inSystem": 3,
+          "consumed": 8,
+          "removedElsewhere": 0
+        }
+      },
+      {
+        "name": "Little's law",
+        "status": "pass",
+        "detail": "Mean loads in the system 3.714; throughput × mean time in system = 3.018 (288/h × 37.73 s), plus 3 still inside.",
+        "values": {
+          "meanInSystem": 3.714,
+          "throughputPerHour": 288,
+          "meanTimeInSystem": 37.73,
+          "loadSeconds": 371.36,
+          "expectedLoadSeconds": 371.291
+        }
+      },
+      {
+        "name": "keeping up",
+        "status": "skip",
+        "detail": "The run is too short to see a trend."
+      },
+      {
+        "name": "arrivals turned away",
+        "status": "pass",
+        "detail": "No source dropped an arrival."
+      },
+      {
+        "name": "utilisation",
+        "status": "pass",
+        "detail": "Every busy share is between 0 and 100%."
+      },
+      {
+        "name": "KPIs",
+        "status": "pass",
+        "detail": "2 KPIs are finite numbers."
+      },
+      {
+        "name": "reachable",
+        "status": "pass",
+        "detail": "Every load could be routed towards its destination."
+      },
+      {
+        "name": "connected",
+        "status": "pass",
+        "detail": "Every track and station a conveyor feeds starts at that conveyor's end."
+      },
+      {
+        "name": "sinks reached",
+        "status": "pass",
+        "detail": "All 1 sinks received loads."
+      },
+      {
+        "name": "time step",
+        "status": "pass",
+        "detail": "dt 0.02 s is fine next to the process times and conveyor speeds.",
+        "values": {
+          "dt": 0.02
+        }
+      }
+    ],
+    "kpis": {
+      "Out/h": 288,
+      "Busy": 0.7086548428844661
+    }
+  },
+  {
+    "file": "line.json",
+    "status": "pass",
+    "seed": 1,
+    "duration": 100,
+    "checks": [
+      {
+        "name": "valid",
+        "status": "pass",
+        "detail": "The scenario is valid."
+      },
+      {
+        "name": "KPI names",
+        "status": "pass",
+        "detail": "Every KPI reads something the simulation records."
+      },
+      {
+        "name": "conservation",
+        "status": "pass",
+        "detail": "11 created = 3 in the system + 8 into sinks.",
+        "values": {
+          "created": 11,
+          "inSystem": 3,
+          "consumed": 8,
+          "removedElsewhere": 0
+        }
+      },
+      {
+        "name": "Little's law",
+        "status": "pass",
+        "detail": "Mean loads in the system 3.714; throughput × mean time in system = 3.018 (288/h × 37.73 s), plus 3 still inside.",
+        "values": {
+          "meanInSystem": 3.714,
+          "throughputPerHour": 288,
+          "meanTimeInSystem": 37.73,
+          "loadSeconds": 371.36,
+          "expectedLoadSeconds": 371.291
+        }
+      },
+      {
+        "name": "keeping up",
+        "status": "skip",
+        "detail": "The run is too short to see a trend."
+      },
+      {
+        "name": "arrivals turned away",
+        "status": "pass",
+        "detail": "No source dropped an arrival."
+      },
+      {
+        "name": "utilisation",
+        "status": "pass",
+        "detail": "Every busy share is between 0 and 100%."
+      },
+      {
+        "name": "KPIs",
+        "status": "pass",
+        "detail": "2 KPIs are finite numbers."
+      },
+      {
+        "name": "reachable",
+        "status": "pass",
+        "detail": "Every load could be routed towards its destination."
+      },
+      {
+        "name": "connected",
+        "status": "pass",
+        "detail": "Every track and station a conveyor feeds starts at that conveyor's end."
+      },
+      {
+        "name": "sinks reached",
+        "status": "pass",
+        "detail": "All 1 sinks received loads."
+      },
+      {
+        "name": "time step",
+        "status": "pass",
+        "detail": "dt 0.02 s is fine next to the process times and conveyor speeds.",
+        "values": {
+          "dt": 0.02
+        }
+      }
+    ],
+    "kpis": {
+      "Out/h": 288,
+      "Busy": 0.7086548428844661
+    }
+  },
+  {
+    "file": "line.json",
+    "status": "pass",
+    "seed": 1,
+    "duration": 100,
+    "checks": [
+      {
+        "name": "valid",
+        "status": "pass",
+        "detail": "The scenario is valid."
+      },
+      {
+        "name": "KPI names",
+        "status": "pass",
+        "detail": "Every KPI reads something the simulation records."
+      },
+      {
+        "name": "conservation",
+        "status": "pass",
+        "detail": "11 created = 3 in the system + 8 into sinks.",
+        "values": {
+          "created": 11,
+          "inSystem": 3,
+          "consumed": 8,
+          "removedElsewhere": 0
+        }
+      },
+      {
+        "name": "Little's law",
+        "status": "pass",
+        "detail": "Mean loads in the system 3.714; throughput × mean time in system = 3.018 (288/h × 37.73 s), plus 3 still inside.",
+        "values": {
+          "meanInSystem": 3.714,
+          "throughputPerHour": 288,
+          "meanTimeInSystem": 37.73,
+          "loadSeconds": 371.36,
+          "expectedLoadSeconds": 371.291
+        }
+      },
+      {
+        "name": "keeping up",
+        "status": "skip",
+        "detail": "The run is too short to see a trend."
+      },
+      {
+        "name": "arrivals turned away",
+        "status": "pass",
+        "detail": "No source dropped an arrival."
+      },
+      {
+        "name": "utilisation",
+        "status": "pass",
+        "detail": "Every busy share is between 0 and 100%."
+      },
+      {
+        "name": "KPIs",
+        "status": "pass",
+        "detail": "2 KPIs are finite numbers."
+      },
+      {
+        "name": "reachable",
+        "status": "pass",
+        "detail": "Every load could be routed towards its destination."
+      },
+      {
+        "name": "connected",
+        "status": "pass",
+        "detail": "Every track and station a conveyor feeds starts at that conveyor's end."
+      },
+      {
+        "name": "sinks reached",
+        "status": "pass",
+        "detail": "All 1 sinks received loads."
+      },
+      {
+        "name": "time step",
+        "status": "pass",
+        "detail": "dt 0.02 s is fine next to the process times and conveyor speeds.",
+        "values": {
+          "dt": 0.02
+        }
+      }
+    ],
+    "kpis": {
+      "Out/h": 288,
+      "Busy": 0.7086548428844661
+    }
+  },
+  {
+    "file": "line.json",
+    "status": "pass",
+    "seed": 1,
+    "duration": 100,
+    "checks": [
+      {
+        "name": "valid",
+        "status": "pass",
+        "detail": "The scenario is valid."
+      },
+      {
+        "name": "KPI names",
+        "status": "pass",
+        "detail": "Every KPI reads something the simulation records."
+      },
+      {
+        "name": "conservation",
+        "status": "pass",
+        "detail": "11 created = 3 in the system + 8 into sinks.",
+        "values": {
+          "created": 11,
+          "inSystem": 3,
+          "consumed": 8,
+          "removedElsewhere": 0
+        }
+      },
+      {
+        "name": "Little's law",
+        "status": "pass",
+        "detail": "Mean loads in the system 3.714; throughput × mean time in system = 3.018 (288/h × 37.73 s), plus 3 still inside.",
+        "values": {
+          "meanInSystem": 3.714,
+          "throughputPerHour": 288,
+          "meanTimeInSystem": 37.73,
+          "loadSeconds": 371.36,
+          "expectedLoadSeconds": 371.291
+        }
+      },
+      {
+        "name": "keeping up",
+        "status": "skip",
+        "detail": "The run is too short to see a trend."
+      },
+      {
+        "name": "arrivals turned away",
+        "status": "pass",
+        "detail": "No source dropped an arrival."
+      },
+      {
+        "name": "utilisation",
+        "status": "pass",
+        "detail": "Every busy share is between 0 and 100%."
+      },
+      {
+        "name": "KPIs",
+        "status": "pass",
+        "detail": "2 KPIs are finite numbers."
+      },
+      {
+        "name": "reachable",
+        "status": "pass",
+        "detail": "Every load could be routed towards its destination."
+      },
+      {
+        "name": "connected",
+        "status": "pass",
+        "detail": "Every track and station a conveyor feeds starts at that conveyor's end."
+      },
+      {
+        "name": "sinks reached",
+        "status": "pass",
+        "detail": "All 1 sinks received loads."
+      },
+      {
+        "name": "time step",
+        "status": "pass",
+        "detail": "dt 0.02 s is fine next to the process times and conveyor speeds.",
+        "values": {
+          "dt": 0.02
+        }
+      }
+    ],
+    "kpis": {
+      "Out/h": 288,
+      "Busy": 0.7086548428844661
+    }
+  },
+  {
+    "file": "line.json",
+    "status": "pass",
+    "seed": 1,
+    "duration": 100,
+    "checks": [
+      {
+        "name": "valid",
+        "status": "pass",
+        "detail": "The scenario is valid."
+      },
+      {
+        "name": "KPI names",
+        "status": "pass",
+        "detail": "Every KPI reads something the simulation records."
+      },
+      {
+        "name": "conservation",
+        "status": "pass",
+        "detail": "11 created = 3 in the system + 8 into sinks.",
+        "values": {
+          "created": 11,
+          "inSystem": 3,
+          "consumed": 8,
+          "removedElsewhere": 0
+        }
+      },
+      {
+        "name": "Little's law",
+        "status": "pass",
+        "detail": "Mean loads in the system 3.714; throughput × mean time in system = 3.018 (288/h × 37.73 s), plus 3 still inside.",
+        "values": {
+          "meanInSystem": 3.714,
+          "throughputPerHour": 288,
+          "meanTimeInSystem": 37.73,
+          "loadSeconds": 371.36,
+          "expectedLoadSeconds": 371.291
+        }
+      },
+      {
+        "name": "keeping up",
+        "status": "skip",
+        "detail": "The run is too short to see a trend."
+      },
+      {
+        "name": "arrivals turned away",
+        "status": "pass",
+        "detail": "No source dropped an arrival."
+      },
+      {
+        "name": "utilisation",
+        "status": "pass",
+        "detail": "Every busy share is between 0 and 100%."
+      },
+      {
+        "name": "KPIs",
+        "status": "pass",
+        "detail": "2 KPIs are finite numbers."
+      },
+      {
+        "name": "reachable",
+        "status": "pass",
+        "detail": "Every load could be routed towards its destination."
+      },
+      {
+        "name": "connected",
+        "status": "pass",
+        "detail": "Every track and station a conveyor feeds starts at that conveyor's end."
+      },
+      {
+        "name": "sinks reached",
+        "status": "pass",
+        "detail": "All 1 sinks received loads."
+      },
+      {
+        "name": "time step",
+        "status": "pass",
+        "detail": "dt 0.02 s is fine next to the process times and conveyor speeds.",
+        "values": {
+          "dt": 0.02
+        }
+      }
+    ],
+    "kpis": {
+      "Out/h": 288,
+      "Busy": 0.7086548428844661
+    }
+  },
+  {
+    "file": "line.json",
+    "status": "pass",
+    "seed": 1,
+    "duration": 100,
+    "checks": [
+      {
+        "name": "valid",
+        "status": "pass",
+        "detail": "The scenario is valid."
+      },
+      {
+        "name": "KPI names",
+        "status": "pass",
+        "detail": "Every KPI reads something the simulation records."
+      },
+      {
+        "name": "conservation",
+        "status": "pass",
+        "detail": "11 created = 3 in the system + 8 into sinks.",
+        "values": {
+          "created": 11,
+          "inSystem": 3,
+          "consumed": 8,
+          "removedElsewhere": 0
+        }
+      },
+      {
+        "name": "Little's law",
+        "status": "pass",
+        "detail": "Mean loads in the system 3.714; throughput × mean time in system = 3.018 (288/h × 37.73 s), plus 3 still inside.",
+        "values": {
+          "meanInSystem": 3.714,
+          "throughputPerHour": 288,
+          "meanTimeInSystem": 37.73,
+          "loadSeconds": 371.36,
+          "expectedLoadSeconds": 371.291
+        }
+      },
+      {
+        "name": "keeping up",
+        "status": "skip",
+        "detail": "The run is too short to see a trend."
+      },
+      {
+        "name": "arrivals turned away",
+        "status": "pass",
+        "detail": "No source dropped an arrival."
+      },
+      {
+        "name": "utilisation",
+        "status": "pass",
+        "detail": "Every busy share is between 0 and 100%."
+      },
+      {
+        "name": "KPIs",
+        "status": "pass",
+        "detail": "2 KPIs are finite numbers."
+      },
+      {
+        "name": "reachable",
+        "status": "pass",
+        "detail": "Every load could be routed towards its destination."
+      },
+      {
+        "name": "connected",
+        "status": "pass",
+        "detail": "Every track and station a conveyor feeds starts at that conveyor's end."
+      },
+      {
+        "name": "sinks reached",
+        "status": "pass",
+        "detail": "All 1 sinks received loads."
+      },
+      {
+        "name": "time step",
+        "status": "pass",
+        "detail": "dt 0.02 s is fine next to the process times and conveyor speeds.",
+        "values": {
+          "dt": 0.02
+        }
+      }
+    ],
+    "kpis": {
+      "Out/h": 288,
+      "Busy": 0.7086548428844661
+    }
+  },
+  {
+    "file": "line.json",
+    "status": "pass",
+    "seed": 1,
+    "duration": 100,
+    "checks": [
+      {
+        "name": "valid",
+        "status": "pass",
+        "detail": "The scenario is valid."
+      },
+      {
+        "name": "KPI names",
+        "status": "pass",
+        "detail": "Every KPI reads something the simulation records."
+      },
+      {
+        "name": "conservation",
+        "status": "pass",
+        "detail": "11 created = 3 in the system + 8 into sinks.",
+        "values": {
+          "created": 11,
+          "inSystem": 3,
+          "consumed": 8,
+          "removedElsewhere": 0
+        }
+      },
+      {
+        "name": "Little's law",
+        "status": "pass",
+        "detail": "Mean loads in the system 3.714; throughput × mean time in system = 3.018 (288/h × 37.73 s), plus 3 still inside.",
+        "values": {
+          "meanInSystem": 3.714,
+          "throughputPerHour": 288,
+          "meanTimeInSystem": 37.73,
+          "loadSeconds": 371.36,
+          "expectedLoadSeconds": 371.291
+        }
+      },
+      {
+        "name": "keeping up",
+        "status": "skip",
+        "detail": "The run is too short to see a trend."
+      },
+      {
+        "name": "arrivals turned away",
+        "status": "pass",
+        "detail": "No source dropped an arrival."
+      },
+      {
+        "name": "utilisation",
+        "status": "pass",
+        "detail": "Every busy share is between 0 and 100%."
+      },
+      {
+        "name": "KPIs",
+        "status": "pass",
+        "detail": "2 KPIs are finite numbers."
+      },
+      {
+        "name": "reachable",
+        "status": "pass",
+        "detail": "Every load could be routed towards its destination."
+      },
+      {
+        "name": "connected",
+        "status": "pass",
+        "detail": "Every track and station a conveyor feeds starts at that conveyor's end."
+      },
+      {
+        "name": "sinks reached",
+        "status": "pass",
+        "detail": "All 1 sinks received loads."
+      },
+      {
+        "name": "time step",
+        "status": "pass",
+        "detail": "dt 0.02 s is fine next to the process times and conveyor speeds.",
+        "values": {
+          "dt": 0.02
+        }
+      }
+    ],
+    "kpis": {
+      "Out/h": 288,
+      "Busy": 0.7086548428844661
+    }
+  },
+  {
+    "file": "line.json",
+    "status": "pass",
+    "seed": 1,
+    "duration": 100,
+    "checks": [
+      {
+        "name": "valid",
+        "status": "pass",
+        "detail": "The scenario is valid."
+      },
+      {
+        "name": "KPI names",
+        "status": "pass",
+        "detail": "Every KPI reads something the simulation records."
+      },
+      {
+        "name": "conservation",
+        "status": "pass",
+        "detail": "11 created = 3 in the system + 8 into sinks.",
+        "values": {
+          "created": 11,
+          "inSystem": 3,
+          "consumed": 8,
+          "removedElsewhere": 0
+        }
+      },
+      {
+        "name": "Little's law",
+        "status": "pass",
+        "detail": "Mean loads in the system 3.714; throughput × mean time in system = 3.018 (288/h × 37.73 s), plus 3 still inside.",
+        "values": {
+          "meanInSystem": 3.714,
+          "throughputPerHour": 288,
+          "meanTimeInSystem": 37.73,
+          "loadSeconds": 371.36,
+          "expectedLoadSeconds": 371.291
+        }
+      },
+      {
+        "name": "keeping up",
+        "status": "skip",
+        "detail": "The run is too short to see a trend."
+      },
+      {
+        "name": "arrivals turned away",
+        "status": "pass",
+        "detail": "No source dropped an arrival."
+      },
+      {
+        "name": "utilisation",
+        "status": "pass",
+        "detail": "Every busy share is between 0 and 100%."
+      },
+      {
+        "name": "KPIs",
+        "status": "pass",
+        "detail": "2 KPIs are finite numbers."
+      },
+      {
+        "name": "reachable",
+        "status": "pass",
+        "detail": "Every load could be routed towards its destination."
+      },
+      {
+        "name": "connected",
+        "status": "pass",
+        "detail": "Every track and station a conveyor feeds starts at that conveyor's end."
+      },
+      {
+        "name": "sinks reached",
+        "status": "pass",
+        "detail": "All 1 sinks received loads."
+      },
+      {
+        "name": "time step",
+        "status": "pass",
+        "detail": "dt 0.02 s is fine next to the process times and conveyor speeds.",
+        "values": {
+          "dt": 0.02
+        }
+      }
+    ],
+    "kpis": {
+      "Out/h": 288,
+      "Busy": 0.7086548428844661
+    }
+  },
+  {
+    "file": "line.json",
+    "status": "pass",
+    "seed": 1,
+    "duration": 100,
+    "checks": [
+      {
+        "name": "valid",
+        "status": "pass",
+        "detail": "The scenario is valid."
+      },
+      {
+        "name": "KPI names",
+        "status": "pass",
+        "detail": "Every KPI reads something the simulation records."
+      },
+      {
+        "name": "conservation",
+        "status": "pass",
+        "detail": "11 created = 3 in the system + 8 into sinks.",
+        "values": {
+          "created": 11,
+          "inSystem": 3,
+          "consumed": 8,
+          "removedElsewhere": 0
+        }
+      },
+      {
+        "name": "Little's law",
+        "status": "pass",
+        "detail": "Mean loads in the system 3.714; throughput × mean time in system = 3.018 (288/h × 37.73 s), plus 3 still inside.",
+        "values": {
+          "meanInSystem": 3.714,
+          "throughputPerHour": 288,
+          "meanTimeInSystem": 37.73,
+          "loadSeconds": 371.36,
+          "expectedLoadSeconds": 371.291
+        }
+      },
+      {
+        "name": "keeping up",
+        "status": "skip",
+        "detail": "The run is too short to see a trend."
+      },
+      {
+        "name": "arrivals turned away",
+        "status": "pass",
+        "detail": "No source dropped an arrival."
+      },
+      {
+        "name": "utilisation",
+        "status": "pass",
+        "detail": "Every busy share is between 0 and 100%."
+      },
+      {
+        "name": "KPIs",
+        "status": "pass",
+        "detail": "2 KPIs are finite numbers."
+      },
+      {
+        "name": "reachable",
+        "status": "pass",
+        "detail": "Every load could be routed towards its destination."
+      },
+      {
+        "name": "connected",
+        "status": "pass",
+        "detail": "Every track and station a conveyor feeds starts at that conveyor's end."
+      },
+      {
+        "name": "sinks reached",
+        "status": "pass",
+        "detail": "All 1 sinks received loads."
+      },
+      {
+        "name": "time step",
+        "status": "pass",
+        "detail": "dt 0.02 s is fine next to the process times and conveyor speeds.",
+        "values": {
+          "dt": 0.02
+        }
+      }
+    ],
+    "kpis": {
+      "Out/h": 288,
+      "Busy": 0.7086548428844661
+    }
+  },
+  {
+    "file": "line.json",
+    "status": "pass",
+    "seed": 1,
+    "duration": 100,
+    "checks": [
+      {
+        "name": "valid",
+        "status": "pass",
+        "detail": "The scenario is valid."
+      },
+      {
+        "name": "KPI names",
+        "status": "pass",
+        "detail": "Every KPI reads something the simulation records."
+      },
+      {
+        "name": "conservation",
+        "status": "pass",
+        "detail": "11 created = 3 in the system + 8 into sinks.",
+        "values": {
+          "created": 11,
+          "inSystem": 3,
+          "consumed": 8,
+          "removedElsewhere": 0
+        }
+      },
+      {
+        "name": "Little's law",
+        "status": "pass",
+        "detail": "Mean loads in the system 3.714; throughput × mean time in system = 3.018 (288/h × 37.73 s), plus 3 still inside.",
+        "values": {
+          "meanInSystem": 3.714,
+          "throughputPerHour": 288,
+          "meanTimeInSystem": 37.73,
+          "loadSeconds": 371.36,
+          "expectedLoadSeconds": 371.291
+        }
+      },
+      {
+        "name": "keeping up",
+        "status": "skip",
+        "detail": "The run is too short to see a trend."
+      },
+      {
+        "name": "arrivals turned away",
+        "status": "pass",
+        "detail": "No source dropped an arrival."
+      },
+      {
+        "name": "utilisation",
+        "status": "pass",
+        "detail": "Every busy share is between 0 and 100%."
+      },
+      {
+        "name": "KPIs",
+        "status": "pass",
+        "detail": "2 KPIs are finite numbers."
+      },
+      {
+        "name": "reachable",
+        "status": "pass",
+        "detail": "Every load could be routed towards its destination."
+      },
+      {
+        "name": "connected",
+        "status": "pass",
+        "detail": "Every track and station a conveyor feeds starts at that conveyor's end."
+      },
+      {
+        "name": "sinks reached",
+        "status": "pass",
+        "detail": "All 1 sinks received loads."
+      },
+      {
+        "name": "time step",
+        "status": "pass",
+        "detail": "dt 0.02 s is fine next to the process times and conveyor speeds.",
+        "values": {
+          "dt": 0.02
+        }
+      }
+    ],
+    "kpis": {
+      "Out/h": 288,
+      "Busy": 0.7086548428844661
+    }
+  },
+  {
+    "file": "line.json",
+    "status": "pass",
+    "seed": 1,
+    "duration": 100,
+    "checks": [
+      {
+        "name": "valid",
+        "status": "pass",
+        "detail": "The scenario is valid."
+      },
+      {
+        "name": "KPI names",
+        "status": "pass",
+        "detail": "Every KPI reads something the simulation records."
+      },
+      {
+        "name": "conservation",
+        "status": "pass",
+        "detail": "11 created = 3 in the system + 8 into sinks.",
+        "values": {
+          "created": 11,
+          "inSystem": 3,
+          "consumed": 8,
+          "removedElsewhere": 0
+        }
+      },
+      {
+        "name": "Little's law",
+        "status": "pass",
+        "detail": "Mean loads in the system 3.714; throughput × mean time in system = 3.018 (288/h × 37.73 s), plus 3 still inside.",
+        "values": {
+          "meanInSystem": 3.714,
+          "throughputPerHour": 288,
+          "meanTimeInSystem": 37.73,
+          "loadSeconds": 371.36,
+          "expectedLoadSeconds": 371.291
+        }
+      },
+      {
+        "name": "keeping up",
+        "status": "skip",
+        "detail": "The run is too short to see a trend."
+      },
+      {
+        "name": "arrivals turned away",
+        "status": "pass",
+        "detail": "No source dropped an arrival."
+      },
+      {
+        "name": "utilisation",
+        "status": "pass",
+        "detail": "Every busy share is between 0 and 100%."
+      },
+      {
+        "name": "KPIs",
+        "status": "pass",
+        "detail": "2 KPIs are finite numbers."
+      },
+      {
+        "name": "reachable",
+        "status": "pass",
+        "detail": "Every load could be routed towards its destination."
+      },
+      {
+        "name": "connected",
+        "status": "pass",
+        "detail": "Every track and station a conveyor feeds starts at that conveyor's end."
+      },
+      {
+        "name": "sinks reached",
+        "status": "pass",
+        "detail": "All 1 sinks received loads."
+      },
+      {
+        "name": "time step",
+        "status": "pass",
+        "detail": "dt 0.02 s is fine next to the process times and conveyor speeds.",
+        "values": {
+          "dt": 0.02
+        }
+      }
+    ],
+    "kpis": {
+      "Out/h": 288,
+      "Busy": 0.7086548428844661
+    }
+  },
+  {
+    "file": "line.json",
+    "status": "pass",
+    "seed": 1,
+    "duration": 100,
+    "checks": [
+      {
+        "name": "valid",
+        "status": "pass",
+        "detail": "The scenario is valid."
+      },
+      {
+        "name": "KPI names",
+        "status": "pass",
+        "detail": "Every KPI reads something the simulation records."
+      },
+      {
+        "name": "conservation",
+        "status": "pass",
+        "detail": "11 created = 3 in the system + 8 into sinks.",
+        "values": {
+          "created": 11,
+          "inSystem": 3,
+          "consumed": 8,
+          "removedElsewhere": 0
+        }
+      },
+      {
+        "name": "Little's law",
+        "status": "pass",
+        "detail": "Mean loads in the system 3.714; throughput × mean time in system = 3.018 (288/h × 37.73 s), plus 3 still inside.",
+        "values": {
+          "meanInSystem": 3.714,
+          "throughputPerHour": 288,
+          "meanTimeInSystem": 37.73,
+          "loadSeconds": 371.36,
+          "expectedLoadSeconds": 371.291
+        }
+      },
+      {
+        "name": "keeping up",
+        "status": "skip",
+        "detail": "The run is too short to see a trend."
+      },
+      {
+        "name": "arrivals turned away",
+        "status": "pass",
+        "detail": "No source dropped an arrival."
+      },
+      {
+        "name": "utilisation",
+        "status": "pass",
+        "detail": "Every busy share is between 0 and 100%."
+      },
+      {
+        "name": "KPIs",
+        "status": "pass",
+        "detail": "2 KPIs are finite numbers."
+      },
+      {
+        "name": "reachable",
+        "status": "pass",
+        "detail": "Every load could be routed towards its destination."
+      },
+      {
+        "name": "connected",
+        "status": "pass",
+        "detail": "Every track and station a conveyor feeds starts at that conveyor's end."
+      },
+      {
+        "name": "sinks reached",
+        "status": "pass",
+        "detail": "All 1 sinks received loads."
+      },
+      {
+        "name": "time step",
+        "status": "pass",
+        "detail": "dt 0.02 s is fine next to the process times and conveyor speeds.",
+        "values": {
+          "dt": 0.02
+        }
+      }
+    ],
+    "kpis": {
+      "Out/h": 288,
+      "Busy": 0.7086548428844661
+    }
+  },
+  {
+    "file": "line.json",
+    "status": "pass",
+    "seed": 1,
+    "duration": 100,
+    "checks": [
+      {
+        "name": "valid",
+        "status": "pass",
+        "detail": "The scenario is valid."
+      },
+      {
+        "name": "KPI names",
+        "status": "pass",
+        "detail": "Every KPI reads something the simulation records."
+      },
+      {
+        "name": "conservation",
+        "status": "pass",
+        "detail": "11 created = 3 in the system + 8 into sinks.",
+        "values": {
+          "created": 11,
+          "inSystem": 3,
+          "consumed": 8,
+          "removedElsewhere": 0
+        }
+      },
+      {
+        "name": "Little's law",
+        "status": "pass",
+        "detail": "Mean loads in the system 3.714; throughput × mean time in system = 3.018 (288/h × 37.73 s), plus 3 still inside.",
+        "values": {
+          "meanInSystem": 3.714,
+          "throughputPerHour": 288,
+          "meanTimeInSystem": 37.73,
+          "loadSeconds": 371.36,
+          "expectedLoadSeconds": 371.291
+        }
+      },
+      {
+        "name": "keeping up",
+        "status": "skip",
+        "detail": "The run is too short to see a trend."
+      },
+      {
+        "name": "arrivals turned away",
+        "status": "pass",
+        "detail": "No source dropped an arrival."
+      },
+      {
+        "name": "utilisation",
+        "status": "pass",
+        "detail": "Every busy share is between 0 and 100%."
+      },
+      {
+        "name": "KPIs",
+        "status": "pass",
+        "detail": "2 KPIs are finite numbers."
+      },
+      {
+        "name": "reachable",
+        "status": "pass",
+        "detail": "Every load could be routed towards its destination."
+      },
+      {
+        "name": "connected",
+        "status": "pass",
+        "detail": "Every track and station a conveyor feeds starts at that conveyor's end."
+      },
+      {
+        "name": "sinks reached",
+        "status": "pass",
+        "detail": "All 1 sinks received loads."
+      },
+      {
+        "name": "time step",
+        "status": "pass",
+        "detail": "dt 0.02 s is fine next to the process times and conveyor speeds.",
+        "values": {
+          "dt": 0.02
+        }
+      }
+    ],
+    "kpis": {
+      "Out/h": 288,
+      "Busy": 0.7086548428844661
+    }
+  },
+  {
+    "file": "line.json",
+    "status": "pass",
+    "seed": 1,
+    "duration": 100,
+    "checks": [
+      {
+        "name": "valid",
+        "status": "pass",
+        "detail": "The scenario is valid."
+      },
+      {
+        "name": "KPI names",
+        "status": "pass",
+        "detail": "Every KPI reads something the simulation records."
+      },
+      {
+        "name": "conservation",
+        "status": "pass",
+        "detail": "11 created = 3 in the system + 8 into sinks.",
+        "values": {
+          "created": 11,
+          "inSystem": 3,
+          "consumed": 8,
+          "removedElsewhere": 0
+        }
+      },
+      {
+        "name": "Little's law",
+        "status": "pass",
+        "detail": "Mean loads in the system 3.714; throughput × mean time in system = 3.018 (288/h × 37.73 s), plus 3 still inside.",
+        "values": {
+          "meanInSystem": 3.714,
+          "throughputPerHour": 288,
+          "meanTimeInSystem": 37.73,
+          "loadSeconds": 371.36,
+          "expectedLoadSeconds": 371.291
+        }
+      },
+      {
+        "name": "keeping up",
+        "status": "skip",
+        "detail": "The run is too short to see a trend."
+      },
+      {
+        "name": "arrivals turned away",
+        "status": "pass",
+        "detail": "No source dropped an arrival."
+      },
+      {
+        "name": "utilisation",
+        "status": "pass",
+        "detail": "Every busy share is between 0 and 100%."
+      },
+      {
+        "name": "KPIs",
+        "status": "pass",
+        "detail": "2 KPIs are finite numbers."
+      },
+      {
+        "name": "reachable",
+        "status": "pass",
+        "detail": "Every load could be routed towards its destination."
+      },
+      {
+        "name": "connected",
+        "status": "pass",
+        "detail": "Every track and station a conveyor feeds starts at that conveyor's end."
+      },
+      {
+        "name": "sinks reached",
+        "status": "pass",
+        "detail": "All 1 sinks received loads."
+      },
+      {
+        "name": "time step",
+        "status": "pass",
+        "detail": "dt 0.02 s is fine next to the process times and conveyor speeds.",
+        "values": {
+          "dt": 0.02
+        }
+      }
+    ],
+    "kpis": {
+      "Out/h": 288,
+      "Busy": 0.7086548428844661
+    }
+  },
+  {
+    "file": "line.json",
+    "status": "pass",
+    "seed": 1,
+    "duration": 100,
+    "checks": [
+      {
+        "name": "valid",
+        "status": "pass",
+        "detail": "The scenario is valid."
+      },
+      {
+        "name": "KPI names",
+        "status": "pass",
+        "detail": "Every KPI reads something the simulation records."
+      },
+      {
+        "name": "conservation",
+        "status": "pass",
+        "detail": "11 created = 3 in the system + 8 into sinks.",
+        "values": {
+          "created": 11,
+          "inSystem": 3,
+          "consumed": 8,
+          "removedElsewhere": 0
+        }
+      },
+      {
+        "name": "Little's law",
+        "status": "pass",
+        "detail": "Mean loads in the system 3.714; throughput × mean time in system = 3.018 (288/h × 37.73 s), plus 3 still inside.",
+        "values": {
+          "meanInSystem": 3.714,
+          "throughputPerHour": 288,
+          "meanTimeInSystem": 37.73,
+          "loadSeconds": 371.36,
+          "expectedLoadSeconds": 371.291
+        }
+      },
+      {
+        "name": "keeping up",
+        "status": "skip",
+        "detail": "The run is too short to see a trend."
+      },
+      {
+        "name": "arrivals turned away",
+        "status": "pass",
+        "detail": "No source dropped an arrival."
+      },
+      {
+        "name": "utilisation",
+        "status": "pass",
+        "detail": "Every busy share is between 0 and 100%."
+      },
+      {
+        "name": "KPIs",
+        "status": "pass",
+        "detail": "2 KPIs are finite numbers."
+      },
+      {
+        "name": "reachable",
+        "status": "pass",
+        "detail": "Every load could be routed towards its destination."
+      },
+      {
+        "name": "connected",
+        "status": "pass",
+        "detail": "Every track and station a conveyor feeds starts at that conveyor's end."
+      },
+      {
+        "name": "sinks reached",
+        "status": "pass",
+        "detail": "All 1 sinks received loads."
+      },
+      {
+        "name": "time step",
+        "status": "pass",
+        "detail": "dt 0.02 s is fine next to the process times and conveyor speeds.",
+        "values": {
+          "dt": 0.02
+        }
+      }
+    ],
+    "kpis": {
+      "Out/h": 288,
+      "Busy": 0.7086548428844661
+    }
+  },
+  {
+    "file": "line.json",
+    "status": "pass",
+    "seed": 1,
+    "duration": 100,
+    "checks": [
+      {
+        "name": "valid",
+        "status": "pass",
+        "detail": "The scenario is valid."
+      },
+      {
+        "name": "KPI names",
+        "status": "pass",
+        "detail": "Every KPI reads something the simulation records."
+      },
+      {
+        "name": "conservation",
+        "status": "pass",
+        "detail": "11 created = 3 in the system + 8 into sinks.",
+        "values": {
+          "created": 11,
+          "inSystem": 3,
+          "consumed": 8,
+          "removedElsewhere": 0
+        }
+      },
+      {
+        "name": "Little's law",
+        "status": "pass",
+        "detail": "Mean loads in the system 3.714; throughput × mean time in system = 3.018 (288/h × 37.73 s), plus 3 still inside.",
+        "values": {
+          "meanInSystem": 3.714,
+          "throughputPerHour": 288,
+          "meanTimeInSystem": 37.73,
+          "loadSeconds": 371.36,
+          "expectedLoadSeconds": 371.291
+        }
+      },
+      {
+        "name": "keeping up",
+        "status": "skip",
+        "detail": "The run is too short to see a trend."
+      },
+      {
+        "name": "arrivals turned away",
+        "status": "pass",
+        "detail": "No source dropped an arrival."
+      },
+      {
+        "name": "utilisation",
+        "status": "pass",
+        "detail": "Every busy share is between 0 and 100%."
+      },
+      {
+        "name": "KPIs",
+        "status": "pass",
+        "detail": "2 KPIs are finite numbers."
+      },
+      {
+        "name": "reachable",
+        "status": "pass",
+        "detail": "Every load could be routed towards its destination."
+      },
+      {
+        "name": "connected",
+        "status": "pass",
+        "detail": "Every track and station a conveyor feeds starts at that conveyor's end."
+      },
+      {
+        "name": "sinks reached",
+        "status": "pass",
+        "detail": "All 1 sinks received loads."
+      },
+      {
+        "name": "time step",
+        "status": "pass",
+        "detail": "dt 0.02 s is fine next to the process times and conveyor speeds.",
+        "values": {
+          "dt": 0.02
+        }
+      }
+    ],
+    "kpis": {
+      "Out/h": 288,
+      "Busy": 0.7086548428844661
+    }
+  },
+  {
+    "file": "line.json",
+    "status": "pass",
+    "seed": 1,
+    "duration": 100,
+    "checks": [
+      {
+        "name": "valid",
+        "status": "pass",
+        "detail": "The scenario is valid."
+      },
+      {
+        "name": "KPI names",
+        "status": "pass",
+        "detail": "Every KPI reads something the simulation records."
+      },
+      {
+        "name": "conservation",
+        "status": "pass",
+        "detail": "11 created = 3 in the system + 8 into sinks.",
+        "values": {
+          "created": 11,
+          "inSystem": 3,
+          "consumed": 8,
+          "removedElsewhere": 0
+        }
+      },
+      {
+        "name": "Little's law",
+        "status": "pass",
+        "detail": "Mean loads in the system 3.714; throughput × mean time in system = 3.018 (288/h × 37.73 s), plus 3 still inside.",
+        "values": {
+          "meanInSystem": 3.714,
+          "throughputPerHour": 288,
+          "meanTimeInSystem": 37.73,
+          "loadSeconds": 371.36,
+          "expectedLoadSeconds": 371.291
+        }
+      },
+      {
+        "name": "keeping up",
+        "status": "skip",
+        "detail": "The run is too short to see a trend."
+      },
+      {
+        "name": "arrivals turned away",
+        "status": "pass",
+        "detail": "No source dropped an arrival."
+      },
+      {
+        "name": "utilisation",
+        "status": "pass",
+        "detail": "Every busy share is between 0 and 100%."
+      },
+      {
+        "name": "KPIs",
+        "status": "pass",
+        "detail": "2 KPIs are finite numbers."
+      },
+      {
+        "name": "reachable",
+        "status": "pass",
+        "detail": "Every load could be routed towards its destination."
+      },
+      {
+        "name": "connected",
+        "status": "pass",
+        "detail": "Every track and station a conveyor feeds starts at that conveyor's end."
+      },
+      {
+        "name": "sinks reached",
+        "status": "pass",
+        "detail": "All 1 sinks received loads."
+      },
+      {
+        "name": "time step",
+        "status": "pass",
+        "detail": "dt 0.02 s is fine next to the process times and conveyor speeds.",
+        "values": {
+          "dt": 0.02
+        }
+      }
+    ],
+    "kpis": {
+      "Out/h": 288,
+      "Busy": 0.7086548428844661
+    }
+  },
+  {
+    "file": "line.json",
+    "status": "pass",
+    "seed": 1,
+    "duration": 100,
+    "checks": [
+      {
+        "name": "valid",
+        "status": "pass",
+        "detail": "The scenario is valid."
+      },
+      {
+        "name": "KPI names",
+        "status": "pass",
+        "detail": "Every KPI reads something the simulation records."
+      },
+      {
+        "name": "conservation",
+        "status": "pass",
+        "detail": "11 created = 3 in the system + 8 into sinks.",
+        "values": {
+          "created": 11,
+          "inSystem": 3,
+          "consumed": 8,
+          "removedElsewhere": 0
+        }
+      },
+      {
+        "name": "Little's law",
+        "status": "pass",
+        "detail": "Mean loads in the system 3.714; throughput × mean time in system = 3.018 (288/h × 37.73 s), plus 3 still inside.",
+        "values": {
+          "meanInSystem": 3.714,
+          "throughputPerHour": 288,
+          "meanTimeInSystem": 37.73,
+          "loadSeconds": 371.36,
+          "expectedLoadSeconds": 371.291
+        }
+      },
+      {
+        "name": "keeping up",
+        "status": "skip",
+        "detail": "The run is too short to see a trend."
+      },
+      {
+        "name": "arrivals turned away",
+        "status": "pass",
+        "detail": "No source dropped an arrival."
+      },
+      {
+        "name": "utilisation",
+        "status": "pass",
+        "detail": "Every busy share is between 0 and 100%."
+      },
+      {
+        "name": "KPIs",
+        "status": "pass",
+        "detail": "2 KPIs are finite numbers."
+      },
+      {
+        "name": "reachable",
+        "status": "pass",
+        "detail": "Every load could be routed towards its destination."
+      },
+      {
+        "name": "connected",
+        "status": "pass",
+        "detail": "Every track and station a conveyor feeds starts at that conveyor's end."
+      },
+      {
+        "name": "sinks reached",
+        "status": "pass",
+        "detail": "All 1 sinks received loads."
+      },
+      {
+        "name": "time step",
+        "status": "pass",
+        "detail": "dt 0.02 s is fine next to the process times and conveyor speeds.",
+        "values": {
+          "dt": 0.02
+        }
+      }
+    ],
+    "kpis": {
+      "Out/h": 288,
+      "Busy": 0.7086548428844661
+    }
+  },
+  {
+    "file": "line.json",
+    "status": "pass",
+    "seed": 1,
+    "duration": 100,
+    "checks": [
+      {
+        "name": "valid",
+        "status": "pass",
+        "detail": "The scenario is valid."
+      },
+      {
+        "name": "KPI names",
+        "status": "pass",
+        "detail": "Every KPI reads something the simulation records."
+      },
+      {
+        "name": "conservation",
+        "status": "pass",
+        "detail": "11 created = 3 in the system + 8 into sinks.",
+        "values": {
+          "created": 11,
+          "inSystem": 3,
+          "consumed": 8,
+          "removedElsewhere": 0
+        }
+      },
+      {
+        "name": "Little's law",
+        "status": "pass",
+        "detail": "Mean loads in the system 3.714; throughput × mean time in system = 3.018 (288/h × 37.73 s), plus 3 still inside.",
+        "values": {
+          "meanInSystem": 3.714,
+          "throughputPerHour": 288,
+          "meanTimeInSystem": 37.73,
+          "loadSeconds": 371.36,
+          "expectedLoadSeconds": 371.291
+        }
+      },
+      {
+        "name": "keeping up",
+        "status": "skip",
+        "detail": "The run is too short to see a trend."
+      },
+      {
+        "name": "arrivals turned away",
+        "status": "pass",
+        "detail": "No source dropped an arrival."
+      },
+      {
+        "name": "utilisation",
+        "status": "pass",
+        "detail": "Every busy share is between 0 and 100%."
+      },
+      {
+        "name": "KPIs",
+        "status": "pass",
+        "detail": "2 KPIs are finite numbers."
+      },
+      {
+        "name": "reachable",
+        "status": "pass",
+        "detail": "Every load could be routed towards its destination."
+      },
+      {
+        "name": "connected",
+        "status": "pass",
+        "detail": "Every track and station a conveyor feeds starts at that conveyor's end."
+      },
+      {
+        "name": "sinks reached",
+        "status": "pass",
+        "detail": "All 1 sinks received loads."
+      },
+      {
+        "name": "time step",
+        "status": "pass",
+        "detail": "dt 0.02 s is fine next to the process times and conveyor speeds.",
+        "values": {
+          "dt": 0.02
+        }
+      }
+    ],
+    "kpis": {
+      "Out/h": 288,
+      "Busy": 0.7086548428844661
+    }
+  },
+  {
+    "file": "line.json",
+    "status": "pass",
+    "seed": 1,
+    "duration": 100,
+    "checks": [
+      {
+        "name": "valid",
+        "status": "pass",
+        "detail": "The scenario is valid."
+      },
+      {
+        "name": "KPI names",
+        "status": "pass",
+        "detail": "Every KPI reads something the simulation records."
+      },
+      {
+        "name": "conservation",
+        "status": "pass",
+        "detail": "11 created = 3 in the system + 8 into sinks.",
+        "values": {
+          "created": 11,
+          "inSystem": 3,
+          "consumed": 8,
+          "removedElsewhere": 0
+        }
+      },
+      {
+        "name": "Little's law",
+        "status": "pass",
+        "detail": "Mean loads in the system 3.714; throughput × mean time in system = 3.018 (288/h × 37.73 s), plus 3 still inside.",
+        "values": {
+          "meanInSystem": 3.714,
+          "throughputPerHour": 288,
+          "meanTimeInSystem": 37.73,
+          "loadSeconds": 371.36,
+          "expectedLoadSeconds": 371.291
+        }
+      },
+      {
+        "name": "keeping up",
+        "status": "skip",
+        "detail": "The run is too short to see a trend."
+      },
+      {
+        "name": "arrivals turned away",
+        "status": "pass",
+        "detail": "No source dropped an arrival."
+      },
+      {
+        "name": "utilisation",
+        "status": "pass",
+        "detail": "Every busy share is between 0 and 100%."
+      },
+      {
+        "name": "KPIs",
+        "status": "pass",
+        "detail": "2 KPIs are finite numbers."
+      },
+      {
+        "name": "reachable",
+        "status": "pass",
+        "detail": "Every load could be routed towards its destination."
+      },
+      {
+        "name": "connected",
+        "status": "pass",
+        "detail": "Every track and station a conveyor feeds starts at that conveyor's end."
+      },
+      {
+        "name": "sinks reached",
+        "status": "pass",
+        "detail": "All 1 sinks received loads."
+      },
+      {
+        "name": "time step",
+        "status": "pass",
+        "detail": "dt 0.02 s is fine next to the process times and conveyor speeds.",
+        "values": {
+          "dt": 0.02
+        }
+      }
+    ],
+    "kpis": {
+      "Out/h": 288,
+      "Busy": 0.7086548428844661
+    }
+  },
+  {
+    "file": "line.json",
+    "status": "pass",
+    "seed": 1,
+    "duration": 100,
+    "checks": [
+      {
+        "name": "valid",
+        "status": "pass",
+        "detail": "The scenario is valid."
+      },
+      {
+        "name": "KPI names",
+        "status": "pass",
+        "detail": "Every KPI reads something the simulation records."
+      },
+      {
+        "name": "conservation",
+        "status": "pass",
+        "detail": "11 created = 3 in the system + 8 into sinks.",
+        "values": {
+          "created": 11,
+          "inSystem": 3,
+          "consumed": 8,
+          "removedElsewhere": 0
+        }
+      },
+      {
+        "name": "Little's law",
+        "status": "pass",
+        "detail": "Mean loads in the system 3.714; throughput × mean time in system = 3.018 (288/h × 37.73 s), plus 3 still inside.",
+        "values": {
+          "meanInSystem": 3.714,
+          "throughputPerHour": 288,
+          "meanTimeInSystem": 37.73,
+          "loadSeconds": 371.36,
+          "expectedLoadSeconds": 371.291
+        }
+      },
+      {
+        "name": "keeping up",
+        "status": "skip",
+        "detail": "The run is too short to see a trend."
+      },
+      {
+        "name": "arrivals turned away",
+        "status": "pass",
+        "detail": "No source dropped an arrival."
+      },
+      {
+        "name": "utilisation",
+        "status": "pass",
+        "detail": "Every busy share is between 0 and 100%."
+      },
+      {
+        "name": "KPIs",
+        "status": "pass",
+        "detail": "2 KPIs are finite numbers."
+      },
+      {
+        "name": "reachable",
+        "status": "pass",
+        "detail": "Every load could be routed towards its destination."
+      },
+      {
+        "name": "connected",
+        "status": "pass",
+        "detail": "Every track and station a conveyor feeds starts at that conveyor's end."
+      },
+      {
+        "name": "sinks reached",
+        "status": "pass",
+        "detail": "All 1 sinks received loads."
+      },
+      {
+        "name": "time step",
+        "status": "pass",
+        "detail": "dt 0.02 s is fine next to the process times and conveyor speeds.",
+        "values": {
+          "dt": 0.02
+        }
+      }
+    ],
+    "kpis": {
+      "Out/h": 288,
+      "Busy": 0.7086548428844661
+    }
+  },
+  {
+    "file": "line.json",
+    "status": "pass",
+    "seed": 1,
+    "duration": 100,
+    "checks": [
+      {
+        "name": "valid",
+        "status": "pass",
+        "detail": "The scenario is valid."
+      },
+      {
+        "name": "KPI names",
+        "status": "pass",
+        "detail": "Every KPI reads something the simulation records."
+      },
+      {
+        "name": "conservation",
+        "status": "pass",
+        "detail": "11 created = 3 in the system + 8 into sinks.",
+        "values": {
+          "created": 11,
+          "inSystem": 3,
+          "consumed": 8,
+          "removedElsewhere": 0
+        }
+      },
+      {
+        "name": "Little's law",
+        "status": "pass",
+        "detail": "Mean loads in the system 3.714; throughput × mean time in system = 3.018 (288/h × 37.73 s), plus 3 still inside.",
+        "values": {
+          "meanInSystem": 3.714,
+          "throughputPerHour": 288,
+          "meanTimeInSystem": 37.73,
+          "loadSeconds": 371.36,
+          "expectedLoadSeconds": 371.291
+        }
+      },
+      {
+        "name": "keeping up",
+        "status": "skip",
+        "detail": "The run is too short to see a trend."
+      },
+      {
+        "name": "arrivals turned away",
+        "status": "pass",
+        "detail": "No source dropped an arrival."
+      },
+      {
+        "name": "utilisation",
+        "status": "pass",
+        "detail": "Every busy share is between 0 and 100%."
+      },
+      {
+        "name": "KPIs",
+        "status": "pass",
+        "detail": "2 KPIs are finite numbers."
+      },
+      {
+        "name": "reachable",
+        "status": "pass",
+        "detail": "Every load could be routed towards its destination."
+      },
+      {
+        "name": "connected",
+        "status": "pass",
+        "detail": "Every track and station a conveyor feeds starts at that conveyor's end."
+      },
+      {
+        "name": "sinks reached",
+        "status": "pass",
+        "detail": "All 1 sinks received loads."
+      },
+      {
+        "name": "time step",
+        "status": "pass",
+        "detail": "dt 0.02 s is fine next to the process times and conveyor speeds.",
+        "values": {
+          "dt": 0.02
+        }
+      }
+    ],
+    "kpis": {
+      "Out/h": 288,
+      "Busy": 0.7086548428844661
+    }
+  },
+  {
+    "file": "line.json",
+    "status": "pass",
+    "seed": 1,
+    "duration": 100,
+    "checks": [
+      {
+        "name": "valid",
+        "status": "pass",
+        "detail": "The scenario is valid."
+      },
+      {
+        "name": "KPI names",
+        "status": "pass",
+        "detail": "Every KPI reads something the simulation records."
+      },
+      {
+        "name": "conservation",
+        "status": "pass",
+        "detail": "11 created = 3 in the system + 8 into sinks.",
+        "values": {
+          "created": 11,
+          "inSystem": 3,
+          "consumed": 8,
+          "removedElsewhere": 0
+        }
+      },
+      {
+        "name": "Little's law",
+        "status": "pass",
+        "detail": "Mean loads in the system 3.714; throughput × mean time in system = 3.018 (288/h × 37.73 s), plus 3 still inside.",
+        "values": {
+          "meanInSystem": 3.714,
+          "throughputPerHour": 288,
+          "meanTimeInSystem": 37.73,
+          "loadSeconds": 371.36,
+          "expectedLoadSeconds": 371.291
+        }
+      },
+      {
+        "name": "keeping up",
+        "status": "skip",
+        "detail": "The run is too short to see a trend."
+      },
+      {
+        "name": "arrivals turned away",
+        "status": "pass",
+        "detail": "No source dropped an arrival."
+      },
+      {
+        "name": "utilisation",
+        "status": "pass",
+        "detail": "Every busy share is between 0 and 100%."
+      },
+      {
+        "name": "KPIs",
+        "status": "pass",
+        "detail": "2 KPIs are finite numbers."
+      },
+      {
+        "name": "reachable",
+        "status": "pass",
+        "detail": "Every load could be routed towards its destination."
+      },
+      {
+        "name": "connected",
+        "status": "pass",
+        "detail": "Every track and station a conveyor feeds starts at that conveyor's end."
+      },
+      {
+        "name": "sinks reached",
+        "status": "pass",
+        "detail": "All 1 sinks received loads."
+      },
+      {
+        "name": "time step",
+        "status": "pass",
+        "detail": "dt 0.02 s is fine next to the process times and conveyor speeds.",
+        "values": {
+          "dt": 0.02
+        }
+      }
+    ],
+    "kpis": {
+      "Out/h": 288,
+      "Busy": 0.7086548428844661
+    }
+  },
+  {
+    "file": "line.json",
+    "status": "pass",
+    "seed": 1,
+    "duration": 100,
+    "checks": [
+      {
+        "name": "valid",
+        "status": "pass",
+        "detail": "The scenario is valid."
+      },
+      {
+        "name": "KPI names",
+        "status": "pass",
+        "detail": "Every KPI reads something the simulation records."
+      },
+      {
+        "name": "conservation",
+        "status": "pass",
+        "detail": "11 created = 3 in the system + 8 into sinks.",
+        "values": {
+          "created": 11,
+          "inSystem": 3,
+          "consumed": 8,
+          "removedElsewhere": 0
+        }
+      },
+      {
+        "name": "Little's law",
+        "status": "pass",
+        "detail": "Mean loads in the system 3.714; throughput × mean time in system = 3.018 (288/h × 37.73 s), plus 3 still inside.",
+        "values": {
+          "meanInSystem": 3.714,
+          "throughputPerHour": 288,
+          "meanTimeInSystem": 37.73,
+          "loadSeconds": 371.36,
+          "expectedLoadSeconds": 371.291
+        }
+      },
+      {
+        "name": "keeping up",
+        "status": "skip",
+        "detail": "The run is too short to see a trend."
+      },
+      {
+        "name": "arrivals turned away",
+        "status": "pass",
+        "detail": "No source dropped an arrival."
+      },
+      {
+        "name": "utilisation",
+        "status": "pass",
+        "detail": "Every busy share is between 0 and 100%."
+      },
+      {
+        "name": "KPIs",
+        "status": "pass",
+        "detail": "2 KPIs are finite numbers."
+      },
+      {
+        "name": "reachable",
+        "status": "pass",
+        "detail": "Every load could be routed towards its destination."
+      },
+      {
+        "name": "connected",
+        "status": "pass",
+        "detail": "Every track and station a conveyor feeds starts at that conveyor's end."
+      },
+      {
+        "name": "sinks reached",
+        "status": "pass",
+        "detail": "All 1 sinks received loads."
+      },
+      {
+        "name": "time step",
+        "status": "pass",
+        "detail": "dt 0.02 s is fine next to the process times and conveyor speeds.",
+        "values": {
+          "dt": 0.02
+        }
+      }
+    ],
+    "kpis": {
+      "Out/h": 288,
+      "Busy": 0.7086548428844661
+    }
+  },
+  {
+    "file": "line.json",
+    "status": "pass",
+    "seed": 1,
+    "duration": 100,
+    "checks": [
+      {
+        "name": "valid",
+        "status": "pass",
+        "detail": "The scenario is valid."
+      },
+      {
+        "name": "KPI names",
+        "status": "pass",
+        "detail": "Every KPI reads something the simulation records."
+      },
+      {
+        "name": "conservation",
+        "status": "pass",
+        "detail": "11 created = 3 in the system + 8 into sinks.",
+        "values": {
+          "created": 11,
+          "inSystem": 3,
+          "consumed": 8,
+          "removedElsewhere": 0
+        }
+      },
+      {
+        "name": "Little's law",
+        "status": "pass",
+        "detail": "Mean loads in the system 3.714; throughput × mean time in system = 3.018 (288/h × 37.73 s), plus 3 still inside.",
+        "values": {
+          "meanInSystem": 3.714,
+          "throughputPerHour": 288,
+          "meanTimeInSystem": 37.73,
+          "loadSeconds": 371.36,
+          "expectedLoadSeconds": 371.291
+        }
+      },
+      {
+        "name": "keeping up",
+        "status": "skip",
+        "detail": "The run is too short to see a trend."
+      },
+      {
+        "name": "arrivals turned away",
+        "status": "pass",
+        "detail": "No source dropped an arrival."
+      },
+      {
+        "name": "utilisation",
+        "status": "pass",
+        "detail": "Every busy share is between 0 and 100%."
+      },
+      {
+        "name": "KPIs",
+        "status": "pass",
+        "detail": "2 KPIs are finite numbers."
+      },
+      {
+        "name": "reachable",
+        "status": "pass",
+        "detail": "Every load could be routed towards its destination."
+      },
+      {
+        "name": "connected",
+        "status": "pass",
+        "detail": "Every track and station a conveyor feeds starts at that conveyor's end."
+      },
+      {
+        "name": "sinks reached",
+        "status": "pass",
+        "detail": "All 1 sinks received loads."
+      },
+      {
+        "name": "time step",
+        "status": "pass",
+        "detail": "dt 0.02 s is fine next to the process times and conveyor speeds.",
+        "values": {
+          "dt": 0.02
+        }
+      }
+    ],
+    "kpis": {
+      "Out/h": 288,
+      "Busy": 0.7086548428844661
+    }
+  },
+  {
+    "file": "line.json",
+    "status": "pass",
+    "seed": 1,
+    "duration": 100,
+    "checks": [
+      {
+        "name": "valid",
+        "status": "pass",
+        "detail": "The scenario is valid."
+      },
+      {
+        "name": "KPI names",
+        "status": "pass",
+        "detail": "Every KPI reads something the simulation records."
+      },
+      {
+        "name": "conservation",
+        "status": "pass",
+        "detail": "11 created = 3 in the system + 8 into sinks.",
+        "values": {
+          "created": 11,
+          "inSystem": 3,
+          "consumed": 8,
+          "removedElsewhere": 0
+        }
+      },
+      {
+        "name": "Little's law",
+        "status": "pass",
+        "detail": "Mean loads in the system 3.714; throughput × mean time in system = 3.018 (288/h × 37.73 s), plus 3 still inside.",
+        "values": {
+          "meanInSystem": 3.714,
+          "throughputPerHour": 288,
+          "meanTimeInSystem": 37.73,
+          "loadSeconds": 371.36,
+          "expectedLoadSeconds": 371.291
+        }
+      },
+      {
+        "name": "keeping up",
+        "status": "skip",
+        "detail": "The run is too short to see a trend."
+      },
+      {
+        "name": "arrivals turned away",
+        "status": "pass",
+        "detail": "No source dropped an arrival."
+      },
+      {
+        "name": "utilisation",
+        "status": "pass",
+        "detail": "Every busy share is between 0 and 100%."
+      },
+      {
+        "name": "KPIs",
+        "status": "pass",
+        "detail": "2 KPIs are finite numbers."
+      },
+      {
+        "name": "reachable",
+        "status": "pass",
+        "detail": "Every load could be routed towards its destination."
+      },
+      {
+        "name": "connected",
+        "status": "pass",
+        "detail": "Every track and station a conveyor feeds starts at that conveyor's end."
+      },
+      {
+        "name": "sinks reached",
+        "status": "pass",
+        "detail": "All 1 sinks received loads."
+      },
+      {
+        "name": "time step",
+        "status": "pass",
+        "detail": "dt 0.02 s is fine next to the process times and conveyor speeds.",
+        "values": {
+          "dt": 0.02
+        }
+      }
+    ],
+    "kpis": {
+      "Out/h": 288,
+      "Busy": 0.7086548428844661
+    }
+  },
+  {
+    "file": "line.json",
+    "status": "pass",
+    "seed": 1,
+    "duration": 100,
+    "checks": [
+      {
+        "name": "valid",
+        "status": "pass",
+        "detail": "The scenario is valid."
+      },
+      {
+        "name": "KPI names",
+        "status": "pass",
+        "detail": "Every KPI reads something the simulation records."
+      },
+      {
+        "name": "conservation",
+        "status": "pass",
+        "detail": "11 created = 3 in the system + 8 into sinks.",
+        "values": {
+          "created": 11,
+          "inSystem": 3,
+          "consumed": 8,
+          "removedElsewhere": 0
+        }
+      },
+      {
+        "name": "Little's law",
+        "status": "pass",
+        "detail": "Mean loads in the system 3.714; throughput × mean time in system = 3.018 (288/h × 37.73 s), plus 3 still inside.",
+        "values": {
+          "meanInSystem": 3.714,
+          "throughputPerHour": 288,
+          "meanTimeInSystem": 37.73,
+          "loadSeconds": 371.36,
+          "expectedLoadSeconds": 371.291
+        }
+      },
+      {
+        "name": "keeping up",
+        "status": "skip",
+        "detail": "The run is too short to see a trend."
+      },
+      {
+        "name": "arrivals turned away",
+        "status": "pass",
+        "detail": "No source dropped an arrival."
+      },
+      {
+        "name": "utilisation",
+        "status": "pass",
+        "detail": "Every busy share is between 0 and 100%."
+      },
+      {
+        "name": "KPIs",
+        "status": "pass",
+        "detail": "2 KPIs are finite numbers."
+      },
+      {
+        "name": "reachable",
+        "status": "pass",
+        "detail": "Every load could be routed towards its destination."
+      },
+      {
+        "name": "connected",
+        "status": "pass",
+        "detail": "Every track and station a conveyor feeds starts at that conveyor's end."
+      },
+      {
+        "name": "sinks reached",
+        "status": "pass",
+        "detail": "All 1 sinks received loads."
+      },
+      {
+        "name": "time step",
+        "status": "pass",
+        "detail": "dt 0.02 s is fine next to the process times and conveyor speeds.",
+        "values": {
+          "dt": 0.02
+        }
+      }
+    ],
+    "kpis": {
+      "Out/h": 288,
+      "Busy": 0.7086548428844661
+    }
+  },
+  {
+    "file": "line.json",
+    "status": "pass",
+    "seed": 1,
+    "duration": 100,
+    "checks": [
+      {
+        "name": "valid",
+        "status": "pass",
+        "detail": "The scenario is valid."
+      },
+      {
+        "name": "KPI names",
+        "status": "pass",
+        "detail": "Every KPI reads something the simulation records."
+      },
+      {
+        "name": "conservation",
+        "status": "pass",
+        "detail": "11 created = 3 in the system + 8 into sinks.",
+        "values": {
+          "created": 11,
+          "inSystem": 3,
+          "consumed": 8,
+          "removedElsewhere": 0
+        }
+      },
+      {
+        "name": "Little's law",
+        "status": "pass",
+        "detail": "Mean loads in the system 3.714; throughput × mean time in system = 3.018 (288/h × 37.73 s), plus 3 still inside.",
+        "values": {
+          "meanInSystem": 3.714,
+          "throughputPerHour": 288,
+          "meanTimeInSystem": 37.73,
+          "loadSeconds": 371.36,
+          "expectedLoadSeconds": 371.291
+        }
+      },
+      {
+        "name": "keeping up",
+        "status": "skip",
+        "detail": "The run is too short to see a trend."
+      },
+      {
+        "name": "arrivals turned away",
+        "status": "pass",
+        "detail": "No source dropped an arrival."
+      },
+      {
+        "name": "utilisation",
+        "status": "pass",
+        "detail": "Every busy share is between 0 and 100%."
+      },
+      {
+        "name": "KPIs",
+        "status": "pass",
+        "detail": "2 KPIs are finite numbers."
+      },
+      {
+        "name": "reachable",
+        "status": "pass",
+        "detail": "Every load could be routed towards its destination."
+      },
+      {
+        "name": "connected",
+        "status": "pass",
+        "detail": "Every track and station a conveyor feeds starts at that conveyor's end."
+      },
+      {
+        "name": "sinks reached",
+        "status": "pass",
+        "detail": "All 1 sinks received loads."
+      },
+      {
+        "name": "time step",
+        "status": "pass",
+        "detail": "dt 0.02 s is fine next to the process times and conveyor speeds.",
+        "values": {
+          "dt": 0.02
+        }
+      }
+    ],
+    "kpis": {
+      "Out/h": 288,
+      "Busy": 0.7086548428844661
+    }
+  },
+  {
+    "file": "line.json",
+    "status": "pass",
+    "seed": 1,
+    "duration": 100,
+    "checks": [
+      {
+        "name": "valid",
+        "status": "pass",
+        "detail": "The scenario is valid."
+      },
+      {
+        "name": "KPI names",
+        "status": "pass",
+        "detail": "Every KPI reads something the simulation records."
+      },
+      {
+        "name": "conservation",
+        "status": "pass",
+        "detail": "11 created = 3 in the system + 8 into sinks.",
+        "values": {
+          "created": 11,
+          "inSystem": 3,
+          "consumed": 8,
+          "removedElsewhere": 0
+        }
+      },
+      {
+        "name": "Little's law",
+        "status": "pass",
+        "detail": "Mean loads in the system 3.714; throughput × mean time in system = 3.018 (288/h × 37.73 s), plus 3 still inside.",
+        "values": {
+          "meanInSystem": 3.714,
+          "throughputPerHour": 288,
+          "meanTimeInSystem": 37.73,
+          "loadSeconds": 371.36,
+          "expectedLoadSeconds": 371.291
+        }
+      },
+      {
+        "name": "keeping up",
+        "status": "skip",
+        "detail": "The run is too short to see a trend."
+      },
+      {
+        "name": "arrivals turned away",
+        "status": "pass",
+        "detail": "No source dropped an arrival."
+      },
+      {
+        "name": "utilisation",
+        "status": "pass",
+        "detail": "Every busy share is between 0 and 100%."
+      },
+      {
+        "name": "KPIs",
+        "status": "pass",
+        "detail": "2 KPIs are finite numbers."
+      },
+      {
+        "name": "reachable",
+        "status": "pass",
+        "detail": "Every load could be routed towards its destination."
+      },
+      {
+        "name": "connected",
+        "status": "pass",
+        "detail": "Every track and station a conveyor feeds starts at that conveyor's end."
+      },
+      {
+        "name": "sinks reached",
+        "status": "pass",
+        "detail": "All 1 sinks received loads."
+      },
+      {
+        "name": "time step",
+        "status": "pass",
+        "detail": "dt 0.02 s is fine next to the process times and conveyor speeds.",
+        "values": {
+          "dt": 0.02
+        }
+      }
+    ],
+    "kpis": {
+      "Out/h": 288,
+      "Busy": 0.7086548428844661
+    }
+  },
+  {
+    "file": "line.json",
+    "status": "pass",
+    "seed": 1,
+    "duration": 100,
+    "checks": [
+      {
+        "name": "valid",
+        "status": "pass",
+        "detail": "The scenario is valid."
+      },
+      {
+        "name": "KPI names",
+        "status": "pass",
+        "detail": "Every KPI reads something the simulation records."
+      },
+      {
+        "name": "conservation",
+        "status": "pass",
+        "detail": "11 created = 3 in the system + 8 into sinks.",
+        "values": {
+          "created": 11,
+          "inSystem": 3,
+          "consumed": 8,
+          "removedElsewhere": 0
+        }
+      },
+      {
+        "name": "Little's law",
+        "status": "pass",
+        "detail": "Mean loads in the system 3.714; throughput × mean time in system = 3.018 (288/h × 37.73 s), plus 3 still inside.",
+        "values": {
+          "meanInSystem": 3.714,
+          "throughputPerHour": 288,
+          "meanTimeInSystem": 37.73,
+          "loadSeconds": 371.36,
+          "expectedLoadSeconds": 371.291
+        }
+      },
+      {
+        "name": "keeping up",
+        "status": "skip",
+        "detail": "The run is too short to see a trend."
+      },
+      {
+        "name": "arrivals turned away",
+        "status": "pass",
+        "detail": "No source dropped an arrival."
+      },
+      {
+        "name": "utilisation",
+        "status": "pass",
+        "detail": "Every busy share is between 0 and 100%."
+      },
+      {
+        "name": "KPIs",
+        "status": "pass",
+        "detail": "2 KPIs are finite numbers."
+      },
+      {
+        "name": "reachable",
+        "status": "pass",
+        "detail": "Every load could be routed towards its destination."
+      },
+      {
+        "name": "connected",
+        "status": "pass",
+        "detail": "Every track and station a conveyor feeds starts at that conveyor's end."
+      },
+      {
+        "name": "sinks reached",
+        "status": "pass",
+        "detail": "All 1 sinks received loads."
+      },
+      {
+        "name": "time step",
+        "status": "pass",
+        "detail": "dt 0.02 s is fine next to the process times and conveyor speeds.",
+        "values": {
+          "dt": 0.02
+        }
+      }
+    ],
+    "kpis": {
+      "Out/h": 288,
+      "Busy": 0.7086548428844661
+    }
+  },
+  {
+    "file": "line.json",
+    "status": "pass",
+    "seed": 1,
+    "duration": 100,
+    "checks": [
+      {
+        "name": "valid",
+        "status": "pass",
+        "detail": "The scenario is valid."
+      },
+      {
+        "name": "KPI names",
+        "status": "pass",
+        "detail": "Every KPI reads something the simulation records."
+      },
+      {
+        "name": "conservation",
+        "status": "pass",
+        "detail": "11 created = 3 in the system + 8 into sinks.",
+        "values": {
+          "created": 11,
+          "inSystem": 3,
+          "consumed": 8,
+          "removedElsewhere": 0
+        }
+      },
+      {
+        "name": "Little's law",
+        "status": "pass",
+        "detail": "Mean loads in the system 3.714; throughput × mean time in system = 3.018 (288/h × 37.73 s), plus 3 still inside.",
+        "values": {
+          "meanInSystem": 3.714,
+          "throughputPerHour": 288,
+          "meanTimeInSystem": 37.73,
+          "loadSeconds": 371.36,
+          "expectedLoadSeconds": 371.291
+        }
+      },
+      {
+        "name": "keeping up",
+        "status": "skip",
+        "detail": "The run is too short to see a trend."
+      },
+      {
+        "name": "arrivals turned away",
+        "status": "pass",
+        "detail": "No source dropped an arrival."
+      },
+      {
+        "name": "utilisation",
+        "status": "pass",
+        "detail": "Every busy share is between 0 and 100%."
+      },
+      {
+        "name": "KPIs",
+        "status": "pass",
+        "detail": "2 KPIs are finite numbers."
+      },
+      {
+        "name": "reachable",
+        "status": "pass",
+        "detail": "Every load could be routed towards its destination."
+      },
+      {
+        "name": "connected",
+        "status": "pass",
+        "detail": "Every track and station a conveyor feeds starts at that conveyor's end."
+      },
+      {
+        "name": "sinks reached",
+        "status": "pass",
+        "detail": "All 1 sinks received loads."
+      },
+      {
+        "name": "time step",
+        "status": "pass",
+        "detail": "dt 0.02 s is fine next to the process times and conveyor speeds.",
+        "values": {
+          "dt": 0.02
+        }
+      }
+    ],
+    "kpis": {
+      "Out/h": 288,
+      "Busy": 0.7086548428844661
+    }
+  },
+  {
+    "file": "line.json",
+    "status": "pass",
+    "seed": 1,
+    "duration": 100,
+    "checks": [
+      {
+        "name": "valid",
+        "status": "pass",
+        "detail": "The scenario is valid."
+      },
+      {
+        "name": "KPI names",
+        "status": "pass",
+        "detail": "Every KPI reads something the simulation records."
+      },
+      {
+        "name": "conservation",
+        "status": "pass",
+        "detail": "11 created = 3 in the system + 8 into sinks.",
+        "values": {
+          "created": 11,
+          "inSystem": 3,
+          "consumed": 8,
+          "removedElsewhere": 0
+        }
+      },
+      {
+        "name": "Little's law",
+        "status": "pass",
+        "detail": "Mean loads in the system 3.714; throughput × mean time in system = 3.018 (288/h × 37.73 s), plus 3 still inside.",
+        "values": {
+          "meanInSystem": 3.714,
+          "throughputPerHour": 288,
+          "meanTimeInSystem": 37.73,
+          "loadSeconds": 371.36,
+          "expectedLoadSeconds": 371.291
+        }
+      },
+      {
+        "name": "keeping up",
+        "status": "skip",
+        "detail": "The run is too short to see a trend."
+      },
+      {
+        "name": "arrivals turned away",
+        "status": "pass",
+        "detail": "No source dropped an arrival."
+      },
+      {
+        "name": "utilisation",
+        "status": "pass",
+        "detail": "Every busy share is between 0 and 100%."
+      },
+      {
+        "name": "KPIs",
+        "status": "pass",
+        "detail": "2 KPIs are finite numbers."
+      },
+      {
+        "name": "reachable",
+        "status": "pass",
+        "detail": "Every load could be routed towards its destination."
+      },
+      {
+        "name": "connected",
+        "status": "pass",
+        "detail": "Every track and station a conveyor feeds starts at that conveyor's end."
+      },
+      {
+        "name": "sinks reached",
+        "status": "pass",
+        "detail": "All 1 sinks received loads."
+      },
+      {
+        "name": "time step",
+        "status": "pass",
+        "detail": "dt 0.02 s is fine next to the process times and conveyor speeds.",
+        "values": {
+          "dt": 0.02
+        }
+      }
+    ],
+    "kpis": {
+      "Out/h": 288,
+      "Busy": 0.7086548428844661
+    }
+  },
+  {
+    "file": "line.json",
+    "status": "pass",
+    "seed": 1,
+    "duration": 100,
+    "checks": [
+      {
+        "name": "valid",
+        "status": "pass",
+        "detail": "The scenario is valid."
+      },
+      {
+        "name": "KPI names",
+        "status": "pass",
+        "detail": "Every KPI reads something the simulation records."
+      },
+      {
+        "name": "conservation",
+        "status": "pass",
+        "detail": "11 created = 3 in the system + 8 into sinks.",
+        "values": {
+          "created": 11,
+          "inSystem": 3,
+          "consumed": 8,
+          "removedElsewhere": 0
+        }
+      },
+      {
+        "name": "Little's law",
+        "status": "pass",
+        "detail": "Mean loads in the system 3.714; throughput × mean time in system = 3.018 (288/h × 37.73 s), plus 3 still inside.",
+        "values": {
+          "meanInSystem": 3.714,
+          "throughputPerHour": 288,
+          "meanTimeInSystem": 37.73,
+          "loadSeconds": 371.36,
+          "expectedLoadSeconds": 371.291
+        }
+      },
+      {
+        "name": "keeping up",
+        "status": "skip",
+        "detail": "The run is too short to see a trend."
+      },
+      {
+        "name": "arrivals turned away",
+        "status": "pass",
+        "detail": "No source dropped an arrival."
+      },
+      {
+        "name": "utilisation",
+        "status": "pass",
+        "detail": "Every busy share is between 0 and 100%."
+      },
+      {
+        "name": "KPIs",
+        "status": "pass",
+        "detail": "2 KPIs are finite numbers."
+      },
+      {
+        "name": "reachable",
+        "status": "pass",
+        "detail": "Every load could be routed towards its destination."
+      },
+      {
+        "name": "connected",
+        "status": "pass",
+        "detail": "Every track and station a conveyor feeds starts at that conveyor's end."
+      },
+      {
+        "name": "sinks reached",
+        "status": "pass",
+        "detail": "All 1 sinks received loads."
+      },
+      {
+        "name": "time step",
+        "status": "pass",
+        "detail": "dt 0.02 s is fine next to the process times and conveyor speeds.",
+        "values": {
+          "dt": 0.02
+        }
+      }
+    ],
+    "kpis": {
+      "Out/h": 288,
+      "Busy": 0.7086548428844661
+    }
+  },
+  {
+    "file": "line.json",
+    "status": "pass",
+    "seed": 1,
+    "duration": 100,
+    "checks": [
+      {
+        "name": "valid",
+        "status": "pass",
+        "detail": "The scenario is valid."
+      },
+      {
+        "name": "KPI names",
+        "status": "pass",
+        "detail": "Every KPI reads something the simulation records."
+      },
+      {
+        "name": "conservation",
+        "status": "pass",
+        "detail": "11 created = 3 in the system + 8 into sinks.",
+        "values": {
+          "created": 11,
+          "inSystem": 3,
+          "consumed": 8,
+          "removedElsewhere": 0
+        }
+      },
+      {
+        "name": "Little's law",
+        "status": "pass",
+        "detail": "Mean loads in the system 3.714; throughput × mean time in system = 3.018 (288/h × 37.73 s), plus 3 still inside.",
+        "values": {
+          "meanInSystem": 3.714,
+          "throughputPerHour": 288,
+          "meanTimeInSystem": 37.73,
+          "loadSeconds": 371.36,
+          "expectedLoadSeconds": 371.291
+        }
+      },
+      {
+        "name": "keeping up",
+        "status": "skip",
+        "detail": "The run is too short to see a trend."
+      },
+      {
+        "name": "arrivals turned away",
+        "status": "pass",
+        "detail": "No source dropped an arrival."
+      },
+      {
+        "name": "utilisation",
+        "status": "pass",
+        "detail": "Every busy share is between 0 and 100%."
+      },
+      {
+        "name": "KPIs",
+        "status": "pass",
+        "detail": "2 KPIs are finite numbers."
+      },
+      {
+        "name": "reachable",
+        "status": "pass",
+        "detail": "Every load could be routed towards its destination."
+      },
+      {
+        "name": "connected",
+        "status": "pass",
+        "detail": "Every track and station a conveyor feeds starts at that conveyor's end."
+      },
+      {
+        "name": "sinks reached",
+        "status": "pass",
+        "detail": "All 1 sinks received loads."
+      },
+      {
+        "name": "time step",
+        "status": "pass",
+        "detail": "dt 0.02 s is fine next to the process times and conveyor speeds.",
+        "values": {
+          "dt": 0.02
+        }
+      }
+    ],
+    "kpis": {
+      "Out/h": 288,
+      "Busy": 0.7086548428844661
+    }
+  },
+  {
+    "file": "line.json",
+    "status": "pass",
+    "seed": 1,
+    "duration": 100,
+    "checks": [
+      {
+        "name": "valid",
+        "status": "pass",
+        "detail": "The scenario is valid."
+      },
+      {
+        "name": "KPI names",
+        "status": "pass",
+        "detail": "Every KPI reads something the simulation records."
+      },
+      {
+        "name": "conservation",
+        "status": "pass",
+        "detail": "11 created = 3 in the system + 8 into sinks.",
+        "values": {
+          "created": 11,
+          "inSystem": 3,
+          "consumed": 8,
+          "removedElsewhere": 0
+        }
+      },
+      {
+        "name": "Little's law",
+        "status": "pass",
+        "detail": "Mean loads in the system 3.714; throughput × mean time in system = 3.018 (288/h × 37.73 s), plus 3 still inside.",
+        "values": {
+          "meanInSystem": 3.714,
+          "throughputPerHour": 288,
+          "meanTimeInSystem": 37.73,
+          "loadSeconds": 371.36,
+          "expectedLoadSeconds": 371.291
+        }
+      },
+      {
+        "name": "keeping up",
+        "status": "skip",
+        "detail": "The run is too short to see a trend."
+      },
+      {
+        "name": "arrivals turned away",
+        "status": "pass",
+        "detail": "No source dropped an arrival."
+      },
+      {
+        "name": "utilisation",
+        "status": "pass",
+        "detail": "Every busy share is between 0 and 100%."
+      },
+      {
+        "name": "KPIs",
+        "status": "pass",
+        "detail": "2 KPIs are finite numbers."
+      },
+      {
+        "name": "reachable",
+        "status": "pass",
+        "detail": "Every load could be routed towards its destination."
+      },
+      {
+        "name": "connected",
+        "status": "pass",
+        "detail": "Every track and station a conveyor feeds starts at that conveyor's end."
+      },
+      {
+        "name": "sinks reached",
+        "status": "pass",
+        "detail": "All 1 sinks received loads."
+      },
+      {
+        "name": "time step",
+        "status": "pass",
+        "detail": "dt 0.02 s is fine next to the process times and conveyor speeds.",
+        "values": {
+          "dt": 0.02
+        }
+      }
+    ],
+    "kpis": {
+      "Out/h": 288,
+      "Busy": 0.7086548428844661
+    }
+  },
+  {
+    "file": "line.json",
+    "status": "pass",
+    "seed": 1,
+    "duration": 100,
+    "checks": [
+      {
+        "name": "valid",
+        "status": "pass",
+        "detail": "The scenario is valid."
+      },
+      {
+        "name": "KPI names",
+        "status": "pass",
+        "detail": "Every KPI reads something the simulation records."
+      },
+      {
+        "name": "conservation",
+        "status": "pass",
+        "detail": "11 created = 3 in the system + 8 into sinks.",
+        "values": {
+          "created": 11,
+          "inSystem": 3,
+          "consumed": 8,
+          "removedElsewhere": 0
+        }
+      },
+      {
+        "name": "Little's law",
+        "status": "pass",
+        "detail": "Mean loads in the system 3.714; throughput × mean time in system = 3.018 (288/h × 37.73 s), plus 3 still inside.",
+        "values": {
+          "meanInSystem": 3.714,
+          "throughputPerHour": 288,
+          "meanTimeInSystem": 37.73,
+          "loadSeconds": 371.36,
+          "expectedLoadSeconds": 371.291
+        }
+      },
+      {
+        "name": "keeping up",
+        "status": "skip",
+        "detail": "The run is too short to see a trend."
+      },
+      {
+        "name": "arrivals turned away",
+        "status": "pass",
+        "detail": "No source dropped an arrival."
+      },
+      {
+        "name": "utilisation",
+        "status": "pass",
+        "detail": "Every busy share is between 0 and 100%."
+      },
+      {
+        "name": "KPIs",
+        "status": "pass",
+        "detail": "2 KPIs are finite numbers."
+      },
+      {
+        "name": "reachable",
+        "status": "pass",
+        "detail": "Every load could be routed towards its destination."
+      },
+      {
+        "name": "connected",
+        "status": "pass",
+        "detail": "Every track and station a conveyor feeds starts at that conveyor's end."
+      },
+      {
+        "name": "sinks reached",
+        "status": "pass",
+        "detail": "All 1 sinks received loads."
+      },
+      {
+        "name": "time step",
+        "status": "pass",
+        "detail": "dt 0.02 s is fine next to the process times and conveyor speeds.",
+        "values": {
+          "dt": 0.02
+        }
+      }
+    ],
+    "kpis": {
+      "Out/h": 288,
+      "Busy": 0.7086548428844661
+    }
+  },
+  {
+    "file": "line.json",
+    "status": "pass",
+    "seed": 1,
+    "duration": 100,
+    "checks": [
+      {
+        "name": "valid",
+        "status": "pass",
+        "detail": "The scenario is valid."
+      },
+      {
+        "name": "KPI names",
+        "status": "pass",
+        "detail": "Every KPI reads something the simulation records."
+      },
+      {
+        "name": "conservation",
+        "status": "pass",
+        "detail": "11 created = 3 in the system + 8 into sinks.",
+        "values": {
+          "created": 11,
+          "inSystem": 3,
+          "consumed": 8,
+          "removedElsewhere": 0
+        }
+      },
+      {
+        "name": "Little's law",
+        "status": "pass",
+        "detail": "Mean loads in the system 3.714; throughput × mean time in system = 3.018 (288/h × 37.73 s), plus 3 still inside.",
+        "values": {
+          "meanInSystem": 3.714,
+          "throughputPerHour": 288,
+          "meanTimeInSystem": 37.73,
+          "loadSeconds": 371.36,
+          "expectedLoadSeconds": 371.291
+        }
+      },
+      {
+        "name": "keeping up",
+        "status": "skip",
+        "detail": "The run is too short to see a trend."
+      },
+      {
+        "name": "arrivals turned away",
+        "status": "pass",
+        "detail": "No source dropped an arrival."
+      },
+      {
+        "name": "utilisation",
+        "status": "pass",
+        "detail": "Every busy share is between 0 and 100%."
+      },
+      {
+        "name": "KPIs",
+        "status": "pass",
+        "detail": "2 KPIs are finite numbers."
+      },
+      {
+        "name": "reachable",
+        "status": "pass",
+        "detail": "Every load could be routed towards its destination."
+      },
+      {
+        "name": "connected",
+        "status": "pass",
+        "detail": "Every track and station a conveyor feeds starts at that conveyor's end."
+      },
+      {
+        "name": "sinks reached",
+        "status": "pass",
+        "detail": "All 1 sinks received loads."
+      },
+      {
+        "name": "time step",
+        "status": "pass",
+        "detail": "dt 0.02 s is fine next to the process times and conveyor speeds.",
+        "values": {
+          "dt": 0.02
+        }
+      }
+    ],
+    "kpis": {
+      "Out/h": 288,
+      "Busy": 0.7086548428844661
+    }
+  }
+]

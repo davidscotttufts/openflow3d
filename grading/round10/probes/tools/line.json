@@ -1,0 +1,5 @@
+{"version":1,"name":"line","duration":3600,"nodes":[
+{"type":"source","id":"in","output":"belt","interval":{"exp":12}},
+{"type":"track","id":"belt","path":{"start":[0,0.8,0],"segments":[{"straight":20}]},"exits":["pack"]},
+{"type":"station","id":"pack","position":[21,0.8,0],"processTime":{"uniform":[6,10]},"output":"out"},
+{"type":"sink","id":"out"}],"kpis":[{"name":"Out/h","rate":"out.consumed"},{"name":"Busy","utilisation":"pack"}]}

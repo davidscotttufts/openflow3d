@@ -1,0 +1,12 @@
+{
+  "station": {
+    "src": "zup.glb",
+    "up": "z",
+    "offset": [
+      -0.6,
+      0,
+      0.4
+    ],
+    "rotateY": 90
+  }
+}

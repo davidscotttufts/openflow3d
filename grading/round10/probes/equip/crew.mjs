@@ -1,0 +1,18 @@
+import { Simulation, Crew } from '../dist/core/index.js';
+const P=(x,z=0)=>({x,y:0,z});
+const t=(n,f)=>{try{console.log(n,'=>',f())}catch(e){console.log(n,'THROWS',e.message)}};
+t('then unqualified',()=>{const s=new Simulation();const c=new Crew(s,{id:'c',home:P(0),size:2,skills:[['a'],['b']]});let who=[];c.request({at:P(1),work:5,needs:'a',onDone:(_,p)=>who.push('a:'+p),then:()=>({at:P(2),work:5,needs:'b',onDone:(_,p)=>who.push('b:'+p)})});s.run(60);return who.join()});
+t('duplicate hours',()=>{const s=new Simulation();s.on('warning',w=>console.log('warn',w.message));const c=new Crew(s,{id:'c',home:P(0),size:1,hours:[{person:0,shifts:[[0,100]]},{person:0,shifts:[[200,300]]}]});return [50,250].map(x=>c.personOnShift(0,x))});
+t('hours not array',()=>{const s=new Simulation();new Crew(s,{id:'c',home:P(0),hours:{person:0,shifts:[[0,100]]}});return 'ok'});
+t('away not array',()=>{const s=new Simulation();new Crew(s,{id:'c',home:P(0),away:{person:0,from:3}});return 'ok'});
+t('away misspelt',()=>{const s=new Simulation();let w=[];s.on('warning',x=>w.push(x.message));new Crew(s,{id:'c',home:P(0),away:[{person:0,from:3,till:9}]});return 'warnings: '+w.join()});
+t('away Infinity',()=>{const s=new Simulation();new Crew(s,{id:'c',home:P(0),away:[{person:0,from:3,to:Infinity}]});return 'ok'});
+t('until sync twice',()=>{const s=new Simulation();let n=0;const c=new Crew(s,{id:'c',home:P(0)});c.request({at:P(0),work:5,until:d=>{d();d()},onDone:()=>n++});s.run(20);return n+' util '+c.utilisation().toFixed(3)});
+t('via',()=>{const s=new Simulation();const c=new Crew(s,{id:'c',home:P(0),speed:1});let at;c.request({at:P(10),work:0,via:[P(0,5),P(10,5)],onArrive:()=>at=s.time});s.run(40);return at+' walked '+c.members[0].walked});
+t('via bad fn',()=>{const s=new Simulation();const c=new Crew(s,{id:'c',home:P(0),speed:1});let at;c.request({at:P(10),work:0,via:()=>[P(NaN,5)],onArrive:()=>at=s.time});s.run(40);return at+' walked '+c.members[0].walked+' state '+c.members[0].state});
+t('via fn returns undefined',()=>{const s=new Simulation();const c=new Crew(s,{id:'c',home:P(0),speed:1});let at;c.request({at:P(10),work:0,via:()=>undefined,onArrive:()=>at=s.time});s.run(40);return at});
+t('away mid-task and breaks',()=>{const s=new Simulation();const c=new Crew(s,{id:'c',home:P(0),away:[{person:0,from:100,to:200}],breaks:{after:60,length:30}});let d=[];for(let i=0;i<10;i++)c.request({at:P(0),work:25,onDone:()=>d.push(s.time.toFixed(0))});s.run(600);return d.join()+' util '+c.utilisation().toFixed(4)});
+t('request at shift end before step',()=>{const s=new Simulation();const c=new Crew(s,{id:'c',home:P(0),shifts:[[0,100]]});let d;s.at(100,()=>c.request({at:P(0),work:5,onDone:()=>d=s.time}));s.run(300);return d+' state '+c.members[0].state});
+t('walk home at shift end',()=>{const s=new Simulation();const c=new Crew(s,{id:'c',home:P(0),speed:1,returnHome:true,shifts:[[0,100]]});c.request({at:P(60),work:5});s.run(200);return c.members[0].state+' '+c.members[0].pos.x});
+t('done after policy cancel',()=>{const s=new Simulation();const c=new Crew(s,{id:'c',home:P(0)});const a={at:P(0),work:5},b={at:P(0),work:5};c.request(a);c.request(b);return [c.cancel(a),c.cancel(b),c.cancel(b),c.waiting]});
+t('due bad person',()=>{const s=new Simulation();const c=new Crew(s,{id:'c',home:P(0)});return c.due(3)});

@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "name": "lay",
+  "nodes": [
+    {
+      "type": "track",
+      "id": "conveyor1",
+      "path": {
+        "start": [
+          0,
+          0.8,
+          0
+        ],
+        "segments": [
+          {
+            "to": [
+              10,
+              0.8,
+              0
+            ]
+          }
+        ]
+      },
+      "speed": 0.6,
+      "exits": [
+        "sink"
+      ]
+    },
+    {
+      "type": "source",
+      "id": "conveyor1-in",
+      "output": "conveyor1",
+      "interval": {
+        "exp": 30
+      }
+    },
+    {
+      "type": "sink",
+      "id": "sink"
+    }
+  ],
+  "kpis": [
+    {
+      "name": "Throughput",
+      "rate": "sink.consumed"
+    }
+  ]
+}
