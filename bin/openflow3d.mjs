@@ -32,6 +32,7 @@ import { buildOperations, validateOperationsKpis } from '../dist/operations/buil
 import { activitiesCSV, recordActivities } from '../dist/operations/activities.js';
 import { importOperations } from '../dist/operations/import.js';
 import { forecastTrucks } from '../dist/operations/truck-forecast.js';
+import { tryChanges } from '../dist/operations/try-changes.js';
 import { workByHour } from '../dist/operations/work-by-hour.js';
 import { validateOperations } from '../dist/operations/validate.js';
 import { DEFAULT_DELIVERY_TIMING, LoadPlanError, checkDelivery, deliveryCsv, improveLoadPlan, loadPlanFromCsv, simulateDelivery, validateLoadPlan } from '../dist/delivery/index.js';
@@ -62,6 +63,9 @@ Usage:
                                from many runs on from the moment --now (seconds, default 0)
   openflow3d work-by-hour <scenario.json> [--operations ops.json] [--duration s] [--every 3600] [--seeds 1-8] [--json]
                                people and vehicles needed against possible in each hour, and the work carried to the next
+  openflow3d try-changes <scenario.json> --changes plans.json [--operations ops.json] [--duration s] [--seeds 1-10] [--json]
+                               "what if": one more forklift from 17:00, a shift moved, a truck cancelled; the site as it is
+                               against each plan, with the same luck, so the difference is the change (docs/operations.md)
   openflow3d check <scenario.json>... [--duration s] [--seed n] [--json] [--strict] [--operations ops.json]
                                validate, run, then sanity-check: pass / warn / fail per check;
                                exits 1 on a fail (and on a warn with --strict)
@@ -145,7 +149,7 @@ Errors are one line (or a list of scenario problems); --debug adds the stack tra
 
 const args = process.argv.slice(2);
 const cmd = args.shift();
-const COMMANDS = ['validate', 'run', 'check', 'compare', 'prove', 'verify', 'size', 'equip', 'schema', 'build', 'import', 'assets', 'models', 'deliver', 'import-operations', 'forecast-trucks', 'work-by-hour', 'help'];
+const COMMANDS = ['validate', 'run', 'check', 'compare', 'prove', 'verify', 'size', 'equip', 'schema', 'build', 'import', 'assets', 'models', 'deliver', 'import-operations', 'forecast-trucks', 'work-by-hour', 'try-changes', 'help'];
 if (cmd === '--version' || cmd === '-v' || cmd === 'version') {
   if (args.length) fail(`${cmd} takes no arguments (got ${args.join(' ')})`);
   // A clone of main prints the same version as the npm release it follows, but can do more: say which it is.
@@ -168,7 +172,7 @@ const setFlag = (key, value) => {
   if (key in flags) fail(`--${key === 'out' ? 'o' : key} is given twice; give it once`);
   flags[key] = value;
 };
-const KNOWN = new Set([...BOOL, 'out', 'duration', 'seed', 'every', 'csv', 'history', 'states', 'activities', 'models', 'title', 'strings', 'lighting', 'heat', 'speed', 'budget', 'target', 'scale', 'process', 'rate', 'conveyor-layer', 'station-layer', 'simplify', 'seeds', 'warmup', 'ids', 'scenario', 'units', 'up', 'streams', 'reference', 'equipment', 'proof', 'demand', 'max-utilisation', 'max-stations', 'hours', 'page', 'use', 'ledger', 'handle', 'rehandle', 'pallet-move', 'tolerance', 'rule', 'support-tolerance', 'cinema', 'assets', 'operations', 'trucks', 'orders', 'start', 'docks', 'area', 'now', 'until']);
+const KNOWN = new Set([...BOOL, 'out', 'duration', 'seed', 'every', 'csv', 'history', 'states', 'activities', 'models', 'title', 'strings', 'lighting', 'heat', 'speed', 'budget', 'target', 'scale', 'process', 'rate', 'conveyor-layer', 'station-layer', 'simplify', 'seeds', 'warmup', 'ids', 'scenario', 'units', 'up', 'streams', 'reference', 'equipment', 'proof', 'demand', 'max-utilisation', 'max-stations', 'hours', 'page', 'use', 'ledger', 'handle', 'rehandle', 'pallet-move', 'tolerance', 'rule', 'support-tolerance', 'cinema', 'assets', 'operations', 'trucks', 'orders', 'start', 'docks', 'area', 'now', 'until', 'changes']);
 // An option's value is the next argument, unless that is another option: `--csv --json` is --csv without
 // its value (an error), not a file named "--json".
 const valueAfter = (i, name) => (args[i + 1] === undefined || args[i + 1].startsWith('--') ? fail(`${name} needs a value${name === '-o' ? ' (the file to write)' : ''}`) : args[i + 1]);
@@ -193,6 +197,7 @@ const FOR = {
   run: ['duration', 'seed', 'every', 'csv', 'history', 'states', 'activities', 'json', 'strict', 'streams', 'operations'],
   check: ['duration', 'seed', 'json', 'strict', 'streams', 'operations'],
   'forecast-trucks': ['operations', 'now', 'until', 'seed', 'seeds', 'json'],
+  'try-changes': ['operations', 'changes', 'duration', 'seeds', 'json'],
   'work-by-hour': ['operations', 'duration', 'every', 'seeds', 'json'],
   'import-operations': ['operations', 'trucks', 'orders', 'out', 'start', 'docks', 'area', 'json', 'strict'],
   compare: ['duration', 'seed', 'seeds', 'warmup', 'streams', 'json'],
@@ -1102,6 +1107,30 @@ switch (cmd) {
     console.log(`${f.runs} runs on from ${clock(f.now)}; times are hours and minutes of simulated time. In brackets, the 95% range of each chance.`);
     const w = rows[0].map((_, i) => Math.max(...rows.map((r) => r[i].length)));
     for (const r of rows) console.log(`  ${r.map((c, i) => c.padEnd(w[i])).join('  ').trimEnd()}`);
+    break;
+  }
+  case 'try-changes': {
+    const syntax = 'try-changes <scenario.json> --changes plans.json [--operations ops.json] [--seeds 1-10]';
+    if (files.length !== 1) usage(`give one scenario file${files.length ? `, not ${files.length}` : ''}`, syntax);
+    if (!flags.changes) usage('give --changes, a file with a list of { name, changes }', syntax);
+    let r;
+    try {
+      r = tryChanges(read(files[0]), operationsFlag(), read(flags.changes), { duration: num('duration'), seeds: flags.seeds === undefined ? undefined : seedList(flags.seeds) });
+    } catch (e) {
+      fail(e.message);
+    }
+    if (flags.json) {
+      console.log(JSON.stringify(r, null, 2));
+      break;
+    }
+    const pm = (s) => (Number.isFinite(s.half) ? `${fmt(s.mean)} ± ${fmt(s.half)}` : fmt(s.mean));
+    console.log(`${r.seeds.length} pairs of runs with the same luck; ± is the 95% half-width; * = more than chance`);
+    for (const x of r.results) {
+      const rows = [['', 'As it is', 'Changed', 'Difference', ''], ...x.differences.map((d) => [d.kpi, fmt(d.base.mean), fmt(d.variant.mean), `${d.diff.mean >= 0 ? '+' : ''}${pm(d.diff)}`, d.significant ? '*' : ''])];
+      const w = rows[0].map((_, c) => Math.max(...rows.map((y) => y[c].length)));
+      console.log(`\n${x.name}`);
+      for (const y of rows) console.log(`  ${y.map((c, i) => (i ? c.padStart(w[i]) : c.padEnd(w[i]))).join('  ').trimEnd()}`);
+    }
     break;
   }
   case 'work-by-hour': {

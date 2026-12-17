@@ -37,6 +37,12 @@ export interface CrewOptions {
    * them people finish their task and go off. Default: always.
    */
   shifts?: [number, number][];
+  /**
+   * Times one person (by index) isn't there, in seconds of simulated time, on
+   * top of the shifts: someone who comes later, leaves early or is off sick.
+   * Without `to`, to the end. They finish their task first.
+   */
+  away?: readonly { person: number; from: number; to?: number }[];
   /** A break of `length` seconds once a person has worked `after` seconds since the last one (taken between tasks). Both are required. */
   breaks?: { after: number; length: number };
   /** Work slows by this share per hour worked since the last break (0.05: 5% slower after an hour), 0 to 1. Default 0. */
@@ -179,7 +185,7 @@ export class Crew implements FlowNode, BusySource {
     opts: CrewOptions,
   ) {
     this.id = assertId('Crew', opts);
-    warnUnknownKeys((m) => sim.warn(m), `Crew "${opts.id}"`, opts, ['id', 'home', 'size', 'speed', 'route', 'returnHome', 'policy', 'shifts', 'breaks', 'fatigue', 'learning', 'skills', 'walkGraph']);
+    warnUnknownKeys((m) => sim.warn(m), `Crew "${opts.id}"`, opts, ['id', 'home', 'size', 'speed', 'route', 'returnHome', 'policy', 'shifts', 'away', 'breaks', 'fatigue', 'learning', 'skills', 'walkGraph']);
     const id = opts.id;
     const warn = (m: string) => sim.warn(m);
     assertPoint(id, 'home', opts.home, true);
@@ -258,10 +264,16 @@ export class Crew implements FlowNode, BusySource {
       this.people.push({ index: i, state: 'idle', pos: { ...pos }, yaw: 0, task: null, walked: 0, worked: 0, started: 0, done: 0, skills: sk ? new Set(sk) : null, poly: null, polyLen: [], from: { ...pos }, to: { ...pos }, departAt: 0, arriveAt: 0, busy: new BusyTracker(sim.time), walkBusy: 0, walkSince: 0, walkId: 0 });
     }
     sim.add(this);
-    if (opts.shifts?.length) {
-      // People start off if the run starts outside a shift.
-      if (!this.onShift(sim.time)) for (const p of this.people) this.goOff(p);
-    }
+    (opts.away ?? []).forEach((a, i) => {
+      const f = `away[${i}]`;
+      if (!a || !Number.isInteger(a.person) || !this.people[a.person]) throw new RangeError(`"${id}": ${f}.person must be from 0 to ${n - 1} (got ${JSON.stringify(a?.person)})`);
+      if (a.from === undefined) throw new TypeError(`"${id}": ${f}.from is required (seconds)`);
+      assertNonNegative(id, `${f}.from`, a.from);
+      assertNonNegative(id, `${f}.to`, a.to);
+      if (a.to !== undefined && a.to <= a.from) throw new RangeError(`"${id}": ${f}.to must be after from (got ${a.to} for ${a.from})`);
+    });
+    // People start off if the run starts when they aren't there.
+    for (const p of this.people) if (this.offUntil(p, sim.time) !== null) this.goOff(p);
   }
 
   /** True if `t` is inside a shift (always, without shifts). */
@@ -280,11 +292,31 @@ export class Crew implements FlowNode, BusySource {
     return best;
   }
 
+  /** When a person who isn't there at `t` is back (Infinity: never), or null if they are there. */
+  private offUntil(p: Person, t: number): number | null {
+    if (!this.opts.shifts?.length && !this.opts.away?.length) return null;
+    let back = t;
+    for (;;) {
+      const a = this.opts.away?.find((x) => x.person === p.index && back >= x.from && back < (x.to ?? Infinity));
+      const next = a ? (a.to ?? Infinity) : this.onShift(back) ? back : this.nextShiftStart(back);
+      if (next === back) return back === t ? null : back;
+      if (next === Infinity) return next;
+      back = next;
+    }
+  }
+
+  /** Should this person be there now? False outside the shifts and while `away`. */
+  present(person: number): boolean {
+    const p = this.people[person];
+    if (!p) throw new RangeError(`"${this.id}": no person ${person}`);
+    return this.offUntil(p, this.sim.time) === null;
+  }
+
   private goOff(p: Person): void {
     const sim = this.sim;
     p.state = 'off';
     p.busy.set(sim.time, false);
-    const back = this.nextShiftStart(sim.time);
+    const back = this.offUntil(p, sim.time) ?? sim.time;
     if (back === Infinity) return;
     const since = sim.time;
     sim.at(back, () => {
@@ -365,7 +397,7 @@ export class Crew implements FlowNode, BusySource {
   due(person: number, priority = 0): boolean {
     const p = this.people[person];
     if (!p) throw new RangeError(`"${this.id}": no person ${person}`);
-    if (!this.onShift(this.sim.time)) return true;
+    if (this.offUntil(p, this.sim.time) !== null) return true;
     const br = this.opts.breaks;
     if (br && p.worked + (p.task ? this.sim.time - p.started : 0) >= br.after) return true;
     return this.queue.some((q) => (q.task.priority ?? 0) > priority && this.qualified(p, q.task));
@@ -375,7 +407,7 @@ export class Crew implements FlowNode, BusySource {
   request(task: CrewTask): void {
     this.check(task);
     // Someone walking home (with no task) is free too, on shift: they turn round from where they are.
-    const free = this.people.filter((p) => (p.state === 'idle' || (p.state === 'walking' && !p.task && this.onShift(this.sim.time))) && this.qualified(p, task));
+    const free = this.people.filter((p) => (p.state === 'idle' || (p.state === 'walking' && !p.task && this.offUntil(p, this.sim.time) === null)) && this.qualified(p, task));
     for (const p of free) this.place(p, this.sim.time);
     if (free.length && this.policy?.choosePerson) {
       const who = this.policy.choosePerson({ crew: this, task, free }, this.context('choosePerson'));
@@ -510,7 +542,7 @@ export class Crew implements FlowNode, BusySource {
 
   private next(p: Person): void {
     const sim = this.sim;
-    if (this.opts.shifts?.length && !this.onShift(sim.time)) return this.goOff(p);
+    if (this.offUntil(p, sim.time) !== null) return this.goOff(p);
     const br = this.opts.breaks;
     if (br && p.worked >= br.after) {
       p.state = 'break';
@@ -591,7 +623,7 @@ export class Crew implements FlowNode, BusySource {
     // exist: ask again each step. (Without one they never do.)
     if (this.policy && this.queue.length) for (const p of this.people) if (p.state === 'idle' && this.queue.length) this.next(p);
     // At the end of a shift, people with nothing to do go off.
-    if (this.opts.shifts?.length && !this.onShift(t)) for (const p of this.people) if (p.state === 'idle') this.goOff(p);
+    if (this.opts.shifts?.length || this.opts.away?.length) for (const p of this.people) if (p.state === 'idle' && this.offUntil(p, t) !== null) this.goOff(p);
     for (const p of this.people) if (p.state === 'walking') this.place(p, t);
   }
 

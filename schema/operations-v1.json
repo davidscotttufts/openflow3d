@@ -534,6 +534,79 @@
                 ]
               }
             }
+          },
+          "away": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "vehicle",
+                "from"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "vehicle": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Counted from 0."
+                },
+                "from": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "to": {
+                  "type": "number",
+                  "minimum": 0,
+                  "description": "Default: to the end."
+                },
+                "reason": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Times a vehicle isn't used: maintenance, a daily check, or before it is hired."
+          }
+        }
+      }
+    },
+    "crews": {
+      "type": "object",
+      "description": "By the id of a crew in the scenario.",
+      "additionalProperties": {
+        "type": "object",
+        "required": [],
+        "additionalProperties": false,
+        "properties": {
+          "away": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "person",
+                "from"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "person": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Counted from 0."
+                },
+                "from": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "to": {
+                  "type": "number",
+                  "minimum": 0,
+                  "description": "Default: to the end."
+                },
+                "reason": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Times one person isn't there, on top of the crew's shifts."
           }
         }
       }

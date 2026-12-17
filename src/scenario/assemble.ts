@@ -8,7 +8,7 @@ import { sample } from '../core/dist.js';
 import { Sink } from '../core/equipment/sink.js';
 import { Source } from '../core/equipment/source.js';
 import { Station } from '../core/equipment/station.js';
-import { Crew } from '../core/equipment/crew.js';
+import { Crew, type CrewOptions } from '../core/equipment/crew.js';
 import { StorageAisle } from '../core/equipment/storage.js';
 import { LoopSorter } from '../core/equipment/sorter.js';
 import { Workstation } from '../core/equipment/workstation.js';
@@ -72,6 +72,8 @@ export interface BuildOptions {
   policy?: (kind: PolicyKind, id: string) => object | undefined;
   /** Makes a truck dock in place of the plain one, from the options it would get; return undefined for the plain one. */
   dock?: (sim: Simulation, options: TruckDockOptions) => TruckDock | undefined;
+  /** More options for a crew, on top of what the scenario gives. */
+  crew?: (id: string) => Pick<CrewOptions, 'away'> | undefined;
   /** Makes a fleet in place of the plain one, likewise. */
   fleet?: (sim: Simulation, options: FleetOptions) => Fleet | undefined;
 }
@@ -110,7 +112,7 @@ export function assembleScenario(sim: Simulation, spec: ScenarioSpec, options: B
   const crews = new Map<string, Crew>();
   for (const n of spec.nodes) {
     if (n.type !== 'crew') continue;
-    const c = new Crew(sim, { id: n.id, home: vec3(...n.home), size: n.size, speed: n.speed, route: n.route, returnHome: n.returnHome, shifts: n.shifts, breaks: n.breaks, fatigue: n.fatigue, learning: n.learning, skills: n.skills, walkGraph: n.walkGraph ? { waypoints: Object.fromEntries(Object.entries(n.walkGraph.waypoints).map(([k, p]) => [k, vec3(...p)])), lanes: n.walkGraph.lanes } : undefined, policy: pol('crew', n.id, n.policy) });
+    const c = new Crew(sim, { id: n.id, home: vec3(...n.home), size: n.size, speed: n.speed, route: n.route, returnHome: n.returnHome, shifts: n.shifts, breaks: n.breaks, fatigue: n.fatigue, learning: n.learning, skills: n.skills, walkGraph: n.walkGraph ? { waypoints: Object.fromEntries(Object.entries(n.walkGraph.waypoints).map(([k, p]) => [k, vec3(...p)])), lanes: n.walkGraph.lanes } : undefined, policy: pol('crew', n.id, n.policy), ...options.crew?.(n.id) });
     crews.set(n.id, c);
     nodes.set(n.id, c);
   }

@@ -64,6 +64,14 @@ describe.skipIf(!built)('openflow3d --operations', () => {
     expect(JSON.parse((await cli(...args, '--every', '1800', '--json')).out).teams[0].hours).toHaveLength(4);
   }, 120_000);
 
+  it('try-changes runs the example plans', async () => {
+    const args = ['try-changes', path('examples/operations/forklift-crew.json'), '--operations', path('examples/operations/forklift-crew-operations.json'), '--changes', path('examples/operations/forklift-crew-changes.json'), '--duration', '10800', '--seeds', '2'];
+    const r = await cli(...args);
+    expect([r.code, r.err]).toEqual([0, '']);
+    expect(r.out).toMatch(/One more forklift from 4:00\n +As it is +Changed +Difference/);
+    expect(JSON.parse((await cli(...args, '--json')).out).results).toHaveLength(3);
+  }, 120_000);
+
   it('import-operations writes a file that runs, lists the rows left out, and with --strict writes nothing', async () => {
     const { existsSync, mkdtempSync, rmSync } = await ((m: string) => import(m) as Promise<any>)('node:fs');
     const dir = mkdtempSync('/tmp/of3d-import-');

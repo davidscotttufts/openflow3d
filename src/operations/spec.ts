@@ -1,6 +1,6 @@
 import type { Dist } from '../core/dist.js';
 import type { KpiSpec, LoadSpec, OrdersSpec, Point } from '../scenario/spec.js';
-import type { FleetBattery } from './managed-fleet.js';
+import type { FleetBattery, VehicleAway } from './managed-fleet.js';
 import type { ServiceLevel } from './ship-plan.js';
 import type { StagingOptions } from './staging.js';
 
@@ -56,6 +56,14 @@ export interface FleetNeedsSpec {
     boardTime?: number;
   };
   battery?: FleetBattery;
+  /** Times a vehicle isn't used: maintenance, a daily check, or before it is hired. It finishes its job first. */
+  away?: VehicleAway[];
+}
+
+/** More about one of the scenario's crews. */
+export interface CrewNeedsSpec {
+  /** Times one person (from 0) isn't there, on top of the crew's shifts: someone who comes later or leaves early. */
+  away?: { person: number; from: number; to?: number; reason?: string }[];
 }
 
 /** Plans orders onto the trucks booked at some doors. `ShipPlan` has the details. */
@@ -157,6 +165,8 @@ export interface OperationsSpec {
   docks?: Record<string, DoorSpec>;
   /** By the id of a fleet in the scenario. */
   fleets?: Record<string, FleetNeedsSpec>;
+  /** By the id of a crew in the scenario. */
+  crews?: Record<string, CrewNeedsSpec>;
   yards?: YardSpec[];
   pickAreas?: PickAreaSpec[];
   shipping?: ShippingSpec[];
