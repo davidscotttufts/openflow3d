@@ -31,6 +31,7 @@ import { validateCinema } from '../dist/cinema/script.js';
 import { buildOperations, validateOperationsKpis } from '../dist/operations/build.js';
 import { activitiesCSV, recordActivities } from '../dist/operations/activities.js';
 import { importOperations } from '../dist/operations/import.js';
+import { forecastTrucks } from '../dist/operations/truck-forecast.js';
 import { validateOperations } from '../dist/operations/validate.js';
 import { DEFAULT_DELIVERY_TIMING, LoadPlanError, checkDelivery, deliveryCsv, improveLoadPlan, loadPlanFromCsv, simulateDelivery, validateLoadPlan } from '../dist/delivery/index.js';
 import { GENERIC_LIBRARY, recordsFor, recordsIn } from './equipment-library.mjs';
@@ -55,6 +56,9 @@ Usage:
   openflow3d import-operations <scenario.json> --operations ops.json [--trucks trucks.csv] [--orders orders.csv] -o <new-ops.json> [--start 2026-03-02] [--docks "D1=door-1,D2=door-2"] [--area id] [--json] [--strict]
                                booked trucks and order lines from a warehouse's own CSV exports, in place of those in ops.json;
                                every row that can't be used is listed with its line (--strict: then exit 1 and write nothing)
+  openflow3d forecast-trucks <scenario.json> --operations ops.json [--now s] [--until s] [--seed n] [--seeds 1-40] [--json]
+                               will each booked truck leave on time? When it pulls away and its chance of being late,
+                               from many runs on from the moment --now (seconds, default 0)
   openflow3d check <scenario.json>... [--duration s] [--seed n] [--json] [--strict] [--operations ops.json]
                                validate, run, then sanity-check: pass / warn / fail per check;
                                exits 1 on a fail (and on a warn with --strict)
@@ -138,7 +142,7 @@ Errors are one line (or a list of scenario problems); --debug adds the stack tra
 
 const args = process.argv.slice(2);
 const cmd = args.shift();
-const COMMANDS = ['validate', 'run', 'check', 'compare', 'prove', 'verify', 'size', 'equip', 'schema', 'build', 'import', 'assets', 'models', 'deliver', 'import-operations', 'help'];
+const COMMANDS = ['validate', 'run', 'check', 'compare', 'prove', 'verify', 'size', 'equip', 'schema', 'build', 'import', 'assets', 'models', 'deliver', 'import-operations', 'forecast-trucks', 'help'];
 if (cmd === '--version' || cmd === '-v' || cmd === 'version') {
   if (args.length) fail(`${cmd} takes no arguments (got ${args.join(' ')})`);
   // A clone of main prints the same version as the npm release it follows, but can do more: say which it is.
@@ -161,7 +165,7 @@ const setFlag = (key, value) => {
   if (key in flags) fail(`--${key === 'out' ? 'o' : key} is given twice; give it once`);
   flags[key] = value;
 };
-const KNOWN = new Set([...BOOL, 'out', 'duration', 'seed', 'every', 'csv', 'history', 'states', 'activities', 'models', 'title', 'strings', 'lighting', 'heat', 'speed', 'budget', 'target', 'scale', 'process', 'rate', 'conveyor-layer', 'station-layer', 'simplify', 'seeds', 'warmup', 'ids', 'scenario', 'units', 'up', 'streams', 'reference', 'equipment', 'proof', 'demand', 'max-utilisation', 'max-stations', 'hours', 'page', 'use', 'ledger', 'handle', 'rehandle', 'pallet-move', 'tolerance', 'rule', 'support-tolerance', 'cinema', 'assets', 'operations', 'trucks', 'orders', 'start', 'docks', 'area']);
+const KNOWN = new Set([...BOOL, 'out', 'duration', 'seed', 'every', 'csv', 'history', 'states', 'activities', 'models', 'title', 'strings', 'lighting', 'heat', 'speed', 'budget', 'target', 'scale', 'process', 'rate', 'conveyor-layer', 'station-layer', 'simplify', 'seeds', 'warmup', 'ids', 'scenario', 'units', 'up', 'streams', 'reference', 'equipment', 'proof', 'demand', 'max-utilisation', 'max-stations', 'hours', 'page', 'use', 'ledger', 'handle', 'rehandle', 'pallet-move', 'tolerance', 'rule', 'support-tolerance', 'cinema', 'assets', 'operations', 'trucks', 'orders', 'start', 'docks', 'area', 'now', 'until']);
 // An option's value is the next argument, unless that is another option: `--csv --json` is --csv without
 // its value (an error), not a file named "--json".
 const valueAfter = (i, name) => (args[i + 1] === undefined || args[i + 1].startsWith('--') ? fail(`${name} needs a value${name === '-o' ? ' (the file to write)' : ''}`) : args[i + 1]);
@@ -185,6 +189,7 @@ const FOR = {
   validate: ['strict', 'operations'],
   run: ['duration', 'seed', 'every', 'csv', 'history', 'states', 'activities', 'json', 'strict', 'streams', 'operations'],
   check: ['duration', 'seed', 'json', 'strict', 'streams', 'operations'],
+  'forecast-trucks': ['operations', 'now', 'until', 'seed', 'seeds', 'json'],
   'import-operations': ['operations', 'trucks', 'orders', 'out', 'start', 'docks', 'area', 'json', 'strict'],
   compare: ['duration', 'seed', 'seeds', 'warmup', 'streams', 'json'],
   prove: ['out', 'seeds', 'duration', 'warmup', 'reference', 'equipment', 'ledger', 'json', 'strict'],
@@ -1069,6 +1074,30 @@ switch (cmd) {
     writeFileSync(out, `${JSON.stringify(models, null, 2)}\n`);
     console.log(`${out}: ${had ? 'updated' : 'added'} "${slot}": ${JSON.stringify(models[slot])}`);
     console.log('Check the picture: `openflow3d build <scenario.json> -o scene.html --models ' + out + '`.');
+    break;
+  }
+  case 'forecast-trucks': {
+    const syntax = 'forecast-trucks <scenario.json> --operations ops.json [--now s] [--seeds 1-40]';
+    if (files.length !== 1) usage(`give one scenario file${files.length ? `, not ${files.length}` : ''}`, syntax);
+    if (!flags.operations) usage('give --operations, the file with the booked trucks', syntax);
+    let f;
+    try {
+      f = forecastTrucks(read(files[0]), operationsFlag(), { now: num('now'), until: num('until'), seed: num('seed'), seeds: flags.seeds === undefined ? undefined : seedList(flags.seeds) });
+    } catch (e) {
+      fail(e.message);
+    }
+    if (flags.json) {
+      console.log(JSON.stringify(f, null, 2));
+      break;
+    }
+    const clock = (t) => (t === undefined ? '-' : `${Math.floor(Math.round(t / 60) / 60)}:${String(Math.round(t / 60) % 60).padStart(2, '0')}`);
+    const pct = (c) => (c === undefined ? '-' : `${Math.round(c.share * 100)}%${c.low === c.high ? '' : ` (${Math.round(c.low * 100)}-${Math.round(c.high * 100)}%)`}`);
+    const short = f.trucks.some((t) => t.short);
+    const rows = [['Truck', 'Now', 'Leave by', 'Leaves (early / middle / latest)', 'Late', 'Never comes', ...(short ? ['Without some orders'] : [])]];
+    for (const t of f.trucks) rows.push([t.id, t.now === 'at the door' ? `at ${t.door}` : t.now, clock(t.leaveBy), t.now === 'left' ? `left ${clock(t.leaves.middle)}` : [t.leaves.early, t.leaves.middle, t.leaves.latest].map(clock).join(' / '), pct(t.late), pct(t.missing), ...(short ? [pct(t.short)] : [])]);
+    console.log(`${f.runs} runs on from ${clock(f.now)}; times are hours and minutes of simulated time. In brackets, the 95% range of each chance.`);
+    const w = rows[0].map((_, i) => Math.max(...rows.map((r) => r[i].length)));
+    for (const r of rows) console.log(`  ${r.map((c, i) => c.padEnd(w[i])).join('  ').trimEnd()}`);
     break;
   }
   case 'import-operations': {

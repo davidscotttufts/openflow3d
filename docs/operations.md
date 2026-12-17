@@ -277,6 +277,29 @@ list can also be written by hand, as `list` in place of `rate` and `skus`:
 
 `examples/operations/import/` has invented exports for the `ship-waves` site.
 
+## Will it leave on time?
+
+```sh
+openflow3d forecast-trucks truck-yard.json --operations truck-yard-operations.json --now 7200
+```
+
+`forecastTrucks` runs the site up to `now`, then 40 times on from there, each
+time with other luck: trucks that haven't come may be late or never come,
+equipment may break down, other orders come in. For every booked truck it gives:
+
+- **`now`**: due, waiting in the yard, at the door, left, or known to be missing.
+- **`leaves`**: when it pulls away. One run in ten is before `early`, half before `middle`, nine in ten before `latest`.
+- **`late`**: the chance that it comes but leaves after its `leaveBy`, with the 95% range that 40 runs can tell. More `seeds` narrow it: none late in 40 runs still means up to 9%.
+- **`missing`**: the chance that it never comes. That isn't counted as late.
+- **`short`**: for a truck of a shipping plan, the chance that it leaves without some of its orders. From its `leaveBy` such a truck takes only what is staged for it and goes, so this says more than `late`, unless the plan has `hold`.
+
+What has happened by `now` is the same in all runs, and the future isn't known
+from it: arrivals and breakdowns drawn earlier are drawn again, given that they
+haven't come yet (`sim.reseed`). Work already under way keeps the end it had.
+
+`now` is a moment of the simulated day. It doesn't read which trucks have really
+come to a real site; the forecast is as good as the model and its bookings.
+
 ## In 3D
 
 `DockDoor`s are drawn as docks, and staged loads stand on the floor; the area

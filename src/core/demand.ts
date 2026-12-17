@@ -206,12 +206,12 @@ export class OrderStream {
 
   private scheduleNext(): void {
     if (this.n >= (this.opts.limit ?? Infinity)) return;
-    const t = this.profile.next(this.sim.time, this.rng);
-    if (!Number.isFinite(t)) return;
-    this.sim.at(t, () => {
+    const from = this.sim.time;
+    const next = () => {
       this.create();
       this.scheduleNext();
-    });
+    };
+    this.sim.atDrawn(() => [this.profile.next(from, this.rng), next]);
   }
 
   private create(): void {

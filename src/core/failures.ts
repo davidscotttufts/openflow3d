@@ -2,7 +2,6 @@ import type { FailableParts } from './load.js';
 import { type Dist, checkDist, sample } from './dist.js';
 import { Station } from './equipment/station.js';
 import { StorageAisle } from './equipment/storage.js';
-import type { ScheduledEvent } from './events.js';
 import type { Simulation } from './simulation.js';
 import { Track } from './track.js';
 import { warnUnknownKeys } from './equipment/check.js';
@@ -227,26 +226,31 @@ export class Failures {
     const sim = this.sim;
     const rng = sim.rngFor(`failures:${target}`);
     let stopped = false;
-    let pending: ScheduledEvent | null = null;
+    let cancel: (() => void) | null = null;
     const cause = this.nextCause++;
+    const failAfter = (from: number) => {
+      cancel = sim.atDrawn(() => [from + Math.max(1, sample(opts.mtbf, rng)), fail]);
+    };
     const fail = () => {
-      pending = null;
+      cancel = null;
       if (stopped) return;
       this.causesOf(target).random.add(cause);
       this.apply(target);
-      sim.schedule(Math.max(1, sample(opts.mttr, rng)), () => {
+      const from = sim.time;
+      const repaired = () => {
         this.causesOf(target).random.delete(cause);
         this.apply(target);
-        if (!stopped) pending = sim.schedule(Math.max(1, sample(opts.mtbf, rng)), fail);
-      });
+        if (!stopped) failAfter(sim.time);
+      };
+      sim.atDrawn(() => [from + Math.max(1, sample(opts.mttr, rng)), repaired]);
     };
     // The first up-time counts from now (or from startAfter, if later), so random() called mid-run keeps it.
-    pending = sim.at(Math.max(sim.time, startAfter) + Math.max(1, sample(opts.mtbf, rng)), fail);
+    failAfter(Math.max(sim.time, startAfter));
     return {
       stop() {
         stopped = true;
-        if (pending) sim.cancel(pending);
-        pending = null;
+        cancel?.();
+        cancel = null;
       },
       get stopped() {
         return stopped;

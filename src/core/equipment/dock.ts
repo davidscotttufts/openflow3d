@@ -167,7 +167,8 @@ export class TruckDock implements FlowNode, BusySource {
       this.yard++;
       sim.metrics.mark(`${this.id}.arrivals`, sim.time);
       sim.metrics.stat(`${this.id}.yardMax`).add(this.yard);
-      sim.schedule(Math.max(1, sample(opts.interval, this.rng)), arrive);
+      const from = sim.time;
+      sim.atDrawn(() => [from + Math.max(1, sample(opts.interval, this.rng)), arrive]);
     };
     sim.at(opts.firstAt ?? 0, arrive);
   }
@@ -255,6 +256,15 @@ export class TruckDock implements FlowNode, BusySource {
       key = s;
     }
     return { x0, k, depth };
+  }
+
+  private rowsKnown: { n: number; last: Load | undefined; full: boolean } = { n: 0, last: undefined, full: false };
+
+  /** No room for another load like the last of `n`. Asked every step, so worked out only when a load has gone on. */
+  private rowsFull(n: number): boolean {
+    const last = this.loads[n - 1];
+    if (this.rowsKnown.n !== n || this.rowsKnown.last !== last) this.rowsKnown = { n, last, full: this.row(n, last).depth > this.trailer.length + 1e-6 };
+    return this.rowsKnown.full;
   }
 
   /** Warn (once per size) about a load no trailer here can take. */
@@ -412,7 +422,7 @@ export class TruckDock implements FlowNode, BusySource {
         } else {
           const n = this.loads.length;
           // Full: at capacity, a load turned away, or no room for another like the last.
-          const full = n >= this.limit || this.refused || (n > 0 && this.row(n, this.loads[n - 1]).depth > this.trailer.length + 1e-6);
+          const full = n >= this.limit || this.refused || (n > 0 && this.rowsFull(n));
           const late = this.opts.maxDwell !== undefined && t - this.loadingSince >= this.opts.maxDwell;
           if (!full && this.opts.maxDwell === undefined && !this.warned && t - this.lastLoad >= 3600) {
             this.warned = true;

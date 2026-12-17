@@ -1482,6 +1482,7 @@
       "add: <T extends object>(item: T) => T",
       "advanceTo: (t: number, maxSteps?: number) => number",
       "at: (t: number, fn: () => void) => ScheduledEvent",
+      "atDrawn: (draw: () => readonly [time: number, run: () => void]) => () => void",
       "begin: (make: () => Activity) => Activity | undefined",
       "busySources: readonly BusySource[]",
       "cancel: (ev: ScheduledEvent) => void",
@@ -1510,6 +1511,7 @@
       "recordHistory: boolean",
       "removeLoad: (load: Load) => void",
       "removedLoadSeconds: number",
+      "reseed: (seed: number) => void",
       "rng: Rng",
       "rngFor: (name: string) => Rng",
       "route: (track: Track, load: Load) => FlowNode | null",
@@ -5805,6 +5807,11 @@
       "warnings: string[]",
       "yards: TruckYard[]"
     ],
+    "Chance": [
+      "high: number",
+      "low: number",
+      "share: number"
+    ],
     "DockDoor": [
       "new (sim: Simulation, options: DockDoorOptions) => DockDoor",
       "accept: (load: Load) => void",
@@ -5896,6 +5903,15 @@
     "FleetNeedsSpec": [
       "battery?: FleetBattery",
       "drivers?: { crew: string; crewSkill?: string; crewPriority?: number; boardTime?: number; }"
+    ],
+    "forecastTrucks": [
+      "(scenario: unknown, operations: unknown, opts?: ForecastTrucksOptions) => TrucksForecast"
+    ],
+    "ForecastTrucksOptions": [
+      "now?: number",
+      "seed?: number",
+      "seeds?: readonly number[]",
+      "until?: number"
     ],
     "ImportIssue": [
       "file: \"orders\" | \"trucks\"",
@@ -6165,8 +6181,10 @@
       "add: (order: Order, release: (order: Order) => void, truck?: string) => ShipRecord | undefined",
       "expect: (truck: string) => void",
       "finished: (visit: TruckVisit, waiting: number) => boolean | undefined",
+      "hasTruck: (truck: string, door: string) => boolean",
       "id: string",
       "label: (order: Order) => Pick<LoadInit, \"dest\" | \"data\">",
+      "leftBehind: (truck: string) => number | undefined",
       "loaded: (load: Load) => void",
       "recordFor: (order: Order) => ShipRecord | undefined",
       "records: ShipRecord[]",
@@ -6244,6 +6262,24 @@
       "make?: (sim: Simulation) => LoadInit",
       "noShow?: number",
       "takes?: number"
+    ],
+    "TruckForecast": [
+      "at: string",
+      "booked: number",
+      "door?: string",
+      "id: string",
+      "late?: Chance",
+      "leaveBy?: number",
+      "leaves: { early?: number; middle?: number; latest?: number; }",
+      "missing: Chance",
+      "now: \"due\" | \"waiting\" | \"at the door\" | \"left\" | \"missing\"",
+      "short?: Chance & { orders: number; }"
+    ],
+    "TrucksForecast": [
+      "now: number",
+      "runs: number",
+      "trucks: TruckForecast[]",
+      "until: number"
     ],
     "TruckVisit": [
       "arrived?: number",

@@ -60,6 +60,8 @@ interface Departure {
   readonly records: Set<ShipRecord>;
   visit?: TruckVisit;
   gone: boolean;
+  /** Orders it left without. */
+  behind: number;
 }
 
 /** Key in a load's `data` that says which record it is. */
@@ -135,7 +137,7 @@ export class ShipPlan implements DoorPlan {
         const job = a.direction ?? door.kind;
         if (job === 'inbound' || a.leaveBy === undefined) continue;
         if (this.byTruck.has(a.id)) throw new Error(`"${id}": two trucks are called "${a.id}"`);
-        const d: Departure = { id: a.id, door, leaveBy: a.leaveBy, room: (job === 'both' ? a.takes : a.loads) ?? door.capacity, records: new Set(), gone: false };
+        const d: Departure = { id: a.id, door, leaveBy: a.leaveBy, room: (job === 'both' ? a.takes : a.loads) ?? door.capacity, records: new Set(), gone: false, behind: 0 };
         this.departures.push(d);
         this.byTruck.set(a.id, d);
       }
@@ -195,6 +197,17 @@ export class ShipPlan implements DoorPlan {
     r.picked = this.sim.time;
     // With no truck left it still goes to a door's staging area, where it stands.
     return { dest: r.door ?? this.opts.doors[0]!.id, data: { [KEY]: this.records.indexOf(r) } };
+  }
+
+  /** True if this truck is one of the plan's, at this door. */
+  hasTruck(truck: string, door: string): boolean {
+    return this.byTruck.get(truck)?.door.id === door;
+  }
+
+  /** Orders planned on this truck that it left without, or undefined while it hasn't gone (or isn't one of the plan's). */
+  leftBehind(truck: string): number | undefined {
+    const d = this.byTruck.get(truck);
+    return d?.gone ? d.behind : undefined;
   }
 
   /** What was promised and done for an order, if this plan has it. */
@@ -292,6 +305,7 @@ export class ShipPlan implements DoorPlan {
         continue;
       }
       d.records.delete(r);
+      d.behind++;
       const service = this.opts.services.find((s) => s.name === r.service)!;
       const to = this.next(service, sim.time, r.picked === undefined ? undefined : d.door);
       r.truck = to?.id;
