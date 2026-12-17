@@ -64,10 +64,11 @@ const AREA: Record<string, Check> = {
 };
 const ORDERS: Record<string, Check> = { id, rate, lines, skus: any, area: any, shipping: any, list: any };
 const name = must((v) => typeof v === 'string' && v !== '', 'a non-empty string');
+const HOLD: Record<string, Check> = { reason: name, share, skus: must((v) => Array.isArray(v) && v.length > 0 && v.every((s) => typeof s === 'string' && s !== ''), 'a list of item names'), until: positive };
 const LISTED: Record<string, Check> = { id: name, at: seconds, truck: name, skus: must((v) => Array.isArray(v) && v.length > 0 && v.length <= L.maxOrderLines && v.every((s) => typeof s === 'string' && s !== ''), `a list of 1 to ${L.maxOrderLines} item names`) };
 const SKUS: Record<string, Check> = { count: must((v) => Number.isInteger(v) && (v as number) >= 1 && (v as number) <= L.maxSkus, `a whole number from 1 to ${L.maxSkus}`), zipf: must((v) => isNum(v) && v >= 0, '0 or more') };
 const KPI: Record<string, Check> = { name: must((v) => typeof v === 'string' && v !== '', 'a non-empty string'), count: text, rate: text, mean: text, utilisation: text };
-const TOP: Record<string, Check> = { $schema: text, operations: must((v) => v === 1, '1 (the format version)'), name: text, description: text, docks: any, fleets: any, crews: any, yards: any, pickAreas: any, shipping: any, orders: any, kpis: any };
+const TOP: Record<string, Check> = { $schema: text, operations: must((v) => v === 1, '1 (the format version)'), name: text, description: text, docks: any, fleets: any, crews: any, stock: any, yards: any, pickAreas: any, shipping: any, orders: any, kpis: any };
 
 /** Where a load can be sent: node types of a scenario that take loads, and the parts of nodes that do. */
 const TAKES = ['track', 'station', 'aisle', 'sink', 'induct', 'port', 'pickup', 'palletizer', 'depalletizer', 'dock'];
@@ -130,8 +131,8 @@ export function validateOperations(input: unknown, scenario: unknown): ScenarioI
   const ref = (v: unknown, path: string, types?: string[], known = ids) => {
     if (typeof v !== 'string') return err(path, 'must be an id');
     const t = known.get(v);
-    if (t === undefined) err(path, `there is no "${v}"${types ? ` (a ${types.length > 1 ? 'node that takes loads' : types[0]})` : ''}`);
-    else if (types && !types.includes(t)) err(path, `"${v}" is a ${t}; expected ${types.length > 1 ? 'a node that takes loads' : `a ${types[0]}`}`);
+    if (t === undefined) err(path, `there is no "${v}"${types ? ` (${types[0] === 'aisle' ? 'an' : 'a'} ${types.length > 1 ? 'node that takes loads' : types[0]})` : ''}`);
+    else if (types && !types.includes(t)) err(path, `"${v}" is a ${t}; expected ${types.length > 1 ? 'a node that takes loads' : `${types[0] === 'aisle' ? 'an' : 'a'} ${types[0]}`}`);
   };
   const load = (v: unknown, path: string) => {
     if (v === undefined || !fields(v, LOAD, path) || v.dest === undefined) return;
@@ -231,6 +232,18 @@ export function validateOperations(input: unknown, scenario: unknown): ScenarioI
     const n = spec.nodes.find((x) => x.id === c);
     if (n?.type !== 'crew') ref(c, `crews.${c}`, ['crew']);
     else if (fields(o, { away: any }, `crews.${c}`)) awayTimes(o.away, `crews.${c}.away`, 'person', n.size ?? 1);
+  }
+
+  if (input.stock !== undefined && !isObj(input.stock)) err('stock', 'must be an object, by the id of a storage aisle');
+  for (const [a, o] of Object.entries(isObj(input.stock) ? input.stock : {})) {
+    const n = spec.nodes.find((x) => x.id === a);
+    if (n?.type !== 'aisle') ref(a, `stock.${a}`, ['aisle']);
+    else if (fields(o, { hold: any }, `stock.${a}`, ['hold']))
+      each(o.hold, `stock.${a}.hold`, (h, p) => {
+        if (!fields(h, HOLD, p, ['reason'])) return;
+        if ((h.share === undefined) === (h.skus === undefined)) err(p, 'needs either share or skus');
+        if (!n.fill) err(p, `holds nothing: the aisle "${a}" has no stock at the start (fill)`);
+      });
   }
 
   if (input.fleets !== undefined && !isObj(input.fleets)) err('fleets', 'must be an object, by fleet id');

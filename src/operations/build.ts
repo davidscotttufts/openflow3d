@@ -1,8 +1,10 @@
 import { type Order, OrderStream } from '../core/demand.js';
 import type { TruckDock } from '../core/equipment/dock.js';
 import type { Crew } from '../core/equipment/crew.js';
+import type { StorageAisle } from '../core/equipment/storage.js';
 import { assertKnownKeys } from '../core/keys.js';
 import { DEG, vec3 } from '../core/math.js';
+import { Rng, streamSeed } from '../core/rng.js';
 import { SIM_OPTIONS, Simulation, type SimulationOptions } from '../core/simulation.js';
 import { Timeline, type TimelineOptions } from '../core/timeline.js';
 import { loadInit } from '../scenario/assemble.js';
@@ -84,6 +86,20 @@ export function buildOperations(sim: Simulation, scenario: unknown, operations: 
   for (const f of fleets) {
     const d = ops.fleets![f.id]!.drivers;
     if (d) f.drivers = { crew: node(d.crew) as Crew, needs: d.crewSkill, priority: d.crewPriority, boardTime: d.boardTime };
+  }
+  for (const [id, { hold }] of Object.entries(ops.stock ?? {})) {
+    const aisle = node(id) as StorageAisle;
+    // Its own draws, so that everything else in the run stays the same.
+    const rng = new Rng(streamSeed(sim.seed, `${id}.hold`));
+    for (const h of hold) {
+      const free = aisle.available();
+      // A share of all the stock, not of what earlier holds left.
+      const loads = h.skus
+        ? free.filter((l) => h.skus!.includes(l.data.sku as string))
+        : Array.from({ length: Math.min(free.length, Math.round(h.share! * aisle.stored)) }, () => free.splice(rng.int(0, free.length - 1), 1)[0]!);
+      for (const l of loads) aisle.hold(l, h.reason);
+      if (h.until !== undefined) sim.at(h.until, () => loads.forEach((l) => aisle.unhold(l)));
+    }
   }
   const yards = (ops.yards ?? []).map((y, i) => at(`yards[${i}]`, () => new TruckYard(sim, { ...y, doors: y.doors.map((d) => node(d) as DockDoor), appointments: booked(y.appointments, sim) })));
   const shipping = (ops.shipping ?? []).map((s, i) => at(`shipping[${i}]`, () => new ShipPlan(sim, { ...s, doors: s.doors.map((d) => node(d) as DockDoor) })));

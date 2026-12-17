@@ -19,6 +19,7 @@ export { maintenanceCalendar, type MaintenanceCalendar, type MaintenanceCalendar
 export { doorStates, truckStates, type DoorState, type DoorStatus, type TruckState } from './site-state.js';
 export { planAgainstActual, type PlanAgainstActual, type PlanAgainstActualOptions, type PlanPoint } from './plan-actual.js';
 export { ORDER_STAGES, orderProgress, type OrderProgress, type OrderStage } from './order-progress.js';
+export { stockState, type AisleStock, type StockCell, type StockItem, type StockState } from './stock.js';
 export { orderKey } from './order-key.js';
 export { DockDoor, type DockDoorOptions, type DoorPlan } from './dock-door.js';
 export { Staging, type StagingOptions } from './staging.js';

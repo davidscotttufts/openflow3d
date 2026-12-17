@@ -270,7 +270,7 @@ Status: stage A is built, on main; so is stage B. The engine's part is an entry 
 - [x] Inbound and outbound lists (`<TruckLists>`) side by side, joined where one truck serves both, with the late links marked
 - [ ] Staffing chart with shifts as bars that can be dragged; each drag reruns the comparison in a worker
 - [x] Plan against actual (`planAgainstActual`, `<PlanChart>`): cumulative work finished, booked and forecast, with a "now" line and the time it is level again
-- [ ] Stock view: rack fill by row, one item highlighted and the rest faded, damaged and held stock apart, free places
+- [x] Stock view (`stockState`, `<StockView>`, `stockColors`): rack fill by row, one item highlighted and the rest faded, damaged and held stock apart, free places
 - [x] Wave progress (`orderProgress`, `<OrderProgressChart>`) by service level; planned, picked, packed, shipped
 - [ ] Inspector for trucks, people and orders as well as loads, reading the ledger
 - [ ] Shift handover: one printable page (where we are, what to do first, doors, late customers, next hours), built from the run

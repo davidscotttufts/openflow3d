@@ -4,4 +4,5 @@ export { DoorBoard, defaultDoorBoardStrings, type DoorBoardProps, type DoorBoard
 export { TruckLists, defaultTruckListsStrings, type TruckListsProps, type TruckListsStrings } from './TruckLists.js';
 export { PlanChart, defaultPlanChartStrings, type PlanChartProps, type PlanChartStrings } from './PlanChart.js';
 export { OrderProgressChart, defaultOrderProgressStrings, type OrderProgressChartProps, type OrderProgressStrings } from './OrderProgress.js';
+export { StockView, defaultStockViewStrings, type StockViewProps, type StockViewStrings } from './StockView.js';
 export { hourMinute, type Site, type SiteProps } from './common.js';

@@ -916,6 +916,7 @@
     "ActivityFilter": "interface",
     "ActivityLog": "class",
     "ActivityRow": "interface",
+    "AisleStock": "interface",
     "applyChanges": "function",
     "AppointmentSpec": "interface",
     "assertOperations": "function",
@@ -999,6 +1000,10 @@
     "SiteLinks": "class",
     "Staging": "class",
     "StagingOptions": "interface",
+    "StockCell": "interface",
+    "StockItem": "interface",
+    "stockState": "function",
+    "StockState": "interface",
     "Truck": "interface",
     "TruckAppointment": "interface",
     "TruckForecast": "interface",
@@ -1029,6 +1034,7 @@
     "defaultDoorBoardStrings": "const",
     "defaultOrderProgressStrings": "const",
     "defaultPlanChartStrings": "const",
+    "defaultStockViewStrings": "const",
     "defaultTruckListsStrings": "const",
     "DoorBoard": "function",
     "DoorBoardProps": "interface",
@@ -1042,6 +1048,9 @@
     "PlanChartStrings": "interface",
     "Site": "type",
     "SiteProps": "interface",
+    "StockView": "function",
+    "StockViewProps": "interface",
+    "StockViewStrings": "interface",
     "TruckLists": "function",
     "TruckListsProps": "interface",
     "TruckListsStrings": "interface"
@@ -1049,6 +1058,7 @@
   "./operations/three": {
     "doorMarkers": "function",
     "pickAreaRenderer": "const",
-    "showProblem": "function"
+    "showProblem": "function",
+    "stockColors": "function"
   }
 }

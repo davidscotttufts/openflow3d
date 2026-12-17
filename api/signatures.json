@@ -1805,8 +1805,11 @@
       "firstLevel: number",
       "fits: (load: LoadSize) => boolean",
       "frame: Frame",
+      "freePlaces: number",
       "frontLength: number",
       "handoverX: number",
+      "heldFor: (load: Load) => string | undefined",
+      "hold: (load: Load, reason: string) => void",
       "id: string",
       "isLiftDown: (i: number) => boolean",
       "isShuttleDown: (level: number) => boolean",
@@ -1847,7 +1850,8 @@
       "slots: Load[]",
       "step: () => void",
       "stored: number",
-      "transferHeight: number"
+      "transferHeight: number",
+      "unhold: (load: Load) => void"
     ],
     "StorageAisleOptions": [
       "bayPitch?: number",
@@ -5778,6 +5782,18 @@
       "to?: string",
       "travel: number"
     ],
+    "AisleStock": [
+      "bays: number",
+      "depth: number",
+      "free: number",
+      "held: Record<string, number>",
+      "id: string",
+      "item: number",
+      "levels: number",
+      "places: number",
+      "sides: [StockCell[], StockCell[]]",
+      "stored: number"
+    ],
     "applyChanges": [
       "(scenario: unknown, operations: unknown, changes: readonly Change[]) => { scenario: ScenarioSpec; operations: OperationsSpec; }"
     ],
@@ -6174,6 +6190,7 @@
       "orders?: PickOrdersSpec[]",
       "pickAreas?: PickAreaSpec[]",
       "shipping?: ShippingSpec[]",
+      "stock?: Record<string, { hold: HoldSpec[]; }>",
       "yards?: YardSpec[]"
     ],
     "operationsTimeline": [
@@ -6441,6 +6458,24 @@
       "loadTime?: number",
       "pitch?: number"
     ],
+    "StockCell": [
+      "held: number",
+      "item: number",
+      "itemHeld: number",
+      "stored: number"
+    ],
+    "StockItem": [
+      "held: number",
+      "sku: string",
+      "stored: number"
+    ],
+    "stockState": [
+      "(site: Pick<BuiltOperations, \"nodes\">, opts?: { item?: string; }) => StockState"
+    ],
+    "StockState": [
+      "aisles: AisleStock[]",
+      "items: StockItem[]"
+    ],
     "Truck": [
       "booking?: TruckAppointment",
       "onLeft?: (visit: TruckVisit) => void",
@@ -6625,6 +6660,9 @@
     "defaultPlanChartStrings": [
       "PlanChartStrings"
     ],
+    "defaultStockViewStrings": [
+      "StockViewStrings"
+    ],
     "defaultTruckListsStrings": [
       "TruckListsStrings"
     ],
@@ -6706,6 +6744,32 @@
       "site: Site",
       "view?: ViewLike"
     ],
+    "StockView": [
+      "(props: StockViewProps) => JSX.Element"
+    ],
+    "StockViewProps": [
+      "className?: string",
+      "item?: string",
+      "onItem?: (item: string | undefined) => void",
+      "site: Site",
+      "strings?: Partial<StockViewStrings>",
+      "style?: CSSProperties",
+      "view?: ViewLike"
+    ],
+    "StockViewStrings": [
+      "empty: string",
+      "fill: (stored: number, places: number, free: number) => string",
+      "found: (item: string, stored: number, held: number, aisles: number) => string",
+      "held: string",
+      "heldFor: (n: number, reason: string) => string",
+      "item: string",
+      "left: string",
+      "none: string",
+      "right: string",
+      "side: (aisle: string, side: string, stored: number, places: number, item: number | undefined) => string",
+      "stored: string",
+      "title: string"
+    ],
     "TruckLists": [
       "(props: TruckListsProps) => JSX.Element"
     ],
@@ -6743,6 +6807,9 @@
     ],
     "showProblem": [
       "(view: FlowView, problem: Problem, opts?: { distance?: number; }) => void"
+    ],
+    "stockColors": [
+      "(item?: () => string | undefined) => (load: Load) => number | undefined"
     ]
   }
 }

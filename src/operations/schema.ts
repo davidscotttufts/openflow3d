@@ -84,6 +84,16 @@ export const operationsJsonSchema: Record<string, unknown> = {
       description: 'By the id of a crew in the scenario.',
       additionalProperties: closed([], { away: away('person', 'Times one person isn\'t there, on top of the crew\'s shifts.') }),
     },
+    stock: {
+      type: 'object',
+      description: 'By the id of a storage aisle in the scenario.',
+      additionalProperties: closed(['hold'], {
+        hold: list(
+          closed(['reason'], { reason: filled, share: { type: 'number', minimum: 0, maximum: 1, description: 'Share of the loads in stock at the start, drawn at random.' }, skus: { type: 'array', minItems: 1, items: filled, description: 'Or all loads of these items.' }, until: { ...seconds, description: 'When they can be picked again. Default: never.' } }, { anyOf: [{ required: ['share'] }, { required: ['skus'] }] }),
+          'Stock that isn\'t to be picked, such as damaged loads.',
+        ),
+      }),
+    },
     yards: list(
       closed(
         ['id', 'doors'],
