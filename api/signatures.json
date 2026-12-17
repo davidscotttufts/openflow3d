@@ -6482,11 +6482,17 @@
       "seeds?: readonly number[]",
       "until?: number"
     ],
+    "plannedPath": [
+      "(site: BuiltOperations, worker: string) => Vec3[]"
+    ],
     "PlanPoint": [
       "booked: number",
       "done?: number",
       "forecast?: { low: number; middle: number; high: number; }",
       "t: number"
+    ],
+    "positionOf": [
+      "(site: BuiltOperations, what: Inspected) => Vec3 | undefined"
     ],
     "Problem": [
       "evidence: Record<string, number>",
@@ -7057,6 +7063,20 @@
     "Site": [
       "BuiltOperations | (() => BuiltOperations)"
     ],
+    "SiteOverlay": [
+      "(props: SiteOverlayProps) => null"
+    ],
+    "SiteOverlayProps": [
+      "follow?: Inspected",
+      "followOptions?: FollowOptions",
+      "labelText?: LabelText",
+      "labels?: readonly Inspected[]",
+      "markers?: () => readonly ViewMarker[]",
+      "paths?: boolean",
+      "site: Site",
+      "view?: FlowView",
+      "zones?: readonly Zone[]"
+    ],
     "SiteProps": [
       "site: Site",
       "view?: ViewLike"
@@ -7204,6 +7224,19 @@
     "FloorHeatKind": [
       "\"waiting\" | \"traffic\" | \"picks\""
     ],
+    "follow": [
+      "(view: FlowView, site: Site, what: Inspected, opts?: FollowOptions) => () => void"
+    ],
+    "FollowOptions": [
+      "path?: boolean",
+      "seeThrough?: number | false"
+    ],
+    "labelText": [
+      "LabelText"
+    ],
+    "LabelText": [
+      "(details: Details) => string"
+    ],
     "pickAreaRenderer": [
       "EquipmentRenderer"
     ],
@@ -7215,11 +7248,36 @@
     "PointMark": [
       "\"ok\" | \"fault\""
     ],
+    "seeThrough": [
+      "(view: FlowView, at: () => Vec3 | undefined, opts?: { radius?: number; }) => () => void"
+    ],
+    "showPaths": [
+      "(view: FlowView, site: Site, workers: () => readonly string[]) => () => void"
+    ],
     "showProblem": [
       "(view: FlowView, problem: Problem, opts?: { distance?: number; }) => void"
     ],
     "stockColors": [
       "(item?: () => string | undefined) => (load: Load) => number | undefined"
+    ],
+    "taskLabels": [
+      "(site: Site, what: readonly Inspected[] | (() => readonly Inspected[]), opts?: { text?: LabelText; }) => () => ViewMarker[]"
+    ],
+    "Zone": [
+      "at: readonly [x: number, y: number, z: number]",
+      "size: readonly [length: number, width: number]",
+      "text: string",
+      "yaw?: number"
+    ],
+    "zoneNames": [
+      "(view: FlowView, zones: readonly Zone[], opts?: ZoneNamesOptions) => () => void"
+    ],
+    "ZoneNamesOptions": [
+      "color?: string",
+      "fade?: readonly [near: number, far: number]"
+    ],
+    "zonesOf": [
+      "(site: BuiltOperations, names?: Readonly<Record<string, string>>) => Zone[]"
     ]
   }
 }

@@ -106,3 +106,5 @@ export function doorMarkers(site: BuiltOperations | (() => BuiltOperations), opt
 
 export { FLOOR_HEAT_KINDS, floorHeat, type FloorHeat, type FloorHeatKind } from './floor-heat.js';
 export { EquipmentViewer, POINT_COLORS, equipmentModel, type EquipmentModelOptions, type EquipmentPoint, type EquipmentViewerOptions, type PointMark } from './equipment-viewer.js';
+export { follow, labelText, seeThrough, showPaths, taskLabels, type FollowOptions, type LabelText } from './follow.js';
+export { zoneNames, zonesOf, type Zone, type ZoneNamesOptions } from './zones.js';

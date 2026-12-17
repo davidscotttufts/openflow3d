@@ -242,7 +242,7 @@ Every item here is opt-in and additive: new entry points (`openflow3d/ai`, `open
 
 *Why: people who run a warehouse ask "will this truck leave on time, and if not, what do I do?" The engine can already answer much of that; nothing shows it in those terms.*
 
-Status: stages A to D are built; E is next. The engine's part is an entry point of its own, `openflow3d/operations` (experimental), with a file beside the scenario: the scenario format doesn't change ([docs/operations.md](docs/operations.md)). Everything is opt-in and additive, under the same rules as v1.x. Most screens of this kind work from arithmetic (loads booked against people and forklifts). Here each answer comes from runs that start at the current state, so it carries a spread and can be repeated. Stages are in build order: A and B come first because the later ones draw on them.
+Status: stages A to E are built. The engine's part is an entry point of its own, `openflow3d/operations` (experimental), with a file beside the scenario: the scenario format doesn't change ([docs/operations.md](docs/operations.md)). Everything is opt-in and additive, under the same rules as v1.x. Most screens of this kind work from arithmetic (loads booked against people and forklifts). Here each answer comes from runs that start at the current state, so it carries a spread and can be repeated. Stages are in build order: A and B come first because the later ones draw on them.
 
 ### Stage A: the work a warehouse floor does
 - [x] Truck appointments: a list of trucks with booked time, direction, contents and a time to leave by, as data, with early, late and no-show arrivals, and a record of what happened to each
@@ -278,9 +278,9 @@ Status: stages A to D are built; E is next. The engine's part is an entry point 
 
 ### Stage E: in the 3D view
 - [x] Floor heat maps (`floorHeat`, `<FloorHeatBar>`, `recordFloor`) from where people and vehicles went: pick density by rack bay, traffic, and congestion (time spent waiting). Today's heat covers conveyors, stations, shuttles and lifts
-- [ ] Fade racks and buildings when following something inside them, so a picker stays visible between aisles
-- [ ] Labels that pin to a truck, person or door and follow it, with its current task and its planned path
-- [ ] Zone names on the floor (storage, pack, receiving, yard) that show from far away and hide close up
+- [x] Fade racks and buildings (`follow`, `seeThrough`) when following something inside them, so a picker stays visible between aisles
+- [x] Labels (`taskLabels`, `showPaths`, `<SiteOverlay>`) that pin to a truck, person or door and follow it, with its current task and its planned path
+- [x] Zone names on the floor (`zoneNames`, `zonesOf`) (storage, pack, receiving, yard) that show from far away and hide close up
 
 ### Left to other systems
 - Being the system of record: bookings, check-in desks, rotas, messages to customers. The view reads them and proposes; it changes nothing there

@@ -55,7 +55,7 @@ export interface FloorHeat {
  * up with the view. With a timeline give a function, `() => timeline.context`.
  */
 export function floorHeat(view: FlowView, site: BuiltOperations | (() => BuiltOperations), kind: FloorHeatKind | null = 'traffic'): FloorHeat {
-  const material = new MeshBasicMaterial({ transparent: true, opacity: 0.85, side: DoubleSide, depthWrite: false });
+  const material = new MeshBasicMaterial({ transparent: true, opacity: 0.85, side: DoubleSide, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -40 });
   const geometry = new PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
   const m = new Matrix4();
   const size = new Vector3();

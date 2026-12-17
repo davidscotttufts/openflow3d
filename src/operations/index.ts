@@ -25,6 +25,7 @@ export { compareStaffing, handleStaffing, staffing, staffingInWorker, type Compa
 export { handover, type Handover, type HandoverOptions, type HandoverOut, type HandoverTask, type LateOrder } from './handover.js';
 export { defaultHandoverStrings, handoverPage, type HandoverPageOptions, type HandoverStrings } from './handover-page.js';
 export { FloorLog, recordFloor, type FloorCell, type FloorMeasure, type RecordFloorOptions } from './floor-log.js';
+export { plannedPath, positionOf } from './whereabouts.js';
 export { orderKey } from './order-key.js';
 export { DockDoor, type DockDoorOptions, type DoorPlan } from './dock-door.js';
 export { Staging, type StagingOptions } from './staging.js';
