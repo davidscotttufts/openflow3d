@@ -702,5 +702,15 @@ except `taskLabels`, which is for `view.setMarkers`. Seeing through racks
 doesn't work in the plan view, with the WebGPU renderer, or for materials of
 your own that aren't lit.
 
-`openflow3d build` doesn't take an operations file yet, so there is no offline
-page of one.
+### An offline page
+
+```sh
+npx openflow3d build truck-yard.json --operations truck-yard-operations.json -o yard.html
+```
+
+One file that opens without a network and runs the site with its operations.
+Each door has a label with its truck. **Tasks** labels what every person and
+vehicle is doing, and **Floor** colours where they went. The buttons only show
+where the site has something for them. `window.render(t)` works as in any
+[built page](embedding.md), and the KPIs of both files are shown. A page can't
+have an operations file together with `--cinema` or `--proof` yet.

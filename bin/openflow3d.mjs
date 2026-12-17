@@ -133,7 +133,7 @@ Usage:
   openflow3d build <scenario.json> -o <scene.html> [--models models.json] [--title text] [--strings strings.json]
                    [--lighting daylight|studio|warehouse|flat] [--heat congestion|utilisation]
                    [--speed n] [--plan] [--dark] [--bottlenecks] [--budget KiB] [--strict] [--proof proof.json]
-                   [--equipment library] [--cinema film.json [--assets folder]]
+                   [--equipment library] [--cinema film.json [--assets folder]] [--operations ops.json]
                                one self-contained HTML file: no network, window.render(t) for video;
                                --cinema: a cinema script (camera path or tour, sky and weather, trucks at
                                the docks, a cutaway building; schema/cinema-v1.json, docs/cinema.md); its
@@ -143,6 +143,8 @@ Usage:
                                the page, where a viewer can repeat the reference run in their own browser;
                                the equipment records the scenario names (equip) go in the page too, shown
                                when a node is clicked (from --equipment, else the generic library);
+                               --operations: how the site is run (docs/operations.md): door labels, and buttons for
+                               everyone's task and for where they went; not with --cinema or --proof;
                                a page over --budget KiB (default 2048) is still written, and the exit code is 1
   openflow3d build --target openwop-plugin -o entry.html
                                viewer page for an OpenWOP frontend-plugin pack (reads canvas.twin3d artifacts)
@@ -231,7 +233,7 @@ const FOR = {
   equip: ['use', 'out', 'equipment', 'list'],
   deliver: ['json', 'csv', 'access', 'doors', 'rule', 'timing', 'improve', 'out', 'handle', 'rehandle', 'pallet-move', 'tolerance', 'support-tolerance'],
   schema: [],
-  build: ['cinema', 'assets', 'proof', 'equipment', 'out', 'models', 'title', 'strings', 'lighting', 'heat', 'speed', 'plan', 'dark', 'bottlenecks', 'budget', 'strict', 'target'],
+  build: ['operations', 'cinema', 'assets', 'proof', 'equipment', 'out', 'models', 'title', 'strings', 'lighting', 'heat', 'speed', 'plan', 'dark', 'bottlenecks', 'budget', 'strict', 'target'],
   import: ['out', 'scale', 'process', 'rate', 'conveyor-layer', 'station-layer', 'ids', 'list-layers'],
   'assets inspect': ['json'],
   'assets optimize': ['simplify', 'ktx2', 'keep-names'],
@@ -956,12 +958,18 @@ switch (cmd) {
     if (files.length !== 1) usage(`give one scenario file${files.length ? `, not ${files.length}` : ''}`, 'build <scenario.json> -o <scene.html>');
     if (!flags.out) usage('give -o <scene.html> for the page to write', 'build <scenario.json> -o <scene.html>');
     // The page must not replace one of its inputs.
-    for (const input of [files[0], flags.models, flags.strings, flags.proof, flags.cinema, flags.equipment ?? GENERIC_LIBRARY])
+    for (const input of [files[0], flags.operations, flags.models, flags.strings, flags.proof, flags.cinema, flags.equipment ?? GENERIC_LIBRARY])
       if (input && sameFile(input, flags.out)) fail(`${flags.out}: the output is the input file ${input}; write the page to another file`);
     if (!/\.html?$/i.test(flags.out)) fail(`${flags.out}: the output must end in .html (it is a web page)`);
     if (flags.lighting !== undefined && !LIGHTING_PRESETS.includes(flags.lighting)) fail(`--lighting must be one of ${LIGHTING_PRESETS.join(', ')}, not "${flags.lighting}"`);
     if (flags.heat !== undefined && !HEAT_KINDS.includes(flags.heat)) fail(`--heat must be one of ${HEAT_KINDS.join(', ')}, not "${flags.heat}"`);
     const scenario = read(files[0]);
+    const operations = operationsFlag();
+    if (operations !== undefined) {
+      for (const k of ['cinema', 'proof']) if (flags[k]) fail(`--operations and --${k} can't go in one page yet`);
+      const issues = validateOperations(operations, scenario);
+      if (issues.length) fail(`${flags.operations} with ${files[0]}:\n${issues.map((i) => `  ${i.path || '(root)'}: ${i.message}`).join('\n')}`);
+    }
     let proof;
     if (flags.proof) {
       proof = read(flags.proof);
@@ -986,6 +994,7 @@ switch (cmd) {
     try {
       page = buildScenePage({
         scenario,
+        operations,
         proof,
         cinema,
         cinemaFile: flags.cinema,
