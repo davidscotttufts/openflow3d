@@ -54,6 +54,12 @@ describe.skipIf(!built)('openflow3d --operations', () => {
     expect(r.out).toMatch(/T01 +left/);
     expect(JSON.parse((await cli(...args, '--json')).out).trucks).toHaveLength(30);
     expect((await cli('forecast-trucks', path('examples/operations/truck-yard.json'))).code).not.toBe(0);
+    // The trucks that have really come, from a file.
+    const gate = await cli(...args, '--arrivals', path('examples/operations/import/gate.csv'));
+    expect(gate.err).toMatch(/line 6: truck "T99" is not booked; not used/);
+    expect(gate.out).toMatch(/T01 +left/);
+    expect(gate.out).toMatch(/T04 +missing/);
+    expect((await cli(...args, '--start', '2026-03-02')).err).toMatch(/--start goes with --arrivals/);
   }, 120_000);
 
   it('work-by-hour gives a row per hour for each crew and fleet', async () => {

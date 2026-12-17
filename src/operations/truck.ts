@@ -1,6 +1,6 @@
 import { type Dist, checkDist, sample } from '../core/dist.js';
 import type { LoadInit, LoadSize } from '../core/load.js';
-import type { Rng } from '../core/rng.js';
+import { Rng } from '../core/rng.js';
 import type { Simulation } from '../core/simulation.js';
 import { assertInteger, assertNonNegative, assertSizes, warnUnknownKeys } from '../core/equipment/check.js';
 
@@ -39,7 +39,17 @@ export interface TruckAppointment {
    * doors differ; at a "both" door the default is "both".
    */
   direction?: 'inbound' | 'outbound' | 'both';
+  /** @internal */
+  news?: TruckNews;
 }
+
+/**
+ * What is really known of a booked truck, in place of its luck: when it came,
+ * since when it is known not to come, or that it hasn't come by some moment.
+ * Set by `buildOperations` from `TruckArrival`s.
+ * @internal
+ */
+export type TruckNews = { came: number } | { missing: number } | { notBy: number; seed: number };
 
 /** What happened to one truck, in `dock.visits`. A time is missing until it happens. */
 export interface TruckVisit {
@@ -116,7 +126,7 @@ export function checkAppointments(sim: Simulation, owner: string, id: string, li
   (list as readonly TruckAppointment[]).forEach((a, i) => {
     const f = `appointments[${i}]`;
     if (a === null || typeof a !== 'object' || Array.isArray(a)) throw new TypeError(`"${id}": ${f} must be { at, ... } (got ${JSON.stringify(a)})`);
-    warnUnknownKeys((m) => sim.warn(m), `${owner} ${f}`, a, ['id', 'at', 'late', 'noShow', 'loads', 'load', 'make', 'leaveBy', 'takes', 'direction', ...(yard ? ['doors'] : [])]);
+    warnUnknownKeys((m) => sim.warn(m), `${owner} ${f}`, a, ['id', 'at', 'late', 'noShow', 'loads', 'load', 'make', 'leaveBy', 'takes', 'direction', 'news', ...(yard ? ['doors'] : [])]);
     if (a.at === undefined) throw new TypeError(`"${id}": ${f}.at is required (the booked time in seconds)`);
     assertNonNegative(id, `${f}.at`, a.at);
     assertNonNegative(id, `${f}.leaveBy`, a.leaveBy);
@@ -189,11 +199,31 @@ export function bookTrucks(sim: Simulation, rng: Rng, id: string, list: readonly
     const arrive = () => on.arrive({ visit, booking: a });
     // With separate streams each truck has its own, so that taking one out or adding one leaves the others' luck alone.
     const luck = sim.streamMode === 'separate' ? sim.stream(`demand:${id}/${visit.id}`) : rng;
-    sim.atDrawn(() => {
+    const news = a.news;
+    if (news && 'came' in news) return void sim.at(news.came, arrive);
+    if (news && 'missing' in news) return void sim.at(Math.min(a.at, news.missing - sim.dt), missing);
+    const draw = (): readonly [number, () => void] => {
       // Both drawn for every truck that has them, so one truck's luck doesn't move the next one's.
       const never = a.noShow !== undefined && luck.next() < a.noShow;
       const late = a.late === undefined ? 0 : sample(a.late, luck);
       return never ? [a.at, missing] : [a.at + late, arrive];
+    };
+    if (!news) return void sim.atDrawn(draw);
+    // Not here by `notBy`: its luck is drawn then, given that. That it never comes shows only later.
+    const soon = news.notBy + sim.dt;
+    const own = new Rng(news.seed);
+    let canStillCome = a.at > soon;
+    for (let n = 0; n < 1000 && !canStillCome && a.late !== undefined; n++) canStillCome = a.at + sample(a.late, own) > soon;
+    sim.at(news.notBy, () => {
+      sim.atDrawn(() => {
+        // Later than its booking allows for: it isn't coming, if that can be; else it comes any moment now.
+        if (!canStillCome && a.late !== undefined) return [soon, a.noShow ? missing : arrive];
+        for (let n = 0; n < 1000; n++) {
+          const [t, run] = draw();
+          if (run === missing || t > soon || !canStillCome) return [Math.max(t, soon), run];
+        }
+        return [Math.max(a.at, soon), arrive];
+      });
     });
   });
 }

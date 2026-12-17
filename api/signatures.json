@@ -6032,6 +6032,7 @@
       "(scenario: unknown, operations: unknown, opts?: ForecastTrucksOptions) => TrucksForecast"
     ],
     "ForecastTrucksOptions": [
+      "arrivals?: readonly TruckArrival[]",
       "now?: number",
       "seed?: number",
       "seeds?: readonly number[]",
@@ -6058,6 +6059,7 @@
     ],
     "HandoverOptions": [
       "ahead?: number",
+      "arrivals?: readonly TruckArrival[]",
       "now: number",
       "seed?: number",
       "seeds?: readonly number[]"
@@ -6119,6 +6121,18 @@
       "late: number",
       "seconds: number",
       "truck: string"
+    ],
+    "importArrivals": [
+      "(operations: OperationsSpec, csv: string, opts?: ImportArrivalsOptions) => ImportArrivalsResult"
+    ],
+    "ImportArrivalsOptions": [
+      "columns?: Partial<Record<\"truck\" | \"came\" | \"status\", string>>",
+      "start?: string"
+    ],
+    "ImportArrivalsResult": [
+      "arrivals: TruckArrival[]",
+      "ignored: string[]",
+      "issues: { line: number; message: string; }[]"
     ],
     "ImportIssue": [
       "file: \"orders\" | \"trucks\"",
@@ -6333,6 +6347,7 @@
       "dock?: (sim: Simulation, options: TruckDockOptions) => TruckDock | undefined",
       "fleet?: (sim: Simulation, options: FleetOptions) => Fleet | undefined",
       "floor?: boolean | RecordFloorOptions",
+      "news?: (at: string, id: string) => TruckNews | undefined",
       "policy?: (kind: PolicyKind, id: string) => object | undefined"
     ],
     "operationsChecks": [
@@ -6513,6 +6528,7 @@
       "worst: { t: number; behind: number; }"
     ],
     "PlanAgainstActualOptions": [
+      "arrivals?: readonly TruckArrival[]",
       "every?: number",
       "now?: number",
       "seed?: number",
@@ -6763,8 +6779,15 @@
       "load?: LoadInit",
       "loads?: number",
       "make?: (sim: Simulation) => LoadInit",
+      "news?: TruckNews",
       "noShow?: number",
       "takes?: number"
+    ],
+    "TruckArrival": [
+      "at?: string",
+      "came?: number",
+      "missing?: boolean",
+      "truck: string"
     ],
     "TruckDetails": [
       "arrived?: number",

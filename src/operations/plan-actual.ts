@@ -6,12 +6,19 @@ import { checkSeed, checkSeeds } from '../scenario/options.js';
 import type { ScenarioSpec } from '../scenario/spec.js';
 import { type Booked, bookedTrucks } from './booked.js';
 import { type BuiltOperations, buildOperations } from './build.js';
+import { type TruckArrival, truckNews } from './arrivals.js';
 import { type Chance, chance } from './chance.js';
 import { assertOperations } from './validate.js';
 
 export interface PlanAgainstActualOptions {
   /** The moment to look ahead from, seconds of simulated time. All runs are the same until then. Default 0. */
   now?: number;
+  /**
+   * What has really come by `now`, in place of the model's luck up to then: a
+   * booked truck that isn't in the list hasn't come yet. `importArrivals` reads
+   * them from CSV. Default: the trucks that came in the run with `seed`.
+   */
+  arrivals?: readonly TruckArrival[];
   /** Seed of the run up to `now`. Default: the scenario's. */
   seed?: number;
   /** One run from `now` on for each. Default 1 to 20. */
@@ -58,7 +65,7 @@ export interface PlanAgainstActual {
  */
 export function planAgainstActual(scenario: unknown, operations: unknown, opts: PlanAgainstActualOptions = {}): PlanAgainstActual {
   const who = 'planAgainstActual';
-  assertKnownKeys(opts, ['now', 'seed', 'seeds', 'until', 'every'], who);
+  assertKnownKeys(opts, ['now', 'arrivals', 'seed', 'seeds', 'until', 'every'], who);
   const ops = assertOperations(operations, scenario);
   const spec = scenario as ScenarioSpec;
   const seeds = opts.seeds ?? Array.from({ length: 20 }, (_, i) => i + 1);
@@ -66,6 +73,7 @@ export function planAgainstActual(scenario: unknown, operations: unknown, opts: 
   if (opts.seed !== undefined) checkSeed(opts.seed, who);
   const now = opts.now ?? 0;
   if (!(typeof now === 'number' && Number.isFinite(now) && now >= 0)) throw new Error(`${who}: now must be a number of seconds, 0 or more, not ${String(now)}`);
+  const news = truckNews(ops, opts.arrivals, now, who);
   const every = opts.every ?? 300;
   if (!(typeof every === 'number' && every >= 10 && every <= 86_400)) throw new Error(`${who}: every must be from 10 to 86400 seconds, not ${String(every)}`);
   const last = [...Object.values(ops.docks ?? {}).flatMap((d) => d.appointments ?? []), ...(ops.yards ?? []).flatMap((y) => y.appointments ?? [])].reduce((t, a) => Math.max(t, a.leaveBy ?? -1), -1);
@@ -95,7 +103,7 @@ export function planAgainstActual(scenario: unknown, operations: unknown, opts: 
 
   const runs = seeds.map((seed) => {
     const sim = new Simulation({ seed: opts.seed ?? spec.seed, dt: spec.dt, streams: spec.streams });
-    const site = buildOperations(sim, spec, ops);
+    const site = buildOperations(sim, spec, ops, { news });
     const done: number[] = [];
     let fresh = true;
     for (const t of times) {
