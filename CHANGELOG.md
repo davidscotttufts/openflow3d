@@ -15,6 +15,7 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
   - Links between records (`recordLinks`): from a truck, load, order or item to the others that belong with it, through pallets too.
   - Your own trucks and orders: `openflow3d import-operations` (`importOperations`) reads CSV exports and lists every row it can't use. Orders can be given as a `list`, each with its own number and the truck it goes on.
   - Will it leave on time? `openflow3d forecast-trucks` (`forecastTrucks`) gives for each booked truck when it pulls away and the chance that it is late, from many runs on from any moment of the day.
+  - Needed against possible: `openflow3d work-by-hour` (`workByHour`) gives for each crew and fleet the work each hour needs, what the shift can do, and what is carried to the next hour.
 - **The `ordered` event, and `order.stream`:** an `OrderStream` announces each order it creates and puts its id on it. `order.ref` is for a number from another system. `depalletizer.palletHere` is the pallet being emptied.
 - **The `activity` event:** `sim.on('activity', ...)` announces each piece of work of a crew, a fleet or a station as it starts. `about` on a crew task says what it is for.
 - **Crew tasks can have a way to walk, an open end and a next task:** `via`, `until` and `then`. `crew.due` says when someone on an open-ended task should be let go, and `crew.cancel` takes back a waiting task. A `FlowNode` can say what the walk view can't pass through (`solids`), and `buildScenario` can be given another kind of dock or fleet (`dock`, `fleet`).

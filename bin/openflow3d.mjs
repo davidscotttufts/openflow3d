@@ -32,6 +32,7 @@ import { buildOperations, validateOperationsKpis } from '../dist/operations/buil
 import { activitiesCSV, recordActivities } from '../dist/operations/activities.js';
 import { importOperations } from '../dist/operations/import.js';
 import { forecastTrucks } from '../dist/operations/truck-forecast.js';
+import { workByHour } from '../dist/operations/work-by-hour.js';
 import { validateOperations } from '../dist/operations/validate.js';
 import { DEFAULT_DELIVERY_TIMING, LoadPlanError, checkDelivery, deliveryCsv, improveLoadPlan, loadPlanFromCsv, simulateDelivery, validateLoadPlan } from '../dist/delivery/index.js';
 import { GENERIC_LIBRARY, recordsFor, recordsIn } from './equipment-library.mjs';
@@ -59,6 +60,8 @@ Usage:
   openflow3d forecast-trucks <scenario.json> --operations ops.json [--now s] [--until s] [--seed n] [--seeds 1-40] [--json]
                                will each booked truck leave on time? When it pulls away and its chance of being late,
                                from many runs on from the moment --now (seconds, default 0)
+  openflow3d work-by-hour <scenario.json> [--operations ops.json] [--duration s] [--every 3600] [--seeds 1-8] [--json]
+                               people and vehicles needed against possible in each hour, and the work carried to the next
   openflow3d check <scenario.json>... [--duration s] [--seed n] [--json] [--strict] [--operations ops.json]
                                validate, run, then sanity-check: pass / warn / fail per check;
                                exits 1 on a fail (and on a warn with --strict)
@@ -142,7 +145,7 @@ Errors are one line (or a list of scenario problems); --debug adds the stack tra
 
 const args = process.argv.slice(2);
 const cmd = args.shift();
-const COMMANDS = ['validate', 'run', 'check', 'compare', 'prove', 'verify', 'size', 'equip', 'schema', 'build', 'import', 'assets', 'models', 'deliver', 'import-operations', 'forecast-trucks', 'help'];
+const COMMANDS = ['validate', 'run', 'check', 'compare', 'prove', 'verify', 'size', 'equip', 'schema', 'build', 'import', 'assets', 'models', 'deliver', 'import-operations', 'forecast-trucks', 'work-by-hour', 'help'];
 if (cmd === '--version' || cmd === '-v' || cmd === 'version') {
   if (args.length) fail(`${cmd} takes no arguments (got ${args.join(' ')})`);
   // A clone of main prints the same version as the npm release it follows, but can do more: say which it is.
@@ -190,6 +193,7 @@ const FOR = {
   run: ['duration', 'seed', 'every', 'csv', 'history', 'states', 'activities', 'json', 'strict', 'streams', 'operations'],
   check: ['duration', 'seed', 'json', 'strict', 'streams', 'operations'],
   'forecast-trucks': ['operations', 'now', 'until', 'seed', 'seeds', 'json'],
+  'work-by-hour': ['operations', 'duration', 'every', 'seeds', 'json'],
   'import-operations': ['operations', 'trucks', 'orders', 'out', 'start', 'docks', 'area', 'json', 'strict'],
   compare: ['duration', 'seed', 'seeds', 'warmup', 'streams', 'json'],
   prove: ['out', 'seeds', 'duration', 'warmup', 'reference', 'equipment', 'ledger', 'json', 'strict'],
@@ -232,7 +236,7 @@ const num = (k) => {
 };
 // Every number given is checked now, whether or not this run reads it.
 for (const k of ['duration', 'seed', 'every', 'budget', 'speed', 'scale', 'process', 'rate', 'simplify', 'warmup', 'demand', 'max-utilisation', 'max-stations', 'hours', 'handle', 'rehandle', 'pallet-move', 'tolerance', 'support-tolerance']) num(k);
-if (flags.every !== undefined && flags.csv === undefined) fail('--every sets how often --csv records the KPIs; give --csv too');
+if (flags.every !== undefined && flags.csv === undefined && cmd !== 'work-by-hour') fail('--every sets how often --csv records the KPIs; give --csv too');
 if (flags.target !== undefined && flags.target !== 'openwop-plugin') fail(`--target must be openwop-plugin, not "${flags.target}" (leave it out for a scene page)`);
 
 /** --every: at least the scenario's time step (one row per step at most; a smaller value made the recorder spin). */
@@ -1098,6 +1102,28 @@ switch (cmd) {
     console.log(`${f.runs} runs on from ${clock(f.now)}; times are hours and minutes of simulated time. In brackets, the 95% range of each chance.`);
     const w = rows[0].map((_, i) => Math.max(...rows.map((r) => r[i].length)));
     for (const r of rows) console.log(`  ${r.map((c, i) => c.padEnd(w[i])).join('  ').trimEnd()}`);
+    break;
+  }
+  case 'work-by-hour': {
+    if (files.length !== 1) usage(`give one scenario file${files.length ? `, not ${files.length}` : ''}`, 'work-by-hour <scenario.json> [--operations ops.json] [--every 3600] [--seeds 1-8]');
+    let w;
+    try {
+      w = workByHour(read(files[0]), operationsFlag(), { duration: num('duration'), every: num('every'), seeds: flags.seeds === undefined ? undefined : seedList(flags.seeds) });
+    } catch (e) {
+      fail(e.message);
+    }
+    if (flags.json) {
+      console.log(JSON.stringify(w, null, 2));
+      break;
+    }
+    const clock = (t) => `${Math.floor(Math.round(t / 60) / 60)}:${String(Math.round(t / 60) % 60).padStart(2, '0')}`;
+    console.log(`Hours of work, the mean of ${w.runs} runs`);
+    for (const t of w.teams) {
+      console.log(`${t.id}: ${t.size} ${t.kind === 'crew' ? (t.size === 1 ? 'person' : 'people') : `vehicle${t.size === 1 ? '' : 's'}`}`);
+      const rows = [['From', 'Needed', 'Possible', 'Done', 'Carried on', 'Needed more than possible'], ...t.hours.map((h) => [clock(h.from), ...[h.needed, h.possible, h.done, h.carried].map((x) => x.toFixed(1)), h.short.share ? `in ${Math.round(h.short.share * w.runs)} of ${w.runs} runs` : ''])];
+      const wide = rows[0].map((_, i) => Math.max(...rows.map((r) => r[i].length)));
+      for (const r of rows) console.log(`  ${r.map((c, i) => (i && i < 5 ? c.padStart(wide[i]) : c.padEnd(wide[i]))).join('  ').trimEnd()}`);
+    }
     break;
   }
   case 'import-operations': {

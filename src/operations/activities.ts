@@ -19,7 +19,7 @@ export interface ActivityRow {
   /** The orders it was for, as `orderKey` names them: "orders/12". */
   orders: readonly string[];
   sku?: string;
-  /** When it was asked for (tasks of people). */
+  /** When it was asked for; for a vehicle's move, when the load came to the pickup. */
   asked?: number;
   start: number;
   end?: number;

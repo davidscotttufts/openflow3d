@@ -208,7 +208,7 @@ activitiesCSV(log.rows());
 On the command line: `openflow3d run site.json --operations ops.json --activities
 tasks.csv` (or `.json`). It works for a scenario without operations too.
 
-- Each row has the `actor`, the `place`, the `load`, `orders` and `sku` it was for, when it was asked for, when it started and ended, and its seconds of `travel` and `handling`. Travel includes waiting for traffic and for room at the drop-off.
+- Each row has the `actor`, the `place`, the `load`, `orders` and `sku` it was for, when it was asked for (a move: when the load came to the pickup), when it started and ended, and its seconds of `travel` and `handling`. Travel includes waiting for traffic and for room at the drop-off.
 - A row without an `end` is still in hand. `dropped` marks a move that was given up, because the vehicle failed, handed it over or found nothing to collect.
 - A vehicle that needs a driver gives two kinds of rows: the driver's one long task from getting on to getting off, and the vehicle's moves.
 - Orders are known for pick tours and for loads whose `data.order` says so. They are named by stream and number, `orders/12` (`orderKey`), as each stream numbers its orders from 1; `rows({ order: 12 })` takes number 12 of any stream.
@@ -299,6 +299,28 @@ haven't come yet (`sim.reseed`). Work already under way keeps the end it had.
 
 `now` is a moment of the simulated day. It doesn't read which trucks have really
 come to a real site; the forecast is as good as the model and its bookings.
+
+## Needed against possible
+
+```sh
+openflow3d work-by-hour forklift-crew.json --operations forklift-crew-operations.json
+```
+
+`workByHour` runs the site 8 times and gives, for every crew and fleet and each
+hour (`every`), in hours of work by one person or vehicle:
+
+- **`needed`**: the work, travel included, as if someone had always been free the moment it was asked for. In a period of an hour, 4.2 is 4.2 people busy all the time.
+- **`possible`**: the time people were on shift and not on a break; for vehicles, not failed and not away to charge.
+- **`done`**: the work done.
+- **`carried`**: what was asked for and isn't done by the end of the hour. It is the `carried` before, plus `needed`, less `done`.
+- **`short`**: how often more was needed in that hour than was possible. Work can also be carried on without that, if it all comes at the end of the hour.
+
+It works without an operations file too. Keep in mind:
+
+- The work comes from the runs, so `needed` depends a little on who is there: with few pickers, orders queue, tours carry more of them, and the same orders take less walking. To see what more people would do, run it with more people.
+- Work that doesn't reach a team isn't counted, such as loads held up on a conveyor because a pickup is full.
+- How long work takes that is still waiting when the run ends is a guess: the mean for that place.
+- A crew is counted as a whole. If only one person has a skill, look at that work in the task record.
 
 ## In 3D
 
