@@ -12,15 +12,15 @@ import { Source } from '../core/equipment/source.js';
 import { Station } from '../core/equipment/station.js';
 import { vec3 } from '../core/math.js';
 import { Simulation } from '../core/simulation.js';
-import { buildScenario } from '../scenario/build.js';
+import { type BuiltScenario, buildScenario } from '../scenario/build.js';
 import { type EquipmentRecord, equipmentConformance, equipmentDigest } from '../scenario/equipment.js';
 import { canonicalJson, runFingerprint, scenarioDigest, sha256Hex } from '../scenario/fingerprint.js';
 import { SCENARIO_LIMITS } from '../scenario/limits.js';
 import { validateKpis } from '../scenario/kpicheck.js';
 import { summaryOf } from '../scenario/replicate.js';
 import type { ScenarioSpec, StationSpec } from '../scenario/spec.js';
-import { staticChecks } from '../scenario/static-checks.js';
-import { validateScenario } from '../scenario/validate.js';
+import { type StaticCheck, staticChecks } from '../scenario/static-checks.js';
+import { type ScenarioIssue, validateScenario } from '../scenario/validate.js';
 import { runMeasured } from '../scenario/warmup.js';
 import { FlowMonitor, type CheckStatus, sanityChecks } from './checks.js';
 import { type Conservation, conservation, conservationLine } from './conservation.js';
@@ -127,6 +127,8 @@ export interface Proof {
    */
   revision?: number;
   scenario: { name: string; digest: string; nodes: number };
+  /** The operations file the scenario was run with (see `proveSite` in openflow3d/operations); absent when it was run alone. */
+  operations?: { digest: string };
   settings: { seeds: number[]; duration: number; warmup: number; level: number; precision: number; dt: number; streams: 'shared' | 'separate'; selfTest: boolean };
   /** The outside figures the proof was asked to compare with (also in `checks`, kind `external`). */
   references: ExternalReference[];
@@ -168,6 +170,24 @@ export function proofDigest(proof: Omit<Proof, 'digest'> | Proof): string {
   return sha256Hex(canonicalJson(rest));
 }
 
+/**
+ * What a proof of a scenario with an operations file needs beside the scenario:
+ * `openflow3d/operations` gives it (src/operations/proof.ts), so that this file
+ * and the pages that carry it don't depend on that code.
+ */
+export interface ProofSite {
+  /** Of the operations file. */
+  digest: string;
+  issues: (scenario: unknown) => ScenarioIssue[];
+  /** Built with the KPIs of both files in `spec.kpis`, in the order of `kpis`. */
+  build: (sim: Simulation, spec: ScenarioSpec) => BuiltScenario;
+  kpiIssues: (spec: ScenarioSpec) => ScenarioIssue[];
+  kpiNames: (spec: ScenarioSpec) => string[];
+  staticChecks: (spec: ScenarioSpec) => StaticCheck[];
+  /** What in the operations file creates loads of its own. */
+  creators: string[];
+}
+
 interface OneRun {
   kpis: number[];
   whole: Record<string, number>;
@@ -181,9 +201,9 @@ interface OneRun {
   conserved: Conservation;
 }
 
-function runOnce(spec: ScenarioSpec, seed: number, duration: number, warmup: number): OneRun {
+function runOnce(spec: ScenarioSpec, seed: number, duration: number, warmup: number, site?: ProofSite): OneRun {
   const sim = new Simulation({ seed, dt: spec.dt, streams: spec.streams });
-  const built = buildScenario(sim, spec);
+  const built = site ? site.build(sim, spec) : buildScenario(sim, spec);
   const monitor = new FlowMonitor(sim);
   const kpis = runMeasured(sim, built, built.kpis, duration, warmup);
   const whole = Object.fromEntries(built.kpis.map((k) => [k.name, k.value(sim)]));
@@ -253,14 +273,14 @@ function sourceRate(n: { rate?: unknown; interval?: unknown }): number | null {
  * arrivals the sources are set to make, and for each station the work its
  * process time allows.
  */
-function referenceChecks(spec: ScenarioSpec, runs: OneRun[], duration: number): ProofCheck[] {
+function referenceChecks(spec: ScenarioSpec, runs: OneRun[], duration: number, creators: string[] = []): ProofCheck[] {
   const out: ProofCheck[] = [];
   const n = runs.length;
   const avg = (f: (r: OneRun) => number) => runs.reduce((a, r) => a + f(r), 0) / n;
 
   // Demand: loads created (and arrivals turned away) against the sources' rates.
   const sources = spec.nodes.filter((x) => x.type === 'source');
-  const others = spec.nodes.filter((x) => x.type === 'dock' || x.type === 'depalletizer' || x.type === 'palletizer' || (x.type === 'aisle' && x.fill)).map((x) => x.id);
+  const others = spec.nodes.filter((x) => x.type === 'dock' || x.type === 'depalletizer' || x.type === 'palletizer' || (x.type === 'aisle' && x.fill)).map((x) => x.id).concat(creators);
   if (!sources.length) out.push({ name: 'demand', kind: 'reference', status: 'skip', detail: 'The scenario has no source, so there is no arrival rate to compare with.' });
   else if (others.length || spec.demand?.length)
     out.push({ name: 'demand', kind: 'reference', status: 'skip', detail: `Loads are also created by ${[...others, ...(spec.demand?.length ? ['order demand'] : [])].join(', ')}, so the loads created cannot be compared with the sources' rates alone.` });
@@ -386,6 +406,11 @@ export function engineSelfTest(): SelfTestRow[] {
  * listed, not an exception: a proof is a report.
  */
 export function proveScenario(scenario: unknown, opts: ProofOptions = {}): Proof {
+  return proveWith(scenario, opts);
+}
+
+/** `proveScenario`, also for a scenario with an operations file beside it. */
+export function proveWith(scenario: unknown, opts: ProofOptions, site?: ProofSite): Proof {
   const seeds = opts.seeds ?? [1, 2, 3, 4, 5];
   if (!Array.isArray(seeds) || !seeds.length || seeds.some((s) => !Number.isInteger(s) || s < 0 || s > SCENARIO_LIMITS.maxSeed) || new Set(seeds).size !== seeds.length)
     throw new Error(`proveScenario: seeds must be a non-empty list of distinct whole numbers from 0 to ${SCENARIO_LIMITS.maxSeed}`);
@@ -400,6 +425,7 @@ export function proveScenario(scenario: unknown, opts: ProofOptions = {}): Proof
     engine: ENGINE,
     ...(opts.conservation !== false ? { revision: PROOF_REVISION } : {}),
     scenario: { name: typeof spec?.name === 'string' ? spec.name : 'scenario', digest: scenario && typeof scenario === 'object' && !Array.isArray(scenario) ? scenarioDigest(scenario) : sha256Hex(canonicalJson(scenario)), nodes: Array.isArray(spec?.nodes) ? spec.nodes.length : 0 },
+    ...(site ? { operations: { digest: site.digest } } : {}),
     settings: { seeds, duration, warmup, level, precision, dt: typeof spec?.dt === 'number' ? spec.dt : 0.02, streams: spec?.streams === 'separate' ? ('separate' as const) : ('shared' as const), selfTest: opts.selfTest !== false },
     references: (opts.references ?? []).map((r) => ({ kpi: r.kpi, value: r.value, tolerance: r.tolerance ?? 0.05, source: r.source })),
     equipment: [] as Proof['equipment'],
@@ -413,7 +439,7 @@ export function proveScenario(scenario: unknown, opts: ProofOptions = {}): Proof
     'The reference checks are worked out by hand formulas (arrival rates, process times), not by a second simulator. Give outside figures as `references` to compare KPIs with another tool or with measurements.',
   ];
 
-  const issues = validateScenario(scenario);
+  const issues = site ? site.issues(scenario) : validateScenario(scenario);
   if (issues.length) {
     checks.push({ name: 'valid', kind: 'static', status: 'fail', detail: issues.slice(0, 8).map((i) => `${i.path}: ${i.message}`).join('; ') + (issues.length > 8 ? `; and ${issues.length - 8} more` : '') });
     return finish({ ...base(scenario as Partial<ScenarioSpec>, 0, 0), reference: { seed: seeds[0]!, fingerprint: '', kpis: {} }, determinism: { status: 'fail', detail: 'The scenario is not valid, so it was not run.' }, checks, kpis: [], selfTest: [], limits });
@@ -423,20 +449,22 @@ export function proveScenario(scenario: unknown, opts: ProofOptions = {}): Proof
   const warmup = opts.warmup ?? 0;
   if (!(Number.isFinite(duration) && duration > 0 && duration <= SCENARIO_LIMITS.maxDuration)) throw new Error(`proveScenario: duration must be more than 0 seconds and at most ${SCENARIO_LIMITS.maxDuration} (30 days), not ${String(duration)}`);
   if (!(Number.isFinite(warmup) && warmup >= 0 && warmup < duration)) throw new Error(`proveScenario: warmup must be at least 0 and less than the duration (${duration} s), not ${String(warmup)}`);
-  checks.push({ name: 'valid', kind: 'static', status: 'pass', detail: 'The scenario is valid.' });
+  checks.push({ name: 'valid', kind: 'static', status: 'pass', detail: site ? 'The scenario and its operations file are valid.' : 'The scenario is valid.' });
 
   // KPI wiring and the static checks.
   {
-    const sim = new Simulation({ seed: seeds[0], dt: spec.dt, streams: spec.streams });
-    const built = buildScenario(sim, spec);
-    const kpiIssues = validateKpis(sim, built);
+    const alone = () => {
+      const sim = new Simulation({ seed: seeds[0], dt: spec.dt, streams: spec.streams });
+      return validateKpis(sim, buildScenario(sim, spec));
+    };
+    const kpiIssues = site ? site.kpiIssues(spec) : alone();
     checks.push(
       kpiIssues.length
         ? { name: 'KPI names', kind: 'static', status: 'warn', detail: kpiIssues.map((i) => `${i.path}: ${i.message}`).join('; ') }
         : { name: 'KPI names', kind: 'static', status: 'pass', detail: 'Every KPI reads something the simulation records.' },
     );
   }
-  for (const c of staticChecks(spec)) checks.push({ ...c, kind: 'static' });
+  for (const c of site ? site.staticChecks(spec) : staticChecks(spec)) checks.push({ ...c, kind: 'static' });
 
   // Where the figures in the nodes come from.
   const equipment: Proof['equipment'] = [];
@@ -454,8 +482,8 @@ export function proveScenario(scenario: unknown, opts: ProofOptions = {}): Proof
   }
 
   // One run per seed; the reference seed twice.
-  const runs = seeds.map((s) => runOnce(spec, s, duration, warmup));
-  const again = runOnce(spec, seeds[0]!, duration, warmup);
+  const runs = seeds.map((s) => runOnce(spec, s, duration, warmup, site));
+  const again = runOnce(spec, seeds[0]!, duration, warmup, site);
   const same = again.fingerprint === runs[0]!.fingerprint;
   const determinism = {
     status: same ? ('pass' as const) : ('fail' as const),
@@ -488,7 +516,7 @@ export function proveScenario(scenario: unknown, opts: ProofOptions = {}): Proof
   if (opts.conservation !== false) checks.push(conservedCheck(runs, seeds));
 
   // KPIs with confidence intervals.
-  const kpiNames = (spec.kpis ?? []).map((k) => k.name);
+  const kpiNames = site ? site.kpiNames(spec) : (spec.kpis ?? []).map((k) => k.name);
   const kpis: ProofKpi[] = kpiNames.map((name, k) => {
     const s = summaryOf(runs.map((r) => r.kpis[k] as number), level);
     const half = fin(s.half);
@@ -504,7 +532,7 @@ export function proveScenario(scenario: unknown, opts: ProofOptions = {}): Proof
     );
   }
 
-  checks.push(...referenceChecks(spec, runs, duration));
+  checks.push(...referenceChecks(spec, runs, duration, site?.creators));
 
   // Figures from outside.
   for (const ref of opts.references ?? []) {
@@ -625,6 +653,11 @@ function settingsProblem(p: Proof): string | null {
  * again in full; without them `rerun` is false.
  */
 export function verifyProof(scenario: unknown, proof: Proof, opts: { full?: boolean; equipment?: EquipmentRecord[] } = {}): ProofVerification {
+  return verifyWith(scenario, proof, opts);
+}
+
+/** `verifyProof`, also for a proof of a scenario with an operations file beside it. */
+export function verifyWith(scenario: unknown, proof: Proof, opts: { full?: boolean; equipment?: EquipmentRecord[] }, site?: ProofSite): ProofVerification {
   const problems: string[] = [];
   let rerun = opts.full !== false;
   if (!proof || typeof proof !== 'object' || proof.format !== PROOF_FORMAT) return { ok: false, problems: [`Not a proof in the format ${PROOF_FORMAT}.`], notes: [], rerun };
@@ -633,6 +666,10 @@ export function verifyProof(scenario: unknown, proof: Proof, opts: { full?: bool
   if (proofDigest(proof) !== proof.digest) problems.push('The proof was changed after it was written: its digest does not match its content.');
   const digest = scenario && typeof scenario === 'object' && !Array.isArray(scenario) ? scenarioDigest(scenario) : '';
   if (digest !== proof.scenario.digest) problems.push(`The proof is for another scenario (digest ${proof.scenario.digest.slice(0, 12)}…, this one is ${digest.slice(0, 12)}…).`);
+  const ranWith = proof.operations?.digest;
+  if (ranWith !== undefined && !site) problems.push('The proof is of the scenario with an operations file: give that file too.');
+  else if (ranWith === undefined && site) problems.push('The proof is of the scenario alone, without an operations file.');
+  else if (ranWith !== site?.digest) problems.push(`The proof is with another operations file (digest ${String(ranWith).slice(0, 12)}…, this one is ${site!.digest.slice(0, 12)}…).`);
   const notes: string[] = [];
   if (problems.length) return { ok: false, problems, notes, rerun };
   const bounds = settingsProblem(proof);
@@ -640,7 +677,7 @@ export function verifyProof(scenario: unknown, proof: Proof, opts: { full?: bool
   // The verdict is the worst of the proof's own checks: one that does not follow from them was edited.
   if (verdictOf(proof) !== proof.verdict) problems.push(`Its verdict (${proof.verdict}) does not follow from its own checks, which give ${verdictOf(proof)}.`);
   if (proof.engine !== ENGINE) notes.push(`The proof was written by engine ${proof.engine}; this is ${ENGINE}. Results may differ between versions.`);
-  if (validateScenario(scenario).length) return { ok: false, problems: [...problems, 'The scenario is not valid.'], notes, rerun };
+  if ((site ? site.issues(scenario) : validateScenario(scenario)).length) return { ok: false, problems: [...problems, site ? 'The scenario with its operations file is not valid.' : 'The scenario is not valid.'], notes, rerun };
   const spec = scenario as ScenarioSpec;
   const s = proof.settings;
   // Each equipment row must be a record the scenario's equipment notes name, on that node.
@@ -649,7 +686,7 @@ export function verifyProof(scenario: unknown, proof: Proof, opts: { full?: bool
   if (problems.length) return { ok: false, problems, notes, rerun };
   // A valid scenario always has a reference run: a proof without one has nothing to check against.
   if (!proof.reference.fingerprint) return { ok: false, problems: ['The proof records no reference run (its fingerprint is empty), so there is nothing to check its figures against.'], notes, rerun };
-  const run = runOnce(spec, proof.reference.seed, s.duration, s.warmup);
+  const run = runOnce(spec, proof.reference.seed, s.duration, s.warmup, site);
   if (run.fingerprint !== proof.reference.fingerprint) problems.push(`The reference run (seed ${proof.reference.seed}, ${s.duration} s) ended in a different state here (fingerprint ${run.fingerprint.slice(0, 12)}…, the proof says ${proof.reference.fingerprint.slice(0, 12)}…).`);
   else if (canonicalJson(Object.fromEntries(Object.entries(run.whole).map(([k, v]) => [k, fin(v)]))) !== canonicalJson(proof.reference.kpis))
     problems.push(`The reference run's KPIs here are not the ones the proof records for it.`);
@@ -662,7 +699,7 @@ export function verifyProof(scenario: unknown, proof: Proof, opts: { full?: bool
       problems.push(`The reference run's load counts here (${conservationLine(run.conserved)}) are not the ones its "${CONSERVED}" check records.`);
   } else notes.push(`The proof was written before proofs checked that loads are conserved, so it has no "${CONSERVED}" check; \`openflow3d prove\` writes a proof with it.`);
   if (rerun && !problems.length) {
-    const again = proveScenario(scenario, { seeds: s.seeds, duration: s.duration, warmup: s.warmup, level: s.level, precision: s.precision, references: proof.references, selfTest: s.selfTest, equipment: opts.equipment, conservation: conserves });
+    const again = proveWith(scenario, { seeds: s.seeds, duration: s.duration, warmup: s.warmup, level: s.level, precision: s.precision, references: proof.references, selfTest: s.selfTest, equipment: opts.equipment, conservation: conserves }, site);
     // The same engine gives the same proof, digest included; across versions, compare everything but the version.
     // Without the equipment records, compare everything but what was read from them: the equipment checks, and
     // so the verdict, are then not proved again (`rerun` false).
@@ -693,7 +730,7 @@ export function proofReport(proof: Proof): string[] {
   const s = proof.settings;
   const lines = [
     `${mark[proof.verdict]} ${proof.scenario.name}: ${proof.verdict}`,
-    `  scenario ${proof.scenario.digest.slice(0, 16)}…  engine ${proof.engine}  ${s.seeds.length} seed${s.seeds.length > 1 ? 's' : ''} × ${s.duration} s${s.warmup ? ` (warm-up ${s.warmup} s)` : ''}`,
+    `  scenario ${proof.scenario.digest.slice(0, 16)}…  ${proof.operations ? `operations ${proof.operations.digest.slice(0, 16)}…  ` : ''}engine ${proof.engine}  ${s.seeds.length} seed${s.seeds.length > 1 ? 's' : ''} × ${s.duration} s${s.warmup ? ` (warm-up ${s.warmup} s)` : ''}`,
     `  ${mark[proof.determinism.status]} deterministic  ${proof.determinism.detail}`,
   ];
   const w = Math.max(0, ...proof.checks.map((c) => c.name.length));

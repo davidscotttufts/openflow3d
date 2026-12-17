@@ -4,6 +4,9 @@ import { assembledTimeline } from '../scenario/assemble.js';
 import type { ScenarioSpec } from '../scenario/spec.js';
 import type { HeatKind } from '../core/monitor.js';
 import { FlowView } from '../three/view.js';
+import type { BuiltScenario } from '../scenario/build.js';
+import type { CheckpointOptions, Timeline } from '../core/timeline.js';
+import type { EquipmentRenderer } from '../three/equipment.js';
 import { type RenderHookOptions, installRenderHook } from '../three/render-hook.js';
 import type { serveEmbed } from '../embed/scene-side.js';
 import type { ModelLibrary, ModelSource, loadModels } from '../three/models.js';
@@ -66,6 +69,11 @@ export interface MountOptions {
    * bar. Only scene-cinema.js passes it.
    */
   cinema?: (data: SceneData, view: FlowView, o: { capture: boolean; hook: RenderHookOptions; ready: Promise<unknown> }) => ((bar: HTMLElement) => void) | null;
+  /**
+   * Runs the scenario together with its operations file, draws what that adds
+   * and may add controls to the bar. Only scene-operations.js passes it.
+   */
+  site?: (checkpoints: CheckpointOptions) => { timeline: Timeline<BuiltScenario>; renderers: EquipmentRenderer[]; added: (view: FlowView, bar: HTMLElement) => void };
 }
 
 /** Show a scene (scenario, optional models and view settings) in the page: #view plus controls. */
@@ -74,7 +82,9 @@ export function mountScene(data: SceneData, opts: MountOptions = {}): FlowView {
   if (capture) document.body.classList.add('capture');
   const spec = data.scenario;
   const duration = spec.duration ?? 3600;
-  const timeline = assembledTimeline(spec, { checkpoints: { every: Math.max(60, duration / 8), keep: 8, horizon: duration } });
+  const checkpoints = { every: Math.max(60, duration / 8), keep: 8, horizon: duration };
+  const site = opts.site?.(checkpoints);
+  const timeline = site?.timeline ?? assembledTimeline(spec, { checkpoints });
   const warmup = capture ? 0 : spec.warmup ?? 0;
   const autoplay = !capture && (data.view?.autoplay ?? true);
   // Steps per frame scale down with the scene's moving parts, so one frame of
@@ -86,6 +96,7 @@ export function mountScene(data: SceneData, opts: MountOptions = {}): FlowView {
   const view = new FlowView({
     container: document.getElementById('view')!,
     source: timeline,
+    renderers: site?.renderers,
     speed: data.view?.speed ?? 10,
     lighting: data.view?.lighting,
     heat: data.view?.heat ?? null,
@@ -187,6 +198,7 @@ export function mountScene(data: SceneData, opts: MountOptions = {}): FlowView {
   seek.oninput = () => view.seek(Number(seek.value));
   bar.append(title, play, time, seek, speeds.g, views.g, heats.g);
   film?.(bar);
+  site?.added(view, bar);
   const kpis = el('div', { id: 'kpis', role: 'region', 'aria-label': t.keyFigures });
   // Every part of the page sits in a landmark: the toolbar in a banner, the scene in <main> (the page shell).
   const header = el('header');
@@ -235,7 +247,7 @@ const FRAME_WORK = 200_000;
  * (role=status), then play if the page autoplays. Seeking, playing or closing
  * the view stops it: the viewer took over.
  */
-function warmUp(view: FlowView, timeline: ReturnType<typeof assembledTimeline>, until: number, autoplay: boolean, text: string): void {
+function warmUp(view: FlowView, timeline: Timeline<BuiltScenario>, until: number, autoplay: boolean, text: string): void {
   const note = el('div', { role: 'status', class: 'of3d-warmup' });
   note.style.cssText = 'position:absolute;left:16px;padding:8px 12px;border-radius:8px;font:13px system-ui;background:#11161c14';
   document.body.append(note);

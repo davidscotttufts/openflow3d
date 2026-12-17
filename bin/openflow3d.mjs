@@ -31,6 +31,9 @@ import { validateCinema } from '../dist/cinema/script.js';
 import { buildOperations, validateOperationsKpis } from '../dist/operations/build.js';
 import { activitiesCSV, recordActivities } from '../dist/operations/activities.js';
 import { importOperations } from '../dist/operations/import.js';
+import { proveSite, verifySiteProof } from '../dist/operations/proof.js';
+import { operationsChecks } from '../dist/operations/checks.js';
+import { compareSites } from '../dist/operations/compare-sites.js';
 import { handover } from '../dist/operations/handover.js';
 import { handoverPage } from '../dist/operations/handover-page.js';
 import { planAgainstActual } from '../dist/operations/plan-actual.js';
@@ -40,7 +43,7 @@ import { findProblems } from '../dist/operations/find-problems.js';
 import { maintenanceCalendar } from '../dist/operations/maintenance.js';
 import { whyLate } from '../dist/operations/why-late.js';
 import { workByHour } from '../dist/operations/work-by-hour.js';
-import { validateOperations } from '../dist/operations/validate.js';
+import { assertOperations, validateOperations } from '../dist/operations/validate.js';
 import { DEFAULT_DELIVERY_TIMING, LoadPlanError, checkDelivery, deliveryCsv, improveLoadPlan, loadPlanFromCsv, simulateDelivery, validateLoadPlan } from '../dist/delivery/index.js';
 import { GENERIC_LIBRARY, recordsFor, recordsIn } from './equipment-library.mjs';
 import { FlowMonitor, conservation, conservationLine, proofReport, proveScenario, sanityChecks, sizeLine, verifyProof } from '../dist/ai/index.js';
@@ -86,12 +89,12 @@ Usage:
   openflow3d check <scenario.json>... [--duration s] [--seed n] [--json] [--strict] [--operations ops.json]
                                validate, run, then sanity-check: pass / warn / fail per check;
                                exits 1 on a fail (and on a warn with --strict)
-  openflow3d compare <a.json> <b.json>... [--duration s] [--seed n] [--seeds 1-10|N|1,2,3] [--warmup s] [--streams shared|separate] [--json]
+  openflow3d compare <a.json> <b.json>... [--operations ops.json|a-ops.json,b-ops.json] [--duration s] [--seed n] [--seeds 1-10|N|1,2,3] [--warmup s] [--streams shared|separate] [--json]
                                --seeds: replications paired by seed; each variant against the first
                                (mean difference ± 95% half-width, * when the interval excludes 0)
                                --streams separate: demand and failures on their own random streams, so
                                variants that differ in structure still see the same arrivals (run and check take it too)
-  openflow3d prove <scenario.json> [-o proof.json] [--seeds 1-5] [--duration s] [--warmup s] [--reference refs.json]
+  openflow3d prove <scenario.json> [--operations ops.json] [-o proof.json] [--seeds 1-5] [--duration s] [--warmup s] [--reference refs.json]
                    [--equipment library] [--ledger runs.ndjson] [--json] [--strict]
                                the evidence for the scenario's figures, as one deterministic file: the scenario's
                                digest, a replayable reference run, the sanity checks on every seed, each KPI with
@@ -99,8 +102,9 @@ Usage:
                                --reference: outside figures to compare KPIs with, [{ kpi, value, tolerance?, source }];
                                --ledger: add one line of JSON for this proof to a file (newline-delimited JSON,
                                which BigQuery, DuckDB, Postgres and Snowflake load as it is);
+                               --operations: prove it as run with that file; the proof then holds only with both;
                                exits 1 when the verdict is fail (and on warn with --strict)
-  openflow3d verify <scenario.json> --proof proof.json [--equipment library] [--quick]
+  openflow3d verify <scenario.json> --proof proof.json [--operations ops.json] [--equipment library] [--quick]
                                run it again and compare with the proof; --quick repeats only the reference run
   openflow3d size --demand per-hour --process s [-o scenario.json] [--proof proof.json] [--page scene.html]
                   [--max-utilisation 0.85] [--max-stations 24] [--hours 2] [--json]
@@ -131,7 +135,7 @@ Usage:
   openflow3d build <scenario.json> -o <scene.html> [--models models.json] [--title text] [--strings strings.json]
                    [--lighting daylight|studio|warehouse|flat] [--heat congestion|utilisation]
                    [--speed n] [--plan] [--dark] [--bottlenecks] [--budget KiB] [--strict] [--proof proof.json]
-                   [--equipment library] [--cinema film.json [--assets folder]]
+                   [--equipment library] [--cinema film.json [--assets folder]] [--operations ops.json]
                                one self-contained HTML file: no network, window.render(t) for video;
                                --cinema: a cinema script (camera path or tour, sky and weather, trucks at
                                the docks, a cutaway building; schema/cinema-v1.json, docs/cinema.md); its
@@ -141,6 +145,8 @@ Usage:
                                the page, where a viewer can repeat the reference run in their own browser;
                                the equipment records the scenario names (equip) go in the page too, shown
                                when a node is clicked (from --equipment, else the generic library);
+                               --operations: how the site is run (docs/operations.md): door labels, and buttons for
+                               everyone's task and for where they went; not with --cinema or --proof;
                                a page over --budget KiB (default 2048) is still written, and the exit code is 1
   openflow3d build --target openwop-plugin -o entry.html
                                viewer page for an OpenWOP frontend-plugin pack (reads canvas.twin3d artifacts)
@@ -222,14 +228,14 @@ const FOR = {
   'try-changes': ['operations', 'changes', 'duration', 'seeds', 'json'],
   'work-by-hour': ['operations', 'duration', 'every', 'seeds', 'json'],
   'import-operations': ['operations', 'trucks', 'orders', 'out', 'start', 'docks', 'area', 'json', 'strict'],
-  compare: ['duration', 'seed', 'seeds', 'warmup', 'streams', 'json'],
-  prove: ['out', 'seeds', 'duration', 'warmup', 'reference', 'equipment', 'ledger', 'json', 'strict'],
-  verify: ['proof', 'equipment', 'quick'],
+  compare: ['operations', 'duration', 'seed', 'seeds', 'warmup', 'streams', 'json'],
+  prove: ['operations', 'out', 'seeds', 'duration', 'warmup', 'reference', 'equipment', 'ledger', 'json', 'strict'],
+  verify: ['operations', 'proof', 'equipment', 'quick'],
   size: ['demand', 'process', 'out', 'proof', 'page', 'max-utilisation', 'max-stations', 'hours', 'json'],
   equip: ['use', 'out', 'equipment', 'list'],
   deliver: ['json', 'csv', 'access', 'doors', 'rule', 'timing', 'improve', 'out', 'handle', 'rehandle', 'pallet-move', 'tolerance', 'support-tolerance'],
   schema: [],
-  build: ['cinema', 'assets', 'proof', 'equipment', 'out', 'models', 'title', 'strings', 'lighting', 'heat', 'speed', 'plan', 'dark', 'bottlenecks', 'budget', 'strict', 'target'],
+  build: ['operations', 'cinema', 'assets', 'proof', 'equipment', 'out', 'models', 'title', 'strings', 'lighting', 'heat', 'speed', 'plan', 'dark', 'bottlenecks', 'budget', 'strict', 'target'],
   import: ['out', 'scale', 'process', 'rate', 'conveyor-layer', 'station-layer', 'ids', 'list-layers'],
   'assets inspect': ['json'],
   'assets optimize': ['simplify', 'ktx2', 'keep-names'],
@@ -460,7 +466,7 @@ function checkScenario(file, spec, ops) {
   const duration = num('duration') ?? spec.duration ?? 3600;
   sim.run(duration);
   const kpis = Object.fromEntries(built.kpis.map((k) => [k.name, k.value(sim)]));
-  checks.push(...withStatic(spec, sanityChecks(sim, monitor, kpis)));
+  checks.push(...withStatic(spec, sanityChecks(sim, monitor, kpis), ops));
   // Build warnings (settings that are valid but probably wrong, e.g. crew breaks in minutes), as MCP check_scenario gives them.
   for (const w of built.warnings ?? []) checks.push({ name: 'settings', status: 'warn', detail: w });
   return { checks, kpis, seed: sim.seed, duration };
@@ -472,9 +478,9 @@ const RANK = { pass: 0, skip: 0, warn: 1, fail: 2 };
  * coarse time step) folded in: a static check with the same name as a run
  * check replaces it when it is worse, else it is added.
  */
-function withStatic(spec, checks) {
+function withStatic(spec, checks, ops) {
   const out = [...checks];
-  for (const c of staticChecks(spec)) {
+  for (const c of ops === undefined ? staticChecks(spec) : operationsChecks(spec, ops)) {
     const i = out.findIndex((x) => x.name === c.name);
     if (i < 0) out.push(c);
     else if (RANK[c.status] > RANK[out[i].status]) out[i] = c;
@@ -635,7 +641,7 @@ switch (cmd) {
     sim.run(duration);
     const ms = performance.now() - t0;
     const kpis = Object.fromEntries(built.kpis.map((k) => [k.name, k.value(sim)]));
-    const findings = withStatic(spec, sanityChecks(sim, monitor, kpis)).filter((c) => c.status === 'warn' || c.status === 'fail');
+    const findings = withStatic(spec, sanityChecks(sim, monitor, kpis), ops).filter((c) => c.status === 'warn' || c.status === 'fail');
     const conserved = conservation(sim);
     if (rec) writeFileSync(flags.csv, rec.toCSV());
     if (flags.history) writeFileSync(flags.history, historyCSV(sim));
@@ -694,7 +700,7 @@ switch (cmd) {
   }
   case 'prove': {
     if (files.length !== 1) usage(`give one scenario file${files.length ? `, not ${files.length}` : ''}`, 'prove <scenario.json> [-o proof.json] [--seeds 1-5]');
-    noClobber([['the scenario', files[0]], ['--reference', flags.reference], ['--equipment', flags.equipment ?? GENERIC_LIBRARY]], [['-o', flags.out], ['--ledger', flags.ledger]]);
+    noClobber([['the scenario', files[0]], ['--operations', flags.operations], ['--reference', flags.reference], ['--equipment', flags.equipment ?? GENERIC_LIBRARY]], [['-o', flags.out], ['--ledger', flags.ledger]]);
     // Before anything is written: a ledger in a missing folder failed after the proof was written.
     for (const [flag, f] of [['-o', flags.out], ['--ledger', flags.ledger]]) if (f && !existsSync(dirname(resolve(f)))) fail(`${flag} ${f}: the folder ${dirname(f)} does not exist`);
     const spec = read(files[0]);
@@ -704,7 +710,8 @@ switch (cmd) {
       if (!Array.isArray(references) || references.some((r) => !r || typeof r !== 'object' || typeof r.kpi !== 'string' || typeof r.value !== 'number' || typeof r.source !== 'string' || (r.tolerance !== undefined && typeof r.tolerance !== 'number')))
         fail(`${flags.reference}: must be a list of { "kpi": name, "value": number, "source": where it comes from, "tolerance"?: share as a number (0.05, not "0.05") }`);
     }
-    const proof = proveScenario(spec, {
+    const ops = operationsFlag();
+    const proof = (ops === undefined ? proveScenario : (s, o) => proveSite(s, ops, o))(spec, {
       seeds: flags.seeds ? seedList(flags.seeds) : undefined,
       duration: num('duration'),
       warmup: num('warmup'),
@@ -718,6 +725,7 @@ switch (cmd) {
         recordedAt: new Date().toISOString(),
         scenario: proof.scenario.name,
         scenarioDigest: proof.scenario.digest,
+        ...(proof.operations && { operationsDigest: proof.operations.digest }),
         proofDigest: proof.digest,
         engine: proof.engine,
         verdict: proof.verdict,
@@ -743,7 +751,8 @@ switch (cmd) {
     if (files.length !== 1) usage(`give one scenario file${files.length ? `, not ${files.length}` : ''}`, 'verify <scenario.json> --proof proof.json');
     if (!flags.proof) usage('give --proof <proof.json>', 'verify <scenario.json> --proof proof.json');
     const proof = read(flags.proof);
-    const r = verifyProof(read(files[0]), proof, { full: !flags.quick, equipment: flags.equipment || proof?.equipment?.length ? equipmentLibrary() : undefined });
+    const ops = operationsFlag();
+    const r = (ops === undefined ? verifyProof : (s, p, o) => verifySiteProof(s, ops, p, o))(read(files[0]), proof, { full: !flags.quick, equipment: flags.equipment || proof?.equipment?.length ? equipmentLibrary() : undefined });
     for (const n of r.notes) console.log(`- ${n}`);
     if (r.ok && !r.rerun)
       console.log(
@@ -824,14 +833,19 @@ switch (cmd) {
   }
   case 'compare': {
     if (files.length < 2) usage(`give two or more scenario files (a baseline and at least one variant), not ${files.length}`, 'compare <a.json> <b.json>... [--seeds 1-10]');
-    const variants = files.map((f) => {
+    // One operations file for all of them, or one for each, in the same order.
+    const opsFiles = flags.operations?.split(',');
+    if (opsFiles && opsFiles.length !== 1 && opsFiles.length !== files.length) fail(`--operations: give one file for all scenarios, or one for each (${files.length}), not ${opsFiles.length}`);
+    const variants = files.map((f, i) => {
       const s = read(f);
+      const operations = opsFiles && read(opsFiles[opsFiles.length === 1 ? 0 : i]);
       try {
-        assertScenario(s);
+        if (opsFiles) assertOperations(operations, s);
+        else assertScenario(s);
       } catch (e) {
         fail(`${f}:\n${e.message}`);
       }
-      return { name: s.name ?? basename(f, '.json'), scenario: s };
+      return { name: s.name ?? basename(f, '.json'), scenario: s, ...(opsFiles && { operations }) };
     });
     // Variants are told apart by name: two files with the same "name" (a copy not yet renamed) go by their file names, then a number.
     const seen = new Map();
@@ -843,14 +857,16 @@ switch (cmd) {
       taken.add(n);
       v.name = n;
     });
-    if (flags.seeds !== undefined) {
-      if (flags.seed !== undefined) fail('give --seed or --seeds, not both');
-      const seeds = seedList(flags.seeds);
+    if (flags.seeds !== undefined || opsFiles) {
+      if (flags.seeds !== undefined && flags.seed !== undefined) fail('give --seed or --seeds, not both');
+      const seeds = flags.seeds === undefined ? [num('seed') ?? variants[0].scenario.seed ?? 1] : seedList(flags.seeds);
       const base = variants[0];
-      noSharedKpis(variants);
+      if (!opsFiles) noSharedKpis(variants);
       let results;
       try {
-        results = variants.slice(1).map((v) => ({ name: v.name, diffs: pairedComparison(base.scenario, v.scenario, { seeds, duration: num('duration'), warmup: num('warmup'), streams: streamsFlag() }) }));
+        const common = { seeds, duration: num('duration'), warmup: num('warmup'), streams: streamsFlag() };
+        if (opsFiles) results = compareSites(variants, common).results.map((r) => ({ name: r.name, diffs: r.differences }));
+        else results = variants.slice(1).map((v) => ({ name: v.name, diffs: pairedComparison(base.scenario, v.scenario, common) }));
       } catch (e) {
         fail(e.message);
       }
@@ -859,7 +875,8 @@ switch (cmd) {
         break;
       }
       const pm = (s) => (Number.isFinite(s.half) ? `${fmt(s.mean)} ± ${fmt(s.half)}` : fmt(s.mean));
-      console.log(`Baseline ${base.name}; ${seeds.length} seeds (${seeds[0]}–${seeds[seeds.length - 1]}), paired by seed; ± is the 95% half-width; * = the difference's interval excludes 0`);
+      if (seeds.length === 1) console.log(`Baseline ${base.name}; one run of each (seed ${seeds[0]}): give --seeds 1-10 to see what is more than chance`);
+      else console.log(`Baseline ${base.name}; ${seeds.length} seeds (${seeds[0]}–${seeds[seeds.length - 1]}), paired by seed; ± is the 95% half-width; * = the difference's interval excludes 0`);
       for (const r of results) {
         console.log(`\n${r.name} vs ${base.name}`);
         const rows = [['KPI', base.name, r.name, 'difference', '']].concat(
@@ -946,12 +963,18 @@ switch (cmd) {
     if (files.length !== 1) usage(`give one scenario file${files.length ? `, not ${files.length}` : ''}`, 'build <scenario.json> -o <scene.html>');
     if (!flags.out) usage('give -o <scene.html> for the page to write', 'build <scenario.json> -o <scene.html>');
     // The page must not replace one of its inputs.
-    for (const input of [files[0], flags.models, flags.strings, flags.proof, flags.cinema, flags.equipment ?? GENERIC_LIBRARY])
+    for (const input of [files[0], flags.operations, flags.models, flags.strings, flags.proof, flags.cinema, flags.equipment ?? GENERIC_LIBRARY])
       if (input && sameFile(input, flags.out)) fail(`${flags.out}: the output is the input file ${input}; write the page to another file`);
     if (!/\.html?$/i.test(flags.out)) fail(`${flags.out}: the output must end in .html (it is a web page)`);
     if (flags.lighting !== undefined && !LIGHTING_PRESETS.includes(flags.lighting)) fail(`--lighting must be one of ${LIGHTING_PRESETS.join(', ')}, not "${flags.lighting}"`);
     if (flags.heat !== undefined && !HEAT_KINDS.includes(flags.heat)) fail(`--heat must be one of ${HEAT_KINDS.join(', ')}, not "${flags.heat}"`);
     const scenario = read(files[0]);
+    const operations = operationsFlag();
+    if (operations !== undefined) {
+      for (const k of ['cinema', 'proof']) if (flags[k]) fail(`--operations and --${k} can't go in one page yet`);
+      const issues = validateOperations(operations, scenario);
+      if (issues.length) fail(`${flags.operations} with ${files[0]}:\n${issues.map((i) => `  ${i.path || '(root)'}: ${i.message}`).join('\n')}`);
+    }
     let proof;
     if (flags.proof) {
       proof = read(flags.proof);
@@ -976,6 +999,7 @@ switch (cmd) {
     try {
       page = buildScenePage({
         scenario,
+        operations,
         proof,
         cinema,
         cinemaFile: flags.cinema,

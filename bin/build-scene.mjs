@@ -12,6 +12,8 @@ import { fileURLToPath } from 'node:url';
 import { checkModelOptions, checkModelSlots, inspectGltf } from '../dist/assets/index.js';
 import { Simulation, buildScenario, validateScenario } from '../dist/core/index.js';
 import { assertCinema, cinemaFiles, modelCredit } from '../dist/cinema/script.js';
+import { buildOperations } from '../dist/operations/build.js';
+import { validateOperations } from '../dist/operations/validate.js';
 import { checkStrings, validLocale } from '../dist/three/strings.js';
 import { overLinkBudget } from '../dist/standalone/budget.js';
 
@@ -46,6 +48,7 @@ const safeJson = (v) => JSON.stringify(v).replace(/</g, '\\u003c').replace(/>/g,
  * @param {string} [o.stringsFile]  where they came from, for messages
  * @param {string} [o.lang]  the page's language (a BCP 47 tag); KPI numbers follow it unless strings.locale is set
  * @param {object[]} [o.equipment]  OpenEBF records the scenario's `equipment` notes name, shown when a node is clicked
+ * @param {object} [o.operations]  an operations file (openflow3d/operations): booked trucks, pick areas, shifts
  * @param {object} [o.cinema]  a cinema script (openflow3d/cinema): camera path, sky, trucks, cutaway
  * @param {string} [o.cinemaFile]  where the cinema script came from: its models, logo and pictures are found beside it
  * @param {string} [o.assets]  the folder they are in instead
@@ -64,6 +67,12 @@ export const DRACO_PAGE =
 export function buildScenePage(o) {
   const issues = validateScenario(o.scenario);
   if (issues.length) throw new Error(issues.map((i) => `${i.path}: ${i.message}`).join('\n'));
+  if (o.operations !== undefined) {
+    const wrong = validateOperations(o.operations, o.scenario);
+    if (wrong.length) throw new Error(wrong.map((i) => `${i.path}: ${i.message}`).join('\n'));
+    // Each has a runtime of its own, and a proof is of the scenario alone.
+    for (const k of ['cinema', 'proof']) if (o[k]) throw new Error(`a page with an operations file can't have a ${k === 'cinema' ? 'cinema script' : 'proof'} too`);
+  }
   checkViewOptions(o.view);
   const report = [];
   const warnings = [];
@@ -173,7 +182,8 @@ export function buildScenePage(o) {
     };
     // Slots that will never be drawn: typos, and node:<id> for nodes not in the scenario.
     const sim = new Simulation({ seed: o.scenario.seed, dt: o.scenario.dt, streams: o.scenario.streams });
-    buildScenario(sim, o.scenario);
+    if (o.operations) buildOperations(sim, o.scenario, o.operations);
+    else buildScenario(sim, o.scenario);
     const slotIssues = checkModelSlots(Object.keys(raw), [...sim.nodes].map((n) => n.id));
     if (slotIssues.length && o.strict) fail(slotIssues.map((i) => i.message).join(`\n${mf}: `));
     for (const i of slotIssues) warnings.push(`${mf}: ${i.message}`);
@@ -224,10 +234,11 @@ export function buildScenePage(o) {
     if (credits.size) report.push(`credits shown in the page:\n    ${[...credits].join('\n    ')}`);
     if (o.cinema.speed !== undefined && o.view?.speed == null) o = { ...o, view: { ...o.view, speed: o.cinema.speed } };
   }
-  const data = { title: o.title ?? o.cinema?.title ?? o.scenario.name ?? 'openflow3d scene', scenario: o.scenario, models, files, meshopt, view: o.view ?? {}, ...(o.lang ? { lang: o.lang } : {}), ...(o.strings ? { strings: o.strings } : {}), ...(o.proof ? { proof: o.proof } : {}), ...(o.cinema ? { cinema: o.cinema } : {}), ...(o.equipment?.length ? { equipment: o.equipment } : {}) };
+  const data = { title: o.title ?? o.cinema?.title ?? o.scenario.name ?? 'openflow3d scene', scenario: o.scenario, models, files, meshopt, view: o.view ?? {}, ...(o.lang ? { lang: o.lang } : {}), ...(o.strings ? { strings: o.strings } : {}), ...(o.proof ? { proof: o.proof } : {}), ...(o.cinema ? { cinema: o.cinema } : {}), ...(o.operations ? { operations: o.operations } : {}), ...(o.equipment?.length ? { equipment: o.equipment } : {}) };
+  // A page with an operations file takes the runtime that runs both (with the equipment card too).
   // A page with a cinema script takes the cinema runtime (which has the evidence panel too); one with a proof
   // or equipment records takes the runtime with the evidence panel and the equipment card.
-  const runtimeFile = data.cinema ? 'scene-cinema.js' : data.proof || data.equipment ? 'scene-evidence.js' : 'scene.js';
+  const runtimeFile = data.operations ? 'scene-operations.js' : data.cinema ? 'scene-cinema.js' : data.proof || data.equipment ? 'scene-evidence.js' : 'scene.js';
   const runtimePath = join(here, `../dist/standalone/${runtimeFile}`);
   if (!existsSync(runtimePath)) throw new Error(`dist/standalone/${runtimeFile} is missing: run npm run build`);
   const runtime = readFileSync(runtimePath, 'utf8').replace(/<\/script/gi, '<\\/script') + legal(runtimePath);

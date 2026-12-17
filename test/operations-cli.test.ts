@@ -148,6 +148,6 @@ describe.skipIf(!built)('openflow3d --operations', () => {
     const two = await cli('validate', site, site, '--operations', ops);
     expect(two.code).toBe(1);
     expect(two.err).toMatch(/one scenario file, not 2/);
-    expect((await cli('compare', site, site, '--operations', ops)).err).toMatch(/--operations does not apply to compare/);
+    expect((await cli('size', site, '--operations', ops)).err).toMatch(/--operations does not apply to size/);
   }, 120_000);
 });

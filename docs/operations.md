@@ -15,6 +15,32 @@ npx openflow3d check truck-yard.json --operations truck-yard-operations.json
 npx openflow3d validate truck-yard.json --operations truck-yard-operations.json
 ```
 
+`check` also follows where booked trucks' loads and picked orders are sent, and
+fails if nothing leads there (`operationsChecks` in code).
+
+`prove` makes the [proof](proof.md) of the KPIs of both files:
+
+```sh
+npx openflow3d prove truck-yard.json --operations truck-yard-operations.json -o yard-proof.json
+npx openflow3d verify truck-yard.json --operations truck-yard-operations.json --proof yard-proof.json
+```
+
+It records the digest of the operations file beside the scenario's, and holds
+only with both: `verify` without the file, or with another one, says so. In code
+these are `proveSite` and `verifySiteProof`.
+
+To compare whole sites, give `compare` one operations file for each scenario, in
+the same order, or a single file for all of them:
+
+```sh
+npx openflow3d compare a.json b.json --operations a-ops.json,b-ops.json --seeds 1-10
+```
+
+It compares the KPIs of both files. Orders and failures have random numbers of
+their own by default here, so that both sites see the same ones
+(`--streams shared` for the other way). In code this is `compareSites`. For one
+change to one site, [`try-changes`](#what-if) is shorter.
+
 The examples are in [`examples/operations/`](../examples/operations): a day of
 booked trucks at three doors (`truck-yard`), people picking orders
 (`person-to-goods`), orders promised a truck and picked in waves
@@ -687,5 +713,15 @@ except `taskLabels`, which is for `view.setMarkers`. Seeing through racks
 doesn't work in the plan view, with the WebGPU renderer, or for materials of
 your own that aren't lit.
 
-`openflow3d build` doesn't take an operations file yet, so there is no offline
-page of one.
+### An offline page
+
+```sh
+npx openflow3d build truck-yard.json --operations truck-yard-operations.json -o yard.html
+```
+
+One file that opens without a network and runs the site with its operations.
+Each door has a label with its truck. **Tasks** labels what every person and
+vehicle is doing, and **Floor** colours where they went. The buttons only show
+where the site has something for them. `window.render(t)` works as in any
+[built page](embedding.md), and the KPIs of both files are shown. A page can't
+have an operations file together with `--cinema` or `--proof` yet.
