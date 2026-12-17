@@ -83,7 +83,8 @@ export class TruckYard {
     if (interval !== undefined) {
       const arrive = () => {
         this.arrive({ visit: { id: `${id}#${++this.visitors}`, unloaded: 0, loaded: 0 } });
-        sim.schedule(Math.max(1, sample(interval, this.rng)), arrive);
+        const from = sim.time;
+        sim.atDrawn(() => [from + Math.max(1, sample(interval, this.rng)), arrive]);
       };
       sim.at(opts.firstAt ?? 0, arrive);
     }

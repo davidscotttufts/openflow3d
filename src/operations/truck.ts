@@ -171,9 +171,6 @@ export function checkClosures(sim: Simulation, owner: string, id: string, list: 
 /** Draw each booked truck's luck and schedule its arrival, or its no-show at the booked time. */
 export function bookTrucks(sim: Simulation, rng: Rng, id: string, list: readonly TruckAppointment[], on: { arrive: (t: Truck) => void; missing: (v: TruckVisit) => void }): void {
   list.forEach((a, i) => {
-    // Both drawn for every truck that has them, so one truck's luck doesn't move the next one's.
-    const missing = a.noShow !== undefined && rng.next() < a.noShow;
-    const late = a.late === undefined ? 0 : sample(a.late, rng);
     const visit: TruckVisit = {
       id: a.id ?? `${id}/${i + 1}`,
       booked: a.at,
@@ -183,11 +180,16 @@ export function bookTrucks(sim: Simulation, rng: Rng, id: string, list: readonly
       unloaded: 0,
       loaded: 0,
     };
-    if (missing)
-      sim.at(Math.max(sim.time, a.at), () => {
-        visit.noShow = true;
-        on.missing(visit);
-      });
-    else sim.at(Math.max(sim.time, a.at + late), () => on.arrive({ visit, booking: a }));
+    const missing = () => {
+      visit.noShow = true;
+      on.missing(visit);
+    };
+    const arrive = () => on.arrive({ visit, booking: a });
+    sim.atDrawn(() => {
+      // Both drawn for every truck that has them, so one truck's luck doesn't move the next one's.
+      const never = a.noShow !== undefined && rng.next() < a.noShow;
+      const late = a.late === undefined ? 0 : sample(a.late, rng);
+      return never ? [a.at, missing] : [a.at + late, arrive];
+    });
   });
 }

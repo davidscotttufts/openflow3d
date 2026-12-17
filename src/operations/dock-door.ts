@@ -91,7 +91,8 @@ export class DockDoor extends TruckDock {
     if (interval !== undefined) {
       const next = () => {
         arrive({ visit: this.newVisit() });
-        sim.schedule(Math.max(1, sample(interval, this.rng)), next);
+        const from = sim.time;
+        sim.atDrawn(() => [from + Math.max(1, sample(interval, this.rng)), next]);
       };
       sim.at(options.firstAt ?? 0, next);
     }

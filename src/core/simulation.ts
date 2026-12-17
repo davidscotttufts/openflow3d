@@ -4,7 +4,7 @@ import type { HistoryEntry } from './load.js';
 import { Load, type BusySource, type Failable, type FlowNode, type LoadInit } from './load.js';
 import { type Pose, pose } from './math.js';
 import { Metrics } from './metrics.js';
-import { Rng } from './rng.js';
+import { Rng, streamSeed } from './rng.js';
 import { Track, type TrackOptions } from './track.js';
 import { warnUnknownKeys } from './equipment/check.js';
 
@@ -168,6 +168,7 @@ export class Simulation {
     this.seed = opts.seed ?? 1;
     if (!Number.isSafeInteger(this.seed)) throw new Error(`seed must be a whole number, got ${typeof opts.seed === 'string' ? JSON.stringify(opts.seed) : opts.seed}`);
     this.rng = new Rng(this.seed);
+    this.luck = this.seed;
     this.recordHistory = opts.recordHistory ?? false;
     this.loadHistory = opts.loadHistory ?? Infinity;
     if (!(typeof this.loadHistory === 'number' && this.loadHistory >= 1 && (Number.isInteger(this.loadHistory) || this.loadHistory === Infinity)))
@@ -185,6 +186,8 @@ export class Simulation {
   }
 
   private readonly streams = new Map<string, Rng>();
+  /** Seed that named streams are derived from: `seed`, or that of the last `reseed`. */
+  private luck: number;
 
   /**
    * A named random stream, independent of `rng` and of every other stream:
@@ -198,7 +201,7 @@ export class Simulation {
     if (typeof name !== 'string' || !name) throw new TypeError(`stream: name must be a non-empty string (got ${typeof name === 'string' ? '""' : JSON.stringify(name) ?? typeof name})`);
     let r = this.streams.get(name);
     if (!r) {
-      r = Rng.derive(this.seed, name);
+      r = Rng.derive(this.luck, name);
       this.streams.set(name, r);
     }
     return r;
@@ -454,6 +457,59 @@ export class Simulation {
     if (!Number.isFinite(t)) throw new Error(`at: time must be a finite number, got ${t}`);
     if (typeof fn !== 'function') throw new TypeError(`at: fn must be a function, got ${typeof fn}`);
     return this.events.push(Math.max(this.time, t), fn);
+  }
+
+  private readonly drawn = new Set<{ ev?: ScheduledEvent; draw: () => readonly [time: number, run: () => void] }>();
+
+  /**
+   * Schedule something whose time is drawn at random: `draw` gives the time and
+   * what to run then (Infinity: nothing). It is called now, and again by
+   * `reseed` if that comes before the time. Returns a function that cancels it.
+   */
+  atDrawn(draw: () => readonly [time: number, run: () => void]): () => void {
+    const wait: { ev?: ScheduledEvent; draw: typeof draw } = { draw };
+    this.setDrawn(wait, draw());
+    return () => {
+      this.drawn.delete(wait);
+      if (wait.ev) this.cancel(wait.ev);
+    };
+  }
+
+  private setDrawn(wait: { ev?: ScheduledEvent; draw: () => readonly [number, () => void] }, [t, run]: readonly [number, () => void]): void {
+    if (t === Infinity) return;
+    this.drawn.add(wait);
+    wait.ev = this.at(t, () => {
+      this.drawn.delete(wait);
+      run();
+    });
+  }
+
+  /**
+   * Give the rest of the run other luck: what has happened stays, and every
+   * random draw from now on comes from `seed`. A time that was already drawn
+   * with `atDrawn` (a booked truck, a random failure or its repair, the next
+   * order or unbooked truck) is drawn again, given that it hasn't come yet.
+   * Work under way keeps the end it was given, and so does the next load of a
+   * `Source`. For "what can still happen from here?": run to a moment, then
+   * reseed, once for each future.
+   */
+  reseed(seed: number): void {
+    if (!Number.isSafeInteger(seed)) throw new Error(`reseed: seed must be a whole number, got ${String(seed)}`);
+    this.luck = seed;
+    this.rng.setState(streamSeed(seed, 'reseed'));
+    for (const [name, r] of this.streams) r.setState(Rng.derive(seed, name).getState());
+    for (const wait of [...this.drawn]) {
+      for (let n = 0; n < 1000; n++) {
+        const next = wait.draw();
+        // Not over yet: before the first step nothing is.
+        if (!(next[0] > this.time || this.stepCount === 0)) continue;
+        this.cancel(wait.ev!);
+        this.drawn.delete(wait);
+        this.setDrawn(wait, next);
+        break;
+      }
+      // A thousand draws all in the past: it is later than it could be, so it keeps its time.
+    }
   }
 
   /** Cancel a scheduled event: it won't run. Cancelling twice, or after it ran, does nothing. */
