@@ -31,6 +31,8 @@ import { validateCinema } from '../dist/cinema/script.js';
 import { buildOperations, validateOperationsKpis } from '../dist/operations/build.js';
 import { activitiesCSV, recordActivities } from '../dist/operations/activities.js';
 import { importOperations } from '../dist/operations/import.js';
+import { handover } from '../dist/operations/handover.js';
+import { handoverPage } from '../dist/operations/handover-page.js';
 import { planAgainstActual } from '../dist/operations/plan-actual.js';
 import { forecastTrucks } from '../dist/operations/truck-forecast.js';
 import { tryChanges } from '../dist/operations/try-changes.js';
@@ -63,6 +65,7 @@ Usage:
                                booked trucks and order lines from a warehouse's own CSV exports, in place of those in ops.json;
                                every row that can't be used is listed with its line (--strict: then exit 1 and write nothing)
   openflow3d plan-actual <scenario.json> --operations ops.json [--now s] [--until s] [--seed n] [--seeds 1-20] [--json]
+  openflow3d handover <scenario.json> --operations ops.json --now s [--ahead s] [--seed n] [--seeds 1-10] [-o page.html] [--json]
   openflow3d forecast-trucks <scenario.json> --operations ops.json [--now s] [--until s] [--seed n] [--seeds 1-40] [--json]
                                will each booked truck leave on time? When it pulls away and its chance of being late,
                                from many runs on from the moment --now (seconds, default 0)
@@ -163,7 +166,7 @@ Errors are one line (or a list of scenario problems); --debug adds the stack tra
 
 const args = process.argv.slice(2);
 const cmd = args.shift();
-const COMMANDS = ['validate', 'run', 'check', 'compare', 'prove', 'verify', 'size', 'equip', 'schema', 'build', 'import', 'assets', 'models', 'deliver', 'import-operations', 'forecast-trucks', 'plan-actual', 'work-by-hour', 'try-changes', 'why-late', 'find-problems', 'maintenance', 'help'];
+const COMMANDS = ['validate', 'run', 'check', 'compare', 'prove', 'verify', 'size', 'equip', 'schema', 'build', 'import', 'assets', 'models', 'deliver', 'import-operations', 'forecast-trucks', 'plan-actual', 'handover', 'work-by-hour', 'try-changes', 'why-late', 'find-problems', 'maintenance', 'help'];
 if (cmd === '--version' || cmd === '-v' || cmd === 'version') {
   if (args.length) fail(`${cmd} takes no arguments (got ${args.join(' ')})`);
   // A clone of main prints the same version as the npm release it follows, but can do more: say which it is.
@@ -186,7 +189,7 @@ const setFlag = (key, value) => {
   if (key in flags) fail(`--${key === 'out' ? 'o' : key} is given twice; give it once`);
   flags[key] = value;
 };
-const KNOWN = new Set([...BOOL, 'out', 'duration', 'seed', 'every', 'csv', 'history', 'states', 'activities', 'models', 'title', 'strings', 'lighting', 'heat', 'speed', 'budget', 'target', 'scale', 'process', 'rate', 'conveyor-layer', 'station-layer', 'simplify', 'seeds', 'warmup', 'ids', 'scenario', 'units', 'up', 'streams', 'reference', 'equipment', 'proof', 'demand', 'max-utilisation', 'max-stations', 'hours', 'page', 'use', 'ledger', 'handle', 'rehandle', 'pallet-move', 'tolerance', 'rule', 'support-tolerance', 'cinema', 'assets', 'operations', 'trucks', 'orders', 'start', 'docks', 'area', 'now', 'until', 'changes', 'truck', 'jobs', 'days']);
+const KNOWN = new Set([...BOOL, 'out', 'duration', 'seed', 'every', 'csv', 'history', 'states', 'activities', 'models', 'title', 'strings', 'lighting', 'heat', 'speed', 'budget', 'target', 'scale', 'process', 'rate', 'conveyor-layer', 'station-layer', 'simplify', 'seeds', 'warmup', 'ids', 'scenario', 'units', 'up', 'streams', 'reference', 'equipment', 'proof', 'demand', 'max-utilisation', 'max-stations', 'hours', 'page', 'use', 'ledger', 'handle', 'rehandle', 'pallet-move', 'tolerance', 'rule', 'support-tolerance', 'cinema', 'assets', 'operations', 'trucks', 'orders', 'start', 'docks', 'area', 'now', 'ahead', 'until', 'changes', 'truck', 'jobs', 'days']);
 // An option's value is the next argument, unless that is another option: `--csv --json` is --csv without
 // its value (an error), not a file named "--json".
 const valueAfter = (i, name) => (args[i + 1] === undefined || args[i + 1].startsWith('--') ? fail(`${name} needs a value${name === '-o' ? ' (the file to write)' : ''}`) : args[i + 1]);
@@ -211,6 +214,7 @@ const FOR = {
   run: ['duration', 'seed', 'every', 'csv', 'history', 'states', 'activities', 'json', 'strict', 'streams', 'operations'],
   check: ['duration', 'seed', 'json', 'strict', 'streams', 'operations'],
   'forecast-trucks': ['operations', 'now', 'until', 'seed', 'seeds', 'json'],
+  handover: ['operations', 'now', 'ahead', 'seed', 'seeds', 'out', 'json'],
   'plan-actual': ['operations', 'now', 'until', 'seed', 'seeds', 'json'],
   maintenance: ['operations', 'jobs', 'days', 'seeds', 'json'],
   'find-problems': ['operations', 'duration', 'seed', 'streams', 'json'],
@@ -1125,6 +1129,26 @@ switch (cmd) {
     console.log(`${f.runs} runs on from ${clock(f.now)}; times are hours and minutes of simulated time. In brackets, the 95% range of each chance.`);
     const w = rows[0].map((_, i) => Math.max(...rows.map((r) => r[i].length)));
     for (const r of rows) console.log(`  ${r.map((c, i) => c.padEnd(w[i])).join('  ').trimEnd()}`);
+    break;
+  }
+  case 'handover': {
+    const syntax = 'handover <scenario.json> --operations ops.json --now 21600 [-o page.html]';
+    if (files.length !== 1) usage(`give one scenario file${files.length ? `, not ${files.length}` : ''}`, syntax);
+    if (!flags.operations) usage('give --operations, the file with the booked trucks', syntax);
+    if (flags.now === undefined) usage('give --now, the moment of the handover in seconds', syntax);
+    let h;
+    try {
+      h = handover(read(files[0]), operationsFlag(), { now: num('now'), ahead: num('ahead'), seed: num('seed'), seeds: flags.seeds === undefined ? undefined : seedList(flags.seeds) });
+    } catch (e) {
+      fail(e.message);
+    }
+    const text = flags.json ? JSON.stringify(h, null, 2) : handoverPage(h);
+    if (!flags.out) console.log(text);
+    else {
+      noClobber([['the scenario', files[0]], ['--operations', flags.operations]], [['-o', flags.out]]);
+      writeFileSync(flags.out, text);
+      console.error(`wrote ${flags.out}`);
+    }
     break;
   }
   case 'plan-actual': {

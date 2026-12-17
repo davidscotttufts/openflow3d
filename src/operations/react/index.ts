@@ -7,4 +7,5 @@ export { OrderProgressChart, defaultOrderProgressStrings, type OrderProgressChar
 export { StockView, defaultStockViewStrings, type StockViewProps, type StockViewStrings } from './StockView.js';
 export { Inspector, defaultInspectorStrings, type InspectorProps, type InspectorStrings } from './Inspector.js';
 export { StaffingChart, defaultStaffingChartStrings, type StaffingChartProps, type StaffingChartStrings } from './StaffingChart.js';
+export { EquipmentCheck, defaultEquipmentCheckStrings, type CheckPoint, type CheckResult, type EquipmentCheckProps, type EquipmentCheckStrings } from './EquipmentCheck.js';
 export { hourMinute, type Site, type SiteProps } from './common.js';
