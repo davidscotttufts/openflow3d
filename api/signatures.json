@@ -6179,8 +6179,24 @@
     "operationsTimeline": [
       "(scenario: unknown, operations: unknown, opts?: TimelineOptions) => Timeline<BuiltOperations>"
     ],
+    "ORDER_STAGES": [
+      "readonly OrderStage[]"
+    ],
     "orderKey": [
       "(order: Pick<Order, \"id\" | \"stream\" | \"ref\">) => string"
+    ],
+    "orderProgress": [
+      "(site: BuiltOperations, by?: \"service\" | \"wave\" | \"truck\") => OrderProgress[]"
+    ],
+    "OrderProgress": [
+      "group: string | number",
+      "late: number",
+      "now: Record<OrderStage, number>",
+      "plan: string",
+      "total: number"
+    ],
+    "OrderStage": [
+      "\"planned\" | \"released\" | \"picked\" | \"staged\" | \"loaded\" | \"shipped\""
     ],
     "PickArea": [
       "new (sim: Simulation, opts: PickAreaOptions) => PickArea",
@@ -6279,6 +6295,32 @@
     "Plan": [
       "changes: Change[]",
       "name: string"
+    ],
+    "planAgainstActual": [
+      "(scenario: unknown, operations: unknown, opts?: PlanAgainstActualOptions) => PlanAgainstActual"
+    ],
+    "PlanAgainstActual": [
+      "behind: number",
+      "level: { early?: number; middle?: number; latest?: number; }",
+      "never: Chance",
+      "now: number",
+      "points: PlanPoint[]",
+      "runs: number",
+      "until: number",
+      "worst: { t: number; behind: number; }"
+    ],
+    "PlanAgainstActualOptions": [
+      "every?: number",
+      "now?: number",
+      "seed?: number",
+      "seeds?: readonly number[]",
+      "until?: number"
+    ],
+    "PlanPoint": [
+      "booked: number",
+      "done?: number",
+      "forecast?: { low: number; middle: number; high: number; }",
+      "t: number"
     ],
     "Problem": [
       "evidence: Record<string, number>",
@@ -6577,6 +6619,12 @@
     "defaultDoorBoardStrings": [
       "DoorBoardStrings"
     ],
+    "defaultOrderProgressStrings": [
+      "OrderProgressStrings"
+    ],
+    "defaultPlanChartStrings": [
+      "PlanChartStrings"
+    ],
     "defaultTruckListsStrings": [
       "TruckListsStrings"
     ],
@@ -6605,6 +6653,51 @@
     ],
     "hourMinute": [
       "(t: number) => string"
+    ],
+    "OrderProgressChart": [
+      "(props: OrderProgressChartProps) => JSX.Element"
+    ],
+    "OrderProgressChartProps": [
+      "by?: \"truck\" | \"service\" | \"wave\"",
+      "className?: string",
+      "formatTime?: (t: number) => string",
+      "site: Site",
+      "strings?: Partial<OrderProgressStrings>",
+      "style?: CSSProperties",
+      "view?: ViewLike"
+    ],
+    "OrderProgressStrings": [
+      "by: Record<\"truck\" | \"service\" | \"wave\", string>",
+      "empty: string",
+      "late: string",
+      "stages: Record<OrderStage, string>",
+      "title: string",
+      "total: string",
+      "wave: (time: string) => string"
+    ],
+    "PlanChart": [
+      "(props: PlanChartProps) => JSX.Element"
+    ],
+    "PlanChartProps": [
+      "className?: string",
+      "formatTime?: (t: number) => string",
+      "height?: number",
+      "plan: PlanAgainstActual",
+      "strings?: Partial<PlanChartStrings>",
+      "style?: CSSProperties",
+      "width?: number"
+    ],
+    "PlanChartStrings": [
+      "booked: string",
+      "done: string",
+      "forecast: string",
+      "headline: (behind: number, level: string | undefined, latest: string | undefined, worst: { behind: number; time: string; } | undefined) => string",
+      "keyboardHelp: string",
+      "now: string",
+      "range: string",
+      "table: string",
+      "time: string",
+      "title: string"
     ],
     "Site": [
       "BuiltOperations | (() => BuiltOperations)"

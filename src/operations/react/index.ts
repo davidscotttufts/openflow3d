@@ -2,4 +2,6 @@
 // React 18 and 19. They read what buildOperations gives and follow the view.
 export { DoorBoard, defaultDoorBoardStrings, type DoorBoardProps, type DoorBoardStrings } from './DoorBoard.js';
 export { TruckLists, defaultTruckListsStrings, type TruckListsProps, type TruckListsStrings } from './TruckLists.js';
+export { PlanChart, defaultPlanChartStrings, type PlanChartProps, type PlanChartStrings } from './PlanChart.js';
+export { OrderProgressChart, defaultOrderProgressStrings, type OrderProgressChartProps, type OrderProgressStrings } from './OrderProgress.js';
 export { hourMinute, type Site, type SiteProps } from './common.js';
