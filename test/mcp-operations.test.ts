@@ -61,6 +61,32 @@ describe.skipIf(!built)('MCP tools with operations', () => {
     await expect(h.build_scene_page({ scenario, operations: operations(), proof })).rejects.toThrow(/can't show a proof yet/);
   });
 
+  it('the sweeps, the optimiser, the bottleneck and the series take them', async () => {
+    const site = { scenario, operations: operations(6) };
+    const variables = [{ name: 'batch', path: 'operations.pickAreas[id=racks].batch', type: 'int', min: 1, max: 3 }];
+    const sweep = await h.sweep_parameters({ ...site, variables, candidates: [[1], [3]], seeds: [1], objective: 'Orders made' });
+    expect(sweep.results.map((r: Loose) => [r.values.batch, r.objective.mean])).toEqual([[1, 6], [3, 6]]);
+    expect(sweep.provenance.operationsHash).toMatch(/^[0-9a-f]{8}$/);
+    const best = await h.optimize({ ...site, variables, objective: 'Out', maximize: true, seeds: [1], budget: 4 });
+    expect(Object.keys(best.best.kpis)).toEqual(['Out', 'Orders made']);
+    const why = await h.explain_bottleneck(site);
+    expect(why.kpis['Orders made']).toBe(6);
+    expect(why.busiest.map((b: Loose) => b.id)).toContain('people/person/0');
+    const series = await h.kpi_series({ ...site, every: 300 });
+    expect(series.columns).toEqual(['t', 'Out', 'Orders made', 'Loads in system']);
+    expect(series.rows.at(-1)['Orders made']).toBe(6);
+    // A counter that only the operations file makes is one to measure by.
+    const fed = JSON.parse((await mod('node:fs')).readFileSync(new URL('../examples/scenarios/goods-to-person.json', import.meta.url), 'utf8'));
+    fed.nodes.push(scenario.nodes.at(-1));
+    const walk = operations(6);
+    walk.orders[0].id = 'walk-in';
+    const cap = await h.capacity_sweep({ scenario: fed, operations: walk, rates: [60], counter: 'racks.tours', seeds: [1], duration: 900 });
+    expect(cap.points[0].achieved).toBeGreaterThan(0);
+    await expect(h.capacity_sweep({ scenario: fed, operations: walk, rates: [60], counter: 'racks.tuors', seeds: [1], duration: 900 })).rejects.toThrow(/counter:/);
+    await expect(h.capacity_sweep({ ...site, rates: [10] })).rejects.toThrow(/no demand\[0\].*operations\.orders\[0\]\.rate/);
+    await expect(h.kpi_series({ ...site, operationsPath: 'x.json' })).rejects.toThrow(/not both/);
+  });
+
   it('gives their schema, and reads their files as carefully as a scenario', async () => {
     expect((await h.scenario_schema({ file: 'operations' })).properties).toHaveProperty('pickAreas');
     expect((await h.scenario_schema({})).properties).toHaveProperty('nodes');

@@ -41,6 +41,18 @@ their own by default here, so that both sites see the same ones
 (`--streams shared` for the other way). In code this is `compareSites`. For one
 change to one site, [`try-changes`](#what-if) is shorter.
 
+To try many values, or search for the best ones, `sweepSite` and `optimizeSite`
+take what `evaluateBatch` and `optimize` do. A path that starts with
+`operations.` is in the operations file:
+
+```ts
+const site = { scenario, operations };
+const people = { name: 'people', path: 'nodes[id=pickers].size', type: 'int', min: 2, max: 8 };
+const batch = { name: 'batch', path: 'operations.pickAreas[id=picks].batch', type: 'int', min: 1, max: 6 };
+sweepSite(site, [people, batch], [[3, 3], [4, 3], [3, 6]], { objective: 'Late orders' });
+optimizeSite(site, [people, batch], { objective: (kpis, v) => 50 * kpis['Late orders'] + 30 * v.people });
+```
+
 The examples are in [`examples/operations/`](../examples/operations): a day of
 booked trucks at three doors (`truck-yard`), people picking orders
 (`person-to-goods`), orders promised a truck and picked in waves

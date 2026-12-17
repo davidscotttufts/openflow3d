@@ -27,6 +27,7 @@ export { defaultHandoverStrings, handoverPage, type HandoverPageOptions, type Ha
 export { FloorLog, recordFloor, type FloorCell, type FloorMeasure, type RecordFloorOptions } from './floor-log.js';
 export { proveSite, verifySiteProof } from './proof.js';
 export { operationsChecks } from './checks.js';
+export { optimizeSite, sweepSite, type Site } from './sweep-site.js';
 export { compareSites, type CompareSitesOptions, type SiteComparison, type SiteVariant } from './compare-sites.js';
 export { plannedPath, positionOf } from './whereabouts.js';
 export { orderKey } from './order-key.js';
