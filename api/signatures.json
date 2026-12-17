@@ -3885,6 +3885,7 @@
     ],
     "ScenarioEnv": [
       "new (scenario: unknown, opts: EnvOptions) => ScenarioEnv",
+      "new (scenario: unknown, opts: EnvOptions, how: EnvBuild) => ScenarioEnv",
       "built: BuiltScenario",
       "decisions: () => EnvDecision[]",
       "kpis: () => { name: string; value: number; }[]",
@@ -6638,6 +6639,18 @@
       "duration: number",
       "results: { name: string; differences: PairedDifference[]; }[]",
       "seeds: number[]"
+    ],
+    "SiteEnv": [
+      "new (site: Site, opts: EnvOptions) => SiteEnv",
+      "built: BuiltScenario",
+      "decisions: () => EnvDecision[]",
+      "kpis: () => { name: string; value: number; }[]",
+      "maxChoices: number",
+      "opts: EnvOptions",
+      "reset: (seed?: number) => EnvStep",
+      "sim: Simulation",
+      "spec: ScenarioSpec",
+      "step: (actions: Record<number, number | DecisionAnswer>) => EnvStep"
     ],
     "SiteLinks": [
       "new (sim: Simulation, opts?: RecordLinksOptions) => SiteLinks",

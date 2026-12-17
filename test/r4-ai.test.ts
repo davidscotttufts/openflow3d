@@ -247,7 +247,7 @@ describe('openflow3d-env: close, unknown params and __proto__', () => {
   it.skipIf(!built)('unknown params and __proto__ keys are refused, reward typos and bad drive ids at create', async () => {
     const s = server();
     const scenario = distributionCentreSpec();
-    expect((await s.call('create', { scenario, drive: ['forklifts'], horizn: 60 })).error.message).toMatch(/create: unknown param "horizn" \(did you mean "horizon"\?\); create takes scenario, drive, reward, horizon, maxChoices, invalidAction/);
+    expect((await s.call('create', { scenario, drive: ['forklifts'], horizn: 60 })).error.message).toMatch(/create: unknown param "horizn" \(did you mean "horizon"\?\); create takes scenario, operations, drive, reward, horizon, maxChoices, invalidAction/);
     expect((await s.call('evaluate', { scenario, variables: [], candidates: [], objectiv: 'x' })).error.message).toMatch(/evaluate: unknown param "objectiv" \(did you mean "objective"\?\)/);
     expect((await s.call('policies', { kind: 'fleet' })).error.message).toMatch(/policies: unknown param "kind"; policies takes no params/);
     const proto = `{"id":900,"method":"create","params":{"scenario":${JSON.stringify(scenario)},"drive":["forklifts"],"__proto__":{"horizon":5}}}`;

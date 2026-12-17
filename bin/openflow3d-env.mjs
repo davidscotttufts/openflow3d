@@ -12,6 +12,7 @@
 //   {"id": 7, "method": "evaluate", "params": {"scenario": ..., "variables": [{"name", "path", "type", "min", "max"}],
 //      "candidates": [[...], ...], "seeds": [1, 2, 3], "duration": 3600, "objective": "<KPI name>", "maximize": false}}
 //   -> one { values, objective, perSeed, kpis } per candidate (same seeds for all: common random numbers)
+// create and evaluate also take "operations" ({...} | "path.json"), the file the scenario is run with.
 // Errors: {"id": n, "error": {"message": "..."}}. Many environments per process.
 // Requests are answered one at a time, in the order they arrive.
 // The protocol is experimental and may change in a minor release.
@@ -45,13 +46,13 @@ const LIMITS = {
 };
 /** Each method's params: a key not listed (a misspelling such as "horizn") is an error, never silently ignored. */
 const PARAMS = {
-  create: ['scenario', 'drive', 'reward', 'horizon', 'maxChoices', 'invalidAction'],
+  create: ['scenario', 'operations', 'drive', 'reward', 'horizon', 'maxChoices', 'invalidAction'],
   reset: ['env', 'seed'],
   step: ['env', 'actions'],
   kpis: ['env'],
   close: ['env'],
   policies: [],
-  evaluate: ['scenario', 'variables', 'candidates', 'seeds', 'duration', 'objective', 'maximize'],
+  evaluate: ['scenario', 'operations', 'variables', 'candidates', 'seeds', 'duration', 'objective', 'maximize'],
 };
 const METHODS = Object.keys(PARAMS);
 

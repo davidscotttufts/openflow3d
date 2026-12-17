@@ -5,9 +5,9 @@ import type { PolicyKind } from '../core/policy.js';
 import { assertKnownKeys } from '../core/keys.js';
 import { checkSeed } from '../scenario/options.js';
 import { Simulation } from '../core/simulation.js';
-import { type BuiltScenario, buildScenario } from '../scenario/build.js';
+import { type BuildOptions, type BuiltScenario, buildScenario } from '../scenario/build.js';
 import { validateKpis } from '../scenario/kpicheck.js';
-import { SCENARIO_LIMITS, assertScenario } from '../scenario/validate.js';
+import { SCENARIO_LIMITS, type ScenarioIssue, assertScenario } from '../scenario/validate.js';
 import type { ScenarioSpec } from '../scenario/spec.js';
 import { checkAnswer, type DecisionAnswer, DecisionDriver, type DecisionRequest } from './driver.js';
 
@@ -62,6 +62,17 @@ export interface EnvOptions {
    * decision. Use 'error' while developing an agent to catch masking bugs.
    */
   invalidAction?: 'first' | 'error';
+}
+
+/**
+ * How an environment puts its scenario in a simulation and knows what can be
+ * counted there. `SiteEnv` adds an operations file this way.
+ * @internal
+ */
+export interface EnvBuild {
+  build: (sim: Simulation, spec: ScenarioSpec, options: BuildOptions) => BuiltScenario;
+  /** As `validateKpis`, for `built.spec.kpis`. */
+  kpiIssues: (sim: Simulation, built: BuiltScenario) => ScenarioIssue[];
 }
 
 /** One decision for the agent: every choice with its features, padded to `maxChoices`. */
@@ -131,10 +142,15 @@ export class ScenarioEnv {
   private last = 0;
   private counters: [string, number][] = [];
 
-  constructor(
-    scenario: unknown,
-    readonly opts: EnvOptions,
-  ) {
+  readonly opts: EnvOptions;
+  private readonly how: EnvBuild;
+
+  constructor(scenario: unknown, opts: EnvOptions);
+  /** @internal */
+  constructor(scenario: unknown, opts: EnvOptions, how: EnvBuild);
+  constructor(scenario: unknown, opts: EnvOptions, how: EnvBuild = { build: buildScenario, kpiIssues: validateKpis }) {
+    this.opts = opts;
+    this.how = how;
     this.spec = assertScenario(scenario);
     if (!opts || typeof opts !== 'object' || Array.isArray(opts)) throw new Error('ScenarioEnv: options must be { drive: [ids], … }');
     // A misspelt option ("horizn") would otherwise silently use the default.
@@ -155,7 +171,7 @@ export class ScenarioEnv {
     const counters = opts.reward?.counters;
     if (counters) {
       const kpis = Object.keys(counters).map((c) => ({ name: c, count: c }));
-      const issues = validateKpis(sim, { ...built, spec: { ...built.spec, kpis } });
+      const issues = this.how.kpiIssues(sim, { ...built, spec: { ...built.spec, kpis } });
       if (issues.length) {
         const msg = issues.map((i) => {
           const name = kpis[Number(/^kpis\[(\d+)\]/.exec(i.path)?.[1])]?.name;
@@ -171,7 +187,7 @@ export class ScenarioEnv {
     const sim = new Simulation({ seed, dt: this.spec.dt, streams: this.spec.streams });
     const driver = new DecisionDriver(sim);
     const found = new Set<string>();
-    const built = buildScenario(sim, this.spec, {
+    const built = this.how.build(sim, this.spec, {
       policy: (kind: PolicyKind, id: string) => {
         if (!this.opts.drive.includes(id)) return undefined;
         found.add(id);

@@ -1033,6 +1033,7 @@
     "ShipRecord": "interface",
     "Site": "interface",
     "SiteComparison": "interface",
+    "SiteEnv": "class",
     "SiteLinks": "class",
     "SiteVariant": "interface",
     "StaffCrew": "interface",

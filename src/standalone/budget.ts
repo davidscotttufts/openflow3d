@@ -75,12 +75,16 @@ function pathLength(path: unknown): number {
   return len;
 }
 
+/** The objects in a list of a file that may not have been checked. */
+const objects = (v: unknown): Record<string, unknown>[] => (Array.isArray(v) ? v.filter((x) => x && typeof x === 'object') : []);
+
 /**
- * Estimate the work a scenario asks of a page, from the spec alone (nothing is
- * built). Meant for a scenario that passed validateScenario; anything else is
- * read with its defaults.
+ * Estimate the work a scenario (and its operations file) asks of a page, from
+ * the files alone (nothing is built). Meant for files that passed
+ * validateScenario and validateOperations; anything else is read with its
+ * defaults.
  */
-export function sceneWork(scenario: object): SceneWork {
+export function sceneWork(scenario: object, operations?: object): SceneWork {
   const sc = scenario as Record<string, unknown>;
   const nodes = Array.isArray(sc.nodes) ? (sc.nodes as Record<string, unknown>[]) : [];
   let slots = 0;
@@ -117,6 +121,13 @@ export function sceneWork(scenario: object): SceneWork {
     }
   }
   for (const d of Array.isArray(sc.demand) ? (sc.demand as Record<string, unknown>[]) : []) if (d && typeof d === 'object') arrivalsPerHour += perHour(d.rate);
+  const ops = (operations ?? {}) as Record<string, unknown>;
+  for (const a of objects(ops.pickAreas)) {
+    slots += num(a.aisles, 1) * 2 * num(a.bays, 1) * num(a.levels, 1);
+    entities++;
+  }
+  for (const o of objects(ops.orders)) arrivalsPerHour += perHour(o.rate);
+  for (const d of [...objects(ops.yards), ...objects(Object.values((ops.docks as object) ?? {}))]) arrivalsPerHour += fromInterval(d.interval);
   const dt = num(sc.dt, 0.02) || 0.02;
   const warmupSteps = Math.ceil(num(sc.warmup, 0) / dt);
   return { slots, loads, entities, warmupSteps, warmupWork: warmupSteps * entities, workPerSecond: entities / dt, arrivalsPerHour };
@@ -128,8 +139,8 @@ export function sceneWork(scenario: object): SceneWork {
  * and its cap and says where bigger scenes go), or null when it is within
  * LINK_BUDGET.
  */
-export function overLinkBudget(scenario: object, where = 'from a link'): string | null {
-  const w = sceneWork(scenario);
+export function overLinkBudget(scenario: object, where = 'from a link', operations?: object): string | null {
+  const w = sceneWork(scenario, operations);
   const B = LINK_BUDGET;
   const fmt = (v: number) => (v >= 1e6 ? `${+(v / 1e6).toPrecision(3)} million` : String(Math.round(v)));
   const over: string[] = [];

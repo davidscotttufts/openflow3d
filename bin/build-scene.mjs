@@ -75,7 +75,7 @@ export function buildScenePage(o) {
   const report = [];
   const warnings = [];
   // A page opens any scene, but one over a link's work budget may be slow to start or need much memory: say so.
-  const heavy = overLinkBudget(o.scenario, 'from a link');
+  const heavy = overLinkBudget(o.scenario, 'from a link', o.operations);
   if (heavy) warnings.push(`${heavy.replace(/ Build it as .*$/, '')} The page opens it, but it may take a while to warm up and need a lot of memory.`);
   if (o.strings !== undefined || o.lang !== undefined) {
     const sf = o.stringsFile ?? 'strings';

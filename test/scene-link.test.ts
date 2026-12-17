@@ -28,6 +28,32 @@ async function code(fragment: string): Promise<string> {
 }
 const goods = examples.find(([f]) => f === 'goods-to-person.json')![1];
 
+const site = JSON.parse(readFileSync(new URL('../examples/operations/truck-yard.json', import.meta.url).pathname, 'utf8'));
+const operations = JSON.parse(readFileSync(new URL('../examples/operations/truck-yard-operations.json', import.meta.url).pathname, 'utf8'));
+
+describe('scene links with an operations file (s2)', () => {
+  it('round-trips both files, in a format an older viewer refuses', async () => {
+    const frag = await encodeSceneLink({ title: 'Yard', scenario: site, operations }, VERSION);
+    expect(frag).toMatch(/^s2=[A-Za-z0-9_-]+&v=1\./);
+    expect(await decodeSceneLink(frag)).toEqual({ title: 'Yard', scenario: site, operations, version: VERSION });
+  });
+
+  it('refuses operations that are missing, not an object, in an s1 link, or beside one', async () => {
+    const s = JSON.stringify(goods);
+    expect(await code(`s2=${await pack(`{"t":"","s":${s}}`)}`)).toBe('shape');
+    expect(await code(`s2=${await pack(`{"t":"","s":${s},"o":[]}`)}`)).toBe('shape');
+    expect(await code(`s1=${await pack(`{"t":"","s":${s},"o":{}}`)}`)).toBe('shape');
+    expect(await code(`s1=abcd&s2=abcd`)).toBe('format');
+    expect(await code(`s2=${await pack(`{"t":"","s":${s},"o":{"__proto__":{}}}`)}`)).toBe('json');
+    await expect(encodeSceneLink({ scenario: goods, operations: [] }, VERSION)).rejects.toMatchObject({ code: 'shape' });
+  });
+
+  it('counts the work the operations ask for', async () => {
+    const huge = { operations: 1, orders: [{ rate: 1e6, skus: { count: 5 }, area: 'racks' }] };
+    await expect(encodeSceneLink({ scenario: site, operations: huge }, VERSION)).rejects.toMatchObject({ code: 'over-budget', message: expect.stringMatching(/arrivals an hour/) });
+  });
+});
+
 describe('scene links (s1)', () => {
   it('round-trips every example scenario, title and version, within the link limit', async () => {
     expect(examples.length).toBeGreaterThan(5);
@@ -92,7 +118,7 @@ describe('scene links (s1)', () => {
     await expect(encodeSceneLink({ scenario: { ...goods, name: noise } }, VERSION)).rejects.toMatchObject({ code: 'too-large' });
     await expect(encodeSceneLink({ scenario: goods }, 'not a version')).rejects.toMatchObject({ code: 'format' });
     // A newer format: said so, not "malformed".
-    expect(await code('s2=abc&v=9.0.0')).toBe('newer-format');
-    await expect(decodeSceneLink('s2=abc')).rejects.toThrow(/made by a newer openflow3d/);
+    expect(await code('s9=abc&v=9.0.0')).toBe('newer-format');
+    await expect(decodeSceneLink('s3=abc')).rejects.toThrow(/made by a newer openflow3d/);
   });
 });

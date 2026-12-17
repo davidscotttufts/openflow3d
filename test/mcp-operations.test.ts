@@ -63,6 +63,27 @@ describe.skipIf(!built)('MCP tools with operations', () => {
     await expect(h.build_scene_page({ scenario, proof })).rejects.toThrow(/does not hold/);
   });
 
+  it('show_scenario carries them to the view and in the link', async () => {
+    const r = await h.show_scenario({ scenario, operations: operations() });
+    expect(r.scene.operations).toEqual(operations());
+    expect(r.summary).toMatch(/run with its operations file/);
+    expect(r.link).toContain('#s2=');
+    expect((await h.show_scenario({ scenario })).link).toContain('#s1=');
+    await expect(h.show_scenario({ scenario, operations: { operations: 1, docks: { nowhere: {} } } })).rejects.toThrow(/nowhere/);
+  });
+
+  it('agent_step decides for the crew of a site', async () => {
+    const step = { scenario, operations: operations(6), drive: ['people'], horizon: 900 };
+    const first = await h.agent_step(step);
+    expect(first.decision).toMatchObject({ owner: 'people', point: 'chooseTask' });
+    expect(first.kpis).toHaveProperty('Orders made');
+    const next = await h.agent_step({ ...step, actions: [0] });
+    expect(next.step).toBe(1);
+    expect(next.t).toBeGreaterThanOrEqual(first.t);
+    expect(next.provenance.operationsHash).toMatch(/^[0-9a-f]{8}$/);
+    await expect(h.agent_step({ scenario, drive: ['people'], operations: { operations: 1, docks: { nowhere: {} } } })).rejects.toThrow(/nowhere/);
+  });
+
   it('the sweeps, the optimiser, the bottleneck and the series take them', async () => {
     const site = { scenario, operations: operations(6) };
     const variables = [{ name: 'batch', path: 'operations.pickAreas[id=racks].batch', type: 'int', min: 1, max: 3 }];

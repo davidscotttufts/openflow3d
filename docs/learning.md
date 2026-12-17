@@ -71,6 +71,17 @@ crew or order release and an unknown option. An episode (`horizon`) is at most 3
 episode. If several decisions wait at once, they come one after another with
 no simulated time in between.
 
+**With an operations file.** `SiteEnv` is the same for a scenario that is run
+with booked trucks, people picking, shifts or charging ([operations](operations.md)):
+
+```ts
+import { SiteEnv } from 'openflow3d/operations';
+const env = new SiteEnv({ scenario, operations }, { drive: ['pickers'] });
+```
+
+Rewards can then count what that file adds (`racks.tours`, `door1.noShows`),
+and `kpis()` gives the KPIs of both files. From Python, pass `operations=`.
+
 ## From Python
 
 `openflow3d-env` serves environments as JSON lines over stdio, and one process

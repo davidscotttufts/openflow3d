@@ -44,6 +44,17 @@ describe('hosted viewer (view.html runtime)', () => {
     await showFromLink(`#${await encodeSceneLink({ scenario: queue }, VERSION)}`);
     expect(mounted.at(-1).title).toBe('Queue');
 
+    // With an operations file: both are shown, and one that does not fit is refused.
+    fresh();
+    const operations = { operations: 1, crews: {} };
+    expect(await showFromLink(`#${await encodeSceneLink({ scenario: queue, operations }, VERSION)}`)).toBe('shown');
+    expect(mounted.at(-1).operations).toEqual(operations);
+    const before = mounted.length;
+    fresh();
+    expect(await showFromLink(`#${await encodeSceneLink({ scenario: queue, operations: { operations: 1, docks: { nowhere: {} } } }, VERSION)}`)).toBe('error');
+    expect(boxes()).toEqual([['alert', expect.stringMatching(/^The operations file in this link is not valid: .*nowhere/)]]);
+    expect(mounted).toHaveLength(before);
+
     // Another engine version: it still plays, with a notice.
     fresh();
     expect(await showFromLink(`#${await encodeSceneLink({ title: 'Old', scenario: queue }, '0.9.0')}`)).toBe('shown');
