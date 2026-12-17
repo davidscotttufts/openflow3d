@@ -9,16 +9,18 @@ The simulation runs in Node (the `openflow3d-env` server from the `openflow3d`
 npm package); this package talks to it over stdio, so an environment step costs
 one round trip and episodes are exactly repeatable for a given seed.
 
-This package is not on PyPI yet. Install it from a clone of the openflow3d
-repository, which also has the simulator:
+It needs Python 3.10 or later and Node. Install both packages in your project's folder:
 
 ```sh
-git clone https://github.com/davidscotttufts/openflow3d && cd openflow3d
-npm ci && npm run build                        # the simulator and openflow3d-env
-pip install -e python/openflow3d-gym           # this package
-pip install -e "python/openflow3d-gym[pettingzoo]"   # with multi-agent support
-export OPENFLOW3D_ENV="$PWD/bin/openflow3d-env.mjs"
+npm install openflow3d@next                    # the simulator and openflow3d-env
+pip install openflow3d-gym                     # this package
+pip install "openflow3d-gym[pettingzoo]"       # with multi-agent support
 ```
+
+Run Python from that folder: the server is started with
+`npx --no-install openflow3d-env`. The example below uses the
+[distribution centre](https://github.com/davidscotttufts/openflow3d/blob/main/examples/scenarios/distribution-centre.json)
+scenario; any openflow3d scenario file works.
 
 ```python
 from openflow3d_gym import Openflow3dEnv
@@ -65,6 +67,8 @@ while not done:
   scenario policy `{"name": "fleet.mlp", "params": {"net": {...}}}` (see the
   openflow3d docs, `docs/learning.md`).
 
-Set `OPENFLOW3D_ENV` to the path of `bin/openflow3d-env.mjs` to use a local checkout.
+To work from a clone of the openflow3d repository instead: `npm ci && npm run build`,
+`pip install -e python/openflow3d-gym`, and set `OPENFLOW3D_ENV` to the path of
+`bin/openflow3d-env.mjs`.
 
 Apache-2.0.
