@@ -331,6 +331,34 @@ It works without an operations file too. Keep in mind:
 - How long work takes that is still waiting when the run ends is a guess: the mean for that place.
 - A crew is counted as a whole. If only one person has a skill, look at that work in the task record.
 
+## Why was it late?
+
+```sh
+openflow3d why-late truck-yard.json --operations truck-yard-operations.json --seed 5
+```
+
+```
+T11 at door3, left 3:25, 20 min late
+  booked 2:15 to 3:05, with 25 min to spare
+  2:15  came 27 min after its time
+  2:42  waited for a door 18 min longer than needed
+          T12 was at door3 for 18 min of it
+```
+
+`whyLate` runs the site once and follows one truck (`--truck`, by default the one
+that is most late). Each step has the time it needs with nothing in the way, and
+what it lost beyond that and why. What the steps lost, less what the booking had
+to spare, is how late it left. It then gives:
+
+- **The chain:** if it waited for a door, the truck that stood there, and the one before that, back to where it began.
+- **Held up by it:** the trucks behind it at its door that had to wait longer, and the orders it left without or took too late.
+- **What would have helped:** its own booking or that of a truck in the chain 15, 30, 60 or 120 minutes earlier, and one or two more people or vehicles in each crew and fleet from 2 hours before it is booked. Of each kind, the smallest that gets it away in time. Each is then run on 10 days (`--seeds`), as a change that helps on one day may not on others, or may make other trucks late.
+
+It only tries those changes; `try-changes` takes any. It says that a truck left
+without orders, but not why: for that, look at the orders' task record. The runs
+use separate random streams, so the truck that is late can be another than in
+`run` with the same seed.
+
 ## What if?
 
 ```sh

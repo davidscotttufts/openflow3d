@@ -140,6 +140,7 @@ export class DockDoor extends TruckDock {
       this.visits.push(this.truck.visit);
     }
     this.visit = this.truck.visit;
+    this.visit.called = this.sim.time;
     if (this.kind === 'both') this.way = this.truck.booking?.direction === 'outbound' ? 'outbound' : 'inbound';
   }
 

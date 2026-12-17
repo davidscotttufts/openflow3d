@@ -261,7 +261,7 @@ Status: stage A is built, on main; so is stage B. The engine's part is an entry 
 - [x] "Will it leave on time?": finish time per truck with its spread and the chance of missing the booking, from replications of the current state (`forecastTrucks`, `openflow3d forecast-trucks`; the state is that of a run, not yet of a real site)
 - [x] Needed against possible, by hour: people and forklifts the booked work needs, what the shift can do, and the backlog carried to the next hour (`workByHour`, `openflow3d work-by-hour`)
 - [x] Try a change and compare (`tryChanges`, `openflow3d try-changes`): one more forklift from 17:00, a shift moved by an hour, a truck taken out of use. Same random draws, so the difference is the change
-- [ ] Knock-on chain: for a late truck, the steps that made it late, what waits on it, and the smallest tried change that fixes it
+- [x] Knock-on chain (`whyLate`, `openflow3d why-late`): for a late truck, the steps that made it late, what waits on it, and the smallest tried change that fixes it
 - [ ] Findings: a ranked list of problems in a run (late, short, blocked, congested, idle), each with its evidence, time and place, and a link that takes the 3D view there
 - [ ] Planned maintenance and daily checks as a calendar of equipment being unavailable, with the days that leave too few
 
