@@ -165,7 +165,8 @@ describe('the "loads conserved" check in proofs', () => {
     expect(full.notes).toEqual([...engineNote, expect.stringContaining('written before proofs checked that loads are conserved')]);
     expect(verifyProof(spec, p, { full: false })).toMatchObject({ ok: true, problems: [], rerun: false });
     // Without the check, proving again gives main's proof exactly, apart from the engine version (and so the digest).
-    const fresh = proveScenario(spec, { seeds: p.settings.seeds, conservation: false });
+    const fresh = proveScenario(spec, { seeds: p.settings.seeds, conservation: false, streams: 'shared' });
+    expect(p.settings.streams).toBe('shared'); // the default then; verifyProof runs with the streams the proof records
     const again = { ...fresh, engine: p.engine };
     again.digest = proofDigest(again);
     expect(JSON.stringify(again, null, 2) + '\n').toBe(readFileSync(join(root, `${fixture}/proof.json`), 'utf8'));

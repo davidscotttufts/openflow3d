@@ -57,7 +57,7 @@ describe('sim.reseed', () => {
       }
       return undefined;
     };
-    expect(new Set([undefined, 1, 2, 3, 4].map((s) => downAt(s))).size).toBe(5);
+    expect(new Set([undefined, 2, 3, 4, 5].map((s) => downAt(s))).size).toBe(5);
     expect(downAt(1, true)).toBeUndefined();
   });
 

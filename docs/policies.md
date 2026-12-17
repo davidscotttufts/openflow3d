@@ -93,13 +93,14 @@ silent default. A network's layers take only `w`, `b` and `act`.
 
 **Which aisle serves a line.** Order release sends each line to the aisle
 with the shortest retrieval queue that holds the SKU. Retrievals usually start
-at once, so the queues are often all empty and the tie goes to the first aisle
-in `from`. When every aisle stocks every SKU, that piles the work on the first
-aisles. Set `"aisleChoice": "rotate"` on the release to start each choice one
-aisle further on, which spreads the work over every aisle:
+at once, so the queues are often all empty. Each choice then starts one aisle
+further on, which spreads the work over every aisle (`"aisleChoice":
+"rotate"`, the default). Set `"first"`, the default up to 1.0.0-rc.8, to give
+ties to the first aisle in `from`; when every aisle stocks every SKU, that
+piles the work on the first aisles:
 
 ```json
-{ "type": "orders", "release": { "from": ["a1", "a2", "a3"], "to": ["s1", "s2"], "aisleChoice": "rotate" } }
+{ "type": "orders", "release": { "from": ["a1", "a2", "a3"], "to": ["s1", "s2"], "aisleChoice": "first" } }
 ```
 
 The default, `"first"`, keeps the order of `from`. A policy's `aisles()`

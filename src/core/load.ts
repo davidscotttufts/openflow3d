@@ -63,6 +63,9 @@ export interface FlowNode {
   solids?(): readonly { length: number; width: number; height: number; at: { x: number; y: number; z: number; yaw: number } }[];
 }
 
+/** What a route through a station counts (`FlowNode.routeCost`): more than any way around. */
+export const STATION_COST = 1000;
+
 /** Something with busy time to report per part (for utilisation heat and KPIs). */
 export interface BusySource {
   /** [key, cumulative busy seconds] for each part, e.g. ["sorter", 812.5]. */

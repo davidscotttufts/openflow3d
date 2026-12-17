@@ -177,7 +177,7 @@ export class OrderStream {
   readonly profile: RateProfile;
   private readonly sampler: SkuSampler;
   private n = 0;
-  /** Generator for this stream's draws: `sim.rngFor('demand:<id>')` (`sim.rng` unless streams are separate). */
+  /** Generator for this stream's draws: `sim.rngFor('demand:<id>')` (`sim.rng` with `streams: 'shared'`). */
   readonly rng: Rng;
 
   constructor(

@@ -209,8 +209,8 @@ export class Failures {
    * then down for a draw of `mttr`, and so on (each draw at least 1 s). A
    * random repair ends only this random failure: a target also failed by
    * hand or in a scheduled window stays down. Draws
-   * come from `sim.rng`, or from the stream `failures:<target>` when the
-   * simulation uses `streams: 'separate'`.
+   * come from the stream `failures:<target>`, or from `sim.rng` when the
+   * simulation uses `streams: 'shared'`.
    */
   random(target: FailureTarget, opts: RandomFailureOptions): RandomFailureHandle {
     const err = this.check(target);

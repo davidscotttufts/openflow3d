@@ -114,6 +114,12 @@ export interface ProofOptions {
    * `verifyProof` turns it off to prove again a proof written before the check (no `revision`).
    */
   conservation?: boolean;
+  /**
+   * Random streams for the runs, recorded in the proof's settings. Default: the scenario's `streams`, else "separate".
+   * `verifyProof` runs with the ones the proof records: "shared" in a proof of a scenario without the field written
+   * up to 1.0.0-rc.8, when that was the default.
+   */
+  streams?: 'shared' | 'separate';
 }
 
 /** The evidence for a scenario's figures. Deterministic: the same scenario and options give the same proof, digest included. */
@@ -419,6 +425,8 @@ export function proveWith(scenario: unknown, opts: ProofOptions, site?: ProofSit
   const precision = opts.precision ?? 0.1;
   if (!(precision > 0 && precision <= 1)) throw new Error(`proveScenario: precision must be a share between 0 and 1 (0.1 is ±10%), not ${String(opts.precision)}`);
   if (opts.conservation !== undefined && typeof opts.conservation !== 'boolean') throw new TypeError(`proveScenario: conservation must be true or false, not ${JSON.stringify(opts.conservation)}`);
+  if (opts.streams !== undefined && opts.streams !== 'shared' && opts.streams !== 'separate') throw new TypeError(`proveScenario: streams must be "shared" or "separate", not ${JSON.stringify(opts.streams)}`);
+  const streams = opts.streams ?? ((scenario as Partial<ScenarioSpec> | undefined)?.streams === 'shared' ? 'shared' : 'separate');
   const checks: ProofCheck[] = [];
   const base = (spec: Partial<ScenarioSpec> | undefined, duration: number, warmup: number) => ({
     format: PROOF_FORMAT as typeof PROOF_FORMAT,
@@ -426,7 +434,7 @@ export function proveWith(scenario: unknown, opts: ProofOptions, site?: ProofSit
     ...(opts.conservation !== false ? { revision: PROOF_REVISION } : {}),
     scenario: { name: typeof spec?.name === 'string' ? spec.name : 'scenario', digest: scenario && typeof scenario === 'object' && !Array.isArray(scenario) ? scenarioDigest(scenario) : sha256Hex(canonicalJson(scenario)), nodes: Array.isArray(spec?.nodes) ? spec.nodes.length : 0 },
     ...(site ? { operations: { digest: site.digest } } : {}),
-    settings: { seeds, duration, warmup, level, precision, dt: typeof spec?.dt === 'number' ? spec.dt : 0.02, streams: spec?.streams === 'shared' ? ('shared' as const) : ('separate' as const), selfTest: opts.selfTest !== false },
+    settings: { seeds, duration, warmup, level, precision, dt: typeof spec?.dt === 'number' ? spec.dt : 0.02, streams, selfTest: opts.selfTest !== false },
     references: (opts.references ?? []).map((r) => ({ kpi: r.kpi, value: r.value, tolerance: r.tolerance ?? 0.05, source: r.source })),
     equipment: [] as Proof['equipment'],
   });
@@ -444,7 +452,7 @@ export function proveWith(scenario: unknown, opts: ProofOptions, site?: ProofSit
     checks.push({ name: 'valid', kind: 'static', status: 'fail', detail: issues.slice(0, 8).map((i) => `${i.path}: ${i.message}`).join('; ') + (issues.length > 8 ? `; and ${issues.length - 8} more` : '') });
     return finish({ ...base(scenario as Partial<ScenarioSpec>, 0, 0), reference: { seed: seeds[0]!, fingerprint: '', kpis: {} }, determinism: { status: 'fail', detail: 'The scenario is not valid, so it was not run.' }, checks, kpis: [], selfTest: [], limits });
   }
-  const spec = scenario as ScenarioSpec;
+  const spec: ScenarioSpec = { ...(scenario as ScenarioSpec), streams };
   const duration = opts.duration ?? spec.duration ?? 3600;
   const warmup = opts.warmup ?? 0;
   if (!(Number.isFinite(duration) && duration > 0 && duration <= SCENARIO_LIMITS.maxDuration)) throw new Error(`proveScenario: duration must be more than 0 seconds and at most ${SCENARIO_LIMITS.maxDuration} (30 days), not ${String(duration)}`);
@@ -632,6 +640,7 @@ function settingsProblem(p: Proof): string | null {
   if (!LEVELS.includes(level)) return `its level must be ${LEVEL_TEXT}, not ${level}`;
   if (!(precision > 0 && precision <= 1)) return 'its precision must be a share between 0 and 1';
   if (p.revision !== undefined && p.revision !== PROOF_REVISION) return `its revision must be ${PROOF_REVISION}, or absent in a proof written before the "loads conserved" check, not ${JSON.stringify(p.revision)}`;
+  if (p.settings.streams !== 'shared' && p.settings.streams !== 'separate') return `its streams must be "shared" or "separate", not ${JSON.stringify(p.settings.streams)}`;
   const statuses = [p.determinism?.status, ...p.checks.map((c) => c?.status)];
   if (statuses.some((x) => !Object.hasOwn(RANK, x as string))) return 'every check status must be pass, warn, fail or skip';
   return null;
@@ -678,8 +687,8 @@ export function verifyWith(scenario: unknown, proof: Proof, opts: { full?: boole
   if (verdictOf(proof) !== proof.verdict) problems.push(`Its verdict (${proof.verdict}) does not follow from its own checks, which give ${verdictOf(proof)}.`);
   if (proof.engine !== ENGINE) notes.push(`The proof was written by engine ${proof.engine}; this is ${ENGINE}. Results may differ between versions.`);
   if ((site ? site.issues(scenario) : validateScenario(scenario)).length) return { ok: false, problems: [...problems, site ? 'The scenario with its operations file is not valid.' : 'The scenario is not valid.'], notes, rerun };
-  const spec = scenario as ScenarioSpec;
   const s = proof.settings;
+  const spec: ScenarioSpec = { ...(scenario as ScenarioSpec), streams: s.streams };
   // Each equipment row must be a record the scenario's equipment notes name, on that node.
   const stray = proof.equipment.find((e) => !spec.equipment?.some((u) => u.node === e?.node && u.id === e?.id));
   if (stray) problems.push(`It lists equipment record ${String(stray?.id)} on node ${String(stray?.node)}, which the scenario's equipment notes do not name.`);
@@ -699,7 +708,7 @@ export function verifyWith(scenario: unknown, proof: Proof, opts: { full?: boole
       problems.push(`The reference run's load counts here (${conservationLine(run.conserved)}) are not the ones its "${CONSERVED}" check records.`);
   } else notes.push(`The proof was written before proofs checked that loads are conserved, so it has no "${CONSERVED}" check; \`openflow3d prove\` writes a proof with it.`);
   if (rerun && !problems.length) {
-    const again = proveWith(scenario, { seeds: s.seeds, duration: s.duration, warmup: s.warmup, level: s.level, precision: s.precision, references: proof.references, selfTest: s.selfTest, equipment: opts.equipment, conservation: conserves }, site);
+    const again = proveWith(scenario, { seeds: s.seeds, duration: s.duration, warmup: s.warmup, level: s.level, precision: s.precision, references: proof.references, selfTest: s.selfTest, equipment: opts.equipment, conservation: conserves, streams: s.streams }, site);
     // The same engine gives the same proof, digest included; across versions, compare everything but the version.
     // Without the equipment records, compare everything but what was read from them: the equipment checks, and
     // so the verdict, are then not proved again (`rerun` false).

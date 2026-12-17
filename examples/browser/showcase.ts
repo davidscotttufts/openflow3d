@@ -172,7 +172,7 @@ function makeView(startAt: number, cam?: number[]) {
     pallets?.object.removeFromParent();
     prev.dispose();
   }
-  timeline = new Timeline((sim) => buildScenario(sim, spec), { seed: spec.seed ?? 3 });
+  timeline = new Timeline((sim) => buildScenario(sim, spec), { seed: spec.seed ?? 3, streams: spec.streams });
   view = new FlowView({
     container,
     source: timeline,

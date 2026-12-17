@@ -339,7 +339,7 @@ describe('fleet', () => {
     );
   });
 
-  it('untangleAfter: on a busy grid, 4 vehicles deliver more than 2 (by default they deliver less)', () => {
+  it('untangleAfter: on a busy grid, 4 vehicles deliver more than 2 (with it off they deliver less)', () => {
     const run = (vehicles: number, untangleAfter?: number) => {
       const sim = new Simulation({ seed: 2, dt: 0.1 });
       warnings(sim);
@@ -353,15 +353,15 @@ describe('fleet', () => {
       sim.run(3600);
       return { delivered: sim.metrics.count('k.consumed') + sim.metrics.count('k2.consumed'), untangles: sim.metrics.count('f.untangles') };
     };
-    const two = run(2);
-    const four = run(4);
-    const fourUntangled = run(4, 8);
-    // The default's face-to-face standoffs: documented, kept as it is so existing results don't change.
+    const two = run(2, Infinity);
+    const four = run(4, Infinity);
+    const fourUntangled = run(4); // on a mesh it is on by default
+    expect(run(4, 8)).toEqual(fourUntangled);
     expect(four.delivered).toBeLessThan(two.delivered);
     expect(four.untangles).toBe(0);
     expect(fourUntangled.untangles).toBeGreaterThan(0);
     expect(fourUntangled.delivered).toBeGreaterThan(1.3 * two.delivered);
-    expect(run(2, 8).delivered).toBeGreaterThan(0.85 * two.delivered); // little change where there was little trouble
+    expect(run(2).delivered).toBeGreaterThan(0.85 * two.delivered); // little change where there was little trouble
   }, 120_000);
 
   it('untangleAfter must be above 0', () => {

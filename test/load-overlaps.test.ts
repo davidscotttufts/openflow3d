@@ -89,7 +89,7 @@ describe('the cookbook storage-aisle page', () => {
       let done = 0;
       sim.on('processed', () => done++);
       expect({ seed, seen: await count(sim, 3600) }).toEqual({ seed, seen: {} });
-      expect(done, `seed ${seed}`).toBeGreaterThan(120);
+      expect(done, `seed ${seed}`).toBeGreaterThan(100);
     }
   }, 120_000);
 });

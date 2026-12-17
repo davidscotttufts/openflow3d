@@ -66,5 +66,5 @@ Something to be removed is first marked `@deprecated` in a minor release, with t
 1. Make the change.
 2. Run `npm run build && npm run api -- --write`.
 3. Commit the updated `api/exports.json` and `api/signatures.json` with an entry in `CHANGELOG.md`:
-   - an addition is a minor version;
+   - an addition is a minor version, and so is a reworded `description` in a JSON Schema constant, which the check leaves out;
    - a removal or a changed signature is a major version.

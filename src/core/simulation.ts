@@ -1,7 +1,7 @@
 import type { Order } from './demand.js';
 import { EventQueue, type ScheduledEvent } from './events.js';
 import type { HistoryEntry } from './load.js';
-import { Load, type BusySource, type Failable, type FlowNode, type LoadInit } from './load.js';
+import { Load, STATION_COST, type BusySource, type Failable, type FlowNode, type LoadInit } from './load.js';
 import { type Pose, pose } from './math.js';
 import { Metrics } from './metrics.js';
 import { Rng, streamSeed } from './rng.js';
@@ -499,7 +499,8 @@ export class Simulation {
    * order or unbooked truck) is drawn again, given that it hasn't come yet.
    * Work under way keeps the end it was given, and so does the next load of a
    * `Source`. For "what can still happen from here?": run to a moment, then
-   * reseed, once for each future.
+   * reseed, once for each future. Give it other seeds than the run's own: with
+   * that one, its random streams start over and draw the same numbers again.
    */
   reseed(seed: number): void {
     if (!Number.isSafeInteger(seed)) throw new Error(`reseed: seed must be a whole number, got ${String(seed)}`);
@@ -698,7 +699,8 @@ export class Simulation {
    * Choose the exit a load should take from the end of `track`; null means wait.
    * With a destination: the exit that is up and fewest hops (graph edges, not
    * metres) from it, ties to the earlier exit. If that exit is full and the
-   * track's policy is `recirculate`, the next-fewest-hops exit with room.
+   * track's policy is `recirculate`, the next-fewest-hops exit with room that
+   * doesn't lead through a station the best way avoids.
    * Without one: the first exit that is up. A track `router` overrides all of this.
    */
   route(track: Track, load: Load): FlowNode | null {
@@ -752,7 +754,8 @@ export class Simulation {
     for (const e of exits) {
       if (e === best || e.down) continue;
       const d = dist.get(e);
-      if (d !== undefined && d < altD && e.canAccept(load)) {
+      // Not through a station it has no work at: a full exit is worth waiting for, or another way round, but not that.
+      if (d !== undefined && d < altD && d < bestD + STATION_COST && e.canAccept(load)) {
         alt = e;
         altD = d;
       }

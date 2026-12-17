@@ -14,7 +14,7 @@ export interface SourceOptions {
   /**
    * Seconds between arrivals: a constant, or a function (e.g. `(sim, rng) => rng.exp(10)`).
    * `rng` is the source's own generator (`source.rng`): draw from it rather than
-   * `sim.rng` so `streams: 'separate'` keeps arrivals apart from other draws.
+   * `sim.rng`, so that arrivals stay apart from other draws.
    * Infinity means no more arrivals. A function that returns 0 a thousand times in a row throws.
    * Gaps shorter than 1 µs (0 included) are kept as 1 µs, so a source makes at most
    * a million loads a second; a constant interval below 1 µs throws.
@@ -40,7 +40,7 @@ export class Source {
   private zeros = 0;
   private created = 0;
   private stopped = false;
-  /** Generator for this source's draws: `sim.rngFor('demand:<id>')` (`sim.rng` unless streams are separate). */
+  /** Generator for this source's draws: `sim.rngFor('demand:<id>')` (`sim.rng` with `streams: 'shared'`). */
   readonly rng: Rng;
 
   constructor(

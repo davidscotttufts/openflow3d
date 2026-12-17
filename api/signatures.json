@@ -3814,6 +3814,7 @@
       "references?: ExternalReference[]",
       "seeds?: number[]",
       "selfTest?: boolean",
+      "streams?: \"shared\" | \"separate\"",
       "warmup?: number"
     ],
     "proofReport": [

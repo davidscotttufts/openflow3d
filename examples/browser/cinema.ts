@@ -30,7 +30,7 @@ function build(t: number, play: boolean): void {
   film?.dispose();
   view?.dispose();
   const spec = filmCentreSpec(options);
-  timeline = new Timeline((sim) => buildScenario(sim, spec), { seed: spec.seed, dt: spec.dt });
+  timeline = new Timeline((sim) => buildScenario(sim, spec), { seed: spec.seed, dt: spec.dt, streams: spec.streams });
   view = new FlowView({
     container: $('view'),
     source: timeline,

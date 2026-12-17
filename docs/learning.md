@@ -162,7 +162,7 @@ example is ONNX Runtime on its CPU or WebAssembly backend with one thread. A
 float32 model won't match the float64 `fleet.mlp` bit for bit.
 
 `examples/onnx/` is a checked example, run in CI. `train.py` fits a small
-scikit-learn network to the dispatch rule trained below and exports it with
+scikit-learn network to the dispatch rule trained with 1.0.0-rc.8 (below) and exports it with
 skl2onnx; `run.mjs` lets it dispatch the AMRs of the corridor layout through
 ONNX Runtime. Over 3 held-out seeds (931 decisions) it makes the same choice
 every time as the same weights as JSON, its scores are within 2 × 10⁻⁵ of
@@ -197,58 +197,54 @@ different distances and one drop-off:
 It trains `fleet.linear` weights with CMA-ES on seeds 1–5 (a budget of 600
 runs), then compares them with the built-in rule on 30 held-out seeds,
 101–130, pairing runs by seed. The number of held-out seeds was set before
-these results were run, and training is the same as before. Results:
+any of these results were run. Results:
 
 | Layout, traffic | Built-in rule | Trained | Difference [95% interval] |
 |---|---|---|---|
-| Corridor, reserve | 69.2 loads/h | 75.2 loads/h | +6.0 [3.9, 8.0] |
-| Corridor, pibt | 15.9 loads/h | 49.5 loads/h | +33.6 [20.0, 47.2] |
-| Loop, reserve | 255 s in system | 252 s | −3.1 [−5.8, −0.4] |
-| Loop, pibt | 305 s in system | 298 s | −7.2 [−12.4, −2.0] |
+| Corridor, reserve | 69.2 loads/h | 71.7 loads/h | +2.5 [1.2, 3.7] |
+| Corridor, pibt | 13.2 loads/h | 42.3 loads/h | +29.1 [16.5, 41.7] |
+| Loop, reserve | 245.0 s in system | 244.9 s | −0.1 [−0.2, 0.0] |
+| Loop, pibt | 284 s in system | 279 s | −5.3 [−9.5, −1.2] |
 
-All four differences are significant at 95%. A random choice does no better
-than the rule on the corridor, and on the loop it is slightly worse (+3.5 s
-and +2.9 s in system, both significant).
+A random choice does no better than the rule on the corridor, and on the loop
+it is slightly worse (+4.6 s and +5.5 s in system, both significant).
 
-**Corridor, reserve.** The trained weights deliver about 9% more than the
-rule: more on 29 of the 30 seeds, less on one (at worst 48.5 loads/h).
-These figures changed when the fleet gained a third lockup rescue (one
-vehicle at a time, see `traffic` in [equipment](equipment.md)): it frees
-candidates that used to freeze for good during training, so training now
-ends at other weights. Before, the trained row read 73.5 loads/h,
-+4.3 [2.2, 6.4]. The rule's figures, the PIBT row and both loop rows were
-re-run with the same seeds and protocol and are unchanged. The rule delivers 64–74 loads/h on each of the 30
-seeds: the fleet's lockup rescue (see `traffic` in
-[equipment](equipment.md)) gets it going again every time. The trained
-weights `[-5, -0.471, 4.357, -1.597]` favour near pickups with many loads
-waiting. Mean time in system also falls, from 1231 s to 548 s, but don't read
-that as a win: it counts delivered loads only. The corridor is overloaded
-(demand is about 118 loads/h), and the trained weights leave the two far
-pickups full at the end of every run while serving the near ones. A
-throughput objective trades the far pickups' service for the near ones'.
+**Corridor, reserve.** The trained weights `[5, -2.783, 0.588, 2.814]` deliver
+about 4% more than the rule: more on 22 of the 30 seeds, the same on one, less
+on seven. The rule delivers 65–73 loads/h on each of the 30 seeds: the fleet's
+lockup rescue (see `traffic` in [equipment](equipment.md)) gets it going again
+every time. Mean time in system also falls, from 1207 s to 570 s, but don't
+read that as a win: it counts delivered loads only. The corridor is overloaded
+(demand is about 118 loads/h), so a throughput objective can leave some
+pickups full while it serves others.
+
+**How much training finds depends on its own luck.** With 1.0.0-rc.8, whose
+default random streams were shared, the same training ended at the weights
+`[-5, -0.471, 4.357, -1.597]`, which favour near pickups with many loads
+waiting. This page then gave +6.0 [3.9, 8.0] loads/h. Those weights are still
+better: compared with today's defaults, on the same held-out seeds, they give
+69.2 → 75.8 loads/h, +6.6 [5.6, 7.6]. The interval is half as wide as it was,
+because both runs of a pair now see the same arrivals. So five training seeds
+and 600 runs don't reliably find the best weights here. Train more than once,
+with other optimiser seeds, and choose on seeds you don't report.
 
 **Corridor, pibt.** With PIBT traffic the rule delivers far less than with
-reservation, 15.9 loads/h, and the trained weights about three times as much.
+reservation, 13.2 loads/h, and the trained weights about three times as much.
 
-**Loop.** Every trip is one lap, so dispatch can't change throughput. With 30
-seeds the trained weights' small cut in time in system is significant:
-1.2% with reserve traffic (255 → 252 s, −3.1 s) and 2.4% with PIBT
-(305 → 298 s, −7.2 s). With 10 seeds it wasn't.
+**Loop.** Every trip is one lap, so dispatch can't change throughput. The
+trained weights cut the time in system by 1.9% with PIBT traffic, and by
+nothing that matters with reserve traffic.
 
 > Earlier versions of this page reported, for corridor/reserve, +36.7
 > [18.4, 55.0] loads/h (about 2×) and later +11.5 [−9.3, 32.3], not
 > significant. Both came from a built-in rule that locked up for good on
-> some seeds: 7 of 10 before the lockup rescue (#32), 3 of 10 after it,
-> where PIBT shuffled three vehicles back and forth around a dead-end spur.
-> The rescue now switches method when PIBT doesn't untangle a lockup, so no
-> held-out seed stays stuck, and the rule is much stronger. The 30 held-out
-> seeds also tighten every interval. On the first 10 of them the
-> corridor/reserve result is +5.3 [2.9, 7.8].
+> some seeds. The lockup rescue now switches method when PIBT doesn't untangle
+> a lockup, so no held-out seed stays stuck, and the rule is much stronger.
 
 So a learned policy is worth training where dispatch shapes congestion, and
 gains little where travel is fixed. Choose its objective with care: on an
 overloaded layout, throughput and fair service pull apart. Training takes
-about 40 s per case on a laptop; the whole study about 6 minutes.
+a few minutes per case on a laptop; the whole study took 12 minutes on a busy one.
 `test/bench-pins.test.ts` pins the corridor/reserve row above, training
 included, and `test/dispatch.test.ts` the rule's per-seed deliveries and
 lockups, so a change to the engine that moves them fails a test and

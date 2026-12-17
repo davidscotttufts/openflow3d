@@ -284,6 +284,14 @@ describe('API "additions only" diff', () => {
     expect(apiRemovals(api('"a" | "b" & X'), api('"b" | "a" & X'))).toHaveLength(1);
   });
 
+  it('lets a description in a JSON Schema constant be reworded, but not a field or an allowed value changed', () => {
+    const api = (line: string) => ({ exports: { '.': { S: 'const' } }, signatures: { '.': { S: [line] } } });
+    const rel = api('m: { readonly enum: readonly ["a", "b"]; readonly description: "Say \\"a\\" (default)."; }');
+    expect(apiRemovals(rel, api('m: { readonly enum: readonly ["a", "b"]; readonly description: "Say \\"b\\" (default)."; }'))).toEqual([]);
+    expect(apiRemovals(rel, api('m: { readonly enum: readonly ["a"]; readonly description: "Say \\"a\\" (default)."; }'))).toHaveLength(1);
+    expect(apiRemovals(rel, api('m: { readonly enum: readonly ["a", "b"]; }'))).toHaveLength(1);
+  });
+
   it("lets a version constant move from the release's version to the next, and nothing else", () => {
     const rel = { tag: 'v1.0.0-rc.6', exports: { '.': { VERSION: 'const' } }, signatures: { '.': { VERSION: ['"1.0.0-rc.6"'] } } };
     const sig = (v: string) => ({ exports: { '.': { VERSION: 'const' } }, signatures: { '.': { VERSION: [v] } } });

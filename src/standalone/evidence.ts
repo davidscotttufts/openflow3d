@@ -146,7 +146,7 @@ function proofPanel(proof: Proof, { scenario: spec, operations }: SceneData, t: 
   check.onclick = () => {
     check.disabled = true;
     result.textContent = t.evidenceRunning;
-    const sim = new Simulation({ seed: proof.reference.seed, dt: spec.dt, streams: spec.streams });
+    const sim = new Simulation({ seed: proof.reference.seed, dt: spec.dt, streams: s.streams });
     const built = build(sim, spec);
     const slice = () => {
       const end = performance.now() + 30;

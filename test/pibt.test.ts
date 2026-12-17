@@ -5,7 +5,7 @@ import { type ScenarioSpec, buildScenario, validateScenario } from '../src/scena
 import { distributionCentreSpec } from '../examples/scenarios/distribution-centre.js';
 
 /** An 8 × 6 grid at 2 m: pickups down the left edge, a drop-off per row on the right, homes in the middle. */
-function grid(seed: number, traffic: 'reserve' | 'pibt', vehicles: number, seconds: number) {
+function grid(seed: number, traffic: 'reserve' | 'pibt', vehicles: number, seconds: number, untangleAfter?: number) {
   const W = 8;
   const H = 6;
   const sim = new Simulation({ seed, dt: 0.1 });
@@ -19,7 +19,7 @@ function grid(seed: number, traffic: 'reserve' | 'pibt', vehicles: number, secon
     }
   const homes: string[] = [];
   for (let x = 2; x < W - 2; x++) for (let z = 0; z < H; z++) homes.push(`w${x}_${z}`);
-  const fleet = new Fleet(sim, { id: 'amr', waypoints, lanes, vehicles, homes: homes.slice(0, vehicles), handlingTime: 3, traffic, policy: { dropoff: ({ load }) => `d${String(load.dest).slice(3)}` } });
+  const fleet = new Fleet(sim, { id: 'amr', waypoints, lanes, vehicles, homes: homes.slice(0, vehicles), handlingTime: 3, traffic, untangleAfter, policy: { dropoff: ({ load }) => `d${String(load.dest).slice(3)}` } });
   const sinks: Sink[] = [];
   for (let z = 0; z < H; z++) {
     const out = new Sink(sim, { id: `out${z}` });
@@ -51,9 +51,9 @@ function grid(seed: number, traffic: 'reserve' | 'pibt', vehicles: number, secon
 }
 
 describe('PIBT traffic planner', () => {
-  it('moves more loads than waypoint reservation on a crowded grid, never shares a waypoint, never stalls', () => {
+  it('moves more loads than waypoint reservation alone on a crowded grid, never shares a waypoint, never stalls', () => {
     for (const seed of [1, 2, 3]) {
-      const reserve = grid(seed, 'reserve', 16, 1800);
+      const reserve = grid(seed, 'reserve', 16, 1800, Infinity);
       const pibt = grid(seed, 'pibt', 16, 1800);
       expect(pibt.delivered).toBeGreaterThan(reserve.delivered * 2);
       expect(pibt.shared).toBe(0);
