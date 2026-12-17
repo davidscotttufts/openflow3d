@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { Texture } from 'three';
 import { Path, Simulation, Sink, Station, vec3 } from '../src/core/index.js';
 
 // three/webgpu needs a GPU; stand in for its renderer. `webgpuBackend` decides what it reports.
-const state = vi.hoisted(() => ({ webgpuBackend: true, made: 0, inits: 0, initError: null as Error | null, noRenderer: false, options: [] as object[], webgl: 0, last: null as { disposed: boolean; domElement: HTMLCanvasElement } | null }));
+const state = vi.hoisted(() => ({ webgpuBackend: true, made: 0, inits: 0, initError: null as Error | null, noRenderer: false, noPmrem: false, pmrem: [] as object[], options: [] as object[], webgl: 0, last: null as { disposed: boolean; domElement: HTMLCanvasElement } | null }));
 // jsdom has no WebGL either: a WebGL fallback gets a renderer that draws nothing.
 vi.mock('three', async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -48,14 +49,28 @@ const WebGPURenderer = class {
       if (state.initError) return this.init();
     }
   };
+const PMREMGenerator = class {
+  constructor(renderer: object) {
+    state.pmrem.push(renderer);
+  }
+  fromScene() {
+    return { texture: new Texture() };
+  }
+  dispose() {}
+};
 vi.mock('three/webgpu', () => ({
   // The standalone build has no WebGPU renderer: `noRenderer` stands in for that.
   get WebGPURenderer() {
     return state.noRenderer ? undefined : WebGPURenderer;
   },
+  // three/webgpu has an environment-map generator of its own; an older three may not.
+  get PMREMGenerator() {
+    return state.noPmrem ? undefined : PMREMGenerator;
+  },
 }));
 
 const { createFlowView, hasWebGPU } = await import('../src/three/webgpu.js');
+const { renderIdPass } = await import('../src/synth/render.js');
 
 function sim() {
   const s = new Simulation();
@@ -79,6 +94,8 @@ afterEach(() => {
   state.noRenderer = false;
   state.options = [];
   state.webgl = 0;
+  state.noPmrem = false;
+  state.pmrem = [];
 });
 
 describe('createFlowView backend selection', () => {
@@ -107,12 +124,30 @@ describe('createFlowView backend selection', () => {
     expect(state.inits).toBe(1);
     const canvas = view.renderer.domElement;
     expect(canvas.parentElement).toBe(container);
-    // No WebGL PMREM environment for a WebGPU renderer.
-    expect(view.scene.environment).toBeNull();
+    // The environment map comes from three/webgpu's own generator, on this renderer (plain three's is WebGL-only).
+    expect(state.pmrem).toEqual([view.renderer]);
+    expect(view.scene.environment).not.toBeNull();
+    expect(view.scene.environmentIntensity).toBe(0.9);
     view.dispose();
     expect((view.renderer as unknown as { disposed: boolean }).disposed).toBe(true);
     expect(canvas.parentElement).toBeNull();
     expect(container.children.length).toBe(0);
+  });
+
+  it('without an environment-map generator in three/webgpu, studio lighting still starts', async () => {
+    withGpu(true);
+    state.noPmrem = true;
+    const view = await createFlowView({ container: document.createElement('div'), source: sim(), autoplay: false, lighting: 'studio' });
+    expect(view.backend).toBe('webgpu');
+    expect(view.scene.environment).toBeNull();
+    view.dispose();
+  });
+
+  it('renderIdPass says it needs WebGL, not that a function is missing', async () => {
+    withGpu(true);
+    const view = await createFlowView({ container: document.createElement('div'), source: sim(), autoplay: false });
+    expect(() => renderIdPass(view)).toThrow(/renderIdPass needs a WebGL view.*backend 'webgl'/);
+    view.dispose();
   });
 
   it("reports 'webgl' when three's renderer fell back to its WebGL 2 backend", async () => {

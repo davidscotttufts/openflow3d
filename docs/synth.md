@@ -46,9 +46,13 @@ each frame. Anything else throws naming it.
 **Reproducibility.** The same scenario, seed, time and camera give the same
 labels.
 
-**Test.** In Chrome, on the goods-to-person example at 15 minutes, 262 of 326
-loads were visible. The rest were behind the racks. Two passes gave identical
-labels.
+**Test.** In Chrome 159 on an Apple M5 (17 December 2026), on the
+goods-to-person example at 15 minutes, framed with `view.frameAll()` at
+2560 × 1440 pixels, 286 of 326 loads were visible. The rest were behind the
+racks. Two passes gave identical labels.
+
+**WebGL only.** On a WebGPU view (`createFlowView`) `renderIdPass` throws an
+error saying so: three's WebGPU renderer can't read pixels back in one go.
 
 The mask and COCO helpers (`regionsFromIds`, `cocoDataset`, `idColour`) don't
 need WebGL and run in Node.

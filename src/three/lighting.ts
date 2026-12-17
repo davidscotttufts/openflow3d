@@ -33,6 +33,12 @@ export interface Lighting {
   dispose(): void;
 }
 
+/**
+ * The environment-map generator that goes with a renderer that isn't WebGL (three keeps one for each kind).
+ * @internal `createFlowView` sets it for the WebGPU renderer it makes.
+ */
+export const pmremFor = new WeakMap<object, typeof PMREMGenerator>();
+
 /** Add a lighting preset to a scene. */
 export function applyLighting(scene: Scene, renderer: WebGLRenderer | null, preset: LightingPreset, shadows: boolean): Lighting {
   const objects: Object3D[] = [];
@@ -54,9 +60,10 @@ export function applyLighting(scene: Scene, renderer: WebGLRenderer | null, pres
     scene.add(sun.target);
   };
   const env = (intensity: number) => {
-    // PMREMGenerator is WebGL-only: a WebGPU renderer (or a stub) gets no environment map.
-    if (!renderer || !(renderer as { isWebGLRenderer?: boolean }).isWebGLRenderer) return;
-    pmrem = new PMREMGenerator(renderer);
+    // The generator in plain three is WebGL-only. A renderer with no generator of its own gets no environment map.
+    const Generator = !renderer ? undefined : (renderer as { isWebGLRenderer?: boolean }).isWebGLRenderer ? PMREMGenerator : pmremFor.get(renderer);
+    if (!renderer || !Generator) return;
+    pmrem = new Generator(renderer);
     const room = new RoomEnvironment();
     environment = pmrem.fromScene(room, 0.04).texture;
     room.traverse((o) => {

@@ -1,4 +1,5 @@
-import type { WebGLRenderer } from 'three';
+import type { PMREMGenerator, WebGLRenderer } from 'three';
+import { pmremFor } from './lighting.js';
 import { FlowView, type FlowViewOptions } from './view.js';
 
 export interface CreateViewOptions extends Omit<FlowViewOptions, 'renderer'> {
@@ -30,7 +31,10 @@ export async function createFlowView(opts: CreateViewOptions): Promise<FlowView 
   if (want !== 'auto' && want !== 'webgpu' && want !== 'webgl')
     throw new RangeError(`createFlowView: backend must be 'auto', 'webgpu' or 'webgl', got ${JSON.stringify(want)}`);
   if (want === 'webgl' || (want === 'auto' && !hasWebGPU())) return Object.assign(new FlowView(viewOpts), { backend: 'webgl' as const });
-  const mod = (await import('three/webgpu')) as unknown as { WebGPURenderer?: new (o: object) => WebGLRenderer & { init(): Promise<void>; backend?: { isWebGPUBackend?: boolean } } };
+  const mod = (await import('three/webgpu')) as unknown as {
+    WebGPURenderer?: new (o: object) => WebGLRenderer & { init(): Promise<void>; backend?: { isWebGPUBackend?: boolean } };
+    PMREMGenerator?: typeof PMREMGenerator;
+  };
   // The standalone script leaves the WebGPU build out.
   if (!mod.WebGPURenderer) return Object.assign(new FlowView(viewOpts), { backend: 'webgl' as const });
   const low = opts.quality === 'low';
@@ -54,6 +58,8 @@ export async function createFlowView(opts: CreateViewOptions): Promise<FlowView 
     console.warn('openflow3d createFlowView: WebGPU could not start (no WebGPU adapter); using WebGL');
     return Object.assign(new FlowView(viewOpts), { backend: 'webgl' as const });
   }
+  // The environment map of the 'studio' and 'warehouse' lighting.
+  if (mod.PMREMGenerator) pmremFor.set(r, mod.PMREMGenerator);
   let view: FlowView;
   try {
     view = new FlowView({ ...viewOpts, renderer: r });

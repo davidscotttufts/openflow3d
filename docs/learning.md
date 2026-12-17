@@ -166,7 +166,8 @@ scikit-learn network to the dispatch rule trained below and exports it with
 skl2onnx; `run.mjs` lets it dispatch the AMRs of the corridor layout through
 ONNX Runtime. Over 3 held-out seeds (931 decisions) it makes the same choice
 every time as the same weights as JSON, its scores are within 2 × 10⁻⁵ of
-them, and each run repeats exactly. It delivers 75.0 to 78.0 loads/h, where
+them, and each run repeats exactly. The same script gives the same figures in
+Chrome (checked by hand, 17 December 2026). It delivers 75.0 to 78.0 loads/h, where
 the built-in rule delivers 67.3 to 70.5.
 
 ```sh

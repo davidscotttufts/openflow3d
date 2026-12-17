@@ -55,6 +55,9 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
 - **Standalone scripts are smaller, and draw the same.** Shaders lose their comments and padding, and the meshopt decoder keeps only the WebAssembly build that runs everywhere (the same bytes; the example models take 5 ms to decode instead of 3). Page scripts also leave out three.js's VR/AR support and the shaders of materials they never make.
 - **A full ring of conveyors keeps moving (results change for such rings).** A load from outside joins a loop of tracks only while the loop keeps enough free length for its loads to go round; before, the last free place could be taken and nothing moved again. In 160 random rings fed faster than they empty, 12 stood still before and none does now, and 6% more loads got through. The bundled examples give the same results.
 - **No overlap at a ring's corner.** Where a full way out makes the front load of a `recirculate` track take another exit at the last moment, the load behind it now keeps clear of both.
+- **WebGPU: `studio` and `warehouse` lighting are as bright as on WebGL.** They had no environment map there, so the scene came out far too dark. Found by the first check on a real WebGPU device; the rest matched WebGL.
+- **`renderIdPass` on a WebGPU view says that it needs WebGL**, instead of "readRenderTargetPixels is not a function".
+- **Browser speed measured again** (docs/performance.md): 36 fps with 20,000 loads on a busy laptop. The docs said 122, from before loads kept their distance.
 
 ## 1.0.0-rc.8 (2026-12-16)
 
