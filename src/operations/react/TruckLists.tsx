@@ -1,5 +1,5 @@
 import type { CSSProperties, JSX } from 'react';
-import { muted, panel, v } from '../../react/styles.js';
+import { button, muted, panel, v } from '../../react/styles.js';
 import { LATE_COLOR } from '../door-look.js';
 import { type TruckState, truckStates } from '../site-state.js';
 import type { TruckForecast } from '../truck-forecast.js';
@@ -43,6 +43,8 @@ export interface TruckListsProps extends SiteProps {
   forecast?: readonly Pick<TruckForecast, 'id' | 'at' | 'late'>[];
   /** Leave out trucks that left, or never came, more than so many seconds ago. Default: show all. */
   keep?: number;
+  /** Called with the truck that is clicked. Without it the trucks aren't buttons. */
+  onSelect?: (truck: TruckState) => void;
   formatTime?: (t: number) => string;
   strings?: Partial<TruckListsStrings>;
   className?: string;
@@ -71,7 +73,13 @@ export function TruckLists(props: TruckListsProps): JSX.Element {
     return (
       <div style={{ padding: '6px 8px', borderRadius: 6, border: `1px solid ${x.late ? red : v.line}`, color: gone ? v.muted : undefined }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
-          <b>{x.id}</b>
+          {props.onSelect ? (
+            <button type="button" onClick={() => props.onSelect!(x)} style={{ ...button(), padding: '0 6px', fontWeight: 600 }}>
+              {x.id}
+            </button>
+          ) : (
+            <b>{x.id}</b>
+          )}
           <span>{t.booked(clock(x.booked), x.leaveBy === undefined ? undefined : clock(x.leaveBy))}</span>
         </div>
         <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>

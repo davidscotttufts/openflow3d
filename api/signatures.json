@@ -5813,9 +5813,10 @@
       "(input: unknown, scenario: unknown) => OperationsSpec"
     ],
     "buildOperations": [
-      "(sim: Simulation, scenario: unknown, operations: unknown, options?: BuildOptions) => BuiltOperations"
+      "(sim: Simulation, scenario: unknown, operations: unknown, options?: OperationsBuildOptions) => BuiltOperations"
     ],
     "BuiltOperations": [
+      "activities?: ActivityLog",
       "aisles: StorageAisle[]",
       "doors: DockDoor[]",
       "equipment: (LoopSorter | Workstation | Fleet | Palletizer | Depalletizer | TruckDock)[]",
@@ -5847,6 +5848,9 @@
     ],
     "CrewNeedsSpec": [
       "away?: { person: number; from: number; to?: number; reason?: string; }[]"
+    ],
+    "Details": [
+      "TruckDetails | OrderDetails | WorkerDetails"
     ],
     "DockDoor": [
       "new (sim: Simulation, options: DockDoorOptions) => DockDoor",
@@ -6012,6 +6016,16 @@
       "start?: string",
       "trucks: { rows: number; used: number; }"
     ],
+    "inspect": [
+      "(site: BuiltOperations, what: Inspected, opts?: { tasks?: number; }) => Details | undefined"
+    ],
+    "Inspected": [
+      "{ truck: string; at?: string; } | { order: string; } | { worker: string; }"
+    ],
+    "InspectedStep": [
+      "step: S",
+      "t?: number"
+    ],
     "LateCause": [
       "{ what: \"truck\"; truck: string; door: string; seconds: number; } | { what: \"closed\"; door: string; seconds: number; reason: string; } | { what: \"down\"; door: string; seconds: number; } | { what: \"full\"; place: string; seconds: number; } | { what: \"order\"; order: string; placed: number; released?: number; picked?: number; staged?: number; loaded?: number; } | { what: \"team\"; team: string; seconds: number; }"
     ],
@@ -6175,6 +6189,13 @@
       "vehicles: number",
       "waypoints: Record<string, Vec3>"
     ],
+    "OperationsBuildOptions": [
+      "activities?: boolean | RecordActivitiesOptions",
+      "crew?: (id: string) => Pick<CrewOptions, \"away\"> | undefined",
+      "dock?: (sim: Simulation, options: TruckDockOptions) => TruckDock | undefined",
+      "fleet?: (sim: Simulation, options: FleetOptions) => Fleet | undefined",
+      "policy?: (kind: PolicyKind, id: string) => object | undefined"
+    ],
     "operationsJsonSchema": [
       "Record<string, unknown>"
     ],
@@ -6194,10 +6215,23 @@
       "yards?: YardSpec[]"
     ],
     "operationsTimeline": [
-      "(scenario: unknown, operations: unknown, opts?: TimelineOptions) => Timeline<BuiltOperations>"
+      "(scenario: unknown, operations: unknown, opts?: TimelineOptions & Pick<OperationsBuildOptions, \"activities\">) => Timeline<BuiltOperations>"
     ],
     "ORDER_STAGES": [
       "readonly OrderStage[]"
+    ],
+    "OrderDetails": [
+      "door?: string",
+      "id: string",
+      "kind: \"order\"",
+      "late: boolean",
+      "moved: number",
+      "service?: string",
+      "shipBy?: number",
+      "skus: string[]",
+      "steps: InspectedStep<\"left\" | \"released\" | \"picked\" | \"staged\" | \"loaded\" | \"placed\">[]",
+      "tasks?: ActivityRow[]",
+      "truck?: string"
     ],
     "orderKey": [
       "(order: Pick<Order, \"id\" | \"stream\" | \"ref\">) => string"
@@ -6372,7 +6406,7 @@
       "shipping?: readonly ShipPlan[]"
     ],
     "runOperations": [
-      "(scenario: unknown, operations: unknown, opts?: SimulationOptions & { duration?: number; }) => { sim: Simulation; built: BuiltOperations; }"
+      "(scenario: unknown, operations: unknown, opts?: SimulationOptions & Pick<OperationsBuildOptions, \"activities\"> & { duration?: number; }) => { sim: Simulation; built: BuiltOperations; }"
     ],
     "ServiceLevel": [
       "doors?: readonly string[]",
@@ -6493,6 +6527,24 @@
       "make?: (sim: Simulation) => LoadInit",
       "noShow?: number",
       "takes?: number"
+    ],
+    "TruckDetails": [
+      "arrived?: number",
+      "at: string",
+      "booked: number",
+      "direction: \"both\" | \"inbound\" | \"outbound\"",
+      "door?: string",
+      "id: string",
+      "kind: \"truck\"",
+      "late: boolean",
+      "leaveBy?: number",
+      "left?: number",
+      "leftBehind: string[]",
+      "loaded: number",
+      "orders: string[]",
+      "status: \"due\" | \"waiting\" | \"at the door\" | \"left\" | \"missing\" | \"overdue\"",
+      "steps: InspectedStep<\"left\" | \"arrived\" | \"called\" | \"docked\" | \"emptied\">[]",
+      "unloaded: number"
     ],
     "TruckForecast": [
       "at: string",
@@ -6622,6 +6674,20 @@
       "every?: number",
       "seeds?: readonly number[]"
     ],
+    "WorkerDetails": [
+      "charge?: number",
+      "done?: number",
+      "driver?: string",
+      "id: string",
+      "kind: \"worker\"",
+      "load?: number",
+      "share?: { travel: number; handling: number; }",
+      "status: VehicleState | \"walking\" | \"working\" | \"break\" | \"off\" | \"down\" | \"away\" | \"charging\"",
+      "task?: ActivityRow",
+      "tasks?: ActivityRow[]",
+      "walked?: number",
+      "worker: \"person\" | \"vehicle\""
+    ],
     "WorkHour": [
       "carried: number",
       "done: number",
@@ -6653,6 +6719,9 @@
   "./operations/react": {
     "defaultDoorBoardStrings": [
       "DoorBoardStrings"
+    ],
+    "defaultInspectorStrings": [
+      "InspectorStrings"
     ],
     "defaultOrderProgressStrings": [
       "OrderProgressStrings"
@@ -6691,6 +6760,38 @@
     ],
     "hourMinute": [
       "(t: number) => string"
+    ],
+    "Inspector": [
+      "(props: InspectorProps) => JSX.Element | null"
+    ],
+    "InspectorProps": [
+      "className?: string",
+      "formatTime?: (t: number) => string",
+      "most?: number",
+      "onWhat?: (what: Inspected | null) => void",
+      "site: Site",
+      "strings?: Partial<InspectorStrings>",
+      "style?: CSSProperties",
+      "view?: ViewLike",
+      "what: Inspected"
+    ],
+    "InspectorStrings": [
+      "close: string",
+      "facts: Record<\"orders\" | \"at\" | \"truck\" | \"leaveBy\" | \"booked\" | \"loaded\" | \"service\" | \"status\" | \"unloaded\" | \"leftBehind\" | \"items\" | \"moved\" | \"walked\" | \"charge\" | \"driver\" | \"carries\" | \"share\" | \"done\", string>",
+      "late: string",
+      "missing: (name: string) => string",
+      "more: (n: number) => string",
+      "order: string",
+      "orderSteps: Record<\"left\" | \"released\" | \"picked\" | \"staged\" | \"loaded\" | \"placed\", string>",
+      "person: string",
+      "share: (travel: number, handling: number) => string",
+      "task: (kind: ActivityRow[\"kind\"], place: string | undefined, to: string | undefined) => string",
+      "tasks: string",
+      "truck: string",
+      "truckStatus: Record<\"due\" | \"waiting\" | \"at the door\" | \"left\" | \"missing\" | \"overdue\", string>",
+      "truckSteps: Record<\"left\" | \"arrived\" | \"called\" | \"docked\" | \"emptied\", string>",
+      "vehicle: string",
+      "workerStatus: Record<VehicleState | \"walking\" | \"working\" | \"break\" | \"off\" | \"down\" | \"away\" | \"charging\", string>"
     ],
     "OrderProgressChart": [
       "(props: OrderProgressChartProps) => JSX.Element"
@@ -6778,6 +6879,7 @@
       "forecast?: readonly Pick<TruckForecast, \"at\" | \"late\" | \"id\">[]",
       "formatTime?: (t: number) => string",
       "keep?: number",
+      "onSelect?: (truck: TruckState) => void",
       "site: Site",
       "strings?: Partial<TruckListsStrings>",
       "style?: CSSProperties",

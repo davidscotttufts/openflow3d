@@ -518,7 +518,23 @@ const site = () => timeline.context;
 - **`<OrderProgressChart>`**: how many orders are planned, being picked, picked, at the door, on the truck and shipped, and how many are late: a row for each service level, or with `by` each `"wave"` or `"truck"`. As data: `orderProgress`.
 - **`<PlanChart>`**: [plan against actual](#plan-against-actual), with the forecast as a line and the range of 8 in 10 runs. It doesn't follow the view: give it a new `plan` when you want it later in the day. Arrow keys read it, and a button shows it as a table.
 - **`<StockView>`**: every place of every storage aisle, full or free, with [held stock](#stock-held-back) hatched. Choose an item and it stands out from the rest. As data: `stockState`. For the same colours in 3D, give the view `colorOf={stockColors(() => item)}` from `openflow3d/operations/three`.
+- **`<Inspector>`**: all about one truck, order, person or vehicle: what it does now, what happened when, and what it has to do with the others. As data: `inspect`.
 - **`doorMarkers`**: the same states as labels over the doors in 3D.
+
+The inspector shows what you choose, such as a truck clicked on the door board,
+and passes on clicks on the names in it: from a truck to an order, to who picked it.
+
+```tsx
+const [what, setWhat] = useState<Inspected | null>(null);
+
+<DoorBoard site={site} onSelect={(door) => door.truck && setWhat({ truck: door.truck })} />
+<TruckLists site={site} onSelect={(truck) => setWhat({ truck: truck.id, at: truck.at })} />
+<Inspector site={site} what={what} onWhat={setWhat} />
+```
+
+It lists tasks if the site records them: `operationsTimeline(scenario, operations,
+{ activities: true })`. Other choices are `{ order: 'orders/12' }`, `{ worker:
+'pickers/person/0' }` and `{ worker: 'forklifts/vehicle/2' }`.
 
 "Late" is a truck that left after its `leaveBy`, is still here after it, or can't
 be ready by then even with nothing in the way. `site` is what `buildOperations`

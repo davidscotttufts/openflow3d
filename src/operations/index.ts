@@ -20,6 +20,7 @@ export { doorStates, truckStates, type DoorState, type DoorStatus, type TruckSta
 export { planAgainstActual, type PlanAgainstActual, type PlanAgainstActualOptions, type PlanPoint } from './plan-actual.js';
 export { ORDER_STAGES, orderProgress, type OrderProgress, type OrderStage } from './order-progress.js';
 export { stockState, type AisleStock, type StockCell, type StockItem, type StockState } from './stock.js';
+export { inspect, type Details, type Inspected, type InspectedStep, type OrderDetails, type TruckDetails, type WorkerDetails } from './inspect.js';
 export { orderKey } from './order-key.js';
 export { DockDoor, type DockDoorOptions, type DoorPlan } from './dock-door.js';
 export { Staging, type StagingOptions } from './staging.js';
@@ -30,5 +31,5 @@ export { TruckYard, yardsOf, type TruckYardOptions } from './yard.js';
 export { PickArea, pickAreasOf, type PickAreaOptions, type PickPlace } from './pick-area.js';
 export type { AppointmentSpec, CrewNeedsSpec, DoorSpec, FleetNeedsSpec, ListedOrder, OperationsSpec, PickAreaSpec, PickOrdersSpec, ShippingSpec, YardSpec } from './spec.js';
 export { assertOperations, validateOperations } from './validate.js';
-export { buildOperations, operationsTimeline, runOperations, validateOperationsKpis, type BuiltOperations } from './build.js';
+export { buildOperations, operationsTimeline, runOperations, validateOperationsKpis, type BuiltOperations, type OperationsBuildOptions } from './build.js';
 export { operationsJsonSchema } from './schema.js';

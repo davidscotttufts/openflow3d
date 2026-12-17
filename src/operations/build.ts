@@ -13,6 +13,7 @@ import { ScenarioError, type ScenarioIssue } from '../scenario/error.js';
 import { validateKpis } from '../scenario/kpicheck.js';
 import { checkDuration } from '../scenario/options.js';
 import type { ScenarioSpec } from '../scenario/spec.js';
+import { type ActivityLog, type RecordActivitiesOptions, recordActivities } from './activities.js';
 import { DockDoor } from './dock-door.js';
 import { ManagedFleet } from './managed-fleet.js';
 import { PickArea } from './pick-area.js';
@@ -32,6 +33,14 @@ export interface BuiltOperations extends BuiltScenario {
   yards: TruckYard[];
   pickAreas: PickArea[];
   shipping: ShipPlan[];
+  /** With the option `activities`: a record of every task. */
+  activities?: ActivityLog;
+}
+
+/** Options for `buildOperations`. */
+export interface OperationsBuildOptions extends BuildOptions {
+  /** Record every task, as `recordActivities` does; the result has it as `activities`. Default false. */
+  activities?: boolean | RecordActivitiesOptions;
 }
 
 /** Booked trucks; each load is made anew, so a list of destinations draws one per load. */
@@ -42,7 +51,7 @@ const booked = (list: AppointmentSpec[] | undefined, sim: Simulation): TruckAppo
  * Build a scenario and its operations into a simulation. Throws a
  * ScenarioError if either is invalid. The scenario file is not changed.
  */
-export function buildOperations(sim: Simulation, scenario: unknown, operations: unknown, options: BuildOptions = {}): BuiltOperations {
+export function buildOperations(sim: Simulation, scenario: unknown, operations: unknown, options: OperationsBuildOptions = {}): BuiltOperations {
   const ops = assertOperations(operations, scenario);
   const inYard = new Set((ops.yards ?? []).flatMap((y) => y.doors));
   const doors: DockDoor[] = [];
@@ -154,25 +163,27 @@ export function buildOperations(sim: Simulation, scenario: unknown, operations: 
       });
     });
   for (const k of ops.kpis ?? []) built.kpis.push(kpiDef(k, built.nodes));
-  return { ...built, operations: ops, doors, fleets, yards, pickAreas, shipping };
+  const { activities } = options;
+  return { ...built, operations: ops, doors, fleets, yards, pickAreas, shipping, ...(activities && { activities: recordActivities(sim, activities === true ? {} : activities) }) };
 }
 
 /** A seekable timeline of a scenario with its operations, as `scenarioTimeline` gives for a scenario alone. */
-export function operationsTimeline(scenario: unknown, operations: unknown, opts: TimelineOptions = {}): Timeline<BuiltOperations> {
+export function operationsTimeline(scenario: unknown, operations: unknown, opts: TimelineOptions & Pick<OperationsBuildOptions, 'activities'> = {}): Timeline<BuiltOperations> {
   assertOperations(operations, scenario);
   const spec = scenario as ScenarioSpec;
-  return new Timeline((sim) => buildOperations(sim, spec, operations), { seed: spec.seed, dt: spec.dt, streams: spec.streams, ...opts });
+  const { activities, ...rest } = opts;
+  return new Timeline((sim) => buildOperations(sim, spec, operations, { activities }), { seed: spec.seed, dt: spec.dt, streams: spec.streams, ...rest });
 }
 
 /** Build and run a scenario with its operations, headless, as `runScenario` does for a scenario alone. */
-export function runOperations(scenario: unknown, operations: unknown, opts: SimulationOptions & { duration?: number } = {}): { sim: Simulation; built: BuiltOperations } {
-  assertKnownKeys(opts, [...SIM_OPTIONS, 'duration'], 'runOperations');
+export function runOperations(scenario: unknown, operations: unknown, opts: SimulationOptions & Pick<OperationsBuildOptions, 'activities'> & { duration?: number } = {}): { sim: Simulation; built: BuiltOperations } {
+  assertKnownKeys(opts, [...SIM_OPTIONS, 'duration', 'activities'], 'runOperations');
   checkDuration(opts?.duration, 'runOperations');
   assertOperations(operations, scenario);
   const spec = scenario as ScenarioSpec;
-  const { duration, ...simOpts } = opts;
+  const { duration, activities, ...simOpts } = opts;
   const sim = new Simulation({ seed: spec.seed, dt: spec.dt, streams: spec.streams, ...simOpts });
-  const built = buildOperations(sim, spec, operations);
+  const built = buildOperations(sim, spec, operations, { activities });
   sim.run(duration ?? spec.duration ?? 3600);
   return { sim, built };
 }
