@@ -1,8 +1,14 @@
 import type { BuiltOperations } from './build.js';
+import type { ShipRecord } from './ship-plan.js';
 
 /** Where an order is. Each comes after the one before. */
 export type OrderStage = 'planned' | 'released' | 'picked' | 'staged' | 'loaded' | 'shipped';
 export const ORDER_STAGES: readonly OrderStage[] = ['planned', 'released', 'picked', 'staged', 'loaded', 'shipped'];
+
+/** The furthest an order has come. */
+export function stageOf(r: ShipRecord): OrderStage {
+  return r.left !== undefined ? 'shipped' : r.loaded !== undefined ? 'loaded' : r.staged !== undefined ? 'staged' : r.picked !== undefined ? 'picked' : r.released !== undefined ? 'released' : 'planned';
+}
 
 /** The orders of one service level, wave or truck. */
 export interface OrderProgress {
@@ -37,9 +43,8 @@ export function orderProgress(site: BuiltOperations, by: 'service' | 'wave' | 't
       const g = by === 'service' ? r.service : by === 'truck' ? r.promised : r.released;
       if (g === undefined) continue;
       const p = group(g);
-      const stage: OrderStage = r.left !== undefined ? 'shipped' : r.loaded !== undefined ? 'loaded' : r.staged !== undefined ? 'staged' : r.picked !== undefined ? 'picked' : r.released !== undefined ? 'released' : 'planned';
       p.total++;
-      p.now[stage]++;
+      p.now[stageOf(r)]++;
       if ((r.left ?? t) > r.shipBy + 1e-9) p.late++;
     }
     const list = [...groups.values()];

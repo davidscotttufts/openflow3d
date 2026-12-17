@@ -242,7 +242,7 @@ Every item here is opt-in and additive: new entry points (`openflow3d/ai`, `open
 
 *Why: people who run a warehouse ask "will this truck leave on time, and if not, what do I do?" The engine can already answer much of that; nothing shows it in those terms.*
 
-Status: stage A is built, on main; so is stage B. The engine's part is an entry point of its own, `openflow3d/operations` (experimental), with a file beside the scenario: the scenario format doesn't change ([docs/operations.md](docs/operations.md)). Everything is opt-in and additive, under the same rules as v1.x. Most screens of this kind work from arithmetic (loads booked against people and forklifts). Here each answer comes from runs that start at the current state, so it carries a spread and can be repeated. Stages are in build order: A and B come first because the later ones draw on them.
+Status: stages A to C are built; of D the equipment viewer is left, and E is next. The engine's part is an entry point of its own, `openflow3d/operations` (experimental), with a file beside the scenario: the scenario format doesn't change ([docs/operations.md](docs/operations.md)). Everything is opt-in and additive, under the same rules as v1.x. Most screens of this kind work from arithmetic (loads booked against people and forklifts). Here each answer comes from runs that start at the current state, so it carries a spread and can be repeated. Stages are in build order: A and B come first because the later ones draw on them.
 
 ### Stage A: the work a warehouse floor does
 - [x] Truck appointments: a list of trucks with booked time, direction, contents and a time to leave by, as data, with early, late and no-show arrivals, and a record of what happened to each
@@ -273,7 +273,7 @@ Status: stage A is built, on main; so is stage B. The engine's part is an entry 
 - [x] Stock view (`stockState`, `<StockView>`, `stockColors`): rack fill by row, one item highlighted and the rest faded, damaged and held stock apart, free places
 - [x] Wave progress (`orderProgress`, `<OrderProgressChart>`) by service level; planned, picked, packed, shipped
 - [x] Inspector (`inspect`, `<Inspector>`) for trucks, people, vehicles and orders as well as loads, reading the ledger
-- [ ] Shift handover: one printable page (where we are, what to do first, doors, late customers, next hours), built from the run
+- [x] Shift handover (`handover`, `handoverPage`, `openflow3d handover`): one printable page (where we are, what to do first, doors, late customers, next hours), built from the run
 - [ ] Equipment viewer with numbered points on the model that pair with a checklist
 
 ### Stage E: in the 3D view

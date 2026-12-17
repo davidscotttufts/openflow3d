@@ -5858,6 +5858,9 @@
       "away?: { person: number; from: number; to?: number; reason?: string; }[]",
       "hours?: { person: number; shifts: [number, number][]; }[]"
     ],
+    "defaultHandoverStrings": [
+      "HandoverStrings"
+    ],
     "Details": [
       "TruckDetails | OrderDetails | WorkerDetails"
     ],
@@ -5996,6 +5999,80 @@
     "handleStaffing": [
       "(m: unknown) => StaffingReply | undefined"
     ],
+    "handover": [
+      "(scenario: unknown, operations: unknown, opts: HandoverOptions) => Handover"
+    ],
+    "Handover": [
+      "doors: DoorState[]",
+      "lateOrders: LateOrder[]",
+      "name?: string",
+      "now: number",
+      "orders: OrderProgress[]",
+      "out: HandoverOut[]",
+      "plan?: Pick<PlanAgainstActual, \"level\" | \"behind\" | \"worst\"> & { done: number; booked: number; }",
+      "tasks: HandoverTask[]",
+      "teams: WorkTeam[]",
+      "trucks: TruckForecast[]",
+      "until: number"
+    ],
+    "HandoverOptions": [
+      "ahead?: number",
+      "now: number",
+      "seed?: number",
+      "seeds?: readonly number[]"
+    ],
+    "HandoverOut": [
+      "from: number",
+      "reason?: string",
+      "to?: number",
+      "what: string"
+    ],
+    "handoverPage": [
+      "(h: Handover, opts?: HandoverPageOptions) => string"
+    ],
+    "HandoverPageOptions": [
+      "formatTime?: (t: number) => string",
+      "orders?: number",
+      "strings?: Partial<HandoverStrings>",
+      "trucks?: number"
+    ],
+    "HandoverStrings": [
+      "ahead: string",
+      "always: string",
+      "at: (time: string) => string",
+      "behind: (n: number, level: string | undefined) => string",
+      "done: (done: number, booked: number) => string",
+      "doorStatus: Record<DoorStatus, string>",
+      "doors: string",
+      "first: string",
+      "head: Record<\"order\" | \"from\" | \"to\" | \"door\" | \"truck\" | \"leaveBy\" | \"loads\" | \"team\" | \"late\" | \"booked\" | \"service\" | \"now\" | \"next\" | \"leaves\" | \"total\" | \"shipBy\" | \"stage\" | \"what\" | \"reason\", string>",
+      "lang: string",
+      "lateOrders: string",
+      "more: (n: number) => string",
+      "moreTrucks: (n: number) => string",
+      "note: string",
+      "notes: string",
+      "nothing: string",
+      "orders: string",
+      "out: string",
+      "short: string",
+      "stages: Record<OrderStage, string>",
+      "task: (t: HandoverTask, time: (s: number) => string) => string",
+      "title: string",
+      "truckNow: Record<\"due\" | \"waiting\" | \"at the door\" | \"left\" | \"missing\", string>",
+      "trucks: (until: string) => string",
+      "where: string",
+      "worst: (n: number, time: string) => string"
+    ],
+    "HandoverTask": [
+      "chance?: number",
+      "count?: number",
+      "door?: string",
+      "from?: number",
+      "kind: \"blocked\" | \"down\" | \"orders\" | \"late\" | \"short\" | \"at risk\"",
+      "to?: number",
+      "what: string"
+    ],
     "HeldUp": [
       "door: string",
       "late: number",
@@ -6046,6 +6123,13 @@
       "before: Chance",
       "change: Change",
       "trucksLate: { before: number; after: number; }"
+    ],
+    "LateOrder": [
+      "id: string",
+      "service: string",
+      "shipBy: number",
+      "stage: OrderStage",
+      "truck?: string"
     ],
     "LateStep": [
       "because: LateCause[]",

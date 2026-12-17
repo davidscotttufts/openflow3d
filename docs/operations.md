@@ -347,6 +347,36 @@ It gives how far `behind` the work is now, when it is `level` again, how often i
 `never` is before the runs stop, and the `worst` point still to come: a site can
 be ahead now and far behind an hour later. `<PlanChart plan={...} />` draws it.
 
+## Shift handover
+
+One page to print for the next shift: where the site stands against its
+bookings, what to do first, each door, the trucks of the next hours, orders that
+are late, work needed against possible, who and what is out, and room for notes.
+
+```sh
+openflow3d handover truck-yard.json --operations truck-yard-operations.json --now 21600 -o handover.html
+```
+
+```ts
+import { handover, handoverPage } from 'openflow3d/operations';
+
+const h = handover(scenario, operations, { now: 21_600, ahead: 4 * 3600 });
+h.tasks; // most pressing first: { kind: 'at risk', what: 'T14', to: 13_380, chance: 0.4 }, …
+const html = handoverPage(h, { formatTime, strings });
+```
+
+What to do first, in this order: trucks held up for two minutes or more because
+the way out is full, doors out of order, trucks that can't be ready in time, orders past their promised
+time, trucks with a chance of 20% or more to leave late, and hours with more
+work than a crew or fleet can do on most days.
+
+What has happened is one run up to `now`, with the scenario's seed or yours; it
+isn't your real site. What is to come is a forecast over 10 runs (`seeds`), so
+chances are rough (20% is two runs of the ten); give more seeds for closer ones.
+It takes some 20 runs of the hours shown, which is half a minute for a site with
+many orders: in a page, do it in a worker. The page lists 14 trucks and 12 late
+orders at most (`trucks`, `orders`) and says how many more there are.
+
 ## Needed against possible
 
 ```sh
