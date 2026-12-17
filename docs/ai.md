@@ -39,6 +39,15 @@ is `node /path/to/openflow3d/bin/openflow3d-mcp.mjs`; changes since rc.8 are und
 | `apply_equipment` | Set scenario nodes from equipment records and return the new scenario, with the records noted for `prove_scenario` and pages |
 | `size_line` | How many stations a line needs for a demand and a process time, with the scenario, its proof and the answer in plain sentences (see [sizing.md](sizing.md)) |
 
+**How the site is run.** `validate_scenario`, `run_scenario`, `check_scenario`,
+`prove_scenario`, `build_scene_page` and each variant of `compare_scenarios`
+take an [operations file](operations.md) beside the scenario, as `operations`
+(the JSON) or `operationsPath`: booked trucks, people picking, orders, shifts
+and charging. Its KPIs are reported with the scenario's, and the provenance has
+its hash (`operationsHash`, or `operationsHashes` by variant). `scenario_schema`
+with `file: "operations"` gives its schema. The other tools run the scenario
+alone. Experimental, like the file format.
+
 Runs are deterministic: the same scenario, seed and duration give the same
 answer, so any figure the assistant quotes can be checked by running it again.
 Every tool result carries `provenance`: the engine version (`engine`), the

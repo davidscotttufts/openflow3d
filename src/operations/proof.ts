@@ -3,6 +3,7 @@ import { Simulation } from '../core/simulation.js';
 import type { EquipmentRecord } from '../scenario/equipment.js';
 import { canonicalJson, scenarioDigest, sha256Hex } from '../scenario/fingerprint.js';
 import { buildOperations, validateOperationsKpis } from './build.js';
+import { buildSite } from './build-site.js';
 import { operationsChecks } from './checks.js';
 import type { OperationsSpec } from './spec.js';
 import { validateOperations } from './validate.js';
@@ -14,10 +15,7 @@ function siteOf(operations: unknown): ProofSite {
     // As for the scenario: without its "$schema", which changes nothing in a run.
     digest: isObject ? scenarioDigest(operations) : sha256Hex(canonicalJson(operations)),
     issues: (scenario) => validateOperations(operations, scenario),
-    build: (sim, spec) => {
-      const built = buildOperations(sim, spec, ops);
-      return { ...built, spec: { ...built.spec, kpis: [...(spec.kpis ?? []), ...(ops.kpis ?? [])] } };
-    },
+    build: (sim, spec) => buildSite(sim, spec, ops),
     kpiIssues: (spec) => {
       const sim = new Simulation({ seed: spec.seed, dt: spec.dt, streams: spec.streams });
       return validateOperationsKpis(sim, buildOperations(sim, spec, ops));

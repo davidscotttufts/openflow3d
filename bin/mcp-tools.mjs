@@ -24,6 +24,13 @@ import { EQUIPMENT_BINDING, applyEquipment, equipmentDigest, validateEquipment }
 import { genericRecords, recordsFor, recordsIn, summary } from './equipment-library.mjs';
 import { FlowMonitor, ScenarioEnv, diffScenarios, evaluateBatch, optimize, proveScenario, sanityChecks, sizeLine, verifyProof } from '../dist/ai/index.js';
 import { runMeasured } from '../dist/scenario/warmup.js';
+import { comparisonOf } from '../dist/scenario/compare.js';
+import { buildOperations, validateOperationsKpis } from '../dist/operations/build.js';
+import { buildSite } from '../dist/operations/build-site.js';
+import { operationsChecks } from '../dist/operations/checks.js';
+import { proveSite } from '../dist/operations/proof.js';
+import { operationsJsonSchema } from '../dist/operations/schema.js';
+import { validateOperations } from '../dist/operations/validate.js';
 import { LINK_LIMITS, LinkError, sceneLink } from '../dist/standalone/link.js';
 import { buildScenePage } from './build-scene.mjs';
 
@@ -101,6 +108,11 @@ const scenarioArg = {
   scenario: { type: 'object', description: 'A scenario (openflow3d scenario JSON, version 1). Give this or `path`, not both.' },
   path: { type: 'string', description: `Path to a scenario .json file, relative to this server's working folder (${ROOT}); list_scenarios lists the ones there. Give this or \`scenario\`, not both.` },
 };
+/** How the site is run, for the tools that can run it (experimental). */
+const operationsArg = {
+  operations: { type: 'object', description: 'How the site is run, beside the scenario: booked trucks, yards, pick areas, orders, shifts and charging (operations file JSON; scenario_schema with file "operations" gives its schema). Its KPIs are reported with the scenario\'s. Give this or `operationsPath`, not both.' },
+  operationsPath: { type: 'string', description: "Path to an operations .json file under this server's working folder. Give this or `operations`, not both." },
+};
 const runArgs = {
   seed: { type: 'integer', description: "Random seed. Default: the scenario's seed." },
   duration: { type: 'number', description: "Seconds to simulate. Default: the scenario's duration, else 3600." },
@@ -120,18 +132,18 @@ const streamsArg = {
 export const TOOLS = [
   {
     name: 'scenario_schema',
-    description: 'The JSON Schema of openflow3d scenario files: nodes (tracks, storage aisles, stations, workstations, sorters, fleets, lifts, docks, palletizers), demand, failures and KPIs. Read it before writing a scenario.',
-    inputSchema: { type: 'object', properties: {} },
+    description: 'The JSON Schema of openflow3d scenario files: nodes (tracks, storage aisles, stations, workstations, sorters, fleets, lifts, docks, palletizers), demand, failures and KPIs. Read it before writing a scenario. With file "operations": the schema of the file beside it that says how the site is run.',
+    inputSchema: { type: 'object', properties: { file: { type: 'string', enum: ['scenario', 'operations'], description: 'Which schema. Default "scenario".' } } },
   },
   {
     name: 'validate_scenario',
     description: 'Check a scenario and list problems with exact JSON paths and suggestions ("did you mean …").',
-    inputSchema: { type: 'object', properties: { ...scenarioArg } },
+    inputSchema: { type: 'object', properties: { ...scenarioArg, ...operationsArg } },
   },
   {
     name: 'run_scenario',
     description: "Run a scenario headless and return its KPIs, every counter, and the busiest parts (utilisation over the measured period). Deterministic.",
-    inputSchema: { type: 'object', properties: { ...scenarioArg, ...runArgs, ...streamsArg, top: { type: 'integer', description: 'How many of the busiest parts to list. Default 8.' } } },
+    inputSchema: { type: 'object', properties: { ...scenarioArg, ...operationsArg, ...runArgs, ...streamsArg, top: { type: 'integer', description: 'How many of the busiest parts to list. Default 8.' } } },
   },
   {
     name: 'compare_scenarios',
@@ -139,7 +151,7 @@ export const TOOLS = [
     inputSchema: {
       type: 'object',
       properties: {
-        variants: { type: 'array', minItems: 2, description: 'Variants: { name, scenario } or { name, path }.', items: { type: 'object' } },
+        variants: { type: 'array', minItems: 2, description: 'Variants: { name, scenario } or { name, path }, each with its own `operations` or `operationsPath` if it has one.', items: { type: 'object' } },
         seed: runArgs.seed,
         duration: runArgs.duration,
         warmup: runArgs.warmup,
@@ -193,7 +205,7 @@ export const TOOLS = [
     name: 'check_scenario',
     description:
       "Run a scenario from time 0 and apply sanity checks: loads conserved, Little's law (load-seconds in the system match the loads' times), keeping up (no growing backlog of loads, open orders, waiting crew tasks or trucks in the yard), no dropped arrivals, utilisation within 0–100%, finite KPIs, every sink reached. Run it after building or editing a scenario, before quoting results.",
-    inputSchema: { type: 'object', properties: { ...scenarioArg, seed: runArgs.seed, duration: runArgs.duration } },
+    inputSchema: { type: 'object', properties: { ...scenarioArg, ...operationsArg, seed: runArgs.seed, duration: runArgs.duration } },
   },
   {
     name: 'explain_bottleneck',
@@ -274,6 +286,7 @@ export const TOOLS = [
       type: 'object',
       properties: {
         ...scenarioArg,
+        ...operationsArg,
         seeds: { type: 'array', items: { type: 'integer' }, description: 'Seeds, one run each; the first is the reference run. Default [1, 2, 3, 4, 5].' },
         duration: runArgs.duration,
         warmup: runArgs.warmup,
@@ -336,6 +349,7 @@ export const TOOLS = [
       type: 'object',
       properties: {
         ...scenarioArg,
+        ...operationsArg,
         seed: runArgs.seed,
         title: { type: 'string', description: 'Title shown on the page. Default: the scenario name.' },
         name: { type: 'string', description: 'File name without .html (letters, digits, - and _; up to 64). Default: from the title, with a short hash of the scenario.' },
@@ -504,6 +518,15 @@ function equipmentLibrary(path) {
   return records;
 }
 
+/** The operations of a call or a variant: the object given, the file named, or undefined. */
+function loadOperations(args) {
+  if (args.operationsPath === undefined) return args.operations;
+  const ops = readJsonUnderRoot(args.operationsPath);
+  // As for a scenario: only a file shaped like one goes further, as errors would reveal what another holds.
+  if (!ops || typeof ops !== 'object' || Array.isArray(ops) || !Object.hasOwn(ops, 'operations')) throw new Error(`operationsPath "${args.operationsPath}": the file does not hold operations (an object with "operations": 1).`);
+  return ops;
+}
+
 function load(args) {
   if (args.scenario && typeof args.scenario === 'object' && !Array.isArray(args.scenario)) return args.scenario;
   if (typeof args.path === 'string') return readScenarioFile(args.path);
@@ -550,6 +573,9 @@ const scenarioGiven = (a, problems) => {
   if (a.scenario === undefined && a.path === undefined) problems.push('Give `scenario` (an object) or `path` (a .json file).');
   else if (a.scenario !== undefined && a.path !== undefined) problems.push('Give `scenario` or `path`, not both: which one to run would be a guess.');
 };
+const operationsOnce = (a, problems) => {
+  if (a.operations !== undefined && a.operationsPath !== undefined) problems.push('Give `operations` or `operationsPath`, not both.');
+};
 const warmupBeforeEnd = (a, problems) => {
   if (a.warmup !== undefined && a.duration !== undefined && a.warmup >= a.duration) problems.push(`warmup: must be less than duration (${a.duration}), got ${a.warmup}`);
 };
@@ -580,6 +606,9 @@ const eachVariant = (a, problems) => {
     if (v.scenario === undefined && v.path === undefined) problems.push(`variants[${i}]: give \`scenario\` or \`path\``);
     if (v.scenario !== undefined && typeOf(v.scenario) !== 'object') problems.push(`variants[${i}].scenario: expected an object, got ${typeOf(v.scenario)}`);
     if (v.path !== undefined && typeof v.path !== 'string') problems.push(`variants[${i}].path: expected a string, got ${typeOf(v.path)}`);
+    if (v.operations !== undefined && typeOf(v.operations) !== 'object') problems.push(`variants[${i}].operations: expected an object, got ${typeOf(v.operations)}`);
+    if (v.operationsPath !== undefined && typeof v.operationsPath !== 'string') problems.push(`variants[${i}].operationsPath: expected a string, got ${typeOf(v.operationsPath)}`);
+    if (v.operations !== undefined && v.operationsPath !== undefined) problems.push(`variants[${i}]: give \`operations\` or \`operationsPath\`, not both`);
     if (v.name !== undefined && typeof v.name !== 'string') problems.push(`variants[${i}].name: expected a string, got ${typeOf(v.name)}`);
     for (const k of Object.keys(v)) if (!VARIANT_KEYS.includes(k)) problems.push(`variants[${i}].${k}: unknown key (a variant takes ${VARIANT_KEYS.join(', ')}${k === 'seed' ? '; give `seed` once, for every variant' : ''})`);
   });
@@ -592,7 +621,7 @@ const eachVariant = (a, problems) => {
     else seen.set(name, i);
   });
 };
-const VARIANT_KEYS = ['name', 'scenario', 'path'];
+const VARIANT_KEYS = ['name', 'scenario', 'path', 'operations', 'operationsPath'];
 const VARIABLE_KEYS = ['name', 'path', 'type', 'min', 'max', 'choices'];
 
 /** Keys that would reach an object's prototype: refused anywhere in the arguments and in variable paths. */
@@ -728,8 +757,8 @@ const seedRange = (a, problems) => {
 
 /** Checks beyond the schema: ranges and relations between arguments, by tool. */
 const RANGES = {
-  validate_scenario: [scenarioGiven],
-  run_scenario: [scenarioGiven, positive('duration'), capDuration(), nonNegative('warmup'), warmupBeforeEnd, nonNegative('top')],
+  validate_scenario: [scenarioGiven, operationsOnce],
+  run_scenario: [scenarioGiven, operationsOnce, positive('duration'), capDuration(), nonNegative('warmup'), warmupBeforeEnd, nonNegative('top')],
   compare_scenarios: [eachVariant, positive('duration'), capDuration(), nonNegative('warmup'), warmupBeforeEnd, atMost('variants', LIMITS.points, 'variants', 'OPENFLOW3D_MCP_MAX_POINTS')],
   capacity_sweep: [
     scenarioGiven,
@@ -750,14 +779,15 @@ const RANGES = {
   show_scenario: [scenarioGiven],
   build_scene_page: [
     scenarioGiven,
+    operationsOnce,
     (a, problems) => {
       if (a.proof !== undefined && (!a.proof || typeof a.proof !== 'object' || Array.isArray(a.proof))) problems.push(`proof: expected a proof object (openflow3d.proof/1), got ${typeOf(a.proof)}`);
       if (a.name !== undefined && !PAGE_NAME.test(a.name)) problems.push(`name: must be 1 to 64 letters, digits, - or _ (starting with a letter or digit), with no folder and no extension, got ${JSON.stringify(a.name)}`);
     },
   ],
   diff_scenarios: [scenarioRefs(['before', 'after'])],
-  check_scenario: [scenarioGiven, positive('duration'), capDuration()],
-  prove_scenario: [scenarioGiven, positive('duration'), capDuration(), nonNegative('warmup'), warmupBeforeEnd, capSeeds, distinctSeeds],
+  check_scenario: [scenarioGiven, operationsOnce, positive('duration'), capDuration()],
+  prove_scenario: [scenarioGiven, operationsOnce, positive('duration'), capDuration(), nonNegative('warmup'), warmupBeforeEnd, capSeeds, distinctSeeds],
   size_line: [],
   list_equipment: [],
   apply_equipment: [
@@ -832,9 +862,9 @@ export function checkArguments(name, args) {
 const RANK = { pass: 0, skip: 0, warn: 1, fail: 2 };
 
 /** Validate a scenario, and set its random streams when the call asks for them. */
-function checked(spec, streams) {
-  const issues = validateScenario(spec);
-  if (issues.length) throw new Error(`The scenario has problems:\n${issues.map((i) => `${i.path}: ${i.message}`).join('\n')}`);
+function checked(spec, streams, ops) {
+  const issues = ops === undefined ? validateScenario(spec) : validateOperations(ops, spec);
+  if (issues.length) throw new Error(`The scenario${ops === undefined ? ' has' : ' with its operations has'} problems:\n${issues.map((i) => `${i.path}: ${i.message}`).join('\n')}`);
   return streams === undefined ? spec : { ...spec, streams };
 }
 
@@ -858,9 +888,9 @@ function warmupWithin(w, end) {
  * argument only: the scenario's own `warmup` field sets where a 3D view starts
  * and changes no figure.
  */
-function measure(spec, { seed, duration, warmup }) {
+function measure(spec, { seed, duration, warmup }, ops) {
   const sim = new Simulation({ seed: seed ?? spec.seed, dt: spec.dt, streams: spec.streams });
-  const built = buildScenario(sim, spec);
+  const built = ops === undefined ? buildScenario(sim, spec) : buildSite(sim, spec, ops);
   const end = endOf(duration, spec);
   const w = warmupWithin(warmup ?? 0, end);
   let before = {};
@@ -879,15 +909,17 @@ function measure(spec, { seed, duration, warmup }) {
 const round = (x) => (Number.isFinite(x) ? Math.round(x * 1000) / 1000 : x);
 
 const toolHandlers = {
-  scenario_schema: () => scenarioJsonSchema,
+  scenario_schema: (a) => (a.file === 'operations' ? operationsJsonSchema : scenarioJsonSchema),
   validate_scenario: (a) => {
-    const issues = validateScenario(load(a));
+    const ops = loadOperations(a);
+    const issues = ops === undefined ? validateScenario(load(a)) : validateOperations(ops, load(a));
     return issues.length ? { valid: false, issues } : { valid: true };
   },
   run_scenario: (a) => {
-    const spec = checked(load(a), a.streams);
+    const ops = loadOperations(a);
+    const spec = checked(load(a), a.streams, ops);
     const t0 = performance.now();
-    const m = measure(spec, a);
+    const m = measure(spec, a, ops);
     return {
       scenario: spec.name ?? null,
       seed: m.sim.seed,
@@ -903,10 +935,18 @@ const toolHandlers = {
   },
   compare_scenarios: (a) => {
     if (!Array.isArray(a.variants) || a.variants.length < 2) throw new Error('Give at least two variants.');
-    const variants = a.variants.map((v, i) => ({ name: v.name ?? `variant ${i + 1}`, scenario: checked(load(v)) }));
+    const variants = a.variants.map((v, i) => ({ name: v.name ?? `variant ${i + 1}`, scenario: checked(load(v), a.streams, loadOperations(v)), operations: loadOperations(v) }));
     const duration = endOf(a.duration, variants[0].scenario);
     if (a.warmup !== undefined) warmupWithin(a.warmup, duration);
-    const cmp = compareScenarios(variants, { seed: a.seed, duration, warmup: a.warmup, streams: a.streams });
+    if (variants.some((v) => v.operations !== undefined)) {
+      // One seed for all, as compareScenarios takes it.
+      const seed = a.seed ?? variants[0].scenario.seed ?? 1;
+      const results = variants.map((v) => ({ name: v.name, kpis: measure(v.scenario, { seed, duration, warmup: a.warmup }, v.operations).kpis }));
+      const kpis = Object.keys(results[0].kpis);
+      const cmp = comparisonOf(kpis, results.map((r) => ({ name: r.name, values: kpis.map((k) => r.kpis[k] ?? Number.NaN) })));
+      return { kpis, runs: cmp.runs.map((r) => ({ name: r.name, values: r.values.map(round) })), table: cmp.table() };
+    }
+    const cmp = compareScenarios(variants.map(({ name, scenario }) => ({ name, scenario })), { seed: a.seed, duration, warmup: a.warmup, streams: a.streams });
     return { kpis: cmp.kpis, runs: cmp.runs.map((r) => ({ name: r.name, values: r.values.map(round) })), table: cmp.table() };
   },
   capacity_sweep: async (a) => {
@@ -948,11 +988,13 @@ const toolHandlers = {
     };
   },
   build_scene_page: (a) => {
-    const spec = checked(load(a));
+    const operations = loadOperations(a);
+    if (operations !== undefined && a.proof !== undefined) throw new Error('proof: a page with operations can\'t show a proof yet; leave one of them out.');
+    const spec = checked(load(a), undefined, operations);
     const scenario = a.seed === undefined ? spec : { ...spec, seed: a.seed };
     const title = a.title ?? scenario.name ?? 'Simulation';
     const slug = String(title).toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 48) || 'scene';
-    const name = a.name ?? `${slug}-${hashOf(scenario)}`;
+    const name = a.name ?? `${slug}-${hashOf(operations === undefined ? scenario : [scenario, operations])}`;
     // The records the scenario's equipment notes name go in the page, shown when a node is clicked.
     const { used, missing } = scenario.equipment?.length || a.library !== undefined ? recordsFor(scenario, equipmentLibrary(a.library)) : { used: [], missing: [] };
     // A proof is checked before it goes in a page: its digests, and its reference run repeated here.
@@ -964,7 +1006,7 @@ const toolHandlers = {
       const r = verifyProof(scenario, proof, { full: false });
       if (!r.ok) throw new Error(`proof: it does not hold for this scenario${a.seed !== undefined ? ` (with seed ${a.seed}, it is another scenario)` : ''}: ${r.problems.join(' ')}`);
     }
-    const page = buildScenePage({ scenario, title, view: { autoplay: true }, equipment: used, ...(proof ? { proof } : {}) });
+    const page = buildScenePage({ scenario, operations, title, view: { autoplay: true }, equipment: used, ...(proof ? { proof } : {}) });
     const html = page.html;
     const warnings = [...page.warnings, ...missing.map((m) => `equipment record ${m} is not in ${a.library ?? 'the generic library'}; give its library as \`library\``)];
     const bytes = Buffer.byteLength(html);
@@ -1020,11 +1062,13 @@ const toolHandlers = {
     return { changes: changes.length, diff: changes };
   },
   prove_scenario: (a) => {
-    const spec = checked(load(a));
+    const ops = loadOperations(a);
+    const spec = checked(load(a), undefined, ops);
     // A scenario set from equipment records is proved with its library, so the proof checks the records.
     const equipment = spec.equipment?.length || a.library !== undefined ? equipmentLibrary(a.library) : undefined;
     // The scenario's own duration is held to the server's limit too, as every other run tool does.
-    return proveScenario(spec, { seeds: a.seeds, duration: endOf(a.duration, spec), warmup: a.warmup, references: a.references, equipment });
+    const opts = { seeds: a.seeds, duration: endOf(a.duration, spec), warmup: a.warmup, references: a.references, equipment };
+    return ops === undefined ? proveScenario(spec, opts) : proveSite(spec, ops, opts);
   },
   list_equipment: (a) => {
     const records = equipmentLibrary(a.library);
@@ -1053,11 +1097,12 @@ const toolHandlers = {
     return { stations: r.stations, arithmetic: r.arithmetic, answer: r.answer, trials: r.trials, scenario: r.scenario, proof: r.proof };
   },
   check_scenario: (a) => {
-    const spec = checked(load(a));
+    const ops = loadOperations(a);
+    const spec = checked(load(a), undefined, ops);
     const sim = new Simulation({ seed: a.seed ?? spec.seed, dt: spec.dt, streams: spec.streams });
-    const built = buildScenario(sim, spec);
+    const built = ops === undefined ? buildScenario(sim, spec) : buildOperations(sim, spec, ops);
     // KPIs on names nothing records read 0 for ever: a warning, as `openflow3d check` gives it.
-    const kpiIssues = validateKpis(sim, built);
+    const kpiIssues = ops === undefined ? validateKpis(sim, built) : validateOperationsKpis(sim, built);
     const kpiCheck = kpiIssues.length
       ? { name: 'KPI names', status: 'warn', detail: kpiIssues.map((i) => `${i.path}: ${i.message}`).join('; ') }
       : { name: 'KPI names', status: 'pass', detail: 'Every KPI reads something the simulation records.' };
@@ -1066,7 +1111,7 @@ const toolHandlers = {
     const kpis = Object.fromEntries(built.kpis.map((k) => [k.name, k.value(sim)]));
     // The run's checks, with the static ones (destinations nothing leads to, on any track; a coarse dt) folded in.
     const checks = [kpiCheck, ...sanityChecks(sim, monitor, kpis)];
-    for (const c of staticChecks(spec)) {
+    for (const c of ops === undefined ? staticChecks(spec) : operationsChecks(spec, ops)) {
       const i = checks.findIndex((x) => x.name === c.name);
       if (i < 0) checks.push(c);
       else if ((RANK[c.status] ?? 0) > (RANK[checks[i].status] ?? 0)) checks[i] = c;
@@ -1219,8 +1264,20 @@ const toolHandlers = {
  */
 export function provenance(name, args) {
   const p = { engine: VERSION, tool: name };
-  if (name === 'compare_scenarios' && Array.isArray(args.variants)) p.scenarioHashes = Object.fromEntries(args.variants.map((v, i) => [v?.name ?? `variant ${i + 1}`, scenarioHash(v ?? {})]));
-  else if (name === 'diff_scenarios') {
+  const operationsHash = (x) => {
+    try {
+      return hashOf(loadOperations(x));
+    } catch {
+      return null;
+    }
+  };
+  const hasOperations = (x) => x?.operations !== undefined || x?.operationsPath !== undefined;
+  if (hasOperations(args)) p.operationsHash = operationsHash(args);
+  if (name === 'compare_scenarios' && Array.isArray(args.variants)) {
+    const named = args.variants.map((v, i) => [v?.name ?? `variant ${i + 1}`, v ?? {}]);
+    p.scenarioHashes = Object.fromEntries(named.map(([n, v]) => [n, scenarioHash(v)]));
+    if (args.variants.some(hasOperations)) p.operationsHashes = Object.fromEntries(named.filter(([, v]) => hasOperations(v)).map(([n, v]) => [n, operationsHash(v)]));
+  } else if (name === 'diff_scenarios') {
     const one = (x) => (x && typeof x === 'object' && x.path !== undefined ? scenarioHash({ path: x.path }) : x && typeof x === 'object' && x.scenario !== undefined ? scenarioHash({ scenario: x.scenario }) : hashOf(x));
     p.scenarioHashes = { before: one(args.before), after: one(args.after) };
   } else if (args.scenario !== undefined || args.path !== undefined) p.scenarioHash = scenarioHash(args);
