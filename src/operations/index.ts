@@ -13,6 +13,7 @@ export type { Chance } from './chance.js';
 export { workByHour, type WorkByHour, type WorkByHourOptions, type WorkHour, type WorkTeam } from './work-by-hour.js';
 export { forecastTrucks, type ForecastTrucksOptions, type TruckForecast, type TrucksForecast } from './truck-forecast.js';
 export { applyChanges, tryChanges, type Change, type ChangeResult, type Plan, type TryChangesOptions, type TryChangesResult } from './try-changes.js';
+export { whyLate, type LateCause, type LateFix, type LateStep, type LateTruck, type HeldUp, type WhyLate, type WhyLateOptions } from './why-late.js';
 export { orderKey } from './order-key.js';
 export { DockDoor, type DockDoorOptions, type DoorPlan } from './dock-door.js';
 export { Staging, type StagingOptions } from './staging.js';

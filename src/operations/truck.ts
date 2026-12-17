@@ -57,6 +57,8 @@ export interface TruckVisit {
   door?: string;
   /** Reached the yard. */
   arrived?: number;
+  /** Its door was free and it began to back up to it. */
+  called?: number;
   /** Stood at the door, ready to be unloaded or loaded. */
   docked?: number;
   /** The last load came off it. */

@@ -8,7 +8,7 @@ import { type PairedDifference, pairResults } from '../scenario/replicate.js';
 import type { FailureSpec, ScenarioSpec } from '../scenario/spec.js';
 import { type BuiltOperations, buildOperations } from './build.js';
 import type { AppointmentSpec, OperationsSpec } from './spec.js';
-import type { TruckVisit } from './truck.js';
+import { bookedTrucks, isLate } from './booked.js';
 import { assertOperations, validateOperations } from './validate.js';
 
 /** One thing to do differently. Times are seconds of simulated time. */
@@ -179,14 +179,8 @@ function measure(scenario: ScenarioSpec, operations: OperationsSpec, seed: numbe
     if (!kpis.some((k) => k.name === name)) kpis.push({ name, value });
   };
 
-  const due: { visit: TruckVisit | undefined; leaveBy: number }[] = [];
-  const trucks = (at: string, list: AppointmentSpec[] | undefined, visits: readonly TruckVisit[]) => {
-    const by = new Map(visits.map((v) => [v.id, v]));
-    (list ?? []).forEach((a, i) => a.leaveBy !== undefined && a.leaveBy <= end && due.push({ visit: by.get(a.id ?? `${at}/${i + 1}`), leaveBy: a.leaveBy }));
-  };
-  for (const d of built.doors) trucks(d.id, operations.docks?.[d.id]?.appointments, d.visits);
-  for (const y of built.yards) trucks(y.id, operations.yards!.find((x) => x.id === y.id)!.appointments, y.visits);
-  if (due.length) figure('Trucks late', due.filter(({ visit: v, leaveBy }) => !v?.noShow && (v?.left ?? Infinity) > leaveBy + 1e-9).length);
+  const due = bookedTrucks(built, operations).filter((b) => b.a.leaveBy !== undefined && b.a.leaveBy <= end);
+  if (due.length) figure('Trucks late', due.filter(isLate).length);
 
   for (const t of built.nodes.values()) {
     if (!(t instanceof Crew || t instanceof Fleet)) continue;

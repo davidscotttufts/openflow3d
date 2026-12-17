@@ -5933,6 +5933,12 @@
       "seeds?: readonly number[]",
       "until?: number"
     ],
+    "HeldUp": [
+      "door: string",
+      "late: number",
+      "seconds: number",
+      "truck: string"
+    ],
     "ImportIssue": [
       "file: \"orders\" | \"trucks\"",
       "line: number",
@@ -5958,6 +5964,33 @@
       "problems: ScenarioIssue[]",
       "start?: string",
       "trucks: { rows: number; used: number; }"
+    ],
+    "LateCause": [
+      "{ what: \"truck\"; truck: string; door: string; seconds: number; } | { what: \"closed\"; door: string; seconds: number; reason: string; } | { what: \"down\"; door: string; seconds: number; } | { what: \"full\"; place: string; seconds: number; } | { what: \"order\"; order: string; placed: number; released?: number; picked?: number; staged?: number; loaded?: number; } | { what: \"team\"; team: string; seconds: number; }"
+    ],
+    "LateFix": [
+      "after: Chance",
+      "before: Chance",
+      "change: Change",
+      "trucksLate: { before: number; after: number; }"
+    ],
+    "LateStep": [
+      "because: LateCause[]",
+      "from: number",
+      "least: number",
+      "lost: number",
+      "step: \"wait\" | \"dock\" | \"load\" | \"arrive\" | \"unload\"",
+      "to: number"
+    ],
+    "LateTruck": [
+      "booked?: number",
+      "door?: string",
+      "id: string",
+      "late?: number",
+      "leaveBy?: number",
+      "left?: number",
+      "spare?: number",
+      "steps: LateStep[]"
     ],
     "LinkedLoad": [
       "broughtBy?: string",
@@ -6312,6 +6345,7 @@
     "TruckVisit": [
       "arrived?: number",
       "booked?: number",
+      "called?: number",
       "docked?: number",
       "door?: string",
       "emptied?: number",
@@ -6368,6 +6402,24 @@
       "reason?: string",
       "to?: number",
       "vehicle: number"
+    ],
+    "whyLate": [
+      "(scenario: unknown, operations: unknown, opts?: WhyLateOptions) => WhyLate | undefined"
+    ],
+    "WhyLate": [
+      "chain: LateTruck[]",
+      "fixes: LateFix[]",
+      "heldUp: HeldUp[]",
+      "orders?: { behind: number; late: number; }",
+      "seed: number",
+      "tried: Change[]"
+    ],
+    "WhyLateOptions": [
+      "duration?: number",
+      "fixes?: boolean",
+      "seed?: number",
+      "seeds?: readonly number[]",
+      "truck?: string"
     ],
     "workByHour": [
       "(scenario: unknown, operations?: unknown, opts?: WorkByHourOptions) => WorkByHour"
