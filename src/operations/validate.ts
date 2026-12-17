@@ -1,5 +1,6 @@
 import { type Dist, checkDist, mean } from '../core/dist.js';
 import { ScenarioError, type ScenarioIssue } from '../scenario/error.js';
+import { badShifts } from '../core/shifts.js';
 import { SCENARIO_LIMITS as L } from '../scenario/limits.js';
 import type { ScenarioSpec } from '../scenario/spec.js';
 import { validateScenario } from '../scenario/validate.js';
@@ -231,7 +232,16 @@ export function validateOperations(input: unknown, scenario: unknown): ScenarioI
   for (const [c, o] of Object.entries(isObj(input.crews) ? input.crews : {})) {
     const n = spec.nodes.find((x) => x.id === c);
     if (n?.type !== 'crew') ref(c, `crews.${c}`, ['crew']);
-    else if (fields(o, { away: any }, `crews.${c}`)) awayTimes(o.away, `crews.${c}.away`, 'person', n.size ?? 1);
+    else if (fields(o, { hours: any, away: any }, `crews.${c}`)) {
+      awayTimes(o.away, `crews.${c}.away`, 'person', n.size ?? 1);
+      const had = new Set<unknown>();
+      each(o.hours, `crews.${c}.hours`, (h, p) => {
+        if (!fields(h, { person: must((x) => Number.isInteger(x) && (x as number) >= 0, 'a whole number, from 0'), shifts: badShifts }, p, ['person', 'shifts'])) return;
+        if (isNum(h.person) && h.person >= (n.size ?? 1)) err(`${p}.person`, `must be at most ${(n.size ?? 1) - 1}: there are ${n.size ?? 1}, counted from 0`);
+        if (had.has(h.person)) err(`${p}.person`, `person ${String(h.person)} is listed twice`);
+        had.add(h.person);
+      });
+    }
   }
 
   if (input.stock !== undefined && !isObj(input.stock)) err('stock', 'must be an object, by the id of a storage aisle');

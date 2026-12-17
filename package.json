@@ -64,6 +64,10 @@
       "types": "./dist/operations/react/index.d.ts",
       "import": "./dist/operations/react/index.js"
     },
+    "./operations/worker": {
+      "types": "./dist/operations/worker.d.ts",
+      "import": "./dist/operations/worker.js"
+    },
     "./operations/three": {
       "types": "./dist/operations/three.d.ts",
       "import": "./dist/operations/three.js"
@@ -83,9 +87,11 @@
   "sideEffects": [
     "./dist/core/policies.js",
     "./dist/core/learned.js",
+    "./dist/operations/worker.js",
     "./dist/standalone/*",
     "./src/core/policies.ts",
-    "./src/core/learned.ts"
+    "./src/core/learned.ts",
+    "./src/operations/worker.ts"
   ],
   "scripts": {
     "build": "tsc -p tsconfig.build.json && node scripts/build-standalone.mjs",

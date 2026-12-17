@@ -73,7 +73,7 @@ export interface BuildOptions {
   /** Makes a truck dock in place of the plain one, from the options it would get; return undefined for the plain one. */
   dock?: (sim: Simulation, options: TruckDockOptions) => TruckDock | undefined;
   /** More options for a crew, on top of what the scenario gives. */
-  crew?: (id: string) => Pick<CrewOptions, 'away'> | undefined;
+  crew?: (id: string) => Pick<CrewOptions, 'away' | 'hours'> | undefined;
   /** Makes a fleet in place of the plain one, likewise. */
   fleet?: (sim: Simulation, options: FleetOptions) => Fleet | undefined;
 }

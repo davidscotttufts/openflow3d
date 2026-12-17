@@ -135,7 +135,7 @@ function worker(site: BuiltOperations, id: string, most: number): WorkerDetails 
   if (m && node instanceof Crew && m[2] === 'person' && node.members[i]) {
     const p = node.members[i];
     now = node.sim.time;
-    base = { kind: 'worker', id, worker: 'person', status: p.state === 'off' && node.onShift(now) ? 'away' : p.state, walked: p.walked };
+    base = { kind: 'worker', id, worker: 'person', status: p.state === 'off' && node.personOnShift(i, now) ? 'away' : p.state, walked: p.walked };
   } else if (m && node instanceof Fleet && m[2] === 'vehicle' && node.vehicles[i]) {
     const v = node.vehicles[i];
     now = node.sim.time;

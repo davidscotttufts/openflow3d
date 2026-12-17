@@ -25,6 +25,8 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
   - `orderProgress` and `<OrderProgressChart>`: how far the orders are, by service level, wave or truck.
   - Stock held back: `stock` in the operations file takes a share of the loads in a storage aisle, or some items, out of picking ("damaged", "quality check"), until a time or for good. `StorageAisle` has `hold`, `unhold`, `heldFor` and `freePlaces`. `stockState`, `<StockView>` and `stockColors` show the racks place by place, with held stock apart and one item standing out.
   - `inspect` and `<Inspector>`: all about one truck, order, person or vehicle, with links from one to the other. `buildOperations`, `runOperations` and `operationsTimeline` take `activities: true` to record the tasks it lists. `<TruckLists>` has `onSelect`.
+  - Hours of one person: `crews.<id>.hours` in the operations file, `hours` in `CrewOptions`, and the change `{ "hours": "pickers/person/2", "shifts": [[21600, 50400]] }` for `tryChanges`.
+  - `<StaffingChart>`: who works when, as bars to drag. `staffingInWorker` works out what each drag would do in a worker (`openflow3d/operations/worker`). As data: `staffing` and `compareStaffing`.
   - `TruckDock.blocked` and `DockDoor.work`.
   - `ShipRecord.promised`: the truck an order was first planned on.
   - `TruckVisit.called`: when a truck's door was free.

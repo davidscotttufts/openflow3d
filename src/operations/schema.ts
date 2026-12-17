@@ -82,7 +82,7 @@ export const operationsJsonSchema: Record<string, unknown> = {
     crews: {
       type: 'object',
       description: 'By the id of a crew in the scenario.',
-      additionalProperties: closed([], { away: away('person', 'Times one person isn\'t there, on top of the crew\'s shifts.') }),
+      additionalProperties: closed([], { hours: list(closed(['person', 'shifts'], { person: { type: 'integer', minimum: 0, description: 'From 0.' }, shifts: { type: 'array', minItems: 1, items: { type: 'array', minItems: 2, maxItems: 2, items: { type: 'number', minimum: 0, maximum: 86400 } }, description: '[start, end] seconds of the day.' } }), 'Shifts of one person, in place of the crew\'s.'), away: away('person', 'Times one person isn\'t there, on top of the crew\'s shifts.') }),
     },
     stock: {
       type: 'object',

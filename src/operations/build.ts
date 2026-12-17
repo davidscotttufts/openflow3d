@@ -73,7 +73,7 @@ export function buildOperations(sim: Simulation, scenario: unknown, operations: 
       doors.push(door);
       return door;
     },
-    crew: (id) => ({ ...options.crew?.(id), ...(ops.crews && Object.hasOwn(ops.crews, id) && { away: ops.crews[id]!.away?.map(({ reason: _, ...a }) => a) }) }),
+    crew: (id) => ({ ...options.crew?.(id), ...(ops.crews && Object.hasOwn(ops.crews, id) && { hours: ops.crews[id]!.hours, away: ops.crews[id]!.away?.map(({ reason: _, ...a }) => a) }) }),
     fleet: (s, o) => {
       const own = options.fleet?.(s, o);
       const f = ops.fleets && Object.hasOwn(ops.fleets, o.id) ? ops.fleets[o.id]! : undefined;

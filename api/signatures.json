@@ -100,7 +100,7 @@
       "position?: Vec3"
     ],
     "BuildOptions": [
-      "crew?: (id: string) => Pick<CrewOptions, \"away\"> | undefined",
+      "crew?: (id: string) => Pick<CrewOptions, \"away\" | \"hours\"> | undefined",
       "dock?: (sim: Simulation, options: TruckDockOptions) => TruckDock | undefined",
       "fleet?: (sim: Simulation, options: FleetOptions) => Fleet | undefined",
       "policy?: (kind: PolicyKind, id: string) => object | undefined"
@@ -292,6 +292,7 @@
       "id: string",
       "members: readonly CrewMember[]",
       "onShift: (t: number) => boolean",
+      "personOnShift: (person: number, t: number) => boolean",
       "policy: CrewPolicy",
       "poseOf: (_load: Load, out: Pose) => Pose",
       "present: (person: number) => boolean",
@@ -327,6 +328,7 @@
       "breaks?: { after: number; length: number; }",
       "fatigue?: number",
       "home: Vec3",
+      "hours?: readonly { person: number; shifts: [number, number][]; }[]",
       "id: string",
       "learning?: { first: number; halfLife: number; }",
       "policy?: CrewPolicy",
@@ -5840,14 +5842,21 @@
       "share: number"
     ],
     "Change": [
-      "{ add: string; count?: number; from?: number; to?: number; } | { out: string; from?: number; to?: number; reason?: string; } | { shift: string; by: number; } | { truck: string; at?: number; leaveBy?: number; doors?: string[]; cancel?: boolean; }"
+      "{ add: string; count?: number; from?: number; to?: number; } | { out: string; from?: number; to?: number; reason?: string; } | { shift: string; by: number; } | { hours: string; shifts: [number, number][]; } | { truck: string; at?: number; leaveBy?: number; doors?: string[]; cancel?: boolean; }"
     ],
     "ChangeResult": [
       "differences: PairedDifference[]",
       "name: string"
     ],
+    "compareStaffing": [
+      "(scenario: unknown, operations: unknown, changes: readonly Change[], opts?: CompareStaffingOptions) => StaffingResult"
+    ],
+    "CompareStaffingOptions": [
+      "seeds?: readonly number[]"
+    ],
     "CrewNeedsSpec": [
-      "away?: { person: number; from: number; to?: number; reason?: string; }[]"
+      "away?: { person: number; from: number; to?: number; reason?: string; }[]",
+      "hours?: { person: number; shifts: [number, number][]; }[]"
     ],
     "Details": [
       "TruckDetails | OrderDetails | WorkerDetails"
@@ -5983,6 +5992,9 @@
       "seed?: number",
       "seeds?: readonly number[]",
       "until?: number"
+    ],
+    "handleStaffing": [
+      "(m: unknown) => StaffingReply | undefined"
     ],
     "HeldUp": [
       "door: string",
@@ -6191,7 +6203,7 @@
     ],
     "OperationsBuildOptions": [
       "activities?: boolean | RecordActivitiesOptions",
-      "crew?: (id: string) => Pick<CrewOptions, \"away\"> | undefined",
+      "crew?: (id: string) => Pick<CrewOptions, \"away\" | \"hours\"> | undefined",
       "dock?: (sim: Simulation, options: TruckDockOptions) => TruckDock | undefined",
       "fleet?: (sim: Simulation, options: FleetOptions) => Fleet | undefined",
       "policy?: (kind: PolicyKind, id: string) => object | undefined"
@@ -6472,6 +6484,42 @@
       "step: () => void",
       "truck: (id: string) => LinkedTruck | undefined"
     ],
+    "StaffCrew": [
+      "id: string",
+      "people: StaffMember[]"
+    ],
+    "staffing": [
+      "(scenario: unknown, operations: unknown, changes?: readonly Change[]) => StaffCrew[]"
+    ],
+    "staffingInWorker": [
+      "(make: () => StaffingWorker, opts?: CompareStaffingOptions) => { compare(scenario: unknown, operations: unknown, changes: readonly Change[]): Promise<StaffingResult | undefined>; dispose(): void; }"
+    ],
+    "StaffingReply": [
+      "{ staffing: number; result: StaffingResult; } | { staffing: number; error: string; }"
+    ],
+    "StaffingRequest": [
+      "changes: readonly Change[]",
+      "operations: unknown",
+      "scenario: unknown",
+      "seeds?: readonly number[]",
+      "staffing: number"
+    ],
+    "StaffingResult": [
+      "after: WorkTeam[]",
+      "before: WorkTeam[]",
+      "differences: PairedDifference[]"
+    ],
+    "StaffingWorker": [
+      "addEventListener: (type: \"message\" | \"error\", fn: (e: { data?: unknown; message?: string; }) => void) => void",
+      "postMessage: (m: unknown) => void",
+      "terminate: () => void"
+    ],
+    "StaffMember": [
+      "away: { from: number; to?: number; reason?: string; }[]",
+      "id: string",
+      "own: boolean",
+      "shifts: [number, number][]"
+    ],
     "Staging": [
       "new (sim: Simulation, id: string, frame: Frame, o: StagingOptions) => Staging",
       "accept: () => void",
@@ -6729,6 +6777,9 @@
     "defaultPlanChartStrings": [
       "PlanChartStrings"
     ],
+    "defaultStaffingChartStrings": [
+      "StaffingChartStrings"
+    ],
     "defaultStockViewStrings": [
       "StockViewStrings"
     ],
@@ -6845,6 +6896,41 @@
       "site: Site",
       "view?: ViewLike"
     ],
+    "StaffingChart": [
+      "(props: StaffingChartProps) => JSX.Element"
+    ],
+    "StaffingChartProps": [
+      "className?: string",
+      "compare?: (scenario: unknown, operations: unknown, changes: readonly Change[]) => Promise<StaffingResult | undefined>",
+      "formatTime?: (t: number) => string",
+      "onChanges?: (changes: Change[]) => void",
+      "operations: unknown",
+      "scenario: unknown",
+      "snap?: number",
+      "strings?: Partial<StaffingChartStrings>",
+      "style?: CSSProperties",
+      "width?: number"
+    ],
+    "StaffingChartStrings": [
+      "asIs: string",
+      "away: string",
+      "bar: (person: string, from: string, to: string) => string",
+      "before: string",
+      "changed: string",
+      "clear: string",
+      "difference: string",
+      "failed: (why: string) => string",
+      "figure: string",
+      "hours: string",
+      "keyboardHelp: string",
+      "needed: string",
+      "noChanges: string",
+      "possible: string",
+      "reset: string",
+      "same: string",
+      "title: string",
+      "working: string"
+    ],
     "StockView": [
       "(props: StockViewProps) => JSX.Element"
     ],
@@ -6900,6 +6986,7 @@
       "unloaded: (n: number) => string"
     ]
   },
+  "./operations/worker": {},
   "./operations/three": {
     "doorMarkers": [
       "(site: BuiltOperations | (() => BuiltOperations), opts?: { status?: Partial<Record<DoorStatus, string>>; late?: string; }) => () => ViewMarker[]"

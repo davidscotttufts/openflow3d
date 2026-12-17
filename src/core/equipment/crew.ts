@@ -1,5 +1,5 @@
 import { type DecisionContext, decisionContext } from '../policy.js';
-import { overlappingShifts } from '../shifts.js';
+import { badShifts, overlappingShifts } from '../shifts.js';
 import { shortestTree } from '../shortest.js';
 import type { BusySource, FlowNode, Load, LoadSize } from '../load.js';
 import type { Pose, Vec3 } from '../math.js';
@@ -37,6 +37,8 @@ export interface CrewOptions {
    * them people finish their task and go off. Default: always.
    */
   shifts?: [number, number][];
+  /** Shifts of one person (by index), in place of the crew's. */
+  hours?: readonly { person: number; shifts: [number, number][] }[];
   /**
    * Times one person (by index) isn't there, in seconds of simulated time, on
    * top of the shifts: someone who comes later, leaves early or is off sick.
@@ -185,7 +187,7 @@ export class Crew implements FlowNode, BusySource {
     opts: CrewOptions,
   ) {
     this.id = assertId('Crew', opts);
-    warnUnknownKeys((m) => sim.warn(m), `Crew "${opts.id}"`, opts, ['id', 'home', 'size', 'speed', 'route', 'returnHome', 'policy', 'shifts', 'away', 'breaks', 'fatigue', 'learning', 'skills', 'walkGraph']);
+    warnUnknownKeys((m) => sim.warn(m), `Crew "${opts.id}"`, opts, ['id', 'home', 'size', 'speed', 'route', 'returnHome', 'policy', 'shifts', 'hours', 'away', 'breaks', 'fatigue', 'learning', 'skills', 'walkGraph']);
     const id = opts.id;
     const warn = (m: string) => sim.warn(m);
     assertPoint(id, 'home', opts.home, true);
@@ -272,33 +274,54 @@ export class Crew implements FlowNode, BusySource {
       assertNonNegative(id, `${f}.to`, a.to);
       if (a.to !== undefined && a.to <= a.from) throw new RangeError(`"${id}": ${f}.to must be after from (got ${a.to} for ${a.from})`);
     });
+    for (const [i, h] of (opts.hours ?? []).entries()) {
+      if (!h || !Number.isInteger(h.person) || !this.people[h.person]) throw new RangeError(`"${id}": hours[${i}].person must be from 0 to ${n - 1} (got ${JSON.stringify(h?.person)})`);
+      const bad = badShifts(h.shifts);
+      if (bad) throw new RangeError(`"${id}": hours[${i}].shifts ${bad}`);
+    }
     // People start off if the run starts when they aren't there.
     for (const p of this.people) if (this.offUntil(p, sim.time) !== null) this.goOff(p);
   }
 
-  /** True if `t` is inside a shift (always, without shifts). */
+  /** The shifts of one person, or the crew's; undefined without any. */
+  private shiftsOf(person: number): [number, number][] | undefined {
+    return this.opts.hours?.find((h) => h.person === person)?.shifts ?? this.opts.shifts;
+  }
+
+  /** True if `t` is inside a shift of the crew (always, without shifts). */
   onShift(t: number): boolean {
-    const sh = this.opts.shifts;
+    return this.personOnShift(-1, t);
+  }
+
+  /** The same for one person, who may have `hours` of their own. */
+  personOnShift(person: number, t: number): boolean {
+    const sh = this.shiftsOf(person);
     if (!sh?.length) return true;
     const tod = ((t % 86400) + 86400) % 86400;
     return sh.some(([a, b]) => (a <= b ? tod >= a && tod < b : tod >= a || tod < b));
   }
 
   /** The next shift start after `t`. */
-  private nextShiftStart(t: number): number {
+  private nextShiftStart(t: number, person: number): number {
     const day = Math.floor(t / 86400) * 86400;
     let best = Infinity;
-    for (const [a] of this.opts.shifts ?? []) for (const d of [day, day + 86400]) if (d + a > t && d + a < best) best = d + a;
+    for (const [a] of this.shiftsOf(person) ?? []) for (const d of [day, day + 86400]) if (d + a > t && d + a < best) best = d + a;
     return best;
+  }
+
+  /** Is anyone ever not there? */
+  private get timed(): boolean {
+    const o = this.opts;
+    return !!(o.shifts?.length || o.hours?.length || o.away?.length);
   }
 
   /** When a person who isn't there at `t` is back (Infinity: never), or null if they are there. */
   private offUntil(p: Person, t: number): number | null {
-    if (!this.opts.shifts?.length && !this.opts.away?.length) return null;
+    if (!this.timed) return null;
     let back = t;
     for (;;) {
       const a = this.opts.away?.find((x) => x.person === p.index && back >= x.from && back < (x.to ?? Infinity));
-      const next = a ? (a.to ?? Infinity) : this.onShift(back) ? back : this.nextShiftStart(back);
+      const next = a ? (a.to ?? Infinity) : this.personOnShift(p.index, back) ? back : this.nextShiftStart(back, p.index);
       if (next === back) return back === t ? null : back;
       if (next === Infinity) return next;
       back = next;
@@ -623,7 +646,7 @@ export class Crew implements FlowNode, BusySource {
     // exist: ask again each step. (Without one they never do.)
     if (this.policy && this.queue.length) for (const p of this.people) if (p.state === 'idle' && this.queue.length) this.next(p);
     // At the end of a shift, people with nothing to do go off.
-    if (this.opts.shifts?.length || this.opts.away?.length) for (const p of this.people) if (p.state === 'idle' && this.offUntil(p, t) !== null) this.goOff(p);
+    if (this.timed) for (const p of this.people) if (p.state === 'idle' && this.offUntil(p, t) !== null) this.goOff(p);
     for (const p of this.people) if (p.state === 'walking') this.place(p, t);
   }
 

@@ -7,6 +7,12 @@ function parts([a, b]: readonly [number, number]): [number, number][] {
   return out.filter(([x, y]) => y > x);
 }
 
+/** What is wrong with a list of shifts, or null. */
+export function badShifts(list: unknown): string | null {
+  if (!(Array.isArray(list) && list.length && list.every((x) => Array.isArray(x) && x.length === 2 && x.every((v) => typeof v === 'number' && v >= 0 && v <= 86400) && x[0] !== x[1]))) return 'must be a list of [start, end] seconds of the day, each from 0 to 86400 and not the same';
+  return overlappingShifts(list as [number, number][]) ? 'must not cover the same time of day twice' : null;
+}
+
 /**
  * The first pair of shifts that cover the same time of day, as indices, or
  * null. Shifts that only touch (one ends as the next starts) do not overlap.
