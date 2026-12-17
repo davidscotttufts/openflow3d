@@ -373,7 +373,7 @@ list can also be written by hand, as `list` in place of `rate` and `skus`:
 ] }]
 ```
 
-`examples/operations/import/` has invented exports for the `ship-waves` site.
+`examples/operations/import/` has invented exports for the `ship-waves` site, and `gate.csv`, the trucks that have come, for `truck-yard`.
 
 ## Will it leave on time?
 
@@ -395,8 +395,29 @@ What has happened by `now` is the same in all runs, and the future isn't known
 from it: arrivals and breakdowns drawn earlier are drawn again, given that they
 haven't come yet (`sim.reseed`). Work already under way keeps the end it had.
 
-`now` is a moment of the simulated day. It doesn't read which trucks have really
-come to a real site; the forecast is as good as the model and its bookings.
+`now` is a moment of the simulated day, and the trucks that have come by then are
+those that came in the model. For a real site, say which have really come:
+
+```sh
+openflow3d forecast-trucks site.json --operations monday.json --now 9000 --arrivals gate.csv --start "2026-03-02 06:00"
+```
+
+`gate.csv` has a truck a row, with the time it came, or nothing for one that
+hasn't. A `status` column may say "cancelled" or "no show". Columns and times
+are read as for [your own trucks and orders](#your-own-trucks-and-orders), and
+rows for trucks that aren't booked are left out and named. In code:
+
+```ts
+import { forecastTrucks, importArrivals } from 'openflow3d/operations';
+
+const { arrivals, issues } = importArrivals(operations, csv, { start: '2026-03-02 06:00' });
+forecastTrucks(scenario, operations, { now: 9000, arrivals });
+// or by hand: [{ truck: 'north-1', came: 7_500 }, { truck: 'north-2', missing: true }]
+```
+
+- **A booked truck that isn't in the list hasn't come yet.** Its arrival is drawn from what its booking still allows. The later it is, the more likely it is that it never comes, if the booking has a `noShow`. One that is later than its `late` allows is taken not to come at all, or right away if it has no `noShow`, so give `late` a range that fits your trucks.
+- **`arrivals` goes into `planAgainstActual` and `handover` too**, and `--arrivals` into `plan-actual` and `handover`.
+- **The rest is still the model's:** how far the work at the doors is, who is at work, and which orders are picked. The forecast is as good as the model and its bookings.
 
 ## Plan against actual
 

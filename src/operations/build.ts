@@ -21,7 +21,7 @@ import { ManagedFleet } from './managed-fleet.js';
 import { PickArea } from './pick-area.js';
 import { ShipPlan } from './ship-plan.js';
 import type { AppointmentSpec, OperationsSpec } from './spec.js';
-import type { TruckAppointment } from './truck.js';
+import type { TruckAppointment, TruckNews } from './truck.js';
 import { assertOperations } from './validate.js';
 import { TruckYard } from './yard.js';
 
@@ -47,11 +47,13 @@ export interface OperationsBuildOptions extends BuildOptions {
   activities?: boolean | RecordActivitiesOptions;
   /** Keep count of where people and vehicles go, as `recordFloor` does; the result has it as `floor`. Default false. */
   floor?: boolean | RecordFloorOptions;
+  /** What is really known of each booked truck (`truckNews`). @internal */
+  news?: (at: string, id: string) => TruckNews | undefined;
 }
 
 /** Booked trucks; each load is made anew, so a list of destinations draws one per load. */
-const booked = (list: AppointmentSpec[] | undefined, sim: Simulation): TruckAppointment[] | undefined =>
-  list?.map(({ load, ...a }) => ({ ...a, ...(load && { load: loadInit({ ...load, dest: undefined }), make: () => loadInit(load, sim) }) }));
+const booked = (list: AppointmentSpec[] | undefined, sim: Simulation, at: string, news: OperationsBuildOptions['news']): TruckAppointment[] | undefined =>
+  list?.map(({ load, ...a }, i) => ({ ...a, ...(news && { news: news(at, a.id ?? `${at}/${i + 1}`) }), ...(load && { load: loadInit({ ...load, dest: undefined }), make: () => loadInit(load, sim) }) }));
 
 /**
  * Build a scenario and its operations into a simulation. Throws a
@@ -72,7 +74,7 @@ export function buildOperations(sim: Simulation, scenario: unknown, operations: 
         ...o,
         mode: d?.mode ?? o.mode,
         interval: d?.interval ?? (d?.appointments || inYard.has(o.id) ? undefined : o.interval),
-        appointments: booked(d?.appointments, s),
+        appointments: booked(d?.appointments, s, o.id, options.news),
         closures: d?.closures,
         staging: d?.staging,
       });
@@ -116,7 +118,7 @@ export function buildOperations(sim: Simulation, scenario: unknown, operations: 
       if (h.until !== undefined) sim.at(h.until, () => loads.forEach((l) => aisle.unhold(l)));
     }
   }
-  const yards = (ops.yards ?? []).map((y, i) => at(`yards[${i}]`, () => new TruckYard(sim, { ...y, doors: y.doors.map((d) => node(d) as DockDoor), appointments: booked(y.appointments, sim) })));
+  const yards = (ops.yards ?? []).map((y, i) => at(`yards[${i}]`, () => new TruckYard(sim, { ...y, doors: y.doors.map((d) => node(d) as DockDoor), appointments: booked(y.appointments, sim, y.id, options.news) })));
   const shipping = (ops.shipping ?? []).map((s, i) => at(`shipping[${i}]`, () => new ShipPlan(sim, { ...s, doors: s.doors.map((d) => node(d) as DockDoor) })));
   /** The plan an order ships by, if it has one. */
   const shipsBy = new Map<Order, ShipPlan>();

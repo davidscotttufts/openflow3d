@@ -30,6 +30,7 @@ import { applyEquipment } from '../dist/data/index.js';
 import { validateCinema } from '../dist/cinema/script.js';
 import { buildOperations, validateOperationsKpis } from '../dist/operations/build.js';
 import { activitiesCSV, recordActivities } from '../dist/operations/activities.js';
+import { importArrivals } from '../dist/operations/arrivals.js';
 import { importOperations } from '../dist/operations/import.js';
 import { proveSite, verifySiteProof } from '../dist/operations/proof.js';
 import { operationsChecks } from '../dist/operations/checks.js';
@@ -71,7 +72,9 @@ Usage:
   openflow3d handover <scenario.json> --operations ops.json --now s [--ahead s] [--seed n] [--seeds 1-10] [-o page.html] [--json]
   openflow3d forecast-trucks <scenario.json> --operations ops.json [--now s] [--until s] [--seed n] [--seeds 1-40] [--json]
                                will each booked truck leave on time? When it pulls away and its chance of being late,
-                               from many runs on from the moment --now (seconds, default 0)
+                               from many runs on from the moment --now (seconds, default 0);
+                               --arrivals came.csv: the trucks that have really come by then (a row each, with the time;
+                               --start "2026-03-02 06:00" is time 0 if it has dates); handover and plan-actual take it too
   openflow3d work-by-hour <scenario.json> [--operations ops.json] [--duration s] [--every 3600] [--seeds 1-8] [--json]
                                people and vehicles needed against possible in each hour, and the work carried to the next
   openflow3d maintenance <scenario.json> --jobs jobs.json [--operations ops.json] [--days 28] [--seeds 1-8] [--json]
@@ -195,7 +198,7 @@ const setFlag = (key, value) => {
   if (key in flags) fail(`--${key === 'out' ? 'o' : key} is given twice; give it once`);
   flags[key] = value;
 };
-const KNOWN = new Set([...BOOL, 'out', 'duration', 'seed', 'every', 'csv', 'history', 'states', 'activities', 'models', 'title', 'strings', 'lighting', 'heat', 'speed', 'budget', 'target', 'scale', 'process', 'rate', 'conveyor-layer', 'station-layer', 'simplify', 'seeds', 'warmup', 'ids', 'scenario', 'units', 'up', 'streams', 'reference', 'equipment', 'proof', 'demand', 'max-utilisation', 'max-stations', 'hours', 'page', 'use', 'ledger', 'handle', 'rehandle', 'pallet-move', 'tolerance', 'rule', 'support-tolerance', 'cinema', 'assets', 'operations', 'trucks', 'orders', 'start', 'docks', 'area', 'now', 'ahead', 'until', 'changes', 'truck', 'jobs', 'days']);
+const KNOWN = new Set([...BOOL, 'out', 'duration', 'seed', 'every', 'csv', 'history', 'states', 'activities', 'arrivals', 'models', 'title', 'strings', 'lighting', 'heat', 'speed', 'budget', 'target', 'scale', 'process', 'rate', 'conveyor-layer', 'station-layer', 'simplify', 'seeds', 'warmup', 'ids', 'scenario', 'units', 'up', 'streams', 'reference', 'equipment', 'proof', 'demand', 'max-utilisation', 'max-stations', 'hours', 'page', 'use', 'ledger', 'handle', 'rehandle', 'pallet-move', 'tolerance', 'rule', 'support-tolerance', 'cinema', 'assets', 'operations', 'trucks', 'orders', 'start', 'docks', 'area', 'now', 'ahead', 'until', 'changes', 'truck', 'jobs', 'days']);
 // An option's value is the next argument, unless that is another option: `--csv --json` is --csv without
 // its value (an error), not a file named "--json".
 const valueAfter = (i, name) => (args[i + 1] === undefined || args[i + 1].startsWith('--') ? fail(`${name} needs a value${name === '-o' ? ' (the file to write)' : ''}`) : args[i + 1]);
@@ -219,9 +222,9 @@ const FOR = {
   validate: ['strict', 'operations'],
   run: ['duration', 'seed', 'every', 'csv', 'history', 'states', 'activities', 'json', 'strict', 'streams', 'operations'],
   check: ['duration', 'seed', 'json', 'strict', 'streams', 'operations'],
-  'forecast-trucks': ['operations', 'now', 'until', 'seed', 'seeds', 'json'],
-  handover: ['operations', 'now', 'ahead', 'seed', 'seeds', 'out', 'json'],
-  'plan-actual': ['operations', 'now', 'until', 'seed', 'seeds', 'json'],
+  'forecast-trucks': ['operations', 'arrivals', 'start', 'now', 'until', 'seed', 'seeds', 'json'],
+  handover: ['operations', 'arrivals', 'start', 'now', 'ahead', 'seed', 'seeds', 'out', 'json'],
+  'plan-actual': ['operations', 'arrivals', 'start', 'now', 'until', 'seed', 'seeds', 'json'],
   maintenance: ['operations', 'jobs', 'days', 'seeds', 'json'],
   'find-problems': ['operations', 'duration', 'seed', 'streams', 'json'],
   'why-late': ['operations', 'truck', 'duration', 'seed', 'seeds', 'no-fixes', 'json'],
@@ -357,6 +360,21 @@ function operationsFlag() {
   if (flags.operations === undefined) return undefined;
   if (files.length > 1) fail(`--operations goes with one scenario file, not ${files.length}`);
   return read(flags.operations);
+}
+/** The trucks that have really come (--arrivals), read for these operations. Rows not used are named on stderr. */
+function arrivalsFlag(operations, scenario) {
+  if (flags.arrivals === undefined) return flags.start === undefined ? undefined : fail('--start goes with --arrivals');
+  const wrong = validateOperations(operations, scenario);
+  if (wrong.length) fail(wrong.map((i) => `${i.path}: ${i.message}`).join('\n'));
+  let csv;
+  try {
+    csv = readFileSync(flags.arrivals, 'utf8');
+  } catch (e) {
+    fail(`${flags.arrivals}: ${e.message}`);
+  }
+  const r = importArrivals(operations, csv, { start: flags.start });
+  for (const i of r.issues) console.error(`⚠ ${flags.arrivals}, line ${i.line}: ${i.message}; not used`);
+  return r.arrivals;
 }
 const issuesOf = (spec, ops) => (ops === undefined ? validateScenario(spec) : validateOperations(ops, spec));
 const buildWith = (sim, spec, ops) => (ops === undefined ? buildScenario(sim, spec) : buildOperations(sim, spec, ops));
@@ -1136,7 +1154,8 @@ switch (cmd) {
     if (!flags.operations) usage('give --operations, the file with the booked trucks', syntax);
     let f;
     try {
-      f = forecastTrucks(read(files[0]), operationsFlag(), { now: num('now'), until: num('until'), seed: num('seed'), seeds: flags.seeds === undefined ? undefined : seedList(flags.seeds) });
+      const operations = operationsFlag();
+      f = forecastTrucks(read(files[0]), operations, { now: num('now'), arrivals: arrivalsFlag(operations, read(files[0])), until: num('until'), seed: num('seed'), seeds: flags.seeds === undefined ? undefined : seedList(flags.seeds) });
     } catch (e) {
       fail(e.message);
     }
@@ -1161,14 +1180,15 @@ switch (cmd) {
     if (flags.now === undefined) usage('give --now, the moment of the handover in seconds', syntax);
     let h;
     try {
-      h = handover(read(files[0]), operationsFlag(), { now: num('now'), ahead: num('ahead'), seed: num('seed'), seeds: flags.seeds === undefined ? undefined : seedList(flags.seeds) });
+      const operations = operationsFlag();
+      h = handover(read(files[0]), operations, { now: num('now'), arrivals: arrivalsFlag(operations, read(files[0])), ahead: num('ahead'), seed: num('seed'), seeds: flags.seeds === undefined ? undefined : seedList(flags.seeds) });
     } catch (e) {
       fail(e.message);
     }
     const text = flags.json ? JSON.stringify(h, null, 2) : handoverPage(h);
     if (!flags.out) console.log(text);
     else {
-      noClobber([['the scenario', files[0]], ['--operations', flags.operations]], [['-o', flags.out]]);
+      noClobber([['the scenario', files[0]], ['--operations', flags.operations], ['--arrivals', flags.arrivals]], [['-o', flags.out]]);
       writeFileSync(flags.out, text);
       console.error(`wrote ${flags.out}`);
     }
@@ -1180,7 +1200,8 @@ switch (cmd) {
     if (!flags.operations) usage('give --operations, the file with the booked trucks', syntax);
     let p;
     try {
-      p = planAgainstActual(read(files[0]), operationsFlag(), { now: num('now'), until: num('until'), seed: num('seed'), seeds: flags.seeds === undefined ? undefined : seedList(flags.seeds) });
+      const operations = operationsFlag();
+      p = planAgainstActual(read(files[0]), operations, { now: num('now'), arrivals: arrivalsFlag(operations, read(files[0])), until: num('until'), seed: num('seed'), seeds: flags.seeds === undefined ? undefined : seedList(flags.seeds) });
     } catch (e) {
       fail(e.message);
     }

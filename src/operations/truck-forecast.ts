@@ -5,6 +5,7 @@ import { SCENARIO_LIMITS } from '../scenario/limits.js';
 import { checkSeed, checkSeeds } from '../scenario/options.js';
 import type { ScenarioSpec } from '../scenario/spec.js';
 import { type BuiltOperations, buildOperations } from './build.js';
+import { type TruckArrival, truckNews } from './arrivals.js';
 import { type Chance, chance } from './chance.js';
 import type { AppointmentSpec } from './spec.js';
 import type { TruckVisit } from './truck.js';
@@ -13,6 +14,12 @@ import { assertOperations } from './validate.js';
 export interface ForecastTrucksOptions {
   /** The moment to look ahead from, seconds of simulated time. All runs are the same until then. Default 0. */
   now?: number;
+  /**
+   * What has really come by `now`, in place of the model's luck up to then: a
+   * booked truck that isn't in the list hasn't come yet. `importArrivals` reads
+   * them from CSV. Default: the trucks that came in the run with `seed`.
+   */
+  arrivals?: readonly TruckArrival[];
   /** Seed of the run up to `now`. Default: the scenario's. */
   seed?: number;
   /** One run from `now` on for each. Default 1 to 40. */
@@ -71,7 +78,7 @@ interface Booking {
  */
 export function forecastTrucks(scenario: unknown, operations: unknown, opts: ForecastTrucksOptions = {}): TrucksForecast {
   const who = 'forecastTrucks';
-  assertKnownKeys(opts, ['now', 'seed', 'seeds', 'until'], who);
+  assertKnownKeys(opts, ['now', 'arrivals', 'seed', 'seeds', 'until'], who);
   const ops = assertOperations(operations, scenario);
   const spec = scenario as ScenarioSpec;
   const seeds = opts.seeds ?? Array.from({ length: 40 }, (_, i) => i + 1);
@@ -86,6 +93,7 @@ export function forecastTrucks(scenario: unknown, operations: unknown, opts: For
   if (!bookings.length) throw new Error(`${who}: the operations have no booked trucks (appointments)`);
   bookings.sort((x, y) => (x.a.leaveBy ?? Infinity) - (y.a.leaveBy ?? Infinity) || x.a.at - y.a.at);
 
+  const news = truckNews(ops, opts.arrivals, now, who);
   const until = opts.until ?? bookings.reduce((t, b) => Math.max(t, b.a.leaveBy ?? b.a.at), now) + 3600;
   if (!time(until) || until <= now) throw new Error(`${who}: until must be a time after now (${now} s), not ${String(until)}`);
   if (until > SCENARIO_LIMITS.maxDuration) throw new Error(`${who}: ${until} s is more than the maximum of ${SCENARIO_LIMITS.maxDuration} s (30 days)`);
@@ -100,7 +108,7 @@ export function forecastTrucks(scenario: unknown, operations: unknown, opts: For
   const out = bookings.map((b) => ({ b, state: 'due' as TruckForecast['now'], door: undefined as string | undefined, left: [] as number[], late: 0, missing: 0, shortRuns: 0, gone: 0, behind: 0, planned: false }));
   seeds.forEach((seed, run) => {
     const sim = new Simulation({ seed: opts.seed ?? spec.seed, dt: spec.dt, streams: spec.streams });
-    const built = buildOperations(sim, spec, ops);
+    const built = buildOperations(sim, spec, ops, { news });
     if (now > 0) sim.run(now);
     if (run === 0)
       visitsOf(built).forEach((v, i) => {

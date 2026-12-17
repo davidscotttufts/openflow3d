@@ -2,6 +2,7 @@ import { assertKnownKeys } from '../core/keys.js';
 import { checkSeed, checkSeeds } from '../scenario/options.js';
 import type { ScenarioSpec } from '../scenario/spec.js';
 import { Simulation } from '../core/simulation.js';
+import { type TruckArrival, truckNews } from './arrivals.js';
 import { buildOperations } from './build.js';
 import { orderKey } from './order-key.js';
 import { type OrderProgress, type OrderStage, orderProgress, stageOf } from './order-progress.js';
@@ -17,6 +18,12 @@ export interface HandoverOptions {
   now: number;
   /** How far ahead the page looks, in seconds. Default 4 hours. */
   ahead?: number;
+  /**
+   * What has really come by `now`, in place of the model's luck up to then: a
+   * booked truck that isn't in the list hasn't come yet. `importArrivals` reads
+   * them from CSV. Default: the trucks that came in the run with `seed`.
+   */
+  arrivals?: readonly TruckArrival[];
   /** Seed of the run up to `now`. Default: the scenario's. */
   seed?: number;
   /** One run from `now` on for each. Default 1 to 10. */
@@ -101,7 +108,7 @@ const isLate = (r: ShipRecord, now: number) => r.left === undefined && now > r.s
  */
 export function handover(scenario: unknown, operations: unknown, opts: HandoverOptions): Handover {
   const who = 'handover';
-  assertKnownKeys(opts, ['now', 'ahead', 'seed', 'seeds'], who);
+  assertKnownKeys(opts, ['now', 'arrivals', 'ahead', 'seed', 'seeds'], who);
   const ops = assertOperations(operations, scenario);
   const spec = scenario as ScenarioSpec;
   const { now } = opts;
@@ -114,7 +121,7 @@ export function handover(scenario: unknown, operations: unknown, opts: HandoverO
   const until = now + ahead;
 
   const sim = new Simulation({ seed: opts.seed ?? spec.seed, dt: spec.dt, streams: spec.streams });
-  const built = buildOperations(sim, spec, ops);
+  const built = buildOperations(sim, spec, ops, { news: truckNews(ops, opts.arrivals, now, who) });
   sim.run(Math.max(0, now - STUCK));
   // Full for a moment isn't worth a line.
   const full = new Set(doorStates(built).flatMap((d) => (d.status === 'blocked' ? [d.truck] : [])));
@@ -122,7 +129,7 @@ export function handover(scenario: unknown, operations: unknown, opts: HandoverO
   const doors = doorStates(built);
   const booked = [...Object.values(ops.docks ?? {}), ...(ops.yards ?? [])].flatMap((x) => x.appointments ?? []);
   // An hour on, for the trucks that leave late.
-  const look = { now, seed: opts.seed, seeds, until: Math.min(until, Math.max(now, ...booked.map((a) => a.leaveBy ?? a.at))) + 3600 };
+  const look = { now, arrivals: opts.arrivals, seed: opts.seed, seeds, until: Math.min(until, Math.max(now, ...booked.map((a) => a.leaveBy ?? a.at))) + 3600 };
   const all = booked.length ? forecastTrucks(spec, ops, look).trucks : [];
   const p = booked.some((a) => a.leaveBy !== undefined) ? planAgainstActual(spec, ops, look) : undefined;
   const here = p?.points.find((x) => x.t === now);
