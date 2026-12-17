@@ -191,6 +191,9 @@ counted from 0, and finish what they are doing first. Without `to` it is to the 
 "crews": { "floor": { "away": [{ "person": 0, "from": 0, "to": 3600 }] } }
 ```
 
+One person can also have `hours` of their own in place of the crew's shifts, in
+seconds of the day: `"hours": [{ "person": 2, "shifts": [[21600, 50400]] }]`.
+
 Not modelled: a driver for the short moves an empty vehicle makes to get out of
 another's way, including off a charger (it makes them by itself), and batteries
 that are swapped.
@@ -450,6 +453,7 @@ The file has plans to try, each a name and a list of changes made together:
 | `{ "add": "forklifts", "count": 1, "from": 61200, "to": 72000 }` | More vehicles in a fleet, or people in a crew, for that time |
 | `{ "out": "forklifts/vehicle/2", "from": 0, "to": 3600 }` | Out of use: a vehicle, a person (`pickers/person/0`), a dock (takes no new truck), or other equipment, named as in a scenario's `failures` |
 | `{ "shift": "pickers", "by": -3600 }` | Move a crew's shifts; below 0 is earlier |
+| `{ "hours": "pickers/person/2", "shifts": [[21600, 50400]] }` | Other shifts for one person |
 | `{ "truck": "north-4", "at": 64800 }` | Book it for another time (`at`, `leaveBy`) or other doors (`doors`), or take it off the list (`cancel`) |
 
 `tryChanges` runs the site as it is and with each plan, 10 times, in pairs that
@@ -519,6 +523,7 @@ const site = () => timeline.context;
 - **`<PlanChart>`**: [plan against actual](#plan-against-actual), with the forecast as a line and the range of 8 in 10 runs. It doesn't follow the view: give it a new `plan` when you want it later in the day. Arrow keys read it, and a button shows it as a table.
 - **`<StockView>`**: every place of every storage aisle, full or free, with [held stock](#stock-held-back) hatched. Choose an item and it stands out from the rest. As data: `stockState`. For the same colours in 3D, give the view `colorOf={stockColors(() => item)}` from `openflow3d/operations/three`.
 - **`<Inspector>`**: all about one truck, order, person or vehicle: what it does now, what happened when, and what it has to do with the others. As data: `inspect`.
+- **`<StaffingChart>`**: who works when, as [bars to drag](#dragging-someones-hours).
 - **`doorMarkers`**: the same states as labels over the doors in 3D.
 
 The inspector shows what you choose, such as a truck clicked on the door board,
@@ -541,6 +546,31 @@ be ready by then even with nothing in the way. `site` is what `buildOperations`
 gives; with a timeline pass a function, as going back builds it again. All text
 can be translated with `strings`. `doorStates` and `truckStates`
 (`openflow3d/operations`) give the same as data.
+
+### Dragging someone's hours
+
+`<StaffingChart>` shows the work each crew has by the hour and what it can do,
+and a bar for each person's hours. Drag a bar or one of its ends, or use the
+arrow keys, and it runs the site as it is and with the change, and lists each
+figure with the difference and how sure that is.
+
+The runs take seconds, so they go in a worker. Its script is one line, in a file
+of your own so that your bundler finds it:
+
+```ts
+// staffing.worker.ts
+import 'openflow3d/operations/worker';
+```
+
+```tsx
+const staff = staffingInWorker(() => new Worker(new URL('./staffing.worker.ts', import.meta.url), { type: 'module' }));
+
+<StaffingChart scenario={scenario} operations={operations} compare={staff.compare} onChanges={setChanges} />;
+```
+
+A new drag ends the comparison under way. `onChanges` gives the changes, for
+`applyChanges` to make the new files. Keep `scenario` and `operations` the same
+objects from one render to the next, or each render starts a comparison.
 
 ## In 3D
 

@@ -23,6 +23,8 @@ export type Change =
   | { out: string; from?: number; to?: number; reason?: string }
   /** Move a crew's shifts by so many seconds; below 0 is earlier. */
   | { shift: string; by: number }
+  /** Other shifts for one person, "pickers/person/2": [start, end] seconds of the day, in place of the crew's. */
+  | { hours: string; shifts: [number, number][] }
   /** Book a truck for another time or other doors, or take it off the list. */
   | { truck: string; at?: number; leaveBy?: number; doors?: string[]; cancel?: boolean };
 
@@ -32,7 +34,7 @@ export interface Plan {
   changes: Change[];
 }
 
-const KEYS: Record<string, string[]> = { add: ['count', 'from', 'to'], out: ['from', 'to', 'reason'], shift: ['by'], truck: ['at', 'leaveBy', 'doors', 'cancel'] };
+const KEYS: Record<string, string[]> = { add: ['count', 'from', 'to'], out: ['from', 'to', 'reason'], shift: ['by'], hours: ['shifts'], truck: ['at', 'leaveBy', 'doors', 'cancel'] };
 const DAY = 86400;
 const copy = <T>(x: T): T => JSON.parse(JSON.stringify(x)) as T;
 
@@ -112,6 +114,14 @@ export function applyChanges(scenario: unknown, operations: unknown, changes: re
         return end && x === 0 ? DAY : x;
       };
       n.shifts = n.shifts.map(([a, b]) => (Math.abs(b - a) === DAY ? [a, b] : [move(a, false), move(b, true)]));
+      return;
+    }
+
+    if ('hours' in c) {
+      const [, id, person] = /^(.+)\/person\/(\d+)$/.exec(c.hours) ?? [];
+      if (id === undefined || nodeOf(id).type !== 'crew') return bad('hours is for one person of a crew, such as "pickers/person/0"');
+      const crew = ((ops.crews ??= {})[id] ??= {});
+      crew.hours = [...(crew.hours ?? []).filter((h) => h.person !== Number(person)), { person: Number(person), shifts: c.shifts }];
       return;
     }
 

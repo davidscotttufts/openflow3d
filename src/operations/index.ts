@@ -21,6 +21,7 @@ export { planAgainstActual, type PlanAgainstActual, type PlanAgainstActualOption
 export { ORDER_STAGES, orderProgress, type OrderProgress, type OrderStage } from './order-progress.js';
 export { stockState, type AisleStock, type StockCell, type StockItem, type StockState } from './stock.js';
 export { inspect, type Details, type Inspected, type InspectedStep, type OrderDetails, type TruckDetails, type WorkerDetails } from './inspect.js';
+export { compareStaffing, handleStaffing, staffing, staffingInWorker, type CompareStaffingOptions, type StaffCrew, type StaffMember, type StaffingReply, type StaffingRequest, type StaffingResult, type StaffingWorker } from './staffing.js';
 export { orderKey } from './order-key.js';
 export { DockDoor, type DockDoorOptions, type DoorPlan } from './dock-door.js';
 export { Staging, type StagingOptions } from './staging.js';

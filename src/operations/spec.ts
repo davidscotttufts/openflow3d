@@ -62,6 +62,8 @@ export interface FleetNeedsSpec {
 
 /** More about one of the scenario's crews. */
 export interface CrewNeedsSpec {
+  /** Shifts of one person (from 0), in place of the crew's: [start, end] seconds of the day, as in the scenario. */
+  hours?: { person: number; shifts: [number, number][] }[];
   /** Times one person (from 0) isn't there, on top of the crew's shifts: someone who comes later or leaves early. */
   away?: { person: number; from: number; to?: number; reason?: string }[];
 }

@@ -268,7 +268,7 @@ Status: stage A is built, on main; so is stage B. The engine's part is an entry 
 ### Stage D: screens (`openflow3d/operations/react`, experimental)
 - [x] Door board (`<DoorBoard>`, `doorMarkers`): a card per door (free, booked, loading, unloading, ready, blocked) with progress and time left, beside the 3D dock face carrying the same states
 - [x] Inbound and outbound lists (`<TruckLists>`) side by side, joined where one truck serves both, with the late links marked
-- [ ] Staffing chart with shifts as bars that can be dragged; each drag reruns the comparison in a worker
+- [x] Staffing chart (`<StaffingChart>`, `staffing`, `staffingInWorker`) with shifts as bars that can be dragged; each drag reruns the comparison in a worker
 - [x] Plan against actual (`planAgainstActual`, `<PlanChart>`): cumulative work finished, booked and forecast, with a "now" line and the time it is level again
 - [x] Stock view (`stockState`, `<StockView>`, `stockColors`): rack fill by row, one item highlighted and the rest faded, damaged and held stock apart, free places
 - [x] Wave progress (`orderProgress`, `<OrderProgressChart>`) by service level; planned, picked, packed, shipped
