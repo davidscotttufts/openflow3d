@@ -68,7 +68,11 @@ export function compareScenarios(variants: Variant[], opts: CompareOptions = {})
     const byName = new Map(defs.map((d, i) => [d.name, measured[i]!]));
     return { name: v.name, values: names.map((n) => byName.get(n) ?? Number.NaN) };
   });
-  const kpis = names ?? [];
+  return comparisonOf(names ?? [], runs);
+}
+
+/** A comparison of runs already made, the first as the baseline. */
+export function comparisonOf(kpis: string[], runs: { name: string; values: number[] }[]): Comparison {
   return {
     kpis,
     runs,

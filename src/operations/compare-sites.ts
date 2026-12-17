@@ -4,7 +4,7 @@ import { checkDuration, checkLevel, checkSeeds, checkStreams, checkWarmup } from
 import { type PairedDifference, pairResults } from '../scenario/replicate.js';
 import type { ScenarioSpec } from '../scenario/spec.js';
 import { runMeasured } from '../scenario/warmup.js';
-import { buildOperations } from './build.js';
+import { buildSite } from './build-site.js';
 import { assertOperations } from './validate.js';
 
 /** A site to compare: a scenario and how it is run. */
@@ -67,10 +67,8 @@ export function compareSites(variants: readonly SiteVariant[], opts: CompareSite
   const runs = sites.map(({ scenario, operations }) =>
     seeds.map((seed) => {
       const sim = new Simulation({ seed, dt: scenario.dt, streams: opts.streams ?? 'separate' });
-      const built = buildOperations(sim, scenario, operations);
-      // The operations' KPIs come after the scenario's: `runMeasured` finds how to leave the start out by their place.
-      const all = { ...built, spec: { ...built.spec, kpis: [...(scenario.kpis ?? []), ...(operations.kpis ?? [])] } };
-      const values = runMeasured(sim, all, built.kpis, duration, opts.warmup);
+      const built = buildSite(sim, scenario, operations);
+      const values = runMeasured(sim, built, built.kpis, duration, opts.warmup);
       return { seed, kpis: built.kpis.map((k, i) => ({ name: k.name, value: values[i]! })) };
     }),
   );
