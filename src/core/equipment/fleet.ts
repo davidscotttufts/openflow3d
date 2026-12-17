@@ -679,8 +679,8 @@ export class Fleet implements FlowNode, BusySource, FailableParts {
     }
   }
 
-  private record(v: VehicleInternal, p: FleetPickup): void {
-    v.act = this.sim.begin(() => ({ kind: 'move', actor: `${this.id}/vehicle/${v.index}`, place: p.id, began: this.sim.time }));
+  private record(v: VehicleInternal, p: FleetPickup, asked = p.cameAt(p.waiting[p.claimed])): void {
+    v.act = this.sim.begin(() => ({ kind: 'move', actor: `${this.id}/vehicle/${v.index}`, place: p.id, ...(asked !== undefined && { asked }), began: this.sim.time }));
   }
 
   private endRecord(v: VehicleInternal, dropped = false): void {
@@ -756,8 +756,9 @@ export class Fleet implements FlowNode, BusySource, FailableParts {
     b.pickup = p;
     b.state = 'toPickup';
     b.busy.set(this.sim.time, true);
+    const asked = v.act?.asked;
     this.endRecord(v, true);
-    this.record(b, p);
+    this.record(b, p, asked);
     v.pickup = null;
     v.route = [];
     v.waitingSince = null;
@@ -1506,6 +1507,14 @@ export class FleetPickup implements FlowNode {
     load.holder = this;
     load.log(this.fleet.sim.time, this.id, 'enter');
     this.waiting.push(load);
+    this.came.set(load, this.fleet.sim.time);
+  }
+
+  private readonly came = new WeakMap<Load, number>();
+
+  /** When a load came here to be collected. */
+  cameAt(load: Load | undefined): number | undefined {
+    return load && this.came.get(load);
   }
 
   poseOf(load: Load, out: Pose): Pose {

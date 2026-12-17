@@ -5,6 +5,7 @@ import { SCENARIO_LIMITS } from '../scenario/limits.js';
 import { checkSeed, checkSeeds } from '../scenario/options.js';
 import type { ScenarioSpec } from '../scenario/spec.js';
 import { type BuiltOperations, buildOperations } from './build.js';
+import { type Chance, chance } from './chance.js';
 import type { AppointmentSpec } from './spec.js';
 import type { TruckVisit } from './truck.js';
 import { assertOperations } from './validate.js';
@@ -18,13 +19,6 @@ export interface ForecastTrucksOptions {
   seeds?: readonly number[];
   /** Simulated time the runs stop. Default: an hour after the last `leaveBy` (or booked arrival, or `now`). */
   until?: number;
-}
-
-/** A share of the runs, with the 95% range (Wilson) the true chance is in. What is already known at `now` has no range: `low` and `high` are the share. */
-export interface Chance {
-  share: number;
-  low: number;
-  high: number;
 }
 
 /** What may become of one truck. Times are seconds of simulated time. */
@@ -58,17 +52,6 @@ export interface TrucksForecast {
   runs: number;
   /** Booked trucks, soonest `leaveBy` first; those without one last. */
   trucks: TruckForecast[];
-}
-
-/** Wilson's interval: sensible for 0 and for all of the runs too. */
-function chance(k: number, n: number): Chance {
-  if (!n) return { share: 0, low: 0, high: 1 };
-  const z = 1.959964;
-  const p = k / n;
-  const mid = p + (z * z) / (2 * n);
-  const half = z * Math.sqrt((p * (1 - p)) / n + (z * z) / (4 * n * n));
-  const d = 1 + (z * z) / n;
-  return { share: p, low: k === 0 ? 0 : Math.max(0, (mid - half) / d), high: k === n ? 1 : Math.min(1, (mid + half) / d) };
 }
 
 interface Booking {

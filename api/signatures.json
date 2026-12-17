@@ -8,6 +8,7 @@
       "delivered?: number",
       "dropped?: boolean",
       "ended?: number",
+      "first?: Activity",
       "kind: \"task\" | \"move\" | \"process\"",
       "lifted?: number",
       "load?: number",
@@ -299,6 +300,7 @@
       "step: () => void",
       "utilisation: (person?: number) => number",
       "waiting: number",
+      "waitingTasks: readonly WaitingTask[]",
       "walkShare: () => number"
     ],
     "crewFifo": [
@@ -618,6 +620,7 @@
     "FleetPickup": [
       "new (fleet: Fleet, id: string, waypoint: number, capacity: number, place?: readonly [number, number], queueHeading?: number | undefined) => FleetPickup",
       "accept: (load: Load) => void",
+      "cameAt: (load: Load | undefined) => number | undefined",
       "canAccept: (_load: LoadSize) => boolean",
       "capacity: number",
       "claimed: number",
@@ -5997,6 +6000,7 @@
       "id: string",
       "kind: VehicleKind",
       "lanes: readonly [number, number, boolean][]",
+      "needsCharge: (vehicle: number) => boolean",
       "patience: number",
       "pickups: readonly FlowNode[]",
       "placeVehicle: (index: number, waypoint: string) => void",
@@ -6321,6 +6325,35 @@
     ],
     "validateOperationsKpis": [
       "(sim: Simulation, built: BuiltOperations) => ScenarioIssue[]"
+    ],
+    "workByHour": [
+      "(scenario: unknown, operations?: unknown, opts?: WorkByHourOptions) => WorkByHour"
+    ],
+    "WorkByHour": [
+      "duration: number",
+      "every: number",
+      "runs: number",
+      "teams: WorkTeam[]"
+    ],
+    "WorkByHourOptions": [
+      "duration?: number",
+      "every?: number",
+      "seeds?: readonly number[]"
+    ],
+    "WorkHour": [
+      "carried: number",
+      "done: number",
+      "from: number",
+      "needed: number",
+      "possible: number",
+      "short: Chance",
+      "to: number"
+    ],
+    "WorkTeam": [
+      "hours: WorkHour[]",
+      "id: string",
+      "kind: \"fleet\" | \"crew\"",
+      "size: number"
     ],
     "yardsOf": [
       "(sim: Simulation) => readonly TruckYard[]"

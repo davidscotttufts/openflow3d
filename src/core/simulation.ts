@@ -75,8 +75,10 @@ export interface Activity {
   load?: number;
   /** What else the task is about (`CrewTask.about`). */
   readonly about?: Readonly<Record<string, unknown>>;
-  /** Task: when it was asked for. */
+  /** Task: when it was asked for. Move: when the load, or one like it, came to the pickup. */
   readonly asked?: number;
+  /** Task that another led to (`CrewTask.then`): the first of them. */
+  readonly first?: Activity;
   /** Set off, or began to process. */
   readonly began: number;
   /** Arrived where the work or the load is. */

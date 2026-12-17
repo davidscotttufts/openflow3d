@@ -975,6 +975,11 @@
     "TruckYardOptions": "interface",
     "validateOperations": "function",
     "validateOperationsKpis": "function",
+    "workByHour": "function",
+    "WorkByHour": "interface",
+    "WorkByHourOptions": "interface",
+    "WorkHour": "interface",
+    "WorkTeam": "interface",
     "yardsOf": "function",
     "YardSpec": "interface"
   },

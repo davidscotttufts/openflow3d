@@ -9,7 +9,9 @@
 export { ActivityLog, activitiesCSV, recordActivities, type ActivityFilter, type ActivityRow, type RecordActivitiesOptions } from './activities.js';
 export { importOperations, type ImportIssue, type ImportOptions, type ImportResult } from './import.js';
 export { SiteLinks, recordLinks, type LinkFrom, type LinkedLoad, type LinkedOrder, type LinkedTruck, type Links, type RecordLinksOptions } from './links.js';
-export { forecastTrucks, type Chance, type ForecastTrucksOptions, type TruckForecast, type TrucksForecast } from './truck-forecast.js';
+export type { Chance } from './chance.js';
+export { workByHour, type WorkByHour, type WorkByHourOptions, type WorkHour, type WorkTeam } from './work-by-hour.js';
+export { forecastTrucks, type ForecastTrucksOptions, type TruckForecast, type TrucksForecast } from './truck-forecast.js';
 export { orderKey } from './order-key.js';
 export { DockDoor, type DockDoorOptions, type DoorPlan } from './dock-door.js';
 export { Staging, type StagingOptions } from './staging.js';

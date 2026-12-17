@@ -128,6 +128,11 @@ export class ManagedFleet extends Fleet {
     return this.extra(vehicle).plugged !== null;
   }
 
+  /** True while a vehicle is low and not charged up again: it is given no work. */
+  needsCharge(vehicle: number): boolean {
+    return this.extra(vehicle).low;
+  }
+
   /** The person aboard a vehicle (a `CrewMember.index`), or null. */
   driver(vehicle: number): number | null {
     return this.extra(vehicle).driver?.person ?? null;

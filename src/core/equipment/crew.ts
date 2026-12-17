@@ -4,7 +4,7 @@ import { shortestTree } from '../shortest.js';
 import type { BusySource, FlowNode, Load, LoadSize } from '../load.js';
 import type { Pose, Vec3 } from '../math.js';
 import { BusyTracker } from '../metrics.js';
-import type { Simulation } from '../simulation.js';
+import type { Activity, Simulation } from '../simulation.js';
 import { assertId, assertInteger, assertNonNegative, assertOneOf, assertPoint, assertPositive, assertType, checkPolicy, checkTime, warnUnknownKeys } from './check.js';
 
 const isPoint = (v: unknown): v is Vec3 => !!v && typeof v === 'object' && Number.isFinite((v as Vec3).x) && Number.isFinite((v as Vec3).z);
@@ -322,6 +322,11 @@ export class Crew implements FlowNode, BusySource {
     return this.queue.length;
   }
 
+  /** The tasks waiting for a free person, and since when. */
+  get waitingTasks(): readonly WaitingTask[] {
+    return this.queue;
+  }
+
   /** Walking distance between two points by this crew's route rule. */
   distance(a: Vec3, b: Vec3): number {
     if (this.graph) return this.graphRoute(a, b).len;
@@ -398,10 +403,10 @@ export class Crew implements FlowNode, BusySource {
     return i >= 0;
   }
 
-  private assign(p: Person, task: CrewTask, asked = this.sim.time): void {
+  private assign(p: Person, task: CrewTask, asked = this.sim.time, first?: Activity): void {
     const sim = this.sim;
     const load = task.about?.load;
-    const act = sim.begin(() => ({ kind: 'task', actor: `${this.id}/person/${p.index}`, place: task.from, ...(typeof load === 'number' && { load }), ...(task.about && { about: task.about }), asked, began: sim.time }));
+    const act = sim.begin(() => ({ kind: 'task', actor: `${this.id}/person/${p.index}`, place: task.from, ...(typeof load === 'number' && { load }), ...(task.about && { about: task.about }), asked, ...(first && { first }), began: sim.time }));
     // Give up a walk home where they are; the part walked counts.
     if (p.state === 'walking') this.addWalk(p, (sim.time - p.departAt) * this.speed);
     p.task = task;
@@ -425,7 +430,7 @@ export class Crew implements FlowNode, BusySource {
         const more = task.then?.(sim, p.index);
         if (more) {
           this.check(more);
-          this.assign(p, more);
+          this.assign(p, more, sim.time, act?.first ?? act);
         } else this.next(p);
       };
       sim.schedule(Math.max(0, w), () => (task.until ? task.until(done, sim, p.index) : done()));
