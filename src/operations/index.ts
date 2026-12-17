@@ -15,6 +15,7 @@ export { forecastTrucks, type ForecastTrucksOptions, type TruckForecast, type Tr
 export { applyChanges, tryChanges, type Change, type ChangeResult, type Plan, type TryChangesOptions, type TryChangesResult } from './try-changes.js';
 export { whyLate, type LateCause, type LateFix, type LateStep, type LateTruck, type HeldUp, type WhyLate, type WhyLateOptions } from './why-late.js';
 export { findProblems, type Problem, type ProblemKind, type Problems, type FindProblemsOptions } from './find-problems.js';
+export { maintenanceCalendar, type MaintenanceCalendar, type MaintenanceCalendarOptions, type MaintenanceDay, type MaintenanceHour, type MaintenanceJob, type MaintenanceOut } from './maintenance.js';
 export { orderKey } from './order-key.js';
 export { DockDoor, type DockDoorOptions, type DoorPlan } from './dock-door.js';
 export { Staging, type StagingOptions } from './staging.js';

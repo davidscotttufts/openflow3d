@@ -34,6 +34,7 @@ import { importOperations } from '../dist/operations/import.js';
 import { forecastTrucks } from '../dist/operations/truck-forecast.js';
 import { tryChanges } from '../dist/operations/try-changes.js';
 import { findProblems } from '../dist/operations/find-problems.js';
+import { maintenanceCalendar } from '../dist/operations/maintenance.js';
 import { whyLate } from '../dist/operations/why-late.js';
 import { workByHour } from '../dist/operations/work-by-hour.js';
 import { validateOperations } from '../dist/operations/validate.js';
@@ -65,6 +66,9 @@ Usage:
                                from many runs on from the moment --now (seconds, default 0)
   openflow3d work-by-hour <scenario.json> [--operations ops.json] [--duration s] [--every 3600] [--seeds 1-8] [--json]
                                people and vehicles needed against possible in each hour, and the work carried to the next
+  openflow3d maintenance <scenario.json> --jobs jobs.json [--operations ops.json] [--days 28] [--seeds 1-8] [--json]
+                               planned maintenance and daily checks, day by day, with the days that leave too few vehicles for the
+                               work or close a dock with a truck booked (docs/operations.md)
   openflow3d find-problems <scenario.json> [--operations ops.json] [--seed n] [--duration s] [--streams separate] [--json]
                                what went wrong in a run, worst first: late trucks, orders left behind, too few people or
                                vehicles, blocked or congested places, idle crews; each with when and where (docs/operations.md)
@@ -157,7 +161,7 @@ Errors are one line (or a list of scenario problems); --debug adds the stack tra
 
 const args = process.argv.slice(2);
 const cmd = args.shift();
-const COMMANDS = ['validate', 'run', 'check', 'compare', 'prove', 'verify', 'size', 'equip', 'schema', 'build', 'import', 'assets', 'models', 'deliver', 'import-operations', 'forecast-trucks', 'work-by-hour', 'try-changes', 'why-late', 'find-problems', 'help'];
+const COMMANDS = ['validate', 'run', 'check', 'compare', 'prove', 'verify', 'size', 'equip', 'schema', 'build', 'import', 'assets', 'models', 'deliver', 'import-operations', 'forecast-trucks', 'work-by-hour', 'try-changes', 'why-late', 'find-problems', 'maintenance', 'help'];
 if (cmd === '--version' || cmd === '-v' || cmd === 'version') {
   if (args.length) fail(`${cmd} takes no arguments (got ${args.join(' ')})`);
   // A clone of main prints the same version as the npm release it follows, but can do more: say which it is.
@@ -180,7 +184,7 @@ const setFlag = (key, value) => {
   if (key in flags) fail(`--${key === 'out' ? 'o' : key} is given twice; give it once`);
   flags[key] = value;
 };
-const KNOWN = new Set([...BOOL, 'out', 'duration', 'seed', 'every', 'csv', 'history', 'states', 'activities', 'models', 'title', 'strings', 'lighting', 'heat', 'speed', 'budget', 'target', 'scale', 'process', 'rate', 'conveyor-layer', 'station-layer', 'simplify', 'seeds', 'warmup', 'ids', 'scenario', 'units', 'up', 'streams', 'reference', 'equipment', 'proof', 'demand', 'max-utilisation', 'max-stations', 'hours', 'page', 'use', 'ledger', 'handle', 'rehandle', 'pallet-move', 'tolerance', 'rule', 'support-tolerance', 'cinema', 'assets', 'operations', 'trucks', 'orders', 'start', 'docks', 'area', 'now', 'until', 'changes', 'truck']);
+const KNOWN = new Set([...BOOL, 'out', 'duration', 'seed', 'every', 'csv', 'history', 'states', 'activities', 'models', 'title', 'strings', 'lighting', 'heat', 'speed', 'budget', 'target', 'scale', 'process', 'rate', 'conveyor-layer', 'station-layer', 'simplify', 'seeds', 'warmup', 'ids', 'scenario', 'units', 'up', 'streams', 'reference', 'equipment', 'proof', 'demand', 'max-utilisation', 'max-stations', 'hours', 'page', 'use', 'ledger', 'handle', 'rehandle', 'pallet-move', 'tolerance', 'rule', 'support-tolerance', 'cinema', 'assets', 'operations', 'trucks', 'orders', 'start', 'docks', 'area', 'now', 'until', 'changes', 'truck', 'jobs', 'days']);
 // An option's value is the next argument, unless that is another option: `--csv --json` is --csv without
 // its value (an error), not a file named "--json".
 const valueAfter = (i, name) => (args[i + 1] === undefined || args[i + 1].startsWith('--') ? fail(`${name} needs a value${name === '-o' ? ' (the file to write)' : ''}`) : args[i + 1]);
@@ -205,6 +209,7 @@ const FOR = {
   run: ['duration', 'seed', 'every', 'csv', 'history', 'states', 'activities', 'json', 'strict', 'streams', 'operations'],
   check: ['duration', 'seed', 'json', 'strict', 'streams', 'operations'],
   'forecast-trucks': ['operations', 'now', 'until', 'seed', 'seeds', 'json'],
+  maintenance: ['operations', 'jobs', 'days', 'seeds', 'json'],
   'find-problems': ['operations', 'duration', 'seed', 'streams', 'json'],
   'why-late': ['operations', 'truck', 'duration', 'seed', 'seeds', 'no-fixes', 'json'],
   'try-changes': ['operations', 'changes', 'duration', 'seeds', 'json'],
@@ -1117,6 +1122,34 @@ switch (cmd) {
     console.log(`${f.runs} runs on from ${clock(f.now)}; times are hours and minutes of simulated time. In brackets, the 95% range of each chance.`);
     const w = rows[0].map((_, i) => Math.max(...rows.map((r) => r[i].length)));
     for (const r of rows) console.log(`  ${r.map((c, i) => c.padEnd(w[i])).join('  ').trimEnd()}`);
+    break;
+  }
+  case 'maintenance': {
+    const syntax = 'maintenance <scenario.json> --jobs jobs.json [--operations ops.json] [--days 28]';
+    if (files.length !== 1) usage(`give one scenario file${files.length ? `, not ${files.length}` : ''}`, syntax);
+    if (!flags.jobs) usage('give --jobs, a file with a list of { what, at, takes, every }', syntax);
+    let r;
+    try {
+      r = maintenanceCalendar(read(files[0]), operationsFlag(), read(flags.jobs), { days: num('days'), seeds: flags.seeds === undefined ? undefined : seedList(flags.seeds) });
+    } catch (e) {
+      fail(e.message);
+    }
+    if (flags.json) {
+      console.log(JSON.stringify(r, null, 2));
+      break;
+    }
+    const clock = (t) => `${Math.floor(Math.round(t / 60) / 60)}:${String(Math.round(t / 60) % 60).padStart(2, '0')}`;
+    const bad = r.days.filter((d) => d.tooFew);
+    const tight = r.days.filter((d) => !d.tooFew && d.hours.length);
+    const some = (l) => (l.length ? `${l.length} (${l.slice(0, 10).map((d) => d.day).join(', ')}${l.length > 10 ? ', ...' : ''})` : 'none');
+    console.log(`${r.days.length} days, from day 0. Days that leave too few: ${some(bad)}. Tight: ${some(tight)}.`);
+    for (const d of r.days) {
+      if (!d.out.length) continue;
+      console.log(`Day ${d.day}${d.tooFew ? ': too few' : d.hours.length ? ': tight' : ''}`);
+      for (const o of d.out) console.log(`  ${clock(o.from)}-${clock(o.to)}  ${o.what}${o.reason ? `, ${o.reason}` : ''}`);
+      for (const h of d.hours) console.log(`  ${h.level === 'short' ? '!' : '~'} ${clock(h.from)}-${clock(h.to)}  ${h.team}: ${h.needed.toFixed(1)} h of work, ${h.left.toFixed(1)} h left to do it`);
+      for (const t of d.trucks) console.log(`  ! ${clock(t.at)}  ${t.truck} is booked at ${t.door}`);
+    }
     break;
   }
   case 'find-problems': {
