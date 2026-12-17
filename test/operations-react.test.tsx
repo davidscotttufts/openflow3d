@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { doorStates, operationsTimeline, truckStates } from '../src/operations/index.js';
-import { DoorBoard, TruckLists } from '../src/operations/react/index.js';
+import { type Inspected, doorStates, operationsTimeline, truckStates } from '../src/operations/index.js';
+import { DoorBoard, Inspector, type Site, TruckLists, hourMinute } from '../src/operations/react/index.js';
 import { doorMarkers } from '../src/operations/three.js';
 import type { ViewLike } from '../src/react/index.js';
 
@@ -129,6 +129,80 @@ describe('the screens', () => {
     await view.go(100);
     expect(within(board).getAllByText(/Booked/)).toHaveLength(3);
     expect(within(lists).queryByRole('img', { name: 'Same truck, Late' })).toBeNull();
+  });
+
+  it('show a changed prop at once while the view is paused, for another site too', () => {
+    const tl = timeline();
+    tl.seek(1000);
+    // Paused: no frame comes by itself.
+    const view = viewOf(tl);
+    const ui = (p: { ahead?: number; keep?: number; what: Inspected | null; site?: Site }) => (
+      <>
+        <DoorBoard site={p.site ?? (() => tl.context)} view={view as Loose as ViewLike} ahead={p.ahead} />
+        <TruckLists site={p.site ?? (() => tl.context)} view={view as Loose as ViewLike} keep={p.keep} />
+        <Inspector site={p.site ?? (() => tl.context)} view={view as Loose as ViewLike} what={p.what} />
+      </>
+    );
+    const { container, rerender } = render(ui({ ahead: 0, what: null }));
+    const doors = () => [...container.querySelectorAll('[data-status]')].map((e) => e.getAttribute('data-status'));
+    const trucks = () => [...container.querySelectorAll('[data-truck]')].map((e) => e.getAttribute('data-truck'));
+    const states = (ahead: number) => doorStates(tl.context, { ahead }).map((d) => d.status);
+    expect(doors()).toEqual(states(0));
+    expect(trucks()).toContain('B1');
+    rerender(ui({ ahead: 10_000, keep: 0, what: { truck: 'A1' } }));
+    expect(states(10_000)).not.toEqual(states(0));
+    expect(doors()).toEqual(states(10_000));
+    expect(trucks()).not.toContain('B1');
+    expect(screen.getByRole('region', { name: 'Truck A1' })).toBeTruthy();
+    rerender(ui({ what: { truck: 'D1' } }));
+    expect(screen.getByRole('region', { name: 'Truck D1' }).textContent).toContain('Due');
+    // Another site: the same one, earlier.
+    const early = timeline();
+    early.seek(100);
+    rerender(ui({ what: { truck: 'D1' }, site: early.context }));
+    expect(doors()).toEqual(doorStates(early.context).map((d) => d.status));
+  });
+
+  it('notice that what was chosen while paused is gone after a seek', async () => {
+    const tl = operationsTimeline(
+      { version: 1, duration: 600, dt: 0.5, nodes: [{ type: 'crew', id: 'people', home: [-3, 0, 0], size: 1 }] },
+      { operations: 1, pickAreas: [{ id: 'racks', position: [0, 0, 0], aisles: 1, bays: 4, crew: 'people' }], orders: [{ area: 'racks', list: [{ at: 20, skus: ['A-1'] }] }] },
+      { seed: 1, activities: true },
+    );
+    tl.seek(60);
+    const view = viewOf(tl);
+    const ui = (what: Inspected | null) => <Inspector site={() => tl.context} view={view as Loose as ViewLike} what={what} />;
+    // Nothing at first, which is also what there is to tell of an order that isn't there yet.
+    const { container, rerender } = render(ui(null));
+    rerender(ui({ order: 'orders/1' }));
+    expect(container.textContent).not.toContain('There is no');
+    await view.go(5);
+    expect(container.textContent).toContain('There is no orders/1 at this time.');
+  });
+
+  it('say by when a truck leaves, apart from when it can be ready', () => {
+    const tl = timeline();
+    tl.seek(400);
+    const { container } = render(<DoorBoard site={tl.context} />);
+    const card = [...container.querySelectorAll('li')][1]!;
+    const d = doorStates(tl.context)[1]!;
+    expect(hourMinute(d.ready!)).not.toBe('0:20');
+    expect(card.textContent).toContain('Leaves by 0:20');
+    expect(card.textContent).toContain(`Ready ${hourMinute(d.ready!)} at the soonest`);
+  });
+
+  it('leave out trucks gone for longer than asked, and no others', () => {
+    const tl = timeline();
+    tl.seek(4000);
+    const gone = 4000 - truckStates(tl.context).find((t) => t.id === 'B1')!.left!;
+    const shown = (keep: number) => {
+      const { container } = render(<TruckLists site={tl.context} keep={keep} />);
+      const ids = [...container.querySelectorAll('[data-truck]')].map((r) => r.getAttribute('data-truck'));
+      cleanup();
+      return ids;
+    };
+    expect(shown(gone + 1)).toContain('B1');
+    expect(shown(gone - 1)).not.toContain('B1');
   });
 
   it('can be translated, kept short, and refuse a wrong site', () => {

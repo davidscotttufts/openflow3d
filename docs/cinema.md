@@ -205,7 +205,8 @@ Times are simulation seconds. Azimuths are degrees: 0 looks from +X, 90 from +Z.
 | `hold` | Not at all |
 
 A shot starts with a cut, or with `"transition": { "blend": 3, "arc": 4 }`: a
-3 second move from the last shot that rises 4 m on the way. `ease` is
+3 second move from the last shot that rises 4 m on the way. A shot may be
+shorter than its blend: the next blend goes on from where the camera is. `ease` is
 `linear`, `smooth`, `in`, `out`, `in-out` or `hold`. `fov` zooms.
 
 **Targets** are a point, or the name of something that moves:
@@ -248,7 +249,8 @@ cinema.add((t) => {
 
 `cinema.renderAt(t)` draws an exact time, also between simulation steps.
 `cinema.directing = false` gives the camera to the viewer; so does dragging or
-scrolling (`onYield` tells you). `dispose()` puts the view back.
+scrolling (`onYield` tells you). `dispose()` puts the view back; after
+`view.dispose()` it only frees what the film made.
 
 ### Vehicles
 

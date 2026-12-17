@@ -234,7 +234,7 @@ export function applyCinemaScript(view: FlowView, script: CinemaScript, opts: { 
         (plain.material as Material).dispose();
       }
       building?.dispose();
-      if (changed && !(view as unknown as { dead?: boolean }).dead) view.setModels(wasModels ?? null);
+      if (changed && !(view as unknown as { disposed: boolean }).disposed) view.setModels(wasModels ?? null);
     },
   };
 }

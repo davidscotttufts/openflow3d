@@ -15,8 +15,12 @@ interface Walk {
   polyLen: number[];
 }
 
-function who(site: BuiltOperations, worker: string): { crew: Crew; i: number } | { fleet: Fleet; i: number } | undefined {
-  const m = /^(.+)\/(person|vehicle)\/(\d+)$/.exec(worker);
+/** The id of a person or vehicle as the records have it: the 3D view calls `pickers/person/0` `pickers/member/0`. */
+export const workerId = (id: string): string => id.replace(/\/member\/(\d+)$/, '/person/$1');
+
+/** The person or vehicle with an id, by either name. */
+export function workerOf(site: BuiltOperations, worker: string): { crew: Crew; i: number } | { fleet: Fleet; i: number } | undefined {
+  const m = /^(.+)\/(person|vehicle)\/(\d+)$/.exec(workerId(worker));
   const node = m && site.nodes.get(m[1]!);
   const i = m ? Number(m[3]) : -1;
   if (m && m[2] === 'person' && node instanceof Crew && node.members[i]) return { crew: node, i };
@@ -27,7 +31,7 @@ function who(site: BuiltOperations, worker: string): { crew: Crew; i: number } |
 /** Where a person or vehicle is now, or a truck at its door. Undefined for a truck that isn't at a door, and for an order. */
 export function positionOf(site: BuiltOperations, what: Inspected): Vec3 | undefined {
   if ('worker' in what) {
-    const w = who(site, what.worker);
+    const w = workerOf(site, what.worker);
     if (!w) return undefined;
     return { ...('crew' in w ? w.crew.members[w.i]! : w.fleet.vehicles[w.i]!).pos };
   }
@@ -41,7 +45,7 @@ export function positionOf(site: BuiltOperations, what: Inspected): Vec3 | undef
 
 /** The way a person or vehicle still has to go: from where it is now, corner by corner, to where it is going. Empty if it stands still. */
 export function plannedPath(site: BuiltOperations, worker: string): Vec3[] {
-  const w = who(site, worker);
+  const w = workerOf(site, worker);
   if (!w) return [];
   let ahead: Vec3[];
   let pos: Vec3;
