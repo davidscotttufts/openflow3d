@@ -930,6 +930,9 @@
     "DoorClosure": "interface",
     "DoorPlan": "interface",
     "DoorSpec": "interface",
+    "DoorState": "interface",
+    "doorStates": "function",
+    "DoorStatus": "type",
     "findProblems": "function",
     "FindProblemsOptions": "interface",
     "FleetBattery": "interface",
@@ -992,6 +995,8 @@
     "TruckAppointment": "interface",
     "TruckForecast": "interface",
     "TrucksForecast": "interface",
+    "TruckState": "interface",
+    "truckStates": "function",
     "TruckVisit": "interface",
     "TruckYard": "class",
     "TruckYardOptions": "interface",
@@ -1012,7 +1017,21 @@
     "yardsOf": "function",
     "YardSpec": "interface"
   },
+  "./operations/react": {
+    "defaultDoorBoardStrings": "const",
+    "defaultTruckListsStrings": "const",
+    "DoorBoard": "function",
+    "DoorBoardProps": "interface",
+    "DoorBoardStrings": "interface",
+    "hourMinute": "function",
+    "Site": "type",
+    "SiteProps": "interface",
+    "TruckLists": "function",
+    "TruckListsProps": "interface",
+    "TruckListsStrings": "interface"
+  },
   "./operations/three": {
+    "doorMarkers": "function",
     "pickAreaRenderer": "const",
     "showProblem": "function"
   }

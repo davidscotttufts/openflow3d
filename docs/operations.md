@@ -460,6 +460,34 @@ hour or so that is on the safe side. Other equipment is only listed, as nothing 
 It is a sum, not a run. To see what such a day would be like, give its `changes`
 to `tryChanges`.
 
+## Screens
+
+`openflow3d/operations/react` (React 18 and 19) has screens that follow a view:
+
+```tsx
+import { OpenFlowView } from 'openflow3d/react';
+import { DoorBoard, TruckLists } from 'openflow3d/operations/react';
+import { doorMarkers } from 'openflow3d/operations/three';
+
+const timeline = operationsTimeline(scenario, operations);
+const site = () => timeline.context;
+
+<OpenFlowView source={timeline} onReady={(view) => view.setMarkers(doorMarkers(site))}>
+  <DoorBoard site={site} />
+  <TruckLists site={site} forecast={forecastTrucks(scenario, operations).trucks} />
+</OpenFlowView>;
+```
+
+- **`<DoorBoard>`**: a card per door: free, booked, backing up, unloading, loading, ready to leave, blocked, pulling away, closed or out of order; its truck, loads done, when that has to leave, when it can be ready at the soonest, and the next truck. `onSelect` makes the cards buttons.
+- **`<TruckLists>`**: the booked trucks, inbound on the left and outbound on the right. A truck that does both is one row, joined by a line. With `forecast` it shows the chance that each leaves late; `keep` leaves out those long gone.
+- **`doorMarkers`**: the same states as labels over the doors in 3D.
+
+"Late" is a truck that left after its `leaveBy`, is still here after it, or can't
+be ready by then even with nothing in the way. `site` is what `buildOperations`
+gives; with a timeline pass a function, as going back builds it again. All text
+can be translated with `strings`. `doorStates` and `truckStates`
+(`openflow3d/operations`) give the same as data.
+
 ## In 3D
 
 `DockDoor`s are drawn as docks, and staged loads stand on the floor; the area

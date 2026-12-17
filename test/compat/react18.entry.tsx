@@ -10,6 +10,9 @@ const { act } = await import('react');
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 const { Simulation, Path, Station, Sink, vec3 } = await import('../../src/core/index.js');
 const { ControlBar, LoadInspector, KpiPanel, ScenarioSliders } = await import('../../src/react/index.js');
+const { operationsTimeline } = await import('../../src/operations/index.js');
+const { DoorBoard, TruckLists } = await import('../../src/operations/react/index.js');
+const site = operationsTimeline({ version: 1, nodes: [{ type: 'dock', id: 'gate', position: [0, 0, 0], mode: 'inbound', interval: 3600, output: 'bin' }, { type: 'sink', id: 'bin' }] }, { operations: 1, docks: { gate: { appointments: [{ id: 'lorry', at: 600 }] } } }).context;
 const sim = new Simulation();
 const sink = new Sink(sim, { id: 'sink' });
 const st = new Station(sim, { id: 'pick', position: vec3(5, 0.8, 0), processTime: 4, output: sink });
@@ -25,6 +28,8 @@ await act(async () => {
     React.createElement(ControlBar, { view, duration: 100 }),
     React.createElement(LoadInspector, { view }),
     React.createElement(KpiPanel, { view, sampleEvery: 1, kpis: [{ label: 'Done', value: (s: any) => s.metrics.count('pick.processed'), chart: true }] }),
+    React.createElement(DoorBoard, { view, site }),
+    React.createElement(TruckLists, { view, site }),
     React.createElement(ScenarioSliders, { params: [{ key: 'n', label: 'N', min: 1, max: 5 }], values: { n: 2 }, onChange() {} }),
   ));
 });
@@ -42,6 +47,8 @@ const checks = {
   clock: html.includes('00:00:20'),
   inspector: html.includes(`tote #${load.id}`),
   chart: html.includes('<path'),
+  doors: html.includes('Next: lorry, 0:10'),
+  trucks: html.includes('data-truck="lorry"'),
   slider: html.includes('type="range"'),
 };
 console.log(checks);

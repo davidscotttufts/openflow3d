@@ -3,9 +3,12 @@ import { Group, type Matrix4 } from 'three';
 import type { EquipmentRenderer } from '../three/equipment.js';
 import { applyYawPitch, boxMatrix } from '../three/geometry.js';
 import { instanced } from '../three/handling.js';
-import type { FlowView } from '../three/view.js';
+import type { FlowView, ViewMarker } from '../three/view.js';
+import type { BuiltOperations } from './build.js';
+import { DOOR_COLORS, DOOR_STATUS, LATE_COLOR } from './door-look.js';
 import type { Problem } from './find-problems.js';
 import { PickArea } from './pick-area.js';
+import { type DoorStatus, doorStates } from './site-state.js';
 
 const PICK_LEVEL = 0.55;
 
@@ -62,4 +65,21 @@ export function showProblem(view: FlowView, problem: Problem, opts: { /** Metres
   const [x, y, z] = problem.position;
   // From above and the side: for a door that isn't turned, from inside the hall.
   view.setCamera({ x: x + d * 0.6, y: y + d * 0.6, z: z + d * 0.55 }, { x, y: y + 1, z });
+}
+
+/**
+ * A label over every dock door with the state `<DoorBoard>` shows, for
+ * `view.setMarkers(doorMarkers(site))`. With a timeline give a function,
+ * `() => timeline.context`. Late doors are red and say so.
+ */
+export function doorMarkers(site: BuiltOperations | (() => BuiltOperations), opts: { /** Names in another language. */ status?: Partial<Record<DoorStatus, string>>; late?: string } = {}): () => ViewMarker[] {
+  return () => {
+    const s = typeof site === 'function' ? site() : site;
+    return doorStates(s).map((d, i) => {
+      const at = s.doors[i]!.frame.origin;
+      const name = opts.status?.[d.status] ?? DOOR_STATUS[d.status];
+      const work = d.total ? ` ${d.done}/${d.total}` : '';
+      return { at: { x: at.x, y: at.y + 4.6, z: at.z }, text: `${d.id}: ${name}${d.truck === undefined ? '' : ` ${d.truck}`}${work}${d.late ? ` (${opts.late ?? 'late'})` : ''}`, color: d.late ? LATE_COLOR : DOOR_COLORS[d.status] };
+    });
+  };
 }

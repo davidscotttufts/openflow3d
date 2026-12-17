@@ -2056,6 +2056,7 @@
     "TruckDock": [
       "new (sim: Simulation, opts: TruckDockOptions) => TruckDock",
       "accept: (load: Load) => void",
+      "blocked: boolean",
       "busy: BusyTracker",
       "busyTimes: (now: number) => Iterable<[string, number]>",
       "canAccept: (load: LoadSize) => boolean",
@@ -5834,6 +5835,7 @@
     "DockDoor": [
       "new (sim: Simulation, options: DockDoorOptions) => DockDoor",
       "accept: (load: Load) => void",
+      "blocked: boolean",
       "booked: readonly (TruckAppointment & { id: string; })[]",
       "busy: BusyTracker",
       "busyTimes: (now: number) => Iterable<[string, number]>",
@@ -5865,6 +5867,7 @@
       "utilisation: () => number",
       "visit: TruckVisit",
       "visits: TruckVisit[]",
+      "work: { done: number; total: number; seconds?: number; }",
       "yard: number"
     ],
     "DockDoorOptions": [
@@ -5895,6 +5898,7 @@
     "DoorPlan": [
       "finished: (visit: TruckVisit, waiting: number) => boolean | undefined",
       "loaded: (load: Load) => void",
+      "planned?: (truck: string) => number | undefined",
       "staged: (load: Load) => void",
       "truckFor: (load: Load) => string | undefined"
     ],
@@ -5904,6 +5908,25 @@
       "interval?: Dist",
       "mode?: \"both\"",
       "staging?: StagingOptions"
+    ],
+    "DoorState": [
+      "done?: number",
+      "id: string",
+      "kind: \"both\" | \"inbound\" | \"outbound\"",
+      "late: boolean",
+      "leaveBy?: number",
+      "next?: { truck: string; at: number; waiting: boolean; }",
+      "ready?: number",
+      "reason?: string",
+      "status: DoorStatus",
+      "total?: number",
+      "truck?: string"
+    ],
+    "doorStates": [
+      "(site: BuiltOperations, opts?: { ahead?: number; }) => DoorState[]"
+    ],
+    "DoorStatus": [
+      "\"loading\" | \"unloading\" | \"blocked\" | \"down\" | \"closed\" | \"ready\" | \"free\" | \"booked\" | \"arriving\" | \"leaving\""
     ],
     "findProblems": [
       "(scenario: unknown, operations?: unknown, opts?: FindProblemsOptions) => Problems"
@@ -6315,6 +6338,7 @@
       "label: (order: Order) => Pick<LoadInit, \"dest\" | \"data\">",
       "leftBehind: (truck: string) => number | undefined",
       "loaded: (load: Load) => void",
+      "planned: (truck: string) => number | undefined",
       "recordFor: (order: Order) => ShipRecord | undefined",
       "records: ShipRecord[]",
       "rng: Rng",
@@ -6410,6 +6434,23 @@
       "runs: number",
       "trucks: TruckForecast[]",
       "until: number"
+    ],
+    "TruckState": [
+      "arrived?: number",
+      "at: string",
+      "booked: number",
+      "direction: \"both\" | \"inbound\" | \"outbound\"",
+      "door?: string",
+      "id: string",
+      "late: boolean",
+      "leaveBy?: number",
+      "left?: number",
+      "loaded: number",
+      "status: \"due\" | \"waiting\" | \"at the door\" | \"left\" | \"missing\" | \"overdue\"",
+      "unloaded: number"
+    ],
+    "truckStates": [
+      "(site: BuiltOperations) => TruckState[]"
     ],
     "TruckVisit": [
       "arrived?: number",
@@ -6532,7 +6573,78 @@
       "serve?: \"leaveBy\" | \"arrival\""
     ]
   },
+  "./operations/react": {
+    "defaultDoorBoardStrings": [
+      "DoorBoardStrings"
+    ],
+    "defaultTruckListsStrings": [
+      "TruckListsStrings"
+    ],
+    "DoorBoard": [
+      "(props: DoorBoardProps) => JSX.Element"
+    ],
+    "DoorBoardProps": [
+      "ahead?: number",
+      "className?: string",
+      "formatTime?: (t: number) => string",
+      "onSelect?: (door: DoorState) => void",
+      "site: Site",
+      "strings?: Partial<DoorBoardStrings>",
+      "style?: CSSProperties",
+      "view?: ViewLike"
+    ],
+    "DoorBoardStrings": [
+      "late: string",
+      "leaveBy: (time: string) => string",
+      "loads: (done: number, total: number) => string",
+      "next: (truck: string, time: string) => string",
+      "ready: (time: string) => string",
+      "status: Record<DoorStatus, string>",
+      "title: string",
+      "waiting: (truck: string, time: string) => string"
+    ],
+    "hourMinute": [
+      "(t: number) => string"
+    ],
+    "Site": [
+      "BuiltOperations | (() => BuiltOperations)"
+    ],
+    "SiteProps": [
+      "site: Site",
+      "view?: ViewLike"
+    ],
+    "TruckLists": [
+      "(props: TruckListsProps) => JSX.Element"
+    ],
+    "TruckListsProps": [
+      "className?: string",
+      "forecast?: readonly Pick<TruckForecast, \"at\" | \"late\" | \"id\">[]",
+      "formatTime?: (t: number) => string",
+      "keep?: number",
+      "site: Site",
+      "strings?: Partial<TruckListsStrings>",
+      "style?: CSSProperties",
+      "view?: ViewLike"
+    ],
+    "TruckListsStrings": [
+      "booked: (at: string, leaveBy: string | undefined) => string",
+      "both: string",
+      "chance: (late: number) => string",
+      "empty: string",
+      "inbound: string",
+      "late: string",
+      "left: (time: string) => string",
+      "loaded: (n: number) => string",
+      "outbound: string",
+      "status: Record<\"due\" | \"waiting\" | \"at the door\" | \"left\" | \"missing\" | \"overdue\", string>",
+      "title: string",
+      "unloaded: (n: number) => string"
+    ]
+  },
   "./operations/three": {
+    "doorMarkers": [
+      "(site: BuiltOperations | (() => BuiltOperations), opts?: { status?: Partial<Record<DoorStatus, string>>; late?: string; }) => () => ViewMarker[]"
+    ],
     "pickAreaRenderer": [
       "EquipmentRenderer"
     ],

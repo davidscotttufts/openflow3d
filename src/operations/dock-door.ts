@@ -36,6 +36,8 @@ export interface DoorPlan {
   loaded(load: Load): void;
   /** May this truck leave? `waiting` is how many loads for it are still staged here. Undefined: the plan doesn't know the truck. */
   finished(visit: TruckVisit, waiting: number): boolean | undefined;
+  /** Loads planned on this truck so far; undefined if the plan doesn't know it. */
+  planned?(truck: string): number | undefined;
 }
 
 /**
@@ -115,6 +117,21 @@ export class DockDoor extends TruckDock {
   /** True when a truck could back up to the door now: nothing at it or waiting for it, open and not failed. */
   get free(): boolean {
     return this.phase === 'empty' && this.yard === 0 && !this.down && this.open;
+  }
+
+  /**
+   * How far the truck at the door is with what it does now (unloading, or
+   * loading): loads done, loads in all as far as is known, and the seconds the
+   * rest takes with nothing in the way (missing where loads come straight onto
+   * the truck, without a staging area). Undefined while there is none, or it is
+   * still backing up or has finished.
+   */
+  get work(): { done: number; total: number; seconds?: number } | undefined {
+    const v = this.visit;
+    if (!v || v.docked === undefined || v.left !== undefined) return undefined;
+    if (this.way === 'inbound') return { done: v.unloaded, total: v.unloaded + this.loads.length, seconds: this.loads.length * (this.opts.handlingTime ?? 30) };
+    const total = Math.max(v.loaded, this.plan?.planned?.(v.id) ?? this.limit);
+    return { done: v.loaded, total, ...(this.staging && { seconds: (total - v.loaded) * this.staging.loadTime }) };
   }
 
   /** Send a truck to this door from elsewhere (a `TruckYard`). It counts as an arrival here. */

@@ -20,6 +20,8 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
   - Why was it late? `openflow3d why-late` (`whyLate`) follows a late truck step by step, and the trucks before it that kept it waiting; it gives what waited in turn, and the smallest change of each kind that gets it away in time.
   - What went wrong? `openflow3d find-problems` (`findProblems`) lists the problems of a run, worst first, each with its size, time, place and figures; `showProblem` takes the 3D view there.
   - Planned maintenance: `openflow3d maintenance` (`maintenanceCalendar`) lays jobs and daily checks out over the coming days and finds the days that leave too few vehicles, or close a dock with a truck booked.
+  - Screens, in the new `openflow3d/operations/react`: `<DoorBoard>`, a card per door with what it does and how far it is, and `<TruckLists>`, inbound and outbound side by side, joined where one truck does both. `doorMarkers` shows the same states in the 3D view. `doorStates` and `truckStates` give them as data.
+  - `TruckDock.blocked` and `DockDoor.work`.
   - `ShipRecord.promised`: the truck an order was first planned on.
   - `TruckVisit.called`: when a truck's door was free.
   - `away` in the operations file (`crews`, `fleets`) and `CrewOptions.away`: times one person or vehicle isn't there.
