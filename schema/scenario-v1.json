@@ -276,7 +276,8 @@
                     ],
                     "properties": {
                       "const": {
-                        "type": "number"
+                        "type": "number",
+                        "minimum": 0
                       }
                     },
                     "additionalProperties": false
@@ -841,7 +842,8 @@
                     ],
                     "properties": {
                       "const": {
-                        "type": "number"
+                        "type": "number",
+                        "minimum": 0
                       }
                     },
                     "additionalProperties": false
@@ -1334,7 +1336,8 @@
                     ],
                     "properties": {
                       "const": {
-                        "type": "number"
+                        "type": "number",
+                        "minimum": 0
                       }
                     },
                     "additionalProperties": false
@@ -1906,7 +1909,8 @@
                     ],
                     "properties": {
                       "const": {
-                        "type": "number"
+                        "type": "number",
+                        "minimum": 0
                       }
                     },
                     "additionalProperties": false
@@ -2172,7 +2176,8 @@
                 ],
                 "properties": {
                   "const": {
-                    "type": "number"
+                    "type": "number",
+                    "minimum": 0
                   }
                 },
                 "additionalProperties": false
@@ -2398,7 +2403,8 @@
                 ],
                 "properties": {
                   "const": {
-                    "type": "number"
+                    "type": "number",
+                    "minimum": 0
                   }
                 },
                 "additionalProperties": false
@@ -2520,7 +2526,8 @@
                 ],
                 "properties": {
                   "const": {
-                    "type": "number"
+                    "type": "number",
+                    "minimum": 0
                   }
                 },
                 "additionalProperties": false

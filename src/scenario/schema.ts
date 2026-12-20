@@ -5,7 +5,7 @@ export const dist = {
   description: 'Seconds (or a count): a number, or a distribution object.',
   oneOf: [
     { type: 'number', minimum: 0 },
-    { type: 'object', required: ['const'], properties: { const: { type: 'number' } }, additionalProperties: false },
+    { type: 'object', required: ['const'], properties: { const: { type: 'number', minimum: 0 } as { type: string } }, additionalProperties: false },
     { type: 'object', required: ['uniform'], properties: { uniform: { type: 'array', items: { type: 'number' }, minItems: 2, maxItems: 2 } }, additionalProperties: false },
     { type: 'object', required: ['exp'], properties: { exp: { type: 'number', minimum: 0 } }, additionalProperties: false },
     { type: 'object', required: ['normal'], properties: { normal: { type: 'array', items: { type: 'number' }, minItems: 2, maxItems: 2 } }, additionalProperties: false },

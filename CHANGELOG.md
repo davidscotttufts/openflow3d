@@ -87,6 +87,7 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
   - Films: a shot that begins before the blend into the one before it is over moves on from where the camera is, instead of jumping. A film can be disposed after its view, and then still frees everything.
   - `inspect`, `<Inspector>`, `positionOf`, `plannedPath`, `follow` and `taskLabels` also take a person's id as the 3D view has it (`pickers/member/0`).
   - New texts to translate: `chart` in the strings of `<GanttChart>`, for screen readers, and `locale` in those of `<PlanChart>`, for its numbers. `handoverPage` keeps the English for names left out of a group instead of printing "undefined", and refuses a text that is none.
+- **Fixes from grading round 10, schema nits:** the validator refuses a `$schema` that isn't a string, as the JSON Schema does; the JSON Schema refuses `{ "const": -3 }` for a time or a count, as the validator does (a truck's `late` may still be below 0).
 - **Fixes from grading round 10, engine core:**
   - Loads wider than they are long no longer overlap at a divert while every way to their destination is down. They went to the first exit that was up, but the check that keeps the next load clear of a turning one looked for an exit to the destination, found none, and let it in.
   - `atDrawn` keeps a time drawn as `Infinity` (never), so `reseed` draws it again, as for any other time not come yet. Wrong arguments are named.
