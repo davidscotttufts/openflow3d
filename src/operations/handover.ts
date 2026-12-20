@@ -39,6 +39,8 @@ export interface HandoverOptions {
  * - `orders`: orders that are past their promised time and still here.
  * - `short`: hours in which a crew or fleet has more work than it can do, on most days.
  */
+const TASK_ORDER: Record<HandoverTask['kind'], number> = { blocked: 0, down: 1, late: 2, orders: 3, 'at risk': 4, short: 5 };
+
 export interface HandoverTask {
   kind: 'blocked' | 'down' | 'late' | 'at risk' | 'orders' | 'short';
   /** The door, truck, shipping plan, crew or fleet. */
@@ -186,6 +188,10 @@ export function handover(scenario: unknown, operations: unknown, opts: HandoverO
       } else tasks.push((open = { kind: 'short', what: t.id, from: Math.max(now, h.from), to: h.to, count: missing }));
     }
   }
+
+  // In the order the docs give (most pressing first), whatever order they were found in: a failed door
+  // was listed before a blocked truck at the next door, and a yard truck past its leaveBy after the orders.
+  tasks.sort((a, b) => TASK_ORDER[a.kind] - TASK_ORDER[b.kind]);
 
   return {
     ...(spec.name !== undefined && { name: spec.name }),

@@ -68,9 +68,37 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
 - **Fixes from grading round 10, models:**
   - `models add` writes no `offset` for a slot fitted to a unit box (loads, shuttles, lifts, supports). Such a model is recentred when drawn, so the offset moved it off its place, by 40% of its size for a tote.
   - `models add` works out the offset with the `rotation` and `rotateY` the slot keeps. A model turned with `rotateY` after it was added was drawn off centre; add the turn and run `models add` again.
+- **Fixes from grading round 10, site operations, links and holds:**
+  - `recordLinks` links every order on a pallet to it, and the pallet to all its cases. A pallet built at a door was described when it was made, so it knew only its first case, and most orders shipped on pallets (312 of 378 in one day) had no pallet.
+  - A stock hold that ends (`until`) no longer releases loads another hold keeps; a hold by items (`skus`) takes all their loads, also those an earlier hold has.
+- **Fixes from grading round 10, site operations:**
+  - A door that unloads a truck and then loads it counts every load that came off. With loads for it staged, it counted one too few, and so did `planAgainstActual`, `whyLate`, the truck lists and the inspector.
+  - `handover` lists its tasks in the documented order. A failed door came before a blocked truck at the next door, and a yard truck past its `leaveBy` after late orders.
+  - `maintenanceCalendar` lists a truck booked at a yard when every door it may go to is out of use (`trucks[].yard`). Only trucks booked at a dock were listed.
+  - docs/operations.md no longer says battery swaps aren't modelled.
+- **Fixes from grading round 10, tools:**
+  - `check`, `prove`, `verify`, `run --strict`, `size`, `build` and `import-operations` write all of a long `--json` answer before they exit. Read through a pipe, it was cut off at the pipe's buffer (64 KiB on macOS), so `| jq` or a program reading it got broken JSON.
+  - `assets inspect --json` with several files prints a list, as `check` does, instead of one object after another.
+  - A `ScenarioPool` whose workers have all failed, and that could not start a replacement, tries again at the next run, or refuses it with the reason. The run used to wait for ever.
+  - Errors from `compare`, `forecast-trucks`, `handover`, `plan-actual`, `maintenance`, `find-problems`, `why-late`, `try-changes`, `work-by-hour` and `import-operations` name the command, not the library function, and `--debug` shows where they came from, as for the other commands.
+- **Fixes from grading round 10, 3D view and screens:**
+  - The operations screens (`<DoorBoard>`, `<TruckLists>`, `<OrderProgressChart>`, `<StockView>`, `<Inspector>`) show a changed prop at once while the view is paused. They kept the old answer until the next frame: an item in stock was "in 0 aisles", and the inspector stayed on the truck before.
+  - `<KpiPanel>` shows the last of several quick seeks while paused, not the first.
+  - `<EquipmentCheck>` keeps what was found for each machine and list. It showed the marks of one machine for another that was never checked.
+  - `<StaffingChart>` takes its figures away when a comparison fails, instead of leaving those of earlier changes, and doesn't call `onChanges` on mount under StrictMode.
+  - `<GanttChart>` keeps its cursor and zoom inside a log that gets shorter, as after going back in time; an arrow key threw an error, and the chart could be empty.
+  - `<FlowScene>` (`openflow3d/r3f`) draws its loads when it is added after the first render under StrictMode.
+  - `FlowView`: pausing and playing within one frame no longer leaves a second frame loop running, and the label of a selected person or vehicle is beside it, not in the corner or where a load was. While riding along it is in the corner.
+  - `exportUSDZ` gives loads drawn with a model the colour they have on screen: the instance's colour times the material's.
+  - Films: a shot that begins before the blend into the one before it is over moves on from where the camera is, instead of jumping. A film can be disposed after its view, and then still frees everything.
+  - `inspect`, `<Inspector>`, `positionOf`, `plannedPath`, `follow` and `taskLabels` also take a person's id as the 3D view has it (`pickers/member/0`).
+  - New texts to translate: `chart` in the strings of `<GanttChart>`, for screen readers, and `locale` in those of `<PlanChart>`, for its numbers. `handoverPage` keeps the English for names left out of a group instead of printing "undefined", and refuses a text that is none.
 - **Fixes from grading round 10, engine core:**
+  - Loads wider than they are long no longer overlap at a divert while every way to their destination is down. They went to the first exit that was up, but the check that keeps the next load clear of a turning one looked for an exit to the destination, found none, and let it in.
+  - `atDrawn` keeps a time drawn as `Infinity` (never), so `reseed` draws it again, as for any other time not come yet. Wrong arguments are named.
+  - docs: `aisleChoice: "rotate"` is even only where every aisle holds the item; docs/policies.md and docs/statistics.md no longer describe the old defaults of random streams and aisle choice; two figures in docs/from-simpy.md and docs/tutorial.md measured again.
   - A ring of conveyors with two infeeds no longer stands still for good under `mergePolicy` `"alternate"` (the new default) or `"priority"`. A load on the ring gave way to one on an infeed that was itself waiting for room on the ring. It now goes on when the other can't come yet.
-- **Proofs remember their random streams.** `verifyProof`, `openflow3d verify` and the evidence panel of a page run with the streams a proof records, so one from before this change still verifies, unless its scenario has a merge, a pick release or a fleet that one of the new defaults changes. `proveScenario` takes `streams`.
+- **Proofs remember their random streams.** `verifyProof`, `openflow3d verify` and the evidence panel of a page run with the streams a proof records, so one from before this change still verifies, unless its scenario has a divert, a merge, a pick release or a fleet, whose results changed after rc.8. `verifyProof` then says that a proof made with another version or build is the most likely reason, instead of reading like tampering. `proveScenario` takes `streams`.
 - **Fixed, changes results: a `recirculate` track sent loads through a station that had no work at them.** When the best exit was full for a moment, it took any other exit that led to the destination, even through a station, which then worked on a load meant for another. In the fulfilment centre with aisles taken in turn, the first pick station handled about 200 totes an hour that weren't its own. A load now waits, or goes another way round that is all conveyor.
 - The film's scenario (`examples/cinema/`) sets `"streams": "shared"`: its shots are cut to that run.
 - **Stations and buffers warn when loads are too big for their places.** Loads wider than a station's `slotPitch`, or longer than a buffer's `pitch` (both 0.7 m by default), were drawn inside each other without a word. The warning names the value to set. Results are not affected.

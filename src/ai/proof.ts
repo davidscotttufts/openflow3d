@@ -696,7 +696,10 @@ export function verifyWith(scenario: unknown, proof: Proof, opts: { full?: boole
   // A valid scenario always has a reference run: a proof without one has nothing to check against.
   if (!proof.reference.fingerprint) return { ok: false, problems: ['The proof records no reference run (its fingerprint is empty), so there is nothing to check its figures against.'], notes, rerun };
   const run = runOnce(spec, proof.reference.seed, s.duration, s.warmup, site);
-  if (run.fingerprint !== proof.reference.fingerprint) problems.push(`The reference run (seed ${proof.reference.seed}, ${s.duration} s) ended in a different state here (fingerprint ${run.fingerprint.slice(0, 12)}…, the proof says ${proof.reference.fingerprint.slice(0, 12)}…).`);
+  // A run that differs reads like tampering, but most often the engine changed: a proof made with an
+  // earlier release, or with a build of main, whose version can still be that of the last release.
+  const changed = ` This happens when the proof was made with another version or build of openflow3d (it names ${proof.engine}; this is ${ENGINE}): make it again with this one. Otherwise the scenario, the proof or the engine was changed.`;
+  if (run.fingerprint !== proof.reference.fingerprint) problems.push(`The reference run (seed ${proof.reference.seed}, ${s.duration} s) ended in a different state here (fingerprint ${run.fingerprint.slice(0, 12)}…, the proof says ${proof.reference.fingerprint.slice(0, 12)}…).${changed}`);
   else if (canonicalJson(Object.fromEntries(Object.entries(run.whole).map(([k, v]) => [k, fin(v)]))) !== canonicalJson(proof.reference.kpis))
     problems.push(`The reference run's KPIs here are not the ones the proof records for it.`);
   // Load conservation, only in proofs that have it: its figures are the reference run's, so even a quick check repeats them.
@@ -720,7 +723,7 @@ export function verifyWith(scenario: unknown, proof: Proof, opts: { full?: boole
       return proofDigest({ ...rest, engine: proof.engine, equipment: [], checks: p.checks.filter((c) => !c.name.startsWith('equipment')), limits: p.limits.filter((l) => !estimate(l)) } as unknown as Proof);
     };
     if (comparable(again) !== comparable(proof)) {
-      problems.push('Proving the scenario again with the same settings gives different evidence than the proof records.');
+      problems.push(`Proving the scenario again with the same settings gives different evidence than the proof records.${opts.equipment ? '' : changed}`);
       // An honest proof made with other records reads as tampered: name the records that were not given.
       const absent = proof.equipment.filter((e) => !opts.equipment?.some((r) => r.id === e.id && r.version === e.version));
       if (opts.equipment && absent.length)

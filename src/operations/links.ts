@@ -130,7 +130,8 @@ export class SiteLinks {
       ...(door?.visit && { broughtBy: door.visit.id }),
       ...(order !== undefined && { order }),
       ...(typeof sku === 'string' && { sku }),
-      carries: Array.isArray(cases) ? cases.filter((c): c is number => typeof c === 'number') : [],
+      // The list itself, not a copy: a pallet built at a door gets its cases after it is made.
+      carries: Array.isArray(cases) ? (cases.every((c) => typeof c === 'number') ? (cases as number[]) : cases.filter((c): c is number => typeof c === 'number')) : [],
       ...(from !== undefined && { from }),
     };
   }
