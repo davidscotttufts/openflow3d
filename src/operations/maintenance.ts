@@ -55,8 +55,11 @@ export interface MaintenanceDay {
   out: MaintenanceOut[];
   /** Hours that are short or tight because of what is out that day. Those that always are, aren't here. */
   hours: MaintenanceHour[];
-  /** Trucks booked at a dock while it is out of use. */
-  trucks: { truck: string; door: string; at: number }[];
+  /**
+   * Trucks booked at a dock while it is out of use, and trucks booked at a yard while every door they may
+   * go to is (`door` then lists those doors, and `yard` names the yard).
+   */
+  trucks: { truck: string; door: string; at: number; yard?: string }[];
   /** True if an hour is short or a truck is booked at a dock out of use. */
   tooFew: boolean;
   /** The same as changes for `tryChanges`, to see what the day would be like. */
@@ -165,7 +168,13 @@ export function maintenanceCalendar(scenario: unknown, operations: unknown, jobs
         if (now && now !== level(h.possible * run)) hours.push({ team: t.id, from: h.from, to: h.to, needed: h.needed, left, level: now });
       }
     }
-    const trucks = Object.entries(ops.docks ?? {}).flatMap(([door, d]) => (d.appointments ?? []).flatMap((a, i) => (out.some((o) => o.what === door && a.at >= o.from && a.at < o.to) ? [{ truck: a.id ?? `${door}/${i + 1}`, door, at: a.at }] : [])));
+    const shut = (door: string, at: number) => out.some((o) => o.what === door && at >= o.from && at < o.to);
+    const trucks: MaintenanceDay['trucks'] = Object.entries(ops.docks ?? {}).flatMap(([door, d]) => (d.appointments ?? []).flatMap((a, i) => (shut(door, a.at) ? [{ truck: a.id ?? `${door}/${i + 1}`, door, at: a.at }] : [])));
+    for (const y of ops.yards ?? [])
+      (y.appointments ?? []).forEach((a, i) => {
+        const doors = a.doors ?? y.doors;
+        if (doors.length && doors.every((d) => shut(d, a.at))) trucks.push({ truck: a.id ?? `${y.id}/${i + 1}`, door: doors.join(', '), at: a.at, yard: y.id });
+      });
     return { day, out, hours, trucks, tooFew: trucks.length > 0 || hours.some((h) => h.level === 'short'), changes: out.map((o) => ({ out: o.what, from: o.from, to: o.to, ...(o.reason !== undefined && { reason: o.reason }) })) };
   });
   return { days };
