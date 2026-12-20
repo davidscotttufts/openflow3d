@@ -65,6 +65,9 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
   - `StorageAisle.freePlaces` counted one place too few while a load moved between slots (it could be −1), and so the aisle could turn a load away for a moment.
   - Crews: a `then` task that `needs` a skill the person lacks goes to someone who has it. `away` and `hours` that aren't lists, a second `hours` entry for one person, and misspelt keys in either are refused or warned about by name.
   - The published dispatch study was run again: the built-in rule 69.2 loads/h, the trained weights 71.7, +2.5 [1.2, 3.7]. It was +6.0; docs/learning.md says why.
+- **Fixes from grading round 10, site operations, links and holds:**
+  - `recordLinks` links every order on a pallet to it, and the pallet to all its cases. A pallet built at a door was described when it was made, so it knew only its first case, and most orders shipped on pallets (312 of 378 in one day) had no pallet.
+  - A stock hold that ends (`until`) no longer releases loads another hold keeps; a hold by items (`skus`) takes all their loads, also those an earlier hold has.
 - **Fixes from grading round 10, site operations:**
   - A door that unloads a truck and then loads it counts every load that came off. With loads for it staged, it counted one too few, and so did `planAgainstActual`, `whyLate`, the truck lists and the inspector.
   - `handover` lists its tasks in the documented order. A failed door came before a blocked truck at the next door, and a yard truck past its `leaveBy` after late orders.
