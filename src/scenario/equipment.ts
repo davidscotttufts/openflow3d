@@ -190,7 +190,7 @@ export function validateEquipment(input: unknown): ScenarioIssue[] {
   if (typeof r.id !== 'string' || !ID.test(r.id)) err('$.id', 'must be lower-case words joined by dots, e.g. "generic.conveyor.roller-accumulating"');
   if (typeof r.version !== 'string' || !SEMVER.test(r.version)) err('$.version', 'must be a version like "1.0.0"');
   if (typeof r.name !== 'string' || !r.name) err('$.name', 'must be a non-empty string');
-  const binding = typeof r.class === 'string' ? EQUIPMENT_BINDING[r.class] : undefined;
+  const binding = typeof r.class === 'string' && Object.hasOwn(EQUIPMENT_BINDING, r.class) ? EQUIPMENT_BINDING[r.class] : undefined;
   if (!binding) err('$.class', `must be an equipment class openflow3d has a binding for: ${Object.keys(EQUIPMENT_BINDING).join(', ')}`);
   if (!isObj(r.behaviour) || !Object.keys(r.behaviour).length) err('$.behaviour', 'must be an object with at least one parameter');
   else if (binding) {

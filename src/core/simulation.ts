@@ -587,7 +587,13 @@ export class Simulation {
 
   /** Number of hops from each node to `destId` (only nodes that can reach it). */
   distancesTo(destId: string): Map<FlowNode, number> {
-    const cached = this.routeCache.get(destId);
+    return this.hopsTo(destId, false);
+  }
+
+  /** The same, also through equipment that is down if `evenDown` (kept until the graph changes; the rest also until something fails or is repaired). */
+  private hopsTo(destId: string, evenDown: boolean): Map<FlowNode, number> {
+    const cache = evenDown ? this.topoCache : this.routeCache;
+    const cached = cache.get(destId);
     if (cached) return cached;
     const dist = new Map<FlowNode, number>();
     const dest = this.nodeMap.get(destId);
@@ -603,7 +609,7 @@ export class Simulation {
         if (done.has(n)) continue;
         done.add(n);
         for (const prev of into.get(n) ?? []) {
-          if (prev.down) continue;
+          if (prev.down && !evenDown) continue;
           const nd = d + 1 + (prev instanceof Track ? 0 : (prev.routeCost ?? 0));
           const old = dist.get(prev);
           if (old === undefined || nd < old) {
@@ -613,32 +619,11 @@ export class Simulation {
         }
       }
     }
-    this.routeCache.set(destId, dist);
+    cache.set(destId, dist);
     return dist;
   }
 
-  private topoCache = new Map<string, Set<FlowNode>>();
-
-  /** Nodes that lead to `destId` when everything is up (cleared when the graph changes, not when equipment fails). */
-  private reachesIgnoringDown(destId: string): Set<FlowNode> {
-    let set = this.topoCache.get(destId);
-    if (set) return set;
-    set = new Set<FlowNode>();
-    const dest = this.nodeMap.get(destId);
-    if (dest) {
-      const into = this.reverseGraph();
-      set.add(dest);
-      const queue: FlowNode[] = [dest];
-      for (let i = 0; i < queue.length; i++)
-        for (const prev of into.get(queue[i] as FlowNode) ?? [])
-          if (!set.has(prev)) {
-            set.add(prev);
-            queue.push(prev);
-          }
-    }
-    this.topoCache.set(destId, set);
-    return set;
-  }
+  private topoCache = new Map<string, Map<FlowNode, number>>();
 
   /**
    * A load for `dest` at the end of `track` has no exit that leads there:
@@ -648,7 +633,7 @@ export class Simulation {
   private warnUnreachable(track: Track, dest: string, took: FlowNode | null): void {
     if (!this.nodeMap.has(dest)) return; // not a node: distancesTo already warned about the id
     const where = took ? `it takes the first exit that is up ("${took.id}")` : 'it waits';
-    if (track.exits.some((e) => this.reachesIgnoringDown(dest).has(e))) {
+    if (track.exits.some((e) => this.hopsTo(dest, true).has(e))) {
       this.warn(`Track "${track.id}": every way to destination "${dest}" is down (failed equipment), so ${where}; it may queue in front of the failure`);
     } else {
       const hint = this.routeThroughStations ? '' : ' (this simulation has routeThroughStations: false, so routing stops at stations)';
@@ -680,12 +665,28 @@ export class Simulation {
    * destination, the first candidate that is up.
    */
   closestTo(candidates: readonly FlowNode[], dest: string | null): FlowNode | null {
-    if (!dest) return candidates.find((c) => !c.down) ?? null;
-    const dist = this.distancesTo(dest);
+    return this.closest(candidates, dest, false);
+  }
+
+  /**
+   * Where a machine with several ways out (a lift, a fleet) takes a load: as
+   * `closestTo`, but if the ways to its destination are only down, the closest
+   * of those, where the load waits for the repair rather than go astray. Null
+   * if nothing leads there, with a warning: a mistake in the layout.
+   */
+  wayOut(from: { id: string }, candidates: readonly FlowNode[], dest: string | null): FlowNode | null {
+    const best = this.closest(candidates, dest, false) ?? this.closest(candidates, dest, true);
+    if (!best && dest && candidates.length > 1 && this.nodeMap.has(dest)) this.warn(`"${from.id}": no way out leads to destination "${dest}", so loads for it take the first one`);
+    return best;
+  }
+
+  private closest(candidates: readonly FlowNode[], dest: string | null, evenDown: boolean): FlowNode | null {
+    if (!dest) return candidates.find((c) => evenDown || !c.down) ?? null;
+    const dist = this.hopsTo(dest, evenDown);
     let best: FlowNode | null = null;
     let bestD = Infinity;
     for (const c of candidates) {
-      if (c.down) continue;
+      if (c.down && !evenDown) continue;
       const d = dist.get(c);
       if (d !== undefined && d < bestD) {
         best = c;

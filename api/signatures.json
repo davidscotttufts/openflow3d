@@ -1539,7 +1539,8 @@
       "track: (opts: TrackOptions) => Track",
       "tracks: readonly Track[]",
       "warn: (message: string) => void",
-      "warnings: string[]"
+      "warnings: string[]",
+      "wayOut: (from: { id: string; }, candidates: readonly FlowNode[], dest: string | null) => FlowNode | null"
     ],
     "SimulationOptions": [
       "curveSpacing?: boolean",
