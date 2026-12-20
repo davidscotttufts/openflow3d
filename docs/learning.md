@@ -201,19 +201,18 @@ any of these results were run. Results:
 
 | Layout, traffic | Built-in rule | Trained | Difference [95% interval] |
 |---|---|---|---|
-| Corridor, reserve | 69.2 loads/h | 71.7 loads/h | +2.5 [1.2, 3.7] |
-| Corridor, pibt | 13.2 loads/h | 42.3 loads/h | +29.1 [16.5, 41.7] |
+| Corridor, reserve | 69.4 loads/h | 71.4 loads/h | +2.0 [0.6, 3.3] |
+| Corridor, pibt | 52.8 loads/h | 85.2 loads/h | +32.4 [25.4, 39.3] |
 | Loop, reserve | 245.0 s in system | 244.9 s | −0.1 [−0.2, 0.0] |
 | Loop, pibt | 284 s in system | 279 s | −5.3 [−9.5, −1.2] |
 
 A random choice does no better than the rule on the corridor, and on the loop
 it is slightly worse (+4.6 s and +5.5 s in system, both significant).
 
-**Corridor, reserve.** The trained weights `[5, -2.783, 0.588, 2.814]` deliver
-about 4% more than the rule: more on 22 of the 30 seeds, the same on one, less
-on seven. The rule delivers 65–73 loads/h on each of the 30 seeds: the fleet's
+**Corridor, reserve.** The trained weights `[-0.211, -0.208, -3.876, -1.068]`
+deliver about 3% more than the rule: more on 23 of the 30 seeds, less on seven. The rule delivers 65–73 loads/h on each of the 30 seeds: the fleet's
 lockup rescue (see `traffic` in [equipment](equipment.md)) gets it going again
-every time. Mean time in system also falls, from 1207 s to 570 s, but don't
+every time. Mean time in system also falls, from 1206 s to 605 s, but don't
 read that as a win: it counts delivered loads only. The corridor is overloaded
 (demand is about 118 loads/h), so a throughput objective can leave some
 pickups full while it serves others.
@@ -223,13 +222,17 @@ default random streams were shared, the same training ended at the weights
 `[-5, -0.471, 4.357, -1.597]`, which favour near pickups with many loads
 waiting. This page then gave +6.0 [3.9, 8.0] loads/h. Those weights are still
 better: compared with today's defaults, on the same held-out seeds, they give
-69.2 → 75.8 loads/h, +6.6 [5.6, 7.6]. The interval is half as wide as it was,
+69.4 → 75.8 loads/h, +6.4 [5.4, 7.4]. The interval is half as wide as it was,
 because both runs of a pair now see the same arrivals. So five training seeds
 and 600 runs don't reliably find the best weights here. Train more than once,
 with other optimiser seeds, and choose on seeds you don't report.
 
-**Corridor, pibt.** With PIBT traffic the rule delivers far less than with
-reservation, 13.2 loads/h, and the trained weights about three times as much.
+**Corridor, pibt.** With PIBT traffic the rule delivers less than with
+reservation, 52.8 loads/h, and the trained weights `[0.02, -0.871, 2.196, 4.664]`
+1.6 times as much: more on 26 of the 30 seeds, and the most of any row here.
+This page used to say 13.2 and 42.3 loads/h, about three times as much. Both
+ran into lockups at the drop-off, which is in a dead end; a vehicle there now
+moves first, and a lockup that still happens is untangled.
 
 **Loop.** Every trip is one lap, so dispatch can't change throughput. The
 trained weights cut the time in system by 1.9% with PIBT traffic, and by

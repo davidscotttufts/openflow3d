@@ -223,18 +223,10 @@ export class VerticalLift implements FlowNode, BusySource {
       return r;
     }
     if (load.dest) {
-      const d = this.sim.distancesTo(load.dest);
-      let best: number | null = null;
-      let bd = Infinity;
-      this.outputs.forEach((o, k) => {
-        if (!o) return;
-        const v = o.id === load.dest ? 0 : d.get(o);
-        if (v !== undefined && v < bd) {
-          bd = v;
-          best = k;
-        }
-      });
-      if (best !== null) return best;
+      const own = this.outputs.findIndex((o) => o?.id === load.dest);
+      if (own >= 0) return own;
+      const best = this.sim.wayOut(this, this.outputs.filter((o): o is FlowNode => !!o), load.dest);
+      if (best) return this.outputs.indexOf(best);
     }
     let first: number | null = null;
     for (let k = 0; k < this.outputs.length; k++) {

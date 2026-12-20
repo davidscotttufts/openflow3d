@@ -543,12 +543,12 @@ export class Fleet implements FlowNode, BusySource, FailableParts {
   /**
    * The drop-off a load picked up at waypoint `from` goes to by the built-in
    * rule: of those a vehicle can drive to from there, the one fewest hops from
-   * the load's destination (the first, if none leads there). Null if no
-   * drop-off can be reached from `from`.
+   * the load's destination, though the way there may be down for now (the
+   * first, if none leads there). Null if no drop-off can be reached from `from`.
    */
   private dropoffFor(load: Load, from: number): FleetDropoff | null {
     const reach = this.dropoffList.filter((d) => Number.isFinite(this.distance(from, d.waypoint)));
-    return (this.sim.closestTo(reach, load.dest) as FleetDropoff | null) ?? reach[0] ?? null;
+    return (this.sim.wayOut(this, reach, load.dest) as FleetDropoff | null) ?? reach[0] ?? null;
   }
 
   /** Pickups by whether a drop-off can be reached from them (lanes don't change; cleared when a drop-off is added). */
@@ -912,7 +912,7 @@ export class Fleet implements FlowNode, BusySource, FailableParts {
     if (this.down) return;
     this.assign();
     const rescue = this.lockupRescue() ? this.rescueBy : sim.time < this.rescueUntil ? 'pibt' : null;
-    const hold = this.traffic === 'pibt' || rescue === 'pibt' ? this.planPibt() : rescue === 'serial' ? this.planSerial() : null;
+    const hold = rescue === 'serial' ? this.planSerial() : this.traffic === 'pibt' || rescue === 'pibt' ? this.planPibt() : null;
     const adv = this.speed * sim.dt;
     for (const v of this.vehicleList) {
       if (v.down) continue;
@@ -1098,8 +1098,9 @@ export class Fleet implements FlowNode, BusySource, FailableParts {
 
   /**
    * Lockup watch: if vehicles wait on traffic and none has moved, loaded or
-   * unloaded for `deadlockAfter` seconds, count it, warn, and (with
-   * "reserve" traffic) plan with PIBT for a while to untangle it.
+   * unloaded for `deadlockAfter` seconds, count it, warn, and untangle it:
+   * with "reserve" traffic by planning with PIBT for a while (then by the other
+   * ways, see below), with "pibt" traffic one vehicle at a time.
    */
   private watchTraffic(): void {
     const sim = this.sim;
@@ -1150,7 +1151,8 @@ export class Fleet implements FlowNode, BusySource, FailableParts {
     this.lastProgress = sim.time;
     this.lockups++;
     sim.metrics.inc(`${this.id}.deadlocks`);
-    if (this.traffic === 'reserve') {
+    if (this.traffic === 'pibt') this.rescueBy = 'serial';
+    else {
       // A lockup during a lockup rescue means that way of untangling isn't working here: try the other.
       // PIBT untangles crowds on grids; on a corridor with dead-end spurs it can shuffle three vehicles
       // back and forth for good, and reservation with clear refuges (see refuge) gets them past each other.
@@ -1158,14 +1160,14 @@ export class Fleet implements FlowNode, BusySource, FailableParts {
       // once that has worked, later lockups go straight to it.
       const order = ['pibt', 'refuges', 'serial'] as const;
       this.rescueBy = this.lockupRescue() ? order[(order.indexOf(this.rescueBy) + 1) % 3]! : this.serialWorked ? 'serial' : 'pibt';
-      this.rescueIsLockup = true;
-      // Each lockup untangles for twice as long as the one before.
-      this.rescueUntil = sim.time + this.deadlockAfter * 2 ** Math.min(20, this.lockups - 1);
-      if (this.rescueBy === 'serial') this.startSerial();
     }
+    this.rescueIsLockup = true;
+    // Each lockup untangles for twice as long as the one before.
+    this.rescueUntil = sim.time + this.deadlockAfter * 2 ** Math.min(20, this.lockups - 1);
+    if (this.rescueBy === 'serial') this.startSerial();
     sim.warn(
       `"${this.id}": vehicles locked up (on their way to a pickup or drop-off, none got closer for ${this.deadlockAfter} s)` +
-        (this.traffic === 'reserve' ? `; untangling ${this.rescueBy === 'pibt' ? 'with PIBT' : this.rescueBy === 'refuges' ? 'with reservation and clear refuges' : 'one vehicle at a time'} for a while. If it happens often, try traffic: "pibt", fewer vehicles or more lanes` : ''),
+        `; untangling ${this.rescueBy === 'pibt' ? 'with PIBT' : this.rescueBy === 'refuges' ? 'with reservation and clear refuges' : 'one vehicle at a time'} for a while. If it happens often, try ${this.traffic === 'pibt' ? '' : 'traffic: "pibt", '}fewer vehicles or more lanes`,
     );
     if (this.noPassingPlace())
       sim.warn(
@@ -1272,7 +1274,7 @@ export class Fleet implements FlowNode, BusySource, FailableParts {
     return hold;
   }
 
-  /** True while untangling a lockup (with "reserve" traffic). Refuges then also keep clear of every other vehicle's place and route. */
+  /** True while untangling a lockup. Refuges then also keep clear of every other vehicle's place and route. */
   private lockupRescue(): boolean {
     return this.rescueIsLockup && this.sim.time < this.rescueUntil;
   }
@@ -1390,9 +1392,15 @@ export class Fleet implements FlowNode, BusySource, FailableParts {
     };
     // Priority (as in PIBT): rounds since the vehicle last had no route, so the order stays stable while two vehicles work around each other.
     for (const v of this.vehicleList) this.ages[v.index] = v.route.length || v.moving ? this.ages[v.index]! + 1 : 0;
+    // A vehicle at a pickup or drop-off in a dead end goes before all others: whoever wants in stands on its only way
+    // out. (Not from a home in a dead end: beside a busy lane, parked vehicles would push passing ones in, over and over.)
+    const stuck = (v: VehicleInternal) => {
+      const out = this.adj[v.node]!;
+      return Number(this.service.has(v.node) && out.length === 1 && this.adj[out[0]!.to]!.some((e) => e.to === v.node));
+    };
     const order = stopped
       .filter((v) => v.route.length && pushable.has(v))
-      .sort((a, b) => this.ages[b.index]! - this.ages[a.index]! || Number(b.load !== null) - Number(a.load !== null) || a.index - b.index);
+      .sort((a, b) => stuck(b) - stuck(a) || this.ages[b.index]! - this.ages[a.index]! || Number(b.load !== null) - Number(a.load !== null) || a.index - b.index);
     for (const v of order) if (!decided.has(v)) pibt(v, -1);
     for (const [v, c] of decided) {
       if (c === v.node) {

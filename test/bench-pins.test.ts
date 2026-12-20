@@ -45,12 +45,12 @@ const r1 = (x: number) => Math.round(x * 10) / 10;
 const r2 = (x: number) => Math.round(x * 100) / 100;
 
 describe.skipIf(!tsxCli && !requireTsx)('published benchmark figures', () => {
-  it('bench/dispatch.ts, corridor, reserve, 30 held-out seeds: 69.2 -> 71.7 loads/h, +2.5 [1.2, 3.7], significant', async () => {
+  it('bench/dispatch.ts, corridor, reserve, 30 held-out seeds: 69.4 -> 71.4 loads/h, +2.0 [0.6, 3.3], significant', async () => {
     if (!tsxCli) throw new Error('tsx (a devDependency) is not installed: run `npm ci` (or point OF3D_TSX at tsx/esm/api)');
     const r = await bench('dispatch.ts', ['--json', 'corridor', 'reserve']);
-    expect(r.weights.map((w: number) => Math.round(w * 1000) / 1000)).toEqual([5, -2.783, 0.588, 2.814]);
+    expect(r.weights.map((w: number) => Math.round(w * 1000) / 1000)).toEqual([-0.211, -0.208, -3.876, -1.068]);
     const d = r.trained.find((x: { kpi: string }) => x.kpi === 'Delivered / h');
-    expect([d.base.mean, d.variant.mean, d.diff.mean, d.diff.low, d.diff.high].map(r1)).toEqual([69.2, 71.7, 2.5, 1.2, 3.7]);
+    expect([d.base.mean, d.variant.mean, d.diff.mean, d.diff.low, d.diff.high].map(r1)).toEqual([69.4, 71.4, 2, 0.6, 3.3]);
     expect(d.significant).toBe(true);
   }, 600_000);
 
@@ -82,6 +82,6 @@ describe.skipIf(!tsxCli && !requireTsx)('published benchmark figures', () => {
     const r = await bench('lockup-fuzz.ts', ['--json', '--cases', '300']);
     // Before the one-at-a-time rescue, about one case in eight locked up for good.
     expect(r.stuck).toEqual([]);
-    expect([r.cases, r.lockedUpCases, r.lockups, r.maxGap]).toEqual([300, 133, 1604, 670]);
+    expect([r.cases, r.lockedUpCases, r.lockups, r.maxGap]).toEqual([300, 133, 1537, 760]);
   }, 600_000);
 });
