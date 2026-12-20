@@ -77,6 +77,10 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
   - Films: a shot that begins before the blend into the one before it is over moves on from where the camera is, instead of jumping. A film can be disposed after its view, and then still frees everything.
   - `inspect`, `<Inspector>`, `positionOf`, `plannedPath`, `follow` and `taskLabels` also take a person's id as the 3D view has it (`pickers/member/0`).
   - New texts to translate: `chart` in the strings of `<GanttChart>`, for screen readers, and `locale` in those of `<PlanChart>`, for its numbers. `handoverPage` keeps the English for names left out of a group instead of printing "undefined", and refuses a text that is none.
+- **Fixes from grading round 10, layout import:**
+  - A conveyor feeds the nearest station in reach, and a station feeds the nearest conveyor that starts next to it; it was the first drawn, so two lines side by side could cross over.
+  - A conveyor ending where two or more start now feeds them all, and one starting on the side of another branches off it (the other is split there). Both had an invented source instead. The import warns that loads with no destination all take the first.
+  - Many lines meeting at one point wire in seconds: 8000 lines from one point took over two minutes, now under 5 s.
 - **Fixes from grading round 10, engine core:**
   - A ring of conveyors with two infeeds no longer stands still for good under `mergePolicy` `"alternate"` (the new default) or `"priority"`. A load on the ring gave way to one on an infeed that was itself waiting for room on the ring. It now goes on when the other can't come yet.
 - **Proofs remember their random streams.** `verifyProof`, `openflow3d verify` and the evidence panel of a page run with the streams a proof records, so one from before this change still verifies, unless its scenario has a merge, a pick release or a fleet that one of the new defaults changes. `proveScenario` takes `streams`.

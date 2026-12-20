@@ -75,8 +75,14 @@ that cannot reach their destination.
 - A conveyor ending on the **side** of another merges there (the other is split
   at that point, so the merge is a real junction; each piece gets its own id,
   `<id>b`, then `<id>b2`…).
-- A conveyor ending within 1.5 m of a station feeds it; a conveyor starting
-  next to a station takes its output.
+- A conveyor ending where two or more start feeds them all, and so does a
+  conveyor that another starts on the side of (it is split there). The import
+  warns: loads with no destination all take the first (the same line carrying
+  on, else the nearest, else the first drawn). Give loads destinations, or a
+  `router` in code, to share them out.
+- A conveyor ending within 1.5 m of a station feeds the nearest one; the
+  conveyor starting nearest a station (within 1.5 m) takes its output. Of two
+  as near, the first drawn wins.
 - A conveyor nothing feeds gets a source (`--rate`, per hour, default 120, at
   most 1000000, `SCENARIO_LIMITS.maxRate`);
   ends that lead nowhere go to a sink, and a Throughput KPI is added.
