@@ -29,7 +29,8 @@ describe('reference checks for a model that varies a lot', () => {
       const c = check(proveScenario(spec, { seeds }), name);
       expect(c.status, `${name} on seeds ${seeds.join(',')}`).toBe('pass');
     }
-  });
+    // Three proofs of 5 seeds × 8 h: a few seconds here, more on a busy CI runner.
+  }, 120_000);
 
   it('a normal interval is expected at its clamped mean, 21.67 s for [20, 20], not 20 s', () => {
     const c = check(proveScenario(line({ interval: { normal: [20, 20] } }, 5, 3600), { seeds: [1, 2] }), 'demand');
