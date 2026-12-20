@@ -57,12 +57,36 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
   - **Aisles** (`release.aisleChoice`): `"rotate"`, retrievals spread over the aisles. Back: `"first"`. In the fulfilment centre the eight lifts were busy from 75% down to 0% of the time, and are now at 29–30% each.
   - **Busy grids** (`FleetOptions.untangleAfter`): `patience`, where the lanes form a mesh (a loop for every four waypoints); still off on corridors and rings, where it costs deliveries. Back: `Infinity`. On an 8 × 6 grid, 8, 16, 24 and 32 vehicles deliver 586, 700, 517 and 360 loads/h instead of 376, 162, 69 and 82. On 58 random meshes deliveries rose 6% with 2 vehicles, 24% with 3 and 61% with more; 9 of the 174 runs lost more than 3%, at worst 13%.
   - Together, over 16 seeds of an hour, the fulfilment centre picks as many lines (2,007/h) and completes an order in 58 s instead of 75 (with the next fix). The other bundled examples show no difference but noise.
+  - The published dispatch study was run again: with the dock fix below, the built-in rule delivers 69.4 loads/h and the trained weights 71.4, +2.0 [0.6, 3.3]. It was +6.0; docs/learning.md says why. With PIBT traffic the rule now delivers 52.8 and the trained weights 85.2, +32.4 [25.4, 39.3]; it was 13 against 38, with both held up by lockups.
+- **Fixes from grading round 10, equipment (these change results where they apply; the bundled examples give the same):**
+  - **Loads went to the wrong place during a breakdown.** When everything on from a lift's outlet or a fleet's drop-off to a load's destination was down, the load went to the first outlet or drop-off instead, without a word. It now goes to the right one and waits for the repair. If nothing leads to its destination at all, it still takes the first, now with a warning.
+  - **Docks in a dead end.** With `"traffic": "pibt"` a fleet could stop for good at a pickup one waypoint off the grid: the vehicle waiting to get in stood on the only way out. A vehicle at a pickup or drop-off in a dead end now moves first, and a lockup under PIBT is untangled one vehicle at a time, as by the default. On 120 random grids with such docks, fleets deliver 45% more with PIBT (against the new rescue alone) and 42% more with the default.
+  - **A truck past its `maxDwell` takes no more loads.** It went on taking them while one was still moving into place, so with a load every 8 s it left after 210 s instead of 60; now after 69.
+  - `StorageAisle.freePlaces` counted one place too few while a load moved between slots (it could be −1), and so the aisle could turn a load away for a moment.
+  - Crews: a `then` task that `needs` a skill the person lacks goes to someone who has it. `away` and `hours` that aren't lists, a second `hours` entry for one person, and misspelt keys in either are refused or warned about by name.
   - The published dispatch study was run again: the built-in rule 69.2 loads/h, the trained weights 71.7, +2.5 [1.2, 3.7]. It was +6.0; docs/learning.md says why.
 - **Fixes from grading round 10, site operations:**
   - A door that unloads a truck and then loads it counts every load that came off. With loads for it staged, it counted one too few, and so did `planAgainstActual`, `whyLate`, the truck lists and the inspector.
   - `handover` lists its tasks in the documented order. A failed door came before a blocked truck at the next door, and a yard truck past its `leaveBy` after late orders.
   - `maintenanceCalendar` lists a truck booked at a yard when every door it may go to is out of use (`trucks[].yard`). Only trucks booked at a dock were listed.
   - docs/operations.md no longer says battery swaps aren't modelled.
+- **Fixes from grading round 10, tools:**
+  - `check`, `prove`, `verify`, `run --strict`, `size`, `build` and `import-operations` write all of a long `--json` answer before they exit. Read through a pipe, it was cut off at the pipe's buffer (64 KiB on macOS), so `| jq` or a program reading it got broken JSON.
+  - `assets inspect --json` with several files prints a list, as `check` does, instead of one object after another.
+  - A `ScenarioPool` whose workers have all failed, and that could not start a replacement, tries again at the next run, or refuses it with the reason. The run used to wait for ever.
+  - Errors from `compare`, `forecast-trucks`, `handover`, `plan-actual`, `maintenance`, `find-problems`, `why-late`, `try-changes`, `work-by-hour` and `import-operations` name the command, not the library function, and `--debug` shows where they came from, as for the other commands.
+- **Fixes from grading round 10, 3D view and screens:**
+  - The operations screens (`<DoorBoard>`, `<TruckLists>`, `<OrderProgressChart>`, `<StockView>`, `<Inspector>`) show a changed prop at once while the view is paused. They kept the old answer until the next frame: an item in stock was "in 0 aisles", and the inspector stayed on the truck before.
+  - `<KpiPanel>` shows the last of several quick seeks while paused, not the first.
+  - `<EquipmentCheck>` keeps what was found for each machine and list. It showed the marks of one machine for another that was never checked.
+  - `<StaffingChart>` takes its figures away when a comparison fails, instead of leaving those of earlier changes, and doesn't call `onChanges` on mount under StrictMode.
+  - `<GanttChart>` keeps its cursor and zoom inside a log that gets shorter, as after going back in time; an arrow key threw an error, and the chart could be empty.
+  - `<FlowScene>` (`openflow3d/r3f`) draws its loads when it is added after the first render under StrictMode.
+  - `FlowView`: pausing and playing within one frame no longer leaves a second frame loop running, and the label of a selected person or vehicle is beside it, not in the corner or where a load was. While riding along it is in the corner.
+  - `exportUSDZ` gives loads drawn with a model the colour they have on screen: the instance's colour times the material's.
+  - Films: a shot that begins before the blend into the one before it is over moves on from where the camera is, instead of jumping. A film can be disposed after its view, and then still frees everything.
+  - `inspect`, `<Inspector>`, `positionOf`, `plannedPath`, `follow` and `taskLabels` also take a person's id as the 3D view has it (`pickers/member/0`).
+  - New texts to translate: `chart` in the strings of `<GanttChart>`, for screen readers, and `locale` in those of `<PlanChart>`, for its numbers. `handoverPage` keeps the English for names left out of a group instead of printing "undefined", and refuses a text that is none.
 - **Fixes from grading round 10, engine core:**
   - A ring of conveyors with two infeeds no longer stands still for good under `mergePolicy` `"alternate"` (the new default) or `"priority"`. A load on the ring gave way to one on an infeed that was itself waiting for room on the ring. It now goes on when the other can't come yet.
 - **Proofs remember their random streams.** `verifyProof`, `openflow3d verify` and the evidence panel of a page run with the streams a proof records, so one from before this change still verifies, unless its scenario has a merge, a pick release or a fleet that one of the new defaults changes. `proveScenario` takes `streams`.

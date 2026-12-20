@@ -1,8 +1,8 @@
-import { useMemo } from 'react';
-import { devWarnOnce } from '../../core/dev.js';
+import { useMemo, useRef } from 'react';
 import { type ViewLike, useFrameValue, useView } from '../../react/context.js';
 import { shown } from '../../react/styles.js';
 import type { BuiltOperations } from '../build.js';
+import { withStrings } from '../strings.js';
 
 /**
  * The site shown: what `buildOperations` or `runOperations` gave. With a
@@ -25,11 +25,16 @@ export function useSite<T>(who: string, props: SiteProps, read: (site: BuiltOper
   if (!site || (typeof site !== 'function' && !Array.isArray(site.doors))) throw new TypeError(`<${who}>: site must be what buildOperations gives, or a function that returns it, got ${shown(site)}`);
   const view = useView(props.view);
   const now = () => read(typeof site === 'function' ? site() : site);
-  const live = useFrameValue(view, now, 250, same);
-  return view && live !== undefined ? live : now();
+  // Read in the render, so that a changed prop shows at once: a paused view gives no frame to read at.
+  // The view only tells when what is on the screen is no longer so.
+  const value = now();
+  const screen = useRef(value);
+  screen.current = value;
+  useFrameValue(view, () => ({ value: now() }), 250, (_, next) => same(screen.current, next.value));
+  return value;
 }
 
-/** Hours and minutes of simulated time: 13:05. */
+/** Hours and minutes of simulated time: 13:05. They run on after midnight (25:10 is ten past one the next day), so that no two times look the same. */
 export function hourMinute(t: number): string {
   const m = Math.round(t / 60);
   return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`;
@@ -37,22 +42,7 @@ export function hourMinute(t: number): string {
 
 /** The English text with the given parts in place of it. */
 export function useStrings<S extends object>(who: string, english: S, given: Partial<S> | undefined): S {
-  return useMemo(() => {
-    if (given === undefined) return english;
-    if (!given || typeof given !== 'object' || Array.isArray(given)) throw new TypeError(`<${who}>: strings must be an object of key: text, got ${shown(given)}`);
-    const out = { ...english } as Record<string, unknown>;
-    for (const [k, x] of Object.entries(given)) {
-      const was = (english as Record<string, unknown>)[k];
-      if (was === undefined) {
-        devWarnOnce(`openflow3d <${who}> strings: unknown string key "${k}": it is never shown`);
-        continue;
-      }
-      if (x === undefined) continue;
-      if (typeof x !== typeof was) throw new TypeError(`<${who}>: strings.${k} must be ${typeof was === 'function' ? 'a function' : typeof was === 'object' ? 'an object of name: text' : 'text'}, got ${shown(x)}`);
-      out[k] = typeof was === 'object' ? { ...was, ...(x as object) } : x;
-    }
-    return out as S;
-  }, [who, english, given]);
+  return useMemo(() => withStrings(`<${who}>`, english, given), [who, english, given]);
 }
 
 export const css = (c: number): string => `#${c.toString(16).padStart(6, '0')}`;

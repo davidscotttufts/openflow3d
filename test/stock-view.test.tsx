@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { StorageAisle } from '../src/core/index.js';
 import { operationsTimeline, runOperations, stockState, validateOperations } from '../src/operations/index.js';
 import { StockView } from '../src/operations/react/index.js';
+import { STOCK_COLORS } from '../src/operations/stock-look.js';
 import { stockColors } from '../src/operations/three.js';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -111,6 +112,31 @@ describe('<StockView> and stockColors', () => {
     expect(screen.queryByRole('status')).toBeNull();
   });
 
+  it('fills each place with what is in it: held back, looked for, and the rest', () => {
+    // Held back for being damaged are loads of any item, so some of the one looked for and some of others.
+    const b = built(ops([{ reason: 'damaged', share: 0.3 }]));
+    const item = stockState(b).items.find((i) => i.held && i.stored > i.held)!.sku;
+    const { container, rerender } = render(<StockView site={b} item={null} />);
+    /** Loads drawn in each colour on both sides of the first aisle, where a place holds one. */
+    const drawn = () => {
+      const n: Record<string, number> = {};
+      for (const r of [...container.querySelectorAll('svg')].slice(0, 2).flatMap((s) => [...s.querySelectorAll('g > rect:not([stroke])')])) {
+        const k = r.getAttribute('fill')!.replace(/^url.*/, 'held');
+        n[k] = (n[k] ?? 0) + Number(r.getAttribute('height')) / 8;
+      }
+      return n;
+    };
+    const hex = (k: keyof typeof STOCK_COLORS) => `#${STOCK_COLORS[k].toString(16)}`;
+    const all = stockState(b).aisles[0]!;
+    expect(drawn()).toEqual({ held: all.held.damaged, [hex('stock')]: all.stored - all.held.damaged! });
+    rerender(<StockView site={b} item={item} />);
+    const cells = stockState(b, { item }).aisles[0]!.sides.flat();
+    const sum = (k: 'item' | 'itemHeld') => cells.reduce((x, c) => x + c[k], 0);
+    expect(sum('itemHeld')).toBeGreaterThan(0);
+    expect(sum('itemHeld')).toBeLessThan(all.held.damaged!);
+    expect(drawn()).toEqual({ held: sum('itemHeld'), [hex('item')]: sum('item') - sum('itemHeld'), [hex('faded')]: all.stored - sum('item') });
+  });
+
   it('draws a big rack with several places in a box', () => {
     const s = site();
     s.nodes = [{ ...aisle('a1', 0, 1), levels: 50, bays: 300 }, { type: 'sink', id: 'sink' }];
@@ -134,7 +160,12 @@ describe('<StockView> and stockColors', () => {
     const fine = loads.find((l) => !a.heldFor(l));
     expect(color(held)).not.toBe(color(fine));
     item = fine.data.sku;
-    expect(color(fine)).not.toBe(color(loads.find((l) => l.data.sku !== item)));
+    const other = loads.find((l) => l.data.sku !== item);
+    expect([color(fine), color(other)]).toEqual([STOCK_COLORS.item, STOCK_COLORS.faded]);
+    item = held.data.sku;
+    expect(color(held)).toBe(STOCK_COLORS.held);
+    item = undefined;
+    expect([color(fine), color(held)]).toEqual([STOCK_COLORS.stock, STOCK_COLORS.held]);
     expect(color(a.sim.createLoad({ kind: 'tote' }))).toBeUndefined();
   });
 });

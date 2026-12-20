@@ -3,6 +3,7 @@ import { type ViewLike, useView } from '../../react/context.js';
 import type { FlowView, ViewMarker } from '../../three/view.js';
 import { type FollowOptions, type LabelText, follow as followIt, labelText as text, showPaths, taskLabels } from '../follow.js';
 import type { Inspected } from '../inspect.js';
+import { workerId } from '../whereabouts.js';
 import { type Zone, zoneNames } from '../zones.js';
 import type { Site } from './common.js';
 
@@ -40,9 +41,11 @@ export function SiteOverlay(props: SiteOverlayProps): null {
     return view && what ? followIt(view, site, what, now.current.followOptions) : undefined;
   }, [view, site, following, how]);
 
+  // One person has two ids, see `Inspected`.
+  const who = (x: Inspected | null | undefined) => key(x && 'worker' in x ? { worker: workerId(x.worker) } : x);
   const listed = () => {
     const { follow, labels = [] } = now.current;
-    return follow && !labels.some((l) => key(l) === key(follow)) ? [...labels, follow] : labels;
+    return follow && !labels.some((l) => who(l) === who(follow)) ? [...labels, follow] : labels;
   };
   const any = !!(props.labels?.length || props.follow || props.markers);
   const which = key(props.labels);
@@ -58,7 +61,7 @@ export function SiteOverlay(props: SiteOverlayProps): null {
       }
     };
   }, [view, site, any, which, following]);
-  useEffect(() => (view && props.paths ? showPaths(view, site, () => (now.current.labels ?? []).flatMap((l) => ('worker' in l && key(l) !== key(now.current.follow) ? [l.worker] : []))) : undefined), [view, site, props.paths, which]);
+  useEffect(() => (view && props.paths ? showPaths(view, site, () => (now.current.labels ?? []).flatMap((l) => ('worker' in l && who(l) !== who(now.current.follow) ? [l.worker] : []))) : undefined), [view, site, props.paths, which]);
   const places = key(props.zones);
   useEffect(() => (view && now.current.zones?.length ? zoneNames(view, now.current.zones) : undefined), [view, places]);
   return null;

@@ -135,11 +135,13 @@ export function StaffingChart(props: StaffingChartProps): JSX.Element {
   told.current = props.onChanges;
   const changes = useMemo(() => Object.entries(own).map(([hours, shifts]): Change => ({ hours, shifts })), [own]);
   const crews = useMemo(() => staffing(scenario, operations), [scenario, operations]);
-  const first = useRef(true);
+  const last = useRef(changes);
 
   useEffect(() => {
-    if (first.current) first.current = false;
-    else told.current?.(changes);
+    // Not on mount, also where StrictMode runs this twice.
+    if (last.current === changes) return;
+    last.current = changes;
+    told.current?.(changes);
   }, [changes]);
   useEffect(() => {
     if (!compare) return undefined;
@@ -152,7 +154,10 @@ export function StaffingChart(props: StaffingChartProps): JSX.Element {
         setState('idle');
       },
       (e: unknown) => {
-        if (id === run.current) setState({ failed: e instanceof Error ? e.message : String(e) });
+        if (id !== run.current) return;
+        // The last figures are of other changes.
+        setResult(null);
+        setState({ failed: e instanceof Error ? e.message : String(e) });
       },
     );
     return () => {

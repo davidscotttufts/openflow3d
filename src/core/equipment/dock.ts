@@ -231,11 +231,16 @@ export class TruckDock implements FlowNode, BusySource {
     const fit = this.fitCount(load);
     if (fit === 0) this.tooBig(load);
     const n = this.loads.length;
-    if (!this.docked || this.down || n >= this.limit || fit === 0) return false;
+    if (!this.docked || this.down || n >= this.limit || fit === 0 || this.late) return false;
     if (this.row(n, load).depth <= this.trailer.length + 1e-6) return true;
     // Turned away for lack of room: the truck is full, as this load is next and nothing gets in ahead of it.
     this.refused = true;
     return false;
+  }
+
+  /** The truck at the door has stood there for `maxDwell`: it takes no more loads, and leaves once the last is in place. */
+  private get late(): boolean {
+    return this.opts.maxDwell !== undefined && this.sim.time - this.loadingSince >= this.opts.maxDwell;
   }
 
   /** The truck at the door has turned a load away for lack of room; when it docked or last took a load; the warning about a truck that never fills was given. */
@@ -443,7 +448,6 @@ export class TruckDock implements FlowNode, BusySource {
           const n = this.loads.length;
           // Full: at capacity, a load turned away, or no room for another like the last.
           const full = n >= this.limit || this.refused || (n > 0 && this.rowsFull(n));
-          const late = this.opts.maxDwell !== undefined && t - this.loadingSince >= this.opts.maxDwell;
           if (!full && this.opts.maxDwell === undefined && !this.warned && t - this.lastLoad >= 3600) {
             this.warned = true;
             sim.warn(`"${this.id}": a truck has waited an hour at the door for a load; set maxDwell to let it leave part-full`);
@@ -457,7 +461,7 @@ export class TruckDock implements FlowNode, BusySource {
               m.act = undefined;
             }
           }
-          if ((full || late || this.finished) && !settling) this.depart();
+          if ((full || this.late || this.finished) && !settling) this.depart();
         }
         return;
       case 'leaving':

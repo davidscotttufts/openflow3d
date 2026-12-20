@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import type { InstancedMesh } from 'three';
+import { Color, type InstancedMesh } from 'three';
 import { afterEach, describe, expect, it } from 'vitest';
 import { Simulation } from '../src/core/index.js';
 import { operationsTimeline, recordFloor, runOperations } from '../src/operations/index.js';
 import { FloorHeatBar } from '../src/operations/react/index.js';
 import { floorHeat } from '../src/operations/three.js';
+import { heatColor } from '../src/three/heat.js';
 import { FlowView } from '../src/three/index.js';
 import { breathe } from './helpers/yielding.js';
 
@@ -78,6 +79,10 @@ describe('floorHeat', () => {
     const h = floorHeat(v, built, 'picks');
     expect(tiles(v)!.count).toBe(2);
     expect(h.top).toBe(3);
+    // Three lines picked from one bay, one from the other: the dark end of the colours, and a third of the way to it.
+    const color = new Color();
+    const shades = [0, 1].map((i) => (tiles(v)!.getColorAt(i, color), color.getHexString()));
+    expect(shades.sort()).toEqual([3, 1].map((n) => heatColor(n / 3, color).getHexString()).sort());
     expect(() => h.show('traffic')).toThrow(/build the site with \{ floor: true \}/);
     expect(h.kind).toBe('picks');
     expect(() => h.show('heat' as Loose)).toThrow(/kind must be one of/);

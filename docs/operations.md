@@ -462,7 +462,9 @@ isn't your real site. What is to come is a forecast over 10 runs (`seeds`), so
 chances are rough (20% is two runs of the ten); give more seeds for closer ones.
 It takes some 20 runs of the hours shown, which is half a minute for a site with
 many orders: in a page, do it in a worker. The page lists 14 trucks and 12 late
-orders at most (`trucks`, `orders`) and says how many more there are.
+orders at most (`trucks`, `orders`) and says how many more there are. With
+`strings` give only the texts you change, of a group of names (`head`,
+`doorStatus`) too.
 
 ## Needed against possible
 
@@ -658,13 +660,30 @@ const [what, setWhat] = useState<Inspected | null>(null);
 
 It lists tasks if the site records them: `operationsTimeline(scenario, operations,
 { activities: true })`. Other choices are `{ order: 'orders/12' }`, `{ worker:
-'pickers/person/0' }` and `{ worker: 'forklifts/vehicle/2' }`.
+'pickers/person/0' }` and `{ worker: 'forklifts/vehicle/2' }`. The 3D view calls
+that person `pickers/member/0`. `inspect`, `<Inspector>`, `positionOf`,
+`plannedPath`, `follow` and `taskLabels` take either, so what was clicked can be
+passed on as it is: `view.on('rider', (r) => setWhat(r && { worker: r.id }))`.
+What `inspect` gives always has the first.
 
 "Late" is a truck that left after its `leaveBy`, is still here after it, or can't
 be ready by then even with nothing in the way. `site` is what `buildOperations`
 gives; with a timeline pass a function, as going back builds it again. All text
 can be translated with `strings`. `doorStates` and `truckStates`
 (`openflow3d/operations`) give the same as data.
+
+Times are hours and minutes from the start of the first day, and run on after
+midnight: 24:33 is 0:33 the next day. So a truck due after midnight can't be
+taken for one of this morning. `formatTime` changes it, here and for
+`handoverPage`, such as to the day and the time of day:
+
+```tsx
+const formatTime = (t: number) => `day ${Math.floor(t / 86_400) + 1}, ${hourMinute(t % 86_400)}`;
+
+<DoorBoard site={site} formatTime={formatTime} />;
+```
+
+(`hourMinute` is in `openflow3d/operations/react`.)
 
 ### Dragging someone's hours
 
@@ -688,7 +707,8 @@ const staff = staffingInWorker(() => new Worker(new URL('./staffing.worker.ts', 
 ```
 
 A new drag ends the comparison under way. `onChanges` gives the changes, for
-`applyChanges` to make the new files. Keep `scenario` and `operations` the same
+`applyChanges` to make the new files. If a comparison fails the chart says why,
+and shows no figures until the next one. Keep `scenario` and `operations` the same
 objects from one render to the next, or each render starts a comparison.
 
 ### Checking a machine
@@ -704,7 +724,8 @@ const points = [
 
 Click a line and the model turns to its number; click a number and its line
 stands out. Each line is marked OK or Fault, and `onFound` gives the marks so
-far by index (`{ 0: 'ok', 1: 'fault' }`); the component saves nothing.
+far by index (`{ 0: 'ok', 1: 'fault' }`); the component saves nothing. For
+another `what`, or another list, it starts with nothing checked.
 
 `at` is a share of the model's size, from 0 to 1: along it (1 is the front), up,
 and across (1 is the right-hand side). So the same list fits a model of another
