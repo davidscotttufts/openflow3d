@@ -21,9 +21,11 @@ describe('lockup rescue on a corridor with dead-end spurs', () => {
     }
   }, 120_000);
 
+  // Seed 112: since a vehicle at a pickup or drop-off in a dead end moves first (round 10), PIBT untangles
+  // seed 101 at the first try, so it no longer locks up a second time.
   it('the warning says which method untangles; a second lockup switches to reservation with clear refuges', () => {
     const spec = variant(corridorScenario(), 'reserve');
-    const sim = new Simulation({ seed: 101, dt: 0.1 });
+    const sim = new Simulation({ seed: 112, dt: 0.1 });
     const seen: string[] = [];
     sim.on('warning', ({ message }) => seen.push(message));
     buildScenario(sim, spec as never);
