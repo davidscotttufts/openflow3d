@@ -75,6 +75,24 @@ describe('CameraPath', () => {
     }
   });
 
+  it('moves on smoothly when a shot begins before the blend into the one before it is over', () => {
+    const orbit = (start: number, end: number, from: number, blend?: number): Shot => ({ kind: 'orbit', start, end, around: [0, 0, 0], radius: 10, height: 5, from, to: from + 10, ...(blend ? { transition: { blend } } : {}) });
+    const jump = (shots: Shot[]) => {
+      const p = new CameraPath(shots);
+      let most = 0;
+      for (let t = 0; t < 30; t += 0.01) most = Math.max(most, gap(p.at(t).position, p.at(t + 0.01).position), gap(p.at(t).target, p.at(t + 0.01).target));
+      return most;
+    };
+    const apart = jump([orbit(0, 10, 0), orbit(10, 20, 90, 3), orbit(20, 30, 180, 3)]);
+    expect(apart).toBeLessThan(0.1);
+    // A shot of 1 s with a blend of 3 s, and two shots that overlap.
+    expect(jump([orbit(0, 10, 0), orbit(10, 11, 90, 3), orbit(11, 30, 180, 3)])).toBeLessThan(2 * apart);
+    expect(jump([orbit(0, 10, 0), orbit(10, 20, 90, 3), orbit(11, 30, 180, 3)])).toBeLessThan(2 * apart);
+    // Three on top of each other, with a field of view.
+    const p = new CameraPath([orbit(0, 10, 0), orbit(10, 11, 90, 3), orbit(11, 12, 180, 3), orbit(12, 30, 270, 3)].map((s, i) => ({ ...s, fov: 30 + 10 * i })));
+    for (let t = 9; t < 16; t += 0.01) expect(Math.abs(p.at(t).fov! - p.at(t + 0.01).fov!)).toBeLessThan(0.2);
+  });
+
   it('cuts exactly where a shot cuts, and passes through its keys', () => {
     const p = new CameraPath([
       { kind: 'hold', start: 0, end: 5, position: [0, 2, 0], target: [1, 0, 0] },
@@ -102,6 +120,13 @@ describe('CameraPath', () => {
     const fresh = make().at(95);
     expect(one).toEqual(fresh);
     expect(gap(one.target, cart('cart', 95)!)).toBeLessThan(8);
+  });
+
+  it('a follow shot averages the last `smooth` seconds: a third of them behind at a steady speed', () => {
+    const at = (smooth: number) => new CameraPath([{ kind: 'follow', start: 0, end: 100, target: 'x', back: 10, up: 5, ahead: 0, smooth }], { resolve: (_, t) => ({ x: 2 * t, y: 0, z: 0, yaw: 0 }) }).at(50);
+    expect(at(0).position.x).toBeCloseTo(90, 6);
+    expect(at(3).position.x).toBeGreaterThan(90 - 2.1);
+    expect(at(3).position.x).toBeLessThan(90 - 1.9);
   });
 
   it('a tour visits each point in order, as plain shots', () => {

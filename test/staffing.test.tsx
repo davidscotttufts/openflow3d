@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { StrictMode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Crew, Simulation, vec3 } from '../src/core/index.js';
 import { type StaffingResult, applyChanges, compareStaffing, handleStaffing, runOperations, staffing, staffingInWorker, validateOperations } from '../src/operations/index.js';
@@ -214,6 +215,66 @@ describe('<StaffingChart>', () => {
     render(<StaffingChart scenario={{ ...site([[79_200, 21_600]]), duration: 86_400 }} operations={none} onChanges={told} />);
     fireEvent.keyDown(bar(/person\/0, 22:00 to 6:00/), { key: 'ArrowRight' });
     expect(told).toHaveBeenLastCalledWith([{ hours: 'team/person/0', shifts: [[80_100, 22_500]] }]);
+  });
+
+  /** A result whose figures are all different. */
+  const result: StaffingResult = {
+    differences: [{ kpi: 'Done', n: 2, base: { mean: 122 }, variant: { mean: 152 }, diff: { mean: 30, low: 28, high: 32, sd: 1 }, significant: true }] as Loose,
+    before: [{ id: 'team', kind: 'crew', size: 3, hours: [0, 1, 2, 3].map((i) => ({ from: i * 3600, to: (i + 1) * 3600, needed: 2, possible: 1, done: 1, carried: 0, short: { share: 0, low: 0, high: 0 } })) }],
+    after: [{ id: 'team', kind: 'crew', size: 3, hours: [0, 1, 2, 3].map((i) => ({ from: i * 3600, to: (i + 1) * 3600, needed: i === 1 ? 4 : 2, possible: 3, done: 1, carried: 0, short: { share: 0, low: 0, high: 0 } })) }],
+  };
+
+  it('shows the figures before and after, and the work needed and possible', async () => {
+    const { container } = render(<StaffingChart scenario={scenario} operations={none} compare={() => Promise.resolve(result)} />);
+    await waitFor(() => expect(screen.getByText('Work needed')).toBeTruthy());
+    fireEvent.keyDown(bar(/person\/1/), { key: 'ArrowRight' });
+    await waitFor(() => expect(screen.getByRole('row', { name: /^Done/ })).toBeTruthy());
+    const cells = [...screen.getByRole('row', { name: /^Done/ }).querySelectorAll('td')].map((c) => c.textContent);
+    expect(cells).toEqual(['122', '152', '+30 (+28 – +32) more than chance']);
+    const chart = screen.getByRole('img', { name: /^team: 0:00 Work needed 2.0, Possible 3.0; 1:00 Work needed 4.0/ });
+    // From the bottom line (0) to the top of the scale, which is the most: 4 hours.
+    const y0 = Number(chart.querySelector('line')!.getAttribute('y1'));
+    const y4 = Number(chart.querySelector('text')!.getAttribute('y')) - 4;
+    const heights = (d: string) => [...d.matchAll(/[ML][\d.]+,([\d.]+)/g)].map((m) => Math.round((4 * (Number(m[1]) - y0)) / (y4 - y0)));
+    const lines = [...chart.querySelectorAll('path')].map((p) => heights(p.getAttribute('d')!));
+    expect(lines).toEqual([Array(8).fill(1), Array(8).fill(3), [2, 2, 4, 4, 2, 2, 2, 2]]);
+    // The same colour in the key as on the chart.
+    const key = (text: string) => container.querySelector<HTMLElement>(`section > div span > span[aria-hidden]`) && [...container.querySelectorAll('span')].find((s) => s.textContent === text && s.querySelector('[aria-hidden]'))!.querySelector<HTMLElement>('[aria-hidden]')!.style.borderTopColor;
+    const colour = (hex: string) => {
+      const el = document.createElement('i');
+      el.style.color = hex;
+      return el.style.color;
+    };
+    expect(key('Work needed')).toBe(colour(chart.querySelectorAll('path')[2]!.getAttribute('stroke')!));
+    expect(key('Possible')).toBe(colour(chart.querySelectorAll('path')[1]!.getAttribute('stroke')!));
+  });
+
+  it('shows no figures of earlier changes after a comparison that failed', async () => {
+    const compare = vi.fn((..._: Loose[]): Promise<StaffingResult> => Promise.resolve(result));
+    render(<StaffingChart scenario={scenario} operations={none} compare={compare} />);
+    await waitFor(() => expect(screen.getByText('Work needed')).toBeTruthy());
+    fireEvent.keyDown(bar(/person\/1/), { key: 'ArrowRight' });
+    await waitFor(() => expect(screen.getByRole('row', { name: /^Done/ })).toBeTruthy());
+    compare.mockImplementation(() => Promise.reject(new Error('boom')));
+    fireEvent.keyDown(bar(/person\/1/), { key: 'ArrowRight' });
+    await waitFor(() => expect(screen.getByRole('status').textContent).toContain('boom'));
+    expect(screen.queryByRole('row', { name: /^Done/ })).toBeNull();
+    expect(screen.queryByRole('img')).toBeNull();
+    compare.mockImplementation(() => Promise.resolve(result));
+    fireEvent.keyDown(bar(/person\/1/), { key: 'ArrowRight' });
+    await waitFor(() => expect(screen.getByRole('row', { name: /^Done/ })).toBeTruthy());
+  });
+
+  it('tells no changes before there are any, in StrictMode either', () => {
+    const told = vi.fn();
+    render(
+      <StrictMode>
+        <StaffingChart scenario={scenario} operations={none} onChanges={told} />
+      </StrictMode>,
+    );
+    expect(told).not.toHaveBeenCalled();
+    fireEvent.keyDown(bar(/person\/1/), { key: 'ArrowRight' });
+    expect(told.mock.calls).toEqual([[[{ hours: 'team/person/1', shifts: [[4500, 11_700]] }]]]);
   });
 
   it('says why a comparison failed', async () => {

@@ -1539,7 +1539,8 @@
       "track: (opts: TrackOptions) => Track",
       "tracks: readonly Track[]",
       "warn: (message: string) => void",
-      "warnings: string[]"
+      "warnings: string[]",
+      "wayOut: (from: { id: string; }, candidates: readonly FlowNode[], dest: string | null) => FlowNode | null"
     ],
     "SimulationOptions": [
       "curveSpacing?: boolean",
@@ -3036,6 +3037,7 @@
       "width?: number"
     ],
     "GanttStrings": [
+      "chart: string",
       "dropped: (n: number) => string",
       "duration: (seconds: number) => string",
       "empty: string",
@@ -7154,8 +7156,9 @@
       "booked: string",
       "done: string",
       "forecast: string",
-      "headline: (behind: number, level: string | undefined, latest: string | undefined, worst: { behind: number; time: string; } | undefined) => string",
+      "headline: (behind: number, level: string | undefined, latest: string | undefined, worst: { behind: number; time: string; } | undefined, number?: (x: number) => string) => string",
       "keyboardHelp: string",
+      "locale: string",
       "now: string",
       "range: string",
       "table: string",

@@ -2,7 +2,7 @@
 import { cleanup, render } from '@testing-library/react';
 import type { InstancedMesh, Material, Mesh } from 'three';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { operationsTimeline, plannedPath, positionOf } from '../src/operations/index.js';
+import { inspect, operationsTimeline, plannedPath, positionOf } from '../src/operations/index.js';
 import { SiteOverlay } from '../src/operations/react/index.js';
 import { follow, pickAreaRenderer, seeThrough, taskLabels, zoneNames, zonesOf } from '../src/operations/three.js';
 import { FlowView } from '../src/three/index.js';
@@ -53,6 +53,16 @@ const walking = () => {
   throw new Error('never walks round a corner');
 };
 
+/** A time at which the picker is more than 2 m from where they were at 5 s, and 1 m along z. */
+const far = () => {
+  const from = positionOf(at(5).context, walker)!;
+  for (let t = 6; t < 120; t++) {
+    const p = positionOf(at(t).context, walker)!;
+    if (Math.hypot(p.x - from.x, p.z - from.z) > 2 && Math.abs(p.z - from.z) > 1 && plannedPath(at(t).context, walker.worker).length) return t;
+  }
+  throw new Error('never gets far');
+};
+
 describe('positionOf and plannedPath', () => {
   it('a vehicle goes along its lanes to where it is going', () => {
     const tl = at(1015);
@@ -86,8 +96,10 @@ describe('in the view', () => {
     const end = follow(v, () => tl.context, walker);
     const from = v.perspective.position.clone().sub(v.controls.target);
     expect(from.length()).toBeLessThanOrEqual(16.001);
-    v.seek(walking());
+    const before = v.controls.target.clone();
+    v.seek(far());
     const p = positionOf(tl.context, walker)!;
+    expect(v.controls.target.distanceTo(before)).toBeGreaterThan(2);
     expect(v.controls.target.x).toBeCloseTo(p.x, 5);
     expect(v.controls.target.z).toBeCloseTo(p.z, 5);
     expect(v.perspective.position.clone().sub(v.controls.target).distanceTo(from)).toBeLessThan(1e-6);
@@ -97,6 +109,36 @@ describe('in the view', () => {
     const still = v.controls.target.clone();
     v.seek(v.sim.time + 5);
     expect(v.controls.target.equals(still)).toBe(true);
+  });
+
+  it('goes along in the plan view too', () => {
+    const tl = at(5);
+    const { v } = view(tl);
+    v.setView('plan');
+    const end = follow(v, () => tl.context, walker);
+    const off = () => [v.plan.position.x - v.controls.target.x, v.plan.position.z - v.controls.target.z];
+    const was = off();
+    const { z } = v.controls.target;
+    v.seek(far());
+    expect(Math.abs(v.controls.target.z - z)).toBeGreaterThan(1);
+    expect(off()[0]).toBeCloseTo(was[0]!, 6);
+    expect(off()[1]).toBeCloseTo(was[1]!, 6);
+    end();
+  });
+
+  it('takes the id of a person from the 3D view', () => {
+    const tl = at(walking());
+    const { v, container } = view(tl);
+    const id = v.riders.find((r) => r.node === 'people')!.id;
+    expect(id).toBe('people/member/0');
+    expect(positionOf(tl.context, { worker: id })).toEqual(positionOf(tl.context, walker));
+    expect(plannedPath(tl.context, id)).toEqual(plannedPath(tl.context, walker.worker));
+    expect(inspect(tl.context, { worker: id })).toEqual(inspect(tl.context, walker));
+    expect(inspect(tl.context, { worker: 'people/member/7' })).toBeUndefined();
+    expect(inspect(tl.context, { worker: 'cars/member/0' })).toBeUndefined();
+    // By either name it is one person, with one label.
+    render(<SiteOverlay site={tl.context} view={v} labels={[walker]} follow={{ worker: id }} />);
+    expect([...container.querySelectorAll<HTMLElement>('.of3d-marker')].filter((e) => e.style.display !== 'none')).toHaveLength(1);
   });
 
   it('changes the materials for seeing through, and puts them back', () => {

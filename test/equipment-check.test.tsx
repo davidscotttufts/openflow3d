@@ -4,7 +4,7 @@ import { Box3, BoxGeometry, Mesh, Vector3 } from 'three';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { runOperations } from '../src/operations/index.js';
 import { EquipmentCheck } from '../src/operations/react/index.js';
-import { EquipmentViewer, equipmentModel } from '../src/operations/three.js';
+import { EquipmentViewer, POINT_COLORS, equipmentModel } from '../src/operations/three.js';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Loose = any;
@@ -97,13 +97,36 @@ describe('<EquipmentCheck>', () => {
     expect(onFound).toHaveBeenLastCalledWith({ 0: 'ok', 1: 'fault' });
     expect(screen.getByRole('status').textContent).toBe('2 of 2 checked, 1 fault');
     const dot = screen.getByRole('button', { name: '2: Left tyre' });
+    const css = (n: number) => `rgb(${n >> 16}, ${(n >> 8) & 255}, ${n & 255})`;
+    // The numbers on the model have the colours of what was found.
+    expect([screen.getByRole('button', { name: '1: Forks' }), dot].map((d) => d.style.background)).toEqual([css(POINT_COLORS.ok), css(POINT_COLORS.fault)]);
     expect(dot.getAttribute('aria-current')).toBe('true');
     // Pressed again: not checked.
     fireEvent.click(screen.getByRole('button', { name: '2: Fault' }));
     expect(onFound).toHaveBeenLastCalledWith({ 0: 'ok' });
+    expect(dot.style.background).toBe(css(POINT_COLORS.none));
     // A number on the model chooses its line.
     fireEvent.click(screen.getByRole('button', { name: '1: Forks' }));
     expect(container.querySelector('li [aria-current="true"]')!.textContent).toContain('Forks');
+  });
+
+  it('keeps what was found on one machine apart from another, and from another list', () => {
+    const ui = (what: string, list = points) => <EquipmentCheck site={built} what={what} points={list} makeRenderer={renderer} />;
+    const status = () => screen.getByRole('status').textContent;
+    const { rerender } = render(ui('lifts/vehicle/0'));
+    fireEvent.click(screen.getByRole('button', { name: '1: OK' }));
+    fireEvent.click(screen.getByRole('button', { name: '2: Fault' }));
+    expect(status()).toBe('2 of 2 checked, 1 fault');
+    rerender(ui('lifts/vehicle/1'));
+    expect(status()).toBe('0 of 2 checked');
+    expect(screen.getByRole('button', { name: '2: Fault' }).getAttribute('aria-pressed')).toBe('false');
+    fireEvent.click(screen.getByRole('button', { name: '1: OK' }));
+    expect(status()).toBe('1 of 2 checked');
+    rerender(ui('lifts/vehicle/0', [{ at: [1, 0, 0.5], text: 'Horn', help: 'Sounds.' }, points[1]!]));
+    expect(status()).toBe('0 of 2 checked');
+    // Back at the first: as it was left.
+    rerender(ui('lifts/vehicle/0', [...points]));
+    expect(status()).toBe('2 of 2 checked, 1 fault');
   });
 
   it('shows what it is given, and keeps the model when only that changes', () => {

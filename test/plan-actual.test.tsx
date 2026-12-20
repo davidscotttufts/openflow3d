@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ORDER_STAGES, orderProgress, planAgainstActual, runOperations } from '../src/operations/index.js';
+import { ORDER_STAGES, type PlanAgainstActual, orderProgress, planAgainstActual, runOperations } from '../src/operations/index.js';
 import { OrderProgressChart, PlanChart } from '../src/operations/react/index.js';
 import { breathe } from './helpers/yielding.js';
 
@@ -139,6 +139,56 @@ describe('<PlanChart>', () => {
     expect(screen.getByText('Done: 0')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Table' }));
     expect(screen.getAllByRole('row')).toHaveLength(plan.points.length + 1);
+  });
+
+  /** Figures that are all different, so that none can stand in for another. */
+  const made: PlanAgainstActual = {
+    now: 1200,
+    until: 2400,
+    runs: 10,
+    points: [
+      { t: 0, booked: 0, done: 5 },
+      { t: 600, booked: 20, done: 30 },
+      { t: 1200, booked: 60, done: 45, forecast: { low: 45, middle: 45, high: 45 } },
+      { t: 1800, booked: 80, forecast: { low: 55, middle: 70, high: 90 } },
+      { t: 2400, booked: 2000, forecast: { low: 1100, middle: 1500, high: 1900 } },
+    ],
+    behind: 15,
+    level: {},
+    never: { share: 1, low: 0.7, high: 1 },
+    worst: { t: 2400, behind: 1234 },
+  } as Loose;
+
+  it('draws each line and the band at its own figures', () => {
+    const { container } = render(<PlanChart plan={made} width={640} height={260} />);
+    // The scale as drawn: the lines at 0 and at the top, with what is written at them.
+    const marks = [...container.querySelectorAll('svg > g')].filter((g) => g.querySelector('text')).map((g) => ({ y: Number(g.querySelector('line')!.getAttribute('y1')), n: Number(g.querySelector('text')!.textContent!.replace(/,/g, '')) }));
+    const [zero, top] = [marks.find((m) => m.n === 0)!, marks.at(-1)!];
+    expect(top.n).toBe(2000);
+    const points = (d: string) => [...d.matchAll(/[ML]([\d.]+),([\d.]+)/g)].map((m) => ((Number(m[2]) - zero.y) / (top.y - zero.y)) * top.n);
+    const near = (got: number[], want: number[]) => {
+      expect(got).toHaveLength(want.length);
+      got.forEach((x, i) => expect(Math.abs(x - want[i]!)).toBeLessThan(1));
+    };
+    const line = (k: string) => points(container.querySelector(`[data-line="${k}"]`)!.getAttribute('d')!);
+    near(line('done'), [5, 30, 45]);
+    near(line('forecast'), [45, 70, 1500]);
+    near(line('booked'), [0, 0, 20, 20, 60, 60, 80, 80, 2000]);
+    // Along the top of the range, and back along its bottom.
+    near(points(container.querySelector('path[opacity]')!.getAttribute('d')!), [45, 90, 1900, 1100, 55, 45]);
+  });
+
+  it('has the same figures in the table, in the numbers of the language asked for', () => {
+    const { rerender } = render(<PlanChart plan={made} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Table' }));
+    const row = (i: number) => within(screen.getAllByRole('row')[i + 1]!).getAllByRole('cell').map((c) => c.textContent);
+    expect(row(1)).toEqual(['20', '30', '–', '–']);
+    expect(row(2)).toEqual(['60', '45', '45', '45–45']);
+    expect(row(4)).toEqual(['2,000', '–', '1,500', '1,100–1,900']);
+    expect(screen.getByText(/up to 1,234 behind later/)).toBeTruthy();
+    rerender(<PlanChart plan={made} strings={{ locale: 'de-DE' }} />);
+    expect(row(4)).toEqual(['2.000', '–', '1.500', '1.100–1.900']);
+    expect(screen.getByText(/up to 1.234 behind later/)).toBeTruthy();
   });
 
   it('refuses something else', () => {

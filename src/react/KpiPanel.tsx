@@ -78,8 +78,15 @@ export function KpiPanel(props: KpiPanelProps): JSX.Element | null {
     series.current.clear();
     nextSample.current = 0;
     let lastPaint = 0;
+    let timer: ReturnType<typeof setTimeout> | null = null;
     let lastTime = view.time;
-    return view.on('frame', () => {
+    const clockNow = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
+    const paint = () => {
+      timer = null;
+      lastPaint = clockNow();
+      force((n) => n + 1);
+    };
+    const off = view.on('frame', () => {
       const sim = view.sim;
       // A backward seek or a rebuild: start the charts again.
       if (sim.time < lastTime - 1e-6) {
@@ -111,12 +118,15 @@ export function KpiPanel(props: KpiPanelProps): JSX.Element | null {
         }
         nextSample.current = at + sampleEvery;
       }
-      const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
-      if (now - lastPaint >= refreshMs) {
-        lastPaint = now;
-        force((n) => n + 1);
-      }
+      const wait = refreshMs - (clockNow() - lastPaint);
+      if (wait <= 0) paint();
+      // Too soon: later, as no frame may follow (paused).
+      else timer ??= setTimeout(paint, wait);
     });
+    return () => {
+      off();
+      if (timer) clearTimeout(timer);
+    };
   }, [view, sampleEvery, keep, refreshMs]);
 
   if (!view) return null;

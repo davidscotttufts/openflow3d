@@ -115,7 +115,8 @@ export interface CrewTask {
   /**
    * Called after `onDone`: the same person's next task, taken up at once, with
    * no break, end of shift or other task in between. Return nothing to set the
-   * person free. For a job with several stops, such as a pick tour.
+   * person free. For a job with several stops, such as a pick tour. A task
+   * that `needs` a skill this person lacks goes to someone who has it.
    */
   then?: (sim: Simulation, person: number) => CrewTask | null | undefined;
 }
@@ -266,8 +267,10 @@ export class Crew implements FlowNode, BusySource {
       this.people.push({ index: i, state: 'idle', pos: { ...pos }, yaw: 0, task: null, walked: 0, worked: 0, started: 0, done: 0, skills: sk ? new Set(sk) : null, poly: null, polyLen: [], from: { ...pos }, to: { ...pos }, departAt: 0, arriveAt: 0, busy: new BusyTracker(sim.time), walkBusy: 0, walkSince: 0, walkId: 0 });
     }
     sim.add(this);
+    for (const k of ['away', 'hours'] as const) if (opts[k] !== undefined && !Array.isArray(opts[k])) throw new TypeError(`"${id}": ${k} must be a list (got ${JSON.stringify(opts[k])})`);
     (opts.away ?? []).forEach((a, i) => {
       const f = `away[${i}]`;
+      if (a) warnUnknownKeys(warn, `Crew "${id}" ${f}`, a, ['person', 'from', 'to']);
       if (!a || !Number.isInteger(a.person) || !this.people[a.person]) throw new RangeError(`"${id}": ${f}.person must be from 0 to ${n - 1} (got ${JSON.stringify(a?.person)})`);
       if (a.from === undefined) throw new TypeError(`"${id}": ${f}.from is required (seconds)`);
       assertNonNegative(id, `${f}.from`, a.from);
@@ -276,6 +279,8 @@ export class Crew implements FlowNode, BusySource {
     });
     for (const [i, h] of (opts.hours ?? []).entries()) {
       if (!h || !Number.isInteger(h.person) || !this.people[h.person]) throw new RangeError(`"${id}": hours[${i}].person must be from 0 to ${n - 1} (got ${JSON.stringify(h?.person)})`);
+      warnUnknownKeys(warn, `Crew "${id}" hours[${i}]`, h, ['person', 'shifts']);
+      if (opts.hours!.findIndex((o) => o.person === h.person) < i) throw new Error(`"${id}": hours[${i}] is a second entry for person ${h.person}; put all their shifts in one`);
       const bad = badShifts(h.shifts);
       if (bad) throw new RangeError(`"${id}": hours[${i}].shifts ${bad}`);
     }
@@ -483,10 +488,11 @@ export class Crew implements FlowNode, BusySource {
         p.task = null;
         task.onDone?.(sim, p.index);
         const more = task.then?.(sim, p.index);
-        if (more) {
-          this.check(more);
-          this.assign(p, more, sim.time, act?.first ?? act);
-        } else this.next(p);
+        if (more) this.check(more);
+        if (more && this.qualified(p, more)) return this.assign(p, more, sim.time, act?.first ?? act);
+        // A next task this person can't do goes to someone who can.
+        if (more) this.request(more);
+        this.next(p);
       };
       sim.schedule(Math.max(0, w), () => (task.until ? task.until(done, sim, p.index) : done()));
     }, via);
