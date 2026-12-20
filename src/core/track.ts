@@ -1043,7 +1043,8 @@ export class Track implements FlowNode {
     const exits = this.exits;
     if (!exits.length || this.router) return null;
     if (exits.length === 1) return exits[0] as FlowNode;
-    if (!load.dest) return exits.find((e) => !e.down) ?? null;
+    // The same fallbacks as Simulation.route: the clearance checks need the exit a load really takes.
+    if (!load.dest) return exits.find((e) => !e.down) ?? (exits[0] as FlowNode);
     const dist = this.sim.distancesTo(load.dest);
     let best: FlowNode | null = null;
     let bestD = Infinity;
@@ -1054,7 +1055,8 @@ export class Track implements FlowNode {
         bestD = d;
       }
     }
-    return best;
+    // Every way to the destination down: the load takes the first exit that is up (see Simulation.route).
+    return best ?? exits.find((e) => !e.down) ?? null;
   }
 
   /** How far before its end (m) loads on this track take part in merges and junctions (3 m, or more where a merge reaches further). */

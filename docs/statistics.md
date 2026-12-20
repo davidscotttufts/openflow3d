@@ -4,7 +4,7 @@ Tools for drawing conclusions from runs, not just watching them: percentiles, co
 
 ## Random streams
 
-Everything random in a simulation goes through `sim.rng`, so the same seed gives the same run. The seed is a whole number (negative or large ones are fine; the generator uses it modulo 2^32). Anything else, such as NaN, 1.5 or `"abc"`, throws, because it would quietly give the same run as another seed. A decision maker that needs randomness of its own (a dispatch policy, an agent, a what-if) should draw from a **named stream** instead:
+Everything random in a simulation comes from its seed, so the same seed gives the same run: arrivals and random failures from streams of their own (see [below](#replications-and-confidence-intervals)), the rest from `sim.rng`. The seed is a whole number (negative or large ones are fine; the generator uses it modulo 2^32). Anything else, such as NaN, 1.5 or `"abc"`, throws, because it would quietly give the same run as another seed. A decision maker that needs randomness of its own (a dispatch policy, an agent, a what-if) should draw from a **named stream** instead:
 
 ```ts
 const r = sim.stream('policy:dispatch');
