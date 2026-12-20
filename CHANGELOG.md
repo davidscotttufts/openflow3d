@@ -65,6 +65,18 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
   - `StorageAisle.freePlaces` counted one place too few while a load moved between slots (it could be −1), and so the aisle could turn a load away for a moment.
   - Crews: a `then` task that `needs` a skill the person lacks goes to someone who has it. `away` and `hours` that aren't lists, a second `hours` entry for one person, and misspelt keys in either are refused or warned about by name.
   - The published dispatch study was run again: the built-in rule 69.2 loads/h, the trained weights 71.7, +2.5 [1.2, 3.7]. It was +6.0; docs/learning.md says why.
+- **Fixes from grading round 10, 3D view and screens:**
+  - The operations screens (`<DoorBoard>`, `<TruckLists>`, `<OrderProgressChart>`, `<StockView>`, `<Inspector>`) show a changed prop at once while the view is paused. They kept the old answer until the next frame: an item in stock was "in 0 aisles", and the inspector stayed on the truck before.
+  - `<KpiPanel>` shows the last of several quick seeks while paused, not the first.
+  - `<EquipmentCheck>` keeps what was found for each machine and list. It showed the marks of one machine for another that was never checked.
+  - `<StaffingChart>` takes its figures away when a comparison fails, instead of leaving those of earlier changes, and doesn't call `onChanges` on mount under StrictMode.
+  - `<GanttChart>` keeps its cursor and zoom inside a log that gets shorter, as after going back in time; an arrow key threw an error, and the chart could be empty.
+  - `<FlowScene>` (`openflow3d/r3f`) draws its loads when it is added after the first render under StrictMode.
+  - `FlowView`: pausing and playing within one frame no longer leaves a second frame loop running, and the label of a selected person or vehicle is beside it, not in the corner or where a load was. While riding along it is in the corner.
+  - `exportUSDZ` gives loads drawn with a model the colour they have on screen: the instance's colour times the material's.
+  - Films: a shot that begins before the blend into the one before it is over moves on from where the camera is, instead of jumping. A film can be disposed after its view, and then still frees everything.
+  - `inspect`, `<Inspector>`, `positionOf`, `plannedPath`, `follow` and `taskLabels` also take a person's id as the 3D view has it (`pickers/member/0`).
+  - New texts to translate: `chart` in the strings of `<GanttChart>`, for screen readers, and `locale` in those of `<PlanChart>`, for its numbers. `handoverPage` keeps the English for names left out of a group instead of printing "undefined", and refuses a text that is none.
 - **Fixes from grading round 10, engine core:**
   - A ring of conveyors with two infeeds no longer stands still for good under `mergePolicy` `"alternate"` (the new default) or `"priority"`. A load on the ring gave way to one on an infeed that was itself waiting for room on the ring. It now goes on when the other can't come yet.
 - **Proofs remember their random streams.** `verifyProof`, `openflow3d verify` and the evidence panel of a page run with the streams a proof records, so one from before this change still verifies, unless its scenario has a merge, a pick release or a fleet that one of the new defaults changes. `proveScenario` takes `streams`.

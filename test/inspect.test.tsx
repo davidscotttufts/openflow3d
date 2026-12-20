@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { type Inspected, type OrderDetails, type TruckDetails, type WorkerDetails, inspect, orderKey, operationsTimeline, recordActivities, buildOperations, runOperations } from '../src/operations/index.js';
+import { type Inspected, type OrderDetails, type TruckDetails, type WorkerDetails, inspect, orderKey, operationsTimeline, recordActivities, buildOperations, runOperations, truckStates } from '../src/operations/index.js';
 import { Simulation } from '../src/core/index.js';
 import { Inspector, TruckLists } from '../src/operations/react/index.js';
 import { breathe } from './helpers/yielding.js';
@@ -128,6 +128,26 @@ describe('<Inspector>', () => {
     rerender(<Inspector site={ship} what={{ truck: gone.truck! }} most={2} />);
     expect(screen.queryAllByRole('button')).toHaveLength(0);
     expect(screen.getByText(/^and \d+ more$/)).toBeTruthy();
+  });
+
+  it('marks a late order and a late truck, and no other', () => {
+    // One picker for the work of several.
+    const s = read('ship-waves');
+    for (const n of s.nodes) if (n.type === 'crew') n.size = 1;
+    const ship = runOperations({ ...s, dt: 0.5 }, read('ship-waves-operations'), { duration: 16_200 }).built;
+    for (const pick of [true, false]) {
+      const r = ship.shipping[0]!.records.find((x) => (inspect(ship, { order: orderKey(x.order) }) as OrderDetails).late === pick)!;
+      render(<Inspector site={ship} what={{ order: orderKey(r.order) }} />);
+      expect(screen.queryAllByText(/Late/)).toHaveLength(pick ? 1 : 0);
+      cleanup();
+    }
+    const trucks = truckStates(ship);
+    expect(new Set(trucks.map((t) => t.late)).size).toBe(2);
+    for (const t of trucks) {
+      render(<Inspector site={ship} what={{ truck: t.id, at: t.at }} />);
+      expect(screen.queryAllByText(/Late/)).toHaveLength(t.late ? 1 : 0);
+      cleanup();
+    }
   });
 
   it('the truck lists tell which truck is clicked', () => {
