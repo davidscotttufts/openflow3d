@@ -3,6 +3,7 @@ import { DOOR_STATUS } from './door-look.js';
 import type { Handover, HandoverTask } from './handover.js';
 import { ORDER_STAGES, type OrderStage } from './order-progress.js';
 import type { DoorStatus } from './site-state.js';
+import { withStrings } from './strings.js';
 import type { TruckForecast } from './truck-forecast.js';
 
 /** The text of the page. Anything from your files is put in as it is. */
@@ -81,7 +82,7 @@ export const defaultHandoverStrings: HandoverStrings = {
 
 export interface HandoverPageOptions {
   strings?: Partial<HandoverStrings>;
-  /** Format a time. Default 13:05, from the start of the run. */
+  /** Format a time. Default 13:05, from the start of the run; 25:10 after a midnight. */
   formatTime?: (t: number) => string;
   /** Late orders listed at most. Default 12. */
   orders?: number;
@@ -113,7 +114,7 @@ section{break-inside:avoid}@media print{body{padding:0;max-width:none;font-size:
  */
 export function handoverPage(h: Handover, opts: HandoverPageOptions = {}): string {
   assertKnownKeys(opts, ['strings', 'formatTime', 'orders', 'trucks'], 'handoverPage');
-  const s = { ...defaultHandoverStrings, ...opts.strings };
+  const s = withStrings('handoverPage', defaultHandoverStrings, opts.strings);
   const time = opts.formatTime ?? clock;
   const most = count('orders', opts.orders, 12);
   const mostTrucks = count('trucks', opts.trucks, 14);

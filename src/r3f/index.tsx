@@ -104,8 +104,11 @@ export function FlowScene(props: FlowSceneProps): JSX.Element {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [source, theme, props.models, props.ceiling]);
 
-  useEffect(
-    () => () => {
+  const root = useRef<Group>(null);
+  useEffect(() => {
+    // StrictMode runs the clean-up and this again with the same objects: put the loads back, which the clean-up took out.
+    if (!built.layer.object.parent) root.current?.add(built.layer.object);
+    return () => {
       const lib = props.models;
       built.group.traverse((o) => {
         const m = o as { geometry?: { dispose(): void }; material?: Material | Material[] };
@@ -116,9 +119,8 @@ export function FlowScene(props: FlowSceneProps): JSX.Element {
       });
       built.materials.dispose();
       built.layer.dispose();
-    },
-    [built],
-  );
+    };
+  }, [built]);
 
   const wanted = useRef<number | null>(null);
   /** The run and time this component last left it at: anything else means someone seeked. */
@@ -160,7 +162,7 @@ export function FlowScene(props: FlowSceneProps): JSX.Element {
   };
 
   return (
-    <group>
+    <group ref={root}>
       <primitive object={built.group} />
       <primitive object={built.layer.object} onClick={onClick} />
     </group>

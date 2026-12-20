@@ -242,7 +242,7 @@ export class LoadLayer {
     this.batches.clear();
     this.geometry.dispose();
     this.material.dispose();
-    this.object.removeFromParent();
+    this.object.clear().removeFromParent();
   }
 }
 

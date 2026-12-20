@@ -15,14 +15,16 @@ export interface PlanChartStrings {
   table: string;
   /**
    * The headline: loads behind now (below 0 is ahead), and when it is level again, if the runs tell.
-   * `worst` is given if it gets further behind than now, with when.
+   * `worst` is given if it gets further behind than now, with when. `number` writes a number as the chart does.
    */
-  headline: (behind: number, level: string | undefined, latest: string | undefined, worst: { behind: number; time: string } | undefined) => string;
+  headline: (behind: number, level: string | undefined, latest: string | undefined, worst: { behind: number; time: string } | undefined, number?: (x: number) => string) => string;
   /** Read with the chart when it has the focus. */
   keyboardHelp: string;
+  /** Language tag for numbers ("de-DE"); empty for the browser's. */
+  locale: string;
 }
 
-const round = (x: number) => Math.round(x).toLocaleString('en');
+const rounded = (locale: string) => (x: number) => Math.round(x).toLocaleString(locale || undefined);
 
 export const defaultPlanChartStrings: PlanChartStrings = {
   title: 'Plan against actual',
@@ -33,7 +35,7 @@ export const defaultPlanChartStrings: PlanChartStrings = {
   now: 'now',
   time: 'Time',
   table: 'Table',
-  headline: (behind, level, latest, worst) => {
+  headline: (behind, level, latest, worst, round = rounded('en')) => {
     const n = Math.round(Math.abs(behind));
     const loads = `${round(n)} ${n === 1 ? 'load' : 'loads'}`;
     const later = worst ? `; up to ${round(worst.behind)} behind later, at ${worst.time}` : '';
@@ -42,6 +44,7 @@ export const defaultPlanChartStrings: PlanChartStrings = {
     return `${loads} behind; ${back}${later}`;
   },
   keyboardHelp: 'Left and right arrow keys move through the day.',
+  locale: 'en',
 };
 
 export interface PlanChartProps {
@@ -72,6 +75,7 @@ export function PlanChart(props: PlanChartProps): JSX.Element {
   if (!plan || !Array.isArray(plan.points) || plan.points.length < 2) throw new TypeError(`<PlanChart>: plan must be what planAgainstActual gives, got ${shown(plan)}`);
   const t = useStrings('PlanChart', defaultPlanChartStrings, props.strings);
   const clock = props.formatTime ?? hourMinute;
+  const round = rounded(t.locale);
   const w = pixels('<PlanChart>', 'width', props.width, 640);
   const h = pixels('<PlanChart>', 'height', props.height, 260);
   const [hover, setHover] = useState<number | null>(null);
@@ -103,7 +107,7 @@ export function PlanChart(props: PlanChartProps): JSX.Element {
   for (let x = Math.ceil(t0 / every) * every; x <= t1; x += every) ticks.push(x);
   const at = hover !== null && hover < points.length ? points[hover]! : null;
   const { middle, latest } = plan.level;
-  const headline = t.headline(plan.behind, middle === undefined ? undefined : clock(middle), latest === undefined ? undefined : clock(latest), plan.worst.behind >= 0.5 && plan.worst.behind > plan.behind + 0.5 ? { behind: plan.worst.behind, time: clock(plan.worst.t) } : undefined);
+  const headline = t.headline(plan.behind, middle === undefined ? undefined : clock(middle), latest === undefined ? undefined : clock(latest), plan.worst.behind >= 0.5 && plan.worst.behind > plan.behind + 0.5 ? { behind: plan.worst.behind, time: clock(plan.worst.t) } : undefined, round);
   const values = (p: PlanPoint) => [
     [t.booked, round(p.booked)],
     ...(p.done !== undefined ? [[t.done, round(p.done)]] : []),

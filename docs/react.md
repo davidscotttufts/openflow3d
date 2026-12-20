@@ -68,7 +68,7 @@ What rebuilds the scene: a new `source`, `models` or `ceiling`, or a `theme` wit
 
 ## Resource states: `<GanttChart>`
 
-`<GanttChart>` draws each resource's states over time (busy, travel, blocked, starved, idle, off, down) from a `recordStates` log; `now="view"` adds a line at the view's current time. [gantt.md](gantt.md) has the recorder, the chart's props and the CLI.
+`<GanttChart>` draws each resource's states over time (busy, travel, blocked, starved, idle, off, down) from a `recordStates` log; `now="view"` adds a line at the view's current time. [gantt.md](gantt.md) has the recorder, the chart's props and the CLI. Its text, what a screen reader calls it (`chart`) included, is translated with its own `strings`.
 
 ```tsx
 import { useRef } from 'react';

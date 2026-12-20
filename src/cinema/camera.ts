@@ -207,17 +207,24 @@ export class CameraPath {
     if (!Number.isFinite(t)) throw new RangeError(`CameraPath.at: t must be a finite number of seconds, got ${String(t)}`);
     const i = this.shotIndex(t);
     if (i < 0) return { position: { x: 20, y: 20, z: 20 }, target: { x: 0, y: 0, z: 0 }, shot: -1 };
+    const pose = opts.reduced ? this.poseOf(this.shots[i]!, this.shots[i]!.start) : this.blended(i, t);
+    return { ...pose, shot: i };
+  }
+
+  /** Shot i's pose at time t, with its blend from the shot before it. */
+  private blended(i: number, t: number): Omit<CameraPose, 'shot'> {
     const shot = this.shots[i]!;
-    const own = this.poseOf(shot, opts.reduced ? shot.start : t);
+    const own = this.poseOf(shot, t);
     const tr = shot.transition ?? 'cut';
-    if (i === 0 || tr === 'cut' || opts.reduced || tr.blend <= 0 || t >= shot.start + tr.blend) return { ...own, shot: i };
-    // Blend from where the previous shot is at this time (holding its end pose once it has ended).
-    const prev = this.poseOf(this.shots[i - 1]!, t);
+    if (i === 0 || tr === 'cut' || tr.blend <= 0 || t >= shot.start + tr.blend) return own;
+    // From what the previous shot shows at this time (its end pose once it has ended): with its own
+    // blend, which goes on if this shot starts before that is over.
+    const prev = this.blended(i - 1, t);
     const u = ease(tr.ease ?? 'smooth', (t - shot.start) / tr.blend);
     const position = lerp3(prev.position, own.position, u);
     position.y += (tr.arc ?? 0) * Math.sin(Math.PI * u);
     const fov = own.fov !== undefined && prev.fov !== undefined ? lerp(prev.fov, own.fov, u) : own.fov;
-    return { position, target: lerp3(prev.target, own.target, u), ...(fov !== undefined ? { fov } : {}), shot: i };
+    return { position, target: lerp3(prev.target, own.target, u), ...(fov !== undefined ? { fov } : {}) };
   }
 
   /**
