@@ -65,6 +65,11 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
   - `StorageAisle.freePlaces` counted one place too few while a load moved between slots (it could be −1), and so the aisle could turn a load away for a moment.
   - Crews: a `then` task that `needs` a skill the person lacks goes to someone who has it. `away` and `hours` that aren't lists, a second `hours` entry for one person, and misspelt keys in either are refused or warned about by name.
   - The published dispatch study was run again: the built-in rule 69.2 loads/h, the trained weights 71.7, +2.5 [1.2, 3.7]. It was +6.0; docs/learning.md says why.
+- **Fixes from grading round 10, tools:**
+  - `check`, `prove`, `verify`, `run --strict`, `size`, `build` and `import-operations` write all of a long `--json` answer before they exit. Read through a pipe, it was cut off at the pipe's buffer (64 KiB on macOS), so `| jq` or a program reading it got broken JSON.
+  - `assets inspect --json` with several files prints a list, as `check` does, instead of one object after another.
+  - A `ScenarioPool` whose workers have all failed, and that could not start a replacement, tries again at the next run, or refuses it with the reason. The run used to wait for ever.
+  - Errors from `compare`, `forecast-trucks`, `handover`, `plan-actual`, `maintenance`, `find-problems`, `why-late`, `try-changes`, `work-by-hour` and `import-operations` name the command, not the library function, and `--debug` shows where they came from, as for the other commands.
 - **Fixes from grading round 10, 3D view and screens:**
   - The operations screens (`<DoorBoard>`, `<TruckLists>`, `<OrderProgressChart>`, `<StockView>`, `<Inspector>`) show a changed prop at once while the view is paused. They kept the old answer until the next frame: an item in stock was "in 0 aisles", and the inspector stayed on the truck before.
   - `<KpiPanel>` shows the last of several quick seeks while paused, not the first.
