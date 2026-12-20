@@ -1,16 +1,18 @@
-import { Crew, type CrewMember } from '../core/equipment/crew.js';
-import { Fleet, type VehicleState } from '../core/equipment/fleet.js';
+import type { CrewMember } from '../core/equipment/crew.js';
+import type { VehicleState } from '../core/equipment/fleet.js';
 import type { ActivityRow } from './activities.js';
 import { bookedTrucks } from './booked.js';
 import type { BuiltOperations } from './build.js';
 import { ManagedFleet } from './managed-fleet.js';
 import { orderKey, sameOrder } from './order-key.js';
 import { type TruckState, truckStates } from './site-state.js';
+import { workerId, workerOf } from './whereabouts.js';
 
 /**
  * What to look at: a booked truck (`at` is its dock or yard, where two could
  * have the same name), an order by its key ("orders/12") or number, or a
- * person or vehicle ("pickers/person/0", "forklifts/vehicle/2").
+ * person or vehicle ("pickers/person/0", "forklifts/vehicle/2"). A person's id
+ * in the 3D view ("pickers/member/0", from `view.riders` or a click) will do too.
  */
 export type Inspected = { truck: string; at?: string } | { order: string } | { worker: string };
 
@@ -126,18 +128,21 @@ function order(site: BuiltOperations, key: string): OrderDetails | undefined {
   return id === undefined ? undefined : { kind: 'order', id, skus: [...new Set(tasks!.flatMap((t) => t.sku ?? []))], moved: 0, late: false, steps: [], tasks };
 }
 
-function worker(site: BuiltOperations, id: string, most: number): WorkerDetails | undefined {
-  const m = /^(.+)\/(person|vehicle)\/(\d+)$/.exec(id);
-  const node = m && site.nodes.get(m[1]!);
-  const i = m ? Number(m[3]) : -1;
+function worker(site: BuiltOperations, asked: string, most: number): WorkerDetails | undefined {
+  const w = workerOf(site, asked);
+  if (!w) return undefined;
+  const id = workerId(asked);
+  const { i } = w;
   let base: WorkerDetails;
   let now: number;
-  if (m && node instanceof Crew && m[2] === 'person' && node.members[i]) {
-    const p = node.members[i];
+  if ('crew' in w) {
+    const node = w.crew;
+    const p = node.members[i]!;
     now = node.sim.time;
     base = { kind: 'worker', id, worker: 'person', status: p.state === 'off' && node.personOnShift(i, now) ? 'away' : p.state, walked: p.walked };
-  } else if (m && node instanceof Fleet && m[2] === 'vehicle' && node.vehicles[i]) {
-    const v = node.vehicles[i];
+  } else {
+    const node = w.fleet;
+    const v = node.vehicles[i]!;
     now = node.sim.time;
     const f = node instanceof ManagedFleet ? node : undefined;
     const needs = site.operations.fleets?.[node.id];
@@ -151,7 +156,7 @@ function worker(site: BuiltOperations, id: string, most: number): WorkerDetails 
       ...(needs?.drivers && by != null && { driver: `${needs.drivers.crew}/person/${by}` }),
       ...(v.load && { load: v.load.id }),
     };
-  } else return undefined;
+  }
   const rows = site.activities?.rows({ actor: id });
   if (!rows) return base;
   const sum = (k: 'travel' | 'handling') => (now > 0 ? rows.reduce((s, r) => s + r[k], 0) / now : 0);

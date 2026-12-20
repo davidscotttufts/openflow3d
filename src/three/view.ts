@@ -565,12 +565,19 @@ export class FlowView {
     this.notify();
     this.lastFrame = performance.now();
     this.wanted = this.sim.time;
+    this.nextFrame();
+  }
+
+  /** Ask for the next frame, in place of one already asked for: paused and played within a frame is still one loop. */
+  private nextFrame(): void {
+    cancelAnimationFrame(this.raf);
     this.raf = requestAnimationFrame(this.tick);
   }
 
   pause(): void {
     if (!this.running) return;
     this.running = false;
+    cancelAnimationFrame(this.raf);
     this.notify();
   }
 
@@ -1270,7 +1277,7 @@ export class FlowView {
       this.pause();
       throw err;
     }
-    this.raf = requestAnimationFrame(this.tick);
+    if (this.running) this.nextFrame();
   };
 
   private frame(now: number): void {
@@ -1629,12 +1636,19 @@ export class FlowView {
   }
 
   private placeLabel(): void {
+    const { style } = this.labelEl;
+    if (style.display === 'none') return;
     const load = this.selected;
-    if (!load || this.labelEl.style.display === 'none') return;
-    const p = this.sim.poseOf(load, this.scratchPose);
+    const p = load ? this.sim.poseOf(load, this.scratchPose) : this.riderEye();
     if (!p) return;
-    const [x, y] = this.onScreen(new Vector3(p.x, p.y + load.height + 0.15, p.z), this.labelEl);
-    this.labelEl.style.transform = `translate(${Math.round(x + 14)}px, ${Math.round(y - 14)}px) translateY(-100%)`;
+    if (!load && this.mode === 'ride') {
+      // Who is ridden is behind the camera: the name goes in the corner.
+      style.transform = '';
+      style.visibility = 'visible';
+      return;
+    }
+    const [x, y] = this.onScreen(new Vector3(p.x, p.y + (load?.height ?? 0.1) + 0.15, p.z), this.labelEl);
+    style.transform = `translate(${Math.round(x + 14)}px, ${Math.round(y - 14)}px) translateY(-100%)`;
   }
 
   // ------------------------------------------------------------ pointer

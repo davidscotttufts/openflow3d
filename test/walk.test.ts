@@ -26,6 +26,11 @@ describe('Walker', () => {
     w.look(Math.PI / 2);
     w.move(1, 0);
     expect(w.z).toBeCloseTo(2);
+    // Facing between +x and +z, right is towards −x and +z.
+    const d = new Walker(null);
+    d.look(Math.PI / 4);
+    d.move(0, 1);
+    expect([d.x, d.z]).toEqual([expect.closeTo(-Math.SQRT1_2), expect.closeTo(Math.SQRT1_2)]);
   });
 
   it('stops at walls and slides along them, never ending inside one', () => {

@@ -39,7 +39,9 @@ export function useView(explicit?: ViewLike | null): ViewLike | null {
 
 /**
  * Re-render with a value read from the view, at most every `intervalMs`
- * (real time). The read runs on every frame event, so keep it cheap.
+ * (real time). The read runs on every frame event, so keep it cheap. The value
+ * is that of the last event: a paused view sends none, so what depends on
+ * props that can change is better read in the render, with this to ask for one.
  */
 export function useFrameValue<T>(view: ViewLike | null, read: (v: ViewLike) => T, intervalMs = 250, equal: (a: T, b: T) => boolean = Object.is): T | undefined {
   const readRef = useRef(read);

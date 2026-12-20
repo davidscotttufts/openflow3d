@@ -3037,6 +3037,7 @@
       "width?: number"
     ],
     "GanttStrings": [
+      "chart: string",
       "dropped: (n: number) => string",
       "duration: (seconds: number) => string",
       "empty: string",
@@ -6258,7 +6259,7 @@
       "hours: MaintenanceHour[]",
       "out: MaintenanceOut[]",
       "tooFew: boolean",
-      "trucks: { truck: string; door: string; at: number; }[]"
+      "trucks: { truck: string; door: string; at: number; yard?: string; }[]"
     ],
     "MaintenanceHour": [
       "from: number",
@@ -7155,8 +7156,9 @@
       "booked: string",
       "done: string",
       "forecast: string",
-      "headline: (behind: number, level: string | undefined, latest: string | undefined, worst: { behind: number; time: string; } | undefined) => string",
+      "headline: (behind: number, level: string | undefined, latest: string | undefined, worst: { behind: number; time: string; } | undefined, number?: (x: number) => string) => string",
       "keyboardHelp: string",
+      "locale: string",
       "now: string",
       "range: string",
       "table: string",
