@@ -65,6 +65,9 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
   - `StorageAisle.freePlaces` counted one place too few while a load moved between slots (it could be −1), and so the aisle could turn a load away for a moment.
   - Crews: a `then` task that `needs` a skill the person lacks goes to someone who has it. `away` and `hours` that aren't lists, a second `hours` entry for one person, and misspelt keys in either are refused or warned about by name.
   - The published dispatch study was run again: the built-in rule 69.2 loads/h, the trained weights 71.7, +2.5 [1.2, 3.7]. It was +6.0; docs/learning.md says why.
+- **Fixes from grading round 10, models:**
+  - `models add` writes no `offset` for a slot fitted to a unit box (loads, shuttles, lifts, supports). Such a model is recentred when drawn, so the offset moved it off its place, by 40% of its size for a tote.
+  - `models add` works out the offset with the `rotation` and `rotateY` the slot keeps. A model turned with `rotateY` after it was added was drawn off centre; add the turn and run `models add` again.
 - **Fixes from grading round 10, site operations, links and holds:**
   - `recordLinks` links every order on a pallet to it, and the pallet to all its cases. A pallet built at a door was described when it was made, so it knew only its first case, and most orders shipped on pallets (312 of 378 in one day) had no pallet.
   - A stock hold that ends (`until`) no longer releases loads another hold keeps; a hold by items (`skus`) takes all their loads, also those an earlier hold has.
