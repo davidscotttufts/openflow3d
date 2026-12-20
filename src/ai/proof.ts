@@ -5,7 +5,7 @@
 // checks on every seed, gives every KPI a confidence interval, and compares the
 // run with figures worked out from the scenario alone (and with any figures
 // from outside that the caller supplies).
-import { mean as distMean, type Dist } from '../core/dist.js';
+import type { Dist } from '../core/dist.js';
 import { Buffer } from '../core/equipment/buffer.js';
 import { Sink } from '../core/equipment/sink.js';
 import { Source } from '../core/equipment/source.js';
@@ -266,12 +266,59 @@ function conservedCheck(runs: OneRun[], seeds: number[]): ProofCheck {
 }
 
 /** Arrivals per second a source is set to make, when that is one number; else null. */
-function sourceRate(n: { rate?: unknown; interval?: unknown }): number | null {
-  if (typeof n.rate === 'number') return n.rate / 3600;
+function sourceRate(n: { rate?: unknown; interval?: unknown }): { rate: number; cv2: number } | null {
+  if (typeof n.rate === 'number') return { rate: n.rate / 3600, cv2: 1 };
   if (n.rate !== undefined) return null; // a daily profile
   if (n.interval === undefined) return null;
-  const m = distMean(n.interval as Dist);
-  return Number.isFinite(m) && m > 0 ? 1 / m : null;
+  const { mean: m, cv2 } = moments(n.interval as Dist);
+  return Number.isFinite(m) && m > 0 ? { rate: 1 / m, cv2 } : null;
+}
+
+/**
+ * The mean of a distribution as `sample` draws it, and its squared coefficient of variation (variance ÷
+ * mean²). A `normal` is clamped at 0 when drawn, so its mean is higher than the stated one near 0.
+ */
+function moments(d: Dist): { mean: number; cv2: number } {
+  const of = (mean: number, variance: number) => ({ mean, cv2: mean > 0 ? Math.max(0, variance) / (mean * mean) : 0 });
+  if (typeof d === 'number') return of(d, 0);
+  if ('const' in d) return of(d.const, 0);
+  if ('uniform' in d) return of((d.uniform[0] + d.uniform[1]) / 2, (d.uniform[1] - d.uniform[0]) ** 2 / 12);
+  if ('exp' in d) return of(d.exp, d.exp * d.exp);
+  if ('normal' in d) {
+    const [mu, sd] = d.normal;
+    if (!(sd > 0)) return of(Math.max(0, mu), 0);
+    // max(0, Y) for Y normal: E = μΦ(z) + σφ(z), E[X²] = (μ² + σ²)Φ(z) + μσφ(z), with z = μ/σ.
+    const z = mu / sd;
+    const pdf = Math.exp(-z * z / 2) / Math.sqrt(2 * Math.PI);
+    const cdf = normalCdf(z);
+    const m = mu * cdf + sd * pdf;
+    return of(m, (mu * mu + sd * sd) * cdf + mu * sd * pdf - m * m);
+  }
+  if ('triangular' in d) {
+    const [a, c, b] = d.triangular;
+    return of((a + b + c) / 3, (a * a + b * b + c * c - a * b - a * c - b * c) / 18);
+  }
+  if ('lognormal' in d) return of(d.lognormal[0], d.lognormal[1] ** 2);
+  if ('choice' in d) {
+    let t = 0;
+    let s = 0;
+    let s2 = 0;
+    for (const [v, w] of d.choice) {
+      t += w;
+      s += v * w;
+      s2 += v * v * w;
+    }
+    return t ? of(s / t, s2 / t - (s / t) ** 2) : of(0, 0);
+  }
+  return { mean: NaN, cv2: NaN };
+}
+
+/** The standard normal distribution function (Abramowitz and Stegun 7.1.26, error below 1.5e-7). */
+function normalCdf(z: number): number {
+  const x = Math.abs(z) / Math.SQRT2;
+  const k = 1 / (1 + 0.3275911 * x);
+  const erf = 1 - ((((1.061405429 * k - 1.453152027) * k + 1.421413741) * k - 0.284496736) * k + 0.254829592) * k * Math.exp(-x * x);
+  return z >= 0 ? (1 + erf) / 2 : (1 - erf) / 2;
 }
 
 /**
@@ -292,17 +339,25 @@ function referenceChecks(spec: ScenarioSpec, runs: OneRun[], duration: number, c
     out.push({ name: 'demand', kind: 'reference', status: 'skip', detail: `Loads are also created by ${[...others, ...(spec.demand?.length ? ['order demand'] : [])].join(', ')}, so the loads created cannot be compared with the sources' rates alone.` });
   else {
     let expected = 0;
+    // The variance of the count: about expected × cv² of the intervals (a renewal process; Poisson has cv² 1).
+    let variance = 0;
     let known = true;
     for (const s of sources) {
-      const rate = sourceRate(s);
-      if (rate === null) known = false;
-      else expected += Math.min(rate * duration, s.limit ?? Number.POSITIVE_INFINITY);
+      const r = sourceRate(s);
+      if (r === null) known = false;
+      else {
+        const e = Math.min(r.rate * duration, s.limit ?? Number.POSITIVE_INFINITY);
+        expected += e;
+        // Never tighter than Poisson: evenly spaced arrivals still start at a random phase.
+        variance += e * Math.max(1, r.cv2);
+      }
     }
     if (!known) out.push({ name: 'demand', kind: 'reference', status: 'skip', detail: 'A source follows a daily rate profile, which this check does not integrate.' });
     else {
       const got = avg((r) => r.created + r.blocked);
-      // Poisson arrivals: the count over the seeds has standard error √(expected ÷ n).
-      const tol = 4 * Math.sqrt(expected / n) + 2;
+      // The mean count over the seeds has standard error √(variance ÷ n): √(expected ÷ n) for Poisson
+      // arrivals, more for bursty ones (a sound model with lognormal or two-valued intervals failed here).
+      const tol = 4 * Math.sqrt(variance / n) + 2;
       out.push({
         name: 'demand',
         kind: 'reference',
@@ -316,15 +371,16 @@ function referenceChecks(spec: ScenarioSpec, runs: OneRun[], duration: number, c
   // Stations: the work done against what the process time allows.
   const failing = new Set((spec.failures ?? []).map((f) => f.target));
   for (const st of spec.nodes.filter((x): x is StationSpec => x.type === 'station')) {
-    const s = distMean(st.processTime);
+    const { mean: s, cv2 } = moments(st.processTime);
     if (!(Number.isFinite(s) && s > 0)) continue;
     const c = st.capacity ?? 1;
     const done = avg((r) => r.processed.get(st.id) ?? 0);
     const T = avg((r) => r.time);
     const busy = avg((r) => r.busy.get(st.id) ?? 0) / T;
     if (!done) continue; // "stations used" reports a station nothing reached
-    // The sum of `done` service times varies by about 1/√done; one unfinished load at each end.
-    const rel = 4 / Math.sqrt(done * n);
+    // The sum of `done` service times varies by about cv/√done (never taken below an exponential's); one
+    // unfinished load at each end. A rare long job made a sound station fail the utilisation law.
+    const rel = (4 * Math.sqrt(Math.max(1, cv2))) / Math.sqrt(done * n);
     const most = ((c * T) / s) * (1 + rel) + c;
     if (done > most) {
       out.push({
