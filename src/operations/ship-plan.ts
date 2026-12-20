@@ -230,6 +230,18 @@ export class ShipPlan implements DoorPlan {
     return (Array.isArray(i) ? i : [i]).flatMap((k) => (typeof k === 'number' && this.records[k]) || []);
   }
 
+  /**
+   * True if `load` was staged for `truck` after its cut-off: its `leaveBy`, or when it docked if later. Such a
+   * load waits for another truck, as the docs say ("at its leaveBy, with what is staged for it by then"); a truck
+   * late at its door kept taking loads while it was still loading. Never with `hold`.
+   */
+  stagedAfterCutoff(load: Load, truck: string, docked?: number): boolean {
+    const d = this.byTruck.get(truck);
+    if (!d || this.opts.hold) return false;
+    const cut = Math.max(d.leaveBy, docked ?? -Infinity);
+    return this.recordsOf(load).some((r) => r.staged !== undefined && r.staged > cut + 1e-9);
+  }
+
   truckFor(load: Load): string | undefined {
     const r = this.recordsOf(load)[0];
     // A stranded order is for no truck at all, not for any.

@@ -5960,6 +5960,7 @@
       "planned?: (truck: string) => number | undefined",
       "stacked?: (load: Load, pallet: Load) => void",
       "staged: (load: Load) => void",
+      "stagedAfterCutoff?: (load: Load, truck: string, docked?: number) => boolean",
       "truckFor: (load: Load) => string | undefined"
     ],
     "DoorSpec": [
@@ -6625,6 +6626,7 @@
       "sim: Simulation",
       "stacked: (load: Load, pallet: Load) => void",
       "staged: (load: Load) => void",
+      "stagedAfterCutoff: (load: Load, truck: string, docked?: number) => boolean",
       "step: () => void",
       "truckFor: (load: Load) => string | undefined"
     ],
