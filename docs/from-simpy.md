@@ -47,7 +47,7 @@ const feed = sim.track({ id: 'feed', path: Path.line(vec3(0, 0.8, 0), vec3(3.4, 
 new Source(sim, { id: 'arrivals', output: feed, interval: (s) => s.rng.exp(8) });
 sim.run(3600);
 console.log(pick.utilisation(), sim.metrics.count('done.consumed'), sim.metrics.count('arrivals.blocked'));
-// 0.999, 241 done, 215 blocked (seeds 1–5: 237–244 done, 148–224 blocked):
+// 0.999, 241 done, 214 blocked (seeds 1–5: 237–244 done, 147–223 blocked):
 // two pickers at 30 s (240 an hour) can't keep up with 450 totes an hour
 ```
 

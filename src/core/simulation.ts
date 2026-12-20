@@ -475,6 +475,7 @@ export class Simulation {
    * `reseed` if that comes before the time. Returns a function that cancels it.
    */
   atDrawn(draw: () => readonly [time: number, run: () => void]): () => void {
+    if (typeof draw !== 'function') throw new TypeError(`atDrawn: draw must be a function giving [time, run], got ${draw === null ? 'null' : typeof draw}`);
     const wait: { ev?: ScheduledEvent; draw: typeof draw } = { draw };
     this.setDrawn(wait, draw());
     return () => {
@@ -483,9 +484,13 @@ export class Simulation {
     };
   }
 
-  private setDrawn(wait: { ev?: ScheduledEvent; draw: () => readonly [number, () => void] }, [t, run]: readonly [number, () => void]): void {
-    if (t === Infinity) return;
+  private setDrawn(wait: { ev?: ScheduledEvent; draw: () => readonly [number, () => void] }, got: readonly [number, () => void]): void {
+    if (!Array.isArray(got) || got.length !== 2) throw new TypeError(`atDrawn: draw must return [time, run], got ${got === null ? 'null' : Array.isArray(got) ? `a list of ${got.length}` : typeof got}`);
+    const [t, run] = got;
+    // Kept even when it is never to come (Infinity): reseed draws it again, and with other luck it may come.
     this.drawn.add(wait);
+    wait.ev = undefined;
+    if (t === Infinity) return;
     wait.ev = this.at(t, () => {
       this.drawn.delete(wait);
       run();
@@ -512,7 +517,7 @@ export class Simulation {
         const next = wait.draw();
         // Not over yet: before the first step nothing is.
         if (!(next[0] > this.time || this.stepCount === 0)) continue;
-        this.cancel(wait.ev!);
+        if (wait.ev) this.cancel(wait.ev);
         this.drawn.delete(wait);
         this.setDrawn(wait, next);
         break;
