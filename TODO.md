@@ -1,6 +1,6 @@
 # To do
 
-Open work for openflow3d, as of December 17, 2026. The current state is in [STATUS.md](STATUS.md), and longer-term plans in [ROADMAP.md](ROADMAP.md).
+Open work for openflow3d, as of December 20, 2026. The current state is in [STATUS.md](STATUS.md), and longer-term plans in [ROADMAP.md](ROADMAP.md).
 
 ## Grading rounds
 
@@ -18,7 +18,7 @@ Engine core, equipment, and the 3D view and screens are graded in full, site ope
 
 | PR | Branch and commit | State | Left to do |
 |---|---|---|---|
-| [#183](https://github.com/davidscotttufts/openflow3d/pull/183) equipment | `round10-equipment` 55d294daeec447140fcecc88faa6d14532a55826 | Complete, every finding fixed. Types, API, docs, bundle sizes and related tests run; the full suite only in CI | Merge when CI is green |
+| [#183](https://github.com/davidscotttufts/openflow3d/pull/183) equipment | `round10-equipment` 71a71bf87c3a31077af4979631c19ce8aadb6538 | Complete, every finding fixed. CI had one failure: a test relied on a seed that no longer locks up twice, now pinned to another seed (December 20) | Merge when CI is green |
 | [#184](https://github.com/davidscotttufts/openflow3d/pull/184) ring lockup | `round10-core` 1ddd644216e62e81bb2525b60530b33724a12616 | Complete for this one finding. Types, the new test and four related test files run | The bundled examples' results weren't compared: run `tools/golden.mts` and `tools/ops.mjs` from the notes branch. Merge when CI is green |
 | [#185](https://github.com/davidscotttufts/openflow3d/pull/185) 3D view and screens | `round10-ui` 65d799faf4c42104ba6552eedf838e4ea2c34305 | Complete, all 17 findings fixed. Types, API, docs, bundle sizes and 592 tests run; `check:react18` only in CI | Read the diff, then merge when CI is green |
 
