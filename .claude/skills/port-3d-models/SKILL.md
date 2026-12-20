@@ -92,10 +92,11 @@ node bin/openflow3d.mjs models add node:pack1 out.glb --models models.json --sce
 - **Up axis:** `--up z` (writes `"up": "z"`) for Z-up exports (CAD, SketchUp, Unreal, IFC, raw OBJ/STL). Any other
   turn: `"rotation": [x, y, z]` in degrees (applied after `up`, before `scale` and `rotateY`).
 - **Facing:** the length must run along +X. `models add` does not turn models: add `"rotateY": 90` (degrees) to
-  the entry, or bake it with `normalize.mjs out.glb -o fixed.glb --forward auto` (turns the longer horizontal
+  the entry and run `models add` again (it keeps the turn and works the offset out with it), or bake it with `normalize.mjs out.glb -o fixed.glb --forward auto` (turns the longer horizontal
   side onto X). Note: `rotateY` in models.json is degrees, while yaw in code is radians.
-- **Origin:** `models add` writes an `offset` that puts the base on the floor. For `fit: none` slots the origin
-  is where the node's position is; for `fit: unit` slots the model is recentred anyway.
+- **Origin:** for `fit: none` slots `models add` writes an `offset` that puts the base on the floor, centred
+  on the node's position, with the `rotation` and `rotateY` the entry has. `fit: unit` slots (loads, shuttles,
+  lifts, supports) get none: they are recentred when drawn.
 - **Pivots and moving parts:** openflow3d moves whole slots (a shuttle, a lift carriage, a vehicle), not parts
   inside a model. Split moving parts into their own files for their own slots. For people, the clips play:
   name them, and map them with `animation: { clip, states: { walking, working, idle } }`.

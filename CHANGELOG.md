@@ -65,6 +65,9 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
   - `StorageAisle.freePlaces` counted one place too few while a load moved between slots (it could be −1), and so the aisle could turn a load away for a moment.
   - Crews: a `then` task that `needs` a skill the person lacks goes to someone who has it. `away` and `hours` that aren't lists, a second `hours` entry for one person, and misspelt keys in either are refused or warned about by name.
   - The published dispatch study was run again: the built-in rule 69.2 loads/h, the trained weights 71.7, +2.5 [1.2, 3.7]. It was +6.0; docs/learning.md says why.
+- **Fixes from grading round 10, models:**
+  - `models add` writes no `offset` for a slot fitted to a unit box (loads, shuttles, lifts, supports). Such a model is recentred when drawn, so the offset moved it off its place, by 40% of its size for a tote.
+  - `models add` works out the offset with the `rotation` and `rotateY` the slot keeps. A model turned with `rotateY` after it was added was drawn off centre; add the turn and run `models add` again.
 - **Fixes from grading round 10, engine core:**
   - A ring of conveyors with two infeeds no longer stands still for good under `mergePolicy` `"alternate"` (the new default) or `"priority"`. A load on the ring gave way to one on an infeed that was itself waiting for room on the ring. It now goes on when the other can't come yet.
 - **Proofs remember their random streams.** `verifyProof`, `openflow3d verify` and the evidence panel of a page run with the streams a proof records, so one from before this change still verifies, unless its scenario has a merge, a pick release or a fleet that one of the new defaults changes. `proveScenario` takes `streams`.
