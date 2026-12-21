@@ -4860,6 +4860,9 @@
     "DELIVERY_SUPPORT_TOLERANCE": [
       "0.005"
     ],
+    "DELIVERY_TIMING_PRESETS": [
+      "Readonly<{ readonly fast: Readonly<{ park: 40; door: 6; handle: 5; rehandle: 10; palletMove: 25; trips: Readonly<{ cases: 8; kg: 120; distance: 20; speed: 1.3; drop: 11; }>; seed: 1; }>; readonly slow: Readonly<{ park: 175; door: 75; handle: 10; rehandle: 20; palletMove: 90; trips: Readonly<{ cases: 8; kg: 120; distance: 20; speed: 0.9; drop: 57; }>; seed: 1; }>; }>"
+    ],
     "DELIVERY_TOLERANCE": [
       "0.001"
     ],
@@ -5100,6 +5103,9 @@
     "ENERGY_KINDS": [
       "readonly EnergyKind[]"
     ],
+    "ENERGY_PRESETS": [
+      "Readonly<Record<EnergyEnd, Readonly<{ kinds: Readonly<Record<EnergyKind, Figures>>; }>>>"
+    ],
     "EnergyByState": [
       "busy: number",
       "charging: number",
@@ -5110,6 +5116,9 @@
     ],
     "energyCSV": [
       "(report: EnergyReport, what?: \"equipment\" | \"curve\") => string"
+    ],
+    "EnergyEnd": [
+      "\"high\" | \"low\""
     ],
     "energyFigures": [
       "(report: EnergyReport) => { name: string; value: number; }[]"
@@ -5145,6 +5154,9 @@
       "equipment?: Record<string, PowerFigures>",
       "kinds?: Partial<Record<EnergyKind, PowerFigures>>"
     ],
+    "energyModelAt": [
+      "(end: EnergyEnd, model?: EnergyModel) => EnergyModel"
+    ],
     "EnergyModelError": [
       "new (issues: EnergyIssue[], what?: string) => EnergyModelError",
       "issues: EnergyIssue[]",
@@ -5165,6 +5177,14 @@
       "kWh: number",
       "kgCO2?: number",
       "to: number"
+    ],
+    "energyRange": [
+      "(scenario: unknown, opts?: EnergyRunOptions) => EnergyRange"
+    ],
+    "EnergyRange": [
+      "default: EnergyRun",
+      "high: EnergyRun",
+      "low: EnergyRun"
     ],
     "EnergyReport": [
       "byKind: Partial<Record<EnergyKind, number>>",
@@ -7624,6 +7644,30 @@
       "kind: \"fleet\" | \"crew\"",
       "team: string",
       "wait: PairedDifference"
+    ],
+    "TIMING_DEFAULTS": [
+      "readonly TimingDefault[]"
+    ],
+    "timingAt": [
+      "(d: TimingDefault, end: TimingEnd) => number"
+    ],
+    "TimingDefault": [
+      "field: string",
+      "high: number",
+      "key: string",
+      "low: number",
+      "place: TimingPlace",
+      "unit: \"s\" | \"m/s\"",
+      "value: number"
+    ],
+    "TimingEnd": [
+      "\"fast\" | \"slow\""
+    ],
+    "TimingPlace": [
+      "\"fleet\" | \"crew\" | \"workstation\" | \"dock\" | \"staging\" | \"pickArea\" | \"drivers\""
+    ],
+    "timingPreset": [
+      "<S, O = undefined>(scenario: S, operations: O, end: TimingEnd) => { scenario: S; operations: O; }"
     ],
     "Truck": [
       "booking?: TruckAppointment",

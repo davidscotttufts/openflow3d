@@ -45,3 +45,4 @@ export type { AppointmentSpec, CrewNeedsSpec, DoorSpec, FleetNeedsSpec, ListedOr
 export { assertOperations, validateOperations } from './validate.js';
 export { buildOperations, operationsTimeline, runOperations, validateOperationsKpis, type BuiltOperations, type OperationsBuildOptions } from './build.js';
 export { operationsJsonSchema } from './schema.js';
+export { TIMING_DEFAULTS, timingAt, timingPreset, type TimingDefault, type TimingEnd, type TimingPlace } from './timing-presets.js';
