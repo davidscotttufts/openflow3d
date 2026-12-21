@@ -40,6 +40,7 @@ const pages = [
   ['docs/agents-harness.md', 'agents-harness.html', 'Coding agents'],
   ['docs/assets.md', 'assets.html', '3D models'],
   ['docs/embedding.md', 'embedding.html', 'Embedding and video'],
+  ['docs/share.md', 'share.html', 'Watching together (shared viewing)'],
   ['docs/react.md', 'react.html', 'React and react-three-fiber'],
   ['docs/import.md', 'import.html', 'Importing a layout'],
   ['docs/editor.md', 'editor.html', 'Layout editor'],

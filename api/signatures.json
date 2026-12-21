@@ -7979,5 +7979,198 @@
       "y: number",
       "z: number"
     ]
+  },
+  "./share": {
+    "attachView": [
+      "(session: ShareSession, view: FlowView, options?: AttachViewOptions) => () => void"
+    ],
+    "AttachViewOptions": [
+      "checkMs?: number",
+      "extraMarkers?: (sim: FlowView[\"sim\"]) => readonly ViewMarker[]",
+      "glide?: number",
+      "labels?: { get(): boolean; set(on: boolean): void; }",
+      "markers?: boolean"
+    ],
+    "broadcastChannelTransport": [
+      "(room: string) => ShareTransport"
+    ],
+    "callbackTransport": [
+      "(send: (text: string) => void, onClose?: () => void) => CallbackTransport"
+    ],
+    "CallbackTransport": [
+      "close: () => void",
+      "onMessage: (fn: (text: string) => void) => () => void",
+      "receive: (text: string) => void",
+      "send: (text: string) => void"
+    ],
+    "ParsedShareMessage": [
+      "{ ok: true; message: ShareMessage; } | { ok: false; reason: \"oversized\" | \"invalid\"; error: string; }"
+    ],
+    "parseShareMessage": [
+      "(data: unknown, limits?: Partial<ShareLimits>) => ParsedShareMessage"
+    ],
+    "relayTransport": [
+      "(opts: RelayTransportOptions) => ShareTransport & { readonly connected: boolean; readonly error: string | null; }"
+    ],
+    "RelayTransportOptions": [
+      "fetch?: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>",
+      "onStatus?: (connected: boolean) => void",
+      "retryMs?: number",
+      "room: string",
+      "token?: string",
+      "url: string"
+    ],
+    "SHARE_LIMITS": [
+      "burst: 40",
+      "maxMessageBytes: 4096",
+      "maxNameLength: 40",
+      "maxPeers: 64",
+      "maxPerSecond: 20"
+    ],
+    "ShareCamera": [
+      "position: Vec3",
+      "target: Vec3",
+      "zoom?: number"
+    ],
+    "ShareClock": [
+      "after: (ms: number, fn: () => void) => () => void",
+      "every: (ms: number, fn: () => void) => () => void",
+      "now: () => number"
+    ],
+    "ShareClockState": [
+      "playing: boolean",
+      "speed: number",
+      "time: number",
+      "version: number"
+    ],
+    "ShareCorrection": [
+      "action: \"none\" | \"seek\" | \"adjust\"",
+      "error: number",
+      "playing: boolean",
+      "speed: number",
+      "target: number"
+    ],
+    "ShareEvents": [
+      "clock: ShareClockState",
+      "drop: { reason: keyof ShareStats[\"dropped\"]; error: string; }",
+      "look: { look: ShareLook; summon: boolean; from: string; }",
+      "peers: SharePeer[]",
+      "refused: { message: string; }",
+      "room: { mode: ShareMode; presenter: string | null; keeper: string | null; following: boolean; locked: boolean; }"
+    ],
+    "ShareHeat": [
+      "\"congestion\" | \"utilisation\""
+    ],
+    "ShareLimits": [
+      "burst: number",
+      "maxMessageBytes: number",
+      "maxNameLength: number",
+      "maxPeers: number",
+      "maxPerSecond: number"
+    ],
+    "ShareLook": [
+      "camera: ShareCamera",
+      "heat: ShareHeat",
+      "labels: boolean",
+      "rider: string",
+      "selected: number",
+      "view: ShareViewMode"
+    ],
+    "ShareMessage": [
+      "Envelope & ({ type: \"hello\"; name: string; color: string; } | { type: \"presence\"; name: string; color: string; following: boolean; view: ShareViewMode | \"walk\"; target: Vec3 | null; } | { type: \"bye\"; } | { type: \"refuse\"; to: string; } | { type: \"ping\"; to: string; t0: number; } | { type: \"pong\"; to: string; t0: number; t1: number; } | { type: \"clock\"; v: number; by: string; time: number; playing: boolean; speed: number; now: number; } | { type: \"command\"; op: \"play\" | \"pause\" | \"seek\" | \"speed\"; value?: number; } | { type: \"room\"; v: number; by: string; mode: ShareMode; presenter: string | null; locked: boolean; } | ({ type: \"look\"; summon: boolean; } & ShareLook))"
+    ],
+    "ShareMessageType": [
+      "\"refuse\" | \"hello\" | \"look\" | \"clock\" | \"room\" | \"presence\" | \"bye\" | \"ping\" | \"pong\" | \"command\""
+    ],
+    "ShareMode": [
+      "\"free\" | \"present\""
+    ],
+    "ShareOptions": [
+      "clock?: ShareClock",
+      "color?: string",
+      "heartbeatMs?: number",
+      "id?: string",
+      "limits?: Partial<ShareLimits>",
+      "lookMs?: number",
+      "maxRateChange?: number",
+      "name?: string",
+      "present?: boolean | { locked?: boolean; }",
+      "scenario: string",
+      "seekBeyondMs?: number",
+      "start?: { time?: number; playing?: boolean; speed?: number; }",
+      "timeoutMs?: number",
+      "toleranceMs?: number",
+      "transport: ShareTransport"
+    ],
+    "SharePeer": [
+      "color: string",
+      "following: boolean",
+      "id: string",
+      "keeper: boolean",
+      "name: string",
+      "presenter: boolean",
+      "self: boolean",
+      "target: Vec3",
+      "view: string"
+    ],
+    "ShareSession": [
+      "new (opts: ShareOptions) => ShareSession",
+      "bringEveryoneHere: () => boolean",
+      "canControl: boolean",
+      "canPresent: boolean",
+      "clock: ShareClockState",
+      "close: () => void",
+      "closed: boolean",
+      "color: string",
+      "correction: (localTime: number, step?: number) => ShareCorrection",
+      "follow: () => void",
+      "following: boolean",
+      "handOver: (id: string) => boolean",
+      "id: string",
+      "isPresenter: boolean",
+      "joined: boolean",
+      "keeper: string",
+      "locked: boolean",
+      "look: ShareLook",
+      "mode: ShareMode",
+      "name: string",
+      "on: <K extends keyof ShareEvents>(event: K, fn: (v: ShareEvents[K]) => void) => () => void",
+      "ownView: ShareLook",
+      "pause: () => boolean",
+      "peers: SharePeer[]",
+      "play: () => boolean",
+      "present: (options?: { locked?: boolean; }) => boolean",
+      "presenter: string",
+      "refused: boolean",
+      "scenario: string",
+      "seek: (time: number) => boolean",
+      "setLocked: (on: boolean) => boolean",
+      "setLook: (look: Partial<ShareLook>) => void",
+      "setSpeed: (speed: number) => boolean",
+      "stats: ShareStats",
+      "stopPresenting: () => boolean",
+      "time: () => number",
+      "unfollow: () => void"
+    ],
+    "ShareStats": [
+      "accepted: number",
+      "dropped: { oversized: number; invalid: number; mismatch: number; rate: number; notAllowed: number; full: number; }",
+      "received: number",
+      "sent: number"
+    ],
+    "ShareTransport": [
+      "close: () => void",
+      "onMessage: (fn: (text: string) => void) => () => void",
+      "send: (text: string) => void"
+    ],
+    "ShareViewMode": [
+      "\"ride\" | \"orbit\" | \"plan\""
+    ],
+    "systemClock": [
+      "ShareClock"
+    ],
+    "Vec3": [
+      "[number, number, number]"
+    ]
   }
 }

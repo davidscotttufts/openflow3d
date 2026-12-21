@@ -289,13 +289,19 @@ Status: stages A to E are built. The engine's part is an entry point of its own,
 ## Later and ideas
 
 - Live data connectors (WebSocket, MQTT) for true digital-twin mode: vehicles and VDA 5050 done (`LiveFleet`, `connectMqtt`); conveyor and PLC states next
+- [x] Shared multiplayer viewing (`openflow3d/share`, experimental): only the shared state travels, never positions
+  - `ShareSession`: one clock for everyone (kept by the presenter or the smallest id, offsets measured by ping, commands applied in order), late joiners seek to the shared time, drift steered back within 100 ms of playback without jumps
+  - Presenter mode (others follow camera, view, selection, heat map, labels) and free mode; follow the presenter, bring everyone here, hand over; refuses a room with another scenario
+  - `attachView` for a `FlowView`, with the other viewers as markers where they look; who is there in `peers`
+  - Presenter lock: no one else takes over or ends presenting; hand-over keeps it
+  - Transports: `broadcastChannelTransport`, `callbackTransport` (any WebSocket or app channel), `relayTransport` and the `openflow3d-share` relay (Node only, no dependencies, stores nothing, localhost by default, optional access token from a file or the environment)
+  - Strict message checks and limits, dropped messages counted; `examples/browser/share.html`, docs/share.md
 - [x] VR/XR walkthroughs (`openflow3d/xr`, experimental; tested against a fake WebXR device, not yet on a real headset)
   - [x] `enterXR` / `exitXR` on the view's own WebGL renderer, loaded on demand; `xrSupport` says plainly when WebXR is missing; WebGPU views refused with a clear message
   - [x] VR at eye height: teleport (controller or hand ray, comfort fade), snap turn, no smooth motion by default, life size or tabletop
   - [x] AR tabletop: the site on a real table, placed by hit testing or in front of the viewer
   - [x] Picking and an inspector panel as with the mouse; riding along in steps; a menu for play, pause, speed, scale, ride and exit
   - [x] The simulation's own clock in XR frames (same picture as `renderAt(t)`); the view restored exactly on exit or dispose
-- Shared multiplayer viewing
 - AI scenario assistant ("what happens if order volume doubles at 2 pm?"): the MCP server is done; more in v1.x above
 - [x] Drag-and-drop layout editor (import from DXF and JSON layouts is done: `openflow3d import`): `openflow3d/editor`, experimental (docs/editor.md)
   - [x] The editor's model as plain TypeScript with no DOM (`LayoutModel`, `applyEdit`): edits as data, undo and redo, grid snapping, joining track ends, merges and diverts, problems tied to the item and field, export; load and export with no change gives an equal scenario for every example
