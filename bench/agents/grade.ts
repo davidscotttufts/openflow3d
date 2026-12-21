@@ -4,7 +4,8 @@
 //   is met. (Sanity-check warnings are allowed: they also appear on correct
 //   scenarios, e.g. a Poisson source that now and then finds no room.)
 // - caught: the model gave up (or ran out of tool calls or tokens), the
-//   scenario fails validation or throws when built, or a sanity check
+//   scenario fails validation, throws when built, is too slow to grade (its
+//   runs take over GRADE_TIMEOUT_MS of wall-clock time), or a sanity check
 //   (`sanityChecks` from openflow3d/ai) fails on a grading seed.
 // - flagged: it misses an expectation, nothing failed, but a sanity check
 //   warned on a grading seed. There was a sign, but only a warning, of the
@@ -15,7 +16,7 @@
 //   dangerous case.
 import { validateScenario } from '../../src/core/index.js';
 import type { ExpectationResult } from './expect.js';
-import { measure, GRADE_SEEDS } from './measure.js';
+import { measure, GRADE_SEEDS, GRADE_TIMEOUT_MS, GradeTimeout } from './measure.js';
 import { MAX_DURATION } from './tools.js';
 import type { Outcome, Task } from './types.js';
 
@@ -28,7 +29,7 @@ export interface Grade {
   checks: string[];
 }
 
-export function grade(task: Task, submitted: unknown, gaveUp: string | null): Grade {
+export function grade(task: Task, submitted: unknown, gaveUp: string | null, { timeoutMs = GRADE_TIMEOUT_MS }: { timeoutMs?: number } = {}): Grade {
   const empty = { expectations: [], checks: [] };
   if (gaveUp !== null || submitted === null || submitted === undefined) return { outcome: 'caught', reason: `no scenario: ${gaveUp ?? 'nothing submitted'}`, ...empty };
   const issues = validateScenario(submitted);
@@ -40,8 +41,9 @@ export function grade(task: Task, submitted: unknown, gaveUp: string | null): Gr
   }
   let m;
   try {
-    m = measure(spec, GRADE_SEEDS);
+    m = measure(spec, GRADE_SEEDS, { timeoutMs });
   } catch (e) {
+    if (e instanceof GradeTimeout) return { outcome: 'caught', reason: e.message, ...empty };
     return { outcome: 'caught', reason: `the scenario throws: ${e instanceof Error ? e.message : String(e)}`, ...empty };
   }
   const checks = m.runs.flatMap((r) => r.checks.filter((c) => c.status === 'fail' || c.status === 'warn').map((c) => `${r.seed}:${c.name}:${c.status}`));

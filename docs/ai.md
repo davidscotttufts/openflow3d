@@ -21,7 +21,7 @@ is `node /path/to/openflow3d/bin/openflow3d-mcp.mjs`; changes since rc.8 are und
 | `scenario_schema` | The scenario JSON Schema, to write scenarios from |
 | `validate_scenario` | Problems with exact JSON paths and "did you mean" hints |
 | `run_scenario` | KPIs, every counter, and the busiest parts, measured after an optional warm-up |
-| `compare_scenarios` | Variants on the same seed, with % changes against the first |
+| `compare_scenarios` | Variants on the same seed and duration (the call's, else the first variant's), with % changes against the first. The result gives the `seed`, `duration`, `warmup` and `streams` used (`streams` by variant name when they differ), and `warnings` names each variant whose own `seed` or `duration` was not used |
 | `capacity_sweep` | Throughput at a range of demand rates and seeds: the knee, the capacity and the binding resource. Throughput is a counter of finished work (`orders.completed` by default); a counter of what arrives, such as `orders.created`, follows demand whether or not the system keeps up, so the result then carries a `warning` |
 | `check_scenario` | Sanity checks on a run: loads conserved, Little's law, no growing backlog (loads in the system, open orders, waiting crew tasks, trucks in the yard), no dropped arrivals, utilisation and KPIs in range (and some defined), every load destination reachable (also on single-exit tracks), a time step fine for the process times and speeds, no overloaded or unused station, fed stations at their track's end, every sink reached (except a sink fed only by a sorter's reject chute, which stays empty when nothing is rejected) |
 | `explain_bottleneck` | What limits throughput: utilisation, shifting-bottleneck shares, and the next constraint, in a sentence. A station with several servers counts by the share of its capacity in use, not by "any server busy", so an 8-server station a third used is not named over a full single server. `keepingUp` is false when a backlog grows or arrivals are dropped (the same checks as `check_scenario`), or more orders are open at the end than were completed; then it never says throughput is set by demand, and points to release rules, WIP caps or blocking instead |
@@ -54,7 +54,14 @@ answer, so any figure the assistant quotes can be checked by running it again.
 Every tool result carries `provenance`: the engine version (`engine`), the
 tool, and a hash of each scenario it used: `scenarioHash` for tools that take
 one scenario, `scenarioHashes` for `compare_scenarios` (by variant name) and
-`diff_scenarios` (`before` and `after`). `scenario_schema` and `list_policies`
+`diff_scenarios` (`before` and `after`). The hash is of the scenario's content
+with its keys sorted, so the order keys are written in doesn't change it (the
+order of lists, such as `nodes`, does). A tool that runs the scenario also
+puts in its provenance what the run used: `seed` (or `seeds`), `duration`,
+`warmup` where it takes one, and `streams`, so two results of one scenario
+with other settings can be told apart. The results give them too (`run_scenario`
+and `check_scenario` call the duration `simulated`; `prove_scenario` has them
+in its `settings`). `scenario_schema` and `list_policies`
 use no scenario, so theirs has only the engine and the tool. `scenario_schema`'s result is the JSON Schema itself with `provenance` added at its top level (not a schema keyword: drop it before giving the schema to a validator that refuses unknown keywords). Results are always
 JSON objects (`list_policies` lists them under `policies`).
 
@@ -313,10 +320,12 @@ working for each range is in a comment above the task in
 The model gets five tools of the MCP server (`scenario_schema`,
 `validate_scenario`, `run_scenario`, `check_scenario`,
 `explain_bottleneck`). They are not copies: `bench/agents/tools.ts` calls the
-server's own handlers in `bin/mcp-tools.mjs`, in-process, so the names,
+server's own handlers in `bin/mcp-tools.mjs`, in the server's worker pool, so the names,
 descriptions, argument checks and results are the server's. There are two
 differences. Scenarios are given inline (the `path` argument is left out),
-and runs are capped at 2 days. The server's handlers run the built library,
+and runs are capped at 2 days. A call is stopped after 60 s of wall-clock
+time (a run with a tiny `dt`, say) and the model gets an error saying so; it
+never holds up the other attempts or the budget. The server's handlers run the built library,
 so run `npm run build` before the benchmark. The model also gets
 `submit_scenario` to hand in its answer and `give_up`. It may use up to 8
 tool calls per attempt. The submitted scenario is then run on three fixed
@@ -326,7 +335,7 @@ attempt ends in one of four outcomes:
 | Outcome | Meaning |
 |---|---|
 | `correct` | Valid, no sanity check fails, every expectation met. |
-| `caught` | The problem showed: the scenario failed validation or threw, a sanity check failed, or the model gave up. |
+| `caught` | The problem showed: the scenario failed validation or threw, its three runs took over 120 s of wall-clock time to grade, a sanity check failed, or the model gave up. |
 | `flagged` | Missed an expectation; nothing failed, but a sanity check warned (for example, arrivals turned away). Correct scenarios raise such warnings too, so this is counted apart from `caught`. |
 | `silent` | Valid, ran clean (no sanity check failed or warned), but missed an expectation. The numbers are wrong and nothing says so. This is the dangerous case. |
 

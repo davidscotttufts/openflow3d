@@ -43,7 +43,11 @@ empty log), and any other JSON, such as `{"a": 1}`, throws. For CSV, column name
 as `case`, `activity`, `timestamp` and `resource` are recognised, and the
 separator can be a comma, semicolon or tab (read from the header line).
 Timestamps are either all seconds (`12`, `0.5`, `1e3`) or all dates; a mix is
-an error. Dates, and seconds of 10⁹ or more (Unix epoch seconds), are turned
+an error. A date without a time zone (`2026-03-08 01:30:00`) is read as UTC,
+whatever the zone of the machine, so the time between two events is the same
+everywhere. A log written in local time across a change to summer time needs
+the zone on each time (`+01:00`) for the true durations. The same holds for
+OCEL `time`. Dates, and seconds of 10⁹ or more (Unix epoch seconds), are turned
 into seconds from the earliest event; smaller seconds are kept as they are, so
 a simulated log keeps its own clock. A short row, an unclosed quote or a
 timestamp too large to be a time (`1e400`) throws with its line number. In
