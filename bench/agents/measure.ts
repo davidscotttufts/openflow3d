@@ -49,7 +49,28 @@ export interface Measured {
 /** Seeds every submitted scenario is graded on (the scenario's own seed is ignored, so a model can't pick a lucky one). */
 export const GRADE_SEEDS = [1, 2, 3];
 
-export function measureRun(spec: ScenarioSpec, seed: number): RunMeasure {
+/** Wall-clock limit of grading one scenario (all its seeds), milliseconds. */
+export const GRADE_TIMEOUT_MS = 120_000;
+
+/** Grading ran over its wall-clock limit (a scenario too slow to run, such as one with a tiny `dt`). */
+export class GradeTimeout extends Error {}
+
+/** Steps run between looks at the clock. */
+const STEPS_PER_LOOK = 20_000;
+
+/**
+ * Run `seconds` of simulated time as `sim.run` does (the same steps, then the
+ * 'end' event), looking at the clock every STEPS_PER_LOOK steps: past
+ * `deadline` (a performance.now() time) it throws GradeTimeout.
+ */
+function runUntil(sim: Simulation, seconds: number, deadline: number, limitMs: number): void {
+  const target = sim.time + seconds;
+  while (sim.advanceTo(target, STEPS_PER_LOOK) === STEPS_PER_LOOK)
+    if (performance.now() > deadline) throw new GradeTimeout(`the grading runs took over ${limitMs / 1000} s of wall-clock time (stopped at ${Math.round(sim.time)} s of simulated time): too slow to run`);
+  sim.run(0);
+}
+
+export function measureRun(spec: ScenarioSpec, seed: number, { deadline = Infinity, limitMs = GRADE_TIMEOUT_MS }: { deadline?: number; limitMs?: number } = {}): RunMeasure {
   const sim = new Simulation({ seed, dt: spec.dt, streams: spec.streams });
   const built = buildScenario(sim, spec);
   const monitor = new FlowMonitor(sim);
@@ -61,7 +82,7 @@ export function measureRun(spec: ScenarioSpec, seed: number): RunMeasure {
   for (let t = 0; t < duration - 1e-9; t += 3600) {
     const c0 = sim.loadsCreated;
     const k0 = consumed();
-    sim.run(Math.min(3600, duration - t));
+    runUntil(sim, Math.min(3600, duration - t), deadline, limitMs);
     hourly.push({ created: sim.loadsCreated - c0, consumed: consumed() - k0 });
   }
   const kpis = Object.fromEntries(built.kpis.map((k) => [k.name, k.value(sim)]));
@@ -104,12 +125,17 @@ export function measureRun(spec: ScenarioSpec, seed: number): RunMeasure {
   };
 }
 
-/** Validate, then run on every grading seed. Throws with the validation issues if the scenario is invalid. */
-export function measure(spec: ScenarioSpec, seeds = GRADE_SEEDS): Measured {
+/**
+ * Validate, then run on every grading seed. Throws with the validation issues
+ * if the scenario is invalid, and GradeTimeout when the runs together take
+ * over `timeoutMs` of wall-clock time.
+ */
+export function measure(spec: ScenarioSpec, seeds = GRADE_SEEDS, { timeoutMs = GRADE_TIMEOUT_MS }: { timeoutMs?: number } = {}): Measured {
   const issues = validateScenario(spec);
   if (issues.length) throw new Error(issues.map((i) => `${i.path}: ${i.message}`).join('\n'));
   const nodeCount: Record<string, number> = {};
   for (const n of spec.nodes) nodeCount[n.type] = (nodeCount[n.type] ?? 0) + 1;
-  const runs = seeds.map((s) => measureRun(spec, s));
+  const deadline = performance.now() + timeoutMs;
+  const runs = seeds.map((s) => measureRun(spec, s, { deadline, limitMs: timeoutMs }));
   return { spec, nodeCount, runs, mean: (f) => runs.reduce((a, r) => a + f(r), 0) / runs.length };
 }

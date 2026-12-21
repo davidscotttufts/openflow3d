@@ -104,7 +104,10 @@ export class Source {
     const init = this.pending;
     if (!init) return;
     // The size the load will have (Load's defaults), so outputs that pack by size can judge it.
-    if (!this.opts.output.canAccept({ length: init.length ?? 0.6, width: init.width ?? 0.4, height: init.height ?? 0.3 })) return;
+    const size = { length: init.length ?? 0.6, width: init.width ?? 0.4, height: init.height ?? 0.3 };
+    const out = this.opts.output;
+    // Onto a track that other tracks lead into too: not into a load just coming off one of them.
+    if (!out.canAccept(size) || (out instanceof Track && !out['feedersClear'](size))) return;
     this.pending = null;
     this.created++;
     const load = this.sim.createLoad(init, this.id);

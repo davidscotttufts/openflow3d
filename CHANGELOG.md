@@ -101,6 +101,21 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
   - Films: a shot that begins before the blend into the one before it is over moves on from where the camera is, instead of jumping. A film can be disposed after its view, and then still frees everything.
   - `inspect`, `<Inspector>`, `positionOf`, `plannedPath`, `follow` and `taskLabels` also take a person's id as the 3D view has it (`pickers/member/0`).
   - New texts to translate: `chart` in the strings of `<GanttChart>`, for screen readers, and `locale` in those of `<PlanChart>`, for its numbers. `handoverPage` keeps the English for names left out of a group instead of printing "undefined", and refuses a text that is none.
+- **Fixes from grading round 11, assistant tools and data:**
+  - `compare_scenarios` says which `seed`, `duration`, `warmup` and `streams` it ran every variant with, and `warnings` names a variant whose own seed or duration was not used. A variant with `seed: 99` got the first variant's figures without a word. `capacity_sweep`, `sweep_parameters`, `optimize`, `explain_bottleneck`, `kpi_series` and `check_scenario` give theirs too, and every tool that runs a scenario puts them in its `provenance`, so two runs with other streams no longer look the same.
+  - The `scenarioHash` and `operationsHash` in a result's provenance no longer change with the order keys are written in (they hash the keys sorted, as the proof's digest does), so hashes differ from earlier versions, and so does the file name `build_scene_page` gives a page when no `name` is given (a page built again after upgrading is a new file). The order of lists still counts.
+  - `readEventLog` reads a date without a time zone (`2026-03-08 01:30:00`) as UTC. It read it in the zone of the machine, so times across a change to summer time depended on where the code ran. A date with a zone is read as before. Documented in docs/data.md.
+  - The assistant benchmark runs the model's tool calls in the MCP server's worker pool and stops one after 60 s of wall-clock time; grading stops after 120 s and grades the attempt `caught`. A run with a tiny `dt` held up every attempt and the budget with it.
+  - A link's title is cut before an emoji that would not fit, not in the middle of it.
+  - SECURITY.md says that a file given as `operationsPath` with an `operations` key, like a scenario file, can have its keys named in validation errors.
+- **Fixes from grading round 11, AI layer:**
+  - `openflow3d-env` reads a `scenario` or `operations` path only if it is a regular file no bigger than the request-size limit (`OPENFLOW3D_ENV_MAX_REQUEST_MB`, 32 MB). A path such as `/dev/zero` grew the process past 6 GB in 3 s, outside the worker's memory limit, and a pipe held the request until the wall-clock limit and then closed every environment. Both are now an error reply, before anything is read. SECURITY.md says so.
+  - `recordPolicy` keeps a copy of each answer. A policy that reuses one result object recorded every decision as its last answer, and the replay then failed with "the observation differs".
+  - A crew `chooseTask` answer that isn't a whole number (`0.5`, `true`) is refused with a message naming it, as an out-of-range one is. It gave a raw TypeError.
+  - A fleet `outranks` that returns something other than true, false or undefined (`"no"`) is an error. It was taken as true.
+  - Agent `attributes` must be finite numbers: `NaN` and `Infinity` are refused by name.
+  - `surrogateSearch` with a custom `fit` whose `predict` returns NaN (or a negative `sd`) is an error. It stopped after the starting candidates without a word.
+  - New tests catch removing the fleet `assign` and crew `chooseTask` checks, a digest that stops naming loads, decision markers that show the oldest decision instead of the latest, and an out-of-range env action that takes another choice than the first.
 - **Fixes from grading round 11, 3D view and screens:**
   - `FlowView.setBottlenecks` places the callouts at once while the view is paused (also through the `bottlenecks` prop of `<OpenFlowView>`). They sat at the top-left corner until the next frame.
   - A strings entry set to `undefined` (a translation missing that key) stays English, in `FlowView`, `<LineChart>`, `<CapacityCurve>` and `<GanttChart>`. It showed "undefined", or threw an error for a function entry.
@@ -135,6 +150,13 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
   - A conveyor feeds the nearest station in reach, and a station feeds the nearest conveyor that starts next to it; it was the first drawn, so two lines side by side could cross over.
   - A conveyor ending where two or more start now feeds them all, and one starting on the side of another branches off it (the other is split there). Both had an invented source instead. The import warns that loads with no destination all take the first.
   - Many lines meeting at one point wire in seconds: 8000 lines from one point took over two minutes, now under 5 s.
+- **Fixes from grading round 11, engine core (these change results where they apply; the bundled examples give the same):**
+  - Two approaches that share two exits (an infeed joining a main line where a spur leaves it, connected to the spur too, as the warning advises) no longer lock up for good. The merge zones of the two exits overlap at the fork; each approach's front load held one and waited for the other. They now count as one zone. In the grader's rings with such junctions, 7 of 31 locked up without a warning and 5 more with one; now all 31 run.
+  - At such a junction each load follows only the merge policy of the exit it takes, and an infeed waits for room on a loop only when its load joins the loop. With one exit `"alternate"` and the other `"priority"`, no load got through.
+  - A load on an approach also keeps clear of where a load that just turned onto the other exit is about to swing, which these junctions now reach.
+  - A `Source` that outputs onto a track that another track also leads into waits while a load coming off that track, or one that just turned off at a divert there, would touch its load. It placed loads inside them, with no warning.
+  - A shift of `[86400, 0]` (midnight to midnight) is rejected like any shift with no length. It was accepted, and the crew then never worked.
+  - Tests now pin breaks the suite missed: an event due exactly at the end of a step, `ratePerHour` early in a run, CSV cells with line breaks, conveyor congestion with spacing, `summarizeStates` over part of a log, the separating-axis test for tilted boxes, and the near-miss release distance.
 - **Fixes from grading round 10, engine core:**
   - Loads wider than they are long no longer overlap at a divert while every way to their destination is down. They went to the first exit that was up, but the check that keeps the next load clear of a turning one looked for an exit to the destination, found none, and let it in.
   - `atDrawn` keeps a time drawn as `Infinity` (never), so `reseed` draws it again, as for any other time not come yet. Wrong arguments are named.

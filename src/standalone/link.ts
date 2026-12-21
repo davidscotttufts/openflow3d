@@ -107,6 +107,12 @@ async function through(bytes: Uint8Array, t: CompressionStream | DecompressionSt
   return readCapped(source.pipeThrough(t as unknown as ReadableWritablePair<Uint8Array, Uint8Array>), max, over);
 }
 
+/** The first `max` UTF-16 units of a text, one fewer when the cut would split a surrogate pair (an emoji). */
+function cutText(s: string, max: number): string {
+  const cut = s.slice(0, max);
+  return cut.length === max && /[\uD800-\uDBFF]$/.test(cut) ? cut.slice(0, -1) : cut;
+}
+
 /**
  * The fragment (without "#") for a scene: format s1, or s2 with operations, and the engine version.
  * Throws LinkError 'too-large' when the link would pass LINK_LIMITS,
@@ -123,7 +129,8 @@ export async function encodeSceneLink(scene: { title?: string; scenario: object;
   const heavy = overLinkBudget(sc, undefined, ops);
   if (heavy) throw new LinkError('over-budget', heavy);
   if (!VERSION_RE.test(version)) throw new LinkError('format', `version must be 1 to 32 letters, digits, ".", "+" or "-", got ${JSON.stringify(version)}`);
-  const title = String(scene.title ?? '').slice(0, LINK_LIMITS.maxTitle);
+  // At most maxTitle UTF-16 units (what the decoder checks), never cut inside a character such as an emoji.
+  const title = cutText(String(scene.title ?? ''), LINK_LIMITS.maxTitle);
   const json = new TextEncoder().encode(
     JSON.stringify({ t: title, s: scene.scenario, o: ops }, function (k, v) {
       // Own keys only (JSON.stringify never sees an inherited one): the same rule as the decoder.

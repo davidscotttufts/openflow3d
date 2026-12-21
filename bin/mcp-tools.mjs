@@ -25,6 +25,7 @@ import { genericRecords, recordsFor, recordsIn, summary } from './equipment-libr
 import { FlowMonitor, ScenarioEnv, diffScenarios, evaluateBatch, optimize, proveScenario, sanityChecks, sizeLine, verifyProof } from '../dist/ai/index.js';
 import { runMeasured } from '../dist/scenario/warmup.js';
 import { comparisonOf } from '../dist/scenario/compare.js';
+import { canonicalJson } from '../dist/scenario/fingerprint.js';
 import { buildOperations, validateOperationsKpis } from '../dist/operations/build.js';
 import { buildSite } from '../dist/operations/build-site.js';
 import { operationsChecks } from '../dist/operations/checks.js';
@@ -150,7 +151,7 @@ export const TOOLS = [
   },
   {
     name: 'compare_scenarios',
-    description: 'Run several scenario variants on the same seed and duration and compare their KPIs, the first as the baseline (with % changes).',
+    description: "Run several scenario variants on the same seed and duration (the call's, else the first variant's) and compare their KPIs, the first as the baseline (with % changes). The result gives the seed, duration, warm-up and streams used; `warnings` names a variant whose own seed or duration was not used.",
     inputSchema: {
       type: 'object',
       properties: {
@@ -948,6 +949,9 @@ function measure(spec, { seed, duration, warmup }, ops) {
 
 const round = (x) => (Number.isFinite(x) ? Math.round(x * 1000) / 1000 : x);
 
+/** Key of a handler result's run settings (seed or seeds, duration, warmup, streams), moved into its provenance. */
+const RUN = Symbol('run settings');
+
 const toolHandlers = {
   scenario_schema: (a) => (a.file === 'operations' ? operationsJsonSchema : scenarioJsonSchema),
   validate_scenario: (a) => {
@@ -971,6 +975,7 @@ const toolHandlers = {
       busiest: m.busiest.slice(0, a.top ?? 8).map((b) => ({ id: b.id, busy: round(b.busy) })),
       counters: m.counters,
       ...(m.built.warnings.length ? { warnings: m.built.warnings } : {}),
+      [RUN]: { seed: m.sim.seed, duration: m.end, warmup: m.warmup, streams: m.sim.streamMode },
     };
   },
   compare_scenarios: (a) => {
@@ -978,16 +983,32 @@ const toolHandlers = {
     const variants = a.variants.map((v, i) => ({ name: v.name ?? `variant ${i + 1}`, scenario: checked(load(v), a.streams, loadOperations(v)), operations: loadOperations(v) }));
     const duration = endOf(a.duration, variants[0].scenario);
     if (a.warmup !== undefined) warmupWithin(a.warmup, duration);
+    // Every variant runs on one seed and one duration (the call's, else the first variant's), as compareScenarios does.
+    const seed = a.seed ?? variants[0].scenario.seed ?? 1;
+    const warmup = a.warmup ?? 0;
+    // What was used goes in the result, and a variant whose own seed or duration was not used is named: never a silent change.
+    const from = (key) => (a[key] !== undefined ? `the call's ${key}` : variants[0].scenario[key] !== undefined ? `the first variant's ${key}` : `the default ${key}`);
+    const warnings = [];
+    for (const v of variants) {
+      const own = v.scenario;
+      if (own.seed !== undefined && own.seed !== seed) warnings.push(`${v.name}: its own seed ${own.seed} was not used; every variant ran on seed ${seed} (${from('seed')}). Run it alone with run_scenario for its own seed.`);
+      if (own.duration !== undefined && own.duration !== duration) warnings.push(`${v.name}: its own duration ${own.duration} s was not used; every variant ran for ${duration} s (${from('duration')}).`);
+    }
+    const byName = Object.fromEntries(variants.map((v) => [v.name, v.scenario.streams ?? 'separate']));
+    const kinds = [...new Set(Object.values(byName))];
+    const streams = kinds.length === 1 ? kinds[0] : byName;
+    const used = { seed, duration, warmup, streams };
+    let out;
     if (variants.some((v) => v.operations !== undefined)) {
-      // One seed for all, as compareScenarios takes it.
-      const seed = a.seed ?? variants[0].scenario.seed ?? 1;
       const results = variants.map((v) => ({ name: v.name, kpis: measure(v.scenario, { seed, duration, warmup: a.warmup }, v.operations).kpis }));
       const kpis = Object.keys(results[0].kpis);
       const cmp = comparisonOf(kpis, results.map((r) => ({ name: r.name, values: kpis.map((k) => r.kpis[k] ?? Number.NaN) })));
-      return { kpis, runs: cmp.runs.map((r) => ({ name: r.name, values: r.values.map(round) })), table: cmp.table() };
+      out = { kpis, runs: cmp.runs.map((r) => ({ name: r.name, values: r.values.map(round) })), table: cmp.table() };
+    } else {
+      const cmp = compareScenarios(variants.map(({ name, scenario }) => ({ name, scenario })), { seed: a.seed, duration, warmup: a.warmup, streams: a.streams });
+      out = { kpis: cmp.kpis, runs: cmp.runs.map((r) => ({ name: r.name, values: r.values.map(round) })), table: cmp.table() };
     }
-    const cmp = compareScenarios(variants.map(({ name, scenario }) => ({ name, scenario })), { seed: a.seed, duration, warmup: a.warmup, streams: a.streams });
-    return { kpis: cmp.kpis, runs: cmp.runs.map((r) => ({ name: r.name, values: r.values.map(round) })), table: cmp.table() };
+    return { ...out, ...used, ...(warnings.length ? { warnings } : {}), [RUN]: used };
   },
   capacity_sweep: async (a) => {
     const operations = loadOperations(a);
@@ -1013,7 +1034,10 @@ const toolHandlers = {
       },
     });
     const warning = arrivalCounter(counter, spec);
+    const used = { seeds: a.seeds ?? [1, 2, 3], duration: endOf(a.duration, spec), warmup: a.warmup ?? 0, streams: spec.streams ?? 'separate' };
     return {
+      ...used,
+      [RUN]: used,
       counter: `${counter} per hour`,
       ...(warning ? { warning } : {}),
       knee: r.knee,
@@ -1111,7 +1135,9 @@ const toolHandlers = {
     const equipment = spec.equipment?.length || a.library !== undefined ? equipmentLibrary(a.library) : undefined;
     // The scenario's own duration is held to the server's limit too, as every other run tool does.
     const opts = { seeds: a.seeds, duration: endOf(a.duration, spec), warmup: a.warmup, references: a.references, equipment };
-    return ops === undefined ? proveScenario(spec, opts) : proveSite(spec, ops, opts);
+    const proof = ops === undefined ? proveScenario(spec, opts) : proveSite(spec, ops, opts);
+    const st = proof.settings;
+    return st ? { ...proof, [RUN]: { seeds: st.seeds, duration: st.duration, warmup: st.warmup, streams: st.streams } } : proof;
   },
   list_equipment: (a) => {
     const records = equipmentLibrary(a.library);
@@ -1161,7 +1187,7 @@ const toolHandlers = {
     }
     if (built.warnings.length) checks.push(...built.warnings.map((w) => ({ name: 'settings', status: 'warn', detail: w })));
     const worst = checks.some((c) => c.status === 'fail') ? 'fail' : checks.some((c) => c.status === 'warn') ? 'warn' : 'pass';
-    return { status: worst, seed: sim.seed, simulated: sim.time, checks, kpis: Object.fromEntries(Object.entries(kpis).map(([k, v]) => [k, round(v)])) };
+    return { status: worst, seed: sim.seed, simulated: sim.time, streams: sim.streamMode, [RUN]: { seed: sim.seed, duration: sim.time, streams: sim.streamMode }, checks, kpis: Object.fromEntries(Object.entries(kpis).map(([k, v]) => [k, round(v)])) };
   },
   explain_bottleneck: (a) => {
     const operations = loadOperations(a);
@@ -1223,6 +1249,11 @@ const toolHandlers = {
       explanation,
       keepingUp,
       measured,
+      seed: sim.seed,
+      duration: end,
+      warmup: w,
+      streams: sim.streamMode,
+      [RUN]: { seed: sim.seed, duration: end, warmup: w, streams: sim.streamMode },
       bottlenecks: shares.filter((s) => s.total > 0).slice(0, 8).map((s) => ({ id: s.id, total: round(s.total), sole: round(s.sole), shifting: round(s.shifting), busy: round(busy(s.id)) })),
       busiest: busiest.slice(0, 12).map((b) => ({ id: b.id, busy: round(b.busy) })),
       kpis: Object.fromEntries(built.kpis.map((k, i) => [k.name, round(kpiValues[i])])),
@@ -1246,7 +1277,7 @@ const toolHandlers = {
     // The end of the run is always a row, also when `every` does not divide the duration.
     const tEnd = Math.round(sim.time * 1000) / 1000;
     if (!rows.length || rows[rows.length - 1].t < tEnd - 1e-6) rows.push({ t: tEnd, ...Object.fromEntries(kpis.map((k) => [k.name, k.value(sim)])) });
-    return { every, columns: ['t', ...kpis.map((k) => k.name)], rows: rows.map((r) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, round(v)]))) };
+    return { seed: sim.seed, duration: end, streams: sim.streamMode, [RUN]: { seed: sim.seed, duration: end, streams: sim.streamMode }, every, columns: ['t', ...kpis.map((k) => k.name)], rows: rows.map((r) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, round(v)]))) };
   },
   sweep_parameters: (a) => {
     const operations = loadOperations(a);
@@ -1254,7 +1285,8 @@ const toolHandlers = {
     const opts = { seeds: a.seeds, duration: endOf(a.duration, spec), objective: a.objective };
     const res = operations === undefined ? evaluateBatch(spec, a.variables, a.candidates, opts) : sweepSite({ scenario: spec, operations }, a.variables, a.candidates, opts);
     const sum = (x) => ({ mean: round(x.mean), half: round(x.half), low: round(x.low), high: round(x.high), n: x.n });
-    return { seeds: a.seeds ?? [1, 2, 3], results: res.map((r) => ({ values: r.values, objective: sum(r.objective), perSeed: r.perSeed.map(round), kpis: Object.fromEntries(Object.entries(r.kpis).map(([k, v]) => [k, sum(v)])) })) };
+    const used = { seeds: a.seeds ?? [1, 2, 3], duration: opts.duration, streams: spec.streams ?? 'separate' };
+    return { ...used, [RUN]: used, results: res.map((r) => ({ values: r.values, objective: sum(r.objective), perSeed: r.perSeed.map(round), kpis: Object.fromEntries(Object.entries(r.kpis).map(([k, v]) => [k, sum(v)])) })) };
   },
   optimize: (a) => {
     const operations = loadOperations(a);
@@ -1271,7 +1303,10 @@ const toolHandlers = {
     const opts = { objective, seeds: a.seeds, duration: endOf(a.duration, spec), budget: a.budget ?? 120, seed: a.seed };
     const r = operations === undefined ? optimize(spec, a.variables, opts) : optimizeSite({ scenario: spec, operations }, a.variables, opts);
     const view = (e) => ({ values: e.values, score: round(e.objective.mean), half: round(e.objective.half), kpis: Object.fromEntries(Object.entries(e.kpis).map(([k, s]) => [k, round(s.mean)])) });
+    const used = { seeds: a.seeds ?? [1, 2, 3], duration: opts.duration, streams: spec.streams ?? 'separate' };
     return {
+      ...used,
+      [RUN]: used,
       score: `${a.maximize ? '−' : ''}${a.objective ?? 'first KPI'}${Object.keys(costs).length ? ' + costs' : ''} (lower is better)`,
       best: view(r.best),
       evaluated: r.history.length,
@@ -1355,6 +1390,7 @@ const toolHandlers = {
       step: actions.length,
       decision: d ? { owner: d.owner, point: d.point, choices: d.choices.length, available: d.available, options: d.choices.map((c, i) => ({ index: i, choice: c, features: d.features[i].map(round) })) } : null,
       kpis: Object.fromEntries(env.kpis().map((k) => [k.name, round(k.value)])),
+      [RUN]: { seed: a.seed ?? 1, duration: opts.horizon, streams: spec.streams ?? 'separate' },
     };
   },
 };
@@ -1400,15 +1436,18 @@ export const handlers = Object.fromEntries(
     name,
     async (args) => {
       const out = await run(checkArguments(name, args));
-      return out && typeof out === 'object' && !Array.isArray(out) ? { ...out, provenance: provenance(name, args) } : out;
+      if (!out || typeof out !== 'object' || Array.isArray(out)) return out;
+      // The seed(s), duration, warm-up and random streams a run used go in its provenance too.
+      const { [RUN]: used, ...rest } = out;
+      return { ...rest, provenance: { ...provenance(name, args), ...used } };
     },
   ]),
 );
 
-/** FNV-1a hash of a value's JSON. */
+/** FNV-1a hash of a value's canonical JSON (keys sorted at every depth), so the order keys are written in doesn't change it. */
 function hashOf(v) {
   if (v === undefined) return null;
-  const text = JSON.stringify(v);
+  const text = canonicalJson(v);
   let h = 0x811c9dc5;
   for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193) >>> 0;
   return h.toString(16).padStart(8, '0');
