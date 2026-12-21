@@ -8411,5 +8411,201 @@
     "Vec3": [
       "[number, number, number]"
     ]
+  },
+  "./sd": {
+    "attachSd": [
+      "(sim: Simulation, model: SdModelSpec | CompiledSd, opts?: AttachSdOptions) => SdLink"
+    ],
+    "AttachSdOptions": [
+      "drives?: readonly SdDrive[]",
+      "inputs?: Record<string, number>",
+      "measures?: readonly SdMeasure[]",
+      "method?: SdMethod",
+      "recordEvery?: number",
+      "scenario?: { nodes: Map<string, unknown>; }",
+      "sync?: number"
+    ],
+    "badSdName": [
+      "(name: string) => string | null"
+    ],
+    "CompiledSd": [
+      "dt: number",
+      "kinds: readonly SdKind[]",
+      "method: SdMethod",
+      "names: readonly string[]",
+      "spec: SdModelSpec",
+      "start: number",
+      "stop: number",
+      "unit: SdTimeUnit"
+    ],
+    "compileSd": [
+      "(model: unknown) => CompiledSd"
+    ],
+    "parseSdExpression": [
+      "(src: string) => SdNode"
+    ],
+    "runSd": [
+      "(model: SdModelSpec | CompiledSd, opts?: RunSdOptions) => SdResult"
+    ],
+    "RunSdOptions": [
+      "dt?: number",
+      "inputs?: Record<string, number>",
+      "method?: SdMethod",
+      "recordEvery?: number",
+      "until?: number"
+    ],
+    "SD_FUNCTIONS": [
+      "Readonly<Record<string, readonly [min: number, max: number]>>"
+    ],
+    "SD_KEYWORDS": [
+      "readonly string[]"
+    ],
+    "SD_TIME_UNITS": [
+      "Readonly<Record<SdTimeUnit, number>>"
+    ],
+    "SdConstantSpec": [
+      "number | { value: number; description?: string; unit?: string; }"
+    ],
+    "SdCrewDrive": [
+      "crew: string | Crew",
+      "round?: \"down\" | \"up\" | \"nearest\"",
+      "variable: string"
+    ],
+    "sdCsv": [
+      "(result: SdResult, names?: readonly string[]) => string"
+    ],
+    "SdCustomDrive": [
+      "apply: (value: number, sim: Simulation) => void",
+      "variable: string"
+    ],
+    "SdDrive": [
+      "SdSourceDrive | SdCrewDrive | SdCustomDrive"
+    ],
+    "SdEquationSpec": [
+      "string | { equation: string; description?: string; unit?: string; }"
+    ],
+    "SdExpressionError": [
+      "new (message: string, column: number, expression: string) => SdExpressionError",
+      "column: number",
+      "expression: string",
+      "message: string",
+      "name: string",
+      "stack?: string"
+    ],
+    "SdIssue": [
+      "message: string",
+      "path: string"
+    ],
+    "sdJsonSchema": [
+      "$id: \"https://github.com/davidscotttufts/openflow3d/schema/sd-v1.json\"",
+      "$schema: \"https://json-schema.org/draft/2020-12/schema\"",
+      "additionalProperties: false",
+      "description: \"A system dynamics model: stocks, flows, auxiliaries, constants, inputs and lookups, solved on a fixed step (openflow3d/sd).\"",
+      "properties: { readonly $schema: { type: string; }; readonly version: { readonly const: 1; }; readonly name: { type: string; }; readonly description: { type: string; }; readonly time: { readonly type: \"object\"; readonly required: readonly [\"dt\"]; readonly additionalProperties: false; readonly properties: { readonly start: { readonly description: \"Model time at the start. Default 0.\"; readonly type: string; }; readonly stop: { readonly description: \"Model time a run on its own stops at.\"; readonly type: string; }; readonly dt: { readonly type: \"number\"; readonly exclusiveMinimum: 0; readonly description: \"The fixed step, in the unit.\"; }; readonly unit: { readonly enum: readonly [\"second\", \"minute\", \"hour\", \"day\", \"week\"]; readonly description: \"One unit of model time, in simulated seconds when the model runs beside a simulation. Default \\\"hour\\\".\"; }; }; }; readonly method: { readonly enum: readonly [\"euler\", \"rk4\"]; readonly description: \"Euler or fourth-order Runge\\u2013Kutta. Default \\\"rk4\\\".\"; }; readonly constants: { type: string; description: string; propertyNames: { pattern: string; }; additionalProperties: unknown; }; readonly inputs: { type: string; description: string; propertyNames: { pattern: string; }; additionalProperties: unknown; }; readonly stocks: { type: string; description: string; propertyNames: { pattern: string; }; additionalProperties: unknown; }; readonly flows: { type: string; description: string; propertyNames: { pattern: string; }; additionalProperties: unknown; }; readonly auxiliaries: { type: string; description: string; propertyNames: { pattern: string; }; additionalProperties: unknown; }; readonly lookups: { type: string; description: string; propertyNames: { pattern: string; }; additionalProperties: unknown; }; }",
+      "required: readonly [\"version\", \"time\"]",
+      "title: \"openflow3d stock-and-flow model\"",
+      "type: \"object\""
+    ],
+    "SdKind": [
+      "\"constant\" | \"stock\" | \"flow\" | \"input\" | \"auxiliary\""
+    ],
+    "SdLink": [
+      "csv: (names?: readonly string[]) => string",
+      "modelTime: (simTime: number) => number",
+      "result: () => SdResult",
+      "solver: SdSolver",
+      "startedAt: number",
+      "stop: () => void",
+      "sync: number",
+      "value: (name: string) => number"
+    ],
+    "SdLookupSpec": [
+      "[number, number][] | { points: [number, number][]; description?: string; }"
+    ],
+    "SdMeasure": [
+      "{ input: string; counter: string; as?: \"total\" | \"rate\"; per?: SdTimeUnit; } | { input: string; loadsOn: string | readonly string[]; } | { input: string; waiting: string; } | { input: string; read: (sim: Simulation) => number; }"
+    ],
+    "SdMethod": [
+      "\"euler\" | \"rk4\""
+    ],
+    "SdModelError": [
+      "new (issues: SdIssue[]) => SdModelError",
+      "issues: SdIssue[]",
+      "message: string",
+      "name: string",
+      "stack?: string"
+    ],
+    "SdModelSpec": [
+      "$schema?: string",
+      "auxiliaries?: Record<string, SdEquationSpec>",
+      "constants?: Record<string, SdConstantSpec>",
+      "description?: string",
+      "flows?: Record<string, SdEquationSpec>",
+      "inputs?: Record<string, number>",
+      "lookups?: Record<string, SdLookupSpec>",
+      "method?: SdMethod",
+      "name?: string",
+      "stocks?: Record<string, SdStockSpec>",
+      "time: { start?: number; stop?: number; dt: number; unit?: SdTimeUnit; }",
+      "version: 1"
+    ],
+    "SdNode": [
+      "{ type: \"number\"; value: number; pos: number; } | { type: \"name\"; name: string; pos: number; } | { type: \"unary\"; op: \"-\" | \"+\" | \"not\"; arg: SdNode; pos: number; } | { type: \"binary\"; op: \"+\" | \"-\" | \"*\" | \"/\" | \"^\" | \"<\" | \"<=\" | \">\" | \">=\" | \"==\" | \"!=\" | \"and\" | \"or\"; left: SdNode; right: SdNode; pos: number; } | { type: \"if\"; cond: SdNode; then: SdNode; else: SdNode; pos: number; } | { type: \"call\"; name: string; args: SdNode[]; pos: number; }"
+    ],
+    "SdResult": [
+      "dt: number",
+      "method: SdMethod",
+      "name?: string",
+      "names: string[]",
+      "series: Record<string, number[]>",
+      "times: number[]",
+      "unit: SdTimeUnit"
+    ],
+    "SdRuntimeError": [
+      "new (message: string) => SdRuntimeError",
+      "message: string",
+      "name: string",
+      "stack?: string"
+    ],
+    "SdSolver": [
+      "new (model: SdModelSpec | CompiledSd, opts?: SdSolverOptions) => SdSolver",
+      "advanceTo: (t: number) => void",
+      "dt: number",
+      "method: SdMethod",
+      "model: CompiledSd",
+      "result: () => SdResult",
+      "setInput: (name: string, value: number) => void",
+      "step: () => void",
+      "stepTo: (count: number) => void",
+      "steps: number",
+      "time: number",
+      "value: (name: string) => number",
+      "values: () => Record<string, number>"
+    ],
+    "SdSolverOptions": [
+      "dt?: number",
+      "inputs?: Record<string, number>",
+      "method?: SdMethod",
+      "recordEvery?: number"
+    ],
+    "SdSourceDrive": [
+      "arrivals?: \"random\" | \"even\"",
+      "per?: SdTimeUnit",
+      "source: string | Source",
+      "variable: string"
+    ],
+    "SdStockSpec": [
+      "description?: string",
+      "inflows?: string[]",
+      "initial: string | number",
+      "outflows?: string[]",
+      "unit?: string"
+    ],
+    "SdTimeUnit": [
+      "\"hour\" | \"day\" | \"second\" | \"minute\" | \"week\""
+    ],
+    "validateSdModel": [
+      "(model: unknown) => SdIssue[]"
+    ]
   }
 }
