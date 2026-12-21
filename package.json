@@ -76,6 +76,18 @@
       "types": "./dist/operations/three.d.ts",
       "import": "./dist/operations/three.js"
     },
+    "./editor": {
+      "types": "./dist/editor/index.d.ts",
+      "import": "./dist/editor/index.js"
+    },
+    "./editor/three": {
+      "types": "./dist/editor/three.d.ts",
+      "import": "./dist/editor/three.js"
+    },
+    "./editor/react": {
+      "types": "./dist/editor/react/index.d.ts",
+      "import": "./dist/editor/react/index.js"
+    },
     "./xr": {
       "types": "./dist/xr/index.d.ts",
       "import": "./dist/xr/index.js"

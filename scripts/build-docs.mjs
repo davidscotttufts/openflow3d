@@ -42,6 +42,7 @@ const pages = [
   ['docs/embedding.md', 'embedding.html', 'Embedding and video'],
   ['docs/react.md', 'react.html', 'React and react-three-fiber'],
   ['docs/import.md', 'import.html', 'Importing a layout'],
+  ['docs/editor.md', 'editor.html', 'Layout editor'],
   ['docs/cookbook/README.md', 'cookbook.html', 'Scenario cookbook'],
   ['docs/live.md', 'live.html', 'Live data (VDA 5050, MQTT)'],
   ['docs/usd-webgpu.md', 'usd-webgpu.html', 'OpenUSD and WebGPU'],
@@ -172,6 +173,7 @@ const examples = [
   ['xr.html', 'VR and AR walkthrough', 'Stand in a goods-to-person site in a VR headset: teleport, snap turn, point at totes and machines, ride along; or put it on a real table in AR. Says plainly when the browser has no WebXR.', 'openflow3d/xr · experimental'],
   ['react.html', 'React UI kit', '<OpenFlowView> with the control bar, KPI panel, load inspector and scenario sliders.', 'openflow3d/react'],
   ['r3f.html', 'react-three-fiber', 'The simulation as a component inside an r3f <Canvas>.', 'openflow3d/r3f'],
+  ['editor.html', 'Layout editor', 'Place equipment from a palette, draw and join conveyor tracks on a grid, set properties with live checks, export the scenario JSON, and run it in the same view.', 'openflow3d/editor · experimental'],
   ['embed.html', 'Embedding', 'A host page controlling a scene in a sandboxed iframe through the of3d:1 protocol.', 'openflow3d/embed'],
   ['openwop-host.html', 'OpenWOP plugin viewer', 'A mock host driving the ui-plugin/1 viewer made by build --target openwop-plugin.', 'Integration'],
 ];
