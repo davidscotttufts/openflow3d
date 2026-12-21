@@ -82,6 +82,32 @@ anyone who can publish on the topics can send it anything.
   feed. Secure the broker (credentials, topic permissions, TLS) and keep
   publish rights to the gateways.
 
+### Controller bridges (`openflow3d/live/node`)
+
+The Modbus TCP poller and the OPC UA PubSub bridge
+([docs/live-bridges.md](docs/live-bridges.md)) read controllers on a plant
+network.
+
+- **Read-only.** The Modbus poller sends only function codes 1 to 4 (read
+  coils, discrete inputs, holding and input registers); the function that
+  builds requests throws for any other, so no setting in a bridge map can make
+  it write a coil or a register. The OPC UA bridge only subscribes
+  (`connectMqtt` never publishes). Neither changes anything on the plant.
+- **What it trusts.** A PLC's replies and a publisher's messages are input: a
+  Modbus frame must have protocol id 0, a length within the 260-byte frame,
+  the transaction id, unit and function code of the request and the right
+  byte count, or the connection is closed and opened again; a late reply is
+  dropped. PubSub payloads are checked before use (at most 1 MiB of JSON,
+  1,000 DataSetMessages, 10,000 fields, names of at most 200 characters, own
+  keys only), and what cannot be read is counted, never thrown. Messages made
+  from them are checked with `checkControllerMessage` before they are sent.
+- **Exposure.** Modbus TCP has no authentication or encryption: run the bridge
+  on the plant network or behind a tunnel, and point it only at devices you
+  are allowed to read. `SimulatedModbusPlc` (for tests and examples) listens on
+  127.0.0.1 by default and answers only reads; do not expose it. A poll every
+  `every` seconds (at least 0.01) with one request in flight keeps the load
+  on a PLC bounded; choose `every` to suit the device.
+
 ## The local servers
 
 openflow3d ships two stdio servers. Neither opens a network port: each talks to

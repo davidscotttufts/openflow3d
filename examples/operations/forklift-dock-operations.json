@@ -1,0 +1,268 @@
+{
+  "$schema": "../../schema/operations-v1.json",
+  "operations": 1,
+  "name": "Forklifts at two receiving doors",
+  "description": "Four hours of booked trucks at two doors that share a yard (every third trailer fits only door-1); three people share three forklifts. Invented figures.",
+  "fleets": {
+    "forklifts": {
+      "drivers": {
+        "crew": "floor",
+        "boardTime": 15
+      },
+      "battery": {
+        "runtime": 14400,
+        "chargeTime": 5400,
+        "chargers": [
+          "p1",
+          "p2"
+        ],
+        "start": [
+          1,
+          0.7,
+          0.4
+        ]
+      }
+    }
+  },
+  "kpis": [
+    {
+      "name": "Times a forklift charged",
+      "count": "forklifts.charges"
+    },
+    {
+      "name": "Walk to a forklift or task (s)",
+      "mean": "floor.walkTime"
+    },
+    {
+      "name": "Trucks left late",
+      "count": "yard.leftLate"
+    },
+    {
+      "name": "Truck wait for a door (s)",
+      "mean": "yard.wait"
+    }
+  ],
+  "yards": [
+    {
+      "id": "yard",
+      "doors": [
+        "door-1",
+        "door-2"
+      ],
+      "serve": "leaveBy",
+      "appointments": [
+        {
+          "id": "R01",
+          "at": 1200,
+          "late": {
+            "triangular": [
+              -300,
+              0,
+              900
+            ]
+          },
+          "noShow": 0.05,
+          "loads": 22,
+          "leaveBy": 3000,
+          "doors": [
+            "door-1"
+          ]
+        },
+        {
+          "id": "R02",
+          "at": 2010,
+          "late": {
+            "triangular": [
+              -300,
+              0,
+              900
+            ]
+          },
+          "noShow": 0.05,
+          "loads": 18,
+          "leaveBy": 3810
+        },
+        {
+          "id": "R03",
+          "at": 2820,
+          "late": {
+            "triangular": [
+              -300,
+              0,
+              900
+            ]
+          },
+          "noShow": 0.05,
+          "loads": 24,
+          "leaveBy": 4620
+        },
+        {
+          "id": "R04",
+          "at": 3630,
+          "late": {
+            "triangular": [
+              -300,
+              0,
+              900
+            ]
+          },
+          "noShow": 0.05,
+          "loads": 20,
+          "leaveBy": 5430,
+          "doors": [
+            "door-1"
+          ]
+        },
+        {
+          "id": "R05",
+          "at": 4440,
+          "late": {
+            "triangular": [
+              -300,
+              0,
+              900
+            ]
+          },
+          "noShow": 0.05,
+          "loads": 22,
+          "leaveBy": 6240
+        },
+        {
+          "id": "R06",
+          "at": 5250,
+          "late": {
+            "triangular": [
+              -300,
+              0,
+              900
+            ]
+          },
+          "noShow": 0.05,
+          "loads": 18,
+          "leaveBy": 7050
+        },
+        {
+          "id": "R07",
+          "at": 6060,
+          "late": {
+            "triangular": [
+              -300,
+              0,
+              900
+            ]
+          },
+          "noShow": 0.05,
+          "loads": 24,
+          "leaveBy": 7860,
+          "doors": [
+            "door-1"
+          ]
+        },
+        {
+          "id": "R08",
+          "at": 6870,
+          "late": {
+            "triangular": [
+              -300,
+              0,
+              900
+            ]
+          },
+          "noShow": 0.05,
+          "loads": 20,
+          "leaveBy": 8670
+        },
+        {
+          "id": "R09",
+          "at": 7680,
+          "late": {
+            "triangular": [
+              -300,
+              0,
+              900
+            ]
+          },
+          "noShow": 0.05,
+          "loads": 22,
+          "leaveBy": 9480
+        },
+        {
+          "id": "R10",
+          "at": 8490,
+          "late": {
+            "triangular": [
+              -300,
+              0,
+              900
+            ]
+          },
+          "noShow": 0.05,
+          "loads": 18,
+          "leaveBy": 10290,
+          "doors": [
+            "door-1"
+          ]
+        },
+        {
+          "id": "R11",
+          "at": 9300,
+          "late": {
+            "triangular": [
+              -300,
+              0,
+              900
+            ]
+          },
+          "noShow": 0.05,
+          "loads": 24,
+          "leaveBy": 11100
+        },
+        {
+          "id": "R12",
+          "at": 10110,
+          "late": {
+            "triangular": [
+              -300,
+              0,
+              900
+            ]
+          },
+          "noShow": 0.05,
+          "loads": 20,
+          "leaveBy": 11910
+        },
+        {
+          "id": "R13",
+          "at": 10920,
+          "late": {
+            "triangular": [
+              -300,
+              0,
+              900
+            ]
+          },
+          "noShow": 0.05,
+          "loads": 22,
+          "leaveBy": 12720,
+          "doors": [
+            "door-1"
+          ]
+        },
+        {
+          "id": "R14",
+          "at": 11730,
+          "late": {
+            "triangular": [
+              -300,
+              0,
+              900
+            ]
+          },
+          "noShow": 0.05,
+          "loads": 18,
+          "leaveBy": 13530
+        }
+      ]
+    }
+  ]
+}
