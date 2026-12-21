@@ -8411,5 +8411,105 @@
     "Vec3": [
       "[number, number, number]"
     ]
+  },
+  "./interop": {
+    "AasConceptDescription": [
+      "embeddedDataSpecifications?: { dataSpecification: AasReference; dataSpecificationContent: Record<string, unknown>; }[]",
+      "id: string",
+      "idShort?: string",
+      "modelType: \"ConceptDescription\""
+    ],
+    "AasEnvironment": [
+      "assetAdministrationShells?: AasShell[]",
+      "conceptDescriptions?: AasConceptDescription[]",
+      "submodels?: AasSubmodel[]"
+    ],
+    "AasKey": [
+      "type: string",
+      "value: string"
+    ],
+    "AasLangString": [
+      "language: string",
+      "text: string"
+    ],
+    "AasOptions": [
+      "idBase?: string"
+    ],
+    "AasReference": [
+      "keys: AasKey[]",
+      "type: \"ExternalReference\" | \"ModelReference\""
+    ],
+    "AasShell": [
+      "assetInformation: { [key: string]: unknown; assetKind: \"Type\" | \"Instance\" | \"NotApplicable\"; globalAssetId?: string; }",
+      "description?: AasLangString[]",
+      "displayName?: AasLangString[]",
+      "id: string",
+      "idShort?: string",
+      "modelType: \"AssetAdministrationShell\"",
+      "submodels?: AasReference[]"
+    ],
+    "AasSubmodel": [
+      "description?: AasLangString[]",
+      "id: string",
+      "idShort?: string",
+      "kind?: \"Instance\" | \"Template\"",
+      "modelType: \"Submodel\"",
+      "semanticId?: AasReference",
+      "submodelElements?: AasSubmodelElement[]"
+    ],
+    "AasSubmodelElement": [
+      "description?: AasLangString[]",
+      "idShort?: string",
+      "max?: string",
+      "min?: string",
+      "modelType: string",
+      "orderRelevant?: boolean",
+      "semanticId?: AasReference",
+      "semanticIdListElement?: AasReference",
+      "supplementalSemanticIds?: AasReference[]",
+      "typeValueListElement?: string",
+      "value?: unknown",
+      "valueType?: string",
+      "valueTypeListElement?: string"
+    ],
+    "fromAas": [
+      "(env: unknown) => EquipmentRecord[]"
+    ],
+    "fromNgsiLd": [
+      "(input: unknown) => EquipmentRecord[]"
+    ],
+    "INTEROP_NAMESPACE": [
+      "\"https://openflow3d.example/ns/1/\""
+    ],
+    "InteropIssue": [
+      "message: string",
+      "path: string"
+    ],
+    "NGSI_LD_CORE_CONTEXT": [
+      "\"https://uri.etsi.org/ngsi-ld/v1/ngsi-ld-core-context-v1.8.jsonld\""
+    ],
+    "NgsiLdEntity": [
+      "@context?: unknown",
+      "id: string",
+      "type: string | string[]"
+    ],
+    "NgsiLdOptions": [
+      "complexAs?: \"JsonProperty\" | \"Property\"",
+      "coreContext?: string",
+      "records?: unknown",
+      "scenarioId?: string"
+    ],
+    "toAas": [
+      "(records: unknown, options?: AasOptions) => Required<AasEnvironment>"
+    ],
+    "toNgsiLd": [
+      "(input: unknown, options?: NgsiLdOptions) => NgsiLdEntity[]"
+    ],
+    "validateAas": [
+      "(env: unknown) => InteropIssue[]"
+    ],
+    "validateNgsiLd": [
+      "(input: unknown) => InteropIssue[]"
+    ]
   }
 }

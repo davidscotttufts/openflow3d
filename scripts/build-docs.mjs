@@ -21,6 +21,7 @@ const pages = [
   ['docs/from-simpy.md', 'from-simpy.html', 'Coming from SimPy'],
   ['docs/equipment.md', 'equipment.html', 'Equipment'],
   ['docs/equipment-records.md', 'equipment-records.html', 'Equipment records'],
+  ['docs/interop.md', 'interop.html', 'Equipment records as AAS and NGSI-LD'],
   ['docs/sizing.md', 'sizing.html', 'Sizing a line'],
   ['docs/capacity.md', 'capacity.html', 'Capacity sweeps'],
   ['docs/statistics.md', 'statistics.html', 'Statistics and replications'],

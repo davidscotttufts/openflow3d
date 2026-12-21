@@ -100,6 +100,10 @@
       "types": "./dist/share/index.d.ts",
       "import": "./dist/share/index.js"
     },
+    "./interop": {
+      "types": "./dist/interop/index.d.ts",
+      "import": "./dist/interop/index.js"
+    },
     "./standalone/*": "./dist/standalone/*"
   },
   "files": [

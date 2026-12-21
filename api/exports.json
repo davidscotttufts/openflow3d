@@ -1316,5 +1316,27 @@
     "ShareViewMode": "type",
     "systemClock": "const",
     "Vec3": "type"
+  },
+  "./interop": {
+    "AasConceptDescription": "interface",
+    "AasEnvironment": "interface",
+    "AasKey": "interface",
+    "AasLangString": "interface",
+    "AasOptions": "interface",
+    "AasReference": "interface",
+    "AasShell": "interface",
+    "AasSubmodel": "interface",
+    "AasSubmodelElement": "interface",
+    "fromAas": "function",
+    "fromNgsiLd": "function",
+    "INTEROP_NAMESPACE": "const",
+    "InteropIssue": "interface",
+    "NGSI_LD_CORE_CONTEXT": "const",
+    "NgsiLdEntity": "interface",
+    "NgsiLdOptions": "interface",
+    "toAas": "function",
+    "toNgsiLd": "function",
+    "validateAas": "function",
+    "validateNgsiLd": "function"
   }
 }

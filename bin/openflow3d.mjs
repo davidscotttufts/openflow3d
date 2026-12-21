@@ -47,6 +47,7 @@ import { workByHour } from '../dist/operations/work-by-hour.js';
 import { assertOperations, validateOperations } from '../dist/operations/validate.js';
 import { DEFAULT_DELIVERY_TIMING, LoadPlanError, checkDelivery, deliveryCsv, improveLoadPlan, loadPlanFromCsv, simulateDelivery, validateLoadPlan } from '../dist/delivery/index.js';
 import { EnergyModelError, energyCSV, energyOfScenario, energyOptionsFromFile } from '../dist/energy/index.js';
+import { fromAas, fromNgsiLd, toAas, toNgsiLd } from '../dist/interop/index.js';
 import { GENERIC_LIBRARY, recordsFor, recordsIn } from './equipment-library.mjs';
 import { FlowMonitor, conservation, conservationLine, proofReport, proveScenario, sanityChecks, sizeLine, verifyProof } from '../dist/ai/index.js';
 import { DRACO_PAGE, HEAT_KINDS, LIGHTING_PRESETS, buildOpenwopViewer, buildScenePage } from './build-scene.mjs';
@@ -121,6 +122,19 @@ Usage:
                                the library is a JSON file or a folder of records (default: the generic library)
   openflow3d equip --list [--equipment library]
                                the records in the library
+  openflow3d export-aas [records.json | scenario.json] [-o aas.json] [--equipment library] [--id-base iri]
+                               equipment records as an Asset Administration Shell environment (AAS 3.0 JSON): a shell
+                               per record with Identification and TechnicalData submodels, units in concept
+                               descriptions; a scenario gives the records its equipment notes name (from --equipment,
+                               else the generic library); no file: the whole library; --id-base: where the ids start
+                               (default https://openflow3d.example/equipment/); without -o the JSON goes to stdout
+  openflow3d export-ngsi-ld [records.json | scenario.json] [-o entities.json] [--equipment library] [--scenario-id id]
+                               the same as NGSI-LD entities; a scenario gives its nodes, with what each leads into
+                               as connectsTo relationships, and the records its notes name (docs/interop.md)
+  openflow3d import-aas <aas.json> [-o records.json]
+  openflow3d import-ngsi-ld <entities.json> [-o records.json]
+                               the equipment records in an AAS environment or NGSI-LD entities, as a library file
+                               { "records": [...] } that equip and build take with --equipment
   openflow3d schema            print the scenario JSON Schema
   openflow3d deliver <plan.json|plan.csv> [--json] [--csv out.csv] [--access | --doors] [--rule above|rests-on]
                      [--timing] [--handle s] [--rehandle s] [--pallet-move s] [--tolerance m]
@@ -186,7 +200,7 @@ Errors are one line (or a list of scenario problems); --debug adds the stack tra
 
 const args = process.argv.slice(2);
 const cmd = args.shift();
-const COMMANDS = ['validate', 'run', 'check', 'compare', 'prove', 'verify', 'size', 'equip', 'schema', 'build', 'import', 'assets', 'models', 'deliver', 'energy', 'import-operations', 'forecast-trucks', 'plan-actual', 'handover', 'work-by-hour', 'try-changes', 'why-late', 'find-problems', 'maintenance', 'help'];
+const COMMANDS = ['validate', 'run', 'check', 'compare', 'prove', 'verify', 'size', 'equip', 'export-aas', 'export-ngsi-ld', 'import-aas', 'import-ngsi-ld', 'schema', 'build', 'import', 'assets', 'models', 'deliver', 'energy', 'import-operations', 'forecast-trucks', 'plan-actual', 'handover', 'work-by-hour', 'try-changes', 'why-late', 'find-problems', 'maintenance', 'help'];
 if (cmd === '--version' || cmd === '-v' || cmd === 'version') {
   if (args.length) fail(`${cmd} takes no arguments (got ${args.join(' ')})`);
   // A clone of main prints the same version as the npm release it follows, but can do more: say which it is.
@@ -209,7 +223,7 @@ const setFlag = (key, value) => {
   if (key in flags) fail(`--${key === 'out' ? 'o' : key} is given twice; give it once`);
   flags[key] = value;
 };
-const KNOWN = new Set([...BOOL, 'out', 'duration', 'seed', 'every', 'csv', 'history', 'states', 'activities', 'arrivals', 'models', 'title', 'strings', 'lighting', 'heat', 'speed', 'budget', 'target', 'scale', 'process', 'rate', 'conveyor-layer', 'station-layer', 'simplify', 'seeds', 'warmup', 'ids', 'scenario', 'units', 'up', 'streams', 'reference', 'equipment', 'proof', 'demand', 'max-utilisation', 'max-stations', 'hours', 'page', 'use', 'ledger', 'handle', 'rehandle', 'pallet-move', 'tolerance', 'rule', 'support-tolerance', 'cinema', 'assets', 'operations', 'trucks', 'orders', 'start', 'docks', 'area', 'now', 'ahead', 'until', 'changes', 'truck', 'jobs', 'days', 'model', 'carbon', 'price']);
+const KNOWN = new Set([...BOOL, 'out', 'duration', 'seed', 'every', 'csv', 'history', 'states', 'activities', 'arrivals', 'models', 'title', 'strings', 'lighting', 'heat', 'speed', 'budget', 'target', 'scale', 'process', 'rate', 'conveyor-layer', 'station-layer', 'simplify', 'seeds', 'warmup', 'ids', 'scenario', 'units', 'up', 'streams', 'reference', 'equipment', 'proof', 'demand', 'max-utilisation', 'max-stations', 'hours', 'page', 'use', 'ledger', 'handle', 'rehandle', 'pallet-move', 'tolerance', 'rule', 'support-tolerance', 'cinema', 'assets', 'operations', 'trucks', 'orders', 'start', 'docks', 'area', 'now', 'ahead', 'until', 'changes', 'truck', 'jobs', 'days', 'model', 'carbon', 'price', 'id-base', 'scenario-id']);
 // An option's value is the next argument, unless that is another option: `--csv --json` is --csv without
 // its value (an error), not a file named "--json".
 const valueAfter = (i, name) => (args[i + 1] === undefined || args[i + 1].startsWith('--') ? fail(`${name} needs a value${name === '-o' ? ' (the file to write)' : ''}`) : args[i + 1]);
@@ -247,6 +261,10 @@ const FOR = {
   verify: ['operations', 'proof', 'equipment', 'quick'],
   size: ['demand', 'process', 'out', 'proof', 'page', 'max-utilisation', 'max-stations', 'hours', 'json'],
   equip: ['use', 'out', 'equipment', 'list'],
+  'export-aas': ['out', 'equipment', 'id-base'],
+  'export-ngsi-ld': ['out', 'equipment', 'scenario-id'],
+  'import-aas': ['out'],
+  'import-ngsi-ld': ['out'],
   energy: ['operations', 'model', 'seed', 'duration', 'streams', 'every', 'carbon', 'price', 'json', 'csv'],
   deliver: ['json', 'csv', 'access', 'doors', 'rule', 'timing', 'improve', 'out', 'handle', 'rehandle', 'pallet-move', 'tolerance', 'support-tolerance'],
   schema: [],
@@ -895,6 +913,74 @@ switch (cmd) {
     writeFileSync(flags.out, `${JSON.stringify(applied.scenario, null, 2)}\n`);
     for (const c of applied.changes) console.log(`  ${c}`);
     console.log(`${flags.out}: ${applied.scenario.equipment.length} node${applied.scenario.equipment.length === 1 ? '' : 's'} set from equipment records (${applied.changes.length} value${applied.changes.length === 1 ? '' : 's'} changed). Prove it: openflow3d prove ${flags.out}`);
+    break;
+  }
+  case 'export-aas':
+  case 'export-ngsi-ld': {
+    const aas = cmd === 'export-aas';
+    const syntax = `${cmd} [records.json | scenario.json] [-o out.json] [--equipment library]${aas ? ' [--id-base iri]' : ' [--scenario-id id]'}`;
+    if (files.length > 1) usage(`give at most one file, not ${files.length}`, syntax);
+    noClobber([['the input', files[0]], ['--equipment', flags.equipment ?? GENERIC_LIBRARY]], [['-o', flags.out]]);
+    const raw = files.length ? read(files[0]) : undefined;
+    const scenario = raw && typeof raw === 'object' && Array.isArray(raw.nodes) ? raw : undefined;
+    if (raw !== undefined && !scenario && flags.equipment) fail(`--equipment goes with a scenario (or alone, for a whole library); ${files[0]} holds records`);
+    if (flags['scenario-id'] !== undefined && !scenario) fail('--scenario-id goes with a scenario file');
+    let records;
+    if (raw === undefined) records = equipmentLibrary();
+    else if (!scenario) {
+      records = recordsIn(raw);
+      if (!records) fail(`${files[0]}: neither a scenario (no "nodes") nor equipment records (a list, { "records": [...] } or one record)`);
+    }
+    let out;
+    try {
+      if (scenario) {
+        const named = Array.isArray(scenario.equipment) && scenario.equipment.length > 0;
+        const lib = named || flags.equipment ? equipmentLibrary() : undefined;
+        const { used, missing } = lib ? recordsFor(scenario, lib) : { used: [], missing: [] };
+        if (aas) {
+          if (!named) fail(`${files[0]}: the scenario names no equipment records; set nodes from records first (openflow3d equip), or give a records file`);
+          if (missing.length) fail(`${files[0]}: equipment records not in ${flags.equipment ?? 'the generic library'}: ${missing.join('; ')}; give their library with --equipment`);
+          out = toAas(used, { idBase: flags['id-base'] });
+        } else {
+          for (const m of missing) console.warn(`openflow3d: ${files[0]}: equipment record ${m} is not in ${flags.equipment ?? 'the generic library'}; its relationship is written, the record is not`);
+          out = toNgsiLd(scenario, { ...(used.length && { records: used }), ...(flags['scenario-id'] !== undefined && { scenarioId: flags['scenario-id'] }) });
+        }
+      } else out = aas ? toAas(records, { idBase: flags['id-base'] }) : toNgsiLd(records);
+    } catch (e) {
+      fail(`${files[0] ?? flags.equipment ?? 'the generic library'}: ${e.message}`);
+    }
+    const text = `${JSON.stringify(out, null, 2)}\n`;
+    if (!flags.out) {
+      process.stdout.write(text, () => process.exit(0));
+      await new Promise(() => {});
+    }
+    writeFileSync(flags.out, text);
+    if (aas) console.log(`${flags.out}: ${out.assetAdministrationShells.length} shell${out.assetAdministrationShells.length === 1 ? '' : 's'}, ${out.submodels.length} submodels and ${out.conceptDescriptions.length} concept descriptions (AAS 3.0 JSON)`);
+    else {
+      const n = (t) => out.filter((e) => e.type === t).length;
+      const records = n('EquipmentRecord');
+      console.log(`${flags.out}: ${out.length} NGSI-LD entities${scenario ? ` (${scenario.nodes.length} node${scenario.nodes.length === 1 ? '' : 's'}, ${records} equipment record${records === 1 ? '' : 's'})` : ''}`);
+    }
+    break;
+  }
+  case 'import-aas':
+  case 'import-ngsi-ld': {
+    const syntax = `${cmd} <${cmd === 'import-aas' ? 'aas' : 'entities'}.json> [-o records.json]`;
+    if (files.length !== 1) usage(`give one file${files.length ? `, not ${files.length}` : ''}`, syntax);
+    noClobber([['the input', files[0]]], [['-o', flags.out]]);
+    let records;
+    try {
+      records = (cmd === 'import-aas' ? fromAas : fromNgsiLd)(read(files[0]));
+    } catch (e) {
+      fail(`${files[0]}: ${e.message}`);
+    }
+    const text = `${JSON.stringify({ records }, null, 2)}\n`;
+    if (!flags.out) {
+      process.stdout.write(text, () => process.exit(0));
+      await new Promise(() => {});
+    }
+    writeFileSync(flags.out, text);
+    console.log(`${flags.out}: ${records.length} equipment record${records.length === 1 ? '' : 's'} (${records.map((r) => r.id).join(', ')}). Use them: openflow3d equip <scenario.json> --equipment ${flags.out} --use "node=record" -o <out.json>`);
     break;
   }
   case 'compare': {
