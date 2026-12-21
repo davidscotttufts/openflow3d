@@ -104,6 +104,10 @@
       "types": "./dist/share/index.d.ts",
       "import": "./dist/share/index.js"
     },
+    "./bundle": {
+      "types": "./dist/bundle/index.d.ts",
+      "import": "./dist/bundle/index.js"
+    },
     "./standalone/*": "./dist/standalone/*"
   },
   "files": [

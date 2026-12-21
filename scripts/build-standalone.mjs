@@ -28,6 +28,8 @@ const entries = [
   ['src/standalone/view.ts', 'view.js', undefined],
   ['src/standalone/worker.ts', 'worker.js', undefined],
   ['src/standalone/live-worker.ts', 'live-worker.js', undefined],
+  // The lock screen of pages built from a signed bundle (`openflow3d build --bundle`): WebCrypto only, no engine.
+  ['src/standalone/bundle-page.ts', 'bundle-page.js', undefined],
 ];
 // The standalone files are single scripts: leave three's WebGPU build (it would
 // more than double them; createFlowView falls back to WebGL), the USDZ

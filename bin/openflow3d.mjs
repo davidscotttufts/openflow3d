@@ -49,7 +49,7 @@ import { DEFAULT_DELIVERY_TIMING, LoadPlanError, checkDelivery, deliveryCsv, imp
 import { EnergyModelError, energyCSV, energyOfScenario, energyOptionsFromFile } from '../dist/energy/index.js';
 import { GENERIC_LIBRARY, recordsFor, recordsIn } from './equipment-library.mjs';
 import { FlowMonitor, conservation, conservationLine, proofReport, proveScenario, sanityChecks, sizeLine, verifyProof } from '../dist/ai/index.js';
-import { DRACO_PAGE, HEAT_KINDS, LIGHTING_PRESETS, buildOpenwopViewer, buildScenePage } from './build-scene.mjs';
+import { DRACO_PAGE, HEAT_KINDS, LIGHTING_PRESETS, buildBundlePage, buildOpenwopViewer, buildScenePage } from './build-scene.mjs';
 
 const HELP = `openflow3d ${VERSION}
 
@@ -171,8 +171,28 @@ Usage:
                                --operations: how the site is run (docs/operations.md): door labels, and buttons for
                                everyone's task and for where they went; not with --cinema or --proof;
                                a page over --budget KiB (default 2048) is still written, and the exit code is 1
+  openflow3d build --bundle <bundle.json> --trust <name.pub.json> -o <page.html> [--title text] [--strings strings.json]
+                   [--lighting …] [--heat …] [--speed n] [--plan] [--dark] [--bottlenecks] [--budget KiB]
+                               a page that holds a signed (and maybe encrypted) bundle: it checks the signature
+                               against --trust, asks the viewer for the key or passphrase in a form on the page
+                               (never in the address), then runs the model; see openflow3d bundle, docs/bundles.md
   openflow3d build --target openwop-plugin -o entry.html
                                viewer page for an OpenWOP frontend-plugin pack (reads canvas.twin3d artifacts)
+  openflow3d bundle keys -o <name.key.json> [--public <name.pub.json>] [--owner text]
+                               a new Ed25519 key pair for signing bundles: the private key file is readable by
+                               you only (0600) and never printed; the public one (default <name>.pub.json) is for viewers
+  openflow3d bundle create <scenario.json> [--operations ops.json] [--models models.json] --sign <name.key.json>
+                   [--encrypt key --key-file <new.key> | --encrypt passphrase --passphrase-file <file>]
+                   [--title t] [--author a] [--model-version v] -o <bundle.json>
+                               one signed, tamper-evident file of the model (schema/bundle-v1.json); --encrypt key:
+                               AES-256-GCM under a new random key, written to --key-file (0600) to send separately;
+                               --encrypt passphrase: the key from a passphrase (PBKDF2-SHA256), read from the file or
+                               $OPENFLOW3D_PASSPHRASE, never from the command line
+  openflow3d bundle verify <bundle.json> --trust <name.pub.json>[,…] [--key-file f | --passphrase-file f] [--json]
+                               the signature against the trusted keys; with the key, the files against their digests too;
+                               exit 1 when tampered, untrusted, or the key is wrong
+  openflow3d bundle open <bundle.json> --trust <name.pub.json>[,…] [--key-file f | --passphrase-file f] -o <folder>
+                               verify, decrypt and write the files into the folder (never over a file there)
   openflow3d import <plan.dxf|layout.json> -o <scenario.json> [--scale m-per-unit] [--process s] [--rate per-hour]
                    [--conveyor-layer regex] [--station-layer regex] [--ids stable|index]
                                a runnable scenario from a CAD plan (conveyor centre lines, station blocks);
@@ -195,7 +215,7 @@ Errors are one line (or a list of scenario problems); --debug adds the stack tra
 
 const args = process.argv.slice(2);
 const cmd = args.shift();
-const COMMANDS = ['validate', 'run', 'check', 'compare', 'prove', 'verify', 'size', 'equip', 'schema', 'build', 'import', 'assets', 'models', 'deliver', 'energy', 'import-operations', 'forecast-trucks', 'plan-actual', 'handover', 'work-by-hour', 'try-changes', 'why-late', 'find-problems', 'maintenance', 'live-bridge', 'help'];
+const COMMANDS = ['validate', 'run', 'check', 'compare', 'prove', 'verify', 'size', 'equip', 'schema', 'build', 'import', 'assets', 'models', 'deliver', 'energy', 'import-operations', 'forecast-trucks', 'plan-actual', 'handover', 'work-by-hour', 'try-changes', 'why-late', 'find-problems', 'maintenance', 'live-bridge', 'bundle', 'help'];
 if (cmd === '--version' || cmd === '-v' || cmd === 'version') {
   if (args.length) fail(`${cmd} takes no arguments (got ${args.join(' ')})`);
   // A clone of main prints the same version as the npm release it follows, but can do more: say which it is.
@@ -218,7 +238,7 @@ const setFlag = (key, value) => {
   if (key in flags) fail(`--${key === 'out' ? 'o' : key} is given twice; give it once`);
   flags[key] = value;
 };
-const KNOWN = new Set([...BOOL, 'out', 'duration', 'seed', 'every', 'csv', 'history', 'states', 'activities', 'arrivals', 'models', 'title', 'strings', 'lighting', 'heat', 'speed', 'budget', 'target', 'scale', 'process', 'rate', 'conveyor-layer', 'station-layer', 'simplify', 'seeds', 'warmup', 'ids', 'scenario', 'units', 'up', 'streams', 'reference', 'equipment', 'proof', 'demand', 'max-utilisation', 'max-stations', 'hours', 'page', 'use', 'ledger', 'handle', 'rehandle', 'pallet-move', 'tolerance', 'rule', 'support-tolerance', 'cinema', 'assets', 'operations', 'trucks', 'orders', 'start', 'docks', 'area', 'now', 'ahead', 'until', 'changes', 'truck', 'jobs', 'days', 'model', 'carbon', 'price', 'map', 'controller-map', 'mode', 'replay', 'modbus', 'mqtt']);
+const KNOWN = new Set([...BOOL, 'out', 'duration', 'seed', 'every', 'csv', 'history', 'states', 'activities', 'arrivals', 'models', 'title', 'strings', 'lighting', 'heat', 'speed', 'budget', 'target', 'scale', 'process', 'rate', 'conveyor-layer', 'station-layer', 'simplify', 'seeds', 'warmup', 'ids', 'scenario', 'units', 'up', 'streams', 'reference', 'equipment', 'proof', 'demand', 'max-utilisation', 'max-stations', 'hours', 'page', 'use', 'ledger', 'handle', 'rehandle', 'pallet-move', 'tolerance', 'rule', 'support-tolerance', 'cinema', 'assets', 'operations', 'trucks', 'orders', 'start', 'docks', 'area', 'now', 'ahead', 'until', 'changes', 'truck', 'jobs', 'days', 'model', 'carbon', 'price', 'map', 'controller-map', 'mode', 'replay', 'modbus', 'mqtt', 'bundle', 'trust', 'sign', 'encrypt', 'key-file', 'passphrase-file', 'author', 'model-version', 'owner', 'public']);
 // An option's value is the next argument, unless that is another option: `--csv --json` is --csv without
 // its value (an error), not a file named "--json".
 const valueAfter = (i, name) => (args[i + 1] === undefined || args[i + 1].startsWith('--') ? fail(`${name} needs a value${name === '-o' ? ' (the file to write)' : ''}`) : args[i + 1]);
@@ -265,10 +285,16 @@ const FOR = {
   'assets inspect': ['json'],
   'assets optimize': ['simplify', 'ktx2', 'keep-names'],
   'models add': ['models', 'scenario', 'scale', 'units', 'up'],
+  // A page from a signed bundle: the scenario is in the bundle; no proof, operations or models beside it.
+  'build --bundle': ['bundle', 'trust', 'out', 'title', 'strings', 'lighting', 'heat', 'speed', 'plan', 'dark', 'bottlenecks', 'budget'],
+  'bundle keys': ['out', 'public', 'owner'],
+  'bundle create': ['out', 'operations', 'models', 'sign', 'encrypt', 'key-file', 'passphrase-file', 'title', 'author', 'model-version'],
+  'bundle open': ['out', 'trust', 'key-file', 'passphrase-file'],
+  'bundle verify': ['trust', 'key-file', 'passphrase-file', 'json'],
   // The viewer entry holds no scene: it takes no proof, no style flags, only where to write it.
   'build --target openwop-plugin': ['target', 'out'],
 };
-const usedBy = cmd === 'assets' || cmd === 'models' ? `${cmd} ${files[0]}` : cmd === 'build' && flags.target === 'openwop-plugin' ? 'build --target openwop-plugin' : cmd;
+const usedBy = cmd === 'assets' || cmd === 'models' || cmd === 'bundle' ? `${cmd} ${files[0]}` : cmd === 'build' && flags.target === 'openwop-plugin' ? 'build --target openwop-plugin' : cmd === 'build' && flags.bundle !== undefined ? 'build --bundle' : cmd;
 if (FOR[usedBy])
   for (const k of Object.keys(flags))
     if (k !== 'debug' && !FOR[usedBy].includes(k)) fail(`--${k === 'out' ? 'o' : k} does not apply to ${usedBy}${k === 'every' ? ' (it sets the --csv interval of run)' : ''} (see openflow3d --help)`);
@@ -1039,6 +1065,45 @@ switch (cmd) {
       console.log(`${flags.out}: ${(Buffer.byteLength(html) / 1024).toFixed(0)} KiB: OpenWOP frontend-plugin entry (surface artifact-viewer, hostApi artifact.read)`);
       break;
     }
+    if (flags.bundle !== undefined) {
+      const syntax = 'build --bundle <bundle.json> --trust <name.pub.json> -o <page.html>';
+      if (files.length) usage(`the scenario is in the bundle; give no scenario file (got ${files.join(' ')})`, syntax);
+      if (!flags.out) usage('give -o <page.html> for the page to write', syntax);
+      if (!/\.html?$/i.test(flags.out)) fail(`${flags.out}: the output must end in .html (it is a web page)`);
+      noClobber([['--bundle', flags.bundle], ['--strings', flags.strings], ...flags.trust?.split(',').map((t) => ['--trust', t.trim()]) ?? []], [['-o', flags.out]]);
+      if (flags.lighting !== undefined && !LIGHTING_PRESETS.includes(flags.lighting)) fail(`--lighting must be one of ${LIGHTING_PRESETS.join(', ')}, not "${flags.lighting}"`);
+      if (flags.heat !== undefined && !HEAT_KINDS.includes(flags.heat)) fail(`--heat must be one of ${HEAT_KINDS.join(', ')}, not "${flags.heat}"`);
+      const { bundleForPage } = await import('./bundle-cli.mjs');
+      const { bundle, trust, info } = await bundleForPage({ flags, read, fail });
+      let strings;
+      let lang;
+      if (flags.strings) {
+        const raw = read(flags.strings);
+        if (!raw || typeof raw !== 'object' || Array.isArray(raw)) fail(`${flags.strings}: must be a JSON object of "key": "text" (with an optional "lang")`);
+        ({ lang, ...strings } = raw);
+      }
+      let page;
+      try {
+        page = buildBundlePage({
+          bundle,
+          info,
+          trust,
+          title: flags.title,
+          lang,
+          strings,
+          view: { lighting: flags.lighting, heat: flags.heat ?? null, speed: num('speed'), view: flags.plan ? 'plan' : 'orbit', dark: !!flags.dark, bottlenecks: !!flags.bottlenecks },
+        });
+      } catch (e) {
+        fail(`${flags.bundle}: ${e.message}`);
+      }
+      writeFileSync(flags.out, page.html);
+      const kib = Buffer.byteLength(page.html) / 1024;
+      const budget = num('budget') ?? 2048;
+      console.log(`${flags.out}: ${kib.toFixed(0)} KiB (budget ${budget} KiB)${kib > budget ? '  OVER BUDGET' : ''}: "${info.meta.title}", signed by trusted key ${info.signer.keyId}, ${info.encrypted ? `encrypted: the page asks for the ${info.keyFrom} in a form` : 'not encrypted: the page checks the signature and opens'}`);
+      console.log('Models are drawn as plain shapes (a bundle page embeds no 3D model files). The page needs a browser with Ed25519 in WebCrypto.');
+      if (kib > budget) exitAfterOutput(1);
+      break;
+    }
     if (files.length !== 1) usage(`give one scenario file${files.length ? `, not ${files.length}` : ''}`, 'build <scenario.json> -o <scene.html>');
     if (!flags.out) usage('give -o <scene.html> for the page to write', 'build <scenario.json> -o <scene.html>');
     // The page must not replace one of its inputs.
@@ -1675,6 +1740,11 @@ switch (cmd) {
     );
     const { liveBridge } = await import('./live-bridge.mjs');
     await liveBridge({ flags, read, fail, num });
+    break;
+  }
+  case 'bundle': {
+    const { bundleCommand } = await import('./bundle-cli.mjs');
+    await bundleCommand({ files, flags, read, fail, usage, noClobber });
     break;
   }
   case 'schema':

@@ -250,6 +250,7 @@ These entry points are new and may change between releases. They are on npm in 1
 - `openflow3d/cinema`: films of a simulation that seek and capture frame by frame: camera paths and tours, trucks that reverse onto a dock, a dollhouse cutaway, a yard and a furnished hall, people, sky and weather, your own theme and models; `openflow3d build --cinema film.json` on the command line ([cinema](docs/cinema.md)).
 - `openflow3d/operations`: how a site is run, as a file beside the scenario: booked trucks with no-shows and times to leave by, a yard shared by several doors, doors that unload and load the same truck, people picking orders from racks, and orders released in waves for the truck they were promised, and forklifts that need drivers and charging; `openflow3d run --operations` on the command line ([operations](docs/operations.md)). On main, not yet on npm.
 - `openflow3d/xr`: a `FlowView` in a VR headset (stand in the site, teleport, point at things, ride along) or on a real table in AR, loaded only when a page asks for it ([VR and AR](docs/xr.md)). On main, not yet on npm; not yet tried on a real headset.
+- `openflow3d/bundle`: signed, tamper-evident model bundles, optionally encrypted with a key sent separately; `openflow3d bundle` and `openflow3d build --bundle` on the command line, and a server-run example that never ships the model. What a browser runs can be inspected: see what each mode protects ([bundles](docs/bundles.md)). On main, not yet on npm.
 
 ## Accessibility and translation
 
