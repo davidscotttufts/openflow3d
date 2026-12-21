@@ -126,6 +126,15 @@ Usage:
                                the library is a JSON file or a folder of records (default: the generic library)
   openflow3d equip --list [--equipment library]
                                the records in the library
+  openflow3d live-bridge --map bridge.json [--scenario s.json [--controller-map tags.json] [--mode shadow|mirror] [--seed n]]
+                         [--duration s] [--speed x] [-o messages.jsonl] [--modbus host:port] [--mqtt ws://broker] [--replay pubsub.jsonl] [--json]
+                               read a PLC's states over Modbus TCP (read-only: function codes 1 to 4) or OPC UA PubSub JSON
+                               over MQTT, as the bridge map says (schema/bridge-map-v1.json, docs/live-bridges.md), and turn
+                               changes into controller messages; with --scenario, feed them to the model (shadow, the default:
+                               alarms where the plant and the model differ; mirror: the model follows) and print the alarms and
+                               a summary; -o writes the messages as JSON lines for examples/live/replay.mjs, else without
+                               --scenario they are printed; --speed runs the model that much faster than the clock (for a
+                               simulated PLC run faster too); --replay plays recorded OPC UA PubSub messages instead of a broker
   openflow3d schema            print the scenario JSON Schema
   openflow3d deliver <plan.json|plan.csv> [--json] [--csv out.csv] [--access | --doors] [--rule above|rests-on]
                      [--timing] [--handle s] [--rehandle s] [--pallet-move s] [--tolerance m]
@@ -191,7 +200,7 @@ Errors are one line (or a list of scenario problems); --debug adds the stack tra
 
 const args = process.argv.slice(2);
 const cmd = args.shift();
-const COMMANDS = ['validate', 'run', 'check', 'compare', 'prove', 'verify', 'size', 'equip', 'schema', 'build', 'import', 'assets', 'models', 'deliver', 'energy', 'import-operations', 'forecast-trucks', 'plan-actual', 'handover', 'work-by-hour', 'try-changes', 'why-late', 'delay-impact', 'find-problems', 'maintenance', 'help'];
+const COMMANDS = ['validate', 'run', 'check', 'compare', 'prove', 'verify', 'size', 'equip', 'schema', 'build', 'import', 'assets', 'models', 'deliver', 'energy', 'import-operations', 'forecast-trucks', 'plan-actual', 'handover', 'work-by-hour', 'try-changes', 'why-late', 'delay-impact', 'find-problems', 'maintenance', 'live-bridge', 'help'];
 if (cmd === '--version' || cmd === '-v' || cmd === 'version') {
   if (args.length) fail(`${cmd} takes no arguments (got ${args.join(' ')})`);
   // A clone of main prints the same version as the npm release it follows, but can do more: say which it is.
@@ -214,7 +223,7 @@ const setFlag = (key, value) => {
   if (key in flags) fail(`--${key === 'out' ? 'o' : key} is given twice; give it once`);
   flags[key] = value;
 };
-const KNOWN = new Set([...BOOL, 'out', 'duration', 'seed', 'every', 'csv', 'history', 'states', 'activities', 'arrivals', 'models', 'title', 'strings', 'lighting', 'heat', 'speed', 'budget', 'target', 'scale', 'process', 'rate', 'conveyor-layer', 'station-layer', 'simplify', 'seeds', 'warmup', 'ids', 'scenario', 'units', 'up', 'streams', 'reference', 'equipment', 'proof', 'demand', 'max-utilisation', 'max-stations', 'hours', 'page', 'use', 'ledger', 'handle', 'rehandle', 'pallet-move', 'tolerance', 'rule', 'support-tolerance', 'cinema', 'assets', 'operations', 'trucks', 'orders', 'start', 'docks', 'area', 'now', 'ahead', 'until', 'changes', 'truck', 'delay', 'arrives', 'jobs', 'days', 'model', 'carbon', 'price']);
+const KNOWN = new Set([...BOOL, 'out', 'duration', 'seed', 'every', 'csv', 'history', 'states', 'activities', 'arrivals', 'models', 'title', 'strings', 'lighting', 'heat', 'speed', 'budget', 'target', 'scale', 'process', 'rate', 'conveyor-layer', 'station-layer', 'simplify', 'seeds', 'warmup', 'ids', 'scenario', 'units', 'up', 'streams', 'reference', 'equipment', 'proof', 'demand', 'max-utilisation', 'max-stations', 'hours', 'page', 'use', 'ledger', 'handle', 'rehandle', 'pallet-move', 'tolerance', 'rule', 'support-tolerance', 'cinema', 'assets', 'operations', 'trucks', 'orders', 'start', 'docks', 'area', 'now', 'ahead', 'until', 'changes', 'truck', 'delay', 'arrives', 'jobs', 'days', 'model', 'carbon', 'price', 'map', 'controller-map', 'mode', 'replay', 'modbus', 'mqtt']);
 // An option's value is the next argument, unless that is another option: `--csv --json` is --csv without
 // its value (an error), not a file named "--json".
 const valueAfter = (i, name) => (args[i + 1] === undefined || args[i + 1].startsWith('--') ? fail(`${name} needs a value${name === '-o' ? ' (the file to write)' : ''}`) : args[i + 1]);
@@ -254,6 +263,7 @@ const FOR = {
   size: ['demand', 'process', 'out', 'proof', 'page', 'max-utilisation', 'max-stations', 'hours', 'json'],
   equip: ['use', 'out', 'equipment', 'list'],
   energy: ['operations', 'model', 'seed', 'duration', 'streams', 'every', 'carbon', 'price', 'json', 'csv'],
+  'live-bridge': ['map', 'controller-map', 'scenario', 'mode', 'seed', 'duration', 'speed', 'out', 'modbus', 'mqtt', 'replay', 'json'],
   deliver: ['json', 'csv', 'access', 'doors', 'rule', 'timing', 'improve', 'out', 'handle', 'rehandle', 'pallet-move', 'tolerance', 'support-tolerance'],
   schema: [],
   build: ['operations', 'cinema', 'assets', 'proof', 'equipment', 'out', 'models', 'title', 'strings', 'lighting', 'heat', 'speed', 'plan', 'dark', 'bottlenecks', 'budget', 'strict', 'target'],
@@ -1725,6 +1735,18 @@ switch (cmd) {
     }
     // Not process.exit: that can cut off a long --json written to a pipe.
     if (!r.conservation.ok) process.exitCode = 1;
+    break;
+  }
+  case 'live-bridge': {
+    const syntax = 'live-bridge --map bridge.json [--scenario s.json [--controller-map tags.json] [--mode shadow|mirror]] [--duration s] [-o messages.jsonl]';
+    if (files.length) usage(`takes no file arguments (got ${files.join(' ')}); give the bridge map with --map`, syntax);
+    if (!flags.map) usage('give the bridge map with --map', syntax);
+    noClobber(
+      [['--map', flags.map], ['--scenario', flags.scenario], ['--controller-map', flags['controller-map']], ['--replay', flags.replay]],
+      [['-o', flags.out]],
+    );
+    const { liveBridge } = await import('./live-bridge.mjs');
+    await liveBridge({ flags, read, fail, num });
     break;
   }
   case 'schema':
