@@ -13,6 +13,7 @@ const pages = [
   ['demo', 'goods-to-person.html'],
   ['cinema', 'cinema.html'],
   ['stress', 'stress.html'],
+  ['xr', 'xr.html'],
   ['react', 'react.html'],
   ['r3f', 'r3f.html'],
   ['embed', 'embed.html'],

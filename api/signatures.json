@@ -4524,6 +4524,182 @@
       "(input: unknown, opts?: LoadPlanOptions) => LoadPlanIssue[]"
     ]
   },
+  "./energy": {
+    "assertEnergyModel": [
+      "(model: unknown) => EnergyModel"
+    ],
+    "BATTERY_MISMATCH": [
+      "Readonly<{ factor: 2; minBatteries: 1; }>"
+    ],
+    "compareEnergy": [
+      "(baseline: readonly EnergyRun[], variant: readonly EnergyRun[], level?: number) => PairedDifference[]"
+    ],
+    "DEFAULT_ENERGY_FIGURES": [
+      "Readonly<Record<EnergyKind, Readonly<Required<Omit<PowerFigures, \"batteryKWh\" | \"chargeEfficiency\">> & Pick<PowerFigures, \"batteryKWh\" | \"chargeEfficiency\">>>>"
+    ],
+    "ENERGY_KINDS": [
+      "readonly EnergyKind[]"
+    ],
+    "EnergyByState": [
+      "busy: number",
+      "charging: number",
+      "idle: number",
+      "standby: number",
+      "travel: number",
+      "work: number"
+    ],
+    "energyCSV": [
+      "(report: EnergyReport, what?: \"equipment\" | \"curve\") => string"
+    ],
+    "energyFigures": [
+      "(report: EnergyReport) => { name: string; value: number; }[]"
+    ],
+    "EnergyFile": [
+      "carbon?: HourlyFigure",
+      "currency?: string",
+      "equipment?: Record<string, PowerFigures>",
+      "interval?: number",
+      "kinds?: Partial<Record<EnergyKind, PowerFigures>>",
+      "price?: HourlyFigure",
+      "startHour?: number"
+    ],
+    "EnergyIssue": [
+      "message: string",
+      "path: string"
+    ],
+    "EnergyKind": [
+      "\"lift\" | \"shuttle\" | \"sorter\" | \"station\" | \"workstation\" | \"palletizer\" | \"dock\" | \"person\" | \"vehicle\" | \"conveyor\" | \"other\""
+    ],
+    "EnergyMeter": [
+      "new (sim: Simulation, opts?: RecordEnergyOptions) => EnergyMeter",
+      "interval: number",
+      "report: (opts?: EnergyReportOptions) => EnergyReport",
+      "sim: Simulation",
+      "since: number",
+      "startHour: number",
+      "step: () => void",
+      "stop: () => void",
+      "stopped: boolean"
+    ],
+    "EnergyModel": [
+      "equipment?: Record<string, PowerFigures>",
+      "kinds?: Partial<Record<EnergyKind, PowerFigures>>"
+    ],
+    "EnergyModelError": [
+      "new (issues: EnergyIssue[], what?: string) => EnergyModelError",
+      "issues: EnergyIssue[]",
+      "message: string",
+      "name: string",
+      "stack?: string"
+    ],
+    "energyOfScenario": [
+      "(scenario: unknown, opts?: EnergyRunOptions) => EnergyRun"
+    ],
+    "energyOptionsFromFile": [
+      "(file: unknown) => RecordEnergyOptions"
+    ],
+    "EnergyPoint": [
+      "cost?: number",
+      "from: number",
+      "kW: number",
+      "kWh: number",
+      "kgCO2?: number",
+      "to: number"
+    ],
+    "EnergyReport": [
+      "byKind: Partial<Record<EnergyKind, number>>",
+      "byState: EnergyByState",
+      "co2?: { kg: number; gPerKWh: number; }",
+      "cost?: { total: number; perKWh: number; currency?: string; }",
+      "curve: EnergyPoint[]",
+      "defaults: EnergyKind[]",
+      "equipment: EquipmentEnergy[]",
+      "from: number",
+      "interval: number",
+      "kWh: number",
+      "kWhPerLine: number",
+      "kWhPerLoad: number",
+      "lines: number",
+      "loads: number",
+      "peak: { kW: number; from: number; to: number; }",
+      "standbyShare: number",
+      "to: number",
+      "warnings: string[]"
+    ],
+    "EnergyReportOptions": [
+      "carbon?: HourlyFigure",
+      "currency?: string",
+      "price?: HourlyFigure"
+    ],
+    "EnergyRun": [
+      "duration: number",
+      "kpis: Record<string, number>",
+      "report: EnergyReport",
+      "scenario: string",
+      "seed: number"
+    ],
+    "EnergyRunOptions": [
+      "carbon?: HourlyFigure",
+      "counts?: { loads?: readonly string[]; lines?: readonly string[]; }",
+      "currency?: string",
+      "duration?: number",
+      "interval?: number",
+      "model?: EnergyModel",
+      "operations?: unknown",
+      "price?: HourlyFigure",
+      "seed?: number",
+      "startHour?: number",
+      "streams?: \"shared\" | \"separate\""
+    ],
+    "EquipmentEnergy": [
+      "batteryDrainKWh?: number",
+      "byState: EnergyByState",
+      "fromBatteryKWh?: number",
+      "id: string",
+      "kWh: number",
+      "kind: EnergyKind",
+      "lifts: number",
+      "loads: number",
+      "metres: number",
+      "node: string",
+      "seconds: Record<Mode, number>"
+    ],
+    "HourlyFigure": [
+      "number | readonly number[]"
+    ],
+    "PowerFigures": [
+      "batteryKWh?: number",
+      "busy?: number",
+      "chargeEfficiency?: number",
+      "idle?: number",
+      "perLift?: number",
+      "perLoad?: number",
+      "perMetre?: number",
+      "standby?: number",
+      "travel?: number"
+    ],
+    "recordEnergy": [
+      "(sim: Simulation, opts?: RecordEnergyOptions) => EnergyMeter"
+    ],
+    "RecordEnergyOptions": [
+      "carbon?: HourlyFigure",
+      "counts?: { loads?: readonly string[]; lines?: readonly string[]; }",
+      "currency?: string",
+      "interval?: number",
+      "model?: EnergyModel",
+      "price?: HourlyFigure",
+      "startHour?: number"
+    ],
+    "replicateEnergy": [
+      "(scenario: unknown, opts?: Omit<EnergyRunOptions, \"seed\"> & { seeds?: readonly number[]; }) => EnergyRun[]"
+    ],
+    "validateEnergyModel": [
+      "(model: unknown) => EnergyIssue[]"
+    ],
+    "validateEnergyOptions": [
+      "(opts: unknown) => EnergyIssue[]"
+    ]
+  },
   "./cinema": {
     "Aim": [
       "string | Point3"
@@ -7701,6 +7877,107 @@
       "strings?: Partial<EditorStrings>",
       "style?: CSSProperties",
       "viewOptions?: Partial<Omit<FlowViewOptions, \"source\" | \"renderer\" | \"container\">>"
+    ]
+  },
+  "./xr": {
+    "currentXR": [
+      "(view: FlowView) => FlowXR | null"
+    ],
+    "defaultXRStrings": [
+      "XRStrings"
+    ],
+    "enterXR": [
+      "(view: FlowView, options?: XROptions) => Promise<FlowXR>"
+    ],
+    "exitXR": [
+      "(view: FlowView) => Promise<void>"
+    ],
+    "FlowXR": [
+      "ended: Promise<void>",
+      "exit: () => Promise<void>",
+      "inspectorText: string",
+      "menuOpen: boolean",
+      "menuText: readonly string[]",
+      "mode: \"vr\" | \"ar\"",
+      "pause: () => void",
+      "placement: TablePlacement",
+      "play: () => void",
+      "playing: boolean",
+      "press: (action: XRMenuAction) => boolean",
+      "ride: (on: boolean) => boolean",
+      "ridingAlong: boolean",
+      "rig: XRRig",
+      "scale: \"life\" | \"table\"",
+      "session: XRSession",
+      "setScale: (scale: \"life\" | \"table\") => void",
+      "showMenu: (open: boolean) => void",
+      "speed: number",
+      "teleport: (to: { x: number; z: number; }) => boolean",
+      "turn: (direction: -1 | 1) => void",
+      "view: FlowView"
+    ],
+    "RideMotion": [
+      "\"smooth\" | \"steps\""
+    ],
+    "TablePlacement": [
+      "position: XRVec",
+      "scale: number",
+      "yaw: number"
+    ],
+    "XRMenuAction": [
+      "\"ride\" | \"play\" | \"pause\" | \"slower\" | \"faster\" | \"turnLeft\" | \"turnRight\" | \"lifeSize\" | \"tabletop\" | \"stopRide\" | \"exit\""
+    ],
+    "XROptions": [
+      "fade?: number",
+      "menu?: boolean",
+      "mode?: \"vr\" | \"ar\"",
+      "ride?: XRRideOptions",
+      "scale?: \"life\" | \"table\"",
+      "smoothMove?: boolean",
+      "snapAngle?: number",
+      "strings?: Partial<XRStrings>",
+      "tableSize?: number",
+      "xr?: XRSystemLike"
+    ],
+    "XRRideOptions": [
+      "motion?: RideMotion",
+      "stepDistance?: number",
+      "turns?: boolean"
+    ],
+    "XRRig": [
+      "x: number",
+      "y: number",
+      "yaw: number",
+      "z: number"
+    ],
+    "XRStrings": [
+      "entered: (mode: \"vr\" | \"ar\") => string",
+      "hint: string",
+      "insecure: string",
+      "left: string",
+      "menu: Record<XRMenuAction, string>",
+      "noMode: (mode: \"vr\" | \"ar\") => string",
+      "noXR: string",
+      "status: (playing: boolean, speed: number, clock: string) => string",
+      "title: string",
+      "webgpu: string"
+    ],
+    "xrSupport": [
+      "(xr?: XRSystemLike) => Promise<XRSupport>"
+    ],
+    "XRSupport": [
+      "ar: boolean",
+      "reason: string",
+      "vr: boolean"
+    ],
+    "XRSystemLike": [
+      "isSessionSupported: (mode: \"immersive-vr\" | \"immersive-ar\") => Promise<boolean>",
+      "requestSession: (mode: \"immersive-vr\" | \"immersive-ar\", init?: { requiredFeatures?: string[]; optionalFeatures?: string[]; }) => Promise<XRSession>"
+    ],
+    "XRVec": [
+      "x: number",
+      "y: number",
+      "z: number"
     ]
   }
 }

@@ -718,6 +718,37 @@
     "TrailerSpec": "interface",
     "validateLoadPlan": "function"
   },
+  "./energy": {
+    "assertEnergyModel": "function",
+    "BATTERY_MISMATCH": "const",
+    "compareEnergy": "function",
+    "DEFAULT_ENERGY_FIGURES": "const",
+    "ENERGY_KINDS": "const",
+    "EnergyByState": "interface",
+    "energyCSV": "function",
+    "energyFigures": "function",
+    "EnergyFile": "interface",
+    "EnergyIssue": "interface",
+    "EnergyKind": "type",
+    "EnergyMeter": "class",
+    "EnergyModel": "interface",
+    "EnergyModelError": "class",
+    "energyOfScenario": "function",
+    "energyOptionsFromFile": "function",
+    "EnergyPoint": "interface",
+    "EnergyReport": "interface",
+    "EnergyReportOptions": "interface",
+    "EnergyRun": "interface",
+    "EnergyRunOptions": "interface",
+    "EquipmentEnergy": "interface",
+    "HourlyFigure": "type",
+    "PowerFigures": "interface",
+    "recordEnergy": "function",
+    "RecordEnergyOptions": "interface",
+    "replicateEnergy": "function",
+    "validateEnergyModel": "function",
+    "validateEnergyOptions": "function"
+  },
   "./cinema": {
     "Aim": "type",
     "AppliedScript": "interface",
@@ -1203,5 +1234,23 @@
   "./editor/react": {
     "LayoutEditor": "function",
     "LayoutEditorProps": "interface"
+  },
+  "./xr": {
+    "currentXR": "function",
+    "defaultXRStrings": "const",
+    "enterXR": "function",
+    "exitXR": "function",
+    "FlowXR": "interface",
+    "RideMotion": "type",
+    "TablePlacement": "interface",
+    "XRMenuAction": "type",
+    "XROptions": "interface",
+    "XRRideOptions": "interface",
+    "XRRig": "interface",
+    "XRStrings": "interface",
+    "xrSupport": "function",
+    "XRSupport": "interface",
+    "XRSystemLike": "interface",
+    "XRVec": "interface"
   }
 }

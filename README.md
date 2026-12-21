@@ -219,7 +219,7 @@ The building blocks are also usable from code:
 
 **Capacity sweeps:** `capacitySweep` runs a scenario at a range of offered loads and seeds, finds the knee and names the bottleneck; `CapacityCurve` (in `openflow3d/react`) draws it. See [Capacity sweeps](docs/capacity.md).
 
-**AI assistants:** `openflow3d-mcp` is an MCP server, so Claude, Copilot and others can validate, run, compare and size scenarios. `claude mcp add openflow3d -- npx -y -p openflow3d@next openflow3d-mcp` adds it with all 20 tools. See [AI assistants](docs/ai.md).
+**AI assistants:** `openflow3d-mcp` is an MCP server, so Claude, Copilot and others can validate, run, compare and size scenarios. `claude mcp add openflow3d -- npx -y -p openflow3d@next openflow3d-mcp` adds it with all 21 tools. See [AI assistants](docs/ai.md).
 
 ## Equipment
 
@@ -244,8 +244,10 @@ These entry points are new and may change between releases. They are on npm in 1
 - `openflow3d/data`: event logs for process-mining tools, distributions fitted to real logs, calibration and shadow mode against a live system ([live data](docs/data.md)).
 - `openflow3d/synth`: labelled images of the 3D view (ids, COCO datasets) for training camera detection and segmentation models ([synthetic data](docs/synth.md)).
 - `openflow3d/delivery`: multi-stop delivery load plans, unloaded stop by stop, with rehandles counted per stop, pallet and compartment; `openflow3d deliver` on the command line ([delivery routes](docs/delivery.md)).
+- `openflow3d/energy`: the electricity a run uses and its CO₂, by kind and by piece of equipment, per load and per order line, with a power curve and its peak, from a grid carbon intensity and price by hour of day; generic default figures to replace with your own; `openflow3d energy` on the command line ([energy and CO₂](docs/energy.md)). On main, not yet on npm.
 - `openflow3d/cinema`: films of a simulation that seek and capture frame by frame: camera paths and tours, trucks that reverse onto a dock, a dollhouse cutaway, a yard and a furnished hall, people, sky and weather, your own theme and models; `openflow3d build --cinema film.json` on the command line ([cinema](docs/cinema.md)).
 - `openflow3d/operations`: how a site is run, as a file beside the scenario: booked trucks with no-shows and times to leave by, a yard shared by several doors, doors that unload and load the same truck, people picking orders from racks, and orders released in waves for the truck they were promised, and forklifts that need drivers and charging; `openflow3d run --operations` on the command line ([operations](docs/operations.md)). On main, not yet on npm.
+- `openflow3d/xr`: a `FlowView` in a VR headset (stand in the site, teleport, point at things, ride along) or on a real table in AR, loaded only when a page asks for it ([VR and AR](docs/xr.md)). On main, not yet on npm; not yet tried on a real headset.
 
 ## Accessibility and translation
 
