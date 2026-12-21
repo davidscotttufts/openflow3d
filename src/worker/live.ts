@@ -330,6 +330,9 @@ export class WorkerTimeline extends Timeline<BuiltScenario> {
    * step on show exactly.
    */
   get info(): LiveInfo | null {
+    // The picture can step back (a seek, or a snapshot taken for an earlier step):
+    // never hand out info for a step the picture hasn't reached.
+    if (this.shownInfo && this.mirror && this.shownInfo.step > this.mirror.stepCount) this.showInfo();
     return this.shownInfo;
   }
 
@@ -805,7 +808,12 @@ export class WorkerTimeline extends Timeline<BuiltScenario> {
     const step = this.mirror.stepCount;
     let pick: LiveInfo | null = null;
     for (const i of this.infos) if (i.step <= step) pick = i;
-    if (!pick || pick === this.shownInfo) return;
+    if (!pick) {
+      // Nothing at or before the step on show: drop info that is now ahead of the picture.
+      if (this.shownInfo && this.shownInfo.step > step) this.shownInfo = null;
+      return;
+    }
+    if (pick === this.shownInfo) return;
     this.shownInfo = pick;
     const sim = this.mirror;
     // Heat values into the monitor the view reads (its maps are the ones heat() returns).
