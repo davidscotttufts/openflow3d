@@ -1002,6 +1002,8 @@ export class Track implements FlowNode {
         );
       }
   }
+  /** Whether it has warned of a load longer than itself. */
+  private shortWarned = false;
 
   private readonly bendFlags: boolean[] = [];
 
@@ -1068,7 +1070,8 @@ export class Track implements FlowNode {
     const exits = this.exits;
     if (!exits.length || this.router) return null;
     if (exits.length === 1) return exits[0] as FlowNode;
-    if (!load.dest) return exits.find((e) => !e.down) ?? null;
+    // The same fallbacks as Simulation.route: the clearance checks need the exit a load really takes.
+    if (!load.dest) return exits.find((e) => !e.down) ?? (exits[0] as FlowNode);
     const dist = this.sim.distancesTo(load.dest);
     let best: FlowNode | null = null;
     let bestD = Infinity;
@@ -1079,7 +1082,8 @@ export class Track implements FlowNode {
         bestD = d;
       }
     }
-    return best;
+    // Every way to the destination down: the load takes the first exit that is up (see Simulation.route).
+    return best ?? exits.find((e) => !e.down) ?? null;
   }
 
   /** How far before its end (m) loads on this track take part in merges and junctions (3 m, or more where a merge reaches further). */
@@ -1137,6 +1141,14 @@ export class Track implements FlowNode {
 
   accept(load: Load): void {
     this.noteSize(load);
+    // A load longer than the belt reaches over both its ends, where the clearance checks of the belts
+    // before and after don't look: it can touch their loads.
+    if (!this.shortWarned && load.length > this.path.length + 1e-6) {
+      this.shortWarned = true;
+      this.sim.warn(
+        `Track "${this.id}" is ${+this.path.length.toFixed(2)} m long, shorter than the ${+load.length.toFixed(2)} m load ${load.id} on it: a load reaching over both its ends can touch loads on the belts before and after. To fix the layout, make "${this.id}" at least ${+load.length.toFixed(2)} m long`,
+      );
+    }
     load.holder = this;
     load.s = 0;
     load.movedStep = this.sim.stepCount;

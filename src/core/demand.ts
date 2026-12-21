@@ -246,8 +246,8 @@ export interface PickReleaseOptions {
   /**
    * How the built-in rule picks among aisles whose retrieval queues are equally
    * short (usually all of them, as retrievals start at once): `'rotate'`
-   * (default) starts each choice one aisle further on, which spreads the work
-   * over all of them; `'first'` (the default in 1.0-rc.8 and earlier) takes
+   * (default) starts each choice at the aisle after the one that served the
+   * last line, which spreads the work over the aisles that hold the item; `'first'` (the default in 1.0-rc.8 and earlier) takes
    * them in `storage` order, which concentrates work on the first aisles when
    * every aisle stocks every SKU. A `policy.aisles` overrides both.
    */
@@ -489,11 +489,14 @@ export class PickRelease {
   }
 
   private request(line: OrderLine, st: Station): boolean {
-    // The aisle with the shortest retrieval queue that has the SKU; ties
-    // starting one aisle further on each time, or (aisleChoice 'first') in storage order.
-    let up = [...this.opts.storage].filter((a) => !a.down);
+    // The aisle with the shortest retrieval queue that has the SKU; ties starting at the aisle after the
+    // last one that served a line, or (aisleChoice 'first') in storage order. Moving on past the aisle
+    // that served, not by one each time, keeps the turns even when only some aisles hold the item.
+    const all = this.opts.storage;
+    let up = [...all].filter((a) => !a.down);
     if (this.opts.aisleChoice !== 'first' && up.length > 1) {
-      const k = this.turn++ % up.length;
+      const from = this.turn % all.length;
+      const k = Math.max(0, up.findIndex((a) => all.indexOf(a) >= from));
       up = [...up.slice(k), ...up.slice(0, k)];
     }
     let aisles = up.sort((a, b) => a.pendingRetrievals().length - b.pendingRetrievals().length);
@@ -507,6 +510,7 @@ export class PickRelease {
     for (const a of aisles) {
       const tote = a.retrieveWhere((l) => this.skuOf(l) === line.sku, st.id);
       if (tote) {
+        this.turn = all.indexOf(a) + 1;
         this.lineOf.set(tote, line);
         this.stationOf.set(tote, st);
         this.aisleOf.set(tote, a);
