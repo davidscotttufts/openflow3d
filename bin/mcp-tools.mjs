@@ -1326,13 +1326,17 @@ const toolHandlers = {
     } catch (e) {
       throw e instanceof EnergyModelError ? named(e, a.energyPath === undefined ? 'energy' : `energyPath "${a.energyPath}"`) : e;
     }
+    const duration = endOf(a.duration, spec);
+    // As the command line says: a run shorter than half a step measures nothing.
+    const dt = spec.dt ?? 0.02;
+    if (Math.round(duration / dt) < 1) throw new Error(`duration: ${duration} s is less than half a step (dt ${dt} s): nothing would run`);
     let r;
     try {
       r = energyOfScenario(spec, {
         ...energy,
         ...(operations !== undefined && { operations }),
         ...(a.seed !== undefined && { seed: a.seed }),
-        duration: endOf(a.duration, spec),
+        duration,
         ...(a.carbon !== undefined && { carbon: a.carbon }),
         ...(a.price !== undefined && { price: a.price }),
       });
@@ -1342,10 +1346,13 @@ const toolHandlers = {
     const rep = r.report;
     const top = [...rep.equipment].sort((x, y) => y.kWh - x.kWh || (x.id < y.id ? -1 : 1)).slice(0, a.top ?? 10);
     const roundAll = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, typeof v === 'number' ? round(v) : v]));
+    const streams = spec.streams ?? 'separate';
     return {
       scenario: r.scenario,
       seed: r.seed,
       simulated: r.duration,
+      streams,
+      [RUN]: { seed: r.seed, duration: r.duration, streams },
       kWh: round(rep.kWh),
       byKind: roundAll(rep.byKind),
       byState: roundAll(rep.byState),
