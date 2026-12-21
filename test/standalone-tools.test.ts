@@ -119,7 +119,7 @@ describe('what openflow3d-tools.js takes from the OpenFlow3D global', () => {
   it('the registry and _three hold exactly their declared names', async () => {
     const registry: Record<keyof OpenFlow3DToolsRegistry, true> = { scenarioJsonSchema: true, layoutToScenario: true, dxfToLayout: true, dxfLayers: true, parseDxf: true, conveyorGraph: true, graphToScenario: true, staticChecks: true, validateKpis: true, exportUSDZ: true, flattenForExport: true, inspectGltf: true, formatReport: true, writeGlb: true, boxMesh: true, recordStates: true, summarizeStates: true, statesCSV: true, stateSummaryCSV: true };
     expect(Object.keys(registry).sort()).toEqual(Object.values(tools.TOOLS_OUT as Record<string, string[]>).flat().sort());
-    const three: Record<keyof SharedThree, true> = { BufferAttribute: true, Color: true, DoubleSide: true, Group: true, InstancedMesh: true, Matrix4: true, Mesh: true, MeshStandardMaterial: true, NoColorSpace: true, PropertyBinding: true, SkinnedMesh: true, Vector3: true, Vector4: true };
+    const three: Record<keyof SharedThree, true> = { BufferAttribute: true, Color: true, DoubleSide: true, Group: true, InstancedMesh: true, Matrix4: true, Mesh: true, MeshStandardMaterial: true, NoColorSpace: true, PropertyBinding: true, SkinnedMesh: true, Vector3: true, Vector4: true, WebGLRenderer: true };
     const { _three } = await import('../src/standalone/global.js');
     expect(Object.keys(_three).sort()).toEqual(Object.keys(three).sort());
     if (distFresh()) {

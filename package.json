@@ -56,6 +56,10 @@
       "types": "./dist/delivery/index.d.ts",
       "import": "./dist/delivery/index.js"
     },
+    "./energy": {
+      "types": "./dist/energy/index.d.ts",
+      "import": "./dist/energy/index.js"
+    },
     "./cinema": {
       "types": "./dist/cinema/index.d.ts",
       "import": "./dist/cinema/index.js"
@@ -75,6 +79,26 @@
     "./operations/three": {
       "types": "./dist/operations/three.d.ts",
       "import": "./dist/operations/three.js"
+    },
+    "./editor": {
+      "types": "./dist/editor/index.d.ts",
+      "import": "./dist/editor/index.js"
+    },
+    "./editor/three": {
+      "types": "./dist/editor/three.d.ts",
+      "import": "./dist/editor/three.js"
+    },
+    "./editor/react": {
+      "types": "./dist/editor/react/index.d.ts",
+      "import": "./dist/editor/react/index.js"
+    },
+    "./xr": {
+      "types": "./dist/xr/index.d.ts",
+      "import": "./dist/xr/index.js"
+    },
+    "./share": {
+      "types": "./dist/share/index.d.ts",
+      "import": "./dist/share/index.js"
     },
     "./standalone/*": "./dist/standalone/*"
   },
@@ -172,6 +196,7 @@
   "bin": {
     "openflow3d": "./bin/openflow3d.mjs",
     "openflow3d-mcp": "./bin/openflow3d-mcp.mjs",
-    "openflow3d-env": "./bin/openflow3d-env.mjs"
+    "openflow3d-env": "./bin/openflow3d-env.mjs",
+    "openflow3d-share": "./bin/openflow3d-share.mjs"
   }
 }

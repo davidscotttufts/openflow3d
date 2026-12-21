@@ -12,15 +12,16 @@ forklifts), docks, palletizers and walking crews. A plant is described as **scen
 (`schema/scenario-v1.json`), simulated headless or in a Web Worker, and drawn with three.js. The
 same scenario and seed always give the same run.
 
-The npm package is `openflow3d` (prerelease tag `@next`). It ships three binaries:
+The npm package is `openflow3d` (prerelease tag `@next`). It ships four binaries:
 
 | Binary | File | What it does |
 |---|---|---|
-| `openflow3d` | `bin/openflow3d.mjs` | `validate`, `check` (validate + run + sanity checks), `run`, `compare`, `prove` and `verify` (the evidence for a scenario's figures, see docs/proof.md), `size` (stations for a demand), `equip` (set nodes from OpenEBF equipment records), `schema`, `build` (one self-contained HTML page), `import` (DXF → scenario; `--list-layers`), `assets inspect`, `assets optimize`, `models add` (write a models.json entry), `deliver` (rehandles of a multi-stop delivery load plan, see docs/delivery.md) |
+| `openflow3d` | `bin/openflow3d.mjs` | `validate`, `check` (validate + run + sanity checks), `run`, `compare`, `prove` and `verify` (the evidence for a scenario's figures, see docs/proof.md), `size` (stations for a demand), `equip` (set nodes from OpenEBF equipment records), `schema`, `build` (one self-contained HTML page), `import` (DXF → scenario; `--list-layers`), `assets inspect`, `assets optimize`, `models add` (write a models.json entry), `deliver` (rehandles of a multi-stop delivery load plan, see docs/delivery.md), `energy` (electricity and CO₂ of a run, see docs/energy.md) |
 | `openflow3d-mcp` | `bin/openflow3d-mcp.mjs` | MCP server (stdio): schema, validate, run, compare, sweeps, checks, optimise, `agent_step` |
 | `openflow3d-env` | `bin/openflow3d-env.mjs` | JSON-lines environment server for reinforcement learning (used by `python/openflow3d-gym`) |
+| `openflow3d-share` | `bin/openflow3d-share.mjs` (server in `bin/share-relay.mjs`) | Relay for shared viewing (`openflow3d/share`, docs/share.md): Server-Sent Events and POST, Node standard library only, listens on 127.0.0.1 |
 
-All three run the **built** library in `dist/`, so run `npm run build` before using them from a clone.
+All four run the **built** library in `dist/`, so run `npm run build` before using them from a clone.
 
 ## Repository layout
 
@@ -35,6 +36,8 @@ All three run the **built** library in `dist/`, so run `npm run build` before us
 | `src/assets/` | `inspectGltf`, `writeGlb`, `boxMesh` (no three.js) |
 | `src/cinema/` | films of a simulation (`openflow3d/cinema`, experimental): camera paths, docking trucks, cutaway, yard and hall, people, sky, look, themes and model files by key, cinema scripts. `script.ts`, `theme.ts` and `look.ts` hold no three.js (the CLI loads them). Everything is a pure function of t: never add up frame times. docs/cinema.md |
 | `src/operations/` | how a site is run (`openflow3d/operations`, experimental): booked trucks (`dock-door.ts`, a `TruckDock` through its protected hooks), yards, pick areas, shipping plans, fleets with drivers and batteries (`managed-fleet.ts`, a `Fleet` through its protected hooks), and their file beside the scenario. Only `three.ts` (`openflow3d/operations/three`) imports three.js. New operations features go here, not in the scenario format. docs/operations.md |
+| `src/editor/` | the layout editor (`openflow3d/editor`, experimental): `model.ts` and `edits.ts` hold the state, edits, undo and redo with no DOM (tested in Node); `three.ts` (`openflow3d/editor/three`) is the page part over a `FlowView`; `react/` the component. Its no-bundler script is `openflow3d-editor.js`. docs/editor.md |
+| `src/energy/` | electricity and CO₂ of a run (`openflow3d/energy`, experimental): the model and default figures (`model.ts`), the meter that reads the engine step by step (`meter.ts`), runs and comparisons (`run.ts`). It only reads: no simulation result changes. docs/energy.md |
 | `src/live/` | live controller data (`openflow3d/live`, experimental): `LiveConveyor` drives (mirror) or checks (shadow) conveyors, machines and stations from PLC gateway messages, a mapping file from tag names to scenario ids, recordings and `ControllerReplay`. No three.js. docs/live-conveyor.md |
 | `src/embed/`, `src/worker/`, `src/standalone/`, `src/synth/` | iframe embedding, worker pool, standalone bundles, synthetic camera data |
 | `bin/` | CLI, MCP server (`mcp-tools.mjs` holds the tools), env server, page builder (`build-scene.mjs`) |
@@ -110,7 +113,7 @@ From npm instead of a clone, prefix with `npx -p openflow3d@next` (e.g. `npx -p 
    (see [docs/api.md](docs/api.md)).
 4. **Core stays headless.** `src/core` and `src/scenario` import no DOM and no three.js.
 5. **Bundle budgets.** `scripts/standalone-budgets.mjs` holds gzip budgets per standalone bundle
-   (`openflow3d.js`, `openflow3d-tools.js`, `scene.js`, `scene-evidence.js`, `scene-cinema.js`, `openwop-viewer.js`, `mcp-app.js`, `view.js`, `worker.js`); `npm run build`
+   (`openflow3d.js`, `openflow3d-tools.js`, `openflow3d-editor.js`, `scene.js`, `scene-evidence.js`, `scene-cinema.js`, `openwop-viewer.js`, `mcp-app.js`, `view.js`, `worker.js`); `npm run build`
    prints each one's headroom and fails when one is exceeded, and a test warns when one is within 2 KiB.
 6. **Generated files are committed and must be up to date.** If you touch `src/scenario/schema.ts` or an
    example `.ts`, run `npm run scenarios` and commit `schema/scenario-v1.json`. The same goes for
@@ -138,6 +141,7 @@ From npm instead of a clone, prefix with `npx -p openflow3d@next` (e.g. `npx -p 
 | Equipment and scenario node types | [docs/equipment.md](docs/equipment.md), [schema/scenario-v1.json](schema/scenario-v1.json) |
 | Scenario patterns to copy | [docs/cookbook/README.md](docs/cookbook/README.md) |
 | Importing CAD / layouts | [docs/import.md](docs/import.md) |
+| Editing a layout by hand | [docs/editor.md](docs/editor.md) |
 | 3D models and slots | [docs/assets.md](docs/assets.md) |
 | Policies | [docs/policies.md](docs/policies.md) |
 | Simulation agents (forklifts, crews: not coding agents), replay, language-model deciders | [docs/agents.md](docs/agents.md) |

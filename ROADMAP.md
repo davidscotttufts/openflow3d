@@ -294,11 +294,31 @@ Status: stages A to E are built. The engine's part is an entry point of its own,
   - [x] Mirror mode: the model follows the plant (equipment down and up with the reason, loads put where sensors see them, routes as reported); shadow mode: alarms when a zone or a fault differs for too long, and throughput drift through `ShadowTwin`
   - [x] Order by sequence number per source; duplicates, late, malformed and unknown messages counted and kept with the reason, never thrown; size caps (`CONTROLLER_LIMITS`)
   - [x] Over `connectMqtt` or any callback (`live.handler()`, `live.feed()`); recorded streams replayed deterministically (`ControllerReplay`), an invented example site with five minutes of data, a replay script and a 3D example page
-- VR/XR walkthroughs
-- Shared multiplayer viewing
+- [x] Shared multiplayer viewing (`openflow3d/share`, experimental): only the shared state travels, never positions
+  - `ShareSession`: one clock for everyone (kept by the presenter or the smallest id, offsets measured by ping, commands applied in order), late joiners seek to the shared time, drift steered back within 100 ms of playback without jumps
+  - Presenter mode (others follow camera, view, selection, heat map, labels) and free mode; follow the presenter, bring everyone here, hand over; refuses a room with another scenario
+  - `attachView` for a `FlowView`, with the other viewers as markers where they look; who is there in `peers`
+  - Presenter lock: no one else takes over or ends presenting; hand-over keeps it
+  - Transports: `broadcastChannelTransport`, `callbackTransport` (any WebSocket or app channel), `relayTransport` and the `openflow3d-share` relay (Node only, no dependencies, stores nothing, localhost by default, optional access token from a file or the environment)
+  - Strict message checks and limits, dropped messages counted; `examples/browser/share.html`, docs/share.md
+- [x] VR/XR walkthroughs (`openflow3d/xr`, experimental; tested against a fake WebXR device, not yet on a real headset)
+  - [x] `enterXR` / `exitXR` on the view's own WebGL renderer, loaded on demand; `xrSupport` says plainly when WebXR is missing; WebGPU views refused with a clear message
+  - [x] VR at eye height: teleport (controller or hand ray, comfort fade), snap turn, no smooth motion by default, life size or tabletop
+  - [x] AR tabletop: the site on a real table, placed by hit testing or in front of the viewer
+  - [x] Picking and an inspector panel as with the mouse; riding along in steps; a menu for play, pause, speed, scale, ride and exit
+  - [x] The simulation's own clock in XR frames (same picture as `renderAt(t)`); the view restored exactly on exit or dispose
 - AI scenario assistant ("what happens if order volume doubles at 2 pm?"): the MCP server is done; more in v1.x above
-- Drag-and-drop layout editor (import from DXF and JSON layouts is done: `openflow3d import`)
-- Energy and CO₂ model
+- [x] Drag-and-drop layout editor (import from DXF and JSON layouts is done: `openflow3d import`): `openflow3d/editor`, experimental (docs/editor.md)
+  - [x] The editor's model as plain TypeScript with no DOM (`LayoutModel`, `applyEdit`): edits as data, undo and redo, grid snapping, joining track ends, merges and diverts, problems tied to the item and field, export; load and export with no change gives an equal scenario for every example
+  - [x] In the browser (`mountLayoutEditor`, `<LayoutEditor>` in `openflow3d/editor/react`): a FlowView in plan view under the plan, a palette of every node type, tracks drawn with straight runs and arcs, a properties panel from the scenario schema, keyboard use, and Run to play the edited layout in the same place
+  - [x] A script of its own for pages without a bundler (`openflow3d-editor.js`, on top of `openflow3d.js`) and an offline example page (`examples/browser/editor.html`)
+- [x] Energy and CO₂ model (`openflow3d/energy`, experimental; docs/energy.md)
+  - A power model per kind of equipment: watts busy, driving, idle and on standby, joules per load, per metre and per lift; generic default figures, marked as assumptions, overridable by kind, node and part, and checked with errors that name the problem
+  - A meter (`recordEnergy`) that reads what the engine records (states, busy time, distance driven and walked, tasks begun) and changes no result
+  - kWh in all, by kind and by equipment, per load and per order line; a power curve with its peak; the share used while nothing was being done
+  - Grid carbon intensity and price as one figure or 24 by hour of day: kg CO₂ and cost, in all and over time
+  - Battery vehicles of an operations fleet paid for at the charger, with its efficiency, and not counted twice; a warning when the battery model and the vehicle figures differ by more than 2×
+  - `openflow3d energy` (summary, `--json`, `--csv`), the MCP tool `energy_report`, and `replicateEnergy` / `compareEnergy` for the energy effect of a change
 
 ## Non-goals
 

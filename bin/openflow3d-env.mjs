@@ -13,6 +13,8 @@
 //      "candidates": [[...], ...], "seeds": [1, 2, 3], "duration": 3600, "objective": "<KPI name>", "maximize": false}}
 //   -> one { values, objective, perSeed, kpis } per candidate (same seeds for all: common random numbers)
 // create and evaluate also take "operations" ({...} | "path.json"), the file the scenario is run with.
+// A path must name a regular file no bigger than OPENFLOW3D_ENV_MAX_REQUEST_MB: a device (/dev/zero),
+// a pipe or a folder is refused before it is read.
 // Errors: {"id": n, "error": {"message": "..."}}. Many environments per process.
 // Requests are answered one at a time, in the order they arrive.
 // The protocol is experimental and may change in a minor release.
@@ -66,7 +68,7 @@ let seq = 0;
 const pending = new Map(); // seq -> { resolve }
 
 function start() {
-  const w = new Worker(new URL('./env-worker.mjs', import.meta.url), { resourceLimits: { maxOldGenerationSizeMb: LIMITS.memoryMb } });
+  const w = new Worker(new URL('./env-worker.mjs', import.meta.url), { resourceLimits: { maxOldGenerationSizeMb: LIMITS.memoryMb }, workerData: { maxFileMb: LIMITS.requestMb } });
   w.on('message', (m) => {
     const p = pending.get(m.seq);
     if (!p) return;
