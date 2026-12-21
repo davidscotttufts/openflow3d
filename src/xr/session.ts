@@ -105,9 +105,15 @@ const KEYS = ['mode', 'scale', 'tableSize', 'snapAngle', 'fade', 'smoothMove', '
 const RIDE_KEYS = ['motion', 'stepDistance', 'turns'];
 /** Walking pace of the optional smooth movement, m/s. */
 const SMOOTH_PACE = 1.4;
+/** How far below the eyes a table starts, metres (tableInFront's default). */
+const TABLE_BELOW_EYES = 0.55;
 /** Furthest a teleport reaches, metres. */
 const REACH = 30;
 const active = new WeakMap<FlowView, XRWalkthrough>();
+/** Views whose session is being requested (between the button press and the session). */
+const starting = new WeakSet<FlowView>();
+/** Every menu action, whether or not it is on the menu now. */
+const MENU_ACTIONS: Record<XRMenuAction, true> = { play: true, pause: true, slower: true, faster: true, turnLeft: true, turnRight: true, lifeSize: true, tabletop: true, ride: true, stopRide: true, exit: true };
 
 const num = (k: string, v: unknown, min: number, max: number, dflt: number): number => {
   if (v === undefined) return dflt;
@@ -181,6 +187,8 @@ export async function enterXR(view: FlowView, options: XROptions = {}): Promise<
   const I = internals(view);
   if (I.disposed) throw new Error('enterXR: the view has been disposed; make a new FlowView');
   if (active.has(view)) throw new Error('enterXR: this view is already in an XR session (call exitXR(view) first)');
+  // A second press while the first is still starting: the device would refuse it with a misleading reason.
+  if (starting.has(view)) throw new Error('enterXR: this view is already starting an XR session');
   warnUnknownKeys((m) => console.warn(`openflow3d: ${m}`), 'enterXR', options, KEYS);
   const strings = resolveXRStrings(options.strings);
   const mode = options.mode ?? 'vr';
@@ -230,13 +238,16 @@ export async function enterXR(view: FlowView, options: XROptions = {}): Promise<
   // No support check first: a browser starts a session only close to the button press.
   const kind = mode === 'vr' ? 'immersive-vr' : 'immersive-ar';
   let session: XRSession;
+  starting.add(view);
   try {
     session = await sys.requestSession(kind, { optionalFeatures: ['local-floor', 'hand-tracking', ...(mode === 'ar' ? ['hit-test'] : [])] });
   } catch (e) {
+    starting.delete(view);
     const why = (e as { name?: string })?.name === 'SecurityError' ? `${strings.noMode(mode)} (${(e as Error).message || 'it must be started from a button press'})` : strings.noMode(mode);
     view.announce(why);
     throw new Error(`enterXR: ${why}`, { cause: e });
   }
+  starting.delete(view);
   if (I.disposed) {
     await session.end().catch(() => {});
     throw new Error('enterXR: the view was disposed while the session was starting');
@@ -551,9 +562,10 @@ class XRWalkthrough implements FlowXR {
 
   /** Press a menu button (as pointing at it and pulling the trigger does). Returns false when the button does nothing now. */
   press(action: XRMenuAction): boolean {
+    if (typeof action !== 'string' || !Object.hasOwn(MENU_ACTIONS, action)) throw new RangeError(`FlowXR.press: no menu button "${String(action)}"`);
     const b = menuButtons(this.menuState()).find((x) => x.action === action);
-    if (!b) throw new RangeError(`FlowXR.press: no menu button "${String(action)}"`);
-    if (!b.enabled) return false;
+    // A real action not on the menu now (Play while playing, Life size at life size): it does nothing.
+    if (!b?.enabled || this.done) return false;
     const t = this.view.strings;
     switch (action) {
       case 'play':
@@ -854,6 +866,8 @@ class XRWalkthrough implements FlowXR {
     const headScene = rigToScene(this.rigValue, this.head);
     const f = this.forwardScene();
     const front = tableInFront(headScene, f);
+    // AR on a 'local' space: no floor is known (the rig stays at the head's start), so no clamp above it either.
+    if (this.mode === 'ar' && this.lift > 0) front.at.y = headScene.y - TABLE_BELOW_EYES;
     this.table = tabletopFit(this.bounds, at ?? front.at, this.cfg.tableSize, front.yaw);
     this.applyTable();
   }
@@ -935,6 +949,8 @@ class XRWalkthrough implements FlowXR {
     }
     // The simulation's clock, as the view's own loop runs it; seek() draws the frame (paused, the view draws on seek).
     const sim = view.sim;
+    // A seek from the page since the last frame (back on a Timeline, or ahead): count on from there.
+    if (this.shownTime >= 0 && Math.abs(view.time - this.shownTime) > sim.dt / 2) this.clock.start(time, view.time);
     const t = this.clock.target(time, sim, view.speed, this.I.maxStepsPerFrame);
     this.inFrame = true;
     try {
@@ -943,9 +959,12 @@ class XRWalkthrough implements FlowXR {
       this.inFrame = false;
     }
     this.clock.settle(view.sim);
+    this.shownTime = view.time;
   }
 
   private lastTime = -1;
+  /** The simulation time the last XR frame showed (-1 before the first). */
+  private shownTime = -1;
 
   /** Thumbsticks: snap turns, and smooth movement when it is on; `dt` real seconds since the last frame. */
   private readSticks(dt: number): void {

@@ -65,7 +65,7 @@ The 3D view under the plan is rebuilt a moment after each change (`settle`, defa
 - **Place:** drag an item from the palette onto the plan, or click it to place it in the middle of the view. A **source** dropped on the start of a track feeds it. A **sink** or **station** dropped on the end of a track becomes its exit, half a metre past the end and facing along it; a station dropped on a track's start feeds that track.
 - **Move:** drag an item. It moves in grid steps.
 - **Draw a track:** choose Draw track, click where it starts, then click each point it runs to. Hold Shift for an arc that leaves the way the track is going (arcs turn in whole 15° steps). Double-click or press Enter to finish, Escape to stop. A track started on the end of another track (or on a station's out side) continues it and is joined to it. A track finished on another's start (or on a station's or sink's in side) leads into it.
-- **Join tracks:** drag the end of a track (the filled dot) onto the start of another (the hollow dot). The end snaps onto it within `snapRadius` (default 0.6 m) and the first track then leads into the second. Dragging a start onto another track's end joins them the other way. Two exits make a divert; two tracks into one make a merge.
+- **Join tracks:** drag the end of a track (the filled dot) onto the start of another (the hollow dot). The end snaps onto it within `snapRadius` (default 0.6 m) and the first track then leads into the second. Dragging a start onto another track's end joins them the other way. Only where the end is let go counts: passing over a port on the way joins nothing. The rest of the track stays where it is (a moved start bends the first run so the track still meets its next part facing the same way). Two exits make a divert; two tracks into one make a merge.
 - **Pan and zoom:** drag the empty floor (or use the middle button, or Alt+drag) to pan; the mouse wheel zooms about the pointer. A click on empty floor clears the selection.
 
 ## Editing with the keyboard
@@ -102,7 +102,7 @@ Run builds the edited scenario and plays it in the same place, in the same plan 
 
 ## The model
 
-`LayoutModel` (from `openflow3d/editor`) is the editor without a page. Every change is an `Edit`, plain data: `add`, `remove`, `set`, `move`, `rotate`, `moveEnd`, `extend`, `connect`, `disconnect` and `scenario`. `applyEdit(scenario, edit)` gives a new scenario and leaves the old one as it was. The model keeps the steps for undo and redo, and `history` lists them as labels and edits, so replaying them on the loaded scenario gives the current one.
+`LayoutModel` (from `openflow3d/editor`) is the editor without a page. Every change is an `Edit`, plain data: `add`, `remove`, `set`, `move`, `rotate`, `moveEnd`, `extend`, `connect`, `disconnect` and `scenario`. `applyEdit(scenario, edit)` gives a new scenario and leaves the old one as it was. The model keeps the steps for undo and redo, and `history` lists them as labels and edits, so replaying them on the loaded scenario gives the current one. That holds while there have been at most `historyLimit` steps (default 500): past that, the oldest steps are dropped and can no longer be replayed or undone.
 
 Load a scenario, change nothing, and `exportScenario()` is equal to it, with its keys in the same order (a test checks this for every example scenario and every cookbook pattern). An edit changes only what it is about.
 

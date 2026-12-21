@@ -102,6 +102,20 @@ describe('parseShareMessage', () => {
     expect(parseShareMessage({ ...wide, name: 'x'.repeat(5000) })).toMatchObject({ ok: false, reason: 'oversized' });
     expect(parseShareMessage(JSON.stringify({ ...base, type: 'bye' }), { maxMessageBytes: 20 })).toMatchObject({ ok: false, reason: 'oversized' });
   });
+
+  it('the largest valid message (a look with a long rider) is about 1.2 KB, as the limit check says', async () => {
+    const n = -1.2345678901234567e-7;
+    const v = [n, n, n];
+    const big = { ...base, from: 'x'.repeat(32), type: 'look', summon: false, view: 'orbit', camera: { position: v, target: v, zoom: 1.2345678901234567e-7 }, selected: Number.MAX_SAFE_INTEGER, heat: 'utilisation', labels: false, rider: '\u0001'.repeat(128) };
+    const text = JSON.stringify(big);
+    const bytes = new TextEncoder().encode(text).length;
+    expect(bytes).toBeGreaterThan(1100);
+    expect(bytes).toBeLessThanOrEqual(1300);
+    expect(parseShareMessage(text, { maxMessageBytes: 1300 }).ok).toBe(true);
+    expect(parseShareMessage(text, { maxMessageBytes: 512 })).toMatchObject({ ok: false, reason: 'oversized' });
+    const { checkShareLimits } = await import('../src/share/protocol.js');
+    expect(() => checkShareLimits('x', { maxMessageBytes: 100 })).toThrow(/at least 512 \(and at least 1300 to take every valid message: a look with a long rider can be about 1.2 KB\)/);
+  });
 });
 
 describe('transports', () => {

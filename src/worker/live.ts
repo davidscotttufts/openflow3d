@@ -183,7 +183,7 @@ const isWorker = (w: unknown): w is WorkerLike | NodeWorkerLike =>
 
 function positive(name: string, v: unknown, max: number): number | undefined {
   if (v === undefined) return undefined;
-  if (!(typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= max)) throw new RangeError(`WorkerTimeline: ${name} must be a number from 0 to ${max}, got ${JSON.stringify(v)}`);
+  if (!(typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= max)) throw new RangeError(`WorkerTimeline: ${name} must be a number from 0 to ${max}, got ${typeof v === 'number' ? String(v) : JSON.stringify(v)}`);
   return v;
 }
 
@@ -345,7 +345,12 @@ export class WorkerTimeline extends Timeline<BuiltScenario> {
     return this.built ?? super.context;
   }
 
-  /** The time on show. */
+  /**
+   * The time on show. Just after a `seek` it is already the time sought,
+   * while the loads, `sim.stepCount` and `info` are still those of the
+   * picture before, until the first snapshot of the new run arrives (await
+   * `ready()` for it).
+   */
   override get time(): number {
     return this.mirror?.time ?? 0;
   }
@@ -441,9 +446,10 @@ export class WorkerTimeline extends Timeline<BuiltScenario> {
   }
 
   set speed(v: number) {
-    if (!(typeof v === 'number' && Number.isFinite(v) && v > 0 && v <= 1e6)) throw new RangeError(`WorkerTimeline: speed must be a number of simulated seconds per second, above 0 and at most 1000000, got ${JSON.stringify(v)}`);
+    if (!(typeof v === 'number' && Number.isFinite(v) && v > 0 && v <= 1e6)) throw new RangeError(`WorkerTimeline: speed must be a number of simulated seconds per second, above 0 and at most 1000000, got ${typeof v === 'number' ? String(v) : JSON.stringify(v)}`);
+    this.assertLive('speed');
     this.speedValue = v;
-    if (this.playingValue && !this.disposed) this.send({ of3dLive: 1, type: 'speed', epoch: this.epoch, speed: v });
+    if (this.playingValue) this.send({ of3dLive: 1, type: 'speed', epoch: this.epoch, speed: v });
   }
 
   /** Simulation time of the newest snapshot here (the worker may be further on). */
@@ -454,7 +460,10 @@ export class WorkerTimeline extends Timeline<BuiltScenario> {
   /**
    * Resolves when the worker has reached the last time it was sent to (by
    * `seek`, `reset` or a view) and that snapshot and its `info` are here.
-   * Rejects if the worker fails or the timeline is disposed.
+   * While the worker runs on its own clock (`play()`), it resolves at the
+   * first snapshot at or past that time whose `info` is here; the picture
+   * then moves on with the clock. Rejects if the worker fails or the
+   * timeline is disposed.
    */
   ready(): Promise<void> {
     if (this.error) return Promise.reject(this.error);
@@ -730,8 +739,8 @@ export class WorkerTimeline extends Timeline<BuiltScenario> {
       old.release();
     }
     this.flushFreed();
-    for (const fn of this.listeners.snapshot.slice()) fn(this);
     this.checkReady();
+    this.emit('snapshot', this);
   }
 
   /** Shared ring: take the slots the worker has published since the last look. */
@@ -776,8 +785,19 @@ export class WorkerTimeline extends Timeline<BuiltScenario> {
     if (this.infos.length > 16) this.infos.shift();
     for (const w of info.warnings) this.mirror.warn(w);
     this.showInfo();
-    for (const fn of this.listeners.info.slice()) fn(info);
     this.checkReady();
+    this.emit('info', info);
+  }
+
+  /** Call every listener of `event`; one that throws is reported and does not stop the others. */
+  private emit<K extends 'snapshot' | 'info'>(event: K, value: K extends 'info' ? LiveInfo : WorkerTimeline): void {
+    for (const fn of (this.listeners[event] as Listener<typeof value>[]).slice()) {
+      try {
+        fn(value);
+      } catch (e) {
+        console.error(`openflow3d: WorkerTimeline: ${event === 'info' ? 'an' : 'a'} "${event}" listener threw: ${e instanceof Error ? e.message : String(e)}`, e);
+      }
+    }
   }
 
   /** Make `info` the newest for a step at or before the one on show, and put its heat values and failures on the simulation the view draws. */
@@ -811,8 +831,10 @@ export class WorkerTimeline extends Timeline<BuiltScenario> {
         w.epoch = this.epoch;
         w.t = this.sentTarget;
       }
-      // Settled: the worker reached the target it was given and stopped there.
-      const ok = !!newest && newest.meta.settled === 1 && newest.meta.epoch === w.epoch && newest.meta.time + half >= w.t - 1e-9 && this.infos.some((i) => i.step === newest.meta.step);
+      const reached = (s: Snap) => s.meta.epoch === w.epoch && s.meta.time + half >= w.t - 1e-9 && this.infos.some((i) => i.step === s.meta.step);
+      // Settled: the worker reached the target it was given and stopped there. On its own clock it
+      // never stops: any snapshot at or past the target, with its info, will do.
+      const ok = this.playingValue ? this.snaps.some(reached) || (!!newest && reached(newest)) : !!newest && newest.meta.settled === 1 && reached(newest);
       if (ok) w.resolve();
       return !ok;
     });
