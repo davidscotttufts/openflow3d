@@ -664,6 +664,20 @@ describe('WorkerTimeline: options and commands', () => {
     expect(ahead).toBeGreaterThan(5);
   }, 60_000);
 
+  it('never hands out info for a step the picture has stepped back from', async () => {
+    const spec = liveStressScenario({ loops: 3, per: 20 });
+    const wt = new WorkerTimeline(spec, { worker: inProcess().worker, publishEvery: 0, infoEvery: 0 });
+    open.push(wt);
+    await wt.ready();
+    wt.seek(15);
+    await wt.ready();
+    expect(wt.info!.step).toBeGreaterThan(1);
+    // The picture steps back (as when a snapshot for an earlier step is put on show, which under
+    // CI load raced the info that was already showing): info must follow it, not stay ahead.
+    (wt as unknown as { mirror: { stepCount: number } }).mirror.stepCount = 1;
+    expect(wt.info === null || wt.info.step <= 1).toBe(true);
+  }, 60_000);
+
   it('the shared ring grows past 1,024 loads and still gives every load (shared)', async () => {
     const spec = liveStressScenario({ loops: 14, per: 100 });
     const wt = new WorkerTimeline(spec, { worker: inProcess().worker, transport: 'shared' });
