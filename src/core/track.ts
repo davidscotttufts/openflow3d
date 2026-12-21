@@ -977,6 +977,8 @@ export class Track implements FlowNode {
   }
 
   private readonly overWarned = new Set<Track>();
+  /** Whether it has warned of a load longer than itself. */
+  private shortWarned = false;
 
   private readonly bendFlags: boolean[] = [];
 
@@ -1114,6 +1116,14 @@ export class Track implements FlowNode {
 
   accept(load: Load): void {
     this.noteSize(load);
+    // A load longer than the belt reaches over both its ends, where the clearance checks of the belts
+    // before and after don't look: it can touch their loads.
+    if (!this.shortWarned && load.length > this.path.length + 1e-6) {
+      this.shortWarned = true;
+      this.sim.warn(
+        `Track "${this.id}" is ${+this.path.length.toFixed(2)} m long, shorter than the ${+load.length.toFixed(2)} m load ${load.id} on it: a load reaching over both its ends can touch loads on the belts before and after. To fix the layout, make "${this.id}" at least ${+load.length.toFixed(2)} m long`,
+      );
+    }
     load.holder = this;
     load.s = 0;
     load.movedStep = this.sim.stepCount;
