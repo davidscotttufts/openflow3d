@@ -1041,6 +1041,7 @@
     "BeforeAfter": "interface",
     "buildOperations": "function",
     "BuiltOperations": "interface",
+    "calibrateSite": "function",
     "Chance": "interface",
     "Change": "type",
     "ChangeResult": "interface",

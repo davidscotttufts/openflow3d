@@ -173,6 +173,30 @@ function dateMs(v: string): number {
   return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate(), d.getHours(), d.getMinutes(), d.getSeconds(), d.getMilliseconds());
 }
 
+/** A date written with slashes and the year last: 5/1/2026, 05/01/2026 07:42. */
+const SLASH_DATE = /^(\d{1,2})\/(\d{1,2})\/(\d{4}\b.*)$/;
+
+/**
+ * Whether a column of slash dates is day-first or month-first. One date with a
+ * first number over 12 (31/12/2026) makes the column day-first; one with a
+ * second number over 12 (12/31/2026) makes it month-first; both in one column
+ * is an error naming the two lines. When every date fits either order the
+ * column is read month-first, as the date parser reads it.
+ */
+function slashOrder(rows: readonly { cells: string[]; line: number }[], col: number): 'day' | 'month' {
+  let day: number | undefined;
+  let month: number | undefined;
+  for (const r of rows) {
+    const m = SLASH_DATE.exec(r.cells[col]?.trim() ?? '');
+    if (!m) continue;
+    if (day === undefined && Number(m[1]) > 12) day = r.line;
+    if (month === undefined && Number(m[2]) > 12) month = r.line;
+    if (day !== undefined && month !== undefined)
+      throw new Error(`readEventLog: the dates mix day-first (line ${day}) and month-first (line ${month}) order; write them all one way, ideally as ISO dates (2026-12-31 07:42)`);
+  }
+  return day !== undefined ? 'day' : 'month';
+}
+
 function minOf(xs: readonly number[]): number {
   let m = Infinity;
   for (const x of xs) if (x < m) m = x;
@@ -220,7 +244,9 @@ const ALIASES: Record<keyof LogEvent, string[]> = {
  * and seconds of 1e9 or more (Unix epoch seconds), are returned in seconds from
  * the earliest event; smaller seconds (simulated time) are kept as given. OCEL
  * times are always from the earliest event. A short row or an unclosed quote
- * throws with its line number.
+ * throws with its line number. Slash dates (05/01/2026) are month-first unless
+ * a date in the column has a first number over 12 (31/12/2026), which makes the
+ * whole column day-first; a column that has both kinds is an error.
  */
 export function readEventLog(text: string): LogEvent[] {
   const trimmed = text.trimStart();
@@ -277,9 +303,12 @@ export function readEventLog(text: string): LogEvent[] {
     for (const k of ['t', 'load', 'event'] as const) if (ci[k] < 0) throw new Error(`readEventLog: no ${k} column (one of ${ALIASES[k].join(', ')})`);
     const need = Math.max(ci.t, ci.load, ci.kind, ci.at, ci.event) + 1;
     let numeric = 0;
+    const order = slashOrder(rows, ci.t);
     const times = rows.map((r) => {
       if (r.cells.length < need) throw new Error(`readEventLog: line ${r.line}: ${r.cells.length} fields, expected at least ${need} (header: ${head.cells.length})`);
-      const v = r.cells[ci.t]!.trim();
+      let v = r.cells[ci.t]!.trim();
+      // Day-first dates (31/12/2026) are put in the month-first order the date parser reads.
+      if (order === 'day') v = v.replace(SLASH_DATE, (_, d: string, m: string, rest: string) => `${m}/${d}/${rest}`);
       if (SECONDS.test(v)) {
         numeric++;
         const ms = Number(v) * 1000;
