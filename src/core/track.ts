@@ -992,7 +992,8 @@ export class Track implements FlowNode {
     const group = new Set<Track>([this, ...exits, ...exits.flatMap((e) => e.feeders), ...exits.flatMap((e) => e.feeders.flatMap((f) => tracks(f.exits)))]);
     for (const f of group)
       for (const x of group) {
-        if (f === x || f.exits.includes(x) || f.endWarned.has(x)) continue;
+        // A track not connected yet is checked when it is (a loop is built one track at a time).
+        if (f === x || !f.exits.length || f.exits.includes(x) || f.endWarned.has(x)) continue;
         const a = f.path.pointAt(f.length);
         const b = x.path.pointAt(0);
         if (Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) > 0.1) continue;

@@ -84,10 +84,12 @@ export function importArrivals(operations: OperationsSpec, csv: string, opts: Im
   for (const k of Object.keys(opts)) if (k !== 'start' && k !== 'columns') throw new Error(`${who}: unknown option "${k}" (known: start, columns)`);
   const t = csvTable<keyof typeof COLUMNS>(who, csv, COLUMNS, opts.columns ?? {}, ['truck', 'came']);
   let t0: number | undefined;
+  let zone = 0;
   if (opts.start !== undefined) {
     const s = moment(opts.start);
     if (typeof s === 'string' || !('date' in s)) throw new Error(`${who}: start must be a date, such as 2026-03-02 or 2026-03-02 06:00 (got ${JSON.stringify(opts.start)})`);
     t0 = s.date;
+    zone = s.zone ?? 0;
   }
   const all = bookings(operations);
   const arrivals: TruckArrival[] = [];
@@ -107,7 +109,7 @@ export function importArrivals(operations: OperationsSpec, csv: string, opts: Im
         const m = moment(came);
         if (typeof m !== 'string' && 'date' in m && t0 === undefined) throw new Error(`${who}: the file has dates (line ${r.line}: ${came}), so start is needed: the date and time of simulated time 0`);
       }
-      const at = came ? secondsFrom(t0, came, 'arrival') : undefined;
+      const at = came ? secondsFrom(t0, came, 'arrival', zone) : undefined;
       if (typeof at === 'string') {
         bad(at);
         continue;

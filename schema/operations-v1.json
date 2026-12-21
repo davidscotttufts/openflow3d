@@ -52,10 +52,11 @@
                   "description": "Booked arrival."
                 },
                 "late": {
-                  "description": "Seconds it arrives after `at`; below 0 is early.",
+                  "description": "Seconds it arrives after `at`: 0 or more, or a distribution (uniform, triangular and choice may draw below 0, which is early).",
                   "oneOf": [
                     {
-                      "type": "number"
+                      "type": "number",
+                      "minimum": 0
                     },
                     {
                       "type": "object",
@@ -64,7 +65,8 @@
                       ],
                       "properties": {
                         "const": {
-                          "type": "number"
+                          "type": "number",
+                          "minimum": 0
                         }
                       },
                       "additionalProperties": false
@@ -289,6 +291,7 @@
               "capacity": {
                 "type": "integer",
                 "minimum": 1,
+                "maximum": 100000,
                 "description": "Loads it holds."
               },
               "loadTime": {
@@ -307,7 +310,8 @@
               },
               "columns": {
                 "type": "integer",
-                "minimum": 1
+                "minimum": 1,
+                "maximum": 100000
               },
               "pitch": {
                 "type": "number",
@@ -805,10 +809,11 @@
                   "description": "Booked arrival."
                 },
                 "late": {
-                  "description": "Seconds it arrives after `at`; below 0 is early.",
+                  "description": "Seconds it arrives after `at`: 0 or more, or a distribution (uniform, triangular and choice may draw below 0, which is early).",
                   "oneOf": [
                     {
-                      "type": "number"
+                      "type": "number",
+                      "minimum": 0
                     },
                     {
                       "type": "object",
@@ -817,7 +822,8 @@
                       ],
                       "properties": {
                         "const": {
-                          "type": "number"
+                          "type": "number",
+                          "minimum": 0
                         }
                       },
                       "additionalProperties": false

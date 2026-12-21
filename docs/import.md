@@ -71,7 +71,9 @@ that cannot reach their destination.
 
 ## How the flow is wired
 
-- A conveyor ending at another's start continues onto it.
+- A conveyor ending at another's start continues onto it. "At" means within
+  0.5 m (`snap` in code): the import then moves the end onto that start, so
+  loads don't jump a gap.
 - A conveyor ending on the **side** of another merges there (the other is split
   at that point, so the merge is a real junction; each piece gets its own id,
   `<id>b`, then `<id>b2`…).
@@ -84,7 +86,8 @@ that cannot reach their destination.
   conveyor starting nearest a station (within 1.5 m) takes its output. Of two
   as near, the first drawn wins.
 - A conveyor nothing feeds gets a source (`--rate`, per hour, default 120, at
-  most 1000000, `SCENARIO_LIMITS.maxRate`);
+  most 1000000, `SCENARIO_LIMITS.maxRate`), and so does the first drawn
+  conveyor of a loop that only feeds itself, such as a loop with a spur;
   ends that lead nowhere go to a sink, and a Throughput KPI is added.
 - A closed conveyor (a closed polyline, or pieces that join back to their
   start) is a loop: it feeds itself, after any conveyor that starts at the
@@ -107,7 +110,7 @@ const scenario = layoutToScenario(dxfToLayout(text), { processTime: 25 });
 // or from your own data:
 layoutToScenario({
   conveyors: [{ points: [[0, 0], [20, 0]] }, { points: [[10, 6], [10, 0]] }],
-  stations: [{ at: [22, 0] }],
+  stations: [{ at: [21, 0] }],
 });
 ```
 

@@ -172,6 +172,72 @@ describe('storage', () => {
     expect(sim.metrics.count('k.consumed')).toBe(2);
     expect(sim.metrics.count('a.relocations')).toBe(1);
   }, 60_000);
+
+  it('double-deep: new loads never take the last free slot on a level, and the aisle takes no load it would have to keep', () => {
+    const sim = new Simulation({ seed: 1 });
+    const a = new StorageAisle(sim, { id: 'a', position: vec3(0, 0, 0), levels: 2, bays: 1, depth: 2 });
+    // Level 0: 3 of 4 slots full. Level 1: empty.
+    a.place(sim.createLoad({}, 'x'), a.slotIndex({ level: 0, side: -1, bay: 0, deep: 1 }));
+    a.place(sim.createLoad({}, 'x'), a.slotIndex({ level: 0, side: -1, bay: 0, deep: 0 }));
+    a.place(sim.createLoad({}, 'x'), a.slotIndex({ level: 0, side: 1, bay: 0, deep: 1 }));
+    const buf = new Buffer(sim, { id: 'buf', output: a });
+    for (let i = 0; i < 5; i++) buf.accept(sim.createLoad({}, 'x'));
+    sim.run(600);
+    // Level 1 takes 3 and keeps one free; level 0 keeps its one free slot.
+    const onLevel = (lv: number) => a.slots.filter((l, i) => l && a.slotAddress(i).level === lv).length;
+    expect([onLevel(0), onLevel(1)]).toEqual([3, 3]);
+    expect(a.freePlaces).toBe(2);
+    // The other two wait upstream, not in the aisle's infeed.
+    expect(buf.length).toBe(2);
+    expect(a.canAccept(sim.createLoad({}, 'x'))).toBe(false);
+  }, 60_000);
+
+  it('double-deep: new stores never starve a requested deep load (round 11)', () => {
+    // 1 level, 1 bay, all 4 slots full, 30 loads at the infeed. The deep load B is
+    // asked for at once; every 60 s the front load on the other side is asked for.
+    // Each retrieval frees a slot: it must go to B's relocation, not to a new store.
+    const sim = new Simulation({ seed: 1 });
+    const out: string[] = [];
+    const sink = new Sink(sim, { id: 'k', onConsume: (l) => out.push(String(l.data['name'])) });
+    const a = new StorageAisle(sim, { id: 'a', position: vec3(0, 0, 0), levels: 1, bays: 1, depth: 2, output: sink });
+    const mk = (name: string) => sim.createLoad({ data: { name } }, 'x');
+    const at = (side: -1 | 1, deep: 0 | 1) => a.slotIndex({ level: 0, side, bay: 0, deep });
+    const B = mk('B');
+    a.place(mk('A'), at(-1, 0));
+    a.place(B, at(-1, 1));
+    a.place(mk('C'), at(1, 0));
+    a.place(mk('D'), at(1, 1));
+    const buf = new Buffer(sim, { id: 'buf', output: a });
+    for (let i = 0; i < 30; i++) buf.accept(mk('N' + i));
+    expect(a.retrieve(B)).toBe(true);
+    const tick = (): void => {
+      const l = a.slots[at(1, 0)];
+      if (l && !a.pendingRetrievals().includes(l)) a.retrieve(l);
+      sim.schedule(60, tick);
+    };
+    sim.schedule(5, tick);
+    sim.run(300);
+    // B comes out second, right after the first load that freed a slot.
+    expect(out.slice(0, 2)).toEqual(['C', 'B']);
+    expect(a.pendingRetrievals()).not.toContain(B);
+
+    // A new store never goes in front of a requested deep load either (it would only have to be moved).
+    const s2 = new Simulation({ seed: 1 });
+    const k2 = new Sink(s2, { id: 'k' });
+    const a2 = new StorageAisle(s2, { id: 'a', position: vec3(0, 0, 0), levels: 1, bays: 2, depth: 2, output: k2 });
+    const deep = s2.createLoad({}, 'x');
+    a2.place(deep, a2.slotIndex({ level: 0, side: -1, bay: 0, deep: 1 }));
+    for (const bay of [0, 1]) for (const d of [0, 1] as const) a2.place(s2.createLoad({}, 'x'), a2.slotIndex({ level: 0, side: 1, bay, deep: d }));
+    // The shuttle is busy with another load first, so a store comes before the deep load.
+    a2.retrieve(a2.slots[a2.slotIndex({ level: 0, side: 1, bay: 1, deep: 0 })]!);
+    a2.retrieve(deep);
+    const b2 = new Buffer(s2, { id: 'buf', output: a2 });
+    for (let i = 0; i < 5; i++) b2.accept(s2.createLoad({}, 'x'));
+    s2.run(300);
+    expect(s2.metrics.count('k.consumed')).toBe(2);
+    // No front load was moved to get it out (a compaction afterwards is fine).
+    expect(s2.metrics.count('a.relocations') - s2.metrics.count('a.compactions')).toBe(0);
+  }, 60_000);
 });
 
 describe('vertical lift', () => {

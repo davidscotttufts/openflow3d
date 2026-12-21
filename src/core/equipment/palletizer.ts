@@ -398,23 +398,26 @@ export class Depalletizer implements FlowNode, BusySource {
       }
     }
     const p = this.pallet;
-    if (!p || this.down || sim.time + 1e-9 < this.readyAt) return;
-    // A pallet with no cases (left) on it is simply emptied.
-    if (this.left <= 0) return this.emptied(p);
-    const out = this.opts.output;
-    // make() runs once per case: the case waits here, made, while the output is full.
-    const init: LoadInit = (this.next ??= { kind: 'case', length: 0.4, width: 0.3, height: 0.25, dest: p.dest, ...(this.opts.make ? this.opts.make(sim, p) : this.opts.case) });
-    if (out && !out.canAccept({ length: init.length ?? 0.4, width: init.width ?? 0.3, height: init.height ?? 0.25 })) return;
-    this.next = null;
-    const c = sim.createLoad(init, this.id);
-    sim.metrics.mark(`${this.id}.cases`, sim.time);
-    if (out) out.accept(c);
-    else sim.removeLoad(c);
-    this.left--;
-    const stack = p.data.stack as PalletStack | undefined;
-    if (stack) stack.cases = this.left;
-    this.readyAt = sim.time + (this.opts.cycleTime ?? 5);
-    if (this.left <= 0) this.emptied(p);
+    // Every case due by now leaves, so a cycle that isn't a whole number of steps keeps its rate.
+    while (p && p === this.pallet && !this.down && sim.time + 1e-9 >= this.readyAt) {
+      // A pallet with no cases (left) on it is simply emptied.
+      if (this.left <= 0) return this.emptied(p);
+      const out = this.opts.output;
+      // make() runs once per case: the case waits here, made, while the output is full.
+      const init: LoadInit = (this.next ??= { kind: 'case', length: 0.4, width: 0.3, height: 0.25, dest: p.dest, ...(this.opts.make ? this.opts.make(sim, p) : this.opts.case) });
+      if (out && !out.canAccept({ length: init.length ?? 0.4, width: init.width ?? 0.3, height: init.height ?? 0.25 })) return;
+      this.next = null;
+      const c = sim.createLoad(init, this.id);
+      sim.metrics.mark(`${this.id}.cases`, sim.time);
+      if (out) out.accept(c);
+      else sim.removeLoad(c);
+      this.left--;
+      const stack = p.data.stack as PalletStack | undefined;
+      if (stack) stack.cases = this.left;
+      // Count the next cycle from when this case was due, unless it was held back longer than a step.
+      this.readyAt = (sim.time - this.readyAt < sim.dt - 1e-9 ? this.readyAt : sim.time) + (this.opts.cycleTime ?? 5);
+      if (this.left <= 0) this.emptied(p);
+    }
   }
 
   private emptied(p: Load): void {

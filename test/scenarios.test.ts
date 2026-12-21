@@ -272,7 +272,8 @@ describe('double-deep storage', () => {
     const t = sim.track({ id: 'in', path: Path.line(vec3(-4, 0.8, -0.4), vec3(-1, 0.8, -0.4)) }).connect(aisle);
     for (let i = 0; i < 6; i++) sim.schedule(i * 2, () => t.canAccept({ length: 0.6 }) && t.accept(sim.createLoad()));
     sim.run(1200);
-    expect(aisle.stored).toBe(12);
+    // All but one slot: the last free slot on a level is kept for moving a front load aside.
+    expect(aisle.stored).toBe(11);
     expect(sim.metrics.count('a.compactions')).toBeGreaterThan(0);
   });
 
@@ -282,7 +283,8 @@ describe('double-deep storage', () => {
     const t = sim.track({ id: 'in', path: Path.line(vec3(-4, 0.8, -0.4), vec3(-1, 0.8, -0.4)) }).connect(aisle);
     for (let i = 0; i < 8; i++) sim.schedule(i * 2, () => t.canAccept({ length: 0.6 }) && t.accept(sim.createLoad()));
     sim.run(600);
-    expect(aisle.stored).toBe(8);
+    // All but one slot: the last free slot on a level is kept for moving a front load aside.
+    expect(aisle.stored).toBe(7);
     // In every bay side, deep filled whenever front is.
     for (let bay = 0; bay < 2; bay++)
       for (const side of [-1, 1] as const) {
