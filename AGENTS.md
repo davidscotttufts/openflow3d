@@ -16,7 +16,7 @@ The npm package is `openflow3d` (prerelease tag `@next`). It ships four binaries
 
 | Binary | File | What it does |
 |---|---|---|
-| `openflow3d` | `bin/openflow3d.mjs` | `validate`, `check` (validate + run + sanity checks), `run`, `compare`, `prove` and `verify` (the evidence for a scenario's figures, see docs/proof.md), `size` (stations for a demand), `equip` (set nodes from OpenEBF equipment records), `schema`, `build` (one self-contained HTML page), `import` (DXF → scenario; `--list-layers`), `assets inspect`, `assets optimize`, `models add` (write a models.json entry), `deliver` (rehandles of a multi-stop delivery load plan, see docs/delivery.md), `energy` (electricity and CO₂ of a run, see docs/energy.md), `live-bridge` (read a PLC over Modbus TCP or OPC UA PubSub into controller messages, see docs/live-bridges.md) |
+| `openflow3d` | `bin/openflow3d.mjs` | `validate`, `check` (validate + run + sanity checks), `run`, `compare`, `prove` and `verify` (the evidence for a scenario's figures, see docs/proof.md), `size` (stations for a demand), `equip` (set nodes from OpenEBF equipment records), `schema`, `build` (one self-contained HTML page), `import` (DXF → scenario; `--list-layers`), `assets inspect`, `assets optimize`, `models add` (write a models.json entry), `deliver` (rehandles of a multi-stop delivery load plan, see docs/delivery.md), `energy` (electricity and CO₂ of a run, see docs/energy.md), `live-bridge` (read a PLC over Modbus TCP or OPC UA PubSub into controller messages, see docs/live-bridges.md), `studio` (a local web app over a folder: editor, runs, 3D view, replications, saving; 127.0.0.1 with a session token, server in `bin/studio.mjs`, page in `bin/studio/`), `batch` (a jobs file of scenarios and seeds on worker threads, results as JSON and CSV; `bin/batch.mjs`, runs in `bin/jobs-run.mjs`; the `Dockerfile` runs it in a container; see docs/studio.md) |
 | `openflow3d-mcp` | `bin/openflow3d-mcp.mjs` | MCP server (stdio): schema, validate, run, compare, sweeps, checks, optimise, `agent_step` |
 | `openflow3d-env` | `bin/openflow3d-env.mjs` | JSON-lines environment server for reinforcement learning (used by `python/openflow3d-gym`) |
 | `openflow3d-share` | `bin/openflow3d-share.mjs` (server in `bin/share-relay.mjs`) | Relay for shared viewing (`openflow3d/share`, docs/share.md): Server-Sent Events and POST, Node standard library only, listens on 127.0.0.1 |
@@ -143,6 +143,7 @@ From npm instead of a clone, prefix with `npx -p openflow3d@next` (e.g. `npx -p 
 | Scenario patterns to copy | [docs/cookbook/README.md](docs/cookbook/README.md) |
 | Importing CAD / layouts | [docs/import.md](docs/import.md) |
 | Editing a layout by hand | [docs/editor.md](docs/editor.md) |
+| The studio, batch runs and the container | [docs/studio.md](docs/studio.md) |
 | 3D models and slots | [docs/assets.md](docs/assets.md) |
 | Policies | [docs/policies.md](docs/policies.md) |
 | Simulation agents (forklifts, crews: not coding agents), replay, language-model deciders | [docs/agents.md](docs/agents.md) |

@@ -204,6 +204,8 @@ npx openflow3d compare examples/scenarios/goods-to-person.json examples/scenario
 
 `run` ends with a load count: every load created has left or is still in the system (`--strict` exits 1 when it doesn't hold). `openflow3d prove` repeats that check, and others, on every seed ([proofs](docs/proof.md)).
 
+`openflow3d studio my-plant/` opens a local web app over a folder of scenarios: the layout editor, runs with a Gantt chart, the 3D view with heat maps, replications and comparisons, saving back to the files. `openflow3d batch jobs.json` runs a list of scenarios over many seeds in parallel and writes JSON and CSV; the `Dockerfile` puts it in a container ([studio and batch runs](docs/studio.md)). On main, not yet on npm.
+
 The building blocks are also usable from code:
 
 | Piece | What it does |

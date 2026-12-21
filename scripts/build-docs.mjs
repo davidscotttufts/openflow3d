@@ -44,6 +44,7 @@ const pages = [
   ['docs/react.md', 'react.html', 'React and react-three-fiber'],
   ['docs/import.md', 'import.html', 'Importing a layout'],
   ['docs/editor.md', 'editor.html', 'Layout editor'],
+  ['docs/studio.md', 'studio.html', 'Studio and batch runs (containers)'],
   ['docs/cookbook/README.md', 'cookbook.html', 'Scenario cookbook'],
   ['docs/live.md', 'live.html', 'Live data (VDA 5050, MQTT)'],
   ['docs/live-conveyor.md', 'live-conveyor.html', 'Live conveyor and PLC states'],
