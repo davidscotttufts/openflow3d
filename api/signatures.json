@@ -4521,6 +4521,7 @@
       "modbus?: ModbusConnection",
       "name?: string",
       "opcua?: PubSubConnection",
+      "opcuaClient?: OpcUaClientConnection",
       "points: BridgePoint[]",
       "source: string",
       "version: 1"
@@ -4530,7 +4531,7 @@
       "$schema: string",
       "additionalProperties: boolean",
       "description: string",
-      "properties: { $schema: { type: string; }; version: { const: number; }; name: { type: string; }; source: { description: string; type: string; minLength: number; maxLength: 200; }; heartbeat: { type: string; minimum: number; maximum: number; description: string; }; modbus: { type: string; additionalProperties: boolean; required: string[]; description: string; properties: { host: { type: string; minLength: number; maxLength: number; }; port: { type: string; minimum: number; maximum: number; description: string; }; every: { type: string; minimum: number; maximum: number; description: string; }; timeout: { type: string; minimum: number; maximum: number; description: string; }; timeoutsBeforeReconnect: { type: string; minimum: number; maximum: number; description: string; }; maxRegisters: { type: string; minimum: number; maximum: 125; description: string; }; maxBits: { type: string; minimum: number; maximum: 2000; description: string; }; gap: { type: string; minimum: number; maximum: 125; description: string; }; retry: { type: string; additionalProperties: boolean; properties: { min: { type: string; minimum: number; maximum: number; description: string; }; max: { type: string; minimum: number; maximum: number; description: string; }; }; }; }; }; opcua: { type: string; additionalProperties: boolean; required: string[]; description: string; properties: { url: { type: string; pattern: string; }; topics: { type: string; minItems: number; items: { type: string; minLength: number; }; }; }; }; points: { type: string; minItems: number; maxItems: 10000; items: { type: string; additionalProperties: boolean; required: string[]; allOf: { oneOf: { required: string[]; }[]; }[]; properties: { kind: { enum: string[]; description: string; }; tag: { description: string; type: string; minLength: number; maxLength: 200; }; node: { description: string; type: string; minLength: number; maxLength: 200; }; counter: { description: string; type: string; minLength: number; maxLength: 200; }; modbus: { type: string; additionalProperties: boolean; required: string[]; description: string; properties: { unit: { type: string; minimum: number; maximum: number; description: string; }; table: { enum: import(\"./bridge-map.js\").ModbusTable[]; description: string; }; address: { type: string; minimum: number; maximum: number; description: string; }; type: { enum: import(\"./bridge-map.js\").ModbusType[]; description: string; }; order: { enum: import(\"./bridge-map.js\").WordOrder[]; description: string; }; }; }; opcua: { type: string; additionalProperties: boolean; description: string; oneOf: { required: string[]; }[]; properties: { publisher: { description: string; type: string; minLength: number; maxLength: 200; }; writerGroup: { description: string; type: string; minLength: number; maxLength: 200; }; dataSetWriter: { oneOf: ({ type: string; minLength: number; maxLength: 200; } | { type: string; minimum: number; maximum: number; })[]; description: string; }; field: { description: string; type: string; minLength: number; maxLength: 200; }; nodeId: { description: string; type: string; minLength: number; maxLength: 200; }; }; }; bit: { type: string; minimum: number; maximum: number; description: string; }; scale: { type: string; description: string; }; offset: { type: string; description: string; }; invert: { type: string; description: string; }; states: { type: string; description: string; propertyNames: { minLength: number; maxLength: 200; }; additionalProperties: unknown; }; reason: { type: string; additionalProperties: boolean; description: string; oneOf: { required: string[]; }[]; properties: { modbus: { type: string; additionalProperties: boolean; required: string[]; description: string; properties: { unit: { type: string; minimum: number; maximum: number; description: string; }; table: { enum: import(\"./bridge-map.js\").ModbusTable[]; description: string; }; address: { type: string; minimum: number; maximum: number; description: string; }; type: { enum: import(\"./bridge-map.js\").ModbusType[]; description: string; }; order: { enum: import(\"./bridge-map.js\").WordOrder[]; description: string; }; }; }; opcua: { type: string; additionalProperties: boolean; description: string; oneOf: { required: string[]; }[]; properties: { publisher: { description: string; type: string; minLength: number; maxLength: 200; }; writerGroup: { description: string; type: string; minLength: number; maxLength: 200; }; dataSetWriter: { oneOf: ({ type: string; minLength: number; maxLength: 200; } | { type: string; minimum: number; maximum: number; })[]; description: string; }; field: { description: string; type: string; minLength: number; maxLength: 200; }; nodeId: { description: string; type: string; minLength: number; maxLength: 200; }; }; }; none: { oneOf: ({ type: string; maxLength?: undefined; } | { type: string; maxLength: 200; })[]; description: string; }; reasons: { type: string; description: string; propertyNames: { minLength: number; maxLength: 200; }; additionalProperties: unknown; }; }; }; }; }; }; }",
+      "properties: { $schema: { type: string; }; version: { const: number; }; name: { type: string; }; source: { description: string; type: string; minLength: number; maxLength: 200; }; heartbeat: { type: string; minimum: number; maximum: number; description: string; }; modbus: { type: string; additionalProperties: boolean; required: string[]; description: string; properties: { host: { type: string; minLength: number; maxLength: number; }; port: { type: string; minimum: number; maximum: number; description: string; }; every: { type: string; minimum: number; maximum: number; description: string; }; timeout: { type: string; minimum: number; maximum: number; description: string; }; timeoutsBeforeReconnect: { type: string; minimum: number; maximum: number; description: string; }; maxRegisters: { type: string; minimum: number; maximum: 125; description: string; }; maxBits: { type: string; minimum: number; maximum: 2000; description: string; }; gap: { type: string; minimum: number; maximum: 125; description: string; }; retry: { type: string; additionalProperties: boolean; properties: { min: { type: string; minimum: number; maximum: number; description: string; }; max: { type: string; minimum: number; maximum: number; description: string; }; }; }; }; }; opcua: { type: string; additionalProperties: boolean; required: string[]; description: string; properties: { url: { type: string; pattern: string; }; topics: { type: string; minItems: number; items: { type: string; minLength: number; }; }; }; }; opcuaClient: { type: string; additionalProperties: boolean; required: string[]; description: string; properties: { endpoint: { type: string; pattern: string; maxLength: 2048; description: string; }; securityPolicy: { enum: import(\"./bridge-map.js\").OpcUaSecurityPolicy[]; description: string; }; securityMode: { enum: import(\"./bridge-map.js\").OpcUaSecurityMode[]; description: string; }; publishingInterval: { type: string; minimum: number; maximum: number; description: string; }; samplingInterval: { type: string; minimum: number; maximum: number; description: string; }; queueSize: { type: string; minimum: number; maximum: 1000; description: string; }; keepAliveCount: { type: string; minimum: number; maximum: number; description: string; }; timeout: { type: string; minimum: number; maximum: number; description: string; }; retry: { type: string; additionalProperties: boolean; properties: { min: { type: string; minimum: number; maximum: number; description: string; }; max: { type: string; minimum: number; maximum: number; description: string; }; }; }; }; }; points: { type: string; minItems: number; maxItems: 10000; items: { type: string; additionalProperties: boolean; required: string[]; allOf: { oneOf: { required: string[]; }[]; }[]; properties: { kind: { enum: string[]; description: string; }; tag: { description: string; type: string; minLength: number; maxLength: 200; }; node: { description: string; type: string; minLength: number; maxLength: 200; }; counter: { description: string; type: string; minLength: number; maxLength: 200; }; modbus: { type: string; additionalProperties: boolean; required: string[]; description: string; properties: { unit: { type: string; minimum: number; maximum: number; description: string; }; table: { enum: import(\"./bridge-map.js\").ModbusTable[]; description: string; }; address: { type: string; minimum: number; maximum: number; description: string; }; type: { enum: import(\"./bridge-map.js\").ModbusType[]; description: string; }; order: { enum: import(\"./bridge-map.js\").WordOrder[]; description: string; }; }; }; opcua: { type: string; additionalProperties: boolean; description: string; oneOf: { required: string[]; }[]; properties: { publisher: { description: string; type: string; minLength: number; maxLength: 200; }; writerGroup: { description: string; type: string; minLength: number; maxLength: 200; }; dataSetWriter: { oneOf: ({ type: string; minLength: number; maxLength: 200; } | { type: string; minimum: number; maximum: number; })[]; description: string; }; field: { description: string; type: string; minLength: number; maxLength: 200; }; nodeId: { description: string; type: string; minLength: number; maxLength: 200; }; }; }; opcuaNode: { type: string; additionalProperties: boolean; required: string[]; description: string; properties: { nodeId: { type: string; minLength: number; maxLength: 1000; pattern: string; description: string; }; samplingInterval: { type: string; minimum: number; maximum: number; description: string; }; }; }; bit: { type: string; minimum: number; maximum: number; description: string; }; scale: { type: string; description: string; }; offset: { type: string; description: string; }; invert: { type: string; description: string; }; states: { type: string; description: string; propertyNames: { minLength: number; maxLength: 200; }; additionalProperties: unknown; }; reason: { type: string; additionalProperties: boolean; description: string; oneOf: { required: string[]; }[]; properties: { modbus: { type: string; additionalProperties: boolean; required: string[]; description: string; properties: { unit: { type: string; minimum: number; maximum: number; description: string; }; table: { enum: import(\"./bridge-map.js\").ModbusTable[]; description: string; }; address: { type: string; minimum: number; maximum: number; description: string; }; type: { enum: import(\"./bridge-map.js\").ModbusType[]; description: string; }; order: { enum: import(\"./bridge-map.js\").WordOrder[]; description: string; }; }; }; opcua: { type: string; additionalProperties: boolean; description: string; oneOf: { required: string[]; }[]; properties: { publisher: { description: string; type: string; minLength: number; maxLength: 200; }; writerGroup: { description: string; type: string; minLength: number; maxLength: 200; }; dataSetWriter: { oneOf: ({ type: string; minLength: number; maxLength: 200; } | { type: string; minimum: number; maximum: number; })[]; description: string; }; field: { description: string; type: string; minLength: number; maxLength: 200; }; nodeId: { description: string; type: string; minLength: number; maxLength: 200; }; }; }; opcuaNode: { type: string; additionalProperties: boolean; required: string[]; description: string; properties: { nodeId: { type: string; minLength: number; maxLength: 1000; pattern: string; description: string; }; samplingInterval: { type: string; minimum: number; maximum: number; description: string; }; }; }; none: { oneOf: ({ type: string; maxLength?: undefined; } | { type: string; maxLength: 200; })[]; description: string; }; reasons: { type: string; description: string; propertyNames: { minLength: number; maxLength: 200; }; additionalProperties: unknown; }; }; }; }; }; }; }",
       "required: string[]",
       "title: string",
       "type: string"
@@ -4544,6 +4545,7 @@
       "node?: string",
       "offset?: number",
       "opcua?: PubSubField",
+      "opcuaNode?: OpcUaNodeAddress",
       "reason?: ReasonSource",
       "scale?: number",
       "states?: Record<string, string>",
@@ -4658,6 +4660,118 @@
     "ModbusType": [
       "\"bit\" | \"uint16\" | \"int16\" | \"uint32\" | \"int32\" | \"float32\""
     ],
+    "OPCUA_CLIENT_LIMITS": [
+      "endpointLength: 2048",
+      "nodeIdLength: 1000",
+      "queueSize: 1000"
+    ],
+    "OPCUA_SECURITY_MODES": [
+      "readonly OpcUaSecurityMode[]"
+    ],
+    "OPCUA_SECURITY_POLICIES": [
+      "readonly OpcUaSecurityPolicy[]"
+    ],
+    "opcuaBrowse": [
+      "(endpoint: string, opts?: OpcUaBrowseOptions) => Promise<OpcUaBrowseEntry[]>"
+    ],
+    "OpcUaBrowseEntry": [
+      "browseName: string",
+      "dataType?: string",
+      "depth: number",
+      "displayName: string",
+      "nodeClass: string",
+      "nodeId: string",
+      "nodeIdWithUri?: string",
+      "parent: string",
+      "value?: RawValue"
+    ],
+    "OpcUaBrowseOptions": [
+      "applicationName?: string",
+      "depth?: number",
+      "identity?: OpcUaIdentity",
+      "max?: number",
+      "pki?: string",
+      "root?: string",
+      "security?: OpcUaSecurity",
+      "standard?: boolean",
+      "timeout?: number",
+      "trustUnknownServer?: boolean",
+      "values?: boolean"
+    ],
+    "opcuaClient": [
+      "(map: BridgeMap, opts: OpcUaClientOptions) => OpcUaClientBridge"
+    ],
+    "OpcUaClientBridge": [
+      "new (map: BridgeMap, opts: OpcUaClientOptions) => OpcUaClientBridge",
+      "connected: boolean",
+      "endpoint: string",
+      "map: BridgeMap",
+      "nextSeq: number",
+      "nodes: readonly string[]",
+      "opened: () => Promise<void>",
+      "problems: readonly BridgeProblem[]",
+      "securityMode: OpcUaSecurityMode",
+      "securityPolicy: OpcUaSecurityPolicy",
+      "start: () => void",
+      "stats: OpcUaClientStats",
+      "stop: () => Promise<void>",
+      "values: ReadonlyMap<number, { value?: RawValue; reason?: RawValue; }>"
+    ],
+    "OpcUaClientConnection": [
+      "endpoint: string",
+      "keepAliveCount?: number",
+      "publishingInterval?: number",
+      "queueSize?: number",
+      "retry?: { min?: number; max?: number; }",
+      "samplingInterval?: number",
+      "securityMode?: OpcUaSecurityMode",
+      "securityPolicy?: OpcUaSecurityPolicy",
+      "timeout?: number"
+    ],
+    "OpcUaClientOptions": [
+      "applicationName?: string",
+      "endpoint?: string",
+      "identity?: OpcUaIdentity",
+      "live?: { feed(payload: unknown): unknown; }",
+      "now?: () => number",
+      "onMessage?: (message: ControllerMessage) => void",
+      "onStatus?: (status: \"connecting\" | \"open\" | \"closed\" | \"error\", detail?: string) => void",
+      "pki?: string",
+      "security?: OpcUaSecurity",
+      "seqStart?: number",
+      "tickEvery?: number",
+      "timeout?: number",
+      "trustUnknownServer?: boolean"
+    ],
+    "OpcUaClientStats": [
+      "bad: number",
+      "connects: number",
+      "dataChanges: number",
+      "failures: number",
+      "heartbeats: number",
+      "messages: number",
+      "monitored: number",
+      "problems: number",
+      "reconnects: number",
+      "refused: number",
+      "uncertain: number",
+      "unchanged: number"
+    ],
+    "OpcUaConnectOptions": [
+      "applicationName?: string",
+      "identity?: OpcUaIdentity",
+      "pki?: string",
+      "security?: OpcUaSecurity",
+      "timeout?: number",
+      "trustUnknownServer?: boolean"
+    ],
+    "OpcUaIdentity": [
+      "{ type: \"anonymous\"; } | { type: \"username\"; username: string; password: string; } | { type: \"certificate\"; certificate: string | Uint8Array; privateKey: string; }"
+    ],
+    "OpcUaNodeAddress": [
+      "nodeId: string",
+      "samplingInterval?: number"
+    ],
     "OpcUaPubSubBridge": [
       "new (map: BridgeMap, opts: OpcUaPubSubBridgeOptions) => OpcUaPubSubBridge",
       "connect: (opts?: Partial<Omit<MqttOptions, \"onMessage\">> & { url?: string; }) => LiveConnection",
@@ -4690,6 +4804,16 @@
       "uncertain: number",
       "unchanged: number",
       "unmatched: number"
+    ],
+    "OpcUaSecurity": [
+      "mode?: OpcUaSecurityMode",
+      "policy?: OpcUaSecurityPolicy"
+    ],
+    "OpcUaSecurityMode": [
+      "\"None\" | \"Sign\" | \"SignAndEncrypt\""
+    ],
+    "OpcUaSecurityPolicy": [
+      "\"None\" | \"Basic256Sha256\" | \"Aes128_Sha256_RsaOaep\" | \"Aes256_Sha256_RsaPss\""
     ],
     "parseModbusFrame": [
       "(buf: Uint8Array) => { frame: ModbusFrame; size: number; } | null"
@@ -4746,6 +4870,7 @@
       "modbus?: ModbusAddress",
       "none?: string | number",
       "opcua?: PubSubField",
+      "opcuaNode?: OpcUaNodeAddress",
       "reasons?: Record<string, string>"
     ],
     "SimulatedModbusPlc": [
@@ -4766,6 +4891,38 @@
       "port?: number",
       "size?: number",
       "units?: number[]"
+    ],
+    "SimulatedOpcUaPlc": [
+      "new (opts: SimulatedOpcUaPlcOptions) => SimulatedOpcUaPlc",
+      "close: () => Promise<void>",
+      "endpoint: string",
+      "get: (name: string) => number | boolean | string",
+      "host: string",
+      "listen: () => Promise<void>",
+      "namespaceUri: string",
+      "nodeId: (name: string) => string",
+      "port: number",
+      "requests: SimulatedOpcUaRequests",
+      "set: (name: string, value: number | boolean | string, status?: \"good\" | \"uncertain\" | \"bad\") => void"
+    ],
+    "SimulatedOpcUaPlcOptions": [
+      "host?: string",
+      "namespaceUri?: string",
+      "pki?: string",
+      "port?: number",
+      "secure?: boolean",
+      "users?: Record<string, string>",
+      "variables: Record<string, SimulatedOpcUaVariable>"
+    ],
+    "SimulatedOpcUaRequests": [
+      "{ [x: string]: number; }"
+    ],
+    "SimulatedOpcUaType": [
+      "\"Boolean\" | \"SByte\" | \"Byte\" | \"Int16\" | \"UInt16\" | \"Int32\" | \"UInt32\" | \"Int64\" | \"UInt64\" | \"Float\" | \"Double\" | \"String\""
+    ],
+    "SimulatedOpcUaVariable": [
+      "type: SimulatedOpcUaType",
+      "value: string | number | boolean"
     ],
     "SimulatedPlcFaults": [
       "delay?: number",

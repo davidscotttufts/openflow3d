@@ -1,0 +1,21 @@
+{
+  "name": "Example parcel hub: the address space of the simulated OPC UA PLC C (invented)",
+  "namespaceUri": "urn:example:parcel-hub:plc-c",
+  "variables": {
+    "Hub1.CV01.State": { "type": "Int32", "value": 1 },
+    "Hub1.CV02.State": { "type": "Int32", "value": 1 },
+    "Hub1.CV03.State": { "type": "Int32", "value": 1 },
+    "Hub1.CV04.State": { "type": "Int32", "value": 1 },
+    "Hub1.CV04.Fault": { "type": "String", "value": "" },
+    "Hub1.PK1.State": { "type": "Int32", "value": 10 },
+    "Hub1.PK1.Fault": { "type": "Int32", "value": 0 },
+    "Hub1.Pal.State": { "type": "Int16", "value": 1 },
+    "Hub1.Pal.Fault": { "type": "UInt16", "value": 0 },
+    "Hub1.CV01.PE1": { "type": "Boolean", "value": false },
+    "Hub1.CV02.Eyes": { "type": "UInt16", "value": 0 },
+    "Hub1.CV03.PE1": { "type": "Boolean", "value": false },
+    "Hub1.CV04.PE1Clear": { "type": "Boolean", "value": true },
+    "Hub1.Counters.Shipped": { "type": "UInt32", "value": 0 },
+    "Hub1.Counters.Packed": { "type": "UInt64", "value": 0 }
+  }
+}

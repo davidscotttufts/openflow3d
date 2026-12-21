@@ -25,6 +25,7 @@ import {
   validateScenario,
   VERSION,
 } from '../dist/core/index.js';
+import { OPCUA_CONNECT_FLAGS } from './opcua-cli.mjs';
 import { FILE_UNITS, checkModelSlots, formatReport, inspectGltf } from '../dist/assets/index.js';
 import { applyEquipment } from '../dist/data/index.js';
 import { validateCinema } from '../dist/cinema/script.js';
@@ -127,14 +128,23 @@ Usage:
   openflow3d equip --list [--equipment library]
                                the records in the library
   openflow3d live-bridge --map bridge.json [--scenario s.json [--controller-map tags.json] [--mode shadow|mirror] [--seed n]]
-                         [--duration s] [--speed x] [-o messages.jsonl] [--modbus host:port] [--mqtt ws://broker] [--replay pubsub.jsonl] [--json]
-                               read a PLC's states over Modbus TCP (read-only: function codes 1 to 4) or OPC UA PubSub JSON
-                               over MQTT, as the bridge map says (schema/bridge-map-v1.json, docs/live-bridges.md), and turn
+                         [--duration s] [--speed x] [-o messages.jsonl] [--modbus host:port] [--mqtt ws://broker] [--replay pubsub.jsonl]
+                         [--opcua opc.tcp://host:4840] [OPC UA connection options] [--json]
+                               read a PLC's states over Modbus TCP (read-only: function codes 1 to 4), OPC UA PubSub JSON
+                               over MQTT, or an OPC UA server (--opcua: read-only client, subscriptions; needs the optional
+                               package node-opcua), as the bridge map says (schema/bridge-map-v1.json, docs/live-bridges.md), and turn
                                changes into controller messages; with --scenario, feed them to the model (shadow, the default:
                                alarms where the plant and the model differ; mirror: the model follows) and print the alarms and
                                a summary; -o writes the messages as JSON lines for examples/live/replay.mjs, else without
                                --scenario they are printed; --speed runs the model that much faster than the clock (for a
                                simulated PLC run faster too); --replay plays recorded OPC UA PubSub messages instead of a broker
+  openflow3d opcua-browse opc.tcp://host:4840 [--root nodeId] [--depth n] [--max n] [--standard] [OPC UA connection options] [--json]
+                               list an OPC UA server's nodes (from the Objects folder, 3 levels) with each variable's data type,
+                               value and node id, for a bridge map's "opcuaNode" points; read-only; needs node-opcua
+    OPC UA connection options: --security Basic256Sha256[:Sign|:SignAndEncrypt] (default None), --pki <folder> (the client's
+                               certificate and trust lists), --trust-server (accept an unknown server certificate: tests only),
+                               --user <name> with the password in --password-file <file> or OPENFLOW3D_OPCUA_PASSWORD (never on
+                               the command line), or --user-cert <cert.pem> --user-key <key.pem>
   openflow3d schema            print the scenario JSON Schema
   openflow3d deliver <plan.json|plan.csv> [--json] [--csv out.csv] [--access | --doors] [--rule above|rests-on]
                      [--timing] [--handle s] [--rehandle s] [--pallet-move s] [--tolerance m]
@@ -200,7 +210,7 @@ Errors are one line (or a list of scenario problems); --debug adds the stack tra
 
 const args = process.argv.slice(2);
 const cmd = args.shift();
-const COMMANDS = ['validate', 'run', 'check', 'compare', 'prove', 'verify', 'size', 'equip', 'schema', 'build', 'import', 'assets', 'models', 'deliver', 'energy', 'import-operations', 'forecast-trucks', 'plan-actual', 'handover', 'work-by-hour', 'try-changes', 'why-late', 'delay-impact', 'find-problems', 'maintenance', 'live-bridge', 'help'];
+const COMMANDS = ['validate', 'run', 'check', 'compare', 'prove', 'verify', 'size', 'equip', 'schema', 'build', 'import', 'assets', 'models', 'deliver', 'energy', 'import-operations', 'forecast-trucks', 'plan-actual', 'handover', 'work-by-hour', 'try-changes', 'why-late', 'delay-impact', 'find-problems', 'maintenance', 'live-bridge', 'opcua-browse', 'help'];
 if (cmd === '--version' || cmd === '-v' || cmd === 'version') {
   if (args.length) fail(`${cmd} takes no arguments (got ${args.join(' ')})`);
   // A clone of main prints the same version as the npm release it follows, but can do more: say which it is.
@@ -216,19 +226,21 @@ if (cmd === undefined || cmd === 'help' || cmd === '--help' || cmd === '-h') {
 if (!COMMANDS.includes(cmd))
   fail(`unknown command "${cmd}"${cmd.startsWith('-') ? ' (give the command first, then its options)' : ''}; commands: ${COMMANDS.filter((c) => c !== 'help').join(', ')} (see openflow3d --help)`);
 const flags = {};
-const BOOL = new Set(['json', 'ktx2', 'keep-names', 'plan', 'dark', 'bottlenecks', 'strict', 'list-layers', 'debug', 'quick', 'list', 'access', 'improve', 'doors', 'timing', 'no-fixes']);
+const BOOL = new Set(['json', 'ktx2', 'keep-names', 'plan', 'dark', 'bottlenecks', 'strict', 'list-layers', 'debug', 'quick', 'list', 'access', 'improve', 'doors', 'timing', 'no-fixes', 'trust-server', 'standard']);
 const files = [];
 // A flag given twice is an error (it used to take the last silently: --seed 1 --seed 2 ran seed 2).
 const setFlag = (key, value) => {
   if (key in flags) fail(`--${key === 'out' ? 'o' : key} is given twice; give it once`);
   flags[key] = value;
 };
-const KNOWN = new Set([...BOOL, 'out', 'duration', 'seed', 'every', 'csv', 'history', 'states', 'activities', 'arrivals', 'models', 'title', 'strings', 'lighting', 'heat', 'speed', 'budget', 'target', 'scale', 'process', 'rate', 'conveyor-layer', 'station-layer', 'simplify', 'seeds', 'warmup', 'ids', 'scenario', 'units', 'up', 'streams', 'reference', 'equipment', 'proof', 'demand', 'max-utilisation', 'max-stations', 'hours', 'page', 'use', 'ledger', 'handle', 'rehandle', 'pallet-move', 'tolerance', 'rule', 'support-tolerance', 'cinema', 'assets', 'operations', 'trucks', 'orders', 'start', 'docks', 'area', 'now', 'ahead', 'until', 'changes', 'truck', 'delay', 'arrives', 'jobs', 'days', 'model', 'carbon', 'price', 'map', 'controller-map', 'mode', 'replay', 'modbus', 'mqtt']);
+const KNOWN = new Set([...BOOL, 'out', 'duration', 'seed', 'every', 'csv', 'history', 'states', 'activities', 'arrivals', 'models', 'title', 'strings', 'lighting', 'heat', 'speed', 'budget', 'target', 'scale', 'process', 'rate', 'conveyor-layer', 'station-layer', 'simplify', 'seeds', 'warmup', 'ids', 'scenario', 'units', 'up', 'streams', 'reference', 'equipment', 'proof', 'demand', 'max-utilisation', 'max-stations', 'hours', 'page', 'use', 'ledger', 'handle', 'rehandle', 'pallet-move', 'tolerance', 'rule', 'support-tolerance', 'cinema', 'assets', 'operations', 'trucks', 'orders', 'start', 'docks', 'area', 'now', 'ahead', 'until', 'changes', 'truck', 'delay', 'arrives', 'jobs', 'days', 'model', 'carbon', 'price', 'map', 'controller-map', 'mode', 'replay', 'modbus', 'mqtt', 'opcua', 'security', 'user', 'password-file', 'user-cert', 'user-key', 'pki', 'root', 'depth', 'max']);
 // An option's value is the next argument, unless that is another option: `--csv --json` is --csv without
 // its value (an error), not a file named "--json".
 const valueAfter = (i, name) => (args[i + 1] === undefined || args[i + 1].startsWith('--') ? fail(`${name} needs a value${name === '-o' ? ' (the file to write)' : ''}`) : args[i + 1]);
 for (let i = 0; i < args.length; i++) {
   const a = args[i];
+  // Before anything echoes it: a password on the command line shows in process lists and shell history.
+  if (/^--(password|pass|pw)(=|$)/.test(a)) fail(`${a.split('=')[0]} is not accepted: a password on the command line shows in process lists. Put it in a file for --password-file (one line, chmod 600) or in OPENFLOW3D_OPCUA_PASSWORD`);
   if (a === '-o' || a === '--o') setFlag('out', valueAfter(i++, '-o'));
   else if (a.startsWith('--')) {
     const key = a.slice(2);
@@ -263,7 +275,8 @@ const FOR = {
   size: ['demand', 'process', 'out', 'proof', 'page', 'max-utilisation', 'max-stations', 'hours', 'json'],
   equip: ['use', 'out', 'equipment', 'list'],
   energy: ['operations', 'model', 'seed', 'duration', 'streams', 'every', 'carbon', 'price', 'json', 'csv'],
-  'live-bridge': ['map', 'controller-map', 'scenario', 'mode', 'seed', 'duration', 'speed', 'out', 'modbus', 'mqtt', 'replay', 'json'],
+  'live-bridge': ['map', 'controller-map', 'scenario', 'mode', 'seed', 'duration', 'speed', 'out', 'modbus', 'mqtt', 'replay', 'opcua', ...OPCUA_CONNECT_FLAGS, 'json'],
+  'opcua-browse': ['root', 'depth', 'max', 'standard', ...OPCUA_CONNECT_FLAGS, 'json'],
   deliver: ['json', 'csv', 'access', 'doors', 'rule', 'timing', 'improve', 'out', 'handle', 'rehandle', 'pallet-move', 'tolerance', 'support-tolerance'],
   schema: [],
   build: ['operations', 'cinema', 'assets', 'proof', 'equipment', 'out', 'models', 'title', 'strings', 'lighting', 'heat', 'speed', 'plan', 'dark', 'bottlenecks', 'budget', 'strict', 'target'],
@@ -1747,6 +1760,13 @@ switch (cmd) {
     );
     const { liveBridge } = await import('./live-bridge.mjs');
     await liveBridge({ flags, read, fail, num });
+    break;
+  }
+  case 'opcua-browse': {
+    const syntax = 'opcua-browse opc.tcp://host:4840 [--root nodeId] [--depth n] [--json]';
+    if (files.length !== 1) usage(files.length ? `takes one endpoint (got ${files.join(' ')})` : 'give the server\'s endpoint', syntax);
+    const { opcuaBrowseCmd } = await import('./opcua-cli.mjs');
+    await opcuaBrowseCmd({ endpoint: files[0], flags, fail });
     break;
   }
   case 'schema':

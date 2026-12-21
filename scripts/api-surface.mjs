@@ -55,7 +55,10 @@ export function surface(withSignatures = false) {
   const sigs = {};
   // File-only exports (e.g. ./standalone/*) have no types and no API surface.
   const entries = Object.entries(pkg.exports).filter(([, v]) => typeof v === 'object' && v.types).map(([k, v]) => [k, join(root, v.types)]);
-  const program = ts.createProgram(entries.map((e) => e[1]), { skipLibCheck: true, jsx: ts.JsxEmit.ReactJSX });
+  // The same type packages as the build (tsconfig.json "types"): an @types package that a dev
+  // dependency brings along (@types/node, say) must not change how the API reads.
+  const { types } = JSON.parse(readFileSync(join(root, 'tsconfig.json'), 'utf8')).compilerOptions;
+  const program = ts.createProgram(entries.map((e) => e[1]), { skipLibCheck: true, jsx: ts.JsxEmit.ReactJSX, ...(types ? { types } : {}) });
   const checker = program.getTypeChecker();
   for (const [name, file] of entries) {
     const sf = program.getSourceFile(file);

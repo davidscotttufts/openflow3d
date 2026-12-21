@@ -5,7 +5,7 @@ A view can show what is really happening: vehicles reporting over **VDA 5050**
 or a WebSocket, drawn in the same scene as modelled equipment. For conveyors,
 machines and stations reported by PLCs, see
 [live conveyor and PLC states](live-conveyor.md) (`LiveConveyor`), and
-[live bridges](live-bridges.md) to read them over Modbus TCP or OPC UA PubSub.
+[live bridges](live-bridges.md) to read them over Modbus TCP, OPC UA PubSub or an OPC UA client.
 
 ```ts
 import { LiveFleet, connectMqtt, vda5050Report, vda5050Topic } from 'openflow3d';
