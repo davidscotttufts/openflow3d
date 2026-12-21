@@ -92,7 +92,8 @@ export function layoutToScenario(input: Layout, opts: LayoutOptions = {}): Scena
     throw new Error(`layoutToScenario: rate must be arrivals per hour, > 0 and ≤ ${SCENARIO_LIMITS.maxRate}, not ${rate}`);
   const w = (p: [number, number], y = h): Point => [round(p[0]), y, round(-p[1])];
   const convs = layout.conveyors
-    .map((c, i) => ({ ...c, points: c.points.map((p) => [p[0], p[1]] as [number, number]), id: c.id ?? `conveyor${i + 1}`, fed: false }))
+    // `line`: the drawn conveyor a piece comes from, so a split prefers to carry on along its own line.
+    .map((c, i) => ({ ...c, points: c.points.map((p) => [p[0], p[1]] as [number, number]), id: c.id ?? `conveyor${i + 1}`, fed: false, line: i, order: i }))
     .filter((c) => {
       // Lengths are rounded to the millimetre in the scenario: shorter than that has no length.
       if (c.points.length >= 2 && lengthOf(c.points) >= 0.001) return true;
@@ -122,8 +123,63 @@ export function layoutToScenario(input: Layout, opts: LayoutOptions = {}): Scena
     taken.add(out);
     return out;
   };
-  // The first of `items` in `list` order.
-  const firstIn = <T>(list: T[], items: T[]): T | undefined => (items.length < 2 ? items[0] : list.find((x) => items.includes(x)));
+  // Cut `d` in two at `at`; the second piece goes right after it in `convs`, and its index is returned.
+  const cut = (d: Conv, at: { point: [number, number]; index: number }): number => {
+    const oldEnd = d.points[d.points.length - 1]!;
+    // At a corner, the corner is the split point: don't repeat it (a zero-length first or last segment).
+    const near = (q: [number, number] | undefined) => !!q && dist(q, at.point) < 0.001;
+    const tail: [number, number][] = [at.point, ...d.points.slice(near(d.points[at.index]) ? at.index + 1 : at.index)];
+    d.points = [...d.points.slice(0, near(d.points[at.index - 1]) ? at.index - 1 : at.index), at.point];
+    const pos = convs.indexOf(d) + 1;
+    // Drawing order without indexOf on every comparison: halfway to the next one, renumbered when halves run out.
+    const next = convs[pos]?.order ?? d.order + 1;
+    let order = (d.order + next) / 2;
+    if (!(order > d.order && order < next)) {
+      convs.forEach((x, i) => (x.order = i));
+      order = pos - 0.5;
+    }
+    const piece = { ...d, id: fresh(`${d.id}b`), points: tail, fed: false, order };
+    convs.splice(pos, 0, piece);
+    addConv(piece);
+    forget(d, piece, oldEnd, at.point);
+    return pos;
+  };
+  // By point: many lines from one point would each look at all the others. A cut changes only what is
+  // near the line it cuts, so only those points are worked out again.
+  type Cut = { d: Conv; at: { point: [number, number]; index: number } };
+  const cuts = new Map<string, { p: [number, number]; list: Cut[] }>();
+  const ends = new Map<string, { p: [number, number]; list: Conv[] }>();
+  const key = (p: [number, number]) => `${p[0]},${p[1]}`;
+  // After `d` is cut at `at` into d and `piece`: a point's cuts change if d was among them or the piece
+  // runs near it; the conveyors ending near a point change near d's old end and its new one (`at`).
+  const forget = (d: Conv, piece: Conv, oldEnd: [number, number], at: [number, number]) => {
+    const nearPiece = (p: [number, number]) => piece.points.some((q, i) => i > 0 && segmentDistance(p, piece.points[i - 1]!, q) <= snap + 1e-9);
+    for (const [k, e] of cuts) if (e.list.some((x) => x.d === d) || nearPiece(e.p)) cuts.delete(k);
+    for (const [k, e] of ends) if (dist(e.p, oldEnd) <= snap + 1e-9 || dist(e.p, at) <= snap + 1e-9) ends.delete(k);
+  };
+  /** The conveyors that end within `snap` of `p`. */
+  const endingAt = (p: [number, number]) => {
+    let e = ends.get(key(p));
+    if (!e) ends.set(key(p), (e = { p, list: sideGrid.near(p, snap).filter((d) => dist(d.points[d.points.length - 1]!, p) <= snap) }));
+    return e.list;
+  };
+  // Of the conveyors that `split` would cut, the first in drawing order (indexOf only for those, not in a sort: a
+  // star of thousands of lines through one point made that quadratic).
+  const firstCut = (c: Conv, p: [number, number]) => {
+    let e = cuts.get(key(p));
+    if (!e) {
+      e = { p, list: [] };
+      for (const d of sideGrid.near(p, snap)) {
+        const at = splitPoint(d.points, p, snap);
+        if (at) e.list.push({ d, at });
+      }
+      cuts.set(key(p), e);
+    }
+    const list = e.list;
+    let best: Cut | null = null;
+    for (const x of list) if (x.d !== c && (!best || x.d.order < best.d.order)) best = x;
+    return best;
+  };
   // A conveyor that ends on the side of another merges there: split the other at
   // that point, so the merge is a junction (tracks take loads at their start).
   // One pass in order: a split only shortens lines, so it can't make an
@@ -133,22 +189,23 @@ export function layoutToScenario(input: Layout, opts: LayoutOptions = {}): Scena
     const end = c.points[c.points.length - 1]!;
     if (stationGrid.near(end, reach).some((k) => dist(layout.stations[k]!.at, end) <= reach)) continue;
     if (startGrid.near(end, snap).some((d) => d !== c && dist(d.points[0]!, end) <= snap)) continue;
-    for (const d of sideGrid.near(end, snap).sort((a, b) => convs.indexOf(a) - convs.indexOf(b))) {
-      if (d === c) continue;
-      const at = splitPoint(d.points, end, snap);
-      if (!at) continue;
-      // At a corner, the corner is the split point: don't repeat it (a zero-length first or last segment).
-      const near = (q: [number, number] | undefined) => !!q && dist(q, at.point) < 0.001;
-      const tail: [number, number][] = [at.point, ...d.points.slice(near(d.points[at.index]) ? at.index + 1 : at.index)];
-      d.points = [...d.points.slice(0, near(d.points[at.index - 1]) ? at.index - 1 : at.index), at.point];
-      const piece = { ...d, id: fresh(`${d.id}b`), points: tail, fed: false };
-      const pos = convs.indexOf(d) + 1;
-      convs.splice(pos, 0, piece);
-      addConv(piece);
-      if (pos <= i) i++;
-      break;
-    }
+    const hit = firstCut(c, end);
+    if (hit && cut(hit.d, hit.at) <= i) i++;
   }
+  // A conveyor that starts on the side of another branches off it: split the other there too, so the
+  // branch is a junction (where both pieces start). Not at a station (it takes the station's output) and
+  // not at another's end (that is a continuation).
+  for (let i = 0; i < convs.length; i++) {
+    const c = convs[i]!;
+    const start = c.points[0]!;
+    if (stationGrid.near(start, reach).some((k) => dist(layout.stations[k]!.at, start) <= reach)) continue;
+    if (endingAt(start).some((d) => d !== c)) continue;
+    const hit = firstCut(c, start);
+    if (hit && cut(hit.d, hit.at) <= i) i++;
+  }
+  // Drawing order from here on (no more splits), for ties.
+  const rank = new Map(convs.map((c, i) => [c, i]));
+  const byRank = (a: Conv, b: Conv) => rank.get(a)! - rank.get(b)!;
   const stations = layout.stations.map((s, i) => ({ ...s, id: s.id ?? `station${i + 1}`, out: null as string | null }));
   const nodes: NodeSpec[] = [];
   let needSink = false;
@@ -160,18 +217,27 @@ export function layoutToScenario(input: Layout, opts: LayoutOptions = {}): Scena
   for (const c of convs) {
     const end = c.points[c.points.length - 1]!;
     const exits: string[] = [];
-    // Into a station?
-    const st = stations[Math.min(...stationGrid.near(end, reach).filter((k) => dist(stations[k]!.at, end) <= reach))];
+    // Into a station? The nearest in reach (the first drawn, of two as near).
+    const k = nearest(stationGrid.near(end, reach).filter((k) => dist(stations[k]!.at, end) <= reach), (k) => stations[k]!.at, end, (a, b) => a - b);
+    const st = k === undefined ? undefined : stations[k];
     if (st) {
       exits.push(st.id);
       reached.add(st.id);
     } else {
-      // Onto the start of another conveyor (a continuation or, after splitting, a merge).
-      const d = firstIn(convs, startGrid.near(end, snap).filter((d) => d !== c && dist(d.points[0]!, end) <= snap));
-      if (d) {
+      // Onto the start of every conveyor that starts there (a continuation, a merge after splitting, or a
+      // split): its own line first, then the nearest, then drawing order.
+      const next = startGrid
+        .near(end, snap)
+        .filter((d) => d !== c && dist(d.points[0]!, end) <= snap)
+        .sort((a, b) => Number(b.line === c.line) - Number(a.line === c.line) || dist(a.points[0]!, end) - dist(b.points[0]!, end) || byRank(a, b));
+      for (const d of next) {
         exits.push(d.id);
         d.fed = true;
       }
+      if (next.length > 1)
+        warn(
+          `conveyor ${c.id} ends where ${next.map((d) => d.id).join(' and ')} start: loads with no destination all take ${next[0]!.id}; give loads destinations (or a router, in code) to share them`,
+        );
     }
     // A closed conveyor (its end back at its own start) is a loop: it feeds itself, after any spur that starts there.
     if (!st && c.points.length > 2 && dist(c.points[0]!, end) <= snap) exits.push(c.id);
@@ -221,7 +287,7 @@ export function layoutToScenario(input: Layout, opts: LayoutOptions = {}): Scena
   }
   // Station outputs: a conveyor starting next to it that nothing else feeds.
   for (const s of stations) {
-    const c = firstIn(convs, startGrid.near(s.at, reach).filter((c) => !c.fed && dist(c.points[0]!, s.at) <= reach));
+    const c = nearest(startGrid.near(s.at, reach).filter((c) => !c.fed && dist(c.points[0]!, s.at) <= reach), (c) => c.points[0]!, s.at, byRank);
     if (c) {
       s.out = c.id;
       c.fed = true;
@@ -274,6 +340,8 @@ class Grid<T> {
     else
       for (let x = x0; x <= x1; x++)
         for (let y = y0; y <= y1; y++) {
+          // Only the cells the segment passes near, not its whole box: a long diagonal was a candidate far from itself.
+          if ((x1 > x0 || y1 > y0) && segmentDistance([(x + 0.5) * this.size, (y + 0.5) * this.size], a, b) > pad + this.size * Math.SQRT1_2) continue;
           const list = this.cells.get(`${x},${y}`);
           if (!list) this.cells.set(`${x},${y}`, [item]);
           else if (list[list.length - 1] !== item) list.push(item);
@@ -311,6 +379,29 @@ function splitPoint(pts: [number, number][], p: [number, number], tol: number): 
 }
 
 const round = (x: number) => Math.round(x * 1000) / 1000;
+
+/** How far `p` is from the segment a–b. */
+function segmentDistance(p: [number, number], a: [number, number], b: [number, number]): number {
+  const dx = b[0] - a[0];
+  const dy = b[1] - a[1];
+  const l2 = dx * dx + dy * dy || 1;
+  const s = Math.min(1, Math.max(0, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l2));
+  return Math.hypot(a[0] + s * dx - p[0], a[1] + s * dy - p[1]);
+}
+
+/** The item nearest to `p` (ties: the first by `order`). */
+function nearest<T>(items: T[], at: (x: T) => [number, number], p: [number, number], order: (a: T, b: T) => number): T | undefined {
+  let best: T | undefined;
+  let bd = Infinity;
+  for (const x of items) {
+    const d = dist(at(x), p);
+    if (d < bd - 1e-9 || (Math.abs(d - bd) <= 1e-9 && best !== undefined && order(x, best) < 0)) {
+      best = x;
+      bd = d;
+    }
+  }
+  return best;
+}
 
 // ------------------------------------------------------------------- DXF
 

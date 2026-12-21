@@ -93,11 +93,10 @@ silent default. A network's layers take only `w`, `b` and `act`.
 
 **Which aisle serves a line.** Order release sends each line to the aisle
 with the shortest retrieval queue that holds the SKU. Retrievals usually start
-at once, so the queues are often all empty. Each choice then starts one aisle
-further on, which spreads the work over every aisle (`"aisleChoice":
-"rotate"`, the default). It is even only where every aisle holds the SKU: a
-turn that starts at an aisle without it passes to the next that has it, so with
-the SKU in aisles 1 and 2 of four, aisle 1 gets about three lines in four. Set `"first"`, the default up to 1.0.0-rc.8, to give
+at once, so the queues are often all empty. Each choice then starts at the
+aisle after the one that served the last line, which spreads the work evenly
+over the aisles that hold the SKU (`"aisleChoice": "rotate"`, the default).
+Set `"first"`, the default up to 1.0.0-rc.8, to give
 ties to the first aisle in `from`; when every aisle stocks every SKU, that
 piles the work on the first aisles:
 

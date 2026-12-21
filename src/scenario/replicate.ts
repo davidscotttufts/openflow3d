@@ -165,7 +165,7 @@ export interface PairedDifference {
   relative: number;
   /** Why a figure is missing, e.g. "baseline mean is 0, so there is no relative change". */
   note?: string;
-  /** True when the interval of the difference excludes zero. */
+  /** True when the interval of the difference excludes zero; never from two seeds whose differences are the same (an interval of ± 0). */
   significant: boolean;
 }
 
@@ -210,8 +210,14 @@ function pairValues(namesA: string[], valsA: number[][], namesB: string[], valsB
       variant: summaryOf(bv.slice(0, n), level),
       diff,
       relative: base.mean !== 0 ? diff.mean / Math.abs(base.mean) : Number.NaN,
-      significant: n > 1 && (diff.low > 0 || diff.high < 0),
-      ...(base.mean === 0 ? { note: 'baseline mean is 0, so there is no relative change' } : {}),
+      // Two runs that differ by exactly the same amount give an interval of ± 0, which would call any
+      // difference real; with whole counts that happens often by chance (about 1 in 12, not 1 in 20).
+      significant: n > 1 && !(n === 2 && diff.sd === 0) && (diff.low > 0 || diff.high < 0),
+      ...(base.mean === 0
+        ? { note: 'baseline mean is 0, so there is no relative change' }
+        : n === 2 && diff.sd === 0 && diff.mean !== 0
+          ? { note: 'both pairs differ by the same amount, so two seeds can not say whether the difference is real: use more seeds' }
+          : {}),
     });
   });
   return out;
