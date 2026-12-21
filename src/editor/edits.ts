@@ -2,14 +2,14 @@
 // `applyEdit` never changes its input: it returns a new scenario that shares
 // every node the edit did not touch. No DOM and no three.js.
 import type { LoadSpec, NodeSpec, PathSpec, Point, ScenarioSpec, Segment } from '../scenario/spec.js';
-import { type XZ, anchorOf, dir, mapNode, pathStateAfter, rotateXZ, tidy } from './geometry.js';
+import { type XZ, anchorOf, arcThrough, dir, mapNode, normDeg, pathStateAfter, rotateXZ, tidy } from './geometry.js';
 import { usedIds } from './palette.js';
 
 /**
  * One change to a scenario. Every edit names nodes by id.
  * - `add`: a new node (its id must be free), at `index` in the node list or at the end.
  * - `remove`: a node; references to it go too (a track's exit, a station's
- *   output, failures and KPIs on it), and so do the sources that feed it.
+ *   output, failures and KPIs on it), and so do the sources that feed it (with their failures and KPIs).
  * - `set`: one field of a node; `value: undefined` removes it. Setting `id` renames the node everywhere it is named.
  * - `move`: by [dx, dz] metres. `rotate`: by degrees (from +x toward +z) about `about`, else the node's own point.
  * - `moveEnd`: the start or end of a track to a point (the rest of the track stays where it is).
@@ -175,9 +175,20 @@ function mapRefs(spec: ScenarioSpec, f: (id: string) => string | null, dropped: 
     out = { ...out, demand };
   }
   // "<node>" or "<node>/part/<i>" in failures and utilisation KPIs; "<node>.<counter>" in count, rate and mean KPIs.
+  // A node id may hold a "." itself ("line.1.received"): the counter's node is the longest head that is a node or that `f` changes.
+  let ids: Set<string> | undefined;
+  const split = (t: string, sep: string): number => {
+    if (sep !== '.') return t.indexOf(sep);
+    ids ??= usedIds(spec);
+    for (let k = t.lastIndexOf('.'); k > 0; k = t.lastIndexOf('.', k - 1)) {
+      const head = t.slice(0, k);
+      if (ids.has(head) || f(head) !== head) return k;
+    }
+    return t.indexOf('.');
+  };
   const target = (t: unknown, sep: string): string | null | undefined => {
     if (typeof t !== 'string') return undefined;
-    const k = t.indexOf(sep);
+    const k = split(t, sep);
     const head = k < 0 ? t : t.slice(0, k);
     const r = f(head);
     if (r === head) return undefined;
@@ -220,6 +231,8 @@ function remove(spec: ScenarioSpec, id: string): ScenarioSpec {
   // A removed node takes the sources feeding it, and those take nothing more (a source is never a target).
   const dropped = new Set<string>();
   out = mapRefs(out, (r) => (gone.has(r) || (spec.nodes[i]!.type === 'workstation' && (r === `${id}.source` || r === `${id}.order`)) ? null : r), dropped);
+  // Failures and KPIs on the sources that went with it go too.
+  if (dropped.size) out = mapRefs(out, (r) => (dropped.has(r) ? null : r), new Set());
   return out;
 }
 
@@ -245,17 +258,7 @@ function moveEnd(spec: ScenarioSpec, id: string, end: 'start' | 'end', to: XZ): 
   const p = n.path;
   const segs = p.segments.slice();
   const pt = (y: number): Point => [tidy(to[0]), y, tidy(to[1])];
-  if (end === 'start') {
-    // The first point moves; a straight first run becomes a run to where it ended, so the rest stays put.
-    const first = segs[0];
-    if (first && ('straight' in first || 'climb' in first)) {
-      const after = pathStateAfter(p, 1).at;
-      segs[0] = { to: [tidy(after[0]), after[1], tidy(after[2])] };
-    }
-    const path: PathSpec = { ...p, start: pt(p.start[1]), segments: segs };
-    if (segs[0] && 'to' in segs[0]) delete path.heading;
-    return replaceNode(spec, i, { ...n, path });
-  }
+  if (end === 'start') return replaceNode(spec, i, { ...n, path: moveStart(p, to) });
   const last = segs[segs.length - 1]!;
   const before = pathStateAfter(p, segs.length - 1);
   const y = 'to' in last ? last.to[1] : before.at[1] + ('climb' in last ? last.climb[1] : 'arc' in last ? (last.arc[2] ?? 0) : 0);
@@ -273,6 +276,60 @@ function moveEnd(spec: ScenarioSpec, id: string, end: 'start' | 'end', to: XZ): 
     if (Math.hypot(endAt[0] - to[0], endAt[2] - to[1]) > 1e-6) segs.push({ to: pt(y) });
   }
   return replaceNode(spec, i, { ...n, path: { ...p, segments: segs } });
+}
+
+/**
+ * A path whose first point moves to `to` while everything after its first
+ * segment stays where it is. The first segment is rebuilt to end where it
+ * ended; when the next segment is relative (a straight, arc or climb), it
+ * must also end facing the same way, so it becomes the arc (or straight) that
+ * does, and the start heading follows.
+ */
+function moveStart(p: PathSpec, to: XZ): PathSpec {
+  const segs = p.segments.slice();
+  const first = segs[0];
+  const start: Point = [tidy(to[0]), p.start[1], tidy(to[1])];
+  const path: PathSpec = { ...p, start, segments: segs };
+  if (!first) return path;
+  const { at, heading } = pathStateAfter(p, 1);
+  const rise = tidy(at[1] - p.start[1]);
+  const P1: XZ = [at[0], at[2]];
+  const toP1: Segment = { to: [tidy(at[0]), at[1], tidy(at[2])] };
+  const next = segs[1];
+  if (!next || 'to' in next) {
+    // Nothing after depends on the heading here: a run (or the same arc) to the old point will do.
+    if ('to' in first) {
+      delete path.heading;
+      return path;
+    }
+    const a = 'arc' in first ? arcThrough(to, p.heading ?? 0, P1) : null;
+    segs[0] = a ? { arc: [tidy(a[0]), tidy(a[1]), ...(rise ? [rise] : [])] as [number, number] } : toP1;
+    if (!a) delete path.heading;
+    return path;
+  }
+  // Leave `to` heading `heading`, backwards: the arc from P1 to the new start, walked the other way.
+  const back = arcThrough(P1, heading + 180, to);
+  const [hx, hz] = dir(heading);
+  const along = (P1[0] - to[0]) * hx + (P1[1] - to[1]) * hz;
+  if (back) {
+    segs[0] = { arc: [tidy(back[0]), tidy(-back[1]), ...(rise ? [rise] : [])] as [number, number] };
+    path.heading = normDeg(heading + back[1]);
+  } else if (along > 1e-9) {
+    segs[0] = rise ? { climb: [tidy(along), rise] } : { straight: tidy(along) };
+    path.heading = normDeg(heading);
+  } else {
+    // On the line ahead of the old point (or on it): no arc leads there facing the same way.
+    // A straight (or climb) next becomes a run to where it ended, which is the same line;
+    // an arc next can't be kept and starts from the new way in.
+    segs[0] = toP1;
+    delete path.heading;
+    if ('straight' in next || 'climb' in next) {
+      const at2 = pathStateAfter(p, 2).at;
+      segs[1] = { to: [tidy(at2[0]), at2[1], tidy(at2[2])] };
+    }
+  }
+  if (path.heading === 0) delete path.heading;
+  return path;
 }
 
 function connect(spec: ScenarioSpec, from: string, to: string, on: boolean): ScenarioSpec {
