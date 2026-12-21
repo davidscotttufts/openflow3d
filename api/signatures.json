@@ -3363,6 +3363,24 @@
     "handleRun": [
       "(req: RunRequest) => RunReply"
     ],
+    "LiveInfo": [
+      "counters: Record<string, number>",
+      "down: string[]",
+      "epoch: number",
+      "heat: { congestion: [string, number][]; utilisation: [string, number][]; }",
+      "kpis: { name: string; value: number; }[]",
+      "loadCount: number",
+      "loadsCreated: number",
+      "loadsRemoved: number",
+      "settled: boolean",
+      "step: number",
+      "time: number",
+      "warnings: string[]"
+    ],
+    "LiveScope": [
+      "addEventListener: (type: \"message\", fn: (e: { data: unknown; }) => void) => void",
+      "postMessage: (m: unknown, transfer?: Transferable[]) => void"
+    ],
     "nodeWorker": [
       "(file: string | URL, opts?: { Worker?: NodeWorkerClass; workerOptions?: Record<string, unknown>; }) => () => WorkerLike"
     ],
@@ -3402,6 +3420,9 @@
       "run: (scenario: unknown, opts?: RunOptions) => Promise<RunResult>",
       "size: number"
     ],
+    "serveLive": [
+      "(scope?: LiveScope) => void"
+    ],
     "serveRuns": [
       "(scope?: Scope) => void"
     ],
@@ -3414,6 +3435,41 @@
       "addEventListener: (type: \"message\" | \"error\" | \"messageerror\", fn: (e: WorkerEventLike) => void) => void",
       "postMessage: (m: unknown) => void",
       "terminate: () => void"
+    ],
+    "WorkerTimeline": [
+      "new (scenario: unknown, opts: WorkerTimelineOptions) => WorkerTimeline",
+      "checkpoints: number[]",
+      "context: BuiltScenario",
+      "dispose: () => void",
+      "error: Error",
+      "info: LiveInfo",
+      "offBuild: (fn: (sim: Simulation) => void) => boolean",
+      "on: { (event: \"snapshot\", fn: Listener<WorkerTimeline>): () => void; (event: \"info\", fn: Listener<LiveInfo>): () => void; (event: \"error\", fn: Listener<Error>): () => void; }",
+      "onBuild: (fn: (sim: Simulation) => void) => void",
+      "pause: () => void",
+      "play: (speed?: number) => void",
+      "playing: boolean",
+      "ready: () => Promise<void>",
+      "rebuilds: number",
+      "reset: () => void",
+      "restores: number",
+      "seek: (t: number) => Simulation",
+      "sim: Simulation",
+      "speed: number",
+      "time: number",
+      "transport: \"shared\" | \"transfer\"",
+      "warm: (budgetMs?: number) => boolean",
+      "warmAll: () => void",
+      "workerTime: number"
+    ],
+    "WorkerTimelineOptions": [
+      "checkpoints?: CheckpointOptions",
+      "infoEvery?: number",
+      "lead?: number",
+      "publishEvery?: number",
+      "seed?: number",
+      "transport?: \"shared\" | \"auto\" | \"transfer\"",
+      "worker: WorkerLike | NodeWorkerLike | (() => WorkerLike | NodeWorkerLike)"
     ]
   },
   "./ai": {
