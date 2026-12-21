@@ -23,10 +23,11 @@ const pages = [
   ['editor', 'editor.html'],
   ['live-conveyor', 'live-conveyor.html'],
   ['delay', 'delay.html'],
+  ['assistant', 'assistant.html'],
 ];
 for (const [name, file] of pages) {
   const result = await build({
-    entryPoints: [join(root, `examples/browser/${name}.${name === 'react' || name === 'r3f' || name === 'delay' ? 'tsx' : 'ts'}`)],
+    entryPoints: [join(root, `examples/browser/${name}.${name === 'react' || name === 'r3f' || name === 'delay' || name === 'assistant' ? 'tsx' : 'ts'}`)],
     jsx: 'automatic',
     define: { 'process.env.NODE_ENV': '"production"' },
     bundle: true,

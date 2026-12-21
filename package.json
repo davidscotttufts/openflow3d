@@ -104,6 +104,14 @@
       "types": "./dist/share/index.d.ts",
       "import": "./dist/share/index.js"
     },
+    "./assistant": {
+      "types": "./dist/assistant/index.d.ts",
+      "import": "./dist/assistant/index.js"
+    },
+    "./assistant/react": {
+      "types": "./dist/assistant/react/index.d.ts",
+      "import": "./dist/assistant/react/index.js"
+    },
     "./standalone/*": "./dist/standalone/*"
   },
   "files": [

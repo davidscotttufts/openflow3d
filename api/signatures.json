@@ -8915,5 +8915,198 @@
     "Vec3": [
       "[number, number, number]"
     ]
+  },
+  "./assistant": {
+    "APPLY_SCENARIO": [
+      "\"apply_scenario\""
+    ],
+    "Assistant": [
+      "new (options: AssistantOptions) => Assistant",
+      "accept: () => ScenarioSpec",
+      "limits: Readonly<AssistantLimits>",
+      "messages: ChatMessage[]",
+      "reject: () => void",
+      "send: (text: string) => Promise<TurnResult>",
+      "setScenario: (scenario: ScenarioSpec | null) => void",
+      "state: AssistantState",
+      "stop: () => void",
+      "subscribe: (fn: () => void) => () => void",
+      "tools: readonly AssistantTool[]",
+      "undo: () => ScenarioSpec | null"
+    ],
+    "ASSISTANT_INSTRUCTIONS": [
+      "\"You help the user design and understand a material-flow simulation (openflow3d) shown on their page.\\nUse the tools: read the scenario on the page with current_scenario, the format with scenario_schema; check a scenario with validate_scenario, run it with run_scenario, check it with check_scenario, find its limit with explain_bottleneck, compare two with diff_scenarios.\\nTo change what is on the page, call apply_scenario with the whole new scenario and a one-line summary. It is only a proposal: the user must accept it. Validate and check a scenario before you propose it.\\nQuote figures only from tool results. Runs here are short; say so when it matters. Be brief.\""
+    ],
+    "ASSISTANT_TOOLS": [
+      "readonly AssistantTool[]"
+    ],
+    "AssistantEntry": [
+      "{ kind: \"user\"; id: number; text: string; } | { kind: \"assistant\"; id: number; text: string; } | { kind: \"tool\"; id: number; name: string; args: unknown; status: \"running\" | \"ok\" | \"error\"; result?: unknown; error?: string; } | { kind: \"proposal\"; id: number; proposal: Proposal; } | { kind: \"notice\"; id: number; code: NoticeCode; text: string; }"
+    ],
+    "AssistantLimits": [
+      "maxChatMs: number",
+      "maxDuration: number",
+      "maxResultChars: number",
+      "maxRunMs: number",
+      "maxToolCalls: number"
+    ],
+    "AssistantOptions": [
+      "chat: ChatFunction",
+      "instructions?: string",
+      "limits?: Partial<AssistantLimits>",
+      "onChange?: (scenario: ScenarioSpec | null, why: \"accept\" | \"undo\") => void",
+      "runner?: ToolRunner",
+      "scenario?: ScenarioSpec"
+    ],
+    "AssistantState": [
+      "busy: boolean",
+      "canUndo: boolean",
+      "entries: readonly AssistantEntry[]",
+      "proposal: Proposal",
+      "scenario: ScenarioSpec"
+    ],
+    "AssistantTool": [
+      "description: string",
+      "name: string",
+      "parameters: { type: \"object\"; properties: Record<string, unknown>; required?: string[]; }"
+    ],
+    "ChatFunction": [
+      "(messages: readonly ChatMessage[], tools: readonly AssistantTool[], ctx: { signal: AbortSignal; }) => ChatReply | Promise<ChatReply>"
+    ],
+    "ChatMessage": [
+      "{ role: \"system\"; content: string; } | { role: \"user\"; content: string; } | { role: \"assistant\"; content: string; toolCalls?: ToolCall[]; raw?: unknown; } | { role: \"tool\"; toolCallId: string; name: string; content: string; isError?: boolean; }"
+    ],
+    "ChatReply": [
+      "raw?: unknown",
+      "text?: string",
+      "toolCalls?: ToolCall[]"
+    ],
+    "checkToolArguments": [
+      "(name: string, args: unknown) => Record<string, unknown>"
+    ],
+    "CURRENT_SCENARIO": [
+      "\"current_scenario\""
+    ],
+    "DEFAULT_ASSISTANT_LIMITS": [
+      "Readonly<AssistantLimits>"
+    ],
+    "inThreadToolRunner": [
+      "ToolRunner"
+    ],
+    "NoticeCode": [
+      "\"stopped\" | \"tool-limit\" | \"model-error\" | \"bad-reply\" | \"accepted\" | \"rejected\" | \"undone\" | \"stale\""
+    ],
+    "Proposal": [
+      "after: ScenarioSpec",
+      "before: ScenarioSpec",
+      "changes: ScenarioChange[]",
+      "id: number",
+      "status: \"accepted\" | \"rejected\" | \"stale\" | \"pending\" | \"replaced\"",
+      "summary: string"
+    ],
+    "runSimulationTool": [
+      "(name: string, args: unknown, limits: ToolLimits) => unknown"
+    ],
+    "scriptedChat": [
+      "(steps: readonly ScriptStep[], opts?: { delayMs?: number; }) => ScriptedChat"
+    ],
+    "ScriptedChat": [
+      "calls: number",
+      "log: readonly { messages: readonly ChatMessage[]; tools: readonly string[]; }[]"
+    ],
+    "ScriptStep": [
+      "ChatReply | ((messages: readonly ChatMessage[], tools: readonly AssistantTool[]) => ChatReply | Promise<ChatReply>)"
+    ],
+    "serveAssistantTools": [
+      "(scope?: Scope) => void"
+    ],
+    "SIMULATION_TOOL_DEFS": [
+      "readonly AssistantTool[]"
+    ],
+    "SIMULATION_TOOLS": [
+      "readonly [\"scenario_schema\", \"validate_scenario\", \"run_scenario\", \"check_scenario\", \"explain_bottleneck\", \"diff_scenarios\"]"
+    ],
+    "SimulationToolName": [
+      "\"scenario_schema\" | \"validate_scenario\" | \"run_scenario\" | \"check_scenario\" | \"explain_bottleneck\" | \"diff_scenarios\""
+    ],
+    "ToolCall": [
+      "arguments: unknown",
+      "id: string",
+      "name: string"
+    ],
+    "ToolLimitError": [
+      "new (message?: string) => ToolLimitError",
+      "message: string",
+      "name: string",
+      "stack?: string"
+    ],
+    "ToolLimits": [
+      "maxDuration: number",
+      "maxRunMs: number"
+    ],
+    "ToolRunner": [
+      "(name: string, args: unknown, ctx: { limits: ToolLimits; signal: AbortSignal; }) => Promise<unknown>"
+    ],
+    "TurnResult": [
+      "end: \"stopped\" | \"done\" | \"tool-limit\" | \"model-error\" | \"bad-reply\"",
+      "proposal: Proposal",
+      "text: string",
+      "toolCalls: number"
+    ],
+    "workerToolRunner": [
+      "(create: () => WorkerLike, opts?: WorkerToolRunnerOptions) => ToolRunner & { close(): void; }"
+    ],
+    "WorkerToolRunnerOptions": [
+      "graceMs?: number"
+    ]
+  },
+  "./assistant/react": {
+    "AssistantPanel": [
+      "(props: AssistantPanelProps) => JSX.Element"
+    ],
+    "AssistantPanelProps": [
+      "assistant: Assistant",
+      "className?: string",
+      "maxChangeRows?: number",
+      "strings?: Partial<AssistantPanelStrings>",
+      "style?: CSSProperties",
+      "theme?: \"light\" | \"dark\""
+    ],
+    "AssistantPanelStrings": [
+      "accept: string",
+      "added: string",
+      "after: string",
+      "arguments: string",
+      "assistant: string",
+      "before: string",
+      "changes: (n: number) => string",
+      "conversation: string",
+      "failed: string",
+      "input: string",
+      "more: (n: number) => string",
+      "newScenario: string",
+      "notice: (code: NoticeCode, text: string) => string",
+      "order: string",
+      "path: string",
+      "placeholder: string",
+      "proposal: string",
+      "proposalReady: (summary: string) => string",
+      "reject: string",
+      "removed: string",
+      "result: string",
+      "running: string",
+      "send: string",
+      "status: Record<\"accepted\" | \"rejected\" | \"stale\" | \"pending\" | \"replaced\", string>",
+      "stop: string",
+      "title: string",
+      "tool: (name: string) => string",
+      "toolSummary: (name: string, result: unknown) => string",
+      "undo: string",
+      "working: string",
+      "you: string"
+    ],
+    "defaultAssistantPanelStrings": [
+      "AssistantPanelStrings"
+    ]
   }
 }

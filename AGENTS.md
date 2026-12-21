@@ -39,6 +39,7 @@ All four run the **built** library in `dist/`, so run `npm run build` before usi
 | `src/editor/` | the layout editor (`openflow3d/editor`, experimental): `model.ts` and `edits.ts` hold the state, edits, undo and redo with no DOM (tested in Node); `three.ts` (`openflow3d/editor/three`) is the page part over a `FlowView`; `react/` the component. Its no-bundler script is `openflow3d-editor.js`. docs/editor.md |
 | `src/energy/` | electricity and CO₂ of a run (`openflow3d/energy`, experimental): the model and default figures (`model.ts`), the meter that reads the engine step by step (`meter.ts`), runs and comparisons (`run.ts`). It only reads: no simulation result changes. docs/energy.md |
 | `src/live/` | live controller data (`openflow3d/live`, experimental): `LiveConveyor` drives (mirror) or checks (shadow) conveyors, machines and stations from PLC gateway messages, a mapping file from tag names to scenario ids, recordings and `ControllerReplay`. No three.js. docs/live-conveyor.md. `node/` (`openflow3d/live/node`, Node only) holds the controller-protocol bridges: a read-only Modbus TCP poller on `node:net` (fetched at run time, never imported statically), an OPC UA PubSub JSON bridge over `connectMqtt`, the bridge map and a simulated PLC; never import it from a page script. docs/live-bridges.md |
+| `src/assistant/` | the assistant panel (`openflow3d/assistant`, experimental): `assistant.ts` is the tool-calling loop over the host's `chat` function (no DOM, no SDK, no key), `tools.ts` the MCP server's simulation tools without node:fs (kept equal to them by test/assistant-tools.test.ts), `worker.ts` the tools in a worker; `react/` has `<AssistantPanel>`. Example adapters and a key-holding proxy are in `examples/assistant/`. docs/assistant.md |
 | `src/embed/`, `src/worker/`, `src/standalone/`, `src/synth/` | iframe embedding, worker pool, standalone bundles, synthetic camera data |
 | `bin/` | CLI, MCP server (`mcp-tools.mjs` holds the tools), env server, page builder (`build-scene.mjs`) |
 | `schema/scenario-v1.json` | Generated JSON Schema (from `src/scenario/schema.ts`, via `npm run scenarios`) |
@@ -146,6 +147,7 @@ From npm instead of a clone, prefix with `npx -p openflow3d@next` (e.g. `npx -p 
 | 3D models and slots | [docs/assets.md](docs/assets.md) |
 | Policies | [docs/policies.md](docs/policies.md) |
 | Simulation agents (forklifts, crews: not coding agents), replay, language-model deciders | [docs/agents.md](docs/agents.md) |
+| An assistant panel on a page, with your own model | [docs/assistant.md](docs/assistant.md) |
 | Reinforcement learning | [docs/learning.md](docs/learning.md) |
 | Optimisation | [docs/optimisation.md](docs/optimisation.md) |
 | Statistics, replications, warm-up | [docs/statistics.md](docs/statistics.md) |
