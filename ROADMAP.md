@@ -289,7 +289,12 @@ Status: stages A to E are built. The engine's part is an entry point of its own,
 ## Later and ideas
 
 - Live data connectors (WebSocket, MQTT) for true digital-twin mode: vehicles and VDA 5050 done (`LiveFleet`, `connectMqtt`); conveyor and PLC states next
-- VR/XR walkthroughs
+- [x] VR/XR walkthroughs (`openflow3d/xr`, experimental; tested against a fake WebXR device, not yet on a real headset)
+  - [x] `enterXR` / `exitXR` on the view's own WebGL renderer, loaded on demand; `xrSupport` says plainly when WebXR is missing; WebGPU views refused with a clear message
+  - [x] VR at eye height: teleport (controller or hand ray, comfort fade), snap turn, no smooth motion by default, life size or tabletop
+  - [x] AR tabletop: the site on a real table, placed by hit testing or in front of the viewer
+  - [x] Picking and an inspector panel as with the mouse; riding along in steps; a menu for play, pause, speed, scale, ride and exit
+  - [x] The simulation's own clock in XR frames (same picture as `renderAt(t)`); the view restored exactly on exit or dispose
 - Shared multiplayer viewing
 - AI scenario assistant ("what happens if order volume doubles at 2 pm?"): the MCP server is done; more in v1.x above
 - Drag-and-drop layout editor (import from DXF and JSON layouts is done: `openflow3d import`)

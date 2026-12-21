@@ -38,7 +38,7 @@ const split = (code) => {
   const body = code.replace(/^import [\s\S]*?from '[^']+';\s*$/gm, (m) => (imports.push(m), ''));
   return { imports, body };
 };
-const SUBPATHS = ['three', 'react', 'r3f', 'assets', 'embed', 'worker', 'ai', 'data', 'synth', 'delivery', 'energy', 'cinema', 'operations', 'operations/three'];
+const SUBPATHS = ['three', 'react', 'r3f', 'assets', 'embed', 'worker', 'ai', 'data', 'synth', 'delivery', 'energy', 'cinema', 'operations', 'operations/three', 'xr'];
 
 const dir = mkdtempSync(join(tmpdir(), 'of3d-snippets-'));
 let failed = 0;
