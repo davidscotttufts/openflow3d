@@ -22,6 +22,7 @@ const pages = [
   ['openwop-host', 'openwop-host.html'],
   ['editor', 'editor.html'],
   ['live-conveyor', 'live-conveyor.html'],
+  ['synth', 'synth.html'],
 ];
 for (const [name, file] of pages) {
   const result = await build({
