@@ -204,6 +204,7 @@ export class Track implements FlowNode {
         n.feeders.push(this);
       }
     }
+    this.warnEndOnStart();
     // Junction clearances and merge zones depend on the neighbours.
     for (const e of this.exits) {
       if (!(e instanceof Track)) continue;
@@ -977,6 +978,32 @@ export class Track implements FlowNode {
   }
 
   private readonly overWarned = new Set<Track>();
+  /** Tracks starting where this one ends that it has warned of. */
+  private readonly endWarned = new Set<Track>();
+
+  /**
+   * Around this track's junctions: a track that ends where another starts but doesn't lead into it (an infeed
+   * at the point where a spur leaves) has loads waiting on the spur's first metre, and no clearance check
+   * compares the two. Warn once for each such pair.
+   */
+  private warnEndOnStart(): void {
+    const tracks = (xs: FlowNode[]) => xs.filter((x): x is Track => x instanceof Track);
+    const exits = tracks(this.exits);
+    const group = new Set<Track>([this, ...exits, ...exits.flatMap((e) => e.feeders), ...exits.flatMap((e) => e.feeders.flatMap((f) => tracks(f.exits)))]);
+    for (const f of group)
+      for (const x of group) {
+        if (f === x || f.exits.includes(x) || f.endWarned.has(x)) continue;
+        const a = f.path.pointAt(f.length);
+        const b = x.path.pointAt(0);
+        if (Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) > 0.1) continue;
+        f.endWarned.add(x);
+        this.sim.warn(
+          `Track "${f.id}" ends where "${x.id}" starts but doesn't lead into it, so its loads waiting at the end can touch loads coming onto "${x.id}". To fix the layout, connect "${f.id}" to "${x.id}" too, or move the start of one of them`,
+        );
+      }
+  }
+  /** Whether it has warned of a load longer than itself. */
+  private shortWarned = false;
 
   private readonly bendFlags: boolean[] = [];
 
@@ -1114,6 +1141,14 @@ export class Track implements FlowNode {
 
   accept(load: Load): void {
     this.noteSize(load);
+    // A load longer than the belt reaches over both its ends, where the clearance checks of the belts
+    // before and after don't look: it can touch their loads.
+    if (!this.shortWarned && load.length > this.path.length + 1e-6) {
+      this.shortWarned = true;
+      this.sim.warn(
+        `Track "${this.id}" is ${+this.path.length.toFixed(2)} m long, shorter than the ${+load.length.toFixed(2)} m load ${load.id} on it: a load reaching over both its ends can touch loads on the belts before and after. To fix the layout, make "${this.id}" at least ${+load.length.toFixed(2)} m long`,
+      );
+    }
     load.holder = this;
     load.s = 0;
     load.movedStep = this.sim.stepCount;

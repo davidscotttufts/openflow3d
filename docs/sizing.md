@@ -10,10 +10,16 @@ openflow3d size --demand 300 --process 40 --page line.html -o line.json --proof 
 
 ```text
 You need 5 stations for 300 units an hour at 40 s each.
-With 5, the line finishes 301.5 units an hour and the busiest station works 77% of the time.
+With 5, the line finishes 306.7 units an hour and the busiest station works 76% of the time.
 Arithmetic alone says 4; the simulation needs 1 more, because work does not arrive evenly: on seed 2 the
-busiest station is busy 95.11% of the time, above the 85% allowed with 4.
+busiest station is busy 92.22% of the time, above the 85% allowed with 4.
 One station down leaves 4, which does not take the demand: plan cover for breaks and absences.
+The model's checks passed with caveats: arrivals turned away.
+This sizes the stations only. It assumes units are shared evenly between stations, and it does not model
+shifts, breakdowns or what happens upstream and downstream.
+
+    4 stations     304.4 units/h  busiest  91%  ✗ on seed 2 the busiest station is busy 92.22% of the time, above the 85% allowed
+    5 stations     306.7 units/h  busiest  76%  ✓
 ```
 
 - `--demand`: units arriving per hour in the busiest hour.

@@ -394,6 +394,24 @@ function usage(what, syntax) {
 }
 
 /**
+ * Where a model's point lands as fitModel draws it, before any offset: turned by `rotation` (degrees,
+ * Euler order ZYX) after a Z-up model is stood up, then scaled, then turned by `rotateY` (degrees).
+ */
+function drawnAt([x, y, z], up, rotation, scale, rotateY) {
+  if (up === 'z') [y, z] = [z, -y];
+  if (rotation) {
+    const [ax, ay, az] = rotation.map((d) => (d * Math.PI) / 180);
+    [y, z] = [y * Math.cos(ax) - z * Math.sin(ax), y * Math.sin(ax) + z * Math.cos(ax)];
+    [x, z] = [x * Math.cos(ay) + z * Math.sin(ay), -x * Math.sin(ay) + z * Math.cos(ay)];
+    [x, y] = [x * Math.cos(az) - y * Math.sin(az), x * Math.sin(az) + y * Math.cos(az)];
+  }
+  const s = Array.isArray(scale) ? scale : [scale, scale, scale];
+  [x, y, z] = [x * s[0], y * s[1], z * s[2]];
+  const t = ((rotateY ?? 0) * Math.PI) / 180;
+  return [x * Math.cos(t) + z * Math.sin(t), y, -x * Math.sin(t) + z * Math.cos(t)];
+}
+
+/**
  * Exit with `code` once standard output is written. process.exit() at once cuts a long --json
  * written to a pipe off at the pipe's buffer (64 KiB on macOS).
  */
@@ -419,12 +437,19 @@ function sameFile(a, b) {
   }
 }
 
+/** Refuse an output file whose folder doesn't exist, naming the option. */
+function outFolder(option, path) {
+  if (path && !existsSync(dirname(resolve(path)))) fail(`${option} ${path}: the folder ${dirname(path)} does not exist`);
+}
+
 /**
  * Refuse to write over an input, or to write two outputs to one file. Each is
  * [name, path] (a path left out is skipped); sameFile sees through links.
  */
 function noClobber(inputs, outputs) {
   const outs = outputs.filter(([, p]) => p);
+  // Before any work: a run of minutes that ends in "no such file or directory" is lost.
+  for (const [o, op] of outs) outFolder(o, op);
   for (const [o, op] of outs)
     for (const [i, ip] of inputs) if (ip && sameFile(ip, op)) fail(`${op}: the ${o === '-o' ? '' : `${o} `}output is the input file ${ip} (${i}); write it to another file`);
   outs.forEach(([a, ap], k) => {
@@ -997,6 +1022,7 @@ switch (cmd) {
     for (const input of [files[0], flags.operations, flags.models, flags.strings, flags.proof, flags.cinema, flags.equipment ?? GENERIC_LIBRARY])
       if (input && sameFile(input, flags.out)) fail(`${flags.out}: the output is the input file ${input}; write the page to another file`);
     if (!/\.html?$/i.test(flags.out)) fail(`${flags.out}: the output must end in .html (it is a web page)`);
+    outFolder('-o', flags.out);
     if (flags.lighting !== undefined && !LIGHTING_PRESETS.includes(flags.lighting)) fail(`--lighting must be one of ${LIGHTING_PRESETS.join(', ')}, not "${flags.lighting}"`);
     if (flags.heat !== undefined && !HEAT_KINDS.includes(flags.heat)) fail(`--heat must be one of ${HEAT_KINDS.join(', ')}, not "${flags.heat}"`);
     const scenario = read(files[0]);
@@ -1128,16 +1154,24 @@ switch (cmd) {
     if (scale !== 1) entry.scale = scale;
     if (up === 'z') entry.up = 'z';
     if (!p) console.error(`warning: ${model}: its size is unknown (its positions give no min and max), so units, up axis and placement could not be checked.`);
+    // What the slot keeps from before (see below): a turn it has is applied before the offset, so count it.
+    const before = existsSync(out) ? read(out) : null;
+    const kept = before && typeof before === 'object' && !Array.isArray(before) && before[slot] && typeof before[slot] === 'object' ? before[slot] : {};
     if (p) {
-      // Recentre and put the base on the floor, with the units and up axis chosen.
+      // Recentre and put the base on the floor, with the units, up axis and turns the model is drawn with
+      // (in fitModel's order: rotation and up axis, then scale, then rotateY).
       const b = report.bounds;
-      const lo = up === 'z' ? [b.min[0], b.min[2], -b.max[1]] : b.min;
-      const hi = up === 'z' ? [b.max[0], b.max[2], -b.min[1]] : b.max;
+      const corners = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => [i & 1 ? b.max[0] : b.min[0], i & 2 ? b.max[1] : b.min[1], i & 4 ? b.max[2] : b.min[2]]);
+      const turned = corners.map((c) => drawnAt(c, up, kept.rotation, scale, kept.rotateY));
+      const lo = [0, 1, 2].map((k) => Math.min(...turned.map((c) => c[k])));
+      const hi = [0, 1, 2].map((k) => Math.max(...turned.map((c) => c[k])));
       const r = (x) => Math.round(x * 1000) / 1000 + 0;
-      const off = [r((-(lo[0] + hi[0]) / 2) * scale), r(-lo[1] * scale), r((-(lo[2] + hi[2]) / 2) * scale)];
-      if (Math.abs(off[1]) > 0.01 || Math.hypot(off[0], off[2]) > 0.05) entry.offset = off;
+      const off = [r(-(lo[0] + hi[0]) / 2), r(-lo[1]), r(-(lo[2] + hi[2]) / 2)];
+      // A slot fitted to a unit box (loads, shuttles, lifts, supports) is recentred when drawn: an offset there would move it off its place.
+      const fit = kept.fit ?? (slot === 'load' || slot.startsWith('load:') || ['aisle.shuttle', 'aisle.lift', 'track.support'].includes(slot) ? 'unit' : 'none');
+      if (fit !== 'unit' && (Math.abs(off[1]) > 0.01 || Math.hypot(off[0], off[2]) > 0.05)) entry.offset = off;
       // Four significant figures, so a small model (or a big scale-down) doesn't print as 0.
-      const size = [0, 1, 2].map((k) => Number(((hi[k] - lo[k]) * scale).toPrecision(4)) + 0);
+      const size = [0, 1, 2].map((k) => Number((hi[k] - lo[k]).toPrecision(4)) + 0);
       // A model that would draw as nothing, or bigger than any plant, is not written.
       const L = Math.max(...size);
       if (!(L > 0)) fail(`${model}: it has no size (${size.join(' × ')} m): every point is in one place, or a node scales it to 0. It would draw as nothing; ${out} is unchanged.`);
