@@ -5988,6 +5988,7 @@
     ],
     "AppointmentSpec": [
       "at: number",
+      "delay?: number",
       "direction?: \"both\" | \"inbound\" | \"outbound\"",
       "doors?: string[]",
       "id?: string",
@@ -6004,6 +6005,11 @@
     "BatterySwap": [
       "spares?: number",
       "time: number"
+    ],
+    "BeforeAfter": [
+      "after: Summary",
+      "before: Summary",
+      "diff: Summary"
     ],
     "buildOperations": [
       "(sim: Simulation, scenario: unknown, operations: unknown, options?: OperationsBuildOptions) => BuiltOperations"
@@ -6034,7 +6040,7 @@
       "share: number"
     ],
     "Change": [
-      "{ add: string; count?: number; from?: number; to?: number; } | { out: string; from?: number; to?: number; reason?: string; } | { shift: string; by: number; } | { hours: string; shifts: [number, number][]; } | { truck: string; at?: number; leaveBy?: number; doors?: string[]; cancel?: boolean; }"
+      "{ add: string; count?: number; from?: number; to?: number; } | { out: string; from?: number; to?: number; reason?: string; } | { shift: string; by: number; } | { hours: string; shifts: [number, number][]; } | { truck: string; at?: number; leaveBy?: number; doors?: string[]; cancel?: boolean; } | { truck: string; delay?: number; arrives?: number; doors?: string[]; }"
     ],
     "ChangeResult": [
       "differences: PairedDifference[]",
@@ -6062,6 +6068,81 @@
     ],
     "defaultHandoverStrings": [
       "HandoverStrings"
+    ],
+    "DelayedTruck": [
+      "arrived: BeforeAfter",
+      "at: string",
+      "booked: number",
+      "came: number",
+      "doors: { before: Record<string, number>; after: Record<string, number>; }",
+      "late: { before: Chance; after: Chance; }",
+      "leaveBy?: number",
+      "left: BeforeAfter",
+      "truck: string"
+    ],
+    "DelayFix": [
+      "back: boolean",
+      "change: Change",
+      "kind: \"door\" | \"earlier\" | \"later\" | \"more\"",
+      "late: Chance",
+      "othersLate: { before: number; delayed: number; after: number; }"
+    ],
+    "delayImpact": [
+      "(scenario: unknown, operations: unknown, opts: DelayImpactOptions) => DelayImpact"
+    ],
+    "DelayImpact": [
+      "chain: KnockOn[]",
+      "change: Change",
+      "delayed: DelayedTruck",
+      "departures: DepartureImpact[]",
+      "doors: DoorImpact[]",
+      "duration: number",
+      "figures: PairedDifference[]",
+      "fix?: DelayFix",
+      "fixes: DelayFix[]",
+      "orders?: OrdersImpact",
+      "pushed: string[]",
+      "seeds: number[]",
+      "summary: string[]",
+      "teams: TeamImpact[]",
+      "tried: Change[]",
+      "truck: string",
+      "waited: DoorWait[]"
+    ],
+    "DelayImpactOptions": [
+      "arrives?: number",
+      "delay?: number",
+      "duration?: number",
+      "fixes?: boolean",
+      "level?: number",
+      "seeds?: readonly number[]",
+      "truck: string"
+    ],
+    "DelayOptions": [
+      "arrives?: number",
+      "delay?: number",
+      "truck: string"
+    ],
+    "delayTimelines": [
+      "(scenario: unknown, operations: unknown, opts: DelayTimelinesOptions) => { before: Timeline<BuiltOperations>; after: Timeline<BuiltOperations>; seed: number; }"
+    ],
+    "DelayTimelinesOptions": [
+      "activities?: boolean | RecordActivitiesOptions",
+      "arrives?: number",
+      "delay?: number",
+      "floor?: boolean | RecordFloorOptions",
+      "seed?: number",
+      "truck: string"
+    ],
+    "DepartureImpact": [
+      "at: string",
+      "booked: number",
+      "late: { before: Chance; after: Chance; }",
+      "leaveBy?: number",
+      "left: BeforeAfter",
+      "pushed: number",
+      "runs: number",
+      "truck: string"
     ],
     "Details": [
       "TruckDetails | OrderDetails | WorkerDetails"
@@ -6129,6 +6210,11 @@
       "reason?: string",
       "to: number"
     ],
+    "DoorImpact": [
+      "busy: PairedDifference",
+      "delayed: { before: number; after: number; }",
+      "door: string"
+    ],
     "DoorPlan": [
       "complete?: (truck: string, seconds: number) => boolean",
       "finished: (visit: TruckVisit, waiting: number) => boolean | undefined",
@@ -6164,6 +6250,13 @@
     ],
     "DoorStatus": [
       "\"loading\" | \"unloading\" | \"blocked\" | \"down\" | \"closed\" | \"ready\" | \"free\" | \"booked\" | \"arriving\" | \"leaving\""
+    ],
+    "DoorWait": [
+      "after: { runs: number; mean: number; }",
+      "before: { runs: number; mean: number; }",
+      "door?: string",
+      "new: number",
+      "truck: string"
     ],
     "findProblems": [
       "(scenario: unknown, operations?: unknown, opts?: FindProblemsOptions) => Problems"
@@ -6349,6 +6442,13 @@
     "InspectedStep": [
       "step: S",
       "t?: number"
+    ],
+    "KnockOn": [
+      "by: string",
+      "door: string",
+      "later: number",
+      "runs: number",
+      "truck: string"
     ],
     "LateCause": [
       "{ what: \"truck\"; truck: string; door: string; seconds: number; } | { what: \"closed\"; door: string; seconds: number; reason: string; } | { what: \"down\"; door: string; seconds: number; } | { what: \"full\"; place: string; seconds: number; } | { what: \"order\"; order: string; placed: number; released?: number; picked?: number; staged?: number; loaded?: number; } | { what: \"team\"; team: string; seconds: number; }"
@@ -6590,6 +6690,21 @@
       "now: Record<OrderStage, number>",
       "plan: string",
       "total: number"
+    ],
+    "OrdersImpact": [
+      "late: PairedDifference",
+      "lines: PairedDifference",
+      "missed: PairedDifference",
+      "slipped: OrderSlip[]"
+    ],
+    "OrderSlip": [
+      "late: { before: number; after: number; }",
+      "lines: number",
+      "missed: { before: number; after: number; }",
+      "order: string",
+      "promised: string",
+      "shipBy: number",
+      "truck?: string"
     ],
     "OrderStage": [
       "\"planned\" | \"released\" | \"picked\" | \"staged\" | \"loaded\" | \"shipped\""
@@ -6945,6 +7060,11 @@
     "sweepSite": [
       "(site: Site, vars: readonly DecisionVariable[], candidates: readonly (readonly number[] | Record<string, unknown>)[], opts?: EvaluateOptions) => Evaluation[]"
     ],
+    "TeamImpact": [
+      "kind: \"fleet\" | \"crew\"",
+      "team: string",
+      "wait: PairedDifference"
+    ],
     "Truck": [
       "booking?: TruckAppointment",
       "onLeft?: (visit: TruckVisit) => void",
@@ -6952,6 +7072,7 @@
     ],
     "TruckAppointment": [
       "at: number",
+      "delay?: number",
       "direction?: \"both\" | \"inbound\" | \"outbound\"",
       "doors?: readonly string[]",
       "id?: string",
@@ -7170,6 +7291,9 @@
     "CheckResult": [
       "{ readonly [x: number]: PointMark; }"
     ],
+    "defaultDelayImpactStrings": [
+      "DelayImpactStrings"
+    ],
     "defaultDoorBoardStrings": [
       "DoorBoardStrings"
     ],
@@ -7196,6 +7320,62 @@
     ],
     "defaultTruckListsStrings": [
       "TruckListsStrings"
+    ],
+    "DelayImpact": [
+      "(props: DelayImpactProps) => JSX.Element"
+    ],
+    "DelayImpactProps": [
+      "after?: DelaySide",
+      "before?: DelaySide",
+      "className?: string",
+      "formatTime?: (t: number) => string",
+      "impact: Impact",
+      "onSelect?: (truck: string) => void",
+      "strings?: Partial<DelayImpactStrings>",
+      "style?: CSSProperties",
+      "top?: number"
+    ],
+    "DelayImpactStrings": [
+      "asItIs: string",
+      "busy: string",
+      "chance: (c: number) => string",
+      "delayed: (truck: string) => string",
+      "difference: string",
+      "door: string",
+      "doors: string",
+      "fix: string",
+      "fixLine: (change: string, before: number, delayed: number, after: number) => string",
+      "goesOn: string",
+      "itself: string",
+      "late: string",
+      "lateRuns: string",
+      "leaveBy: string",
+      "leaves: string",
+      "lines: string",
+      "meanWait: string",
+      "missedRuns: string",
+      "more: (n: number) => string",
+      "noFix: (tried: number) => string",
+      "noTruck: string",
+      "onlyWithDelay: (runs: number) => string",
+      "order: string",
+      "orders: string",
+      "ordersLate: (before: number, after: number) => string",
+      "pushed: string",
+      "runs: string",
+      "schedule: string",
+      "shift: (seconds: number) => string",
+      "shipBy: string",
+      "there: (truck: string) => string",
+      "title: (truck: string) => string",
+      "truck: string",
+      "waitFor: (team: string) => string",
+      "waited: string",
+      "work: string"
+    ],
+    "DelaySide": [
+      "site: Site",
+      "view?: FlowView | ViewLike"
     ],
     "DoorBoard": [
       "(props: DoorBoardProps) => JSX.Element"
@@ -7519,6 +7699,9 @@
     ],
     "LabelText": [
       "(details: Details) => string"
+    ],
+    "linkViews": [
+      "(lead: FlowView, other: FlowView, opts?: { camera?: boolean; drift?: number; }) => () => void"
     ],
     "pickAreaRenderer": [
       "EquipmentRenderer"
