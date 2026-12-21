@@ -15,6 +15,7 @@ await build({
                export { cinemaJsonSchema } from './src/cinema/schema.ts';
                export { operationsJsonSchema } from './src/operations/schema.ts';
                export { controllerStatesJsonSchema, controllerMapJsonSchema } from './src/live/schema.ts';
+               export { armJsonSchema } from './src/kinematics/schema.ts';
                export { filmCentreSpec, filmCentreScript } from './examples/cinema/film.ts';`,
     resolveDir: root,
     loader: 'ts',
@@ -25,7 +26,7 @@ await build({
   outfile: out,
   logLevel: 'error',
 });
-const { goodsToPersonSpec, distributionCentreSpec, fulfilmentCentreSpec, scenarioJsonSchema, cinemaJsonSchema, operationsJsonSchema, controllerStatesJsonSchema, controllerMapJsonSchema, filmCentreSpec, filmCentreScript } = await import(pathToFileURL(out).href);
+const { goodsToPersonSpec, distributionCentreSpec, fulfilmentCentreSpec, scenarioJsonSchema, cinemaJsonSchema, operationsJsonSchema, controllerStatesJsonSchema, controllerMapJsonSchema, armJsonSchema, filmCentreSpec, filmCentreScript } = await import(pathToFileURL(out).href);
 const schemaRef = '../../schema/scenario-v1.json';
 const write = (file, spec) => writeFileSync(join(root, file), `${JSON.stringify({ $schema: schemaRef, ...spec }, null, 2)}\n`);
 
@@ -61,4 +62,6 @@ writeFileSync(join(root, 'schema/operations-v1.json'), `${JSON.stringify(operati
 // Live controller data (docs/live-conveyor.md): the messages and the mapping file.
 writeFileSync(join(root, 'schema/controller-states-v1.json'), `${JSON.stringify(controllerStatesJsonSchema, null, 2)}\n`);
 writeFileSync(join(root, 'schema/controller-map-v1.json'), `${JSON.stringify(controllerMapJsonSchema, null, 2)}\n`);
-console.log('wrote examples/scenarios/*.json, schema/scenario-v1.json, schema/cinema-v1.json, schema/operations-v1.json and schema/controller-{states,map}-v1.json');
+// Robot arms (docs/kinematics.md): the arm file.
+writeFileSync(join(root, 'schema/arm-v1.json'), `${JSON.stringify(armJsonSchema, null, 2)}\n`);
+console.log('wrote examples/scenarios/*.json, schema/scenario-v1.json, schema/cinema-v1.json, schema/operations-v1.json, schema/controller-{states,map}-v1.json and schema/arm-v1.json');

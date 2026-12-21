@@ -8411,5 +8411,260 @@
     "Vec3": [
       "[number, number, number]"
     ]
+  },
+  "./kinematics": {
+    "ArmFile": [
+      "$schema?: string",
+      "arm: 1",
+      "assumptions?: string",
+      "description?: string",
+      "geometry: { kind: \"spherical-wrist\"; a1: number; a2: number; b: number; c1: number; c2: number; c3: number; c4: number; offsets?: number[]; } | { kind: \"dh\"; links: { a: number; alpha: number; d: number; offset?: number; }[]; }",
+      "home?: number[]",
+      "joints: ArmFileJoint[]",
+      "name?: string",
+      "tool?: { position?: [number, number, number]; rpy?: [number, number, number]; }"
+    ],
+    "ArmFileJoint": [
+      "acceleration: number",
+      "jerk?: number",
+      "max: number",
+      "min: number",
+      "velocity: number"
+    ],
+    "ArmGeometry": [
+      "SphericalWristGeometry | DhGeometry"
+    ],
+    "armJsonSchema": [
+      "Record<string, unknown>"
+    ],
+    "armPickTime": [
+      "(arm: KinematicArm, opts: ArmPickTimeOptions) => (source: Load, order: Load) => number"
+    ],
+    "ArmPickTimeOptions": [
+      "approach?: number",
+      "gripTime?: number",
+      "linear?: Omit<LinearMoveOptions, \"name\">",
+      "pick: ToolTarget | ((source: Load, order: Load) => ToolTarget)",
+      "place: ToolTarget | ((source: Load, order: Load) => ToolTarget)",
+      "profile?: ProfileKind",
+      "releaseTime?: number"
+    ],
+    "ArmPose": [
+      "position: Vec3",
+      "rotation: Mat3"
+    ],
+    "armToFile": [
+      "(arm: KinematicArm, extra?: { description?: string; assumptions?: string; }) => ArmFile"
+    ],
+    "CycleOptions": [
+      "approach?: number",
+      "gripTime?: number",
+      "linear?: Omit<LinearMoveOptions, \"name\">",
+      "profile?: ProfileKind",
+      "releaseTime?: number"
+    ],
+    "cycleTime": [
+      "(arm: KinematicArm, task: PickTask, opts?: CycleOptions) => CycleTime"
+    ],
+    "CycleTime": [
+      "motion: Motion",
+      "time: number"
+    ],
+    "DhGeometry": [
+      "kind: \"dh\"",
+      "links: DhLink[]"
+    ],
+    "DhLink": [
+      "a: number",
+      "alpha: number",
+      "d: number",
+      "offset?: number"
+    ],
+    "dwell": [
+      "(q: readonly number[], seconds: number, name?: string) => Motion"
+    ],
+    "InverseOptions": [
+      "near?: readonly number[]"
+    ],
+    "joinMotions": [
+      "(motions: readonly Motion[]) => Motion"
+    ],
+    "JointLimits": [
+      "acceleration: number",
+      "jerk?: number",
+      "max: number",
+      "min: number",
+      "velocity: number"
+    ],
+    "JointMoveOptions": [
+      "dt?: number",
+      "name?: string",
+      "profile?: ProfileKind"
+    ],
+    "KinematicArm": [
+      "new (opts: KinematicArmOptions) => KinematicArm",
+      "checkJoints: (q: readonly number[], what?: string) => void",
+      "flange: (q: readonly number[]) => ArmPose",
+      "forward: (q: readonly number[]) => ArmPose",
+      "geometry: ArmGeometry",
+      "home: readonly number[]",
+      "inverse: (target: ArmPose, opts?: InverseOptions) => number[]",
+      "joints: readonly Readonly<JointLimits>[]",
+      "name: string",
+      "nearness: (a: readonly number[], b: readonly number[]) => number",
+      "points: (q: readonly number[]) => Vec3[]",
+      "rest: number[]",
+      "solutions: (target: ArmPose, opts?: InverseOptions) => number[][]",
+      "tool: ArmPose",
+      "withinLimits: (q: readonly number[]) => boolean"
+    ],
+    "KinematicArmOptions": [
+      "geometry: ArmGeometry",
+      "home?: number[]",
+      "joints: JointLimits[]",
+      "name?: string",
+      "tool?: { position?: Vec3; rotation?: Mat3; }"
+    ],
+    "KinematicsError": [
+      "new (message: string, reason: KinematicsReason) => KinematicsError",
+      "message: string",
+      "name: string",
+      "reason: KinematicsReason",
+      "stack?: string"
+    ],
+    "KinematicsReason": [
+      "\"invalid\" | \"path\" | \"out-of-reach\" | \"joint-limits\" | \"no-convergence\""
+    ],
+    "LinearMoveOptions": [
+      "acceleration?: number",
+      "dt?: number",
+      "name?: string",
+      "rotationAcceleration?: number",
+      "rotationSpeed?: number",
+      "speed?: number",
+      "step?: number"
+    ],
+    "loadArm": [
+      "(file: unknown) => KinematicArm"
+    ],
+    "Mat3": [
+      "[number, number, number, number, number, number, number, number, number]"
+    ],
+    "Motion": [
+      "duration: number",
+      "end: number[]",
+      "phases: MotionPhase[]",
+      "samples: MotionSample[]"
+    ],
+    "motionAt": [
+      "(motion: Motion, t: number) => number[]"
+    ],
+    "MotionPhase": [
+      "duration: number",
+      "name: string",
+      "start: number"
+    ],
+    "MotionSample": [
+      "q: number[]",
+      "t: number"
+    ],
+    "moveJoints": [
+      "(arm: KinematicArm, from: readonly number[], to: readonly number[], opts?: JointMoveOptions) => Motion"
+    ],
+    "moveLinear": [
+      "(arm: KinematicArm, from: readonly number[], target: ArmPose, opts?: LinearMoveOptions) => Motion"
+    ],
+    "moveTo": [
+      "(arm: KinematicArm, from: readonly number[], target: ArmPose, opts?: JointMoveOptions) => Motion"
+    ],
+    "pickAndPlace": [
+      "(arm: KinematicArm, opts: PickAndPlaceOptions) => Motion"
+    ],
+    "PickAndPlaceOptions": [
+      "approach?: number",
+      "dt?: number",
+      "from: readonly number[]",
+      "gripTime?: number",
+      "linear?: Omit<LinearMoveOptions, \"name\">",
+      "pick: ToolTarget",
+      "place: ToolTarget",
+      "profile?: ProfileKind",
+      "releaseTime?: number"
+    ],
+    "PickTask": [
+      "pick: ToolTarget",
+      "place: ToolTarget"
+    ],
+    "Profile": [
+      "new () => Profile",
+      "static make: (kind: ProfileKind, distance: number, limits: ProfileLimits, duration?: number) => Profile",
+      "static minTime: (kind: ProfileKind, distance: number, limits: ProfileLimits) => number",
+      "at: (t: number) => ProfileState",
+      "distance: number",
+      "duration: number",
+      "kind: ProfileKind",
+      "peakVelocity: number"
+    ],
+    "ProfileKind": [
+      "\"trapezoid\" | \"s-curve\""
+    ],
+    "ProfileLimits": [
+      "acceleration: number",
+      "jerk?: number",
+      "velocity: number"
+    ],
+    "ProfileState": [
+      "a: number",
+      "p: number",
+      "v: number"
+    ],
+    "quaternionOf": [
+      "(r: Mat3) => [number, number, number, number]"
+    ],
+    "rotationFromRpy": [
+      "(roll: number, pitch: number, yaw: number) => Mat3"
+    ],
+    "rotationOfQuaternion": [
+      "([w, x, y, z]: readonly [number, number, number, number]) => Mat3"
+    ],
+    "rpyOf": [
+      "(r: Mat3) => Vec3"
+    ],
+    "SphericalWristGeometry": [
+      "a1: number",
+      "a2: number",
+      "b: number",
+      "c1: number",
+      "c2: number",
+      "c3: number",
+      "c4: number",
+      "kind: \"spherical-wrist\"",
+      "offsets?: number[]"
+    ],
+    "taskTimes": [
+      "(arm: KinematicArm, tasks: readonly PickTask[], opts?: CycleOptions) => number[]"
+    ],
+    "timesAsDist": [
+      "(times: readonly number[], digits?: number) => Dist"
+    ],
+    "toolDown": [
+      "(position: Vec3, yaw?: number) => ArmPose"
+    ],
+    "ToolTarget": [
+      "ArmPose | Vec3"
+    ],
+    "trajectoryCsv": [
+      "(arm: KinematicArm, motion: Motion, opts?: TrajectoryCsvOptions) => string"
+    ],
+    "TrajectoryCsvOptions": [
+      "angles?: \"deg\" | \"rad\"",
+      "digits?: number"
+    ],
+    "validateArmFile": [
+      "(file: unknown) => string[]"
+    ],
+    "Vec3": [
+      "[number, number, number]"
+    ]
   }
 }
