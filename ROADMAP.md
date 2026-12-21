@@ -269,6 +269,13 @@ Status: stages A to E are built. The engine's part is an entry point of its own,
 - [x] Knock-on chain (`whyLate`, `openflow3d why-late`): for a late truck, the steps that made it late, what waits on it, and the smallest tried change that fixes it
 - [x] Findings (`findProblems`, `showProblem`, `openflow3d find-problems`): a ranked list of problems in a run (late, short, blocked, congested, idle), each with its evidence, time and place, and a link that takes the 3D view there
 - [x] Planned maintenance and daily checks (`maintenanceCalendar`, `openflow3d maintenance`) as a calendar of equipment being unavailable, with the days that leave too few
+- [x] A delayed truck, before it happens (`delayImpact`, `openflow3d delay-impact`, MCP `delay_impact`; docs/operations.md): a truck that comes later than it would have, keeping its booking, against the day as it is, in pairs of runs with the same luck
+  - [x] A change kind for it: `{ "truck": "R06", "delay": 2700 }` or `"arrives"`, in `applyChanges`, `tryChanges` and the operations file (`delay` on an appointment)
+  - [x] Doors: time with a truck at each, the trucks that waited and which are new, the door the late truck took
+  - [x] Work and orders: waits by crew and fleet, orders and lines that ship late or miss their truck, with the truck
+  - [x] The next loading schedule: every later departure before and after with its interval and chance of leaving late, the trucks pushed past their leave-by, and the knock-on chain at the doors
+  - [x] A plain-language summary and the smallest fix tried (another booking, another door, more people or vehicles) that brings the schedule back
+  - [x] `<DelayImpact>` side by side, with both door boards live; `delayTimelines` and `linkViews` for two 3D views of the same day; an invented example site (`forklift-dock`) and page (`examples/browser/delay.html`)
 
 ### Stage D: screens (`openflow3d/operations/react`, experimental)
 - [x] Door board (`<DoorBoard>`, `doorMarkers`): a card per door (free, booked, loading, unloading, ready, blocked) with progress and time left, beside the 3D dock face carrying the same states
@@ -299,6 +306,9 @@ Status: stages A to E are built. The engine's part is an entry point of its own,
   - [x] Mirror mode: the model follows the plant (equipment down and up with the reason, loads put where sensors see them, routes as reported); shadow mode: alarms when a zone or a fault differs for too long, and throughput drift through `ShadowTwin`
   - [x] Order by sequence number per source; duplicates, late, malformed and unknown messages counted and kept with the reason, never thrown; size caps (`CONTROLLER_LIMITS`)
   - [x] Over `connectMqtt` or any callback (`live.handler()`, `live.feed()`); recorded streams replayed deterministically (`ControllerReplay`), an invented example site with five minutes of data, a replay script and a 3D example page
+  - [x] Modbus TCP bridge (`openflow3d/live/node`, `ModbusPoller`): read-only (function codes 1 to 4), on `node:net` with no dependency; a bridge map (`schema/bridge-map-v1.json`) from registers, coils and inputs to tags, with bits, 16- and 32-bit integers and floats in any word order, scale, offset and state codes; changes only, plus a heartbeat; transaction ids, exceptions, timeouts, frames in pieces and reconnects with backoff; a simulated PLC that can misbehave (`SimulatedModbusPlc`)
+  - [x] OPC UA PubSub bridge (`OpcUaPubSubBridge`): JSON NetworkMessages and DataSetMessages (Part 14), reversible and non-reversible, status codes, timestamps, delta frames and metadata, matched by publisher, writer group, dataset writer and field or node id, over `connectMqtt`; recorded messages to replay
+  - [x] `openflow3d live-bridge`: runs a bridge into a model in shadow or mirror mode and prints the alarms, or writes the messages for `replay.mjs`; an example simulated PLC for the invented parcel hub with a palletizer cell
 - [x] Shared multiplayer viewing (`openflow3d/share`, experimental): only the shared state travels, never positions
   - `ShareSession`: one clock for everyone (kept by the presenter or the smallest id, offsets measured by ping, commands applied in order), late joiners seek to the shared time, drift steered back within 100 ms of playback without jumps
   - Presenter mode (others follow camera, view, selection, heat map, labels) and free mode; follow the presenter, bring everyone here, hand over; refuses a room with another scenario
