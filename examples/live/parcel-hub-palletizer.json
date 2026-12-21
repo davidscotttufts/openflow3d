@@ -1,0 +1,22 @@
+{
+  "$schema": "../../schema/scenario-v1.json",
+  "version": 1,
+  "name": "Example parcel hub with a palletizer cell (invented site, assumed figures)",
+  "seed": 1,
+  "duration": 300,
+  "nodes": [
+    { "type": "source", "id": "in", "output": "induct", "rate": 400, "load": { "kind": "carton", "length": 0.6, "width": 0.4, "height": 0.3, "dest": ["pack", "ship"] } },
+    { "type": "track", "id": "induct", "path": { "start": [0, 0.8, 0], "segments": [{ "to": [8, 0.8, 0] }] }, "speed": 1, "exits": ["main"] },
+    { "type": "track", "id": "main", "path": { "start": [8, 0.8, 0], "segments": [{ "to": [18, 0.8, 0] }] }, "speed": 1, "exits": ["spur", "main2"] },
+    { "type": "track", "id": "spur", "path": { "start": [18, 0.8, 0], "segments": [{ "to": [19, 0.8, 1] }, { "to": [19, 0.8, 4] }] }, "speed": 1, "exits": ["pack"] },
+    { "type": "station", "id": "pack", "position": [19, 0.8, 4.6], "yaw": 90, "processTime": { "uniform": [12, 20] }, "output": "packed" },
+    { "type": "track", "id": "main2", "path": { "start": [18, 0.8, 0], "segments": [{ "to": [28, 0.8, 0] }] }, "speed": 1, "exits": ["pal"] },
+    { "type": "palletizer", "id": "pal", "position": [28.9, 0.4, 0], "perLayer": 4, "layers": 2, "cycleTime": 4, "output": "ship" },
+    { "type": "sink", "id": "ship", "position": [30.5, 0.4, 0] },
+    { "type": "sink", "id": "packed" }
+  ],
+  "kpis": [
+    { "name": "Pallets shipped / h", "rate": "ship.consumed" },
+    { "name": "Packed / h", "rate": "packed.consumed" }
+  ]
+}
