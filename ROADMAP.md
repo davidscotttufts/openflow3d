@@ -290,7 +290,13 @@ Status: stages A to E are built. The engine's part is an entry point of its own,
 
 - Live data connectors (WebSocket, MQTT) for true digital-twin mode: vehicles and VDA 5050 done (`LiveFleet`, `connectMqtt`); conveyor and PLC states next
 - VR/XR walkthroughs
-- Shared multiplayer viewing
+- [x] Shared multiplayer viewing (`openflow3d/share`, experimental): only the shared state travels, never positions
+  - `ShareSession`: one clock for everyone (kept by the presenter or the smallest id, offsets measured by ping, commands applied in order), late joiners seek to the shared time, drift steered back within 100 ms of playback without jumps
+  - Presenter mode (others follow camera, view, selection, heat map, labels) and free mode; follow the presenter, bring everyone here, hand over; refuses a room with another scenario
+  - `attachView` for a `FlowView`, with the other viewers as markers where they look; who is there in `peers`
+  - Presenter lock: no one else takes over or ends presenting; hand-over keeps it
+  - Transports: `broadcastChannelTransport`, `callbackTransport` (any WebSocket or app channel), `relayTransport` and the `openflow3d-share` relay (Node only, no dependencies, stores nothing, localhost by default, optional access token from a file or the environment)
+  - Strict message checks and limits, dropped messages counted; `examples/browser/share.html`, docs/share.md
 - AI scenario assistant ("what happens if order volume doubles at 2 pm?"): the MCP server is done; more in v1.x above
 - Drag-and-drop layout editor (import from DXF and JSON layouts is done: `openflow3d import`)
 - Energy and CO₂ model

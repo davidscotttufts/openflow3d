@@ -16,6 +16,7 @@ const pages = [
   ['react', 'react.html'],
   ['r3f', 'r3f.html'],
   ['embed', 'embed.html'],
+  ['share', 'share.html'],
   ['openwop-host', 'openwop-host.html'],
 ];
 for (const [name, file] of pages) {

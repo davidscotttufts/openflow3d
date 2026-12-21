@@ -12,15 +12,16 @@ forklifts), docks, palletizers and walking crews. A plant is described as **scen
 (`schema/scenario-v1.json`), simulated headless or in a Web Worker, and drawn with three.js. The
 same scenario and seed always give the same run.
 
-The npm package is `openflow3d` (prerelease tag `@next`). It ships three binaries:
+The npm package is `openflow3d` (prerelease tag `@next`). It ships four binaries:
 
 | Binary | File | What it does |
 |---|---|---|
 | `openflow3d` | `bin/openflow3d.mjs` | `validate`, `check` (validate + run + sanity checks), `run`, `compare`, `prove` and `verify` (the evidence for a scenario's figures, see docs/proof.md), `size` (stations for a demand), `equip` (set nodes from OpenEBF equipment records), `schema`, `build` (one self-contained HTML page), `import` (DXF → scenario; `--list-layers`), `assets inspect`, `assets optimize`, `models add` (write a models.json entry), `deliver` (rehandles of a multi-stop delivery load plan, see docs/delivery.md) |
 | `openflow3d-mcp` | `bin/openflow3d-mcp.mjs` | MCP server (stdio): schema, validate, run, compare, sweeps, checks, optimise, `agent_step` |
 | `openflow3d-env` | `bin/openflow3d-env.mjs` | JSON-lines environment server for reinforcement learning (used by `python/openflow3d-gym`) |
+| `openflow3d-share` | `bin/openflow3d-share.mjs` (server in `bin/share-relay.mjs`) | Relay for shared viewing (`openflow3d/share`, docs/share.md): Server-Sent Events and POST, Node standard library only, listens on 127.0.0.1 |
 
-All three run the **built** library in `dist/`, so run `npm run build` before using them from a clone.
+All four run the **built** library in `dist/`, so run `npm run build` before using them from a clone.
 
 ## Repository layout
 

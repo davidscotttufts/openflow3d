@@ -72,6 +72,10 @@
       "types": "./dist/operations/three.d.ts",
       "import": "./dist/operations/three.js"
     },
+    "./share": {
+      "types": "./dist/share/index.d.ts",
+      "import": "./dist/share/index.js"
+    },
     "./standalone/*": "./dist/standalone/*"
   },
   "files": [
@@ -168,6 +172,7 @@
   "bin": {
     "openflow3d": "./bin/openflow3d.mjs",
     "openflow3d-mcp": "./bin/openflow3d-mcp.mjs",
-    "openflow3d-env": "./bin/openflow3d-env.mjs"
+    "openflow3d-env": "./bin/openflow3d-env.mjs",
+    "openflow3d-share": "./bin/openflow3d-share.mjs"
   }
 }
