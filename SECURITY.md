@@ -99,7 +99,8 @@ network.
   byte count, or the connection is closed and opened again; a late reply is
   dropped. PubSub payloads are checked before use (at most 1 MiB of JSON,
   1,000 DataSetMessages, 10,000 fields, names of at most 200 characters, own
-  keys only), and what cannot be read is counted, never thrown. Messages made
+  keys only, a value nested no deeper than a DataValue holding a Variant),
+  and what cannot be read is counted, never thrown. Messages made
   from them are checked with `checkControllerMessage` before they are sent.
 - **Exposure.** Modbus TCP has no authentication or encryption: run the bridge
   on the plant network or behind a tunnel, and point it only at devices you
