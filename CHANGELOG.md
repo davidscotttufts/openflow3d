@@ -96,6 +96,11 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
   - Films: a shot that begins before the blend into the one before it is over moves on from where the camera is, instead of jumping. A film can be disposed after its view, and then still frees everything.
   - `inspect`, `<Inspector>`, `positionOf`, `plannedPath`, `follow` and `taskLabels` also take a person's id as the 3D view has it (`pickers/member/0`).
   - New texts to translate: `chart` in the strings of `<GanttChart>`, for screen readers, and `locale` in those of `<PlanChart>`, for its numbers. `handoverPage` keeps the English for names left out of a group instead of printing "undefined", and refuses a text that is none.
+- **Fixes from grading round 11, site operations:**
+  - A fleet's battery drains while a vehicle drives along a lane at 45°. Moving was told from x + z, which stays the same along such a lane, so those vehicles drained about 30% too little and charged too seldom. The bundled examples' results are unchanged.
+  - CSV import with a `start` that has an offset (`2026-03-02 06:00+01:00`) reads times of day, and dates without an offset, on that clock; they were read as UTC, an hour or more off. `start` in the result keeps the offset.
+  - The operations JSON Schema refuses a fixed `late` below 0 and staging `capacity` and `columns` above 100000, as the validator does; its description of `late` says which distributions can be early.
+  - New tests pin the handover's order of what to do first and its 20% risk threshold, the 5% threshold of a congested fleet, and that a truck still at its door when the runs stop is late in the forecast.
 - **Fixes from grading round 11, scenarios and tools:**
   - `validate --strict` and `run --strict` refuse a KPI on a counter or statistic that its node's type never records, such as `consumed` on a station; it read 0. Any name a run really records is still accepted, and so is any name under a node of another type (a track, a lift).
   - A bad `choice` list for `demand[].lines` is a validation issue, not a crash.

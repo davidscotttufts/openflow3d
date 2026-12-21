@@ -235,10 +235,11 @@ export class ManagedFleet extends Fleet {
   }
 
   override step(): void {
-    const before = this.vehicles.map((v) => v.pos.x + v.pos.z);
+    // Where each was: x and z both (x + z alone stays the same along a 45° lane, so a vehicle there seemed parked).
+    const before = this.vehicles.map((v) => [v.pos.x, v.pos.z]);
     super.step();
     if (this.down) return;
-    if (this.battery) this.vehicles.forEach((v, i) => this.drain(v, v.pos.x + v.pos.z !== before[i] || v.state === 'loading' || v.state === 'unloading'));
+    if (this.battery) this.vehicles.forEach((v, i) => this.drain(v, v.pos.x !== before[i]![0] || v.pos.z !== before[i]![1] || v.state === 'loading' || v.state === 'unloading'));
     for (const v of this.vehicles) this.tend(v);
     if (this.people) this.call();
   }
