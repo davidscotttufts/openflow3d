@@ -2,6 +2,7 @@ import { useMemo, useRef } from 'react';
 import { type ViewLike, useFrameValue, useView } from '../../react/context.js';
 import { shown } from '../../react/styles.js';
 import type { BuiltOperations } from '../build.js';
+import { nonNegative } from '../../three/strings.js';
 import { withStrings } from '../strings.js';
 
 /**
@@ -36,7 +37,8 @@ export function useSite<T>(who: string, props: SiteProps, read: (site: BuiltOper
 
 /** Hours and minutes of simulated time: 13:05. They run on after midnight (25:10 is ten past one the next day), so that no two times look the same. */
 export function hourMinute(t: number): string {
-  const m = Math.round(t / 60);
+  // Below 0, NaN or infinite: 0:00, as clock() shows them.
+  const m = Math.round(nonNegative(t) / 60);
   return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`;
 }
 

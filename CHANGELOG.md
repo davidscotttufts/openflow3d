@@ -108,6 +108,14 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
   - Agent `attributes` must be finite numbers: `NaN` and `Infinity` are refused by name.
   - `surrogateSearch` with a custom `fit` whose `predict` returns NaN (or a negative `sd`) is an error. It stopped after the starting candidates without a word.
   - New tests catch removing the fleet `assign` and crew `chooseTask` checks, a digest that stops naming loads, decision markers that show the oldest decision instead of the latest, and an out-of-range env action that takes another choice than the first.
+- **Fixes from grading round 11, 3D view and screens:**
+  - `FlowView.setBottlenecks` places the callouts at once while the view is paused (also through the `bottlenecks` prop of `<OpenFlowView>`). They sat at the top-left corner until the next frame.
+  - A strings entry set to `undefined` (a translation missing that key) stays English, in `FlowView`, `<LineChart>`, `<CapacityCurve>` and `<GanttChart>`. It showed "undefined", or threw an error for a function entry.
+  - Heat maps of a Timeline that was already past 0 when the view was made no longer depend on how a time was reached: the view runs it again from 0 to the same time, so its monitor samples from 0.
+  - `clock()` reads float drift just under a whole second (59.9999999) as that second, as `formatClock` does. `hourMinute` shows negative, NaN and infinite times as 0:00, not `-1:-1` or `NaN:NaN`.
+  - `<LineChart>`'s default number format gives two significant digits below 10 (0.0003), not "0" or "-0".
+  - New tests for breaks no test noticed: the `<` escape in a built page's data (with a name holding `<!--<script`), the film camera at the exact time asked for, picking the nearest of two loads on one ray, the model LOD distance, `<DoorBoard>`'s Late chip and `<ControlBar>`'s heat buttons' `aria-pressed`.
+  - docs/embedding.md gives the runtime's size as it is now (945 KiB).
 - **Fixes from grading round 11, site operations:**
   - A fleet's battery drains while a vehicle drives along a lane at 45°. Moving was told from x + z, which stays the same along such a lane, so those vehicles drained about 30% too little and charged too seldom. The bundled examples' results are unchanged.
   - CSV import with a `start` that has an offset (`2026-03-02 06:00+01:00`) reads times of day, and dates without an offset, on that clock; they were read as UTC, an hour or more off. `start` in the result keeps the offset.
