@@ -293,7 +293,13 @@ Status: stages A to E are built. The engine's part is an entry point of its own,
 - Shared multiplayer viewing
 - AI scenario assistant ("what happens if order volume doubles at 2 pm?"): the MCP server is done; more in v1.x above
 - Drag-and-drop layout editor (import from DXF and JSON layouts is done: `openflow3d import`)
-- Energy and CO₂ model
+- [x] Energy and CO₂ model (`openflow3d/energy`, experimental; docs/energy.md)
+  - A power model per kind of equipment: watts busy, driving, idle and on standby, joules per load, per metre and per lift; generic default figures, marked as assumptions, overridable by kind, node and part, and checked with errors that name the problem
+  - A meter (`recordEnergy`) that reads what the engine records (states, busy time, distance driven and walked, tasks begun) and changes no result
+  - kWh in all, by kind and by equipment, per load and per order line; a power curve with its peak; the share used while nothing was being done
+  - Grid carbon intensity and price as one figure or 24 by hour of day: kg CO₂ and cost, in all and over time
+  - Battery vehicles of an operations fleet paid for at the charger, with its efficiency, and not counted twice; a warning when the battery model and the vehicle figures differ by more than 2×
+  - `openflow3d energy` (summary, `--json`, `--csv`), the MCP tool `energy_report`, and `replicateEnergy` / `compareEnergy` for the energy effect of a change
 
 ## Non-goals
 
