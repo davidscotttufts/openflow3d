@@ -140,8 +140,12 @@ This server is for a training process you run yourself, such as the Python
 gym in `python/`. It trusts its client.
 
 - **Files it reads.** A `scenario` given as a string is read as a JSON file
-  path relative to the working directory. Any file the process can read is
-  allowed (there is no sandbox). An error about the file never quotes its
+  path relative to the working directory (so is an `operations` path, in
+  `create` and `evaluate`). Any file the process can read is allowed (there is
+  no sandbox), but only a regular file, up to the request-size limit
+  (`OPENFLOW3D_ENV_MAX_REQUEST_MB`, 32 MB): a device such as `/dev/zero`, a
+  pipe or a folder is refused before anything is read, and so is a larger
+  file. An error about the file never quotes its
   text: a file that can't be read or isn't JSON is named, nothing more, and a
   JSON file that isn't a valid scenario gets the usual validation messages,
   which name the paths at fault (such as `$.password: unknown field`) but not

@@ -100,6 +100,14 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
   - Films: a shot that begins before the blend into the one before it is over moves on from where the camera is, instead of jumping. A film can be disposed after its view, and then still frees everything.
   - `inspect`, `<Inspector>`, `positionOf`, `plannedPath`, `follow` and `taskLabels` also take a person's id as the 3D view has it (`pickers/member/0`).
   - New texts to translate: `chart` in the strings of `<GanttChart>`, for screen readers, and `locale` in those of `<PlanChart>`, for its numbers. `handoverPage` keeps the English for names left out of a group instead of printing "undefined", and refuses a text that is none.
+- **Fixes from grading round 11, AI layer:**
+  - `openflow3d-env` reads a `scenario` or `operations` path only if it is a regular file no bigger than the request-size limit (`OPENFLOW3D_ENV_MAX_REQUEST_MB`, 32 MB). A path such as `/dev/zero` grew the process past 6 GB in 3 s, outside the worker's memory limit, and a pipe held the request until the wall-clock limit and then closed every environment. Both are now an error reply, before anything is read. SECURITY.md says so.
+  - `recordPolicy` keeps a copy of each answer. A policy that reuses one result object recorded every decision as its last answer, and the replay then failed with "the observation differs".
+  - A crew `chooseTask` answer that isn't a whole number (`0.5`, `true`) is refused with a message naming it, as an out-of-range one is. It gave a raw TypeError.
+  - A fleet `outranks` that returns something other than true, false or undefined (`"no"`) is an error. It was taken as true.
+  - Agent `attributes` must be finite numbers: `NaN` and `Infinity` are refused by name.
+  - `surrogateSearch` with a custom `fit` whose `predict` returns NaN (or a negative `sd`) is an error. It stopped after the starting candidates without a word.
+  - New tests catch removing the fleet `assign` and crew `chooseTask` checks, a digest that stops naming loads, decision markers that show the oldest decision instead of the latest, and an out-of-range env action that takes another choice than the first.
 - **Fixes from grading round 11, 3D view and screens:**
   - `FlowView.setBottlenecks` places the callouts at once while the view is paused (also through the `bottlenecks` prop of `<OpenFlowView>`). They sat at the top-left corner until the next frame.
   - A strings entry set to `undefined` (a translation missing that key) stays English, in `FlowView`, `<LineChart>`, `<CapacityCurve>` and `<GanttChart>`. It showed "undefined", or threw an error for a function entry.

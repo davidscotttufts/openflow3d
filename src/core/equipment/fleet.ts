@@ -843,7 +843,8 @@ export class Fleet implements FlowNode, BusySource, FailableParts {
   private outranks(a: VehicleInternal, b: VehicleInternal): boolean {
     if (this.policy?.outranks) {
       const r = this.policy.outranks({ fleet: this, a, b }, this.context('outranks'));
-      if (r !== undefined) return r;
+      if (typeof r === 'boolean') return r;
+      if (r !== undefined) throw new Error(`${this.id}: policy outranks must return true, false or undefined (got ${JSON.stringify(r) ?? String(r)})`);
     }
     if ((a.load === null) !== (b.load === null)) return a.load !== null;
     return a.index < b.index;
