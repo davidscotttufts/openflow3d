@@ -14,14 +14,14 @@ The public API is everything exported from the package's entry points, and nothi
 | `openflow3d/r3f` | `<FlowScene>` for react-three-fiber |
 | `openflow3d/assets` | GLB writing and inspection |
 | `openflow3d/embed` | The `of3d:1` iframe protocol (`connectScene`, `serveEmbed`) |
-| `openflow3d/worker` | `ScenarioPool` and the worker side |
+| `openflow3d/worker` | `ScenarioPool`, `WorkerTimeline` (a live view's simulation in a worker, [performance.md](performance.md#live-view-with-the-simulation-in-a-worker)) and their worker sides (`serveRuns`, `serveLive`) |
 | `openflow3d/ai` | Agents, decision driver and replay, language-model adapter, optimisation (CMA-ES, surrogate search), sanity checks, scenario diff. **Experimental (v1.x):** may change in a minor release, with a CHANGELOG note |
 | `openflow3d/data` | Event logs (OCEL 2.0, XES), distribution fitting, calibration, observed state, shadow mode, trajectories. **Experimental (v1.x)** |
 | `openflow3d/synth` | ID render pass, masks and COCO labels. **Experimental (v1.x)** |
 | `openflow3d/delivery` | Multi-stop delivery load plans: validation, CSV, pallet build order, stop-by-stop rehandles, an improvement heuristic, three.js boxes (three passed in). **Experimental (v1.x)** |
 | `openflow3d/cinema` | Films of a simulation: camera paths and tours, trucks that dock, cutaway, people, sky and weather, quality presets, cinema scripts ([cinema.md](cinema.md)). **Experimental (v1.x)** |
 | `openflow3d/operations` | How a site is run, as a file beside the scenario: booked trucks, yards, doors that unload and load the same truck, people picking from racks, orders planned onto trucks, drivers and charging for fleets ([operations.md](operations.md)). `openflow3d/operations/three` draws the racks; `openflow3d/operations/react` has the screens; `openflow3d/operations/worker` is for a worker script. **Experimental (v1.x)** |
-| `openflow3d/standalone/*` | The prebuilt script bundles (`openflow3d.js`, `worker.js`, `scene.js`, ...) and their `.LEGAL.txt` licence notices, to serve as files |
+| `openflow3d/standalone/*` | The prebuilt script bundles (`openflow3d.js`, `worker.js`, `live-worker.js`, `scene.js`, ...) and their `.LEGAL.txt` licence notices, to serve as files |
 
 Every export and its kind is listed in [`api/exports.json`](../api/exports.json), and each export's type (function signatures, class and interface members, type aliases) in [`api/signatures.json`](../api/signatures.json). CI fails if the built package differs from either file (`npm run api -- --check`), and names the signatures that changed. A change to the API, including a changed parameter or a removed field, therefore always shows up in review.
 

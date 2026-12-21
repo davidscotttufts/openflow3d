@@ -495,15 +495,20 @@
   },
   "./worker": {
     "handleRun": "function",
+    "LiveInfo": "interface",
+    "LiveScope": "interface",
     "nodeWorker": "function",
     "RunOptions": "interface",
     "RunReply": "type",
     "RunRequest": "interface",
     "RunResult": "interface",
     "ScenarioPool": "class",
+    "serveLive": "function",
     "serveRuns": "function",
     "WorkerEventLike": "interface",
-    "WorkerLike": "interface"
+    "WorkerLike": "interface",
+    "WorkerTimeline": "class",
+    "WorkerTimelineOptions": "interface"
   },
   "./ai": {
     "Agent": "interface",

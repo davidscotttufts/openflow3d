@@ -13,6 +13,7 @@ const pages = [
   ['demo', 'goods-to-person.html'],
   ['cinema', 'cinema.html'],
   ['stress', 'stress.html'],
+  ['stress-worker', 'stress-worker.html'],
   ['react', 'react.html'],
   ['r3f', 'r3f.html'],
   ['embed', 'embed.html'],
@@ -39,6 +40,7 @@ for (const [name, file] of pages) {
 // Sample models used by the demos.
 mkdirSync(join(out, 'assets'), { recursive: true });
 if (existsSync(join(root, 'dist/standalone/worker.js'))) copyFileSync(join(root, 'dist/standalone/worker.js'), join(out, 'openflow3d-worker.js'));
+if (existsSync(join(root, 'dist/standalone/live-worker.js'))) copyFileSync(join(root, 'dist/standalone/live-worker.js'), join(out, 'openflow3d-live-worker.js'));
 for (const f of readdirSync(join(root, 'examples/assets'))) if (/\.(glb|webp|svg)$/.test(f)) copyFileSync(join(root, 'examples/assets', f), join(out, 'assets', f));
 console.log('site/assets/*.{glb,webp}');
 
