@@ -11,7 +11,7 @@ export interface LineChartProps {
   height?: number;
   /** Line colour (a CSS colour). Default the accent. */
   color?: string;
-  /** Format a value for the axis and tooltip. */
+  /** Format a value for the axis and tooltip. Default: whole numbers from 10 up, two significant digits below (0.0003). */
   format?: (y: number) => string;
   /** Format an x value (time) for the tooltip. */
   formatX?: (x: number) => string;
@@ -33,7 +33,8 @@ export function LineChart(props: LineChartProps): JSX.Element {
   if (typeof props.label !== 'string') throw new TypeError(`<LineChart>: label must be text (the chart's accessible name), got ${props.label === null ? 'null' : typeof props.label}`);
   const w = pixels('<LineChart>', 'width', props.width, 220);
   const h = pixels('<LineChart>', 'height', props.height, 56);
-  const fmt = props.format ?? ((y: number) => y.toFixed(0));
+  // Whole numbers from 10 up, two significant digits below (0.00032), never "-0".
+  const fmt = props.format ?? ((y: number) => String(Math.abs(y) >= 10 ? Math.round(y) : Number(y.toPrecision(2)) || 0));
   const fmtX = props.formatX ?? ((x: number) => x.toFixed(0));
   const color = props.color ?? v.accent;
   const [hover, setHover] = useState<number | null>(null);
