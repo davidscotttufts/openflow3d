@@ -1416,8 +1416,10 @@
     "IfcLayout": "interface",
     "IfcProgress": "interface",
     "IfcReaderMissingError": "class",
+    "IfcReaderVersionError": "class",
     "IfcSource": "type",
     "importIfc": "function",
+    "WEB_IFC_RANGE": "const",
     "WEB_IFC_VERSION": "const",
     "WebIfcModule": "interface"
   }

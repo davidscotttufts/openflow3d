@@ -32,6 +32,34 @@ Without it, `importIfc` and `openflow3d import-ifc` stop with an error that
 says to install it (`IfcReaderMissingError`). Nothing else in openflow3d
 needs it.
 
+### Versions
+
+openflow3d is tested with web-ifc **0.0.79** (`WEB_IFC_VERSION`), and that is
+the version to install. The peer range is `>=0.0.79 <0.1.0` (`WEB_IFC_RANGE`),
+so npm does not complain when your project already has a newer 0.0.x.
+web-ifc is still at 0.0.x and its API changes between releases, so when it
+is loaded openflow3d checks it before reading anything:
+
+- **The version.** In Node it is read from the `package.json` of the
+  web-ifc that was found; for a module passed as `webIfc` (in a page), from
+  its `version` export if it has one, otherwise from web-ifc's own
+  `GetVersion()` once it has started.
+- **The functions it calls.** Each `IfcAPI` method openflow3d uses must be
+  there and take at least the arguments openflow3d passes.
+
+A version outside the range, or a missing method, stops with
+`IfcReaderVersionError`. Its message names the version found, the tested
+version 0.0.79 and the missing method, and the error has them as `found`,
+`tested`, `range` and `missing`. A newer version in the range that has
+every method is used, with one console warning per version
+("… openflow3d is tested with 0.0.79"). The tested version itself is used
+without a word.
+
+```sh
+npm install web-ifc@0.0.79              # the tested version (recommended)
+npm install web-ifc@">=0.0.79 <0.1.0"   # any version openflow3d accepts
+```
+
 ## From the command line
 
 ```sh

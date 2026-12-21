@@ -9076,11 +9076,24 @@
       "name: string",
       "stack?: string"
     ],
+    "IfcReaderVersionError": [
+      "new (found: string | undefined, missing: string[]) => IfcReaderVersionError",
+      "found: string",
+      "message: string",
+      "missing: string[]",
+      "name: string",
+      "range: \">=0.0.79 <0.1.0\"",
+      "stack?: string",
+      "tested: \"0.0.79\""
+    ],
     "IfcSource": [
       "string | ArrayBuffer | Uint8Array<ArrayBuffer> | IfcChunkReader"
     ],
     "importIfc": [
       "(source: IfcSource, opts?: IfcImportOptions) => Promise<IfcImport>"
+    ],
+    "WEB_IFC_RANGE": [
+      "\">=0.0.79 <0.1.0\""
     ],
     "WEB_IFC_VERSION": [
       "\"0.0.79\""

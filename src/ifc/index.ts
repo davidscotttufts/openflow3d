@@ -19,5 +19,5 @@ export {
   type BuildingZone,
 } from './read.js';
 export { backdropGlb, backdropObject, type IfcBackdrop, type IfcBackdropMesh, type IfcBackdropOptions, type BackdropThree } from './backdrop.js';
-export { IfcReaderMissingError, WEB_IFC_VERSION, type WebIfcModule } from './load.js';
+export { IfcReaderMissingError, IfcReaderVersionError, WEB_IFC_RANGE, WEB_IFC_VERSION, type WebIfcModule } from './load.js';
 export { buildingIssues, type BuildingIssue, type BuildingIssueOptions } from './check.js';
