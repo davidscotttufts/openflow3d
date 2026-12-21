@@ -76,8 +76,7 @@ spans the sample widened by one spacing at each end. The triangular's ends are
 widened further, by the gap where its CDF is 1/(n + 1) (at least one spacing),
 because its density falls to 0 at the ends; its mode comes from the mean. `warnings`
 says when there are too few samples (under 20) to trust the ranking. The KS
-p-value is optimistic, because the parameters come from the same data. Gamma
-and Weibull are not tried: scenarios can't express them yet. Every candidate
+p-value is optimistic, because the parameters come from the same data. Every candidate
 is a `dist` a scenario accepts (the triangular's mode is kept within its own
 range, and a candidate that would not validate is left out), so the winning
 `dist` can go straight into a scenario file. Parameters are rounded to four
@@ -88,6 +87,28 @@ keep their fit (samples of about 4e-5 used to fit as `{ exp: 0 }`):
 const service = fitDistribution(durations(log, { at: 'pick1', event: 'enter' }, { at: 'pick1', event: 'processed' }));
 service.dist; // e.g. { exp: 148.7 }
 ```
+
+`fitDistribution(samples, { families })` tries the families you name instead,
+from `FIT_FAMILIES`: the five above and gamma, Weibull, beta, Erlang and
+empirical ([distributions](distributions.md)); `families: 'all'` tries every
+one. Without `families` the result is the same as before.
+
+- Gamma: maximum likelihood. Its shape solves ln k − ψ(k) = ln(mean) −
+  mean(ln x), by Newton's method from Minka's approximation; scale = mean / k.
+- Weibull: maximum likelihood. Its shape by Newton's method on the
+  likelihood equation, then the scale from the shape.
+- Erlang: the gamma's shape rounded down and up (at least 1), whichever has
+  the higher likelihood, with the sample mean.
+- Beta: method of moments, over the same widened range as the uniform (its
+  min clamped at 0 for samples ≥ 0).
+- Empirical: the samples themselves, sorted, with `smooth: true`. It has no
+  likelihood to compare with the others (it is the data), so its AIC is
+  `Infinity` and it ranks last; compare it by its KS statistic, and choose it
+  yourself when no family fits.
+
+Gamma, Weibull and Erlang need every sample above 0 and are left out
+otherwise; when none of the families asked for can fit, it is an error that
+says why. An unknown family or option is an error too.
 
 ## Whole-system calibration
 

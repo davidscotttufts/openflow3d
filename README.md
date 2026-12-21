@@ -208,7 +208,7 @@ The building blocks are also usable from code:
 
 | Piece | What it does |
 |---|---|
-| `Dist` | A number or a distribution: `{ uniform }`, `{ exp }`, `{ normal }`, `{ triangular }`, `{ lognormal }`, `{ choice }`. |
+| `Dist` | A number or a distribution: `{ uniform }`, `{ exp }`, `{ normal }`, `{ triangular }`, `{ lognormal }`, `{ choice }`, `{ gamma }`, `{ weibull }`, `{ beta }`, `{ erlang }`, `{ empirical }` ([distributions](docs/distributions.md)). |
 | `RateProfile` | Arrivals per hour over the day (points joined by straight lines), sampled as a Poisson process. |
 | `OrderStream` | Orders over time, with lines per order and a Zipf SKU mix. |
 | `PickRelease` | Goods-to-person release: sends a tote with the line's SKU to the open station with the least work, up to a WIP cap. Redirects work when a station or shuttle level fails. `returnTo: 'origin'` sends picked totes back to their own aisle, so several aisles can share a loop. |

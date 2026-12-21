@@ -149,6 +149,7 @@ From npm instead of a clone, prefix with `npx -p openflow3d@next` (e.g. `npx -p 
 | Reinforcement learning | [docs/learning.md](docs/learning.md) |
 | Optimisation | [docs/optimisation.md](docs/optimisation.md) |
 | Statistics, replications, warm-up | [docs/statistics.md](docs/statistics.md) |
+| Distributions (times and counts in scenarios), fitting them | [docs/distributions.md](docs/distributions.md), [docs/data.md](docs/data.md) |
 | Capacity sweeps | [docs/capacity.md](docs/capacity.md) |
 | Proofs, sizing, equipment records | [docs/proof.md](docs/proof.md), [docs/sizing.md](docs/sizing.md), [docs/equipment-records.md](docs/equipment-records.md) |
 | MCP server | [docs/ai.md](docs/ai.md) |

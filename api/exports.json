@@ -5,6 +5,7 @@
     "AisleSpec": "interface",
     "AisleSpot": "type",
     "AMR_BODY": "const",
+    "AnyDist": "type",
     "assertScenario": "function",
     "assignView": "function",
     "AssignView": "interface",
@@ -617,6 +618,8 @@
     "verifyProof": "function"
   },
   "./data": {
+    "AnyFit": "interface",
+    "AnyFitCandidate": "interface",
     "AppliedEquipment": "interface",
     "applyEquipment": "function",
     "calibrate": "function",
@@ -637,8 +640,11 @@
     "FaultInterval": "interface",
     "faultIntervals": "function",
     "Fit": "interface",
+    "FIT_FAMILIES": "const",
     "FitCandidate": "interface",
     "fitDistribution": "function",
+    "FitFamily": "type",
+    "FitOptions": "interface",
     "forecast": "function",
     "Forecast": "interface",
     "ForecastOptions": "interface",

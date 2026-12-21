@@ -23,6 +23,7 @@ const pages = [
   ['docs/equipment-records.md', 'equipment-records.html', 'Equipment records'],
   ['docs/sizing.md', 'sizing.html', 'Sizing a line'],
   ['docs/capacity.md', 'capacity.html', 'Capacity sweeps'],
+  ['docs/distributions.md', 'distributions.html', 'Distributions'],
   ['docs/statistics.md', 'statistics.html', 'Statistics and replications'],
   ['docs/proof.md', 'proof.html', 'Proofs'],
   ['docs/gantt.md', 'gantt.html', 'Resource states (Gantt)'],
