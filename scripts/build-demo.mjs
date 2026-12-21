@@ -13,11 +13,13 @@ const pages = [
   ['demo', 'goods-to-person.html'],
   ['cinema', 'cinema.html'],
   ['stress', 'stress.html'],
+  ['xr', 'xr.html'],
   ['react', 'react.html'],
   ['r3f', 'r3f.html'],
   ['embed', 'embed.html'],
   ['share', 'share.html'],
   ['openwop-host', 'openwop-host.html'],
+  ['editor', 'editor.html'],
 ];
 for (const [name, file] of pages) {
   const result = await build({

@@ -1,0 +1,147 @@
+# Layout editor
+
+**Experimental (v1.x):** may change in a minor release, with a CHANGELOG note.
+
+Build or change a scenario's layout by hand, in the browser: place equipment from a palette, draw conveyor tracks on a grid, join them by dragging one end onto another, set properties with live checks, and press Run to see the edited layout working in the same place. What you get is an ordinary scenario JSON file that validates; nothing new is added to the scenario format.
+
+To start from a CAD drawing instead, import it first ([import.md](import.md)) and then open the result in the editor.
+
+There are three entry points:
+
+| Entry point | What it holds |
+|---|---|
+| `openflow3d/editor` | The editor's model: the scenario being edited, edits as data, undo and redo, snapping, connections, problems tied to items, and export. Plain TypeScript with no DOM and no three.js, so it also runs in Node |
+| `openflow3d/editor/three` | `mountLayoutEditor`: the editor in a page, drawn over a `FlowView` in plan view |
+| `openflow3d/editor/react` | `<LayoutEditor>`, the same as a React component (React 18 and 19) |
+
+For pages without a bundler, `dist/standalone/openflow3d-editor.js` holds the editor alone. Load it after `openflow3d.js`, when it is needed: it uses that script's library and three.js, so `openflow3d.js` does not grow.
+
+## In a page
+
+```ts
+import { mountLayoutEditor } from 'openflow3d/editor/three';
+
+const editor = mountLayoutEditor(document.getElementById('editor')!, {
+  scenario: await (await fetch('plant.json')).json(), // or leave out for a small starting line
+  grid: 0.5, // metres; the toolbar can change it
+  onChange: (scenario) => localStorage.setItem('draft', JSON.stringify(scenario)),
+});
+// editor.model is the LayoutModel below; editor.run() and editor.edit() switch modes.
+```
+
+Without a bundler:
+
+```html
+<script src="openflow3d.js"></script>
+<script src="openflow3d-editor.js"></script>
+<script>
+  OpenFlow3DEditor.mountLayoutEditor(document.getElementById('editor'), { scenario });
+</script>
+```
+
+In React:
+
+```tsx
+import { LayoutEditor } from 'openflow3d/editor/react';
+
+<LayoutEditor scenario={scenario} onChange={setDraft} style={{ height: '80vh' }} />;
+```
+
+A different `scenario` (or `model`) prop starts the editor again with an empty history. To follow the edits, use `onChange`.
+
+The [example page](../editor.html) is the editor on one offline page (`examples/browser/editor.html`; `npm run demo` builds it).
+
+## What it shows
+
+- A toolbar: Select or Draw track, Undo and Redo, Duplicate, Turn, Delete, the grid size and snapping, Fit, Open scenario, Export JSON, and Run.
+- A palette with every kind of node the scenario format has: track, source, sink, station, storage aisle, workstation, sorter, palletizer, depalletizer, dock, fleet and crew.
+- The plan: the 3D view seen from straight above (an orthographic camera), with the grid and each item drawn over it. Items with errors are outlined in red, items with warnings in amber. A diamond marks a divert (a track with more than one exit), a square a merge (more than one thing leads into it). Dashed lines show links that the layout does not show by touching, such as a station's output.
+- An item list (every node; Tab to it and press Enter to select one), a properties panel for the selected item, and the problems.
+
+The 3D view under the plan is rebuilt a moment after each change (`settle`, default 250 ms), when the scenario builds. Until then the plan already shows the change.
+
+## Editing with the mouse
+
+- **Place:** drag an item from the palette onto the plan, or click it to place it in the middle of the view. A **source** dropped on the start of a track feeds it. A **sink** or **station** dropped on the end of a track becomes its exit, half a metre past the end and facing along it; a station dropped on a track's start feeds that track.
+- **Move:** drag an item. It moves in grid steps.
+- **Draw a track:** choose Draw track, click where it starts, then click each point it runs to. Hold Shift for an arc that leaves the way the track is going (arcs turn in whole 15° steps). Double-click or press Enter to finish, Escape to stop. A track started on the end of another track (or on a station's out side) continues it and is joined to it. A track finished on another's start (or on a station's or sink's in side) leads into it.
+- **Join tracks:** drag the end of a track (the filled dot) onto the start of another (the hollow dot). The end snaps onto it within `snapRadius` (default 0.6 m) and the first track then leads into the second. Dragging a start onto another track's end joins them the other way. Two exits make a divert; two tracks into one make a merge.
+- **Pan and zoom:** drag the empty floor (or use the middle button, or Alt+drag) to pan; the mouse wheel zooms about the pointer. A click on empty floor clears the selection.
+
+## Editing with the keyboard
+
+Everything except drawing a free-form track works without a mouse. The plan (the "Layout plan" area) takes focus with Tab, and these keys work anywhere in the editor except in a text field:
+
+| Key | Action |
+|---|---|
+| Arrow keys | Move the selection one grid step (Shift: ten). With nothing selected: pan |
+| R / Shift+R | Turn the selection 15° / 90° |
+| Delete or Backspace | Delete the selection |
+| Ctrl or Cmd+D | Duplicate the selection |
+| Ctrl or Cmd+Z | Undo |
+| Shift+Ctrl or Cmd+Z, Ctrl+Y | Redo |
+| Escape | Stop drawing, or clear the selection |
+| Enter | Finish the track being drawn |
+| + / − | Zoom in or out |
+
+With the keyboard, a palette button places its item in the middle of the view (the Track button places a straight 5 m track; a Source needs a track selected, which it then feeds). The track's ends, its exits and every other field are then in the properties panel. Actions are announced through a live region ("station-1 at x 6, z 2", "track-1 leads into track-2"). The buttons, fields and lists follow the rest of the UI ([accessibility.md](accessibility.md)): every control has a name, toggles use `aria-pressed`, the selected item in the list has `aria-current`, a field with an error has `aria-invalid` and is described by the message. `test/editor-dom.test.tsx` runs axe-core over the editor.
+
+## Properties and problems
+
+The properties panel is made from the scenario JSON Schema (`scenarioJsonSchema`): one field per property of the item's type, with the schema's description, limits and choices. Numbers are number fields, choices are lists, references to other nodes (`output`, `crew`, …) are lists of the ids they may name, points are x, y and z, a track's `exits` are a list you can add to and remove from, and anything else (distributions, loads, lists) is JSON text. Changing `id` renames the node everywhere it is named: exits, outputs, load destinations, sorter chutes, fleet drop-offs, order release lists, failures and KPIs.
+
+Problems update as you edit. Each is tied to its item and, where there is one, the field: the field is marked and described by the message, and the problem's button in the list selects the item and moves to the field. They come from three places:
+
+1. the validator (`validateScenario`), as you type;
+2. building the scenario (problems only building shows, such as too many sorter carriers for the loop), a moment after each change;
+3. layout warnings: a track that ends where another starts but does not lead into it, a track that leads nowhere, a track nothing leads into. Warnings do not stop Run.
+
+## Run
+
+Run builds the edited scenario and plays it in the same place, in the same plan view (keys 1–4 switch views as usual in a `FlowView`). The palette and panels hide; Back to editing returns. Run refuses while there are errors, says how many, and moves to the problems.
+
+## The model
+
+`LayoutModel` (from `openflow3d/editor`) is the editor without a page. Every change is an `Edit`, plain data: `add`, `remove`, `set`, `move`, `rotate`, `moveEnd`, `extend`, `connect`, `disconnect` and `scenario`. `applyEdit(scenario, edit)` gives a new scenario and leaves the old one as it was. The model keeps the steps for undo and redo, and `history` lists them as labels and edits, so replaying them on the loaded scenario gives the current one.
+
+Load a scenario, change nothing, and `exportScenario()` is equal to it, with its keys in the same order (a test checks this for every example scenario and every cookbook pattern). An edit changes only what it is about.
+
+```ts run
+import { LayoutModel, emptyLayout } from 'openflow3d/editor';
+import { runScenario, validateScenario } from 'openflow3d';
+
+// A source, a 6 m track and a sink (emptyLayout), with a grid of 0.5 m.
+const model = new LayoutModel(emptyLayout('Pack line'), { grid: 0.5 });
+
+// A spur from the end of track-1: an arc to the side, then straight on. It starts
+// on track-1's end, so track-1 leads into it (a divert: track-1 now has two exits).
+const spur = model.drawTrack([6, 0], [{ to: [8, 2], arc: true }, { to: [8, 5] }]);
+// A station dropped on the spur's end becomes its exit, facing along it.
+const pack = model.place('station', [8, 5.2]);
+// The station's output: a sink, and half the loads go to the station.
+const done = model.place('sink', [8, 7]);
+model.connect(pack, done);
+model.setField('in', 'load', { dest: ['out', pack] });
+
+console.log(model.junctions().map((j) => `${j.kind} at ${j.id}: ${j.ids.join(', ')}`));
+console.log(model.issues({ build: true }).filter((i) => i.severity === 'error')); // []
+
+// Every step can be undone; the export is an ordinary scenario.
+model.rotate(pack, 90);
+model.undo();
+const scenario = model.exportScenario();
+if (validateScenario(scenario).length) throw new Error('the edited layout should validate');
+const { sim } = runScenario(scenario, { duration: 1800 });
+console.log(`${spur} carried loads to ${pack}:`, sim.metrics.snapshot()[`${pack}.processed`]);
+```
+
+Changes that belong together are one undo step: call `begin(label)`, make the changes (a drag calls `dragEnd` or `move` on every pointer move), then `commit()`, or `cancel()` to go back. `snapTo` snaps a point to the nearest port (a track's start or end, a station's in or out, a sink) and else to the grid; `hitTest` finds the item under a point; `ports`, `connections`, `junctions`, `shapes` and `bounds` describe the layout for drawing.
+
+`mountLayoutEditor` takes the model's options (`grid`, `snap`, `snapRadius`, `height`, `historyLimit`) and also `strings` (every visible text, for translation, as `EditorStrings`), `preview: false` (no 3D view under the plan), `viewOptions` (models, lighting, theme and so on for the views it makes), `createView` (your own view factory), `onChange`, `onExport` (default: download `<name>.json`) and `settle`.
+
+## Limits
+
+- Footprints in the plan are rough rectangles for picking (the 3D view under the plan shows the real shape).
+- Tracks are drawn flat (at `height`, default 0.8 m, or the height of the end they start from). Climbs, spirals and other segments can be typed into the `path` field.
+- A sorter's inducts and chutes, a fleet's waypoints and lanes, a crew's walking graph, demand, failures and KPIs are edited as JSON in the properties panel or kept as loaded; they are not drawn as handles.
+- Very large layouts (hundreds of nodes) redraw the whole plan on each change; that is fast enough for the example scenarios.

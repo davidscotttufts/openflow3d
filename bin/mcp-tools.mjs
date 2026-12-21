@@ -25,6 +25,7 @@ import { genericRecords, recordsFor, recordsIn, summary } from './equipment-libr
 import { FlowMonitor, ScenarioEnv, diffScenarios, evaluateBatch, optimize, proveScenario, sanityChecks, sizeLine, verifyProof } from '../dist/ai/index.js';
 import { runMeasured } from '../dist/scenario/warmup.js';
 import { comparisonOf } from '../dist/scenario/compare.js';
+import { canonicalJson } from '../dist/scenario/fingerprint.js';
 import { buildOperations, validateOperationsKpis } from '../dist/operations/build.js';
 import { buildSite } from '../dist/operations/build-site.js';
 import { operationsChecks } from '../dist/operations/checks.js';
@@ -35,6 +36,7 @@ import { operationsJsonSchema } from '../dist/operations/schema.js';
 import { validateOperations } from '../dist/operations/validate.js';
 import { LINK_LIMITS, LinkError, sceneLink } from '../dist/standalone/link.js';
 import { buildScenePage } from './build-scene.mjs';
+import { EnergyModelError, energyOfScenario, energyOptionsFromFile } from '../dist/energy/index.js';
 
 /**
  * Most work one tool call may ask for. Each can be changed with an environment
@@ -149,7 +151,7 @@ export const TOOLS = [
   },
   {
     name: 'compare_scenarios',
-    description: 'Run several scenario variants on the same seed and duration and compare their KPIs, the first as the baseline (with % changes).',
+    description: "Run several scenario variants on the same seed and duration (the call's, else the first variant's) and compare their KPIs, the first as the baseline (with % changes). The result gives the seed, duration, warm-up and streams used; `warnings` names a variant whose own seed or duration was not used.",
     inputSchema: {
       type: 'object',
       properties: {
@@ -361,6 +363,26 @@ export const TOOLS = [
         name: { type: 'string', description: 'File name without .html (letters, digits, - and _; up to 64). Default: from the title, with a short hash of the scenario.' },
         library: { type: 'string', description: 'For a scenario set from equipment records: the library they came from, so the page can show each record when its node is clicked. Default: the generic library.' },
         proof: { type: 'object', description: "The scenario's proof (from prove_scenario or size_line), to show in the page as its evidence. It must be for this scenario: its digests and reference run are checked first. The page shows it as not re-run until a viewer re-runs it there." },
+      },
+    },
+  },
+  {
+    name: 'energy_report',
+    description:
+      "The electricity a run uses and the CO₂ that goes with it: kWh in all, by kind of equipment and by piece of equipment, per load and per order line, a power curve (kW per interval) with its peak, and the share used while nothing was being done; with a grid carbon intensity, kg CO₂, and with a price, the cost. Without `energy` figures it uses generic default figures, which are assumptions: say so when quoting them, and list them from `defaults`. It changes no simulation result. To see a change's effect on energy, call it for both scenarios with the same seed.",
+    inputSchema: {
+      type: 'object',
+      properties: {
+        ...scenarioArg,
+        ...operationsArg,
+        seed: runArgs.seed,
+        duration: runArgs.duration,
+        ...streamsArg,
+        energy: { type: 'object', description: 'Energy figures and the grid, as an energy file (docs/energy.md): { kinds?, equipment?, carbon?, price?, currency?, startHour?, interval? }. `kinds` and `equipment` set watts by state (busy, travel, idle, standby) and joules per load, per metre and per lift, over the defaults. Give this or `energyPath`, not both.' },
+        energyPath: { type: 'string', description: "Path to an energy .json file under this server's working folder. Give this or `energy`, not both." },
+        carbon: { description: 'Grid carbon intensity, g CO₂ per kWh: a number, or a list of 24 (one for each hour of the day from midnight). Over the energy file\'s.' },
+        price: { description: 'Price of a kWh: a number, or a list of 24 by hour of day. Over the energy file\'s.' },
+        top: { type: 'integer', description: 'How many pieces of equipment to list, most energy first. Default 10.' },
       },
     },
   },
@@ -804,6 +826,16 @@ const RANGES = {
       else for (const [k, v] of Object.entries(a.uses)) if (typeof v !== 'string') problems.push(`uses.${k}: expected a record id (a string), got ${typeOf(v)}`);
     },
   ],
+  energy_report: [
+    scenarioGiven,
+    operationsOnce,
+    positive('duration'),
+    capDuration(),
+    nonNegative('top'),
+    (a, problems) => {
+      if (a.energy !== undefined && a.energyPath !== undefined) problems.push('Give `energy` or `energyPath`, not both.');
+    },
+  ],
   explain_bottleneck: [scenarioGiven, operationsOnce, positive('duration'), capDuration(), nonNegative('warmup'), warmupBeforeEnd, positive('interval')],
   kpi_series: [scenarioGiven, operationsOnce, positive('duration'), capDuration(), positive('every')],
   sweep_parameters: [
@@ -917,6 +949,9 @@ function measure(spec, { seed, duration, warmup }, ops) {
 
 const round = (x) => (Number.isFinite(x) ? Math.round(x * 1000) / 1000 : x);
 
+/** Key of a handler result's run settings (seed or seeds, duration, warmup, streams), moved into its provenance. */
+const RUN = Symbol('run settings');
+
 const toolHandlers = {
   scenario_schema: (a) => (a.file === 'operations' ? operationsJsonSchema : scenarioJsonSchema),
   validate_scenario: (a) => {
@@ -940,6 +975,7 @@ const toolHandlers = {
       busiest: m.busiest.slice(0, a.top ?? 8).map((b) => ({ id: b.id, busy: round(b.busy) })),
       counters: m.counters,
       ...(m.built.warnings.length ? { warnings: m.built.warnings } : {}),
+      [RUN]: { seed: m.sim.seed, duration: m.end, warmup: m.warmup, streams: m.sim.streamMode },
     };
   },
   compare_scenarios: (a) => {
@@ -947,16 +983,32 @@ const toolHandlers = {
     const variants = a.variants.map((v, i) => ({ name: v.name ?? `variant ${i + 1}`, scenario: checked(load(v), a.streams, loadOperations(v)), operations: loadOperations(v) }));
     const duration = endOf(a.duration, variants[0].scenario);
     if (a.warmup !== undefined) warmupWithin(a.warmup, duration);
+    // Every variant runs on one seed and one duration (the call's, else the first variant's), as compareScenarios does.
+    const seed = a.seed ?? variants[0].scenario.seed ?? 1;
+    const warmup = a.warmup ?? 0;
+    // What was used goes in the result, and a variant whose own seed or duration was not used is named: never a silent change.
+    const from = (key) => (a[key] !== undefined ? `the call's ${key}` : variants[0].scenario[key] !== undefined ? `the first variant's ${key}` : `the default ${key}`);
+    const warnings = [];
+    for (const v of variants) {
+      const own = v.scenario;
+      if (own.seed !== undefined && own.seed !== seed) warnings.push(`${v.name}: its own seed ${own.seed} was not used; every variant ran on seed ${seed} (${from('seed')}). Run it alone with run_scenario for its own seed.`);
+      if (own.duration !== undefined && own.duration !== duration) warnings.push(`${v.name}: its own duration ${own.duration} s was not used; every variant ran for ${duration} s (${from('duration')}).`);
+    }
+    const byName = Object.fromEntries(variants.map((v) => [v.name, v.scenario.streams ?? 'separate']));
+    const kinds = [...new Set(Object.values(byName))];
+    const streams = kinds.length === 1 ? kinds[0] : byName;
+    const used = { seed, duration, warmup, streams };
+    let out;
     if (variants.some((v) => v.operations !== undefined)) {
-      // One seed for all, as compareScenarios takes it.
-      const seed = a.seed ?? variants[0].scenario.seed ?? 1;
       const results = variants.map((v) => ({ name: v.name, kpis: measure(v.scenario, { seed, duration, warmup: a.warmup }, v.operations).kpis }));
       const kpis = Object.keys(results[0].kpis);
       const cmp = comparisonOf(kpis, results.map((r) => ({ name: r.name, values: kpis.map((k) => r.kpis[k] ?? Number.NaN) })));
-      return { kpis, runs: cmp.runs.map((r) => ({ name: r.name, values: r.values.map(round) })), table: cmp.table() };
+      out = { kpis, runs: cmp.runs.map((r) => ({ name: r.name, values: r.values.map(round) })), table: cmp.table() };
+    } else {
+      const cmp = compareScenarios(variants.map(({ name, scenario }) => ({ name, scenario })), { seed: a.seed, duration, warmup: a.warmup, streams: a.streams });
+      out = { kpis: cmp.kpis, runs: cmp.runs.map((r) => ({ name: r.name, values: r.values.map(round) })), table: cmp.table() };
     }
-    const cmp = compareScenarios(variants.map(({ name, scenario }) => ({ name, scenario })), { seed: a.seed, duration, warmup: a.warmup, streams: a.streams });
-    return { kpis: cmp.kpis, runs: cmp.runs.map((r) => ({ name: r.name, values: r.values.map(round) })), table: cmp.table() };
+    return { ...out, ...used, ...(warnings.length ? { warnings } : {}), [RUN]: used };
   },
   capacity_sweep: async (a) => {
     const operations = loadOperations(a);
@@ -982,7 +1034,10 @@ const toolHandlers = {
       },
     });
     const warning = arrivalCounter(counter, spec);
+    const used = { seeds: a.seeds ?? [1, 2, 3], duration: endOf(a.duration, spec), warmup: a.warmup ?? 0, streams: spec.streams ?? 'separate' };
     return {
+      ...used,
+      [RUN]: used,
       counter: `${counter} per hour`,
       ...(warning ? { warning } : {}),
       knee: r.knee,
@@ -1080,7 +1135,9 @@ const toolHandlers = {
     const equipment = spec.equipment?.length || a.library !== undefined ? equipmentLibrary(a.library) : undefined;
     // The scenario's own duration is held to the server's limit too, as every other run tool does.
     const opts = { seeds: a.seeds, duration: endOf(a.duration, spec), warmup: a.warmup, references: a.references, equipment };
-    return ops === undefined ? proveScenario(spec, opts) : proveSite(spec, ops, opts);
+    const proof = ops === undefined ? proveScenario(spec, opts) : proveSite(spec, ops, opts);
+    const st = proof.settings;
+    return st ? { ...proof, [RUN]: { seeds: st.seeds, duration: st.duration, warmup: st.warmup, streams: st.streams } } : proof;
   },
   list_equipment: (a) => {
     const records = equipmentLibrary(a.library);
@@ -1130,7 +1187,7 @@ const toolHandlers = {
     }
     if (built.warnings.length) checks.push(...built.warnings.map((w) => ({ name: 'settings', status: 'warn', detail: w })));
     const worst = checks.some((c) => c.status === 'fail') ? 'fail' : checks.some((c) => c.status === 'warn') ? 'warn' : 'pass';
-    return { status: worst, seed: sim.seed, simulated: sim.time, checks, kpis: Object.fromEntries(Object.entries(kpis).map(([k, v]) => [k, round(v)])) };
+    return { status: worst, seed: sim.seed, simulated: sim.time, streams: sim.streamMode, [RUN]: { seed: sim.seed, duration: sim.time, streams: sim.streamMode }, checks, kpis: Object.fromEntries(Object.entries(kpis).map(([k, v]) => [k, round(v)])) };
   },
   explain_bottleneck: (a) => {
     const operations = loadOperations(a);
@@ -1192,6 +1249,11 @@ const toolHandlers = {
       explanation,
       keepingUp,
       measured,
+      seed: sim.seed,
+      duration: end,
+      warmup: w,
+      streams: sim.streamMode,
+      [RUN]: { seed: sim.seed, duration: end, warmup: w, streams: sim.streamMode },
       bottlenecks: shares.filter((s) => s.total > 0).slice(0, 8).map((s) => ({ id: s.id, total: round(s.total), sole: round(s.sole), shifting: round(s.shifting), busy: round(busy(s.id)) })),
       busiest: busiest.slice(0, 12).map((b) => ({ id: b.id, busy: round(b.busy) })),
       kpis: Object.fromEntries(built.kpis.map((k, i) => [k.name, round(kpiValues[i])])),
@@ -1215,7 +1277,7 @@ const toolHandlers = {
     // The end of the run is always a row, also when `every` does not divide the duration.
     const tEnd = Math.round(sim.time * 1000) / 1000;
     if (!rows.length || rows[rows.length - 1].t < tEnd - 1e-6) rows.push({ t: tEnd, ...Object.fromEntries(kpis.map((k) => [k.name, k.value(sim)])) });
-    return { every, columns: ['t', ...kpis.map((k) => k.name)], rows: rows.map((r) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, round(v)]))) };
+    return { seed: sim.seed, duration: end, streams: sim.streamMode, [RUN]: { seed: sim.seed, duration: end, streams: sim.streamMode }, every, columns: ['t', ...kpis.map((k) => k.name)], rows: rows.map((r) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, round(v)]))) };
   },
   sweep_parameters: (a) => {
     const operations = loadOperations(a);
@@ -1223,7 +1285,8 @@ const toolHandlers = {
     const opts = { seeds: a.seeds, duration: endOf(a.duration, spec), objective: a.objective };
     const res = operations === undefined ? evaluateBatch(spec, a.variables, a.candidates, opts) : sweepSite({ scenario: spec, operations }, a.variables, a.candidates, opts);
     const sum = (x) => ({ mean: round(x.mean), half: round(x.half), low: round(x.low), high: round(x.high), n: x.n });
-    return { seeds: a.seeds ?? [1, 2, 3], results: res.map((r) => ({ values: r.values, objective: sum(r.objective), perSeed: r.perSeed.map(round), kpis: Object.fromEntries(Object.entries(r.kpis).map(([k, v]) => [k, sum(v)])) })) };
+    const used = { seeds: a.seeds ?? [1, 2, 3], duration: opts.duration, streams: spec.streams ?? 'separate' };
+    return { ...used, [RUN]: used, results: res.map((r) => ({ values: r.values, objective: sum(r.objective), perSeed: r.perSeed.map(round), kpis: Object.fromEntries(Object.entries(r.kpis).map(([k, v]) => [k, sum(v)])) })) };
   },
   optimize: (a) => {
     const operations = loadOperations(a);
@@ -1240,7 +1303,10 @@ const toolHandlers = {
     const opts = { objective, seeds: a.seeds, duration: endOf(a.duration, spec), budget: a.budget ?? 120, seed: a.seed };
     const r = operations === undefined ? optimize(spec, a.variables, opts) : optimizeSite({ scenario: spec, operations }, a.variables, opts);
     const view = (e) => ({ values: e.values, score: round(e.objective.mean), half: round(e.objective.half), kpis: Object.fromEntries(Object.entries(e.kpis).map(([k, s]) => [k, round(s.mean)])) });
+    const used = { seeds: a.seeds ?? [1, 2, 3], duration: opts.duration, streams: spec.streams ?? 'separate' };
     return {
+      ...used,
+      [RUN]: used,
       score: `${a.maximize ? '−' : ''}${a.objective ?? 'first KPI'}${Object.keys(costs).length ? ' + costs' : ''} (lower is better)`,
       best: view(r.best),
       evaluated: r.history.length,
@@ -1249,6 +1315,58 @@ const toolHandlers = {
     };
   },
   list_scenarios: (a) => listScenarios(a.folder),
+  energy_report: (a) => {
+    const operations = loadOperations(a);
+    const spec = checked(load(a), a.streams, operations);
+    const file = a.energyPath === undefined ? (a.energy ?? {}) : readJsonUnderRoot(a.energyPath);
+    const named = (e, what) => new Error(`${what}: ${e.issues.map((i) => `${i.path.replace(/^\$\.model/, '$')}: ${i.message}`).join('; ')}`);
+    let energy;
+    try {
+      energy = energyOptionsFromFile(file);
+    } catch (e) {
+      throw e instanceof EnergyModelError ? named(e, a.energyPath === undefined ? 'energy' : `energyPath "${a.energyPath}"`) : e;
+    }
+    let r;
+    try {
+      r = energyOfScenario(spec, {
+        ...energy,
+        ...(operations !== undefined && { operations }),
+        ...(a.seed !== undefined && { seed: a.seed }),
+        duration: endOf(a.duration, spec),
+        ...(a.carbon !== undefined && { carbon: a.carbon }),
+        ...(a.price !== undefined && { price: a.price }),
+      });
+    } catch (e) {
+      throw e instanceof EnergyModelError ? named(e, 'energy') : e;
+    }
+    const rep = r.report;
+    const top = [...rep.equipment].sort((x, y) => y.kWh - x.kWh || (x.id < y.id ? -1 : 1)).slice(0, a.top ?? 10);
+    const roundAll = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, typeof v === 'number' ? round(v) : v]));
+    return {
+      scenario: r.scenario,
+      seed: r.seed,
+      simulated: r.duration,
+      kWh: round(rep.kWh),
+      byKind: roundAll(rep.byKind),
+      byState: roundAll(rep.byState),
+      standbyShare: round(rep.standbyShare),
+      loads: rep.loads,
+      kWhPerLoad: rep.kWhPerLoad === null ? null : round(rep.kWhPerLoad),
+      lines: rep.lines,
+      kWhPerLine: rep.kWhPerLine === null ? null : round(rep.kWhPerLine),
+      peak: rep.peak && roundAll(rep.peak),
+      interval: rep.interval,
+      curve: rep.curve.map(roundAll),
+      ...(rep.co2 && { co2: roundAll(rep.co2) }),
+      ...(rep.cost && { cost: roundAll(rep.cost) }),
+      equipment: top.map((e) => ({ id: e.id, kind: e.kind, kWh: round(e.kWh), ...(e.fromBatteryKWh !== undefined && { fromBatteryKWh: round(e.fromBatteryKWh), batteryDrainKWh: round(e.batteryDrainKWh) }) })),
+      ...(rep.warnings.length && { warnings: rep.warnings }),
+      equipmentCount: rep.equipment.length,
+      defaults: rep.defaults,
+      ...(rep.defaults.length && { note: `Generic default figures were used for: ${rep.defaults.join(', ')}. They are assumptions, not measurements: give your own figures in \`energy\` for figures to rely on.` }),
+      kpis: roundAll(r.kpis),
+    };
+  },
   agent_step: (a) => {
     const operations = loadOperations(a);
     const spec = checked(load(a), undefined, operations);
@@ -1272,6 +1390,7 @@ const toolHandlers = {
       step: actions.length,
       decision: d ? { owner: d.owner, point: d.point, choices: d.choices.length, available: d.available, options: d.choices.map((c, i) => ({ index: i, choice: c, features: d.features[i].map(round) })) } : null,
       kpis: Object.fromEntries(env.kpis().map((k) => [k.name, round(k.value)])),
+      [RUN]: { seed: a.seed ?? 1, duration: opts.horizon, streams: spec.streams ?? 'separate' },
     };
   },
 };
@@ -1293,6 +1412,13 @@ export function provenance(name, args) {
   };
   const hasOperations = (x) => x?.operations !== undefined || x?.operationsPath !== undefined;
   if (hasOperations(args)) p.operationsHash = operationsHash(args);
+  if (name === 'energy_report' && (args.energy !== undefined || args.energyPath !== undefined)) {
+    try {
+      p.energyHash = hashOf(args.energyPath === undefined ? args.energy : readJsonUnderRoot(args.energyPath));
+    } catch {
+      p.energyHash = null;
+    }
+  }
   if (name === 'compare_scenarios' && Array.isArray(args.variants)) {
     const named = args.variants.map((v, i) => [v?.name ?? `variant ${i + 1}`, v ?? {}]);
     p.scenarioHashes = Object.fromEntries(named.map(([n, v]) => [n, scenarioHash(v)]));
@@ -1310,15 +1436,18 @@ export const handlers = Object.fromEntries(
     name,
     async (args) => {
       const out = await run(checkArguments(name, args));
-      return out && typeof out === 'object' && !Array.isArray(out) ? { ...out, provenance: provenance(name, args) } : out;
+      if (!out || typeof out !== 'object' || Array.isArray(out)) return out;
+      // The seed(s), duration, warm-up and random streams a run used go in its provenance too.
+      const { [RUN]: used, ...rest } = out;
+      return { ...rest, provenance: { ...provenance(name, args), ...used } };
     },
   ]),
 );
 
-/** FNV-1a hash of a value's JSON. */
+/** FNV-1a hash of a value's canonical JSON (keys sorted at every depth), so the order keys are written in doesn't change it. */
 function hashOf(v) {
   if (v === undefined) return null;
-  const text = JSON.stringify(v);
+  const text = canonicalJson(v);
   let h = 0x811c9dc5;
   for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193) >>> 0;
   return h.toString(16).padStart(8, '0');

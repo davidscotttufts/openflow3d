@@ -147,6 +147,32 @@ const SECONDS = /^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i;
 /** Numbers at or above this are taken as Unix epoch seconds (after 2001-09-09) and rebased like dates. */
 const EPOCH = 1e9;
 
+/** A time zone at the end of a date: Z, an offset (+01:00, -0500), or a name the date parser knows (UTC, GMT, EST…). */
+const ZONE = /(?:\dZ|[+-]\d{2}:?\d{2}|\b(?:UTC|GMT|UT|[ECMP][SD]T)(?:[+-]\d{1,4})?)$/i;
+/** An ISO date and time without a zone ("2026-03-08 01:30:00", "2026-03-08T01:30"). */
+const ISO_LOCAL = /^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?)$/;
+
+/**
+ * Milliseconds since the epoch of a date. A date without a time zone is read
+ * as UTC, not in the zone of the machine running the code, so durations across
+ * a change to or from summer time are the same everywhere.
+ */
+function dateMs(v: string): number {
+  const s = v.trim();
+  if (ZONE.test(s)) return Date.parse(s);
+  const iso = ISO_LOCAL.exec(s);
+  if (iso) return Date.parse(`${iso[1]}T${iso[2]}Z`);
+  // A date alone in ISO form is already UTC; other forms get the zone added.
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return Date.parse(s);
+  const utc = Date.parse(`${s} UTC`);
+  if (!Number.isNaN(utc)) return utc;
+  // A form that takes no zone: its wall-clock reading, as UTC.
+  const local = Date.parse(s);
+  if (Number.isNaN(local)) return local;
+  const d = new Date(local);
+  return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate(), d.getHours(), d.getMinutes(), d.getSeconds(), d.getMilliseconds());
+}
+
 function minOf(xs: readonly number[]): number {
   let m = Infinity;
   for (const x of xs) if (x < m) m = x;
@@ -207,7 +233,7 @@ export function readEventLog(text: string): LogEvent[] {
       const at = rel.find((r) => r.qualifier === 'at') ?? rel.find((r) => types.get(r.objectId) === 'equipment');
       const load = rel.find((r) => r.qualifier === 'load') ?? rel.find((r) => r !== at && types.get(r.objectId) !== 'equipment') ?? rel[0];
       const id = load?.objectId ?? '';
-      const ms = Date.parse(e.time);
+      const ms = dateMs(String(e.time));
       if (Number.isNaN(ms)) throw new Error(`readEventLog: events[${i}] (${e.id}): time "${e.time}" is not a date`);
       return { ms, load: id.replace(/^load-/, ''), kind: types.get(id) ?? 'load', at: at ? (names.get(at.objectId) ?? at.objectId) : '', event: e.type };
     });
@@ -231,7 +257,7 @@ export function readEventLog(text: string): LogEvent[] {
         if (!Number.isFinite(ms)) throw new Error(`readEventLog: line ${r.line}: timestamp "${v}" is too large to be a time`);
         return ms;
       }
-      const ms = Date.parse(v);
+      const ms = dateMs(v);
       if (Number.isNaN(ms)) throw new Error(`readEventLog: line ${r.line}: timestamp "${v}" is neither seconds nor a date`);
       return ms;
     });

@@ -74,13 +74,24 @@ export function recordPolicy<P extends object>(policy: P, log: DecisionLog): P {
   for (const [name, fn] of methods(policy)) {
     out[name] = (obs: unknown, ctx: DecisionContext) => {
       const answer = fn.call(policy, obs, ctx);
-      const rec: DecisionRecord = { t: ctx.sim.time, owner: ctx.owner, point: ctx.point, obs: observationDigest(obs), answer: answer === undefined ? null : answer };
+      // A copy, not the object itself: a policy that reuses one result object would otherwise rewrite every earlier record.
+      const rec: DecisionRecord = { t: ctx.sim.time, owner: ctx.owner, point: ctx.point, obs: observationDigest(obs), answer: answer === undefined ? null : copyAnswer(answer) };
       if (answer === undefined) rec.builtin = true;
       log.records.push(rec);
       return answer;
     };
   }
   return out as P;
+}
+
+/** A copy of an answer as it was given (a JSON copy if it holds something that can't be cloned, such as a function). */
+function copyAnswer(answer: unknown): unknown {
+  if (!answer || typeof answer !== 'object') return answer;
+  try {
+    return structuredClone(answer);
+  } catch {
+    return JSON.parse(JSON.stringify(answer) ?? 'null');
+  }
 }
 
 /** A replayed run saw something different from the recording at this decision. */

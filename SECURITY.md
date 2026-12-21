@@ -62,14 +62,18 @@ Made for an AI assistant, so treat every argument as untrusted input.
   is inside and can be read).
   "Outside" and "missing" give the same message, so nothing outside can be
   probed. A file that does not hold a scenario (an object with `version` and a
-  `nodes` list) is refused without listing its keys, and `diff_scenarios`
+  `nodes` list) is refused without listing its keys, and so is an
+  `operationsPath` file that does not hold operations (an object with an
+  `operations` key), and `diff_scenarios`
   validates both sides as scenarios, so no tool returns the content of another
   `.json` file under the working directory. `list_scenarios` reads `.json`
   files under it (not through links, not in dot folders or `node_modules`, at
   most 2000 files of up to 4 MB) to validate them, and returns only the paths
   of valid scenarios. An error never quotes the text of a file that does not hold
-  a scenario; for one that does (an object with `version` and `nodes`), validation
-  errors can quote its values, as `show_scenario` returns a valid one whole. Apart from that, the server
+  a scenario or operations; for one that does (an object with `version` and `nodes`, or
+  for `operationsPath` an object with `operations`), validation errors can name
+  its keys and quote its values, as `show_scenario` returns a valid one whole.
+  So don't keep secrets in a `.json` file of that shape under the working directory. Apart from that, the server
   reads only its own code and the built library.
 - **What it writes.** Only `build_scene_page`'s pages, and only to
   `scenes/<name>.html` in the working directory. `name` is 1 to 64 letters,
@@ -142,8 +146,12 @@ This server is for a training process you run yourself, such as the Python
 gym in `python/`. It trusts its client.
 
 - **Files it reads.** A `scenario` given as a string is read as a JSON file
-  path relative to the working directory. Any file the process can read is
-  allowed (there is no sandbox). An error about the file never quotes its
+  path relative to the working directory (so is an `operations` path, in
+  `create` and `evaluate`). Any file the process can read is allowed (there is
+  no sandbox), but only a regular file, up to the request-size limit
+  (`OPENFLOW3D_ENV_MAX_REQUEST_MB`, 32 MB): a device such as `/dev/zero`, a
+  pipe or a folder is refused before anything is read, and so is a larger
+  file. An error about the file never quotes its
   text: a file that can't be read or isn't JSON is named, nothing more, and a
   JSON file that isn't a valid scenario gets the usual validation messages,
   which name the paths at fault (such as `$.password: unknown field`) but not

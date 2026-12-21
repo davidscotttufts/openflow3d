@@ -1,5 +1,5 @@
 import { type DecisionContext, decisionContext } from '../policy.js';
-import { badShifts, overlappingShifts } from '../shifts.js';
+import { badShifts, noLength, overlappingShifts } from '../shifts.js';
 import { shortestTree } from '../shortest.js';
 import type { BusySource, FlowNode, Load, LoadSize } from '../load.js';
 import type { Pose, Vec3 } from '../math.js';
@@ -200,7 +200,7 @@ export class Crew implements FlowNode, BusySource {
       opts.shifts.forEach((sh, k) => {
         if (!(Array.isArray(sh) && sh.length === 2 && sh.every((v) => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 86400)))
           throw new Error(`"${opts.id}": shifts[${k}] must be [start, end] in seconds of the day, each from 0 to 86400 (got ${JSON.stringify(sh)})`);
-        if (sh[0] === sh[1]) throw new Error(`"${opts.id}": shifts[${k}] starts and ends at the same time of day (${sh[0]} s), so it has no length; for round-the-clock work leave out shifts or use [0, 86400]`);
+        if (noLength(sh)) throw new Error(`"${opts.id}": shifts[${k}] starts and ends at the same time of day (${sh[0]} s), so it has no length; for round-the-clock work leave out shifts or use [0, 86400]`);
       });
       // An empty list reads as "no shifts" (always on), the opposite of what it seems to say; overlapping shifts double-count nothing but hide a typo.
       if (!opts.shifts.length) throw new Error(`"${opts.id}": shifts is an empty list; leave out shifts for round-the-clock work, or list at least one [start, end]`);
@@ -588,7 +588,7 @@ export class Crew implements FlowNode, BusySource {
     let chosen: number | null | undefined;
     if (this.queue.length && this.policy?.chooseTask) {
       chosen = this.policy.chooseTask({ crew: this, person: p, waiting: this.queue }, this.context('chooseTask'));
-      if (chosen !== undefined && chosen !== null && !(chosen >= 0 && chosen < this.queue.length)) throw new Error(`${this.id}: policy chose waiting task ${chosen} of ${this.queue.length}`);
+      if (chosen !== undefined && chosen !== null && !(Number.isInteger(chosen) && chosen >= 0 && chosen < this.queue.length)) throw new Error(`${this.id}: policy chose waiting task ${JSON.stringify(chosen) ?? String(chosen)} of ${this.queue.length} (give a whole number from 0, or null)`);
       if (chosen !== undefined && chosen !== null && !this.qualified(p, this.queue[chosen]!.task)) throw new Error(`${this.id}: policy gave person ${p.index} a task needing "${this.queue[chosen]!.task.needs}"`);
     }
     if (chosen !== undefined && chosen !== null) {

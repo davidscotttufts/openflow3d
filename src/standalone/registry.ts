@@ -13,7 +13,7 @@ import type { formatReport, inspectGltf } from '../assets/inspect.js';
 import type { boxMesh, writeGlb } from '../assets/glb.js';
 import type { recordStates, stateSummaryCSV, statesCSV, summarizeStates } from '../core/state-recorder.js';
 
-/** The three.js classes and constants openflow3d.js shares as `OpenFlow3D._three` (what USDZ export uses). */
+/** The three.js classes and constants openflow3d.js shares as `OpenFlow3D._three` (what USDZ export and the layout editor use). */
 export interface SharedThree {
   BufferAttribute: typeof THREE.BufferAttribute;
   Color: typeof THREE.Color;
@@ -28,6 +28,8 @@ export interface SharedThree {
   SkinnedMesh: typeof THREE.SkinnedMesh;
   Vector3: typeof THREE.Vector3;
   Vector4: typeof THREE.Vector4;
+  /** For openflow3d-editor.js. */
+  WebGLRenderer: typeof THREE.WebGLRenderer;
 }
 
 /** What openflow3d-tools.js puts in `globalThis.OpenFlow3DTools`: one entry per name in TOOLS_OUT. */

@@ -4524,6 +4524,182 @@
       "(input: unknown, opts?: LoadPlanOptions) => LoadPlanIssue[]"
     ]
   },
+  "./energy": {
+    "assertEnergyModel": [
+      "(model: unknown) => EnergyModel"
+    ],
+    "BATTERY_MISMATCH": [
+      "Readonly<{ factor: 2; minBatteries: 1; }>"
+    ],
+    "compareEnergy": [
+      "(baseline: readonly EnergyRun[], variant: readonly EnergyRun[], level?: number) => PairedDifference[]"
+    ],
+    "DEFAULT_ENERGY_FIGURES": [
+      "Readonly<Record<EnergyKind, Readonly<Required<Omit<PowerFigures, \"batteryKWh\" | \"chargeEfficiency\">> & Pick<PowerFigures, \"batteryKWh\" | \"chargeEfficiency\">>>>"
+    ],
+    "ENERGY_KINDS": [
+      "readonly EnergyKind[]"
+    ],
+    "EnergyByState": [
+      "busy: number",
+      "charging: number",
+      "idle: number",
+      "standby: number",
+      "travel: number",
+      "work: number"
+    ],
+    "energyCSV": [
+      "(report: EnergyReport, what?: \"equipment\" | \"curve\") => string"
+    ],
+    "energyFigures": [
+      "(report: EnergyReport) => { name: string; value: number; }[]"
+    ],
+    "EnergyFile": [
+      "carbon?: HourlyFigure",
+      "currency?: string",
+      "equipment?: Record<string, PowerFigures>",
+      "interval?: number",
+      "kinds?: Partial<Record<EnergyKind, PowerFigures>>",
+      "price?: HourlyFigure",
+      "startHour?: number"
+    ],
+    "EnergyIssue": [
+      "message: string",
+      "path: string"
+    ],
+    "EnergyKind": [
+      "\"lift\" | \"shuttle\" | \"sorter\" | \"station\" | \"workstation\" | \"palletizer\" | \"dock\" | \"person\" | \"vehicle\" | \"conveyor\" | \"other\""
+    ],
+    "EnergyMeter": [
+      "new (sim: Simulation, opts?: RecordEnergyOptions) => EnergyMeter",
+      "interval: number",
+      "report: (opts?: EnergyReportOptions) => EnergyReport",
+      "sim: Simulation",
+      "since: number",
+      "startHour: number",
+      "step: () => void",
+      "stop: () => void",
+      "stopped: boolean"
+    ],
+    "EnergyModel": [
+      "equipment?: Record<string, PowerFigures>",
+      "kinds?: Partial<Record<EnergyKind, PowerFigures>>"
+    ],
+    "EnergyModelError": [
+      "new (issues: EnergyIssue[], what?: string) => EnergyModelError",
+      "issues: EnergyIssue[]",
+      "message: string",
+      "name: string",
+      "stack?: string"
+    ],
+    "energyOfScenario": [
+      "(scenario: unknown, opts?: EnergyRunOptions) => EnergyRun"
+    ],
+    "energyOptionsFromFile": [
+      "(file: unknown) => RecordEnergyOptions"
+    ],
+    "EnergyPoint": [
+      "cost?: number",
+      "from: number",
+      "kW: number",
+      "kWh: number",
+      "kgCO2?: number",
+      "to: number"
+    ],
+    "EnergyReport": [
+      "byKind: Partial<Record<EnergyKind, number>>",
+      "byState: EnergyByState",
+      "co2?: { kg: number; gPerKWh: number; }",
+      "cost?: { total: number; perKWh: number; currency?: string; }",
+      "curve: EnergyPoint[]",
+      "defaults: EnergyKind[]",
+      "equipment: EquipmentEnergy[]",
+      "from: number",
+      "interval: number",
+      "kWh: number",
+      "kWhPerLine: number",
+      "kWhPerLoad: number",
+      "lines: number",
+      "loads: number",
+      "peak: { kW: number; from: number; to: number; }",
+      "standbyShare: number",
+      "to: number",
+      "warnings: string[]"
+    ],
+    "EnergyReportOptions": [
+      "carbon?: HourlyFigure",
+      "currency?: string",
+      "price?: HourlyFigure"
+    ],
+    "EnergyRun": [
+      "duration: number",
+      "kpis: Record<string, number>",
+      "report: EnergyReport",
+      "scenario: string",
+      "seed: number"
+    ],
+    "EnergyRunOptions": [
+      "carbon?: HourlyFigure",
+      "counts?: { loads?: readonly string[]; lines?: readonly string[]; }",
+      "currency?: string",
+      "duration?: number",
+      "interval?: number",
+      "model?: EnergyModel",
+      "operations?: unknown",
+      "price?: HourlyFigure",
+      "seed?: number",
+      "startHour?: number",
+      "streams?: \"shared\" | \"separate\""
+    ],
+    "EquipmentEnergy": [
+      "batteryDrainKWh?: number",
+      "byState: EnergyByState",
+      "fromBatteryKWh?: number",
+      "id: string",
+      "kWh: number",
+      "kind: EnergyKind",
+      "lifts: number",
+      "loads: number",
+      "metres: number",
+      "node: string",
+      "seconds: Record<Mode, number>"
+    ],
+    "HourlyFigure": [
+      "number | readonly number[]"
+    ],
+    "PowerFigures": [
+      "batteryKWh?: number",
+      "busy?: number",
+      "chargeEfficiency?: number",
+      "idle?: number",
+      "perLift?: number",
+      "perLoad?: number",
+      "perMetre?: number",
+      "standby?: number",
+      "travel?: number"
+    ],
+    "recordEnergy": [
+      "(sim: Simulation, opts?: RecordEnergyOptions) => EnergyMeter"
+    ],
+    "RecordEnergyOptions": [
+      "carbon?: HourlyFigure",
+      "counts?: { loads?: readonly string[]; lines?: readonly string[]; }",
+      "currency?: string",
+      "interval?: number",
+      "model?: EnergyModel",
+      "price?: HourlyFigure",
+      "startHour?: number"
+    ],
+    "replicateEnergy": [
+      "(scenario: unknown, opts?: Omit<EnergyRunOptions, \"seed\"> & { seeds?: readonly number[]; }) => EnergyRun[]"
+    ],
+    "validateEnergyModel": [
+      "(model: unknown) => EnergyIssue[]"
+    ],
+    "validateEnergyOptions": [
+      "(opts: unknown) => EnergyIssue[]"
+    ]
+  },
   "./cinema": {
     "Aim": [
       "string | Point3"
@@ -7385,6 +7561,423 @@
     ],
     "zonesOf": [
       "(site: BuiltOperations, names?: Readonly<Record<string, string>>) => Zone[]"
+    ]
+  },
+  "./editor": {
+    "applyEdit": [
+      "(spec: ScenarioSpec, edit: Edit) => ScenarioSpec"
+    ],
+    "arcThrough": [
+      "(from: XZ, heading: number, to: XZ) => [radius: number, degrees: number] | null"
+    ],
+    "Connection": [
+      "from: string",
+      "to: string",
+      "via: string"
+    ],
+    "defaultEditorStrings": [
+      "EditorStrings"
+    ],
+    "Edit": [
+      "{ op: \"add\"; node: NodeSpec; index?: number; } | { op: \"remove\"; id: string; } | { op: \"set\"; id: string; key: string; value: unknown; } | { op: \"move\"; id: string; by: XZ; } | { op: \"rotate\"; id: string; degrees: number; about?: XZ; } | { op: \"moveEnd\"; id: string; end: \"start\" | \"end\"; to: XZ; } | { op: \"extend\"; id: string; segment: Segment; } | { op: \"connect\"; from: string; to: string; } | { op: \"disconnect\"; from: string; to: string; } | { op: \"scenario\"; key: string; value: unknown; }"
+    ],
+    "EditorIssue": [
+      "field: string",
+      "id: string",
+      "message: string",
+      "path: string",
+      "severity: \"warning\" | \"error\""
+    ],
+    "editorStrings": [
+      "(given: Partial<EditorStrings> | undefined, who?: string) => EditorStrings"
+    ],
+    "EditorStrings": [
+      "addExit: string",
+      "added: (id: string) => string",
+      "arc: string",
+      "cannotRun: (errors: number) => string",
+      "canvasLabel: string",
+      "connected: (from: string, to: string) => string",
+      "drawTrack: string",
+      "drawing: string",
+      "duplicate: string",
+      "edit: string",
+      "exits: string",
+      "exportJson: string",
+      "fit: string",
+      "grid: string",
+      "items: string",
+      "keyboardHelp: string",
+      "kinds: Record<string, string>",
+      "load: string",
+      "moved: (id: string, x: number, z: number) => string",
+      "noProblems: string",
+      "noSelection: string",
+      "nothingToUndo: string",
+      "palette: string",
+      "problemCount: (errors: number, warnings: number) => string",
+      "problems: string",
+      "properties: string",
+      "redo: string",
+      "redone: (label: string) => string",
+      "remove: string",
+      "removeExit: (id: string) => string",
+      "removed: (id: string) => string",
+      "rotate: string",
+      "run: string",
+      "running: string",
+      "select: string",
+      "selected: (id: string, kind: string) => string",
+      "snap: string",
+      "toolbar: string",
+      "turned: (id: string, deg: number) => string",
+      "undo: string",
+      "undone: (label: string) => string",
+      "unset: string"
+    ],
+    "emptyLayout": [
+      "(name?: string) => ScenarioSpec"
+    ],
+    "FieldKind": [
+      "\"number\" | \"boolean\" | \"choice\" | \"ref\" | \"integer\" | \"text\" | \"refs\" | \"point\" | \"json\""
+    ],
+    "fieldsFor": [
+      "(node: NodeSpec, spec: ScenarioSpec) => FieldSpec[]"
+    ],
+    "FieldSpec": [
+      "description?: string",
+      "key: string",
+      "kind: FieldKind",
+      "max?: number",
+      "min?: number",
+      "minExclusive?: boolean",
+      "options?: readonly string[]",
+      "required: boolean"
+    ],
+    "fieldText": [
+      "(f: FieldSpec, value: unknown) => string"
+    ],
+    "footprint": [
+      "(n: NodeSpec) => Footprint | null"
+    ],
+    "Footprint": [
+      "centre: XZ",
+      "heading: number",
+      "length: number",
+      "width: number"
+    ],
+    "freshId": [
+      "(base: string, taken: Set<string>) => string"
+    ],
+    "HistoryEntry": [
+      "edits: readonly Edit[]",
+      "label: string"
+    ],
+    "Hit": [
+      "id: string",
+      "part: \"end\" | \"start\" | \"body\""
+    ],
+    "ItemShape": [
+      "anchor: XZ",
+      "footprint: Footprint",
+      "id: string",
+      "lanes: [XZ, XZ][]",
+      "line: XZ[]",
+      "outline: XZ[]",
+      "points: XZ[]",
+      "type: \"source\" | \"fleet\" | \"crew\" | \"sorter\" | \"station\" | \"track\" | \"aisle\" | \"sink\" | \"workstation\" | \"palletizer\" | \"depalletizer\" | \"dock\"",
+      "width: number"
+    ],
+    "Junction": [
+      "at: XZ",
+      "id: string",
+      "ids: string[]",
+      "kind: \"merge\" | \"divert\""
+    ],
+    "LayoutModel": [
+      "new (scenario?: unknown, opts?: LayoutModelOptions) => LayoutModel",
+      "apply: (edits: Edit | readonly Edit[], label?: string) => void",
+      "begin: (label: string) => void",
+      "bounds: () => [number, number, number, number] | null",
+      "busy: boolean",
+      "canRedo: boolean",
+      "canUndo: boolean",
+      "cancel: () => void",
+      "commit: () => void",
+      "connect: (from: string, to: string) => void",
+      "connections: () => Connection[]",
+      "disconnect: (from: string, to: string) => void",
+      "dragEnd: (id: string, end: \"start\" | \"end\", to: XZ, opts?: { connect?: boolean; }) => SnapResult",
+      "drawTrack: (start: XZ, steps: readonly { to: XZ; arc?: boolean; }[], opts?: { id?: string; speed?: number; }) => string",
+      "duplicate: (id: string) => string",
+      "exportJson: () => string",
+      "exportScenario: () => ScenarioSpec",
+      "fields: (id: string) => FieldSpec[]",
+      "grid: number",
+      "height: number",
+      "history: readonly HistoryEntry[]",
+      "hitTest: (p: XZ, tolerance?: number) => Hit | null",
+      "issues: (opts?: { build?: boolean; }) => EditorIssue[]",
+      "issuesFor: (id: string, opts?: { build?: boolean; }) => EditorIssue[]",
+      "junctions: () => Junction[]",
+      "load: (scenario: unknown) => void",
+      "move: (id: string, by: XZ) => void",
+      "node: (id: string) => NodeSpec | undefined",
+      "nudge: (direction: \"left\" | \"right\" | \"up\" | \"down\", steps?: number) => void",
+      "on: (event: \"change\", fn: Listener) => () => void",
+      "place: (kind: PaletteKind, at: XZ, opts?: { onto?: Port | null; }) => string",
+      "ports: () => Port[]",
+      "redo: () => boolean",
+      "redoLabel: string",
+      "remove: (id: string) => void",
+      "rotate: (id: string, degrees: number) => void",
+      "scenario: ScenarioSpec",
+      "select: (id: string | null) => void",
+      "selection: string",
+      "setField: (id: string, key: string, value: unknown) => void",
+      "shapes: () => ItemShape[]",
+      "snap: boolean",
+      "snapPoint: (p: XZ) => SnapResult",
+      "snapRadius: number",
+      "snapTo: (p: XZ, opts?: { ports?: readonly Port[\"port\"][]; exclude?: string; radius?: number; }) => SnapResult",
+      "undo: () => boolean",
+      "undoLabel: string"
+    ],
+    "LayoutModelOptions": [
+      "grid?: number",
+      "height?: number",
+      "historyLimit?: number",
+      "snap?: boolean",
+      "snapRadius?: number"
+    ],
+    "PALETTE_KINDS": [
+      "readonly [\"track\", \"source\", \"sink\", \"station\", \"aisle\", \"workstation\", \"sorter\", \"palletizer\", \"depalletizer\", \"dock\", \"fleet\", \"crew\"]"
+    ],
+    "PaletteKind": [
+      "\"source\" | \"fleet\" | \"crew\" | \"sorter\" | \"station\" | \"track\" | \"aisle\" | \"sink\" | \"workstation\" | \"palletizer\" | \"depalletizer\" | \"dock\""
+    ],
+    "parseField": [
+      "(f: FieldSpec, text: string) => unknown"
+    ],
+    "Port": [
+      "at: XZ",
+      "heading: number",
+      "id: string",
+      "port: \"end\" | \"in\" | \"out\" | \"start\"",
+      "y: number"
+    ],
+    "refOptions": [
+      "(spec: ScenarioSpec, what: \"flow\" | \"track\" | \"crew\", exclude?: string) => string[]"
+    ],
+    "SnapResult": [
+      "grid: boolean",
+      "point: XZ",
+      "target: Port"
+    ],
+    "template": [
+      "(kind: PaletteKind, at: XZ, taken: Set<string>, opts?: { y?: number; feeds?: string; }) => NodeSpec[]"
+    ],
+    "tracePath": [
+      "(path: PathSpec | undefined) => { points: XZ[]; y: number; start: XZ; end: XZ; startHeading: number; endHeading: number; length: number; } | null"
+    ],
+    "TrackDraft": [
+      "new (model: LayoutModel, start: XZ) => TrackDraft",
+      "add: (p: XZ, mode?: \"straight\" | \"arc\") => XZ",
+      "end: XZ",
+      "endHeading: number",
+      "finish: (opts?: { id?: string; speed?: number; }) => string | null",
+      "from: Port",
+      "into: Port",
+      "path: () => { start: [number, number, number]; heading?: number; segments: Segment[]; }",
+      "preview: (p: XZ, mode?: \"straight\" | \"arc\") => { to: XZ; segment: Segment | null; into: Port | null; line: XZ[]; }",
+      "segments: Segment[]",
+      "start: XZ",
+      "undo: () => void",
+      "y: number"
+    ],
+    "usedIds": [
+      "(spec: ScenarioSpec) => Set<string>"
+    ],
+    "Viewport": [
+      "new () => Viewport",
+      "static MAX_SCALE: 400",
+      "static MIN_SCALE: 2",
+      "centre: XZ",
+      "fit: (box: readonly [number, number, number, number] | null, margin?: number) => void",
+      "halfSize: () => [number, number]",
+      "height: number",
+      "pan: (dx: number, dy: number) => void",
+      "resize: (width: number, height: number) => void",
+      "scale: number",
+      "toScreen: (p: XZ) => [number, number]",
+      "toWorld: (x: number, y: number) => XZ",
+      "width: number",
+      "zoomAt: (x: number, y: number, factor: number) => void"
+    ],
+    "XZ": [
+      "[x: number, z: number]"
+    ]
+  },
+  "./editor/three": {
+    "EditorView": [
+      "{ readonly plan: OrthographicCamera; play: () => void; readonly controls: OrbitControls; dispose: () => void; renderAt: (t: number) => void; setView: (mode: ViewMode) => void; readonly time: number; }"
+    ],
+    "LayoutEditor": [
+      "dispose: () => void",
+      "edit: () => void",
+      "fit: () => void",
+      "flush: () => void",
+      "mode: \"run\" | \"edit\"",
+      "model: LayoutModel",
+      "run: () => boolean",
+      "setTool: (tool: \"select\" | \"track\") => void",
+      "tool: \"track\" | \"select\"",
+      "view: EditorView",
+      "viewport: Viewport"
+    ],
+    "LayoutEditorOptions": [
+      "createView?: (options: FlowViewOptions) => EditorView",
+      "grid?: number",
+      "height?: number",
+      "historyLimit?: number",
+      "model?: LayoutModel",
+      "onChange?: (scenario: LayoutModel[\"scenario\"]) => void",
+      "onExport?: (json: string) => void",
+      "preview?: boolean",
+      "scenario?: unknown",
+      "settle?: number",
+      "snap?: boolean",
+      "snapRadius?: number",
+      "strings?: Partial<EditorStrings>",
+      "viewOptions?: Partial<Omit<FlowViewOptions, \"source\" | \"renderer\" | \"container\">>"
+    ],
+    "mountLayoutEditor": [
+      "(container: HTMLElement, options?: LayoutEditorOptions) => LayoutEditor"
+    ]
+  },
+  "./editor/react": {
+    "LayoutEditor": [
+      "(props: LayoutEditorProps) => import(\"react\").JSX.Element"
+    ],
+    "LayoutEditorProps": [
+      "className?: string",
+      "createView?: (options: FlowViewOptions) => EditorView",
+      "editorRef?: (editor: Handle | null) => void",
+      "grid?: number",
+      "height?: number",
+      "historyLimit?: number",
+      "model?: LayoutModel",
+      "onChange?: (scenario: LayoutModel[\"scenario\"]) => void",
+      "onExport?: (json: string) => void",
+      "preview?: boolean",
+      "scenario?: unknown",
+      "settle?: number",
+      "snap?: boolean",
+      "snapRadius?: number",
+      "strings?: Partial<EditorStrings>",
+      "style?: CSSProperties",
+      "viewOptions?: Partial<Omit<FlowViewOptions, \"source\" | \"renderer\" | \"container\">>"
+    ]
+  },
+  "./xr": {
+    "currentXR": [
+      "(view: FlowView) => FlowXR | null"
+    ],
+    "defaultXRStrings": [
+      "XRStrings"
+    ],
+    "enterXR": [
+      "(view: FlowView, options?: XROptions) => Promise<FlowXR>"
+    ],
+    "exitXR": [
+      "(view: FlowView) => Promise<void>"
+    ],
+    "FlowXR": [
+      "ended: Promise<void>",
+      "exit: () => Promise<void>",
+      "inspectorText: string",
+      "menuOpen: boolean",
+      "menuText: readonly string[]",
+      "mode: \"vr\" | \"ar\"",
+      "pause: () => void",
+      "placement: TablePlacement",
+      "play: () => void",
+      "playing: boolean",
+      "press: (action: XRMenuAction) => boolean",
+      "ride: (on: boolean) => boolean",
+      "ridingAlong: boolean",
+      "rig: XRRig",
+      "scale: \"life\" | \"table\"",
+      "session: XRSession",
+      "setScale: (scale: \"life\" | \"table\") => void",
+      "showMenu: (open: boolean) => void",
+      "speed: number",
+      "teleport: (to: { x: number; z: number; }) => boolean",
+      "turn: (direction: -1 | 1) => void",
+      "view: FlowView"
+    ],
+    "RideMotion": [
+      "\"smooth\" | \"steps\""
+    ],
+    "TablePlacement": [
+      "position: XRVec",
+      "scale: number",
+      "yaw: number"
+    ],
+    "XRMenuAction": [
+      "\"ride\" | \"play\" | \"pause\" | \"slower\" | \"faster\" | \"turnLeft\" | \"turnRight\" | \"lifeSize\" | \"tabletop\" | \"stopRide\" | \"exit\""
+    ],
+    "XROptions": [
+      "fade?: number",
+      "menu?: boolean",
+      "mode?: \"vr\" | \"ar\"",
+      "ride?: XRRideOptions",
+      "scale?: \"life\" | \"table\"",
+      "smoothMove?: boolean",
+      "snapAngle?: number",
+      "strings?: Partial<XRStrings>",
+      "tableSize?: number",
+      "xr?: XRSystemLike"
+    ],
+    "XRRideOptions": [
+      "motion?: RideMotion",
+      "stepDistance?: number",
+      "turns?: boolean"
+    ],
+    "XRRig": [
+      "x: number",
+      "y: number",
+      "yaw: number",
+      "z: number"
+    ],
+    "XRStrings": [
+      "entered: (mode: \"vr\" | \"ar\") => string",
+      "hint: string",
+      "insecure: string",
+      "left: string",
+      "menu: Record<XRMenuAction, string>",
+      "noMode: (mode: \"vr\" | \"ar\") => string",
+      "noXR: string",
+      "status: (playing: boolean, speed: number, clock: string) => string",
+      "title: string",
+      "webgpu: string"
+    ],
+    "xrSupport": [
+      "(xr?: XRSystemLike) => Promise<XRSupport>"
+    ],
+    "XRSupport": [
+      "ar: boolean",
+      "reason: string",
+      "vr: boolean"
+    ],
+    "XRSystemLike": [
+      "isSessionSupported: (mode: \"immersive-vr\" | \"immersive-ar\") => Promise<boolean>",
+      "requestSession: (mode: \"immersive-vr\" | \"immersive-ar\", init?: { requiredFeatures?: string[]; optionalFeatures?: string[]; }) => Promise<XRSession>"
+    ],
+    "XRVec": [
+      "x: number",
+      "y: number",
+      "z: number"
     ]
   },
   "./share": {
