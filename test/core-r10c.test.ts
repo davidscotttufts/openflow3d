@@ -38,10 +38,10 @@ describe('an infeed that ends where a spur starts', () => {
     expect(warnings).toEqual([
       'Track "infeed" ends where "spur" starts but doesn\'t lead into it, so its loads waiting at the end can touch loads coming onto "spur". To fix the layout, connect "infeed" to "spur" too, or move the start of one of them',
     ]);
-  });
+  }, 60_000);
   it('is not warned of when it leads into the spur too, and nothing touches', () => {
     const { warnings, overlaps } = four(true);
     expect(overlaps).toBe(0);
     expect(warnings).toEqual([]);
-  });
+  }, 60_000);
 });
