@@ -8,6 +8,8 @@ import type { CamerasFile } from './spec.js';
 export interface CameraExportOptions {
   /** Keep sensitive cameras (security cameras by default). Default false. */
   includeSensitive?: boolean;
+  /** Keep each camera's `stream` reference. Default true (a saved file needs them); page bundles pass false, since a built page plays no video. */
+  includeStreams?: boolean;
 }
 
 /**
@@ -18,8 +20,10 @@ export interface CameraExportOptions {
 export function camerasForExport(file: CamerasFile, opts: CameraExportOptions = {}): CamerasFile {
   if (!file || typeof file !== 'object' || !Array.isArray(file.list)) throw new TypeError('camerasForExport: file must be a cameras file { cameras: 1, list: [...] }');
   if (opts.includeSensitive !== undefined && typeof opts.includeSensitive !== 'boolean') throw new TypeError(`camerasForExport: includeSensitive must be true or false, got ${String(opts.includeSensitive)}`);
+  if (opts.includeStreams !== undefined && typeof opts.includeStreams !== 'boolean') throw new TypeError(`camerasForExport: includeStreams must be true or false, got ${String(opts.includeStreams)}`);
   const copy = JSON.parse(JSON.stringify(file)) as CamerasFile;
   if (!opts.includeSensitive) copy.list = copy.list.filter((c) => !isSensitive(c));
+  if (opts.includeStreams === false) for (const c of copy.list) delete c.stream;
   return copy;
 }
 

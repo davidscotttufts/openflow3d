@@ -82,7 +82,7 @@ export function buildScenePage(o) {
     if (o.includeSensitiveCameras !== undefined && typeof o.includeSensitiveCameras !== 'boolean') throw new Error(`includeSensitiveCameras must be true or false, got ${String(o.includeSensitiveCameras)}`);
     if (o.cinema || o.operations) throw new Error('cameras: a page with cameras cannot have a cinema script or an operations file yet; build them as separate pages');
     // Sensitive cameras never go into a page unless asked for.
-    cameras = camerasForExport(o.cameras, { includeSensitive: o.includeSensitiveCameras === true });
+    cameras = camerasForExport(o.cameras, { includeSensitive: o.includeSensitiveCameras === true, includeStreams: false });
   }
   checkViewOptions(o.view);
   const report = [];

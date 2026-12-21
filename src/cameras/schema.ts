@@ -47,7 +47,14 @@ const camera = closed(['id', 'kind'], {
   lens,
   mount,
   range: { ...metres, description: 'Furthest it can usefully see, metres, for coverage. Default 30.' },
-  stream: { ...filled, description: 'A live stream reference (an id or URL), kept for later.' },
+  stream: { ...filled, description: 'Where its live picture comes from: whep:<url>, hls:<url>, mjpeg:<url> or file:<url>, or an id the host resolves. Never a password or token (the host supplies those at run time).' },
+  alignment: closed([], {
+    points: { type: 'array', minItems: 1, items: closed(['image', 'world'], { image: { type: 'array', items: num, minItems: 2, maxItems: 2, description: '[u, v] pixels in the picture as delivered.' }, world: point }), description: 'The clicked point pairs the pose was solved from.' },
+    error: { type: 'number', minimum: 0, description: 'Root-mean-square reprojection error, pixels.' },
+    lens: { enum: ['spec', 'checkerboard'], description: 'Where the lens came from.' },
+    delay: { type: 'number', minimum: -86400, maximum: 86400, description: 'Seconds the picture runs behind the plant. Default 0.' },
+    at: { type: 'string', description: 'When it was lined up (ISO 8601).' },
+  }, { description: 'How the camera was lined up with its real picture; the solved pose and lens are in the camera itself.' }),
   sensitive: { type: 'boolean', description: 'Left out of exports, page bundles, shared sessions and assistant answers unless the host turns them on. Default: true for security cameras.' },
   zone: { ...filled, description: 'Id of a zone in this file.' },
 });

@@ -8927,6 +8927,27 @@
     "aimAt": [
       "(from: CameraPoint, to: CameraPoint) => { pan: number; tilt: number; }"
     ],
+    "AlignmentPointSpec": [
+      "image: [number, number]",
+      "world: CameraPoint"
+    ],
+    "AlignmentSpec": [
+      "at?: string",
+      "delay?: number",
+      "error?: number",
+      "lens?: \"spec\" | \"checkerboard\"",
+      "points?: AlignmentPointSpec[]"
+    ],
+    "AlignmentUpdate": [
+      "at?: string",
+      "delay?: number",
+      "lens?: LensCalibration",
+      "pose?: PoseSolution & { points: NonNullable<AlignmentSpec[\"points\"]>; }"
+    ],
+    "AlignPoint": [
+      "image: [number, number]",
+      "world: CameraPoint"
+    ],
     "animatedCamerasUsda": [
       "(file: CamerasFile, timeline: Pick<Timeline<unknown>, \"seek\">, opts: AnimatedCameraUsdOptions) => string"
     ],
@@ -8937,6 +8958,9 @@
       "scope?: string",
       "start?: number"
     ],
+    "applyAlignment": [
+      "(file: CamerasFile, cameraId: string, update: AlignmentUpdate) => CamerasFile"
+    ],
     "assertCameras": [
       "(input: unknown, scenario: unknown) => CamerasFile"
     ],
@@ -8946,11 +8970,23 @@
     "attachCameras": [
       "(view: FlowView, file: CamerasFile, opts?: CameraLayerOptions) => CameraLayer"
     ],
+    "attachLiveVideo": [
+      "(layer: CameraLayer, opts: LiveVideoOptions) => LiveVideo"
+    ],
     "BlindSpot": [
       "area: number",
       "bounds: [number, number, number, number]",
       "centre: FloorPoint",
       "zone: string"
+    ],
+    "BOX_EDGES": [
+      "readonly [number, number][]"
+    ],
+    "boxCorners": [
+      "(b: Obb) => CameraPoint[]"
+    ],
+    "calibrateLens": [
+      "(views: readonly (readonly [number, number][])[], board: Checkerboard, opts: { width: number; height: number; model?: \"brown\" | \"fisheye\"; k3?: boolean; }) => LensCalibration"
     ],
     "CAMERA_COLOURS": [
       "Record<CameraKind, number>"
@@ -9002,6 +9038,9 @@
       "includeSensitive?: boolean",
       "scenario: unknown"
     ],
+    "cameraDelay": [
+      "(cam: Pick<CameraSpec, \"alignment\">) => number"
+    ],
     "CameraEditor": [
       "dispose: () => void",
       "edits: CameraEdits",
@@ -9050,7 +9089,17 @@
       "undo: () => boolean"
     ],
     "CameraExportOptions": [
-      "includeSensitive?: boolean"
+      "includeSensitive?: boolean",
+      "includeStreams?: boolean"
+    ],
+    "CameraFrame": [
+      "at: number",
+      "height: number",
+      "image: CanvasImageSource",
+      "mediaTime: number",
+      "seq: number",
+      "wallTime: number",
+      "width: number"
     ],
     "CameraGrid": [
       "new (layer: CameraLayer, opts?: CameraGridOptions) => CameraGrid",
@@ -9080,15 +9129,21 @@
       "new (view: FlowView, file: CamerasFile, opts?: CameraLayerOptions) => CameraLayer",
       "active: string",
       "back: (opts?: { glide?: number; }) => Promise<void>",
+      "bar: HTMLElement",
       "cameraAt: (clientX: number, clientY: number) => string | null",
       "cameras: readonly CameraSpec[]",
+      "container: HTMLElement",
       "dispose: () => void",
       "enter: (id: string, opts?: { glide?: number; }) => Promise<void>",
       "file: CamerasFile",
       "group: Group<Object3DEventMap>",
       "lensOf: (id: string) => CameraLens",
+      "on: (event: \"camera\", fn: (id: string | null) => void) => () => void",
+      "pictureRect: () => { left: number; top: number; width: number; height: number; } | null",
+      "placeBar: () => { left: number; top: number; width: number; height: number; position: \"top\" | \"bottom\"; } | null",
       "poseOf: (id: string) => CameraPose",
       "ptzOf: (id: string) => { pan?: number; tilt?: number; zoom?: number; }",
+      "replaceCamera: (spec: CameraSpec) => void",
       "setPtz: (id: string, head: { pan?: number; tilt?: number; zoom?: number; }) => { pan?: number; tilt?: number; zoom?: number; }",
       "setVisibility: (mode: CameraVisibility) => void",
       "showCoverage: (result: CoverageResult | null, opts?: { camera?: string; opacity?: number; }) => void",
@@ -9098,6 +9153,7 @@
     ],
     "CameraLayerOptions": [
       "bar?: boolean",
+      "barPosition?: \"top\" | \"bottom\"",
       "clock?: GlideClock",
       "coneLength?: number",
       "describe?: (camera: CameraSpec) => string | null",
@@ -9160,7 +9216,24 @@
     "camerasJsonSchema": [
       "Record<string, unknown>"
     ],
+    "CameraSource": [
+      "currentTime: number",
+      "frame: () => CameraFrame | null",
+      "message: string",
+      "on: { (event: \"state\", fn: (state: CameraSourceState, message: string | null) => void): () => void; (event: \"frame\", fn: (frame: CameraFrame) => void): () => void; }",
+      "recorded: boolean",
+      "start: () => Promise<void>",
+      "state: CameraSourceState",
+      "stop: () => void",
+      "type: \"host\" | \"whep\" | \"hls\" | \"mjpeg\" | \"file\"",
+      "video: HTMLVideoElement",
+      "wallTimeAt: (mediaTime: number) => number | null"
+    ],
+    "CameraSourceState": [
+      "\"idle\" | \"connecting\" | \"live\" | \"stalled\" | \"failed\" | \"ended\""
+    ],
     "CameraSpec": [
+      "alignment?: AlignmentSpec",
       "id: string",
       "kind: CameraKind",
       "lens?: LensSpec",
@@ -9211,8 +9284,19 @@
       "name?: string",
       "polygon: FloorPoint[]"
     ],
+    "canvasPainter": [
+      "(canvas: HTMLCanvasElement) => VideoPainter | null"
+    ],
     "checkCoverageArgs": [
       "(args: unknown) => CameraCoverageArgs"
+    ],
+    "Checkerboard": [
+      "cols: number",
+      "rows: number",
+      "square: number"
+    ],
+    "checkerboardCorners": [
+      "(img: RgbaImage, outer: readonly [number, number][], board: Pick<Checkerboard, \"cols\" | \"rows\">, opts?: { window?: number; }) => [number, number][]"
     ],
     "COVERAGE_GROUPS": [
       "readonly [\"lift\", \"shuttle\", \"vehicle\", \"node\"]"
@@ -9250,17 +9334,29 @@
     "DEFAULT_RANGE": [
       "30"
     ],
+    "DEFAULT_TIMERS": [
+      "SourceTimers"
+    ],
     "defaultCameraEditorStrings": [
       "CameraEditorStrings"
     ],
     "defaultCameraStrings": [
       "CameraStrings"
     ],
+    "defaultLiveStrings": [
+      "LiveStrings"
+    ],
+    "delayFromEvent": [
+      "(frameWallMs: number, simTime: number, epoch: number) => number"
+    ],
     "distort": [
       "(x: number, y: number, d: DistortionSpec | null) => [number, number]"
     ],
     "DistortionSpec": [
       "{ model: \"brown\"; k1?: number; k2?: number; k3?: number; p1?: number; p2?: number; } | { model: \"fisheye\"; k1?: number; k2?: number; k3?: number; k4?: number; }"
+    ],
+    "equipmentBoxes": [
+      "(sim: Simulation | null, file?: Pick<CamerasFile, \"occluders\"> | null) => OutlineBox[]"
     ],
     "equipmentFrame": [
       "(sim: Simulation, ref: string) => { x: number; y: number; z: number; yaw: number; } | null"
@@ -9287,11 +9383,25 @@
     "exportUSDZWithCameras": [
       "(scene: Scene | Object3D, file: CamerasFile, opts?: UsdzOptions & { includeSensitive?: boolean; sim?: Simulation | null; }) => Promise<Uint8Array>"
     ],
+    "fileSource": [
+      "(opts: FileSourceOptions) => RecordedSource"
+    ],
+    "FileSourceOptions": [
+      "loop?: boolean",
+      "staleMs?: number",
+      "start: string | number",
+      "timers?: SourceTimers",
+      "url: string",
+      "video?: HTMLVideoElement"
+    ],
     "fitTangents": [
       "(t: Tangents, aspect: number) => Tangents"
     ],
     "FloorPoint": [
       "[number, number]"
+    ],
+    "frameSimTime": [
+      "(frameWallMs: number, epoch: number, delay: number) => number"
     ],
     "frustumTangents": [
       "(lens: CameraLens, maxDegrees?: number) => { left: number; right: number; top: number; bottom: number; }"
@@ -9299,6 +9409,46 @@
     "GlideClock": [
       "frame: (cb: () => void) => unknown",
       "now: () => number"
+    ],
+    "hlsSource": [
+      "(opts: HlsSourceOptions) => CameraSource"
+    ],
+    "HlsSourceOptions": [
+      "staleMs?: number",
+      "timers?: SourceTimers",
+      "url: string",
+      "video?: HTMLVideoElement"
+    ],
+    "homography": [
+      "(from: readonly [number, number][], to: readonly [number, number][]) => Mat3"
+    ],
+    "hostSource": [
+      "(opts?: HostSourceOptions) => HostSource"
+    ],
+    "HostSource": [
+      "new (opts: HostSourceOptions) => HostSource",
+      "currentTime: number",
+      "frame: () => CameraFrame | null",
+      "hostEnded: (message?: string) => void",
+      "hostFailed: (message: string) => void",
+      "message: string",
+      "on: { (event: \"state\", fn: (state: CameraSourceState, message: string | null) => void): () => void; (event: \"frame\", fn: (frame: CameraFrame) => void): () => void; }",
+      "push: (image: CanvasImageSource, info: { width: number; height: number; wallTime?: number; mediaTime?: number; }) => void",
+      "recorded: boolean",
+      "start: () => Promise<void>",
+      "state: CameraSourceState",
+      "stop: () => void",
+      "type: \"host\"",
+      "video: HTMLVideoElement",
+      "wallTimeAt: (_mediaTime: number) => number | null"
+    ],
+    "HostSourceOptions": [
+      "connect?: () => void | Promise<void>",
+      "disconnect?: () => void",
+      "recorded?: boolean",
+      "staleMs?: number",
+      "timers?: SourceTimers",
+      "video?: HTMLVideoElement"
     ],
     "inPicture": [
       "(lens: Intrinsics, u: number, v: number) => boolean"
@@ -9323,6 +9473,11 @@
     "lensAttributesUsd": [
       "(lens: CameraLens) => Record<string, number>"
     ],
+    "LensCalibration": [
+      "lens: Required<Pick<LensSpec, \"height\" | \"width\" | \"fx\" | \"fy\" | \"cx\" | \"cy\">> & { distortion: DistortionSpec; }",
+      "perView: number[]",
+      "rms: number"
+    ],
     "lensOf": [
       "(cam: Pick<CameraSpec, \"lens\">, zoom?: number) => CameraLens"
     ],
@@ -9337,8 +9492,128 @@
       "near?: number",
       "width?: number"
     ],
+    "LIVE_MODES": [
+      "readonly LiveMode[]"
+    ],
+    "LiveMode": [
+      "\"live\" | \"simulation\" | \"blend\" | \"split\""
+    ],
+    "LiveStrings": [
+      "alignClose: string",
+      "alignImage: string",
+      "alignModel: string",
+      "alignNeed: string",
+      "alignResult: string",
+      "alignSave: string",
+      "alignSolve: string",
+      "alignTitle: string",
+      "alignUndo: string",
+      "blend: string",
+      "check: string",
+      "connecting: string",
+      "fallback: string",
+      "lineUp: string",
+      "live: string",
+      "modes: Record<LiveMode, string>",
+      "noPainter: string",
+      "recording: string",
+      "split: string",
+      "switchLabel: string"
+    ],
+    "LiveTimers": [
+      "frame: (cb: () => void) => unknown",
+      "now: () => number",
+      "wall: () => number"
+    ],
+    "LiveVideo": [
+      "new (layer: CameraLayer, opts: LiveVideoOptions) => LiveVideo",
+      "alignClosed: (s: AlignSession) => void",
+      "check: boolean",
+      "checkOutlines: (w: number, h: number) => [number, number][][]",
+      "delayOf: (id: string) => number",
+      "dispose: () => void",
+      "epoch: number",
+      "file: CamerasFile",
+      "frameSimTime: () => number | null",
+      "layer: CameraLayer",
+      "mode: LiveMode",
+      "modelPointAt: (clientX: number, clientY: number) => CameraPoint | null",
+      "on: { (event: \"mode\", fn: (mode: LiveMode) => void): () => void; (event: \"status\", fn: (status: { state: CameraSourceState; message: string | null; }) => void): () => void; }",
+      "opacity: number",
+      "openAlignment: () => void",
+      "saveAlignment: (solution: PoseSolution, points: readonly AlignmentPointSpec[]) => CamerasFile",
+      "saveDelay: () => CamerasFile",
+      "setCheck: (on: boolean) => void",
+      "setDelay: (seconds: number) => void",
+      "setMode: (mode: LiveMode) => void",
+      "setOpacity: (v: number) => void",
+      "setSplit: (v: number) => void",
+      "shown: LiveMode",
+      "solve: (points: readonly AlignmentPointSpec[]) => PoseSolution",
+      "sourceOf: (id: string) => CameraSource | null",
+      "split: number",
+      "status: { state: CameraSourceState; message: string | null; }",
+      "step: () => void",
+      "strings: LiveStrings",
+      "syncOnEvent: (simTime?: number) => number",
+      "videoPixelAt: (clientX: number, clientY: number) => [number, number] | null"
+    ],
+    "LiveVideoOptions": [
+      "epoch?: number",
+      "follow?: boolean",
+      "lineUp?: boolean",
+      "onAlign?: (file: CamerasFile, cameraId: string) => void",
+      "painter?: (canvas: HTMLCanvasElement) => VideoPainter | null",
+      "sources: Record<string, CameraSource> | ((camera: CameraSpec) => CameraSource | null | undefined)",
+      "staleMs?: number",
+      "strings?: Partial<LiveStrings>",
+      "timers?: LiveTimers"
+    ],
+    "MjpegCaps": [
+      "maxHeaderBytes?: number",
+      "maxPartBytes?: number",
+      "maxPreambleBytes?: number"
+    ],
+    "MjpegError": [
+      "new (message?: string) => MjpegError",
+      "message: string",
+      "name: \"MjpegError\"",
+      "stack?: string"
+    ],
+    "MjpegParser": [
+      "new (boundary: string, caps?: MjpegCaps) => MjpegParser",
+      "done: boolean",
+      "push: (chunk: Uint8Array) => MjpegPart[]",
+      "skipped: number"
+    ],
+    "MjpegPart": [
+      "bytes: Uint8Array<ArrayBuffer>",
+      "type: string"
+    ],
+    "mjpegSource": [
+      "(opts: MjpegSourceOptions) => CameraSource & { readonly dropped: number; }"
+    ],
+    "MjpegSourceOptions": [
+      "boundary?: string",
+      "decode?: (bytes: Uint8Array, type: string) => Promise<{ image: CanvasImageSource; width: number; height: number; close?: () => void; }>",
+      "fetch?: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>",
+      "headers?: () => Record<string, string> | Promise<Record<string, string>>",
+      "loop?: boolean",
+      "maxFps?: number",
+      "maxHeaderBytes?: number",
+      "maxPartBytes?: number",
+      "maxPixels?: number",
+      "maxPreambleBytes?: number",
+      "recorded?: boolean",
+      "staleMs?: number",
+      "timers?: SourceTimers",
+      "url: string"
+    ],
     "MountSpec": [
       "{ type: \"fixed\"; } | { type: \"ptz\"; pan?: [number, number]; tilt?: [number, number]; zoom?: [number, number]; } | { type: \"attached\"; to: string; offset?: CameraPoint; }"
+    ],
+    "multipartBoundary": [
+      "(contentType: string | null | undefined) => string | null"
     ],
     "Occluder": [
       "id: string",
@@ -9349,6 +9624,19 @@
     ],
     "openCameraGrid": [
       "(layer: CameraLayer, opts?: CameraGridOptions) => CameraGrid"
+    ],
+    "OutlineBox": [
+      "id: string",
+      "obb: Obb"
+    ],
+    "overlayDirection": [
+      "(t: Tangents, outW: number, outH: number, px: number, py: number) => [number, number]"
+    ],
+    "overlayPixel": [
+      "(t: Tangents, outW: number, outH: number, x: number, yDown: number) => [number, number]"
+    ],
+    "parseStream": [
+      "(stream: string) => { kind: StreamKind; url: string; } | { id: string; }"
     ],
     "pixelRay": [
       "(pose: CameraPose, lens: CameraLens, u: number, v: number, axes?: CameraAxes) => CameraPoint"
@@ -9372,8 +9660,53 @@
     "poseQuaternion": [
       "(p: Pick<CameraPose, \"pan\" | \"tilt\" | \"roll\">, out?: Quaternion) => Quaternion"
     ],
+    "poseRotation": [
+      "(p: Pick<CameraPose, \"pan\" | \"tilt\" | \"roll\">) => Mat3"
+    ],
+    "PoseSolution": [
+      "errors: number[]",
+      "max: number",
+      "method: \"file\" | \"dlt\" | \"plane\"",
+      "pose: CameraPose",
+      "rms: number"
+    ],
     "projectCamera": [
       "(pose: CameraPose, lens: CameraLens, p: CameraPoint, axes?: CameraAxes) => { u: number; v: number; depth: number; } | null"
+    ],
+    "projectOutlines": [
+      "(boxes: readonly OutlineBox[], pose: CameraPose, lens: CameraLens, opts?: { distorted?: boolean; step?: number; }) => { id: string; lines: [number, number][][]; }[]"
+    ],
+    "rayHit": [
+      "(origin: CameraPoint, dir: CameraPoint, boxes: readonly OutlineBox[]) => CameraPoint | null"
+    ],
+    "RecordedSource": [
+      "currentTime: number",
+      "follow: (t: number, rate: number, playing: boolean) => void",
+      "frame: () => CameraFrame | null",
+      "message: string",
+      "on: { (event: \"state\", fn: (state: CameraSourceState, message: string | null) => void): () => void; (event: \"frame\", fn: (frame: CameraFrame) => void): () => void; }",
+      "recorded: boolean",
+      "start: () => Promise<void>",
+      "startTime: number",
+      "state: CameraSourceState",
+      "stop: () => void",
+      "type: \"host\" | \"whep\" | \"hls\" | \"mjpeg\" | \"file\"",
+      "video: HTMLVideoElement",
+      "wallTimeAt: (mediaTime: number) => number | null"
+    ],
+    "remapImage": [
+      "(src: RgbaImage, map: Float32Array, outW: number, outH: number, out?: Uint8ClampedArray) => Uint8ClampedArray"
+    ],
+    "reprojectionErrors": [
+      "(points: readonly AlignPoint[], pose: CameraPose, lens: CameraLens) => number[]"
+    ],
+    "RgbaImage": [
+      "data: ArrayLike<number>",
+      "height: number",
+      "width: number"
+    ],
+    "rotationAngles": [
+      "(r: Mat3) => { pan: number; tilt: number; roll: number; }"
     ],
     "sceneOccluders": [
       "(sim: Simulation | null, file?: Pick<CamerasFile, \"occluders\"> | null) => Occluder[]"
@@ -9390,11 +9723,29 @@
       "inside: (x: number, y: number, z: number) => number",
       "occluders: readonly Occluder[]"
     ],
+    "snapCorner": [
+      "(img: RgbaImage, guess: [number, number], window?: number, g?: Float32Array) => { corner: [number, number]; moved: number; } | null"
+    ],
+    "solveCameraPose": [
+      "(pointsIn: readonly AlignPoint[], lens: CameraLens, opts?: { start?: CameraPose; }) => PoseSolution"
+    ],
+    "SourceOptions": [
+      "staleMs?: number",
+      "timers?: SourceTimers"
+    ],
+    "SourceTimers": [
+      "every: (ms: number, fn: () => void) => () => void",
+      "now: () => number",
+      "wall: () => number"
+    ],
     "staticPose": [
       "(cam: CameraSpec, ptz?: { pan?: number; tilt?: number; }) => CameraPose"
     ],
     "stepIntoCamera": [
       "(xr: Pick<FlowXR, \"standAt\">, layer: Pick<CameraLayer, \"poseOf\">, id: string) => boolean"
+    ],
+    "StreamKind": [
+      "\"whep\" | \"hls\" | \"mjpeg\" | \"file\""
     ],
     "toCamera": [
       "(pose: CameraPose, p: CameraPoint, axes?: CameraAxes) => CameraPoint"
@@ -9402,11 +9753,36 @@
     "undistort": [
       "(xd: number, yd: number, d: DistortionSpec | null) => [number, number]"
     ],
+    "UNDISTORT_FRAGMENT": [
+      "\"precision highp float;\\nvarying vec2 v_uv;\\nuniform sampler2D u_video;\\nuniform vec4 u_tan;\\nuniform vec4 u_k;\\nuniform vec2 u_size;\\nuniform int u_model;\\nuniform vec4 u_d;\\nuniform float u_k3;\\nvoid main() {\\n  float x = mix(u_tan.x, u_tan.y, v_uv.x);\\n  float y = -mix(u_tan.w, u_tan.z, v_uv.y);\\n  vec2 d = vec2(x, y);\\n  if (u_model == 1) {\\n    float r2 = x * x + y * y;\\n    float radial = 1.0 + r2 * (u_d.x + r2 * (u_d.y + r2 * u_k3));\\n    d = vec2(x * radial + 2.0 * u_d.z * x * y + u_d.w * (r2 + 2.0 * x * x), y * radial + u_d.z * (r2 + 2.0 * y * y) + 2.0 * u_d.w * x * y);\\n  } else if (u_model == 2) {\\n    float r = length(vec2(x, y));\\n    if (r > 1e-9) {\\n      float th = atan(r);\\n      float t2 = th * th;\\n      float td = th * (1.0 + t2 * (u_d.x + t2 * (u_d.y + t2 * (u_d.z + t2 * u_d.w))));\\n      d = vec2(x, y) * (td / r);\\n    }\\n  }\\n  vec2 p = vec2(u_k.x * d.x + u_k.z, u_k.y * d.y + u_k.w) / u_size;\\n  if (p.x < 0.0 || p.y < 0.0 || p.x > 1.0 || p.y > 1.0) { gl_FragColor = vec4(0.0); return; }\\n  gl_FragColor = texture2D(u_video, p);\\n}\""
+    ],
+    "UNDISTORT_VERTEX": [
+      "\"attribute vec2 a_pos;\\nvarying vec2 v_uv;\\nvoid main() {\\n  v_uv = a_pos * 0.5 + 0.5;\\n  gl_Position = vec4(a_pos, 0.0, 1.0);\\n}\""
+    ],
+    "undistortMap": [
+      "(lens: CameraLens, outW: number, outH: number, srcW?: number, srcH?: number) => Float32Array"
+    ],
+    "undistortUniforms": [
+      "(lens: CameraLens) => { tan: [number, number, number, number]; k: [number, number, number, number]; size: [number, number]; model: number; d: [number, number, number, number]; k3: number; }"
+    ],
     "validateCameras": [
       "(input: unknown, scenario: unknown) => ScenarioIssue[]"
     ],
+    "VEHICLE_BOX": [
+      "CameraPoint"
+    ],
     "verticalFov": [
       "(k: Intrinsics) => number"
+    ],
+    "VideoPainter": [
+      "clear: () => void",
+      "dispose: () => void",
+      "draw: (image: CanvasImageSource, width: number, height: number, lens: CameraLens) => void"
+    ],
+    "VideoSourceOptions": [
+      "staleMs?: number",
+      "timers?: SourceTimers",
+      "video?: HTMLVideoElement"
     ],
     "visibilityMatrix": [
       "(file: CamerasFile, sim: Simulation, opts?: VisibilityOptions) => VisibilityMatrix"
@@ -9421,6 +9797,23 @@
       "minShare?: number",
       "only?: readonly string[]",
       "ptz?: ReadonlyMap<string, { pan?: number; tilt?: number; zoom?: number; }>"
+    ],
+    "webglPainter": [
+      "(canvas: HTMLCanvasElement) => VideoPainter | null"
+    ],
+    "whepSource": [
+      "(opts: WhepSourceOptions) => CameraSource"
+    ],
+    "WhepSourceOptions": [
+      "RTCPeerConnection?: { new (configuration?: RTCConfiguration): RTCPeerConnection; prototype: RTCPeerConnection; generateCertificate(keygenAlgorithm: AlgorithmIdentifier): Promise<RTCCertificate>; }",
+      "fetch?: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>",
+      "iceServers?: RTCIceServer[]",
+      "staleMs?: number",
+      "timeoutMs?: number",
+      "timers?: SourceTimers",
+      "token?: string | (() => string | Promise<string>)",
+      "url: string",
+      "video?: HTMLVideoElement"
     ],
     "ZoneCoverage": [
       "area: number",
