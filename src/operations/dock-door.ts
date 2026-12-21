@@ -42,6 +42,8 @@ export interface DoorPlan {
   finished(visit: TruckVisit, waiting: number): boolean | undefined;
   /** Loads planned on this truck so far; undefined if the plan doesn't know it. */
   planned?(truck: string): number | undefined;
+  /** Was this load staged for the truck after its cut-off (its `leaveBy`, or when it docked if later)? Then it waits for another. */
+  stagedAfterCutoff?(load: Load, truck: string, docked?: number): boolean;
 }
 
 /**
@@ -200,7 +202,9 @@ export class DockDoor extends TruckDock {
   /** The truck at the door is being loaded, and this load is for it. */
   private takes(load: Load): boolean {
     const id = this.plan?.truckFor(load);
-    return (id === undefined || id === this.visit?.id) && this.fits(load) > 0;
+    if (!((id === undefined || id === this.visit?.id) && this.fits(load) > 0)) return false;
+    // From its leaveBy (or from when it docked, if later) a plan's truck takes only what was staged for it by then.
+    return !(id && this.plan!.stagedAfterCutoff?.(load, id, this.visit?.docked));
   }
 
   /** A pallet goes on the truck once it is full, or once no other order is coming for it. */
