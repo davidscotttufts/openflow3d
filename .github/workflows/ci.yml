@@ -28,15 +28,17 @@ jobs:
       # a missing or stale dist/ (distFresh, test/helpers/dist.ts) fail instead.
       # npm run check, step by step, with the tests in two halves: one run of all ~275 files
       # on a two-core runner kept timing out Vitest's worker messages ("Timeout calling
-      # onTaskUpdate") although every test passed.
+      # onTaskUpdate") although every test passed. Splitting alone wasn't enough (the error
+      # came at the end of a half that passed), so test console output is kept only for
+      # failing tests and the reporter is the quiet one: far fewer messages from the workers.
       - run: npm run typecheck
       - run: npm run build
       - name: Tests (half 1 of 2)
-        run: npx vitest run --shard=1/2
+        run: npx vitest run --shard=1/2 --silent=passed-only --reporter=dot
         env:
           OF3D_REQUIRE_BUILD: '1'
       - name: Tests (half 2 of 2)
-        run: npx vitest run --shard=2/2
+        run: npx vitest run --shard=2/2 --silent=passed-only --reporter=dot
         env:
           OF3D_REQUIRE_BUILD: '1'
       - run: npm run api -- --check
