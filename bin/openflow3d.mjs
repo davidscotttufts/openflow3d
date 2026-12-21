@@ -437,12 +437,19 @@ function sameFile(a, b) {
   }
 }
 
+/** Refuse an output file whose folder doesn't exist, naming the option. */
+function outFolder(option, path) {
+  if (path && !existsSync(dirname(resolve(path)))) fail(`${option} ${path}: the folder ${dirname(path)} does not exist`);
+}
+
 /**
  * Refuse to write over an input, or to write two outputs to one file. Each is
  * [name, path] (a path left out is skipped); sameFile sees through links.
  */
 function noClobber(inputs, outputs) {
   const outs = outputs.filter(([, p]) => p);
+  // Before any work: a run of minutes that ends in "no such file or directory" is lost.
+  for (const [o, op] of outs) outFolder(o, op);
   for (const [o, op] of outs)
     for (const [i, ip] of inputs) if (ip && sameFile(ip, op)) fail(`${op}: the ${o === '-o' ? '' : `${o} `}output is the input file ${ip} (${i}); write it to another file`);
   outs.forEach(([a, ap], k) => {
@@ -1015,6 +1022,7 @@ switch (cmd) {
     for (const input of [files[0], flags.operations, flags.models, flags.strings, flags.proof, flags.cinema, flags.equipment ?? GENERIC_LIBRARY])
       if (input && sameFile(input, flags.out)) fail(`${flags.out}: the output is the input file ${input}; write the page to another file`);
     if (!/\.html?$/i.test(flags.out)) fail(`${flags.out}: the output must end in .html (it is a web page)`);
+    outFolder('-o', flags.out);
     if (flags.lighting !== undefined && !LIGHTING_PRESETS.includes(flags.lighting)) fail(`--lighting must be one of ${LIGHTING_PRESETS.join(', ')}, not "${flags.lighting}"`);
     if (flags.heat !== undefined && !HEAT_KINDS.includes(flags.heat)) fail(`--heat must be one of ${HEAT_KINDS.join(', ')}, not "${flags.heat}"`);
     const scenario = read(files[0]);
