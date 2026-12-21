@@ -318,7 +318,10 @@ export function resolveStrings(given: Partial<Strings> | undefined, where: strin
   const { unknown, wrong } = checkStrings(given);
   if (wrong.length) throw new TypeError(`${where}: ${wrong.join('; ')}`);
   for (const u of unknown) devWarnOnce(`openflow3d ${where}: ${u}`);
-  return { ...defaultStrings, ...given };
+  // An entry left undefined (a translation missing that key) stays English.
+  const out: Record<string, unknown> = { ...defaultStrings };
+  for (const [k, v] of Object.entries(given ?? {})) if (v !== undefined) out[k] = v;
+  return out as unknown as Strings;
 }
 
 /** True when `tag` is a language tag Intl accepts ("de", "de-DE", "pt-BR"). */
@@ -339,7 +342,8 @@ export const nonNegative = (s: number): number => (Number.isFinite(s) ? Math.max
  * NaN and infinite ones (they are not times).
  */
 export function clock(t: number): string {
-  const s = Math.floor(nonNegative(t));
+  // A hair over, so 59.9999999 (float drift from the steps) reads as 00:01:00.
+  const s = Math.floor(nonNegative(t) + 1e-6);
   const p = (n: number) => String(n).padStart(2, '0');
   return `${p(Math.floor(s / 3600))}:${p(Math.floor(s / 60) % 60)}:${p(s % 60)}`;
 }

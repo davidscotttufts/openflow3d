@@ -14,7 +14,7 @@ npx openflow3d build scenario.json -o scene.html --models models.json --heat uti
 default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; connect-src data: blob:
 ```
 
-Hosts that allow only inline scripts can show it unchanged. The page reports its size and fails the build past `--budget` (default 2048 KiB). `-o` must name an `.html` file other than the scenario, `--models` or `--strings` file: `build` refuses to write the page over one of its inputs. The runtime is about 992 KiB, or about 274 KiB gzipped (measured on 15 December 2026; the build fails past 285 KiB gzipped). Most of that is three.js. The runtime leaves the scenario validator out: `build` validates the scenario before it writes the page. The goods-to-person example page is about 998 KiB without models and about 1,050 KiB with the four sample models.
+Hosts that allow only inline scripts can show it unchanged. The page reports its size and fails the build past `--budget` (default 2048 KiB). `-o` must name an `.html` file other than the scenario, `--models` or `--strings` file: `build` refuses to write the page over one of its inputs. The runtime is about 945 KiB, or about 270 KiB gzipped (measured on 21 December 2026; the build fails past 285 KiB gzipped). Most of that is three.js. The runtime leaves the scenario validator out: `build` validates the scenario before it writes the page. The goods-to-person example page is about 952 KiB without models and about 1,006 KiB with the four sample models.
 
 `models.json` maps model slots to files next to it, in the same format as `loadModels` (see [assets.md](assets.md)). Meshopt-compressed models add `'wasm-unsafe-eval'` to the policy, because the decoder is WebAssembly. Draco and KTX2 files need external decoder files, so `build` refuses them. Use `assets optimize` without `--ktx2` for embedded scenes.
 
@@ -35,7 +35,7 @@ Add `?capture` to a built page's URL to hide its controls.
 
 The same `t` gives the same pixels, wherever `render(t)` is called from:
 - Loads, equipment and animations come from the simulation.
-- Heat maps sample from time 0 in every run.
+- Heat maps sample from time 0 in every run. A Timeline already past 0 when the view is made is run again from 0 to the same time, so that its heat map does too.
 - Seeking backward continues from a checkpoint that is itself a deterministic replay.
 
 ## Fast seeking: checkpoints

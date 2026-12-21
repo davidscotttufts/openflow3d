@@ -96,6 +96,14 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
   - Films: a shot that begins before the blend into the one before it is over moves on from where the camera is, instead of jumping. A film can be disposed after its view, and then still frees everything.
   - `inspect`, `<Inspector>`, `positionOf`, `plannedPath`, `follow` and `taskLabels` also take a person's id as the 3D view has it (`pickers/member/0`).
   - New texts to translate: `chart` in the strings of `<GanttChart>`, for screen readers, and `locale` in those of `<PlanChart>`, for its numbers. `handoverPage` keeps the English for names left out of a group instead of printing "undefined", and refuses a text that is none.
+- **Fixes from grading round 11, 3D view and screens:**
+  - `FlowView.setBottlenecks` places the callouts at once while the view is paused (also through the `bottlenecks` prop of `<OpenFlowView>`). They sat at the top-left corner until the next frame.
+  - A strings entry set to `undefined` (a translation missing that key) stays English, in `FlowView`, `<LineChart>`, `<CapacityCurve>` and `<GanttChart>`. It showed "undefined", or threw an error for a function entry.
+  - Heat maps of a Timeline that was already past 0 when the view was made no longer depend on how a time was reached: the view runs it again from 0 to the same time, so its monitor samples from 0.
+  - `clock()` reads float drift just under a whole second (59.9999999) as that second, as `formatClock` does. `hourMinute` shows negative, NaN and infinite times as 0:00, not `-1:-1` or `NaN:NaN`.
+  - `<LineChart>`'s default number format gives two significant digits below 10 (0.0003), not "0" or "-0".
+  - New tests for breaks no test noticed: the `<` escape in a built page's data (with a name holding `<!--<script`), the film camera at the exact time asked for, picking the nearest of two loads on one ray, the model LOD distance, `<DoorBoard>`'s Late chip and `<ControlBar>`'s heat buttons' `aria-pressed`.
+  - docs/embedding.md gives the runtime's size as it is now (945 KiB).
 - **Fixes from grading round 10, schema nits:** the validator refuses a `$schema` that isn't a string, as the JSON Schema does; the JSON Schema refuses `{ "const": -3 }` for a time or a count, as the validator does (a truck's `late` may still be below 0).
 - **Fixes from grading round 10, shipping:** a truck of a shipping plan that is still loading after its `leaveBy` (or after it docked, if later) no longer takes orders staged for it after then; they wait for another truck, as the docs say. Late trucks kept taking orders while they loaded, and so left later still. New optional `DoorPlan.stagedAfterCutoff`. The bundled examples' results are unchanged.
 - **Tests from grading round 10, handover:** the handover's task order is pinned: most pressing kind first, tasks of one kind soonest first, and doors down at once in door order. Reversing the list part-way could go unnoticed.

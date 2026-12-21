@@ -85,10 +85,12 @@ function resolveGanttStrings(given: Partial<GanttStrings> | undefined): GanttStr
     const want = typeof defaultGanttStrings[k as keyof GanttStrings];
     if (x !== undefined && typeof x !== want) throw new TypeError(`<GanttChart>: strings.${k} must be ${want === 'function' ? 'a function' : want === 'object' ? 'an object of state: text' : 'text'}, got ${shown(x)}`);
   }
+  // An entry left undefined (a translation missing that key) stays English.
+  const set = (o: object | undefined) => Object.fromEntries(Object.entries(o ?? {}).filter(([, x]) => x !== undefined));
   return {
     ...defaultGanttStrings,
-    ...given,
-    states: { ...defaultGanttStrings.states, ...given.states },
+    ...set(given),
+    states: { ...defaultGanttStrings.states, ...set(given.states) },
   };
 }
 

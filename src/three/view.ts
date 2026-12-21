@@ -310,6 +310,15 @@ export class FlowView {
     const sun = this.lighting.sun;
     this.scene.add(this.equipment);
 
+    // Heat maps must sample from time 0 in every run, or seeking would change them.
+    if (this.source instanceof Timeline) {
+      const tl = this.source;
+      const at = tl.time;
+      tl.onBuild(monitorHook);
+      // A run already under way has no monitor from 0: replay it with one.
+      if (at > 0) (tl.reset(), tl.seek(at));
+    } else monitor(this.sim);
+
     // Equipment
     this.renderers = [...(opts.renderers ?? []), ...defaultRenderers];
     this.ceiling = opts.ceiling;
@@ -385,9 +394,6 @@ export class FlowView {
     this.frameAll();
     this.setHeat(opts.heat ?? null);
     this.syncFrame();
-    // Heat maps must sample from time 0 in every run, or seeking would change them.
-    if (this.source instanceof Timeline) this.source.onBuild(monitorHook);
-    else monitor(this.sim);
     if (opts.startAt && opts.startAt > this.sim.time) this.seek(opts.startAt);
     this.scheduleWarm();
     if (opts.autoplay ?? !this.reducedMotion) this.play();
@@ -1587,6 +1593,9 @@ export class FlowView {
     this.calloutOpts = on ? { threshold: (on === true ? undefined : on.threshold) ?? 0.85, max: (on === true ? undefined : on.max) ?? 3 } : null;
     if (!this.calloutOpts) this.callouts.forEach(hidePinned);
     else this.updateCallouts();
+    // Placed now, not at the next frame: while paused there is none (the constructor draws its own).
+    this.notify();
+    if (!this.running && this.labelEl) this.render();
   }
 
   /** The parts labelled as bottlenecks right now, busiest first. */
