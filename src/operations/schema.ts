@@ -16,7 +16,7 @@ const away = (who: string, description: string) => list(closed([who, 'from'], { 
 const appointment = {
   id: filled,
   at: { ...seconds, description: 'Booked arrival.' },
-  late: { description: 'Seconds it arrives after `at`; below 0 is early.', oneOf: [{ type: 'number' }, ...dist.oneOf.slice(1)] },
+  late: { description: 'Seconds it arrives after `at`; below 0 is early.', oneOf: [{ type: 'number' }, { ...dist.oneOf[1]!, properties: { const: { type: 'number' } } }, ...dist.oneOf.slice(2)] },
   noShow: { type: 'number', minimum: 0, maximum: 1, description: 'Chance that it never comes.' },
   loads: { ...count, description: 'Loads it brings (inbound) or leaves with (outbound).' },
   takes: { ...count, description: 'At a "both" door: loads it leaves with once unloaded.' },

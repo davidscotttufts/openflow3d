@@ -70,3 +70,19 @@ describe('validator and JSON Schema agree on field names', () => {
     expect(issues.filter((i) => /unknown field for/.test(i.message))).toEqual([]);
   });
 });
+
+describe('validator and JSON Schema agree on values (round 10 nits)', () => {
+  const s = scenarioJsonSchema as unknown as { properties: { $schema: { type: string } } };
+  const constAlt = JSON.parse(JSON.stringify(scenarioJsonSchema)) as { properties: { nodes: { items: { oneOf: Sch[] } } } };
+  it('$schema must be a string in both', () => {
+    expect(s.properties.$schema.type).toBe('string');
+    expect(validateScenario({ version: 1, $schema: 5, nodes: [{ type: 'sink', id: 's' }] }).map((i) => i.path)).toEqual(['$.$schema']);
+  });
+  it('a { const } time below 0 is refused by both', () => {
+    const station = constAlt.properties.nodes.items.oneOf.find((a) => (a.properties!.type as { const: string }).const === 'station')!;
+    const pt = station.properties!.processTime as { oneOf: { properties?: { const?: { minimum?: number } } }[] };
+    expect(pt.oneOf.find((x) => x.properties?.const)!.properties!.const!.minimum).toBe(0);
+    const v = validateScenario({ version: 1, nodes: [{ type: 'station', id: 'st', position: [0, 0, 0], processTime: { const: -3 }, output: 's' }, { type: 'sink', id: 's' }] });
+    expect(v.map((i) => i.path)).toContain('nodes[0].processTime');
+  });
+});
