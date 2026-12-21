@@ -255,3 +255,111 @@ included, and `test/dispatch.test.ts` the rule's per-seed deliveries and
 lockups, so a change to the engine that moves them fails a test and
 this page is updated with it.
 
+
+## Dispatch at 10, 25 and 50 vehicles
+
+Does that gain hold for a bigger fleet? `bench/dispatch-scale.ts` asks it on
+invented grid layouts sized for 10, 25 and 50 AMRs, under both traffic modes.
+
+**The layouts.** A grid of two-way lanes 3 m apart, with about four waypoints
+per vehicle: 8 × 5 for 10 vehicles, 12 × 8 for 25 and 16 × 12 for 50. There
+are 6, 12 and 20 pickups in the left 60% of the grid, near and far from 2, 4
+and 6 drop-offs on the right edge. Each pickup's loads go to one drop-off. The
+pickups have three arrival rates, so the busiest get four times the loads of
+the quietest. Demand is an assumed figure, set a little above what the
+built-in rule delivers: 620, 1,050 and 1,000 loads/h. Vehicles drive at
+1.5 m/s and take 4 s to pick up or drop a load. So the fleet is busy and some
+demand always goes undelivered, as on the corridor above.
+
+**The method.** It is the same as for the corridor, scaled down to fit a
+shared laptop. CMA-ES trains `fleet.linear` weights over (distance, oldest
+wait, waiting, unclaimed) on seeds 1–3, maximising loads delivered, with a
+budget of 300 one-hour runs and optimiser seed 1. Then the built-in rule, the
+trained weights and two controls run on 20 held-out seeds, 101–120. Runs are
+paired by seed with common random numbers, and the interval is the 95%
+Student t interval of the per-seed differences. The seed lists and the budget
+were set before any results were run.
+
+The two controls:
+
+- **Null control:** `fleet.random`, as in the corridor study: a policy with
+  nothing learned in it. If the comparison called it a gain, the method would
+  be finding gains in noise.
+- **Shuffled weights:** the trained weights in another order. This shows
+  whether the gain comes from what was learned, or from any policy that is
+  not the rule.
+
+Results, in loads/h on the held-out seeds:
+
+| Vehicles, traffic | Offered | Rule | Trained | Difference [95% interval] | Significant? | Seeds better / worse | Null control (random) | Shuffled weights |
+|---|---|---|---|---|---|---|---|---|
+| 10, reserve | 631 | 524.1 | 561.1 | +37.0 [29.6, 44.4] (+7.1%) | yes | 20 / 0 | −3.2 [−12.5, 6.1], no | −62.1, worse |
+| 10, pibt | 632 | 610.3 | 618.9 | +8.6 [4.5, 12.7] (+1.4%) | yes | 18 / 2 | −2.2 [−4.3, −0.1], worse | −39.7, worse |
+| 25, reserve | 1,056 | 898.3 | 968.0 | +69.7 [57.1, 82.3] (+7.8%) | yes | 20 / 0 | −4.3 [−17.0, 8.3], no | −118.5, worse |
+| 25, pibt | 1,057 | 967.9 | 1,012.8 | +44.9 [33.0, 56.8] (+4.6%) | yes | 19 / 1 | −7.3 [−16.9, 2.2], no | −129.6, worse |
+| 50, reserve | 1,022 | 901.1 | 878.0 | −23.1 [−89.9, 43.7] (−2.6%) | no | 9 / 11 | −54.6 [−85.3, −24.0], worse | −5.0, no |
+| 50, pibt | 1,023 | 923.0 | 789.7 | −133.3 [−183.7, −82.8] (−14.4%) | yes, worse | 0 / 20 | −84.8 [−134.0, −35.6], worse | −173.6, worse |
+
+How long vehicles on their way to a pickup or drop-off stood still, and
+lockups:
+
+| Vehicles, traffic | Share of the way standing still, rule → trained (difference) | Longest one vehicle stood still, rule / trained | Lockups (all arms) |
+|---|---|---|---|
+| 10, reserve | 44.2% → 42.9% (−1.4 points [−1.8, −0.9]) | 47 s / 47 s | 0 |
+| 10, pibt | 35.9% → 34.8% (−1.1 [−1.4, −0.7]) | 40 s / 32 s | 0 |
+| 25, reserve | 47.0% → 45.8% (−1.2 [−1.8, −0.6]) | 73 s / 92 s | 0 |
+| 25, pibt | 43.9% → 42.8% (−1.1 [−1.6, −0.6]) | 69 s / 71 s | 0 |
+| 50, reserve | 57.2% → 60.0% (+2.8 [−1.9, 7.6]) | 303 s / 410 s | 0 |
+| 50, pibt | 55.6% → 62.4% (+6.7 [3.3, 10.1]) | 432 s / 670 s | 0 |
+
+The fleet-wide stall (no vehicle starting a move) was at most 7 s in every
+run.
+
+**What this shows.**
+
+- At 10 and 25 vehicles, the trained weights deliver more than the rule on
+  almost every held-out seed: 1–8% more. The gain is smaller with PIBT,
+  where the rule is already better. Vehicles also stand still a little less.
+  The trained weights are much alike in all four cases: −1.8 to −2.7 on
+  distance, +1.9 to +2.9 on oldest wait, −2.1 to −2.8 on loads waiting and
+  +2.6 to +4.5 on loads not yet claimed.
+- **At 50 vehicles the gain vanishes.** With reservation traffic the trained
+  weights are no better than the rule. With PIBT they are clearly worse: 14%
+  fewer loads, less on all 20 held-out seeds, and vehicles stand still more.
+  On the training seeds they had looked better: +75.7 loads/h (reserve) and
+  +9.7 (PIBT) against the rule on the same three seeds. So training fitted
+  the luck of three seeds and did not carry over. The 50-vehicle grid is
+  congested: over half the time on the way is spent standing still, the
+  rule's vehicles are busy only about 60% of the time, and runs vary much
+  more from seed to seed (the rule delivers 711 to 1,018 loads/h,
+  against 863 to 931 at 25 vehicles). Three training seeds aren't enough
+  there.
+- **The null control finds no gain.** `fleet.random` was never significantly
+  better than the rule; at 10 vehicles with PIBT and at 50 vehicles it was
+  significantly worse, which is a real difference, not a false gain. The
+  shuffled weights are much worse at 10 and 25 vehicles (6–13% fewer loads),
+  so the gain there comes from the learned weights, not from leaving the rule.
+- No run of any arm had a lockup the fleet detected.
+
+**What it does not show.** Each case was trained once, with one optimiser
+seed, one budget and three training seeds. The corridor study above found
+that training's own luck matters, so a second training run could end
+elsewhere. Whether more training seeds would rescue the 50-vehicle case is
+not tested. The four features say nothing about traffic, which may be
+why a linear score can't help where congestion sets the pace; that is a guess,
+not a result. The objective is throughput on an overloaded layout, so the
+trained weights may serve some pickups less (not measured here; see the
+corridor study for the same caution). And these are invented grids with
+assumed demand: other layouts can behave differently.
+
+Each case took 1–6 minutes on a busy laptop (about 17 minutes for all six).
+The full run is not pinned in the tests; its JSON, with the commit, engine
+version, date and seeds, is in `bench/results/dispatch-scale.json`.
+`test/dispatch-scale.test.ts` runs `--quick` (10 vehicles, short runs) and
+checks the shape of the output and that it repeats exactly.
+
+```sh
+npx tsx bench/dispatch-scale.ts                                   # all six cases, as a table
+npx tsx bench/dispatch-scale.ts --json --size 50 --traffic pibt   # one case, as JSON
+npx tsx bench/dispatch-scale.ts --quick --json                    # CI-sized
+```
