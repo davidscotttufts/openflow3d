@@ -128,7 +128,7 @@ message has:
 | `state` | `state`: `running`, `stopped`, `faulted` or `blocked` (or a code in the tag's `states`); `reason` (text or a code in its `reasons`) | `faulted` takes it down (`failures`, so routing avoids it), with the reason; `stopped` stops a conveyor without taking it down (other equipment is taken down); anything else brings it back | Compared: faulted in one only |
 | `occupancy` | `occupied`; `at` (metres) if the tag has none; `load` (the plant's id) | Seen: a load is put at the eye (the one named, else a model load already there or within `snap`, else a new one). Clear: model loads at the eye are moved just clear of it. See "How mirror mode keeps up" | Compared: occupied in one only |
 | `scan` | `load`; `at` if the tag has none; `dest` (a scenario id, or a code in the mapping's `destinations`) | The load is put at the scanner, as for a photo-eye, and given its destination | Recorded |
-| `decision` | `load`; `exit` (a scenario id, or a code in the tag's `exits`) | A load on the diverter takes that exit; one that already went another way is moved onto it. On a sorter the exit becomes the load's destination | Recorded |
+| `decision` | `load`; `exit` (a scenario id, or a code in the tag's `exits`) | A load on the diverter, or on a belt leading to it, takes that exit when it gets there; one that already went another way is moved onto it. On a sorter the exit becomes the load's destination | Recorded |
 | `station` | `state`: `idle`, `working`, `starved`, `blocked`, `faulted` or `off`; `reason`; `load` | `faulted` and `off` take it down; anything else brings it back. `working` with a `load` still on a conveyor in the model puts it into the station, or takes it off the conveyor if the model's station is still busy | Compared: faulted or off in one only |
 | `counter` | `value`: the running total | Recorded | Compared with a forecast |
 
@@ -214,14 +214,17 @@ is raised once a difference has lasted `zoneAfter` or `faultAfter`, counted
 from when it began (the plant's report, or the last comparison that agreed),
 and gets a `cleared` time when it ends. `live.alarms` keeps the newest 1000,
 `live.activeAlarms` those not cleared. Data from a source not heard from for
-`staleAfter` seconds (default 30) is not compared: an old report is not a
-difference. A `stopped` conveyor is neither faulted nor running, and is not
+`staleAfter` seconds (default 30) raises no new alarm: an old report is not a
+difference. An alarm it already has stays open while the source is quiet (a
+gateway that reports by exception sends nothing more during a jam), and clears
+when the plant or the model changes. A `stopped` conveyor is neither faulted nor running, and is not
 compared.
 
 Throughput uses `ShadowTwin` ([data.md](data.md)): at the end of each forecast
 window, the plant's counters (those the forecast has) are compared with the
 forecast, as increases from the first value heard for each (send one at the
-start, or give `driftStart`). A counter persistently below or above its
+start, or give `driftStart`). A counter that falls has been reset (to 0, as
+when a PLC restarts): the increase carries on from where it was. A counter persistently below or above its
 forecast raises a `throughput` alarm, `low` or `high`; `drift` sets the CUSUM's
 `k` and `h`. Low counts move a CUSUM slowly: with a few loads a window, a
 stoppage takes several windows to show.
