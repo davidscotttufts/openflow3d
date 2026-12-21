@@ -95,7 +95,9 @@ silent default. A network's layers take only `w`, `b` and `act`.
 with the shortest retrieval queue that holds the SKU. Retrievals usually start
 at once, so the queues are often all empty. Each choice then starts one aisle
 further on, which spreads the work over every aisle (`"aisleChoice":
-"rotate"`, the default). Set `"first"`, the default up to 1.0.0-rc.8, to give
+"rotate"`, the default). It is even only where every aisle holds the SKU: a
+turn that starts at an aisle without it passes to the next that has it, so with
+the SKU in aisles 1 and 2 of four, aisle 1 gets about three lines in four. Set `"first"`, the default up to 1.0.0-rc.8, to give
 ties to the first aisle in `from`; when every aisle stocks every SKU, that
 piles the work on the first aisles:
 
@@ -103,7 +105,7 @@ piles the work on the first aisles:
 { "type": "orders", "release": { "from": ["a1", "a2", "a3"], "to": ["s1", "s2"], "aisleChoice": "first" } }
 ```
 
-The default, `"first"`, keeps the order of `from`. A policy's `aisles()`
+`"first"` keeps the order of `from`. A policy's `aisles()`
 overrides both.
 
 Each **built-in** one reproduces the rule the equipment uses without a policy,
@@ -118,10 +120,11 @@ this to offer choices).
 
 Use `pairedComparison` (see [statistics](statistics.md)) to compare a policy with
 the built-in rule over the same seeds. Pairing removes most run-to-run noise.
-One caution: order arrivals and process times share the simulation's main random
+Arrivals and failures have random streams of their own by default, so both runs
+of a pair see the same ones. Process times still share the simulation's main
 stream, so a policy that changes the order of events also changes which numbers
 later draws get. The comparison is still fair across many seeds; it's just
-noisier than if every source had its own stream.
+noisier. With `"streams": "shared"` arrivals share that stream too.
 
 ## Lift and shuttle sequencing
 
