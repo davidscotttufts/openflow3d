@@ -4557,6 +4557,28 @@
     "decodeRegisters": [
       "(registers: readonly number[], type: ModbusType, order?: WordOrder) => number"
     ],
+    "DropFolderOptions": [
+      "dir: string",
+      "every?: number",
+      "match?: RegExp",
+      "maxBytes?: number",
+      "onFile: (text: string, name: string) => unknown",
+      "settle?: boolean"
+    ],
+    "DropFolderStats": [
+      "errors: number",
+      "read: number",
+      "tooLarge: number"
+    ],
+    "dropFolderWatcher": [
+      "(opts: DropFolderOptions) => DropFolderWatcher"
+    ],
+    "DropFolderWatcher": [
+      "lastError: string",
+      "poll: () => string[]",
+      "stats: Readonly<DropFolderStats>",
+      "stop: () => void"
+    ],
     "encodeRegisters": [
       "(value: number, type: ModbusType, order?: WordOrder) => number[]"
     ],
@@ -4790,6 +4812,35 @@
     ],
     "validateBridgeMap": [
       "(map: unknown) => string[]"
+    ],
+    "WebhookOptions": [
+      "host?: string",
+      "maxBytes?: number",
+      "maxCsvBytes?: number",
+      "onCsv?: (text: string, name: string) => unknown",
+      "onPayload: (text: string) => unknown",
+      "path?: string",
+      "port?: number",
+      "timeout?: number",
+      "token: string"
+    ],
+    "webhookReceiver": [
+      "(opts: WebhookOptions) => Promise<WebhookReceiver>"
+    ],
+    "WebhookReceiver": [
+      "close: () => Promise<void>",
+      "port: number",
+      "stats: Readonly<WebhookStats>",
+      "url: string"
+    ],
+    "WebhookStats": [
+      "accepted: number",
+      "badMethod: number",
+      "badType: number",
+      "failed: number",
+      "notFound: number",
+      "tooLarge: number",
+      "unauthorized: number"
     ],
     "WORD_ORDERS": [
       "readonly WordOrder[]"
@@ -6606,6 +6657,9 @@
       "differences: PairedDifference[]",
       "name: string"
     ],
+    "checkWmsEvent": [
+      "(m: unknown) => string | null"
+    ],
     "compareSites": [
       "(variants: readonly SiteVariant[], opts?: CompareSitesOptions) => SiteComparison"
     ],
@@ -7080,6 +7134,66 @@
       "skus: string[]",
       "truck?: string"
     ],
+    "LIVE_ORDER_STAGES": [
+      "readonly LiveOrderStage[]"
+    ],
+    "LiveOrder": [
+      "id: string",
+      "loaded?: number",
+      "packed?: number",
+      "picked?: number",
+      "released?: number",
+      "shipped?: number",
+      "stage: LiveOrderStage",
+      "truck?: string"
+    ],
+    "LiveOrderStage": [
+      "\"released\" | \"picked\" | \"loaded\" | \"shipped\" | \"packed\""
+    ],
+    "LiveSite": [
+      "new (scenario: unknown, operations: unknown, opts?: LiveSiteOptions) => LiveSite",
+      "apply: (event: unknown) => WmsResult",
+      "arrivals: () => TruckArrival[]",
+      "feed: (payload: unknown, topic?: string) => WmsResult[]",
+      "feedCsv: (text: string, name?: string) => WmsResult[]",
+      "forecastInput: (opts?: { due?: boolean; }) => { operations: OperationsSpec; arrivals: TruckArrival[]; now: number; finished: { id: string; at: string; }[]; }",
+      "forecastTrucks: (opts?: { seed?: number; seeds?: readonly number[]; until?: number; }) => TrucksForecast",
+      "handler: () => (topic: string, payload: unknown) => void",
+      "map: WmsMap",
+      "now: number",
+      "observedState: () => ObservedState",
+      "operations: OperationsSpec",
+      "order: (id: string) => LiveOrder | undefined",
+      "orders: LiveOrder[]",
+      "planAgainstActual: (opts?: Omit<PlanAgainstActualOptions, \"now\" | \"arrivals\">) => PlanAgainstActual",
+      "problems: WmsProblem[]",
+      "recorded: readonly WmsRecord[]",
+      "recording: () => string",
+      "scenario: ScenarioSpec",
+      "site: BuiltOperations",
+      "snapshot: () => SiteSnapshot",
+      "sources: readonly WmsSource[]",
+      "startFromState: (opts?: { seed?: number; }) => ReturnType<typeof startFromState>",
+      "stats: Record<\"dropped\" | \"invalid\" | \"messages\" | \"applied\" | \"duplicate\" | \"unknown\" | \"conflict\" | \"tooLarge\" | \"late\", number>",
+      "tick: (t: number) => void",
+      "tryChanges: (plans: readonly Plan[], opts?: TryChangesOptions) => TryChangesResult"
+    ],
+    "LiveSiteOptions": [
+      "map?: WmsMap",
+      "record?: boolean",
+      "start?: string | number",
+      "stock?: Record<string, Record<string, number>>"
+    ],
+    "LiveTask": [
+      "id: string",
+      "order?: string",
+      "person?: string",
+      "started: number",
+      "to?: string",
+      "truck?: string",
+      "vehicle?: string",
+      "what?: string"
+    ],
     "maintenanceCalendar": [
       "(scenario: unknown, operations: unknown, jobs: readonly MaintenanceJob[], opts?: MaintenanceCalendarOptions) => MaintenanceCalendar"
     ],
@@ -7268,6 +7382,9 @@
     ],
     "OrderStage": [
       "\"planned\" | \"released\" | \"picked\" | \"staged\" | \"loaded\" | \"shipped\""
+    ],
+    "parseWmsRecording": [
+      "(text: string) => WmsRecord[]"
     ],
     "PickArea": [
       "new (sim: Simulation, opts: PickAreaOptions) => PickArea",
@@ -7534,6 +7651,16 @@
       "step: () => void",
       "truck: (id: string) => LinkedTruck | undefined"
     ],
+    "SiteSnapshot": [
+      "doors: DoorState[]",
+      "finished: number",
+      "now: number",
+      "onShift: { people: string[]; crews: string[]; }",
+      "orders: Record<LiveOrderStage, number>",
+      "stock: Record<string, Record<string, number>>",
+      "tasks: LiveTask[]",
+      "trucks: TruckState[]"
+    ],
     "SiteVariant": [
       "name: string",
       "operations?: unknown",
@@ -7759,6 +7886,9 @@
     "validateOperationsKpis": [
       "(sim: Simulation, built: BuiltOperations) => ScenarioIssue[]"
     ],
+    "validateWmsMap": [
+      "(map: unknown) => string[]"
+    ],
     "VehicleAway": [
       "from: number",
       "reason?: string",
@@ -7785,6 +7915,103 @@
       "seed?: number",
       "seeds?: readonly number[]",
       "truck?: string"
+    ],
+    "WMS_EVENT_KINDS": [
+      "readonly WmsEventKind[]"
+    ],
+    "WMS_LIMITS": [
+      "batch: 1000",
+      "codes: 100000",
+      "csvLength: number",
+      "csvRows: 100000",
+      "idLength: 200",
+      "infoKeys: 32",
+      "orders: 100000",
+      "places: 10000",
+      "quantity: 100000",
+      "recordingLines: 1000000",
+      "sources: 100",
+      "tasks: 10000",
+      "textLength: 65536",
+      "workers: 10000"
+    ],
+    "WmsCodeList": [
+      "\"source\" | \"order\" | \"task\" | \"crew\" | \"person\" | \"vehicle\" | \"door\" | \"at\" | \"truck\" | \"what\" | \"item\" | \"place\""
+    ],
+    "WmsEvent": [
+      "at?: string",
+      "crew?: string",
+      "door?: string",
+      "from?: string",
+      "info?: Record<string, unknown>",
+      "item?: string",
+      "kind: WmsEventKind",
+      "load?: string",
+      "loaded?: number",
+      "order?: string",
+      "person?: string",
+      "qty?: number",
+      "seq: number",
+      "source: string",
+      "t: string | number",
+      "task?: string",
+      "to?: string",
+      "truck?: string",
+      "unloaded?: number",
+      "vehicle?: string",
+      "what?: string"
+    ],
+    "WmsEventKind": [
+      "\"truck.arrived\" | \"truck.at-door\" | \"truck.progress\" | \"truck.departed\" | \"truck.cancelled\" | \"order.released\" | \"order.picked\" | \"order.packed\" | \"order.loaded\" | \"order.shipped\" | \"task.started\" | \"task.finished\" | \"stock.moved\" | \"shift.started\" | \"shift.ended\""
+    ],
+    "wmsEventsJsonSchema": [
+      "Record<string, unknown>"
+    ],
+    "WmsMap": [
+      "codes?: Partial<Record<WmsCodeList, Record<string, string>>>",
+      "fields?: Partial<Record<\"source\" | \"order\" | \"from\" | \"to\" | \"task\" | \"load\" | \"crew\" | \"person\" | \"info\" | \"vehicle\" | \"kind\" | \"door\" | \"at\" | \"truck\" | \"loaded\" | \"what\" | \"item\" | \"seq\" | \"t\" | \"unloaded\" | \"qty\", string>>",
+      "kinds?: Record<string, WmsEventKind>",
+      "name?: string",
+      "start?: string | number",
+      "version: 1"
+    ],
+    "wmsMapJsonSchema": [
+      "Record<string, unknown>"
+    ],
+    "WmsProblem": [
+      "kind?: string",
+      "reason: string",
+      "result: \"dropped\" | \"invalid\" | \"duplicate\" | \"unknown\" | \"conflict\" | \"tooLarge\" | \"late\"",
+      "seq?: number",
+      "source?: string",
+      "t: number"
+    ],
+    "WmsRecord": [
+      "at: number",
+      "payload: unknown",
+      "topic?: string"
+    ],
+    "WmsReplay": [
+      "new (live: LiveSite, records: readonly WmsRecord[], opts?: WmsReplayOptions) => WmsReplay",
+      "done: boolean",
+      "end: number",
+      "fed: number",
+      "live: LiveSite",
+      "records: readonly WmsRecord[]",
+      "to: (t: number) => number"
+    ],
+    "WmsReplayOptions": [
+      "skip?: (record: WmsRecord, index: number) => boolean",
+      "start?: number"
+    ],
+    "WmsResult": [
+      "\"dropped\" | \"invalid\" | \"applied\" | \"duplicate\" | \"unknown\" | \"conflict\" | \"tooLarge\" | \"late\""
+    ],
+    "WmsSource": [
+      "id: string",
+      "missed: number",
+      "seq: number",
+      "t: number"
     ],
     "workByHour": [
       "(scenario: unknown, operations?: unknown, opts?: WorkByHourOptions) => WorkByHour"

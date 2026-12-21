@@ -16,6 +16,7 @@ await build({
                export { operationsJsonSchema } from './src/operations/schema.ts';
                export { controllerStatesJsonSchema, controllerMapJsonSchema } from './src/live/schema.ts';
                export { bridgeMapJsonSchema } from './src/live/node/schema.ts';
+               export { wmsEventsJsonSchema, wmsMapJsonSchema } from './src/operations/wms-schema.ts';
                export { filmCentreSpec, filmCentreScript } from './examples/cinema/film.ts';`,
     resolveDir: root,
     loader: 'ts',
@@ -26,7 +27,7 @@ await build({
   outfile: out,
   logLevel: 'error',
 });
-const { goodsToPersonSpec, distributionCentreSpec, fulfilmentCentreSpec, scenarioJsonSchema, cinemaJsonSchema, operationsJsonSchema, controllerStatesJsonSchema, controllerMapJsonSchema, bridgeMapJsonSchema, filmCentreSpec, filmCentreScript } = await import(pathToFileURL(out).href);
+const { goodsToPersonSpec, distributionCentreSpec, fulfilmentCentreSpec, scenarioJsonSchema, cinemaJsonSchema, operationsJsonSchema, controllerStatesJsonSchema, controllerMapJsonSchema, bridgeMapJsonSchema, wmsEventsJsonSchema, wmsMapJsonSchema, filmCentreSpec, filmCentreScript } = await import(pathToFileURL(out).href);
 const schemaRef = '../../schema/scenario-v1.json';
 const write = (file, spec) => writeFileSync(join(root, file), `${JSON.stringify({ $schema: schemaRef, ...spec }, null, 2)}\n`);
 
@@ -64,4 +65,7 @@ writeFileSync(join(root, 'schema/controller-states-v1.json'), `${JSON.stringify(
 writeFileSync(join(root, 'schema/controller-map-v1.json'), `${JSON.stringify(controllerMapJsonSchema, null, 2)}\n`);
 // The bridge map of the Modbus TCP and OPC UA PubSub bridges (docs/live-bridges.md).
 writeFileSync(join(root, 'schema/bridge-map-v1.json'), `${JSON.stringify(bridgeMapJsonSchema, null, 2)}\n`);
-console.log('wrote examples/scenarios/*.json, schema/scenario-v1.json, schema/cinema-v1.json, schema/operations-v1.json, schema/controller-{states,map}-v1.json and schema/bridge-map-v1.json');
+// Warehouse event feeds for LiveSite (docs/live-site.md): the events and their mapping file.
+writeFileSync(join(root, 'schema/wms-events-v1.json'), `${JSON.stringify(wmsEventsJsonSchema, null, 2)}\n`);
+writeFileSync(join(root, 'schema/wms-map-v1.json'), `${JSON.stringify(wmsMapJsonSchema, null, 2)}\n`);
+console.log('wrote examples/scenarios/*.json, schema/scenario-v1.json, schema/cinema-v1.json, schema/operations-v1.json, schema/controller-{states,map}-v1.json, schema/bridge-map-v1.json and schema/wms-{events,map}-v1.json');
