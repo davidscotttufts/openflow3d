@@ -92,7 +92,7 @@ describe.skipIf(!built)('MCP: show_scenario text and build_scene_page', () => {
     try {
       await s.init({});
       const tools = (await s.call('tools/list')).result.tools;
-      expect(tools.at(-1).name).toBe('build_scene_page');
+      expect(tools.map((t: { name: string }) => t.name)).toContain('build_scene_page');
       const r = await s.tool('build_scene_page', { path: 'goods-to-person.json' });
       expect(r.isError).toBeUndefined();
       const out = r.structuredContent;

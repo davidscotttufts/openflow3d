@@ -45,7 +45,7 @@ function makeAgent(sim: Simulation, equipment: string, kind: AgentKind, index: n
   if (attributes) {
     const made: unknown = attributes({ id, kind, index }, Rng.derive(sim.seed, `agent-attrs:${id}`));
     if (!made || typeof made !== 'object' || Array.isArray(made)) throw new Error(`${id}: attributes() must return an object of numbers (got ${made === null ? 'null' : Array.isArray(made) ? 'an array' : typeof made})`);
-    for (const [k, v] of Object.entries(made)) if (typeof v !== 'number') throw new Error(`${id}: attribute "${k}" must be a number (got ${typeof v})`);
+    for (const [k, v] of Object.entries(made)) if (typeof v !== 'number' || !Number.isFinite(v)) throw new Error(`${id}: attribute "${k}" must be a number (got ${typeof v === 'number' ? v : typeof v})`);
     attrs = Object.freeze({ ...(made as Record<string, number>) });
   }
   return { id, kind, equipment, index, attrs, rng: sim.stream(`agent:${id}`) };

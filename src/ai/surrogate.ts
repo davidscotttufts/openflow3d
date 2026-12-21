@@ -244,6 +244,8 @@ export function surrogateSearch(scenario: unknown, vars: readonly DecisionVariab
       const snapped = toUnit(toValue(u));
       if (seen.has(JSON.stringify(toValue(u)))) continue;
       const p = model.predict(snapped);
+      // A NaN would never beat pickEi, so the search would stop after the starting points with no error.
+      if (!p || !Number.isFinite(p.mean) || !Number.isFinite(p.sd) || p.sd < 0) throw new Error(`surrogateSearch: the surrogate's predict returned ${JSON.stringify(p && { mean: String(p.mean), sd: String(p.sd) })}; it must return a finite mean and a finite sd of 0 or more`);
       const ei = expectedImprovement(bestY, p.mean, p.sd);
       if (ei > pickEi) {
         pickEi = ei;

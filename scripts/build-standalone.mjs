@@ -7,7 +7,7 @@ import { mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WARN_WITHIN, budgetCheck } from './standalone-budgets.mjs';
-import { checkToolImports, globalNames, missingFromGlobal, shareGlobalPlugin, toolsOutPlugin } from './standalone-tools.mjs';
+import { EDITOR_SHARE, checkToolImports, globalNames, missingFromGlobal, shareGlobalPlugin, toolsOutPlugin } from './standalone-tools.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const outdir = join(root, 'dist/standalone');
@@ -16,6 +16,8 @@ const entries = [
   ['src/standalone/global.ts', 'openflow3d.js', 'OpenFlow3D'],
   // The authoring tools openflow3d.js stubs, sharing its library (scripts/standalone-tools.mjs).
   ['src/standalone/tools.ts', 'openflow3d-tools.js', undefined],
+  // The layout editor (openflow3d/editor), loaded on demand after openflow3d.js and sharing its library.
+  ['src/standalone/editor.ts', 'openflow3d-editor.js', 'OpenFlow3DEditor'],
   ['src/standalone/scene.ts', 'scene.js', undefined],
   ['src/standalone/scene-evidence.ts', 'scene-evidence.js', undefined],
   ['src/standalone/scene-cinema.ts', 'scene-cinema.js', undefined],
@@ -157,7 +159,7 @@ for (const [entry, file, globalName] of entries) {
     logLevel: 'error',
     // Not an ES module: give modules that resolve files against their own URL the page's URL.
     define: { 'import.meta.url': 'document.baseURI' },
-    plugins: [threeTrim(pages.has(file)), oneMeshopt, ...(file === 'openflow3d.js' ? [noWebGPU, toolsOutPlugin] : file === 'openflow3d-tools.js' ? [shareGlobalPlugin(root)] : pages.has(file) ? [noWebGPU, noDraco, noLiveFleet] : [noWebGPU])],
+    plugins: [threeTrim(pages.has(file)), oneMeshopt, ...(file === 'openflow3d.js' ? [noWebGPU, toolsOutPlugin] : file === 'openflow3d-tools.js' ? [shareGlobalPlugin(root)] : file === 'openflow3d-editor.js' ? [shareGlobalPlugin(root, EDITOR_SHARE)] : pages.has(file) ? [noWebGPU, noDraco, noLiveFleet] : [noWebGPU])],
     metafile: true,
   });
   if (file === 'openflow3d.js') {
@@ -168,10 +170,10 @@ for (const [entry, file, globalName] of entries) {
     // The global's names (its exports, and the three.js classes it shares as `_three`).
     provided = await globalNames(build, root, [noWebGPU, toolsOutPlugin]);
   }
-  if (file === 'openflow3d-tools.js') {
-    // Everything the tools take from the global must be there.
+  if (file === 'openflow3d-tools.js' || file === 'openflow3d-editor.js') {
+    // Everything the tools (or the editor) take from the global must be there.
     const missing = missingFromGlobal(result.metafile, root, provided);
-    for (const n of missing) console.error(`openflow3d-tools.js uses ${n} from the OpenFlow3D global, which openflow3d.js does not export (add it to src/standalone/global.ts)`);
+    for (const n of missing) console.error(`${file} uses ${n} from the OpenFlow3D global, which openflow3d.js does not export (add it to src/standalone/global.ts)`);
     if (missing.length) over = true;
   }
   // tsc's map for this file describes the module it compiled, not this bundle.

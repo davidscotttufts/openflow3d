@@ -46,6 +46,7 @@ import { whyLate } from '../dist/operations/why-late.js';
 import { workByHour } from '../dist/operations/work-by-hour.js';
 import { assertOperations, validateOperations } from '../dist/operations/validate.js';
 import { DEFAULT_DELIVERY_TIMING, LoadPlanError, checkDelivery, deliveryCsv, improveLoadPlan, loadPlanFromCsv, simulateDelivery, validateLoadPlan } from '../dist/delivery/index.js';
+import { EnergyModelError, energyCSV, energyOfScenario, energyOptionsFromFile } from '../dist/energy/index.js';
 import { GENERIC_LIBRARY, recordsFor, recordsIn } from './equipment-library.mjs';
 import { FlowMonitor, conservation, conservationLine, proofReport, proveScenario, sanityChecks, sizeLine, verifyProof } from '../dist/ai/index.js';
 import { DRACO_PAGE, HEAT_KINDS, LIGHTING_PRESETS, buildOpenwopViewer, buildScenePage } from './build-scene.mjs';
@@ -136,6 +137,15 @@ Usage:
                                case that still holds it up (layer-built pallets); --csv: one row per stop and pallet;
                                --improve: a greedy heuristic (restack, swap floor places), before and after
                                (see docs/delivery.md)
+  openflow3d energy <scenario.json> [--operations ops.json] [--model energy.json] [--seed n] [--duration s] [--every 900]
+                    [--carbon g-per-kWh] [--price per-kWh] [--json] [--csv equipment.csv]
+                               electricity the run uses and its CO₂: kWh in all, by kind and by equipment, per load and
+                               per order line, a power curve (kW every --every s, default 900) with its peak, and the
+                               share used while nothing was being done; --model: figures for your own equipment and
+                               the grid (docs/energy.md), else generic default figures (assumptions, said so in the
+                               output); --carbon and --price: one figure, or 24 comma-separated (one per hour of the
+                               day from midnight), over the file's; --csv: one row per piece of equipment, and the
+                               curve beside it in <name>.curve.csv
   openflow3d build <scenario.json> -o <scene.html> [--models models.json] [--title text] [--strings strings.json]
                    [--lighting daylight|studio|warehouse|flat] [--heat congestion|utilisation]
                    [--speed n] [--plan] [--dark] [--bottlenecks] [--budget KiB] [--strict] [--proof proof.json]
@@ -176,7 +186,7 @@ Errors are one line (or a list of scenario problems); --debug adds the stack tra
 
 const args = process.argv.slice(2);
 const cmd = args.shift();
-const COMMANDS = ['validate', 'run', 'check', 'compare', 'prove', 'verify', 'size', 'equip', 'schema', 'build', 'import', 'assets', 'models', 'deliver', 'import-operations', 'forecast-trucks', 'plan-actual', 'handover', 'work-by-hour', 'try-changes', 'why-late', 'find-problems', 'maintenance', 'help'];
+const COMMANDS = ['validate', 'run', 'check', 'compare', 'prove', 'verify', 'size', 'equip', 'schema', 'build', 'import', 'assets', 'models', 'deliver', 'energy', 'import-operations', 'forecast-trucks', 'plan-actual', 'handover', 'work-by-hour', 'try-changes', 'why-late', 'find-problems', 'maintenance', 'help'];
 if (cmd === '--version' || cmd === '-v' || cmd === 'version') {
   if (args.length) fail(`${cmd} takes no arguments (got ${args.join(' ')})`);
   // A clone of main prints the same version as the npm release it follows, but can do more: say which it is.
@@ -199,7 +209,7 @@ const setFlag = (key, value) => {
   if (key in flags) fail(`--${key === 'out' ? 'o' : key} is given twice; give it once`);
   flags[key] = value;
 };
-const KNOWN = new Set([...BOOL, 'out', 'duration', 'seed', 'every', 'csv', 'history', 'states', 'activities', 'arrivals', 'models', 'title', 'strings', 'lighting', 'heat', 'speed', 'budget', 'target', 'scale', 'process', 'rate', 'conveyor-layer', 'station-layer', 'simplify', 'seeds', 'warmup', 'ids', 'scenario', 'units', 'up', 'streams', 'reference', 'equipment', 'proof', 'demand', 'max-utilisation', 'max-stations', 'hours', 'page', 'use', 'ledger', 'handle', 'rehandle', 'pallet-move', 'tolerance', 'rule', 'support-tolerance', 'cinema', 'assets', 'operations', 'trucks', 'orders', 'start', 'docks', 'area', 'now', 'ahead', 'until', 'changes', 'truck', 'jobs', 'days']);
+const KNOWN = new Set([...BOOL, 'out', 'duration', 'seed', 'every', 'csv', 'history', 'states', 'activities', 'arrivals', 'models', 'title', 'strings', 'lighting', 'heat', 'speed', 'budget', 'target', 'scale', 'process', 'rate', 'conveyor-layer', 'station-layer', 'simplify', 'seeds', 'warmup', 'ids', 'scenario', 'units', 'up', 'streams', 'reference', 'equipment', 'proof', 'demand', 'max-utilisation', 'max-stations', 'hours', 'page', 'use', 'ledger', 'handle', 'rehandle', 'pallet-move', 'tolerance', 'rule', 'support-tolerance', 'cinema', 'assets', 'operations', 'trucks', 'orders', 'start', 'docks', 'area', 'now', 'ahead', 'until', 'changes', 'truck', 'jobs', 'days', 'model', 'carbon', 'price']);
 // An option's value is the next argument, unless that is another option: `--csv --json` is --csv without
 // its value (an error), not a file named "--json".
 const valueAfter = (i, name) => (args[i + 1] === undefined || args[i + 1].startsWith('--') ? fail(`${name} needs a value${name === '-o' ? ' (the file to write)' : ''}`) : args[i + 1]);
@@ -237,6 +247,7 @@ const FOR = {
   verify: ['operations', 'proof', 'equipment', 'quick'],
   size: ['demand', 'process', 'out', 'proof', 'page', 'max-utilisation', 'max-stations', 'hours', 'json'],
   equip: ['use', 'out', 'equipment', 'list'],
+  energy: ['operations', 'model', 'seed', 'duration', 'streams', 'every', 'carbon', 'price', 'json', 'csv'],
   deliver: ['json', 'csv', 'access', 'doors', 'rule', 'timing', 'improve', 'out', 'handle', 'rehandle', 'pallet-move', 'tolerance', 'support-tolerance'],
   schema: [],
   build: ['operations', 'cinema', 'assets', 'proof', 'equipment', 'out', 'models', 'title', 'strings', 'lighting', 'heat', 'speed', 'plan', 'dark', 'bottlenecks', 'budget', 'strict', 'target'],
@@ -273,7 +284,7 @@ const num = (k) => {
 };
 // Every number given is checked now, whether or not this run reads it.
 for (const k of ['duration', 'seed', 'every', 'budget', 'speed', 'scale', 'process', 'rate', 'simplify', 'warmup', 'demand', 'max-utilisation', 'max-stations', 'hours', 'handle', 'rehandle', 'pallet-move', 'tolerance', 'support-tolerance']) num(k);
-if (flags.every !== undefined && flags.csv === undefined && cmd !== 'work-by-hour') fail('--every sets how often --csv records the KPIs; give --csv too');
+if (flags.every !== undefined && flags.csv === undefined && cmd !== 'work-by-hour' && cmd !== 'energy') fail('--every sets how often --csv records the KPIs; give --csv too');
 if (flags.target !== undefined && flags.target !== 'openwop-plugin') fail(`--target must be openwop-plugin, not "${flags.target}" (leave it out for a scene page)`);
 
 /** --every: at least the scenario's time step (one row per step at most; a smaller value made the recorder spin). */
@@ -1481,6 +1492,90 @@ switch (cmd) {
       else console.log(`Operations → ${flags.out}${left ? ` (${left} rows left out)` : ''}`);
     }
     if (refuse) exitAfterOutput(1);
+    break;
+  }
+  case 'energy': {
+    const syntax = 'energy <scenario.json> [--operations ops.json] [--model energy.json] [--seed n] [--duration s] [--json] [--csv equipment.csv]';
+    if (files.length !== 1) usage(`give one scenario file${files.length ? `, not ${files.length}` : ''}`, syntax);
+    if (flags.csv !== undefined && !/\.csv$/i.test(flags.csv)) fail(`--csv must name a .csv file, not "${flags.csv}"`);
+    const curveCsv = flags.csv ? flags.csv.replace(/\.csv$/i, '.curve.csv') : undefined;
+    noClobber([['the scenario', files[0]], ['--operations', flags.operations], ['--model', flags.model]], [['--csv', flags.csv], ['--csv curve', curveCsv]]);
+    const spec = read(files[0]);
+    const ops = operationsFlag();
+    const issues = issuesOf(spec, ops);
+    if (issues.length) fail(issues.map((i) => `${i.path}: ${i.message}`).join('\n'));
+    // One figure, or 24 by hour of day: "300" or "420,410,…".
+    const hourlyFlag = (k) => {
+      if (flags[k] === undefined) return undefined;
+      const parts = flags[k].split(',').map((x) => x.trim());
+      if (!parts.every((x) => DECIMAL.test(x))) fail(`--${k} must be a number, or 24 comma-separated numbers (one per hour of the day from midnight), not "${flags[k]}"`);
+      if (parts.length !== 1 && parts.length !== 24) fail(`--${k} must have 1 or 24 figures, not ${parts.length}`);
+      const v = parts.map(Number);
+      if (!v.every(Number.isFinite)) fail(`--${k} must be finite numbers, not "${flags[k]}"`);
+      return v.length === 1 ? v[0] : v;
+    };
+    let energy = {};
+    if (flags.model !== undefined) {
+      try {
+        energy = energyOptionsFromFile(read(flags.model));
+      } catch (e) {
+        if (e instanceof EnergyModelError) fail(`${flags.model}: ${e.issues.map((i) => `${i.path}: ${i.message}`).join('\n')}`);
+        throw e;
+      }
+    }
+    const every = num('every');
+    if (every !== undefined && every < (spec.dt ?? 0.02)) fail(`--every must be at least the time step (${spec.dt ?? 0.02} s), not ${flags.every}`);
+    const duration = num('duration') ?? spec.duration ?? 3600;
+    if (Math.round(duration / (spec.dt ?? 0.02)) < 1) fail(`--duration ${duration} s is less than half a step (dt ${spec.dt ?? 0.02} s): nothing would run`);
+    const carbon = hourlyFlag('carbon');
+    const price = hourlyFlag('price');
+    let r;
+    try {
+      r = energyOfScenario(spec, {
+        ...energy,
+        ...(ops !== undefined && { operations: ops }),
+        seed: num('seed'),
+        duration,
+        streams: streamsFlag(),
+        ...(every !== undefined && { interval: every }),
+        ...(carbon !== undefined && { carbon }),
+        ...(price !== undefined && { price }),
+      });
+    } catch (e) {
+      if (e instanceof EnergyModelError) fail(`${flags.model ?? 'energy'}: ${e.issues.map((i) => `${i.path.replace(/^\$\.model/, '$')}: ${i.message}`).join('\n')}`);
+      throw e;
+    }
+    const rep = r.report;
+    if (flags.csv) {
+      writeFileSync(flags.csv, energyCSV(rep));
+      writeFileSync(curveCsv, energyCSV(rep, 'curve'));
+    }
+    if (flags.json) {
+      console.log(JSON.stringify(r, null, 2));
+      break;
+    }
+    const k = (x) => (Math.abs(x) >= 100 ? x.toFixed(1) : Math.abs(x) >= 1 ? x.toFixed(2) : x.toPrecision(3));
+    const pct = (x) => `${(x * 100).toFixed(1)}%`;
+    console.log(`${r.scenario ?? basename(files[0])}: ${Number(rep.to.toFixed(6))} s simulated (seed ${r.seed}): ${k(rep.kWh)} kWh from the grid`);
+    if (rep.peak) console.log(`  peak ${k(rep.peak.kW)} kW (${rep.peak.from}–${Number(rep.peak.to.toFixed(6))} s); mean ${k(rep.to > rep.from ? rep.kWh / ((rep.to - rep.from) / 3600) : 0)} kW; used while nothing was being done: ${pct(rep.standbyShare)}`);
+    if (rep.kWhPerLoad !== null) console.log(`  per load: ${k(rep.kWhPerLoad)} kWh (${rep.loads} loads left)`);
+    if (rep.kWhPerLine !== null) console.log(`  per order line: ${k(rep.kWhPerLine)} kWh (${rep.lines} lines)`);
+    if (rep.co2) console.log(`  CO₂: ${k(rep.co2.kg)} kg (${k(rep.co2.gPerKWh)} g/kWh on average)`);
+    if (rep.cost) console.log(`  cost: ${k(rep.cost.total)}${rep.cost.currency ? ` ${rep.cost.currency}` : ''} (${k(rep.cost.perKWh)} a kWh on average)`);
+    console.log('  by kind:');
+    const kinds = Object.entries(rep.byKind);
+    const wk = Math.max(...kinds.map(([n]) => n.length));
+    for (const [n, v] of kinds) console.log(`    ${n.padEnd(wk)}  ${k(v).padStart(9)} kWh  ${pct(rep.kWh > 0 ? v / rep.kWh : 0).padStart(6)}`);
+    const top = [...rep.equipment].sort((a, b) => b.kWh - a.kWh || (a.id < b.id ? -1 : 1)).slice(0, 10);
+    if (top.length) {
+      console.log(`  most energy (${top.length} of ${rep.equipment.length}):`);
+      const wi = Math.max(...top.map((e) => e.id.length));
+      for (const e of top) console.log(`    ${e.id.padEnd(wi)}  ${e.kind.padEnd(11)} ${k(e.kWh).padStart(9)} kWh${e.fromBatteryKWh !== undefined ? `  (charging; ${k(e.fromBatteryKWh)} kWh used from its battery)` : ''}`);
+    }
+    console.log(`  power, kW every ${rep.interval} s: ${rep.curve.map((p) => k(p.kW)).join(' ')}`);
+    for (const w of rep.warnings) console.error(`${MARK.warn} ${w}`);
+    if (rep.defaults.length) console.log(`  default figures (assumptions) for: ${rep.defaults.join(', ')}; give your own with --model (docs/energy.md)`);
+    if (flags.csv) console.log(`Equipment → ${flags.csv}; power curve → ${curveCsv}`);
     break;
   }
   case 'deliver': {

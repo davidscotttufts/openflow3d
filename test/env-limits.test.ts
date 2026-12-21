@@ -116,6 +116,44 @@ describe.runIf(built)('openflow3d-env limits', () => {
     }
   }, 60_000);
 
+  it('a scenario path that is not a regular file, or is over the request-size limit, is refused before it is read', async () => {
+    const { mkdtempSync, writeFileSync, rmSync } = await mod('node:fs');
+    const { tmpdir } = await mod('node:os');
+    const dir: string = mkdtempSync(`${tmpdir()}/of3d-env-files-`);
+    const fifo = `${dir}/pipe.json`;
+    expect(spawnSync('mkfifo', [fifo]).status).toBe(0);
+    const big = `${dir}/big.json`;
+    writeFileSync(big, JSON.stringify({ ...queue, name: 'x'.repeat(2 * 1024 * 1024) }));
+    const small = `${dir}/queue.json`;
+    writeFileSync(small, JSON.stringify(queue));
+    // A short wall-clock limit: without the check, the pipe would hold the request (and close the environment) until then.
+    const s = server({ OPENFLOW3D_ENV_MAX_REQUEST_MB: '1', OPENFLOW3D_ENV_MAX_SECONDS: '5' });
+    try {
+      const a = (await s.call('create', envArgs)).result.env;
+      const t0 = Date.now();
+      const notFile = /not a regular file/;
+      // A pipe with no writer: refused at once, not after the wall-clock limit.
+      expect((await s.call('create', { scenario: fifo, drive: [] })).error.message).toMatch(notFile);
+      expect(Date.now() - t0).toBeLessThan(4_000);
+      // A device (/dev/null stands in for /dev/zero, which never ends) and a folder.
+      expect((await s.call('create', { scenario: '/dev/null', drive: [] })).error.message).toMatch(/not a regular file \(a device, pipe or socket\)/);
+      expect((await s.call('create', { scenario: dir, drive: [] })).error.message).toMatch(/not a regular file \(a folder\)/);
+      const over = /the file is over this server's limit of 1 MB \(.*OPENFLOW3D_ENV_MAX_REQUEST_MB/;
+      expect((await s.call('create', { scenario: big, drive: [] })).error.message).toMatch(over);
+      // evaluate's scenario, and the operations file of create and evaluate, take the same path.
+      expect((await s.call('evaluate', { scenario: fifo, variables, candidates: [[3]], seeds: [1], duration: 60 })).error.message).toMatch(notFile);
+      expect((await s.call('evaluate', { scenario: big, variables, candidates: [[3]], seeds: [1], duration: 60 })).error.message).toMatch(over);
+      expect((await s.call('create', { ...envArgs, operations: fifo })).error.message).toMatch(/operations ".*": not a regular file/);
+      expect((await s.call('evaluate', { scenario: small, operations: '/dev/null', variables, candidates: [[3]], seeds: [1], duration: 60 })).error.message).toMatch(/operations ".*": not a regular file/);
+      // The environment opened first is still there: nothing stopped the worker.
+      expect((await s.call('reset', { env: a, seed: 1 })).result).toBeDefined();
+      expect((await s.call('evaluate', { scenario: small, variables, candidates: [[3]], seeds: [1], duration: 60 })).result).toHaveLength(1);
+    } finally {
+      s.close();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }, 120_000);
+
   it('a bad limit in the environment stops the server at start with a message', () => {
     for (const [k, v] of [['OPENFLOW3D_ENV_MAX_SECONDS', 'abc'], ['OPENFLOW3D_ENV_MAX_ENVS', '2.5'], ['OPENFLOW3D_ENV_MAX_DEPTH', '0']] as [string, string][]) {
       const r = spawnSync(proc.execPath, [bin], { input: '', encoding: 'utf8', env: { ...proc.env, [k]: v }, timeout: 30_000 });

@@ -13,8 +13,9 @@ file that reproduces it. You should get a reply within a week.
 
 Areas of most interest: the offline scene builder and embed runtime (CSP, scenario
 injection into generated HTML), the embed postMessage protocol, scenario/glTF
-parsing, the MCP server (path sandbox, resource limits; see below), and the
-hosted viewer for scene links (below).
+parsing, the MCP server (path sandbox, resource limits; see below), the
+hosted viewer for scene links (below), and the shared viewing relay and
+protocol (below).
 
 ## Scene links and the hosted viewer
 
@@ -43,10 +44,49 @@ such a link, so the page treats the fragment as untrusted input:
   opens it, as any scenario file can.
 - A link carries the whole scenario: passing it on shares the scenario.
 
+## Live controller data (`openflow3d/live`)
+
+`LiveConveyor` reads what a site's PLC gateway or MQTT bridge publishes
+([docs/live-conveyor.md](docs/live-conveyor.md)). Treat that feed as untrusted:
+anyone who can publish on the topics can send it anything.
+
+- **What it does with a message.** Only what the message kinds allow, to the
+  simulation in the page or process: in mirror mode, take equipment down or
+  bring it back, put loads on, move or remove them from conveyors, and choose
+  the exit a load takes; in shadow mode, nothing but record and compare. It
+  never writes files, never makes network requests and never publishes
+  (`connectMqtt` is read-only). Text from a message (a reason, an id) is kept
+  as data; the example page sets it as text, never as HTML.
+- **Input checks.** Each message is checked in full before anything changes:
+  its fields and their types, one of `tag`, `node` or `counter`, and the
+  fields its kind takes; an unknown field (including `__proto__`) is refused.
+  Only a message's own fields are read, and tag, state, reason, exit and
+  destination codes are looked up as own keys or in maps, never on a
+  prototype. Ids must name something in the model or the mapping.
+- **Bad input.** Nothing is thrown: a message is counted as `invalid`,
+  `unknown`, `duplicate`, `outOfOrder`, `dropped`, `conflict` or `tooLarge`,
+  and the newest 100 are kept with their reason. A reason quotes a value from
+  the message only once it has passed its length check (at most 200
+  characters), and an unknown field's name cut to 50.
+- **Limits** (`CONTROLLER_LIMITS`): 65,536 characters or bytes of JSON per
+  payload, checked before parsing; 1,000 messages per batch; 200 characters per
+  id and 500 per reason; 32 keys in `info`; 64 sources at once (`maxSources`);
+  10,000 plant load ids and 10,000 pending decisions followed (`maxLoads`, the
+  oldest forgotten); 100 problems and 1,000 alarms kept. A mapping file holds
+  at most 10,000 tags, and is checked against the model when a `LiveConveyor`
+  is made; a recording at most 1,000,000 records. Over MQTT, `connectMqtt`'s
+  own cap (16 MiB a packet) applies first.
+- **What a sender can still do.** Within the limits, a sender can make the
+  mirrored view show what it likes (equipment down, loads where there are none)
+  and raise or hide shadow-mode alarms: the model can only be as right as the
+  feed. Secure the broker (credentials, topic permissions, TLS) and keep
+  publish rights to the gateways.
+
 ## The local servers
 
 openflow3d ships two stdio servers. Neither opens a network port: each talks to
-the one process that started it, over stdin and stdout.
+the one process that started it, over stdin and stdout. (The relay for shared
+viewing, `openflow3d-share`, is a network server: see its own section below.)
 
 ### MCP server (`openflow3d-mcp`)
 
@@ -60,14 +100,18 @@ Made for an AI assistant, so treat every argument as untrusted input.
   is inside and can be read).
   "Outside" and "missing" give the same message, so nothing outside can be
   probed. A file that does not hold a scenario (an object with `version` and a
-  `nodes` list) is refused without listing its keys, and `diff_scenarios`
+  `nodes` list) is refused without listing its keys, and so is an
+  `operationsPath` file that does not hold operations (an object with an
+  `operations` key), and `diff_scenarios`
   validates both sides as scenarios, so no tool returns the content of another
   `.json` file under the working directory. `list_scenarios` reads `.json`
   files under it (not through links, not in dot folders or `node_modules`, at
   most 2000 files of up to 4 MB) to validate them, and returns only the paths
   of valid scenarios. An error never quotes the text of a file that does not hold
-  a scenario; for one that does (an object with `version` and `nodes`), validation
-  errors can quote its values, as `show_scenario` returns a valid one whole. Apart from that, the server
+  a scenario or operations; for one that does (an object with `version` and `nodes`, or
+  for `operationsPath` an object with `operations`), validation errors can name
+  its keys and quote its values, as `show_scenario` returns a valid one whole.
+  So don't keep secrets in a `.json` file of that shape under the working directory. Apart from that, the server
   reads only its own code and the built library.
 - **What it writes.** Only `build_scene_page`'s pages, and only to
   `scenes/<name>.html` in the working directory. `name` is 1 to 64 letters,
@@ -140,8 +184,12 @@ This server is for a training process you run yourself, such as the Python
 gym in `python/`. It trusts its client.
 
 - **Files it reads.** A `scenario` given as a string is read as a JSON file
-  path relative to the working directory. Any file the process can read is
-  allowed (there is no sandbox). An error about the file never quotes its
+  path relative to the working directory (so is an `operations` path, in
+  `create` and `evaluate`). Any file the process can read is allowed (there is
+  no sandbox), but only a regular file, up to the request-size limit
+  (`OPENFLOW3D_ENV_MAX_REQUEST_MB`, 32 MB): a device such as `/dev/zero`, a
+  pipe or a folder is refused before anything is read, and so is a larger
+  file. An error about the file never quotes its
   text: a file that can't be read or isn't JSON is named, nothing more, and a
   JSON file that isn't a valid scenario gets the usual validation messages,
   which name the paths at fault (such as `$.password: unknown field`) but not
@@ -173,3 +221,82 @@ gym in `python/`. It trusts its client.
 
 The MCP server reads only the `OPENFLOW3D_MCP_MAX_*` variables above, and the
 environment server only the `OPENFLOW3D_ENV_MAX_*` ones.
+
+## Shared viewing (`openflow3d/share` and `openflow3d-share`)
+
+Viewers watching one simulation together send each other small JSON messages
+(the clock, who presents, the presenter's camera; see
+[docs/share.md](docs/share.md)). Messages never carry the scenario, models or
+code, only a scenario digest.
+
+### The protocol
+
+- **Every message is untrusted.** `parseShareMessage` checks it before
+  anything is done with it: at most 4096 bytes of UTF-8 (counted before
+  parsing), a JSON object of exactly one known type, every field of the right
+  type and in range (times, speeds, coordinates, ids, `#rrggbb` colours, names
+  of 1 to 40 characters without control characters), and no other keys, so
+  `__proto__` is refused. A refused message is dropped and counted
+  (`session.stats.dropped`), never answered with its content.
+- **Per sender:** at most 20 messages a second (bursts of 40); at most 64 other
+  viewers are tracked. Messages for another scenario are dropped, and a viewer
+  that joins with another scenario is told so and leaves.
+- **Trust inside a room.** Anyone in a room can see who is there and where
+  they look, and in free mode control the shared clock; in presenter mode only
+  the presenter controls it, and a non-presenter's commands and room changes
+  are dropped. With the presenter lock (`present({ locked: true })`) no one
+  else can take over or end presenting either; such attempts are dropped and
+  counted as `notAllowed`, and the lock ends only when the presenter unlocks,
+  hands over (the lock goes with it) or leaves. Ids are not authenticated by the protocol itself: on a shared
+  channel (a `BroadcastChannel`, your own WebSocket) a participant can claim
+  another's id. The relay below ties each stream to one id. Names are shown as
+  text, never parsed as HTML (`attachView` uses the view's text markers).
+
+### The relay (`openflow3d-share`)
+
+A Node server with no dependencies that passes messages between the viewers of
+one room. It is the only openflow3d program that opens a network port.
+
+- **Listens on `127.0.0.1` by default.** To reach it from other machines, put it
+  behind a web server that adds TLS (docs/share.md has nginx and Caddy
+  settings). Started on another address, it warns that traffic is not
+  encrypted.
+- **Stores nothing.** Each message is passed to the other streams in its room
+  and forgotten: no history, no files, no logs of content. A viewer who joins
+  later gets nothing that was sent before. Empty rooms are forgotten.
+  `GET /health` shows counts only, never room names.
+- **Access token (optional).** Started with `--token-file <path>` or the
+  `OPENFLOW3D_SHARE_TOKEN` variable (never `--token`: command lines show in
+  process lists), every request but a CORS preflight needs
+  `Authorization: Bearer <token>`. A missing or wrong token gets 401 and is
+  counted (`unauthorized`); `/health` needs it too. Tokens are compared as
+  SHA-256 digests with `timingSafeEqual`, so the time taken doesn't depend on
+  how much of a guess is right or how long it is. A token must be 16 to 1024
+  visible ASCII characters; errors never quote it or the file it came from,
+  and the relay warns when the file can be read by other users. A token given
+  to a web page can be read by anyone who opens that page.
+- **Rooms are kept apart.** A room name (1 to 64 letters, digits, `-`, `_`) is
+  the only key: whoever knows it can join. Make it long and random. Each event
+  stream gets a random 128-bit token; a POST must carry the token of a stream
+  in the same room, and a stream may only send as the one viewer id it first
+  sent as.
+- **Every message is checked** with `parseShareMessage` and written again
+  before it is passed on, so a message can't break the event stream.
+- **Limits**, each a flag (`openflow3d-share --help`):
+
+  | Limit | Default | Flag |
+  |---|---|---|
+  | Message size (the body is counted as it arrives; a longer one is cut off with 413) | 4096 bytes | `--max-message-bytes` |
+  | Messages per second from one stream (429 over it, checked before the body is read) | 20, bursts of 40 | `--max-per-second`, `--burst` |
+  | Streams in one room | 32 | `--max-per-room` |
+  | Rooms at once | 256 | `--max-rooms` |
+  | Streams at once | 1024 | `--max-viewers` |
+  | Unsent data for one stream (a viewer that doesn't read is closed) | 1 MiB | (option `maxBuffered` of `startRelay`) |
+  | Time to send the request headers and a POST body | 10 s | |
+
+- **Cross-origin access** is allowed from any page by default
+  (`Access-Control-Allow-Origin: *`; no cookies or credentials are used);
+  `--allow-origin https://example.com` limits it to one origin.
+- What it does not do: tell people apart (one shared token, no accounts), or limit connections per address
+  (behind a proxy every connection comes from the proxy). Put those in the web
+  server in front if you need them.
