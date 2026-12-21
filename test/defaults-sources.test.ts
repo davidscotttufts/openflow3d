@@ -217,14 +217,14 @@ describe('docs/defaults.md matches the code', () => {
     // A literal in a source file that no longer matches (as if dock.ts said `maneuverTime ?? 90`).
     expect(drift(rows, { ...code, literals: { ...code.literals, 'dock.maneuverTime': [90, 60] } })).toEqual(['dock.maneuverTime: src/core/equipment/dock.ts has a default of 90, the page and TIMING_DEFAULTS 60']);
     expect(drift(rows, { ...code, delivery: { ...code.delivery, park: 100 } })).toEqual(['delivery.park: the page says 120, the code 100']);
-    expect(drift(rows, { ...code, example: { ...code.example, 'example.fleet.speed': 2.5 } })).toEqual(['example.fleet.speed: the page says 2, the code 2.5']);
+    expect(drift(rows, { ...code, example: { ...code.example, 'example.fleet.speed': 2.5 } })).toEqual(['example.fleet.speed: the page says 2.2, the code 2.5']);
     // A preset changed.
     const presets = { ...code.energyPresets, high: { kinds: { ...code.energyPresets.high.kinds, sorter: { ...code.energyPresets.high.kinds.sorter, idle: 1 } } } } as typeof code.energyPresets;
     expect(drift(rows, { ...code, energyPresets: presets }).join('\n')).toMatch(/energy\.sorter\.idle: high preset/);
     // A row edited, dropped, or added.
     const edited = parseDefaults(page.replace(/^(\|\s*`crew\.speed`\s*\|\s*)1\.2/m, '$11.4'));
     expect(drift(edited, code).join('\n')).toMatch(/crew\.speed: the page says 1\.4, the code 1\.2/);
-    expect(drift(rows.filter((r) => r.key !== 'energy.conveyor.idle'), code)).toEqual(['energy.conveyor.idle: default 4 in the code is not listed']);
+    expect(drift(rows.filter((r) => r.key !== 'energy.conveyor.idle'), code)).toEqual(['energy.conveyor.idle: default 20 in the code is not listed']);
     expect(drift([...rows, { ...rows[0]!, key: 'energy.conveyor.travel' }], code)).toEqual(['energy.conveyor.travel: listed on the page but not a default in the code']);
     expect(drift(rows.map((r) => (r.key === 'crew.speed' ? { ...r, status: 'fine' } : r)), code).join('\n')).toMatch(/crew\.speed: status "fine"/);
   });
@@ -314,7 +314,7 @@ const dockSite = {
   dt: 0.25,
   duration: 7200,
   nodes: [
-    { type: 'dock', id: 'door', position: [0, 0, 0], mode: 'inbound', interval: 1200, capacity: 20, output: 'belt' },
+    { type: 'dock', id: 'door', position: [0, 0, 0], mode: 'inbound', interval: 1800, capacity: 20, output: 'belt' },
     { type: 'track', id: 'belt', path: { start: [1.5, 0.4, 0], segments: [{ straight: 6 }] }, speed: 1.5, exits: ['out'] },
     { type: 'sink', id: 'out' },
   ],
@@ -339,8 +339,8 @@ describe('timing presets', () => {
     const slow = timingPreset(dockSite, undefined, 'slow');
     const f = kpisOf(fast.scenario);
     const s = kpisOf(slow.scenario);
-    // Each truck is at the door while it is unloaded; the fast end of the unload time is the default (it lies below every published range).
-    expect(f['Dwell (s)']).toBeLessThanOrEqual(base['Dwell (s)']!);
+    // Each truck is at the door while it is unloaded: shorter at the fast end, longer at the slow one.
+    expect(f['Dwell (s)']).toBeLessThan(base['Dwell (s)']!);
     expect(base['Dwell (s)']).toBeLessThan(s['Dwell (s)']!);
     expect(f.Unloaded).toBe(base.Unloaded);
   });
@@ -366,7 +366,7 @@ describe('timing presets', () => {
     expect(door.handlingTime).toBe(45);
     expect(door.maneuverTime).toBe(timingAt(TIMING_DEFAULTS.find((d) => d.key === 'dock.maneuverTime')!, 'slow'));
     expect((s.scenario.nodes[3] as Record<string, unknown>).speed).toBe(0.8); // crew, slow end
-    expect(s.operations.pickAreas[0]).toEqual({ id: 'p', pickTime: 9, setupTime: 180, dropTime: 40 });
+    expect(s.operations.pickAreas[0]).toEqual({ id: 'p', pickTime: 9, setupTime: 360, dropTime: 40 });
     expect(s.operations.fleets.f.drivers).toEqual({ crew: 'c', boardTime: 20 });
     expect((s.operations.docks.door.staging as Record<string, unknown>).loadTime).toBe(17);
     expect((s.scenario.nodes[1] as Record<string, unknown>).speed).toBe(1.5); // a conveyor is equipment, not in the presets

@@ -5,12 +5,12 @@ time to unload a pallet, how fast a person walks) is listed here with a
 published range, the source of that range, and how the default compares:
 
 - **within range**: the default lies inside the published range;
-- **adjusted**: the default was changed to come into range (none so far);
+- **adjusted**: the default was changed to come into range; the old value is
+  shown, and CHANGELOG.md says how much the bundled examples' results moved;
 - **assumption**: no open, citable source was found, so the figure stays an
   assumption to replace with your own;
 - **outside published range, proposed new value X**: the default lies outside
-  every range found. It is **not** changed here, because changing it would
-  change results; the proposed value is for the project's owner to decide.
+  every range found and has not been changed yet (none at present).
 
 The defaults are generic and rounded and describe no real product. Ranges come
 from peer-reviewed papers, government agencies, standards described in open
@@ -56,7 +56,7 @@ const site = {
   dt: 0.25,
   duration: 7200,
   nodes: [
-    { type: 'dock' as const, id: 'door', position: [0, 0, 0] as [number, number, number], mode: 'inbound' as const, interval: 1200, capacity: 20, output: 'belt' },
+    { type: 'dock' as const, id: 'door', position: [0, 0, 0] as [number, number, number], mode: 'inbound' as const, interval: 1800, capacity: 20, output: 'belt' },
     { type: 'track' as const, id: 'belt', path: { start: [1.5, 0.4, 0] as [number, number, number], segments: [{ straight: 6 }] }, speed: 1.5, exits: ['out'] },
     { type: 'sink' as const, id: 'out' },
   ],
@@ -77,7 +77,7 @@ const dwell = (sc: typeof site) => {
 const fast = timingPreset(site, undefined, 'fast').scenario;
 const slow = timingPreset(site, undefined, 'slow').scenario;
 console.log(`time at the door ${dwell(fast).toFixed(0)} to ${dwell(slow).toFixed(0)} s (defaults ${dwell(site).toFixed(0)})`);
-console.log(TIMING_DEFAULTS.find((d) => d.key === 'dock.handlingTime')); // { key, place, field, value: 30, low: 30, high: 70, unit: 's' }
+console.log(TIMING_DEFAULTS.find((d) => d.key === 'dock.handlingTime')); // { key, place, field, value: 60, low: 55, high: 70, unit: 's' }
 
 // Delivery stops: pass either preset as `timing` to simulateDelivery.
 console.log(DEFAULT_DELIVERY_TIMING.park, DELIVERY_TIMING_PRESETS.fast.park, DELIVERY_TIMING_PRESETS.slow.park);
@@ -97,17 +97,17 @@ assumptions, and their presets are about half and double the default.
 | Key | Default | Published range | Low | High | Unit | Status | Source |
 |---|---:|---|---:|---:|---|---|---|
 | `energy.conveyor.busy` | 40 | — | 20 | 80 | W per m | assumption | No open absolute figure found. [HL12] measured roller conveyors but keeps the figures private ("the one-digit watt range" per roller) |
-| `energy.conveyor.idle` | 4 | 20–37 | 4 | 37 | W per m | outside published range, proposed new value 20 | [HL16]: idle draw of a belt and a flat-belt roller conveyor running empty is 51% to 92% of the draw at nominal load, so 20 to 37 W/m beside a busy 40 W/m. The default fits only zoned conveyors that stop when empty, for which no open source was found |
+| `energy.conveyor.idle` | 20 | 20–37 | 20 | 37 | W per m | adjusted (was 4) | [HL16]: idle draw of a belt and a flat-belt roller conveyor running empty is 51% to 92% of the draw at nominal load, so 20 to 37 W/m beside a busy 40 W/m. The old 4 W/m fitted only zoned conveyors that stop when empty, for which no open source was found; set a lower `idle` for those |
 | `energy.conveyor.standby` | 1 | — | 0.5 | 2 | W per m | assumption | No open source found. [HL12]: 27% of a drum-motor conveyor's input goes to its power supply and controls |
 | `energy.conveyor.perLoad` | 50 | — | 25 | 100 | J per load | assumption | No open source found |
 | `energy.shuttle.busy` | 1500 | — | 750 | 3000 | W | assumption | No open source found. [EK23] give a 40 kg shuttle carrying a 20 kg tote at 2 to 4 m/s; at 2 m/s² that needs well under 1 kW |
 | `energy.shuttle.idle` | 100 | — | 50 | 200 | W | assumption | No open source found |
-| `energy.shuttle.standby` | 40 | 91 | 40 | 91 | W | outside published range, proposed new value 90 | [SSH18] Table 7: 911.29 W standby for a ten-level shuttle system, 91 W a shuttle as the paper divides it. One system only, and the same figure appears in another table, so treat it with care |
+| `energy.shuttle.standby` | 90 | 91 | 45 | 180 | W | adjusted (was 40) | [SSH18] Table 7: 911.29 W standby for a ten-level shuttle system, 91 W a shuttle as the paper divides it. One system only, and the same figure appears in another table, so treat it with care. With one figure and no range, the presets are about half and double the default |
 | `energy.shuttle.perLoad` | 2000 | — | 1000 | 4000 | J per load | assumption | [SSH18] measured shuttle and lift together: 6.7 to 7.9 Wh a double cycle (two loads), 12 to 14 kJ a load; not split between shuttle and lift |
 | `energy.lift.busy` | 6000 | — | 3000 | 12000 | W | assumption | No open source found |
 | `energy.lift.idle` | 300 | — | 150 | 600 | W | assumption | No open source found |
 | `energy.lift.standby` | 120 | — | 60 | 240 | W | assumption | No open source found |
-| `energy.lift.perLoad` | 15000 | 12000–14000 | 10000 | 15000 | J per load | outside published range, proposed new value 11000 | [SSH18]: 12 to 14 kJ a load for shuttle and lift together; the defaults give 17 kJ (2 kJ shuttle and 15 kJ lift). 11 kJ for the lift brings the pair to 13 kJ |
+| `energy.lift.perLoad` | 11000 | 10000–12000 | 10000 | 12000 | J per load | adjusted (was 15000) | [SSH18]: 12 to 14 kJ a load for shuttle and lift together, so 10 to 12 kJ for the lift beside the shuttle's 2 kJ; 11 kJ brings the pair to 13 kJ (the old 15 kJ gave 17 kJ) |
 | `energy.vehicle.busy` | 300 | 150–10000 | 150 | 10000 | W | within range | Small robot handling a load about 150 W ([SF24] Table A1: controls 63 W, drives 36 W, lifting 52 W); counterbalance forklifts 4 to 10 kWh an hour in the VDI 2198 cycle ([LSWH24], a survey of 30 type sheets), 6.5 to 7.3 kW measured on 8 t trucks ([BY25]) |
 | `energy.vehicle.travel` | 150 | 100–10000 | 100 | 10000 | W | within range | [SF24]: a small robot's mean draw while driving is at most 100.2 W; forklifts as above ([LSWH24], [BY25]) |
 | `energy.vehicle.idle` | 100 | 74– | 74 | 200 | W | within range | [SF24] Table A1: a small robot switched on and standing, about 74 W (controls 63 W, drives 11 W). No open figure for larger vehicles |
@@ -116,9 +116,9 @@ assumptions, and their presets are about half and double the default.
 | `energy.vehicle.perLift` | 6000 | — | 3000 | 12000 | J per lift | assumption | No open source found |
 | `energy.vehicle.batteryKWh` | 24 | 0.3–110 | 24 | 24 | kWh | within range | Small robots 0.29 and 1.5 kWh ([SF24]); forklifts 20 kWh ([LSWH24]), 32 kWh ([W25]), 110 kWh for 8 t trucks ([BY25]). Set your own vehicle's: the presets keep 24 |
 | `energy.vehicle.chargeEfficiency` | 0.85 | 0.63–0.97 | 0.7 | 0.95 | share | within range | [L15]: cycle efficiency of lead-acid 63% to 90% (most quoted 70% to 80%), lithium-ion 75% to 97% |
-| `energy.person.busy` | 5 | 0.07–1.5 | 0.3 | 5 | W | outside published range, proposed new value 1 | [CH10] measured a smartphone: 0.07 W suspended, 0.27 W idle, about 1.05 W in a call without the screen, 1.3 W with a bright screen. No open measurement of hand-held terminals with scanners found |
-| `energy.person.travel` | 5 | 0.07–1.5 | 0.3 | 5 | W | outside published range, proposed new value 1 | As `energy.person.busy` ([CH10]) |
-| `energy.person.idle` | 5 | 0.07–1.5 | 0.07 | 5 | W | outside published range, proposed new value 0.3 | As `energy.person.busy` ([CH10]): 0.27 W idle with the screen off |
+| `energy.person.busy` | 1 | 0.07–1.5 | 0.3 | 1.5 | W | adjusted (was 5) | [CH10] measured a smartphone: 0.07 W suspended, 0.27 W idle, about 1.05 W in a call without the screen, 1.3 W with a bright screen. No open measurement of hand-held terminals with scanners found |
+| `energy.person.travel` | 1 | 0.07–1.5 | 0.3 | 1.5 | W | adjusted (was 5) | As `energy.person.busy` ([CH10]) |
+| `energy.person.idle` | 0.3 | 0.07–1.5 | 0.07 | 1.5 | W | adjusted (was 5) | As `energy.person.busy` ([CH10]): 0.27 W idle with the screen off |
 | `energy.station.busy` | 500 | — | 250 | 1000 | W per place | assumption | No open source found for a generic station |
 | `energy.station.idle` | 100 | — | 50 | 200 | W per place | assumption | No open source found |
 | `energy.station.standby` | 20 | — | 10 | 40 | W per place | assumption | No open source found |
@@ -179,13 +179,13 @@ time or speed out. The low and high columns are the ends `timingPreset` uses:
 | Key | Default | Published range | Low | High | Unit | Status | Source |
 |---|---:|---|---:|---:|---|---|---|
 | `dock.maneuverTime` | 60 | — | 30 | 120 | s each way | assumption | No open time study of backing a truck onto a door or pulling away found. For scale, placing a dock plate takes 0.887 worker-minutes ([BS82]) |
-| `dock.handlingTime` | 30 | 55–70 | 30 | 70 | s per pallet | outside published range, proposed new value 60 | About 30 minutes to unload a truck ([KK24], simulated; [R20]), over 26 to 33 pallets, is 55 to 70 s a pallet. [BS82]: 1.153 worker-hours for a 20-pallet trailer |
+| `dock.handlingTime` | 60 | 55–70 | 55 | 70 | s per pallet | adjusted (was 30) | About 30 minutes to unload a truck ([KK24], simulated; [R20]), over 26 to 33 pallets, is 55 to 70 s a pallet. [BS82]: 1.153 worker-hours for a 20-pallet trailer |
 | `fleet.speed` | 1.5 | 1.3–4.2 | 1.3 | 2.8 | m/s | within range | Robots: 1.3 to 1.5 m/s ([LT19]), 2 m/s ([BSU22]); forklifts in a warehouse 8 to 15 km/h, 2.2 to 4.2 m/s ([DB24], a weak source). The fast preset stops at 2.8 m/s (10 km/h) |
 | `fleet.handlingTime` | 4 | 1–15 | 2 | 15 | s | within range | Robots lifting or setting down a load 2 to 5 s ([BSU22]), 3 s ([M18]); forklifts 0.17 to 0.24 min a move (10 to 15 s, [BS82]) |
 | `crew.speed` | 1.2 | 0.8–1.46 | 0.8 | 1.46 | m/s | within range | Comfortable walking 1.27 to 1.46 m/s by age and sex ([B97]); 0.94 to 1.43 m/s in a meta-analysis ([BA11]); a picker 0.8 m/s in [LOG24]; pushing a cart 0.25 to 1.1 m/s ([EM17]) |
 | `workstation.pickTime` | 4 | 3.6–18 | 3.6 | 8 | s per item | within range | Up to 1000 lines an hour (3.6 s) at goods-to-person stations, 600 an hour (6 s) with robots bringing shelves ([BKW19]); 6 s a line, 200 to 300 lines an hour ([LT19]); 8 s a unit ([M18]) |
 | `pickArea.pickTime` | 12 | 10–20 | 10 | 20 | s per line | within range | Search and pick 10 s an item ([H09]), 20 s ([SSW16]) |
-| `pickArea.setupTime` | 20 | 180 | 20 | 180 | s per tour | outside published range, proposed new value 180 | 3 minutes a tour in both [H09] and [SSW16]; setup is about 10% of a picker's time ([DLR07]) |
+| `pickArea.setupTime` | 180 | 180 | 90 | 360 | s per tour | adjusted (was 20) | 3 minutes a tour in both [H09] and [SSW16]; setup is about 10% of a picker's time ([DLR07]). With one figure and no range, the presets are half and double the default |
 | `pickArea.dropTime` | 20 | — | 10 | 40 | s per tour | assumption | No open source found for handing over a finished tour |
 | `drivers.boardTime` | 10 | — | 5 | 20 | s | assumption | No open source found for getting on a vehicle and ready to drive |
 | `staging.loadTime` | 10 | 8.5–17 | 8.5 | 17 | s per load | within range | A load in staging is an order (a case or tote) unless `pallets` is set: hand-stacked loading 423 cases a worker-hour, 8.5 s ([BS82]); 54 roll cages in 15 minutes, 17 s ([R20]). With `pallets`, set your own: loading a pallet is 1 to 3 minutes ([BS82]: 106 s; [DB24]: 2 to 3 min) |
@@ -196,9 +196,9 @@ time or speed out. The low and high columns are the ends `timingPreset` uses:
 | `sorter.speed` | 2 | — | — | — | m/s | assumption | No open source found (makers' figures only) |
 | `storageShuttle.speed` | 2 | 2–4 | — | — | m/s | within range | Shuttle speed 2 to 4 m/s ([L16] Table 2; [EK23]) |
 | `storageShuttle.accel` | 2 | 1–3 | — | — | m/s² | within range | 1 to 3 m/s² ([L16] Table 2) |
-| `storageShuttle.handlingTime` | 2 | 3–3.4 | — | — | s | outside published range, proposed new value 3 | Load transfer 3.4 s ([L16]), 3 s ([EK23]) |
+| `storageShuttle.handlingTime` | 3 | 3–3.4 | — | — | s | adjusted (was 2) | Load transfer 3.4 s ([L16]), 3 s ([EK23]) |
 | `storageLift.speed` | 3 | 1.5–3 | — | — | m/s | within range | 1.5 to 3 m/s ([L16] Table 2); 2 m/s ([EK23]) |
-| `storageLift.accel` | 3 | 1.5–2.25 | — | — | m/s² | outside published range, proposed new value 2 | 1.5 to 2.25 m/s² ([L16] Table 2) |
+| `storageLift.accel` | 2 | 1.5–2.25 | — | — | m/s² | adjusted (was 3) | 1.5 to 2.25 m/s² ([L16] Table 2) |
 | `storageLift.handlingTime` | 1.5 | 1.5–3 | — | — | s | within range | 1.5 s ([L16]), 3 s ([EK23]) |
 | `verticalLift.speed` | 2 | 1.5–3 | — | — | m/s | within range | As `storageLift.speed` |
 | `verticalLift.accel` | 2 | 1.5–2.25 | — | — | m/s² | within range | As `storageLift.accel` |
@@ -243,7 +243,7 @@ invented site. Its own figures, read from the files by the test:
 
 | Key | Default | Published range | Low | High | Unit | Status | Source |
 |---|---:|---|---:|---:|---|---|---|
-| `example.dock.handlingTime` | 30 | 55–70 | — | — | s per pallet | outside published range, proposed new value 60 | As `dock.handlingTime` ([KK24], [R20]) |
+| `example.dock.handlingTime` | 60 | 55–70 | — | — | s per pallet | adjusted (was 30) | As `dock.handlingTime` ([KK24], [R20]) |
 | `example.dock.capacity` | 26 | 26–33 | — | — | pallets | within range | As `dock.capacity` ([DFT10]) |
 | `example.truck.loadsMin` | 18 | 0–33 | — | — | pallets | within range | Fewer than a full trailer ([DFT10]) |
 | `example.truck.loadsMax` | 24 | 0–33 | — | — | pallets | within range | As above |
@@ -255,10 +255,10 @@ invented site. Its own figures, read from the files by the test:
 | `example.crew.speed` | 1.3 | 0.8–1.46 | — | — | m/s | within range | As `crew.speed` ([B97], [BA11]) |
 | `example.crew.breakAfter` | 7200 | — | — | — | s | assumption | Invented |
 | `example.crew.breakLength` | 900 | — | — | — | s | assumption | Invented |
-| `example.fleet.speed` | 2 | 2.2–4.2 | — | — | m/s | outside published range, proposed new value 2.2 | Forklifts in a warehouse 8 to 15 km/h ([DB24], a weak source) |
+| `example.fleet.speed` | 2.2 | 2.2–4.2 | — | — | m/s | adjusted (was 2) | Forklifts in a warehouse 8 to 15 km/h ([DB24], a weak source) |
 | `example.fleet.handlingTime` | 15 | 10–15 | — | — | s | within range | Forklift moves of 0.17 to 0.24 min ([BS82]) |
 | `example.drivers.boardTime` | 15 | — | — | — | s | assumption | As `drivers.boardTime` |
-| `example.battery.runtime` | 14400 | 18000–21600 | — | — | s of use | outside published range, proposed new value 18000 | A lead-acid battery gives 5 to 6 hours of constant use ([GEW08]) |
+| `example.battery.runtime` | 18000 | 18000–21600 | — | — | s of use | adjusted (was 14400) | A lead-acid battery gives 5 to 6 hours of constant use ([GEW08]) |
 | `example.battery.chargeTime` | 5400 | 1800–28800 | — | — | s | within range | Half an hour ([BRM25]) to two hours ([Z25]) for fast charging; 8 hours for lead-acid ([GEW08]) |
 
 [Z25] Zhen, L. et al. (2025). *IISE Transactions*. https://doi.org/10.1080/24725854.2025.2468722

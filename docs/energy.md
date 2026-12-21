@@ -85,11 +85,11 @@ defaults (`defaults`), and the command line and the MCP tool say so too.
 
 | Kind | Busy W | Travel W | Idle W | Standby W | J per load | J per metre | J per lift |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| `conveyor` (W per metre of conveyor) | 40 | | 4 | 1 | 50 | | |
-| `shuttle` | 1,500 | | 100 | 40 | 2,000 | | |
-| `lift` (storage aisle lifts and vertical lifts) | 6,000 | | 300 | 120 | 15,000 | | |
+| `conveyor` (W per metre of conveyor) | 40 | | 20 | 1 | 50 | | |
+| `shuttle` | 1,500 | | 100 | 90 | 2,000 | | |
+| `lift` (storage aisle lifts and vertical lifts) | 6,000 | | 300 | 120 | 11,000 | | |
 | `vehicle` (AMRs, AGVs, forklifts) | 300 | 150 | 100 | 30 | | 400 | 6,000 |
-| `person` (a hand-held terminal) | 5 | 5 | 5 | 0 | | | |
+| `person` (a hand-held terminal) | 1 | 1 | 0.3 | 0 | | | |
 | `station` (W per place) | 500 | | 100 | 20 | | | |
 | `workstation` | 800 | | 200 | 30 | | | |
 | `sorter` | 8,000 | | 4,000 | 200 | 500 | | |

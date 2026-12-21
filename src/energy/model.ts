@@ -65,11 +65,11 @@ const BATTERY = new Set(['batteryKWh', 'chargeEfficiency']);
  * Conveyor watts are per metre of conveyor.
  */
 export const DEFAULT_ENERGY_FIGURES: Readonly<Record<EnergyKind, Readonly<Required<Omit<PowerFigures, 'batteryKWh' | 'chargeEfficiency'>> & Pick<PowerFigures, 'batteryKWh' | 'chargeEfficiency'>>>> = Object.freeze({
-  conveyor: { busy: 40, travel: 0, idle: 4, standby: 1, perLoad: 50, perMetre: 0, perLift: 0 },
-  shuttle: { busy: 1500, travel: 0, idle: 100, standby: 40, perLoad: 2000, perMetre: 0, perLift: 0 },
-  lift: { busy: 6000, travel: 0, idle: 300, standby: 120, perLoad: 15000, perMetre: 0, perLift: 0 },
+  conveyor: { busy: 40, travel: 0, idle: 20, standby: 1, perLoad: 50, perMetre: 0, perLift: 0 },
+  shuttle: { busy: 1500, travel: 0, idle: 100, standby: 90, perLoad: 2000, perMetre: 0, perLift: 0 },
+  lift: { busy: 6000, travel: 0, idle: 300, standby: 120, perLoad: 11000, perMetre: 0, perLift: 0 },
   vehicle: { busy: 300, travel: 150, idle: 100, standby: 30, perLoad: 0, perMetre: 400, perLift: 6000, batteryKWh: 24, chargeEfficiency: 0.85 },
-  person: { busy: 5, travel: 5, idle: 5, standby: 0, perLoad: 0, perMetre: 0, perLift: 0 },
+  person: { busy: 1, travel: 1, idle: 0.3, standby: 0, perLoad: 0, perMetre: 0, perLift: 0 },
   station: { busy: 500, travel: 0, idle: 100, standby: 20, perLoad: 0, perMetre: 0, perLift: 0 },
   workstation: { busy: 800, travel: 0, idle: 200, standby: 30, perLoad: 0, perMetre: 0, perLift: 0 },
   sorter: { busy: 8000, travel: 0, idle: 4000, standby: 200, perLoad: 500, perMetre: 0, perLift: 0 },

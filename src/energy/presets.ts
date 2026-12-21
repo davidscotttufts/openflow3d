@@ -30,8 +30,8 @@ const f = (busy: number, travel: number, idle: number, standby: number, perLoad:
 export const ENERGY_PRESETS: Readonly<Record<EnergyEnd, Readonly<{ kinds: Readonly<Record<EnergyKind, Figures>> }>>> = Object.freeze({
   low: Object.freeze({
     kinds: Object.freeze({
-      conveyor: f(20, 0, 4, 0.5, 25, 0, 0),
-      shuttle: f(750, 0, 50, 40, 1000, 0, 0),
+      conveyor: f(20, 0, 20, 0.5, 25, 0, 0),
+      shuttle: f(750, 0, 50, 45, 1000, 0, 0),
       lift: f(3000, 0, 150, 60, 10000, 0, 0),
       vehicle: { ...f(150, 100, 74, 15, 0, 200, 3000), batteryKWh: 24, chargeEfficiency: 0.95 },
       person: f(0.3, 0.3, 0.07, 0, 0, 0, 0),
@@ -46,10 +46,10 @@ export const ENERGY_PRESETS: Readonly<Record<EnergyEnd, Readonly<{ kinds: Readon
   high: Object.freeze({
     kinds: Object.freeze({
       conveyor: f(80, 0, 37, 2, 100, 0, 0),
-      shuttle: f(3000, 0, 200, 91, 4000, 0, 0),
-      lift: f(12000, 0, 600, 240, 15000, 0, 0),
+      shuttle: f(3000, 0, 200, 180, 4000, 0, 0),
+      lift: f(12000, 0, 600, 240, 12000, 0, 0),
       vehicle: { ...f(10000, 10000, 200, 60, 0, 800, 12000), batteryKWh: 24, chargeEfficiency: 0.7 },
-      person: f(5, 5, 5, 0, 0, 0, 0),
+      person: f(1.5, 1.5, 1.5, 0, 0, 0, 0),
       station: f(1000, 0, 200, 40, 0, 0, 0),
       workstation: f(1600, 0, 400, 60, 0, 0, 0),
       sorter: f(16000, 0, 8000, 400, 1000, 0, 0),

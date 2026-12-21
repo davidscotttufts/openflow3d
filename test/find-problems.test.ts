@@ -87,7 +87,12 @@ describe('findProblems', () => {
   }, 60_000);
 
   it('finds nothing where all goes well', () => {
-    expect(findProblems(read('person-to-goods'), read('person-to-goods-operations'), { seed: 1 }).problems).toEqual([]);
+    // With the 180 s setup a tour (the default since it was cited), the example's pickers are short-handed from 2:00.
+    const ops = read('person-to-goods-operations');
+    expect(findProblems(read('person-to-goods'), ops, { seed: 1 }).problems.map((p: Loose) => [p.kind, p.place, p.from])).toEqual([['short-handed', 'picks', 7200]]);
+    // With a 20 s setup there is nothing to find.
+    for (const p of ops.pickAreas) p.setupTime = 20;
+    expect(findProblems(read('person-to-goods'), ops, { seed: 1 }).problems).toEqual([]);
     expect(() => findProblems(read('person-to-goods'), undefined, { seeds: 3 } as Loose)).toThrow(/seeds/);
   }, 60_000);
 });

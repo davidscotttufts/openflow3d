@@ -129,8 +129,9 @@ export interface PickAreaSpec {
   crewSkill?: string;
   /** Seconds per line, at its place. Default 12. */
   pickTime?: Dist;
-  /** Seconds at the desk before and after a tour. Default 20 each. */
+  /** Seconds at the desk before a tour. Default 180. */
   setupTime?: number;
+  /** Seconds at the desk after a tour. Default 20. */
   dropTime?: number;
   /** [x, z] offset where tours start and end. Default [-2, 0]. */
   desk?: [number, number];

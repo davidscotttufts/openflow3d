@@ -10,7 +10,7 @@
         "boardTime": 15
       },
       "battery": {
-        "runtime": 14400,
+        "runtime": 18000,
         "chargeTime": 5400,
         "chargers": [
           "p1",
