@@ -57,6 +57,8 @@ const pages = [
   ['ROADMAP.md', 'roadmap.html', 'Roadmap'],
   ['CHANGELOG.md', 'changelog.html', 'Changelog'],
   ['CONTRIBUTING.md', 'contributing.html', 'Contributing'],
+  ['docs/support.md', 'support.html', 'Support'],
+  ['SECURITY.md', 'security.html', 'Security and verifying releases'],
 ];
 const known = new Map(pages.map(([src, html]) => [src, html]));
 for (const f of readdirSync(join(root, 'docs'))) if (f.endsWith('.md') && !known.has(`docs/${f}`)) console.warn(`docs/${f} is not in the docs site menu`);
