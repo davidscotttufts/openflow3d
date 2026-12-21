@@ -96,6 +96,7 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
   - Films: a shot that begins before the blend into the one before it is over moves on from where the camera is, instead of jumping. A film can be disposed after its view, and then still frees everything.
   - `inspect`, `<Inspector>`, `positionOf`, `plannedPath`, `follow` and `taskLabels` also take a person's id as the 3D view has it (`pickers/member/0`).
   - New texts to translate: `chart` in the strings of `<GanttChart>`, for screen readers, and `locale` in those of `<PlanChart>`, for its numbers. `handoverPage` keeps the English for names left out of a group instead of printing "undefined", and refuses a text that is none.
+- **Fixes from grading round 10, tools docs and tests:** docs/sizing.md shows the output `size` gives now (306.7 units an hour, not 301.5). New tests guard two checks that grading could remove unnoticed: the `<` escape in a built page's data, and the CLI's refusal of a seed given twice.
 - **Fixes from grading round 10, layout import:**
   - A conveyor feeds the nearest station in reach, and a station feeds the nearest conveyor that starts next to it; it was the first drawn, so two lines side by side could cross over.
   - A conveyor ending where two or more start now feeds them all, and one starting on the side of another branches off it (the other is split there). Both had an invented source instead. The import warns that loads with no destination all take the first.
