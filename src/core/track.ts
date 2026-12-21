@@ -870,12 +870,28 @@ export class Track implements FlowNode {
       for (const e of this.exits) if (e instanceof Track && !this.clearOfLanding(front, e, load, target)) return false;
       return true;
     }
-    const next = this.nextFor(front);
+    // With a custom router the exit isn't known ahead (nextFor gives null): one exit is the one it takes; with more,
+    // keep clear of each, as above. Skipping the check let the load behind lean over a sharp turn's landing and lock it.
+    const next = this.nextFor(front) ?? (this.exits.length === 1 ? this.exits[0] : null);
+    if (!next && this.router) {
+      for (const e of this.exits) if (e instanceof Track && !this.clearOfLanding(front, e, load, target)) return false;
+      return true;
+    }
     return !(next instanceof Track) || this.clearOfLanding(front, next, load, target);
   }
 
   /** `clearOfTurn` for one exit. */
   private clearOfLanding(front: Load, next: Track, load: Load, target: number): boolean {
+    // Turning onto the exit at more than 90°, this load can lean over the exit ahead of its start, where the front load
+    // goes once it has landed: the hand-over then waits for this load (feederInTheWay), which waits behind the front one,
+    // for ever. Keep out of that, by the hand-over's own test, unless it was in the way already.
+    if (this.leansOver(next, load, front)) {
+      const z = this.exitZone(next, load, front, target);
+      if (z !== Infinity && z > 0) {
+        const was = this.exitZone(next, load, front, load.s);
+        if (!(was !== Infinity && was > 0)) return false;
+      }
+    }
     const end = this.path.pointAt(this.path.length, _at);
     const land = next.path.pointAt(0, _from);
     // Same heading at the junction: the front load lands where it stands, ahead of this one.

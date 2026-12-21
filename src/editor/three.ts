@@ -755,7 +755,14 @@ export function mountLayoutEditor(container: HTMLElement, options: LayoutEditorO
     }
     model.commit();
     if (d.kind === 'end') {
-      for (const c of model.history.at(-1)?.edits ?? []) if (c.op === 'connect') announce(t.connected(c.from, c.to));
+      // Only the joins that hold where the end was dropped (one made on the way and taken back is not news).
+      const now = new Set(model.connections().map((c) => `${c.from}\n${c.to}`));
+      const said = new Set<string>();
+      for (const c of model.history.at(-1)?.edits ?? []) {
+        if (c.op !== 'connect') continue;
+        const k = `${c.from}\n${c.to}`;
+        if (now.has(k) && !said.has(k)) said.add(k), announce(t.connected(c.from, c.to));
+      }
     } else if (d.kind === 'move' && (d.moved[0] || d.moved[1])) {
       const a = model.shapes().find((s) => s.id === d.id)?.anchor;
       if (a) announce(t.moved(d.id, a[0], a[1]));
