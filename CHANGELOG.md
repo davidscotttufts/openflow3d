@@ -96,6 +96,16 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
   - Films: a shot that begins before the blend into the one before it is over moves on from where the camera is, instead of jumping. A film can be disposed after its view, and then still frees everything.
   - `inspect`, `<Inspector>`, `positionOf`, `plannedPath`, `follow` and `taskLabels` also take a person's id as the 3D view has it (`pickers/member/0`).
   - New texts to translate: `chart` in the strings of `<GanttChart>`, for screen readers, and `locale` in those of `<PlanChart>`, for its numbers. `handoverPage` keeps the English for names left out of a group instead of printing "undefined", and refuses a text that is none.
+- **Fixes from grading round 11, scenarios and tools:**
+  - `validate --strict` and `run --strict` refuse a KPI on a counter or statistic that its node's type never records, such as `consumed` on a station; it read 0. Any name a run really records is still accepted, and so is any name under a node of another type (a track, a lift).
+  - A bad `choice` list for `demand[].lines` is a validation issue, not a crash.
+  - Layout import gives a loop that only feeds itself, such as a loop with a spur, one source, as it did a loop without one; it had none, so nothing moved.
+  - Layout import moves a conveyor's end onto the start it is joined to (within `snap`, 0.5 m), so loads don't jump the gap; its own `check` warned about it. Documented in docs/import.md.
+  - `models add --models` refuses a file none of whose keys is a model slot, such as a proof, and leaves it as it was.
+  - `check --duration` shorter than half a step is refused, as `run` refuses it.
+  - `verify` of a proof made with another build of the same version says so, instead of "it names 1.0.0-rc.8; this is 1.0.0-rc.8".
+  - No false "ends where … starts" warning on a loop of two tracks: the check now waits until a track is connected (a regression from round 10).
+  - Docs: the station sample in docs/import.md is within reach of its conveyor; the cookbook's stations-along-line figures are those of the default streams.
 - **Fixes from grading round 10, schema nits:** the validator refuses a `$schema` that isn't a string, as the JSON Schema does; the JSON Schema refuses `{ "const": -3 }` for a time or a count, as the validator does (a truck's `late` may still be below 0).
 - **Fixes from grading round 10, shipping:** a truck of a shipping plan that is still loading after its `leaveBy` (or after it docked, if later) no longer takes orders staged for it after then; they wait for another truck, as the docs say. Late trucks kept taking orders while they loaded, and so left later still. New optional `DoorPlan.stagedAfterCutoff`. The bundled examples' results are unchanged.
 - **Tests from grading round 10, handover:** the handover's task order is pinned: most pressing kind first, tasks of one kind soonest first, and doors down at once in door order. Reversing the list part-way could go unnoticed.

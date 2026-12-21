@@ -25,5 +25,12 @@ it('a reference run that ends elsewhere names a proof made with another version 
   p.digest = proofDigest(p);
   const v = verifyProof(line, p);
   expect(v.ok).toBe(false);
-  expect(v.problems.join(' ')).toMatch(/ended in a different state here .*made with another version or build of openflow3d \(it names .*; this is .*\): make it again with this one/);
+  // Same version named (round 11): another build of it, not "it names 1.0.0-rc.8; this is 1.0.0-rc.8".
+  expect(v.problems.join(' ')).toMatch(/ended in a different state here .*made with another build of openflow3d \S+ \(a build of main between releases keeps the release's version\): make it again with this one/);
+  expect(v.problems.join(' ')).not.toMatch(/it names/);
+  // Another version named.
+  p.engine = '0.9.0';
+  p.digest = proofDigest(p);
+  const w = verifyProof(line, p);
+  expect(w.problems.join(' ')).toMatch(/made with another version of openflow3d \(it names 0\.9\.0; this is .*\): make it again with this one/);
 });
