@@ -1,0 +1,121 @@
+// JSON Schema of the bridge map (schema/bridge-map-v1.json, written by
+// `npm run scenarios`). validateBridgeMap checks the same and more (word order
+// only for two-register types, a bit within the value); keep the two in step.
+import { CONTROLLER_LIMITS, EQUIPMENT_STATES, STATION_STATES } from '../messages.js';
+import { BRIDGE_LIMITS, MODBUS_TABLES, MODBUS_TYPES, WORD_ORDERS } from './bridge-map.js';
+
+const id = { type: 'string', minLength: 1, maxLength: CONTROLLER_LIMITS.idLength };
+const nameText = { type: 'string', minLength: 1, maxLength: BRIDGE_LIMITS.nameLength };
+const seconds = (min: number, max: number, description: string) => ({ type: 'number', minimum: min, maximum: max, description });
+
+const modbusAddress = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['table', 'address'],
+  description: 'Where a value is on a Modbus TCP server.',
+  properties: {
+    unit: { type: 'integer', minimum: 0, maximum: 255, description: 'Unit id (slave id). Default 1.' },
+    table: { enum: [...MODBUS_TABLES], description: 'coil (FC1), discrete (FC2), holding (FC3) or input (FC4).' },
+    address: { type: 'integer', minimum: 0, maximum: 65535, description: 'Address from 0: the offset in the request, not a 40001-style number.' },
+    type: { enum: [...MODBUS_TYPES], description: 'bit (coils and discrete inputs), uint16 (default for registers), int16, or two registers as uint32, int32, float32.' },
+    order: { enum: [...WORD_ORDERS], description: 'Byte order of a two-register value, A most significant: ABCD (default, high word first), CDAB (low word first), BADC, DCBA.' },
+  },
+};
+
+const pubsubField = {
+  type: 'object',
+  additionalProperties: false,
+  description: 'Which OPC UA PubSub field (JSON, Part 14) holds the value. Matched on what is given.',
+  oneOf: [{ required: ['field'] }, { required: ['nodeId'] }],
+  properties: {
+    publisher: { ...nameText, description: 'PublisherId, compared as text.' },
+    writerGroup: { ...nameText, description: 'WriterGroupName.' },
+    dataSetWriter: { oneOf: [{ type: 'integer', minimum: 0, maximum: 65535 }, nameText], description: 'DataSetWriterId (a number) or DataSetWriterName (text).' },
+    field: { ...nameText, description: "The field's name in the Payload." },
+    nodeId: { ...nameText, description: 'Or the node id the field is published from (a field of that name, or one whose metadata carries it).' },
+  },
+};
+
+const codes = (values: unknown, description: string) => ({ type: 'object', description, propertyNames: { minLength: 1, maxLength: CONTROLLER_LIMITS.idLength }, additionalProperties: values });
+
+const point = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['kind'],
+  allOf: [{ oneOf: [{ required: ['tag'] }, { required: ['node'] }, { required: ['counter'] }] }, { oneOf: [{ required: ['modbus'] }, { required: ['opcua'] }] }],
+  properties: {
+    kind: { enum: ['state', 'station', 'occupancy', 'counter'], description: 'The controller message it becomes.' },
+    tag: { ...id, description: 'A tag in the controller mapping.' },
+    node: { ...id, description: 'Or a scenario id.' },
+    counter: { ...id, description: 'Or, for kind counter, a counter name.' },
+    modbus: modbusAddress,
+    opcua: pubsubField,
+    bit: { type: 'integer', minimum: 0, maximum: 31, description: 'Pick one bit (0 least significant) out of a whole-number value.' },
+    scale: { type: 'number', description: 'value = raw × scale + offset. Default 1.' },
+    offset: { type: 'number', description: 'Default 0.' },
+    invert: { type: 'boolean', description: 'Occupancy: 0 means occupied.' },
+    states: codes({ enum: [...new Set<string>([...EQUIPMENT_STATES, ...STATION_STATES])] }, 'Value codes → states ("3": "faulted"). Without one, the code is sent as it is.'),
+    reason: {
+      type: 'object',
+      additionalProperties: false,
+      description: 'State and station: where the reason (fault code) is read.',
+      oneOf: [{ required: ['modbus'] }, { required: ['opcua'] }],
+      properties: {
+        modbus: modbusAddress,
+        opcua: pubsubField,
+        none: { oneOf: [{ type: 'number' }, { type: 'string', maxLength: CONTROLLER_LIMITS.idLength }], description: 'The value meaning no reason. Default 0.' },
+        reasons: codes({ type: 'string', maxLength: CONTROLLER_LIMITS.reasonLength }, 'Codes → text. Without one, the code is sent as it is.'),
+      },
+    },
+  },
+};
+
+/** JSON Schema of a bridge map (schema/bridge-map-v1.json). */
+export const bridgeMapJsonSchema = {
+  $schema: 'https://json-schema.org/draft/2020-12/schema',
+  $id: 'https://github.com/davidscotttufts/openflow3d/schema/bridge-map-v1.json',
+  title: 'openflow3d controller bridge map',
+  description: 'Which Modbus TCP address or OPC UA PubSub field is which tag, and how to decode it into controller messages (docs/live-bridges.md).',
+  type: 'object',
+  additionalProperties: false,
+  required: ['version', 'source', 'points'],
+  properties: {
+    $schema: { type: 'string' },
+    version: { const: 1 },
+    name: { type: 'string' },
+    source: { ...id, description: 'The source of every message the bridge makes.' },
+    heartbeat: seconds(0, 86400, 'Seconds between re-sending every value. Default 0 (off).'),
+    modbus: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['host'],
+      description: 'Where to poll, for points read over Modbus TCP. Read-only: function codes 1 to 4.',
+      properties: {
+        host: { type: 'string', minLength: 1, maxLength: 253 },
+        port: { type: 'integer', minimum: 1, maximum: 65535, description: 'Default 502.' },
+        every: seconds(0.01, 3600, 'Seconds between polls. Default 1.'),
+        timeout: seconds(0.01, 60, 'Seconds to wait for each reply. Default 1.'),
+        timeoutsBeforeReconnect: { type: 'integer', minimum: 1, maximum: 1000, description: 'Default 3.' },
+        maxRegisters: { type: 'integer', minimum: 1, maximum: BRIDGE_LIMITS.registersPerRequest, description: 'Registers per request. Default 125.' },
+        maxBits: { type: 'integer', minimum: 1, maximum: BRIDGE_LIMITS.bitsPerRequest, description: 'Coils or inputs per request. Default 2000.' },
+        gap: { type: 'integer', minimum: 0, maximum: BRIDGE_LIMITS.registersPerRequest, description: 'Unused addresses a request may read across. Default 0.' },
+        retry: {
+          type: 'object',
+          additionalProperties: false,
+          properties: { min: seconds(0.01, 3600, 'Default 0.5.'), max: seconds(0.01, 3600, 'Default 30.') },
+        },
+      },
+    },
+    opcua: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['url', 'topics'],
+      description: 'Where to subscribe, for points read from OPC UA PubSub JSON over MQTT.',
+      properties: {
+        url: { type: 'string', pattern: '^wss?://' },
+        topics: { type: 'array', minItems: 1, items: { type: 'string', minLength: 1 } },
+      },
+    },
+    points: { type: 'array', minItems: 1, maxItems: BRIDGE_LIMITS.points, items: point },
+  },
+};
