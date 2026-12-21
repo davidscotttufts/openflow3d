@@ -135,6 +135,14 @@ In a page without a bundler, load `openflow3d-tools.js` after `openflow3d.js`
 Not imported yet: storage aisles, sorters and fleets. Add them to the scenario by
 hand, or in code after `layoutToScenario`.
 
+## From a building model (IFC)
+
+A building model in IFC gives the building to lay out in, rather than the
+conveyors: `openflow3d import-ifc building.ifc -o layout.json` writes a layout
+with the walls, columns, racks, doors (dock doors marked), rooms and storeys
+beside it, and `--backdrop building.glb` the building in 3D. See
+[building import from IFC](ifc.md).
+
 ## From a planning tool's conveyor graph
 
 Planning and CAD tools often export conveyors as loose pieces: in any order,

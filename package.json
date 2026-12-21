@@ -104,6 +104,10 @@
       "types": "./dist/share/index.d.ts",
       "import": "./dist/share/index.js"
     },
+    "./ifc": {
+      "types": "./dist/ifc/index.d.ts",
+      "import": "./dist/ifc/index.js"
+    },
     "./standalone/*": "./dist/standalone/*"
   },
   "files": [
@@ -179,12 +183,14 @@
     "three": "^0.187.0",
     "tsx": "^4.23.15",
     "typescript": "^5.6.0",
-    "vitest": "^3.2.0"
+    "vitest": "^3.2.0",
+    "web-ifc": "0.0.79"
   },
   "peerDependencies": {
     "@react-three/fiber": ">=8",
     "react": ">=18",
-    "three": ">=0.167.0"
+    "three": ">=0.167.0",
+    "web-ifc": "0.0.79"
   },
   "peerDependenciesMeta": {
     "three": {
@@ -194,6 +200,9 @@
       "optional": true
     },
     "@react-three/fiber": {
+      "optional": true
+    },
+    "web-ifc": {
       "optional": true
     }
   },

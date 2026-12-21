@@ -185,6 +185,11 @@ Usage:
                                re-imports (from DXF handles), index numbers them conveyor1, station1…
   openflow3d import <plan.dxf> --list-layers
                                the drawing's layers with entity counts, and which ones the patterns match
+  openflow3d import-ifc <building.ifc> -o <layout.json> [--backdrop backdrop.glb] [--max-triangles n]
+                   [--origin auto|keep|x,y,z] [--max-mb n] [--max-seconds s]
+                               a building model (IFC2x3 or IFC4) as a layout: walls, columns and racks as obstacles,
+                               doors (dock doors marked), spaces as named zones, storeys; --backdrop writes the building
+                               in 3D; needs the optional package web-ifc (docs/ifc.md)
   openflow3d assets inspect <model.glb>... [--json]
                                size, bounds, units and up-axis guess, base and origin, and the models.json fix
   openflow3d models add <slot> <model.glb> [--models models.json] [--scenario s.json] [--scale n | --units mm|cm|in|m] [--up y|z]
@@ -200,7 +205,7 @@ Errors are one line (or a list of scenario problems); --debug adds the stack tra
 
 const args = process.argv.slice(2);
 const cmd = args.shift();
-const COMMANDS = ['validate', 'run', 'check', 'compare', 'prove', 'verify', 'size', 'equip', 'schema', 'build', 'import', 'assets', 'models', 'deliver', 'energy', 'import-operations', 'forecast-trucks', 'plan-actual', 'handover', 'work-by-hour', 'try-changes', 'why-late', 'delay-impact', 'find-problems', 'maintenance', 'live-bridge', 'help'];
+const COMMANDS = ['validate', 'run', 'check', 'compare', 'prove', 'verify', 'size', 'equip', 'schema', 'build', 'import', 'import-ifc', 'assets', 'models', 'deliver', 'energy', 'import-operations', 'forecast-trucks', 'plan-actual', 'handover', 'work-by-hour', 'try-changes', 'why-late', 'delay-impact', 'find-problems', 'maintenance', 'live-bridge', 'help'];
 if (cmd === '--version' || cmd === '-v' || cmd === 'version') {
   if (args.length) fail(`${cmd} takes no arguments (got ${args.join(' ')})`);
   // A clone of main prints the same version as the npm release it follows, but can do more: say which it is.
@@ -223,7 +228,7 @@ const setFlag = (key, value) => {
   if (key in flags) fail(`--${key === 'out' ? 'o' : key} is given twice; give it once`);
   flags[key] = value;
 };
-const KNOWN = new Set([...BOOL, 'out', 'duration', 'seed', 'every', 'csv', 'history', 'states', 'activities', 'arrivals', 'models', 'title', 'strings', 'lighting', 'heat', 'speed', 'budget', 'target', 'scale', 'process', 'rate', 'conveyor-layer', 'station-layer', 'simplify', 'seeds', 'warmup', 'ids', 'scenario', 'units', 'up', 'streams', 'reference', 'equipment', 'proof', 'demand', 'max-utilisation', 'max-stations', 'hours', 'page', 'use', 'ledger', 'handle', 'rehandle', 'pallet-move', 'tolerance', 'rule', 'support-tolerance', 'cinema', 'assets', 'operations', 'trucks', 'orders', 'start', 'docks', 'area', 'now', 'ahead', 'until', 'changes', 'truck', 'delay', 'arrives', 'jobs', 'days', 'model', 'carbon', 'price', 'map', 'controller-map', 'mode', 'replay', 'modbus', 'mqtt']);
+const KNOWN = new Set([...BOOL, 'out', 'duration', 'seed', 'every', 'csv', 'history', 'states', 'activities', 'arrivals', 'models', 'title', 'strings', 'lighting', 'heat', 'speed', 'budget', 'target', 'scale', 'process', 'rate', 'conveyor-layer', 'station-layer', 'simplify', 'seeds', 'warmup', 'ids', 'scenario', 'units', 'up', 'streams', 'reference', 'equipment', 'proof', 'demand', 'max-utilisation', 'max-stations', 'hours', 'page', 'use', 'ledger', 'handle', 'rehandle', 'pallet-move', 'tolerance', 'rule', 'support-tolerance', 'cinema', 'assets', 'operations', 'trucks', 'orders', 'start', 'docks', 'area', 'now', 'ahead', 'until', 'changes', 'truck', 'delay', 'arrives', 'jobs', 'days', 'model', 'carbon', 'price', 'map', 'controller-map', 'mode', 'replay', 'modbus', 'mqtt', 'backdrop', 'max-triangles', 'origin', 'max-mb', 'max-seconds']);
 // An option's value is the next argument, unless that is another option: `--csv --json` is --csv without
 // its value (an error), not a file named "--json".
 const valueAfter = (i, name) => (args[i + 1] === undefined || args[i + 1].startsWith('--') ? fail(`${name} needs a value${name === '-o' ? ' (the file to write)' : ''}`) : args[i + 1]);
@@ -268,6 +273,7 @@ const FOR = {
   schema: [],
   build: ['operations', 'cinema', 'assets', 'proof', 'equipment', 'out', 'models', 'title', 'strings', 'lighting', 'heat', 'speed', 'plan', 'dark', 'bottlenecks', 'budget', 'strict', 'target'],
   import: ['out', 'scale', 'process', 'rate', 'conveyor-layer', 'station-layer', 'ids', 'list-layers'],
+  'import-ifc': ['out', 'backdrop', 'max-triangles', 'origin', 'max-mb', 'max-seconds'],
   'assets inspect': ['json'],
   'assets optimize': ['simplify', 'ktx2', 'keep-names'],
   'models add': ['models', 'scenario', 'scale', 'units', 'up'],
@@ -279,7 +285,7 @@ if (FOR[usedBy])
   for (const k of Object.keys(flags))
     if (k !== 'debug' && !FOR[usedBy].includes(k)) fail(`--${k === 'out' ? 'o' : k} does not apply to ${usedBy}${k === 'every' ? ' (it sets the --csv interval of run)' : ''} (see openflow3d --help)`);
 // Flags that must be > 0 (not just ≥ 0), and upper bounds.
-const POSITIVE = new Set(['duration', 'every', 'scale', 'budget', 'speed', 'simplify', 'demand', 'max-utilisation', 'max-stations', 'hours']);
+const POSITIVE = new Set(['duration', 'every', 'scale', 'budget', 'speed', 'simplify', 'demand', 'max-utilisation', 'max-stations', 'hours', 'max-triangles', 'max-mb', 'max-seconds']);
 // --scale is metres per drawing unit (import) or the model's scale (models add): micrometres to 10 km either way.
 const MAX = { tolerance: 0.1, 'support-tolerance': 0.1, handle: 86_400, rehandle: 86_400, 'pallet-move': 86_400, duration: SCENARIO_LIMITS.maxDuration, seed: SCENARIO_LIMITS.maxSeed, simplify: 1, rate: SCENARIO_LIMITS.maxRate, scale: 10_000, warmup: SCENARIO_LIMITS.maxDuration, every: SCENARIO_LIMITS.maxDuration, process: SCENARIO_LIMITS.maxDuration };
 const MIN = { scale: 0.000001 };
@@ -299,7 +305,7 @@ const num = (k) => {
   return v;
 };
 // Every number given is checked now, whether or not this run reads it.
-for (const k of ['duration', 'seed', 'every', 'budget', 'speed', 'scale', 'process', 'rate', 'simplify', 'warmup', 'demand', 'max-utilisation', 'max-stations', 'hours', 'handle', 'rehandle', 'pallet-move', 'tolerance', 'support-tolerance']) num(k);
+for (const k of ['duration', 'seed', 'every', 'budget', 'speed', 'scale', 'process', 'rate', 'simplify', 'warmup', 'demand', 'max-utilisation', 'max-stations', 'hours', 'handle', 'rehandle', 'pallet-move', 'tolerance', 'support-tolerance', 'max-triangles', 'max-mb', 'max-seconds']) num(k);
 if (flags.every !== undefined && flags.csv === undefined && cmd !== 'work-by-hour' && cmd !== 'energy') fail('--every sets how often --csv records the KPIs; give --csv too');
 if (flags.target !== undefined && flags.target !== 'openwop-plugin') fail(`--target must be openwop-plugin, not "${flags.target}" (leave it out for a scene page)`);
 
@@ -644,6 +650,12 @@ switch (cmd) {
       const dxfOnly = ['scale', 'conveyor-layer', 'station-layer', 'ids'].filter((k) => flags[k] !== undefined);
       if (dxfOnly.length) fail(`${f}: ${dxfOnly.map((k) => `--${k}`).join(', ')} ${dxfOnly.length === 1 ? 'reads' : 'read'} a DXF drawing; a JSON layout is in metres, so scale its points and name its pieces in the file`);
       layout = read(f);
+      // A layout from import-ifc carries the building beside it: the scenario is made from its conveyors and stations.
+      if (layout && typeof layout === 'object' && !Array.isArray(layout) && 'building' in layout) {
+        const { building, ...rest } = layout;
+        if (!rest.conveyors?.length && !rest.stations?.length) fail(`${f}: no conveyors or stations yet: it holds a building from import-ifc; add conveyors and stations to it first`);
+        layout = rest;
+      }
     }
     if (!layout || typeof layout !== 'object' || Array.isArray(layout)) fail(`${f}: a layout must be a JSON object { conveyors: [{ points: [[x, y], ...] }], stations: [{ at: [x, y] }] }`);
     if (!layout.conveyors?.length && !layout.stations?.length) fail(`${f}: no conveyors or stations found (check the layer names: --conveyor-layer, --station-layer)`);
@@ -1735,6 +1747,17 @@ switch (cmd) {
     }
     // Not process.exit: that can cut off a long --json written to a pipe.
     if (!r.conservation.ok) process.exitCode = 1;
+    break;
+  }
+  case 'import-ifc': {
+    const syntax = 'import-ifc <building.ifc> -o <layout.json> [--backdrop backdrop.glb]';
+    if (files.length !== 1) usage(`give one IFC file${files.length ? `, not ${files.length}` : ''}`, syntax);
+    if (!flags.out) usage('give -o <layout.json> for the layout', syntax);
+    if (!/\.ifc$/i.test(files[0])) usage(`${files[0]} is not an .ifc file${/\.ifczip$/i.test(files[0]) ? ' (unzip the .ifczip first)' : /\.ifcxml$/i.test(files[0]) ? ' (IFC-XML is not read: export IFC, the .ifc text form)' : ''}`, syntax);
+    if (flags.backdrop !== undefined && !/\.glb$/i.test(flags.backdrop)) fail(`--backdrop writes a binary glTF: give a .glb file, not ${flags.backdrop}`);
+    noClobber([['the IFC file', files[0]]], [['-o', flags.out], ['--backdrop', flags.backdrop]]);
+    const { importIfcCommand } = await import('./import-ifc.mjs');
+    await importIfcCommand({ file: files[0], flags, fail, num });
     break;
   }
   case 'live-bridge': {

@@ -8915,5 +8915,178 @@
     "Vec3": [
       "[number, number, number]"
     ]
+  },
+  "./ifc": {
+    "backdropGlb": [
+      "(backdrop: IfcBackdrop) => Uint8Array"
+    ],
+    "backdropObject": [
+      "(backdrop: IfcBackdrop, THREE: BackdropThree) => ThreeNS.Group"
+    ],
+    "BackdropThree": [
+      "{ Group: typeof ThreeNS.Group; Mesh: typeof ThreeNS.Mesh; MeshStandardMaterial: typeof ThreeNS.MeshStandardMaterial; InstancedMesh: typeof ThreeNS.InstancedMesh; BufferGeometry: typeof ThreeNS.BufferGeometry; BufferAttribute: typeof ThreeNS.BufferAttribute; Matrix4: typeof ThreeNS.Matrix4; readonly DoubleSide: 2; }"
+    ],
+    "BuildingDoor": [
+      "along: [number, number]",
+      "at: [number, number]",
+      "dock: boolean",
+      "dockBy?: \"size\" | \"name\" | \"operation\"",
+      "height: number",
+      "id: string",
+      "name?: string",
+      "operation?: string",
+      "outward: [number, number]",
+      "sill: number",
+      "storey?: string",
+      "type?: string",
+      "width: number"
+    ],
+    "BuildingIssue": [
+      "field: string",
+      "id: string",
+      "message: string",
+      "path: string",
+      "severity: \"warning\""
+    ],
+    "BuildingIssueOptions": [
+      "dockReach?: number"
+    ],
+    "buildingIssues": [
+      "(scenario: ScenarioSpec, building: BuildingPlan, opts?: BuildingIssueOptions) => BuildingIssue[]"
+    ],
+    "BuildingObstacle": [
+      "bottom: number",
+      "id: string",
+      "kind: \"stair\" | \"other\" | \"wall\" | \"rack\" | \"column\"",
+      "name?: string",
+      "outlines: [number, number][][]",
+      "storey?: string",
+      "top: number"
+    ],
+    "BuildingPlan": [
+      "bounds: { min: [number, number]; max: [number, number]; }",
+      "doors: BuildingDoor[]",
+      "obstacles: BuildingObstacle[]",
+      "storeys: BuildingStorey[]",
+      "zones: BuildingZone[]"
+    ],
+    "BuildingStorey": [
+      "elevation: number",
+      "id: string",
+      "name: string"
+    ],
+    "BuildingZone": [
+      "area: number",
+      "floor: number",
+      "height: number",
+      "id: string",
+      "name: string",
+      "number?: string",
+      "outline: [number, number][]",
+      "storey?: string"
+    ],
+    "IFC_KINDS": [
+      "readonly IfcKind[]"
+    ],
+    "IFC_LIMITS": [
+      "maxBytes: number",
+      "maxElements: 200000",
+      "maxSeconds: 300"
+    ],
+    "IfcBackdrop": [
+      "bounds: { min: [number, number, number]; max: [number, number, number]; }",
+      "boxed: number",
+      "dropped: number",
+      "meshes: IfcBackdropMesh[]",
+      "sourceTriangles: number",
+      "triangles: number"
+    ],
+    "IfcBackdropMesh": [
+      "color: [number, number, number]",
+      "indices: Uint32Array<ArrayBuffer>",
+      "instances?: Float64Array<ArrayBuffer>",
+      "kind: IfcKind",
+      "name: string",
+      "normals: Float32Array<ArrayBuffer>",
+      "opacity: number",
+      "positions: Float32Array<ArrayBuffer>"
+    ],
+    "IfcBackdropOptions": [
+      "instancing?: boolean",
+      "kinds?: IfcKind[]",
+      "maxTriangles?: number",
+      "plainColours?: boolean"
+    ],
+    "IfcChunkReader": [
+      "read: (offset: number, length: number) => Uint8Array",
+      "size: number"
+    ],
+    "IfcGeoreference": [
+      "crs?: string",
+      "eastings?: number",
+      "elevation?: number",
+      "height?: number",
+      "latitude?: number",
+      "longitude?: number",
+      "northings?: number",
+      "rotation?: number",
+      "scale?: number"
+    ],
+    "IfcImport": [
+      "backdrop?: IfcBackdrop",
+      "counts: { elements: number; spaces: number; doors: number; triangles: number; }",
+      "georeference?: IfcGeoreference",
+      "layout: IfcLayout",
+      "offset: [number, number, number]",
+      "schema: string",
+      "unit: { name: string; metres: number; }",
+      "warnings: string[]"
+    ],
+    "IfcImportOptions": [
+      "backdrop?: boolean",
+      "backdropOptions?: IfcBackdropOptions",
+      "cutHeight?: number",
+      "dockDoors?: { names?: RegExp; rollingMinWidth?: number; minWidth?: number; minHeight?: number; }",
+      "maxBytes?: number",
+      "maxElements?: number",
+      "maxSeconds?: number",
+      "onProgress?: (p: IfcProgress) => void",
+      "onWarning?: (message: string) => void",
+      "origin?: [number, number, number] | \"auto\" | \"keep\"",
+      "rackNames?: RegExp",
+      "wasmPath?: string",
+      "webIfc?: WebIfcModule"
+    ],
+    "IfcKind": [
+      "\"stair\" | \"other\" | \"door\" | \"wall\" | \"roof\" | \"rack\" | \"beam\" | \"slab\" | \"column\" | \"window\""
+    ],
+    "IfcLayout": [
+      "building: BuildingPlan",
+      "conveyors: { id?: string; points: [number, number][]; speed?: number; }[]",
+      "stations: { id?: string; at: [number, number]; yaw?: number; processTime?: number; }[]"
+    ],
+    "IfcProgress": [
+      "done: number",
+      "phase: \"open\" | \"plan\" | \"geometry\" | \"backdrop\"",
+      "total: number"
+    ],
+    "IfcReaderMissingError": [
+      "new (cause?: unknown) => IfcReaderMissingError",
+      "message: string",
+      "name: string",
+      "stack?: string"
+    ],
+    "IfcSource": [
+      "string | ArrayBuffer | Uint8Array<ArrayBuffer> | IfcChunkReader"
+    ],
+    "importIfc": [
+      "(source: IfcSource, opts?: IfcImportOptions) => Promise<IfcImport>"
+    ],
+    "WEB_IFC_VERSION": [
+      "\"0.0.79\""
+    ],
+    "WebIfcModule": [
+      "IfcAPI: new () => WebIfcApi"
+    ]
   }
 }

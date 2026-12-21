@@ -43,6 +43,7 @@ const pages = [
   ['docs/share.md', 'share.html', 'Watching together (shared viewing)'],
   ['docs/react.md', 'react.html', 'React and react-three-fiber'],
   ['docs/import.md', 'import.html', 'Importing a layout'],
+  ['docs/ifc.md', 'ifc.html', 'Building import from IFC'],
   ['docs/editor.md', 'editor.html', 'Layout editor'],
   ['docs/cookbook/README.md', 'cookbook.html', 'Scenario cookbook'],
   ['docs/live.md', 'live.html', 'Live data (VDA 5050, MQTT)'],
