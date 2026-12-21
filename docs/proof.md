@@ -20,7 +20,7 @@ openflow3d build plant.json -o plant.html --proof plant.proof.json
 | **Determinism** | The reference run made twice, with the same fingerprint |
 | **Checks, every seed** | Validation, KPI wiring, reachability and time step; then on every seed: loads conserved, Little's law, no growing backlog, no arrivals turned away, utilisation in range, every station and sink used. A check that fails on one seed of five is reported with that seed. "Loads conserved" counts every load by where it is (see below) |
 | **Figures** | Each KPI's mean over the seeds with its 95% confidence interval, and a warning when the interval is wider than ±10% of the mean |
-| **Reference checks** | Figures worked out from the scenario alone, without the engine: the arrivals the sources are set to make, and for each station the work its process time allows (the utilisation law for a single-place station, a capacity bound for the rest) |
+| **Reference checks** | Figures worked out from the scenario alone, without the engine: the arrivals the sources are set to make, and for each station the work its process time allows (the utilisation law for a single-place station, a capacity bound for the rest). Their tolerances grow with how much the intervals and process times vary, and a `normal` is taken at its mean as drawn (clamped at 0) |
 | **Outside figures** | Optional: KPIs compared with figures you supply from another simulator, a spreadsheet or a measurement (`--reference`) |
 | **Equipment** | When nodes take their values from [equipment records](equipment-records.md): which record, which version, and whether its figures are measured, from a data sheet or an estimate |
 | **Engine self-test** | Two small models with known answers, run on the machine that wrote the proof: a deterministic line (exact) and an M/M/1 queue at 80% load |
@@ -126,7 +126,11 @@ the same byte for byte, and adds a note that the check was not made. A revision 
 check, with the reference run's counts, and another revision is refused. To write a proof without the
 check, pass `conservation: false` to `proveScenario`. A proof also records the random
 streams it ran with (`settings.streams`), and is checked with those, so a proof
-from before `"separate"` became the default still repeats its runs.
+from before `"separate"` became the default still repeats its runs where nothing
+else changed. A proof made with 1.0.0-rc.8 of a scenario with a divert, a merge,
+a pick release or a fleet may not: the engine's results there changed after it.
+Make such a proof again. Until a release, a build of main names the last release
+as its engine, so that note doesn't tell them apart.
 
 ## Outside figures
 
