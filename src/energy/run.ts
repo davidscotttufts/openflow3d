@@ -7,7 +7,7 @@ import { buildScenario } from '../scenario/build.js';
 import { checkDuration, checkLevel, checkSeed, checkSeeds, checkStreams } from '../scenario/options.js';
 import { pairResults, type PairedDifference } from '../scenario/replicate.js';
 import type { ScenarioSpec } from '../scenario/spec.js';
-import { defaultCounters, recordEnergy, type EnergyReport, type RecordEnergyOptions } from './meter.js';
+import { counterOwners, defaultCounters, recordEnergy, type EnergyReport, type RecordEnergyOptions } from './meter.js';
 
 export interface EnergyRunOptions extends RecordEnergyOptions {
   /** How the site is run (an operations file), as `buildOperations` takes it. */
@@ -49,6 +49,8 @@ export function energyOfScenario(scenario: unknown, opts: EnergyRunOptions = {})
   const sim = new Simulation({ seed: seed ?? spec?.seed, dt: spec?.dt, streams: streams ?? spec?.streams });
   const built = operations === undefined ? buildScenario(sim, scenario) : buildOperations(sim, scenario, operations);
   const lines = energy.counts?.lines ?? undefined;
+  // Its pick releases count lines too, though they are no equipment: no warning for a counter of theirs that has not counted yet.
+  if (built.releases.length) counterOwners.set(sim, new Set(built.releases.map((r) => r.id)));
   const meter = recordEnergy(sim, {
     ...energy,
     // A pick release counts the lines it picked; the meter can't find one in the simulation by itself.
