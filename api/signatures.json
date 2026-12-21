@@ -6259,7 +6259,7 @@
       "hours: MaintenanceHour[]",
       "out: MaintenanceOut[]",
       "tooFew: boolean",
-      "trucks: { truck: string; door: string; at: number; }[]"
+      "trucks: { truck: string; door: string; at: number; yard?: string; }[]"
     ],
     "MaintenanceHour": [
       "from: number",

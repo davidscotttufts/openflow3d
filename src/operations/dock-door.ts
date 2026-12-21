@@ -277,9 +277,11 @@ export class DockDoor extends TruckDock {
     const was = this.phase;
     const unloading = was === 'docked' && this.way === 'inbound' ? this.loads.length : 0;
     super.step();
-    this.loadNext();
+    // Count what came off before loading: in the step that empties a truck that is then loaded again,
+    // a staged load may go straight on, and would be taken for one still to come off.
     const v = this.visit;
     if (v && unloading) v.unloaded += unloading - this.loads.length;
+    this.loadNext();
     if (v && was === 'arriving' && this.phase === 'docked') v.docked = this.sim.time;
     if (was === 'leaving' && this.phase === 'empty') {
       this.truck = undefined;

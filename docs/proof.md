@@ -126,7 +126,11 @@ the same byte for byte, and adds a note that the check was not made. A revision 
 check, with the reference run's counts, and another revision is refused. To write a proof without the
 check, pass `conservation: false` to `proveScenario`. A proof also records the random
 streams it ran with (`settings.streams`), and is checked with those, so a proof
-from before `"separate"` became the default still repeats its runs.
+from before `"separate"` became the default still repeats its runs where nothing
+else changed. A proof made with 1.0.0-rc.8 of a scenario with a divert, a merge,
+a pick release or a fleet may not: the engine's results there changed after it.
+Make such a proof again. Until a release, a build of main names the last release
+as its engine, so that note doesn't tell them apart.
 
 ## Outside figures
 
