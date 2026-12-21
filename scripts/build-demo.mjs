@@ -14,12 +14,14 @@ const pages = [
   ['cinema', 'cinema.html'],
   ['stress', 'stress.html'],
   ['xr', 'xr.html'],
+  ['stress-worker', 'stress-worker.html'],
   ['react', 'react.html'],
   ['r3f', 'r3f.html'],
   ['embed', 'embed.html'],
   ['share', 'share.html'],
   ['openwop-host', 'openwop-host.html'],
   ['editor', 'editor.html'],
+  ['live-conveyor', 'live-conveyor.html'],
   ['delay', 'delay.html'],
 ];
 for (const [name, file] of pages) {
@@ -33,6 +35,8 @@ for (const [name, file] of pages) {
     target: 'es2022',
     write: false,
     legalComments: 'none',
+    // Data files a page imports (examples/browser/data-files.d.ts): JSON lines as text.
+    loader: { '.jsonl': 'text' },
   });
   const js = result.outputFiles[0].text.replace(/<\/script/gi, '<\\/script');
   const html = readFileSync(join(root, `examples/browser/${name}.html`), 'utf8').replace('/*__DEMO__*/', () => js);
@@ -43,6 +47,7 @@ for (const [name, file] of pages) {
 // Sample models used by the demos.
 mkdirSync(join(out, 'assets'), { recursive: true });
 if (existsSync(join(root, 'dist/standalone/worker.js'))) copyFileSync(join(root, 'dist/standalone/worker.js'), join(out, 'openflow3d-worker.js'));
+if (existsSync(join(root, 'dist/standalone/live-worker.js'))) copyFileSync(join(root, 'dist/standalone/live-worker.js'), join(out, 'openflow3d-live-worker.js'));
 for (const f of readdirSync(join(root, 'examples/assets'))) if (/\.(glb|webp|svg)$/.test(f)) copyFileSync(join(root, 'examples/assets', f), join(out, 'assets', f));
 console.log('site/assets/*.{glb,webp}');
 

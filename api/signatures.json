@@ -3363,6 +3363,24 @@
     "handleRun": [
       "(req: RunRequest) => RunReply"
     ],
+    "LiveInfo": [
+      "counters: Record<string, number>",
+      "down: string[]",
+      "epoch: number",
+      "heat: { congestion: [string, number][]; utilisation: [string, number][]; }",
+      "kpis: { name: string; value: number; }[]",
+      "loadCount: number",
+      "loadsCreated: number",
+      "loadsRemoved: number",
+      "settled: boolean",
+      "step: number",
+      "time: number",
+      "warnings: string[]"
+    ],
+    "LiveScope": [
+      "addEventListener: (type: \"message\", fn: (e: { data: unknown; }) => void) => void",
+      "postMessage: (m: unknown, transfer?: Transferable[]) => void"
+    ],
     "nodeWorker": [
       "(file: string | URL, opts?: { Worker?: NodeWorkerClass; workerOptions?: Record<string, unknown>; }) => () => WorkerLike"
     ],
@@ -3402,6 +3420,9 @@
       "run: (scenario: unknown, opts?: RunOptions) => Promise<RunResult>",
       "size: number"
     ],
+    "serveLive": [
+      "(scope?: LiveScope) => void"
+    ],
     "serveRuns": [
       "(scope?: Scope) => void"
     ],
@@ -3414,6 +3435,41 @@
       "addEventListener: (type: \"message\" | \"error\" | \"messageerror\", fn: (e: WorkerEventLike) => void) => void",
       "postMessage: (m: unknown) => void",
       "terminate: () => void"
+    ],
+    "WorkerTimeline": [
+      "new (scenario: unknown, opts: WorkerTimelineOptions) => WorkerTimeline",
+      "checkpoints: number[]",
+      "context: BuiltScenario",
+      "dispose: () => void",
+      "error: Error",
+      "info: LiveInfo",
+      "offBuild: (fn: (sim: Simulation) => void) => boolean",
+      "on: { (event: \"snapshot\", fn: Listener<WorkerTimeline>): () => void; (event: \"info\", fn: Listener<LiveInfo>): () => void; (event: \"error\", fn: Listener<Error>): () => void; }",
+      "onBuild: (fn: (sim: Simulation) => void) => void",
+      "pause: () => void",
+      "play: (speed?: number) => void",
+      "playing: boolean",
+      "ready: () => Promise<void>",
+      "rebuilds: number",
+      "reset: () => void",
+      "restores: number",
+      "seek: (t: number) => Simulation",
+      "sim: Simulation",
+      "speed: number",
+      "time: number",
+      "transport: \"shared\" | \"transfer\"",
+      "warm: (budgetMs?: number) => boolean",
+      "warmAll: () => void",
+      "workerTime: number"
+    ],
+    "WorkerTimelineOptions": [
+      "checkpoints?: CheckpointOptions",
+      "infoEvery?: number",
+      "lead?: number",
+      "publishEvery?: number",
+      "seed?: number",
+      "transport?: \"shared\" | \"auto\" | \"transfer\"",
+      "worker: WorkerLike | NodeWorkerLike | (() => WorkerLike | NodeWorkerLike)"
     ]
   },
   "./ai": {
@@ -4236,6 +4292,189 @@
     ],
     "renderIdPass": [
       "(view: FlowView, opts?: IdPassOptions) => { labels: LabelledFrame[\"objects\"]; width: number; height: number; pixels: Uint8Array; }"
+    ]
+  },
+  "./live": {
+    "ApplyResult": [
+      "\"dropped\" | \"invalid\" | \"applied\" | \"duplicate\" | \"outOfOrder\" | \"unknown\" | \"conflict\" | \"tooLarge\""
+    ],
+    "checkControllerMessage": [
+      "(m: unknown) => string | null"
+    ],
+    "CONTROLLER_LIMITS": [
+      "batch: 1000",
+      "idLength: 200",
+      "infoKeys: 32",
+      "reasonLength: 500",
+      "recordingLines: 1000000",
+      "tags: 10000",
+      "textLength: 65536"
+    ],
+    "ControllerMap": [
+      "destinations?: Record<string, string>",
+      "name?: string",
+      "tags: Record<string, TagMapping>",
+      "version: 1"
+    ],
+    "controllerMapJsonSchema": [
+      "Record<string, unknown>"
+    ],
+    "ControllerMessage": [
+      "at?: number",
+      "counter?: string",
+      "dest?: string",
+      "exit?: string | number",
+      "info?: Record<string, unknown>",
+      "kind: ControllerMessageKind",
+      "load?: string | number",
+      "node?: string",
+      "occupied?: boolean",
+      "reason?: string | number",
+      "seq: number",
+      "source: string",
+      "state?: string | number",
+      "t: number",
+      "tag?: string",
+      "value?: number"
+    ],
+    "ControllerMessageKind": [
+      "\"station\" | \"occupancy\" | \"state\" | \"scan\" | \"decision\" | \"counter\""
+    ],
+    "ControllerRecord": [
+      "at: number",
+      "payload: unknown",
+      "topic?: string"
+    ],
+    "ControllerReplay": [
+      "new (live: LiveConveyor, records: readonly ControllerRecord[], opts?: ControllerReplayOptions) => ControllerReplay",
+      "done: boolean",
+      "end: number",
+      "fed: number",
+      "id: string",
+      "live: LiveConveyor",
+      "pump: () => number",
+      "records: readonly ControllerRecord[]",
+      "step: () => void"
+    ],
+    "ControllerReplayOptions": [
+      "skip?: (record: ControllerRecord, index: number) => boolean",
+      "start?: number"
+    ],
+    "controllerStatesJsonSchema": [
+      "Record<string, unknown>"
+    ],
+    "EQUIPMENT_STATES": [
+      "readonly EquipmentState[]"
+    ],
+    "EquipmentState": [
+      "\"blocked\" | \"running\" | \"stopped\" | \"faulted\""
+    ],
+    "LiveAlarm": [
+      "at?: number",
+      "cleared?: number",
+      "kind: \"equipment\" | \"occupancy\" | \"throughput\"",
+      "side: \"high\" | \"low\" | \"plant-only\" | \"model-only\"",
+      "since: number",
+      "t: number",
+      "tag?: string",
+      "target: string",
+      "text: string"
+    ],
+    "LiveConveyor": [
+      "new (sim: Simulation, opts: LiveConveyorOptions) => LiveConveyor",
+      "activeAlarms: readonly LiveAlarm[]",
+      "alarms: LiveAlarm[]",
+      "apply: (msg: unknown) => ApplyResult",
+      "counters: Readonly<Record<string, number>>",
+      "equipment: readonly PlantEquipment[]",
+      "feed: (payload: unknown) => ApplyResult[]",
+      "handler: () => (topic: string, payload: unknown) => void",
+      "id: string",
+      "loadOf: (plantId: string | number) => Load | undefined",
+      "markers: () => { at: { x: number; y: number; z: number; }; text: string; color: number; }[]",
+      "mode: \"mirror\" | \"shadow\"",
+      "problems: LiveProblem[]",
+      "sim: Simulation",
+      "sources: readonly LiveSource[]",
+      "stats: Record<\"dropped\" | \"invalid\" | \"removed\" | \"messages\" | \"applied\" | \"duplicate\" | \"outOfOrder\" | \"unknown\" | \"conflict\" | \"tooLarge\" | \"alarms\", number>",
+      "step: () => void",
+      "zones: readonly PlantZone[]"
+    ],
+    "LiveConveyorOptions": [
+      "checkEvery?: number",
+      "drift?: ShadowOptions",
+      "driftStart?: Record<string, number>",
+      "faultAfter?: number",
+      "forecast?: Forecast",
+      "id: string",
+      "load?: { kind?: string; length?: number; width?: number; height?: number; }",
+      "map?: ControllerMap",
+      "maxLoads?: number",
+      "maxSources?: number",
+      "mode?: \"mirror\" | \"shadow\"",
+      "onAlarm?: (alarm: LiveAlarm) => void",
+      "snap?: number",
+      "staleAfter?: number",
+      "tolerance?: number",
+      "zoneAfter?: number"
+    ],
+    "LiveProblem": [
+      "reason: string",
+      "result: \"dropped\" | \"invalid\" | \"duplicate\" | \"outOfOrder\" | \"unknown\" | \"conflict\" | \"tooLarge\"",
+      "seq?: number",
+      "source?: string",
+      "t: number",
+      "tag?: string"
+    ],
+    "LiveSource": [
+      "id: string",
+      "seen: number",
+      "seq: number",
+      "stale: boolean",
+      "t: number"
+    ],
+    "MESSAGE_KINDS": [
+      "readonly ControllerMessageKind[]"
+    ],
+    "parseControllerRecording": [
+      "(text: string) => ControllerRecord[]"
+    ],
+    "PlantEquipment": [
+      "kind: \"station\" | \"equipment\"",
+      "reason: string",
+      "since: number",
+      "source: string",
+      "state: \"idle\" | \"working\" | \"off\" | \"blocked\" | \"starved\" | \"running\" | \"stopped\" | \"faulted\"",
+      "tag?: string",
+      "target: string"
+    ],
+    "PlantZone": [
+      "at: number",
+      "load: string",
+      "node: string",
+      "occupied: boolean",
+      "since: number",
+      "source: string",
+      "tag?: string",
+      "zone: number"
+    ],
+    "STATION_STATES": [
+      "readonly StationState[]"
+    ],
+    "StationState": [
+      "\"idle\" | \"working\" | \"off\" | \"blocked\" | \"starved\" | \"faulted\""
+    ],
+    "TagMapping": [
+      "at?: number",
+      "counter?: string",
+      "exits?: Record<string, string>",
+      "node?: string",
+      "reasons?: Record<string, string>",
+      "states?: Record<string, string>",
+      "zone?: number"
+    ],
+    "validateControllerMap": [
+      "(map: unknown, sim?: Simulation) => string[]"
     ]
   },
   "./delivery": {

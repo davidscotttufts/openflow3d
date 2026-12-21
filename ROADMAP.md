@@ -163,7 +163,12 @@ Status: v0.9.0. The stress page (`stress.html?loops=200&per=100`) draws 20,000 m
 - [x] 20,000+ loads at interactive frame rates
 - [x] Headless runs in Web Workers: `ScenarioPool` (`openflow3d/worker`) runs scenarios, sweeps and seed replications in parallel without blocking the page; `worker.js` bundle (about 62 KiB gzipped)
 - [x] Fleet traffic: standoffs resolve by stepping into a refuge, and loads are served oldest first
-- [ ] Live view with the simulation in a worker: not needed up to about 5,000 loads. At 20,000, syncing poses takes longer than a step and has to stay on the main thread (docs/performance.md); revisit if a model's step cost grows
+- [x] Live view with the simulation in a worker: not needed up to about 5,000 loads (about 1 ms of step and 1 ms of sync a frame). Loads and moving equipment come from the worker; in Chrome a 20,000-load page went from 12 to 46 fps (docs/performance.md)
+  - [x] `WorkerTimeline` (`openflow3d/worker`): a timeline whose run steps in a worker, as a FlowView source; same results bit for bit, `seek` + `ready()` for exact frames; `serveLive()` and `live-worker.js` (77 KiB gzipped) on demand, nothing added to `openflow3d.js`
+  - [x] Poses as 40-byte records through a SharedArrayBuffer ring (cross-origin isolated pages) or handed-back buffers, interpolated between the last two snapshots; KPIs, counters, failures, heat and warnings in `info` a few times a second
+  - [x] Measured in Node (`bench/live.ts`, shared M5): the page's work per frame drops by a third at 20,000 loads (6 ms to 4 ms) and by more than half at 50,000 (17 ms to 7 or 8 ms); at 50,000 the worker manages 150 to 170 steps a second, three times what speed 1 needs
+  - [x] Vehicles, crews, aisle shuttles and lifts, sorter trays, trucks and robot arms from the worker: a section of each snapshot laid out node by node, interpolated like the loads, exact at a snapshot's own time (every drawn object compared with a main-thread view); under 0.1 ms each side for 2,000 vehicles
+  - [x] Browser figures (Chrome, automation attached): 20,000 loads at 46 fps in a worker against 12 fps on the main thread; pose sync on the page (19 ms) is now the main cost and the next limit. A fill time in Chrome without automation is still to measure
 - [x] WebGPU renderer path: opt-in `createFlowView({ backend })`, loaded on demand so the WebGL bundle is unchanged (three.js's WebGPU build is about 1.9 MB unminified)
 - [x] OpenUSD (USDZ) export of the scene: `exportUSDZ`
 
@@ -295,7 +300,12 @@ Status: stages A to E are built. The engine's part is an entry point of its own,
 
 ## Later and ideas
 
-- Live data connectors (WebSocket, MQTT) for true digital-twin mode: vehicles and VDA 5050 done (`LiveFleet`, `connectMqtt`); conveyor and PLC states next
+- [x] Live data connectors (WebSocket, MQTT) for true digital-twin mode: vehicles and VDA 5050 (`LiveFleet`, `connectMqtt`); conveyor and PLC states (`LiveConveyor`, `openflow3d/live`)
+  - [x] A message format for PLC gateways and MQTT bridges, as a JSON Schema: equipment and station states with reasons, photo-eyes and zones, scans, diverter and sorter decisions, counters; a source, sequence number and timestamp on each (`schema/controller-states-v1.json`)
+  - [x] A mapping file from a site's own tag names to scenario ids, positions, exits, state and fault codes (`schema/controller-map-v1.json`, `validateControllerMap`)
+  - [x] Mirror mode: the model follows the plant (equipment down and up with the reason, loads put where sensors see them, routes as reported); shadow mode: alarms when a zone or a fault differs for too long, and throughput drift through `ShadowTwin`
+  - [x] Order by sequence number per source; duplicates, late, malformed and unknown messages counted and kept with the reason, never thrown; size caps (`CONTROLLER_LIMITS`)
+  - [x] Over `connectMqtt` or any callback (`live.handler()`, `live.feed()`); recorded streams replayed deterministically (`ControllerReplay`), an invented example site with five minutes of data, a replay script and a 3D example page
 - [x] Shared multiplayer viewing (`openflow3d/share`, experimental): only the shared state travels, never positions
   - `ShareSession`: one clock for everyone (kept by the presenter or the smallest id, offsets measured by ping, commands applied in order), late joiners seek to the shared time, drift steered back within 100 ms of playback without jumps
   - Presenter mode (others follow camera, view, selection, heat map, labels) and free mode; follow the presenter, bring everyone here, hand over; refuses a room with another scenario

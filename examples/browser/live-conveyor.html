@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>openflow3d example: live conveyor and PLC states</title>
+<style>
+  :root { color-scheme: light; --ink: #11161c; --muted: #5b6673; --panel: rgba(255,255,255,0.94); --line: #d6dbe1; --alarm: #8a4fd1; --fault: #c5221f; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; font: 13px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); }
+  #view { position: fixed; inset: 0; }
+  .panel { position: fixed; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; box-shadow: 0 4px 18px rgba(0,0,0,0.08); z-index: 3; }
+  #bar { top: 12px; left: 12px; display: flex; gap: 14px; align-items: center; flex-wrap: wrap; max-width: calc(100% - 360px); }
+  .group { display: flex; gap: 4px; align-items: center; }
+  .label { color: var(--muted); margin-right: 4px; }
+  button { font: inherit; border: 1px solid var(--line); background: #fff; color: var(--ink); border-radius: 6px; padding: 4px 10px; cursor: pointer; }
+  button.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+  #clock { font: 600 15px ui-monospace, SFMono-Regular, Menlo, monospace; min-width: 7ch; }
+  #side { top: 12px; right: 12px; bottom: 12px; width: 330px; overflow: auto; display: flex; flex-direction: column; gap: 10px; }
+  h2 { font-size: 13px; margin: 0 0 4px; }
+  table { border-collapse: collapse; width: 100%; }
+  td { padding: 1px 4px 1px 0; vertical-align: top; }
+  td.n { text-align: right; font-variant-numeric: tabular-nums; }
+  .faulted, .off { color: var(--fault); font-weight: 600; }
+  .stopped, .blocked, .starved { color: #a86b00; }
+  ol { margin: 0; padding-left: 18px; }
+  li.alarm { color: var(--alarm); }
+  li.cleared { color: var(--muted); }
+  small { color: var(--muted); }
+  #help { bottom: 12px; left: 12px; color: var(--muted); padding: 6px 10px; max-width: calc(100% - 360px); }
+</style>
+</head>
+<body>
+<div id="view"></div>
+<div id="bar" class="panel">
+  <div class="group"><button id="play">Pause</button><span id="clock">0:00</span></div>
+  <div class="group"><span class="label">Mode</span>
+    <button data-mode="mirror">Mirror</button><button data-mode="shadow">Shadow</button>
+  </div>
+  <div class="group"><span class="label">Speed</span>
+    <button data-speed="1">1×</button><button data-speed="4">4×</button><button data-speed="16">16×</button>
+  </div>
+  <div class="group"><button id="restart">Restart</button></div>
+</div>
+<div id="side" class="panel" aria-live="off">
+  <div><h2>Plant, as the PLCs report it</h2><table id="equipment"></table></div>
+  <div><h2>Counters: plant / model</h2><table id="counters"></table></div>
+  <div><h2>Messages</h2><table id="stats"></table></div>
+  <div><h2>Alarms <small id="alarm-note"></small></h2><ol id="alarms"></ol></div>
+  <div><h2>Not applied</h2><ol id="problems"></ol></div>
+</div>
+<div id="help" class="panel">An invented parcel hub, played from five minutes of recorded PLC data: a jam on main2 at 1:40, the pack station out of labels at 3:40. Mirror: the model follows the plant. Shadow: the model runs on its own and differences raise alarms. Drag to orbit, scroll to zoom, Space play/pause.</div>
+<script type="module">/*__DEMO__*/</script>
+</body>
+</html>

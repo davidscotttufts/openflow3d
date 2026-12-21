@@ -14,10 +14,11 @@ The public API is everything exported from the package's entry points, and nothi
 | `openflow3d/r3f` | `<FlowScene>` for react-three-fiber |
 | `openflow3d/assets` | GLB writing and inspection |
 | `openflow3d/embed` | The `of3d:1` iframe protocol (`connectScene`, `serveEmbed`) |
-| `openflow3d/worker` | `ScenarioPool` and the worker side |
+| `openflow3d/worker` | `ScenarioPool`, `WorkerTimeline` (a live view's simulation in a worker, [performance.md](performance.md#live-view-with-the-simulation-in-a-worker)) and their worker sides (`serveRuns`, `serveLive`) |
 | `openflow3d/ai` | Agents, decision driver and replay, language-model adapter, optimisation (CMA-ES, surrogate search), sanity checks, scenario diff. **Experimental (v1.x):** may change in a minor release, with a CHANGELOG note |
 | `openflow3d/data` | Event logs (OCEL 2.0, XES), distribution fitting, calibration, observed state, shadow mode, trajectories. **Experimental (v1.x)** |
 | `openflow3d/synth` | ID render pass, masks and COCO labels. **Experimental (v1.x)** |
+| `openflow3d/live` | Conveyors and machines driven or checked by live controller data: `LiveConveyor` (mirror and shadow modes), the message format and mapping file with their JSON Schemas, recordings and replay ([live-conveyor.md](live-conveyor.md)). **Experimental (v1.x)** |
 | `openflow3d/delivery` | Multi-stop delivery load plans: validation, CSV, pallet build order, stop-by-stop rehandles, an improvement heuristic, three.js boxes (three passed in). **Experimental (v1.x)** |
 | `openflow3d/energy` | The electricity a run uses and its CO₂: a meter (`recordEnergy`) that adds up each piece of equipment's energy from its states, busy time, distance and loads, with default figures to replace, carbon and price by hour of day, runs and comparisons by seed ([energy.md](energy.md)). **Experimental (v1.x)** |
 | `openflow3d/cinema` | Films of a simulation: camera paths and tours, trucks that dock, cutaway, people, sky and weather, quality presets, cinema scripts ([cinema.md](cinema.md)). **Experimental (v1.x)** |

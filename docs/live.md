@@ -2,7 +2,9 @@
 
 A view can show what is really happening: vehicles reporting over **VDA 5050**
 (the open AGV/AMR interface), or anything else that sends positions over MQTT
-or a WebSocket, drawn in the same scene as modelled equipment.
+or a WebSocket, drawn in the same scene as modelled equipment. For conveyors,
+machines and stations reported by PLCs, see
+[live conveyor and PLC states](live-conveyor.md) (`LiveConveyor`).
 
 ```ts
 import { LiveFleet, connectMqtt, vda5050Report, vda5050Topic } from 'openflow3d';
