@@ -26,9 +26,21 @@ jobs:
       - run: npm ci
       # check builds before it tests; OF3D_REQUIRE_BUILD makes a test that would skip for
       # a missing or stale dist/ (distFresh, test/helpers/dist.ts) fail instead.
-      - run: npm run check
+      # npm run check, step by step, with the tests in two halves: one run of all ~275 files
+      # on a two-core runner kept timing out Vitest's worker messages ("Timeout calling
+      # onTaskUpdate") although every test passed.
+      - run: npm run typecheck
+      - run: npm run build
+      - name: Tests (half 1 of 2)
+        run: npx vitest run --shard=1/2
         env:
           OF3D_REQUIRE_BUILD: '1'
+      - name: Tests (half 2 of 2)
+        run: npx vitest run --shard=2/2
+        env:
+          OF3D_REQUIRE_BUILD: '1'
+      - run: npm run api -- --check
+      - run: npm run check:docs
       # The published benchmark figures (test/bench-pins.test.ts) take minutes; alone, so the
       # rest of the suite doesn't starve Vitest's worker messages.
       - name: Published benchmark figures
