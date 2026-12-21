@@ -127,7 +127,7 @@ Things to know:
 - The page checks the bundle against the key built into it. Someone who can change the page can change that key too: send the page itself over a channel you trust, or have viewers check the bundle with `openflow3d bundle verify`.
 - 3D model files are not embedded: a bundle page draws equipment as plain shapes.
 - The page needs Ed25519 in the browser's WebCrypto (Chrome or Edge 137+, Firefox 129+, Safari 17+). Older browsers get a message that says so.
-- The lock screen is `dist/standalone/bundle-page.js` (about 6.4 KiB gzipped, budget 9 KiB), inlined in the page; nothing of it is in `openflow3d.js`.
+- The lock screen is `dist/standalone/bundle-page.js` (about 6.4 KiB gzipped, budget 7.5 KiB), inlined in the page; nothing of it is in `openflow3d.js`.
 
 ## Server-run mode: the model never leaves
 
