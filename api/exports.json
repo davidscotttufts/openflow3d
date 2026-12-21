@@ -1157,5 +1157,23 @@
     "zoneNames": "function",
     "ZoneNamesOptions": "interface",
     "zonesOf": "function"
+  },
+  "./xr": {
+    "currentXR": "function",
+    "defaultXRStrings": "const",
+    "enterXR": "function",
+    "exitXR": "function",
+    "FlowXR": "interface",
+    "RideMotion": "type",
+    "TablePlacement": "interface",
+    "XRMenuAction": "type",
+    "XROptions": "interface",
+    "XRRideOptions": "interface",
+    "XRRig": "interface",
+    "XRStrings": "interface",
+    "xrSupport": "function",
+    "XRSupport": "interface",
+    "XRSystemLike": "interface",
+    "XRVec": "interface"
   }
 }

@@ -72,6 +72,10 @@
       "types": "./dist/operations/three.d.ts",
       "import": "./dist/operations/three.js"
     },
+    "./xr": {
+      "types": "./dist/xr/index.d.ts",
+      "import": "./dist/xr/index.js"
+    },
     "./standalone/*": "./dist/standalone/*"
   },
   "files": [

@@ -7386,5 +7386,106 @@
     "zonesOf": [
       "(site: BuiltOperations, names?: Readonly<Record<string, string>>) => Zone[]"
     ]
+  },
+  "./xr": {
+    "currentXR": [
+      "(view: FlowView) => FlowXR | null"
+    ],
+    "defaultXRStrings": [
+      "XRStrings"
+    ],
+    "enterXR": [
+      "(view: FlowView, options?: XROptions) => Promise<FlowXR>"
+    ],
+    "exitXR": [
+      "(view: FlowView) => Promise<void>"
+    ],
+    "FlowXR": [
+      "ended: Promise<void>",
+      "exit: () => Promise<void>",
+      "inspectorText: string",
+      "menuOpen: boolean",
+      "menuText: readonly string[]",
+      "mode: \"vr\" | \"ar\"",
+      "pause: () => void",
+      "placement: TablePlacement",
+      "play: () => void",
+      "playing: boolean",
+      "press: (action: XRMenuAction) => boolean",
+      "ride: (on: boolean) => boolean",
+      "ridingAlong: boolean",
+      "rig: XRRig",
+      "scale: \"life\" | \"table\"",
+      "session: XRSession",
+      "setScale: (scale: \"life\" | \"table\") => void",
+      "showMenu: (open: boolean) => void",
+      "speed: number",
+      "teleport: (to: { x: number; z: number; }) => boolean",
+      "turn: (direction: -1 | 1) => void",
+      "view: FlowView"
+    ],
+    "RideMotion": [
+      "\"smooth\" | \"steps\""
+    ],
+    "TablePlacement": [
+      "position: XRVec",
+      "scale: number",
+      "yaw: number"
+    ],
+    "XRMenuAction": [
+      "\"ride\" | \"play\" | \"pause\" | \"slower\" | \"faster\" | \"turnLeft\" | \"turnRight\" | \"lifeSize\" | \"tabletop\" | \"stopRide\" | \"exit\""
+    ],
+    "XROptions": [
+      "fade?: number",
+      "menu?: boolean",
+      "mode?: \"vr\" | \"ar\"",
+      "ride?: XRRideOptions",
+      "scale?: \"life\" | \"table\"",
+      "smoothMove?: boolean",
+      "snapAngle?: number",
+      "strings?: Partial<XRStrings>",
+      "tableSize?: number",
+      "xr?: XRSystemLike"
+    ],
+    "XRRideOptions": [
+      "motion?: RideMotion",
+      "stepDistance?: number",
+      "turns?: boolean"
+    ],
+    "XRRig": [
+      "x: number",
+      "y: number",
+      "yaw: number",
+      "z: number"
+    ],
+    "XRStrings": [
+      "entered: (mode: \"vr\" | \"ar\") => string",
+      "hint: string",
+      "insecure: string",
+      "left: string",
+      "menu: Record<XRMenuAction, string>",
+      "noMode: (mode: \"vr\" | \"ar\") => string",
+      "noXR: string",
+      "status: (playing: boolean, speed: number, clock: string) => string",
+      "title: string",
+      "webgpu: string"
+    ],
+    "xrSupport": [
+      "(xr?: XRSystemLike) => Promise<XRSupport>"
+    ],
+    "XRSupport": [
+      "ar: boolean",
+      "reason: string",
+      "vr: boolean"
+    ],
+    "XRSystemLike": [
+      "isSessionSupported: (mode: \"immersive-vr\" | \"immersive-ar\") => Promise<boolean>",
+      "requestSession: (mode: \"immersive-vr\" | \"immersive-ar\", init?: { requiredFeatures?: string[]; optionalFeatures?: string[]; }) => Promise<XRSession>"
+    ],
+    "XRVec": [
+      "x: number",
+      "y: number",
+      "z: number"
+    ]
   }
 }
