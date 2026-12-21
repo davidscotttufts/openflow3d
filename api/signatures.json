@@ -8915,5 +8915,275 @@
     "Vec3": [
       "[number, number, number]"
     ]
+  },
+  "./photoreal": {
+    "cameraAspect": [
+      "(camera: Camera) => number"
+    ],
+    "classifySurface": [
+      "(object: Object3D, material: Material, theme?: Readonly<Record<string, unknown>>) => SurfaceKind"
+    ],
+    "fitCamera": [
+      "(source: Camera, width: number, height: number) => Camera"
+    ],
+    "fitSize": [
+      "(given: { width?: number; height?: number; }, aspect: number) => { width: number; height: number; }"
+    ],
+    "loadPathTracer": [
+      "(mod?: unknown, opts?: { denoise?: boolean; }) => Promise<PathTracerModule>"
+    ],
+    "PATH_TRACER_RANGE": [
+      "\">=0.0.26 <0.0.29\""
+    ],
+    "PATH_TRACER_VERSION": [
+      "\"0.0.28\""
+    ],
+    "PathTracerMissingError": [
+      "new (cause?: unknown) => PathTracerMissingError",
+      "message: string",
+      "name: string",
+      "stack?: string"
+    ],
+    "PathTracerVersionError": [
+      "new (found: string | undefined, missing: string[]) => PathTracerVersionError",
+      "found: string",
+      "message: string",
+      "missing: string[]",
+      "name: string",
+      "range: \">=0.0.26 <0.0.29\"",
+      "stack?: string",
+      "tested: \"0.0.28\""
+    ],
+    "PHOTOREAL_LIGHTING": [
+      "daylight: { readonly sun: { readonly color: 16774374; readonly intensity: 2.6; }; readonly sky: { readonly zenith: readonly [0.3, 0.46, 0.85]; readonly horizon: readonly [0.72, 0.78, 0.88]; readonly ground: readonly [0.3, 0.28, 0.25]; }; }",
+      "high-bay: { readonly fixture: { readonly width: 2; readonly depth: 0.6; readonly color: 16773600; }; readonly floorIrradiance: 1.3; readonly height: 10; readonly above: 2; readonly margin: 0.2; readonly minMargin: 8; readonly maxFixtures: 512; readonly hall: { readonly zenith: readonly [0.42, 0.41, 0.39]; readonly horizon: readonly [0.34, 0.33, 0.31]; readonly ground: readonly [0.14, 0.14, 0.13]; }; }"
+    ],
+    "PHOTOREAL_SURFACES": [
+      "Readonly<Record<SurfaceKind, Readonly<SurfaceSpec>>>"
+    ],
+    "PHOTOREAL_THEME_SURFACES": [
+      "Readonly<Record<string, SurfaceKind>>"
+    ],
+    "PhotorealCancelledError": [
+      "new (framesDone?: number, reason?: unknown) => PhotorealCancelledError",
+      "framesDone: number",
+      "message: string",
+      "name: string",
+      "stack?: string"
+    ],
+    "PhotorealCommonOptions": [
+      "backend?: \"webgpu\" | \"webgl2\"",
+      "canvas?: HTMLCanvasElement",
+      "classify?: (mesh: unknown, material: unknown) => SurfaceKind | null | undefined",
+      "denoise?: boolean",
+      "exposure?: number",
+      "height?: number",
+      "include?: (object: unknown) => boolean",
+      "lighting?: PhotorealLightingPreset | PhotorealLightingOptions",
+      "materials?: \"physical\" | \"keep\"",
+      "maxBounces?: number",
+      "onProgress?: (progress: PhotorealProgress) => void",
+      "pathTracer?: unknown",
+      "samples?: number",
+      "seed?: number",
+      "seek?: (t: number) => unknown",
+      "signal?: AbortSignal",
+      "surfaces?: Partial<Record<SurfaceKind, Partial<SurfaceSpec>>>",
+      "tiles?: number",
+      "timeoutMs?: number",
+      "webgpu?: { pathTracer?: unknown; three?: unknown; }",
+      "width?: number"
+    ],
+    "PhotorealEngine": [
+      "backend: \"webgpu\" | \"webgl2\"",
+      "canvas: HTMLCanvasElement",
+      "capture: () => string | Promise<string>",
+      "complete?: boolean",
+      "dispose: () => void",
+      "present: (denoise: boolean) => void",
+      "sample: () => void | Promise<void>",
+      "samples: number",
+      "seeded: boolean",
+      "setScene: (scene: Scene, camera: Camera) => void | Promise<void>"
+    ],
+    "PhotorealFilm": [
+      "backend: \"webgpu\" | \"webgl2\"",
+      "elapsedMs: number",
+      "fps: number",
+      "frames: number",
+      "images?: string[]",
+      "seeded: boolean",
+      "times: number[]"
+    ],
+    "PhotorealFilmOptions": [
+      "backend?: \"webgpu\" | \"webgl2\"",
+      "canvas?: HTMLCanvasElement",
+      "classify?: (mesh: unknown, material: unknown) => SurfaceKind | null | undefined",
+      "denoise?: boolean",
+      "end?: number",
+      "exposure?: number",
+      "fps: number",
+      "frames?: number",
+      "height?: number",
+      "include?: (object: unknown) => boolean",
+      "lighting?: PhotorealLightingPreset | PhotorealLightingOptions",
+      "materials?: \"physical\" | \"keep\"",
+      "maxBounces?: number",
+      "onProgress?: (progress: PhotorealProgress) => void",
+      "pathTracer?: unknown",
+      "samples?: number",
+      "seed?: number",
+      "seek?: (t: number) => unknown",
+      "signal?: AbortSignal",
+      "sink?: (frame: PhotorealFrame) => unknown",
+      "speed?: number",
+      "start?: number",
+      "surfaces?: Partial<Record<SurfaceKind, Partial<SurfaceSpec>>>",
+      "tiles?: number",
+      "timeAt?: (filmSeconds: number) => number",
+      "timeoutMs?: number",
+      "webgpu?: { pathTracer?: unknown; three?: unknown; }",
+      "width?: number"
+    ],
+    "PhotorealFrame": [
+      "dataUrl: string",
+      "height: number",
+      "index: number",
+      "samples: number",
+      "t: number",
+      "width: number"
+    ],
+    "photorealFrameTimes": [
+      "(o: Pick<PhotorealFilmOptions, \"fps\" | \"start\" | \"frames\" | \"end\" | \"speed\" | \"timeAt\">) => number[]"
+    ],
+    "PhotorealImage": [
+      "backend: \"webgpu\" | \"webgl2\"",
+      "canvas: HTMLCanvasElement",
+      "dataUrl: string",
+      "denoised: boolean",
+      "elapsedMs: number",
+      "height: number",
+      "samples: number",
+      "seed: number",
+      "seeded: boolean",
+      "stats: TraceStats",
+      "t: number",
+      "width: number"
+    ],
+    "PhotorealLightingOptions": [
+      "environment?: number",
+      "intensity?: number",
+      "preset: PhotorealLightingPreset",
+      "spacing?: number",
+      "sunAzimuth?: number",
+      "sunElevation?: number"
+    ],
+    "PhotorealLightingPreset": [
+      "\"daylight\" | \"high-bay\" | \"scene\""
+    ],
+    "PhotorealProgress": [
+      "elapsedMs: number",
+      "fraction: number",
+      "frame: number",
+      "frames: number",
+      "of: number",
+      "phase: \"done\" | \"prepare\" | \"sampling\"",
+      "samples: number",
+      "t: number"
+    ],
+    "PhotorealSource": [
+      "camera: Camera",
+      "renderAt?: (t: number) => unknown",
+      "scene: Object3D<Object3DEventMap>",
+      "theme?: unknown"
+    ],
+    "PhotorealStillOptions": [
+      "backend?: \"webgpu\" | \"webgl2\"",
+      "canvas?: HTMLCanvasElement",
+      "classify?: (mesh: unknown, material: unknown) => SurfaceKind | null | undefined",
+      "denoise?: boolean",
+      "exposure?: number",
+      "height?: number",
+      "include?: (object: unknown) => boolean",
+      "lighting?: PhotorealLightingPreset | PhotorealLightingOptions",
+      "materials?: \"physical\" | \"keep\"",
+      "maxBounces?: number",
+      "onProgress?: (progress: PhotorealProgress) => void",
+      "pathTracer?: unknown",
+      "samples?: number",
+      "seed?: number",
+      "seek?: (t: number) => unknown",
+      "signal?: AbortSignal",
+      "surfaces?: Partial<Record<SurfaceKind, Partial<SurfaceSpec>>>",
+      "t?: number",
+      "tiles?: number",
+      "timeoutMs?: number",
+      "webgpu?: { pathTracer?: unknown; three?: unknown; }",
+      "width?: number"
+    ],
+    "PhotorealTimeoutError": [
+      "new (timeoutMs: number, samples: number, framesDone: number) => PhotorealTimeoutError",
+      "framesDone: number",
+      "message: string",
+      "name: string",
+      "samples: number",
+      "stack?: string",
+      "timeoutMs: number"
+    ],
+    "PhotorealUnsupportedError": [
+      "new (message: string, cause?: unknown) => PhotorealUnsupportedError",
+      "message: string",
+      "name: string",
+      "stack?: string"
+    ],
+    "physicalMaterial": [
+      "(kind: SurfaceKind, source: Material, opts?: { spec?: SurfaceSpec; color?: Color; }) => MeshPhysicalMaterial"
+    ],
+    "renderPhotoreal": [
+      "(source: PhotorealSource, opts?: PhotorealStillOptions) => Promise<PhotorealImage>"
+    ],
+    "renderPhotorealFilm": [
+      "(source: PhotorealSource, opts: PhotorealFilmOptions) => Promise<PhotorealFilm>"
+    ],
+    "SURFACE_KINDS": [
+      "SurfaceKind[]"
+    ],
+    "SurfaceKind": [
+      "\"concrete\" | \"asphalt\" | \"rack-metal\" | \"painted-steel\" | \"galvanised\" | \"rubber-belt\" | \"cardboard\" | \"plastic\" | \"glass\" | \"wood\" | \"emissive\" | \"generic\""
+    ],
+    "SurfaceSpec": [
+      "clearcoat: number",
+      "clearcoatRoughness: number",
+      "color: number",
+      "ior: number",
+      "keepColor: boolean",
+      "metalness: number",
+      "roughness: number",
+      "specularIntensity: number",
+      "transmission: number"
+    ],
+    "TraceOptions": [
+      "classify?: (mesh: unknown, material: unknown) => SurfaceKind | null | undefined",
+      "include?: (object: unknown) => boolean",
+      "materials?: \"physical\" | \"keep\"",
+      "surfaces?: Partial<Record<SurfaceKind, Partial<SurfaceSpec>>>",
+      "theme?: Readonly<Record<string, unknown>>"
+    ],
+    "TraceStats": [
+      "instanced: number",
+      "instances: number",
+      "kinds: Partial<Record<SurfaceKind, number>>",
+      "meshes: number",
+      "skinned: number",
+      "skipped: number"
+    ],
+    "TracingScene": [
+      "new (opts?: TraceOptions) => TracingScene",
+      "bounds: Box3",
+      "dispose: () => void",
+      "material: (mesh: Object3D, source: Material, color?: number | null) => { material: Material; kind: SurfaceKind; }",
+      "scene: Scene<Object3DEventMap>",
+      "update: (root: Object3D) => TraceStats"
+    ]
   }
 }
