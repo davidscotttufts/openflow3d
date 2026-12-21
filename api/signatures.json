@@ -6634,10 +6634,13 @@
       "at: string",
       "booked: number",
       "came: number",
+      "comes?: { before: number; after: number; }",
       "doors: { before: Record<string, number>; after: Record<string, number>; }",
+      "due?: number",
       "late: { before: Chance; after: Chance; }",
       "leaveBy?: number",
       "left: BeforeAfter",
+      "noShows?: { before: number; after: number; }",
       "truck: string"
     ],
     "DelayFix": [
@@ -6813,6 +6816,7 @@
     ],
     "DoorWait": [
       "after: { runs: number; mean: number; }",
+      "at?: string",
       "before: { runs: number; mean: number; }",
       "door?: string",
       "new: number",

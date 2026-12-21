@@ -618,6 +618,25 @@ const positive = (name) => (a, problems) => {
 const nonNegative = (name) => (a, problems) => {
   if (a[name] !== undefined && !(a[name] >= 0)) problems.push(`${name}: must be 0 or more, got ${a[name]}`);
 };
+/**
+ * The most runs delayImpact's search for a fix can take: up to 3 trucks it holds up are each booked
+ * 4 ways earlier and 4 later; it and they are tried at each other door of their yard; and each crew
+ * and fleet gets 1 or 2 more. The best of each kind is run on every seed. Unread files count as none.
+ */
+function delayFixRuns(a, n) {
+  let teams = 0;
+  let doors = 0;
+  try {
+    teams = load(a).nodes.filter((x) => x?.type === 'crew' || x?.type === 'fleet').length;
+    doors = Math.max(0, ...(loadOperations(a)?.yards ?? []).map((y) => (Array.isArray(y?.doors) ? y.doors.length : 0)));
+  } catch {
+    // The tool itself says what is wrong with them.
+  }
+  const tried = 24 + 4 * Math.max(0, doors - 1) + 2 * teams;
+  const kinds = 6 + (doors > 1 ? 4 : 0) + teams;
+  return tried + kinds * n;
+}
+
 const scenarioGiven = (a, problems) => {
   if (a.scenario === undefined && a.path === undefined) problems.push('Give `scenario` (an object) or `path` (a .json file).');
   else if (a.scenario !== undefined && a.path !== undefined) problems.push('Give `scenario` or `path`, not both: which one to run would be a guess.');
@@ -871,10 +890,10 @@ const RANGES = {
     atMost('arrives', LIMITS.duration, 's', 'OPENFLOW3D_MCP_MAX_DURATION'),
     capSeeds,
     distinctSeeds,
-    // Two runs a seed, and up to some 40 more for a fix.
+    // Two runs a seed, and for a fix: one run for each change tried, and each seed for the best of each kind.
     (a, problems) => {
       const n = Array.isArray(a.seeds) ? a.seeds.length : 10;
-      const runs = 2 * n + (a.fixes === false ? 0 : 40 + 8 * n);
+      const runs = 2 * n + (a.fixes === false ? 0 : delayFixRuns(a, n));
       if (runs > LIMITS.runs) problems.push(`seeds: ${n} seeds take up to ${runs} runs, over this server's limit of ${LIMITS.runs} runs per call (give fewer seeds, fixes: false, or set OPENFLOW3D_MCP_MAX_RUNS)`);
     },
     positive('duration'),
