@@ -39,6 +39,7 @@ is `node /path/to/openflow3d/bin/openflow3d-mcp.mjs`; changes since rc.8 are und
 | `apply_equipment` | Set scenario nodes from equipment records and return the new scenario, with the records noted for `prove_scenario` and pages |
 | `size_line` | How many stations a line needs for a demand and a process time, with the scenario, its proof and the answer in plain sentences (see [sizing.md](sizing.md)) |
 | `energy_report` | The electricity a run uses and its CO₂: kWh by kind and by equipment, per load and per order line, a power curve with its peak, the share used while nothing was done, kg CO₂ and cost from a grid carbon intensity and price (one figure or 24 by hour). Without `energy` figures it uses generic defaults and says which (`defaults`, `note`): assumptions to replace. Changes no result (see [energy.md](energy.md)) |
+| `capacity_curve` | The building's capacity curve for network planning: at each offered volume × staffing level (× shift pattern), over the seeds with 95% intervals, throughput, service level within `targetTime`, lead time (mean and 95th percentile), the busiest resource, paid labour hours and, with `costs` (inputs, said so in `note`), cost per unit; each level's knee and the envelope (the fewest people that keep up and meet service), as the facility capacity file (see [network.md](network.md)) |
 
 **How the site is run.** The tools that run a scenario, and each variant of
 `compare_scenarios`, take an [operations file](operations.md) beside it, as

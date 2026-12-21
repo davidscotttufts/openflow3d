@@ -8411,5 +8411,305 @@
     "Vec3": [
       "[number, number, number]"
     ]
-  }
+  },
+  "./network": {
+    "CapacityBand": [
+      "costPerUnitFrom: number",
+      "costPerUnitTo: number",
+      "headcount: number",
+      "labourHoursPerHour: number",
+      "option: string",
+      "throughputTo: number",
+      "volumeFrom: number",
+      "volumeTo: number"
+    ],
+    "capacityCurve": [
+      "(site: CurveSite, opts: CapacityCurveOptions) => Promise<CapacityCurveResult>"
+    ],
+    "capacityCurveCsv": [
+      "(curve: CapacityCurveResult | CapacityCurveFile, opts?: { metadata?: boolean; }) => string"
+    ],
+    "CapacityCurveError": [
+      "new (issues: string[]) => CapacityCurveError",
+      "issues: string[]",
+      "message: string",
+      "name: string",
+      "stack?: string"
+    ],
+    "capacityCurveFile": [
+      "(curve: CapacityCurveResult) => CapacityCurveFile"
+    ],
+    "CapacityCurveFile": [
+      "$schema?: string",
+      "bands: CapacityBand[]",
+      "capacityCurve: 1",
+      "metadata: CurveMetadata",
+      "rows: CapacityRow[]"
+    ],
+    "capacityCurveJson": [
+      "(curve: CapacityCurveResult | CapacityCurveFile) => string"
+    ],
+    "capacityCurveJsonSchema": [
+      "$id: \"https://davidscotttufts.github.io/openflow3d/schema/capacity-curve-v1.json\"",
+      "$schema: \"http://json-schema.org/draft-07/schema#\"",
+      "additionalProperties: false",
+      "description: \"Throughput, service level, lead time, labour and cost of one building over offered volume and staffing, for network-planning tools. See docs/network.md.\"",
+      "properties: { readonly $schema: { readonly type: \"string\"; }; readonly capacityCurve: { readonly const: 1; readonly description: \"Format version.\"; }; readonly metadata: { readonly type: \"object\"; readonly additionalProperties: false; readonly required: readonly [\"engine\", \"engineVersion\", \"scenarioDigest\", \"operationsDigest\", \"name\", \"unit\", \"seeds\", \"duration\", \"warmup\", \"level\", \"keepUp\", \"targetTime\", \"serviceLevel\", \"leadTime\", \"demand\", \"mix\", \"staff\", \"shifts\", \"costs\", \"assumptions\"]; readonly properties: { readonly engine: { readonly const: \"openflow3d\"; }; readonly engineVersion: { readonly type: \"string\"; }; readonly scenarioDigest: { readonly description: \"SHA-256 of the scenario as canonical JSON.\"; readonly type: \"string\"; }; readonly operationsDigest: { readonly type: readonly [\"string\", \"null\"]; }; readonly name: { readonly type: readonly [\"string\", \"null\"]; }; readonly unit: { readonly description: \"What is counted: \\\"order\\\", \\\"load\\\", or the name given.\"; readonly type: \"string\"; }; readonly seeds: { readonly type: \"array\"; readonly items: { readonly type: \"integer\"; readonly minimum: 0; }; }; readonly duration: { readonly type: \"number\"; }; readonly warmup: { readonly type: \"number\"; }; readonly level: { readonly enum: readonly [0.9, 0.95, 0.99]; }; readonly keepUp: { readonly type: \"number\"; }; readonly targetTime: { readonly description: \"Seconds a unit should be done within.\"; readonly type: \"number\"; }; readonly serviceLevel: { readonly description: \"Share within targetTime that counts as meeting service.\"; readonly type: \"number\"; }; readonly leadTime: { readonly type: \"array\"; readonly items: { readonly type: \"string\"; }; }; readonly demand: { readonly type: \"array\"; readonly items: { readonly type: \"object\"; readonly additionalProperties: false; readonly required: readonly [\"id\", \"kind\", \"baseline\", \"scaled\"]; readonly properties: { readonly id: { readonly type: \"string\"; }; readonly kind: { readonly type: \"string\"; }; readonly baseline: { readonly type: \"number\"; }; readonly scaled: { readonly type: \"boolean\"; }; }; }; }; readonly mix: { readonly type: readonly [\"object\", \"null\"]; readonly additionalProperties: { readonly type: \"number\"; }; }; readonly staff: { readonly type: \"array\"; readonly items: { readonly type: \"object\"; readonly additionalProperties: false; readonly required: readonly [\"id\", \"type\"]; readonly properties: { readonly id: { readonly type: \"string\"; }; readonly type: { readonly enum: readonly [\"crew\", \"station\"]; }; }; }; }; readonly shifts: { readonly type: readonly [\"array\", \"null\"]; readonly items: { readonly type: \"object\"; readonly additionalProperties: false; readonly required: readonly [\"name\", \"shifts\"]; readonly properties: { readonly name: { readonly type: \"string\"; }; readonly shifts: { readonly type: \"array\"; readonly items: { readonly type: \"array\"; readonly items: { readonly type: \"number\"; }; }; }; }; }; }; readonly costs: { readonly type: readonly [\"object\", \"null\"]; readonly additionalProperties: false; readonly required: readonly [\"labourPerHour\", \"source\"]; readonly description: \"Cost inputs as the user gave them: not figures of the model.\"; readonly properties: { readonly labourPerHour: { readonly type: readonly [\"number\", \"object\"]; readonly additionalProperties: { readonly type: \"number\"; }; }; readonly fixedPerHour: { readonly type: \"number\"; }; readonly currency: { readonly type: \"string\"; }; readonly source: { readonly const: \"input\"; }; }; }; readonly assumptions: { readonly type: \"array\"; readonly items: { readonly type: \"string\"; }; }; }; }; readonly rows: { readonly type: \"array\"; readonly items: { readonly type: \"object\"; readonly additionalProperties: false; readonly required: readonly [\"option\", \"staffing\", \"shift\", \"headcount\", \"volume\", \"throughput\", \"throughputLow\", \"throughputHigh\", \"serviceLevel\", \"serviceLevelLow\", \"serviceLevelHigh\", \"leadTimeMean\", \"leadTimeP95\", \"bindingResource\", \"bindingUtilisation\", \"labourHoursPerHour\", \"labourCostPerHour\", \"fixedCostPerHour\", \"costPerHour\", \"costPerUnit\", \"costPerUnitLow\", \"costPerUnitHigh\", \"keepsUp\", \"meetsService\", \"feasible\", \"envelope\", \"knee\", \"optionBinding\"]; readonly properties: { readonly option: { readonly description: \"Staffing option: \\\"pickers=4\\\", with \\\" @ <shift pattern>\\\" when there is one.\"; readonly type: \"string\"; }; readonly staffing: { readonly description: \"People per staffed crew or station: \\\"pickers=4,packers=2\\\".\"; readonly type: \"string\"; }; readonly shift: { readonly description: \"Shift pattern name, or null for the crews' own shifts.\"; readonly type: readonly [\"string\", \"null\"]; }; readonly headcount: { readonly type: \"integer\"; readonly minimum: 1; readonly description: \"People in the staffed crews and stations together.\"; }; readonly volume: { readonly exclusiveMinimum: 0; readonly description: \"Offered volume, units per hour.\"; readonly type: \"number\"; }; readonly throughput: { readonly minimum: 0; readonly description: \"Mean units finished per hour over the seeds.\"; readonly type: \"number\"; }; readonly throughputLow: { readonly description: \"Lower end of its confidence interval (null with one seed).\"; readonly type: readonly [\"number\", \"null\"]; }; readonly throughputHigh: { readonly type: readonly [\"number\", \"null\"]; }; readonly serviceLevel: { readonly minimum: 0; readonly maximum: 1; readonly description: \"Mean share of units finished within the target time.\"; readonly type: \"number\"; }; readonly serviceLevelLow: { readonly type: readonly [\"number\", \"null\"]; }; readonly serviceLevelHigh: { readonly type: readonly [\"number\", \"null\"]; }; readonly leadTimeMean: { readonly description: \"Mean lead time, seconds (null when nothing finished).\"; readonly type: readonly [\"number\", \"null\"]; }; readonly leadTimeP95: { readonly description: \"95th percentile of lead time, seconds, averaged over the seeds.\"; readonly type: readonly [\"number\", \"null\"]; }; readonly bindingResource: { readonly description: \"The busiest resource at this point.\"; readonly type: readonly [\"string\", \"null\"]; }; readonly bindingUtilisation: { readonly minimum: 0; readonly maximum: 1; readonly type: \"number\"; }; readonly labourHoursPerHour: { readonly minimum: 0; readonly description: \"Paid hours of the staffed people per hour of operation.\"; readonly type: \"number\"; }; readonly labourCostPerHour: { readonly description: \"From the cost inputs; null without them.\"; readonly type: readonly [\"number\", \"null\"]; }; readonly fixedCostPerHour: { readonly type: readonly [\"number\", \"null\"]; }; readonly costPerHour: { readonly type: readonly [\"number\", \"null\"]; }; readonly costPerUnit: { readonly description: \"Mean over the seeds of cost over units finished.\"; readonly type: readonly [\"number\", \"null\"]; }; readonly costPerUnitLow: { readonly type: readonly [\"number\", \"null\"]; }; readonly costPerUnitHigh: { readonly type: readonly [\"number\", \"null\"]; }; readonly keepsUp: { readonly type: \"boolean\"; readonly description: \"Throughput at least keepUp \\u00D7 volume.\"; }; readonly meetsService: { readonly type: \"boolean\"; readonly description: \"Service level at least the target.\"; }; readonly feasible: { readonly type: \"boolean\"; readonly description: \"Both.\"; }; readonly envelope: { readonly type: \"boolean\"; readonly description: \"The feasible option with the fewest people (then lowest cost) at this volume: the rows a network model reads.\"; }; readonly knee: { readonly description: \"The option's knee: the highest volume it keeps up with.\"; readonly type: readonly [\"number\", \"null\"]; }; readonly optionBinding: { readonly description: \"The option's binding resource: busiest at the first volume past the knee.\"; readonly type: readonly [\"string\", \"null\"]; }; }; }; }; readonly bands: { readonly type: \"array\"; readonly description: \"Piecewise-linear capacity and cost per unit by volume band, from the envelope rows: in (volumeFrom, volumeTo] staff as `option`.\"; readonly items: { readonly type: \"object\"; readonly additionalProperties: false; readonly required: readonly [\"volumeFrom\", \"volumeTo\", \"option\", \"headcount\", \"throughputTo\", \"costPerUnitFrom\", \"costPerUnitTo\", \"labourHoursPerHour\"]; readonly properties: { readonly volumeFrom: { readonly type: \"number\"; }; readonly volumeTo: { readonly type: \"number\"; }; readonly option: { readonly type: \"string\"; }; readonly headcount: { readonly type: \"integer\"; }; readonly throughputTo: { readonly type: \"number\"; }; readonly costPerUnitFrom: { readonly type: readonly [\"number\", \"null\"]; }; readonly costPerUnitTo: { readonly type: readonly [\"number\", \"null\"]; }; readonly labourHoursPerHour: { readonly type: \"number\"; }; }; }; }; }",
+      "required: readonly [\"capacityCurve\", \"metadata\", \"rows\", \"bands\"]",
+      "title: \"openflow3d facility capacity curve\"",
+      "type: \"object\""
+    ],
+    "CapacityCurveOptions": [
+      "costs?: CurveCosts",
+      "demand?: string[]",
+      "duration?: number",
+      "keepUp?: number",
+      "level?: number",
+      "measure?: { leadTime?: string | string[]; unit?: string; }",
+      "mix?: Record<string, number>",
+      "run?: (job: CurveJob) => CurveSample | Promise<CurveSample>",
+      "seeds?: number[]",
+      "serviceLevel?: number",
+      "shifts?: ShiftPattern[]",
+      "staffing: { target?: string | string[]; levels: (number | Record<string, number>)[]; }",
+      "streams?: \"shared\" | \"separate\"",
+      "targetTime: number",
+      "volumes: number[]",
+      "warmup?: number"
+    ],
+    "CapacityCurveResult": [
+      "byVolume: { volume: number; option: string | null; }[]",
+      "metadata: CurveMetadata",
+      "options: CurveOption[]",
+      "points: CurvePoint[]"
+    ],
+    "CapacityPlan": [
+      "curve: CapacityCurveFile",
+      "periods: PeriodPlan[]"
+    ],
+    "capacityPlanCsv": [
+      "(plan: CapacityPlan) => string"
+    ],
+    "CapacityRow": [
+      "bindingResource: string",
+      "bindingUtilisation: number",
+      "costPerHour: number",
+      "costPerUnit: number",
+      "costPerUnitHigh: number",
+      "costPerUnitLow: number",
+      "envelope: boolean",
+      "feasible: boolean",
+      "fixedCostPerHour: number",
+      "headcount: number",
+      "keepsUp: boolean",
+      "knee: number",
+      "labourCostPerHour: number",
+      "labourHoursPerHour: number",
+      "leadTimeMean: number",
+      "leadTimeP95: number",
+      "meetsService: boolean",
+      "option: string",
+      "optionBinding: string",
+      "serviceLevel: number",
+      "serviceLevelHigh: number",
+      "serviceLevelLow: number",
+      "shift: string",
+      "staffing: string",
+      "throughput: number",
+      "throughputHigh: number",
+      "throughputLow: number",
+      "volume: number"
+    ],
+    "curveBands": [
+      "(rows: readonly CapacityRow[]) => CapacityBand[]"
+    ],
+    "CurveCosts": [
+      "currency?: string",
+      "fixedPerHour?: number",
+      "labourPerHour: number | Record<string, number>"
+    ],
+    "CurveJob": [
+      "duration: number",
+      "leadTime: string[]",
+      "operations?: OperationsSpec",
+      "scenario: ScenarioSpec",
+      "seed: number",
+      "staff: string[]",
+      "streams?: \"shared\" | \"separate\"",
+      "targetTime: number",
+      "warmup: number"
+    ],
+    "CurveMetadata": [
+      "assumptions: string[]",
+      "costs: CurveCosts & { source: \"input\"; }",
+      "demand: { id: string; kind: string; baseline: number; scaled: boolean; }[]",
+      "duration: number",
+      "engine: \"openflow3d\"",
+      "engineVersion: string",
+      "keepUp: number",
+      "leadTime: string[]",
+      "level: number",
+      "mix: Record<string, number>",
+      "name: string",
+      "operationsDigest: string",
+      "scenarioDigest: string",
+      "seeds: number[]",
+      "serviceLevel: number",
+      "shifts: ShiftPattern[]",
+      "staff: { id: string; type: \"crew\" | \"station\"; }[]",
+      "targetTime: number",
+      "unit: string",
+      "warmup: number"
+    ],
+    "CurveOption": [
+      "binding: string",
+      "capacity: number",
+      "headcount: number",
+      "knee: number",
+      "maxFeasible: number",
+      "option: string",
+      "people: Record<string, number>",
+      "shift: string"
+    ],
+    "CurvePoint": [
+      "binding: string",
+      "bindingUtilisation: number",
+      "cost?: { labourPerHour: number; fixedPerHour: number; perHour: number; perUnit: Summary; }",
+      "feasible: boolean",
+      "headcount: number",
+      "keepsUp: boolean",
+      "labourHoursPerHour: number",
+      "leadTime: Summary",
+      "leadTimeP95: Summary",
+      "meetsService: boolean",
+      "option: string",
+      "people: Record<string, number>",
+      "serviceLevel: Summary",
+      "shift: string",
+      "throughput: Summary",
+      "utilisation: Record<string, number>",
+      "volume: number"
+    ],
+    "CurveReply": [
+      "{ of3dCurve: 1; id: number; sample: CurveSample; } | { of3dCurve: 1; id: number; error: string; }"
+    ],
+    "CurveRequest": [
+      "id: number",
+      "job: CurveJob",
+      "of3dCurve: 1"
+    ],
+    "curveRows": [
+      "(curve: CapacityCurveResult) => CapacityRow[]"
+    ],
+    "CurveSample": [
+      "completed: number",
+      "hours: number",
+      "labourHours: Record<string, number>",
+      "leadMean: number",
+      "leadP95: number",
+      "utilisation: Record<string, number>",
+      "withinTarget: number"
+    ],
+    "CurveSite": [
+      "unknown"
+    ],
+    "CurveWorker": [
+      "addEventListener: (type: \"message\" | \"error\", fn: (e: { data?: unknown; message?: string; }) => void) => void",
+      "postMessage: (m: unknown) => void",
+      "terminate: () => void"
+    ],
+    "curveWorkers": [
+      "(make: () => CurveWorker, size?: number) => { run(job: CurveJob): Promise<CurveSample>; close(): void; }"
+    ],
+    "DemandForecast": [
+      "periods: ForecastPeriod[]"
+    ],
+    "DemandGenerator": [
+      "baseline: number",
+      "from: \"source\" | \"orders\" | \"demand\"",
+      "id: string",
+      "index: number",
+      "kind: string"
+    ],
+    "demandGenerators": [
+      "(scenario: ScenarioSpec, ops: OperationsSpec | undefined, from: number, to: number) => DemandGenerator[]"
+    ],
+    "forecastArrivals": [
+      "(site: CurveSite, period: ForecastPeriod, opts?: { demand?: string[]; warmup?: number; duration?: number; }) => { scenario: ScenarioSpec; operations: OperationsSpec | undefined; }"
+    ],
+    "ForecastError": [
+      "new (issues: string[]) => ForecastError",
+      "issues: string[]",
+      "message: string",
+      "name: string",
+      "stack?: string"
+    ],
+    "ForecastPeriod": [
+      "hours: number",
+      "mix?: Record<string, number>",
+      "period: string",
+      "volume: number"
+    ],
+    "handleCurveJob": [
+      "(m: unknown) => CurveReply | undefined"
+    ],
+    "PeriodPlan": [
+      "cost: number",
+      "costPerUnit: number",
+      "curveVolume: number",
+      "headcount: number",
+      "hours: number",
+      "labourHours: number",
+      "note?: string",
+      "option: string",
+      "perHour: number",
+      "period: string",
+      "serviceLevel: number",
+      "shift: string",
+      "staffing: string",
+      "throughput: number",
+      "volume: number"
+    ],
+    "planCapacity": [
+      "(site: CurveSite, forecast: DemandForecast, opts?: PlanCapacityOptions) => Promise<CapacityPlan>"
+    ],
+    "PlanCapacityOptions": [
+      "costs?: CurveCosts",
+      "curve?: CapacityCurveResult | CapacityCurveFile",
+      "demand?: string[]",
+      "duration?: number",
+      "keepUp?: number",
+      "level?: number",
+      "measure?: { leadTime?: string | string[]; unit?: string; }",
+      "mix?: Record<string, number>",
+      "run?: (job: CurveJob) => CurveSample | Promise<CurveSample>",
+      "seeds?: number[]",
+      "serviceLevel?: number",
+      "shifts?: ShiftPattern[]",
+      "staffing?: { target?: string | string[]; levels: (number | Record<string, number>)[]; }",
+      "streams?: \"shared\" | \"separate\"",
+      "targetTime?: number",
+      "warmup?: number"
+    ],
+    "readCapacityCurve": [
+      "(input: string | object) => CapacityCurveFile"
+    ],
+    "readDemandForecast": [
+      "(input: string | object, opts?: ReadForecastOptions) => DemandForecast"
+    ],
+    "ReadForecastOptions": [
+      "hours?: number"
+    ],
+    "runCurveJob": [
+      "(job: CurveJob) => CurveSample"
+    ],
+    "ShiftPattern": [
+      "name: string",
+      "shifts: [number, number][]"
+    ],
+    "shiftSeconds": [
+      "(shifts: readonly [number, number][] | undefined, a: number, b: number) => number"
+    ]
+  },
+  "./network/worker": {}
 }

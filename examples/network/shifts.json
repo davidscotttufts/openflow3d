@@ -1,0 +1,4 @@
+[
+  { "name": "one shift", "shifts": [[21600, 50400]] },
+  { "name": "all day", "shifts": [[0, 86400]] }
+]

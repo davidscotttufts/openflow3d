@@ -14,6 +14,7 @@ await build({
                export { scenarioJsonSchema } from './src/scenario/schema.ts';
                export { cinemaJsonSchema } from './src/cinema/schema.ts';
                export { operationsJsonSchema } from './src/operations/schema.ts';
+               export { capacityCurveJsonSchema } from './src/network/schema.ts';
                export { controllerStatesJsonSchema, controllerMapJsonSchema } from './src/live/schema.ts';
                export { filmCentreSpec, filmCentreScript } from './examples/cinema/film.ts';`,
     resolveDir: root,
@@ -25,7 +26,7 @@ await build({
   outfile: out,
   logLevel: 'error',
 });
-const { goodsToPersonSpec, distributionCentreSpec, fulfilmentCentreSpec, scenarioJsonSchema, cinemaJsonSchema, operationsJsonSchema, controllerStatesJsonSchema, controllerMapJsonSchema, filmCentreSpec, filmCentreScript } = await import(pathToFileURL(out).href);
+const { goodsToPersonSpec, distributionCentreSpec, fulfilmentCentreSpec, scenarioJsonSchema, cinemaJsonSchema, operationsJsonSchema, capacityCurveJsonSchema, controllerStatesJsonSchema, controllerMapJsonSchema, filmCentreSpec, filmCentreScript } = await import(pathToFileURL(out).href);
 const schemaRef = '../../schema/scenario-v1.json';
 const write = (file, spec) => writeFileSync(join(root, file), `${JSON.stringify({ $schema: schemaRef, ...spec }, null, 2)}\n`);
 
@@ -58,7 +59,8 @@ write('examples/cinema/distribution-centre.json', filmCentreSpec());
 writeFileSync(join(root, 'examples/cinema/distribution-centre-film.json'), `${JSON.stringify({ $schema: '../../schema/cinema-v1.json', ...filmCentreScript() }, null, 2)}\n`);
 writeFileSync(join(root, 'schema/cinema-v1.json'), `${JSON.stringify(cinemaJsonSchema, null, 2)}\n`);
 writeFileSync(join(root, 'schema/operations-v1.json'), `${JSON.stringify(operationsJsonSchema, null, 2)}\n`);
+writeFileSync(join(root, 'schema/capacity-curve-v1.json'), `${JSON.stringify(capacityCurveJsonSchema, null, 2)}\n`);
 // Live controller data (docs/live-conveyor.md): the messages and the mapping file.
 writeFileSync(join(root, 'schema/controller-states-v1.json'), `${JSON.stringify(controllerStatesJsonSchema, null, 2)}\n`);
 writeFileSync(join(root, 'schema/controller-map-v1.json'), `${JSON.stringify(controllerMapJsonSchema, null, 2)}\n`);
-console.log('wrote examples/scenarios/*.json, schema/scenario-v1.json, schema/cinema-v1.json, schema/operations-v1.json and schema/controller-{states,map}-v1.json');
+console.log('wrote examples/scenarios/*.json, schema/scenario-v1.json, schema/cinema-v1.json, schema/operations-v1.json, schema/capacity-curve-v1.json and schema/controller-{states,map}-v1.json');
