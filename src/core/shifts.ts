@@ -7,9 +7,12 @@ function parts([a, b]: readonly [number, number]): [number, number][] {
   return out.filter(([x, y]) => y > x);
 }
 
+/** True if the shift starts and ends at the same time of day (86400 is midnight, as 0 is), so it covers no time. */
+export const noLength = ([a, b]: readonly [number, number]): boolean => a === b || (a === 86400 && b === 0);
+
 /** What is wrong with a list of shifts, or null. */
 export function badShifts(list: unknown): string | null {
-  if (!(Array.isArray(list) && list.length && list.every((x) => Array.isArray(x) && x.length === 2 && x.every((v) => typeof v === 'number' && v >= 0 && v <= 86400) && x[0] !== x[1]))) return 'must be a list of [start, end] seconds of the day, each from 0 to 86400 and not the same';
+  if (!(Array.isArray(list) && list.length && list.every((x) => Array.isArray(x) && x.length === 2 && x.every((v) => typeof v === 'number' && v >= 0 && v <= 86400) && !noLength(x as [number, number])))) return 'must be a list of [start, end] seconds of the day, each from 0 to 86400 and not the same time of day';
   return overlappingShifts(list as [number, number][]) ? 'must not cover the same time of day twice' : null;
 }
 

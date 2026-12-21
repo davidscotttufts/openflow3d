@@ -149,6 +149,13 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
   - A conveyor feeds the nearest station in reach, and a station feeds the nearest conveyor that starts next to it; it was the first drawn, so two lines side by side could cross over.
   - A conveyor ending where two or more start now feeds them all, and one starting on the side of another branches off it (the other is split there). Both had an invented source instead. The import warns that loads with no destination all take the first.
   - Many lines meeting at one point wire in seconds: 8000 lines from one point took over two minutes, now under 5 s.
+- **Fixes from grading round 11, engine core (these change results where they apply; the bundled examples give the same):**
+  - Two approaches that share two exits (an infeed joining a main line where a spur leaves it, connected to the spur too, as the warning advises) no longer lock up for good. The merge zones of the two exits overlap at the fork; each approach's front load held one and waited for the other. They now count as one zone. In the grader's rings with such junctions, 7 of 31 locked up without a warning and 5 more with one; now all 31 run.
+  - At such a junction each load follows only the merge policy of the exit it takes, and an infeed waits for room on a loop only when its load joins the loop. With one exit `"alternate"` and the other `"priority"`, no load got through.
+  - A load on an approach also keeps clear of where a load that just turned onto the other exit is about to swing, which these junctions now reach.
+  - A `Source` that outputs onto a track that another track also leads into waits while a load coming off that track, or one that just turned off at a divert there, would touch its load. It placed loads inside them, with no warning.
+  - A shift of `[86400, 0]` (midnight to midnight) is rejected like any shift with no length. It was accepted, and the crew then never worked.
+  - Tests now pin breaks the suite missed: an event due exactly at the end of a step, `ratePerHour` early in a run, CSV cells with line breaks, conveyor congestion with spacing, `summarizeStates` over part of a log, the separating-axis test for tilted boxes, and the near-miss release distance.
 - **Fixes from grading round 10, engine core:**
   - Loads wider than they are long no longer overlap at a divert while every way to their destination is down. They went to the first exit that was up, but the check that keeps the next load clear of a turning one looked for an exit to the destination, found none, and let it in.
   - `atDrawn` keeps a time drawn as `Infinity` (never), so `reseed` draws it again, as for any other time not come yet. Wrong arguments are named.
