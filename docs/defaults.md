@@ -116,6 +116,18 @@ assumptions, and their presets are about half and double the default.
 | `energy.vehicle.perLift` | 6000 | — | 3000 | 12000 | J per lift | assumption | No open source found |
 | `energy.vehicle.batteryKWh` | 24 | 0.3–110 | 24 | 24 | kWh | within range | Small robots 0.29 and 1.5 kWh ([SF24]); forklifts 20 kWh ([LSWH24]), 32 kWh ([W25]), 110 kWh for 8 t trucks ([BY25]). Set your own vehicle's: the presets keep 24 |
 | `energy.vehicle.chargeEfficiency` | 0.85 | 0.63–0.97 | 0.7 | 0.95 | share | within range | [L15]: cycle efficiency of lead-acid 63% to 90% (most quoted 70% to 80%), lithium-ion 75% to 97% |
+| `energy.vehicle.robot.busy` | 150 | 150 | 75 | 300 | W | within range | [SF24] Table A1: a small robot handling a load draws about 150 W (controls 63 W, drives 36 W, lifting 52 W). One robot measured, so the presets are about half and double |
+| `energy.vehicle.robot.travel` | 100 | up to 100 | 50 | 200 | W | within range | [SF24]: a small robot's mean draw while driving is at most 100.2 W. As measured it includes the drives, so the kind's `perMetre` is 0 |
+| `energy.vehicle.robot.idle` | 74 | 74 | 37 | 148 | W | within range | [SF24] Table A1: switched on and standing, about 74 W (controls 63 W, drives 11 W) |
+| `energy.vehicle.robot.standby` | 30 | — | 15 | 60 | W | assumption | As `energy.vehicle.standby`: no open source for a vehicle switched off |
+| `energy.vehicle.robot.batteryKWh` | 1.5 | 0.3–1.5 | 1.5 | 1.5 | kWh | within range | [SF24]: the two robots studied have 0.29 and 1.5 kWh batteries. Set your own: the presets keep 1.5 |
+| `energy.vehicle.robot.chargeEfficiency` | 0.85 | 0.63–0.97 | 0.7 | 0.95 | share | within range | As `energy.vehicle.chargeEfficiency` ([L15]) |
+| `energy.vehicle.forklift.busy` | 7000 | 4000–10000 | 4000 | 10000 | W | within range | Battery counterbalance forklifts use 4 to 10 kWh an hour in the VDI 2198 working cycle ([LSWH24], a survey of 30 type sheets); 6.5 to 7.3 kW measured on 8 t trucks ([BY25]). The cycle mixes driving and lifting, so `busy` and `travel` both take it and the kind's `perLift` and `perMetre` are 0 (a per-lift figure on top would count lifting twice) |
+| `energy.vehicle.forklift.travel` | 7000 | 4000–10000 | 4000 | 10000 | W | within range | As `energy.vehicle.forklift.busy` ([LSWH24], [BY25]) |
+| `energy.vehicle.forklift.idle` | 200 | — | 100 | 400 | W | assumption | No open figure for a forklift switched on and standing; twice the `vehicle` idle, for a larger controller and lights |
+| `energy.vehicle.forklift.standby` | 30 | — | 15 | 60 | W | assumption | As `energy.vehicle.standby` |
+| `energy.vehicle.forklift.batteryKWh` | 24 | 20–110 | 24 | 24 | kWh | within range | 20 kWh ([LSWH24]) and 32 kWh ([W25]) for forklifts, 110 kWh for 8 t trucks ([BY25]). Set your own: the presets keep 24 |
+| `energy.vehicle.forklift.chargeEfficiency` | 0.85 | 0.63–0.97 | 0.7 | 0.95 | share | within range | As `energy.vehicle.chargeEfficiency` ([L15]) |
 | `energy.person.busy` | 1 | 0.07–1.5 | 0.3 | 1.5 | W | adjusted (was 5) | [CH10] measured a smartphone: 0.07 W suspended, 0.27 W idle, about 1.05 W in a call without the screen, 1.3 W with a bright screen. No open measurement of hand-held terminals with scanners found |
 | `energy.person.travel` | 1 | 0.07–1.5 | 0.3 | 1.5 | W | adjusted (was 5) | As `energy.person.busy` ([CH10]) |
 | `energy.person.idle` | 0.3 | 0.07–1.5 | 0.07 | 1.5 | W | adjusted (was 5) | As `energy.person.busy` ([CH10]): 0.27 W idle with the screen off |
@@ -145,6 +157,15 @@ Notes:
 - `vehicle` is one kind for small robots, guided vehicles and forklifts, whose
   published draws differ some fifty times; its band is wide for that reason.
   Give your own vehicle's figures, or at least those of its class.
+- **Vehicle kinds** (`vehicle.robot`, `vehicle.forklift`) are two of those
+  classes, with narrower presets (`VEHICLE_ENERGY_FIGURES`,
+  `VEHICLE_ENERGY_PRESETS`). A fleet uses one only when the energy options
+  name it, by fleet id: `fleetKinds: { forklifts: 'vehicle.forklift' }` (also
+  in an energy file). Other fleets keep the `vehicle` figures, so results
+  change only for the fleets you name. Their own figures go in the model's
+  `vehicleKinds`; reports still count them under `vehicle`, with
+  `vehicleKind` on each vehicle. Their watts are whole-vehicle measurements,
+  so their per-metre and per-lift figures are 0.
 - **Regenerative recovery** is not modelled: every figure is energy drawn,
   none is given back. Published recovery is about 34% to 35% of the energy of
   a storage and retrieval machine for long, heavy loads, in simulation
@@ -247,7 +268,7 @@ invented site. Its own figures, read from the files by the test:
 | `example.dock.capacity` | 26 | 26–33 | — | — | pallets | within range | As `dock.capacity` ([DFT10]) |
 | `example.truck.loadsMin` | 18 | 0–33 | — | — | pallets | within range | Fewer than a full trailer ([DFT10]) |
 | `example.truck.loadsMax` | 24 | 0–33 | — | — | pallets | within range | As above |
-| `example.truck.window` | 1800 | 1800–5400 | — | — | s from booking to leave-by | within range | About 30 minutes to unload ([KK24], [R20]); an hour to an hour and a half at the door in all ([KK24]). Tight on purpose: the example is about a late truck |
+| `example.truck.window` | 2700 | 1800–5400 | — | — | s from booking to leave-by | adjusted (was 1800) | About 30 minutes to unload ([KK24], [R20]); an hour to an hour and a half at the door in all ([KK24]). 45 minutes sits inside that range and, at 60 s a pallet, leaves room for 18 to 24 pallets, so only a delayed truck runs late |
 | `example.truck.early` | 300 | — | — | — | s at most early | assumption | Invented |
 | `example.truck.late` | 900 | — | — | — | s at most late | assumption | Invented |
 | `example.truck.noShow` | 0.05 | — | — | — | share | assumption | Invented |

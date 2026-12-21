@@ -5,7 +5,7 @@
 // changed default, and check that the low and high presets bracket the
 // defaults' results without changing any KPI.
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_ENERGY_FIGURES, ENERGY_KINDS, ENERGY_PRESETS, energyModelAt, energyOfScenario, energyRange } from '../src/energy/index.js';
+import { DEFAULT_ENERGY_FIGURES, ENERGY_KINDS, ENERGY_PRESETS, EnergyModelError, VEHICLE_ENERGY_FIGURES, VEHICLE_ENERGY_KINDS, VEHICLE_ENERGY_PRESETS, energyModelAt, energyOfScenario, energyOptionsFromFile, energyRange, type EquipmentEnergy, type PowerFigures } from '../src/energy/index.js';
 import { TIMING_DEFAULTS, buildOperations, timingAt, timingPreset } from '../src/operations/index.js';
 import { DEFAULT_DELIVERY_TIMING, DELIVERY_TIMING_PRESETS, simulateDelivery } from '../src/delivery/index.js';
 import { Simulation } from '../src/core/index.js';
@@ -113,6 +113,8 @@ function exampleFigures(): Record<string, number> {
 interface Code {
   energy: typeof DEFAULT_ENERGY_FIGURES;
   energyPresets: typeof ENERGY_PRESETS;
+  vehicles: typeof VEHICLE_ENERGY_FIGURES;
+  vehiclePresets: typeof VEHICLE_ENERGY_PRESETS;
   timing: readonly { key: string; value: number; low: number; high: number }[];
   literals: Record<string, number[]>;
   delivery: Record<string, number>;
@@ -130,6 +132,8 @@ function codeNow(): Code {
   return {
     energy: DEFAULT_ENERGY_FIGURES,
     energyPresets: ENERGY_PRESETS,
+    vehicles: VEHICLE_ENERGY_FIGURES,
+    vehiclePresets: VEHICLE_ENERGY_PRESETS,
     timing: TIMING_DEFAULTS,
     literals: Object.fromEntries(Object.entries(LITERALS).map(([k, [file, name]]) => [k, literalsIn(read(file), name)])),
     delivery,
@@ -165,6 +169,15 @@ function drift(rows: readonly Row[], code: Code): string[] {
         const lo = (code.energyPresets.low.kinds[k] as Record<string, number | undefined>)[f];
         const hi = (code.energyPresets.high.kinds[k] as Record<string, number | undefined>)[f];
         // Efficiency: the low-energy end has the high efficiency; the page lists the figure's low and high.
+        if (f === 'chargeEfficiency') want(`energy.${k}.${f}`, v, hi, lo);
+        else want(`energy.${k}.${f}`, v, lo, hi);
+      }
+  // The vehicle kinds (energy.vehicle.robot.busy), the same way.
+  for (const k of VEHICLE_ENERGY_KINDS)
+    for (const [f, v] of Object.entries(code.vehicles[k]))
+      if (typeof v === 'number' && v > 0) {
+        const lo = (code.vehiclePresets.low.vehicleKinds[k] as Record<string, number | undefined>)[f];
+        const hi = (code.vehiclePresets.high.vehicleKinds[k] as Record<string, number | undefined>)[f];
         if (f === 'chargeEfficiency') want(`energy.${k}.${f}`, v, hi, lo);
         else want(`energy.${k}.${f}`, v, lo, hi);
       }
@@ -218,6 +231,11 @@ describe('docs/defaults.md matches the code', () => {
     expect(drift(rows, { ...code, literals: { ...code.literals, 'dock.maneuverTime': [90, 60] } })).toEqual(['dock.maneuverTime: src/core/equipment/dock.ts has a default of 90, the page and TIMING_DEFAULTS 60']);
     expect(drift(rows, { ...code, delivery: { ...code.delivery, park: 100 } })).toEqual(['delivery.park: the page says 120, the code 100']);
     expect(drift(rows, { ...code, example: { ...code.example, 'example.fleet.speed': 2.5 } })).toEqual(['example.fleet.speed: the page says 2.2, the code 2.5']);
+    // A vehicle kind's default or preset changed.
+    const vehicles = { ...code.vehicles, 'vehicle.forklift': { ...code.vehicles['vehicle.forklift'], busy: 8000 } } as typeof code.vehicles;
+    expect(drift(rows, { ...code, vehicles })).toEqual(['energy.vehicle.forklift.busy: the page says 7000, the code 8000']);
+    const vp = { ...code.vehiclePresets, low: { vehicleKinds: { ...code.vehiclePresets.low.vehicleKinds, 'vehicle.robot': { ...code.vehiclePresets.low.vehicleKinds['vehicle.robot'], idle: 50 } } } } as typeof code.vehiclePresets;
+    expect(drift(rows, { ...code, vehiclePresets: vp })).toEqual(['energy.vehicle.robot.idle: low preset on the page 37, in the code 50']);
     // A preset changed.
     const presets = { ...code.energyPresets, high: { kinds: { ...code.energyPresets.high.kinds, sorter: { ...code.energyPresets.high.kinds.sorter, idle: 1 } } } } as typeof code.energyPresets;
     expect(drift(rows, { ...code, energyPresets: presets }).join('\n')).toMatch(/energy\.sorter\.idle: high preset/);
@@ -294,15 +312,140 @@ describe('energy presets', () => {
 
   it('presets are frozen and every end sits on its side of the default', () => {
     expect(Object.isFrozen(ENERGY_PRESETS.low.kinds)).toBe(true);
-    for (const k of ENERGY_KINDS)
-      for (const [f, v] of Object.entries(DEFAULT_ENERGY_FIGURES[k])) {
-        const lo = (ENERGY_PRESETS.low.kinds[k] as Record<string, number>)[f]!;
-        const hi = (ENERGY_PRESETS.high.kinds[k] as Record<string, number>)[f]!;
+    expect(Object.isFrozen(VEHICLE_ENERGY_PRESETS.high.vehicleKinds['vehicle.forklift'])).toBe(true);
+    expect(Object.isFrozen(VEHICLE_ENERGY_FIGURES['vehicle.robot'])).toBe(true);
+    const all: [string, Record<string, unknown>, Record<string, number>, Record<string, number>][] = [
+      ...ENERGY_KINDS.map((k) => [k, DEFAULT_ENERGY_FIGURES[k], ENERGY_PRESETS.low.kinds[k], ENERGY_PRESETS.high.kinds[k]] as [string, Record<string, unknown>, Record<string, number>, Record<string, number>]),
+      ...VEHICLE_ENERGY_KINDS.map((k) => [k, VEHICLE_ENERGY_FIGURES[k], VEHICLE_ENERGY_PRESETS.low.vehicleKinds[k], VEHICLE_ENERGY_PRESETS.high.vehicleKinds[k]] as [string, Record<string, unknown>, Record<string, number>, Record<string, number>]),
+    ];
+    for (const [k, figures, low, high] of all)
+      for (const [f, v] of Object.entries(figures)) {
+        const lo = low[f]!;
+        const hi = high[f]!;
         if (f === 'chargeEfficiency') expect(lo, `${k}.${f}`).toBeGreaterThanOrEqual(v as number);
         else expect(lo, `${k}.${f}`).toBeLessThanOrEqual(v as number);
         if (f === 'chargeEfficiency') expect(hi, `${k}.${f}`).toBeLessThanOrEqual(v as number);
         else expect(hi, `${k}.${f}`).toBeGreaterThanOrEqual(v as number);
       }
+  });
+});
+
+/** A vehicle's kWh worked out from its seconds in each state and the watts given (no per-metre, per-lift or per-load figure). */
+const byWatts = (e: EquipmentEnergy, w: Required<Pick<PowerFigures, 'busy' | 'travel' | 'idle' | 'standby'>>): number =>
+  (e.seconds.busy * w.busy + e.seconds.travel * w.travel + e.seconds.idle * w.idle + e.seconds.standby * w.standby) / 3.6e6;
+const vehiclesOf = (r: { report: { equipment: EquipmentEnergy[] } }) => r.report.equipment.filter((e) => e.node === 'forklifts');
+const othersOf = (r: { report: { equipment: EquipmentEnergy[] } }) => r.report.equipment.filter((e) => e.node !== 'forklifts');
+
+describe('vehicle kinds', () => {
+  const dc = json('examples/scenarios/distribution-centre.json');
+  const at = { duration: 3600, seed: 1 };
+  const plain = energyOfScenario(dc, at);
+
+  it('change nothing unless a fleet is named', () => {
+    expect(energyOfScenario(dc, { ...at, fleetKinds: {} })).toEqual(plain);
+    expect(plain.report.equipment.some((e) => 'vehicleKind' in e)).toBe(false);
+    // A model with vehicle-kind figures but no fleet named changes nothing either.
+    expect(energyOfScenario(dc, { ...at, model: { vehicleKinds: { 'vehicle.forklift': { busy: 1 } } } }).report.kWh).toBe(plain.report.kWh);
+  });
+
+  it('a named fleet uses the figures of its kind, and only that fleet moves', () => {
+    for (const kind of VEHICLE_ENERGY_KINDS) {
+      const r = energyOfScenario(dc, { ...at, fleetKinds: { forklifts: kind } });
+      expect(r.kpis).toEqual(plain.kpis);
+      expect(othersOf(r)).toEqual(othersOf(plain));
+      const vs = vehiclesOf(r);
+      expect(vs.length).toBe(2);
+      for (const v of vs) {
+        expect([v.kind, v.vehicleKind]).toEqual(['vehicle', kind]);
+        expect(v.seconds).toEqual(vehiclesOf(plain).find((p) => p.id === v.id)!.seconds);
+        expect(v.kWh).toBeCloseTo(byWatts(v, VEHICLE_ENERGY_FIGURES[kind]), 9);
+        expect(v.byState.work).toBe(0);
+      }
+      expect(r.report.byKind.vehicle).toBeCloseTo(vs.reduce((a, v) => a + v.kWh, 0), 9);
+    }
+    // A forklift uses more than the generic vehicle (with its per-metre and per-lift figures), a robot less.
+    const kwh = (k?: 'vehicle.robot' | 'vehicle.forklift') => (k ? energyOfScenario(dc, { ...at, fleetKinds: { forklifts: k } }) : plain).report.byKind.vehicle!;
+    expect(kwh('vehicle.forklift')).toBeGreaterThan(2 * kwh());
+    expect(kwh('vehicle.robot')).toBeLessThan(kwh());
+  });
+
+  it('takes your figures for the kind, not those for vehicle; equipment figures still win', () => {
+    const own = energyOfScenario(dc, { ...at, fleetKinds: { forklifts: 'vehicle.forklift' }, model: { kinds: { vehicle: { busy: 1, travel: 1 } }, vehicleKinds: { 'vehicle.forklift': { travel: 5000 } } } });
+    for (const v of vehiclesOf(own)) expect(v.kWh).toBeCloseTo(byWatts(v, { ...VEHICLE_ENERGY_FIGURES['vehicle.forklift'], travel: 5000 }), 9);
+    const eq = energyOfScenario(dc, { ...at, fleetKinds: { forklifts: 'vehicle.forklift' }, model: { vehicleKinds: { 'vehicle.forklift': { travel: 5000 } }, equipment: { forklifts: { travel: 3000 } } } });
+    for (const v of vehiclesOf(eq)) expect(v.kWh).toBeCloseTo(byWatts(v, { ...VEHICLE_ENERGY_FIGURES['vehicle.forklift'], travel: 3000 }), 9);
+    // Figures of your own for the kind take it off the list of kinds left to the defaults.
+    expect(energyOfScenario(dc, { ...at, fleetKinds: { forklifts: 'vehicle.forklift' } }).report.defaults).toContain('vehicle');
+    expect(own.report.defaults).not.toContain('vehicle');
+  });
+
+  it('the low and high ends bracket a named fleet, with the presets of its kind', () => {
+    const r = energyRange(dc, { ...at, fleetKinds: { forklifts: 'vehicle.forklift' } });
+    expect(r.low.report.byKind.vehicle!).toBeLessThan(r.default.report.byKind.vehicle!);
+    expect(r.default.report.byKind.vehicle!).toBeLessThan(r.high.report.byKind.vehicle!);
+    expect(r.low.report.kWh).toBeLessThan(r.default.report.kWh);
+    expect(r.default.report.kWh).toBeLessThan(r.high.report.kWh);
+    expect(r.high.kpis).toEqual(r.default.kpis);
+    for (const [end, run] of [['low', r.low], ['high', r.high]] as const)
+      for (const v of vehiclesOf(run)) expect(v.kWh).toBeCloseTo(byWatts(v, VEHICLE_ENERGY_PRESETS[end].vehicleKinds['vehicle.forklift']), 9);
+    // The forklift band is far narrower than the generic vehicle band (4 to 10 kW, not 150 W to 10 kW).
+    const g = energyRange(dc, at);
+    const width = (x: typeof r) => x.high.report.byKind.vehicle! / x.low.report.byKind.vehicle!;
+    expect(width(r)).toBeLessThan(3);
+    expect(width(g)).toBeGreaterThan(width(r));
+    // energyModelAt keeps your figures for a kind, and moves the rest.
+    const m = energyModelAt('low', { vehicleKinds: { 'vehicle.robot': { busy: 120 } } });
+    expect(m.vehicleKinds!['vehicle.robot']).toEqual({ ...VEHICLE_ENERGY_PRESETS.low.vehicleKinds['vehicle.robot'], busy: 120 });
+    expect(m.vehicleKinds!['vehicle.forklift']).toEqual(VEHICLE_ENERGY_PRESETS.low.vehicleKinds['vehicle.forklift']);
+  });
+
+  it('a battery fleet: its own use follows the kind, the grid the battery model and the battery of the kind', () => {
+    const sc = json('examples/operations/forklift-dock.json');
+    const ops = json('examples/operations/forklift-dock-operations.json');
+    const o = { operations: ops, duration: 3600 };
+    const base = energyOfScenario(sc, o);
+    const fork = energyOfScenario(sc, { ...o, fleetKinds: { forklifts: 'vehicle.forklift' } });
+    const robot = energyOfScenario(sc, { ...o, fleetKinds: { forklifts: 'vehicle.robot' } });
+    const used = (r: typeof base) => vehiclesOf(r).reduce((a, v) => a + v.fromBatteryKWh!, 0);
+    expect(used(fork)).toBeGreaterThan(2 * used(base));
+    // The forklift kind keeps the 24 kWh battery and 85% efficiency: the grid's charging is the same.
+    expect(fork.report.byState.charging).toBeCloseTo(base.report.byState.charging, 9);
+    // The robot's 1.5 kWh battery: the same rises in charge take 1.5/24 of the energy.
+    expect(robot.report.byState.charging).toBeCloseTo((base.report.byState.charging * 1.5) / 24, 9);
+    expect(fork.kpis).toEqual(base.kpis);
+  });
+
+  it('checks the fleet kinds and the figures, naming the problem', () => {
+    const bad = (opts: object, re: RegExp) => {
+      let err: unknown;
+      try {
+        energyOfScenario(dc, { ...at, ...opts });
+      } catch (e) {
+        err = e;
+      }
+      expect(err).toBeInstanceOf(EnergyModelError);
+      expect((err as Error).message).toMatch(re);
+    };
+    bad({ fleetKinds: { forklifts: 'vehicle.forklfit' } }, /\$\.fleetKinds\["forklifts"\]: must be a vehicle kind, "vehicle\.robot" or "vehicle\.forklift", got "vehicle\.forklfit" \(did you mean "vehicle\.forklift"\?\)/);
+    bad({ fleetKinds: { forklifts: 'vehicle' } }, /must be a vehicle kind/);
+    bad({ fleetKinds: { forklift: 'vehicle.forklift' } }, /\$\.fleetKinds\["forklift"\]: names no fleet in this simulation \(did you mean "forklifts"\?\); its fleets are forklifts/);
+    bad({ fleetKinds: ['vehicle.robot'] }, /\$\.fleetKinds: must be an object of vehicle kinds by fleet id/);
+    bad({ model: { vehicleKinds: { 'vehicle.robo': {} } } }, /\$\.model\.vehicleKinds\["vehicle\.robo"\]: is not a vehicle kind \(did you mean "vehicle\.robot"\?\)/);
+    bad({ model: { vehicleKinds: { 'vehicle.robot': { busy: -1 } } } }, /\$\.model\.vehicleKinds\["vehicle\.robot"\]\.busy: must be a finite number, 0 or more/);
+    bad({ model: { vehicleKinds: 3 } }, /\$\.model\.vehicleKinds: must be an object of figures by vehicle kind/);
+    bad({ model: { vehicleKind: {} } }, /\$\.model\.vehicleKind: is not part of an energy model \(did you mean "vehicleKinds"\?\)/);
+    // A battery size is fine for a vehicle kind.
+    expect(() => energyOfScenario(dc, { ...at, model: { vehicleKinds: { 'vehicle.robot': { batteryKWh: 2 } } } })).not.toThrow();
+    expect(() => energyRange(dc, { ...at, fleetKinds: { forklifts: 'vehicle.robot' } })).not.toThrow();
+  });
+
+  it('an energy file carries the fleet kinds and the figures', () => {
+    const opts = energyOptionsFromFile({ fleetKinds: { forklifts: 'vehicle.forklift' }, vehicleKinds: { 'vehicle.forklift': { idle: 300 } }, carbon: 200 });
+    expect(opts).toEqual({ fleetKinds: { forklifts: 'vehicle.forklift' }, carbon: 200, model: { vehicleKinds: { 'vehicle.forklift': { idle: 300 } } } });
+    const r = energyOfScenario(dc, { ...at, ...opts });
+    for (const v of vehiclesOf(r)) expect(v.kWh).toBeCloseTo(byWatts(v, { ...VEHICLE_ENERGY_FIGURES['vehicle.forklift'], idle: 300 }), 9);
+    expect(() => energyOptionsFromFile({ fleetKind: {} })).toThrow(/\$\.fleetKind: is not part of an energy file \(did you mean "fleetKinds"\?\)/);
+    expect(() => energyOptionsFromFile({ fleetKinds: { a: 'robot' } })).toThrow(/\$\.fleetKinds\["a"\]: must be a vehicle kind/);
   });
 });
 

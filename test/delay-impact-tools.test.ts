@@ -28,9 +28,9 @@ describe.skipIf(!built)('openflow3d delay-impact', () => {
     const args = ['delay-impact', site, '--operations', ops, '--truck', 'R06', '--delay', '45m', '--seeds', '1-2', '--no-fixes'];
     const r = await cli(...args);
     expect([r.code, r.err]).toEqual([0, '']);
-    expect(r.out).toMatch(/^2 pairs of runs with the same luck, as it is and with R06 late[^\n]+\n\nR06 comes 45 min later than it would have; it stays booked for 1:28, to leave by 1:58\.\n/);
+    expect(r.out).toMatch(/^2 pairs of runs with the same luck, as it is and with R06 late[^\n]+\n\nR06 comes 45 min later than it would have; it stays booked for 1:28, to leave by 2:13\.\n/);
     expect(r.out).toMatch(/\nDoors\n +Truck at it \(min\) +With the delay +Difference +R06 there\n +door-1 /);
-    expect(r.out).toMatch(/\nNext loading schedule\n[^\n]+\n +R06 \(late\) +1:58 /);
+    expect(r.out).toMatch(/\nNext loading schedule\n[^\n]+\n +R06 \(late\) +2:13 /);
     expect(r.out).toMatch(/\nWork waits for \(mean seconds a task\)\n[^]+forklifts/);
     const j = JSON.parse((await cli(...args, '--json')).out);
     expect(j).toMatchObject({ truck: 'R06', change: { truck: 'R06', delay: 2700 }, seeds: [1, 2], duration: 14400, fixes: [], tried: [] });
