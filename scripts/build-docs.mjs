@@ -26,6 +26,7 @@ const pages = [
   ['docs/statistics.md', 'statistics.html', 'Statistics and replications'],
   ['docs/proof.md', 'proof.html', 'Proofs'],
   ['docs/gantt.md', 'gantt.html', 'Resource states (Gantt)'],
+  ['docs/sankey.md', 'sankey.html', 'Where loads went (Sankey)'],
   ['docs/policies.md', 'policies.html', 'Decision policies'],
   ['docs/agents.md', 'agents.html', 'Agents and outside deciders'],
   ['docs/learning.md', 'learning.html', 'Learning agents'],
@@ -178,6 +179,7 @@ const examples = [
   ['editor.html', 'Layout editor', 'Place equipment from a palette, draw and join conveyor tracks on a grid, set properties with live checks, export the scenario JSON, and run it in the same view.', 'openflow3d/editor · experimental'],
   ['embed.html', 'Embedding', 'A host page controlling a scene in a sandboxed iframe through the of3d:1 protocol.', 'openflow3d/embed'],
   ['live-conveyor.html', 'Live conveyor and PLC states', 'Five minutes of recorded PLC data from an invented parcel hub, played into the model: a jam, a station fault, photo-eyes, scans and diverter decisions. Mirror the plant, or run beside it and watch the drift alarms.', 'openflow3d/live · experimental'],
+  ['sankey.html', 'Where loads went (Sankey diagram)', 'One hour of the distribution centre as a Sankey diagram from its load histories: by piece of equipment, kind of equipment or zone, for one kind of load or from a later minute, with small flows put together.', 'openflow3d/data · openflow3d/react'],
   ['openwop-host.html', 'OpenWOP plugin viewer', 'A mock host driving the ui-plugin/1 viewer made by build --target openwop-plugin.', 'Integration'],
 ];
 const cards = examples

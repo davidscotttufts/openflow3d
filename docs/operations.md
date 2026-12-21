@@ -646,6 +646,7 @@ const site = () => timeline.context;
 - **`<StaffingChart>`**: who works when, as [bars to drag](#dragging-someones-hours).
 - **`<EquipmentCheck>`**: one machine in 3D, with [numbers that match a checklist](#checking-a-machine).
 - **`doorMarkers`**: the same states as labels over the doors in 3D.
+- **`<FlowSankey>`** (in `openflow3d/react`): where loads went, from the run's load histories, by piece of equipment, kind of equipment or zone: `flowSankey(runOperations(scenario, operations, { recordHistory: true }))` from `openflow3d/data`. See [Where loads went](sankey.md).
 
 The inspector shows what you choose, such as a truck clicked on the door board,
 and passes on clicks on the names in it: from a truck to an order, to who picked it.

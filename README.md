@@ -216,6 +216,7 @@ The building blocks are also usable from code:
 | `monitor(sim)` | Moving-average congestion (conveyors) and utilisation (stations, shuttles, lifts) for heat maps. `view.setHeat('congestion' \| 'utilisation' \| null)` draws them. |
 | `KpiRecorder`, `toCSV`, `historyCSV`, `summary` | KPI time series and load histories as CSV or JSON (`recordHistory: true` keeps every load event). |
 | `recordStates`, `statesCSV` | Each station, shuttle, lift, vehicle and person's state over time (busy, blocked, travel, starved, idle, off, down); `openflow3d run --states` writes it and `<GanttChart>` in `openflow3d/react` draws it ([resource states](docs/gantt.md)). |
+| `flowSankey`, `sankeyLayout` | Where loads went, from a run's load histories or an event log: boxes per piece of equipment, kind or zone, links between them, small flows put together, and where to draw them; `<FlowSankey>` in `openflow3d/react` draws it ([where loads went](docs/sankey.md)). In `openflow3d/data`. |
 
 **Capacity sweeps:** `capacitySweep` runs a scenario at a range of offered loads and seeds, finds the knee and names the bottleneck; `CapacityCurve` (in `openflow3d/react`) draws it. See [Capacity sweeps](docs/capacity.md).
 

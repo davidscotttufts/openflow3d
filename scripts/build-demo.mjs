@@ -22,10 +22,11 @@ const pages = [
   ['openwop-host', 'openwop-host.html'],
   ['editor', 'editor.html'],
   ['live-conveyor', 'live-conveyor.html'],
+  ['sankey', 'sankey.html'],
 ];
 for (const [name, file] of pages) {
   const result = await build({
-    entryPoints: [join(root, `examples/browser/${name}.${name === 'react' || name === 'r3f' ? 'tsx' : 'ts'}`)],
+    entryPoints: [join(root, `examples/browser/${name}.${name === 'react' || name === 'r3f' || name === 'sankey' ? 'tsx' : 'ts'}`)],
     jsx: 'automatic',
     define: { 'process.env.NODE_ENV': '"production"' },
     bundle: true,
