@@ -1,7 +1,7 @@
 import { type Dist, checkDist, mean as distMean } from '../core/dist.js';
 import { editDistance } from '../core/keys.js';
 import { samePlace, openLoop } from '../core/equipment/layout.js';
-import { overlappingShifts } from '../core/shifts.js';
+import { noLength, overlappingShifts } from '../core/shifts.js';
 import { type PolicyKind, hasPolicy, makePolicy, policyNames } from '../core/policy.js';
 import '../core/policies.js';
 import { SCENARIO_LIMITS } from './limits.js';
@@ -358,7 +358,7 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
           let ok = true;
           n.shifts.forEach((x, j) => {
             const [a, b] = x as [number, number];
-            if (a === b) {
+            if (noLength([a, b])) {
               ok = false;
               err(`${p}.shifts[${j}]`, `start and end are the same time of day (${a} s), so the shift has no length; for round-the-clock work leave out shifts or use [0, 86400]`);
             }

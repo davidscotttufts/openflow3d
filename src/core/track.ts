@@ -269,6 +269,22 @@ export class Track implements FlowNode {
     return pos;
   }
 
+  /**
+   * For a `Source` that outputs here: false while the front load of a track
+   * leading in reaches to within the spacing of where `load` would stand at
+   * this track's start (it would be placed inside or against that load), or
+   * while a load that went the other way at a divert there still touches it.
+   */
+  private feedersClear(load: LoadSize): boolean {
+    loadBox(load as Load, this.path.pointAt(0, _at), _mine);
+    for (const f of this.feeders) {
+      const o = f.loads[0];
+      if (o && o.s + o.length / 2 + f.spacing + load.length / 2 > f.path.length + EPS) return false;
+      for (const sib of f.exits) if (sib !== this && sib instanceof Track) for (const q of sib.loads) if (q.s - q.length / 2 < 3 && hits(q, sib, _mine)) return false;
+    }
+    return true;
+  }
+
   /** Set by a `Source` that outputs here. */
   private sourceFed = false;
   private plain = false;
@@ -314,7 +330,7 @@ export class Track implements FlowNode {
   /** Where `load` enters the merge zone of `e` against a load as big each way as any seen there: before its entry against any of them. */
   private widestEntry(e: Track, load: Load): number {
     const [length, width, height] = e.zoneDims;
-    return this.mergeEntry(e, load, { length, width, height } as Load);
+    return this.zoneEntry(e, load, { length, width, height } as Load);
   }
 
   /** How far before this track's end its front load may have to wait for a merge it leads into. */
@@ -384,7 +400,7 @@ export class Track implements FlowNode {
       if (e instanceof Track)
         for (const g of e.feeders)
           if (g !== this)
-            for (const o of g.loads) if (this.mergeEntry(e, load, o) === 0 && inZone(o.s, g.mergeEntry(e, o, load))) return true;
+            for (const o of g.loads) if (this.zoneEntry(e, load, o, g) === 0 && inZone(o.s, g.zoneEntry(e, o, load, this))) return true;
     return false;
   }
 
@@ -533,12 +549,22 @@ export class Track implements FlowNode {
     if (from) loadBox(load, from, _was);
     // A load already touching another may move on as long as it hits nothing new: no deadlocks.
     const blocks = (o: Load, on: Track) => hits(o, on, _mine) && !(from && hits(o, on, _was));
+    let next: FlowNode | null | undefined;
     for (const e of this.exits) {
       if (!(e instanceof Track)) continue;
+      // An exit this load won't take, that another track leads into too: also clear of where its loads will be
+      // in a moment, as one that came from there turns away along it (it could swing into this load).
+      const ahead = e.feeders.length > 1 && (next ??= this.nextFor(load)) !== e && next !== null;
       for (let i = e.loads.length - 1; i >= 0; i--) {
         const o = e.loads[i] as Load;
         if (o.s - o.length / 2 > 3) break;
-        if (o !== load && blocks(o, e)) return false;
+        if (o === load) continue;
+        if (blocks(o, e)) return false;
+        if (ahead)
+          for (let d = e.speed * this.sim.dt; d < LOOK; d += 0.02) {
+            loadBox(o, e.path.pointAt(Math.min(o.s + d, e.path.length), _p), _other);
+            if (obbOverlap(_mine, _other) && !(from && obbOverlap(_was, _other))) return false;
+          }
       }
     }
     return true;
@@ -661,11 +687,27 @@ export class Track implements FlowNode {
    * True while a load on this track is past its merge entry for `exit` (it
    * holds the merge). With `against`, entries are worked out for meeting a
    * load of that size, so a big load on one approach and a small one on the
-   * other keep clear of each other.
+   * other keep clear of each other. Where this track and another approach to
+   * `exit` both lead into a second exit too, the two merge zones count as
+   * one: the entry is the nearer of the two.
    */
   holdsMerge(exit: Track, against?: LoadSize): boolean {
-    for (const o of this.loads) if (inZone(o.s, this.mergeEntry(exit, o, against ?? o))) return true;
+    for (const o of this.loads) if (inZone(o.s, this.zoneEntry(exit, o, against ?? o))) return true;
     return false;
+  }
+
+  /**
+   * `mergeEntry`, the nearest over `e` and every other exit of this track
+   * that approach `g` (default: any other approach to `e`) also leads into.
+   * Where two approaches share two exits, the merge zones overlap at the
+   * fork and count as one; taken one by one, each approach could hold one
+   * zone and wait for the other, for ever.
+   */
+  private zoneEntry(e: Track, load: LoadSize, o: LoadSize = load, g?: Track): number {
+    let entry = this.mergeEntry(e, load, o);
+    if (this.exits.length > 1)
+      for (const x of this.exits) if (x !== e && x instanceof Track && x.feeders.some((h) => h !== this && (g ? h === g : e.feeders.includes(h)))) entry = Math.min(entry, this.mergeEntry(x, load, o));
+    return entry;
   }
 
   /**
@@ -675,17 +717,18 @@ export class Track implements FlowNode {
    * other way round).
    */
   private mayEnter(load: Load, target: number): boolean {
+    const nx = this.exits.length > 1 ? this.nextFor(load) : null;
     for (const e of this.exits) {
       if (!(e instanceof Track) || e.feeders.length < 2) continue;
       let heldBy: Track | null = null;
       for (const g of e.feeders) {
         if (g === this) continue;
         for (const o of g.loads) {
-          const oe = g.mergeEntry(e, o, load);
+          const oe = g.zoneEntry(e, o, load, this);
+          const entry = this.zoneEntry(e, load, o, g);
           // A load at the start of an approach that lies wholly in the merge zone holds it too (ties: the earlier approach).
-          if (!(o.s > oe || (oe === 0 && !(load.s <= 0 && this.mergeEntry(e, load, o) === 0 && e.feeders.indexOf(this) < e.feeders.indexOf(g))))) continue;
+          if (!(o.s > oe || (oe === 0 && !(load.s <= 0 && entry === 0 && e.feeders.indexOf(this) < e.feeders.indexOf(g))))) continue;
           heldBy = g;
-          const entry = this.mergeEntry(e, load, o);
           if (load.s <= entry && target > entry) return false;
         }
       }
@@ -695,12 +738,15 @@ export class Track implements FlowNode {
         for (const g of e.feeders) {
           if (g === this || g === heldBy) continue;
           for (const o of g.loads) {
-            const entry = this.mergeEntry(e, load, o);
+            const entry = this.zoneEntry(e, load, o, g);
             if (load.s <= entry && target > entry) return false;
           }
         }
       }
+      // Only the rules of the exit the load takes (another's could contradict them and lock up).
+      if (nx && nx !== e) continue;
       if (e.mergePolicy !== 'first-come' && !this.winsMerge(e, load, target)) return false;
+      // Joining a loop: only with room left on it.
       if (e.loop().length && !e.loop().includes(this)) {
         if (!this.leavesRoom(e, load, target)) return false;
       }
@@ -719,7 +765,7 @@ export class Track implements FlowNode {
     if (!(target > entry)) return true;
     // Already in the way of a load on another approach: it goes on, to clear the merge (yielding now could lock up).
     for (const g of e.feeders)
-      if (g !== this && g.loads.some((o) => inZone(load.s, this.mergeEntry(e, load, o)))) return true;
+      if (g !== this && g.loads.some((o) => inZone(load.s, this.zoneEntry(e, load, o, g)))) return true;
     for (const g of e.feeders) {
       if (g === this) continue;
       // The next load on g to take its turn: its furthest load not let in yet.
@@ -731,14 +777,18 @@ export class Track implements FlowNode {
         }
       if (!w) continue;
       // Waiting: within a metre of where it would cross this load's way.
-      if (!(w.s >= g.mergeEntry(e, w, load) - Math.max(1, 2 * g.speed * this.sim.dt))) continue;
+      if (!(w.s >= g.zoneEntry(e, w, load, this) - Math.max(1, 2 * g.speed * this.sim.dt))) continue;
       // g can't come yet anyway (another approach holds the merge against its front load or w): no point waiting for it.
       const lead = g.loads[0] as Load;
       if (e.feeders.some((h) => h !== g && h !== this && (h.holdsMerge(e, w) || h.holdsMerge(e, lead)))) continue;
-      // Nor if this merge is part of a loop that g leads into from outside, and w has to wait for room on it: this load may be what fills it.
-      if (e.loop().length && !e.loop().includes(g) && !g.leavesRoom(e, w, g.path.length + 1)) continue;
+      // The exit w takes (where g also leads into another exit of this track, it may be that one).
+      const wx = g.exits.length > 1 ? (g.nextFor(w) ?? e) : e;
+      // Nor if w joins a loop that g leads into from outside, and has to wait for room on it: this load may be what fills it.
+      if (wx instanceof Track && wx.loop().length && !wx.loop().includes(g) && !g.leavesRoom(wx, w, g.path.length + 1)) continue;
       // Nor if a load behind this one holds the merge against w: w would wait for it, and it for this load.
-      if (this.loads.some((o) => o.s < load.s && o.s > this.mergeEntry(e, o, w))) continue;
+      if (this.loads.some((o) => o.s < load.s && o.s > this.zoneEntry(e, o, w, g))) continue;
+      // Nor if w is bound for another exit we share, whose rules have w wait for this load: don't both wait.
+      if (wx !== e && wx instanceof Track && wx.feeders.includes(this) && g.yieldsTo(wx, this)) continue;
       if (this.yieldsTo(e, g)) return false;
     }
     return true;
@@ -746,10 +796,10 @@ export class Track implements FlowNode {
 
   /** Where `load` first enters the merge zone of `e`: the nearest of its entries against its own size and every load now on another approach. */
   private firstEntry(e: Track, load: Load): number {
-    let entry = this.mergeEntry(e, load);
+    let entry = this.zoneEntry(e, load);
     for (const g of e.feeders) {
       if (g === this) continue;
-      for (const o of g.loads) entry = Math.min(entry, this.mergeEntry(e, load, o));
+      for (const o of g.loads) entry = Math.min(entry, this.zoneEntry(e, load, o, g));
     }
     return entry;
   }
@@ -1268,6 +1318,9 @@ export class Track implements FlowNode {
     }
   }
 }
+
+/** How far ahead (m) along an exit `clearAt` looks for where a load there will be in a moment. */
+const LOOK = 1;
 
 const BEND_CELL = 0.05;
 
