@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { Component, act } from 'react';
+import { Component, StrictMode, act } from 'react';
 import { type RootState, advance, createRoot, extend } from '@react-three/fiber';
 import * as THREE from 'three';
 import { type Group, Material, Mesh } from 'three';
@@ -103,6 +103,41 @@ describe('FlowScene (react-three-fiber)', () => {
     roots.length = 0;
     expect(dispose).toHaveBeenCalled();
     expect(own).toBeInstanceOf(Material);
+  });
+
+  it('draws the loads of a scene added later, in StrictMode too', async () => {
+    const drawn = (s: RootState) => {
+      const layers: THREE.Object3D[] = [];
+      s.scene.traverse((o) => void (o.type === 'Group' && o.name === 'loads' && layers.push(o)));
+      return layers.map((l) => l.children.map((c) => (c as THREE.InstancedMesh).count));
+    };
+    const sim = new Simulation();
+    line(sim);
+    const m = await mount(<StrictMode><group /></StrictMode>);
+    const scene = (theme = {}) => <StrictMode><group /><FlowScene source={sim} speed={10} theme={theme} /></StrictMode>;
+    await m.render(scene());
+    for (let i = 1; i <= 8; i++) await act(async () => advance(i * 100));
+    expect(sim.loadCount).toBeGreaterThan(0);
+    expect(drawn(m.state())).toEqual([[sim.loadCount]]);
+    // Built again for another theme: in place of the old ones, not beside them.
+    await m.render(scene({ belt: 0x444444 }));
+    for (let i = 9; i <= 10; i++) await act(async () => advance(i * 100));
+    expect(drawn(m.state())).toEqual([[sim.loadCount]]);
+    await m.render(<StrictMode><group /></StrictMode>);
+    expect(drawn(m.state())).toEqual([]);
+  });
+
+  it('frees the shapes of the loads when the scene goes', async () => {
+    const sim = new Simulation();
+    line(sim);
+    const m = await mount(<FlowScene source={sim} speed={10} />);
+    await act(async () => advance(100));
+    const mesh = m.state().scene.getObjectByName('loads')!.children[0] as THREE.InstancedMesh;
+    const freed = vi.fn();
+    mesh.geometry.addEventListener('dispose', freed);
+    mesh.addEventListener('dispose', freed);
+    await m.render(<group />);
+    expect(freed).toHaveBeenCalledTimes(2);
   });
 
   it('rejects a bad speed or maxStepsPerFrame instead of freezing silently', async () => {

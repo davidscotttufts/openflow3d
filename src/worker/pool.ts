@@ -117,6 +117,15 @@ export class ScenarioPool {
     }
     if (rest.streams !== undefined && rest.streams !== 'shared' && rest.streams !== 'separate') return Promise.reject(new Error(`ScenarioPool: streams must be "shared" or "separate", not ${String(rest.streams)}`));
     return new Promise((resolve, reject) => {
+      // Every worker is gone (a replacement could not be started): try again now, or the run would wait for ever.
+      if (!this.workers.length) {
+        try {
+          this.spawn();
+        } catch (e) {
+          reject(new Error(`ScenarioPool: no worker is running, and a new one could not be started: ${describe({ error: e })}`));
+          return;
+        }
+      }
       this.queue.push({ req: { of3dRun: 1, id: this.nextId++, scenario, ...rest }, timeout, resolve, reject });
       this.pump();
     });

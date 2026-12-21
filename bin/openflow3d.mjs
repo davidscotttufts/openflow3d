@@ -393,6 +393,33 @@ function usage(what, syntax) {
   fail(`openflow3d ${cmd}: ${what}. Usage: openflow3d ${syntax} (see openflow3d --help)`);
 }
 
+/**
+ * Where a model's point lands as fitModel draws it, before any offset: turned by `rotation` (degrees,
+ * Euler order ZYX) after a Z-up model is stood up, then scaled, then turned by `rotateY` (degrees).
+ */
+function drawnAt([x, y, z], up, rotation, scale, rotateY) {
+  if (up === 'z') [y, z] = [z, -y];
+  if (rotation) {
+    const [ax, ay, az] = rotation.map((d) => (d * Math.PI) / 180);
+    [y, z] = [y * Math.cos(ax) - z * Math.sin(ax), y * Math.sin(ax) + z * Math.cos(ax)];
+    [x, z] = [x * Math.cos(ay) + z * Math.sin(ay), -x * Math.sin(ay) + z * Math.cos(ay)];
+    [x, y] = [x * Math.cos(az) - y * Math.sin(az), x * Math.sin(az) + y * Math.cos(az)];
+  }
+  const s = Array.isArray(scale) ? scale : [scale, scale, scale];
+  [x, y, z] = [x * s[0], y * s[1], z * s[2]];
+  const t = ((rotateY ?? 0) * Math.PI) / 180;
+  return [x * Math.cos(t) + z * Math.sin(t), y, -x * Math.sin(t) + z * Math.cos(t)];
+}
+
+/**
+ * Exit with `code` once standard output is written. process.exit() at once cuts a long --json
+ * written to a pipe off at the pipe's buffer (64 KiB on macOS).
+ */
+function exitAfterOutput(code) {
+  process.exitCode = code;
+  process.stdout.write('', () => process.exit(code));
+}
+
 function fail(msg) {
   console.error(msg);
   process.exit(1);
@@ -639,7 +666,7 @@ switch (cmd) {
         for (const i of issues) console.log(`  ${i.path}: ${i.message}`);
       }
     }
-    process.exit(bad ? 1 : 0);
+    exitAfterOutput(bad ? 1 : 0);
     break;
   }
   case 'run': {
@@ -698,7 +725,7 @@ switch (cmd) {
       (conserved.ok ? console.log : console.error)(`${conserved.ok ? MARK.pass : MARK.fail} ${conservationLine(conserved)}`);
     }
     // A load lost or counted twice is a modelling or engine bug: --strict makes it an error.
-    if (!conserved.ok && flags.strict) process.exit(1);
+    if (!conserved.ok && flags.strict) exitAfterOutput(1);
     break;
   }
   case 'check': {
@@ -721,7 +748,7 @@ switch (cmd) {
       for (const c of r.checks) console.log(`  ${MARK[c.status]} ${c.status.padEnd(4)}  ${c.name.padEnd(w)}  ${c.detail}`);
     }
     if (flags.json) console.log(JSON.stringify(files.length === 1 ? all[0] : all, null, 2));
-    process.exit(bad ? 1 : 0);
+    exitAfterOutput(bad ? 1 : 0);
     break;
   }
   case 'prove': {
@@ -770,7 +797,7 @@ switch (cmd) {
       for (const l of proofReport(proof)) console.log(l);
       if (flags.out) console.log(`${flags.out}: anyone with the scenario can check it: openflow3d verify ${files[0]}${flags.operations ? ` --operations ${flags.operations}` : ''} --proof ${flags.out}`);
     }
-    process.exit(proof.verdict === 'fail' || (proof.verdict === 'warn' && flags.strict) ? 1 : 0);
+    exitAfterOutput(proof.verdict === 'fail' || (proof.verdict === 'warn' && flags.strict) ? 1 : 0);
     break;
   }
   case 'verify': {
@@ -790,7 +817,7 @@ switch (cmd) {
       for (const p of r.problems) console.log(`  ${p}`);
       if (!flags.equipment && r.problems.some((p) => p.startsWith('The records given do not include'))) console.log('  verify loaded the generic library: give the library the proof was made with, with --equipment.');
     }
-    process.exit(r.ok ? 0 : 1);
+    exitAfterOutput(r.ok ? 0 : 1);
     break;
   }
   case 'size': {
@@ -823,7 +850,7 @@ switch (cmd) {
       for (const t of r.trials) console.log(`  ${String(t.stations).padStart(3)} station${t.stations > 1 ? 's' : ' '}  ${String(t.throughput).padStart(8)} units/h  busiest ${String(Math.round(t.busiest * 100)).padStart(3)}%  ${t.meets ? '✓' : `✗ ${t.reason}`}`);
       for (const [f, what] of [[flags.out, 'the scenario'], [flags.proof, 'its proof'], [flags.page, 'a page to open or send']]) if (f) console.log(`${f}: ${what}`);
     }
-    process.exit(r.stations === null || r.proof.verdict === 'fail' ? 1 : 0);
+    exitAfterOutput(r.stations === null || r.proof.verdict === 'fail' ? 1 : 0);
     break;
   }
   case 'equip': {
@@ -894,7 +921,7 @@ switch (cmd) {
         if (opsFiles) results = compareSites(variants, common).results.map((r) => ({ name: r.name, diffs: r.differences }));
         else results = variants.slice(1).map((v) => ({ name: v.name, diffs: pairedComparison(base.scenario, v.scenario, common) }));
       } catch (e) {
-        fail(e.message);
+        throw e;
       }
       if (flags.json) {
         console.log(JSON.stringify({ baseline: base.name, seeds, variants: results }, null, 2));
@@ -927,6 +954,8 @@ switch (cmd) {
     if (sub === 'inspect') {
       if (!files.length) usage('give at least one model file', 'assets inspect <model.glb>... [--json]');
       const decoder = await meshoptDecoder();
+      // --json: one object for one file, a list for several (as `check` does), so the output is one JSON value.
+      const json = [];
       for (const f of files) {
         let report;
         try {
@@ -934,12 +963,13 @@ switch (cmd) {
         } catch (e) {
           fail(`${f}: ${e.message}`);
         }
-        if (flags.json) console.log(JSON.stringify({ file: f, ...report }, null, 2));
+        if (flags.json) json.push({ file: f, ...report });
         else console.log(`${f}\n${formatReport(report)
           .split('\n')
           .map((l) => `  ${l}`)
           .join('\n')}`);
       }
+      if (flags.json) console.log(JSON.stringify(json.length === 1 ? json[0] : json, null, 2));
     } else if (sub === 'optimize') {
       if (files.length !== 2) fail(`assets optimize needs an input and an output file: openflow3d assets optimize <in.glb> <out.glb>${files.length ? `, got ${files.length} file${files.length === 1 ? '' : 's'}` : ''}`);
       const [input, output] = files;
@@ -1062,7 +1092,7 @@ switch (cmd) {
     for (const r of page.report) console.log(`  ${r}`);
     console.log(`${flags.out}: ${kib.toFixed(0)} KiB (budget ${budget} KiB)${kib > budget ? '  OVER BUDGET' : ''}`);
     console.log('Open it in a browser, or capture it frame by frame with window.render(t) (add ?capture to hide the controls).');
-    if (kib > budget) process.exit(1);
+    if (kib > budget) exitAfterOutput(1);
     break;
   }
   case 'models': {
@@ -1124,16 +1154,24 @@ switch (cmd) {
     if (scale !== 1) entry.scale = scale;
     if (up === 'z') entry.up = 'z';
     if (!p) console.error(`warning: ${model}: its size is unknown (its positions give no min and max), so units, up axis and placement could not be checked.`);
+    // What the slot keeps from before (see below): a turn it has is applied before the offset, so count it.
+    const before = existsSync(out) ? read(out) : null;
+    const kept = before && typeof before === 'object' && !Array.isArray(before) && before[slot] && typeof before[slot] === 'object' ? before[slot] : {};
     if (p) {
-      // Recentre and put the base on the floor, with the units and up axis chosen.
+      // Recentre and put the base on the floor, with the units, up axis and turns the model is drawn with
+      // (in fitModel's order: rotation and up axis, then scale, then rotateY).
       const b = report.bounds;
-      const lo = up === 'z' ? [b.min[0], b.min[2], -b.max[1]] : b.min;
-      const hi = up === 'z' ? [b.max[0], b.max[2], -b.min[1]] : b.max;
+      const corners = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => [i & 1 ? b.max[0] : b.min[0], i & 2 ? b.max[1] : b.min[1], i & 4 ? b.max[2] : b.min[2]]);
+      const turned = corners.map((c) => drawnAt(c, up, kept.rotation, scale, kept.rotateY));
+      const lo = [0, 1, 2].map((k) => Math.min(...turned.map((c) => c[k])));
+      const hi = [0, 1, 2].map((k) => Math.max(...turned.map((c) => c[k])));
       const r = (x) => Math.round(x * 1000) / 1000 + 0;
-      const off = [r((-(lo[0] + hi[0]) / 2) * scale), r(-lo[1] * scale), r((-(lo[2] + hi[2]) / 2) * scale)];
-      if (Math.abs(off[1]) > 0.01 || Math.hypot(off[0], off[2]) > 0.05) entry.offset = off;
+      const off = [r(-(lo[0] + hi[0]) / 2), r(-lo[1]), r(-(lo[2] + hi[2]) / 2)];
+      // A slot fitted to a unit box (loads, shuttles, lifts, supports) is recentred when drawn: an offset there would move it off its place.
+      const fit = kept.fit ?? (slot === 'load' || slot.startsWith('load:') || ['aisle.shuttle', 'aisle.lift', 'track.support'].includes(slot) ? 'unit' : 'none');
+      if (fit !== 'unit' && (Math.abs(off[1]) > 0.01 || Math.hypot(off[0], off[2]) > 0.05)) entry.offset = off;
       // Four significant figures, so a small model (or a big scale-down) doesn't print as 0.
-      const size = [0, 1, 2].map((k) => Number(((hi[k] - lo[k]) * scale).toPrecision(4)) + 0);
+      const size = [0, 1, 2].map((k) => Number((hi[k] - lo[k]).toPrecision(4)) + 0);
       // A model that would draw as nothing, or bigger than any plant, is not written.
       const L = Math.max(...size);
       if (!(L > 0)) fail(`${model}: it has no size (${size.join(' × ')} m): every point is in one place, or a node scales it to 0. It would draw as nothing; ${out} is unchanged.`);
@@ -1166,7 +1204,7 @@ switch (cmd) {
       const operations = operationsFlag();
       f = forecastTrucks(read(files[0]), operations, { now: num('now'), arrivals: arrivalsFlag(operations, read(files[0])), until: num('until'), seed: num('seed'), seeds: flags.seeds === undefined ? undefined : seedList(flags.seeds) });
     } catch (e) {
-      fail(e.message);
+      throw e;
     }
     if (flags.json) {
       console.log(JSON.stringify(f, null, 2));
@@ -1192,7 +1230,7 @@ switch (cmd) {
       const operations = operationsFlag();
       h = handover(read(files[0]), operations, { now: num('now'), arrivals: arrivalsFlag(operations, read(files[0])), ahead: num('ahead'), seed: num('seed'), seeds: flags.seeds === undefined ? undefined : seedList(flags.seeds) });
     } catch (e) {
-      fail(e.message);
+      throw e;
     }
     const text = flags.json ? JSON.stringify(h, null, 2) : handoverPage(h);
     if (!flags.out) console.log(text);
@@ -1212,7 +1250,7 @@ switch (cmd) {
       const operations = operationsFlag();
       p = planAgainstActual(read(files[0]), operations, { now: num('now'), arrivals: arrivalsFlag(operations, read(files[0])), until: num('until'), seed: num('seed'), seeds: flags.seeds === undefined ? undefined : seedList(flags.seeds) });
     } catch (e) {
-      fail(e.message);
+      throw e;
     }
     if (flags.json) {
       console.log(JSON.stringify(p, null, 2));
@@ -1238,7 +1276,7 @@ switch (cmd) {
     try {
       r = maintenanceCalendar(read(files[0]), operationsFlag(), read(flags.jobs), { days: num('days'), seeds: flags.seeds === undefined ? undefined : seedList(flags.seeds) });
     } catch (e) {
-      fail(e.message);
+      throw e;
     }
     if (flags.json) {
       console.log(JSON.stringify(r, null, 2));
@@ -1264,7 +1302,7 @@ switch (cmd) {
     try {
       r = findProblems(read(files[0]), operationsFlag(), { duration: num('duration'), seed: num('seed'), streams: streamsFlag() });
     } catch (e) {
-      fail(e.message);
+      throw e;
     }
     if (flags.json) {
       console.log(JSON.stringify(r, null, 2));
@@ -1301,7 +1339,7 @@ switch (cmd) {
     try {
       w = whyLate(read(files[0]), operationsFlag(), { truck: flags.truck, duration: num('duration'), seed: num('seed'), seeds: flags.seeds === undefined ? undefined : seedList(flags.seeds), fixes: !flags['no-fixes'] });
     } catch (e) {
-      fail(e.message);
+      throw e;
     }
     if (flags.json) {
       console.log(JSON.stringify(w ?? null, null, 2));
@@ -1356,7 +1394,7 @@ switch (cmd) {
     try {
       r = tryChanges(read(files[0]), operationsFlag(), read(flags.changes), { duration: num('duration'), seeds: flags.seeds === undefined ? undefined : seedList(flags.seeds) });
     } catch (e) {
-      fail(e.message);
+      throw e;
     }
     if (flags.json) {
       console.log(JSON.stringify(r, null, 2));
@@ -1378,7 +1416,7 @@ switch (cmd) {
     try {
       w = workByHour(read(files[0]), operationsFlag(), { duration: num('duration'), every: num('every'), seeds: flags.seeds === undefined ? undefined : seedList(flags.seeds) });
     } catch (e) {
-      fail(e.message);
+      throw e;
     }
     if (flags.json) {
       console.log(JSON.stringify(w, null, 2));
@@ -1418,7 +1456,7 @@ switch (cmd) {
     try {
       r = importOperations(read(files[0]), operationsFlag(), { trucks: text(flags.trucks), orders: text(flags.orders), start: flags.start, doors, area: flags.area });
     } catch (e) {
-      fail(e.message);
+      throw e;
     }
     const left = r.issues.filter((i) => !i.used).length;
     const refuse = r.problems.length > 0 || (flags.strict && r.issues.length > 0);
@@ -1436,7 +1474,7 @@ switch (cmd) {
       if (refuse) console.error(`Nothing written${r.problems.length ? ': the operations would not run' : ` (--strict): ${r.issues.length} rows to look at`}`);
       else console.log(`Operations → ${flags.out}${left ? ` (${left} rows left out)` : ''}`);
     }
-    if (refuse) process.exit(1);
+    if (refuse) exitAfterOutput(1);
     break;
   }
   case 'deliver': {

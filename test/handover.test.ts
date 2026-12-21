@@ -105,6 +105,29 @@ describe('handoverPage', () => {
     expect(() => handoverPage(full(), { trucks: -1 })).toThrow(/trucks must be a whole number/);
   });
 
+  it('gives the chance to be late, and the hours needed before those possible', () => {
+    const chance = { share: 0, low: 0, high: 1 };
+    const p = handoverPage(
+      full({
+        trucks: [{ id: 'T7', at: 'yard', booked: 22_000, leaveBy: 25_200, now: 'due', late: { ...chance, share: 0.3 }, missing: chance, leaves: { middle: 24_000 } }] as Loose,
+        teams: [{ id: 'pickers', kind: 'crew', size: 3, hours: [{ from: 21_600, to: 25_200, needed: 4.25, possible: 2.5, done: 0, carried: 0, short: { ...chance, share: 0.8 } }, { from: 25_200, to: 28_800, needed: 1, possible: 3, done: 0, carried: 0, short: chance }] }],
+      }),
+    );
+    const cells = (first: string) => [...new RegExp(`<tr><td>${first}</td>(.*?)</tr>`).exec(p)![1]!.matchAll(/<td[^>]*>(.*?)<\/td>/g)].map((m) => m[1]);
+    expect(cells('T7')).toEqual(['Due', '6:07', '7:00', '6:40', '30%']);
+    expect(cells('pickers')).toEqual(['4.3 / 2.5<br>short', '1.0 / 3.0']);
+  });
+
+  it('keeps the English for names that are left out, and refuses what is no text', () => {
+    const strings = { head: { door: 'Tor', truck: undefined }, doorStatus: { free: 'Frei' } } as Loose;
+    const p = handoverPage(full({ doors: [{ id: 'door-1', kind: 'inbound', status: 'free', late: false }, { id: 'door-2', kind: 'inbound', status: 'closed', late: false }] as Loose }), { strings });
+    expect(p).toContain('<th scope="col">Tor</th><th scope="col">Now</th><th scope="col">Truck</th>');
+    expect(p).toContain('<td>Frei</td>');
+    expect(p).not.toContain('undefined');
+    expect(() => handoverPage(full(), { strings: { title: 5 } as Loose })).toThrow(/handoverPage: strings.title must be text/);
+    expect(() => handoverPage(full(), { strings: 'de' as Loose })).toThrow(/handoverPage: strings must be an object/);
+  });
+
   it('takes other words and times', () => {
     const p = handoverPage(full(), { strings: { lang: 'de', title: 'Schichtübergabe', at: (t) => `um ${t}` }, formatTime: (t) => `${t / 3600} h` });
     expect(p).toContain('<html lang="de">');

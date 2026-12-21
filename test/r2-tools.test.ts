@@ -371,7 +371,8 @@ describe.skipIf(!built)('CLI: one-line errors, bounds, import, assets, build', (
     const human = new URL('../examples/assets/human-female.glb', import.meta.url).pathname;
     const r = cli('assets', 'inspect', glb, human, '--json');
     expect(r.code).toBe(0);
-    const [a, b] = r.out.split(/\n(?=\{)/).map((x) => JSON.parse(x));
+    // Several files: one list (round 10; it was one object after another).
+    const [a, b] = JSON.parse(r.out);
     expect(a.placement.units).toBe('m');
     expect(Math.max(...a.placement.size)).toBeLessThan(2);
     expect(b.placement.size[1]).toBeGreaterThan(1.4);

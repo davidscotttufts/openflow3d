@@ -10,6 +10,8 @@ import { button, panel, pixels, shown, v } from './styles.js';
 export interface GanttStrings {
   /** Visible title and accessible name. */
   title: string;
+  /** What kind of thing it is, said by screen readers in place of "application". */
+  chart: string;
   /** Name of each state (legend, labels, tooltip, table). Give only the ones you change. */
   states: Record<ResourceState, string>;
   /** Table header of the resource column. */
@@ -47,6 +49,7 @@ const durationEn = (s: number): string => {
 /** The English text. */
 export const defaultGanttStrings: GanttStrings = {
   title: 'Resource states',
+  chart: 'Gantt chart',
   states: {
     busy: 'Busy',
     blocked: 'Blocked',
@@ -202,26 +205,30 @@ export function GanttChart(props: GanttChartProps): JSX.Element {
   const present = useMemo(() => RESOURCE_STATES.filter((s) => log.segments.some((x) => x.state === s)), [log.segments]);
 
   // The time window shown; null follows the whole log as it grows.
-  const [win, setWin] = useState<[number, number] | null>(null);
+  const [asked, setWin] = useState<[number, number] | null>(null);
   const full: [number, number] = [log.from, Math.max(log.to, log.from + MIN_SPAN)];
-  const [a, b] = win ?? full;
-  const plotW = Math.max(40, w - labelW - 8);
-  const sx = (x: number) => labelW + ((x - a) / (b - a)) * plotW;
-  const [table, setTable] = useState(!!props.showTable);
-  const [hover, setHover] = useState<Cursor | null>(null);
-  const [active, setActive] = useState<Cursor | null>(null);
-  const [focused, setFocused] = useState(false);
-  const [said, setSaid] = useState('');
-  const ids = { title: useId(), desc: useId(), tip: useId() };
-  const svgRef = useRef<SVGSVGElement>(null);
-  const drag = useRef<{ x: number; a: number; b: number } | null>(null);
-
   const clampWin = (x0: number, x1: number): [number, number] | null => {
     const span = Math.min(full[1] - full[0], Math.max(MIN_SPAN, x1 - x0));
     if (span >= full[1] - full[0] - 1e-9) return null;
     const lo = Math.min(Math.max(x0, full[0]), full[1] - span);
     return [lo, lo + span];
   };
+  // Inside the log as it is now: going back in time makes it shorter.
+  const win = asked && clampWin(...asked);
+  const [a, b] = win ?? full;
+  const plotW = Math.max(40, w - labelW - 8);
+  const sx = (x: number) => labelW + ((x - a) / (b - a)) * plotW;
+  const [table, setTable] = useState(!!props.showTable);
+  const [hover, setHover] = useState<Cursor | null>(null);
+  const [cursor, setActive] = useState<Cursor | null>(null);
+  const row = Math.min(cursor?.row ?? -1, rows.length - 1);
+  const active: Cursor | null = row < 0 ? null : { row, seg: Math.max(0, Math.min(cursor!.seg, rows[row]!.segs.length - 1)) };
+  const [focused, setFocused] = useState(false);
+  const [said, setSaid] = useState('');
+  const ids = { title: useId(), desc: useId(), tip: useId() };
+  const svgRef = useRef<SVGSVGElement>(null);
+  const drag = useRef<{ x: number; a: number; b: number } | null>(null);
+
   const zoom = (factor: number, at = (a + b) / 2) => setWin(clampWin(at - (at - a) * factor, at + (b - at) * factor));
   // Keep the latest zoom for the wheel listener, which is added once.
   const zoomRef = useRef(zoom);
@@ -501,7 +508,7 @@ export function GanttChart(props: GanttChartProps): JSX.Element {
             width={w}
             height={h}
             role="application"
-            aria-roledescription="Gantt chart"
+            aria-roledescription={t.chart}
             aria-labelledby={ids.title}
             aria-describedby={ids.desc}
             tabIndex={0}
