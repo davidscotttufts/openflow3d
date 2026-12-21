@@ -462,7 +462,8 @@ What has happened is one run up to `now`, with the scenario's seed or yours; it
 isn't your real site. What is to come is a forecast over 10 runs (`seeds`), so
 chances are rough (20% is two runs of the ten); give more seeds for closer ones.
 It takes some 20 runs of the hours shown, which is half a minute for a site with
-many orders: in a page, do it in a worker. The page lists 14 trucks and 12 late
+many orders: in a page, do it in a worker. `now` and `ahead` are in seconds, and together
+can't be more than 30 days, the longest a run can be. The page lists 14 trucks and 12 late
 orders at most (`trucks`, `orders`) and says how many more there are. With
 `strings` give only the texts you change, of a group of names (`head`,
 `doorStatus`) too.
