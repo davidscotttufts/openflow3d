@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>openflow3d: a truck running late</title>
+<style>
+  html, body { margin: 0; height: 100%; font: 13px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; color: #11161c; background: #e8ebef; }
+  body { display: grid; grid-template-rows: 46vh 1fr; gap: 6px; padding: 6px; box-sizing: border-box; }
+  #views { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  #views > div { position: relative; border: 1px solid #d6dbe1; border-radius: 8px; overflow: hidden; background: #fff; }
+  #report { overflow: auto; }
+</style>
+</head>
+<body>
+<div id="views"><div id="before" aria-label="As it is"></div><div id="after" aria-label="With R06 late"></div></div>
+<div id="report"></div>
+<script type="module">/*__DEMO__*/</script>
+</body>
+</html>
