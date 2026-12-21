@@ -43,6 +43,7 @@ const pages = [
   ['docs/import.md', 'import.html', 'Importing a layout'],
   ['docs/cookbook/README.md', 'cookbook.html', 'Scenario cookbook'],
   ['docs/live.md', 'live.html', 'Live data (VDA 5050, MQTT)'],
+  ['docs/live-conveyor.md', 'live-conveyor.html', 'Live conveyor and PLC states'],
   ['docs/usd-webgpu.md', 'usd-webgpu.html', 'OpenUSD and WebGPU'],
   ['docs/validation.md', 'validation.html', 'Validation'],
   ['docs/performance.md', 'performance.html', 'Performance'],
@@ -170,6 +171,7 @@ const examples = [
   ['react.html', 'React UI kit', '<OpenFlowView> with the control bar, KPI panel, load inspector and scenario sliders.', 'openflow3d/react'],
   ['r3f.html', 'react-three-fiber', 'The simulation as a component inside an r3f <Canvas>.', 'openflow3d/r3f'],
   ['embed.html', 'Embedding', 'A host page controlling a scene in a sandboxed iframe through the of3d:1 protocol.', 'openflow3d/embed'],
+  ['live-conveyor.html', 'Live conveyor and PLC states', 'Five minutes of recorded PLC data from an invented parcel hub, played into the model: a jam, a station fault, photo-eyes, scans and diverter decisions. Mirror the plant, or run beside it and watch the drift alarms.', 'openflow3d/live · experimental'],
   ['openwop-host.html', 'OpenWOP plugin viewer', 'A mock host driving the ui-plugin/1 viewer made by build --target openwop-plugin.', 'Integration'],
 ];
 const cards = examples

@@ -17,6 +17,7 @@ const pages = [
   ['r3f', 'r3f.html'],
   ['embed', 'embed.html'],
   ['openwop-host', 'openwop-host.html'],
+  ['live-conveyor', 'live-conveyor.html'],
 ];
 for (const [name, file] of pages) {
   const result = await build({
@@ -29,6 +30,8 @@ for (const [name, file] of pages) {
     target: 'es2022',
     write: false,
     legalComments: 'none',
+    // Data files a page imports (examples/browser/data-files.d.ts): JSON lines as text.
+    loader: { '.jsonl': 'text' },
   });
   const js = result.outputFiles[0].text.replace(/<\/script/gi, '<\\/script');
   const html = readFileSync(join(root, `examples/browser/${name}.html`), 'utf8').replace('/*__DEMO__*/', () => js);

@@ -1,0 +1,22 @@
+{
+  "$schema": "../../schema/controller-map-v1.json",
+  "version": 1,
+  "name": "Example parcel hub: gateway tags (invented)",
+  "tags": {
+    "HUB1.CV01.STATE": { "node": "induct", "states": { "0": "stopped", "1": "running", "2": "blocked", "3": "faulted" } },
+    "HUB1.CV02.STATE": { "node": "main", "states": { "0": "stopped", "1": "running", "2": "blocked", "3": "faulted" } },
+    "HUB1.CV03.STATE": { "node": "spur", "states": { "0": "stopped", "1": "running", "2": "blocked", "3": "faulted" } },
+    "HUB1.CV04.STATE": { "node": "main2", "states": { "0": "stopped", "1": "running", "2": "blocked", "3": "faulted" }, "reasons": { "E07": "Jam at photo-eye PE-41" } },
+    "HUB1.CV01.PE1": { "node": "induct", "at": 7 },
+    "HUB1.CV02.PE1": { "node": "main", "at": 5 },
+    "HUB1.CV02.PE2": { "node": "main", "at": 9.5 },
+    "HUB1.CV03.PE1": { "node": "spur", "at": 3 },
+    "HUB1.CV04.PE1": { "node": "main2", "at": 2 },
+    "HUB1.CV01.SCAN": { "node": "induct", "at": 3 },
+    "HUB1.CV02.DIV": { "node": "main", "exits": { "1": "spur", "2": "main2" } },
+    "HUB1.PK1.STATE": { "node": "pack", "states": { "10": "idle", "11": "working", "12": "starved", "13": "blocked", "19": "faulted" }, "reasons": { "L2": "Label printer out of labels" } },
+    "HUB1.CNT.SHIP": { "counter": "ship.consumed" },
+    "HUB1.CNT.PACK": { "counter": "packed.consumed" }
+  },
+  "destinations": { "PK": "pack", "SH": "ship" }
+}

@@ -288,7 +288,12 @@ Status: stages A to E are built. The engine's part is an entry point of its own,
 
 ## Later and ideas
 
-- Live data connectors (WebSocket, MQTT) for true digital-twin mode: vehicles and VDA 5050 done (`LiveFleet`, `connectMqtt`); conveyor and PLC states next
+- [x] Live data connectors (WebSocket, MQTT) for true digital-twin mode: vehicles and VDA 5050 (`LiveFleet`, `connectMqtt`); conveyor and PLC states (`LiveConveyor`, `openflow3d/live`)
+  - [x] A message format for PLC gateways and MQTT bridges, as a JSON Schema: equipment and station states with reasons, photo-eyes and zones, scans, diverter and sorter decisions, counters; a source, sequence number and timestamp on each (`schema/controller-states-v1.json`)
+  - [x] A mapping file from a site's own tag names to scenario ids, positions, exits, state and fault codes (`schema/controller-map-v1.json`, `validateControllerMap`)
+  - [x] Mirror mode: the model follows the plant (equipment down and up with the reason, loads put where sensors see them, routes as reported); shadow mode: alarms when a zone or a fault differs for too long, and throughput drift through `ShadowTwin`
+  - [x] Order by sequence number per source; duplicates, late, malformed and unknown messages counted and kept with the reason, never thrown; size caps (`CONTROLLER_LIMITS`)
+  - [x] Over `connectMqtt` or any callback (`live.handler()`, `live.feed()`); recorded streams replayed deterministically (`ControllerReplay`), an invented example site with five minutes of data, a replay script and a 3D example page
 - VR/XR walkthroughs
 - Shared multiplayer viewing
 - AI scenario assistant ("what happens if order volume doubles at 2 pm?"): the MCP server is done; more in v1.x above

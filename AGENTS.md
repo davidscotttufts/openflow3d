@@ -35,6 +35,7 @@ All three run the **built** library in `dist/`, so run `npm run build` before us
 | `src/assets/` | `inspectGltf`, `writeGlb`, `boxMesh` (no three.js) |
 | `src/cinema/` | films of a simulation (`openflow3d/cinema`, experimental): camera paths, docking trucks, cutaway, yard and hall, people, sky, look, themes and model files by key, cinema scripts. `script.ts`, `theme.ts` and `look.ts` hold no three.js (the CLI loads them). Everything is a pure function of t: never add up frame times. docs/cinema.md |
 | `src/operations/` | how a site is run (`openflow3d/operations`, experimental): booked trucks (`dock-door.ts`, a `TruckDock` through its protected hooks), yards, pick areas, shipping plans, fleets with drivers and batteries (`managed-fleet.ts`, a `Fleet` through its protected hooks), and their file beside the scenario. Only `three.ts` (`openflow3d/operations/three`) imports three.js. New operations features go here, not in the scenario format. docs/operations.md |
+| `src/live/` | live controller data (`openflow3d/live`, experimental): `LiveConveyor` drives (mirror) or checks (shadow) conveyors, machines and stations from PLC gateway messages, a mapping file from tag names to scenario ids, recordings and `ControllerReplay`. No three.js. docs/live-conveyor.md |
 | `src/embed/`, `src/worker/`, `src/standalone/`, `src/synth/` | iframe embedding, worker pool, standalone bundles, synthetic camera data |
 | `bin/` | CLI, MCP server (`mcp-tools.mjs` holds the tools), env server, page builder (`build-scene.mjs`) |
 | `schema/scenario-v1.json` | Generated JSON Schema (from `src/scenario/schema.ts`, via `npm run scenarios`) |
@@ -147,7 +148,7 @@ From npm instead of a clone, prefix with `npx -p openflow3d@next` (e.g. `npx -p 
 | Proofs, sizing, equipment records | [docs/proof.md](docs/proof.md), [docs/sizing.md](docs/sizing.md), [docs/equipment-records.md](docs/equipment-records.md) |
 | MCP server | [docs/ai.md](docs/ai.md) |
 | Pages, embedding, video | [docs/embedding.md](docs/embedding.md) |
-| Live data, calibration | [docs/live.md](docs/live.md), [docs/data.md](docs/data.md) |
+| Live data, calibration | [docs/live.md](docs/live.md), [docs/live-conveyor.md](docs/live-conveyor.md), [docs/data.md](docs/data.md) |
 | API policy | [docs/api.md](docs/api.md) |
 | Contributing | [CONTRIBUTING.md](CONTRIBUTING.md) |
 

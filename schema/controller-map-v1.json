@@ -1,0 +1,129 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/davidscotttufts/openflow3d/schema/controller-map-v1.json",
+  "title": "openflow3d controller mapping",
+  "description": "Ties gateway tag names to scenario ids and positions, so a site need not rename its tags (docs/live-conveyor.md).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "tags"
+  ],
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "version": {
+      "const": 1
+    },
+    "name": {
+      "type": "string"
+    },
+    "tags": {
+      "type": "object",
+      "maxProperties": 10000,
+      "propertyNames": {
+        "minLength": 1,
+        "maxLength": 200
+      },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "oneOf": [
+          {
+            "required": [
+              "node"
+            ]
+          },
+          {
+            "required": [
+              "counter"
+            ]
+          }
+        ],
+        "properties": {
+          "node": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "A scenario id: track, station or other node, or a failure target."
+          },
+          "counter": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "A counter name, for counter messages."
+          },
+          "at": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Photo-eye, zone or scanner: metres from the track start."
+          },
+          "zone": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Zone length in metres (0 for a photo-eye). Needs at."
+          },
+          "exits": {
+            "type": "object",
+            "description": "Diverter or sorter: the gateway's exit codes → scenario ids of the exits.",
+            "propertyNames": {
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "additionalProperties": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            }
+          },
+          "states": {
+            "type": "object",
+            "description": "The gateway's state codes → states.",
+            "propertyNames": {
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "additionalProperties": {
+              "enum": [
+                "running",
+                "stopped",
+                "faulted",
+                "blocked",
+                "idle",
+                "working",
+                "starved",
+                "off"
+              ]
+            }
+          },
+          "reasons": {
+            "type": "object",
+            "description": "The gateway's fault codes → text.",
+            "propertyNames": {
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "additionalProperties": {
+              "type": "string",
+              "maxLength": 500
+            }
+          }
+        }
+      }
+    },
+    "destinations": {
+      "type": "object",
+      "description": "Destination codes sent in scans → scenario ids.",
+      "propertyNames": {
+        "minLength": 1,
+        "maxLength": 200
+      },
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 200
+      }
+    }
+  }
+}

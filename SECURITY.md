@@ -43,6 +43,44 @@ such a link, so the page treats the fragment as untrusted input:
   opens it, as any scenario file can.
 - A link carries the whole scenario: passing it on shares the scenario.
 
+## Live controller data (`openflow3d/live`)
+
+`LiveConveyor` reads what a site's PLC gateway or MQTT bridge publishes
+([docs/live-conveyor.md](docs/live-conveyor.md)). Treat that feed as untrusted:
+anyone who can publish on the topics can send it anything.
+
+- **What it does with a message.** Only what the message kinds allow, to the
+  simulation in the page or process: in mirror mode, take equipment down or
+  bring it back, put loads on, move or remove them from conveyors, and choose
+  the exit a load takes; in shadow mode, nothing but record and compare. It
+  never writes files, never makes network requests and never publishes
+  (`connectMqtt` is read-only). Text from a message (a reason, an id) is kept
+  as data; the example page sets it as text, never as HTML.
+- **Input checks.** Each message is checked in full before anything changes:
+  its fields and their types, one of `tag`, `node` or `counter`, and the
+  fields its kind takes; an unknown field (including `__proto__`) is refused.
+  Only a message's own fields are read, and tag, state, reason, exit and
+  destination codes are looked up as own keys or in maps, never on a
+  prototype. Ids must name something in the model or the mapping.
+- **Bad input.** Nothing is thrown: a message is counted as `invalid`,
+  `unknown`, `duplicate`, `outOfOrder`, `dropped`, `conflict` or `tooLarge`,
+  and the newest 100 are kept with their reason. A reason quotes a value from
+  the message only once it has passed its length check (at most 200
+  characters), and an unknown field's name cut to 50.
+- **Limits** (`CONTROLLER_LIMITS`): 65,536 characters or bytes of JSON per
+  payload, checked before parsing; 1,000 messages per batch; 200 characters per
+  id and 500 per reason; 32 keys in `info`; 64 sources at once (`maxSources`);
+  10,000 plant load ids and 10,000 pending decisions followed (`maxLoads`, the
+  oldest forgotten); 100 problems and 1,000 alarms kept. A mapping file holds
+  at most 10,000 tags, and is checked against the model when a `LiveConveyor`
+  is made; a recording at most 1,000,000 records. Over MQTT, `connectMqtt`'s
+  own cap (16 MiB a packet) applies first.
+- **What a sender can still do.** Within the limits, a sender can make the
+  mirrored view show what it likes (equipment down, loads where there are none)
+  and raise or hide shadow-mode alarms: the model can only be as right as the
+  feed. Secure the broker (credentials, topic permissions, TLS) and keep
+  publish rights to the gateways.
+
 ## The local servers
 
 openflow3d ships two stdio servers. Neither opens a network port: each talks to
