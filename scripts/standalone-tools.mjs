@@ -85,9 +85,14 @@ export function checkToolImports(metafile, root) {
 /** Small internal helpers the tools bundle a copy of, as the global does not export them. */
 export const INLINE = new Set(['core/keys.ts']);
 
-export function shareGlobalPlugin(root) {
+export function shareGlobalPlugin(root, opts = {}) {
+  // Defaults: the tools script. Another script that sits on the global (the
+  // layout editor) names its own entry, the files it bundles itself (paths
+  // under src/, or a test on them) and its own name for the error message.
+  const entry = join(root, opts.entry ?? 'src/standalone/tools.ts');
+  const script = opts.script ?? 'openflow3d-tools.js';
   const tools = new Set(Object.keys(TOOLS_OUT).map((p) => join(root, 'src', p)));
-  const entry = join(root, 'src/standalone/tools.ts');
+  const own = opts.own ?? ((rel) => tools.has(join(root, 'src', rel)) || INLINE.has(rel));
   return {
     name: 'share-global',
     setup(b) {
@@ -95,12 +100,14 @@ export function shareGlobalPlugin(root) {
       b.onResolve({ filter: /^\.\.?\// }, (a) => {
         if (a.namespace !== 'file' || !a.importer.startsWith(join(root, 'src'))) return undefined;
         const ts = join(a.resolveDir, a.path.replace(/\.js$/, '.ts'));
-        if (ts === entry || tools.has(ts) || INLINE.has(toPosix(relative(join(root, 'src'), ts)))) return { path: ts };
-        return { path: toPosix(relative(join(root, 'src'), ts)), namespace: 'of3d-global' };
+        const rel = toPosix(relative(join(root, 'src'), ts));
+        if (ts === entry || own(rel)) return { path: ts };
+        // A .tsx file (a React component) is never shared: the global has no React.
+        return { path: rel, namespace: 'of3d-global' };
       });
       // core/dist's `mean` is exported by the global as `distMean`.
       // Each shared module checks the global first: these run before the entry's own code.
-      const first = 'if (!globalThis.OpenFlow3D) throw new Error(\'openflow3d-tools.js needs openflow3d.js: load <script src="openflow3d.js"> first\');\n';
+      const first = `if (!globalThis.OpenFlow3D) throw new Error('${script} needs openflow3d.js: load <script src="openflow3d.js"> first');\n`;
       b.onLoad({ filter: /.*/, namespace: 'of3d-global' }, (a) => ({
         contents:
           first +
@@ -114,6 +121,9 @@ export function shareGlobalPlugin(root) {
     },
   };
 }
+
+/** The layout editor's script (openflow3d-editor.js): its own files and the scenario schema (a stub in openflow3d.js); the rest from the global. */
+export const EDITOR_SHARE = { entry: 'src/standalone/editor.ts', script: 'openflow3d-editor.js', own: (rel) => rel.startsWith('editor/') || rel === 'scenario/schema.ts' || INLINE.has(rel) };
 
 /**
  * The names the tools script takes from the global, from an

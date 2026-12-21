@@ -292,7 +292,10 @@ Status: stages A to E are built. The engine's part is an entry point of its own,
 - VR/XR walkthroughs
 - Shared multiplayer viewing
 - AI scenario assistant ("what happens if order volume doubles at 2 pm?"): the MCP server is done; more in v1.x above
-- Drag-and-drop layout editor (import from DXF and JSON layouts is done: `openflow3d import`)
+- [x] Drag-and-drop layout editor (import from DXF and JSON layouts is done: `openflow3d import`): `openflow3d/editor`, experimental (docs/editor.md)
+  - [x] The editor's model as plain TypeScript with no DOM (`LayoutModel`, `applyEdit`): edits as data, undo and redo, grid snapping, joining track ends, merges and diverts, problems tied to the item and field, export; load and export with no change gives an equal scenario for every example
+  - [x] In the browser (`mountLayoutEditor`, `<LayoutEditor>` in `openflow3d/editor/react`): a FlowView in plan view under the plan, a palette of every node type, tracks drawn with straight runs and arcs, a properties panel from the scenario schema, keyboard use, and Run to play the edited layout in the same place
+  - [x] A script of its own for pages without a bundler (`openflow3d-editor.js`, on top of `openflow3d.js`) and an offline example page (`examples/browser/editor.html`)
 - Energy and CO₂ model
 
 ## Non-goals

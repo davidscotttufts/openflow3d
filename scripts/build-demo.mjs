@@ -17,6 +17,7 @@ const pages = [
   ['r3f', 'r3f.html'],
   ['embed', 'embed.html'],
   ['openwop-host', 'openwop-host.html'],
+  ['editor', 'editor.html'],
 ];
 for (const [name, file] of pages) {
   const result = await build({
