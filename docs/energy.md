@@ -108,7 +108,7 @@ Watts apply for the time in each state; joules for each thing done.
 |---|---|
 | `busy` | Working: a station or machine processing, a shuttle or lift moving, a vehicle or person handling a load, a conveyor carrying at least one load |
 | `travel` | A vehicle driving or a person walking |
-| `idle` | Switched on with nothing to do: idle, waiting for a load, blocked, a vehicle waiting for traffic, a conveyor running empty |
+| `idle` | Switched on with nothing to do: idle, waiting for a load, blocked, a vehicle waiting for traffic or standing at a drop-off that can't take its load yet, a conveyor running empty |
 | `standby` | Off: outside a shift, on a break, closed, stopped or down |
 
 - **Conveyors:** watts per metre of conveyor, busy while a load is on it, idle
@@ -289,7 +289,9 @@ and on the originals, with the same seeds.
 
 - **Loads** (`loads`, `kWhPerLoad`): loads that left at the sinks
   (`<sink>.consumed`) during the measured period. Give `counts.loads` to count
-  other counters.
+  other counters. A counter that never counted and names no equipment in the
+  run (a typo, such as `oput.consumed`) gets a warning in `warnings`, with the
+  nearest counter there is.
 - **Order lines** (`lines`, `kWhPerLine`): lines picked at workstations and in
   pick areas (`<id>.lines`); `energyOfScenario` adds the scenario's pick
   releases. Give `counts.lines` for your own. Without any, they are `null`.
