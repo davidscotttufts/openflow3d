@@ -104,6 +104,10 @@
       "types": "./dist/share/index.d.ts",
       "import": "./dist/share/index.js"
     },
+    "./cameras": {
+      "types": "./dist/cameras/index.d.ts",
+      "import": "./dist/cameras/index.js"
+    },
     "./standalone/*": "./dist/standalone/*"
   },
   "files": [

@@ -14,6 +14,8 @@ import { Simulation, buildScenario, validateScenario } from '../dist/core/index.
 import { assertCinema, cinemaFiles, modelCredit } from '../dist/cinema/script.js';
 import { buildOperations } from '../dist/operations/build.js';
 import { validateOperations } from '../dist/operations/validate.js';
+import { validateCameras } from '../dist/cameras/validate.js';
+import { camerasForExport } from '../dist/cameras/share.js';
 import { checkStrings, validLocale } from '../dist/three/strings.js';
 import { overLinkBudget } from '../dist/standalone/budget.js';
 
@@ -53,6 +55,8 @@ const safeJson = (v) => JSON.stringify(v).replace(/</g, '\\u003c').replace(/>/g,
  * @param {string} [o.cinemaFile]  where the cinema script came from: its models, logo and pictures are found beside it
  * @param {string} [o.assets]  the folder they are in instead
  * @param {object} [o.proof]  a proof of the scenario (openflow3d prove), shown in the page as its evidence
+ * @param {object} [o.cameras]  a cameras file (openflow3d/cameras); sensitive cameras are left out of the page
+ * @param {boolean} [o.includeSensitiveCameras]  keep sensitive cameras (security cameras by default) in the page
  * @param {boolean} [o.strict]  throw on model slots that are never drawn (else they are returned as warnings)
  * @returns {{ html: string, report: string[], warnings: string[] }}
  */
@@ -71,8 +75,21 @@ export function buildScenePage(o) {
     const wrong = validateOperations(o.operations, o.scenario);
     if (wrong.length) throw new Error(wrong.map((i) => `${i.path}: ${i.message}`).join('\n'));
   }
+  let cameras;
+  if (o.cameras !== undefined) {
+    const wrong = validateCameras(o.cameras, o.scenario);
+    if (wrong.length) throw new Error(wrong.map((i) => `cameras: ${i.path}: ${i.message}`).join('\n'));
+    if (o.includeSensitiveCameras !== undefined && typeof o.includeSensitiveCameras !== 'boolean') throw new Error(`includeSensitiveCameras must be true or false, got ${String(o.includeSensitiveCameras)}`);
+    if (o.cinema || o.operations) throw new Error('cameras: a page with cameras cannot have a cinema script or an operations file yet; build them as separate pages');
+    // Sensitive cameras never go into a page unless asked for.
+    cameras = camerasForExport(o.cameras, { includeSensitive: o.includeSensitiveCameras === true });
+  }
   checkViewOptions(o.view);
   const report = [];
+  if (cameras) {
+    const left = o.cameras.list.length - cameras.list.length;
+    report.push(`cameras: ${cameras.list.length} in the page${left ? `, ${left} sensitive left out (include them with --include-sensitive-cameras)` : ''}`);
+  }
   const warnings = [];
   // A page opens any scene, but one over a link's work budget may be slow to start or need much memory: say so.
   const heavy = overLinkBudget(o.scenario, 'from a link', o.operations);
@@ -232,12 +249,13 @@ export function buildScenePage(o) {
     if (credits.size) report.push(`credits shown in the page:\n    ${[...credits].join('\n    ')}`);
     if (o.cinema.speed !== undefined && o.view?.speed == null) o = { ...o, view: { ...o.view, speed: o.cinema.speed } };
   }
-  const data = { title: o.title ?? o.cinema?.title ?? o.scenario.name ?? 'openflow3d scene', scenario: o.scenario, models, files, meshopt, view: o.view ?? {}, ...(o.lang ? { lang: o.lang } : {}), ...(o.strings ? { strings: o.strings } : {}), ...(o.proof ? { proof: o.proof } : {}), ...(o.cinema ? { cinema: o.cinema } : {}), ...(o.operations ? { operations: o.operations } : {}), ...(o.equipment?.length ? { equipment: o.equipment } : {}) };
+  const data = { title: o.title ?? o.cinema?.title ?? o.scenario.name ?? 'openflow3d scene', scenario: o.scenario, models, files, meshopt, view: o.view ?? {}, ...(o.lang ? { lang: o.lang } : {}), ...(o.strings ? { strings: o.strings } : {}), ...(o.proof ? { proof: o.proof } : {}), ...(o.cinema ? { cinema: o.cinema } : {}), ...(o.operations ? { operations: o.operations } : {}), ...(o.equipment?.length ? { equipment: o.equipment } : {}), ...(cameras?.list.length ? { cameras } : {}) };
   // A page with an operations file takes the runtime that runs both (with the evidence panel and the equipment card too), and the one with
   // the film if it has a cinema script.
   // A page with a cinema script takes the cinema runtime (which has the evidence panel too); one with a proof
   // or equipment records takes the runtime with the evidence panel and the equipment card.
-  const runtimeFile = data.operations ? (data.cinema ? 'scene-operations-cinema.js' : 'scene-operations.js') : data.cinema ? 'scene-cinema.js' : data.proof || data.equipment ? 'scene-evidence.js' : 'scene.js';
+  // A page with cameras takes the runtime with the evidence panel and the cameras.
+  const runtimeFile = data.operations ? (data.cinema ? 'scene-operations-cinema.js' : 'scene-operations.js') : data.cinema ? 'scene-cinema.js' : data.cameras ? 'scene-cameras.js' : data.proof || data.equipment ? 'scene-evidence.js' : 'scene.js';
   const runtimePath = join(here, `../dist/standalone/${runtimeFile}`);
   if (!existsSync(runtimePath)) throw new Error(`dist/standalone/${runtimeFile} is missing: run npm run build`);
   const runtime = readFileSync(runtimePath, 'utf8').replace(/<\/script/gi, '<\\/script') + legal(runtimePath);

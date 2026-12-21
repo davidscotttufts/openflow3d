@@ -164,6 +164,7 @@ Usage:
                    [--lighting daylight|studio|warehouse|flat] [--heat congestion|utilisation]
                    [--speed n] [--plan] [--dark] [--bottlenecks] [--budget KiB] [--strict] [--proof proof.json]
                    [--equipment library] [--cinema film.json [--assets folder]] [--operations ops.json]
+                   [--cameras cameras.json [--include-sensitive-cameras]]
                                one self-contained HTML file: no network, window.render(t) for video;
                                --cinema: a cinema script (camera path or tour, sky and weather, trucks at
                                the docks, a cutaway building; schema/cinema-v1.json, docs/cinema.md); its
@@ -175,6 +176,9 @@ Usage:
                                when a node is clicked (from --equipment, else the generic library);
                                --operations: how the site is run (docs/operations.md): door labels, and buttons for
                                everyone's task and for where they went; not with --cinema or --proof;
+                               --cameras: the site's cameras (docs/cameras.md): click one to see what it sees;
+                               sensitive cameras (security cameras by default) are left out of the page unless
+                               --include-sensitive-cameras; not with --cinema or --operations;
                                a page over --budget KiB (default 2048) is still written, and the exit code is 1
   openflow3d build --target openwop-plugin -o entry.html
                                viewer page for an OpenWOP frontend-plugin pack (reads canvas.twin3d artifacts)
@@ -216,14 +220,14 @@ if (cmd === undefined || cmd === 'help' || cmd === '--help' || cmd === '-h') {
 if (!COMMANDS.includes(cmd))
   fail(`unknown command "${cmd}"${cmd.startsWith('-') ? ' (give the command first, then its options)' : ''}; commands: ${COMMANDS.filter((c) => c !== 'help').join(', ')} (see openflow3d --help)`);
 const flags = {};
-const BOOL = new Set(['json', 'ktx2', 'keep-names', 'plan', 'dark', 'bottlenecks', 'strict', 'list-layers', 'debug', 'quick', 'list', 'access', 'improve', 'doors', 'timing', 'no-fixes']);
+const BOOL = new Set(['include-sensitive-cameras', 'json', 'ktx2', 'keep-names', 'plan', 'dark', 'bottlenecks', 'strict', 'list-layers', 'debug', 'quick', 'list', 'access', 'improve', 'doors', 'timing', 'no-fixes']);
 const files = [];
 // A flag given twice is an error (it used to take the last silently: --seed 1 --seed 2 ran seed 2).
 const setFlag = (key, value) => {
   if (key in flags) fail(`--${key === 'out' ? 'o' : key} is given twice; give it once`);
   flags[key] = value;
 };
-const KNOWN = new Set([...BOOL, 'out', 'duration', 'seed', 'every', 'csv', 'history', 'states', 'activities', 'arrivals', 'models', 'title', 'strings', 'lighting', 'heat', 'speed', 'budget', 'target', 'scale', 'process', 'rate', 'conveyor-layer', 'station-layer', 'simplify', 'seeds', 'warmup', 'ids', 'scenario', 'units', 'up', 'streams', 'reference', 'equipment', 'proof', 'demand', 'max-utilisation', 'max-stations', 'hours', 'page', 'use', 'ledger', 'handle', 'rehandle', 'pallet-move', 'tolerance', 'rule', 'support-tolerance', 'cinema', 'assets', 'operations', 'trucks', 'orders', 'start', 'docks', 'area', 'now', 'ahead', 'until', 'changes', 'truck', 'delay', 'arrives', 'jobs', 'days', 'model', 'carbon', 'price', 'map', 'controller-map', 'mode', 'replay', 'modbus', 'mqtt']);
+const KNOWN = new Set([...BOOL, 'out', 'duration', 'seed', 'every', 'csv', 'history', 'states', 'activities', 'arrivals', 'models', 'title', 'strings', 'lighting', 'heat', 'speed', 'budget', 'target', 'scale', 'process', 'rate', 'conveyor-layer', 'station-layer', 'simplify', 'seeds', 'warmup', 'ids', 'scenario', 'units', 'up', 'streams', 'reference', 'equipment', 'proof', 'demand', 'max-utilisation', 'max-stations', 'hours', 'page', 'use', 'ledger', 'handle', 'rehandle', 'pallet-move', 'tolerance', 'rule', 'support-tolerance', 'cinema', 'assets', 'operations', 'trucks', 'orders', 'start', 'docks', 'area', 'now', 'ahead', 'until', 'changes', 'truck', 'delay', 'arrives', 'jobs', 'days', 'model', 'carbon', 'price', 'map', 'controller-map', 'mode', 'replay', 'modbus', 'mqtt', 'cameras']);
 // An option's value is the next argument, unless that is another option: `--csv --json` is --csv without
 // its value (an error), not a file named "--json".
 const valueAfter = (i, name) => (args[i + 1] === undefined || args[i + 1].startsWith('--') ? fail(`${name} needs a value${name === '-o' ? ' (the file to write)' : ''}`) : args[i + 1]);
@@ -266,7 +270,7 @@ const FOR = {
   'live-bridge': ['map', 'controller-map', 'scenario', 'mode', 'seed', 'duration', 'speed', 'out', 'modbus', 'mqtt', 'replay', 'json'],
   deliver: ['json', 'csv', 'access', 'doors', 'rule', 'timing', 'improve', 'out', 'handle', 'rehandle', 'pallet-move', 'tolerance', 'support-tolerance'],
   schema: [],
-  build: ['operations', 'cinema', 'assets', 'proof', 'equipment', 'out', 'models', 'title', 'strings', 'lighting', 'heat', 'speed', 'plan', 'dark', 'bottlenecks', 'budget', 'strict', 'target'],
+  build: ['operations', 'cinema', 'assets', 'proof', 'equipment', 'out', 'models', 'title', 'strings', 'lighting', 'heat', 'speed', 'plan', 'dark', 'bottlenecks', 'budget', 'strict', 'target', 'cameras', 'include-sensitive-cameras'],
   import: ['out', 'scale', 'process', 'rate', 'conveyor-layer', 'station-layer', 'ids', 'list-layers'],
   'assets inspect': ['json'],
   'assets optimize': ['simplify', 'ktx2', 'keep-names'],
@@ -1048,7 +1052,7 @@ switch (cmd) {
     if (files.length !== 1) usage(`give one scenario file${files.length ? `, not ${files.length}` : ''}`, 'build <scenario.json> -o <scene.html>');
     if (!flags.out) usage('give -o <scene.html> for the page to write', 'build <scenario.json> -o <scene.html>');
     // The page must not replace one of its inputs.
-    for (const input of [files[0], flags.operations, flags.models, flags.strings, flags.proof, flags.cinema, flags.equipment ?? GENERIC_LIBRARY])
+    for (const input of [files[0], flags.operations, flags.models, flags.strings, flags.proof, flags.cinema, flags.cameras, flags.equipment ?? GENERIC_LIBRARY])
       if (input && sameFile(input, flags.out)) fail(`${flags.out}: the output is the input file ${input}; write the page to another file`);
     if (!/\.html?$/i.test(flags.out)) fail(`${flags.out}: the output must end in .html (it is a web page)`);
     outFolder('-o', flags.out);
@@ -1080,6 +1084,7 @@ switch (cmd) {
       const issues = validateCinema(cinema, { scenario });
       if (issues.length) fail(`${flags.cinema}:\n${issues.map((i) => `  ${i.path || '(root)'}: ${i.message}`).join('\n')}`);
     }
+    if (flags['include-sensitive-cameras'] && !flags.cameras) fail('--include-sensitive-cameras needs --cameras <cameras.json>');
     let page;
     try {
       page = buildScenePage({
@@ -1089,6 +1094,7 @@ switch (cmd) {
         cinema,
         cinemaFile: flags.cinema,
         assets: flags.assets,
+        ...(flags.cameras ? { cameras: read(flags.cameras), includeSensitiveCameras: !!flags['include-sensitive-cameras'] } : {}),
         equipment,
         modelsFile: flags.models,
         strict: !!flags.strict,

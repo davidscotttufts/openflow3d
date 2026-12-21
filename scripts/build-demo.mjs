@@ -23,6 +23,7 @@ const pages = [
   ['editor', 'editor.html'],
   ['live-conveyor', 'live-conveyor.html'],
   ['delay', 'delay.html'],
+  ['cameras', 'cameras.html'],
 ];
 for (const [name, file] of pages) {
   const result = await build({

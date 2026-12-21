@@ -38,6 +38,14 @@ import { validateOperations } from '../dist/operations/validate.js';
 import { LINK_LIMITS, LinkError, sceneLink } from '../dist/standalone/link.js';
 import { buildScenePage } from './build-scene.mjs';
 import { EnergyModelError, energyOfScenario, energyOptionsFromFile } from '../dist/energy/index.js';
+import { CAMERA_COVERAGE_TOOL, cameraCoverageAnswer } from '../dist/cameras/tool.js';
+
+/**
+ * Sensitive cameras (openflow3d/cameras: security cameras by default) are
+ * left out of camera_coverage answers unless whoever starts the server sets
+ * OPENFLOW3D_MCP_SENSITIVE_CAMERAS=1: the host decides, not the assistant.
+ */
+export const sensitiveCamerasAllowed = () => process.env.OPENFLOW3D_MCP_SENSITIVE_CAMERAS === '1';
 
 /**
  * Most work one tool call may ask for. Each can be changed with an environment
@@ -404,6 +412,19 @@ export const TOOLS = [
         duration: runArgs.duration,
         fixes: { type: 'boolean', description: 'False: do not look for a fix (fewer runs). Default true.' },
         top: { type: 'integer', description: 'Most rows to list of waits, orders and departures each. Default 20.' },
+      },
+    },
+  },
+  {
+    name: CAMERA_COVERAGE_TOOL.name,
+    description: CAMERA_COVERAGE_TOOL.description,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        ...scenarioArg,
+        cameras: { type: 'object', description: 'The cameras file beside the scenario (openflow3d/cameras, `cameras: 1`). Give this or `camerasPath`, not both.' },
+        camerasPath: { type: 'string', description: "Path to a cameras .json file under this server's working folder. Give this or `cameras`, not both." },
+        ...CAMERA_COVERAGE_TOOL.parameters.properties,
       },
     },
   },
@@ -880,6 +901,16 @@ const RANGES = {
     positive('duration'),
     capDuration(),
     nonNegative('top'),
+  ],
+  camera_coverage: [
+    scenarioGiven,
+    (a, problems) => {
+      if (a.cameras === undefined && a.camerasPath === undefined) problems.push('Give `cameras` (the cameras file) or `camerasPath`.');
+      else if (a.cameras !== undefined && a.camerasPath !== undefined) problems.push('Give `cameras` or `camerasPath`, not both.');
+      if (a.cell !== undefined && !(a.cell >= 0.1 && a.cell <= 5)) problems.push(`cell: must be metres from 0.1 to 5, got ${a.cell}`);
+      if (a.height !== undefined && !(a.height >= 0 && a.height <= 5)) problems.push(`height: must be metres from 0 to 5, got ${a.height}`);
+      for (const [k, lo, hi] of [['atLeast', 1, 50], ['top', 1, 100]]) if (a[k] !== undefined && !(a[k] >= lo && a[k] <= hi)) problems.push(`${k}: must be from ${lo} to ${hi}, got ${a[k]}`);
+    },
   ],
   explain_bottleneck: [scenarioGiven, operationsOnce, positive('duration'), capDuration(), nonNegative('warmup'), warmupBeforeEnd, positive('interval')],
   kpi_series: [scenarioGiven, operationsOnce, positive('duration'), capDuration(), positive('every')],
@@ -1457,6 +1488,21 @@ const toolHandlers = {
       [RUN]: used,
     };
   },
+  camera_coverage: (a) => {
+    const { scenario, path, cameras, camerasPath, ...rest } = a;
+    const file = camerasPath === undefined ? cameras : readJsonUnderRoot(camerasPath);
+    // As for a scenario: only a file shaped like one goes further, as errors would reveal what another holds.
+    if (camerasPath !== undefined && (!file || typeof file !== 'object' || Array.isArray(file) || !Object.hasOwn(file, 'cameras'))) throw new Error(`camerasPath "${camerasPath}": the file does not hold cameras (an object with "cameras": 1).`);
+    const spec = load({ scenario, path });
+    let answer;
+    try {
+      answer = cameraCoverageAnswer(rest, { scenario: spec, cameras: file, includeSensitive: sensitiveCamerasAllowed() });
+    } catch (e) {
+      if (e?.issues) throw new Error(`The scenario with its cameras has problems:\n${e.issues.map((i) => `${i.path}: ${i.message}`).join('\n')}`);
+      throw e;
+    }
+    return { ...answer, note: 'Figures are from the scenario and cameras file given, not measured at a real site.' };
+  },
   agent_step: (a) => {
     const operations = loadOperations(a);
     const spec = checked(load(a), undefined, operations);
@@ -1502,6 +1548,13 @@ export function provenance(name, args) {
   };
   const hasOperations = (x) => x?.operations !== undefined || x?.operationsPath !== undefined;
   if (hasOperations(args)) p.operationsHash = operationsHash(args);
+  if (name === 'camera_coverage' && (args.cameras !== undefined || args.camerasPath !== undefined)) {
+    try {
+      p.camerasHash = hashOf(args.camerasPath === undefined ? args.cameras : readJsonUnderRoot(args.camerasPath));
+    } catch {
+      p.camerasHash = null;
+    }
+  }
   if (name === 'energy_report' && (args.energy !== undefined || args.energyPath !== undefined)) {
     try {
       p.energyHash = hashOf(args.energyPath === undefined ? args.energy : readJsonUnderRoot(args.energyPath));

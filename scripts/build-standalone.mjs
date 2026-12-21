@@ -20,6 +20,8 @@ const entries = [
   ['src/standalone/editor.ts', 'openflow3d-editor.js', 'OpenFlow3DEditor'],
   ['src/standalone/scene.ts', 'scene.js', undefined],
   ['src/standalone/scene-evidence.ts', 'scene-evidence.js', undefined],
+  // Pages built with --cameras: scene-evidence.js plus the site's cameras (openflow3d/cameras).
+  ['src/standalone/scene-cameras.ts', 'scene-cameras.js', undefined],
   ['src/standalone/scene-cinema.ts', 'scene-cinema.js', undefined],
   ['src/standalone/scene-operations.ts', 'scene-operations.js', undefined],
   ['src/standalone/scene-operations-cinema.ts', 'scene-operations-cinema.js', undefined],
@@ -142,7 +144,7 @@ const threeTrim = (page) => ({
     });
   },
 });
-const pages = new Set(['scene.js', 'scene-evidence.js', 'scene-cinema.js', 'scene-operations.js', 'scene-operations-cinema.js', 'openwop-viewer.js', 'mcp-app.js', 'view.js']);
+const pages = new Set(['scene.js', 'scene-evidence.js', 'scene-cameras.js', 'scene-cinema.js', 'scene-operations.js', 'scene-operations-cinema.js', 'openwop-viewer.js', 'mcp-app.js', 'view.js']);
 let over = false;
 let provided = new Set();
 for (const [entry, file, globalName] of entries) {
