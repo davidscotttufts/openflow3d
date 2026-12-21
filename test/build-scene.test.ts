@@ -75,6 +75,21 @@ describe('scene builder', async () => {
     expect(data.models['load:big'].src).toBe('b/tote.glb');
   });
 
+  it.skipIf(!built)('a name with "<!--<script" stays text: the page keeps its two scripts and its JSON parses', async () => {
+    // Without "<" escaped, "<!--<script" puts the parser in script-data-escaped
+    // mode, the data script's "</script>" no longer closes it, and the JSON breaks.
+    const { JSDOM } = await mod_('jsdom');
+    const evil = 'a<!--<script x';
+    const spec = { ...goodsToPersonSpec(), name: evil };
+    const { html } = mod.buildScenePage({ scenario: spec, title: evil, strings: { paused: evil } });
+    const d = new JSDOM(html).window.document;
+    expect(d.querySelectorAll('script').length).toBe(2);
+    const data = JSON.parse(d.getElementById('of3d-scene')!.textContent!);
+    expect(data.scenario.name).toBe(evil);
+    expect(data.strings.paused).toBe(evil);
+    expect(d.title).toBe(evil);
+  });
+
   // A real Draco GLB (a box from boxMesh, compressed with gltf-transform's `draco` command).
   const dracoGlb = new URL('./fixtures/draco-box.glb', import.meta.url).pathname;
   const cli = new URL('../bin/openflow3d.mjs', import.meta.url).pathname;

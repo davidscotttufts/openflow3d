@@ -91,6 +91,5 @@ export function useFrameValue<T>(view: ViewLike | null, read: (v: ViewLike) => T
  * infinite times show as 00:00:00.
  */
 export function formatClock(time: number): string {
-  // A hair over, so 59.9999999 (float drift) reads as 00:01:00.
-  return clock(time + 1e-6);
+  return clock(time);
 }

@@ -131,6 +131,19 @@ describe('the screens', () => {
     expect(within(lists).queryByRole('img', { name: 'Same truck, Late' })).toBeNull();
   });
 
+  it('DoorBoard marks a late door, and only that one, with the Late chip in its own words', async () => {
+    const tl = timeline();
+    const view = viewOf(tl);
+    const { container } = render(<DoorBoard site={() => tl.context} view={view as Loose as ViewLike} strings={{ late: 'Spät' }} />);
+    await view.go(2600);
+    const late = doorStates(tl.context).filter((d) => d.late).map((d) => d.id);
+    expect(late).toEqual(['in-1']);
+    const chips = Object.fromEntries([...container.querySelectorAll('[data-status]')].map((li) => [li.querySelector('b')!.textContent, li.textContent!.includes('⚠ Spät')]));
+    expect(chips).toEqual({ 'in-1': true, 'in-2': false, turn: false, out: false });
+    await view.go(100);
+    expect(container.textContent).not.toContain('Spät');
+  });
+
   it('show a changed prop at once while the view is paused, for another site too', () => {
     const tl = timeline();
     tl.seek(1000);
