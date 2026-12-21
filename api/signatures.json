@@ -8732,5 +8732,64 @@
     "Vec3": [
       "[number, number, number]"
     ]
+  },
+  "./usd": {
+    "AnimatedUsd": [
+      "bytes: number",
+      "end: number",
+      "fps: number",
+      "frames: number",
+      "loads: number",
+      "moving: number",
+      "prototypes: number",
+      "start: number",
+      "still: number",
+      "usda: string"
+    ],
+    "AnimatedUsdEstimate": [
+      "bytes: number",
+      "frames: number",
+      "loads: number",
+      "maxBytes: number",
+      "moving: number",
+      "overLimit: boolean",
+      "still: number"
+    ],
+    "AnimatedUsdOptions": [
+      "end?: number",
+      "fps?: number",
+      "include?: readonly UsdKind[]",
+      "maxBytes?: number",
+      "precision?: number | \"full\"",
+      "renderers?: readonly EquipmentRenderer[]",
+      "seed?: number",
+      "start?: number",
+      "states?: boolean",
+      "theme?: Theme"
+    ],
+    "AnimatedUsdSource": [
+      "object | Timeline<unknown>"
+    ],
+    "estimateAnimatedUSD": [
+      "(source: AnimatedUsdSource, opts?: AnimatedUsdOptions) => AnimatedUsdEstimate"
+    ],
+    "exportAnimatedUSD": [
+      "(source: AnimatedUsdSource, opts?: AnimatedUsdOptions) => AnimatedUsd"
+    ],
+    "exportAnimatedUSDZ": [
+      "(source: AnimatedUsdSource, opts?: AnimatedUsdOptions) => Uint8Array"
+    ],
+    "packUSDZ": [
+      "(files: ReadonlyArray<readonly [string, string | Uint8Array]>) => Uint8Array"
+    ],
+    "USD_KINDS": [
+      "readonly UsdKind[]"
+    ],
+    "UsdKind": [
+      "\"equipment\" | \"loads\" | \"layout\""
+    ],
+    "USDZ_ALIGN": [
+      "64"
+    ]
   }
 }
