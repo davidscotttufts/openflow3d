@@ -29,6 +29,13 @@ jobs:
       - run: npm run check
         env:
           OF3D_REQUIRE_BUILD: '1'
+      # The published benchmark figures (test/bench-pins.test.ts) take minutes; alone, so the
+      # rest of the suite doesn't starve Vitest's worker messages.
+      - name: Published benchmark figures
+        run: npx vitest run test/bench-pins.test.ts
+        env:
+          OF3D_BENCH_PINS: '1'
+          OF3D_REQUIRE_BUILD: '1'
       - run: node examples/headless.mjs
       - run: node bin/openflow3d.mjs validate examples/scenarios/*.json
       - run: node bin/openflow3d.mjs compare examples/scenarios/goods-to-person.json examples/scenarios/goods-to-person-failures.json --duration 1800

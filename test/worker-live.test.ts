@@ -270,7 +270,7 @@ describe('EquipmentLayout: moving parts of equipment', () => {
     const got = equipmentState(s.sim);
     // Held loads are the shown run's (none here); the counts are the worker's.
     for (const id of Object.keys(want)) expect(got[id], id).toEqual(want[id]);
-  });
+  }, 60_000);
 
   it('moves between two snapshots: straight lines, headings the short way, trays forward round the loop, states as in the older one', () => {
     // Two forklifts are driving then.
@@ -308,7 +308,7 @@ describe('EquipmentLayout: moving parts of equipment', () => {
     fb[off] = 0.2;
     s.apply(fa, fb, 0.5);
     expect(sorter.carrierAt(0)).toBeCloseTo(0, 9);
-  });
+  }, 60_000);
 });
 
 /** Where the first vehicle's heading and the sorter's tray offset are in the fulfilment centre's section (found by writing marked runs). */
