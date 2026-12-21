@@ -49,12 +49,18 @@ export interface DelayedTruck {
   at: string;
   booked: number;
   leaveBy?: number;
-  /** Runs in which it came (a truck that would not have come still doesn't). */
+  /** Runs in which it came both as it is and with the change (a truck that would not have come still doesn't). */
   came: number;
+  /** Runs it came in by the end of the run, as it is and with the change. */
+  comes?: { before: number; after: number };
+  /** Runs it didn't come at all (a no-show), as it is and with the change. The rest of the runs it hadn't come by the end. */
+  noShows?: { before: number; after: number };
+  /** Runs it was coming both ways, not a no-show either way: those that `late` is of. */
+  due?: number;
   arrived: BeforeAfter;
   /** When it pulled away; the end of the run if it hadn't. */
   left: BeforeAfter;
-  /** How often it leaves after its `leaveBy`, of the runs it came. */
+  /** How often it leaves after its `leaveBy`, of the runs it was coming both ways (`due`). One that hasn't come or left by the end of the run, after its `leaveBy`, is late. */
   late: { before: Chance; after: Chance };
   /** Runs it was at each door. */
   doors: { before: Record<string, number>; after: Record<string, number> };
@@ -72,6 +78,8 @@ export interface DoorImpact {
 /** A truck that waited for a door a minute or more, in some run. */
 export interface DoorWait {
   truck: string;
+  /** The dock or yard it is booked at: another dock may have a truck of the same id. */
+  at?: string;
   /** The door it went to most often with the delay. */
   door?: string;
   /** Runs it waited a minute or more, and its mean wait in seconds over the runs it came. */
@@ -199,6 +207,10 @@ type Files = { scenario: ScenarioSpec; operations: OperationsSpec };
 interface TruckRun {
   b: Booked;
   came: boolean;
+  /** Didn't come at all. */
+  noShow: boolean;
+  /** Left after its `leaveBy`, or hadn't come or left by the end of the run, after its `leaveBy`; not a no-show. */
+  overdue: boolean;
   arrived?: number;
   left: number;
   late: boolean;
@@ -211,8 +223,8 @@ interface Run {
   end: number;
   kpis: { name: string; value: number }[];
   trucks: Map<string, TruckRun>;
-  /** Every truck with its wait for a door, seconds, and door. */
-  waits: Map<string, { wait: number; door?: string }>;
+  /** Every booked truck that came, by where it is booked and its id, with its wait for a door, seconds, and door. */
+  waits: Map<string, { id: string; at: string; wait: number; door?: string }>;
   orders: Map<string, { lines: number; promised: string; shipBy: number; truck?: string; late: boolean; missed: boolean }>;
   look: Look;
   built: BuiltOperations;
@@ -251,19 +263,18 @@ function runOnce(x: Files, seed: number, duration: number): Run {
 
   const doorOf = new Map<TruckVisit, string>();
   for (const d of built.doors) for (const v of d.visits) doorOf.set(v, d.id);
-  const waits = new Map<string, { wait: number; door?: string }>();
-  for (const v of [...built.doors.flatMap((d) => d.visits), ...built.yards.flatMap((y) => y.visits)]) {
-    if (v.arrived === undefined || waits.has(v.id)) continue;
-    waits.set(v.id, { wait: (v.called ?? end) - v.arrived, ...(doorOf.has(v) && { door: doorOf.get(v)! }) });
-  }
-
+  // By where each truck is booked as well as its id: ids need only be unique at one dock or yard.
+  const waits: Run['waits'] = new Map();
   const trucks = new Map<string, TruckRun>();
   for (const b of bookedTrucks(built, x.operations)) {
     const v = b.visit;
+    if (v?.arrived !== undefined) waits.set(keyOf(b), { id: b.id, at: b.at, wait: (v.called ?? end) - v.arrived, ...(doorOf.has(v) && { door: doorOf.get(v)! }) });
     const came = !!v && !v.noShow && v.arrived !== undefined;
     trucks.set(keyOf(b), {
       b,
       came,
+      noShow: !!v?.noShow,
+      overdue: !v?.noShow && b.a.leaveBy !== undefined && b.a.leaveBy <= end && isLate(b),
       ...(v?.arrived !== undefined && { arrived: v.arrived }),
       left: v?.left ?? end,
       late: came && b.a.leaveBy !== undefined && b.a.leaveBy <= end && isLate(b),
@@ -349,12 +360,18 @@ export function delayImpact(scenario: unknown, operations: unknown, opts: DelayI
   // The late truck.
   const mine = pairs.map(([b, a]) => [b.trucks.get(myKey)!, a.trucks.get(myKey)!] as const);
   const came = mine.filter(([b, a]) => b.came && a.came);
+  // Coming both ways, though maybe after the end of the run: whether it leaves late is known for these.
+  const due = mine.filter(([b, a]) => !b.noShow && !a.noShow);
+  const count = (f: (t: TruckRun) => boolean) => ({ before: mine.filter(([b]) => f(b)).length, after: mine.filter(([, a]) => f(a)).length });
   const delayed: DelayedTruck = {
     truck: me.id,
     at: me.at,
     booked: me.a.at,
     ...(me.a.leaveBy !== undefined && { leaveBy: me.a.leaveBy }),
     came: came.length,
+    comes: count((t) => t.came),
+    noShows: count((t) => t.noShow),
+    due: due.length,
     arrived: ba(
       came.map(([b]) => b.arrived!),
       came.map(([, a]) => a.arrived!),
@@ -363,7 +380,7 @@ export function delayImpact(scenario: unknown, operations: unknown, opts: DelayI
       came.map(([b]) => b.left),
       came.map(([, a]) => a.left),
     ),
-    late: { before: chance(came.filter(([b]) => b.late).length, came.length), after: chance(came.filter(([, a]) => a.late).length, came.length) },
+    late: { before: chance(due.filter(([b]) => b.overdue).length, due.length), after: chance(due.filter(([, a]) => a.overdue).length, due.length) },
     doors: { before: tally(mine.map(([b]) => b.door)), after: tally(mine.map(([, a]) => a.door)) },
   };
 
@@ -377,8 +394,9 @@ export function delayImpact(scenario: unknown, operations: unknown, opts: DelayI
   // Waits for a door.
   const ids = new Set(pairs.flatMap(([b, a]) => [...b.waits.keys(), ...a.waits.keys()]));
   const waited: DoorWait[] = [];
-  for (const id of ids) {
-    const w = pairs.map(([b, a]) => [b.waits.get(id), a.waits.get(id)] as const);
+  for (const k of ids) {
+    const w = pairs.map(([b, a]) => [b.waits.get(k), a.waits.get(k)] as const);
+    const { id, at } = w.flatMap((x) => [x[0], x[1]]).find((x) => x !== undefined)!;
     const side = (k: 0 | 1) => {
       const got = w.map((x) => x[k]).filter((x) => x !== undefined);
       return { runs: got.filter((x) => x.wait >= WAITED).length, mean: mean(got.map((x) => x.wait)) };
@@ -387,7 +405,7 @@ export function delayImpact(scenario: unknown, operations: unknown, opts: DelayI
     const a = side(1);
     if (!b.runs && !a.runs) continue;
     const door = most(w.map((x) => x[1]?.door));
-    waited.push({ truck: id, ...(door !== undefined && { door }), before: b, after: a, new: w.filter(([x, y]) => (y?.wait ?? 0) >= WAITED && !((x?.wait ?? 0) >= WAITED)).length });
+    waited.push({ truck: id, at, ...(door !== undefined && { door }), before: b, after: a, new: w.filter(([x, y]) => (y?.wait ?? 0) >= WAITED && !((x?.wait ?? 0) >= WAITED)).length });
   }
   waited.sort((x, y) => y.after.mean - x.after.mean || (x.truck < y.truck ? -1 : 1));
 
@@ -552,9 +570,17 @@ function summarize(r: DelayImpact, lateBefore: number, lateAfter: number, looked
   const n = r.seeds.length;
   const how = 'delay' in r.change && r.change.delay !== undefined ? `comes ${minutes(r.change.delay)} later than it would have` : `comes at ${clock((r.change as { arrives: number }).arrives)}`;
   out.push(`${d.truck} ${how}; it stays booked for ${clock(d.booked)}${d.leaveBy === undefined ? '' : `, to leave by ${clock(d.leaveBy)}`}.`);
-  if (d.came < n) out.push(`It doesn't come at all in ${runsOf(n - d.came, n)}, as it is either.`);
-  if (d.leaveBy !== undefined && d.came) out.push(`It leaves after its time in ${runsOf(share(d.late.after, d.came), d.came)}, against ${share(d.late.before, d.came)} as it is.`);
-  const fresh = r.waited.filter((w) => w.new > 0 && w.truck !== d.truck);
+  const comes = d.comes ?? { before: d.came, after: d.came };
+  const noShows = d.noShows ?? { before: n - d.came, after: n - d.came };
+  const due = d.due ?? d.came;
+  if (noShows.before === noShows.after) {
+    if (noShows.after) out.push(`It doesn't come at all in ${runsOf(noShows.after, n)}, as it is either.`);
+  } else if (!noShows.after) out.push(`It comes in every run, though as it is it doesn't come at all in ${runsOf(noShows.before, n)}.`);
+  else out.push(`It doesn't come at all in ${runsOf(noShows.after, n)}, against ${noShows.before} as it is.`);
+  const notYet = { before: n - comes.before - noShows.before, after: n - comes.after - noShows.after };
+  if (notYet.after || notYet.before) out.push(`It hasn't come by the end of the run, at ${clock(r.duration)}, in ${runsOf(notYet.after, n)}, against ${notYet.before} as it is.`);
+  if (d.leaveBy !== undefined && due) out.push(`It leaves after its time in ${runsOf(share(d.late.after, due), due)}, against ${share(d.late.before, due)} as it is.`);
+  const fresh = r.waited.filter((w) => w.new > 0 && !(w.truck === d.truck && w.at === d.at));
   if (fresh.length) out.push(`${fresh.length === 1 ? '1 more truck waits' : `${fresh.length} more trucks wait`} for a door: ${fresh.slice(0, 5).map((w) => `${w.truck} (in ${w.new} of ${n} runs)`).join(', ')}${fresh.length > 5 ? ', …' : ''}.`);
   const busier = r.doors.filter((x) => x.busy.significant && x.busy.diff.mean > 0).sort((a, b) => b.busy.diff.mean - a.busy.diff.mean)[0];
   if (busier) out.push(`${busier.door} has a truck at it ${minutes(busier.busy.diff.mean)} longer.`);
