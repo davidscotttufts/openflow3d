@@ -94,7 +94,9 @@ A line the server can't use (not JSON, `null`, a number, a list, `params`
 that aren't an object) gets an error reply, `{"id": …, "error": {"message"}}`,
 and the server keeps serving the other environments. So does a param a
 method doesn't take (`horizn` for `horizon`), a `__proto__` key anywhere in a
-request, and an `env` that isn't the whole number `create` returned (`"1"` is
+request, a `scenario` or `operations` path that isn't a regular file (a
+device such as `/dev/zero`, a pipe or a folder) or is over the request-size
+limit, and an `env` that isn't the whole number `create` returned (`"1"` is
 not `1`; closing an environment that isn't open is an error too). One server holds at most
 256 environments at a time (close the ones you are done with), and `evaluate`
 runs at most 30 days per run. A request may run for 600 s of wall-clock time:

@@ -13,13 +13,16 @@ export class ToolPool {
    * it is resolved `{ ok: false, timedOut: true }` and its worker terminated and
    * replaced. `maxMemoryMb`: heap limit of each worker, so a job that needs more
    * kills only its own worker (the job fails as crashed), not the process.
+   * `unref`: idle workers don't keep the process alive (for a pool used in a
+   * program that ends without calling close(), such as the assistant benchmark).
    */
-  constructor(size = Math.max(1, Math.min(4, availableParallelism() - 1)), worker = WORKER, { timeoutMs = 0, maxMemoryMb = 0 } = {}) {
+  constructor(size = Math.max(1, Math.min(4, availableParallelism() - 1)), worker = WORKER, { timeoutMs = 0, maxMemoryMb = 0, unref = false } = {}) {
     if (!(Number.isFinite(timeoutMs) && timeoutMs >= 0 && timeoutMs <= 2_147_483_647)) throw new Error(`ToolPool: timeoutMs must be 0 (none) to 2147483647, got ${timeoutMs}`);
     this.size = size;
     this.worker = worker;
     this.timeoutMs = timeoutMs;
     this.maxMemoryMb = maxMemoryMb;
+    this.unref = unref;
     this.idle = [];
     this.busy = new Map(); // job -> { worker, resolve }
     this.queue = [];
@@ -70,6 +73,7 @@ export class ToolPool {
   }
 
   release(w) {
+    if (this.unref) w.unref();
     this.idle.push(w);
     this.pump();
   }
@@ -79,6 +83,7 @@ export class ToolPool {
     while (this.queue.length && (this.idle.length || this.count < this.size)) {
       const q = this.queue.shift();
       const w = this.idle.pop() ?? this.spawn();
+      if (this.unref) w.ref();
       const j = { worker: w, resolve: q.resolve, timer: null };
       // The clock starts when a worker takes the job (time in the queue doesn't count).
       if (this.timeoutMs > 0) j.timer = setTimeout(() => this.expire(q.job), this.timeoutMs);

@@ -54,7 +54,8 @@ export async function showFromLink(hash: string = location.hash): Promise<'shown
   }
   if (link.version !== undefined && link.version !== VERSION)
     say(`This link was made by openflow3d ${link.version}; this page runs ${VERSION}. The scenario plays, but its timings and figures may differ from those the server reported.`, 'notice');
-  const title = (link.title || String(link.scenario.name ?? '') || 'Simulation').slice(0, LINK_LIMITS.maxTitle);
+  // Never cut inside a character such as an emoji (a lone half of a surrogate pair).
+  const title = (link.title || String(link.scenario.name ?? '') || 'Simulation').slice(0, LINK_LIMITS.maxTitle).replace(/[\uD800-\uDBFF]$/, '');
   const data = { title, scenario: link.scenario, operations: link.operations, view: { autoplay: true } } as unknown as SceneData;
   try {
     mountScene(data, data.operations && { site: siteParts(data) });
