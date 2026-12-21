@@ -31,6 +31,7 @@ const pages = [
   ['docs/learning.md', 'learning.html', 'Learning agents'],
   ['docs/optimisation.md', 'optimisation.html', 'Optimisation'],
   ['docs/data.md', 'data.html', 'Live data and calibration'],
+  ['docs/real-data.md', 'real-data.html', 'Fitting real data'],
   ['docs/synth.md', 'synth.html', 'Synthetic camera data'],
   ['docs/cinema.md', 'cinema.html', 'Cinema: films of a simulation'],
   ['docs/operations.md', 'operations.html', 'Operations: trucks, yards, picking and shipping'],

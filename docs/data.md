@@ -36,7 +36,10 @@ is AGPL, so exchange files with it rather than bundling it.
 
 ## Logs in, and fitting
 
-`readEventLog(text)` reads CSV or OCEL 2.0 JSON. JSON is read as OCEL when
+`readEventLog(text)` reads CSV, OCEL 2.0 JSON or OCEL 1.0 JSON (`jsonocel`, with
+`"ocel:events"` and `"ocel:objects"` keyed by id; it has no qualifiers, so each
+event's load is its first related object that is not of type `equipment`).
+JSON is read as OCEL 2.0 when
 it has at least one of `objectTypes`, `eventTypes`, `objects` and `events`,
 each a list; each may be left out (so `{"objects": [], "events": []}` is an
 empty log), and any other JSON, such as `{"a": 1}`, throws. For CSV, column names such
@@ -75,7 +78,10 @@ Kolmogorov–Smirnov test, scored with the parameters it reports. The uniform
 spans the sample widened by one spacing at each end. The triangular's ends are
 widened further, by the gap where its CDF is 1/(n + 1) (at least one spacing),
 because its density falls to 0 at the ends; its mode comes from the mean. `warnings`
-says when there are too few samples (under 20) to trust the ranking. The KS
+says when there are too few samples (under 20) to trust the ranking, and when
+5% or more of them are exactly 0 (events logged together in one batch: no
+family has a mass at 0, so fit the gaps over 0 and model the batch size
+separately). The KS
 p-value is optimistic, because the parameters come from the same data. Gamma
 and Weibull are not tried: scenarios can't express them yet. Every candidate
 is a `dist` a scenario accepts (the triangular's mode is kept within its own
@@ -88,6 +94,9 @@ keep their fit (samples of about 4e-5 used to fit as `{ exp: 0 }`):
 const service = fitDistribution(durations(log, { at: 'pick1', event: 'enter' }, { at: 'pick1', event: 'processed' }));
 service.dist; // e.g. { exp: 148.7 }
 ```
+
+[Fitting real data](real-data.md) runs these tools on published logs and
+reports what fitted and what did not.
 
 ## Whole-system calibration
 
