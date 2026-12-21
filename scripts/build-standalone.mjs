@@ -27,6 +27,7 @@ const entries = [
   ['src/standalone/mcp-app.ts', 'mcp-app.js', undefined],
   ['src/standalone/view.ts', 'view.js', undefined],
   ['src/standalone/worker.ts', 'worker.js', undefined],
+  ['src/standalone/live-worker.ts', 'live-worker.js', undefined],
 ];
 // The standalone files are single scripts: leave three's WebGPU build (it would
 // more than double them; createFlowView falls back to WebGL), the USDZ
