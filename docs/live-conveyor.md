@@ -100,6 +100,10 @@ const conn = connectMqtt('wss://broker.example.com/mqtt', {
 // A WebSocket, a server-sent event, a fetch: live.feed(payloadObjectOrJsonText)
 ```
 
+To read a PLC's registers over Modbus TCP, or OPC UA PubSub messages, without
+a gateway that sends these messages, see [live bridges](live-bridges.md)
+(`openflow3d/live/node`, Node only).
+
 `feed` takes a message, a list of them (a batch), or the same as JSON text or
 bytes, and returns what happened to each: `applied`, `duplicate`,
 `outOfOrder`, `invalid`, `unknown`, `dropped`, `conflict` or `tooLarge`.
