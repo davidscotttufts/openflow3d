@@ -1316,5 +1316,27 @@
     "ShareViewMode": "type",
     "systemClock": "const",
     "Vec3": "type"
+  },
+  "./compose": {
+    "COMPOSE_LIMITS": "const",
+    "ComposeError": "class",
+    "ComposeIssue": "interface",
+    "composeJsonSchema": "const",
+    "ComposeOptions": "interface",
+    "composeScenario": "function",
+    "ComposeTolerance": "interface",
+    "ConnectionSpec": "interface",
+    "DEFAULT_TOLERANCE": "const",
+    "FragmentSpec": "interface",
+    "InstanceSpec": "interface",
+    "MergeConflict": "interface",
+    "MergeOptions": "interface",
+    "MergeResult": "interface",
+    "mergeScenarios": "function",
+    "PartSpec": "interface",
+    "PortSpec": "interface",
+    "SEPARATOR": "const",
+    "SiteSpec": "interface",
+    "validateComposeFile": "function"
   }
 }

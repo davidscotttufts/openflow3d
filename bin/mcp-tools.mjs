@@ -1,7 +1,7 @@
 // The openflow3d MCP tools: definitions and handlers, shared by the stdio
 // server (bin/openflow3d-mcp.mjs) and its worker threads for long runs.
 import { lstatSync, readFileSync, readdirSync, realpathSync, statSync } from 'node:fs';
-import { extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { isMainThread } from 'node:worker_threads';
 import {
   KpiRecorder,
@@ -37,6 +37,7 @@ import { validateOperations } from '../dist/operations/validate.js';
 import { LINK_LIMITS, LinkError, sceneLink } from '../dist/standalone/link.js';
 import { buildScenePage } from './build-scene.mjs';
 import { EnergyModelError, energyOfScenario, energyOptionsFromFile } from '../dist/energy/index.js';
+import { ComposeError, composeScenario, mergeScenarios } from '../dist/compose/index.js';
 
 /**
  * Most work one tool call may ask for. Each can be changed with an environment
@@ -386,6 +387,33 @@ export const TOOLS = [
       },
     },
   },
+  {
+    name: 'compose_scenario',
+    description:
+      'One ordinary scenario from a site file: scenario fragments with named ports (an in and an out track end), each placed with `at` and `rotate` under its own id prefix ("cell:pack") and joined port to port (schema/compose-v1.json, docs/compose.md). Use it to build a plant from repeated cells, then validate_scenario and check_scenario the result before quoting figures. Errors name the problem: an unknown fragment or port, ports that do not meet (gap or angle), ids used twice, fragments in a loop.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        site: { type: 'object', description: 'The site ({ compose: 1, kind: "site", fragments, use, connect, ... }). A fragment given as a file name is read under this server\'s working folder. Give this or `sitePath`, not both.' },
+        sitePath: { type: 'string', description: "Path to a site .json file under this server's working folder; its fragment files are read beside it. Give this or `site`, not both." },
+      },
+    },
+  },
+  {
+    name: 'merge_scenarios',
+    description:
+      'Merge two edits of one scenario (a three-way merge: the common ancestor `base`, `ours` and `theirs`), by id and field by field. Every conflict comes back with its JSON path and the three values, never settled quietly: without `prefer` a merge with conflicts has no `merged` scenario. `issues` lists what the validator finds in the merged scenario. Use it when two people changed one scenario.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        base: { type: 'object', description: 'The scenario both started from, or { path }.' },
+        ours: { type: 'object', description: 'One edit, or { path }.' },
+        theirs: { type: 'object', description: 'The other edit, or { path }.' },
+        prefer: { type: 'string', enum: ['ours', 'theirs'], description: 'Take this side where the two conflict; each conflict is still listed, with `resolved`.' },
+      },
+      required: ['base', 'ours', 'theirs'],
+    },
+  },
 ];
 /** list_scenarios: at most this many listed, files looked at, folder levels, and bytes per file read. */
 export const LIST_LIMITS = { listed: 200, files: 2000, depth: 8, bytes: 4 * 1024 * 1024 };
@@ -553,6 +581,16 @@ function loadOperations(args) {
   // As for a scenario: only a file shaped like one goes further, as errors would reveal what another holds.
   if (!ops || typeof ops !== 'object' || Array.isArray(ops) || !Object.hasOwn(ops, 'operations')) throw new Error(`operationsPath "${args.operationsPath}": the file does not hold operations (an object with "operations": 1).`);
   return ops;
+}
+
+/**
+ * A compose file (a site or a fragment) under the working directory. Like a
+ * scenario file, any other .json file is refused without saying what it holds.
+ */
+function readComposeFile(path, kind) {
+  const f = readJsonUnderRoot(path);
+  if (!f || typeof f !== 'object' || Array.isArray(f) || f.compose !== 1 || f.kind !== kind) throw new Error(`path "${path}": the file does not hold a compose ${kind} (an object with "compose": 1 and "kind": "${kind}").`);
+  return f;
 }
 
 function load(args) {
@@ -815,6 +853,13 @@ const RANGES = {
     },
   ],
   diff_scenarios: [scenarioRefs(['before', 'after'])],
+  merge_scenarios: [scenarioRefs(['base', 'ours', 'theirs'])],
+  compose_scenario: [
+    (a, problems) => {
+      if (a.site === undefined && a.sitePath === undefined) problems.push('Give `site` (an object) or `sitePath` (a .json file).');
+      else if (a.site !== undefined && a.sitePath !== undefined) problems.push('Give `site` or `sitePath`, not both.');
+    },
+  ],
   check_scenario: [scenarioGiven, operationsOnce, positive('duration'), capDuration()],
   prove_scenario: [scenarioGiven, operationsOnce, positive('duration'), capDuration(), nonNegative('warmup'), warmupBeforeEnd, capSeeds, distinctSeeds],
   size_line: [],
@@ -1113,6 +1158,24 @@ const toolHandlers = {
     if (a.kind !== undefined && !['fleet', 'crew', 'release', 'storage', 'sorter'].includes(a.kind)) throw new Error(`Unknown policy kind "${a.kind}" (fleet, crew, release, storage, sorter)`);
     // An object, as MCP structuredContent must be (the list is under `policies`).
     return { ...(a.kind ? { kind: a.kind } : {}), policies: policyNames(a.kind) };
+  },
+  compose_scenario: (a) => {
+    const site = a.sitePath !== undefined ? readComposeFile(a.sitePath, 'site') : a.site;
+    // Fragment files: beside the site file, or under the working folder for a site given inline.
+    const from = a.sitePath !== undefined ? dirname(a.sitePath) : '.';
+    const load = (ref) => readComposeFile(join(from, ref), 'fragment');
+    try {
+      const scenario = composeScenario(site, { load });
+      return { nodes: scenario.nodes.length, scenario };
+    } catch (e) {
+      if (e instanceof ComposeError) throw new Error(`The site can't be composed:\n${e.issues.map((i) => `${i.path}: ${i.message}`).join('\n')}`);
+      throw e;
+    }
+  },
+  merge_scenarios: (a) => {
+    const side = (x) => (x.path !== undefined ? load({ path: x.path }) : x.scenario !== undefined ? x.scenario : x);
+    const r = mergeScenarios(side(a.base), side(a.ours), side(a.theirs), { prefer: a.prefer });
+    return { clean: r.clean, conflicts: r.conflicts, merged: r.merged, issues: r.issues };
   },
   diff_scenarios: (a) => {
     // Both sides are checked as scenarios first: the diff of anything else
@@ -1426,6 +1489,15 @@ export function provenance(name, args) {
   } else if (name === 'diff_scenarios') {
     const one = (x) => (x && typeof x === 'object' && x.path !== undefined ? scenarioHash({ path: x.path }) : x && typeof x === 'object' && x.scenario !== undefined ? scenarioHash({ scenario: x.scenario }) : hashOf(x));
     p.scenarioHashes = { before: one(args.before), after: one(args.after) };
+  } else if (name === 'merge_scenarios') {
+    const one = (x) => (x && typeof x === 'object' && x.path !== undefined ? scenarioHash({ path: x.path }) : x && typeof x === 'object' && x.scenario !== undefined ? scenarioHash({ scenario: x.scenario }) : hashOf(x));
+    p.scenarioHashes = { base: one(args.base), ours: one(args.ours), theirs: one(args.theirs) };
+  } else if (name === 'compose_scenario') {
+    try {
+      p.siteHash = hashOf(args.sitePath !== undefined ? readComposeFile(args.sitePath, 'site') : args.site);
+    } catch {
+      p.siteHash = null;
+    }
   } else if (args.scenario !== undefined || args.path !== undefined) p.scenarioHash = scenarioHash(args);
   return p;
 }

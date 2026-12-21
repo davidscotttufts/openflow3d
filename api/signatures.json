@@ -8411,5 +8411,129 @@
     "Vec3": [
       "[number, number, number]"
     ]
+  },
+  "./compose": {
+    "COMPOSE_LIMITS": [
+      "maxDepth: 16",
+      "maxFragments: 1000",
+      "maxInstances: 10000",
+      "maxNodes: 100000"
+    ],
+    "ComposeError": [
+      "new (issues: ComposeIssue[]) => ComposeError",
+      "issues: ComposeIssue[]",
+      "message: string",
+      "name: string",
+      "stack?: string"
+    ],
+    "ComposeIssue": [
+      "message: string",
+      "path: string"
+    ],
+    "composeJsonSchema": [
+      "Record<string, unknown>"
+    ],
+    "ComposeOptions": [
+      "load?: (ref: string, name: string) => unknown"
+    ],
+    "composeScenario": [
+      "(site: SiteSpec | unknown, options?: ComposeOptions) => ScenarioSpec"
+    ],
+    "ComposeTolerance": [
+      "angle?: number",
+      "gap?: number"
+    ],
+    "ConnectionSpec": [
+      "from: string",
+      "to: string"
+    ],
+    "DEFAULT_TOLERANCE": [
+      "angle: 1",
+      "gap: 0.01"
+    ],
+    "FragmentSpec": [
+      "$schema?: string",
+      "compose: 1",
+      "connect?: ConnectionSpec[]",
+      "demand?: OrdersSpec[]",
+      "description?: string",
+      "equipment?: EquipmentUse[]",
+      "failures?: FailureSpec[]",
+      "kind: \"fragment\"",
+      "kpis?: KpiSpec[]",
+      "name?: string",
+      "nodes?: NodeSpec[]",
+      "ports?: Record<string, PortSpec>",
+      "use?: InstanceSpec[]"
+    ],
+    "InstanceSpec": [
+      "at?: Point",
+      "fragment: string",
+      "id: string",
+      "rotate?: number"
+    ],
+    "MergeConflict": [
+      "base?: unknown",
+      "kind: \"order\" | \"both-changed\" | \"delete-edit\" | \"both-added\"",
+      "ours?: unknown",
+      "path: string",
+      "resolved?: \"ours\" | \"theirs\"",
+      "theirs?: unknown"
+    ],
+    "MergeOptions": [
+      "prefer?: \"ours\" | \"theirs\"",
+      "validate?: boolean"
+    ],
+    "MergeResult": [
+      "clean: boolean",
+      "conflicts: MergeConflict[]",
+      "issues: ScenarioIssue[]",
+      "merged: ScenarioSpec"
+    ],
+    "mergeScenarios": [
+      "(base: unknown, ours: unknown, theirs: unknown, options?: MergeOptions) => MergeResult"
+    ],
+    "PartSpec": [
+      "connect?: ConnectionSpec[]",
+      "demand?: OrdersSpec[]",
+      "equipment?: EquipmentUse[]",
+      "failures?: FailureSpec[]",
+      "kpis?: KpiSpec[]",
+      "nodes?: NodeSpec[]",
+      "use?: InstanceSpec[]"
+    ],
+    "PortSpec": [
+      "direction: \"in\" | \"out\"",
+      "heading?: number",
+      "position?: Point",
+      "track: string"
+    ],
+    "SEPARATOR": [
+      "\":\""
+    ],
+    "SiteSpec": [
+      "$schema?: string",
+      "compose: 1",
+      "connect?: ConnectionSpec[]",
+      "demand?: OrdersSpec[]",
+      "description?: string",
+      "dt?: number",
+      "duration?: number",
+      "equipment?: EquipmentUse[]",
+      "failures?: FailureSpec[]",
+      "fragments?: Record<string, string | FragmentSpec>",
+      "kind: \"site\"",
+      "kpis?: KpiSpec[]",
+      "name?: string",
+      "nodes?: NodeSpec[]",
+      "seed?: number",
+      "streams?: \"shared\" | \"separate\"",
+      "tolerance?: ComposeTolerance",
+      "use?: InstanceSpec[]",
+      "warmup?: number"
+    ],
+    "validateComposeFile": [
+      "(input: unknown) => ComposeIssue[]"
+    ]
   }
 }
