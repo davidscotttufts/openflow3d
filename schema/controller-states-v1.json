@@ -1,0 +1,1034 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/davidscotttufts/openflow3d/schema/controller-states-v1.json",
+  "title": "openflow3d controller state message",
+  "description": "What a PLC gateway or MQTT bridge publishes for LiveConveyor (docs/live-conveyor.md): one message, or a list of at most 1000. JSON text is at most 65536 characters. Kinds: state, occupancy, scan, decision, station, counter.",
+  "oneOf": [
+    {
+      "oneOf": [
+        {
+          "description": "A conveyor or machine running, stopped, faulted or blocked.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "source",
+            "seq",
+            "t",
+            "kind",
+            "state"
+          ],
+          "oneOf": [
+            {
+              "required": [
+                "tag"
+              ]
+            },
+            {
+              "required": [
+                "node"
+              ]
+            }
+          ],
+          "properties": {
+            "source": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "The gateway or PLC that sent it. Sequence numbers are per source."
+            },
+            "seq": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Rises by at least 1 per message from the source. A repeat is a duplicate; a lower one is out of order, unless it fell by more than 1000 (a restart)."
+            },
+            "t": {
+              "type": "number",
+              "description": "When it happened, seconds (Unix time, or since the gateway started)."
+            },
+            "tag": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "A gateway tag, looked up in the mapping file."
+            },
+            "node": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "A scenario id (track, station, or failure target such as \"aisle-1/lift/0\"), when no mapping is used."
+            },
+            "info": {
+              "type": "object",
+              "maxProperties": 32,
+              "description": "Anything else; kept, not read."
+            },
+            "kind": {
+              "const": "state"
+            },
+            "state": {
+              "description": "One of running, stopped, faulted, blocked, or a code in the tag's \"states\".",
+              "oneOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                {
+                  "type": "number"
+                }
+              ]
+            },
+            "reason": {
+              "description": "Why it stopped or faulted: text, or a code in the tag's \"reasons\".",
+              "oneOf": [
+                {
+                  "type": "string",
+                  "maxLength": 500
+                },
+                {
+                  "type": "number"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "description": "A photo-eye or zone along a track sees a load, or nothing.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "source",
+            "seq",
+            "t",
+            "kind",
+            "occupied"
+          ],
+          "oneOf": [
+            {
+              "required": [
+                "tag"
+              ]
+            },
+            {
+              "required": [
+                "node"
+              ]
+            }
+          ],
+          "properties": {
+            "source": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "The gateway or PLC that sent it. Sequence numbers are per source."
+            },
+            "seq": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Rises by at least 1 per message from the source. A repeat is a duplicate; a lower one is out of order, unless it fell by more than 1000 (a restart)."
+            },
+            "t": {
+              "type": "number",
+              "description": "When it happened, seconds (Unix time, or since the gateway started)."
+            },
+            "tag": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "A gateway tag, looked up in the mapping file."
+            },
+            "node": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "A scenario id (track, station, or failure target such as \"aisle-1/lift/0\"), when no mapping is used."
+            },
+            "info": {
+              "type": "object",
+              "maxProperties": 32,
+              "description": "Anything else; kept, not read."
+            },
+            "kind": {
+              "const": "occupancy"
+            },
+            "occupied": {
+              "type": "boolean"
+            },
+            "at": {
+              "type": "number",
+              "minimum": 0,
+              "description": "Metres along the track, when the tag gives none."
+            },
+            "load": {
+              "oneOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "description": "The load's id in the plant, if known."
+            }
+          }
+        },
+        {
+          "description": "A load scanned at a point along a track.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "source",
+            "seq",
+            "t",
+            "kind",
+            "load"
+          ],
+          "oneOf": [
+            {
+              "required": [
+                "tag"
+              ]
+            },
+            {
+              "required": [
+                "node"
+              ]
+            }
+          ],
+          "properties": {
+            "source": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "The gateway or PLC that sent it. Sequence numbers are per source."
+            },
+            "seq": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Rises by at least 1 per message from the source. A repeat is a duplicate; a lower one is out of order, unless it fell by more than 1000 (a restart)."
+            },
+            "t": {
+              "type": "number",
+              "description": "When it happened, seconds (Unix time, or since the gateway started)."
+            },
+            "tag": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "A gateway tag, looked up in the mapping file."
+            },
+            "node": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "A scenario id (track, station, or failure target such as \"aisle-1/lift/0\"), when no mapping is used."
+            },
+            "info": {
+              "type": "object",
+              "maxProperties": 32,
+              "description": "Anything else; kept, not read."
+            },
+            "kind": {
+              "const": "scan"
+            },
+            "load": {
+              "oneOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "description": "The load's id in the plant (barcode, licence plate)."
+            },
+            "at": {
+              "type": "number",
+              "minimum": 0,
+              "description": "Metres along the track, when the tag gives none."
+            },
+            "dest": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "Where it is going: a scenario id, or a code in the mapping's \"destinations\"."
+            }
+          }
+        },
+        {
+          "description": "A diverter or sorter sent a load one way.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "source",
+            "seq",
+            "t",
+            "kind",
+            "load",
+            "exit"
+          ],
+          "oneOf": [
+            {
+              "required": [
+                "tag"
+              ]
+            },
+            {
+              "required": [
+                "node"
+              ]
+            }
+          ],
+          "properties": {
+            "source": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "The gateway or PLC that sent it. Sequence numbers are per source."
+            },
+            "seq": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Rises by at least 1 per message from the source. A repeat is a duplicate; a lower one is out of order, unless it fell by more than 1000 (a restart)."
+            },
+            "t": {
+              "type": "number",
+              "description": "When it happened, seconds (Unix time, or since the gateway started)."
+            },
+            "tag": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "A gateway tag, looked up in the mapping file."
+            },
+            "node": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "A scenario id (track, station, or failure target such as \"aisle-1/lift/0\"), when no mapping is used."
+            },
+            "info": {
+              "type": "object",
+              "maxProperties": 32,
+              "description": "Anything else; kept, not read."
+            },
+            "kind": {
+              "const": "decision"
+            },
+            "load": {
+              "oneOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                {
+                  "type": "number"
+                }
+              ]
+            },
+            "exit": {
+              "oneOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "description": "The exit taken: a scenario id, or a code in the tag's \"exits\"."
+            }
+          }
+        },
+        {
+          "description": "A station's state.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "source",
+            "seq",
+            "t",
+            "kind",
+            "state"
+          ],
+          "oneOf": [
+            {
+              "required": [
+                "tag"
+              ]
+            },
+            {
+              "required": [
+                "node"
+              ]
+            }
+          ],
+          "properties": {
+            "source": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "The gateway or PLC that sent it. Sequence numbers are per source."
+            },
+            "seq": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Rises by at least 1 per message from the source. A repeat is a duplicate; a lower one is out of order, unless it fell by more than 1000 (a restart)."
+            },
+            "t": {
+              "type": "number",
+              "description": "When it happened, seconds (Unix time, or since the gateway started)."
+            },
+            "tag": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "A gateway tag, looked up in the mapping file."
+            },
+            "node": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "A scenario id (track, station, or failure target such as \"aisle-1/lift/0\"), when no mapping is used."
+            },
+            "info": {
+              "type": "object",
+              "maxProperties": 32,
+              "description": "Anything else; kept, not read."
+            },
+            "kind": {
+              "const": "station"
+            },
+            "state": {
+              "description": "One of idle, working, starved, blocked, faulted, off, or a code in the tag's \"states\".",
+              "oneOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                {
+                  "type": "number"
+                }
+              ]
+            },
+            "reason": {
+              "oneOf": [
+                {
+                  "type": "string",
+                  "maxLength": 500
+                },
+                {
+                  "type": "number"
+                }
+              ]
+            },
+            "load": {
+              "oneOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                {
+                  "type": "number"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "description": "A counter's running total.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "source",
+            "seq",
+            "t",
+            "kind",
+            "value"
+          ],
+          "oneOf": [
+            {
+              "required": [
+                "tag"
+              ]
+            },
+            {
+              "required": [
+                "counter"
+              ]
+            }
+          ],
+          "properties": {
+            "source": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "The gateway or PLC that sent it. Sequence numbers are per source."
+            },
+            "seq": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Rises by at least 1 per message from the source. A repeat is a duplicate; a lower one is out of order, unless it fell by more than 1000 (a restart)."
+            },
+            "t": {
+              "type": "number",
+              "description": "When it happened, seconds (Unix time, or since the gateway started)."
+            },
+            "tag": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "A gateway tag, looked up in the mapping file."
+            },
+            "node": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "A scenario id (track, station, or failure target such as \"aisle-1/lift/0\"), when no mapping is used."
+            },
+            "info": {
+              "type": "object",
+              "maxProperties": 32,
+              "description": "Anything else; kept, not read."
+            },
+            "counter": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "A counter name, when no tag is used."
+            },
+            "kind": {
+              "const": "counter"
+            },
+            "value": {
+              "type": "number"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "type": "array",
+      "maxItems": 1000,
+      "items": {
+        "oneOf": [
+          {
+            "description": "A conveyor or machine running, stopped, faulted or blocked.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "source",
+              "seq",
+              "t",
+              "kind",
+              "state"
+            ],
+            "oneOf": [
+              {
+                "required": [
+                  "tag"
+                ]
+              },
+              {
+                "required": [
+                  "node"
+                ]
+              }
+            ],
+            "properties": {
+              "source": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "description": "The gateway or PLC that sent it. Sequence numbers are per source."
+              },
+              "seq": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Rises by at least 1 per message from the source. A repeat is a duplicate; a lower one is out of order, unless it fell by more than 1000 (a restart)."
+              },
+              "t": {
+                "type": "number",
+                "description": "When it happened, seconds (Unix time, or since the gateway started)."
+              },
+              "tag": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "description": "A gateway tag, looked up in the mapping file."
+              },
+              "node": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "description": "A scenario id (track, station, or failure target such as \"aisle-1/lift/0\"), when no mapping is used."
+              },
+              "info": {
+                "type": "object",
+                "maxProperties": 32,
+                "description": "Anything else; kept, not read."
+              },
+              "kind": {
+                "const": "state"
+              },
+              "state": {
+                "description": "One of running, stopped, faulted, blocked, or a code in the tag's \"states\".",
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  {
+                    "type": "number"
+                  }
+                ]
+              },
+              "reason": {
+                "description": "Why it stopped or faulted: text, or a code in the tag's \"reasons\".",
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 500
+                  },
+                  {
+                    "type": "number"
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "description": "A photo-eye or zone along a track sees a load, or nothing.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "source",
+              "seq",
+              "t",
+              "kind",
+              "occupied"
+            ],
+            "oneOf": [
+              {
+                "required": [
+                  "tag"
+                ]
+              },
+              {
+                "required": [
+                  "node"
+                ]
+              }
+            ],
+            "properties": {
+              "source": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "description": "The gateway or PLC that sent it. Sequence numbers are per source."
+              },
+              "seq": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Rises by at least 1 per message from the source. A repeat is a duplicate; a lower one is out of order, unless it fell by more than 1000 (a restart)."
+              },
+              "t": {
+                "type": "number",
+                "description": "When it happened, seconds (Unix time, or since the gateway started)."
+              },
+              "tag": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "description": "A gateway tag, looked up in the mapping file."
+              },
+              "node": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "description": "A scenario id (track, station, or failure target such as \"aisle-1/lift/0\"), when no mapping is used."
+              },
+              "info": {
+                "type": "object",
+                "maxProperties": 32,
+                "description": "Anything else; kept, not read."
+              },
+              "kind": {
+                "const": "occupancy"
+              },
+              "occupied": {
+                "type": "boolean"
+              },
+              "at": {
+                "type": "number",
+                "minimum": 0,
+                "description": "Metres along the track, when the tag gives none."
+              },
+              "load": {
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  {
+                    "type": "number"
+                  }
+                ],
+                "description": "The load's id in the plant, if known."
+              }
+            }
+          },
+          {
+            "description": "A load scanned at a point along a track.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "source",
+              "seq",
+              "t",
+              "kind",
+              "load"
+            ],
+            "oneOf": [
+              {
+                "required": [
+                  "tag"
+                ]
+              },
+              {
+                "required": [
+                  "node"
+                ]
+              }
+            ],
+            "properties": {
+              "source": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "description": "The gateway or PLC that sent it. Sequence numbers are per source."
+              },
+              "seq": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Rises by at least 1 per message from the source. A repeat is a duplicate; a lower one is out of order, unless it fell by more than 1000 (a restart)."
+              },
+              "t": {
+                "type": "number",
+                "description": "When it happened, seconds (Unix time, or since the gateway started)."
+              },
+              "tag": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "description": "A gateway tag, looked up in the mapping file."
+              },
+              "node": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "description": "A scenario id (track, station, or failure target such as \"aisle-1/lift/0\"), when no mapping is used."
+              },
+              "info": {
+                "type": "object",
+                "maxProperties": 32,
+                "description": "Anything else; kept, not read."
+              },
+              "kind": {
+                "const": "scan"
+              },
+              "load": {
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  {
+                    "type": "number"
+                  }
+                ],
+                "description": "The load's id in the plant (barcode, licence plate)."
+              },
+              "at": {
+                "type": "number",
+                "minimum": 0,
+                "description": "Metres along the track, when the tag gives none."
+              },
+              "dest": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "description": "Where it is going: a scenario id, or a code in the mapping's \"destinations\"."
+              }
+            }
+          },
+          {
+            "description": "A diverter or sorter sent a load one way.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "source",
+              "seq",
+              "t",
+              "kind",
+              "load",
+              "exit"
+            ],
+            "oneOf": [
+              {
+                "required": [
+                  "tag"
+                ]
+              },
+              {
+                "required": [
+                  "node"
+                ]
+              }
+            ],
+            "properties": {
+              "source": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "description": "The gateway or PLC that sent it. Sequence numbers are per source."
+              },
+              "seq": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Rises by at least 1 per message from the source. A repeat is a duplicate; a lower one is out of order, unless it fell by more than 1000 (a restart)."
+              },
+              "t": {
+                "type": "number",
+                "description": "When it happened, seconds (Unix time, or since the gateway started)."
+              },
+              "tag": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "description": "A gateway tag, looked up in the mapping file."
+              },
+              "node": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "description": "A scenario id (track, station, or failure target such as \"aisle-1/lift/0\"), when no mapping is used."
+              },
+              "info": {
+                "type": "object",
+                "maxProperties": 32,
+                "description": "Anything else; kept, not read."
+              },
+              "kind": {
+                "const": "decision"
+              },
+              "load": {
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  {
+                    "type": "number"
+                  }
+                ]
+              },
+              "exit": {
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  {
+                    "type": "number"
+                  }
+                ],
+                "description": "The exit taken: a scenario id, or a code in the tag's \"exits\"."
+              }
+            }
+          },
+          {
+            "description": "A station's state.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "source",
+              "seq",
+              "t",
+              "kind",
+              "state"
+            ],
+            "oneOf": [
+              {
+                "required": [
+                  "tag"
+                ]
+              },
+              {
+                "required": [
+                  "node"
+                ]
+              }
+            ],
+            "properties": {
+              "source": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "description": "The gateway or PLC that sent it. Sequence numbers are per source."
+              },
+              "seq": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Rises by at least 1 per message from the source. A repeat is a duplicate; a lower one is out of order, unless it fell by more than 1000 (a restart)."
+              },
+              "t": {
+                "type": "number",
+                "description": "When it happened, seconds (Unix time, or since the gateway started)."
+              },
+              "tag": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "description": "A gateway tag, looked up in the mapping file."
+              },
+              "node": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "description": "A scenario id (track, station, or failure target such as \"aisle-1/lift/0\"), when no mapping is used."
+              },
+              "info": {
+                "type": "object",
+                "maxProperties": 32,
+                "description": "Anything else; kept, not read."
+              },
+              "kind": {
+                "const": "station"
+              },
+              "state": {
+                "description": "One of idle, working, starved, blocked, faulted, off, or a code in the tag's \"states\".",
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  {
+                    "type": "number"
+                  }
+                ]
+              },
+              "reason": {
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 500
+                  },
+                  {
+                    "type": "number"
+                  }
+                ]
+              },
+              "load": {
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  {
+                    "type": "number"
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "description": "A counter's running total.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "source",
+              "seq",
+              "t",
+              "kind",
+              "value"
+            ],
+            "oneOf": [
+              {
+                "required": [
+                  "tag"
+                ]
+              },
+              {
+                "required": [
+                  "counter"
+                ]
+              }
+            ],
+            "properties": {
+              "source": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "description": "The gateway or PLC that sent it. Sequence numbers are per source."
+              },
+              "seq": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Rises by at least 1 per message from the source. A repeat is a duplicate; a lower one is out of order, unless it fell by more than 1000 (a restart)."
+              },
+              "t": {
+                "type": "number",
+                "description": "When it happened, seconds (Unix time, or since the gateway started)."
+              },
+              "tag": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "description": "A gateway tag, looked up in the mapping file."
+              },
+              "node": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "description": "A scenario id (track, station, or failure target such as \"aisle-1/lift/0\"), when no mapping is used."
+              },
+              "info": {
+                "type": "object",
+                "maxProperties": 32,
+                "description": "Anything else; kept, not read."
+              },
+              "counter": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "description": "A counter name, when no tag is used."
+              },
+              "kind": {
+                "const": "counter"
+              },
+              "value": {
+                "type": "number"
+              }
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

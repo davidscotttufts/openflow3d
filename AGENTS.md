@@ -38,6 +38,7 @@ All four run the **built** library in `dist/`, so run `npm run build` before usi
 | `src/operations/` | how a site is run (`openflow3d/operations`, experimental): booked trucks (`dock-door.ts`, a `TruckDock` through its protected hooks), yards, pick areas, shipping plans, fleets with drivers and batteries (`managed-fleet.ts`, a `Fleet` through its protected hooks), and their file beside the scenario. Only `three.ts` (`openflow3d/operations/three`) imports three.js. New operations features go here, not in the scenario format. docs/operations.md |
 | `src/editor/` | the layout editor (`openflow3d/editor`, experimental): `model.ts` and `edits.ts` hold the state, edits, undo and redo with no DOM (tested in Node); `three.ts` (`openflow3d/editor/three`) is the page part over a `FlowView`; `react/` the component. Its no-bundler script is `openflow3d-editor.js`. docs/editor.md |
 | `src/energy/` | electricity and CO₂ of a run (`openflow3d/energy`, experimental): the model and default figures (`model.ts`), the meter that reads the engine step by step (`meter.ts`), runs and comparisons (`run.ts`). It only reads: no simulation result changes. docs/energy.md |
+| `src/live/` | live controller data (`openflow3d/live`, experimental): `LiveConveyor` drives (mirror) or checks (shadow) conveyors, machines and stations from PLC gateway messages, a mapping file from tag names to scenario ids, recordings and `ControllerReplay`. No three.js. docs/live-conveyor.md |
 | `src/embed/`, `src/worker/`, `src/standalone/`, `src/synth/` | iframe embedding, worker pool, standalone bundles, synthetic camera data |
 | `bin/` | CLI, MCP server (`mcp-tools.mjs` holds the tools), env server, page builder (`build-scene.mjs`) |
 | `schema/scenario-v1.json` | Generated JSON Schema (from `src/scenario/schema.ts`, via `npm run scenarios`) |
@@ -151,7 +152,7 @@ From npm instead of a clone, prefix with `npx -p openflow3d@next` (e.g. `npx -p 
 | Proofs, sizing, equipment records | [docs/proof.md](docs/proof.md), [docs/sizing.md](docs/sizing.md), [docs/equipment-records.md](docs/equipment-records.md) |
 | MCP server | [docs/ai.md](docs/ai.md) |
 | Pages, embedding, video | [docs/embedding.md](docs/embedding.md) |
-| Live data, calibration | [docs/live.md](docs/live.md), [docs/data.md](docs/data.md) |
+| Live data, calibration | [docs/live.md](docs/live.md), [docs/live-conveyor.md](docs/live-conveyor.md), [docs/data.md](docs/data.md) |
 | API policy | [docs/api.md](docs/api.md) |
 | Contributing | [CONTRIBUTING.md](CONTRIBUTING.md) |
 

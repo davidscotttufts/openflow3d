@@ -288,7 +288,12 @@ Status: stages A to E are built. The engine's part is an entry point of its own,
 
 ## Later and ideas
 
-- Live data connectors (WebSocket, MQTT) for true digital-twin mode: vehicles and VDA 5050 done (`LiveFleet`, `connectMqtt`); conveyor and PLC states next
+- [x] Live data connectors (WebSocket, MQTT) for true digital-twin mode: vehicles and VDA 5050 (`LiveFleet`, `connectMqtt`); conveyor and PLC states (`LiveConveyor`, `openflow3d/live`)
+  - [x] A message format for PLC gateways and MQTT bridges, as a JSON Schema: equipment and station states with reasons, photo-eyes and zones, scans, diverter and sorter decisions, counters; a source, sequence number and timestamp on each (`schema/controller-states-v1.json`)
+  - [x] A mapping file from a site's own tag names to scenario ids, positions, exits, state and fault codes (`schema/controller-map-v1.json`, `validateControllerMap`)
+  - [x] Mirror mode: the model follows the plant (equipment down and up with the reason, loads put where sensors see them, routes as reported); shadow mode: alarms when a zone or a fault differs for too long, and throughput drift through `ShadowTwin`
+  - [x] Order by sequence number per source; duplicates, late, malformed and unknown messages counted and kept with the reason, never thrown; size caps (`CONTROLLER_LIMITS`)
+  - [x] Over `connectMqtt` or any callback (`live.handler()`, `live.feed()`); recorded streams replayed deterministically (`ControllerReplay`), an invented example site with five minutes of data, a replay script and a 3D example page
 - [x] Shared multiplayer viewing (`openflow3d/share`, experimental): only the shared state travels, never positions
   - `ShareSession`: one clock for everyone (kept by the presenter or the smallest id, offsets measured by ping, commands applied in order), late joiners seek to the shared time, drift steered back within 100 ms of playback without jumps
   - Presenter mode (others follow camera, view, selection, heat map, labels) and free mode; follow the presenter, bring everyone here, hand over; refuses a room with another scenario
