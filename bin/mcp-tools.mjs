@@ -32,6 +32,7 @@ import { operationsChecks } from '../dist/operations/checks.js';
 import { proveSite, verifySiteProof } from '../dist/operations/proof.js';
 import { SiteEnv } from '../dist/operations/site-env.js';
 import { optimizeSite, sweepSite } from '../dist/operations/sweep-site.js';
+import { delayImpact } from '../dist/operations/delay-impact.js';
 import { operationsJsonSchema } from '../dist/operations/schema.js';
 import { validateOperations } from '../dist/operations/validate.js';
 import { LINK_LIMITS, LinkError, sceneLink } from '../dist/standalone/link.js';
@@ -383,6 +384,26 @@ export const TOOLS = [
         carbon: { description: 'Grid carbon intensity, g CO₂ per kWh: a number, or a list of 24 (one for each hour of the day from midnight). Over the energy file\'s.' },
         price: { description: 'Price of a kWh: a number, or a list of 24 by hour of day. Over the energy file\'s.' },
         top: { type: 'integer', description: 'How many pieces of equipment to list, most energy first. Default 10.' },
+      },
+    },
+  },
+  {
+    name: 'delay_impact',
+    description:
+      "What a late truck does to the day, before it happens: runs the site as it is and with one booked truck coming `delay` seconds later (or at `arrives`), keeping its booking and leave-by, in pairs of runs with the same luck. Gives a short plain-language `summary`; for each door the time a truck stood at it and the trucks that waited for it (`new`: only with the delay); how long work waited for each crew and fleet; orders and lines of a shipping plan that ship late or miss their truck; every later truck's departure before and after with the chance of leaving late (`pushed`: made late by the delay); which truck held up which (`chain`); and the smallest change tried (another booking, another door, or more people or vehicles) that brings the rest of the schedule back (`fix`). The figures are from simulated runs of the files given, not from a real site.",
+    inputSchema: {
+      type: 'object',
+      required: ['truck'],
+      properties: {
+        ...scenarioArg,
+        ...operationsArg,
+        truck: { type: 'string', description: 'Id of the booked truck that is late.' },
+        delay: { type: 'number', description: 'Seconds it comes later than it would have. Give this or `arrives`.' },
+        arrives: { type: 'number', description: 'Second of simulated time it comes, for sure. Give this or `delay`.' },
+        seeds: { type: 'array', items: { type: 'integer' }, description: 'One pair of runs for each seed (at least 2). Default 1 to 10.' },
+        duration: runArgs.duration,
+        fixes: { type: 'boolean', description: 'False: do not look for a fix (fewer runs). Default true.' },
+        top: { type: 'integer', description: 'Most rows to list of waits, orders and departures each. Default 20.' },
       },
     },
   },
@@ -835,6 +856,30 @@ const RANGES = {
     (a, problems) => {
       if (a.energy !== undefined && a.energyPath !== undefined) problems.push('Give `energy` or `energyPath`, not both.');
     },
+  ],
+  delay_impact: [
+    scenarioGiven,
+    operationsOnce,
+    (a, problems) => {
+      if (a.operations === undefined && a.operationsPath === undefined) problems.push('Give `operations` or `operationsPath`: the booked trucks are in it.');
+      if ((a.delay === undefined) === (a.arrives === undefined)) problems.push('Give `delay` (seconds later than it would have come) or `arrives` (when it comes), one of them.');
+      if (Array.isArray(a.seeds) && a.seeds.length < 2) problems.push('seeds: give at least 2; one pair of runs says nothing about chance');
+    },
+    nonNegative('delay'),
+    atMost('delay', LIMITS.duration, 's', 'OPENFLOW3D_MCP_MAX_DURATION'),
+    nonNegative('arrives'),
+    atMost('arrives', LIMITS.duration, 's', 'OPENFLOW3D_MCP_MAX_DURATION'),
+    capSeeds,
+    distinctSeeds,
+    // Two runs a seed, and up to some 40 more for a fix.
+    (a, problems) => {
+      const n = Array.isArray(a.seeds) ? a.seeds.length : 10;
+      const runs = 2 * n + (a.fixes === false ? 0 : 40 + 8 * n);
+      if (runs > LIMITS.runs) problems.push(`seeds: ${n} seeds take up to ${runs} runs, over this server's limit of ${LIMITS.runs} runs per call (give fewer seeds, fixes: false, or set OPENFLOW3D_MCP_MAX_RUNS)`);
+    },
+    positive('duration'),
+    capDuration(),
+    nonNegative('top'),
   ],
   explain_bottleneck: [scenarioGiven, operationsOnce, positive('duration'), capDuration(), nonNegative('warmup'), warmupBeforeEnd, positive('interval')],
   kpi_series: [scenarioGiven, operationsOnce, positive('duration'), capDuration(), positive('every')],
@@ -1365,6 +1410,44 @@ const toolHandlers = {
       defaults: rep.defaults,
       ...(rep.defaults.length && { note: `Generic default figures were used for: ${rep.defaults.join(', ')}. They are assumptions, not measurements: give your own figures in \`energy\` for figures to rely on.` }),
       kpis: roundAll(r.kpis),
+    };
+  },
+  delay_impact: (a) => {
+    const operations = loadOperations(a);
+    const spec = checked(load(a), undefined, operations);
+    const duration = endOf(a.duration, spec);
+    const r = delayImpact(spec, operations, {
+      truck: a.truck,
+      ...(a.delay !== undefined ? { delay: a.delay } : { arrives: a.arrives }),
+      ...(a.seeds !== undefined && { seeds: a.seeds }),
+      duration,
+      fixes: a.fixes !== false,
+    });
+    const top = a.top ?? 20;
+    const sum = (s) => ({ mean: round(s.mean), half: Number.isFinite(s.half) ? round(s.half) : null });
+    const pair = (d) => ({ before: round(d.base.mean), after: round(d.variant.mean), diff: sum(d.diff), significant: d.significant });
+    const ba = (x) => ({ before: round(x.before.mean), after: round(x.after.mean), diff: sum(x.diff) });
+    const ch = (c) => ({ share: round(c.share), low: round(c.low), high: round(c.high) });
+    const cut = (list, name) => (list.length > top ? { [name]: list.slice(0, top), [`${name}More`]: list.length - top } : { [name]: list });
+    const used = { seeds: r.seeds, duration: r.duration, streams: 'separate' };
+    return {
+      truck: r.truck,
+      change: r.change,
+      ...used,
+      summary: r.summary,
+      delayed: { ...r.delayed, arrived: ba(r.delayed.arrived), left: ba(r.delayed.left), late: { before: ch(r.delayed.late.before), after: ch(r.delayed.late.after) } },
+      doors: r.doors.map((d) => ({ door: d.door, busy: pair(d.busy), delayed: d.delayed })),
+      ...cut(r.waited.map((w) => ({ ...w, before: { runs: w.before.runs, mean: round(w.before.mean) }, after: { runs: w.after.runs, mean: round(w.after.mean) } })), 'waited'),
+      teams: r.teams.map((t) => ({ team: t.team, kind: t.kind, wait: pair(t.wait) })),
+      ...(r.orders && { orders: { late: pair(r.orders.late), lines: pair(r.orders.lines), missed: pair(r.orders.missed), ...cut(r.orders.slipped, 'slipped') } }),
+      ...cut(r.departures.map((d) => ({ ...d, left: ba(d.left), late: { before: ch(d.late.before), after: ch(d.late.after) } })), 'departures'),
+      pushed: r.pushed,
+      chain: r.chain.map((c) => ({ ...c, later: round(c.later) })),
+      ...(r.fix && { fix: r.fix }),
+      fixes: r.fixes,
+      tried: r.tried.length,
+      note: 'Figures are from simulated runs of the files given, not measured at a real site.',
+      [RUN]: used,
     };
   },
   agent_step: (a) => {

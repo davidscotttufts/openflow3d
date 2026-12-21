@@ -269,6 +269,13 @@ Status: stages A to E are built. The engine's part is an entry point of its own,
 - [x] Knock-on chain (`whyLate`, `openflow3d why-late`): for a late truck, the steps that made it late, what waits on it, and the smallest tried change that fixes it
 - [x] Findings (`findProblems`, `showProblem`, `openflow3d find-problems`): a ranked list of problems in a run (late, short, blocked, congested, idle), each with its evidence, time and place, and a link that takes the 3D view there
 - [x] Planned maintenance and daily checks (`maintenanceCalendar`, `openflow3d maintenance`) as a calendar of equipment being unavailable, with the days that leave too few
+- [x] A delayed truck, before it happens (`delayImpact`, `openflow3d delay-impact`, MCP `delay_impact`; docs/operations.md): a truck that comes later than it would have, keeping its booking, against the day as it is, in pairs of runs with the same luck
+  - [x] A change kind for it: `{ "truck": "R06", "delay": 2700 }` or `"arrives"`, in `applyChanges`, `tryChanges` and the operations file (`delay` on an appointment)
+  - [x] Doors: time with a truck at each, the trucks that waited and which are new, the door the late truck took
+  - [x] Work and orders: waits by crew and fleet, orders and lines that ship late or miss their truck, with the truck
+  - [x] The next loading schedule: every later departure before and after with its interval and chance of leaving late, the trucks pushed past their leave-by, and the knock-on chain at the doors
+  - [x] A plain-language summary and the smallest fix tried (another booking, another door, more people or vehicles) that brings the schedule back
+  - [x] `<DelayImpact>` side by side, with both door boards live; `delayTimelines` and `linkViews` for two 3D views of the same day; an invented example site (`forklift-dock`) and page (`examples/browser/delay.html`)
 
 ### Stage D: screens (`openflow3d/operations/react`, experimental)
 - [x] Door board (`<DoorBoard>`, `doorMarkers`): a card per door (free, booked, loading, unloading, ready, blocked) with progress and time left, beside the 3D dock face carrying the same states
