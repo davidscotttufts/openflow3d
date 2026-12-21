@@ -360,7 +360,7 @@ the orders replace those of the pick area. In code it is `importOperations`.
 - **Trucks,** one a row: the truck and its arrival, and if there are such columns its door, time to leave by, direction, and loads (`loads`, and `takes` for those it leaves with).
 - **Orders,** one line a row: the order and item, and if there are such columns the time it came in and the truck it goes on. Without a time, all orders are there from the start.
 - **Columns** are found by their usual names ("Dock Door", "ETA", "Order No"). The command lists those it read nothing from. In code, `columns` names them yourself.
-- **Times** are `2026-03-02 14:30`, with or without an offset, `14:30` on the first day, or seconds. Dates such as 02/03/2026 are refused, as they can mean two days. Time 0 is `--start`, or midnight before the earliest date in the files.
+- **Times** are `2026-03-02 14:30`, with or without an offset, `14:30` on the first day, or seconds. Dates such as 02/03/2026 are refused, as they can mean two days. Time 0 is `--start`, or midnight before the earliest date in the files. A `--start` with an offset (`2026-03-02 06:00+01:00`) sets the clock: `14:30` and dates written without an offset are read on it.
 - **Nothing is guessed.** A row that can't be used is left out and listed with its line and the reason: an unknown door, a truck listed twice or too big for the door, a time that can't be read. An order for a truck that isn't booked stays, and goes on the first truck that can take it. With `--strict` any such row means nothing is written.
 
 Quantities of order lines aren't used: a line is one stop of a picker. An order

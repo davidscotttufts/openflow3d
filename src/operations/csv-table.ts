@@ -50,7 +50,7 @@ export function csvTable<F extends string>(who: string, text: string, names: Rec
 
 export const DAY = 86_400_000;
 /** A moment: on the calendar (ms), on the clock of the first day (s), or plain seconds. */
-export type Moment = { date: number } | { clock: number } | { seconds: number };
+export type Moment = { date: number; zone?: number } | { clock: number } | { seconds: number };
 
 /** Read a time, or say what is wrong with it. A date without an offset is read as it stands, whatever the zone of this computer. */
 export function moment(s: string): Moment | string {
@@ -67,19 +67,34 @@ export function moment(s: string): Moment | string {
   const back = new Date(ms);
   if (back.getUTCMonth() !== mo - 1 || back.getUTCDate() !== day || h > 23 || m > 59 || sec > 59) return `"${s}" is not a date`;
   const zone = d[7] && !/^z$/i.test(d[7]) ? (d[7][0] === '-' ? -1 : 1) * (Number(d[7].slice(1, 3)) * 60 + Number(d[7].slice(-2))) : 0;
-  return { date: ms - zone * 60_000 };
+  // `zone`: the offset written with it, in minutes (none: read as it stands).
+  return d[7] ? { date: ms - zone * 60_000, zone } : { date: ms };
 }
 
 /**
  * Seconds of simulated time, or what is wrong with the time. `t0` is the date
  * of time 0 (ms), which a time with a date needs.
  */
-export function secondsFrom(t0: number | undefined, s: string, what: string): number | string {
+export function secondsFrom(t0: number | undefined, s: string, what: string, zone = 0): number | string {
   if (!s) return `has no ${what}`;
   const m = moment(s);
   if (typeof m === 'string') return `${what} ${m}`;
   if ('seconds' in m) return m.seconds;
-  // A time of day is on the day the simulation starts.
-  const t = 'clock' in m ? m.clock - (t0 === undefined ? 0 : (t0 % DAY) / 1000) : (m.date - t0!) / 1000;
-  return t < 0 ? `${what} ${s} is before the start${t0 === undefined ? '' : ` (${new Date(t0).toISOString().slice(0, 16).replace('T', ' ')})`}` : t;
+  // A time of day is on the day the simulation starts, on the start's clock (its offset, `zone` minutes); so is
+  // a date written without an offset.
+  const local = t0 === undefined ? 0 : t0 + zone * 60_000;
+  const t = 'clock' in m ? m.clock - (local % DAY) / 1000 : (m.date - (m.zone === undefined ? zone * 60_000 : 0) - t0!) / 1000;
+  return t < 0 ? `${what} ${s} is before the start${t0 === undefined ? '' : ` (${startText(t0, zone).slice(0, 16)}${zoneText(zone)})`}` : t;
+}
+
+/** Time 0 on the start's own clock, as 2026-03-02 06:00:00. */
+export function startText(t0: number, zone = 0): string {
+  return new Date(t0 + zone * 60_000).toISOString().slice(0, 19).replace('T', ' ');
+}
+
+/** An offset in minutes as +01:00 (nothing for 0). */
+export function zoneText(zone: number): string {
+  if (!zone) return '';
+  const a = Math.abs(zone);
+  return `${zone < 0 ? '-' : '+'}${String(Math.floor(a / 60)).padStart(2, '0')}:${String(a % 60).padStart(2, '0')}`;
 }

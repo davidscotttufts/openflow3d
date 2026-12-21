@@ -1,7 +1,7 @@
 import { assertKnownKeys } from '../core/keys.js';
 import type { ScenarioIssue } from '../scenario/error.js';
 import type { ScenarioSpec } from '../scenario/spec.js';
-import { DAY, csvTable, moment, plain, secondsFrom } from './csv-table.js';
+import { DAY, csvTable, moment, plain, secondsFrom, startText, zoneText } from './csv-table.js';
 import type { AppointmentSpec, ListedOrder, OperationsSpec } from './spec.js';
 import { validateOperations } from './validate.js';
 
@@ -94,10 +94,12 @@ export function importOperations(scenario: unknown, operations: unknown, opts: I
 
   // Both files have to agree on when time 0 is.
   let t0: number | undefined;
+  let zone = 0;
   if (opts.start !== undefined) {
     const s = moment(opts.start);
     if (typeof s === 'string' || !('date' in s)) throw new Error(`importOperations: start must be a date, such as 2026-03-02 or 2026-03-02 06:00 (got ${JSON.stringify(opts.start)})`);
     t0 = s.date;
+    zone = s.zone ?? 0;
   } else {
     for (const s of [...(trucks?.rows ?? []).flatMap((r) => [r.get('at'), r.get('leaveBy')]), ...(orders?.rows ?? []).map((r) => r.get('at'))]) {
       const m = moment(s);
@@ -105,7 +107,7 @@ export function importOperations(scenario: unknown, operations: unknown, opts: I
     }
     if (t0 !== undefined) t0 = Math.floor(t0 / DAY) * DAY;
   }
-  const seconds = (s: string, what: string) => secondsFrom(t0, s, what);
+  const seconds = (s: string, what: string) => secondsFrom(t0, s, what, zone);
 
   // ------------------------------------------------------------------ trucks
   const docks = new Map(spec.nodes.filter((n) => n.type === 'dock').map((n) => [n.id.toLowerCase(), n.id]));
@@ -246,7 +248,7 @@ export function importOperations(scenario: unknown, operations: unknown, opts: I
     issues,
     trucks: { rows: trucks?.rows.length ?? 0, used: booked },
     orders: { rows: orders?.rows.length ?? 0, used: linesUsed, orders: count },
-    ...(t0 !== undefined && { start: new Date(t0).toISOString().slice(0, 19).replace('T', ' ') }),
+    ...(t0 !== undefined && { start: startText(t0, zone) + zoneText(zone) }),
     ignored: { trucks: trucks?.ignored ?? [], orders: orders?.ignored ?? [] },
     problems: validateOperations(ops, scenario),
   };
