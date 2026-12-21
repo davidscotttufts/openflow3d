@@ -197,7 +197,8 @@ const LIFT_PITCH = 0.65;
  *
  * Double-deep racks: a load is stored in the deep position only when the front
  * one is free, and retrieving a deep load first moves the load in front of it
- * to another slot on the same level (counted in `<id>.relocations`).
+ * to another slot on the same level (counted in `<id>.relocations`). New loads
+ * never take a level's last free slot, so there is always one to move it to.
  *
  * Failures: `setShuttleDown(level)` stops one level (the others carry on);
  * `setLiftDown(i)` parks a lift at the bottom and any remaining lift serves
@@ -727,7 +728,7 @@ export class StorageAisle implements FlowNode {
     return best;
   }
 
-  private chooseFreeSlot(level: number | null, exclude?: { bay: number; side: number }): number | null {
+  private chooseFreeSlot(level: number | null, exclude?: { bay: number; side: number }, store = false): number | null {
     const levels = level === null ? [...Array(this.levels).keys()] : [level];
     for (const lv of levels) {
       for (let bay = 0; bay < this.bays; bay++) {
@@ -739,8 +740,9 @@ export class StorageAisle implements FlowNode {
             const back = this.slotIndex({ level: lv, side, bay, deep: 1 });
             // The deep position is reachable only past an empty front position.
             if (frontFree && !this.slots[back] && !this.reserved[back]) return back;
-            // Don't block a load that is on its way to the deep position.
-            if (frontFree && !this.reserved[back]) return front;
+            // Don't block a load that is on its way to the deep position, nor (`store`) one that was asked for.
+            const asked = store && this.requested.has(this.slots[back] as Load);
+            if (frontFree && !this.reserved[back] && !asked) return front;
           } else if (frontFree) return front;
         }
       }
@@ -780,7 +782,7 @@ export class StorageAisle implements FlowNode {
       return false;
     }
     if (this.liftList.every((l) => l.down)) return false;
-    return this.infeed.length < this.queueCapacity && this.freeUnreserved() - this.infeed.length > 0;
+    return this.infeed.length < this.queueCapacity && this.storable() - this.infeed.length > 0;
   }
 
   accept(load: Load): void {
@@ -840,6 +842,36 @@ export class StorageAisle implements FlowNode {
     this.after(m.start(this.sim.time, target), fn);
   }
 
+  /** Slots on `level` with nothing in them and nothing on its way to them. */
+  private freeOn(level: number): number {
+    const n = 2 * this.bays * this.depth;
+    let free = 0;
+    for (let i = level * n; i < (level + 1) * n; i++) if (!this.slots[i] && !this.reserved[i]) free++;
+    return free;
+  }
+
+  /**
+   * Free slots new loads may take. Double-deep: one on each level is kept free,
+   * so a front load can always be moved aside for the deep load behind it.
+   */
+  private storable(): number {
+    const free = this.freeUnreserved();
+    // At least `free - levels`; count level by level only when that is near 0.
+    if (this.depth !== 2 || free - this.levels > this.queueCapacity) return free - (this.depth === 2 ? this.levels : 0);
+    let n = 0;
+    for (let lv = 0; lv < this.levels; lv++) n += Math.max(0, this.freeOn(lv) - 1);
+    return n;
+  }
+
+  /**
+   * Slot on `level` a new load may be stored in. Double-deep: never in front of
+   * a requested deep load, and never the level's last free slot (see `storable`).
+   */
+  private storeSlot(level: number): number | null {
+    if (this.depth === 2 && this.freeOn(level) < 2) return null;
+    return this.chooseFreeSlot(level, undefined, true);
+  }
+
   /** Level for the next inbound load: room in its in-buffer, a free slot, least busy. */
   private pickInboundLevel(load?: Load): { level: number; slot: number } | null {
     if (this.policy?.store && load) {
@@ -849,7 +881,7 @@ export class StorageAisle implements FlowNode {
         if (sh.down) continue;
         const queued = (this.inBuf[lv] as Load[]).length + (this.inBufReserved[lv] as number);
         if (queued >= this.bufferCapacity) continue;
-        const slot = this.chooseFreeSlot(lv);
+        const slot = this.storeSlot(lv);
         if (slot === null) continue;
         options.push({ level: lv, slot, address: this.slotAddress(slot), busy: queued + sh.retrieveQueue.length + (sh.active ? 1 : 0) });
       }
@@ -867,7 +899,7 @@ export class StorageAisle implements FlowNode {
       if ((this.shuttleList[lv] as Shuttle).down) continue;
       const queued = (this.inBuf[lv] as Load[]).length + (this.inBufReserved[lv] as number);
       if (queued >= this.bufferCapacity) continue;
-      const slot = this.chooseFreeSlot(lv);
+      const slot = this.storeSlot(lv);
       if (slot === null) continue;
       const sh = this.shuttleList[lv] as Shuttle;
       const busy = queued + sh.retrieveQueue.length + (sh.active ? 1 : 0);
@@ -1041,7 +1073,7 @@ export class StorageAisle implements FlowNode {
     if (a.deep !== 1) return false;
     const blocker = this.slots[this.slotIndex({ ...a, deep: 0 })];
     if (!blocker || this.requested.has(blocker)) return false;
-    return this.chooseFreeSlot(level, { bay: a.bay, side: a.side }) === null;
+    return this.chooseFreeSlot(level, { bay: a.bay, side: a.side }, true) === null;
   }
 
   /** Deep loads counted in `<id>.relocationBlocked` (once each). */
@@ -1156,7 +1188,7 @@ export class StorageAisle implements FlowNode {
           this.dispatchShuttle(sh, level);
           return;
         }
-        const to = this.chooseFreeSlot(level, { bay: addr.bay, side: addr.side });
+        const to = this.chooseFreeSlot(level, { bay: addr.bay, side: addr.side }, true);
         if (to === null) {
           // Nowhere to move the front load (walledIn rules this out): wait rather than pass through it.
           sh.retrieveQueue.unshift(load);

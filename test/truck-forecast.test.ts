@@ -92,6 +92,13 @@ describe('forecastTrucks', () => {
     expect(f.until).toBe(8600);
   });
 
+  // Round 11, site operations finding 5: a truck still at its door when the runs stop is late, not on time.
+  it('counts a truck still at its door when the runs stop, after its leaveBy, as late', () => {
+    const f = forecastTrucks(scenario, ops({ id: 'A', at: 1000, loads: 26, leaveBy: 1100 }), { seeds: [1, 2, 3], until: 1150 });
+    const [a] = f.trucks as [Loose];
+    expect(a.late.share).toBe(1);
+  });
+
   it('knows what has happened by now, and nothing of what comes after', () => {
     const trucks = ops({ id: 'A', at: 100, loads: 5, leaveBy: 900 }, { id: 'B', at: 500, late: { uniform: [0, 1500] }, loads: 5, leaveBy: 3000 }, { id: 'C', at: 600, noShow: 1, leaveBy: 900 });
     const { built } = runOperations(scenario, trucks, { duration: 3000 });

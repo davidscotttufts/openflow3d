@@ -16,7 +16,7 @@ const away = (who: string, description: string) => list(closed([who, 'from'], { 
 const appointment = {
   id: filled,
   at: { ...seconds, description: 'Booked arrival.' },
-  late: { description: 'Seconds it arrives after `at`; below 0 is early.', oneOf: [{ type: 'number' }, { ...dist.oneOf[1]!, properties: { const: { type: 'number' } } }, ...dist.oneOf.slice(2)] },
+  late: { description: 'Seconds it arrives after `at`: 0 or more, or a distribution (uniform, triangular and choice may draw below 0, which is early).', oneOf: dist.oneOf },
   noShow: { type: 'number', minimum: 0, maximum: 1, description: 'Chance that it never comes.' },
   loads: { ...count, description: 'Loads it brings (inbound) or leaves with (outbound).' },
   takes: { ...count, description: 'At a "both" door: loads it leaves with once unloaded.' },
@@ -44,10 +44,10 @@ export const operationsJsonSchema: Record<string, unknown> = {
         closures: list(closed(['from', 'to'], { from: seconds, to: metres, reason: { type: 'string' } }), 'Times the door takes no new truck.'),
         staging: {
           ...closed(['capacity'], {
-            capacity: { ...count, description: 'Loads it holds.' },
+            capacity: { ...count, maximum: 100_000, description: 'Loads it holds.' },
             loadTime: { ...seconds, description: 'Seconds to move one load onto the truck. Default 10.' },
             at: { type: 'array', items: { type: 'number' }, minItems: 2, maxItems: 2, description: '[x, z] offset of its first place from the door. Default [3, 0].' },
-            columns: count,
+            columns: { ...count, maximum: 100_000 },
             pitch: metres,
             pallets: { ...closed(['orders'], { orders: { ...count, description: 'Orders that make a pallet full.' }, length: metres, width: metres }), description: 'Put the orders for one truck together on pallets; a pallet is one load of the truck. Needs a shipping plan. Default: each order is a load.' },
           }),
