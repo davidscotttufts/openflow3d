@@ -7,21 +7,22 @@ const COUNTERS = [
   'arrivals', 'blocked', 'blockedWaits', 'breaks', 'cases', 'compactions', 'consumed', 'created', 'errors', 'evasions', 'handovers', 'inducted',
   'laneEntries', 'lines', 'loads', 'moved', 'moves', 'nearMiss', 'orders', 'pallets', 'picks', 'processed', 'recirculated', 'redirected', 'reissued',
   'rejected', 'relocationBlocked', 'relocations', 'reports', 'retrieved', 'sorted', 'sources', 'stored', 'tasks', 'trucks', 'unreachable',
+  'blockedByFailure', 'deadlocks', 'detours', 'untangles', 'oversize', 'noChute',
 ];
 /** Statistic suffixes, as "<id>.<suffix>". */
 const STATS = ['breakTime', 'closestApproach', 'dwell', 'fill', 'offShift', 'operatorWait', 'taskWait', 'timeInSystem', 'wait', 'walkDistance', 'walkTime', 'yardMax'];
-/** What each node type records, for "did you mean" hints. */
+/** What each node type records: a KPI on another of the names above, under a node of a listed type, reads 0. Also for "did you mean" hints. */
 const BY_TYPE: Record<string, string[]> = {
   sink: ['consumed', 'timeInSystem'],
   source: ['blocked'],
   station: ['processed', 'operatorWait', 'wait'],
-  aisle: ['stored', 'retrieved', 'relocations', 'compactions', 'relocationBlocked'],
-  sorter: ['inducted', 'sorted', 'rejected', 'recirculated'],
+  aisle: ['stored', 'retrieved', 'relocations', 'compactions', 'relocationBlocked', 'oversize'],
+  sorter: ['inducted', 'sorted', 'rejected', 'recirculated', 'noChute'],
   workstation: ['picks', 'lines', 'orders', 'sources'],
-  palletizer: ['cases', 'pallets'],
+  palletizer: ['cases', 'pallets', 'oversize'],
   depalletizer: ['cases', 'pallets'],
   dock: ['arrivals', 'trucks', 'loads', 'dwell', 'fill', 'yardMax'],
-  fleet: ['moves', 'handovers', 'evasions', 'blockedWaits', 'nearMiss', 'laneEntries', 'closestApproach'],
+  fleet: ['moves', 'handovers', 'evasions', 'blockedWaits', 'nearMiss', 'laneEntries', 'closestApproach', 'blockedByFailure', 'deadlocks', 'detours', 'unreachable', 'untangles'],
   crew: ['tasks', 'breaks', 'breakTime', 'offShift', 'taskWait', 'walkDistance', 'walkTime'],
   orders: ['created', 'lines'],
   release: ['lines', 'redirected', 'reissued'],
@@ -69,8 +70,10 @@ export function validateKpis(sim: Simulation, built: BuiltScenario): ScenarioIss
   const knownCounters = [...GLOBAL_COUNTERS, ...counters];
   const knownStats = [...GLOBAL_STATS, ...stats];
   for (const id of ids) {
-    for (const c of COUNTERS) knownCounters.push(`${id}.${c}`);
-    for (const s of STATS) knownStats.push(`${id}.${s}`);
+    // A node of a known type records only its own names; one of another (or no) type may record any.
+    const own = BY_TYPE[typeOf.get(id) ?? ''];
+    for (const c of COUNTERS) if (!own || own.includes(c)) knownCounters.push(`${id}.${c}`);
+    for (const s of STATS) if (!own || own.includes(s)) knownStats.push(`${id}.${s}`);
   }
   const cset = new Set(knownCounters);
   const sset = new Set(knownStats);

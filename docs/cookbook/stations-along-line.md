@@ -19,7 +19,7 @@ in → main1 ─┬─ main2 ─┬─ main3 ── spur3 → pack3 ─┐
 - Loads draw their `dest` from the three stations: each turns off at its own
   spur. 180 cartons an hour split three ways is 60 an hour per station; at
   45 s each that is 2700 s of work an hour, so the stations are about 75% busy
-  on average (over one hour, seeds 1–3: 67–89% each).
+  on average (over one hour, seeds 1–3: 66–85% each).
 - The spurs turn 45° and back at a corner, and loads queue around it while a
   station is busy. A track keeps its `spacing` (default 0.05 m) as a real clear
   gap on bends too (`curveSpacing`, on by default), so queued cartons stay

@@ -754,7 +754,10 @@ export function verifyWith(scenario: unknown, proof: Proof, opts: { full?: boole
   const run = runOnce(spec, proof.reference.seed, s.duration, s.warmup, site);
   // A run that differs reads like tampering, but most often the engine changed: a proof made with an
   // earlier release, or with a build of main, whose version can still be that of the last release.
-  const changed = ` This happens when the proof was made with another version or build of openflow3d (it names ${proof.engine}; this is ${ENGINE}): make it again with this one. Otherwise the scenario, the proof or the engine was changed.`;
+  const changed =
+    proof.engine === ENGINE
+      ? ` This happens when the proof was made with another build of openflow3d ${ENGINE} (a build of main between releases keeps the release's version): make it again with this one. Otherwise the scenario, the proof or the engine was changed.`
+      : ` This happens when the proof was made with another version of openflow3d (it names ${proof.engine}; this is ${ENGINE}): make it again with this one. Otherwise the scenario, the proof or the engine was changed.`;
   if (run.fingerprint !== proof.reference.fingerprint) problems.push(`The reference run (seed ${proof.reference.seed}, ${s.duration} s) ended in a different state here (fingerprint ${run.fingerprint.slice(0, 12)}…, the proof says ${proof.reference.fingerprint.slice(0, 12)}…).${changed}`);
   else if (canonicalJson(Object.fromEntries(Object.entries(run.whole).map(([k, v]) => [k, fin(v)]))) !== canonicalJson(proof.reference.kpis))
     problems.push(`The reference run's KPIs here are not the ones the proof records for it.`);

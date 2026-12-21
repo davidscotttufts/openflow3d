@@ -101,6 +101,16 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
   - CSV import with a `start` that has an offset (`2026-03-02 06:00+01:00`) reads times of day, and dates without an offset, on that clock; they were read as UTC, an hour or more off. `start` in the result keeps the offset.
   - The operations JSON Schema refuses a fixed `late` below 0 and staging `capacity` and `columns` above 100000, as the validator does; its description of `late` says which distributions can be early.
   - New tests pin the handover's order of what to do first and its 20% risk threshold, the 5% threshold of a congested fleet, and that a truck still at its door when the runs stop is late in the forecast.
+- **Fixes from grading round 11, scenarios and tools:**
+  - `validate --strict` and `run --strict` refuse a KPI on a counter or statistic that its node's type never records, such as `consumed` on a station; it read 0. Any name a run really records is still accepted, and so is any name under a node of another type (a track, a lift).
+  - A bad `choice` list for `demand[].lines` is a validation issue, not a crash.
+  - Layout import gives a loop that only feeds itself, such as a loop with a spur, one source, as it did a loop without one; it had none, so nothing moved.
+  - Layout import moves a conveyor's end onto the start it is joined to (within `snap`, 0.5 m), so loads don't jump the gap; its own `check` warned about it. Documented in docs/import.md.
+  - `models add --models` refuses a file none of whose keys is a model slot, such as a proof, and leaves it as it was.
+  - `check --duration` shorter than half a step is refused, as `run` refuses it.
+  - `verify` of a proof made with another build of the same version says so, instead of "it names 1.0.0-rc.8; this is 1.0.0-rc.8".
+  - No false "ends where … starts" warning on a loop of two tracks: the check now waits until a track is connected (a regression from round 10).
+  - Docs: the station sample in docs/import.md is within reach of its conveyor; the cookbook's stations-along-line figures are those of the default streams.
 - **Fixes from grading round 10, schema nits:** the validator refuses a `$schema` that isn't a string, as the JSON Schema does; the JSON Schema refuses `{ "const": -3 }` for a time or a count, as the validator does (a truck's `late` may still be below 0).
 - **Fixes from grading round 10, shipping:** a truck of a shipping plan that is still loading after its `leaveBy` (or after it docked, if later) no longer takes orders staged for it after then; they wait for another truck, as the docs say. Late trucks kept taking orders while they loaded, and so left later still. New optional `DoorPlan.stagedAfterCutoff`. The bundled examples' results are unchanged.
 - **Tests from grading round 10, handover:** the handover's task order is pinned: most pressing kind first, tasks of one kind soonest first, and doors down at once in door order. Reversing the list part-way could go unnoticed.
