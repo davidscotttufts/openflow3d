@@ -45,3 +45,45 @@ describe('an infeed that ends where a spur starts', () => {
     expect(warnings).toEqual([]);
   }, 60_000);
 });
+
+// Round 11, tools finding 7: a loop of two tracks was warned of, because the check ran before the second was connected.
+describe('the end-on-start warning and the order tracks are connected in', () => {
+  const warnings = (order: 'infeed first' | 'main first') => {
+    const sim = new Simulation({ seed: 1 });
+    const w: string[] = [];
+    sim.on('warning', (e: { message: string }) => w.push(e.message));
+    const k = new Sink(sim, { id: 'k' });
+    const q = new Sink(sim, { id: 'q' });
+    const m1 = sim.track({ id: 'm1', path: Path.line(V(0, 0), V(8, 0)) });
+    const m2 = sim.track({ id: 'm2', path: Path.line(V(8, 0), V(16, 0)) }).connect(k);
+    const spur = sim.track({ id: 'spur', path: Path.line(V(8, 0), V(8, 6)) }).connect(q);
+    const infeed = sim.track({ id: 'infeed', path: Path.line(V(8, -6), V(8, 0)) });
+    if (order === 'infeed first') {
+      infeed.connect(m2);
+      m1.connect(m2, spur);
+    } else {
+      m1.connect(m2, spur);
+      infeed.connect(m2);
+    }
+    return w.filter((m) => m.includes('ends where'));
+  };
+  it('still warns of an infeed that ends where a spur starts, whichever is connected first', () => {
+    expect(warnings('infeed first')).toHaveLength(1);
+    expect(warnings('main first')).toHaveLength(1);
+  });
+  it('does not warn of a loop of two tracks, in either order', () => {
+    for (const bFirst of [false, true]) {
+      const sim = new Simulation({ seed: 1 });
+      const w: string[] = [];
+      sim.on('warning', (e: { message: string }) => w.push(e.message));
+      const out = new Sink(sim, { id: 'out' });
+      const a = sim.track({ id: 'A', path: Path.line(V(0, 0), V(10, 0)) });
+      const b = sim.track({ id: 'B', path: Path.from(V(10, 0)).to(V(10, -10)).to(V(0, -10)).to(V(0, 0)).build() });
+      const o = sim.track({ id: 'o', path: Path.line(V(10, 0), V(10, 5)) }).connect(out);
+      if (bFirst) b.connect(a);
+      a.connect(b, o);
+      if (!bFirst) b.connect(a);
+      expect(w.filter((m) => m.includes('ends where')), bFirst ? 'B first' : 'A first').toEqual([]);
+    }
+  });
+});

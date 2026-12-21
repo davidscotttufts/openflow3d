@@ -606,8 +606,9 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
           dist(d.lines, `${p}.lines`);
           // One object is made per line: no number in `lines` (a choice's weights aside) may be above the limit.
           const v = d.lines as Obj;
-          const nums = isObj(v) ? ('choice' in v ? (v.choice as number[][]).map((c) => c[0]) : [Object.values(v)[0]].flat()) : [v];
-          if (issues.length === before && nums.some((x) => (x as number) > L.maxOrderLines)) err(`${p}.lines`, `must be at most ${L.maxOrderLines} lines an order (SCENARIO_LIMITS.maxOrderLines)`);
+          // Only a value that passed the distribution check is looked into (a bad choice list would throw here).
+          const nums = issues.length !== before ? [] : isObj(v) ? ('choice' in v ? (v.choice as number[][]).map((c) => c[0]) : [Object.values(v)[0]].flat()) : [v];
+          if (nums.some((x) => (x as number) > L.maxOrderLines)) err(`${p}.lines`, `must be at most ${L.maxOrderLines} lines an order (SCENARIO_LIMITS.maxOrderLines)`);
         }
         if (!isObj(d.skus) || !isNum(d.skus.count) || d.skus.count < 1) err(`${p}.skus`, 'must be { count ≥ 1, zipf? }');
         else if (!Number.isInteger(d.skus.count)) err(`${p}.skus.count`, 'must be a whole number, 1 or more');

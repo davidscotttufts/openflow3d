@@ -517,6 +517,8 @@ function checkScenario(file, spec, ops) {
   );
   const monitor = new FlowMonitor(sim);
   const duration = num('duration') ?? spec.duration ?? 3600;
+  // As run says: a run shorter than half a step checks nothing.
+  if (Math.round(duration / sim.dt) < 1) fail(`--duration ${duration} s is less than half a step (dt ${sim.dt} s): nothing would run`);
   sim.run(duration);
   const kpis = Object.fromEntries(built.kpis.map((k) => [k.name, k.value(sim)]));
   checks.push(...withStatic(spec, sanityChecks(sim, monitor, kpis), ops));
@@ -1184,6 +1186,10 @@ switch (cmd) {
       if (!models || typeof models !== 'object' || Array.isArray(models)) fail(`${out}: must be a JSON object of slot: model`);
       // A scenario is a JSON object too: writing a slot into it breaks it (version and nodes are never slots).
       if ('nodes' in models || 'version' in models) fail(`${out} is a scenario (it has ${'nodes' in models ? 'nodes' : 'version'}), not a models file of slot: model. Give the models file with --models, and the scenario with --scenario; ${out} is unchanged.`);
+      // Nor any other JSON (a proof, an operations file): a models file with keys has at least one real slot.
+      const keys = Object.keys(models);
+      if (keys.length && checkModelSlots(keys).length === keys.length)
+        fail(`${out} is not a models file: none of its keys (${keys.slice(0, 4).join(', ')}${keys.length > 4 ? ', …' : ''}) is a model slot. Give a models file of slot: model with --models; ${out} is unchanged.`);
     }
     const had = slot in models;
     const prev = typeof models[slot] === 'object' && models[slot] ? models[slot] : {};

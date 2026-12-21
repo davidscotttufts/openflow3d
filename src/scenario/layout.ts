@@ -217,6 +217,7 @@ export function layoutToScenario(input: Layout, opts: LayoutOptions = {}): Scena
   for (const c of convs) {
     const end = c.points[c.points.length - 1]!;
     const exits: string[] = [];
+    let firstNext: Conv | undefined;
     // Into a station? The nearest in reach (the first drawn, of two as near).
     const k = nearest(stationGrid.near(end, reach).filter((k) => dist(stations[k]!.at, end) <= reach), (k) => stations[k]!.at, end, (a, b) => a - b);
     const st = k === undefined ? undefined : stations[k];
@@ -230,6 +231,7 @@ export function layoutToScenario(input: Layout, opts: LayoutOptions = {}): Scena
         .near(end, snap)
         .filter((d) => d !== c && dist(d.points[0]!, end) <= snap)
         .sort((a, b) => Number(b.line === c.line) - Number(a.line === c.line) || dist(a.points[0]!, end) - dist(b.points[0]!, end) || byRank(a, b));
+      firstNext = next[0];
       for (const d of next) {
         exits.push(d.id);
         d.fed = true;
@@ -241,6 +243,9 @@ export function layoutToScenario(input: Layout, opts: LayoutOptions = {}): Scena
     }
     // A closed conveyor (its end back at its own start) is a loop: it feeds itself, after any spur that starts there.
     if (!st && c.points.length > 2 && dist(c.points[0]!, end) <= snap) exits.push(c.id);
+    // Joined within `snap`: close the gap, so loads don't jump it (its first exit's start; its own, for a loop).
+    const joinAt = st ? undefined : exits[0] === c.id ? c.points[0] : firstNext?.points[0];
+    if (joinAt && dist(joinAt, end) > 1e-9 && dist(joinAt, c.points[c.points.length - 2]!) > 1e-6) c.points[c.points.length - 1] = [joinAt[0], joinAt[1]];
     exitsOf.set(c.id, exits);
     onward.set(c.id, st ? [] : exits);
   }
@@ -315,6 +320,31 @@ export function layoutToScenario(input: Layout, opts: LayoutOptions = {}): Scena
     if (!reached.has(s.id)) warn(`station ${s.id}: no conveyor ends at it, so nothing reaches it`);
     if (!s.out) needSink = true;
     nodes.push({ type: 'station', id: s.id, position: w(s.at), yaw: s.yaw ?? 0, processTime: s.processTime ?? opts.processTime ?? 30, output: s.out ?? sinkId });
+  }
+  // A loop of conveyors that only feed each other (a loop with a spur, say) has no free start, so no source
+  // was added: give each group that no source reaches one, on its first conveyor in drawing order.
+  const outOf = new Map<string, string[]>();
+  const add = (id: string, to: string[]) => outOf.set(id, [...(outOf.get(id) ?? []), ...to]);
+  for (const n of nodes as Array<{ type: string; id: string; exits?: string[]; output?: string }>) {
+    // A station may share a conveyor's id: then reaching either counts as reaching both, which adds no source.
+    if (n.type === 'track') add(n.id, n.exits ?? []);
+    else if (n.type === 'station' && n.output) add(n.id, [n.output]);
+  }
+  const fedFrom = new Set<string>();
+  const spread = (id: string) => {
+    const todo = [id];
+    while (todo.length) {
+      const x = todo.pop()!;
+      if (fedFrom.has(x)) continue;
+      fedFrom.add(x);
+      todo.push(...(outOf.get(x) ?? []));
+    }
+  };
+  for (const n of nodes as Array<{ type: string; output?: string }>) if (n.type === 'source' && n.output) spread(n.output);
+  for (const c of convs) {
+    if (fedFrom.has(c.id)) continue;
+    nodes.push({ type: 'source', id: fresh(`${c.id}-in`), output: c.id, interval: { exp: round(3600 / rate) } });
+    spread(c.id);
   }
   if (needSink) nodes.push({ type: 'sink', id: sinkId });
   return { version: 1, name: opts.name ?? 'Imported layout', nodes, kpis: needSink ? [{ name: 'Throughput', rate: `${sinkId}.consumed` }] : [] };
