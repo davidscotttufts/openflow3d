@@ -3,6 +3,7 @@ import type { TruckDock } from '../core/equipment/dock.js';
 import { Crew } from '../core/equipment/crew.js';
 import { Fleet } from '../core/equipment/fleet.js';
 import type { StorageAisle } from '../core/equipment/storage.js';
+import type { Load } from '../core/load.js';
 import { assertKnownKeys } from '../core/keys.js';
 import { DEG, vec3 } from '../core/math.js';
 import { Rng, streamSeed } from '../core/rng.js';
@@ -108,14 +109,28 @@ export function buildOperations(sim: Simulation, scenario: unknown, operations: 
     const aisle = node(id) as StorageAisle;
     // Its own draws, so that everything else in the run stays the same.
     const rng = new Rng(streamSeed(sim.seed, `${id}.hold`));
+    // Every hold on each load: one that ends frees a load only once no other keeps it.
+    const holds = new Map<Load, { reason: string }[]>();
     for (const h of hold) {
       const free = aisle.available();
-      // A share of all the stock, not of what earlier holds left.
+      const entry = { reason: h.reason };
+      // Items: all their loads, also ones an earlier hold has. A share: of all the stock, from what earlier holds left.
       const loads = h.skus
-        ? free.filter((l) => h.skus!.includes(l.data.sku as string))
+        ? [...new Set([...free, ...holds.keys()])].filter((l) => h.skus!.includes(l.data.sku as string))
         : Array.from({ length: Math.min(free.length, Math.round(h.share! * aisle.stored)) }, () => free.splice(rng.int(0, free.length - 1), 1)[0]!);
-      for (const l of loads) aisle.hold(l, h.reason);
-      if (h.until !== undefined) sim.at(h.until, () => loads.forEach((l) => aisle.unhold(l)));
+      for (const l of loads) {
+        holds.set(l, [...(holds.get(l) ?? []), entry]);
+        aisle.hold(l, h.reason);
+      }
+      if (h.until !== undefined)
+        sim.at(h.until, () => {
+          for (const l of loads) {
+            const left = holds.get(l)!.filter((x) => x !== entry);
+            holds.set(l, left);
+            if (left.length) aisle.hold(l, left[left.length - 1]!.reason);
+            else aisle.unhold(l);
+          }
+        });
     }
   }
   const yards = (ops.yards ?? []).map((y, i) => at(`yards[${i}]`, () => new TruckYard(sim, { ...y, doors: y.doors.map((d) => node(d) as DockDoor), appointments: booked(y.appointments, sim, y.id, options.news) })));

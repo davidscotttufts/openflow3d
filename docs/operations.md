@@ -250,8 +250,7 @@ One person can also have `hours` of their own in place of the crew's shifts, in
 seconds of the day: `"hours": [{ "person": 2, "shifts": [[21600, 50400]] }]`.
 
 Not modelled: a driver for the short moves an empty vehicle makes to get out of
-another's way, including off a charger (it makes them by itself), and batteries
-that are swapped.
+another's way, including off a charger (it makes them by itself).
 
 ## What everyone did
 
@@ -610,7 +609,8 @@ The file lists what takes equipment out of use:
 `maintenanceCalendar` gives each day what is out of use and when, and the hours
 that leave too little because of it: **short**, if the work needs more than is
 left, or **tight**, if it needs more than 85% of it. A truck booked at a dock
-that is out of use is listed too. The work of each hour comes from
+that is out of use is listed too, and one booked at a yard when every door it
+may go to is. The work of each hour comes from
 [work-by-hour](#needed-against-possible), and every day is taken to have the
 same. Vehicles with a battery count for the share of the time they can drive, as
 with fewer of them there are no quiet moments to charge in; for an outage of an
