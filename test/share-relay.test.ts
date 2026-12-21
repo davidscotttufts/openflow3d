@@ -259,6 +259,112 @@ describe('openflow3d-share relay', () => {
     expect(() => relayTransport({ url: r.url, room: 'r1', token: 'short' })).toThrow(/token must be 16 to 1024/);
   }, 20_000);
 
+  it('an id belongs to one stream in a room: a second stream may not send as it (409), nor take it for holdMs after it leaves, unless it resumes', async () => {
+    const r = await relay({ holdMs: 300 });
+    const a = await listen(r.url, 'r1');
+    const y = await listen(r.url, 'r1');
+    const rogue = await listen(r.url, 'r1');
+    open.push(a, y, rogue);
+    expect((await a.post(msg('pa'))).status).toBe(204);
+    const taken = await rogue.post(msg('pa'));
+    expect(taken.status).toBe(409);
+    expect((await taken.json()).error).toMatch(/another viewer in this room uses this id/);
+    expect((await rogue.post(msg('px'))).status).toBe(204); // its own id is fine
+    // Another room is another namespace.
+    const elsewhere = await listen(r.url, 'r2');
+    open.push(elsewhere);
+    expect((await elsewhere.post(msg('pa'))).status).toBe(204);
+    // a's stream ends: its id is held for a to come back to.
+    a.close();
+    await until(() => r.viewers === 4);
+    const thief = await listen(r.url, 'r1');
+    open.push(thief);
+    expect((await thief.post(msg('pa'))).status).toBe(409);
+    const back = await listen(r.url, 'r1', { 'x-share-resume': a.token });
+    open.push(back);
+    expect((await back.post(msg('pa'))).status).toBe(204);
+    // Once a has gone for longer than holdMs, the id is free again.
+    back.close();
+    await until(() => r.viewers === 4);
+    await wait(400);
+    const later = await listen(r.url, 'r1');
+    open.push(later);
+    expect((await later.post(msg('pa'))).status).toBe(204);
+    expect(r.stats.dropped.idTaken).toBe(2);
+    await wait(100);
+    expect(y.got.filter((m) => m === msg('pa')).length).toBe(3); // a, a resumed, and the later one: never the refused ones
+    const pre = await fetch(`${r.url}/rooms/r1/events`, { method: 'OPTIONS' });
+    expect(pre.headers.get('access-control-allow-headers')).toMatch(/x-share-resume/);
+  });
+
+  it('a hostile client in the room cannot take a locked presentation through the relay, by `by` or by the presenter\'s id', async () => {
+    const r = await relay();
+    const join = (id: string) => {
+      const s = new ShareSession({ transport: relayTransport({ url: r.url, room: 'r1' }), scenario: S, id, heartbeatMs: 100 });
+      open.push(s);
+      return s;
+    };
+    const a = join('a');
+    const b = join('b');
+    await until(() => a.joined && b.joined && a.peers.length === 2 && b.peers.length === 2);
+    expect(a.present({ locked: true })).toBe(true);
+    await until(() => b.presenter === 'a' && b.locked);
+    const rogue = await listen(r.url, 'r1');
+    open.push(rogue);
+    const room = (from: string) => JSON.stringify({ share: 1, type: 'room', from, scene: S, v: 1000, by: 'a', mode: 'present', presenter: from, locked: true });
+    const clock = (from: string) => JSON.stringify({ share: 1, type: 'clock', from, scene: S, v: 1000, by: from, time: 5000, playing: true, speed: 1, now: Date.now() });
+    expect((await rogue.post(room('x'))).status).toBe(204); // the relay passes it on; the sessions refuse it
+    expect((await rogue.post(clock('x'))).status).toBe(204);
+    const asA = await listen(r.url, 'r1');
+    open.push(asA);
+    expect((await asA.post(room('a'))).status).toBe(409); // the presenter's id is a's alone
+    expect((await asA.post(clock('a'))).status).toBe(409);
+    await until(() => b.stats.dropped.notAllowed >= 2);
+    await wait(300);
+    expect(b.presenter).toBe('a');
+    expect(b.locked).toBe(true);
+    expect(b.time()).toBeLessThan(100);
+    expect(a.present()).toBe(true);
+    expect(r.stats.dropped.idTaken).toBe(2);
+  }, 20_000);
+
+  it('relayTransport connects again when a POST gets 403 (the relay no longer knows the stream), resuming its id; a 409 only sets error', async () => {
+    const calls: { method: string; headers: Record<string, string> }[] = [];
+    let postStatus = 403;
+    let n = 0;
+    const fake = (async (_url: string, init: RequestInit = {}) => {
+      const headers = (init.headers ?? {}) as Record<string, string>;
+      calls.push({ method: init.method ?? 'GET', headers });
+      if (init.method === 'POST') return new Response(null, { status: postStatus });
+      const token = `tok${String(++n).padStart(19, '0')}`;
+      const body = new ReadableStream({
+        start(c) {
+          c.enqueue(new TextEncoder().encode(`event: welcome\ndata: ${JSON.stringify({ token })}\n\n`));
+          init.signal?.addEventListener('abort', () => c.error(new Error('aborted')));
+        },
+      });
+      return new Response(body, { status: 200 });
+    }) as unknown as typeof fetch;
+    const t = relayTransport({ url: 'http://relay.invalid', room: 'r1', fetch: fake, retryMs: 10 });
+    open.push(t);
+    const streams = () => calls.filter((c) => c.method === 'GET');
+    await until(() => t.connected);
+    expect(streams()[0]!.headers['x-share-resume']).toBeUndefined();
+    t.send('one');
+    await until(() => streams().length === 2 && t.connected);
+    expect(streams()[1]!.headers['x-share-resume']).toBe(`tok${'1'.padStart(19, '0')}`);
+    postStatus = 409;
+    t.send('two');
+    await until(() => t.error !== null);
+    expect(t.error).toMatch(/another viewer in this room uses this id \(409\)/);
+    await wait(100);
+    expect(streams().length).toBe(2); // a 409 is not a lost stream
+    expect(t.connected).toBe(true);
+    postStatus = 204;
+    t.send('three');
+    await until(() => t.error === null);
+  });
+
   it('relayTransport reconnects after the relay restarts on the same port', async () => {
     const r1 = await startRelay({ port: 0, parse: parseShareMessage });
     const port = r1.port;
@@ -297,6 +403,15 @@ describe.skipIf(!distFresh())('openflow3d-share command', () => {
     expect(url).toMatch(/^http:\/\/127\.0\.0\.1:\d+$/);
     expect((await fetch(`${url}/health`)).status).toBe(200);
     expect(r.err()).not.toMatch(/beyond this machine/);
+    r.p.kill('SIGTERM');
+    expect(await r.done).toBe(0);
+  }, 20_000);
+
+  it('warns when it listens beyond this machine', async () => {
+    const r = run(['--port', '0', '--host', '0.0.0.0']);
+    await until(() => r.out().includes('\n'), 10_000);
+    expect(r.out().trim()).toMatch(/^http:\/\/0\.0\.0\.0:\d+$/);
+    expect(r.err()).toMatch(/listening beyond this machine without TLS/);
     r.p.kill('SIGTERM');
     expect(await r.done).toBe(0);
   }, 20_000);

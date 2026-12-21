@@ -67,7 +67,7 @@ export type ShareMessageType = ShareMessage['type'];
 
 /** Limits on what a session accepts. Change them with the session's `limits` option. */
 export const SHARE_LIMITS = {
-  /** Largest message, in bytes of UTF-8. */
+  /** Largest message, in bytes of UTF-8. The largest valid message is about 1.2 KB (a look with a long rider). */
   maxMessageBytes: 4096,
   /** Longest viewer name, in characters. */
   maxNameLength: 40,
@@ -302,6 +302,8 @@ export function checkShareLimits(where: string, limits: unknown): ShareLimits {
     if (!Number.isInteger(v) || (v as number) < 1) throw new RangeError(`${where}: limits.${k} must be a whole number >= 1, got ${shown(v)}`);
     out[k as keyof ShareLimits] = v as number;
   }
-  if (out.maxMessageBytes < 512) throw new RangeError(`${where}: limits.maxMessageBytes must be at least 512 (the largest message is about 500 bytes), got ${out.maxMessageBytes}`);
+  // The floor is 512 (kept as it was); the largest valid message is a look with a 128-character rider of
+  // escaped or non-ASCII characters, about 1.2 KB, so a limit under 1300 can refuse some valid looks.
+  if (out.maxMessageBytes < 512) throw new RangeError(`${where}: limits.maxMessageBytes must be at least 512 (and at least 1300 to take every valid message: a look with a long rider can be about 1.2 KB), got ${out.maxMessageBytes}`);
   return out;
 }
