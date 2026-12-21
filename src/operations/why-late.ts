@@ -107,10 +107,10 @@ export interface WhyLateOptions {
 }
 
 /** How much earlier a booking is tried, and how many more people or vehicles. */
-const EARLIER = [900, 1800, 3600, 7200];
-const MORE = [1, 2];
+export const EARLIER = [900, 1800, 3600, 7200];
+export const MORE = [1, 2];
 /** Added people and vehicles are there from this long before the truck is booked, as its orders are picked before it comes. */
-const AHEAD = 7200;
+export const AHEAD = 7200;
 
 const start = (scenario: ScenarioSpec, operations: OperationsSpec, seed: number) => {
   const sim = new Simulation({ seed, dt: scenario.dt, streams: 'separate' });
@@ -170,7 +170,7 @@ export const handlingTimes = (s: ScenarioSpec): Map<string, number> => new Map(s
 /** Seconds that two spans share. */
 const shared = (a: number, b: number, c: number, d: number) => Math.max(0, Math.min(b, d) - Math.max(a, c));
 
-class Look {
+export class Look {
   readonly end: number;
   /** Waits up to this long are only the steps of the clock. */
   private readonly tick: number;
