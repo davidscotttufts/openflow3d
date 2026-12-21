@@ -588,7 +588,7 @@ export class Crew implements FlowNode, BusySource {
     let chosen: number | null | undefined;
     if (this.queue.length && this.policy?.chooseTask) {
       chosen = this.policy.chooseTask({ crew: this, person: p, waiting: this.queue }, this.context('chooseTask'));
-      if (chosen !== undefined && chosen !== null && !(chosen >= 0 && chosen < this.queue.length)) throw new Error(`${this.id}: policy chose waiting task ${chosen} of ${this.queue.length}`);
+      if (chosen !== undefined && chosen !== null && !(Number.isInteger(chosen) && chosen >= 0 && chosen < this.queue.length)) throw new Error(`${this.id}: policy chose waiting task ${JSON.stringify(chosen) ?? String(chosen)} of ${this.queue.length} (give a whole number from 0, or null)`);
       if (chosen !== undefined && chosen !== null && !this.qualified(p, this.queue[chosen]!.task)) throw new Error(`${this.id}: policy gave person ${p.index} a task needing "${this.queue[chosen]!.task.needs}"`);
     }
     if (chosen !== undefined && chosen !== null) {
