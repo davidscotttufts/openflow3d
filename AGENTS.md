@@ -16,7 +16,7 @@ The npm package is `openflow3d` (prerelease tag `@next`). It ships three binarie
 
 | Binary | File | What it does |
 |---|---|---|
-| `openflow3d` | `bin/openflow3d.mjs` | `validate`, `check` (validate + run + sanity checks), `run`, `compare`, `prove` and `verify` (the evidence for a scenario's figures, see docs/proof.md), `size` (stations for a demand), `equip` (set nodes from OpenEBF equipment records), `schema`, `build` (one self-contained HTML page), `import` (DXF → scenario; `--list-layers`), `assets inspect`, `assets optimize`, `models add` (write a models.json entry), `deliver` (rehandles of a multi-stop delivery load plan, see docs/delivery.md) |
+| `openflow3d` | `bin/openflow3d.mjs` | `validate`, `check` (validate + run + sanity checks), `run`, `compare`, `prove` and `verify` (the evidence for a scenario's figures, see docs/proof.md), `size` (stations for a demand), `equip` (set nodes from OpenEBF equipment records), `schema`, `build` (one self-contained HTML page), `import` (DXF → scenario; `--list-layers`), `assets inspect`, `assets optimize`, `models add` (write a models.json entry), `deliver` (rehandles of a multi-stop delivery load plan, see docs/delivery.md), `energy` (electricity and CO₂ of a run, see docs/energy.md) |
 | `openflow3d-mcp` | `bin/openflow3d-mcp.mjs` | MCP server (stdio): schema, validate, run, compare, sweeps, checks, optimise, `agent_step` |
 | `openflow3d-env` | `bin/openflow3d-env.mjs` | JSON-lines environment server for reinforcement learning (used by `python/openflow3d-gym`) |
 
@@ -35,6 +35,7 @@ All three run the **built** library in `dist/`, so run `npm run build` before us
 | `src/assets/` | `inspectGltf`, `writeGlb`, `boxMesh` (no three.js) |
 | `src/cinema/` | films of a simulation (`openflow3d/cinema`, experimental): camera paths, docking trucks, cutaway, yard and hall, people, sky, look, themes and model files by key, cinema scripts. `script.ts`, `theme.ts` and `look.ts` hold no three.js (the CLI loads them). Everything is a pure function of t: never add up frame times. docs/cinema.md |
 | `src/operations/` | how a site is run (`openflow3d/operations`, experimental): booked trucks (`dock-door.ts`, a `TruckDock` through its protected hooks), yards, pick areas, shipping plans, fleets with drivers and batteries (`managed-fleet.ts`, a `Fleet` through its protected hooks), and their file beside the scenario. Only `three.ts` (`openflow3d/operations/three`) imports three.js. New operations features go here, not in the scenario format. docs/operations.md |
+| `src/energy/` | electricity and CO₂ of a run (`openflow3d/energy`, experimental): the model and default figures (`model.ts`), the meter that reads the engine step by step (`meter.ts`), runs and comparisons (`run.ts`). It only reads: no simulation result changes. docs/energy.md |
 | `src/embed/`, `src/worker/`, `src/standalone/`, `src/synth/` | iframe embedding, worker pool, standalone bundles, synthetic camera data |
 | `bin/` | CLI, MCP server (`mcp-tools.mjs` holds the tools), env server, page builder (`build-scene.mjs`) |
 | `schema/scenario-v1.json` | Generated JSON Schema (from `src/scenario/schema.ts`, via `npm run scenarios`) |

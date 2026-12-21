@@ -38,6 +38,7 @@ is `node /path/to/openflow3d/bin/openflow3d-mcp.mjs`; changes since rc.8 are und
 | `list_equipment` | OpenEBF equipment records in a library (default: the generic library of planning estimates), by class, in summary or in full (see [equipment-records.md](equipment-records.md)) |
 | `apply_equipment` | Set scenario nodes from equipment records and return the new scenario, with the records noted for `prove_scenario` and pages |
 | `size_line` | How many stations a line needs for a demand and a process time, with the scenario, its proof and the answer in plain sentences (see [sizing.md](sizing.md)) |
+| `energy_report` | The electricity a run uses and its CO₂: kWh by kind and by equipment, per load and per order line, a power curve with its peak, the share used while nothing was done, kg CO₂ and cost from a grid carbon intensity and price (one figure or 24 by hour). Without `energy` figures it uses generic defaults and says which (`defaults`, `note`): assumptions to replace. Changes no result (see [energy.md](energy.md)) |
 
 **How the site is run.** The tools that run a scenario, and each variant of
 `compare_scenarios`, take an [operations file](operations.md) beside it, as
@@ -54,7 +55,7 @@ answer, so any figure the assistant quotes can be checked by running it again.
 Every tool result carries `provenance`: the engine version (`engine`), the
 tool, and a hash of each scenario it used: `scenarioHash` for tools that take
 one scenario, `scenarioHashes` for `compare_scenarios` (by variant name) and
-`diff_scenarios` (`before` and `after`). `scenario_schema` and `list_policies`
+`diff_scenarios` (`before` and `after`); `energy_report` given energy figures adds `energyHash`. `scenario_schema` and `list_policies`
 use no scenario, so theirs has only the engine and the tool. `scenario_schema`'s result is the JSON Schema itself with `provenance` added at its top level (not a schema keyword: drop it before giving the schema to a validator that refuses unknown keywords). Results are always
 JSON objects (`list_policies` lists them under `policies`).
 
@@ -180,7 +181,7 @@ fails its call and is replaced. Some clients support the
 MCP tasks extension. For those, long tools (`run_scenario`, `agent_step`,
 `capacity_sweep`, `compare_scenarios`, `sweep_parameters`, `optimize`,
 `explain_bottleneck`, `check_scenario`, `kpi_series`, `prove_scenario`,
-`size_line`) return a task straight away. Poll it with
+`size_line`, `energy_report`) return a task straight away. Poll it with
 `tasks/get`, list them with `tasks/list` and stop one with `tasks/cancel` (a
 finished task cannot be cancelled: that is an error). At most
 `OPENFLOW3D_MCP_MAX_TASKS` tasks work at once; one more is refused with an

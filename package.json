@@ -52,6 +52,10 @@
       "types": "./dist/delivery/index.d.ts",
       "import": "./dist/delivery/index.js"
     },
+    "./energy": {
+      "types": "./dist/energy/index.d.ts",
+      "import": "./dist/energy/index.js"
+    },
     "./cinema": {
       "types": "./dist/cinema/index.d.ts",
       "import": "./dist/cinema/index.js"

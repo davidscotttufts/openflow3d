@@ -35,6 +35,7 @@ import { operationsJsonSchema } from '../dist/operations/schema.js';
 import { validateOperations } from '../dist/operations/validate.js';
 import { LINK_LIMITS, LinkError, sceneLink } from '../dist/standalone/link.js';
 import { buildScenePage } from './build-scene.mjs';
+import { EnergyModelError, energyOfScenario, energyOptionsFromFile } from '../dist/energy/index.js';
 
 /**
  * Most work one tool call may ask for. Each can be changed with an environment
@@ -361,6 +362,26 @@ export const TOOLS = [
         name: { type: 'string', description: 'File name without .html (letters, digits, - and _; up to 64). Default: from the title, with a short hash of the scenario.' },
         library: { type: 'string', description: 'For a scenario set from equipment records: the library they came from, so the page can show each record when its node is clicked. Default: the generic library.' },
         proof: { type: 'object', description: "The scenario's proof (from prove_scenario or size_line), to show in the page as its evidence. It must be for this scenario: its digests and reference run are checked first. The page shows it as not re-run until a viewer re-runs it there." },
+      },
+    },
+  },
+  {
+    name: 'energy_report',
+    description:
+      "The electricity a run uses and the CO₂ that goes with it: kWh in all, by kind of equipment and by piece of equipment, per load and per order line, a power curve (kW per interval) with its peak, and the share used while nothing was being done; with a grid carbon intensity, kg CO₂, and with a price, the cost. Without `energy` figures it uses generic default figures, which are assumptions: say so when quoting them, and list them from `defaults`. It changes no simulation result. To see a change's effect on energy, call it for both scenarios with the same seed.",
+    inputSchema: {
+      type: 'object',
+      properties: {
+        ...scenarioArg,
+        ...operationsArg,
+        seed: runArgs.seed,
+        duration: runArgs.duration,
+        ...streamsArg,
+        energy: { type: 'object', description: 'Energy figures and the grid, as an energy file (docs/energy.md): { kinds?, equipment?, carbon?, price?, currency?, startHour?, interval? }. `kinds` and `equipment` set watts by state (busy, travel, idle, standby) and joules per load, per metre and per lift, over the defaults. Give this or `energyPath`, not both.' },
+        energyPath: { type: 'string', description: "Path to an energy .json file under this server's working folder. Give this or `energy`, not both." },
+        carbon: { description: 'Grid carbon intensity, g CO₂ per kWh: a number, or a list of 24 (one for each hour of the day from midnight). Over the energy file\'s.' },
+        price: { description: 'Price of a kWh: a number, or a list of 24 by hour of day. Over the energy file\'s.' },
+        top: { type: 'integer', description: 'How many pieces of equipment to list, most energy first. Default 10.' },
       },
     },
   },
@@ -802,6 +823,16 @@ const RANGES = {
     (a, problems) => {
       if (!a.uses || typeof a.uses !== 'object' || Array.isArray(a.uses) || !Object.keys(a.uses).length) problems.push('uses: give at least one node id → record id');
       else for (const [k, v] of Object.entries(a.uses)) if (typeof v !== 'string') problems.push(`uses.${k}: expected a record id (a string), got ${typeOf(v)}`);
+    },
+  ],
+  energy_report: [
+    scenarioGiven,
+    operationsOnce,
+    positive('duration'),
+    capDuration(),
+    nonNegative('top'),
+    (a, problems) => {
+      if (a.energy !== undefined && a.energyPath !== undefined) problems.push('Give `energy` or `energyPath`, not both.');
     },
   ],
   explain_bottleneck: [scenarioGiven, operationsOnce, positive('duration'), capDuration(), nonNegative('warmup'), warmupBeforeEnd, positive('interval')],
@@ -1249,6 +1280,58 @@ const toolHandlers = {
     };
   },
   list_scenarios: (a) => listScenarios(a.folder),
+  energy_report: (a) => {
+    const operations = loadOperations(a);
+    const spec = checked(load(a), a.streams, operations);
+    const file = a.energyPath === undefined ? (a.energy ?? {}) : readJsonUnderRoot(a.energyPath);
+    const named = (e, what) => new Error(`${what}: ${e.issues.map((i) => `${i.path.replace(/^\$\.model/, '$')}: ${i.message}`).join('; ')}`);
+    let energy;
+    try {
+      energy = energyOptionsFromFile(file);
+    } catch (e) {
+      throw e instanceof EnergyModelError ? named(e, a.energyPath === undefined ? 'energy' : `energyPath "${a.energyPath}"`) : e;
+    }
+    let r;
+    try {
+      r = energyOfScenario(spec, {
+        ...energy,
+        ...(operations !== undefined && { operations }),
+        ...(a.seed !== undefined && { seed: a.seed }),
+        duration: endOf(a.duration, spec),
+        ...(a.carbon !== undefined && { carbon: a.carbon }),
+        ...(a.price !== undefined && { price: a.price }),
+      });
+    } catch (e) {
+      throw e instanceof EnergyModelError ? named(e, 'energy') : e;
+    }
+    const rep = r.report;
+    const top = [...rep.equipment].sort((x, y) => y.kWh - x.kWh || (x.id < y.id ? -1 : 1)).slice(0, a.top ?? 10);
+    const roundAll = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, typeof v === 'number' ? round(v) : v]));
+    return {
+      scenario: r.scenario,
+      seed: r.seed,
+      simulated: r.duration,
+      kWh: round(rep.kWh),
+      byKind: roundAll(rep.byKind),
+      byState: roundAll(rep.byState),
+      standbyShare: round(rep.standbyShare),
+      loads: rep.loads,
+      kWhPerLoad: rep.kWhPerLoad === null ? null : round(rep.kWhPerLoad),
+      lines: rep.lines,
+      kWhPerLine: rep.kWhPerLine === null ? null : round(rep.kWhPerLine),
+      peak: rep.peak && roundAll(rep.peak),
+      interval: rep.interval,
+      curve: rep.curve.map(roundAll),
+      ...(rep.co2 && { co2: roundAll(rep.co2) }),
+      ...(rep.cost && { cost: roundAll(rep.cost) }),
+      equipment: top.map((e) => ({ id: e.id, kind: e.kind, kWh: round(e.kWh), ...(e.fromBatteryKWh !== undefined && { fromBatteryKWh: round(e.fromBatteryKWh), batteryDrainKWh: round(e.batteryDrainKWh) }) })),
+      ...(rep.warnings.length && { warnings: rep.warnings }),
+      equipmentCount: rep.equipment.length,
+      defaults: rep.defaults,
+      ...(rep.defaults.length && { note: `Generic default figures were used for: ${rep.defaults.join(', ')}. They are assumptions, not measurements: give your own figures in \`energy\` for figures to rely on.` }),
+      kpis: roundAll(r.kpis),
+    };
+  },
   agent_step: (a) => {
     const operations = loadOperations(a);
     const spec = checked(load(a), undefined, operations);
@@ -1293,6 +1376,13 @@ export function provenance(name, args) {
   };
   const hasOperations = (x) => x?.operations !== undefined || x?.operationsPath !== undefined;
   if (hasOperations(args)) p.operationsHash = operationsHash(args);
+  if (name === 'energy_report' && (args.energy !== undefined || args.energyPath !== undefined)) {
+    try {
+      p.energyHash = hashOf(args.energyPath === undefined ? args.energy : readJsonUnderRoot(args.energyPath));
+    } catch {
+      p.energyHash = null;
+    }
+  }
   if (name === 'compare_scenarios' && Array.isArray(args.variants)) {
     const named = args.variants.map((v, i) => [v?.name ?? `variant ${i + 1}`, v ?? {}]);
     p.scenarioHashes = Object.fromEntries(named.map(([n, v]) => [n, scenarioHash(v)]));
