@@ -41,6 +41,7 @@ const pages = [
   ['docs/energy.md', 'energy.html', 'Energy and CO₂'],
   ['docs/system-dynamics.md', 'system-dynamics.html', 'System dynamics'],
   ['docs/kinematics.md', 'kinematics.html', 'Robot arms: kinematics and move times'],
+  ['docs/network.md', 'network.html', 'Capacity curves for network planning'],
   ['docs/ai.md', 'ai.html', 'AI assistants (MCP)'],
   ['docs/agents-harness.md', 'agents-harness.html', 'Coding agents'],
   ['docs/assets.md', 'assets.html', '3D models'],

@@ -38,6 +38,7 @@ import { validateOperations } from '../dist/operations/validate.js';
 import { LINK_LIMITS, LinkError, sceneLink } from '../dist/standalone/link.js';
 import { buildScenePage } from './build-scene.mjs';
 import { EnergyModelError, energyOfScenario, energyOptionsFromFile } from '../dist/energy/index.js';
+import { capacityCurve, capacityCurveFile } from '../dist/network/index.js';
 import { ComposeError, composeScenario, mergeScenarios } from '../dist/compose/index.js';
 
 /**
@@ -433,6 +434,31 @@ export const TOOLS = [
         prefer: { type: 'string', enum: ['ours', 'theirs'], description: 'Take this side where the two conflict; each conflict is still listed, with `resolved`.' },
       },
       required: ['base', 'ours', 'theirs'],
+    },
+  },
+  {
+    name: 'capacity_curve',
+    description:
+      "The building's capacity curve for network planning: at each offered volume per hour × staffing level (× shift pattern), over the seeds with 95% intervals, the throughput, the share of orders or loads done within `targetTime`, lead time (mean and 95th percentile), the busiest resource, paid labour hours and, with `costs`, cost per unit; with the knee of each level and, per volume, the fewest people that keep up and meet service (`envelope`). Volume is set by scaling every demand generator (sources, orders) together. Costs are inputs the user gives: say so when quoting them. The result is the facility capacity file (schema/capacity-curve-v1.json) a network-planning tool reads. For one rate of one demand entry and no staffing, capacity_sweep is simpler.",
+    inputSchema: {
+      type: 'object',
+      properties: {
+        ...scenarioArg,
+        ...operationsArg,
+        volumes: { type: 'array', items: { type: 'number' }, description: 'Offered volumes per hour to try, in what the demand makes (orders or loads), e.g. [60, 110, 160].' },
+        staff: { description: 'The crew (its size) or station (its places) to staff, or a list of them. Default: the scenario\'s only crew.' },
+        levels: { type: 'array', description: 'People to try: numbers with one staffed id, else objects { id: people } naming each.' },
+        shifts: { type: 'array', description: 'Shift patterns to try for the staffed crews: [{ name, shifts: [[start, end] seconds of the day] }]. Default: their own shifts.' },
+        targetTime: { type: 'number', description: 'Seconds an order or load should be done within, for the service level.' },
+        serviceLevel: { type: 'number', description: 'Share done within targetTime that meets service. Default 0.95.' },
+        costs: { type: 'object', description: 'Inputs: { labourPerHour (a number, or { id: per hour }), fixedPerHour?, currency? }. Without it there are no cost figures.' },
+        mix: { type: 'object', description: 'Shares of the volume by load kind or demand id, adding up to 1. Default: the shares the files have.' },
+        seeds: { type: 'array', items: { type: 'integer' }, description: 'Seeds (replications). Default [1, 2, 3].' },
+        duration: runArgs.duration,
+        warmup: runArgs.warmup,
+        ...streamsArg,
+      },
+      required: ['volumes', 'levels', 'targetTime'],
     },
   },
 ];
@@ -946,6 +972,26 @@ const RANGES = {
     nonNegative('top'),
   ],
   explain_bottleneck: [scenarioGiven, operationsOnce, positive('duration'), capDuration(), nonNegative('warmup'), warmupBeforeEnd, positive('interval')],
+  capacity_curve: [
+    scenarioGiven,
+    operationsOnce,
+    nonEmpty('volumes'),
+    positiveItems('volumes'),
+    nonEmpty('levels'),
+    positive('targetTime'),
+    capSeeds,
+    distinctSeeds,
+    positive('duration'),
+    capDuration(),
+    nonNegative('warmup'),
+    warmupBeforeEnd,
+    (a, problems) => {
+      const n = (Array.isArray(a.volumes) ? a.volumes.length : 0) * (Array.isArray(a.levels) ? a.levels.length : 0) * (Array.isArray(a.shifts) && a.shifts.length ? a.shifts.length : 1);
+      if (n > LIMITS.points) problems.push(`volumes × levels × shifts: ${n} points is over this server's limit of ${LIMITS.points} points per call (set OPENFLOW3D_MCP_MAX_POINTS to change it)`);
+      const runs = n * (Array.isArray(a.seeds) ? a.seeds.length : 3);
+      if (runs > LIMITS.runs) problems.push(`points × seeds: ${runs} runs is over this server's limit of ${LIMITS.runs} runs per call (set OPENFLOW3D_MCP_MAX_RUNS to change it)`);
+    },
+  ],
   kpi_series: [scenarioGiven, operationsOnce, positive('duration'), capDuration(), positive('every')],
   sweep_parameters: [
     scenarioGiven,
@@ -1537,6 +1583,37 @@ const toolHandlers = {
       tried: r.tried.length,
       note: 'Figures are from simulated runs of the files given, not measured at a real site.',
       [RUN]: used,
+    };
+  },
+  capacity_curve: async (a) => {
+    const operations = loadOperations(a);
+    const spec = checked(load(a), a.streams, operations);
+    const duration = endOf(a.duration, spec);
+    const curve = await capacityCurve(operations === undefined ? spec : { scenario: spec, operations }, {
+      volumes: a.volumes,
+      staffing: { ...(a.staff !== undefined && { target: a.staff }), levels: a.levels },
+      targetTime: a.targetTime,
+      duration,
+      ...(a.shifts !== undefined && { shifts: a.shifts }),
+      ...(a.serviceLevel !== undefined && { serviceLevel: a.serviceLevel }),
+      ...(a.costs !== undefined && { costs: a.costs }),
+      ...(a.mix !== undefined && { mix: a.mix }),
+      ...(a.seeds !== undefined && { seeds: a.seeds }),
+      ...(a.warmup !== undefined && { warmup: a.warmup }),
+    });
+    const file = capacityCurveFile(curve);
+    const used = { seeds: a.seeds ?? [1, 2, 3], duration, warmup: a.warmup ?? 0, streams: spec.streams ?? 'separate' };
+    const r = (x) => (x === null ? null : round(x));
+    return {
+      ...used,
+      [RUN]: used,
+      unit: file.metadata.unit,
+      options: curve.options.map((o) => ({ option: o.option, knee: o.knee, capacity: round(o.capacity), binding: o.binding, maxFeasible: o.maxFeasible })),
+      byVolume: curve.byVolume,
+      rows: file.rows.map((x) => Object.fromEntries(Object.entries(x).map(([k, v]) => [k, typeof v === 'number' ? r(v) : v]))),
+      bands: file.bands,
+      metadata: file.metadata,
+      ...(file.metadata.costs && { note: 'Costs are inputs given by the caller, not figures of the model.' }),
     };
   },
   agent_step: (a) => {

@@ -14,6 +14,7 @@ await build({
                export { scenarioJsonSchema } from './src/scenario/schema.ts';
                export { cinemaJsonSchema } from './src/cinema/schema.ts';
                export { operationsJsonSchema } from './src/operations/schema.ts';
+               export { capacityCurveJsonSchema } from './src/network/schema.ts';
                export { composeJsonSchema } from './src/compose/schema.ts';
                export { sdJsonSchema } from './src/sd/schema.ts';
                export { controllerStatesJsonSchema, controllerMapJsonSchema } from './src/live/schema.ts';
@@ -29,7 +30,7 @@ await build({
   outfile: out,
   logLevel: 'error',
 });
-const { goodsToPersonSpec, distributionCentreSpec, fulfilmentCentreSpec, scenarioJsonSchema, cinemaJsonSchema, operationsJsonSchema, composeJsonSchema, sdJsonSchema, controllerStatesJsonSchema, controllerMapJsonSchema, bridgeMapJsonSchema, armJsonSchema, filmCentreSpec, filmCentreScript } = await import(pathToFileURL(out).href);
+const { goodsToPersonSpec, distributionCentreSpec, fulfilmentCentreSpec, scenarioJsonSchema, cinemaJsonSchema, operationsJsonSchema, composeJsonSchema, sdJsonSchema, capacityCurveJsonSchema, controllerStatesJsonSchema, controllerMapJsonSchema, bridgeMapJsonSchema, armJsonSchema, filmCentreSpec, filmCentreScript } = await import(pathToFileURL(out).href);
 const schemaRef = '../../schema/scenario-v1.json';
 const write = (file, spec) => writeFileSync(join(root, file), `${JSON.stringify({ $schema: schemaRef, ...spec }, null, 2)}\n`);
 
@@ -66,6 +67,7 @@ writeFileSync(join(root, 'schema/operations-v1.json'), `${JSON.stringify(operati
 writeFileSync(join(root, 'schema/sd-v1.json'), `${JSON.stringify(sdJsonSchema, null, 2)}\n`);
 // Scenario fragments and sites (docs/compose.md).
 writeFileSync(join(root, 'schema/compose-v1.json'), `${JSON.stringify(composeJsonSchema, null, 2)}\n`);
+writeFileSync(join(root, 'schema/capacity-curve-v1.json'), `${JSON.stringify(capacityCurveJsonSchema, null, 2)}\n`);
 // Live controller data (docs/live-conveyor.md): the messages and the mapping file.
 writeFileSync(join(root, 'schema/controller-states-v1.json'), `${JSON.stringify(controllerStatesJsonSchema, null, 2)}\n`);
 writeFileSync(join(root, 'schema/controller-map-v1.json'), `${JSON.stringify(controllerMapJsonSchema, null, 2)}\n`);
@@ -73,4 +75,4 @@ writeFileSync(join(root, 'schema/controller-map-v1.json'), `${JSON.stringify(con
 writeFileSync(join(root, 'schema/bridge-map-v1.json'), `${JSON.stringify(bridgeMapJsonSchema, null, 2)}\n`);
 // Robot arms (docs/kinematics.md): the arm file.
 writeFileSync(join(root, 'schema/arm-v1.json'), `${JSON.stringify(armJsonSchema, null, 2)}\n`);
-console.log('wrote examples/scenarios/*.json, schema/scenario-v1.json, schema/cinema-v1.json, schema/operations-v1.json, schema/compose-v1.json, schema/sd-v1.json, schema/controller-{states,map}-v1.json, schema/bridge-map-v1.json and schema/arm-v1.json');
+console.log('wrote examples/scenarios/*.json, schema/scenario-v1.json, schema/cinema-v1.json, schema/operations-v1.json, schema/compose-v1.json, schema/sd-v1.json, schema/capacity-curve-v1.json, schema/controller-{states,map}-v1.json, schema/bridge-map-v1.json and schema/arm-v1.json');
