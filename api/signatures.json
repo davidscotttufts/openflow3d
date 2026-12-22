@@ -4411,6 +4411,9 @@
     ]
   },
   "./synth": {
+    "applyRandomisation": [
+      "(view: FlowView, params: FrameParams) => () => void"
+    ],
     "cocoDataset": [
       "(frames: readonly LabelledFrame[], description?: string) => CocoDataset"
     ],
@@ -4419,6 +4422,33 @@
       "categories: { id: number; name: string; }[]",
       "images: { id: number; file_name: string; width: number; height: number; }[]",
       "info: { description: string; version: string; }"
+    ],
+    "CocoRle": [
+      "counts: string | number[]",
+      "size: [number, number]"
+    ],
+    "colourTemperature": [
+      "(kelvin: number) => [number, number, number]"
+    ],
+    "compressCoco": [
+      "(dataset: CocoDataset) => CompressedCocoDataset"
+    ],
+    "CompressedCocoDataset": [
+      "annotations: (Omit<{ id: number; image_id: number; category_id: number; bbox: number[]; area: number; iscrowd: 0; segmentation: { size: [number, number]; counts: number[]; }; attributes?: Record<string, unknown>; }, \"segmentation\"> & { segmentation: CocoRle & { counts: string; }; })[]",
+      "categories: { id: number; name: string; }[]",
+      "images: { id: number; file_name: string; width: number; height: number; }[]",
+      "info: { description: string; version: string; }"
+    ],
+    "encodePng": [
+      "(image: PngImage, opts?: { deflate?: (data: Uint8Array) => Uint8Array; }) => Uint8Array"
+    ],
+    "FrameParams": [
+      "camera?: { position: [number, number, number]; target: [number, number, number]; roll: number; fov: number | null; }",
+      "distractors?: { shape: \"box\" | \"cylinder\" | \"sphere\"; position: [number, number, number]; size: [number, number, number]; yaw: number; colour: [number, number, number]; roughness: number; }[]",
+      "frame: number",
+      "lights?: { existingScale: number; added: { azimuth: number; elevation: number; direction: [number, number, number]; intensity: number; kelvin: number; colour: [number, number, number]; }[]; }",
+      "materials?: { loads: { hue: number; saturation: number; lightness: number; roughness: number; }[]; equipment: { hue: number; saturation: number; lightness: number; roughness: number; }[]; }",
+      "seed: number"
     ],
     "idColour": [
       "(n: number) => [number, number, number]"
@@ -4438,17 +4468,108 @@
       "objects: (MaskRegion & { category: string; extra?: Record<string, unknown>; })[]",
       "width: number"
     ],
+    "maskFromRle": [
+      "(rle: CocoRle) => Uint8Array"
+    ],
     "MaskRegion": [
       "area: number",
       "bbox: [number, number, number, number]",
       "id: number",
       "rle: { size: [number, number]; counts: number[]; }"
     ],
+    "MaterialJitter": [
+      "hue?: number",
+      "lightness?: number",
+      "roughness?: number",
+      "saturation?: number"
+    ],
+    "PngImage": [
+      "bitDepth: 8 | 16",
+      "channels: 1 | 3 | 4",
+      "data: Uint8Array<ArrayBuffer> | Uint16Array<ArrayBuffer>",
+      "height: number",
+      "width: number"
+    ],
+    "quantiseDepth": [
+      "(depth: Float32Array, scale?: number) => { data: Uint16Array; clipped: number; }"
+    ],
+    "randomiseFrame": [
+      "(spec: RandomiseSpec, seed: number, frame: number, materialCounts?: { loads: number; equipment: number; }) => FrameParams"
+    ],
+    "RandomiseSpec": [
+      "camera?: { volume: Volume; target: Volume; roll?: number; fov?: Range; }",
+      "distractors?: { count: Range; volume: Volume; size?: Range; shapes?: (\"box\" | \"cylinder\" | \"sphere\")[]; }",
+      "lights?: { count?: Range; intensity?: Range; kelvin?: Range; elevation?: Range; azimuth?: Range; existing?: Range; }",
+      "materials?: { loads?: MaterialJitter; equipment?: MaterialJitter; }"
+    ],
     "regionsFromIds": [
       "(pixels: Uint8Array, width: number, height: number, opts?: { bottomUp?: boolean; minArea?: number; }) => MaskRegion[]"
     ],
     "renderIdPass": [
       "(view: FlowView, opts?: IdPassOptions) => { labels: LabelledFrame[\"objects\"]; width: number; height: number; pixels: Uint8Array; }"
+    ],
+    "renderSynthFrame": [
+      "(view: FlowView, opts?: SynthFrameOptions) => SynthFrame"
+    ],
+    "rleArea": [
+      "(rle: CocoRle) => number"
+    ],
+    "rleCompress": [
+      "(counts: readonly number[]) => string"
+    ],
+    "rleDecompress": [
+      "(s: string) => number[]"
+    ],
+    "rleFromMask": [
+      "(mask: Uint8Array, width: number, height: number) => CocoRle & { counts: string; }"
+    ],
+    "SynthFrame": [
+      "depth16: Uint16Array<ArrayBuffer>",
+      "depth: Float32Array<ArrayBuffer>",
+      "height: number",
+      "metadata: SynthFrameMetadata",
+      "objects: SynthObject[]",
+      "rgb: Uint8Array<ArrayBuffer>",
+      "semantic: Uint8Array<ArrayBuffer> | Uint16Array<ArrayBuffer>",
+      "width: number"
+    ],
+    "synthFrameFiles": [
+      "(frame: SynthFrame, opts?: { name?: string; deflate?: (data: Uint8Array) => Uint8Array; }) => Record<string, Uint8Array>"
+    ],
+    "SynthFrameMetadata": [
+      "camera: { projection: \"perspective\" | \"orthographic\"; position: [number, number, number]; quaternion: [number, number, number, number]; fov: number | null; near: number; far: number; intrinsics: { fx: number; fy: number; cx: number; cy: number; } | null; }",
+      "depth: { encoding: \"png16\"; kind: \"planar\"; unit: \"m\"; scale: number; nothing: 0; max: number; clipped: number; }",
+      "filters: { minArea: number; minVisibility: number; dropped: { id: number; area: number; visibility: number; }[]; }",
+      "format: \"openflow3d-synth-frame\"",
+      "frame: number",
+      "height: number",
+      "objects: { id: number; category: string; area: number; bbox: [number, number, number, number]; visibility: number; inFrame: number; segmentation: CocoRle & { counts: string; }; }[]",
+      "randomisation: FrameParams",
+      "seed: number",
+      "semantic: { classes: string[]; bitDepth: 8 | 16; }",
+      "time: number",
+      "version: 1",
+      "width: number"
+    ],
+    "SynthFrameOptions": [
+      "category?: (load: Load) => string",
+      "classes?: string[]",
+      "depthScale?: number",
+      "frame?: number",
+      "minArea?: number",
+      "minVisibility?: number",
+      "params?: FrameParams",
+      "randomise?: RandomiseSpec",
+      "rgb?: boolean",
+      "seed?: number",
+      "time?: number"
+    ],
+    "SynthObject": [
+      "MaskRegion & { category: string; extra?: Record<string, unknown>; } & { visibility: number; inFrame: number; }"
+    ],
+    "Volume": [
+      "max: Vec",
+      "min: Vec"
     ]
   },
   "./live": {
@@ -8331,7 +8452,7 @@
     ],
     "TruckListsProps": [
       "className?: string",
-      "forecast?: readonly Pick<TruckForecast, \"at\" | \"late\" | \"id\">[]",
+      "forecast?: readonly Pick<TruckForecast, \"id\" | \"at\" | \"late\">[]",
       "formatTime?: (t: number) => string",
       "keep?: number",
       "onSelect?: (truck: TruckState) => void",
