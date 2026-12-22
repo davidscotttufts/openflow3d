@@ -45,6 +45,7 @@ All four run the **built** library in `dist/`, so run `npm run build` before usi
 | `src/live/` | live controller data (`openflow3d/live`, experimental): `LiveConveyor` drives (mirror) or checks (shadow) conveyors, machines and stations from PLC gateway messages, a mapping file from tag names to scenario ids, recordings and `ControllerReplay`. No three.js. docs/live-conveyor.md |
 | `src/interop/` | equipment records as an AAS environment (`aas.ts`) and NGSI-LD entities (`ngsi-ld.ts`), and back, with structure checks (`openflow3d/interop`, experimental). No DOM; reads `src/scenario/equipment.ts`, changes no result. docs/interop.md |
 | `src/bundle/` | signed model bundles (`openflow3d/bundle`, experimental): the file format and its checks (`format.ts`), WebCrypto only (`crypto.ts`: Ed25519, AES-256-GCM, PBKDF2-SHA256), keys, `createBundle` and `openBundle`. `open.ts` and `format.ts` hold no engine code: the page lock screen (`src/standalone/bundle-unlock.ts`, `bundle-page.js`) uses them alone. The CLI part is `bin/bundle-cli.mjs`; the server-run example is `examples/server-run/`. docs/bundles.md |
+| `src/assistant/` | the assistant panel (`openflow3d/assistant`, experimental): `assistant.ts` is the tool-calling loop over the host's `chat` function (no DOM, no SDK, no key), `tools.ts` the MCP server's simulation tools without node:fs (kept equal to them by test/assistant-tools.test.ts), `worker.ts` the tools in a worker; `react/` has `<AssistantPanel>`. Example adapters and a key-holding proxy are in `examples/assistant/`. docs/assistant.md |
 | `src/embed/`, `src/worker/`, `src/standalone/`, `src/synth/` | iframe embedding, worker pool, standalone bundles, synthetic camera data |
 | `bin/` | CLI, MCP server (`mcp-tools.mjs` holds the tools), env server, page builder (`build-scene.mjs`) |
 | `schema/scenario-v1.json` | Generated JSON Schema (from `src/scenario/schema.ts`, via `npm run scenarios`) |
@@ -154,6 +155,7 @@ From npm instead of a clone, prefix with `npx -p openflow3d@next` (e.g. `npx -p 
 | 3D models and slots | [docs/assets.md](docs/assets.md) |
 | Policies | [docs/policies.md](docs/policies.md) |
 | Simulation agents (forklifts, crews: not coding agents), replay, language-model deciders | [docs/agents.md](docs/agents.md) |
+| An assistant panel on a page, with your own model | [docs/assistant.md](docs/assistant.md) |
 | Reinforcement learning | [docs/learning.md](docs/learning.md) |
 | Optimisation | [docs/optimisation.md](docs/optimisation.md) |
 | Statistics, replications, warm-up | [docs/statistics.md](docs/statistics.md) |
