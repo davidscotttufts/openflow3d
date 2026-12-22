@@ -2,20 +2,149 @@
 
 ## Supported versions
 
-Security fixes go into the latest 1.x release candidate or release.
+| Version | Security fixes |
+|---|---|
+| 1.0.0 release candidates: the newest one (`npm install openflow3d@next`) | Yes |
+| Older 1.0.0 release candidates | No: update to the newest |
+| 0.x | No |
+
+From 1.0.0 on, fixes go into the newest 1.x release. A fix is released as a
+new version; versions on npm are never changed in place.
 
 ## Reporting a vulnerability
 
-Please report vulnerabilities privately through GitHub's
-[security advisories](https://github.com/davidscotttufts/openflow3d/security/advisories/new),
-not in a public issue. Include the version, a description, and steps or a scenario
-file that reproduces it. You should get a reply within a week.
+Report vulnerabilities privately with GitHub's private vulnerability
+reporting: the repository's
+[Security tab, "Report a vulnerability"](https://github.com/davidscotttufts/openflow3d/security/advisories/new).
+Please don't open a public issue, discussion or pull request for one. For
+help that is not about a vulnerability, see [docs/support.md](docs/support.md).
 
-Areas of most interest: the offline scene builder and embed runtime (CSP, scenario
-injection into generated HTML), the embed postMessage protocol, scenario/glTF
-parsing, the MCP server (path sandbox, resource limits; see below), the
-hosted viewer for scene links (below), and the shared viewing relay and
-protocol (below).
+Include:
+
+- the openflow3d version (`npx openflow3d --version`), Node or browser
+  version, and operating system;
+- what an attacker can do, and what they need first (a scenario file you
+  open, a link you click, access to the MQTT broker, a local account);
+- steps or a scenario, link or message that reproduces it. Runs are
+  deterministic, so a scenario, seed and time usually pin it down.
+
+## What happens next
+
+openflow3d is maintained on a best-effort basis, so these are targets, not
+guarantees, in working days (Monday to Friday, excluding public holidays) from
+your report:
+
+| Step | Target |
+|---|---|
+| Acknowledge your report | 3 working days |
+| Assess it: confirm or not, and a severity | 10 working days |
+
+Severity follows the GitHub advisory scale (CVSS). Once a report is confirmed,
+the target for a released fix or a documented mitigation is:
+
+| Severity | Fix or mitigation, in calendar days from confirming it |
+|---|---|
+| Critical | 7 days |
+| High | 30 days |
+| Medium | 90 days |
+| Low | The next planned release |
+
+You hear from us at each step, and when a target slips, with the reason and
+a new date.
+
+## Disclosure
+
+Disclosure is coordinated. Please keep the details private until a fixed
+version is out, or for 90 days from your report, whichever comes first; tell
+us if you need it sooner. When the fix is released, a GitHub security
+advisory is published (with a CVE, requested through GitHub, for anything
+above Low), the CHANGELOG names the fixed version, and you are credited unless
+you prefer not to be. If a vulnerability is being exploited, a mitigation may
+be published before the fix.
+
+## Scope
+
+In scope:
+
+- The npm package `openflow3d`: the library and all its entry points, the
+  command-line tools (`openflow3d`, `openflow3d-mcp`, `openflow3d-env`,
+  `openflow3d-share`), the pages `openflow3d build` writes and the standalone
+  scripts in `dist/standalone`.
+- The site at `https://davidscotttufts.github.io/openflow3d/`, including the
+  hosted viewer for scene links.
+- The Python wrapper in `python/openflow3d-gym`.
+- How releases are made: the workflows in `.github/workflows`, npm
+  provenance and the SBOM (see below).
+
+Of most interest: the offline scene builder and embed runtime (CSP, scenario
+injection into generated HTML), the embed postMessage protocol,
+scenario/glTF parsing, the MCP server (path sandbox, resource limits; see
+below), the hosted viewer for scene links (below), live controller data and
+the bridges (below), and the shared viewing relay and protocol (below).
+
+Not in scope:
+
+- Vulnerabilities in other projects, such as three.js, React and the other
+  optional peer dependencies, Node or a browser: report those to their
+  maintainers. Do tell us if openflow3d's use of one makes it exploitable.
+- A valid but heavy scenario that loads a tab or a process within the limits
+  documented below; that is the stated worst case.
+- What the documented trust boundaries already allow: `openflow3d-env`
+  trusts its client, and whoever can publish to a live feed controls what a
+  mirrored view shows (see below).
+- Attacks that need control of the machine, the user's account or the
+  working directory first; social engineering; scanner reports without a
+  demonstrated impact.
+- Whether a model's figures are right: that is a bug, not a vulnerability.
+
+## Verifying a release
+
+Every version on npm is published by the repository's `Publish` workflow
+(`.github/workflows/publish.yml`) from a version tag, with no long-lived npm
+token: npm Trusted Publishing (OIDC).
+
+**Provenance.** The package is published with `--provenance`, so npm keeps a
+signed statement, logged in the public Sigstore transparency log, of which
+repository, commit and workflow run built it. To check the packages a project
+installed, in that project:
+
+```sh
+npm install openflow3d@next
+npm audit signatures
+```
+
+It counts the installed packages with verified registry signatures and with
+verified attestations (openflow3d is one of the attested ones), and fails if
+any signature or attestation is invalid. The package page on
+npmjs.com shows the same under "Provenance", with links to the commit and the
+run; `npm view openflow3d@<version> dist.attestations` shows where the
+attestations are.
+
+**SBOM.** Each GitHub release has `openflow3d-<version>.cdx.json` attached: a
+CycloneDX software bill of materials of what installing that version brings
+in, made by `npm sbom` from `package-lock.json` just before the publish. It
+leaves out dev dependencies and the optional peer dependencies (three.js,
+React, react-three-fiber and any other optional peer), which you install
+yourself. openflow3d has no runtime dependencies today, so the SBOM lists the
+package alone. To make it yourself from a tag, and compare:
+
+```sh
+gh release download v<version> --repo davidscotttufts/openflow3d --pattern '*.cdx.json'
+git checkout v<version> && node scripts/sbom.mjs -o mine.cdx.json
+```
+
+Apart from the timestamp, serial number and npm version, the two should be
+the same. CI makes the SBOM on every pull request, so a change that would
+break it fails there. Releases tagged before this was added have provenance
+but no SBOM attached.
+
+**The workflows.** Every action in `.github/workflows` is pinned to a full
+commit SHA, each workflow's top-level permissions are read-only, write access
+is granted per job (only the publish job gets an OIDC token for npm; only the
+job that attaches the SBOM can write to the repository, and it runs no
+project code), and no workflow uses `pull_request_target`.
+`node scripts/check-workflows.mjs` checks this, and CI runs it on every pull
+request.
 
 ## Scene links and the hosted viewer
 
@@ -142,7 +271,7 @@ It is built and tested only against simulated vehicles and a local test broker.
 
 ### Controller bridges (`openflow3d/live/node`)
 
-The Modbus TCP poller and the OPC UA PubSub bridge
+The Modbus TCP poller, the OPC UA PubSub bridge and the OPC UA client
 ([docs/live-bridges.md](docs/live-bridges.md)) read controllers on a plant
 network.
 
@@ -150,7 +279,9 @@ network.
   coils, discrete inputs, holding and input registers); the function that
   builds requests throws for any other, so no setting in a bridge map can make
   it write a coil or a register. The OPC UA bridge only subscribes
-  (`connectMqtt` never publishes). Neither changes anything on the plant.
+  (`connectMqtt` never publishes). The OPC UA client only browses, reads and
+  subscribes: it has no code path to the Write, Call, HistoryUpdate or node
+  management services. None of them changes anything on the plant.
 - **What it trusts.** A PLC's replies and a publisher's messages are input: a
   Modbus frame must have protocol id 0, a length within the 260-byte frame,
   the transaction id, unit and function code of the request and the right
@@ -166,6 +297,17 @@ network.
   127.0.0.1 by default and answers only reads; do not expose it. A poll every
   `every` seconds (at least 0.01) with one request in flight keeps the load
   on a PLC bounded; choose `every` to suit the device.
+- **OPC UA security and credentials.** Use a security policy
+  (`Basic256Sha256` or an AES policy) with `SignAndEncrypt` on a plant
+  network; `None` is for tests. The client checks the server's certificate
+  against its trust list and refuses an unknown one unless
+  `trustUnknownServer` (tests only) is set. User names, passwords and keys are
+  passed by the host, never kept in a bridge map or an endpoint URL (both are
+  refused), kept off the bridge object, and taken out of any status line,
+  problem or error; on the command line they come from a file or
+  `OPENFLOW3D_OPCUA_PASSWORD`, and `--password` is refused. The client uses
+  the optional package node-opcua, which the user installs and keeps up to
+  date; openflow3d pins the version it is tested with as a devDependency.
 
 ## The local servers
 

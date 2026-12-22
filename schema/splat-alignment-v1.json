@@ -1,0 +1,147 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/davidscotttufts/openflow3d/schema/splat-alignment-v1.json",
+  "title": "openflow3d splat alignment",
+  "description": "How a captured Gaussian-splat file lines up with an openflow3d layout (docs/splat.md).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "version"
+  ],
+  "anyOf": [
+    {
+      "required": [
+        "transform"
+      ]
+    },
+    {
+      "required": [
+        "pairs"
+      ]
+    }
+  ],
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "version": {
+      "const": 1
+    },
+    "splat": {
+      "type": "string",
+      "maxLength": 2000,
+      "description": "The splat file this alignment is for (name or URL)."
+    },
+    "transform": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "scale",
+        "rotation",
+        "translation"
+      ],
+      "description": "Splat to layout: layout = scale * rotate(splat) + translation.",
+      "properties": {
+        "scale": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Layout metres per splat unit."
+        },
+        "rotation": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 4,
+          "maxItems": 4,
+          "description": "Unit quaternion [x, y, z, w]."
+        },
+        "translation": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 3,
+          "maxItems": 3,
+          "description": "Metres, layout coordinates (y up)."
+        }
+      }
+    },
+    "pairs": {
+      "type": "array",
+      "minItems": 3,
+      "description": "Points picked on the splat and the same points in the layout; the transform is solved from them.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "splat",
+          "layout"
+        ],
+        "properties": {
+          "splat": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 3,
+            "maxItems": 3,
+            "description": "In the splat file’s coordinates."
+          },
+          "layout": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 3,
+            "maxItems": 3,
+            "description": "Metres, layout coordinates (y up)."
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 200
+          }
+        }
+      }
+    },
+    "crop": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "min",
+        "max"
+      ],
+      "description": "Only splats inside this box (layout metres) are shown: cut away the outside and the ceiling.",
+      "properties": {
+        "min": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 3,
+          "maxItems": 3,
+          "description": "Lowest x, y, z."
+        },
+        "max": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 3,
+          "maxItems": 3,
+          "description": "Highest x, y, z."
+        }
+      }
+    },
+    "opacity": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1,
+      "description": "How opaque the backdrop is drawn. Default 1."
+    },
+    "note": {
+      "type": "string",
+      "maxLength": 2000
+    }
+  }
+}

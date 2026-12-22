@@ -1,0 +1,23 @@
+{
+  "$schema": "../../schema/bridge-map-v1.json",
+  "version": 1,
+  "name": "Example parcel hub: OPC UA server nodes of PLC C (invented address space)",
+  "source": "plc-c",
+  "heartbeat": 10,
+  "opcuaClient": { "endpoint": "opc.tcp://127.0.0.1:4841", "publishingInterval": 0.25, "samplingInterval": 0.1, "retry": { "min": 0.5, "max": 10 } },
+  "points": [
+    { "kind": "state", "tag": "HUB1.CV01.STATE", "opcuaNode": { "nodeId": "nsu=urn:example:parcel-hub:plc-c;s=Hub1.CV01.State" } },
+    { "kind": "state", "tag": "HUB1.CV02.STATE", "opcuaNode": { "nodeId": "nsu=urn:example:parcel-hub:plc-c;s=Hub1.CV02.State" } },
+    { "kind": "state", "tag": "HUB1.CV03.STATE", "opcuaNode": { "nodeId": "nsu=urn:example:parcel-hub:plc-c;s=Hub1.CV03.State" } },
+    { "kind": "state", "tag": "HUB1.CV04.STATE", "opcuaNode": { "nodeId": "nsu=urn:example:parcel-hub:plc-c;s=Hub1.CV04.State" }, "reason": { "opcuaNode": { "nodeId": "nsu=urn:example:parcel-hub:plc-c;s=Hub1.CV04.Fault" }, "none": "" } },
+    { "kind": "station", "tag": "HUB1.PK1.STATE", "opcuaNode": { "nodeId": "nsu=urn:example:parcel-hub:plc-c;s=Hub1.PK1.State" }, "reason": { "opcuaNode": { "nodeId": "nsu=urn:example:parcel-hub:plc-c;s=Hub1.PK1.Fault" }, "reasons": { "2": "L2" } } },
+    { "kind": "station", "node": "pal", "opcuaNode": { "nodeId": "nsu=urn:example:parcel-hub:plc-c;s=Hub1.Pal.State" }, "states": { "1": "idle", "2": "working", "3": "starved", "4": "faulted" }, "reason": { "opcuaNode": { "nodeId": "nsu=urn:example:parcel-hub:plc-c;s=Hub1.Pal.Fault" }, "reasons": { "5": "Stretch wrapper fault" } } },
+    { "kind": "occupancy", "tag": "HUB1.CV01.PE1", "opcuaNode": { "nodeId": "nsu=urn:example:parcel-hub:plc-c;s=Hub1.CV01.PE1" } },
+    { "kind": "occupancy", "tag": "HUB1.CV02.PE1", "opcuaNode": { "nodeId": "nsu=urn:example:parcel-hub:plc-c;s=Hub1.CV02.Eyes" }, "bit": 0 },
+    { "kind": "occupancy", "tag": "HUB1.CV02.PE2", "opcuaNode": { "nodeId": "nsu=urn:example:parcel-hub:plc-c;s=Hub1.CV02.Eyes" }, "bit": 1 },
+    { "kind": "occupancy", "tag": "HUB1.CV03.PE1", "opcuaNode": { "nodeId": "nsu=urn:example:parcel-hub:plc-c;s=Hub1.CV03.PE1" } },
+    { "kind": "occupancy", "tag": "HUB1.CV04.PE1", "opcuaNode": { "nodeId": "nsu=urn:example:parcel-hub:plc-c;s=Hub1.CV04.PE1Clear" }, "invert": true },
+    { "kind": "counter", "tag": "HUB1.CNT.SHIP", "opcuaNode": { "nodeId": "nsu=urn:example:parcel-hub:plc-c;s=Hub1.Counters.Shipped" } },
+    { "kind": "counter", "tag": "HUB1.CNT.PACK", "opcuaNode": { "nodeId": "nsu=urn:example:parcel-hub:plc-c;s=Hub1.Counters.Packed" } }
+  ]
+}

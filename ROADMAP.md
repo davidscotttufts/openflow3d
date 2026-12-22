@@ -365,7 +365,8 @@ A review of what the leading simulation and digital-twin products offer (Decembe
   - [x] Over `connectMqtt` or any callback (`live.handler()`, `live.feed()`); recorded streams replayed deterministically (`ControllerReplay`), an invented example site with five minutes of data, a replay script and a 3D example page
   - [x] Modbus TCP bridge (`openflow3d/live/node`, `ModbusPoller`): read-only (function codes 1 to 4), on `node:net` with no dependency; a bridge map (`schema/bridge-map-v1.json`) from registers, coils and inputs to tags, with bits, 16- and 32-bit integers and floats in any word order, scale, offset and state codes; changes only, plus a heartbeat; transaction ids, exceptions, timeouts, frames in pieces and reconnects with backoff; a simulated PLC that can misbehave (`SimulatedModbusPlc`)
   - [x] OPC UA PubSub bridge (`OpcUaPubSubBridge`): JSON NetworkMessages and DataSetMessages (Part 14), reversible and non-reversible, status codes, timestamps, delta frames and metadata, matched by publisher, writer group, dataset writer and field or node id, over `connectMqtt`; recorded messages to replay
-  - [x] `openflow3d live-bridge`: runs a bridge into a model in shadow or mirror mode and prints the alarms, or writes the messages for `replay.mjs`; an example simulated PLC for the invented parcel hub with a palletizer cell
+  - [x] OPC UA client (`opcuaClient`, `OpcUaClientBridge`): the binary protocol (`opc.tcp`) on the optional peer dependency node-opcua, loaded only when used; read-only (browse, read, subscribe); subscriptions with publishing and sampling intervals and a queue per node; node ids with the namespace index or URI (`opcuaNode` in the bridge map); security None, Basic256Sha256 and the AES policies with Sign or SignAndEncrypt; anonymous, user name and password, or certificate identities passed by the host and never shown; reconnects from scratch with backoff; `opcuaBrowse` and `openflow3d opcua-browse` to list a server's nodes; a simulated OPC UA PLC (`SimulatedOpcUaPlc`)
+  - [x] `openflow3d live-bridge`: runs a bridge into a model in shadow or mirror mode and prints the alarms, or writes the messages for `replay.mjs`; an example simulated PLC for the invented parcel hub with a palletizer cell (Modbus TCP, and OPC UA with `--opcua`)
 - [x] Shared multiplayer viewing (`openflow3d/share`, experimental): only the shared state travels, never positions
   - `ShareSession`: one clock for everyone (kept by the presenter or the smallest id, offsets measured by ping, commands applied in order), late joiners seek to the shared time, drift steered back within 100 ms of playback without jumps
   - Presenter mode (others follow camera, view, selection, heat map, labels) and free mode; follow the presenter, bring everyone here, hand over; refuses a room with another scenario
@@ -391,6 +392,11 @@ A review of what the leading simulation and digital-twin products offer (Decembe
   - Grid carbon intensity and price as one figure or 24 by hour of day: kg CO₂ and cost, in all and over time
   - Battery vehicles of an operations fleet paid for at the charger, with its efficiency, and not counted twice; a warning when the battery model and the vehicle figures differ by more than 2×
   - `openflow3d energy` (summary, `--json`, `--csv`), the MCP tool `energy_report`, and `replicateEnergy` / `compareEnergy` for the energy effect of a change
+- [x] Release evidence: provenance, an SBOM, a security policy and hardened workflows
+  - [x] npm provenance on every publish, with `id-token: write` on the publish job only; how to check it with `npm audit signatures` (SECURITY.md)
+  - [x] A CycloneDX SBOM from `npm sbom` (`scripts/sbom.mjs`), checked to hold the package's runtime dependencies only, attached to each GitHub release and made in CI on every pull request
+  - [x] SECURITY.md: supported versions, private reporting, response targets, disclosure policy and scope; docs/support.md: community support and what to include, no paid offering yet
+  - [x] Workflow hardening: actions pinned to commit SHAs, read-only top-level permissions with writes per job, no `pull_request_target`; checked by `scripts/check-workflows.mjs`
 
 ## Non-goals
 
