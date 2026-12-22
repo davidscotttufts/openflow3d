@@ -348,11 +348,12 @@ export class LiveConveyor {
     }
     // A plain copy of its own fields: nothing is read from a prototype.
     const m = Object.fromEntries(Object.entries(msg as object)) as unknown as ControllerMessage;
-    // Order per source, as LiveFleet does: a repeat is a duplicate; lower is out of order, unless it fell by over 1000 (a restart).
+    // Order per source, as LiveFleet does: a repeat is a duplicate; lower is out of order, unless it fell
+    // by over 1000 or to 0 (a restart: a bridge starts again at 0).
     let src = this.sourceMap.get(m.source);
     if (src) {
       if (m.seq === src.seq) return this.reject('duplicate', `seq ${m.seq} again`, m);
-      if (m.seq < src.seq && src.seq - m.seq <= 1000) return this.reject('outOfOrder', `seq ${m.seq} after ${src.seq}`, m);
+      if (m.seq < src.seq && m.seq !== 0 && src.seq - m.seq <= 1000) return this.reject('outOfOrder', `seq ${m.seq} after ${src.seq}`, m);
     } else if (this.sourceMap.size >= this.opts.maxSources) return this.reject('dropped', `a new source over the ${this.opts.maxSources} allowed`, m);
     const r = this.resolve(m);
     if (typeof r === 'string') return this.reject('unknown', r, m);

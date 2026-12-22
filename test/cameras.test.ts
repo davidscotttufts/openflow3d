@@ -172,7 +172,8 @@ describe('the cameras file', () => {
     const msgs = validateCameras(bad, siteScenario()).map((i) => `${i.path}: ${i.message}`);
     const has = (re: RegExp) => expect(msgs.some((m) => re.test(m)), `${re} in\n${msgs.join('\n')}`).toBe(true);
     has(/^list\[4\]\.id: "sec-south" is used by another camera/);
-    has(/^list\[5\]\.kind: must be one of .*did you mean "security"/);
+    // Word for word as docs/cameras.md shows it.
+    has(/^list\[5\]\.kind: must be one of security, tracking, inspection, other \(did you mean "security"\?\)$/);
     has(/^list\[5\]\.target: must not be the camera's own position/);
     has(/^list\[6\]\.lens\.fov: give fov or fx and fy, not both/);
     has(/^list\[7\]\.lens\.fy: give fx and fy together/);
@@ -304,6 +305,20 @@ describe('export, editing and USD', () => {
     expect(JSON.parse(exportCameras(file)).zones).toHaveLength(2);
     expect(JSON.stringify(file)).toBe(before);
     expect(() => camerasForExport(file, { includeSensitive: 'yes' as never })).toThrow(/true or false/);
+  });
+
+  it('refuses positions and angles that are not finite numbers, before anything changes', () => {
+    const e = new CameraEdits(only(siteCameras(), 'trk-front'));
+    const before = JSON.stringify(e.file);
+    expect(() => e.place({ kind: 'other', position: [NaN, 4, 0] })).toThrow(/^CameraEdits\.place: position\[0\] must be a finite number, got null/);
+    expect(() => e.place({ kind: 'other' } as never)).toThrow(/^CameraEdits\.place: position must be \[x, y, z\] in metres/);
+    expect(() => e.place({ kind: 'other', position: [0, 4, 0], target: [0, Infinity, 1] })).toThrow(/^CameraEdits\.place: target\[1\] must be a finite number/);
+    expect(() => e.move('trk-front', { x: NaN, z: 0 })).toThrow(/^CameraEdits\.move: x must be a finite number/);
+    expect(() => e.move('trk-front', undefined as never)).toThrow(/^CameraEdits\.move: give \{ x, z, y\? \}/);
+    expect(() => e.aim('trk-front', [1, 0] as never)).toThrow(/^CameraEdits\.aim: target must be \[x, y, z\]/);
+    expect(() => e.point('trk-front', 10, NaN)).toThrow(/^CameraEdits\.point: tilt must be a finite number/);
+    expect(JSON.stringify(e.file)).toBe(before);
+    expect(e.canUndo).toBe(false);
   });
 
   it('places, moves and aims cameras with undo and redo, and exports without sensitive ones', () => {

@@ -35,7 +35,7 @@ const freePort = (): Promise<number> =>
 async function controller(port: number, handleJams = true): Promise<void> {
   const deadline = Date.now() + 20_000;
   for (;;) {
-    const client = new ModbusClient({ port, timeout: 10 });
+    const client = new ModbusClient({ port, timeout: 10, allowWrite: true });
     try {
       await client.connect();
     } catch {

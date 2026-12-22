@@ -368,6 +368,21 @@ describe('buildingIssues', () => {
     expect(buildingIssues(s, b)).toEqual([]);
     expect(() => buildingIssues(s, {} as never)).toThrow(/give the building from importIfc/);
   });
+
+  it('follows a conveyor up and down: one that climbs over a rack clears it, one that drops into it does not', () => {
+    // Pallet rack 1: plan x 1.65 to 4.35, y 6.45 to 7.55 (world z = -7), 0 to 4 m high; the walls are at x = 0.
+    const s = scenario([
+      { type: 'source', id: 'src', output: 'over', interval: 5 },
+      // From 0.8 m up to 5.8 m before the rack (x 0.5 to 1.5), then level over it.
+      { type: 'track', id: 'over', path: { start: [0.5, 0.8, -7], segments: [{ climb: [1, 5] }, { straight: 4 }] }, exits: ['snk'] },
+      // From 5 m (above the rack) down to 0.5 m: inside the rack's height from x = 1.65.
+      { type: 'track', id: 'down', path: { start: [0.5, 5, -7], segments: [{ climb: [3, -4.5] }, { straight: 1 }] }, exits: ['snk'] },
+      { type: 'sink', id: 'snk' },
+    ]);
+    const issues = buildingIssues(s, b);
+    expect(issues.map((i) => i.id)).toEqual(['down']);
+    expect(issues[0]!.message).toMatch(/runs through rack "Pallet rack 1" .* near \(1\.65, 7\.00\)/);
+  });
 });
 
 describe('plan outlines', () => {

@@ -692,6 +692,15 @@ describe('openflow3d/xr: round 12', () => {
     expect((await xrSupport(new FakeXRSystem(['immersive-ar']) as never)).reason).toBeNull();
   });
 
+  it('xrSupport never rejects, even for an xr that is not a WebXR system', async () => {
+    for (const bad of [null, {}, { requestSession() {} }]) {
+      const r = await xrSupport(bad as never);
+      expect(r).toMatchObject({ vr: false, ar: false });
+      expect(r.reason).toMatch(/^xrSupport: xr must be a WebXR system/);
+    }
+    await expect(enterXR(view().v, { xr: null as never })).rejects.toThrow(/^enterXR: xr must be a WebXR system/);
+  });
+
   it('puts the walk view and the walker back exactly', async () => {
     const { v } = view();
     v.setView('walk');

@@ -146,6 +146,8 @@ function isJsonList(text: string): boolean {
 const SECONDS = /^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i;
 /** Numbers at or above this are taken as Unix epoch seconds (after 2001-09-09) and rebased like dates. */
 const EPOCH = 1e9;
+/** Numbers at or above this are taken as Unix epoch milliseconds (after 2001-09-09). */
+const EPOCH_MS = 1e12;
 
 /** A time zone at the end of a date: Z, an offset (+01:00, -0500), or a name the date parser knows (UTC, GMT, EST…). */
 const ZONE = /(?:\dZ|[+-]\d{2}:?\d{2}|\b(?:UTC|GMT|UT|[ECMP][SD]T)(?:[+-]\d{1,4})?)$/i;
@@ -227,32 +229,107 @@ function ocel1(o: Record<string, unknown>): Partial<OcelLog> {
   return { objects, events };
 }
 
-const ALIASES: Record<keyof LogEvent, string[]> = {
-  t: ['t', 'time', 'timestamp', 'time:timestamp', 'ocel:timestamp'],
-  load: ['load', 'case', 'case:concept:name', 'case_id', 'caseid', 'id', 'object'],
-  kind: ['kind', 'type', 'object_type'],
-  at: ['at', 'resource', 'org:resource', 'location', 'station', 'equipment'],
-  event: ['event', 'activity', 'concept:name', 'ocel:activity'],
+/**
+ * CSV header names for each field, most specific first: a header with names
+ * from both groups of a field (`case` and `id`) takes the first group's; two
+ * names from one group (`time` and `timestamp`) are an error unless
+ * `columns` says which to read.
+ */
+const ALIASES: Record<keyof LogEvent, string[][]> = {
+  t: [['t', 'time', 'timestamp', 'time:timestamp', 'ocel:timestamp']],
+  load: [['load', 'case', 'case:concept:name', 'case_id', 'caseid'], ['id', 'object']],
+  kind: [['kind', 'object_type'], ['type']],
+  at: [['at', 'resource', 'org:resource', 'location', 'station', 'equipment']],
+  event: [['event', 'activity', 'concept:name', 'ocel:activity']],
 };
+const FIELDS = ['t', 'load', 'kind', 'at', 'event'] as const;
+const FIELD_NAMES: Record<keyof LogEvent, string> = { t: 'time (t)', load: 'load or case (load)', kind: 'load kind (kind)', at: 'place (at)', event: 'activity (event)' };
+
+/** Options for `readEventLog`. */
+export interface ReadEventLogOptions {
+  /**
+   * The CSV column to read for a field, by its header (case ignored), e.g.
+   * `{ load: 'case', t: 'timestamp' }`: for a header with two columns that
+   * could be one field (`time` and `timestamp`), or a name not recognised.
+   * Fields left out are found by their usual names. Only for CSV.
+   */
+  columns?: Partial<Record<keyof LogEvent, string>>;
+}
+
+function checkReadOptions(o: unknown): ReadEventLogOptions {
+  if (!o || typeof o !== 'object' || Array.isArray(o)) throw new Error(`readEventLog: options must be an object { columns }, got ${o === null ? 'null' : Array.isArray(o) ? 'a list' : typeof o}`);
+  assertKnownKeys(o, ['columns'], 'readEventLog');
+  const c = (o as ReadEventLogOptions).columns;
+  if (c === undefined) return {};
+  if (!c || typeof c !== 'object' || Array.isArray(c)) throw new Error(`readEventLog: columns must be an object such as { load: "case", t: "timestamp" }, got ${c === null ? 'null' : Array.isArray(c) ? 'a list' : typeof c}`);
+  assertKnownKeys(c, FIELDS, 'readEventLog: columns', 'field');
+  for (const [k, v] of Object.entries(c)) if (v !== undefined && (typeof v !== 'string' || !v.trim())) throw new Error(`readEventLog: columns.${k} must be a column name (a non-empty string), got ${JSON.stringify(v) ?? String(v)}`);
+  return o as ReadEventLogOptions;
+}
+
+/** The index of each field's column in a CSV header (-1 when it has none). */
+function columnsOf(cells: readonly string[], named: ReadEventLogOptions['columns'] = {}): Record<keyof LogEvent, number> {
+  const lower = cells.map((h) => h.trim().toLowerCase());
+  const out = {} as Record<keyof LogEvent, number>;
+  for (const k of FIELDS) {
+    const want = named[k];
+    if (want !== undefined) {
+      const i = lower.indexOf(want.trim().toLowerCase());
+      if (i < 0) throw new Error(`readEventLog: columns.${k} is "${want}", but the header has no such column (it has ${cells.map((h) => `"${h.trim()}"`).join(', ')})`);
+      out[k] = i;
+      continue;
+    }
+    out[k] = -1;
+    for (const group of ALIASES[k]) {
+      const found = lower.flatMap((h, i) => (group.includes(h) ? [i] : []));
+      if (found.length > 1) {
+        const names = found.map((i) => cells[i]!.trim());
+        const twice = names.find((h, j) => names.findIndex((x) => x.toLowerCase() === h.toLowerCase()) !== j);
+        if (twice !== undefined) throw new Error(`readEventLog: the header has two columns named "${twice}"; rename one`);
+        throw new Error(
+          `readEventLog: columns ${names.map((h) => `"${h}"`).join(' and ')} could each be the ${FIELD_NAMES[k]}; say which to read with readEventLog(text, { columns: { ${k}: ${names.map((h) => `"${h}"`).join(' or ')} } })`,
+        );
+      }
+      if (found.length) {
+        out[k] = found[0]!;
+        break;
+      }
+    }
+  }
+  // A column named for one field is not also read as another (columns: { load: "id" } with a "case" column too).
+  for (const k of FIELDS)
+    if (named[k] === undefined && out[k] >= 0 && FIELDS.some((j) => j !== k && named[j] !== undefined && out[j] === out[k])) out[k] = -1;
+  return out;
+}
 
 /**
  * Read an event log: CSV (columns t/time/timestamp, load/case, at/resource,
  * event/activity, optional kind; comma, semicolon or tab separated), OCEL 2.0
  * JSON or OCEL 1.0 JSON (each event's first related non-equipment object is
  * the load, unless OCEL 2.0 qualifiers say otherwise). Sorted by
- * time. CSV timestamps are all seconds or all dates (a mix is an error): dates,
- * and seconds of 1e9 or more (Unix epoch seconds), are returned in seconds from
- * the earliest event; smaller seconds (simulated time) are kept as given. OCEL
- * times are always from the earliest event. A short row or an unclosed quote
- * throws with its line number. Slash dates (05/01/2026) are month-first unless
- * a date in the column has a first number over 12 (31/12/2026), which makes the
- * whole column day-first; a column that has both kinds is an error.
+ * time. When a CSV header has two columns that could be one field (`time`
+ * and `timestamp`) it throws naming them; `columns` says which to read. A
+ * specific name wins over a generic one: `case` over `id` for the load, `kind`
+ * over `type`. CSV timestamps are all seconds or all dates (a mix is an
+ * error): dates, seconds of 1e9 or more (Unix epoch seconds) and numbers of
+ * 1e12 or more (Unix epoch milliseconds) are returned in seconds from the
+ * earliest event; smaller seconds (simulated time) are kept as given; a column
+ * mixing these kinds of number is an error. OCEL times are dates (a plain
+ * number is an error), always from the earliest event. A short row or an
+ * unclosed quote throws with its line number. Slash dates (05/01/2026) are
+ * month-first unless a date in the column has a first number over 12
+ * (31/12/2026), which makes the whole column day-first; a column that has both
+ * kinds is an error.
  */
-export function readEventLog(text: string): LogEvent[] {
+export function readEventLog(text: string): LogEvent[];
+export function readEventLog(text: string, opts: ReadEventLogOptions): LogEvent[];
+export function readEventLog(text: string, opts: ReadEventLogOptions = {}): LogEvent[] {
+  const named = checkReadOptions(opts).columns;
   const trimmed = text.trimStart();
   if (trimmed.startsWith('[') && isJsonList(trimmed)) throw new Error('readEventLog: this JSON is a list, not an OCEL 2.0 log (an object with "objectTypes", "eventTypes", "objects" and "events"). Give OCEL 2.0 JSON or CSV.');
   let out: LogEvent[];
   if (trimmed.startsWith('{')) {
+    if (named && Object.keys(named).length) throw new Error('readEventLog: columns is for CSV; this is OCEL JSON, whose fields have fixed names');
     let o: Partial<OcelLog>;
     try {
       o = JSON.parse(trimmed) as Partial<OcelLog>;
@@ -288,6 +365,11 @@ export function readEventLog(text: string): LogEvent[] {
       const at = rel.find((r) => r.qualifier === 'at') ?? rel.find((r) => types.get(r.objectId) === 'equipment');
       const load = rel.find((r) => r.qualifier === 'load') ?? rel.find((r) => r !== at && types.get(r.objectId) !== 'equipment') ?? rel[0];
       const id = load?.objectId ?? '';
+      if (e.time === undefined || e.time === null || e.time === '') throw new Error(`readEventLog: events[${i}] (${e.id}) has no "time"`);
+      // OCEL times are dates: a plain number (12, "1767225600") is refused whatever its size,
+      // not read as a date by some numbers and refused for others.
+      if (typeof e.time === 'number' || (typeof e.time === 'string' && SECONDS.test(e.time.trim())))
+        throw new Error(`readEventLog: events[${i}] (${e.id}): time ${JSON.stringify(e.time)} is a number; OCEL times are dates, such as "2026-01-01T06:00:00Z"`);
       const ms = dateMs(String(e.time));
       if (Number.isNaN(ms)) throw new Error(`readEventLog: events[${i}] (${e.id}): time "${e.time}" is not a date`);
       return { ms, load: id.replace(/^load-/, ''), kind: types.get(id) ?? 'load', at: at ? (names.get(at.objectId) ?? at.objectId) : '', event: e.type };
@@ -297,12 +379,11 @@ export function readEventLog(text: string): LogEvent[] {
   } else {
     const [head, ...rows] = csvRows(text, delimiterOf(text), 'readEventLog');
     if (!head) return [];
-    const lower = head.cells.map((h) => h.trim().toLowerCase());
-    const col = (k: keyof LogEvent) => lower.findIndex((h) => ALIASES[k].includes(h));
-    const ci = { t: col('t'), load: col('load'), kind: col('kind'), at: col('at'), event: col('event') };
-    for (const k of ['t', 'load', 'event'] as const) if (ci[k] < 0) throw new Error(`readEventLog: no ${k} column (one of ${ALIASES[k].join(', ')})`);
+    const ci = columnsOf(head.cells, named);
+    for (const k of ['t', 'load', 'event'] as const) if (ci[k] < 0) throw new Error(`readEventLog: no ${k} column (one of ${ALIASES[k].flat().join(', ')}, or name it with columns: { ${k}: "…" })`);
     const need = Math.max(ci.t, ci.load, ci.kind, ci.at, ci.event) + 1;
     let numeric = 0;
+    const scale: (number | undefined)[] = [];
     const order = slashOrder(rows, ci.t);
     const times = rows.map((r) => {
       if (r.cells.length < need) throw new Error(`readEventLog: line ${r.line}: ${r.cells.length} fields, expected at least ${need} (header: ${head.cells.length})`);
@@ -311,7 +392,11 @@ export function readEventLog(text: string): LogEvent[] {
       if (order === 'day') v = v.replace(SLASH_DATE, (_, d: string, m: string, rest: string) => `${m}/${d}/${rest}`);
       if (SECONDS.test(v)) {
         numeric++;
-        const ms = Number(v) * 1000;
+        const n = Number(v);
+        // Seconds of simulated time, Unix epoch seconds, or Unix epoch milliseconds.
+        const kind = n >= EPOCH_MS ? 2 : n >= EPOCH ? 1 : 0;
+        if (scale[kind] === undefined) scale[kind] = r.line;
+        const ms = kind === 2 ? n : n * 1000;
         if (!Number.isFinite(ms)) throw new Error(`readEventLog: line ${r.line}: timestamp "${v}" is too large to be a time`);
         return ms;
       }
@@ -324,10 +409,15 @@ export function readEventLog(text: string): LogEvent[] {
       const j = rows.findIndex((r) => SECONDS.test(r.cells[ci.t]!.trim()));
       throw new Error(`readEventLog: timestamps mix seconds (line ${rows[j]!.line}) and dates (line ${rows[i]!.line}); use one format`);
     }
-    // Dates and epoch seconds are rebased to the earliest event; small seconds
-    // (simulated time) are kept as they are.
+    const kinds = scale.flatMap((line, k) => (line === undefined ? [] : [[k, line] as const]));
+    if (kinds.length > 1) {
+      const name = ['seconds of simulated time (under 1e9)', 'Unix epoch seconds (1e9 or more)', 'Unix epoch milliseconds (1e12 or more)'];
+      throw new Error(`readEventLog: timestamps mix ${kinds.map(([k, line]) => `${name[k]} (line ${line})`).join(' and ')}; use one kind of number`);
+    }
+    // Dates and epoch seconds or milliseconds are rebased to the earliest event;
+    // small seconds (simulated time) are kept as they are.
     const t0 = minOf(times);
-    const base = numeric && t0 < EPOCH * 1000 ? 0 : t0;
+    const base = numeric && scale[0] !== undefined ? 0 : t0;
     out = rows.map((r, i) => ({ t: (times[i]! - base) / 1000, load: r.cells[ci.load]!, kind: ci.kind >= 0 ? r.cells[ci.kind]! : 'load', at: ci.at >= 0 ? r.cells[ci.at]! : '', event: r.cells[ci.event]! }));
   }
   return out.map((e, i) => [e, i] as const).sort((a, b) => a[0].t - b[0].t || a[1] - b[1]).map(([e]) => e);

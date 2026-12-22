@@ -127,10 +127,10 @@ const bool = (k: string, v: unknown, dflt: boolean): boolean => {
 };
 
 /** The system to use: the option, else navigator.xr, else null. */
-function system(given: XRSystemLike | undefined): XRSystemLike | null {
+function system(given: XRSystemLike | undefined, who = 'enterXR'): XRSystemLike | null {
   if (given !== undefined) {
     if (!given || typeof given.requestSession !== 'function' || typeof given.isSessionSupported !== 'function')
-      throw new TypeError('enterXR: xr must be a WebXR system (with isSessionSupported and requestSession), as navigator.xr is');
+      throw new TypeError(`${who}: xr must be a WebXR system (with isSessionSupported and requestSession), as navigator.xr is`);
     return given;
   }
   return ((globalThis as { navigator?: { xr?: XRSystemLike } }).navigator?.xr ?? null) as XRSystemLike | null;
@@ -143,11 +143,17 @@ function missing(s: XRStrings): string {
 
 /**
  * Whether this browser can start a VR or an AR session (`navigator.xr`, or
- * `xr`). Never throws; `reason` says why when neither works. Use it to show
- * or hide an "Enter VR" button before the person presses it.
+ * `xr`). Never throws or rejects; `reason` says why when neither works
+ * (for an `xr` that is not a WebXR system, it says that). Use it to show or
+ * hide an "Enter VR" button before the person presses it.
  */
 export async function xrSupport(xr?: XRSystemLike): Promise<XRSupport> {
-  const sys = system(xr);
+  let sys: XRSystemLike | null;
+  try {
+    sys = system(xr, 'xrSupport');
+  } catch (e) {
+    return { vr: false, ar: false, reason: (e as Error).message };
+  }
   if (!sys) return { vr: false, ar: false, reason: missing(resolveXRStrings(undefined)) };
   const ask = async (m: 'immersive-vr' | 'immersive-ar') => {
     try {

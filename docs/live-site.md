@@ -34,7 +34,7 @@ One event is a JSON object (`schema/wms-events-v1.json`, checked by
 |---|---|---|---|
 | `truck.arrived` | `truck` | `at` | The truck is waiting for a door. |
 | `truck.at-door` | `truck`, `door` | `at` | The truck stands at the door (also without an arrival first). |
-| `truck.progress` | `truck`, `unloaded` or `loaded` | `at` | Loads off and on so far, running totals. |
+| `truck.progress` | `truck`, `unloaded` or `loaded` | `at` | Loads off and on so far, running totals: one below what was told before, or over the loads the truck is booked for (`loads`, or `takes` for loading at a "both" door; the door's capacity without them), is a `conflict`. |
 | `truck.departed` | `truck` | `at` | It has left; the door is free. |
 | `truck.cancelled` | `truck` | `at` | It will not come. |
 | `order.released`, `.picked`, `.packed`, `.loaded`, `.shipped` | `order` | `truck` | The order has come so far. Told out of order, it stays at the furthest stage. An order loaded on a truck that tells no progress of its own counts as one load on it. |
@@ -65,7 +65,7 @@ as one of
 | `duplicate`, `late` | Out of sequence, as above. |
 | `invalid` | Malformed: not JSON, a field missing or of the wrong kind, a time before the day. |
 | `unknown` | It names a truck, door, dock, yard or crew the site does not have. Its sequence number is not used up. |
-| `conflict` | It cannot be so now: a truck at a door that has another, one that has already left, more stock taken than there is, a task already under way. |
+| `conflict` | It cannot be so now: a truck at a door that has another, one that has already left, progress that falls or goes over the booked loads, more stock taken than there is, a task already under way. |
 | `tooLarge`, `dropped` | Over a size cap: text, batch, CSV file, or more sources, orders, tasks, places or people than followed. |
 
 `live.stats` counts them; `live.problems` keeps the newest 100 with the
@@ -221,6 +221,9 @@ on shift and the stock by place.
   left (at a "both" door being loaded, only what it has left to take); one
   waiting comes at `now`, in the order they came, and `arrivals` says they
   have;
+- a truck at a door with all its booked loads done that has not left yet is
+  taken off the list (`doneAtDoor` names it), so its door is free from `now`;
+  `forecastTrucks` lists it at the door, leaving at `now`;
 - trucks still to come keep their booking and luck, given that they had not
   come by `now`; with `{ due: true }` (for `tryChanges`, which has no
   `arrivals`) one whose booking has passed is booked on to `now`;
