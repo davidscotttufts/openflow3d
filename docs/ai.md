@@ -456,6 +456,56 @@ model calls. The first run's scenarios are in
 `test/fixtures/agents-bench/round1`, with their outcomes then in
 `outcomes.json` (`--was`).
 
+### Round 2 changes
+
+The second run (1.0.0-rc.8, Sonnet 5.5 and Haiku 5.5, 30 attempts each)
+had 3 attempts that ran clean but missed an expectation. One was the
+benchmark's fault: a busy floor too close to theory. Two were real mistakes
+that the library saw but did not report. Round 2 fixes the band, reports
+those mistakes, and adds help text to the schema for the two layout mistakes
+behind most flagged attempts.
+
+| Task | Change | Why |
+|---|---|---|
+| `shared-crew` | The per-person busy floor goes from 0.35 to 0.30. A new check, mean crew work per tote, is the people's busy time over the run divided by the totes processed at crew stations, and must be 43–48 s. | A person's busy share is station work only (walking is not counted), so it moves with the arrivals drawn: 120 in 2 h is Poisson, so the mean of 3 seeds has a 5.3% sd. Theory is 0.375, and 0.35 was 1.3 sd below it, so a correct scenario whose sources drew 111 arrivals missed it. 0.30 is 3.8 sd below. Work per tote is 45 s whatever the arrivals, so it catches 30 s or 60 s of work. At 60 s each person is 0.5 busy, which the busy band alone lets through. |
+
+Changes to what every user sees, not only the benchmark:
+
+- A new sanity check, **fleet lockups**, warns when a fleet's vehicles locked
+  up (`<fleet>.deadlocks` above 0: none got closer to its goal for
+  `deadlockAfter` seconds). It names the usual cause, lanes used both ways, and
+  the fix, a loop of one-way lanes. Locked-up vehicles count as busy and
+  queue rather than wait once per move, so "fleet traffic" can stay quiet.
+  Two loops of two-way lanes from the run locked up 3 times on one seed, and 6
+  to 9 times on every seed. Made one-way, both grade correct. The check stays
+  quiet on every benchmark reference (grading seeds 1–3) and on every bundled
+  example and cookbook scenario (seed 1). It only reads the run.
+- `run_scenario` and `check_scenario`, in the MCP server and the in-page
+  assistant, now return the warnings a run raises (`sim.warnings`, such as a
+  fleet that locked up), not only the build-time ones. `run_scenario` adds
+  them to `warnings`. `check_scenario` adds one `run warning` entry per
+  message. A model that built the locking-up loops never saw the
+  warning before.
+- The scenario schema says more. Where a track ends, a load waits for the exit
+  its destination needs and holds up every load behind it, even when another
+  exit is free. To share work between stations, give each station its own
+  short spur. This text is in the track's `mergePolicy` description, the
+  track's junction help, because a new `description` on `exits` would change a
+  public signature. A fleet's lanes are two-way unless marked
+  `[from, to, "one-way"]`. For vehicles that pass each other, use a loop of
+  one-way lanes. The plain schema the models get stays under the
+  40,000-character tool-result limit (39,755 characters).
+
+Not changed: a "blocked divert" counter (time a track's head load waits for
+a full exit while another exit could take it) would name head-of-line
+blocking directly. It needs a new counter in the core track, which changes
+every run's counters, so it waits until after 1.0. The runs it would name are
+already flagged by "arrivals turned away" or the time-in-system ceiling.
+
+The second run's attempts that were not correct are in
+`test/fixtures/agents-bench/round2`, with their outcomes then in
+`outcomes.json`.
+
 ## In a page, with your own model
 
 The same simulation tools also work inside a web page, as an assistant panel beside the 3D view or the layout editor, through a model call you supply (no SDK, no key in the library). Changes the model proposes wait for the user to accept them. See [assistant.md](assistant.md).

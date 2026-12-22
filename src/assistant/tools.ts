@@ -62,13 +62,13 @@ export const SIMULATION_TOOL_DEFS: readonly AssistantTool[] = [
   },
   {
     name: 'run_scenario',
-    description: 'Run a scenario headless and return its KPIs, every counter, and the busiest parts (utilisation over the measured period). Deterministic.',
+    description: 'Run a scenario headless and return its KPIs, every counter, and the busiest parts (utilisation over the measured period), with `warnings` from building and running it. Deterministic.',
     parameters: { type: 'object', properties: { ...scenarioArg, ...runArgs, ...warmupArg, ...streamsArg, top: { type: 'integer', description: 'How many of the busiest parts to list. Default 8.' } } },
   },
   {
     name: 'check_scenario',
     description:
-      "Run a scenario from time 0 and apply sanity checks: loads conserved, Little's law, keeping up (no growing backlog), no dropped arrivals, utilisation within 0–100%, finite KPIs, every sink reached, no station removing the loads it finishes (no output), fleet vehicles not mostly waiting for each other's lanes. Run it after building or editing a scenario, before quoting results.",
+      "Run a scenario from time 0 and apply sanity checks: loads conserved, Little's law, keeping up (no growing backlog), no dropped arrivals, utilisation within 0–100%, finite KPIs, every sink reached, no station removing the loads it finishes (no output), fleet vehicles not mostly waiting for each other's lanes nor locking up, and any warning the run raised. Run it after building or editing a scenario, before quoting results.",
     parameters: { type: 'object', properties: { ...scenarioArg, ...runArgs } },
   },
   {
@@ -136,6 +136,11 @@ export function checkToolArguments(name: string, args: unknown): Record<string, 
 }
 
 const RANK: Record<string, number> = { pass: 0, skip: 0, warn: 1, fail: 2 };
+/** Build-time warnings, then each distinct warning the run raised (`sim.warnings`) that is not among them. */
+function withRunWarnings(built: readonly string[], sim: Simulation): string[] {
+  return [...built, ...sim.warnings.filter((w) => !built.includes(w))];
+}
+
 const round = (x: number): number => (Number.isFinite(x) ? Math.round(x * 1000) / 1000 : x);
 
 function scenarioOf(a: Record<string, unknown>, name = 'scenario'): unknown {
@@ -211,6 +216,8 @@ const handlers: Record<SimulationToolName, Handler> = {
     const spec = checked(scenarioOf(a), a.streams);
     const t0 = now();
     const m = measure(spec, a, limits);
+    // Build-time warnings, then those the run raised (a fleet that locked up, say), each once.
+    const warnings = withRunWarnings(m.built.warnings, m.sim);
     return {
       scenario: spec.name ?? null,
       seed: m.sim.seed,
@@ -221,7 +228,7 @@ const handlers: Record<SimulationToolName, Handler> = {
       kpis: Object.fromEntries(Object.entries(m.kpis).map(([k, v]) => [k, round(v)])),
       busiest: m.busiest.slice(0, (a.top as number | undefined) ?? 8).map((b) => ({ id: b.id, busy: round(b.busy) })),
       counters: m.counters,
-      ...(m.built.warnings.length ? { warnings: m.built.warnings } : {}),
+      ...(warnings.length ? { warnings } : {}),
     };
   },
   check_scenario: (a, limits) => {
@@ -242,6 +249,8 @@ const handlers: Record<SimulationToolName, Handler> = {
       else if ((RANK[c.status] ?? 0) > (RANK[checks[i]!.status] ?? 0)) checks[i] = c;
     }
     if (built.warnings.length) checks.push(...built.warnings.map((w) => ({ name: 'settings', status: 'warn', detail: w })));
+    // What the run itself warned about (sim.warnings: a fleet that locked up, say), each once.
+    checks.push(...withRunWarnings(built.warnings, sim).slice(built.warnings.length).map((w) => ({ name: 'run warning', status: 'warn', detail: w })));
     const worst = checks.some((c) => c.status === 'fail') ? 'fail' : checks.some((c) => c.status === 'warn') ? 'warn' : 'pass';
     return { status: worst, seed: sim.seed, simulated: sim.time, streams: sim.streamMode, checks, kpis: Object.fromEntries(Object.entries(kpis).map(([k, v]) => [k, round(v)])) };
   },

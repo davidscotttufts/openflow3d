@@ -337,6 +337,31 @@ export function sanityChecks(sim: Simulation, monitor: FlowMonitor, kpis?: Recor
         : { name: 'fleet traffic', status: 'pass', detail: 'Vehicles rarely waited for each other.', values: fleetValues },
     );
 
+  // Fleet lockups: vehicles on their way to a pickup or drop-off that none got
+  // closer to for `deadlockAfter` seconds (`<fleet>.deadlocks`), which the fleet
+  // then untangled. Usually lanes used both ways, so vehicles meet head-on.
+  // Locked-up vehicles count as busy and queue rather than wait per move, so
+  // "fleet traffic" can stay quiet while busy shares and travel times are inflated.
+  const lockups: string[] = [];
+  const lockupValues: Record<string, number> = {};
+  for (const n of sim.nodes) {
+    if (!(n instanceof Fleet)) continue;
+    const d = sim.metrics.count(`${n.id}.deadlocks`);
+    lockupValues[`${n.id}.deadlocks`] = d;
+    if (d > 0) lockups.push(`${n.id}: vehicles locked up ${d.toLocaleString('en-US')} time${d > 1 ? 's' : ''} (none got closer to its goal for ${n.deadlockAfter} s)`);
+  }
+  if (Object.keys(lockupValues).length)
+    out.push(
+      lockups.length
+        ? {
+            name: 'fleet lockups',
+            status: 'warn',
+            detail: `${lockups.join('; ')}. Lanes are two-way unless marked "one-way", so vehicles going opposite ways on one meet head-on and wait or lock up; busy shares and travel times include that time. For vehicles that pass each other, use a loop of one-way lanes (out on one, back on the other) or two parallel lanes, with homes off the through lanes.`,
+            values: lockupValues,
+          }
+        : { name: 'fleet lockups', status: 'pass', detail: 'No fleet locked up.', values: lockupValues },
+    );
+
   // A station a track hands loads to should be at that track's end: loads jump
   // the gap otherwise (a station drawn along a line it is not connected to).
   const gaps: string[] = [];
