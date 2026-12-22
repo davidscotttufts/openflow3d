@@ -7118,6 +7118,9 @@
       "warnings: string[]",
       "yards: TruckYard[]"
     ],
+    "calibrateSite": [
+      "(site: Site, vars: readonly DecisionVariable[], targets: readonly CalibrationTarget[], opts?: CalibrateOptions) => Calibration"
+    ],
     "Chance": [
       "high: number",
       "low: number",

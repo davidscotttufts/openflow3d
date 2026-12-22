@@ -51,3 +51,23 @@ describe('fitDistribution: gaps of exactly 0 from batch-logged events', () => {
     expect(fitDistribution([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]).warnings).toEqual([]);
   });
 });
+
+describe('readEventLog: day-first slash dates (31/12/2026 07:42)', () => {
+  const csv = (...dates: string[]) => ['case;activity;timestamp', ...dates.map((d, i) => `o${i};created;${d}`)].join('\n');
+
+  it('reads the whole column day-first when one date can only be day-first', () => {
+    // 05/01 is 5 January here, not 1 May: 19/01 shows the column is day-first.
+    const ev = readEventLog(csv('05/01/2023 07:42', '06/01/2023 07:42', '19/01/2023 07:43'));
+    expect(ev.map((e) => e.t)).toEqual([0, 86400, 14 * 86400 + 60]);
+  });
+
+  it('keeps month-first when the dates say so, or when every date fits either way', () => {
+    expect(readEventLog(csv('01/05/2023 07:42', '01/19/2023 07:42')).map((e) => e.t)).toEqual([0, 14 * 86400]);
+    // Ambiguous throughout: read month-first, as before (1 May and 1 June).
+    expect(readEventLog(csv('05/01/2023', '06/01/2023')).map((e) => e.t)).toEqual([0, 31 * 86400]);
+  });
+
+  it('a column with both orders is an error naming the lines', () => {
+    expect(() => readEventLog(csv('19/01/2023 07:42', '01/19/2023 07:42'))).toThrow(/mix day-first \(line 2\) and month-first \(line 3\)/);
+  });
+});
