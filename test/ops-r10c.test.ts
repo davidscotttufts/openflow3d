@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { Crew, Simulation, Sink, vec3 } from '../src/core/index.js';
 import type { Order } from '../src/core/index.js';
 import { ManagedFleet, PickArea, applyChanges, compareSites, planAgainstActual } from '../src/operations/index.js';
+import { breathe } from './helpers/yielding.js';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Loose = any;
@@ -80,17 +81,21 @@ it('compareSites gives arrivals and process times their own random streams unles
   expect(plain).not.toEqual(base('shared'));
 });
 
-it('planAgainstActual books the orders promised to a truck, wherever they ship', () => {
+it('planAgainstActual books the orders promised to a truck, wherever they ship', async () => {
   // plan-actual.ts: counting orders by the truck they went on (r.truck), not the one promised (r.promised),
   // took the orders that missed a truck off its booking. The bookings must not depend on how the day goes.
   const s = read('ship-waves');
   const o = read('ship-waves-operations');
+  // With a 20 s setup a tour (the default until it became 180 s). With 180 s and one picker, so many orders miss
+  // their truck and move to later ones that 73 orders, not 28, find no truck with room and are never promised one.
+  for (const p of o.pickAreas) p.setupTime = 20;
   const booked = (pickers: number) => {
     s.nodes.find((n: Loose) => n.id === 'pickers').size = pickers;
     return planAgainstActual(s, o, { seeds: [1], every: 3600 }).points.map((p) => p.booked);
   };
   const enough = booked(5);
   expect(enough.at(-1)).toBe(407);
+  await breathe(); // lets the test worker answer between the two runs (seconds of work under load)
   // One picker: many orders miss their truck.
   expect(booked(1)).toEqual(enough);
 }, 60_000);
