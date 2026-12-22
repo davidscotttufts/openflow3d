@@ -43,10 +43,16 @@ import { tryChanges } from '../dist/operations/try-changes.js';
 import { findProblems } from '../dist/operations/find-problems.js';
 import { maintenanceCalendar } from '../dist/operations/maintenance.js';
 import { whyLate } from '../dist/operations/why-late.js';
+import { delayImpact } from '../dist/operations/delay-impact.js';
+import { describeChange } from '../dist/operations/change-text.js';
 import { workByHour } from '../dist/operations/work-by-hour.js';
 import { assertOperations, validateOperations } from '../dist/operations/validate.js';
 import { DEFAULT_DELIVERY_TIMING, LoadPlanError, checkDelivery, deliveryCsv, improveLoadPlan, loadPlanFromCsv, simulateDelivery, validateLoadPlan } from '../dist/delivery/index.js';
 import { EnergyModelError, energyCSV, energyOfScenario, energyOptionsFromFile } from '../dist/energy/index.js';
+import { CapacityCurveError, ForecastError, capacityCurve, capacityCurveCsv, capacityCurveFile, capacityCurveJson, capacityPlanCsv, curveWorkers, planCapacity, readCapacityCurve, readDemandForecast } from '../dist/network/index.js';
+import { nodeWorker } from '../dist/worker/index.js';
+import { fromAas, fromNgsiLd, toAas, toNgsiLd } from '../dist/interop/index.js';
+import { ComposeError, composeScenario, mergeScenarios } from '../dist/compose/index.js';
 import { GENERIC_LIBRARY, recordsFor, recordsIn } from './equipment-library.mjs';
 import { FlowMonitor, conservation, conservationLine, proofReport, proveScenario, sanityChecks, sizeLine, verifyProof } from '../dist/ai/index.js';
 import { DRACO_PAGE, HEAT_KINDS, LIGHTING_PRESETS, buildOpenwopViewer, buildScenePage } from './build-scene.mjs';
@@ -87,6 +93,9 @@ Usage:
   openflow3d why-late <scenario.json> --operations ops.json [--truck id] [--seed n] [--seeds 1-10] [--duration s] [--no-fixes] [--json]
                                the steps that made a truck late (default: the latest one) and the trucks before it that did, what
                                waited because of it, and the smallest changes that get it away in time (docs/operations.md)
+  openflow3d delay-impact <scenario.json> --operations ops.json --truck id (--delay 30m | --arrives 7:30) [--seeds 1-10] [--duration s] [--no-fixes] [--json]
+                               "what if this truck is late?": doors, waits, slipped orders and every later departure, as it is
+                               and with the truck late, with the same luck; and the smallest fix tried (docs/operations.md)
   openflow3d try-changes <scenario.json> --changes plans.json [--operations ops.json] [--duration s] [--seeds 1-10] [--json]
                                "what if": one more forklift from 17:00, a shift moved, a truck cancelled; the site as it is
                                against each plan, with the same luck, so the difference is the change (docs/operations.md)
@@ -130,6 +139,19 @@ Usage:
                                a summary; -o writes the messages as JSON lines for examples/live/replay.mjs, else without
                                --scenario they are printed; --speed runs the model that much faster than the clock (for a
                                simulated PLC run faster too); --replay plays recorded OPC UA PubSub messages instead of a broker
+  openflow3d export-aas [records.json | scenario.json] [-o aas.json] [--equipment library] [--id-base iri]
+                               equipment records as an Asset Administration Shell environment (AAS 3.0 JSON): a shell
+                               per record with Identification and TechnicalData submodels, units in concept
+                               descriptions; a scenario gives the records its equipment notes name (from --equipment,
+                               else the generic library); no file: the whole library; --id-base: where the ids start
+                               (default https://openflow3d.example/equipment/); without -o the JSON goes to stdout
+  openflow3d export-ngsi-ld [records.json | scenario.json] [-o entities.json] [--equipment library] [--scenario-id id]
+                               the same as NGSI-LD entities; a scenario gives its nodes, with what each leads into
+                               as connectsTo relationships, and the records its notes name (docs/interop.md)
+  openflow3d import-aas <aas.json> [-o records.json]
+  openflow3d import-ngsi-ld <entities.json> [-o records.json]
+                               the equipment records in an AAS environment or NGSI-LD entities, as a library file
+                               { "records": [...] } that equip and build take with --equipment
   openflow3d schema            print the scenario JSON Schema
   openflow3d deliver <plan.json|plan.csv> [--json] [--csv out.csv] [--access | --doors] [--rule above|rests-on]
                      [--timing] [--handle s] [--rehandle s] [--pallet-move s] [--tolerance m]
@@ -155,6 +177,35 @@ Usage:
                                output); --carbon and --price: one figure, or 24 comma-separated (one per hour of the
                                day from midnight), over the file's; --csv: one row per piece of equipment, and the
                                curve beside it in <name>.curve.csv
+  openflow3d compose <site.json> [-o scenario.json] [--json]
+                               one ordinary scenario from a site file: fragment files with named ports
+                               (beside the site file), each placed (at, rotate) under its own id prefix
+                               ("cell:pack") and joined port to port; ports that don't meet, unknown
+                               fragments or ports, ids used twice and fragments in a loop are errors
+                               (schema/compose-v1.json, docs/compose.md); without -o the scenario is printed
+  openflow3d merge <base.json> <ours.json> <theirs.json> [-o merged.json] [--prefer ours|theirs] [--json]
+                               merge two edits of one scenario (by id, field by field); every conflict is
+                               listed with its path and both values; with conflicts nothing is written and
+                               the exit code is 1, unless --prefer takes one side for each (still listed);
+                               a merged scenario that is not valid is written, listed and exits 1
+  openflow3d capacity <scenario.json> [--operations ops.json] --volumes 60,110,160 --levels 3,6,9 --target-time s
+                      [--staff crew-or-station] [--shifts shifts.json] [--service-level 0.95] [--seeds 1-3] [--duration s]
+                      [--warmup s] [--labour-cost per-hour] [--fixed-cost per-hour] [--currency EUR] [--workers n]
+                      [-o curve.json] [--csv curve.csv] [--json]
+                               the building's capacity curve for network planning: throughput, share done within
+                               --target-time, lead time (mean and 95th percentile), the busiest resource, labour hours
+                               and cost per unit, at each offered volume per hour × staffing level (× shift pattern),
+                               over the seeds with 95% intervals, and the knee of each level (docs/network.md);
+                               --staff: the crew (its size) or station (its places) to staff, default the only crew;
+                               several: --staff a,b --levels "a=3+b=2,a=6+b=2"; --shifts: [{ name, shifts }];
+                               costs are inputs and are marked so; -o and --csv: the facility capacity file
+                               (schema/capacity-curve-v1.json) a network-planning tool reads; --workers: run in parallel
+  openflow3d plan-capacity <scenario.json> [--operations ops.json] --forecast forecast.csv|json [--hours h]
+                           (--curve curve.json | --levels ... --target-time s [the capacity options])
+                           [--csv plan.csv] [--json]
+                               for each period of a demand forecast (period, volume, hours, mix:<kind> columns), the
+                               fewest people that keep up and meet the service level, from the curve (or one run at
+                               the forecast's volumes); --hours: operating hours of a period without its own
   openflow3d build <scenario.json> -o <scene.html> [--models models.json] [--title text] [--strings strings.json]
                    [--lighting daylight|studio|warehouse|flat] [--heat congestion|utilisation]
                    [--speed n] [--plan] [--dark] [--bottlenecks] [--budget KiB] [--strict] [--proof proof.json]
@@ -195,7 +246,7 @@ Errors are one line (or a list of scenario problems); --debug adds the stack tra
 
 const args = process.argv.slice(2);
 const cmd = args.shift();
-const COMMANDS = ['validate', 'run', 'check', 'compare', 'prove', 'verify', 'size', 'equip', 'schema', 'build', 'import', 'assets', 'models', 'deliver', 'energy', 'import-operations', 'forecast-trucks', 'plan-actual', 'handover', 'work-by-hour', 'try-changes', 'why-late', 'find-problems', 'maintenance', 'live-bridge', 'help'];
+const COMMANDS = ['validate', 'run', 'check', 'compare', 'prove', 'verify', 'size', 'equip', 'schema', 'build', 'import', 'assets', 'models', 'deliver', 'energy', 'compose', 'merge', 'import-operations', 'forecast-trucks', 'plan-actual', 'handover', 'work-by-hour', 'try-changes', 'why-late', 'delay-impact', 'find-problems', 'maintenance', 'live-bridge', 'help', 'export-aas', 'export-ngsi-ld', 'import-aas', 'import-ngsi-ld', 'capacity', 'plan-capacity'];
 if (cmd === '--version' || cmd === '-v' || cmd === 'version') {
   if (args.length) fail(`${cmd} takes no arguments (got ${args.join(' ')})`);
   // A clone of main prints the same version as the npm release it follows, but can do more: say which it is.
@@ -218,7 +269,7 @@ const setFlag = (key, value) => {
   if (key in flags) fail(`--${key === 'out' ? 'o' : key} is given twice; give it once`);
   flags[key] = value;
 };
-const KNOWN = new Set([...BOOL, 'out', 'duration', 'seed', 'every', 'csv', 'history', 'states', 'activities', 'arrivals', 'models', 'title', 'strings', 'lighting', 'heat', 'speed', 'budget', 'target', 'scale', 'process', 'rate', 'conveyor-layer', 'station-layer', 'simplify', 'seeds', 'warmup', 'ids', 'scenario', 'units', 'up', 'streams', 'reference', 'equipment', 'proof', 'demand', 'max-utilisation', 'max-stations', 'hours', 'page', 'use', 'ledger', 'handle', 'rehandle', 'pallet-move', 'tolerance', 'rule', 'support-tolerance', 'cinema', 'assets', 'operations', 'trucks', 'orders', 'start', 'docks', 'area', 'now', 'ahead', 'until', 'changes', 'truck', 'jobs', 'days', 'model', 'carbon', 'price', 'map', 'controller-map', 'mode', 'replay', 'modbus', 'mqtt']);
+const KNOWN = new Set([...BOOL, 'out', 'duration', 'seed', 'every', 'csv', 'history', 'states', 'activities', 'arrivals', 'models', 'title', 'strings', 'lighting', 'heat', 'speed', 'budget', 'target', 'scale', 'process', 'rate', 'conveyor-layer', 'station-layer', 'simplify', 'seeds', 'warmup', 'ids', 'scenario', 'units', 'up', 'streams', 'reference', 'equipment', 'proof', 'demand', 'max-utilisation', 'max-stations', 'hours', 'page', 'use', 'ledger', 'handle', 'rehandle', 'pallet-move', 'tolerance', 'rule', 'support-tolerance', 'cinema', 'assets', 'operations', 'trucks', 'orders', 'start', 'docks', 'area', 'now', 'ahead', 'until', 'changes', 'truck', 'delay', 'arrives', 'jobs', 'days', 'model', 'carbon', 'price', 'map', 'controller-map', 'mode', 'replay', 'modbus', 'mqtt', 'prefer', 'id-base', 'scenario-id', 'volumes', 'levels', 'staff', 'shifts', 'target-time', 'service-level', 'labour-cost', 'fixed-cost', 'currency', 'workers', 'forecast', 'curve']);
 // An option's value is the next argument, unless that is another option: `--csv --json` is --csv without
 // its value (an error), not a file named "--json".
 const valueAfter = (i, name) => (args[i + 1] === undefined || args[i + 1].startsWith('--') ? fail(`${name} needs a value${name === '-o' ? ' (the file to write)' : ''}`) : args[i + 1]);
@@ -249,6 +300,7 @@ const FOR = {
   'find-problems': ['operations', 'duration', 'seed', 'streams', 'json'],
   'why-late': ['operations', 'truck', 'duration', 'seed', 'seeds', 'no-fixes', 'json'],
   'try-changes': ['operations', 'changes', 'duration', 'seeds', 'json'],
+  'delay-impact': ['operations', 'truck', 'delay', 'arrives', 'duration', 'seeds', 'no-fixes', 'json'],
   'work-by-hour': ['operations', 'duration', 'every', 'seeds', 'json'],
   'import-operations': ['operations', 'trucks', 'orders', 'out', 'start', 'docks', 'area', 'json', 'strict'],
   compare: ['operations', 'duration', 'seed', 'seeds', 'warmup', 'streams', 'json'],
@@ -256,8 +308,16 @@ const FOR = {
   verify: ['operations', 'proof', 'equipment', 'quick'],
   size: ['demand', 'process', 'out', 'proof', 'page', 'max-utilisation', 'max-stations', 'hours', 'json'],
   equip: ['use', 'out', 'equipment', 'list'],
+  compose: ['out', 'json'],
+  merge: ['out', 'prefer', 'json'],
+  'export-aas': ['out', 'equipment', 'id-base'],
+  'export-ngsi-ld': ['out', 'equipment', 'scenario-id'],
+  'import-aas': ['out'],
+  'import-ngsi-ld': ['out'],
   energy: ['operations', 'model', 'seed', 'duration', 'streams', 'every', 'carbon', 'price', 'json', 'csv'],
   'live-bridge': ['map', 'controller-map', 'scenario', 'mode', 'seed', 'duration', 'speed', 'out', 'modbus', 'mqtt', 'replay', 'json'],
+  capacity: ['operations', 'volumes', 'levels', 'staff', 'shifts', 'target-time', 'service-level', 'seeds', 'duration', 'warmup', 'streams', 'labour-cost', 'fixed-cost', 'currency', 'workers', 'out', 'csv', 'json'],
+  'plan-capacity': ['operations', 'forecast', 'hours', 'curve', 'levels', 'staff', 'shifts', 'target-time', 'service-level', 'seeds', 'duration', 'warmup', 'streams', 'labour-cost', 'fixed-cost', 'currency', 'workers', 'csv', 'json'],
   deliver: ['json', 'csv', 'access', 'doors', 'rule', 'timing', 'improve', 'out', 'handle', 'rehandle', 'pallet-move', 'tolerance', 'support-tolerance'],
   schema: [],
   build: ['operations', 'cinema', 'assets', 'proof', 'equipment', 'out', 'models', 'title', 'strings', 'lighting', 'heat', 'speed', 'plan', 'dark', 'bottlenecks', 'budget', 'strict', 'target'],
@@ -273,9 +333,9 @@ if (FOR[usedBy])
   for (const k of Object.keys(flags))
     if (k !== 'debug' && !FOR[usedBy].includes(k)) fail(`--${k === 'out' ? 'o' : k} does not apply to ${usedBy}${k === 'every' ? ' (it sets the --csv interval of run)' : ''} (see openflow3d --help)`);
 // Flags that must be > 0 (not just ≥ 0), and upper bounds.
-const POSITIVE = new Set(['duration', 'every', 'scale', 'budget', 'speed', 'simplify', 'demand', 'max-utilisation', 'max-stations', 'hours']);
+const POSITIVE = new Set(['duration', 'every', 'scale', 'budget', 'speed', 'simplify', 'demand', 'max-utilisation', 'max-stations', 'hours', 'target-time', 'service-level', 'workers']);
 // --scale is metres per drawing unit (import) or the model's scale (models add): micrometres to 10 km either way.
-const MAX = { tolerance: 0.1, 'support-tolerance': 0.1, handle: 86_400, rehandle: 86_400, 'pallet-move': 86_400, duration: SCENARIO_LIMITS.maxDuration, seed: SCENARIO_LIMITS.maxSeed, simplify: 1, rate: SCENARIO_LIMITS.maxRate, scale: 10_000, warmup: SCENARIO_LIMITS.maxDuration, every: SCENARIO_LIMITS.maxDuration, process: SCENARIO_LIMITS.maxDuration };
+const MAX = { tolerance: 0.1, 'support-tolerance': 0.1, handle: 86_400, rehandle: 86_400, 'pallet-move': 86_400, duration: SCENARIO_LIMITS.maxDuration, seed: SCENARIO_LIMITS.maxSeed, simplify: 1, rate: SCENARIO_LIMITS.maxRate, scale: 10_000, warmup: SCENARIO_LIMITS.maxDuration, every: SCENARIO_LIMITS.maxDuration, process: SCENARIO_LIMITS.maxDuration, 'target-time': SCENARIO_LIMITS.maxDuration, 'service-level': 1, workers: 64 };
 const MIN = { scale: 0.000001 };
 /** A plain decimal number ("12", "0.5", "1e3"); not hex, binary, octal, "Infinity" or blank, which Number() would take. */
 const DECIMAL = /^[+]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?$/;
@@ -293,7 +353,7 @@ const num = (k) => {
   return v;
 };
 // Every number given is checked now, whether or not this run reads it.
-for (const k of ['duration', 'seed', 'every', 'budget', 'speed', 'scale', 'process', 'rate', 'simplify', 'warmup', 'demand', 'max-utilisation', 'max-stations', 'hours', 'handle', 'rehandle', 'pallet-move', 'tolerance', 'support-tolerance']) num(k);
+for (const k of ['duration', 'seed', 'every', 'budget', 'speed', 'scale', 'process', 'rate', 'simplify', 'warmup', 'demand', 'max-utilisation', 'max-stations', 'hours', 'handle', 'rehandle', 'pallet-move', 'tolerance', 'support-tolerance', 'target-time', 'service-level', 'labour-cost', 'fixed-cost', 'workers']) num(k);
 if (flags.every !== undefined && flags.csv === undefined && cmd !== 'work-by-hour' && cmd !== 'energy') fail('--every sets how often --csv records the KPIs; give --csv too');
 if (flags.target !== undefined && flags.target !== 'openwop-plugin') fail(`--target must be openwop-plugin, not "${flags.target}" (leave it out for a scene page)`);
 
@@ -907,6 +967,74 @@ switch (cmd) {
     console.log(`${flags.out}: ${applied.scenario.equipment.length} node${applied.scenario.equipment.length === 1 ? '' : 's'} set from equipment records (${applied.changes.length} value${applied.changes.length === 1 ? '' : 's'} changed). Prove it: openflow3d prove ${flags.out}`);
     break;
   }
+  case 'export-aas':
+  case 'export-ngsi-ld': {
+    const aas = cmd === 'export-aas';
+    const syntax = `${cmd} [records.json | scenario.json] [-o out.json] [--equipment library]${aas ? ' [--id-base iri]' : ' [--scenario-id id]'}`;
+    if (files.length > 1) usage(`give at most one file, not ${files.length}`, syntax);
+    noClobber([['the input', files[0]], ['--equipment', flags.equipment ?? GENERIC_LIBRARY]], [['-o', flags.out]]);
+    const raw = files.length ? read(files[0]) : undefined;
+    const scenario = raw && typeof raw === 'object' && Array.isArray(raw.nodes) ? raw : undefined;
+    if (raw !== undefined && !scenario && flags.equipment) fail(`--equipment goes with a scenario (or alone, for a whole library); ${files[0]} holds records`);
+    if (flags['scenario-id'] !== undefined && !scenario) fail('--scenario-id goes with a scenario file');
+    let records;
+    if (raw === undefined) records = equipmentLibrary();
+    else if (!scenario) {
+      records = recordsIn(raw);
+      if (!records) fail(`${files[0]}: neither a scenario (no "nodes") nor equipment records (a list, { "records": [...] } or one record)`);
+    }
+    let out;
+    try {
+      if (scenario) {
+        const named = Array.isArray(scenario.equipment) && scenario.equipment.length > 0;
+        const lib = named || flags.equipment ? equipmentLibrary() : undefined;
+        const { used, missing } = lib ? recordsFor(scenario, lib) : { used: [], missing: [] };
+        if (aas) {
+          if (!named) fail(`${files[0]}: the scenario names no equipment records; set nodes from records first (openflow3d equip), or give a records file`);
+          if (missing.length) fail(`${files[0]}: equipment records not in ${flags.equipment ?? 'the generic library'}: ${missing.join('; ')}; give their library with --equipment`);
+          out = toAas(used, { idBase: flags['id-base'] });
+        } else {
+          for (const m of missing) console.warn(`openflow3d: ${files[0]}: equipment record ${m} is not in ${flags.equipment ?? 'the generic library'}; its relationship is written, the record is not`);
+          out = toNgsiLd(scenario, { ...(used.length && { records: used }), ...(flags['scenario-id'] !== undefined && { scenarioId: flags['scenario-id'] }) });
+        }
+      } else out = aas ? toAas(records, { idBase: flags['id-base'] }) : toNgsiLd(records);
+    } catch (e) {
+      fail(`${files[0] ?? flags.equipment ?? 'the generic library'}: ${e.message}`);
+    }
+    const text = `${JSON.stringify(out, null, 2)}\n`;
+    if (!flags.out) {
+      process.stdout.write(text, () => process.exit(0));
+      await new Promise(() => {});
+    }
+    writeFileSync(flags.out, text);
+    if (aas) console.log(`${flags.out}: ${out.assetAdministrationShells.length} shell${out.assetAdministrationShells.length === 1 ? '' : 's'}, ${out.submodels.length} submodels and ${out.conceptDescriptions.length} concept descriptions (AAS 3.0 JSON)`);
+    else {
+      const n = (t) => out.filter((e) => e.type === t).length;
+      const records = n('EquipmentRecord');
+      console.log(`${flags.out}: ${out.length} NGSI-LD entities${scenario ? ` (${scenario.nodes.length} node${scenario.nodes.length === 1 ? '' : 's'}, ${records} equipment record${records === 1 ? '' : 's'})` : ''}`);
+    }
+    break;
+  }
+  case 'import-aas':
+  case 'import-ngsi-ld': {
+    const syntax = `${cmd} <${cmd === 'import-aas' ? 'aas' : 'entities'}.json> [-o records.json]`;
+    if (files.length !== 1) usage(`give one file${files.length ? `, not ${files.length}` : ''}`, syntax);
+    noClobber([['the input', files[0]]], [['-o', flags.out]]);
+    let records;
+    try {
+      records = (cmd === 'import-aas' ? fromAas : fromNgsiLd)(read(files[0]));
+    } catch (e) {
+      fail(`${files[0]}: ${e.message}`);
+    }
+    const text = `${JSON.stringify({ records }, null, 2)}\n`;
+    if (!flags.out) {
+      process.stdout.write(text, () => process.exit(0));
+      await new Promise(() => {});
+    }
+    writeFileSync(flags.out, text);
+    console.log(`${flags.out}: ${records.length} equipment record${records.length === 1 ? '' : 's'} (${records.map((r) => r.id).join(', ')}). Use them: openflow3d equip <scenario.json> --equipment ${flags.out} --use "node=record" -o <out.json>`);
+    break;
+  }
   case 'compare': {
     if (files.length < 2) usage(`give two or more scenario files (a baseline and at least one variant), not ${files.length}`, 'compare <a.json> <b.json>... [--seeds 1-10]');
     // One operations file for all of them, or one for each, in the same order.
@@ -1413,6 +1541,72 @@ switch (cmd) {
     }
     break;
   }
+  case 'delay-impact': {
+    const syntax = 'delay-impact <scenario.json> --operations ops.json --truck id --delay 30m';
+    if (files.length !== 1) usage(`give one scenario file${files.length ? `, not ${files.length}` : ''}`, syntax);
+    if (!flags.operations) usage('give --operations, the file with the booked trucks', syntax);
+    if (!flags.truck) usage('give --truck, the booked truck that is late', syntax);
+    if ((flags.delay === undefined) === (flags.arrives === undefined)) usage('give --delay (such as 30m, 1h or 1800 seconds) or --arrives (such as 7:30), one of them', syntax);
+    /** 1800, 1800s, 30m, 30min, 1.5h: seconds. */
+    const span = (v) => {
+      const m = /^(\d+(?:\.\d+)?)(s|m|min|h)?$/.exec(String(v).trim());
+      if (!m) fail(`--delay must be seconds or a time such as 30m or 1h, not "${v}"`);
+      return Number(m[1]) * ({ m: 60, min: 60, h: 3600 }[m[2]] ?? 1);
+    };
+    /** 7:30 (hours and minutes of simulated time, past 24 for the next day) or seconds. */
+    const at = (v) => {
+      const m = /^(\d+):([0-5]\d)$/.exec(String(v).trim());
+      if (m) return Number(m[1]) * 3600 + Number(m[2]) * 60;
+      if (!DECIMAL.test(String(v))) fail(`--arrives must be a time such as 7:30, or seconds, not "${v}"`);
+      return Number(v);
+    };
+    const r = delayImpact(read(files[0]), operationsFlag(), {
+      truck: flags.truck,
+      ...(flags.delay !== undefined ? { delay: span(flags.delay) } : { arrives: at(flags.arrives) }),
+      duration: num('duration'),
+      seeds: flags.seeds === undefined ? undefined : seedList(flags.seeds),
+      fixes: !flags['no-fixes'],
+    });
+    if (flags.json) {
+      console.log(JSON.stringify(r, null, 2));
+      break;
+    }
+    const clock = (t) => (t === undefined ? '-' : `${Math.floor(Math.round(t / 60) / 60)}:${String(Math.round(t / 60) % 60).padStart(2, '0')}`);
+    const mins = (s) => `${s >= 0 ? '+' : '-'}${Math.round(Math.abs(s) / 60)} min`;
+    const pct = (c) => `${Math.round(c.share * 100)}%`;
+    const table = (rows) => {
+      const w = rows[0].map((_, c) => Math.max(...rows.map((y) => y[c].length)));
+      for (const y of rows) console.log(`  ${y.map((c, i) => (i ? c.padStart(w[i]) : c.padEnd(w[i]))).join('  ').trimEnd()}`);
+    };
+    const n = r.seeds.length;
+    console.log(`${n} pairs of runs with the same luck, as it is and with ${r.truck} late; times are hours and minutes of simulated time.\n`);
+    for (const line of r.summary) console.log(line);
+    console.log('\nDoors');
+    table([['', 'Truck at it (min)', 'With the delay', 'Difference', `${r.truck} there`], ...r.doors.map((d) => [d.door, String(Math.round(d.busy.base.mean / 60)), String(Math.round(d.busy.variant.mean / 60)), `${mins(d.busy.diff.mean)}${d.busy.significant ? ' *' : ''}`, `${d.delayed.before} -> ${d.delayed.after} of ${n}`])]);
+    if (r.waited.length) {
+      console.log('\nWaited for a door a minute or more');
+      table([['', 'Door', 'Runs', 'Mean wait (min)', 'Only with the delay'], ...r.waited.map((w) => [w.truck, w.door ?? '-', `${w.before.runs} -> ${w.after.runs}`, `${Math.round(w.before.mean / 60)} -> ${Math.round(w.after.mean / 60)}`, w.new ? `${w.new} runs` : ''])]);
+    }
+    if (r.teams.length) {
+      console.log('\nWork waits for (mean seconds a task)');
+      table([['', 'As it is', 'With the delay', 'Difference'], ...r.teams.map((t) => [t.team, fmt(t.wait.base.mean), fmt(t.wait.variant.mean), `${t.wait.diff.mean >= 0 ? '+' : ''}${fmt(t.wait.diff.mean)}${t.wait.significant ? ' *' : ''}`])]);
+    }
+    if (r.orders) {
+      console.log(`\nOrders late a run: ${fmt(r.orders.late.base.mean)} -> ${fmt(r.orders.late.variant.mean)} (lines ${fmt(r.orders.lines.base.mean)} -> ${fmt(r.orders.lines.variant.mean)}); not on their truck: ${fmt(r.orders.missed.base.mean)} -> ${fmt(r.orders.missed.variant.mean)}`);
+      if (r.orders.slipped.length) table([['Order', 'Lines', 'Truck', 'Ship by', 'Late (runs)', 'Not on it (runs)', 'Goes on'], ...r.orders.slipped.slice(0, 12).map((o) => [o.order, String(o.lines), o.promised, clock(o.shipBy), `${o.late.before} -> ${o.late.after}`, `${o.missed.before} -> ${o.missed.after}`, o.truck ?? 'no truck'])]);
+      if (r.orders.slipped.length > 12) console.log(`  and ${r.orders.slipped.length - 12} more (--json lists them all)`);
+    }
+    console.log('\nNext loading schedule');
+    const d = r.delayed;
+    const row = (id, x, leaveBy, late) => [id, clock(leaveBy), clock(x.before.mean), clock(x.after.mean), `${mins(x.diff.mean)} ± ${Math.round((Number.isFinite(x.diff.half) ? x.diff.half : 0) / 60)}`, `${pct(late.before)} -> ${pct(late.after)}`];
+    table([['', 'Leave by', 'Leaves', 'With the delay', 'Difference', 'Late'], row(`${d.truck} (late)`, d.left, d.leaveBy, d.late), ...r.departures.map((x) => row(x.truck, x.left, x.leaveBy, x.late))]);
+    if (r.chain.length) console.log(`\nKnock-on: ${r.chain.map((c) => `${c.by} held up ${c.truck} at ${c.door} (${c.runs} of ${n} runs, ${Math.round(c.later / 60)} min)`).join('; ')}`);
+    if (r.fixes.length) {
+      console.log(`\nChanges that help, the smallest of each kind (${r.tried.length} tried; each checked on every seed). Other trucks late a run:`);
+      for (const f of r.fixes) console.log(`  ${describeChange(f.change)}: ${fmt(f.othersLate.before)} as it is, ${fmt(f.othersLate.delayed)} with the delay, ${fmt(f.othersLate.after)} with this${f.back ? '' : ' (not back)'}`);
+    }
+    break;
+  }
   case 'try-changes': {
     const syntax = 'try-changes <scenario.json> --changes plans.json [--operations ops.json] [--seeds 1-10]';
     if (files.length !== 1) usage(`give one scenario file${files.length ? `, not ${files.length}` : ''}`, syntax);
@@ -1588,6 +1782,156 @@ switch (cmd) {
     if (flags.csv) console.log(`Equipment → ${flags.csv}; power curve → ${curveCsv}`);
     break;
   }
+  case 'capacity':
+  case 'plan-capacity': {
+    const plan = cmd === 'plan-capacity';
+    const syntax = plan
+      ? 'plan-capacity <scenario.json> [--operations ops.json] --forecast forecast.csv (--curve curve.json | --levels 3,6,9 --target-time s)'
+      : 'capacity <scenario.json> [--operations ops.json] --volumes 60,110,160 --levels 3,6,9 --target-time s';
+    if (files.length !== 1) usage(`give one scenario file${files.length ? `, not ${files.length}` : ''}`, syntax);
+    if (flags.csv !== undefined && !/\.csv$/i.test(flags.csv)) fail(`--csv must name a .csv file, not "${flags.csv}"`);
+    noClobber([['the scenario', files[0]], ['--operations', flags.operations], ['--shifts', flags.shifts], ['--forecast', flags.forecast], ['--curve', flags.curve]], [['-o', flags.out], ['--csv', flags.csv]]);
+    const spec = read(files[0]);
+    const ops = operationsFlag();
+    const issues = issuesOf(spec, ops);
+    if (issues.length) fail(issues.map((i) => `${i.path}: ${i.message}`).join('\n'));
+    const site = ops === undefined ? spec : { scenario: spec, operations: ops };
+    const list = (k) => {
+      const parts = flags[k].split(',').map((x) => x.trim());
+      if (!parts.every((x) => DECIMAL.test(x))) fail(`--${k} must be comma-separated numbers, not "${flags[k]}"`);
+      return parts.map(Number);
+    };
+    // The options of a curve, from the flags; undefined when none are given.
+    const curveFlags = () => {
+      if (flags.levels === undefined) usage('give --levels: the people to try, e.g. 3,6,9', syntax);
+      if (flags['target-time'] === undefined) usage('give --target-time: the seconds an order or load should be done within', syntax);
+      const staff = flags.staff === undefined ? undefined : flags.staff.split(',').map((x) => x.trim());
+      if (staff?.some((x) => !x)) fail(`--staff must be ids separated by commas, not "${flags.staff}"`);
+      let levels;
+      if (/=/.test(flags.levels)) {
+        levels = flags.levels.split(',').map((l) =>
+          Object.fromEntries(
+            l.split('+').map((part) => {
+              const m = /^\s*([^=]+?)\s*=\s*(\d+)\s*$/.exec(part);
+              if (!m) fail(`--levels: "${l}" must be id=people joined by +, e.g. "pickers=6+pack=2"`);
+              return [m[1], Number(m[2])];
+            }),
+          ),
+        );
+      } else levels = list('levels');
+      if (flags['fixed-cost'] !== undefined && flags['labour-cost'] === undefined) fail('--fixed-cost goes with --labour-cost');
+      if (flags.currency !== undefined && flags['labour-cost'] === undefined) fail('--currency goes with --labour-cost');
+      const seeds = flags.seeds === undefined ? undefined : seedList(flags.seeds);
+      const opts = {
+        staffing: { ...(staff && { target: staff.length === 1 ? staff[0] : staff }), levels },
+        targetTime: num('target-time'),
+        ...(flags.shifts !== undefined && { shifts: read(flags.shifts) }),
+        ...(flags['service-level'] !== undefined && { serviceLevel: num('service-level') }),
+        ...(seeds && { seeds }),
+        ...(flags.duration !== undefined && { duration: num('duration') }),
+        ...(flags.warmup !== undefined && { warmup: num('warmup') }),
+        ...(streamsFlag() && { streams: streamsFlag() }),
+        ...(flags['labour-cost'] !== undefined && {
+          costs: { labourPerHour: num('labour-cost'), ...(flags['fixed-cost'] !== undefined && { fixedPerHour: num('fixed-cost') }), ...(flags.currency !== undefined && { currency: flags.currency }) },
+        }),
+      };
+      return opts;
+    };
+    let pool;
+    const workers = num('workers');
+    if (workers !== undefined) {
+      if (!Number.isInteger(workers)) fail(`--workers must be a whole number, not ${flags.workers}`);
+      pool = curveWorkers(nodeWorker(new URL('../dist/network/worker.js', import.meta.url)), workers);
+    }
+    const fmtNum = (x, d = 1) => (x === null || x === undefined || !Number.isFinite(x) ? '–' : x.toFixed(d));
+    try {
+      if (!plan) {
+        if (flags.volumes === undefined) usage('give --volumes: the offered volumes per hour to try, e.g. 60,110,160', syntax);
+        const curve = await capacityCurve(site, { ...curveFlags(), volumes: list('volumes'), ...(pool && { run: pool.run }) });
+        const file = capacityCurveFile(curve);
+        if (flags.out) writeFileSync(flags.out, capacityCurveJson(file));
+        if (flags.csv) writeFileSync(flags.csv, capacityCurveCsv(file));
+        if (flags.json) {
+          console.log(JSON.stringify(file, null, 2));
+          break;
+        }
+        const m = file.metadata;
+        const money = m.costs ? ` ${m.costs.currency ?? ''}`.trimEnd() : '';
+        console.log(`${m.name ?? basename(files[0])}: capacity over ${m.seeds.length} seeds, ${m.duration - m.warmup} s measured each; unit: ${m.unit}; service: ${m.serviceLevel * 100}% within ${m.targetTime} s`);
+        const head = ['option', 'volume/h', 'done/h', '± 95%', 'service', 'lead s', 'p95 s', 'busiest', 'labour h/h', ...(m.costs ? [`cost/${m.unit}${money}`] : []), 'ok'];
+        const rows = file.rows.map((r) => [
+          r.option,
+          String(r.volume),
+          fmtNum(r.throughput),
+          r.throughputHigh === null ? '–' : fmtNum(r.throughputHigh - r.throughput),
+          `${(r.serviceLevel * 100).toFixed(1)}%`,
+          fmtNum(r.leadTimeMean, 0),
+          fmtNum(r.leadTimeP95, 0),
+          r.bindingResource ? `${r.bindingResource} ${(r.bindingUtilisation * 100).toFixed(0)}%` : '–',
+          fmtNum(r.labourHoursPerHour, 2),
+          ...(m.costs ? [fmtNum(r.costPerUnit, 2)] : []),
+          `${r.feasible ? MARK.pass : MARK.fail}${r.envelope ? ' *' : ''}`,
+        ]);
+        const w = head.map((h, i) => Math.max(h.length, ...rows.map((r) => r[i].length)));
+        console.log(`  ${head.map((h, i) => (i ? h.padStart(w[i]) : h.padEnd(w[i]))).join('  ')}`);
+        for (const r of rows) console.log(`  ${r.map((c, i) => (i ? c.padStart(w[i]) : c.padEnd(w[i]))).join('  ')}`);
+        console.log(`  ${MARK.pass} keeps up and meets service; * the fewest people that do at that volume`);
+        for (const o of curve.options) console.log(`  ${o.option}: knee ${o.knee ?? 'none'} per hour, at most ${fmtNum(o.capacity)} done per hour${o.binding ? `; then bound by ${o.binding}` : ''}`);
+        if (m.costs) console.log(`  costs are inputs: ${m.costs.labourPerHour} per paid hour${m.costs.fixedPerHour ? ` and ${m.costs.fixedPerHour} per hour fixed` : ''}`);
+        if (flags.out || flags.csv) console.log(`Facility capacity file → ${[flags.out, flags.csv].filter(Boolean).join(' and ')}`);
+        break;
+      }
+      if (flags.forecast === undefined) usage('give --forecast: the demand forecast (CSV or JSON)', syntax);
+      if (flags.volumes !== undefined) fail('--volumes does not apply to plan-capacity: the forecast gives the volumes');
+      let text;
+      try {
+        text = readFileSync(flags.forecast, 'utf8');
+      } catch (e) {
+        fail(`${flags.forecast}: ${e.message}`);
+      }
+      let forecast;
+      try {
+        forecast = readDemandForecast(text, { ...(flags.hours !== undefined && { hours: num('hours') }) });
+      } catch (e) {
+        if (e instanceof ForecastError) fail(`${flags.forecast}: ${e.issues.join('\n')}`);
+        throw e;
+      }
+      let opts;
+      if (flags.curve !== undefined) {
+        for (const k of ['levels', 'staff', 'shifts', 'target-time', 'service-level', 'seeds', 'duration', 'warmup', 'streams', 'labour-cost', 'fixed-cost', 'currency', 'workers'])
+          if (flags[k] !== undefined) fail(`--${k} makes a curve; with --curve the curve is made already`);
+        let curveText;
+        try {
+          curveText = readFileSync(flags.curve, 'utf8');
+        } catch (e) {
+          fail(`${flags.curve}: ${e.message}`);
+        }
+        try {
+          opts = { curve: readCapacityCurve(curveText) };
+        } catch (e) {
+          if (e instanceof CapacityCurveError) fail(`${flags.curve}: ${e.issues.join('\n')}`);
+          throw e;
+        }
+      } else opts = { ...curveFlags(), ...(pool && { run: pool.run }) };
+      const r = await planCapacity(site, forecast, opts);
+      if (flags.csv) writeFileSync(flags.csv, capacityPlanCsv(r));
+      if (flags.json) {
+        console.log(JSON.stringify(r, null, 2));
+        break;
+      }
+      const unit = r.curve.metadata.unit;
+      console.log(`${r.curve.metadata.name ?? basename(files[0])}: staffing for ${forecast.periods.length} periods (service: ${r.curve.metadata.serviceLevel * 100}% within ${r.curve.metadata.targetTime} s)`);
+      for (const p of r.periods)
+        console.log(
+          `  ${p.period}: ${p.volume} ${unit}s in ${p.hours} h (${fmtNum(p.perHour)}/h) → ${p.option === null ? (p.headcount === 0 ? 'nobody' : 'none feasible') : `${p.option}, ${fmtNum(p.labourHours)} paid hours${p.cost === null ? '' : `, cost ${fmtNum(p.cost, 0)}`}`}${p.note ? ` (${p.note})` : ''}`,
+        );
+      if (r.periods.some((p) => p.option === null && p.headcount !== 0)) process.exitCode = 1;
+      if (flags.csv) console.log(`Plan → ${flags.csv}`);
+    } finally {
+      pool?.close();
+    }
+    break;
+  }
   case 'deliver': {
     const syntax = 'deliver <plan.json|plan.csv> [--json] [--csv out.csv] [--access] [--improve [-o improved.json]]';
     if (files.length !== 1) usage(`give one load plan file${files.length ? `, not ${files.length}` : ''}`, syntax);
@@ -1663,6 +2007,54 @@ switch (cmd) {
     }
     // Not process.exit: that can cut off a long --json written to a pipe.
     if (!r.conservation.ok) process.exitCode = 1;
+    break;
+  }
+  case 'compose': {
+    if (files.length !== 1) usage(`give one site file${files.length ? `, not ${files.length}` : ''}`, 'compose <site.json> [-o scenario.json] [--json]');
+    const site = read(files[0]);
+    const dir = dirname(files[0]);
+    const used = [];
+    // Fragment files are read beside the site file (a path from there, or an absolute one).
+    const load = (ref) => {
+      const at = resolve(dir, ref);
+      if (!existsSync(at)) throw new Error(`no such file ${at}`);
+      used.push(at);
+      return read(at);
+    };
+    noClobber([['the site', files[0]]], [['-o', flags.out]]);
+    let scenario;
+    try {
+      scenario = composeScenario(site, { load });
+    } catch (e) {
+      if (e instanceof ComposeError) fail(`${files[0]}:\n${e.issues.map((i) => `  ${i.path}: ${i.message}`).join('\n')}`);
+      throw e;
+    }
+    for (const f of used) if (flags.out && sameFile(f, flags.out)) fail(`${flags.out}: the output is the fragment file ${f}; write it to another file`);
+    const text = `${JSON.stringify(scenario, null, 2)}\n`;
+    if (flags.out) {
+      writeFileSync(flags.out, text);
+      if (flags.json) console.log(JSON.stringify({ out: flags.out, nodes: scenario.nodes.length, fragments: used.length }));
+      else console.error(`${basename(files[0])}: ${scenario.nodes.length} nodes → ${flags.out}`);
+    } else process.stdout.write(text);
+    break;
+  }
+  case 'merge': {
+    const syntax = 'merge <base.json> <ours.json> <theirs.json> [-o merged.json] [--prefer ours|theirs] [--json]';
+    if (files.length !== 3) usage(`give three scenario files, the common ancestor, ours and theirs${files.length ? `, not ${files.length}` : ''}`, syntax);
+    if (flags.prefer !== undefined && flags.prefer !== 'ours' && flags.prefer !== 'theirs') fail(`--prefer must be "ours" or "theirs", not "${flags.prefer}"`);
+    noClobber([['base', files[0]], ['ours', files[1]], ['theirs', files[2]]], [['-o', flags.out]]);
+    const r = mergeScenarios(read(files[0]), read(files[1]), read(files[2]), { prefer: flags.prefer });
+    if (r.merged && flags.out) writeFileSync(flags.out, `${JSON.stringify(r.merged, null, 2)}\n`);
+    if (flags.json) console.log(JSON.stringify(r, null, 2));
+    else {
+      const show = (v) => (v === undefined ? '(removed)' : JSON.stringify(v));
+      for (const c of r.conflicts) console.error(`${MARK.fail} ${c.path}: ${c.kind}; ours ${show(c.ours)}, theirs ${show(c.theirs)}, base ${show(c.base)}${c.resolved ? ` (took ${c.resolved})` : ''}`);
+      for (const i of r.issues) console.error(`${MARK.warn} merged ${i.path}: ${i.message}`);
+      if (!r.merged) console.error(`${r.conflicts.length} conflict${r.conflicts.length === 1 ? '' : 's'}: nothing written (--prefer ours or theirs takes one side for each)`);
+      else if (!flags.out) process.stdout.write(`${JSON.stringify(r.merged, null, 2)}\n`);
+      else console.error(`${r.clean ? 'Merged cleanly' : `Merged, ${r.conflicts.length} conflict${r.conflicts.length === 1 ? '' : 's'} settled by --prefer ${flags.prefer}`} → ${flags.out}${r.issues.length ? `; the merged scenario has ${r.issues.length} problem${r.issues.length === 1 ? '' : 's'}` : ''}`);
+    }
+    if (!r.merged || r.issues.length) exitAfterOutput(1);
     break;
   }
   case 'live-bridge': {

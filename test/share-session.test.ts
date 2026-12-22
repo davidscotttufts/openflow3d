@@ -90,7 +90,7 @@ describe('ShareSession: the shared clock', () => {
     b.close();
   });
 
-  it('two viewers that start alone at once end on one clock (the higher version, then the larger id)', () => {
+  it('two viewers that start alone at once end on one clock (the keeper\'s: the smaller id)', () => {
     const w = new World();
     w.lose = () => true; // they can't hear each other at first
     const a = w.join('a', { start: { time: 10 } });
@@ -546,5 +546,214 @@ describe('ShareSession: bad input', () => {
     w.advance(3000);
     expect(a.peers.length).toBe(3);
     expect(a.stats.dropped.full).toBeGreaterThan(0);
+  });
+});
+
+describe('ShareSession: a hostile room member', () => {
+  const send = (w: World, from: string, body: Record<string, unknown>) => w.transport(`rogue-${from}`).send(JSON.stringify({ share: 1, from, scene: SCENE_A, ...body }));
+  const room = (body: Record<string, unknown>) => ({ type: 'room', v: 100, mode: 'present', locked: true, ...body });
+
+  it('cannot take or end a locked presentation by writing the presenter in `by`: the sender (`from`) is what counts', () => {
+    const w = new World();
+    const a = w.join('a');
+    const b = w.join('b');
+    const c = w.join('c');
+    w.advance(3000);
+    expect(a.present({ locked: true })).toBe(true);
+    w.advance(100);
+    send(w, 'x', room({ by: 'a', presenter: 'x' })); // take it, posing as the presenter's own change
+    send(w, 'x', room({ v: 101, by: 'a', mode: 'free', presenter: null, locked: false })); // end it
+    send(w, 'x', room({ v: 102, by: 'a', presenter: 'b', locked: false })); // give it to someone else
+    w.advance(100);
+    for (const s of [a, b, c]) {
+      expect(s.presenter).toBe('a');
+      expect(s.locked).toBe(true);
+    }
+    for (const s of [b, c]) expect(s.stats.dropped.notAllowed).toBe(3);
+    // The presenter still controls everything.
+    expect(a.seek(40)).toBe(true);
+    expect(a.handOver('b')).toBe(true);
+    w.advance(100);
+    for (const s of [a, b, c]) expect(s.presenter).toBe('b');
+    expect(Math.abs(c.time() - 40)).toBeLessThan(1e-6);
+    for (const s of [a, b, c]) s.close();
+  });
+
+  it('cannot make someone else the presenter in free mode', () => {
+    const w = new World();
+    const a = w.join('a');
+    const b = w.join('b');
+    w.advance(3000);
+    send(w, 'x', room({ v: 5, by: 'b', presenter: 'b', locked: true }));
+    w.advance(100);
+    expect(a.mode).toBe('free');
+    expect(a.stats.dropped.notAllowed).toBe(1);
+    a.close();
+    b.close();
+  });
+
+  it('cannot move the clock: only the keeper\'s (the presenter\'s) clock is taken, whatever its version', () => {
+    const w = new World();
+    const a = w.join('a');
+    const b = w.join('b');
+    const c = w.join('c');
+    w.advance(3000);
+    a.present({ locked: true });
+    w.advance(100);
+    const clock = (v: number, time: number) => ({ type: 'clock', v, by: 'x', time, playing: true, speed: 1, now: w.t });
+    send(w, 'x', clock(Number.MAX_SAFE_INTEGER, 5000));
+    send(w, 'x', { ...clock(1e6, 5000), by: 'a' });
+    w.advance(100);
+    for (const s of [a, b, c]) {
+      expect(s.time()).toBe(0);
+      expect(s.clock.playing).toBe(false);
+    }
+    expect(b.stats.dropped.notAllowed).toBe(2);
+    // In free mode too: the keeper is a, so x's clock is dropped.
+    a.stopPresenting();
+    w.advance(100);
+    send(w, 'x', clock(Number.MAX_SAFE_INTEGER, 5000));
+    w.advance(100);
+    expect(b.time()).toBe(0);
+    expect(b.stats.dropped.notAllowed).toBe(3);
+    // The room stays in step afterwards: a seeks, everyone follows.
+    a.present({ locked: true });
+    a.seek(7);
+    a.play();
+    w.advance(2000);
+    expect(spread(a, b, c)).toBeLessThan(1e-3);
+    expect(b.time()).toBeGreaterThan(8.5);
+    for (const s of [a, b, c]) s.close();
+  });
+
+  it('cannot split the room with a version near the largest a message may carry', () => {
+    const w = new World();
+    const a = w.join('a');
+    const b = w.join('b');
+    w.advance(3000);
+    send(w, 'x', { type: 'room', v: Number.MAX_SAFE_INTEGER, by: 'x', mode: 'free', presenter: null, locked: false });
+    send(w, 'x', { type: 'room', v: Number.MAX_SAFE_INTEGER, by: 'x', mode: 'present', presenter: 'x', locked: true });
+    w.advance(100);
+    expect(b.stats.dropped.notAllowed).toBe(2);
+    expect(a.present({ locked: true })).toBe(true);
+    w.advance(100);
+    expect(b.presenter).toBe('a');
+    expect(b.locked).toBe(true);
+    expect(b.play()).toBe(false);
+    expect(b.stats.dropped.invalid).toBe(0);
+    a.close();
+    b.close();
+  });
+
+  it('a keeper that pushed the clock version to the top and left: the next keeper starts again at 1, and everyone takes it', () => {
+    const w = new World();
+    const a = w.join('a');
+    const b = w.join('b');
+    w.advance(3000);
+    // "0" sorts before "a": once it has sent a clock it keeps the clock in free mode, which anyone may change there.
+    send(w, '0', { type: 'clock', v: Number.MAX_SAFE_INTEGER, by: '0', time: 50, playing: false, speed: 1, now: w.t });
+    w.advance(100);
+    expect(b.keeper).toBe('0');
+    expect(b.time()).toBe(50);
+    send(w, '0', { type: 'bye' });
+    w.advance(100);
+    expect(a.keeper).toBe('a');
+    expect(a.clock.version).toBe(1);
+    expect(b.clock.version).toBe(1);
+    expect(b.seek(9)).toBe(true);
+    w.advance(200);
+    expect(a.time()).toBe(9);
+    expect(b.clock.version).toBe(2);
+    expect(a.stats.dropped.invalid + b.stats.dropped.invalid).toBe(0);
+    a.close();
+    b.close();
+  });
+
+  it('cannot slow the presenter down: hellos are answered once a heartbeat at most, pings at most once a heartbeat each', () => {
+    const w = new World();
+    const a = w.join('a');
+    const b = w.join('b');
+    w.advance(3000);
+    a.present();
+    w.advance(100);
+    const late: number[] = [];
+    let t0 = 0;
+    b.on('clock', (c) => c.time > 0 && late.push(w.t - t0));
+    const start = w.log.length;
+    for (let s = 0; s < 10; s++) {
+      for (let i = 0; i < 20; i++) {
+        // 20 hellos a second (its whole rate at b) and 20 pings to a, which b doesn't count: they aren't for b.
+        send(w, 'x', { type: 'hello', name: 'X', color: '#000000' });
+        send(w, 'x', { type: 'ping', to: 'a', t0: w.t });
+        if (i === 10) {
+          t0 = w.t;
+          a.seek(s + 1);
+        }
+        w.advance(50);
+      }
+    }
+    const fromA = w.log.slice(start).filter((m) => m.from === 'a');
+    expect(fromA.length / 10).toBeLessThan(10); // a few a second, not one per hello
+    expect(fromA.filter((m) => m.text.includes('"pong"')).length).toBeLessThanOrEqual(21);
+    // x's hello is answered once, not 200 times: the room goes out with each heartbeat and that one answer.
+    expect(fromA.filter((m) => m.text.includes('"room"')).length).toBeLessThanOrEqual(12);
+    expect(late.length).toBe(10);
+    expect(Math.max(...late)).toBeLessThanOrEqual(w.latency as number);
+    expect(b.stats.dropped.rate).toBe(0);
+    a.close();
+    b.close();
+  });
+
+  it('a room of 32 with a presenter dragging the camera stays within everyone\'s rate limit', () => {
+    const w = new World();
+    const ids = Array.from({ length: 32 }, (_, i) => `v${String(i).padStart(2, '0')}`);
+    const s = ids.map((id) => w.join(id));
+    w.advance(3000);
+    const p = s[0]!;
+    p.present();
+    w.advance(5000); // everyone measures their offsets
+    const start = w.log.length;
+    for (let i = 0; i < 600; i++) {
+      // 60 frames a second for 10 s, the camera moving every frame.
+      p.setLook({ camera: { position: [i, 20, 30], target: [i / 10, 0, 0] } });
+      w.advance(1000 / 60);
+    }
+    w.advance(200);
+    const sent = w.log.slice(start).filter((m) => m.from === p.id).length;
+    expect(sent / 10).toBeLessThanOrEqual(20);
+    for (const x of s) expect(x.stats.dropped.rate).toBe(0);
+    expect(s[31]!.look.camera?.target).toEqual([59.9, 0, 0]);
+    for (const x of s) x.close();
+  });
+
+  it('once its clock offset is measured, a viewer pings the keeper only every 8 heartbeats', () => {
+    const w = new World();
+    const a = w.join('a');
+    const b = w.join('b');
+    w.advance(10_000);
+    const start = w.log.length;
+    w.advance(16_000);
+    const pings = w.log.slice(start).filter((m) => m.from === 'b' && m.text.includes('"ping"')).length;
+    expect(pings).toBeLessThanOrEqual(3);
+    expect(Math.abs(a.time() - b.time())).toBeLessThan(1e-9);
+    a.close();
+    b.close();
+  });
+
+  it('a newcomer whose id sorts first takes the clock over from where the room is (no split)', () => {
+    const w = new World();
+    const m = w.join('m', { start: { speed: 2 } });
+    w.advance(3000);
+    m.play();
+    w.advance(5000);
+    const a = w.join('a');
+    w.advance(4000);
+    expect(m.keeper).toBe('a');
+    expect(a.keeper).toBe('a');
+    expect(spread(a, m)).toBeLessThan(2 * 0.003);
+    expect(m.time()).toBeCloseTo(18, 1);
+    expect(m.stats.dropped.notAllowed).toBe(0);
+    m.close();
+    a.close();
   });
 });

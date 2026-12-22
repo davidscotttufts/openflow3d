@@ -1,0 +1,487 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://davidscotttufts.github.io/openflow3d/schema/capacity-curve-v1.json",
+  "title": "openflow3d facility capacity curve",
+  "description": "Throughput, service level, lead time, labour and cost of one building over offered volume and staffing, for network-planning tools. See docs/network.md.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "capacityCurve",
+    "metadata",
+    "rows",
+    "bands"
+  ],
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "capacityCurve": {
+      "const": 1,
+      "description": "Format version."
+    },
+    "metadata": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "engine",
+        "engineVersion",
+        "scenarioDigest",
+        "operationsDigest",
+        "name",
+        "unit",
+        "seeds",
+        "duration",
+        "warmup",
+        "level",
+        "keepUp",
+        "targetTime",
+        "serviceLevel",
+        "leadTime",
+        "demand",
+        "mix",
+        "staff",
+        "shifts",
+        "costs",
+        "assumptions"
+      ],
+      "properties": {
+        "engine": {
+          "const": "openflow3d"
+        },
+        "engineVersion": {
+          "type": "string"
+        },
+        "scenarioDigest": {
+          "type": "string",
+          "description": "SHA-256 of the scenario as canonical JSON."
+        },
+        "operationsDigest": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "name": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "unit": {
+          "type": "string",
+          "description": "What is counted: \"order\", \"load\", or the name given."
+        },
+        "seeds": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "duration": {
+          "type": "number"
+        },
+        "warmup": {
+          "type": "number"
+        },
+        "level": {
+          "enum": [
+            0.9,
+            0.95,
+            0.99
+          ]
+        },
+        "keepUp": {
+          "type": "number"
+        },
+        "targetTime": {
+          "type": "number",
+          "description": "Seconds a unit should be done within."
+        },
+        "serviceLevel": {
+          "type": "number",
+          "description": "Share within targetTime that counts as meeting service."
+        },
+        "leadTime": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "demand": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "kind",
+              "baseline",
+              "scaled"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string"
+              },
+              "baseline": {
+                "type": "number"
+              },
+              "scaled": {
+                "type": "boolean"
+              }
+            }
+          }
+        },
+        "mix": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": {
+            "type": "number"
+          }
+        },
+        "staff": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "type"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "type": {
+                "enum": [
+                  "crew",
+                  "station"
+                ]
+              }
+            }
+          }
+        },
+        "shifts": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "name",
+              "shifts"
+            ],
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "shifts": {
+                "type": "array",
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "costs": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": false,
+          "required": [
+            "labourPerHour",
+            "source"
+          ],
+          "description": "Cost inputs as the user gave them: not figures of the model.",
+          "properties": {
+            "labourPerHour": {
+              "type": [
+                "number",
+                "object"
+              ],
+              "additionalProperties": {
+                "type": "number"
+              }
+            },
+            "fixedPerHour": {
+              "type": "number"
+            },
+            "currency": {
+              "type": "string"
+            },
+            "source": {
+              "const": "input"
+            }
+          }
+        },
+        "assumptions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "rows": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "option",
+          "staffing",
+          "shift",
+          "headcount",
+          "volume",
+          "throughput",
+          "throughputLow",
+          "throughputHigh",
+          "serviceLevel",
+          "serviceLevelLow",
+          "serviceLevelHigh",
+          "leadTimeMean",
+          "leadTimeP95",
+          "bindingResource",
+          "bindingUtilisation",
+          "labourHoursPerHour",
+          "labourCostPerHour",
+          "fixedCostPerHour",
+          "costPerHour",
+          "costPerUnit",
+          "costPerUnitLow",
+          "costPerUnitHigh",
+          "keepsUp",
+          "meetsService",
+          "feasible",
+          "envelope",
+          "knee",
+          "optionBinding"
+        ],
+        "properties": {
+          "option": {
+            "type": "string",
+            "description": "Staffing option: \"pickers=4\", with \" @ <shift pattern>\" when there is one."
+          },
+          "staffing": {
+            "type": "string",
+            "description": "People per staffed crew or station: \"pickers=4,packers=2\"."
+          },
+          "shift": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Shift pattern name, or null for the crews' own shifts."
+          },
+          "headcount": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "People in the staffed crews and stations together."
+          },
+          "volume": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "description": "Offered volume, units per hour."
+          },
+          "throughput": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Mean units finished per hour over the seeds."
+          },
+          "throughputLow": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Lower end of its confidence interval (null with one seed)."
+          },
+          "throughputHigh": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "serviceLevel": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "description": "Mean share of units finished within the target time."
+          },
+          "serviceLevelLow": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "serviceLevelHigh": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "leadTimeMean": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Mean lead time, seconds (null when nothing finished)."
+          },
+          "leadTimeP95": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "95th percentile of lead time, seconds, averaged over the seeds."
+          },
+          "bindingResource": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The busiest resource at this point."
+          },
+          "bindingUtilisation": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "labourHoursPerHour": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Paid hours of the staffed people per hour of operation."
+          },
+          "labourCostPerHour": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "From the cost inputs; null without them."
+          },
+          "fixedCostPerHour": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "costPerHour": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "costPerUnit": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Mean over the seeds of cost over units finished."
+          },
+          "costPerUnitLow": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "costPerUnitHigh": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "keepsUp": {
+            "type": "boolean",
+            "description": "Throughput at least keepUp × volume."
+          },
+          "meetsService": {
+            "type": "boolean",
+            "description": "Service level at least the target."
+          },
+          "feasible": {
+            "type": "boolean",
+            "description": "Both."
+          },
+          "envelope": {
+            "type": "boolean",
+            "description": "The feasible option with the fewest people (then lowest cost) at this volume: the rows a network model reads."
+          },
+          "knee": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "The option's knee: the highest volume it keeps up with."
+          },
+          "optionBinding": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The option's binding resource: busiest at the first volume past the knee."
+          }
+        }
+      }
+    },
+    "bands": {
+      "type": "array",
+      "description": "Piecewise-linear capacity and cost per unit by volume band, from the envelope rows: in (volumeFrom, volumeTo] staff as `option`.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "volumeFrom",
+          "volumeTo",
+          "option",
+          "headcount",
+          "throughputTo",
+          "costPerUnitFrom",
+          "costPerUnitTo",
+          "labourHoursPerHour"
+        ],
+        "properties": {
+          "volumeFrom": {
+            "type": "number"
+          },
+          "volumeTo": {
+            "type": "number"
+          },
+          "option": {
+            "type": "string"
+          },
+          "headcount": {
+            "type": "integer"
+          },
+          "throughputTo": {
+            "type": "number"
+          },
+          "costPerUnitFrom": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "costPerUnitTo": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "labourHoursPerHour": {
+            "type": "number"
+          }
+        }
+      }
+    }
+  }
+}

@@ -7,3 +7,4 @@ export { ScenarioSliders, useScenario, type ScenarioSlidersProps, type ScenarioP
 export { FlowViewContext, useView, useFrameValue, formatClock, type ViewLike } from './context.js';
 export { CapacityCurve, type CapacityCurveProps } from './CapacityCurve.js';
 export { GanttChart, defaultGanttStrings, type GanttChartProps, type GanttStrings } from './GanttChart.js';
+export { FlowSankey, defaultFlowSankeyStrings, type FlowSankeyProps, type FlowSankeyStrings } from './FlowSankey.js';

@@ -1,0 +1,208 @@
+// Moving a fragment's nodes into place, and rewriting the ids they name.
+// Plain JSON in, plain JSON out: the nodes are copies the caller owns.
+import { vec3 } from '../core/math.js';
+import { Path } from '../core/path.js';
+import type { PathSpec } from '../scenario/spec.js';
+
+type Obj = Record<string, unknown>;
+export const isObj = (v: unknown): v is Obj => !!v && typeof v === 'object' && !Array.isArray(v);
+const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+
+/** A rigid move on the floor: turn by `rotate` degrees about the vertical axis, then shift by `at`. */
+export interface Placement {
+  at: [number, number, number];
+  rotate: number;
+}
+
+/** True when the placement moves nothing (then values are copied bit for bit). */
+export const isIdentity = (p: Placement) => p.rotate === 0 && p.at[0] === 0 && p.at[1] === 0 && p.at[2] === 0;
+
+/** cos and sin of `deg`, exact for multiples of 90° (so a quarter turn gives 0, not 6e-17). */
+function cosSin(deg: number): [number, number] {
+  const q = ((deg % 360) + 360) % 360;
+  if (q === 0) return [1, 0];
+  if (q === 90) return [0, 1];
+  if (q === 180) return [-1, 0];
+  if (q === 270) return [0, -1];
+  const r = (deg * Math.PI) / 180;
+  return [Math.cos(r), Math.sin(r)];
+}
+
+/** Rounded to a nanometre, so 0.1 + 0.2 lands on the number 0.3 is written as; never -0. */
+const clean = (v: number) => Math.round(v * 1e9) / 1e9 || 0;
+
+/** The functions that move points, offsets and headings by a placement. */
+export function mover(p: Placement) {
+  const [c, s] = cosSin(p.rotate);
+  return {
+    point: (v: unknown): unknown => {
+      if (!(Array.isArray(v) && v.length === 3 && v.every(isNum))) return v;
+      const [x, y, z] = v as [number, number, number];
+      return [clean(x * c - z * s + p.at[0]), clean(y + p.at[1]), clean(x * s + z * c + p.at[2])];
+    },
+    offset: (v: unknown): unknown => {
+      if (!(Array.isArray(v) && v.length === 2 && v.every(isNum))) return v;
+      const [x, z] = v as [number, number];
+      return [clean(x * c - z * s), clean(x * s + z * c)];
+    },
+    heading: (v: unknown): unknown => (isNum(v) ? clean(v + p.rotate) : v),
+  };
+}
+
+/**
+ * Move one node (a copy, changed in place). Positions, path starts and `to`
+ * points, waypoints, homes, the [dx, dz] offsets of pickups, drop-offs and
+ * inducts, headings and yaws turn and shift; values in a node's own frame
+ * (`operatorAt`, a dock's `unloadTo`) and lengths do not change.
+ */
+export function placeNode(n: Obj, p: Placement): void {
+  if (isIdentity(p)) return;
+  const m = mover(p);
+  const turned = p.rotate !== 0;
+  const pathOf = (path: unknown) => {
+    if (!isObj(path)) return;
+    path.start = m.point(path.start);
+    // A path without a heading heads along +x: it turns with the rest.
+    if (turned) path.heading = m.heading(path.heading ?? 0);
+    if (Array.isArray(path.segments)) for (const seg of path.segments) if (isObj(seg) && 'to' in seg) seg.to = m.point(seg.to);
+  };
+  const points = (rec: unknown) => {
+    if (isObj(rec)) for (const k of Object.keys(rec)) rec[k] = m.point(rec[k]);
+  };
+  switch (n.type) {
+    case 'track':
+      pathOf(n.path);
+      break;
+    case 'sorter':
+      pathOf(n.path);
+      if (Array.isArray(n.inducts)) for (const x of n.inducts) if (isObj(x) && x.place !== undefined) x.place = m.offset(x.place);
+      break;
+    case 'station':
+    case 'aisle':
+    case 'workstation':
+    case 'palletizer':
+    case 'depalletizer':
+    case 'dock':
+      n.position = m.point(n.position);
+      if (turned) n.yaw = m.heading(n.yaw ?? 0);
+      break;
+    case 'sink':
+      if (n.position !== undefined) n.position = m.point(n.position);
+      break;
+    case 'crew':
+      n.home = m.point(n.home);
+      if (isObj(n.walkGraph)) points(n.walkGraph.waypoints);
+      break;
+    case 'fleet':
+      points(n.waypoints);
+      if (Array.isArray(n.pickups))
+        for (const x of n.pickups) {
+          if (!isObj(x)) continue;
+          if (x.place !== undefined) x.place = m.offset(x.place);
+          // Without a queue heading, loads queue along −x (180°): that direction turns too.
+          if (turned) x.queueHeading = m.heading(x.queueHeading ?? 180);
+        }
+      if (Array.isArray(n.dropoffs)) for (const x of n.dropoffs) if (isObj(x) && x.place !== undefined) x.place = m.offset(x.place);
+      break;
+  }
+}
+
+/** A load spec's `dest`, one id or a list. */
+function dest(load: unknown, at: string, f: (v: string, path: string) => string): void {
+  if (!isObj(load) || load.dest === undefined) return;
+  if (typeof load.dest === 'string') load.dest = f(load.dest, `${at}.dest`);
+  else if (Array.isArray(load.dest)) load.dest = load.dest.map((d, j) => (typeof d === 'string' ? f(d, `${at}.dest[${j}]`) : d));
+}
+
+/**
+ * Call `f` on every node id a node names (exits, outputs, chutes, a crew, load
+ * destinations) and store what it returns. `at` is the node's path, for messages.
+ */
+export function nodeRefs(n: Obj, at: string, f: (v: string, path: string) => string): void {
+  const one = (o: Obj, k: string, p: string) => {
+    if (typeof o[k] === 'string') o[k] = f(o[k] as string, `${p}.${k}`);
+  };
+  switch (n.type) {
+    case 'track':
+      if (Array.isArray(n.exits)) n.exits = n.exits.map((e, j) => (typeof e === 'string' ? f(e, `${at}.exits[${j}]`) : e));
+      break;
+    case 'station':
+      one(n, 'output', at);
+      one(n, 'crew', at);
+      break;
+    case 'aisle':
+      one(n, 'output', at);
+      if (isObj(n.fill)) dest(n.fill.load, `${at}.fill.load`, f);
+      break;
+    case 'source':
+      one(n, 'output', at);
+      dest(n.load, `${at}.load`, f);
+      break;
+    case 'sorter':
+      if (Array.isArray(n.chutes)) n.chutes.forEach((x, j) => isObj(x) && one(x, 'to', `${at}.chutes[${j}]`));
+      break;
+    case 'workstation':
+      one(n, 'sourceOutput', at);
+      one(n, 'orderOutput', at);
+      break;
+    case 'fleet':
+      if (Array.isArray(n.dropoffs)) n.dropoffs.forEach((x, j) => isObj(x) && one(x, 'output', `${at}.dropoffs[${j}]`));
+      break;
+    case 'palletizer':
+      one(n, 'output', at);
+      dest(n.pallet, `${at}.pallet`, f);
+      break;
+    case 'depalletizer':
+      one(n, 'output', at);
+      one(n, 'palletOutput', at);
+      dest(n.case, `${at}.case`, f);
+      break;
+    case 'dock':
+      one(n, 'output', at);
+      dest(n.load, `${at}.load`, f);
+      break;
+  }
+}
+
+/** The ids a node brings: its own, and those of its inducts, pickups, drop-offs and workstation ports. */
+export function ownIds(n: Obj, at: string): { id: string; path: string }[] {
+  const out: { id: string; path: string }[] = [];
+  if (typeof n.id === 'string') out.push({ id: n.id, path: `${at}.id` });
+  const sub = (list: unknown, key: string) => {
+    if (Array.isArray(list)) list.forEach((x, j) => isObj(x) && typeof x.id === 'string' && out.push({ id: x.id, path: `${at}.${key}[${j}].id` }));
+  };
+  if (n.type === 'sorter') sub(n.inducts, 'inducts');
+  if (n.type === 'fleet') {
+    sub(n.pickups, 'pickups');
+    sub(n.dropoffs, 'dropoffs');
+  }
+  return out;
+}
+
+/** Rename a node's own ids (and its inducts', pickups', drop-offs'). */
+export function renameOwn(n: Obj, f: (v: string) => string): void {
+  if (typeof n.id === 'string') n.id = f(n.id);
+  for (const key of ['inducts', 'pickups', 'dropoffs']) {
+    const list = n[key];
+    if ((key === 'inducts') === (n.type === 'sorter') && Array.isArray(list)) for (const x of list) if (isObj(x) && typeof x.id === 'string') x.id = f(x.id);
+  }
+}
+
+/** Where a path starts and ends, with the direction of travel at each (degrees, from +x toward +z). */
+export function pathEnds(spec: PathSpec): { start: [number, number, number]; startHeading: number; end: [number, number, number]; endHeading: number } {
+  const b = Path.from(vec3(...spec.start), spec.heading ?? 0);
+  for (const seg of spec.segments) {
+    if ('straight' in seg) b.straight(seg.straight);
+    else if ('arc' in seg) b.arc(seg.arc[0], seg.arc[1], seg.arc[2] ?? 0);
+    else if ('climb' in seg) b.climb(seg.climb[0], seg.climb[1]);
+    else b.to(vec3(...seg.to));
+  }
+  const e = b.position;
+  return { start: [...spec.start], startHeading: spec.heading ?? 0, end: [e.x, e.y, e.z], endHeading: b.headingDeg };
+}
+
+/** The smallest angle between two headings, 0–180°. */
+export function angleBetween(a: number, b: number): number {
+  const d = (((a - b) % 360) + 360) % 360;
+  return d > 180 ? 360 - d : d;
+}

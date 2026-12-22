@@ -96,3 +96,9 @@ a `non-accumulating` conveyor record is an error.
 
 In code: `applyEquipment`, `equipmentConformance`, `validateEquipment` and `equipmentDigest` from
 `openflow3d/data`.
+
+## Records in other systems
+
+`openflow3d export-aas` writes records as an Asset Administration Shell environment (AAS 3.0 JSON) for AAS
+servers, `openflow3d export-ngsi-ld` as NGSI-LD entities for context brokers, and `import-aas` and
+`import-ngsi-ld` read them back, unchanged. See [equipment records as AAS and NGSI-LD](interop.md).
