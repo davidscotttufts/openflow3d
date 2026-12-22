@@ -8919,5 +8919,250 @@
     "Vec3": [
       "[number, number, number]"
     ]
+  },
+  "./splat": {
+    "AlignmentPair": [
+      "label?: string",
+      "layout: SplatPoint",
+      "splat: SplatPoint"
+    ],
+    "alignmentResiduals": [
+      "(t: SplatTransform, pairs: readonly AlignmentPair[]) => { residuals: number[]; rms: number; max: number; }"
+    ],
+    "AlignmentSolution": [
+      "max: number",
+      "residuals: number[]",
+      "rms: number",
+      "transform: SplatTransform"
+    ],
+    "applyTransform": [
+      "(t: SplatTransform, p: readonly number[]) => SplatPoint"
+    ],
+    "CropBox": [
+      "max: SplatPoint",
+      "min: SplatPoint"
+    ],
+    "DecodeOptions": [
+      "maxFileSplats?: number",
+      "onProgress?: (fraction: number) => void",
+      "signal?: AbortSignal"
+    ],
+    "decodePly": [
+      "(bytes: Uint8Array, opts?: DecodeOptions) => Promise<SplatData>"
+    ],
+    "decodeSplat": [
+      "(bytes: Uint8Array, opts?: DecodeOptions) => Promise<SplatData>"
+    ],
+    "DEFAULT_MAX_BYTES": [
+      "number"
+    ],
+    "DEFAULT_MAX_SPLATS": [
+      "1500000"
+    ],
+    "encodeSplatFile": [
+      "(data: SplatData, format: \"ply\" | \"splat\") => Uint8Array"
+    ],
+    "IDENTITY_TRANSFORM": [
+      "Readonly<SplatTransform>"
+    ],
+    "invertTransform": [
+      "(t: SplatTransform) => SplatTransform"
+    ],
+    "loadSpark": [
+      "(mod?: unknown) => Promise<SparkModule>"
+    ],
+    "loadSplatBackdrop": [
+      "(flowView: FlowView, source: Source, options?: SplatBackdropOptions) => Promise<SplatBackdrop>"
+    ],
+    "makeSplatAlignment": [
+      "(input: { pairs?: AlignmentPair[]; transform?: SplatTransform; crop?: CropBox; opacity?: number; splat?: string; note?: string; fixedScale?: number; }) => SplatAlignment"
+    ],
+    "ReadAlignment": [
+      "$schema?: string",
+      "crop?: CropBox",
+      "max: number",
+      "note?: string",
+      "opacity?: number",
+      "pairs?: AlignmentPair[]",
+      "residuals: number[]",
+      "rms: number",
+      "splat?: string",
+      "transform: SplatTransform",
+      "version: 1"
+    ],
+    "readSplatAlignment": [
+      "(input: unknown) => ReadAlignment"
+    ],
+    "Selection": [
+      "capped: boolean",
+      "inCrop: number",
+      "indices: Uint32Array<ArrayBuffer>",
+      "kept: number",
+      "total: number"
+    ],
+    "SelectOptions": [
+      "crop?: CropBox",
+      "decimate?: number",
+      "maxSplats?: number",
+      "onProgress?: (fraction: number) => void",
+      "signal?: AbortSignal",
+      "transform?: SplatTransform"
+    ],
+    "selectSplats": [
+      "(data: SplatData, opts?: SelectOptions) => Promise<Selection>"
+    ],
+    "solveAlignment": [
+      "(pairs: readonly AlignmentPair[], opts?: SolveAlignmentOptions) => AlignmentSolution"
+    ],
+    "SolveAlignmentOptions": [
+      "fixedScale?: number"
+    ],
+    "SPARK_RANGE": [
+      "\">=2.4.0 <3.0.0\""
+    ],
+    "SPARK_VERSION": [
+      "\"2.4.0\""
+    ],
+    "SPLAT_ALIGNMENT_SCHEMA": [
+      "\"https://github.com/davidscotttufts/openflow3d/schema/splat-alignment-v1.json\""
+    ],
+    "SPLAT_FORMATS": [
+      "readonly SplatFormat[]"
+    ],
+    "SplatAlignment": [
+      "$schema?: string",
+      "crop?: CropBox",
+      "note?: string",
+      "opacity?: number",
+      "pairs?: AlignmentPair[]",
+      "splat?: string",
+      "transform: SplatTransform",
+      "version: 1"
+    ],
+    "splatAlignmentJsonSchema": [
+      "$id: \"https://github.com/davidscotttufts/openflow3d/schema/splat-alignment-v1.json\"",
+      "$schema: \"https://json-schema.org/draft/2020-12/schema\"",
+      "additionalProperties: false",
+      "anyOf: readonly [{ readonly required: readonly [\"transform\"]; }, { readonly required: readonly [\"pairs\"]; }]",
+      "description: \"How a captured Gaussian-splat file lines up with an openflow3d layout (docs/splat.md).\"",
+      "properties: { readonly $schema: { readonly type: \"string\"; }; readonly version: { readonly const: 1; }; readonly splat: { readonly type: \"string\"; readonly maxLength: 2000; readonly description: \"The splat file this alignment is for (name or URL).\"; }; readonly transform: { readonly type: \"object\"; readonly additionalProperties: false; readonly required: readonly [\"scale\", \"rotation\", \"translation\"]; readonly description: \"Splat to layout: layout = scale * rotate(splat) + translation.\"; readonly properties: { readonly scale: { readonly type: \"number\"; readonly exclusiveMinimum: 0; readonly description: \"Layout metres per splat unit.\"; }; readonly rotation: { readonly type: \"array\"; readonly items: { readonly type: \"number\"; }; readonly minItems: 4; readonly maxItems: 4; readonly description: \"Unit quaternion [x, y, z, w].\"; }; readonly translation: { type: string; items: { type: string; }; minItems: number; maxItems: number; description: string; }; }; }; readonly pairs: { readonly type: \"array\"; readonly minItems: 3; readonly description: \"Points picked on the splat and the same points in the layout; the transform is solved from them.\"; readonly items: { readonly type: \"object\"; readonly additionalProperties: false; readonly required: readonly [\"splat\", \"layout\"]; readonly properties: { readonly splat: { type: string; items: { type: string; }; minItems: number; maxItems: number; description: string; }; readonly layout: { type: string; items: { type: string; }; minItems: number; maxItems: number; description: string; }; readonly label: { readonly type: \"string\"; readonly maxLength: 200; }; }; }; }; readonly crop: { readonly type: \"object\"; readonly additionalProperties: false; readonly required: readonly [\"min\", \"max\"]; readonly description: \"Only splats inside this box (layout metres) are shown: cut away the outside and the ceiling.\"; readonly properties: { readonly min: { type: string; items: { type: string; }; minItems: number; maxItems: number; description: string; }; readonly max: { type: string; items: { type: string; }; minItems: number; maxItems: number; description: string; }; }; }; readonly opacity: { readonly type: \"number\"; readonly minimum: 0; readonly maximum: 1; readonly description: \"How opaque the backdrop is drawn. Default 1.\"; }; readonly note: { readonly type: \"string\"; readonly maxLength: 2000; }; }",
+      "required: readonly [\"version\"]",
+      "title: \"openflow3d splat alignment\"",
+      "type: \"object\""
+    ],
+    "SplatBackdrop": [
+      "alignment: ReadAlignment",
+      "dispose: () => void",
+      "format: SplatFormat",
+      "object: Group<Object3DEventMap>",
+      "opacity: number",
+      "plan: SplatPlanMode",
+      "setAlignment: (a: SplatAlignment | SplatTransform | string) => Promise<SplatBackdropStats>",
+      "setCaps: (caps: { maxSplats?: number; decimate?: number; }) => Promise<SplatBackdropStats>",
+      "setCrop: (crop: CropBox | null) => Promise<SplatBackdropStats>",
+      "splats: SplatData",
+      "stats: SplatBackdropStats",
+      "toAlignmentFile: (splat?: string) => SplatAlignment",
+      "visible: boolean"
+    ],
+    "SplatBackdropOptions": [
+      "alignment?: string | SplatTransform | ReadAlignment | SplatAlignment",
+      "crop?: CropBox",
+      "decimate?: number",
+      "fetchInit?: RequestInit",
+      "fileName?: string",
+      "format?: SplatFormat",
+      "lod?: boolean",
+      "maxBytes?: number",
+      "maxFileSplats?: number",
+      "maxSplats?: number",
+      "onProgress?: (p: SplatProgress) => void",
+      "opacity?: number",
+      "plan?: SplatPlanMode",
+      "planOpacity?: number",
+      "signal?: AbortSignal",
+      "spark?: unknown",
+      "visible?: boolean"
+    ],
+    "SplatBackdropStats": [
+      "capped: boolean",
+      "inCrop: number",
+      "shown: number",
+      "total: number"
+    ],
+    "SplatData": [
+      "colors: Uint8Array<ArrayBuffer>",
+      "count: number",
+      "positions: Float32Array<ArrayBuffer>",
+      "rotations: Float32Array<ArrayBuffer>",
+      "scales: Float32Array<ArrayBuffer>"
+    ],
+    "SplatFileError": [
+      "new (message: string) => SplatFileError",
+      "message: string",
+      "name: string",
+      "stack?: string"
+    ],
+    "SplatFormat": [
+      "\"ply\" | \"splat\" | \"ksplat\" | \"spz\""
+    ],
+    "SplatPlanMode": [
+      "\"fade\" | \"hide\" | \"show\""
+    ],
+    "SplatPoint": [
+      "[number, number, number]"
+    ],
+    "SplatProgress": [
+      "fraction: number",
+      "loaded?: number",
+      "phase: \"select\" | \"renderer\" | \"done\" | \"download\" | \"decode\" | \"upload\"",
+      "total?: number"
+    ],
+    "SplatRendererMissingError": [
+      "new (cause?: unknown) => SplatRendererMissingError",
+      "message: string",
+      "name: string",
+      "stack?: string"
+    ],
+    "SplatRendererVersionError": [
+      "new (found: string | undefined, missing: string[]) => SplatRendererVersionError",
+      "found: string",
+      "message: string",
+      "missing: string[]",
+      "name: string",
+      "range: \">=2.4.0 <3.0.0\"",
+      "stack?: string",
+      "tested: \"2.4.0\""
+    ],
+    "SplatTransform": [
+      "rotation: [number, number, number, number]",
+      "scale: number",
+      "translation: SplatPoint"
+    ],
+    "syntheticHall": [
+      "(opts?: SyntheticHallOptions) => SyntheticHall"
+    ],
+    "SyntheticHall": [
+      "columns: [number, number, number][]",
+      "corners: [number, number, number][]",
+      "depth: number",
+      "height: number",
+      "splats: SplatData",
+      "width: number"
+    ],
+    "SyntheticHallOptions": [
+      "columnSpacing?: number",
+      "depth?: number",
+      "height?: number",
+      "seed?: number",
+      "splats?: number",
+      "width?: number"
+    ],
+    "transformMatrix": [
+      "(t: SplatTransform) => number[]"
+    ],
+    "transformSplats": [
+      "(data: SplatData, t: { scale: number; rotation: [number, number, number, number]; translation: [number, number, number]; }) => SplatData"
+    ]
   }
 }

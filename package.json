@@ -104,6 +104,10 @@
       "types": "./dist/share/index.d.ts",
       "import": "./dist/share/index.js"
     },
+    "./splat": {
+      "types": "./dist/splat/index.d.ts",
+      "import": "./dist/splat/index.js"
+    },
     "./standalone/*": "./dist/standalone/*"
   },
   "files": [
@@ -166,6 +170,7 @@
   "devDependencies": {
     "@anthropic-ai/sdk": "^1.18.0",
     "@react-three/fiber": "^9.8.2",
+    "@sparkjsdev/spark": "2.4.0",
     "@testing-library/react": "^16.3.3",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
@@ -184,7 +189,8 @@
   "peerDependencies": {
     "@react-three/fiber": ">=8",
     "react": ">=18",
-    "three": ">=0.167.0"
+    "three": ">=0.167.0",
+    "@sparkjsdev/spark": ">=2.4.0 <3.0.0"
   },
   "peerDependenciesMeta": {
     "three": {
@@ -194,6 +200,9 @@
       "optional": true
     },
     "@react-three/fiber": {
+      "optional": true
+    },
+    "@sparkjsdev/spark": {
       "optional": true
     }
   },
