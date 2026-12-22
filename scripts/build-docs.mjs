@@ -65,6 +65,7 @@ const pages = [
   ['docs/live-bridges.md', 'live-bridges.html', 'Live bridges: Modbus TCP and OPC UA'],
   ['docs/live-site.md', 'live-site.html', 'A live site: warehouse event feeds'],
   ['docs/fleet-control.md', 'fleet-control.html', 'Fleet write-back (VDA 5050 orders)'],
+  ['docs/emulate.md', 'emulate.html', 'Plant emulation for virtual commissioning'],
   ['docs/usd-webgpu.md', 'usd-webgpu.html', 'OpenUSD and WebGPU'],
   ['docs/xr.md', 'xr.html', 'VR and AR walkthroughs'],
   ['docs/cameras.md', 'cameras.html', 'Cameras: camera views and coverage'],

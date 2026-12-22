@@ -28,6 +28,10 @@ it imports no Node module statically (it asks for `node:net` when a poller or
 the simulated PLC starts, and for node-opcua when an OPC UA client starts, and
 says so if there is none).
 
+The other direction, the model playing the plant for control code under test,
+is the [plant emulator](emulate.md): it serves the same bridge map's points
+and accepts commands.
+
 ## Try it without a plant
 
 [examples/live](../examples/live) has the invented parcel hub with a
@@ -529,7 +533,8 @@ apply as usual. See also [SECURITY.md](../SECURITY.md).
 - **It never writes to a PLC.** Only function codes 1 to 4 are ever sent;
   `modbusReadRequest` throws for any other. The OPC UA client only browses,
   reads and subscribes. Nothing in the library can set a coil, a register or
-  a node's value on real equipment, or call a method.
+  a node's value on real equipment, or call a method. (The test client of the
+  [plant emulator](emulate.md) writes, and is meant only for the emulator.)
 - No OPC UA over HTTPS or WebSockets (the client speaks `opc.tcp`), no OPC UA
   events, alarms and conditions or history (only current values of
   variables), no reverse connect, no Modbus RTU or serial lines (a

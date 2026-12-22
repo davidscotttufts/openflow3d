@@ -1267,6 +1267,37 @@ export class Track implements FlowNode {
     return this.path.pointAt(load.s, out);
   }
 
+  /** Hold points, metres from the start; null while there are none (the usual case: nothing is checked then). */
+  private holdList: number[] | null = null;
+
+  /**
+   * Hold loads at `at` metres from the start, as a stopper raised across the
+   * belt does: a load whose front has not passed `at` stops with its front
+   * there; a load already across it carries on. Holding the same point twice
+   * is one hold. Opt-in, for plant emulation (`openflow3d/emulate`: stoppers
+   * and jams); a track holds nothing unless this is called, and results are
+   * then as before. Throws unless `at` is a number from 0 to the track's length.
+   */
+  hold(at: number): void {
+    if (!(typeof at === 'number' && at >= 0 && at <= this.path.length + EPS)) throw new RangeError(`Track "${this.id}": hold ${at} m is not on the track`);
+    const list = (this.holdList ??= []);
+    if (!list.includes(at)) list.push(at);
+  }
+
+  /** Lift the hold at `at` (the same number given to `hold`). Returns false if there was none there. */
+  unhold(at: number): boolean {
+    const list = this.holdList ?? [];
+    const i = list.indexOf(at);
+    if (i >= 0) list.splice(i, 1);
+    if (!list.length) this.holdList = null;
+    return i >= 0;
+  }
+
+  /** The hold points (`hold`), metres from the start. Empty unless something holds loads here. */
+  get holds(): readonly number[] {
+    return this.holdList ?? [];
+  }
+
   /** Advance every load by one simulation step, then hand finished loads on. */
   step(): void {
     const loads = this.loads;
@@ -1280,6 +1311,7 @@ export class Track implements FlowNode {
     if (!this.running) return;
     {
       const advance = this.speed * sim.dt;
+      const holds = this.holdList;
       const bent = this.curveSpacing && this.bendCells > 0;
       for (let i = 0; i < loads.length; i++) {
         const load = loads[i] as Load;
@@ -1304,6 +1336,8 @@ export class Track implements FlowNode {
             limit = Math.min(limit, o.s - o.length / 2 - this.spacing - load.length / 2 - this.bendGap(o, load));
           }
         }
+        // A hold point (a raised stopper, an emulated jam) ahead of the load's front stops it there.
+        if (holds) for (const h of holds) if (load.s + load.length / 2 <= h + EPS) limit = Math.min(limit, h - load.length / 2);
         const target = Math.min(load.s + advance, limit);
         if (target <= load.s) continue;
         // Just after a divert: not into a load that went the other way and is still beside this track's start.

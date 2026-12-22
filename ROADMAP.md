@@ -342,7 +342,10 @@ A review of what the leading simulation and digital-twin products offer (Decembe
 - [ ] OPC UA beyond PubSub: a gateway guide, or an optional client
 
 ### Wave 3: a two-way twin
-- [ ] Plant emulation for virtual commissioning: the simulation serves sensors and takes motor and divert commands over Modbus TCP and OPC UA PubSub, in step with the controller's clock
+- [x] Plant emulation for virtual commissioning: the simulation serves sensors and takes motor and divert commands over Modbus TCP and OPC UA PubSub, in step with the controller's clock (`openflow3d/emulate`, experimental; docs/emulate.md)
+  - [x] Modbus TCP server (FC 1-6, 15, 16; local only by default, allow-list, limits) and OPC UA PubSub JSON over MQTT; one bridge map for both directions
+  - [x] Lockstep, real-time and scan-cycle clocks; sensor, jam and motor faults; JSON test cases with deadlines and a JUnit report (`openflow3d emulate --test`)
+  - [ ] Tried against a soft PLC or bench PLC (planned)
 - [ ] Co-simulation: a step interface for other tools to drive or be driven by openflow3d; optional FMU import on Node
 - [ ] Fleet write-back: VDA 5050 orders to simulated vehicles, then to a test fleet manager; off by default, dry run first, an allow-list, rate limits and a stop switch
   - [x] Simulated vehicles and a local test broker (`openflow3d/fleet-control`, experimental; docs/fleet-control.md): dry run by default, allow-list, geofence, rate limits, watchdog, stop switch, audit log, no retries; `openflow3d fleet-control` refuses `--live` without an explicit flag

@@ -62,7 +62,7 @@ const MEASURED_FAST = new Set<string>([
   'activities.test.ts', 'appointments.test.ts', 'basics.test.ts', 'cameras-live-view.test.ts', 'cameras-live.test.ts', 'cameras-view.test.ts', 'compose.test.ts',
   'conservation-proof-fail.test.ts', 'core-r10.test.ts', 'core-r10b.test.ts', 'core-r12.test.ts',
   'core-r8.test.ts', 'core-r9.test.ts', 'crew.test.ts', 'delay-impact-react.test.tsx',
-  'dispatch-scale.test.ts', 'dist-families.test.ts', 'editor-dom.test.tsx', 'editor-model.test.ts', 'embed-protocol.test.ts',
+  'dispatch-scale.test.ts', 'dist-families.test.ts', 'editor-dom.test.tsx', 'editor-model.test.ts', 'embed-protocol.test.ts', 'emulate.test.ts',
   'energy.test.ts', 'equipment-check.test.tsx', 'equipment-gaps.test.ts', 'equipment-r10.test.ts',
   'equipment-r11.test.ts', 'equipment-r3.test.ts', 'equipment-r4.test.ts', 'equipment-r4b.test.ts',
   'equipment-r5.test.ts', 'equipment-r8.test.ts', 'equipment-r9.test.ts', 'equipment-records.test.ts',
