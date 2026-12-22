@@ -128,6 +128,14 @@
       "types": "./dist/ifc/index.d.ts",
       "import": "./dist/ifc/index.js"
     },
+    "./cosim": {
+      "types": "./dist/cosim/index.d.ts",
+      "import": "./dist/cosim/index.js"
+    },
+    "./cosim/node": {
+      "types": "./dist/cosim/node.d.ts",
+      "import": "./dist/cosim/node.js"
+    },
     "./assistant": {
       "types": "./dist/assistant/index.d.ts",
       "import": "./dist/assistant/index.js"
