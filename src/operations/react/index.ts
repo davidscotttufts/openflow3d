@@ -5,6 +5,7 @@ export { TruckLists, defaultTruckListsStrings, type TruckListsProps, type TruckL
 export { PlanChart, defaultPlanChartStrings, type PlanChartProps, type PlanChartStrings } from './PlanChart.js';
 export { OrderProgressChart, defaultOrderProgressStrings, type OrderProgressChartProps, type OrderProgressStrings } from './OrderProgress.js';
 export { StockView, defaultStockViewStrings, type StockViewProps, type StockViewStrings } from './StockView.js';
+export { StockScanView, defaultStockScanViewStrings, type StockScanViewProps, type StockScanViewStrings } from './StockScanView.js';
 export { Inspector, defaultInspectorStrings, type InspectorProps, type InspectorStrings } from './Inspector.js';
 export { StaffingChart, defaultStaffingChartStrings, type StaffingChartProps, type StaffingChartStrings } from './StaffingChart.js';
 export { EquipmentCheck, defaultEquipmentCheckStrings, type CheckPoint, type CheckResult, type EquipmentCheckProps, type EquipmentCheckStrings } from './EquipmentCheck.js';

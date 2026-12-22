@@ -262,6 +262,16 @@ Usage:
                                port, printed on stderr); --model: its variables and what each reads or sets
                                (schema/cosim-model-v1.json); --xml: write them as an FMI 3.0 modelDescription.xml
                                instead (the interface only; no binary FMU is built)
+  openflow3d stock-scan <scenario.json> --scan scan.csv|.json --map scan-map.json [--operations ops.json] [--book book.csv]
+                        [--now s] [--seed n] [--min-confidence 0.8] [--adopt [--duration s] [-o start.json]] [--json] [--strict]
+                               an inventory scan export (scanning robot, drone, RFID portal or handheld count) against the
+                               book stock, place by place: matches, missing, unexpected, wrong item, quantity differs,
+                               empty but booked, occupied but booked empty, count again (low confidence), not scanned;
+                               location, item and unit accuracy, and the places to look at, most serious first; the map
+                               says the columns, the location pattern, dates and confidence (docs/stock-scan.md); the
+                               book is the site's stock at --now (default 0), or --book, a warehouse system's export;
+                               --adopt: run the site from the book and from the scanned stock (a what-if) and compare
+                               the KPIs, -o writes that start stock; --strict: exit 1 if any row was not used
   openflow3d build <scenario.json> -o <scene.html> [--models models.json] [--title text] [--strings strings.json]
                    [--lighting daylight|studio|warehouse|flat] [--heat congestion|utilisation]
                    [--speed n] [--plan] [--dark] [--bottlenecks] [--budget KiB] [--strict] [--proof proof.json]
@@ -331,7 +341,7 @@ Errors are one line (or a list of scenario problems); --debug adds the stack tra
 
 const args = process.argv.slice(2);
 const cmd = args.shift();
-const COMMANDS = ['validate', 'run', 'check', 'compare', 'prove', 'verify', 'size', 'equip', 'schema', 'build', 'import', 'assets', 'models', 'deliver', 'energy', 'compose', 'merge', 'import-operations', 'forecast-trucks', 'plan-actual', 'handover', 'work-by-hour', 'try-changes', 'why-late', 'delay-impact', 'find-problems', 'maintenance', 'live-bridge', 'help', 'export-aas', 'export-ngsi-ld', 'import-aas', 'import-ngsi-ld', 'capacity', 'plan-capacity', 'bundle', 'studio', 'batch', 'usd', 'import-ifc', 'opcua-browse', 'fleet-control', 'emulate', 'cosim'];
+const COMMANDS = ['validate', 'run', 'check', 'compare', 'prove', 'verify', 'size', 'equip', 'schema', 'build', 'import', 'assets', 'models', 'deliver', 'energy', 'compose', 'merge', 'import-operations', 'forecast-trucks', 'plan-actual', 'handover', 'work-by-hour', 'try-changes', 'why-late', 'delay-impact', 'find-problems', 'maintenance', 'live-bridge', 'help', 'export-aas', 'export-ngsi-ld', 'import-aas', 'import-ngsi-ld', 'capacity', 'plan-capacity', 'bundle', 'studio', 'batch', 'usd', 'import-ifc', 'opcua-browse', 'fleet-control', 'emulate', 'cosim', 'stock-scan'];
 if (cmd === '--version' || cmd === '-v' || cmd === 'version') {
   if (args.length) fail(`${cmd} takes no arguments (got ${args.join(' ')})`);
   // A clone of main prints the same version as the npm release it follows, but can do more: say which it is.
@@ -347,14 +357,14 @@ if (cmd === undefined || cmd === 'help' || cmd === '--help' || cmd === '-h') {
 if (!COMMANDS.includes(cmd))
   fail(`unknown command "${cmd}"${cmd.startsWith('-') ? ' (give the command first, then its options)' : ''}; commands: ${COMMANDS.filter((c) => c !== 'help').join(', ')} (see openflow3d --help)`);
 const flags = {};
-const BOOL = new Set(['json', 'ktx2', 'keep-names', 'plan', 'dark', 'bottlenecks', 'strict', 'list-layers', 'debug', 'quick', 'list', 'access', 'improve', 'doors', 'timing', 'no-fixes', 'animate', 'state-colors', 'estimate', 'include-sensitive-cameras', 'trust-server', 'standard', 'live', 'i-understand-this-moves-real-vehicles', 'simulate', 'lockstep']);
+const BOOL = new Set(['json', 'ktx2', 'keep-names', 'plan', 'dark', 'bottlenecks', 'strict', 'list-layers', 'debug', 'quick', 'list', 'access', 'improve', 'doors', 'timing', 'no-fixes', 'animate', 'state-colors', 'estimate', 'include-sensitive-cameras', 'trust-server', 'standard', 'live', 'i-understand-this-moves-real-vehicles', 'simulate', 'lockstep', 'adopt']);
 const files = [];
 // A flag given twice is an error (it used to take the last silently: --seed 1 --seed 2 ran seed 2).
 const setFlag = (key, value) => {
   if (key in flags) fail(`--${key === 'out' ? 'o' : key} is given twice; give it once`);
   flags[key] = value;
 };
-const KNOWN = new Set([...BOOL, 'out', 'duration', 'seed', 'every', 'csv', 'history', 'states', 'activities', 'arrivals', 'models', 'title', 'strings', 'lighting', 'heat', 'speed', 'budget', 'target', 'scale', 'process', 'rate', 'conveyor-layer', 'station-layer', 'simplify', 'seeds', 'warmup', 'ids', 'scenario', 'units', 'up', 'streams', 'reference', 'equipment', 'proof', 'demand', 'max-utilisation', 'max-stations', 'hours', 'page', 'use', 'ledger', 'handle', 'rehandle', 'pallet-move', 'tolerance', 'rule', 'support-tolerance', 'cinema', 'assets', 'operations', 'trucks', 'orders', 'start', 'docks', 'area', 'now', 'ahead', 'until', 'changes', 'truck', 'delay', 'arrives', 'jobs', 'days', 'model', 'carbon', 'price', 'map', 'controller-map', 'mode', 'replay', 'modbus', 'mqtt', 'prefer', 'id-base', 'scenario-id', 'volumes', 'levels', 'staff', 'shifts', 'target-time', 'service-level', 'labour-cost', 'fixed-cost', 'currency', 'workers', 'forecast', 'curve', 'bundle', 'trust', 'sign', 'encrypt', 'key-file', 'passphrase-file', 'author', 'model-version', 'owner', 'public', 'port', 'host', 'parallel', 'fps', 'end', 'include', 'precision', 'max-mb', 'backdrop', 'max-triangles', 'origin', 'max-seconds', 'cameras', 'opcua', 'security', 'user', 'password-file', 'user-cert', 'user-key', 'pki', 'root', 'depth', 'max', 'broker', 'vehicles', 'scan', 'allow', 'test', 'junit', 'timeout', 'xml']);
+const KNOWN = new Set([...BOOL, 'out', 'duration', 'seed', 'every', 'csv', 'history', 'states', 'activities', 'arrivals', 'models', 'title', 'strings', 'lighting', 'heat', 'speed', 'budget', 'target', 'scale', 'process', 'rate', 'conveyor-layer', 'station-layer', 'simplify', 'seeds', 'warmup', 'ids', 'scenario', 'units', 'up', 'streams', 'reference', 'equipment', 'proof', 'demand', 'max-utilisation', 'max-stations', 'hours', 'page', 'use', 'ledger', 'handle', 'rehandle', 'pallet-move', 'tolerance', 'rule', 'support-tolerance', 'cinema', 'assets', 'operations', 'trucks', 'orders', 'start', 'docks', 'area', 'now', 'ahead', 'until', 'changes', 'truck', 'delay', 'arrives', 'jobs', 'days', 'model', 'carbon', 'price', 'map', 'controller-map', 'mode', 'replay', 'modbus', 'mqtt', 'prefer', 'id-base', 'scenario-id', 'volumes', 'levels', 'staff', 'shifts', 'target-time', 'service-level', 'labour-cost', 'fixed-cost', 'currency', 'workers', 'forecast', 'curve', 'bundle', 'trust', 'sign', 'encrypt', 'key-file', 'passphrase-file', 'author', 'model-version', 'owner', 'public', 'port', 'host', 'parallel', 'fps', 'end', 'include', 'precision', 'max-mb', 'backdrop', 'max-triangles', 'origin', 'max-seconds', 'cameras', 'opcua', 'security', 'user', 'password-file', 'user-cert', 'user-key', 'pki', 'root', 'depth', 'max', 'broker', 'vehicles', 'scan', 'allow', 'test', 'junit', 'timeout', 'xml', 'book', 'min-confidence']);
 // An option's value is the next argument, unless that is another option: `--csv --json` is --csv without
 // its value (an error), not a file named "--json".
 const valueAfter = (i, name) => (args[i + 1] === undefined || args[i + 1].startsWith('--') ? fail(`${name} needs a value${name === '-o' ? ' (the file to write)' : ''}`) : args[i + 1]);
@@ -402,6 +412,7 @@ const FOR = {
   'import-aas': ['out'],
   'import-ngsi-ld': ['out'],
   energy: ['operations', 'model', 'seed', 'duration', 'streams', 'every', 'carbon', 'price', 'json', 'csv'],
+  'stock-scan': ['operations', 'scan', 'map', 'book', 'now', 'seed', 'min-confidence', 'adopt', 'duration', 'out', 'json', 'strict'],
   'live-bridge': ['map', 'controller-map', 'scenario', 'mode', 'seed', 'duration', 'speed', 'out', 'modbus', 'mqtt', 'replay', 'opcua', ...OPCUA_CONNECT_FLAGS, 'json'],
   'opcua-browse': ['root', 'depth', 'max', 'standard', ...OPCUA_CONNECT_FLAGS, 'json'],
   capacity: ['operations', 'volumes', 'levels', 'staff', 'shifts', 'target-time', 'service-level', 'seeds', 'duration', 'warmup', 'streams', 'labour-cost', 'fixed-cost', 'currency', 'workers', 'out', 'csv', 'json'],
@@ -2241,6 +2252,15 @@ switch (cmd) {
       else console.error(`${r.clean ? 'Merged cleanly' : `Merged, ${r.conflicts.length} conflict${r.conflicts.length === 1 ? '' : 's'} settled by --prefer ${flags.prefer}`} → ${flags.out}${r.issues.length ? `; the merged scenario has ${r.issues.length} problem${r.issues.length === 1 ? '' : 's'}` : ''}`);
     }
     if (!r.merged || r.issues.length) exitAfterOutput(1);
+    break;
+  }
+  case 'stock-scan': {
+    const syntax = 'stock-scan <scenario.json> --scan scan.csv --map scan-map.json [--operations ops.json] [--book book.csv] [--now s] [--json]';
+    if (files.length !== 1) usage(`give one scenario file${files.length ? `, not ${files.length}` : ''}`, syntax);
+    if (!flags.scan) usage('give the scan export with --scan', syntax);
+    noClobber([['the scenario', files[0]], ['--operations', flags.operations], ['--scan', flags.scan], ['--map', flags.map], ['--book', flags.book]], [['-o', flags.out]]);
+    const { stockScan } = await import('./stock-scan.mjs');
+    stockScan({ flags, files, read, fail, num, exit: exitAfterOutput });
     break;
   }
   case 'import-ifc': {

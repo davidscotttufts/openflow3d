@@ -39,6 +39,7 @@ const pages = [
   ['docs/cinema.md', 'cinema.html', 'Cinema: films of a simulation'],
   ['docs/photoreal.md', 'photoreal.html', 'Photoreal stills and films (path tracing)'],
   ['docs/operations.md', 'operations.html', 'Operations: trucks, yards, picking and shipping'],
+  ['docs/stock-scan.md', 'stock-scan.html', 'Stock scans against the book'],
   ['docs/delivery.md', 'delivery.html', 'Delivery routes and rehandles'],
   ['docs/energy.md', 'energy.html', 'Energy and CO₂'],
   ['docs/system-dynamics.md', 'system-dynamics.html', 'System dynamics'],

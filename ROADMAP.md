@@ -359,7 +359,12 @@ A review of what the leading simulation and digital-twin products offer (Decembe
 - [x] Physics checks for single cells through co-simulation (flow stays physics-free)
   - [x] `ToppleCheck` / `toppleCheck`: a rule-of-thumb tip-over and slide check of boxes on a curve or at a divert (quasi-static rigid box, stated assumptions), as a participant with a recommended speed
   - [x] An example curve cell (`examples/cosim/`): 2 m/s tips the tall cartons, 1.5 m/s doesn't, and the recommendation fed back to the curve slows it only as much as each carton needs
-- [ ] Stock positions read from scanning or RFID exports into the stock view
+- [x] Stock positions read from scanning or RFID exports into the stock view (`openflow3d/operations`, docs/stock-scan.md)
+  - [x] Scan exports of robots, drones, RFID portals and handheld counts as CSV or JSON, with a mapping file: columns or dotted fields, location codes by a pattern (`{aisle}-{bay}-{level}-{position}`, or `{side}` and `{deep}`), day-first dates and time zones, confidence, pallet numbers, image references kept as text; rows that can't be placed left out with their line and why; earlier passes and pallets read twice dropped (`readStockScan`, `validateScanMap`)
+  - [x] Against the book (the simulated site's stock, or a warehouse system's export): match, missing, unexpected, wrong item, quantity mismatch, empty but booked, occupied but booked empty, low confidence, not scanned; location, item and unit accuracy with their definitions written down; the exceptions ranked (`reconcileStock`, `checkStockScan`)
+  - [x] `<StockScanView>` (filter by status, click a place for scan and book), `scanColors` and `scanMarkers` in 3D, an example page
+  - [x] A what-if from the scanned stock, labelled as such (`adoptScan`, the option `startStock`)
+  - [x] `openflow3d stock-scan` (`--book`, `--adopt`, `--json`) and the MCP tool `stock_scan`; an invented robot export with deliberate differences for the goods-to-person example
 
 ### Wave 4: around the code
 - [ ] A support policy, a training course built from the cookbook, and a short certification quiz
