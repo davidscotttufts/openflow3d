@@ -347,7 +347,7 @@ describe('vehicle kinds', () => {
     expect(plain.report.equipment.some((e) => 'vehicleKind' in e)).toBe(false);
     // A model with vehicle-kind figures but no fleet named changes nothing either.
     expect(energyOfScenario(dc, { ...at, model: { vehicleKinds: { 'vehicle.forklift': { busy: 1 } } } }).report.kWh).toBe(plain.report.kWh);
-  });
+  }, 60_000); // two full runs of the example; well under a second here, slower on a busy CI half
 
   it('a named fleet uses the figures of its kind, and only that fleet moves', () => {
     for (const kind of VEHICLE_ENERGY_KINDS) {
