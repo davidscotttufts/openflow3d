@@ -242,8 +242,14 @@ ANTHROPIC_API_KEY=... node examples/ai/llm-recorded/record.mjs
   another model, give them with `--price input,output`.
 - The key is read from `ANTHROPIC_API_KEY` only. It goes to the SDK client
   (`@anthropic-ai/sdk`, a dev dependency) and nowhere else: it is never
-  printed or written to a file. The SDK does not retry on its own; a failed
-  call is retried once by the decider, and that retry counts as a call.
+  printed or written to a file. Rate limits (429) and server errors (5xx,
+  overloaded) are retried up to 3 times; any other failed call is retried
+  once by the decider, and that retry counts as a call.
+- If the API refuses a request for good (401: check `ANTHROPIC_API_KEY`;
+  400 "credit balance is too low": add credits under Billing in the Claude
+  Console; 403 or any other 4xx but 408, 409 and 429), it stops at that first
+  call and exits 1 with the hint. If any call failed, it writes nothing
+  either, and says so: existing files are left as they were.
 - It writes `cache.json` (the decider's cache: every completion, by prompt)
   and `run.json` (the KPIs, a digest of all the metrics, the decider's stats,
   the model id, the engine's version and commit, the date and the tokens

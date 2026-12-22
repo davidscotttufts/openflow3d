@@ -53,6 +53,16 @@ sweepSite(site, [people, batch], [[3, 3], [4, 3], [3, 6]], { objective: 'Late or
 optimizeSite(site, [people, batch], { objective: (kpis, v) => 50 * kpis['Late orders'] + 30 * v.people });
 ```
 
+`calibrateSite` is [`calibrate`](data.md#whole-system-calibration) for a site:
+it finds the values for which the KPIs match observed ones, with the error on
+holdout seeds and how tightly each value is pinned down. [Real
+data](real-data.md#a-bound-on-picking-speed) uses it on a pick area.
+
+```ts
+calibrateSite(site, [{ name: 'setup', path: 'operations.pickAreas[id=picks].setupTime', min: 30, max: 600 }],
+  [{ kpi: 'Orders picked / h', observed: 95 }], { budget: 60 });
+```
+
 The examples are in [`examples/operations/`](../examples/operations): a day of
 booked trucks at three doors (`truck-yard`), people picking orders
 (`person-to-goods`), orders promised a truck and picked in waves

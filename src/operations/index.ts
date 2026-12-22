@@ -29,6 +29,7 @@ export { FloorLog, recordFloor, type FloorCell, type FloorMeasure, type RecordFl
 export { proveSite, verifySiteProof } from './proof.js';
 export { operationsChecks } from './checks.js';
 export { optimizeSite, sweepSite, type Site } from './sweep-site.js';
+export { calibrateSite } from './calibrate-site.js';
 export { importArrivals, type ImportArrivalsOptions, type ImportArrivalsResult, type TruckArrival } from './arrivals.js';
 export { SiteEnv } from './site-env.js';
 export { compareSites, type CompareSitesOptions, type SiteComparison, type SiteVariant } from './compare-sites.js';

@@ -25,6 +25,7 @@ import {
   validateScenario,
   VERSION,
 } from '../dist/core/index.js';
+import { OPCUA_CONNECT_FLAGS } from './opcua-cli.mjs';
 import { FILE_UNITS, checkModelSlots, formatReport, inspectGltf } from '../dist/assets/index.js';
 import { applyEquipment } from '../dist/data/index.js';
 import { validateCinema } from '../dist/cinema/script.js';
@@ -53,6 +54,8 @@ import { CapacityCurveError, ForecastError, capacityCurve, capacityCurveCsv, cap
 import { nodeWorker } from '../dist/worker/index.js';
 import { fromAas, fromNgsiLd, toAas, toNgsiLd } from '../dist/interop/index.js';
 import { ComposeError, composeScenario, mergeScenarios } from '../dist/compose/index.js';
+import { SimParticipant, modelDescriptionXml, validateCosimModel } from '../dist/cosim/index.js';
+import { serveStdio, serveTcp } from '../dist/cosim/node.js';
 import { GENERIC_LIBRARY, recordsFor, recordsIn } from './equipment-library.mjs';
 import { FlowMonitor, conservation, conservationLine, proofReport, proveScenario, sanityChecks, sizeLine, verifyProof } from '../dist/ai/index.js';
 import { DRACO_PAGE, HEAT_KINDS, LIGHTING_PRESETS, buildBundlePage, buildOpenwopViewer, buildScenePage } from './build-scene.mjs';
@@ -131,9 +134,11 @@ Usage:
   openflow3d equip --list [--equipment library]
                                the records in the library
   openflow3d live-bridge --map bridge.json [--scenario s.json [--controller-map tags.json] [--mode shadow|mirror] [--seed n]]
-                         [--duration s] [--speed x] [-o messages.jsonl] [--modbus host:port] [--mqtt ws://broker] [--replay pubsub.jsonl] [--json]
-                               read a PLC's states over Modbus TCP (read-only: function codes 1 to 4) or OPC UA PubSub JSON
-                               over MQTT, as the bridge map says (schema/bridge-map-v1.json, docs/live-bridges.md), and turn
+                         [--duration s] [--speed x] [-o messages.jsonl] [--modbus host:port] [--mqtt ws://broker] [--replay pubsub.jsonl]
+                         [--opcua opc.tcp://host:4840] [OPC UA connection options] [--json]
+                               read a PLC's states over Modbus TCP (read-only: function codes 1 to 4), OPC UA PubSub JSON
+                               over MQTT, or an OPC UA server (--opcua: read-only client, subscriptions; needs the optional
+                               package node-opcua), as the bridge map says (schema/bridge-map-v1.json, docs/live-bridges.md), and turn
                                changes into controller messages; with --scenario, feed them to the model (shadow, the default:
                                alarms where the plant and the model differ; mirror: the model follows) and print the alarms and
                                a summary; -o writes the messages as JSON lines for examples/live/replay.mjs, else without
@@ -164,6 +169,16 @@ Usage:
                                results.json, runs.csv, summary.csv (mean and 95% interval) and differences.csv (for a
                                job with a "baseline") to the folder (default: results beside the jobs file); the same
                                seed gives the same figures as run --seed, whatever --parallel (docs/studio.md)
+  openflow3d emulate <scenario.json> --map map.json [--controller-map tags.json] [--modbus [host:]port] [--mqtt ws://broker]
+                     [--lockstep | --speed x] [--scan s] [--duration s] [--seed n] [--allow addr,addr]
+                     [--test cases.json [--junit out.xml] [--timeout s]] [--json]
+                               play the plant for a controller under test (virtual commissioning, docs/emulate.md): serve
+                               its sensors and take its actuator commands over a Modbus TCP server (127.0.0.1 unless a host
+                               is given) and/or OPC UA PubSub JSON over MQTT, as the map's "emulate" section says;
+                               --lockstep: the controller advances the clock through the step register; --scan: latch
+                               sensors and apply commands every s seconds (a PLC's scan); --test: run the cases (faults at
+                               set times, responses within deadlines) and print pass or fail, exit 1 on a fail; --junit
+                               writes JUnit XML for CI. A test tool: never point it at a plant's network
   openflow3d usd <scenario.json> --animate -o <film.usdz|film.usda> [--start s] [--end s] [--fps 30]
                   [--include layout,loads,equipment] [--state-colors] [--precision 6|full] [--max-mb 256] [--seed n] [--estimate]
                                an animated OpenUSD stage of the run: the layout once, and every load, vehicle, aisle
@@ -172,6 +187,21 @@ Usage:
                                --state-colors: vehicles, shuttles and lifts coloured by what they are doing; --precision:
                                decimal places (0 to 12) or full; a file over --max-mb MiB is refused; --estimate prints the
                                size it would have and writes nothing (docs/usd-webgpu.md)
+  openflow3d opcua-browse opc.tcp://host:4840 [--root nodeId] [--depth n] [--max n] [--standard] [OPC UA connection options] [--json]
+                               list an OPC UA server's nodes (from the Objects folder, 3 levels) with each variable's data type,
+                               value and node id, for a bridge map's "opcuaNode" points; read-only; needs node-opcua
+    OPC UA connection options: --security Basic256Sha256[:Sign|:SignAndEncrypt] (default None), --pki <folder> (the client's
+                               certificate and trust lists), --trust-server (accept an unknown server certificate: tests only),
+                               --user <name> with the password in --password-file <file> or OPENFLOW3D_OPCUA_PASSWORD (never on
+                               the command line), or --user-cert <cert.pem> --user-key <key.pem>
+  openflow3d fleet-control <scenario.json> --broker ws://host:port|memory --vehicles allow.json [--live --i-understand-this-moves-real-vehicles]
+                           [--simulate] [--duration s] [--seed n] [--speed x] [-o audit.jsonl] [--json]
+                               turn the scenario fleet's dispatch decisions into VDA 5050 orders over MQTT, behind safety guards
+                               (allow-list, geofence, rate and length limits, watchdog, stop switch; docs/fleet-control.md);
+                               a dry run that publishes nothing unless --live, and --live is refused without
+                               --i-understand-this-moves-real-vehicles; for test fleet managers and simulators only;
+                               --broker memory: all in this process with simulated vehicles; --simulate: simulated vehicles on
+                               the ws:// broker too; -o: the audit log (every message sent or not, with the reason) as JSON lines
   openflow3d schema            print the scenario JSON Schema
   openflow3d deliver <plan.json|plan.csv> [--json] [--csv out.csv] [--access | --doors] [--rule above|rests-on]
                      [--timing] [--handle s] [--rehandle s] [--pallet-move s] [--tolerance m]
@@ -226,6 +256,12 @@ Usage:
                                for each period of a demand forecast (period, volume, hours, mix:<kind> columns), the
                                fewest people that keep up and meet the service level, from the curve (or one run at
                                the forecast's volumes); --hours: operating hours of a period without its own
+  openflow3d cosim <scenario.json> --model cosim.json [--seed n] [--port n | --xml modelDescription.xml]
+                               serve the scenario as a co-simulation participant (docs/cosim.md): line-delimited
+                               JSON-RPC 2.0 on stdin and stdout, or with --port on 127.0.0.1 only (0 picks a free
+                               port, printed on stderr); --model: its variables and what each reads or sets
+                               (schema/cosim-model-v1.json); --xml: write them as an FMI 3.0 modelDescription.xml
+                               instead (the interface only; no binary FMU is built)
   openflow3d stock-scan <scenario.json> --scan scan.csv|.json --map scan-map.json [--operations ops.json] [--book book.csv]
                         [--now s] [--seed n] [--min-confidence 0.8] [--adopt [--duration s] [-o start.json]] [--json] [--strict]
                                an inventory scan export (scanning robot, drone, RFID portal or handheld count) against the
@@ -240,6 +276,7 @@ Usage:
                    [--lighting daylight|studio|warehouse|flat] [--heat congestion|utilisation]
                    [--speed n] [--plan] [--dark] [--bottlenecks] [--budget KiB] [--strict] [--proof proof.json]
                    [--equipment library] [--cinema film.json [--assets folder]] [--operations ops.json]
+                   [--cameras cameras.json [--include-sensitive-cameras]]
                                one self-contained HTML file: no network, window.render(t) for video;
                                --cinema: a cinema script (camera path or tour, sky and weather, trucks at
                                the docks, a cutaway building; schema/cinema-v1.json, docs/cinema.md); its
@@ -251,6 +288,9 @@ Usage:
                                when a node is clicked (from --equipment, else the generic library);
                                --operations: how the site is run (docs/operations.md): door labels, and buttons for
                                everyone's task and for where they went; not with --cinema or --proof;
+                               --cameras: the site's cameras (docs/cameras.md): click one to see what it sees;
+                               sensitive cameras (security cameras by default) are left out of the page unless
+                               --include-sensitive-cameras; not with --cinema or --operations;
                                a page over --budget KiB (default 2048) is still written, and the exit code is 1
   openflow3d build --bundle <bundle.json> --trust <name.pub.json> -o <page.html> [--title text] [--strings strings.json]
                    [--lighting …] [--heat …] [--speed n] [--plan] [--dark] [--bottlenecks] [--budget KiB]
@@ -281,6 +321,11 @@ Usage:
                                re-imports (from DXF handles), index numbers them conveyor1, station1…
   openflow3d import <plan.dxf> --list-layers
                                the drawing's layers with entity counts, and which ones the patterns match
+  openflow3d import-ifc <building.ifc> -o <layout.json> [--backdrop backdrop.glb] [--max-triangles n]
+                   [--origin auto|keep|x,y,z] [--max-mb n] [--max-seconds s]
+                               a building model (IFC2x3 or IFC4) as a layout: walls, columns and racks as obstacles,
+                               doors (dock doors marked), spaces as named zones, storeys; --backdrop writes the building
+                               in 3D; needs the optional package web-ifc (docs/ifc.md)
   openflow3d assets inspect <model.glb>... [--json]
                                size, bounds, units and up-axis guess, base and origin, and the models.json fix
   openflow3d models add <slot> <model.glb> [--models models.json] [--scenario s.json] [--scale n | --units mm|cm|in|m] [--up y|z]
@@ -296,7 +341,7 @@ Errors are one line (or a list of scenario problems); --debug adds the stack tra
 
 const args = process.argv.slice(2);
 const cmd = args.shift();
-const COMMANDS = ['validate', 'run', 'check', 'compare', 'prove', 'verify', 'size', 'equip', 'schema', 'build', 'import', 'assets', 'models', 'deliver', 'energy', 'compose', 'merge', 'import-operations', 'forecast-trucks', 'plan-actual', 'handover', 'work-by-hour', 'try-changes', 'why-late', 'delay-impact', 'find-problems', 'maintenance', 'live-bridge', 'help', 'export-aas', 'export-ngsi-ld', 'import-aas', 'import-ngsi-ld', 'capacity', 'plan-capacity', 'bundle', 'studio', 'batch', 'usd', 'stock-scan'];
+const COMMANDS = ['validate', 'run', 'check', 'compare', 'prove', 'verify', 'size', 'equip', 'schema', 'build', 'import', 'assets', 'models', 'deliver', 'energy', 'compose', 'merge', 'import-operations', 'forecast-trucks', 'plan-actual', 'handover', 'work-by-hour', 'try-changes', 'why-late', 'delay-impact', 'find-problems', 'maintenance', 'live-bridge', 'help', 'export-aas', 'export-ngsi-ld', 'import-aas', 'import-ngsi-ld', 'capacity', 'plan-capacity', 'bundle', 'studio', 'batch', 'usd', 'import-ifc', 'opcua-browse', 'fleet-control', 'emulate', 'cosim', 'stock-scan'];
 if (cmd === '--version' || cmd === '-v' || cmd === 'version') {
   if (args.length) fail(`${cmd} takes no arguments (got ${args.join(' ')})`);
   // A clone of main prints the same version as the npm release it follows, but can do more: say which it is.
@@ -312,19 +357,21 @@ if (cmd === undefined || cmd === 'help' || cmd === '--help' || cmd === '-h') {
 if (!COMMANDS.includes(cmd))
   fail(`unknown command "${cmd}"${cmd.startsWith('-') ? ' (give the command first, then its options)' : ''}; commands: ${COMMANDS.filter((c) => c !== 'help').join(', ')} (see openflow3d --help)`);
 const flags = {};
-const BOOL = new Set(['json', 'ktx2', 'keep-names', 'plan', 'dark', 'bottlenecks', 'strict', 'list-layers', 'debug', 'quick', 'list', 'access', 'improve', 'doors', 'timing', 'no-fixes', 'animate', 'state-colors', 'estimate', 'adopt']);
+const BOOL = new Set(['json', 'ktx2', 'keep-names', 'plan', 'dark', 'bottlenecks', 'strict', 'list-layers', 'debug', 'quick', 'list', 'access', 'improve', 'doors', 'timing', 'no-fixes', 'animate', 'state-colors', 'estimate', 'include-sensitive-cameras', 'trust-server', 'standard', 'live', 'i-understand-this-moves-real-vehicles', 'simulate', 'lockstep', 'adopt']);
 const files = [];
 // A flag given twice is an error (it used to take the last silently: --seed 1 --seed 2 ran seed 2).
 const setFlag = (key, value) => {
   if (key in flags) fail(`--${key === 'out' ? 'o' : key} is given twice; give it once`);
   flags[key] = value;
 };
-const KNOWN = new Set([...BOOL, 'out', 'duration', 'seed', 'every', 'csv', 'history', 'states', 'activities', 'arrivals', 'models', 'title', 'strings', 'lighting', 'heat', 'speed', 'budget', 'target', 'scale', 'process', 'rate', 'conveyor-layer', 'station-layer', 'simplify', 'seeds', 'warmup', 'ids', 'scenario', 'units', 'up', 'streams', 'reference', 'equipment', 'proof', 'demand', 'max-utilisation', 'max-stations', 'hours', 'page', 'use', 'ledger', 'handle', 'rehandle', 'pallet-move', 'tolerance', 'rule', 'support-tolerance', 'cinema', 'assets', 'operations', 'trucks', 'orders', 'start', 'docks', 'area', 'now', 'ahead', 'until', 'changes', 'truck', 'delay', 'arrives', 'jobs', 'days', 'model', 'carbon', 'price', 'map', 'controller-map', 'mode', 'replay', 'modbus', 'mqtt', 'prefer', 'id-base', 'scenario-id', 'volumes', 'levels', 'staff', 'shifts', 'target-time', 'service-level', 'labour-cost', 'fixed-cost', 'currency', 'workers', 'forecast', 'curve', 'bundle', 'trust', 'sign', 'encrypt', 'key-file', 'passphrase-file', 'author', 'model-version', 'owner', 'public', 'port', 'host', 'parallel', 'fps', 'end', 'include', 'precision', 'max-mb', 'scan', 'book', 'min-confidence']);
+const KNOWN = new Set([...BOOL, 'out', 'duration', 'seed', 'every', 'csv', 'history', 'states', 'activities', 'arrivals', 'models', 'title', 'strings', 'lighting', 'heat', 'speed', 'budget', 'target', 'scale', 'process', 'rate', 'conveyor-layer', 'station-layer', 'simplify', 'seeds', 'warmup', 'ids', 'scenario', 'units', 'up', 'streams', 'reference', 'equipment', 'proof', 'demand', 'max-utilisation', 'max-stations', 'hours', 'page', 'use', 'ledger', 'handle', 'rehandle', 'pallet-move', 'tolerance', 'rule', 'support-tolerance', 'cinema', 'assets', 'operations', 'trucks', 'orders', 'start', 'docks', 'area', 'now', 'ahead', 'until', 'changes', 'truck', 'delay', 'arrives', 'jobs', 'days', 'model', 'carbon', 'price', 'map', 'controller-map', 'mode', 'replay', 'modbus', 'mqtt', 'prefer', 'id-base', 'scenario-id', 'volumes', 'levels', 'staff', 'shifts', 'target-time', 'service-level', 'labour-cost', 'fixed-cost', 'currency', 'workers', 'forecast', 'curve', 'bundle', 'trust', 'sign', 'encrypt', 'key-file', 'passphrase-file', 'author', 'model-version', 'owner', 'public', 'port', 'host', 'parallel', 'fps', 'end', 'include', 'precision', 'max-mb', 'backdrop', 'max-triangles', 'origin', 'max-seconds', 'cameras', 'opcua', 'security', 'user', 'password-file', 'user-cert', 'user-key', 'pki', 'root', 'depth', 'max', 'broker', 'vehicles', 'scan', 'allow', 'test', 'junit', 'timeout', 'xml', 'book', 'min-confidence']);
 // An option's value is the next argument, unless that is another option: `--csv --json` is --csv without
 // its value (an error), not a file named "--json".
 const valueAfter = (i, name) => (args[i + 1] === undefined || args[i + 1].startsWith('--') ? fail(`${name} needs a value${name === '-o' ? ' (the file to write)' : ''}`) : args[i + 1]);
 for (let i = 0; i < args.length; i++) {
   const a = args[i];
+  // Before anything echoes it: a password on the command line shows in process lists and shell history.
+  if (/^--(password|pass|pw)(=|$)/.test(a)) fail(`${a.split('=')[0]} is not accepted: a password on the command line shows in process lists. Put it in a file for --password-file (one line, chmod 600) or in OPENFLOW3D_OPCUA_PASSWORD`);
   if (a === '-o' || a === '--o') setFlag('out', valueAfter(i++, '-o'));
   else if (a.startsWith('--')) {
     const key = a.slice(2);
@@ -366,16 +413,21 @@ const FOR = {
   'import-ngsi-ld': ['out'],
   energy: ['operations', 'model', 'seed', 'duration', 'streams', 'every', 'carbon', 'price', 'json', 'csv'],
   'stock-scan': ['operations', 'scan', 'map', 'book', 'now', 'seed', 'min-confidence', 'adopt', 'duration', 'out', 'json', 'strict'],
-  'live-bridge': ['map', 'controller-map', 'scenario', 'mode', 'seed', 'duration', 'speed', 'out', 'modbus', 'mqtt', 'replay', 'json'],
+  'live-bridge': ['map', 'controller-map', 'scenario', 'mode', 'seed', 'duration', 'speed', 'out', 'modbus', 'mqtt', 'replay', 'opcua', ...OPCUA_CONNECT_FLAGS, 'json'],
+  'opcua-browse': ['root', 'depth', 'max', 'standard', ...OPCUA_CONNECT_FLAGS, 'json'],
   capacity: ['operations', 'volumes', 'levels', 'staff', 'shifts', 'target-time', 'service-level', 'seeds', 'duration', 'warmup', 'streams', 'labour-cost', 'fixed-cost', 'currency', 'workers', 'out', 'csv', 'json'],
   'plan-capacity': ['operations', 'forecast', 'hours', 'curve', 'levels', 'staff', 'shifts', 'target-time', 'service-level', 'seeds', 'duration', 'warmup', 'streams', 'labour-cost', 'fixed-cost', 'currency', 'workers', 'csv', 'json'],
+  cosim: ['model', 'seed', 'port', 'xml'],
+  emulate: ['map', 'controller-map', 'modbus', 'mqtt', 'lockstep', 'speed', 'scan', 'duration', 'seed', 'allow', 'test', 'junit', 'timeout', 'json'],
+  'fleet-control': ['broker', 'vehicles', 'live', 'i-understand-this-moves-real-vehicles', 'simulate', 'seed', 'duration', 'speed', 'out', 'json'],
   deliver: ['json', 'csv', 'access', 'doors', 'rule', 'timing', 'improve', 'out', 'handle', 'rehandle', 'pallet-move', 'tolerance', 'support-tolerance'],
   studio: ['port', 'host', 'parallel'],
   batch: ['out', 'parallel', 'json'],
   usd: ['animate', 'out', 'start', 'end', 'fps', 'include', 'state-colors', 'precision', 'max-mb', 'seed', 'estimate'],
   schema: [],
-  build: ['operations', 'cinema', 'assets', 'proof', 'equipment', 'out', 'models', 'title', 'strings', 'lighting', 'heat', 'speed', 'plan', 'dark', 'bottlenecks', 'budget', 'strict', 'target'],
+  build: ['operations', 'cinema', 'assets', 'proof', 'equipment', 'out', 'models', 'title', 'strings', 'lighting', 'heat', 'speed', 'plan', 'dark', 'bottlenecks', 'budget', 'strict', 'target', 'cameras', 'include-sensitive-cameras'],
   import: ['out', 'scale', 'process', 'rate', 'conveyor-layer', 'station-layer', 'ids', 'list-layers'],
+  'import-ifc': ['out', 'backdrop', 'max-triangles', 'origin', 'max-mb', 'max-seconds'],
   'assets inspect': ['json'],
   'assets optimize': ['simplify', 'ktx2', 'keep-names'],
   'models add': ['models', 'scenario', 'scale', 'units', 'up'],
@@ -393,7 +445,7 @@ if (FOR[usedBy])
   for (const k of Object.keys(flags))
     if (k !== 'debug' && !FOR[usedBy].includes(k)) fail(`--${k === 'out' ? 'o' : k} does not apply to ${usedBy}${k === 'every' ? ' (it sets the --csv interval of run)' : ''} (see openflow3d --help)`);
 // Flags that must be > 0 (not just ≥ 0), and upper bounds.
-const POSITIVE = new Set(['duration', 'every', 'scale', 'budget', 'speed', 'simplify', 'demand', 'max-utilisation', 'max-stations', 'hours', 'target-time', 'service-level', 'workers']);
+const POSITIVE = new Set(['duration', 'every', 'scale', 'budget', 'speed', 'simplify', 'demand', 'max-utilisation', 'max-stations', 'hours', 'target-time', 'service-level', 'workers', 'max-triangles', 'max-mb', 'max-seconds']);
 // --scale is metres per drawing unit (import) or the model's scale (models add): micrometres to 10 km either way.
 const MAX = { tolerance: 0.1, 'support-tolerance': 0.1, handle: 86_400, rehandle: 86_400, 'pallet-move': 86_400, duration: SCENARIO_LIMITS.maxDuration, seed: SCENARIO_LIMITS.maxSeed, simplify: 1, rate: SCENARIO_LIMITS.maxRate, scale: 10_000, warmup: SCENARIO_LIMITS.maxDuration, every: SCENARIO_LIMITS.maxDuration, process: SCENARIO_LIMITS.maxDuration, 'target-time': SCENARIO_LIMITS.maxDuration, 'service-level': 1, workers: 64 };
 const MIN = { scale: 0.000001 };
@@ -413,7 +465,7 @@ const num = (k) => {
   return v;
 };
 // Every number given is checked now, whether or not this run reads it.
-for (const k of ['duration', 'seed', 'every', 'budget', 'speed', 'scale', 'process', 'rate', 'simplify', 'warmup', 'demand', 'max-utilisation', 'max-stations', 'hours', 'handle', 'rehandle', 'pallet-move', 'tolerance', 'support-tolerance', 'target-time', 'service-level', 'labour-cost', 'fixed-cost', 'workers']) num(k);
+for (const k of ['duration', 'seed', 'every', 'budget', 'speed', 'scale', 'process', 'rate', 'simplify', 'warmup', 'demand', 'max-utilisation', 'max-stations', 'hours', 'handle', 'rehandle', 'pallet-move', 'tolerance', 'support-tolerance', 'target-time', 'service-level', 'labour-cost', 'fixed-cost', 'workers', 'max-triangles', 'max-mb', 'max-seconds']) num(k);
 if (flags.every !== undefined && flags.csv === undefined && cmd !== 'work-by-hour' && cmd !== 'energy') fail('--every sets how often --csv records the KPIs; give --csv too');
 if (flags.target !== undefined && flags.target !== 'openwop-plugin') fail(`--target must be openwop-plugin, not "${flags.target}" (leave it out for a scene page)`);
 
@@ -758,6 +810,12 @@ switch (cmd) {
       const dxfOnly = ['scale', 'conveyor-layer', 'station-layer', 'ids'].filter((k) => flags[k] !== undefined);
       if (dxfOnly.length) fail(`${f}: ${dxfOnly.map((k) => `--${k}`).join(', ')} ${dxfOnly.length === 1 ? 'reads' : 'read'} a DXF drawing; a JSON layout is in metres, so scale its points and name its pieces in the file`);
       layout = read(f);
+      // A layout from import-ifc carries the building beside it: the scenario is made from its conveyors and stations.
+      if (layout && typeof layout === 'object' && !Array.isArray(layout) && 'building' in layout) {
+        const { building, ...rest } = layout;
+        if (!rest.conveyors?.length && !rest.stations?.length) fail(`${f}: no conveyors or stations yet: it holds a building from import-ifc; add conveyors and stations to it first`);
+        layout = rest;
+      }
     }
     if (!layout || typeof layout !== 'object' || Array.isArray(layout)) fail(`${f}: a layout must be a JSON object { conveyors: [{ points: [[x, y], ...] }], stations: [{ at: [x, y] }] }`);
     if (!layout.conveyors?.length && !layout.stations?.length) fail(`${f}: no conveyors or stations found (check the layer names: --conveyor-layer, --station-layer)`);
@@ -1269,7 +1327,7 @@ switch (cmd) {
     if (files.length !== 1) usage(`give one scenario file${files.length ? `, not ${files.length}` : ''}`, 'build <scenario.json> -o <scene.html>');
     if (!flags.out) usage('give -o <scene.html> for the page to write', 'build <scenario.json> -o <scene.html>');
     // The page must not replace one of its inputs.
-    for (const input of [files[0], flags.operations, flags.models, flags.strings, flags.proof, flags.cinema, flags.equipment ?? GENERIC_LIBRARY])
+    for (const input of [files[0], flags.operations, flags.models, flags.strings, flags.proof, flags.cinema, flags.cameras, flags.equipment ?? GENERIC_LIBRARY])
       if (input && sameFile(input, flags.out)) fail(`${flags.out}: the output is the input file ${input}; write the page to another file`);
     if (!/\.html?$/i.test(flags.out)) fail(`${flags.out}: the output must end in .html (it is a web page)`);
     outFolder('-o', flags.out);
@@ -1301,6 +1359,7 @@ switch (cmd) {
       const issues = validateCinema(cinema, { scenario });
       if (issues.length) fail(`${flags.cinema}:\n${issues.map((i) => `  ${i.path || '(root)'}: ${i.message}`).join('\n')}`);
     }
+    if (flags['include-sensitive-cameras'] && !flags.cameras) fail('--include-sensitive-cameras needs --cameras <cameras.json>');
     let page;
     try {
       page = buildScenePage({
@@ -1310,6 +1369,7 @@ switch (cmd) {
         cinema,
         cinemaFile: flags.cinema,
         assets: flags.assets,
+        ...(flags.cameras ? { cameras: read(flags.cameras), includeSensitiveCameras: !!flags['include-sensitive-cameras'] } : {}),
         equipment,
         modelsFile: flags.models,
         strict: !!flags.strict,
@@ -1797,6 +1857,44 @@ switch (cmd) {
     if (refuse) exitAfterOutput(1);
     break;
   }
+  case 'cosim': {
+    const syntax = 'cosim <scenario.json> --model cosim.json [--seed n] [--port n | --xml modelDescription.xml]';
+    if (files.length !== 1) usage(`give one scenario file${files.length ? `, not ${files.length}` : ''}`, syntax);
+    if (flags.model === undefined) usage('give the model description with --model (schema/cosim-model-v1.json)', syntax);
+    if (flags.port !== undefined && flags.xml !== undefined) fail('--port serves the participant and --xml writes its description; give one');
+    noClobber([['the scenario', files[0]], ['--model', flags.model]], [['--xml', flags.xml]]);
+    const spec = read(files[0]);
+    const issues = validateScenario(spec);
+    if (issues.length) fail(issues.map((i) => `${i.path}: ${i.message}`).join('\n'));
+    const model = read(flags.model);
+    const modelIssues = validateCosimModel(model);
+    if (modelIssues.length) fail(`${flags.model}: ${modelIssues.map((i) => `${i.path}: ${i.message}`).join('\n')}`);
+    const seed = num('seed');
+    const make = () => new SimParticipant({ name: 'openflow3d', model, scenario: spec, seed });
+    let participant;
+    try {
+      participant = make();
+    } catch (e) {
+      fail(`${flags.model}: ${e.message}`);
+    }
+    if (flags.xml !== undefined) {
+      if (!/\.xml$/i.test(flags.xml)) fail(`--xml must name an .xml file, not "${flags.xml}"`);
+      outFolder('--xml', flags.xml);
+      writeFileSync(flags.xml, modelDescriptionXml(participant.model));
+      console.log(`FMI 3.0 model description of "${model.name}" (${model.variables.length} variables) → ${flags.xml}`);
+      break;
+    }
+    if (flags.port !== undefined) {
+      if (!/^\d+$/.test(flags.port) || Number(flags.port) > 65535) fail(`--port must be a whole number from 0 to 65535, not "${flags.port}"`);
+      const server = await serveTcp(make, { port: Number(flags.port) });
+      console.error(`openflow3d cosim: "${model.name}" on 127.0.0.1:${server.port} (line-delimited JSON-RPC, docs/cosim.md); Ctrl-C to stop`);
+      await new Promise(() => {});
+    }
+    // stdio: stdout carries only the answers.
+    const channel = serveStdio(participant);
+    await new Promise((done) => channel.onClose(done));
+    process.exit(0);
+  }
   case 'energy': {
     const syntax = 'energy <scenario.json> [--operations ops.json] [--model energy.json] [--seed n] [--duration s] [--json] [--csv equipment.csv]';
     if (files.length !== 1) usage(`give one scenario file${files.length ? `, not ${files.length}` : ''}`, syntax);
@@ -2165,6 +2263,17 @@ switch (cmd) {
     stockScan({ flags, files, read, fail, num, exit: exitAfterOutput });
     break;
   }
+  case 'import-ifc': {
+    const syntax = 'import-ifc <building.ifc> -o <layout.json> [--backdrop backdrop.glb]';
+    if (files.length !== 1) usage(`give one IFC file${files.length ? `, not ${files.length}` : ''}`, syntax);
+    if (!flags.out) usage('give -o <layout.json> for the layout', syntax);
+    if (!/\.ifc$/i.test(files[0])) usage(`${files[0]} is not an .ifc file${/\.ifczip$/i.test(files[0]) ? ' (unzip the .ifczip first)' : /\.ifcxml$/i.test(files[0]) ? ' (IFC-XML is not read: export IFC, the .ifc text form)' : ''}`, syntax);
+    if (flags.backdrop !== undefined && !/\.glb$/i.test(flags.backdrop)) fail(`--backdrop writes a binary glTF: give a .glb file, not ${flags.backdrop}`);
+    noClobber([['the IFC file', files[0]]], [['-o', flags.out], ['--backdrop', flags.backdrop]]);
+    const { importIfcCommand } = await import('./import-ifc.mjs');
+    await importIfcCommand({ file: files[0], flags, fail, num });
+    break;
+  }
   case 'live-bridge': {
     const syntax = 'live-bridge --map bridge.json [--scenario s.json [--controller-map tags.json] [--mode shadow|mirror]] [--duration s] [-o messages.jsonl]';
     if (files.length) usage(`takes no file arguments (got ${files.join(' ')}); give the bridge map with --map`, syntax);
@@ -2190,6 +2299,33 @@ switch (cmd) {
   case 'batch': {
     const { batchCommand } = await import('./batch.mjs');
     await batchCommand({ files, flags, fail });
+    break;
+  }
+  case 'emulate': {
+    const syntax = 'emulate <scenario.json> --map map.json [--controller-map tags.json] [--modbus [host:]port] [--mqtt ws://broker] [--lockstep] [--test cases.json [--junit out.xml]]';
+    if (files.length !== 1) usage(files.length ? `takes one scenario file (got ${files.join(' ')})` : 'give the scenario file', syntax);
+    if (!flags.map) usage('give the map (a bridge map with an "emulate" section) with --map', syntax);
+    noClobber(
+      [['the scenario', files[0]], ['--map', flags.map], ['--controller-map', flags['controller-map']], ['--test', flags.test]],
+      [['--junit', flags.junit]],
+    );
+    const { emulate } = await import('./emulate.mjs');
+    await emulate({ file: files[0], flags, read, fail, num });
+    break;
+  }
+  case 'fleet-control': {
+    const syntax = 'fleet-control <scenario.json> --broker ws://host:port|memory --vehicles allow.json [--live --i-understand-this-moves-real-vehicles]';
+    if (files.length !== 1) usage(files.length ? `takes one scenario file (got ${files.join(' ')})` : 'give the scenario file', syntax);
+    noClobber([['scenario', files[0]], ['--vehicles', flags.vehicles]], [['-o', flags.out]]);
+    const { fleetControl } = await import('./fleet-control.mjs');
+    await fleetControl({ flags, scenarioFile: files[0], read, fail, num });
+    break;
+  }
+  case 'opcua-browse': {
+    const syntax = 'opcua-browse opc.tcp://host:4840 [--root nodeId] [--depth n] [--json]';
+    if (files.length !== 1) usage(files.length ? `takes one endpoint (got ${files.join(' ')})` : 'give the server\'s endpoint', syntax);
+    const { opcuaBrowseCmd } = await import('./opcua-cli.mjs');
+    await opcuaBrowseCmd({ endpoint: files[0], flags, fail });
     break;
   }
   case 'usd': {
