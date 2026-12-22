@@ -22,9 +22,10 @@ import { validateCameras } from './validate.js';
 export function attachCameras(view: FlowView, file: CamerasFile, opts: CameraLayerOptions = {}): CameraLayer {
   if (!view || typeof view.on !== 'function' || !view.perspective) throw new TypeError('attachCameras: view must be a FlowView');
   if (!opts || typeof opts !== 'object') throw new TypeError('attachCameras: options must be an object');
-  const known = ['scenario', 'visibility', 'glide', 'coneLength', 'labels', 'list', 'bar', 'hideSensitive', 'describe', 'strings', 'clock'];
+  const known = ['scenario', 'visibility', 'glide', 'coneLength', 'labels', 'list', 'bar', 'barPosition', 'hideSensitive', 'describe', 'strings', 'clock'];
   for (const k of Object.keys(opts)) if (!known.includes(k)) throw new RangeError(`attachCameras: unknown option "${k}" (options: ${known.join(', ')})`);
   if (opts.glide !== undefined && !(typeof opts.glide === 'number' && opts.glide >= 0 && opts.glide <= 10)) throw new RangeError(`attachCameras: glide must be seconds from 0 to 10, got ${String(opts.glide)}`);
+  if (opts.barPosition !== undefined && opts.barPosition !== 'top' && opts.barPosition !== 'bottom') throw new RangeError(`attachCameras: barPosition must be 'top' or 'bottom', got ${JSON.stringify(opts.barPosition)}`);
   if (opts.coneLength !== undefined && !(typeof opts.coneLength === 'number' && opts.coneLength > 0 && opts.coneLength <= 100)) throw new RangeError(`attachCameras: coneLength must be metres above 0 (at most 100), got ${String(opts.coneLength)}`);
   const issues = validateCameras(file, opts.scenario === undefined ? null : opts.scenario);
   if (issues.length) throw new ScenarioError(issues);
