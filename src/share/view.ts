@@ -15,7 +15,17 @@ export interface AttachViewOptions {
   checkMs?: number;
   /** How fast the camera glides to the presenter's, in seconds to cover most of the way. Default 0.25 (0 jumps). */
   glide?: number;
+  /**
+   * Share your camera while you look through a sensitive camera of
+   * openflow3d/cameras (a security camera, by default). Default false: the
+   * others keep seeing where you were before, so its place is not sent.
+   */
+  sensitiveCameras?: boolean;
 }
+
+/** What openflow3d/cameras puts on a FlowView while a camera's view is shown (read here without loading it). */
+const CAMERA_VIEW = Symbol.for('openflow3d.cameraView');
+type CameraViewInfo = { camera: string; sensitive: boolean; previous: { view: 'orbit' | 'plan' | 'ride' | 'walk'; position: Vec3; target: Vec3; zoom?: number } } | null;
 
 const shown = (v: unknown): string => (typeof v === 'string' ? JSON.stringify(v) : v === null ? 'null' : typeof v === 'object' ? 'an object' : String(v));
 const mm = (v: number) => Math.max(-1e6, Math.min(1e6, Math.round(v * 1000) / 1000));
@@ -42,8 +52,9 @@ export function attachView(session: ShareSession, view: FlowView, options: Attac
   if (!view || typeof view.seek !== 'function' || typeof view.on !== 'function') throw new TypeError(`${W}: view must be a FlowView, got ${shown(view)}`);
   if (!options || typeof options !== 'object') throw new TypeError(`${W}: options must be an object, got ${shown(options)}`);
   for (const k of Object.keys(options))
-    if (!['markers', 'extraMarkers', 'labels', 'checkMs', 'glide'].includes(k)) throw new RangeError(`${W}: unknown option ${shown(k)} (options: markers, extraMarkers, labels, checkMs, glide)`);
-  const { markers = true, extraMarkers, labels, checkMs = 100, glide = 0.25 } = options;
+    if (!['markers', 'extraMarkers', 'labels', 'checkMs', 'glide', 'sensitiveCameras'].includes(k)) throw new RangeError(`${W}: unknown option ${shown(k)} (options: markers, extraMarkers, labels, checkMs, glide, sensitiveCameras)`);
+  const { markers = true, extraMarkers, labels, checkMs = 100, glide = 0.25, sensitiveCameras = false } = options;
+  if (typeof sensitiveCameras !== 'boolean') throw new TypeError(`${W}: sensitiveCameras must be true or false, got ${shown(sensitiveCameras)}`);
   if (typeof markers !== 'boolean') throw new TypeError(`${W}: markers must be true or false, got ${shown(markers)}`);
   if (extraMarkers !== undefined && typeof extraMarkers !== 'function') throw new TypeError(`${W}: extraMarkers must be a function, got ${shown(extraMarkers)}`);
   if (labels !== undefined && (!labels || typeof labels.get !== 'function' || typeof labels.set !== 'function')) throw new TypeError(`${W}: labels must be { get(), set(on) }, got ${shown(labels)}`);
@@ -122,6 +133,22 @@ export function attachView(session: ShareSession, view: FlowView, options: Attac
 
   /** What this view shows now, for the session (the presenter's goes to everyone; everyone's target goes into presence). */
   const ownLook = (): Partial<ShareLook> => {
+    const cams = (view as unknown as Record<symbol, (() => CameraViewInfo) | undefined>)[CAMERA_VIEW]?.() ?? null;
+    if (cams) {
+      const base: Partial<ShareLook> = { selected: view.selected?.id ?? null, rider: view.rider?.id ?? null, heat: view.heat };
+      if (labels) base.labels = labels.get();
+      if (cams.sensitive && !sensitiveCameras) {
+        // Where this viewer was before the camera: a sensitive camera's place never leaves the page.
+        const p = cams.previous;
+        const camera: ShareCamera = { position: p.position.map((x) => mm(x)) as unknown as Vec3, target: p.target.map((x) => mm(x)) as unknown as Vec3 };
+        if (p.view === 'plan' && p.zoom !== undefined) camera.zoom = Math.max(1e-3, Math.min(1e4, p.zoom));
+        return { ...base, view: p.view === 'walk' ? 'orbit' : p.view, camera };
+      }
+      // A camera that may be shared: its place, looking along its line of sight.
+      const cam = view.perspective;
+      const ahead = cam.getWorldDirection(cam.position.clone()).multiplyScalar(10).add(cam.position);
+      return { ...base, view: 'orbit', camera: { position: vec(cam.position), target: vec(ahead) } };
+    }
     const mode = view.view === 'walk' ? 'orbit' : view.view;
     const cam = view.view === 'plan' ? view.plan : view.perspective;
     const camera: ShareCamera = { position: vec(cam.position), target: vec(view.controls.target) };

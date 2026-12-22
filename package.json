@@ -108,6 +108,14 @@
       "types": "./dist/photoreal/index.d.ts",
       "import": "./dist/photoreal/index.js"
     },
+    "./cameras": {
+      "types": "./dist/cameras/index.d.ts",
+      "import": "./dist/cameras/index.js"
+    },
+    "./ifc": {
+      "types": "./dist/ifc/index.d.ts",
+      "import": "./dist/ifc/index.js"
+    },
     "./assistant": {
       "types": "./dist/assistant/index.d.ts",
       "import": "./dist/assistant/index.js"
@@ -220,6 +228,7 @@
     "esbuild": "^0.28.2",
     "jsdom": "^29.1.1",
     "marked": "^15.0.12",
+    "node-opcua": "2.187.32",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "three": "^0.187.0",
@@ -227,13 +236,16 @@
     "three-mesh-bvh": "0.9.18",
     "tsx": "^4.23.15",
     "typescript": "^5.6.0",
-    "vitest": "^3.2.0"
+    "vitest": "^3.2.0",
+    "web-ifc": "0.0.79"
   },
   "peerDependencies": {
     "@react-three/fiber": ">=8",
+    "node-opcua": "^2.187.32",
     "react": ">=18",
     "three": ">=0.167.0",
-    "three-gpu-pathtracer": ">=0.0.26 <0.0.29"
+    "three-gpu-pathtracer": ">=0.0.26 <0.0.29",
+    "web-ifc": ">=0.0.79 <0.1.0"
   },
   "peerDependenciesMeta": {
     "three": {
@@ -246,6 +258,12 @@
       "optional": true
     },
     "three-gpu-pathtracer": {
+      "optional": true
+    },
+    "node-opcua": {
+      "optional": true
+    },
+    "web-ifc": {
       "optional": true
     }
   },
