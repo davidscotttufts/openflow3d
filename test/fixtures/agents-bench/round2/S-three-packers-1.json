@@ -1,0 +1,109 @@
+{
+ "version": 1,
+ "name": "Three packing stations",
+ "seed": 1,
+ "duration": 7200,
+ "nodes": [
+  {
+   "type": "source",
+   "id": "src",
+   "output": "infeed",
+   "interval": {
+    "exp": 36
+   },
+   "load": {
+    "kind": "carton",
+    "dest": [
+     "pack1",
+     "pack2",
+     "pack3"
+    ]
+   }
+  },
+  {
+   "type": "track",
+   "id": "infeed",
+   "path": {
+    "start": [
+     0,
+     0,
+     0
+    ],
+    "segments": [
+     {
+      "straight": 15
+     }
+    ]
+   },
+   "speed": 0.5,
+   "exits": [
+    "pack1",
+    "pack2",
+    "pack3"
+   ]
+  },
+  {
+   "type": "station",
+   "id": "pack1",
+   "position": [
+    17,
+    0,
+    -2
+   ],
+   "processTime": {
+    "uniform": [
+     60,
+     120
+    ]
+   },
+   "output": "sink"
+  },
+  {
+   "type": "station",
+   "id": "pack2",
+   "position": [
+    17,
+    0,
+    0
+   ],
+   "processTime": {
+    "uniform": [
+     60,
+     120
+    ]
+   },
+   "output": "sink"
+  },
+  {
+   "type": "station",
+   "id": "pack3",
+   "position": [
+    17,
+    0,
+    2
+   ],
+   "processTime": {
+    "uniform": [
+     60,
+     120
+    ]
+   },
+   "output": "sink"
+  },
+  {
+   "type": "sink",
+   "id": "sink",
+   "position": [
+    20,
+    0,
+    0
+   ]
+  }
+ ],
+ "kpis": [
+  {
+   "name": "Packed",
+   "count": "sink.consumed"
+  }
+ ]
+}

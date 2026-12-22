@@ -1,0 +1,12 @@
+{
+ "H-amr-shuttle-run-2.json": "silent",
+ "H-amr-shuttle-run-3.json": "silent",
+ "H-two-pickers-1.json": "flagged",
+ "H-two-pickers-2.json": "flagged",
+ "S-amr-shuttle-run-2.json": "caught",
+ "S-shared-crew-2.json": "silent",
+ "S-three-packers-1.json": "flagged",
+ "S-three-packers-2.json": "flagged",
+ "S-three-packers-3.json": "flagged",
+ "S-two-pickers-3.json": "flagged"
+}

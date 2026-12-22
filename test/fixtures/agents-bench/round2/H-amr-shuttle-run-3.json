@@ -1,0 +1,199 @@
+{
+ "version": 1,
+ "name": "AMR tote shuttle 30 m",
+ "seed": 1,
+ "duration": 7200,
+ "nodes": [
+  {
+   "type": "source",
+   "id": "arrivals",
+   "output": "inTrack",
+   "rate": 60,
+   "load": {
+    "kind": "tote",
+    "dest": "sink"
+   }
+  },
+  {
+   "type": "track",
+   "id": "inTrack",
+   "path": {
+    "start": [
+     -10,
+     0,
+     0
+    ],
+    "segments": [
+     {
+      "straight": 10
+     }
+    ]
+   },
+   "speed": 1.5,
+   "exits": [
+    "pickup"
+   ]
+  },
+  {
+   "type": "fleet",
+   "id": "amrs",
+   "kind": "amr",
+   "vehicles": 3,
+   "speed": 1.5,
+   "handlingTime": 5,
+   "waypoints": {
+    "P": [
+     0,
+     0,
+     0
+    ],
+    "W1": [
+     5,
+     0,
+     0
+    ],
+    "W2": [
+     10,
+     0,
+     0
+    ],
+    "W3": [
+     15,
+     0,
+     0
+    ],
+    "W4": [
+     20,
+     0,
+     0
+    ],
+    "W5": [
+     25,
+     0,
+     0
+    ],
+    "D": [
+     30,
+     0,
+     0
+    ],
+    "R6": [
+     30,
+     0,
+     3
+    ],
+    "R5": [
+     25,
+     0,
+     3
+    ],
+    "R4": [
+     20,
+     0,
+     3
+    ],
+    "R3": [
+     15,
+     0,
+     3
+    ],
+    "R2": [
+     10,
+     0,
+     3
+    ],
+    "R1": [
+     5,
+     0,
+     3
+    ],
+    "R0": [
+     0,
+     0,
+     3
+    ]
+   },
+   "lanes": [
+    [
+     "P",
+     "W1"
+    ],
+    [
+     "W1",
+     "W2"
+    ],
+    [
+     "W2",
+     "W3"
+    ],
+    [
+     "W3",
+     "W4"
+    ],
+    [
+     "W4",
+     "W5"
+    ],
+    [
+     "W5",
+     "D"
+    ],
+    [
+     "D",
+     "R6"
+    ],
+    [
+     "R6",
+     "R5"
+    ],
+    [
+     "R5",
+     "R4"
+    ],
+    [
+     "R4",
+     "R3"
+    ],
+    [
+     "R3",
+     "R2"
+    ],
+    [
+     "R2",
+     "R1"
+    ],
+    [
+     "R1",
+     "R0"
+    ],
+    [
+     "R0",
+     "P"
+    ]
+   ],
+   "pickups": [
+    {
+     "id": "pickup",
+     "at": "P"
+    }
+   ],
+   "dropoffs": [
+    {
+     "id": "drop",
+     "at": "D",
+     "output": "sink"
+    }
+   ]
+  },
+  {
+   "type": "sink",
+   "id": "sink"
+  }
+ ],
+ "kpis": [
+  {
+   "name": "Throughput",
+   "rate": "sink.consumed"
+  }
+ ]
+}

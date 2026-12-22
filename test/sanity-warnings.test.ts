@@ -1,6 +1,6 @@
-// The "station outputs" and "fleet traffic" sanity checks (src/ai/checks.ts): each warns on
-// the scenarios that showed the mistake in the first assistant benchmark run
-// (test/fixtures/agents-bench/round1) and stays quiet on every benchmark reference and every
+// The "station outputs", "fleet traffic" and "fleet lockups" sanity checks (src/ai/checks.ts):
+// each warns on the scenarios that showed the mistake in an assistant benchmark run
+// (test/fixtures/agents-bench/round1 and round2) and stays quiet on every benchmark reference and every
 // bundled example. They only read the run, so no figure of any run changes.
 import { describe, expect, it } from 'vitest';
 import { inChild } from './helpers/child.js';
@@ -38,7 +38,7 @@ function examples(): string[] {
   return out.sort();
 }
 
-describe('station outputs and fleet traffic sanity checks', () => {
+describe('station outputs, fleet traffic and fleet lockups sanity checks', () => {
   it('warn on stations with no output and on fleets whose vehicles keep waiting for lanes', async () => {
     const files = ['H-shared-crew-3', 'S-amr-shuttle-run-1', 'S-amr-shuttle-run-2', 'S-amr-shuttle-run-3', 'H-amr-shuttle-run-2', 'S-fleet-sizing-2', 'S-fleet-sizing-3', 'H-fleet-sizing-3'].map((f) => `${F}${f}.json`);
     const got = await inChild<Found>(job, 'fileWarnings', files, [1, 2, 3]);
@@ -47,6 +47,16 @@ describe('station outputs and fleet traffic sanity checks', () => {
     expect(crew!.runs[0]!.checks.find((c) => c.name === 'station outputs')!.detail).toMatch(/no output.*without reaching a sink/);
     for (const f of fleets) expect(warned(f, 'fleet traffic'), JSON.stringify(f.runs[0])).toBe(true);
     expect(fleets[0]!.runs[0]!.checks.find((c) => c.name === 'fleet traffic')!.detail).toMatch(/waypoints every few metres.*homes/);
+  }, 120_000);
+
+  it('"fleet lockups" warns on loops of two-way lanes whose vehicles meet head-on and lock up', async () => {
+    const R2 = 'test/fixtures/agents-bench/round2/';
+    const [h2, h3] = await inChild<Found>(job, 'fileWarnings', [`${R2}H-amr-shuttle-run-2.json`, `${R2}H-amr-shuttle-run-3.json`], [1, 2, 3]);
+    const lockups = (r: Found[number]) => r.runs.map((x) => x.checks.find((c) => c.name === 'fleet lockups')!.status);
+    expect(lockups(h3!)).toEqual(['warn', 'warn', 'warn']);
+    // #2 locks up on seed 1 only: its lanes are as wrong, its vehicles get past each other more often.
+    expect(lockups(h2!)[0]).toBe('warn');
+    expect(h3!.runs[0]!.checks.find((c) => c.name === 'fleet lockups')!.detail).toMatch(/locked up \d+ times.*two-way unless marked "one-way".*loop of one-way lanes/);
   }, 120_000);
 
   it('stay quiet when the same layouts have waypoints every few metres and homes off the path', async () => {
@@ -71,7 +81,8 @@ describe('station outputs and fleet traffic sanity checks', () => {
     expect(files.length).toBeGreaterThan(20);
     const got = await inChild<Found>(job, 'fileWarnings', files, [1]);
     expect(got.flatMap(quiet)).toEqual([]);
-    // The fleet examples were checked: each has a passing "fleet traffic".
+    // The fleet examples were checked: each has a passing "fleet traffic" and "fleet lockups".
     expect(got.filter((r) => r.runs[0]!.checks.some((c) => c.name === 'fleet traffic')).length).toBeGreaterThanOrEqual(8);
+    expect(got.filter((r) => r.runs[0]!.checks.some((c) => c.name === 'fleet lockups')).length).toBeGreaterThanOrEqual(8);
   }, 240_000);
 });

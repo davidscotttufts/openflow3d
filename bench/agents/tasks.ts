@@ -365,7 +365,15 @@ export const TASKS: Task[] = [
 
   // ------------------------------------------------------------ crews
   // 2 × 30/h = 60/h of work at 45 s: 60 × 45 / 3600 = 0.75 person-hours per hour,
-  // shared by 2 people, so the crew is at least 0.375 busy (plus walking).
+  // shared by 2 people, so each person is 0.375 busy. A person's busy share is
+  // their station work only (walking is not counted: it equals the stations'
+  // busy share), so it moves with the arrivals drawn: 120 per 2 h is Poisson,
+  // sd 11 (9.1%) a seed and 5.3% for the mean of 3 seeds. The floor is
+  // 0.375 × (1 − 3.8 × 0.053) ≈ 0.30, 3.8 sd below, so a correct scenario
+  // misses it under 1 time in 10,000 (0.35 was 1.3 sd below: about 1 in 10). What the band
+  // tested, 45 s of crew work a tote, is checked without that noise: person
+  // busy × duration / totes processed at crew stations, 43–48 s (exactly the
+  // work time whatever the arrivals; 30 s or 60 s of work falls outside).
   // Throughput ≈ 60/h into the outbound sink the prompt names.
   {
     id: 'shared-crew',
@@ -382,7 +390,12 @@ export const TASKS: Task[] = [
         return ofType(s, 'station').every((st) => st.crew === crew!.id) || 'a station has no crew';
       }),
       throughput({ min: 52, max: 68 }),
-      busy('crew busy (per person)', /\/person\//, { min: 0.35, max: 0.9 }),
+      busy('crew busy (per person)', /\/person\//, { min: 0.3, max: 0.9 }),
+      perRun('mean crew work per tote (s)', (x) => {
+        const busySeconds = Object.entries(x.busy).filter(([k]) => /\/person\//.test(k)).reduce((a, [, b]) => a + b * x.duration, 0);
+        const done = x.stations.filter((s) => s.crew !== null).reduce((a, s) => a + s.processed, 0);
+        return done ? busySeconds / done : NaN;
+      }, { min: 43, max: 48 }),
     ],
     reference: scenario('Shared crew', 7200, [
       { type: 'source', id: 'in-a', output: 'feed-a', rate: 30 },
