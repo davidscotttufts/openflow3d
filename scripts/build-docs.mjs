@@ -43,6 +43,7 @@ const pages = [
   ['docs/kinematics.md', 'kinematics.html', 'Robot arms: kinematics and move times'],
   ['docs/network.md', 'network.html', 'Capacity curves for network planning'],
   ['docs/ai.md', 'ai.html', 'AI assistants (MCP)'],
+  ['docs/assistant.md', 'assistant.html', 'Assistant panel'],
   ['docs/agents-harness.md', 'agents-harness.html', 'Coding agents'],
   ['docs/assets.md', 'assets.html', '3D models'],
   ['docs/embedding.md', 'embedding.html', 'Embedding and video'],
