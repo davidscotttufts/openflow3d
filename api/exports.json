@@ -1438,6 +1438,19 @@
     "systemClock": "const",
     "Vec3": "type"
   },
+  "./usd": {
+    "AnimatedUsd": "interface",
+    "AnimatedUsdEstimate": "interface",
+    "AnimatedUsdOptions": "interface",
+    "AnimatedUsdSource": "type",
+    "estimateAnimatedUSD": "function",
+    "exportAnimatedUSD": "function",
+    "exportAnimatedUSDZ": "function",
+    "packUSDZ": "function",
+    "USD_KINDS": "const",
+    "UsdKind": "type",
+    "USDZ_ALIGN": "const"
+  },
   "./bundle": {
     "BUNDLE_FILE_KINDS": "const",
     "BUNDLE_FORMAT": "const",

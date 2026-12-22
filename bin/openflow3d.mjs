@@ -164,6 +164,14 @@ Usage:
                                results.json, runs.csv, summary.csv (mean and 95% interval) and differences.csv (for a
                                job with a "baseline") to the folder (default: results beside the jobs file); the same
                                seed gives the same figures as run --seed, whatever --parallel (docs/studio.md)
+  openflow3d usd <scenario.json> --animate -o <film.usdz|film.usda> [--start s] [--end s] [--fps 30]
+                  [--include layout,loads,equipment] [--state-colors] [--precision 6|full] [--max-mb 256] [--seed n] [--estimate]
+                               an animated OpenUSD stage of the run: the layout once, and every load, vehicle, aisle
+                               shuttle and lift with a time sample per frame (frame k is simulation time start + k / fps;
+                               default 0 to 60 s at 30 fps); loads are hidden before they enter and after they leave;
+                               --state-colors: vehicles, shuttles and lifts coloured by what they are doing; --precision:
+                               decimal places (0 to 12) or full; a file over --max-mb MiB is refused; --estimate prints the
+                               size it would have and writes nothing (docs/usd-webgpu.md)
   openflow3d schema            print the scenario JSON Schema
   openflow3d deliver <plan.json|plan.csv> [--json] [--csv out.csv] [--access | --doors] [--rule above|rests-on]
                      [--timing] [--handle s] [--rehandle s] [--pallet-move s] [--tolerance m]
@@ -278,7 +286,7 @@ Errors are one line (or a list of scenario problems); --debug adds the stack tra
 
 const args = process.argv.slice(2);
 const cmd = args.shift();
-const COMMANDS = ['validate', 'run', 'check', 'compare', 'prove', 'verify', 'size', 'equip', 'schema', 'build', 'import', 'assets', 'models', 'deliver', 'energy', 'compose', 'merge', 'import-operations', 'forecast-trucks', 'plan-actual', 'handover', 'work-by-hour', 'try-changes', 'why-late', 'delay-impact', 'find-problems', 'maintenance', 'live-bridge', 'help', 'export-aas', 'export-ngsi-ld', 'import-aas', 'import-ngsi-ld', 'capacity', 'plan-capacity', 'bundle', 'studio', 'batch'];
+const COMMANDS = ['validate', 'run', 'check', 'compare', 'prove', 'verify', 'size', 'equip', 'schema', 'build', 'import', 'assets', 'models', 'deliver', 'energy', 'compose', 'merge', 'import-operations', 'forecast-trucks', 'plan-actual', 'handover', 'work-by-hour', 'try-changes', 'why-late', 'delay-impact', 'find-problems', 'maintenance', 'live-bridge', 'help', 'export-aas', 'export-ngsi-ld', 'import-aas', 'import-ngsi-ld', 'capacity', 'plan-capacity', 'bundle', 'studio', 'batch', 'usd'];
 if (cmd === '--version' || cmd === '-v' || cmd === 'version') {
   if (args.length) fail(`${cmd} takes no arguments (got ${args.join(' ')})`);
   // A clone of main prints the same version as the npm release it follows, but can do more: say which it is.
@@ -294,14 +302,14 @@ if (cmd === undefined || cmd === 'help' || cmd === '--help' || cmd === '-h') {
 if (!COMMANDS.includes(cmd))
   fail(`unknown command "${cmd}"${cmd.startsWith('-') ? ' (give the command first, then its options)' : ''}; commands: ${COMMANDS.filter((c) => c !== 'help').join(', ')} (see openflow3d --help)`);
 const flags = {};
-const BOOL = new Set(['json', 'ktx2', 'keep-names', 'plan', 'dark', 'bottlenecks', 'strict', 'list-layers', 'debug', 'quick', 'list', 'access', 'improve', 'doors', 'timing', 'no-fixes']);
+const BOOL = new Set(['json', 'ktx2', 'keep-names', 'plan', 'dark', 'bottlenecks', 'strict', 'list-layers', 'debug', 'quick', 'list', 'access', 'improve', 'doors', 'timing', 'no-fixes', 'animate', 'state-colors', 'estimate']);
 const files = [];
 // A flag given twice is an error (it used to take the last silently: --seed 1 --seed 2 ran seed 2).
 const setFlag = (key, value) => {
   if (key in flags) fail(`--${key === 'out' ? 'o' : key} is given twice; give it once`);
   flags[key] = value;
 };
-const KNOWN = new Set([...BOOL, 'out', 'duration', 'seed', 'every', 'csv', 'history', 'states', 'activities', 'arrivals', 'models', 'title', 'strings', 'lighting', 'heat', 'speed', 'budget', 'target', 'scale', 'process', 'rate', 'conveyor-layer', 'station-layer', 'simplify', 'seeds', 'warmup', 'ids', 'scenario', 'units', 'up', 'streams', 'reference', 'equipment', 'proof', 'demand', 'max-utilisation', 'max-stations', 'hours', 'page', 'use', 'ledger', 'handle', 'rehandle', 'pallet-move', 'tolerance', 'rule', 'support-tolerance', 'cinema', 'assets', 'operations', 'trucks', 'orders', 'start', 'docks', 'area', 'now', 'ahead', 'until', 'changes', 'truck', 'delay', 'arrives', 'jobs', 'days', 'model', 'carbon', 'price', 'map', 'controller-map', 'mode', 'replay', 'modbus', 'mqtt', 'prefer', 'id-base', 'scenario-id', 'volumes', 'levels', 'staff', 'shifts', 'target-time', 'service-level', 'labour-cost', 'fixed-cost', 'currency', 'workers', 'forecast', 'curve', 'bundle', 'trust', 'sign', 'encrypt', 'key-file', 'passphrase-file', 'author', 'model-version', 'owner', 'public', 'port', 'host', 'parallel']);
+const KNOWN = new Set([...BOOL, 'out', 'duration', 'seed', 'every', 'csv', 'history', 'states', 'activities', 'arrivals', 'models', 'title', 'strings', 'lighting', 'heat', 'speed', 'budget', 'target', 'scale', 'process', 'rate', 'conveyor-layer', 'station-layer', 'simplify', 'seeds', 'warmup', 'ids', 'scenario', 'units', 'up', 'streams', 'reference', 'equipment', 'proof', 'demand', 'max-utilisation', 'max-stations', 'hours', 'page', 'use', 'ledger', 'handle', 'rehandle', 'pallet-move', 'tolerance', 'rule', 'support-tolerance', 'cinema', 'assets', 'operations', 'trucks', 'orders', 'start', 'docks', 'area', 'now', 'ahead', 'until', 'changes', 'truck', 'delay', 'arrives', 'jobs', 'days', 'model', 'carbon', 'price', 'map', 'controller-map', 'mode', 'replay', 'modbus', 'mqtt', 'prefer', 'id-base', 'scenario-id', 'volumes', 'levels', 'staff', 'shifts', 'target-time', 'service-level', 'labour-cost', 'fixed-cost', 'currency', 'workers', 'forecast', 'curve', 'bundle', 'trust', 'sign', 'encrypt', 'key-file', 'passphrase-file', 'author', 'model-version', 'owner', 'public', 'port', 'host', 'parallel', 'fps', 'end', 'include', 'precision', 'max-mb']);
 // An option's value is the next argument, unless that is another option: `--csv --json` is --csv without
 // its value (an error), not a file named "--json".
 const valueAfter = (i, name) => (args[i + 1] === undefined || args[i + 1].startsWith('--') ? fail(`${name} needs a value${name === '-o' ? ' (the file to write)' : ''}`) : args[i + 1]);
@@ -353,6 +361,7 @@ const FOR = {
   deliver: ['json', 'csv', 'access', 'doors', 'rule', 'timing', 'improve', 'out', 'handle', 'rehandle', 'pallet-move', 'tolerance', 'support-tolerance'],
   studio: ['port', 'host', 'parallel'],
   batch: ['out', 'parallel', 'json'],
+  usd: ['animate', 'out', 'start', 'end', 'fps', 'include', 'state-colors', 'precision', 'max-mb', 'seed', 'estimate'],
   schema: [],
   build: ['operations', 'cinema', 'assets', 'proof', 'equipment', 'out', 'models', 'title', 'strings', 'lighting', 'heat', 'speed', 'plan', 'dark', 'bottlenecks', 'budget', 'strict', 'target'],
   import: ['out', 'scale', 'process', 'rate', 'conveyor-layer', 'station-layer', 'ids', 'list-layers'],
@@ -2161,6 +2170,70 @@ switch (cmd) {
   case 'batch': {
     const { batchCommand } = await import('./batch.mjs');
     await batchCommand({ files, flags, fail });
+    break;
+  }
+  case 'usd': {
+    const syntax = 'usd <scenario.json> --animate -o <film.usdz|film.usda> [--start s] [--end s] [--fps 30] [--include layout,loads,equipment] [--state-colors] [--precision 6|full] [--max-mb 256] [--estimate]';
+    if (files.length !== 1) usage(`give one scenario file${files.length ? `, not ${files.length}` : ''}`, syntax);
+    // The still layout is exportUSDZ(view.scene) in a page (it needs the drawn scene); here it is the animated stage.
+    if (!flags.animate) usage('give --animate: from the command line the export is the animated stage (for a still snapshot of a page, use exportUSDZ(view.scene))', syntax);
+    if (flags.estimate && flags.out) fail('--estimate writes nothing; leave out -o, or leave out --estimate');
+    if (!flags.estimate && !flags.out) usage('give the file to write with -o (.usdz or .usda)', syntax);
+    if (flags.out && !/\.usd[az]$/i.test(flags.out)) fail(`-o must name a .usdz or .usda file, not "${flags.out}"`);
+    noClobber([['the scenario', files[0]]], [['-o', flags.out]]);
+    const spec = read(files[0]);
+    const issues = issuesOf(spec);
+    if (issues.length) fail(issues.map((i) => `${i.path}: ${i.message}`).join('\n'));
+    const seconds = (k) => {
+      if (flags[k] === undefined) return undefined;
+      if (!DECIMAL.test(flags[k])) fail(`--${k} must be a time in seconds (a decimal number), not "${flags[k]}"`);
+      const v = Number(flags[k]);
+      if (!Number.isFinite(v) || v > SCENARIO_LIMITS.maxDuration) fail(`--${k} must be at most ${SCENARIO_LIMITS.maxDuration} s (30 days), not ${flags[k]}`);
+      return v;
+    };
+    const start = seconds('start');
+    const end = seconds('end');
+    if (end !== undefined && end <= (start ?? 0)) fail(`--end (${end} s) must be after --start (${start ?? 0} s)`);
+    let fps;
+    if (flags.fps !== undefined) {
+      fps = Number(flags.fps);
+      if (!DECIMAL.test(flags.fps) || !(fps >= 1 && fps <= 240)) fail(`--fps must be a number from 1 to 240, not "${flags.fps}"`);
+    }
+    let include;
+    if (flags.include !== undefined) {
+      include = flags.include.split(',').map((x) => x.trim()).filter(Boolean);
+      const bad = include.filter((x) => !['layout', 'loads', 'equipment'].includes(x));
+      if (!include.length || bad.length) fail(`--include must be a comma-separated list of layout, loads and equipment, not "${flags.include}"`);
+    }
+    let precision;
+    if (flags.precision !== undefined) {
+      precision = flags.precision === 'full' ? 'full' : Number(flags.precision);
+      if (precision !== 'full' && !(/^\d+$/.test(flags.precision) && precision <= 12)) fail(`--precision must be a whole number of decimal places from 0 to 12, or full, not "${flags.precision}"`);
+    }
+    let maxBytes;
+    if (flags['max-mb'] !== undefined) {
+      const v = Number(flags['max-mb']);
+      if (!DECIMAL.test(flags['max-mb']) || !(v > 0)) fail(`--max-mb must be a number of MiB > 0, not "${flags['max-mb']}"`);
+      maxBytes = v * 1024 * 1024;
+    }
+    const opts = { start, end, fps, include, precision, maxBytes, seed: num('seed'), states: !!flags['state-colors'] };
+    for (const k of Object.keys(opts)) if (opts[k] === undefined) delete opts[k];
+    // Loaded here: it needs three.js, which the other commands don't.
+    const usd = await import('../dist/usd/index.js');
+    const mib = (b) => `${(b / 1024 / 1024).toFixed(1)} MiB`;
+    if (flags.estimate) {
+      const e = usd.estimateAnimatedUSD(spec, opts);
+      console.log(`${spec.name ?? basename(files[0])}: about ${mib(e.bytes)} for ${e.frames} frames (${e.loads} loads, ${e.moving} moving parts, ${e.still} still parts)`);
+      if (e.overLimit) {
+        console.error(`${MARK.fail} over the limit of ${mib(e.maxBytes)}: the export would be refused (raise --max-mb, or lower --fps, shorten --start..--end, or use --include)`);
+        process.exitCode = 1;
+      }
+      break;
+    }
+    const r = usd.exportAnimatedUSD(spec, opts);
+    const bytes = /\.usdz$/i.test(flags.out) ? usd.packUSDZ([['scene.usda', r.usda]]) : r.usda;
+    writeFileSync(flags.out, bytes);
+    console.log(`${flags.out}: ${r.frames} frames at ${r.fps} fps (${Number(r.start.toFixed(6))} to ${Number(r.end.toFixed(6))} s), ${r.loads} loads, ${r.moving} moving parts, ${r.still} still parts, ${mib(typeof bytes === 'string' ? r.bytes : bytes.length)}`);
     break;
   }
   case 'schema':
