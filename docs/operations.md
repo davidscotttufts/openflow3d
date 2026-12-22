@@ -462,7 +462,8 @@ What has happened is one run up to `now`, with the scenario's seed or yours; it
 isn't your real site. What is to come is a forecast over 10 runs (`seeds`), so
 chances are rough (20% is two runs of the ten); give more seeds for closer ones.
 It takes some 20 runs of the hours shown, which is half a minute for a site with
-many orders: in a page, do it in a worker. The page lists 14 trucks and 12 late
+many orders: in a page, do it in a worker. `now` and `ahead` are in seconds, and together
+can't be more than 30 days, the longest a run can be. The page lists 14 trucks and 12 late
 orders at most (`trucks`, `orders`) and says how many more there are. With
 `strings` give only the texts you change, of a group of names (`head`,
 `doorStatus`) too.
@@ -606,7 +607,8 @@ So every difference is the delay's. The truck keeps its booking and its
 `leaveBy`; in a run where it would not have come, it still doesn't. It gives:
 
 - **`summary`**: a few lines in plain words, the most important first.
-- **`doors`**: for each door, how long a truck stood at it as it is and with the delay, with the difference and its interval, and how often the late truck went to it. **`waited`**: every truck that waited a minute or more for a door, how often and how long, and `new`, the runs in which it waited only with the delay.
+- **`delayed`**: the late truck itself: when it came and left, as it is and with the delay, over the runs it came both ways (`came`); the runs it came in (`comes`) and didn't come at all (`noShows`) on each side, the rest being runs it hadn't come by the end; and its chance of leaving after its `leaveBy`, of the runs it was coming both ways (`due`). A truck that hasn't come or left by the end of the run, after its `leaveBy`, counts as late.
+- **`doors`**: for each door, how long a truck stood at it as it is and with the delay, with the difference and its interval, and how often the late truck went to it. **`waited`**: every truck that waited a minute or more for a door, with the dock or yard it is booked at (`at`), how often and how long, and `new`, the runs in which it waited only with the delay.
 - **`teams`**: how long work waited for a person or vehicle of each crew and fleet. **`orders`**, with a shipping plan: orders and lines late a run, orders not on the truck they were promised, and each order that slips, with its truck and the one it goes on instead.
 - **`departures`**: every truck booked after it, and any other whose departure moved: when it leaves as it is and with the delay (mean and interval), and its chance of leaving late before and after. **`pushed`** are those the delay makes late, **`chain`** which truck held up which at a door, as [`why-late`](#why-was-it-late) follows it.
 - **`fix`**: the smallest change tried that brings the rest of the schedule back, so that no more of the other trucks leave late than without the delay. It tries what `why-late` does: a truck it holds up booked 15, 30, 60 or 120 minutes earlier, or later with its `leaveBy`, the late truck or one it holds up at another door of its yard, and one or two more people or vehicles in each crew and fleet. Each is first tried on the run the delay hurts most, then checked on every seed; `fixes` has the smallest of each kind, best first.
@@ -719,6 +721,7 @@ const site = () => timeline.context;
 - **`<EquipmentCheck>`**: one machine in 3D, with [numbers that match a checklist](#checking-a-machine).
 - **`<DelayImpact>`**: what `delayImpact` gave, [side by side](#a-late-truck-side-by-side): the summary, each door as it is and with the delay, the departure schedule with what moved, the work that waits and the orders that slip.
 - **`doorMarkers`**: the same states as labels over the doors in 3D.
+- **`<FlowSankey>`** (in `openflow3d/react`): where loads went, from the run's load histories, by piece of equipment, kind of equipment or zone: `flowSankey(runOperations(scenario, operations, { recordHistory: true }))` from `openflow3d/data`. See [Where loads went](sankey.md).
 
 The inspector shows what you choose, such as a truck clicked on the door board,
 and passes on clicks on the names in it: from a truck to an order, to who picked it.

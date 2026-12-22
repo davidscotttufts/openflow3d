@@ -1,0 +1,39 @@
+{
+  "$schema": "../../schema/sd-v1.json",
+  "version": 1,
+  "name": "Demand grows; hiring follows after a delay",
+  "description": "Orders grow by a share a day, with a weekly pattern. When the pickers can't keep up, openings are posted and filled after a hiring delay. Every figure is an assumption for the example.",
+  "time": { "start": 0, "stop": 56, "dt": 0.041666666666666664, "unit": "day" },
+  "method": "rk4",
+  "constants": {
+    "startDemand": { "value": 120, "unit": "loads/hour", "description": "Orders an hour on day 0 (assumption)" },
+    "growth": { "value": 0.015, "unit": "1/day", "description": "Demand grows 1.5% a day (assumption)" },
+    "loadsPerPicker": { "value": 70, "unit": "loads/hour", "description": "What one picker packs in an hour, walking included (assumption)" },
+    "clearTime": { "value": 8, "unit": "hours", "description": "Hours to work off a queue on top of the demand" },
+    "decisionTime": { "value": 2, "unit": "days", "description": "Days before a staffing gap becomes openings" },
+    "hiringDelay": { "value": 14, "unit": "days", "description": "Mean days from an opening to a new picker on the floor (assumption)" },
+    "startStaff": { "value": 2, "unit": "people" }
+  },
+  "inputs": {
+    "shippedPerHour": 120,
+    "queue": 0
+  },
+  "stocks": {
+    "demand": { "initial": "startDemand", "inflows": ["demandGrowth"], "unit": "loads/hour", "description": "Underlying order rate" },
+    "openings": { "initial": 0, "inflows": ["opened"], "outflows": ["hired"], "unit": "people", "description": "Jobs posted, not yet filled" },
+    "staff": { "initial": "startStaff", "inflows": ["hired"], "unit": "people", "description": "Pickers on the payroll" }
+  },
+  "flows": {
+    "demandGrowth": "growth * demand",
+    "opened": "max(0, desiredStaff - staff - openings) / decisionTime",
+    "hired": "openings / hiringDelay"
+  },
+  "auxiliaries": {
+    "orderRate": { "equation": "demand * weekPattern(time - 7 * floor(time / 7))", "unit": "loads/hour", "description": "Orders an hour today: the trend times the day of the week" },
+    "desiredStaff": { "equation": "(demand + queue / clearTime) / loadsPerPicker", "unit": "people" },
+    "shortfall": { "equation": "max(0, orderRate - shippedPerHour)", "unit": "loads/hour" }
+  },
+  "lookups": {
+    "weekPattern": { "points": [[0, 1.1], [1, 1.0], [2, 1.0], [3, 1.05], [4, 1.2], [5, 0.7], [6, 0.8], [7, 1.1]], "description": "Demand by day of the week, Monday at 0 (assumption)" }
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "$schema": "../../schema/arm-v1.json",
+  "arm": 1,
+  "name": "Generic 6-axis arm (example)",
+  "description": "An invented mid-size six-axis arm with a spherical wrist and a short gripper, for examples and tests. It is not any real robot.",
+  "assumptions": "Every figure here is an assumption, chosen to be of a plausible size for an arm with about 1.4 m reach and a small payload: the lengths, the joint limits, speeds, accelerations and jerks, the tool and the home pose. Replace them with the figures of your own arm before relying on any time it gives.",
+  "geometry": { "kind": "spherical-wrist", "a1": 0.15, "a2": 0.1, "b": 0, "c1": 0.45, "c2": 0.6, "c3": 0.64, "c4": 0.1 },
+  "joints": [
+    { "min": -170, "max": 170, "velocity": 150, "acceleration": 500, "jerk": 4000 },
+    { "min": -90, "max": 135, "velocity": 140, "acceleration": 450, "jerk": 3500 },
+    { "min": -110, "max": 160, "velocity": 160, "acceleration": 550, "jerk": 4500 },
+    { "min": -180, "max": 180, "velocity": 300, "acceleration": 1200, "jerk": 9000 },
+    { "min": -125, "max": 125, "velocity": 300, "acceleration": 1200, "jerk": 9000 },
+    { "min": -360, "max": 360, "velocity": 450, "acceleration": 1800, "jerk": 14000 }
+  ],
+  "tool": { "position": [0, 0, 0.12], "rpy": [0, 0, 0] },
+  "home": [0, 0, 90, 0, 90, 0]
+}

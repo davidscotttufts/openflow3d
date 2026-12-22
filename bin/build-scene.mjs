@@ -272,7 +272,7 @@ export function buildScenePage(o) {
 }
 
 /** The HTML around a runtime: styles, the #view element, optional embedded scene JSON. */
-function pageShell({ title, csp, dark, runtime, sceneJson, lang = 'en' }) {
+function pageShell({ title, csp, dark, runtime, sceneJson, lang = 'en', extra = '' }) {
   const html = `<!DOCTYPE html>
 <html lang="${esc(lang)}">
 <head>
@@ -321,11 +321,47 @@ function pageShell({ title, csp, dark, runtime, sceneJson, lang = 'en' }) {
 </head>
 <body>
 <main id="view"></main>
-${sceneJson ? `<script type="application/json" id="of3d-scene">${sceneJson}</script>\n` : ''}<script>${runtime}</script>
+${sceneJson ? `<script type="application/json" id="of3d-scene">${sceneJson}</script>\n` : ''}${extra}<script>${runtime}</script>
 </body>
 </html>
 `;
   return html;
+}
+
+/**
+ * A page that holds a signed bundle (openflow3d/bundle) instead of a scenario:
+ * its runtime is the lock screen (bundle-page.js), which checks the signature
+ * against `trust`, asks the viewer for the key or passphrase in a form, and
+ * only then starts the scene runtime the page carries as text. The bundle
+ * must have been verified against `trust` already (`info` is what that gave).
+ * Models are not embedded: they are drawn as plain shapes.
+ * @returns {{ html: string }}
+ */
+export function buildBundlePage({ bundle, info, trust, title, view = {}, lang, strings }) {
+  checkViewOptions(view);
+  if (lang !== undefined && !validLocale(lang)) throw new Error(`lang must be a language tag such as "de" or "pt-BR", got ${JSON.stringify(lang)}`);
+  if (strings !== undefined) {
+    const { wrong } = checkStrings(strings);
+    if (wrong.length) throw new Error(wrong.join('\n'));
+  }
+  if (!info.meta.files.some((f) => f.kind === 'scenario')) throw new Error('the bundle holds no scenario file; a page needs one');
+  // The file kinds are in the signed metadata, readable without the key: they choose the runtime.
+  const runtimeFile = info.meta.files.some((f) => f.kind === 'operations') ? 'scene-operations.js' : 'scene.js';
+  const read = (file) => {
+    const p = join(here, `../dist/standalone/${file}`);
+    if (!existsSync(p)) throw new Error(`dist/standalone/${file} is missing: run npm run build`);
+    return readFileSync(p, 'utf8').replace(/<\/script/gi, '<\\/script') + legal(p);
+  };
+  const runtime = read(runtimeFile);
+  const lock = read('bundle-page.js');
+  const page = { trust, view, ...(title !== undefined ? { title } : {}), ...(lang ? { lang } : {}), ...(strings ? { strings } : {}) };
+  // Same policy as every built page: nothing is fetched, nothing is sent.
+  const csp = ["default-src 'none'", "script-src 'unsafe-inline'", "style-src 'unsafe-inline'", 'img-src data: blob:', 'connect-src data: blob:'].join('; ');
+  const extra =
+    `<script type="application/json" id="of3d-bundle">${safeJson(bundle)}</script>\n` +
+    `<script type="application/json" id="of3d-bundle-page">${safeJson(page)}</script>\n` +
+    `<script type="text/plain" id="of3d-runtime">${runtime}</script>\n`;
+  return { html: pageShell({ title: title ?? info.meta.title, csp, dark: !!view.dark, runtime: lock, sceneJson: null, lang, extra }) };
 }
 
 /**

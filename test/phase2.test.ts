@@ -76,6 +76,20 @@ describe('decision driver', () => {
     return { pickup: p.id, vehicle: veh.index };
   };
 
+  it('a crew answer names the task as listed when asked, even if the list has changed since', () => {
+    const sim = new Simulation({ seed: 1, dt: 0.5 });
+    const crew = new Crew(sim, { id: 'crew', home: vec3(), size: 1 });
+    const driver = new DecisionDriver(sim);
+    const policy = driver.crew() as Required<CrewPolicy>;
+    const task = (x: number) => ({ task: { at: vec3(x, 0, 0), work: 1 }, since: 0 }) as unknown as import('../src/core/equipment/crew.js').WaitingTask;
+    const [a, b, c] = [task(1), task(2), task(3)];
+    const obs = (waiting: unknown[]) => ({ crew, person: crew.members[0]!, waiting }) as unknown as Parameters<NonNullable<CrewPolicy['chooseTask']>>[0];
+    expect(policy.chooseTask(obs([a, b, c]), { sim } as never)).toBeNull();
+    driver.answer(driver.pending[0]!.id, 2); // task c
+    // Before it is applied, task a is taken (by someone else): c is now second.
+    expect(policy.chooseTask(obs([b, c]), { sim } as never)).toBe(1);
+  });
+
   it('hands fleet decisions out, runs reproducibly, and the recording replays without the decider', () => {
     const go = () => {
       const log = emptyLog();
