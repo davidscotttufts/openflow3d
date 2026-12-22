@@ -80,8 +80,15 @@ export interface CameraSpec {
   mount?: MountSpec;
   /** Furthest it can usefully see, metres, for coverage. Default 30. */
   range?: number;
-  /** A reference to a live stream (an id or a URL), kept for later stages; nothing here opens it. */
+  /**
+   * Where its live picture comes from: `whep:<url>`, `hls:<url>`, `mjpeg:<url>`
+   * or `file:<url>` (see `parseStream`), or an id the host turns into a
+   * source. Never a password or token: the host supplies those at run time
+   * (the validator refuses a stream that carries one).
+   */
   stream?: string;
+  /** How the camera was lined up with its real picture (written by `applyAlignment`). */
+  alignment?: AlignmentSpec;
   /**
    * Left out of exports, page bundles, shared sessions and the assistant's and
    * MCP server's answers unless the host turns them on. Default: true for
@@ -90,6 +97,30 @@ export interface CameraSpec {
   sensitive?: boolean;
   /** Id of the zone it belongs to, for filtering. */
   zone?: string;
+}
+
+/** A point clicked in the camera's picture (`image`, pixels of the lens's picture, as delivered: distorted) and the same point in the model (`world`, metres). */
+export interface AlignmentPointSpec {
+  image: [number, number];
+  world: CameraPoint;
+}
+
+/**
+ * How a camera was lined up with its real picture. The solved pose and lens
+ * are written into the camera itself (position, pan, tilt, roll, lens);
+ * this keeps how they were found, and the picture's delay.
+ */
+export interface AlignmentSpec {
+  /** The point pairs the pose was solved from (4 or more). */
+  points?: AlignmentPointSpec[];
+  /** Root-mean-square reprojection error of the solved pose, pixels. */
+  error?: number;
+  /** Where the lens came from: the camera's data sheet, or a checkerboard. */
+  lens?: 'spec' | 'checkerboard';
+  /** Seconds the picture runs behind the plant: live video's delay, or a recording's offset. Default 0. */
+  delay?: number;
+  /** When it was lined up (ISO 8601 date and time). */
+  at?: string;
 }
 
 /** An area of the floor, for coverage and filtering. */

@@ -1,0 +1,48 @@
+{
+ "about": "One run of examples/ai/llm-recorded with a language model as the decision maker. test/llm-recorded.test.ts replays it offline from cache.json and checks these figures exactly.",
+ "model": "claude-haiku-5-5",
+ "fake": false,
+ "date": "2026-12-22T13:11:45.352Z",
+ "engine": {
+  "version": "1.0.0-rc.8",
+  "commit": "ee6f956b6391fab01691fde5d33592c9cfa92dd5",
+  "uncommittedEngineChanges": false
+ },
+ "settings": {
+  "scenario": "examples/scenarios/distribution-centre.json",
+  "fleet": "forklifts",
+  "seed": 1,
+  "hours": 2,
+  "reaskAfter": 30,
+  "maxCallsPerSimHour": 80,
+  "instructions": "You dispatch the forklifts of a small distribution centre. Keep the oldest waiting loads moving and prefer the nearer free forklift. Answer with the JSON object only.",
+  "maxCalls": 120,
+  "maxOutputTokens": 1024,
+  "effort": "low"
+ },
+ "simSeconds": 7200,
+ "decisions": 79,
+ "stats": {
+  "calls": 79,
+  "cacheHits": 0,
+  "fallbacks": 0,
+  "invalid": 0,
+  "errors": 0
+ },
+ "kpis": {
+  "Cases sorted / h": 480,
+  "Recirculations": 0,
+  "Sorter loaded": 0.050376719576615055,
+  "Pallets built": 27,
+  "Inbound trucks unloaded": 4,
+  "Outbound trucks shipped": 2,
+  "Forklifts busy": 0.26470555555555575,
+  "Depalletizer busy": 0.6666666666666666
+ },
+ "metricsDigest": "122a0bb0bb434040779ced65053fa9c5a4e603cacaf951c18bfe03c54b0b6511",
+ "usage": {
+  "inputTokens": 24656,
+  "outputTokens": 1993,
+  "costUSD": 0.003462
+ }
+}
