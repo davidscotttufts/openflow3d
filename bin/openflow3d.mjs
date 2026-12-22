@@ -337,7 +337,8 @@ Usage:
 Times are in simulated seconds. Without --duration, a scenario's own "duration" is used (else 3600).
 --duration is at most ${SCENARIO_LIMITS.maxDuration} s (30 days); seeds are whole numbers 0 to ${SCENARIO_LIMITS.maxSeed}.
 Every flag is checked, and one a command does not read, or one given twice, is an error.
-Errors are one line (or a list of scenario problems); --debug adds the stack trace.`;
+Errors are one line (or a list of scenario problems); --debug adds the stack trace.
+openflow3d <command> --help (or -h) prints that command's usage alone.`;
 
 const args = process.argv.slice(2);
 const cmd = args.shift();
@@ -356,6 +357,19 @@ if (cmd === undefined || cmd === 'help' || cmd === '--help' || cmd === '-h') {
 }
 if (!COMMANDS.includes(cmd))
   fail(`unknown command "${cmd}"${cmd.startsWith('-') ? ' (give the command first, then its options)' : ''}; commands: ${COMMANDS.filter((c) => c !== 'help').join(', ')} (see openflow3d --help)`);
+// `openflow3d <command> --help` (or -h): that command's lines of the help, each usage line with the
+// indented lines under it.
+if (args.includes('--help') || args.includes('-h')) {
+  const lines = [];
+  let mine = false;
+  for (const line of HELP.split('\n')) {
+    if (/^ {2}openflow3d /.test(line)) mine = line.startsWith(`  openflow3d ${cmd} `) || line === `  openflow3d ${cmd}`;
+    else if (!/^ {3,}\S/.test(line)) mine = false;
+    if (mine) lines.push(line);
+  }
+  process.stdout.write(`Usage:\n${lines.join('\n')}\n\nSee openflow3d --help for every command and the notes on times, seeds and flags.\n`, () => process.exit(0));
+  await new Promise(() => {});
+}
 const flags = {};
 const BOOL = new Set(['json', 'ktx2', 'keep-names', 'plan', 'dark', 'bottlenecks', 'strict', 'list-layers', 'debug', 'quick', 'list', 'access', 'improve', 'doors', 'timing', 'no-fixes', 'animate', 'state-colors', 'estimate', 'include-sensitive-cameras', 'trust-server', 'standard', 'live', 'i-understand-this-moves-real-vehicles', 'simulate', 'lockstep', 'adopt']);
 const files = [];
@@ -2374,8 +2388,9 @@ switch (cmd) {
     }
     const opts = { start, end, fps, include, precision, maxBytes, seed: num('seed'), states: !!flags['state-colors'] };
     for (const k of Object.keys(opts)) if (opts[k] === undefined) delete opts[k];
-    // Loaded here: it needs three.js, which the other commands don't.
-    const usd = await import('../dist/usd/index.js');
+    // Loaded here: it needs three.js, which the other commands don't (without it, an install hint).
+    const { importNeedingThree } = await import('./need-three.mjs');
+    const usd = await importNeedingThree('openflow3d usd', () => import('../dist/usd/index.js'), fail);
     const mib = (b) => `${(b / 1024 / 1024).toFixed(1)} MiB`;
     if (flags.estimate) {
       const e = usd.estimateAnimatedUSD(spec, opts);

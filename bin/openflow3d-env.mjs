@@ -29,6 +29,15 @@
 import { Worker } from 'node:worker_threads';
 import { readLines } from './line-reader.mjs';
 
+// --help (or -h): the protocol in brief; without it, the process waits for requests on stdin.
+if (process.argv.includes('--help') || process.argv.includes('-h')) {
+  process.stdout.write(
+    'openflow3d-env: scenarios as reinforcement-learning environments, over stdio\n\nUsage: openflow3d-env\n  takes no options; one JSON request per line on stdin ({"id", "method", "params"}), one JSON reply per line on stdout.\n  Methods: create, reset, step, kpis, close, policies, evaluate. Limits: the OPENFLOW3D_ENV_MAX_* variables (SECURITY.md).\n',
+    () => process.exit(0),
+  );
+  await new Promise(() => {});
+}
+
 const limit = (name, dflt, max = Infinity, int = false) => {
   const key = `OPENFLOW3D_ENV_MAX_${name}`;
   const raw = process.env[key];
