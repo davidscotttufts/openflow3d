@@ -1,0 +1,70 @@
+{
+ "version": 1,
+ "name": "Tote station, 24h",
+ "seed": 1,
+ "duration": 86400,
+ "nodes": [
+  {
+   "type": "source",
+   "id": "src",
+   "output": "conv",
+   "rate": [
+    [
+     0,
+     60
+    ],
+    [
+     12,
+     180
+    ]
+   ],
+   "load": {
+    "kind": "tote",
+    "length": 0.6,
+    "width": 0.4,
+    "height": 0.3
+   }
+  },
+  {
+   "type": "track",
+   "id": "conv",
+   "path": {
+    "start": [
+     0,
+     0,
+     0
+    ],
+    "heading": 0,
+    "segments": [
+     {
+      "straight": 20
+     }
+    ]
+   },
+   "exits": [
+    "st"
+   ]
+  },
+  {
+   "type": "station",
+   "id": "st",
+   "position": [
+    20,
+    0,
+    0
+   ],
+   "processTime": 15,
+   "operator": "none",
+   "output": "sink"
+  },
+  {
+   "type": "sink",
+   "id": "sink",
+   "position": [
+    30,
+    0,
+    0
+   ]
+  }
+ ]
+}

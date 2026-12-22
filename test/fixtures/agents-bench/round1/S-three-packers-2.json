@@ -1,0 +1,64 @@
+{
+ "version": 1,
+ "name": "Three packing stations",
+ "seed": 1,
+ "duration": 7200,
+ "nodes": [
+  {
+   "type": "source",
+   "id": "src",
+   "output": "infeed",
+   "interval": {
+    "exp": 36
+   }
+  },
+  {
+   "type": "track",
+   "id": "infeed",
+   "path": {
+    "start": [
+     0,
+     0,
+     0
+    ],
+    "segments": [
+     {
+      "straight": 15
+     }
+    ]
+   },
+   "speed": 0.5,
+   "exits": [
+    "pack"
+   ]
+  },
+  {
+   "type": "station",
+   "id": "pack",
+   "position": [
+    16,
+    0,
+    0
+   ],
+   "capacity": 3,
+   "columns": 3,
+   "slotPitch": 1.5,
+   "processTime": {
+    "uniform": [
+     60,
+     120
+    ]
+   },
+   "output": "out"
+  },
+  {
+   "type": "sink",
+   "id": "out",
+   "position": [
+    20,
+    0,
+    0
+   ]
+  }
+ ]
+}

@@ -1,0 +1,90 @@
+{
+ "version": 1,
+ "name": "amr",
+ "seed": 1,
+ "duration": 7200,
+ "nodes": [
+  {
+   "type": "source",
+   "id": "src",
+   "output": "pu",
+   "interval": {
+    "exp": 60
+   }
+  },
+  {
+   "type": "fleet",
+   "id": "f",
+   "kind": "amr",
+   "vehicles": 3,
+   "speed": 1.5,
+   "handlingTime": 5,
+   "waypoints": {
+    "a": [
+     0,
+     0,
+     0
+    ],
+    "b": [
+     30,
+     0,
+     0
+    ],
+    "c": [
+     0,
+     0,
+     3
+    ],
+    "d": [
+     30,
+     0,
+     3
+    ]
+   },
+   "lanes": [
+    [
+     "a",
+     "b",
+     "one-way"
+    ],
+    [
+     "b",
+     "d",
+     "one-way"
+    ],
+    [
+     "d",
+     "c",
+     "one-way"
+    ],
+    [
+     "c",
+     "a",
+     "one-way"
+    ]
+   ],
+   "homes": [
+    "a",
+    "c",
+    "c"
+   ],
+   "pickups": [
+    {
+     "id": "pu",
+     "at": "a"
+    }
+   ],
+   "dropoffs": [
+    {
+     "id": "do",
+     "at": "b",
+     "output": "snk"
+    }
+   ]
+  },
+  {
+   "type": "sink",
+   "id": "snk"
+  }
+ ]
+}

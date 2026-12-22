@@ -35,7 +35,7 @@ const policy = {
 };
 export const point = { type: 'array', items: { type: 'number' }, minItems: 3, maxItems: 3, description: '[x, y, z] in metres, y up' };
 export const rate = {
-  description: 'Per hour: a number, or a daily profile of [hour, per hour] points.',
+  description: 'Per hour: a number, or a daily profile of [hour 0–24, per hour] points. The points are joined by straight lines and the day repeats, so after the last point the rate runs in a straight line back to the first point\'s value at the next day\'s first hour: [[0, 60], [12, 180]] ramps from 60 up to 180 at noon and back down to 60 at midnight, it is not a step. For a step, give two points at the same hour, the old value then the new one: [[0, 60], [12, 60], [12, 180], [24, 180]] is 60 per hour until noon and 180 after.',
   oneOf: [{ type: 'number', minimum: 0 }, { type: 'array', items: { type: 'array', items: { type: 'number' }, minItems: 2, maxItems: 2 }, minItems: 1 }],
 };
 export const load = {
@@ -228,7 +228,7 @@ export const scenarioJsonSchema = {
           },
           {
             type: 'object',
-            description: 'Mobile robots on a waypoint graph. Pickups are node ids that tracks lead into.',
+            description: 'Mobile robots on a waypoint graph. Pickups are node ids that tracks lead into. A vehicle reserves the next waypoint before it drives there, so the whole lane between two waypoints holds one vehicle at a time: put waypoints every few metres along lanes that vehicles share (following or passing each other), not one lane end to end, and give idle vehicles homes off the through lanes so that they do not stand in the way.',
             required: ['type', 'id', 'vehicles', 'waypoints', 'lanes', 'pickups', 'dropoffs'],
             additionalProperties: false,
             properties: {
