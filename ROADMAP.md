@@ -161,7 +161,7 @@ Status: v0.9.0. The stress page (`stress.html?loops=200&per=100`) draws 20,000 m
 - [x] Profiling overlay and `view.stats` (frame rate, simulation, sync and render times, steps, loads, draw calls, triangles)
 - [x] Spatial batching: static equipment is merged by material within 40 m cells (frustum culling still works per cell), and picking still names the right node
 - [x] 20,000+ loads at interactive frame rates
-- [x] Headless runs in Web Workers: `ScenarioPool` (`openflow3d/worker`) runs scenarios, sweeps and seed replications in parallel without blocking the page; `worker.js` bundle (about 62 KiB gzipped)
+- [x] Headless runs in Web Workers: `ScenarioPool` (`openflow3d/worker`) runs scenarios, sweeps and seed replications in parallel without blocking the page; `worker.js` bundle (about 72 KiB gzipped)
 - [x] Fleet traffic: standoffs resolve by stepping into a refuge, and loads are served oldest first
 - [x] Live view with the simulation in a worker: not needed up to about 5,000 loads (about 1 ms of step and 1 ms of sync a frame). Loads and moving equipment come from the worker; in Chrome a 20,000-load page went from 12 to 46 fps (docs/performance.md)
   - [x] `WorkerTimeline` (`openflow3d/worker`): a timeline whose run steps in a worker, as a FlowView source; same results bit for bit, `seek` + `ready()` for exact frames; `serveLive()` and `live-worker.js` (77 KiB gzipped) on demand, nothing added to `openflow3d.js`
@@ -304,48 +304,50 @@ Status: stages A to E are built. The engine's part is an entry point of its own,
 A review of what the leading simulation and digital-twin products offer (December 2026) found the features openflow3d lacks, the ones it has only in part, and the ones built but not yet proven outside tests. This plan closes each of them, in five waves. The usual rules hold: additions only to the API and scenario format until 1.0, new features in their own entry, results of existing models unchanged unless shown wrong, tests that fail without the change, and an independent grading round to close each wave. 1.0 waits until wave 1 has real evidence.
 
 ### Wave 0: ship what is built
-- [~] Finish grading round 12 and merge its fixes, the Modbus and OPC UA PubSub bridges, and the delayed-truck what-if
-- [ ] Release 1.0.0-rc.9 with everything on `main`
-- [ ] Publish `openflow3d-gym` to PyPI
-- [ ] Headroom in the main bundle: move rarely used code into entries loaded on demand
+Status (22 December 2026): rounds 12 and 13 are graded and their fixes merged or in review; rc.9 is next.
+
+- [x] Finish grading round 12 and merge its fixes, the Modbus and OPC UA PubSub bridges, and the delayed-truck what-if (#239, #240)
+- [~] Release 1.0.0-rc.9 with everything on `main`: the regrade of main (round 13) is done and its fixes are merged or in review; the version, tag and publish come next
+- [ ] Publish `openflow3d-gym` to PyPI: the package and `publish-gym.yml` are ready (#181); PyPI refused the upload until its pending publisher is corrected by the maintainer
+- [x] Headroom in the main bundle: move rarely used code into entries loaded on demand (#234; `openflow3d.js` 308.2 of 310 KiB, and every v1.z feature since is in an entry of its own, outside it)
 
 ### Wave 1: prove what exists
-- [ ] Run the assistant benchmark on current models and publish silent-failure rates with intervals
-- [ ] Check the in-chat 3D view (MCP Apps) in two real hosts; a compatibility table
-- [ ] XR on a real headset: teleport, tabletop AR and controllers; a tested-devices table with frame rates
-- [ ] Distribution fitting and calibration on real, openly licensed event logs; then on an anonymised site log, published as error figures only
-- [ ] Mirror and shadow modes on a replayed real controller feed; the bridges against a real PLC or gateway on a bench
-- [ ] One recorded run with a real model as the in-run decision maker, replayed exactly in CI
-- [ ] Learned dispatch at 10, 25 and 50 vehicles, with paired intervals and a null control
-- [ ] Shared viewing across machines and a phone: lag and recovery measured
-- [ ] The layout editor tried by five people: task times, the worst problems fixed
-- [ ] Energy figures, load-plan timings and other defaults taken from published data, each cited, shown as ranges
+- [~] Run the assistant benchmark on current models and publish silent-failure rates with intervals: a first real run on 1.0.0-rc.8, and two rounds of fixes to ambiguous tasks and to checks that stayed quiet (#270, and round 2 in review); the published rates wait for a rerun on rc.9 (docs/ai.md)
+- [ ] Check the in-chat 3D view (MCP Apps) in two real hosts; a compatibility table (planned; needs the maintainer)
+- [ ] XR on a real headset: teleport, tabletop AR and controllers; a tested-devices table with frame rates (planned; needs a headset. Built and tested against a fake WebXR device)
+- [~] Distribution fitting and calibration on real, openly licensed event logs; then on an anonymised site log, published as error figures only: two open logs done (BPI Challenge 2019 and a warehouse picking data set, docs/real-data.md, #250, #257); the anonymised site log is planned and needs a pilot site
+- [ ] Mirror and shadow modes on a replayed real controller feed; the bridges against a real PLC or gateway on a bench (planned; needs an IP-reachable PLC or soft PLC and a recorded site feed. Tested today against simulated PLCs)
+- [x] One recorded run with a real model as the in-run decision maker, replayed exactly in CI (#232, #269; `examples/ai/llm-recorded`)
+- [x] Learned dispatch at 10, 25 and 50 vehicles, with paired intervals and a null control (#248; `bench/dispatch-scale.ts`, see Phase 3 above)
+- [ ] Shared viewing across machines and a phone: lag and recovery measured (planned; the clock and recovery are tested in one process and over a local relay)
+- [ ] The layout editor tried by five people: task times, the worst problems fixed (planned; needs five testers)
+- [x] Energy figures, load-plan timings and other defaults taken from published data, each cited, shown as ranges (#249, #251; docs/defaults.md)
 
 ### Wave 2: close the engineering gaps
-- [ ] More distributions: gamma, Weibull, beta, Erlang and empirical, in fitting too
-- [ ] Stacker cranes, cube-grid storage and tugger trains, checked against textbook cycle-time formulas
-- [ ] Submodels: scenario fragments with namespaced ids and ports; merging two people's edits with conflict reports
-- [ ] A Sankey flow diagram fed from the event log
-- [ ] System dynamics: a stock-and-flow solver on the same clock, able to drive arrivals or staffing
-- [ ] Robot-arm move times from 6-axis kinematics with joint limits; trajectories exported as CSV
-- [ ] Building import: IFC walls, columns and doors, and OpenUSD layouts; documented conversion routes for other CAD formats
-- [ ] Animated OpenUSD export (time-sampled), frame-exact
-- [ ] Path-traced stills and films for presentations; WebGPU tested on real hardware
-- [ ] A Gaussian-splat backdrop of the real building, aligned to the layout
-- [ ] Signed, tamper-evident model bundles, encrypted with a key sent separately, and a server-run mode that never ships the model (the docs say plainly that what runs in a browser can be inspected)
-- [ ] An optional assistant panel in the React kit that uses the existing tools, with the user's own model endpoint
-- [ ] Equipment records as Asset Administration Shell (JSON) and NGSI-LD, export and import
-- [ ] A generic warehouse event-feed adapter (webhook, MQTT, CSV) that keeps the operations screens and forecasts on live state
-- [ ] Capacity curves of the building (throughput and cost against staffing and volume) for network-planning tools, and their demand forecasts read back
-- [ ] Synthetic data: segmentation masks, depth, and randomised lighting, materials and camera
-- [ ] A local studio command (editor, runs and screens together) and a container image for batch replications
-- [ ] OPC UA beyond PubSub: a gateway guide, or an optional client
+- [x] More distributions: gamma, Weibull, beta, Erlang and empirical, in fitting too (#231)
+- [ ] Stacker cranes, cube-grid storage and tugger trains, checked against textbook cycle-time formulas (planned; not started)
+- [x] Submodels: scenario fragments with namespaced ids and ports; merging two people's edits with conflict reports (`openflow3d/compose`, #230)
+- [x] A Sankey flow diagram fed from the event log (`flowSankey`, `<FlowSankey>`, #229)
+- [x] System dynamics: a stock-and-flow solver on the same clock, able to drive arrivals or staffing (`openflow3d/sd`, #233)
+- [x] Robot-arm move times from 6-axis kinematics with joint limits; trajectories exported as CSV (`openflow3d/kinematics`, #237)
+- [~] Building import: IFC walls, columns and doors, and OpenUSD layouts; documented conversion routes for other CAD formats: IFC is done (`openflow3d/ifc`, #252); OpenUSD layout import and the conversion routes are planned
+- [x] Animated OpenUSD export (time-sampled), frame-exact (`openflow3d/usd`, #244)
+- [x] Path-traced stills and films for presentations; WebGPU tested on real hardware (`openflow3d/photoreal`, #258; WebGPU on an Apple M5, #180. The path tracer itself is not yet tried on a real GPU)
+- [x] A Gaussian-splat backdrop of the real building, aligned to the layout (`openflow3d/splat`, #260)
+- [x] Signed, tamper-evident model bundles, encrypted with a key sent separately, and a server-run mode that never ships the model (the docs say plainly that what runs in a browser can be inspected) (`openflow3d/bundle`, #242)
+- [x] An optional assistant panel in the React kit that uses the existing tools, with the user's own model endpoint (`openflow3d/assistant`, #245)
+- [x] Equipment records as Asset Administration Shell (JSON) and NGSI-LD, export and import (`openflow3d/interop`, #235)
+- [x] A generic warehouse event-feed adapter (webhook, MQTT, CSV) that keeps the operations screens and forecasts on live state (`LiveSite`, #247)
+- [x] Capacity curves of the building (throughput and cost against staffing and volume) for network-planning tools, and their demand forecasts read back (`openflow3d/network`, #238)
+- [x] Synthetic data: segmentation masks, depth, and randomised lighting, materials and camera (`openflow3d/synth`, #241)
+- [x] A local studio command (editor, runs and screens together) and a container image for batch replications (`openflow3d studio`, `openflow3d batch`, `Dockerfile`, #243)
+- [x] OPC UA beyond PubSub: a gateway guide, or an optional client (`opcuaClient`, read-only, #254)
 
 ### Wave 3: a two-way twin
 - [x] Plant emulation for virtual commissioning: the simulation serves sensors and takes motor and divert commands over Modbus TCP and OPC UA PubSub, in step with the controller's clock (`openflow3d/emulate`, experimental; docs/emulate.md)
   - [x] Modbus TCP server (FC 1-6, 15, 16; local only by default, allow-list, limits) and OPC UA PubSub JSON over MQTT; one bridge map for both directions
   - [x] Lockstep, real-time and scan-cycle clocks; sensor, jam and motor faults; JSON test cases with deadlines and a JUnit report (`openflow3d emulate --test`)
-  - [ ] Tried against a soft PLC or bench PLC (planned)
+  - [ ] Tried against a soft PLC or bench PLC (planned; needs a soft PLC or bench PLC)
 - [x] Co-simulation: a step interface for other tools to drive or be driven by openflow3d (`openflow3d/cosim`, docs/cosim.md)
   - [x] A step interface on FMI 3.0 Co-Simulation lines: initialisation, `doStep` with early return, typed variables, saved states, terminate; a model description with its JSON Schema (`schema/cosim-model-v1.json`)
   - [x] openflow3d as a participant (`SimParticipant`): inputs and outputs bound to track speed, running and divert, equipment down, source rate, counts, photo-eyes, loads entering a track, stations, counters and KPIs; saved states replayed exactly from the seed; no engine change
@@ -353,9 +355,9 @@ A review of what the leading simulation and digital-twin products offer (Decembe
   - [x] Line-delimited JSON-RPC over stdio and local TCP (127.0.0.1, size limits), `openflow3d cosim`; Python and plain-JS participants using only their standard libraries
   - [x] An FMI 3.0 modelDescription.xml writer (`modelDescriptionXml`, `openflow3d cosim --xml`)
   - [ ] FMU import and export through a native FMU runtime (binary FMUs): planned; needs a decision on an optional package
-- [ ] Fleet write-back: VDA 5050 orders to simulated vehicles, then to a test fleet manager; off by default, dry run first, an allow-list, rate limits and a stop switch
+- [~] Fleet write-back: VDA 5050 orders to simulated vehicles, then to a test fleet manager; off by default, dry run first, an allow-list, rate limits and a stop switch
   - [x] Simulated vehicles and a local test broker (`openflow3d/fleet-control`, experimental; docs/fleet-control.md): dry run by default, allow-list, geofence, rate limits, watchdog, stop switch, audit log, no retries; `openflow3d fleet-control` refuses `--live` without an explicit flag
-  - [ ] A test fleet manager (planned; needs the owner's yes before any real site)
+  - [ ] A test fleet manager (planned; needs a test fleet manager, and the owner's yes before any real site)
 - [x] Physics checks for single cells through co-simulation (flow stays physics-free)
   - [x] `ToppleCheck` / `toppleCheck`: a rule-of-thumb tip-over and slide check of boxes on a curve or at a divert (quasi-static rigid box, stated assumptions), as a participant with a recommended speed
   - [x] An example curve cell (`examples/cosim/`): 2 m/s tips the tall cartons, 1.5 m/s doesn't, and the recommendation fed back to the curve slows it only as much as each carton needs
@@ -367,9 +369,9 @@ A review of what the leading simulation and digital-twin products offer (Decembe
   - [x] `openflow3d stock-scan` (`--book`, `--adopt`, `--json`) and the MCP tool `stock_scan`; an invented robot export with deliberate differences for the goods-to-person example
 
 ### Wave 4: around the code
-- [ ] A support policy, a training course built from the cookbook, and a short certification quiz
-- [ ] Signed npm releases with provenance, a software bill of materials, an OpenSSF Scorecard and a threat model
-- [ ] Published benchmark and calibration results, a case study and a conference paper
+- [~] A support policy, a training course built from the cookbook, and a short certification quiz: the support policy is done (docs/support.md, SECURITY.md, #255); the course and quiz are planned
+- [~] Signed npm releases with provenance, a software bill of materials, an OpenSSF Scorecard and a threat model: provenance, the SBOM and hardened workflows are done (#255; see "Release evidence" below); the Scorecard and a threat model are planned
+- [ ] Published benchmark and calibration results, a case study and a conference paper (planned; the dispatch and real-data studies are in the repository, the rest waits for the benchmark rerun and a pilot site)
 
 ## Later and ideas
 
@@ -396,6 +398,9 @@ A review of what the leading simulation and digital-twin products offer (Decembe
   - [x] AR tabletop: the site on a real table, placed by hit testing or in front of the viewer
   - [x] Picking and an inspector panel as with the mouse; riding along in steps; a menu for play, pause, speed, scale, ride and exit
   - [x] The simulation's own clock in XR frames (same picture as `renderAt(t)`); the view restored exactly on exit or dispose
+- [x] The site's cameras in the twin (`openflow3d/cameras`, experimental; docs/cameras.md; #253, #259): a cameras file beside the scenario, views through each camera, a grid of every camera, floor coverage and blind spots, the MCP tool `camera_coverage`, editing, XR and USD; sensitive cameras kept out of exports, pages, shared sessions and assistants unless the host allows them
+  - [x] Live video (WHEP, HLS, MJPEG, recorded, or the host's own) with a Simulation, Live, Blend and Split switch, and lining a camera's real picture up with the twin (pose, lens and distortion, time offset)
+  - [ ] Checked against a real IP camera (planned; needs an IP camera. The tests and the example use the twin's own picture as a stand-in)
 - AI scenario assistant ("what happens if order volume doubles at 2 pm?"): the MCP server is done; more in v1.x above
 - [x] Drag-and-drop layout editor (import from DXF and JSON layouts is done: `openflow3d import`): `openflow3d/editor`, experimental (docs/editor.md)
   - [x] The editor's model as plain TypeScript with no DOM (`LayoutModel`, `applyEdit`): edits as data, undo and redo, grid snapping, joining track ends, merges and diverts, problems tied to the item and field, export; load and export with no change gives an equal scenario for every example
