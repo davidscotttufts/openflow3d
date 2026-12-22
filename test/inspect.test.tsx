@@ -134,7 +134,10 @@ describe('<Inspector>', () => {
     // One picker for the work of several.
     const s = read('ship-waves');
     for (const n of s.nodes) if (n.type === 'crew') n.size = 1;
-    const ship = runOperations({ ...s, dt: 0.5 }, read('ship-waves-operations'), { duration: 16_200 }).built;
+    // And one truck booked only 100 s before it must leave, so it leaves late (the others leave by their time).
+    const ops = read('ship-waves-operations');
+    Object.assign(ops.docks['door-1'].appointments[1], { at: 14_300, late: { uniform: [0, 1] } });
+    const ship = runOperations({ ...s, dt: 0.5 }, ops, { duration: 16_200 }).built;
     for (const pick of [true, false]) {
       const r = ship.shipping[0]!.records.find((x) => (inspect(ship, { order: orderKey(x.order) }) as OrderDetails).late === pick)!;
       render(<Inspector site={ship} what={{ order: orderKey(r.order) }} />);

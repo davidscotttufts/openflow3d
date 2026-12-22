@@ -524,3 +524,32 @@ describe('end to end: the simulated PLC jams a conveyor and faults the palletize
     expect(new Set(plc.received.map((r) => r.fc))).toEqual(new Set([2, 3, 4]));
   });
 });
+
+describe('round 12 review: a fault reason that could not be read, and a 1-byte reply', () => {
+  it('a state whose reason register fails is not sent without its reason', async () => {
+    const points: BridgeMap['points'] = [
+      { kind: 'state', node: 'belt', modbus: { table: 'holding', address: 0 }, states: { '1': 'running', '3': 'faulted' }, reason: { modbus: { table: 'holding', address: 20 }, reasons: { '7': 'Jam' } } },
+    ];
+    const { plc, poller, msgs } = await plcAndPoller({ points });
+    plc.set('holding', 0, 3);
+    plc.set('holding', 20, 7);
+    poller.start();
+    await poller.opened();
+    expect(poller.requests).toHaveLength(2);
+    await poller.poll();
+    plc.faults = { exception: { code: 6, table: 'holding', from: 20, to: 20 } };
+    expect(await poller.poll()).toBe(0);
+    plc.set('holding', 0, 1); // it changed, but its reason is not known this poll
+    expect(await poller.poll()).toBe(0);
+    plc.faults = {};
+    plc.set('holding', 20, 0);
+    await poller.poll();
+    expect(msgs.map((m) => `${m.state} ${m.reason}`)).toEqual(['faulted Jam', 'running undefined']);
+    expect(poller.stats.exceptions).toBe(2);
+  });
+
+  it('a 1-byte reply names the bytes it sent, not -1', () => {
+    const req = { unit: 1, table: 'holding', fc: 3, address: 0, quantity: 2 } as const;
+    expect(() => readModbusResponse({ tid: 1, unit: 1, pdu: new Uint8Array([3]) }, req)).toThrow('a reply of 0 data bytes (0 sent) to a read of 2 registers (4 expected)');
+  });
+});

@@ -171,6 +171,12 @@ interface Peer {
   /** Offset from the last clock message, when no ping has been answered yet. */
   rough: number | null;
   bucket: { tokens: number; at: number };
+  /** From when this viewer may keep the clock in free mode: one that has just come is still joining. */
+  eligibleAt: number;
+  /** Its hello has been answered (a hello is answered once). */
+  welcomed: boolean;
+  /** When its last ping was answered. */
+  lastPong: number;
 }
 
 interface Clock {
@@ -190,6 +196,13 @@ const DEFAULT_LOOK: ShareLook = { view: 'orbit', camera: null, selected: null, r
 const shown = (v: unknown): string => (typeof v === 'string' ? JSON.stringify(v) : v === null ? 'null' : typeof v === 'object' ? (Array.isArray(v) ? 'a list' : 'an object') : String(v));
 /** (v, by) order: a higher version wins, the larger id breaks a tie. */
 const newer = (a: { v: number; by: string }, b: { v: number; by: string }) => a.v > b.v || (a.v === b.v && a.by > b.by);
+/** A room version more than this far ahead of the one we have is refused: one message must not push it near the largest a message may carry, where no later change could follow it. */
+const MAX_VERSION_JUMP = 1_000_000;
+/** A keeper that takes over a clock whose version is past this starts again at 1 (a new keeper's clock is taken whatever its version). */
+const VERSION_RESTART = 2 ** 52;
+/** Once this many clock offsets have been measured, the keeper is pinged only every PING_EVERY heartbeats. */
+const PING_SAMPLES = 4;
+const PING_EVERY = 8;
 const randomId = (): string => {
   const b = new Uint8Array(9);
   globalThis.crypto.getRandomValues(b);
@@ -216,6 +229,12 @@ const OPTION_KEYS = ['transport', 'scenario', 'name', 'color', 'id', 'heartbeatM
  * so know the shared time to within a few milliseconds. Changes from others go
  * to the keeper as commands and take effect in the order it gets them, so
  * every viewer ends with the same clock. Who presents is last-writer-wins.
+ *
+ * Every change is judged by its sender's id (`from`): only the keeper's clock
+ * is taken, only the presenter changes the room while presenting, and no one
+ * while it is locked. The relay proves `from` (an id belongs to one stream);
+ * a `BroadcastChannel` or your own channel does not (docs/share.md, "Who can
+ * do what").
  */
 export class ShareSession {
   readonly id: string;
@@ -257,6 +276,13 @@ export class ShareSession {
   private lookTimer: (() => void) | null = null;
   private presenceTimer: (() => void) | null = null;
   private lastPresence = -Infinity;
+  private lastWelcome = -Infinity;
+  private welcomeTimer: (() => void) | null = null;
+  private pingWait = 0;
+  /** The last viewer whose clock this one took. */
+  private lastClockFrom: string | null = null;
+  /** Pongs this viewer may still send: at most a fifth of `limits.maxPerSecond`, so the keeper's answers to everyone's pings leave room for the rest. */
+  private pongBucket: { tokens: number; at: number };
   private readonly stops: (() => void)[] = [];
   private readonly refusedIds = new Set<string>();
   private readonly presentAtStart: { locked: boolean } | null;
@@ -309,6 +335,7 @@ export class ShareSession {
     this.clockSource = clock;
     // Version 0: any clock from the room (version 1 and up) replaces it.
     this.clockState = { v: 0, by: '', time, playing: s.playing ?? false, speed, anchor: clock.now() };
+    this.pongBucket = { tokens: this.pongRate(), at: clock.now() };
 
     this.stops.push(t.onMessage((text) => this.receive(text)));
     this.stops.push(clock.every(this.heartbeatMs, () => this.tick()));
@@ -354,7 +381,8 @@ export class ShareSession {
    * True when the presenter has locked the room: no one else may take over
    * presenting or end it (and, as always in presenter mode, only the presenter
    * changes the time, play and pause, and speed). Others' attempts are dropped
-   * and counted as `notAllowed`.
+   * and counted as `notAllowed`. Judged by the sender's id, which the relay
+   * proves and a shared channel does not.
    */
   get locked(): boolean {
     return this.mode === 'present' && this.room.locked;
@@ -523,7 +551,8 @@ export class ShareSession {
     this.ownLook = structuredCloneLook(next);
     if (this.isPresenter) this.sendLookSoon();
     // Where this viewer looks, for the others' markers: sent soon, not only with the next heartbeat.
-    if (before.view !== next.view || String(before.camera?.target) !== String(next.camera?.target)) this.presenceSoon();
+    // Not by the presenter: its look carries its camera already.
+    else if (before.view !== next.view || String(before.camera?.target) !== String(next.camera?.target)) this.presenceSoon();
   }
 
   /** Listen for an event; returns a function that stops listening. */
@@ -543,6 +572,7 @@ export class ShareSession {
     for (const s of this.stops.splice(0)) s();
     this.lookTimer?.();
     this.presenceTimer?.();
+    this.welcomeTimer?.();
     this.transport.close();
   }
 
@@ -601,7 +631,8 @@ export class ShareSession {
   /** Their clock − ours, ms: from the best answered ping, else from the last clock message. */
   private offsetOf(p: Peer | undefined): number | null {
     if (!p) return null;
-    if (p.samples.length) return p.samples.reduce((a, b) => (b.rtt < a.rtt ? b : a)).offset;
+    // The shortest round trip; of equal ones the latest, so a measurement made when latency was uneven gives way.
+    if (p.samples.length) return p.samples.reduce((a, b) => (b.rtt <= a.rtt ? b : a)).offset;
     return p.rough;
   }
 
@@ -700,7 +731,9 @@ export class ShareSession {
     let k: string | null;
     if (this.mode === 'present') k = this.room.presenter;
     else {
-      const ids = [...this.peerMap.keys()];
+      // Not a viewer that has only just come (it is still joining and won't send a clock), unless it has sent one.
+      const now = this.clockSource.now();
+      const ids = [...this.peerMap.values()].filter((p) => p.eligibleAt <= now).map((p) => p.id);
       if (!this.joining) ids.push(this.id);
       k = ids.length ? ids.reduce((a, b) => (b < a ? b : a)) : null;
       // While joining, someone already there keeps the clock; until heard from, no one.
@@ -711,7 +744,8 @@ export class ShareSession {
       // Take over from where the shared clock is now, with a newer version, so the hand-over doesn't jump.
       const now = this.clockSource.now();
       const c = this.current();
-      this.clockState = { ...c, time: this.timeAt(c, now), anchor: now, src: null, v: Math.max(this.clockState.v, c.v) + 1, by: this.id };
+      const v = Math.max(this.clockState.v, c.v);
+      this.clockState = { ...c, time: this.timeAt(c, now), anchor: now, src: null, v: v >= VERSION_RESTART ? 1 : v + 1, by: this.id };
       this.pending = null;
       this.sendClock();
       this.emit('clock', this.clock);
@@ -750,15 +784,54 @@ export class ShareSession {
         changed = true;
       }
     if (changed) this.afterPeersChanged();
+    // A viewer heard for two heartbeats has joined and may keep the clock now.
+    else this.elect();
     this.presence();
     if (this.keeperId === this.id) {
-      this.sendClock();
-      // The room too, so a viewer that missed a change (or was cut off) catches up.
+      // The room (before the clock, which only the room's keeper may send), so a viewer that missed a change (or was cut off) catches up.
       if (this.room.v > 0) this.send({ type: 'room', ...this.room });
+      this.sendClock();
       // The presenter left without a word: the keeper says the room is free again.
       if (this.room.mode === 'present' && this.room.presenter !== null && !this.isLive(this.room.presenter)) this.setRoom('free', null);
-    } else if (this.keeperId) this.ping(this.keeperId);
-    if (this.isPresenter) this.sendLook(false);
+    } else {
+      // The viewer that made the last change says it again too: one who missed a hand-over takes it only from the presenter it knows.
+      if (this.room.v > 0 && this.room.by === this.id) this.send({ type: 'room', ...this.room });
+      if (this.keeperId) {
+        // Every heartbeat until a few offsets are measured, then now and then: the keeper answers everyone's pings.
+        const k = this.peerMap.get(this.keeperId);
+        if (!k || k.samples.length < PING_SAMPLES || ++this.pingWait >= PING_EVERY) {
+          this.pingWait = 0;
+          this.ping(this.keeperId);
+        }
+      }
+    }
+    // The presenter's look, unless the camera moving has just sent it.
+    if (this.isPresenter && this.clockSource.now() - this.lastLookSent >= this.heartbeatMs / 2) this.sendLook(false);
+  }
+
+  private pongRate(): number {
+    return Math.max(1, this.limits.maxPerSecond / 5);
+  }
+
+  /** Answer newcomers: at most once a heartbeat, however many say hello. */
+  private welcomeSoon(): void {
+    if (this.welcomeTimer) return;
+    const wait = this.lastWelcome + this.heartbeatMs - this.clockSource.now();
+    if (wait <= 0) return this.welcome();
+    this.welcomeTimer = this.clockSource.after(wait, () => {
+      this.welcomeTimer = null;
+      if (!this.isClosed) this.welcome();
+    });
+  }
+
+  /** Tell newcomers who is here, the room, the clock and the presenter's view. */
+  private welcome(): void {
+    this.lastWelcome = this.clockSource.now();
+    if (this.keeperId === this.id) {
+      if (this.room.v > 0) this.send({ type: 'room', ...this.room });
+      this.sendClock();
+    } else this.presence();
+    if (this.isPresenter) this.sendLookSoon();
   }
 
   private afterPeersChanged(): void {
@@ -795,9 +868,16 @@ export class ShareSession {
     if (!p) {
       if (m.type === 'bye') return;
       if (this.peerMap.size >= this.limits.maxPeers) return this.drop('full', `already ${this.limits.maxPeers} viewers; ${m.from} ignored`);
-      p = { id: m.from, name: m.from, color: '#888888', seen: now, following: true, target: null, view: 'orbit', samples: [], rough: null, bucket: { tokens: this.limits.burst, at: now } };
+      // Heard while joining: already in the room. Heard later: joining, so not the clock keeper for two heartbeats (or until it sends a clock).
+      const eligibleAt = this.joining ? -Infinity : now + this.heartbeatMs * 2;
+      p = { id: m.from, name: m.from, color: '#888888', seen: now, following: true, target: null, view: 'orbit', samples: [], rough: null, bucket: { tokens: this.limits.burst, at: now }, eligibleAt, welcomed: false, lastPong: -Infinity };
       this.peerMap.set(m.from, p);
       this.afterPeersChanged();
+    }
+    // A ping, pong or refuse for someone else: nothing to do, and not counted against the sender's rate (the keeper answers everyone's pings).
+    if ('to' in m && m.to !== this.id) {
+      p.seen = now;
+      return;
     }
     // Token bucket per sender.
     const b = p.bucket;
@@ -822,14 +902,10 @@ export class ShareSession {
           p.view = m.view;
           p.target = m.target;
         }
-        if (m.type === 'hello') {
-          // A newcomer: tell them who is here, the room, the clock and the presenter's view.
-          this.presence();
-          if (this.keeperId === this.id) {
-            if (this.room.v > 0) this.send({ type: 'room', ...this.room });
-            this.sendClock();
-          }
-          if (this.isPresenter) this.sendLook(false);
+        if (m.type === 'hello' && !p.welcomed) {
+          // A newcomer: tell them who is here, the room, the clock and the presenter's view (once for each, at most once a heartbeat for all).
+          p.welcomed = true;
+          this.welcomeSoon();
         }
         if (moved) this.emit('peers', this.peers);
         break;
@@ -840,9 +916,18 @@ export class ShareSession {
         break;
       case 'refuse':
         break; // same scenario: not for us to act on
-      case 'ping':
-        if (m.to === this.id) this.send({ type: 'pong', to: m.from, t0: m.t0, t1: now });
+      case 'ping': {
+        // At most one answer per viewer per half heartbeat, and a fifth of the rate limit in all.
+        const b = this.pongBucket;
+        const rate = this.pongRate();
+        b.tokens = Math.min(rate, b.tokens + ((now - b.at) / 1000) * rate);
+        b.at = now;
+        if (now - p.lastPong < this.heartbeatMs / 2 || b.tokens < 1) break;
+        b.tokens -= 1;
+        p.lastPong = now;
+        this.send({ type: 'pong', to: m.from, t0: m.t0, t1: now });
         break;
+      }
       case 'pong': {
         if (m.to !== this.id) break;
         const rtt = now - m.t0;
@@ -852,12 +937,24 @@ export class ShareSession {
         break;
       }
       case 'clock': {
+        // Only a viewer that has joined sends a clock: it may keep it from now on.
+        if (p.eligibleAt > now) p.eligibleAt = now;
+        if (m.from !== this.keeperId) this.elect();
+        // Only the keeper's clock counts (the presenter's in presenter mode): no one else can move it.
         const cur = this.clockState;
-        if (newer(cur, m)) break; // older than what we have
+        if (m.from !== this.keeperId) {
+          // The last clock of the keeper before it handed over is late, not wrong: ignored. Anyone else's is dropped and counted.
+          if (this.lastClockFrom === p.id) break;
+          return void this.drop('notAllowed', `${m.from} may not send the clock: ${this.keeperId ?? 'no one'} keeps it`);
+        }
+        // From the same keeper, an older one is late; a new keeper's clock is taken whatever its version.
+        const sameKeeper = cur.src === p.id;
+        if (sameKeeper && newer(cur, m)) break;
         if (p.rough === null || !p.samples.length) p.rough = m.now - now;
         const before = this.clock;
         this.clockState = { v: m.v, by: m.by, time: m.time, playing: m.playing, speed: m.speed, anchor: m.now, src: p.id };
-        if (this.pending && m.v > this.pending.base) this.pending = null;
+        this.lastClockFrom = p.id;
+        if (this.pending && (m.v > this.pending.base || !sameKeeper)) this.pending = null;
         const after = this.clock;
         if (before.version !== after.version || before.playing !== after.playing || before.speed !== after.speed) this.emit('clock', after);
         break;
@@ -872,14 +969,20 @@ export class ShareSession {
         break;
       }
       case 'room': {
-        if (!newer(m, this.room)) break;
-        // In presenter mode only the presenter may hand over, stop or lock; anyone may take over, unless the room is locked.
-        if (this.mode === 'present' && m.by !== this.room.presenter) {
+        // A room whose presenter has gone counts for nothing: the next room is taken whatever its version.
+        const stale = this.room.mode === 'present' && this.room.presenter !== null && !this.isLive(this.room.presenter);
+        if (!stale && !newer(m, this.room)) break;
+        if (m.v > this.room.v + MAX_VERSION_JUMP) return void this.drop('notAllowed', `${m.from} may not change the room: version ${m.v} is too far ahead of ${this.room.v}`);
+        // Who may: judged by the sender (\`from\`, which the relay ties to one stream), never by \`by\`, which the sender writes.
+        // In presenter mode only the presenter may hand over, stop or lock; anyone may take over for themselves, unless the room is locked.
+        // In free mode anyone may start presenting, but only for themselves.
+        const presenter = this.mode === 'present' ? this.room.presenter : null;
+        if (presenter !== null && m.from !== presenter) {
           if (this.room.locked) return void this.drop('notAllowed', `${m.from} may not change the room: the presenter has locked it`);
-          if (!(m.mode === 'present' && m.presenter === m.by)) return void this.drop('notAllowed', `${m.from} may not change the room: only the presenter hands over`);
-        }
+          if (!(m.mode === 'present' && m.presenter === m.from)) return void this.drop('notAllowed', `${m.from} may not change the room: only the presenter hands over`);
+        } else if (presenter === null && m.mode === 'present' && m.presenter !== m.from)
+          return void this.drop('notAllowed', `${m.from} may not make ${m.presenter} the presenter`);
         const mode = this.mode;
-        const presenter = this.presenter;
         const locked = this.locked;
         this.room = { v: m.v, by: m.by, mode: m.mode, presenter: m.presenter, locked: m.locked };
         if (m.presenter !== presenter) {
@@ -898,6 +1001,13 @@ export class ShareSession {
         const { share: _s, type: _t, from: _f, scene: _sc, summon, ...look } = m;
         if (this.mode === 'present' && m.from === this.room.presenter) {
           this.presenterLook = look;
+          // The presenter sends no presence while its camera moves: its marker follows its look.
+          const target = look.camera?.target ?? null;
+          if (p.view !== look.view || String(p.target) !== String(target)) {
+            p.view = look.view;
+            p.target = target;
+            this.emit('peers', this.peers);
+          }
           if (summon && !this.followValue) {
             this.followValue = true;
             this.emitRoom();

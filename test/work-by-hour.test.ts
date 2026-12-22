@@ -13,7 +13,12 @@ const pickers = (change: Loose) => {
   Object.assign(c, change);
   return s;
 };
-const ops = () => read('person-to-goods-operations');
+// The cases below were set up with a 20 s setup a tour (the default until it became 180 s).
+const ops = () => {
+  const o = read('person-to-goods-operations');
+  for (const p of o.pickAreas) p.setupTime = 20;
+  return o;
+};
 /** What comes in, less what is done, is what is left. */
 const addsUp = (hours: Loose[]) => {
   let left = 0;

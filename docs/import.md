@@ -92,7 +92,8 @@ that cannot reach their destination.
 - A closed conveyor (a closed polyline, or pieces that join back to their
   start) is a loop: it feeds itself, after any conveyor that starts at the
   seam. With no way off it (no spur, no station), the import warns, also when
-  a conveyor merging into it has split it into pieces (the warning names them).
+  a conveyor merging into it has split it into pieces (the warning names them),
+  and when it runs through a station whose output leads back into it.
 - A station that no conveyor ends at gets a warning: nothing reaches it.
 - Lines of zero length, polylines with no points and conveyors whose points
   all coincide are skipped with a warning; so are entities (stations too) whose
