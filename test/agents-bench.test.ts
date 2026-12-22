@@ -11,9 +11,13 @@ import { rate as rateSchema } from '../src/scenario/schema.js';
 import { runNode } from './helpers/spawn.js';
 import { inChild } from './helpers/child.js';
 import { distFresh } from './helpers/dist.js';
+import { benchCli } from '../bench/agents/cli.js';
+import { REPLIES, fakeClaudeApi, type FakeReply } from './helpers/fake-claude-api.js';
 
 const mod = (m: string) => import(m) as Promise<any>;
-const { existsSync } = await mod('node:fs');
+const { existsSync, mkdtempSync, readdirSync, readFileSync } = await mod('node:fs');
+const { tmpdir } = await mod('node:os');
+const { join } = await mod('node:path');
 const { fileURLToPath } = await mod('node:url');
 const proc = (globalThis as any).process;
 // tsx's command line, next to its esm/api entry (OF3D_TSX points at another copy, as in bench-pins.test.ts).
@@ -255,4 +259,65 @@ describe('assistant benchmark round 1', () => {
     expect(dflt!.outcome).not.toBe('correct');
     expect(z!.outcome, z!.reason).toBe('correct');
   }, 180_000);
+});
+
+// The command line with the anthropic provider against a fake Claude API (the SDK
+// with a stand-in for fetch): no network, no key, nothing spent.
+describe.skipIf(!built)('assistant benchmark: when the API fails', () => {
+  const KEY = 'sk-ant-test-NOT-A-REAL-KEY-0123';
+  const bench = async (replies: FakeReply[] | ((n: number) => FakeReply), tries = 1) => {
+    const out: string = mkdtempSync(join(tmpdir(), 'of3d-bench-fail-'));
+    const api = fakeClaudeApi(replies);
+    const logs: string[] = [];
+    const errors: string[] = [];
+    const code = await benchCli(['--provider', 'anthropic', '--model', 'claude-haiku-5-5', '--tasks', 'single-station', '--tries', String(tries), '--concurrency', '1', '--out', out], {
+      apiKey: KEY,
+      fetch: api.fetch,
+      log: (l) => logs.push(l),
+      error: (l) => errors.push(l),
+    });
+    const files: string[] = readdirSync(out);
+    return { code, requests: api.requests, files, out, logs: logs.join('\n'), errors };
+  };
+
+  it.each([
+    ['401 (bad key)', REPLIES.auth, /401 authentication_error: invalid x-api-key\): check ANTHROPIC_API_KEY/],
+    ['403 (no permission)', REPLIES.permission, /403 permission_error.*no access to this model or workspace/],
+    ['400 (credit balance too low)', REPLIES.credit, /400 invalid_request_error: Your credit balance is too low.*add credits under Billing in the Claude Console/],
+  ])('a %s exits 1 with a one-line hint after one request, and writes no results', async (_name, reply, hint) => {
+    const r = await bench([reply], 3);
+    expect(r.code).toBe(1);
+    expect(r.errors).toHaveLength(1);
+    expect(r.errors[0]).toMatch(hint);
+    expect(r.errors[0]).toContain('No attempt finished; no results written.');
+    expect(r.errors[0]).not.toContain('\n');
+    expect(r.requests).toBe(1);
+    expect(r.files).toEqual([]);
+    expect(r.logs + r.errors.join('')).not.toContain(KEY);
+  }, 60_000);
+
+  it('a refusal after some attempts finished exits 1 and keeps their results, marked as stopped early', async () => {
+    // Each attempt answers twice in text (no hand-in) and ends; the third request is refused.
+    const r = await bench((n) => (n < 2 ? { status: 200, text: 'No scenario.' } : REPLIES.credit), 3);
+    expect(r.code).toBe(1);
+    expect(r.errors[0]).toMatch(/add credits under Billing.*Results of the 1 attempt that finished were written\./);
+    expect(r.files.sort()).toHaveLength(2);
+    const md: string = readFileSync(join(r.out, r.files.find((f) => f.endsWith('.md'))!), 'utf8');
+    expect(md).toContain('**Stopped early:** stopped on an error: The Claude API rejected the request (400');
+    const json = JSON.parse(readFileSync(join(r.out, r.files.find((f) => f.endsWith('.json'))!), 'utf8'));
+    expect(json.summary.attempts).toBe(1);
+    expect(json.summary.error).toMatch(/^The Claude API rejected the request \(400/);
+  }, 60_000);
+
+  it('a 429, a 500 and a 529 are retried by the SDK and the run finishes', async () => {
+    const r = await bench((n) => (n === 0 ? REPLIES.rateLimit : n === 1 ? REPLIES.server : n === 2 ? REPLIES.overloaded : { status: 200, text: 'No scenario.' }), 1);
+    expect(r.errors).toEqual([]);
+    expect(r.code).toBe(0);
+    expect(r.requests).toBe(5);
+    expect(r.files).toHaveLength(2);
+    const json = JSON.parse(readFileSync(join(r.out, r.files.find((f) => f.endsWith('.json'))!), 'utf8'));
+    expect(json.summary.attempts).toBe(1);
+    expect(json.summary.error).toBeNull();
+    expect(json.summary.stopped).toBeNull();
+  }, 60_000);
 });

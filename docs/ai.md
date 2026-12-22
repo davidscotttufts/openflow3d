@@ -370,6 +370,12 @@ npm run bench:agents -- --provider anthropic --tasks all --tries 3 --max-usd 10
 
 - The default model is `claude-sonnet-5-5` (`--model` for another), with
   adaptive thinking at `--effort medium`.
+- If the API refuses a request for good (401: check `ANTHROPIC_API_KEY`;
+  400 "credit balance is too low": add credits under Billing in the Claude
+  Console; 403 or any other 4xx but 408, 409 and 429), the run stops at once
+  and exits 1 with that hint on one line; it writes no results unless some
+  attempts finished, and then marks them "Stopped early". Rate limits, 5xx
+  and overloads are retried by the SDK.
 - The run estimates cost from the token usage of each response. Before each
   request it reserves an estimate of the most that request could cost: the
   previous turn's token counts plus the new message at about 3.5 characters

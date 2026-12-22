@@ -7,8 +7,13 @@
 // caching, so the system prompt, the tools and the conversation so far are
 // read from the cache on every later turn. Refusals are not retried on
 // another model: every answer must come from the model being measured.
+//
+// Rate limits (429), server errors (5xx) and overloads are retried by the SDK
+// (up to 4 times). A request the API rejects for good (a bad key, no
+// permission, too little credit, any other 4xx) is not retried: it throws
+// ProviderRefused, with a one-line hint, and the run stops.
 import Anthropic from '@anthropic-ai/sdk';
-import type { Block, Price, Provider, Turn, TurnRequest } from '../runner.js';
+import { ProviderRefused, type Block, type Price, type Provider, type Turn, type TurnRequest } from '../runner.js';
 
 /** US dollars per million tokens (5-minute cache writes cost 1.25× input). */
 export const PRICES: Record<string, Price> = {
@@ -20,27 +25,67 @@ export const PRICES: Record<string, Price> = {
 
 export type Effort = 'low' | 'medium' | 'high' | 'xhigh' | 'max';
 
-export function anthropicProvider(opts: { model: string; effort: Effort; price?: Price }): Provider {
-  const apiKey = process.env.ANTHROPIC_API_KEY;
+/** Statuses the SDK retries (with 5xx): not a refusal, even though 4xx. */
+const RETRIED = new Set([408, 409, 429]);
+
+/**
+ * The one-line reason a request failed for good, or null when the error is
+ * not a refusal (a 429, a 5xx or an overload the SDK retries, a lost
+ * connection, a timeout). Classified by the SDK's error classes and status
+ * codes; the API's own error type and message only tailor the hint. The key
+ * is never part of it.
+ */
+export function apiRefusal(e: unknown, apiKey?: string): string | null {
+  if (!(e instanceof Anthropic.APIError) || typeof e.status !== 'number' || e.status < 400 || e.status >= 500 || RETRIED.has(e.status)) return null;
+  const body = (e.error as { error?: { type?: unknown; message?: unknown } } | undefined)?.error;
+  const type = typeof body?.type === 'string' ? body.type : 'error';
+  let said = typeof body?.message === 'string' ? body.message : e.message;
+  if (apiKey) said = said.split(apiKey).join('[key]');
+  said = said.replace(/\s+/g, ' ').trim().slice(0, 200);
+  const what = `The Claude API rejected the request (${e.status} ${type}: ${said})`;
+  if (e instanceof Anthropic.AuthenticationError) return `${what}: check ANTHROPIC_API_KEY, the API does not accept that key (wrong, revoked or deleted).`;
+  if (e instanceof Anthropic.PermissionDeniedError) return `${what}: the key has no access to this model or workspace; check it in the Claude Console.`;
+  if (e instanceof Anthropic.PaymentRequiredError || (e instanceof Anthropic.BadRequestError && /credit|billing/i.test(said)))
+    return `${what}: add credits under Billing in the Claude Console, then run again.`;
+  if (e instanceof Anthropic.NotFoundError) return `${what}: check the model id (--model).`;
+  return `${what}; retrying would not help.`;
+}
+
+export function anthropicProvider(opts: {
+  model: string;
+  effort: Effort;
+  price?: Price;
+  /** For tests: the key (default ANTHROPIC_API_KEY) and a stand-in for fetch, so no request leaves the machine. */
+  apiKey?: string;
+  fetch?: typeof fetch;
+}): Provider {
+  const apiKey = opts.apiKey ?? process.env.ANTHROPIC_API_KEY;
   if (!apiKey) throw new Error('Set ANTHROPIC_API_KEY in the environment to run the anthropic provider.');
   const price = opts.price ?? PRICES[opts.model];
   if (!price) throw new Error(`No price known for ${opts.model}: give one with --price input,output[,cacheRead,cacheWrite] (US$ per million tokens). Known: ${Object.keys(PRICES).join(', ')}.`);
-  const client = new Anthropic({ apiKey, authToken: null, maxRetries: 4 });
+  const client = new Anthropic({ apiKey, authToken: null, maxRetries: 4, ...(opts.fetch ? { fetch: opts.fetch } : {}) });
   return {
     name: 'anthropic',
     model: opts.model,
     price,
     async complete(req: TurnRequest): Promise<Turn> {
-      const msg = await client.messages.create({
-        model: opts.model,
-        max_tokens: req.maxTokens,
-        system: req.system,
-        tools: req.tools as Anthropic.Tool[],
-        messages: req.messages as Anthropic.MessageParam[],
-        thinking: { type: 'adaptive' },
-        output_config: { effort: opts.effort },
-        cache_control: { type: 'ephemeral' },
-      });
+      let msg: Anthropic.Message;
+      try {
+        msg = await client.messages.create({
+          model: opts.model,
+          max_tokens: req.maxTokens,
+          system: req.system,
+          tools: req.tools as Anthropic.Tool[],
+          messages: req.messages as Anthropic.MessageParam[],
+          thinking: { type: 'adaptive' },
+          output_config: { effort: opts.effort },
+          cache_control: { type: 'ephemeral' },
+        });
+      } catch (e) {
+        const refused = apiRefusal(e, apiKey);
+        if (refused) throw new ProviderRefused(refused);
+        throw e;
+      }
       const u = msg.usage;
       return {
         content: msg.content as unknown as Block[],
