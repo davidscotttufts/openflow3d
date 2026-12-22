@@ -165,7 +165,7 @@ export class Watch {
 }
 
 /** Seconds each dock takes to unload a load. */
-export const handlingTimes = (s: ScenarioSpec): Map<string, number> => new Map(s.nodes.flatMap((n) => (n.type === 'dock' ? [[n.id, n.handlingTime ?? 30] as const] : [])));
+export const handlingTimes = (s: ScenarioSpec): Map<string, number> => new Map(s.nodes.flatMap((n) => (n.type === 'dock' ? [[n.id, n.handlingTime ?? 60] as const] : [])));
 
 /** Seconds that two spans share. */
 const shared = (a: number, b: number, c: number, d: number) => Math.max(0, Math.min(b, d) - Math.max(a, c));

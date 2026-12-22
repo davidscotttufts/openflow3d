@@ -43,6 +43,7 @@ is `node /path/to/openflow3d/bin/openflow3d-mcp.mjs`; changes since rc.8 are und
 | `compose_scenario` | One ordinary scenario from a site file: fragments with named ports, placed (`at`, `rotate`) under their own id prefix and joined port to port (`site` inline, or `sitePath`, its fragment files read beside it). Errors name the problem: an unknown fragment or port, ports that don't meet, ids used twice, fragments in a loop (see [compose.md](compose.md)). Experimental |
 | `merge_scenarios` | A three-way merge of two edits of one scenario (`base`, `ours`, `theirs`, each a scenario or `{ path }`), by id and field by field. Every conflict comes back with its path and the three values; without `prefer` a merge with conflicts has no `merged` scenario. `issues` is what the validator finds in the merged one (see [compose.md](compose.md)). Experimental |
 | `capacity_curve` | The building's capacity curve for network planning: at each offered volume × staffing level (× shift pattern), over the seeds with 95% intervals, throughput, service level within `targetTime`, lead time (mean and 95th percentile), the busiest resource, paid labour hours and, with `costs` (inputs, said so in `note`), cost per unit; each level's knee and the envelope (the fewest people that keep up and meet service), as the facility capacity file (see [network.md](network.md)) |
+| `camera_coverage` | What the site's cameras see, from a cameras file beside the scenario (`cameras` or `camerasPath`): the share of each zone's open floor seen once and twice, the largest blind spots, the floor each camera sees, which cameras see a piece of equipment (`equipment`), and whether every lift, shuttle, vehicle or node is seen by `atLeast` cameras (`group`). Sensitive cameras (security cameras by default) are left out unless the server is started with `OPENFLOW3D_MCP_SENSITIVE_CAMERAS=1`; `sensitiveLeftOut` says how many (see [cameras.md](cameras.md#coverage)) |
 
 **How the site is run.** The tools that run a scenario, and each variant of
 `compare_scenarios`, take an [operations file](operations.md) beside it, as
@@ -399,3 +400,7 @@ test suite uses it to check that every task's reference scenario grades
 `correct` and that wrong answers grade `caught`, `flagged` or `silent`. A
 mock run says nothing about any model: published rates come from a real run,
 with the JSON file that recorded it.
+
+## In a page, with your own model
+
+The same simulation tools also work inside a web page, as an assistant panel beside the 3D view or the layout editor, through a model call you supply (no SDK, no key in the library). Changes the model proposes wait for the user to accept them. See [assistant.md](assistant.md).

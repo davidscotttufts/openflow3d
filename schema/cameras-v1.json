@@ -1,0 +1,456 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/davidscotttufts/openflow3d/schema/cameras-v1.json",
+  "title": "openflow3d cameras",
+  "description": "A site's cameras, kept beside the scenario: where each is, which way it looks, its lens and mount. Experimental (v1.x). Distances in metres, angles in degrees.",
+  "type": "object",
+  "required": [
+    "cameras",
+    "list"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "cameras": {
+      "const": 1
+    },
+    "scenario": {
+      "type": "string",
+      "description": "Name of the scenario it belongs to."
+    },
+    "list": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "kind"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^[^/]+$"
+          },
+          "name": {
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "security",
+              "tracking",
+              "inspection",
+              "other"
+            ]
+          },
+          "position": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 3,
+            "maxItems": 3,
+            "description": "Where the camera is. Not for an attached camera."
+          },
+          "target": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 3,
+            "maxItems": 3,
+            "description": "A point it looks at. Give this or pan and tilt."
+          },
+          "pan": {
+            "type": "number",
+            "minimum": -360,
+            "maximum": 360,
+            "description": "Degrees from +x toward +z. Default 0."
+          },
+          "tilt": {
+            "type": "number",
+            "minimum": -90,
+            "maximum": 90,
+            "description": "Degrees up from level. Default 0."
+          },
+          "roll": {
+            "type": "number",
+            "minimum": -180,
+            "maximum": 180,
+            "description": "Degrees, clockwise as seen from behind. Default 0."
+          },
+          "lens": {
+            "type": "object",
+            "required": [],
+            "additionalProperties": false,
+            "description": "Default: 60° vertical field of view on 1920 × 1080.",
+            "properties": {
+              "fov": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "exclusiveMaximum": 180,
+                "description": "Vertical field of view, degrees. Give this or fx and fy."
+              },
+              "fx": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "description": "Focal length across, pixels."
+              },
+              "fy": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "description": "Focal length down, pixels."
+              },
+              "cx": {
+                "type": "number",
+                "minimum": 0,
+                "description": "Principal point across, pixels. Default: width / 2."
+              },
+              "cy": {
+                "type": "number",
+                "minimum": 0,
+                "description": "Principal point down, pixels. Default: height / 2."
+              },
+              "width": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 16384,
+                "description": "Picture width, pixels. Default 1920."
+              },
+              "height": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 16384,
+                "description": "Picture height, pixels. Default 1080."
+              },
+              "near": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "description": "Nearest distance drawn, metres. Default 0.1."
+              },
+              "distortion": {
+                "description": "Lens distortion in OpenCV's models: brown (k1, k2, k3, p1, p2) or fisheye (k1 to k4).",
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "required": [
+                      "model"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "model": {
+                        "const": "brown"
+                      },
+                      "k1": {
+                        "type": "number",
+                        "minimum": -100,
+                        "maximum": 100
+                      },
+                      "k2": {
+                        "type": "number",
+                        "minimum": -100,
+                        "maximum": 100
+                      },
+                      "k3": {
+                        "type": "number",
+                        "minimum": -100,
+                        "maximum": 100
+                      },
+                      "p1": {
+                        "type": "number",
+                        "minimum": -100,
+                        "maximum": 100
+                      },
+                      "p2": {
+                        "type": "number",
+                        "minimum": -100,
+                        "maximum": 100
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "model"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "model": {
+                        "const": "fisheye"
+                      },
+                      "k1": {
+                        "type": "number",
+                        "minimum": -100,
+                        "maximum": 100
+                      },
+                      "k2": {
+                        "type": "number",
+                        "minimum": -100,
+                        "maximum": 100
+                      },
+                      "k3": {
+                        "type": "number",
+                        "minimum": -100,
+                        "maximum": 100
+                      },
+                      "k4": {
+                        "type": "number",
+                        "minimum": -100,
+                        "maximum": 100
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          },
+          "mount": {
+            "description": "How it is held. Default { \"type\": \"fixed\" }.",
+            "oneOf": [
+              {
+                "type": "object",
+                "required": [
+                  "type"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "type": {
+                    "const": "fixed"
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "required": [
+                  "type"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "type": {
+                    "const": "ptz"
+                  },
+                  "pan": {
+                    "type": "array",
+                    "items": {
+                      "type": "number",
+                      "minimum": -360,
+                      "maximum": 360
+                    },
+                    "minItems": 2,
+                    "maxItems": 2,
+                    "description": "[min, max] degrees."
+                  },
+                  "tilt": {
+                    "type": "array",
+                    "items": {
+                      "type": "number",
+                      "minimum": -90,
+                      "maximum": 90
+                    },
+                    "minItems": 2,
+                    "maxItems": 2,
+                    "description": "[min, max] degrees."
+                  },
+                  "zoom": {
+                    "type": "array",
+                    "items": {
+                      "type": "number",
+                      "minimum": 0.01,
+                      "maximum": 1000
+                    },
+                    "minItems": 2,
+                    "maxItems": 2,
+                    "description": "[min, max]; 1 is the lens as given."
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "required": [
+                  "type",
+                  "to"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "type": {
+                    "const": "attached"
+                  },
+                  "to": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "A node id, <fleet>/<vehicle>, <aisle>/lift/<n> or <aisle>/shuttle/<level>."
+                  },
+                  "offset": {
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    },
+                    "minItems": 3,
+                    "maxItems": 3,
+                    "description": "Where it sits in the equipment's frame: x ahead, y up, z to the right."
+                  }
+                }
+              }
+            ]
+          },
+          "range": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "description": "Furthest it can usefully see, metres, for coverage. Default 30."
+          },
+          "stream": {
+            "type": "string",
+            "minLength": 1,
+            "description": "A live stream reference (an id or URL), kept for later."
+          },
+          "sensitive": {
+            "type": "boolean",
+            "description": "Left out of exports, page bundles, shared sessions and assistant answers unless the host turns them on. Default: true for security cameras."
+          },
+          "zone": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Id of a zone in this file."
+          }
+        }
+      }
+    },
+    "zones": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "polygon"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "name": {
+            "type": "string"
+          },
+          "polygon": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 2,
+              "maxItems": 2,
+              "description": "[x, z] in metres."
+            },
+            "minItems": 3
+          }
+        }
+      },
+      "description": "Areas of the floor, for coverage and filtering."
+    },
+    "occluders": {
+      "type": "array",
+      "description": "Walls and boxes not in the scenario that block the view.",
+      "items": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "from",
+              "to",
+              "height"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "const": "wall"
+              },
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "from": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 2,
+                "maxItems": 2,
+                "description": "[x, z] in metres."
+              },
+              "to": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 2,
+                "maxItems": 2,
+                "description": "[x, z] in metres."
+              },
+              "height": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "thickness": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "description": "Default 0.2."
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "centre",
+              "size"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "const": "box"
+              },
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "centre": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 2,
+                "maxItems": 2,
+                "description": "[x, z] in metres."
+              },
+              "size": {
+                "type": "array",
+                "items": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "minItems": 3,
+                "maxItems": 3,
+                "description": "[length, width, height], metres."
+              },
+              "yaw": {
+                "type": "number",
+                "description": "Degrees. Default 0."
+              },
+              "base": {
+                "type": "number",
+                "minimum": 0,
+                "description": "Height of its underside. Default 0."
+              }
+            }
+          }
+        ]
+      }
+    }
+  }
+}

@@ -4837,6 +4837,28 @@
     "decodeRegisters": [
       "(registers: readonly number[], type: ModbusType, order?: WordOrder) => number"
     ],
+    "DropFolderOptions": [
+      "dir: string",
+      "every?: number",
+      "match?: RegExp",
+      "maxBytes?: number",
+      "onFile: (text: string, name: string) => unknown",
+      "settle?: boolean"
+    ],
+    "DropFolderStats": [
+      "errors: number",
+      "read: number",
+      "tooLarge: number"
+    ],
+    "dropFolderWatcher": [
+      "(opts: DropFolderOptions) => DropFolderWatcher"
+    ],
+    "DropFolderWatcher": [
+      "lastError: string",
+      "poll: () => string[]",
+      "stats: Readonly<DropFolderStats>",
+      "stop: () => void"
+    ],
     "encodeRegisters": [
       "(value: number, type: ModbusType, order?: WordOrder) => number[]"
     ],
@@ -5226,6 +5248,35 @@
     "validateBridgeMap": [
       "(map: unknown) => string[]"
     ],
+    "WebhookOptions": [
+      "host?: string",
+      "maxBytes?: number",
+      "maxCsvBytes?: number",
+      "onCsv?: (text: string, name: string) => unknown",
+      "onPayload: (text: string) => unknown",
+      "path?: string",
+      "port?: number",
+      "timeout?: number",
+      "token: string"
+    ],
+    "webhookReceiver": [
+      "(opts: WebhookOptions) => Promise<WebhookReceiver>"
+    ],
+    "WebhookReceiver": [
+      "close: () => Promise<void>",
+      "port: number",
+      "stats: Readonly<WebhookStats>",
+      "url: string"
+    ],
+    "WebhookStats": [
+      "accepted: number",
+      "badMethod: number",
+      "badType: number",
+      "failed: number",
+      "notFound: number",
+      "tooLarge: number",
+      "unauthorized: number"
+    ],
     "WORD_ORDERS": [
       "readonly WordOrder[]"
     ],
@@ -5294,6 +5345,9 @@
     ],
     "DELIVERY_SUPPORT_TOLERANCE": [
       "0.005"
+    ],
+    "DELIVERY_TIMING_PRESETS": [
+      "Readonly<{ readonly fast: Readonly<{ park: 40; door: 6; handle: 5; rehandle: 10; palletMove: 25; trips: Readonly<{ cases: 8; kg: 120; distance: 20; speed: 1.3; drop: 11; }>; seed: 1; }>; readonly slow: Readonly<{ park: 175; door: 75; handle: 10; rehandle: 20; palletMove: 90; trips: Readonly<{ cases: 8; kg: 120; distance: 20; speed: 0.9; drop: 57; }>; seed: 1; }>; }>"
     ],
     "DELIVERY_TOLERANCE": [
       "0.001"
@@ -5535,6 +5589,9 @@
     "ENERGY_KINDS": [
       "readonly EnergyKind[]"
     ],
+    "ENERGY_PRESETS": [
+      "Readonly<Record<EnergyEnd, Readonly<{ kinds: Readonly<Record<EnergyKind, Figures>>; }>>>"
+    ],
     "EnergyByState": [
       "busy: number",
       "charging: number",
@@ -5546,6 +5603,9 @@
     "energyCSV": [
       "(report: EnergyReport, what?: \"equipment\" | \"curve\") => string"
     ],
+    "EnergyEnd": [
+      "\"high\" | \"low\""
+    ],
     "energyFigures": [
       "(report: EnergyReport) => { name: string; value: number; }[]"
     ],
@@ -5553,10 +5613,12 @@
       "carbon?: HourlyFigure",
       "currency?: string",
       "equipment?: Record<string, PowerFigures>",
+      "fleetKinds?: Record<string, VehicleEnergyKind>",
       "interval?: number",
       "kinds?: Partial<Record<EnergyKind, PowerFigures>>",
       "price?: HourlyFigure",
-      "startHour?: number"
+      "startHour?: number",
+      "vehicleKinds?: Partial<Record<VehicleEnergyKind, PowerFigures>>"
     ],
     "EnergyIssue": [
       "message: string",
@@ -5578,7 +5640,11 @@
     ],
     "EnergyModel": [
       "equipment?: Record<string, PowerFigures>",
-      "kinds?: Partial<Record<EnergyKind, PowerFigures>>"
+      "kinds?: Partial<Record<EnergyKind, PowerFigures>>",
+      "vehicleKinds?: Partial<Record<VehicleEnergyKind, PowerFigures>>"
+    ],
+    "energyModelAt": [
+      "(end: EnergyEnd, model?: EnergyModel) => EnergyModel"
     ],
     "EnergyModelError": [
       "new (issues: EnergyIssue[], what?: string) => EnergyModelError",
@@ -5600,6 +5666,14 @@
       "kWh: number",
       "kgCO2?: number",
       "to: number"
+    ],
+    "energyRange": [
+      "(scenario: unknown, opts?: EnergyRunOptions) => EnergyRange"
+    ],
+    "EnergyRange": [
+      "default: EnergyRun",
+      "high: EnergyRun",
+      "low: EnergyRun"
     ],
     "EnergyReport": [
       "byKind: Partial<Record<EnergyKind, number>>",
@@ -5638,6 +5712,7 @@
       "counts?: { loads?: readonly string[]; lines?: readonly string[]; }",
       "currency?: string",
       "duration?: number",
+      "fleetKinds?: Record<string, VehicleEnergyKind>",
       "interval?: number",
       "model?: EnergyModel",
       "operations?: unknown",
@@ -5657,7 +5732,8 @@
       "loads: number",
       "metres: number",
       "node: string",
-      "seconds: Record<Mode, number>"
+      "seconds: Record<Mode, number>",
+      "vehicleKind?: VehicleEnergyKind"
     ],
     "HourlyFigure": [
       "number | readonly number[]"
@@ -5680,6 +5756,7 @@
       "carbon?: HourlyFigure",
       "counts?: { loads?: readonly string[]; lines?: readonly string[]; }",
       "currency?: string",
+      "fleetKinds?: Record<string, VehicleEnergyKind>",
       "interval?: number",
       "model?: EnergyModel",
       "price?: HourlyFigure",
@@ -5693,6 +5770,18 @@
     ],
     "validateEnergyOptions": [
       "(opts: unknown) => EnergyIssue[]"
+    ],
+    "VEHICLE_ENERGY_FIGURES": [
+      "Readonly<Record<VehicleEnergyKind, Readonly<Required<PowerFigures>>>>"
+    ],
+    "VEHICLE_ENERGY_KINDS": [
+      "readonly VehicleEnergyKind[]"
+    ],
+    "VEHICLE_ENERGY_PRESETS": [
+      "Readonly<Record<EnergyEnd, Readonly<{ vehicleKinds: Readonly<Record<VehicleEnergyKind, Readonly<Required<PowerFigures>>>>; }>>>"
+    ],
+    "VehicleEnergyKind": [
+      "\"vehicle.robot\" | \"vehicle.forklift\""
     ]
   },
   "./cinema": {
@@ -7041,6 +7130,9 @@
       "differences: PairedDifference[]",
       "name: string"
     ],
+    "checkWmsEvent": [
+      "(m: unknown) => string | null"
+    ],
     "compareSites": [
       "(variants: readonly SiteVariant[], opts?: CompareSitesOptions) => SiteComparison"
     ],
@@ -7519,6 +7611,66 @@
       "skus: string[]",
       "truck?: string"
     ],
+    "LIVE_ORDER_STAGES": [
+      "readonly LiveOrderStage[]"
+    ],
+    "LiveOrder": [
+      "id: string",
+      "loaded?: number",
+      "packed?: number",
+      "picked?: number",
+      "released?: number",
+      "shipped?: number",
+      "stage: LiveOrderStage",
+      "truck?: string"
+    ],
+    "LiveOrderStage": [
+      "\"released\" | \"picked\" | \"loaded\" | \"shipped\" | \"packed\""
+    ],
+    "LiveSite": [
+      "new (scenario: unknown, operations: unknown, opts?: LiveSiteOptions) => LiveSite",
+      "apply: (event: unknown) => WmsResult",
+      "arrivals: () => TruckArrival[]",
+      "feed: (payload: unknown, topic?: string) => WmsResult[]",
+      "feedCsv: (text: string, name?: string) => WmsResult[]",
+      "forecastInput: (opts?: { due?: boolean; }) => { operations: OperationsSpec; arrivals: TruckArrival[]; now: number; finished: { id: string; at: string; }[]; }",
+      "forecastTrucks: (opts?: { seed?: number; seeds?: readonly number[]; until?: number; }) => TrucksForecast",
+      "handler: () => (topic: string, payload: unknown) => void",
+      "map: WmsMap",
+      "now: number",
+      "observedState: () => ObservedState",
+      "operations: OperationsSpec",
+      "order: (id: string) => LiveOrder | undefined",
+      "orders: LiveOrder[]",
+      "planAgainstActual: (opts?: Omit<PlanAgainstActualOptions, \"now\" | \"arrivals\">) => PlanAgainstActual",
+      "problems: WmsProblem[]",
+      "recorded: readonly WmsRecord[]",
+      "recording: () => string",
+      "scenario: ScenarioSpec",
+      "site: BuiltOperations",
+      "snapshot: () => SiteSnapshot",
+      "sources: readonly WmsSource[]",
+      "startFromState: (opts?: { seed?: number; }) => ReturnType<typeof startFromState>",
+      "stats: Record<\"dropped\" | \"invalid\" | \"messages\" | \"applied\" | \"duplicate\" | \"unknown\" | \"conflict\" | \"tooLarge\" | \"late\", number>",
+      "tick: (t: number) => void",
+      "tryChanges: (plans: readonly Plan[], opts?: TryChangesOptions) => TryChangesResult"
+    ],
+    "LiveSiteOptions": [
+      "map?: WmsMap",
+      "record?: boolean",
+      "start?: string | number",
+      "stock?: Record<string, Record<string, number>>"
+    ],
+    "LiveTask": [
+      "id: string",
+      "order?: string",
+      "person?: string",
+      "started: number",
+      "to?: string",
+      "truck?: string",
+      "vehicle?: string",
+      "what?: string"
+    ],
     "maintenanceCalendar": [
       "(scenario: unknown, operations: unknown, jobs: readonly MaintenanceJob[], opts?: MaintenanceCalendarOptions) => MaintenanceCalendar"
     ],
@@ -7707,6 +7859,9 @@
     ],
     "OrderStage": [
       "\"planned\" | \"released\" | \"picked\" | \"staged\" | \"loaded\" | \"shipped\""
+    ],
+    "parseWmsRecording": [
+      "(text: string) => WmsRecord[]"
     ],
     "PickArea": [
       "new (sim: Simulation, opts: PickAreaOptions) => PickArea",
@@ -7973,6 +8128,16 @@
       "step: () => void",
       "truck: (id: string) => LinkedTruck | undefined"
     ],
+    "SiteSnapshot": [
+      "doors: DoorState[]",
+      "finished: number",
+      "now: number",
+      "onShift: { people: string[]; crews: string[]; }",
+      "orders: Record<LiveOrderStage, number>",
+      "stock: Record<string, Record<string, number>>",
+      "tasks: LiveTask[]",
+      "trucks: TruckState[]"
+    ],
     "SiteVariant": [
       "name: string",
       "operations?: unknown",
@@ -8063,6 +8228,30 @@
       "kind: \"fleet\" | \"crew\"",
       "team: string",
       "wait: PairedDifference"
+    ],
+    "TIMING_DEFAULTS": [
+      "readonly TimingDefault[]"
+    ],
+    "timingAt": [
+      "(d: TimingDefault, end: TimingEnd) => number"
+    ],
+    "TimingDefault": [
+      "field: string",
+      "high: number",
+      "key: string",
+      "low: number",
+      "place: TimingPlace",
+      "unit: \"s\" | \"m/s\"",
+      "value: number"
+    ],
+    "TimingEnd": [
+      "\"fast\" | \"slow\""
+    ],
+    "TimingPlace": [
+      "\"fleet\" | \"crew\" | \"workstation\" | \"dock\" | \"staging\" | \"pickArea\" | \"drivers\""
+    ],
+    "timingPreset": [
+      "<S, O = undefined>(scenario: S, operations: O, end: TimingEnd) => { scenario: S; operations: O; }"
     ],
     "Truck": [
       "booking?: TruckAppointment",
@@ -8198,6 +8387,9 @@
     "validateOperationsKpis": [
       "(sim: Simulation, built: BuiltOperations) => ScenarioIssue[]"
     ],
+    "validateWmsMap": [
+      "(map: unknown) => string[]"
+    ],
     "VehicleAway": [
       "from: number",
       "reason?: string",
@@ -8224,6 +8416,103 @@
       "seed?: number",
       "seeds?: readonly number[]",
       "truck?: string"
+    ],
+    "WMS_EVENT_KINDS": [
+      "readonly WmsEventKind[]"
+    ],
+    "WMS_LIMITS": [
+      "batch: 1000",
+      "codes: 100000",
+      "csvLength: number",
+      "csvRows: 100000",
+      "idLength: 200",
+      "infoKeys: 32",
+      "orders: 100000",
+      "places: 10000",
+      "quantity: 100000",
+      "recordingLines: 1000000",
+      "sources: 100",
+      "tasks: 10000",
+      "textLength: 65536",
+      "workers: 10000"
+    ],
+    "WmsCodeList": [
+      "\"source\" | \"order\" | \"task\" | \"crew\" | \"person\" | \"vehicle\" | \"door\" | \"at\" | \"truck\" | \"what\" | \"item\" | \"place\""
+    ],
+    "WmsEvent": [
+      "at?: string",
+      "crew?: string",
+      "door?: string",
+      "from?: string",
+      "info?: Record<string, unknown>",
+      "item?: string",
+      "kind: WmsEventKind",
+      "load?: string",
+      "loaded?: number",
+      "order?: string",
+      "person?: string",
+      "qty?: number",
+      "seq: number",
+      "source: string",
+      "t: string | number",
+      "task?: string",
+      "to?: string",
+      "truck?: string",
+      "unloaded?: number",
+      "vehicle?: string",
+      "what?: string"
+    ],
+    "WmsEventKind": [
+      "\"truck.arrived\" | \"truck.at-door\" | \"truck.progress\" | \"truck.departed\" | \"truck.cancelled\" | \"order.released\" | \"order.picked\" | \"order.packed\" | \"order.loaded\" | \"order.shipped\" | \"task.started\" | \"task.finished\" | \"stock.moved\" | \"shift.started\" | \"shift.ended\""
+    ],
+    "wmsEventsJsonSchema": [
+      "Record<string, unknown>"
+    ],
+    "WmsMap": [
+      "codes?: Partial<Record<WmsCodeList, Record<string, string>>>",
+      "fields?: Partial<Record<\"source\" | \"order\" | \"from\" | \"to\" | \"task\" | \"load\" | \"crew\" | \"person\" | \"info\" | \"vehicle\" | \"kind\" | \"door\" | \"at\" | \"truck\" | \"loaded\" | \"what\" | \"item\" | \"seq\" | \"t\" | \"unloaded\" | \"qty\", string>>",
+      "kinds?: Record<string, WmsEventKind>",
+      "name?: string",
+      "start?: string | number",
+      "version: 1"
+    ],
+    "wmsMapJsonSchema": [
+      "Record<string, unknown>"
+    ],
+    "WmsProblem": [
+      "kind?: string",
+      "reason: string",
+      "result: \"dropped\" | \"invalid\" | \"duplicate\" | \"unknown\" | \"conflict\" | \"tooLarge\" | \"late\"",
+      "seq?: number",
+      "source?: string",
+      "t: number"
+    ],
+    "WmsRecord": [
+      "at: number",
+      "payload: unknown",
+      "topic?: string"
+    ],
+    "WmsReplay": [
+      "new (live: LiveSite, records: readonly WmsRecord[], opts?: WmsReplayOptions) => WmsReplay",
+      "done: boolean",
+      "end: number",
+      "fed: number",
+      "live: LiveSite",
+      "records: readonly WmsRecord[]",
+      "to: (t: number) => number"
+    ],
+    "WmsReplayOptions": [
+      "skip?: (record: WmsRecord, index: number) => boolean",
+      "start?: number"
+    ],
+    "WmsResult": [
+      "\"dropped\" | \"invalid\" | \"applied\" | \"duplicate\" | \"unknown\" | \"conflict\" | \"tooLarge\" | \"late\""
+    ],
+    "WmsSource": [
+      "id: string",
+      "missed: number",
+      "seq: number",
+      "t: number"
     ],
     "workByHour": [
       "(scenario: unknown, operations?: unknown, opts?: WorkByHourOptions) => WorkByHour"
@@ -9094,6 +9383,7 @@
       "setScale: (scale: \"life\" | \"table\") => void",
       "showMenu: (open: boolean) => void",
       "speed: number",
+      "standAt: (at: { x: number; y: number; z: number; heading: number; }) => boolean",
       "teleport: (to: { x: number; z: number; }) => boolean",
       "turn: (direction: -1 | 1) => void",
       "view: FlowView"
@@ -9171,7 +9461,8 @@
       "extraMarkers?: (sim: FlowView[\"sim\"]) => readonly ViewMarker[]",
       "glide?: number",
       "labels?: { get(): boolean; set(on: boolean): void; }",
-      "markers?: boolean"
+      "markers?: boolean",
+      "sensitiveCameras?: boolean"
     ],
     "broadcastChannelTransport": [
       "(room: string) => ShareTransport"
@@ -9353,6 +9644,957 @@
     ],
     "Vec3": [
       "[number, number, number]"
+    ]
+  },
+  "./cameras": {
+    "ActiveCameraView": [
+      "camera: string",
+      "previous: { view: ViewMode; position: [number, number, number]; target: [number, number, number]; zoom?: number; }",
+      "sensitive: boolean"
+    ],
+    "aimAt": [
+      "(from: CameraPoint, to: CameraPoint) => { pan: number; tilt: number; }"
+    ],
+    "animatedCamerasUsda": [
+      "(file: CamerasFile, timeline: Pick<Timeline<unknown>, \"seek\">, opts: AnimatedCameraUsdOptions) => string"
+    ],
+    "AnimatedCameraUsdOptions": [
+      "end: number",
+      "fps?: number",
+      "includeSensitive?: boolean",
+      "scope?: string",
+      "start?: number"
+    ],
+    "assertCameras": [
+      "(input: unknown, scenario: unknown) => CamerasFile"
+    ],
+    "attachCameraEditor": [
+      "(editor: { readonly viewport: Viewport; }, container: HTMLElement, opts?: CameraEditorOptions) => CameraEditor"
+    ],
+    "attachCameras": [
+      "(view: FlowView, file: CamerasFile, opts?: CameraLayerOptions) => CameraLayer"
+    ],
+    "BlindSpot": [
+      "area: number",
+      "bounds: [number, number, number, number]",
+      "centre: FloorPoint",
+      "zone: string"
+    ],
+    "CAMERA_COLOURS": [
+      "Record<CameraKind, number>"
+    ],
+    "CAMERA_COVERAGE_TOOL": [
+      "description: string",
+      "name: string",
+      "parameters: { type: \"object\"; properties: { equipment: { type: string; description: string; }; group: { type: string; enum: (\"lift\" | \"shuttle\" | \"vehicle\" | \"node\")[]; description: string; }; atLeast: { type: string; minimum: number; maximum: number; description: string; }; cell: { type: string; description: string; }; height: { type: string; description: string; }; top: { type: string; minimum: number; maximum: number; description: string; }; }; }"
+    ],
+    "CAMERA_KINDS": [
+      "readonly CameraKind[]"
+    ],
+    "CAMERA_VIEW_KEY": [
+      "typeof CAMERA_VIEW_KEY"
+    ],
+    "CameraAxes": [
+      "forward: CameraPoint",
+      "right: CameraPoint",
+      "up: CameraPoint"
+    ],
+    "cameraCoverage": [
+      "(file: CamerasFile, opts?: CoverageOptions) => CoverageResult"
+    ],
+    "cameraCoverageAnswer": [
+      "(args: unknown, ctx: CameraCoverageContext) => CameraCoverageAnswer"
+    ],
+    "CameraCoverageAnswer": [
+      "blindSpots: BlindSpot[]",
+      "blindSpotsMore?: number",
+      "cameras: { id: string; name: string; kind: CameraKind; floorSeen: number; }[]",
+      "cell: number",
+      "equipment?: { id: string; seenBy: { id: string; share: number; }[]; }",
+      "group?: { group: string; atLeast: number; ok: boolean; checked: number; short: { id: string; cameras: number; }[]; shortMore?: number; }",
+      "height: number",
+      "method: string",
+      "sensitiveLeftOut: number",
+      "zones: ZoneCoverage[]"
+    ],
+    "CameraCoverageArgs": [
+      "atLeast?: number",
+      "cell?: number",
+      "equipment?: string",
+      "group?: \"lift\" | \"shuttle\" | \"vehicle\" | \"node\"",
+      "height?: number",
+      "top?: number"
+    ],
+    "CameraCoverageContext": [
+      "cameras: unknown",
+      "includeSensitive?: boolean",
+      "scenario: unknown"
+    ],
+    "CameraEditor": [
+      "dispose: () => void",
+      "edits: CameraEdits",
+      "exportFile: (opts?: CameraExportOptions) => string",
+      "kind: CameraKind",
+      "placing: boolean",
+      "redraw: () => void",
+      "setPlacing: (on: boolean) => void"
+    ],
+    "CameraEditorOptions": [
+      "cameras?: CamerasFile | CameraEdits",
+      "height?: number",
+      "includeSensitive?: boolean",
+      "kinds?: Partial<Record<CameraKind, string>>",
+      "onChange?: (file: CamerasFile) => void",
+      "onExport?: (json: string) => void",
+      "strings?: Partial<CameraEditorStrings>"
+    ],
+    "CameraEditorStrings": [
+      "export: string",
+      "help: string",
+      "item: string",
+      "kind: string",
+      "place: string",
+      "redo: string",
+      "undo: string"
+    ],
+    "CameraEdits": [
+      "new (file?: CamerasFile) => CameraEdits",
+      "aim: (id: string, target: CameraPoint) => void",
+      "aimOf: (id: string) => { pan: number; tilt: number; }",
+      "cameras: CameraSpec[]",
+      "canRedo: boolean",
+      "canUndo: boolean",
+      "export: (opts?: CameraExportOptions) => string",
+      "file: CamerasFile",
+      "freeId: (prefix?: string) => string",
+      "move: (id: string, to: { x: number; z: number; y?: number; }) => void",
+      "onChange: (fn: (file: CamerasFile) => void) => () => void",
+      "place: (at: { kind: CameraKind; position: CameraPoint; target?: CameraPoint; id?: string; name?: string; }) => string",
+      "point: (id: string, pan: number, tilt: number) => void",
+      "problems: (scenario?: unknown) => ScenarioIssue[]",
+      "redo: () => boolean",
+      "remove: (id: string) => void",
+      "set: (id: string, patch: Partial<Omit<CameraSpec, \"id\">>) => void",
+      "undo: () => boolean"
+    ],
+    "CameraExportOptions": [
+      "includeSensitive?: boolean"
+    ],
+    "CameraGrid": [
+      "new (layer: CameraLayer, opts?: CameraGridOptions) => CameraGrid",
+      "close: () => void",
+      "element: HTMLElement",
+      "isOpen: boolean",
+      "layer: CameraLayer",
+      "renderTile: (id: string) => void",
+      "setFilter: (f: { kinds?: readonly CameraKind[] | null; zone?: string | null; }) => void",
+      "shown: string[]",
+      "stats: { rounds: number; tiles: number; lastFrameMs: number; maxFrameMs: number; }",
+      "step: () => number"
+    ],
+    "CameraGridOptions": [
+      "budgetMs?: number",
+      "clock?: GlideClock",
+      "fps?: number",
+      "kinds?: readonly CameraKind[]",
+      "tileHeight?: number",
+      "tileWidth?: number",
+      "zone?: string"
+    ],
+    "CameraKind": [
+      "\"other\" | \"security\" | \"tracking\" | \"inspection\""
+    ],
+    "CameraLayer": [
+      "new (view: FlowView, file: CamerasFile, opts?: CameraLayerOptions) => CameraLayer",
+      "active: string",
+      "back: (opts?: { glide?: number; }) => Promise<void>",
+      "cameraAt: (clientX: number, clientY: number) => string | null",
+      "cameras: readonly CameraSpec[]",
+      "dispose: () => void",
+      "enter: (id: string, opts?: { glide?: number; }) => Promise<void>",
+      "file: CamerasFile",
+      "group: Group<Object3DEventMap>",
+      "lensOf: (id: string) => CameraLens",
+      "poseOf: (id: string) => CameraPose",
+      "ptzOf: (id: string) => { pan?: number; tilt?: number; zoom?: number; }",
+      "setPtz: (id: string, head: { pan?: number; tilt?: number; zoom?: number; }) => { pan?: number; tilt?: number; zoom?: number; }",
+      "setVisibility: (mode: CameraVisibility) => void",
+      "showCoverage: (result: CoverageResult | null, opts?: { camera?: string; opacity?: number; }) => void",
+      "strings: CameraStrings",
+      "view: FlowView",
+      "visibility: CameraVisibility"
+    ],
+    "CameraLayerOptions": [
+      "bar?: boolean",
+      "clock?: GlideClock",
+      "coneLength?: number",
+      "describe?: (camera: CameraSpec) => string | null",
+      "glide?: number",
+      "hideSensitive?: boolean",
+      "labels?: boolean",
+      "list?: boolean",
+      "scenario?: unknown",
+      "strings?: Partial<CameraStrings>",
+      "visibility?: CameraVisibility"
+    ],
+    "CameraLens": [
+      "cx: number",
+      "cy: number",
+      "distortion: DistortionSpec",
+      "fx: number",
+      "fy: number",
+      "height: number",
+      "near: number",
+      "width: number"
+    ],
+    "cameraName": [
+      "(cam: Pick<CameraSpec, \"id\" | \"name\">) => string"
+    ],
+    "cameraObject": [
+      "(spec: CameraSpec, pose: CameraPose, lens?: CameraLens, aspect?: number) => PerspectiveCamera"
+    ],
+    "CameraPoint": [
+      "[number, number, number]"
+    ],
+    "cameraPose": [
+      "(cam: CameraSpec, sim?: Simulation | null, ptz?: { pan?: number; tilt?: number; }) => CameraPose"
+    ],
+    "CameraPose": [
+      "pan: number",
+      "position: CameraPoint",
+      "roll: number",
+      "tilt: number"
+    ],
+    "cameraPrimsUsda": [
+      "(file: CamerasFile, opts?: CameraUsdOptions) => string"
+    ],
+    "camerasCounted": [
+      "(file: Pick<CamerasFile, \"list\">, includeSensitive: boolean, only?: readonly string[]) => { list: CameraSpec[]; leftOut: number; }"
+    ],
+    "cameraSees": [
+      "(cam: PlacedCamera, sight: SightGrid, pt: CameraPoint) => boolean"
+    ],
+    "CamerasFile": [
+      "$schema?: string",
+      "cameras: 1",
+      "list: CameraSpec[]",
+      "occluders?: OccluderSpec[]",
+      "scenario?: string",
+      "zones?: CameraZoneSpec[]"
+    ],
+    "camerasForExport": [
+      "(file: CamerasFile, opts?: CameraExportOptions) => CamerasFile"
+    ],
+    "camerasJsonSchema": [
+      "Record<string, unknown>"
+    ],
+    "CameraSpec": [
+      "id: string",
+      "kind: CameraKind",
+      "lens?: LensSpec",
+      "mount?: MountSpec",
+      "name?: string",
+      "pan?: number",
+      "position?: CameraPoint",
+      "range?: number",
+      "roll?: number",
+      "sensitive?: boolean",
+      "stream?: string",
+      "target?: CameraPoint",
+      "tilt?: number",
+      "zone?: string"
+    ],
+    "camerasSeeing": [
+      "(m: VisibilityMatrix, equipment: string) => { id: string; share: number; }[]"
+    ],
+    "camerasStageUsda": [
+      "(file: CamerasFile, opts?: CameraUsdOptions) => string"
+    ],
+    "CameraStrings": [
+      "back: string",
+      "entered: string",
+      "gridAll: string",
+      "gridClose: string",
+      "gridEmpty: string",
+      "gridKind: string",
+      "gridLabel: string",
+      "gridTile: string",
+      "gridZone: string",
+      "kinds: Record<CameraKind, string>",
+      "left: string",
+      "listItem: string",
+      "listLabel: string",
+      "seesUnknown: string"
+    ],
+    "CameraUsdOptions": [
+      "includeSensitive?: boolean",
+      "scope?: string",
+      "sim?: Simulation"
+    ],
+    "CameraVisibility": [
+      "\"hidden\" | \"shown\" | \"hover\""
+    ],
+    "CameraZoneSpec": [
+      "id: string",
+      "name?: string",
+      "polygon: FloorPoint[]"
+    ],
+    "checkCoverageArgs": [
+      "(args: unknown) => CameraCoverageArgs"
+    ],
+    "COVERAGE_GROUPS": [
+      "readonly [\"lift\", \"shuttle\", \"vehicle\", \"node\"]"
+    ],
+    "CoverageOptions": [
+      "bounds?: [number, number, number, number]",
+      "cell?: number",
+      "height?: number",
+      "includeSensitive?: boolean",
+      "maxCells?: number",
+      "minBlindSpot?: number",
+      "only?: readonly string[]",
+      "ptz?: ReadonlyMap<string, { pan?: number; tilt?: number; zoom?: number; }>",
+      "sim?: Simulation"
+    ],
+    "CoverageResult": [
+      "blindSpots: BlindSpot[]",
+      "bounds: [number, number, number, number]",
+      "cameras: { id: string; name: string; kind: CameraKind; sensitive: boolean; area: number; }[]",
+      "cell: number",
+      "cols: number",
+      "counts: Uint8Array<ArrayBuffer>",
+      "footprints: Map<string, Uint8Array<ArrayBuffer>>",
+      "height: number",
+      "rows: number",
+      "sensitiveLeftOut: number",
+      "zones: ZoneCoverage[]"
+    ],
+    "DEFAULT_LENS": [
+      "fov: 60",
+      "height: 1080",
+      "near: 0.1",
+      "width: 1920"
+    ],
+    "DEFAULT_RANGE": [
+      "30"
+    ],
+    "defaultCameraEditorStrings": [
+      "CameraEditorStrings"
+    ],
+    "defaultCameraStrings": [
+      "CameraStrings"
+    ],
+    "distort": [
+      "(x: number, y: number, d: DistortionSpec | null) => [number, number]"
+    ],
+    "DistortionSpec": [
+      "{ model: \"brown\"; k1?: number; k2?: number; k3?: number; p1?: number; p2?: number; } | { model: \"fisheye\"; k1?: number; k2?: number; k3?: number; k4?: number; }"
+    ],
+    "equipmentFrame": [
+      "(sim: Simulation, ref: string) => { x: number; y: number; z: number; yaw: number; } | null"
+    ],
+    "EquipmentTarget": [
+      "group: \"lift\" | \"shuttle\" | \"vehicle\" | \"node\"",
+      "id: string",
+      "points: CameraPoint[]"
+    ],
+    "equipmentTargets": [
+      "(sim: Simulation) => EquipmentTarget[]"
+    ],
+    "EquipmentVisibility": [
+      "cameras: { id: string; share: number; }[]",
+      "group: \"lift\" | \"shuttle\" | \"vehicle\" | \"node\"",
+      "id: string"
+    ],
+    "everySeenBy": [
+      "(m: VisibilityMatrix, n: number, group: EquipmentTarget[\"group\"] | ((id: string) => boolean)) => { ok: boolean; checked: number; short: { id: string; cameras: number; }[]; }"
+    ],
+    "exportCameras": [
+      "(file: CamerasFile, opts?: CameraExportOptions) => string"
+    ],
+    "exportUSDZWithCameras": [
+      "(scene: Scene | Object3D, file: CamerasFile, opts?: UsdzOptions & { includeSensitive?: boolean; sim?: Simulation | null; }) => Promise<Uint8Array>"
+    ],
+    "fitTangents": [
+      "(t: Tangents, aspect: number) => Tangents"
+    ],
+    "FloorPoint": [
+      "[number, number]"
+    ],
+    "frustumTangents": [
+      "(lens: CameraLens, maxDegrees?: number) => { left: number; right: number; top: number; bottom: number; }"
+    ],
+    "GlideClock": [
+      "frame: (cb: () => void) => unknown",
+      "now: () => number"
+    ],
+    "inPicture": [
+      "(lens: Intrinsics, u: number, v: number) => boolean"
+    ],
+    "inPolygon": [
+      "(x: number, z: number, poly: readonly FloorPoint[]) => boolean"
+    ],
+    "Intrinsics": [
+      "cx: number",
+      "cy: number",
+      "fx: number",
+      "fy: number",
+      "height: number",
+      "width: number"
+    ],
+    "intrinsicsFromFov": [
+      "(fov: number, width: number, height: number) => Intrinsics"
+    ],
+    "isSensitive": [
+      "(cam: Pick<CameraSpec, \"kind\" | \"sensitive\">) => boolean"
+    ],
+    "lensAttributesUsd": [
+      "(lens: CameraLens) => Record<string, number>"
+    ],
+    "lensOf": [
+      "(cam: Pick<CameraSpec, \"lens\">, zoom?: number) => CameraLens"
+    ],
+    "LensSpec": [
+      "cx?: number",
+      "cy?: number",
+      "distortion?: DistortionSpec",
+      "fov?: number",
+      "fx?: number",
+      "fy?: number",
+      "height?: number",
+      "near?: number",
+      "width?: number"
+    ],
+    "MountSpec": [
+      "{ type: \"fixed\"; } | { type: \"ptz\"; pan?: [number, number]; tilt?: [number, number]; zoom?: [number, number]; } | { type: \"attached\"; to: string; offset?: CameraPoint; }"
+    ],
+    "Occluder": [
+      "id: string",
+      "obb: Obb"
+    ],
+    "OccluderSpec": [
+      "{ type: \"wall\"; id?: string; from: FloorPoint; to: FloorPoint; height: number; thickness?: number; } | { type: \"box\"; id?: string; centre: FloorPoint; size: CameraPoint; yaw?: number; base?: number; }"
+    ],
+    "openCameraGrid": [
+      "(layer: CameraLayer, opts?: CameraGridOptions) => CameraGrid"
+    ],
+    "pixelRay": [
+      "(pose: CameraPose, lens: CameraLens, u: number, v: number, axes?: CameraAxes) => CameraPoint"
+    ],
+    "placeCameras": [
+      "(cameras: readonly CameraSpec[], sim: Simulation | null, ptz?: ReadonlyMap<string, { pan?: number; tilt?: number; zoom?: number; }>) => PlacedCamera[]"
+    ],
+    "PlacedCamera": [
+      "axes: CameraAxes",
+      "lens: CameraLens",
+      "pose: CameraPose",
+      "range: number",
+      "spec: CameraSpec"
+    ],
+    "poseAxes": [
+      "(p: Pick<CameraPose, \"pan\" | \"tilt\" | \"roll\">) => CameraAxes"
+    ],
+    "poseMatrixUsd": [
+      "(p: CameraPose) => string"
+    ],
+    "poseQuaternion": [
+      "(p: Pick<CameraPose, \"pan\" | \"tilt\" | \"roll\">, out?: Quaternion) => Quaternion"
+    ],
+    "projectCamera": [
+      "(pose: CameraPose, lens: CameraLens, p: CameraPoint, axes?: CameraAxes) => { u: number; v: number; depth: number; } | null"
+    ],
+    "sceneOccluders": [
+      "(sim: Simulation | null, file?: Pick<CamerasFile, \"occluders\"> | null) => Occluder[]"
+    ],
+    "sensitiveCount": [
+      "(file: Pick<CamerasFile, \"list\">) => number"
+    ],
+    "setProjection": [
+      "(cam: PerspectiveCamera, t: Tangents) => void"
+    ],
+    "SightGrid": [
+      "new (occluders: readonly Occluder[], cell?: number) => SightGrid",
+      "clear: (a: CameraPoint, b: CameraPoint) => boolean",
+      "inside: (x: number, y: number, z: number) => number",
+      "occluders: readonly Occluder[]"
+    ],
+    "staticPose": [
+      "(cam: CameraSpec, ptz?: { pan?: number; tilt?: number; }) => CameraPose"
+    ],
+    "stepIntoCamera": [
+      "(xr: Pick<FlowXR, \"standAt\">, layer: Pick<CameraLayer, \"poseOf\">, id: string) => boolean"
+    ],
+    "toCamera": [
+      "(pose: CameraPose, p: CameraPoint, axes?: CameraAxes) => CameraPoint"
+    ],
+    "undistort": [
+      "(xd: number, yd: number, d: DistortionSpec | null) => [number, number]"
+    ],
+    "validateCameras": [
+      "(input: unknown, scenario: unknown) => ScenarioIssue[]"
+    ],
+    "verticalFov": [
+      "(k: Intrinsics) => number"
+    ],
+    "visibilityMatrix": [
+      "(file: CamerasFile, sim: Simulation, opts?: VisibilityOptions) => VisibilityMatrix"
+    ],
+    "VisibilityMatrix": [
+      "cameras: { id: string; name: string; kind: CameraKind; sees: string[]; }[]",
+      "equipment: EquipmentVisibility[]",
+      "sensitiveLeftOut: number"
+    ],
+    "VisibilityOptions": [
+      "includeSensitive?: boolean",
+      "minShare?: number",
+      "only?: readonly string[]",
+      "ptz?: ReadonlyMap<string, { pan?: number; tilt?: number; zoom?: number; }>"
+    ],
+    "ZoneCoverage": [
+      "area: number",
+      "covered: number",
+      "id: string",
+      "name: string",
+      "share: number",
+      "twice: number"
+    ]
+  },
+  "./ifc": {
+    "backdropGlb": [
+      "(backdrop: IfcBackdrop) => Uint8Array"
+    ],
+    "backdropObject": [
+      "(backdrop: IfcBackdrop, THREE: BackdropThree) => ThreeNS.Group"
+    ],
+    "BackdropThree": [
+      "{ Group: typeof ThreeNS.Group; Mesh: typeof ThreeNS.Mesh; MeshStandardMaterial: typeof ThreeNS.MeshStandardMaterial; InstancedMesh: typeof ThreeNS.InstancedMesh; BufferGeometry: typeof ThreeNS.BufferGeometry; BufferAttribute: typeof ThreeNS.BufferAttribute; Matrix4: typeof ThreeNS.Matrix4; readonly DoubleSide: 2; }"
+    ],
+    "BuildingDoor": [
+      "along: [number, number]",
+      "at: [number, number]",
+      "dock: boolean",
+      "dockBy?: \"size\" | \"name\" | \"operation\"",
+      "height: number",
+      "id: string",
+      "name?: string",
+      "operation?: string",
+      "outward: [number, number]",
+      "sill: number",
+      "storey?: string",
+      "type?: string",
+      "width: number"
+    ],
+    "BuildingIssue": [
+      "field: string",
+      "id: string",
+      "message: string",
+      "path: string",
+      "severity: \"warning\""
+    ],
+    "BuildingIssueOptions": [
+      "dockReach?: number"
+    ],
+    "buildingIssues": [
+      "(scenario: ScenarioSpec, building: BuildingPlan, opts?: BuildingIssueOptions) => BuildingIssue[]"
+    ],
+    "BuildingObstacle": [
+      "bottom: number",
+      "id: string",
+      "kind: \"stair\" | \"other\" | \"wall\" | \"rack\" | \"column\"",
+      "name?: string",
+      "outlines: [number, number][][]",
+      "storey?: string",
+      "top: number"
+    ],
+    "BuildingPlan": [
+      "bounds: { min: [number, number]; max: [number, number]; }",
+      "doors: BuildingDoor[]",
+      "obstacles: BuildingObstacle[]",
+      "storeys: BuildingStorey[]",
+      "zones: BuildingZone[]"
+    ],
+    "BuildingStorey": [
+      "elevation: number",
+      "id: string",
+      "name: string"
+    ],
+    "BuildingZone": [
+      "area: number",
+      "floor: number",
+      "height: number",
+      "id: string",
+      "name: string",
+      "number?: string",
+      "outline: [number, number][]",
+      "storey?: string"
+    ],
+    "IFC_KINDS": [
+      "readonly IfcKind[]"
+    ],
+    "IFC_LIMITS": [
+      "maxBytes: number",
+      "maxElements: 200000",
+      "maxSeconds: 300"
+    ],
+    "IfcBackdrop": [
+      "bounds: { min: [number, number, number]; max: [number, number, number]; }",
+      "boxed: number",
+      "dropped: number",
+      "meshes: IfcBackdropMesh[]",
+      "sourceTriangles: number",
+      "triangles: number"
+    ],
+    "IfcBackdropMesh": [
+      "color: [number, number, number]",
+      "indices: Uint32Array<ArrayBuffer>",
+      "instances?: Float64Array<ArrayBuffer>",
+      "kind: IfcKind",
+      "name: string",
+      "normals: Float32Array<ArrayBuffer>",
+      "opacity: number",
+      "positions: Float32Array<ArrayBuffer>"
+    ],
+    "IfcBackdropOptions": [
+      "instancing?: boolean",
+      "kinds?: IfcKind[]",
+      "maxTriangles?: number",
+      "plainColours?: boolean"
+    ],
+    "IfcChunkReader": [
+      "read: (offset: number, length: number) => Uint8Array",
+      "size: number"
+    ],
+    "IfcGeoreference": [
+      "crs?: string",
+      "eastings?: number",
+      "elevation?: number",
+      "height?: number",
+      "latitude?: number",
+      "longitude?: number",
+      "northings?: number",
+      "rotation?: number",
+      "scale?: number"
+    ],
+    "IfcImport": [
+      "backdrop?: IfcBackdrop",
+      "counts: { elements: number; spaces: number; doors: number; triangles: number; }",
+      "georeference?: IfcGeoreference",
+      "layout: IfcLayout",
+      "offset: [number, number, number]",
+      "schema: string",
+      "unit: { name: string; metres: number; }",
+      "warnings: string[]"
+    ],
+    "IfcImportOptions": [
+      "backdrop?: boolean",
+      "backdropOptions?: IfcBackdropOptions",
+      "cutHeight?: number",
+      "dockDoors?: { names?: RegExp; rollingMinWidth?: number; minWidth?: number; minHeight?: number; }",
+      "maxBytes?: number",
+      "maxElements?: number",
+      "maxSeconds?: number",
+      "onProgress?: (p: IfcProgress) => void",
+      "onWarning?: (message: string) => void",
+      "origin?: [number, number, number] | \"auto\" | \"keep\"",
+      "rackNames?: RegExp",
+      "wasmPath?: string",
+      "webIfc?: WebIfcModule"
+    ],
+    "IfcKind": [
+      "\"stair\" | \"other\" | \"door\" | \"wall\" | \"roof\" | \"rack\" | \"beam\" | \"slab\" | \"column\" | \"window\""
+    ],
+    "IfcLayout": [
+      "building: BuildingPlan",
+      "conveyors: { id?: string; points: [number, number][]; speed?: number; }[]",
+      "stations: { id?: string; at: [number, number]; yaw?: number; processTime?: number; }[]"
+    ],
+    "IfcProgress": [
+      "done: number",
+      "phase: \"open\" | \"plan\" | \"geometry\" | \"backdrop\"",
+      "total: number"
+    ],
+    "IfcReaderMissingError": [
+      "new (cause?: unknown) => IfcReaderMissingError",
+      "message: string",
+      "name: string",
+      "stack?: string"
+    ],
+    "IfcReaderVersionError": [
+      "new (found: string | undefined, missing: string[]) => IfcReaderVersionError",
+      "found: string",
+      "message: string",
+      "missing: string[]",
+      "name: string",
+      "range: \">=0.0.79 <0.1.0\"",
+      "stack?: string",
+      "tested: \"0.0.79\""
+    ],
+    "IfcSource": [
+      "string | ArrayBuffer | Uint8Array<ArrayBuffer> | IfcChunkReader"
+    ],
+    "importIfc": [
+      "(source: IfcSource, opts?: IfcImportOptions) => Promise<IfcImport>"
+    ],
+    "WEB_IFC_RANGE": [
+      "\">=0.0.79 <0.1.0\""
+    ],
+    "WEB_IFC_VERSION": [
+      "\"0.0.79\""
+    ],
+    "WebIfcModule": [
+      "IfcAPI: new () => WebIfcApi"
+    ]
+  },
+  "./assistant": {
+    "APPLY_SCENARIO": [
+      "\"apply_scenario\""
+    ],
+    "Assistant": [
+      "new (options: AssistantOptions) => Assistant",
+      "accept: () => ScenarioSpec",
+      "limits: Readonly<AssistantLimits>",
+      "messages: ChatMessage[]",
+      "reject: () => void",
+      "send: (text: string) => Promise<TurnResult>",
+      "setScenario: (scenario: ScenarioSpec | null) => void",
+      "state: AssistantState",
+      "stop: () => void",
+      "subscribe: (fn: () => void) => () => void",
+      "tools: readonly AssistantTool[]",
+      "undo: () => ScenarioSpec | null"
+    ],
+    "ASSISTANT_INSTRUCTIONS": [
+      "\"You help the user design and understand a material-flow simulation (openflow3d) shown on their page.\\nUse the tools: read the scenario on the page with current_scenario, the format with scenario_schema; check a scenario with validate_scenario, run it with run_scenario, check it with check_scenario, find its limit with explain_bottleneck, compare two with diff_scenarios.\\nTo change what is on the page, call apply_scenario with the whole new scenario and a one-line summary. It is only a proposal: the user must accept it. Validate and check a scenario before you propose it.\\nQuote figures only from tool results. Runs here are short; say so when it matters. Be brief.\""
+    ],
+    "ASSISTANT_TOOLS": [
+      "readonly AssistantTool[]"
+    ],
+    "AssistantEntry": [
+      "{ kind: \"user\"; id: number; text: string; } | { kind: \"assistant\"; id: number; text: string; } | { kind: \"tool\"; id: number; name: string; args: unknown; status: \"running\" | \"ok\" | \"error\"; result?: unknown; error?: string; } | { kind: \"proposal\"; id: number; proposal: Proposal; } | { kind: \"notice\"; id: number; code: NoticeCode; text: string; }"
+    ],
+    "AssistantLimits": [
+      "maxChatMs: number",
+      "maxDuration: number",
+      "maxResultChars: number",
+      "maxRunMs: number",
+      "maxToolCalls: number"
+    ],
+    "AssistantOptions": [
+      "chat: ChatFunction",
+      "instructions?: string",
+      "limits?: Partial<AssistantLimits>",
+      "onChange?: (scenario: ScenarioSpec | null, why: \"accept\" | \"undo\") => void",
+      "runner?: ToolRunner",
+      "scenario?: ScenarioSpec"
+    ],
+    "AssistantState": [
+      "busy: boolean",
+      "canUndo: boolean",
+      "entries: readonly AssistantEntry[]",
+      "proposal: Proposal",
+      "scenario: ScenarioSpec"
+    ],
+    "AssistantTool": [
+      "description: string",
+      "name: string",
+      "parameters: { type: \"object\"; properties: Record<string, unknown>; required?: string[]; }"
+    ],
+    "ChatFunction": [
+      "(messages: readonly ChatMessage[], tools: readonly AssistantTool[], ctx: { signal: AbortSignal; }) => ChatReply | Promise<ChatReply>"
+    ],
+    "ChatMessage": [
+      "{ role: \"system\"; content: string; } | { role: \"user\"; content: string; } | { role: \"assistant\"; content: string; toolCalls?: ToolCall[]; raw?: unknown; } | { role: \"tool\"; toolCallId: string; name: string; content: string; isError?: boolean; }"
+    ],
+    "ChatReply": [
+      "raw?: unknown",
+      "text?: string",
+      "toolCalls?: ToolCall[]"
+    ],
+    "checkToolArguments": [
+      "(name: string, args: unknown) => Record<string, unknown>"
+    ],
+    "CURRENT_SCENARIO": [
+      "\"current_scenario\""
+    ],
+    "DEFAULT_ASSISTANT_LIMITS": [
+      "Readonly<AssistantLimits>"
+    ],
+    "inThreadToolRunner": [
+      "ToolRunner"
+    ],
+    "NoticeCode": [
+      "\"stopped\" | \"tool-limit\" | \"model-error\" | \"bad-reply\" | \"accepted\" | \"rejected\" | \"undone\" | \"stale\""
+    ],
+    "Proposal": [
+      "after: ScenarioSpec",
+      "before: ScenarioSpec",
+      "changes: ScenarioChange[]",
+      "id: number",
+      "status: \"accepted\" | \"rejected\" | \"stale\" | \"pending\" | \"replaced\"",
+      "summary: string"
+    ],
+    "runSimulationTool": [
+      "(name: string, args: unknown, limits: ToolLimits) => unknown"
+    ],
+    "scriptedChat": [
+      "(steps: readonly ScriptStep[], opts?: { delayMs?: number; }) => ScriptedChat"
+    ],
+    "ScriptedChat": [
+      "calls: number",
+      "log: readonly { messages: readonly ChatMessage[]; tools: readonly string[]; }[]"
+    ],
+    "ScriptStep": [
+      "ChatReply | ((messages: readonly ChatMessage[], tools: readonly AssistantTool[]) => ChatReply | Promise<ChatReply>)"
+    ],
+    "serveAssistantTools": [
+      "(scope?: Scope) => void"
+    ],
+    "SIMULATION_TOOL_DEFS": [
+      "readonly AssistantTool[]"
+    ],
+    "SIMULATION_TOOLS": [
+      "readonly [\"scenario_schema\", \"validate_scenario\", \"run_scenario\", \"check_scenario\", \"explain_bottleneck\", \"diff_scenarios\"]"
+    ],
+    "SimulationToolName": [
+      "\"scenario_schema\" | \"validate_scenario\" | \"run_scenario\" | \"check_scenario\" | \"explain_bottleneck\" | \"diff_scenarios\""
+    ],
+    "ToolCall": [
+      "arguments: unknown",
+      "id: string",
+      "name: string"
+    ],
+    "ToolLimitError": [
+      "new (message?: string) => ToolLimitError",
+      "message: string",
+      "name: string",
+      "stack?: string"
+    ],
+    "ToolLimits": [
+      "maxDuration: number",
+      "maxRunMs: number"
+    ],
+    "ToolRunner": [
+      "(name: string, args: unknown, ctx: { limits: ToolLimits; signal: AbortSignal; }) => Promise<unknown>"
+    ],
+    "TurnResult": [
+      "end: \"stopped\" | \"done\" | \"tool-limit\" | \"model-error\" | \"bad-reply\"",
+      "proposal: Proposal",
+      "text: string",
+      "toolCalls: number"
+    ],
+    "workerToolRunner": [
+      "(create: () => WorkerLike, opts?: WorkerToolRunnerOptions) => ToolRunner & { close(): void; }"
+    ],
+    "WorkerToolRunnerOptions": [
+      "graceMs?: number"
+    ]
+  },
+  "./assistant/react": {
+    "AssistantPanel": [
+      "(props: AssistantPanelProps) => JSX.Element"
+    ],
+    "AssistantPanelProps": [
+      "assistant: Assistant",
+      "className?: string",
+      "maxChangeRows?: number",
+      "strings?: Partial<AssistantPanelStrings>",
+      "style?: CSSProperties",
+      "theme?: \"light\" | \"dark\""
+    ],
+    "AssistantPanelStrings": [
+      "accept: string",
+      "added: string",
+      "after: string",
+      "arguments: string",
+      "assistant: string",
+      "before: string",
+      "changes: (n: number) => string",
+      "conversation: string",
+      "failed: string",
+      "input: string",
+      "more: (n: number) => string",
+      "newScenario: string",
+      "notice: (code: NoticeCode, text: string) => string",
+      "order: string",
+      "path: string",
+      "placeholder: string",
+      "proposal: string",
+      "proposalReady: (summary: string) => string",
+      "reject: string",
+      "removed: string",
+      "result: string",
+      "running: string",
+      "send: string",
+      "status: Record<\"accepted\" | \"rejected\" | \"stale\" | \"pending\" | \"replaced\", string>",
+      "stop: string",
+      "title: string",
+      "tool: (name: string) => string",
+      "toolSummary: (name: string, result: unknown) => string",
+      "undo: string",
+      "working: string",
+      "you: string"
+    ],
+    "defaultAssistantPanelStrings": [
+      "AssistantPanelStrings"
+    ]
+  },
+  "./usd": {
+    "AnimatedUsd": [
+      "bytes: number",
+      "end: number",
+      "fps: number",
+      "frames: number",
+      "loads: number",
+      "moving: number",
+      "prototypes: number",
+      "start: number",
+      "still: number",
+      "usda: string"
+    ],
+    "AnimatedUsdEstimate": [
+      "bytes: number",
+      "frames: number",
+      "loads: number",
+      "maxBytes: number",
+      "moving: number",
+      "overLimit: boolean",
+      "still: number"
+    ],
+    "AnimatedUsdOptions": [
+      "end?: number",
+      "fps?: number",
+      "include?: readonly UsdKind[]",
+      "maxBytes?: number",
+      "precision?: number | \"full\"",
+      "renderers?: readonly EquipmentRenderer[]",
+      "seed?: number",
+      "start?: number",
+      "states?: boolean",
+      "theme?: Theme"
+    ],
+    "AnimatedUsdSource": [
+      "object | Timeline<unknown>"
+    ],
+    "estimateAnimatedUSD": [
+      "(source: AnimatedUsdSource, opts?: AnimatedUsdOptions) => AnimatedUsdEstimate"
+    ],
+    "exportAnimatedUSD": [
+      "(source: AnimatedUsdSource, opts?: AnimatedUsdOptions) => AnimatedUsd"
+    ],
+    "exportAnimatedUSDZ": [
+      "(source: AnimatedUsdSource, opts?: AnimatedUsdOptions) => Uint8Array"
+    ],
+    "packUSDZ": [
+      "(files: ReadonlyArray<readonly [string, string | Uint8Array]>) => Uint8Array"
+    ],
+    "USD_KINDS": [
+      "readonly UsdKind[]"
+    ],
+    "UsdKind": [
+      "\"equipment\" | \"loads\" | \"layout\""
+    ],
+    "USDZ_ALIGN": [
+      "64"
     ]
   },
   "./bundle": {

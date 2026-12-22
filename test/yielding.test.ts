@@ -59,10 +59,10 @@ describe('the yielding helpers run the same steps as the direct calls', () => {
 const LONG_RUNNING = /\b(runScenario|runOperations|operationsTimeline|scenarioTimeline|tryChanges|calibrate|delayImpact|delayTimelines|planAgainstActual|compareSites|sweepSite|optimizeSite|proveScenario|proveSite|forecast)\(|\.(run|advanceTo|seek)\(/;
 const MEASURED_FAST = new Set<string>([
   // Longest test 2.5 s or less, except r9-tools-cli (3.5 s, but in a child process: the worker stays free).
-  'activities.test.ts', 'appointments.test.ts', 'basics.test.ts', 'compose.test.ts',
+  'activities.test.ts', 'appointments.test.ts', 'basics.test.ts', 'cameras-view.test.ts', 'compose.test.ts',
   'conservation-proof-fail.test.ts', 'core-r10.test.ts', 'core-r10b.test.ts', 'core-r12.test.ts',
   'core-r8.test.ts', 'core-r9.test.ts', 'crew.test.ts', 'delay-impact-react.test.tsx',
-  'dist-families.test.ts', 'editor-dom.test.tsx', 'editor-model.test.ts', 'embed-protocol.test.ts',
+  'dispatch-scale.test.ts', 'dist-families.test.ts', 'editor-dom.test.tsx', 'editor-model.test.ts', 'embed-protocol.test.ts',
   'energy.test.ts', 'equipment-check.test.tsx', 'equipment-gaps.test.ts', 'equipment-r10.test.ts',
   'equipment-r11.test.ts', 'equipment-r3.test.ts', 'equipment-r4.test.ts', 'equipment-r4b.test.ts',
   'equipment-r5.test.ts', 'equipment-r8.test.ts', 'equipment-r9.test.ts', 'equipment-records.test.ts',
@@ -83,7 +83,7 @@ const MEASURED_FAST = new Set<string>([
   'react.test.tsx', 'recirculate-stations.test.ts', 'render-r4.test.ts', 'sankey.test.ts',
   'sd-couple.test.ts', 'sd.test.ts', 'share-session.test.ts', 'ship-plan.test.ts', 'step-cost.test.ts',
   'stock-view.test.tsx', 'storage.test.ts', 'synth-render.test.ts', 'three.test.ts',
-  'truck-forecast.test.ts', 'try-changes.test.ts', 'turnaround.test.ts', 'view-demo-ui.test.ts',
+  'truck-forecast.test.ts', 'try-changes.test.ts', 'turnaround.test.ts', 'usd-animated.test.ts', 'view-demo-ui.test.ts',
   'view-r10.test.ts', 'view-r11.test.ts', 'view-r6.test.ts', 'view-r7.test.ts', 'view-r8.test.ts',
   'view-r9.test.ts', 'view.test.ts', 'work-by-hour.test.ts', 'worker-live-view.test.ts', 'worker.test.ts',
   'xr.test.ts', 'yard.test.ts',

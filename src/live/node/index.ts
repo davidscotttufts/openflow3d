@@ -2,8 +2,10 @@
 // (docs/live-bridges.md). A Modbus TCP poller (node:net, read-only), an
 // OPC UA PubSub JSON bridge over MQTT and an OPC UA client (read-only, on the
 // optional package node-opcua, loaded only when used) turn a PLC's registers,
-// coils, published fields and server nodes into controller messages. Its own entry point because
-// browsers cannot open TCP connections: nothing here is in a page script.
+// coils, published fields and server nodes into controller messages; a webhook
+// receiver and a CSV drop folder watcher take warehouse event feeds (LiveSite,
+// docs/live-site.md). Its own entry point because browsers cannot open TCP
+// connections or read folders: nothing here is in a page script.
 export {
   BRIDGE_LIMITS,
   MODBUS_TABLES,
@@ -74,3 +76,4 @@ export {
   type OpcUaSecurity,
 } from './opcua-client.js';
 export { SimulatedOpcUaPlc, type SimulatedOpcUaPlcOptions, type SimulatedOpcUaRequests, type SimulatedOpcUaType, type SimulatedOpcUaVariable } from './opcua-sim.js';
+export { dropFolderWatcher, webhookReceiver, type DropFolderOptions, type DropFolderStats, type DropFolderWatcher, type WebhookOptions, type WebhookReceiver, type WebhookStats } from './feeds.js';

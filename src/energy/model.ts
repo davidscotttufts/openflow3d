@@ -34,10 +34,27 @@ export interface PowerFigures {
   chargeEfficiency?: number;
 }
 
+/**
+ * Narrower kinds of vehicle, each with its own cited default figures
+ * (`VEHICLE_ENERGY_FIGURES`). A fleet uses one only when the energy options
+ * name it (`RecordEnergyOptions.fleetKinds`); otherwise its vehicles use the
+ * `vehicle` figures. Reports still count these vehicles under `vehicle`.
+ */
+export type VehicleEnergyKind = 'vehicle.robot' | 'vehicle.forklift';
+
+/** Every vehicle kind a fleet can be given, in the order docs list them. */
+export const VEHICLE_ENERGY_KINDS: readonly VehicleEnergyKind[] = ['vehicle.robot', 'vehicle.forklift'];
+
 /** A model as given: figures by kind and by equipment, each overriding the default figures field by field. */
 export interface EnergyModel {
   /** Figures for every piece of equipment of a kind. */
   kinds?: Partial<Record<EnergyKind, PowerFigures>>;
+  /**
+   * Figures for the vehicles of every fleet given a vehicle kind in
+   * `fleetKinds`, over that kind's defaults (`VEHICLE_ENERGY_FIGURES`). Those
+   * vehicles don't use `kinds.vehicle`; `equipment` still wins over both.
+   */
+  vehicleKinds?: Partial<Record<VehicleEnergyKind, PowerFigures>>;
   /**
    * Figures for one piece of equipment, by its id: a node id ("pick1", "aisle1": all its shuttles and lifts)
    * or one part, spelled as a failure target ("aisle1/lift/0", "amr/vehicle/2", "crew/person/0").
@@ -65,17 +82,32 @@ const BATTERY = new Set(['batteryKWh', 'chargeEfficiency']);
  * Conveyor watts are per metre of conveyor.
  */
 export const DEFAULT_ENERGY_FIGURES: Readonly<Record<EnergyKind, Readonly<Required<Omit<PowerFigures, 'batteryKWh' | 'chargeEfficiency'>> & Pick<PowerFigures, 'batteryKWh' | 'chargeEfficiency'>>>> = Object.freeze({
-  conveyor: { busy: 40, travel: 0, idle: 4, standby: 1, perLoad: 50, perMetre: 0, perLift: 0 },
-  shuttle: { busy: 1500, travel: 0, idle: 100, standby: 40, perLoad: 2000, perMetre: 0, perLift: 0 },
-  lift: { busy: 6000, travel: 0, idle: 300, standby: 120, perLoad: 15000, perMetre: 0, perLift: 0 },
+  conveyor: { busy: 40, travel: 0, idle: 20, standby: 1, perLoad: 50, perMetre: 0, perLift: 0 },
+  shuttle: { busy: 1500, travel: 0, idle: 100, standby: 90, perLoad: 2000, perMetre: 0, perLift: 0 },
+  lift: { busy: 6000, travel: 0, idle: 300, standby: 120, perLoad: 11000, perMetre: 0, perLift: 0 },
   vehicle: { busy: 300, travel: 150, idle: 100, standby: 30, perLoad: 0, perMetre: 400, perLift: 6000, batteryKWh: 24, chargeEfficiency: 0.85 },
-  person: { busy: 5, travel: 5, idle: 5, standby: 0, perLoad: 0, perMetre: 0, perLift: 0 },
+  person: { busy: 1, travel: 1, idle: 0.3, standby: 0, perLoad: 0, perMetre: 0, perLift: 0 },
   station: { busy: 500, travel: 0, idle: 100, standby: 20, perLoad: 0, perMetre: 0, perLift: 0 },
   workstation: { busy: 800, travel: 0, idle: 200, standby: 30, perLoad: 0, perMetre: 0, perLift: 0 },
   sorter: { busy: 8000, travel: 0, idle: 4000, standby: 200, perLoad: 500, perMetre: 0, perLift: 0 },
   palletizer: { busy: 5000, travel: 0, idle: 500, standby: 100, perLoad: 300, perMetre: 0, perLift: 0 },
   dock: { busy: 1500, travel: 0, idle: 100, standby: 50, perLoad: 0, perMetre: 0, perLift: 0 },
   other: { busy: 1000, travel: 0, idle: 100, standby: 50, perLoad: 0, perMetre: 0, perLift: 0 },
+});
+
+/**
+ * The default figures of each vehicle kind (docs/defaults.md gives the source
+ * of each). Rounded, generic, and for a first look only. The watts are measured
+ * whole-vehicle draws, so the per-metre and per-lift figures are 0: driving and
+ * lifting are already in `travel` and `busy`.
+ *
+ * - `vehicle.robot`: a small automated guided vehicle or mobile robot carrying a
+ *   tote or a shelf, with a battery of 1.5 kWh.
+ * - `vehicle.forklift`: a battery counterbalance forklift with a 24 kWh battery.
+ */
+export const VEHICLE_ENERGY_FIGURES: Readonly<Record<VehicleEnergyKind, Readonly<Required<PowerFigures>>>> = Object.freeze({
+  'vehicle.robot': Object.freeze({ busy: 150, travel: 100, idle: 74, standby: 30, perLoad: 0, perMetre: 0, perLift: 0, batteryKWh: 1.5, chargeEfficiency: 0.85 }),
+  'vehicle.forklift': Object.freeze({ busy: 7000, travel: 7000, idle: 200, standby: 30, perLoad: 0, perMetre: 0, perLift: 0, batteryKWh: 24, chargeEfficiency: 0.85 }),
 });
 
 /** Figures with every field set, as the meter uses them. */
@@ -115,14 +147,23 @@ function checkFigures(f: unknown, path: string, kind: EnergyKind | undefined, ou
 /** Problems with an energy model given as plain data; empty when it is fine. */
 export function validateEnergyModel(model: unknown): EnergyIssue[] {
   const out: EnergyIssue[] = [];
-  if (!isObject(model)) return [{ path: '$', message: `an energy model must be an object, { kinds?, equipment? }, got ${typeName(model)}` }];
-  for (const k of Object.keys(model)) if (k !== 'kinds' && k !== 'equipment') out.push({ path: `$.${k}`, message: `is not part of an energy model${near(k, ['kinds', 'equipment'])}; it has kinds and equipment` });
+  if (!isObject(model)) return [{ path: '$', message: `an energy model must be an object, { kinds?, equipment?, vehicleKinds? }, got ${typeName(model)}` }];
+  for (const k of Object.keys(model)) if (k !== 'kinds' && k !== 'equipment' && k !== 'vehicleKinds') out.push({ path: `$.${k}`, message: `is not part of an energy model${near(k, ['kinds', 'equipment', 'vehicleKinds'])}; it has kinds, equipment and vehicleKinds` });
   if (model.kinds !== undefined) {
     if (!isObject(model.kinds)) out.push({ path: '$.kinds', message: `must be an object of figures by kind, got ${typeName(model.kinds)}` });
     else
       for (const [k, f] of Object.entries(model.kinds)) {
         if (!(ENERGY_KINDS as readonly string[]).includes(k)) out.push({ path: `$.kinds.${k}`, message: `is not a kind of equipment${near(k, ENERGY_KINDS)}; kinds are ${ENERGY_KINDS.join(', ')}` });
         else checkFigures(f, `$.kinds.${k}`, k as EnergyKind, out);
+      }
+  }
+  if (model.vehicleKinds !== undefined) {
+    if (!isObject(model.vehicleKinds)) out.push({ path: '$.vehicleKinds', message: `must be an object of figures by vehicle kind (${VEHICLE_ENERGY_KINDS.join(', ')}), got ${typeName(model.vehicleKinds)}` });
+    else
+      for (const [k, f] of Object.entries(model.vehicleKinds)) {
+        const at = `$.vehicleKinds[${JSON.stringify(k)}]`;
+        if (!(VEHICLE_ENERGY_KINDS as readonly string[]).includes(k)) out.push({ path: at, message: `is not a vehicle kind${near(k, VEHICLE_ENERGY_KINDS)}; vehicle kinds are ${VEHICLE_ENERGY_KINDS.join(', ')}` });
+        else checkFigures(f, at, 'vehicle', out);
       }
   }
   if (model.equipment !== undefined) {
@@ -150,14 +191,17 @@ export function assertEnergyModel(model: unknown): EnergyModel {
   return model as EnergyModel;
 }
 
-/** The figures one piece of equipment uses: the default for its kind, then the kind's, its node's and its own. */
-export function figuresFor(model: EnergyModel, kind: EnergyKind, node: string, key: string): ResolvedFigures {
-  const d = DEFAULT_ENERGY_FIGURES[kind];
+/**
+ * The figures one piece of equipment uses: the default for its kind, then the kind's, its node's and its own.
+ * A vehicle of a fleet given a vehicle kind starts from that kind's defaults and figures instead.
+ */
+export function figuresFor(model: EnergyModel, kind: EnergyKind, node: string, key: string, vehicleKind?: VehicleEnergyKind): ResolvedFigures {
+  const d = vehicleKind ? VEHICLE_ENERGY_FIGURES[vehicleKind] : DEFAULT_ENERGY_FIGURES[kind];
   return {
     batteryKWh: DEFAULT_ENERGY_FIGURES.vehicle.batteryKWh as number,
     chargeEfficiency: DEFAULT_ENERGY_FIGURES.vehicle.chargeEfficiency as number,
     ...d,
-    ...model.kinds?.[kind],
+    ...(vehicleKind ? model.vehicleKinds?.[vehicleKind] : model.kinds?.[kind]),
     ...(node !== key ? model.equipment?.[node] : undefined),
     ...model.equipment?.[key],
   } as ResolvedFigures;
