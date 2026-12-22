@@ -189,20 +189,21 @@ describe('each check catches a break', () => {
   });
 
   it('an action on a tag or branch, or a SHA without its version', () => {
-    expect(problemsOf(broken('pages.yml', (s) => s.replace('actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4.0.5', 'actions/deploy-pages@v4')))).toEqual([
+    // The pins are read from the workflows, so weekly pin updates don't break these tests.
+    expect(problemsOf(broken('pages.yml', (s) => s.replace(/actions\/deploy-pages@[0-9a-f]{40} # v\S+/, 'actions/deploy-pages@v4')))).toEqual([
       'pages.yml: job deploy, step 1: action "actions/deploy-pages@v4" is not pinned to a full commit SHA',
     ]);
     expect(problemsOf(broken('publish-gym.yml', (s) => s.replace(/pypa\/gh-action-pypi-publish@\S+.*/, 'pypa/gh-action-pypi-publish@release/v1')))).toEqual([
       'publish-gym.yml: job publish, step 2: action "pypa/gh-action-pypi-publish@release/v1" is not pinned to a full commit SHA',
     ]);
     // A short SHA is not a pin.
-    expect(problemsOf(broken('ci.yml', (s) => s.replace('actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065', 'actions/setup-python@a26af69')))).toEqual([
-      'ci.yml: job python, step 5: action "actions/setup-python@a26af69" is not pinned to a full commit SHA',
+    expect(problemsOf(broken('ci.yml', (s) => s.replace(/actions\/setup-python@([0-9a-f]{7})[0-9a-f]{33}/, 'actions/setup-python@$1')))).toEqual([
+      expect.stringMatching(/^ci\.yml: job python, step 5: action "actions\/setup-python@[0-9a-f]{7}" is not pinned to a full commit SHA$/),
     ]);
     // The line number is read from ci.yml, so the test doesn't break when lines are added above it.
-    const pythonLine = real['ci.yml']!.split('\n').findIndex((l) => l.includes('# v5.6.0')) + 1;
+    const pythonLine = real['ci.yml']!.split('\n').findIndex((l) => /actions\/setup-python@[0-9a-f]{40} # v/.test(l)) + 1;
     expect(pythonLine).toBeGreaterThan(0);
-    expect(problemsOf(broken('ci.yml', (s) => s.replace('# v5.6.0', '')))).toEqual([`ci.yml: line ${pythonLine}: pinned action actions/setup-python has no "# vX.Y.Z" comment saying which version the SHA is`]);
+    expect(problemsOf(broken('ci.yml', (s) => s.replace(/(actions\/setup-python@[0-9a-f]{40}) # v\S+/, '$1')))).toEqual([`ci.yml: line ${pythonLine}: pinned action actions/setup-python has no "# vX.Y.Z" comment saying which version the SHA is`]);
     const docker = lintWorkflow('d.yml', 'on: push\npermissions: {}\njobs:\n  j:\n    runs-on: x\n    steps:\n      - uses: docker://alpine:3\n');
     expect(docker).toEqual(['d.yml: job j, step 1: docker image "docker://alpine:3" is not pinned to a sha256 digest']);
   });
@@ -226,7 +227,7 @@ describe('each check catches a break', () => {
   });
 
   it('a malformed job or step', () => {
-    expect(problemsOf(broken('ci.yml', (s) => s.replace('      - run: npm ci\n', '      - run: npm ci\n        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0\n')))).toEqual([
+    expect(problemsOf(broken('ci.yml', (s) => s.replace('      - run: npm ci\n', '      - run: npm ci\n        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n')))).toEqual([
       'ci.yml: job check, step 3: needs exactly one of "uses" and "run"',
     ]);
     expect(problemsOf(broken('ci.yml', (s) => s.replace('      - run: npm ci\n', '      - runs: npm ci\n')))).toEqual([
