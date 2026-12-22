@@ -33,9 +33,12 @@ const policy = {
   description: 'A named decision rule (e.g. "fleet.nearestLoad"), or { name, params }. Default: the built-in rule. See docs/policies.md.',
   oneOf: [{ type: 'string' }, { type: 'object', required: ['name'], additionalProperties: false, properties: { name: { type: 'string' }, params: { type: 'object' } } }],
 };
+/** A description kept out of the exported type: a new literal property would change the public signature of scenarioJsonSchema. */
+const note = (description: string): object => ({ description });
+
 export const point = { type: 'array', items: { type: 'number' }, minItems: 3, maxItems: 3, description: '[x, y, z] in metres, y up' };
 export const rate = {
-  description: 'Per hour: a number, or a daily profile of [hour 0–24, per hour] points. The points are joined by straight lines and the day repeats, so after the last point the rate runs in a straight line back to the first point\'s value at the next day\'s first hour: [[0, 60], [12, 180]] ramps from 60 up to 180 at noon and back down to 60 at midnight, it is not a step. For a step, give two points at the same hour, the old value then the new one: [[0, 60], [12, 60], [12, 180], [24, 180]] is 60 per hour until noon and 180 after.',
+  description: 'Per hour: a number, or a daily profile of [hour 0–24, per hour] points joined by straight lines. The day repeats, so after the last point the rate runs straight back to the first point\'s value at the next day\'s first hour: [[0, 60], [12, 180]] ramps from 60 up to 180 at noon and back down to 60 at midnight, not a step. For a step, give two points at the same hour, old value then new: [[0, 60], [12, 60], [12, 180], [24, 180]] is 60 per hour until noon and 180 after.',
   oneOf: [{ type: 'number', minimum: 0 }, { type: 'array', items: { type: 'array', items: { type: 'number' }, minItems: 2, maxItems: 2 }, minItems: 1 }],
 };
 export const load = {
@@ -116,7 +119,7 @@ export const scenarioJsonSchema = {
               id: filled,
               position: point,
               yaw: { type: 'number' },
-              capacity: { type: 'integer', minimum: 1 },
+              capacity: { type: 'integer', minimum: 1, ...note('Loads worked on at once (people or machine places), not room to wait. Default 1.') },
               processTime: dist,
               output: { type: 'string' },
               slotPitch: { type: 'number', exclusiveMinimum: 0 },
@@ -328,6 +331,7 @@ export const scenarioJsonSchema = {
       },
     },
     kpis: {
+      ...note('Each has a name and exactly one of count, rate, mean, utilisation: one figure per KPI.'),
       type: 'array',
       items: {
         type: 'object',

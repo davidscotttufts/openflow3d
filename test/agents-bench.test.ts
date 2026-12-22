@@ -63,8 +63,8 @@ describe('assistant benchmark tasks', () => {
     expect(md).toContain('| correct | 30 |');
     expect(md).toContain('95% Wilson interval');
     expect(r.attempts).toHaveLength(30);
-    // The round 1 and 2 checks ("station outputs", "fleet traffic", "fleet lockups") never warn on a reference, on any grading seed.
-    expect(r.attempts.flatMap((a) => a.checks.filter((c) => /:(station outputs|fleet traffic|fleet lockups):/.test(c)).map((c) => `${a.task} ${c}`))).toEqual([]);
+    // The round 1 to 3 checks ("station outputs", "fleet traffic", "fleet lockups", "station places") never warn on a reference, on any grading seed.
+    expect(r.attempts.flatMap((a) => a.checks.filter((c) => /:(station outputs|fleet traffic|fleet lockups|station places):/.test(c)).map((c) => `${a.task} ${c}`))).toEqual([]);
   }, 180_000);
 });
 
@@ -123,6 +123,12 @@ describe('assistant benchmark grading', () => {
     const [a, b] = r.attempts;
     expect(a!.toolCalls).toBe(8);
     expect(a!.outcome).toBe('correct');
+    // The trail lists every call in order, the refused ones marked "!", so a run can be read back.
+    expect(a!.trail).toHaveLength(12);
+    expect(a!.trail[7]).toMatch(/^validate_scenario: \{"valid":true/);
+    expect(a!.trail[8]).toMatch(/^validate_scenario!: No tool calls left \(8 used\)/);
+    expect(a!.trail.at(-1)).toBe('submit_scenario: Received.');
+    expect(b!.trail).toEqual([]);
     expect(b!.outcome).toBe('caught');
     expect(b!.reason).toContain('stopped without handing in');
     expect(b!.turns).toBe(2);
@@ -324,6 +330,45 @@ describe('assistant benchmark round 2', () => {
     expect(text).toContain('use a loop of one-way lanes');
     // The benchmark and the in-page assistant give tool results of up to 40,000 characters.
     expect(text.length).toBeLessThan(40_000);
+  });
+});
+
+// Round 3 changes after the third real run (docs/ai.md). The fixtures in
+// test/fixtures/agents-bench/round3 are the scenarios that run graded not correct, with their
+// outcomes then in outcomes.json.
+describe('assistant benchmark round 3', () => {
+  const { readFileSync } = (globalThis as any).process.getBuiltinModule('node:fs');
+  const fx = (f: string): ScenarioSpec => JSON.parse(readFileSync(`test/fixtures/agents-bench/round3/${f}.json`, 'utf8'));
+  const gradeJob = new URL('./helpers/jobs/agents-grade.ts', import.meta.url);
+  type G = ReturnType<typeof grade>;
+  const many = (list: [string, ScenarioSpec][]) => inChild<G[]>(gradeJob, 'gradeMany', list);
+
+  it('two picker stations of capacity 3 (six pickers) are flagged by "station places", no longer silent; the capacity-2 reference stays correct and quiet', async () => {
+    const [h2, two] = await many([
+      ['two-pickers', fx('H-two-pickers-2')],
+      ['two-up-station', task('two-up-station').reference],
+    ]);
+    expect(h2!.outcome, h2!.reason).toBe('flagged');
+    expect(h2!.checks).toEqual(['1:station places:warn', '2:station places:warn', '3:station places:warn']);
+    expect(h2!.expectations.filter((e) => !e.pass).map((e) => e.name)).toEqual(['mean station utilisation 0.63–0.87']);
+    expect(two!.outcome, two!.reason).toBe('correct');
+    expect(two!.checks.filter((c) => c.includes('station places'))).toEqual([]);
+  }, 120_000);
+
+  it('a KPI with both count and rate is caught, and the error says to make one KPI for each', () => {
+    for (const [id, f] of [['single-forklift', 'H-single-forklift-1'], ['three-packers', 'H-three-packers-3']] as const) {
+      const g = grade(task(id), fx(f), null);
+      expect(g.outcome).toBe('caught');
+      expect(g.reason).toContain('kpis[0]: give exactly one of count, rate, mean, utilisation (it has count and rate: make one KPI for each)');
+    }
+  });
+
+  it('the plain schema the models get says what station capacity is and that a KPI gives one figure, and still fits whole', () => {
+    const s = scenarioJsonSchema as unknown as { properties: { kpis: { description?: string }; nodes: { items: { oneOf: { properties: Record<string, { const?: string; description?: string }> }[] } } } };
+    const station = s.properties.nodes.items.oneOf.find((n) => n.properties.type?.const === 'station')!;
+    expect(station.properties.capacity!.description).toMatch(/^Loads worked on at once \(people or machine places\), not room to wait\./);
+    expect(s.properties.kpis.description).toMatch(/exactly one of count, rate, mean, utilisation: one figure per KPI/);
+    expect(JSON.stringify(scenarioJsonSchema).length).toBeLessThan(40_000);
   });
 });
 

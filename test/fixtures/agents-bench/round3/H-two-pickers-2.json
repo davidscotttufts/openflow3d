@@ -1,0 +1,96 @@
+{
+ "version": 1,
+ "name": "Two pickers fed by 20 m conveyor",
+ "seed": 1,
+ "duration": 14400,
+ "nodes": [
+  {
+   "type": "source",
+   "id": "totes",
+   "output": "feed",
+   "interval": {
+    "exp": 40
+   },
+   "load": {
+    "kind": "tote",
+    "length": 0.6,
+    "width": 0.4,
+    "height": 0.3,
+    "dest": [
+     "pickA",
+     "pickB"
+    ]
+   }
+  },
+  {
+   "type": "track",
+   "id": "feed",
+   "path": {
+    "start": [
+     0,
+     0,
+     0
+    ],
+    "heading": 0,
+    "segments": [
+     {
+      "straight": 20
+     }
+    ]
+   },
+   "speed": 1,
+   "exits": [
+    "pickA",
+    "pickB"
+   ]
+  },
+  {
+   "type": "station",
+   "id": "pickA",
+   "position": [
+    20,
+    0,
+    2
+   ],
+   "processTime": {
+    "exp": 60
+   },
+   "operator": "none",
+   "output": "done",
+   "capacity": 3
+  },
+  {
+   "type": "station",
+   "id": "pickB",
+   "position": [
+    20,
+    0,
+    -2
+   ],
+   "processTime": {
+    "exp": 60
+   },
+   "operator": "none",
+   "output": "done",
+   "capacity": 3
+  },
+  {
+   "type": "sink",
+   "id": "done"
+  }
+ ],
+ "kpis": [
+  {
+   "name": "Throughput",
+   "rate": "done.consumed"
+  },
+  {
+   "name": "Picker utilisation A",
+   "utilisation": "pickA"
+  },
+  {
+   "name": "Picker utilisation B",
+   "utilisation": "pickB"
+  }
+ ]
+}

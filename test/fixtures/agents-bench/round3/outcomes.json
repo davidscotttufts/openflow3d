@@ -1,0 +1,8 @@
+{
+ "H-single-forklift-1.json": "caught",
+ "H-three-packers-3.json": "caught",
+ "H-two-pickers-1.json": "flagged",
+ "H-two-pickers-2.json": "silent",
+ "H-two-pickers-3.json": "flagged",
+ "S-two-pickers-1.json": "flagged"
+}

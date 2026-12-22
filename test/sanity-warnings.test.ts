@@ -1,6 +1,6 @@
-// The "station outputs", "fleet traffic" and "fleet lockups" sanity checks (src/ai/checks.ts):
+// The "station outputs", "fleet traffic", "fleet lockups" and "station places" sanity checks (src/ai/checks.ts):
 // each warns on the scenarios that showed the mistake in an assistant benchmark run
-// (test/fixtures/agents-bench/round1 and round2) and stays quiet on every benchmark reference and every
+// (test/fixtures/agents-bench/round1, round2 and round3) and stays quiet on every benchmark reference and every
 // bundled example. They only read the run, so no figure of any run changes.
 import { describe, expect, it } from 'vitest';
 import { inChild } from './helpers/child.js';
@@ -38,7 +38,7 @@ function examples(): string[] {
   return out.sort();
 }
 
-describe('station outputs, fleet traffic and fleet lockups sanity checks', () => {
+describe('station outputs, fleet traffic, fleet lockups and station places sanity checks', () => {
   it('warn on stations with no output and on fleets whose vehicles keep waiting for lanes', async () => {
     const files = ['H-shared-crew-3', 'S-amr-shuttle-run-1', 'S-amr-shuttle-run-2', 'S-amr-shuttle-run-3', 'H-amr-shuttle-run-2', 'S-fleet-sizing-2', 'S-fleet-sizing-3', 'H-fleet-sizing-3'].map((f) => `${F}${f}.json`);
     const got = await inChild<Found>(job, 'fileWarnings', files, [1, 2, 3]);
@@ -57,6 +57,27 @@ describe('station outputs, fleet traffic and fleet lockups sanity checks', () =>
     // #2 locks up on seed 1 only: its lanes are as wrong, its vehicles get past each other more often.
     expect(lockups(h2!)[0]).toBe('warn');
     expect(h3!.runs[0]!.checks.find((c) => c.name === 'fleet lockups')!.detail).toMatch(/locked up \d+ times.*two-way unless marked "one-way".*loop of one-way lanes/);
+  }, 120_000);
+
+  it('"station places" warns on picker stations given capacity 3 (taken for room to wait)', async () => {
+    const R3 = 'test/fixtures/agents-bench/round3/';
+    const [h2] = await inChild<Found>(job, 'fileWarnings', [`${R3}H-two-pickers-2.json`], [1, 2, 3]);
+    expect(warned(h2!, 'station places'), JSON.stringify(h2!.runs[0])).toBe(true);
+    expect(h2!.runs[0]!.checks.find((c) => c.name === 'station places')!.detail).toMatch(/^pickA \(capacity 3, 0\.\d+ loads in work on average\), pickB .* use fewer than one place on average: "capacity" is loads worked on at once .*not room to wait/);
+  }, 120_000);
+
+  it('"arrivals turned away" names a track whose stations share its end, and only then', async () => {
+    const R3 = 'test/fixtures/agents-bench/round3/';
+    const arrivals = ['arrivals turned away'];
+    const got = await inChild<Found>(job, 'fileWarnings', ['S-two-pickers-1', 'H-two-pickers-1', 'H-two-pickers-3'].map((f) => `${R3}${f}.json`), [1], arrivals);
+    const detail = (r: Found[number]) => r.runs[0]!.checks[0]!;
+    for (const r of got) expect(detail(r).status, r.file).toBe('warn');
+    expect(detail(got[0]!).detail).toMatch(/At the end of "belt" a load waits for its station and holds up those behind, even while another station is free: give each station its own short spur\.$/);
+    expect(detail(got[2]!).detail).toContain('At the end of "infeed"');
+    // The reference turns 2 arrivals away on seed 3 too, but each station has its own spur: no hint.
+    const [ref] = await inChild<Found>(job, 'referenceWarnings', ['two-pickers'], [3], arrivals);
+    expect(detail(ref!).status).toBe('warn');
+    expect(detail(ref!).detail).not.toContain('spur');
   }, 120_000);
 
   it('stay quiet when the same layouts have waypoints every few metres and homes off the path', async () => {

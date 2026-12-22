@@ -701,7 +701,7 @@ export function validateScenario(input: unknown): ScenarioIssue[] {
         else if (kpiNames.has(k.name)) err(`${p}.name`, `duplicate KPI name "${k.name}" (also kpis[${kpiNames.get(k.name)}])`);
         else kpiNames.set(k.name, i);
         const kinds = ['count', 'rate', 'mean', 'utilisation'].filter((x) => k[x] !== undefined);
-        if (kinds.length !== 1) err(p, 'give exactly one of count, rate, mean, utilisation');
+        if (kinds.length !== 1) err(p, `give exactly one of count, rate, mean, utilisation${kinds.length ? ` (it has ${kinds.join(' and ')}: make one KPI for each)` : ''}`);
         else if (typeof k[kinds[0]!] !== 'string') err(`${p}.${kinds[0]}`, 'must be a string');
         else if (kinds[0] === 'utilisation') {
           const at = `${p}.utilisation`;
