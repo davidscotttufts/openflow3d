@@ -102,7 +102,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     const i = process.argv.indexOf(name);
     return i > 0 ? process.argv[i + 1] : dflt;
   };
-  const client = new ModbusClient({ host: arg('--host', '127.0.0.1'), port: Number(arg('--port', '1502')) });
+  // allowWrite: this program drives the plant emulator's coils and registers. Never point it at real equipment.
+  const client = new ModbusClient({ host: arg('--host', '127.0.0.1'), port: Number(arg('--port', '1502')), allowWrite: true });
   await client.connect();
   console.log(`control program: connected to ${arg('--host', '127.0.0.1')}:${arg('--port', '1502')}${process.argv.includes('--no-jam-handling') ? ' (no jam handling)' : ''}`);
   let closed = false;

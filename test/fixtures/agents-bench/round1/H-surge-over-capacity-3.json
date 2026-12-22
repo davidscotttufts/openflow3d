@@ -1,0 +1,71 @@
+{
+ "version": 1,
+ "name": "Tote station, 8-hour shift",
+ "seed": 1,
+ "duration": 28800,
+ "nodes": [
+  {
+   "type": "source",
+   "id": "src",
+   "output": "conv",
+   "rate": [
+    [
+     0,
+     50
+    ],
+    [
+     4,
+     150
+    ]
+   ]
+  },
+  {
+   "type": "track",
+   "id": "conv",
+   "path": {
+    "start": [
+     0,
+     0,
+     0
+    ],
+    "heading": 0,
+    "segments": [
+     {
+      "straight": 25
+     }
+    ]
+   },
+   "exits": [
+    "pick"
+   ]
+  },
+  {
+   "type": "station",
+   "id": "pick",
+   "position": [
+    25,
+    0,
+    0
+   ],
+   "processTime": {
+    "exp": 30
+   },
+   "operator": "none",
+   "output": "done"
+  },
+  {
+   "type": "sink",
+   "id": "done"
+  }
+ ],
+ "kpis": [
+  {
+   "name": "Throughput",
+   "rate": "done.consumed"
+  },
+  {
+   "name": "Station utilisation",
+   "utilisation": "pick"
+  }
+ ]
+}

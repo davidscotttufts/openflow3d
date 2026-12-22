@@ -2,6 +2,7 @@ import { busyTotals } from '../core/bottleneck.js';
 import { releasesOf } from '../core/demand.js';
 import { Crew } from '../core/equipment/crew.js';
 import { TruckDock } from '../core/equipment/dock.js';
+import { Fleet } from '../core/equipment/fleet.js';
 import { Sink } from '../core/equipment/sink.js';
 import { LoopSorter as Sorter } from '../core/equipment/sorter.js';
 import { Station } from '../core/equipment/station.js';
@@ -99,6 +100,17 @@ export interface SanityCheck {
   /** The figures behind it. */
   values?: Record<string, number>;
 }
+
+/**
+ * The "fleet traffic" check warns when a fleet's vehicles waited for a lane
+ * held by another vehicle at least this many times per move. Fleets laid out
+ * with a waypoint every few metres and homes off the through lanes stay under
+ * 0.1 (the bundled examples under 0.36); one long lane or a loop of four
+ * waypoints with no homes gives 0.45 to 1.2.
+ */
+const FLEET_BLOCKED_SHARE = 0.4;
+/** ...and at least this many times, so a short run with a few waits is not warned about. */
+const FLEET_BLOCKED_MIN = 50;
 
 const r3 = (x: number) => Math.round(x * 1000) / 1000;
 const r1 = (x: number) => Math.round(x * 10) / 10;
@@ -281,6 +293,50 @@ export function sanityChecks(sim: Simulation, monitor: FlowMonitor, kpis?: Recor
       unused.length
         ? { name: 'stations used', status: 'warn', detail: `No load reached ${unused.map((s) => s.id).join(', ')}: check that a track lists ${unused.length > 1 ? 'each' : 'it'} in its "exits" and that loads are routed there.` }
         : { name: 'stations used', status: 'pass', detail: stations.length > 1 ? `All ${stations.length} stations processed loads.` : 'The station processed loads.' },
+    );
+
+  // A station with no output removes every load it finishes: they leave the
+  // system there, never reaching a sink, so throughput and time in system
+  // (counted at sinks) miss them. Rarely meant; a sink is how a scenario says
+  // "loads leave here", and it is never warned about.
+  const dropping = stations.filter((s) => !s.output && sim.metrics.count(`${s.id}.processed`) > 0);
+  if (dropping.length)
+    out.push({
+      name: 'station outputs',
+      status: 'warn',
+      detail: `${dropping.map((s) => `${s.id} (${sim.metrics.count(`${s.id}.processed`).toLocaleString('en-US')} loads)`).join(', ')} ${dropping.length > 1 ? 'have' : 'has'} no output, so the loads finished there were removed from the system without reaching a sink: throughput and time in system, which are counted at sinks, leave them out. Give ${dropping.length > 1 ? 'each' : 'it'} an "output" (a sink, or a conveyor to one, or back to storage).`,
+      values: Object.fromEntries(dropping.map((s) => [s.id, sim.metrics.count(`${s.id}.processed`)])),
+    });
+
+  // Fleet traffic: a vehicle reserves the whole lane to its next waypoint, so
+  // long lanes, few waypoints and idle vehicles parked on the through lanes
+  // keep vehicles waiting for each other, and the fleet looks busier and
+  // slower than the layout it stands for. Warned when vehicles were held up
+  // at least FLEET_BLOCKED_SHARE times per move (and FLEET_BLOCKED_MIN times).
+  const fleetIssues: string[] = [];
+  const fleetValues: Record<string, number> = {};
+  let fleetCount = 0;
+  for (const n of sim.nodes) {
+    if (!(n instanceof Fleet) || n.vehicles.length < 2) continue;
+    fleetCount++;
+    const moves = sim.metrics.count(`${n.id}.moves`);
+    const waits = sim.metrics.count(`${n.id}.blockedWaits`);
+    const untangles = sim.metrics.count(`${n.id}.untangles`);
+    fleetValues[`${n.id}.blockedWaits`] = waits;
+    fleetValues[`${n.id}.moves`] = moves;
+    if (waits >= FLEET_BLOCKED_MIN && waits >= FLEET_BLOCKED_SHARE * moves)
+      fleetIssues.push(`${n.id}: vehicles waited for a lane held by another ${waits.toLocaleString('en-US')} times in ${moves.toLocaleString('en-US')} moves${untangles ? `, and the fleet had to untangle ${untangles.toLocaleString('en-US')} times` : ''}`);
+  }
+  if (fleetCount)
+    out.push(
+      fleetIssues.length
+        ? {
+            name: 'fleet traffic',
+            status: 'warn',
+            detail: `${fleetIssues.join('; ')}. A vehicle reserves the whole lane to its next waypoint, so a long lane holds one vehicle at a time and an idle vehicle on a through lane stands in the way: busy shares and travel times are inflated by waiting. Put waypoints every few metres where vehicles follow or pass each other, and give idle vehicles "homes" off the through lanes.`,
+            values: fleetValues,
+          }
+        : { name: 'fleet traffic', status: 'pass', detail: 'Vehicles rarely waited for each other.', values: fleetValues },
     );
 
   // A station a track hands loads to should be at that track's end: loads jump

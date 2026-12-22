@@ -178,6 +178,10 @@ export function serveParticipant(participant: CosimParticipant, channel: LineCha
     opts.onError?.(message);
     reply({ id: isId(id) ? id : null, error: { code, message } });
   };
+  // Errors found before a call is run are answered in turn too, after the calls before them.
+  const failInTurn = (id: unknown, code: number, message: string) => {
+    queue = queue.then(() => fail(id, code, message));
+  };
   const num = (p: Record<string, unknown>, k: string, optional = false): number | undefined => {
     const v = p[k];
     if (v === undefined && optional) return undefined;
@@ -233,17 +237,17 @@ export function serveParticipant(participant: CosimParticipant, channel: LineCha
     try {
       msg = JSON.parse(line);
     } catch {
-      fail(null, RPC_ERRORS.parse, 'parse error: the line is not JSON');
+      failInTurn(null, RPC_ERRORS.parse, 'parse error: the line is not JSON');
       return;
     }
     if (!isObj(msg) || msg.jsonrpc !== '2.0' || typeof msg.method !== 'string' || (msg.id !== undefined && !isId(msg.id)) || (msg.params !== undefined && !isObj(msg.params))) {
-      fail(isObj(msg) ? msg.id : null, RPC_ERRORS.invalidRequest, 'invalid request: needs jsonrpc "2.0", a method name, an id (number or string) and params as an object');
+      failInTurn(isObj(msg) ? msg.id : null, RPC_ERRORS.invalidRequest, 'invalid request: needs jsonrpc "2.0", a method name, an id (number or string) and params as an object');
       return;
     }
     const { id, method } = msg;
     const params = (msg.params ?? {}) as Record<string, unknown>;
     if (!(COSIM_METHODS as readonly string[]).includes(method)) {
-      if (id !== undefined) fail(id, RPC_ERRORS.methodNotFound, `unknown method "${method.slice(0, 60)}"; methods: ${COSIM_METHODS.join(', ')}`);
+      if (id !== undefined) failInTurn(id, RPC_ERRORS.methodNotFound, `unknown method "${method.slice(0, 60)}"; methods: ${COSIM_METHODS.join(', ')}`);
       return;
     }
     queue = queue.then(async () => {

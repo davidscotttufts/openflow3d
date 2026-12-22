@@ -47,6 +47,9 @@ describe('toppleCheck (rule of thumb)', () => {
     expect(() => toppleCheck({ speed: 1, width: 0.3, height: 0.7, place: { kind: 'divert', angle: 120, contactTime: 0.2 } })).toThrow(/at most 90 degrees/);
     expect(() => toppleCheck({ speed: 1, width: 0.3, height: 0.7, place: { kind: 'slope' } as never })).toThrow(/place must be/);
     expect(() => new ToppleCheck('t', { place: curve, safety: 0 })).toThrow(/safety must be a number > 0/);
+    const t = new ToppleCheck('t', { place: curve });
+    expect(() => t.setValues({ speed: 1e308 })).toThrow(/"speed" must be from 0 to 100 \(m\/s\)/);
+    expect(() => t.setValues({ speed: 2 })).not.toThrow();
   });
 });
 

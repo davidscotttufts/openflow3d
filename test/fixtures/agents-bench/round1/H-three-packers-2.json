@@ -1,0 +1,103 @@
+{
+ "version": 1,
+ "name": "Three packing stations on shared infeed",
+ "seed": 1,
+ "duration": 7200,
+ "nodes": [
+  {
+   "type": "source",
+   "id": "cartons",
+   "output": "infeed",
+   "interval": {
+    "exp": 36
+   },
+   "load": {
+    "kind": "carton",
+    "dest": [
+     "pack1",
+     "pack2",
+     "pack3"
+    ]
+   }
+  },
+  {
+   "type": "track",
+   "id": "infeed",
+   "path": {
+    "start": [
+     0,
+     0,
+     0
+    ],
+    "segments": [
+     {
+      "straight": 15
+     }
+    ]
+   },
+   "exits": [
+    "pack1",
+    "pack2",
+    "pack3"
+   ]
+  },
+  {
+   "type": "station",
+   "id": "pack1",
+   "position": [
+    15,
+    0,
+    -2
+   ],
+   "processTime": {
+    "uniform": [
+     60,
+     120
+    ]
+   },
+   "operator": "none",
+   "capacity": 1,
+   "output": "done"
+  },
+  {
+   "type": "station",
+   "id": "pack2",
+   "position": [
+    15,
+    0,
+    0
+   ],
+   "processTime": {
+    "uniform": [
+     60,
+     120
+    ]
+   },
+   "operator": "none",
+   "capacity": 1,
+   "output": "done"
+  },
+  {
+   "type": "station",
+   "id": "pack3",
+   "position": [
+    15,
+    0,
+    2
+   ],
+   "processTime": {
+    "uniform": [
+     60,
+     120
+    ]
+   },
+   "operator": "none",
+   "capacity": 1,
+   "output": "done"
+  },
+  {
+   "type": "sink",
+   "id": "done"
+  }
+ ]
+}
