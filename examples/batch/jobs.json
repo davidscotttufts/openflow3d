@@ -1,0 +1,8 @@
+{
+  "description": "Three stations against five, ten seeds each, and a site with booked trucks. Run with: openflow3d batch examples/batch/jobs.json -o results",
+  "jobs": [
+    { "name": "three-stations", "scenario": "../scenarios/goods-to-person.json", "seeds": "1-10", "duration": 1800 },
+    { "name": "five-stations", "scenario": "../scenarios/goods-to-person-5-stations.json", "seeds": "1-10", "duration": 1800, "baseline": "three-stations" },
+    { "name": "truck-yard", "scenario": "../operations/truck-yard.json", "operations": "../operations/truck-yard-operations.json", "seeds": [1, 2, 3] }
+  ]
+}

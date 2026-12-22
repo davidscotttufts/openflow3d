@@ -108,6 +108,34 @@
       "types": "./dist/usd/index.d.ts",
       "import": "./dist/usd/index.js"
     },
+    "./bundle": {
+      "types": "./dist/bundle/index.d.ts",
+      "import": "./dist/bundle/index.js"
+    },
+    "./network": {
+      "types": "./dist/network/index.d.ts",
+      "import": "./dist/network/index.js"
+    },
+    "./network/worker": {
+      "types": "./dist/network/worker.d.ts",
+      "import": "./dist/network/worker.js"
+    },
+    "./kinematics": {
+      "types": "./dist/kinematics/index.d.ts",
+      "import": "./dist/kinematics/index.js"
+    },
+    "./interop": {
+      "types": "./dist/interop/index.d.ts",
+      "import": "./dist/interop/index.js"
+    },
+    "./compose": {
+      "types": "./dist/compose/index.d.ts",
+      "import": "./dist/compose/index.js"
+    },
+    "./sd": {
+      "types": "./dist/sd/index.d.ts",
+      "import": "./dist/sd/index.js"
+    },
     "./standalone/*": "./dist/standalone/*"
   },
   "files": [
@@ -124,10 +152,12 @@
     "./dist/core/policies.js",
     "./dist/core/learned.js",
     "./dist/operations/worker.js",
+    "./dist/network/worker.js",
     "./dist/standalone/*",
     "./src/core/policies.ts",
     "./src/core/learned.ts",
-    "./src/operations/worker.ts"
+    "./src/operations/worker.ts",
+    "./src/network/worker.ts"
   ],
   "scripts": {
     "build": "tsc -p tsconfig.build.json && node scripts/build-standalone.mjs",

@@ -50,6 +50,9 @@
     "AMR_BODY": [
       "VehicleBody"
     ],
+    "AnyDist": [
+      "Dist | { gamma: [number, number]; } | { weibull: [number, number]; } | { beta: [number, number, number, number]; } | { erlang: [number, number]; } | { empirical: number[]; smooth?: boolean; }"
+    ],
     "assertScenario": [
       "(input: unknown) => ScenarioSpec"
     ],
@@ -454,7 +457,8 @@
       "(a: Vec3, b: Vec3) => number"
     ],
     "distMean": [
-      "(d: Dist) => number"
+      "(d: Dist) => number",
+      "(d: AnyDist) => number"
     ],
     "DOCK_HEIGHT": [
       "1.2"
@@ -1370,7 +1374,8 @@
       "time: number"
     ],
     "sample": [
-      "(d: Dist, rng: Rng) => number"
+      "(d: Dist, rng: Rng) => number",
+      "(d: AnyDist, rng: Rng) => number"
     ],
     "SCENARIO_LIMITS": [
       "maxArcDegrees: 3600",
@@ -3009,8 +3014,50 @@
       "view?: ViewLike",
       "views?: { mode: ViewMode; label: string; }[]"
     ],
+    "defaultFlowSankeyStrings": [
+      "FlowSankeyStrings"
+    ],
     "defaultGanttStrings": [
       "GanttStrings"
+    ],
+    "FlowSankey": [
+      "(props: FlowSankeyProps) => JSX.Element"
+    ],
+    "FlowSankeyProps": [
+      "className?: string",
+      "flow: SankeyFlow",
+      "height?: number",
+      "iterations?: number",
+      "names?: Readonly<Record<string, string>>",
+      "nodePadding?: number",
+      "nodeWidth?: number",
+      "onSelect?: (what: { node: SankeyFlowNode; } | { link: SankeyFlowLink; }) => void",
+      "showTable?: boolean",
+      "strings?: Partial<FlowSankeyStrings>",
+      "style?: CSSProperties",
+      "theme?: \"light\" | \"dark\"",
+      "width?: number"
+    ],
+    "FlowSankeyStrings": [
+      "box: string",
+      "chart: string",
+      "count: (n: number) => string",
+      "empty: string",
+      "ended: string",
+      "in: string",
+      "keyboardHelp: string",
+      "left: string",
+      "link: (from: string, to: string, loads: string, share: string) => string",
+      "loads: string",
+      "locale: string",
+      "node: (name: string, into: string, on: string, ended: string, left: string) => string",
+      "other: string",
+      "out: string",
+      "showTable: string",
+      "source: string",
+      "summary: (boxes: number, loads: string, left: string) => string",
+      "target: string",
+      "title: string"
     ],
     "FlowViewContext": [
       "Context<ViewLike>"
@@ -4034,6 +4081,23 @@
     ]
   },
   "./data": {
+    "AnyFit": [
+      "aic: number",
+      "candidates: AnyFitCandidate[]",
+      "dist: AnyDist",
+      "ks: number",
+      "mean: number",
+      "n: number",
+      "p: number",
+      "sd: number",
+      "warnings: string[]"
+    ],
+    "AnyFitCandidate": [
+      "aic: number",
+      "dist: AnyDist",
+      "ks: number",
+      "p: number"
+    ],
     "AppliedEquipment": [
       "changes: string[]",
       "scenario: ScenarioSpec"
@@ -4136,6 +4200,9 @@
       "sd: number",
       "warnings: string[]"
     ],
+    "FIT_FAMILIES": [
+      "readonly FitFamily[]"
+    ],
     "FitCandidate": [
       "aic: number",
       "dist: Dist",
@@ -4143,7 +4210,33 @@
       "p: number"
     ],
     "fitDistribution": [
-      "(samples: readonly number[]) => Fit"
+      "(samples: readonly number[]) => Fit",
+      "(samples: readonly number[], opts: FitOptions) => AnyFit"
+    ],
+    "FitFamily": [
+      "\"exp\" | \"normal\" | \"lognormal\" | \"uniform\" | \"triangular\" | \"gamma\" | \"weibull\" | \"beta\" | \"erlang\" | \"empirical\""
+    ],
+    "FitOptions": [
+      "families?: readonly FitFamily[] | \"all\""
+    ],
+    "FlowGroupBy": [
+      "\"node\" | \"kind\" | \"zone\""
+    ],
+    "flowSankey": [
+      "(input: FlowSankeyInput, options?: FlowSankeyOptions) => SankeyFlow"
+    ],
+    "FlowSankeyInput": [
+      "Simulation | readonly LogEvent[] | { sim: Simulation; built?: Pick<BuiltScenario, \"spec\">; }"
+    ],
+    "FlowSankeyOptions": [
+      "exits?: readonly string[]",
+      "from?: number",
+      "groupBy?: FlowGroupBy",
+      "kinds?: Readonly<Record<string, string>>",
+      "loadKinds?: readonly string[]",
+      "threshold?: number",
+      "to?: number",
+      "zones?: Readonly<Record<string, readonly string[]>>"
     ],
     "forecast": [
       "(scenario: unknown, state?: ObservedState, opts?: ForecastOptions) => Forecast"
@@ -4211,6 +4304,70 @@
     "readEventLog": [
       "(text: string) => LogEvent[]"
     ],
+    "SANKEY_OTHER": [
+      "\"other\""
+    ],
+    "SankeyFlow": [
+      "from: number",
+      "groupBy: FlowGroupBy",
+      "left: number",
+      "links: SankeyFlowLink[]",
+      "loads: number",
+      "nodes: SankeyFlowNode[]",
+      "to: number"
+    ],
+    "SankeyFlowLink": [
+      "source: string",
+      "target: string",
+      "value: number"
+    ],
+    "SankeyFlowNode": [
+      "arrived: number",
+      "ended: number",
+      "id: string",
+      "in: number",
+      "left: number",
+      "members?: string[]",
+      "out: number",
+      "started: number"
+    ],
+    "sankeyLayout": [
+      "(flow: Pick<SankeyFlow, \"nodes\" | \"links\">, options?: SankeyLayoutOptions) => SankeyLayout"
+    ],
+    "SankeyLayout": [
+      "columns: number",
+      "crossings: number",
+      "height: number",
+      "links: SankeyLayoutLink[]",
+      "nodes: SankeyLayoutNode[]",
+      "width: number"
+    ],
+    "SankeyLayoutLink": [
+      "back: boolean",
+      "path: string",
+      "source: string",
+      "target: string",
+      "value: number",
+      "width: number",
+      "y0: number",
+      "y1: number"
+    ],
+    "SankeyLayoutNode": [
+      "column: number",
+      "id: string",
+      "value: number",
+      "x0: number",
+      "x1: number",
+      "y0: number",
+      "y1: number"
+    ],
+    "SankeyLayoutOptions": [
+      "height?: number",
+      "iterations?: number",
+      "nodePadding?: number",
+      "nodeWidth?: number",
+      "width?: number"
+    ],
     "ShadowOptions": [
       "h?: number",
       "k?: number"
@@ -4254,6 +4411,9 @@
     ]
   },
   "./synth": {
+    "applyRandomisation": [
+      "(view: FlowView, params: FrameParams) => () => void"
+    ],
     "cocoDataset": [
       "(frames: readonly LabelledFrame[], description?: string) => CocoDataset"
     ],
@@ -4262,6 +4422,33 @@
       "categories: { id: number; name: string; }[]",
       "images: { id: number; file_name: string; width: number; height: number; }[]",
       "info: { description: string; version: string; }"
+    ],
+    "CocoRle": [
+      "counts: string | number[]",
+      "size: [number, number]"
+    ],
+    "colourTemperature": [
+      "(kelvin: number) => [number, number, number]"
+    ],
+    "compressCoco": [
+      "(dataset: CocoDataset) => CompressedCocoDataset"
+    ],
+    "CompressedCocoDataset": [
+      "annotations: (Omit<{ id: number; image_id: number; category_id: number; bbox: number[]; area: number; iscrowd: 0; segmentation: { size: [number, number]; counts: number[]; }; attributes?: Record<string, unknown>; }, \"segmentation\"> & { segmentation: CocoRle & { counts: string; }; })[]",
+      "categories: { id: number; name: string; }[]",
+      "images: { id: number; file_name: string; width: number; height: number; }[]",
+      "info: { description: string; version: string; }"
+    ],
+    "encodePng": [
+      "(image: PngImage, opts?: { deflate?: (data: Uint8Array) => Uint8Array; }) => Uint8Array"
+    ],
+    "FrameParams": [
+      "camera?: { position: [number, number, number]; target: [number, number, number]; roll: number; fov: number | null; }",
+      "distractors?: { shape: \"box\" | \"cylinder\" | \"sphere\"; position: [number, number, number]; size: [number, number, number]; yaw: number; colour: [number, number, number]; roughness: number; }[]",
+      "frame: number",
+      "lights?: { existingScale: number; added: { azimuth: number; elevation: number; direction: [number, number, number]; intensity: number; kelvin: number; colour: [number, number, number]; }[]; }",
+      "materials?: { loads: { hue: number; saturation: number; lightness: number; roughness: number; }[]; equipment: { hue: number; saturation: number; lightness: number; roughness: number; }[]; }",
+      "seed: number"
     ],
     "idColour": [
       "(n: number) => [number, number, number]"
@@ -4281,17 +4468,108 @@
       "objects: (MaskRegion & { category: string; extra?: Record<string, unknown>; })[]",
       "width: number"
     ],
+    "maskFromRle": [
+      "(rle: CocoRle) => Uint8Array"
+    ],
     "MaskRegion": [
       "area: number",
       "bbox: [number, number, number, number]",
       "id: number",
       "rle: { size: [number, number]; counts: number[]; }"
     ],
+    "MaterialJitter": [
+      "hue?: number",
+      "lightness?: number",
+      "roughness?: number",
+      "saturation?: number"
+    ],
+    "PngImage": [
+      "bitDepth: 8 | 16",
+      "channels: 1 | 3 | 4",
+      "data: Uint8Array<ArrayBuffer> | Uint16Array<ArrayBuffer>",
+      "height: number",
+      "width: number"
+    ],
+    "quantiseDepth": [
+      "(depth: Float32Array, scale?: number) => { data: Uint16Array; clipped: number; }"
+    ],
+    "randomiseFrame": [
+      "(spec: RandomiseSpec, seed: number, frame: number, materialCounts?: { loads: number; equipment: number; }) => FrameParams"
+    ],
+    "RandomiseSpec": [
+      "camera?: { volume: Volume; target: Volume; roll?: number; fov?: Range; }",
+      "distractors?: { count: Range; volume: Volume; size?: Range; shapes?: (\"box\" | \"cylinder\" | \"sphere\")[]; }",
+      "lights?: { count?: Range; intensity?: Range; kelvin?: Range; elevation?: Range; azimuth?: Range; existing?: Range; }",
+      "materials?: { loads?: MaterialJitter; equipment?: MaterialJitter; }"
+    ],
     "regionsFromIds": [
       "(pixels: Uint8Array, width: number, height: number, opts?: { bottomUp?: boolean; minArea?: number; }) => MaskRegion[]"
     ],
     "renderIdPass": [
       "(view: FlowView, opts?: IdPassOptions) => { labels: LabelledFrame[\"objects\"]; width: number; height: number; pixels: Uint8Array; }"
+    ],
+    "renderSynthFrame": [
+      "(view: FlowView, opts?: SynthFrameOptions) => SynthFrame"
+    ],
+    "rleArea": [
+      "(rle: CocoRle) => number"
+    ],
+    "rleCompress": [
+      "(counts: readonly number[]) => string"
+    ],
+    "rleDecompress": [
+      "(s: string) => number[]"
+    ],
+    "rleFromMask": [
+      "(mask: Uint8Array, width: number, height: number) => CocoRle & { counts: string; }"
+    ],
+    "SynthFrame": [
+      "depth16: Uint16Array<ArrayBuffer>",
+      "depth: Float32Array<ArrayBuffer>",
+      "height: number",
+      "metadata: SynthFrameMetadata",
+      "objects: SynthObject[]",
+      "rgb: Uint8Array<ArrayBuffer>",
+      "semantic: Uint8Array<ArrayBuffer> | Uint16Array<ArrayBuffer>",
+      "width: number"
+    ],
+    "synthFrameFiles": [
+      "(frame: SynthFrame, opts?: { name?: string; deflate?: (data: Uint8Array) => Uint8Array; }) => Record<string, Uint8Array>"
+    ],
+    "SynthFrameMetadata": [
+      "camera: { projection: \"perspective\" | \"orthographic\"; position: [number, number, number]; quaternion: [number, number, number, number]; fov: number | null; near: number; far: number; intrinsics: { fx: number; fy: number; cx: number; cy: number; } | null; }",
+      "depth: { encoding: \"png16\"; kind: \"planar\"; unit: \"m\"; scale: number; nothing: 0; max: number; clipped: number; }",
+      "filters: { minArea: number; minVisibility: number; dropped: { id: number; area: number; visibility: number; }[]; }",
+      "format: \"openflow3d-synth-frame\"",
+      "frame: number",
+      "height: number",
+      "objects: { id: number; category: string; area: number; bbox: [number, number, number, number]; visibility: number; inFrame: number; segmentation: CocoRle & { counts: string; }; }[]",
+      "randomisation: FrameParams",
+      "seed: number",
+      "semantic: { classes: string[]; bitDepth: 8 | 16; }",
+      "time: number",
+      "version: 1",
+      "width: number"
+    ],
+    "SynthFrameOptions": [
+      "category?: (load: Load) => string",
+      "classes?: string[]",
+      "depthScale?: number",
+      "frame?: number",
+      "minArea?: number",
+      "minVisibility?: number",
+      "params?: FrameParams",
+      "randomise?: RandomiseSpec",
+      "rgb?: boolean",
+      "seed?: number",
+      "time?: number"
+    ],
+    "SynthObject": [
+      "MaskRegion & { category: string; extra?: Record<string, unknown>; } & { visibility: number; inFrame: number; }"
+    ],
+    "Volume": [
+      "max: Vec",
+      "min: Vec"
     ]
   },
   "./live": {
@@ -5128,7 +5406,7 @@
       "path: string"
     ],
     "EnergyKind": [
-      "\"lift\" | \"shuttle\" | \"sorter\" | \"station\" | \"workstation\" | \"palletizer\" | \"dock\" | \"person\" | \"vehicle\" | \"conveyor\" | \"other\""
+      "\"lift\" | \"shuttle\" | \"sorter\" | \"station\" | \"workstation\" | \"palletizer\" | \"dock\" | \"person\" | \"vehicle\" | \"other\" | \"conveyor\""
     ],
     "EnergyMeter": [
       "new (sim: Simulation, opts?: RecordEnergyOptions) => EnergyMeter",
@@ -6548,6 +6826,7 @@
     ],
     "AppointmentSpec": [
       "at: number",
+      "delay?: number",
       "direction?: \"both\" | \"inbound\" | \"outbound\"",
       "doors?: string[]",
       "id?: string",
@@ -6564,6 +6843,11 @@
     "BatterySwap": [
       "spares?: number",
       "time: number"
+    ],
+    "BeforeAfter": [
+      "after: Summary",
+      "before: Summary",
+      "diff: Summary"
     ],
     "buildOperations": [
       "(sim: Simulation, scenario: unknown, operations: unknown, options?: OperationsBuildOptions) => BuiltOperations"
@@ -6594,7 +6878,7 @@
       "share: number"
     ],
     "Change": [
-      "{ add: string; count?: number; from?: number; to?: number; } | { out: string; from?: number; to?: number; reason?: string; } | { shift: string; by: number; } | { hours: string; shifts: [number, number][]; } | { truck: string; at?: number; leaveBy?: number; doors?: string[]; cancel?: boolean; }"
+      "{ add: string; count?: number; from?: number; to?: number; } | { out: string; from?: number; to?: number; reason?: string; } | { shift: string; by: number; } | { hours: string; shifts: [number, number][]; } | { truck: string; at?: number; leaveBy?: number; doors?: string[]; cancel?: boolean; } | { truck: string; delay?: number; arrives?: number; doors?: string[]; }"
     ],
     "ChangeResult": [
       "differences: PairedDifference[]",
@@ -6622,6 +6906,84 @@
     ],
     "defaultHandoverStrings": [
       "HandoverStrings"
+    ],
+    "DelayedTruck": [
+      "arrived: BeforeAfter",
+      "at: string",
+      "booked: number",
+      "came: number",
+      "comes?: { before: number; after: number; }",
+      "doors: { before: Record<string, number>; after: Record<string, number>; }",
+      "due?: number",
+      "late: { before: Chance; after: Chance; }",
+      "leaveBy?: number",
+      "left: BeforeAfter",
+      "noShows?: { before: number; after: number; }",
+      "truck: string"
+    ],
+    "DelayFix": [
+      "back: boolean",
+      "change: Change",
+      "kind: \"door\" | \"earlier\" | \"later\" | \"more\"",
+      "late: Chance",
+      "othersLate: { before: number; delayed: number; after: number; }"
+    ],
+    "delayImpact": [
+      "(scenario: unknown, operations: unknown, opts: DelayImpactOptions) => DelayImpact"
+    ],
+    "DelayImpact": [
+      "chain: KnockOn[]",
+      "change: Change",
+      "delayed: DelayedTruck",
+      "departures: DepartureImpact[]",
+      "doors: DoorImpact[]",
+      "duration: number",
+      "figures: PairedDifference[]",
+      "fix?: DelayFix",
+      "fixes: DelayFix[]",
+      "orders?: OrdersImpact",
+      "pushed: string[]",
+      "seeds: number[]",
+      "summary: string[]",
+      "teams: TeamImpact[]",
+      "tried: Change[]",
+      "truck: string",
+      "waited: DoorWait[]"
+    ],
+    "DelayImpactOptions": [
+      "arrives?: number",
+      "delay?: number",
+      "duration?: number",
+      "fixes?: boolean",
+      "level?: number",
+      "seeds?: readonly number[]",
+      "truck: string"
+    ],
+    "DelayOptions": [
+      "arrives?: number",
+      "delay?: number",
+      "truck: string"
+    ],
+    "delayTimelines": [
+      "(scenario: unknown, operations: unknown, opts: DelayTimelinesOptions) => { before: Timeline<BuiltOperations>; after: Timeline<BuiltOperations>; seed: number; }"
+    ],
+    "DelayTimelinesOptions": [
+      "activities?: boolean | RecordActivitiesOptions",
+      "arrives?: number",
+      "delay?: number",
+      "floor?: boolean | RecordFloorOptions",
+      "seed?: number",
+      "truck: string"
+    ],
+    "DepartureImpact": [
+      "at: string",
+      "booked: number",
+      "late: { before: Chance; after: Chance; }",
+      "leaveBy?: number",
+      "left: BeforeAfter",
+      "pushed: number",
+      "runs: number",
+      "truck: string"
     ],
     "Details": [
       "TruckDetails | OrderDetails | WorkerDetails"
@@ -6689,6 +7051,11 @@
       "reason?: string",
       "to: number"
     ],
+    "DoorImpact": [
+      "busy: PairedDifference",
+      "delayed: { before: number; after: number; }",
+      "door: string"
+    ],
     "DoorPlan": [
       "complete?: (truck: string, seconds: number) => boolean",
       "finished: (visit: TruckVisit, waiting: number) => boolean | undefined",
@@ -6724,6 +7091,14 @@
     ],
     "DoorStatus": [
       "\"loading\" | \"unloading\" | \"blocked\" | \"down\" | \"closed\" | \"ready\" | \"free\" | \"booked\" | \"arriving\" | \"leaving\""
+    ],
+    "DoorWait": [
+      "after: { runs: number; mean: number; }",
+      "at?: string",
+      "before: { runs: number; mean: number; }",
+      "door?: string",
+      "new: number",
+      "truck: string"
     ],
     "findProblems": [
       "(scenario: unknown, operations?: unknown, opts?: FindProblemsOptions) => Problems"
@@ -6909,6 +7284,13 @@
     "InspectedStep": [
       "step: S",
       "t?: number"
+    ],
+    "KnockOn": [
+      "by: string",
+      "door: string",
+      "later: number",
+      "runs: number",
+      "truck: string"
     ],
     "LateCause": [
       "{ what: \"truck\"; truck: string; door: string; seconds: number; } | { what: \"closed\"; door: string; seconds: number; reason: string; } | { what: \"down\"; door: string; seconds: number; } | { what: \"full\"; place: string; seconds: number; } | { what: \"order\"; order: string; placed: number; released?: number; picked?: number; staged?: number; loaded?: number; } | { what: \"team\"; team: string; seconds: number; }"
@@ -7150,6 +7532,21 @@
       "now: Record<OrderStage, number>",
       "plan: string",
       "total: number"
+    ],
+    "OrdersImpact": [
+      "late: PairedDifference",
+      "lines: PairedDifference",
+      "missed: PairedDifference",
+      "slipped: OrderSlip[]"
+    ],
+    "OrderSlip": [
+      "late: { before: number; after: number; }",
+      "lines: number",
+      "missed: { before: number; after: number; }",
+      "order: string",
+      "promised: string",
+      "shipBy: number",
+      "truck?: string"
     ],
     "OrderStage": [
       "\"planned\" | \"released\" | \"picked\" | \"staged\" | \"loaded\" | \"shipped\""
@@ -7505,6 +7902,11 @@
     "sweepSite": [
       "(site: Site, vars: readonly DecisionVariable[], candidates: readonly (readonly number[] | Record<string, unknown>)[], opts?: EvaluateOptions) => Evaluation[]"
     ],
+    "TeamImpact": [
+      "kind: \"fleet\" | \"crew\"",
+      "team: string",
+      "wait: PairedDifference"
+    ],
     "Truck": [
       "booking?: TruckAppointment",
       "onLeft?: (visit: TruckVisit) => void",
@@ -7512,6 +7914,7 @@
     ],
     "TruckAppointment": [
       "at: number",
+      "delay?: number",
       "direction?: \"both\" | \"inbound\" | \"outbound\"",
       "doors?: readonly string[]",
       "id?: string",
@@ -7730,6 +8133,9 @@
     "CheckResult": [
       "{ readonly [x: number]: PointMark; }"
     ],
+    "defaultDelayImpactStrings": [
+      "DelayImpactStrings"
+    ],
     "defaultDoorBoardStrings": [
       "DoorBoardStrings"
     ],
@@ -7756,6 +8162,62 @@
     ],
     "defaultTruckListsStrings": [
       "TruckListsStrings"
+    ],
+    "DelayImpact": [
+      "(props: DelayImpactProps) => JSX.Element"
+    ],
+    "DelayImpactProps": [
+      "after?: DelaySide",
+      "before?: DelaySide",
+      "className?: string",
+      "formatTime?: (t: number) => string",
+      "impact: Impact",
+      "onSelect?: (truck: string) => void",
+      "strings?: Partial<DelayImpactStrings>",
+      "style?: CSSProperties",
+      "top?: number"
+    ],
+    "DelayImpactStrings": [
+      "asItIs: string",
+      "busy: string",
+      "chance: (c: number) => string",
+      "delayed: (truck: string) => string",
+      "difference: string",
+      "door: string",
+      "doors: string",
+      "fix: string",
+      "fixLine: (change: string, before: number, delayed: number, after: number) => string",
+      "goesOn: string",
+      "itself: string",
+      "late: string",
+      "lateRuns: string",
+      "leaveBy: string",
+      "leaves: string",
+      "lines: string",
+      "meanWait: string",
+      "missedRuns: string",
+      "more: (n: number) => string",
+      "noFix: (tried: number) => string",
+      "noTruck: string",
+      "onlyWithDelay: (runs: number) => string",
+      "order: string",
+      "orders: string",
+      "ordersLate: (before: number, after: number) => string",
+      "pushed: string",
+      "runs: string",
+      "schedule: string",
+      "shift: (seconds: number) => string",
+      "shipBy: string",
+      "there: (truck: string) => string",
+      "title: (truck: string) => string",
+      "truck: string",
+      "waitFor: (team: string) => string",
+      "waited: string",
+      "work: string"
+    ],
+    "DelaySide": [
+      "site: Site",
+      "view?: FlowView | ViewLike"
     ],
     "DoorBoard": [
       "(props: DoorBoardProps) => JSX.Element"
@@ -7990,7 +8452,7 @@
     ],
     "TruckListsProps": [
       "className?: string",
-      "forecast?: readonly Pick<TruckForecast, \"at\" | \"late\" | \"id\">[]",
+      "forecast?: readonly Pick<TruckForecast, \"id\" | \"at\" | \"late\">[]",
       "formatTime?: (t: number) => string",
       "keep?: number",
       "onSelect?: (truck: TruckState) => void",
@@ -8079,6 +8541,9 @@
     ],
     "LabelText": [
       "(details: Details) => string"
+    ],
+    "linkViews": [
+      "(lead: FlowView, other: FlowView, opts?: { camera?: boolean; drift?: number; }) => () => void"
     ],
     "pickAreaRenderer": [
       "EquipmentRenderer"
@@ -8790,6 +9255,1173 @@
     ],
     "USDZ_ALIGN": [
       "64"
+    ]
+  },
+  "./bundle": {
+    "BUNDLE_FILE_KINDS": [
+      "readonly BundleFileKind[]"
+    ],
+    "BUNDLE_FORMAT": [
+      "\"openflow3d.bundle/1\""
+    ],
+    "BUNDLE_LIMITS": [
+      "Readonly<{ maxFiles: 64; maxFileChars: number; maxTotalChars: number; maxText: 500; minIterations: 600000; maxIterations: 10000000; minPassphrase: 10; }>"
+    ],
+    "BundleEncryption": [
+      "true | { key: string; } | { passphrase: string; iterations?: number; }"
+    ],
+    "BundleError": [
+      "new (code: BundleErrorCode, message: string) => BundleError",
+      "code: BundleErrorCode",
+      "message: string",
+      "name: string",
+      "stack?: string"
+    ],
+    "BundleErrorCode": [
+      "\"invalid\" | \"unsupported\" | \"tampered\" | \"untrusted\" | \"wrong-key\" | \"wrong-passphrase\" | \"key-needed\" | \"no-ed25519\""
+    ],
+    "BundleFileInput": [
+      "content: unknown",
+      "kind?: BundleFileKind",
+      "name: string"
+    ],
+    "BundleFileKind": [
+      "\"scenario\" | \"operations\" | \"other\" | \"assets\""
+    ],
+    "bundleInfo": [
+      "(bundle: unknown) => BundleInfo"
+    ],
+    "BundleInfo": [
+      "encrypted: boolean",
+      "keyFrom?: \"key\" | \"passphrase\"",
+      "meta: BundleMeta",
+      "signer: { keyId: string; publicKey: string; }"
+    ],
+    "bundleJsonSchema": [
+      "Record<string, unknown>"
+    ],
+    "BundleManifestEntry": [
+      "chars: number",
+      "kind: BundleFileKind",
+      "name: string",
+      "sha256: string"
+    ],
+    "BundleMeta": [
+      "author?: string",
+      "created: string",
+      "engine: string",
+      "files: BundleManifestEntry[]",
+      "title: string",
+      "version?: string"
+    ],
+    "BundleSignature": [
+      "algorithm: \"Ed25519\"",
+      "keyId: string",
+      "publicKey: string",
+      "value: string"
+    ],
+    "bundleSigningText": [
+      "(bundle: Pick<ModelBundle, \"format\" | \"meta\" | \"payload\">) => string"
+    ],
+    "BundleTamperedError": [
+      "new (message: string) => BundleTamperedError",
+      "code: BundleErrorCode",
+      "message: string",
+      "name: string",
+      "stack?: string"
+    ],
+    "BundleUntrustedError": [
+      "new (message: string) => BundleUntrustedError",
+      "code: BundleErrorCode",
+      "message: string",
+      "name: string",
+      "stack?: string"
+    ],
+    "BundleVersionError": [
+      "new (message: string) => BundleVersionError",
+      "code: BundleErrorCode",
+      "message: string",
+      "name: string",
+      "stack?: string"
+    ],
+    "BundleWrongKeyError": [
+      "new (code: \"wrong-key\" | \"wrong-passphrase\", message: string) => BundleWrongKeyError",
+      "code: BundleErrorCode",
+      "message: string",
+      "name: string",
+      "stack?: string"
+    ],
+    "checkBundle": [
+      "(input: unknown) => ModelBundle"
+    ],
+    "createBundle": [
+      "(files: readonly BundleFileInput[], options: CreateBundleOptions) => Promise<CreatedBundle>"
+    ],
+    "CreateBundleOptions": [
+      "author?: string",
+      "check?: boolean",
+      "created?: string | Date",
+      "encrypt?: false | BundleEncryption",
+      "sign: SigningKeys",
+      "title?: string",
+      "version?: string"
+    ],
+    "CreatedBundle": [
+      "bundle: ModelBundle",
+      "key?: string"
+    ],
+    "EncryptedPayload": [
+      "data: string",
+      "encryption: \"aes-256-gcm\"",
+      "iv: string",
+      "kdf?: { name: \"PBKDF2-SHA256\"; iterations: number; salt: string; }",
+      "keyFrom: \"key\" | \"passphrase\""
+    ],
+    "generateBundleKey": [
+      "() => string"
+    ],
+    "generateSigningKeys": [
+      "(options?: { owner?: string; }) => Promise<SigningKeys>"
+    ],
+    "KEY_FORMAT": [
+      "\"openflow3d.key/1\""
+    ],
+    "ModelBundle": [
+      "$schema?: string",
+      "format: \"openflow3d.bundle/1\"",
+      "meta: BundleMeta",
+      "payload: EncryptedPayload | PlainPayload",
+      "signature: BundleSignature"
+    ],
+    "openBundle": [
+      "(bundle: unknown, options: OpenBundleOptions) => Promise<OpenedBundle>"
+    ],
+    "OpenBundleOptions": [
+      "key?: string",
+      "passphrase?: string",
+      "trustedKeys: readonly TrustedKey[]"
+    ],
+    "OpenedBundle": [
+      "assets?: unknown",
+      "encrypted: boolean",
+      "files: OpenedBundleFile[]",
+      "keyFrom?: \"key\" | \"passphrase\"",
+      "meta: BundleMeta",
+      "operations?: unknown",
+      "scenario?: unknown",
+      "signer: { keyId: string; publicKey: string; }"
+    ],
+    "OpenedBundleFile": [
+      "content: string",
+      "kind: BundleFileKind",
+      "name: string",
+      "sha256: string"
+    ],
+    "PlainPayload": [
+      "encryption: \"none\"",
+      "files: Record<string, string>"
+    ],
+    "publicKeyFile": [
+      "(keys: SigningKeys | PublicKeyFile) => PublicKeyFile"
+    ],
+    "PublicKeyFile": [
+      "format: \"openflow3d.key/1\"",
+      "keyId: string",
+      "owner?: string",
+      "publicKey: string",
+      "type: \"ed25519-public\""
+    ],
+    "SigningKeys": [
+      "format: \"openflow3d.key/1\"",
+      "keyId: string",
+      "owner?: string",
+      "privateKey: string",
+      "publicKey: string",
+      "type: \"ed25519-private\""
+    ],
+    "TrustedKey": [
+      "string | SigningKeys | PublicKeyFile"
+    ],
+    "verifyBundle": [
+      "(bundle: unknown, options: VerifyBundleOptions) => Promise<BundleInfo>"
+    ],
+    "VerifyBundleOptions": [
+      "trustedKeys: readonly TrustedKey[]"
+    ]
+  },
+  "./network": {
+    "CapacityBand": [
+      "costPerUnitFrom: number",
+      "costPerUnitTo: number",
+      "headcount: number",
+      "labourHoursPerHour: number",
+      "option: string",
+      "throughputTo: number",
+      "volumeFrom: number",
+      "volumeTo: number"
+    ],
+    "capacityCurve": [
+      "(site: CurveSite, opts: CapacityCurveOptions) => Promise<CapacityCurveResult>"
+    ],
+    "capacityCurveCsv": [
+      "(curve: CapacityCurveResult | CapacityCurveFile, opts?: { metadata?: boolean; }) => string"
+    ],
+    "CapacityCurveError": [
+      "new (issues: string[]) => CapacityCurveError",
+      "issues: string[]",
+      "message: string",
+      "name: string",
+      "stack?: string"
+    ],
+    "capacityCurveFile": [
+      "(curve: CapacityCurveResult) => CapacityCurveFile"
+    ],
+    "CapacityCurveFile": [
+      "$schema?: string",
+      "bands: CapacityBand[]",
+      "capacityCurve: 1",
+      "metadata: CurveMetadata",
+      "rows: CapacityRow[]"
+    ],
+    "capacityCurveJson": [
+      "(curve: CapacityCurveResult | CapacityCurveFile) => string"
+    ],
+    "capacityCurveJsonSchema": [
+      "$id: \"https://davidscotttufts.github.io/openflow3d/schema/capacity-curve-v1.json\"",
+      "$schema: \"http://json-schema.org/draft-07/schema#\"",
+      "additionalProperties: false",
+      "description: \"Throughput, service level, lead time, labour and cost of one building over offered volume and staffing, for network-planning tools. See docs/network.md.\"",
+      "properties: { readonly $schema: { readonly type: \"string\"; }; readonly capacityCurve: { readonly const: 1; readonly description: \"Format version.\"; }; readonly metadata: { readonly type: \"object\"; readonly additionalProperties: false; readonly required: readonly [\"engine\", \"engineVersion\", \"scenarioDigest\", \"operationsDigest\", \"name\", \"unit\", \"seeds\", \"duration\", \"warmup\", \"level\", \"keepUp\", \"targetTime\", \"serviceLevel\", \"leadTime\", \"demand\", \"mix\", \"staff\", \"shifts\", \"costs\", \"assumptions\"]; readonly properties: { readonly engine: { readonly const: \"openflow3d\"; }; readonly engineVersion: { readonly type: \"string\"; }; readonly scenarioDigest: { readonly description: \"SHA-256 of the scenario as canonical JSON.\"; readonly type: \"string\"; }; readonly operationsDigest: { readonly type: readonly [\"string\", \"null\"]; }; readonly name: { readonly type: readonly [\"string\", \"null\"]; }; readonly unit: { readonly description: \"What is counted: \\\"order\\\", \\\"load\\\", or the name given.\"; readonly type: \"string\"; }; readonly seeds: { readonly type: \"array\"; readonly items: { readonly type: \"integer\"; readonly minimum: 0; }; }; readonly duration: { readonly type: \"number\"; }; readonly warmup: { readonly type: \"number\"; }; readonly level: { readonly enum: readonly [0.9, 0.95, 0.99]; }; readonly keepUp: { readonly type: \"number\"; }; readonly targetTime: { readonly description: \"Seconds a unit should be done within.\"; readonly type: \"number\"; }; readonly serviceLevel: { readonly description: \"Share within targetTime that counts as meeting service.\"; readonly type: \"number\"; }; readonly leadTime: { readonly type: \"array\"; readonly items: { readonly type: \"string\"; }; }; readonly demand: { readonly type: \"array\"; readonly items: { readonly type: \"object\"; readonly additionalProperties: false; readonly required: readonly [\"id\", \"kind\", \"baseline\", \"scaled\"]; readonly properties: { readonly id: { readonly type: \"string\"; }; readonly kind: { readonly type: \"string\"; }; readonly baseline: { readonly type: \"number\"; }; readonly scaled: { readonly type: \"boolean\"; }; }; }; }; readonly mix: { readonly type: readonly [\"object\", \"null\"]; readonly additionalProperties: { readonly type: \"number\"; }; }; readonly staff: { readonly type: \"array\"; readonly items: { readonly type: \"object\"; readonly additionalProperties: false; readonly required: readonly [\"id\", \"type\"]; readonly properties: { readonly id: { readonly type: \"string\"; }; readonly type: { readonly enum: readonly [\"crew\", \"station\"]; }; }; }; }; readonly shifts: { readonly type: readonly [\"array\", \"null\"]; readonly items: { readonly type: \"object\"; readonly additionalProperties: false; readonly required: readonly [\"name\", \"shifts\"]; readonly properties: { readonly name: { readonly type: \"string\"; }; readonly shifts: { readonly type: \"array\"; readonly items: { readonly type: \"array\"; readonly items: { readonly type: \"number\"; }; }; }; }; }; }; readonly costs: { readonly type: readonly [\"object\", \"null\"]; readonly additionalProperties: false; readonly required: readonly [\"labourPerHour\", \"source\"]; readonly description: \"Cost inputs as the user gave them: not figures of the model.\"; readonly properties: { readonly labourPerHour: { readonly type: readonly [\"number\", \"object\"]; readonly additionalProperties: { readonly type: \"number\"; }; }; readonly fixedPerHour: { readonly type: \"number\"; }; readonly currency: { readonly type: \"string\"; }; readonly source: { readonly const: \"input\"; }; }; }; readonly assumptions: { readonly type: \"array\"; readonly items: { readonly type: \"string\"; }; }; }; }; readonly rows: { readonly type: \"array\"; readonly items: { readonly type: \"object\"; readonly additionalProperties: false; readonly required: readonly [\"option\", \"staffing\", \"shift\", \"headcount\", \"volume\", \"throughput\", \"throughputLow\", \"throughputHigh\", \"serviceLevel\", \"serviceLevelLow\", \"serviceLevelHigh\", \"leadTimeMean\", \"leadTimeP95\", \"bindingResource\", \"bindingUtilisation\", \"labourHoursPerHour\", \"labourCostPerHour\", \"fixedCostPerHour\", \"costPerHour\", \"costPerUnit\", \"costPerUnitLow\", \"costPerUnitHigh\", \"keepsUp\", \"meetsService\", \"feasible\", \"envelope\", \"knee\", \"optionBinding\"]; readonly properties: { readonly option: { readonly description: \"Staffing option: \\\"pickers=4\\\", with \\\" @ <shift pattern>\\\" when there is one.\"; readonly type: \"string\"; }; readonly staffing: { readonly description: \"People per staffed crew or station: \\\"pickers=4,packers=2\\\".\"; readonly type: \"string\"; }; readonly shift: { readonly description: \"Shift pattern name, or null for the crews' own shifts.\"; readonly type: readonly [\"string\", \"null\"]; }; readonly headcount: { readonly type: \"integer\"; readonly minimum: 1; readonly description: \"People in the staffed crews and stations together.\"; }; readonly volume: { readonly exclusiveMinimum: 0; readonly description: \"Offered volume, units per hour.\"; readonly type: \"number\"; }; readonly throughput: { readonly minimum: 0; readonly description: \"Mean units finished per hour over the seeds.\"; readonly type: \"number\"; }; readonly throughputLow: { readonly description: \"Lower end of its confidence interval (null with one seed).\"; readonly type: readonly [\"number\", \"null\"]; }; readonly throughputHigh: { readonly type: readonly [\"number\", \"null\"]; }; readonly serviceLevel: { readonly minimum: 0; readonly maximum: 1; readonly description: \"Mean share of units finished within the target time.\"; readonly type: \"number\"; }; readonly serviceLevelLow: { readonly type: readonly [\"number\", \"null\"]; }; readonly serviceLevelHigh: { readonly type: readonly [\"number\", \"null\"]; }; readonly leadTimeMean: { readonly description: \"Mean lead time, seconds (null when nothing finished).\"; readonly type: readonly [\"number\", \"null\"]; }; readonly leadTimeP95: { readonly description: \"95th percentile of lead time, seconds, averaged over the seeds.\"; readonly type: readonly [\"number\", \"null\"]; }; readonly bindingResource: { readonly description: \"The busiest resource at this point.\"; readonly type: readonly [\"string\", \"null\"]; }; readonly bindingUtilisation: { readonly minimum: 0; readonly maximum: 1; readonly type: \"number\"; }; readonly labourHoursPerHour: { readonly minimum: 0; readonly description: \"Paid hours of the staffed people per hour of operation.\"; readonly type: \"number\"; }; readonly labourCostPerHour: { readonly description: \"From the cost inputs; null without them.\"; readonly type: readonly [\"number\", \"null\"]; }; readonly fixedCostPerHour: { readonly type: readonly [\"number\", \"null\"]; }; readonly costPerHour: { readonly type: readonly [\"number\", \"null\"]; }; readonly costPerUnit: { readonly description: \"Mean over the seeds of cost over units finished.\"; readonly type: readonly [\"number\", \"null\"]; }; readonly costPerUnitLow: { readonly type: readonly [\"number\", \"null\"]; }; readonly costPerUnitHigh: { readonly type: readonly [\"number\", \"null\"]; }; readonly keepsUp: { readonly type: \"boolean\"; readonly description: \"Throughput at least keepUp \\u00D7 volume.\"; }; readonly meetsService: { readonly type: \"boolean\"; readonly description: \"Service level at least the target.\"; }; readonly feasible: { readonly type: \"boolean\"; readonly description: \"Both.\"; }; readonly envelope: { readonly type: \"boolean\"; readonly description: \"The feasible option with the fewest people (then lowest cost) at this volume: the rows a network model reads.\"; }; readonly knee: { readonly description: \"The option's knee: the highest volume it keeps up with.\"; readonly type: readonly [\"number\", \"null\"]; }; readonly optionBinding: { readonly description: \"The option's binding resource: busiest at the first volume past the knee.\"; readonly type: readonly [\"string\", \"null\"]; }; }; }; }; readonly bands: { readonly type: \"array\"; readonly description: \"Piecewise-linear capacity and cost per unit by volume band, from the envelope rows: in (volumeFrom, volumeTo] staff as `option`.\"; readonly items: { readonly type: \"object\"; readonly additionalProperties: false; readonly required: readonly [\"volumeFrom\", \"volumeTo\", \"option\", \"headcount\", \"throughputTo\", \"costPerUnitFrom\", \"costPerUnitTo\", \"labourHoursPerHour\"]; readonly properties: { readonly volumeFrom: { readonly type: \"number\"; }; readonly volumeTo: { readonly type: \"number\"; }; readonly option: { readonly type: \"string\"; }; readonly headcount: { readonly type: \"integer\"; }; readonly throughputTo: { readonly type: \"number\"; }; readonly costPerUnitFrom: { readonly type: readonly [\"number\", \"null\"]; }; readonly costPerUnitTo: { readonly type: readonly [\"number\", \"null\"]; }; readonly labourHoursPerHour: { readonly type: \"number\"; }; }; }; }; }",
+      "required: readonly [\"capacityCurve\", \"metadata\", \"rows\", \"bands\"]",
+      "title: \"openflow3d facility capacity curve\"",
+      "type: \"object\""
+    ],
+    "CapacityCurveOptions": [
+      "costs?: CurveCosts",
+      "demand?: string[]",
+      "duration?: number",
+      "keepUp?: number",
+      "level?: number",
+      "measure?: { leadTime?: string | string[]; unit?: string; }",
+      "mix?: Record<string, number>",
+      "run?: (job: CurveJob) => CurveSample | Promise<CurveSample>",
+      "seeds?: number[]",
+      "serviceLevel?: number",
+      "shifts?: ShiftPattern[]",
+      "staffing: { target?: string | string[]; levels: (number | Record<string, number>)[]; }",
+      "streams?: \"shared\" | \"separate\"",
+      "targetTime: number",
+      "volumes: number[]",
+      "warmup?: number"
+    ],
+    "CapacityCurveResult": [
+      "byVolume: { volume: number; option: string | null; }[]",
+      "metadata: CurveMetadata",
+      "options: CurveOption[]",
+      "points: CurvePoint[]"
+    ],
+    "CapacityPlan": [
+      "curve: CapacityCurveFile",
+      "periods: PeriodPlan[]"
+    ],
+    "capacityPlanCsv": [
+      "(plan: CapacityPlan) => string"
+    ],
+    "CapacityRow": [
+      "bindingResource: string",
+      "bindingUtilisation: number",
+      "costPerHour: number",
+      "costPerUnit: number",
+      "costPerUnitHigh: number",
+      "costPerUnitLow: number",
+      "envelope: boolean",
+      "feasible: boolean",
+      "fixedCostPerHour: number",
+      "headcount: number",
+      "keepsUp: boolean",
+      "knee: number",
+      "labourCostPerHour: number",
+      "labourHoursPerHour: number",
+      "leadTimeMean: number",
+      "leadTimeP95: number",
+      "meetsService: boolean",
+      "option: string",
+      "optionBinding: string",
+      "serviceLevel: number",
+      "serviceLevelHigh: number",
+      "serviceLevelLow: number",
+      "shift: string",
+      "staffing: string",
+      "throughput: number",
+      "throughputHigh: number",
+      "throughputLow: number",
+      "volume: number"
+    ],
+    "curveBands": [
+      "(rows: readonly CapacityRow[]) => CapacityBand[]"
+    ],
+    "CurveCosts": [
+      "currency?: string",
+      "fixedPerHour?: number",
+      "labourPerHour: number | Record<string, number>"
+    ],
+    "CurveJob": [
+      "duration: number",
+      "leadTime: string[]",
+      "operations?: OperationsSpec",
+      "scenario: ScenarioSpec",
+      "seed: number",
+      "staff: string[]",
+      "streams?: \"shared\" | \"separate\"",
+      "targetTime: number",
+      "warmup: number"
+    ],
+    "CurveMetadata": [
+      "assumptions: string[]",
+      "costs: CurveCosts & { source: \"input\"; }",
+      "demand: { id: string; kind: string; baseline: number; scaled: boolean; }[]",
+      "duration: number",
+      "engine: \"openflow3d\"",
+      "engineVersion: string",
+      "keepUp: number",
+      "leadTime: string[]",
+      "level: number",
+      "mix: Record<string, number>",
+      "name: string",
+      "operationsDigest: string",
+      "scenarioDigest: string",
+      "seeds: number[]",
+      "serviceLevel: number",
+      "shifts: ShiftPattern[]",
+      "staff: { id: string; type: \"crew\" | \"station\"; }[]",
+      "targetTime: number",
+      "unit: string",
+      "warmup: number"
+    ],
+    "CurveOption": [
+      "binding: string",
+      "capacity: number",
+      "headcount: number",
+      "knee: number",
+      "maxFeasible: number",
+      "option: string",
+      "people: Record<string, number>",
+      "shift: string"
+    ],
+    "CurvePoint": [
+      "binding: string",
+      "bindingUtilisation: number",
+      "cost?: { labourPerHour: number; fixedPerHour: number; perHour: number; perUnit: Summary; }",
+      "feasible: boolean",
+      "headcount: number",
+      "keepsUp: boolean",
+      "labourHoursPerHour: number",
+      "leadTime: Summary",
+      "leadTimeP95: Summary",
+      "meetsService: boolean",
+      "option: string",
+      "people: Record<string, number>",
+      "serviceLevel: Summary",
+      "shift: string",
+      "throughput: Summary",
+      "utilisation: Record<string, number>",
+      "volume: number"
+    ],
+    "CurveReply": [
+      "{ of3dCurve: 1; id: number; sample: CurveSample; } | { of3dCurve: 1; id: number; error: string; }"
+    ],
+    "CurveRequest": [
+      "id: number",
+      "job: CurveJob",
+      "of3dCurve: 1"
+    ],
+    "curveRows": [
+      "(curve: CapacityCurveResult) => CapacityRow[]"
+    ],
+    "CurveSample": [
+      "completed: number",
+      "hours: number",
+      "labourHours: Record<string, number>",
+      "leadMean: number",
+      "leadP95: number",
+      "utilisation: Record<string, number>",
+      "withinTarget: number"
+    ],
+    "CurveSite": [
+      "unknown"
+    ],
+    "CurveWorker": [
+      "addEventListener: (type: \"message\" | \"error\", fn: (e: { data?: unknown; message?: string; }) => void) => void",
+      "postMessage: (m: unknown) => void",
+      "terminate: () => void"
+    ],
+    "curveWorkers": [
+      "(make: () => CurveWorker, size?: number) => { run(job: CurveJob): Promise<CurveSample>; close(): void; }"
+    ],
+    "DemandForecast": [
+      "periods: ForecastPeriod[]"
+    ],
+    "DemandGenerator": [
+      "baseline: number",
+      "from: \"source\" | \"orders\" | \"demand\"",
+      "id: string",
+      "index: number",
+      "kind: string"
+    ],
+    "demandGenerators": [
+      "(scenario: ScenarioSpec, ops: OperationsSpec | undefined, from: number, to: number) => DemandGenerator[]"
+    ],
+    "forecastArrivals": [
+      "(site: CurveSite, period: ForecastPeriod, opts?: { demand?: string[]; warmup?: number; duration?: number; }) => { scenario: ScenarioSpec; operations: OperationsSpec | undefined; }"
+    ],
+    "ForecastError": [
+      "new (issues: string[]) => ForecastError",
+      "issues: string[]",
+      "message: string",
+      "name: string",
+      "stack?: string"
+    ],
+    "ForecastPeriod": [
+      "hours: number",
+      "mix?: Record<string, number>",
+      "period: string",
+      "volume: number"
+    ],
+    "handleCurveJob": [
+      "(m: unknown) => CurveReply | undefined"
+    ],
+    "PeriodPlan": [
+      "cost: number",
+      "costPerUnit: number",
+      "curveVolume: number",
+      "headcount: number",
+      "hours: number",
+      "labourHours: number",
+      "note?: string",
+      "option: string",
+      "perHour: number",
+      "period: string",
+      "serviceLevel: number",
+      "shift: string",
+      "staffing: string",
+      "throughput: number",
+      "volume: number"
+    ],
+    "planCapacity": [
+      "(site: CurveSite, forecast: DemandForecast, opts?: PlanCapacityOptions) => Promise<CapacityPlan>"
+    ],
+    "PlanCapacityOptions": [
+      "costs?: CurveCosts",
+      "curve?: CapacityCurveResult | CapacityCurveFile",
+      "demand?: string[]",
+      "duration?: number",
+      "keepUp?: number",
+      "level?: number",
+      "measure?: { leadTime?: string | string[]; unit?: string; }",
+      "mix?: Record<string, number>",
+      "run?: (job: CurveJob) => CurveSample | Promise<CurveSample>",
+      "seeds?: number[]",
+      "serviceLevel?: number",
+      "shifts?: ShiftPattern[]",
+      "staffing?: { target?: string | string[]; levels: (number | Record<string, number>)[]; }",
+      "streams?: \"shared\" | \"separate\"",
+      "targetTime?: number",
+      "warmup?: number"
+    ],
+    "readCapacityCurve": [
+      "(input: string | object) => CapacityCurveFile"
+    ],
+    "readDemandForecast": [
+      "(input: string | object, opts?: ReadForecastOptions) => DemandForecast"
+    ],
+    "ReadForecastOptions": [
+      "hours?: number"
+    ],
+    "runCurveJob": [
+      "(job: CurveJob) => CurveSample"
+    ],
+    "ShiftPattern": [
+      "name: string",
+      "shifts: [number, number][]"
+    ],
+    "shiftSeconds": [
+      "(shifts: readonly [number, number][] | undefined, a: number, b: number) => number"
+    ]
+  },
+  "./network/worker": {},
+  "./kinematics": {
+    "ArmFile": [
+      "$schema?: string",
+      "arm: 1",
+      "assumptions?: string",
+      "description?: string",
+      "geometry: { kind: \"spherical-wrist\"; a1: number; a2: number; b: number; c1: number; c2: number; c3: number; c4: number; offsets?: number[]; } | { kind: \"dh\"; links: { a: number; alpha: number; d: number; offset?: number; }[]; }",
+      "home?: number[]",
+      "joints: ArmFileJoint[]",
+      "name?: string",
+      "tool?: { position?: [number, number, number]; rpy?: [number, number, number]; }"
+    ],
+    "ArmFileJoint": [
+      "acceleration: number",
+      "jerk?: number",
+      "max: number",
+      "min: number",
+      "velocity: number"
+    ],
+    "ArmGeometry": [
+      "SphericalWristGeometry | DhGeometry"
+    ],
+    "armJsonSchema": [
+      "Record<string, unknown>"
+    ],
+    "armPickTime": [
+      "(arm: KinematicArm, opts: ArmPickTimeOptions) => (source: Load, order: Load) => number"
+    ],
+    "ArmPickTimeOptions": [
+      "approach?: number",
+      "gripTime?: number",
+      "linear?: Omit<LinearMoveOptions, \"name\">",
+      "pick: ToolTarget | ((source: Load, order: Load) => ToolTarget)",
+      "place: ToolTarget | ((source: Load, order: Load) => ToolTarget)",
+      "profile?: ProfileKind",
+      "releaseTime?: number"
+    ],
+    "ArmPose": [
+      "position: Vec3",
+      "rotation: Mat3"
+    ],
+    "armToFile": [
+      "(arm: KinematicArm, extra?: { description?: string; assumptions?: string; }) => ArmFile"
+    ],
+    "CycleOptions": [
+      "approach?: number",
+      "gripTime?: number",
+      "linear?: Omit<LinearMoveOptions, \"name\">",
+      "profile?: ProfileKind",
+      "releaseTime?: number"
+    ],
+    "cycleTime": [
+      "(arm: KinematicArm, task: PickTask, opts?: CycleOptions) => CycleTime"
+    ],
+    "CycleTime": [
+      "motion: Motion",
+      "time: number"
+    ],
+    "DhGeometry": [
+      "kind: \"dh\"",
+      "links: DhLink[]"
+    ],
+    "DhLink": [
+      "a: number",
+      "alpha: number",
+      "d: number",
+      "offset?: number"
+    ],
+    "dwell": [
+      "(q: readonly number[], seconds: number, name?: string) => Motion"
+    ],
+    "InverseOptions": [
+      "near?: readonly number[]"
+    ],
+    "joinMotions": [
+      "(motions: readonly Motion[]) => Motion"
+    ],
+    "JointLimits": [
+      "acceleration: number",
+      "jerk?: number",
+      "max: number",
+      "min: number",
+      "velocity: number"
+    ],
+    "JointMoveOptions": [
+      "dt?: number",
+      "name?: string",
+      "profile?: ProfileKind"
+    ],
+    "KinematicArm": [
+      "new (opts: KinematicArmOptions) => KinematicArm",
+      "checkJoints: (q: readonly number[], what?: string) => void",
+      "flange: (q: readonly number[]) => ArmPose",
+      "forward: (q: readonly number[]) => ArmPose",
+      "geometry: ArmGeometry",
+      "home: readonly number[]",
+      "inverse: (target: ArmPose, opts?: InverseOptions) => number[]",
+      "joints: readonly Readonly<JointLimits>[]",
+      "name: string",
+      "nearness: (a: readonly number[], b: readonly number[]) => number",
+      "points: (q: readonly number[]) => Vec3[]",
+      "rest: number[]",
+      "solutions: (target: ArmPose, opts?: InverseOptions) => number[][]",
+      "tool: ArmPose",
+      "withinLimits: (q: readonly number[]) => boolean"
+    ],
+    "KinematicArmOptions": [
+      "geometry: ArmGeometry",
+      "home?: number[]",
+      "joints: JointLimits[]",
+      "name?: string",
+      "tool?: { position?: Vec3; rotation?: Mat3; }"
+    ],
+    "KinematicsError": [
+      "new (message: string, reason: KinematicsReason) => KinematicsError",
+      "message: string",
+      "name: string",
+      "reason: KinematicsReason",
+      "stack?: string"
+    ],
+    "KinematicsReason": [
+      "\"invalid\" | \"path\" | \"out-of-reach\" | \"joint-limits\" | \"no-convergence\""
+    ],
+    "LinearMoveOptions": [
+      "acceleration?: number",
+      "dt?: number",
+      "name?: string",
+      "rotationAcceleration?: number",
+      "rotationSpeed?: number",
+      "speed?: number",
+      "step?: number"
+    ],
+    "loadArm": [
+      "(file: unknown) => KinematicArm"
+    ],
+    "Mat3": [
+      "[number, number, number, number, number, number, number, number, number]"
+    ],
+    "Motion": [
+      "duration: number",
+      "end: number[]",
+      "phases: MotionPhase[]",
+      "samples: MotionSample[]"
+    ],
+    "motionAt": [
+      "(motion: Motion, t: number) => number[]"
+    ],
+    "MotionPhase": [
+      "duration: number",
+      "name: string",
+      "start: number"
+    ],
+    "MotionSample": [
+      "q: number[]",
+      "t: number"
+    ],
+    "moveJoints": [
+      "(arm: KinematicArm, from: readonly number[], to: readonly number[], opts?: JointMoveOptions) => Motion"
+    ],
+    "moveLinear": [
+      "(arm: KinematicArm, from: readonly number[], target: ArmPose, opts?: LinearMoveOptions) => Motion"
+    ],
+    "moveTo": [
+      "(arm: KinematicArm, from: readonly number[], target: ArmPose, opts?: JointMoveOptions) => Motion"
+    ],
+    "pickAndPlace": [
+      "(arm: KinematicArm, opts: PickAndPlaceOptions) => Motion"
+    ],
+    "PickAndPlaceOptions": [
+      "approach?: number",
+      "dt?: number",
+      "from: readonly number[]",
+      "gripTime?: number",
+      "linear?: Omit<LinearMoveOptions, \"name\">",
+      "pick: ToolTarget",
+      "place: ToolTarget",
+      "profile?: ProfileKind",
+      "releaseTime?: number"
+    ],
+    "PickTask": [
+      "pick: ToolTarget",
+      "place: ToolTarget"
+    ],
+    "Profile": [
+      "new () => Profile",
+      "static make: (kind: ProfileKind, distance: number, limits: ProfileLimits, duration?: number) => Profile",
+      "static minTime: (kind: ProfileKind, distance: number, limits: ProfileLimits) => number",
+      "at: (t: number) => ProfileState",
+      "distance: number",
+      "duration: number",
+      "kind: ProfileKind",
+      "peakVelocity: number"
+    ],
+    "ProfileKind": [
+      "\"trapezoid\" | \"s-curve\""
+    ],
+    "ProfileLimits": [
+      "acceleration: number",
+      "jerk?: number",
+      "velocity: number"
+    ],
+    "ProfileState": [
+      "a: number",
+      "p: number",
+      "v: number"
+    ],
+    "quaternionOf": [
+      "(r: Mat3) => [number, number, number, number]"
+    ],
+    "rotationFromRpy": [
+      "(roll: number, pitch: number, yaw: number) => Mat3"
+    ],
+    "rotationOfQuaternion": [
+      "([w, x, y, z]: readonly [number, number, number, number]) => Mat3"
+    ],
+    "rpyOf": [
+      "(r: Mat3) => Vec3"
+    ],
+    "SphericalWristGeometry": [
+      "a1: number",
+      "a2: number",
+      "b: number",
+      "c1: number",
+      "c2: number",
+      "c3: number",
+      "c4: number",
+      "kind: \"spherical-wrist\"",
+      "offsets?: number[]"
+    ],
+    "taskTimes": [
+      "(arm: KinematicArm, tasks: readonly PickTask[], opts?: CycleOptions) => number[]"
+    ],
+    "timesAsDist": [
+      "(times: readonly number[], digits?: number) => Dist"
+    ],
+    "toolDown": [
+      "(position: Vec3, yaw?: number) => ArmPose"
+    ],
+    "ToolTarget": [
+      "ArmPose | Vec3"
+    ],
+    "trajectoryCsv": [
+      "(arm: KinematicArm, motion: Motion, opts?: TrajectoryCsvOptions) => string"
+    ],
+    "TrajectoryCsvOptions": [
+      "angles?: \"deg\" | \"rad\"",
+      "digits?: number"
+    ],
+    "validateArmFile": [
+      "(file: unknown) => string[]"
+    ],
+    "Vec3": [
+      "[number, number, number]"
+    ]
+  },
+  "./interop": {
+    "AasConceptDescription": [
+      "embeddedDataSpecifications?: { dataSpecification: AasReference; dataSpecificationContent: Record<string, unknown>; }[]",
+      "id: string",
+      "idShort?: string",
+      "modelType: \"ConceptDescription\""
+    ],
+    "AasEnvironment": [
+      "assetAdministrationShells?: AasShell[]",
+      "conceptDescriptions?: AasConceptDescription[]",
+      "submodels?: AasSubmodel[]"
+    ],
+    "AasKey": [
+      "type: string",
+      "value: string"
+    ],
+    "AasLangString": [
+      "language: string",
+      "text: string"
+    ],
+    "AasOptions": [
+      "idBase?: string"
+    ],
+    "AasReference": [
+      "keys: AasKey[]",
+      "type: \"ExternalReference\" | \"ModelReference\""
+    ],
+    "AasShell": [
+      "assetInformation: { [key: string]: unknown; assetKind: \"Type\" | \"Instance\" | \"NotApplicable\"; globalAssetId?: string; }",
+      "description?: AasLangString[]",
+      "displayName?: AasLangString[]",
+      "id: string",
+      "idShort?: string",
+      "modelType: \"AssetAdministrationShell\"",
+      "submodels?: AasReference[]"
+    ],
+    "AasSubmodel": [
+      "description?: AasLangString[]",
+      "id: string",
+      "idShort?: string",
+      "kind?: \"Instance\" | \"Template\"",
+      "modelType: \"Submodel\"",
+      "semanticId?: AasReference",
+      "submodelElements?: AasSubmodelElement[]"
+    ],
+    "AasSubmodelElement": [
+      "description?: AasLangString[]",
+      "idShort?: string",
+      "max?: string",
+      "min?: string",
+      "modelType: string",
+      "orderRelevant?: boolean",
+      "semanticId?: AasReference",
+      "semanticIdListElement?: AasReference",
+      "supplementalSemanticIds?: AasReference[]",
+      "typeValueListElement?: string",
+      "value?: unknown",
+      "valueType?: string",
+      "valueTypeListElement?: string"
+    ],
+    "fromAas": [
+      "(env: unknown) => EquipmentRecord[]"
+    ],
+    "fromNgsiLd": [
+      "(input: unknown) => EquipmentRecord[]"
+    ],
+    "INTEROP_NAMESPACE": [
+      "\"https://openflow3d.example/ns/1/\""
+    ],
+    "InteropIssue": [
+      "message: string",
+      "path: string"
+    ],
+    "NGSI_LD_CORE_CONTEXT": [
+      "\"https://uri.etsi.org/ngsi-ld/v1/ngsi-ld-core-context-v1.8.jsonld\""
+    ],
+    "NgsiLdEntity": [
+      "@context?: unknown",
+      "id: string",
+      "type: string | string[]"
+    ],
+    "NgsiLdOptions": [
+      "complexAs?: \"JsonProperty\" | \"Property\"",
+      "coreContext?: string",
+      "records?: unknown",
+      "scenarioId?: string"
+    ],
+    "toAas": [
+      "(records: unknown, options?: AasOptions) => Required<AasEnvironment>"
+    ],
+    "toNgsiLd": [
+      "(input: unknown, options?: NgsiLdOptions) => NgsiLdEntity[]"
+    ],
+    "validateAas": [
+      "(env: unknown) => InteropIssue[]"
+    ],
+    "validateNgsiLd": [
+      "(input: unknown) => InteropIssue[]"
+    ]
+  },
+  "./compose": {
+    "COMPOSE_LIMITS": [
+      "maxDepth: 16",
+      "maxFragments: 1000",
+      "maxInstances: 10000",
+      "maxNodes: 100000"
+    ],
+    "ComposeError": [
+      "new (issues: ComposeIssue[]) => ComposeError",
+      "issues: ComposeIssue[]",
+      "message: string",
+      "name: string",
+      "stack?: string"
+    ],
+    "ComposeIssue": [
+      "message: string",
+      "path: string"
+    ],
+    "composeJsonSchema": [
+      "Record<string, unknown>"
+    ],
+    "ComposeOptions": [
+      "load?: (ref: string, name: string) => unknown"
+    ],
+    "composeScenario": [
+      "(site: SiteSpec | unknown, options?: ComposeOptions) => ScenarioSpec"
+    ],
+    "ComposeTolerance": [
+      "angle?: number",
+      "gap?: number"
+    ],
+    "ConnectionSpec": [
+      "from: string",
+      "to: string"
+    ],
+    "DEFAULT_TOLERANCE": [
+      "angle: 1",
+      "gap: 0.01"
+    ],
+    "FragmentSpec": [
+      "$schema?: string",
+      "compose: 1",
+      "connect?: ConnectionSpec[]",
+      "demand?: OrdersSpec[]",
+      "description?: string",
+      "equipment?: EquipmentUse[]",
+      "failures?: FailureSpec[]",
+      "kind: \"fragment\"",
+      "kpis?: KpiSpec[]",
+      "name?: string",
+      "nodes?: NodeSpec[]",
+      "ports?: Record<string, PortSpec>",
+      "use?: InstanceSpec[]"
+    ],
+    "InstanceSpec": [
+      "at?: Point",
+      "fragment: string",
+      "id: string",
+      "rotate?: number"
+    ],
+    "MergeConflict": [
+      "base?: unknown",
+      "kind: \"order\" | \"both-changed\" | \"delete-edit\" | \"both-added\"",
+      "ours?: unknown",
+      "path: string",
+      "resolved?: \"ours\" | \"theirs\"",
+      "theirs?: unknown"
+    ],
+    "MergeOptions": [
+      "prefer?: \"ours\" | \"theirs\"",
+      "validate?: boolean"
+    ],
+    "MergeResult": [
+      "clean: boolean",
+      "conflicts: MergeConflict[]",
+      "issues: ScenarioIssue[]",
+      "merged: ScenarioSpec"
+    ],
+    "mergeScenarios": [
+      "(base: unknown, ours: unknown, theirs: unknown, options?: MergeOptions) => MergeResult"
+    ],
+    "PartSpec": [
+      "connect?: ConnectionSpec[]",
+      "demand?: OrdersSpec[]",
+      "equipment?: EquipmentUse[]",
+      "failures?: FailureSpec[]",
+      "kpis?: KpiSpec[]",
+      "nodes?: NodeSpec[]",
+      "use?: InstanceSpec[]"
+    ],
+    "PortSpec": [
+      "direction: \"in\" | \"out\"",
+      "heading?: number",
+      "position?: Point",
+      "track: string"
+    ],
+    "SEPARATOR": [
+      "\":\""
+    ],
+    "SiteSpec": [
+      "$schema?: string",
+      "compose: 1",
+      "connect?: ConnectionSpec[]",
+      "demand?: OrdersSpec[]",
+      "description?: string",
+      "dt?: number",
+      "duration?: number",
+      "equipment?: EquipmentUse[]",
+      "failures?: FailureSpec[]",
+      "fragments?: Record<string, string | FragmentSpec>",
+      "kind: \"site\"",
+      "kpis?: KpiSpec[]",
+      "name?: string",
+      "nodes?: NodeSpec[]",
+      "seed?: number",
+      "streams?: \"shared\" | \"separate\"",
+      "tolerance?: ComposeTolerance",
+      "use?: InstanceSpec[]",
+      "warmup?: number"
+    ],
+    "validateComposeFile": [
+      "(input: unknown) => ComposeIssue[]"
+    ]
+  },
+  "./sd": {
+    "attachSd": [
+      "(sim: Simulation, model: SdModelSpec | CompiledSd, opts?: AttachSdOptions) => SdLink"
+    ],
+    "AttachSdOptions": [
+      "drives?: readonly SdDrive[]",
+      "inputs?: Record<string, number>",
+      "measures?: readonly SdMeasure[]",
+      "method?: SdMethod",
+      "recordEvery?: number",
+      "scenario?: { nodes: Map<string, unknown>; }",
+      "sync?: number"
+    ],
+    "badSdName": [
+      "(name: string) => string | null"
+    ],
+    "CompiledSd": [
+      "dt: number",
+      "kinds: readonly SdKind[]",
+      "method: SdMethod",
+      "names: readonly string[]",
+      "spec: SdModelSpec",
+      "start: number",
+      "stop: number",
+      "unit: SdTimeUnit"
+    ],
+    "compileSd": [
+      "(model: unknown) => CompiledSd"
+    ],
+    "parseSdExpression": [
+      "(src: string) => SdNode"
+    ],
+    "runSd": [
+      "(model: SdModelSpec | CompiledSd, opts?: RunSdOptions) => SdResult"
+    ],
+    "RunSdOptions": [
+      "dt?: number",
+      "inputs?: Record<string, number>",
+      "method?: SdMethod",
+      "recordEvery?: number",
+      "until?: number"
+    ],
+    "SD_FUNCTIONS": [
+      "Readonly<Record<string, readonly [min: number, max: number]>>"
+    ],
+    "SD_KEYWORDS": [
+      "readonly string[]"
+    ],
+    "SD_TIME_UNITS": [
+      "Readonly<Record<SdTimeUnit, number>>"
+    ],
+    "SdConstantSpec": [
+      "number | { value: number; description?: string; unit?: string; }"
+    ],
+    "SdCrewDrive": [
+      "crew: string | Crew",
+      "round?: \"down\" | \"up\" | \"nearest\"",
+      "variable: string"
+    ],
+    "sdCsv": [
+      "(result: SdResult, names?: readonly string[]) => string"
+    ],
+    "SdCustomDrive": [
+      "apply: (value: number, sim: Simulation) => void",
+      "variable: string"
+    ],
+    "SdDrive": [
+      "SdSourceDrive | SdCrewDrive | SdCustomDrive"
+    ],
+    "SdEquationSpec": [
+      "string | { equation: string; description?: string; unit?: string; }"
+    ],
+    "SdExpressionError": [
+      "new (message: string, column: number, expression: string) => SdExpressionError",
+      "column: number",
+      "expression: string",
+      "message: string",
+      "name: string",
+      "stack?: string"
+    ],
+    "SdIssue": [
+      "message: string",
+      "path: string"
+    ],
+    "sdJsonSchema": [
+      "$id: \"https://github.com/davidscotttufts/openflow3d/schema/sd-v1.json\"",
+      "$schema: \"https://json-schema.org/draft/2020-12/schema\"",
+      "additionalProperties: false",
+      "description: \"A system dynamics model: stocks, flows, auxiliaries, constants, inputs and lookups, solved on a fixed step (openflow3d/sd).\"",
+      "properties: { readonly $schema: { type: string; }; readonly version: { readonly const: 1; }; readonly name: { type: string; }; readonly description: { type: string; }; readonly time: { readonly type: \"object\"; readonly required: readonly [\"dt\"]; readonly additionalProperties: false; readonly properties: { readonly start: { readonly description: \"Model time at the start. Default 0.\"; readonly type: string; }; readonly stop: { readonly description: \"Model time a run on its own stops at.\"; readonly type: string; }; readonly dt: { readonly type: \"number\"; readonly exclusiveMinimum: 0; readonly description: \"The fixed step, in the unit.\"; }; readonly unit: { readonly enum: readonly [\"second\", \"minute\", \"hour\", \"day\", \"week\"]; readonly description: \"One unit of model time, in simulated seconds when the model runs beside a simulation. Default \\\"hour\\\".\"; }; }; }; readonly method: { readonly enum: readonly [\"euler\", \"rk4\"]; readonly description: \"Euler or fourth-order Runge\\u2013Kutta. Default \\\"rk4\\\".\"; }; readonly constants: { type: string; description: string; propertyNames: { pattern: string; }; additionalProperties: unknown; }; readonly inputs: { type: string; description: string; propertyNames: { pattern: string; }; additionalProperties: unknown; }; readonly stocks: { type: string; description: string; propertyNames: { pattern: string; }; additionalProperties: unknown; }; readonly flows: { type: string; description: string; propertyNames: { pattern: string; }; additionalProperties: unknown; }; readonly auxiliaries: { type: string; description: string; propertyNames: { pattern: string; }; additionalProperties: unknown; }; readonly lookups: { type: string; description: string; propertyNames: { pattern: string; }; additionalProperties: unknown; }; }",
+      "required: readonly [\"version\", \"time\"]",
+      "title: \"openflow3d stock-and-flow model\"",
+      "type: \"object\""
+    ],
+    "SdKind": [
+      "\"constant\" | \"input\" | \"stock\" | \"flow\" | \"auxiliary\""
+    ],
+    "SdLink": [
+      "csv: (names?: readonly string[]) => string",
+      "modelTime: (simTime: number) => number",
+      "result: () => SdResult",
+      "solver: SdSolver",
+      "startedAt: number",
+      "stop: () => void",
+      "sync: number",
+      "value: (name: string) => number"
+    ],
+    "SdLookupSpec": [
+      "[number, number][] | { points: [number, number][]; description?: string; }"
+    ],
+    "SdMeasure": [
+      "{ input: string; counter: string; as?: \"total\" | \"rate\"; per?: SdTimeUnit; } | { input: string; loadsOn: string | readonly string[]; } | { input: string; waiting: string; } | { input: string; read: (sim: Simulation) => number; }"
+    ],
+    "SdMethod": [
+      "\"euler\" | \"rk4\""
+    ],
+    "SdModelError": [
+      "new (issues: SdIssue[]) => SdModelError",
+      "issues: SdIssue[]",
+      "message: string",
+      "name: string",
+      "stack?: string"
+    ],
+    "SdModelSpec": [
+      "$schema?: string",
+      "auxiliaries?: Record<string, SdEquationSpec>",
+      "constants?: Record<string, SdConstantSpec>",
+      "description?: string",
+      "flows?: Record<string, SdEquationSpec>",
+      "inputs?: Record<string, number>",
+      "lookups?: Record<string, SdLookupSpec>",
+      "method?: SdMethod",
+      "name?: string",
+      "stocks?: Record<string, SdStockSpec>",
+      "time: { start?: number; stop?: number; dt: number; unit?: SdTimeUnit; }",
+      "version: 1"
+    ],
+    "SdNode": [
+      "{ type: \"number\"; value: number; pos: number; } | { type: \"name\"; name: string; pos: number; } | { type: \"unary\"; op: \"-\" | \"+\" | \"not\"; arg: SdNode; pos: number; } | { type: \"binary\"; op: \"+\" | \"-\" | \"*\" | \"/\" | \"^\" | \"<\" | \"<=\" | \">\" | \">=\" | \"==\" | \"!=\" | \"and\" | \"or\"; left: SdNode; right: SdNode; pos: number; } | { type: \"if\"; cond: SdNode; then: SdNode; else: SdNode; pos: number; } | { type: \"call\"; name: string; args: SdNode[]; pos: number; }"
+    ],
+    "SdResult": [
+      "dt: number",
+      "method: SdMethod",
+      "name?: string",
+      "names: string[]",
+      "series: Record<string, number[]>",
+      "times: number[]",
+      "unit: SdTimeUnit"
+    ],
+    "SdRuntimeError": [
+      "new (message: string) => SdRuntimeError",
+      "message: string",
+      "name: string",
+      "stack?: string"
+    ],
+    "SdSolver": [
+      "new (model: SdModelSpec | CompiledSd, opts?: SdSolverOptions) => SdSolver",
+      "advanceTo: (t: number) => void",
+      "dt: number",
+      "method: SdMethod",
+      "model: CompiledSd",
+      "result: () => SdResult",
+      "setInput: (name: string, value: number) => void",
+      "step: () => void",
+      "stepTo: (count: number) => void",
+      "steps: number",
+      "time: number",
+      "value: (name: string) => number",
+      "values: () => Record<string, number>"
+    ],
+    "SdSolverOptions": [
+      "dt?: number",
+      "inputs?: Record<string, number>",
+      "method?: SdMethod",
+      "recordEvery?: number"
+    ],
+    "SdSourceDrive": [
+      "arrivals?: \"random\" | \"even\"",
+      "per?: SdTimeUnit",
+      "source: string | Source",
+      "variable: string"
+    ],
+    "SdStockSpec": [
+      "description?: string",
+      "inflows?: string[]",
+      "initial: string | number",
+      "outflows?: string[]",
+      "unit?: string"
+    ],
+    "SdTimeUnit": [
+      "\"hour\" | \"day\" | \"second\" | \"minute\" | \"week\""
+    ],
+    "validateSdModel": [
+      "(model: unknown) => SdIssue[]"
     ]
   }
 }

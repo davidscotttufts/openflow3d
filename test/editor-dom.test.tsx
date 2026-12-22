@@ -216,6 +216,20 @@ describe('layout editor in a page', () => {
     expect(e.model.selection).toBeNull();
   });
 
+  it('pointer: an end dragged over a port and let go elsewhere joins nothing, and says nothing of a join', () => {
+    const e = mount({ grid: 0.5 });
+    const at = (p: [number, number]) => e.viewport.toScreen(p);
+    const ptr = (type: string, p: [number, number]) => q('svg').dispatchEvent(new MouseEvent(type, { bubbles: true, button: 0, clientX: p[0], clientY: p[1] }));
+    e.model.drawTrack([10, 4], [{ to: [14, 4] }]);
+    ptr('pointerdown', at([6, 0]));
+    ptr('pointermove', at([9.9, 3.9]));
+    ptr('pointermove', at([8, 6]));
+    ptr('pointerup', at([8, 6]));
+    expect(e.model.node('track-1')).toMatchObject({ exits: ['out'] });
+    expect(live()).not.toMatch(/leads into/);
+    expect(e.model.history).toHaveLength(2);
+  });
+
   it('draws a track with clicks; Shift makes an arc; Enter finishes; Escape stops', () => {
     const e = mount({ grid: 1 });
     e.setTool('track');
@@ -303,14 +317,24 @@ describe('<LayoutEditor>', () => {
   it('mounts, reports changes, gives its handle, and goes away on unmount', () => {
     const onChange = vi.fn();
     const handles: (Handle | null)[] = [];
-    const r = render(<LayoutEditor scenario={emptyLayout()} preview={false} settle={0} onChange={onChange} editorRef={(h) => handles.push(h)} />);
+    const { made, createView } = fakeViews();
+    const r = render(<LayoutEditor scenario={emptyLayout()} createView={createView} settle={0} onChange={onChange} editorRef={(h) => handles.push(h)} />);
+    expect(made).toHaveLength(1);
     expect(r.container.querySelector('[role=toolbar]')).not.toBeNull();
     act(() => {
       fireEvent.click(r.container.querySelector('[data-kind=sink]')!);
     });
     expect(onChange).toHaveBeenCalled();
     expect(handles[0]!.model.node('sink-1')).toBeDefined();
+    const model = handles[0]!.model;
+    const box = r.container.firstElementChild!;
     r.unmount();
     expect(handles.at(-1)).toBeNull();
+    // The editor is disposed: its 3D view goes, its page is taken down, and model changes no longer reach it.
+    expect(made.every((v) => v.disposed)).toBe(true);
+    expect(box.children).toHaveLength(0);
+    onChange.mockClear();
+    model.move('out', [1, 0]);
+    expect(onChange).not.toHaveBeenCalled();
   });
 });
