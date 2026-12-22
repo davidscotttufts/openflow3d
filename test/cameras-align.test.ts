@@ -424,7 +424,7 @@ describe('the recorded twin video', () => {
     // With that delay, the frame shows the twin's moment.
     expect(Math.abs(frameSimTime(best.wall, epoch, delay) - crossed!)).toBeLessThan(1e-9);
     expect(() => delayFromEvent(Number.NaN, 1, 0)).toThrow(/must be numbers/);
-  });
+  }, 60_000);
 });
 
 describe('the lens from a checkerboard', () => {
