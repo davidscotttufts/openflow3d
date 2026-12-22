@@ -299,6 +299,10 @@ npm run models     # regenerate the sample models in examples/assets/
 
 See [CONTRIBUTING.md](CONTRIBUTING.md).
 
+## Support and security
+
+Community support, best effort, through GitHub issues: see [Support](docs/support.md) for where to ask and what to include. Paid support is not currently offered. Report vulnerabilities privately ([SECURITY.md](SECURITY.md)). Releases are published to npm with provenance (check with `npm audit signatures`) and carry an SBOM on their GitHub release; see "Verifying a release" in SECURITY.md.
+
 ## Licence
 
 [Apache-2.0](LICENSE)

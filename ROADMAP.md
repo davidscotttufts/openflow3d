@@ -390,6 +390,11 @@ A review of what the leading simulation and digital-twin products offer (Decembe
   - Grid carbon intensity and price as one figure or 24 by hour of day: kg CO₂ and cost, in all and over time
   - Battery vehicles of an operations fleet paid for at the charger, with its efficiency, and not counted twice; a warning when the battery model and the vehicle figures differ by more than 2×
   - `openflow3d energy` (summary, `--json`, `--csv`), the MCP tool `energy_report`, and `replicateEnergy` / `compareEnergy` for the energy effect of a change
+- [x] Release evidence: provenance, an SBOM, a security policy and hardened workflows
+  - [x] npm provenance on every publish, with `id-token: write` on the publish job only; how to check it with `npm audit signatures` (SECURITY.md)
+  - [x] A CycloneDX SBOM from `npm sbom` (`scripts/sbom.mjs`), checked to hold the package's runtime dependencies only, attached to each GitHub release and made in CI on every pull request
+  - [x] SECURITY.md: supported versions, private reporting, response targets, disclosure policy and scope; docs/support.md: community support and what to include, no paid offering yet
+  - [x] Workflow hardening: actions pinned to commit SHAs, read-only top-level permissions with writes per job, no `pull_request_target`; checked by `scripts/check-workflows.mjs`
 
 ## Non-goals
 

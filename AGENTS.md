@@ -56,7 +56,7 @@ All four run the **built** library in `dist/`, so run `npm run build` before usi
 | `docs/` | User documentation, one topic per file (see below) |
 | `test/` | vitest tests; `test/fixtures/` (DXF, workers) |
 | `python/openflow3d-gym/` | Gymnasium / PettingZoo wrapper around `openflow3d-env` |
-| `scripts/` | Build, bundle budgets, API surface, docs site, snippet checks, `kpi-snapshot.mjs` |
+| `scripts/` | Build, bundle budgets, API surface, docs site, snippet checks, `kpi-snapshot.mjs`, `sbom.mjs` (release SBOM), `check-workflows.mjs` (workflow hardening) |
 | `.claude/skills/` | Task procedures with helper scripts (plain Markdown; any agent can follow them, see below) |
 
 ## Set-up and commands
@@ -130,6 +130,12 @@ From npm instead of a clone, prefix with `npx -p openflow3d@next` (e.g. `npx -p 
    Tests that run `dist/`, `bin/` or helper scripts guard with `distFresh()` from `test/helpers/dist.ts`; CI sets
    `OF3D_REQUIRE_BUILD=1`, which turns their skip into a failure.
 8. **No customer or vendor-confidential data** in examples, tests or docs. Default figures are generic or cite a public source.
+9. **Workflows stay hardened.** In `.github/workflows`, pin every action to a full commit SHA with its version
+   in a comment (`uses: actions/checkout@<sha> # v5.1.0`; find the SHA with
+   `git ls-remote https://github.com/<owner>/<action> refs/tags/<tag>`), keep the top-level `permissions` read-only
+   and grant writes per job, and never trigger on pull_request_target. The npm publish keeps `--provenance`,
+   `id-token: write` and the SBOM (`scripts/sbom.mjs`). `node scripts/check-workflows.mjs` checks all of it, in CI
+   and in `test/security-evidence.test.ts`.
 
 ## Code style
 
