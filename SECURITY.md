@@ -244,6 +244,31 @@ as untrusted, as above.
   write into the folder can feed the site: keep its permissions to the system
   that drops the files.
 
+
+### Fleet write-back (`openflow3d/fleet-control`)
+
+This is the one part of the library that can send commands to equipment: VDA
+5050 orders and instant actions to vehicles ([docs/fleet-control.md](docs/fleet-control.md)).
+It is built and tested only against simulated vehicles and a local test broker.
+
+- **Off by default.** Nothing is published unless the host sets both
+  `enabled: true` and `mode: 'live'`; the default is a dry run that only logs.
+  `openflow3d fleet-control` refuses `--live` without
+  `--i-understand-this-moves-real-vehicles`.
+- **Guards.** An allow-list of serial numbers, a required geofence, rate,
+  length, horizon, speed and edge-length limits, a watchdog that holds a
+  vehicle on lost state, an emergency stop, an error or a rejected order, a
+  stop switch, an optional approval hook, no retries, and an audit log of
+  every message sent or not.
+- **What it trusts.** Vehicle `state` and `connection` messages decide when a
+  vehicle is held or idle: anyone who can publish on those topics can hold a
+  vehicle or make it look idle. Secure the broker (credentials, topic
+  permissions, TLS), keep publish rights on `order` and `instantActions` to
+  this controller, and on `state` to the vehicles.
+- **Not a safety system.** It does not replace the vehicles' own safety
+  systems or the site's fleet manager. Real use needs the site owner's
+  approval and follows the site's safety rules.
+
 ### Controller bridges (`openflow3d/live/node`)
 
 The Modbus TCP poller, the OPC UA PubSub bridge and the OPC UA client
@@ -283,6 +308,33 @@ network.
   `OPENFLOW3D_OPCUA_PASSWORD`, and `--password` is refused. The client uses
   the optional package node-opcua, which the user installs and keeps up to
   date; openflow3d pins the version it is tested with as a devDependency.
+
+### Plant emulator (`openflow3d/emulate`)
+
+The plant emulator ([docs/emulate.md](docs/emulate.md)) is a test tool for
+virtual commissioning: the model plays the plant for control code under test.
+It is a network server that accepts writes, so it must never be pointed at,
+or reachable from, a plant network.
+
+- **Listening.** `ModbusEmulatorServer` and `openflow3d emulate` listen on
+  127.0.0.1 unless given another address, and the command warns when it is
+  not this machine only. `allow` limits which client addresses may connect;
+  at most 8 connections (`maxConnections`) and 64 KiB waiting per connection
+  (`maxBuffered`) by default.
+- **What a client can do.** Read every served value and write the commands in
+  the map, which move only the model in that process. A write to any other
+  address is refused (exception 2), and a step request is capped
+  (`maxSteps`, default 6000 steps). There is no authentication: anyone who
+  can connect can drive the model.
+- **What it trusts.** Requests are checked against the protocol's limits (a
+  frame of at most 260 bytes with protocol id 0, quantities and byte counts
+  that match); a frame that breaks them closes the connection. Commands over
+  MQTT are checked as the PubSub bridge checks fields, and what cannot be
+  read is counted, never thrown.
+- **It writes.** `ModbusClient` in this entry point, used by the example
+  control program and the tests, can send write requests (function codes 5,
+  6, 15 and 16) to any Modbus TCP server it is given. Use it only against the
+  emulator. The live bridges of `openflow3d/live/node` stay read-only.
 
 ## The local servers
 

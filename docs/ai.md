@@ -44,6 +44,7 @@ is `node /path/to/openflow3d/bin/openflow3d-mcp.mjs`; changes since rc.8 are und
 | `merge_scenarios` | A three-way merge of two edits of one scenario (`base`, `ours`, `theirs`, each a scenario or `{ path }`), by id and field by field. Every conflict comes back with its path and the three values; without `prefer` a merge with conflicts has no `merged` scenario. `issues` is what the validator finds in the merged one (see [compose.md](compose.md)). Experimental |
 | `capacity_curve` | The building's capacity curve for network planning: at each offered volume × staffing level (× shift pattern), over the seeds with 95% intervals, throughput, service level within `targetTime`, lead time (mean and 95th percentile), the busiest resource, paid labour hours and, with `costs` (inputs, said so in `note`), cost per unit; each level's knee and the envelope (the fewest people that keep up and meet service), as the facility capacity file (see [network.md](network.md)) |
 | `camera_coverage` | What the site's cameras see, from a cameras file beside the scenario (`cameras` or `camerasPath`): the share of each zone's open floor seen once and twice, the largest blind spots, the floor each camera sees, which cameras see a piece of equipment (`equipment`), and whether every lift, shuttle, vehicle or node is seen by `atLeast` cameras (`group`). Sensitive cameras (security cameras by default) are left out unless the server is started with `OPENFLOW3D_MCP_SENSITIVE_CAMERAS=1`; `sensitiveLeftOut` says how many (see [cameras.md](cameras.md#coverage)) |
+| `stock_scan` | An inventory scan export (scanning robot, drone, RFID portal or handheld count; CSV or JSON text) against the book stock, place by place: counts of each status, location, item and unit accuracy, the places to look at most serious first, and the rows not used with their lines. The book is the simulated site's stock at `now`, or `book`, a warehouse system's export; `map` says the columns and the location pattern (see [stock-scan.md](stock-scan.md)) |
 
 **How the site is run.** The tools that run a scenario, and each variant of
 `compare_scenarios`, take an [operations file](operations.md) beside it, as
@@ -193,7 +194,7 @@ fails its call and is replaced. Some clients support the
 MCP tasks extension. For those, long tools (`run_scenario`, `agent_step`,
 `capacity_sweep`, `compare_scenarios`, `sweep_parameters`, `optimize`,
 `explain_bottleneck`, `check_scenario`, `kpi_series`, `prove_scenario`,
-`size_line`, `energy_report`, `delay_impact`) return a task straight away. Poll it with
+`size_line`, `energy_report`, `delay_impact`, `stock_scan`) return a task straight away. Poll it with
 `tasks/get`, list them with `tasks/list` and stop one with `tasks/cancel` (a
 finished task cannot be cancelled: that is an error). At most
 `OPENFLOW3D_MCP_MAX_TASKS` tasks work at once; one more is refused with an
@@ -370,6 +371,12 @@ npm run bench:agents -- --provider anthropic --tasks all --tries 3 --max-usd 10
 
 - The default model is `claude-sonnet-5-5` (`--model` for another), with
   adaptive thinking at `--effort medium`.
+- If the API refuses a request for good (401: check `ANTHROPIC_API_KEY`;
+  400 "credit balance is too low": add credits under Billing in the Claude
+  Console; 403 or any other 4xx but 408, 409 and 429), the run stops at once
+  and exits 1 with that hint on one line; it writes no results unless some
+  attempts finished, and then marks them "Stopped early". Rate limits, 5xx
+  and overloads are retried by the SDK.
 - The run estimates cost from the token usage of each response. Before each
   request it reserves an estimate of the most that request could cost: the
   previous turn's token counts plus the new message at about 3.5 characters

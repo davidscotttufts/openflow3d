@@ -53,6 +53,16 @@ sweepSite(site, [people, batch], [[3, 3], [4, 3], [3, 6]], { objective: 'Late or
 optimizeSite(site, [people, batch], { objective: (kpis, v) => 50 * kpis['Late orders'] + 30 * v.people });
 ```
 
+`calibrateSite` is [`calibrate`](data.md#whole-system-calibration) for a site:
+it finds the values for which the KPIs match observed ones, with the error on
+holdout seeds and how tightly each value is pinned down. [Real
+data](real-data.md#a-bound-on-picking-speed) uses it on a pick area.
+
+```ts
+calibrateSite(site, [{ name: 'setup', path: 'operations.pickAreas[id=picks].setupTime', min: 30, max: 600 }],
+  [{ kpi: 'Orders picked / h', observed: 95 }], { budget: 60 });
+```
+
 The examples are in [`examples/operations/`](../examples/operations): a day of
 booked trucks at three doors (`truck-yard`), people picking orders
 (`person-to-goods`), orders promised a truck and picked in waves
@@ -726,6 +736,7 @@ const site = () => timeline.context;
 - **`<OrderProgressChart>`**: how many orders are planned, being picked, picked, at the door, on the truck and shipped, and how many are late: a row for each service level, or with `by` each `"wave"` or `"truck"`. As data: `orderProgress`.
 - **`<PlanChart>`**: [plan against actual](#plan-against-actual), with the forecast as a line and the range of 8 in 10 runs. It doesn't follow the view: give it a new `plan` when you want it later in the day. Arrow keys read it, and a button shows it as a table.
 - **`<StockView>`**: every place of every storage aisle, full or free, with [held stock](#stock-held-back) hatched. Choose an item and it stands out from the rest. As data: `stockState`. For the same colours in 3D, give the view `colorOf={stockColors(() => item)}` from `openflow3d/operations/three`.
+- **`<StockScanView>`**: an inventory scan (robot, drone, RFID or handheld count) against the book, place by place, with the accuracy and the places to look at; `scanColors` and `scanMarkers` show it in 3D. See [stock scans](stock-scan.md).
 - **`<Inspector>`**: all about one truck, order, person or vehicle: what it does now, what happened when, and what it has to do with the others. As data: `inspect`.
 - **`<StaffingChart>`**: who works when, as [bars to drag](#dragging-someones-hours).
 - **`<EquipmentCheck>`**: one machine in 3D, with [numbers that match a checklist](#checking-a-machine).

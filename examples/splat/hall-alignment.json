@@ -1,0 +1,112 @@
+{
+  "$schema": "../../schema/splat-alignment-v1.json",
+  "version": 1,
+  "splat": "synthetic hall (made in examples/splat/hall.ts)",
+  "transform": {
+    "scale": 2.379895178,
+    "rotation": [
+      -0.707558523,
+      -0.106230028,
+      0.070614695,
+      0.695046533
+    ],
+    "translation": [
+      3.1096,
+      -0.7057,
+      2.3947
+    ]
+  },
+  "pairs": [
+    {
+      "splat": [
+        -6.2214,
+        2.758,
+        1.9345
+      ],
+      "layout": [
+        -11.9973,
+        0.0082,
+        -5.0078
+      ],
+      "label": "south-west floor corner"
+    },
+    {
+      "splat": [
+        8.4181,
+        3.5576,
+        -1.8104
+      ],
+      "layout": [
+        24.0057,
+        -0.0092,
+        -4.9951
+      ],
+      "label": "south-east floor corner"
+    },
+    {
+      "splat": [
+        8.8272,
+        -4.8424,
+        -2.0167
+      ],
+      "layout": [
+        23.9992,
+        -0.0021,
+        15.0092
+      ],
+      "label": "north-east floor corner"
+    },
+    {
+      "splat": [
+        -5.8144,
+        -5.6064,
+        1.7368
+      ],
+      "layout": [
+        -11.9967,
+        -0.0015,
+        15
+      ],
+      "label": "north-west floor corner"
+    },
+    {
+      "splat": [
+        -1.1004,
+        -2.0025,
+        0.5637
+      ],
+      "layout": [
+        -0.0069,
+        -0.0082,
+        7.0071
+      ],
+      "label": "column 1 foot"
+    },
+    {
+      "splat": [
+        3.776,
+        -1.7509,
+        -0.6904
+      ],
+      "layout": [
+        11.9958,
+        0.0015,
+        7.0092
+      ],
+      "label": "column 2 foot"
+    }
+  ],
+  "crop": {
+    "min": [
+      -12.2,
+      -0.3,
+      -5.2
+    ],
+    "max": [
+      24.2,
+      7.2,
+      15.2
+    ]
+  },
+  "note": "An invented hall, not a real capture."
+}

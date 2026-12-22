@@ -1,0 +1,21 @@
+{
+  "scanMap": 1,
+  "name": "Scanning robot export, invented",
+  "description": "One pass of a rack-scanning robot over the storage aisle of examples/scenarios/goods-to-person.json. The export is semicolon-separated with day-first local times, a 0 to 100 score and a link to the photo of each place.",
+  "fields": {
+    "location": "Location",
+    "sku": "Article",
+    "quantity": "Qty",
+    "lpn": "Tote ID",
+    "time": "Scanned (local)",
+    "confidence": "Score",
+    "image": "Image"
+  },
+  "location": {
+    "pattern": "{aisle}-{bay:2}-{level:2}-{position}",
+    "aisles": { "A01": "aisle" }
+  },
+  "dates": { "dayFirst": true, "zone": "Europe/Paris" },
+  "minConfidence": 0.8,
+  "coverage": "listed"
+}

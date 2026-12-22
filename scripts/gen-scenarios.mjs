@@ -23,7 +23,11 @@ await build({
                export { armJsonSchema } from './src/kinematics/schema.ts';
                export { bundleJsonSchema } from './src/bundle/schema.ts';
                export { wmsEventsJsonSchema, wmsMapJsonSchema } from './src/operations/wms-schema.ts';
-               export { filmCentreSpec, filmCentreScript } from './examples/cinema/film.ts';`,
+               export { emulatorTestsJsonSchema } from './src/emulate/schema.ts';
+               export { cosimModelJsonSchema } from './src/cosim/schema.ts';
+               export { filmCentreSpec, filmCentreScript } from './examples/cinema/film.ts';
+               export { splatAlignmentJsonSchema, makeSplatAlignment } from './src/splat/index.ts';
+               export { pickedPairs, HALL_CROP } from './examples/splat/hall.ts';`,
     resolveDir: root,
     loader: 'ts',
   },
@@ -33,7 +37,7 @@ await build({
   outfile: out,
   logLevel: 'error',
 });
-const { goodsToPersonSpec, distributionCentreSpec, fulfilmentCentreSpec, scenarioJsonSchema, cinemaJsonSchema, operationsJsonSchema, composeJsonSchema, sdJsonSchema, capacityCurveJsonSchema, controllerStatesJsonSchema, controllerMapJsonSchema, bridgeMapJsonSchema, armJsonSchema, bundleJsonSchema, wmsEventsJsonSchema, wmsMapJsonSchema, camerasJsonSchema, filmCentreSpec, filmCentreScript } = await import(pathToFileURL(out).href);
+const { goodsToPersonSpec, distributionCentreSpec, fulfilmentCentreSpec, scenarioJsonSchema, cinemaJsonSchema, operationsJsonSchema, composeJsonSchema, sdJsonSchema, capacityCurveJsonSchema, controllerStatesJsonSchema, controllerMapJsonSchema, bridgeMapJsonSchema, armJsonSchema, bundleJsonSchema, wmsEventsJsonSchema, wmsMapJsonSchema, camerasJsonSchema, emulatorTestsJsonSchema, cosimModelJsonSchema, filmCentreSpec, filmCentreScript, splatAlignmentJsonSchema, makeSplatAlignment, pickedPairs, HALL_CROP } = await import(pathToFileURL(out).href);
 const schemaRef = '../../schema/scenario-v1.json';
 const write = (file, spec) => writeFileSync(join(root, file), `${JSON.stringify({ $schema: schemaRef, ...spec }, null, 2)}\n`);
 
@@ -84,4 +88,11 @@ writeFileSync(join(root, 'schema/bundle-v1.json'), `${JSON.stringify(bundleJsonS
 // Warehouse event feeds for LiveSite (docs/live-site.md): the events and their mapping file.
 writeFileSync(join(root, 'schema/wms-events-v1.json'), `${JSON.stringify(wmsEventsJsonSchema, null, 2)}\n`);
 writeFileSync(join(root, 'schema/wms-map-v1.json'), `${JSON.stringify(wmsMapJsonSchema, null, 2)}\n`);
-console.log('wrote examples/scenarios/*.json, schema/scenario-v1.json, schema/cinema-v1.json, schema/operations-v1.json, schema/compose-v1.json, schema/sd-v1.json, schema/capacity-curve-v1.json, schema/cameras-v1.json, schema/controller-{states,map}-v1.json, schema/bridge-map-v1.json, schema/arm-v1.json, schema/bundle-v1.json and schema/wms-{events,map}-v1.json');
+// The splat alignment sidecar (docs/splat.md), and the example page's file.
+writeFileSync(join(root, 'schema/splat-alignment-v1.json'), `${JSON.stringify(splatAlignmentJsonSchema, null, 2)}\n`);
+const hallAlignment = makeSplatAlignment({ pairs: pickedPairs(), crop: HALL_CROP, splat: 'synthetic hall (made in examples/splat/hall.ts)', note: 'An invented hall, not a real capture.' });
+writeFileSync(join(root, 'examples/splat/hall-alignment.json'), `${JSON.stringify({ ...hallAlignment, $schema: '../../schema/splat-alignment-v1.json' }, null, 2)}\n`);
+writeFileSync(join(root, 'schema/emulator-tests-v1.json'), `${JSON.stringify(emulatorTestsJsonSchema, null, 2)}\n`);
+// A co-simulation participant's model description (docs/cosim.md).
+writeFileSync(join(root, 'schema/cosim-model-v1.json'), `${JSON.stringify(cosimModelJsonSchema, null, 2)}\n`);
+console.log('wrote examples/scenarios/*.json, schema/scenario-v1.json, schema/cinema-v1.json, schema/operations-v1.json, schema/compose-v1.json, schema/sd-v1.json, schema/capacity-curve-v1.json, schema/cameras-v1.json, schema/controller-{states,map}-v1.json, schema/bridge-map-v1.json, schema/arm-v1.json, schema/bundle-v1.json, schema/wms-{events,map}-v1.json, schema/splat-alignment-v1.json, schema/emulator-tests-v1.json, schema/cosim-model-v1.json and examples/splat/hall-alignment.json');

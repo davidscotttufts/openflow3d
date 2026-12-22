@@ -8,6 +8,8 @@ machines and stations reported by PLCs, see
 [live bridges](live-bridges.md) to read them over Modbus TCP, OPC UA PubSub or an OPC UA client. For trucks,
 orders, tasks, stock and shifts from a warehouse, yard or labour system, see
 [a live site](live-site.md) (`LiveSite`).
+To send orders the other way, from the simulation to vehicles, see
+[fleet write-back](fleet-control.md) (`openflow3d/fleet-control`).
 
 ```ts
 import { LiveFleet, connectMqtt, vda5050Report, vda5050Topic } from 'openflow3d';

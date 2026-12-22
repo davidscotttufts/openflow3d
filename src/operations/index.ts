@@ -29,6 +29,7 @@ export { FloorLog, recordFloor, type FloorCell, type FloorMeasure, type RecordFl
 export { proveSite, verifySiteProof } from './proof.js';
 export { operationsChecks } from './checks.js';
 export { optimizeSite, sweepSite, type Site } from './sweep-site.js';
+export { calibrateSite } from './calibrate-site.js';
 export { importArrivals, type ImportArrivalsOptions, type ImportArrivalsResult, type TruckArrival } from './arrivals.js';
 export { SiteEnv } from './site-env.js';
 export { compareSites, type CompareSitesOptions, type SiteComparison, type SiteVariant } from './compare-sites.js';
@@ -45,6 +46,8 @@ export type { AppointmentSpec, CrewNeedsSpec, DoorSpec, FleetNeedsSpec, ListedOr
 export { assertOperations, validateOperations } from './validate.js';
 export { buildOperations, operationsTimeline, runOperations, validateOperationsKpis, type BuiltOperations, type OperationsBuildOptions } from './build.js';
 export { operationsJsonSchema } from './schema.js';
+export { SCAN_COLORS } from './stock-look.js';
+export { SCAN_EXCEPTIONS, SCAN_FIELDS, SCAN_STATUSES, adoptScan, bookStock, checkStockScan, readBookStock, readStockScan, reconcileStock, validateScanMap, type AdoptedScan, type BookEntry, type LocationCheck, type RackPlace, type ScanAccuracy, type ScanAisle, type ScanField, type ScanIssue, type ScanItem, type ScanLocations, type ScanMap, type ScanReading, type ScanStatus, type StartLoad, type StockBook, type StockReconciliation, type StockScan, type StockStart } from './stock-scan.js';
 export {
   LIVE_ORDER_STAGES,
   LiveSite,

@@ -22,6 +22,7 @@ const pages = [
   ['openwop-host', 'openwop-host.html'],
   ['editor', 'editor.html'],
   ['live-conveyor', 'live-conveyor.html'],
+  ['fleet-control', 'fleet-control.html'],
   ['delay', 'delay.html'],
   ['sankey', 'sankey.html'],
   ['kinematics', 'kinematics.html'],
@@ -29,6 +30,9 @@ const pages = [
   ['assistant', 'assistant.html'],
   ['live-site', 'live-site.html'],
   ['cameras', 'cameras.html'],
+  ['photoreal', 'photoreal.html'],
+  ['splat', 'splat.html'],
+  ['stock-scan', 'stock-scan.html'],
 ];
 for (const [name, file] of pages) {
   // .tsx when the page has one (React pages), else .ts.
@@ -43,8 +47,8 @@ for (const [name, file] of pages) {
     target: 'es2022',
     write: false,
     legalComments: 'none',
-    // Data files a page imports (examples/browser/data-files.d.ts): JSON lines as text.
-    loader: { '.jsonl': 'text' },
+    // Data files a page imports (examples/browser/data-files.d.ts): JSON lines and CSV as text.
+    loader: { '.jsonl': 'text', '.csv': 'text' },
   });
   const js = result.outputFiles[0].text.replace(/<\/script/gi, '<\\/script');
   const html = readFileSync(join(root, `examples/browser/${name}.html`), 'utf8').replace('/*__DEMO__*/', () => js);

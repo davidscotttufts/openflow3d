@@ -54,7 +54,10 @@ an error. A date without a time zone (`2026-03-08 01:30:00`) is read as UTC,
 whatever the zone of the machine, so the time between two events is the same
 everywhere. A log written in local time across a change to summer time needs
 the zone on each time (`+01:00`) for the true durations. The same holds for
-OCEL `time`. Dates, and seconds of 10⁹ or more (Unix epoch seconds), are turned
+OCEL `time`. Slash dates are read month-first (`05/01/2026` is 5 January in
+the US form) unless a date in the column has a first number over 12
+(`19/01/2026`): then the whole column is day-first, and a column with both
+kinds is an error. Dates, and seconds of 10⁹ or more (Unix epoch seconds), are turned
 into seconds from the earliest event; smaller seconds are kept as they are, so
 a simulated log keeps its own clock. A short row, an unclosed quote or a
 timestamp too large to be a time (`1e400`) throws with its line number. In

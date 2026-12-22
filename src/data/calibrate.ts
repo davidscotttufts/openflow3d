@@ -1,4 +1,4 @@
-import { type DecisionVariable, type Evaluation, evaluateBatch, optimize } from '../ai/optimize.js';
+import { type DecisionVariable, type EvaluateOptions, type Evaluation, type OptimizeOptions, type OptimizeResult, evaluateBatch, optimize } from '../ai/optimize.js';
 
 export interface CalibrationTarget {
   /** KPI name in the scenario. */
@@ -39,12 +39,12 @@ export interface Calibration {
   spread: { variables: Record<string, { min: number; max: number } | { values: unknown[] }>; candidates: number; worstLoss: number };
 }
 
-const loss = (kpis: Record<string, number>, targets: readonly CalibrationTarget[]) => {
+const loss = (kpis: Record<string, number>, targets: readonly CalibrationTarget[], who = 'calibrate') => {
   let sum = 0;
   let w = 0;
   for (const t of targets) {
     const v = kpis[t.kpi];
-    if (v === undefined) throw new Error(`calibrate: no KPI "${t.kpi}"`);
+    if (v === undefined) throw new Error(`${who}: no KPI "${t.kpi}"`);
     const e = (v - t.observed) / (Math.abs(t.observed) || 1);
     sum += (t.weight ?? 1) * e * e;
     w += t.weight ?? 1;
@@ -72,44 +72,60 @@ function spreadOf(history: readonly Evaluation[], vars: readonly DecisionVariabl
  * matches its own random draws shows up.
  */
 export function calibrate(scenario: unknown, vars: readonly DecisionVariable[], targets: readonly CalibrationTarget[], opts: CalibrateOptions = {}): Calibration {
-  if (!Array.isArray(targets) || !targets.length) throw new Error('calibrate: no targets (give a list of { kpi, observed, weight? })');
+  return calibrateWith('calibrate', (v, o) => optimize(scenario, v, o), (v, c, o) => evaluateBatch(scenario, v, c, o), vars, targets, opts);
+}
+
+/**
+ * `calibrate` with another way to search and run candidates (e.g. a scenario
+ * with its operations file). `who` starts every error message.
+ * @internal
+ */
+export function calibrateWith(
+  who: string,
+  search: (vars: readonly DecisionVariable[], opts: OptimizeOptions) => OptimizeResult,
+  evaluate: (vars: readonly DecisionVariable[], candidates: readonly Record<string, unknown>[], opts: EvaluateOptions) => Evaluation[],
+  vars: readonly DecisionVariable[],
+  targets: readonly CalibrationTarget[],
+  opts: CalibrateOptions = {},
+): Calibration {
+  if (!Array.isArray(targets) || !targets.length) throw new Error(`${who}: no targets (give a list of { kpi, observed, weight? })`);
   // Bad targets are refused here, naming the target, not deep inside the search.
   targets.forEach((t, i) => {
-    if (!t || typeof t !== 'object') throw new Error(`calibrate: targets[${i}] must be an object { kpi, observed, weight? }`);
-    if (typeof t.kpi !== 'string' || !t.kpi) throw new Error(`calibrate: targets[${i}].kpi must be a KPI name`);
-    if (typeof t.observed !== 'number' || !Number.isFinite(t.observed)) throw new Error(`calibrate: targets[${i}] ("${t.kpi}"): observed must be a finite number, got ${String(t.observed)}`);
+    if (!t || typeof t !== 'object') throw new Error(`${who}: targets[${i}] must be an object { kpi, observed, weight? }`);
+    if (typeof t.kpi !== 'string' || !t.kpi) throw new Error(`${who}: targets[${i}].kpi must be a KPI name`);
+    if (typeof t.observed !== 'number' || !Number.isFinite(t.observed)) throw new Error(`${who}: targets[${i}] ("${t.kpi}"): observed must be a finite number, got ${String(t.observed)}`);
     if (t.weight !== undefined && !(typeof t.weight === 'number' && Number.isFinite(t.weight) && t.weight > 0))
-      throw new Error(`calibrate: targets[${i}] ("${t.kpi}"): weight must be a number greater than 0, got ${String(t.weight)}`);
+      throw new Error(`${who}: targets[${i}] ("${t.kpi}"): weight must be a number greater than 0, got ${String(t.weight)}`);
   });
-  if (!opts || typeof opts !== 'object' || Array.isArray(opts)) throw new Error('calibrate: options must be an object { seeds, holdoutSeeds, duration, budget, seed }');
+  if (!opts || typeof opts !== 'object' || Array.isArray(opts)) throw new Error(`${who}: options must be an object { seeds, holdoutSeeds, duration, budget, seed }`);
   // A misspelt option (budjet) would otherwise be ignored and its default used.
   const OPTS = ['seeds', 'holdoutSeeds', 'duration', 'budget', 'seed'];
-  for (const k of Object.keys(opts)) if (!OPTS.includes(k)) throw new Error(`calibrate: unknown option "${k}" (options: ${OPTS.join(', ')})`);
+  for (const k of Object.keys(opts)) if (!OPTS.includes(k)) throw new Error(`${who}: unknown option "${k}" (options: ${OPTS.join(', ')})`);
   targets.forEach((t, i) => {
-    for (const k of Object.keys(t)) if (!['kpi', 'observed', 'weight'].includes(k)) throw new Error(`calibrate: targets[${i}] ("${t.kpi}"): unknown key "${k}" (a target is { kpi, observed, weight? })`);
+    for (const k of Object.keys(t)) if (!['kpi', 'observed', 'weight'].includes(k)) throw new Error(`${who}: targets[${i}] ("${t.kpi}"): unknown key "${k}" (a target is { kpi, observed, weight? })`);
   });
   const fitSeeds = opts.seeds ?? [1, 2, 3];
   const holdSeeds = opts.holdoutSeeds ?? [101, 102, 103];
   for (const [name, list] of [['seeds', fitSeeds], ['holdoutSeeds', holdSeeds]] as const) {
-    if (!Array.isArray(list) || !list.length) throw new Error(`calibrate: ${name} must be a non-empty list of seeds`);
+    if (!Array.isArray(list) || !list.length) throw new Error(`${who}: ${name} must be a non-empty list of seeds`);
     const seen = new Set<unknown>();
     list.forEach((x, i) => {
-      if (seen.has(x)) throw new Error(`calibrate: ${name}[${i}]: seed ${String(x)} is listed twice; repeated seeds are not independent replications`);
+      if (seen.has(x)) throw new Error(`${who}: ${name}[${i}]: seed ${String(x)} is listed twice; repeated seeds are not independent replications`);
       seen.add(x);
     });
   }
   // The holdout error is only a check on new runs if none of its seeds was fitted to.
   const shared = holdSeeds.filter((x) => fitSeeds.includes(x));
-  if (shared.length) throw new Error(`calibrate: holdoutSeeds must differ from seeds (both have ${shared.join(', ')}): the holdout error would measure the runs the fit was tuned on`);
-  const r = optimize(scenario, vars, {
+  if (shared.length) throw new Error(`${who}: holdoutSeeds must differ from seeds (both have ${shared.join(', ')}): the holdout error would measure the runs the fit was tuned on`);
+  const r = search(vars, {
     seeds: fitSeeds,
     duration: opts.duration,
     budget: opts.budget ?? 300,
     seed: opts.seed ?? 1,
-    objective: (kpis) => loss(kpis, targets),
+    objective: (kpis) => loss(kpis, targets, who),
   });
   const fit = means(r.best);
-  const [hold] = evaluateBatch(scenario, vars, [r.best.values], { seeds: holdSeeds, duration: opts.duration, objective: (k) => loss(k, targets) });
+  const [hold] = evaluate(vars, [r.best.values], { seeds: holdSeeds, duration: opts.duration, objective: (k) => loss(k, targets, who) });
   const ho = means(hold!);
   const rel = (v: number, o: number) => (v - o) / (Math.abs(o) || 1);
   return {
