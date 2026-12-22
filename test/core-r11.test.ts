@@ -8,6 +8,7 @@ import { badShifts } from '../src/core/shifts.js';
 import { validateScenario } from '../src/scenario/index.js';
 import { inChild } from './helpers/child.js';
 import type { JunctionRingResult } from './helpers/junction-ring.js';
+import { pacer } from './helpers/yielding.js';
 
 const size = { length: 0.6, width: 0.4, height: 0.3 };
 
@@ -30,10 +31,12 @@ function sharedJunction(dest: (g: { chance(p: number): boolean }) => string) {
 }
 
 /** Runs to `until`, sampling overlaps every 0.2 s; returns loads delivered in the last 200 s and overlap samples. */
-function runFor(sim: Simulation, until: number): { late: number; overlaps: number } {
+async function runFor(sim: Simulation, until: number): Promise<{ late: number; overlaps: number }> {
   let overlaps = 0;
   let at = 0;
+  const pace = pacer(); // lets the test worker answer during the run (seconds of work under load)
   for (let k = 1; k * 0.2 <= until + 1e-9; k++) {
+    await pace();
     sim.advanceTo(k * 0.2);
     if (loadOverlaps(sim).length) overlaps++;
     if (Math.abs(k * 0.2 - (until - 200)) < 0.1) at = sim.loadsRemoved;
@@ -42,24 +45,24 @@ function runFor(sim: Simulation, until: number): { late: number; overlaps: numbe
 }
 
 describe('two approaches that share two exits (F1)', () => {
-  it('keep flowing, all bound straight on', () => {
+  it('keep flowing, all bound straight on', async () => {
     const sim = sharedJunction(() => 'kx');
-    const r = runFor(sim, 800);
+    const r = await runFor(sim, 800);
     // Before: the first two loads held one zone each and nothing moved after them (0 in the last 200 s).
     expect(r.late).toBeGreaterThan(100);
     expect(r.overlaps).toBe(0);
     expect(sim.warnings).toEqual([]);
   }, 60_000);
 
-  it('keep flowing, with loads for both exits', () => {
+  it('keep flowing, with loads for both exits', async () => {
     const sim = sharedJunction((g) => (g.chance(0.5) ? 'kx' : 'ks'));
-    const r = runFor(sim, 800);
+    const r = await runFor(sim, 800);
     expect(r.late).toBeGreaterThan(100);
     expect(r.overlaps).toBe(0);
   }, 60_000);
 
   /** A and B both lead into X (straight on from A) and Y (90° off), each exit with its own merge policy; B has priority 1. */
-  function twoPolicies(y: MergePolicy, x: MergePolicy, dest: 'ky' | 'mix') {
+  async function twoPolicies(y: MergePolicy, x: MergePolicy, dest: 'ky' | 'mix') {
     const sim = new Simulation({ seed: 1 });
     const kx = new Sink(sim, { id: 'kx' });
     const ky = new Sink(sim, { id: 'ky' });
@@ -69,21 +72,23 @@ describe('two approaches that share two exits (F1)', () => {
     const B = sim.track({ id: 'B', mergePriority: 1, path: Path.line(vec3(-4, 0, 4), vec3(0, 0, 0)) }).connect(Y, X);
     for (const [id, t] of [['sa', A], ['sb', B]] as const) new Source(sim, { id, output: t, interval: 1.5, make: (_s, _m, g) => ({ dest: dest === 'mix' ? (g.chance(0.5) ? 'kx' : 'ky') : dest }) });
     let overlaps = 0;
+    const pace = pacer();
     for (let k = 1; k <= 1000; k++) {
+      await pace();
       sim.advanceTo(k * 0.4);
       if (loadOverlaps(sim).length) overlaps++;
     }
     return { delivered: sim.metrics.count('kx.consumed') + sim.metrics.count('ky.consumed'), overlaps };
   }
 
-  it('follow only the rules of the exit each load takes, where the two exits have different merge policies', () => {
+  it('follow only the rules of the exit each load takes, where the two exits have different merge policies', async () => {
     // Before: with Y "alternate" and X "priority", X's turn rules held loads bound for Y: none delivered.
-    const toY = twoPolicies('alternate', 'priority', 'ky');
+    const toY = await twoPolicies('alternate', 'priority', 'ky');
     expect(toY.delivered).toBeGreaterThan(250);
     expect(toY.overlaps).toBe(0);
     // Loads for both: each yields by its own exit's rules, and two never wait for each other.
     for (const [y, x] of [['alternate', 'priority'], ['priority', 'alternate']] as const) {
-      const mix = twoPolicies(y, x, 'mix');
+      const mix = await twoPolicies(y, x, 'mix');
       expect(mix.delivered, `${y}/${x}`).toBeGreaterThan(250);
       expect(mix.overlaps).toBe(0);
     }

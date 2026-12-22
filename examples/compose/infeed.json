@@ -1,0 +1,25 @@
+{
+  "$schema": "../../schema/compose-v1.json",
+  "compose": 1,
+  "kind": "fragment",
+  "name": "Infeed",
+  "description": "Cartons arrive and ride 8 m along a belt. Invented figures (an assumption): 240 cartons an hour.",
+  "ports": {
+    "out": { "direction": "out", "track": "belt", "position": [8, 0.8, 0], "heading": 0 }
+  },
+  "nodes": [
+    {
+      "type": "source",
+      "id": "arrivals",
+      "output": "belt",
+      "rate": 240,
+      "load": { "kind": "carton", "length": 0.6, "width": 0.4, "height": 0.3 }
+    },
+    {
+      "type": "track",
+      "id": "belt",
+      "path": { "start": [0, 0.8, 0], "segments": [{ "straight": 8 }] },
+      "speed": 1
+    }
+  ]
+}

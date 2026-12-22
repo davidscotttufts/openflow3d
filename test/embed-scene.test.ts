@@ -101,6 +101,32 @@ describe('serveEmbed (scene side)', () => {
     expect(errors[1]).not.toHaveProperty('id');
     stop();
   });
+
+  it('ignores messages from any window but its parent (a sibling frame or popup cannot drive it)', async () => {
+    const { view, calls } = fakeView();
+    const stop = serveEmbed(view, { title: 'T', duration: 600, kpis: [] });
+    try {
+      await tick();
+      posted.length = 0;
+      const other = { postMessage: () => {} };
+      for (const data of [
+        { of3d: 1, type: 'seek', time: 10 },
+        { of3d: 1, type: 'render', time: 20, id: 1 },
+        { of3d: 1, type: 'hello' },
+        { of3d: 1, type: 'teleport' },
+      ])
+        window.dispatchEvent(Object.assign(new Event('message'), { data, source: other }));
+      await tick();
+      expect(calls).toEqual([]);
+      expect(posted).toEqual([]);
+      // The same message from the parent is obeyed.
+      fromHost({ of3d: 1, type: 'seek', time: 10 });
+      await tick();
+      expect(calls).toEqual(['seek 10']);
+    } finally {
+      stop();
+    }
+  });
 });
 
 describe('serveEmbed checks what the host sends', () => {

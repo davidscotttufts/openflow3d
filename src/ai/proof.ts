@@ -5,7 +5,7 @@
 // checks on every seed, gives every KPI a confidence interval, and compares the
 // run with figures worked out from the scenario alone (and with any figures
 // from outside that the caller supplies).
-import type { Dist } from '../core/dist.js';
+import { type AnyDist, type Dist, lnGamma, mean as distMean } from '../core/dist.js';
 import { Buffer } from '../core/equipment/buffer.js';
 import { Sink } from '../core/equipment/sink.js';
 import { Source } from '../core/equipment/source.js';
@@ -278,7 +278,7 @@ function sourceRate(n: { rate?: unknown; interval?: unknown }): { rate: number; 
  * The mean of a distribution as `sample` draws it, and its squared coefficient of variation (variance ÷
  * mean²). A `normal` is clamped at 0 when drawn, so its mean is higher than the stated one near 0.
  */
-function moments(d: Dist): { mean: number; cv2: number } {
+function moments(d: AnyDist): { mean: number; cv2: number } {
   const of = (mean: number, variance: number) => ({ mean, cv2: mean > 0 ? Math.max(0, variance) / (mean * mean) : 0 });
   if (typeof d === 'number') return of(d, 0);
   if ('const' in d) return of(d.const, 0);
@@ -309,6 +309,27 @@ function moments(d: Dist): { mean: number; cv2: number } {
       s2 += v * v * w;
     }
     return t ? of(s / t, s2 / t - (s / t) ** 2) : of(0, 0);
+  }
+  if ('gamma' in d) return of(d.gamma[0] * d.gamma[1], d.gamma[0] * d.gamma[1] ** 2);
+  if ('erlang' in d) return of(d.erlang[1], d.erlang[1] ** 2 / d.erlang[0]);
+  if ('weibull' in d) {
+    const [k, l] = d.weibull;
+    const g1 = Math.exp(lnGamma(1 + 1 / k));
+    return of(l * g1, l * l * (Math.exp(lnGamma(1 + 2 / k)) - g1 * g1));
+  }
+  if ('beta' in d) {
+    const [a, b, lo, hi] = d.beta;
+    return of(lo + ((hi - lo) * a) / (a + b), ((hi - lo) ** 2 * a * b) / ((a + b) ** 2 * (a + b + 1)));
+  }
+  if ('empirical' in d) {
+    const v = d.empirical;
+    const m = distMean(d);
+    if (!d.smooth || v.length < 2) return of(m, v.reduce((t, x) => t + x * x, 0) / v.length - m * m);
+    // Smooth: E[X²] over each straight piece between sorted values a and b is (a² + ab + b²) / 3.
+    const s = v.slice().sort((x, y) => x - y);
+    let e2 = 0;
+    for (let i = 1; i < s.length; i++) e2 += (s[i - 1]! ** 2 + s[i - 1]! * s[i]! + s[i]! ** 2) / 3;
+    return of(m, e2 / (s.length - 1) - m * m);
   }
   return { mean: NaN, cv2: NaN };
 }

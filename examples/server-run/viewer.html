@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>openflow3d: server-run viewer</title>
+<style>
+  html, body { margin: 0; height: 100%; font: 13px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; color: #11161c; background: #eef1f4; }
+  main { display: grid; grid-template-columns: 1fr 280px; height: 100%; }
+  canvas { width: 100%; height: 100%; display: block; background: #fff; }
+  aside { padding: 12px 14px; border-left: 1px solid #d5dae0; overflow: auto; }
+  h1 { font-size: 16px; margin: 0 0 4px; }
+  p { margin: 4px 0 10px; color: #5d6773; }
+  dl { display: grid; grid-template-columns: 1fr auto; gap: 3px 12px; margin: 0; }
+  dd { margin: 0; font-variant-numeric: tabular-nums; font-weight: 600; text-align: right; }
+  form { margin: 10px 0; }
+  label { display: block; font-weight: 600; margin-bottom: 4px; }
+  input { width: 100%; box-sizing: border-box; font: inherit; padding: 6px 8px; border: 1px solid #d5dae0; border-radius: 6px; }
+  button { font: inherit; margin-top: 8px; padding: 4px 12px; border: 1px solid #d5dae0; border-radius: 6px; background: #fff; cursor: pointer; }
+  [role=alert] { color: #b42323; }
+  @media (max-width: 700px) { main { grid-template-columns: 1fr; grid-template-rows: 60vh auto; } aside { border-left: 0; border-top: 1px solid #d5dae0; } }
+</style>
+</head>
+<body>
+<main>
+  <canvas id="plan" aria-label="Top view of the loads moving through the plant"></canvas>
+  <aside>
+    <h1 id="title">Simulation</h1>
+    <p id="clock">Connecting…</p>
+    <form id="login" hidden autocomplete="off">
+      <label for="token">Access token</label>
+      <input id="token" type="password" autocomplete="off" spellcheck="false">
+      <button type="submit">Watch</button>
+    </form>
+    <p id="msg" role="alert"></p>
+    <dl id="kpis"></dl>
+    <p style="margin-top:14px;font-size:12px">The model runs on the server. This page gets only where each load is and the KPIs, never the scenario.</p>
+  </aside>
+</main>
+<script>
+// Frames come over fetch (not EventSource), so the token goes in a header, never in the address.
+const $ = (id) => document.getElementById(id);
+const canvas = $('plan');
+const ctx = canvas.getContext('2d');
+const box = { minX: Infinity, maxX: -Infinity, minZ: Infinity, maxZ: -Infinity };
+let token = '';
+
+function draw(loads) {
+  const w = (canvas.width = canvas.clientWidth * devicePixelRatio);
+  const h = (canvas.height = canvas.clientHeight * devicePixelRatio);
+  for (let i = 0; i < loads.length; i += 2) {
+    box.minX = Math.min(box.minX, loads[i]); box.maxX = Math.max(box.maxX, loads[i]);
+    box.minZ = Math.min(box.minZ, loads[i + 1]); box.maxZ = Math.max(box.maxZ, loads[i + 1]);
+  }
+  ctx.clearRect(0, 0, w, h);
+  if (!(box.maxX >= box.minX)) return;
+  const pad = 30 * devicePixelRatio;
+  const s = Math.min((w - 2 * pad) / Math.max(1, box.maxX - box.minX), (h - 2 * pad) / Math.max(1, box.maxZ - box.minZ));
+  ctx.fillStyle = '#2f6fdf';
+  const r = Math.max(2, 0.25 * s);
+  for (let i = 0; i < loads.length; i += 2) ctx.fillRect(pad + (loads[i] - box.minX) * s - r / 2, pad + (loads[i + 1] - box.minZ) * s - r / 2, r, r);
+}
+
+function show(event, data) {
+  if (event === 'hello') {
+    $('title').textContent = data.title;
+    document.title = `${data.title}: openflow3d`;
+  } else if (event === 'frame') {
+    const t = Math.floor(data.t);
+    $('clock').textContent = `${String(Math.floor(t / 3600)).padStart(2, '0')}:${String(Math.floor((t % 3600) / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')} simulated, ${data.loads.length / 2} loads`;
+    const dl = $('kpis');
+    dl.replaceChildren(...data.kpis.flatMap(([name, value]) => {
+      const dt = document.createElement('dt');
+      dt.textContent = name;
+      const dd = document.createElement('dd');
+      dd.textContent = value === null ? '–' : Number.isInteger(value) ? String(value) : value.toFixed(2);
+      return [dt, dd];
+    }));
+    draw(data.loads);
+  } else if (event === 'end') $('msg').textContent = `The run ended (${data.reason}). Reload the page to watch again.`;
+}
+
+async function watch() {
+  $('msg').textContent = '';
+  const res = await fetch('frames', { headers: token ? { Authorization: `Bearer ${token}` } : {}, cache: 'no-store' });
+  if (res.status === 401) {
+    $('login').hidden = false;
+    $('clock').textContent = 'This server needs an access token.';
+    if (token) $('msg').textContent = 'That token was not accepted.';
+    $('token').focus();
+    return;
+  }
+  if (!res.ok) {
+    $('msg').textContent = (await res.text()).trim();
+    return;
+  }
+  $('login').hidden = true;
+  const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+  let buf = '';
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buf += value;
+    let cut;
+    while ((cut = buf.indexOf('\n\n')) >= 0) {
+      const block = buf.slice(0, cut);
+      buf = buf.slice(cut + 2);
+      const event = /^event: (.*)$/m.exec(block)?.[1];
+      const data = /^data: (.*)$/m.exec(block)?.[1];
+      if (event && data) show(event, JSON.parse(data));
+    }
+  }
+}
+
+$('login').addEventListener('submit', (e) => {
+  e.preventDefault();
+  token = $('token').value;
+  $('token').value = '';
+  watch().catch((err) => ($('msg').textContent = err.message));
+});
+watch().catch((err) => ($('msg').textContent = err.message));
+</script>
+</body>
+</html>

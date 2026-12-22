@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { applyChanges, delayImpact, delayTimelines, runOperations, tryChanges, validateOperations } from '../src/operations/index.js';
+import { breathe } from './helpers/yielding.js';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Loose = any;
@@ -115,7 +116,7 @@ describe('delayImpact', () => {
     // A comes at 0:25 and is clear at 0:37; B waits from 0:30 to then and is away 0:48, 3 min late.
     expect(r.delayed).toMatchObject({ truck: 'A', at: 'd', booked: 600, leaveBy: 2400, came: 2, late: { before: { share: 0 }, after: { share: 0 } }, doors: { before: { d: 2 }, after: { d: 2 } } });
     expect(r.delayed.arrived.diff.mean).toBeCloseTo(900, 6);
-    expect(r.waited).toEqual([{ truck: 'B', door: 'd', before: { runs: 0, mean: 0 }, after: { runs: 2, mean: expect.closeTo(420, -1) }, new: 2 }]);
+    expect(r.waited).toEqual([{ truck: 'B', at: 'd', door: 'd', before: { runs: 0, mean: 0 }, after: { runs: 2, mean: expect.closeTo(420, -1) }, new: 2 }]);
     const b = r.departures.find((d) => d.truck === 'B')!;
     expect(b.left.before.mean).toBeCloseTo(2460, -1);
     expect(b.left.diff.mean).toBeCloseTo(420, -1);
@@ -125,6 +126,9 @@ describe('delayImpact', () => {
     // The door has a truck at it as long as before, only later; a truck waiting isn't at it.
     expect(r.doors).toHaveLength(1);
     expect(r.doors[0]!.busy.diff.mean).toBeCloseTo(0, -1);
+    // Round 12, delay finding 4: 10 + 1 + 1 min each for A and B, backing up and pulling away included.
+    expect(r.doors[0]!.busy.base.mean).toBeCloseTo(1440, 6);
+    expect(r.doors[0]!.busy.variant.mean).toBeCloseTo(1440, 6);
     // B 15 min earlier is the smallest earlier booking: it goes first and A is still in time.
     expect(r.fix).toMatchObject({ change: { truck: 'B', at: 900 }, kind: 'earlier', othersLate: { before: 0, delayed: 1, after: 0 }, late: { share: 0 }, back: true });
     expect(r.fixes.map((f) => f.kind)).toEqual(['earlier', 'later']);
@@ -150,13 +154,46 @@ describe('delayImpact', () => {
   it('a truck that waited already is not new', () => {
     // A takes 22 min and is clear at 0:32; B comes at 0:30 and waits 2 min, or 12 with A 10 min late.
     const r = delayImpact(...dock([{ id: 'A', at: 600, loads: 20, leaveBy: 3600 }, { id: 'B', at: 1800, loads: 5, leaveBy: 3600 }]), { truck: 'A', delay: 600, ...two, fixes: false });
-    expect(r.waited).toEqual([{ truck: 'B', door: 'd', before: { runs: 2, mean: expect.closeTo(120, -1) }, after: { runs: 2, mean: expect.closeTo(720, -1) }, new: 0 }]);
+    expect(r.waited).toEqual([{ truck: 'B', at: 'd', door: 'd', before: { runs: 2, mean: expect.closeTo(120, -1) }, after: { runs: 2, mean: expect.closeTo(720, -1) }, new: 0 }]);
     expect(r.summary.join('\n')).not.toMatch(/more trucks? waits?/);
   });
 
-  it('pairs its runs as tryChanges does', () => {
+  // Round 12, delay finding 3: ids need only be unique at one dock.
+  it('keeps apart trucks of the same id at different docks', () => {
+    const [s, o] = dock();
+    s.nodes.unshift({ ...s.nodes[0], id: 'e', position: [10, 0, 0] });
+    o.docks.e = { appointments: [{ id: 'B', at: 100, loads: 2 }] };
+    const r = delayImpact(s, o, { truck: 'A', delay: 900, ...two, fixes: false });
+    expect(r.waited).toEqual([{ truck: 'B', at: 'd', door: 'd', before: { runs: 0, mean: 0 }, after: { runs: 2, mean: expect.closeTo(420, -1) }, new: 2 }]);
+    expect(r.summary).toContain('1 more truck waits for a door: B (in 2 of 2 runs).');
+  });
+
+  // Round 12, delay finding 2: each side counted for itself.
+  it('says when the truck comes after the end of the run, and counts it late', () => {
+    const r = delayImpact(...dock([{ id: 'A', at: 600, loads: 10, leaveBy: 2400 }]), { truck: 'A', delay: 7000, seeds: [1, 2, 3, 4], fixes: false });
+    expect(r.delayed).toMatchObject({ came: 0, comes: { before: 4, after: 0 }, noShows: { before: 0, after: 0 }, due: 4, late: { before: { share: 0 }, after: { share: 1 } } });
+    expect(r.summary).not.toContain("It doesn't come at all in 4 of 4 runs, as it is either.");
+    expect(r.summary).toContain('It hasn\'t come by the end of the run, at 2:00, in 4 of 4 runs, against 0 as it is.');
+    expect(r.summary).toContain('It leaves after its time in 4 of 4 runs, against 0 as it is.');
+  });
+
+  it('says when the truck comes for sure with arrives, though it might not have', () => {
+    const r = delayImpact(...dock([{ id: 'A', at: 600, loads: 10, leaveBy: 2400, noShow: 0.5 }]), { truck: 'A', arrives: 1200, seeds: [1, 2, 3, 4, 5, 6, 7, 8], fixes: false });
+    const no = r.delayed.noShows!.before;
+    expect(no).toBeGreaterThan(0);
+    expect(r.delayed).toMatchObject({ comes: { before: 8 - no, after: 8 }, noShows: { before: no, after: 0 }, due: 8 - no });
+    expect(r.summary).toContain(`It comes in every run, though as it is it doesn't come at all in ${no} of 8 runs.`);
+    expect(r.summary.join('\n')).not.toMatch(/as it is either/);
+    // A truck that may not come, coming later, still doesn't come in the same runs.
+    const d = delayImpact(...dock([{ id: 'A', at: 600, loads: 10, leaveBy: 2400, noShow: 0.5 }]), { truck: 'A', delay: 600, seeds: [1, 2, 3, 4, 5, 6, 7, 8], fixes: false });
+    expect(d.delayed.noShows).toEqual({ before: no, after: no });
+    expect(d.summary).toContain(`It doesn't come at all in ${no} of 8 runs, as it is either.`);
+  });
+
+  it('pairs its runs as tryChanges does', async () => {
     const [s, o] = [read('ship-waves'), read('ship-waves-operations')];
     const r = delayImpact(s, o, { truck: 'north-1', delay: 1800, ...two, duration: 9000, fixes: false });
+    await breathe(); // lets the test worker answer between the two (each seconds of work under load)
     const t = tryChanges(s, o, [{ name: 'late', changes: [r.change] }], { ...two, duration: 9000 }).results[0]!.differences;
     for (const d of t) expect(r.figures.find((f) => f.kpi === d.kpi)).toEqual(d);
   }, 60_000);

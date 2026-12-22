@@ -1,0 +1,205 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/davidscotttufts/openflow3d/schema/bundle-v1.json",
+  "title": "openflow3d model bundle",
+  "description": "Model files (scenario, operations, assets list) with who made them, a SHA-256 digest of each, an Ed25519 signature, and optionally the files encrypted with AES-256-GCM. The metadata is never encrypted. Experimental (v1.x). See docs/bundles.md.",
+  "type": "object",
+  "required": [
+    "format",
+    "meta",
+    "payload",
+    "signature"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "format": {
+      "const": "openflow3d.bundle/1"
+    },
+    "meta": {
+      "type": "object",
+      "required": [
+        "title",
+        "created",
+        "engine",
+        "files"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "title": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "author": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "version": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "The model's own version."
+        },
+        "created": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "ISO 8601 date and time."
+        },
+        "engine": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "The openflow3d version that made it."
+        },
+        "files": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 64,
+          "items": {
+            "type": "object",
+            "required": [
+              "name",
+              "kind",
+              "chars",
+              "sha256"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9._-][A-Za-z0-9._/-]{0,199}$"
+              },
+              "kind": {
+                "enum": [
+                  "scenario",
+                  "operations",
+                  "assets",
+                  "other"
+                ]
+              },
+              "chars": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 33554432
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$",
+                "description": "SHA-256 of the content's UTF-8 bytes."
+              }
+            }
+          }
+        }
+      }
+    },
+    "payload": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": [
+            "encryption",
+            "files"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "encryption": {
+              "const": "none"
+            },
+            "files": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              },
+              "description": "name: content."
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "encryption",
+            "keyFrom",
+            "iv",
+            "data"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "encryption": {
+              "const": "aes-256-gcm"
+            },
+            "keyFrom": {
+              "enum": [
+                "key",
+                "passphrase"
+              ]
+            },
+            "kdf": {
+              "type": "object",
+              "required": [
+                "name",
+                "iterations",
+                "salt"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "name": {
+                  "const": "PBKDF2-SHA256"
+                },
+                "iterations": {
+                  "type": "integer",
+                  "minimum": 600000,
+                  "maximum": 10000000
+                },
+                "salt": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9_-]*$",
+                  "description": "16 bytes."
+                }
+              }
+            },
+            "iv": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]*$",
+              "description": "12 bytes."
+            },
+            "data": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]*$",
+              "description": "The encrypted JSON {\"files\": {name: content}} with its 16-byte tag; the additional data is the format and metadata."
+            }
+          }
+        }
+      ]
+    },
+    "signature": {
+      "type": "object",
+      "required": [
+        "algorithm",
+        "keyId",
+        "publicKey",
+        "value"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "algorithm": {
+          "const": "Ed25519"
+        },
+        "keyId": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{16}$",
+          "description": "First 16 hex digits of SHA-256 of the public key."
+        },
+        "publicKey": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]*$",
+          "description": "32 bytes."
+        },
+        "value": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]*$",
+          "description": "64 bytes: the signature over \"openflow3d bundle signature v1\\n\" followed by the canonical JSON of format, meta and payload (keys sorted, no white space)."
+        }
+      }
+    }
+  }
+}
