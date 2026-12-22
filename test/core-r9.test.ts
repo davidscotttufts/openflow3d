@@ -158,7 +158,8 @@ describe('double-deep relocation', () => {
     a.place(back, a.slotIndex({ level: 0, side: -1, bay: 0, deep: 1 }));
     a.retrieve(back);
     const tFree = doneAt(sim, 1);
-    expect(tBlocked - tFree).toBeGreaterThanOrEqual(2 * 10);
+    // Less a rounding error: the two runs' times can differ by exactly 20 s, give or take 1e-12.
+    expect(tBlocked - tFree).toBeGreaterThanOrEqual(2 * 10 - 1e-9);
     expect(tBlocked - tFree).toBeLessThan(2 * 10 + 10);
   });
 });

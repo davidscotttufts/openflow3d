@@ -1,0 +1,325 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/davidscotttufts/openflow3d/schema/wms-map-v1.json",
+  "title": "openflow3d warehouse event mapping",
+  "description": "A site's own field names, event codes and names of trucks, doors, places and people, turned into those of the warehouse event format and the operations file (docs/live-site.md).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "version"
+  ],
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "version": {
+      "const": 1
+    },
+    "name": {
+      "type": "string"
+    },
+    "start": {
+      "description": "The moment of simulated time 0: a date and time such as 2026-03-02T06:00:00Z, or Unix seconds.",
+      "oneOf": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "type": "number",
+          "minimum": 0
+        }
+      ]
+    },
+    "fields": {
+      "type": "object",
+      "description": "The site's name for each field, where it differs.",
+      "additionalProperties": false,
+      "properties": {
+        "source": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "seq": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "t": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "kind": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "truck": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "at": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "door": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "unloaded": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "loaded": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "order": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "task": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "person": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "vehicle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "crew": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "what": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "item": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "qty": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "from": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "to": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "load": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "info": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        }
+      }
+    },
+    "kinds": {
+      "type": "object",
+      "description": "The site's event codes → kinds.",
+      "propertyNames": {
+        "minLength": 1,
+        "maxLength": 200
+      },
+      "additionalProperties": {
+        "enum": [
+          "truck.arrived",
+          "truck.at-door",
+          "truck.progress",
+          "truck.departed",
+          "truck.cancelled",
+          "order.released",
+          "order.picked",
+          "order.packed",
+          "order.loaded",
+          "order.shipped",
+          "task.started",
+          "task.finished",
+          "stock.moved",
+          "shift.started",
+          "shift.ended"
+        ]
+      }
+    },
+    "codes": {
+      "type": "object",
+      "description": "The site's codes → names here, by list. place is for from and to.",
+      "additionalProperties": false,
+      "properties": {
+        "source": {
+          "type": "object",
+          "propertyNames": {
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "additionalProperties": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "truck": {
+          "type": "object",
+          "propertyNames": {
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "additionalProperties": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "at": {
+          "type": "object",
+          "propertyNames": {
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "additionalProperties": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "door": {
+          "type": "object",
+          "propertyNames": {
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "additionalProperties": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "order": {
+          "type": "object",
+          "propertyNames": {
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "additionalProperties": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "task": {
+          "type": "object",
+          "propertyNames": {
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "additionalProperties": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "person": {
+          "type": "object",
+          "propertyNames": {
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "additionalProperties": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "vehicle": {
+          "type": "object",
+          "propertyNames": {
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "additionalProperties": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "crew": {
+          "type": "object",
+          "propertyNames": {
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "additionalProperties": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "what": {
+          "type": "object",
+          "propertyNames": {
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "additionalProperties": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "item": {
+          "type": "object",
+          "propertyNames": {
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "additionalProperties": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "place": {
+          "type": "object",
+          "propertyNames": {
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "additionalProperties": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        }
+      }
+    }
+  }
+}

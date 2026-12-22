@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>openflow3d — capacity curve of a building</title>
+    <style>
+      body { font: 15px/1.45 system-ui, sans-serif; margin: 1.5rem auto; max-width: 960px; padding: 0 1rem; color: #1d232b; }
+      h1 { font-size: 1.3rem; margin-bottom: 0.2rem; }
+      p.note { color: #555; margin-top: 0; }
+      .charts { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; }
+      @media (max-width: 760px) { .charts { grid-template-columns: 1fr; } }
+      figure { margin: 0; }
+      figcaption { font-weight: 600; margin-bottom: 0.3rem; }
+      svg { width: 100%; height: auto; background: #fafbfc; border: 1px solid #d8dde3; border-radius: 4px; }
+      svg text { font-size: 11px; fill: #444; }
+      .legend { display: flex; flex-wrap: wrap; gap: 0.3rem 1rem; margin: 0.4rem 0 0; padding: 0; list-style: none; font-size: 13px; }
+      .legend span { display: inline-block; width: 12px; height: 12px; border-radius: 2px; margin-right: 0.3rem; vertical-align: -1px; }
+      table { border-collapse: collapse; margin-top: 1rem; font-size: 13px; width: 100%; }
+      th, td { border-bottom: 1px solid #e3e6ea; padding: 0.25rem 0.5rem; text-align: right; }
+      th:first-child, td:first-child { text-align: left; }
+      label { display: inline-block; margin: 0.6rem 0; }
+    </style>
+  </head>
+  <body>
+    <h1 id="title">Capacity curve</h1>
+    <p class="note" id="meta">Loading person-to-goods-curve.json …</p>
+    <label>Open another facility capacity file (.json): <input type="file" id="file" accept=".json,application/json" /></label>
+    <div class="charts">
+      <figure>
+        <figcaption>Orders done per hour against orders offered, by staffing</figcaption>
+        <svg id="throughput" viewBox="0 0 440 300" role="img" aria-labelledby="throughput-desc"><desc id="throughput-desc">Throughput against offered volume for each staffing option; the dashed line is keeping up.</desc></svg>
+        <ul class="legend" id="legend"></ul>
+      </figure>
+      <figure>
+        <figcaption>Cost per order with the fewest people that meet service</figcaption>
+        <svg id="cost" viewBox="0 0 440 300" role="img" aria-labelledby="cost-desc"><desc id="cost-desc">Cost per order of the envelope, by volume band; costs are inputs.</desc></svg>
+      </figure>
+    </div>
+    <h2>Bands a network model reads</h2>
+    <table id="bands"><thead><tr><th>Volume per hour</th><th>Staffing</th><th>People</th><th>Done per hour</th><th>Cost per unit</th><th>Labour h per h</th></tr></thead><tbody></tbody></table>
+    <script>
+      // No library: the facility capacity file (schema/capacity-curve-v1.json) drawn as two charts and its bands.
+      const COLOURS = ['#1f6feb', '#d1242f', '#1a7f37', '#9a6700', '#8250df', '#0a7480', '#bf3989', '#57606a'];
+      const NS = 'http://www.w3.org/2000/svg';
+      const el = (svg, tag, attrs, text) => {
+        const e = document.createElementNS(NS, tag);
+        for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+        if (text !== undefined) e.textContent = text;
+        svg.appendChild(e);
+        return e;
+      };
+      function axes(svg, xs, ys, xLabel, yLabel) {
+        for (const n of [...svg.querySelectorAll(':not(desc)')]) n.remove();
+        const [x0, x1] = [0, Math.max(...xs) * 1.05];
+        const [y0, y1] = [0, Math.max(...ys) * 1.1 || 1];
+        const X = (x) => 50 + ((x - x0) / (x1 - x0)) * 370;
+        const Y = (y) => 270 - ((y - y0) / (y1 - y0)) * 250;
+        el(svg, 'line', { x1: 50, y1: 270, x2: 420, y2: 270, stroke: '#888' });
+        el(svg, 'line', { x1: 50, y1: 20, x2: 50, y2: 270, stroke: '#888' });
+        for (let i = 0; i <= 4; i++) {
+          const xv = x0 + ((x1 - x0) * i) / 4;
+          const yv = y0 + ((y1 - y0) * i) / 4;
+          el(svg, 'text', { x: X(xv), y: 284, 'text-anchor': 'middle' }, xv.toFixed(0));
+          el(svg, 'text', { x: 44, y: Y(yv) + 4, 'text-anchor': 'end' }, yv < 10 ? yv.toFixed(1) : yv.toFixed(0));
+        }
+        el(svg, 'text', { x: 235, y: 298, 'text-anchor': 'middle' }, xLabel);
+        el(svg, 'text', { x: 12, y: 145, 'text-anchor': 'middle', transform: 'rotate(-90 12 145)' }, yLabel);
+        return { X, Y };
+      }
+      function draw(file) {
+        const m = file.metadata;
+        document.getElementById('title').textContent = `Capacity curve: ${m.name ?? 'a building'}`;
+        document.getElementById('meta').textContent = `${m.seeds.length} seeds, ${m.duration - m.warmup} s measured each; service: ${m.serviceLevel * 100}% of ${m.unit}s within ${m.targetTime} s. ${m.costs ? `Costs are inputs (${m.costs.labourPerHour} per paid hour${m.costs.fixedPerHour ? `, ${m.costs.fixedPerHour} per hour fixed` : ''}${m.costs.currency ? `, ${m.costs.currency}` : ''}).` : 'No cost inputs.'} openflow3d ${m.engineVersion}.`;
+        const options = [...new Set(file.rows.map((r) => r.option))];
+        const t = document.getElementById('throughput');
+        const { X, Y } = axes(t, file.rows.map((r) => r.volume), file.rows.map((r) => Math.max(r.throughput, r.volume)), `${m.unit}s offered per hour`, `${m.unit}s done per hour`);
+        const vmax = Math.max(...file.rows.map((r) => r.volume));
+        el(t, 'line', { x1: X(0), y1: Y(0), x2: X(vmax), y2: Y(vmax), stroke: '#999', 'stroke-dasharray': '4 4' });
+        const legend = document.getElementById('legend');
+        legend.replaceChildren();
+        options.forEach((o, i) => {
+          const rows = file.rows.filter((r) => r.option === o).sort((a, b) => a.volume - b.volume);
+          const c = COLOURS[i % COLOURS.length];
+          el(t, 'polyline', { points: rows.map((r) => `${X(r.volume)},${Y(r.throughput)}`).join(' '), fill: 'none', stroke: c, 'stroke-width': 2 });
+          for (const r of rows) el(el(t, 'circle', { cx: X(r.volume), cy: Y(r.throughput), r: r.feasible ? 4 : 3, fill: r.feasible ? c : '#fff', stroke: c, 'stroke-width': 1.5 }), 'title', {}, `${o} at ${r.volume}/h: ${r.throughput.toFixed(1)} done/h, service ${(r.serviceLevel * 100).toFixed(1)}%${r.feasible ? '' : ' (not feasible)'}`);
+          const li = document.createElement('li');
+          li.innerHTML = `<span style="background:${c}"></span>`;
+          li.append(o);
+          legend.append(li);
+        });
+        const env = file.rows.filter((r) => r.envelope && r.costPerUnit !== null).sort((a, b) => a.volume - b.volume);
+        const cs = document.getElementById('cost');
+        if (env.length) {
+          const g = axes(cs, env.map((r) => r.volume), env.map((r) => r.costPerUnit), `${m.unit}s offered per hour`, `cost per ${m.unit}${m.costs?.currency ? ` (${m.costs.currency})` : ''}`);
+          el(cs, 'polyline', { points: env.map((r) => `${g.X(r.volume)},${g.Y(r.costPerUnit)}`).join(' '), fill: 'none', stroke: '#1f6feb', 'stroke-width': 2 });
+          for (const r of env) el(el(cs, 'circle', { cx: g.X(r.volume), cy: g.Y(r.costPerUnit), r: 4, fill: '#1f6feb' }), 'title', {}, `${r.volume}/h with ${r.option}: ${r.costPerUnit.toFixed(2)} per ${m.unit}`);
+        } else for (const n of [...cs.querySelectorAll(':not(desc)')]) n.remove();
+        const body = document.querySelector('#bands tbody');
+        body.replaceChildren();
+        for (const b of file.bands) {
+          const tr = document.createElement('tr');
+          for (const v of [`${b.volumeFrom} – ${b.volumeTo}`, b.option, b.headcount, b.throughputTo.toFixed(1), b.costPerUnitTo === null ? '–' : `${b.costPerUnitFrom.toFixed(2)} → ${b.costPerUnitTo.toFixed(2)}`, b.labourHoursPerHour.toFixed(1)]) {
+            const td = document.createElement('td');
+            td.textContent = String(v);
+            tr.append(td);
+          }
+          body.append(tr);
+        }
+      }
+      const fail = (why) => (document.getElementById('meta').textContent = why);
+      const open = (file) => (file && file.capacityCurve === 1 && Array.isArray(file.rows) ? draw(file) : fail('That is not a facility capacity file (capacityCurve: 1).'));
+      fetch('person-to-goods-curve.json')
+        .then((r) => r.json())
+        .then(open)
+        .catch(() => fail('Serve this folder over HTTP to load person-to-goods-curve.json (e.g. npx serve examples/network), or open a file.'));
+      document.getElementById('file').addEventListener('change', async (e) => {
+        try {
+          open(JSON.parse(await e.target.files[0].text()));
+        } catch (err) {
+          fail(`Could not read it: ${err.message}`);
+        }
+      });
+    </script>
+  </body>
+</html>

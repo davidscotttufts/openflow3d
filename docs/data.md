@@ -34,6 +34,10 @@ it.
 PM4Py reads both files, with the right event, object and case counts. PM4Py
 is AGPL, so exchange files with it rather than bundling it.
 
+## Where loads went
+
+`flowSankey(log)` turns an event log (or a run) into the boxes and links of a Sankey diagram, by piece of equipment, kind of equipment or zone; `sankeyLayout` places them and `<FlowSankey>` (`openflow3d/react`) draws them. See [Where loads went](sankey.md).
+
 ## Logs in, and fitting
 
 `readEventLog(text)` reads CSV, OCEL 2.0 JSON or OCEL 1.0 JSON (`jsonocel`, with
@@ -85,8 +89,7 @@ says when there are too few samples (under 20) to trust the ranking, and when
 5% or more of them are exactly 0 (events logged together in one batch: no
 family has a mass at 0, so fit the gaps over 0 and model the batch size
 separately). The KS
-p-value is optimistic, because the parameters come from the same data. Gamma
-and Weibull are not tried: scenarios can't express them yet. Every candidate
+p-value is optimistic, because the parameters come from the same data. Every candidate
 is a `dist` a scenario accepts (the triangular's mode is kept within its own
 range, and a candidate that would not validate is left out), so the winning
 `dist` can go straight into a scenario file. Parameters are rounded to four
@@ -97,6 +100,28 @@ keep their fit (samples of about 4e-5 used to fit as `{ exp: 0 }`):
 const service = fitDistribution(durations(log, { at: 'pick1', event: 'enter' }, { at: 'pick1', event: 'processed' }));
 service.dist; // e.g. { exp: 148.7 }
 ```
+
+`fitDistribution(samples, { families })` tries the families you name instead,
+from `FIT_FAMILIES`: the five above and gamma, Weibull, beta, Erlang and
+empirical ([distributions](distributions.md)); `families: 'all'` tries every
+one. Without `families` the result is the same as before.
+
+- Gamma: maximum likelihood. Its shape solves ln k − ψ(k) = ln(mean) −
+  mean(ln x), by Newton's method from Minka's approximation; scale = mean / k.
+- Weibull: maximum likelihood. Its shape by Newton's method on the
+  likelihood equation, then the scale from the shape.
+- Erlang: the gamma's shape rounded down and up (at least 1), whichever has
+  the higher likelihood, with the sample mean.
+- Beta: method of moments, over the same widened range as the uniform (its
+  min clamped at 0 for samples ≥ 0).
+- Empirical: the samples themselves, sorted, with `smooth: true`. It has no
+  likelihood to compare with the others (it is the data), so its AIC is
+  `Infinity` and it ranks last; compare it by its KS statistic, and choose it
+  yourself when no family fits.
+
+Gamma, Weibull and Erlang need every sample above 0 and are left out
+otherwise; when none of the families asked for can fit, it is an error that
+says why. An unknown family or option is an error too.
 
 [Fitting real data](real-data.md) runs these tools on published logs and
 reports what fitted and what did not.
