@@ -40,7 +40,10 @@ is AGPL, so exchange files with it rather than bundling it.
 
 ## Logs in, and fitting
 
-`readEventLog(text)` reads CSV or OCEL 2.0 JSON. JSON is read as OCEL when
+`readEventLog(text)` reads CSV, OCEL 2.0 JSON or OCEL 1.0 JSON (`jsonocel`, with
+`"ocel:events"` and `"ocel:objects"` keyed by id; it has no qualifiers, so each
+event's load is its first related object that is not of type `equipment`).
+JSON is read as OCEL 2.0 when
 it has at least one of `objectTypes`, `eventTypes`, `objects` and `events`,
 each a list; each may be left out (so `{"objects": [], "events": []}` is an
 empty log), and any other JSON, such as `{"a": 1}`, throws. For CSV, column names such
@@ -51,7 +54,10 @@ an error. A date without a time zone (`2026-03-08 01:30:00`) is read as UTC,
 whatever the zone of the machine, so the time between two events is the same
 everywhere. A log written in local time across a change to summer time needs
 the zone on each time (`+01:00`) for the true durations. The same holds for
-OCEL `time`. Dates, and seconds of 10⁹ or more (Unix epoch seconds), are turned
+OCEL `time`. Slash dates are read month-first (`05/01/2026` is 5 January in
+the US form) unless a date in the column has a first number over 12
+(`19/01/2026`): then the whole column is day-first, and a column with both
+kinds is an error. Dates, and seconds of 10⁹ or more (Unix epoch seconds), are turned
 into seconds from the earliest event; smaller seconds are kept as they are, so
 a simulated log keeps its own clock. A short row, an unclosed quote or a
 timestamp too large to be a time (`1e400`) throws with its line number. In
@@ -79,7 +85,10 @@ Kolmogorov–Smirnov test, scored with the parameters it reports. The uniform
 spans the sample widened by one spacing at each end. The triangular's ends are
 widened further, by the gap where its CDF is 1/(n + 1) (at least one spacing),
 because its density falls to 0 at the ends; its mode comes from the mean. `warnings`
-says when there are too few samples (under 20) to trust the ranking. The KS
+says when there are too few samples (under 20) to trust the ranking, and when
+5% or more of them are exactly 0 (events logged together in one batch: no
+family has a mass at 0, so fit the gaps over 0 and model the batch size
+separately). The KS
 p-value is optimistic, because the parameters come from the same data. Every candidate
 is a `dist` a scenario accepts (the triangular's mode is kept within its own
 range, and a candidate that would not validate is left out), so the winning
@@ -113,6 +122,9 @@ one. Without `families` the result is the same as before.
 Gamma, Weibull and Erlang need every sample above 0 and are left out
 otherwise; when none of the families asked for can fit, it is an error that
 says why. An unknown family or option is an error too.
+
+[Fitting real data](real-data.md) runs these tools on published logs and
+reports what fitted and what did not.
 
 ## Whole-system calibration
 

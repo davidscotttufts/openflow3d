@@ -173,10 +173,58 @@ function dateMs(v: string): number {
   return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate(), d.getHours(), d.getMinutes(), d.getSeconds(), d.getMilliseconds());
 }
 
+/** A date written with slashes and the year last: 5/1/2026, 05/01/2026 07:42. */
+const SLASH_DATE = /^(\d{1,2})\/(\d{1,2})\/(\d{4}\b.*)$/;
+
+/**
+ * Whether a column of slash dates is day-first or month-first. One date with a
+ * first number over 12 (31/12/2026) makes the column day-first; one with a
+ * second number over 12 (12/31/2026) makes it month-first; both in one column
+ * is an error naming the two lines. When every date fits either order the
+ * column is read month-first, as the date parser reads it.
+ */
+function slashOrder(rows: readonly { cells: string[]; line: number }[], col: number): 'day' | 'month' {
+  let day: number | undefined;
+  let month: number | undefined;
+  for (const r of rows) {
+    const m = SLASH_DATE.exec(r.cells[col]?.trim() ?? '');
+    if (!m) continue;
+    if (day === undefined && Number(m[1]) > 12) day = r.line;
+    if (month === undefined && Number(m[2]) > 12) month = r.line;
+    if (day !== undefined && month !== undefined)
+      throw new Error(`readEventLog: the dates mix day-first (line ${day}) and month-first (line ${month}) order; write them all one way, ideally as ISO dates (2026-12-31 07:42)`);
+  }
+  return day !== undefined ? 'day' : 'month';
+}
+
 function minOf(xs: readonly number[]): number {
   let m = Infinity;
   for (const x of xs) if (x < m) m = x;
   return m;
+}
+
+/**
+ * An OCEL 1.0 JSON log ("ocel:events" and "ocel:objects", maps keyed by id) in
+ * the OCEL 2.0 shape: each event's "ocel:omap" becomes its relationships, with
+ * no qualifier (so the load is the first related object that is not
+ * equipment). A malformed event throws naming its id.
+ */
+function ocel1(o: Record<string, unknown>): Partial<OcelLog> {
+  const map = (k: string) => {
+    const v = o[k];
+    if (v === undefined) return [];
+    if (!v || typeof v !== 'object' || Array.isArray(v)) throw new Error(`readEventLog: OCEL 1.0 "${k}" must be an object keyed by id, got ${Array.isArray(v) ? 'a list' : v === null ? 'null' : typeof v}`);
+    return Object.entries(v as Record<string, unknown>);
+  };
+  const objects = map('ocel:objects').map(([id, x]) => ({ id, type: String((x as Record<string, unknown> | null)?.['ocel:type'] ?? '') }));
+  const events = map('ocel:events').map(([id, x]) => {
+    if (!x || typeof x !== 'object' || Array.isArray(x)) throw new Error(`readEventLog: OCEL 1.0 event "${id}" is not an object`);
+    const e = x as Record<string, unknown>;
+    const omap = e['ocel:omap'] ?? [];
+    if (!Array.isArray(omap) || omap.some((r) => typeof r !== 'string')) throw new Error(`readEventLog: OCEL 1.0 event "${id}": "ocel:omap" must be a list of object ids (strings)`);
+    return { id, type: e['ocel:activity'] as string, time: e['ocel:timestamp'] as string, attributes: [], relationships: (omap as string[]).map((objectId) => ({ objectId, qualifier: '' })) };
+  });
+  return { objects, events };
 }
 
 const ALIASES: Record<keyof LogEvent, string[]> = {
@@ -189,13 +237,16 @@ const ALIASES: Record<keyof LogEvent, string[]> = {
 
 /**
  * Read an event log: CSV (columns t/time/timestamp, load/case, at/resource,
- * event/activity, optional kind; comma, semicolon or tab separated) or OCEL 2.0
- * JSON (each event's first related non-equipment object is the load). Sorted by
+ * event/activity, optional kind; comma, semicolon or tab separated), OCEL 2.0
+ * JSON or OCEL 1.0 JSON (each event's first related non-equipment object is
+ * the load, unless OCEL 2.0 qualifiers say otherwise). Sorted by
  * time. CSV timestamps are all seconds or all dates (a mix is an error): dates,
  * and seconds of 1e9 or more (Unix epoch seconds), are returned in seconds from
  * the earliest event; smaller seconds (simulated time) are kept as given. OCEL
  * times are always from the earliest event. A short row or an unclosed quote
- * throws with its line number.
+ * throws with its line number. Slash dates (05/01/2026) are month-first unless
+ * a date in the column has a first number over 12 (31/12/2026), which makes the
+ * whole column day-first; a column that has both kinds is an error.
  */
 export function readEventLog(text: string): LogEvent[] {
   const trimmed = text.trimStart();
@@ -208,9 +259,13 @@ export function readEventLog(text: string): LogEvent[] {
     } catch (e) {
       throw new Error(`readEventLog: the text starts with "{" but is not valid JSON (${e instanceof Error ? e.message : String(e)})`);
     }
+    // OCEL 1.0 JSON ("jsonocel", as many published logs are) keeps events and
+    // objects as maps keyed by id, with "ocel:"-prefixed fields and no
+    // qualifiers: read it as the OCEL 2.0 shape below.
+    if (o && typeof o === 'object' && !Array.isArray(o) && 'ocel:events' in o) o = ocel1(o as Record<string, unknown>);
     // Only OCEL 2.0 JSON is read (it has some of objectTypes, eventTypes, objects
     // and events, each a list): any other JSON is an error, not an empty log.
-    const OCEL = ['objectTypes', 'eventTypes', 'objects', 'events'] as const;
+    const OCEL =['objectTypes', 'eventTypes', 'objects', 'events'] as const;
     const isOcel = !!o && typeof o === 'object' && !Array.isArray(o) && OCEL.some((k) => k in o) && OCEL.every((k) => o[k] === undefined || Array.isArray(o[k]));
     if (!isOcel)
       throw new Error(
@@ -248,9 +303,12 @@ export function readEventLog(text: string): LogEvent[] {
     for (const k of ['t', 'load', 'event'] as const) if (ci[k] < 0) throw new Error(`readEventLog: no ${k} column (one of ${ALIASES[k].join(', ')})`);
     const need = Math.max(ci.t, ci.load, ci.kind, ci.at, ci.event) + 1;
     let numeric = 0;
+    const order = slashOrder(rows, ci.t);
     const times = rows.map((r) => {
       if (r.cells.length < need) throw new Error(`readEventLog: line ${r.line}: ${r.cells.length} fields, expected at least ${need} (header: ${head.cells.length})`);
-      const v = r.cells[ci.t]!.trim();
+      let v = r.cells[ci.t]!.trim();
+      // Day-first dates (31/12/2026) are put in the month-first order the date parser reads.
+      if (order === 'day') v = v.replace(SLASH_DATE, (_, d: string, m: string, rest: string) => `${m}/${d}/${rest}`);
       if (SECONDS.test(v)) {
         numeric++;
         const ms = Number(v) * 1000;

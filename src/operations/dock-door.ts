@@ -136,7 +136,7 @@ export class DockDoor extends TruckDock {
   get work(): { done: number; total: number; seconds?: number } | undefined {
     const v = this.visit;
     if (!v || v.docked === undefined || v.left !== undefined) return undefined;
-    if (this.way === 'inbound') return { done: v.unloaded, total: v.unloaded + this.loads.length, seconds: this.loads.length * (this.opts.handlingTime ?? 30) };
+    if (this.way === 'inbound') return { done: v.unloaded, total: v.unloaded + this.loads.length, seconds: this.loads.length * (this.opts.handlingTime ?? 60) };
     const total = Math.max(v.loaded, this.plannedLoads(v.id) ?? this.limit);
     return { done: v.loaded, total, ...(this.staging && { seconds: (total - v.loaded) * this.staging.loadTime }) };
   }
