@@ -54,6 +54,8 @@ import { CapacityCurveError, ForecastError, capacityCurve, capacityCurveCsv, cap
 import { nodeWorker } from '../dist/worker/index.js';
 import { fromAas, fromNgsiLd, toAas, toNgsiLd } from '../dist/interop/index.js';
 import { ComposeError, composeScenario, mergeScenarios } from '../dist/compose/index.js';
+import { SimParticipant, modelDescriptionXml, validateCosimModel } from '../dist/cosim/index.js';
+import { serveStdio, serveTcp } from '../dist/cosim/node.js';
 import { GENERIC_LIBRARY, recordsFor, recordsIn } from './equipment-library.mjs';
 import { FlowMonitor, conservation, conservationLine, proofReport, proveScenario, sanityChecks, sizeLine, verifyProof } from '../dist/ai/index.js';
 import { DRACO_PAGE, HEAT_KINDS, LIGHTING_PRESETS, buildBundlePage, buildOpenwopViewer, buildScenePage } from './build-scene.mjs';
@@ -254,6 +256,12 @@ Usage:
                                for each period of a demand forecast (period, volume, hours, mix:<kind> columns), the
                                fewest people that keep up and meet the service level, from the curve (or one run at
                                the forecast's volumes); --hours: operating hours of a period without its own
+  openflow3d cosim <scenario.json> --model cosim.json [--seed n] [--port n | --xml modelDescription.xml]
+                               serve the scenario as a co-simulation participant (docs/cosim.md): line-delimited
+                               JSON-RPC 2.0 on stdin and stdout, or with --port on 127.0.0.1 only (0 picks a free
+                               port, printed on stderr); --model: its variables and what each reads or sets
+                               (schema/cosim-model-v1.json); --xml: write them as an FMI 3.0 modelDescription.xml
+                               instead (the interface only; no binary FMU is built)
   openflow3d build <scenario.json> -o <scene.html> [--models models.json] [--title text] [--strings strings.json]
                    [--lighting daylight|studio|warehouse|flat] [--heat congestion|utilisation]
                    [--speed n] [--plan] [--dark] [--bottlenecks] [--budget KiB] [--strict] [--proof proof.json]
@@ -323,7 +331,7 @@ Errors are one line (or a list of scenario problems); --debug adds the stack tra
 
 const args = process.argv.slice(2);
 const cmd = args.shift();
-const COMMANDS = ['validate', 'run', 'check', 'compare', 'prove', 'verify', 'size', 'equip', 'schema', 'build', 'import', 'assets', 'models', 'deliver', 'energy', 'compose', 'merge', 'import-operations', 'forecast-trucks', 'plan-actual', 'handover', 'work-by-hour', 'try-changes', 'why-late', 'delay-impact', 'find-problems', 'maintenance', 'live-bridge', 'help', 'export-aas', 'export-ngsi-ld', 'import-aas', 'import-ngsi-ld', 'capacity', 'plan-capacity', 'bundle', 'studio', 'batch', 'usd', 'import-ifc', 'opcua-browse', 'fleet-control', 'emulate'];
+const COMMANDS = ['validate', 'run', 'check', 'compare', 'prove', 'verify', 'size', 'equip', 'schema', 'build', 'import', 'assets', 'models', 'deliver', 'energy', 'compose', 'merge', 'import-operations', 'forecast-trucks', 'plan-actual', 'handover', 'work-by-hour', 'try-changes', 'why-late', 'delay-impact', 'find-problems', 'maintenance', 'live-bridge', 'help', 'export-aas', 'export-ngsi-ld', 'import-aas', 'import-ngsi-ld', 'capacity', 'plan-capacity', 'bundle', 'studio', 'batch', 'usd', 'import-ifc', 'opcua-browse', 'fleet-control', 'emulate', 'cosim'];
 if (cmd === '--version' || cmd === '-v' || cmd === 'version') {
   if (args.length) fail(`${cmd} takes no arguments (got ${args.join(' ')})`);
   // A clone of main prints the same version as the npm release it follows, but can do more: say which it is.
@@ -346,7 +354,7 @@ const setFlag = (key, value) => {
   if (key in flags) fail(`--${key === 'out' ? 'o' : key} is given twice; give it once`);
   flags[key] = value;
 };
-const KNOWN = new Set([...BOOL, 'out', 'duration', 'seed', 'every', 'csv', 'history', 'states', 'activities', 'arrivals', 'models', 'title', 'strings', 'lighting', 'heat', 'speed', 'budget', 'target', 'scale', 'process', 'rate', 'conveyor-layer', 'station-layer', 'simplify', 'seeds', 'warmup', 'ids', 'scenario', 'units', 'up', 'streams', 'reference', 'equipment', 'proof', 'demand', 'max-utilisation', 'max-stations', 'hours', 'page', 'use', 'ledger', 'handle', 'rehandle', 'pallet-move', 'tolerance', 'rule', 'support-tolerance', 'cinema', 'assets', 'operations', 'trucks', 'orders', 'start', 'docks', 'area', 'now', 'ahead', 'until', 'changes', 'truck', 'delay', 'arrives', 'jobs', 'days', 'model', 'carbon', 'price', 'map', 'controller-map', 'mode', 'replay', 'modbus', 'mqtt', 'prefer', 'id-base', 'scenario-id', 'volumes', 'levels', 'staff', 'shifts', 'target-time', 'service-level', 'labour-cost', 'fixed-cost', 'currency', 'workers', 'forecast', 'curve', 'bundle', 'trust', 'sign', 'encrypt', 'key-file', 'passphrase-file', 'author', 'model-version', 'owner', 'public', 'port', 'host', 'parallel', 'fps', 'end', 'include', 'precision', 'max-mb', 'backdrop', 'max-triangles', 'origin', 'max-seconds', 'cameras', 'opcua', 'security', 'user', 'password-file', 'user-cert', 'user-key', 'pki', 'root', 'depth', 'max', 'broker', 'vehicles', 'scan', 'allow', 'test', 'junit', 'timeout']);
+const KNOWN = new Set([...BOOL, 'out', 'duration', 'seed', 'every', 'csv', 'history', 'states', 'activities', 'arrivals', 'models', 'title', 'strings', 'lighting', 'heat', 'speed', 'budget', 'target', 'scale', 'process', 'rate', 'conveyor-layer', 'station-layer', 'simplify', 'seeds', 'warmup', 'ids', 'scenario', 'units', 'up', 'streams', 'reference', 'equipment', 'proof', 'demand', 'max-utilisation', 'max-stations', 'hours', 'page', 'use', 'ledger', 'handle', 'rehandle', 'pallet-move', 'tolerance', 'rule', 'support-tolerance', 'cinema', 'assets', 'operations', 'trucks', 'orders', 'start', 'docks', 'area', 'now', 'ahead', 'until', 'changes', 'truck', 'delay', 'arrives', 'jobs', 'days', 'model', 'carbon', 'price', 'map', 'controller-map', 'mode', 'replay', 'modbus', 'mqtt', 'prefer', 'id-base', 'scenario-id', 'volumes', 'levels', 'staff', 'shifts', 'target-time', 'service-level', 'labour-cost', 'fixed-cost', 'currency', 'workers', 'forecast', 'curve', 'bundle', 'trust', 'sign', 'encrypt', 'key-file', 'passphrase-file', 'author', 'model-version', 'owner', 'public', 'port', 'host', 'parallel', 'fps', 'end', 'include', 'precision', 'max-mb', 'backdrop', 'max-triangles', 'origin', 'max-seconds', 'cameras', 'opcua', 'security', 'user', 'password-file', 'user-cert', 'user-key', 'pki', 'root', 'depth', 'max', 'broker', 'vehicles', 'scan', 'allow', 'test', 'junit', 'timeout', 'xml']);
 // An option's value is the next argument, unless that is another option: `--csv --json` is --csv without
 // its value (an error), not a file named "--json".
 const valueAfter = (i, name) => (args[i + 1] === undefined || args[i + 1].startsWith('--') ? fail(`${name} needs a value${name === '-o' ? ' (the file to write)' : ''}`) : args[i + 1]);
@@ -398,6 +406,7 @@ const FOR = {
   'opcua-browse': ['root', 'depth', 'max', 'standard', ...OPCUA_CONNECT_FLAGS, 'json'],
   capacity: ['operations', 'volumes', 'levels', 'staff', 'shifts', 'target-time', 'service-level', 'seeds', 'duration', 'warmup', 'streams', 'labour-cost', 'fixed-cost', 'currency', 'workers', 'out', 'csv', 'json'],
   'plan-capacity': ['operations', 'forecast', 'hours', 'curve', 'levels', 'staff', 'shifts', 'target-time', 'service-level', 'seeds', 'duration', 'warmup', 'streams', 'labour-cost', 'fixed-cost', 'currency', 'workers', 'csv', 'json'],
+  cosim: ['model', 'seed', 'port', 'xml'],
   emulate: ['map', 'controller-map', 'modbus', 'mqtt', 'lockstep', 'speed', 'scan', 'duration', 'seed', 'allow', 'test', 'junit', 'timeout', 'json'],
   'fleet-control': ['broker', 'vehicles', 'live', 'i-understand-this-moves-real-vehicles', 'simulate', 'seed', 'duration', 'speed', 'out', 'json'],
   deliver: ['json', 'csv', 'access', 'doors', 'rule', 'timing', 'improve', 'out', 'handle', 'rehandle', 'pallet-move', 'tolerance', 'support-tolerance'],
@@ -1836,6 +1845,44 @@ switch (cmd) {
     }
     if (refuse) exitAfterOutput(1);
     break;
+  }
+  case 'cosim': {
+    const syntax = 'cosim <scenario.json> --model cosim.json [--seed n] [--port n | --xml modelDescription.xml]';
+    if (files.length !== 1) usage(`give one scenario file${files.length ? `, not ${files.length}` : ''}`, syntax);
+    if (flags.model === undefined) usage('give the model description with --model (schema/cosim-model-v1.json)', syntax);
+    if (flags.port !== undefined && flags.xml !== undefined) fail('--port serves the participant and --xml writes its description; give one');
+    noClobber([['the scenario', files[0]], ['--model', flags.model]], [['--xml', flags.xml]]);
+    const spec = read(files[0]);
+    const issues = validateScenario(spec);
+    if (issues.length) fail(issues.map((i) => `${i.path}: ${i.message}`).join('\n'));
+    const model = read(flags.model);
+    const modelIssues = validateCosimModel(model);
+    if (modelIssues.length) fail(`${flags.model}: ${modelIssues.map((i) => `${i.path}: ${i.message}`).join('\n')}`);
+    const seed = num('seed');
+    const make = () => new SimParticipant({ name: 'openflow3d', model, scenario: spec, seed });
+    let participant;
+    try {
+      participant = make();
+    } catch (e) {
+      fail(`${flags.model}: ${e.message}`);
+    }
+    if (flags.xml !== undefined) {
+      if (!/\.xml$/i.test(flags.xml)) fail(`--xml must name an .xml file, not "${flags.xml}"`);
+      outFolder('--xml', flags.xml);
+      writeFileSync(flags.xml, modelDescriptionXml(participant.model));
+      console.log(`FMI 3.0 model description of "${model.name}" (${model.variables.length} variables) → ${flags.xml}`);
+      break;
+    }
+    if (flags.port !== undefined) {
+      if (!/^\d+$/.test(flags.port) || Number(flags.port) > 65535) fail(`--port must be a whole number from 0 to 65535, not "${flags.port}"`);
+      const server = await serveTcp(make, { port: Number(flags.port) });
+      console.error(`openflow3d cosim: "${model.name}" on 127.0.0.1:${server.port} (line-delimited JSON-RPC, docs/cosim.md); Ctrl-C to stop`);
+      await new Promise(() => {});
+    }
+    // stdio: stdout carries only the answers.
+    const channel = serveStdio(participant);
+    await new Promise((done) => channel.onClose(done));
+    process.exit(0);
   }
   case 'energy': {
     const syntax = 'energy <scenario.json> [--operations ops.json] [--model energy.json] [--seed n] [--duration s] [--json] [--csv equipment.csv]';

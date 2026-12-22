@@ -1,0 +1,192 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/davidscotttufts/openflow3d/schema/cosim-model-v1.json",
+  "title": "openflow3d co-simulation model description",
+  "description": "A co-simulation participant's variables, laid out as in FMI 3.0 Co-Simulation; for openflow3d participants each variable says what it reads or sets in the model (`bind`). Experimental (v1.x). Times in seconds, distances in metres.",
+  "type": "object",
+  "required": [
+    "cosim",
+    "name",
+    "variables"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "cosim": {
+      "const": 1
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 4096
+    },
+    "stepSize": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "description": "Suggested communication step, seconds."
+    },
+    "capabilities": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "canGetAndSetState": {
+          "type": "boolean"
+        },
+        "mightReturnEarly": {
+          "type": "boolean"
+        },
+        "fixedInternalStepSize": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      }
+    },
+    "variables": {
+      "type": "array",
+      "maxItems": 10000,
+      "items": {
+        "type": "object",
+        "required": [
+          "name",
+          "type",
+          "causality"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^[A-Za-z_][A-Za-z0-9_.\\-\\[\\]]*$",
+            "maxLength": 200
+          },
+          "type": {
+            "enum": [
+              "Float64",
+              "Int64",
+              "Boolean",
+              "String"
+            ]
+          },
+          "causality": {
+            "enum": [
+              "input",
+              "output",
+              "parameter"
+            ]
+          },
+          "variability": {
+            "enum": [
+              "constant",
+              "fixed",
+              "tunable",
+              "discrete",
+              "continuous"
+            ],
+            "description": "Default: continuous for a Float64 input or output, discrete for other inputs and outputs, fixed for parameters."
+          },
+          "unit": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "start": {
+            "oneOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "string",
+                "maxLength": 65536
+              }
+            ],
+            "description": "Required for inputs and parameters."
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 4096
+          },
+          "valueReference": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4294967295
+          },
+          "earlyReturn": {
+            "type": "boolean",
+            "description": "Outputs only: a change may end a step early."
+          },
+          "bind": {
+            "type": "object",
+            "description": "openflow3d participants only: exactly one of track, equipment, source, station, counter, kpi.",
+            "additionalProperties": false,
+            "minProperties": 1,
+            "properties": {
+              "track": {
+                "type": "string",
+                "minLength": 1
+              },
+              "equipment": {
+                "type": "string",
+                "minLength": 1
+              },
+              "source": {
+                "type": "string",
+                "minLength": 1
+              },
+              "station": {
+                "type": "string",
+                "minLength": 1
+              },
+              "counter": {
+                "type": "string",
+                "minLength": 1
+              },
+              "kpi": {
+                "type": "string",
+                "minLength": 1
+              },
+              "field": {
+                "enum": [
+                  "speed",
+                  "running",
+                  "divert",
+                  "loads",
+                  "blocked",
+                  "occupied",
+                  "entered",
+                  "lastLoad",
+                  "lastLength",
+                  "lastWidth",
+                  "lastHeight",
+                  "lastSpeed",
+                  "radius",
+                  "down",
+                  "rateFactor",
+                  "count",
+                  "occupancy"
+                ]
+              },
+              "at": {
+                "type": "number",
+                "minimum": 0,
+                "description": "For \"occupied\": metres along the track."
+              },
+              "zone": {
+                "type": "number",
+                "minimum": 0,
+                "description": "For \"occupied\": zone length, metres."
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

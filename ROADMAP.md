@@ -346,11 +346,19 @@ A review of what the leading simulation and digital-twin products offer (Decembe
   - [x] Modbus TCP server (FC 1-6, 15, 16; local only by default, allow-list, limits) and OPC UA PubSub JSON over MQTT; one bridge map for both directions
   - [x] Lockstep, real-time and scan-cycle clocks; sensor, jam and motor faults; JSON test cases with deadlines and a JUnit report (`openflow3d emulate --test`)
   - [ ] Tried against a soft PLC or bench PLC (planned)
-- [ ] Co-simulation: a step interface for other tools to drive or be driven by openflow3d; optional FMU import on Node
+- [x] Co-simulation: a step interface for other tools to drive or be driven by openflow3d (`openflow3d/cosim`, docs/cosim.md)
+  - [x] A step interface on FMI 3.0 Co-Simulation lines: initialisation, `doStep` with early return, typed variables, saved states, terminate; a model description with its JSON Schema (`schema/cosim-model-v1.json`)
+  - [x] openflow3d as a participant (`SimParticipant`): inputs and outputs bound to track speed, running and divert, equipment down, source rate, counts, photo-eyes, loads entering a track, stations, counters and KPIs; saved states replayed exactly from the seed; no engine change
+  - [x] Jacobi and Gauss-Seidel masters with event-aware stepping and rollback (`CoSimulation`); checked against a closed-form tank, deterministic
+  - [x] Line-delimited JSON-RPC over stdio and local TCP (127.0.0.1, size limits), `openflow3d cosim`; Python and plain-JS participants using only their standard libraries
+  - [x] An FMI 3.0 modelDescription.xml writer (`modelDescriptionXml`, `openflow3d cosim --xml`)
+  - [ ] FMU import and export through a native FMU runtime (binary FMUs): planned; needs a decision on an optional package
 - [ ] Fleet write-back: VDA 5050 orders to simulated vehicles, then to a test fleet manager; off by default, dry run first, an allow-list, rate limits and a stop switch
   - [x] Simulated vehicles and a local test broker (`openflow3d/fleet-control`, experimental; docs/fleet-control.md): dry run by default, allow-list, geofence, rate limits, watchdog, stop switch, audit log, no retries; `openflow3d fleet-control` refuses `--live` without an explicit flag
   - [ ] A test fleet manager (planned; needs the owner's yes before any real site)
-- [ ] Physics checks for single cells through co-simulation (flow stays physics-free)
+- [x] Physics checks for single cells through co-simulation (flow stays physics-free)
+  - [x] `ToppleCheck` / `toppleCheck`: a rule-of-thumb tip-over and slide check of boxes on a curve or at a divert (quasi-static rigid box, stated assumptions), as a participant with a recommended speed
+  - [x] An example curve cell (`examples/cosim/`): 2 m/s tips the tall cartons, 1.5 m/s doesn't, and the recommendation fed back to the curve slows it only as much as each carton needs
 - [ ] Stock positions read from scanning or RFID exports into the stock view
 
 ### Wave 4: around the code

@@ -1,0 +1,19 @@
+{
+  "$schema": "../../schema/cosim-model-v1.json",
+  "cosim": 1,
+  "name": "curve-cell",
+  "description": "What the curve cell shares with other participants: the cartons that enter the infeed and the curve, and the curve's speed.",
+  "stepSize": 1,
+  "variables": [
+    { "name": "curve.speed", "type": "Float64", "causality": "input", "variability": "discrete", "start": 2, "unit": "m/s", "description": "Speed of the curve.", "bind": { "track": "curve", "field": "speed" } },
+    { "name": "infeed.entered", "type": "Int64", "causality": "output", "earlyReturn": true, "description": "Cartons that entered the infeed.", "bind": { "track": "infeed", "field": "entered" } },
+    { "name": "infeed.lastWidth", "type": "Float64", "causality": "output", "variability": "discrete", "unit": "m", "bind": { "track": "infeed", "field": "lastWidth" } },
+    { "name": "infeed.lastHeight", "type": "Float64", "causality": "output", "variability": "discrete", "unit": "m", "bind": { "track": "infeed", "field": "lastHeight" } },
+    { "name": "curve.entered", "type": "Int64", "causality": "output", "earlyReturn": true, "description": "Cartons that reached the curve.", "bind": { "track": "curve", "field": "entered" } },
+    { "name": "curve.lastWidth", "type": "Float64", "causality": "output", "variability": "discrete", "unit": "m", "bind": { "track": "curve", "field": "lastWidth" } },
+    { "name": "curve.lastHeight", "type": "Float64", "causality": "output", "variability": "discrete", "unit": "m", "bind": { "track": "curve", "field": "lastHeight" } },
+    { "name": "curve.lastSpeed", "type": "Float64", "causality": "output", "variability": "discrete", "unit": "m/s", "description": "The curve's speed when the last carton reached it.", "bind": { "track": "curve", "field": "lastSpeed" } },
+    { "name": "curve.radius", "type": "Float64", "causality": "output", "variability": "constant", "unit": "m", "bind": { "track": "curve", "field": "radius" } },
+    { "name": "out.consumed", "type": "Float64", "causality": "output", "variability": "discrete", "description": "Cartons that left the cell.", "bind": { "counter": "out.consumed" } }
+  ]
+}
