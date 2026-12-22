@@ -283,6 +283,30 @@ describe('WHEP against a fake endpoint', () => {
     expect(s.message).toMatch(/WebRTC connection failed/);
   });
 
+  it('ends the gateway session when it is stopped while the offer is in flight', async () => {
+    const calls: { method: string; url: string; auth?: string }[] = [];
+    let answer!: (r: Response) => void;
+    const slowFetch = ((url: string, init: RequestInit) => {
+      const auth = (init.headers as Record<string, string> | undefined)?.Authorization;
+      calls.push({ method: init.method ?? 'GET', url, auth });
+      if (init.method === 'POST') return new Promise<Response>((r) => (answer = r));
+      return Promise.resolve(new Response(null, { status: 200 }));
+    }) as typeof fetch;
+    const s = whepSource({ url: 'https://gw.test/cam/whep', token: 'tok-3', video: new FakeVideo() as never, fetch: slowFetch, RTCPeerConnection: FakePeer as never });
+    const started = s.start();
+    await until(() => calls.length === 1, 2000, 'POST');
+    s.stop(); // the viewer leaves the camera before the gateway answers
+    answer(new Response(ANSWER_SDP, { status: 201, headers: { location: '/cam/session/42' } }));
+    await started;
+    await until(() => calls.length === 2, 2000, 'DELETE');
+    expect(calls).toEqual([
+      { method: 'POST', url: 'https://gw.test/cam/whep', auth: 'Bearer tok-3' },
+      { method: 'DELETE', url: 'https://gw.test/cam/session/42', auth: 'Bearer tok-3' },
+    ]);
+    expect(s.state).toBe('idle');
+    expect(FakePeer.last!.remote).toBeNull();
+  });
+
   it('never keeps the token where it can be seen, and checks its options', () => {
     const { s } = make('ok', { token: 'tok-hidden-42' });
     expect(JSON.stringify(s)).not.toContain('tok-hidden-42');

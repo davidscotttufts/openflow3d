@@ -5,6 +5,7 @@
 import { Simulation } from '../core/simulation.js';
 import { buildScenario } from '../scenario/build.js';
 import { ScenarioError } from '../scenario/error.js';
+import { SCENARIO_LIMITS } from '../scenario/limits.js';
 import type { NodeSpec, ScenarioSpec, Segment, TrackSpec } from '../scenario/spec.js';
 import { validateScenario } from '../scenario/validate.js';
 import { type Edit, applyEdit } from './edits.js';
@@ -397,7 +398,7 @@ export class LayoutModel {
    */
   place(kind: PaletteKind, at: XZ, opts: { onto?: Port | null } = {}): string {
     if (!PALETTE_KINDS.includes(kind)) throw new RangeError(`place: kind must be one of ${PALETTE_KINDS.join(', ')}, got ${show(kind)}`);
-    checkXZ('place', at);
+    checkXZ('place', at, true);
     const taken = usedIds(this.doc);
     const port = opts.onto === undefined ? this.snapTo(at, { ports: kind === 'source' ? ['start', 'in'] : kind === 'sink' || kind === 'station' ? ['end', 'start'] : [] }).target : opts.onto;
     const p = port ? port.at : this.snapPoint(at).point;
@@ -757,8 +758,11 @@ export class LayoutModel {
   }
 }
 
-function checkXZ(op: string, p: unknown): asserts p is XZ {
+function checkXZ(op: string, p: unknown, inPlant = false): asserts p is XZ {
   if (!(Array.isArray(p) && p.length === 2 && p.every((x) => typeof x === 'number' && Number.isFinite(x)))) throw new TypeError(`${op}: a point is [x, z] in metres, got ${show(p)}`);
+  // Where equipment goes must be inside the plant the scenario allows (a drawing in mm read as metres, or a typo).
+  const far = SCENARIO_LIMITS.maxExtent;
+  if (inPlant && p.some((x) => Math.abs(x as number) > far)) throw new RangeError(`${op}: a point must be within ±${far} m (SCENARIO_LIMITS.maxExtent), got ${show(p)}`);
 }
 
 /** A short label for a list of edits. */
@@ -813,7 +817,7 @@ export class TrackDraft {
     private readonly model: LayoutModel,
     start: XZ,
   ) {
-    checkXZ('TrackDraft', start);
+    checkXZ('TrackDraft', start, true);
     const s = model.snapTo(start, { ports: ['end', 'out'] });
     this.start = s.point;
     this.from = s.target;
@@ -867,7 +871,7 @@ export class TrackDraft {
 
   /** Add a run to `p`. Returns where it ended. */
   add(p: XZ, mode: 'straight' | 'arc' = 'straight'): XZ {
-    checkXZ('TrackDraft.add', p);
+    checkXZ('TrackDraft.add', p, true);
     const v = this.preview(p, mode);
     if (!v.segment) return this.at;
     let seg = v.segment;

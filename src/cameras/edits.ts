@@ -12,6 +12,19 @@ const tidy = (v: number): number => {
 };
 const copy = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
 
+/** A finite number, or a clear error naming the method and the field. */
+function num(where: string, k: string, v: unknown): number {
+  if (typeof v !== 'number' || !Number.isFinite(v)) throw new TypeError(`CameraEdits.${where}: ${k} must be a finite number, got ${JSON.stringify(v) ?? String(v)}`);
+  return v;
+}
+
+/** A point [x, y, z] of finite numbers, or a clear error. */
+function pointOf(where: string, k: string, p: unknown): CameraPoint {
+  if (!Array.isArray(p) || p.length !== 3) throw new TypeError(`CameraEdits.${where}: ${k} must be [x, y, z] in metres, got ${JSON.stringify(p) ?? String(p)}`);
+  p.forEach((v, i) => num(where, `${k}[${i}]`, v));
+  return p as CameraPoint;
+}
+
 /** A cameras file being edited, with undo and redo. */
 export class CameraEdits {
   private doc: CamerasFile;
@@ -71,6 +84,9 @@ export class CameraEdits {
    * floor). Returns its id.
    */
   place(at: { kind: CameraKind; position: CameraPoint; target?: CameraPoint; id?: string; name?: string }): string {
+    if (!at || typeof at !== 'object') throw new TypeError('CameraEdits.place: give { kind, position, target?, id?, name? }');
+    pointOf('place', 'position', at.position);
+    if (at.target !== undefined) pointOf('place', 'target', at.target);
     const id = at.id ?? this.freeId();
     if (this.doc.list.some((c) => c.id === id)) throw new RangeError(`CameraEdits.place: id "${id}" is taken`);
     const position = at.position.map(tidy) as CameraPoint;
@@ -81,6 +97,10 @@ export class CameraEdits {
 
   /** Move a camera; one that looks at a target keeps looking at it. Height stays unless `position` has one. */
   move(id: string, to: { x: number; z: number; y?: number }): void {
+    if (!to || typeof to !== 'object') throw new TypeError('CameraEdits.move: give { x, z, y? } in metres');
+    num('move', 'x', to.x);
+    num('move', 'z', to.z);
+    if (to.y !== undefined) num('move', 'y', to.y);
     const c = this.find(id);
     if (c.mount?.type === 'attached') throw new Error(`CameraEdits.move: camera "${id}" is attached to "${c.mount.to}": change mount.offset instead`);
     this.change(() => {
@@ -90,6 +110,7 @@ export class CameraEdits {
 
   /** Aim a camera at a point (it then looks at that target). */
   aim(id: string, target: CameraPoint): void {
+    pointOf('aim', 'target', target);
     const c = this.find(id);
     if (c.mount?.type === 'attached') throw new Error(`CameraEdits.aim: camera "${id}" turns with its equipment: set pan and tilt with set()`);
     const pos = c.position!;
@@ -103,6 +124,8 @@ export class CameraEdits {
 
   /** Point a camera by pan and tilt (degrees) instead of a target. */
   point(id: string, pan: number, tilt: number): void {
+    num('point', 'pan', pan);
+    num('point', 'tilt', tilt);
     const c = this.find(id);
     this.change(() => {
       delete c.target;
