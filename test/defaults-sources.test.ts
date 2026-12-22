@@ -9,6 +9,7 @@ import { DEFAULT_ENERGY_FIGURES, ENERGY_KINDS, ENERGY_PRESETS, EnergyModelError,
 import { TIMING_DEFAULTS, buildOperations, timingAt, timingPreset } from '../src/operations/index.js';
 import { DEFAULT_DELIVERY_TIMING, DELIVERY_TIMING_PRESETS, simulateDelivery } from '../src/delivery/index.js';
 import { Simulation } from '../src/core/index.js';
+import { breathe } from './helpers/yielding.js';
 
 const mod = (m: string) => import(m) as Promise<any>;
 const { readFileSync } = await mod('node:fs');
@@ -379,7 +380,7 @@ describe('vehicle kinds', () => {
     expect(own.report.defaults).not.toContain('vehicle');
   });
 
-  it('the low and high ends bracket a named fleet, with the presets of its kind', () => {
+  it('the low and high ends bracket a named fleet, with the presets of its kind', async () => {
     const r = energyRange(dc, { ...at, fleetKinds: { forklifts: 'vehicle.forklift' } });
     expect(r.low.report.byKind.vehicle!).toBeLessThan(r.default.report.byKind.vehicle!);
     expect(r.default.report.byKind.vehicle!).toBeLessThan(r.high.report.byKind.vehicle!);
@@ -389,6 +390,7 @@ describe('vehicle kinds', () => {
     for (const [end, run] of [['low', r.low], ['high', r.high]] as const)
       for (const v of vehiclesOf(run)) expect(v.kWh).toBeCloseTo(byWatts(v, VEHICLE_ENERGY_PRESETS[end].vehicleKinds['vehicle.forklift']), 9);
     // The forklift band is far narrower than the generic vehicle band (4 to 10 kW, not 150 W to 10 kW).
+    await breathe(); // two ranges are six runs: let the worker answer between them
     const g = energyRange(dc, at);
     const width = (x: typeof r) => x.high.report.byKind.vehicle! / x.low.report.byKind.vehicle!;
     expect(width(r)).toBeLessThan(3);
