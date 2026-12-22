@@ -4,6 +4,7 @@ All notable changes. Versions follow [semantic versioning](docs/api.md).
 
 ## Unreleased
 
+- **Layout editor: view controls.** While editing, the toolbar has Zoom in, Zoom out, Fit (F) and a 3D look toggle (V) that shows the layout in an orbit view while editing waits; while running, Play/Pause, speed, the clock, Restart (a live run only goes forward) and Plan, 3D or Walk. A run starts paused under reduced motion. New `EditorStrings` entries only; the editor bundle stays within its budget. (docs/editor.md, "View controls".)
 - **New sanity check, station places.** Warns when a station of several places (`capacity` > 1, no crew) has fewer than one load in work on average, and says capacity is loads worked on at once, not room to wait; `check_scenario` names it. Read-only: no run's figures change. (docs/ai.md, "Round 3 changes".)
 - **"arrivals turned away" names a track whose end leads to two or more stations** and says to give each station its own spur. Status unchanged.
 - **Plain scenario schema describes station `capacity` and says a KPI gives exactly one of count, rate, mean, utilisation**; no public signature changes. The KPI validation error names the figures given (`it has count and rate: make one KPI for each`).
