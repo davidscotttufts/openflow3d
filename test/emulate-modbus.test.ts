@@ -32,7 +32,7 @@ async function serve(p = plant(), opts = {}) {
   const server = new ModbusEmulatorServer(p, opts);
   await server.listen();
   cleanup.push(() => server.close());
-  const client = new ModbusClient({ port: server.port, timeout: 2 });
+  const client = new ModbusClient({ port: server.port, timeout: 2, allowWrite: true });
   await client.connect();
   cleanup.push(() => client.close());
   return { p, server, client };
@@ -154,6 +154,34 @@ describe('Modbus TCP server: exceptions and limits', () => {
     const { client } = await serve();
     await expect(client.writeCoil(7, true)).rejects.toBeInstanceOf(ModbusException);
     await expect(client.writeCoil(7, true)).rejects.toThrow('Modbus exception 2 (illegal data address) to function 5');
+  });
+
+  it('a ModbusClient is read-only unless made with allowWrite: true; a refused write sends nothing', async () => {
+    const net = (await import('node:net' as string)) as typeof import('node:net');
+    // Any Modbus TCP server, standing in for real equipment: it records every byte it gets.
+    const got: number[][] = [];
+    const srv = net.createServer((sock) => sock.on('data', (b: Uint8Array) => got.push([...b])));
+    await new Promise<void>((r) => srv.listen(0, '127.0.0.1', () => r()));
+    cleanup.push(() => srv.close());
+    const c = new ModbusClient({ port: (srv.address() as { port: number }).port, timeout: 0.5 });
+    expect(c.allowWrite).toBe(false);
+    await c.connect();
+    cleanup.push(() => c.close());
+    const refused = /function (5|6|15|16|8) is not a read, and this client is read-only \(make it with allowWrite: true/;
+    await expect(c.writeCoil(0, true)).rejects.toThrow(refused);
+    await expect(c.writeRegister(3, 1234)).rejects.toThrow(refused);
+    await expect(c.writeCoils(0, [1, 0])).rejects.toThrow(refused);
+    await expect(c.writeRegisters(0, [1])).rejects.toThrow(refused);
+    await expect(c.request([5, 0, 0, 0xff, 0])).rejects.toThrow(refused);
+    await expect(c.request([8, 0, 0, 0, 0])).rejects.toThrow(refused);
+    await new Promise((r) => setTimeout(r, 50));
+    expect(got).toEqual([]);
+    expect(() => new ModbusClient({ port: 1, allowWrite: 'yes' as never })).toThrow(/allowWrite must be true or false/);
+    // With allowWrite the emulator takes the write.
+    const { client } = await serve();
+    expect(client.allowWrite).toBe(true);
+    await client.writeCoil(0, true);
+    expect(await client.readCoils(0, 1)).toEqual([1]);
   });
 
   it('answerModbus works without a socket', () => {

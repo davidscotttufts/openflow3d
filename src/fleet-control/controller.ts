@@ -53,6 +53,11 @@ export interface FleetControlLimits {
   maxSpeed?: number;
   /** Longest edge, metres (straight line between its nodes). Default 50. */
   maxEdgeLength?: number;
+  /**
+   * The action types an order may carry on its nodes and edges. Any other is
+   * refused. Default ["pick", "drop"]; an empty list allows none.
+   */
+  actionTypes?: string[];
 }
 
 export interface FleetControlWatchdog {
@@ -72,7 +77,7 @@ export interface OrderApprovalRequest {
   order: Vda5050Order;
 }
 
-export type FleetAlarmKind = 'state-lost' | 'e-stop' | 'fatal-error' | 'order-rejected' | 'not-automatic' | 'connection' | 'publish-failed';
+export type FleetAlarmKind = 'state-lost' | 'e-stop' | 'fatal-error' | 'order-rejected' | 'not-automatic' | 'connection' | 'publish-failed' | 'restarted';
 
 export interface FleetAlarm {
   /** Controller time, seconds. */
@@ -160,6 +165,10 @@ interface VehicleRecord {
   ordered: boolean;
   /** Paused by stop(): resume() unpauses it. */
   pausedByStop: boolean;
+  /** Alarm kinds raised since the last clearHold(): each is raised once per hold. */
+  raised: Set<FleetAlarmKind>;
+  /** Its state headerId fell (it restarted): at clearHold() the order it no longer reports is forgotten. */
+  restarted: boolean;
 }
 
 const OPTION_KEYS = ['transport', 'enabled', 'mode', 'vehicles', 'mapId', 'geofence', 'interfaceName', 'majorVersion', 'limits', 'watchdog', 'confirm', 'now', 'timestamp', 'onAlarm', 'onAudit', 'auditLimit', 'orderIdPrefix'];
@@ -167,6 +176,24 @@ const REJECTIONS = new Set(['orderError', 'orderUpdateError', 'noRouteError', 'v
 const LEVEL = /^[^/+#\u0000]+$/;
 
 const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+
+// The fields an order may carry: the ones the guards check (docs/fleet-control.md, schema/vda5050-order-subset.json).
+const ORDER_FIELDS = ['orderId', 'orderUpdateId', 'nodes', 'edges'];
+const NODE_FIELDS = ['nodeId', 'sequenceId', 'released', 'nodePosition', 'actions'];
+const POSITION_FIELDS = ['x', 'y', 'theta', 'allowedDeviationXY', 'mapId'];
+const EDGE_FIELDS = ['edgeId', 'sequenceId', 'released', 'startNodeId', 'endNodeId', 'maxSpeed', 'actions'];
+const ACTION_FIELDS = ['actionType', 'actionId', 'blockingType', 'actionParameters'];
+const WHY_NOT: Record<string, string> = {
+  trajectory: 'trajectories are not sent: the geofence checks the straight line between nodes',
+  corridor: 'corridors are not sent: the geofence checks the straight line between nodes',
+};
+
+/** The first field not in `known`, as a refusal, or null. */
+function unknownField(o: object, known: readonly string[], where: string): string | null {
+  const k = Object.keys(o).find((x) => !known.includes(x));
+  if (k === undefined) return null;
+  return `${where}.${k} is not sent (${WHY_NOT[k] ?? `fleet-control sends only ${known.join(', ')}`})`;
+}
 
 /** True if (x, y) is inside the polygon (even-odd rule; points on an edge count as inside). */
 export function insidePolygon(x: number, y: number, poly: readonly (readonly [number, number])[]): boolean {
@@ -186,7 +213,8 @@ export function insidePolygon(x: number, y: number, poly: readonly (readonly [nu
  * Sends VDA 5050 orders and instant actions to an allow-listed set of
  * vehicles, behind these guards, in this order:
  * allow-list; stop switch; per-vehicle hold (watchdog alarms); a fresh state
- * heard from the vehicle; order shape; order ids (a new order only once the
+ * heard from the vehicle; order shape; only known fields and allowed
+ * action types (no trajectories or corridors); order ids (a new order only once the
  * last is finished, an update only with a higher orderUpdateId that starts
  * where the last base ended, never the same message twice); length and
  * horizon limits; speed and edge length; geofence; rate limits; the host's
@@ -259,6 +287,8 @@ export class FleetController {
         sentAt: [],
         ordered: false,
         pausedByStop: false,
+        raised: new Set(),
+        restarted: false,
       });
     });
     // Geofence.
@@ -274,7 +304,9 @@ export class FleetController {
     // Limits.
     const L = opts.limits ?? {};
     if (typeof L !== 'object') throw new Error(`${where}: limits must be an object`);
-    assertKnownKeys(L, ['perVehicle', 'global', 'maxNodes', 'maxBaseNodes', 'maxSpeed', 'maxEdgeLength'], `${where}: limits`, 'key');
+    assertKnownKeys(L, ['perVehicle', 'global', 'maxNodes', 'maxBaseNodes', 'maxSpeed', 'maxEdgeLength', 'actionTypes'], `${where}: limits`, 'key');
+    if (L.actionTypes !== undefined && !(Array.isArray(L.actionTypes) && L.actionTypes.every((t) => typeof t === 'string' && t.length > 0 && t.length <= 64)))
+      throw new Error(`${where}: limits.actionTypes must be a list of action type names (e.g. ["pick", "drop"])`);
     const rate = (r: RateLimit | undefined, d: RateLimit, name: string): RateLimit => {
       if (r === undefined) return d;
       if (!r || typeof r !== 'object') throw new Error(`${where}: limits.${name} must be { messages, seconds }`);
@@ -295,6 +327,7 @@ export class FleetController {
       maxBaseNodes: pos(L.maxBaseNodes, 5, 'maxBaseNodes', true),
       maxSpeed: pos(L.maxSpeed, 1.5, 'maxSpeed', false),
       maxEdgeLength: pos(L.maxEdgeLength, 50, 'maxEdgeLength', false),
+      actionTypes: L.actionTypes ? [...L.actionTypes] : ['pick', 'drop'],
     };
     if (this.limits.maxBaseNodes > this.limits.maxNodes) throw new Error(`${where}: limits.maxBaseNodes (${this.limits.maxBaseNodes}) must not be over limits.maxNodes (${this.limits.maxNodes})`);
     const W = opts.watchdog ?? {};
@@ -364,10 +397,27 @@ export class FleetController {
   }
 
   private onState(v: VehicleRecord, s: Vda5050VehicleState): void {
-    // Out of order (headerId not above the last): ignored.
-    if (v.state && isNum(v.state.headerId) && isNum(s.headerId) && s.headerId <= v.state.headerId && v.state.headerId - s.headerId < 1000) return;
+    const last = v.state && isNum(v.state.headerId) ? v.state.headerId : null;
+    if (last !== null && isNum(s.headerId) && s.headerId <= last) {
+      // The same headerId again: a repeat. Its safety content is still read, never dropped.
+      if (s.headerId === last) return this.safetyAlarms(v, s);
+      // A lower headerId (other than the 32-bit wrap): the vehicle restarted, or its
+      // messages are out of order. Either way take the new numbering, hold the
+      // vehicle, and let the host resynchronise it with clearHold().
+      if (!(last > 0xffffffff - 1000 && s.headerId < 1000)) {
+        v.restarted = true;
+        v.state = s;
+        v.lastStateAt = this.clock();
+        this.alarm(v, 'restarted', `state headerId fell from ${last} to ${s.headerId} (the vehicle restarted, or its messages are out of order)`);
+        return this.safetyAlarms(v, s);
+      }
+    }
     v.state = s;
     v.lastStateAt = this.clock();
+    this.safetyAlarms(v, s);
+  }
+
+  private safetyAlarms(v: VehicleRecord, s: Vda5050VehicleState): void {
     const eStop = s.safetyState?.eStop;
     if (eStop !== undefined && eStop !== 'NONE') this.alarm(v, 'e-stop', `emergency stop (${String(eStop)})`);
     const errors = Array.isArray(s.errors) ? s.errors.filter((e) => e && typeof e === 'object') : [];
@@ -379,10 +429,11 @@ export class FleetController {
   }
 
   private alarm(v: VehicleRecord, kind: FleetAlarmKind, text: string): void {
-    // One alarm per hold: a vehicle already held is not raised again for the same thing.
-    if (v.hold && v.hold.kind === kind) return;
+    // One alarm of each kind per hold: a vehicle already held is not raised again for the same thing.
+    if (v.hold && v.raised.has(kind)) return;
     const a: FleetAlarm = { t: this.clock(), serialNumber: v.ref.serialNumber, kind, text };
     if (!v.hold) v.hold = a;
+    v.raised.add(kind);
     this.alarms.push(a);
     this.opts.onAlarm?.(a);
     if (this.watchdog.stopAllOnAlarm && !this.stopped) this.stop(`alarm on ${v.ref.serialNumber}: ${text}`);
@@ -412,6 +463,16 @@ export class FleetController {
     const why = this.unhealthy(v, true);
     if (why) throw new Error(`FleetController.clearHold: ${serialNumber} cannot be released: ${why}`);
     v.hold = null;
+    v.raised.clear();
+    // After a restart the vehicle may have lost its order: forget one it no longer reports.
+    if (v.restarted) {
+      v.restarted = false;
+      if (v.orderId !== null && v.state?.orderId !== v.orderId) {
+        v.orderId = null;
+        v.orderUpdateId = -1;
+        v.lastBase = null;
+      }
+    }
   }
 
   /** Why a vehicle may not have orders now, from its own state, or null. */
@@ -504,6 +565,38 @@ export class FleetController {
     return null;
   }
 
+  /** A field the guards do not check, or an action type not allowed, as a refusal; null if none. */
+  private fieldProblem(order: object): string | null {
+    const o = order as { nodes: Vda5050Node[]; edges: Vda5050Edge[] };
+    const allowed = this.limits.actionTypes;
+    const actions = (list: Vda5050Action[], where: string): string | null => {
+      for (let j = 0; j < list.length; j++) {
+        const a = list[j]!;
+        const bad = unknownField(a, ACTION_FIELDS, `${where}.actions[${j}]`);
+        if (bad) return bad;
+        if (!allowed.includes(a.actionType)) return `${where}.actions[${j}]: action type "${a.actionType}" is not allowed (limits.actionTypes: ${allowed.length ? allowed.join(', ') : 'none'})`;
+        for (let k = 0; k < (a.actionParameters ?? []).length; k++) {
+          const bad2 = unknownField(a.actionParameters![k]!, ['key', 'value'], `${where}.actions[${j}].actionParameters[${k}]`);
+          if (bad2) return bad2;
+        }
+      }
+      return null;
+    };
+    const top = unknownField(order, ORDER_FIELDS, 'order');
+    if (top) return top;
+    for (let i = 0; i < o.nodes.length; i++) {
+      const n = o.nodes[i]!;
+      const bad = unknownField(n, NODE_FIELDS, `nodes[${i}]`) ?? (n.nodePosition ? unknownField(n.nodePosition, POSITION_FIELDS, `nodes[${i}].nodePosition`) : null) ?? actions(n.actions, `nodes[${i}]`);
+      if (bad) return bad;
+      if (n.nodePosition?.theta !== undefined && Math.abs(n.nodePosition.theta) > Math.PI + 1e-9) return `nodes[${i}].nodePosition.theta must be between -π and π, got ${n.nodePosition.theta}`;
+    }
+    for (let i = 0; i < o.edges.length; i++) {
+      const bad = unknownField(o.edges[i]!, EDGE_FIELDS, `edges[${i}]`) ?? actions(o.edges[i]!.actions, `edges[${i}]`);
+      if (bad) return bad;
+    }
+    return null;
+  }
+
   /**
    * Send an order whose ids the caller chose. Every guard applies (see the
    * class). `orderUpdateId` 0 with a new `orderId` starts an order; the same
@@ -526,6 +619,8 @@ export class FleetController {
     if (!Number.isInteger(order.orderUpdateId) || order.orderUpdateId < 0) return this.suppress(v, serialNumber, 'order', 'invalid: orderUpdateId must be a whole number ≥ 0', ids);
     const shape = orderBodyProblems(order.nodes, order.edges);
     if (shape.length) return this.suppress(v, serialNumber, 'order', `invalid: ${shape.join('; ')}`, ids);
+    const field = this.fieldProblem(order);
+    if (field) return this.suppress(v, serialNumber, 'order', `refused: ${field}`, ids);
     // Ids: never the same message twice, never a step back.
     const update = order.orderId === v.orderId;
     if (update) {
@@ -542,10 +637,44 @@ export class FleetController {
     if (order.nodes.length > this.limits.maxNodes) return this.suppress(v, serialNumber, 'order', `too long: ${order.nodes.length} nodes, over limits.maxNodes ${this.limits.maxNodes}`, ids);
     const base = releasedCount(order);
     if (base > this.limits.maxBaseNodes) return this.suppress(v, serialNumber, 'order', `horizon: ${base} released nodes, over limits.maxBaseNodes ${this.limits.maxBaseNodes}`, ids);
-    const edges = order.edges.map((e) => (e.maxSpeed === undefined ? { ...e, maxSpeed: this.limits.maxSpeed } : e));
-    const speed = this.edgeProblem(order.nodes, edges);
+    // Only the allow-listed fields are copied: the message carries exactly what the guards checked.
+    const action = (a: Vda5050Action): Vda5050Action => ({
+      actionType: a.actionType,
+      actionId: a.actionId,
+      blockingType: a.blockingType,
+      ...(a.actionParameters !== undefined && { actionParameters: a.actionParameters.map((q) => ({ key: q.key, value: q.value })) }),
+    });
+    const nodes = order.nodes.map(
+      (n): Vda5050Node => ({
+        nodeId: n.nodeId,
+        sequenceId: n.sequenceId,
+        released: n.released,
+        ...(n.nodePosition && {
+          nodePosition: {
+            x: n.nodePosition.x,
+            y: n.nodePosition.y,
+            ...(n.nodePosition.theta !== undefined && { theta: n.nodePosition.theta }),
+            ...(n.nodePosition.allowedDeviationXY !== undefined && { allowedDeviationXY: n.nodePosition.allowedDeviationXY }),
+            mapId: n.nodePosition.mapId,
+          },
+        }),
+        actions: n.actions.map(action),
+      }),
+    );
+    const edges = order.edges.map(
+      (e): Vda5050Edge => ({
+        edgeId: e.edgeId,
+        sequenceId: e.sequenceId,
+        released: e.released,
+        startNodeId: e.startNodeId,
+        endNodeId: e.endNodeId,
+        maxSpeed: e.maxSpeed ?? this.limits.maxSpeed,
+        actions: e.actions.map(action),
+      }),
+    );
+    const speed = this.edgeProblem(nodes, edges);
     if (speed) return this.suppress(v, serialNumber, 'order', `limit: ${speed}`, ids);
-    const fence = this.geofenceProblem(order.nodes);
+    const fence = this.geofenceProblem(nodes);
     if (fence) return this.suppress(v, serialNumber, 'order', `geofence: ${fence}`, ids);
     const rate = this.rateOk(v);
     if (rate) return this.suppress(v, serialNumber, 'order', rate, ids);
@@ -557,7 +686,7 @@ export class FleetController {
       serialNumber: v.ref.serialNumber,
       orderId: order.orderId,
       orderUpdateId: order.orderUpdateId,
-      nodes: order.nodes.map((n) => ({ ...n, actions: n.actions.map((a) => ({ ...a })) })),
+      nodes,
       edges,
     };
     if (this.opts.confirm) {
@@ -590,14 +719,14 @@ export class FleetController {
   newOrder(serialNumber: string, body: { nodes: Vda5050Node[]; edges: Vda5050Edge[] }): SendResult {
     const v = this.vehicles.get(serialNumber);
     const orderId = v ? `${this.prefix}-${serialNumber}-${v.orders + 1}` : '';
-    return this.sendOrder(serialNumber, { orderId, orderUpdateId: 0, nodes: body?.nodes, edges: body?.edges });
+    return this.sendOrder(serialNumber, { ...(body && typeof body === 'object' ? body : {}), orderId, orderUpdateId: 0, nodes: body?.nodes, edges: body?.edges });
   }
 
   /** Update the vehicle's current order: same order id, orderUpdateId one higher than the last sent. */
   updateOrder(serialNumber: string, body: { nodes: Vda5050Node[]; edges: Vda5050Edge[] }): SendResult {
     const v = this.vehicles.get(serialNumber);
     if (v && v.orderId === null) return this.suppress(v, serialNumber, 'order', 'no order to update: start one with newOrder()');
-    return this.sendOrder(serialNumber, { orderId: v?.orderId ?? '', orderUpdateId: (v?.orderUpdateId ?? -1) + 1, nodes: body?.nodes, edges: body?.edges });
+    return this.sendOrder(serialNumber, { ...(body && typeof body === 'object' ? body : {}), orderId: v?.orderId ?? '', orderUpdateId: (v?.orderUpdateId ?? -1) + 1, nodes: body?.nodes, edges: body?.edges });
   }
 
   private emit(v: VehicleRecord, kind: 'order' | 'instantActions', topic: string, message: Vda5050Order | Vda5050InstantActions, why: string, ids: Partial<AuditEntry> = {}): SendResult {
@@ -651,17 +780,26 @@ export class FleetController {
     if (!v) return this.suppress(null, String(serialNumber), 'instantActions', 'not on the allow-list');
     if (type !== 'cancelOrder' && type !== 'startPause' && type !== 'stopPause') return this.suppress(v, serialNumber, 'instantActions', `invalid: instant action must be "cancelOrder", "startPause" or "stopPause", got ${JSON.stringify(type)}`);
     if (type === 'stopPause') {
-      if (this.stopped) return this.suppress(v, serialNumber, 'instantActions', `stopped: ${this.stopped} (the host must call resume())`);
-      if (v.hold) return this.suppress(v, serialNumber, 'instantActions', `held: ${v.hold.kind}: ${v.hold.text}`);
-      const sick = this.unhealthy(v);
-      if (sick) return this.suppress(v, serialNumber, 'instantActions', `no fresh state: ${sick}`);
-      const rate = this.rateOk(v);
-      if (rate) return this.suppress(v, serialNumber, 'instantActions', rate);
-      const now = this.clock();
-      v.sentAt.push(now);
-      this.globalSentAt.push(now);
+      const r = this.unpause(v, type);
+      if (r.outcome !== 'suppressed') v.pausedByStop = false;
+      return r;
     }
     return this.instant(v, [type], type);
+  }
+
+  /** stopPause behind the guards of an order: not stopped or held, a fresh state, within the rate limits. */
+  private unpause(v: VehicleRecord, why: string): SendResult {
+    const serialNumber = v.ref.serialNumber;
+    if (this.stopped) return this.suppress(v, serialNumber, 'instantActions', `stopped: ${this.stopped} (the host must call resume())`);
+    if (v.hold) return this.suppress(v, serialNumber, 'instantActions', `held: ${v.hold.kind}: ${v.hold.text}${why === 'resume' ? ' (stays paused)' : ''}`);
+    const sick = this.unhealthy(v);
+    if (sick) return this.suppress(v, serialNumber, 'instantActions', `no fresh state: ${sick}${why === 'resume' ? ' (stays paused: send stopPause once it reports)' : ''}`);
+    const rate = this.rateOk(v);
+    if (rate) return this.suppress(v, serialNumber, 'instantActions', rate);
+    const now = this.clock();
+    v.sentAt.push(now);
+    this.globalSentAt.push(now);
+    return this.instant(v, ['stopPause'], why);
   }
 
   /**
@@ -693,12 +831,10 @@ export class FleetController {
     const out: SendResult[] = [];
     for (const v of this.vehicles.values()) {
       if (!v.pausedByStop) continue;
-      if (v.hold) {
-        out.push(this.suppress(v, v.ref.serialNumber, 'instantActions', `held: ${v.hold.kind}: ${v.hold.text} (stays paused)`));
-        continue;
-      }
-      v.pausedByStop = false;
-      out.push(this.instant(v, ['stopPause'], 'resume'));
+      // stopPause lets it drive again: the same guards as instantAction('stopPause').
+      const r = this.unpause(v, 'resume');
+      if (r.outcome !== 'suppressed') v.pausedByStop = false;
+      out.push(r);
     }
     return out;
   }
@@ -711,7 +847,7 @@ export class FleetController {
       `allow-list: ${[...this.vehicles.values()].map((v) => `${v.ref.manufacturer}/${v.ref.serialNumber}`).join(', ')}`,
       `topics: ${this.interfaceName}/${this.majorVersion}/<manufacturer>/<serialNumber>/order and /instantActions`,
       `map: ${this.mapId}; geofence: ${this.geofence.length} zone(s) ${this.geofence.map((z, i) => z.id ?? `#${i + 1}`).join(', ')}`,
-      `limits: ${l.perVehicle.messages} messages per ${l.perVehicle.seconds} s per vehicle, ${l.global.messages} per ${l.global.seconds} s in all; at most ${l.maxNodes} nodes and ${l.maxBaseNodes} released per order; ${l.maxSpeed} m/s; edges up to ${l.maxEdgeLength} m`,
+      `limits: ${l.perVehicle.messages} messages per ${l.perVehicle.seconds} s per vehicle, ${l.global.messages} per ${l.global.seconds} s in all; at most ${l.maxNodes} nodes and ${l.maxBaseNodes} released per order; ${l.maxSpeed} m/s; edges up to ${l.maxEdgeLength} m; actions ${l.actionTypes.length ? l.actionTypes.join(', ') : 'none'}; no trajectories or corridors`,
       `watchdog: hold a vehicle silent for ${this.watchdog.stateTimeout} s, on an emergency stop, a FATAL error${this.watchdog.warnings ? ' or warning' : ''}, a rejected order, a lost connection or manual mode${this.watchdog.stopAllOnAlarm ? '; then stop everything' : ''}`,
       `approval: ${this.opts.confirm ? 'the host approves each order' : 'no approval hook'}; stop switch: stop() pauses and cancels every ordered vehicle until resume()`,
     ].join('\n');

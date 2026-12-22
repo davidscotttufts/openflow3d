@@ -164,6 +164,7 @@ export function validateEmulatorTests(input: unknown, plant?: PlantEmulator): st
         if (!isText(e.counter)) out.push(`${ew}.counter must be a counter name ("ship.consumed")`);
         if (e.atLeast === undefined && e.atMost === undefined) out.push(`${ew}: give atLeast, atMost or both`);
         for (const k of ['atLeast', 'atMost']) if (e[k] !== undefined && !isNum(e[k])) out.push(`${ew}.${k} must be a number`);
+        if (isNum(e.atLeast) && isNum(e.atMost) && e.atLeast > e.atMost) out.push(`${ew}: atLeast (${e.atLeast}) is over atMost (${e.atMost}), so it can never pass`);
       } else out.push(`${ew}: give command (with equals and within, or never) or counter (with atLeast or atMost)`);
     });
   });
