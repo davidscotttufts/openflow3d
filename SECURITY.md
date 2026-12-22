@@ -99,7 +99,8 @@ network.
   byte count, or the connection is closed and opened again; a late reply is
   dropped. PubSub payloads are checked before use (at most 1 MiB of JSON,
   1,000 DataSetMessages, 10,000 fields, names of at most 200 characters, own
-  keys only), and what cannot be read is counted, never thrown. Messages made
+  keys only, a value nested no deeper than a DataValue holding a Variant),
+  and what cannot be read is counted, never thrown. Messages made
   from them are checked with `checkControllerMessage` before they are sent.
 - **Exposure.** Modbus TCP has no authentication or encryption: run the bridge
   on the plant network or behind a tunnel, and point it only at devices you
@@ -296,15 +297,38 @@ code, only a scenario digest.
   viewers are tracked. Messages for another scenario are dropped, and a viewer
   that joins with another scenario is told so and leaves.
 - **Trust inside a room.** Anyone in a room can see who is there and where
-  they look, and in free mode control the shared clock; in presenter mode only
-  the presenter controls it, and a non-presenter's commands and room changes
-  are dropped. With the presenter lock (`present({ locked: true })`) no one
-  else can take over or end presenting either; such attempts are dropped and
-  counted as `notAllowed`, and the lock ends only when the presenter unlocks,
-  hands over (the lock goes with it) or leaves. Ids are not authenticated by the protocol itself: on a shared
-  channel (a `BroadcastChannel`, your own WebSocket) a participant can claim
-  another's id. The relay below ties each stream to one id. Names are shown as
-  text, never parsed as HTML (`attachView` uses the view's text markers).
+  they look, and in free mode control the shared clock and start presenting.
+  A session judges every change by its sender's id (`from`), never by the
+  `by` field, which the sender writes: in presenter mode only the presenter's
+  room changes are taken, and others may only take presenting over for
+  themselves; with the presenter lock (`present({ locked: true })`) not even
+  that. In free mode no one can make someone else the presenter. Only the
+  clock keeper's clock is taken (the presenter's in presenter mode). Refused
+  attempts are dropped and counted as `notAllowed`. Versions more than
+  1,000,000 ahead are refused, so one message cannot push them to the largest
+  a message may carry and split the room.
+- **What proves the sender.** Through the relay, `from` is proved: each viewer
+  sends through its own event stream, whose token only it has, and an id
+  belongs to one stream in a room (see below). So a room member cannot take
+  the lock or the clock without the presenter handing it over. On a
+  `BroadcastChannel` or your own channel (`callbackTransport`) nothing proves
+  `from`: any participant can send as the presenter and take the lock or the
+  clock. Use those only among parties that trust each other, or tie each
+  connection to one id in your own server.
+- **What the checks don't cover.** Ids are first come, first served: whoever
+  joins first with an id (or more than 30 s after its stream ended) has it, so
+  keep ids random (the default). A viewer still joining (its first two
+  heartbeats) takes the first room it hears, so a member can mislead a
+  newcomer, though not the others, about who presents. In free mode a hostile
+  member with the smallest id keeps the clock and can ignore others'
+  commands. Names are shown as text, never parsed as HTML (`attachView` uses
+  the view's text markers).
+- **Amplification.** Each viewer answers a newcomer's hello once, and at most
+  once a heartbeat for all newcomers; the keeper answers at most a fifth of
+  `limits.maxPerSecond` pings a second, and one viewer's at most every half
+  heartbeat; a ping or pong for someone else isn't counted against its
+  sender's rate. A presenter moving the camera in a room of 32 sends about 17
+  messages a second, within the 20 allowed.
 
 ### The relay (`openflow3d-share`)
 
@@ -333,7 +357,11 @@ one room. It is the only openflow3d program that opens a network port.
   the only key: whoever knows it can join. Make it long and random. Each event
   stream gets a random 128-bit token; a POST must carry the token of a stream
   in the same room, and a stream may only send as the one viewer id it first
-  sent as.
+  sent as (403 otherwise). An id belongs to one stream in a room: another
+  stream that sends as it gets 409 (`idTaken`), and so does one that tries
+  within 30 s (`holdMs`) after that stream ends, unless it sends the ended
+  stream's token as `x-share-resume` (as `relayTransport` does when it
+  reconnects). So every message passed on comes from the viewer it names.
 - **Every message is checked** with `parseShareMessage` and written again
   before it is passed on, so a message can't break the event stream.
 - **Limits**, each a flag (`openflow3d-share --help`):
@@ -354,3 +382,33 @@ one room. It is the only openflow3d program that opens a network port.
 - What it does not do: tell people apart (one shared token, no accounts), or limit connections per address
   (behind a proxy every connection comes from the proxy). Put those in the web
   server in front if you need them.
+
+## Model bundles (`openflow3d/bundle`)
+
+A bundle is signed with Ed25519 and can be encrypted with AES-256-GCM under a
+random key or a key derived from a passphrase (PBKDF2-SHA256, 600,000
+iterations or more). See [docs/bundles.md](docs/bundles.md).
+
+- **Signing proves who made a bundle and that it is unchanged,** against the
+  public keys the reader trusts. A changed file, digest, metadata field or
+  signature is refused (`BundleTamperedError`), as is a sound signature by a key
+  not trusted (`BundleUntrustedError`). Files are returned only after every
+  check holds.
+- **Encryption protects a model in transit and at rest, not from whoever has the
+  key.** A browser that runs a model holds it in the clear and its user can read
+  it. The metadata (title, author, file names, sizes, digests) is never encrypted.
+- **Keys:** `openflow3d bundle keys` writes the private key readable by its owner
+  only (0600) and never prints it; bundle keys go to a 0600 file, passphrases come
+  from a file or `OPENFLOW3D_PASSPHRASE`, never the command line. Nothing is
+  written over an existing file.
+- **Pages** (`openflow3d build --bundle`) ask for the key in a form on the page:
+  it is not put in the address, not stored and not sent (the page may make no
+  network requests). The page checks the bundle against the key built into it;
+  anyone who can change the page can change that key, so deliver the page over
+  a channel you trust.
+- **Server-run mode** (`examples/server-run/`) is the only mode that keeps the
+  model from the viewer: it sends positions and KPI values only. It listens on
+  `127.0.0.1` by default, refuses any other address without an access token
+  (compared as SHA-256 digests with `timingSafeEqual`), and limits viewers at
+  once and the length of each run. Put it behind TLS when it is reached over a
+  network.

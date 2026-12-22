@@ -65,6 +65,10 @@ warning lists them. Options are checked before any run: an unknown key
 (`keepup`), a `run` that is not a function or a `level` other than 0.9, 0.95
 or 0.99 is an error.
 
+For a whole building at several volumes and staffing levels, with service
+level, labour and cost per unit, written for network-planning tools, see
+[capacity curves for network planning](network.md).
+
 ## Seeing the bottleneck
 
 In the 3D view, `bottlenecks: true` (or `view.setBottlenecks({ threshold: 0.8, max: 3 })`)

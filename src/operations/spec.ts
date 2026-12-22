@@ -13,6 +13,8 @@ export interface AppointmentSpec {
   late?: Dist;
   /** Chance that it never comes, 0 to 1. */
   noShow?: number;
+  /** Seconds it comes after it would have, on top of `late`; its booking and `leaveBy` stay. Default 0. */
+  delay?: number;
   /** Loads it brings (inbound) or leaves with (outbound). Default: the dock's capacity. */
   loads?: number;
   /** At a "both" door: loads it leaves with once unloaded. Default: the dock's capacity. */

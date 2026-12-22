@@ -71,7 +71,8 @@ describe('controller messages', () => {
       [{ ...env, kind: 'occupancy', tag: 'X', occupied: true, at: -1 }, /at must be a number of metres/],
       [{ ...env, kind: 'counter', tag: 'X', value: Infinity }, /value must be a finite number/],
       [{ ...env, kind: 'state', tag: 'x'.repeat(201), state: 1 }, /tag must be text of 1 to 200/],
-      [{ ...env, kind: 'state', tag: 'X', state: 1, reason: 'r'.repeat(501) }, /reason must be text of up to 500/],
+      [{ ...env, kind: 'state', tag: 'X', state: 1, reason: 'r'.repeat(501) }, /reason must be text of 1 to 500/],
+      [{ ...env, kind: 'state', tag: 'X', state: 1, reason: '' }, /reason must be text of 1 to 500/],
       [{ ...env, kind: 'state', tag: 'X', state: 1, info: Object.fromEntries(Array.from({ length: 33 }, (_, i) => [`k${i}`, i])) }, /info may have at most 32 keys/],
     ];
     for (const [m, re] of bad) expect(checkControllerMessage(m), JSON.stringify(m)?.slice(0, 80)).toMatch(re);
@@ -80,6 +81,10 @@ describe('controller messages', () => {
   it('the committed JSON Schemas are the generated ones (npm run scenarios)', () => {
     expect(JSON.parse(read('schema/controller-states-v1.json'))).toEqual(JSON.parse(JSON.stringify(controllerStatesJsonSchema)));
     expect(JSON.parse(read('schema/controller-map-v1.json'))).toEqual(JSON.parse(JSON.stringify(controllerMapJsonSchema)));
+    // The schema refuses what the checker refuses: an empty reason, on a state and on a station.
+    const reasons = JSON.stringify(controllerStatesJsonSchema).match(/"reason":\{[^}]*?"oneOf":\[\{[^}]*\}/g) ?? [];
+    expect(reasons.length).toBeGreaterThanOrEqual(2);
+    for (const r of reasons) expect(r).toContain('"minLength":1');
   });
 });
 
@@ -187,7 +192,7 @@ describe('LiveConveyor: each kind of message (mirror)', () => {
     expect(main.loads).toHaveLength(1);
     expect(main.loads[0]!.s).toBe(5);
     expect(main.loads[0]!.kind).toBe('carton');
-    expect(live.loadOf('P7')).toBe(main.loads[0]);
+    expect(live.loadOf('P7')?.id).toBe(main.loads[0]!.id);
     // Seen again: the same load, not a second one.
     live.apply(g({ kind: 'occupancy', tag: 'HUB1.CV02.PE1', occupied: true, load: 'P7' }));
     expect(main.loads).toHaveLength(1);
@@ -249,6 +254,24 @@ describe('LiveConveyor: each kind of message (mirror)', () => {
     ]);
   });
 
+  it('photo-eyes: a load within the tolerance of the eye stays put; neighbours are moved no more than snap', () => {
+    // 0.35 m from the eye: its edge is 0.05 m past it, inside the 0.1 m tolerance, so the eye sees it where it is.
+    const sim = hub();
+    const live = new LiveConveyor(sim, { id: 'live', map: MAP, load: { length: 0.6 } });
+    const g = gateway();
+    live.apply(g({ kind: 'scan', node: 'main', at: 5.35, load: 'T1' }));
+    live.apply(g({ kind: 'occupancy', tag: 'HUB1.CV02.PE1', occupied: true, load: 'T1' }));
+    expect(live.loadOf('T1')!.s).toBe(5.35);
+    // R1 sits on the eye when the plant sees R2 there; making room needs R1 moved 0.3 m, more than snap allows.
+    const s2 = hub();
+    const l2 = new LiveConveyor(s2, { id: 'live', map: MAP, snap: 0.1 });
+    const g2 = gateway();
+    [4.41, 3, 1.6, 1].forEach((x, i) => l2.apply(g2({ kind: 'scan', node: 'spur', at: x, load: `R${i}` })));
+    expect(l2.apply(g2({ kind: 'occupancy', tag: 'HUB1.CV03.PE1', occupied: true, load: 'R2' }))).toBe('conflict');
+    expect(l2.problems.at(-1)!.reason).toMatch(/no room for load "R2" where "spur" sees it \(3 m\), even moving the loads around it up to 0.1 m/);
+    expect(track(s2, 'spur').loads.map((l) => l.s)).toEqual([4.41, 3, 1.6, 1]);
+  });
+
   it('a clear eye on a full belt takes out a load the plant never named, and keeps one it did', () => {
     // The spur is 4.41 m: eight 0.6 m loads nose to tail fill it, so none can move.
     const full = () => {
@@ -269,9 +292,9 @@ describe('LiveConveyor: each kind of message (mirror)', () => {
     // A load the plant named stays: it exists, only its place is off, and the next report puts it right.
     const b = full();
     b.live.apply(b.g({ kind: 'scan', node: 'spur', at: 3, load: 'N1' }));
-    expect(b.live.loadOf('N1')).toBe(b.loads[5]);
+    expect(b.live.loadOf('N1')?.id).toBe(b.loads[5]!.id);
     b.live.apply(b.g({ kind: 'occupancy', tag: 'HUB1.CV03.PE1', occupied: false }));
-    expect(b.live.loadOf('N1')!.holder).toBe(b.spur);
+    expect(b.live.loadOf('N1')!.holder?.id).toBe('spur');
     expect(b.spur.loads).toHaveLength(8);
     expect(b.live.stats).toMatchObject({ removed: 0, conflict: 0 });
   });
@@ -283,7 +306,7 @@ describe('LiveConveyor: each kind of message (mirror)', () => {
     const b = gateway('plc-b');
     live.apply(a({ kind: 'scan', node: 'spur', at: 1, load: 'S1' }));
     live.apply(b({ kind: 'station', tag: 'HUB1.PK1.STATE', state: 11, load: 'S1' }));
-    expect(live.loadOf('S1')!.holder).toBe(sim.node('pack'));
+    expect(live.loadOf('S1')!.holder?.id).toBe('pack');
     // The model's station is still busy with S1 (its own process time), but the plant has moved on to S2.
     live.apply(a({ kind: 'scan', node: 'spur', at: 1, load: 'S2' }));
     const s2 = live.loadOf('S2')!;
@@ -306,13 +329,13 @@ describe('LiveConveyor: each kind of message (mirror)', () => {
     const g = gateway();
     expect(live.apply(g({ kind: 'scan', tag: 'HUB1.CV01.SCAN', load: 'P9', dest: 'PK' }))).toBe('applied');
     const l = live.loadOf('P9')!;
-    expect(l.holder).toBe(track(sim, 'induct'));
+    expect(l.holder?.id).toBe('induct');
     expect(l.s).toBe(3);
     expect(l.dest).toBe('pack');
     expect(l.data.id).toBe('P9');
     // A number id is the same load as its string.
     live.apply(g({ kind: 'scan', node: 'main', at: 1, load: 'P9' }));
-    expect(l.holder).toBe(track(sim, 'main'));
+    expect(l.holder?.id).toBe('main');
     expect(live.loadOf(9)).toBeUndefined();
     live.apply(g({ kind: 'scan', node: 'main', at: 4, load: 9, dest: 'ship' }));
     expect(live.loadOf('9')!.dest).toBe('ship');
@@ -328,19 +351,39 @@ describe('LiveConveyor: each kind of message (mirror)', () => {
     live.apply(g({ kind: 'scan', node: 'main', at: 9.6, load: 'P1', dest: 'ship' }));
     expect(live.apply(g({ kind: 'decision', tag: 'HUB1.CV02.DIV', load: 'P1', exit: 1 }))).toBe('applied');
     sim.run(3);
-    expect(live.loadOf('P1')!.holder).toBe(track(sim, 'spur'));
+    expect(live.loadOf('P1')!.holder?.id).toBe('spur');
     // Without a decision, its destination decides as usual (the router falls back).
     live.apply(g({ kind: 'scan', node: 'main', at: 9.6, load: 'P2', dest: 'ship' }));
     sim.run(3);
-    expect(live.loadOf('P2')!.holder).toBe(track(sim, 'main2'));
+    expect(live.loadOf('P2')!.holder?.id).toBe('main2');
     // Already gone the other way: moved onto the exit the plant took.
     live.apply(g({ kind: 'scan', node: 'main', at: 9.6, load: 'P3', dest: 'pack' }));
     sim.run(2);
-    expect(live.loadOf('P3')!.holder).toBe(track(sim, 'spur'));
+    expect(live.loadOf('P3')!.holder?.id).toBe('spur');
     live.apply(g({ kind: 'decision', tag: 'HUB1.CV02.DIV', load: 'P3', exit: 2 }));
-    expect(live.loadOf('P3')!.holder).toBe(track(sim, 'main2'));
+    expect(live.loadOf('P3')!.holder?.id).toBe('main2');
     expect(live.apply(g({ kind: 'decision', tag: 'HUB1.CV02.DIV', load: 'P3', exit: 5 }))).toBe('unknown');
     expect(live.apply(g({ kind: 'decision', node: 'main', load: 'P3', exit: 'ship' }))).toBe('unknown');
+  });
+
+  it('decisions: a load still on its way to the diverter takes that exit when it gets there; on a sorter it becomes the destination', () => {
+    // The model runs behind the plant: the load is still on the induct, a belt before the diverter.
+    const sim = hub();
+    const live = new LiveConveyor(sim, { id: 'live', map: MAP });
+    const g = gateway();
+    live.apply(g({ kind: 'scan', tag: 'HUB1.CV01.SCAN', load: 'X1', dest: 'SH' }));
+    expect(live.apply(g({ kind: 'decision', tag: 'HUB1.CV02.DIV', load: 'X1', exit: 1 }))).toBe('applied');
+    sim.advanceTo(40);
+    expect([sim.metrics.count('packed.consumed'), sim.metrics.count('ship.consumed')]).toEqual([1, 0]);
+    // A sorter: the exit taken becomes the load's destination.
+    const s2 = new Simulation({ seed: 1 });
+    const loop = { start: [0, 0.8, -60], segments: [{ to: [10, 0.8, -60] }, { to: [10, 0.8, -50] }, { to: [0, 0.8, -50] }, { to: [0, 0.8, -60] }] };
+    buildScenario(s2, { ...NO_SOURCES, nodes: [...NO_SOURCES.nodes, { type: 'sorter', id: 'srt', path: loop, inducts: [{ id: 'srt-in', at: 1 }], chutes: [{ at: 5, to: 'ship' }, { at: 25, to: 'packed' }] }] });
+    const l2 = new LiveConveyor(s2, { id: 'live', map: MAP });
+    const g2 = gateway();
+    l2.apply(g2({ kind: 'scan', node: 'induct', at: 1, load: 'Y1', dest: 'ship' }));
+    expect(l2.apply(g2({ kind: 'decision', node: 'srt', load: 'Y1', exit: 'packed' }))).toBe('applied');
+    expect(l2.loadOf('Y1')!.dest).toBe('packed');
   });
 
   it('counters: kept as the plant reports them', () => {
@@ -381,6 +424,15 @@ describe('LiveConveyor: order, duplicates and bad input', () => {
     // A message about something unknown does not use up the source's number.
     expect(live.apply({ source: 'c', seq: 9, t: 0, kind: 'state', tag: 'NOPE', state: 1 })).toBe('unknown');
     expect(live.sources.map((s) => s.id)).toEqual(['a', 'b']);
+  });
+
+  it('a fall of exactly 1000 is out of order; of 1001, a restart', () => {
+    const sim = hub();
+    const live = new LiveConveyor(sim, { id: 'live', map: MAP });
+    const m = (seq: number) => ({ source: 'a', seq, t: seq, kind: 'state', tag: 'HUB1.CV04.STATE', state: 1 });
+    live.apply(m(1005));
+    expect(live.apply(m(5))).toBe('outOfOrder');
+    expect(live.apply(m(4))).toBe('applied');
   });
 
   it('never throws on bad input: it counts it and keeps the newest 100 problems', () => {
@@ -547,6 +599,65 @@ describe('LiveConveyor: mirror against shadow', () => {
     sim.run(30);
     expect(live.sources[0]!.stale).toBe(true);
     expect(live.alarms).toEqual([]);
+    // Nor is a zone.
+    const s2 = hub();
+    const l2 = new LiveConveyor(s2, { id: 'live', mode: 'shadow', map: MAP, zoneAfter: 5, staleAfter: 3 });
+    l2.apply({ source: 'a', seq: 1, t: 0, kind: 'occupancy', tag: 'HUB1.CV02.PE1', occupied: true });
+    s2.run(30);
+    expect(l2.alarms).toEqual([]);
+  });
+
+  it('shadow: an alarm stays open while its source is quiet, and clears when the model changes', () => {
+    // A gateway that reports by exception: the fault once, then nothing during the jam.
+    const sim = hub();
+    const live = new LiveConveyor(sim, { id: 'live', mode: 'shadow', map: MAP });
+    live.apply({ source: 'a', seq: 1, t: 0, kind: 'state', tag: 'HUB1.CV04.STATE', state: 3 });
+    sim.advanceTo(20);
+    expect(live.activeAlarms).toHaveLength(1);
+    sim.advanceTo(60);
+    expect(live.sources[0]!.stale).toBe(true);
+    expect(live.activeAlarms).toHaveLength(1);
+    expect(live.alarms[0]!.cleared).toBeUndefined();
+    // The model goes down too: they agree, and the alarm clears.
+    failures(sim).set('main2', true);
+    sim.advanceTo(62);
+    expect(live.activeAlarms).toHaveLength(0);
+    expect(live.alarms[0]!.cleared).toBeGreaterThan(60);
+    // The same for a zone the plant sees occupied.
+    const s2 = hub();
+    const l2 = new LiveConveyor(s2, { id: 'live', mode: 'shadow', map: MAP, zoneAfter: 5 });
+    l2.apply({ source: 'a', seq: 1, t: 0, kind: 'occupancy', tag: 'HUB1.CV02.PE1', occupied: true });
+    s2.advanceTo(60);
+    expect(l2.activeAlarms).toHaveLength(1);
+    expect(l2.activeAlarms[0]).toMatchObject({ kind: 'occupancy', side: 'plant-only' });
+  });
+
+  it('shadow: stopped equipment is not compared, even with the model down', () => {
+    const sim = hub();
+    const live = new LiveConveyor(sim, { id: 'live', mode: 'shadow', map: MAP, faultAfter: 5 });
+    failures(sim).set('main2', true);
+    live.apply({ source: 'a', seq: 1, t: 0, kind: 'state', tag: 'HUB1.CV04.STATE', state: 0 });
+    sim.advanceTo(20);
+    expect(live.alarms).toEqual([]);
+  });
+
+  it('shadow: a difference is timed from when the model stopped agreeing, not from the plant\'s older report', () => {
+    const sim = hub();
+    const live = new LiveConveyor(sim, { id: 'live', mode: 'shadow', map: MAP, zoneAfter: 20, staleAfter: 1000 });
+    const main = track(sim, 'main');
+    main.running = false;
+    const l = sim.createLoad({ length: 0.6 });
+    main.place(l, 5);
+    live.apply({ source: 'a', seq: 1, t: 0, kind: 'occupancy', tag: 'HUB1.CV02.PE1', occupied: true });
+    sim.advanceTo(30);
+    main.remove(l);
+    sim.removeLoad(l);
+    sim.advanceTo(45);
+    expect(live.alarms).toEqual([]);
+    sim.advanceTo(52);
+    expect(live.alarms).toHaveLength(1);
+    expect(live.alarms[0]!.since).toBeGreaterThan(29);
+    expect(live.alarms[0]!.since).toBeLessThanOrEqual(30);
   });
 
   it('shadow: throughput below the forecast raises a low alarm, in the same window ShadowTwin does', () => {
@@ -571,6 +682,28 @@ describe('LiveConveyor: mirror against shadow', () => {
     expect(got.every((a) => a.side === 'low' && a.target === 'ship.consumed' && a.since === a.t - 60)).toBe(true);
     expect(got[0]!.t).toBeGreaterThan(180);
     expect(got[0]!.text).toMatch(/ship.consumed: 0 in the window, forecast [\d.]+: persistently below the forecast/);
+  }, 60_000);
+
+  it('shadow: a plant counter reset to 0 counts on from where it was, raising nothing false', () => {
+    const fc = forecast(SPEC, {}, { every: 60, horizon: 600, seeds: [1, 2, 3, 4] });
+    const rate = fc.windows[0]!.mean['ship.consumed']! / 60;
+    const plant = (s: number) => 500 + Math.round(rate * Math.min(s, 180));
+    // The PLC restarts at 120 s: its counter starts again from 0.
+    const reset = (s: number) => (s < 120 ? plant(s) : plant(s) - plant(110));
+    const run = (value: (s: number) => number) => {
+      const sim = hub({ sources: true });
+      const live = new LiveConveyor(sim, { id: 'live', mode: 'shadow', forecast: fc, drift: { h: 2 }, map: MAP });
+      const g = gateway('plc-b');
+      for (let s = 0; s < 600; s += 10) {
+        live.apply(g({ kind: 'counter', tag: 'HUB1.CNT.SHIP', value: value(s) }));
+        sim.advanceTo(s + 10);
+      }
+      expect(live.counters['ship.consumed']).toBe(value(590));
+      return live.alarms.map((a) => [Math.round(a.t), a.text]);
+    };
+    const plain = run(plant);
+    expect(plain.length).toBeGreaterThan(0);
+    expect(run(reset)).toEqual(plain);
   }, 60_000);
 });
 
