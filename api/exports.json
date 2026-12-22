@@ -666,6 +666,7 @@
     "OcelLog": "interface",
     "OPENEBF_VERSION": "const",
     "readEventLog": "function",
+    "ReadEventLogOptions": "interface",
     "SANKEY_OTHER": "const",
     "SankeyFlow": "interface",
     "SankeyFlowLink": "interface",

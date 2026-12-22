@@ -6,6 +6,8 @@ import { Fleet } from '../core/equipment/fleet.js';
 import { Sink } from '../core/equipment/sink.js';
 import { LoopSorter as Sorter } from '../core/equipment/sorter.js';
 import { Station } from '../core/equipment/station.js';
+import { StorageAisle } from '../core/equipment/storage.js';
+import { toWorld, type Frame } from '../core/math.js';
 import { Track } from '../core/track.js';
 import type { Simulation } from '../core/simulation.js';
 
@@ -361,13 +363,39 @@ export function sanityChecks(sim: Simulation, monitor: FlowMonitor, kpis?: Recor
       if (d > 3) gaps.push(`${e.id} is ${r1(d)} m from the end of ${t.id}`);
     }
   }
+  // The other way round: a track a station, aisle, dock or other placed piece of
+  // equipment puts its loads on should start where it hands them over (the
+  // station itself, the end of an aisle's outfeed queue, a dock's unload point),
+  // within the same 3 m as a station at a track's end.
+  let outputs = 0;
+  for (const n of sim.nodes) {
+    const out = (n as { output?: unknown }).output;
+    const frame = (n as { frame?: Frame }).frame;
+    if (n instanceof Track || !(out instanceof Track) || !frame?.origin) continue;
+    outputs++;
+    const local: [number, number] =
+      n instanceof StorageAisle ? [-(1.2 + 0.7 * (n.queueCapacity - 1)), 0] : n instanceof TruckDock ? (n['opts'].unloadTo ?? [1.4, 0]) : [0, 0];
+    const o = toWorld(frame, local[0], 0, local[1], at);
+    const s = out.path.pointAt(0, { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 });
+    const d = Math.hypot(s.x - o.x, s.z - o.z);
+    if (d > 3) gaps.push(`${out.id} starts ${r1(d)} m from ${n.id}, which puts loads on it`);
+  }
   if (gaps.length)
     out.push({
       name: 'connected',
       status: 'warn',
-      detail: `${gaps.join('; ')}, where loads leave it: loads jump the gap. Start a track where the one feeding it ends; for stations along a line, cut the line at each station and add a spur to it (see docs/cookbook).`,
+      detail: `${gaps.join('; ')}: loads jump the gap. Start a track where the one feeding it ends, and an output track where its station, aisle or dock hands loads over; for stations along a line, cut the line at each station and add a spur to it (see docs/cookbook).`,
     });
-  else if (handovers) out.push({ name: 'connected', status: 'pass', detail: 'Every track and station a conveyor feeds starts at that conveyor\'s end.' });
+  // The first sentence is the one proofs written before the output tracks were checked hold, so they still verify.
+  else if (handovers || outputs)
+    out.push({
+      name: 'connected',
+      status: 'pass',
+      detail: [
+        handovers ? 'Every track and station a conveyor feeds starts at that conveyor\'s end.' : '',
+        outputs ? 'Every track a station, aisle or dock puts loads on starts where it hands them over.' : '',
+      ].filter(Boolean).join(' '),
+    });
 
   // Every sink receives something, except one fed only by a sorter's reject
   // chute: an empty reject sink means nothing was rejected, which is good news.

@@ -142,7 +142,7 @@ function missingMethods(api: Record<string, unknown> | undefined, wasmPath: bool
   for (const [name, arity] of Object.entries(need)) {
     const fn = api?.[name];
     if (typeof fn !== 'function') out.push(name);
-    else if (fn.length < arity) out.push(`${name} (takes ${fn.length} arguments, needs ${arity})`);
+    else if (fn.length < arity) out.push(`${name} (takes ${fn.length} argument${fn.length === 1 ? '' : 's'}, needs ${arity})`);
   }
   return out;
 }

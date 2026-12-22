@@ -317,7 +317,8 @@ export function toAas(records: unknown, options: AasOptions = {}): Required<AasE
     env.submodels.push(...submodels);
   }
   env.conceptDescriptions = [...w.cds.values()].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
-  return env;
+  // A control character in a name or note (which validateEquipment allows) becomes U+FFFD, as toXes does.
+  return aasText(env);
 }
 
 // ---- Reading -----------------------------------------------------------------
@@ -873,5 +874,24 @@ export function validateAas(env: unknown): InteropIssue[] {
       langs(content.definition, `${cp}.definition`, 1023);
     });
   });
+  // AAS 3.0 strings allow no control character other than tab, newline and carriage return, and no lone surrogate.
+  const walk = (v: unknown, p: string): void => {
+    if (typeof v === 'string') {
+      if (NOT_AAS_TEXT.test(v)) err(p, 'has a character AAS 3.0 does not allow in a string (a control character other than tab, newline and carriage return, a lone surrogate, U+FFFE or U+FFFF)');
+    } else if (Array.isArray(v)) v.forEach((x, i) => walk(x, `${p}[${i}]`));
+    else if (isObj(v)) for (const [k, x] of Object.entries(v)) walk(x, `${p}.${k}`);
+  };
+  walk(env, '$');
   return issues;
+}
+
+/** A character AAS 3.0 does not allow in a string (its JSON schema's string pattern), as in XML 1.0. */
+const NOT_AAS_TEXT = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]|[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/;
+
+/** Every string in a JSON value with the characters AAS cannot carry replaced by U+FFFD. */
+function aasText<T>(v: T): T {
+  if (typeof v === 'string') return (NOT_AAS_TEXT.test(v) ? v.replace(new RegExp(NOT_AAS_TEXT.source, 'g'), '\ufffd') : v) as T;
+  if (Array.isArray(v)) return v.map(aasText) as T;
+  if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, aasText(x)])) as T;
+  return v;
 }
