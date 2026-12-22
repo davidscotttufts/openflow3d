@@ -31,7 +31,9 @@ export const RUN_FILE = here('run.json');
 
 /**
  * Run the example once.
- * @param {{ model: { name: string, complete(prompt: string): string | Promise<string> }, cache?: Record<string, string>, offline?: boolean, maxCalls?: number, retries?: number, timeoutMs?: number }} opts
+ * `halt`, when given, is asked after each decision: an error it returns is thrown, ending the run
+ * (record.mjs stops this way on the first request the API refuses for good).
+ * @param {{ model: { name: string, complete(prompt: string): string | Promise<string> }, cache?: Record<string, string>, offline?: boolean, maxCalls?: number, retries?: number, timeoutMs?: number, halt?: () => Error | null | undefined }} opts
  */
 export async function runExample(opts) {
   const spec = JSON.parse(readFileSync(here('../../scenarios/distribution-centre.json'), 'utf8'));
@@ -52,9 +54,12 @@ export async function runExample(opts) {
   const seconds = SETTINGS.hours * 3600;
   await runDecisions(
     driver,
-    (req) => {
+    async (req) => {
       decisions++;
-      return llm.decide(req);
+      const answer = await llm.decide(req);
+      const stop = opts.halt?.();
+      if (stop) throw stop;
+      return answer;
     },
     seconds,
   );
