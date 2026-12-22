@@ -112,6 +112,18 @@
       "types": "./dist/cosim/node.d.ts",
       "import": "./dist/cosim/node.js"
     },
+    "./assistant": {
+      "types": "./dist/assistant/index.d.ts",
+      "import": "./dist/assistant/index.js"
+    },
+    "./assistant/react": {
+      "types": "./dist/assistant/react/index.d.ts",
+      "import": "./dist/assistant/react/index.js"
+    },
+    "./usd": {
+      "types": "./dist/usd/index.d.ts",
+      "import": "./dist/usd/index.js"
+    },
     "./bundle": {
       "types": "./dist/bundle/index.d.ts",
       "import": "./dist/bundle/index.js"

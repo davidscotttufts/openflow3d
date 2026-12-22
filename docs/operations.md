@@ -59,6 +59,13 @@ booked trucks at three doors (`truck-yard`), people picking orders
 (`ship-waves`), three people sharing three forklifts (`forklift-crew`), and forklifts
 unloading booked trucks at two doors (`forklift-dock`). The JSON Schema is `schema/operations-v1.json`.
 
+Times left out (docking a truck, unloading a pallet, a picker's walk and pick,
+a forklift's speed, boarding, loading from staging) take built-in defaults.
+[Default figures and their sources](defaults.md) lists each with a published
+range and its source, or marks it an assumption. `timingPreset(scenario,
+operations, 'fast' | 'slow')` sets every default you left out to one end of its
+range, so a result can be given as a band (`TIMING_DEFAULTS` lists them).
+
 ## The file
 
 ```json
@@ -418,6 +425,7 @@ forecastTrucks(scenario, operations, { now: 9000, arrivals });
 - **A booked truck that isn't in the list hasn't come yet.** Its arrival is drawn from what its booking still allows. The later it is, the more likely it is that it never comes, if the booking has a `noShow`. One that is later than its `late` allows is taken not to come at all, or right away if it has no `noShow`, so give `late` a range that fits your trucks.
 - **`arrivals` goes into `planAgainstActual` and `handover` too**, and `--arrivals` into `plan-actual` and `handover`.
 - **The rest is still the model's:** how far the work at the doors is, who is at work, and which orders are picked. The forecast is as good as the model and its bookings.
+- **From a feed of what really happens**, `LiveSite` keeps the doors, trucks, orders and stock as a site's systems tell them, and `live.forecastTrucks()` starts from there: a truck at a door goes on with the loads it has left. See [a live site](live-site.md).
 
 ## Plan against actual
 
@@ -592,12 +600,12 @@ late, and how long work waits for each crew and fleet.
 
 ## A truck running late
 
-A carrier calls: the truck booked for 1:28 will be 45 minutes late. What does
+A carrier calls: the truck booked for 1:14 will be 45 minutes late. What does
 that do to the doors, the work and the trucks after it?
 
 ```sh
 openflow3d delay-impact forklift-dock.json --operations forklift-dock-operations.json \
-  --truck R06 --delay 45m
+  --truck R05 --delay 45m
 ```
 
 `delayImpact` runs the site as it is and with the truck late, in pairs of runs
@@ -632,31 +640,33 @@ import { delayImpact } from 'openflow3d/operations';
 **On the invented forklift site.** `forklift-dock` is a made-up site: fourteen
 trucks in four hours share two receiving doors (every third trailer fits only
 door-1), and three people drive three forklifts that take the pallets away.
-With R06 45 minutes late, the command above gave this on 10 pairs of runs
+With R05 45 minutes late, the command above gave this on 10 pairs of runs
 (simulated, not measured anywhere):
 
 ```
-R06 comes 45 min later than it would have; it stays booked for 1:28, to leave by 1:58.
+R05 comes 45 min later than it would have; it stays booked for 1:14, to leave by 1:59.
 It leaves after its time in 10 of 10 runs, against 0 as it is.
-3 more trucks wait for a door: R13 (in 3 of 10 runs), R10 (in 3 of 10 runs), R09 (in 1 of 10 runs).
-door-1 has a truck at it 10 min longer.
-The delay makes 3 other trucks leave late: R13 (1 → 4 of 10 runs), R12 (0 → 2 of 10 runs), R11 (0 → 1 of 10 runs).
-R10 waits for R06 at door-1 (in 4 of 10 runs).
-Smallest fix tried: book R10 for 1:22. Other trucks late a run: 0.1 as it is, 0.7 with the delay, 0 with this.
+6 more trucks wait for a door: R13 (in 2 of 10 runs), R10 (in 3 of 10 runs), R09 (in 2 of 10 runs), R11 (in 5 of 10 runs), R12 (in 2 of 10 runs), ….
+The delay makes 2 other trucks leave late: R13 (0 → 2 of 10 runs), R08 (0 → 1 of 10 runs).
+R10 waits for R05 at door-1 (in 3 of 10 runs), and that goes on to R08, R09, R12.
+Smallest fix tried: book R08 for 2:55, to leave by 3:40. Other trucks late a run: 0.1 as it is, 0.4 with the delay, 0.1 with this.
+
 ```
 
-R06 now comes about when R10 is due, and the yard serves the truck that has to
-leave first. In 4 of the 10 runs R06 takes door-1 just before R10, which fits only
-door-1 and waits; R11 to R13 then leave later too. Booking R10 an hour earlier
-puts it at the door before R06 comes, and no other truck is late more often than
-without the delay. One more person on the floor all morning also gets back to
-0.1; a fourth forklift does not, as nobody more is there to drive it. The CLI lists each door, the
-waits, the work, every departure and each fix it found; `--json` gives all of it.
+Each truck has 45 minutes from its booking to leave, and unloading a pallet
+takes a minute, so a truck of 18 to 24 pallets has some slack but not much.
+R05 now comes about when R08 is due, and it takes door-1 ahead of R10 in 3 of
+the 10 runs; the waits then pass along the queue at both doors, and R08 and
+R13 leave late in some runs where they didn't before. Booking R08 for 2:55
+instead of 2:21 (to leave by 3:40) brings the other trucks back to 0.1 late a
+run, as without the delay. Booking R10 an hour earlier helps but not enough
+(0.3). The CLI lists each door, the waits, the work, every departure, the
+knock-on from truck to truck and each fix it found; `--json` gives all of it.
 These are runs of a model whose figures are invented: a real site gives other
 numbers.
 
-- It takes two runs a seed, and for a fix some 30 more on one seed and 10 on each fix found: about a minute and a half for this site on a laptop. `--no-fixes` (`fixes: false`) skips the search.
-- The same change works in `tryChanges` and `applyChanges`: `{ "truck": "R06", "delay": 2700 }`. In the operations file it is the appointment's `delay`, in seconds, on top of its `late`.
+- It takes two runs a seed, and for a fix some 30 more on one seed and 10 on each fix found: the longer the more fixes it finds and checks (about a minute for this site on a laptop). `--no-fixes` (`fixes: false`) skips the search.
+- The same change works in `tryChanges` and `applyChanges`: `{ "truck": "R05", "delay": 2700 }`. In the operations file it is the appointment's `delay`, in seconds, on top of its `late`.
 - A truck that comes late but in time for its slot, with slack behind it, changes nothing: the report says the rest of the schedule absorbs it.
 - `chain` follows trucks that waited at a door for another. A delay can also make others late through the work, such as forklifts busy with its pallets when the next truck comes: those are in `pushed` and `teams`, not in `chain`.
 - The MCP tool `delay_impact` gives the same, with lists cut at `top` rows.
@@ -768,8 +778,8 @@ import { delayImpact, delayTimelines } from 'openflow3d/operations';
 import { DelayImpact } from 'openflow3d/operations/react';
 import { linkViews } from 'openflow3d/operations/three';
 
-const impact = delayImpact(scenario, operations, { truck: 'R06', delay: 2700 });
-const { before, after } = delayTimelines(scenario, operations, { truck: 'R06', delay: 2700, seed: 1 });
+const impact = delayImpact(scenario, operations, { truck: 'R05', delay: 2700 });
+const { before, after } = delayTimelines(scenario, operations, { truck: 'R05', delay: 2700, seed: 1 });
 const asItIs = new FlowView({ container: left, source: before });
 const late = new FlowView({ container: right, source: after });
 linkViews(asItIs, late);
