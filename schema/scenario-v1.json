@@ -382,6 +382,99 @@
                       }
                     },
                     "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "gamma"
+                    ],
+                    "properties": {
+                      "gamma": {
+                        "type": "array",
+                        "items": {
+                          "type": "number"
+                        },
+                        "minItems": 2,
+                        "maxItems": 2,
+                        "description": "[shape, scale]"
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "weibull"
+                    ],
+                    "properties": {
+                      "weibull": {
+                        "type": "array",
+                        "items": {
+                          "type": "number"
+                        },
+                        "minItems": 2,
+                        "maxItems": 2,
+                        "description": "[shape, scale]"
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "beta"
+                    ],
+                    "properties": {
+                      "beta": {
+                        "type": "array",
+                        "items": {
+                          "type": "number"
+                        },
+                        "minItems": 4,
+                        "maxItems": 4,
+                        "description": "[alpha, beta, min, max]"
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "erlang"
+                    ],
+                    "properties": {
+                      "erlang": {
+                        "type": "array",
+                        "items": {
+                          "type": "number"
+                        },
+                        "minItems": 2,
+                        "maxItems": 2,
+                        "description": "[k, mean], k a whole number ≥ 1"
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "empirical"
+                    ],
+                    "properties": {
+                      "empirical": {
+                        "type": "array",
+                        "items": {
+                          "type": "number"
+                        },
+                        "minItems": 1,
+                        "description": "Observed values, drawn back at random"
+                      },
+                      "smooth": {
+                        "type": "boolean",
+                        "description": "Draw along straight lines between the sorted values"
+                      }
+                    },
+                    "additionalProperties": false
                   }
                 ]
               },
@@ -948,6 +1041,99 @@
                       }
                     },
                     "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "gamma"
+                    ],
+                    "properties": {
+                      "gamma": {
+                        "type": "array",
+                        "items": {
+                          "type": "number"
+                        },
+                        "minItems": 2,
+                        "maxItems": 2,
+                        "description": "[shape, scale]"
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "weibull"
+                    ],
+                    "properties": {
+                      "weibull": {
+                        "type": "array",
+                        "items": {
+                          "type": "number"
+                        },
+                        "minItems": 2,
+                        "maxItems": 2,
+                        "description": "[shape, scale]"
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "beta"
+                    ],
+                    "properties": {
+                      "beta": {
+                        "type": "array",
+                        "items": {
+                          "type": "number"
+                        },
+                        "minItems": 4,
+                        "maxItems": 4,
+                        "description": "[alpha, beta, min, max]"
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "erlang"
+                    ],
+                    "properties": {
+                      "erlang": {
+                        "type": "array",
+                        "items": {
+                          "type": "number"
+                        },
+                        "minItems": 2,
+                        "maxItems": 2,
+                        "description": "[k, mean], k a whole number ≥ 1"
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "empirical"
+                    ],
+                    "properties": {
+                      "empirical": {
+                        "type": "array",
+                        "items": {
+                          "type": "number"
+                        },
+                        "minItems": 1,
+                        "description": "Observed values, drawn back at random"
+                      },
+                      "smooth": {
+                        "type": "boolean",
+                        "description": "Draw along straight lines between the sorted values"
+                      }
+                    },
+                    "additionalProperties": false
                   }
                 ]
               },
@@ -1439,6 +1625,99 @@
                           "minItems": 2,
                           "maxItems": 2
                         }
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "gamma"
+                    ],
+                    "properties": {
+                      "gamma": {
+                        "type": "array",
+                        "items": {
+                          "type": "number"
+                        },
+                        "minItems": 2,
+                        "maxItems": 2,
+                        "description": "[shape, scale]"
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "weibull"
+                    ],
+                    "properties": {
+                      "weibull": {
+                        "type": "array",
+                        "items": {
+                          "type": "number"
+                        },
+                        "minItems": 2,
+                        "maxItems": 2,
+                        "description": "[shape, scale]"
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "beta"
+                    ],
+                    "properties": {
+                      "beta": {
+                        "type": "array",
+                        "items": {
+                          "type": "number"
+                        },
+                        "minItems": 4,
+                        "maxItems": 4,
+                        "description": "[alpha, beta, min, max]"
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "erlang"
+                    ],
+                    "properties": {
+                      "erlang": {
+                        "type": "array",
+                        "items": {
+                          "type": "number"
+                        },
+                        "minItems": 2,
+                        "maxItems": 2,
+                        "description": "[k, mean], k a whole number ≥ 1"
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "empirical"
+                    ],
+                    "properties": {
+                      "empirical": {
+                        "type": "array",
+                        "items": {
+                          "type": "number"
+                        },
+                        "minItems": 1,
+                        "description": "Observed values, drawn back at random"
+                      },
+                      "smooth": {
+                        "type": "boolean",
+                        "description": "Draw along straight lines between the sorted values"
                       }
                     },
                     "additionalProperties": false
@@ -2015,6 +2294,99 @@
                       }
                     },
                     "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "gamma"
+                    ],
+                    "properties": {
+                      "gamma": {
+                        "type": "array",
+                        "items": {
+                          "type": "number"
+                        },
+                        "minItems": 2,
+                        "maxItems": 2,
+                        "description": "[shape, scale]"
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "weibull"
+                    ],
+                    "properties": {
+                      "weibull": {
+                        "type": "array",
+                        "items": {
+                          "type": "number"
+                        },
+                        "minItems": 2,
+                        "maxItems": 2,
+                        "description": "[shape, scale]"
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "beta"
+                    ],
+                    "properties": {
+                      "beta": {
+                        "type": "array",
+                        "items": {
+                          "type": "number"
+                        },
+                        "minItems": 4,
+                        "maxItems": 4,
+                        "description": "[alpha, beta, min, max]"
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "erlang"
+                    ],
+                    "properties": {
+                      "erlang": {
+                        "type": "array",
+                        "items": {
+                          "type": "number"
+                        },
+                        "minItems": 2,
+                        "maxItems": 2,
+                        "description": "[k, mean], k a whole number ≥ 1"
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "empirical"
+                    ],
+                    "properties": {
+                      "empirical": {
+                        "type": "array",
+                        "items": {
+                          "type": "number"
+                        },
+                        "minItems": 1,
+                        "description": "Observed values, drawn back at random"
+                      },
+                      "smooth": {
+                        "type": "boolean",
+                        "description": "Draw along straight lines between the sorted values"
+                      }
+                    },
+                    "additionalProperties": false
                   }
                 ]
               },
@@ -2282,6 +2654,99 @@
                   }
                 },
                 "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "required": [
+                  "gamma"
+                ],
+                "properties": {
+                  "gamma": {
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    },
+                    "minItems": 2,
+                    "maxItems": 2,
+                    "description": "[shape, scale]"
+                  }
+                },
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "required": [
+                  "weibull"
+                ],
+                "properties": {
+                  "weibull": {
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    },
+                    "minItems": 2,
+                    "maxItems": 2,
+                    "description": "[shape, scale]"
+                  }
+                },
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "required": [
+                  "beta"
+                ],
+                "properties": {
+                  "beta": {
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    },
+                    "minItems": 4,
+                    "maxItems": 4,
+                    "description": "[alpha, beta, min, max]"
+                  }
+                },
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "required": [
+                  "erlang"
+                ],
+                "properties": {
+                  "erlang": {
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    },
+                    "minItems": 2,
+                    "maxItems": 2,
+                    "description": "[k, mean], k a whole number ≥ 1"
+                  }
+                },
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "required": [
+                  "empirical"
+                ],
+                "properties": {
+                  "empirical": {
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    },
+                    "minItems": 1,
+                    "description": "Observed values, drawn back at random"
+                  },
+                  "smooth": {
+                    "type": "boolean",
+                    "description": "Draw along straight lines between the sorted values"
+                  }
+                },
+                "additionalProperties": false
               }
             ]
           },
@@ -2509,6 +2974,99 @@
                   }
                 },
                 "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "required": [
+                  "gamma"
+                ],
+                "properties": {
+                  "gamma": {
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    },
+                    "minItems": 2,
+                    "maxItems": 2,
+                    "description": "[shape, scale]"
+                  }
+                },
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "required": [
+                  "weibull"
+                ],
+                "properties": {
+                  "weibull": {
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    },
+                    "minItems": 2,
+                    "maxItems": 2,
+                    "description": "[shape, scale]"
+                  }
+                },
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "required": [
+                  "beta"
+                ],
+                "properties": {
+                  "beta": {
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    },
+                    "minItems": 4,
+                    "maxItems": 4,
+                    "description": "[alpha, beta, min, max]"
+                  }
+                },
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "required": [
+                  "erlang"
+                ],
+                "properties": {
+                  "erlang": {
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    },
+                    "minItems": 2,
+                    "maxItems": 2,
+                    "description": "[k, mean], k a whole number ≥ 1"
+                  }
+                },
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "required": [
+                  "empirical"
+                ],
+                "properties": {
+                  "empirical": {
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    },
+                    "minItems": 1,
+                    "description": "Observed values, drawn back at random"
+                  },
+                  "smooth": {
+                    "type": "boolean",
+                    "description": "Draw along straight lines between the sorted values"
+                  }
+                },
+                "additionalProperties": false
               }
             ]
           },
@@ -2629,6 +3187,99 @@
                       "minItems": 2,
                       "maxItems": 2
                     }
+                  }
+                },
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "required": [
+                  "gamma"
+                ],
+                "properties": {
+                  "gamma": {
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    },
+                    "minItems": 2,
+                    "maxItems": 2,
+                    "description": "[shape, scale]"
+                  }
+                },
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "required": [
+                  "weibull"
+                ],
+                "properties": {
+                  "weibull": {
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    },
+                    "minItems": 2,
+                    "maxItems": 2,
+                    "description": "[shape, scale]"
+                  }
+                },
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "required": [
+                  "beta"
+                ],
+                "properties": {
+                  "beta": {
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    },
+                    "minItems": 4,
+                    "maxItems": 4,
+                    "description": "[alpha, beta, min, max]"
+                  }
+                },
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "required": [
+                  "erlang"
+                ],
+                "properties": {
+                  "erlang": {
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    },
+                    "minItems": 2,
+                    "maxItems": 2,
+                    "description": "[k, mean], k a whole number ≥ 1"
+                  }
+                },
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "required": [
+                  "empirical"
+                ],
+                "properties": {
+                  "empirical": {
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    },
+                    "minItems": 1,
+                    "description": "Observed values, drawn back at random"
+                  },
+                  "smooth": {
+                    "type": "boolean",
+                    "description": "Draw along straight lines between the sorted values"
                   }
                 },
                 "additionalProperties": false
