@@ -100,6 +100,15 @@ defaults (`defaults`), and the command line and the MCP tool say so too.
 A battery vehicle's battery is 24 kWh and charges at 85% efficiency, also
 assumptions. They are in `DEFAULT_ENERGY_FIGURES`.
 
+[Default figures and their sources](defaults.md) gives each figure the
+published range found for it and its source, or says that none was found.
+`ENERGY_PRESETS.low` and `.high` hold the ends of those ranges, and
+`energyRange(scenario, options)` runs a scenario at the low end, the defaults
+and the high end with the same seed, so the energy can be reported as a band.
+Your own figures stay as they are in all three; `energyModelAt('high', model)`
+gives the model it uses. The `vehicle` kind covers small robots and forklifts,
+so its band is wide: give your vehicles' own figures.
+
 ## How each kind is measured
 
 Watts apply for the time in each state; joules for each thing done.

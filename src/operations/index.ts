@@ -62,3 +62,4 @@ export { WMS_EVENT_KINDS, WMS_LIMITS, checkWmsEvent, type WmsEvent, type WmsEven
 export { validateWmsMap, type WmsCodeList, type WmsMap } from './wms-map.js';
 export { WmsReplay, parseWmsRecording, type WmsReplayOptions } from './wms-replay.js';
 export { wmsEventsJsonSchema, wmsMapJsonSchema } from './wms-schema.js';
+export { TIMING_DEFAULTS, timingAt, timingPreset, type TimingDefault, type TimingEnd, type TimingPlace } from './timing-presets.js';

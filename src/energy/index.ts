@@ -30,3 +30,4 @@ export {
   type RecordEnergyOptions,
 } from './meter.js';
 export { compareEnergy, energyCSV, energyFigures, energyOfScenario, replicateEnergy, type EnergyRun, type EnergyRunOptions } from './run.js';
+export { ENERGY_PRESETS, energyModelAt, energyRange, type EnergyEnd, type EnergyRange } from './presets.js';

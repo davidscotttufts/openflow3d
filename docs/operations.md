@@ -59,6 +59,13 @@ booked trucks at three doors (`truck-yard`), people picking orders
 (`ship-waves`), three people sharing three forklifts (`forklift-crew`), and forklifts
 unloading booked trucks at two doors (`forklift-dock`). The JSON Schema is `schema/operations-v1.json`.
 
+Times left out (docking a truck, unloading a pallet, a picker's walk and pick,
+a forklift's speed, boarding, loading from staging) take built-in defaults.
+[Default figures and their sources](defaults.md) lists each with a published
+range and its source, or marks it an assumption. `timingPreset(scenario,
+operations, 'fast' | 'slow')` sets every default you left out to one end of its
+range, so a result can be given as a band (`TIMING_DEFAULTS` lists them).
+
 ## The file
 
 ```json
