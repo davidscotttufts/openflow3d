@@ -21,7 +21,7 @@ down a conveyor to a packing station of two places. Its operations file offers
 ```sh
 npx openflow3d capacity examples/operations/person-to-goods.json \
   --operations examples/operations/person-to-goods-operations.json \
-  --volumes 60,90,120,150,180 --levels 3,4,5,6,8 \
+  --volumes 60,90,120,150,180 --levels 4,6,8,10,12 \
   --target-time 900 --duration 14400 --warmup 1800 --seeds 1-3 \
   --labour-cost 28 --fixed-cost 150 --currency EUR --workers 4 \
   -o curve.json --csv curve.csv
@@ -36,31 +36,32 @@ the file marks them so. Part of what it prints:
 
 ```text
 Person-to-goods picking: capacity over 3 seeds, 12600 s measured each; unit: order; service: 95% within 900 s
-  option     volume/h  done/h  ± 95%  service  lead s  p95 s      busiest  labour h/h  cost/order EUR   ok
-  pickers=3        60    62.6   11.6   100.0%     150    286  pickers 61%        3.00            3.75  ✓ *
-  pickers=3        90    95.0   12.5    93.1%     329    933  pickers 81%        3.00            2.47    ✗
-  pickers=4        90    95.7   13.9   100.0%     162    315  pickers 69%        4.00            2.74  ✓ *
-  pickers=4       120   127.4   17.2   100.0%     258    661  pickers 82%        4.00            2.06  ✓ *
-  pickers=4       150   157.3   21.4    83.9%     457   1081  pickers 90%        4.00            1.67    ✗
-  pickers=5       150   157.6   21.6    99.4%     246    652  pickers 82%        5.00            1.84  ✓ *
-  pickers=5       180   186.3   24.2    91.8%     358    972     pack 89%        5.00            1.56    ✗
-  pickers=6       180   186.1   24.9    98.3%     239    712     pack 90%        6.00            1.71  ✓ *
-  pickers=8       180   185.9   26.3   100.0%     138    265     pack 90%        8.00            2.02    ✓
+  option      volume/h  done/h  ± 95%  service  lead s  p95 s      busiest  labour h/h  cost/order EUR   ok
+  pickers=4         60    61.4   12.3    98.2%     414    720  pickers 83%        4.00            4.28  ✓ *
+  pickers=4         90    93.5    7.9    64.9%     758   1303  pickers 92%        4.00            2.80    ✗
+  pickers=6         90    95.1   13.1    96.4%     428    858  pickers 85%        6.00            3.35  ✓ *
+  pickers=6        120   126.6   18.4    85.0%     563   1147  pickers 91%        6.00            2.52    ✗
+  pickers=8        120   127.7   19.5    98.7%     401    735  pickers 86%        8.00            2.94  ✓ *
+  pickers=8        150   157.9   21.9    87.7%     511   1075  pickers 90%        8.00            2.37    ✗
+  pickers=10       150   157.9   22.7    95.3%     403    879  pickers 86%       10.00            2.73  ✓ *
+  pickers=10       180   187.0   23.0    91.4%     468   1021     pack 90%       10.00            2.30    ✗
+  pickers=12       180   186.6   21.7    96.3%     391    766     pack 90%       12.00            2.61  ✓ *
   ✓ keeps up and meets service; * the fewest people that do at that volume
-  pickers=3: knee 120 per hour, at most 132.3 done per hour; then bound by pickers
-  pickers=5: knee 180 per hour, at most 186.3 done per hour; then bound by pack
+  pickers=4: knee 90 per hour, at most 103.1 done per hour; then bound by pickers
+  pickers=10: knee 180 per hour, at most 187.0 done per hour; then bound by pack
 ```
 
 How to read it:
 
-- With three pickers the site keeps up to 120 orders an hour (the **knee**),
-  but at 90 an hour only 93% of orders are picked within 15 minutes: it keeps
-  up, but late. Keeping up and meeting service are both needed.
-- From five pickers on, the **binding resource** at the top is the packing
-  station, not the pickers: more pickers then add cost and no capacity.
+- With four pickers the site keeps up to 90 orders an hour (the **knee**),
+  but at 90 an hour only 65% of orders are picked within 15 minutes: it keeps
+  up, but late. Keeping up and meeting service are both needed, and four
+  pickers meet both only at 60 an hour.
+- From ten pickers on, the **binding resource** at the top is the packing
+  station, not the pickers: more pickers then add cost and little capacity.
 - The rows marked `*` are the **envelope**: at each volume, the fewest people
-  that keep up and meet service. Their cost per order falls from 3.75 EUR at
-  60 an hour to 1.71 EUR at 180, as the fixed cost is spread wider.
+  that keep up and meet service. Their cost per order falls from 4.28 EUR at
+  60 an hour to 2.61 EUR at 180, as the fixed cost is spread wider.
 
 Then a week's forecast, from [examples/network/forecast.csv](../examples/network/forecast.csv):
 
@@ -72,14 +73,19 @@ npx openflow3d plan-capacity examples/operations/person-to-goods.json \
 
 ```text
 Person-to-goods picking: staffing for 7 periods (service: 95% within 900 s)
-  2027-W01 Mon: 1400 orders in 16 h (87.5/h) → pickers=4, 64.0 paid hours, cost 4192
-  2027-W01 Thu: 2300 orders in 16 h (143.8/h) → pickers=5, 80.0 paid hours, cost 4640
-  2027-W01 Fri: 2750 orders in 16 h (171.9/h) → pickers=6, 96.0 paid hours, cost 5088
+  2027-W01 Mon: 1400 orders in 16 h (87.5/h) → pickers=6, 96.0 paid hours, cost 5088
+  2027-W01 Thu: 2300 orders in 16 h (143.8/h) → pickers=10, 160.0 paid hours, cost 6880
+  2027-W01 Fri: 2750 orders in 16 h (171.9/h) → pickers=12, 192.0 paid hours, cost 7776
   2027-W01 Sun: 0 orders in 8 h (0.0/h) → nobody (no volume: nobody is needed)
 ```
 
 A period past the highest volume of the curve gets no option, and the command
-exits with 1. The same run in code is
+exits with 1. The curve must be this site's: its `metadata` records the digests
+of the scenario and operations file it was made from, and a curve made from
+another one (or from an earlier version of this one) is refused, naming both
+digests. Make it again, or give `--allow-mismatch` to use it anyway with a
+warning. The curve above is in
+[examples/network/person-to-goods-curve.json](../examples/network/person-to-goods-curve.json). The same run in code is
 [examples/network/capacity-curve.mjs](../examples/network/capacity-curve.mjs),
 and [examples/network/curve.html](../examples/network/curve.html) draws the
 file it writes (serve the folder, or open a file in the page).
@@ -215,12 +221,14 @@ between two rows is served by the option of the row above it.
 - CSV: a period column (`period`, `date`, `week`, `day`, `month`), a volume
   column (`volume`, `units`, `orders`, `loads`, `quantity`), an optional
   `hours` column (operating hours of the period; else the `hours` option), and
-  optional `mix:<kind>` columns, as shares or counts (made into shares). Comma,
+  optional `mix:<kind>` columns: whole numbers are counts (made into shares),
+  fractions are shares and must add up to 1, as in JSON. Comma,
   semicolon or tab; "9,000" is read as 9000 inside quotes.
 - JSON: `{ periods: [{ period, volume, hours?, mix? }] }`, or the list alone.
 
 Every problem is listed with its line (`ForecastError`): a volume that isn't a
-number, no hours, a period given twice, a mix that doesn't add up to 1.
+number or is negative, no hours, a period given twice, a mix that doesn't add
+up to 1.
 
 `forecastArrivals(site, period)` gives the site's files with the arrivals of
 one period: the volume per operating hour, shared by its mix. Run or compare
@@ -231,8 +239,12 @@ with the fewest people (then the lowest cost per unit) that is feasible at the
 lowest volume of the curve at or above the period's volume per hour, which is
 on the safe side. Each period has its `option`, `headcount`, `labourHours` and
 `cost` over its hours, or a `note`: past the curve, nothing feasible, or a mix
-unlike the curve's. Without `curve`, it runs one at the forecast's volumes with
-the other options (`staffing` and `targetTime` are then needed).
+unlike the curve's. A `curve` must have been made from `site`: when the
+scenario or operations digest in its `metadata` differs from the site's, the
+plan is refused, naming both digests; `allowMismatch: true` uses it anyway and
+lists the difference in `plan.warnings`. Without `curve`, it runs one at the
+forecast's volumes with the other options (`staffing` and `targetTime` are then
+needed).
 `capacityPlanCsv(plan)` writes it as CSV.
 
 ## Workers
@@ -261,7 +273,8 @@ pool.close();
   Several targets: `--staff pickers,pack --levels "pickers=4+pack=2,pickers=6+pack=3"`.
 - `openflow3d plan-capacity <scenario.json> [--operations ops.json] --forecast forecast.csv`
   with `--curve curve.json|csv` (or the options of `capacity`, to make one),
-  `--hours`, `--csv plan.csv`, `--json`.
+  `--allow-mismatch` (use a curve made from another scenario or operations
+  file, with a warning), `--hours`, `--csv plan.csv`, `--json`.
 - The MCP tool `capacity_curve` (see [AI assistants](ai.md)) returns the rows,
   options, envelope, bands and metadata.
 

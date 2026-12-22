@@ -4,6 +4,7 @@
 import { assertKnownKeys } from '../core/keys.js';
 import { csvRows, delimiterOf } from '../data/csv.js';
 import type { OperationsSpec } from '../operations/spec.js';
+import { scenarioDigest } from '../scenario/fingerprint.js';
 import type { ScenarioSpec } from '../scenario/spec.js';
 import { type CapacityCurveOptions, type CapacityCurveResult, type CurveSite, capacityCurve, siteOf } from './curve.js';
 import { demandGenerators, scaleDemand, volumeFactors } from './demand.js';
@@ -42,7 +43,7 @@ const plain = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
 const PERIOD = ['period', 'date', 'week', 'day', 'month', 'bucket', 'name'];
 const VOLUME = ['volume', 'units', 'quantity', 'qty', 'orders', 'loads', 'demand', 'forecast'];
 const HOURS = ['hours', 'operatinghours', 'openhours'];
-const isNum = (s: string) => /^[+]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?$/.test(s);
+const isNum = (s: string) => /^[+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?$/.test(s);
 
 /**
  * Read a demand forecast from CSV or JSON. CSV: a header with a period column
@@ -136,8 +137,11 @@ function fromCsv(text: string, opts: ReadForecastOptions): DemandForecast {
     if (mixCols.length && mixCols.some((m) => get(m.i) !== '')) {
       const counts = mixCols.map((m) => [m.key, num(get(m.i), `mix:${m.key}`) ?? 0] as const);
       const sum = counts.reduce((s, [, v]) => s + v, 0);
-      // Counts are made into shares; shares that add up to 1 stay as they are.
-      if (sum > 0) mix = Object.fromEntries(counts.map(([k, v]) => [k, v / sum]));
+      // Whole numbers are counts, made into shares; anything else is shares, which must add up to 1, as in JSON.
+      const shares = counts.some(([, v]) => Number.isFinite(v) && !Number.isInteger(v));
+      if (counts.some(([k, v]) => v < 0 && (issues.push(`${at}: mix:${k} must be 0 or more, not ${v}`), true))) mix = undefined;
+      else if (shares && Number.isFinite(sum) && Math.abs(sum - 1) > 1e-6) issues.push(`${at}: the mix shares add up to ${+sum.toFixed(6)}, not 1 (whole numbers are read as counts and made into shares; fractions must add up to 1)`);
+      else if (sum > 0) mix = Object.fromEntries(counts.map(([k, v]) => [k, v / sum]));
       else if (counts.every(([, v]) => Number.isFinite(v))) issues.push(`${at}: the mix columns add up to 0`);
     }
     return checkPeriod(at, get(pi), volume, hours, mix, opts, issues);
@@ -232,12 +236,44 @@ export interface PeriodPlan {
 export interface PlanCapacityOptions extends Partial<Omit<CapacityCurveOptions, 'volumes'>> {
   /** A curve made already (from `capacityCurve`, or read with `readCapacityCurve`). Else one is run with the other options, at the forecast's volumes. */
   curve?: CapacityCurveResult | CapacityCurveFile;
+  /**
+   * Use a `curve` made from another scenario or operations file than `site`
+   * (its `metadata.scenarioDigest` or `operationsDigest` differs), for
+   * example after a small edit that changes nothing the curve measures. The
+   * plan then lists the difference in `warnings`. Default false: such a curve
+   * is refused, since its figures are another site's.
+   */
+  allowMismatch?: boolean;
 }
 
 export interface CapacityPlan {
   periods: PeriodPlan[];
   /** The curve the plan used, as a file. */
   curve: CapacityCurveFile;
+  /** With `allowMismatch`: how the curve's scenario or operations differ from the site's. Absent when they match. */
+  warnings?: string[];
+}
+
+/**
+ * How a curve's recorded digests differ from the site's, in sentences: empty
+ * when the curve was made from this scenario and operations file.
+ */
+function curveMismatch(file: CapacityCurveFile, scenario: ScenarioSpec, operations: OperationsSpec | undefined): string[] {
+  const m = file.metadata;
+  const out: string[] = [];
+  const short = (d: string | null) => (d === null ? 'none' : `${d.slice(0, 12)}…`);
+  const sd = scenarioDigest(scenario);
+  if (m.scenarioDigest !== sd) out.push(`the curve was made from another scenario (digest ${short(m.scenarioDigest)}${m.name ? `, "${m.name}"` : ''}) than this one (${short(sd)}${scenario.name ? `, "${scenario.name}"` : ''})`);
+  const od = operations === undefined ? null : scenarioDigest(operations);
+  if (m.operationsDigest !== od)
+    out.push(
+      m.operationsDigest === null
+        ? `the curve was made without an operations file, and this site has one (${short(od)})`
+        : od === null
+          ? `the curve was made with an operations file (${short(m.operationsDigest)}), and this site has none`
+          : `the curve was made with another operations file (digest ${short(m.operationsDigest)}) than this one (${short(od)})`,
+    );
+  return out;
 }
 
 /**
@@ -252,13 +288,18 @@ export interface CapacityPlan {
 export async function planCapacity(site: CurveSite, forecast: DemandForecast, opts: PlanCapacityOptions = {}): Promise<CapacityPlan> {
   const who = 'planCapacity';
   if (!forecast || !Array.isArray(forecast.periods) || !forecast.periods.length) throw new TypeError(`${who}: forecast must be what readDemandForecast gives: { periods: [...] }`);
-  const { curve: given, ...rest } = opts;
+  const { curve: given, allowMismatch, ...rest } = opts;
+  if (allowMismatch !== undefined && typeof allowMismatch !== 'boolean') throw new TypeError(`${who}: allowMismatch must be true or false, not ${JSON.stringify(allowMismatch)}`);
   let file: CapacityCurveFile;
+  let warnings: string[] = [];
   if (given !== undefined) {
     if (Object.keys(rest).some((k) => rest[k as keyof typeof rest] !== undefined)) throw new Error(`${who}: give a curve, or the options to make one (${Object.keys(rest).join(', ')}), not both`);
     file = 'capacityCurve' in given ? given : capacityCurveFile(given);
-    siteOf(site, who);
+    const { scenario, operations } = siteOf(site, who);
+    warnings = curveMismatch(file, scenario, operations);
+    if (warnings.length && !allowMismatch) throw new Error(`${who}: ${warnings.join('; ')}. Its figures are for that site: make the curve again from this one, or pass allowMismatch: true to use it anyway`);
   } else {
+    if (allowMismatch !== undefined) throw new Error(`${who}: allowMismatch is for a curve given as curve; without one the curve is made from this site`);
     if (rest.staffing === undefined || rest.targetTime === undefined) throw new Error(`${who}: give a curve, or staffing and targetTime to make one`);
     const volumes = [...new Set(forecast.periods.map(perHour).filter((v) => v > 0))].sort((a, b) => a - b);
     if (!volumes.length) throw new Error(`${who}: every period has a volume of 0; there is nothing to plan`);
@@ -298,7 +339,7 @@ export async function planCapacity(site: CurveSite, forecast: DemandForecast, op
       ...(mixNote && { note: mixNote }),
     };
   });
-  return { periods, curve: file };
+  return { periods, curve: file, ...(warnings.length && { warnings }) };
 }
 
 const sortKeys = (o: Record<string, number>) => Object.fromEntries(Object.entries(o).sort(([a], [b]) => a.localeCompare(b)));

@@ -94,9 +94,12 @@ What this shows:
   lowest D (0.066). Drop the zeros, or add a tiny offset, before fitting
   durations measured to the minute.
 - **The families are too few for these tails.** The waiting times have long
-  right tails. Gamma and Weibull would probably fit them better, but
-  `fitDistribution` does not try them because scenarios cannot express them
-  yet.
+  right tails. Gamma and Weibull would probably fit them better. When this
+  study was run, `fitDistribution` did not try them because scenarios could not
+  express them; both are now scenario distributions, and
+  `fitDistribution(samples, { families: 'all' })` tries them along with beta,
+  Erlang and the empirical distribution (the default is still the original
+  five).
 
 ### Calibration
 
@@ -164,8 +167,10 @@ and the API is frozen until 1.0.
    biased low, as the table shows. `proveScenario` already has a `warmup`
    option; `calibrate` (and `optimize`) need one as well. A warning when the
    run is shorter than a few times the KPI would also help.
-5. **More families.** Gamma and Weibull, which scenarios cannot express yet,
-   and a choice between AIC and KS for the ranking.
+5. **More families.** Gamma and Weibull. **Added**: scenarios take gamma,
+   Weibull, beta, Erlang and empirical distributions (docs/distributions.md),
+   and `fitDistribution` tries them with `families: 'all'`. Still open: a
+   choice between AIC and KS for the ranking.
 6. **XES in.** `toXes` writes XES, but `readEventLog` cannot read it. The
    original BPI Challenge 2019 file is XES (729 MB).
 
@@ -399,9 +404,14 @@ minutes. Two limits show:
    line; here a line averages 1.8 units.
 6. **Column names.** `readEventLog` knows a fixed list of names; a way to say
    which column is the case, the activity and the time would read files such
-   as this one as they are.
+   as this one as they are. **Added**: `readEventLog(text, { columns: { load:
+   'case', event: 'activity', t: 'time' } })` names them (docs/data.md).
 7. **No discrete families.** Lines per order and units per line are counts;
-   `fitDistribution` tries continuous families only.
+   `fitDistribution` tries continuous families only (its empirical fit is
+   `smooth`, drawing between the observed values). A scenario can draw the
+   observed counts themselves with `{ "empirical": [counts] }` (no `smooth`);
+   a parametric count family (geometric, negative binomial) is still
+   missing.
 
 ## Pending datasets
 

@@ -170,7 +170,7 @@ function timeStep(spec: ScenarioSpec): StaticCheck {
   const p = tightest as { id: string; t: number } | null;
   if (s && dt > PROCESS_SHARE * s.t) {
     values[`${s.id}.processTime`] = r3(s.t);
-    findings.push(`dt ${dt} s is ${Math.round((dt / s.t) * 100)}% of ${s.id}'s mean process time (${r3(s.t)} s): every time is rounded to a whole step, so short tasks come out wrong; use dt ≤ ${r3(PROCESS_SHARE * s.t)} s`);
+    findings.push(`dt ${dt} s is ${Math.round((dt / s.t) * 100)}% of ${s.id}'s mean process time (${r3(s.t)} s): its process times are exact, but a load is put on a track only at the next step (up to ${dt} s late each time), which is large next to so short a task; use dt ≤ ${r3(PROCESS_SHARE * s.t)} s`);
   }
   if (p && dt > PITCH_SHARE * p.t) {
     values[`${p.id}.pitchTime`] = r3(p.t);

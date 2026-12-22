@@ -122,7 +122,15 @@ attestations are.
 
 **SBOM.** Each GitHub release has `openflow3d-<version>.cdx.json` attached: a
 CycloneDX software bill of materials of what installing that version brings
-in, made by `npm sbom` from `package-lock.json` just before the publish. It
+in, made by `npm sbom` from `package-lock.json` just before the publish. The
+`Publish` workflow creates the GitHub release as a **draft** with the SBOM
+attached, and the maintainer publishes it after checking it, so the release
+and its SBOM are public from then on; a draft is not visible to others, and
+`gh release download` can't see it. Until then, the same file is the `sbom`
+artifact of the tag's `Publish` run (kept for GitHub's default artifact
+retention, 90 days), which anyone signed in to GitHub can download:
+`gh run download <run-id> --repo davidscotttufts/openflow3d --name sbom`, with
+the run id from `gh run list --repo davidscotttufts/openflow3d --workflow publish.yml`. It
 leaves out dev dependencies and the optional peer dependencies (three.js,
 React, react-three-fiber and any other optional peer), which you install
 yourself. openflow3d has no runtime dependencies today, so the SBOM lists the

@@ -830,7 +830,12 @@ export function proofReport(proof: Proof): string[] {
   if (proof.kpis.length) {
     lines.push('  Figures:');
     const kw = Math.max(...proof.kpis.map((k) => k.name.length));
-    for (const k of proof.kpis) lines.push(`    ${k.name.padEnd(kw)}  ${r4(k.mean)}${k.half !== null ? ` ± ${r4(k.half)}  (${Math.round(s.level * 100)}% interval ${r4(k.low as number)} to ${r4(k.high as number)})` : ''}`);
+    // An interval wider than the precision asked for is marked: with few seeds it is a
+    // rough guide and can reach past what the figure can be (a negative time, a share above 1).
+    const wide = (k: ProofKpi) => k.half !== null && typeof s.precision === 'number' && (k.relative === null || k.relative > s.precision);
+    for (const k of proof.kpis) lines.push(`    ${k.name.padEnd(kw)}  ${r4(k.mean)}${k.half !== null ? ` ± ${r4(k.half)}  (${Math.round(s.level * 100)}% interval ${r4(k.low as number)} to ${r4(k.high as number)})${wide(k) ? ' *' : ''}` : ''}`);
+    if (proof.kpis.some(wide))
+      lines.push(`    * wider than ±${r4(s.precision * 100)}% (see "precision"): a rough guide only, which can reach past the possible range (below 0, a busy share above 1); use more seeds or a longer run.`);
   }
   if (proof.selfTest.length) {
     lines.push('  Engine self-test on this machine:');

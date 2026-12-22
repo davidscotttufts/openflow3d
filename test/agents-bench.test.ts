@@ -6,7 +6,7 @@ import { TASKS } from '../bench/agents/tasks.js';
 import { grade } from '../bench/agents/grade.js';
 import { runBench, wilson } from '../bench/agents/runner.js';
 import { carefulScript, mockProvider, type Script } from '../bench/agents/providers/mock.js';
-import { RateProfile, validateScenario, type ScenarioSpec } from '../src/core/index.js';
+import { RateProfile, scenarioJsonSchema, validateScenario, type ScenarioSpec } from '../src/core/index.js';
 import { rate as rateSchema } from '../src/scenario/schema.js';
 import { runNode } from './helpers/spawn.js';
 import { inChild } from './helpers/child.js';
@@ -63,8 +63,8 @@ describe('assistant benchmark tasks', () => {
     expect(md).toContain('| correct | 30 |');
     expect(md).toContain('95% Wilson interval');
     expect(r.attempts).toHaveLength(30);
-    // The round 1 checks ("station outputs", "fleet traffic") never warn on a reference, on any grading seed.
-    expect(r.attempts.flatMap((a) => a.checks.filter((c) => /:(station outputs|fleet traffic):/.test(c)).map((c) => `${a.task} ${c}`))).toEqual([]);
+    // The round 1 and 2 checks ("station outputs", "fleet traffic", "fleet lockups") never warn on a reference, on any grading seed.
+    expect(r.attempts.flatMap((a) => a.checks.filter((c) => /:(station outputs|fleet traffic|fleet lockups):/.test(c)).map((c) => `${a.task} ${c}`))).toEqual([]);
   }, 180_000);
 });
 
@@ -259,6 +259,72 @@ describe('assistant benchmark round 1', () => {
     expect(dflt!.outcome).not.toBe('correct');
     expect(z!.outcome, z!.reason).toBe('correct');
   }, 180_000);
+});
+
+// Round 2 changes after the second real run (docs/ai.md, "Round 2 changes"). The fixtures in
+// test/fixtures/agents-bench/round2 are the scenarios that run graded not correct, with their
+// outcomes then in outcomes.json.
+describe('assistant benchmark round 2', () => {
+  const { readFileSync } = (globalThis as any).process.getBuiltinModule('node:fs');
+  const fx = (f: string): ScenarioSpec => JSON.parse(readFileSync(`test/fixtures/agents-bench/round2/${f}.json`, 'utf8'));
+  const gradeJob = new URL('./helpers/jobs/agents-grade.ts', import.meta.url);
+  type G = ReturnType<typeof grade>;
+  const many = (list: [string, ScenarioSpec][]) => inChild<G[]>(gradeJob, 'gradeMany', list);
+  const missed = (g: G) => g.expectations.filter((e) => !e.pass).map((e) => e.name);
+  const work = (seconds: number) => {
+    const s = structuredClone(task('shared-crew').reference);
+    for (const n of s.nodes) if (n.type === 'station') n.processTime = seconds;
+    return s;
+  };
+
+  it('shared-crew grades crew work per tote, not a busy floor next to theory: a correct scenario with low draws passes, a wrong work time does not', async () => {
+    const t = task('shared-crew');
+    const [ref, s2, slow, fast] = await many([
+      [t.id, t.reference],
+      [t.id, fx('S-shared-crew-2')], // right, but its sources drew 111 arrivals in 2 h against 120 expected
+      [t.id, work(60)],
+      [t.id, work(30)],
+    ]);
+    expect(ref!.outcome, ref!.reason).toBe('correct');
+    expect(ref!.expectations.find((e) => e.name.startsWith('mean crew work per tote'))!.detail).toMatch(/= 4[5-6]\./);
+    expect(s2!.outcome, s2!.reason).toBe('correct');
+    for (const g of [slow!, fast!]) {
+      expect(g.outcome).not.toBe('correct');
+      expect(missed(g)).toContain('mean crew work per tote (s) 43–48');
+    }
+    // 60 s of work keeps each person 0.5 busy, inside the busy band: only the work per tote tells it apart.
+    expect(missed(slow!)).toEqual(['mean crew work per tote (s) 43–48']);
+  }, 120_000);
+
+  it('fleets whose two-way lanes lock up are flagged by "fleet lockups"; the same loops made one-way are correct', async () => {
+    const oneWay = (s: ScenarioSpec): ScenarioSpec => {
+      const c = structuredClone(s);
+      for (const n of c.nodes) if (n.type === 'fleet') n.lanes = n.lanes.map(([a, b]) => [a, b, 'one-way'] as [string, string, 'one-way']);
+      return c;
+    };
+    const [h2, h3, h2one, h3one] = await many([
+      ['amr-shuttle-run', fx('H-amr-shuttle-run-2')],
+      ['amr-shuttle-run', fx('H-amr-shuttle-run-3')],
+      ['amr-shuttle-run', oneWay(fx('H-amr-shuttle-run-2'))],
+      ['amr-shuttle-run', oneWay(fx('H-amr-shuttle-run-3'))],
+    ]);
+    for (const g of [h2!, h3!]) {
+      expect(g.outcome, g.reason).toBe('flagged');
+      expect(g.checks).toContain('1:fleet lockups:warn');
+    }
+    expect(h3!.checks.filter((c) => c.endsWith(':fleet lockups:warn'))).toHaveLength(3);
+    for (const g of [h2one!, h3one!]) expect(g.outcome, g.reason).toBe('correct');
+  }, 180_000);
+
+  it('the plain schema the models get says how track exits block and that lanes are two-way unless one-way, and still fits whole', () => {
+    const text = JSON.stringify(scenarioJsonSchema);
+    expect(text).toContain('holds up every load behind it, even when another exit is free');
+    expect(text).toContain('give each station its own short spur');
+    expect(text).toContain('Lanes are two-way unless marked [from, to, \\"one-way\\"]');
+    expect(text).toContain('use a loop of one-way lanes');
+    // The benchmark and the in-page assistant give tool results of up to 40,000 characters.
+    expect(text.length).toBeLessThan(40_000);
+  });
 });
 
 // The command line with the anthropic provider against a fake Claude API (the SDK

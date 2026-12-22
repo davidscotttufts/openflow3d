@@ -126,7 +126,7 @@ function Twin() {
 
 `<OpenFlowView>` works with React 18 and 19 and doesn't need react-three-fiber. Changing `source` rebuilds the view; `speed`, `models`, `heat`, `bottlenecks` and `initialView` update the live view. Other props (theme, lighting, quality, strings and so on) are read when the view is built, so give the component a new `key` to apply a change. Components inside it find the view through context. Each one also takes a `view` prop, and can be restyled with `--of3d-*` CSS variables or your own `className`.
 
-If your app already uses react-three-fiber, drop `<FlowScene source={sim} />` from `openflow3d/r3f` into your own `<Canvas>`.
+If your app already uses react-three-fiber, drop `<FlowScene source={sim} />` from `openflow3d/r3f` into your own `<Canvas>`. Every component and prop is in [React and react-three-fiber](docs/react.md).
 
 **Demos:** `npm run demo` writes the fulfilment-centre showcase to `site/index.html` and a goods-to-person demo to `site/goods-to-person.html` (which accepts `?levels=20&bays=150&stations=5`), `site/cinema.html` (a distribution centre filmed: a truck docks, the building opens, pallets are built and loaded; see [docs/cinema.md](docs/cinema.md)), plus `site/stress.html` with 5,000 moving loads, `site/react.html` (the React kit) and `site/r3f.html` (react-three-fiber).
 
@@ -222,7 +222,9 @@ The building blocks are also usable from code:
 
 **Capacity sweeps:** `capacitySweep` runs a scenario at a range of offered loads and seeds, finds the knee and names the bottleneck; `CapacityCurve` (in `openflow3d/react`) draws it. See [Capacity sweeps](docs/capacity.md).
 
-**AI assistants:** `openflow3d-mcp` is an MCP server, so Claude, Copilot and others can validate, run, compare and size scenarios. `claude mcp add openflow3d -- npx -y -p openflow3d@next openflow3d-mcp` adds it with all 21 tools. See [AI assistants](docs/ai.md).
+**How many stations?** `openflow3d size` answers from two figures you know, with the model behind the answer and its proof ([sizing](docs/sizing.md)). `openflow3d equip` sets speeds, cycle times and failure rates from [equipment records](docs/equipment-records.md) that say where each figure comes from. Replications, confidence intervals and warm-up are in [statistics](docs/statistics.md); the rules a run makes its choices by (which vehicle, which slot, which order next) can be swapped, see [policies](docs/policies.md). Every built-in default figure is listed with a published range and its source in [default figures](docs/defaults.md), and [fitting real data](docs/real-data.md) runs the fitting and calibration tools on published event logs.
+
+**AI assistants:** `openflow3d-mcp` is an MCP server, so Claude, Copilot and others can validate, run, compare and size scenarios. `claude mcp add openflow3d -- npx -y -p openflow3d@next openflow3d-mcp` adds it with all 27 tools (1.0.0-rc.8 on npm has 20 of them). See [AI assistants](docs/ai.md).
 
 ## Equipment
 
@@ -237,7 +239,7 @@ Besides conveyors, stations and storage aisles, scenarios can use:
 
 ## Performance
 
-20,000 moving loads run in one tab, and one simulation step for all of them takes about 2.5 ms. Static equipment is batched into a few draw calls, and `stats: true` shows a profiling overlay. `ScenarioPool` from `openflow3d/worker` runs scenarios, sweeps and replications in Web Workers. See [docs/performance.md](docs/performance.md).
+20,000 moving loads run in one tab, and one simulation step for all of them takes about 2.5 ms. Static equipment is batched into a few draw calls, and `stats: true` shows a profiling overlay. `ScenarioPool` from `openflow3d/worker` runs scenarios, sweeps and replications in Web Workers, and `WorkerTimeline` runs a live view's simulation in a worker while the page only draws (on main, not yet on npm). See [docs/performance.md](docs/performance.md).
 
 ## Experimental: AI, data and synthesis
 
@@ -266,6 +268,9 @@ These entry points are new and may change between releases. They are on npm in 1
 - `openflow3d/ifc`: a building model (IFC2x3 or IFC4) as a plan to lay out in (walls, columns and racks as obstacles, doors with dock doors marked, rooms as named zones) and as a 3D backdrop, with `openflow3d import-ifc` on the command line; needs the optional package web-ifc ([building import from IFC](docs/ifc.md)). On main, not yet on npm.
 - `openflow3d/xr`: a `FlowView` in a VR headset (stand in the site, teleport, point at things, ride along) or on a real table in AR, loaded only when a page asks for it ([VR and AR](docs/xr.md)). On main, not yet on npm; not yet tried on a real headset.
 - `openflow3d/bundle`: signed, tamper-evident model bundles, optionally encrypted with a key sent separately; `openflow3d bundle` and `openflow3d build --bundle` on the command line, and a server-run example that never ships the model. What a browser runs can be inspected: see what each mode protects ([bundles](docs/bundles.md)). On main, not yet on npm.
+- `openflow3d/editor`: a drag-and-drop layout editor over the 3D view in plan: a palette of every node type, tracks drawn with straight runs and arcs, a properties panel from the scenario schema, undo and redo, problems tied to the item, and Run to play the edited layout in place; its model has no DOM (`LayoutModel`), the page part is `openflow3d/editor/three`, the component `<LayoutEditor>` in `openflow3d/editor/react`, and `openflow3d-editor.js` serves pages without a bundler ([layout editor](docs/editor.md)). On main, not yet on npm.
+- `openflow3d/share`: several people watch one simulation together, across machines: one shared clock, a presenter whom the others follow (camera, view, selection, heat map), late joiners brought to the shared time; only shared state travels, never positions; over a BroadcastChannel, any WebSocket, or the `openflow3d-share` relay ([shared viewing](docs/share.md)). On main, not yet on npm.
+- `openflow3d/assistant`: an assistant panel in a page, beside the 3D view or the layout editor, that uses the MCP server's simulation tools through a model call you supply (no SDK and no key in the library); changes it proposes wait for the user to accept them; `<AssistantPanel>` in `openflow3d/assistant/react` ([assistant panel](docs/assistant.md)). On main, not yet on npm.
 - `openflow3d/photoreal`: path-traced stills and films of a `FlowView` at any time t, with physically based surfaces (rough metal racks, painted steel, rubber belts, cardboard, concrete) and hall or daylight lighting, through the optional package three-gpu-pathtracer ([photoreal](docs/photoreal.md)). On main, not yet on npm; not yet tried on a real GPU.
 
 ## Accessibility and translation
@@ -306,7 +311,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Support and security
 
-Community support, best effort, through GitHub issues: see [Support](docs/support.md) for where to ask and what to include. Paid support is not currently offered. Report vulnerabilities privately ([SECURITY.md](SECURITY.md)). Releases are published to npm with provenance (check with `npm audit signatures`) and carry an SBOM on their GitHub release; see "Verifying a release" in SECURITY.md.
+Community support, best effort, through GitHub issues: see [Support](docs/support.md) for where to ask and what to include. Paid support is not currently offered. Report vulnerabilities privately ([SECURITY.md](SECURITY.md)). Releases are published to npm with provenance (check with `npm audit signatures`) and carry an SBOM on their GitHub release once the maintainer publishes it (the release workflow makes it as a draft); see "Verifying a release" in SECURITY.md.
 
 ## Licence
 

@@ -117,7 +117,7 @@ export function validateCameras(input: unknown, scenario: unknown): ScenarioIssu
     else if (ids.has(c.id)) err(`${p}.id`, `"${c.id}" is used by another camera`);
     else ids.add(c.id);
     if (c.name !== undefined && typeof c.name !== 'string') err(`${p}.name`, 'must be a string');
-    if (!CAMERA_KINDS.includes(c.kind as never)) err(`${p}.kind`, `must be one of ${CAMERA_KINDS.map((k) => `"${k}"`).join(', ')}${typeof c.kind === 'string' ? suggest(c.kind, CAMERA_KINDS) : ''}`);
+    if (!CAMERA_KINDS.includes(c.kind as never)) err(`${p}.kind`, `must be one of ${CAMERA_KINDS.join(', ')}${typeof c.kind === 'string' ? suggest(c.kind, CAMERA_KINDS) : ''}`);
     if (c.stream !== undefined) {
       if (typeof c.stream !== 'string' || !c.stream) err(`${p}.stream`, 'must be a non-empty string (a stream id or URL)');
       else {

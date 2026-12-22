@@ -80,7 +80,9 @@ the scenario.
 
 `validateCameras(file, scenario)` checks the file against its scenario and
 names each problem by its path. It first checks the scenario, giving any of
-its problems under `scenario.`. For example:
+its problems under `scenario.`. Fields at the top of the file are named from
+the root (`$.cameras`, `$.scenario`), as `validateScenario` names them; the
+rest by their place (`list[3]`, `zones[0]`). For example:
 
 - `list[3].kind: must be one of security, tracking, inspection, other (did you mean "security"?)`;
 - `list[5].mount.to: unknown equipment "pik" (did you mean "pick"?)`;
@@ -108,7 +110,7 @@ out of everything that sends cameras elsewhere, unless the host turns it on:
 |---|---|---|
 | `camerasForExport`, `exportCameras`, the editor's Export | left out | `includeSensitive: true` |
 | `openflow3d build --cameras` pages | left out | `--include-sensitive-cameras` (`includeSensitiveCameras` in `buildScenePage`) |
-| Share sessions (`attachView` of `openflow3d/share`) | while you look through one, the others see where you were before | `attachView(session, view, { sensitiveCameras: true })` |
+| Share sessions (`attachView` of `openflow3d/share`) | while you look through one, and while the view glides away from one to another camera, the others see where you were before | `attachView(session, view, { sensitiveCameras: true })` |
 | The `camera_coverage` MCP tool | left out; the answer says how many (`sensitiveLeftOut`) | start the server with `OPENFLOW3D_MCP_SENSITIVE_CAMERAS=1` |
 | `cameraCoverageAnswer`, for an in-page assistant | left out | `includeSensitive: true` in its context (set by the page, not by the assistant's arguments) |
 | USD (`cameraPrimsUsda`, `animatedCamerasUsda`, `exportUSDZWithCameras`) | left out | `includeSensitive: true` |
@@ -383,7 +385,7 @@ its wall-clock time.
 
 | Source | For | Notes |
 |---|---|---|
-| `whepSource({ url, token? })` | WebRTC through WHEP: the lowest delay, best for live | A receive-only offer is POSTed as `application/sdp`; the token goes as `Authorization: Bearer …`; the answer is applied; the session is DELETEd on stop. ICE candidates are gathered before the offer is sent. |
+| `whepSource({ url, token? })` | WebRTC through WHEP: the lowest delay, best for live | A receive-only offer is POSTed as `application/sdp`; the token goes as `Authorization: Bearer …`; the answer is applied; the session is DELETEd on stop, also when the stop comes while the offer is still on its way (the session is DELETEd as soon as the gateway answers). ICE candidates are gathered before the offer is sent. |
 | `hlsSource({ url })` | HLS and low-latency HLS | Only where the browser plays HLS itself. Elsewhere it fails and says so: give the camera your own player through `hostSource`. openflow3d adds no HLS library. |
 | `mjpegSource({ url })` | MJPEG over HTTP: simple cameras | The multipart stream is parsed as it arrives, with caps (a picture's bytes, its headers, the picture size in pixels, at most `maxFps` pictures decoded a second). A malformed stream fails with what is wrong. |
 | `fileSource({ url, start })` | A recording, with the wall-clock time it starts | It follows the twin: its time, speed and pause. |

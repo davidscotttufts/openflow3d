@@ -235,6 +235,15 @@ describe('palette', () => {
     expect(errors(m, true)).toEqual([]);
     expect(validateScenario(m.exportScenario())).toEqual([]);
   });
+  it('refuses a place outside the plant, before anything changes', () => {
+    const m = new LayoutModel(emptyLayout());
+    const before = JSON.stringify(m.exportScenario());
+    expect(() => m.place('sink', [1e12, 0])).toThrow(/^place: a point must be within ±100000 m/);
+    expect(() => new TrackDraft(m, [0, -2e5])).toThrow(/^TrackDraft: a point must be within ±100000 m/);
+    expect(() => new TrackDraft(m, [0, 0]).add([3e5, 0])).toThrow(/^TrackDraft\.add: a point must be within/);
+    expect(JSON.stringify(m.exportScenario())).toBe(before);
+    expect(m.place('sink', [99_990, 0])).toBeTruthy();
+  });
   it('a source must be dropped on a track', () => {
     const m = new LayoutModel(emptyLayout());
     expect(() => m.place('source', [50, 50])).toThrow(/drop it on the start of a track/);

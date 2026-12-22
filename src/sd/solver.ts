@@ -108,6 +108,8 @@ export class SdSolver {
         if (stamp[i] === -g) throw new SdRuntimeError(`${m.names[i]}: its value depends on itself while the model starts (give the stock or delay in the loop a number as its initial value)`);
         stamp[i] = -g;
         const v = eq[i]!(ctx);
+        // As for stocks: a NaN or an infinity is reported where it starts, not written into the results.
+        if (!Number.isFinite(v)) throw new SdRuntimeError(`${k === 'flow' ? 'flows' : 'auxiliaries'}.${m.names[i]} is ${v} at time ${ctx.t}: a division by 0 or a value out of range (such as exp of a large number)`);
         self.vals[i] = v;
         stamp[i] = g;
         return v;
@@ -219,7 +221,7 @@ export class SdSolver {
     if (this.every > 0 && this.lastRow !== this.stepCount) {
       this.begin(this.time, this.y);
       rows.push(Float64Array.from(m.names, (_, i) => this.ctx.get(i)));
-      times.push(this.time);
+      times.push(rowTime(this.time));
     }
     const series: Record<string, number[]> = {};
     m.names.forEach((n, i) => (series[n] = rows.map((r) => r[i]!)));
@@ -244,7 +246,7 @@ export class SdSolver {
     const row = new Float64Array(m.names.length);
     for (let i = 0; i < row.length; i++) row[i] = this.ctx.get(i);
     this.rows.push(row);
-    this.rowTimes.push(this.time);
+    this.rowTimes.push(rowTime(this.time));
     this.lastRow = this.stepCount;
   }
 
@@ -279,6 +281,9 @@ export function runSd(model: SdModelSpec | CompiledSd, opts: RunSdOptions = {}):
   s.advanceTo(stop);
   return s.result();
 }
+
+/** A row's time without the float noise of start + steps × dt: 0.9, not 0.8999999999999999. */
+const rowTime = (t: number): number => Number(t.toPrecision(12));
 
 /** A result as CSV: a column of time, then one per variable (all, or those named). */
 export function sdCsv(result: SdResult, names: readonly string[] = result.names): string {

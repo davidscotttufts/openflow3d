@@ -17,7 +17,7 @@ import { optimizeSite, type Site, sweepSite } from "./sweep-site.js";
  * ```ts
  * calibrateSite({ scenario, operations }, [
  *   { name: 'setup', path: 'operations.pickAreas[id=picks].setupTime', min: 30, max: 600 },
- * ], [{ kpi: 'Units picked / h', observed: 150 }], { budget: 60 });
+ * ], [{ kpi: 'Orders picked / h', observed: 150 }], { budget: 60 });
  * ```
  */
 export function calibrateSite(

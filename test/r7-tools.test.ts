@@ -6,6 +6,7 @@
 // kept up with, runScenario checks its options, pairResults refuses a repeated
 // seed, schema and validator agree on names, and conveyorGraph splits
 // a piece at a T-junction.
+import { describeScenarioSchema } from '../src/scenario/schema-help.js';
 import { describe, expect, it } from 'vitest';
 import {
   SCENARIO_LIMITS,
@@ -239,7 +240,7 @@ describe('schema and validator agree on name', () => {
   });
   it('the published schema file is the exported schema', () => {
     const file = JSON.parse(readFileSync(new URL('../schema/scenario-v1.json', import.meta.url), 'utf8'));
-    expect(file).toEqual(JSON.parse(JSON.stringify(scenarioJsonSchema)));
+    expect(file).toEqual(describeScenarioSchema(scenarioJsonSchema));
   });
 });
 

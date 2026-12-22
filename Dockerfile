@@ -1,5 +1,6 @@
 # openflow3d in a container, for batch replications (openflow3d batch) and the
-# other commands of the CLI. See docs/studio.md ("In a container").
+# other commands of the CLI that need no optional peer dependency (not usd,
+# import-ifc or the OPC UA client). See docs/studio.md ("In a container").
 #
 #   docker build -t openflow3d .
 #   docker run --rm --user "$(id -u):$(id -g)" -v "$PWD/work:/work" openflow3d batch /work/jobs.json -o /work/results --parallel 4

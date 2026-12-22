@@ -163,7 +163,10 @@ conveyor.
 
 A yard holds one queue of trucks for several docks. A truck waits until a door
 that can take it is free: open, not failed, and with no truck at it. The docks
-then bring no trucks of their own.
+then bring no trucks of their own from the scenario (its `interval` stops).
+Trucks booked on one of its doors under `docks` (its `appointments`, or an
+`interval` there) still come, straight to that door and outside the yard's
+queue; the door serves them and the yard's trucks one at a time, in the order they come.
 
 - **Trucks:** `appointments` as for a dock, plus `doors` (the ones it may go to) and, when the yard's doors differ in mode, `direction`. `interval` brings trucks that aren't booked; it needs doors of one kind. A door takes a truck only if its `capacity` covers the booked `loads` and its trailer fits the `load`.
 - **Which truck goes first:** `serve` is `"arrival"` (default) or `"leaveBy"`, soonest first. A truck that no free door can take doesn't hold up the ones behind it.
@@ -397,6 +400,11 @@ list can also be written by hand, as `list` in place of `rate` and `skus`:
 ```sh
 openflow3d forecast-trucks truck-yard.json --operations truck-yard-operations.json --now 7200
 ```
+
+Times on the command line (`--now`, `--until`, `--ahead` here and in
+`plan-actual` and `handover`; `--delay` and `--arrives` in `delay-impact`)
+are seconds (`7200`), a clock time of simulated time (`2:00`) or a duration
+(`120m`, `2h`), the same in every command.
 
 `forecastTrucks` runs the site up to `now`, then 40 times on from there, each
 time with other luck: trucks that haven't come may be late or never come,
@@ -699,6 +707,7 @@ The file lists what takes equipment out of use:
 
 - `what` is a vehicle, a dock, or other equipment, named as in a scenario's `failures`. `/vehicle/*` is every vehicle of a fleet, one after another; a list works the same way. With `"turn": "days"` the next one is done the next day.
 - `at` is seconds after the start of the day, `takes` seconds for each; it may last for days. `first` is the first day (from 0) and `every` the days between; without `every` it is done once.
+- A job on equipment that another job has out of use the whole time is not listed that day (a daily check on a vehicle in the workshop all day).
 
 `maintenanceCalendar` gives each day what is out of use and when, and the hours
 that leave too little because of it: **short**, if the work needs more than is

@@ -102,7 +102,7 @@ export const scenarioJsonSchema = {
               exits: { type: 'array', items: { type: 'string' } },
               style: { enum: ['roller', 'belt'] },
               supports: { enum: ['legs', 'hangers', 'none'], description: 'How a raised conveyor is held up. Default "legs".' },
-              mergePolicy: { enum: ['first-come', 'alternate', 'priority'], description: 'Where several tracks lead into this one: who goes first when loads wait on two at once. "alternate" (default) takes turns by mergeWeight; "first-come" keeps the merge for the approach that got there first; "priority" lets the higher mergePriority go first.' },
+              mergePolicy: { enum: ['first-come', 'alternate', 'priority'], description: 'Where several tracks lead into this one: who goes first when loads wait on two at once. "alternate" (default) takes turns by mergeWeight; "first-come" keeps the merge for the approach that got there first; "priority" lets the higher mergePriority go first. Where this track ends (its exits), a load waits for the exit its destination needs and holds up every load behind it, even when another exit is free; a load with no destination takes the first exit that is up, full or not. To share work between stations, give each station its own short spur (a track a few metres long) off the main track.' },
               mergeWeight: { type: 'number', exclusiveMinimum: 0, description: 'Share of turns at an "alternate" merge this track leads into. Default 1.' },
               mergePriority: { type: 'number', description: 'Rank at a "priority" merge this track leads into; higher goes first. Default 0.' },
             },
@@ -228,7 +228,7 @@ export const scenarioJsonSchema = {
           },
           {
             type: 'object',
-            description: 'Mobile robots on a waypoint graph. Pickups are node ids that tracks lead into. A vehicle reserves the next waypoint before it drives there, so the whole lane between two waypoints holds one vehicle at a time: put waypoints every few metres along lanes that vehicles share (following or passing each other), not one lane end to end, and give idle vehicles homes off the through lanes so that they do not stand in the way.',
+            description: 'Mobile robots on a waypoint graph. Pickups are node ids that tracks lead into. A vehicle reserves the next waypoint before it drives there, so the whole lane between two waypoints holds one vehicle at a time: put waypoints every few metres along lanes that vehicles share (following or passing each other), not one lane end to end, and give idle vehicles homes off the through lanes so that they do not stand in the way. Lanes are two-way unless marked [from, to, "one-way"], and vehicles going opposite ways on a two-way lane meet head-on; for vehicles that pass each other, use a loop of one-way lanes.',
             required: ['type', 'id', 'vehicles', 'waypoints', 'lanes', 'pickups', 'dropoffs'],
             additionalProperties: false,
             properties: {

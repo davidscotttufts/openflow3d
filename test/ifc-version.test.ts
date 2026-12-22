@@ -62,7 +62,7 @@ describe('web-ifc version and shape check', () => {
     expect((gone as Error).message).toContain('a web-ifc that does not say its version');
     const short = await importIfc(hallText, { webIfc: { IfcAPI: without('GetLine', (_model: number) => null), version: WEB_IFC_VERSION } as WebIfcModule, backdrop: false }).catch((x: unknown) => x);
     expect(short).toBeInstanceOf(IfcReaderVersionError);
-    expect((short as IfcReaderVersionError).missing).toEqual(['GetLine (takes 1 arguments, needs 2)']);
+    expect((short as IfcReaderVersionError).missing).toEqual(['GetLine (takes 1 argument, needs 2)']);
     // SetWasmPath is needed only when wasmPath is given.
     const noPath = without('SetWasmPath');
     expect(JSON.stringify((await importIfc(hallText, { webIfc: { IfcAPI: noPath }, backdrop: false })).layout)).toBe(expected);

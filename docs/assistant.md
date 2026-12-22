@@ -24,7 +24,7 @@ The loop runs with no DOM: in a page, a worker or Node.
 
 | Tool | Does | Like the MCP tool |
 |---|---|---|
-| `scenario_schema` | the JSON Schema of scenario files | yes |
+| `scenario_schema` | the JSON Schema of scenario files, with a description, unit and default on every property when `maxResultChars` lets its 61,000 characters through (else without them, 38,000) | yes |
 | `validate_scenario` | problems with JSON paths and "did you mean" | yes |
 | `run_scenario` | KPIs, counters, busiest parts | yes, with short limits |
 | `check_scenario` | conservation, Little's law, keeping up, reached sinks | yes |
@@ -43,7 +43,7 @@ The six simulation tools give the same results as the MCP server's tools of the 
 | `maxDuration` | 14,400 simulated s (4 hours) | a longer run is refused with the limit in the message |
 | `maxRunMs` | 10,000 ms wall clock per tool call | the run is stopped and the model told it is too slow |
 | `maxChatMs` | 120,000 ms per model call | the call is aborted and the turn ends |
-| `maxResultChars` | 40,000 | a longer tool result is cut |
+| `maxResultChars` | 40,000 | a longer tool result is cut (`scenario_schema` is given without its descriptions instead; 65,000 lets them through) |
 
 `stop()` (the Stop button, or Escape in the panel) ends a running turn: the model call is aborted, and no further tool runs. Tool calls already asked for are answered "Stopped by the user." so the conversation stays valid for the next turn.
 

@@ -289,7 +289,7 @@ export interface SankeyLayoutOptions {
   width?: number;
   /** Height in pixels of the boxes (moves back to an earlier column go below it). Default 320. */
   height?: number;
-  /** Width of a box in pixels. Default 14. */
+  /** Width of a box in pixels, at most `width`. Default 14. */
   nodeWidth?: number;
   /** Space between boxes in a column, in pixels. Default 12. */
   nodePadding?: number;
@@ -362,6 +362,7 @@ export function sankeyLayout(flow: Pick<SankeyFlow, 'nodes' | 'links'>, options:
   const W = positive(options.width, 'width', 600);
   const H = positive(options.height, 'height', 320);
   const nw = positive(options.nodeWidth, 'nodeWidth', 14);
+  if (nw > W) throw new RangeError(`sankeyLayout: nodeWidth (${nw}) must be at most width (${W}): the boxes would stand outside the drawing`);
   const pad = positive(options.nodePadding, 'nodePadding', 12, true);
   const iterations = positive(options.iterations, 'iterations', 8, true);
   if (!Number.isInteger(iterations)) throw new RangeError(`sankeyLayout: iterations must be a whole number, got ${iterations}`);

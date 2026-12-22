@@ -52,6 +52,7 @@ const safeJson = (v) => JSON.stringify(v).replace(/</g, '\\u003c').replace(/>/g,
  * @param {object[]} [o.equipment]  OpenEBF records the scenario's `equipment` notes name, shown when a node is clicked
  * @param {object} [o.operations]  an operations file (openflow3d/operations): booked trucks, pick areas, shifts
  * @param {object} [o.cinema]  a cinema script (openflow3d/cinema): camera path, sky, trucks, cutaway
+ * @param {string} [o.camerasFile]  where the cameras file came from, for messages
  * @param {string} [o.cinemaFile]  where the cinema script came from: its models, logo and pictures are found beside it
  * @param {string} [o.assets]  the folder they are in instead
  * @param {object} [o.proof]  a proof of the scenario (openflow3d prove), shown in the page as its evidence
@@ -78,7 +79,13 @@ export function buildScenePage(o) {
   let cameras;
   if (o.cameras !== undefined) {
     const wrong = validateCameras(o.cameras, o.scenario);
-    if (wrong.length) throw new Error(wrong.map((i) => `cameras: ${i.path}: ${i.message}`).join('\n'));
+    if (wrong.length) {
+      if (!o.camerasFile) throw new Error(wrong.map((i) => `cameras: ${i.path}: ${i.message}`).join('\n'));
+      // The problems are in the cameras file, not the scenario: name it.
+      const e = new Error(`${o.camerasFile}:\n${wrong.map((i) => `  ${i.path}: ${i.message}`).join('\n')}`);
+      e.file = o.camerasFile;
+      throw e;
+    }
     if (o.includeSensitiveCameras !== undefined && typeof o.includeSensitiveCameras !== 'boolean') throw new Error(`includeSensitiveCameras must be true or false, got ${String(o.includeSensitiveCameras)}`);
     if (o.cinema || o.operations) throw new Error('cameras: a page with cameras cannot have a cinema script or an operations file yet; build them as separate pages');
     // Sensitive cameras never go into a page unless asked for.

@@ -35,7 +35,26 @@ describe('assistant tools: the MCP server tools, in a page', () => {
     ['the spur cookbook', json('docs/cookbook/spur-station.json'), { duration: 1200, warmup: 300, seed: 3 }],
     ['an AMR fleet', json('docs/cookbook/amr-fleet.json'), { duration: 1200, streams: 'shared' }],
     ['goods-to-person', json('examples/scenarios/goods-to-person.json'), { duration: 900, warmup: 120 }],
+    ['a fleet that locks up', json('test/fixtures/agents-bench/round2/H-amr-shuttle-run-3.json'), { duration: 3600 }],
   ];
+  // Round 2 of the assistant benchmark: a model whose fleet locked up never saw it, as the tools returned
+  // only build-time warnings. run_scenario and check_scenario now return what the run warned about too.
+  it.runIf(built)('return the warnings a run raises, not only those from building the scenario', async () => {
+    const scenario = json('test/fixtures/agents-bench/round2/H-amr-shuttle-run-3.json'); // two-way lanes in a loop
+    for (const run of [(n: string, a: Loose) => mcp.handlers[n](a), (n: string, a: Loose) => runSimulationTool(n as never, a, limits)]) {
+      const r: Loose = await run('run_scenario', { scenario, duration: 3600 });
+      expect(r.warnings.some((w: string) => /"amrs": vehicles locked up/.test(w))).toBe(true);
+      const c: Loose = await run('check_scenario', { scenario, duration: 3600 });
+      expect(c.status).toBe('warn');
+      expect(c.checks.find((x: Loose) => x.name === 'fleet lockups')).toMatchObject({ status: 'warn' });
+      expect(c.checks.some((x: Loose) => x.name === 'run warning' && x.status === 'warn' && /vehicles locked up/.test(x.detail))).toBe(true);
+      // A run that warns about nothing adds nothing.
+      const quiet: Loose = await run('run_scenario', { scenario: line(), duration: 1800 });
+      expect(quiet.warnings).toBeUndefined();
+      expect((await run('check_scenario', { scenario: line(), duration: 1800 })).checks.some((x: Loose) => x.name === 'run warning')).toBe(false);
+    }
+  }, 120_000);
+
   for (const [label, scenario, args] of cases) {
     it.runIf(built)(`give the same results as the MCP handlers: ${label}`, async () => {
       for (const name of ['validate_scenario', 'run_scenario', 'check_scenario', 'explain_bottleneck'] as const) {
@@ -77,6 +96,9 @@ describe('assistant tools: the MCP server tools, in a page', () => {
     expect(() => runSimulationTool('run_scenario', { scenario: line(), duration: 20_000 }, limits)).toThrow(/over this assistant's limit of 14400 s/);
     expect(() => runSimulationTool('run_scenario', { scenario: { ...line(), duration: 20_000 } }, limits)).toThrow(/limit/);
     expect(() => runSimulationTool('run_scenario', { scenario: line(), warmup: 4000, duration: 1800 }, limits)).toThrow(/warmup \(4000 s\) must be 0 or more and less than the duration/);
+    // As the MCP server: seeds past 2^32 − 1 or below 0 would be another seed's run under another name.
+    for (const seed of [-1, 2 ** 32, 1.5e300]) for (const tool of ['run_scenario', 'check_scenario', 'explain_bottleneck']) expect(() => checkToolArguments(tool, { seed })).toThrow(/seed must be a whole number from 0 to 4294967295/);
+    expect(checkToolArguments('run_scenario', { seed: 4294967295 })).toEqual({ seed: 4294967295 });
   });
 
   it('a run cut short by the wall-clock limit does not change a run that finishes', () => {

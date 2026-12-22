@@ -10,31 +10,38 @@
   "additionalProperties": false,
   "properties": {
     "$schema": {
-      "type": "string"
+      "type": "string",
+      "description": "Path or URL of this JSON Schema, for editors. Ignored by the engine."
     },
     "version": {
-      "const": 1
+      "const": 1,
+      "description": "Scenario format version: always 1."
     },
     "name": {
-      "type": "string"
+      "type": "string",
+      "description": "A name for people, shown in reports and pages."
     },
     "description": {
-      "type": "string"
+      "type": "string",
+      "description": "Free text for people."
     },
     "seed": {
       "type": "integer",
       "minimum": 0,
-      "maximum": 4294967295
+      "maximum": 4294967295,
+      "description": "Seed of the random numbers: a whole number from 0 to 4294967295. The same scenario, seed and duration always give the same run. Default 1."
     },
     "dt": {
       "type": "number",
       "minimum": 0.0001,
-      "maximum": 10
+      "maximum": 10,
+      "description": "Fixed simulation time step in seconds (0.0001 to 10). Default 0.02 (50 steps a simulated second). Coarser steps run faster; a step much longer than the shortest process or travel time distorts results (check_scenario warns)."
     },
     "duration": {
       "type": "number",
       "exclusiveMinimum": 0,
-      "maximum": 2592000
+      "maximum": 2592000,
+      "description": "Default run length in seconds of simulated time (at most 2592000, 30 days), for the CLI, the tools and comparisons. Default 3600."
     },
     "warmup": {
       "type": "number",
@@ -63,11 +70,13 @@
             "additionalProperties": false,
             "properties": {
               "type": {
-                "const": "track"
+                "const": "track",
+                "description": "\"track\"."
               },
               "id": {
                 "type": "string",
-                "minLength": 1
+                "minLength": 1,
+                "description": "Unique id of this node; other nodes name it in output, exits, to and at."
               },
               "path": {
                 "type": "object",
@@ -87,7 +96,8 @@
                     "description": "[x, y, z] in metres, y up"
                   },
                   "heading": {
-                    "type": "number"
+                    "type": "number",
+                    "description": "Initial direction in degrees, in the floor plane, from +x toward +z: 0 = +x, 90 = +z, 180 = −x, 270 (or −90) = −z. Default 0."
                   },
                   "segments": {
                     "type": "array",
@@ -101,7 +111,8 @@
                           "properties": {
                             "straight": {
                               "type": "number",
-                              "exclusiveMinimum": 0
+                              "exclusiveMinimum": 0,
+                              "description": "Length in metres, straight ahead."
                             }
                           },
                           "additionalProperties": false
@@ -162,13 +173,16 @@
                         }
                       ]
                     },
-                    "minItems": 1
+                    "minItems": 1,
+                    "description": "Pieces in order: { straight: metres }, { arc: [radius m, degrees, rise m?] } (positive degrees turn toward +z from +x, i.e. clockwise seen from above), { climb: [length m, rise m] } or { to: [x, y, z] }."
                   }
-                }
+                },
+                "description": "Where the conveyor runs: a start point, an initial heading and segments."
               },
               "speed": {
                 "type": "number",
-                "exclusiveMinimum": 0
+                "exclusiveMinimum": 0,
+                "description": "Conveyor speed in m/s. Default 0.8."
               },
               "spacing": {
                 "type": "number",
@@ -182,25 +196,29 @@
               },
               "width": {
                 "type": "number",
-                "exclusiveMinimum": 0
+                "exclusiveMinimum": 0,
+                "description": "Conveyor width in metres (for display and clearances). Default 0.56."
               },
               "policy": {
                 "enum": [
                   "wait",
                   "recirculate"
-                ]
+                ],
+                "description": "When the exit a load wants is full: \"wait\" (default) holds it at the end of the track until that exit can take it; \"recirculate\" takes another exit that still leads to its destination, if one can take it now (e.g. round a loop to try again)."
               },
               "exits": {
                 "type": "array",
                 "items": {
                   "type": "string"
-                }
+                },
+                "description": "Ids of the nodes loads can go to at the end of the track (tracks, stations, sinks, inducts, pickups…), in order of preference; a load whose dest is set goes the way that leads there. Without exits, loads stop at the end of the track."
               },
               "style": {
                 "enum": [
                   "roller",
                   "belt"
-                ]
+                ],
+                "description": "How it looks: \"roller\" (default) or \"belt\"."
               },
               "supports": {
                 "enum": [
@@ -216,7 +234,7 @@
                   "alternate",
                   "priority"
                 ],
-                "description": "Where several tracks lead into this one: who goes first when loads wait on two at once. \"alternate\" (default) takes turns by mergeWeight; \"first-come\" keeps the merge for the approach that got there first; \"priority\" lets the higher mergePriority go first."
+                "description": "Where several tracks lead into this one: who goes first when loads wait on two at once. \"alternate\" (default) takes turns by mergeWeight; \"first-come\" keeps the merge for the approach that got there first; \"priority\" lets the higher mergePriority go first. Where this track ends (its exits), a load waits for the exit its destination needs and holds up every load behind it, even when another exit is free; a load with no destination takes the first exit that is up, full or not. To share work between stations, give each station its own short spur (a track a few metres long) off the main track."
               },
               "mergeWeight": {
                 "type": "number",
@@ -227,7 +245,8 @@
                 "type": "number",
                 "description": "Rank at a \"priority\" merge this track leads into; higher goes first. Default 0."
               }
-            }
+            },
+            "description": "A conveyor along a path."
           },
           {
             "type": "object",
@@ -240,11 +259,13 @@
             "additionalProperties": false,
             "properties": {
               "type": {
-                "const": "station"
+                "const": "station",
+                "description": "\"station\"."
               },
               "id": {
                 "type": "string",
-                "minLength": 1
+                "minLength": 1,
+                "description": "Unique id of this node; other nodes name it in output, exits, to and at."
               },
               "position": {
                 "type": "array",
@@ -256,14 +277,16 @@
                 "description": "[x, y, z] in metres, y up"
               },
               "yaw": {
-                "type": "number"
+                "type": "number",
+                "description": "Heading in degrees from +x toward +z (0 = facing +x, 90 = +z). Default 0."
               },
               "capacity": {
                 "type": "integer",
-                "minimum": 1
+                "minimum": 1,
+                "description": "Loads worked on at the same time (people or machine places): a whole number, 1 or more. Default 1."
               },
               "processTime": {
-                "description": "Seconds (or a count): a number, or a distribution object.",
+                "description": "Seconds per load: a number, or a distribution object ({ exp: mean }, { uniform: [min, max] }, …).",
                 "oneOf": [
                   {
                     "type": "number",
@@ -277,7 +300,8 @@
                     "properties": {
                       "const": {
                         "type": "number",
-                        "minimum": 0
+                        "minimum": 0,
+                        "description": "Always this value."
                       }
                     },
                     "additionalProperties": false
@@ -294,7 +318,8 @@
                           "type": "number"
                         },
                         "minItems": 2,
-                        "maxItems": 2
+                        "maxItems": 2,
+                        "description": "[min, max]: any value between, equally likely."
                       }
                     },
                     "additionalProperties": false
@@ -307,7 +332,8 @@
                     "properties": {
                       "exp": {
                         "type": "number",
-                        "minimum": 0
+                        "minimum": 0,
+                        "description": "Mean of an exponential distribution (memoryless; exponential gaps give Poisson arrivals)."
                       }
                     },
                     "additionalProperties": false
@@ -324,7 +350,8 @@
                           "type": "number"
                         },
                         "minItems": 2,
-                        "maxItems": 2
+                        "maxItems": 2,
+                        "description": "[mean, sd]; draws below 0 become 0."
                       }
                     },
                     "additionalProperties": false
@@ -341,7 +368,8 @@
                           "type": "number"
                         },
                         "minItems": 3,
-                        "maxItems": 3
+                        "maxItems": 3,
+                        "description": "[min, mode, max]."
                       }
                     },
                     "additionalProperties": false
@@ -358,7 +386,8 @@
                           "type": "number"
                         },
                         "minItems": 2,
-                        "maxItems": 2
+                        "maxItems": 2,
+                        "description": "[mean, sd] of the value itself (not of its log); mean > 0."
                       }
                     },
                     "additionalProperties": false
@@ -378,7 +407,8 @@
                           },
                           "minItems": 2,
                           "maxItems": 2
-                        }
+                        },
+                        "description": "[[value, weight], …]: one of the values, with chances in proportion to the weights."
                       }
                     },
                     "additionalProperties": false
@@ -479,11 +509,13 @@
                 ]
               },
               "output": {
-                "type": "string"
+                "type": "string",
+                "description": "Id of the node that finished loads go to (usually a track). Without one they are removed from the simulation."
               },
               "slotPitch": {
                 "type": "number",
-                "exclusiveMinimum": 0
+                "exclusiveMinimum": 0,
+                "description": "Spacing between load positions at the station, in metres. Default 0.7."
               },
               "columns": {
                 "type": "integer",
@@ -503,7 +535,8 @@
                   "type": "number"
                 },
                 "minItems": 2,
-                "maxItems": 2
+                "maxItems": 2,
+                "description": "Where the operator stands, [x, z] in metres in the station's own frame. Default: just behind the table, on +x."
               },
               "crew": {
                 "type": "string",
@@ -517,7 +550,8 @@
                 "type": "string",
                 "description": "A skill the crew member must have to work here."
               }
-            }
+            },
+            "description": "A place where loads are worked on for a process time (picking, packing, a machine)."
           },
           {
             "type": "object",
@@ -530,11 +564,13 @@
             "description": "A pool of people who walk to the stations that name it as their crew.",
             "properties": {
               "type": {
-                "const": "crew"
+                "const": "crew",
+                "description": "\"crew\"."
               },
               "id": {
                 "type": "string",
-                "minLength": 1
+                "minLength": 1,
+                "description": "Unique id of this node; other nodes name it in output, exits, to and at."
               },
               "home": {
                 "type": "array",
@@ -548,7 +584,8 @@
               "size": {
                 "type": "integer",
                 "minimum": 1,
-                "maximum": 2000
+                "maximum": 2000,
+                "description": "Number of people: a whole number, 1 to 2000. Default 1."
               },
               "speed": {
                 "type": "number",
@@ -559,10 +596,12 @@
                 "enum": [
                   "manhattan",
                   "straight"
-                ]
+                ],
+                "description": "How walking distance is measured: \"manhattan\" (along aisles, |dx| + |dz|, default) or \"straight\"."
               },
               "returnHome": {
-                "type": "boolean"
+                "type": "boolean",
+                "description": "Walk home when idle (true), or wait where the last task ended (false, the default)."
               },
               "shifts": {
                 "type": "array",
@@ -588,13 +627,16 @@
                 "properties": {
                   "after": {
                     "type": "number",
-                    "exclusiveMinimum": 0
+                    "exclusiveMinimum": 0,
+                    "description": "Seconds of work before a break."
                   },
                   "length": {
                     "type": "number",
-                    "minimum": 0
+                    "minimum": 0,
+                    "description": "Length of the break in seconds."
                   }
-                }
+                },
+                "description": "A break of length seconds once a person has worked after seconds since the last one (taken between tasks)."
               },
               "fatigue": {
                 "type": "number",
@@ -613,13 +655,16 @@
                   "first": {
                     "type": "number",
                     "minimum": 1,
-                    "maximum": 10
+                    "maximum": 10,
+                    "description": "How many times as long the first task takes: 1 to 10."
                   },
                   "halfLife": {
                     "type": "number",
-                    "exclusiveMinimum": 0
+                    "exclusiveMinimum": 0,
+                    "description": "Tasks after which the extra time has halved."
                   }
-                }
+                },
+                "description": "Learning curve: the first task takes first times as long, and the extra halves every halfLife tasks a person does."
               },
               "skills": {
                 "type": "array",
@@ -628,7 +673,8 @@
                   "items": {
                     "type": "string"
                   }
-                }
+                },
+                "description": "Skills of each person, by index: [[\"pick\"], [\"pick\", \"pack\"]]. The list repeats if shorter than the crew. A station with crewSkill only gets people who have it."
               },
               "walkGraph": {
                 "type": "object",
@@ -648,7 +694,8 @@
                       "minItems": 3,
                       "maxItems": 3,
                       "description": "[x, y, z] in metres, y up"
-                    }
+                    },
+                    "description": "Waypoints by id: { \"a\": [x, y, z], … } in metres."
                   },
                   "lanes": {
                     "type": "array",
@@ -659,9 +706,11 @@
                       },
                       "minItems": 2,
                       "maxItems": 2
-                    }
+                    },
+                    "description": "Lanes as [from id, to id], walkable both ways."
                   }
-                }
+                },
+                "description": "Walk only along these waypoints and lanes (instead of straight or manhattan lines)."
               },
               "policy": {
                 "description": "A named decision rule (e.g. \"fleet.nearestLoad\"), or { name, params }. Default: the built-in rule. See docs/policies.md.",
@@ -677,10 +726,12 @@
                     "additionalProperties": false,
                     "properties": {
                       "name": {
-                        "type": "string"
+                        "type": "string",
+                        "description": "Name of a decision rule, e.g. \"fleet.nearestLoad\" (list_policies, docs/policies.md)."
                       },
                       "params": {
-                        "type": "object"
+                        "type": "object",
+                        "description": "The rule's parameters, as docs/policies.md gives them."
                       }
                     }
                   }
@@ -698,11 +749,13 @@
             "additionalProperties": false,
             "properties": {
               "type": {
-                "const": "aisle"
+                "const": "aisle",
+                "description": "\"aisle\"."
               },
               "id": {
                 "type": "string",
-                "minLength": 1
+                "minLength": 1,
+                "description": "Unique id of this node; other nodes name it in output, exits, to and at."
               },
               "position": {
                 "type": "array",
@@ -714,29 +767,34 @@
                 "description": "[x, y, z] in metres, y up"
               },
               "yaw": {
-                "type": "number"
+                "type": "number",
+                "description": "Heading in degrees from +x toward +z (0 = facing +x, 90 = +z). Default 0."
               },
               "levels": {
                 "type": "integer",
                 "minimum": 1,
-                "maximum": 200
+                "maximum": 200,
+                "description": "Storage levels, each with its own shuttle: 1 to 200. Default 8."
               },
               "bays": {
                 "type": "integer",
                 "minimum": 1,
-                "maximum": 5000
+                "maximum": 5000,
+                "description": "Bays along the aisle, per side: 1 to 5000. Default 20."
               },
               "depth": {
                 "enum": [
                   1,
                   2
-                ]
+                ],
+                "description": "Loads per bay per side: 1 (single-deep) or 2 (double-deep). Default 1."
               },
               "lifts": {
                 "enum": [
                   1,
                   2
-                ]
+                ],
+                "description": "1 lift serving both directions, or 2 (one inbound, one outbound). Default 1."
               },
               "liftLoads": {
                 "type": "integer",
@@ -744,16 +802,20 @@
                 "description": "Loads per lift trip (load-handling devices × loads each). Default 1."
               },
               "bayPitch": {
-                "type": "number"
+                "type": "number",
+                "description": "Bay length along the aisle in metres. Default 0.75."
               },
               "levelHeight": {
-                "type": "number"
+                "type": "number",
+                "description": "Vertical distance between levels in metres. Default 0.5."
               },
               "firstLevel": {
-                "type": "number"
+                "type": "number",
+                "description": "Height of level 0 in metres. Default 0.6."
               },
               "transferHeight": {
-                "type": "number"
+                "type": "number",
+                "description": "Height of the infeed and outfeed conveyors at the front, in metres. Default 0.8."
               },
               "slotDepth": {
                 "type": "number",
@@ -780,33 +842,42 @@
                 "additionalProperties": false,
                 "properties": {
                   "speed": {
-                    "type": "number"
+                    "type": "number",
+                    "description": "Top speed in m/s. Default 2."
                   },
                   "accel": {
-                    "type": "number"
+                    "type": "number",
+                    "description": "Acceleration and deceleration in m/s². Default 2."
                   },
                   "handlingTime": {
-                    "type": "number"
+                    "type": "number",
+                    "description": "Seconds to take or set down a load. Default 3."
                   }
-                }
+                },
+                "description": "Shuttle motion and handling, per level."
               },
               "lift": {
                 "type": "object",
                 "additionalProperties": false,
                 "properties": {
                   "speed": {
-                    "type": "number"
+                    "type": "number",
+                    "description": "Top speed in m/s. Default 3."
                   },
                   "accel": {
-                    "type": "number"
+                    "type": "number",
+                    "description": "Acceleration and deceleration in m/s². Default 2."
                   },
                   "handlingTime": {
-                    "type": "number"
+                    "type": "number",
+                    "description": "Seconds to take or set down a load. Default 1.5."
                   }
-                }
+                },
+                "description": "Lift motion and handling."
               },
               "output": {
-                "type": "string"
+                "type": "string",
+                "description": "Id of the node retrieved loads go to (usually a track)."
               },
               "fill": {
                 "type": "object",
@@ -814,35 +885,42 @@
                 "properties": {
                   "count": {
                     "type": "integer",
-                    "minimum": 0
+                    "minimum": 0,
+                    "description": "Loads to store at the start."
                   },
                   "share": {
                     "type": "number",
                     "minimum": 0,
-                    "maximum": 1
+                    "maximum": 1,
+                    "description": "Share of the storage positions to fill at the start, 0 to 1."
                   },
                   "skus": {
                     "type": "integer",
-                    "minimum": 1
+                    "minimum": 1,
+                    "description": "Number of SKUs the stock is spread over, each one at least once before any twice; each load gets data.sku. Default: one SKU per load."
                   },
                   "load": {
                     "type": "object",
                     "additionalProperties": false,
                     "properties": {
                       "kind": {
-                        "type": "string"
+                        "type": "string",
+                        "description": "Free-form category, e.g. \"tote\", \"carton\", \"pallet\". Default \"load\"."
                       },
                       "length": {
                         "type": "number",
-                        "exclusiveMinimum": 0
+                        "exclusiveMinimum": 0,
+                        "description": "Length along the direction of travel, in metres. Default 0.6."
                       },
                       "width": {
                         "type": "number",
-                        "exclusiveMinimum": 0
+                        "exclusiveMinimum": 0,
+                        "description": "Width across the direction of travel, in metres. Default 0.4."
                       },
                       "height": {
                         "type": "number",
-                        "exclusiveMinimum": 0
+                        "exclusiveMinimum": 0,
+                        "description": "Height in metres. Default 0.3."
                       },
                       "dest": {
                         "oneOf": [
@@ -868,14 +946,18 @@
                           {
                             "type": "number"
                           }
-                        ]
+                        ],
+                        "description": "\"#rrggbb\", or a number 0xRRGGBB."
                       },
                       "data": {
-                        "type": "object"
+                        "type": "object",
+                        "description": "Free-form data carried by each load (e.g. { sku: \"A1\" }), copied to every load made."
                       }
-                    }
+                    },
+                    "description": "What the stored loads look like. Default kind \"tote\"."
                   }
-                }
+                },
+                "description": "Stock at the start: count loads, or a share of the storage positions, spread over skus SKUs."
               },
               "policy": {
                 "description": "A named decision rule (e.g. \"fleet.nearestLoad\"), or { name, params }. Default: the built-in rule. See docs/policies.md.",
@@ -891,16 +973,19 @@
                     "additionalProperties": false,
                     "properties": {
                       "name": {
-                        "type": "string"
+                        "type": "string",
+                        "description": "Name of a decision rule, e.g. \"fleet.nearestLoad\" (list_policies, docs/policies.md)."
                       },
                       "params": {
-                        "type": "object"
+                        "type": "object",
+                        "description": "The rule's parameters, as docs/policies.md gives them."
                       }
                     }
                   }
                 ]
               }
-            }
+            },
+            "description": "An automated storage aisle: racks on both sides, a shuttle per level and a lift at the front."
           },
           {
             "type": "object",
@@ -912,17 +997,20 @@
             "additionalProperties": false,
             "properties": {
               "type": {
-                "const": "source"
+                "const": "source",
+                "description": "\"source\"."
               },
               "id": {
                 "type": "string",
-                "minLength": 1
+                "minLength": 1,
+                "description": "Unique id of this node; other nodes name it in output, exits, to and at."
               },
               "output": {
-                "type": "string"
+                "type": "string",
+                "description": "Id of the node new loads are put on (usually the start of a track). Required."
               },
               "interval": {
-                "description": "Seconds (or a count): a number, or a distribution object.",
+                "description": "Seconds between arrivals: a number, or a distribution object ({ exp: mean }, { uniform: [min, max] }, …). Give this or rate.",
                 "oneOf": [
                   {
                     "type": "number",
@@ -936,7 +1024,8 @@
                     "properties": {
                       "const": {
                         "type": "number",
-                        "minimum": 0
+                        "minimum": 0,
+                        "description": "Always this value."
                       }
                     },
                     "additionalProperties": false
@@ -953,7 +1042,8 @@
                           "type": "number"
                         },
                         "minItems": 2,
-                        "maxItems": 2
+                        "maxItems": 2,
+                        "description": "[min, max]: any value between, equally likely."
                       }
                     },
                     "additionalProperties": false
@@ -966,7 +1056,8 @@
                     "properties": {
                       "exp": {
                         "type": "number",
-                        "minimum": 0
+                        "minimum": 0,
+                        "description": "Mean of an exponential distribution (memoryless; exponential gaps give Poisson arrivals)."
                       }
                     },
                     "additionalProperties": false
@@ -983,7 +1074,8 @@
                           "type": "number"
                         },
                         "minItems": 2,
-                        "maxItems": 2
+                        "maxItems": 2,
+                        "description": "[mean, sd]; draws below 0 become 0."
                       }
                     },
                     "additionalProperties": false
@@ -1000,7 +1092,8 @@
                           "type": "number"
                         },
                         "minItems": 3,
-                        "maxItems": 3
+                        "maxItems": 3,
+                        "description": "[min, mode, max]."
                       }
                     },
                     "additionalProperties": false
@@ -1017,7 +1110,8 @@
                           "type": "number"
                         },
                         "minItems": 2,
-                        "maxItems": 2
+                        "maxItems": 2,
+                        "description": "[mean, sd] of the value itself (not of its log); mean > 0."
                       }
                     },
                     "additionalProperties": false
@@ -1037,7 +1131,8 @@
                           },
                           "minItems": 2,
                           "maxItems": 2
-                        }
+                        },
+                        "description": "[[value, weight], …]: one of the values, with chances in proportion to the weights."
                       }
                     },
                     "additionalProperties": false
@@ -1160,26 +1255,31 @@
               },
               "limit": {
                 "type": "integer",
-                "minimum": 1
+                "minimum": 1,
+                "description": "Stop after this many loads: a whole number, 1 or more. Default: no limit."
               },
               "load": {
                 "type": "object",
                 "additionalProperties": false,
                 "properties": {
                   "kind": {
-                    "type": "string"
+                    "type": "string",
+                    "description": "Free-form category, e.g. \"tote\", \"carton\", \"pallet\". Default \"load\"."
                   },
                   "length": {
                     "type": "number",
-                    "exclusiveMinimum": 0
+                    "exclusiveMinimum": 0,
+                    "description": "Length along the direction of travel, in metres. Default 0.6."
                   },
                   "width": {
                     "type": "number",
-                    "exclusiveMinimum": 0
+                    "exclusiveMinimum": 0,
+                    "description": "Width across the direction of travel, in metres. Default 0.4."
                   },
                   "height": {
                     "type": "number",
-                    "exclusiveMinimum": 0
+                    "exclusiveMinimum": 0,
+                    "description": "Height in metres. Default 0.3."
                   },
                   "dest": {
                     "oneOf": [
@@ -1205,14 +1305,18 @@
                       {
                         "type": "number"
                       }
-                    ]
+                    ],
+                    "description": "\"#rrggbb\", or a number 0xRRGGBB."
                   },
                   "data": {
-                    "type": "object"
+                    "type": "object",
+                    "description": "Free-form data carried by each load (e.g. { sku: \"A1\" }), copied to every load made."
                   }
-                }
+                },
+                "description": "What the loads look like and where they go (dest)."
               }
-            }
+            },
+            "description": "Makes new loads and puts them on its output."
           },
           {
             "type": "object",
@@ -1223,11 +1327,13 @@
             "additionalProperties": false,
             "properties": {
               "type": {
-                "const": "sink"
+                "const": "sink",
+                "description": "\"sink\"."
               },
               "id": {
                 "type": "string",
-                "minLength": 1
+                "minLength": 1,
+                "description": "Unique id of this node; other nodes name it in output, exits, to and at."
               },
               "position": {
                 "type": "array",
@@ -1238,7 +1344,8 @@
                 "maxItems": 3,
                 "description": "[x, y, z] in metres, y up"
               }
-            }
+            },
+            "description": "Takes loads out of the system and counts them (<id>.consumed, time in system <id>.timeInSystem)."
           },
           {
             "type": "object",
@@ -1253,11 +1360,13 @@
             "additionalProperties": false,
             "properties": {
               "type": {
-                "const": "sorter"
+                "const": "sorter",
+                "description": "\"sorter\"."
               },
               "id": {
                 "type": "string",
-                "minLength": 1
+                "minLength": 1,
+                "description": "Unique id of this node; other nodes name it in output, exits, to and at."
               },
               "path": {
                 "type": "object",
@@ -1277,7 +1386,8 @@
                     "description": "[x, y, z] in metres, y up"
                   },
                   "heading": {
-                    "type": "number"
+                    "type": "number",
+                    "description": "Initial direction in degrees, in the floor plane, from +x toward +z: 0 = +x, 90 = +z, 180 = −x, 270 (or −90) = −z. Default 0."
                   },
                   "segments": {
                     "type": "array",
@@ -1291,7 +1401,8 @@
                           "properties": {
                             "straight": {
                               "type": "number",
-                              "exclusiveMinimum": 0
+                              "exclusiveMinimum": 0,
+                              "description": "Length in metres, straight ahead."
                             }
                           },
                           "additionalProperties": false
@@ -1352,32 +1463,39 @@
                         }
                       ]
                     },
-                    "minItems": 1
+                    "minItems": 1,
+                    "description": "Pieces in order: { straight: metres }, { arc: [radius m, degrees, rise m?] } (positive degrees turn toward +z from +x, i.e. clockwise seen from above), { climb: [length m, rise m] } or { to: [x, y, z] }."
                   }
-                }
+                },
+                "description": "The loop the carriers run on; its end must meet its start. Distances along it (inducts' and chutes' at) are measured from its start."
               },
               "carriers": {
                 "type": "integer",
                 "minimum": 1,
-                "maximum": 20000
+                "maximum": 20000,
+                "description": "Number of carriers (trays or cross-belt cells), evenly spaced, at least 0.3 m apart. Default: one per pitch metres."
               },
               "pitch": {
                 "type": "number",
-                "exclusiveMinimum": 0
+                "exclusiveMinimum": 0,
+                "description": "Carrier spacing in metres when carriers is not given. Default 1.0."
               },
               "speed": {
                 "type": "number",
-                "exclusiveMinimum": 0
+                "exclusiveMinimum": 0,
+                "description": "Loop speed in m/s. Default 2.0."
               },
               "style": {
                 "enum": [
                   "tilt-tray",
                   "cross-belt"
-                ]
+                ],
+                "description": "How carriers look and discharge: \"tilt-tray\" (default) or \"cross-belt\"."
               },
               "maxLaps": {
                 "type": "integer",
-                "minimum": 1
+                "minimum": 1,
+                "description": "Laps a load may make before it goes to the reject chute (if there is one). Default 3."
               },
               "inducts": {
                 "type": "array",
@@ -1392,15 +1510,18 @@
                   "properties": {
                     "id": {
                       "type": "string",
-                      "minLength": 1
+                      "minLength": 1,
+                      "description": "Node id of the induct, for the track that feeds it."
                     },
                     "at": {
                       "type": "number",
-                      "minimum": 0
+                      "minimum": 0,
+                      "description": "Distance along the loop, in metres from its start."
                     },
                     "capacity": {
                       "type": "integer",
-                      "minimum": 1
+                      "minimum": 1,
+                      "description": "Loads that can wait at the induct. Default 1."
                     },
                     "place": {
                       "type": "array",
@@ -1408,10 +1529,12 @@
                         "type": "number"
                       },
                       "minItems": 2,
-                      "maxItems": 2
+                      "maxItems": 2,
+                      "description": "[dx, dz] offset in metres from the induct point where waiting loads stand (e.g. the end of the feed track). Default: on the loop."
                     }
                   }
-                }
+                },
+                "description": "Where loads are put onto carriers. Each induct is a node id that a track leads into."
               },
               "chutes": {
                 "type": "array",
@@ -1426,16 +1549,20 @@
                   "properties": {
                     "at": {
                       "type": "number",
-                      "minimum": 0
+                      "minimum": 0,
+                      "description": "Distance along the loop, in metres from its start."
                     },
                     "to": {
-                      "type": "string"
+                      "type": "string",
+                      "description": "Id of the node discharged loads go to (usually a short track leading away)."
                     },
                     "reject": {
-                      "type": "boolean"
+                      "type": "boolean",
+                      "description": "Loads that make maxLaps laps, or have no reachable chute, go here. Default false."
                     }
                   }
-                }
+                },
+                "description": "Where loads leave the loop."
               },
               "policy": {
                 "description": "A named decision rule (e.g. \"fleet.nearestLoad\"), or { name, params }. Default: the built-in rule. See docs/policies.md.",
@@ -1451,10 +1578,12 @@
                     "additionalProperties": false,
                     "properties": {
                       "name": {
-                        "type": "string"
+                        "type": "string",
+                        "description": "Name of a decision rule, e.g. \"fleet.nearestLoad\" (list_policies, docs/policies.md)."
                       },
                       "params": {
-                        "type": "object"
+                        "type": "object",
+                        "description": "The rule's parameters, as docs/policies.md gives them."
                       }
                     }
                   }
@@ -1473,11 +1602,13 @@
             "additionalProperties": false,
             "properties": {
               "type": {
-                "const": "workstation"
+                "const": "workstation",
+                "description": "\"workstation\"."
               },
               "id": {
                 "type": "string",
-                "minLength": 1
+                "minLength": 1,
+                "description": "Unique id of this node; other nodes name it in output, exits, to and at."
               },
               "position": {
                 "type": "array",
@@ -1489,11 +1620,13 @@
                 "description": "[x, y, z] in metres, y up"
               },
               "yaw": {
-                "type": "number"
+                "type": "number",
+                "description": "Heading in degrees from +x toward +z (0 = facing +x, 90 = +z). Default 0."
               },
               "orderPorts": {
                 "type": "integer",
-                "minimum": 1
+                "minimum": 1,
+                "description": "Order positions (a put wall holds several). Default 1."
               },
               "holdSource": {
                 "type": "boolean",
@@ -1506,10 +1639,11 @@
               },
               "sourcePorts": {
                 "type": "integer",
-                "minimum": 1
+                "minimum": 1,
+                "description": "Source loads that can wait at the station, including the one being picked from. Default 1."
               },
               "pickTime": {
-                "description": "Seconds (or a count): a number, or a distribution object.",
+                "description": "Seconds per unit picked: a number, or a distribution object ({ exp: mean }, { uniform: [min, max] }, …). Default 4.",
                 "oneOf": [
                   {
                     "type": "number",
@@ -1523,7 +1657,8 @@
                     "properties": {
                       "const": {
                         "type": "number",
-                        "minimum": 0
+                        "minimum": 0,
+                        "description": "Always this value."
                       }
                     },
                     "additionalProperties": false
@@ -1540,7 +1675,8 @@
                           "type": "number"
                         },
                         "minItems": 2,
-                        "maxItems": 2
+                        "maxItems": 2,
+                        "description": "[min, max]: any value between, equally likely."
                       }
                     },
                     "additionalProperties": false
@@ -1553,7 +1689,8 @@
                     "properties": {
                       "exp": {
                         "type": "number",
-                        "minimum": 0
+                        "minimum": 0,
+                        "description": "Mean of an exponential distribution (memoryless; exponential gaps give Poisson arrivals)."
                       }
                     },
                     "additionalProperties": false
@@ -1570,7 +1707,8 @@
                           "type": "number"
                         },
                         "minItems": 2,
-                        "maxItems": 2
+                        "maxItems": 2,
+                        "description": "[mean, sd]; draws below 0 become 0."
                       }
                     },
                     "additionalProperties": false
@@ -1587,7 +1725,8 @@
                           "type": "number"
                         },
                         "minItems": 3,
-                        "maxItems": 3
+                        "maxItems": 3,
+                        "description": "[min, mode, max]."
                       }
                     },
                     "additionalProperties": false
@@ -1604,7 +1743,8 @@
                           "type": "number"
                         },
                         "minItems": 2,
-                        "maxItems": 2
+                        "maxItems": 2,
+                        "description": "[mean, sd] of the value itself (not of its log); mean > 0."
                       }
                     },
                     "additionalProperties": false
@@ -1624,7 +1764,8 @@
                           },
                           "minItems": 2,
                           "maxItems": 2
-                        }
+                        },
+                        "description": "[[value, weight], …]: one of the values, with chances in proportion to the weights."
                       }
                     },
                     "additionalProperties": false
@@ -1725,16 +1866,19 @@
                 ]
               },
               "sourceOutput": {
-                "type": "string"
+                "type": "string",
+                "description": "Id of the node source loads go to when nothing more is picked from them. Without one they are removed."
               },
               "orderOutput": {
-                "type": "string"
+                "type": "string",
+                "description": "Id of the node complete order loads go to. Without one they are removed."
               },
               "operator": {
                 "enum": [
                   "human",
                   "robot"
-                ]
+                ],
+                "description": "Who picks, for display: \"human\" (default) or \"robot\"."
               },
               "operatorAt": {
                 "type": "array",
@@ -1742,13 +1886,14 @@
                   "type": "number"
                 },
                 "minItems": 2,
-                "maxItems": 2
+                "maxItems": 2,
+                "description": "Where the operator (or robot) stands, [x, z] in metres in the station's own frame. Default [0.95, 0] ([0.75, 0] for a robot)."
               }
             }
           },
           {
             "type": "object",
-            "description": "Mobile robots on a waypoint graph. Pickups are node ids that tracks lead into. A vehicle reserves the next waypoint before it drives there, so the whole lane between two waypoints holds one vehicle at a time: put waypoints every few metres along lanes that vehicles share (following or passing each other), not one lane end to end, and give idle vehicles homes off the through lanes so that they do not stand in the way.",
+            "description": "Mobile robots on a waypoint graph. Pickups are node ids that tracks lead into. A vehicle reserves the next waypoint before it drives there, so the whole lane between two waypoints holds one vehicle at a time: put waypoints every few metres along lanes that vehicles share (following or passing each other), not one lane end to end, and give idle vehicles homes off the through lanes so that they do not stand in the way. Lanes are two-way unless marked [from, to, \"one-way\"], and vehicles going opposite ways on a two-way lane meet head-on; for vehicles that pass each other, use a loop of one-way lanes.",
             "required": [
               "type",
               "id",
@@ -1761,41 +1906,49 @@
             "additionalProperties": false,
             "properties": {
               "type": {
-                "const": "fleet"
+                "const": "fleet",
+                "description": "\"fleet\"."
               },
               "id": {
                 "type": "string",
-                "minLength": 1
+                "minLength": 1,
+                "description": "Unique id of this node; other nodes name it in output, exits, to and at."
               },
               "kind": {
                 "enum": [
                   "amr",
                   "agv",
                   "forklift"
-                ]
+                ],
+                "description": "How vehicles look: \"amr\" (default), \"agv\" or \"forklift\"."
               },
               "vehicles": {
                 "type": "integer",
                 "minimum": 1,
-                "maximum": 2000
+                "maximum": 2000,
+                "description": "Number of vehicles: 1 to 2000."
               },
               "speed": {
                 "type": "number",
-                "exclusiveMinimum": 0
+                "exclusiveMinimum": 0,
+                "description": "Travel speed in m/s. Default 1.5."
               },
               "handlingTime": {
                 "type": "number",
-                "minimum": 0
+                "minimum": 0,
+                "description": "Seconds to pick up or set down a load. Default 4."
               },
               "patience": {
                 "type": "number",
-                "minimum": 0
+                "minimum": 0,
+                "description": "Seconds a vehicle waits for a blocked waypoint before it tries another route. Default 8."
               },
               "traffic": {
                 "enum": [
                   "reserve",
                   "pibt"
-                ]
+                ],
+                "description": "Traffic control: \"reserve\" (default; each vehicle reserves its next waypoint) or \"pibt\" (a central planner, for dense fleets on grids)."
               },
               "waypoints": {
                 "type": "object",
@@ -1807,7 +1960,8 @@
                   "minItems": 3,
                   "maxItems": 3,
                   "description": "[x, y, z] in metres, y up"
-                }
+                },
+                "description": "Waypoints by id: { \"a\": [x, y, z], … } in metres. Vehicles drive between them along lanes."
               },
               "lanes": {
                 "type": "array",
@@ -1827,13 +1981,15 @@
                       "const": "one-way"
                     }
                   ]
-                }
+                },
+                "description": "[from id, to id] usable both ways, or [from id, to id, \"one-way\"]."
               },
               "homes": {
                 "type": "array",
                 "items": {
                   "type": "string"
-                }
+                },
+                "description": "Waypoint ids where vehicles start (each on its own waypoint: the homes first, then the others) and park when idle. Default: the first waypoints, one per vehicle."
               },
               "pickups": {
                 "type": "array",
@@ -1848,14 +2004,17 @@
                   "properties": {
                     "id": {
                       "type": "string",
-                      "minLength": 1
+                      "minLength": 1,
+                      "description": "Node id of the pickup, for the track that feeds it."
                     },
                     "at": {
-                      "type": "string"
+                      "type": "string",
+                      "description": "Waypoint id where vehicles collect loads."
                     },
                     "capacity": {
                       "type": "integer",
-                      "minimum": 1
+                      "minimum": 1,
+                      "description": "Loads that can wait here. Default 4."
                     },
                     "place": {
                       "type": "array",
@@ -1863,13 +2022,16 @@
                         "type": "number"
                       },
                       "minItems": 2,
-                      "maxItems": 2
+                      "maxItems": 2,
+                      "description": "[dx, dz] offset in metres from the waypoint where the first waiting load stands. Default [0, 0]."
                     },
                     "queueHeading": {
-                      "type": "number"
+                      "type": "number",
+                      "description": "Direction in degrees in the floor plane (0 = +x, 90 = +z) in which further waiting loads queue away from place. Default: along −x."
                     }
                   }
-                }
+                },
+                "description": "Where vehicles collect loads. Each pickup is a node id that a track leads into."
               },
               "dropoffs": {
                 "type": "array",
@@ -1885,13 +2047,16 @@
                   "properties": {
                     "id": {
                       "type": "string",
-                      "minLength": 1
+                      "minLength": 1,
+                      "description": "Id of the dropoff."
                     },
                     "at": {
-                      "type": "string"
+                      "type": "string",
+                      "description": "Waypoint id where vehicles set loads down."
                     },
                     "output": {
-                      "type": "string"
+                      "type": "string",
+                      "description": "Id of the node loads go to from here."
                     },
                     "place": {
                       "type": "array",
@@ -1899,22 +2064,27 @@
                         "type": "number"
                       },
                       "minItems": 2,
-                      "maxItems": 2
+                      "maxItems": 2,
+                      "description": "[dx, dz] offset in metres from the waypoint where loads are set down. Default [0, 0]."
                     }
                   }
-                }
+                },
+                "description": "Where vehicles set loads down, and where the loads go from there."
               },
               "carry": {
                 "type": "object",
                 "additionalProperties": false,
                 "properties": {
                   "ahead": {
-                    "type": "number"
+                    "type": "number",
+                    "description": "Metres in front of the vehicle position. Default 1.1 for a forklift, else 0."
                   },
                   "height": {
-                    "type": "number"
+                    "type": "number",
+                    "description": "Metres above the floor. Default 0.15 for a forklift, else 0.38."
                   }
-                }
+                },
+                "description": "Where a carried load sits on the vehicle."
               },
               "policy": {
                 "description": "A named decision rule (e.g. \"fleet.nearestLoad\"), or { name, params }. Default: the built-in rule. See docs/policies.md.",
@@ -1930,10 +2100,12 @@
                     "additionalProperties": false,
                     "properties": {
                       "name": {
-                        "type": "string"
+                        "type": "string",
+                        "description": "Name of a decision rule, e.g. \"fleet.nearestLoad\" (list_policies, docs/policies.md)."
                       },
                       "params": {
-                        "type": "object"
+                        "type": "object",
+                        "description": "The rule's parameters, as docs/policies.md gives them."
                       }
                     }
                   }
@@ -1951,11 +2123,13 @@
             "additionalProperties": false,
             "properties": {
               "type": {
-                "const": "palletizer"
+                "const": "palletizer",
+                "description": "\"palletizer\"."
               },
               "id": {
                 "type": "string",
-                "minLength": 1
+                "minLength": 1,
+                "description": "Unique id of this node; other nodes name it in output, exits, to and at."
               },
               "position": {
                 "type": "array",
@@ -1967,41 +2141,50 @@
                 "description": "[x, y, z] in metres, y up"
               },
               "yaw": {
-                "type": "number"
+                "type": "number",
+                "description": "Heading in degrees from +x toward +z (0 = facing +x, 90 = +z). Default 0."
               },
               "perLayer": {
                 "type": "integer",
-                "minimum": 1
+                "minimum": 1,
+                "description": "Cases per layer: a whole number, 1 or more. Default 4."
               },
               "layers": {
                 "type": "integer",
-                "minimum": 1
+                "minimum": 1,
+                "description": "Layers per pallet: a whole number, 1 or more. Default 3."
               },
               "cycleTime": {
                 "type": "number",
-                "minimum": 0
+                "minimum": 0,
+                "description": "Seconds to place one case. Default 6."
               },
               "output": {
-                "type": "string"
+                "type": "string",
+                "description": "Id of the node finished pallets go to. Without one they are removed."
               },
               "pallet": {
                 "type": "object",
                 "additionalProperties": false,
                 "properties": {
                   "kind": {
-                    "type": "string"
+                    "type": "string",
+                    "description": "Free-form category, e.g. \"tote\", \"carton\", \"pallet\". Default \"load\"."
                   },
                   "length": {
                     "type": "number",
-                    "exclusiveMinimum": 0
+                    "exclusiveMinimum": 0,
+                    "description": "Length along the direction of travel, in metres. Default 0.6."
                   },
                   "width": {
                     "type": "number",
-                    "exclusiveMinimum": 0
+                    "exclusiveMinimum": 0,
+                    "description": "Width across the direction of travel, in metres. Default 0.4."
                   },
                   "height": {
                     "type": "number",
-                    "exclusiveMinimum": 0
+                    "exclusiveMinimum": 0,
+                    "description": "Height in metres. Default 0.3."
                   },
                   "dest": {
                     "oneOf": [
@@ -2027,12 +2210,15 @@
                       {
                         "type": "number"
                       }
-                    ]
+                    ],
+                    "description": "\"#rrggbb\", or a number 0xRRGGBB."
                   },
                   "data": {
-                    "type": "object"
+                    "type": "object",
+                    "description": "Free-form data carried by each load (e.g. { sku: \"A1\" }), copied to every load made."
                   }
-                }
+                },
+                "description": "What the pallet looks like. Default: kind \"pallet\", 1.2 × 0.8 m."
               },
               "overhang": {
                 "enum": [
@@ -2041,7 +2227,8 @@
                 ],
                 "description": "A case bigger than the pallet: stack it anyway with a warning (default), or refuse it."
               }
-            }
+            },
+            "description": "Stacks cases into pallets."
           },
           {
             "type": "object",
@@ -2053,11 +2240,13 @@
             "additionalProperties": false,
             "properties": {
               "type": {
-                "const": "depalletizer"
+                "const": "depalletizer",
+                "description": "\"depalletizer\"."
               },
               "id": {
                 "type": "string",
-                "minLength": 1
+                "minLength": 1,
+                "description": "Unique id of this node; other nodes name it in output, exits, to and at."
               },
               "position": {
                 "type": "array",
@@ -2069,34 +2258,41 @@
                 "description": "[x, y, z] in metres, y up"
               },
               "yaw": {
-                "type": "number"
+                "type": "number",
+                "description": "Heading in degrees from +x toward +z (0 = facing +x, 90 = +z). Default 0."
               },
               "cycleTime": {
                 "type": "number",
-                "minimum": 0
+                "minimum": 0,
+                "description": "Seconds to take off one case. Default 5."
               },
               "cases": {
                 "type": "integer",
-                "minimum": 1
+                "minimum": 1,
+                "description": "Cases per pallet when the pallet doesn't say (data.cases). Default 12."
               },
               "case": {
                 "type": "object",
                 "additionalProperties": false,
                 "properties": {
                   "kind": {
-                    "type": "string"
+                    "type": "string",
+                    "description": "Free-form category, e.g. \"tote\", \"carton\", \"pallet\". Default \"load\"."
                   },
                   "length": {
                     "type": "number",
-                    "exclusiveMinimum": 0
+                    "exclusiveMinimum": 0,
+                    "description": "Length along the direction of travel, in metres. Default 0.6."
                   },
                   "width": {
                     "type": "number",
-                    "exclusiveMinimum": 0
+                    "exclusiveMinimum": 0,
+                    "description": "Width across the direction of travel, in metres. Default 0.4."
                   },
                   "height": {
                     "type": "number",
-                    "exclusiveMinimum": 0
+                    "exclusiveMinimum": 0,
+                    "description": "Height in metres. Default 0.3."
                   },
                   "dest": {
                     "oneOf": [
@@ -2122,20 +2318,26 @@
                       {
                         "type": "number"
                       }
-                    ]
+                    ],
+                    "description": "\"#rrggbb\", or a number 0xRRGGBB."
                   },
                   "data": {
-                    "type": "object"
+                    "type": "object",
+                    "description": "Free-form data carried by each load (e.g. { sku: \"A1\" }), copied to every load made."
                   }
-                }
+                },
+                "description": "What the cases look like. Default: kind \"case\", 0.4 × 0.3 × 0.25 m."
               },
               "output": {
-                "type": "string"
+                "type": "string",
+                "description": "Id of the node cases go to. Without one they are removed."
               },
               "palletOutput": {
-                "type": "string"
+                "type": "string",
+                "description": "Id of the node empty pallets go to. Without one they are removed."
               }
-            }
+            },
+            "description": "Takes cases off pallets."
           },
           {
             "type": "object",
@@ -2150,11 +2352,13 @@
             "additionalProperties": false,
             "properties": {
               "type": {
-                "const": "dock"
+                "const": "dock",
+                "description": "\"dock\"."
               },
               "id": {
                 "type": "string",
-                "minLength": 1
+                "minLength": 1,
+                "description": "Unique id of this node; other nodes name it in output, exits, to and at."
               },
               "position": {
                 "type": "array",
@@ -2166,16 +2370,18 @@
                 "description": "[x, y, z] in metres, y up"
               },
               "yaw": {
-                "type": "number"
+                "type": "number",
+                "description": "Heading in degrees from +x toward +z (0 = facing +x, 90 = +z). Default 0."
               },
               "mode": {
                 "enum": [
                   "inbound",
                   "outbound"
-                ]
+                ],
+                "description": "\"inbound\": trucks arrive full and are unloaded onto output; \"outbound\": trucks arrive empty and are loaded."
               },
               "interval": {
-                "description": "Seconds (or a count): a number, or a distribution object.",
+                "description": "Seconds between truck arrivals: a number, or a distribution object ({ exp: mean }, { uniform: [min, max] }, …).",
                 "oneOf": [
                   {
                     "type": "number",
@@ -2189,7 +2395,8 @@
                     "properties": {
                       "const": {
                         "type": "number",
-                        "minimum": 0
+                        "minimum": 0,
+                        "description": "Always this value."
                       }
                     },
                     "additionalProperties": false
@@ -2206,7 +2413,8 @@
                           "type": "number"
                         },
                         "minItems": 2,
-                        "maxItems": 2
+                        "maxItems": 2,
+                        "description": "[min, max]: any value between, equally likely."
                       }
                     },
                     "additionalProperties": false
@@ -2219,7 +2427,8 @@
                     "properties": {
                       "exp": {
                         "type": "number",
-                        "minimum": 0
+                        "minimum": 0,
+                        "description": "Mean of an exponential distribution (memoryless; exponential gaps give Poisson arrivals)."
                       }
                     },
                     "additionalProperties": false
@@ -2236,7 +2445,8 @@
                           "type": "number"
                         },
                         "minItems": 2,
-                        "maxItems": 2
+                        "maxItems": 2,
+                        "description": "[mean, sd]; draws below 0 become 0."
                       }
                     },
                     "additionalProperties": false
@@ -2253,7 +2463,8 @@
                           "type": "number"
                         },
                         "minItems": 3,
-                        "maxItems": 3
+                        "maxItems": 3,
+                        "description": "[min, mode, max]."
                       }
                     },
                     "additionalProperties": false
@@ -2270,7 +2481,8 @@
                           "type": "number"
                         },
                         "minItems": 2,
-                        "maxItems": 2
+                        "maxItems": 2,
+                        "description": "[mean, sd] of the value itself (not of its log); mean > 0."
                       }
                     },
                     "additionalProperties": false
@@ -2290,7 +2502,8 @@
                           },
                           "minItems": 2,
                           "maxItems": 2
-                        }
+                        },
+                        "description": "[[value, weight], …]: one of the values, with chances in proportion to the weights."
                       }
                     },
                     "additionalProperties": false
@@ -2392,11 +2605,13 @@
               },
               "firstAt": {
                 "type": "number",
-                "minimum": 0
+                "minimum": 0,
+                "description": "Time of the first truck, in seconds from the start. Default 0."
               },
               "capacity": {
                 "type": "integer",
-                "minimum": 1
+                "minimum": 1,
+                "description": "Loads per truck. Default 26 (pallets in a 13.6 m trailer); never more than fit in the trailer."
               },
               "trailer": {
                 "type": "object",
@@ -2404,40 +2619,49 @@
                 "properties": {
                   "length": {
                     "type": "number",
-                    "exclusiveMinimum": 0
+                    "exclusiveMinimum": 0,
+                    "description": "Inside length in metres. Default 13.6."
                   },
                   "width": {
                     "type": "number",
-                    "exclusiveMinimum": 0
+                    "exclusiveMinimum": 0,
+                    "description": "Inside width in metres. Default 2.45."
                   },
                   "height": {
                     "type": "number",
-                    "exclusiveMinimum": 0
+                    "exclusiveMinimum": 0,
+                    "description": "Inside height in metres. Default 2.6."
                   }
-                }
+                },
+                "description": "Inside of the trailer in metres. Default 13.6 × 2.45 × 2.6."
               },
               "handlingTime": {
                 "type": "number",
-                "minimum": 0
+                "minimum": 0,
+                "description": "Inbound: seconds to unload one load. Default 60."
               },
               "load": {
                 "type": "object",
                 "additionalProperties": false,
                 "properties": {
                   "kind": {
-                    "type": "string"
+                    "type": "string",
+                    "description": "Free-form category, e.g. \"tote\", \"carton\", \"pallet\". Default \"load\"."
                   },
                   "length": {
                     "type": "number",
-                    "exclusiveMinimum": 0
+                    "exclusiveMinimum": 0,
+                    "description": "Length along the direction of travel, in metres. Default 0.6."
                   },
                   "width": {
                     "type": "number",
-                    "exclusiveMinimum": 0
+                    "exclusiveMinimum": 0,
+                    "description": "Width across the direction of travel, in metres. Default 0.4."
                   },
                   "height": {
                     "type": "number",
-                    "exclusiveMinimum": 0
+                    "exclusiveMinimum": 0,
+                    "description": "Height in metres. Default 0.3."
                   },
                   "dest": {
                     "oneOf": [
@@ -2463,23 +2687,29 @@
                       {
                         "type": "number"
                       }
-                    ]
+                    ],
+                    "description": "\"#rrggbb\", or a number 0xRRGGBB."
                   },
                   "data": {
-                    "type": "object"
+                    "type": "object",
+                    "description": "Free-form data carried by each load (e.g. { sku: \"A1\" }), copied to every load made."
                   }
-                }
+                },
+                "description": "Inbound: what the unloaded loads look like. Default a pallet, 1.2 × 0.8 × 1.2 m."
               },
               "output": {
-                "type": "string"
+                "type": "string",
+                "description": "Inbound: id of the node unloaded loads go to."
               },
               "maxDwell": {
                 "type": "number",
-                "minimum": 0
+                "minimum": 0,
+                "description": "Outbound: seconds a truck waits at the door before it leaves part-full. Default: until full."
               },
               "maneuverTime": {
                 "type": "number",
-                "minimum": 0
+                "minimum": 0,
+                "description": "Seconds to dock or pull away. Default 60."
               },
               "unloadTo": {
                 "type": "array",
@@ -2487,12 +2717,14 @@
                   "type": "number"
                 },
                 "minItems": 2,
-                "maxItems": 2
+                "maxItems": 2,
+                "description": "Inbound: [x, z] offset in metres from the door, in the dock's own frame (+x into the hall), where unloaded loads are shown arriving. Default [1.4, 0]."
               }
             }
           }
         ]
-      }
+      },
+      "description": "The equipment and flow points, each with a unique id and a \"type\". Coordinates are metres, x and z on the floor and y up; headings and yaws are degrees from +x toward +z (0 = +x, 90 = +z)."
     },
     "demand": {
       "type": "array",
@@ -2507,11 +2739,13 @@
         "additionalProperties": false,
         "properties": {
           "type": {
-            "const": "orders"
+            "const": "orders",
+            "description": "\"orders\"."
           },
           "id": {
             "type": "string",
-            "minLength": 1
+            "minLength": 1,
+            "description": "Id of the order stream (for its counters and for operations files)."
           },
           "rate": {
             "description": "Per hour: a number, or a daily profile of [hour 0–24, per hour] points. The points are joined by straight lines and the day repeats, so after the last point the rate runs in a straight line back to the first point's value at the next day's first hour: [[0, 60], [12, 180]] ramps from 60 up to 180 at noon and back down to 60 at midnight, it is not a step. For a step, give two points at the same hour, the old value then the new one: [[0, 60], [12, 60], [12, 180], [24, 180]] is 60 per hour until noon and 180 after.",
@@ -2535,7 +2769,7 @@
             ]
           },
           "lines": {
-            "description": "Seconds (or a count): a number, or a distribution object.",
+            "description": "Lines (SKUs) per order: a number, or a distribution object; drawn values are rounded to a whole number, at least 1. Default 1.",
             "oneOf": [
               {
                 "type": "number",
@@ -2549,7 +2783,8 @@
                 "properties": {
                   "const": {
                     "type": "number",
-                    "minimum": 0
+                    "minimum": 0,
+                    "description": "Always this value."
                   }
                 },
                 "additionalProperties": false
@@ -2566,7 +2801,8 @@
                       "type": "number"
                     },
                     "minItems": 2,
-                    "maxItems": 2
+                    "maxItems": 2,
+                    "description": "[min, max]: any value between, equally likely."
                   }
                 },
                 "additionalProperties": false
@@ -2579,7 +2815,8 @@
                 "properties": {
                   "exp": {
                     "type": "number",
-                    "minimum": 0
+                    "minimum": 0,
+                    "description": "Mean of an exponential distribution (memoryless; exponential gaps give Poisson arrivals)."
                   }
                 },
                 "additionalProperties": false
@@ -2596,7 +2833,8 @@
                       "type": "number"
                     },
                     "minItems": 2,
-                    "maxItems": 2
+                    "maxItems": 2,
+                    "description": "[mean, sd]; draws below 0 become 0."
                   }
                 },
                 "additionalProperties": false
@@ -2613,7 +2851,8 @@
                       "type": "number"
                     },
                     "minItems": 3,
-                    "maxItems": 3
+                    "maxItems": 3,
+                    "description": "[min, mode, max]."
                   }
                 },
                 "additionalProperties": false
@@ -2630,7 +2869,8 @@
                       "type": "number"
                     },
                     "minItems": 2,
-                    "maxItems": 2
+                    "maxItems": 2,
+                    "description": "[mean, sd] of the value itself (not of its log); mean > 0."
                   }
                 },
                 "additionalProperties": false
@@ -2650,7 +2890,8 @@
                       },
                       "minItems": 2,
                       "maxItems": 2
-                    }
+                    },
+                    "description": "[[value, weight], …]: one of the values, with chances in proportion to the weights."
                   }
                 },
                 "additionalProperties": false
@@ -2759,13 +3000,16 @@
             "properties": {
               "count": {
                 "type": "integer",
-                "minimum": 1
+                "minimum": 1,
+                "description": "Number of SKUs: a whole number, 1 or more."
               },
               "zipf": {
                 "type": "number",
-                "minimum": 0
+                "minimum": 0,
+                "description": "Zipf exponent of SKU popularity: 0 = all equally popular, 1 = classic long tail. Default 1."
               }
-            }
+            },
+            "description": "The SKU mix orders draw from."
           },
           "release": {
             "type": "object",
@@ -2780,30 +3024,35 @@
                 "items": {
                   "type": "string"
                 },
-                "minItems": 1
+                "minItems": 1,
+                "description": "Ids of the aisles totes are retrieved from."
               },
               "to": {
                 "type": "array",
                 "items": {
                   "type": "string"
                 },
-                "minItems": 1
+                "minItems": 1,
+                "description": "Ids of the stations totes are sent to."
               },
               "wip": {
                 "type": "integer",
-                "minimum": 1
+                "minimum": 1,
+                "description": "Totes sent to a station and not yet picked (on the way or there), at most. Default 3."
               },
               "returnTo": {
                 "enum": [
                   "any",
                   "origin"
-                ]
+                ],
+                "description": "Where a picked tote goes: \"any\" (default; the first open way back) or \"origin\" (the aisle it came from, needed with several aisles on one loop)."
               },
               "aisleChoice": {
                 "enum": [
                   "first",
                   "rotate"
-                ]
+                ],
+                "description": "\"rotate\" (default) spreads retrievals over aisles whose queues are equally short; \"first\" takes aisles in from order."
               },
               "policy": {
                 "description": "A named decision rule (e.g. \"fleet.nearestLoad\"), or { name, params }. Default: the built-in rule. See docs/policies.md.",
@@ -2819,19 +3068,23 @@
                     "additionalProperties": false,
                     "properties": {
                       "name": {
-                        "type": "string"
+                        "type": "string",
+                        "description": "Name of a decision rule, e.g. \"fleet.nearestLoad\" (list_policies, docs/policies.md)."
                       },
                       "params": {
-                        "type": "object"
+                        "type": "object",
+                        "description": "The rule's parameters, as docs/policies.md gives them."
                       }
                     }
                   }
                 ]
               }
-            }
+            },
+            "description": "Goods-to-person release: totes with the SKUs an order needs are retrieved from the from aisles and sent to the to stations."
           }
         }
-      }
+      },
+      "description": "Order streams for goods-to-person picking: orders at a rate, each with lines of SKUs, released as tote retrievals from aisles to stations."
     },
     "failures": {
       "type": "array",
@@ -2848,14 +3101,16 @@
           },
           "at": {
             "type": "number",
-            "minimum": 0
+            "minimum": 0,
+            "description": "A planned failure: when it starts, in seconds from the start of the run."
           },
           "duration": {
             "type": "number",
-            "exclusiveMinimum": 0
+            "exclusiveMinimum": 0,
+            "description": "A planned failure: how long it lasts, in seconds. Without it, the target stays down."
           },
           "mtbf": {
-            "description": "Seconds (or a count): a number, or a distribution object.",
+            "description": "Random failures: mean time between failures in seconds, a number, or a distribution object ({ exp: mean }, { uniform: [min, max] }, …). Give with mttr.",
             "oneOf": [
               {
                 "type": "number",
@@ -2869,7 +3124,8 @@
                 "properties": {
                   "const": {
                     "type": "number",
-                    "minimum": 0
+                    "minimum": 0,
+                    "description": "Always this value."
                   }
                 },
                 "additionalProperties": false
@@ -2886,7 +3142,8 @@
                       "type": "number"
                     },
                     "minItems": 2,
-                    "maxItems": 2
+                    "maxItems": 2,
+                    "description": "[min, max]: any value between, equally likely."
                   }
                 },
                 "additionalProperties": false
@@ -2899,7 +3156,8 @@
                 "properties": {
                   "exp": {
                     "type": "number",
-                    "minimum": 0
+                    "minimum": 0,
+                    "description": "Mean of an exponential distribution (memoryless; exponential gaps give Poisson arrivals)."
                   }
                 },
                 "additionalProperties": false
@@ -2916,7 +3174,8 @@
                       "type": "number"
                     },
                     "minItems": 2,
-                    "maxItems": 2
+                    "maxItems": 2,
+                    "description": "[mean, sd]; draws below 0 become 0."
                   }
                 },
                 "additionalProperties": false
@@ -2933,7 +3192,8 @@
                       "type": "number"
                     },
                     "minItems": 3,
-                    "maxItems": 3
+                    "maxItems": 3,
+                    "description": "[min, mode, max]."
                   }
                 },
                 "additionalProperties": false
@@ -2950,7 +3210,8 @@
                       "type": "number"
                     },
                     "minItems": 2,
-                    "maxItems": 2
+                    "maxItems": 2,
+                    "description": "[mean, sd] of the value itself (not of its log); mean > 0."
                   }
                 },
                 "additionalProperties": false
@@ -2970,7 +3231,8 @@
                       },
                       "minItems": 2,
                       "maxItems": 2
-                    }
+                    },
+                    "description": "[[value, weight], …]: one of the values, with chances in proportion to the weights."
                   }
                 },
                 "additionalProperties": false
@@ -3071,7 +3333,7 @@
             ]
           },
           "mttr": {
-            "description": "Seconds (or a count): a number, or a distribution object.",
+            "description": "Random failures: time to repair in seconds, a number, or a distribution object ({ exp: mean }, { uniform: [min, max] }, …). Give with mtbf.",
             "oneOf": [
               {
                 "type": "number",
@@ -3085,7 +3347,8 @@
                 "properties": {
                   "const": {
                     "type": "number",
-                    "minimum": 0
+                    "minimum": 0,
+                    "description": "Always this value."
                   }
                 },
                 "additionalProperties": false
@@ -3102,7 +3365,8 @@
                       "type": "number"
                     },
                     "minItems": 2,
-                    "maxItems": 2
+                    "maxItems": 2,
+                    "description": "[min, max]: any value between, equally likely."
                   }
                 },
                 "additionalProperties": false
@@ -3115,7 +3379,8 @@
                 "properties": {
                   "exp": {
                     "type": "number",
-                    "minimum": 0
+                    "minimum": 0,
+                    "description": "Mean of an exponential distribution (memoryless; exponential gaps give Poisson arrivals)."
                   }
                 },
                 "additionalProperties": false
@@ -3132,7 +3397,8 @@
                       "type": "number"
                     },
                     "minItems": 2,
-                    "maxItems": 2
+                    "maxItems": 2,
+                    "description": "[mean, sd]; draws below 0 become 0."
                   }
                 },
                 "additionalProperties": false
@@ -3149,7 +3415,8 @@
                       "type": "number"
                     },
                     "minItems": 3,
-                    "maxItems": 3
+                    "maxItems": 3,
+                    "description": "[min, mode, max]."
                   }
                 },
                 "additionalProperties": false
@@ -3166,7 +3433,8 @@
                       "type": "number"
                     },
                     "minItems": 2,
-                    "maxItems": 2
+                    "maxItems": 2,
+                    "description": "[mean, sd] of the value itself (not of its log); mean > 0."
                   }
                 },
                 "additionalProperties": false
@@ -3186,7 +3454,8 @@
                       },
                       "minItems": 2,
                       "maxItems": 2
-                    }
+                    },
+                    "description": "[[value, weight], …]: one of the values, with chances in proportion to the weights."
                   }
                 },
                 "additionalProperties": false
@@ -3287,7 +3556,8 @@
             ]
           }
         }
-      }
+      },
+      "description": "Planned (at, duration) or random (mtbf, mttr) breakdowns of nodes or their parts."
     },
     "equipment": {
       "type": "array",
@@ -3314,7 +3584,8 @@
           },
           "version": {
             "type": "string",
-            "minLength": 1
+            "minLength": 1,
+            "description": "The record's version."
           },
           "digest": {
             "type": "string",
@@ -3334,22 +3605,28 @@
         "properties": {
           "name": {
             "type": "string",
-            "minLength": 1
+            "minLength": 1,
+            "description": "Name of the KPI, as reported."
           },
           "count": {
-            "type": "string"
+            "type": "string",
+            "description": "A counter's value at the end, e.g. \"out.consumed\"."
           },
           "rate": {
-            "type": "string"
+            "type": "string",
+            "description": "A counter per hour over the run, e.g. \"out.consumed\"."
           },
           "mean": {
-            "type": "string"
+            "type": "string",
+            "description": "The mean of a statistic, e.g. \"orders.cycleTime\" or \"out.timeInSystem\" (seconds)."
           },
           "utilisation": {
-            "type": "string"
+            "type": "string",
+            "description": "Busy share (0 to 1) of a station, workstation, sorter, palletizer, dock or fleet, or one part: \"<fleet>/vehicle/<i>\", \"<aisle>/shuttle/<level>\", \"<aisle>/lift/<i>\"."
           }
         }
-      }
+      },
+      "description": "Named KPIs computed from the run. Each has a name and exactly one of count, rate, mean, utilisation."
     }
   }
 }

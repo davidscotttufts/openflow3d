@@ -53,7 +53,8 @@ suppliers.
 ## Checking what you install
 
 Each release is published to npm with provenance, and its GitHub release
-has a software bill of materials (SBOM) attached. To check the openflow3d you
+has a software bill of materials (SBOM) attached once the maintainer
+publishes the release (the workflow creates it as a draft). To check the openflow3d you
 installed, run `npm audit signatures` in your project; see "Verifying a
 release" in [SECURITY.md](../SECURITY.md).
 

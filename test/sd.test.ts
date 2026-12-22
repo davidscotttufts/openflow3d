@@ -234,7 +234,12 @@ describe('model checks', () => {
   it('runtime problems name the variable and column', () => {
     expect(() => runSd(model({ constants: { D: 0 }, stocks: { s: { initial: 0 } }, auxiliaries: { v: 'delay1(1, D, 0)' } }))).toThrow(/auxiliaries\.v \(column 1: delay1\(1, D, 0\)\): the delay time must be more than 0 \(got 0\)/);
     expect(() => runSd(model({ stocks: { s: { initial: 1, outflows: ['f'] } }, flows: { f: '2' }, auxiliaries: { v: 'ln(s)' } }))).toThrow(/auxiliaries\.v \(column 1: ln\(s\)\): ln of 0|ln of -/);
-    expect(() => runSd(model({ stocks: { s: { initial: 1, inflows: ['f'] } }, flows: { f: 's ^ 10' } }))).toThrow(/stocks\.s is (Infinity|NaN) at time/);
+    // The flow that feeds it overflows first, and is named.
+    expect(() => runSd(model({ stocks: { s: { initial: 1, inflows: ['f'] } }, flows: { f: 's ^ 10' } }))).toThrow(/flows\.f is Infinity at time 0\.\d+: a division by 0 or a value out of range/);
+    // NaN or an infinity in an auxiliary, even one nothing else uses, is refused where it starts, not written into the results.
+    expect(() => runSd(model({ stocks: { s: { initial: 1 } }, auxiliaries: { a: '0/0' } }))).toThrow(/auxiliaries\.a is NaN at time 0: a division by 0/);
+    expect(() => runSd(model({ stocks: { s: { initial: 1 } }, auxiliaries: { a: '1/0' } }))).toThrow(/auxiliaries\.a is Infinity at time 0/);
+    expect(() => runSd(model({ stocks: { s: { initial: 1 } }, auxiliaries: { a: 'step(exp(1000), 2)' } }))).toThrow(/auxiliaries\.a is Infinity at time 2/);
     expect(() => runSd(model({ stocks: { s: { initial: 0 } }, auxiliaries: { v: 'pulse(1, 0)' } }))).toThrow(/pulse width must be more than 0/);
   });
 
@@ -249,6 +254,10 @@ describe('model checks', () => {
     expect(() => runSd({ ...m, time: { dt: 1 } })).toThrow(/no time\.stop; give until/);
     expect(runSd({ ...m, time: { dt: 1 } }, { until: 3 }).times).toEqual([0, 1, 2, 3]);
     expect(runSd(m, { recordEvery: 25 }).times).toEqual([0, 2.5, 5, 7.5, 10]);
+    // A stop between two steps is refused, with the nearest stops that work; row times have no float noise.
+    expect(validateSdModel({ ...m, time: { stop: 1, dt: 0.3 } })).toEqual([{ path: 'time.stop', message: 'must be time.start plus a whole number of steps of dt (0.3): 1 is 3.333 steps from 0; use 0.9 or 1.2, or a dt that divides it' }]);
+    expect(validateSdModel({ ...m, time: { stop: 56, dt: 1 / 24 } })).toEqual([]);
+    expect(runSd({ ...m, time: { stop: 0.9, dt: 0.3 } }).times).toEqual([0, 0.3, 0.6, 0.9]);
     expect(() => new SdSolver(m).value('nope')).toThrow(/no variable "nope"/);
   });
 });
