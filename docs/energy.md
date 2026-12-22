@@ -132,9 +132,11 @@ fleets, and `equipment` still wins. Reports count them under `vehicle`, with
 
 ```ts run
 import { energyOfScenario, energyRange } from 'openflow3d/energy';
-import { readFileSync } from 'node:fs';
 
 {
+  // In Node, from the repository's folder: the example distribution centre.
+  const fsModule = 'node:fs';
+  const { readFileSync } = await import(fsModule);
   const dc = JSON.parse(readFileSync('examples/scenarios/distribution-centre.json', 'utf8'));
   const generic = energyOfScenario(dc, { duration: 3600 });
   const forklifts = energyOfScenario(dc, { duration: 3600, fleetKinds: { forklifts: 'vehicle.forklift' } });
