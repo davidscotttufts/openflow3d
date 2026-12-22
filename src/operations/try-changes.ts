@@ -26,7 +26,13 @@ export type Change =
   /** Other shifts for one person, "pickers/person/2": [start, end] seconds of the day, in place of the crew's. */
   | { hours: string; shifts: [number, number][] }
   /** Book a truck for another time or other doors, or take it off the list. */
-  | { truck: string; at?: number; leaveBy?: number; doors?: string[]; cancel?: boolean };
+  | { truck: string; at?: number; leaveBy?: number; doors?: string[]; cancel?: boolean }
+  /**
+   * A truck that comes `delay` seconds later than it would have, with its luck
+   * otherwise the same, or that comes at `arrives` for sure. Its booking and
+   * `leaveBy` stay, so it counts as late if it leaves after them.
+   */
+  | { truck: string; delay?: number; arrives?: number; doors?: string[] };
 
 /** Changes to try together. */
 export interface Plan {
@@ -34,7 +40,7 @@ export interface Plan {
   changes: Change[];
 }
 
-const KEYS: Record<string, string[]> = { add: ['count', 'from', 'to'], out: ['from', 'to', 'reason'], shift: ['by'], hours: ['shifts'], truck: ['at', 'leaveBy', 'doors', 'cancel'] };
+const KEYS: Record<string, string[]> = { add: ['count', 'from', 'to'], out: ['from', 'to', 'reason'], shift: ['by'], hours: ['shifts'], truck: ['at', 'leaveBy', 'doors', 'cancel', 'delay', 'arrives'] };
 const DAY = 86400;
 const copy = <T>(x: T): T => JSON.parse(JSON.stringify(x)) as T;
 
@@ -132,17 +138,33 @@ export function applyChanges(scenario: unknown, operations: unknown, changes: re
     for (const y of ops.yards ?? []) look(y.id, y.appointments, true);
     if (found.length !== 1) bad(found.length ? `${found.length} booked trucks are called "${c.truck}"` : `no booked truck is called "${c.truck}"`);
     const { a, yard, list, owner } = found[0]!;
-    time('at', c.at);
-    time('leaveBy', c.leaveBy);
-    if (c.cancel !== undefined && typeof c.cancel !== 'boolean') bad('cancel must be true or false');
-    if (c.at === undefined && c.leaveBy === undefined && c.doors === undefined && !c.cancel) bad('says nothing to change: give at, leaveBy, doors or cancel');
-    if (c.at !== undefined) a.at = c.at;
-    if (c.leaveBy !== undefined) a.leaveBy = c.leaveBy;
-    if (c.doors !== undefined) {
+    // One type for both kinds of truck change: read what is there.
+    const t = c as { at?: number; leaveBy?: number; doors?: string[]; cancel?: boolean; delay?: number; arrives?: number };
+    time('at', t.at);
+    time('leaveBy', t.leaveBy);
+    if (t.cancel !== undefined && typeof t.cancel !== 'boolean') bad('cancel must be true or false');
+    if (t.delay !== undefined || t.arrives !== undefined) {
+      if (t.delay !== undefined && t.arrives !== undefined) bad('give delay or arrives, not both');
+      if (t.at !== undefined || t.leaveBy !== undefined || t.cancel !== undefined) bad('a late truck keeps its booking: give at, leaveBy or cancel in a change of their own');
+      if (t.delay !== undefined) {
+        time('delay', t.delay);
+        a.delay = (a.delay ?? 0) + t.delay;
+      } else {
+        time('arrives', t.arrives);
+        // It comes then for sure: no luck of its own is left to draw.
+        const late = t.arrives! - a.at;
+        a.late = late >= 0 ? late : { choice: [[late, 1]] };
+        delete a.noShow;
+        delete a.delay;
+      }
+    } else if (t.at === undefined && t.leaveBy === undefined && t.doors === undefined && !t.cancel) bad('says nothing to change: give at, leaveBy, doors, cancel, delay or arrives');
+    if (t.at !== undefined) a.at = t.at;
+    if (t.leaveBy !== undefined) a.leaveBy = t.leaveBy;
+    if (t.doors !== undefined) {
       if (!yard) bad('doors is for a truck booked at a yard');
-      a.doors = c.doors;
+      a.doors = t.doors;
     }
-    if (!c.cancel) return;
+    if (!t.cancel) return;
     // Trucks without an id are named by their place in the list, which is about to change.
     list.forEach((x, k) => (x.id ??= `${owner}/${k + 1}`));
     list.splice(list.indexOf(a), 1);
@@ -182,6 +204,14 @@ function measure(scenario: ScenarioSpec, operations: OperationsSpec, seed: numbe
   const begun: Activity[] = [];
   sim.on('activity', (a) => void begun.push(a));
   sim.run(duration);
+  return { seed, kpis: figures(sim, built, operations, begun) };
+}
+
+/**
+ * After a run: the site's KPIs, the trucks late, and how long work waited for
+ * each crew and fleet. `begun` is every activity the run gave.
+ */
+export function figures(sim: Simulation, built: BuiltOperations, operations: OperationsSpec, begun: readonly Activity[]): { name: string; value: number }[] {
   const end = sim.time;
   const kpis = built.kpis.map((k) => ({ name: k.name, value: k.value(sim) }));
   const figure = (name: string, value: number) => {
@@ -201,7 +231,7 @@ function measure(scenario: ScenarioSpec, operations: OperationsSpec, seed: numbe
     else for (const p of t.pickups as readonly FleetPickup[]) waits.push(...p.waiting.slice(p.claimed).map((l) => end - (p.cameAt(l) ?? end)));
     figure(`Wait for a ${what} of ${t.id} (s)`, waits.length ? waits.reduce((a, b) => a + b, 0) / waits.length : 0);
   }
-  return { seed, kpis };
+  return kpis;
 }
 
 /**
