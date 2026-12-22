@@ -18,8 +18,9 @@ const site: Loose = {
   dt: 0.5,
   duration: 1200,
   nodes: [
-    { type: 'dock', id: 'door', position: [0, 0, 0], mode: 'inbound', interval: 5000, output: 'belt' },
-    { type: 'dock', id: 'door2', position: [5, 0, 0], mode: 'inbound', interval: 5000, output: 'left' },
+    // 30 s a pallet (the default was 30 s until it became 60 s), so the unloading is over within the warm-up below.
+    { type: 'dock', id: 'door', position: [0, 0, 0], mode: 'inbound', interval: 5000, output: 'belt', handlingTime: 30 },
+    { type: 'dock', id: 'door2', position: [5, 0, 0], mode: 'inbound', interval: 5000, output: 'left', handlingTime: 30 },
     { type: 'track', id: 'belt', path: { start: [0, 0, 2], segments: [{ to: [0, 0, 8] }] }, exits: ['left'] },
     { type: 'sink', id: 'left' },
     { type: 'sink', id: 'right' },

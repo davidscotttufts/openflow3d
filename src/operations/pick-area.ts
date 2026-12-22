@@ -39,7 +39,7 @@ export interface PickAreaOptions {
   crew: Crew;
   /** Seconds to pick one line, once at its place. Default 12. */
   pickTime?: Dist;
-  /** Seconds at the desk before a tour: take the list and an empty cart. Default 20. */
+  /** Seconds at the desk before a tour: take the list and an empty cart. Default 180. */
   setupTime?: number;
   /** Seconds at the desk after a tour: hand over what was picked. Default 20. */
   dropTime?: number;
@@ -343,7 +343,7 @@ export class PickArea implements FlowNode {
         ...base,
         about,
         at: this.world(...this.desk),
-        work: this.opts.setupTime ?? 20,
+        work: this.opts.setupTime ?? 180,
         onArrive: () => {
           // Take what is waiting now, not when the tour was asked for.
           this.asked--;

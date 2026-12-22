@@ -57,6 +57,8 @@ describe('whyLate', () => {
     const [s, o] = [read('ship-waves'), read('ship-waves-operations')];
     s.nodes.find((n: Loose) => n.type === 'crew').size = 1;
     o.shipping[0].hold = true;
+    // Set up with a 20 s setup a tour (the default until it became 180 s), so that one more picker is the fix.
+    for (const p of o.pickAreas) p.setupTime = 20;
     const w = whyLate(s, o, { seed: 1, seeds: [1] })!;
     const t = w.chain[0]!;
     adds(t);

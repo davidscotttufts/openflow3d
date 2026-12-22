@@ -1,12 +1,13 @@
-// `openflow3d live-bridge`: run a controller-protocol bridge (Modbus TCP or
-// OPC UA PubSub JSON over MQTT, docs/live-bridges.md) and print what came of
+// `openflow3d live-bridge`: run a controller-protocol bridge (Modbus TCP,
+// OPC UA PubSub JSON over MQTT, or the OPC UA client, docs/live-bridges.md) and print what came of
 // it, feeding a model in shadow or mirror mode, or writing the controller
 // messages as JSON lines that examples/live/replay.mjs replays. Read-only
 // towards the PLC. Called from bin/openflow3d.mjs, which checks the flags.
 import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
 import { Simulation, assertScenario, buildScenario } from '../dist/core/index.js';
 import { LiveConveyor, parseControllerRecording, validateControllerMap } from '../dist/live/index.js';
-import { ModbusPoller, OpcUaPubSubBridge, validateBridgeMap } from '../dist/live/node/index.js';
+import { ModbusPoller, OpcUaClientBridge, OpcUaPubSubBridge, validateBridgeMap } from '../dist/live/node/index.js';
+import { OPCUA_CONNECT_FLAGS, needOpcUaPackage, opcuaConnectOptions } from './opcua-cli.mjs';
 
 /**
  * @param {object} o
@@ -21,17 +22,32 @@ export async function liveBridge({ flags, read, fail, num }) {
   if (problems.length) fail(`${flags.map}: ${problems.length === 1 ? problems[0] : `\n  ${problems.join('\n  ')}`}`);
   const modbusPoints = map.points.filter((p) => p.modbus || p.reason?.modbus).length;
   const opcuaPoints = map.points.filter((p) => p.opcua || p.reason?.opcua).length;
+  const clientPoints = map.points.filter((p) => p.opcuaNode || p.reason?.opcuaNode).length;
+  const clientFlags = OPCUA_CONNECT_FLAGS.filter((k) => flags[k] !== undefined);
   if (flags.mode !== undefined && flags.mode !== 'shadow' && flags.mode !== 'mirror') fail(`--mode must be shadow or mirror, not "${flags.mode}"`);
   if (flags.mode !== undefined && flags.scenario === undefined) fail('--mode needs --scenario (the model to check or drive)');
   if (flags.seed !== undefined && flags.scenario === undefined) fail('--seed needs --scenario');
   if (flags['controller-map'] !== undefined && flags.scenario === undefined) fail('--controller-map needs --scenario (it ties tags to the scenario\'s ids)');
   if (flags.replay !== undefined) {
     if (!opcuaPoints) fail('--replay plays recorded OPC UA PubSub messages: the bridge map has no opcua points');
-    if (flags.modbus !== undefined || flags.mqtt !== undefined) fail('--replay reads a recording: --modbus and --mqtt do not apply');
+    if (flags.modbus !== undefined || flags.mqtt !== undefined || flags.opcua !== undefined) fail('--replay reads a recording: --modbus, --mqtt and --opcua do not apply');
+    if (clientFlags.length) fail(`--replay reads a recording: --${clientFlags[0]} does not apply`);
     if (flags.speed !== undefined) fail('--replay runs as fast as it can: --speed does not apply');
   }
   if (flags.modbus !== undefined && !modbusPoints) fail('--modbus: the bridge map has no points read over Modbus');
   if (flags.mqtt !== undefined && !opcuaPoints) fail('--mqtt: the bridge map has no opcua points');
+  if (flags.opcua !== undefined && !clientPoints) fail('--opcua: the bridge map has no points read with opcuaNode (the OPC UA client reads only those; opcua points are PubSub fields)');
+  if (clientFlags.length && !clientPoints) fail(`--${clientFlags[0]}: the bridge map has no points read with opcuaNode`);
+  let opcuaOptions = null;
+  if (clientPoints && flags.replay === undefined) {
+    const endpoint = flags.opcua ?? map.opcuaClient?.endpoint;
+    if (endpoint === undefined) fail('the bridge map has opcuaNode points but no opcuaClient.endpoint; give the server with --opcua opc.tcp://host:4840');
+    // Never echo an endpoint with a user name or password in it.
+    if (/^[a-z.]+:\/\/[^/]*@/i.test(endpoint)) fail('--opcua must be an opc.tcp:// endpoint with no user name or password in it: give the user with --user and the password in --password-file or OPENFLOW3D_OPCUA_PASSWORD');
+    if (!/^opc\.tcp:\/\/[^@/]+(\/.*)?$/.test(endpoint)) fail(`--opcua must be an opc.tcp:// endpoint, such as opc.tcp://10.0.0.20:4840, not "${endpoint}"`);
+    opcuaOptions = { endpoint, ...opcuaConnectOptions(flags, fail) };
+    await needOpcUaPackage('openflow3d live-bridge (OPC UA client)', fail);
+  }
   let host;
   let port;
   if (flags.modbus !== undefined) {
@@ -100,6 +116,7 @@ export async function liveBridge({ flags, read, fail, num }) {
 
   let poller = null;
   let pubsub = null;
+  let client = null;
   let conn = null;
   let elapsed = 0;
   if (flags.replay !== undefined) {
@@ -139,6 +156,14 @@ export async function liveBridge({ flags, read, fail, num }) {
       pubsub = new OpcUaPubSubBridge(map, { onMessage });
       conn = pubsub.connect({ url, onStatus: status('mqtt') });
     }
+    if (opcuaOptions) {
+      try {
+        client = new OpcUaClientBridge(map, { onMessage, onStatus: status('opcua'), ...opcuaOptions });
+      } catch (e) {
+        fail(e.message);
+      }
+      client.start();
+    }
     await new Promise((resolve) => {
       const timer = setInterval(() => {
         const now = clock();
@@ -157,6 +182,7 @@ export async function liveBridge({ flags, read, fail, num }) {
     });
     elapsed = duration ?? clock();
     if (poller) await poller.stop();
+    if (client) await client.stop();
     conn?.close();
   }
 
@@ -164,7 +190,8 @@ export async function liveBridge({ flags, read, fail, num }) {
   const bridges = {};
   if (poller) bridges.modbus = { host: poller.host, port: poller.port, ...poller.stats };
   if (pubsub) bridges.opcua = { ...(flags.replay !== undefined ? { replay: flags.replay } : { url: flags.mqtt ?? map.opcua?.url }), ...pubsub.stats };
-  const bridgeProblems = [...(poller?.problems ?? []), ...(pubsub?.problems ?? [])].sort((a, b) => a.t - b.t);
+  if (client) bridges.opcuaClient = { endpoint: client.endpoint, securityPolicy: client.securityPolicy, securityMode: client.securityMode, ...client.stats };
+  const bridgeProblems = [...(poller?.problems ?? []), ...(pubsub?.problems ?? []), ...(client?.problems ?? [])].sort((a, b) => a.t - b.t);
   if (flags.json) {
     const res = { source: map.source, seconds: r1(elapsed), messages: counts.messages, bridges, problems: bridgeProblems.slice(-20) };
     if (live)
@@ -186,6 +213,12 @@ export async function liveBridge({ flags, read, fail, num }) {
   if (pubsub) {
     const s = pubsub.stats;
     console.log(`  OPC UA PubSub ${flags.replay ?? flags.mqtt ?? map.opcua?.url}: ${s.payloads} payloads, ${s.dataSets} dataset messages, ${s.unmatched} unmatched, ${s.duplicate} duplicate, ${s.outOfOrder} out of order, ${s.bad} bad, ${s.uncertain} uncertain, ${s.malformed} malformed`);
+  }
+  if (client) {
+    const s = client.stats;
+    console.log(
+      `  OPC UA client ${client.endpoint} (${client.securityPolicy}, ${client.securityMode}): ${s.connects} sessions, ${s.reconnects} reconnects, ${s.failures} failed connections, ${s.monitored} nodes watched, ${s.refused} refused, ${s.dataChanges} data changes, ${s.bad} bad, ${s.uncertain} uncertain; ${s.heartbeats} of the messages were heartbeats`,
+    );
   }
   if (bridgeProblems.length) {
     console.log(`  not sent (newest ${Math.min(10, bridgeProblems.length)} of ${bridgeProblems.length}):`);
