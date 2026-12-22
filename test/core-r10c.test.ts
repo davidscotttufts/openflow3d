@@ -2,9 +2,10 @@
 // touched loads coming onto the spur, with no warning.
 import { describe, expect, it } from 'vitest';
 import { Path, Simulation, Sink, Source, loadOverlaps, vec3 } from '../src/core/index.js';
+import { pacer } from './helpers/yielding.js';
 
 const V = (x: number, z: number) => vec3(x, 0.8, z);
-const four = (both: boolean) => {
+const four = async (both: boolean) => {
   const sim = new Simulation({ seed: 1 });
   const warnings: string[] = [];
   sim.on('warning', (e: { message: string }) => warnings.push(e.message));
@@ -24,7 +25,9 @@ const four = (both: boolean) => {
   new Source(sim, { id: 'a', output: m1, interval: 1, make: make(['k', 'q']) });
   new Source(sim, { id: 'b', output: infeed, interval: 1.5, make: make(both ? ['k', 'q'] : ['k']) });
   let overlaps = 0;
+  const pace = pacer(); // lets the test worker answer during the run (seconds of work under load)
   for (let t = 0.5; t <= 300; t += 0.5) {
+    await pace();
     sim.advanceTo(t);
     if (loadOverlaps(sim, 0.01).length) overlaps++;
   }
@@ -32,15 +35,15 @@ const four = (both: boolean) => {
 };
 
 describe('an infeed that ends where a spur starts', () => {
-  it('is warned of when it does not lead into the spur (its loads touch those coming onto it)', () => {
-    const { warnings, overlaps } = four(false);
+  it('is warned of when it does not lead into the spur (its loads touch those coming onto it)', async () => {
+    const { warnings, overlaps } = await four(false);
     expect(overlaps).toBeGreaterThan(0);
     expect(warnings).toEqual([
       'Track "infeed" ends where "spur" starts but doesn\'t lead into it, so its loads waiting at the end can touch loads coming onto "spur". To fix the layout, connect "infeed" to "spur" too, or move the start of one of them',
     ]);
   }, 60_000);
-  it('is not warned of when it leads into the spur too, and nothing touches', () => {
-    const { warnings, overlaps } = four(true);
+  it('is not warned of when it leads into the spur too, and nothing touches', async () => {
+    const { warnings, overlaps } = await four(true);
     expect(overlaps).toBe(0);
     expect(warnings).toEqual([]);
   }, 60_000);

@@ -137,7 +137,8 @@ network.
 
 openflow3d ships two stdio servers. Neither opens a network port: each talks to
 the one process that started it, over stdin and stdout. (The relay for shared
-viewing, `openflow3d-share`, is a network server: see its own section below.)
+viewing, `openflow3d-share`, is a network server: see its own section below;
+so is the studio, `openflow3d studio`, on 127.0.0.1: see the last part of this one.)
 
 ### MCP server (`openflow3d-mcp`)
 
@@ -273,6 +274,33 @@ gym in `python/`. It trusts its client.
 The MCP server reads only the `OPENFLOW3D_MCP_MAX_*` variables above, and the
 environment server only the `OPENFLOW3D_ENV_MAX_*` ones.
 
+### The studio (`openflow3d studio`)
+
+The studio is an HTTP server that reads and writes the scenario files of one
+folder (docs/studio.md). It is meant for one person on their own machine:
+
+- It listens on 127.0.0.1 on a free port unless `--host` and `--port` say
+  otherwise (another address is warned about).
+- Every `/api/` call needs the session's token: 256 random bits, made at start,
+  printed in the address's `#fragment` (which browsers do not send) and sent by
+  the page in the `x-studio-token` header. A call without it gets 401.
+- Requests with another site's `Origin`, a cross-site `Sec-Fetch-Site`, or a
+  `Host` other than the studio's own (DNS rebinding) are refused; writes need an
+  `application/json` body.
+- Paths are relative names of `.json` files in the folder, with no `.` or `..`
+  parts and no back-slashes; a folder on the way or a file that is a link out of
+  the folder is refused, and saving never writes through a link. A save writes a
+  new file and renames it over the old, keeping the old one as `<file>.bak`.
+- Requests and files are capped at 8 MiB, listings at 500 files, calls at 200
+  seeds and 8 variants, runs at 2,000 waiting and 10 minutes each (worker
+  threads, as the MCP server's).
+- Pages carry a strict Content-Security-Policy (scripts and connections only to
+  the studio; the 3D view frame is sandboxed and allows only its own inline
+  script, by hash).
+
+Anyone who has the address with its token, or can run code as your user, can
+read and change the folder's scenario files: don't paste the address anywhere.
+
 ## Shared viewing (`openflow3d/share` and `openflow3d-share`)
 
 Viewers watching one simulation together send each other small JSON messages
@@ -378,3 +406,33 @@ one room. It is the only openflow3d program that opens a network port.
 - What it does not do: tell people apart (one shared token, no accounts), or limit connections per address
   (behind a proxy every connection comes from the proxy). Put those in the web
   server in front if you need them.
+
+## Model bundles (`openflow3d/bundle`)
+
+A bundle is signed with Ed25519 and can be encrypted with AES-256-GCM under a
+random key or a key derived from a passphrase (PBKDF2-SHA256, 600,000
+iterations or more). See [docs/bundles.md](docs/bundles.md).
+
+- **Signing proves who made a bundle and that it is unchanged,** against the
+  public keys the reader trusts. A changed file, digest, metadata field or
+  signature is refused (`BundleTamperedError`), as is a sound signature by a key
+  not trusted (`BundleUntrustedError`). Files are returned only after every
+  check holds.
+- **Encryption protects a model in transit and at rest, not from whoever has the
+  key.** A browser that runs a model holds it in the clear and its user can read
+  it. The metadata (title, author, file names, sizes, digests) is never encrypted.
+- **Keys:** `openflow3d bundle keys` writes the private key readable by its owner
+  only (0600) and never prints it; bundle keys go to a 0600 file, passphrases come
+  from a file or `OPENFLOW3D_PASSPHRASE`, never the command line. Nothing is
+  written over an existing file.
+- **Pages** (`openflow3d build --bundle`) ask for the key in a form on the page:
+  it is not put in the address, not stored and not sent (the page may make no
+  network requests). The page checks the bundle against the key built into it;
+  anyone who can change the page can change that key, so deliver the page over
+  a channel you trust.
+- **Server-run mode** (`examples/server-run/`) is the only mode that keeps the
+  model from the viewer: it sends positions and KPI values only. It listens on
+  `127.0.0.1` by default, refuses any other address without an access token
+  (compared as SHA-256 digests with `timingSafeEqual`), and limits viewers at
+  once and the length of each run. Put it behind TLS when it is reached over a
+  network.
