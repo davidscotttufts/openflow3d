@@ -9226,6 +9226,7 @@
       "setScale: (scale: \"life\" | \"table\") => void",
       "showMenu: (open: boolean) => void",
       "speed: number",
+      "standAt: (at: { x: number; y: number; z: number; heading: number; }) => boolean",
       "teleport: (to: { x: number; z: number; }) => boolean",
       "turn: (direction: -1 | 1) => void",
       "view: FlowView"
@@ -9303,7 +9304,8 @@
       "extraMarkers?: (sim: FlowView[\"sim\"]) => readonly ViewMarker[]",
       "glide?: number",
       "labels?: { get(): boolean; set(on: boolean): void; }",
-      "markers?: boolean"
+      "markers?: boolean",
+      "sensitiveCameras?: boolean"
     ],
     "broadcastChannelTransport": [
       "(room: string) => ShareTransport"
@@ -9485,6 +9487,519 @@
     ],
     "Vec3": [
       "[number, number, number]"
+    ]
+  },
+  "./cameras": {
+    "ActiveCameraView": [
+      "camera: string",
+      "previous: { view: ViewMode; position: [number, number, number]; target: [number, number, number]; zoom?: number; }",
+      "sensitive: boolean"
+    ],
+    "aimAt": [
+      "(from: CameraPoint, to: CameraPoint) => { pan: number; tilt: number; }"
+    ],
+    "animatedCamerasUsda": [
+      "(file: CamerasFile, timeline: Pick<Timeline<unknown>, \"seek\">, opts: AnimatedCameraUsdOptions) => string"
+    ],
+    "AnimatedCameraUsdOptions": [
+      "end: number",
+      "fps?: number",
+      "includeSensitive?: boolean",
+      "scope?: string",
+      "start?: number"
+    ],
+    "assertCameras": [
+      "(input: unknown, scenario: unknown) => CamerasFile"
+    ],
+    "attachCameraEditor": [
+      "(editor: { readonly viewport: Viewport; }, container: HTMLElement, opts?: CameraEditorOptions) => CameraEditor"
+    ],
+    "attachCameras": [
+      "(view: FlowView, file: CamerasFile, opts?: CameraLayerOptions) => CameraLayer"
+    ],
+    "BlindSpot": [
+      "area: number",
+      "bounds: [number, number, number, number]",
+      "centre: FloorPoint",
+      "zone: string"
+    ],
+    "CAMERA_COLOURS": [
+      "Record<CameraKind, number>"
+    ],
+    "CAMERA_COVERAGE_TOOL": [
+      "description: string",
+      "name: string",
+      "parameters: { type: \"object\"; properties: { equipment: { type: string; description: string; }; group: { type: string; enum: (\"lift\" | \"shuttle\" | \"vehicle\" | \"node\")[]; description: string; }; atLeast: { type: string; minimum: number; maximum: number; description: string; }; cell: { type: string; description: string; }; height: { type: string; description: string; }; top: { type: string; minimum: number; maximum: number; description: string; }; }; }"
+    ],
+    "CAMERA_KINDS": [
+      "readonly CameraKind[]"
+    ],
+    "CAMERA_VIEW_KEY": [
+      "typeof CAMERA_VIEW_KEY"
+    ],
+    "CameraAxes": [
+      "forward: CameraPoint",
+      "right: CameraPoint",
+      "up: CameraPoint"
+    ],
+    "cameraCoverage": [
+      "(file: CamerasFile, opts?: CoverageOptions) => CoverageResult"
+    ],
+    "cameraCoverageAnswer": [
+      "(args: unknown, ctx: CameraCoverageContext) => CameraCoverageAnswer"
+    ],
+    "CameraCoverageAnswer": [
+      "blindSpots: BlindSpot[]",
+      "blindSpotsMore?: number",
+      "cameras: { id: string; name: string; kind: CameraKind; floorSeen: number; }[]",
+      "cell: number",
+      "equipment?: { id: string; seenBy: { id: string; share: number; }[]; }",
+      "group?: { group: string; atLeast: number; ok: boolean; checked: number; short: { id: string; cameras: number; }[]; shortMore?: number; }",
+      "height: number",
+      "method: string",
+      "sensitiveLeftOut: number",
+      "zones: ZoneCoverage[]"
+    ],
+    "CameraCoverageArgs": [
+      "atLeast?: number",
+      "cell?: number",
+      "equipment?: string",
+      "group?: \"lift\" | \"shuttle\" | \"vehicle\" | \"node\"",
+      "height?: number",
+      "top?: number"
+    ],
+    "CameraCoverageContext": [
+      "cameras: unknown",
+      "includeSensitive?: boolean",
+      "scenario: unknown"
+    ],
+    "CameraEditor": [
+      "dispose: () => void",
+      "edits: CameraEdits",
+      "exportFile: (opts?: CameraExportOptions) => string",
+      "kind: CameraKind",
+      "placing: boolean",
+      "redraw: () => void",
+      "setPlacing: (on: boolean) => void"
+    ],
+    "CameraEditorOptions": [
+      "cameras?: CamerasFile | CameraEdits",
+      "height?: number",
+      "includeSensitive?: boolean",
+      "kinds?: Partial<Record<CameraKind, string>>",
+      "onChange?: (file: CamerasFile) => void",
+      "onExport?: (json: string) => void",
+      "strings?: Partial<CameraEditorStrings>"
+    ],
+    "CameraEditorStrings": [
+      "export: string",
+      "help: string",
+      "item: string",
+      "kind: string",
+      "place: string",
+      "redo: string",
+      "undo: string"
+    ],
+    "CameraEdits": [
+      "new (file?: CamerasFile) => CameraEdits",
+      "aim: (id: string, target: CameraPoint) => void",
+      "aimOf: (id: string) => { pan: number; tilt: number; }",
+      "cameras: CameraSpec[]",
+      "canRedo: boolean",
+      "canUndo: boolean",
+      "export: (opts?: CameraExportOptions) => string",
+      "file: CamerasFile",
+      "freeId: (prefix?: string) => string",
+      "move: (id: string, to: { x: number; z: number; y?: number; }) => void",
+      "onChange: (fn: (file: CamerasFile) => void) => () => void",
+      "place: (at: { kind: CameraKind; position: CameraPoint; target?: CameraPoint; id?: string; name?: string; }) => string",
+      "point: (id: string, pan: number, tilt: number) => void",
+      "problems: (scenario?: unknown) => ScenarioIssue[]",
+      "redo: () => boolean",
+      "remove: (id: string) => void",
+      "set: (id: string, patch: Partial<Omit<CameraSpec, \"id\">>) => void",
+      "undo: () => boolean"
+    ],
+    "CameraExportOptions": [
+      "includeSensitive?: boolean"
+    ],
+    "CameraGrid": [
+      "new (layer: CameraLayer, opts?: CameraGridOptions) => CameraGrid",
+      "close: () => void",
+      "element: HTMLElement",
+      "isOpen: boolean",
+      "layer: CameraLayer",
+      "renderTile: (id: string) => void",
+      "setFilter: (f: { kinds?: readonly CameraKind[] | null; zone?: string | null; }) => void",
+      "shown: string[]",
+      "stats: { rounds: number; tiles: number; lastFrameMs: number; maxFrameMs: number; }",
+      "step: () => number"
+    ],
+    "CameraGridOptions": [
+      "budgetMs?: number",
+      "clock?: GlideClock",
+      "fps?: number",
+      "kinds?: readonly CameraKind[]",
+      "tileHeight?: number",
+      "tileWidth?: number",
+      "zone?: string"
+    ],
+    "CameraKind": [
+      "\"other\" | \"security\" | \"tracking\" | \"inspection\""
+    ],
+    "CameraLayer": [
+      "new (view: FlowView, file: CamerasFile, opts?: CameraLayerOptions) => CameraLayer",
+      "active: string",
+      "back: (opts?: { glide?: number; }) => Promise<void>",
+      "cameraAt: (clientX: number, clientY: number) => string | null",
+      "cameras: readonly CameraSpec[]",
+      "dispose: () => void",
+      "enter: (id: string, opts?: { glide?: number; }) => Promise<void>",
+      "file: CamerasFile",
+      "group: Group<Object3DEventMap>",
+      "lensOf: (id: string) => CameraLens",
+      "poseOf: (id: string) => CameraPose",
+      "ptzOf: (id: string) => { pan?: number; tilt?: number; zoom?: number; }",
+      "setPtz: (id: string, head: { pan?: number; tilt?: number; zoom?: number; }) => { pan?: number; tilt?: number; zoom?: number; }",
+      "setVisibility: (mode: CameraVisibility) => void",
+      "showCoverage: (result: CoverageResult | null, opts?: { camera?: string; opacity?: number; }) => void",
+      "strings: CameraStrings",
+      "view: FlowView",
+      "visibility: CameraVisibility"
+    ],
+    "CameraLayerOptions": [
+      "bar?: boolean",
+      "clock?: GlideClock",
+      "coneLength?: number",
+      "describe?: (camera: CameraSpec) => string | null",
+      "glide?: number",
+      "hideSensitive?: boolean",
+      "labels?: boolean",
+      "list?: boolean",
+      "scenario?: unknown",
+      "strings?: Partial<CameraStrings>",
+      "visibility?: CameraVisibility"
+    ],
+    "CameraLens": [
+      "cx: number",
+      "cy: number",
+      "distortion: DistortionSpec",
+      "fx: number",
+      "fy: number",
+      "height: number",
+      "near: number",
+      "width: number"
+    ],
+    "cameraName": [
+      "(cam: Pick<CameraSpec, \"id\" | \"name\">) => string"
+    ],
+    "cameraObject": [
+      "(spec: CameraSpec, pose: CameraPose, lens?: CameraLens, aspect?: number) => PerspectiveCamera"
+    ],
+    "CameraPoint": [
+      "[number, number, number]"
+    ],
+    "cameraPose": [
+      "(cam: CameraSpec, sim?: Simulation | null, ptz?: { pan?: number; tilt?: number; }) => CameraPose"
+    ],
+    "CameraPose": [
+      "pan: number",
+      "position: CameraPoint",
+      "roll: number",
+      "tilt: number"
+    ],
+    "cameraPrimsUsda": [
+      "(file: CamerasFile, opts?: CameraUsdOptions) => string"
+    ],
+    "camerasCounted": [
+      "(file: Pick<CamerasFile, \"list\">, includeSensitive: boolean, only?: readonly string[]) => { list: CameraSpec[]; leftOut: number; }"
+    ],
+    "cameraSees": [
+      "(cam: PlacedCamera, sight: SightGrid, pt: CameraPoint) => boolean"
+    ],
+    "CamerasFile": [
+      "$schema?: string",
+      "cameras: 1",
+      "list: CameraSpec[]",
+      "occluders?: OccluderSpec[]",
+      "scenario?: string",
+      "zones?: CameraZoneSpec[]"
+    ],
+    "camerasForExport": [
+      "(file: CamerasFile, opts?: CameraExportOptions) => CamerasFile"
+    ],
+    "camerasJsonSchema": [
+      "Record<string, unknown>"
+    ],
+    "CameraSpec": [
+      "id: string",
+      "kind: CameraKind",
+      "lens?: LensSpec",
+      "mount?: MountSpec",
+      "name?: string",
+      "pan?: number",
+      "position?: CameraPoint",
+      "range?: number",
+      "roll?: number",
+      "sensitive?: boolean",
+      "stream?: string",
+      "target?: CameraPoint",
+      "tilt?: number",
+      "zone?: string"
+    ],
+    "camerasSeeing": [
+      "(m: VisibilityMatrix, equipment: string) => { id: string; share: number; }[]"
+    ],
+    "camerasStageUsda": [
+      "(file: CamerasFile, opts?: CameraUsdOptions) => string"
+    ],
+    "CameraStrings": [
+      "back: string",
+      "entered: string",
+      "gridAll: string",
+      "gridClose: string",
+      "gridEmpty: string",
+      "gridKind: string",
+      "gridLabel: string",
+      "gridTile: string",
+      "gridZone: string",
+      "kinds: Record<CameraKind, string>",
+      "left: string",
+      "listItem: string",
+      "listLabel: string",
+      "seesUnknown: string"
+    ],
+    "CameraUsdOptions": [
+      "includeSensitive?: boolean",
+      "scope?: string",
+      "sim?: Simulation"
+    ],
+    "CameraVisibility": [
+      "\"hidden\" | \"shown\" | \"hover\""
+    ],
+    "CameraZoneSpec": [
+      "id: string",
+      "name?: string",
+      "polygon: FloorPoint[]"
+    ],
+    "checkCoverageArgs": [
+      "(args: unknown) => CameraCoverageArgs"
+    ],
+    "COVERAGE_GROUPS": [
+      "readonly [\"lift\", \"shuttle\", \"vehicle\", \"node\"]"
+    ],
+    "CoverageOptions": [
+      "bounds?: [number, number, number, number]",
+      "cell?: number",
+      "height?: number",
+      "includeSensitive?: boolean",
+      "maxCells?: number",
+      "minBlindSpot?: number",
+      "only?: readonly string[]",
+      "ptz?: ReadonlyMap<string, { pan?: number; tilt?: number; zoom?: number; }>",
+      "sim?: Simulation"
+    ],
+    "CoverageResult": [
+      "blindSpots: BlindSpot[]",
+      "bounds: [number, number, number, number]",
+      "cameras: { id: string; name: string; kind: CameraKind; sensitive: boolean; area: number; }[]",
+      "cell: number",
+      "cols: number",
+      "counts: Uint8Array<ArrayBuffer>",
+      "footprints: Map<string, Uint8Array<ArrayBuffer>>",
+      "height: number",
+      "rows: number",
+      "sensitiveLeftOut: number",
+      "zones: ZoneCoverage[]"
+    ],
+    "DEFAULT_LENS": [
+      "fov: 60",
+      "height: 1080",
+      "near: 0.1",
+      "width: 1920"
+    ],
+    "DEFAULT_RANGE": [
+      "30"
+    ],
+    "defaultCameraEditorStrings": [
+      "CameraEditorStrings"
+    ],
+    "defaultCameraStrings": [
+      "CameraStrings"
+    ],
+    "distort": [
+      "(x: number, y: number, d: DistortionSpec | null) => [number, number]"
+    ],
+    "DistortionSpec": [
+      "{ model: \"brown\"; k1?: number; k2?: number; k3?: number; p1?: number; p2?: number; } | { model: \"fisheye\"; k1?: number; k2?: number; k3?: number; k4?: number; }"
+    ],
+    "equipmentFrame": [
+      "(sim: Simulation, ref: string) => { x: number; y: number; z: number; yaw: number; } | null"
+    ],
+    "EquipmentTarget": [
+      "group: \"lift\" | \"shuttle\" | \"vehicle\" | \"node\"",
+      "id: string",
+      "points: CameraPoint[]"
+    ],
+    "equipmentTargets": [
+      "(sim: Simulation) => EquipmentTarget[]"
+    ],
+    "EquipmentVisibility": [
+      "cameras: { id: string; share: number; }[]",
+      "group: \"lift\" | \"shuttle\" | \"vehicle\" | \"node\"",
+      "id: string"
+    ],
+    "everySeenBy": [
+      "(m: VisibilityMatrix, n: number, group: EquipmentTarget[\"group\"] | ((id: string) => boolean)) => { ok: boolean; checked: number; short: { id: string; cameras: number; }[]; }"
+    ],
+    "exportCameras": [
+      "(file: CamerasFile, opts?: CameraExportOptions) => string"
+    ],
+    "exportUSDZWithCameras": [
+      "(scene: Scene | Object3D, file: CamerasFile, opts?: UsdzOptions & { includeSensitive?: boolean; sim?: Simulation | null; }) => Promise<Uint8Array>"
+    ],
+    "fitTangents": [
+      "(t: Tangents, aspect: number) => Tangents"
+    ],
+    "FloorPoint": [
+      "[number, number]"
+    ],
+    "frustumTangents": [
+      "(lens: CameraLens, maxDegrees?: number) => { left: number; right: number; top: number; bottom: number; }"
+    ],
+    "GlideClock": [
+      "frame: (cb: () => void) => unknown",
+      "now: () => number"
+    ],
+    "inPicture": [
+      "(lens: Intrinsics, u: number, v: number) => boolean"
+    ],
+    "inPolygon": [
+      "(x: number, z: number, poly: readonly FloorPoint[]) => boolean"
+    ],
+    "Intrinsics": [
+      "cx: number",
+      "cy: number",
+      "fx: number",
+      "fy: number",
+      "height: number",
+      "width: number"
+    ],
+    "intrinsicsFromFov": [
+      "(fov: number, width: number, height: number) => Intrinsics"
+    ],
+    "isSensitive": [
+      "(cam: Pick<CameraSpec, \"kind\" | \"sensitive\">) => boolean"
+    ],
+    "lensAttributesUsd": [
+      "(lens: CameraLens) => Record<string, number>"
+    ],
+    "lensOf": [
+      "(cam: Pick<CameraSpec, \"lens\">, zoom?: number) => CameraLens"
+    ],
+    "LensSpec": [
+      "cx?: number",
+      "cy?: number",
+      "distortion?: DistortionSpec",
+      "fov?: number",
+      "fx?: number",
+      "fy?: number",
+      "height?: number",
+      "near?: number",
+      "width?: number"
+    ],
+    "MountSpec": [
+      "{ type: \"fixed\"; } | { type: \"ptz\"; pan?: [number, number]; tilt?: [number, number]; zoom?: [number, number]; } | { type: \"attached\"; to: string; offset?: CameraPoint; }"
+    ],
+    "Occluder": [
+      "id: string",
+      "obb: Obb"
+    ],
+    "OccluderSpec": [
+      "{ type: \"wall\"; id?: string; from: FloorPoint; to: FloorPoint; height: number; thickness?: number; } | { type: \"box\"; id?: string; centre: FloorPoint; size: CameraPoint; yaw?: number; base?: number; }"
+    ],
+    "openCameraGrid": [
+      "(layer: CameraLayer, opts?: CameraGridOptions) => CameraGrid"
+    ],
+    "pixelRay": [
+      "(pose: CameraPose, lens: CameraLens, u: number, v: number, axes?: CameraAxes) => CameraPoint"
+    ],
+    "placeCameras": [
+      "(cameras: readonly CameraSpec[], sim: Simulation | null, ptz?: ReadonlyMap<string, { pan?: number; tilt?: number; zoom?: number; }>) => PlacedCamera[]"
+    ],
+    "PlacedCamera": [
+      "axes: CameraAxes",
+      "lens: CameraLens",
+      "pose: CameraPose",
+      "range: number",
+      "spec: CameraSpec"
+    ],
+    "poseAxes": [
+      "(p: Pick<CameraPose, \"pan\" | \"tilt\" | \"roll\">) => CameraAxes"
+    ],
+    "poseMatrixUsd": [
+      "(p: CameraPose) => string"
+    ],
+    "poseQuaternion": [
+      "(p: Pick<CameraPose, \"pan\" | \"tilt\" | \"roll\">, out?: Quaternion) => Quaternion"
+    ],
+    "projectCamera": [
+      "(pose: CameraPose, lens: CameraLens, p: CameraPoint, axes?: CameraAxes) => { u: number; v: number; depth: number; } | null"
+    ],
+    "sceneOccluders": [
+      "(sim: Simulation | null, file?: Pick<CamerasFile, \"occluders\"> | null) => Occluder[]"
+    ],
+    "sensitiveCount": [
+      "(file: Pick<CamerasFile, \"list\">) => number"
+    ],
+    "setProjection": [
+      "(cam: PerspectiveCamera, t: Tangents) => void"
+    ],
+    "SightGrid": [
+      "new (occluders: readonly Occluder[], cell?: number) => SightGrid",
+      "clear: (a: CameraPoint, b: CameraPoint) => boolean",
+      "inside: (x: number, y: number, z: number) => number",
+      "occluders: readonly Occluder[]"
+    ],
+    "staticPose": [
+      "(cam: CameraSpec, ptz?: { pan?: number; tilt?: number; }) => CameraPose"
+    ],
+    "stepIntoCamera": [
+      "(xr: Pick<FlowXR, \"standAt\">, layer: Pick<CameraLayer, \"poseOf\">, id: string) => boolean"
+    ],
+    "toCamera": [
+      "(pose: CameraPose, p: CameraPoint, axes?: CameraAxes) => CameraPoint"
+    ],
+    "undistort": [
+      "(xd: number, yd: number, d: DistortionSpec | null) => [number, number]"
+    ],
+    "validateCameras": [
+      "(input: unknown, scenario: unknown) => ScenarioIssue[]"
+    ],
+    "verticalFov": [
+      "(k: Intrinsics) => number"
+    ],
+    "visibilityMatrix": [
+      "(file: CamerasFile, sim: Simulation, opts?: VisibilityOptions) => VisibilityMatrix"
+    ],
+    "VisibilityMatrix": [
+      "cameras: { id: string; name: string; kind: CameraKind; sees: string[]; }[]",
+      "equipment: EquipmentVisibility[]",
+      "sensitiveLeftOut: number"
+    ],
+    "VisibilityOptions": [
+      "includeSensitive?: boolean",
+      "minShare?: number",
+      "only?: readonly string[]",
+      "ptz?: ReadonlyMap<string, { pan?: number; tilt?: number; zoom?: number; }>"
+    ],
+    "ZoneCoverage": [
+      "area: number",
+      "covered: number",
+      "id: string",
+      "name: string",
+      "share: number",
+      "twice: number"
     ]
   },
   "./ifc": {

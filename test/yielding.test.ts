@@ -59,7 +59,7 @@ describe('the yielding helpers run the same steps as the direct calls', () => {
 const LONG_RUNNING = /\b(runScenario|runOperations|operationsTimeline|scenarioTimeline|tryChanges|calibrate|delayImpact|delayTimelines|planAgainstActual|compareSites|sweepSite|optimizeSite|proveScenario|proveSite|forecast)\(|\.(run|advanceTo|seek)\(/;
 const MEASURED_FAST = new Set<string>([
   // Longest test 2.5 s or less, except r9-tools-cli (3.5 s, but in a child process: the worker stays free).
-  'activities.test.ts', 'appointments.test.ts', 'basics.test.ts', 'compose.test.ts',
+  'activities.test.ts', 'appointments.test.ts', 'basics.test.ts', 'cameras-view.test.ts', 'compose.test.ts',
   'conservation-proof-fail.test.ts', 'core-r10.test.ts', 'core-r10b.test.ts', 'core-r12.test.ts',
   'core-r8.test.ts', 'core-r9.test.ts', 'crew.test.ts', 'delay-impact-react.test.tsx',
   'dispatch-scale.test.ts', 'dist-families.test.ts', 'editor-dom.test.tsx', 'editor-model.test.ts', 'embed-protocol.test.ts',
