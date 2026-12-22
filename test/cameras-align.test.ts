@@ -40,6 +40,7 @@ import {
   validateCameras,
 } from '../src/cameras/index.js';
 import { cameraSiteScenario } from '../examples/cameras/site.js';
+import { pacer } from './helpers/yielding.js';
 import { RECORDED_CAMERA, floorMarkCorners, recordedCamera, recordedCamerasFile, renderCameraFrame } from '../examples/cameras/recording.js';
 
 /** A deterministic random source. */
@@ -368,7 +369,8 @@ describe('the recorded twin video', () => {
     expect(lines.some((l) => l.lines.length > 0)).toBe(true);
   });
 
-  it('"sync on this event": the delay found from an AMR passing a line, picked in the video and in the twin', () => {
+  it('"sync on this event": the delay found from an AMR passing a line, picked in the video and in the twin', async () => {
+    const pace = pacer(); // seconds of rendering and pixel work: let the worker answer between pieces
     const { sim, file, spec, lens } = site();
     const pose = recordedCamera(file).pose;
     const fleet = [...sim.nodes].find((n) => n instanceof Fleet) as Fleet;
@@ -385,12 +387,14 @@ describe('the recorded twin video', () => {
       if (crossed === null && prevZ < 4 && z >= 4) crossed = t - (0.1 * (z - 4)) / (z - prevZ || 1);
       prevZ = z;
       if (k >= 40) frames.push({ data: renderCameraFrame(sim, file, pose, lens, 320, 180, { noise: 4, seed: k }), wall: epoch + (t + trueDelay) * 1000 });
+      await pace();
     }
     expect(crossed).not.toBeNull();
     // In the video: the moving AMR is what differs from the clip's per-pixel median; pick the frame where it is nearest the line z = 4 (x = -10).
     const n = 320 * 180;
     const median = new Uint8ClampedArray(n * 4);
     for (let p = 0; p < n * 4; p++) {
+      if (p % (320 * 4) === 0) await pace();
       const v = frames.map((f) => f.data[p]!).sort((a, b) => a - b);
       median[p] = v[v.length >> 1]!;
     }
@@ -398,6 +402,7 @@ describe('the recorded twin video', () => {
     const mark = projectCamera(aligned, lens, [-10, 0.225, 4])!;
     let best = { d: Infinity, wall: 0 };
     for (const f of frames) {
+      await pace();
       let c = 0;
       let sx = 0;
       let sy = 0;
