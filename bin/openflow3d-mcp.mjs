@@ -14,6 +14,15 @@ import { readWrittenPage, writeScenePage, writtenPage } from './mcp-pages.mjs';
 import { ToolPool } from './mcp-pool.mjs';
 import { LIMITS, ROOT, TOOLS, checkArguments, handlers } from './mcp-tools.mjs';
 
+// --help (or -h): what this is and how to add it; without it, the server waits for requests on stdin.
+if (process.argv.includes('--help') || process.argv.includes('-h')) {
+  process.stdout.write(
+    `openflow3d-mcp ${VERSION}: the openflow3d MCP server (Model Context Protocol, over stdio)\n\nUsage: openflow3d-mcp\n  takes no options; an MCP client starts it and talks JSON-RPC on stdin and stdout, e.g.\n  claude mcp add openflow3d -- npx -y -p openflow3d@next openflow3d-mcp\n\nEvery path a tool reads or writes is relative to the working folder (docs/ai.md).\n`,
+    () => process.exit(0),
+  );
+  await new Promise(() => {});
+}
+
 // Stateless 2026-07-28 clients call server/discover and send the version with
 // each request; older clients use initialize. Both are answered.
 const PROTOCOL = '2025-06-18';
