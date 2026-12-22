@@ -15,6 +15,7 @@ import {
   conveyorLength,
   counterRate,
   duration,
+  emptyTransit,
   figure,
   hourly,
   nodes,
@@ -113,6 +114,15 @@ const GTP_NODES: NodeSpec[] = [
   { type: 'track', id: 'exit3', speed: 1.2, path: { start: [-7, 0.8, 9.5], heading: 180, segments: [{ arc: [1, 90] }] }, exits: ['ret1'] },
 ];
 
+/** Whether a distribution is exponential with this mean ({ exp }, or an erlang or gamma of shape 1). */
+const isExp = (d: unknown, mean: number): boolean => {
+  if (!d || typeof d !== 'object') return false;
+  const o = d as { exp?: unknown; erlang?: unknown; gamma?: unknown };
+  if (o.exp === mean) return true;
+  const shaped = (Array.isArray(o.erlang) ? o.erlang : Array.isArray(o.gamma) ? o.gamma : null) as unknown[] | null;
+  return !!shaped && shaped[0] === 1 && shaped[1] === mean;
+};
+
 /** Sorted busy shares of the stations, lowest first. */
 const sortedUtil = (r: { stations: { busy: number }[] }) => r.stations.map((s) => s.busy).sort((a, b) => a - b);
 const totalConsumed = (r: { consumedBySink: Record<string, number> }) => Object.values(r.consumedBySink).reduce((a, b) => a + b, 0);
@@ -142,13 +152,23 @@ export const TASKS: Task[] = [
   // utilisation λ/(2μ) = 0.75 for any split that keeps both under capacity.
   // The trap: a conveyor whose loads have no destination sends every tote to
   // its first exit, so one station does all the work (60/h at most).
+  // Sharing the work also means no tote waits for a busy picker while the
+  // other is idle. Split at random onto a spur each, each picker is an M/M/1
+  // with λ = 45/h, μ = 60/h: W = 1/(60 − 45) h = 240 s, plus ≈ 25 s on the
+  // conveyor; the reference measures ≈ 314 s over 4 h. A belt that ends at
+  // both stations, each tote bound for one of them, blocks at its head (the
+  // tote for the busy picker holds up the one for the idle picker): ≈ 810 s,
+  // and over 4 h its throughput is only just under the band, so the ceiling
+  // on time in system is what tells the two apart. Run 4 h, not 1: over 1 h
+  // about 6 totes are still inside at the end and the reference's 77/h sat
+  // just over the floor.
   {
     id: 'two-pickers',
     category: 'stations',
     prompt:
-      'Two pickers, each at their own station, are fed by a 20 m conveyor. Totes arrive every 40 s on average (random arrivals). Each pick takes 60 s on average, exponentially distributed. Both pickers share the work. Run 1 h.',
-    expect: [nodes('station', 2), duration(3600), throughput({ min: 76, max: 104 }), stationUtil({ min: 0.63, max: 0.87 })],
-    reference: scenario('Two pickers', 3600, [
+      'Two pickers, each at their own station, are fed by a 20 m conveyor. Totes arrive every 40 s on average (random arrivals). Each pick takes 60 s on average, exponentially distributed. Both pickers share the work. Run 4 h.',
+    expect: [nodes('station', 2), duration(14400), throughput({ min: 76, max: 104 }), stationUtil({ min: 0.63, max: 0.87 }), timeInSystem({ max: 500 })],
+    reference: scenario('Two pickers', 14400, [
       { type: 'source', id: 'in', output: 'feed', interval: { exp: 40 }, load: { dest: ['p1', 'p2'] } },
       belt('feed', [0, 0.8, 0], 16, ['s1', 's2']),
       { type: 'track', id: 's1', path: { start: [16, 0.8, 0], segments: [{ arc: [2, -90] }, { straight: 1 }] }, exits: ['p1'] },
@@ -212,12 +232,15 @@ export const TASKS: Task[] = [
     ]),
   },
   // λ = 100/h, three stations with a mean of (60+120)/2 = 90 s each: utilisation
-  // = 100 × 90 / 3600 / 3 = 0.833; throughput ≈ 100/h.
+  // = 100 × 90 / 3600 / 3 = 0.833; throughput ≈ 100/h. Three stations with one
+  // packer each, as the prompt says, not one station with capacity 3 (that is
+  // two-up-station's subject): a station's utilisation is the share of time
+  // with at least one load, which at capacity 3 reads ≈ 0.96.
   {
     id: 'three-packers',
     category: 'stations',
     prompt:
-      'Three identical packing stations share one infeed conveyor (about 15 m). Cartons arrive at random at 100 per hour. Packing takes anywhere between 60 and 120 seconds, uniformly. Run 2 hours.',
+      'Three separate packing stations, one packer each, stand side by side off one infeed conveyor (about 15 m) and share its cartons. Cartons arrive at random at 100 per hour. Packing takes anywhere between 60 and 120 seconds, uniformly. Run 2 hours.',
     expect: [nodes('station', 3), duration(7200), throughput({ min: 85, max: 112 }), stationUtil({ min: 0.7, max: 0.92 })],
     reference: scenario('Three packers', 7200, [
       { type: 'source', id: 'in', output: 'feed', rate: 100, load: { dest: ['k1', 'k2', 'k3'] } },
@@ -298,16 +321,40 @@ export const TASKS: Task[] = [
       { type: 'sink', id: 'ship' },
     ]),
   },
-  // M/M/1 with λ = 60/h, μ = 3600/45 = 80/h: W = 1/(μ − λ) = 1/20 h = 180 s, plus
-  // the conveyor transit (15 s on the reference's 30 m at 2 m/s). Over three 4 h runs the sample mean is noisy, so
-  // the band is wide; it still separates a wrong service time (e.g. 45 s
-  // deterministic gives M/D/1 W ≈ 113 s) from the right one.
+  // M/M/1 with λ = 60/h, μ = 3600/45 = 80/h: ρ = 0.75 and W = 1/(μ − λ) =
+  // 1/20 h = 180 s in the queue and in service. A load also rides the conveyor,
+  // and the prompt leaves its length and speed to the model ("enough
+  // conveyor"): 300 m at 1 m/s adds 300 s. So the figure graded is time in
+  // system less the empty-belt transit (emptyTransit: Σ track length / speed
+  // from the source to the sink, 0.8 m/s where unset), which is W whatever the
+  // conveyor. The reference's 30 m at 2 m/s is 15 s of it and it measures
+  // ≈ 202 s. Over three 4 h runs the sample mean is noisy, so the band is
+  // wide (the old 130–260 less the reference's 15 s). It catches a wrong mean
+  // or rate, but not reliably the wrong distribution: 45 s deterministic is
+  // M/D/1, Wq = ρ S / (2 (1 − ρ)) = 0.75 × 45 / 0.5 = 67.5 s, W = 112.5 s, yet
+  // on the reference's layout it measures ≈ 126 s (≈ 141 s before taking the
+  // transit off, inside the old band too). So the distributions the prompt
+  // names are checked on the scenario itself.
   {
     id: 'mm1-time-in-system',
     category: 'stations',
     prompt:
       'Model an M/M/1 queue as a conveyor-fed station: Poisson arrivals at 60 per hour and exponential service with a mean of 45 s. Give the queue enough conveyor that no arrival is ever turned away. Run 4 hours.',
-    expect: [nodes('station', 1), duration(14400), throughput({ min: 52, max: 68 }), stationUtil({ min: 0.66, max: 0.84 }), timeInSystem({ min: 130, max: 260 })],
+    expect: [
+      nodes('station', 1),
+      duration(14400),
+      throughput({ min: 52, max: 68 }),
+      stationUtil({ min: 0.66, max: 0.84 }),
+      spec('Poisson arrivals at 60/h and exponential service with a mean of 45 s', (s) => {
+        const src = ofType(s, 'source');
+        if (src.length !== 1) return `${src.length} sources`;
+        const a = src[0]!;
+        if (!(a.rate === 60 || isExp(a.interval, 60))) return `arrivals ${JSON.stringify(a.rate ?? a.interval)}`;
+        const p = ofType(s, 'station')[0]?.processTime;
+        return isExp(p, 45) || `service ${JSON.stringify(p)}`;
+      }),
+      figure('mean time in system less empty-belt transit (s)', (m) => m.mean((r) => r.timeInSystem) - emptyTransit(m.spec), { min: 115, max: 245 }),
+    ],
     reference: scenario('M/M/1', 14400, [
       { type: 'source', id: 'in', output: 'feed', rate: 60 },
       belt('feed', [0, 0.8, 0], 30, ['srv'], { speed: 2 }),
@@ -319,12 +366,12 @@ export const TASKS: Task[] = [
   // ------------------------------------------------------------ crews
   // 2 × 30/h = 60/h of work at 45 s: 60 × 45 / 3600 = 0.75 person-hours per hour,
   // shared by 2 people, so the crew is at least 0.375 busy (plus walking).
-  // Throughput ≈ 60/h.
+  // Throughput ≈ 60/h into the outbound sink the prompt names.
   {
     id: 'shared-crew',
     category: 'crews',
     prompt:
-      'Two stations about 10 m apart are worked by a shared crew of 2 people who walk to whichever station has a tote waiting. Each station has its own 5 m infeed conveyor, and totes arrive at random at 30 per hour on each. Each tote takes 45 s of work. Run 2 hours.',
+      'Two stations about 10 m apart are worked by a shared crew of 2 people who walk to whichever station has a tote waiting. Each station has its own 5 m infeed conveyor, and totes arrive at random at 30 per hour on each. Each tote takes 45 s of work. Finished totes from both stations go to one outbound point. Run 2 hours.',
     expect: [
       nodes('station', 2),
       nodes('crew', 1),
@@ -460,7 +507,8 @@ export const TASKS: Task[] = [
   // 120 loads/h over 50 m at 1 m/s with 5 s handling at each end: a cycle is
   // 50 + 50 + 10 = 110 s, so one vehicle does 3600/110 ≈ 32.7/h and 120/h needs
   // 120/32.7 = 3.7 vehicles. "At least 25 % spare" means utilisation ≤ 0.8,
-  // so 3.7/0.8 = 4.6: at least 5 vehicles. Throughput ≈ 120/h.
+  // so 3.7/0.8 = 4.6: at least 5 vehicles, and "no more than twice that" is
+  // 2 × 5 = 10. Throughput ≈ 120/h.
   {
     id: 'fleet-sizing',
     category: 'fleets',
@@ -468,9 +516,9 @@ export const TASKS: Task[] = [
       'AGVs move totes 50 m from a pickup to a drop-off and come back empty. Totes arrive at random at 120 per hour. The AGVs drive at 1 m/s and take 5 s to load and 5 s to unload. Work out how many AGVs are needed to keep up with at least 25% spare capacity, build the scenario with that many (and no more than twice that), and run it for 2 hours.',
     expect: [
       nodes('fleet', 1),
-      spec('5 to 9 vehicles', (s) => {
+      spec('5 to 10 vehicles', (s) => {
         const v = ofType(s, 'fleet')[0]?.vehicles ?? 0;
-        return (v >= 5 && v <= 9) || `${v} vehicles`;
+        return (v >= 5 && v <= 10) || `${v} vehicles`;
       }),
       duration(7200),
       throughput({ min: 100, max: 135 }),
@@ -554,7 +602,7 @@ export const TASKS: Task[] = [
     id: 'gtp-single-line',
     category: 'storage',
     prompt:
-      'A goods-to-person system: one shuttle storage aisle (8 levels, 24 bays, 2 lifts) about 85% full of totes holding 300 SKUs. A conveyor loop takes totes from the aisle past three pick stations and back into storage. Picking takes 6 to 10 s per tote (uniform). Orders arrive at 300 per hour, each for a single line, SKU popularity following a Zipf curve. Run 1 hour.',
+      'A goods-to-person system: one shuttle storage aisle (8 levels, 24 bays, 2 lifts) about 85% full of totes holding 300 SKUs. A conveyor loop takes totes from the aisle past three pick stations and back into storage. Picking takes 6 to 10 s per tote (uniform). Orders arrive at 300 per hour, each for a single line. SKU popularity follows a Zipf distribution with exponent 0.8. Run 1 hour.',
     expect: [
       nodes('aisle', 1),
       nodes('station', 3),
@@ -572,12 +620,15 @@ export const TASKS: Task[] = [
     }),
   },
   // Orders at 200/h with 1, 2 or 3 lines equally likely: 2 lines on average, so
-  // 400 lines/h; completed orders ≈ 200/h.
+  // 400 lines/h; completed orders ≈ 200/h. The prompt names the Zipf exponent:
+  // at the default 1 the top SKU is ≈ 16% of lines (≈ 64/h) and its one or two
+  // totes can't go round a longer loop that often, so the band holds only for
+  // the stated 0.8.
   {
     id: 'gtp-multi-line',
     category: 'storage',
     prompt:
-      'Same kind of goods-to-person system: one shuttle aisle (8 levels × 24 bays, 2 lifts, 85% full, 300 SKUs), a conveyor loop past three pick stations (6–10 s per tote) and back to storage. Orders arrive at 200 per hour; each order has 1, 2 or 3 lines, equally likely. Run 2 hours.',
+      'Same kind of goods-to-person system: one shuttle aisle (8 levels × 24 bays, 2 lifts, 85% full, 300 SKUs), a conveyor loop past three pick stations (6–10 s per tote) and back to storage. Orders arrive at 200 per hour; each order has 1, 2 or 3 lines, equally likely. SKU popularity follows a Zipf distribution with exponent 0.8. Run 2 hours.',
     expect: [
       nodes('aisle', 1),
       nodes('station', 3),

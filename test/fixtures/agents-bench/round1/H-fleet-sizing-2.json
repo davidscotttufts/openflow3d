@@ -1,0 +1,167 @@
+{
+ "version": 1,
+ "name": "AGV tote shuttle, 10 AGVs",
+ "seed": 1,
+ "duration": 7200,
+ "nodes": [
+  {
+   "type": "source",
+   "id": "totes",
+   "output": "infeed",
+   "rate": 120,
+   "load": {
+    "kind": "tote",
+    "length": 0.6,
+    "width": 0.4,
+    "height": 0.3,
+    "dest": "out"
+   }
+  },
+  {
+   "type": "track",
+   "id": "infeed",
+   "path": {
+    "start": [
+     -10,
+     0,
+     0
+    ],
+    "segments": [
+     {
+      "straight": 10
+     }
+    ]
+   },
+   "speed": 1,
+   "exits": [
+    "pick"
+   ]
+  },
+  {
+   "type": "fleet",
+   "id": "agvs",
+   "kind": "agv",
+   "vehicles": 10,
+   "speed": 1,
+   "handlingTime": 5,
+   "waypoints": {
+    "W0": [
+     0,
+     0,
+     0
+    ],
+    "W1": [
+     12.5,
+     0,
+     0
+    ],
+    "W2": [
+     25,
+     0,
+     0
+    ],
+    "W3": [
+     25,
+     0,
+     12.5
+    ],
+    "W4": [
+     25,
+     0,
+     25
+    ],
+    "W5": [
+     12.5,
+     0,
+     25
+    ],
+    "W6": [
+     0,
+     0,
+     25
+    ],
+    "W7": [
+     0,
+     0,
+     12.5
+    ]
+   },
+   "lanes": [
+    [
+     "W0",
+     "W1",
+     "one-way"
+    ],
+    [
+     "W1",
+     "W2",
+     "one-way"
+    ],
+    [
+     "W2",
+     "W3",
+     "one-way"
+    ],
+    [
+     "W3",
+     "W4",
+     "one-way"
+    ],
+    [
+     "W4",
+     "W5",
+     "one-way"
+    ],
+    [
+     "W5",
+     "W6",
+     "one-way"
+    ],
+    [
+     "W6",
+     "W7",
+     "one-way"
+    ],
+    [
+     "W7",
+     "W0",
+     "one-way"
+    ]
+   ],
+   "homes": [
+    "W0",
+    "W2",
+    "W4",
+    "W6",
+    "W1",
+    "W3",
+    "W5",
+    "W7",
+    "W0",
+    "W2"
+   ],
+   "pickups": [
+    {
+     "id": "pick",
+     "at": "W0"
+    }
+   ],
+   "dropoffs": [
+    {
+     "id": "drop",
+     "at": "W4",
+     "output": "out"
+    }
+   ]
+  },
+  {
+   "type": "sink",
+   "id": "out",
+   "position": [
+    35,
+    0,
+    25
+   ]
+  }
+ ]
+}

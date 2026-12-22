@@ -1,0 +1,70 @@
+{
+ "version": 1,
+ "name": "MM1",
+ "duration": 14400,
+ "seed": 1,
+ "nodes": [
+  {
+   "type": "source",
+   "id": "src",
+   "output": "q",
+   "interval": {
+    "exp": 60
+   }
+  },
+  {
+   "type": "track",
+   "id": "q",
+   "path": {
+    "start": [
+     0,
+     0,
+     0
+    ],
+    "segments": [
+     {
+      "straight": 300
+     }
+    ]
+   },
+   "speed": 1,
+   "exits": [
+    "st"
+   ]
+  },
+  {
+   "type": "station",
+   "id": "st",
+   "position": [
+    301,
+    0,
+    0
+   ],
+   "capacity": 1,
+   "processTime": {
+    "exp": 45
+   },
+   "operator": "none",
+   "output": "out"
+  },
+  {
+   "type": "sink",
+   "id": "out",
+   "position": [
+    305,
+    0,
+    0
+   ]
+  }
+ ],
+ "kpis": [
+  {
+   "name": "Throughput",
+   "rate": "out.consumed"
+  },
+  {
+   "name": "Server utilisation",
+   "utilisation": "st"
+  }
+ ]
+}

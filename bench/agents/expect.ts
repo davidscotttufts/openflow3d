@@ -112,3 +112,40 @@ export function hourly(label: string, hours: number[], what: 'created' | 'consum
     return v.length === hours.length ? v.reduce((a, b) => a + b, 0) / v.length : NaN;
   }, r);
 }
+
+/** Conveyor speed where a track sets none, m/s (the Track default). */
+const DEFAULT_TRACK_SPEED = 0.8;
+
+/**
+ * Shortest time an empty conveyor takes a load from a source to a sink,
+ * seconds: Σ track length / speed (DEFAULT_TRACK_SPEED where unset) along the
+ * way, through stations and any other node with an `output` at no cost (their
+ * process times are left out). NaN when no sink can be reached that way.
+ */
+export function emptyTransit(s: ScenarioSpec): number {
+  const byId = new Map(s.nodes.map((n) => [n.id, n] as const));
+  const best = new Map<string, number>();
+  const todo: [string, number][] = [];
+  for (const n of s.nodes) if (n.type === 'source') todo.push([n.output, 0]);
+  let out = Infinity;
+  // Few nodes: relax until nothing improves.
+  while (todo.length) {
+    const [id, t] = todo.pop()!;
+    if (t >= (best.get(id) ?? Infinity)) continue;
+    best.set(id, t);
+    const n = byId.get(id);
+    if (!n) continue;
+    if (n.type === 'sink') {
+      out = Math.min(out, t);
+      continue;
+    }
+    if (n.type === 'track') {
+      const dt = buildPath(n.path).length / (n.speed ?? DEFAULT_TRACK_SPEED);
+      for (const e of n.exits ?? []) todo.push([e, t + dt]);
+      continue;
+    }
+    const o = (n as { output?: unknown }).output;
+    if (typeof o === 'string') todo.push([o, t]);
+  }
+  return Number.isFinite(out) ? out : NaN;
+}

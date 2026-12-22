@@ -23,7 +23,7 @@ is `node /path/to/openflow3d/bin/openflow3d-mcp.mjs`; changes since rc.8 are und
 | `run_scenario` | KPIs, every counter, and the busiest parts, measured after an optional warm-up |
 | `compare_scenarios` | Variants on the same seed and duration (the call's, else the first variant's), with % changes against the first. The result gives the `seed`, `duration`, `warmup` and `streams` used (`streams` by variant name when they differ), and `warnings` names each variant whose own `seed` or `duration` was not used |
 | `capacity_sweep` | Throughput at a range of demand rates and seeds: the knee, the capacity and the binding resource. Throughput is a counter of finished work (`orders.completed` by default); a counter of what arrives, such as `orders.created`, follows demand whether or not the system keeps up, so the result then carries a `warning` |
-| `check_scenario` | Sanity checks on a run: loads conserved, Little's law, no growing backlog (loads in the system, open orders, waiting crew tasks, trucks in the yard), no dropped arrivals, utilisation and KPIs in range (and some defined), every load destination reachable (also on single-exit tracks), a time step fine for the process times and speeds, no overloaded or unused station, fed stations at their track's end, every sink reached (except a sink fed only by a sorter's reject chute, which stays empty when nothing is rejected) |
+| `check_scenario` | Sanity checks on a run: loads conserved, Little's law, no growing backlog (loads in the system, open orders, waiting crew tasks, trucks in the yard), no dropped arrivals, utilisation and KPIs in range (and some defined), every load destination reachable (also on single-exit tracks), a time step fine for the process times and speeds, no overloaded or unused station, fed stations at their track's end, every sink reached (except a sink fed only by a sorter's reject chute, which stays empty when nothing is rejected), no station that removes the loads it finishes for want of an output, and no fleet whose vehicles keep waiting for lanes held by others (at least 0.4 waits per move) |
 | `explain_bottleneck` | What limits throughput: utilisation, shifting-bottleneck shares, and the next constraint, in a sentence. A station with several servers counts by the share of its capacity in use, not by "any server busy", so an 8-server station a third used is not named over a full single server. `keepingUp` is false when a backlog grows or arrivals are dropped (the same checks as `check_scenario`), or more orders are open at the end than were completed; then it never says throughput is set by demand, and points to release rules, WIP caps or blocking instead |
 | `kpi_series` | KPIs and loads in the system over time, one row per interval (`every` seconds, at least the duration / 500, so at most 500 rows, and at most the duration; an `every` outside that is an error naming the bound). The last row is always the end of the run, also when `every` does not divide the duration |
 | `diff_scenarios` | What changed between two valid scenarios, as JSON paths (nodes, demand and failures matched by id; a change of their order, which can change results, is reported with `order: true`) |
@@ -315,7 +315,7 @@ How often does an assistant build the scenario it was asked for, and how
 often does it build a wrong one that runs cleanly? `bench/agents` measures
 both. It has 30 tasks, each a plain-language request such as "two pickers
 at stations fed by a 20 m conveyor, totes arrive every 40 s on average, run
-1 h". They cover conveyors, stations, crews, fleets, storage, sorters,
+4 h". They cover conveyors, stations, crews, fleets, storage, sorters,
 failures, demand profiles and docks. Each task has checks a correct scenario
 must pass: node types and counts, the run length, and KPIs with ranges
 worked out by hand. For example, throughput should be close to the arrival
@@ -400,6 +400,48 @@ test suite uses it to check that every task's reference scenario grades
 `correct` and that wrong answers grade `caught`, `flagged` or `silent`. A
 mock run says nothing about any model: published rates come from a real run,
 with the JSON file that recorded it.
+
+### Round 1 changes
+
+The first real run had 10 attempts that ran clean but missed an
+expectation (`silent`). A review of each one found that none was a model
+getting the request plainly wrong with nothing to show for it: some prompts
+could be read two ways, one band was wrong, and some real mistakes ran
+without a warning. Round 1 changes the tasks only where the task was at
+fault, keeps what each one tests, and adds warnings for the mistakes that
+went unflagged. Every changed task still grades its reference correct and
+still grades the mistake it targets as not correct (tests in
+`test/agents-bench.test.ts`).
+
+| Task | Change | Why |
+|---|---|---|
+| `mm1-time-in-system` | Grades time in system less the empty-belt transit (the sum of track length / speed from source to sink, 0.8 m/s where unset), 115–245 s around the M/M/1 W of 180 s. Checks that arrivals are Poisson at 60/h and service exponential with a mean of 45 s. | The prompt asks for "enough conveyor" and leaves its length and speed open, so 300 m of belt added 300 s and a correct queue missed the band. The band alone never reliably told M/D/1 (W = 112.5 s) from M/M/1: on the reference's layout it measures about 126 s. So the distributions are checked on the scenario. |
+| `two-pickers` | Runs 4 h, not 1 h, and adds a ceiling of 500 s on time in system. | Over 1 h the reference's 77/h sat just over the floor of 76. A belt that ends at both stations, each tote bound for one of them, blocks at its head: about 810 s in the system against about 314 s for the reference, which a 4 h throughput alone no longer tells apart. |
+| `three-packers` | The prompt says "three separate packing stations, one packer each, side by side off one infeed". | "Three identical stations share one infeed" also read as one station with capacity 3. |
+| `shared-crew` | The prompt says finished totes go to one outbound point. | It never said where totes go, and throughput is counted at sinks. |
+| `gtp-single-line`, `gtp-multi-line` | The prompts say "SKU popularity follows a Zipf distribution with exponent 0.8". | The reference uses 0.8 and the prompt named no exponent. At the default of 1 the top SKU's one tote can't go round a longer loop often enough, and the multi-line band holds only for 0.8. |
+| `fleet-sizing` | Accepts 5 to 10 vehicles, not 5 to 9. | "No more than twice that": twice 5 is 10. |
+
+Changes to what every user sees, not only the benchmark:
+
+- Two new sanity checks (`check_scenario`, `sanityChecks`). **Station
+  outputs** warns when a station with no `output` removes the loads it
+  finishes, so they never reach a sink. **Fleet traffic** warns when a
+  fleet's vehicles waited for a lane held by another vehicle at least 0.4
+  times per move (and at least 50 times). The benchmark references and the
+  bundled examples stay under 0.36; the coarse fleet layouts of the first run were
+  at 0.46 to 1.2. Both only read the run, so no figure changes.
+- The scenario schema says more. A fleet's vehicle reserves the whole lane to
+  its next waypoint, so put waypoints every few metres on shared lanes and
+  homes off the through lanes. A rate profile's points are joined by straight
+  lines and the day wraps, so `[[0, 60], [12, 180]]` is a ramp, and two points
+  at the same hour make a step.
+
+`npx tsx bench/agents/regrade.ts <folder>` regrades saved scenarios (named
+`<model>-<task id>-<try>.json`) under the current tasks and checks, with no
+model calls. The first run's scenarios are in
+`test/fixtures/agents-bench/round1`, with their outcomes then in
+`outcomes.json` (`--was`).
 
 ## In a page, with your own model
 

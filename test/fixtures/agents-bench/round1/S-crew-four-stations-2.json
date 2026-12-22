@@ -1,0 +1,203 @@
+{
+ "version": 1,
+ "name": "Four stations one crew",
+ "seed": 1,
+ "duration": 7200,
+ "nodes": [
+  {
+   "type": "crew",
+   "id": "crew",
+   "home": [
+    7.5,
+    0,
+    3
+   ],
+   "size": 2,
+   "speed": 1.2
+  },
+  {
+   "type": "sink",
+   "id": "out",
+   "position": [
+    7.5,
+    0,
+    6
+   ]
+  },
+  {
+   "type": "source",
+   "id": "src0",
+   "output": "in0",
+   "rate": 20,
+   "interval": {
+    "exp": 180
+   },
+   "load": {
+    "kind": "tote"
+   }
+  },
+  {
+   "type": "track",
+   "id": "in0",
+   "path": {
+    "start": [
+     0,
+     0,
+     -5
+    ],
+    "segments": [
+     {
+      "straight": 5
+     }
+    ]
+   },
+   "exits": [
+    "st0"
+   ]
+  },
+  {
+   "type": "station",
+   "id": "st0",
+   "position": [
+    0,
+    0,
+    0
+   ],
+   "processTime": 50,
+   "crew": "crew",
+   "output": "out"
+  },
+  {
+   "type": "source",
+   "id": "src1",
+   "output": "in1",
+   "interval": {
+    "exp": 180
+   },
+   "load": {
+    "kind": "tote"
+   }
+  },
+  {
+   "type": "track",
+   "id": "in1",
+   "path": {
+    "start": [
+     5,
+     0,
+     -5
+    ],
+    "segments": [
+     {
+      "straight": 5
+     }
+    ]
+   },
+   "exits": [
+    "st1"
+   ]
+  },
+  {
+   "type": "station",
+   "id": "st1",
+   "position": [
+    5,
+    0,
+    0
+   ],
+   "processTime": 50,
+   "crew": "crew",
+   "output": "out"
+  },
+  {
+   "type": "source",
+   "id": "src2",
+   "output": "in2",
+   "interval": {
+    "exp": 180
+   },
+   "load": {
+    "kind": "tote"
+   }
+  },
+  {
+   "type": "track",
+   "id": "in2",
+   "path": {
+    "start": [
+     10,
+     0,
+     -5
+    ],
+    "segments": [
+     {
+      "straight": 5
+     }
+    ]
+   },
+   "exits": [
+    "st2"
+   ]
+  },
+  {
+   "type": "station",
+   "id": "st2",
+   "position": [
+    10,
+    0,
+    0
+   ],
+   "processTime": 50,
+   "crew": "crew",
+   "output": "out"
+  },
+  {
+   "type": "source",
+   "id": "src3",
+   "output": "in3",
+   "interval": {
+    "exp": 180
+   },
+   "load": {
+    "kind": "tote"
+   }
+  },
+  {
+   "type": "track",
+   "id": "in3",
+   "path": {
+    "start": [
+     15,
+     0,
+     -5
+    ],
+    "segments": [
+     {
+      "straight": 5
+     }
+    ]
+   },
+   "exits": [
+    "st3"
+   ]
+  },
+  {
+   "type": "station",
+   "id": "st3",
+   "position": [
+    15,
+    0,
+    0
+   ],
+   "processTime": 50,
+   "crew": "crew",
+   "output": "out"
+  }
+ ],
+ "kpis": [
+  {
+   "name": "Throughput",
+   "rate": "out.consumed"
+  }
+ ]
+}
