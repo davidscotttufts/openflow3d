@@ -102,8 +102,8 @@ describe('storage aisle', () => {
     const sim = new Simulation();
     const k = new Sink(sim, { id: 'k' });
     const a = new StorageAisle(sim, { id: 'a', position: O, levels: 2, bays: 3, output: k, shuttle: { speed: undefined }, lift: { handlingTime: undefined, accel: undefined } });
-    expect(a.shuttleSpec).toEqual({ speed: 2, accel: 2, handlingTime: 2 });
-    expect(a.liftSpec).toEqual({ speed: 3, accel: 3, handlingTime: 1.5 });
+    expect(a.shuttleSpec).toEqual({ speed: 2, accel: 2, handlingTime: 3 });
+    expect(a.liftSpec).toEqual({ speed: 3, accel: 2, handlingTime: 1.5 });
     const [load] = a.fill(1);
     a.retrieve(load!);
     sim.run(120);

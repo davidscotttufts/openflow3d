@@ -400,3 +400,7 @@ test suite uses it to check that every task's reference scenario grades
 `correct` and that wrong answers grade `caught`, `flagged` or `silent`. A
 mock run says nothing about any model: published rates come from a real run,
 with the JSON file that recorded it.
+
+## In a page, with your own model
+
+The same simulation tools also work inside a web page, as an assistant panel beside the 3D view or the layout editor, through a model call you supply (no SDK, no key in the library). Changes the model proposes wait for the user to accept them. See [assistant.md](assistant.md).

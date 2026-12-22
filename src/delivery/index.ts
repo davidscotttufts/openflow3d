@@ -40,5 +40,6 @@ export {
   type PalletBuild,
   type DeliveryConservation,
 } from './unload.js';
+export { DELIVERY_TIMING_PRESETS } from './timing-presets.js';
 export { improveLoadPlan, accessMoves, type ImproveOptions, type PlanImprovement } from './improve.js';
 export { deliveryObjects, type DeliveryThree, type DeliveryObjects, type DeliveryObjectsOptions, type DeliveryHighlight } from './three.js';
