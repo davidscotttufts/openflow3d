@@ -1,3 +1,4 @@
+import { assertKnownKeys } from '../core/keys.js';
 import type { ChatFunction, ChatMessage, ChatReply } from './assistant.js';
 import type { AssistantTool } from './tools.js';
 
@@ -19,6 +20,8 @@ export interface ScriptedChat extends ChatFunction {
  */
 export function scriptedChat(steps: readonly ScriptStep[], opts: { delayMs?: number } = {}): ScriptedChat {
   if (!Array.isArray(steps)) throw new TypeError('scriptedChat: steps must be a list of replies or functions');
+  if (!opts || typeof opts !== 'object' || Array.isArray(opts)) throw new TypeError('scriptedChat: options must be an object, { delayMs? }');
+  assertKnownKeys(opts, ['delayMs'], 'scriptedChat');
   const delay = opts.delayMs ?? 0;
   if (!(typeof delay === 'number' && delay >= 0 && Number.isFinite(delay))) throw new RangeError(`scriptedChat: delayMs must be a number of milliseconds, 0 or more, not ${String(delay)}`);
   let i = 0;

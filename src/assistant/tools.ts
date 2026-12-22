@@ -12,7 +12,9 @@ import { FlowMonitor, sanityChecks, type SanityCheck } from '../ai/checks.js';
 import { diffScenarios } from '../ai/diff.js';
 import { buildScenario } from '../scenario/build.js';
 import { validateKpis } from '../scenario/kpicheck.js';
+import { SCENARIO_LIMITS } from '../scenario/limits.js';
 import { scenarioJsonSchema } from '../scenario/schema.js';
+import { describeScenarioSchema } from '../scenario/schema-help.js';
 import type { ScenarioSpec } from '../scenario/spec.js';
 import { staticChecks } from '../scenario/static-checks.js';
 import { validateScenario } from '../scenario/validate.js';
@@ -72,7 +74,7 @@ export const SIMULATION_TOOL_DEFS: readonly AssistantTool[] = [
   {
     name: 'explain_bottleneck',
     description:
-      'Find what limits throughput: utilisation of every part after the warm-up, the shifting-bottleneck shares (how long each part was the longest-running fully busy part), and a short explanation with the next constraint. `keepingUp` is false when a backlog grows or arrivals are dropped.',
+      'Find what limits throughput: utilisation of every part after the warm-up, the shifting-bottleneck shares (how long each part was the longest-running fully busy part), and a short explanation with the next constraint. `keepingUp` is false when a backlog grows, arrivals are dropped (as check_scenario sees it), or more than 10 orders are open at the end and more are open than completed; then throughput is never said to be set by demand.',
     parameters: { type: 'object', properties: { ...scenarioArg, ...runArgs, ...warmupArg, ...streamsArg, interval: { type: 'number', description: 'Sampling interval for the shifting-bottleneck method, seconds. Default 60.' } } },
   },
   {
@@ -124,6 +126,8 @@ export function checkToolArguments(name: string, args: unknown): Record<string, 
     else if (kind === 'number' && !(typeof v === 'number' && Number.isFinite(v))) problems.push(`${k} must be a finite number, not ${JSON.stringify(v)}`);
     else if (kind === 'streams' && v !== 'shared' && v !== 'separate') problems.push(`${k} must be "shared" or "separate", not ${JSON.stringify(v)}`);
   }
+  // As the MCP server and the scenario file have it: a seed outside this range would be the same run as another seed.
+  if (Number.isInteger(a.seed) && !((a.seed as number) >= 0 && (a.seed as number) <= SCENARIO_LIMITS.maxSeed)) problems.push(`seed must be a whole number from 0 to ${SCENARIO_LIMITS.maxSeed}, not ${a.seed}`);
   if (typeof a.duration === 'number' && !(a.duration > 0)) problems.push(`duration must be more than 0, not ${a.duration}`);
   if (typeof a.top === 'number' && a.top < 0) problems.push(`top must be 0 or more, not ${a.top}`);
   if (typeof a.interval === 'number' && !(a.interval > 0)) problems.push(`interval must be more than 0, not ${a.interval}`);
@@ -194,8 +198,11 @@ function measure(spec: ScenarioSpec, a: Record<string, unknown>, limits: ToolLim
 
 type Handler = (a: Record<string, unknown>, limits: ToolLimits) => unknown;
 
+/** The scenario schema with its descriptions (units, defaults), made once. */
+let describedSchema: object | undefined;
+
 const handlers: Record<SimulationToolName, Handler> = {
-  scenario_schema: () => scenarioJsonSchema,
+  scenario_schema: () => (describedSchema ??= describeScenarioSchema(scenarioJsonSchema)),
   validate_scenario: (a) => {
     const issues = validateScenario(scenarioOf(a));
     return issues.length ? { valid: false, issues } : { valid: true };

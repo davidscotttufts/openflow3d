@@ -90,7 +90,8 @@ export async function benchCli(argv: string[], io: CliIo = {}): Promise<number> 
   const error = io.error ?? ((l: string) => console.error(l));
   const a = args(argv);
   if (a.list) {
-    for (const t of TASKS) log(`${t.id.padEnd(24)} ${t.category.padEnd(10)} ${t.prompt}`);
+    // With --tasks, only those.
+    for (const t of a.tasks ? selectTasks(a.tasks) : TASKS) log(`${t.id.padEnd(24)} ${t.category.padEnd(10)} ${t.prompt}`);
     return 0;
   }
   const tasks = selectTasks(a.tasks ?? 'all');
@@ -101,8 +102,11 @@ export async function benchCli(argv: string[], io: CliIo = {}): Promise<number> 
   const model = a.model ?? 'claude-sonnet-5-5';
   let price: Price | undefined;
   if (a.price) {
-    const p = a.price.split(',').map(Number);
-    if (p.length < 2 || p.some((x) => !(x >= 0))) throw new Error('--price takes input,output[,cacheRead,cacheWrite]');
+    if ((a.provider ?? 'mock') === 'mock') throw new Error('--price is for --provider anthropic; the mock spends nothing');
+    // An empty part ("1,,2") is no price: Number('') would read it as 0.
+    const parts = a.price.split(',').map((x) => x.trim());
+    const p = parts.map((x) => (x === '' ? Number.NaN : Number(x)));
+    if (p.length < 2 || p.length > 4 || p.some((x) => !(x >= 0 && Number.isFinite(x)))) throw new Error(`--price takes input,output[,cacheRead,cacheWrite], US$ per million tokens, each a number 0 or more, not "${a.price}"`);
     price = { input: p[0]!, output: p[1]!, cacheRead: p[2] ?? p[0]! * 0.1, cacheWrite: p[3] ?? p[0]! * 1.25 };
   }
   const providerName = a.provider ?? 'mock';
@@ -130,6 +134,11 @@ export async function benchCli(argv: string[], io: CliIo = {}): Promise<number> 
   if (failed && result.attempts.length === 0) {
     // Nothing finished: a results file would only look like a run.
     error(`bench:agents failed: ${failed} No attempt finished; no results written.`);
+    return 1;
+  }
+  if (result.attempts.length === 0) {
+    // Stopped by the budget before any attempt finished: likewise.
+    error(`bench:agents: ${result.summary.stopped ?? 'nothing ran'}. No attempt finished; no results written.`);
     return 1;
   }
   const dir = a.out ?? join('bench', 'agents', 'results');

@@ -10,7 +10,7 @@
 //
 // The MCP handlers run the built library (dist/), so the benchmark needs
 // `npm run build` first; the grader (measure.ts) runs the sources.
-import type { ScenarioSpec } from '../../src/core/index.js';
+import { type ScenarioSpec, scenarioJsonSchema } from '../../src/core/index.js';
 
 export interface ToolDef {
   name: string;
@@ -117,6 +117,9 @@ export async function createTools({ timeoutMs = TOOL_TIMEOUT_MS }: { timeoutMs?:
       if (r.timedOut) return { text: `The run was ${r.message}: it is too slow to finish (a very small dt, or a long duration with many loads). Make it lighter and try again.`, isError: true, timedOut: true };
       if (!r.ok) throw new Error(r.message ?? 'the tool call failed');
       let text = JSON.stringify(r.out);
+      // The schema with its descriptions is over MAX_RESULT: give it whole without them, as the in-page assistant
+      // does, so the benchmark's conditions (and cost) stay those of earlier rounds rather than JSON cut short.
+      if (name === 'scenario_schema' && text.length > MAX_RESULT) text = JSON.stringify(scenarioJsonSchema);
       if (text.length > MAX_RESULT) text = `${text.slice(0, MAX_RESULT)}… (cut at ${MAX_RESULT} characters)`;
       return { text, isError: false };
     } catch (e) {

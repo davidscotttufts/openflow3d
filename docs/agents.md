@@ -218,8 +218,8 @@ The run is the example distribution centre
 (`examples/scenarios/distribution-centre.json`, seed 1) for two simulated hours.
 The model dispatches its two forklifts through a `DecisionDriver`: each time a
 load waits and a forklift is free, it chooses which forklift goes where, or to
-wait. The rest of the site follows the scenario's own rules. The run has
-about 110 decisions. A "wait" is asked again only after 30 simulated seconds
+wait. The rest of the site follows the scenario's own rules. The recorded run
+has 79 decisions (`decisions` in `run.json`). A "wait" is asked again only after 30 simulated seconds
 (`reaskAfter`), and calls are capped at 80 per simulated hour and 120 in total
 (`maxCalls`, `--max-calls`).
 
@@ -237,8 +237,9 @@ ANTHROPIC_API_KEY=... node examples/ai/llm-recorded/record.mjs
   of 6,000 characters (taken as 3,000 tokens; a longer prompt is not sent) and
   1,024 output tokens. For `claude-haiku-5-5`, at the prices assumed in the
   script (US$0.10 in and US$0.50 out per million tokens), that is US$0.097 for
-  120 calls. A real run uses far less: its prompts are about 700 characters
-  and its answers a few tokens. Check the prices before you record; for
+  120 calls. A real run uses far less: the recorded one sent about 310 input
+  tokens a call (24,656 over 79 calls, `usage` in `run.json`) and got a few
+  tokens back. Check the prices before you record; for
   another model, give them with `--price input,output`.
 - The key is read from `ANTHROPIC_API_KEY` only. It goes to the SDK client
   (`@anthropic-ai/sdk`, a dev dependency) and nowhere else: it is never

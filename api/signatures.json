@@ -13048,7 +13048,8 @@
     ],
     "CapacityPlan": [
       "curve: CapacityCurveFile",
-      "periods: PeriodPlan[]"
+      "periods: PeriodPlan[]",
+      "warnings?: string[]"
     ],
     "capacityPlanCsv": [
       "(plan: CapacityPlan) => string"
@@ -13237,6 +13238,7 @@
       "(site: CurveSite, forecast: DemandForecast, opts?: PlanCapacityOptions) => Promise<CapacityPlan>"
     ],
     "PlanCapacityOptions": [
+      "allowMismatch?: boolean",
       "costs?: CurveCosts",
       "curve?: CapacityCurveResult | CapacityCurveFile",
       "demand?: string[]",

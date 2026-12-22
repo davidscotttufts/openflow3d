@@ -17,7 +17,7 @@ const pool = n > 0 ? curveWorkers(nodeWorker(here('../../dist/network/worker.js'
 
 const curve = await capacityCurve(site, {
   volumes: [60, 90, 120, 150, 180], // offered orders per hour
-  staffing: { target: 'pickers', levels: [3, 4, 5, 6, 8] },
+  staffing: { target: 'pickers', levels: [4, 6, 8, 10, 12] },
   targetTime: 900, // an order should be picked within 15 minutes …
   serviceLevel: 0.95, // … 95% of the time
   duration: 4 * 3600,

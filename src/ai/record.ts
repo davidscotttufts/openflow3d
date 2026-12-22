@@ -1,4 +1,4 @@
-import { editDistance } from '../core/keys.js';
+import { assertKnownKeys, editDistance } from '../core/keys.js';
 import { Load } from '../core/load.js';
 import type { DecisionContext } from '../core/policy.js';
 import type { Simulation } from '../core/simulation.js';
@@ -166,6 +166,7 @@ export class ReplayCursor {
     opts: ReplayCursorOptions = {},
   ) {
     if (!opts || typeof opts !== 'object') throw new Error('ReplayCursor: options must be an object, { warnAtEnd? }');
+    assertKnownKeys(opts, ['warnAtEnd'], 'ReplayCursor');
     if (opts.warnAtEnd !== undefined && typeof opts.warnAtEnd !== 'boolean') throw new Error(`ReplayCursor: warnAtEnd must be true or false (got ${JSON.stringify(opts.warnAtEnd)})`);
     this.warnAtEnd = opts.warnAtEnd ?? true;
     if (!log || typeof log !== 'object' || !Array.isArray((log as { records?: unknown }).records)) throw new Error('ReplayCursor: the log must be a DecisionLog, { version: 1, records: [...] }');

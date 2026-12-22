@@ -67,6 +67,14 @@ describe.skipIf(!built)('openflow3d capacity and plan-capacity', () => {
     expect(bad.err).toMatch(/bad\.csv: line 2: volume "lots" is not a number/);
     expect((await cli('plan-capacity', scenario, '--operations', ops, '--forecast', at('forecast.csv'), '--curve', at('curve.json'), '--levels', '3')).err).toMatch(/--levels makes a curve; with --curve the curve is made already/);
     expect((await cli('plan-capacity', scenario, '--operations', ops, '--forecast', at('forecast.csv'), '--curve', at('forecast.csv'))).err).toMatch(/no "# capacity_curve: 1" line/);
+    // A curve made from this scenario with its operations file, used without it (or for another scenario): refused, unless --allow-mismatch.
+    const other = await cli('plan-capacity', scenario, '--forecast', at('forecast.csv'), '--curve', at('curve.json'));
+    expect(other.code).toBe(1);
+    expect(other.err).toMatch(/curve\.json: the curve was made with an operations file \([0-9a-f]{12}…\), and this site has none\. Its figures are for that site: make the curve again from this one, or give --allow-mismatch to use it anyway/);
+    const allowed = await cli('plan-capacity', scenario, '--forecast', at('forecast.csv'), '--curve', at('curve.json'), '--allow-mismatch');
+    expect(allowed.err).toMatch(/^Warning: .*curve\.json: the curve was made with an operations file/m);
+    expect(allowed.out).toMatch(/^ {2}Tue: 2000 orders in 16 h/m);
+    expect((await cli('plan-capacity', scenario, '--operations', ops, '--forecast', at('forecast.csv'), '--levels', '3', '--target-time', '900', '--allow-mismatch')).err).toMatch(/--allow-mismatch is for a curve given with --curve/);
   }, 60_000);
 });
 
