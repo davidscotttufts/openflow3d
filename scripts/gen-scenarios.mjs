@@ -14,8 +14,13 @@ await build({
                export { scenarioJsonSchema } from './src/scenario/schema.ts';
                export { cinemaJsonSchema } from './src/cinema/schema.ts';
                export { operationsJsonSchema } from './src/operations/schema.ts';
+               export { capacityCurveJsonSchema } from './src/network/schema.ts';
+               export { composeJsonSchema } from './src/compose/schema.ts';
+               export { sdJsonSchema } from './src/sd/schema.ts';
                export { controllerStatesJsonSchema, controllerMapJsonSchema } from './src/live/schema.ts';
                export { bridgeMapJsonSchema } from './src/live/node/schema.ts';
+               export { armJsonSchema } from './src/kinematics/schema.ts';
+               export { bundleJsonSchema } from './src/bundle/schema.ts';
                export { filmCentreSpec, filmCentreScript } from './examples/cinema/film.ts';
                export { splatAlignmentJsonSchema, makeSplatAlignment } from './src/splat/index.ts';
                export { pickedPairs, HALL_CROP } from './examples/splat/hall.ts';`,
@@ -28,7 +33,7 @@ await build({
   outfile: out,
   logLevel: 'error',
 });
-const { goodsToPersonSpec, distributionCentreSpec, fulfilmentCentreSpec, scenarioJsonSchema, cinemaJsonSchema, operationsJsonSchema, controllerStatesJsonSchema, controllerMapJsonSchema, bridgeMapJsonSchema, filmCentreSpec, filmCentreScript, splatAlignmentJsonSchema, makeSplatAlignment, pickedPairs, HALL_CROP } = await import(pathToFileURL(out).href);
+const { goodsToPersonSpec, distributionCentreSpec, fulfilmentCentreSpec, scenarioJsonSchema, cinemaJsonSchema, operationsJsonSchema, composeJsonSchema, sdJsonSchema, capacityCurveJsonSchema, controllerStatesJsonSchema, controllerMapJsonSchema, bridgeMapJsonSchema, armJsonSchema, bundleJsonSchema, filmCentreSpec, filmCentreScript, splatAlignmentJsonSchema, makeSplatAlignment, pickedPairs, HALL_CROP } = await import(pathToFileURL(out).href);
 const schemaRef = '../../schema/scenario-v1.json';
 const write = (file, spec) => writeFileSync(join(root, file), `${JSON.stringify({ $schema: schemaRef, ...spec }, null, 2)}\n`);
 
@@ -61,13 +66,22 @@ write('examples/cinema/distribution-centre.json', filmCentreSpec());
 writeFileSync(join(root, 'examples/cinema/distribution-centre-film.json'), `${JSON.stringify({ $schema: '../../schema/cinema-v1.json', ...filmCentreScript() }, null, 2)}\n`);
 writeFileSync(join(root, 'schema/cinema-v1.json'), `${JSON.stringify(cinemaJsonSchema, null, 2)}\n`);
 writeFileSync(join(root, 'schema/operations-v1.json'), `${JSON.stringify(operationsJsonSchema, null, 2)}\n`);
+// System dynamics models (docs/system-dynamics.md).
+writeFileSync(join(root, 'schema/sd-v1.json'), `${JSON.stringify(sdJsonSchema, null, 2)}\n`);
+// Scenario fragments and sites (docs/compose.md).
+writeFileSync(join(root, 'schema/compose-v1.json'), `${JSON.stringify(composeJsonSchema, null, 2)}\n`);
+writeFileSync(join(root, 'schema/capacity-curve-v1.json'), `${JSON.stringify(capacityCurveJsonSchema, null, 2)}\n`);
 // Live controller data (docs/live-conveyor.md): the messages and the mapping file.
 writeFileSync(join(root, 'schema/controller-states-v1.json'), `${JSON.stringify(controllerStatesJsonSchema, null, 2)}\n`);
 writeFileSync(join(root, 'schema/controller-map-v1.json'), `${JSON.stringify(controllerMapJsonSchema, null, 2)}\n`);
 // The bridge map of the Modbus TCP and OPC UA PubSub bridges (docs/live-bridges.md).
 writeFileSync(join(root, 'schema/bridge-map-v1.json'), `${JSON.stringify(bridgeMapJsonSchema, null, 2)}\n`);
+// Robot arms (docs/kinematics.md): the arm file.
+writeFileSync(join(root, 'schema/arm-v1.json'), `${JSON.stringify(armJsonSchema, null, 2)}\n`);
+// Signed model bundles (docs/bundles.md).
+writeFileSync(join(root, 'schema/bundle-v1.json'), `${JSON.stringify(bundleJsonSchema, null, 2)}\n`);
 // The splat alignment sidecar (docs/splat.md), and the example page's file.
 writeFileSync(join(root, 'schema/splat-alignment-v1.json'), `${JSON.stringify(splatAlignmentJsonSchema, null, 2)}\n`);
 const hallAlignment = makeSplatAlignment({ pairs: pickedPairs(), crop: HALL_CROP, splat: 'synthetic hall (made in examples/splat/hall.ts)', note: 'An invented hall, not a real capture.' });
 writeFileSync(join(root, 'examples/splat/hall-alignment.json'), `${JSON.stringify({ ...hallAlignment, $schema: '../../schema/splat-alignment-v1.json' }, null, 2)}\n`);
-console.log('wrote examples/scenarios/*.json, schema/scenario-v1.json, schema/cinema-v1.json, schema/operations-v1.json, schema/controller-{states,map}-v1.json, schema/bridge-map-v1.json, schema/splat-alignment-v1.json and examples/splat/hall-alignment.json');
+console.log('wrote examples/scenarios/*.json, schema/scenario-v1.json, schema/cinema-v1.json, schema/operations-v1.json, schema/compose-v1.json, schema/sd-v1.json, schema/capacity-curve-v1.json, schema/controller-{states,map}-v1.json, schema/bridge-map-v1.json, schema/arm-v1.json, schema/bundle-v1.json, schema/splat-alignment-v1.json and examples/splat/hall-alignment.json');
