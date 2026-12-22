@@ -1,0 +1,252 @@
+{
+  "$schema": "../../schema/scenario-v1.json",
+  "version": 1,
+  "name": "Packing hall: four stations and a walking crew",
+  "seed": 1,
+  "dt": 0.25,
+  "duration": 86400,
+  "nodes": [
+    {
+      "type": "source",
+      "id": "orders",
+      "output": "main",
+      "rate": 120,
+      "load": {
+        "dest": [
+          "pack1",
+          "pack2",
+          "pack3",
+          "pack4"
+        ]
+      }
+    },
+    {
+      "type": "track",
+      "id": "main",
+      "path": {
+        "start": [
+          0,
+          0.8,
+          0
+        ],
+        "segments": [
+          {
+            "to": [
+              6,
+              0.8,
+              0
+            ]
+          }
+        ]
+      },
+      "speed": 1,
+      "exits": [
+        "feed1",
+        "feed2",
+        "feed3",
+        "feed4"
+      ]
+    },
+    {
+      "type": "track",
+      "id": "feed1",
+      "path": {
+        "start": [
+          6,
+          0.8,
+          0
+        ],
+        "segments": [
+          {
+            "to": [
+              8,
+              0.8,
+              -3
+            ]
+          },
+          {
+            "to": [
+              12,
+              0.8,
+              -3
+            ]
+          }
+        ]
+      },
+      "speed": 1,
+      "exits": [
+        "pack1"
+      ]
+    },
+    {
+      "type": "track",
+      "id": "feed2",
+      "path": {
+        "start": [
+          6,
+          0.8,
+          0
+        ],
+        "segments": [
+          {
+            "to": [
+              8,
+              0.8,
+              -1
+            ]
+          },
+          {
+            "to": [
+              12,
+              0.8,
+              -1
+            ]
+          }
+        ]
+      },
+      "speed": 1,
+      "exits": [
+        "pack2"
+      ]
+    },
+    {
+      "type": "track",
+      "id": "feed3",
+      "path": {
+        "start": [
+          6,
+          0.8,
+          0
+        ],
+        "segments": [
+          {
+            "to": [
+              8,
+              0.8,
+              1
+            ]
+          },
+          {
+            "to": [
+              12,
+              0.8,
+              1
+            ]
+          }
+        ]
+      },
+      "speed": 1,
+      "exits": [
+        "pack3"
+      ]
+    },
+    {
+      "type": "track",
+      "id": "feed4",
+      "path": {
+        "start": [
+          6,
+          0.8,
+          0
+        ],
+        "segments": [
+          {
+            "to": [
+              8,
+              0.8,
+              3
+            ]
+          },
+          {
+            "to": [
+              12,
+              0.8,
+              3
+            ]
+          }
+        ]
+      },
+      "speed": 1,
+      "exits": [
+        "pack4"
+      ]
+    },
+    {
+      "type": "station",
+      "id": "pack1",
+      "position": [
+        12.6,
+        0.8,
+        -3
+      ],
+      "processTime": 45,
+      "crew": "pickers",
+      "output": "shipped"
+    },
+    {
+      "type": "station",
+      "id": "pack2",
+      "position": [
+        12.6,
+        0.8,
+        -1
+      ],
+      "processTime": 45,
+      "crew": "pickers",
+      "output": "shipped"
+    },
+    {
+      "type": "station",
+      "id": "pack3",
+      "position": [
+        12.6,
+        0.8,
+        1
+      ],
+      "processTime": 45,
+      "crew": "pickers",
+      "output": "shipped"
+    },
+    {
+      "type": "station",
+      "id": "pack4",
+      "position": [
+        12.6,
+        0.8,
+        3
+      ],
+      "processTime": 45,
+      "crew": "pickers",
+      "output": "shipped"
+    },
+    {
+      "type": "crew",
+      "id": "pickers",
+      "home": [
+        14,
+        0,
+        0
+      ],
+      "size": 10,
+      "speed": 1.2
+    },
+    {
+      "type": "sink",
+      "id": "shipped"
+    }
+  ],
+  "kpis": [
+    {
+      "name": "Shipped / h",
+      "rate": "shipped.consumed"
+    },
+    {
+      "name": "Crew busy",
+      "utilisation": "pickers"
+    },
+    {
+      "name": "Wait for a picker, pack1 (s)",
+      "mean": "pack1.operatorWait"
+    }
+  ]
+}

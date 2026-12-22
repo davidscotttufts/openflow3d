@@ -204,11 +204,13 @@ npx openflow3d compare examples/scenarios/goods-to-person.json examples/scenario
 
 `run` ends with a load count: every load created has left or is still in the system (`--strict` exits 1 when it doesn't hold). `openflow3d prove` repeats that check, and others, on every seed ([proofs](docs/proof.md)).
 
+`openflow3d studio my-plant/` opens a local web app over a folder of scenarios: the layout editor, runs with a Gantt chart, the 3D view with heat maps, replications and comparisons, saving back to the files. `openflow3d batch jobs.json` runs a list of scenarios over many seeds in parallel and writes JSON and CSV; the `Dockerfile` puts it in a container ([studio and batch runs](docs/studio.md)). On main, not yet on npm.
+
 The building blocks are also usable from code:
 
 | Piece | What it does |
 |---|---|
-| `Dist` | A number or a distribution: `{ uniform }`, `{ exp }`, `{ normal }`, `{ triangular }`, `{ lognormal }`, `{ choice }`. |
+| `Dist` | A number or a distribution: `{ uniform }`, `{ exp }`, `{ normal }`, `{ triangular }`, `{ lognormal }`, `{ choice }`, `{ gamma }`, `{ weibull }`, `{ beta }`, `{ erlang }`, `{ empirical }` ([distributions](docs/distributions.md)). |
 | `RateProfile` | Arrivals per hour over the day (points joined by straight lines), sampled as a Poisson process. |
 | `OrderStream` | Orders over time, with lines per order and a Zipf SKU mix. |
 | `PickRelease` | Goods-to-person release: sends a tote with the line's SKU to the open station with the least work, up to a WIP cap. Redirects work when a station or shuttle level fails. `returnTo: 'origin'` sends picked totes back to their own aisle, so several aisles can share a loop. |
@@ -216,6 +218,7 @@ The building blocks are also usable from code:
 | `monitor(sim)` | Moving-average congestion (conveyors) and utilisation (stations, shuttles, lifts) for heat maps. `view.setHeat('congestion' \| 'utilisation' \| null)` draws them. |
 | `KpiRecorder`, `toCSV`, `historyCSV`, `summary` | KPI time series and load histories as CSV or JSON (`recordHistory: true` keeps every load event). |
 | `recordStates`, `statesCSV` | Each station, shuttle, lift, vehicle and person's state over time (busy, blocked, travel, starved, idle, off, down); `openflow3d run --states` writes it and `<GanttChart>` in `openflow3d/react` draws it ([resource states](docs/gantt.md)). |
+| `flowSankey`, `sankeyLayout` | Where loads went, from a run's load histories or an event log: boxes per piece of equipment, kind or zone, links between them, small flows put together, and where to draw them; `<FlowSankey>` in `openflow3d/react` draws it ([where loads went](docs/sankey.md)). In `openflow3d/data`. |
 
 **Capacity sweeps:** `capacitySweep` runs a scenario at a range of offered loads and seeds, finds the knee and names the bottleneck; `CapacityCurve` (in `openflow3d/react`) draws it. See [Capacity sweeps](docs/capacity.md).
 
@@ -244,13 +247,19 @@ These entry points are new and may change between releases. They are on npm in 1
 - `openflow3d/data`: event logs for process-mining tools, distributions fitted to real logs, calibration and shadow mode against a live system ([live data](docs/data.md)).
 - `openflow3d/live`: conveyors, machines and stations driven or checked by live PLC states over MQTT or any feed, with a mapping from a site's own tag names, mirror and shadow modes, drift alarms and recorded streams to replay ([live conveyor and PLC states](docs/live-conveyor.md)).
 - `openflow3d/live/node`: read those states straight from the controllers, in Node: a read-only Modbus TCP poller and an OPC UA PubSub (JSON over MQTT) bridge, with a bridge map from registers and fields to tags, and `openflow3d live-bridge` on the command line ([live bridges](docs/live-bridges.md)).
-- `openflow3d/synth`: labelled images of the 3D view (ids, COCO datasets) for training camera detection and segmentation models ([synthetic data](docs/synth.md)).
+- `openflow3d/synth`: labelled images of the 3D view (ids, COCO datasets, class masks, depth, visibility, randomised lights, materials and camera) for training camera detection and segmentation models ([synthetic data](docs/synth.md)).
 - `openflow3d/delivery`: multi-stop delivery load plans, unloaded stop by stop, with rehandles counted per stop, pallet and compartment; `openflow3d deliver` on the command line ([delivery routes](docs/delivery.md)).
 - `openflow3d/energy`: the electricity a run uses and its CO₂, by kind and by piece of equipment, per load and per order line, with a power curve and its peak, from a grid carbon intensity and price by hour of day; generic default figures to replace with your own; `openflow3d energy` on the command line ([energy and CO₂](docs/energy.md)). On main, not yet on npm.
+- `openflow3d/sd`: system dynamics beside a simulation: a small stock-and-flow model in a file of its own, solved by Euler or Runge–Kutta on the simulation's clock, that sets a source's arrival rate or a crew's headcount over weeks and reads back throughput and queues ([system dynamics](docs/system-dynamics.md)). On main, not yet on npm.
+- `openflow3d/kinematics`: six-axis robot arms with joint limits: forward and inverse kinematics, joint and straight-line move times, pick-and-place cycles, trajectories as CSV for robot tools, an arm file, and task times for the robot pick cell ([robot arms](docs/kinematics.md)). On main, not yet on npm.
+- `openflow3d/network`: the capacity curve of a building for network-planning tools: throughput, service level, lead time, the binding resource, labour hours and cost per unit at each volume and staffing level, written as a facility capacity file (JSON and CSV) that other tools read, and their demand forecasts read back into the least staffing per period; `openflow3d capacity` and `openflow3d plan-capacity` on the command line ([capacity curves for network planning](docs/network.md)). On main, not yet on npm.
 - `openflow3d/cinema`: films of a simulation that seek and capture frame by frame: camera paths and tours, trucks that reverse onto a dock, a dollhouse cutaway, a yard and a furnished hall, people, sky and weather, your own theme and models; `openflow3d build --cinema film.json` on the command line ([cinema](docs/cinema.md)).
 - `openflow3d/operations`: how a site is run, as a file beside the scenario: booked trucks with no-shows and times to leave by, a yard shared by several doors, doors that unload and load the same truck, people picking orders from racks, and orders released in waves for the truck they were promised, and forklifts that need drivers and charging; `openflow3d run --operations` on the command line ([operations](docs/operations.md)). On main, not yet on npm.
+- `openflow3d/compose`: a scenario built from fragment files with named ports (a pick cell, an infeed), each placed, turned and joined in a site file, into one ordinary scenario with ids like `cell:pack`; and a three-way merge of two people's edits of one scenario that lists every conflict with its path; `openflow3d compose` and `openflow3d merge` on the command line ([composing and merging](docs/compose.md)). On main, not yet on npm.
+- `openflow3d/interop`: equipment records as an Asset Administration Shell (AAS 3.0 JSON) for AAS servers and as NGSI-LD entities for context brokers, and back unchanged; a scenario's nodes and their connections as NGSI-LD; `openflow3d export-aas` and `export-ngsi-ld` on the command line ([AAS and NGSI-LD](docs/interop.md)). On main, not yet on npm.
 - `openflow3d/cameras`: the site's cameras in the twin, from a file beside the scenario: look through any camera and back, every camera in a grid, the floor each one sees with blind spots behind racks and walls, which cameras see which lift or vehicle, and a `camera_coverage` tool for assistants; security cameras are kept out of exports, built pages, shared sessions and assistants unless the host allows them ([cameras](docs/cameras.md)). On main, not yet on npm.
 - `openflow3d/xr`: a `FlowView` in a VR headset (stand in the site, teleport, point at things, ride along) or on a real table in AR, loaded only when a page asks for it ([VR and AR](docs/xr.md)). On main, not yet on npm; not yet tried on a real headset.
+- `openflow3d/bundle`: signed, tamper-evident model bundles, optionally encrypted with a key sent separately; `openflow3d bundle` and `openflow3d build --bundle` on the command line, and a server-run example that never ships the model. What a browser runs can be inspected: see what each mode protects ([bundles](docs/bundles.md)). On main, not yet on npm.
 
 ## Accessibility and translation
 

@@ -71,6 +71,15 @@ describe('handover', () => {
     expect(() => handover(s, none, { now: 0, ahead: 60 })).toThrow(/ahead must be from 900/);
     expect(() => handover(s, none, { now: 0, hours: 4 } as Loose)).toThrow(/hours/);
   });
+
+  it('refuses a now past the longest run before running up to it', async () => {
+    // Round 12: a now typed in ms ran for minutes, then failed in forecastTrucks.
+    const [s, ops] = await Promise.all([json('truck-yard'), json('truck-yard-operations')]);
+    const t0 = Date.now();
+    expect(() => handover(s, ops, { now: 1e7, seeds: [1, 2] })).toThrow(/^handover: now \+ ahead is 10014400 s, more than the maximum of 2592000 s/);
+    expect(() => handover(s, ops, { now: 2_592_000 - 900, ahead: 901, seeds: [1] })).toThrow(/^handover: now \+ ahead/);
+    expect(Date.now() - t0).toBeLessThan(5000);
+  });
 });
 
 describe('handoverPage', () => {
