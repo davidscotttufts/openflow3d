@@ -23,10 +23,11 @@ const pages = [
   ['editor', 'editor.html'],
   ['live-conveyor', 'live-conveyor.html'],
   ['delay', 'delay.html'],
+  ['stock-scan', 'stock-scan.html'],
 ];
 for (const [name, file] of pages) {
   const result = await build({
-    entryPoints: [join(root, `examples/browser/${name}.${name === 'react' || name === 'r3f' || name === 'delay' ? 'tsx' : 'ts'}`)],
+    entryPoints: [join(root, `examples/browser/${name}.${name === 'react' || name === 'r3f' || name === 'delay' || name === 'stock-scan' ? 'tsx' : 'ts'}`)],
     jsx: 'automatic',
     define: { 'process.env.NODE_ENV': '"production"' },
     bundle: true,
@@ -35,8 +36,8 @@ for (const [name, file] of pages) {
     target: 'es2022',
     write: false,
     legalComments: 'none',
-    // Data files a page imports (examples/browser/data-files.d.ts): JSON lines as text.
-    loader: { '.jsonl': 'text' },
+    // Data files a page imports (examples/browser/data-files.d.ts): JSON lines and CSV as text.
+    loader: { '.jsonl': 'text', '.csv': 'text' },
   });
   const js = result.outputFiles[0].text.replace(/<\/script/gi, '<\\/script');
   const html = readFileSync(join(root, `examples/browser/${name}.html`), 'utf8').replace('/*__DEMO__*/', () => js);

@@ -6531,6 +6531,15 @@
       "travel: number",
       "work?: ActivityWork"
     ],
+    "AdoptedScan": [
+      "dropped: { location: string; skus: string[]; }[]",
+      "fromBook: number",
+      "fromScan: number",
+      "start: StockStart"
+    ],
+    "adoptScan": [
+      "(rec: StockReconciliation, opts?: { label?: string; }) => AdoptedScan"
+    ],
     "AisleStock": [
       "bays: number",
       "depth: number",
@@ -6571,6 +6580,16 @@
       "before: Summary",
       "diff: Summary"
     ],
+    "BookEntry": [
+      "aisle: string",
+      "lpn?: string",
+      "quantity: number",
+      "sku: string",
+      "slot: number"
+    ],
+    "bookStock": [
+      "(site: Pick<BuiltOperations, \"nodes\">) => StockBook"
+    ],
     "buildOperations": [
       "(sim: Simulation, scenario: unknown, operations: unknown, options?: OperationsBuildOptions) => BuiltOperations"
     ],
@@ -6589,6 +6608,7 @@
       "releases: PickRelease[]",
       "shipping: ShipPlan[]",
       "spec: ScenarioSpec",
+      "startStock?: { label: string; aisles: string[]; loads: number; }",
       "stations: Station[]",
       "tracks: Track[]",
       "warnings: string[]",
@@ -6605,6 +6625,9 @@
     "ChangeResult": [
       "differences: PairedDifference[]",
       "name: string"
+    ],
+    "checkStockScan": [
+      "(site: Pick<BuiltOperations, \"nodes\">, scan: string, opts?: { map?: ScanMap; book?: string; minConfidence?: number; }) => StockReconciliation"
     ],
     "compareSites": [
       "(variants: readonly SiteVariant[], opts?: CompareSitesOptions) => SiteComparison"
@@ -7084,6 +7107,26 @@
       "skus: string[]",
       "truck?: string"
     ],
+    "LocationCheck": [
+      "aisle: string",
+      "bay: number",
+      "book: number",
+      "confidence?: number",
+      "deep: number",
+      "images: string[]",
+      "items: ScanItem[]",
+      "level: number",
+      "lines: number[]",
+      "location: string",
+      "lpnDiffers: boolean",
+      "off: number",
+      "scan: number",
+      "side: \"left\" | \"right\"",
+      "slot: number",
+      "status: ScanStatus",
+      "text: string",
+      "time?: string"
+    ],
     "maintenanceCalendar": [
       "(scenario: unknown, operations: unknown, jobs: readonly MaintenanceJob[], opts?: MaintenanceCalendarOptions) => MaintenanceCalendar"
     ],
@@ -7192,7 +7235,8 @@
       "fleet?: (sim: Simulation, options: FleetOptions) => Fleet | undefined",
       "floor?: boolean | RecordFloorOptions",
       "news?: (at: string, id: string) => TruckNews | undefined",
-      "policy?: (kind: PolicyKind, id: string) => object | undefined"
+      "policy?: (kind: PolicyKind, id: string) => object | undefined",
+      "startStock?: StockStart"
     ],
     "operationsChecks": [
       "(scenario: unknown, operations: unknown) => StaticCheck[]"
@@ -7216,7 +7260,7 @@
       "yards?: YardSpec[]"
     ],
     "operationsTimeline": [
-      "(scenario: unknown, operations: unknown, opts?: TimelineOptions & Pick<OperationsBuildOptions, \"activities\" | \"floor\">) => Timeline<BuiltOperations>"
+      "(scenario: unknown, operations: unknown, opts?: TimelineOptions & Pick<OperationsBuildOptions, \"activities\" | \"floor\" | \"startStock\">) => Timeline<BuiltOperations>"
     ],
     "optimizeSite": [
       "(site: Site, vars: readonly DecisionVariable[], opts?: OptimizeOptions) => OptimizeResult"
@@ -7428,6 +7472,18 @@
     "proveSite": [
       "(scenario: unknown, operations: unknown, opts?: ProofOptions) => Proof"
     ],
+    "RackPlace": [
+      "\"left\" | \"right\" | \"left-front\" | \"left-back\" | \"right-front\" | \"right-back\""
+    ],
+    "readBookStock": [
+      "(text: string, aisles: readonly ScanAisle[], map?: ScanMap) => StockBook"
+    ],
+    "readStockScan": [
+      "(text: string, aisles: readonly ScanAisle[], map?: ScanMap) => StockScan"
+    ],
+    "reconcileStock": [
+      "(book: StockBook, scan: StockScan, opts?: { minConfidence?: number; }) => StockReconciliation"
+    ],
     "recordActivities": [
       "(sim: Simulation, opts?: RecordActivitiesOptions) => ActivityLog"
     ],
@@ -7448,7 +7504,93 @@
       "shipping?: readonly ShipPlan[]"
     ],
     "runOperations": [
-      "(scenario: unknown, operations: unknown, opts?: SimulationOptions & Pick<OperationsBuildOptions, \"activities\" | \"floor\"> & { duration?: number; }) => { sim: Simulation; built: BuiltOperations; }"
+      "(scenario: unknown, operations: unknown, opts?: SimulationOptions & Pick<OperationsBuildOptions, \"activities\" | \"floor\" | \"startStock\"> & { duration?: number; }) => { sim: Simulation; built: BuiltOperations; }"
+    ],
+    "SCAN_COLORS": [
+      "empty-but-booked: 14042490",
+      "low-confidence: 9080985",
+      "match: 10276772",
+      "missing: 14721280",
+      "not-scanned: 15527665",
+      "occupied-but-empty: 3112897",
+      "quantity-mismatch: 15237946",
+      "unexpected: 9334737",
+      "wrong-item: 12592685"
+    ],
+    "SCAN_EXCEPTIONS": [
+      "readonly ScanStatus[]"
+    ],
+    "SCAN_FIELDS": [
+      "readonly ScanField[]"
+    ],
+    "SCAN_STATUSES": [
+      "readonly ScanStatus[]"
+    ],
+    "ScanAccuracy": [
+      "items: { correct: number; counted: number; share: number | null; }",
+      "locations: { correct: number; counted: number; share: number | null; }",
+      "units: { book: number; off: number; share: number | null; }"
+    ],
+    "ScanAisle": [
+      "bays: number",
+      "depth: number",
+      "id: string",
+      "levels: number"
+    ],
+    "ScanField": [
+      "\"sku\" | \"location\" | \"quantity\" | \"lpn\" | \"time\" | \"confidence\" | \"image\""
+    ],
+    "ScanIssue": [
+      "line: number",
+      "message: string",
+      "used: boolean"
+    ],
+    "ScanItem": [
+      "book: number",
+      "bookLpns?: string[]",
+      "scan: number",
+      "scanLpns?: string[]",
+      "sku: string"
+    ],
+    "ScanLocations": [
+      "aisles?: Record<string, string>",
+      "first?: { bay?: number; level?: number; position?: number; deep?: number; }",
+      "pattern?: string",
+      "positions?: RackPlace[]",
+      "sides?: Record<string, \"left\" | \"right\">"
+    ],
+    "ScanMap": [
+      "$schema?: string",
+      "book?: { format?: \"csv\" | \"json\"; records?: string; fields?: Partial<Record<\"location\" | \"sku\" | \"quantity\" | \"lpn\", string>>; }",
+      "coverage?: \"aisles\" | \"listed\"",
+      "dates?: { dayFirst?: boolean; zone?: string; }",
+      "description?: string",
+      "empty?: string[]",
+      "fields?: Partial<Record<ScanField, string>>",
+      "format?: \"csv\" | \"json\"",
+      "location?: ScanLocations",
+      "minConfidence?: number",
+      "name?: string",
+      "noRead?: string[]",
+      "records?: string",
+      "rescan?: number",
+      "scanMap?: 1"
+    ],
+    "ScanReading": [
+      "aisle: string",
+      "confidence?: number",
+      "image?: string",
+      "line: number",
+      "location: string",
+      "lpn?: string",
+      "noRead?: boolean",
+      "quantity: number",
+      "sku?: string",
+      "slot: number",
+      "time?: string"
+    ],
+    "ScanStatus": [
+      "\"missing\" | \"match\" | \"unexpected\" | \"wrong-item\" | \"quantity-mismatch\" | \"empty-but-booked\" | \"occupied-but-empty\" | \"low-confidence\" | \"not-scanned\""
     ],
     "ServiceLevel": [
       "doors?: readonly string[]",
@@ -7603,6 +7745,17 @@
       "pallets?: OrderPallets",
       "pitch?: number"
     ],
+    "StartLoad": [
+      "lpn?: string",
+      "quantity?: number",
+      "sku: string",
+      "slot: number"
+    ],
+    "StockBook": [
+      "aisles: ScanAisle[]",
+      "entries: BookEntry[]",
+      "issues: ScanIssue[]"
+    ],
     "StockCell": [
       "held: number",
       "item: number",
@@ -7613,6 +7766,34 @@
       "held: number",
       "sku: string",
       "stored: number"
+    ],
+    "StockReconciliation": [
+      "accuracy: ScanAccuracy",
+      "aisles: ScanAisle[]",
+      "counts: Record<ScanStatus, number>",
+      "coverage: \"aisles\" | \"listed\"",
+      "exceptions: LocationCheck[]",
+      "from?: string",
+      "issues: ScanIssue[]",
+      "locations: LocationCheck[]",
+      "minConfidence: number",
+      "notScanned: string[]",
+      "readings: number",
+      "to?: string"
+    ],
+    "StockScan": [
+      "coverage: \"aisles\" | \"listed\"",
+      "from?: string",
+      "ignored: string[]",
+      "issues: ScanIssue[]",
+      "minConfidence: number",
+      "readings: ScanReading[]",
+      "rows: number",
+      "to?: string"
+    ],
+    "StockStart": [
+      "aisles: Record<string, StartLoad[]>",
+      "label: string"
     ],
     "stockState": [
       "(site: Pick<BuiltOperations, \"nodes\">, opts?: { item?: string; }) => StockState"
@@ -7763,6 +7944,9 @@
     "validateOperationsKpis": [
       "(sim: Simulation, built: BuiltOperations) => ScenarioIssue[]"
     ],
+    "validateScanMap": [
+      "(map: unknown) => string[]"
+    ],
     "VehicleAway": [
       "from: number",
       "reason?: string",
@@ -7878,6 +8062,9 @@
     ],
     "defaultStaffingChartStrings": [
       "StaffingChartStrings"
+    ],
+    "defaultStockScanViewStrings": [
+      "StockScanViewStrings"
     ],
     "defaultStockViewStrings": [
       "StockViewStrings"
@@ -8143,6 +8330,48 @@
       "title: string",
       "working: string"
     ],
+    "StockScanView": [
+      "(props: StockScanViewProps) => JSX.Element"
+    ],
+    "StockScanViewProps": [
+      "className?: string",
+      "list?: number",
+      "location?: string",
+      "onAdopt?: () => void",
+      "onLocation?: (place: LocationCheck | undefined) => void",
+      "onShow?: (show: ScanStatus[]) => void",
+      "scan: StockReconciliation",
+      "show?: readonly ScanStatus[]",
+      "strings?: Partial<StockScanViewStrings>",
+      "style?: CSSProperties"
+    ],
+    "StockScanViewStrings": [
+      "accuracy: (locations: number | null, items: number | null, units: number | null, counted: number) => string",
+      "adopt: string",
+      "adoptNote: string",
+      "book: string",
+      "close: string",
+      "confidence: string",
+      "exceptions: string",
+      "images: string",
+      "item: string",
+      "left: string",
+      "lines: string",
+      "lpnDiffers: string",
+      "lpns: string",
+      "many: (n: number) => string",
+      "more: (n: number) => string",
+      "noExceptions: string",
+      "none: string",
+      "notRead: (aisles: string) => string",
+      "right: string",
+      "scan: string",
+      "scanned: (from: string, to: string) => string",
+      "side: (aisle: string, side: string, exceptions: number) => string",
+      "status: Record<ScanStatus, string>",
+      "time: string",
+      "title: string"
+    ],
     "StockView": [
       "(props: StockViewProps) => JSX.Element"
     ],
@@ -8278,6 +8507,18 @@
     "PointMark": [
       "\"ok\" | \"fault\""
     ],
+    "scanColors": [
+      "(scan: StockReconciliation, show?: () => readonly ScanStatus[] | null) => (load: Load) => number | undefined"
+    ],
+    "scanMarkers": [
+      "(view: FlowView, scan: StockReconciliation, opts?: { show?: readonly ScanStatus[] | null; onPick?: (place: LocationCheck | undefined) => void; }) => ScanMarkers"
+    ],
+    "ScanMarkers": [
+      "dispose: () => void",
+      "pickAt: (clientX: number, clientY: number) => LocationCheck | undefined",
+      "setShow: (show: readonly ScanStatus[] | null) => void",
+      "show: readonly ScanStatus[]"
+    ],
     "seeThrough": [
       "(view: FlowView, at: () => Vec3 | undefined, opts?: { radius?: number; }) => () => void"
     ],
@@ -8386,7 +8627,7 @@
       "(name?: string) => ScenarioSpec"
     ],
     "FieldKind": [
-      "\"number\" | \"boolean\" | \"choice\" | \"ref\" | \"integer\" | \"text\" | \"refs\" | \"point\" | \"json\""
+      "\"number\" | \"boolean\" | \"choice\" | \"ref\" | \"json\" | \"integer\" | \"text\" | \"refs\" | \"point\""
     ],
     "fieldsFor": [
       "(node: NodeSpec, spec: ScenarioSpec) => FieldSpec[]"
@@ -8567,7 +8808,7 @@
   },
   "./editor/three": {
     "EditorView": [
-      "{ readonly plan: OrthographicCamera; play: () => void; readonly controls: OrbitControls; dispose: () => void; renderAt: (t: number) => void; setView: (mode: ViewMode) => void; readonly time: number; }"
+      "{ readonly plan: OrthographicCamera; play: () => void; readonly controls: OrbitControls; dispose: () => void; readonly time: number; renderAt: (t: number) => void; setView: (mode: ViewMode) => void; }"
     ],
     "LayoutEditor": [
       "dispose: () => void",

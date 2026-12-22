@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>openflow3d: a stock scan against the book</title>
+<style>
+  html, body { margin: 0; height: 100%; font: 13px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; color: #11161c; background: #e8ebef; }
+  body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(340px, 460px); gap: 6px; padding: 6px; box-sizing: border-box; }
+  #view { position: relative; border: 1px solid #d6dbe1; border-radius: 8px; overflow: hidden; background: #fff; min-height: 60vh; }
+  #label { position: absolute; left: 8px; top: 8px; z-index: 2; padding: 4px 8px; border-radius: 6px; background: #fff3c4; border: 1px solid #e0a100; display: none; }
+  #report { overflow: auto; }
+</style>
+</head>
+<body>
+<div id="view" aria-label="The rack in 3D"><div id="label" role="status"></div></div>
+<div id="report"></div>
+<script type="module">/*__DEMO__*/</script>
+</body>
+</html>

@@ -345,7 +345,12 @@ A review of what the leading simulation and digital-twin products offer (Decembe
 - [ ] Co-simulation: a step interface for other tools to drive or be driven by openflow3d; optional FMU import on Node
 - [ ] Fleet write-back: VDA 5050 orders to simulated vehicles, then to a test fleet manager; off by default, dry run first, an allow-list, rate limits and a stop switch
 - [ ] Physics checks for single cells through co-simulation (flow stays physics-free)
-- [ ] Stock positions read from scanning or RFID exports into the stock view
+- [x] Stock positions read from scanning or RFID exports into the stock view (`openflow3d/operations`, docs/stock-scan.md)
+  - [x] Scan exports of robots, drones, RFID portals and handheld counts as CSV or JSON, with a mapping file: columns or dotted fields, location codes by a pattern (`{aisle}-{bay}-{level}-{position}`, or `{side}` and `{deep}`), day-first dates and time zones, confidence, pallet numbers, image references kept as text; rows that can't be placed left out with their line and why; earlier passes and pallets read twice dropped (`readStockScan`, `validateScanMap`)
+  - [x] Against the book (the simulated site's stock, or a warehouse system's export): match, missing, unexpected, wrong item, quantity mismatch, empty but booked, occupied but booked empty, low confidence, not scanned; location, item and unit accuracy with their definitions written down; the exceptions ranked (`reconcileStock`, `checkStockScan`)
+  - [x] `<StockScanView>` (filter by status, click a place for scan and book), `scanColors` and `scanMarkers` in 3D, an example page
+  - [x] A what-if from the scanned stock, labelled as such (`adoptScan`, the option `startStock`)
+  - [x] `openflow3d stock-scan` (`--book`, `--adopt`, `--json`) and the MCP tool `stock_scan`; an invented robot export with deliberate differences for the goods-to-person example
 
 ### Wave 4: around the code
 - [ ] A support policy, a training course built from the cookbook, and a short certification quiz
