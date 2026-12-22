@@ -78,9 +78,9 @@ WebGL view, the size of its canvas:
   can be made again exactly.
 
 ```ts
-import { renderSynthFrame, synthFrameFiles, cocoDataset, compressCoco } from 'openflow3d/synth';
+import { renderSynthFrame, synthFrameFiles, cocoDataset, compressCoco, type RandomiseSpec } from 'openflow3d/synth';
 
-const spec = {
+const spec: RandomiseSpec = {
   lights: { count: [1, 3], kelvin: [3000, 6500], existing: [0.5, 1.2] },
   materials: { loads: { hue: 15 }, equipment: { roughness: 0.25 } },
   camera: {

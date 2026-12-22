@@ -221,7 +221,7 @@ undrawn, and records where the targets go (`recordTargets`).
 ## As code
 
 ```ts
-import { assembledTimeline } from 'openflow3d';
+import { scenarioTimeline } from 'openflow3d';
 import type { ScenarioSpec } from 'openflow3d';
 import { FlowView } from 'openflow3d/three';
 import { applyCinemaScript, attachCinema, loadCinemaAssets, tour, type CinemaScript } from 'openflow3d/cinema';
@@ -230,14 +230,14 @@ declare const scenario: ScenarioSpec;
 declare const script: CinemaScript;
 
 // A whole script on a view…
-const view = new FlowView({ container: document.body, source: assembledTimeline(scenario), autoplay: false });
+const view = new FlowView({ container: document.body, source: scenarioTimeline(scenario), autoplay: false });
 const assets = await loadCinemaAssets(script, { base: '/film/' }); // only if it names files
 const film = applyCinemaScript(view, script, { scenario, assets });
 console.log(film.credits); // show these with the film
 film.cinema.installRenderHook({ duration: 900 }); // window.render(t), for capture
 
 // …or only the parts you want.
-const other = new FlowView({ container: document.body, source: assembledTimeline(scenario) });
+const other = new FlowView({ container: document.body, source: scenarioTimeline(scenario) });
 const cinema = attachCinema(other, {
   camera: tour([{ at: 'node:pick-1', title: 'Picking' }, { at: [3, 1, 28], title: 'The dock', distance: 18 }]),
   sky: { hour: 17, weather: { rain: 0.6 }, seed: 3 },

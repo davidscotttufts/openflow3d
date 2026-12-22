@@ -148,5 +148,6 @@ docker run --rm --user "$(id -u):$(id -g)" -v "$PWD/work:/work" openflow3d batch
 - It runs as the image's unprivileged `node` user, in `/work`. `--user "$(id -u):$(id -g)"` makes the result files yours on the host.
 - No secrets go in it: it needs none, and `.dockerignore` keeps `.env`, `.npmrc`, keys, `.git`, `node_modules` and `dist` out of the build.
 - Any other command works the same way: `docker run --rm -v "$PWD/work:/work" openflow3d compare /work/a.json /work/b.json --seeds 1-20`.
+- The image installs no optional peer dependency, so commands that need one fail in it: `usd` (three.js), `import-ifc` (web-ifc), and `opcua-browse` and `live-bridge --opcua` (node-opcua). For those, build an image of your own on this one that installs the package in `/opt/openflow3d`.
 
 The studio is not meant for a container: it listens on 127.0.0.1 and checks the `Host` its browser sends.

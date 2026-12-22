@@ -1,84 +1,73 @@
 # To do
 
-Open work for openflow3d, as of December 20, 2026. The current state is in [STATUS.md](STATUS.md), and longer-term plans in [ROADMAP.md](ROADMAP.md).
+Open work for openflow3d, as of December 22, 2026. The current state is in [STATUS.md](STATUS.md), and longer-term plans in [ROADMAP.md](ROADMAP.md).
 
 ## Grading rounds
 
-- [x] Round 7 (main 5a2c92c): all six areas graded, every finding fixed (#112–#118)
-- [x] Round 8 (main 4d8be21): all six areas graded with break-the-code checks, every finding fixed (#119–#124)
-- [x] Round 9: all six areas graded again, every finding fixed (#126–#130, #136), plus slimmer page scripts (#131) and the demo page (#137)
-- [ ] Round 10 (main 7e9015a): under way, paused for a handover. Details in the next section
+- [x] Rounds 7 to 9: every finding fixed (#112–#130, #136), plus slimmer page scripts (#131) and the demo page (#137)
+- [x] Round 10 (main 7e9015a): every area graded, every finding fixed (#183–#185, #187–#202)
+- [x] Round 11: every finding fixed (#203–#209)
+- [x] Round 12, with the features of #210–#217: every finding fixed (#218–#227, #239, #240)
+- [~] Round 13 (main 81bae89, before rc.9): seven areas graded. Live data and control fixed (#273); the 3D view (#272), engine and data (#274) and operations, network and AI (#275) are in review. What it left open is below
 - [ ] Stop when a round finds no real bugs, only nits and the items under "Needs the maintainer"
 
-## Round 10: where it stopped
+## Release 1.0.0-rc.9
 
-Engine core, equipment, and the 3D view and screens are graded in full, site operations and the tools mostly; two areas are not started. The reports (file, line, command, output, suggested fix for every finding) and the graders' scripts are on the branch `round10-notes`, in [`grading/round10/`](https://github.com/davidscotttufts/openflow3d/tree/round10-notes/grading/round10); its README says how to run them. The branch is for reading, not for merging.
+- [ ] Merge #272, #274, #275 and #276, then this file's and STATUS.md's figures again if they moved (tests, bundle sizes)
+- [ ] CHANGELOG: one entry each where merges left two ("Proofs remember their random streams" is listed twice, the second adding "divert"; #272 removes the other two pairs), and a "Results change" section that lists every change to default results since rc.8 (#182, #183, #207, #251) with what to set to keep the old figures
+- [ ] Set the version and the CHANGELOG date, update README ("On main, not yet on npm" becomes "in 1.0.0-rc.9"; the MCP tool count note), STATUS and this file, then push the tag `v1.0.0-rc.9`, which runs `publish.yml` (to `next`). Approved once; any later release needs a new approval
+- [ ] Publish the draft GitHub release that `publish.yml` makes, so its SBOM is public (SECURITY.md, "Verifying a release"). Then move `latest` if wanted: `npm dist-tag add openflow3d@1.0.0-rc.9 latest`
 
-**Pull requests**
+## Assistant benchmark
 
-| PR | Branch and commit | State | Left to do |
-|---|---|---|---|
-| [#183](https://github.com/davidscotttufts/openflow3d/pull/183) equipment | `round10-equipment` 71a71bf87c3a31077af4979631c19ce8aadb6538 | Complete, every finding fixed. CI had one failure: a test relied on a seed that no longer locks up twice, now pinned to another seed (December 20) | Merge when CI is green |
-| [#184](https://github.com/davidscotttufts/openflow3d/pull/184) ring lockup | `round10-core` 1ddd644216e62e81bb2525b60530b33724a12616 | Complete for this one finding. Types, the new test and four related test files run | The bundled examples' results weren't compared: run `tools/golden.mts` and `tools/ops.mjs` from the notes branch. Merge when CI is green |
-| [#185](https://github.com/davidscotttufts/openflow3d/pull/185) 3D view and screens | `round10-ui` 65d799faf4c42104ba6552eedf838e4ea2c34305 | Complete, all 17 findings fixed. Types, API, docs, bundle sizes and 592 tests run; `check:react18` only in CI | Read the diff, then merge when CI is green |
+- [x] Round 1: ambiguous tasks fixed, station-output and fleet-traffic checks (#270)
+- [~] Round 2: the crew band, a fleet-lockups check, run-time warnings to the model, lane and exit text in the schema (#276, in review). Offline regrade of the round 1 run: silent 3 → 0
+- [ ] The maintainer reruns the paid benchmark on rc.9 with their own key (`npm run bench:agents -- --provider anthropic --tasks all --tries 3 --max-usd 10`; at least `three-packers`, `two-pickers`, `amr-shuttle-run`, `fleet-sizing`, `amr-breakdown` and `single-forklift`), then review each `silent` and `flagged` attempt, fix what is the benchmark's or the library's fault, and repeat until nearly every attempt is `correct` or `caught`
+- [ ] Publish the rates with their intervals and the JSON file that recorded them (ROADMAP v1.x phase 4, v1.z wave 1)
 
-All three add a block at the same place in CHANGELOG.md, so the second and third to merge need main merged in and that conflict settled by keeping every block; #183 and #185 both change `api/signatures.json`, so then run `npm run api -- --write`, `npm run api -- --check` and `npm run build`. #184 must be in the next release: without it the new default merge policy can lock up a ring with two infeeds.
+## Left open by round 13
 
-**Open findings, engine core** (`core-report.md`, numbers as there)
+Release readiness (`release` area):
 
-- [ ] 2, bug: loads overlap without a warning where a spur leaves and an infeed joins at the same point (`src/core/track.ts`, `connect` and `junctionClear`). Also in rc.8
-- [ ] 3, bug: a load wider than it is long overlaps at a divert while its way is down (`track.ts`, `nextFor` against the fallback in `Simulation.route`)
-- [ ] 4, gap: `aisleChoice: "rotate"` is uneven when only some aisles hold the item (`src/core/demand.ts`)
-- [ ] 5, gap: `atDrawn` forgets a draw of `Infinity`, so `reseed` never draws it again; unclear errors for wrong arguments
-- [ ] 6, docs: docs/policies.md and docs/statistics.md still describe the old defaults in three places
-- [ ] 7, test: held stock counted as available in a pick release goes unnoticed
-- [ ] 8 and 9, nits: loads longer than a belt can overlap across it; two figures in docs/from-simpy.md and docs/tutorial.md are slightly off
+- [ ] A missing `three` gives a raw `ERR_MODULE_NOT_FOUND`, also from the CLI (`openflow3d usd`), and from importing `openflow3d/{three,synth,cinema,xr,splat,photoreal,cameras,usd,operations/three,editor/three}`; it should say "needs the optional peer three: npm install three". The container image (`Dockerfile`, `npm ci --omit=dev`) has no `three`, so its `usd` command fails this way; docs/cameras.md says the USD export "runs in Node", true only with three installed
+- [ ] `check:docs` runs only ```` ```ts run ```` blocks: 22 of 59 docs pages and every docs/cookbook page have none, and their plain ```` ```ts ```` blocks are never type-checked (how docs/cinema.md's import of an internal name got through). A typecheck-only block kind, or a typecheck of every block with the declarations it needs
+- [ ] Shipped source maps (`dist/**/*.js.map`) point at `src/`, which is not in the package, and carry no `sourcesContent`: ship `src/`, inline the sources, or leave the maps out
+- [ ] `openflow3d <command> --help` is refused as an unknown option; it should print that command's part of the help
+- [ ] `openflow3d --help`, plan-capacity: "--hours: operating hours of a period without its own" stops short; it should end "without its own `hours` column". #275 edits the same line, so fix it after #275 merges
 
-**Open findings, site operations** (`ops-report.md`; grades marked (p) are provisional)
+Other areas, left as they are on purpose (each PR says why):
 
-- [ ] 1, bug: orders on a pallet aren't linked to it after the first one (`src/operations/links.ts`)
-- [ ] 2, bug: a door that unloads and then loads counts one load too few as unloaded when staged loads wait (`src/operations/dock-door.ts`); plan against actual and why-late repeat it
-- [ ] 3, bug: a timed stock hold that ends releases stock another hold keeps for good (`src/operations/build.ts`)
-- [ ] 4, bug: maintenance doesn't list trucks booked at a yard (`src/operations/maintenance.ts`)
-- [ ] 5 and 8, nits: the order of handover tasks; docs/operations.md contradicts itself on battery swaps
-- [ ] 6, tests: six deliberate breaks that no test run against them noticed
-- [ ] 7, not settled: whether trucks that stay long after `leaveBy` take loads staged after it
+- [ ] `handover` writes its HTML to stdout without `-o` (kept for redirects); `stock-scan --now` takes seconds only (it has its own parser)
+- [ ] LiveConveyor accepts negative and fractional `counter` values: bridge maps use `counter` for signed or scaled analog values, so they stay; a separate analog field would let counters be checked
+- [ ] `examples/onnx/corridor.json` (a shared two-way corridor) locks up once on seed 3, not on seed 1 that the example checks use; with #276 the new fleet-lockups check would warn there, correctly
 
-**Open findings, scenarios, CLI and tools** (`tools-report.md`)
+## After 1.0
 
-- [ ] 7, decide before a release: some proofs made with rc.8 no longer verify on main, with a message that reads like tampering, also for scenarios with only diverts, which the CHANGELOG doesn't list. Main needs its own engine version, and the CHANGELOG and docs/proof.md the full list
-- [ ] 1, bug: a sound model gets the proof verdict `fail` when its arrivals or service times vary a lot (`src/ai/proof.ts`, the tolerances)
-- [ ] 2, bug: `--json` output is cut at 64 KiB through a pipe, seen on macOS (`bin/openflow3d.mjs`, `process.exit` after printing)
-- [ ] 3 and 4, bugs: layout import wires to the first station or conveyor in reach, not the nearest, and loses a split without a warning (`src/scenario/layout.ts`)
-- [ ] 5 and 6, bugs: `models add` moves unit-fit models off their place, and ones turned with `rotateY`
-- [ ] 8, bug: a `ScenarioPool` run never settles after a replacement worker fails to start (`src/worker/pool.ts`)
-- [ ] 9 to 15: gaps, stale figures in the docs and nits; three deliberate breaks that no test noticed, among them a wrong t value for six seeds
+Each changes counters, results or the frozen API, so it waits for 1.0 (docs/api.md):
 
-**Not finished**
-
-- [ ] Site operations and tools: the "Not covered" lists in their reports
-- [ ] Not graded: the AI area, and MCP, data, live, embedding and the Python gym
-- [ ] Then fix, and grade again with graders who haven't seen the fixes, until only nits are left. `brief.md` has their rules
-
-**After round 10**
-
-- [ ] Release 1.0.0-rc.9. The maintainer approved one npm release after round 10: set the version and CHANGELOG date, update README, STATUS and this file, then push the tag `v1.0.0-rc.9`, which runs `publish.yml` (to `next`). Any later release needs a new approval
-- [ ] `openflow3d-gym` on PyPI (approved): the tag `gym-v0.1.0` is pushed and its build passed, but PyPI refused the upload, most likely because the pending publisher on pypi.org has another project name. The maintainer corrects it there (project `openflow3d-gym`, owner `davidscotttufts`, repository `openflow3d`, workflow `publish-gym.yml`, no environment); then `gh run rerun 50060461014 --failed` and check https://pypi.org/project/openflow3d-gym/
+- [ ] A "blocked divert" counter on `Track` (loads that waited at a divert for an exit that was full), so the assistant and the sanity checks can say why a station is starved. It adds a counter to every run's output (#276)
+- [ ] A public hook to change a `Source`'s rate during a run. `openflow3d/cosim` (`rateFactor`) and `openflow3d/sd` set it today by replacing the source's private options
+- [ ] Pick areas: an option to wait, up to a set time, for a full batch before a tour starts. Today a picker takes up to `batch` waiting orders and goes at once
+- [ ] Stepwise variants (step by step, with a progress callback and a way to stop, for a page or a worker) of `tryChanges`, `delayImpact`, `planAgainstActual`, `proveScenario` and `forecastTrucks`, which today run all their replications in one call
 
 ## Known limitations
 
-- [x] The synth module's Chrome figure and the browser rows of docs/performance.md: measured again in Chrome on an Apple M5, 17 December 2026 (36 fps with 20,000 loads on a busy machine, where the docs had said 122)
-- [x] A 90° corner between two belts passes about 71% of a full belt's rate and an arc of 1 m radius 84%: worked out, and that is the geometric limit (the corner) or within 2% of it (the arc) for boxes that turn about their centre, not a loss in the model (docs/equipment.md, "Capacity"; `test/ring-corner.test.ts`)
-- [x] In a full recirculating ring two loads could briefly overlap at a right-angle corner, and the ring could stand still for good: no overlaps and no lock-ups in 160 ring layouts now (there were lock-ups in 12). A load joins a ring from a track only while it leaves the others room to go round (docs/equipment.md, "Junctions"; `test/ring-corner.test.ts`)
-- [x] Loads overlapping at a buffer's output and at a 2-place station: both were layouts whose places were too tight for the loads, or a buffer drawn over its output track. Stations and buffers now warn
-- [x] Fairer defaults (#182): separate random streams, merges that take turns, aisles in turn, and grids that untangle standoffs; measured before and after in the CHANGELOG
+- [x] The synth module's Chrome figure and the browser rows of docs/performance.md: measured again in Chrome on an Apple M5, 17 December 2026
+- [x] A 90° corner between two belts passes about 71% of a full belt's rate and an arc of 1 m radius 84%: the geometric limit, not a loss in the model (docs/equipment.md, "Capacity")
+- [x] A full recirculating ring no longer locks up or overlaps at a corner (docs/equipment.md, "Junctions"; `test/ring-corner.test.ts`)
+- [ ] The path tracer (`openflow3d/photoreal`) is tested without a GPU; its manual check on a real GPU is in docs/photoreal.md
 
-## Needs the maintainer
+## Needs the maintainer, or hardware and people the project doesn't have
 
-- [ ] Check the MCP Apps view in Claude Desktop and one other real MCP Apps host (ROADMAP phase 4)
-- [ ] Run the paid assistant benchmark: `npm run bench:agents -- --provider anthropic --tasks all --tries 3 --max-usd 10`, then publish its correct, caught and silent-failure rates (ROADMAP phase 4)
-- [x] Test the WebGPU renderer on a machine with a GPU: done on an Apple M5; it found and fixed dark `studio` and `warehouse` lighting (docs/usd-webgpu.md). CI still has no GPU
-- [ ] Correct the pending publisher for `openflow3d-gym` on pypi.org (see "After round 10"). Also attach a versioned results file to a release
-- [ ] Find a site for the first published calibration against real data
-- [x] npm `latest` moved from 1.0.0-rc.2 to 1.0.0-rc.8 (December 16). Release candidates publish to `next` only, so each later one needs `npm dist-tag add openflow3d@<version> latest` to become the default
-- [x] Bundle headroom: trimming three.js in the standalone build left `openwop-viewer.js` at 274.9 of 285 KiB (10.1 KiB left) and `openflow3d.js` at 303.9 of 310 KiB (6.1 KiB left)
+- [ ] Check the MCP Apps view in Claude Desktop and one other real MCP Apps host (ROADMAP v1.x phase 4, v1.z wave 1)
+- [ ] Rerun the paid assistant benchmark (above)
+- [ ] Correct the pending publisher for `openflow3d-gym` on pypi.org (project `openflow3d-gym`, owner `davidscotttufts`, repository `openflow3d`, workflow `publish-gym.yml`, no environment); then rerun the failed upload of the `gym-v0.1.0` tag and check https://pypi.org/project/openflow3d-gym/
+- [ ] Planned, each needing something real (ROADMAP v1.z waves 1 and 3, "Later and ideas"):
+  - an IP camera, to check live video and lining up (docs/cameras.md, "Checking with a real camera")
+  - a VR headset, for XR (tested against a fake WebXR device only)
+  - a PLC or soft PLC, for the bridges and for plant emulation, and a recorded site feed for mirror and shadow mode
+  - five people to try the layout editor, with task times
+  - a pilot site, for calibration against an anonymised site log, and a case study
+  - a test fleet manager, for fleet write-back beyond simulated vehicles (and the owner's yes before any real site)
+- [x] Test the WebGPU renderer on a machine with a GPU: done on an Apple M5 (docs/usd-webgpu.md). CI still has no GPU
+- [x] npm `latest` moved from 1.0.0-rc.2 to 1.0.0-rc.8 (December 16). Release candidates publish to `next` only
