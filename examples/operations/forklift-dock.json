@@ -17,7 +17,7 @@
       "mode": "inbound",
       "interval": 7200,
       "capacity": 26,
-      "handlingTime": 30,
+      "handlingTime": 60,
       "load": {
         "kind": "pallet",
         "length": 1.2,
@@ -41,7 +41,7 @@
       "mode": "inbound",
       "interval": 7200,
       "capacity": 26,
-      "handlingTime": 30,
+      "handlingTime": 60,
       "load": {
         "kind": "pallet",
         "length": 1.2,
@@ -118,7 +118,7 @@
       "id": "forklifts",
       "kind": "forklift",
       "vehicles": 3,
-      "speed": 2,
+      "speed": 2.2,
       "handlingTime": 15,
       "waypoints": {
         "w-in": [

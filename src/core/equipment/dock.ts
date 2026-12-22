@@ -29,7 +29,7 @@ export interface TruckDockOptions {
   capacity?: number;
   /** Inside of the trailer in metres. Default 13.6 × 2.45 × 2.6. */
   trailer?: { length?: number; width?: number; height?: number };
-  /** Inbound: seconds to unload one load. Default 30. */
+  /** Inbound: seconds to unload one load. Default 60. */
   handlingTime?: number;
   /** Inbound: the loads to create. Default: a pallet, 1.2 × 0.8 × 1.2 m. */
   load?: LoadInit;
@@ -419,7 +419,7 @@ export class TruckDock implements FlowNode, BusySource {
         this.lastLoad = t;
         this.refused = false;
         this.nextSince = t;
-        this.nextHandle = t + (this.opts.handlingTime ?? 30);
+        this.nextHandle = t + (this.opts.handlingTime ?? 60);
         this.truckPosition = 1;
         if (this.mode === 'inbound') this.act = this.begin('unload', this.loads.at(-1));
         return;
@@ -440,7 +440,7 @@ export class TruckDock implements FlowNode, BusySource {
               sim.warn(`"${this.id}": an inbound dock with no output removes the loads it unloads; set its output`);
               sim.removeLoad(next);
             }
-            this.nextHandle = t + (this.opts.handlingTime ?? 30);
+            this.nextHandle = t + (this.opts.handlingTime ?? 60);
             this.act = this.begin('unload', this.loads.at(-1));
           }
           if (this.loads.length === 0) this.emptied();

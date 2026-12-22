@@ -10,6 +10,7 @@ import { Simulation, Timeline, buildScenario } from '../src/core/index.js';
 import { FlowView } from '../src/three/index.js';
 import { type CinemaScript, Dollhouse, Rig, WallFader, applyCinemaScript, applyQuality, buildingShell, carryPose, dockLoader, makePerson, makeTruck } from '../src/cinema/index.js';
 import { filmCentreScript, filmCentreSpec } from '../examples/cinema/film.js';
+import { pacer } from './helpers/yielding.js';
 
 function stubRenderer() {
   const canvas = document.createElement('canvas');
@@ -73,15 +74,22 @@ function picture(v: FlowView): string {
 }
 
 describe('a film on a FlowView', { timeout: 60_000 }, () => {
-  it('draws the same picture at the same t, seeking forward, back or from a fresh view', () => {
+  it('draws the same picture at the same t, seeking forward, back or from a fresh view', async () => {
     const a = filmed();
     const b = filmed();
     const at = [50, 98, 125, 150, 205, 236, 265, 298, 310, 670, 780];
-    const forward = at.map((t) => (a.film.cinema.renderAt(t), picture(a.view)));
-    [...at].reverse().forEach((t, i) => {
+    const pace = pacer(); // lets the test worker answer between seeks (seconds of work under load)
+    const forward: string[] = [];
+    for (const t of at) {
+      await pace();
+      a.film.cinema.renderAt(t);
+      forward.push(picture(a.view));
+    }
+    for (const [i, t] of [...at].reverse().entries()) {
+      await pace();
       b.film.cinema.renderAt(t);
       expect(picture(b.view) === forward[at.length - 1 - i], `t = ${t}`).toBe(true);
-    });
+    }
   });
 
   it('drives each truck from the yard onto its door, with its load riding in the trailer when it leaves', () => {

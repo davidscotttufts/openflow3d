@@ -16,7 +16,8 @@ const scenario: Loose = {
 };
 const operations: Loose = {
   operations: 1,
-  pickAreas: [{ id: 'racks', position: [20, 0, 5], aisles: 2, bays: 10, crew: 'people', output: 'out' }],
+  // A 20 s setup a tour (the default was 20 s until it became 180 s), so enough comes out in 20 minutes.
+  pickAreas: [{ id: 'racks', position: [20, 0, 5], aisles: 2, bays: 10, crew: 'people', output: 'out', setupTime: 20 }],
   orders: [{ rate: 240, skus: { count: 50 }, area: 'racks' }],
   kpis: [{ name: 'Tours', count: 'racks.tours' }],
 };

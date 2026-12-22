@@ -220,8 +220,10 @@ export function bookTrucks(sim: Simulation, rng: Rng, id: string, list: readonly
     // Not here by `notBy`: its luck is drawn then, given that. That it never comes shows only later.
     const soon = news.notBy + sim.dt;
     const own = new Rng(news.seed);
-    let canStillCome = a.at > soon;
-    for (let n = 0; n < 1000 && !canStillCome && a.late !== undefined; n++) canStillCome = a.at + sample(a.late, own) > soon;
+    // A known delay counts as well as the luck: a truck 50 min late on purpose can still come.
+    const due = a.at + (a.delay ?? 0);
+    let canStillCome = due > soon;
+    for (let n = 0; n < 1000 && !canStillCome && a.late !== undefined; n++) canStillCome = due + sample(a.late, own) > soon;
     sim.at(news.notBy, () => {
       sim.atDrawn(() => {
         // Later than its booking allows for: it isn't coming, if that can be; else it comes any moment now.

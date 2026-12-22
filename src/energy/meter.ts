@@ -19,7 +19,7 @@ import type { Simulation } from '../core/simulation.js';
 import type { Track } from '../core/track.js';
 import { ManagedFleet } from '../operations/managed-fleet.js';
 import { PickArea } from '../operations/pick-area.js';
-import { ENERGY_KINDS, EnergyModelError, checkHourly, figuresFor, hourly, validateEnergyModel, type EnergyIssue, type EnergyKind, type EnergyModel, type HourlyFigure, type PowerFigures, type ResolvedFigures } from './model.js';
+import { ENERGY_KINDS, EnergyModelError, VEHICLE_ENERGY_KINDS, checkHourly, figuresFor, hourly, validateEnergyModel, type EnergyIssue, type EnergyKind, type EnergyModel, type HourlyFigure, type PowerFigures, type ResolvedFigures, type VehicleEnergyKind } from './model.js';
 
 /** Where energy went: watts in each state, the energy of each thing done (`work`), and charging batteries. */
 export interface EnergyByState {
@@ -55,6 +55,13 @@ export interface RecordEnergyOptions {
    * (`energyOfScenario` adds the scenario's pick releases).
    */
   counts?: { loads?: readonly string[]; lines?: readonly string[] };
+  /**
+   * The vehicle kind of a fleet, by fleet id: `{ forklifts: 'vehicle.forklift' }`.
+   * Its vehicles then use that kind's figures (`VEHICLE_ENERGY_FIGURES`, then
+   * `model.vehicleKinds`) in place of the `vehicle` ones. Fleets not listed
+   * keep the `vehicle` figures. Default: none, every fleet uses `vehicle`.
+   */
+  fleetKinds?: Record<string, VehicleEnergyKind>;
 }
 
 /** Options of `EnergyMeter.report`: another carbon intensity or price for the same run. */
@@ -83,6 +90,8 @@ export interface EquipmentEnergy {
   metres: number;
   /** Loads a vehicle picked up or set down. */
   lifts: number;
+  /** A vehicle of a fleet given a vehicle kind (`fleetKinds`): that kind. Its `kind` stays "vehicle". */
+  vehicleKind?: VehicleEnergyKind;
   /** A vehicle with a battery: kWh it used from its battery by its own figures. Not in `kWh`, which counts the charging instead. */
   fromBatteryKWh?: number;
   /** A vehicle with a battery: kWh the operations fleet's battery model took out of its battery (drops in charge × `batteryKWh`). */
@@ -154,6 +163,8 @@ interface Probe {
   key: string;
   node: string;
   kind: EnergyKind;
+  /** A vehicle of a fleet given a vehicle kind. */
+  vehicleKind?: VehicleEnergyKind;
   f: ResolvedFigures;
   /** Watts scale: a conveyor's length in metres, a station's places, else 1. */
   scale: number;
@@ -196,12 +207,12 @@ const zero = (): EnergyByState => ({ busy: 0, travel: 0, idle: 0, standby: 0, wo
 const J_PER_KWH = 3.6e6;
 /** The figures that set energy (watts and joules), beside the battery's size and efficiency. */
 const POWER_KEYS = ['busy', 'travel', 'idle', 'standby', 'perLoad', 'perMetre', 'perLift'] as const;
-const OPTION_KEYS = ['model', 'interval', 'startHour', 'carbon', 'price', 'currency', 'counts'];
+const OPTION_KEYS = ['model', 'interval', 'startHour', 'carbon', 'price', 'currency', 'counts', 'fleetKinds'];
 
 /** Check the options of `recordEnergy` (those that need no simulation). */
 export function validateEnergyOptions(opts: unknown): EnergyIssue[] {
   if (opts === undefined) return [];
-  if (!opts || typeof opts !== 'object' || Array.isArray(opts)) return [{ path: '$', message: 'options must be an object, { model?, interval?, startHour?, carbon?, price?, currency?, counts? }' }];
+  if (!opts || typeof opts !== 'object' || Array.isArray(opts)) return [{ path: '$', message: 'options must be an object, { model?, interval?, startHour?, carbon?, price?, currency?, counts?, fleetKinds? }' }];
   const o = opts as Record<string, unknown>;
   const out: EnergyIssue[] = [];
   for (const k of Object.keys(o)) {
@@ -224,6 +235,16 @@ export function validateEnergyOptions(opts: unknown): EnergyIssue[] {
         else if (!(Array.isArray(c[k]) && (c[k] as unknown[]).every((x) => typeof x === 'string' && x))) out.push({ path: `$.counts.${k}`, message: 'must be a list of counter names ("out.consumed")' });
       }
   }
+  if (o.fleetKinds !== undefined) {
+    const f = o.fleetKinds as Record<string, unknown>;
+    if (!f || typeof f !== 'object' || Array.isArray(f)) out.push({ path: '$.fleetKinds', message: `must be an object of vehicle kinds by fleet id ({ "forklifts": "vehicle.forklift" }), got ${f === null ? 'null' : Array.isArray(f) ? 'a list' : typeof f}` });
+    else
+      for (const [id, k] of Object.entries(f))
+        if (!(VEHICLE_ENERGY_KINDS as readonly unknown[]).includes(k)) {
+          const n = typeof k === 'string' ? VEHICLE_ENERGY_KINDS.find((x) => editDistance(k.toLowerCase(), x.toLowerCase()) <= Math.max(1, k.length / 3)) : undefined;
+          out.push({ path: `$.fleetKinds[${JSON.stringify(id)}]`, message: `must be a vehicle kind, ${VEHICLE_ENERGY_KINDS.map((x) => `"${x}"`).join(' or ')}, got ${typeof k === 'string' ? JSON.stringify(k) : String(k)}${n ? ` (did you mean "${n}"?)` : ''}` });
+        }
+  }
   return out;
 }
 
@@ -234,14 +255,16 @@ export interface EnergyFile extends EnergyModel {
   carbon?: HourlyFigure;
   price?: HourlyFigure;
   currency?: string;
+  /** As `RecordEnergyOptions.fleetKinds`. */
+  fleetKinds?: Record<string, VehicleEnergyKind>;
 }
 
-const FILE_KEYS = ['kinds', 'equipment', 'interval', 'startHour', 'carbon', 'price', 'currency'];
+const FILE_KEYS = ['kinds', 'equipment', 'vehicleKinds', 'interval', 'startHour', 'carbon', 'price', 'currency', 'fleetKinds'];
 
 /**
- * The `recordEnergy` options in an energy file (energy.json): `kinds` and
- * `equipment` as in a model, beside `interval`, `startHour`, `carbon`,
- * `price` and `currency`. Throws an `EnergyModelError` naming every problem,
+ * The `recordEnergy` options in an energy file (energy.json): `kinds`,
+ * `equipment` and `vehicleKinds` as in a model, beside `interval`,
+ * `startHour`, `carbon`, `price`, `currency` and `fleetKinds`. Throws an `EnergyModelError` naming every problem,
  * at its path in the file.
  */
 export function energyOptionsFromFile(file: unknown): RecordEnergyOptions {
@@ -253,9 +276,9 @@ export function energyOptionsFromFile(file: unknown): RecordEnergyOptions {
     const n = FILE_KEYS.find((x) => editDistance(k.toLowerCase(), x.toLowerCase()) <= Math.max(1, k.length / 3));
     issues.push({ path: `$.${k}`, message: `is not part of an energy file${n ? ` (did you mean "${n}"?)` : ''}; it has ${FILE_KEYS.join(', ')}` });
   }
-  const { kinds, equipment, ...others } = f;
+  const { kinds, equipment, vehicleKinds, ...others } = f;
   const rest = Object.fromEntries(Object.entries(others).filter(([k]) => FILE_KEYS.includes(k)));
-  const opts = { ...rest, model: { ...(kinds !== undefined && { kinds }), ...(equipment !== undefined && { equipment }) } } as RecordEnergyOptions;
+  const opts = { ...rest, model: { ...(kinds !== undefined && { kinds }), ...(equipment !== undefined && { equipment }), ...(vehicleKinds !== undefined && { vehicleKinds }) } } as RecordEnergyOptions;
   issues.push(...validateEnergyOptions(opts).map((i) => ({ path: i.path.replace(/^\$\.model/, '$'), message: i.message })));
   if (issues.length) throw new EnergyModelError(issues, 'energy file');
   return opts;
@@ -299,8 +322,9 @@ export class EnergyMeter {
     const fl = failures(sim);
     this.isDown = (key, id) => fl.isDown(key) || fl.isDown(id);
 
+    const fleetKinds = opts.fleetKinds ?? {};
     const add = (key: string, node: string, kind: EnergyKind, p: Partial<Probe> & { mode: () => Mode }) => {
-      const probe: Probe = { key, node, kind, f: figuresFor(model, kind, node, key), scale: 1, lastBusy: 0, lastWalked: 0, lastCharge: 0, drain: 0, J: zero(), battery: 0, secs: { busy: 0, travel: 0, idle: 0, standby: 0 }, loads: 0, metres: 0, lifts: 0, ...p };
+      const probe: Probe = { key, node, kind, f: figuresFor(model, kind, node, key, p.vehicleKind), scale: 1, lastBusy: 0, lastWalked: 0, lastCharge: 0, drain: 0, J: zero(), battery: 0, secs: { busy: 0, travel: 0, idle: 0, standby: 0 }, loads: 0, metres: 0, lifts: 0, ...p };
       if (probe.busy) probe.lastBusy = probe.busy();
       if (probe.walked) probe.lastWalked = probe.walked();
       if (probe.charge) probe.lastCharge = probe.charge();
@@ -339,6 +363,7 @@ export class EnergyMeter {
           // Driving only while on a lane or moved this step: one held at a full drop-off, with no route left, stands.
           const drove = () => w.moving || v.pos.x !== last.x || v.pos.y !== last.y || v.pos.z !== last.z;
           add(key, id, 'vehicle', {
+            ...(Object.hasOwn(fleetKinds, id) && { vehicleKind: fleetKinds[id] }),
             mode: () => (v.down || this.isDown(key, id) ? 'standby' : v.state === 'loading' || v.state === 'unloading' ? 'busy' : v.state === 'idle' ? 'idle' : w.waitingSince === null && drove() ? 'travel' : 'idle'),
             vehicle: v,
             lastPos: last,
@@ -386,6 +411,18 @@ export class EnergyMeter {
         'recordEnergy options',
       );
     }
+
+    // A fleet kind for a fleet that isn't there is a typo too.
+    const fleets = new Set(this.probes.filter((p) => p.kind === 'vehicle').map((p) => p.node));
+    const noFleet = Object.keys(fleetKinds).filter((k) => !fleets.has(k));
+    if (noFleet.length)
+      throw new EnergyModelError(
+        noFleet.map((k) => {
+          const n = [...fleets].find((x) => editDistance(k.toLowerCase(), x.toLowerCase()) <= Math.max(1, k.length / 3));
+          return { path: `$.fleetKinds[${JSON.stringify(k)}]`, message: `names no fleet in this simulation${n ? ` (did you mean "${n}"?)` : ''}; ${fleets.size ? `its fleets are ${[...fleets].join(', ')}` : 'it has no fleet'}` };
+        }),
+        'recordEnergy options',
+      );
 
     const dflt = defaultCounters(sim);
     this.loadCounters = [...new Set(opts.counts?.loads ?? dflt.loads)];
@@ -529,6 +566,7 @@ export class EnergyMeter {
         id: p.key,
         node: p.node,
         kind: p.kind,
+        ...(p.vehicleKind && { vehicleKind: p.vehicleKind }),
         kWh: kwh(total),
         byState,
         seconds: { ...p.secs },
@@ -580,7 +618,7 @@ export class EnergyMeter {
     const kinds = new Set(this.probes.map((p) => p.kind));
     // Own figures: any watts or joules given (a battery size alone, or {}, leaves them all defaults).
     const own = (f: PowerFigures | undefined) => !!f && POWER_KEYS.some((x) => f[x] !== undefined);
-    const defaults = ENERGY_KINDS.filter((k) => kinds.has(k) && !own(model.kinds?.[k]) && !this.probes.some((p) => p.kind === k && (own(model.equipment?.[p.key]) || own(model.equipment?.[p.node]))));
+    const defaults = ENERGY_KINDS.filter((k) => kinds.has(k) && !own(model.kinds?.[k]) && !this.probes.some((p) => p.kind === k && (own(model.equipment?.[p.key]) || own(model.equipment?.[p.node]) || (p.vehicleKind && own(model.vehicleKinds?.[p.vehicleKind])))));
     const warnings: string[] = [];
     const ids = new Set([...this.sim.busySources.map((n) => (n as { id?: string }).id), ...(counterOwners.get(this.sim) ?? [])]);
     for (const [what, names] of [['loads', this.opts.counts?.loads], ['lines', this.opts.counts?.lines]] as const)

@@ -1,0 +1,212 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/davidscotttufts/openflow3d/schema/arm-v1.json",
+  "title": "openflow3d arm",
+  "description": "A six-axis robot arm for openflow3d/kinematics: its geometry, joint limits, tool and home pose. Experimental (v1.x). Angles in degrees, lengths in metres, times in seconds.",
+  "type": "object",
+  "required": [
+    "arm",
+    "geometry",
+    "joints"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "arm": {
+      "const": 1
+    },
+    "name": {
+      "type": "string"
+    },
+    "description": {
+      "type": "string"
+    },
+    "assumptions": {
+      "type": "string",
+      "description": "Where the figures come from, and which are assumed."
+    },
+    "geometry": {
+      "oneOf": [
+        {
+          "type": "object",
+          "description": "An arm with a spherical wrist: the last three axes cross in one point. Lengths with every joint at 0 (arm pointing straight up).",
+          "required": [
+            "kind",
+            "a1",
+            "a2",
+            "b",
+            "c1",
+            "c2",
+            "c3",
+            "c4"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "spherical-wrist"
+            },
+            "a1": {
+              "type": "number",
+              "description": "Forward offset of the shoulder (joint 2) from the joint-1 axis, m."
+            },
+            "a2": {
+              "type": "number",
+              "description": "Offset of the wrist centre across the forearm, m."
+            },
+            "b": {
+              "type": "number",
+              "description": "Sideways offset of the arm from the joint-1 axis, m."
+            },
+            "c1": {
+              "type": "number",
+              "description": "Height of the shoulder axis above the base, m."
+            },
+            "c2": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "Upper arm: shoulder to elbow, m."
+            },
+            "c3": {
+              "type": "number",
+              "description": "Forearm: elbow to wrist centre, m."
+            },
+            "c4": {
+              "type": "number",
+              "description": "Wrist centre to flange, m."
+            },
+            "offsets": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 6,
+              "maxItems": 6,
+              "description": "Added to each joint angle before the geometry is applied, degrees."
+            }
+          }
+        },
+        {
+          "type": "object",
+          "description": "Six standard Denavit–Hartenberg links: Rz(θ + offset) · Tz(d) · Tx(a) · Rx(alpha). Inverse kinematics is numerical.",
+          "required": [
+            "kind",
+            "links"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "dh"
+            },
+            "links": {
+              "type": "array",
+              "minItems": 6,
+              "maxItems": 6,
+              "items": {
+                "type": "object",
+                "required": [
+                  "a",
+                  "alpha",
+                  "d"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "a": {
+                    "type": "number",
+                    "description": "m"
+                  },
+                  "alpha": {
+                    "type": "number",
+                    "description": "degrees"
+                  },
+                  "d": {
+                    "type": "number",
+                    "description": "m"
+                  },
+                  "offset": {
+                    "type": "number",
+                    "description": "degrees"
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "joints": {
+      "type": "array",
+      "minItems": 6,
+      "maxItems": 6,
+      "items": {
+        "type": "object",
+        "required": [
+          "min",
+          "max",
+          "velocity",
+          "acceleration"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "min": {
+            "type": "number",
+            "description": "degrees"
+          },
+          "max": {
+            "type": "number",
+            "description": "degrees"
+          },
+          "velocity": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "description": "deg/s"
+          },
+          "acceleration": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "description": "deg/s²"
+          },
+          "jerk": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "description": "deg/s³ (S-curve moves only)"
+          }
+        }
+      }
+    },
+    "tool": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "position": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 3,
+          "maxItems": 3,
+          "description": "m, in the flange frame"
+        },
+        "rpy": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 3,
+          "maxItems": 3,
+          "description": "roll, pitch, yaw in degrees (fixed X, Y, Z axes)"
+        }
+      }
+    },
+    "home": {
+      "type": "array",
+      "items": {
+        "type": "number"
+      },
+      "minItems": 6,
+      "maxItems": 6,
+      "description": "Joint angles of the home pose, degrees."
+    }
+  }
+}

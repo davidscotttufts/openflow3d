@@ -211,6 +211,39 @@ anyone who can publish on the topics can send it anything.
   feed. Secure the broker (credentials, topic permissions, TLS) and keep
   publish rights to the gateways.
 
+### Warehouse event feeds (`LiveSite`, `webhookReceiver`, `dropFolderWatcher`)
+
+`LiveSite` (`openflow3d/operations`) takes events from a site's warehouse,
+yard or labour system ([docs/live-site.md](docs/live-site.md)). Treat the feed
+as untrusted, as above.
+
+- **What it does with an event.** It changes only its own record of the site
+  (trucks, doors, orders, tasks, shifts, stock), which the screens show and
+  forecasts start from. It never writes files, never makes network requests,
+  and runs a model only when a forecast is asked for. Text from an event is
+  kept as data; the example page sets it as text, never as HTML.
+- **Input checks and bad input.** As for controller messages: each event is
+  checked in full first, only own fields are read, unknown fields are refused,
+  codes are looked up as own keys; nothing is thrown, and an event is counted
+  as `invalid`, `unknown`, `duplicate`, `late`, `conflict`, `tooLarge` or
+  `dropped`, with the newest 100 kept.
+- **Limits** (`WMS_LIMITS`): 65,536 characters or bytes of JSON per payload,
+  checked before parsing; 1,000 events per batch; 200 characters per id;
+  100 sources, 100,000 orders, 10,000 tasks under way, 10,000 places and items
+  per place, 10,000 people; a CSV file at most 8 MiB and 100,000 rows; a
+  mapping at most 100,000 codes; a recording at most 1,000,000 records.
+- **The webhook** (`webhookReceiver`, Node) listens on 127.0.0.1 unless told
+  otherwise, refuses a request without the token (`Authorization: Bearer`, at
+  least 16 characters, compared in constant time) before reading its body,
+  refuses bodies over `maxBytes` (65,536) or `maxCsvBytes` (8 MiB) by their
+  stated length and again as they come, and gives a sender `timeout` ms (10 s).
+  It speaks plain HTTP: put it behind a proxy that does TLS if it must be
+  reached from another computer, and keep the token out of code and logs.
+- **The drop folder** (`dropFolderWatcher`, Node) only reads, only files whose
+  names match (`.csv`), each once, up to `maxBytes` (8 MiB). Anyone who can
+  write into the folder can feed the site: keep its permissions to the system
+  that drops the files.
+
 ### Controller bridges (`openflow3d/live/node`)
 
 The Modbus TCP poller and the OPC UA PubSub bridge
@@ -228,7 +261,8 @@ network.
   byte count, or the connection is closed and opened again; a late reply is
   dropped. PubSub payloads are checked before use (at most 1 MiB of JSON,
   1,000 DataSetMessages, 10,000 fields, names of at most 200 characters, own
-  keys only), and what cannot be read is counted, never thrown. Messages made
+  keys only, a value nested no deeper than a DataValue holding a Variant),
+  and what cannot be read is counted, never thrown. Messages made
   from them are checked with `checkControllerMessage` before they are sent.
 - **Exposure.** Modbus TCP has no authentication or encryption: run the bridge
   on the plant network or behind a tunnel, and point it only at devices you
@@ -241,7 +275,8 @@ network.
 
 openflow3d ships two stdio servers. Neither opens a network port: each talks to
 the one process that started it, over stdin and stdout. (The relay for shared
-viewing, `openflow3d-share`, is a network server: see its own section below.)
+viewing, `openflow3d-share`, is a network server: see its own section below;
+so is the studio, `openflow3d studio`, on 127.0.0.1: see the last part of this one.)
 
 ### MCP server (`openflow3d-mcp`)
 
@@ -377,6 +412,33 @@ gym in `python/`. It trusts its client.
 The MCP server reads only the `OPENFLOW3D_MCP_MAX_*` variables above, and the
 environment server only the `OPENFLOW3D_ENV_MAX_*` ones.
 
+### The studio (`openflow3d studio`)
+
+The studio is an HTTP server that reads and writes the scenario files of one
+folder (docs/studio.md). It is meant for one person on their own machine:
+
+- It listens on 127.0.0.1 on a free port unless `--host` and `--port` say
+  otherwise (another address is warned about).
+- Every `/api/` call needs the session's token: 256 random bits, made at start,
+  printed in the address's `#fragment` (which browsers do not send) and sent by
+  the page in the `x-studio-token` header. A call without it gets 401.
+- Requests with another site's `Origin`, a cross-site `Sec-Fetch-Site`, or a
+  `Host` other than the studio's own (DNS rebinding) are refused; writes need an
+  `application/json` body.
+- Paths are relative names of `.json` files in the folder, with no `.` or `..`
+  parts and no back-slashes; a folder on the way or a file that is a link out of
+  the folder is refused, and saving never writes through a link. A save writes a
+  new file and renames it over the old, keeping the old one as `<file>.bak`.
+- Requests and files are capped at 8 MiB, listings at 500 files, calls at 200
+  seeds and 8 variants, runs at 2,000 waiting and 10 minutes each (worker
+  threads, as the MCP server's).
+- Pages carry a strict Content-Security-Policy (scripts and connections only to
+  the studio; the 3D view frame is sandboxed and allows only its own inline
+  script, by hash).
+
+Anyone who has the address with its token, or can run code as your user, can
+read and change the folder's scenario files: don't paste the address anywhere.
+
 ## Shared viewing (`openflow3d/share` and `openflow3d-share`)
 
 Viewers watching one simulation together send each other small JSON messages
@@ -482,3 +544,33 @@ one room. It is the only openflow3d program that opens a network port.
 - What it does not do: tell people apart (one shared token, no accounts), or limit connections per address
   (behind a proxy every connection comes from the proxy). Put those in the web
   server in front if you need them.
+
+## Model bundles (`openflow3d/bundle`)
+
+A bundle is signed with Ed25519 and can be encrypted with AES-256-GCM under a
+random key or a key derived from a passphrase (PBKDF2-SHA256, 600,000
+iterations or more). See [docs/bundles.md](docs/bundles.md).
+
+- **Signing proves who made a bundle and that it is unchanged,** against the
+  public keys the reader trusts. A changed file, digest, metadata field or
+  signature is refused (`BundleTamperedError`), as is a sound signature by a key
+  not trusted (`BundleUntrustedError`). Files are returned only after every
+  check holds.
+- **Encryption protects a model in transit and at rest, not from whoever has the
+  key.** A browser that runs a model holds it in the clear and its user can read
+  it. The metadata (title, author, file names, sizes, digests) is never encrypted.
+- **Keys:** `openflow3d bundle keys` writes the private key readable by its owner
+  only (0600) and never prints it; bundle keys go to a 0600 file, passphrases come
+  from a file or `OPENFLOW3D_PASSPHRASE`, never the command line. Nothing is
+  written over an existing file.
+- **Pages** (`openflow3d build --bundle`) ask for the key in a form on the page:
+  it is not put in the address, not stored and not sent (the page may make no
+  network requests). The page checks the bundle against the key built into it;
+  anyone who can change the page can change that key, so deliver the page over
+  a channel you trust.
+- **Server-run mode** (`examples/server-run/`) is the only mode that keeps the
+  model from the viewer: it sends positions and KPI values only. It listens on
+  `127.0.0.1` by default, refuses any other address without an access token
+  (compared as SHA-256 digests with `timingSafeEqual`), and limits viewers at
+  once and the length of each run. Put it behind TLS when it is reached over a
+  network.
