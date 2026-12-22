@@ -55,7 +55,7 @@ async function commission(tests: EmulatorTestFile, handleJams = true): Promise<{
     },
     serve: (p) => (server.plant = p),
   });
-  const client = new ModbusClient({ port: server.port });
+  const client = new ModbusClient({ port: server.port, allowWrite: true });
   await client.connect();
   const program = runControlProgram({ client, handleJams, stop: () => finished });
   const report = await done;
@@ -162,6 +162,8 @@ describe('test files', () => {
       'cases[0] (a).faults[0]: a "stuck" fault needs on: true (sees a load) or false (sees none)',
       'cases[0] (a).expect[0]: give atLeast, atMost or both',
     ]);
+    expect(v([{ name: 'a', duration: 10, expect: [{ counter: 'x', atLeast: 5, atMost: 1 }] }])).toEqual(['cases[0] (a).expect[0]: atLeast (5) is over atMost (1), so it can never pass']);
+    expect(v([{ name: 'a', duration: 10, expect: [{ counter: 'x', atLeast: 1, atMost: 1 }] }])).toEqual([]);
     expect(v([{ name: 'a', duration: 10, expect: [{ counter: 'x', atLeast: 1 }] }, { name: 'a', duration: 5, expect: [{ counter: 'x', atLeast: 1 }] }])).toEqual(['cases[1] (a): another case is called "a"']);
   });
 

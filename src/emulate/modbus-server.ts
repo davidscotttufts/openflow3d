@@ -273,15 +273,23 @@ export interface ModbusClientOptions {
   unit?: number;
   /** Seconds to wait for each reply. Default 5. */
   timeout?: number;
+  /**
+   * Let this client write (FC5, 6, 15, 16, and any `request()` that is not a
+   * read, FC1 to 4). Default false: a write is refused before anything is
+   * sent. Set it only to drive the plant emulator (a ModbusEmulatorServer),
+   * never real equipment.
+   */
+  allowWrite?: boolean;
 }
 
 /**
  * A small Modbus TCP client, for controllers and tests written in
  * JavaScript: one request at a time, in order. Reads give numbers (0 or 1
  * for bits); writes resolve once answered. An exception reply rejects with
- * a ModbusException. Node only (node:net).
+ * a ModbusException. Node only (node:net). It reads only, unless it is
+ * made with `allowWrite: true` (for driving the plant emulator).
  *
- *   const plc = new ModbusClient({ port: 1502 });
+ *   const plc = new ModbusClient({ port: 1502, allowWrite: true });
  *   await plc.connect();
  *   const eyes = await plc.readDiscreteInputs(0, 5);
  *   await plc.writeCoil(0, true);
@@ -296,10 +304,14 @@ export class ModbusClient {
   private readonly port: number;
   private readonly unit: number;
   private readonly timeout: number;
+  /** True if made with `allowWrite: true`; otherwise writes are refused. */
+  readonly allowWrite: boolean;
 
   constructor(opts: ModbusClientOptions) {
     if (!opts || typeof opts !== 'object') throw new TypeError('ModbusClient: options must be an object { host, port }');
-    for (const k of Object.keys(opts)) if (!['host', 'port', 'unit', 'timeout'].includes(k)) throw new Error(`ModbusClient: unknown option "${k}" (options: host, port, unit, timeout)`);
+    for (const k of Object.keys(opts)) if (!['host', 'port', 'unit', 'timeout', 'allowWrite'].includes(k)) throw new Error(`ModbusClient: unknown option "${k}" (options: host, port, unit, timeout, allowWrite)`);
+    if (opts.allowWrite !== undefined && typeof opts.allowWrite !== 'boolean') throw new Error(`ModbusClient: allowWrite must be true or false, got ${JSON.stringify(opts.allowWrite)}`);
+    this.allowWrite = opts.allowWrite === true;
     if (!(Number.isInteger(opts.port) && opts.port >= 1 && opts.port <= 65535)) throw new Error(`ModbusClient: port must be a whole number from 1 to 65535, got ${String(opts.port)}`);
     if (opts.unit !== undefined && !(Number.isInteger(opts.unit) && opts.unit >= 0 && opts.unit <= 255)) throw new Error(`ModbusClient: unit must be 0 to 255, got ${String(opts.unit)}`);
     if (opts.timeout !== undefined && !(typeof opts.timeout === 'number' && opts.timeout > 0 && opts.timeout <= 600)) throw new Error(`ModbusClient: timeout must be seconds above 0, at most 600, got ${String(opts.timeout)}`);
@@ -372,6 +384,9 @@ export class ModbusClient {
     const s = this.sock;
     if (!s || s.destroyed) return Promise.reject(new Error('ModbusClient: not connected (call connect() first)'));
     if (pdu.length < 1 || pdu.length > BRIDGE_LIMITS.frameBytes - 7) return Promise.reject(new Error(`ModbusClient: a PDU is 1 to ${BRIDGE_LIMITS.frameBytes - 7} bytes`));
+    const fc = pdu[0]!;
+    if (!this.allowWrite && !(fc >= 1 && fc <= 4))
+      return Promise.reject(new Error(`ModbusClient: function ${fc} is not a read, and this client is read-only (make it with allowWrite: true, only to drive the plant emulator; nothing was sent)`));
     this.tid = (this.tid + 1) & 0xffff;
     const tid = this.tid;
     const len = pdu.length + 1;

@@ -5440,6 +5440,7 @@
     ],
     "ModbusClient": [
       "new (opts: ModbusClientOptions) => ModbusClient",
+      "allowWrite: boolean",
       "close: () => void",
       "connect: () => Promise<void>",
       "readCoils: (address: number, quantity: number) => Promise<number[]>",
@@ -5453,6 +5454,7 @@
       "writeRegisters: (address: number, values: readonly number[]) => Promise<void>"
     ],
     "ModbusClientOptions": [
+      "allowWrite?: boolean",
       "host?: string",
       "port: number",
       "timeout?: number",
@@ -7964,7 +7966,7 @@
       "arrivals: () => TruckArrival[]",
       "feed: (payload: unknown, topic?: string) => WmsResult[]",
       "feedCsv: (text: string, name?: string) => WmsResult[]",
-      "forecastInput: (opts?: { due?: boolean; }) => { operations: OperationsSpec; arrivals: TruckArrival[]; now: number; finished: { id: string; at: string; }[]; }",
+      "forecastInput: (opts?: { due?: boolean; }) => { operations: OperationsSpec; arrivals: TruckArrival[]; now: number; finished: { id: string; at: string; }[]; doneAtDoor?: { id: string; at: string; }[]; }",
       "forecastTrucks: (opts?: { seed?: number; seeds?: readonly number[]; until?: number; }) => TrucksForecast",
       "handler: () => (topic: string, payload: unknown) => void",
       "map: WmsMap",
@@ -10221,7 +10223,7 @@
       "text: string"
     ],
     "FleetAlarmKind": [
-      "\"state-lost\" | \"e-stop\" | \"fatal-error\" | \"order-rejected\" | \"not-automatic\" | \"connection\" | \"publish-failed\""
+      "\"state-lost\" | \"e-stop\" | \"fatal-error\" | \"order-rejected\" | \"not-automatic\" | \"connection\" | \"publish-failed\" | \"restarted\""
     ],
     "FleetController": [
       "new (opts: FleetControlOptions) => FleetController",
@@ -10253,6 +10255,7 @@
       "watchdog: Readonly<Required<FleetControlWatchdog>>"
     ],
     "FleetControlLimits": [
+      "actionTypes?: string[]",
       "global?: RateLimit",
       "maxBaseNodes?: number",
       "maxEdgeLength?: number",

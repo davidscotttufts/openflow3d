@@ -124,7 +124,8 @@ const server = new ModbusEmulatorServer(plant); // 127.0.0.1, any free port
 await server.listen();
 
 // The controller's side.
-const plc = new ModbusClient({ port: server.port });
+// ModbusClient reads only unless made with allowWrite: true; only ever to drive the emulator, never real equipment.
+const plc = new ModbusClient({ port: server.port, allowWrite: true });
 await plc.connect();
 await plc.writeCoil(0, true); // run the belt
 let seen = 0;
@@ -278,7 +279,8 @@ Each case runs a fresh plant, with the case's `seed` if given, for
   counts, with a response time of 0.
 - `{ command, never }`: the command never has that value during the case.
 - `{ counter, atLeast, atMost }`: a counter at the end of the case, such as
-  "delivered at least 5".
+  "delivered at least 5" (`atLeast` over `atMost` is refused: it could never
+  pass).
 
 `runEmulatorTests` runs the cases one after another against the same server.
 The controller sees the case register change and time start again from 0. A

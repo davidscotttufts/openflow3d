@@ -608,3 +608,127 @@ describe('fleet-control: over a real MQTT connection', () => {
     }
   });
 });
+
+describe('fleet-control: an order carries only what the guards checked', () => {
+  /** A live controller with no simulated vehicles; states are fed by hand. */
+  function bare(opts: Partial<FleetControlOptions> = {}) {
+    const r = rig(opts, false);
+    let h = 0;
+    const state = (extra: Loose = {}, headerId = ++h) =>
+      r.c.handleMessage('uagv/v2/testco/v1/state', { headerId, orderId: '', lastNodeId: 's0', nodeStates: [], actionStates: [], driving: false, operatingMode: 'AUTOMATIC', errors: [], safetyState: { eStop: 'NONE', fieldViolation: false }, ...extra });
+    state();
+    return { ...r, state };
+  }
+  const withEdge = (extra: Loose) => {
+    const b = body(A);
+    Object.assign(b.edges[0]!, extra);
+    return b;
+  };
+
+  it('refuses a trajectory or a corridor (the geofence checks the straight line), and any field it does not know', () => {
+    const r = bare();
+    const traj = { trajectory: { degree: 1, knotVector: [0, 0, 1, 1], controlPoints: [{ x: 1, y: 1 }, { x: 500, y: 500 }, { x: 5, y: 1 }] } };
+    expect(r.c.newOrder('v1', withEdge(traj)).reason).toMatch(/^refused: edges\[0\]\.trajectory is not sent \(trajectories are not sent/);
+    expect(r.c.newOrder('v1', withEdge({ corridor: { leftWidth: 100, rightWidth: 100 } })).reason).toMatch(/^refused: edges\[0\]\.corridor is not sent/);
+    expect(r.c.newOrder('v1', withEdge({ maxRotationSpeed: 99 })).reason).toMatch(/^refused: edges\[0\]\.maxRotationSpeed is not sent \(fleet-control sends only edgeId/);
+    const node = body(A);
+    (node.nodes[1] as Loose).nodeDescription = 'x';
+    expect(r.c.newOrder('v1', node).reason).toMatch(/^refused: nodes\[1\]\.nodeDescription is not sent/);
+    const pos = body(A);
+    (pos.nodes[1]!.nodePosition as Loose).mapDescription = 'x';
+    expect(r.c.newOrder('v1', pos).reason).toMatch(/^refused: nodes\[1\]\.nodePosition\.mapDescription is not sent/);
+    const theta = body(A);
+    theta.nodes[1]!.nodePosition!.theta = 7;
+    expect(r.c.newOrder('v1', theta).reason).toMatch(/theta must be between -π and π/);
+    expect(r.c.newOrder('v1', { ...body(A), zoneSetId: 'z' } as Loose).reason).toMatch(/^refused: order\.zoneSetId is not sent/);
+    expect(r.c.sendOrder('v1', { ...body(A), orderId: 'o1', orderUpdateId: 0, zoneSetId: 'z' } as Loose).reason).toMatch(/^refused: order\.zoneSetId/);
+    const act = body(A);
+    act.nodes[2]!.actions.push({ actionType: 'pick', actionId: 'p', blockingType: 'HARD', actionDescription: 'x' } as Loose);
+    expect(r.c.newOrder('v1', act).reason).toMatch(/^refused: nodes\[2\]\.actions\[0\]\.actionDescription is not sent/);
+    const param = body(A);
+    param.nodes[2]!.actions.push({ actionType: 'pick', actionId: 'p', blockingType: 'HARD', actionParameters: [{ key: 'k', value: 1, extra: 2 } as Loose] });
+    expect(r.c.newOrder('v1', param).reason).toMatch(/actionParameters\[0\]\.extra is not sent/);
+    expect(r.sent()).toEqual([]);
+  });
+
+  it('allows only the action types in limits.actionTypes (default pick and drop), on nodes and edges', () => {
+    const r = bare();
+    const lift = body(A);
+    lift.nodes[1]!.actions.push({ actionType: 'liftUp', actionId: 'x', blockingType: 'HARD', actionParameters: [{ key: 'height', value: 99 }] });
+    expect(r.c.newOrder('v1', lift).reason).toBe('refused: nodes[1].actions[0]: action type "liftUp" is not allowed (limits.actionTypes: pick, drop)');
+    const onEdge = body(A);
+    onEdge.edges[0]!.actions.push({ actionType: 'cancelOrder', actionId: 'c', blockingType: 'NONE' });
+    expect(r.c.newOrder('v1', onEdge).reason).toMatch(/^refused: edges\[0\]\.actions\[0\]: action type "cancelOrder" is not allowed/);
+    const none = bare({ limits: { actionTypes: [] } });
+    const pick = body(A);
+    pick.nodes[2]!.actions.push({ actionType: 'pick', actionId: 'p', blockingType: 'HARD' });
+    expect(none.c.newOrder('v1', pick).reason).toMatch(/"pick" is not allowed \(limits\.actionTypes: none\)/);
+    const more = bare({ limits: { actionTypes: ['pick', 'liftUp'] } });
+    expect(more.c.newOrder('v1', lift).sent).toBe(true);
+    expect(() => bare({ limits: { actionTypes: 'pick' as never } })).toThrow(/limits\.actionTypes must be a list/);
+  });
+
+  it('publishes exactly the checked fields, and the published order conforms to the schema subset', () => {
+    const r = bare();
+    const b = body(A);
+    b.nodes[2]!.actions.push({ actionType: 'drop', actionId: 'd', blockingType: 'HARD', actionParameters: [{ key: 'lane', value: 2 }] });
+    expect(r.c.newOrder('v1', b).sent).toBe(true);
+    r.broker.flush();
+    const msg = JSON.parse(r.sent()[0]![1] as string);
+    expect(checkSchema(SCHEMA, msg)).toEqual([]);
+    expect(Object.keys(msg.edges[0]).sort()).toEqual(['actions', 'edgeId', 'endNodeId', 'maxSpeed', 'released', 'sequenceId', 'startNodeId']);
+    expect(msg.nodes[2].actions).toEqual([{ actionType: 'drop', actionId: 'd', blockingType: 'HARD', actionParameters: [{ key: 'lane', value: 2 }] }]);
+  });
+
+  it('a state whose headerId falls (the vehicle restarted) is not dropped: its e-stop and FATAL error raise alarms, and the vehicle is held until resynchronised', () => {
+    const r = bare();
+    r.state({}, 500);
+    r.state({ safetyState: { eStop: 'MANUAL', fieldViolation: true }, errors: [{ errorType: 'x', errorLevel: 'FATAL' }] }, 1);
+    expect(r.alarms).toEqual(['v1 restarted', 'v1 e-stop', 'v1 fatal-error']);
+    expect(r.c.vehicle('v1')!.hold?.kind).toBe('restarted');
+    expect(r.c.newOrder('v1', body(A)).reason).toMatch(/^held: restarted: state headerId fell from 500 to 1/);
+    expect(r.c.instantAction('v1', 'stopPause').reason).toMatch(/^held: restarted/);
+    // Not released while the restarted vehicle reports its e-stop; released once it is clean, on its new numbering.
+    expect(() => r.c.clearHold('v1')).toThrow(/emergency stop/);
+    r.state({}, 2);
+    r.c.clearHold('v1');
+    expect(r.c.newOrder('v1', body(A)).sent).toBe(true);
+  });
+
+  it('a restarted vehicle that forgot its order can be given a new one after clearHold()', () => {
+    const r = bare();
+    expect(r.c.newOrder('v1', body(A)).sent).toBe(true);
+    r.state({ orderId: 'of3d-v1-1', nodeStates: [{ nodeId: 'a', sequenceId: 2, released: true }], driving: true }, 50);
+    r.state({}, 1);
+    r.c.clearHold('v1');
+    expect(r.c.newOrder('v1', body(A)).sent).toBe(true);
+  });
+
+  it('a repeated state (same headerId) still raises its e-stop', () => {
+    const r = bare();
+    r.state({}, 7);
+    r.state({ safetyState: { eStop: 'REMOTE', fieldViolation: false } }, 7);
+    expect(r.alarms).toEqual(['v1 e-stop']);
+  });
+
+  it('resume() sends stopPause only to a vehicle with a fresh state, within the rate limits', () => {
+    const r = bare();
+    r.c.newOrder('v1', body(A));
+    r.c.stop('test');
+    r.clock.t = 100;
+    const back = r.c.resume();
+    expect(back.map((b) => b.outcome)).toEqual(['suppressed']);
+    expect(back[0]!.reason).toMatch(/^no fresh state: .* \(stays paused: send stopPause once it reports\)/);
+    expect(r.c.isStopped).toBe(false);
+    r.state();
+    expect(r.c.instantAction('v1', 'stopPause').sent).toBe(true);
+  });
+
+  it('raises each alarm kind once per hold, even while held for another reason', () => {
+    const r = bare();
+    r.state({ operatingMode: 'MANUAL' });
+    for (let i = 0; i < 10; i++) r.state({ operatingMode: 'MANUAL', safetyState: { eStop: 'MANUAL', fieldViolation: false } });
+    expect(r.alarms).toEqual(['v1 not-automatic', 'v1 e-stop']);
+    expect(r.c.alarms).toHaveLength(2);
+  });
+});
