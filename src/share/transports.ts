@@ -157,6 +157,8 @@ export function relayTransport(opts: RelayTransportOptions): ShareTransport & { 
   const subs = listeners();
   const queue: string[] = [];
   let token: string | null = null;
+  /** The last stream's token: sent when reconnecting, so the relay gives this viewer its id back. */
+  let resume: string | null = null;
   let closed = false;
   let abort: AbortController | null = null;
   let wait = retry0;
@@ -170,6 +172,9 @@ export function relayTransport(opts: RelayTransportOptions): ShareTransport & { 
         if (r.status === 401) lastError = 'the relay refused the access token (401)';
         // 403: the relay no longer knows this stream (it restarted): connect again.
         if (r.status === 403 && token === t) abort?.abort();
+        // 409: another stream in the room sends as this viewer's id (or did a moment ago and may come back).
+        if (r.status === 409) lastError = 'another viewer in this room uses this id (409)';
+        else if (r.ok && lastError?.endsWith('(409)')) lastError = null;
         void r.body?.cancel();
       },
       () => {},
@@ -189,7 +194,7 @@ export function relayTransport(opts: RelayTransportOptions): ShareTransport & { 
     const mine = abort;
     let up = false;
     try {
-      const res = await f(at('events'), { headers: { ...auth, accept: 'text/event-stream' }, signal: mine.signal });
+      const res = await f(at('events'), { headers: { ...auth, accept: 'text/event-stream', ...(resume ? { 'x-share-resume': resume } : {}) }, signal: mine.signal });
       if (res.status === 401) lastError = opts.token ? 'the relay refused the access token (401)' : 'the relay needs an access token (401): pass options.token';
       if (!res.ok || !res.body) throw new Error(`relay answered ${res.status}`);
       lastError = null;
@@ -212,6 +217,7 @@ export function relayTransport(opts: RelayTransportOptions): ShareTransport & { 
                 const w = JSON.parse(data.join('\n')) as { token?: unknown };
                 if (typeof w.token === 'string') {
                   token = w.token;
+                  resume = w.token;
                   up = true;
                   wait = retry0;
                   setStatus(true);

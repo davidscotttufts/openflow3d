@@ -83,6 +83,7 @@
               "oneOf": [
                 {
                   "type": "string",
+                  "minLength": 1,
                   "maxLength": 500
                 },
                 {
@@ -422,6 +423,7 @@
               "oneOf": [
                 {
                   "type": "string",
+                  "minLength": 1,
                   "maxLength": 500
                 },
                 {
@@ -597,6 +599,7 @@
                 "oneOf": [
                   {
                     "type": "string",
+                    "minLength": 1,
                     "maxLength": 500
                   },
                   {
@@ -936,6 +939,7 @@
                 "oneOf": [
                   {
                     "type": "string",
+                    "minLength": 1,
                     "maxLength": 500
                   },
                   {

@@ -90,6 +90,13 @@ describe.skipIf(!built)('delay_impact', () => {
     expect(bad({ delay: 60, seeds: [1, 1] })).toThrow(/seed 1 is listed twice/);
     expect(bad({ delay: 60, seeds: Array.from({ length: 101 }, (_, i) => i) })).toThrow(/seeds: 101 seeds is over this server's limit of 100/);
     expect(bad({ delay: 60, duration: 0 })).toThrow(/duration: must be greater than 0/);
+    // Round 12, delay finding 5: each crew and fleet adds to the search for a fix. 12 crews and 100 seeds:
+    // 200 runs, 24 + 24 tried, and the best of 18 kinds on each seed.
+    const crews = { ...scenario, nodes: [...scenario.nodes, ...Array.from({ length: 12 }, (_, i) => ({ type: 'crew', id: `c${i}`, count: 1 }))] };
+    const many = { delay: 60, seeds: Array.from({ length: 100 }, (_, i) => i) };
+    expect(() => checkArguments('delay_impact', { scenario: crews, operations, truck: 'A', ...many })).toThrow(/seeds: 100 seeds take up to 2048 runs, over this server's limit of 2000/);
+    expect(() => checkArguments('delay_impact', { scenario: crews, operations, truck: 'A', ...many, fixes: false })).not.toThrow();
+    expect(() => checkArguments('delay_impact', { scenario, operations, truck: 'A', ...many })).not.toThrow();
     expect(bad({ delay: 60, fixes: 'no' })).toThrow(/fixes: expected a boolean/);
     expect(() => checkArguments('delay_impact', { scenario, truck: 'A', delay: 60 })).toThrow(/Give `operations` or `operationsPath`: the booked trucks are in it\./);
     expect(() => checkArguments('delay_impact', { scenario, operations, delay: 60 })).toThrow(/truck: required/);

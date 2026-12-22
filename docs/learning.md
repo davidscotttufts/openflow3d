@@ -55,6 +55,13 @@ waiting, every station full) is never offered: the built-in rule handles it
 decision the agent sees has at least one real row in its mask, and
 `invalidAction: 'error'` can always be satisfied by a masked choice.
 
+An action that is not a real choice (out of range, or a row the mask rules
+out) takes the first choice by default (`invalidAction: 'first'`), so a
+fixed-size action space always works but a masking bug goes unnoticed. Set
+`invalidAction: 'error'` while developing an agent: such an action then
+throws, naming the decision. An action that is not a whole number is always
+an error.
+
 **Rewards.** By default the reward counts what the scenario delivers: loads
 into sinks, loads onto outbound trucks, and order lines picked. Every sink
 counts 1, a sorter's reject sink too, so a rejected load earns the same as a

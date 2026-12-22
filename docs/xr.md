@@ -59,6 +59,7 @@ console.log(support.reason === defaultXRStrings.noXR); // true
 
 - there is no `navigator.xr` (or the page is not on https or localhost, where browsers turn WebXR off);
 - the device can't start that kind of session;
+- the view is already in a session, or one is still starting (a second press of the button);
 - the view draws with three's WebGPU renderer (`createFlowView` with WebGPU). three.js's WebXR needs the WebGL renderer: make the view with `new FlowView(...)` or `createFlowView({ backend: 'webgl' })`.
 
 The view's live region announces the reason too, so a screen reader hears it.
@@ -122,9 +123,12 @@ Start in it with `scale: 'table'`.
 
 `enterXR(view, { mode: 'ar' })` starts an `immersive-ar` session. The site
 stands on a table 0.8 m across (`tableSize`), first in front of you. Where the
-device can find surfaces (hit testing), a ring shows where the ray meets a
-real table or the floor: point there and pull the trigger (or tap the screen)
-to move the site there. Without hit testing it goes in front of you again.
+device can find surfaces (hit testing), a ring shows where you look (the
+centre of the screen on a phone) meets a real table or the floor: look there
+and pull the trigger (or tap the screen) to move the site there. The ring
+follows your gaze, not a controller's ray. Without hit testing it goes in
+front of you again. On a device with no floor-level space, the table starts
+0.55 m below your eyes.
 The scene's background is left out so the room shows through.
 
 ## The simulation's clock
@@ -170,7 +174,9 @@ walking pace are assumptions chosen to be comfortable, not measured figures.
 The returned `FlowXR` has the same controls as the menu for a page or a test:
 `play()`, `pause()`, `speed`, `turn(-1 | 1)`, `teleport({ x, z })`,
 `setScale('life' | 'table')`, `ride(true | false)`, `showMenu(open)`,
-`press(action)`, `exit()`; and what is shown: `menuText`, `inspectorText`,
+`press(action)` (false when that button does nothing now, or is not on the
+menu now, such as Play while playing; an unknown action throws), `exit()`;
+and what is shown: `menuText`, `inspectorText`,
 `rig` (where your tracked space is in the site), `placement` (the table).
 
 ## Testing without a headset
