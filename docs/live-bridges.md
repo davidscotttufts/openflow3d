@@ -115,8 +115,9 @@ what it is about, where its value is read and how to decode it:
 
 `source` is the `source` of every message; give each bridge its own, since
 sequence numbers are per source. They start at 0 (`seqStart` to start
-higher: a LiveConveyor that saw a higher number from the same source takes a
-restart only once the number has fallen by more than 1000).
+higher). A LiveConveyor that saw a higher number from the same source takes
+0, or a fall of more than 1000, as a restart, so a restarted bridge is heard
+at once.
 `validateBridgeMap(map)` lists every problem by point and field;
 `ModbusPoller`, `OpcUaPubSubBridge` and `OpcUaClientBridge` throw with the same messages.
 
@@ -534,7 +535,8 @@ apply as usual. See also [SECURITY.md](../SECURITY.md).
   `modbusReadRequest` throws for any other. The OPC UA client only browses,
   reads and subscribes. Nothing in the library can set a coil, a register or
   a node's value on real equipment, or call a method. (The test client of the
-  [plant emulator](emulate.md) writes, and is meant only for the emulator.)
+  [plant emulator](emulate.md), `ModbusClient`, reads only unless it is made
+  with `allowWrite: true`, which is meant only for the emulator.)
 - No OPC UA over HTTPS or WebSockets (the client speaks `opc.tcp`), no OPC UA
   events, alarms and conditions or history (only current values of
   variables), no reverse connect, no Modbus RTU or serial lines (a

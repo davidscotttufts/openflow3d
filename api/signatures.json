@@ -4223,7 +4223,7 @@
       "families?: readonly FitFamily[] | \"all\""
     ],
     "FlowGroupBy": [
-      "\"node\" | \"kind\" | \"zone\""
+      "\"kind\" | \"node\" | \"zone\""
     ],
     "flowSankey": [
       "(input: FlowSankeyInput, options?: FlowSankeyOptions) => SankeyFlow"
@@ -4305,7 +4305,11 @@
       "\"0.1\""
     ],
     "readEventLog": [
-      "(text: string) => LogEvent[]"
+      "(text: string) => LogEvent[]",
+      "(text: string, opts: ReadEventLogOptions) => LogEvent[]"
+    ],
+    "ReadEventLogOptions": [
+      "columns?: Partial<Record<keyof LogEvent, string>>"
     ],
     "SANKEY_OTHER": [
       "\"other\""
@@ -5145,7 +5149,7 @@
       "sequence?: number",
       "status: number",
       "t?: number",
-      "type: \"keyframe\" | \"deltaframe\" | \"keepalive\" | \"event\" | \"metadata\"",
+      "type: \"event\" | \"keyframe\" | \"deltaframe\" | \"keepalive\" | \"metadata\"",
       "writerGroup?: string"
     ],
     "PubSubField": [
@@ -5440,6 +5444,7 @@
     ],
     "ModbusClient": [
       "new (opts: ModbusClientOptions) => ModbusClient",
+      "allowWrite: boolean",
       "close: () => void",
       "connect: () => Promise<void>",
       "readCoils: (address: number, quantity: number) => Promise<number[]>",
@@ -5453,6 +5458,7 @@
       "writeRegisters: (address: number, values: readonly number[]) => Promise<void>"
     ],
     "ModbusClientOptions": [
+      "allowWrite?: boolean",
       "host?: string",
       "port: number",
       "timeout?: number",
@@ -7964,7 +7970,7 @@
       "arrivals: () => TruckArrival[]",
       "feed: (payload: unknown, topic?: string) => WmsResult[]",
       "feedCsv: (text: string, name?: string) => WmsResult[]",
-      "forecastInput: (opts?: { due?: boolean; }) => { operations: OperationsSpec; arrivals: TruckArrival[]; now: number; finished: { id: string; at: string; }[]; }",
+      "forecastInput: (opts?: { due?: boolean; }) => { operations: OperationsSpec; arrivals: TruckArrival[]; now: number; finished: { id: string; at: string; }[]; doneAtDoor?: { id: string; at: string; }[]; }",
       "forecastTrucks: (opts?: { seed?: number; seeds?: readonly number[]; until?: number; }) => TrucksForecast",
       "handler: () => (topic: string, payload: unknown) => void",
       "map: WmsMap",
@@ -8929,7 +8935,7 @@
       "workers: 10000"
     ],
     "WmsCodeList": [
-      "\"source\" | \"order\" | \"task\" | \"crew\" | \"person\" | \"vehicle\" | \"door\" | \"at\" | \"truck\" | \"what\" | \"item\" | \"place\""
+      "\"source\" | \"order\" | \"task\" | \"crew\" | \"person\" | \"vehicle\" | \"at\" | \"door\" | \"truck\" | \"what\" | \"item\" | \"place\""
     ],
     "WmsEvent": [
       "at?: string",
@@ -8962,7 +8968,7 @@
     ],
     "WmsMap": [
       "codes?: Partial<Record<WmsCodeList, Record<string, string>>>",
-      "fields?: Partial<Record<\"source\" | \"order\" | \"from\" | \"to\" | \"task\" | \"load\" | \"crew\" | \"person\" | \"info\" | \"vehicle\" | \"kind\" | \"door\" | \"at\" | \"truck\" | \"loaded\" | \"what\" | \"item\" | \"seq\" | \"t\" | \"unloaded\" | \"qty\", string>>",
+      "fields?: Partial<Record<\"source\" | \"order\" | \"from\" | \"to\" | \"task\" | \"load\" | \"crew\" | \"person\" | \"info\" | \"vehicle\" | \"t\" | \"kind\" | \"at\" | \"door\" | \"truck\" | \"loaded\" | \"what\" | \"item\" | \"seq\" | \"unloaded\" | \"qty\", string>>",
       "kinds?: Record<string, WmsEventKind>",
       "name?: string",
       "start?: string | number",
@@ -9435,7 +9441,7 @@
     ],
     "TruckListsProps": [
       "className?: string",
-      "forecast?: readonly Pick<TruckForecast, \"id\" | \"at\" | \"late\">[]",
+      "forecast?: readonly Pick<TruckForecast, \"at\" | \"id\" | \"late\">[]",
       "formatTime?: (t: number) => string",
       "keep?: number",
       "onSelect?: (truck: TruckState) => void",
@@ -10221,7 +10227,7 @@
       "text: string"
     ],
     "FleetAlarmKind": [
-      "\"state-lost\" | \"e-stop\" | \"fatal-error\" | \"order-rejected\" | \"not-automatic\" | \"connection\" | \"publish-failed\""
+      "\"state-lost\" | \"e-stop\" | \"fatal-error\" | \"order-rejected\" | \"not-automatic\" | \"connection\" | \"publish-failed\" | \"restarted\""
     ],
     "FleetController": [
       "new (opts: FleetControlOptions) => FleetController",
@@ -10253,6 +10259,7 @@
       "watchdog: Readonly<Required<FleetControlWatchdog>>"
     ],
     "FleetControlLimits": [
+      "actionTypes?: string[]",
       "global?: RateLimit",
       "maxBaseNodes?: number",
       "maxEdgeLength?: number",

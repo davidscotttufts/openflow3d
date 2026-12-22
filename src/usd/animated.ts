@@ -76,7 +76,7 @@ export interface AnimatedUsd {
 
 /** What `estimateAnimatedUSD` gives: the size the file would have, without writing it. */
 export interface AnimatedUsdEstimate {
-  /** About how many bytes the `.usda` would be (within a few percent; the `.usdz` is a few hundred bytes more). */
+  /** About how many bytes the `.usda` would be (an over-estimate, by about 6% to 15% in tests, most for short or small stages; the `.usdz` is a few hundred bytes more). */
   bytes: number;
   frames: number;
   loads: number;

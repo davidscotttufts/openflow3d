@@ -35,14 +35,20 @@ It follows the structure of the public VDA 5050 standard, **version 2.0**
 
 | Topic | Direction | Fields used |
 |---|---|---|
-| `order` | sent | header (`headerId`, `timestamp`, `version` "2.0.0", `manufacturer`, `serialNumber`), `orderId`, `orderUpdateId`, `nodes` (`nodeId`, `sequenceId` even, `released`, `nodePosition` {`x`, `y`, `allowedDeviationXY`, `mapId`}, `actions`), `edges` (`edgeId`, `sequenceId` odd, `released`, `startNodeId`, `endNodeId`, `maxSpeed`, `actions`); actions `pick` and `drop` (`actionType`, `actionId`, `blockingType` HARD) |
+| `order` | sent | header (`headerId`, `timestamp`, `version` "2.0.0", `manufacturer`, `serialNumber`), `orderId`, `orderUpdateId`, `nodes` (`nodeId`, `sequenceId` even, `released`, `nodePosition` {`x`, `y`, `allowedDeviationXY`, `mapId`}, `actions`), `edges` (`edgeId`, `sequenceId` odd, `released`, `startNodeId`, `endNodeId`, `maxSpeed`, `actions`); actions (`actionType`, `actionId`, `blockingType`, `actionParameters`) of the types in `limits.actionTypes`, by default only `pick` and `drop` |
 | `instantActions` | sent | header, `actions`: `cancelOrder`, `startPause`, `stopPause` |
 | `state` | read | `headerId`, `orderId`, `lastNodeId`, `lastNodeSequenceId`, `nodeStates`, `actionStates`, `driving`, `operatingMode`, `agvPosition`, `errors` (`errorType`, `errorLevel`), `safetyState.eStop` |
 | `connection` | read | `connectionState` |
 
 Not used: `visualization` (the twin reads `state`, as `LiveFleet` already
-does), `factsheet`, node and edge trajectories, corridors, and any other
-action. [schema/vda5050-order-subset.json](../schema/vda5050-order-subset.json)
+does), `factsheet`, node and edge trajectories, corridors, and any action type
+not in `limits.actionTypes`. An order handed to `sendOrder`, `newOrder` or
+`updateOrder` with any other field (a `trajectory` or `corridor` on an edge,
+`nodeDescription`, `zoneSetId`, …) or another action type is refused, not
+stripped, and the audit log says which field: the geofence checks the straight
+line between nodes, so a trajectory or corridor could take a vehicle where it
+never looked. The message published is built from the checked fields only.
+[schema/vda5050-order-subset.json](../schema/vda5050-order-subset.json)
 is a JSON Schema of exactly what it sends. It is **a subset written from the
 standard's structure, not the standard's own schema**, and is stricter in
 places (every node has a position, every edge a `maxSpeed`, no other fields).
@@ -62,6 +68,7 @@ these checks, in this order, and every message, sent or not, goes into
 | Hold | A vehicle with an alarm (below) gets nothing that would move it until the host calls `clearHold(serial)`, which only works once its latest state is fresh and clean. |
 | Fresh state | No order to a vehicle that has not reported a state, or whose last state is older than `watchdog.stateTimeout` (default 10 s). |
 | Order shape | Sequence ids (nodes even, edges odd, counting up), one edge between each pair of nodes, the first node released, released nodes before the horizon. |
+| Fields and actions | Only the fields listed under [What it sends](#what-it-sends) (no trajectories or corridors), `theta` within ±π, and only action types in `limits.actionTypes` (default `["pick", "drop"]`; `[]` allows none). Anything else refuses the order. |
 | Order ids | A new order (`orderUpdateId` 0, a new `orderId`) only when the vehicle has finished the last; an update only with a higher `orderUpdateId`, starting at the last released node; never the same message twice. Order ids are never reused. |
 | Length and horizon | `limits.maxNodes` (default 50) nodes in all and `limits.maxBaseNodes` (default 5) released. |
 | Speed and edge length | Edges get `maxSpeed` = `limits.maxSpeed` (default 1.5 m/s) when they have none; faster edges, and edges longer than `limits.maxEdgeLength` (default 50 m), are refused. |
@@ -77,12 +84,24 @@ calls each step, and at every order), when it reports an emergency stop
 `watchdog.warnings`), a rejected order (`orderError`, `orderUpdateError`,
 `noRouteError`, `validationError`), a lost connection, or an operating mode
 other than AUTOMATIC or SEMIAUTOMATIC. With `watchdog.stopAllOnAlarm` an alarm
-on one vehicle stops them all.
+on one vehicle stops them all. Each kind of alarm is raised once per hold
+(until `clearHold`), however many states repeat it.
+
+A state whose `headerId` is lower than the last (the vehicle restarted, or its
+messages came out of order) is never dropped unread: it raises a `restarted`
+alarm and holds the vehicle, its e-stop, errors and mode raise their own
+alarms, and the controller takes the new numbering. `clearHold` then works as
+usual, once the vehicle's state is fresh and clean; if the restarted vehicle no
+longer reports the order it had, that order is forgotten, so a new one can be
+sent. A state with the same `headerId` again is a repeat: its safety content
+still raises alarms.
 
 Messages that stop vehicles (`startPause`, `cancelOrder`) skip the rate
 limits, the approval and the holds, never the allow-list or the mode.
 `stopPause` lets a vehicle drive again, so it passes the same guards as an
-order.
+order, also when `resume()` sends it: a vehicle without a fresh state, or over
+the rate limits, stays paused (the result says why) until the host sends
+`instantAction(serial, 'stopPause')`.
 
 ## From the simulation's decisions to orders
 
@@ -218,7 +237,8 @@ vehicle's emergency stop.
   and never queues: while not connected, publishing fails and the vehicle is
   held.
 - `visualization` and `factsheet` are not used, nor any action other than
-  pick, drop, cancelOrder, startPause and stopPause.
+  those in `limits.actionTypes` (by default pick and drop) and the instant
+  actions cancelOrder, startPause and stopPause.
 
 ## API
 

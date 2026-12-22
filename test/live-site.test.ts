@@ -398,6 +398,45 @@ describe('forecasts from the site as it is', () => {
     expect(f.trucks[1]!.leaves.middle!).toBeGreaterThan(f.trucks[0]!.leaves.middle!);
   });
 
+  it('a truck at a door with all its loads done, not yet gone, leaves the door now: no throw from forecastTrucks or tryChanges', async () => {
+    const dock = (id: string, z: number) => ({ type: 'dock', id, position: [0, 0, z], mode: 'inbound', interval: 3600, capacity: 20, handlingTime: 30, output: 'out' });
+    const scenario = { version: 1, seed: 1, duration: 14400, nodes: [dock('door-1', 0), dock('door-2', 6), { type: 'sink', id: 'out' }] };
+    const ops = { operations: 1, yards: [{ id: 'yard', doors: ['door-1', 'door-2'], appointments: [{ id: 'T1', at: 1800, loads: 20, leaveBy: 4800 }, { id: 'T2', at: 2400, loads: 12, leaveBy: 6000 }] }] };
+    const live = new LiveSite(scenario, ops);
+    const e = sender();
+    expect(live.feed([e({ t: 1800, kind: 'truck.at-door', truck: 'T1', door: 'door-1' }), e({ t: 2000, kind: 'truck.progress', truck: 'T1', unloaded: 20 })])).toEqual(['applied', 'applied']);
+    const input = live.forecastInput();
+    expect(input.doneAtDoor).toEqual([{ id: 'T1', at: 'yard' }]);
+    expect(input.operations.yards![0]!.appointments!.map((a) => a.id)).toEqual(['T2']);
+    expect(input.arrivals).toEqual([]);
+    const f = live.forecastTrucks({ seeds: [1, 2] });
+    expect(f.trucks.find((x) => x.id === 'T1')).toMatchObject({ now: 'at the door', door: 'door-1', leaves: { early: 2000, middle: 2000, latest: 2000 }, late: { share: 0 } });
+    expect(f.trucks.map((x) => x.id)).toEqual(['T1', 'T2']);
+    await breathe();
+    expect(live.tryChanges([{ name: 'as it is', changes: [] }], { seeds: [1, 2], duration: 9000 }).results).toHaveLength(1);
+    // With every truck done or gone, the forecast still answers.
+    live.feed([e({ t: 2400, kind: 'truck.at-door', truck: 'T2', door: 'door-2' }), e({ t: 2500, kind: 'truck.progress', truck: 'T2', unloaded: 12 })]);
+    expect(live.forecastTrucks({ seeds: [1] }).trucks.map((x) => [x.id, x.now])).toEqual([
+      ['T1', 'at the door'],
+      ['T2', 'at the door'],
+    ]);
+  }, 60_000);
+
+  it('truck.progress is a running total: one that falls, or goes over the loads booked, is a conflict', () => {
+    const live = site();
+    const e = sender();
+    const one = (m: Record<string, unknown>) => {
+      const r = live.feed(e(m))[0];
+      return r === 'applied' ? r : `${r}: ${live.problems.at(-1)!.reason}`;
+    };
+    expect(one({ t: 1400, kind: 'truck.at-door', truck: 'R01', door: 'door-1' })).toBe('applied');
+    expect(one({ t: 1500, kind: 'truck.progress', truck: 'R01', unloaded: 10 })).toBe('applied');
+    expect(one({ t: 1600, kind: 'truck.progress', truck: 'R01', unloaded: 5 })).toBe('conflict: truck "R01" unloaded 5, below the 10 told before (progress is a running total)');
+    expect(one({ t: 1700, kind: 'truck.progress', truck: 'R01', unloaded: 25 })).toBe('conflict: truck "R01" unloaded 25, over the 22 loads it is booked for');
+    expect(one({ t: 1800, kind: 'truck.progress', truck: 'R01', unloaded: 22 })).toBe('applied');
+    expect(live.snapshot().doors[0]).toMatchObject({ done: 22, total: 22 });
+  });
+
   it('tryChanges and planAgainstActual start from the site as it is', async () => {
     const live = replayed(5000);
     const due = live.forecastInput({ due: true }).operations.yards![0]!.appointments!;

@@ -411,6 +411,54 @@ describe('sharing a view', () => {
     expect(allowed.text).toContain(`[${allowed.pose.join(',')}]`);
   });
 
+  it("shares no pose on the glide away from a sensitive camera, only the place before it, then the new camera's", async () => {
+    const w = new World();
+    const a = w.join('a');
+    const b = w.join('b');
+    w.advance(3000);
+    const { v, cams, clock } = setup();
+    v.perspective.position.set(31, 17, 23);
+    v.controls.target.set(3, 0, 2);
+    v.controls.update();
+    const detach = attachView(a, v);
+    a.present();
+    await cams.enter('sec-south', { glide: 0 });
+    const shared = () => {
+      vi.advanceTimersByTime(200);
+      v.speed = v.speed === 2 ? 3 : 2; // a frame: the look is reported
+      w.advance(200);
+      const m = JSON.parse(lastLook(w, 'a')) as Record<string, unknown>;
+      const find = (o: unknown): number[] | undefined => {
+        if (!o || typeof o !== 'object') return undefined;
+        const r = o as Record<string, unknown>;
+        if (r.camera && typeof r.camera === 'object' && Array.isArray((r.camera as { position?: unknown }).position)) return (r.camera as { position: number[] }).position;
+        for (const x of Object.values(r)) {
+          const f = find(x);
+          if (f) return f;
+        }
+        return undefined;
+      };
+      return find(m);
+    };
+    expect(shared()).toEqual([31, 17, 23]);
+    // Straight to a shareable camera: a second glide, interrupted by a third, both set out near the sensitive place.
+    const info = () => (v as unknown as Record<symbol, () => { sensitive: boolean }>)[CAMERA_VIEW_KEY]!();
+    void cams.enter('trk-front', { glide: 1 });
+    clock.advance(50);
+    expect(info().sensitive).toBe(true);
+    expect(shared()).toEqual([31, 17, 23]);
+    const p = cams.enter('trk-front', { glide: 1 });
+    clock.advance(50);
+    expect(info().sensitive).toBe(true);
+    expect(shared()).toEqual([31, 17, 23]);
+    await glide(clock, p);
+    expect(info().sensitive).toBe(false);
+    expect(shared()).toEqual(cams.poseOf('trk-front').position);
+    detach();
+    a.close();
+    b.close();
+  });
+
   it('tells a share session what is shown through the view key', async () => {
     const { v, cams } = setup({ reducedMotion: true });
     const info = () => (v as unknown as Record<symbol, () => unknown>)[CAMERA_VIEW_KEY]!();

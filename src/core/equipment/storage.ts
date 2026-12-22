@@ -761,7 +761,13 @@ export class StorageAisle implements FlowNode {
    * `levelHeight`. Sizes the asker doesn't know are taken to fit.
    */
   fits(load: LoadSize): boolean {
-    assertSizes(this.id, 'fits: load', load ?? null);
+    return this.sizeFits(load, 'fits: load');
+  }
+
+  /** `fits`, with errors naming the method asked (`fits`, `canAccept`). */
+  private sizeFits(load: LoadSize, field: string): boolean {
+    if (load === undefined) throw new TypeError(`"${this.id}": ${field} must be a load description (an object) (got nothing)`);
+    assertSizes(this.id, field, load);
     const L = load.length;
     const W = load.width ?? 0;
     const H = load.height ?? 0;
@@ -771,7 +777,7 @@ export class StorageAisle implements FlowNode {
 
   canAccept(_load: LoadSize): boolean {
     const load = _load;
-    if (!this.fits(load)) {
+    if (!this.sizeFits(load, 'canAccept: load')) {
       // Turned away for good: count it once per size, with a warning naming the sizes.
       const key = `${load.length}×${load.width ?? '?'}×${load.height ?? '?'}`;
       if (!this.tooBig.has(key)) {

@@ -121,7 +121,7 @@ message has:
 | Field | |
 |---|---|
 | `source` | The gateway or PLC that sent it. |
-| `seq` | A whole number that rises by at least 1 per message from that source. A repeat is a duplicate and is dropped; a lower number is out of order and is dropped, unless it fell by more than 1000 (the gateway restarted its counter), as `LiveFleet` does with VDA 5050 header ids. |
+| `seq` | A whole number that rises by at least 1 per message from that source. A repeat is a duplicate and is dropped; a lower number is out of order and is dropped, unless it is 0 or fell by more than 1000 (the gateway or bridge restarted its counter). |
 | `t` | When it happened, in seconds (Unix time, or since the gateway started). Kept for people; the order comes from `seq`. |
 | `kind` | One of the kinds below. |
 | `tag`, or `node` | What it is about: a gateway tag looked up in the mapping, or a scenario id directly (a track, a station, or a failure target such as `aisle-1/lift/0`). A counter can name a `counter` instead. |

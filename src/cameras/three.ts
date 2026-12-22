@@ -133,6 +133,7 @@ export const CAMERA_VIEW_KEY = Symbol.for('openflow3d.cameraView');
 /** What a share session is told about an active camera view. */
 export interface ActiveCameraView {
   camera: string;
+  /** The camera is sensitive, or the view is still gliding away from a sensitive camera's place. */
   sensitive: boolean;
   /** Where the viewer was before (position and orbit target), to share instead of a sensitive camera's pose. */
   previous: { view: ViewMode; position: [number, number, number]; target: [number, number, number]; zoom?: number };
@@ -214,6 +215,8 @@ export class CameraLayer {
   private saved: Saved | null = null;
   private current: Tangents | null = null;
   private glideToken = 0;
+  /** The running glide set out from a sensitive camera's place: until it ends, the view still shows (near) that place. */
+  private glideFromSensitive = false;
   private barEl: HTMLElement | null = null;
   private frameEl: HTMLElement | null = null;
   private listEl: HTMLElement | null = null;
@@ -612,7 +615,7 @@ export class CameraLayer {
     const pos = plan ? s.plan.position : s.position;
     return {
       camera: this.activeId,
-      sensitive: isSensitive(this.spec(this.activeId)),
+      sensitive: this.glideFromSensitive || isSensitive(this.spec(this.activeId)),
       previous: { view: s.mode === 'walk' ? 'orbit' : s.mode, position: [pos.x, pos.y, pos.z], target: [s.target.x, s.target.y, s.target.z], ...(plan ? { zoom: s.plan.zoom } : {}) },
     };
   }
@@ -704,6 +707,9 @@ export class CameraLayer {
       this.patch();
     }
     const changed = this.activeId !== id;
+    // Leaving a sensitive camera (or a glide that set out from one): the poses on the way still give its place away.
+    const was = this.activeId === null ? undefined : this.specs.find((c) => c.id === this.activeId);
+    this.glideFromSensitive = (was !== undefined && isSensitive(was)) || (this.glideToken !== 0 && this.glideFromSensitive);
     this.activeId = id;
     this.applyVisibility();
     this.showBar(spec);
@@ -748,6 +754,7 @@ export class CameraLayer {
     if (!(seconds > 0)) {
       step(1);
       this.glideToken = 0;
+      this.glideFromSensitive = false;
       return Promise.resolve();
     }
     const start = this.clock.now();
@@ -758,6 +765,7 @@ export class CameraLayer {
         step(u);
         if (u >= 1) {
           this.glideToken = 0;
+          this.glideFromSensitive = false;
           resolve();
         } else this.clock.frame(tick);
       };
@@ -792,6 +800,7 @@ export class CameraLayer {
     this.saved = null;
     this.current = null;
     this.glideToken = 0;
+    this.glideFromSensitive = false;
     this.hideBar();
     this.applyVisibility();
     this.tell(null);
@@ -835,6 +844,7 @@ export class CameraLayer {
     this.saved = null;
     this.current = null;
     this.glideToken = 0;
+    this.glideFromSensitive = false;
     this.hideBar();
     this.applyVisibility();
     this.tell(null);
