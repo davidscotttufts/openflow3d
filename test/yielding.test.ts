@@ -75,7 +75,7 @@ const MEASURED_FAST = new Set<string>([
   'ops-r10e.test.ts', 'page-a11y.test.ts', 'page-scripts-slim.test.ts', 'phase2b.test.ts', 'phase4.test.ts',
   'phase6.test.ts', 'pibt.test.ts', 'pick-area.test.ts', 'pool-node.test.ts', 'porting.test.ts',
   'proof-r10.test.ts', 'proof.test.ts', 'r10-tools-cli.test.ts', 'r11-ai.test.ts', 'r2-tools.test.ts',
-  'r3-ai2.test.ts', 'r3-tools.test.ts', 'r3f.test.tsx', 'r5-ai-view.test.ts', 'r5-ai.test.ts',
+  'r3-ai2.test.ts', 'r3-tools.test.ts', 'r3f.test.tsx', 'rc9-engine-data.test.ts', 'r5-ai-view.test.ts', 'r5-ai.test.ts',
   'r5-data.test.ts', 'r7-ai.test.ts', 'r7-mcp.test.ts', 'r7-proof-checks-fail.test.ts',
   'r7-tools-cli.test.ts', 'r7-tools-fix.test.ts', 'r7-tools.test.ts', 'r8-ai.test.ts', 'r8-mcp.test.ts',
   'r8-tools-cli.test.ts', 'r8-tools-fix.test.ts', 'r9-ai.test.ts', 'r9-tools-cli.test.ts',

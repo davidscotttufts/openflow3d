@@ -4223,7 +4223,7 @@
       "families?: readonly FitFamily[] | \"all\""
     ],
     "FlowGroupBy": [
-      "\"node\" | \"kind\" | \"zone\""
+      "\"kind\" | \"node\" | \"zone\""
     ],
     "flowSankey": [
       "(input: FlowSankeyInput, options?: FlowSankeyOptions) => SankeyFlow"
@@ -4305,7 +4305,11 @@
       "\"0.1\""
     ],
     "readEventLog": [
-      "(text: string) => LogEvent[]"
+      "(text: string) => LogEvent[]",
+      "(text: string, opts: ReadEventLogOptions) => LogEvent[]"
+    ],
+    "ReadEventLogOptions": [
+      "columns?: Partial<Record<keyof LogEvent, string>>"
     ],
     "SANKEY_OTHER": [
       "\"other\""
@@ -5145,7 +5149,7 @@
       "sequence?: number",
       "status: number",
       "t?: number",
-      "type: \"keyframe\" | \"deltaframe\" | \"keepalive\" | \"event\" | \"metadata\"",
+      "type: \"event\" | \"keyframe\" | \"deltaframe\" | \"keepalive\" | \"metadata\"",
       "writerGroup?: string"
     ],
     "PubSubField": [
@@ -8929,7 +8933,7 @@
       "workers: 10000"
     ],
     "WmsCodeList": [
-      "\"source\" | \"order\" | \"task\" | \"crew\" | \"person\" | \"vehicle\" | \"door\" | \"at\" | \"truck\" | \"what\" | \"item\" | \"place\""
+      "\"source\" | \"order\" | \"task\" | \"crew\" | \"person\" | \"vehicle\" | \"at\" | \"door\" | \"truck\" | \"what\" | \"item\" | \"place\""
     ],
     "WmsEvent": [
       "at?: string",
@@ -8962,7 +8966,7 @@
     ],
     "WmsMap": [
       "codes?: Partial<Record<WmsCodeList, Record<string, string>>>",
-      "fields?: Partial<Record<\"source\" | \"order\" | \"from\" | \"to\" | \"task\" | \"load\" | \"crew\" | \"person\" | \"info\" | \"vehicle\" | \"kind\" | \"door\" | \"at\" | \"truck\" | \"loaded\" | \"what\" | \"item\" | \"seq\" | \"t\" | \"unloaded\" | \"qty\", string>>",
+      "fields?: Partial<Record<\"source\" | \"order\" | \"from\" | \"to\" | \"task\" | \"load\" | \"crew\" | \"person\" | \"info\" | \"vehicle\" | \"t\" | \"kind\" | \"at\" | \"door\" | \"truck\" | \"loaded\" | \"what\" | \"item\" | \"seq\" | \"unloaded\" | \"qty\", string>>",
       "kinds?: Record<string, WmsEventKind>",
       "name?: string",
       "start?: string | number",
@@ -9435,7 +9439,7 @@
     ],
     "TruckListsProps": [
       "className?: string",
-      "forecast?: readonly Pick<TruckForecast, \"id\" | \"at\" | \"late\">[]",
+      "forecast?: readonly Pick<TruckForecast, \"at\" | \"id\" | \"late\">[]",
       "formatTime?: (t: number) => string",
       "keep?: number",
       "onSelect?: (truck: TruckState) => void",

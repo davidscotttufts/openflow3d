@@ -32,7 +32,8 @@ export interface Calibration {
   evaluated: number;
   /**
    * How tightly the data pin each variable down: the range of its values over
-   * the best tenth of the evaluated candidates (at least 5), with their losses.
+   * the best tenth of the evaluated candidates (at least 5, or all of them
+   * when fewer were evaluated), with their losses.
    * A wide range means several values fit about as well (the variable is
    * poorly identified by these targets).
    */
@@ -44,7 +45,10 @@ const loss = (kpis: Record<string, number>, targets: readonly CalibrationTarget[
   let w = 0;
   for (const t of targets) {
     const v = kpis[t.kpi];
-    if (v === undefined) throw new Error(`${who}: no KPI "${t.kpi}"`);
+    if (v === undefined) {
+      const have = Object.keys(kpis);
+      throw new Error(`${who}: no KPI "${t.kpi}" (${have.length ? `the KPIs are ${have.map((k) => `"${k}"`).join(', ')}` : 'the scenario has no KPIs'})`);
+    }
     const e = (v - t.observed) / (Math.abs(t.observed) || 1);
     sum += (t.weight ?? 1) * e * e;
     w += t.weight ?? 1;
@@ -117,22 +121,32 @@ export function calibrateWith(
   // The holdout error is only a check on new runs if none of its seeds was fitted to.
   const shared = holdSeeds.filter((x) => fitSeeds.includes(x));
   if (shared.length) throw new Error(`${who}: holdoutSeeds must differ from seeds (both have ${shared.join(', ')}): the holdout error would measure the runs the fit was tuned on`);
-  const r = search(vars, {
+  if (!Array.isArray(vars) || !vars.length) throw new Error(`${who}: no variables to fit (give a list of decision variables, such as { name, path, min, max })`);
+  // Errors from the search and the runs under it (optimize:, evaluateBatch:, CmaEs:) are given as this function's own.
+  const own = <T>(f: () => T): T => {
+    try {
+      return f();
+    } catch (e) {
+      if (e instanceof Error && /^(optimize|evaluateBatch|CmaEs): /.test(e.message)) throw new Error(`${who}: ${e.message.replace(/^(optimize|evaluateBatch|CmaEs): /, '')}`, { cause: e });
+      throw e;
+    }
+  };
+  const r = own(() => search(vars, {
     seeds: fitSeeds,
     duration: opts.duration,
     budget: opts.budget ?? 300,
     seed: opts.seed ?? 1,
     objective: (kpis) => loss(kpis, targets, who),
-  });
+  }));
   const fit = means(r.best);
-  const [hold] = evaluate(vars, [r.best.values], { seeds: holdSeeds, duration: opts.duration, objective: (k) => loss(k, targets, who) });
+  const [hold] = own(() => evaluate(vars, [r.best.values], { seeds: holdSeeds, duration: opts.duration, objective: (k) => loss(k, targets, who) }));
   const ho = means(hold!);
   const rel = (v: number, o: number) => (v - o) / (Math.abs(o) || 1);
   return {
     values: r.best.values,
     targets: targets.map((t) => ({ kpi: t.kpi, observed: t.observed, fitted: fit[t.kpi]!, holdout: ho[t.kpi]!, error: rel(fit[t.kpi]!, t.observed), holdoutError: rel(ho[t.kpi]!, t.observed) })),
-    loss: loss(fit, targets),
-    holdoutLoss: loss(ho, targets),
+    loss: loss(fit, targets, who),
+    holdoutLoss: loss(ho, targets, who),
     evaluated: r.history.length,
     spread: spreadOf(r.history, vars),
   };
