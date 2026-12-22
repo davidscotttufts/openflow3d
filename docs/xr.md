@@ -44,8 +44,9 @@ button.onclick = async () => {
 };
 ```
 
-`xrSupport` never throws: it says whether VR and AR can start, and why not in
-plain words when neither can. In Node, or a browser without WebXR, it says so:
+`xrSupport` never throws or rejects: it says whether VR and AR can start, and
+why not in plain words when neither can (also when the `xr` given is not a
+WebXR system). In Node, or a browser without WebXR, it says so:
 
 ```ts run
 import { xrSupport, defaultXRStrings } from 'openflow3d/xr';

@@ -96,5 +96,11 @@ describe.skipIf(!built)('pages built with cameras', () => {
     r = run('--include-sensitive-cameras');
     expect(r.status).not.toBe(0);
     expect(r.stderr).toMatch(/needs --cameras/);
+    // A bad cameras file: the message names that file, not the scenario.
+    writeFileSync(join(dir, 'bad-cams.json'), JSON.stringify({ cameras: 1, list: [{ id: 'x', kind: 'cctv', position: [0, 3, 0] }] }));
+    r = run('--cameras', join(dir, 'bad-cams.json'));
+    expect(r.status).not.toBe(0);
+    expect(r.stderr).toContain(`${join(dir, 'bad-cams.json')}:\n  list[0].kind: must be one of`);
+    expect(r.stderr).not.toContain(join(dir, 'site.json'));
   });
 });

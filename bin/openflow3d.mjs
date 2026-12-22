@@ -1369,7 +1369,7 @@ switch (cmd) {
         cinema,
         cinemaFile: flags.cinema,
         assets: flags.assets,
-        ...(flags.cameras ? { cameras: read(flags.cameras), includeSensitiveCameras: !!flags['include-sensitive-cameras'] } : {}),
+        ...(flags.cameras ? { cameras: read(flags.cameras), camerasFile: flags.cameras, includeSensitiveCameras: !!flags['include-sensitive-cameras'] } : {}),
         equipment,
         modelsFile: flags.models,
         strict: !!flags.strict,
