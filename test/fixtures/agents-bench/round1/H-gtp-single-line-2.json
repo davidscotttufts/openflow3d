@@ -1,0 +1,189 @@
+{
+ "version": 1,
+ "name": "G2P pick loop",
+ "seed": 1,
+ "duration": 3600,
+ "nodes": [
+  {
+   "type": "aisle",
+   "id": "A1",
+   "position": [
+    0,
+    0,
+    -5
+   ],
+   "levels": 8,
+   "bays": 24,
+   "depth": 1,
+   "lifts": 2,
+   "fill": {
+    "share": 0.85,
+    "skus": 300,
+    "load": {
+     "kind": "tote",
+     "length": 0.6,
+     "width": 0.4,
+     "height": 0.3
+    }
+   },
+   "output": "L1"
+  },
+  {
+   "type": "track",
+   "id": "L1",
+   "path": {
+    "start": [
+     0,
+     0,
+     0
+    ],
+    "segments": [
+     {
+      "straight": 20
+     }
+    ]
+   },
+   "exits": [
+    "S1"
+   ]
+  },
+  {
+   "type": "station",
+   "id": "S1",
+   "position": [
+    20,
+    0,
+    0
+   ],
+   "processTime": {
+    "uniform": [
+     6,
+     10
+    ]
+   },
+   "output": "L2"
+  },
+  {
+   "type": "track",
+   "id": "L2",
+   "path": {
+    "start": [
+     20,
+     0,
+     0
+    ],
+    "segments": [
+     {
+      "straight": 20
+     }
+    ]
+   },
+   "exits": [
+    "S2"
+   ]
+  },
+  {
+   "type": "station",
+   "id": "S2",
+   "position": [
+    40,
+    0,
+    0
+   ],
+   "processTime": {
+    "uniform": [
+     6,
+     10
+    ]
+   },
+   "output": "L3"
+  },
+  {
+   "type": "track",
+   "id": "L3",
+   "path": {
+    "start": [
+     40,
+     0,
+     0
+    ],
+    "segments": [
+     {
+      "straight": 20
+     }
+    ]
+   },
+   "exits": [
+    "S3"
+   ]
+  },
+  {
+   "type": "station",
+   "id": "S3",
+   "position": [
+    60,
+    0,
+    0
+   ],
+   "processTime": {
+    "uniform": [
+     6,
+     10
+    ]
+   },
+   "output": "L4"
+  },
+  {
+   "type": "track",
+   "id": "L4",
+   "path": {
+    "start": [
+     60,
+     0,
+     0
+    ],
+    "segments": [
+     {
+      "to": [
+       60,
+       0,
+       -10
+      ]
+     },
+     {
+      "to": [
+       0,
+       0,
+       -10
+      ]
+     }
+    ]
+   },
+   "exits": [
+    "A1"
+   ]
+  }
+ ],
+ "demand": [
+  {
+   "type": "orders",
+   "id": "orders",
+   "rate": 300,
+   "lines": 1,
+   "skus": {
+    "count": 300,
+    "zipf": 1
+   },
+   "release": {
+    "from": [
+     "A1"
+    ],
+    "to": [
+     "S1",
+     "S2",
+     "S3"
+    ]
+   }
+  }
+ ]
+}

@@ -67,8 +67,11 @@ describe.skipIf(!distFresh())('openflow3d.js and openflow3d-tools.js', () => {
 
   it('openflow3d-tools.js holds only the tools: none of the library or three.js is bundled again', () => {
     const code: string = readFileSync(`${root}dist/standalone/openflow3d-tools.js`, 'utf8');
-    // About 99 kB of tools before the resource-state recorder (7 kB) came in.
-    expect(code.length).toBeLessThan(110_000);
+    // About 99 kB of tools before the resource-state recorder (7 kB) came in, and 110 kB
+    // after the benchmark's round 1 schema text. The library alone is several times this,
+    // so the bound only has to catch it being bundled again; the gzip budget in
+    // scripts/standalone-budgets.mjs (40 KiB) is the real size limit and is unchanged.
+    expect(code.length).toBeLessThan(120_000);
     expect(code).not.toContain('class FlowView');
     expect(code).not.toContain('WebGLRenderer');
     expect(code).toContain('globalThis.OpenFlow3D');

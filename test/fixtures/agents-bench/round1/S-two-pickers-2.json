@@ -1,0 +1,84 @@
+{
+ "version": 1,
+ "name": "Two pickers",
+ "seed": 1,
+ "duration": 3600,
+ "nodes": [
+  {
+   "type": "source",
+   "id": "src",
+   "output": "belt",
+   "interval": {
+    "exp": 40
+   },
+   "load": {
+    "dest": [
+     "p1",
+     "p2"
+    ]
+   }
+  },
+  {
+   "type": "track",
+   "id": "belt",
+   "path": {
+    "start": [
+     0,
+     0,
+     0
+    ],
+    "segments": [
+     {
+      "straight": 20
+     }
+    ]
+   },
+   "speed": 0.5,
+   "exits": [
+    "p1",
+    "p2"
+   ]
+  },
+  {
+   "type": "station",
+   "id": "p1",
+   "position": [
+    21,
+    0,
+    -1
+   ],
+   "processTime": {
+    "exp": 60
+   },
+   "output": "out"
+  },
+  {
+   "type": "station",
+   "id": "p2",
+   "position": [
+    21,
+    0,
+    1
+   ],
+   "processTime": {
+    "exp": 60
+   },
+   "output": "out"
+  },
+  {
+   "type": "sink",
+   "id": "out",
+   "position": [
+    25,
+    0,
+    0
+   ]
+  }
+ ],
+ "kpis": [
+  {
+   "name": "Throughput",
+   "rate": "out.consumed"
+  }
+ ]
+}

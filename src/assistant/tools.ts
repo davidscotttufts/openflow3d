@@ -66,7 +66,7 @@ export const SIMULATION_TOOL_DEFS: readonly AssistantTool[] = [
   {
     name: 'check_scenario',
     description:
-      "Run a scenario from time 0 and apply sanity checks: loads conserved, Little's law, keeping up (no growing backlog), no dropped arrivals, utilisation within 0–100%, finite KPIs, every sink reached. Run it after building or editing a scenario, before quoting results.",
+      "Run a scenario from time 0 and apply sanity checks: loads conserved, Little's law, keeping up (no growing backlog), no dropped arrivals, utilisation within 0–100%, finite KPIs, every sink reached, no station removing the loads it finishes (no output), fleet vehicles not mostly waiting for each other's lanes. Run it after building or editing a scenario, before quoting results.",
     parameters: { type: 'object', properties: { ...scenarioArg, ...runArgs } },
   },
   {

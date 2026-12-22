@@ -1,0 +1,88 @@
+{
+ "version": 1,
+ "name": "Two pickers fed by 20 m conveyor",
+ "seed": 1,
+ "duration": 3600,
+ "nodes": [
+  {
+   "type": "source",
+   "id": "tote_in",
+   "output": "feed",
+   "interval": {
+    "exp": 40
+   },
+   "load": {
+    "dest": [
+     "pick1",
+     "pick2"
+    ]
+   }
+  },
+  {
+   "type": "track",
+   "id": "feed",
+   "path": {
+    "start": [
+     0,
+     0,
+     0
+    ],
+    "segments": [
+     {
+      "straight": 20
+     }
+    ]
+   },
+   "exits": [
+    "pick1",
+    "pick2"
+   ]
+  },
+  {
+   "type": "station",
+   "id": "pick1",
+   "position": [
+    20,
+    0,
+    -2
+   ],
+   "processTime": {
+    "exp": 60
+   },
+   "operator": "none",
+   "output": "out1"
+  },
+  {
+   "type": "station",
+   "id": "pick2",
+   "position": [
+    20,
+    0,
+    2
+   ],
+   "processTime": {
+    "exp": 60
+   },
+   "operator": "none",
+   "output": "out2"
+  },
+  {
+   "type": "sink",
+   "id": "out1"
+  },
+  {
+   "type": "sink",
+   "id": "out2"
+  }
+ ],
+ "kpis": [
+  {
+   "name": "Picker 1 utilisation",
+   "utilisation": "pick1"
+  },
+  {
+   "name": "Picker 2 utilisation",
+   "utilisation": "pick2"
+  }
+ ]
+}
