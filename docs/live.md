@@ -5,7 +5,9 @@ A view can show what is really happening: vehicles reporting over **VDA 5050**
 or a WebSocket, drawn in the same scene as modelled equipment. For conveyors,
 machines and stations reported by PLCs, see
 [live conveyor and PLC states](live-conveyor.md) (`LiveConveyor`), and
-[live bridges](live-bridges.md) to read them over Modbus TCP or OPC UA PubSub.
+[live bridges](live-bridges.md) to read them over Modbus TCP or OPC UA PubSub. For trucks,
+orders, tasks, stock and shifts from a warehouse, yard or labour system, see
+[a live site](live-site.md) (`LiveSite`).
 
 ```ts
 import { LiveFleet, connectMqtt, vda5050Report, vda5050Topic } from 'openflow3d';
@@ -35,7 +37,8 @@ const conn = connectMqtt('wss://broker.example.com/mqtt', {
 - **vda5050Report** reads a VDA 5050 v2 `state` message: `agvPosition`
   (map y becomes world −z; theta counter-clockwise), `driving`, `loads`,
   `batteryState`, and `errors` (FATAL as a fault; `warnings: true` adds
-  WARNING). `origin` places the vehicle map in the scene. With `mapId` set,
+  WARNING). `origin` places the vehicle map in the scene: `x` and `y` in
+  metres, `rotation` in degrees (not radians). With `mapId` set,
   messages on another map or with no `mapId` are ignored; a non-finite `theta`
   is ignored too. The vehicle's id is `<manufacturer>/<serialNumber>`; a
   message without a `serialNumber` gives null (vehicles without one could not

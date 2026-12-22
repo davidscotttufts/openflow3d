@@ -18,6 +18,8 @@ Hosts that allow only inline scripts can show it unchanged. The page reports its
 
 `models.json` maps model slots to files next to it, in the same format as `loadModels` (see [assets.md](assets.md)). Meshopt-compressed models add `'wasm-unsafe-eval'` to the policy, because the decoder is WebAssembly. Draco and KTX2 files need external decoder files, so `build` refuses them. Use `assets optimize` without `--ktx2` for embedded scenes.
 
+A page can also hold a signed, encrypted model bundle instead of a scenario: `openflow3d build --bundle model.bundle.json --trust maker.pub.json -o page.html` asks the viewer for the key in a form on the page before it runs. See [bundles.md](bundles.md) for what that protects and what it does not.
+
 Options: `--title`, `--lighting daylight|studio|warehouse|flat`, `--heat congestion|utilisation`, `--speed n`, `--plan` (start in plan view) and `--dark`. From code, `buildScenePage({ view: { view } })` takes any view `FlowView.setView` takes: `orbit`, `plan`, `ride` (rides the first load once there is one) or `walk`.
 
 ## The frame-by-frame contract

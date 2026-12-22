@@ -2,14 +2,20 @@
 // between the viewers in a room. Node standard library only.
 //
 //   GET  <base>/rooms/<room>/events    Server-Sent Events: first a `welcome` event with
-//                                      this stream's token, then one event per message
+//                                      this stream's token, then one event per message.
+//                                      Header x-share-resume: the token of this viewer's
+//                                      last stream, to keep its id after a reconnect
 //   POST <base>/rooms/<room>/messages  one message (JSON text) with header x-share-token;
 //                                      it goes to everyone else in the room
 //   GET  <base>/health                 {"ok":true, rooms, viewers, dropped} (counts only)
 //
 // It keeps rooms apart, never stores a message (each is passed on at once and
 // forgotten), checks every message as a session does (parseShareMessage), caps
-// size and rate, and ties each stream to the one peer id it first sends as.
+// size and rate, and ties each stream to the one peer id it first sends as. An
+// id belongs to one stream in a room: no other stream may send as it, and for
+// `holdMs` after that stream ends only a stream that resumes it (with the old
+// stream's token) may. So the `from` of every message passed on is proved by
+// the stream's token, and sessions can trust it (the presenter lock relies on it).
 // With an access token (option `token`), every request but a CORS preflight
 // must carry `Authorization: Bearer <token>`; others get 401.
 // See SECURITY.md and docs/share.md.
@@ -42,6 +48,8 @@ export const RELAY_DEFAULTS = Object.freeze({
   allowOrigin: '*',
   /** An access token: when set, every request but a CORS preflight needs `Authorization: Bearer <token>`. Default none. */
   token: null,
+  /** After a stream ends, its viewer id is kept this long (ms) for that viewer to reconnect with (x-share-resume); no one else may use it meanwhile. */
+  holdMs: 30_000,
 });
 
 /** What a token may be: 16 to 1024 visible ASCII characters (no spaces). */
@@ -59,7 +67,7 @@ const TOKEN = /^[A-Za-z0-9_-]{22}$/;
 export async function startRelay(options = {}) {
   const o = { ...RELAY_DEFAULTS, ...options };
   for (const k of Object.keys(options)) if (!(k in RELAY_DEFAULTS) && k !== 'parse' && k !== 'log') throw new RangeError(`startRelay: unknown option "${k}"`);
-  for (const k of ['maxMessageBytes', 'maxPerSecond', 'burst', 'maxPerRoom', 'maxRooms', 'maxViewers', 'maxBuffered', 'keepAliveMs'])
+  for (const k of ['maxMessageBytes', 'maxPerSecond', 'burst', 'maxPerRoom', 'maxRooms', 'maxViewers', 'maxBuffered', 'keepAliveMs', 'holdMs'])
     if (!Number.isInteger(o[k]) || o[k] < 1) throw new RangeError(`startRelay: ${k} must be a whole number >= 1, got ${o[k]}`);
   if (!Number.isInteger(o.port) || o.port < 0 || o.port > 65535) throw new RangeError(`startRelay: port must be a whole number from 0 to 65535, got ${o.port}`);
   if (typeof o.host !== 'string' || !o.host) throw new RangeError('startRelay: host must be a host name or address');
@@ -71,8 +79,12 @@ export async function startRelay(options = {}) {
 
   /** room name -> Set of streams */
   const rooms = new Map();
-  /** token -> stream { token, room, res, from, bucket } */
+  /** token -> stream { token, room, res, from, resume, bucket } */
   const streams = new Map();
+  /** "room/id" -> the stream that sends as that id */
+  const owners = new Map();
+  /** "room/id" -> { token, until }: the id of a stream that ended, kept for it to resume */
+  const held = new Map();
   if (o.token !== null && (typeof o.token !== 'string' || !TOKEN_RULE.test(o.token)))
     throw new RangeError('startRelay: token must be 16 to 1024 visible ASCII characters without spaces');
   // Compared as SHA-256 digests with timingSafeEqual: constant time, whatever the length sent.
@@ -84,7 +96,7 @@ export async function startRelay(options = {}) {
     const ok = timingSafeEqual(createHash('sha256').update(sent).digest(), tokenDigest);
     return ok && sent.length > 0;
   };
-  const stats = { accepted: 0, delivered: 0, dropped: { oversized: 0, invalid: 0, rate: 0, unknownToken: 0, impostor: 0, full: 0, slow: 0, unauthorized: 0 } };
+  const stats = { accepted: 0, delivered: 0, dropped: { oversized: 0, invalid: 0, rate: 0, unknownToken: 0, impostor: 0, idTaken: 0, full: 0, slow: 0, unauthorized: 0 } };
 
   const cors = (res) => {
     res.setHeader('access-control-allow-origin', o.allowOrigin);
@@ -98,6 +110,15 @@ export async function startRelay(options = {}) {
 
   const leave = (s) => {
     if (!streams.delete(s.token)) return;
+    if (s.from !== null) {
+      const key = `${s.room}/${s.from}`;
+      if (owners.get(key) === s) owners.delete(key);
+      const now = Date.now();
+      held.set(key, { token: s.token, until: now + o.holdMs });
+      // Bounded: expired holds go first, then the oldest.
+      if (held.size > o.maxViewers) for (const [k, h] of held) if (h.until <= now) held.delete(k);
+      while (held.size > o.maxViewers) held.delete(held.keys().next().value);
+    }
     const set = rooms.get(s.room);
     set?.delete(s);
     if (set && set.size === 0) rooms.delete(s.room);
@@ -123,7 +144,8 @@ export async function startRelay(options = {}) {
     }
     if (!set) rooms.set(room, (set = new Set()));
     const token = randomBytes(16).toString('base64url');
-    const s = { token, room, res, from: null, bucket: { tokens: o.burst, at: Date.now() }, keepAlive: undefined };
+    const resume = req.headers['x-share-resume'];
+    const s = { token, room, res, from: null, resume: typeof resume === 'string' && TOKEN.test(resume) ? resume : null, bucket: { tokens: o.burst, at: Date.now() }, keepAlive: undefined };
     streams.set(token, s);
     set.add(s);
     cors(res);
@@ -190,9 +212,23 @@ export async function startRelay(options = {}) {
         stats.dropped[parsed.reason === 'oversized' ? 'oversized' : 'invalid']++;
         return answer(res, 400, { error: parsed.error });
       }
-      // One stream, one viewer: the first id it sends as is the only one it may use.
-      if (s.from === null) s.from = parsed.message.from;
-      else if (s.from !== parsed.message.from) {
+      // One stream, one viewer: the first id it sends as is the only one it may use,
+      // and one viewer, one stream: an id another stream in the room holds (or held a
+      // moment ago and may resume) is refused, so no one can send as someone else.
+      const id = parsed.message.from;
+      if (s.from === null) {
+        const key = `${room}/${id}`;
+        const owner = owners.get(key);
+        const h = held.get(key);
+        const heldForOther = h !== undefined && h.until > Date.now() && h.token !== s.resume;
+        if ((owner !== undefined && owner !== s) || heldForOther) {
+          stats.dropped.idTaken++;
+          return answer(res, 409, { error: 'another viewer in this room uses this id' });
+        }
+        held.delete(key);
+        owners.set(key, s);
+        s.from = id;
+      } else if (s.from !== id) {
         stats.dropped.impostor++;
         return answer(res, 403, { error: 'this stream sends as another viewer' });
       }
@@ -220,7 +256,7 @@ export async function startRelay(options = {}) {
       }
       if (req.method === 'OPTIONS') {
         cors(res);
-        res.writeHead(204, { 'access-control-allow-methods': 'GET, POST', 'access-control-allow-headers': 'authorization, content-type, x-share-token', 'access-control-max-age': '600' });
+        res.writeHead(204, { 'access-control-allow-methods': 'GET, POST', 'access-control-allow-headers': 'authorization, content-type, x-share-token, x-share-resume', 'access-control-max-age': '600' });
         return res.end();
       }
       // Everything else needs the access token, when there is one (health included).
@@ -275,6 +311,7 @@ export async function startRelay(options = {}) {
     /** Close every stream and stop listening. */
     close() {
       for (const s of [...streams.values()]) leave(s);
+      held.clear();
       const closed = new Promise((resolve) => server.close(() => resolve()));
       // Idle keep-alive connections would hold close() for seconds.
       server.closeAllConnections();

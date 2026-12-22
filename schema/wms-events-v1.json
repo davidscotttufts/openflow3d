@@ -1,0 +1,2082 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/davidscotttufts/openflow3d/schema/wms-events-v1.json",
+  "title": "openflow3d warehouse event",
+  "description": "What a warehouse, yard or labour system sends to keep a LiveSite current (docs/live-site.md): one event, or a list of at most 1000. JSON text is at most 65536 characters. Kinds: truck.arrived, truck.at-door, truck.progress, truck.departed, truck.cancelled, order.released, order.picked, order.packed, order.loaded, order.shipped, task.started, task.finished, stock.moved, shift.started, shift.ended.",
+  "oneOf": [
+    {
+      "oneOf": [
+        {
+          "description": "A booked truck reached the site (the gate or the yard).",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "source",
+            "seq",
+            "t",
+            "kind",
+            "truck"
+          ],
+          "properties": {
+            "kind": {
+              "const": "truck.arrived"
+            },
+            "source": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "The system that sent it. Sequence numbers are per source."
+            },
+            "seq": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Rises by at least 1 per event from the source. A repeat is a duplicate; a lower one is late, unless it fell by more than 1000 (a restart)."
+            },
+            "t": {
+              "description": "When it happened: seconds of simulated time, or with a start (mapping or options) Unix seconds or a date and time.",
+              "oneOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 40
+                }
+              ]
+            },
+            "truck": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "The booked truck, by its name in the operations file."
+            },
+            "at": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "The dock or yard the truck is booked at, where two have a truck of that name."
+            },
+            "info": {
+              "type": "object",
+              "maxProperties": 32,
+              "description": "Anything else; kept, not read."
+            }
+          }
+        },
+        {
+          "description": "A truck is at a dock door, ready to be unloaded or loaded.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "source",
+            "seq",
+            "t",
+            "kind",
+            "truck",
+            "door"
+          ],
+          "properties": {
+            "kind": {
+              "const": "truck.at-door"
+            },
+            "source": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "The system that sent it. Sequence numbers are per source."
+            },
+            "seq": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Rises by at least 1 per event from the source. A repeat is a duplicate; a lower one is late, unless it fell by more than 1000 (a restart)."
+            },
+            "t": {
+              "description": "When it happened: seconds of simulated time, or with a start (mapping or options) Unix seconds or a date and time.",
+              "oneOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 40
+                }
+              ]
+            },
+            "truck": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "The booked truck, by its name in the operations file."
+            },
+            "door": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "The dock door."
+            },
+            "at": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "The dock or yard the truck is booked at, where two have a truck of that name."
+            },
+            "info": {
+              "type": "object",
+              "maxProperties": 32,
+              "description": "Anything else; kept, not read."
+            }
+          }
+        },
+        {
+          "description": "Loads taken off and put on a truck at a door so far.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "source",
+            "seq",
+            "t",
+            "kind",
+            "truck"
+          ],
+          "anyOf": [
+            {
+              "required": [
+                "unloaded"
+              ]
+            },
+            {
+              "required": [
+                "loaded"
+              ]
+            }
+          ],
+          "properties": {
+            "kind": {
+              "const": "truck.progress"
+            },
+            "source": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "The system that sent it. Sequence numbers are per source."
+            },
+            "seq": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Rises by at least 1 per event from the source. A repeat is a duplicate; a lower one is late, unless it fell by more than 1000 (a restart)."
+            },
+            "t": {
+              "description": "When it happened: seconds of simulated time, or with a start (mapping or options) Unix seconds or a date and time.",
+              "oneOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 40
+                }
+              ]
+            },
+            "truck": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "The booked truck, by its name in the operations file."
+            },
+            "at": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "The dock or yard the truck is booked at, where two have a truck of that name."
+            },
+            "unloaded": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 100000,
+              "description": "Loads taken off the truck so far."
+            },
+            "loaded": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 100000,
+              "description": "Loads put on the truck so far."
+            },
+            "info": {
+              "type": "object",
+              "maxProperties": 32,
+              "description": "Anything else; kept, not read."
+            }
+          }
+        },
+        {
+          "description": "A truck left its door.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "source",
+            "seq",
+            "t",
+            "kind",
+            "truck"
+          ],
+          "properties": {
+            "kind": {
+              "const": "truck.departed"
+            },
+            "source": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "The system that sent it. Sequence numbers are per source."
+            },
+            "seq": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Rises by at least 1 per event from the source. A repeat is a duplicate; a lower one is late, unless it fell by more than 1000 (a restart)."
+            },
+            "t": {
+              "description": "When it happened: seconds of simulated time, or with a start (mapping or options) Unix seconds or a date and time.",
+              "oneOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 40
+                }
+              ]
+            },
+            "truck": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "The booked truck, by its name in the operations file."
+            },
+            "at": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "The dock or yard the truck is booked at, where two have a truck of that name."
+            },
+            "info": {
+              "type": "object",
+              "maxProperties": 32,
+              "description": "Anything else; kept, not read."
+            }
+          }
+        },
+        {
+          "description": "A booked truck will not come.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "source",
+            "seq",
+            "t",
+            "kind",
+            "truck"
+          ],
+          "properties": {
+            "kind": {
+              "const": "truck.cancelled"
+            },
+            "source": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "The system that sent it. Sequence numbers are per source."
+            },
+            "seq": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Rises by at least 1 per event from the source. A repeat is a duplicate; a lower one is late, unless it fell by more than 1000 (a restart)."
+            },
+            "t": {
+              "description": "When it happened: seconds of simulated time, or with a start (mapping or options) Unix seconds or a date and time.",
+              "oneOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 40
+                }
+              ]
+            },
+            "truck": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "The booked truck, by its name in the operations file."
+            },
+            "at": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "The dock or yard the truck is booked at, where two have a truck of that name."
+            },
+            "info": {
+              "type": "object",
+              "maxProperties": 32,
+              "description": "Anything else; kept, not read."
+            }
+          }
+        },
+        {
+          "description": "An order was released for picking.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "source",
+            "seq",
+            "t",
+            "kind",
+            "order"
+          ],
+          "properties": {
+            "kind": {
+              "const": "order.released"
+            },
+            "source": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "The system that sent it. Sequence numbers are per source."
+            },
+            "seq": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Rises by at least 1 per event from the source. A repeat is a duplicate; a lower one is late, unless it fell by more than 1000 (a restart)."
+            },
+            "t": {
+              "description": "When it happened: seconds of simulated time, or with a start (mapping or options) Unix seconds or a date and time.",
+              "oneOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 40
+                }
+              ]
+            },
+            "order": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "The order's id."
+            },
+            "truck": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "The booked truck, by its name in the operations file."
+            },
+            "info": {
+              "type": "object",
+              "maxProperties": 32,
+              "description": "Anything else; kept, not read."
+            }
+          }
+        },
+        {
+          "description": "An order was picked.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "source",
+            "seq",
+            "t",
+            "kind",
+            "order"
+          ],
+          "properties": {
+            "kind": {
+              "const": "order.picked"
+            },
+            "source": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "The system that sent it. Sequence numbers are per source."
+            },
+            "seq": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Rises by at least 1 per event from the source. A repeat is a duplicate; a lower one is late, unless it fell by more than 1000 (a restart)."
+            },
+            "t": {
+              "description": "When it happened: seconds of simulated time, or with a start (mapping or options) Unix seconds or a date and time.",
+              "oneOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 40
+                }
+              ]
+            },
+            "order": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "The order's id."
+            },
+            "truck": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "The booked truck, by its name in the operations file."
+            },
+            "info": {
+              "type": "object",
+              "maxProperties": 32,
+              "description": "Anything else; kept, not read."
+            }
+          }
+        },
+        {
+          "description": "An order was packed.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "source",
+            "seq",
+            "t",
+            "kind",
+            "order"
+          ],
+          "properties": {
+            "kind": {
+              "const": "order.packed"
+            },
+            "source": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "The system that sent it. Sequence numbers are per source."
+            },
+            "seq": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Rises by at least 1 per event from the source. A repeat is a duplicate; a lower one is late, unless it fell by more than 1000 (a restart)."
+            },
+            "t": {
+              "description": "When it happened: seconds of simulated time, or with a start (mapping or options) Unix seconds or a date and time.",
+              "oneOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 40
+                }
+              ]
+            },
+            "order": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "The order's id."
+            },
+            "truck": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "The booked truck, by its name in the operations file."
+            },
+            "info": {
+              "type": "object",
+              "maxProperties": 32,
+              "description": "Anything else; kept, not read."
+            }
+          }
+        },
+        {
+          "description": "An order was loaded on a truck.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "source",
+            "seq",
+            "t",
+            "kind",
+            "order"
+          ],
+          "properties": {
+            "kind": {
+              "const": "order.loaded"
+            },
+            "source": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "The system that sent it. Sequence numbers are per source."
+            },
+            "seq": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Rises by at least 1 per event from the source. A repeat is a duplicate; a lower one is late, unless it fell by more than 1000 (a restart)."
+            },
+            "t": {
+              "description": "When it happened: seconds of simulated time, or with a start (mapping or options) Unix seconds or a date and time.",
+              "oneOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 40
+                }
+              ]
+            },
+            "order": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "The order's id."
+            },
+            "truck": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "The booked truck, by its name in the operations file."
+            },
+            "info": {
+              "type": "object",
+              "maxProperties": 32,
+              "description": "Anything else; kept, not read."
+            }
+          }
+        },
+        {
+          "description": "An order left the site.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "source",
+            "seq",
+            "t",
+            "kind",
+            "order"
+          ],
+          "properties": {
+            "kind": {
+              "const": "order.shipped"
+            },
+            "source": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "The system that sent it. Sequence numbers are per source."
+            },
+            "seq": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Rises by at least 1 per event from the source. A repeat is a duplicate; a lower one is late, unless it fell by more than 1000 (a restart)."
+            },
+            "t": {
+              "description": "When it happened: seconds of simulated time, or with a start (mapping or options) Unix seconds or a date and time.",
+              "oneOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 40
+                }
+              ]
+            },
+            "order": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "The order's id."
+            },
+            "truck": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "The booked truck, by its name in the operations file."
+            },
+            "info": {
+              "type": "object",
+              "maxProperties": 32,
+              "description": "Anything else; kept, not read."
+            }
+          }
+        },
+        {
+          "description": "A person or vehicle began a task.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "source",
+            "seq",
+            "t",
+            "kind",
+            "task"
+          ],
+          "anyOf": [
+            {
+              "required": [
+                "person"
+              ]
+            },
+            {
+              "required": [
+                "vehicle"
+              ]
+            }
+          ],
+          "properties": {
+            "kind": {
+              "const": "task.started"
+            },
+            "source": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "The system that sent it. Sequence numbers are per source."
+            },
+            "seq": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Rises by at least 1 per event from the source. A repeat is a duplicate; a lower one is late, unless it fell by more than 1000 (a restart)."
+            },
+            "t": {
+              "description": "When it happened: seconds of simulated time, or with a start (mapping or options) Unix seconds or a date and time.",
+              "oneOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 40
+                }
+              ]
+            },
+            "task": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "The task's id."
+            },
+            "person": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "The person."
+            },
+            "vehicle": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "The vehicle."
+            },
+            "what": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "What the task is."
+            },
+            "order": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "The order's id."
+            },
+            "truck": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "The booked truck, by its name in the operations file."
+            },
+            "to": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "The place it went to; missing for stock that went out."
+            },
+            "info": {
+              "type": "object",
+              "maxProperties": 32,
+              "description": "Anything else; kept, not read."
+            }
+          }
+        },
+        {
+          "description": "A person or vehicle finished a task.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "source",
+            "seq",
+            "t",
+            "kind",
+            "task"
+          ],
+          "anyOf": [
+            {
+              "required": [
+                "person"
+              ]
+            },
+            {
+              "required": [
+                "vehicle"
+              ]
+            }
+          ],
+          "properties": {
+            "kind": {
+              "const": "task.finished"
+            },
+            "source": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "The system that sent it. Sequence numbers are per source."
+            },
+            "seq": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Rises by at least 1 per event from the source. A repeat is a duplicate; a lower one is late, unless it fell by more than 1000 (a restart)."
+            },
+            "t": {
+              "description": "When it happened: seconds of simulated time, or with a start (mapping or options) Unix seconds or a date and time.",
+              "oneOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 40
+                }
+              ]
+            },
+            "task": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "The task's id."
+            },
+            "person": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "The person."
+            },
+            "vehicle": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "The vehicle."
+            },
+            "order": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "The order's id."
+            },
+            "truck": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "The booked truck, by its name in the operations file."
+            },
+            "to": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "The place it went to; missing for stock that went out."
+            },
+            "info": {
+              "type": "object",
+              "maxProperties": 32,
+              "description": "Anything else; kept, not read."
+            }
+          }
+        },
+        {
+          "description": "Loads of an item moved from one place to another, came in or went out.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "source",
+            "seq",
+            "t",
+            "kind",
+            "item"
+          ],
+          "anyOf": [
+            {
+              "required": [
+                "from"
+              ]
+            },
+            {
+              "required": [
+                "to"
+              ]
+            }
+          ],
+          "properties": {
+            "kind": {
+              "const": "stock.moved"
+            },
+            "source": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "The system that sent it. Sequence numbers are per source."
+            },
+            "seq": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Rises by at least 1 per event from the source. A repeat is a duplicate; a lower one is late, unless it fell by more than 1000 (a restart)."
+            },
+            "t": {
+              "description": "When it happened: seconds of simulated time, or with a start (mapping or options) Unix seconds or a date and time.",
+              "oneOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 40
+                }
+              ]
+            },
+            "item": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "The item."
+            },
+            "qty": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100000,
+              "description": "How many loads of it. Default 1."
+            },
+            "from": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "The place it was taken from; missing for stock that came in."
+            },
+            "to": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "The place it went to; missing for stock that went out."
+            },
+            "load": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "The load's id (a licence plate)."
+            },
+            "info": {
+              "type": "object",
+              "maxProperties": 32,
+              "description": "Anything else; kept, not read."
+            }
+          }
+        },
+        {
+          "description": "A person or a crew began a shift.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "source",
+            "seq",
+            "t",
+            "kind"
+          ],
+          "oneOf": [
+            {
+              "required": [
+                "person"
+              ]
+            },
+            {
+              "required": [
+                "crew"
+              ]
+            }
+          ],
+          "properties": {
+            "kind": {
+              "const": "shift.started"
+            },
+            "source": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "The system that sent it. Sequence numbers are per source."
+            },
+            "seq": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Rises by at least 1 per event from the source. A repeat is a duplicate; a lower one is late, unless it fell by more than 1000 (a restart)."
+            },
+            "t": {
+              "description": "When it happened: seconds of simulated time, or with a start (mapping or options) Unix seconds or a date and time.",
+              "oneOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 40
+                }
+              ]
+            },
+            "person": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "The person."
+            },
+            "crew": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "The scenario's crew, for a whole crew at once."
+            },
+            "info": {
+              "type": "object",
+              "maxProperties": 32,
+              "description": "Anything else; kept, not read."
+            }
+          }
+        },
+        {
+          "description": "A person or a crew ended a shift.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "source",
+            "seq",
+            "t",
+            "kind"
+          ],
+          "oneOf": [
+            {
+              "required": [
+                "person"
+              ]
+            },
+            {
+              "required": [
+                "crew"
+              ]
+            }
+          ],
+          "properties": {
+            "kind": {
+              "const": "shift.ended"
+            },
+            "source": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "The system that sent it. Sequence numbers are per source."
+            },
+            "seq": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Rises by at least 1 per event from the source. A repeat is a duplicate; a lower one is late, unless it fell by more than 1000 (a restart)."
+            },
+            "t": {
+              "description": "When it happened: seconds of simulated time, or with a start (mapping or options) Unix seconds or a date and time.",
+              "oneOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 40
+                }
+              ]
+            },
+            "person": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "The person."
+            },
+            "crew": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "The scenario's crew, for a whole crew at once."
+            },
+            "info": {
+              "type": "object",
+              "maxProperties": 32,
+              "description": "Anything else; kept, not read."
+            }
+          }
+        }
+      ]
+    },
+    {
+      "type": "array",
+      "maxItems": 1000,
+      "items": {
+        "oneOf": [
+          {
+            "description": "A booked truck reached the site (the gate or the yard).",
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "source",
+              "seq",
+              "t",
+              "kind",
+              "truck"
+            ],
+            "properties": {
+              "kind": {
+                "const": "truck.arrived"
+              },
+              "source": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "description": "The system that sent it. Sequence numbers are per source."
+              },
+              "seq": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Rises by at least 1 per event from the source. A repeat is a duplicate; a lower one is late, unless it fell by more than 1000 (a restart)."
+              },
+              "t": {
+                "description": "When it happened: seconds of simulated time, or with a start (mapping or options) Unix seconds or a date and time.",
+                "oneOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40
+                  }
+                ]
+              },
+              "truck": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "description": "The booked truck, by its name in the operations file."
+              },
+              "at": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "description": "The dock or yard the truck is booked at, where two have a truck of that name."
+              },
+              "info": {
+                "type": "object",
+                "maxProperties": 32,
+                "description": "Anything else; kept, not read."
+              }
+            }
+          },
+          {
+            "description": "A truck is at a dock door, ready to be unloaded or loaded.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "source",
+              "seq",
+              "t",
+              "kind",
+              "truck",
+              "door"
+            ],
+            "properties": {
+              "kind": {
+                "const": "truck.at-door"
+              },
+              "source": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "description": "The system that sent it. Sequence numbers are per source."
+              },
+              "seq": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Rises by at least 1 per event from the source. A repeat is a duplicate; a lower one is late, unless it fell by more than 1000 (a restart)."
+              },
+              "t": {
+                "description": "When it happened: seconds of simulated time, or with a start (mapping or options) Unix seconds or a date and time.",
+                "oneOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40
+                  }
+                ]
+              },
+              "truck": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "description": "The booked truck, by its name in the operations file."
+              },
+              "door": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "description": "The dock door."
+              },
+              "at": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "description": "The dock or yard the truck is booked at, where two have a truck of that name."
+              },
+              "info": {
+                "type": "object",
+                "maxProperties": 32,
+                "description": "Anything else; kept, not read."
+              }
+            }
+          },
+          {
+            "description": "Loads taken off and put on a truck at a door so far.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "source",
+              "seq",
+              "t",
+              "kind",
+              "truck"
+            ],
+            "anyOf": [
+              {
+                "required": [
+                  "unloaded"
+                ]
+              },
+              {
+                "required": [
+                  "loaded"
+                ]
+              }
+            ],
+            "properties": {
+              "kind": {
+                "const": "truck.progress"
+              },
+              "source": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "description": "The system that sent it. Sequence numbers are per source."
+              },
+              "seq": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Rises by at least 1 per event from the source. A repeat is a duplicate; a lower one is late, unless it fell by more than 1000 (a restart)."
+              },
+              "t": {
+                "description": "When it happened: seconds of simulated time, or with a start (mapping or options) Unix seconds or a date and time.",
+                "oneOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40
+                  }
+                ]
+              },
+              "truck": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "description": "The booked truck, by its name in the operations file."
+              },
+              "at": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "description": "The dock or yard the truck is booked at, where two have a truck of that name."
+              },
+              "unloaded": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100000,
+                "description": "Loads taken off the truck so far."
+              },
+              "loaded": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100000,
+                "description": "Loads put on the truck so far."
+              },
+              "info": {
+                "type": "object",
+                "maxProperties": 32,
+                "description": "Anything else; kept, not read."
+              }
+            }
+          },
+          {
+            "description": "A truck left its door.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "source",
+              "seq",
+              "t",
+              "kind",
+              "truck"
+            ],
+            "properties": {
+              "kind": {
+                "const": "truck.departed"
+              },
+              "source": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "description": "The system that sent it. Sequence numbers are per source."
+              },
+              "seq": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Rises by at least 1 per event from the source. A repeat is a duplicate; a lower one is late, unless it fell by more than 1000 (a restart)."
+              },
+              "t": {
+                "description": "When it happened: seconds of simulated time, or with a start (mapping or options) Unix seconds or a date and time.",
+                "oneOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40
+                  }
+                ]
+              },
+              "truck": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "description": "The booked truck, by its name in the operations file."
+              },
+              "at": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "description": "The dock or yard the truck is booked at, where two have a truck of that name."
+              },
+              "info": {
+                "type": "object",
+                "maxProperties": 32,
+                "description": "Anything else; kept, not read."
+              }
+            }
+          },
+          {
+            "description": "A booked truck will not come.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "source",
+              "seq",
+              "t",
+              "kind",
+              "truck"
+            ],
+            "properties": {
+              "kind": {
+                "const": "truck.cancelled"
+              },
+              "source": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "description": "The system that sent it. Sequence numbers are per source."
+              },
+              "seq": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Rises by at least 1 per event from the source. A repeat is a duplicate; a lower one is late, unless it fell by more than 1000 (a restart)."
+              },
+              "t": {
+                "description": "When it happened: seconds of simulated time, or with a start (mapping or options) Unix seconds or a date and time.",
+                "oneOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40
+                  }
+                ]
+              },
+              "truck": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "description": "The booked truck, by its name in the operations file."
+              },
+              "at": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "description": "The dock or yard the truck is booked at, where two have a truck of that name."
+              },
+              "info": {
+                "type": "object",
+                "maxProperties": 32,
+                "description": "Anything else; kept, not read."
+              }
+            }
+          },
+          {
+            "description": "An order was released for picking.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "source",
+              "seq",
+              "t",
+              "kind",
+              "order"
+            ],
+            "properties": {
+              "kind": {
+                "const": "order.released"
+              },
+              "source": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "description": "The system that sent it. Sequence numbers are per source."
+              },
+              "seq": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Rises by at least 1 per event from the source. A repeat is a duplicate; a lower one is late, unless it fell by more than 1000 (a restart)."
+              },
+              "t": {
+                "description": "When it happened: seconds of simulated time, or with a start (mapping or options) Unix seconds or a date and time.",
+                "oneOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40
+                  }
+                ]
+              },
+              "order": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "description": "The order's id."
+              },
+              "truck": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "description": "The booked truck, by its name in the operations file."
+              },
+              "info": {
+                "type": "object",
+                "maxProperties": 32,
+                "description": "Anything else; kept, not read."
+              }
+            }
+          },
+          {
+            "description": "An order was picked.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "source",
+              "seq",
+              "t",
+              "kind",
+              "order"
+            ],
+            "properties": {
+              "kind": {
+                "const": "order.picked"
+              },
+              "source": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "description": "The system that sent it. Sequence numbers are per source."
+              },
+              "seq": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Rises by at least 1 per event from the source. A repeat is a duplicate; a lower one is late, unless it fell by more than 1000 (a restart)."
+              },
+              "t": {
+                "description": "When it happened: seconds of simulated time, or with a start (mapping or options) Unix seconds or a date and time.",
+                "oneOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40
+                  }
+                ]
+              },
+              "order": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "description": "The order's id."
+              },
+              "truck": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "description": "The booked truck, by its name in the operations file."
+              },
+              "info": {
+                "type": "object",
+                "maxProperties": 32,
+                "description": "Anything else; kept, not read."
+              }
+            }
+          },
+          {
+            "description": "An order was packed.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "source",
+              "seq",
+              "t",
+              "kind",
+              "order"
+            ],
+            "properties": {
+              "kind": {
+                "const": "order.packed"
+              },
+              "source": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "description": "The system that sent it. Sequence numbers are per source."
+              },
+              "seq": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Rises by at least 1 per event from the source. A repeat is a duplicate; a lower one is late, unless it fell by more than 1000 (a restart)."
+              },
+              "t": {
+                "description": "When it happened: seconds of simulated time, or with a start (mapping or options) Unix seconds or a date and time.",
+                "oneOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40
+                  }
+                ]
+              },
+              "order": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "description": "The order's id."
+              },
+              "truck": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "description": "The booked truck, by its name in the operations file."
+              },
+              "info": {
+                "type": "object",
+                "maxProperties": 32,
+                "description": "Anything else; kept, not read."
+              }
+            }
+          },
+          {
+            "description": "An order was loaded on a truck.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "source",
+              "seq",
+              "t",
+              "kind",
+              "order"
+            ],
+            "properties": {
+              "kind": {
+                "const": "order.loaded"
+              },
+              "source": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "description": "The system that sent it. Sequence numbers are per source."
+              },
+              "seq": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Rises by at least 1 per event from the source. A repeat is a duplicate; a lower one is late, unless it fell by more than 1000 (a restart)."
+              },
+              "t": {
+                "description": "When it happened: seconds of simulated time, or with a start (mapping or options) Unix seconds or a date and time.",
+                "oneOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40
+                  }
+                ]
+              },
+              "order": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "description": "The order's id."
+              },
+              "truck": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "description": "The booked truck, by its name in the operations file."
+              },
+              "info": {
+                "type": "object",
+                "maxProperties": 32,
+                "description": "Anything else; kept, not read."
+              }
+            }
+          },
+          {
+            "description": "An order left the site.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "source",
+              "seq",
+              "t",
+              "kind",
+              "order"
+            ],
+            "properties": {
+              "kind": {
+                "const": "order.shipped"
+              },
+              "source": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "description": "The system that sent it. Sequence numbers are per source."
+              },
+              "seq": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Rises by at least 1 per event from the source. A repeat is a duplicate; a lower one is late, unless it fell by more than 1000 (a restart)."
+              },
+              "t": {
+                "description": "When it happened: seconds of simulated time, or with a start (mapping or options) Unix seconds or a date and time.",
+                "oneOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40
+                  }
+                ]
+              },
+              "order": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "description": "The order's id."
+              },
+              "truck": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "description": "The booked truck, by its name in the operations file."
+              },
+              "info": {
+                "type": "object",
+                "maxProperties": 32,
+                "description": "Anything else; kept, not read."
+              }
+            }
+          },
+          {
+            "description": "A person or vehicle began a task.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "source",
+              "seq",
+              "t",
+              "kind",
+              "task"
+            ],
+            "anyOf": [
+              {
+                "required": [
+                  "person"
+                ]
+              },
+              {
+                "required": [
+                  "vehicle"
+                ]
+              }
+            ],
+            "properties": {
+              "kind": {
+                "const": "task.started"
+              },
+              "source": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "description": "The system that sent it. Sequence numbers are per source."
+              },
+              "seq": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Rises by at least 1 per event from the source. A repeat is a duplicate; a lower one is late, unless it fell by more than 1000 (a restart)."
+              },
+              "t": {
+                "description": "When it happened: seconds of simulated time, or with a start (mapping or options) Unix seconds or a date and time.",
+                "oneOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40
+                  }
+                ]
+              },
+              "task": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "description": "The task's id."
+              },
+              "person": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "description": "The person."
+              },
+              "vehicle": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "description": "The vehicle."
+              },
+              "what": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "description": "What the task is."
+              },
+              "order": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "description": "The order's id."
+              },
+              "truck": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "description": "The booked truck, by its name in the operations file."
+              },
+              "to": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "description": "The place it went to; missing for stock that went out."
+              },
+              "info": {
+                "type": "object",
+                "maxProperties": 32,
+                "description": "Anything else; kept, not read."
+              }
+            }
+          },
+          {
+            "description": "A person or vehicle finished a task.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "source",
+              "seq",
+              "t",
+              "kind",
+              "task"
+            ],
+            "anyOf": [
+              {
+                "required": [
+                  "person"
+                ]
+              },
+              {
+                "required": [
+                  "vehicle"
+                ]
+              }
+            ],
+            "properties": {
+              "kind": {
+                "const": "task.finished"
+              },
+              "source": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "description": "The system that sent it. Sequence numbers are per source."
+              },
+              "seq": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Rises by at least 1 per event from the source. A repeat is a duplicate; a lower one is late, unless it fell by more than 1000 (a restart)."
+              },
+              "t": {
+                "description": "When it happened: seconds of simulated time, or with a start (mapping or options) Unix seconds or a date and time.",
+                "oneOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40
+                  }
+                ]
+              },
+              "task": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "description": "The task's id."
+              },
+              "person": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "description": "The person."
+              },
+              "vehicle": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "description": "The vehicle."
+              },
+              "order": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "description": "The order's id."
+              },
+              "truck": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "description": "The booked truck, by its name in the operations file."
+              },
+              "to": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "description": "The place it went to; missing for stock that went out."
+              },
+              "info": {
+                "type": "object",
+                "maxProperties": 32,
+                "description": "Anything else; kept, not read."
+              }
+            }
+          },
+          {
+            "description": "Loads of an item moved from one place to another, came in or went out.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "source",
+              "seq",
+              "t",
+              "kind",
+              "item"
+            ],
+            "anyOf": [
+              {
+                "required": [
+                  "from"
+                ]
+              },
+              {
+                "required": [
+                  "to"
+                ]
+              }
+            ],
+            "properties": {
+              "kind": {
+                "const": "stock.moved"
+              },
+              "source": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "description": "The system that sent it. Sequence numbers are per source."
+              },
+              "seq": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Rises by at least 1 per event from the source. A repeat is a duplicate; a lower one is late, unless it fell by more than 1000 (a restart)."
+              },
+              "t": {
+                "description": "When it happened: seconds of simulated time, or with a start (mapping or options) Unix seconds or a date and time.",
+                "oneOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40
+                  }
+                ]
+              },
+              "item": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "description": "The item."
+              },
+              "qty": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 100000,
+                "description": "How many loads of it. Default 1."
+              },
+              "from": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "description": "The place it was taken from; missing for stock that came in."
+              },
+              "to": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "description": "The place it went to; missing for stock that went out."
+              },
+              "load": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "description": "The load's id (a licence plate)."
+              },
+              "info": {
+                "type": "object",
+                "maxProperties": 32,
+                "description": "Anything else; kept, not read."
+              }
+            }
+          },
+          {
+            "description": "A person or a crew began a shift.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "source",
+              "seq",
+              "t",
+              "kind"
+            ],
+            "oneOf": [
+              {
+                "required": [
+                  "person"
+                ]
+              },
+              {
+                "required": [
+                  "crew"
+                ]
+              }
+            ],
+            "properties": {
+              "kind": {
+                "const": "shift.started"
+              },
+              "source": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "description": "The system that sent it. Sequence numbers are per source."
+              },
+              "seq": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Rises by at least 1 per event from the source. A repeat is a duplicate; a lower one is late, unless it fell by more than 1000 (a restart)."
+              },
+              "t": {
+                "description": "When it happened: seconds of simulated time, or with a start (mapping or options) Unix seconds or a date and time.",
+                "oneOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40
+                  }
+                ]
+              },
+              "person": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "description": "The person."
+              },
+              "crew": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "description": "The scenario's crew, for a whole crew at once."
+              },
+              "info": {
+                "type": "object",
+                "maxProperties": 32,
+                "description": "Anything else; kept, not read."
+              }
+            }
+          },
+          {
+            "description": "A person or a crew ended a shift.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "source",
+              "seq",
+              "t",
+              "kind"
+            ],
+            "oneOf": [
+              {
+                "required": [
+                  "person"
+                ]
+              },
+              {
+                "required": [
+                  "crew"
+                ]
+              }
+            ],
+            "properties": {
+              "kind": {
+                "const": "shift.ended"
+              },
+              "source": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "description": "The system that sent it. Sequence numbers are per source."
+              },
+              "seq": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Rises by at least 1 per event from the source. A repeat is a duplicate; a lower one is late, unless it fell by more than 1000 (a restart)."
+              },
+              "t": {
+                "description": "When it happened: seconds of simulated time, or with a start (mapping or options) Unix seconds or a date and time.",
+                "oneOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40
+                  }
+                ]
+              },
+              "person": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "description": "The person."
+              },
+              "crew": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "description": "The scenario's crew, for a whole crew at once."
+              },
+              "info": {
+                "type": "object",
+                "maxProperties": 32,
+                "description": "Anything else; kept, not read."
+              }
+            }
+          }
+        ]
+      }
+    }
+  ]
+}
