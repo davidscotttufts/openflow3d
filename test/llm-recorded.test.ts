@@ -4,10 +4,13 @@
 // run.json exactly. Before that recording exists the replay test is skipped.
 import { describe, expect, it } from 'vitest';
 import { distFresh } from './helpers/dist.js';
+import { REPLIES, fakeClaudeApi, type FakeReply } from './helpers/fake-claude-api.js';
 
 // Node modules through variables: the project has no Node type declarations.
 const mod = (m: string) => import(/* @vite-ignore */ m) as Promise<any>;
-const { existsSync, readFileSync } = await mod('node:fs');
+const { existsSync, mkdtempSync, readFileSync, writeFileSync } = await mod('node:fs');
+const { tmpdir } = await mod('node:os');
+const { join } = await mod('node:path');
 const { spawnSync } = await mod('node:child_process');
 const { fileURLToPath } = await mod('node:url');
 const proc = (globalThis as any).process;
@@ -103,4 +106,72 @@ describe.skipIf(!built)('llm-recorded: record and replay with the local fake mod
     expect(script('record.mjs', '--force', '--model', 'unknown-model').stderr).toContain('No price known for unknown-model');
     expect(script('record.mjs', '--maxcalls', '3').stderr).toContain('unknown option');
   });
+});
+
+// record.mjs against a fake Claude API (the SDK with a stand-in for fetch): no network, no key.
+describe.skipIf(!built)('llm-recorded: record.mjs when the API fails', () => {
+  const KEY = 'sk-ant-test-NOT-A-REAL-KEY-0123';
+  const run = async (replies: FakeReply[] | ((n: number) => FakeReply), opts: { existing?: boolean } = {}) => {
+    const dir: string = mkdtempSync(join(tmpdir(), 'of3d-llm-rec-'));
+    const cacheFile = join(dir, 'cache.json');
+    const runFile = join(dir, 'run.json');
+    if (opts.existing) {
+      writeFileSync(cacheFile, 'old cache');
+      writeFileSync(runFile, 'old run');
+    }
+    const api = fakeClaudeApi(replies);
+    const lines: string[] = [];
+    let error: Error | null = null;
+    try {
+      await recorder.record(['--force'], { apiKey: KEY, fetch: api.fetch, cacheFile, runFile, log: (l: string) => lines.push(l) });
+    } catch (e) {
+      error = e as Error;
+    }
+    const read = (f: string) => (existsSync(f) ? readFileSync(f, 'utf8') : null);
+    return { error, requests: api.requests, cache: read(cacheFile), run: read(runFile), out: lines.join('\n') };
+  };
+
+  it.each([
+    ['401 (bad key)', REPLIES.auth, /401 authentication_error: invalid x-api-key\): check ANTHROPIC_API_KEY/],
+    ['403 (no permission)', REPLIES.permission, /403 permission_error.*no access to this model or workspace/],
+    ['400 (credit balance too low)', REPLIES.credit, /400 invalid_request_error: Your credit balance is too low.*add credits under Billing in the Claude Console/],
+  ])('a %s stops at the first call, says why, and writes nothing', async (_name, reply, hint) => {
+    const r = await run([reply], { existing: true });
+    expect(r.error?.message).toMatch(hint);
+    expect(r.error?.message).toContain('nothing was written');
+    expect(r.error?.message).not.toContain(KEY);
+    expect(r.out).not.toContain(KEY);
+    expect(r.requests).toBe(1);
+    // The existing files are left as they were.
+    expect(r.cache).toBe('old cache');
+    expect(r.run).toBe('old run');
+  }, 60_000);
+
+  it('never prints the key, even if the API echoes it', async () => {
+    const r = await run([{ status: 401, type: 'authentication_error', message: `invalid x-api-key ${KEY}` }]);
+    expect(r.error?.message).toContain('[key]');
+    expect(r.error?.message).not.toContain(KEY);
+    expect(r.cache).toBeNull();
+    expect(r.run).toBeNull();
+  }, 60_000);
+
+  it('a call that fails for good (after its retry) means nothing is written', async () => {
+    // A lost connection on the 5th request and its retry: two failed calls, one fallback.
+    const r = await run((n) => (n === 4 || n === 5 ? { network: true } : { status: 200 }));
+    expect(r.error?.message).toMatch(/^2 of \d+ model calls failed .* decisions in all fell back to the built-in rule: this run is not a recording of the model, so nothing was written/);
+    expect(r.requests).toBeGreaterThan(20);
+    expect(r.cache).toBeNull();
+    expect(r.run).toBeNull();
+  }, 180_000);
+
+  it('a 429, a 500 and a 529 are retried, and the run is recorded', async () => {
+    const r = await run((n) => (n === 0 ? REPLIES.rateLimit : n === 1 ? REPLIES.server : n === 7 ? REPLIES.overloaded : { status: 200 }));
+    expect(r.error).toBeNull();
+    const rec = JSON.parse(r.run!);
+    expect(rec.stats.errors).toBe(0);
+    expect(rec.stats.calls).toBe(r.requests - 3);
+    expect(rec.usage.inputTokens).toBe(10 * rec.stats.calls);
+    expect(Object.keys(JSON.parse(r.cache!)).length).toBeGreaterThan(0);
+    expect(r.out).toContain('The offline replay repeats the run exactly');
+  }, 180_000);
 });
