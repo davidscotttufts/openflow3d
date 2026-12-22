@@ -20,6 +20,7 @@ import {
   wmsEventsJsonSchema,
   wmsMapJsonSchema,
 } from '../src/operations/index.js';
+import { breathe } from './helpers/yielding.js';
 
 // Node modules through variables: the project has no Node type declarations.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -397,7 +398,7 @@ describe('forecasts from the site as it is', () => {
     expect(f.trucks[1]!.leaves.middle!).toBeGreaterThan(f.trucks[0]!.leaves.middle!);
   });
 
-  it('tryChanges and planAgainstActual start from the site as it is', () => {
+  it('tryChanges and planAgainstActual start from the site as it is', async () => {
     const live = replayed(5000);
     const due = live.forecastInput({ due: true }).operations.yards![0]!.appointments!;
     // R06 is booked at 5250, after now: as it was. A due truck whose booking had passed would be booked on to now.
@@ -405,11 +406,12 @@ describe('forecasts from the site as it is', () => {
     const r = live.tryChanges([{ name: 'a fourth forklift', changes: [{ add: 'forklifts' }] }], { seeds: [1, 2], duration: 9000 });
     expect(r.results[0]!.name).toBe('a fourth forklift');
     expect(r.results[0]!.differences.length).toBeGreaterThan(0);
+    await breathe(); // tryChanges and planAgainstActual each run seconds on a CI runner: let the worker answer between them
     const plan = live.planAgainstActual({ seeds: [1, 2], every: 1800 });
     expect(plan.now).toBe(live.now);
     expect(() => live.planAgainstActual({ arrivals: [] } as never)).toThrow(/unknown option "arrivals"/);
     expect(live.arrivals().find((a) => a.truck === 'R03')).toEqual({ truck: 'R03', missing: true });
-  });
+  }, 60_000);
 });
 
 describe('recording and replay', () => {
@@ -442,11 +444,12 @@ describe('recording and replay', () => {
     expect(steps.snapshot()).toEqual(live.snapshot());
   });
 
-  it('the same feed twice gives the same forecast', () => {
+  it('the same feed twice gives the same forecast', async () => {
     const a = replayed(6000).forecastTrucks({ seeds: [4, 5] });
+    await breathe();
     const b = replayed(6000).forecastTrucks({ seeds: [4, 5] });
     expect(a).toEqual(b);
-  });
+  }, 60_000);
 
   it('a lost event, left out of the replay, shows', () => {
     const lost = FEED.findIndex((r) => (r.payload as { EventCode?: string }).EventCode === 'DEP');
