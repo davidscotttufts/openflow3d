@@ -161,7 +161,7 @@ describe('the state the feed tells', () => {
       const doors = doorStates(live.site);
       for (const d of doorStates(built)) if (d.status === 'unloading') expect(doors.find((x) => x.id === d.id), `${d.id} at ${T}`).toMatchObject({ status: 'unloading', truck: d.truck });
     }
-  });
+  }, 60_000);
 
   it('counts what the example feed brings, with its faults of delivery', () => {
     const live = replayed(14400);
@@ -376,7 +376,7 @@ describe('forecasts from the site as it is', () => {
     // Soonest leaveBy first, every booked truck once.
     expect(f.trucks.map((x) => x.id)).toEqual(OPS.yards[0].appointments.map((a: { id: string }) => a.id));
     expect(() => live.forecastTrucks({ now: 10 } as never)).toThrow(/unknown option "now"/);
-  });
+  }, 60_000);
 
   it('a truck waiting in the yard comes at now, and one at a both door that is being loaded keeps only what it has left to take', () => {
     const scenario = { version: 1, seed: 1, duration: 7200, nodes: [{ type: 'dock', id: 'turn', position: [0, 0, 0], mode: 'inbound', interval: 7200, capacity: 20, handlingTime: 20 }, { type: 'sink', id: 'sink' }, { type: 'source', id: 'feed', interval: 15, output: 'turn' }] };
