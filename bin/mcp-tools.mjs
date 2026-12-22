@@ -1,7 +1,7 @@
 // The openflow3d MCP tools: definitions and handlers, shared by the stdio
 // server (bin/openflow3d-mcp.mjs) and its worker threads for long runs.
 import { lstatSync, readFileSync, readdirSync, realpathSync, statSync } from 'node:fs';
-import { extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { isMainThread } from 'node:worker_threads';
 import {
   KpiRecorder,
@@ -32,11 +32,13 @@ import { operationsChecks } from '../dist/operations/checks.js';
 import { proveSite, verifySiteProof } from '../dist/operations/proof.js';
 import { SiteEnv } from '../dist/operations/site-env.js';
 import { optimizeSite, sweepSite } from '../dist/operations/sweep-site.js';
+import { delayImpact } from '../dist/operations/delay-impact.js';
 import { operationsJsonSchema } from '../dist/operations/schema.js';
 import { validateOperations } from '../dist/operations/validate.js';
 import { LINK_LIMITS, LinkError, sceneLink } from '../dist/standalone/link.js';
 import { buildScenePage } from './build-scene.mjs';
 import { EnergyModelError, energyOfScenario, energyOptionsFromFile } from '../dist/energy/index.js';
+import { ComposeError, composeScenario, mergeScenarios } from '../dist/compose/index.js';
 
 /**
  * Most work one tool call may ask for. Each can be changed with an environment
@@ -386,6 +388,53 @@ export const TOOLS = [
       },
     },
   },
+  {
+    name: 'delay_impact',
+    description:
+      "What a late truck does to the day, before it happens: runs the site as it is and with one booked truck coming `delay` seconds later (or at `arrives`), keeping its booking and leave-by, in pairs of runs with the same luck. Gives a short plain-language `summary`; for each door the time a truck stood at it and the trucks that waited for it (`new`: only with the delay); how long work waited for each crew and fleet; orders and lines of a shipping plan that ship late or miss their truck; every later truck's departure before and after with the chance of leaving late (`pushed`: made late by the delay); which truck held up which (`chain`); and the smallest change tried (another booking, another door, or more people or vehicles) that brings the rest of the schedule back (`fix`). The figures are from simulated runs of the files given, not from a real site.",
+    inputSchema: {
+      type: 'object',
+      required: ['truck'],
+      properties: {
+        ...scenarioArg,
+        ...operationsArg,
+        truck: { type: 'string', description: 'Id of the booked truck that is late.' },
+        delay: { type: 'number', description: 'Seconds it comes later than it would have. Give this or `arrives`.' },
+        arrives: { type: 'number', description: 'Second of simulated time it comes, for sure. Give this or `delay`.' },
+        seeds: { type: 'array', items: { type: 'integer' }, description: 'One pair of runs for each seed (at least 2). Default 1 to 10.' },
+        duration: runArgs.duration,
+        fixes: { type: 'boolean', description: 'False: do not look for a fix (fewer runs). Default true.' },
+        top: { type: 'integer', description: 'Most rows to list of waits, orders and departures each. Default 20.' },
+      },
+    },
+  },
+  {
+    name: 'compose_scenario',
+    description:
+      'One ordinary scenario from a site file: scenario fragments with named ports (an in and an out track end), each placed with `at` and `rotate` under its own id prefix ("cell:pack") and joined port to port (schema/compose-v1.json, docs/compose.md). Use it to build a plant from repeated cells, then validate_scenario and check_scenario the result before quoting figures. Errors name the problem: an unknown fragment or port, ports that do not meet (gap or angle), ids used twice, fragments in a loop.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        site: { type: 'object', description: 'The site ({ compose: 1, kind: "site", fragments, use, connect, ... }). A fragment given as a file name is read under this server\'s working folder. Give this or `sitePath`, not both.' },
+        sitePath: { type: 'string', description: "Path to a site .json file under this server's working folder; its fragment files are read beside it. Give this or `site`, not both." },
+      },
+    },
+  },
+  {
+    name: 'merge_scenarios',
+    description:
+      'Merge two edits of one scenario (a three-way merge: the common ancestor `base`, `ours` and `theirs`), by id and field by field. Every conflict comes back with its JSON path and the three values, never settled quietly: without `prefer` a merge with conflicts has no `merged` scenario. `issues` lists what the validator finds in the merged scenario. Use it when two people changed one scenario.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        base: { type: 'object', description: 'The scenario both started from, or { path }.' },
+        ours: { type: 'object', description: 'One edit, or { path }.' },
+        theirs: { type: 'object', description: 'The other edit, or { path }.' },
+        prefer: { type: 'string', enum: ['ours', 'theirs'], description: 'Take this side where the two conflict; each conflict is still listed, with `resolved`.' },
+      },
+      required: ['base', 'ours', 'theirs'],
+    },
+  },
 ];
 /** list_scenarios: at most this many listed, files looked at, folder levels, and bytes per file read. */
 export const LIST_LIMITS = { listed: 200, files: 2000, depth: 8, bytes: 4 * 1024 * 1024 };
@@ -555,6 +604,16 @@ function loadOperations(args) {
   return ops;
 }
 
+/**
+ * A compose file (a site or a fragment) under the working directory. Like a
+ * scenario file, any other .json file is refused without saying what it holds.
+ */
+function readComposeFile(path, kind) {
+  const f = readJsonUnderRoot(path);
+  if (!f || typeof f !== 'object' || Array.isArray(f) || f.compose !== 1 || f.kind !== kind) throw new Error(`path "${path}": the file does not hold a compose ${kind} (an object with "compose": 1 and "kind": "${kind}").`);
+  return f;
+}
+
 function load(args) {
   if (args.scenario && typeof args.scenario === 'object' && !Array.isArray(args.scenario)) return args.scenario;
   if (typeof args.path === 'string') return readScenarioFile(args.path);
@@ -597,6 +656,25 @@ const positive = (name) => (a, problems) => {
 const nonNegative = (name) => (a, problems) => {
   if (a[name] !== undefined && !(a[name] >= 0)) problems.push(`${name}: must be 0 or more, got ${a[name]}`);
 };
+/**
+ * The most runs delayImpact's search for a fix can take: up to 3 trucks it holds up are each booked
+ * 4 ways earlier and 4 later; it and they are tried at each other door of their yard; and each crew
+ * and fleet gets 1 or 2 more. The best of each kind is run on every seed. Unread files count as none.
+ */
+function delayFixRuns(a, n) {
+  let teams = 0;
+  let doors = 0;
+  try {
+    teams = load(a).nodes.filter((x) => x?.type === 'crew' || x?.type === 'fleet').length;
+    doors = Math.max(0, ...(loadOperations(a)?.yards ?? []).map((y) => (Array.isArray(y?.doors) ? y.doors.length : 0)));
+  } catch {
+    // The tool itself says what is wrong with them.
+  }
+  const tried = 24 + 4 * Math.max(0, doors - 1) + 2 * teams;
+  const kinds = 6 + (doors > 1 ? 4 : 0) + teams;
+  return tried + kinds * n;
+}
+
 const scenarioGiven = (a, problems) => {
   if (a.scenario === undefined && a.path === undefined) problems.push('Give `scenario` (an object) or `path` (a .json file).');
   else if (a.scenario !== undefined && a.path !== undefined) problems.push('Give `scenario` or `path`, not both: which one to run would be a guess.');
@@ -815,6 +893,13 @@ const RANGES = {
     },
   ],
   diff_scenarios: [scenarioRefs(['before', 'after'])],
+  merge_scenarios: [scenarioRefs(['base', 'ours', 'theirs'])],
+  compose_scenario: [
+    (a, problems) => {
+      if (a.site === undefined && a.sitePath === undefined) problems.push('Give `site` (an object) or `sitePath` (a .json file).');
+      else if (a.site !== undefined && a.sitePath !== undefined) problems.push('Give `site` or `sitePath`, not both.');
+    },
+  ],
   check_scenario: [scenarioGiven, operationsOnce, positive('duration'), capDuration()],
   prove_scenario: [scenarioGiven, operationsOnce, positive('duration'), capDuration(), nonNegative('warmup'), warmupBeforeEnd, capSeeds, distinctSeeds],
   size_line: [],
@@ -835,6 +920,30 @@ const RANGES = {
     (a, problems) => {
       if (a.energy !== undefined && a.energyPath !== undefined) problems.push('Give `energy` or `energyPath`, not both.');
     },
+  ],
+  delay_impact: [
+    scenarioGiven,
+    operationsOnce,
+    (a, problems) => {
+      if (a.operations === undefined && a.operationsPath === undefined) problems.push('Give `operations` or `operationsPath`: the booked trucks are in it.');
+      if ((a.delay === undefined) === (a.arrives === undefined)) problems.push('Give `delay` (seconds later than it would have come) or `arrives` (when it comes), one of them.');
+      if (Array.isArray(a.seeds) && a.seeds.length < 2) problems.push('seeds: give at least 2; one pair of runs says nothing about chance');
+    },
+    nonNegative('delay'),
+    atMost('delay', LIMITS.duration, 's', 'OPENFLOW3D_MCP_MAX_DURATION'),
+    nonNegative('arrives'),
+    atMost('arrives', LIMITS.duration, 's', 'OPENFLOW3D_MCP_MAX_DURATION'),
+    capSeeds,
+    distinctSeeds,
+    // Two runs a seed, and for a fix: one run for each change tried, and each seed for the best of each kind.
+    (a, problems) => {
+      const n = Array.isArray(a.seeds) ? a.seeds.length : 10;
+      const runs = 2 * n + (a.fixes === false ? 0 : delayFixRuns(a, n));
+      if (runs > LIMITS.runs) problems.push(`seeds: ${n} seeds take up to ${runs} runs, over this server's limit of ${LIMITS.runs} runs per call (give fewer seeds, fixes: false, or set OPENFLOW3D_MCP_MAX_RUNS)`);
+    },
+    positive('duration'),
+    capDuration(),
+    nonNegative('top'),
   ],
   explain_bottleneck: [scenarioGiven, operationsOnce, positive('duration'), capDuration(), nonNegative('warmup'), warmupBeforeEnd, positive('interval')],
   kpi_series: [scenarioGiven, operationsOnce, positive('duration'), capDuration(), positive('every')],
@@ -1114,6 +1223,24 @@ const toolHandlers = {
     // An object, as MCP structuredContent must be (the list is under `policies`).
     return { ...(a.kind ? { kind: a.kind } : {}), policies: policyNames(a.kind) };
   },
+  compose_scenario: (a) => {
+    const site = a.sitePath !== undefined ? readComposeFile(a.sitePath, 'site') : a.site;
+    // Fragment files: beside the site file, or under the working folder for a site given inline.
+    const from = a.sitePath !== undefined ? dirname(a.sitePath) : '.';
+    const load = (ref) => readComposeFile(join(from, ref), 'fragment');
+    try {
+      const scenario = composeScenario(site, { load });
+      return { nodes: scenario.nodes.length, scenario };
+    } catch (e) {
+      if (e instanceof ComposeError) throw new Error(`The site can't be composed:\n${e.issues.map((i) => `${i.path}: ${i.message}`).join('\n')}`);
+      throw e;
+    }
+  },
+  merge_scenarios: (a) => {
+    const side = (x) => (x.path !== undefined ? load({ path: x.path }) : x.scenario !== undefined ? x.scenario : x);
+    const r = mergeScenarios(side(a.base), side(a.ours), side(a.theirs), { prefer: a.prefer });
+    return { clean: r.clean, conflicts: r.conflicts, merged: r.merged, issues: r.issues };
+  },
   diff_scenarios: (a) => {
     // Both sides are checked as scenarios first: the diff of anything else
     // (a .json file under the working directory that is not a scenario) is refused, never returned.
@@ -1326,13 +1453,17 @@ const toolHandlers = {
     } catch (e) {
       throw e instanceof EnergyModelError ? named(e, a.energyPath === undefined ? 'energy' : `energyPath "${a.energyPath}"`) : e;
     }
+    const duration = endOf(a.duration, spec);
+    // As the command line says: a run shorter than half a step measures nothing.
+    const dt = spec.dt ?? 0.02;
+    if (Math.round(duration / dt) < 1) throw new Error(`duration: ${duration} s is less than half a step (dt ${dt} s): nothing would run`);
     let r;
     try {
       r = energyOfScenario(spec, {
         ...energy,
         ...(operations !== undefined && { operations }),
         ...(a.seed !== undefined && { seed: a.seed }),
-        duration: endOf(a.duration, spec),
+        duration,
         ...(a.carbon !== undefined && { carbon: a.carbon }),
         ...(a.price !== undefined && { price: a.price }),
       });
@@ -1342,10 +1473,13 @@ const toolHandlers = {
     const rep = r.report;
     const top = [...rep.equipment].sort((x, y) => y.kWh - x.kWh || (x.id < y.id ? -1 : 1)).slice(0, a.top ?? 10);
     const roundAll = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, typeof v === 'number' ? round(v) : v]));
+    const streams = spec.streams ?? 'separate';
     return {
       scenario: r.scenario,
       seed: r.seed,
       simulated: r.duration,
+      streams,
+      [RUN]: { seed: r.seed, duration: r.duration, streams },
       kWh: round(rep.kWh),
       byKind: roundAll(rep.byKind),
       byState: roundAll(rep.byState),
@@ -1365,6 +1499,44 @@ const toolHandlers = {
       defaults: rep.defaults,
       ...(rep.defaults.length && { note: `Generic default figures were used for: ${rep.defaults.join(', ')}. They are assumptions, not measurements: give your own figures in \`energy\` for figures to rely on.` }),
       kpis: roundAll(r.kpis),
+    };
+  },
+  delay_impact: (a) => {
+    const operations = loadOperations(a);
+    const spec = checked(load(a), undefined, operations);
+    const duration = endOf(a.duration, spec);
+    const r = delayImpact(spec, operations, {
+      truck: a.truck,
+      ...(a.delay !== undefined ? { delay: a.delay } : { arrives: a.arrives }),
+      ...(a.seeds !== undefined && { seeds: a.seeds }),
+      duration,
+      fixes: a.fixes !== false,
+    });
+    const top = a.top ?? 20;
+    const sum = (s) => ({ mean: round(s.mean), half: Number.isFinite(s.half) ? round(s.half) : null });
+    const pair = (d) => ({ before: round(d.base.mean), after: round(d.variant.mean), diff: sum(d.diff), significant: d.significant });
+    const ba = (x) => ({ before: round(x.before.mean), after: round(x.after.mean), diff: sum(x.diff) });
+    const ch = (c) => ({ share: round(c.share), low: round(c.low), high: round(c.high) });
+    const cut = (list, name) => (list.length > top ? { [name]: list.slice(0, top), [`${name}More`]: list.length - top } : { [name]: list });
+    const used = { seeds: r.seeds, duration: r.duration, streams: 'separate' };
+    return {
+      truck: r.truck,
+      change: r.change,
+      ...used,
+      summary: r.summary,
+      delayed: { ...r.delayed, arrived: ba(r.delayed.arrived), left: ba(r.delayed.left), late: { before: ch(r.delayed.late.before), after: ch(r.delayed.late.after) } },
+      doors: r.doors.map((d) => ({ door: d.door, busy: pair(d.busy), delayed: d.delayed })),
+      ...cut(r.waited.map((w) => ({ ...w, before: { runs: w.before.runs, mean: round(w.before.mean) }, after: { runs: w.after.runs, mean: round(w.after.mean) } })), 'waited'),
+      teams: r.teams.map((t) => ({ team: t.team, kind: t.kind, wait: pair(t.wait) })),
+      ...(r.orders && { orders: { late: pair(r.orders.late), lines: pair(r.orders.lines), missed: pair(r.orders.missed), ...cut(r.orders.slipped, 'slipped') } }),
+      ...cut(r.departures.map((d) => ({ ...d, left: ba(d.left), late: { before: ch(d.late.before), after: ch(d.late.after) } })), 'departures'),
+      pushed: r.pushed,
+      chain: r.chain.map((c) => ({ ...c, later: round(c.later) })),
+      ...(r.fix && { fix: r.fix }),
+      fixes: r.fixes,
+      tried: r.tried.length,
+      note: 'Figures are from simulated runs of the files given, not measured at a real site.',
+      [RUN]: used,
     };
   },
   agent_step: (a) => {
@@ -1426,6 +1598,15 @@ export function provenance(name, args) {
   } else if (name === 'diff_scenarios') {
     const one = (x) => (x && typeof x === 'object' && x.path !== undefined ? scenarioHash({ path: x.path }) : x && typeof x === 'object' && x.scenario !== undefined ? scenarioHash({ scenario: x.scenario }) : hashOf(x));
     p.scenarioHashes = { before: one(args.before), after: one(args.after) };
+  } else if (name === 'merge_scenarios') {
+    const one = (x) => (x && typeof x === 'object' && x.path !== undefined ? scenarioHash({ path: x.path }) : x && typeof x === 'object' && x.scenario !== undefined ? scenarioHash({ scenario: x.scenario }) : hashOf(x));
+    p.scenarioHashes = { base: one(args.base), ours: one(args.ours), theirs: one(args.theirs) };
+  } else if (name === 'compose_scenario') {
+    try {
+      p.siteHash = hashOf(args.sitePath !== undefined ? readComposeFile(args.sitePath, 'site') : args.site);
+    } catch {
+      p.siteHash = null;
+    }
   } else if (args.scenario !== undefined || args.path !== undefined) p.scenarioHash = scenarioHash(args);
   return p;
 }

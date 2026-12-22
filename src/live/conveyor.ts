@@ -131,7 +131,7 @@ export interface LiveConveyorOptions {
   drift?: ShadowOptions;
   /** Shadow: the plant's counter values at the forecast's start. Default: the first value heard for each counter. */
   driftStart?: Record<string, number>;
-  /** Seconds without a message before a source is stale; a stale source's zones and faults are not compared. Default 30. */
+  /** Seconds without a message before a source is stale; a stale source raises no new zone or fault alarms (one already raised stays open until the plant or the model changes). Default 30. */
   staleAfter?: number;
   /** Most sources heard from at once; a message from one more is dropped. Default 64. */
   maxSources?: number;
@@ -417,6 +417,10 @@ export class LiveConveyor {
         return this.onDecision(m, r);
       case 'counter': {
         const name = r.counter as string;
+        const prev = this.counterMap.get(name);
+        const base = this.driftBase.get(name);
+        // A fall is the plant's counter being reset (to 0): count on from where it was.
+        if (prev !== undefined && base !== undefined && (m.value as number) < prev) this.driftBase.set(name, base - prev);
         this.counterMap.set(name, m.value as number);
         if (!this.driftBase.has(name)) this.driftBase.set(name, this.driftStart[name] ?? (m.value as number));
         return 'applied';
@@ -574,7 +578,8 @@ export class LiveConveyor {
       load.dest = exit.id;
       return 'applied';
     }
-    if (load.holder === node) {
+    // On the diverter, or still on a belt that leads to it (the model behind the plant): it takes this exit when it gets there.
+    if (load.holder === node || (load.holder instanceof Track && this.upstream(node).has(load.holder))) {
       this.force(node, plantId, exit);
       return 'applied';
     }
@@ -588,6 +593,18 @@ export class LiveConveyor {
       }
     }
     return 'applied';
+  }
+
+  /** The belts that lead to `track`, however many merges back. */
+  private upstream(track: Track): Set<Track> {
+    const seen = new Set<Track>();
+    const todo = [...track.feeders];
+    for (let t = todo.pop(); t; t = todo.pop())
+      if (t !== track && !seen.has(t)) {
+        seen.add(t);
+        todo.push(...t.feeders);
+      }
+    return seen;
   }
 
   /** Send the load with this plant id to `exit` when it reaches the end of `track`. */
@@ -823,8 +840,11 @@ export class LiveConveyor {
     const f = failures(this.sim);
     const tol = this.opts.tolerance;
     const seen = new Set<string>();
+    // A stale source raises nothing new, but an alarm it already has stays open until the plant or the model changes.
+    const quiet = (source: string, key: string) => this.stale(source) && !this.mismatch.get(key)?.alarm;
     for (const z of this.zoneMap.values()) {
-      if (this.stale(z.source)) continue;
+      const key = `zone:${z.node}@${z.at}`;
+      if (quiet(z.source, key)) continue;
       let track: Track;
       try {
         track = this.sim.node(z.node) as Track;
@@ -833,8 +853,8 @@ export class LiveConveyor {
       }
       const model = track.loads.some((l) => Math.abs(l.s - z.at) <= z.zone / 2 + l.length / 2 + tol);
       if (model === z.occupied) continue;
-      const key = `zone:${z.node}@${z.at}`;
       seen.add(key);
+      if (this.stale(z.source)) continue;
       const side = z.occupied ? 'plant-only' : 'model-only';
       const where = `${z.tag ? `${z.tag} (` : ''}${z.node} at ${z.at} m${z.tag ? ')' : ''}`;
       this.mismatchFor(key, now, Math.max(z.since, after), this.opts.zoneAfter, (since) => ({
@@ -849,14 +869,15 @@ export class LiveConveyor {
       }));
     }
     for (const e of this.equipmentMap.values()) {
-      if (this.stale(e.source)) continue;
+      const key = `fault:${e.target}`;
+      if (quiet(e.source, key)) continue;
       const plant = e.state === 'faulted' || e.state === 'off';
       const model = f.isDown(e.target);
       if (plant === model) continue;
       // Stopped equipment is neither faulted nor running: don't compare it.
       if (!plant && e.state === 'stopped') continue;
-      const key = `fault:${e.target}`;
       seen.add(key);
+      if (this.stale(e.source)) continue;
       const side = plant ? 'plant-only' : 'model-only';
       this.mismatchFor(key, now, Math.max(e.since, after), this.opts.faultAfter, (since) => ({
         t: now,

@@ -5,7 +5,7 @@
 import { Simulation } from '../core/simulation.js';
 import { buildScenario } from '../scenario/build.js';
 import { ScenarioError } from '../scenario/error.js';
-import type { NodeSpec, ScenarioSpec, Segment } from '../scenario/spec.js';
+import type { NodeSpec, ScenarioSpec, Segment, TrackSpec } from '../scenario/spec.js';
 import { validateScenario } from '../scenario/validate.js';
 import { type Edit, applyEdit } from './edits.js';
 import { type FieldSpec, fieldsFor } from './fields.js';
@@ -158,7 +158,7 @@ export class LayoutModel {
   private doc: ScenarioSpec;
   private past: Entry[] = [];
   private future: Entry[] = [];
-  private gesture: { label: string; edits: Edit[]; before: ScenarioSpec; selBefore: string | null } | null = null;
+  private gesture: { label: string; edits: Edit[]; before: ScenarioSpec; selBefore: string | null; join?: { key: string; undo: Edit } } | null = null;
   private sel: string | null = null;
   private gridValue: number;
   private snapValue: boolean;
@@ -368,7 +368,11 @@ export class LayoutModel {
     return true;
   }
 
-  /** The steps made so far (oldest first), as labels and edits. Replaying them on the loaded scenario gives the current one. */
+  /**
+   * The steps made so far (oldest first), as labels and edits. Replaying them
+   * on the loaded scenario gives the current one, as long as no more than
+   * `historyLimit` steps were made: older ones are dropped.
+   */
   get history(): readonly HistoryEntry[] {
     return this.past.map((e) => ({ label: e.label, edits: e.edits }));
   }
@@ -505,23 +509,45 @@ export class LayoutModel {
    * it can join) or the grid, and joins what it snapped to (end onto a
    * track's start or a station's or sink's in; start onto a track's end or a
    * station's out). Inside a `begin` … `commit` step, call it on every
-   * pointer move; it returns where it snapped.
+   * pointer move; it returns where it snapped. A join made earlier in the
+   * step is taken back when the end moves off that port, so only where the
+   * end is dropped counts.
    */
   dragEnd(id: string, end: 'start' | 'end', to: XZ, opts: { connect?: boolean } = {}): SnapResult {
     const n = this.need('dragEnd', id);
     if (n.type !== 'track') throw new Error(`dragEnd: "${id}" is a ${n.type}; only a track has ends to drag`);
     const s = this.snapTo(to, { ports: end === 'end' ? ['start', 'in'] : ['end', 'out'], exclude: id });
-    const edits: Edit[] = [{ op: 'moveEnd', id, end, to: s.point }];
-    if (s.target && opts.connect !== false) {
-      const t = s.target;
-      if (end === 'end' && !(n.exits ?? []).includes(t.id)) edits.push({ op: 'connect', from: id, to: t.id });
+    const edits: Edit[] = [];
+    const g = this.gesture;
+    const key = s.target && opts.connect !== false ? `${end} ${s.target.id}` : null;
+    let doc = this.doc;
+    const kept = g?.join?.key === key ? g.join : undefined;
+    if (g?.join && !kept) {
+      edits.push(g.join.undo);
+      doc = applyEdit(doc, g.join.undo);
+    }
+    edits.push({ op: 'moveEnd', id, end, to: s.point });
+    let join: { key: string; undo: Edit } | undefined;
+    if (key) {
+      const t = s.target!;
+      const self = doc.nodes.find((x) => x.id === id) as TrackSpec;
+      if (end === 'end' && !(self.exits ?? []).includes(t.id)) {
+        edits.push({ op: 'connect', from: id, to: t.id });
+        join = { key, undo: { op: 'set', id, key: 'exits', value: self.exits } };
+      }
       if (end === 'start') {
-        const from = this.node(t.id);
-        const already = from?.type === 'track' ? (from.exits ?? []).includes(id) : (from as { output?: string } | undefined)?.output === id;
-        if (!already) edits.push({ op: 'connect', from: t.id, to: id });
+        const from = doc.nodes.find((x) => x.id === t.id);
+        const field = from?.type === 'track' ? 'exits' : 'output';
+        const cur = (from as Record<string, unknown> | undefined)?.[field];
+        const already = Array.isArray(cur) ? cur.includes(id) : cur === id;
+        if (!already) {
+          edits.push({ op: 'connect', from: t.id, to: id });
+          join = { key, undo: { op: 'set', id: t.id, key: field, value: cur } };
+        }
       }
     }
     this.apply(edits, `Move an end of ${id}`);
+    if (g && this.gesture === g) g.join = join ?? kept;
     return s;
   }
 

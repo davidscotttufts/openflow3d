@@ -17,6 +17,13 @@ export interface TruckAppointment {
   late?: Dist;
   /** Chance that it never comes, 0 to 1. Default 0. */
   noShow?: number;
+  /**
+   * Seconds it comes after it would have, on top of `late`: a hold-up on the
+   * road that is known of. Its booking and `leaveBy` stay, so it counts as late
+   * if it leaves after them. Its luck is the same: a truck that would not have
+   * come still doesn't. Default 0.
+   */
+  delay?: number;
   /** Inbound: loads it brings. Outbound: loads it leaves with. Default and most: the dock's `capacity`. */
   loads?: number;
   /** At a "both" door: loads it leaves with once it is unloaded. Default and most: the dock's `capacity`. */
@@ -126,10 +133,11 @@ export function checkAppointments(sim: Simulation, owner: string, id: string, li
   (list as readonly TruckAppointment[]).forEach((a, i) => {
     const f = `appointments[${i}]`;
     if (a === null || typeof a !== 'object' || Array.isArray(a)) throw new TypeError(`"${id}": ${f} must be { at, ... } (got ${JSON.stringify(a)})`);
-    warnUnknownKeys((m) => sim.warn(m), `${owner} ${f}`, a, ['id', 'at', 'late', 'noShow', 'loads', 'load', 'make', 'leaveBy', 'takes', 'direction', 'news', ...(yard ? ['doors'] : [])]);
+    warnUnknownKeys((m) => sim.warn(m), `${owner} ${f}`, a, ['id', 'at', 'late', 'noShow', 'delay', 'loads', 'load', 'make', 'leaveBy', 'takes', 'direction', 'news', ...(yard ? ['doors'] : [])]);
     if (a.at === undefined) throw new TypeError(`"${id}": ${f}.at is required (the booked time in seconds)`);
     assertNonNegative(id, `${f}.at`, a.at);
     assertNonNegative(id, `${f}.leaveBy`, a.leaveBy);
+    assertNonNegative(id, `${f}.delay`, a.delay);
     if (a.leaveBy !== undefined && a.leaveBy <= a.at) throw new RangeError(`"${id}": ${f}.leaveBy must be after at (got ${a.leaveBy} for ${a.at})`);
     if (a.noShow !== undefined && !(a.noShow >= 0 && a.noShow <= 1)) throw new RangeError(`"${id}": ${f}.noShow must be a number from 0 to 1 (got ${a.noShow})`);
     assertInteger(id, `${f}.loads`, a.loads);
@@ -206,14 +214,16 @@ export function bookTrucks(sim: Simulation, rng: Rng, id: string, list: readonly
       // Both drawn for every truck that has them, so one truck's luck doesn't move the next one's.
       const never = a.noShow !== undefined && luck.next() < a.noShow;
       const late = a.late === undefined ? 0 : sample(a.late, luck);
-      return never ? [a.at, missing] : [a.at + late, arrive];
+      return never ? [a.at, missing] : [a.at + late + (a.delay ?? 0), arrive];
     };
     if (!news) return void sim.atDrawn(draw);
     // Not here by `notBy`: its luck is drawn then, given that. That it never comes shows only later.
     const soon = news.notBy + sim.dt;
     const own = new Rng(news.seed);
-    let canStillCome = a.at > soon;
-    for (let n = 0; n < 1000 && !canStillCome && a.late !== undefined; n++) canStillCome = a.at + sample(a.late, own) > soon;
+    // A known delay counts as well as the luck: a truck 50 min late on purpose can still come.
+    const due = a.at + (a.delay ?? 0);
+    let canStillCome = due > soon;
+    for (let n = 0; n < 1000 && !canStillCome && a.late !== undefined; n++) canStillCome = due + sample(a.late, own) > soon;
     sim.at(news.notBy, () => {
       sim.atDrawn(() => {
         // Later than its booking allows for: it isn't coming, if that can be; else it comes any moment now.

@@ -91,8 +91,12 @@ export class FakeFrame {
 }
 
 export class FakeSession extends Events {
-  /** The head in the root space. Default: standing at the origin, 1.6 m, looking along −z. */
-  head = new Matrix4().makeTranslation(0, 1.6, 0);
+  /**
+   * The head in the root space, looking along −z. Default: standing at the
+   * origin, 1.6 m up; on a device with only a 'local' space (no floor level),
+   * at that space's origin, as a 'local' origin is where the head starts.
+   */
+  head: Matrix4;
   /** Where hit testing meets a surface (AR), in the root space; null: nothing. */
   hit: Matrix4 | null = null;
   readonly projection = new PerspectiveCamera(90, 1, 0.05, 2000).projectionMatrix;
@@ -112,6 +116,7 @@ export class FakeSession extends Events {
     readonly spaces: readonly string[],
   ) {
     super();
+    this.head = spaces.includes('local-floor') ? new Matrix4().makeTranslation(0, 1.6, 0) : new Matrix4();
   }
 
   requestAnimationFrame(fn: (t: number, f: FakeFrame) => void): number {
@@ -175,6 +180,8 @@ export class FakeXRSystem {
   }
   async requestSession(mode: string, init?: unknown): Promise<FakeSession> {
     if (!this.modes.includes(mode)) throw Object.assign(new Error(`${mode} not supported`), { name: 'NotSupportedError' });
+    // As the WebXR spec says: one immersive session at a time.
+    if (this.sessions.some((x) => !x.ended)) throw Object.assign(new Error('an immersive session is already active'), { name: 'InvalidStateError' });
     const s = new FakeSession(mode, init, this.spaces);
     this.sessions.push(s);
     return s;
