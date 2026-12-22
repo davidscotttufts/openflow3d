@@ -35,6 +35,7 @@ import { optimizeSite, sweepSite } from '../dist/operations/sweep-site.js';
 import { delayImpact } from '../dist/operations/delay-impact.js';
 import { operationsJsonSchema } from '../dist/operations/schema.js';
 import { validateOperations } from '../dist/operations/validate.js';
+import { checkStockScan } from '../dist/operations/stock-scan.js';
 import { LINK_LIMITS, LinkError, sceneLink } from '../dist/standalone/link.js';
 import { buildScenePage } from './build-scene.mjs';
 import { EnergyModelError, energyOfScenario, energyOptionsFromFile } from '../dist/energy/index.js';
@@ -479,6 +480,26 @@ export const TOOLS = [
         cameras: { type: 'object', description: 'The cameras file beside the scenario (openflow3d/cameras, `cameras: 1`). Give this or `camerasPath`, not both.' },
         camerasPath: { type: 'string', description: "Path to a cameras .json file under this server's working folder. Give this or `cameras`, not both." },
         ...CAMERA_COVERAGE_TOOL.parameters.properties,
+      },
+    },
+  },
+  {
+    name: 'stock_scan',
+    description:
+      "An inventory scan export (from a scanning robot, a drone, an RFID portal or a handheld count) against the book stock of the site's storage aisles, place by place. Each place is one of: match, missing, unexpected, wrong-item, quantity-mismatch, empty-but-booked, occupied-but-empty, low-confidence (count it again) or not-scanned. Gives the counts, location, item and unit accuracy (definitions in docs/stock-scan.md), the places to look at most serious first, and every row of the export that was not used with its line. The `map` says the export's columns, its location pattern (such as {aisle}-{bay}-{level}-{position}), dates and confidence. The book is the simulated site's stock at `now` (default 0), or `book`, a warehouse system's export. Image references are kept as text, never fetched.",
+    inputSchema: {
+      type: 'object',
+      required: ['scan'],
+      properties: {
+        ...scenarioArg,
+        ...operationsArg,
+        scan: { type: 'string', description: 'The scan export itself, as CSV or JSON text.' },
+        map: { type: 'object', description: 'The scan map (docs/stock-scan.md): { fields, location: { pattern, aisles, first, positions, sides }, dates: { dayFirst, zone }, minConfidence, empty, noRead, coverage, rescan, book }. Default: columns by their usual names and the pattern {aisle}-{bay}-{level}-{position}.' },
+        book: { type: 'string', description: "A warehouse system's stock export (CSV or JSON text) to compare with, in place of the simulated site's stock." },
+        now: { type: 'number', description: 'Second of simulated time at which the site\'s stock is the book. Default 0 (the stock it starts with).' },
+        seed: runArgs.seed,
+        minConfidence: { type: 'number', description: "Readings with less confidence than this (0 to 1) aren't trusted. Over the map's." },
+        top: { type: 'integer', description: 'Most places to look at, and rows not used, to list. Default 25.' },
       },
     },
   },
@@ -966,6 +987,16 @@ const RANGES = {
     nonNegative('top'),
     (a, problems) => {
       if (a.energy !== undefined && a.energyPath !== undefined) problems.push('Give `energy` or `energyPath`, not both.');
+    },
+  ],
+  stock_scan: [
+    scenarioGiven,
+    operationsOnce,
+    nonNegative('now'),
+    atMost('now', LIMITS.duration, 's', 'OPENFLOW3D_MCP_MAX_DURATION'),
+    nonNegative('top'),
+    (a, problems) => {
+      if (a.minConfidence !== undefined && !(a.minConfidence >= 0 && a.minConfidence <= 1)) problems.push(`minConfidence: must be from 0 to 1, got ${a.minConfidence}`);
     },
   ],
   delay_impact: [
@@ -1576,6 +1607,34 @@ const toolHandlers = {
       defaults: rep.defaults,
       ...(rep.defaults.length && { note: `Generic default figures were used for: ${rep.defaults.join(', ')}. They are assumptions, not measurements: give your own figures in \`energy\` for figures to rely on.` }),
       kpis: roundAll(r.kpis),
+    };
+  },
+  stock_scan: (a) => {
+    const operations = loadOperations(a) ?? { operations: 1 };
+    const spec = checked(load(a), undefined, operations);
+    const now = a.now ?? 0;
+    const sim = new Simulation({ seed: a.seed ?? spec.seed, dt: spec.dt, streams: spec.streams });
+    const site = buildOperations(sim, spec, operations);
+    if (now > 0) sim.run(now);
+    const r = checkStockScan(site, a.scan, { ...(a.map !== undefined && { map: a.map }), ...(a.book !== undefined && { book: a.book }), ...(a.minConfidence !== undefined && { minConfidence: a.minConfidence }) });
+    const top = a.top ?? 25;
+    const share = (x) => (x === null ? null : round(x));
+    const place = (l) => ({ location: l.location, aisle: l.aisle, slot: l.slot, status: l.status, text: l.text, items: l.items, ...(l.confidence !== undefined && { confidence: l.confidence }), ...(l.time !== undefined && { time: l.time }), ...(l.images.length && { images: l.images }), ...(l.lpnDiffers && { lpnDiffers: true }), lines: l.lines });
+    return {
+      book: a.book === undefined ? { source: 'site', now, seed: sim.seed } : { source: 'book' },
+      readings: r.readings,
+      ...(r.from !== undefined && { from: r.from, to: r.to }),
+      aisles: r.aisles.map((x) => x.id),
+      notScanned: r.notScanned,
+      counts: r.counts,
+      accuracy: { locations: { ...r.accuracy.locations, share: share(r.accuracy.locations.share) }, items: { ...r.accuracy.items, share: share(r.accuracy.items.share) }, units: { ...r.accuracy.units, share: share(r.accuracy.units.share) } },
+      minConfidence: r.minConfidence,
+      coverage: r.coverage,
+      exceptions: r.exceptions.slice(0, top).map(place),
+      exceptionCount: r.exceptions.length,
+      issues: r.issues.slice(0, top),
+      issueCount: r.issues.length,
+      [RUN]: { seed: sim.seed, duration: now, streams: spec.streams ?? 'separate' },
     };
   },
   delay_impact: (a) => {

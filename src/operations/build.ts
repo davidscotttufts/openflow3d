@@ -22,6 +22,7 @@ import { ManagedFleet } from './managed-fleet.js';
 import { PickArea } from './pick-area.js';
 import { ShipPlan } from './ship-plan.js';
 import type { AppointmentSpec, OperationsSpec } from './spec.js';
+import type { StockStart } from './stock-scan.js';
 import type { TruckAppointment, TruckNews } from './truck.js';
 import { assertOperations } from './validate.js';
 import { TruckYard } from './yard.js';
@@ -40,6 +41,8 @@ export interface BuiltOperations extends BuiltScenario {
   activities?: ActivityLog;
   /** With the option `floor`: where people and vehicles went. */
   floor?: FloorLog;
+  /** With the option `startStock`: the run began from that stock, not the scenario's. Show `label` with it. */
+  startStock?: { label: string; aisles: string[]; loads: number };
 }
 
 /** Options for `buildOperations`. */
@@ -48,6 +51,12 @@ export interface OperationsBuildOptions extends BuildOptions {
   activities?: boolean | RecordActivitiesOptions;
   /** Keep count of where people and vehicles go, as `recordFloor` does; the result has it as `floor`. Default false. */
   floor?: boolean | RecordFloorOptions;
+  /**
+   * Begin with this stock in the aisles it names, in place of their `fill`
+   * (`adoptScan` makes one from an inventory scan): a what-if, labelled as such
+   * in the result's `startStock`. Default: the scenario's stock.
+   */
+  startStock?: StockStart;
   /** What is really known of each booked truck (`truckNews`). @internal */
   news?: (at: string, id: string) => TruckNews | undefined;
 }
@@ -62,10 +71,17 @@ const booked = (list: AppointmentSpec[] | undefined, sim: Simulation, at: string
  */
 export function buildOperations(sim: Simulation, scenario: unknown, operations: unknown, options: OperationsBuildOptions = {}): BuiltOperations {
   const ops = assertOperations(operations, scenario);
+  const start = options.startStock === undefined ? undefined : checkStart(options.startStock, scenario as ScenarioSpec);
   const inYard = new Set((ops.yards ?? []).flatMap((y) => y.doors));
   const doors: DockDoor[] = [];
   const fleets: ManagedFleet[] = [];
-  const built = buildScenario(sim, scenario, {
+  // The aisles started from other stock aren't filled first.
+  const spec0 = scenario as ScenarioSpec;
+  const built = buildScenario(sim, start ? { ...spec0, nodes: spec0.nodes.map((n) => {
+          if (n.type !== 'aisle' || !Object.hasOwn(start.aisles, n.id)) return n;
+          const { fill: _, ...rest } = n;
+          return rest;
+        }) } : scenario, {
     ...options,
     dock: (s, o): TruckDock | undefined => {
       const own = options.dock?.(s, o);
@@ -101,6 +117,22 @@ export function buildOperations(sim: Simulation, scenario: unknown, operations: 
       throw e instanceof ScenarioError ? e : new ScenarioError([{ path, message: e instanceof Error ? e.message : String(e) }]);
     }
   };
+  if (start)
+    for (const [id, list] of Object.entries(start.aisles)) {
+      const aisle = node(id) as StorageAisle;
+      const n = spec0.nodes.find((x) => x.id === id);
+      const base = loadInit(n?.type === 'aisle' ? n.fill?.load : undefined);
+      list.forEach((l, i) =>
+        at(`startStock.aisles.${id}[${i}]`, () => {
+          assertKnownKeys(l, ['slot', 'sku', 'quantity', 'lpn'], 'startStock', 'key');
+          if (typeof l.sku !== 'string' || !l.sku || (l.quantity !== undefined && !(l.quantity >= 0 && l.quantity < Infinity)) || (l.lpn !== undefined && typeof l.lpn !== 'string')) throw new Error('must be { slot, sku, quantity?, lpn? }: an item as text, a quantity of 0 or more');
+          const data: Record<string, unknown> = { ...base.data, sku: l.sku };
+          if (l.quantity !== undefined && l.quantity !== 1) data.quantity = l.quantity;
+          if (l.lpn !== undefined) data.lpn = l.lpn;
+          aisle.place(sim.createLoad({ kind: 'tote', ...base, data }), l.slot);
+        }),
+      );
+    }
   for (const f of fleets) {
     const d = ops.fleets![f.id]!.drivers;
     if (d) f.drivers = { crew: node(d.crew) as Crew, needs: d.crewSkill, priority: d.crewPriority, boardTime: d.boardTime };
@@ -198,26 +230,44 @@ export function buildOperations(sim: Simulation, scenario: unknown, operations: 
     shipping,
     ...(activities && { activities: recordActivities(sim, activities === true ? {} : activities) }),
     ...(floor && { floor: recordFloor(sim, { crews: all.filter((n): n is Crew => n instanceof Crew), fleets: all.filter((n): n is Fleet => n instanceof Fleet) }, floor === true ? {} : floor) }),
+    ...(start && { startStock: { label: start.label, aisles: Object.keys(start.aisles), loads: Object.values(start.aisles).reduce((n, l) => n + l.length, 0) } }),
   };
 }
 
+/** The option startStock, checked against the scenario; each load is checked as it is put in its place. */
+function checkStart(s: StockStart, spec: ScenarioSpec): StockStart {
+  const bad = (path: string, message: string) => {
+    throw new ScenarioError([{ path: `startStock${path}`, message }]);
+  };
+  if (!s || typeof s !== 'object' || Array.isArray(s)) bad('', 'must be { label, aisles } (adoptScan gives one)');
+  assertKnownKeys(s, ['label', 'aisles'], 'startStock', 'key');
+  if (typeof s.label !== 'string' || !s.label.trim()) bad('.label', 'must say where the stock came from, such as "What-if: stock as scanned"');
+  if (!s.aisles || typeof s.aisles !== 'object' || Array.isArray(s.aisles)) bad('.aisles', 'must be an object of aisle id → loads');
+  for (const [id, list] of Object.entries(s.aisles)) {
+    const n = spec.nodes.find((x) => x.id === id);
+    if (n?.type !== 'aisle') bad(`.aisles.${id}`, n ? `"${id}" is a ${n.type}, not a storage aisle` : `there is no node "${id}" in the scenario`);
+    if (!Array.isArray(list)) bad(`.aisles.${id}`, 'must be a list of { slot, sku, quantity?, lpn? }');
+  }
+  return s;
+}
+
 /** A seekable timeline of a scenario with its operations, as `scenarioTimeline` gives for a scenario alone. */
-export function operationsTimeline(scenario: unknown, operations: unknown, opts: TimelineOptions & Pick<OperationsBuildOptions, 'activities' | 'floor'> = {}): Timeline<BuiltOperations> {
+export function operationsTimeline(scenario: unknown, operations: unknown, opts: TimelineOptions & Pick<OperationsBuildOptions, 'activities' | 'floor' | 'startStock'> = {}): Timeline<BuiltOperations> {
   assertOperations(operations, scenario);
   const spec = scenario as ScenarioSpec;
-  const { activities, floor, ...rest } = opts;
-  return new Timeline((sim) => buildOperations(sim, spec, operations, { activities, floor }), { seed: spec.seed, dt: spec.dt, streams: spec.streams, ...rest });
+  const { activities, floor, startStock, ...rest } = opts;
+  return new Timeline((sim) => buildOperations(sim, spec, operations, { activities, floor, ...(startStock !== undefined && { startStock }) }), { seed: spec.seed, dt: spec.dt, streams: spec.streams, ...rest });
 }
 
 /** Build and run a scenario with its operations, headless, as `runScenario` does for a scenario alone. */
-export function runOperations(scenario: unknown, operations: unknown, opts: SimulationOptions & Pick<OperationsBuildOptions, 'activities' | 'floor'> & { duration?: number } = {}): { sim: Simulation; built: BuiltOperations } {
-  assertKnownKeys(opts, [...SIM_OPTIONS, 'duration', 'activities', 'floor'], 'runOperations');
+export function runOperations(scenario: unknown, operations: unknown, opts: SimulationOptions & Pick<OperationsBuildOptions, 'activities' | 'floor' | 'startStock'> & { duration?: number } = {}): { sim: Simulation; built: BuiltOperations } {
+  assertKnownKeys(opts, [...SIM_OPTIONS, 'duration', 'activities', 'floor', 'startStock'], 'runOperations');
   checkDuration(opts?.duration, 'runOperations');
   assertOperations(operations, scenario);
   const spec = scenario as ScenarioSpec;
-  const { duration, activities, floor, ...simOpts } = opts;
+  const { duration, activities, floor, startStock, ...simOpts } = opts;
   const sim = new Simulation({ seed: spec.seed, dt: spec.dt, streams: spec.streams, ...simOpts });
-  const built = buildOperations(sim, spec, operations, { activities, floor });
+  const built = buildOperations(sim, spec, operations, { activities, floor, ...(startStock !== undefined && { startStock }) });
   sim.run(duration ?? spec.duration ?? 3600);
   return { sim, built };
 }

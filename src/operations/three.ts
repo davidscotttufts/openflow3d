@@ -137,3 +137,4 @@ export { FLOOR_HEAT_KINDS, floorHeat, type FloorHeat, type FloorHeatKind } from 
 export { EquipmentViewer, POINT_COLORS, equipmentModel, type EquipmentModelOptions, type EquipmentPoint, type EquipmentViewerOptions, type PointMark } from './equipment-viewer.js';
 export { follow, labelText, seeThrough, showPaths, taskLabels, type FollowOptions, type LabelText } from './follow.js';
 export { zoneNames, zonesOf, type Zone, type ZoneNamesOptions } from './zones.js';
+export { scanColors, scanMarkers, type ScanMarkers } from './scan-three.js';
