@@ -210,6 +210,67 @@ high-value decisions (which order to release, which task a supervisor takes
 next) rather than every vehicle move. Use agents with rule policies for the
 volume, and give a few agents a model.
 
+## A recorded run with a real model
+
+`examples/ai/llm-recorded` is one run in which a real language model makes
+decisions inside the simulation, recorded once and then replayed exactly in CI.
+The run is the example distribution centre
+(`examples/scenarios/distribution-centre.json`, seed 1) for two simulated hours.
+The model dispatches its two forklifts through a `DecisionDriver`: each time a
+load waits and a forklift is free, it chooses which forklift goes where, or to
+wait. The rest of the site follows the scenario's own rules. The run has
+about 110 decisions. A "wait" is asked again only after 30 simulated seconds
+(`reaskAfter`), and calls are capped at 80 per simulated hour and 120 in total
+(`maxCalls`, `--max-calls`).
+
+To record it (the owner does this once, with their own key):
+
+```bash
+npm run build
+ANTHROPIC_API_KEY=... node examples/ai/llm-recorded/record.mjs
+```
+
+- The model is `claude-haiku-5-5` unless you give `--model <id>`. The model id
+  is part of every cache key.
+- Before it starts, it prints the most the run can cost, and it refuses to
+  start above US$1. That figure is every allowed call at its largest: a prompt
+  of 6,000 characters (taken as 3,000 tokens; a longer prompt is not sent) and
+  1,024 output tokens. For `claude-haiku-5-5`, at the prices assumed in the
+  script (US$0.10 in and US$0.50 out per million tokens), that is US$0.097 for
+  120 calls. A real run uses far less: its prompts are about 700 characters
+  and its answers a few tokens. Check the prices before you record; for
+  another model, give them with `--price input,output`.
+- The key is read from `ANTHROPIC_API_KEY` only. It goes to the SDK client
+  (`@anthropic-ai/sdk`, a dev dependency) and nowhere else: it is never
+  printed or written to a file. The SDK does not retry on its own; a failed
+  call is retried once by the decider, and that retry counts as a call.
+- It writes `cache.json` (the decider's cache: every completion, by prompt)
+  and `run.json` (the KPIs, a digest of all the metrics, the decider's stats,
+  the model id, the engine's version and commit, the date and the tokens
+  used). Then it replays the run offline and checks that it repeats. Commit
+  both files. An existing recording is only overwritten with `--force`.
+
+To replay it:
+
+```bash
+node examples/ai/llm-recorded/replay.mjs
+```
+
+The replay runs the same model with `languageModelDecider({ cache, offline: true })`
+and a model that fails if it is ever called. Every answer comes from
+`cache.json`, and the decisions that fell back to the built-in rule when it was
+recorded fall back again. It exits 1 if a KPI, the metrics digest, the number
+of decisions, fallbacks or unusable answers differ, or if a model was called.
+`test/llm-recorded.test.ts` does the same check in CI. Until `cache.json` exists,
+that test is skipped, with a message saying how to record.
+
+`record.mjs --fake` records the same run with a deterministic local model (it
+sends the nearest free forklift to the load that has waited longest) instead of
+a real one: no key, no network, no cost. Use it to try the record and replay
+path. Delete its `cache.json` and `run.json` before a real recording, or pass
+`--force`. The test also records and replays with the fake model on every run, and
+checks that one changed answer in the cache makes the replay differ.
+
 ## Seeing agents in the 3D view
 
 `FlowView.setMarkers(fn)` pins text labels to points in the scene. It calls

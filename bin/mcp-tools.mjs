@@ -1,7 +1,7 @@
 // The openflow3d MCP tools: definitions and handlers, shared by the stdio
 // server (bin/openflow3d-mcp.mjs) and its worker threads for long runs.
 import { lstatSync, readFileSync, readdirSync, realpathSync, statSync } from 'node:fs';
-import { extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { isMainThread } from 'node:worker_threads';
 import {
   KpiRecorder,
@@ -38,6 +38,8 @@ import { validateOperations } from '../dist/operations/validate.js';
 import { LINK_LIMITS, LinkError, sceneLink } from '../dist/standalone/link.js';
 import { buildScenePage } from './build-scene.mjs';
 import { EnergyModelError, energyOfScenario, energyOptionsFromFile } from '../dist/energy/index.js';
+import { capacityCurve, capacityCurveFile } from '../dist/network/index.js';
+import { ComposeError, composeScenario, mergeScenarios } from '../dist/compose/index.js';
 
 /**
  * Most work one tool call may ask for. Each can be changed with an environment
@@ -407,6 +409,58 @@ export const TOOLS = [
       },
     },
   },
+  {
+    name: 'compose_scenario',
+    description:
+      'One ordinary scenario from a site file: scenario fragments with named ports (an in and an out track end), each placed with `at` and `rotate` under its own id prefix ("cell:pack") and joined port to port (schema/compose-v1.json, docs/compose.md). Use it to build a plant from repeated cells, then validate_scenario and check_scenario the result before quoting figures. Errors name the problem: an unknown fragment or port, ports that do not meet (gap or angle), ids used twice, fragments in a loop.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        site: { type: 'object', description: 'The site ({ compose: 1, kind: "site", fragments, use, connect, ... }). A fragment given as a file name is read under this server\'s working folder. Give this or `sitePath`, not both.' },
+        sitePath: { type: 'string', description: "Path to a site .json file under this server's working folder; its fragment files are read beside it. Give this or `site`, not both." },
+      },
+    },
+  },
+  {
+    name: 'merge_scenarios',
+    description:
+      'Merge two edits of one scenario (a three-way merge: the common ancestor `base`, `ours` and `theirs`), by id and field by field. Every conflict comes back with its JSON path and the three values, never settled quietly: without `prefer` a merge with conflicts has no `merged` scenario. `issues` lists what the validator finds in the merged scenario. Use it when two people changed one scenario.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        base: { type: 'object', description: 'The scenario both started from, or { path }.' },
+        ours: { type: 'object', description: 'One edit, or { path }.' },
+        theirs: { type: 'object', description: 'The other edit, or { path }.' },
+        prefer: { type: 'string', enum: ['ours', 'theirs'], description: 'Take this side where the two conflict; each conflict is still listed, with `resolved`.' },
+      },
+      required: ['base', 'ours', 'theirs'],
+    },
+  },
+  {
+    name: 'capacity_curve',
+    description:
+      "The building's capacity curve for network planning: at each offered volume per hour × staffing level (× shift pattern), over the seeds with 95% intervals, the throughput, the share of orders or loads done within `targetTime`, lead time (mean and 95th percentile), the busiest resource, paid labour hours and, with `costs`, cost per unit; with the knee of each level and, per volume, the fewest people that keep up and meet service (`envelope`). Volume is set by scaling every demand generator (sources, orders) together. Costs are inputs the user gives: say so when quoting them. The result is the facility capacity file (schema/capacity-curve-v1.json) a network-planning tool reads. For one rate of one demand entry and no staffing, capacity_sweep is simpler.",
+    inputSchema: {
+      type: 'object',
+      properties: {
+        ...scenarioArg,
+        ...operationsArg,
+        volumes: { type: 'array', items: { type: 'number' }, description: 'Offered volumes per hour to try, in what the demand makes (orders or loads), e.g. [60, 110, 160].' },
+        staff: { description: 'The crew (its size) or station (its places) to staff, or a list of them. Default: the scenario\'s only crew.' },
+        levels: { type: 'array', description: 'People to try: numbers with one staffed id, else objects { id: people } naming each.' },
+        shifts: { type: 'array', description: 'Shift patterns to try for the staffed crews: [{ name, shifts: [[start, end] seconds of the day] }]. Default: their own shifts.' },
+        targetTime: { type: 'number', description: 'Seconds an order or load should be done within, for the service level.' },
+        serviceLevel: { type: 'number', description: 'Share done within targetTime that meets service. Default 0.95.' },
+        costs: { type: 'object', description: 'Inputs: { labourPerHour (a number, or { id: per hour }), fixedPerHour?, currency? }. Without it there are no cost figures.' },
+        mix: { type: 'object', description: 'Shares of the volume by load kind or demand id, adding up to 1. Default: the shares the files have.' },
+        seeds: { type: 'array', items: { type: 'integer' }, description: 'Seeds (replications). Default [1, 2, 3].' },
+        duration: runArgs.duration,
+        warmup: runArgs.warmup,
+        ...streamsArg,
+      },
+      required: ['volumes', 'levels', 'targetTime'],
+    },
+  },
 ];
 /** list_scenarios: at most this many listed, files looked at, folder levels, and bytes per file read. */
 export const LIST_LIMITS = { listed: 200, files: 2000, depth: 8, bytes: 4 * 1024 * 1024 };
@@ -574,6 +628,16 @@ function loadOperations(args) {
   // As for a scenario: only a file shaped like one goes further, as errors would reveal what another holds.
   if (!ops || typeof ops !== 'object' || Array.isArray(ops) || !Object.hasOwn(ops, 'operations')) throw new Error(`operationsPath "${args.operationsPath}": the file does not hold operations (an object with "operations": 1).`);
   return ops;
+}
+
+/**
+ * A compose file (a site or a fragment) under the working directory. Like a
+ * scenario file, any other .json file is refused without saying what it holds.
+ */
+function readComposeFile(path, kind) {
+  const f = readJsonUnderRoot(path);
+  if (!f || typeof f !== 'object' || Array.isArray(f) || f.compose !== 1 || f.kind !== kind) throw new Error(`path "${path}": the file does not hold a compose ${kind} (an object with "compose": 1 and "kind": "${kind}").`);
+  return f;
 }
 
 function load(args) {
@@ -855,6 +919,13 @@ const RANGES = {
     },
   ],
   diff_scenarios: [scenarioRefs(['before', 'after'])],
+  merge_scenarios: [scenarioRefs(['base', 'ours', 'theirs'])],
+  compose_scenario: [
+    (a, problems) => {
+      if (a.site === undefined && a.sitePath === undefined) problems.push('Give `site` (an object) or `sitePath` (a .json file).');
+      else if (a.site !== undefined && a.sitePath !== undefined) problems.push('Give `site` or `sitePath`, not both.');
+    },
+  ],
   check_scenario: [scenarioGiven, operationsOnce, positive('duration'), capDuration()],
   prove_scenario: [scenarioGiven, operationsOnce, positive('duration'), capDuration(), nonNegative('warmup'), warmupBeforeEnd, capSeeds, distinctSeeds],
   size_line: [],
@@ -901,6 +972,26 @@ const RANGES = {
     nonNegative('top'),
   ],
   explain_bottleneck: [scenarioGiven, operationsOnce, positive('duration'), capDuration(), nonNegative('warmup'), warmupBeforeEnd, positive('interval')],
+  capacity_curve: [
+    scenarioGiven,
+    operationsOnce,
+    nonEmpty('volumes'),
+    positiveItems('volumes'),
+    nonEmpty('levels'),
+    positive('targetTime'),
+    capSeeds,
+    distinctSeeds,
+    positive('duration'),
+    capDuration(),
+    nonNegative('warmup'),
+    warmupBeforeEnd,
+    (a, problems) => {
+      const n = (Array.isArray(a.volumes) ? a.volumes.length : 0) * (Array.isArray(a.levels) ? a.levels.length : 0) * (Array.isArray(a.shifts) && a.shifts.length ? a.shifts.length : 1);
+      if (n > LIMITS.points) problems.push(`volumes × levels × shifts: ${n} points is over this server's limit of ${LIMITS.points} points per call (set OPENFLOW3D_MCP_MAX_POINTS to change it)`);
+      const runs = n * (Array.isArray(a.seeds) ? a.seeds.length : 3);
+      if (runs > LIMITS.runs) problems.push(`points × seeds: ${runs} runs is over this server's limit of ${LIMITS.runs} runs per call (set OPENFLOW3D_MCP_MAX_RUNS to change it)`);
+    },
+  ],
   kpi_series: [scenarioGiven, operationsOnce, positive('duration'), capDuration(), positive('every')],
   sweep_parameters: [
     scenarioGiven,
@@ -1177,6 +1268,24 @@ const toolHandlers = {
     if (a.kind !== undefined && !['fleet', 'crew', 'release', 'storage', 'sorter'].includes(a.kind)) throw new Error(`Unknown policy kind "${a.kind}" (fleet, crew, release, storage, sorter)`);
     // An object, as MCP structuredContent must be (the list is under `policies`).
     return { ...(a.kind ? { kind: a.kind } : {}), policies: policyNames(a.kind) };
+  },
+  compose_scenario: (a) => {
+    const site = a.sitePath !== undefined ? readComposeFile(a.sitePath, 'site') : a.site;
+    // Fragment files: beside the site file, or under the working folder for a site given inline.
+    const from = a.sitePath !== undefined ? dirname(a.sitePath) : '.';
+    const load = (ref) => readComposeFile(join(from, ref), 'fragment');
+    try {
+      const scenario = composeScenario(site, { load });
+      return { nodes: scenario.nodes.length, scenario };
+    } catch (e) {
+      if (e instanceof ComposeError) throw new Error(`The site can't be composed:\n${e.issues.map((i) => `${i.path}: ${i.message}`).join('\n')}`);
+      throw e;
+    }
+  },
+  merge_scenarios: (a) => {
+    const side = (x) => (x.path !== undefined ? load({ path: x.path }) : x.scenario !== undefined ? x.scenario : x);
+    const r = mergeScenarios(side(a.base), side(a.ours), side(a.theirs), { prefer: a.prefer });
+    return { clean: r.clean, conflicts: r.conflicts, merged: r.merged, issues: r.issues };
   },
   diff_scenarios: (a) => {
     // Both sides are checked as scenarios first: the diff of anything else
@@ -1476,6 +1585,37 @@ const toolHandlers = {
       [RUN]: used,
     };
   },
+  capacity_curve: async (a) => {
+    const operations = loadOperations(a);
+    const spec = checked(load(a), a.streams, operations);
+    const duration = endOf(a.duration, spec);
+    const curve = await capacityCurve(operations === undefined ? spec : { scenario: spec, operations }, {
+      volumes: a.volumes,
+      staffing: { ...(a.staff !== undefined && { target: a.staff }), levels: a.levels },
+      targetTime: a.targetTime,
+      duration,
+      ...(a.shifts !== undefined && { shifts: a.shifts }),
+      ...(a.serviceLevel !== undefined && { serviceLevel: a.serviceLevel }),
+      ...(a.costs !== undefined && { costs: a.costs }),
+      ...(a.mix !== undefined && { mix: a.mix }),
+      ...(a.seeds !== undefined && { seeds: a.seeds }),
+      ...(a.warmup !== undefined && { warmup: a.warmup }),
+    });
+    const file = capacityCurveFile(curve);
+    const used = { seeds: a.seeds ?? [1, 2, 3], duration, warmup: a.warmup ?? 0, streams: spec.streams ?? 'separate' };
+    const r = (x) => (x === null ? null : round(x));
+    return {
+      ...used,
+      [RUN]: used,
+      unit: file.metadata.unit,
+      options: curve.options.map((o) => ({ option: o.option, knee: o.knee, capacity: round(o.capacity), binding: o.binding, maxFeasible: o.maxFeasible })),
+      byVolume: curve.byVolume,
+      rows: file.rows.map((x) => Object.fromEntries(Object.entries(x).map(([k, v]) => [k, typeof v === 'number' ? r(v) : v]))),
+      bands: file.bands,
+      metadata: file.metadata,
+      ...(file.metadata.costs && { note: 'Costs are inputs given by the caller, not figures of the model.' }),
+    };
+  },
   agent_step: (a) => {
     const operations = loadOperations(a);
     const spec = checked(load(a), undefined, operations);
@@ -1535,6 +1675,15 @@ export function provenance(name, args) {
   } else if (name === 'diff_scenarios') {
     const one = (x) => (x && typeof x === 'object' && x.path !== undefined ? scenarioHash({ path: x.path }) : x && typeof x === 'object' && x.scenario !== undefined ? scenarioHash({ scenario: x.scenario }) : hashOf(x));
     p.scenarioHashes = { before: one(args.before), after: one(args.after) };
+  } else if (name === 'merge_scenarios') {
+    const one = (x) => (x && typeof x === 'object' && x.path !== undefined ? scenarioHash({ path: x.path }) : x && typeof x === 'object' && x.scenario !== undefined ? scenarioHash({ scenario: x.scenario }) : hashOf(x));
+    p.scenarioHashes = { base: one(args.base), ours: one(args.ours), theirs: one(args.theirs) };
+  } else if (name === 'compose_scenario') {
+    try {
+      p.siteHash = hashOf(args.sitePath !== undefined ? readComposeFile(args.sitePath, 'site') : args.site);
+    } catch {
+      p.siteHash = null;
+    }
   } else if (args.scenario !== undefined || args.path !== undefined) p.scenarioHash = scenarioHash(args);
   return p;
 }

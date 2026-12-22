@@ -24,6 +24,8 @@ const pages = [
   ['live-conveyor', 'live-conveyor.html'],
   ['delay', 'delay.html'],
   ['sankey', 'sankey.html'],
+  ['kinematics', 'kinematics.html'],
+  ['synth', 'synth.html'],
 ];
 for (const [name, file] of pages) {
   // .tsx when the page has one (React pages), else .ts.

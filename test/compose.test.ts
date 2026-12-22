@@ -1,0 +1,346 @@
+// openflow3d/compose: fragments with ports placed in a site make one ordinary
+// scenario (the same run as one written by hand), and errors that name the problem.
+import { describe, expect, it } from 'vitest';
+import { Simulation, buildScenario, validateScenario } from '../src/core/index.js';
+import { COMPOSE_LIMITS, ComposeError, composeJsonSchema, composeScenario, validateComposeFile } from '../src/compose/index.js';
+import { pathEnds, placeNode } from '../src/compose/transform.js';
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const { readFileSync } = await ((m: string) => import(m) as Promise<any>)('node:fs');
+type Loose = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+const read = (f: string): Loose => JSON.parse(readFileSync(new URL(`../${f}`, import.meta.url), 'utf8'));
+const exampleSite = () => read('examples/compose/site.json');
+const load = (f: string) => read(`examples/compose/${f}`);
+
+/** KPIs and every counter of a run. */
+function run(spec: Loose, duration = 3600) {
+  const sim = new Simulation({ seed: spec.seed, dt: spec.dt, streams: spec.streams });
+  const built = buildScenario(sim, spec as never);
+  sim.run(duration);
+  return { kpis: built.kpis.map((k) => [k.name, k.value(sim)]), metrics: sim.metrics.snapshot() };
+}
+
+/** The issues of a compose that must fail. */
+function problems(site: Loose, options = {}): { path: string; message: string }[] {
+  try {
+    composeScenario(site, options);
+  } catch (e) {
+    if (e instanceof ComposeError) return e.issues;
+    throw e;
+  }
+  throw new Error('composed without an error');
+}
+
+const track = (id: string, start: number[], segments: Loose[], more: Loose = {}) => ({ type: 'track', id, path: { start, segments }, speed: 1, ...more });
+/** A fragment: one belt from [0, 0.8, 0], 2 m along +x, with an in and an out port. */
+const belt = (more: Loose = {}): Loose => ({
+  compose: 1,
+  kind: 'fragment',
+  ports: { in: { direction: 'in', track: 'b' }, out: { direction: 'out', track: 'b' } },
+  nodes: [track('b', [0, 0.8, 0], [{ straight: 2 }])],
+  ...more,
+});
+/** A site: a source, belts placed by `use`, joined by `connect`, and a sink after the last. */
+const siteOf = (use: Loose[], connect: Loose[], fragments: Loose = { belt: belt() }, more: Loose = {}): Loose => ({
+  compose: 1,
+  kind: 'site',
+  seed: 1,
+  fragments,
+  nodes: [
+    { type: 'source', id: 'src', output: `${use[0]!.id}:b`, rate: 120, load: { length: 0.4, width: 0.3, height: 0.2 } },
+    { type: 'sink', id: 'end' },
+  ],
+  use,
+  connect,
+  ...more,
+});
+
+describe('composeScenario', () => {
+  it('a site of three fragment files runs exactly as the same plant written by hand (same seed, same KPIs and counters)', () => {
+    const composed = composeScenario(exampleSite(), { load });
+    expect(validateScenario(composed)).toEqual([]);
+    const hand = read('test/fixtures/compose/packing-line-by-hand.json');
+    const a = run(composed);
+    const b = run(hand);
+    expect(a.kpis).toEqual(b.kpis);
+    expect(a.metrics).toEqual(b.metrics);
+    // Loads went all the way through, so the comparison is not of two empty runs.
+    expect(a.kpis[1]![1]).toBeGreaterThan(200);
+    expect(a.kpis[0]![1]).toBeGreaterThan(0.5);
+    // Same site, same scenario: composing is deterministic.
+    expect(composeScenario(exampleSite(), { load })).toEqual(composed);
+  }, 60_000);
+
+  it('namespaces ids and rewrites references, failures, KPIs, demand and equipment notes', () => {
+    const frag: Loose = {
+      compose: 1,
+      kind: 'fragment',
+      ports: { in: { direction: 'in', track: 'feed' } },
+      nodes: [
+        track('feed', [0, 0.8, 0], [{ straight: 2 }], { exits: ['ws.source'] }),
+        { type: 'workstation', id: 'ws', position: [3, 0.8, 0], sourceOutput: 'away', orderOutput: 'away' },
+        { type: 'aisle', id: 'aisle', position: [0, 0, 5], output: 'feed', fill: { count: 5, load: { dest: 'away' } } },
+        { type: 'station', id: 'st', position: [9, 0.8, 0], processTime: 5, output: 'away' },
+        { type: 'sink', id: 'away' },
+      ],
+      demand: [{ type: 'orders', id: 'o', rate: 60, skus: { count: 10 }, release: { from: ['aisle'], to: ['st'] } }],
+      failures: [{ target: 'aisle/lift/0', at: 10, duration: 5 }, { target: 'st', at: 20, duration: 5 }],
+      kpis: [
+        { name: 'Away', count: 'away.consumed' },
+        { name: 'Orders', count: 'orders.completed' },
+        { name: 'Lift', utilisation: 'aisle/lift/0' },
+      ],
+      equipment: [{ node: 'st', id: 'rec', version: '1', digest: 'x' }],
+    };
+    const s = composeScenario({ compose: 1, kind: 'site', fragments: { f: frag }, use: [{ id: 'p', fragment: 'f' }] }) as Loose;
+    expect(s.nodes.map((n: Loose) => n.id)).toEqual(['p:feed', 'p:ws', 'p:aisle', 'p:st', 'p:away']);
+    expect(s.nodes[0].exits).toEqual(['p:ws.source']);
+    expect(s.nodes[1].sourceOutput).toBe('p:away');
+    expect(s.nodes[2].output).toBe('p:feed');
+    expect(s.nodes[2].fill.load.dest).toBe('p:away');
+    expect(s.demand).toEqual([{ type: 'orders', id: 'p:o', rate: 60, skus: { count: 10 }, release: { from: ['p:aisle'], to: ['p:st'] } }]);
+    expect(s.failures.map((f: Loose) => f.target)).toEqual(['p:aisle/lift/0', 'p:st']);
+    expect(s.kpis).toEqual([
+      { name: 'p: Away', count: 'p:away.consumed' },
+      { name: 'p: Orders', count: 'orders.completed' },
+      { name: 'p: Lift', utilisation: 'p:aisle/lift/0' },
+    ]);
+    expect(s.equipment[0].node).toBe('p:st');
+    expect(validateScenario(s)).toEqual([]);
+  });
+
+  it('moves positions, paths, headings, yaws and offsets by the placement, and leaves values in a node\'s own frame', () => {
+    const n: Loose = {
+      type: 'fleet',
+      id: 'f',
+      waypoints: { a: [1, 0, 0], b: [0, 0, 2] },
+      pickups: [{ id: 'p', at: 'a', place: [1, 0] }, { id: 'q', at: 'b', queueHeading: 10 }],
+      dropoffs: [{ id: 'd', at: 'b', output: 'x', place: [0, 1] }],
+    };
+    placeNode(n, { at: [10, 1, 20], rotate: 90 });
+    expect(n.waypoints).toEqual({ a: [10, 1, 21], b: [8, 1, 20] });
+    expect(n.pickups[0].place).toEqual([0, 1]);
+    // Without a queue heading loads queue along −x (180°), which turns too.
+    expect(n.pickups[0].queueHeading).toBe(270);
+    expect(n.pickups[1].queueHeading).toBe(100);
+    expect(n.dropoffs[0].place).toEqual([-1, 0]);
+
+    const st: Loose = { type: 'station', id: 's', position: [2, 0.8, 0], operatorAt: [0.5, 1] };
+    placeNode(st, { at: [0, 0, 0], rotate: 180 });
+    expect(st).toEqual({ type: 'station', id: 's', position: [-2, 0.8, 0], yaw: 180, operatorAt: [0.5, 1] });
+    const dock: Loose = { type: 'dock', id: 'd', position: [0, 0, 3], yaw: 30, unloadTo: [2, 0] };
+    placeNode(dock, { at: [1, 0, 1], rotate: -90 });
+    expect(dock).toEqual({ type: 'dock', id: 'd', position: [4, 0, 1], yaw: -60, unloadTo: [2, 0] });
+    const crew: Loose = { type: 'crew', id: 'c', home: [1, 0, 1], walkGraph: { waypoints: { w: [2, 0, 0] }, lanes: [] } };
+    placeNode(crew, { at: [0, 0, 0], rotate: 90 });
+    expect(crew.home).toEqual([-1, 0, 1]);
+    expect(crew.walkGraph.waypoints.w).toEqual([0, 0, 2]);
+    const sorter: Loose = { type: 'sorter', id: 'so', path: { start: [0, 1, 0], segments: [{ arc: [2, 360] }] }, inducts: [{ id: 'i', at: 1, place: [0, -1] }], chutes: [] };
+    placeNode(sorter, { at: [5, 0, 0], rotate: 90 });
+    expect(sorter.path).toEqual({ start: [5, 1, 0], heading: 90, segments: [{ arc: [2, 360] }] });
+    expect(sorter.inducts[0].place).toEqual([1, 0]);
+    // A shift only: values copied as they are, headings untouched.
+    const t: Loose = track('t', [0.1, 0.8, 0.2], [{ to: [1, 0.8, 0.2] }], { path: { start: [0.1, 0.8, 0.2], heading: 33.33333333333333, segments: [{ to: [1, 0.8, 0.2] }] } });
+    placeNode(t, { at: [0.2, 0, 0], rotate: 0 });
+    expect(t.path).toEqual({ start: [0.3, 0.8, 0.2], heading: 33.33333333333333, segments: [{ to: [1.2, 0.8, 0.2] }] });
+  });
+
+  it('turns a path so that its ends are the turned ends, at any angle, with straights, arcs, climbs and points', () => {
+    const local = { start: [1, 0.8, -2], heading: 20, segments: [{ straight: 3 }, { arc: [2, -75] }, { climb: [2, 0.5] }, { to: [9, 1.3, 4] }, { arc: [1.5, 130, 0.2] }] };
+    for (const rotate of [0, 37, 90, -135, 200, 360 + 45]) {
+      const at: [number, number, number] = [12.5, 0.4, -7];
+      const n: Loose = track('t', [], [], { path: JSON.parse(JSON.stringify(local)) });
+      placeNode(n, { at, rotate });
+      const before = pathEnds(local as never);
+      const after = pathEnds(n.path);
+      const r = (rotate * Math.PI) / 180;
+      const turn = (p: number[]) => [p[0]! * Math.cos(r) - p[2]! * Math.sin(r) + at[0], p[1]! + at[1], p[0]! * Math.sin(r) + p[2]! * Math.cos(r) + at[2]];
+      for (const [x, y] of [[after.start, turn(before.start)], [after.end, turn(before.end)]] as const) for (let i = 0; i < 3; i++) expect(x[i]).toBeCloseTo(y[i]!, 6);
+      const d = (((after.endHeading - before.endHeading - rotate) % 360) + 360) % 360;
+      expect(Math.min(d, 360 - d)).toBeCloseTo(0, 6);
+    }
+  });
+
+  it('places fragments inside fragments: ids nest ("line:a:b") and placements add up', () => {
+    // A line is two belts end to end; its ports are its first belt's in and its second belt's out.
+    const line = {
+      compose: 1,
+      kind: 'fragment',
+      ports: { in: { direction: 'in', track: 'a:b', position: [0, 0.8, 0], heading: 0 }, out: { direction: 'out', track: 'z:b', position: [4, 0.8, 0], heading: 0 } },
+      use: [{ id: 'a', fragment: 'belt' }, { id: 'z', fragment: 'belt', at: [2, 0, 0] }],
+      connect: [{ from: 'a.out', to: 'z.in' }],
+    };
+    const site = siteOf(
+      [{ id: 'l1', fragment: 'line', at: [0, 0, 0] }, { id: 'l2', fragment: 'line', at: [4, 0, 0], rotate: 90 }],
+      [{ from: 'l1.out', to: 'l2.in' }],
+      { belt: belt(), line },
+      { tolerance: { angle: 90 } },
+    );
+    site.nodes[0].output = 'l1:a:b';
+    const s = composeScenario(site) as Loose;
+    const ids = s.nodes.map((n: Loose) => n.id);
+    expect(ids).toEqual(['src', 'end', 'l1:a:b', 'l1:z:b', 'l2:a:b', 'l2:z:b']);
+    const at = (id: string) => s.nodes.find((n: Loose) => n.id === id);
+    expect(at('l1:a:b').exits).toEqual(['l1:z:b']);
+    expect(at('l1:z:b').exits).toEqual(['l2:a:b']);
+    // l2 is turned a quarter turn about its origin at [4, 0, 0]: its second belt starts 2 m along +z.
+    expect(at('l2:z:b').path).toEqual({ start: [4, 0.8, 2], heading: 90, segments: [{ straight: 2 }] });
+    expect(validateScenario(s)).toEqual([]);
+  });
+
+  it('joins an out port to an in port within the tolerance, and adds to exits already there', () => {
+    const f = belt({ nodes: [track('b', [0, 0.8, 0], [{ straight: 2 }], { exits: [] })] });
+    const s = composeScenario(siteOf([{ id: 'x', fragment: 'belt' }, { id: 'y', fragment: 'belt', at: [2.005, 0, 0], rotate: 0.5 }], [{ from: 'x.out', to: 'y.in' }], { belt: f })) as Loose;
+    expect(s.nodes[2].exits).toEqual(['y:b']);
+    expect(s.nodes[3].exits).toEqual([]);
+  });
+
+  it('checks the schema file is the one generated, and names the site and fragment shapes', () => {
+    expect(JSON.parse(readFileSync(new URL('../schema/compose-v1.json', import.meta.url), 'utf8'))).toEqual(composeJsonSchema);
+    expect((composeJsonSchema.oneOf as Loose[]).map((x) => x.title)).toEqual(['site', 'fragment']);
+  });
+});
+
+describe('composeScenario errors', () => {
+  const paths = (site: Loose, options = {}) => problems(site, options).map((i) => `${i.path}: ${i.message}`);
+
+  it('an unknown fragment, with the close name', () => {
+    expect(paths(siteOf([{ id: 'x', fragment: 'blet' }], []))).toEqual(['use[0].fragment: unknown fragment "blet" (did you mean "belt"?); the site has "belt"']);
+  });
+
+  it('a gap or an angle between joined ports beyond the tolerance', () => {
+    const gap = paths(siteOf([{ id: 'x', fragment: 'belt' }, { id: 'y', fragment: 'belt', at: [2.5, 0, 0] }], [{ from: 'x.out', to: 'y.in' }]));
+    expect(gap).toEqual(['connect[0]: port mismatch: "x.out" ends at [2, 0.8, 0] heading 0°, "y.in" starts at [2.5, 0.8, 0] heading 0°: a gap of 0.5 m (tolerance 0.01 m)']);
+    const angle = paths(siteOf([{ id: 'x', fragment: 'belt' }, { id: 'y', fragment: 'belt', at: [2, 0, 0], rotate: 30 }], [{ from: 'x.out', to: 'y.in' }]));
+    expect(angle).toEqual(['connect[0]: port mismatch: "x.out" ends at [2, 0.8, 0] heading 0°, "y.in" starts at [2, 0.8, 0] heading 30°: an angle of 30° (tolerance 1°)']);
+    // A wider tolerance lets the same join through.
+    expect(() => composeScenario(siteOf([{ id: 'x', fragment: 'belt' }, { id: 'y', fragment: 'belt', at: [2, 0, 0], rotate: 30 }], [{ from: 'x.out', to: 'y.in' }], undefined, { tolerance: { angle: 45 } }))).not.toThrow();
+  });
+
+  it('a declared port position or heading that is not where the track ends', () => {
+    const f = belt({ ports: { in: { direction: 'in', track: 'b', heading: 180 }, out: { direction: 'out', track: 'b', position: [3, 0.8, 0] } } });
+    expect(paths(siteOf([{ id: 'x', fragment: 'belt' }], [], { belt: f }))).toEqual([
+      'fragments.belt.ports.in.heading: port mismatch: the track heads 0° at its start, 180° from 180° (tolerance 1°)',
+      'fragments.belt.ports.out.position: port mismatch: the track ends at [2, 0.8, 0], 1 m from [3, 0.8, 0] (tolerance 0.01 m)',
+    ]);
+  });
+
+  it('unknown ports, instances, wrong directions and ports that are not tracks', () => {
+    const site = siteOf([{ id: 'x', fragment: 'belt' }, { id: 'y', fragment: 'belt', at: [2, 0, 0] }], [
+      { from: 'x.outt', to: 'y.in' },
+      { from: 'q.out', to: 'y.in' },
+      { from: 'x.in', to: 'y.out' },
+    ]);
+    expect(paths(site)).toEqual([
+      'connect[0].from: "x" (fragment "belt") has no port "outt" (did you mean "out"?); its ports: in, out',
+      'connect[1].from: no placed fragment "q" here (did you mean "x"?); "use" has "x", "y"',
+      'connect[2].from: "x.in" is an in port; "from" must be an out port',
+      'connect[2].to: "y.out" is an out port; "to" must be an in port',
+    ]);
+    const f = belt({ ports: { in: { direction: 'in', track: 'snk' }, out: { direction: 'out', track: 'bb' } }, nodes: [...belt().nodes, { type: 'sink', id: 'snk' }] });
+    expect(paths(siteOf([{ id: 'x', fragment: 'belt' }], [], { belt: f }))).toEqual([
+      'fragments.belt.ports.in.track: "snk" is a sink; a port is the end of a track',
+      'fragments.belt.ports.out.track: fragment "belt" has no node "bb" (did you mean "b"?)',
+    ]);
+  });
+
+  it('id collisions: two placed fragments with one id, a fragment id that is a node id, a node id twice, a ":" in an id', () => {
+    expect(paths(siteOf([{ id: 'x', fragment: 'belt' }, { id: 'x', fragment: 'belt' }], []))).toEqual(['use[1].id: "x" is already the id of use[0]; each placed fragment needs its own id']);
+    expect(paths(siteOf([{ id: 'src', fragment: 'belt' }], []))).toEqual(['use[0].id: "src" is also the id of nodes[0].id; a placed fragment\'s id must differ from the node ids beside it']);
+    const twice = belt({ nodes: [track('b', [0, 0.8, 0], [{ straight: 2 }]), { type: 'sink', id: 'b' }] });
+    expect(paths(siteOf([{ id: 'x', fragment: 'belt' }], [], { belt: twice }))).toEqual(['fragments.belt.nodes[1].id: duplicate id "b" (also nodes[0].id)']);
+    const colon = belt({ nodes: [track('b', [0, 0.8, 0], [{ straight: 2 }]), { type: 'sink', id: 'a:b' }] });
+    expect(paths(siteOf([{ id: 'x', fragment: 'belt' }], [], { belt: colon }))).toEqual(['fragments.belt.nodes[1].id: must not contain ":": it separates a placed fragment\'s id from the ids inside it']);
+    // A site node can't take a composed id: ":" is refused in the site too.
+    const site = siteOf([{ id: 'x', fragment: 'belt' }], []);
+    site.nodes.push({ type: 'sink', id: 'x:b' });
+    expect(paths(site)).toEqual(['nodes[2].id: must not contain ":": it separates a placed fragment\'s id from the ids inside it']);
+    // A KPI name the site and a fragment both end up with is found by the scenario validator.
+    const named = siteOf([{ id: 'x', fragment: 'belt' }], [], { belt: belt({ kpis: [{ name: 'Busy', count: 'b.out' }] }) }, { kpis: [{ name: 'x: Busy', count: 'end.consumed' }] });
+    expect(paths(named)).toEqual(['composed scenario: kpis[1].name: duplicate KPI name "x: Busy" (also kpis[0])']);
+  });
+
+  it('fragments that use each other in a loop, and one that uses itself', () => {
+    const a = belt({ use: [{ id: 'in', fragment: 'b' }] });
+    const b = belt({ use: [{ id: 'in', fragment: 'a' }] });
+    expect(paths(siteOf([{ id: 'x', fragment: 'a' }], [], { a, b }))).toEqual(['fragments.b.use[0].fragment: fragments use each other in a loop: a → b → a']);
+    expect(paths(siteOf([{ id: 'x', fragment: 'a' }], [], { a: belt({ use: [{ id: 'me', fragment: 'a' }] }) }))).toEqual(['fragments.a.use[0].fragment: fragments use each other in a loop: a → a']);
+  });
+
+  it('too deep, too many placed fragments, too many nodes, too many fragments', () => {
+    // 17 fragments, each placing the next.
+    const deep: Loose = {};
+    for (let i = 0; i <= COMPOSE_LIMITS.maxDepth; i++) deep[`f${i}`] = belt(i < COMPOSE_LIMITS.maxDepth ? { use: [{ id: 'n', fragment: `f${i + 1}` }] } : {});
+    const d = paths(siteOf([{ id: 'x', fragment: 'f0' }], [], deep));
+    expect(d).toHaveLength(1);
+    expect(d[0]).toMatch(/^fragments\.f15\.use\[0\]\.fragment: fragments are nested more than 16 deep \(COMPOSE_LIMITS\.maxDepth\): f0 → f1 → .* → f16$/);
+    // Each fragment places the next twice: 2^14 placements, stopped at the limit rather than expanded.
+    const wide: Loose = {};
+    for (let i = 0; i < 14; i++) wide[`w${i}`] = belt(i < 13 ? { use: [{ id: 'l', fragment: `w${i + 1}` }, { id: 'r', fragment: `w${i + 1}` }] } : {});
+    const t0 = Date.now();
+    const w = paths(siteOf([{ id: 'x', fragment: 'w0' }, { id: 'y', fragment: 'w0' }], [], wide));
+    expect(w).toHaveLength(1);
+    expect(w[0]).toMatch(/: the site places more than 10000 fragments in all \(COMPOSE_LIMITS\.maxInstances\)$/);
+    expect(Date.now() - t0).toBeLessThan(10_000);
+    // 100 copies of a fragment of 1,001 nodes.
+    const many = { compose: 1, kind: 'fragment', nodes: Array.from({ length: 1001 }, (_, i) => ({ type: 'sink', id: `s${i}` })) };
+    const holder = { compose: 1, kind: 'fragment', use: Array.from({ length: 100 }, (_, i) => ({ id: `m${i}`, fragment: 'many' })) };
+    const n = paths(siteOf([{ id: 'x', fragment: 'belt' }, { id: 'h', fragment: 'holder' }], [], { belt: belt(), many, holder }));
+    expect(n).toEqual(['fragments.holder.use[99]: the composed scenario would have more than 100000 nodes (COMPOSE_LIMITS.maxNodes)']);
+    const lots = Object.fromEntries(Array.from({ length: COMPOSE_LIMITS.maxFragments + 1 }, (_, i) => [`f${i}`, belt()]));
+    expect(paths(siteOf([{ id: 'x', fragment: 'f0' }], [], lots))).toEqual(['$.fragments: has 1001 fragments; at most 1000 (COMPOSE_LIMITS.maxFragments)']);
+  });
+
+  it('a fragment that names a node it does not have', () => {
+    const f = belt({ nodes: [track('b', [0, 0.8, 0], [{ straight: 2 }], { exits: ['nowhere'] })], failures: [{ target: 'bb', at: 1 }] });
+    expect(paths(siteOf([{ id: 'x', fragment: 'belt' }], [], { belt: f }))).toEqual([
+      'fragments.belt.nodes[0].exits[0]: unknown node "nowhere" in fragment "belt"; a fragment names only its own nodes, and reaches others through its ports',
+      'fragments.belt.failures[0].target: unknown node "bb" in fragment "belt" (did you mean "b"?); a fragment names only its own nodes, and reaches others through its ports',
+    ]);
+  });
+
+  it('fragment files: one not given a reader, one that can\'t be read', () => {
+    const site = siteOf([{ id: 'x', fragment: 'belt' }], [], { belt: 'belt.json' });
+    expect(paths(site)).toEqual(['fragments.belt: is a file ("belt.json"); give options.load to read it, or put the fragment in the site']);
+    expect(
+      paths(site, {
+        load: () => {
+          throw new Error('no such file');
+        },
+      }),
+    ).toEqual(['fragments.belt: could not read "belt.json": no such file']);
+    expect(paths(site, { load: () => ({ compose: 1, kind: 'site' }) })).toEqual(['fragments.belt.kind: must be "fragment": a site cannot be placed in a site']);
+  });
+
+  it('a composed scenario that is not valid is refused, with the fragment each node came from', () => {
+    const f = belt({ nodes: [...belt().nodes, { type: 'station', id: 'st', position: [0, 0, 0] }] });
+    expect(paths(siteOf([{ id: 'x', fragment: 'belt' }], [], { belt: f }))).toEqual(['composed scenario: nodes[3].processTime: is required (seconds per load) (from fragments.belt.nodes[1])']);
+  });
+
+  it('checks the shape of a compose file', () => {
+    expect(validateComposeFile([])).toEqual([{ path: '$', message: 'a compose file must be a JSON object, not a list' }]);
+    expect(validateComposeFile({ version: 1, nodes: [] }).map((i) => i.path)).toEqual(['$.compose', '$.kind']);
+    const issues = validateComposeFile({
+      compose: 1,
+      kind: 'site',
+      fragmnets: {},
+      use: [{ id: 'a b', fragment: '', at: [0, 0], rotate: '90', size: 2 }],
+      connect: [{ from: 'a', to: 'b.in.x' }],
+      tolerance: { gap: -1, angel: 2 },
+    });
+    expect(issues.map((i) => `${i.path}: ${i.message}`)).toEqual([
+      '$.fragmnets: unknown field for a site (did you mean "fragments"?)',
+      'use[0].size: unknown field (expected id, fragment, at, rotate)',
+      'use[0].id: must be a name of letters, digits, "_" and "-" (it becomes the prefix of the fragment\'s ids), not "a b"',
+      'use[0].fragment: must be the name of a fragment in the site\'s "fragments"',
+      'use[0].at: must be [x, y, z] in metres, each within ±100000',
+      'use[0].rotate: must be degrees (a number)',
+      'connect[0].from: must be "<instance>.<port>", like "infeed.out", not "a"',
+      'connect[0].to: must be "<instance>.<port>", like "infeed.out", not "b.in.x"',
+      'tolerance.angel: unknown field (did you mean "angle"?) (expected gap, angle)',
+      'tolerance.gap: must be metres from 0 to 10',
+    ]);
+    expect(validateComposeFile({ compose: 1, kind: 'fragment', ports: { p: { direction: 'up', track: 1 } } }).map((i) => i.path)).toEqual(['ports.p.direction', 'ports.p.track']);
+    expect(problems({ compose: 1, kind: 'fragment' })).toEqual([{ path: '$.kind', message: 'must be "site" to compose: a fragment is placed in a site' }]);
+  });
+});
