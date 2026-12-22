@@ -3,7 +3,7 @@
 // real WebXRManager, on a real FlowView. Not tried here: a real headset.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Box3, InstancedMesh, Matrix4, Quaternion, Vector3 } from 'three';
-import { Crew, Path, Simulation, Sink, Source, Station, vec3 } from '../src/core/index.js';
+import { Crew, Path, Simulation, Sink, Source, Station, Timeline, vec3 } from '../src/core/index.js';
 import { FlowView, defaultStrings } from '../src/three/index.js';
 import { type FlowXR, type XROptions, currentXR, defaultXRStrings, enterXR, exitXR, xrSupport } from '../src/xr/index.js';
 import { rigToScene } from '../src/xr/logic.js';
@@ -611,5 +611,171 @@ describe('openflow3d/xr: an AR tabletop', () => {
     await xr.exit();
     expect(v.scene.background).toBe(bg);
     expect(session.hitSources).toBe(0);
+  });
+});
+
+// Round 12: findings of the independent grade, and breaks no test caught.
+describe('openflow3d/xr: round 12', () => {
+  it('a backward seek from the page while XR plays stays (a Timeline source)', async () => {
+    const container = document.createElement('div');
+    document.body.append(container);
+    const v = new FlowView({ container, source: new Timeline(build, { seed: 3 }), renderer: xrRenderer(), autoplay: false });
+    views.push(v);
+    v.speed = 10;
+    const { xr, step } = await enter(v);
+    xr.play();
+    for (let i = 0; i < 60; i++) step(50);
+    expect(v.time).toBeGreaterThan(29);
+    v.seek(1);
+    expect(v.time).toBeCloseTo(1, 6);
+    step(16);
+    // One 16 ms frame at 10×: 0.16 s on from the seek, not back where it was.
+    expect(v.time).toBeGreaterThan(1 - 1e-9);
+    expect(v.time).toBeLessThan(1.16 + v.sim.dt + 1e-9);
+    // A forward seek from the page stays too, and play goes on from there.
+    v.seek(12);
+    step(16);
+    expect(v.time).toBeGreaterThan(12 - 1e-9);
+    expect(v.time).toBeLessThan(12.16 + v.sim.dt + 1e-9);
+    await xr.exit();
+  });
+
+  it("in AR with only a 'local' space (origin at the head), the table starts below the eyes", async () => {
+    const { v } = view();
+    const sys = new FakeXRSystem(['immersive-ar'], ['local']);
+    const { xr, session } = await enter(v, { mode: 'ar' }, sys);
+    const head = headScene(xr, session);
+    expect(head.y).toBeCloseTo(0, 9);
+    expect(xr.placement!.position.y).toBeCloseTo(head.y - 0.55, 9);
+    await xr.exit();
+  });
+
+  it('press() returns false for a real action that is not on the menu now, and throws only for unknown names', async () => {
+    const { v } = view({ reducedMotion: true });
+    const { xr, step } = await enter(v);
+    xr.play();
+    expect(xr.press('play')).toBe(false);
+    expect(xr.playing).toBe(true);
+    expect(xr.press('lifeSize')).toBe(false);
+    expect(xr.press('stopRide')).toBe(false);
+    xr.pause();
+    expect(xr.press('pause')).toBe(false);
+    expect(xr.press('play')).toBe(true);
+    step();
+    expect(() => xr.press('fly' as never)).toThrow('no menu button "fly"');
+    await xr.exit();
+    const ar = await enter(view().v, { mode: 'ar' });
+    expect(ar.xr.press('tabletop')).toBe(false);
+    await ar.xr.exit();
+  });
+
+  it('a second enterXR while the first is starting is refused at once, saying so', async () => {
+    const { v } = view();
+    const sys = new FakeXRSystem(['immersive-vr']);
+    const both = await Promise.allSettled([enterXR(v, { xr: sys as never }), enterXR(v, { xr: sys as never })]);
+    expect(both[0].status).toBe('fulfilled');
+    expect(both[1].status).toBe('rejected');
+    expect(String((both[1] as PromiseRejectedResult).reason.message)).toMatch(/already starting an XR session/);
+    expect(sys.sessions.length).toBe(1);
+    const xr = (both[0] as PromiseFulfilledResult<FlowXR>).value;
+    expect(currentXR(v)).toBe(xr);
+    await xr.exit();
+    // Starting failed: the next press may try again.
+    const none = new FakeXRSystem([]);
+    await expect(enterXR(v, { xr: none as never })).rejects.toThrow("can't start");
+    const again = await enter(v);
+    await again.xr.exit();
+  });
+
+  it('xrSupport gives a reason when neither VR nor AR can start', async () => {
+    expect(await xrSupport(new FakeXRSystem([]) as never)).toEqual({ vr: false, ar: false, reason: defaultXRStrings.noMode('vr') });
+    expect((await xrSupport(new FakeXRSystem(['immersive-ar']) as never)).reason).toBeNull();
+  });
+
+  it('puts the walk view and the walker back exactly', async () => {
+    const { v } = view();
+    v.setView('walk');
+    Object.assign(v.walker, { x: 1.25, z: -2.5, yaw: 0.7, pitch: -0.2 });
+    const before = { x: v.walker.x, y: v.walker.y, z: v.walker.z, yaw: v.walker.yaw, pitch: v.walker.pitch };
+    const { xr, step } = await enter(v);
+    step();
+    xr.teleport({ x: 3, z: 3 });
+    step(500);
+    await xr.exit();
+    expect(v.view).toBe('walk');
+    expect({ x: v.walker.x, y: v.walker.y, z: v.walker.z, yaw: v.walker.yaw, pitch: v.walker.pitch }).toEqual(before);
+  });
+});
+
+describe('openflow3d/xr: round 12, riding along', () => {
+  const eyeOf = (v: FlowView, id: number) => {
+    const p = v.sim.poseOf(v.sim.getLoad(id)!)!;
+    return { x: p.x - Math.cos(p.yaw) * 1.5, y: Math.max(1.2, p.y + 0.8), z: p.z - Math.sin(p.yaw) * 1.5 };
+  };
+  const furthestBack = (v: FlowView) => [...v.sim.loads].filter((l) => l.holder?.id === 't').sort((a, b) => v.sim.poseOf(a)!.x - v.sim.poseOf(b)!.x)[0]!;
+
+  it("'smooth' follows the load every frame, with no fade after getting on", async () => {
+    const { v } = view();
+    v.seek(40);
+    const { xr, session, step } = await enter(v, { ride: { motion: 'smooth' } });
+    const load = furthestBack(v);
+    v.select(load.id);
+    v.speed = 2;
+    xr.play();
+    xr.ride(true);
+    // Getting on fades (0.2 s out, the move, 0.2 s in).
+    for (let i = 0; i < 30; i++) step(16);
+    let checked = 0;
+    for (let i = 0; i < 20 && v.sim.getLoad(load.id)?.holder?.id === 't'; i++) {
+      // The ride moves before the frame's seek: the head is where the eye was when the frame began.
+      const e = eyeOf(v, load.id);
+      step(16);
+      const h = headScene(xr, session);
+      expect(Math.hypot(h.x - e.x, h.y - e.y, h.z - e.z)).toBeLessThan(1e-6);
+      checked++;
+    }
+    expect(checked).toBeGreaterThan(5);
+    await xr.exit();
+  });
+
+  it('a teleport, or selecting something else, stops the ride', async () => {
+    const { v } = view({ reducedMotion: true });
+    v.seek(40);
+    const { xr, step } = await enter(v);
+    const [a, b] = [...v.sim.loads].filter((l) => l.holder?.id === 't');
+    v.select(a!.id);
+    xr.ride(true);
+    step();
+    expect(xr.ridingAlong).toBe(true);
+    expect(xr.teleport({ x: 2, z: 3 })).toBe(true);
+    expect(xr.ridingAlong).toBe(false);
+    xr.ride(true);
+    step();
+    expect(xr.ridingAlong).toBe(true);
+    v.select(b!.id);
+    step();
+    expect(xr.ridingAlong).toBe(false);
+    expect(xr.rig.y).toBe(0);
+    await xr.exit();
+  });
+
+  it('riding with a load near the floor keeps the eyes at a standing height (1.2 m at least)', async () => {
+    const container = document.createElement('div');
+    document.body.append(container);
+    const sim = new Simulation({ seed: 3 });
+    const sink = new Sink(sim, { id: 'sink' });
+    const t = sim.track({ id: 't', path: Path.line(vec3(0, 0.05, 0), vec3(30, 0.05, 0)) }).connect(sink);
+    new Source(sim, { id: 'in', output: t, interval: () => 5 });
+    const v = new FlowView({ container, source: sim, renderer: xrRenderer(), autoplay: false });
+    views.push(v);
+    v.seek(8);
+    const { xr, session, step } = await enter(v, { fade: 0 });
+    const load = [...v.sim.loads].find((l) => l.holder?.id === 't')!;
+    expect(v.sim.poseOf(load)!.y + 0.8).toBeLessThan(1.2);
+    v.select(load.id);
+    xr.ride(true);
+    step();
+    expect(headScene(xr, session).y).toBeCloseTo(1.2, 6);
+    await xr.exit();
   });
 });

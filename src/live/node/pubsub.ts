@@ -94,14 +94,32 @@ function scalar(v: unknown): RawValue | null {
  * Unwrap one field value, in any of the JSON forms: a plain value; a Variant
  * (`{ "Type": 6, "Body": 3 }`, or `{ "UaType": 6, "Value": 3 }`); a DataValue
  * (`{ "Value": ..., "StatusCode" | "Status": ..., "SourceTimestamp": ... }`,
- * whose Value may itself be a Variant).
+ * whose Value may itself be a Variant, or in the 1.05 form with the Variant's
+ * `UaType` and `Value` inline).
  */
 export function unwrapPubSubValue(v: unknown): PubSubFieldValue | string {
+  return unwrapAt(v, 0);
+}
+
+/** A DataValue's status and timestamp, around a value already unwrapped. */
+function withStatus(v: Record<string, unknown>, value: RawValue | null): PubSubFieldValue | string {
+  const status = statusOf(own(v, 'StatusCode') ?? own(v, 'Status'));
+  if (status === null) return 'a status code that is not a number or { Code }';
+  const t = timeOf(own(v, 'SourceTimestamp')) ?? timeOf(own(v, 'ServerTimestamp'));
+  return t === undefined ? { value, status } : { value, status, t };
+}
+
+// A DataValue holds a Variant and nothing deeper; anything nested past this is
+// refused rather than followed, so a deep payload cannot exhaust the stack.
+const MAX_VALUE_DEPTH = 2;
+
+function unwrapAt(v: unknown, depth: number): PubSubFieldValue | string {
   if (!isObj(v)) {
     if (Array.isArray(v)) return 'an array (the bridge reads single values)';
     const s = scalar(v);
     return s === null && v !== null ? 'a value the bridge cannot read' : { value: s, status: 0 };
   }
+  if (depth > MAX_VALUE_DEPTH) return 'a value nested too deeply (a DataValue holds a Variant, nothing deeper)';
   // Variant: 1.04 reversible { Type, Body }, 1.05 { UaType, Value }.
   if (own(v, 'Type') !== undefined && own(v, 'Body') !== undefined && !('Value' in v)) {
     const body = own(v, 'Body');
@@ -112,21 +130,20 @@ export function unwrapPubSubValue(v: unknown): PubSubFieldValue | string {
   if (own(v, 'UaType') !== undefined) {
     const val = own(v, 'Value');
     if (Array.isArray(val)) return 'an array (the bridge reads single values)';
-    return { value: scalar(val), status: 0 };
+    // A 1.05 DataValue writes its Variant's fields inline, beside StatusCode and the timestamps.
+    return withStatus(v, scalar(val));
   }
   // DataValue.
   if ('Value' in v || 'StatusCode' in v || 'Status' in v || 'SourceTimestamp' in v) {
-    const status = statusOf(own(v, 'StatusCode') ?? own(v, 'Status'));
-    if (status === null) return 'a status code that is not a number or { Code }';
+    if (statusOf(own(v, 'StatusCode') ?? own(v, 'Status')) === null) return withStatus(v, null);
     const inner = own(v, 'Value');
     let value: RawValue | null = null;
     if (inner !== undefined) {
-      const u = unwrapPubSubValue(inner);
+      const u = unwrapAt(inner, depth + 1);
       if (typeof u === 'string') return u;
       value = u.value;
     }
-    const t = timeOf(own(v, 'SourceTimestamp')) ?? timeOf(own(v, 'ServerTimestamp'));
-    return t === undefined ? { value, status } : { value, status, t };
+    return withStatus(v, value);
   }
   return 'an object that is not a Variant or a DataValue';
 }
@@ -254,6 +271,15 @@ function metaDataOf(m: Record<string, unknown>, publisher: string | undefined, p
  * listed in `problems`.
  */
 export function parseOpcUaPubSub(payload: unknown): PubSubParsed {
+  try {
+    return parsePubSub(payload);
+  } catch (e) {
+    // Nothing here should throw; if something does, it is reported, not thrown.
+    return { dataSets: [], problems: [`a payload that could not be read (${String((e as Error)?.message ?? e).slice(0, 100)})`] };
+  }
+}
+
+function parsePubSub(payload: unknown): PubSubParsed {
   const problems: string[] = [];
   let p = payload;
   if (p instanceof Uint8Array || p instanceof ArrayBuffer) {
@@ -332,7 +358,11 @@ export interface OpcUaPubSubStats extends BridgeEmitterStats {
   unmatched: number;
   /** DataSetMessages with the same SequenceNumber as the last from that writer (dropped). */
   duplicate: number;
-  /** DataSetMessages with a lower SequenceNumber than the last (dropped), unless it fell by more than 1000 (a restart). */
+  /**
+   * DataSetMessages with a lower SequenceNumber than the last (dropped), unless
+   * the publisher restarted: it fell by more than 1000, or the message's
+   * Timestamp is newer than the last one's, or (with no timestamps) it is 0 or 1.
+   */
   outOfOrder: number;
   /** Values with a Bad status (not sent: the value is not known) and Uncertain (sent). */
   bad: number;
@@ -369,7 +399,7 @@ export class OpcUaPubSubBridge {
   private readonly now: () => number;
   private readonly opcuaPoints: number[];
   private readonly counts = { payloads: 0, dataSets: 0, unmatched: 0, duplicate: 0, outOfOrder: 0, bad: 0, uncertain: 0, metaDataMismatch: 0, malformed: 0 };
-  private readonly lastSeq = new Map<string, number>();
+  private readonly lastSeq = new Map<string, { seq: number; t?: number }>();
   private readonly meta = new Map<string, { version?: number; nodeIds: Map<string, string> }>();
   /** The latest value of each point's field and reason field (by point index). */
   private readonly current = new Map<number, { value?: RawValue; reason?: RawValue; t?: number }>();
@@ -464,20 +494,26 @@ export class OpcUaPubSubBridge {
       this.meta.set(key, m);
       return true;
     }
-    // Order per writer, as LiveConveyor orders controller messages: a repeat is a duplicate, lower is late unless it fell by over 1000 (a restart).
+    // Order per writer: a repeat is a duplicate, a lower number late, unless
+    // the publisher restarted: the number fell by over 1000, or the message
+    // is newer by its Timestamp than the last one taken (a late one is older),
+    // or, with no timestamps to compare, the number is back at 0 or 1.
     if (ds.sequence !== undefined) {
       const last = this.lastSeq.get(key);
       if (last !== undefined) {
-        if (ds.sequence === last) {
+        if (ds.sequence === last.seq) {
           this.counts.duplicate++;
           return true;
         }
-        if (ds.sequence < last && last - ds.sequence <= 1000) {
-          this.counts.outOfOrder++;
-          return true;
+        if (ds.sequence < last.seq && last.seq - ds.sequence <= 1000) {
+          const restart = ds.t !== undefined && last.t !== undefined ? ds.t > last.t : ds.sequence <= 1;
+          if (!restart) {
+            this.counts.outOfOrder++;
+            return true;
+          }
         }
       }
-      if (last !== undefined || this.lastSeq.size < BRIDGE_LIMITS.writers) this.lastSeq.set(key, ds.sequence);
+      if (last !== undefined || this.lastSeq.size < BRIDGE_LIMITS.writers) this.lastSeq.set(key, ds.t === undefined ? { seq: ds.sequence } : { seq: ds.sequence, t: ds.t });
     }
     const meta = this.meta.get(key);
     if (meta?.version !== undefined && ds.metaDataVersion !== undefined && ds.metaDataVersion !== meta.version) {

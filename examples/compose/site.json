@@ -1,0 +1,23 @@
+{
+  "$schema": "../../schema/compose-v1.json",
+  "compose": 1,
+  "kind": "site",
+  "name": "Packing line, composed",
+  "description": "An infeed, a pack cell and a dispatch belt, each its own fragment file, joined by their ports. The dispatch belt is turned a quarter turn to follow the cell's out belt.",
+  "seed": 7,
+  "duration": 3600,
+  "fragments": {
+    "infeed": "infeed.json",
+    "pack-cell": "pack-cell.json",
+    "dispatch": "dispatch.json"
+  },
+  "use": [
+    { "id": "in", "fragment": "infeed" },
+    { "id": "cell", "fragment": "pack-cell", "at": [8, 0, 0] },
+    { "id": "out", "fragment": "dispatch", "at": [15, 0, 2], "rotate": 90 }
+  ],
+  "connect": [
+    { "from": "in.out", "to": "cell.in" },
+    { "from": "cell.out", "to": "out.in" }
+  ]
+}

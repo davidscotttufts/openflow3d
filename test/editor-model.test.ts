@@ -3,6 +3,7 @@
 // round trip of every example scenario. Plain Node: no DOM.
 import { describe, expect, it } from 'vitest';
 import { LayoutModel, PALETTE_KINDS, TrackDraft, Viewport, applyEdit, arcThrough, emptyLayout, fieldText, parseField, tracePath, type Edit } from '../src/editor/index.js';
+import { pathStateAfter } from '../src/editor/geometry.js';
 import { runScenario, validateScenario, type ScenarioSpec, type StationSpec, type TrackSpec } from '../src/core/index.js';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -186,6 +187,27 @@ describe('edits', () => {
     expect(g.scenario.failures!.map((f) => f.target)).not.toContain('pick2');
     expect(g.scenario.kpis!.map((k) => k.utilisation)).not.toContain('pick2');
   });
+  it('a node id with a "." keeps its counter KPIs: renamed, removed, and not mixed up with a shorter id', () => {
+    const s: ScenarioSpec = {
+      ...emptyLayout(),
+      nodes: emptyLayout().nodes.map((n) => (n.id === 'out' ? { ...n, id: 'line.1' } : n.type === 'track' ? { ...n, exits: ['line.1'] } : n)),
+      kpis: [{ name: 'Done', count: 'line.1.received' }, { name: 'In', count: 'in.created' }, { name: 'Orders', count: 'orders.completed' }],
+    };
+    expect(validateScenario(s)).toEqual([]);
+    const renamed = applyEdit(s, { op: 'set', id: 'line.1', key: 'id', value: 'done' });
+    expect(renamed.kpis!.map((k) => k.count)).toEqual(['done.received', 'in.created', 'orders.completed']);
+    expect(applyEdit(s, { op: 'remove', id: 'line.1' }).kpis!.map((k) => k.count)).toEqual(['in.created', 'orders.completed']);
+    // "line" and "line.1" both nodes: renaming "line" leaves "line.1.received" alone.
+    const both: ScenarioSpec = { ...s, nodes: [...s.nodes, { type: 'sink', id: 'line', position: [20, 0.8, 0] }] };
+    expect(applyEdit(both, { op: 'set', id: 'line', key: 'id', value: 'other' }).kpis!.map((k) => k.count)).toContain('line.1.received');
+  });
+  it('removing a track takes the sources feeding it, and their failures and KPIs', () => {
+    const s: ScenarioSpec = { ...emptyLayout(), kpis: [{ name: 'In', count: 'in.created' }, { name: 'Out', count: 'out.received' }] };
+    const out = applyEdit(s, { op: 'remove', id: 'track-1' });
+    expect(out.nodes.map((n) => n.id)).toEqual(['out']);
+    expect(out.kpis!.map((k) => k.count)).toEqual(['out.received']);
+    expect(validateScenario(out)).toEqual([]);
+  });
   it('duplicate with fresh ids, offset, without a track’s exits', () => {
     const m = new LayoutModel(read('docs/cookbook/spur-station.json'));
     const id = m.duplicate('pack');
@@ -300,6 +322,74 @@ describe('connections', () => {
     expect(track(m, 'track-1').exits).toEqual(['out', b]);
     expect(track(m, b).path.start).toEqual([6, 0.8, 0]);
     expect(tracePath(track(m, b).path)!.end).toEqual([16, 3]);
+  });
+  it('only where an end is dropped joins: passing over a port on the way joins nothing', () => {
+    const m = new LayoutModel(emptyLayout());
+    const b = m.drawTrack([10, 4], [{ to: [14, 4] }]);
+    m.begin('drag');
+    m.dragEnd('track-1', 'end', [9.9, 3.9]);
+    expect(track(m, 'track-1').exits).toEqual(['out', b]);
+    m.dragEnd('track-1', 'end', [8, 6]);
+    m.commit();
+    expect(track(m, 'track-1').exits).toEqual(['out']);
+    expect(m.connections().filter((c) => c.to === b)).toEqual([]);
+    // Over, off and back on: joined once.
+    m.begin('drag');
+    m.dragEnd('track-1', 'end', [9.9, 3.9]);
+    m.dragEnd('track-1', 'end', [8, 6]);
+    m.dragEnd('track-1', 'end', [10.1, 4.1]);
+    m.commit();
+    expect(track(m, 'track-1').exits).toEqual(['out', b]);
+    // A start dragged over a station's out and off it leaves the station's output as it was.
+    const st = m.place('station', [2, 8]);
+    const before = (m.node(st) as StationSpec).output;
+    const out = m.ports().find((p) => p.id === st && p.port === 'out')!.at;
+    m.begin('drag');
+    m.dragEnd(b, 'start', out);
+    expect((m.node(st) as StationSpec).output).toBe(b);
+    m.dragEnd(b, 'start', [20, 20]);
+    m.commit();
+    expect((m.node(st) as StationSpec).output).toBe(before);
+    // The history still replays.
+    let s = emptyLayout();
+    for (const h of m.history) for (const e of h.edits) s = applyEdit(s, e);
+    expect(s).toEqual(m.scenario);
+  });
+  it('moving a start leaves the rest of the track where it was, arcs and all', () => {
+    const path = (segments: TrackSpec['path']['segments'], heading = 0) => ({ ...emptyLayout(), nodes: [{ type: 'source', id: 'in', output: 't', interval: 10 }, { type: 'track', id: 't', speed: 1, exits: ['out'], path: { start: [0, 0.8, 0], heading, segments } }, { type: 'sink', id: 'out' }] }) as ScenarioSpec;
+    const points = (s: ScenarioSpec) => {
+      const p = (s.nodes[1] as TrackSpec).path;
+      return Array.from({ length: p.segments.length }, (_, k) => pathStateAfter(p, k + 1));
+    };
+    const cases: [TrackSpec['path']['segments'], [number, number], number?][] = [
+      [[{ straight: 4 }, { arc: [2, 90] }, { straight: 3 }], [0, 2]],
+      [[{ straight: 4 }, { arc: [2, 90] }, { straight: 3 }], [1, 0]],
+      [[{ straight: 4 }, { arc: [2, 90] }, { straight: 3 }], [-2, -1]],
+      [[{ arc: [2, 90] }, { straight: 3 }], [1, 0]],
+      [[{ arc: [2, 90] }, { straight: 3 }], [-1, 1], 30],
+      [[{ straight: 4 }, { straight: 3 }], [6, 1]],
+      [[{ straight: 4 }, { straight: 3 }], [6, 0]],
+      [[{ to: [4, 0.8, 2] }, { arc: [3, -45] }], [0, 3]],
+      [[{ climb: [4, 1] }, { straight: 2 }], [0, 1]],
+      [[{ arc: [2, 90] }], [1, 0]],
+    ];
+    for (const [segs, to, heading] of cases) {
+      const s = path(segs, heading);
+      const out = applyEdit(s, { op: 'moveEnd', id: 't', end: 'start', to });
+      const p = (out.nodes[1] as TrackSpec).path;
+      expect(p.start).toEqual([to[0], 0.8, to[1]]);
+      const [a, b] = [points(s), points(out)];
+      // Every point after the first segment is where it was, and so is the heading wherever a relative segment, or the track's end, follows.
+      for (let k = 0; k < a.length; k++) {
+        for (let j = 0; j < 3; j++) expect(b[k]!.at[j]).toBeCloseTo(a[k]!.at[j]!, 4);
+        const next = p.segments[k + 1];
+        if (a.length > 1 && (next ? !('to' in next) : true)) expect(Math.cos(((b[k]!.heading - a[k]!.heading) * Math.PI) / 180)).toBeCloseTo(1, 6);
+      }
+      expect(validateScenario(out)).toEqual([]);
+    }
+    // Shortening a first straight along its line keeps it a straight.
+    const short = applyEdit(path([{ straight: 4 }, { arc: [2, 90] }]), { op: 'moveEnd', id: 't', end: 'start', to: [1, 0] });
+    expect((short.nodes[1] as TrackSpec).path.segments[0]).toEqual({ straight: 3 });
   });
   it('a straight end dragged along its line stays a straight', () => {
     const m = new LayoutModel(emptyLayout());

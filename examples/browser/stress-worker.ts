@@ -38,6 +38,8 @@ const tick = setInterval(() => {
 }, 100);
 view.seek(70);
 if (source instanceof WorkerTimeline) await source.ready();
+// On the page, the seek blocks it and the interval never runs meanwhile: count the time since its last tick.
+stall = Math.max(stall, performance.now() - lastTick);
 clearInterval(tick);
 const fillNote = `filled in ${((performance.now() - fillStart) / 1000).toFixed(1)} s, longest page stall ${Math.round(stall)} ms`;
 console.log(`stress-worker: ${fillNote}`);

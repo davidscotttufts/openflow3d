@@ -1,0 +1,134 @@
+// The demand generators of a scenario and its operations file, and how to set
+// their volume: sources (by `rate` or `interval`), the scenario's order streams
+// and the operations file's orders drawn at a `rate`. Only copies are changed.
+import type { Dist } from '../core/dist.js';
+import { RateProfile } from '../core/demand.js';
+import type { OperationsSpec } from '../operations/spec.js';
+import type { ScenarioSpec } from '../scenario/spec.js';
+
+/** One thing that makes work arrive, and what it offers per hour as it is. */
+export interface DemandGenerator {
+  /** The source's node id; an order stream's `id`, else "demand[i]" or "operations.orders[i]". */
+  id: string;
+  /** What it makes: a source's load `kind` (default "load"), "order" for order streams. */
+  kind: string;
+  /** Where it is: "source", "demand" (the scenario's orders) or "orders" (the operations file's). */
+  from: 'source' | 'demand' | 'orders';
+  /** Its index in that list. */
+  index: number;
+  /** Mean arrivals per hour over the measured window, as the files have it. */
+  baseline: number;
+}
+
+/** The mean of a distribution, for the mean gap between arrivals. */
+export function distMean(d: Dist): number {
+  if (typeof d === 'number') return d;
+  if ('const' in d) return d.const;
+  if ('uniform' in d) return (d.uniform[0] + d.uniform[1]) / 2;
+  if ('exp' in d) return d.exp;
+  if ('normal' in d) return d.normal[0];
+  if ('triangular' in d) return (d.triangular[0] + d.triangular[1] + d.triangular[2]) / 3;
+  if ('lognormal' in d) return d.lognormal[0];
+  if ('choice' in d) {
+    const w = d.choice.reduce((s, c) => s + c[1], 0);
+    return w > 0 ? d.choice.reduce((s, c) => s + c[0] * c[1], 0) / w : Number.NaN;
+  }
+  return Number.NaN;
+}
+
+/** A distribution with every value multiplied by `k` (so its mean is k times as long). */
+function scaleDist(d: Dist, k: number): Dist {
+  if (typeof d === 'number') return d * k;
+  if ('const' in d) return { const: d.const * k };
+  if ('uniform' in d) return { uniform: [d.uniform[0] * k, d.uniform[1] * k] };
+  if ('exp' in d) return { exp: d.exp * k };
+  if ('normal' in d) return { normal: [d.normal[0] * k, d.normal[1] * k] };
+  if ('triangular' in d) return { triangular: [d.triangular[0] * k, d.triangular[1] * k, d.triangular[2] * k] };
+  if ('lognormal' in d) return { lognormal: [d.lognormal[0] * k, d.lognormal[1] * k] };
+  return { choice: d.choice.map(([v, w]) => [v * k, w] as [number, number]) };
+}
+
+/** The mean of a rate (constant or daily profile) over (from, to] seconds. */
+export function meanRate(rate: number | [number, number][], from: number, to: number): number {
+  if (typeof rate === 'number') return rate;
+  const p = new RateProfile(rate);
+  const span = to - from;
+  if (!(span > 0)) return p.rateAt(from);
+  // The profile is straight lines between points: the trapezium rule on a one-minute grid is exact
+  // where no point falls inside a step, and close otherwise.
+  const n = Math.max(1, Math.ceil(span / 60));
+  const h = span / n;
+  let sum = 0;
+  for (let i = 0; i < n; i++) sum += (p.rateAt(from + i * h) + p.rateAt(from + (i + 1) * h)) / 2;
+  return sum / n;
+}
+
+const scaleRate = (rate: number | [number, number][], k: number): number | [number, number][] => (typeof rate === 'number' ? rate * k : rate.map(([h, r]) => [h, r * k] as [number, number]));
+
+/** Every generator whose volume can be set, with its mean rate over (from, to]. */
+export function demandGenerators(scenario: ScenarioSpec, ops: OperationsSpec | undefined, from: number, to: number): DemandGenerator[] {
+  const out: DemandGenerator[] = [];
+  scenario.nodes.forEach((n, index) => {
+    if (n.type !== 'source') return;
+    const baseline = n.rate !== undefined ? meanRate(n.rate, from, to) : n.interval !== undefined ? 3600 / distMean(n.interval) : Number.NaN;
+    out.push({ id: n.id, kind: n.load?.kind ?? 'load', from: 'source', index, baseline });
+  });
+  (scenario.demand ?? []).forEach((d, index) => out.push({ id: d.id ?? `demand[${index}]`, kind: 'order', from: 'demand', index, baseline: meanRate(d.rate, from, to) }));
+  (ops?.orders ?? []).forEach((o, index) => {
+    if (o.rate === undefined) return; // a fixed list of orders has no volume to set
+    out.push({ id: o.id ?? `operations.orders[${index}]`, kind: 'order', from: 'orders', index, baseline: meanRate(o.rate, from, to) });
+  });
+  return out;
+}
+
+/** Copies of both files with each generator's volume multiplied by its factor (by generator id; others are left as they are). */
+export function scaleDemand(scenario: ScenarioSpec, ops: OperationsSpec | undefined, gens: readonly DemandGenerator[], factor: ReadonlyMap<string, number>): { scenario: ScenarioSpec; operations: OperationsSpec | undefined } {
+  const nodes = [...scenario.nodes];
+  const demand = scenario.demand ? [...scenario.demand] : undefined;
+  const orders = ops?.orders ? [...ops.orders] : undefined;
+  for (const g of gens) {
+    const k = factor.get(g.id);
+    if (k === undefined || k === 1) continue;
+    if (g.from === 'source') {
+      const n = nodes[g.index] as Extract<ScenarioSpec['nodes'][number], { type: 'source' }>;
+      if (n.rate !== undefined) nodes[g.index] = { ...n, rate: scaleRate(n.rate, k) };
+      else if (k === 0) {
+        // No arrivals: a rate of 0 (a gap can't be infinitely long).
+        const { interval: _, ...rest } = n;
+        nodes[g.index] = { ...rest, rate: 0 };
+      } else nodes[g.index] = { ...n, interval: scaleDist(n.interval!, 1 / k) };
+    } else if (g.from === 'demand') demand![g.index] = { ...demand![g.index]!, rate: scaleRate(demand![g.index]!.rate, k) };
+    else orders![g.index] = { ...orders![g.index]!, rate: scaleRate(orders![g.index]!.rate!, k) };
+  }
+  return {
+    scenario: { ...scenario, nodes, ...(demand && { demand }) },
+    operations: ops && { ...ops, ...(orders && { orders }) },
+  };
+}
+
+/**
+ * The factor for each generator that makes the total `volume` per hour, shared
+ * by `mix` (shares by generator id or kind, adding up to 1) or else in the
+ * proportions the files have.
+ */
+export function volumeFactors(gens: readonly DemandGenerator[], volume: number, mix: Readonly<Record<string, number>> | undefined, who: string): Map<string, number> {
+  const out = new Map<string, number>();
+  const total = gens.reduce((s, g) => s + g.baseline, 0);
+  if (!mix) {
+    for (const g of gens) out.set(g.id, volume / total);
+    return out;
+  }
+  // Each generator goes to the mix key that names it, else the one that names its kind.
+  const groups = new Map<string, DemandGenerator[]>();
+  for (const g of gens) {
+    const key = g.id in mix ? g.id : g.kind in mix ? g.kind : undefined;
+    if (key === undefined) throw new Error(`${who}: the mix has no share for "${g.id}" (kind "${g.kind}"); give one for its id or its kind (mix keys: ${Object.keys(mix).join(', ')})`);
+    groups.set(key, [...(groups.get(key) ?? []), g]);
+  }
+  for (const key of Object.keys(mix)) if (!groups.has(key)) throw new Error(`${who}: the mix names "${key}", which is no demand generator's id or kind (they are: ${gens.map((g) => `${g.id} (${g.kind})`).join(', ')})`);
+  for (const [key, list] of groups) {
+    const base = list.reduce((s, g) => s + g.baseline, 0);
+    for (const g of list) out.set(g.id, (mix[key]! * volume) / base);
+  }
+  return out;
+}

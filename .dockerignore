@@ -1,0 +1,19 @@
+# Kept out of the image's build context: secrets, local builds and caches.
+.git
+.github
+.claude
+.snap
+node_modules
+dist
+site
+coverage
+*.log
+.DS_Store
+.env
+.env.*
+.npmrc
+*.pem
+*.key
+.mcp.json
+python/**/.venv
+python/**/__pycache__
