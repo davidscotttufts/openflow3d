@@ -3009,8 +3009,50 @@
       "view?: ViewLike",
       "views?: { mode: ViewMode; label: string; }[]"
     ],
+    "defaultFlowSankeyStrings": [
+      "FlowSankeyStrings"
+    ],
     "defaultGanttStrings": [
       "GanttStrings"
+    ],
+    "FlowSankey": [
+      "(props: FlowSankeyProps) => JSX.Element"
+    ],
+    "FlowSankeyProps": [
+      "className?: string",
+      "flow: SankeyFlow",
+      "height?: number",
+      "iterations?: number",
+      "names?: Readonly<Record<string, string>>",
+      "nodePadding?: number",
+      "nodeWidth?: number",
+      "onSelect?: (what: { node: SankeyFlowNode; } | { link: SankeyFlowLink; }) => void",
+      "showTable?: boolean",
+      "strings?: Partial<FlowSankeyStrings>",
+      "style?: CSSProperties",
+      "theme?: \"light\" | \"dark\"",
+      "width?: number"
+    ],
+    "FlowSankeyStrings": [
+      "box: string",
+      "chart: string",
+      "count: (n: number) => string",
+      "empty: string",
+      "ended: string",
+      "in: string",
+      "keyboardHelp: string",
+      "left: string",
+      "link: (from: string, to: string, loads: string, share: string) => string",
+      "loads: string",
+      "locale: string",
+      "node: (name: string, into: string, on: string, ended: string, left: string) => string",
+      "other: string",
+      "out: string",
+      "showTable: string",
+      "source: string",
+      "summary: (boxes: number, loads: string, left: string) => string",
+      "target: string",
+      "title: string"
     ],
     "FlowViewContext": [
       "Context<ViewLike>"
@@ -4145,6 +4187,25 @@
     "fitDistribution": [
       "(samples: readonly number[]) => Fit"
     ],
+    "FlowGroupBy": [
+      "\"node\" | \"kind\" | \"zone\""
+    ],
+    "flowSankey": [
+      "(input: FlowSankeyInput, options?: FlowSankeyOptions) => SankeyFlow"
+    ],
+    "FlowSankeyInput": [
+      "Simulation | readonly LogEvent[] | { sim: Simulation; built?: Pick<BuiltScenario, \"spec\">; }"
+    ],
+    "FlowSankeyOptions": [
+      "exits?: readonly string[]",
+      "from?: number",
+      "groupBy?: FlowGroupBy",
+      "kinds?: Readonly<Record<string, string>>",
+      "loadKinds?: readonly string[]",
+      "threshold?: number",
+      "to?: number",
+      "zones?: Readonly<Record<string, readonly string[]>>"
+    ],
     "forecast": [
       "(scenario: unknown, state?: ObservedState, opts?: ForecastOptions) => Forecast"
     ],
@@ -4210,6 +4271,70 @@
     ],
     "readEventLog": [
       "(text: string) => LogEvent[]"
+    ],
+    "SANKEY_OTHER": [
+      "\"other\""
+    ],
+    "SankeyFlow": [
+      "from: number",
+      "groupBy: FlowGroupBy",
+      "left: number",
+      "links: SankeyFlowLink[]",
+      "loads: number",
+      "nodes: SankeyFlowNode[]",
+      "to: number"
+    ],
+    "SankeyFlowLink": [
+      "source: string",
+      "target: string",
+      "value: number"
+    ],
+    "SankeyFlowNode": [
+      "arrived: number",
+      "ended: number",
+      "id: string",
+      "in: number",
+      "left: number",
+      "members?: string[]",
+      "out: number",
+      "started: number"
+    ],
+    "sankeyLayout": [
+      "(flow: Pick<SankeyFlow, \"nodes\" | \"links\">, options?: SankeyLayoutOptions) => SankeyLayout"
+    ],
+    "SankeyLayout": [
+      "columns: number",
+      "crossings: number",
+      "height: number",
+      "links: SankeyLayoutLink[]",
+      "nodes: SankeyLayoutNode[]",
+      "width: number"
+    ],
+    "SankeyLayoutLink": [
+      "back: boolean",
+      "path: string",
+      "source: string",
+      "target: string",
+      "value: number",
+      "width: number",
+      "y0: number",
+      "y1: number"
+    ],
+    "SankeyLayoutNode": [
+      "column: number",
+      "id: string",
+      "value: number",
+      "x0: number",
+      "x1: number",
+      "y0: number",
+      "y1: number"
+    ],
+    "SankeyLayoutOptions": [
+      "height?: number",
+      "iterations?: number",
+      "nodePadding?: number",
+      "nodeWidth?: number",
+      "width?: number"
     ],
     "ShadowOptions": [
       "h?: number",
@@ -5128,7 +5253,7 @@
       "path: string"
     ],
     "EnergyKind": [
-      "\"lift\" | \"shuttle\" | \"sorter\" | \"station\" | \"workstation\" | \"palletizer\" | \"dock\" | \"person\" | \"vehicle\" | \"conveyor\" | \"other\""
+      "\"lift\" | \"shuttle\" | \"sorter\" | \"station\" | \"workstation\" | \"palletizer\" | \"dock\" | \"person\" | \"vehicle\" | \"other\" | \"conveyor\""
     ],
     "EnergyMeter": [
       "new (sim: Simulation, opts?: RecordEnergyOptions) => EnergyMeter",
