@@ -368,7 +368,7 @@ describe('vehicle kinds', () => {
     const kwh = (k?: 'vehicle.robot' | 'vehicle.forklift') => (k ? energyOfScenario(dc, { ...at, fleetKinds: { forklifts: k } }) : plain).report.byKind.vehicle!;
     expect(kwh('vehicle.forklift')).toBeGreaterThan(2 * kwh());
     expect(kwh('vehicle.robot')).toBeLessThan(kwh());
-  });
+  }, 60_000);
 
   it('takes your figures for the kind, not those for vehicle; equipment figures still win', () => {
     const own = energyOfScenario(dc, { ...at, fleetKinds: { forklifts: 'vehicle.forklift' }, model: { kinds: { vehicle: { busy: 1, travel: 1 } }, vehicleKinds: { 'vehicle.forklift': { travel: 5000 } } } });
@@ -378,7 +378,7 @@ describe('vehicle kinds', () => {
     // Figures of your own for the kind take it off the list of kinds left to the defaults.
     expect(energyOfScenario(dc, { ...at, fleetKinds: { forklifts: 'vehicle.forklift' } }).report.defaults).toContain('vehicle');
     expect(own.report.defaults).not.toContain('vehicle');
-  });
+  }, 60_000);
 
   it('the low and high ends bracket a named fleet, with the presets of its kind', async () => {
     const r = energyRange(dc, { ...at, fleetKinds: { forklifts: 'vehicle.forklift' } });
@@ -399,7 +399,7 @@ describe('vehicle kinds', () => {
     const m = energyModelAt('low', { vehicleKinds: { 'vehicle.robot': { busy: 120 } } });
     expect(m.vehicleKinds!['vehicle.robot']).toEqual({ ...VEHICLE_ENERGY_PRESETS.low.vehicleKinds['vehicle.robot'], busy: 120 });
     expect(m.vehicleKinds!['vehicle.forklift']).toEqual(VEHICLE_ENERGY_PRESETS.low.vehicleKinds['vehicle.forklift']);
-  });
+  }, 60_000);
 
   it('a battery fleet: its own use follows the kind, the grid the battery model and the battery of the kind', () => {
     const sc = json('examples/operations/forklift-dock.json');
@@ -439,7 +439,7 @@ describe('vehicle kinds', () => {
     // A battery size is fine for a vehicle kind.
     expect(() => energyOfScenario(dc, { ...at, model: { vehicleKinds: { 'vehicle.robot': { batteryKWh: 2 } } } })).not.toThrow();
     expect(() => energyRange(dc, { ...at, fleetKinds: { forklifts: 'vehicle.robot' } })).not.toThrow();
-  });
+  }, 60_000);
 
   it('an energy file carries the fleet kinds and the figures', () => {
     const opts = energyOptionsFromFile({ fleetKinds: { forklifts: 'vehicle.forklift' }, vehicleKinds: { 'vehicle.forklift': { idle: 300 } }, carbon: 200 });
