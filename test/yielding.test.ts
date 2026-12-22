@@ -59,7 +59,7 @@ describe('the yielding helpers run the same steps as the direct calls', () => {
 const LONG_RUNNING = /\b(runScenario|runOperations|operationsTimeline|scenarioTimeline|tryChanges|calibrate|delayImpact|delayTimelines|planAgainstActual|compareSites|sweepSite|optimizeSite|proveScenario|proveSite|forecast)\(|\.(run|advanceTo|seek)\(/;
 const MEASURED_FAST = new Set<string>([
   // Longest test 2.5 s or less, except r9-tools-cli (3.5 s, but in a child process: the worker stays free).
-  'activities.test.ts', 'appointments.test.ts', 'basics.test.ts', 'compose.test.ts',
+  'activities.test.ts', 'appointments.test.ts', 'basics.test.ts', 'cameras-view.test.ts', 'compose.test.ts',
   'conservation-proof-fail.test.ts', 'core-r10.test.ts', 'core-r10b.test.ts', 'core-r12.test.ts',
   'core-r8.test.ts', 'core-r9.test.ts', 'crew.test.ts', 'delay-impact-react.test.tsx',
   'dispatch-scale.test.ts', 'dist-families.test.ts', 'editor-dom.test.tsx', 'editor-model.test.ts', 'embed-protocol.test.ts',
@@ -68,7 +68,7 @@ const MEASURED_FAST = new Set<string>([
   'equipment-r5.test.ts', 'equipment-r8.test.ts', 'equipment-r9.test.ts', 'equipment-records.test.ts',
   'evidence.test.ts', 'fairer-defaults.test.ts', 'flow.test.ts', 'gantt.test.tsx', 'graph.test.ts',
   'junction-capacity.test.ts', 'kinematics.test.ts', 'kpicheck.test.ts', 'layout.test.ts', 'lift.test.ts', 'links.test.ts',
-  'live-bridge-modbus.test.ts', 'live-bridge-opcua.test.ts', 'live-conveyor.test.ts', 'live-grade.test.ts',
+  'live-bridge-modbus.test.ts', 'live-bridge-opcua-client.test.ts', 'live-bridge-opcua.test.ts', 'live-conveyor.test.ts', 'live-grade.test.ts',
   'live.test.ts', 'machine-activities.test.ts', 'managed-fleet.test.ts', 'mcp-pool.test.ts',
   'models.test.ts', 'mount-r7.test.ts', 'mount-warmup.test.ts', 'operations-file.test.ts',
   'operations-import.test.ts', 'operations-react.test.tsx', 'ops-r10.test.ts', 'ops-r10b.test.ts',

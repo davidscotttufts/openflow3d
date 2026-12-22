@@ -349,6 +349,13 @@ export interface FlowXR {
   teleport(to: { x: number; z: number }): boolean;
   /** Ride along with the selected load, person or vehicle (true), or stop (false); false when there is nothing to ride. */
   ride(on: boolean): boolean;
+  /**
+   * Put your eyes at a point of the site (metres, `y` up, off the floor too),
+   * facing `heading` (radians from +x toward +z), with the comfort fade: for
+   * example a camera's place (openflow3d/cameras `stepIntoCamera`). Life size
+   * only; returns false at table scale or after the session ended.
+   */
+  standAt(at: { x: number; y: number; z: number; heading: number }): boolean;
   /** Press a menu button, as pointing at it and pulling the trigger does; false when it does nothing now. */
   press(action: XRMenuAction): boolean;
   /** End the session; resolves once the view's camera, size and render loop are back as they were. */
@@ -537,6 +544,19 @@ class XRWalkthrough implements FlowXR {
     if (this.riding) this.stopRide(false);
     this.cut(() => {
       this.setRig(teleportRig(this.rigValue, this.head, spot, 0, this.lift));
+      this.placeAnchor();
+    });
+    return true;
+  }
+
+  standAt(at: { x: number; y: number; z: number; heading: number }): boolean {
+    if (!at || ![at.x, at.y, at.z, at.heading].every((v) => Number.isFinite(v))) throw new RangeError(`FlowXR.standAt: at must be { x, y, z, heading } with finite numbers, got ${JSON.stringify(at)}`);
+    if (this.scaleValue !== 'life' || this.done) return false;
+    if (this.riding) this.stopRide(false);
+    this.cut(() => {
+      const r = faceRig(this.rigValue, this.head, this.headForward, at.heading);
+      const h = rigToScene({ ...r, x: 0, y: 0, z: 0 }, this.head);
+      this.setRig({ x: at.x - h.x, y: at.y - this.head.y, z: at.z - h.z, yaw: r.yaw });
       this.placeAnchor();
     });
     return true;
