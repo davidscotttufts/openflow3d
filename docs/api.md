@@ -19,11 +19,13 @@ The public API is everything exported from the package's entry points, and nothi
 | `openflow3d/data` | Event logs (OCEL 2.0, XES), distribution fitting, calibration, observed state, shadow mode, trajectories. **Experimental (v1.x)** |
 | `openflow3d/synth` | ID render pass, masks and COCO labels. **Experimental (v1.x)** |
 | `openflow3d/live` | Conveyors and machines driven or checked by live controller data: `LiveConveyor` (mirror and shadow modes), the message format and mapping file with their JSON Schemas, recordings and replay ([live-conveyor.md](live-conveyor.md)). **Experimental (v1.x)** |
+| `openflow3d/live/node` | Controller-protocol bridges for `LiveConveyor`, Node only: a read-only Modbus TCP poller (`ModbusPoller`), an OPC UA PubSub JSON bridge over MQTT (`OpcUaPubSubBridge`), the bridge map with its JSON Schema, and a simulated PLC for tests (`SimulatedModbusPlc`) ([live-bridges.md](live-bridges.md)). Its own entry point because browsers cannot open TCP connections. **Experimental (v1.x)** |
 | `openflow3d/delivery` | Multi-stop delivery load plans: validation, CSV, pallet build order, stop-by-stop rehandles, an improvement heuristic, three.js boxes (three passed in). **Experimental (v1.x)** |
 | `openflow3d/energy` | The electricity a run uses and its CO₂: a meter (`recordEnergy`) that adds up each piece of equipment's energy from its states, busy time, distance and loads, with default figures to replace, carbon and price by hour of day, runs and comparisons by seed ([energy.md](energy.md)). **Experimental (v1.x)** |
 | `openflow3d/cinema` | Films of a simulation: camera paths and tours, trucks that dock, cutaway, people, sky and weather, quality presets, cinema scripts ([cinema.md](cinema.md)). **Experimental (v1.x)** |
 | `openflow3d/operations` | How a site is run, as a file beside the scenario: booked trucks, yards, doors that unload and load the same truck, people picking from racks, orders planned onto trucks, drivers and charging for fleets ([operations.md](operations.md)). `openflow3d/operations/three` draws the racks; `openflow3d/operations/react` has the screens; `openflow3d/operations/worker` is for a worker script. **Experimental (v1.x)** |
 | `openflow3d/editor` | The layout editor's model: edits, undo and redo, snapping, connections, problems tied to items, export; no DOM ([editor.md](editor.md)). `openflow3d/editor/three` is the editor in a page (`mountLayoutEditor`); `openflow3d/editor/react` has `<LayoutEditor>`. **Experimental (v1.x)** |
+| `openflow3d/compose` | Scenarios built from fragments with named ports, placed and joined in a site file (`composeScenario`, `validateComposeFile`, `schema/compose-v1.json`), and a three-way merge of two edits of a scenario with its conflicts (`mergeScenarios`); Node and browser, no DOM ([compose.md](compose.md)). **Experimental (v1.x)** |
 | `openflow3d/xr` | VR and AR walkthroughs of a `FlowView` (WebXR): `enterXR`, `exitXR`, `xrSupport` ([xr.md](xr.md)). Loaded on demand, not in `openflow3d.js`. **Experimental (v1.x)** |
 | `openflow3d/share` | Watching one simulation together: `ShareSession` (shared clock, presenter, presence), `attachView`, transports (`broadcastChannelTransport`, `callbackTransport`, `relayTransport`) and `parseShareMessage` ([share.md](share.md)). The `openflow3d-share` binary is its relay. **Experimental (v1.x)** |
 | `openflow3d/standalone/*` | The prebuilt script bundles (`openflow3d.js`, `openflow3d-editor.js`, `worker.js`, `scene.js`, ...) and their `.LEGAL.txt` licence notices, to serve as files |
@@ -50,6 +52,7 @@ These may change in a minor version. Each change is noted in the changelog:
 - `openflow3d/worker`;
 - the cinema script format (`cinema: 1`, `schema/cinema-v1.json`) and `openflow3d build --cinema`;
 - the operations file format (`operations: 1`, `schema/operations-v1.json`) and the `--operations` flag;
+- the compose file format (`compose: 1`, `schema/compose-v1.json`) and the `compose` and `merge` commands;
 - the renderer toolkit in `openflow3d/three` for writing your own `EquipmentRenderer`: `sweep`, `rectProfile`, `orientedBox`, `writeMatrix`, `boxMatrix`, `unitBox` and `applyYawPitch`.
 
 ## Adding to the API during the release candidate

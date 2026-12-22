@@ -57,8 +57,8 @@ export class LiveRunner {
   private infoEvery = 250;
   private lastPublish = -Infinity;
   private lastInfo = -Infinity;
-  /** Step and epoch of the last snapshot published, so a settled run isn't published twice. */
-  private published = { step: -1, epoch: -1 };
+  /** Step, epoch and settled flag of the last snapshot published, so a settled run isn't published twice. */
+  private published = { step: -1, epoch: -1, settled: false };
   private infoSent = { step: -1, epoch: -1 };
   private pending = false;
   /** Time a seek asked for, while the worker is still on its way there (nothing is published until then). */
@@ -218,10 +218,13 @@ export class LiveRunner {
         tl.seek(sim.time);
       }
       const t = now();
-      const fresh = this.published.step !== sim.stepCount || this.published.epoch !== this.epoch;
-      if (fresh && (settled || this.pending || t - this.lastPublish >= this.publishEvery)) this.publish(settled);
+      // A pause that stops on the step last published while running publishes it again, settled (ready() waits for that).
+      const fresh = this.published.step !== sim.stepCount || this.published.epoch !== this.epoch || (settled && !this.published.settled);
       const newInfo = this.infoSent.step !== sim.stepCount || this.infoSent.epoch !== this.epoch;
-      if (newInfo && ((settled && !this.pending) || t - this.lastInfo >= this.infoEvery)) this.sendInfo(settled);
+      const infoDue = newInfo && t - this.lastInfo >= this.infoEvery;
+      // An info goes with a snapshot of its own step, so the main thread can match the two (ready() while the clock runs).
+      if (fresh && (settled || this.pending || infoDue || t - this.lastPublish >= this.publishEvery)) this.publish(settled);
+      if (newInfo && ((settled && !this.pending) || infoDue)) this.sendInfo(settled);
       if (!settled || this.pending) {
         // Waiting for a buffer, or for a published snapshot to be released.
         if (this.pending && settled) return;
@@ -286,7 +289,7 @@ export class LiveRunner {
     const meta = this.meta(settled);
     const tables = this.packer.takeTables();
     this.post({ of3dLive: 1, type: 'snap', meta, buffer: buf, equip, styles: tables.styles, names: tables.names }, [buf]);
-    this.published = { step: sim.stepCount, epoch: this.epoch };
+    this.published = { step: sim.stepCount, epoch: this.epoch, settled };
     this.lastPublish = now();
   }
 
@@ -321,7 +324,7 @@ export class LiveRunner {
     // The store publishes the records and metadata written above (Atomics are sequentially consistent).
     Atomics.store(control, slot, SLOT_PUBLISHED);
     this.post({ of3dLive: 1, type: 'pub', styles: tables.styles, names: tables.names });
-    this.published = { step: sim.stepCount, epoch: this.epoch };
+    this.published = { step: sim.stepCount, epoch: this.epoch, settled };
     this.lastPublish = now();
   }
 

@@ -18,6 +18,7 @@ const appointment = {
   at: { ...seconds, description: 'Booked arrival.' },
   late: { description: 'Seconds it arrives after `at`: 0 or more, or a distribution (uniform, triangular and choice may draw below 0, which is early).', oneOf: dist.oneOf },
   noShow: { type: 'number', minimum: 0, maximum: 1, description: 'Chance that it never comes.' },
+  delay: { ...seconds, description: 'Seconds it comes after it would have, on top of `late`: a known hold-up. Its booking and `leaveBy` stay, so it can leave late.' },
   loads: { ...count, description: 'Loads it brings (inbound) or leaves with (outbound).' },
   takes: { ...count, description: 'At a "both" door: loads it leaves with once unloaded.' },
   direction: { enum: ['inbound', 'outbound', 'both'] },

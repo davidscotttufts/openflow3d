@@ -52,6 +52,10 @@
       "types": "./dist/live/index.d.ts",
       "import": "./dist/live/index.js"
     },
+    "./live/node": {
+      "types": "./dist/live/node/index.d.ts",
+      "import": "./dist/live/node/index.js"
+    },
     "./delivery": {
       "types": "./dist/delivery/index.d.ts",
       "import": "./dist/delivery/index.js"
@@ -99,6 +103,10 @@
     "./share": {
       "types": "./dist/share/index.d.ts",
       "import": "./dist/share/index.js"
+    },
+    "./compose": {
+      "types": "./dist/compose/index.d.ts",
+      "import": "./dist/compose/index.js"
     },
     "./standalone/*": "./dist/standalone/*"
   },

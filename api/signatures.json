@@ -3009,8 +3009,50 @@
       "view?: ViewLike",
       "views?: { mode: ViewMode; label: string; }[]"
     ],
+    "defaultFlowSankeyStrings": [
+      "FlowSankeyStrings"
+    ],
     "defaultGanttStrings": [
       "GanttStrings"
+    ],
+    "FlowSankey": [
+      "(props: FlowSankeyProps) => JSX.Element"
+    ],
+    "FlowSankeyProps": [
+      "className?: string",
+      "flow: SankeyFlow",
+      "height?: number",
+      "iterations?: number",
+      "names?: Readonly<Record<string, string>>",
+      "nodePadding?: number",
+      "nodeWidth?: number",
+      "onSelect?: (what: { node: SankeyFlowNode; } | { link: SankeyFlowLink; }) => void",
+      "showTable?: boolean",
+      "strings?: Partial<FlowSankeyStrings>",
+      "style?: CSSProperties",
+      "theme?: \"light\" | \"dark\"",
+      "width?: number"
+    ],
+    "FlowSankeyStrings": [
+      "box: string",
+      "chart: string",
+      "count: (n: number) => string",
+      "empty: string",
+      "ended: string",
+      "in: string",
+      "keyboardHelp: string",
+      "left: string",
+      "link: (from: string, to: string, loads: string, share: string) => string",
+      "loads: string",
+      "locale: string",
+      "node: (name: string, into: string, on: string, ended: string, left: string) => string",
+      "other: string",
+      "out: string",
+      "showTable: string",
+      "source: string",
+      "summary: (boxes: number, loads: string, left: string) => string",
+      "target: string",
+      "title: string"
     ],
     "FlowViewContext": [
       "Context<ViewLike>"
@@ -4145,6 +4187,25 @@
     "fitDistribution": [
       "(samples: readonly number[]) => Fit"
     ],
+    "FlowGroupBy": [
+      "\"node\" | \"kind\" | \"zone\""
+    ],
+    "flowSankey": [
+      "(input: FlowSankeyInput, options?: FlowSankeyOptions) => SankeyFlow"
+    ],
+    "FlowSankeyInput": [
+      "Simulation | readonly LogEvent[] | { sim: Simulation; built?: Pick<BuiltScenario, \"spec\">; }"
+    ],
+    "FlowSankeyOptions": [
+      "exits?: readonly string[]",
+      "from?: number",
+      "groupBy?: FlowGroupBy",
+      "kinds?: Readonly<Record<string, string>>",
+      "loadKinds?: readonly string[]",
+      "threshold?: number",
+      "to?: number",
+      "zones?: Readonly<Record<string, readonly string[]>>"
+    ],
     "forecast": [
       "(scenario: unknown, state?: ObservedState, opts?: ForecastOptions) => Forecast"
     ],
@@ -4210,6 +4271,70 @@
     ],
     "readEventLog": [
       "(text: string) => LogEvent[]"
+    ],
+    "SANKEY_OTHER": [
+      "\"other\""
+    ],
+    "SankeyFlow": [
+      "from: number",
+      "groupBy: FlowGroupBy",
+      "left: number",
+      "links: SankeyFlowLink[]",
+      "loads: number",
+      "nodes: SankeyFlowNode[]",
+      "to: number"
+    ],
+    "SankeyFlowLink": [
+      "source: string",
+      "target: string",
+      "value: number"
+    ],
+    "SankeyFlowNode": [
+      "arrived: number",
+      "ended: number",
+      "id: string",
+      "in: number",
+      "left: number",
+      "members?: string[]",
+      "out: number",
+      "started: number"
+    ],
+    "sankeyLayout": [
+      "(flow: Pick<SankeyFlow, \"nodes\" | \"links\">, options?: SankeyLayoutOptions) => SankeyLayout"
+    ],
+    "SankeyLayout": [
+      "columns: number",
+      "crossings: number",
+      "height: number",
+      "links: SankeyLayoutLink[]",
+      "nodes: SankeyLayoutNode[]",
+      "width: number"
+    ],
+    "SankeyLayoutLink": [
+      "back: boolean",
+      "path: string",
+      "source: string",
+      "target: string",
+      "value: number",
+      "width: number",
+      "y0: number",
+      "y1: number"
+    ],
+    "SankeyLayoutNode": [
+      "column: number",
+      "id: string",
+      "value: number",
+      "x0: number",
+      "x1: number",
+      "y0: number",
+      "y1: number"
+    ],
+    "SankeyLayoutOptions": [
+      "height?: number",
+      "iterations?: number",
+      "nodePadding?: number",
+      "nodeWidth?: number",
+      "width?: number"
     ],
     "ShadowOptions": [
       "h?: number",
@@ -4475,6 +4600,327 @@
     ],
     "validateControllerMap": [
       "(map: unknown, sim?: Simulation) => string[]"
+    ]
+  },
+  "./live/node": {
+    "assertBridgeMap": [
+      "(map: unknown, where?: string) => BridgeMap"
+    ],
+    "BRIDGE_LIMITS": [
+      "bitsPerRequest: 2000",
+      "dataSetMessages: 1000",
+      "fields: 10000",
+      "frameBytes: 260",
+      "nameLength: 200",
+      "points: 10000",
+      "pubsubText: 1048576",
+      "registersPerRequest: 125",
+      "writers: 1000"
+    ],
+    "BridgeEmitter": [
+      "new (map: BridgeMap, opts: BridgeEmitterOptions) => BridgeEmitter",
+      "forget: (i?: number) => void",
+      "lastOf: (i: number) => Record<string, unknown> | undefined",
+      "map: BridgeMap",
+      "nextSeq: number",
+      "offer: (i: number, raw: RawValue, reasonRaw?: RawValue, t?: number) => \"sent\" | \"same\" | \"problem\"",
+      "problem: (reason: string, point?: BridgePoint) => void",
+      "problems: BridgeProblem[]",
+      "source: string",
+      "stats: BridgeEmitterStats",
+      "tick: () => number"
+    ],
+    "BridgeEmitterOptions": [
+      "now?: () => number",
+      "onMessage: (message: ControllerMessage) => void",
+      "seqStart?: number"
+    ],
+    "BridgeEmitterStats": [
+      "heartbeats: number",
+      "messages: number",
+      "problems: number",
+      "unchanged: number"
+    ],
+    "BridgeMap": [
+      "heartbeat?: number",
+      "modbus?: ModbusConnection",
+      "name?: string",
+      "opcua?: PubSubConnection",
+      "points: BridgePoint[]",
+      "source: string",
+      "version: 1"
+    ],
+    "bridgeMapJsonSchema": [
+      "$id: string",
+      "$schema: string",
+      "additionalProperties: boolean",
+      "description: string",
+      "properties: { $schema: { type: string; }; version: { const: number; }; name: { type: string; }; source: { description: string; type: string; minLength: number; maxLength: 200; }; heartbeat: { type: string; minimum: number; maximum: number; description: string; }; modbus: { type: string; additionalProperties: boolean; required: string[]; description: string; properties: { host: { type: string; minLength: number; maxLength: number; }; port: { type: string; minimum: number; maximum: number; description: string; }; every: { type: string; minimum: number; maximum: number; description: string; }; timeout: { type: string; minimum: number; maximum: number; description: string; }; timeoutsBeforeReconnect: { type: string; minimum: number; maximum: number; description: string; }; maxRegisters: { type: string; minimum: number; maximum: 125; description: string; }; maxBits: { type: string; minimum: number; maximum: 2000; description: string; }; gap: { type: string; minimum: number; maximum: 125; description: string; }; retry: { type: string; additionalProperties: boolean; properties: { min: { type: string; minimum: number; maximum: number; description: string; }; max: { type: string; minimum: number; maximum: number; description: string; }; }; }; }; }; opcua: { type: string; additionalProperties: boolean; required: string[]; description: string; properties: { url: { type: string; pattern: string; }; topics: { type: string; minItems: number; items: { type: string; minLength: number; }; }; }; }; points: { type: string; minItems: number; maxItems: 10000; items: { type: string; additionalProperties: boolean; required: string[]; allOf: { oneOf: { required: string[]; }[]; }[]; properties: { kind: { enum: string[]; description: string; }; tag: { description: string; type: string; minLength: number; maxLength: 200; }; node: { description: string; type: string; minLength: number; maxLength: 200; }; counter: { description: string; type: string; minLength: number; maxLength: 200; }; modbus: { type: string; additionalProperties: boolean; required: string[]; description: string; properties: { unit: { type: string; minimum: number; maximum: number; description: string; }; table: { enum: import(\"./bridge-map.js\").ModbusTable[]; description: string; }; address: { type: string; minimum: number; maximum: number; description: string; }; type: { enum: import(\"./bridge-map.js\").ModbusType[]; description: string; }; order: { enum: import(\"./bridge-map.js\").WordOrder[]; description: string; }; }; }; opcua: { type: string; additionalProperties: boolean; description: string; oneOf: { required: string[]; }[]; properties: { publisher: { description: string; type: string; minLength: number; maxLength: 200; }; writerGroup: { description: string; type: string; minLength: number; maxLength: 200; }; dataSetWriter: { oneOf: ({ type: string; minLength: number; maxLength: 200; } | { type: string; minimum: number; maximum: number; })[]; description: string; }; field: { description: string; type: string; minLength: number; maxLength: 200; }; nodeId: { description: string; type: string; minLength: number; maxLength: 200; }; }; }; bit: { type: string; minimum: number; maximum: number; description: string; }; scale: { type: string; description: string; }; offset: { type: string; description: string; }; invert: { type: string; description: string; }; states: { type: string; description: string; propertyNames: { minLength: number; maxLength: 200; }; additionalProperties: unknown; }; reason: { type: string; additionalProperties: boolean; description: string; oneOf: { required: string[]; }[]; properties: { modbus: { type: string; additionalProperties: boolean; required: string[]; description: string; properties: { unit: { type: string; minimum: number; maximum: number; description: string; }; table: { enum: import(\"./bridge-map.js\").ModbusTable[]; description: string; }; address: { type: string; minimum: number; maximum: number; description: string; }; type: { enum: import(\"./bridge-map.js\").ModbusType[]; description: string; }; order: { enum: import(\"./bridge-map.js\").WordOrder[]; description: string; }; }; }; opcua: { type: string; additionalProperties: boolean; description: string; oneOf: { required: string[]; }[]; properties: { publisher: { description: string; type: string; minLength: number; maxLength: 200; }; writerGroup: { description: string; type: string; minLength: number; maxLength: 200; }; dataSetWriter: { oneOf: ({ type: string; minLength: number; maxLength: 200; } | { type: string; minimum: number; maximum: number; })[]; description: string; }; field: { description: string; type: string; minLength: number; maxLength: 200; }; nodeId: { description: string; type: string; minLength: number; maxLength: 200; }; }; }; none: { oneOf: ({ type: string; maxLength?: undefined; } | { type: string; maxLength: 200; })[]; description: string; }; reasons: { type: string; description: string; propertyNames: { minLength: number; maxLength: 200; }; additionalProperties: unknown; }; }; }; }; }; }; }",
+      "required: string[]",
+      "title: string",
+      "type: string"
+    ],
+    "BridgePoint": [
+      "bit?: number",
+      "counter?: string",
+      "invert?: boolean",
+      "kind: \"station\" | \"occupancy\" | \"state\" | \"counter\"",
+      "modbus?: ModbusAddress",
+      "node?: string",
+      "offset?: number",
+      "opcua?: PubSubField",
+      "reason?: ReasonSource",
+      "scale?: number",
+      "states?: Record<string, string>",
+      "tag?: string"
+    ],
+    "BridgeProblem": [
+      "point?: string",
+      "reason: string",
+      "t: number"
+    ],
+    "decodeRegisters": [
+      "(registers: readonly number[], type: ModbusType, order?: WordOrder) => number"
+    ],
+    "encodeRegisters": [
+      "(value: number, type: ModbusType, order?: WordOrder) => number[]"
+    ],
+    "MODBUS_EXCEPTIONS": [
+      "Readonly<Record<number, string>>"
+    ],
+    "MODBUS_READ_FUNCTIONS": [
+      "readonly number[]"
+    ],
+    "MODBUS_TABLES": [
+      "readonly ModbusTable[]"
+    ],
+    "MODBUS_TYPES": [
+      "readonly ModbusType[]"
+    ],
+    "ModbusAddress": [
+      "address: number",
+      "order?: WordOrder",
+      "table: ModbusTable",
+      "type?: ModbusType",
+      "unit?: number"
+    ],
+    "ModbusConnection": [
+      "every?: number",
+      "gap?: number",
+      "host: string",
+      "maxBits?: number",
+      "maxRegisters?: number",
+      "port?: number",
+      "retry?: { min?: number; max?: number; }",
+      "timeout?: number",
+      "timeoutsBeforeReconnect?: number"
+    ],
+    "ModbusFrame": [
+      "pdu: Uint8Array<ArrayBuffer>",
+      "tid: number",
+      "unit: number"
+    ],
+    "ModbusFrameError": [
+      "new (message?: string) => ModbusFrameError",
+      "message: string",
+      "name: string",
+      "stack?: string"
+    ],
+    "ModbusPoller": [
+      "new (map: BridgeMap, opts: ModbusPollerOptions) => ModbusPoller",
+      "connected: boolean",
+      "host: string",
+      "map: BridgeMap",
+      "nextSeq: number",
+      "opened: () => Promise<void>",
+      "poll: () => Promise<number>",
+      "port: number",
+      "problems: readonly BridgeProblem[]",
+      "requests: readonly ModbusRequest[]",
+      "start: () => void",
+      "stats: ModbusPollerStats",
+      "stop: () => Promise<void>",
+      "values: Map<number, { value: RawValue; reason?: RawValue; t: number; }>"
+    ],
+    "ModbusPollerOptions": [
+      "host?: string",
+      "live?: { feed(payload: unknown): unknown; }",
+      "now?: () => number",
+      "onMessage?: (message: ControllerMessage) => void",
+      "onStatus?: (status: \"connecting\" | \"open\" | \"closed\" | \"error\", detail?: string) => void",
+      "port?: number",
+      "seqStart?: number"
+    ],
+    "ModbusPollerStats": [
+      "connects: number",
+      "exceptions: number",
+      "heartbeats: number",
+      "malformed: number",
+      "messages: number",
+      "overruns: number",
+      "polls: number",
+      "problems: number",
+      "reconnects: number",
+      "replies: number",
+      "requests: number",
+      "stale: number",
+      "timeouts: number",
+      "unchanged: number"
+    ],
+    "modbusReadRequest": [
+      "(tid: number, unit: number, fc: number, address: number, quantity: number) => Uint8Array"
+    ],
+    "ModbusRequest": [
+      "address: number",
+      "fc: 2 | 1 | 3 | 4",
+      "quantity: number",
+      "table: ModbusTable",
+      "unit: number"
+    ],
+    "ModbusTable": [
+      "\"coil\" | \"discrete\" | \"holding\" | \"input\""
+    ],
+    "ModbusType": [
+      "\"bit\" | \"uint16\" | \"int16\" | \"uint32\" | \"int32\" | \"float32\""
+    ],
+    "OpcUaPubSubBridge": [
+      "new (map: BridgeMap, opts: OpcUaPubSubBridgeOptions) => OpcUaPubSubBridge",
+      "connect: (opts?: Partial<Omit<MqttOptions, \"onMessage\">> & { url?: string; }) => LiveConnection",
+      "feed: (payload: unknown) => number",
+      "handler: () => (topic: string, payload: unknown) => void",
+      "map: BridgeMap",
+      "nextSeq: number",
+      "problems: readonly BridgeProblem[]",
+      "stats: OpcUaPubSubStats",
+      "tick: () => number"
+    ],
+    "OpcUaPubSubBridgeOptions": [
+      "live?: { feed(payload: unknown): unknown; }",
+      "now?: () => number",
+      "onMessage?: (message: ControllerMessage) => void",
+      "seqStart?: number",
+      "tickEvery?: number"
+    ],
+    "OpcUaPubSubStats": [
+      "bad: number",
+      "dataSets: number",
+      "duplicate: number",
+      "heartbeats: number",
+      "malformed: number",
+      "messages: number",
+      "metaDataMismatch: number",
+      "outOfOrder: number",
+      "payloads: number",
+      "problems: number",
+      "uncertain: number",
+      "unchanged: number",
+      "unmatched: number"
+    ],
+    "parseModbusFrame": [
+      "(buf: Uint8Array) => { frame: ModbusFrame; size: number; } | null"
+    ],
+    "parseOpcUaPubSub": [
+      "(payload: unknown) => PubSubParsed"
+    ],
+    "planModbusReads": [
+      "(addresses: readonly ModbusAddress[], limits?: { maxRegisters?: number; maxBits?: number; gap?: number; }) => ModbusRequest[]"
+    ],
+    "pointValue": [
+      "(p: Pick<BridgePoint, \"bit\" | \"scale\" | \"offset\" | \"kind\">, raw: RawValue) => number | string | { problem: string; }"
+    ],
+    "PubSubConnection": [
+      "topics: string[]",
+      "url: string"
+    ],
+    "PubSubDataSet": [
+      "dataSetWriterId?: number",
+      "dataSetWriterName?: string",
+      "fields: Record<string, PubSubFieldValue>",
+      "metaData?: { version?: number; fields: { name: string; nodeId?: string; builtInType?: number; }[]; }",
+      "metaDataVersion?: number",
+      "publisher?: string",
+      "sequence?: number",
+      "status: number",
+      "t?: number",
+      "type: \"keyframe\" | \"deltaframe\" | \"keepalive\" | \"event\" | \"metadata\"",
+      "writerGroup?: string"
+    ],
+    "PubSubField": [
+      "dataSetWriter?: string | number",
+      "field?: string",
+      "nodeId?: string",
+      "publisher?: string",
+      "writerGroup?: string"
+    ],
+    "PubSubFieldValue": [
+      "status: number",
+      "t?: number",
+      "value: RawValue"
+    ],
+    "PubSubParsed": [
+      "dataSets: PubSubDataSet[]",
+      "problems: string[]"
+    ],
+    "RawValue": [
+      "string | number | boolean"
+    ],
+    "readModbusResponse": [
+      "(frame: ModbusFrame, req: ModbusRequest) => { bits: boolean[]; } | { registers: number[]; } | { exception: number; }"
+    ],
+    "ReasonSource": [
+      "modbus?: ModbusAddress",
+      "none?: string | number",
+      "opcua?: PubSubField",
+      "reasons?: Record<string, string>"
+    ],
+    "SimulatedModbusPlc": [
+      "new (opts?: SimulatedModbusPlcOptions) => SimulatedModbusPlc",
+      "close: () => Promise<void>",
+      "connections: number",
+      "dropConnections: () => void",
+      "faults: SimulatedPlcFaults",
+      "get: (table: ModbusTable, address: number, unit?: number) => number",
+      "listen: () => Promise<void>",
+      "port: number",
+      "received: SimulatedPlcRequest[]",
+      "set: (table: ModbusTable, address: number, value: number | boolean, unit?: number) => void",
+      "setValue: (table: \"holding\" | \"input\", address: number, value: number, type?: Exclude<ModbusType, \"bit\">, order?: WordOrder, unit?: number) => void"
+    ],
+    "SimulatedModbusPlcOptions": [
+      "host?: string",
+      "port?: number",
+      "size?: number",
+      "units?: number[]"
+    ],
+    "SimulatedPlcFaults": [
+      "delay?: number",
+      "drop?: boolean",
+      "exception?: { code: number; table?: ModbusTable; from?: number; to?: number; }",
+      "garbage?: number[]",
+      "silent?: boolean",
+      "split?: number",
+      "wrongTid?: boolean"
+    ],
+    "SimulatedPlcRequest": [
+      "address: number",
+      "fc: number",
+      "quantity: number",
+      "unit: number"
+    ],
+    "statusSeverity": [
+      "(code: number) => \"good\" | \"uncertain\" | \"bad\""
+    ],
+    "unwrapPubSubValue": [
+      "(v: unknown) => PubSubFieldValue | string"
+    ],
+    "validateBridgeMap": [
+      "(map: unknown) => string[]"
+    ],
+    "WORD_ORDERS": [
+      "readonly WordOrder[]"
+    ],
+    "WordOrder": [
+      "\"ABCD\" | \"CDAB\" | \"BADC\" | \"DCBA\""
     ]
   },
   "./delivery": {
@@ -4807,7 +5253,7 @@
       "path: string"
     ],
     "EnergyKind": [
-      "\"lift\" | \"shuttle\" | \"sorter\" | \"station\" | \"workstation\" | \"palletizer\" | \"dock\" | \"person\" | \"vehicle\" | \"conveyor\" | \"other\""
+      "\"lift\" | \"shuttle\" | \"sorter\" | \"station\" | \"workstation\" | \"palletizer\" | \"dock\" | \"person\" | \"vehicle\" | \"other\" | \"conveyor\""
     ],
     "EnergyMeter": [
       "new (sim: Simulation, opts?: RecordEnergyOptions) => EnergyMeter",
@@ -6227,6 +6673,7 @@
     ],
     "AppointmentSpec": [
       "at: number",
+      "delay?: number",
       "direction?: \"both\" | \"inbound\" | \"outbound\"",
       "doors?: string[]",
       "id?: string",
@@ -6243,6 +6690,11 @@
     "BatterySwap": [
       "spares?: number",
       "time: number"
+    ],
+    "BeforeAfter": [
+      "after: Summary",
+      "before: Summary",
+      "diff: Summary"
     ],
     "buildOperations": [
       "(sim: Simulation, scenario: unknown, operations: unknown, options?: OperationsBuildOptions) => BuiltOperations"
@@ -6273,7 +6725,7 @@
       "share: number"
     ],
     "Change": [
-      "{ add: string; count?: number; from?: number; to?: number; } | { out: string; from?: number; to?: number; reason?: string; } | { shift: string; by: number; } | { hours: string; shifts: [number, number][]; } | { truck: string; at?: number; leaveBy?: number; doors?: string[]; cancel?: boolean; }"
+      "{ add: string; count?: number; from?: number; to?: number; } | { out: string; from?: number; to?: number; reason?: string; } | { shift: string; by: number; } | { hours: string; shifts: [number, number][]; } | { truck: string; at?: number; leaveBy?: number; doors?: string[]; cancel?: boolean; } | { truck: string; delay?: number; arrives?: number; doors?: string[]; }"
     ],
     "ChangeResult": [
       "differences: PairedDifference[]",
@@ -6301,6 +6753,84 @@
     ],
     "defaultHandoverStrings": [
       "HandoverStrings"
+    ],
+    "DelayedTruck": [
+      "arrived: BeforeAfter",
+      "at: string",
+      "booked: number",
+      "came: number",
+      "comes?: { before: number; after: number; }",
+      "doors: { before: Record<string, number>; after: Record<string, number>; }",
+      "due?: number",
+      "late: { before: Chance; after: Chance; }",
+      "leaveBy?: number",
+      "left: BeforeAfter",
+      "noShows?: { before: number; after: number; }",
+      "truck: string"
+    ],
+    "DelayFix": [
+      "back: boolean",
+      "change: Change",
+      "kind: \"door\" | \"earlier\" | \"later\" | \"more\"",
+      "late: Chance",
+      "othersLate: { before: number; delayed: number; after: number; }"
+    ],
+    "delayImpact": [
+      "(scenario: unknown, operations: unknown, opts: DelayImpactOptions) => DelayImpact"
+    ],
+    "DelayImpact": [
+      "chain: KnockOn[]",
+      "change: Change",
+      "delayed: DelayedTruck",
+      "departures: DepartureImpact[]",
+      "doors: DoorImpact[]",
+      "duration: number",
+      "figures: PairedDifference[]",
+      "fix?: DelayFix",
+      "fixes: DelayFix[]",
+      "orders?: OrdersImpact",
+      "pushed: string[]",
+      "seeds: number[]",
+      "summary: string[]",
+      "teams: TeamImpact[]",
+      "tried: Change[]",
+      "truck: string",
+      "waited: DoorWait[]"
+    ],
+    "DelayImpactOptions": [
+      "arrives?: number",
+      "delay?: number",
+      "duration?: number",
+      "fixes?: boolean",
+      "level?: number",
+      "seeds?: readonly number[]",
+      "truck: string"
+    ],
+    "DelayOptions": [
+      "arrives?: number",
+      "delay?: number",
+      "truck: string"
+    ],
+    "delayTimelines": [
+      "(scenario: unknown, operations: unknown, opts: DelayTimelinesOptions) => { before: Timeline<BuiltOperations>; after: Timeline<BuiltOperations>; seed: number; }"
+    ],
+    "DelayTimelinesOptions": [
+      "activities?: boolean | RecordActivitiesOptions",
+      "arrives?: number",
+      "delay?: number",
+      "floor?: boolean | RecordFloorOptions",
+      "seed?: number",
+      "truck: string"
+    ],
+    "DepartureImpact": [
+      "at: string",
+      "booked: number",
+      "late: { before: Chance; after: Chance; }",
+      "leaveBy?: number",
+      "left: BeforeAfter",
+      "pushed: number",
+      "runs: number",
+      "truck: string"
     ],
     "Details": [
       "TruckDetails | OrderDetails | WorkerDetails"
@@ -6368,6 +6898,11 @@
       "reason?: string",
       "to: number"
     ],
+    "DoorImpact": [
+      "busy: PairedDifference",
+      "delayed: { before: number; after: number; }",
+      "door: string"
+    ],
     "DoorPlan": [
       "complete?: (truck: string, seconds: number) => boolean",
       "finished: (visit: TruckVisit, waiting: number) => boolean | undefined",
@@ -6403,6 +6938,14 @@
     ],
     "DoorStatus": [
       "\"loading\" | \"unloading\" | \"blocked\" | \"down\" | \"closed\" | \"ready\" | \"free\" | \"booked\" | \"arriving\" | \"leaving\""
+    ],
+    "DoorWait": [
+      "after: { runs: number; mean: number; }",
+      "at?: string",
+      "before: { runs: number; mean: number; }",
+      "door?: string",
+      "new: number",
+      "truck: string"
     ],
     "findProblems": [
       "(scenario: unknown, operations?: unknown, opts?: FindProblemsOptions) => Problems"
@@ -6588,6 +7131,13 @@
     "InspectedStep": [
       "step: S",
       "t?: number"
+    ],
+    "KnockOn": [
+      "by: string",
+      "door: string",
+      "later: number",
+      "runs: number",
+      "truck: string"
     ],
     "LateCause": [
       "{ what: \"truck\"; truck: string; door: string; seconds: number; } | { what: \"closed\"; door: string; seconds: number; reason: string; } | { what: \"down\"; door: string; seconds: number; } | { what: \"full\"; place: string; seconds: number; } | { what: \"order\"; order: string; placed: number; released?: number; picked?: number; staged?: number; loaded?: number; } | { what: \"team\"; team: string; seconds: number; }"
@@ -6829,6 +7379,21 @@
       "now: Record<OrderStage, number>",
       "plan: string",
       "total: number"
+    ],
+    "OrdersImpact": [
+      "late: PairedDifference",
+      "lines: PairedDifference",
+      "missed: PairedDifference",
+      "slipped: OrderSlip[]"
+    ],
+    "OrderSlip": [
+      "late: { before: number; after: number; }",
+      "lines: number",
+      "missed: { before: number; after: number; }",
+      "order: string",
+      "promised: string",
+      "shipBy: number",
+      "truck?: string"
     ],
     "OrderStage": [
       "\"planned\" | \"released\" | \"picked\" | \"staged\" | \"loaded\" | \"shipped\""
@@ -7184,6 +7749,11 @@
     "sweepSite": [
       "(site: Site, vars: readonly DecisionVariable[], candidates: readonly (readonly number[] | Record<string, unknown>)[], opts?: EvaluateOptions) => Evaluation[]"
     ],
+    "TeamImpact": [
+      "kind: \"fleet\" | \"crew\"",
+      "team: string",
+      "wait: PairedDifference"
+    ],
     "Truck": [
       "booking?: TruckAppointment",
       "onLeft?: (visit: TruckVisit) => void",
@@ -7191,6 +7761,7 @@
     ],
     "TruckAppointment": [
       "at: number",
+      "delay?: number",
       "direction?: \"both\" | \"inbound\" | \"outbound\"",
       "doors?: readonly string[]",
       "id?: string",
@@ -7409,6 +7980,9 @@
     "CheckResult": [
       "{ readonly [x: number]: PointMark; }"
     ],
+    "defaultDelayImpactStrings": [
+      "DelayImpactStrings"
+    ],
     "defaultDoorBoardStrings": [
       "DoorBoardStrings"
     ],
@@ -7435,6 +8009,62 @@
     ],
     "defaultTruckListsStrings": [
       "TruckListsStrings"
+    ],
+    "DelayImpact": [
+      "(props: DelayImpactProps) => JSX.Element"
+    ],
+    "DelayImpactProps": [
+      "after?: DelaySide",
+      "before?: DelaySide",
+      "className?: string",
+      "formatTime?: (t: number) => string",
+      "impact: Impact",
+      "onSelect?: (truck: string) => void",
+      "strings?: Partial<DelayImpactStrings>",
+      "style?: CSSProperties",
+      "top?: number"
+    ],
+    "DelayImpactStrings": [
+      "asItIs: string",
+      "busy: string",
+      "chance: (c: number) => string",
+      "delayed: (truck: string) => string",
+      "difference: string",
+      "door: string",
+      "doors: string",
+      "fix: string",
+      "fixLine: (change: string, before: number, delayed: number, after: number) => string",
+      "goesOn: string",
+      "itself: string",
+      "late: string",
+      "lateRuns: string",
+      "leaveBy: string",
+      "leaves: string",
+      "lines: string",
+      "meanWait: string",
+      "missedRuns: string",
+      "more: (n: number) => string",
+      "noFix: (tried: number) => string",
+      "noTruck: string",
+      "onlyWithDelay: (runs: number) => string",
+      "order: string",
+      "orders: string",
+      "ordersLate: (before: number, after: number) => string",
+      "pushed: string",
+      "runs: string",
+      "schedule: string",
+      "shift: (seconds: number) => string",
+      "shipBy: string",
+      "there: (truck: string) => string",
+      "title: (truck: string) => string",
+      "truck: string",
+      "waitFor: (team: string) => string",
+      "waited: string",
+      "work: string"
+    ],
+    "DelaySide": [
+      "site: Site",
+      "view?: FlowView | ViewLike"
     ],
     "DoorBoard": [
       "(props: DoorBoardProps) => JSX.Element"
@@ -7758,6 +8388,9 @@
     ],
     "LabelText": [
       "(details: Details) => string"
+    ],
+    "linkViews": [
+      "(lead: FlowView, other: FlowView, opts?: { camera?: boolean; drift?: number; }) => () => void"
     ],
     "pickAreaRenderer": [
       "EquipmentRenderer"
@@ -8410,6 +9043,130 @@
     ],
     "Vec3": [
       "[number, number, number]"
+    ]
+  },
+  "./compose": {
+    "COMPOSE_LIMITS": [
+      "maxDepth: 16",
+      "maxFragments: 1000",
+      "maxInstances: 10000",
+      "maxNodes: 100000"
+    ],
+    "ComposeError": [
+      "new (issues: ComposeIssue[]) => ComposeError",
+      "issues: ComposeIssue[]",
+      "message: string",
+      "name: string",
+      "stack?: string"
+    ],
+    "ComposeIssue": [
+      "message: string",
+      "path: string"
+    ],
+    "composeJsonSchema": [
+      "Record<string, unknown>"
+    ],
+    "ComposeOptions": [
+      "load?: (ref: string, name: string) => unknown"
+    ],
+    "composeScenario": [
+      "(site: SiteSpec | unknown, options?: ComposeOptions) => ScenarioSpec"
+    ],
+    "ComposeTolerance": [
+      "angle?: number",
+      "gap?: number"
+    ],
+    "ConnectionSpec": [
+      "from: string",
+      "to: string"
+    ],
+    "DEFAULT_TOLERANCE": [
+      "angle: 1",
+      "gap: 0.01"
+    ],
+    "FragmentSpec": [
+      "$schema?: string",
+      "compose: 1",
+      "connect?: ConnectionSpec[]",
+      "demand?: OrdersSpec[]",
+      "description?: string",
+      "equipment?: EquipmentUse[]",
+      "failures?: FailureSpec[]",
+      "kind: \"fragment\"",
+      "kpis?: KpiSpec[]",
+      "name?: string",
+      "nodes?: NodeSpec[]",
+      "ports?: Record<string, PortSpec>",
+      "use?: InstanceSpec[]"
+    ],
+    "InstanceSpec": [
+      "at?: Point",
+      "fragment: string",
+      "id: string",
+      "rotate?: number"
+    ],
+    "MergeConflict": [
+      "base?: unknown",
+      "kind: \"order\" | \"both-changed\" | \"delete-edit\" | \"both-added\"",
+      "ours?: unknown",
+      "path: string",
+      "resolved?: \"ours\" | \"theirs\"",
+      "theirs?: unknown"
+    ],
+    "MergeOptions": [
+      "prefer?: \"ours\" | \"theirs\"",
+      "validate?: boolean"
+    ],
+    "MergeResult": [
+      "clean: boolean",
+      "conflicts: MergeConflict[]",
+      "issues: ScenarioIssue[]",
+      "merged: ScenarioSpec"
+    ],
+    "mergeScenarios": [
+      "(base: unknown, ours: unknown, theirs: unknown, options?: MergeOptions) => MergeResult"
+    ],
+    "PartSpec": [
+      "connect?: ConnectionSpec[]",
+      "demand?: OrdersSpec[]",
+      "equipment?: EquipmentUse[]",
+      "failures?: FailureSpec[]",
+      "kpis?: KpiSpec[]",
+      "nodes?: NodeSpec[]",
+      "use?: InstanceSpec[]"
+    ],
+    "PortSpec": [
+      "direction: \"in\" | \"out\"",
+      "heading?: number",
+      "position?: Point",
+      "track: string"
+    ],
+    "SEPARATOR": [
+      "\":\""
+    ],
+    "SiteSpec": [
+      "$schema?: string",
+      "compose: 1",
+      "connect?: ConnectionSpec[]",
+      "demand?: OrdersSpec[]",
+      "description?: string",
+      "dt?: number",
+      "duration?: number",
+      "equipment?: EquipmentUse[]",
+      "failures?: FailureSpec[]",
+      "fragments?: Record<string, string | FragmentSpec>",
+      "kind: \"site\"",
+      "kpis?: KpiSpec[]",
+      "name?: string",
+      "nodes?: NodeSpec[]",
+      "seed?: number",
+      "streams?: \"shared\" | \"separate\"",
+      "tolerance?: ComposeTolerance",
+      "use?: InstanceSpec[]",
+      "warmup?: number"
+    ],
+    "validateComposeFile": [
+      "(input: unknown) => ComposeIssue[]"
     ]
   }
 }
