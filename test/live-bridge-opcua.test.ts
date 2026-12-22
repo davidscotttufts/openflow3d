@@ -268,3 +268,65 @@ describe('the recorded example stream, played into shadow mode', () => {
     expect(changes(sent.filter((m) => m.tag === 'HUB1.CNT.SHIP')).map((m) => m.value)).toEqual([0, 3, 11]);
   });
 });
+
+describe('round 12 review: deep values, 1.05 DataValues and publisher restarts', () => {
+  const state = { kind: 'state' as const, tag: 'CV1', opcua: { publisher: 'pub-1', dataSetWriter: 5, field: 'CV1_State' }, states: { '1': 'running', '3': 'faulted' } };
+
+  it('a deeply nested value is reported, not thrown, by the parser and the bridge', () => {
+    const deep = (d: number) => `{"MessageType":"ua-data","PublisherId":"pub-1","Messages":[{"DataSetWriterId":5,"Payload":{"CV1_State":${'{"Value":'.repeat(d)}1${'}'.repeat(d)}}}]}`;
+    for (const d of [4, 5000, 100000]) {
+      const r = parseOpcUaPubSub(deep(d));
+      expect(r.dataSets[0]?.fields).toEqual({});
+      expect(r.problems).toEqual(['Messages[0].CV1_State: a value nested too deeply (a DataValue holds a Variant, nothing deeper)']);
+    }
+    // A DataValue holding a Variant, the deepest real form, still reads.
+    expect(unwrapPubSubValue({ Value: { Type: 6, Body: 3 }, StatusCode: 0 })).toEqual({ value: 3, status: 0 });
+    const { b, msgs } = bridge([state]);
+    expect(() => b.feed(deep(100000))).not.toThrow();
+    expect(b.stats.malformed).toBe(1);
+    expect(b.problems.at(-1)?.reason).toMatch(/nested too deeply/);
+    expect(msgs).toHaveLength(0);
+    b.feed(nm([dsm({ CV1_State: 1 }, { SequenceNumber: 2 })]));
+    expect(msgs).toHaveLength(1);
+  });
+
+  it('parseOpcUaPubSub reports, never throws, whatever goes wrong inside', () => {
+    const hostile = new Proxy({}, { ownKeys: () => { throw new Error('boom'); }, getOwnPropertyDescriptor: () => { throw new Error('boom'); }, has: () => { throw new Error('boom'); } });
+    const r = parseOpcUaPubSub(hostile);
+    expect(r.dataSets).toEqual([]);
+    expect(r.problems).toEqual(['a payload that could not be read (boom)']);
+  });
+
+  it('reads the status and timestamp of a 1.05 DataValue, whose Variant is inline', () => {
+    expect(unwrapPubSubValue({ UaType: 6, Value: 3, StatusCode: { Code: 0x80000000, Symbol: 'Bad' }, SourceTimestamp: '2026-01-01T00:00:00Z' })).toEqual({ value: 3, status: 0x80000000, t: 1767225600 });
+    expect(unwrapPubSubValue({ UaType: 6, Value: 3, Status: 0x40000000, ServerTimestamp: '2026-01-01T00:00:01Z' })).toEqual({ value: 3, status: 0x40000000, t: 1767225601 });
+    expect(unwrapPubSubValue({ UaType: 6, Value: 3, StatusCode: 'bad' })).toMatch(/status code/);
+    const { b, bodies, msgs } = bridge([state]);
+    b.feed(nm([dsm({ CV1_State: { UaType: 6, Value: 1, SourceTimestamp: '2026-01-01T00:00:05Z' } })]));
+    b.feed(nm([dsm({ CV1_State: { UaType: 6, Value: 3, StatusCode: { Code: 0x80000000, Symbol: 'Bad' } } }, { SequenceNumber: 2 })]));
+    expect(bodies().map((m) => m.state)).toEqual(['running']);
+    expect(msgs[0]?.t).toBe(1767225605);
+    expect(b.stats.bad).toBe(1);
+  });
+
+  it('a publisher that restarts within 1000 numbers is followed; a late message is still dropped', () => {
+    // No timestamps: back at 0 or 1 is a restart.
+    const a = bridge([state]);
+    a.b.feed(nm([dsm({ CV1_State: 1 }, { SequenceNumber: 500 })]));
+    a.b.feed(nm([dsm({ CV1_State: 3 }, { SequenceNumber: 501 })]));
+    a.b.feed(nm([dsm({ CV1_State: 3 }, { SequenceNumber: 400 })])); // late
+    a.b.feed(nm([dsm({ CV1_State: 1 }, { SequenceNumber: 0 })])); // restarted
+    a.b.feed(nm([dsm({ CV1_State: 3 }, { SequenceNumber: 1 })]));
+    expect(a.bodies().map((m) => m.state)).toEqual(['running', 'faulted', 'running', 'faulted']);
+    expect(a.b.stats).toMatchObject({ outOfOrder: 1, duplicate: 0 });
+    // With timestamps: newer is a restart, older is late, whatever the number.
+    const ts = (s: number) => `2026-01-01T00:00:${String(s).padStart(2, '0')}Z`;
+    const c = bridge([state]);
+    c.b.feed(nm([dsm({ CV1_State: 1 }, { SequenceNumber: 500, Timestamp: ts(10) })]));
+    c.b.feed(nm([dsm({ CV1_State: 3 }, { SequenceNumber: 0, Timestamp: ts(5) })])); // late, though 0
+    c.b.feed(nm([dsm({ CV1_State: 3 }, { SequenceNumber: 7, Timestamp: ts(20) })])); // restarted, already at 7
+    c.b.feed(nm([dsm({ CV1_State: 1 }, { SequenceNumber: 8, Timestamp: ts(21) })]));
+    expect(c.bodies().map((m) => m.state)).toEqual(['running', 'faulted', 'running']);
+    expect(c.b.stats.outOfOrder).toBe(1);
+  });
+});

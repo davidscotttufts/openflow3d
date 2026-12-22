@@ -19,7 +19,7 @@ import type { Simulation } from '../core/simulation.js';
 import type { Track } from '../core/track.js';
 import { ManagedFleet } from '../operations/managed-fleet.js';
 import { PickArea } from '../operations/pick-area.js';
-import { ENERGY_KINDS, EnergyModelError, checkHourly, figuresFor, hourly, validateEnergyModel, type EnergyIssue, type EnergyKind, type EnergyModel, type HourlyFigure, type ResolvedFigures } from './model.js';
+import { ENERGY_KINDS, EnergyModelError, checkHourly, figuresFor, hourly, validateEnergyModel, type EnergyIssue, type EnergyKind, type EnergyModel, type HourlyFigure, type PowerFigures, type ResolvedFigures } from './model.js';
 
 /** Where energy went: watts in each state, the energy of each thing done (`work`), and charging batteries. */
 export interface EnergyByState {
@@ -189,8 +189,13 @@ export function defaultCounters(sim: Simulation): { loads: string[]; lines: stri
   };
 }
 
+/** Ids that count but are not in the simulation's ids (a scenario's pick releases), by simulation. Internal: not exported from the entry point. */
+export const counterOwners = new WeakMap<Simulation, ReadonlySet<string>>();
+
 const zero = (): EnergyByState => ({ busy: 0, travel: 0, idle: 0, standby: 0, work: 0, charging: 0 });
 const J_PER_KWH = 3.6e6;
+/** The figures that set energy (watts and joules), beside the battery's size and efficiency. */
+const POWER_KEYS = ['busy', 'travel', 'idle', 'standby', 'perLoad', 'perMetre', 'perLift'] as const;
 const OPTION_KEYS = ['model', 'interval', 'startHour', 'carbon', 'price', 'currency', 'counts'];
 
 /** Check the options of `recordEnergy` (those that need no simulation). */
@@ -328,11 +333,15 @@ export class EnergyMeter {
         const battery = n instanceof ManagedFleet && (n as unknown as { battery?: unknown }).battery !== undefined ? n : null;
         for (const v of n.vehicles) {
           const key = `${id}/vehicle/${v.index}`;
-          const w = v as Vehicle & { waitingSince: number | null };
+          const w = v as Vehicle & { waitingSince: number | null; moving: boolean };
+          // Where it was at the end of the last step (step() moves it on after asking the mode).
+          const last = { x: v.pos.x, y: v.pos.y, z: v.pos.z };
+          // Driving only while on a lane or moved this step: one held at a full drop-off, with no route left, stands.
+          const drove = () => w.moving || v.pos.x !== last.x || v.pos.y !== last.y || v.pos.z !== last.z;
           add(key, id, 'vehicle', {
-            mode: () => (v.down || this.isDown(key, id) ? 'standby' : v.state === 'loading' || v.state === 'unloading' ? 'busy' : v.state === 'idle' ? 'idle' : w.waitingSince !== null ? 'idle' : 'travel'),
+            mode: () => (v.down || this.isDown(key, id) ? 'standby' : v.state === 'loading' || v.state === 'unloading' ? 'busy' : v.state === 'idle' ? 'idle' : w.waitingSince === null && drove() ? 'travel' : 'idle'),
             vehicle: v,
-            lastPos: { x: v.pos.x, y: v.pos.y, z: v.pos.z },
+            lastPos: last,
             lastState: v.state,
             ...(battery && { charge: () => battery.charge(v.index) }),
           });
@@ -545,8 +554,9 @@ export class EnergyMeter {
     let co2 = 0;
     let cost = 0;
     for (let i = 0; i < points; i++) {
+      // Both ends from i, so a point starts exactly where the one before ends.
       const a = from + i * this.interval;
-      const b = Math.min(to, a + this.interval);
+      const b = Math.min(to, from + (i + 1) * this.interval);
       let j = 0;
       let g = 0;
       let c = 0;
@@ -568,8 +578,20 @@ export class EnergyMeter {
     const per = (n: number | null) => (n ? total / n : null);
     const model = this.opts.model ?? {};
     const kinds = new Set(this.probes.map((p) => p.kind));
-    const defaults = ENERGY_KINDS.filter((k) => kinds.has(k) && !model.kinds?.[k] && !this.probes.some((p) => p.kind === k && (model.equipment?.[p.key] || model.equipment?.[p.node])));
+    // Own figures: any watts or joules given (a battery size alone, or {}, leaves them all defaults).
+    const own = (f: PowerFigures | undefined) => !!f && POWER_KEYS.some((x) => f[x] !== undefined);
+    const defaults = ENERGY_KINDS.filter((k) => kinds.has(k) && !own(model.kinds?.[k]) && !this.probes.some((p) => p.kind === k && (own(model.equipment?.[p.key]) || own(model.equipment?.[p.node]))));
     const warnings: string[] = [];
+    const ids = new Set([...this.sim.busySources.map((n) => (n as { id?: string }).id), ...(counterOwners.get(this.sim) ?? [])]);
+    for (const [what, names] of [['loads', this.opts.counts?.loads], ['lines', this.opts.counts?.lines]] as const)
+      for (const n of new Set(names ?? [])) {
+        // A counter of no node in the run that never counted is most likely a typo: it would give 0 without a word.
+        const owner = n.includes('.') ? n.slice(0, n.lastIndexOf('.')) : n;
+        if (this.sim.metrics.count(n) || this.sim.hasId(owner) || ids.has(owner) || this.byKey.has(owner)) continue;
+        const known = [...new Set([...Object.keys(this.sim.metrics.snapshot()), ...defaultCounters(this.sim)[what]])];
+        const near = known.find((x) => editDistance(n.toLowerCase(), x.toLowerCase()) <= Math.max(1, n.length / 3));
+        warnings.push(`counts.${what}: "${n}" was never counted in this run, and "${owner}" is no equipment in it${near ? ` (did you mean "${near}"?)` : ''}; a counter is "<node id>.<name>", such as "out.consumed"`);
+      }
     for (const node of [...new Set(this.probes.filter((p) => p.charge).map((p) => p.node))]) {
       const ps = this.probes.filter((p) => p.charge && p.node === node);
       const drained = ps.reduce((s, p) => s + p.drain, 0);

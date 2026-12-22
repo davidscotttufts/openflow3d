@@ -70,6 +70,17 @@ describe('pick area', () => {
     for (const l of lists) expect(metres('short', l)).toBeLessThanOrEqual(Math.min(metres('serpentine', l), metres('return', l)) + 1e-6);
   });
 
+  it('short keeps the shortest of the tours it tries (round 12: a list where keeping the longest is longer than serpentine)', () => {
+    const metres = (route: PickAreaOptions['route']) => {
+      const { sim, area } = setup({ locate: named, route, aisles: 6 });
+      area.add(order(1, ['d3', 'c8', 'f7', 'd1', 'f6', 'c4', 'a6', 'f9']));
+      sim.run(1000);
+      return sim.metrics.stat('p.tourDistance').mean;
+    };
+    // Keeping the longest of the improved tours would give 94 m here, more than the plain serpentine's 92 m.
+    expect([metres('short'), metres('serpentine'), metres('return')]).toEqual([90, 92, 108]);
+  });
+
   it('batches what is waiting when a tour starts, up to the limit', () => {
     const { sim, area } = setup({ batch: 4, locate: named });
     for (let i = 0; i < 9; i++) area.add(order(i + 1, ['a1']));

@@ -116,7 +116,7 @@ export function checkControllerMessage(m: unknown): string | null {
   for (const k of ['state', 'reason', 'at', 'occupied', 'load', 'dest', 'exit', 'value'])
     if (o[k] !== undefined && !spec.needs.includes(k) && !spec.allows.includes(k)) return `a "${kind}" message takes no ${k}`;
   if (o.state !== undefined && !isCode(o.state, L.idLength)) return 'state must be text or a number';
-  if (o.reason !== undefined && !isCode(o.reason, L.reasonLength)) return `reason must be text of up to ${L.reasonLength} characters, or a number`;
+  if (o.reason !== undefined && !isCode(o.reason, L.reasonLength)) return `reason must be text of 1 to ${L.reasonLength} characters, or a number`;
   if (o.at !== undefined && !(typeof o.at === 'number' && Number.isFinite(o.at) && o.at >= 0)) return 'at must be a number of metres, 0 or more';
   if (o.occupied !== undefined && typeof o.occupied !== 'boolean') return 'occupied must be true or false';
   if (o.load !== undefined && !isCode(o.load, L.idLength)) return `load must be text of 1 to ${L.idLength} characters, or a number`;

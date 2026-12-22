@@ -298,6 +298,60 @@ Status: stages A to E are built. The engine's part is an entry point of its own,
 - Being the system of record: bookings, check-in desks, rotas, messages to customers. The view reads them and proposes; it changes nothing there
 - A map of trucks on the road. Arrival times come in as data
 
+## v1.z: Closing the gaps
+
+A review of what the leading simulation and digital-twin products offer (December 2026) found the features openflow3d lacks, the ones it has only in part, and the ones built but not yet proven outside tests. This plan closes each of them, in five waves. The usual rules hold: additions only to the API and scenario format until 1.0, new features in their own entry, results of existing models unchanged unless shown wrong, tests that fail without the change, and an independent grading round to close each wave. 1.0 waits until wave 1 has real evidence.
+
+### Wave 0: ship what is built
+- [~] Finish grading round 12 and merge its fixes, the Modbus and OPC UA PubSub bridges, and the delayed-truck what-if
+- [ ] Release 1.0.0-rc.9 with everything on `main`
+- [ ] Publish `openflow3d-gym` to PyPI
+- [ ] Headroom in the main bundle: move rarely used code into entries loaded on demand
+
+### Wave 1: prove what exists
+- [ ] Run the assistant benchmark on current models and publish silent-failure rates with intervals
+- [ ] Check the in-chat 3D view (MCP Apps) in two real hosts; a compatibility table
+- [ ] XR on a real headset: teleport, tabletop AR and controllers; a tested-devices table with frame rates
+- [ ] Distribution fitting and calibration on real, openly licensed event logs; then on an anonymised site log, published as error figures only
+- [ ] Mirror and shadow modes on a replayed real controller feed; the bridges against a real PLC or gateway on a bench
+- [ ] One recorded run with a real model as the in-run decision maker, replayed exactly in CI
+- [ ] Learned dispatch at 10, 25 and 50 vehicles, with paired intervals and a null control
+- [ ] Shared viewing across machines and a phone: lag and recovery measured
+- [ ] The layout editor tried by five people: task times, the worst problems fixed
+- [ ] Energy figures, load-plan timings and other defaults taken from published data, each cited, shown as ranges
+
+### Wave 2: close the engineering gaps
+- [ ] More distributions: gamma, Weibull, beta, Erlang and empirical, in fitting too
+- [ ] Stacker cranes, cube-grid storage and tugger trains, checked against textbook cycle-time formulas
+- [ ] Submodels: scenario fragments with namespaced ids and ports; merging two people's edits with conflict reports
+- [ ] A Sankey flow diagram fed from the event log
+- [ ] System dynamics: a stock-and-flow solver on the same clock, able to drive arrivals or staffing
+- [ ] Robot-arm move times from 6-axis kinematics with joint limits; trajectories exported as CSV
+- [ ] Building import: IFC walls, columns and doors, and OpenUSD layouts; documented conversion routes for other CAD formats
+- [ ] Animated OpenUSD export (time-sampled), frame-exact
+- [ ] Path-traced stills and films for presentations; WebGPU tested on real hardware
+- [ ] A Gaussian-splat backdrop of the real building, aligned to the layout
+- [ ] Signed, tamper-evident model bundles, encrypted with a key sent separately, and a server-run mode that never ships the model (the docs say plainly that what runs in a browser can be inspected)
+- [ ] An optional assistant panel in the React kit that uses the existing tools, with the user's own model endpoint
+- [ ] Equipment records as Asset Administration Shell (JSON) and NGSI-LD, export and import
+- [ ] A generic warehouse event-feed adapter (webhook, MQTT, CSV) that keeps the operations screens and forecasts on live state
+- [ ] Capacity curves of the building (throughput and cost against staffing and volume) for network-planning tools, and their demand forecasts read back
+- [ ] Synthetic data: segmentation masks, depth, and randomised lighting, materials and camera
+- [ ] A local studio command (editor, runs and screens together) and a container image for batch replications
+- [ ] OPC UA beyond PubSub: a gateway guide, or an optional client
+
+### Wave 3: a two-way twin
+- [ ] Plant emulation for virtual commissioning: the simulation serves sensors and takes motor and divert commands over Modbus TCP and OPC UA PubSub, in step with the controller's clock
+- [ ] Co-simulation: a step interface for other tools to drive or be driven by openflow3d; optional FMU import on Node
+- [ ] Fleet write-back: VDA 5050 orders to simulated vehicles, then to a test fleet manager; off by default, dry run first, an allow-list, rate limits and a stop switch
+- [ ] Physics checks for single cells through co-simulation (flow stays physics-free)
+- [ ] Stock positions read from scanning or RFID exports into the stock view
+
+### Wave 4: around the code
+- [ ] A support policy, a training course built from the cookbook, and a short certification quiz
+- [ ] Signed npm releases with provenance, a software bill of materials, an OpenSSF Scorecard and a threat model
+- [ ] Published benchmark and calibration results, a case study and a conference paper
+
 ## Later and ideas
 
 - [x] Live data connectors (WebSocket, MQTT) for true digital-twin mode: vehicles and VDA 5050 (`LiveFleet`, `connectMqtt`); conveyor and PLC states (`LiveConveyor`, `openflow3d/live`)

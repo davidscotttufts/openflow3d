@@ -1,0 +1,21 @@
+{
+  "$schema": "../../schema/compose-v1.json",
+  "compose": 1,
+  "kind": "fragment",
+  "name": "Dispatch",
+  "description": "A belt to the shipping point.",
+  "ports": {
+    "in": { "direction": "in", "track": "belt", "position": [0, 0.8, 0], "heading": 0 }
+  },
+  "nodes": [
+    {
+      "type": "track",
+      "id": "belt",
+      "path": { "start": [0, 0.8, 0], "segments": [{ "straight": 6 }] },
+      "speed": 1,
+      "exits": ["ship"]
+    },
+    { "type": "sink", "id": "ship", "position": [6.6, 0.8, 0] }
+  ],
+  "kpis": [{ "name": "Shipped / h", "rate": "ship.consumed" }]
+}

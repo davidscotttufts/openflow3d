@@ -3,6 +3,7 @@
 // and results unchanged with the recorder on.
 import { describe, expect, it } from 'vitest';
 import { Crew, RESOURCE_STATES, Simulation, Station, assertScenario, buildScenario, failures, recordStates, stateSummaryCSV, statesCSV, summarizeStates, vec3, type StateLog } from '../src/core/index.js';
+import { runYielding } from './helpers/yielding.js';
 
 const mod = (m: string) => import(m) as Promise<any>;
 const { readFileSync, readdirSync } = await mod('node:fs');
@@ -238,7 +239,7 @@ describe('recordStates', () => {
     expect(JSON.parse(JSON.stringify(log))).toEqual(log);
   });
 
-  it('leaves every example scenario’s results byte-identical', () => {
+  it('leaves every example scenario’s results byte-identical', async () => {
     const dir = new URL('../examples/scenarios/', import.meta.url);
     const files = readdirSync(dir)
       .filter((f: string) => f.endsWith('.json'))
@@ -246,16 +247,16 @@ describe('recordStates', () => {
     expect(files.length).toBeGreaterThan(3);
     for (const f of files) {
       const spec = assertScenario(JSON.parse(readFileSync(new URL(f, dir), 'utf8')));
-      const once = (record: boolean) => {
+      const once = async (record: boolean) => {
         const sim = new Simulation({ seed: spec.seed ?? 1, dt: spec.dt });
         const built = buildScenario(sim, spec);
         const rec = record ? recordStates(sim, { maxSegments: 1000 }) : null;
-        sim.run(Math.min(spec.duration ?? 3600, 900));
+        await runYielding(sim, Math.min(spec.duration ?? 3600, 900));
         const out = JSON.stringify([built.kpis.map((k) => [k.name, k.value(sim)]), sim.metrics.snapshot(), sim.time, sim.loadsCreated]);
         return { out, log: rec?.log() };
       };
-      const off = once(false);
-      const on = once(true);
+      const off = await once(false);
+      const on = await once(true);
       expect(on.out, f).toBe(off.out);
       expect(on.log!.resources.length, f).toBeGreaterThan(0);
     }
