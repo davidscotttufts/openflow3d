@@ -81,7 +81,7 @@ const MEASURED_FAST = new Set<string>([
   'r8-tools-cli.test.ts', 'r8-tools-fix.test.ts', 'r9-ai.test.ts', 'r9-tools-cli.test.ts',
   'r9-tools.test.ts', 'react-r10.test.tsx', 'react-r8.test.tsx', 'react-r9.test.tsx', 'react-view.test.tsx',
   'react.test.tsx', 'recirculate-stations.test.ts', 'render-r4.test.ts', 'sankey.test.ts',
-  'sd-couple.test.ts', 'sd.test.ts', 'share-session.test.ts', 'ship-plan.test.ts', 'step-cost.test.ts',
+  'sd-couple.test.ts', 'sd.test.ts', 'share-session.test.ts', 'ship-plan.test.ts', 'splat.test.ts', 'step-cost.test.ts',
   'stock-view.test.tsx', 'storage.test.ts', 'synth-render.test.ts', 'three.test.ts',
   'truck-forecast.test.ts', 'try-changes.test.ts', 'turnaround.test.ts', 'view-demo-ui.test.ts',
   'view-r10.test.ts', 'view-r11.test.ts', 'view-r6.test.ts', 'view-r7.test.ts', 'view-r8.test.ts',
