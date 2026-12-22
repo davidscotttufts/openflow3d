@@ -9198,6 +9198,198 @@
       "[number, number, number]"
     ]
   },
+  "./bundle": {
+    "BUNDLE_FILE_KINDS": [
+      "readonly BundleFileKind[]"
+    ],
+    "BUNDLE_FORMAT": [
+      "\"openflow3d.bundle/1\""
+    ],
+    "BUNDLE_LIMITS": [
+      "Readonly<{ maxFiles: 64; maxFileChars: number; maxTotalChars: number; maxText: 500; minIterations: 600000; maxIterations: 10000000; minPassphrase: 10; }>"
+    ],
+    "BundleEncryption": [
+      "true | { key: string; } | { passphrase: string; iterations?: number; }"
+    ],
+    "BundleError": [
+      "new (code: BundleErrorCode, message: string) => BundleError",
+      "code: BundleErrorCode",
+      "message: string",
+      "name: string",
+      "stack?: string"
+    ],
+    "BundleErrorCode": [
+      "\"invalid\" | \"unsupported\" | \"tampered\" | \"untrusted\" | \"wrong-key\" | \"wrong-passphrase\" | \"key-needed\" | \"no-ed25519\""
+    ],
+    "BundleFileInput": [
+      "content: unknown",
+      "kind?: BundleFileKind",
+      "name: string"
+    ],
+    "BundleFileKind": [
+      "\"scenario\" | \"operations\" | \"other\" | \"assets\""
+    ],
+    "bundleInfo": [
+      "(bundle: unknown) => BundleInfo"
+    ],
+    "BundleInfo": [
+      "encrypted: boolean",
+      "keyFrom?: \"key\" | \"passphrase\"",
+      "meta: BundleMeta",
+      "signer: { keyId: string; publicKey: string; }"
+    ],
+    "bundleJsonSchema": [
+      "Record<string, unknown>"
+    ],
+    "BundleManifestEntry": [
+      "chars: number",
+      "kind: BundleFileKind",
+      "name: string",
+      "sha256: string"
+    ],
+    "BundleMeta": [
+      "author?: string",
+      "created: string",
+      "engine: string",
+      "files: BundleManifestEntry[]",
+      "title: string",
+      "version?: string"
+    ],
+    "BundleSignature": [
+      "algorithm: \"Ed25519\"",
+      "keyId: string",
+      "publicKey: string",
+      "value: string"
+    ],
+    "bundleSigningText": [
+      "(bundle: Pick<ModelBundle, \"format\" | \"meta\" | \"payload\">) => string"
+    ],
+    "BundleTamperedError": [
+      "new (message: string) => BundleTamperedError",
+      "code: BundleErrorCode",
+      "message: string",
+      "name: string",
+      "stack?: string"
+    ],
+    "BundleUntrustedError": [
+      "new (message: string) => BundleUntrustedError",
+      "code: BundleErrorCode",
+      "message: string",
+      "name: string",
+      "stack?: string"
+    ],
+    "BundleVersionError": [
+      "new (message: string) => BundleVersionError",
+      "code: BundleErrorCode",
+      "message: string",
+      "name: string",
+      "stack?: string"
+    ],
+    "BundleWrongKeyError": [
+      "new (code: \"wrong-key\" | \"wrong-passphrase\", message: string) => BundleWrongKeyError",
+      "code: BundleErrorCode",
+      "message: string",
+      "name: string",
+      "stack?: string"
+    ],
+    "checkBundle": [
+      "(input: unknown) => ModelBundle"
+    ],
+    "createBundle": [
+      "(files: readonly BundleFileInput[], options: CreateBundleOptions) => Promise<CreatedBundle>"
+    ],
+    "CreateBundleOptions": [
+      "author?: string",
+      "check?: boolean",
+      "created?: string | Date",
+      "encrypt?: false | BundleEncryption",
+      "sign: SigningKeys",
+      "title?: string",
+      "version?: string"
+    ],
+    "CreatedBundle": [
+      "bundle: ModelBundle",
+      "key?: string"
+    ],
+    "EncryptedPayload": [
+      "data: string",
+      "encryption: \"aes-256-gcm\"",
+      "iv: string",
+      "kdf?: { name: \"PBKDF2-SHA256\"; iterations: number; salt: string; }",
+      "keyFrom: \"key\" | \"passphrase\""
+    ],
+    "generateBundleKey": [
+      "() => string"
+    ],
+    "generateSigningKeys": [
+      "(options?: { owner?: string; }) => Promise<SigningKeys>"
+    ],
+    "KEY_FORMAT": [
+      "\"openflow3d.key/1\""
+    ],
+    "ModelBundle": [
+      "$schema?: string",
+      "format: \"openflow3d.bundle/1\"",
+      "meta: BundleMeta",
+      "payload: EncryptedPayload | PlainPayload",
+      "signature: BundleSignature"
+    ],
+    "openBundle": [
+      "(bundle: unknown, options: OpenBundleOptions) => Promise<OpenedBundle>"
+    ],
+    "OpenBundleOptions": [
+      "key?: string",
+      "passphrase?: string",
+      "trustedKeys: readonly TrustedKey[]"
+    ],
+    "OpenedBundle": [
+      "assets?: unknown",
+      "encrypted: boolean",
+      "files: OpenedBundleFile[]",
+      "keyFrom?: \"key\" | \"passphrase\"",
+      "meta: BundleMeta",
+      "operations?: unknown",
+      "scenario?: unknown",
+      "signer: { keyId: string; publicKey: string; }"
+    ],
+    "OpenedBundleFile": [
+      "content: string",
+      "kind: BundleFileKind",
+      "name: string",
+      "sha256: string"
+    ],
+    "PlainPayload": [
+      "encryption: \"none\"",
+      "files: Record<string, string>"
+    ],
+    "publicKeyFile": [
+      "(keys: SigningKeys | PublicKeyFile) => PublicKeyFile"
+    ],
+    "PublicKeyFile": [
+      "format: \"openflow3d.key/1\"",
+      "keyId: string",
+      "owner?: string",
+      "publicKey: string",
+      "type: \"ed25519-public\""
+    ],
+    "SigningKeys": [
+      "format: \"openflow3d.key/1\"",
+      "keyId: string",
+      "owner?: string",
+      "privateKey: string",
+      "publicKey: string",
+      "type: \"ed25519-private\""
+    ],
+    "TrustedKey": [
+      "string | SigningKeys | PublicKeyFile"
+    ],
+    "verifyBundle": [
+      "(bundle: unknown, options: VerifyBundleOptions) => Promise<BundleInfo>"
+    ],
+    "VerifyBundleOptions": [
+      "trustedKeys: readonly TrustedKey[]"
+    ]
+  },
   "./network": {
     "CapacityBand": [
       "costPerUnitFrom: number",

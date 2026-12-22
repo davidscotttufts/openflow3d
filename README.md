@@ -256,6 +256,7 @@ These entry points are new and may change between releases. They are on npm in 1
 - `openflow3d/compose`: a scenario built from fragment files with named ports (a pick cell, an infeed), each placed, turned and joined in a site file, into one ordinary scenario with ids like `cell:pack`; and a three-way merge of two people's edits of one scenario that lists every conflict with its path; `openflow3d compose` and `openflow3d merge` on the command line ([composing and merging](docs/compose.md)). On main, not yet on npm.
 - `openflow3d/interop`: equipment records as an Asset Administration Shell (AAS 3.0 JSON) for AAS servers and as NGSI-LD entities for context brokers, and back unchanged; a scenario's nodes and their connections as NGSI-LD; `openflow3d export-aas` and `export-ngsi-ld` on the command line ([AAS and NGSI-LD](docs/interop.md)). On main, not yet on npm.
 - `openflow3d/xr`: a `FlowView` in a VR headset (stand in the site, teleport, point at things, ride along) or on a real table in AR, loaded only when a page asks for it ([VR and AR](docs/xr.md)). On main, not yet on npm; not yet tried on a real headset.
+- `openflow3d/bundle`: signed, tamper-evident model bundles, optionally encrypted with a key sent separately; `openflow3d bundle` and `openflow3d build --bundle` on the command line, and a server-run example that never ships the model. What a browser runs can be inspected: see what each mode protects ([bundles](docs/bundles.md)). On main, not yet on npm.
 
 ## Accessibility and translation
 

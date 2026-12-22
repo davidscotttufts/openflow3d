@@ -354,3 +354,33 @@ one room. It is the only openflow3d program that opens a network port.
 - What it does not do: tell people apart (one shared token, no accounts), or limit connections per address
   (behind a proxy every connection comes from the proxy). Put those in the web
   server in front if you need them.
+
+## Model bundles (`openflow3d/bundle`)
+
+A bundle is signed with Ed25519 and can be encrypted with AES-256-GCM under a
+random key or a key derived from a passphrase (PBKDF2-SHA256, 600,000
+iterations or more). See [docs/bundles.md](docs/bundles.md).
+
+- **Signing proves who made a bundle and that it is unchanged,** against the
+  public keys the reader trusts. A changed file, digest, metadata field or
+  signature is refused (`BundleTamperedError`), as is a sound signature by a key
+  not trusted (`BundleUntrustedError`). Files are returned only after every
+  check holds.
+- **Encryption protects a model in transit and at rest, not from whoever has the
+  key.** A browser that runs a model holds it in the clear and its user can read
+  it. The metadata (title, author, file names, sizes, digests) is never encrypted.
+- **Keys:** `openflow3d bundle keys` writes the private key readable by its owner
+  only (0600) and never prints it; bundle keys go to a 0600 file, passphrases come
+  from a file or `OPENFLOW3D_PASSPHRASE`, never the command line. Nothing is
+  written over an existing file.
+- **Pages** (`openflow3d build --bundle`) ask for the key in a form on the page:
+  it is not put in the address, not stored and not sent (the page may make no
+  network requests). The page checks the bundle against the key built into it;
+  anyone who can change the page can change that key, so deliver the page over
+  a channel you trust.
+- **Server-run mode** (`examples/server-run/`) is the only mode that keeps the
+  model from the viewer: it sends positions and KPI values only. It listens on
+  `127.0.0.1` by default, refuses any other address without an access token
+  (compared as SHA-256 digests with `timingSafeEqual`), and limits viewers at
+  once and the length of each run. Put it behind TLS when it is reached over a
+  network.

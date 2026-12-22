@@ -20,6 +20,7 @@ await build({
                export { controllerStatesJsonSchema, controllerMapJsonSchema } from './src/live/schema.ts';
                export { bridgeMapJsonSchema } from './src/live/node/schema.ts';
                export { armJsonSchema } from './src/kinematics/schema.ts';
+               export { bundleJsonSchema } from './src/bundle/schema.ts';
                export { filmCentreSpec, filmCentreScript } from './examples/cinema/film.ts';`,
     resolveDir: root,
     loader: 'ts',
@@ -30,7 +31,7 @@ await build({
   outfile: out,
   logLevel: 'error',
 });
-const { goodsToPersonSpec, distributionCentreSpec, fulfilmentCentreSpec, scenarioJsonSchema, cinemaJsonSchema, operationsJsonSchema, composeJsonSchema, sdJsonSchema, capacityCurveJsonSchema, controllerStatesJsonSchema, controllerMapJsonSchema, bridgeMapJsonSchema, armJsonSchema, filmCentreSpec, filmCentreScript } = await import(pathToFileURL(out).href);
+const { goodsToPersonSpec, distributionCentreSpec, fulfilmentCentreSpec, scenarioJsonSchema, cinemaJsonSchema, operationsJsonSchema, composeJsonSchema, sdJsonSchema, capacityCurveJsonSchema, controllerStatesJsonSchema, controllerMapJsonSchema, bridgeMapJsonSchema, armJsonSchema, bundleJsonSchema, filmCentreSpec, filmCentreScript } = await import(pathToFileURL(out).href);
 const schemaRef = '../../schema/scenario-v1.json';
 const write = (file, spec) => writeFileSync(join(root, file), `${JSON.stringify({ $schema: schemaRef, ...spec }, null, 2)}\n`);
 
@@ -75,4 +76,6 @@ writeFileSync(join(root, 'schema/controller-map-v1.json'), `${JSON.stringify(con
 writeFileSync(join(root, 'schema/bridge-map-v1.json'), `${JSON.stringify(bridgeMapJsonSchema, null, 2)}\n`);
 // Robot arms (docs/kinematics.md): the arm file.
 writeFileSync(join(root, 'schema/arm-v1.json'), `${JSON.stringify(armJsonSchema, null, 2)}\n`);
-console.log('wrote examples/scenarios/*.json, schema/scenario-v1.json, schema/cinema-v1.json, schema/operations-v1.json, schema/compose-v1.json, schema/sd-v1.json, schema/capacity-curve-v1.json, schema/controller-{states,map}-v1.json, schema/bridge-map-v1.json and schema/arm-v1.json');
+// Signed model bundles (docs/bundles.md).
+writeFileSync(join(root, 'schema/bundle-v1.json'), `${JSON.stringify(bundleJsonSchema, null, 2)}\n`);
+console.log('wrote examples/scenarios/*.json, schema/scenario-v1.json, schema/cinema-v1.json, schema/operations-v1.json, schema/compose-v1.json, schema/sd-v1.json, schema/capacity-curve-v1.json, schema/controller-{states,map}-v1.json, schema/bridge-map-v1.json, schema/arm-v1.json and schema/bundle-v1.json');
