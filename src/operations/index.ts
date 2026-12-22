@@ -13,6 +13,7 @@ export type { Chance } from './chance.js';
 export { workByHour, type WorkByHour, type WorkByHourOptions, type WorkHour, type WorkTeam } from './work-by-hour.js';
 export { forecastTrucks, type ForecastTrucksOptions, type TruckForecast, type TrucksForecast } from './truck-forecast.js';
 export { applyChanges, tryChanges, type Change, type ChangeResult, type Plan, type TryChangesOptions, type TryChangesResult } from './try-changes.js';
+export { delayImpact, delayTimelines, type BeforeAfter, type DelayFix, type DelayImpact, type DelayImpactOptions, type DelayOptions, type DelayTimelinesOptions, type DelayedTruck, type DepartureImpact, type DoorImpact, type DoorWait, type KnockOn, type OrderSlip, type OrdersImpact, type TeamImpact } from './delay-impact.js';
 export { whyLate, type LateCause, type LateFix, type LateStep, type LateTruck, type HeldUp, type WhyLate, type WhyLateOptions } from './why-late.js';
 export { findProblems, type Problem, type ProblemKind, type Problems, type FindProblemsOptions } from './find-problems.js';
 export { maintenanceCalendar, type MaintenanceCalendar, type MaintenanceCalendarOptions, type MaintenanceDay, type MaintenanceHour, type MaintenanceJob, type MaintenanceOut } from './maintenance.js';

@@ -39,6 +39,7 @@ is `node /path/to/openflow3d/bin/openflow3d-mcp.mjs`; changes since rc.8 are und
 | `apply_equipment` | Set scenario nodes from equipment records and return the new scenario, with the records noted for `prove_scenario` and pages |
 | `size_line` | How many stations a line needs for a demand and a process time, with the scenario, its proof and the answer in plain sentences (see [sizing.md](sizing.md)) |
 | `energy_report` | The electricity a run uses and its CO₂: kWh by kind and by equipment, per load and per order line, a power curve with its peak, the share used while nothing was done, kg CO₂ and cost from a grid carbon intensity and price (one figure or 24 by hour). Without `energy` figures it uses generic defaults and says which (`defaults`, `note`): assumptions to replace. Changes no result (see [energy.md](energy.md)) |
+| `delay_impact` | What a late truck does, before it happens: the site as it is and with one booked truck `delay` seconds late (or coming at `arrives`), in pairs of runs with the same luck. A plain-language `summary`, each door's time with a truck at it and the trucks that waited, work waits by crew and fleet, orders that slip, every later departure with its chance of leaving late, which truck held up which, and the smallest change tried that brings the schedule back (see [operations.md](operations.md#a-truck-running-late)). Needs an operations file |
 | `compose_scenario` | One ordinary scenario from a site file: fragments with named ports, placed (`at`, `rotate`) under their own id prefix and joined port to port (`site` inline, or `sitePath`, its fragment files read beside it). Errors name the problem: an unknown fragment or port, ports that don't meet, ids used twice, fragments in a loop (see [compose.md](compose.md)). Experimental |
 | `merge_scenarios` | A three-way merge of two edits of one scenario (`base`, `ours`, `theirs`, each a scenario or `{ path }`), by id and field by field. Every conflict comes back with its path and the three values; without `prefer` a merge with conflicts has no `merged` scenario. `issues` is what the validator finds in the merged one (see [compose.md](compose.md)). Experimental |
 
@@ -190,7 +191,7 @@ fails its call and is replaced. Some clients support the
 MCP tasks extension. For those, long tools (`run_scenario`, `agent_step`,
 `capacity_sweep`, `compare_scenarios`, `sweep_parameters`, `optimize`,
 `explain_bottleneck`, `check_scenario`, `kpi_series`, `prove_scenario`,
-`size_line`, `energy_report`) return a task straight away. Poll it with
+`size_line`, `energy_report`, `delay_impact`) return a task straight away. Poll it with
 `tasks/get`, list them with `tasks/list` and stop one with `tasks/cancel` (a
 finished task cannot be cancelled: that is an error). At most
 `OPENFLOW3D_MCP_MAX_TASKS` tasks work at once; one more is refused with an

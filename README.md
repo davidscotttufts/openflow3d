@@ -216,6 +216,7 @@ The building blocks are also usable from code:
 | `monitor(sim)` | Moving-average congestion (conveyors) and utilisation (stations, shuttles, lifts) for heat maps. `view.setHeat('congestion' \| 'utilisation' \| null)` draws them. |
 | `KpiRecorder`, `toCSV`, `historyCSV`, `summary` | KPI time series and load histories as CSV or JSON (`recordHistory: true` keeps every load event). |
 | `recordStates`, `statesCSV` | Each station, shuttle, lift, vehicle and person's state over time (busy, blocked, travel, starved, idle, off, down); `openflow3d run --states` writes it and `<GanttChart>` in `openflow3d/react` draws it ([resource states](docs/gantt.md)). |
+| `flowSankey`, `sankeyLayout` | Where loads went, from a run's load histories or an event log: boxes per piece of equipment, kind or zone, links between them, small flows put together, and where to draw them; `<FlowSankey>` in `openflow3d/react` draws it ([where loads went](docs/sankey.md)). In `openflow3d/data`. |
 
 **Capacity sweeps:** `capacitySweep` runs a scenario at a range of offered loads and seeds, finds the knee and names the bottleneck; `CapacityCurve` (in `openflow3d/react`) draws it. See [Capacity sweeps](docs/capacity.md).
 
@@ -243,6 +244,7 @@ These entry points are new and may change between releases. They are on npm in 1
 - `openflow3d/ai`: agents for people and vehicles; recording and exact replay of every decision; outside deciders (a person, a language model, a learning agent); and sanity checks for a model before you trust its figures ([agents](docs/agents.md), [learning](docs/learning.md), [optimisation](docs/optimisation.md)).
 - `openflow3d/data`: event logs for process-mining tools, distributions fitted to real logs, calibration and shadow mode against a live system ([live data](docs/data.md)).
 - `openflow3d/live`: conveyors, machines and stations driven or checked by live PLC states over MQTT or any feed, with a mapping from a site's own tag names, mirror and shadow modes, drift alarms and recorded streams to replay ([live conveyor and PLC states](docs/live-conveyor.md)).
+- `openflow3d/live/node`: read those states straight from the controllers, in Node: a read-only Modbus TCP poller and an OPC UA PubSub (JSON over MQTT) bridge, with a bridge map from registers and fields to tags, and `openflow3d live-bridge` on the command line ([live bridges](docs/live-bridges.md)).
 - `openflow3d/synth`: labelled images of the 3D view (ids, COCO datasets) for training camera detection and segmentation models ([synthetic data](docs/synth.md)).
 - `openflow3d/delivery`: multi-stop delivery load plans, unloaded stop by stop, with rehandles counted per stop, pallet and compartment; `openflow3d deliver` on the command line ([delivery routes](docs/delivery.md)).
 - `openflow3d/energy`: the electricity a run uses and its CO₂, by kind and by piece of equipment, per load and per order line, with a power curve and its peak, from a grid carbon intensity and price by hour of day; generic default figures to replace with your own; `openflow3d energy` on the command line ([energy and CO₂](docs/energy.md)). On main, not yet on npm.
