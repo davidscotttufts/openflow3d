@@ -1,0 +1,169 @@
+{
+ "version": 1,
+ "name": "GTP",
+ "seed": 1,
+ "duration": 7200,
+ "nodes": [
+  {
+   "type": "aisle",
+   "id": "A1",
+   "position": [
+    0,
+    0,
+    0
+   ],
+   "levels": 8,
+   "bays": 24,
+   "lifts": 2,
+   "output": "loop",
+   "fill": {
+    "share": 0.85,
+    "skus": 300,
+    "load": {
+     "kind": "tote"
+    }
+   }
+  },
+  {
+   "type": "track",
+   "id": "loop",
+   "path": {
+    "start": [
+     0,
+     0,
+     4
+    ],
+    "segments": [
+     {
+      "straight": 40
+     }
+    ]
+   },
+   "speed": 1,
+   "policy": "recirculate",
+   "exits": [
+    "S1",
+    "S2",
+    "S3",
+    "back"
+   ]
+  },
+  {
+   "type": "station",
+   "id": "S1",
+   "position": [
+    12,
+    0,
+    6
+   ],
+   "processTime": {
+    "uniform": [
+     6,
+     10
+    ]
+   },
+   "output": "back"
+  },
+  {
+   "type": "station",
+   "id": "S2",
+   "position": [
+    22,
+    0,
+    6
+   ],
+   "processTime": {
+    "uniform": [
+     6,
+     10
+    ]
+   },
+   "output": "back"
+  },
+  {
+   "type": "station",
+   "id": "S3",
+   "position": [
+    32,
+    0,
+    6
+   ],
+   "processTime": {
+    "uniform": [
+     6,
+     10
+    ]
+   },
+   "output": "back"
+  },
+  {
+   "type": "track",
+   "id": "back",
+   "path": {
+    "start": [
+     40,
+     0,
+     4
+    ],
+    "segments": [
+     {
+      "to": [
+       0,
+       0,
+       -4
+      ]
+     }
+    ]
+   },
+   "speed": 1,
+   "exits": [
+    "A1"
+   ]
+  }
+ ],
+ "demand": [
+  {
+   "type": "orders",
+   "rate": 200,
+   "lines": {
+    "choice": [
+     [
+      1,
+      1
+     ],
+     [
+      2,
+      1
+     ],
+     [
+      3,
+      1
+     ]
+    ]
+   },
+   "skus": {
+    "count": 300
+   },
+   "release": {
+    "from": [
+     "A1"
+    ],
+    "to": [
+     "S1",
+     "S2",
+     "S3"
+    ]
+   }
+  }
+ ],
+ "kpis": [
+  {
+   "name": "Orders completed",
+   "count": "orders.completed"
+  },
+  {
+   "name": "S1 util",
+   "utilisation": "S1"
+  }
+ ]
+}

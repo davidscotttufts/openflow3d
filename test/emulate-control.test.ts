@@ -207,18 +207,21 @@ describe('OPC UA PubSub JSON over MQTT', () => {
       }
     }
     const deliver = (bytes: Uint8Array) => sock.onmessage({ data: bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) });
+    const parse = (p: Uint8Array) => {
+      let i = 1;
+      while (p[i]! & 128) i++;
+      i++;
+      const tlen = (p[i]! << 8) | p[i + 1]!;
+      return { topic: new TextDecoder().decode(p.subarray(i + 2, i + 2 + tlen)), body: JSON.parse(new TextDecoder().decode(p.subarray(i + 2 + tlen))) };
+    };
     /** Sensor messages published so far, parsed. */
-    const published = () =>
-      sent
-        .filter((p) => p[0] === 0x30)
-        .map((p) => {
-          let i = 1;
-          while (p[i]! & 128) i++;
-          i++;
-          const tlen = (p[i]! << 8) | p[i + 1]!;
-          return { topic: new TextDecoder().decode(p.subarray(i + 2, i + 2 + tlen)), body: JSON.parse(new TextDecoder().decode(p.subarray(i + 2 + tlen))) };
-        });
-    return { FakeSocket, sent, deliver, published, open: () => sock.onopen({}) };
+    const published = () => sent.filter((p) => p[0] === 0x30).map(parse);
+    /** The last sensor message published, parsed (without parsing all the others). */
+    const lastPublished = () => {
+      for (let k = sent.length - 1; k >= 0; k--) if (sent[k]![0] === 0x30) return parse(sent[k]!);
+      return undefined;
+    };
+    return { FakeSocket, sent, deliver, published, lastPublished, open: () => sock.onopen({}) };
   }
 
   const MQTT_MAP: BridgeMap = {
@@ -278,7 +281,7 @@ describe('OPC UA PubSub JSON over MQTT', () => {
     let ons = 0;
     for (let i = 0; i < 1500; i++) {
       b.deliver(mqttPublish('openflow3d/emulate/commands', command({ STEP: 1 })));
-      if (b.published().at(-1)!.body.Messages[0].Payload['CV01.PE1'] === true) ons++;
+      if (b.lastPublished()!.body.Messages[0].Payload['CV01.PE1'] === true) ons++; // parsing all of them each step made this quadratic
     }
     // Every step was published: the eye's on-time is seen, step for step, however slow the controller.
     expect(b.published().length).toBe(1501);

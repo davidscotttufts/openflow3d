@@ -8,3 +8,8 @@ export function gradeTask(id: string, submitted: unknown, gaveUp: string | null)
   if (!t) throw new Error(`no task ${id}`);
   return grade(t, submitted, gaveUp);
 }
+
+/** Grade several [task id, scenario] pairs, in order. */
+export function gradeMany(list: [string, unknown][]) {
+  return list.map(([id, s]) => gradeTask(id, s, null));
+}

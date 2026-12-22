@@ -1,0 +1,104 @@
+{
+ "version": 1,
+ "name": "Two stations shared crew of 2",
+ "seed": 1,
+ "duration": 7200,
+ "nodes": [
+  {
+   "type": "crew",
+   "id": "crew",
+   "home": [
+    5,
+    0,
+    -3
+   ],
+   "size": 2,
+   "speed": 1.2,
+   "route": "straight"
+  },
+  {
+   "type": "source",
+   "id": "src1",
+   "output": "in1",
+   "rate": 30,
+   "load": {
+    "kind": "tote"
+   }
+  },
+  {
+   "type": "source",
+   "id": "src2",
+   "output": "in2",
+   "rate": 30,
+   "load": {
+    "kind": "tote"
+   }
+  },
+  {
+   "type": "track",
+   "id": "in1",
+   "path": {
+    "start": [
+     -5,
+     0,
+     0
+    ],
+    "segments": [
+     {
+      "straight": 5
+     }
+    ]
+   },
+   "exits": [
+    "S1"
+   ]
+  },
+  {
+   "type": "track",
+   "id": "in2",
+   "path": {
+    "start": [
+     5,
+     0,
+     0
+    ],
+    "segments": [
+     {
+      "straight": 5
+     }
+    ]
+   },
+   "exits": [
+    "S2"
+   ]
+  },
+  {
+   "type": "station",
+   "id": "S1",
+   "position": [
+    0,
+    0,
+    0
+   ],
+   "processTime": {
+    "const": 45
+   },
+   "crew": "crew",
+   "operator": "human"
+  },
+  {
+   "type": "station",
+   "id": "S2",
+   "position": [
+    10,
+    0,
+    0
+   ],
+   "processTime": {
+    "const": 45
+   },
+   "crew": "crew",
+   "operator": "human"
+  }
+ ]
+}
