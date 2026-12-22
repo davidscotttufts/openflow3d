@@ -3,7 +3,7 @@
 // only for two-register types, a bit within the value); keep the two in step.
 import { CONTROLLER_LIMITS, EQUIPMENT_STATES, STATION_STATES } from '../messages.js';
 import { emulateSectionSchema } from '../../emulate/section-schema.js';
-import { BRIDGE_LIMITS, MODBUS_TABLES, MODBUS_TYPES, WORD_ORDERS } from './bridge-map.js';
+import { BRIDGE_LIMITS, MODBUS_TABLES, MODBUS_TYPES, OPCUA_CLIENT_LIMITS, OPCUA_SECURITY_MODES, OPCUA_SECURITY_POLICIES, WORD_ORDERS } from './bridge-map.js';
 
 const id = { type: 'string', minLength: 1, maxLength: CONTROLLER_LIMITS.idLength };
 const nameText = { type: 'string', minLength: 1, maxLength: BRIDGE_LIMITS.nameLength };
@@ -37,13 +37,30 @@ const pubsubField = {
   },
 };
 
+const opcuaNode = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['nodeId'],
+  description: 'A node on an OPC UA server, read with the OPC UA client through a subscription.',
+  properties: {
+    nodeId: {
+      type: 'string',
+      minLength: 1,
+      maxLength: OPCUA_CLIENT_LIMITS.nodeIdLength,
+      pattern: '^(?:(?:ns=\\d{1,5}|nsu=[^;]{1,500});)?(?:i=\\d{1,10}|s=[\\s\\S]+|g=[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}|b=[A-Za-z0-9+/]+={0,2})$',
+      description: 'The node id: "ns=2;s=Line1.CV01.State", "ns=3;i=1001", or "nsu=<namespace URI>;s=..." (the index looked up on the server).',
+    },
+    samplingInterval: seconds(0, 3600, "Seconds between samples of this node. Default the connection's samplingInterval."),
+  },
+};
+
 const codes = (values: unknown, description: string) => ({ type: 'object', description, propertyNames: { minLength: 1, maxLength: CONTROLLER_LIMITS.idLength }, additionalProperties: values });
 
 const point = {
   type: 'object',
   additionalProperties: false,
   required: ['kind'],
-  allOf: [{ oneOf: [{ required: ['tag'] }, { required: ['node'] }, { required: ['counter'] }] }, { oneOf: [{ required: ['modbus'] }, { required: ['opcua'] }] }],
+  allOf: [{ oneOf: [{ required: ['tag'] }, { required: ['node'] }, { required: ['counter'] }] }, { oneOf: [{ required: ['modbus'] }, { required: ['opcua'] }, { required: ['opcuaNode'] }] }],
   properties: {
     kind: { enum: ['state', 'station', 'occupancy', 'counter'], description: 'The controller message it becomes.' },
     tag: { ...id, description: 'A tag in the controller mapping.' },
@@ -51,6 +68,7 @@ const point = {
     counter: { ...id, description: 'Or, for kind counter, a counter name.' },
     modbus: modbusAddress,
     opcua: pubsubField,
+    opcuaNode,
     bit: { type: 'integer', minimum: 0, maximum: 31, description: 'Pick one bit (0 least significant) out of a whole-number value.' },
     scale: { type: 'number', description: 'value = raw × scale + offset. Default 1.' },
     offset: { type: 'number', description: 'Default 0.' },
@@ -60,10 +78,11 @@ const point = {
       type: 'object',
       additionalProperties: false,
       description: 'State and station: where the reason (fault code) is read.',
-      oneOf: [{ required: ['modbus'] }, { required: ['opcua'] }],
+      oneOf: [{ required: ['modbus'] }, { required: ['opcua'] }, { required: ['opcuaNode'] }],
       properties: {
         modbus: modbusAddress,
         opcua: pubsubField,
+        opcuaNode,
         none: { oneOf: [{ type: 'number' }, { type: 'string', maxLength: CONTROLLER_LIMITS.idLength }], description: 'The value meaning no reason. Default 0.' },
         reasons: codes({ type: 'string', maxLength: CONTROLLER_LIMITS.reasonLength }, 'Codes → text. Without one, the code is sent as it is.'),
       },
@@ -76,7 +95,7 @@ export const bridgeMapJsonSchema = {
   $schema: 'https://json-schema.org/draft/2020-12/schema',
   $id: 'https://github.com/davidscotttufts/openflow3d/schema/bridge-map-v1.json',
   title: 'openflow3d controller bridge map',
-  description: 'Which Modbus TCP address or OPC UA PubSub field is which tag, and how to decode it into controller messages (docs/live-bridges.md).',
+  description: 'Which Modbus TCP address, OPC UA PubSub field or OPC UA server node is which tag, and how to decode it into controller messages (docs/live-bridges.md).',
   type: 'object',
   additionalProperties: false,
   required: ['version', 'source', 'points'],
@@ -115,6 +134,27 @@ export const bridgeMapJsonSchema = {
       properties: {
         url: { type: 'string', pattern: '^wss?://' },
         topics: { type: 'array', minItems: 1, items: { type: 'string', minLength: 1 } },
+      },
+    },
+    opcuaClient: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['endpoint'],
+      description: 'Which OPC UA server to read (binary protocol, opc.tcp), for points with opcuaNode. Read-only. No credentials here: the host passes them.',
+      properties: {
+        endpoint: { type: 'string', pattern: '^opc\\.tcp://[^@/]+(/.*)?$', maxLength: OPCUA_CLIENT_LIMITS.endpointLength, description: 'opc.tcp://host:4840, with no user name or password.' },
+        securityPolicy: { enum: [...OPCUA_SECURITY_POLICIES], description: 'Default None (tests and closed networks only).' },
+        securityMode: { enum: [...OPCUA_SECURITY_MODES], description: 'None (with policy None), Sign or SignAndEncrypt.' },
+        publishingInterval: seconds(0.01, 3600, "Seconds between the server's notifications. Default 0.5."),
+        samplingInterval: seconds(0, 3600, 'Seconds between samples of each node. Default 0.25.'),
+        queueSize: { type: 'integer', minimum: 1, maximum: OPCUA_CLIENT_LIMITS.queueSize, description: 'Changes kept per node between notifications. Default 10.' },
+        keepAliveCount: { type: 'integer', minimum: 1, maximum: 1000, description: 'Publishing intervals before a keep-alive. Default 10.' },
+        timeout: seconds(0.1, 300, 'Seconds to connect and open a session. Default 10.'),
+        retry: {
+          type: 'object',
+          additionalProperties: false,
+          properties: { min: seconds(0.01, 3600, 'Default 0.5.'), max: seconds(0.01, 3600, 'Default 30.') },
+        },
       },
     },
     points: { type: 'array', minItems: 1, maxItems: BRIDGE_LIMITS.points, items: point },

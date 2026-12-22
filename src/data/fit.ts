@@ -138,6 +138,13 @@ export function fitDistribution(samples: readonly number[], opts: FitOptions = {
   const r = (x: number) => (Math.abs(x) >= 0.1 ? Math.round(x * 1e4) / 1e4 : +x.toPrecision(4));
   const warn: string[] = [];
   if (n < 20) warn.push(`Only ${n} samples: the ranking and the KS p-values are unreliable below about 20.`);
+  // Real logs often stamp a batch of events with one time, so many gaps are
+  // exactly 0. No family tried has a mass at 0, so the "best" fit can be far off
+  // (its KS statistic shows it) while still winning on AIC.
+  let zeros = 0;
+  for (const x of xs) if (x === 0) zeros++;
+  if (zeros >= 0.05 * n && zeros < n)
+    warn.push(`${zeros} of ${n} samples (${Math.round((100 * zeros) / n)}%) are exactly 0, often events logged together in one batch: no family tried has a mass at 0, so every fit is poor. Fit the gaps over 0 and model the batch size separately.`);
   if (max - min < 1e-12) {
     const c: FitCandidate = { dist: { const: r(min) }, aic: -Infinity, ks: 0, p: 1 };
     return { ...c, candidates: [c], n, mean, sd: 0, warnings: warn };

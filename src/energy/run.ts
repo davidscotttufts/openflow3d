@@ -30,7 +30,7 @@ export interface EnergyRun {
   report: EnergyReport;
 }
 
-const RUN_KEYS = ['operations', 'seed', 'duration', 'streams', 'model', 'interval', 'startHour', 'carbon', 'price', 'currency', 'counts'];
+const RUN_KEYS = ['operations', 'seed', 'duration', 'streams', 'model', 'interval', 'startHour', 'carbon', 'price', 'currency', 'counts', 'fleetKinds'];
 
 /**
  * Build a scenario (with its operations file, if given), run it with an energy

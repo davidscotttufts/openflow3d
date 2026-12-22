@@ -73,6 +73,9 @@ const zero = (): Usage => ({ input: 0, output: 0, cacheRead: 0, cacheWrite: 0 })
 /** Thrown when an attempt can't go on: its next request could take spend past the limit, or the run stopped. */
 export class BudgetStop extends Error {}
 
+/** Thrown by a provider when the API rejected a request for good (bad key, no permission, no credit): retrying won't help. Its message is a one-line hint. */
+export class ProviderRefused extends Error {}
+
 /**
  * Spend so far plus an estimate of the most that requests could still cost.
  * Each request reserves that estimate (every input token written to the
@@ -418,7 +421,17 @@ export interface BenchResult {
    * short by a stop (listed in `unfinished`, not graded). The costs per
    * attempt and per task are of the finished attempts.
    */
-  summary: Rates & { tasks: number; usage: Usage; costUsd: number; costPerAttemptUsd: number; costPerTaskUsd: number; stopped: string | null; unfinished: Unfinished[] };
+  summary: Rates & {
+    tasks: number;
+    usage: Usage;
+    costUsd: number;
+    costPerAttemptUsd: number;
+    costPerTaskUsd: number;
+    stopped: string | null;
+    /** The error the run stopped on (the provider failed for good, or the API refused a request), or null: a failed run, even if some attempts finished. */
+    error: string | null;
+    unfinished: Unfinished[];
+  };
   byCategory: Record<string, Rates>;
   attempts: Attempt[];
 }
@@ -446,6 +459,7 @@ export async function runBench(tasks: Task[], provider: Provider, opts: RunOptio
   const queue = tasks.flatMap((t) => Array.from({ length: opts.tries }, (_, i) => ({ task: t, n: i + 1 })));
   const done: (Attempt | undefined)[] = new Array(queue.length);
   const cutShort: (Unfinished | undefined)[] = new Array(queue.length);
+  let error: string | null = null;
   let next = 0;
   const worker = async () => {
     while (next < queue.length && !budget.stopped) {
@@ -462,7 +476,11 @@ export async function runBench(tasks: Task[], provider: Provider, opts: RunOptio
         // way go on while their requests fit; on an error they stop too.
         if (e instanceof CutShort) cutShort[i] = e.unfinished;
         const why = e instanceof CutShort ? e.inner : e;
-        if (!(why instanceof BudgetStop)) budget.halt(`stopped on an error: ${why instanceof Error ? why.message : String(why)}`);
+        if (!(why instanceof BudgetStop)) {
+          const message = why instanceof Error ? why.message : String(why);
+          error ??= message;
+          budget.halt(`stopped on an error: ${message}`);
+        }
         return;
       }
     }
@@ -505,6 +523,7 @@ export async function runBench(tasks: Task[], provider: Provider, opts: RunOptio
       costPerAttemptUsd: attempts.length ? finishedUsd / attempts.length : 0,
       costPerTaskUsd: tasksRun ? finishedUsd / tasksRun : 0,
       stopped: budget.stopped,
+      error,
       unfinished,
     },
     byCategory,

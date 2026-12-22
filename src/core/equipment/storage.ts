@@ -108,9 +108,9 @@ export interface StorageAisleOptions {
   transferHeight?: number;
   /** Distance from the lift (x = 0) to the first bay. Default 3. */
   frontLength?: number;
-  /** Shuttle motion and handling. Defaults: 2 m/s, 2 m/s², 2 s. */
+  /** Shuttle motion and handling. Defaults: 2 m/s, 2 m/s², 3 s. */
   shuttle?: Partial<HandlerSpec>;
-  /** Lift motion and handling. Defaults: 3 m/s, 3 m/s², 1.5 s. */
+  /** Lift motion and handling. Defaults: 3 m/s, 2 m/s², 1.5 s. */
   lift?: Partial<HandlerSpec>;
   /** 1 lift serving both directions, or 2 lifts (one inbound, one outbound). Default 1. */
   lifts?: 1 | 2;
@@ -331,8 +331,8 @@ export class StorageAisle implements FlowNode {
     this.frontLength = Math.max(opts.frontLength ?? 3, this.handoverX + 0.5);
     if (this.frontLength > SCENARIO_LIMITS.maxExtent) throw new RangeError(`"${id}": the front would be ${Math.round(this.frontLength)} m long; check frontLength, liftLoads and bufferCapacity`);
     // An option given as undefined keeps its default (spreading it would override the default with undefined).
-    this.shuttleSpec = { speed: opts.shuttle?.speed ?? 2, accel: opts.shuttle?.accel ?? 2, handlingTime: opts.shuttle?.handlingTime ?? 2 };
-    this.liftSpec = { speed: opts.lift?.speed ?? 3, accel: opts.lift?.accel ?? 3, handlingTime: opts.lift?.handlingTime ?? 1.5 };
+    this.shuttleSpec = { speed: opts.shuttle?.speed ?? 2, accel: opts.shuttle?.accel ?? 2, handlingTime: opts.shuttle?.handlingTime ?? 3 };
+    this.liftSpec = { speed: opts.lift?.speed ?? 3, accel: opts.lift?.accel ?? 2, handlingTime: opts.lift?.handlingTime ?? 1.5 };
 
     const n = this.levels * 2 * this.bays * this.depth;
     this.slots = new Array<Load | null>(n).fill(null);

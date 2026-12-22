@@ -108,6 +108,38 @@
       "types": "./dist/share/index.d.ts",
       "import": "./dist/share/index.js"
     },
+    "./fleet-control": {
+      "types": "./dist/fleet-control/index.d.ts",
+      "import": "./dist/fleet-control/index.js"
+    },
+    "./splat": {
+      "types": "./dist/splat/index.d.ts",
+      "import": "./dist/splat/index.js"
+    },
+    "./photoreal": {
+      "types": "./dist/photoreal/index.d.ts",
+      "import": "./dist/photoreal/index.js"
+    },
+    "./cameras": {
+      "types": "./dist/cameras/index.d.ts",
+      "import": "./dist/cameras/index.js"
+    },
+    "./ifc": {
+      "types": "./dist/ifc/index.d.ts",
+      "import": "./dist/ifc/index.js"
+    },
+    "./assistant": {
+      "types": "./dist/assistant/index.d.ts",
+      "import": "./dist/assistant/index.js"
+    },
+    "./assistant/react": {
+      "types": "./dist/assistant/react/index.d.ts",
+      "import": "./dist/assistant/react/index.js"
+    },
+    "./usd": {
+      "types": "./dist/usd/index.d.ts",
+      "import": "./dist/usd/index.js"
+    },
     "./bundle": {
       "types": "./dist/bundle/index.d.ts",
       "import": "./dist/bundle/index.js"
@@ -200,6 +232,7 @@
   "devDependencies": {
     "@anthropic-ai/sdk": "^1.18.0",
     "@react-three/fiber": "^9.8.2",
+    "@sparkjsdev/spark": "2.4.0",
     "@testing-library/react": "^16.3.3",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
@@ -208,17 +241,25 @@
     "esbuild": "^0.28.2",
     "jsdom": "^29.1.1",
     "marked": "^15.0.12",
+    "node-opcua": "2.187.32",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "three": "^0.187.0",
+    "three-gpu-pathtracer": "0.0.28",
+    "three-mesh-bvh": "0.9.18",
     "tsx": "^4.23.15",
     "typescript": "^5.6.0",
-    "vitest": "^3.2.0"
+    "vitest": "^3.2.0",
+    "web-ifc": "0.0.79"
   },
   "peerDependencies": {
     "@react-three/fiber": ">=8",
+    "node-opcua": "^2.187.32",
     "react": ">=18",
-    "three": ">=0.167.0"
+    "three": ">=0.167.0",
+    "three-gpu-pathtracer": ">=0.0.26 <0.0.29",
+    "web-ifc": ">=0.0.79 <0.1.0",
+    "@sparkjsdev/spark": ">=2.4.0 <3.0.0"
   },
   "peerDependenciesMeta": {
     "three": {
@@ -228,6 +269,18 @@
       "optional": true
     },
     "@react-three/fiber": {
+      "optional": true
+    },
+    "@sparkjsdev/spark": {
+      "optional": true
+    },
+    "three-gpu-pathtracer": {
+      "optional": true
+    },
+    "node-opcua": {
+      "optional": true
+    },
+    "web-ifc": {
       "optional": true
     }
   },

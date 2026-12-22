@@ -485,29 +485,33 @@ describe('WorkerTimeline: options and commands', () => {
   }, 60_000);
 
   it('fills in slices: a long seek never holds the worker for long, and sends nothing until it gets there', async () => {
-    // The worker side runs in this thread here, so a long task in it shows as a late timer.
+    // The worker side runs in this thread here, so a timer here fires only between its slices. Each time
+    // one fires it notes how far the worker has got. This counts steps, not milliseconds: a slice ends
+    // after 8 ms, so a slower or busier machine takes fewer steps in each, never more.
     const w = inProcess();
     const spec = liveStressScenario({ loops: 20, per: 100 });
     const wt = new WorkerTimeline(spec, { worker: w.worker });
     open.push(wt);
     await wt.ready();
-    let worst = 0;
-    let last = performance.now();
-    const probe = setInterval(() => {
-      const t = performance.now();
-      worst = Math.max(worst, t - last);
-      last = t;
-    }, 2);
+    const sim = w.runner.sim!;
+    const from = sim.stepCount;
+    const seen: number[] = [];
+    const probe = setInterval(() => seen.push(sim.stepCount), 1);
     const before = w.posted.length;
-    const t0 = performance.now();
     wt.seek(70);
     await wt.ready();
-    const fill = performance.now() - t0;
     clearInterval(probe);
+    expect(w.runner.sim).toBe(sim); // the same run, stepped forward (no rebuild)
+    const steps = sim.stepCount - from;
     // Long enough for a fill in one go to show (2,000 loads, 3,500 steps).
-    expect(fill).toBeGreaterThan(300);
-    // A slice is 8 ms; allow for a busy machine, far below the fill.
-    expect(worst).toBeLessThan(Math.min(120, fill / 3));
+    expect(steps).toBeGreaterThanOrEqual(3400);
+    // The page's timer saw the worker part way many times, and no slice took a third of the steps (the
+    // early ones, with few loads about, take the most steps in their 8 ms).
+    const marks = [from, ...seen, sim.stepCount];
+    const partWay = new Set(seen.filter((s) => s > from && s < sim.stepCount)).size;
+    const biggest = Math.max(...marks.slice(1).map((s, i) => s - marks[i]!));
+    expect(partWay).toBeGreaterThanOrEqual(8);
+    expect(biggest).toBeLessThan(steps / 3);
     // Only what the page needs at the end: a snapshot, its info (and a larger ring or buffer if it grew).
     expect(w.posted.length - before).toBeLessThanOrEqual(3);
     await expectSameAsMain(wt, spec, 70);
@@ -521,7 +525,8 @@ describe('WorkerTimeline: options and commands', () => {
     wt.seek(100);
     await wt.ready();
     const tl = (w.runner as unknown as { tl: Timeline<unknown> }).tl;
-    for (let i = 0; i < 200 && tl.checkpoints.length < 5; i++) await new Promise((r) => setTimeout(r, 10));
+    // Wait for the idle worker to get there (however long a busy machine takes), then check exactly which.
+    await vi.waitFor(() => expect(tl.checkpoints.length).toBeGreaterThanOrEqual(5), { timeout: 30_000, interval: 10 });
     expect(tl.checkpoints).toEqual([20, 40, 60, 80, 100]);
     const rebuilds = tl.rebuilds;
     wt.seek(50);
@@ -655,6 +660,15 @@ describe('WorkerTimeline: options and commands', () => {
       wt.sim.advanceTo(t);
       await new Promise((r) => setTimeout(r, 4));
       wt.sim.advanceTo(t);
+      if (wt.info) {
+        checked++;
+        expect(wt.info.step, `frame at ${t}`).toBeLessThanOrEqual(wt.sim.stepCount);
+        if (infos().some((i) => i.step > wt.sim.stepCount)) ahead++;
+      }
+      // Then the same frame again once an info past it is here (waiting on the worker, not the clock, so a
+      // busy machine where the worker lags the frames still puts the info-ahead case to the test).
+      await arrival(wt, 'info', () => infos().some((i) => i.time > t));
+      wt.sim.advanceTo(t);
       if (!wt.info) continue;
       checked++;
       expect(wt.info.step, `frame at ${t}`).toBeLessThanOrEqual(wt.sim.stepCount);
@@ -694,10 +708,34 @@ describe('WorkerTimeline: options and commands', () => {
   }, 60_000);
 });
 
-/** 'ready' if `p` resolves within `ms`, else 'waiting'. */
+/**
+ * 'ready' if `p` resolves within `ms`, else 'waiting'. A guard against ready() never resolving, not a
+ * speed check: the callers give 10 s for what takes tens of milliseconds.
+ */
 function within(p: Promise<unknown>, ms: number): Promise<'ready' | 'waiting'> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   return Promise.race([p.then(() => 'ready' as const), new Promise<'waiting'>((r) => (timer = setTimeout(() => r('waiting'), ms)))]).finally(() => clearTimeout(timer));
+}
+
+/**
+ * Resolves as soon as a `event` arriving from the worker leaves `ok()` true (at once if it already is),
+ * in the listener's own turn, before any later message. Waits on the worker, not the clock; the long
+ * ceiling only turns a worker that never gets there into a failure that says so.
+ */
+function arrival(wt: WorkerTimeline, event: 'snapshot' | 'info', ok: () => boolean, ms = 30_000): Promise<void> {
+  if (ok()) return Promise.resolve();
+  return new Promise<void>((resolve, reject) => {
+    const timer = setTimeout(() => {
+      off();
+      reject(new Error(`no ${event} from the worker made the condition true within ${ms} ms`));
+    }, ms);
+    const off = wt.on(event as 'info', () => {
+      if (!ok()) return;
+      off();
+      clearTimeout(timer);
+      resolve();
+    });
+  });
 }
 
 // ------------------------------------------------------------------ same results as the main thread
@@ -729,14 +767,20 @@ describe.skipIf(!tsx && !requireTsx)('WorkerTimeline on a worker thread: the sam
       const sim = wt.sim;
       let t = 0;
       let between = 0;
+      let frames = 0;
       while (t < 30) {
         t = Math.round((t + 1 / 3) * 1e6) / 1e6;
         sim.advanceTo(t);
         await new Promise((r) => setTimeout(r, 4));
+        // Then the same frame again as soon as the worker has a snapshot past it. (A busy machine's worker
+        // can lag 4 ms frames for the whole run, with nothing to interpolate toward: wait on it, not the clock.)
+        await arrival(wt, 'snapshot', () => wt.workerTime > t);
+        sim.advanceTo(t);
+        frames++;
         if (sim.time > 0 && sim.time === t && sim.time % sim.dt > 1e-6) between++;
       }
-      // Some frames were drawn between two snapshots (interpolated, at the view's own time).
-      expect(between).toBeGreaterThan(0);
+      // Frames were drawn between two snapshots (interpolated, at the view's own time).
+      expect(between, `${between} of ${frames} frames`).toBeGreaterThanOrEqual(5);
       // Stop at a step and wait: exact again.
       wt.seek(30);
       await wt.ready();
@@ -772,33 +816,53 @@ describe.skipIf(!tsx && !requireTsx)('WorkerTimeline on a worker thread: the sam
   it('fills as fast as a main-thread seek, with a handful of messages and the page free meanwhile', async () => {
     if (!tsx) throw new Error('tsx is not installed');
     const spec = liveStressScenario({ loops: 40, per: 100 });
-    const main = scenarioTimeline(spec);
-    let t0 = performance.now();
-    main.seek(70);
-    const mainMs = performance.now() - t0;
     const wt = await threaded(spec);
     await wt.ready();
     let messages = 0;
     wt.on('snapshot', () => messages++);
     wt.on('info', () => messages++);
-    let worst = 0;
-    let last = performance.now();
-    const probe = setInterval(() => {
-      const t = performance.now();
-      worst = Math.max(worst, t - last);
-      last = t;
-    }, 5);
-    t0 = performance.now();
-    wt.seek(70);
-    await wt.ready();
-    const fill = performance.now() - t0;
-    clearInterval(probe);
-    expect(wt.sim.loadCount).toBe(4000);
-    // The worker's fill is the same steps as the main thread's seek (the worker thread also runs tsx here).
-    expect(fill).toBeLessThan(mainMs * 2.5 + 500);
-    expect(messages).toBeLessThanOrEqual(3);
-    expect(worst).toBeLessThan(100);
-  }, 120_000);
+    const elu = (performance as unknown as { eventLoopUtilization: (a?: unknown) => { utilization: number } }).eventLoopUtilization;
+    // Speed is compared with the main thread's own seek, measured alongside, as a ratio with room to spare.
+    // A busy machine can still slow one side and not the other for a moment, so a fill gets up to three
+    // tries (from a fresh run each time) to show it; what each try sends and shows is checked every time.
+    const tries: string[] = [];
+    for (let k = 0; k < 3; k++) {
+      if (k) {
+        wt.seek(0); // back to a fresh run (no checkpoints)
+        await wt.ready();
+      }
+      let t0 = performance.now();
+      scenarioTimeline(spec).seek(70);
+      const mainMs = performance.now() - t0;
+      messages = 0;
+      // The page is free while the worker fills: it spends most of the time idle, and its timer keeps firing.
+      let worst = 0;
+      let last = performance.now();
+      const probe = setInterval(() => {
+        const t = performance.now();
+        worst = Math.max(worst, t - last);
+        last = t;
+      }, 5);
+      const busy0 = elu();
+      t0 = performance.now();
+      wt.seek(70);
+      await wt.ready();
+      const fill = performance.now() - t0;
+      const busy = elu(busy0).utilization;
+      clearInterval(probe);
+      expect(wt.sim.loadCount).toBe(4000);
+      expect(wt.sim.time).toBeCloseTo(70, 6);
+      // Only what the page needs at the end: a snapshot and its info (and a larger buffer if it grew).
+      expect(messages).toBeLessThanOrEqual(3);
+      // The worker's fill is the same steps as the main thread's seek (the worker thread also runs tsx here);
+      // the page ran code for under half the fill; no turn of its timer waited 250 ms (a slice is 8 ms, and
+      // the page has only a snapshot to take at the end).
+      const fast = fill < mainMs * 2.5 + 500;
+      tries.push(`fill ${fill.toFixed(0)} ms vs main ${mainMs.toFixed(0)} ms, page busy ${(busy * 100).toFixed(0)}%, worst gap ${worst.toFixed(0)} ms`);
+      if (fast && busy < 0.5 && worst < 250) return;
+    }
+    expect.fail(`no fill of three was as fast as the main thread with the page free: ${tries.join('; ')}`);
+  }, 180_000);
 
   it('picks "transfer" for "auto" when the page is not cross-origin isolated', async () => {
     if (!tsx) throw new Error('tsx is not installed');
