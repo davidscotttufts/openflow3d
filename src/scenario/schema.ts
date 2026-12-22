@@ -1,5 +1,18 @@
 /** An id or a name: not empty, as the validator has it. Its type leaves `minLength` out, so the exported type of the schema stays as released. */
 export const filled = { type: 'string', minLength: 1 } as { readonly type: 'string' };
+/** The distribution forms added in v1.z (gamma, Weibull, beta, Erlang, empirical): see `AnyDist`. */
+const moreDists = [
+  { type: 'object', required: ['gamma'], properties: { gamma: { type: 'array', items: { type: 'number' }, minItems: 2, maxItems: 2, description: '[shape, scale]' } }, additionalProperties: false },
+  { type: 'object', required: ['weibull'], properties: { weibull: { type: 'array', items: { type: 'number' }, minItems: 2, maxItems: 2, description: '[shape, scale]' } }, additionalProperties: false },
+  { type: 'object', required: ['beta'], properties: { beta: { type: 'array', items: { type: 'number' }, minItems: 4, maxItems: 4, description: '[alpha, beta, min, max]' } }, additionalProperties: false },
+  { type: 'object', required: ['erlang'], properties: { erlang: { type: 'array', items: { type: 'number' }, minItems: 2, maxItems: 2, description: '[k, mean], k a whole number ≥ 1' } }, additionalProperties: false },
+  {
+    type: 'object',
+    required: ['empirical'],
+    properties: { empirical: { type: 'array', items: { type: 'number' }, minItems: 1, description: 'Observed values, drawn back at random' }, smooth: { type: 'boolean', description: 'Draw along straight lines between the sorted values' } },
+    additionalProperties: false,
+  },
+];
 /** JSON Schema (2020-12) for scenario files, for editor completion and checks. */
 export const dist = {
   description: 'Seconds (or a count): a number, or a distribution object.',
@@ -12,6 +25,8 @@ export const dist = {
     { type: 'object', required: ['triangular'], properties: { triangular: { type: 'array', items: { type: 'number' }, minItems: 3, maxItems: 3 } }, additionalProperties: false },
     { type: 'object', required: ['lognormal'], properties: { lognormal: { type: 'array', items: { type: 'number' }, minItems: 2, maxItems: 2 } }, additionalProperties: false },
     { type: 'object', required: ['choice'], properties: { choice: { type: 'array', items: { type: 'array', items: { type: 'number' }, minItems: 2, maxItems: 2 } } }, additionalProperties: false },
+    // The v1.z forms; typed as nothing, so the exported type of the schema stays as released.
+    ...(moreDists as unknown as []),
   ],
 };
 const policy = {

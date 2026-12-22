@@ -54,6 +54,18 @@ describe.skipIf(!built)('energy_report', () => {
     expect(long.equipment.find((e: Loose) => e.id === 'forklifts/vehicle/0').batteryDrainKWh).toBeGreaterThan(0);
   });
 
+  it('runs on the seed and streams it is given, says which, and refuses a run shorter than half a step', async () => {
+    const r = await h.energy_report({ path, duration: 300, seed: 2, streams: 'shared', top: 1 });
+    expect(r).toMatchObject({ seed: 2, simulated: 300, streams: 'shared' });
+    expect(r.provenance).toMatchObject({ seed: 2, duration: 300, streams: 'shared' });
+    const own = await h.energy_report({ path, duration: 300, top: 1 });
+    expect(own).toMatchObject({ seed: 7, streams: 'separate' });
+    expect(own.provenance).toMatchObject({ seed: 7, streams: 'separate' });
+    // Seed 2 is another run than the scenario's own seed 7.
+    expect(r.kWh).not.toBe((await h.energy_report({ path, duration: 300, seed: 7, streams: 'shared', top: 1 })).kWh);
+    await expect(h.energy_report({ path, duration: 0.001 })).rejects.toThrow(/duration: 0\.001 s is less than half a step \(dt 0\.\d+ s\): nothing would run/);
+  });
+
   it('checks its arguments like the other tools', () => {
     expect(() => checkArguments('energy_report', { path, duration: -1 })).toThrow(/duration: must be/);
     expect(() => checkArguments('energy_report', { path, energy: {}, energyPath: 'e.json' })).toThrow(/Give `energy` or `energyPath`, not both/);

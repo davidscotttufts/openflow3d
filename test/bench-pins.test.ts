@@ -21,6 +21,10 @@ const tsxCli = ((): string | null => {
   return existsSync(cli) ? cli : null;
 })();
 const requireTsx = !!proc.env.OF3D_REQUIRE_BUILD;
+// These run for minutes. With the rest of the suite beside them, Vitest's own messages to
+// the worker time out on a two-core CI runner ("Timeout calling onTaskUpdate") though every
+// test passes. So they run only when asked, in their own CI step: OF3D_BENCH_PINS=1.
+const wanted = !!proc.env.OF3D_BENCH_PINS;
 
 function bench(script: string, args: string[]): Promise<any> {
   return new Promise((resolve, reject) => {
@@ -44,7 +48,7 @@ function bench(script: string, args: string[]): Promise<any> {
 const r1 = (x: number) => Math.round(x * 10) / 10;
 const r2 = (x: number) => Math.round(x * 100) / 100;
 
-describe.skipIf(!tsxCli && !requireTsx)('published benchmark figures', () => {
+describe.skipIf(!wanted || (!tsxCli && !requireTsx))('published benchmark figures', () => {
   it('bench/dispatch.ts, corridor, reserve, 30 held-out seeds: 69.4 -> 71.4 loads/h, +2.0 [0.6, 3.3], significant', async () => {
     if (!tsxCli) throw new Error('tsx (a devDependency) is not installed: run `npm ci` (or point OF3D_TSX at tsx/esm/api)');
     const r = await bench('dispatch.ts', ['--json', 'corridor', 'reserve']);

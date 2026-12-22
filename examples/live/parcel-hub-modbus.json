@@ -1,0 +1,23 @@
+{
+  "$schema": "../../schema/bridge-map-v1.json",
+  "version": 1,
+  "name": "Example parcel hub: Modbus TCP registers of PLC A (invented layout)",
+  "source": "plc-a",
+  "heartbeat": 10,
+  "modbus": { "host": "127.0.0.1", "port": 5020, "every": 0.5, "timeout": 1, "retry": { "min": 0.5, "max": 10 } },
+  "points": [
+    { "kind": "state", "tag": "HUB1.CV01.STATE", "modbus": { "table": "holding", "address": 0 } },
+    { "kind": "state", "tag": "HUB1.CV02.STATE", "modbus": { "table": "holding", "address": 1 } },
+    { "kind": "state", "tag": "HUB1.CV03.STATE", "modbus": { "table": "holding", "address": 2 } },
+    { "kind": "state", "tag": "HUB1.CV04.STATE", "modbus": { "table": "holding", "address": 3 }, "reason": { "modbus": { "table": "holding", "address": 4 }, "reasons": { "7": "E07" } } },
+    { "kind": "station", "tag": "HUB1.PK1.STATE", "modbus": { "table": "holding", "address": 10 }, "reason": { "modbus": { "table": "holding", "address": 11 }, "reasons": { "2": "L2" } } },
+    { "kind": "station", "node": "pal", "modbus": { "table": "input", "address": 30 }, "states": { "1": "idle", "2": "working", "3": "starved", "4": "faulted" }, "reason": { "modbus": { "table": "input", "address": 31 }, "reasons": { "5": "Stretch wrapper fault" } } },
+    { "kind": "occupancy", "tag": "HUB1.CV01.PE1", "modbus": { "table": "discrete", "address": 0 } },
+    { "kind": "occupancy", "tag": "HUB1.CV02.PE1", "modbus": { "table": "discrete", "address": 1 } },
+    { "kind": "occupancy", "tag": "HUB1.CV02.PE2", "modbus": { "table": "discrete", "address": 2 } },
+    { "kind": "occupancy", "tag": "HUB1.CV03.PE1", "modbus": { "table": "discrete", "address": 3 } },
+    { "kind": "occupancy", "tag": "HUB1.CV04.PE1", "modbus": { "table": "discrete", "address": 4 }, "invert": true },
+    { "kind": "counter", "tag": "HUB1.CNT.SHIP", "modbus": { "table": "holding", "address": 40, "type": "uint32", "order": "ABCD" } },
+    { "kind": "counter", "tag": "HUB1.CNT.PACK", "modbus": { "table": "holding", "address": 42, "type": "uint32", "order": "CDAB" } }
+  ]
+}

@@ -44,7 +44,7 @@ const LOAD: Record<string, Check> = {
 };
 const APPOINTMENT: Record<string, Check> = {
   id: must((v) => typeof v === 'string' && v !== '', 'a non-empty string'), at: seconds, late: (v) => checkDist(v),
-  noShow: must((v) => isNum(v) && v >= 0 && v <= 1, 'a number from 0 to 1'),
+  noShow: must((v) => isNum(v) && v >= 0 && v <= 1, 'a number from 0 to 1'), delay: seconds,
   loads: count, takes: count, load: any, leaveBy: seconds, direction: oneOf('inbound', 'outbound', 'both'),
 };
 const DOOR: Record<string, Check> = { mode: must((v) => v === 'both', '"both" (leave it out for the dock\'s own mode)'), appointments: any, closures: any, interval: gap, staging: any };

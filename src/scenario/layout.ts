@@ -211,8 +211,9 @@ export function layoutToScenario(input: Layout, opts: LayoutOptions = {}): Scena
   let needSink = false;
 
   const exitsOf = new Map<string, string[]>();
-  // The conveyors each conveyor feeds (none when it ends at a station): a station may share a conveyor's id.
+  // What each conveyor feeds, and later each station: stations by a key of their own, as one may share a conveyor's id.
   const onward = new Map<string, string[]>();
+  const atStation = (id: string) => `\0station ${id}`;
   const reached = new Set<string>(); // stations a conveyor ends at
   for (const c of convs) {
     const end = c.points[c.points.length - 1]!;
@@ -247,9 +248,19 @@ export function layoutToScenario(input: Layout, opts: LayoutOptions = {}): Scena
     const joinAt = st ? undefined : exits[0] === c.id ? c.points[0] : firstNext?.points[0];
     if (joinAt && dist(joinAt, end) > 1e-9 && dist(joinAt, c.points[c.points.length - 2]!) > 1e-6) c.points[c.points.length - 1] = [joinAt[0], joinAt[1]];
     exitsOf.set(c.id, exits);
-    onward.set(c.id, st ? [] : exits);
+    onward.set(c.id, st ? [atStation(st.id)] : exits);
   }
-  // Loops with no way off: conveyors whose exits only ever lead to each other (no station, no open end).
+  // Station outputs: a conveyor starting next to it that nothing else feeds.
+  for (const s of stations) {
+    const c = nearest(startGrid.near(s.at, reach).filter((c) => !c.fed && dist(c.points[0]!, s.at) <= reach), (c) => c.points[0]!, s.at, byRank);
+    if (c) {
+      s.out = c.id;
+      c.fed = true;
+    }
+  }
+  // Loops with no way off: conveyors whose exits only ever lead to each other (through stations too), with no open
+  // end and no station that ends the flow. After the station outputs, so a station whose output leads back in is no way off.
+  for (const s of stations) onward.set(atStation(s.id), s.out ? [s.out] : []);
   // A closed polyline that another conveyor merges into is split in two, so this follows the exits.
   {
     // Free: has a way off, or leads to a conveyor that has (backwards from the ways off; linear time).
@@ -288,14 +299,6 @@ export function layoutToScenario(input: Layout, opts: LayoutOptions = {}): Scena
       const loop = convs.filter((d) => from.has(d.id) && reach(d.id).has(c.id)).map((d) => d.id);
       for (const id of loop) told.add(id);
       warn(`${loop.length > 1 ? `conveyors ${loop.join(', ')} form` : `conveyor ${c.id} is`} a closed loop with no way off it: loads go round until something takes them off (add a spur or a station)`);
-    }
-  }
-  // Station outputs: a conveyor starting next to it that nothing else feeds.
-  for (const s of stations) {
-    const c = nearest(startGrid.near(s.at, reach).filter((c) => !c.fed && dist(c.points[0]!, s.at) <= reach), (c) => c.points[0]!, s.at, byRank);
-    if (c) {
-      s.out = c.id;
-      c.fed = true;
     }
   }
   for (const s of stations) taken.add(s.id);
