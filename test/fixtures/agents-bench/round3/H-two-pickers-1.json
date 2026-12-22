@@ -1,0 +1,83 @@
+{
+ "version": 1,
+ "name": "Two pickers fed by 20 m conveyor",
+ "seed": 1,
+ "duration": 14400,
+ "nodes": [
+  {
+   "type": "source",
+   "id": "tote_in",
+   "output": "feed",
+   "interval": {
+    "exp": 40
+   },
+   "load": {
+    "kind": "tote",
+    "dest": [
+     "pickerA",
+     "pickerB"
+    ]
+   }
+  },
+  {
+   "type": "track",
+   "id": "feed",
+   "path": {
+    "start": [
+     0,
+     0,
+     0
+    ],
+    "segments": [
+     {
+      "straight": 20
+     }
+    ]
+   },
+   "exits": [
+    "pickerA",
+    "pickerB"
+   ]
+  },
+  {
+   "type": "station",
+   "id": "pickerA",
+   "position": [
+    20,
+    0,
+    -3
+   ],
+   "processTime": {
+    "exp": 60
+   },
+   "output": "done"
+  },
+  {
+   "type": "station",
+   "id": "pickerB",
+   "position": [
+    20,
+    0,
+    3
+   ],
+   "processTime": {
+    "exp": 60
+   },
+   "output": "done"
+  },
+  {
+   "type": "sink",
+   "id": "done"
+  }
+ ],
+ "kpis": [
+  {
+   "name": "Throughput",
+   "rate": "done.consumed"
+  },
+  {
+   "name": "Tote arrivals blocked",
+   "count": "tote_in.blocked"
+  }
+ ]
+}

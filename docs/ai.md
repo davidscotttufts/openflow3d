@@ -506,6 +506,48 @@ The second run's attempts that were not correct are in
 `test/fixtures/agents-bench/round2`, with their outcomes then in
 `outcomes.json`.
 
+### Round 3 changes
+
+The third run (1.0.0-rc.8 at 6c037d0, the same two models) repeated the
+six tasks rounds 1 and 2 changed, three tries each. Every attempt that was not
+correct was a real mistake by the model, not a fault of the task, so no task,
+prompt or band changes. `two-pickers` was checked again: two M/M/1 pickers at
+90 totes an hour are each 0.75 busy and spend 240 s in the system, plus the
+belt. The reference gives 0.726 (sd 0.028 for a mean of 3 seeds) and 286 s (sd
+73 s) over seeds 1–30, well inside 0.63–0.87 and the 500 s ceiling. The
+prompt says each picker has their own station.
+
+| Attempt | What the model did | Outcome |
+|---|---|---|
+| `two-pickers` (both models, 3 attempts) | Both stations at the end of one 20 m track: a load waits there for its own station and holds up the rest, 800–1,000 s in the system. | flagged, by "arrivals turned away", which now names the track |
+| `two-pickers` (smaller model, 1 attempt) | Each station given `capacity: 3`, taken for room to wait: six pickers, 0.51 busy. | silent before, flagged now by "station places" |
+| `three-packers`, `single-forklift` (smaller model) | KPIs with both `count` and `rate`. | caught (invalid); the error now says to make one KPI for each |
+| `amr-shuttle-run` (smaller model, 1 attempt) | Used its 8 tool calls and did not hand in. | caught |
+
+Changes to what every user sees, not only the benchmark:
+
+- A new sanity check, **station places**, warns when a station of more than
+  one place (`capacity` above 1, no crew) has fewer than one load in work on
+  average, and says that capacity is loads worked on at once, not room to
+  wait. `check_scenario` names it. It only reads the run. It stays quiet on every benchmark reference
+  (the capacity-2 `two-up-station` has 1.7 loads in work) and on every bundled
+  example and cookbook scenario.
+- "arrivals turned away" names any track whose end leads to two or more
+  stations: a load there waits for its station and holds up those behind it,
+  so give each station its own short spur. Its status is unchanged.
+- The plain schema the models get describes a station's `capacity` and says a
+  KPI gives exactly one of count, rate, mean, utilisation. The text is kept
+  out of the exported type, so no public signature changes. It is 39,861
+  characters, under the 40,000-character limit.
+- `validateScenario` names the figures a KPI gives when it gives more than one:
+  `(it has count and rate: make one KPI for each)`.
+
+The benchmark's results JSON gives each attempt a `trail`: its tool calls in
+order, a failed one marked `!`, with the start of each result, so an attempt
+that never handed in can be read back. The third run's attempts that were not
+correct and handed in a scenario are in `test/fixtures/agents-bench/round3`,
+with their outcomes then in `outcomes.json`.
+
 ## In a page, with your own model
 
 The same simulation tools also work inside a web page, as an assistant panel beside the 3D view or the layout editor, through a model call you supply (no SDK, no key in the library). Changes the model proposes wait for the user to accept them. See [assistant.md](assistant.md).
