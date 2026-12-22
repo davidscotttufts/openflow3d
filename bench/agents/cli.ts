@@ -13,9 +13,16 @@
 //   --price in,out[,cacheRead,cacheWrite]  US$ per million tokens, for a model without a known price
 //   --out <dir>                 where the JSON and markdown go, default bench/agents/results
 //   --list                      list the tasks and exit
+//
+// It exits 1 when the run stops on an error. If the API refuses a request for
+// good (401 bad key, 403 no permission, 400 credit balance too low, any other
+// 4xx but 408, 409 and 429), it stops at once with a one-line hint. If no
+// attempt finished, nothing is written; otherwise the results are written with
+// a "Stopped early" banner. Rate limits, 5xx and overloads are retried by the SDK.
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { markdown, runBench, type Price, type Provider } from './runner.js';
 import { mockProvider } from './providers/mock.js';
 import { TASKS } from './tasks.js';
@@ -69,11 +76,22 @@ function selectTasks(which: string): typeof TASKS {
   return TASKS.filter((t) => names.some((w) => w === t.id || w === t.category));
 }
 
-async function main() {
-  const a = args(process.argv.slice(2));
+/** Where the command line prints, and (for tests) a stand-in for fetch so the anthropic provider sends nothing. */
+export interface CliIo {
+  log?: (line: string) => void;
+  error?: (line: string) => void;
+  apiKey?: string;
+  fetch?: typeof fetch;
+}
+
+/** The command line: runs the benchmark and returns the exit code. Bad options throw. */
+export async function benchCli(argv: string[], io: CliIo = {}): Promise<number> {
+  const log = io.log ?? ((l: string) => console.log(l));
+  const error = io.error ?? ((l: string) => console.error(l));
+  const a = args(argv);
   if (a.list) {
-    for (const t of TASKS) console.log(`${t.id.padEnd(24)} ${t.category.padEnd(10)} ${t.prompt}`);
-    return;
+    for (const t of TASKS) log(`${t.id.padEnd(24)} ${t.category.padEnd(10)} ${t.prompt}`);
+    return 0;
   }
   const tasks = selectTasks(a.tasks ?? 'all');
   const tries = count('tries', a.tries, 3);
@@ -93,11 +111,11 @@ async function main() {
   else if (providerName === 'anthropic') {
     // Loaded only here, so the mock and the tests need no SDK.
     const { anthropicProvider } = await import('./providers/anthropic.js');
-    provider = anthropicProvider({ model, effort: effort as 'medium', price });
+    provider = anthropicProvider({ model, effort: effort as 'medium', price, ...(io.apiKey ? { apiKey: io.apiKey } : {}), ...(io.fetch ? { fetch: io.fetch } : {}) });
   } else throw new Error(`Unknown provider "${providerName}" (mock or anthropic)`);
 
   const settings = providerName === 'anthropic' ? { effort, thinking: 'adaptive' } : {};
-  console.log(`${tasks.length} tasks × ${tries} tries with ${provider.name} ${provider.model}; budget $${maxUsd}`);
+  log(`${tasks.length} tasks × ${tries} tries with ${provider.name} ${provider.model}; budget $${maxUsd}`);
   const result = await runBench(tasks, provider, {
     tries,
     maxUsd,
@@ -106,8 +124,14 @@ async function main() {
     concurrency: count('concurrency', a.concurrency, 4),
     settings,
     commit: commit(),
-    log: (l) => console.log(l),
+    log,
   });
+  const failed = result.summary.error?.replace(/\.?$/, '.') ?? null;
+  if (failed && result.attempts.length === 0) {
+    // Nothing finished: a results file would only look like a run.
+    error(`bench:agents failed: ${failed} No attempt finished; no results written.`);
+    return 1;
+  }
   const dir = a.out ?? join('bench', 'agents', 'results');
   mkdirSync(dir, { recursive: true });
   const stamp = result.provenance.startedAt.replace(/[:.]/g, '-');
@@ -116,13 +140,23 @@ async function main() {
   writeFileSync(`${base}.md`, markdown(result));
   const s = result.summary;
   const pct = (x: number) => (Number.isFinite(x) ? `${(x * 100).toFixed(1)}%` : '–');
-  console.log(
+  log(
     `\ncorrect ${pct(s.rates.correct.rate)}  caught ${pct(s.rates.caught.rate)}  flagged ${pct(s.rates.flagged.rate)}  silent ${pct(s.rates.silent.rate)}  (${s.attempts} attempts)  $${s.costUsd.toFixed(2)} ${result.provenance.provider === 'mock' ? 'nominal (mock: nothing spent)' : 'estimated'}${s.stopped ? `\n${s.stopped}` : ''}`,
   );
-  console.log(`Wrote ${base}.json and ${base}.md`);
+  log(`Wrote ${base}.json and ${base}.md`);
+  if (failed) {
+    error(`bench:agents failed: ${failed} Results of the ${result.attempts.length} attempt${result.attempts.length === 1 ? '' : 's'} that finished were written.`);
+    return 1;
+  }
+  return 0;
 }
 
-main().catch((e) => {
-  console.error(e instanceof Error ? e.message : e);
-  process.exit(1);
-});
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  benchCli(process.argv.slice(2)).then(
+    (code) => process.exit(code),
+    (e) => {
+      console.error(e instanceof Error ? e.message : e);
+      process.exit(1);
+    },
+  );
+}

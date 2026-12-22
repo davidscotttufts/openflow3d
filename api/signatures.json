@@ -2008,6 +2008,8 @@
       "down: boolean",
       "exits: FlowNode[]",
       "feeders: Track[]",
+      "hold: (at: number) => void",
+      "holds: readonly number[]",
       "holdsMerge: (exit: Track, against?: LoadSize) => boolean",
       "id: string",
       "junctionClear: (load: LoadSize) => number",
@@ -2030,6 +2032,7 @@
       "step: () => void",
       "style: \"roller\" | \"belt\"",
       "supports: \"legs\" | \"hangers\" | \"none\"",
+      "unhold: (at: number) => boolean",
       "width: number"
     ],
     "TrackOptions": [
@@ -4795,10 +4798,12 @@
       "unchanged: number"
     ],
     "BridgeMap": [
+      "emulate?: EmulateSection",
       "heartbeat?: number",
       "modbus?: ModbusConnection",
       "name?: string",
       "opcua?: PubSubConnection",
+      "opcuaClient?: OpcUaClientConnection",
       "points: BridgePoint[]",
       "source: string",
       "version: 1"
@@ -4808,7 +4813,7 @@
       "$schema: string",
       "additionalProperties: boolean",
       "description: string",
-      "properties: { $schema: { type: string; }; version: { const: number; }; name: { type: string; }; source: { description: string; type: string; minLength: number; maxLength: 200; }; heartbeat: { type: string; minimum: number; maximum: number; description: string; }; modbus: { type: string; additionalProperties: boolean; required: string[]; description: string; properties: { host: { type: string; minLength: number; maxLength: number; }; port: { type: string; minimum: number; maximum: number; description: string; }; every: { type: string; minimum: number; maximum: number; description: string; }; timeout: { type: string; minimum: number; maximum: number; description: string; }; timeoutsBeforeReconnect: { type: string; minimum: number; maximum: number; description: string; }; maxRegisters: { type: string; minimum: number; maximum: 125; description: string; }; maxBits: { type: string; minimum: number; maximum: 2000; description: string; }; gap: { type: string; minimum: number; maximum: 125; description: string; }; retry: { type: string; additionalProperties: boolean; properties: { min: { type: string; minimum: number; maximum: number; description: string; }; max: { type: string; minimum: number; maximum: number; description: string; }; }; }; }; }; opcua: { type: string; additionalProperties: boolean; required: string[]; description: string; properties: { url: { type: string; pattern: string; }; topics: { type: string; minItems: number; items: { type: string; minLength: number; }; }; }; }; points: { type: string; minItems: number; maxItems: 10000; items: { type: string; additionalProperties: boolean; required: string[]; allOf: { oneOf: { required: string[]; }[]; }[]; properties: { kind: { enum: string[]; description: string; }; tag: { description: string; type: string; minLength: number; maxLength: 200; }; node: { description: string; type: string; minLength: number; maxLength: 200; }; counter: { description: string; type: string; minLength: number; maxLength: 200; }; modbus: { type: string; additionalProperties: boolean; required: string[]; description: string; properties: { unit: { type: string; minimum: number; maximum: number; description: string; }; table: { enum: import(\"./bridge-map.js\").ModbusTable[]; description: string; }; address: { type: string; minimum: number; maximum: number; description: string; }; type: { enum: import(\"./bridge-map.js\").ModbusType[]; description: string; }; order: { enum: import(\"./bridge-map.js\").WordOrder[]; description: string; }; }; }; opcua: { type: string; additionalProperties: boolean; description: string; oneOf: { required: string[]; }[]; properties: { publisher: { description: string; type: string; minLength: number; maxLength: 200; }; writerGroup: { description: string; type: string; minLength: number; maxLength: 200; }; dataSetWriter: { oneOf: ({ type: string; minLength: number; maxLength: 200; } | { type: string; minimum: number; maximum: number; })[]; description: string; }; field: { description: string; type: string; minLength: number; maxLength: 200; }; nodeId: { description: string; type: string; minLength: number; maxLength: 200; }; }; }; bit: { type: string; minimum: number; maximum: number; description: string; }; scale: { type: string; description: string; }; offset: { type: string; description: string; }; invert: { type: string; description: string; }; states: { type: string; description: string; propertyNames: { minLength: number; maxLength: 200; }; additionalProperties: unknown; }; reason: { type: string; additionalProperties: boolean; description: string; oneOf: { required: string[]; }[]; properties: { modbus: { type: string; additionalProperties: boolean; required: string[]; description: string; properties: { unit: { type: string; minimum: number; maximum: number; description: string; }; table: { enum: import(\"./bridge-map.js\").ModbusTable[]; description: string; }; address: { type: string; minimum: number; maximum: number; description: string; }; type: { enum: import(\"./bridge-map.js\").ModbusType[]; description: string; }; order: { enum: import(\"./bridge-map.js\").WordOrder[]; description: string; }; }; }; opcua: { type: string; additionalProperties: boolean; description: string; oneOf: { required: string[]; }[]; properties: { publisher: { description: string; type: string; minLength: number; maxLength: 200; }; writerGroup: { description: string; type: string; minLength: number; maxLength: 200; }; dataSetWriter: { oneOf: ({ type: string; minLength: number; maxLength: 200; } | { type: string; minimum: number; maximum: number; })[]; description: string; }; field: { description: string; type: string; minLength: number; maxLength: 200; }; nodeId: { description: string; type: string; minLength: number; maxLength: 200; }; }; }; none: { oneOf: ({ type: string; maxLength?: undefined; } | { type: string; maxLength: 200; })[]; description: string; }; reasons: { type: string; description: string; propertyNames: { minLength: number; maxLength: 200; }; additionalProperties: unknown; }; }; }; }; }; }; }",
+      "properties: { $schema: { type: string; }; version: { const: number; }; name: { type: string; }; source: { description: string; type: string; minLength: number; maxLength: 200; }; heartbeat: { type: string; minimum: number; maximum: number; description: string; }; modbus: { type: string; additionalProperties: boolean; required: string[]; description: string; properties: { host: { type: string; minLength: number; maxLength: number; }; port: { type: string; minimum: number; maximum: number; description: string; }; every: { type: string; minimum: number; maximum: number; description: string; }; timeout: { type: string; minimum: number; maximum: number; description: string; }; timeoutsBeforeReconnect: { type: string; minimum: number; maximum: number; description: string; }; maxRegisters: { type: string; minimum: number; maximum: 125; description: string; }; maxBits: { type: string; minimum: number; maximum: 2000; description: string; }; gap: { type: string; minimum: number; maximum: 125; description: string; }; retry: { type: string; additionalProperties: boolean; properties: { min: { type: string; minimum: number; maximum: number; description: string; }; max: { type: string; minimum: number; maximum: number; description: string; }; }; }; }; }; opcua: { type: string; additionalProperties: boolean; required: string[]; description: string; properties: { url: { type: string; pattern: string; }; topics: { type: string; minItems: number; items: { type: string; minLength: number; }; }; }; }; opcuaClient: { type: string; additionalProperties: boolean; required: string[]; description: string; properties: { endpoint: { type: string; pattern: string; maxLength: 2048; description: string; }; securityPolicy: { enum: import(\"./bridge-map.js\").OpcUaSecurityPolicy[]; description: string; }; securityMode: { enum: import(\"./bridge-map.js\").OpcUaSecurityMode[]; description: string; }; publishingInterval: { type: string; minimum: number; maximum: number; description: string; }; samplingInterval: { type: string; minimum: number; maximum: number; description: string; }; queueSize: { type: string; minimum: number; maximum: 1000; description: string; }; keepAliveCount: { type: string; minimum: number; maximum: number; description: string; }; timeout: { type: string; minimum: number; maximum: number; description: string; }; retry: { type: string; additionalProperties: boolean; properties: { min: { type: string; minimum: number; maximum: number; description: string; }; max: { type: string; minimum: number; maximum: number; description: string; }; }; }; }; }; points: { type: string; minItems: number; maxItems: 10000; items: { type: string; additionalProperties: boolean; required: string[]; allOf: { oneOf: { required: string[]; }[]; }[]; properties: { kind: { enum: string[]; description: string; }; tag: { description: string; type: string; minLength: number; maxLength: 200; }; node: { description: string; type: string; minLength: number; maxLength: 200; }; counter: { description: string; type: string; minLength: number; maxLength: 200; }; modbus: { type: string; additionalProperties: boolean; required: string[]; description: string; properties: { unit: { type: string; minimum: number; maximum: number; description: string; }; table: { enum: import(\"./bridge-map.js\").ModbusTable[]; description: string; }; address: { type: string; minimum: number; maximum: number; description: string; }; type: { enum: import(\"./bridge-map.js\").ModbusType[]; description: string; }; order: { enum: import(\"./bridge-map.js\").WordOrder[]; description: string; }; }; }; opcua: { type: string; additionalProperties: boolean; description: string; oneOf: { required: string[]; }[]; properties: { publisher: { description: string; type: string; minLength: number; maxLength: 200; }; writerGroup: { description: string; type: string; minLength: number; maxLength: 200; }; dataSetWriter: { oneOf: ({ type: string; minLength: number; maxLength: 200; } | { type: string; minimum: number; maximum: number; })[]; description: string; }; field: { description: string; type: string; minLength: number; maxLength: 200; }; nodeId: { description: string; type: string; minLength: number; maxLength: 200; }; }; }; opcuaNode: { type: string; additionalProperties: boolean; required: string[]; description: string; properties: { nodeId: { type: string; minLength: number; maxLength: 1000; pattern: string; description: string; }; samplingInterval: { type: string; minimum: number; maximum: number; description: string; }; }; }; bit: { type: string; minimum: number; maximum: number; description: string; }; scale: { type: string; description: string; }; offset: { type: string; description: string; }; invert: { type: string; description: string; }; states: { type: string; description: string; propertyNames: { minLength: number; maxLength: 200; }; additionalProperties: unknown; }; reason: { type: string; additionalProperties: boolean; description: string; oneOf: { required: string[]; }[]; properties: { modbus: { type: string; additionalProperties: boolean; required: string[]; description: string; properties: { unit: { type: string; minimum: number; maximum: number; description: string; }; table: { enum: import(\"./bridge-map.js\").ModbusTable[]; description: string; }; address: { type: string; minimum: number; maximum: number; description: string; }; type: { enum: import(\"./bridge-map.js\").ModbusType[]; description: string; }; order: { enum: import(\"./bridge-map.js\").WordOrder[]; description: string; }; }; }; opcua: { type: string; additionalProperties: boolean; description: string; oneOf: { required: string[]; }[]; properties: { publisher: { description: string; type: string; minLength: number; maxLength: 200; }; writerGroup: { description: string; type: string; minLength: number; maxLength: 200; }; dataSetWriter: { oneOf: ({ type: string; minLength: number; maxLength: 200; } | { type: string; minimum: number; maximum: number; })[]; description: string; }; field: { description: string; type: string; minLength: number; maxLength: 200; }; nodeId: { description: string; type: string; minLength: number; maxLength: 200; }; }; }; opcuaNode: { type: string; additionalProperties: boolean; required: string[]; description: string; properties: { nodeId: { type: string; minLength: number; maxLength: 1000; pattern: string; description: string; }; samplingInterval: { type: string; minimum: number; maximum: number; description: string; }; }; }; none: { oneOf: ({ type: string; maxLength?: undefined; } | { type: string; maxLength: 200; })[]; description: string; }; reasons: { type: string; description: string; propertyNames: { minLength: number; maxLength: 200; }; additionalProperties: unknown; }; }; }; }; }; }; }",
       "required: string[]",
       "title: string",
       "type: string"
@@ -4822,6 +4827,7 @@
       "node?: string",
       "offset?: number",
       "opcua?: PubSubField",
+      "opcuaNode?: OpcUaNodeAddress",
       "reason?: ReasonSource",
       "scale?: number",
       "states?: Record<string, string>",
@@ -4958,6 +4964,118 @@
     "ModbusType": [
       "\"bit\" | \"uint16\" | \"int16\" | \"uint32\" | \"int32\" | \"float32\""
     ],
+    "OPCUA_CLIENT_LIMITS": [
+      "endpointLength: 2048",
+      "nodeIdLength: 1000",
+      "queueSize: 1000"
+    ],
+    "OPCUA_SECURITY_MODES": [
+      "readonly OpcUaSecurityMode[]"
+    ],
+    "OPCUA_SECURITY_POLICIES": [
+      "readonly OpcUaSecurityPolicy[]"
+    ],
+    "opcuaBrowse": [
+      "(endpoint: string, opts?: OpcUaBrowseOptions) => Promise<OpcUaBrowseEntry[]>"
+    ],
+    "OpcUaBrowseEntry": [
+      "browseName: string",
+      "dataType?: string",
+      "depth: number",
+      "displayName: string",
+      "nodeClass: string",
+      "nodeId: string",
+      "nodeIdWithUri?: string",
+      "parent: string",
+      "value?: RawValue"
+    ],
+    "OpcUaBrowseOptions": [
+      "applicationName?: string",
+      "depth?: number",
+      "identity?: OpcUaIdentity",
+      "max?: number",
+      "pki?: string",
+      "root?: string",
+      "security?: OpcUaSecurity",
+      "standard?: boolean",
+      "timeout?: number",
+      "trustUnknownServer?: boolean",
+      "values?: boolean"
+    ],
+    "opcuaClient": [
+      "(map: BridgeMap, opts: OpcUaClientOptions) => OpcUaClientBridge"
+    ],
+    "OpcUaClientBridge": [
+      "new (map: BridgeMap, opts: OpcUaClientOptions) => OpcUaClientBridge",
+      "connected: boolean",
+      "endpoint: string",
+      "map: BridgeMap",
+      "nextSeq: number",
+      "nodes: readonly string[]",
+      "opened: () => Promise<void>",
+      "problems: readonly BridgeProblem[]",
+      "securityMode: OpcUaSecurityMode",
+      "securityPolicy: OpcUaSecurityPolicy",
+      "start: () => void",
+      "stats: OpcUaClientStats",
+      "stop: () => Promise<void>",
+      "values: ReadonlyMap<number, { value?: RawValue; reason?: RawValue; }>"
+    ],
+    "OpcUaClientConnection": [
+      "endpoint: string",
+      "keepAliveCount?: number",
+      "publishingInterval?: number",
+      "queueSize?: number",
+      "retry?: { min?: number; max?: number; }",
+      "samplingInterval?: number",
+      "securityMode?: OpcUaSecurityMode",
+      "securityPolicy?: OpcUaSecurityPolicy",
+      "timeout?: number"
+    ],
+    "OpcUaClientOptions": [
+      "applicationName?: string",
+      "endpoint?: string",
+      "identity?: OpcUaIdentity",
+      "live?: { feed(payload: unknown): unknown; }",
+      "now?: () => number",
+      "onMessage?: (message: ControllerMessage) => void",
+      "onStatus?: (status: \"connecting\" | \"open\" | \"closed\" | \"error\", detail?: string) => void",
+      "pki?: string",
+      "security?: OpcUaSecurity",
+      "seqStart?: number",
+      "tickEvery?: number",
+      "timeout?: number",
+      "trustUnknownServer?: boolean"
+    ],
+    "OpcUaClientStats": [
+      "bad: number",
+      "connects: number",
+      "dataChanges: number",
+      "failures: number",
+      "heartbeats: number",
+      "messages: number",
+      "monitored: number",
+      "problems: number",
+      "reconnects: number",
+      "refused: number",
+      "uncertain: number",
+      "unchanged: number"
+    ],
+    "OpcUaConnectOptions": [
+      "applicationName?: string",
+      "identity?: OpcUaIdentity",
+      "pki?: string",
+      "security?: OpcUaSecurity",
+      "timeout?: number",
+      "trustUnknownServer?: boolean"
+    ],
+    "OpcUaIdentity": [
+      "{ type: \"anonymous\"; } | { type: \"username\"; username: string; password: string; } | { type: \"certificate\"; certificate: string | Uint8Array; privateKey: string; }"
+    ],
+    "OpcUaNodeAddress": [
+      "nodeId: string",
+      "samplingInterval?: number"
+    ],
     "OpcUaPubSubBridge": [
       "new (map: BridgeMap, opts: OpcUaPubSubBridgeOptions) => OpcUaPubSubBridge",
       "connect: (opts?: Partial<Omit<MqttOptions, \"onMessage\">> & { url?: string; }) => LiveConnection",
@@ -4990,6 +5108,16 @@
       "uncertain: number",
       "unchanged: number",
       "unmatched: number"
+    ],
+    "OpcUaSecurity": [
+      "mode?: OpcUaSecurityMode",
+      "policy?: OpcUaSecurityPolicy"
+    ],
+    "OpcUaSecurityMode": [
+      "\"None\" | \"Sign\" | \"SignAndEncrypt\""
+    ],
+    "OpcUaSecurityPolicy": [
+      "\"None\" | \"Basic256Sha256\" | \"Aes128_Sha256_RsaOaep\" | \"Aes256_Sha256_RsaPss\""
     ],
     "parseModbusFrame": [
       "(buf: Uint8Array) => { frame: ModbusFrame; size: number; } | null"
@@ -5046,6 +5174,7 @@
       "modbus?: ModbusAddress",
       "none?: string | number",
       "opcua?: PubSubField",
+      "opcuaNode?: OpcUaNodeAddress",
       "reasons?: Record<string, string>"
     ],
     "SimulatedModbusPlc": [
@@ -5066,6 +5195,38 @@
       "port?: number",
       "size?: number",
       "units?: number[]"
+    ],
+    "SimulatedOpcUaPlc": [
+      "new (opts: SimulatedOpcUaPlcOptions) => SimulatedOpcUaPlc",
+      "close: () => Promise<void>",
+      "endpoint: string",
+      "get: (name: string) => number | boolean | string",
+      "host: string",
+      "listen: () => Promise<void>",
+      "namespaceUri: string",
+      "nodeId: (name: string) => string",
+      "port: number",
+      "requests: SimulatedOpcUaRequests",
+      "set: (name: string, value: number | boolean | string, status?: \"good\" | \"uncertain\" | \"bad\") => void"
+    ],
+    "SimulatedOpcUaPlcOptions": [
+      "host?: string",
+      "namespaceUri?: string",
+      "pki?: string",
+      "port?: number",
+      "secure?: boolean",
+      "users?: Record<string, string>",
+      "variables: Record<string, SimulatedOpcUaVariable>"
+    ],
+    "SimulatedOpcUaRequests": [
+      "{ [x: string]: number; }"
+    ],
+    "SimulatedOpcUaType": [
+      "\"Boolean\" | \"SByte\" | \"Byte\" | \"Int16\" | \"UInt16\" | \"Int32\" | \"UInt32\" | \"Int64\" | \"UInt64\" | \"Float\" | \"Double\" | \"String\""
+    ],
+    "SimulatedOpcUaVariable": [
+      "type: SimulatedOpcUaType",
+      "value: string | number | boolean"
     ],
     "SimulatedPlcFaults": [
       "delay?: number",
@@ -5125,6 +5286,307 @@
     ],
     "WordOrder": [
       "\"ABCD\" | \"CDAB\" | \"BADC\" | \"DCBA\""
+    ]
+  },
+  "./emulate": {
+    "ActiveFault": [
+      "fault: EmulateFault",
+      "id: number",
+      "since: number"
+    ],
+    "answerModbus": [
+      "(plant: PlantEmulator, unit: number, pdu: Uint8Array) => Uint8Array"
+    ],
+    "EMULATE_COMMAND_KINDS": [
+      "readonly EmulateCommandKind[]"
+    ],
+    "EMULATE_FAULT_TYPES": [
+      "readonly (\"stuck\" | \"flicker\" | \"delay\" | \"jam\" | \"motor\")[]"
+    ],
+    "EMULATE_SENSOR_KINDS": [
+      "readonly EmulateSensorKind[]"
+    ],
+    "EMULATE_STATE_CODES": [
+      "equipment: Readonly<Record<EquipmentState, number>>",
+      "station: Readonly<Record<StationState, number>>"
+    ],
+    "EmulateClock": [
+      "case?: EmulateIo",
+      "step?: EmulateIo",
+      "time?: EmulateIo"
+    ],
+    "EmulateCommand": [
+      "at?: number",
+      "exits?: Record<string, string>",
+      "invert?: boolean",
+      "kind: EmulateCommandKind",
+      "modbus?: ModbusAddress",
+      "name?: string",
+      "node?: string",
+      "offset?: number",
+      "opcua?: PubSubField",
+      "scale?: number",
+      "tag?: string"
+    ],
+    "EmulateCommandEvent": [
+      "name: string",
+      "t: number",
+      "value: number"
+    ],
+    "EmulateCommandKind": [
+      "\"start\" | \"speed\" | \"run\" | \"divert\" | \"stopper\" | \"output\""
+    ],
+    "EmulateFault": [
+      "{ type: \"stuck\"; sensor: string; on: boolean; } | { type: \"flicker\"; sensor: string; period: number; } | { type: \"delay\"; sensor: string; delay: number; } | { type: \"jam\"; node: string; position: number; } | { type: \"motor\"; node: string; reason?: number; }"
+    ],
+    "EmulateIo": [
+      "modbus?: ModbusAddress",
+      "opcua?: PubSubField"
+    ],
+    "EmulateMqtt": [
+      "commandTopic?: string",
+      "dataSetWriter?: number",
+      "publisher?: string",
+      "sensorTopic?: string"
+    ],
+    "EmulateSection": [
+      "clock?: EmulateClock",
+      "commands?: EmulateCommand[]",
+      "mqtt?: EmulateMqtt",
+      "sensors?: EmulateSensor[]"
+    ],
+    "EmulateSensor": [
+      "at?: number",
+      "codes?: Record<string, number>",
+      "empty?: number",
+      "kind: EmulateSensorKind",
+      "load?: ModbusAddress",
+      "modbus?: ModbusAddress",
+      "name?: string",
+      "node?: string",
+      "offset?: number",
+      "opcua?: PubSubField",
+      "scale?: number",
+      "seq?: ModbusAddress",
+      "tag?: string",
+      "unknown?: number"
+    ],
+    "EmulateSensorKind": [
+      "\"scan\" | \"position\""
+    ],
+    "EMULATOR_TEST_LIMITS": [
+      "cases: 1000",
+      "duration: 86400",
+      "expectations: 1000",
+      "faults: 1000"
+    ],
+    "EmulatorCaseFault": [
+      "EmulateFault & { at: number; duration?: number; }"
+    ],
+    "EmulatorCaseResult": [
+      "error?: string",
+      "expectations: EmulatorExpectationResult[]",
+      "name: string",
+      "passed: boolean",
+      "time: number",
+      "wall: number"
+    ],
+    "EmulatorExpectation": [
+      "{ command: string; equals: number; within: number; after?: number; } | { command: string; never: number; } | { counter: string; atLeast?: number; atMost?: number; }"
+    ],
+    "EmulatorExpectationResult": [
+      "detail: string",
+      "passed: boolean",
+      "responseTime?: number",
+      "text: string"
+    ],
+    "emulatorJunitXml": [
+      "(report: EmulatorTestReport) => string"
+    ],
+    "EmulatorTestCase": [
+      "duration: number",
+      "expect: EmulatorExpectation[]",
+      "faults?: EmulatorCaseFault[]",
+      "name: string",
+      "seed?: number"
+    ],
+    "EmulatorTestFile": [
+      "cases: EmulatorTestCase[]",
+      "name?: string",
+      "version: 1"
+    ],
+    "EmulatorTestReport": [
+      "cases: EmulatorCaseResult[]",
+      "failed: number",
+      "name: string",
+      "passed: number"
+    ],
+    "EmulatorTestRunOptions": [
+      "makePlant: (index: number, testCase: EmulatorTestCase, onEnd: () => void) => PlantEmulator",
+      "onCase?: (result: EmulatorCaseResult) => void",
+      "realtime?: { speed: number; }",
+      "serve?: (plant: PlantEmulator) => void",
+      "tests: EmulatorTestFile",
+      "timeout?: number"
+    ],
+    "emulatorTestsJsonSchema": [
+      "Record<string, unknown>"
+    ],
+    "evaluateCase": [
+      "(c: EmulatorTestCase, plant: PlantEmulator, wall?: number, error?: string) => EmulatorCaseResult"
+    ],
+    "MODBUS_SERVER_FUNCTIONS": [
+      "readonly number[]"
+    ],
+    "ModbusClient": [
+      "new (opts: ModbusClientOptions) => ModbusClient",
+      "close: () => void",
+      "connect: () => Promise<void>",
+      "readCoils: (address: number, quantity: number) => Promise<number[]>",
+      "readDiscreteInputs: (address: number, quantity: number) => Promise<number[]>",
+      "readHoldingRegisters: (address: number, quantity: number) => Promise<number[]>",
+      "readInputRegisters: (address: number, quantity: number) => Promise<number[]>",
+      "request: (pdu: readonly number[] | Uint8Array, unit?: number) => Promise<Uint8Array>",
+      "writeCoil: (address: number, on: boolean) => Promise<void>",
+      "writeCoils: (address: number, values: readonly (boolean | number)[]) => Promise<void>",
+      "writeRegister: (address: number, value: number) => Promise<void>",
+      "writeRegisters: (address: number, values: readonly number[]) => Promise<void>"
+    ],
+    "ModbusClientOptions": [
+      "host?: string",
+      "port: number",
+      "timeout?: number",
+      "unit?: number"
+    ],
+    "ModbusEmulatorServer": [
+      "new (plant: PlantEmulator, opts?: ModbusEmulatorServerOptions) => ModbusEmulatorServer",
+      "answer: (unit: number, pdu: Uint8Array) => Uint8Array",
+      "close: () => Promise<void>",
+      "connections: number",
+      "listen: () => Promise<void>",
+      "plant: PlantEmulator",
+      "port: number",
+      "stats: ModbusEmulatorServerStats"
+    ],
+    "ModbusEmulatorServerOptions": [
+      "allow?: string[]",
+      "host?: string",
+      "maxBuffered?: number",
+      "maxConnections?: number",
+      "port?: number"
+    ],
+    "ModbusEmulatorServerStats": [
+      "connections: number",
+      "exceptions: number",
+      "malformed: number",
+      "refused: number",
+      "requests: number"
+    ],
+    "ModbusException": [
+      "new (fc: number, code: number) => ModbusException",
+      "code: number",
+      "fc: number",
+      "message: string",
+      "name: string",
+      "stack?: string"
+    ],
+    "MqttEmulatorLink": [
+      "new (plant: PlantEmulator, map: { source: string; emulate?: { mqtt?: { sensorTopic?: string; commandTopic?: string; publisher?: string; dataSetWriter?: number; }; }; }, opts: MqttEmulatorLinkOptions) => MqttEmulatorLink",
+      "close: () => void",
+      "commandTopic: string",
+      "connect: () => void",
+      "feed: (payload: unknown) => number",
+      "message: () => string",
+      "open: boolean",
+      "plant: PlantEmulator",
+      "problems: string[]",
+      "publish: (force?: boolean) => void",
+      "sensorTopic: string",
+      "stats: MqttEmulatorLinkStats"
+    ],
+    "MqttEmulatorLinkOptions": [
+      "WebSocket?: SocketCtor",
+      "clientId?: string",
+      "every?: number",
+      "keepAlive?: number",
+      "onStatus?: (status: \"connecting\" | \"open\" | \"closed\" | \"error\", detail?: string) => void",
+      "password?: string",
+      "url: string",
+      "username?: string"
+    ],
+    "MqttEmulatorLinkStats": [
+      "applied: number",
+      "problems: number",
+      "published: number",
+      "received: number"
+    ],
+    "mqttPublish": [
+      "(topic: string, payload: string | Uint8Array) => Uint8Array"
+    ],
+    "PlantEmulator": [
+      "new (sim: Simulation, opts: PlantEmulatorOptions) => PlantEmulator",
+      "advance: (steps: number) => number",
+      "attachedToSim: boolean",
+      "caseNumber: number",
+      "checkFault: (fault: EmulateFault) => string | null",
+      "clear: (id: number) => boolean",
+      "clock: \"lockstep\" | \"realtime\"",
+      "command: (name: string) => number | undefined",
+      "commandLog: EmulateCommandEvent[]",
+      "commandNames: string[]",
+      "detach: () => void",
+      "ended: boolean",
+      "faults: readonly ActiveFault[]",
+      "inject: (fault: EmulateFault) => number",
+      "maxSteps: number",
+      "publishedFields: () => Record<string, number | boolean | string>",
+      "read: (table: ModbusTable, address: number, quantity: number, unit?: number) => number[] | { exception: number; }",
+      "running: boolean",
+      "scan: number",
+      "sensor: (name: string) => number | boolean | string | undefined",
+      "sensorNames: string[]",
+      "setCommand: (name: string, raw: number | boolean) => void",
+      "sim: Simulation",
+      "start: (speed?: number) => void",
+      "stats: PlantEmulatorStats",
+      "stop: () => void",
+      "subscribedFields: () => { commands: { name: string; field: PubSubField; }[]; step: PubSubField | null; }",
+      "units: number[]",
+      "write: (table: \"coil\" | \"holding\", address: number, values: readonly number[], unit?: number) => { exception: number; } | null"
+    ],
+    "PlantEmulatorOptions": [
+      "caseNumber?: number",
+      "clock?: \"lockstep\" | \"realtime\"",
+      "controllerMap?: ControllerMap",
+      "map: BridgeMap",
+      "maxSteps?: number",
+      "onCommand?: (event: EmulateCommandEvent) => void",
+      "onEnd?: (emulator: PlantEmulator) => void",
+      "scan?: number",
+      "until?: number"
+    ],
+    "PlantEmulatorStats": [
+      "callbackErrors: number",
+      "commands: number",
+      "reads: number",
+      "refused: number",
+      "steps: number",
+      "writes: number"
+    ],
+    "runEmulatorTests": [
+      "(opts: EmulatorTestRunOptions) => Promise<EmulatorTestReport>"
+    ],
+    "scheduleFaults": [
+      "(plant: PlantEmulator, faults: readonly EmulatorCaseFault[]) => void"
+    ],
+    "validateEmulateSection": [
+      "(section: unknown) => string[]"
+    ],
+    "validateEmulationMap": [
+      "(map: unknown) => string[]"
+    ],
+    "validateEmulatorTests": [
+      "(input: unknown, plant?: PlantEmulator) => string[]"
     ]
   },
   "./delivery": {
@@ -6960,6 +7422,9 @@
       "tracks: Track[]",
       "warnings: string[]",
       "yards: TruckYard[]"
+    ],
+    "calibrateSite": [
+      "(site: Site, vars: readonly DecisionVariable[], targets: readonly CalibrationTarget[], opts?: CalibrateOptions) => Calibration"
     ],
     "Chance": [
       "high: number",
@@ -9006,7 +9471,7 @@
       "at: XZ",
       "id: string",
       "ids: string[]",
-      "kind: \"merge\" | \"divert\""
+      "kind: \"divert\" | \"merge\""
     ],
     "LayoutModel": [
       "new (scenario?: unknown, opts?: LayoutModelOptions) => LayoutModel",
@@ -9226,6 +9691,7 @@
       "setScale: (scale: \"life\" | \"table\") => void",
       "showMenu: (open: boolean) => void",
       "speed: number",
+      "standAt: (at: { x: number; y: number; z: number; heading: number; }) => boolean",
       "teleport: (to: { x: number; z: number; }) => boolean",
       "turn: (direction: -1 | 1) => void",
       "view: FlowView"
@@ -9303,7 +9769,8 @@
       "extraMarkers?: (sim: FlowView[\"sim\"]) => readonly ViewMarker[]",
       "glide?: number",
       "labels?: { get(): boolean; set(on: boolean): void; }",
-      "markers?: boolean"
+      "markers?: boolean",
+      "sensitiveCameras?: boolean"
     ],
     "broadcastChannelTransport": [
       "(room: string) => ShareTransport"
@@ -9487,6 +9954,1927 @@
       "[number, number, number]"
     ]
   },
+  "./fleet-control": {
+    "AuditEntry": [
+      "kind: \"order\" | \"instantActions\"",
+      "message?: Vda5050Order | Vda5050InstantActions",
+      "orderId?: string",
+      "orderUpdateId?: number",
+      "outcome: AuditOutcome",
+      "reason?: string",
+      "seq: number",
+      "serialNumber: string",
+      "t: number",
+      "topic?: string"
+    ],
+    "AuditOutcome": [
+      "\"sent\" | \"dry-run\" | \"disabled\" | \"suppressed\" | \"failed\""
+    ],
+    "connectVda5050Mqtt": [
+      "(url: string, opts?: Vda5050MqttOptions) => Vda5050MqttTransport"
+    ],
+    "FleetAlarm": [
+      "kind: FleetAlarmKind",
+      "serialNumber: string",
+      "t: number",
+      "text: string"
+    ],
+    "FleetAlarmKind": [
+      "\"state-lost\" | \"e-stop\" | \"fatal-error\" | \"order-rejected\" | \"not-automatic\" | \"connection\" | \"publish-failed\""
+    ],
+    "FleetController": [
+      "new (opts: FleetControlOptions) => FleetController",
+      "alarms: FleetAlarm[]",
+      "audit: AuditEntry[]",
+      "clearHold: (serialNumber: string) => void",
+      "close: () => void",
+      "enabled: boolean",
+      "geofence: readonly GeofenceZone[]",
+      "handleMessage: (topic: string, payload: unknown) => void",
+      "idle: (serialNumber: string) => boolean",
+      "instantAction: (serialNumber: string, type: FleetInstantAction) => SendResult",
+      "interfaceName: string",
+      "isStopped: boolean",
+      "limits: Readonly<Required<FleetControlLimits>>",
+      "live: boolean",
+      "majorVersion: string",
+      "mapId: string",
+      "mode: \"dry-run\" | \"live\"",
+      "newOrder: (serialNumber: string, body: { nodes: Vda5050Node[]; edges: Vda5050Edge[]; }) => SendResult",
+      "resume: () => SendResult[]",
+      "safetySummary: () => string",
+      "sendOrder: (serialNumber: string, order: { orderId: string; orderUpdateId: number; nodes: Vda5050Node[]; edges: Vda5050Edge[]; }) => SendResult",
+      "serialNumbers: string[]",
+      "stop: (reason?: string) => SendResult[]",
+      "tick: () => FleetAlarm[]",
+      "updateOrder: (serialNumber: string, body: { nodes: Vda5050Node[]; edges: Vda5050Edge[]; }) => SendResult",
+      "vehicle: (serialNumber: string) => { state: Vda5050VehicleState | null; lastStateAt: number | null; hold: FleetAlarm | null; orderId: string | null; orderUpdateId: number; lastBase: { nodeId: string; sequenceId: number; } | null; } | null",
+      "watchdog: Readonly<Required<FleetControlWatchdog>>"
+    ],
+    "FleetControlLimits": [
+      "global?: RateLimit",
+      "maxBaseNodes?: number",
+      "maxEdgeLength?: number",
+      "maxNodes?: number",
+      "maxSpeed?: number",
+      "perVehicle?: RateLimit"
+    ],
+    "FleetControlOptions": [
+      "auditLimit?: number",
+      "confirm?: (request: OrderApprovalRequest) => boolean",
+      "enabled?: boolean",
+      "geofence: GeofenceZone[]",
+      "interfaceName?: string",
+      "limits?: FleetControlLimits",
+      "majorVersion?: string",
+      "mapId: string",
+      "mode?: \"dry-run\" | \"live\"",
+      "now?: () => number",
+      "onAlarm?: (alarm: FleetAlarm) => void",
+      "onAudit?: (entry: AuditEntry) => void",
+      "orderIdPrefix?: string",
+      "timestamp?: () => string",
+      "transport?: Vda5050Transport",
+      "vehicles: FleetVehicleRef[]",
+      "watchdog?: FleetControlWatchdog"
+    ],
+    "FleetControlWatchdog": [
+      "stateTimeout?: number",
+      "stopAllOnAlarm?: boolean",
+      "warnings?: boolean"
+    ],
+    "FleetInstantAction": [
+      "\"cancelOrder\" | \"startPause\" | \"stopPause\""
+    ],
+    "FleetOrderBridge": [
+      "new (fleet: Fleet, controller: FleetController, opts: FleetOrderBridgeOptions) => FleetOrderBridge",
+      "controller: FleetController",
+      "counts: { trips: number; orders: number; updates: number; notSent: number; }",
+      "fleet: Fleet",
+      "mapPosition: (waypoint: string | number) => { x: number; y: number; }",
+      "update: () => SendResult[]"
+    ],
+    "FleetOrderBridgeOptions": [
+      "allowedDeviation?: number",
+      "baseNodes?: number",
+      "offset?: { x?: number; y?: number; }",
+      "vehicles: string[]"
+    ],
+    "FleetVehicleRef": [
+      "manufacturer: string",
+      "serialNumber: string"
+    ],
+    "GeofenceZone": [
+      "id?: string",
+      "polygon: [x: number, y: number][]"
+    ],
+    "insidePolygon": [
+      "(x: number, y: number, poly: readonly (readonly [number, number])[]) => boolean"
+    ],
+    "MemoryBroker": [
+      "new (opts?: { autoFlush?: boolean; keep?: number; }) => MemoryBroker",
+      "client: () => Vda5050Transport",
+      "flush: () => number",
+      "log: [topic: string, payload: string][]"
+    ],
+    "mqttPublish": [
+      "(topic: string, payload: string) => Uint8Array"
+    ],
+    "OrderApprovalRequest": [
+      "order: Vda5050Order",
+      "serialNumber: string",
+      "update: boolean"
+    ],
+    "orderBodyProblems": [
+      "(nodes: unknown, edges: unknown) => string[]"
+    ],
+    "parseVda5050Topic": [
+      "(topic: string) => Vda5050TopicParts | null"
+    ],
+    "RateLimit": [
+      "messages: number",
+      "seconds: number"
+    ],
+    "readMqttPacket": [
+      "(buf: Uint8Array) => { header: number; body: Uint8Array; size: number; } | null"
+    ],
+    "releasedCount": [
+      "(o: { nodes: readonly { released: boolean; }[]; }) => number"
+    ],
+    "SendResult": [
+      "message?: Vda5050Order | Vda5050InstantActions",
+      "outcome: AuditOutcome",
+      "reason?: string",
+      "sent: boolean"
+    ],
+    "SimulatedVda5050Vehicle": [
+      "new (opts: SimulatedVehicleOptions) => SimulatedVda5050Vehicle",
+      "close: () => void",
+      "current: { orderId: string; orderUpdateId: number; nodesLeft: number; }",
+      "delivered: number",
+      "handlingTime: number",
+      "manufacturer: string",
+      "mapId: string",
+      "picked: number",
+      "rejected: number",
+      "serialNumber: string",
+      "setEmergencyStop: (on: boolean) => void",
+      "setError: (e: { errorType: string; errorLevel: \"WARNING\" | \"FATAL\"; errorDescription?: string; } | null) => void",
+      "setManual: (on: boolean) => void",
+      "setSilent: (on: boolean) => void",
+      "speed: number",
+      "state: () => Vda5050VehicleState & { headerId: number; }",
+      "step: (now: number) => void",
+      "theta: number",
+      "x: number",
+      "y: number"
+    ],
+    "SimulatedVehicleOptions": [
+      "handlingTime?: number",
+      "interfaceName?: string",
+      "majorVersion?: string",
+      "manufacturer: string",
+      "mapId: string",
+      "serialNumber: string",
+      "speed?: number",
+      "start: { x: number; y: number; theta?: number; nodeId?: string; }",
+      "stateInterval?: number",
+      "timestamp?: () => string",
+      "transport: Vda5050Transport"
+    ],
+    "topicMatches": [
+      "(filter: string, topic: string) => boolean"
+    ],
+    "VDA5050_VERSION": [
+      "\"2.0.0\""
+    ],
+    "Vda5050Action": [
+      "actionId: string",
+      "actionParameters?: Vda5050ActionParameter[]",
+      "actionType: string",
+      "blockingType: \"NONE\" | \"SOFT\" | \"HARD\""
+    ],
+    "Vda5050ActionParameter": [
+      "key: string",
+      "value: string | number | boolean"
+    ],
+    "Vda5050Connection": [
+      "connectionState: \"ONLINE\" | \"OFFLINE\" | \"CONNECTIONBROKEN\"",
+      "headerId?: number",
+      "manufacturer?: string",
+      "serialNumber?: string",
+      "timestamp?: string"
+    ],
+    "vda5050ControlTopic": [
+      "(p: Vda5050TopicParts) => string"
+    ],
+    "Vda5050Edge": [
+      "actions: Vda5050Action[]",
+      "edgeId: string",
+      "endNodeId: string",
+      "maxSpeed?: number",
+      "released: boolean",
+      "sequenceId: number",
+      "startNodeId: string"
+    ],
+    "Vda5050Header": [
+      "headerId: number",
+      "manufacturer: string",
+      "serialNumber: string",
+      "timestamp: string",
+      "version: string"
+    ],
+    "Vda5050InstantActions": [
+      "actions: Vda5050Action[]",
+      "headerId: number",
+      "manufacturer: string",
+      "serialNumber: string",
+      "timestamp: string",
+      "version: string"
+    ],
+    "Vda5050MqttOptions": [
+      "WebSocket?: SocketCtor",
+      "clientId?: string",
+      "keepAlive?: number",
+      "onStatus?: (status: \"connecting\" | \"open\" | \"closed\" | \"error\", detail?: string) => void",
+      "password?: string",
+      "username?: string"
+    ],
+    "Vda5050MqttTransport": [
+      "close: () => void",
+      "open: boolean",
+      "publish: (topic: string, payload: string) => void | Promise<void>",
+      "ready: Promise<void>",
+      "subscribe: (topics: string[], onMessage: (topic: string, payload: unknown) => void) => () => void"
+    ],
+    "Vda5050Node": [
+      "actions: Vda5050Action[]",
+      "nodeId: string",
+      "nodePosition?: Vda5050NodePosition",
+      "released: boolean",
+      "sequenceId: number"
+    ],
+    "Vda5050NodePosition": [
+      "allowedDeviationXY?: number",
+      "mapId: string",
+      "theta?: number",
+      "x: number",
+      "y: number"
+    ],
+    "Vda5050Order": [
+      "edges: Vda5050Edge[]",
+      "headerId: number",
+      "manufacturer: string",
+      "nodes: Vda5050Node[]",
+      "orderId: string",
+      "orderUpdateId: number",
+      "serialNumber: string",
+      "timestamp: string",
+      "version: string"
+    ],
+    "Vda5050TopicParts": [
+      "interfaceName: string",
+      "majorVersion: string",
+      "manufacturer: string",
+      "serialNumber: string",
+      "topic: string"
+    ],
+    "Vda5050Transport": [
+      "close?: () => void",
+      "publish: (topic: string, payload: string) => void | Promise<void>",
+      "subscribe: (topics: string[], onMessage: (topic: string, payload: unknown) => void) => () => void"
+    ],
+    "Vda5050VehicleState": [
+      "actionStates?: { actionId: string; actionType?: string; actionStatus: \"WAITING\" | \"INITIALIZING\" | \"RUNNING\" | \"PAUSED\" | \"FINISHED\" | \"FAILED\"; }[]",
+      "agvPosition?: { x: number; y: number; theta: number; mapId: string; positionInitialized: boolean; }",
+      "batteryState?: { batteryCharge: number; charging: boolean; }",
+      "driving?: boolean",
+      "edgeStates?: { edgeId: string; sequenceId: number; released: boolean; }[]",
+      "errors?: { errorType: string; errorLevel: \"WARNING\" | \"FATAL\"; errorDescription?: string; }[]",
+      "headerId?: number",
+      "lastNodeId?: string",
+      "lastNodeSequenceId?: number",
+      "loads?: { loadId?: string; loadType?: string; }[]",
+      "manufacturer?: string",
+      "nodeStates?: { nodeId: string; sequenceId: number; released: boolean; nodePosition?: Vda5050NodePosition; }[]",
+      "operatingMode?: string",
+      "orderId?: string",
+      "orderUpdateId?: number",
+      "paused?: boolean",
+      "safetyState?: { eStop: \"AUTOACK\" | \"MANUAL\" | \"REMOTE\" | \"NONE\"; fieldViolation: boolean; }",
+      "serialNumber?: string",
+      "timestamp?: string",
+      "velocity?: { vx?: number; vy?: number; omega?: number; }",
+      "version?: string"
+    ]
+  },
+  "./splat": {
+    "AlignmentPair": [
+      "label?: string",
+      "layout: SplatPoint",
+      "splat: SplatPoint"
+    ],
+    "alignmentResiduals": [
+      "(t: SplatTransform, pairs: readonly AlignmentPair[]) => { residuals: number[]; rms: number; max: number; }"
+    ],
+    "AlignmentSolution": [
+      "max: number",
+      "residuals: number[]",
+      "rms: number",
+      "transform: SplatTransform"
+    ],
+    "applyTransform": [
+      "(t: SplatTransform, p: readonly number[]) => SplatPoint"
+    ],
+    "CropBox": [
+      "max: SplatPoint",
+      "min: SplatPoint"
+    ],
+    "DecodeOptions": [
+      "maxFileSplats?: number",
+      "onProgress?: (fraction: number) => void",
+      "signal?: AbortSignal"
+    ],
+    "decodePly": [
+      "(bytes: Uint8Array, opts?: DecodeOptions) => Promise<SplatData>"
+    ],
+    "decodeSplat": [
+      "(bytes: Uint8Array, opts?: DecodeOptions) => Promise<SplatData>"
+    ],
+    "DEFAULT_MAX_BYTES": [
+      "number"
+    ],
+    "DEFAULT_MAX_SPLATS": [
+      "1500000"
+    ],
+    "encodeSplatFile": [
+      "(data: SplatData, format: \"ply\" | \"splat\") => Uint8Array"
+    ],
+    "IDENTITY_TRANSFORM": [
+      "Readonly<SplatTransform>"
+    ],
+    "invertTransform": [
+      "(t: SplatTransform) => SplatTransform"
+    ],
+    "loadSpark": [
+      "(mod?: unknown) => Promise<SparkModule>"
+    ],
+    "loadSplatBackdrop": [
+      "(flowView: FlowView, source: Source, options?: SplatBackdropOptions) => Promise<SplatBackdrop>"
+    ],
+    "makeSplatAlignment": [
+      "(input: { pairs?: AlignmentPair[]; transform?: SplatTransform; crop?: CropBox; opacity?: number; splat?: string; note?: string; fixedScale?: number; }) => SplatAlignment"
+    ],
+    "ReadAlignment": [
+      "$schema?: string",
+      "crop?: CropBox",
+      "max: number",
+      "note?: string",
+      "opacity?: number",
+      "pairs?: AlignmentPair[]",
+      "residuals: number[]",
+      "rms: number",
+      "splat?: string",
+      "transform: SplatTransform",
+      "version: 1"
+    ],
+    "readSplatAlignment": [
+      "(input: unknown) => ReadAlignment"
+    ],
+    "Selection": [
+      "capped: boolean",
+      "inCrop: number",
+      "indices: Uint32Array<ArrayBuffer>",
+      "kept: number",
+      "total: number"
+    ],
+    "SelectOptions": [
+      "crop?: CropBox",
+      "decimate?: number",
+      "maxSplats?: number",
+      "onProgress?: (fraction: number) => void",
+      "signal?: AbortSignal",
+      "transform?: SplatTransform"
+    ],
+    "selectSplats": [
+      "(data: SplatData, opts?: SelectOptions) => Promise<Selection>"
+    ],
+    "solveAlignment": [
+      "(pairs: readonly AlignmentPair[], opts?: SolveAlignmentOptions) => AlignmentSolution"
+    ],
+    "SolveAlignmentOptions": [
+      "fixedScale?: number"
+    ],
+    "SPARK_RANGE": [
+      "\">=2.4.0 <3.0.0\""
+    ],
+    "SPARK_VERSION": [
+      "\"2.4.0\""
+    ],
+    "SPLAT_ALIGNMENT_SCHEMA": [
+      "\"https://github.com/davidscotttufts/openflow3d/schema/splat-alignment-v1.json\""
+    ],
+    "SPLAT_FORMATS": [
+      "readonly SplatFormat[]"
+    ],
+    "SplatAlignment": [
+      "$schema?: string",
+      "crop?: CropBox",
+      "note?: string",
+      "opacity?: number",
+      "pairs?: AlignmentPair[]",
+      "splat?: string",
+      "transform: SplatTransform",
+      "version: 1"
+    ],
+    "splatAlignmentJsonSchema": [
+      "$id: \"https://github.com/davidscotttufts/openflow3d/schema/splat-alignment-v1.json\"",
+      "$schema: \"https://json-schema.org/draft/2020-12/schema\"",
+      "additionalProperties: false",
+      "anyOf: readonly [{ readonly required: readonly [\"transform\"]; }, { readonly required: readonly [\"pairs\"]; }]",
+      "description: \"How a captured Gaussian-splat file lines up with an openflow3d layout (docs/splat.md).\"",
+      "properties: { readonly $schema: { readonly type: \"string\"; }; readonly version: { readonly const: 1; }; readonly splat: { readonly type: \"string\"; readonly maxLength: 2000; readonly description: \"The splat file this alignment is for (name or URL).\"; }; readonly transform: { readonly type: \"object\"; readonly additionalProperties: false; readonly required: readonly [\"scale\", \"rotation\", \"translation\"]; readonly description: \"Splat to layout: layout = scale * rotate(splat) + translation.\"; readonly properties: { readonly scale: { readonly type: \"number\"; readonly exclusiveMinimum: 0; readonly description: \"Layout metres per splat unit.\"; }; readonly rotation: { readonly type: \"array\"; readonly items: { readonly type: \"number\"; }; readonly minItems: 4; readonly maxItems: 4; readonly description: \"Unit quaternion [x, y, z, w].\"; }; readonly translation: { type: string; items: { type: string; }; minItems: number; maxItems: number; description: string; }; }; }; readonly pairs: { readonly type: \"array\"; readonly minItems: 3; readonly description: \"Points picked on the splat and the same points in the layout; the transform is solved from them.\"; readonly items: { readonly type: \"object\"; readonly additionalProperties: false; readonly required: readonly [\"splat\", \"layout\"]; readonly properties: { readonly splat: { type: string; items: { type: string; }; minItems: number; maxItems: number; description: string; }; readonly layout: { type: string; items: { type: string; }; minItems: number; maxItems: number; description: string; }; readonly label: { readonly type: \"string\"; readonly maxLength: 200; }; }; }; }; readonly crop: { readonly type: \"object\"; readonly additionalProperties: false; readonly required: readonly [\"min\", \"max\"]; readonly description: \"Only splats inside this box (layout metres) are shown: cut away the outside and the ceiling.\"; readonly properties: { readonly min: { type: string; items: { type: string; }; minItems: number; maxItems: number; description: string; }; readonly max: { type: string; items: { type: string; }; minItems: number; maxItems: number; description: string; }; }; }; readonly opacity: { readonly type: \"number\"; readonly minimum: 0; readonly maximum: 1; readonly description: \"How opaque the backdrop is drawn. Default 1.\"; }; readonly note: { readonly type: \"string\"; readonly maxLength: 2000; }; }",
+      "required: readonly [\"version\"]",
+      "title: \"openflow3d splat alignment\"",
+      "type: \"object\""
+    ],
+    "SplatBackdrop": [
+      "alignment: ReadAlignment",
+      "dispose: () => void",
+      "format: SplatFormat",
+      "object: Group<Object3DEventMap>",
+      "opacity: number",
+      "plan: SplatPlanMode",
+      "setAlignment: (a: SplatAlignment | SplatTransform | string) => Promise<SplatBackdropStats>",
+      "setCaps: (caps: { maxSplats?: number; decimate?: number; }) => Promise<SplatBackdropStats>",
+      "setCrop: (crop: CropBox | null) => Promise<SplatBackdropStats>",
+      "splats: SplatData",
+      "stats: SplatBackdropStats",
+      "toAlignmentFile: (splat?: string) => SplatAlignment",
+      "visible: boolean"
+    ],
+    "SplatBackdropOptions": [
+      "alignment?: string | SplatTransform | ReadAlignment | SplatAlignment",
+      "crop?: CropBox",
+      "decimate?: number",
+      "fetchInit?: RequestInit",
+      "fileName?: string",
+      "format?: SplatFormat",
+      "lod?: boolean",
+      "maxBytes?: number",
+      "maxFileSplats?: number",
+      "maxSplats?: number",
+      "onProgress?: (p: SplatProgress) => void",
+      "opacity?: number",
+      "plan?: SplatPlanMode",
+      "planOpacity?: number",
+      "signal?: AbortSignal",
+      "spark?: unknown",
+      "visible?: boolean"
+    ],
+    "SplatBackdropStats": [
+      "capped: boolean",
+      "inCrop: number",
+      "shown: number",
+      "total: number"
+    ],
+    "SplatData": [
+      "colors: Uint8Array<ArrayBuffer>",
+      "count: number",
+      "positions: Float32Array<ArrayBuffer>",
+      "rotations: Float32Array<ArrayBuffer>",
+      "scales: Float32Array<ArrayBuffer>"
+    ],
+    "SplatFileError": [
+      "new (message: string) => SplatFileError",
+      "message: string",
+      "name: string",
+      "stack?: string"
+    ],
+    "SplatFormat": [
+      "\"ply\" | \"splat\" | \"ksplat\" | \"spz\""
+    ],
+    "SplatPlanMode": [
+      "\"fade\" | \"hide\" | \"show\""
+    ],
+    "SplatPoint": [
+      "[number, number, number]"
+    ],
+    "SplatProgress": [
+      "fraction: number",
+      "loaded?: number",
+      "phase: \"select\" | \"renderer\" | \"done\" | \"download\" | \"decode\" | \"upload\"",
+      "total?: number"
+    ],
+    "SplatRendererMissingError": [
+      "new (cause?: unknown) => SplatRendererMissingError",
+      "message: string",
+      "name: string",
+      "stack?: string"
+    ],
+    "SplatRendererVersionError": [
+      "new (found: string | undefined, missing: string[]) => SplatRendererVersionError",
+      "found: string",
+      "message: string",
+      "missing: string[]",
+      "name: string",
+      "range: \">=2.4.0 <3.0.0\"",
+      "stack?: string",
+      "tested: \"2.4.0\""
+    ],
+    "SplatTransform": [
+      "rotation: [number, number, number, number]",
+      "scale: number",
+      "translation: SplatPoint"
+    ],
+    "syntheticHall": [
+      "(opts?: SyntheticHallOptions) => SyntheticHall"
+    ],
+    "SyntheticHall": [
+      "columns: [number, number, number][]",
+      "corners: [number, number, number][]",
+      "depth: number",
+      "height: number",
+      "splats: SplatData",
+      "width: number"
+    ],
+    "SyntheticHallOptions": [
+      "columnSpacing?: number",
+      "depth?: number",
+      "height?: number",
+      "seed?: number",
+      "splats?: number",
+      "width?: number"
+    ],
+    "transformMatrix": [
+      "(t: SplatTransform) => number[]"
+    ],
+    "transformSplats": [
+      "(data: SplatData, t: { scale: number; rotation: [number, number, number, number]; translation: [number, number, number]; }) => SplatData"
+    ]
+  },
+  "./photoreal": {
+    "cameraAspect": [
+      "(camera: Camera) => number"
+    ],
+    "classifySurface": [
+      "(object: Object3D, material: Material, theme?: Readonly<Record<string, unknown>>) => SurfaceKind"
+    ],
+    "fitCamera": [
+      "(source: Camera, width: number, height: number) => Camera"
+    ],
+    "fitSize": [
+      "(given: { width?: number; height?: number; }, aspect: number) => { width: number; height: number; }"
+    ],
+    "loadPathTracer": [
+      "(mod?: unknown, opts?: { denoise?: boolean; }) => Promise<PathTracerModule>"
+    ],
+    "PATH_TRACER_RANGE": [
+      "\">=0.0.26 <0.0.29\""
+    ],
+    "PATH_TRACER_VERSION": [
+      "\"0.0.28\""
+    ],
+    "PathTracerMissingError": [
+      "new (cause?: unknown) => PathTracerMissingError",
+      "message: string",
+      "name: string",
+      "stack?: string"
+    ],
+    "PathTracerVersionError": [
+      "new (found: string | undefined, missing: string[]) => PathTracerVersionError",
+      "found: string",
+      "message: string",
+      "missing: string[]",
+      "name: string",
+      "range: \">=0.0.26 <0.0.29\"",
+      "stack?: string",
+      "tested: \"0.0.28\""
+    ],
+    "PHOTOREAL_LIGHTING": [
+      "daylight: { readonly sun: { readonly color: 16774374; readonly intensity: 2.6; }; readonly sky: { readonly zenith: readonly [0.3, 0.46, 0.85]; readonly horizon: readonly [0.72, 0.78, 0.88]; readonly ground: readonly [0.3, 0.28, 0.25]; }; }",
+      "high-bay: { readonly fixture: { readonly width: 2; readonly depth: 0.6; readonly color: 16773600; }; readonly floorIrradiance: 1.3; readonly height: 10; readonly above: 2; readonly margin: 0.2; readonly minMargin: 8; readonly maxFixtures: 512; readonly hall: { readonly zenith: readonly [0.42, 0.41, 0.39]; readonly horizon: readonly [0.34, 0.33, 0.31]; readonly ground: readonly [0.14, 0.14, 0.13]; }; }"
+    ],
+    "PHOTOREAL_SURFACES": [
+      "Readonly<Record<SurfaceKind, Readonly<SurfaceSpec>>>"
+    ],
+    "PHOTOREAL_THEME_SURFACES": [
+      "Readonly<Record<string, SurfaceKind>>"
+    ],
+    "PhotorealCancelledError": [
+      "new (framesDone?: number, reason?: unknown) => PhotorealCancelledError",
+      "framesDone: number",
+      "message: string",
+      "name: string",
+      "stack?: string"
+    ],
+    "PhotorealCommonOptions": [
+      "backend?: \"webgpu\" | \"webgl2\"",
+      "canvas?: HTMLCanvasElement",
+      "classify?: (mesh: unknown, material: unknown) => SurfaceKind | null | undefined",
+      "denoise?: boolean",
+      "exposure?: number",
+      "height?: number",
+      "include?: (object: unknown) => boolean",
+      "lighting?: PhotorealLightingPreset | PhotorealLightingOptions",
+      "materials?: \"physical\" | \"keep\"",
+      "maxBounces?: number",
+      "onProgress?: (progress: PhotorealProgress) => void",
+      "pathTracer?: unknown",
+      "samples?: number",
+      "seed?: number",
+      "seek?: (t: number) => unknown",
+      "signal?: AbortSignal",
+      "surfaces?: Partial<Record<SurfaceKind, Partial<SurfaceSpec>>>",
+      "tiles?: number",
+      "timeoutMs?: number",
+      "webgpu?: { pathTracer?: unknown; three?: unknown; }",
+      "width?: number"
+    ],
+    "PhotorealEngine": [
+      "backend: \"webgpu\" | \"webgl2\"",
+      "canvas: HTMLCanvasElement",
+      "capture: () => string | Promise<string>",
+      "complete?: boolean",
+      "dispose: () => void",
+      "present: (denoise: boolean) => void",
+      "sample: () => void | Promise<void>",
+      "samples: number",
+      "seeded: boolean",
+      "setScene: (scene: Scene, camera: Camera) => void | Promise<void>"
+    ],
+    "PhotorealFilm": [
+      "backend: \"webgpu\" | \"webgl2\"",
+      "elapsedMs: number",
+      "fps: number",
+      "frames: number",
+      "images?: string[]",
+      "seeded: boolean",
+      "times: number[]"
+    ],
+    "PhotorealFilmOptions": [
+      "backend?: \"webgpu\" | \"webgl2\"",
+      "canvas?: HTMLCanvasElement",
+      "classify?: (mesh: unknown, material: unknown) => SurfaceKind | null | undefined",
+      "denoise?: boolean",
+      "end?: number",
+      "exposure?: number",
+      "fps: number",
+      "frames?: number",
+      "height?: number",
+      "include?: (object: unknown) => boolean",
+      "lighting?: PhotorealLightingPreset | PhotorealLightingOptions",
+      "materials?: \"physical\" | \"keep\"",
+      "maxBounces?: number",
+      "onProgress?: (progress: PhotorealProgress) => void",
+      "pathTracer?: unknown",
+      "samples?: number",
+      "seed?: number",
+      "seek?: (t: number) => unknown",
+      "signal?: AbortSignal",
+      "sink?: (frame: PhotorealFrame) => unknown",
+      "speed?: number",
+      "start?: number",
+      "surfaces?: Partial<Record<SurfaceKind, Partial<SurfaceSpec>>>",
+      "tiles?: number",
+      "timeAt?: (filmSeconds: number) => number",
+      "timeoutMs?: number",
+      "webgpu?: { pathTracer?: unknown; three?: unknown; }",
+      "width?: number"
+    ],
+    "PhotorealFrame": [
+      "dataUrl: string",
+      "height: number",
+      "index: number",
+      "samples: number",
+      "t: number",
+      "width: number"
+    ],
+    "photorealFrameTimes": [
+      "(o: Pick<PhotorealFilmOptions, \"fps\" | \"start\" | \"frames\" | \"end\" | \"speed\" | \"timeAt\">) => number[]"
+    ],
+    "PhotorealImage": [
+      "backend: \"webgpu\" | \"webgl2\"",
+      "canvas: HTMLCanvasElement",
+      "dataUrl: string",
+      "denoised: boolean",
+      "elapsedMs: number",
+      "height: number",
+      "samples: number",
+      "seed: number",
+      "seeded: boolean",
+      "stats: TraceStats",
+      "t: number",
+      "width: number"
+    ],
+    "PhotorealLightingOptions": [
+      "environment?: number",
+      "intensity?: number",
+      "preset: PhotorealLightingPreset",
+      "spacing?: number",
+      "sunAzimuth?: number",
+      "sunElevation?: number"
+    ],
+    "PhotorealLightingPreset": [
+      "\"daylight\" | \"high-bay\" | \"scene\""
+    ],
+    "PhotorealProgress": [
+      "elapsedMs: number",
+      "fraction: number",
+      "frame: number",
+      "frames: number",
+      "of: number",
+      "phase: \"done\" | \"prepare\" | \"sampling\"",
+      "samples: number",
+      "t: number"
+    ],
+    "PhotorealSource": [
+      "camera: Camera",
+      "renderAt?: (t: number) => unknown",
+      "scene: Object3D<Object3DEventMap>",
+      "theme?: unknown"
+    ],
+    "PhotorealStillOptions": [
+      "backend?: \"webgpu\" | \"webgl2\"",
+      "canvas?: HTMLCanvasElement",
+      "classify?: (mesh: unknown, material: unknown) => SurfaceKind | null | undefined",
+      "denoise?: boolean",
+      "exposure?: number",
+      "height?: number",
+      "include?: (object: unknown) => boolean",
+      "lighting?: PhotorealLightingPreset | PhotorealLightingOptions",
+      "materials?: \"physical\" | \"keep\"",
+      "maxBounces?: number",
+      "onProgress?: (progress: PhotorealProgress) => void",
+      "pathTracer?: unknown",
+      "samples?: number",
+      "seed?: number",
+      "seek?: (t: number) => unknown",
+      "signal?: AbortSignal",
+      "surfaces?: Partial<Record<SurfaceKind, Partial<SurfaceSpec>>>",
+      "t?: number",
+      "tiles?: number",
+      "timeoutMs?: number",
+      "webgpu?: { pathTracer?: unknown; three?: unknown; }",
+      "width?: number"
+    ],
+    "PhotorealTimeoutError": [
+      "new (timeoutMs: number, samples: number, framesDone: number) => PhotorealTimeoutError",
+      "framesDone: number",
+      "message: string",
+      "name: string",
+      "samples: number",
+      "stack?: string",
+      "timeoutMs: number"
+    ],
+    "PhotorealUnsupportedError": [
+      "new (message: string, cause?: unknown) => PhotorealUnsupportedError",
+      "message: string",
+      "name: string",
+      "stack?: string"
+    ],
+    "physicalMaterial": [
+      "(kind: SurfaceKind, source: Material, opts?: { spec?: SurfaceSpec; color?: Color; }) => MeshPhysicalMaterial"
+    ],
+    "renderPhotoreal": [
+      "(source: PhotorealSource, opts?: PhotorealStillOptions) => Promise<PhotorealImage>"
+    ],
+    "renderPhotorealFilm": [
+      "(source: PhotorealSource, opts: PhotorealFilmOptions) => Promise<PhotorealFilm>"
+    ],
+    "SURFACE_KINDS": [
+      "SurfaceKind[]"
+    ],
+    "SurfaceKind": [
+      "\"concrete\" | \"asphalt\" | \"rack-metal\" | \"painted-steel\" | \"galvanised\" | \"rubber-belt\" | \"cardboard\" | \"plastic\" | \"glass\" | \"wood\" | \"emissive\" | \"generic\""
+    ],
+    "SurfaceSpec": [
+      "clearcoat: number",
+      "clearcoatRoughness: number",
+      "color: number",
+      "ior: number",
+      "keepColor: boolean",
+      "metalness: number",
+      "roughness: number",
+      "specularIntensity: number",
+      "transmission: number"
+    ],
+    "TraceOptions": [
+      "classify?: (mesh: unknown, material: unknown) => SurfaceKind | null | undefined",
+      "include?: (object: unknown) => boolean",
+      "materials?: \"physical\" | \"keep\"",
+      "surfaces?: Partial<Record<SurfaceKind, Partial<SurfaceSpec>>>",
+      "theme?: Readonly<Record<string, unknown>>"
+    ],
+    "TraceStats": [
+      "instanced: number",
+      "instances: number",
+      "kinds: Partial<Record<SurfaceKind, number>>",
+      "meshes: number",
+      "skinned: number",
+      "skipped: number"
+    ],
+    "TracingScene": [
+      "new (opts?: TraceOptions) => TracingScene",
+      "bounds: Box3",
+      "dispose: () => void",
+      "material: (mesh: Object3D, source: Material, color?: number | null) => { material: Material; kind: SurfaceKind; }",
+      "scene: Scene<Object3DEventMap>",
+      "update: (root: Object3D) => TraceStats"
+    ]
+  },
+  "./cameras": {
+    "ActiveCameraView": [
+      "camera: string",
+      "previous: { view: ViewMode; position: [number, number, number]; target: [number, number, number]; zoom?: number; }",
+      "sensitive: boolean"
+    ],
+    "aimAt": [
+      "(from: CameraPoint, to: CameraPoint) => { pan: number; tilt: number; }"
+    ],
+    "AlignmentPointSpec": [
+      "image: [number, number]",
+      "world: CameraPoint"
+    ],
+    "AlignmentSpec": [
+      "at?: string",
+      "delay?: number",
+      "error?: number",
+      "lens?: \"spec\" | \"checkerboard\"",
+      "points?: AlignmentPointSpec[]"
+    ],
+    "AlignmentUpdate": [
+      "at?: string",
+      "delay?: number",
+      "lens?: LensCalibration",
+      "pose?: PoseSolution & { points: NonNullable<AlignmentSpec[\"points\"]>; }"
+    ],
+    "AlignPoint": [
+      "image: [number, number]",
+      "world: CameraPoint"
+    ],
+    "animatedCamerasUsda": [
+      "(file: CamerasFile, timeline: Pick<Timeline<unknown>, \"seek\">, opts: AnimatedCameraUsdOptions) => string"
+    ],
+    "AnimatedCameraUsdOptions": [
+      "end: number",
+      "fps?: number",
+      "includeSensitive?: boolean",
+      "scope?: string",
+      "start?: number"
+    ],
+    "applyAlignment": [
+      "(file: CamerasFile, cameraId: string, update: AlignmentUpdate) => CamerasFile"
+    ],
+    "assertCameras": [
+      "(input: unknown, scenario: unknown) => CamerasFile"
+    ],
+    "attachCameraEditor": [
+      "(editor: { readonly viewport: Viewport; }, container: HTMLElement, opts?: CameraEditorOptions) => CameraEditor"
+    ],
+    "attachCameras": [
+      "(view: FlowView, file: CamerasFile, opts?: CameraLayerOptions) => CameraLayer"
+    ],
+    "attachLiveVideo": [
+      "(layer: CameraLayer, opts: LiveVideoOptions) => LiveVideo"
+    ],
+    "BlindSpot": [
+      "area: number",
+      "bounds: [number, number, number, number]",
+      "centre: FloorPoint",
+      "zone: string"
+    ],
+    "BOX_EDGES": [
+      "readonly [number, number][]"
+    ],
+    "boxCorners": [
+      "(b: Obb) => CameraPoint[]"
+    ],
+    "calibrateLens": [
+      "(views: readonly (readonly [number, number][])[], board: Checkerboard, opts: { width: number; height: number; model?: \"brown\" | \"fisheye\"; k3?: boolean; }) => LensCalibration"
+    ],
+    "CAMERA_COLOURS": [
+      "Record<CameraKind, number>"
+    ],
+    "CAMERA_COVERAGE_TOOL": [
+      "description: string",
+      "name: string",
+      "parameters: { type: \"object\"; properties: { equipment: { type: string; description: string; }; group: { type: string; enum: (\"lift\" | \"shuttle\" | \"vehicle\" | \"node\")[]; description: string; }; atLeast: { type: string; minimum: number; maximum: number; description: string; }; cell: { type: string; description: string; }; height: { type: string; description: string; }; top: { type: string; minimum: number; maximum: number; description: string; }; }; }"
+    ],
+    "CAMERA_KINDS": [
+      "readonly CameraKind[]"
+    ],
+    "CAMERA_VIEW_KEY": [
+      "typeof CAMERA_VIEW_KEY"
+    ],
+    "CameraAxes": [
+      "forward: CameraPoint",
+      "right: CameraPoint",
+      "up: CameraPoint"
+    ],
+    "cameraCoverage": [
+      "(file: CamerasFile, opts?: CoverageOptions) => CoverageResult"
+    ],
+    "cameraCoverageAnswer": [
+      "(args: unknown, ctx: CameraCoverageContext) => CameraCoverageAnswer"
+    ],
+    "CameraCoverageAnswer": [
+      "blindSpots: BlindSpot[]",
+      "blindSpotsMore?: number",
+      "cameras: { id: string; name: string; kind: CameraKind; floorSeen: number; }[]",
+      "cell: number",
+      "equipment?: { id: string; seenBy: { id: string; share: number; }[]; }",
+      "group?: { group: string; atLeast: number; ok: boolean; checked: number; short: { id: string; cameras: number; }[]; shortMore?: number; }",
+      "height: number",
+      "method: string",
+      "sensitiveLeftOut: number",
+      "zones: ZoneCoverage[]"
+    ],
+    "CameraCoverageArgs": [
+      "atLeast?: number",
+      "cell?: number",
+      "equipment?: string",
+      "group?: \"lift\" | \"shuttle\" | \"vehicle\" | \"node\"",
+      "height?: number",
+      "top?: number"
+    ],
+    "CameraCoverageContext": [
+      "cameras: unknown",
+      "includeSensitive?: boolean",
+      "scenario: unknown"
+    ],
+    "cameraDelay": [
+      "(cam: Pick<CameraSpec, \"alignment\">) => number"
+    ],
+    "CameraEditor": [
+      "dispose: () => void",
+      "edits: CameraEdits",
+      "exportFile: (opts?: CameraExportOptions) => string",
+      "kind: CameraKind",
+      "placing: boolean",
+      "redraw: () => void",
+      "setPlacing: (on: boolean) => void"
+    ],
+    "CameraEditorOptions": [
+      "cameras?: CamerasFile | CameraEdits",
+      "height?: number",
+      "includeSensitive?: boolean",
+      "kinds?: Partial<Record<CameraKind, string>>",
+      "onChange?: (file: CamerasFile) => void",
+      "onExport?: (json: string) => void",
+      "strings?: Partial<CameraEditorStrings>"
+    ],
+    "CameraEditorStrings": [
+      "export: string",
+      "help: string",
+      "item: string",
+      "kind: string",
+      "place: string",
+      "redo: string",
+      "undo: string"
+    ],
+    "CameraEdits": [
+      "new (file?: CamerasFile) => CameraEdits",
+      "aim: (id: string, target: CameraPoint) => void",
+      "aimOf: (id: string) => { pan: number; tilt: number; }",
+      "cameras: CameraSpec[]",
+      "canRedo: boolean",
+      "canUndo: boolean",
+      "export: (opts?: CameraExportOptions) => string",
+      "file: CamerasFile",
+      "freeId: (prefix?: string) => string",
+      "move: (id: string, to: { x: number; z: number; y?: number; }) => void",
+      "onChange: (fn: (file: CamerasFile) => void) => () => void",
+      "place: (at: { kind: CameraKind; position: CameraPoint; target?: CameraPoint; id?: string; name?: string; }) => string",
+      "point: (id: string, pan: number, tilt: number) => void",
+      "problems: (scenario?: unknown) => ScenarioIssue[]",
+      "redo: () => boolean",
+      "remove: (id: string) => void",
+      "set: (id: string, patch: Partial<Omit<CameraSpec, \"id\">>) => void",
+      "undo: () => boolean"
+    ],
+    "CameraExportOptions": [
+      "includeSensitive?: boolean",
+      "includeStreams?: boolean"
+    ],
+    "CameraFrame": [
+      "at: number",
+      "height: number",
+      "image: CanvasImageSource",
+      "mediaTime: number",
+      "seq: number",
+      "wallTime: number",
+      "width: number"
+    ],
+    "CameraGrid": [
+      "new (layer: CameraLayer, opts?: CameraGridOptions) => CameraGrid",
+      "close: () => void",
+      "element: HTMLElement",
+      "isOpen: boolean",
+      "layer: CameraLayer",
+      "renderTile: (id: string) => void",
+      "setFilter: (f: { kinds?: readonly CameraKind[] | null; zone?: string | null; }) => void",
+      "shown: string[]",
+      "stats: { rounds: number; tiles: number; lastFrameMs: number; maxFrameMs: number; }",
+      "step: () => number"
+    ],
+    "CameraGridOptions": [
+      "budgetMs?: number",
+      "clock?: GlideClock",
+      "fps?: number",
+      "kinds?: readonly CameraKind[]",
+      "tileHeight?: number",
+      "tileWidth?: number",
+      "zone?: string"
+    ],
+    "CameraKind": [
+      "\"other\" | \"security\" | \"tracking\" | \"inspection\""
+    ],
+    "CameraLayer": [
+      "new (view: FlowView, file: CamerasFile, opts?: CameraLayerOptions) => CameraLayer",
+      "active: string",
+      "back: (opts?: { glide?: number; }) => Promise<void>",
+      "bar: HTMLElement",
+      "cameraAt: (clientX: number, clientY: number) => string | null",
+      "cameras: readonly CameraSpec[]",
+      "container: HTMLElement",
+      "dispose: () => void",
+      "enter: (id: string, opts?: { glide?: number; }) => Promise<void>",
+      "file: CamerasFile",
+      "group: Group<Object3DEventMap>",
+      "lensOf: (id: string) => CameraLens",
+      "on: (event: \"camera\", fn: (id: string | null) => void) => () => void",
+      "pictureRect: () => { left: number; top: number; width: number; height: number; } | null",
+      "placeBar: () => { left: number; top: number; width: number; height: number; position: \"top\" | \"bottom\"; } | null",
+      "poseOf: (id: string) => CameraPose",
+      "ptzOf: (id: string) => { pan?: number; tilt?: number; zoom?: number; }",
+      "replaceCamera: (spec: CameraSpec) => void",
+      "setPtz: (id: string, head: { pan?: number; tilt?: number; zoom?: number; }) => { pan?: number; tilt?: number; zoom?: number; }",
+      "setVisibility: (mode: CameraVisibility) => void",
+      "showCoverage: (result: CoverageResult | null, opts?: { camera?: string; opacity?: number; }) => void",
+      "strings: CameraStrings",
+      "view: FlowView",
+      "visibility: CameraVisibility"
+    ],
+    "CameraLayerOptions": [
+      "bar?: boolean",
+      "barPosition?: \"top\" | \"bottom\"",
+      "clock?: GlideClock",
+      "coneLength?: number",
+      "describe?: (camera: CameraSpec) => string | null",
+      "glide?: number",
+      "hideSensitive?: boolean",
+      "labels?: boolean",
+      "list?: boolean",
+      "scenario?: unknown",
+      "strings?: Partial<CameraStrings>",
+      "visibility?: CameraVisibility"
+    ],
+    "CameraLens": [
+      "cx: number",
+      "cy: number",
+      "distortion: DistortionSpec",
+      "fx: number",
+      "fy: number",
+      "height: number",
+      "near: number",
+      "width: number"
+    ],
+    "cameraName": [
+      "(cam: Pick<CameraSpec, \"id\" | \"name\">) => string"
+    ],
+    "cameraObject": [
+      "(spec: CameraSpec, pose: CameraPose, lens?: CameraLens, aspect?: number) => PerspectiveCamera"
+    ],
+    "CameraPoint": [
+      "[number, number, number]"
+    ],
+    "cameraPose": [
+      "(cam: CameraSpec, sim?: Simulation | null, ptz?: { pan?: number; tilt?: number; }) => CameraPose"
+    ],
+    "CameraPose": [
+      "pan: number",
+      "position: CameraPoint",
+      "roll: number",
+      "tilt: number"
+    ],
+    "cameraPrimsUsda": [
+      "(file: CamerasFile, opts?: CameraUsdOptions) => string"
+    ],
+    "camerasCounted": [
+      "(file: Pick<CamerasFile, \"list\">, includeSensitive: boolean, only?: readonly string[]) => { list: CameraSpec[]; leftOut: number; }"
+    ],
+    "cameraSees": [
+      "(cam: PlacedCamera, sight: SightGrid, pt: CameraPoint) => boolean"
+    ],
+    "CamerasFile": [
+      "$schema?: string",
+      "cameras: 1",
+      "list: CameraSpec[]",
+      "occluders?: OccluderSpec[]",
+      "scenario?: string",
+      "zones?: CameraZoneSpec[]"
+    ],
+    "camerasForExport": [
+      "(file: CamerasFile, opts?: CameraExportOptions) => CamerasFile"
+    ],
+    "camerasJsonSchema": [
+      "Record<string, unknown>"
+    ],
+    "CameraSource": [
+      "currentTime: number",
+      "frame: () => CameraFrame | null",
+      "message: string",
+      "on: { (event: \"state\", fn: (state: CameraSourceState, message: string | null) => void): () => void; (event: \"frame\", fn: (frame: CameraFrame) => void): () => void; }",
+      "recorded: boolean",
+      "start: () => Promise<void>",
+      "state: CameraSourceState",
+      "stop: () => void",
+      "type: \"host\" | \"whep\" | \"hls\" | \"mjpeg\" | \"file\"",
+      "video: HTMLVideoElement",
+      "wallTimeAt: (mediaTime: number) => number | null"
+    ],
+    "CameraSourceState": [
+      "\"idle\" | \"connecting\" | \"live\" | \"failed\" | \"stalled\" | \"ended\""
+    ],
+    "CameraSpec": [
+      "alignment?: AlignmentSpec",
+      "id: string",
+      "kind: CameraKind",
+      "lens?: LensSpec",
+      "mount?: MountSpec",
+      "name?: string",
+      "pan?: number",
+      "position?: CameraPoint",
+      "range?: number",
+      "roll?: number",
+      "sensitive?: boolean",
+      "stream?: string",
+      "target?: CameraPoint",
+      "tilt?: number",
+      "zone?: string"
+    ],
+    "camerasSeeing": [
+      "(m: VisibilityMatrix, equipment: string) => { id: string; share: number; }[]"
+    ],
+    "camerasStageUsda": [
+      "(file: CamerasFile, opts?: CameraUsdOptions) => string"
+    ],
+    "CameraStrings": [
+      "back: string",
+      "entered: string",
+      "gridAll: string",
+      "gridClose: string",
+      "gridEmpty: string",
+      "gridKind: string",
+      "gridLabel: string",
+      "gridTile: string",
+      "gridZone: string",
+      "kinds: Record<CameraKind, string>",
+      "left: string",
+      "listItem: string",
+      "listLabel: string",
+      "seesUnknown: string"
+    ],
+    "CameraUsdOptions": [
+      "includeSensitive?: boolean",
+      "scope?: string",
+      "sim?: Simulation"
+    ],
+    "CameraVisibility": [
+      "\"hidden\" | \"shown\" | \"hover\""
+    ],
+    "CameraZoneSpec": [
+      "id: string",
+      "name?: string",
+      "polygon: FloorPoint[]"
+    ],
+    "canvasPainter": [
+      "(canvas: HTMLCanvasElement) => VideoPainter | null"
+    ],
+    "checkCoverageArgs": [
+      "(args: unknown) => CameraCoverageArgs"
+    ],
+    "Checkerboard": [
+      "cols: number",
+      "rows: number",
+      "square: number"
+    ],
+    "checkerboardCorners": [
+      "(img: RgbaImage, outer: readonly [number, number][], board: Pick<Checkerboard, \"cols\" | \"rows\">, opts?: { window?: number; }) => [number, number][]"
+    ],
+    "COVERAGE_GROUPS": [
+      "readonly [\"lift\", \"shuttle\", \"vehicle\", \"node\"]"
+    ],
+    "CoverageOptions": [
+      "bounds?: [number, number, number, number]",
+      "cell?: number",
+      "height?: number",
+      "includeSensitive?: boolean",
+      "maxCells?: number",
+      "minBlindSpot?: number",
+      "only?: readonly string[]",
+      "ptz?: ReadonlyMap<string, { pan?: number; tilt?: number; zoom?: number; }>",
+      "sim?: Simulation"
+    ],
+    "CoverageResult": [
+      "blindSpots: BlindSpot[]",
+      "bounds: [number, number, number, number]",
+      "cameras: { id: string; name: string; kind: CameraKind; sensitive: boolean; area: number; }[]",
+      "cell: number",
+      "cols: number",
+      "counts: Uint8Array<ArrayBuffer>",
+      "footprints: Map<string, Uint8Array<ArrayBuffer>>",
+      "height: number",
+      "rows: number",
+      "sensitiveLeftOut: number",
+      "zones: ZoneCoverage[]"
+    ],
+    "DEFAULT_LENS": [
+      "fov: 60",
+      "height: 1080",
+      "near: 0.1",
+      "width: 1920"
+    ],
+    "DEFAULT_RANGE": [
+      "30"
+    ],
+    "DEFAULT_TIMERS": [
+      "SourceTimers"
+    ],
+    "defaultCameraEditorStrings": [
+      "CameraEditorStrings"
+    ],
+    "defaultCameraStrings": [
+      "CameraStrings"
+    ],
+    "defaultLiveStrings": [
+      "LiveStrings"
+    ],
+    "delayFromEvent": [
+      "(frameWallMs: number, simTime: number, epoch: number) => number"
+    ],
+    "distort": [
+      "(x: number, y: number, d: DistortionSpec | null) => [number, number]"
+    ],
+    "DistortionSpec": [
+      "{ model: \"brown\"; k1?: number; k2?: number; k3?: number; p1?: number; p2?: number; } | { model: \"fisheye\"; k1?: number; k2?: number; k3?: number; k4?: number; }"
+    ],
+    "equipmentBoxes": [
+      "(sim: Simulation | null, file?: Pick<CamerasFile, \"occluders\"> | null) => OutlineBox[]"
+    ],
+    "equipmentFrame": [
+      "(sim: Simulation, ref: string) => { x: number; y: number; z: number; yaw: number; } | null"
+    ],
+    "EquipmentTarget": [
+      "group: \"lift\" | \"shuttle\" | \"vehicle\" | \"node\"",
+      "id: string",
+      "points: CameraPoint[]"
+    ],
+    "equipmentTargets": [
+      "(sim: Simulation) => EquipmentTarget[]"
+    ],
+    "EquipmentVisibility": [
+      "cameras: { id: string; share: number; }[]",
+      "group: \"lift\" | \"shuttle\" | \"vehicle\" | \"node\"",
+      "id: string"
+    ],
+    "everySeenBy": [
+      "(m: VisibilityMatrix, n: number, group: EquipmentTarget[\"group\"] | ((id: string) => boolean)) => { ok: boolean; checked: number; short: { id: string; cameras: number; }[]; }"
+    ],
+    "exportCameras": [
+      "(file: CamerasFile, opts?: CameraExportOptions) => string"
+    ],
+    "exportUSDZWithCameras": [
+      "(scene: Scene | Object3D, file: CamerasFile, opts?: UsdzOptions & { includeSensitive?: boolean; sim?: Simulation | null; }) => Promise<Uint8Array>"
+    ],
+    "fileSource": [
+      "(opts: FileSourceOptions) => RecordedSource"
+    ],
+    "FileSourceOptions": [
+      "loop?: boolean",
+      "staleMs?: number",
+      "start: string | number",
+      "timers?: SourceTimers",
+      "url: string",
+      "video?: HTMLVideoElement"
+    ],
+    "fitTangents": [
+      "(t: Tangents, aspect: number) => Tangents"
+    ],
+    "FloorPoint": [
+      "[number, number]"
+    ],
+    "frameSimTime": [
+      "(frameWallMs: number, epoch: number, delay: number) => number"
+    ],
+    "frustumTangents": [
+      "(lens: CameraLens, maxDegrees?: number) => { left: number; right: number; top: number; bottom: number; }"
+    ],
+    "GlideClock": [
+      "frame: (cb: () => void) => unknown",
+      "now: () => number"
+    ],
+    "hlsSource": [
+      "(opts: HlsSourceOptions) => CameraSource"
+    ],
+    "HlsSourceOptions": [
+      "staleMs?: number",
+      "timers?: SourceTimers",
+      "url: string",
+      "video?: HTMLVideoElement"
+    ],
+    "homography": [
+      "(from: readonly [number, number][], to: readonly [number, number][]) => Mat3"
+    ],
+    "hostSource": [
+      "(opts?: HostSourceOptions) => HostSource"
+    ],
+    "HostSource": [
+      "new (opts: HostSourceOptions) => HostSource",
+      "currentTime: number",
+      "frame: () => CameraFrame | null",
+      "hostEnded: (message?: string) => void",
+      "hostFailed: (message: string) => void",
+      "message: string",
+      "on: { (event: \"state\", fn: (state: CameraSourceState, message: string | null) => void): () => void; (event: \"frame\", fn: (frame: CameraFrame) => void): () => void; }",
+      "push: (image: CanvasImageSource, info: { width: number; height: number; wallTime?: number; mediaTime?: number; }) => void",
+      "recorded: boolean",
+      "start: () => Promise<void>",
+      "state: CameraSourceState",
+      "stop: () => void",
+      "type: \"host\"",
+      "video: HTMLVideoElement",
+      "wallTimeAt: (_mediaTime: number) => number | null"
+    ],
+    "HostSourceOptions": [
+      "connect?: () => void | Promise<void>",
+      "disconnect?: () => void",
+      "recorded?: boolean",
+      "staleMs?: number",
+      "timers?: SourceTimers",
+      "video?: HTMLVideoElement"
+    ],
+    "inPicture": [
+      "(lens: Intrinsics, u: number, v: number) => boolean"
+    ],
+    "inPolygon": [
+      "(x: number, z: number, poly: readonly FloorPoint[]) => boolean"
+    ],
+    "Intrinsics": [
+      "cx: number",
+      "cy: number",
+      "fx: number",
+      "fy: number",
+      "height: number",
+      "width: number"
+    ],
+    "intrinsicsFromFov": [
+      "(fov: number, width: number, height: number) => Intrinsics"
+    ],
+    "isSensitive": [
+      "(cam: Pick<CameraSpec, \"kind\" | \"sensitive\">) => boolean"
+    ],
+    "lensAttributesUsd": [
+      "(lens: CameraLens) => Record<string, number>"
+    ],
+    "LensCalibration": [
+      "lens: Required<Pick<LensSpec, \"height\" | \"width\" | \"fx\" | \"fy\" | \"cx\" | \"cy\">> & { distortion: DistortionSpec; }",
+      "perView: number[]",
+      "rms: number"
+    ],
+    "lensOf": [
+      "(cam: Pick<CameraSpec, \"lens\">, zoom?: number) => CameraLens"
+    ],
+    "LensSpec": [
+      "cx?: number",
+      "cy?: number",
+      "distortion?: DistortionSpec",
+      "fov?: number",
+      "fx?: number",
+      "fy?: number",
+      "height?: number",
+      "near?: number",
+      "width?: number"
+    ],
+    "LIVE_MODES": [
+      "readonly LiveMode[]"
+    ],
+    "LiveMode": [
+      "\"live\" | \"simulation\" | \"blend\" | \"split\""
+    ],
+    "LiveStrings": [
+      "alignClose: string",
+      "alignImage: string",
+      "alignModel: string",
+      "alignNeed: string",
+      "alignResult: string",
+      "alignSave: string",
+      "alignSolve: string",
+      "alignTitle: string",
+      "alignUndo: string",
+      "blend: string",
+      "check: string",
+      "connecting: string",
+      "fallback: string",
+      "lineUp: string",
+      "live: string",
+      "modes: Record<LiveMode, string>",
+      "noPainter: string",
+      "recording: string",
+      "split: string",
+      "switchLabel: string"
+    ],
+    "LiveTimers": [
+      "frame: (cb: () => void) => unknown",
+      "now: () => number",
+      "wall: () => number"
+    ],
+    "LiveVideo": [
+      "new (layer: CameraLayer, opts: LiveVideoOptions) => LiveVideo",
+      "alignClosed: (s: AlignSession) => void",
+      "check: boolean",
+      "checkOutlines: (w: number, h: number) => [number, number][][]",
+      "delayOf: (id: string) => number",
+      "dispose: () => void",
+      "epoch: number",
+      "file: CamerasFile",
+      "frameSimTime: () => number | null",
+      "layer: CameraLayer",
+      "mode: LiveMode",
+      "modelPointAt: (clientX: number, clientY: number) => CameraPoint | null",
+      "on: { (event: \"mode\", fn: (mode: LiveMode) => void): () => void; (event: \"status\", fn: (status: { state: CameraSourceState; message: string | null; }) => void): () => void; }",
+      "opacity: number",
+      "openAlignment: () => void",
+      "saveAlignment: (solution: PoseSolution, points: readonly AlignmentPointSpec[]) => CamerasFile",
+      "saveDelay: () => CamerasFile",
+      "setCheck: (on: boolean) => void",
+      "setDelay: (seconds: number) => void",
+      "setMode: (mode: LiveMode) => void",
+      "setOpacity: (v: number) => void",
+      "setSplit: (v: number) => void",
+      "shown: LiveMode",
+      "solve: (points: readonly AlignmentPointSpec[]) => PoseSolution",
+      "sourceOf: (id: string) => CameraSource | null",
+      "split: number",
+      "status: { state: CameraSourceState; message: string | null; }",
+      "step: () => void",
+      "strings: LiveStrings",
+      "syncOnEvent: (simTime?: number) => number",
+      "videoPixelAt: (clientX: number, clientY: number) => [number, number] | null"
+    ],
+    "LiveVideoOptions": [
+      "epoch?: number",
+      "follow?: boolean",
+      "lineUp?: boolean",
+      "onAlign?: (file: CamerasFile, cameraId: string) => void",
+      "painter?: (canvas: HTMLCanvasElement) => VideoPainter | null",
+      "sources: Record<string, CameraSource> | ((camera: CameraSpec) => CameraSource | null | undefined)",
+      "staleMs?: number",
+      "strings?: Partial<LiveStrings>",
+      "timers?: LiveTimers"
+    ],
+    "MjpegCaps": [
+      "maxHeaderBytes?: number",
+      "maxPartBytes?: number",
+      "maxPreambleBytes?: number"
+    ],
+    "MjpegError": [
+      "new (message?: string) => MjpegError",
+      "message: string",
+      "name: \"MjpegError\"",
+      "stack?: string"
+    ],
+    "MjpegParser": [
+      "new (boundary: string, caps?: MjpegCaps) => MjpegParser",
+      "done: boolean",
+      "push: (chunk: Uint8Array) => MjpegPart[]",
+      "skipped: number"
+    ],
+    "MjpegPart": [
+      "bytes: Uint8Array<ArrayBuffer>",
+      "type: string"
+    ],
+    "mjpegSource": [
+      "(opts: MjpegSourceOptions) => CameraSource & { readonly dropped: number; }"
+    ],
+    "MjpegSourceOptions": [
+      "boundary?: string",
+      "decode?: (bytes: Uint8Array, type: string) => Promise<{ image: CanvasImageSource; width: number; height: number; close?: () => void; }>",
+      "fetch?: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>",
+      "headers?: () => Record<string, string> | Promise<Record<string, string>>",
+      "loop?: boolean",
+      "maxFps?: number",
+      "maxHeaderBytes?: number",
+      "maxPartBytes?: number",
+      "maxPixels?: number",
+      "maxPreambleBytes?: number",
+      "recorded?: boolean",
+      "staleMs?: number",
+      "timers?: SourceTimers",
+      "url: string"
+    ],
+    "MountSpec": [
+      "{ type: \"fixed\"; } | { type: \"ptz\"; pan?: [number, number]; tilt?: [number, number]; zoom?: [number, number]; } | { type: \"attached\"; to: string; offset?: CameraPoint; }"
+    ],
+    "multipartBoundary": [
+      "(contentType: string | null | undefined) => string | null"
+    ],
+    "Occluder": [
+      "id: string",
+      "obb: Obb"
+    ],
+    "OccluderSpec": [
+      "{ type: \"wall\"; id?: string; from: FloorPoint; to: FloorPoint; height: number; thickness?: number; } | { type: \"box\"; id?: string; centre: FloorPoint; size: CameraPoint; yaw?: number; base?: number; }"
+    ],
+    "openCameraGrid": [
+      "(layer: CameraLayer, opts?: CameraGridOptions) => CameraGrid"
+    ],
+    "OutlineBox": [
+      "id: string",
+      "obb: Obb"
+    ],
+    "overlayDirection": [
+      "(t: Tangents, outW: number, outH: number, px: number, py: number) => [number, number]"
+    ],
+    "overlayPixel": [
+      "(t: Tangents, outW: number, outH: number, x: number, yDown: number) => [number, number]"
+    ],
+    "parseStream": [
+      "(stream: string) => { kind: StreamKind; url: string; } | { id: string; }"
+    ],
+    "pixelRay": [
+      "(pose: CameraPose, lens: CameraLens, u: number, v: number, axes?: CameraAxes) => CameraPoint"
+    ],
+    "placeCameras": [
+      "(cameras: readonly CameraSpec[], sim: Simulation | null, ptz?: ReadonlyMap<string, { pan?: number; tilt?: number; zoom?: number; }>) => PlacedCamera[]"
+    ],
+    "PlacedCamera": [
+      "axes: CameraAxes",
+      "lens: CameraLens",
+      "pose: CameraPose",
+      "range: number",
+      "spec: CameraSpec"
+    ],
+    "poseAxes": [
+      "(p: Pick<CameraPose, \"pan\" | \"tilt\" | \"roll\">) => CameraAxes"
+    ],
+    "poseMatrixUsd": [
+      "(p: CameraPose) => string"
+    ],
+    "poseQuaternion": [
+      "(p: Pick<CameraPose, \"pan\" | \"tilt\" | \"roll\">, out?: Quaternion) => Quaternion"
+    ],
+    "poseRotation": [
+      "(p: Pick<CameraPose, \"pan\" | \"tilt\" | \"roll\">) => Mat3"
+    ],
+    "PoseSolution": [
+      "errors: number[]",
+      "max: number",
+      "method: \"file\" | \"dlt\" | \"plane\"",
+      "pose: CameraPose",
+      "rms: number"
+    ],
+    "projectCamera": [
+      "(pose: CameraPose, lens: CameraLens, p: CameraPoint, axes?: CameraAxes) => { u: number; v: number; depth: number; } | null"
+    ],
+    "projectOutlines": [
+      "(boxes: readonly OutlineBox[], pose: CameraPose, lens: CameraLens, opts?: { distorted?: boolean; step?: number; }) => { id: string; lines: [number, number][][]; }[]"
+    ],
+    "rayHit": [
+      "(origin: CameraPoint, dir: CameraPoint, boxes: readonly OutlineBox[]) => CameraPoint | null"
+    ],
+    "RecordedSource": [
+      "currentTime: number",
+      "follow: (t: number, rate: number, playing: boolean) => void",
+      "frame: () => CameraFrame | null",
+      "message: string",
+      "on: { (event: \"state\", fn: (state: CameraSourceState, message: string | null) => void): () => void; (event: \"frame\", fn: (frame: CameraFrame) => void): () => void; }",
+      "recorded: boolean",
+      "start: () => Promise<void>",
+      "startTime: number",
+      "state: CameraSourceState",
+      "stop: () => void",
+      "type: \"host\" | \"whep\" | \"hls\" | \"mjpeg\" | \"file\"",
+      "video: HTMLVideoElement",
+      "wallTimeAt: (mediaTime: number) => number | null"
+    ],
+    "remapImage": [
+      "(src: RgbaImage, map: Float32Array, outW: number, outH: number, out?: Uint8ClampedArray) => Uint8ClampedArray"
+    ],
+    "reprojectionErrors": [
+      "(points: readonly AlignPoint[], pose: CameraPose, lens: CameraLens) => number[]"
+    ],
+    "RgbaImage": [
+      "data: ArrayLike<number>",
+      "height: number",
+      "width: number"
+    ],
+    "rotationAngles": [
+      "(r: Mat3) => { pan: number; tilt: number; roll: number; }"
+    ],
+    "sceneOccluders": [
+      "(sim: Simulation | null, file?: Pick<CamerasFile, \"occluders\"> | null) => Occluder[]"
+    ],
+    "sensitiveCount": [
+      "(file: Pick<CamerasFile, \"list\">) => number"
+    ],
+    "setProjection": [
+      "(cam: PerspectiveCamera, t: Tangents) => void"
+    ],
+    "SightGrid": [
+      "new (occluders: readonly Occluder[], cell?: number) => SightGrid",
+      "clear: (a: CameraPoint, b: CameraPoint) => boolean",
+      "inside: (x: number, y: number, z: number) => number",
+      "occluders: readonly Occluder[]"
+    ],
+    "snapCorner": [
+      "(img: RgbaImage, guess: [number, number], window?: number, g?: Float32Array) => { corner: [number, number]; moved: number; } | null"
+    ],
+    "solveCameraPose": [
+      "(pointsIn: readonly AlignPoint[], lens: CameraLens, opts?: { start?: CameraPose; }) => PoseSolution"
+    ],
+    "SourceOptions": [
+      "staleMs?: number",
+      "timers?: SourceTimers"
+    ],
+    "SourceTimers": [
+      "every: (ms: number, fn: () => void) => () => void",
+      "now: () => number",
+      "wall: () => number"
+    ],
+    "staticPose": [
+      "(cam: CameraSpec, ptz?: { pan?: number; tilt?: number; }) => CameraPose"
+    ],
+    "stepIntoCamera": [
+      "(xr: Pick<FlowXR, \"standAt\">, layer: Pick<CameraLayer, \"poseOf\">, id: string) => boolean"
+    ],
+    "StreamKind": [
+      "\"whep\" | \"hls\" | \"mjpeg\" | \"file\""
+    ],
+    "toCamera": [
+      "(pose: CameraPose, p: CameraPoint, axes?: CameraAxes) => CameraPoint"
+    ],
+    "undistort": [
+      "(xd: number, yd: number, d: DistortionSpec | null) => [number, number]"
+    ],
+    "UNDISTORT_FRAGMENT": [
+      "\"precision highp float;\\nvarying vec2 v_uv;\\nuniform sampler2D u_video;\\nuniform vec4 u_tan;\\nuniform vec4 u_k;\\nuniform vec2 u_size;\\nuniform int u_model;\\nuniform vec4 u_d;\\nuniform float u_k3;\\nvoid main() {\\n  float x = mix(u_tan.x, u_tan.y, v_uv.x);\\n  float y = -mix(u_tan.w, u_tan.z, v_uv.y);\\n  vec2 d = vec2(x, y);\\n  if (u_model == 1) {\\n    float r2 = x * x + y * y;\\n    float radial = 1.0 + r2 * (u_d.x + r2 * (u_d.y + r2 * u_k3));\\n    d = vec2(x * radial + 2.0 * u_d.z * x * y + u_d.w * (r2 + 2.0 * x * x), y * radial + u_d.z * (r2 + 2.0 * y * y) + 2.0 * u_d.w * x * y);\\n  } else if (u_model == 2) {\\n    float r = length(vec2(x, y));\\n    if (r > 1e-9) {\\n      float th = atan(r);\\n      float t2 = th * th;\\n      float td = th * (1.0 + t2 * (u_d.x + t2 * (u_d.y + t2 * (u_d.z + t2 * u_d.w))));\\n      d = vec2(x, y) * (td / r);\\n    }\\n  }\\n  vec2 p = vec2(u_k.x * d.x + u_k.z, u_k.y * d.y + u_k.w) / u_size;\\n  if (p.x < 0.0 || p.y < 0.0 || p.x > 1.0 || p.y > 1.0) { gl_FragColor = vec4(0.0); return; }\\n  gl_FragColor = texture2D(u_video, p);\\n}\""
+    ],
+    "UNDISTORT_VERTEX": [
+      "\"attribute vec2 a_pos;\\nvarying vec2 v_uv;\\nvoid main() {\\n  v_uv = a_pos * 0.5 + 0.5;\\n  gl_Position = vec4(a_pos, 0.0, 1.0);\\n}\""
+    ],
+    "undistortMap": [
+      "(lens: CameraLens, outW: number, outH: number, srcW?: number, srcH?: number) => Float32Array"
+    ],
+    "undistortUniforms": [
+      "(lens: CameraLens) => { tan: [number, number, number, number]; k: [number, number, number, number]; size: [number, number]; model: number; d: [number, number, number, number]; k3: number; }"
+    ],
+    "validateCameras": [
+      "(input: unknown, scenario: unknown) => ScenarioIssue[]"
+    ],
+    "VEHICLE_BOX": [
+      "CameraPoint"
+    ],
+    "verticalFov": [
+      "(k: Intrinsics) => number"
+    ],
+    "VideoPainter": [
+      "clear: () => void",
+      "dispose: () => void",
+      "draw: (image: CanvasImageSource, width: number, height: number, lens: CameraLens) => void"
+    ],
+    "VideoSourceOptions": [
+      "staleMs?: number",
+      "timers?: SourceTimers",
+      "video?: HTMLVideoElement"
+    ],
+    "visibilityMatrix": [
+      "(file: CamerasFile, sim: Simulation, opts?: VisibilityOptions) => VisibilityMatrix"
+    ],
+    "VisibilityMatrix": [
+      "cameras: { id: string; name: string; kind: CameraKind; sees: string[]; }[]",
+      "equipment: EquipmentVisibility[]",
+      "sensitiveLeftOut: number"
+    ],
+    "VisibilityOptions": [
+      "includeSensitive?: boolean",
+      "minShare?: number",
+      "only?: readonly string[]",
+      "ptz?: ReadonlyMap<string, { pan?: number; tilt?: number; zoom?: number; }>"
+    ],
+    "webglPainter": [
+      "(canvas: HTMLCanvasElement) => VideoPainter | null"
+    ],
+    "whepSource": [
+      "(opts: WhepSourceOptions) => CameraSource"
+    ],
+    "WhepSourceOptions": [
+      "RTCPeerConnection?: { new (configuration?: RTCConfiguration): RTCPeerConnection; prototype: RTCPeerConnection; generateCertificate(keygenAlgorithm: AlgorithmIdentifier): Promise<RTCCertificate>; }",
+      "fetch?: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>",
+      "iceServers?: RTCIceServer[]",
+      "staleMs?: number",
+      "timeoutMs?: number",
+      "timers?: SourceTimers",
+      "token?: string | (() => string | Promise<string>)",
+      "url: string",
+      "video?: HTMLVideoElement"
+    ],
+    "ZoneCoverage": [
+      "area: number",
+      "covered: number",
+      "id: string",
+      "name: string",
+      "share: number",
+      "twice: number"
+    ]
+  },
+  "./ifc": {
+    "backdropGlb": [
+      "(backdrop: IfcBackdrop) => Uint8Array"
+    ],
+    "backdropObject": [
+      "(backdrop: IfcBackdrop, THREE: BackdropThree) => ThreeNS.Group"
+    ],
+    "BackdropThree": [
+      "{ Group: typeof ThreeNS.Group; Mesh: typeof ThreeNS.Mesh; MeshStandardMaterial: typeof ThreeNS.MeshStandardMaterial; InstancedMesh: typeof ThreeNS.InstancedMesh; BufferGeometry: typeof ThreeNS.BufferGeometry; BufferAttribute: typeof ThreeNS.BufferAttribute; Matrix4: typeof ThreeNS.Matrix4; readonly DoubleSide: 2; }"
+    ],
+    "BuildingDoor": [
+      "along: [number, number]",
+      "at: [number, number]",
+      "dock: boolean",
+      "dockBy?: \"size\" | \"name\" | \"operation\"",
+      "height: number",
+      "id: string",
+      "name?: string",
+      "operation?: string",
+      "outward: [number, number]",
+      "sill: number",
+      "storey?: string",
+      "type?: string",
+      "width: number"
+    ],
+    "BuildingIssue": [
+      "field: string",
+      "id: string",
+      "message: string",
+      "path: string",
+      "severity: \"warning\""
+    ],
+    "BuildingIssueOptions": [
+      "dockReach?: number"
+    ],
+    "buildingIssues": [
+      "(scenario: ScenarioSpec, building: BuildingPlan, opts?: BuildingIssueOptions) => BuildingIssue[]"
+    ],
+    "BuildingObstacle": [
+      "bottom: number",
+      "id: string",
+      "kind: \"stair\" | \"other\" | \"wall\" | \"rack\" | \"column\"",
+      "name?: string",
+      "outlines: [number, number][][]",
+      "storey?: string",
+      "top: number"
+    ],
+    "BuildingPlan": [
+      "bounds: { min: [number, number]; max: [number, number]; }",
+      "doors: BuildingDoor[]",
+      "obstacles: BuildingObstacle[]",
+      "storeys: BuildingStorey[]",
+      "zones: BuildingZone[]"
+    ],
+    "BuildingStorey": [
+      "elevation: number",
+      "id: string",
+      "name: string"
+    ],
+    "BuildingZone": [
+      "area: number",
+      "floor: number",
+      "height: number",
+      "id: string",
+      "name: string",
+      "number?: string",
+      "outline: [number, number][]",
+      "storey?: string"
+    ],
+    "IFC_KINDS": [
+      "readonly IfcKind[]"
+    ],
+    "IFC_LIMITS": [
+      "maxBytes: number",
+      "maxElements: 200000",
+      "maxSeconds: 300"
+    ],
+    "IfcBackdrop": [
+      "bounds: { min: [number, number, number]; max: [number, number, number]; }",
+      "boxed: number",
+      "dropped: number",
+      "meshes: IfcBackdropMesh[]",
+      "sourceTriangles: number",
+      "triangles: number"
+    ],
+    "IfcBackdropMesh": [
+      "color: [number, number, number]",
+      "indices: Uint32Array<ArrayBuffer>",
+      "instances?: Float64Array<ArrayBuffer>",
+      "kind: IfcKind",
+      "name: string",
+      "normals: Float32Array<ArrayBuffer>",
+      "opacity: number",
+      "positions: Float32Array<ArrayBuffer>"
+    ],
+    "IfcBackdropOptions": [
+      "instancing?: boolean",
+      "kinds?: IfcKind[]",
+      "maxTriangles?: number",
+      "plainColours?: boolean"
+    ],
+    "IfcChunkReader": [
+      "read: (offset: number, length: number) => Uint8Array",
+      "size: number"
+    ],
+    "IfcGeoreference": [
+      "crs?: string",
+      "eastings?: number",
+      "elevation?: number",
+      "height?: number",
+      "latitude?: number",
+      "longitude?: number",
+      "northings?: number",
+      "rotation?: number",
+      "scale?: number"
+    ],
+    "IfcImport": [
+      "backdrop?: IfcBackdrop",
+      "counts: { elements: number; spaces: number; doors: number; triangles: number; }",
+      "georeference?: IfcGeoreference",
+      "layout: IfcLayout",
+      "offset: [number, number, number]",
+      "schema: string",
+      "unit: { name: string; metres: number; }",
+      "warnings: string[]"
+    ],
+    "IfcImportOptions": [
+      "backdrop?: boolean",
+      "backdropOptions?: IfcBackdropOptions",
+      "cutHeight?: number",
+      "dockDoors?: { names?: RegExp; rollingMinWidth?: number; minWidth?: number; minHeight?: number; }",
+      "maxBytes?: number",
+      "maxElements?: number",
+      "maxSeconds?: number",
+      "onProgress?: (p: IfcProgress) => void",
+      "onWarning?: (message: string) => void",
+      "origin?: [number, number, number] | \"auto\" | \"keep\"",
+      "rackNames?: RegExp",
+      "wasmPath?: string",
+      "webIfc?: WebIfcModule"
+    ],
+    "IfcKind": [
+      "\"stair\" | \"other\" | \"door\" | \"wall\" | \"roof\" | \"rack\" | \"beam\" | \"slab\" | \"column\" | \"window\""
+    ],
+    "IfcLayout": [
+      "building: BuildingPlan",
+      "conveyors: { id?: string; points: [number, number][]; speed?: number; }[]",
+      "stations: { id?: string; at: [number, number]; yaw?: number; processTime?: number; }[]"
+    ],
+    "IfcProgress": [
+      "done: number",
+      "phase: \"open\" | \"plan\" | \"geometry\" | \"backdrop\"",
+      "total: number"
+    ],
+    "IfcReaderMissingError": [
+      "new (cause?: unknown) => IfcReaderMissingError",
+      "message: string",
+      "name: string",
+      "stack?: string"
+    ],
+    "IfcReaderVersionError": [
+      "new (found: string | undefined, missing: string[]) => IfcReaderVersionError",
+      "found: string",
+      "message: string",
+      "missing: string[]",
+      "name: string",
+      "range: \">=0.0.79 <0.1.0\"",
+      "stack?: string",
+      "tested: \"0.0.79\""
+    ],
+    "IfcSource": [
+      "string | ArrayBuffer | Uint8Array<ArrayBuffer> | IfcChunkReader"
+    ],
+    "importIfc": [
+      "(source: IfcSource, opts?: IfcImportOptions) => Promise<IfcImport>"
+    ],
+    "WEB_IFC_RANGE": [
+      "\">=0.0.79 <0.1.0\""
+    ],
+    "WEB_IFC_VERSION": [
+      "\"0.0.79\""
+    ],
+    "WebIfcModule": [
+      "IfcAPI: new () => WebIfcApi"
+    ]
+  },
   "./cosim": {
     "assertCosimModel": [
       "(input: unknown) => CosimModel"
@@ -9605,7 +11993,7 @@
       "terminateSimulation: boolean"
     ],
     "CosimType": [
-      "\"Float64\" | \"Int64\" | \"Boolean\" | \"String\""
+      "\"Boolean\" | \"Int64\" | \"String\" | \"Float64\""
     ],
     "CoSimulation": [
       "new (opts: CoSimulationOptions) => CoSimulation",

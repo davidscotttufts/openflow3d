@@ -1,0 +1,21 @@
+{
+  "fleetControl": 1,
+  "fleet": "forklifts",
+  "mapId": "example-hall",
+  "vehicles": [
+    { "manufacturer": "examplefleet", "serialNumber": "sim-fk-1" },
+    { "manufacturer": "examplefleet", "serialNumber": "sim-fk-2" }
+  ],
+  "geofence": [
+    { "id": "forklift aisle", "polygon": [[30, -20], [56, -20], [56, -11], [30, -11]] }
+  ],
+  "limits": {
+    "perVehicle": { "messages": 10, "seconds": 10 },
+    "global": { "messages": 30, "seconds": 10 },
+    "maxNodes": 30,
+    "maxBaseNodes": 4,
+    "maxSpeed": 2,
+    "maxEdgeLength": 12
+  },
+  "watchdog": { "stateTimeout": 5 }
+}

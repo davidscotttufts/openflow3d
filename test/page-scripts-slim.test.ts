@@ -20,8 +20,8 @@ async function bundled(entry: string): Promise<string[]> {
 }
 
 describe('page scripts without the validator', () => {
-  it('scene.js and scene-evidence.js leave validate.ts out; the viewers that take outside scenarios keep it', async () => {
-    for (const page of ['scene.ts', 'scene-evidence.ts']) {
+  it('scene.js, scene-evidence.js and scene-cameras.js leave validate.ts out; the viewers that take outside scenarios keep it', async () => {
+    for (const page of ['scene.ts', 'scene-evidence.ts', 'scene-cameras.ts']) {
       const inputs = await bundled(page);
       expect(inputs, page).toContain('src/scenario/assemble.ts');
       expect(inputs, page).not.toContain('src/scenario/validate.ts');

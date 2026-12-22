@@ -7,6 +7,12 @@ name: Publish
 # Auth is npm Trusted Publishing (OIDC): no token secret. The publish is
 # idempotent: a re-pushed tag whose version is already on npm is skipped.
 #
+# Evidence for users (SECURITY.md, "Verifying a release"): the package is
+# published with --provenance, so npm records which workflow run built it
+# (`npm audit signatures` checks it), and the release job attaches the
+# package's SBOM (CycloneDX, scripts/sbom.mjs) to the GitHub release for the
+# tag, making the release if there is none yet.
+#
 # One-time setup, before the first tag:
 #   npmjs.com → package openflow3d → Settings → Trusted Publisher →
 #     GitHub Actions, repository davidscotttufts/openflow3d, workflow publish.yml
@@ -25,8 +31,8 @@ jobs:
       contents: read
       id-token: write # npm Trusted Publishing (OIDC) and provenance
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
           node-version: 24
           registry-url: https://registry.npmjs.org
@@ -35,7 +41,16 @@ jobs:
         run: test "v$(node -p 'require("./package.json").version')" = "$GITHUB_REF_NAME"
       - run: npm ci
       - run: npm run check
-      - run: npm install -g npm@latest # Trusted Publishing needs npm >= 11.5.1
+      - run: npm install -g npm@^11.5.1 # Trusted Publishing needs npm >= 11.5.1; pinned to the 11 line
+      # The SBOM (CycloneDX) of what the package installs, made before the
+      # publish so a package that cannot be described is not published.
+      - name: SBOM of the package
+        run: node scripts/sbom.mjs -o "$RUNNER_TEMP/openflow3d-${GITHUB_REF_NAME#v}.cdx.json"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: sbom
+          path: ${{ runner.temp }}/openflow3d-*.cdx.json
+          if-no-files-found: error
       # setup-node writes an .npmrc whose _authToken line holds a placeholder
       # token; npm would use it instead of OIDC. Keep only the registry line.
       - name: Publish to npm (skip if already published)
@@ -49,3 +64,28 @@ jobs:
           else
             npm publish --access public --provenance --tag "$TAG"
           fi
+
+  release-sbom:
+    # Only this job may write to the repository, and only to make the release
+    # and attach the SBOM; it runs no project code.
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: sbom
+          path: sbom
+      - name: Attach the SBOM to the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          TAG="$GITHUB_REF_NAME"
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            case "$TAG" in *-*) PRE=--prerelease ;; *) PRE= ;; esac
+            gh release create "$TAG" --verify-tag --draft $PRE --title "$TAG" \
+              --notes "openflow3d ${TAG#v}. Changes: CHANGELOG.md. Published to npm with provenance (check with npm audit signatures); the SBOM (CycloneDX) is attached. See SECURITY.md."
+          fi
+          gh release upload "$TAG" sbom/*.cdx.json --clobber
