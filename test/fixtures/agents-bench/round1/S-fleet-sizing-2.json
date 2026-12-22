@@ -1,0 +1,133 @@
+{
+ "version": 1,
+ "name": "AGV shuttle",
+ "seed": 1,
+ "duration": 7200,
+ "nodes": [
+  {
+   "type": "source",
+   "id": "src",
+   "output": "pu",
+   "rate": 120,
+   "load": {
+    "kind": "tote",
+    "dest": "snk"
+   }
+  },
+  {
+   "type": "fleet",
+   "id": "agv",
+   "kind": "agv",
+   "vehicles": 5,
+   "speed": 1,
+   "handlingTime": 5,
+   "waypoints": {
+    "A": [
+     0,
+     0,
+     0
+    ],
+    "B": [
+     50,
+     0,
+     0
+    ],
+    "C": [
+     50,
+     0,
+     3
+    ],
+    "D": [
+     0,
+     0,
+     3
+    ],
+    "H1": [
+     10,
+     0,
+     3
+    ],
+    "H2": [
+     20,
+     0,
+     3
+    ],
+    "H3": [
+     30,
+     0,
+     3
+    ],
+    "H4": [
+     40,
+     0,
+     3
+    ]
+   },
+   "lanes": [
+    [
+     "A",
+     "B",
+     "one-way"
+    ],
+    [
+     "B",
+     "C",
+     "one-way"
+    ],
+    [
+     "C",
+     "H4",
+     "one-way"
+    ],
+    [
+     "H4",
+     "H3",
+     "one-way"
+    ],
+    [
+     "H3",
+     "H2",
+     "one-way"
+    ],
+    [
+     "H2",
+     "H1",
+     "one-way"
+    ],
+    [
+     "H1",
+     "D",
+     "one-way"
+    ],
+    [
+     "D",
+     "A",
+     "one-way"
+    ]
+   ],
+   "pickups": [
+    {
+     "id": "pu",
+     "at": "A",
+     "capacity": 10
+    }
+   ],
+   "dropoffs": [
+    {
+     "id": "do",
+     "at": "B",
+     "output": "snk"
+    }
+   ]
+  },
+  {
+   "type": "sink",
+   "id": "snk",
+   "position": [
+    52,
+    0,
+    0
+   ]
+  }
+ ]
+}

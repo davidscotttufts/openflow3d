@@ -1,0 +1,83 @@
+{
+ "version": 1,
+ "name": "Three packing stations on shared infeed",
+ "seed": 1,
+ "duration": 7200,
+ "nodes": [
+  {
+   "type": "source",
+   "id": "cartons",
+   "output": "infeed",
+   "rate": 100,
+   "load": {
+    "kind": "carton",
+    "length": 0.4,
+    "width": 0.3,
+    "height": 0.3,
+    "dest": "done"
+   }
+  },
+  {
+   "type": "track",
+   "id": "infeed",
+   "path": {
+    "start": [
+     0,
+     0,
+     0
+    ],
+    "segments": [
+     {
+      "straight": 15
+     }
+    ]
+   },
+   "speed": 0.5,
+   "spacing": 0.5,
+   "exits": [
+    "pack"
+   ]
+  },
+  {
+   "type": "station",
+   "id": "pack",
+   "position": [
+    15,
+    0,
+    0
+   ],
+   "capacity": 3,
+   "processTime": {
+    "uniform": [
+     60,
+     120
+    ]
+   },
+   "operator": "none",
+   "output": "done"
+  },
+  {
+   "type": "sink",
+   "id": "done",
+   "position": [
+    17,
+    0,
+    0
+   ]
+  }
+ ],
+ "kpis": [
+  {
+   "name": "Throughput",
+   "rate": "done.consumed"
+  },
+  {
+   "name": "Packed",
+   "count": "done.consumed"
+  },
+  {
+   "name": "Station utilisation",
+   "utilisation": "pack"
+  }
+ ]
+}

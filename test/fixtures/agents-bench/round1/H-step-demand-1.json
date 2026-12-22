@@ -1,0 +1,71 @@
+{
+ "version": 1,
+ "name": "Tote station, variable arrivals",
+ "seed": 1,
+ "duration": 86400,
+ "kpis": [
+  {
+   "name": "Throughput",
+   "rate": "sink.consumed"
+  },
+  {
+   "name": "Station utilisation",
+   "utilisation": "stn"
+  }
+ ],
+ "nodes": [
+  {
+   "type": "source",
+   "id": "src",
+   "output": "conv",
+   "rate": [
+    [
+     0,
+     60
+    ],
+    [
+     12,
+     180
+    ]
+   ],
+   "load": {
+    "kind": "tote"
+   }
+  },
+  {
+   "type": "track",
+   "id": "conv",
+   "path": {
+    "start": [
+     0,
+     0,
+     0
+    ],
+    "segments": [
+     {
+      "straight": 20
+     }
+    ]
+   },
+   "exits": [
+    "stn"
+   ]
+  },
+  {
+   "type": "station",
+   "id": "stn",
+   "position": [
+    20,
+    0,
+    0
+   ],
+   "processTime": 15,
+   "operator": "none",
+   "output": "sink"
+  },
+  {
+   "type": "sink",
+   "id": "sink"
+  }
+ ]
+}

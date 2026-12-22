@@ -1,0 +1,92 @@
+{
+ "version": 1,
+ "name": "M/M/1 conveyor queue",
+ "seed": 1,
+ "duration": 14400,
+ "streams": "separate",
+ "nodes": [
+  {
+   "type": "source",
+   "id": "arrivals",
+   "output": "feed",
+   "interval": {
+    "exp": 60
+   },
+   "load": {
+    "kind": "tote",
+    "length": 0.6,
+    "width": 0.4,
+    "height": 0.3,
+    "dest": "done"
+   }
+  },
+  {
+   "type": "track",
+   "id": "feed",
+   "path": {
+    "start": [
+     0,
+     0,
+     0
+    ],
+    "heading": 0,
+    "segments": [
+     {
+      "straight": 300
+     }
+    ]
+   },
+   "exits": [
+    "server"
+   ]
+  },
+  {
+   "type": "station",
+   "id": "server",
+   "position": [
+    300,
+    0,
+    0
+   ],
+   "processTime": {
+    "exp": 45
+   },
+   "operator": "none",
+   "output": "out"
+  },
+  {
+   "type": "track",
+   "id": "out",
+   "path": {
+    "start": [
+     301,
+     0,
+     0
+    ],
+    "heading": 0,
+    "segments": [
+     {
+      "straight": 5
+     }
+    ]
+   },
+   "exits": [
+    "done"
+   ]
+  },
+  {
+   "type": "sink",
+   "id": "done"
+  }
+ ],
+ "kpis": [
+  {
+   "name": "Throughput",
+   "rate": "done.consumed"
+  },
+  {
+   "name": "Server utilisation",
+   "utilisation": "server"
+  }
+ ]
+}

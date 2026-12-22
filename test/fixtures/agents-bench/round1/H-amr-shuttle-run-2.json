@@ -1,0 +1,149 @@
+{
+ "version": 1,
+ "name": "AMR tote shuttle",
+ "seed": 1,
+ "duration": 7200,
+ "nodes": [
+  {
+   "type": "source",
+   "id": "arrivals",
+   "output": "in_track",
+   "rate": 60,
+   "load": {
+    "kind": "tote",
+    "dest": "exit"
+   }
+  },
+  {
+   "type": "track",
+   "id": "in_track",
+   "path": {
+    "start": [
+     -5,
+     0,
+     0
+    ],
+    "segments": [
+     {
+      "straight": 5
+     }
+    ]
+   },
+   "speed": 1,
+   "exits": [
+    "pick"
+   ]
+  },
+  {
+   "type": "fleet",
+   "id": "amrs",
+   "kind": "amr",
+   "vehicles": 3,
+   "speed": 1.5,
+   "handlingTime": 5,
+   "waypoints": {
+    "P": [
+     0,
+     0,
+     0
+    ],
+    "D": [
+     30,
+     0,
+     0
+    ],
+    "P2": [
+     0,
+     0,
+     1.5
+    ],
+    "D2": [
+     30,
+     0,
+     1.5
+    ]
+   },
+   "lanes": [
+    [
+     "P",
+     "D",
+     "one-way"
+    ],
+    [
+     "D",
+     "D2"
+    ],
+    [
+     "D2",
+     "P2",
+     "one-way"
+    ],
+    [
+     "P2",
+     "P"
+    ]
+   ],
+   "homes": [
+    "P",
+    "P2",
+    "D2"
+   ],
+   "pickups": [
+    {
+     "id": "pick",
+     "at": "P"
+    }
+   ],
+   "dropoffs": [
+    {
+     "id": "drop",
+     "at": "D",
+     "output": "out_track"
+    }
+   ]
+  },
+  {
+   "type": "track",
+   "id": "out_track",
+   "path": {
+    "start": [
+     30,
+     0,
+     0
+    ],
+    "segments": [
+     {
+      "straight": 5
+     }
+    ]
+   },
+   "speed": 1,
+   "exits": [
+    "exit"
+   ]
+  },
+  {
+   "type": "sink",
+   "id": "exit",
+   "position": [
+    35,
+    0,
+    0
+   ]
+  }
+ ],
+ "kpis": [
+  {
+   "name": "Totes delivered",
+   "count": "exit.consumed"
+  },
+  {
+   "name": "Throughput",
+   "rate": "exit.consumed"
+  },
+  {
+   "name": "AMR utilisation",
+   "utilisation": "amrs/vehicle/0"
+  }
+ ]
+}

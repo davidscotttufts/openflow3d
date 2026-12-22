@@ -1,0 +1,163 @@
+{
+ "version": 1,
+ "name": "AGV tote shuttle 50 m",
+ "seed": 1,
+ "duration": 7200,
+ "nodes": [
+  {
+   "type": "source",
+   "id": "Src",
+   "output": "inbound",
+   "rate": 120,
+   "load": {
+    "kind": "tote",
+    "dest": "out"
+   }
+  },
+  {
+   "type": "track",
+   "id": "inbound",
+   "path": {
+    "start": [
+     -10,
+     0,
+     0
+    ],
+    "segments": [
+     {
+      "straight": 10
+     }
+    ]
+   },
+   "exits": [
+    "PU"
+   ]
+  },
+  {
+   "type": "fleet",
+   "id": "agv",
+   "kind": "agv",
+   "vehicles": 5,
+   "speed": 1,
+   "handlingTime": 5,
+   "waypoints": {
+    "P": [
+     0,
+     0,
+     0
+    ],
+    "D": [
+     50,
+     0,
+     0
+    ],
+    "E": [
+     50,
+     3,
+     0
+    ],
+    "F": [
+     0,
+     3,
+     0
+    ],
+    "H1": [
+     -2,
+     3,
+     0
+    ],
+    "H2": [
+     -2,
+     6,
+     0
+    ],
+    "H3": [
+     -2,
+     9,
+     0
+    ],
+    "H4": [
+     -2,
+     12,
+     0
+    ],
+    "H5": [
+     -2,
+     15,
+     0
+    ]
+   },
+   "lanes": [
+    [
+     "P",
+     "D",
+     "one-way"
+    ],
+    [
+     "D",
+     "E",
+     "one-way"
+    ],
+    [
+     "E",
+     "F",
+     "one-way"
+    ],
+    [
+     "F",
+     "P",
+     "one-way"
+    ],
+    [
+     "F",
+     "H1"
+    ],
+    [
+     "F",
+     "H2"
+    ],
+    [
+     "F",
+     "H3"
+    ],
+    [
+     "F",
+     "H4"
+    ],
+    [
+     "F",
+     "H5"
+    ]
+   ],
+   "homes": [
+    "H1",
+    "H2",
+    "H3",
+    "H4",
+    "H5"
+   ],
+   "pickups": [
+    {
+     "id": "PU",
+     "at": "P"
+    }
+   ],
+   "dropoffs": [
+    {
+     "id": "DO",
+     "at": "D",
+     "output": "out"
+    }
+   ]
+  },
+  {
+   "type": "sink",
+   "id": "out",
+   "position": [
+    60,
+    0,
+    0
+   ]
+  }
+ ]
+}
