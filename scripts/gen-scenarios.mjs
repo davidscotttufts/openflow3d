@@ -12,6 +12,7 @@ await build({
                export { distributionCentreSpec } from './examples/scenarios/distribution-centre.ts';
                export { fulfilmentCentreSpec } from './examples/scenarios/fulfilment-centre.ts';
                export { scenarioJsonSchema } from './src/scenario/schema.ts';
+               export { describeScenarioSchema } from './src/scenario/schema-help.ts';
                export { cinemaJsonSchema } from './src/cinema/schema.ts';
                export { operationsJsonSchema } from './src/operations/schema.ts';
                export { capacityCurveJsonSchema } from './src/network/schema.ts';
@@ -37,7 +38,7 @@ await build({
   outfile: out,
   logLevel: 'error',
 });
-const { goodsToPersonSpec, distributionCentreSpec, fulfilmentCentreSpec, scenarioJsonSchema, cinemaJsonSchema, operationsJsonSchema, composeJsonSchema, sdJsonSchema, capacityCurveJsonSchema, controllerStatesJsonSchema, controllerMapJsonSchema, bridgeMapJsonSchema, armJsonSchema, bundleJsonSchema, wmsEventsJsonSchema, wmsMapJsonSchema, camerasJsonSchema, emulatorTestsJsonSchema, cosimModelJsonSchema, filmCentreSpec, filmCentreScript, splatAlignmentJsonSchema, makeSplatAlignment, pickedPairs, HALL_CROP } = await import(pathToFileURL(out).href);
+const { goodsToPersonSpec, distributionCentreSpec, fulfilmentCentreSpec, scenarioJsonSchema, describeScenarioSchema, cinemaJsonSchema, operationsJsonSchema, composeJsonSchema, sdJsonSchema, capacityCurveJsonSchema, controllerStatesJsonSchema, controllerMapJsonSchema, bridgeMapJsonSchema, armJsonSchema, bundleJsonSchema, wmsEventsJsonSchema, wmsMapJsonSchema, camerasJsonSchema, emulatorTestsJsonSchema, cosimModelJsonSchema, filmCentreSpec, filmCentreScript, splatAlignmentJsonSchema, makeSplatAlignment, pickedPairs, HALL_CROP } = await import(pathToFileURL(out).href);
 const schemaRef = '../../schema/scenario-v1.json';
 const write = (file, spec) => writeFileSync(join(root, file), `${JSON.stringify({ $schema: schemaRef, ...spec }, null, 2)}\n`);
 
@@ -64,7 +65,8 @@ write('examples/scenarios/distribution-centre-failures.json', {
   name: 'Distribution centre, with failures',
 });
 write('examples/scenarios/fulfilment-centre.json', fulfilmentCentreSpec());
-writeFileSync(join(root, 'schema/scenario-v1.json'), `${JSON.stringify(scenarioJsonSchema, null, 2)}\n`);
+// With the descriptions (units, defaults) that the MCP scenario_schema tool and `openflow3d schema` give too.
+writeFileSync(join(root, 'schema/scenario-v1.json'), `${JSON.stringify(describeScenarioSchema(scenarioJsonSchema), null, 2)}\n`);
 // The cinema demo: its scenario, and the film of it (docs/cinema.md).
 write('examples/cinema/distribution-centre.json', filmCentreSpec());
 writeFileSync(join(root, 'examples/cinema/distribution-centre-film.json'), `${JSON.stringify({ $schema: '../../schema/cinema-v1.json', ...filmCentreScript() }, null, 2)}\n`);

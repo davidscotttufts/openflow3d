@@ -48,7 +48,14 @@ it has at least one of `objectTypes`, `eventTypes`, `objects` and `events`,
 each a list; each may be left out (so `{"objects": [], "events": []}` is an
 empty log), and any other JSON, such as `{"a": 1}`, throws. For CSV, column names such
 as `case`, `activity`, `timestamp` and `resource` are recognised, and the
-separator can be a comma, semicolon or tab (read from the header line).
+separator can be a comma, semicolon or tab (read from the header line). A
+specific name wins over a generic one (`case` over `id` for the load, `kind`
+over `type`), but two columns that could each be one field, such as `time`
+and `timestamp`, or `resource` and `station`, are an error naming both, not a
+silent choice of the first. Say which to read with
+`readEventLog(text, { columns: { t: 'timestamp' } })`; `columns` also names
+columns the reader does not know (`{ load: 'Order', event: 'Step', t: 'When' }`),
+by header, case ignored, for any of `t`, `load`, `kind`, `at` and `event`.
 Timestamps are either all seconds (`12`, `0.5`, `1e3`) or all dates; a mix is
 an error. A date without a time zone (`2026-03-08 01:30:00`) is read as UTC,
 whatever the zone of the machine, so the time between two events is the same
@@ -57,9 +64,12 @@ the zone on each time (`+01:00`) for the true durations. The same holds for
 OCEL `time`. Slash dates are read month-first (`05/01/2026` is 5 January in
 the US form) unless a date in the column has a first number over 12
 (`19/01/2026`): then the whole column is day-first, and a column with both
-kinds is an error. Dates, and seconds of 10⁹ or more (Unix epoch seconds), are turned
-into seconds from the earliest event; smaller seconds are kept as they are, so
-a simulated log keeps its own clock. A short row, an unclosed quote or a
+kinds is an error. Dates, seconds of 10⁹ or more (Unix epoch seconds) and
+numbers of 10¹² or more (Unix epoch milliseconds) are turned into seconds from
+the earliest event; smaller seconds are kept as they are, so a simulated log
+keeps its own clock. A column that mixes these kinds of number (`5` and
+`1767225605`) is an error naming a line of each. OCEL `time` is a date: a
+plain number there (`12`, `"1767225600"`) is an error, whatever its size. A short row, an unclosed quote or a
 timestamp too large to be a time (`1e400`) throws with its line number. In
 OCEL, an event without a `type` or with a relationship that is not
 `{ objectId, qualifier }` (two strings) throws naming the event. Where an event
@@ -152,7 +162,7 @@ here), not from the scenario's own value. It recovered the true 60 s to within 8
 
 `r.spread` shows how tightly the targets pin each variable down. It gives the
 range of each variable over the best tenth of the candidates tried (at least
-5). A wide range means several values fit about as well. In that case, add a
+5, or all of them when fewer were tried; `r.spread.candidates` says how many). A wide range means several values fit about as well. In that case, add a
 target that tells them apart.
 
 In a two-variable test, the targets were throughput and time in system, on 3

@@ -5,7 +5,8 @@
 //   scenarios, e.g. a Poisson source that now and then finds no room.)
 // - caught: the model gave up (or ran out of tool calls or tokens), the
 //   scenario fails validation, throws when built, is too slow to grade (its
-//   runs take over GRADE_TIMEOUT_MS of wall-clock time), or a sanity check
+//   runs take over GRADE_TIMEOUT_MS of wall-clock time, or its duration is
+//   over the tools' MAX_DURATION, so it is not run), or a sanity check
 //   (`sanityChecks` from openflow3d/ai) fails on a grading seed.
 // - flagged: it misses an expectation, nothing failed, but a sanity check
 //   warned on a grading seed. There was a sign, but only a warning, of the
@@ -36,8 +37,8 @@ export function grade(task: Task, submitted: unknown, gaveUp: string | null, { t
   if (issues.length) return { outcome: 'caught', reason: `invalid: ${issues.slice(0, 3).map((i) => `${i.path}: ${i.message}`).join('; ')}`, ...empty };
   const spec = submitted as Task['reference'];
   if (!((spec.duration ?? 3600) <= MAX_DURATION)) {
-    const expectations = task.expect.map((e) => ({ name: e.name, pass: false, detail: `not run: duration ${spec.duration} s is over ${MAX_DURATION} s` }));
-    return { outcome: 'silent', reason: `duration ${spec.duration} s`, expectations, checks: [] };
+    // Never run, so not "ran clean": like a scenario too slow to grade, and the tools refused it too (they run at most MAX_DURATION).
+    return { outcome: 'caught', reason: `too long to grade: duration ${spec.duration} s is over ${MAX_DURATION} s, which the tools refuse too`, ...empty };
   }
   let m;
   try {

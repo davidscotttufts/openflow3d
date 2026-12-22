@@ -2,12 +2,19 @@
 // Usage: node scripts/real-data/footwear.mjs <openflow3d root> <folder with the CSVs> <out.json> [waves sampled, default 1500]
 // Reads Customer_Order.csv, Picking_Wave.csv, Storage_Location.csv, Support_Points_Navigation.csv and the four
 // *_Storage.csv files. Needs a build (npm run build). Writes every figure the docs quote to out.json.
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { fitRow, timed } from './common.mjs';
 
 const [root, dir, outPath, sampleArg] = process.argv.slice(2);
 if (!root || !dir || !outPath) throw new Error('usage: footwear.mjs <openflow3d root> <data folder> <out.json> [waves sampled]');
+// The data is not in the repository: say what to download rather than fail with a stack trace on the first file.
+const NEEDED = ['Customer_Order.csv', 'Picking_Wave.csv', 'Storage_Location.csv', 'Support_Points_Navigation.csv', 'Class_Based_Storage.csv', 'Dedicated_Storage.csv', 'Hybrid_Storage.csv', 'Random_Storage.csv'];
+const absent = NEEDED.filter((f) => !existsSync(`${dir}/${f}`));
+if (absent.length) {
+  console.error(`footwear.mjs: ${dir} lacks ${absent.join(', ')}. Download the dataset from Mendeley Data (DOI 10.17632/pf2w725pw3.1, "Download All") and unzip its CSV files into that folder; see docs/real-data.md.`);
+  process.exit(1);
+}
 const D = await import(pathToFileURL(`${root}/dist/data/index.js`).href);
 const O = await import(pathToFileURL(`${root}/dist/operations/index.js`).href);
 const out = { notes: [] };

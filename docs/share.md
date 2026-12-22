@@ -75,7 +75,7 @@ followButton.onclick = () => session.follow();
 bringButton.onclick = () => session.bringEveryoneHere();
 ```
 
-Use a `Timeline` source (`scenarioTimeline`), so a viewer can seek backward as well as forward. Drive the clock through the session (`play`, `pause`, `seek`, `setSpeed`); `attachView` also turns the view's own play, pause and speed changes into shared commands. A seek made on the view alone is undone by the shared clock.
+Use a `Timeline` source (`scenarioTimeline`), so a viewer can seek backward as well as forward. Drive the clock through the session (`play`, `pause`, `seek`, `setSpeed`, 0 to 100000; at 0 the clock stays still while it is playing, as a view at speed 0 does); `attachView` also turns the view's own play, pause and speed changes into shared commands. A seek made on the view alone is undone by the shared clock.
 
 `examples/browser/share.html` opens the same scene in two frames that share their state over a `BroadcastChannel`; open it again in another tab, or `share.html?viewer=Cleo` on its own, for a third viewer. Serve it over http (the docs site has it as `share.html`).
 

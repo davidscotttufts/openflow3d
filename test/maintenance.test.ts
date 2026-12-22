@@ -29,6 +29,9 @@ describe('maintenanceCalendar', () => {
     expect(of(5)).toEqual([['1', 0, 86_400], ['0', 3600, 5400]]);
     expect(of(6)).toEqual([]);
     expect(days[1]!.changes[3]).toEqual({ out: 'forklifts/vehicle/2', from: 3600, to: 5400 });
+    // Vehicle 1 is in the workshop all of day 5: its daily check that day isn't listed (nor done).
+    expect(days[5]!.out.filter((o) => o.reason === 'check').map((o) => o.what)).toEqual(['forklifts/vehicle/0', 'forklifts/vehicle/2']);
+    expect(days[4]!.out.filter((o) => o.reason === 'check')).toHaveLength(3);
   }, 60_000);
 
   it('finds the days that leave too few, and a run of such a day agrees', async () => {

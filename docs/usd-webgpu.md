@@ -127,7 +127,8 @@ number, 0 to 12, default 6, or `'full'` for exact round-trip values),
 `renderers` and `theme` as `FlowView` takes them. A misspelt option is an error
 that names the likely one. The source is a scenario object or a `Timeline`
 (which is left at the last frame). `estimateAnimatedUSD` runs the same frames
-without keeping the text and gives the size within a few percent, and whether
+without keeping the text and gives the size, erring high (in tests 6% to 15%
+over, most for short or small stages), and whether
 it is over `maxBytes`. The export itself counts as it goes and stops with a
 `RangeError` once the file would clearly pass `maxBytes` (saying at which frame
 and, when it can tell, about how large the whole file would be); the finished

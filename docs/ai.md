@@ -4,8 +4,11 @@ openflow3d ships an [MCP](https://modelcontextprotocol.io) server, so an AI
 assistant (Claude Code, Claude Desktop, Copilot, Cursor and others) can write,
 check, run and size scenarios for you:
 
-The full tool set below is in openflow3d 1.0.0-rc.8, on npm (`openflow3d@next` is always
-the newest release candidate):
+The tools below are in openflow3d 1.0.0-rc.8, on npm (`openflow3d@next` is always
+the newest release candidate), except the seven marked *(next release)*:
+`energy_report`, `delay_impact`, `compose_scenario`, `merge_scenarios`,
+`capacity_curve`, `camera_coverage` and `stock_scan` are on GitHub `main` only
+until the next release:
 
 ```sh
 claude mcp add openflow3d -- npx -y -p openflow3d@next openflow3d-mcp
@@ -13,18 +16,18 @@ claude mcp add openflow3d -- npx -y -p openflow3d@next openflow3d-mcp
 
 For other clients, the command is `npx -y -p openflow3d@next openflow3d-mcp`
 (stdio transport). From a clone of GitHub `main` (`npm ci && npm run build`), it
-is `node /path/to/openflow3d/bin/openflow3d-mcp.mjs`; changes since rc.8 are under
-"Unreleased" in the [CHANGELOG](../CHANGELOG.md).
+is `node /path/to/openflow3d/bin/openflow3d-mcp.mjs`, with every tool below; changes
+since rc.8 are under "Unreleased" in the [CHANGELOG](../CHANGELOG.md).
 
 | Tool | What it does |
 |---|---|
-| `scenario_schema` | The scenario JSON Schema, to write scenarios from |
+| `scenario_schema` | The scenario JSON Schema, to write scenarios from. On `main` (next release), every property has a description with its unit and default (seconds, metres, m/s, degrees from +x toward +z) |
 | `validate_scenario` | Problems with exact JSON paths and "did you mean" hints |
 | `run_scenario` | KPIs, every counter, and the busiest parts, measured after an optional warm-up |
 | `compare_scenarios` | Variants on the same seed and duration (the call's, else the first variant's), with % changes against the first. The result gives the `seed`, `duration`, `warmup` and `streams` used (`streams` by variant name when they differ), and `warnings` names each variant whose own `seed` or `duration` was not used |
 | `capacity_sweep` | Throughput at a range of demand rates and seeds: the knee, the capacity and the binding resource. Throughput is a counter of finished work (`orders.completed` by default); a counter of what arrives, such as `orders.created`, follows demand whether or not the system keeps up, so the result then carries a `warning` |
-| `check_scenario` | Sanity checks on a run: loads conserved, Little's law, no growing backlog (loads in the system, open orders, waiting crew tasks, trucks in the yard), no dropped arrivals, utilisation and KPIs in range (and some defined), every load destination reachable (also on single-exit tracks), a time step fine for the process times and speeds, no overloaded or unused station, fed stations at their track's end, every sink reached (except a sink fed only by a sorter's reject chute, which stays empty when nothing is rejected), no station that removes the loads it finishes for want of an output, and no fleet whose vehicles keep waiting for lanes held by others (at least 0.4 waits per move) |
-| `explain_bottleneck` | What limits throughput: utilisation, shifting-bottleneck shares, and the next constraint, in a sentence. A station with several servers counts by the share of its capacity in use, not by "any server busy", so an 8-server station a third used is not named over a full single server. `keepingUp` is false when a backlog grows or arrivals are dropped (the same checks as `check_scenario`), or more orders are open at the end than were completed; then it never says throughput is set by demand, and points to release rules, WIP caps or blocking instead |
+| `check_scenario` | Sanity checks on a run: loads conserved, Little's law, no growing backlog (loads in the system, open orders, waiting crew tasks, trucks in the yard), no dropped arrivals, utilisation and KPIs in range (and some defined), every load destination reachable (also on single-exit tracks), a time step fine for the process times and speeds, no overloaded or unused station, fed stations at their track's end and output tracks starting at their station, aisle or dock, every sink reached (except a sink fed only by a sorter's reject chute, which stays empty when nothing is rejected), no station that removes the loads it finishes for want of an output, and no fleet whose vehicles keep waiting for lanes held by others (at least 0.4 waits per move) |
+| `explain_bottleneck` | What limits throughput: utilisation, shifting-bottleneck shares, and the next constraint, in a sentence. A station with several servers counts by the share of its capacity in use, not by "any server busy", so an 8-server station a third used is not named over a full single server. `keepingUp` is false when a backlog grows or arrivals are dropped (the same checks as `check_scenario`), or more than 10 orders are open at the end and more are open than were completed; then it never says throughput is set by demand, and points to release rules, WIP caps or blocking instead |
 | `kpi_series` | KPIs and loads in the system over time, one row per interval (`every` seconds, at least the duration / 500, so at most 500 rows, and at most the duration; an `every` outside that is an error naming the bound). The last row is always the end of the run, also when `every` does not divide the duration |
 | `diff_scenarios` | What changed between two valid scenarios, as JSON paths (nodes, demand and failures matched by id; a change of their order, which can change results, is reported with `order: true`) |
 | `sweep_parameters` | Scenario variants from decision variables, all over the same seeds, with confidence intervals (a candidate for an `int` variable must be a whole number: 1.5 is an error, not rounded) |
@@ -38,13 +41,13 @@ is `node /path/to/openflow3d/bin/openflow3d-mcp.mjs`; changes since rc.8 are und
 | `list_equipment` | OpenEBF equipment records in a library (default: the generic library of planning estimates), by class, in summary or in full (see [equipment-records.md](equipment-records.md)) |
 | `apply_equipment` | Set scenario nodes from equipment records and return the new scenario, with the records noted for `prove_scenario` and pages |
 | `size_line` | How many stations a line needs for a demand and a process time, with the scenario, its proof and the answer in plain sentences (see [sizing.md](sizing.md)) |
-| `energy_report` | The electricity a run uses and its CO₂: kWh by kind and by equipment, per load and per order line, a power curve with its peak, the share used while nothing was done, kg CO₂ and cost from a grid carbon intensity and price (one figure or 24 by hour). Without `energy` figures it uses generic defaults and says which (`defaults`, `note`): assumptions to replace. Changes no result (see [energy.md](energy.md)) |
-| `delay_impact` | What a late truck does, before it happens: the site as it is and with one booked truck `delay` seconds late (or coming at `arrives`), in pairs of runs with the same luck. A plain-language `summary`, each door's time with a truck at it and the trucks that waited, work waits by crew and fleet, orders that slip, every later departure with its chance of leaving late, which truck held up which, and the smallest change tried that brings the schedule back (see [operations.md](operations.md#a-truck-running-late)). Needs an operations file |
-| `compose_scenario` | One ordinary scenario from a site file: fragments with named ports, placed (`at`, `rotate`) under their own id prefix and joined port to port (`site` inline, or `sitePath`, its fragment files read beside it). Errors name the problem: an unknown fragment or port, ports that don't meet, ids used twice, fragments in a loop (see [compose.md](compose.md)). Experimental |
-| `merge_scenarios` | A three-way merge of two edits of one scenario (`base`, `ours`, `theirs`, each a scenario or `{ path }`), by id and field by field. Every conflict comes back with its path and the three values; without `prefer` a merge with conflicts has no `merged` scenario. `issues` is what the validator finds in the merged one (see [compose.md](compose.md)). Experimental |
-| `capacity_curve` | The building's capacity curve for network planning: at each offered volume × staffing level (× shift pattern), over the seeds with 95% intervals, throughput, service level within `targetTime`, lead time (mean and 95th percentile), the busiest resource, paid labour hours and, with `costs` (inputs, said so in `note`), cost per unit; each level's knee and the envelope (the fewest people that keep up and meet service), as the facility capacity file (see [network.md](network.md)) |
-| `camera_coverage` | What the site's cameras see, from a cameras file beside the scenario (`cameras` or `camerasPath`): the share of each zone's open floor seen once and twice, the largest blind spots, the floor each camera sees, which cameras see a piece of equipment (`equipment`), and whether every lift, shuttle, vehicle or node is seen by `atLeast` cameras (`group`). Sensitive cameras (security cameras by default) are left out unless the server is started with `OPENFLOW3D_MCP_SENSITIVE_CAMERAS=1`; `sensitiveLeftOut` says how many (see [cameras.md](cameras.md#coverage)) |
-| `stock_scan` | An inventory scan export (scanning robot, drone, RFID portal or handheld count; CSV or JSON text) against the book stock, place by place: counts of each status, location, item and unit accuracy, the places to look at most serious first, and the rows not used with their lines. The book is the simulated site's stock at `now`, or `book`, a warehouse system's export; `map` says the columns and the location pattern (see [stock-scan.md](stock-scan.md)) |
+| `energy_report` *(next release)* | The electricity a run uses and its CO₂: kWh by kind and by equipment, per load and per order line, a power curve with its peak, the share used while nothing was done, kg CO₂ and cost from a grid carbon intensity and price (one figure or 24 by hour). Without `energy` figures it uses generic defaults and says which (`defaults`, `note`): assumptions to replace. Changes no result (see [energy.md](energy.md)) |
+| `delay_impact` *(next release)* | What a late truck does, before it happens: the site as it is and with one booked truck `delay` seconds late (or coming at `arrives`), in pairs of runs with the same luck. A plain-language `summary`, each door's time with a truck at it and the trucks that waited, work waits by crew and fleet, orders that slip, every later departure with its chance of leaving late, which truck held up which, and the smallest change tried that brings the schedule back (see [operations.md](operations.md#a-truck-running-late)). Needs an operations file |
+| `compose_scenario` *(next release)* | One ordinary scenario from a site file: fragments with named ports, placed (`at`, `rotate`) under their own id prefix and joined port to port (`site` inline, or `sitePath`, its fragment files read beside it). Errors name the problem: an unknown fragment or port, ports that don't meet, ids used twice, fragments in a loop (see [compose.md](compose.md)). Experimental |
+| `merge_scenarios` *(next release)* | A three-way merge of two edits of one scenario (`base`, `ours`, `theirs`, each a scenario or `{ path }`), by id and field by field. Every conflict comes back with its path and the three values; without `prefer` a merge with conflicts has no `merged` scenario. `issues` is what the validator finds in the merged one (see [compose.md](compose.md)). Experimental |
+| `capacity_curve` *(next release)* | The building's capacity curve for network planning: at each offered volume × staffing level (× shift pattern), over the seeds with 95% intervals, throughput, service level within `targetTime`, lead time (mean and 95th percentile), the busiest resource, paid labour hours and, with `costs` (inputs, said so in `note`), cost per unit; each level's knee and the envelope (the fewest people that keep up and meet service), as the facility capacity file (see [network.md](network.md)) |
+| `camera_coverage` *(next release)* | What the site's cameras see, from a cameras file beside the scenario (`cameras` or `camerasPath`): the share of each zone's open floor seen once and twice, the largest blind spots, the floor each camera sees, which cameras see a piece of equipment (`equipment`), and whether every lift, shuttle, vehicle or node is seen by `atLeast` cameras (`group`). Sensitive cameras (security cameras by default) are left out unless the server is started with `OPENFLOW3D_MCP_SENSITIVE_CAMERAS=1`; `sensitiveLeftOut` says how many (see [cameras.md](cameras.md#coverage)) |
+| `stock_scan` *(next release)* | An inventory scan export (scanning robot, drone, RFID portal or handheld count; CSV or JSON text) against the book stock, place by place: counts of each status, location, item and unit accuracy, the places to look at most serious first, and the rows not used with their lines. The book is the simulated site's stock at `now`, or `book`, a warehouse system's export; `map` says the columns and the location pattern (see [stock-scan.md](stock-scan.md)) |
 
 **How the site is run.** The tools that run a scenario, and each variant of
 `compare_scenarios`, take an [operations file](operations.md) beside it, as
@@ -342,7 +345,7 @@ attempt ends in one of four outcomes:
 | Outcome | Meaning |
 |---|---|
 | `correct` | Valid, no sanity check fails, every expectation met. |
-| `caught` | The problem showed: the scenario failed validation or threw, its three runs took over 120 s of wall-clock time to grade, a sanity check failed, or the model gave up. |
+| `caught` | The problem showed: the scenario failed validation or threw, its three runs took over 120 s of wall-clock time to grade, its duration is over the 2 days the tools run (it is not run), a sanity check failed, or the model gave up. |
 | `flagged` | Missed an expectation; nothing failed, but a sanity check warned (for example, arrivals turned away). Correct scenarios raise such warnings too, so this is counted apart from `caught`. |
 | `silent` | Valid, ran clean (no sanity check failed or warned), but missed an expectation. The numbers are wrong and nothing says so. This is the dangerous case. |
 
@@ -393,11 +396,14 @@ npm run bench:agents -- --provider anthropic --tasks all --tries 3 --max-usd 10
   stops: no new attempt starts, and an attempt under way goes on while its
   requests fit. An attempt cut short is not graded, but its cost is counted:
   the reported cost is everything spent, and `summary.unfinished` lists the
-  attempts cut short.
+  attempts cut short. If the run stops before any attempt finishes, it writes
+  no results and exits with 1.
 - Refusals are not retried on another model, so every answer comes from the
   model being measured.
 - Other options: `--tasks <id>,<category>`, `--concurrency` (default 4),
-  `--tool-cap`, and `--list` to print the tasks.
+  `--tool-cap`, `--price input,output[,cacheRead,cacheWrite]` (US$ per million
+  tokens, with `--provider anthropic` only), and `--list` to print the tasks
+  (those of `--tasks`, if given).
 - An unknown option (`--maxusd` for `--max-usd`) or a `--tasks` entry that
   names no task or category is an error before any run, so a typo never
   runs with the default budget or drops a task.
@@ -449,6 +455,56 @@ Changes to what every user sees, not only the benchmark:
 model calls. The first run's scenarios are in
 `test/fixtures/agents-bench/round1`, with their outcomes then in
 `outcomes.json` (`--was`).
+
+### Round 2 changes
+
+The second run (1.0.0-rc.8, Sonnet 5.5 and Haiku 5.5, 30 attempts each)
+had 3 attempts that ran clean but missed an expectation. One was the
+benchmark's fault: a busy floor too close to theory. Two were real mistakes
+that the library saw but did not report. Round 2 fixes the band, reports
+those mistakes, and adds help text to the schema for the two layout mistakes
+behind most flagged attempts.
+
+| Task | Change | Why |
+|---|---|---|
+| `shared-crew` | The per-person busy floor goes from 0.35 to 0.30. A new check, mean crew work per tote, is the people's busy time over the run divided by the totes processed at crew stations, and must be 43–48 s. | A person's busy share is station work only (walking is not counted), so it moves with the arrivals drawn: 120 in 2 h is Poisson, so the mean of 3 seeds has a 5.3% sd. Theory is 0.375, and 0.35 was 1.3 sd below it, so a correct scenario whose sources drew 111 arrivals missed it. 0.30 is 3.8 sd below. Work per tote is 45 s whatever the arrivals, so it catches 30 s or 60 s of work. At 60 s each person is 0.5 busy, which the busy band alone lets through. |
+
+Changes to what every user sees, not only the benchmark:
+
+- A new sanity check, **fleet lockups**, warns when a fleet's vehicles locked
+  up (`<fleet>.deadlocks` above 0: none got closer to its goal for
+  `deadlockAfter` seconds). It names the usual cause, lanes used both ways, and
+  the fix, a loop of one-way lanes. Locked-up vehicles count as busy and
+  queue rather than wait once per move, so "fleet traffic" can stay quiet.
+  Two loops of two-way lanes from the run locked up 3 times on one seed, and 6
+  to 9 times on every seed. Made one-way, both grade correct. The check stays
+  quiet on every benchmark reference (grading seeds 1–3) and on every bundled
+  example and cookbook scenario (seed 1). It only reads the run.
+- `run_scenario` and `check_scenario`, in the MCP server and the in-page
+  assistant, now return the warnings a run raises (`sim.warnings`, such as a
+  fleet that locked up), not only the build-time ones. `run_scenario` adds
+  them to `warnings`. `check_scenario` adds one `run warning` entry per
+  message. A model that built the locking-up loops never saw the
+  warning before.
+- The scenario schema says more. Where a track ends, a load waits for the exit
+  its destination needs and holds up every load behind it, even when another
+  exit is free. To share work between stations, give each station its own
+  short spur. This text is in the track's `mergePolicy` description, the
+  track's junction help, because a new `description` on `exits` would change a
+  public signature. A fleet's lanes are two-way unless marked
+  `[from, to, "one-way"]`. For vehicles that pass each other, use a loop of
+  one-way lanes. The plain schema the models get stays under the
+  40,000-character tool-result limit (39,755 characters).
+
+Not changed: a "blocked divert" counter (time a track's head load waits for
+a full exit while another exit could take it) would name head-of-line
+blocking directly. It needs a new counter in the core track, which changes
+every run's counters, so it waits until after 1.0. The runs it would name are
+already flagged by "arrivals turned away" or the time-in-system ceiling.
+
+The second run's attempts that were not correct are in
+`test/fixtures/agents-bench/round2`, with their outcomes then in
+`outcomes.json`.
 
 ## In a page, with your own model
 

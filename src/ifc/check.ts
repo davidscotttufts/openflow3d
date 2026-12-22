@@ -3,8 +3,10 @@
 // not at a dock door. The issues have the layout editor's shape (path,
 // message, node id, field, severity), so they can be listed with its own.
 import { assertKnownKeys } from '../core/keys.js';
+import { Path } from '../core/path.js';
+import type { Vec3 } from '../core/math.js';
 import { footprint, corners, tracePath } from '../editor/geometry.js';
-import type { ScenarioSpec } from '../scenario/spec.js';
+import type { PathSpec, ScenarioSpec } from '../scenario/spec.js';
 import { assertScenario } from '../scenario/validate.js';
 import { insidePolygon, type Pt } from './outline.js';
 import type { BuildingObstacle, BuildingPlan } from './read.js';
@@ -62,6 +64,29 @@ function polygonsMeet(p: readonly Pt[], q: readonly Pt[]): boolean {
   return false;
 }
 
+/** The points of a scenario path in 3D (x, height, z), or null for a path that cannot be built. */
+function pathPoints(path: PathSpec | undefined): readonly Vec3[] | null {
+  if (!path || !Array.isArray(path.start) || !Array.isArray(path.segments) || !path.segments.length || !tracePath(path)) return null;
+  const [x, y, z] = path.start;
+  const b = Path.from({ x, y, z }, path.heading ?? 0);
+  for (const seg of path.segments) {
+    if ('straight' in seg) b.straight(seg.straight);
+    else if ('arc' in seg) b.arc(seg.arc[0], seg.arc[1], seg.arc[2] ?? 0);
+    else if ('climb' in seg) b.climb(seg.climb[0], seg.climb[1]);
+    else b.to({ x: seg.to[0], y: seg.to[1], z: seg.to[2] });
+  }
+  return b.build().points;
+}
+
+/** The part [s0, s1] of 0..1 where a height going linearly from y0 to y1 is within [lo, hi], or null. */
+function within(y0: number, y1: number, lo: number, hi: number): [number, number] | null {
+  if (y0 === y1) return y0 >= lo && y0 <= hi ? [0, 1] : null;
+  const at = (y: number) => (y - y0) / (y1 - y0);
+  const s0 = Math.max(0, Math.min(at(lo), at(hi)));
+  const s1 = Math.min(1, Math.max(at(lo), at(hi)));
+  return s0 <= s1 ? [s0, s1] : null;
+}
+
 const label = (o: BuildingObstacle) => `${o.kind} ${o.name ? `"${o.name}" ` : ''}(${o.id})`;
 const at = (p: Pt) => `(${p[0].toFixed(2)}, ${p[1].toFixed(2)})`;
 
@@ -94,12 +119,22 @@ export function buildingIssues(scenario: ScenarioSpec, building: BuildingPlan, o
   const atHeight = (y0: number, y1: number) => building.obstacles.filter((o) => o.bottom <= y1 && o.top >= y0);
   spec.nodes.forEach((n, i) => {
     if (n.type === 'track' || n.type === 'sorter') {
-      const t = tracePath(n.path);
-      if (!t) return;
-      const pts = t.points.map((p) => plan(p[0], p[1]));
-      for (const o of atHeight(t.y - 0.1, t.y + 0.1)) {
+      const pts3 = pathPoints(n.path);
+      if (!pts3) return;
+      // Along its whole height profile: a conveyor that climbs over a rack clears it,
+      // one that drops into it does not. Each straight piece is cut to the part
+      // within 0.1 m of the obstacle's height before it is tested in plan.
+      for (const o of building.obstacles) {
         let hit: Pt | null = null;
-        for (let k = 1; k < pts.length && !hit; k++) for (const poly of o.outlines) if ((hit = segmentHits(pts[k - 1]!, pts[k]!, poly))) break;
+        for (let k = 1; k < pts3.length && !hit; k++) {
+          const a = pts3[k - 1]!;
+          const b = pts3[k]!;
+          const span = within(a.y, b.y, o.bottom - 0.1, o.top + 0.1);
+          if (!span) continue;
+          const pa = plan(a.x + (b.x - a.x) * span[0], a.z + (b.z - a.z) * span[0]);
+          const pb = plan(a.x + (b.x - a.x) * span[1], a.z + (b.z - a.z) * span[1]);
+          for (const poly of o.outlines) if ((hit = segmentHits(pa, pb, poly))) break;
+        }
         if (hit) out.push({ path: `nodes[${i}].path`, message: `runs through ${label(o)} near ${at(hit)}`, id: n.id, field: 'path', severity: 'warning' });
       }
       return;

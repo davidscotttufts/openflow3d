@@ -1,0 +1,188 @@
+{
+ "version": 1,
+ "name": "Shared crew two stations",
+ "seed": 1,
+ "duration": 7200,
+ "nodes": [
+  {
+   "type": "source",
+   "id": "src1",
+   "output": "in1",
+   "interval": {
+    "exp": 120
+   }
+  },
+  {
+   "type": "source",
+   "id": "src2",
+   "output": "in2",
+   "interval": {
+    "exp": 120
+   }
+  },
+  {
+   "type": "track",
+   "id": "in1",
+   "path": {
+    "start": [
+     0,
+     0,
+     -5
+    ],
+    "segments": [
+     {
+      "to": [
+       0,
+       0,
+       0
+      ]
+     }
+    ]
+   },
+   "exits": [
+    "s1"
+   ]
+  },
+  {
+   "type": "track",
+   "id": "in2",
+   "path": {
+    "start": [
+     10,
+     0,
+     -5
+    ],
+    "segments": [
+     {
+      "to": [
+       10,
+       0,
+       0
+      ]
+     }
+    ]
+   },
+   "exits": [
+    "s2"
+   ]
+  },
+  {
+   "type": "crew",
+   "id": "crew",
+   "home": [
+    5,
+    0,
+    2
+   ],
+   "size": 2
+  },
+  {
+   "type": "station",
+   "id": "s1",
+   "position": [
+    0,
+    0,
+    0
+   ],
+   "processTime": 45,
+   "crew": "crew",
+   "output": "out1"
+  },
+  {
+   "type": "station",
+   "id": "s2",
+   "position": [
+    10,
+    0,
+    0
+   ],
+   "processTime": 45,
+   "crew": "crew",
+   "output": "out2"
+  },
+  {
+   "type": "track",
+   "id": "out1",
+   "path": {
+    "start": [
+     0,
+     0,
+     1
+    ],
+    "segments": [
+     {
+      "to": [
+       5,
+       0,
+       4
+      ]
+     }
+    ]
+   },
+   "exits": [
+    "out"
+   ]
+  },
+  {
+   "type": "track",
+   "id": "out2",
+   "path": {
+    "start": [
+     10,
+     0,
+     1
+    ],
+    "segments": [
+     {
+      "to": [
+       5,
+       0,
+       4
+      ]
+     }
+    ]
+   },
+   "exits": [
+    "out"
+   ]
+  },
+  {
+   "type": "track",
+   "id": "out",
+   "path": {
+    "start": [
+     5,
+     0,
+     4
+    ],
+    "segments": [
+     {
+      "to": [
+       5,
+       0,
+       8
+      ]
+     }
+    ]
+   },
+   "exits": [
+    "done"
+   ]
+  },
+  {
+   "type": "sink",
+   "id": "done",
+   "position": [
+    5,
+    0,
+    8
+   ]
+  }
+ ],
+ "kpis": [
+  {
+   "name": "throughput",
+   "count": "done.consumed"
+  }
+ ]
+}

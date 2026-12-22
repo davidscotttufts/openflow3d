@@ -203,6 +203,9 @@ describe('flowSankey', () => {
     expect(() => flowSankey(dcRun, { groupBy: 'type' as any })).toThrow(/groupBy must be 'node', 'kind' or 'zone'/);
     expect(() => flowSankey(dcRun, { from: 100, to: 50 })).toThrow(/to \(50\) must be after from \(100\)/);
     expect(() => flowSankey(dcRun, { threshold: -1 })).toThrow(/threshold must be/);
+    // Boxes wider than the drawing would stand at negative x.
+    expect(() => sankeyLayout(flowSankey(dcRun), { nodeWidth: 1000 })).toThrow(/nodeWidth \(1000\) must be at most width \(600\)/);
+    expect(sankeyLayout(flowSankey(dcRun), { nodeWidth: 600 }).nodes.every((n) => n.x0 >= 0)).toBe(true);
     expect(() => flowSankey(dcRun, { loadKinds: 'tote' as any })).toThrow(/loadKinds must be a list of strings/);
     expect(() => flowSankey(dcRun, { exits: ['gone'] })).toThrow(/exits is for event logs/);
     expect(() => flowSankey([{ t: NaN, load: '1', kind: 'x', at: 'a', event: 'e' }])).toThrow(/events\[0\]/);

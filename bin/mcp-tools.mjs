@@ -34,6 +34,7 @@ import { SiteEnv } from '../dist/operations/site-env.js';
 import { optimizeSite, sweepSite } from '../dist/operations/sweep-site.js';
 import { delayImpact } from '../dist/operations/delay-impact.js';
 import { operationsJsonSchema } from '../dist/operations/schema.js';
+import { describeScenarioSchema } from '../dist/scenario/schema-help.js';
 import { validateOperations } from '../dist/operations/validate.js';
 import { checkStockScan } from '../dist/operations/stock-scan.js';
 import { LINK_LIMITS, LinkError, sceneLink } from '../dist/standalone/link.js';
@@ -145,6 +146,9 @@ const streamsArg = {
   },
 };
 
+/** The scenario schema with its descriptions (units, defaults), made once. */
+let describedScenarioSchema;
+
 export const TOOLS = [
   {
     name: 'scenario_schema',
@@ -158,7 +162,7 @@ export const TOOLS = [
   },
   {
     name: 'run_scenario',
-    description: "Run a scenario headless and return its KPIs, every counter, and the busiest parts (utilisation over the measured period). Deterministic.",
+    description: "Run a scenario headless and return its KPIs, every counter, and the busiest parts (utilisation over the measured period), with `warnings` from building and running it. Deterministic.",
     inputSchema: { type: 'object', properties: { ...scenarioArg, ...operationsArg, ...runArgs, ...streamsArg, top: { type: 'integer', description: 'How many of the busiest parts to list. Default 8.' } } },
   },
   {
@@ -221,13 +225,13 @@ export const TOOLS = [
   {
     name: 'check_scenario',
     description:
-      "Run a scenario from time 0 and apply sanity checks: loads conserved, Little's law (load-seconds in the system match the loads' times), keeping up (no growing backlog of loads, open orders, waiting crew tasks or trucks in the yard), no dropped arrivals, utilisation within 0–100%, finite KPIs, every sink reached, no station removing the loads it finishes (no output), fleet vehicles not mostly waiting for each other's lanes. Run it after building or editing a scenario, before quoting results.",
+      "Run a scenario from time 0 and apply sanity checks: loads conserved, Little's law (load-seconds in the system match the loads' times), keeping up (no growing backlog of loads, open orders, waiting crew tasks or trucks in the yard), no dropped arrivals, utilisation within 0–100%, finite KPIs, every sink reached, no station removing the loads it finishes (no output), fleet vehicles not mostly waiting for each other's lanes nor locking up, and any warning the run raised. Run it after building or editing a scenario, before quoting results.",
     inputSchema: { type: 'object', properties: { ...scenarioArg, ...operationsArg, seed: runArgs.seed, duration: runArgs.duration } },
   },
   {
     name: 'explain_bottleneck',
     description:
-      'Find what limits throughput: utilisation of every part after the warm-up, the shifting-bottleneck shares (how long each part was the longest-running fully busy part), and a short explanation with the next constraint. `keepingUp` is false when a backlog grows, arrivals are dropped or more orders are open than completed (as check_scenario sees it); then throughput is never said to be set by demand.',
+      'Find what limits throughput: utilisation of every part after the warm-up, the shifting-bottleneck shares (how long each part was the longest-running fully busy part), and a short explanation with the next constraint. `keepingUp` is false when a backlog grows, arrivals are dropped (as check_scenario sees it), or more than 10 orders are open at the end and more are open than completed; then throughput is never said to be set by demand.',
     inputSchema: { type: 'object', properties: { ...scenarioArg, ...operationsArg, ...runArgs, ...streamsArg, interval: { type: 'number', description: 'Sampling interval for the shifting-bottleneck method, seconds. Default 60.' } } },
   },
   {
@@ -1164,13 +1168,18 @@ function measure(spec, { seed, duration, warmup }, ops) {
   return { sim, built, end, warmup: w, kpis, perHour, busiest: utilisationReport(sim, mark), counters: after };
 }
 
+/** Build-time warnings, then each distinct warning the run raised (`sim.warnings`) that is not among them. */
+function withRunWarnings(built, sim) {
+  return [...built, ...sim.warnings.filter((w) => !built.includes(w))];
+}
+
 const round = (x) => (Number.isFinite(x) ? Math.round(x * 1000) / 1000 : x);
 
 /** Key of a handler result's run settings (seed or seeds, duration, warmup, streams), moved into its provenance. */
 const RUN = Symbol('run settings');
 
 const toolHandlers = {
-  scenario_schema: (a) => (a.file === 'operations' ? operationsJsonSchema : scenarioJsonSchema),
+  scenario_schema: (a) => (a.file === 'operations' ? operationsJsonSchema : (describedScenarioSchema ??= describeScenarioSchema(scenarioJsonSchema))),
   validate_scenario: (a) => {
     const ops = loadOperations(a);
     const issues = ops === undefined ? validateScenario(load(a)) : validateOperations(ops, load(a));
@@ -1181,6 +1190,8 @@ const toolHandlers = {
     const spec = checked(load(a), a.streams, ops);
     const t0 = performance.now();
     const m = measure(spec, a, ops);
+    // Build-time warnings, then those the run raised (a fleet that locked up, say), each once.
+    const warnings = withRunWarnings(m.built.warnings, m.sim);
     return {
       scenario: spec.name ?? null,
       seed: m.sim.seed,
@@ -1191,7 +1202,7 @@ const toolHandlers = {
       kpis: Object.fromEntries(Object.entries(m.kpis).map(([k, v]) => [k, round(v)])),
       busiest: m.busiest.slice(0, a.top ?? 8).map((b) => ({ id: b.id, busy: round(b.busy) })),
       counters: m.counters,
-      ...(m.built.warnings.length ? { warnings: m.built.warnings } : {}),
+      ...(warnings.length ? { warnings } : {}),
       [RUN]: { seed: m.sim.seed, duration: m.end, warmup: m.warmup, streams: m.sim.streamMode },
     };
   },
@@ -1421,6 +1432,8 @@ const toolHandlers = {
       else if ((RANK[c.status] ?? 0) > (RANK[checks[i].status] ?? 0)) checks[i] = c;
     }
     if (built.warnings.length) checks.push(...built.warnings.map((w) => ({ name: 'settings', status: 'warn', detail: w })));
+    // What the run itself warned about (sim.warnings: a fleet that locked up, say), each once.
+    checks.push(...withRunWarnings(built.warnings, sim).slice(built.warnings.length).map((w) => ({ name: 'run warning', status: 'warn', detail: w })));
     const worst = checks.some((c) => c.status === 'fail') ? 'fail' : checks.some((c) => c.status === 'warn') ? 'warn' : 'pass';
     return { status: worst, seed: sim.seed, simulated: sim.time, streams: sim.streamMode, [RUN]: { seed: sim.seed, duration: sim.time, streams: sim.streamMode }, checks, kpis: Object.fromEntries(Object.entries(kpis).map(([k, v]) => [k, round(v)])) };
   },

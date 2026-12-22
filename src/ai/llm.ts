@@ -417,7 +417,13 @@ export function languageModelDecider(opts: LanguageModelDeciderOptions): Languag
     callsPerSimHour: (s) => (s > 0 ? stats.calls / (s / 3600) : 0),
     async decide(req) {
       const prompt = decisionPrompt(req, opts.instructions, opts.timeBucket);
-      const k = key(opts.model.name, opts.shareKey ? `share:${opts.shareKey(req)}` : prompt);
+      let shared: unknown;
+      if (opts.shareKey) {
+        shared = opts.shareKey(req);
+        // Anything else would turn into one text for every decision ("[object Object]") and share one answer.
+        if (typeof shared !== 'string') throw new TypeError(`languageModelDecider: shareKey must return a string, but returned ${shared === null ? 'null' : Array.isArray(shared) ? 'a list' : typeof shared}`);
+      }
+      const k = key(opts.model.name, shared !== undefined ? `share:${shared}` : prompt);
       const nth = seen.get(k) ?? 0;
       seen.set(k, nth + 1);
       // Offline, a decision that fell back when the cache was recorded falls back again, even though the key has a completion now.

@@ -72,9 +72,10 @@ class WhepSource extends VideoSource {
     if (gen !== this.generation) return;
     const token = typeof this.#token === 'function' ? await this.#token() : this.#token;
     if (token !== undefined && (typeof token !== 'string' || /[\r\n]/.test(token))) throw new Error('the host gave a token that is not one line of text');
-    this.#auth = token ? `Bearer ${token}` : null;
+    const auth = token ? `Bearer ${token}` : null;
+    this.#auth = auth;
     const headers: Record<string, string> = { 'Content-Type': 'application/sdp', Accept: 'application/sdp' };
-    if (this.#auth) headers.Authorization = this.#auth;
+    if (auth) headers.Authorization = auth;
     const abort = new AbortController();
     const timer = setTimeout(() => abort.abort(), timeout);
     let res: Response;
@@ -85,10 +86,16 @@ class WhepSource extends VideoSource {
     } finally {
       clearTimeout(timer);
     }
-    if (gen !== this.generation) return;
+    const loc = res.status === 201 || res.status === 200 ? res.headers.get('location') : null;
+    const session = loc ? new URL(loc, absolute(o.url)).href : null;
+    if (gen !== this.generation) {
+      // Stopped while the offer was in flight: the gateway made a session
+      // anyway, so end it now (close() ran before there was one to end).
+      if (session) this.endSession(session, auth);
+      return;
+    }
     if (res.status !== 201 && res.status !== 200) throw new Error(whepStatus(res.status));
-    const loc = res.headers.get('location');
-    this.resource = loc ? new URL(loc, absolute(o.url)).href : null;
+    this.resource = session;
     const answer = await res.text();
     if (!/^v=0/.test(answer.trimStart())) throw new Error('the gateway did not answer with an SDP description');
     if (gen !== this.generation) return;
@@ -106,15 +113,17 @@ class WhepSource extends VideoSource {
     this.closeVideo();
     const res = this.resource;
     this.resource = null;
-    if (res) {
-      // End the session on the gateway (best effort).
-      const f = this.opts.fetch ?? globalThis.fetch;
-      const headers: Record<string, string> = {};
-      if (this.#auth) headers.Authorization = this.#auth;
-      void Promise.resolve()
-        .then(() => f(res, { method: 'DELETE', headers }))
-        .catch(() => {});
-    }
+    if (res) this.endSession(res, this.#auth);
+  }
+
+  /** End a session on the gateway (best effort). */
+  private endSession(url: string, auth: string | null): void {
+    const f = this.opts.fetch ?? globalThis.fetch;
+    const headers: Record<string, string> = {};
+    if (auth) headers.Authorization = auth;
+    void Promise.resolve()
+      .then(() => f(url, { method: 'DELETE', headers }))
+      .catch(() => {});
   }
 }
 

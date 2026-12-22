@@ -1,4 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
+import { scenarioJsonSchema } from '../src/scenario/schema.js';
+import { describeScenarioSchema } from '../src/scenario/schema-help.js';
 import { Assistant, ASSISTANT_TOOLS, DEFAULT_ASSISTANT_LIMITS, scriptedChat, type ChatMessage, type ChatReply, type ToolRunner } from '../src/assistant/index.js';
 import { validateScenario } from '../src/core/index.js';
 import { line } from './helpers/assistant.js';
@@ -309,6 +311,18 @@ describe('Assistant: limits', () => {
     const m = toolAnswers(a)['c-scenario_schema']!;
     expect(m.content).toMatch(/… \(cut at 100 characters\)$/);
     expect(m.content.length).toBeLessThan(140);
+  });
+
+  it('gives the schema with its descriptions when they fit, else whole without them, not cut short', async () => {
+    const schema = async (maxResultChars?: number) => {
+      const a = new Assistant({ chat: scriptedChat([call('scenario_schema', {}), { text: 'ok' }]), ...(maxResultChars && { limits: { maxResultChars } }) });
+      await a.send('schema');
+      return JSON.parse(toolAnswers(a)['c-scenario_schema']!.content);
+    };
+    // The default 40,000 characters: the schema as exported, whole.
+    expect(await schema()).toEqual(JSON.parse(JSON.stringify(scenarioJsonSchema)));
+    // Room for it: the described one, as the MCP server gives it.
+    expect(await schema(65_000)).toEqual(describeScenarioSchema(scenarioJsonSchema));
   });
 });
 

@@ -1,5 +1,6 @@
 // v1.z: gamma, Weibull, beta, Erlang and empirical distributions, in scenarios
 // and in fitting (docs/distributions.md).
+import { describeScenarioSchema } from '../src/scenario/schema-help.js';
 import { describe, expect, it } from 'vitest';
 import { Rng, checkDist, distMean, runScenario, runFingerprint, sample, scenarioJsonSchema, validateScenario, type AnyDist as Dist } from '../src/core/index.js';
 import { lnGamma } from '../src/core/dist.js';
@@ -207,7 +208,7 @@ describe('the scenario JSON Schema', () => {
 
   it('the published schema/scenario-v1.json is the generated one', () => {
     const file = JSON.parse(readFileSync(new URL('../schema/scenario-v1.json', import.meta.url), 'utf8'));
-    expect(file).toEqual(JSON.parse(JSON.stringify(scenarioJsonSchema)));
+    expect(file).toEqual(describeScenarioSchema(scenarioJsonSchema));
     expect(JSON.stringify(file)).toContain('"weibull"');
   });
 });

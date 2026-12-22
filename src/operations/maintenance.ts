@@ -139,7 +139,9 @@ export function maintenanceCalendar(scenario: unknown, operations: unknown, jobs
     const out = all
       .map((o) => ({ ...o, from: Math.max(0, o.from - day * DAY), to: Math.min(DAY, o.to - day * DAY) }))
       .filter((o) => o.to > o.from)
-      .sort((a, b) => a.from - b.from);
+      .sort((a, b) => a.from - b.from)
+      // A job on equipment that is out for another the whole time (a daily check on a vehicle in the workshop all day) is not done.
+      .filter((o, i, list) => !list.some((x, k) => k !== i && x.what === o.what && x.from <= o.from && x.to >= o.to && (x.to - x.from > o.to - o.from || k < i)));
     const hours: MaintenanceHour[] = [];
     for (const t of work?.teams ?? []) {
       // With fewer vehicles each works more, so none can charge in quiet moments: count the time that takes.

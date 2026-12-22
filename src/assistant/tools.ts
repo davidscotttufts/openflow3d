@@ -12,7 +12,9 @@ import { FlowMonitor, sanityChecks, type SanityCheck } from '../ai/checks.js';
 import { diffScenarios } from '../ai/diff.js';
 import { buildScenario } from '../scenario/build.js';
 import { validateKpis } from '../scenario/kpicheck.js';
+import { SCENARIO_LIMITS } from '../scenario/limits.js';
 import { scenarioJsonSchema } from '../scenario/schema.js';
+import { describeScenarioSchema } from '../scenario/schema-help.js';
 import type { ScenarioSpec } from '../scenario/spec.js';
 import { staticChecks } from '../scenario/static-checks.js';
 import { validateScenario } from '../scenario/validate.js';
@@ -60,19 +62,19 @@ export const SIMULATION_TOOL_DEFS: readonly AssistantTool[] = [
   },
   {
     name: 'run_scenario',
-    description: 'Run a scenario headless and return its KPIs, every counter, and the busiest parts (utilisation over the measured period). Deterministic.',
+    description: 'Run a scenario headless and return its KPIs, every counter, and the busiest parts (utilisation over the measured period), with `warnings` from building and running it. Deterministic.',
     parameters: { type: 'object', properties: { ...scenarioArg, ...runArgs, ...warmupArg, ...streamsArg, top: { type: 'integer', description: 'How many of the busiest parts to list. Default 8.' } } },
   },
   {
     name: 'check_scenario',
     description:
-      "Run a scenario from time 0 and apply sanity checks: loads conserved, Little's law, keeping up (no growing backlog), no dropped arrivals, utilisation within 0–100%, finite KPIs, every sink reached, no station removing the loads it finishes (no output), fleet vehicles not mostly waiting for each other's lanes. Run it after building or editing a scenario, before quoting results.",
+      "Run a scenario from time 0 and apply sanity checks: loads conserved, Little's law, keeping up (no growing backlog), no dropped arrivals, utilisation within 0–100%, finite KPIs, every sink reached, no station removing the loads it finishes (no output), fleet vehicles not mostly waiting for each other's lanes nor locking up, and any warning the run raised. Run it after building or editing a scenario, before quoting results.",
     parameters: { type: 'object', properties: { ...scenarioArg, ...runArgs } },
   },
   {
     name: 'explain_bottleneck',
     description:
-      'Find what limits throughput: utilisation of every part after the warm-up, the shifting-bottleneck shares (how long each part was the longest-running fully busy part), and a short explanation with the next constraint. `keepingUp` is false when a backlog grows or arrivals are dropped.',
+      'Find what limits throughput: utilisation of every part after the warm-up, the shifting-bottleneck shares (how long each part was the longest-running fully busy part), and a short explanation with the next constraint. `keepingUp` is false when a backlog grows, arrivals are dropped (as check_scenario sees it), or more than 10 orders are open at the end and more are open than completed; then throughput is never said to be set by demand.',
     parameters: { type: 'object', properties: { ...scenarioArg, ...runArgs, ...warmupArg, ...streamsArg, interval: { type: 'number', description: 'Sampling interval for the shifting-bottleneck method, seconds. Default 60.' } } },
   },
   {
@@ -124,6 +126,8 @@ export function checkToolArguments(name: string, args: unknown): Record<string, 
     else if (kind === 'number' && !(typeof v === 'number' && Number.isFinite(v))) problems.push(`${k} must be a finite number, not ${JSON.stringify(v)}`);
     else if (kind === 'streams' && v !== 'shared' && v !== 'separate') problems.push(`${k} must be "shared" or "separate", not ${JSON.stringify(v)}`);
   }
+  // As the MCP server and the scenario file have it: a seed outside this range would be the same run as another seed.
+  if (Number.isInteger(a.seed) && !((a.seed as number) >= 0 && (a.seed as number) <= SCENARIO_LIMITS.maxSeed)) problems.push(`seed must be a whole number from 0 to ${SCENARIO_LIMITS.maxSeed}, not ${a.seed}`);
   if (typeof a.duration === 'number' && !(a.duration > 0)) problems.push(`duration must be more than 0, not ${a.duration}`);
   if (typeof a.top === 'number' && a.top < 0) problems.push(`top must be 0 or more, not ${a.top}`);
   if (typeof a.interval === 'number' && !(a.interval > 0)) problems.push(`interval must be more than 0, not ${a.interval}`);
@@ -132,6 +136,11 @@ export function checkToolArguments(name: string, args: unknown): Record<string, 
 }
 
 const RANK: Record<string, number> = { pass: 0, skip: 0, warn: 1, fail: 2 };
+/** Build-time warnings, then each distinct warning the run raised (`sim.warnings`) that is not among them. */
+function withRunWarnings(built: readonly string[], sim: Simulation): string[] {
+  return [...built, ...sim.warnings.filter((w) => !built.includes(w))];
+}
+
 const round = (x: number): number => (Number.isFinite(x) ? Math.round(x * 1000) / 1000 : x);
 
 function scenarioOf(a: Record<string, unknown>, name = 'scenario'): unknown {
@@ -194,8 +203,11 @@ function measure(spec: ScenarioSpec, a: Record<string, unknown>, limits: ToolLim
 
 type Handler = (a: Record<string, unknown>, limits: ToolLimits) => unknown;
 
+/** The scenario schema with its descriptions (units, defaults), made once. */
+let describedSchema: object | undefined;
+
 const handlers: Record<SimulationToolName, Handler> = {
-  scenario_schema: () => scenarioJsonSchema,
+  scenario_schema: () => (describedSchema ??= describeScenarioSchema(scenarioJsonSchema)),
   validate_scenario: (a) => {
     const issues = validateScenario(scenarioOf(a));
     return issues.length ? { valid: false, issues } : { valid: true };
@@ -204,6 +216,8 @@ const handlers: Record<SimulationToolName, Handler> = {
     const spec = checked(scenarioOf(a), a.streams);
     const t0 = now();
     const m = measure(spec, a, limits);
+    // Build-time warnings, then those the run raised (a fleet that locked up, say), each once.
+    const warnings = withRunWarnings(m.built.warnings, m.sim);
     return {
       scenario: spec.name ?? null,
       seed: m.sim.seed,
@@ -214,7 +228,7 @@ const handlers: Record<SimulationToolName, Handler> = {
       kpis: Object.fromEntries(Object.entries(m.kpis).map(([k, v]) => [k, round(v)])),
       busiest: m.busiest.slice(0, (a.top as number | undefined) ?? 8).map((b) => ({ id: b.id, busy: round(b.busy) })),
       counters: m.counters,
-      ...(m.built.warnings.length ? { warnings: m.built.warnings } : {}),
+      ...(warnings.length ? { warnings } : {}),
     };
   },
   check_scenario: (a, limits) => {
@@ -235,6 +249,8 @@ const handlers: Record<SimulationToolName, Handler> = {
       else if ((RANK[c.status] ?? 0) > (RANK[checks[i]!.status] ?? 0)) checks[i] = c;
     }
     if (built.warnings.length) checks.push(...built.warnings.map((w) => ({ name: 'settings', status: 'warn', detail: w })));
+    // What the run itself warned about (sim.warnings: a fleet that locked up, say), each once.
+    checks.push(...withRunWarnings(built.warnings, sim).slice(built.warnings.length).map((w) => ({ name: 'run warning', status: 'warn', detail: w })));
     const worst = checks.some((c) => c.status === 'fail') ? 'fail' : checks.some((c) => c.status === 'warn') ? 'warn' : 'pass';
     return { status: worst, seed: sim.seed, simulated: sim.time, streams: sim.streamMode, checks, kpis: Object.fromEntries(Object.entries(kpis).map(([k, v]) => [k, round(v)])) };
   },
