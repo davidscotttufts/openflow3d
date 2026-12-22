@@ -48,6 +48,13 @@ describe('sanity check "connected": output tracks of stations, aisles and docks'
     expect(ok?.detail).toBe("Every track and station a conveyor feeds starts at that conveyor's end. Every track a station, aisle or dock puts loads on starts where it hands them over.");
   });
 
+  it('shows a gap just over the limit to the mm (3.01 m, not 3 m)', () => {
+    expect(connected(line([8.5, 0.8, 0]))?.status).toBe('pass');
+    expect(connected(line([8.51, 0.8, 0]))?.detail).toMatch(/^belt2 starts 3\.01 m from st, which puts loads on it/);
+    expect(connected(line([8.5001, 0.8, 0]))?.detail).toMatch(/^belt2 starts 3\.001 m from st/);
+    expect(connected(line([8.66, 0.8, 0]))?.detail).toMatch(/^belt2 starts 3\.2 m from st/);
+  });
+
   it('measures an aisle from the end of its outfeed queue, and a dock from its unload point', () => {
     const aisle = json('docs/cookbook/storage-aisle.json');
     expect(connected(aisle)?.status).toBe('pass');
@@ -178,6 +185,8 @@ describe('readEventLog: which column is which', () => {
     expect(() => readEventLog('{"events":[]}', { columns: { load: 'x' } })).toThrow(/columns is for CSV; this is OCEL JSON/);
     // A column named for one field is not also read as another.
     expect(readEventLog('id,case,activity,timestamp\n9,1,a,0\n', { columns: { load: 'id' } })[0]!.load).toBe('9');
+    // One column is not read as two fields.
+    expect(() => readEventLog(csv, { columns: { load: 'Order', event: 'Step', t: 'When', at: ' step ' } })).toThrow(/columns\.event and columns\.at both name the column "step"; a column can be read as one field only/);
   });
 });
 

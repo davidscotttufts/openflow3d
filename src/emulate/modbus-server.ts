@@ -304,7 +304,7 @@ export class ModbusClient {
   private readonly port: number;
   private readonly unit: number;
   private readonly timeout: number;
-  /** True if made with `allowWrite: true`; otherwise writes are refused. */
+  /** True if made with `allowWrite: true`; otherwise writes are refused. It cannot be changed after the client is made. */
   readonly allowWrite: boolean;
 
   constructor(opts: ModbusClientOptions) {
@@ -312,6 +312,8 @@ export class ModbusClient {
     for (const k of Object.keys(opts)) if (!['host', 'port', 'unit', 'timeout', 'allowWrite'].includes(k)) throw new Error(`ModbusClient: unknown option "${k}" (options: host, port, unit, timeout, allowWrite)`);
     if (opts.allowWrite !== undefined && typeof opts.allowWrite !== 'boolean') throw new Error(`ModbusClient: allowWrite must be true or false, got ${JSON.stringify(opts.allowWrite)}`);
     this.allowWrite = opts.allowWrite === true;
+    // Fixed when made: setting it later (outside TypeScript) throws instead of turning writes on.
+    Object.defineProperty(this, 'allowWrite', { value: this.allowWrite, writable: false, configurable: false, enumerable: true });
     if (!(Number.isInteger(opts.port) && opts.port >= 1 && opts.port <= 65535)) throw new Error(`ModbusClient: port must be a whole number from 1 to 65535, got ${String(opts.port)}`);
     if (opts.unit !== undefined && !(Number.isInteger(opts.unit) && opts.unit >= 0 && opts.unit <= 255)) throw new Error(`ModbusClient: unit must be 0 to 255, got ${String(opts.unit)}`);
     if (opts.timeout !== undefined && !(typeof opts.timeout === 'number' && opts.timeout > 0 && opts.timeout <= 600)) throw new Error(`ModbusClient: timeout must be seconds above 0, at most 600, got ${String(opts.timeout)}`);

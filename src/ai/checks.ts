@@ -114,6 +114,8 @@ const FLEET_BLOCKED_MIN = 50;
 
 const r3 = (x: number) => Math.round(x * 1000) / 1000;
 const r1 = (x: number) => Math.round(x * 10) / 10;
+/** A distance over a limit, to 0.1 m, or rounded up to the mm where 0.1 m would show the limit itself (3.01 m, not 3 m). */
+const past = (d: number, limit: number) => (r1(d) > limit ? r1(d) : Math.ceil(d * 1000) / 1000);
 
 /**
  * Sanity checks on a finished run, for people and assistants who build
@@ -396,13 +398,13 @@ export function sanityChecks(sim: Simulation, monitor: FlowMonitor, kpis?: Recor
         handovers++;
         const s = e.path.pointAt(0, at);
         const d = Math.hypot(s.x - x, s.y - y, s.z - z);
-        if (d > 0.1) gaps.push(`${e.id} starts ${r1(d)} m from the end of ${t.id}`);
+        if (d > 0.1) gaps.push(`${e.id} starts ${past(d, 0.1)} m from the end of ${t.id}`);
       }
       if (!(e instanceof Station)) continue;
       handovers++;
       const o = e.frame.origin;
       const d = Math.hypot(o.x - x, o.z - z);
-      if (d > 3) gaps.push(`${e.id} is ${r1(d)} m from the end of ${t.id}`);
+      if (d > 3) gaps.push(`${e.id} is ${past(d, 3)} m from the end of ${t.id}`);
     }
   }
   // The other way round: a track a station, aisle, dock or other placed piece of
@@ -420,7 +422,7 @@ export function sanityChecks(sim: Simulation, monitor: FlowMonitor, kpis?: Recor
     const o = toWorld(frame, local[0], 0, local[1], at);
     const s = out.path.pointAt(0, { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 });
     const d = Math.hypot(s.x - o.x, s.z - o.z);
-    if (d > 3) gaps.push(`${out.id} starts ${r1(d)} m from ${n.id}, which puts loads on it`);
+    if (d > 3) gaps.push(`${out.id} starts ${past(d, 3)} m from ${n.id}, which puts loads on it`);
   }
   if (gaps.length)
     out.push({
@@ -428,7 +430,7 @@ export function sanityChecks(sim: Simulation, monitor: FlowMonitor, kpis?: Recor
       status: 'warn',
       detail: `${gaps.join('; ')}: loads jump the gap. Start a track where the one feeding it ends, and an output track where its station, aisle or dock hands loads over; for stations along a line, cut the line at each station and add a spur to it (see docs/cookbook).`,
     });
-  // The first sentence is the one proofs written before the output tracks were checked hold, so they still verify.
+  // Without output tracks the text is the first sentence alone, as before the output tracks were checked.
   else if (handovers || outputs)
     out.push({
       name: 'connected',
