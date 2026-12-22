@@ -71,7 +71,10 @@ describe('finding 3: the handover lists what to do first in the documented order
     s.dt = 0.5;
     for (const n of s.nodes) if (n.type === 'crew') n.size = pickers;
     s.failures = [{ target: 'door-2', at: now - 1800, duration: 7200 }];
-    return handover(s, read('ship-waves-operations'), { now, ahead: 7200, seeds: [1, 2, 3, 4, 5] }).tasks;
+    // Set up with a 20 s setup at the pick desk (the default until it became 180 s), so a truck's chance is exactly 20% below.
+    const o = read('ship-waves-operations');
+    for (const p of o.pickAreas) p.setupTime = 20;
+    return handover(s, o, { now, ahead: 7200, seeds: [1, 2, 3, 4, 5] }).tasks;
   };
   it('down, late, orders, at risk (from a chance of 20%), short', () => {
     // At 10800 one truck has a chance of exactly 0.2 to leave late: listed, as from 20%.

@@ -1,0 +1,38 @@
+{
+  "$schema": "../../schema/wms-map-v1.json",
+  "version": 1,
+  "name": "Invented yard, warehouse and labour systems of the forklift site",
+  "start": "2026-03-02T06:00:00Z",
+  "fields": {
+    "source": "System",
+    "seq": "SeqNo",
+    "t": "Timestamp",
+    "kind": "EventCode",
+    "truck": "TrailerNo",
+    "door": "DoorCode",
+    "unloaded": "PalletsOff",
+    "task": "TaskId",
+    "vehicle": "TruckUnit",
+    "person": "Operator",
+    "what": "Work",
+    "to": "ToLoc",
+    "item": "Item",
+    "qty": "Qty"
+  },
+  "kinds": {
+    "ARR": "truck.arrived",
+    "DCK": "truck.at-door",
+    "PRG": "truck.progress",
+    "DEP": "truck.departed",
+    "CXL": "truck.cancelled",
+    "TST": "task.started",
+    "TFN": "task.finished",
+    "MOV": "stock.moved",
+    "SON": "shift.started",
+    "SOF": "shift.ended"
+  },
+  "codes": {
+    "door": { "D01": "door-1", "D02": "door-2" },
+    "place": { "RSV": "reserve", "OVF": "overflow" }
+  }
+}

@@ -26,6 +26,8 @@ const pages = [
   ['sankey', 'sankey.html'],
   ['kinematics', 'kinematics.html'],
   ['synth', 'synth.html'],
+  ['assistant', 'assistant.html'],
+  ['live-site', 'live-site.html'],
   ['stock-scan', 'stock-scan.html'],
 ];
 for (const [name, file] of pages) {

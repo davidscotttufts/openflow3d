@@ -4835,6 +4835,28 @@
     "decodeRegisters": [
       "(registers: readonly number[], type: ModbusType, order?: WordOrder) => number"
     ],
+    "DropFolderOptions": [
+      "dir: string",
+      "every?: number",
+      "match?: RegExp",
+      "maxBytes?: number",
+      "onFile: (text: string, name: string) => unknown",
+      "settle?: boolean"
+    ],
+    "DropFolderStats": [
+      "errors: number",
+      "read: number",
+      "tooLarge: number"
+    ],
+    "dropFolderWatcher": [
+      "(opts: DropFolderOptions) => DropFolderWatcher"
+    ],
+    "DropFolderWatcher": [
+      "lastError: string",
+      "poll: () => string[]",
+      "stats: Readonly<DropFolderStats>",
+      "stop: () => void"
+    ],
     "encodeRegisters": [
       "(value: number, type: ModbusType, order?: WordOrder) => number[]"
     ],
@@ -5069,6 +5091,35 @@
     "validateBridgeMap": [
       "(map: unknown) => string[]"
     ],
+    "WebhookOptions": [
+      "host?: string",
+      "maxBytes?: number",
+      "maxCsvBytes?: number",
+      "onCsv?: (text: string, name: string) => unknown",
+      "onPayload: (text: string) => unknown",
+      "path?: string",
+      "port?: number",
+      "timeout?: number",
+      "token: string"
+    ],
+    "webhookReceiver": [
+      "(opts: WebhookOptions) => Promise<WebhookReceiver>"
+    ],
+    "WebhookReceiver": [
+      "close: () => Promise<void>",
+      "port: number",
+      "stats: Readonly<WebhookStats>",
+      "url: string"
+    ],
+    "WebhookStats": [
+      "accepted: number",
+      "badMethod: number",
+      "badType: number",
+      "failed: number",
+      "notFound: number",
+      "tooLarge: number",
+      "unauthorized: number"
+    ],
     "WORD_ORDERS": [
       "readonly WordOrder[]"
     ],
@@ -5137,6 +5188,9 @@
     ],
     "DELIVERY_SUPPORT_TOLERANCE": [
       "0.005"
+    ],
+    "DELIVERY_TIMING_PRESETS": [
+      "Readonly<{ readonly fast: Readonly<{ park: 40; door: 6; handle: 5; rehandle: 10; palletMove: 25; trips: Readonly<{ cases: 8; kg: 120; distance: 20; speed: 1.3; drop: 11; }>; seed: 1; }>; readonly slow: Readonly<{ park: 175; door: 75; handle: 10; rehandle: 20; palletMove: 90; trips: Readonly<{ cases: 8; kg: 120; distance: 20; speed: 0.9; drop: 57; }>; seed: 1; }>; }>"
     ],
     "DELIVERY_TOLERANCE": [
       "0.001"
@@ -5378,6 +5432,9 @@
     "ENERGY_KINDS": [
       "readonly EnergyKind[]"
     ],
+    "ENERGY_PRESETS": [
+      "Readonly<Record<EnergyEnd, Readonly<{ kinds: Readonly<Record<EnergyKind, Figures>>; }>>>"
+    ],
     "EnergyByState": [
       "busy: number",
       "charging: number",
@@ -5389,6 +5446,9 @@
     "energyCSV": [
       "(report: EnergyReport, what?: \"equipment\" | \"curve\") => string"
     ],
+    "EnergyEnd": [
+      "\"high\" | \"low\""
+    ],
     "energyFigures": [
       "(report: EnergyReport) => { name: string; value: number; }[]"
     ],
@@ -5396,10 +5456,12 @@
       "carbon?: HourlyFigure",
       "currency?: string",
       "equipment?: Record<string, PowerFigures>",
+      "fleetKinds?: Record<string, VehicleEnergyKind>",
       "interval?: number",
       "kinds?: Partial<Record<EnergyKind, PowerFigures>>",
       "price?: HourlyFigure",
-      "startHour?: number"
+      "startHour?: number",
+      "vehicleKinds?: Partial<Record<VehicleEnergyKind, PowerFigures>>"
     ],
     "EnergyIssue": [
       "message: string",
@@ -5421,7 +5483,11 @@
     ],
     "EnergyModel": [
       "equipment?: Record<string, PowerFigures>",
-      "kinds?: Partial<Record<EnergyKind, PowerFigures>>"
+      "kinds?: Partial<Record<EnergyKind, PowerFigures>>",
+      "vehicleKinds?: Partial<Record<VehicleEnergyKind, PowerFigures>>"
+    ],
+    "energyModelAt": [
+      "(end: EnergyEnd, model?: EnergyModel) => EnergyModel"
     ],
     "EnergyModelError": [
       "new (issues: EnergyIssue[], what?: string) => EnergyModelError",
@@ -5443,6 +5509,14 @@
       "kWh: number",
       "kgCO2?: number",
       "to: number"
+    ],
+    "energyRange": [
+      "(scenario: unknown, opts?: EnergyRunOptions) => EnergyRange"
+    ],
+    "EnergyRange": [
+      "default: EnergyRun",
+      "high: EnergyRun",
+      "low: EnergyRun"
     ],
     "EnergyReport": [
       "byKind: Partial<Record<EnergyKind, number>>",
@@ -5481,6 +5555,7 @@
       "counts?: { loads?: readonly string[]; lines?: readonly string[]; }",
       "currency?: string",
       "duration?: number",
+      "fleetKinds?: Record<string, VehicleEnergyKind>",
       "interval?: number",
       "model?: EnergyModel",
       "operations?: unknown",
@@ -5500,7 +5575,8 @@
       "loads: number",
       "metres: number",
       "node: string",
-      "seconds: Record<Mode, number>"
+      "seconds: Record<Mode, number>",
+      "vehicleKind?: VehicleEnergyKind"
     ],
     "HourlyFigure": [
       "number | readonly number[]"
@@ -5523,6 +5599,7 @@
       "carbon?: HourlyFigure",
       "counts?: { loads?: readonly string[]; lines?: readonly string[]; }",
       "currency?: string",
+      "fleetKinds?: Record<string, VehicleEnergyKind>",
       "interval?: number",
       "model?: EnergyModel",
       "price?: HourlyFigure",
@@ -5536,6 +5613,18 @@
     ],
     "validateEnergyOptions": [
       "(opts: unknown) => EnergyIssue[]"
+    ],
+    "VEHICLE_ENERGY_FIGURES": [
+      "Readonly<Record<VehicleEnergyKind, Readonly<Required<PowerFigures>>>>"
+    ],
+    "VEHICLE_ENERGY_KINDS": [
+      "readonly VehicleEnergyKind[]"
+    ],
+    "VEHICLE_ENERGY_PRESETS": [
+      "Readonly<Record<EnergyEnd, Readonly<{ vehicleKinds: Readonly<Record<VehicleEnergyKind, Readonly<Required<PowerFigures>>>>; }>>>"
+    ],
+    "VehicleEnergyKind": [
+      "\"vehicle.robot\" | \"vehicle.forklift\""
     ]
   },
   "./cinema": {
@@ -6907,6 +6996,9 @@
     "checkStockScan": [
       "(site: Pick<BuiltOperations, \"nodes\">, scan: string, opts?: { map?: ScanMap; book?: string; minConfidence?: number; }) => StockReconciliation"
     ],
+    "checkWmsEvent": [
+      "(m: unknown) => string | null"
+    ],
     "compareSites": [
       "(variants: readonly SiteVariant[], opts?: CompareSitesOptions) => SiteComparison"
     ],
@@ -7385,6 +7477,66 @@
       "skus: string[]",
       "truck?: string"
     ],
+    "LIVE_ORDER_STAGES": [
+      "readonly LiveOrderStage[]"
+    ],
+    "LiveOrder": [
+      "id: string",
+      "loaded?: number",
+      "packed?: number",
+      "picked?: number",
+      "released?: number",
+      "shipped?: number",
+      "stage: LiveOrderStage",
+      "truck?: string"
+    ],
+    "LiveOrderStage": [
+      "\"released\" | \"picked\" | \"loaded\" | \"shipped\" | \"packed\""
+    ],
+    "LiveSite": [
+      "new (scenario: unknown, operations: unknown, opts?: LiveSiteOptions) => LiveSite",
+      "apply: (event: unknown) => WmsResult",
+      "arrivals: () => TruckArrival[]",
+      "feed: (payload: unknown, topic?: string) => WmsResult[]",
+      "feedCsv: (text: string, name?: string) => WmsResult[]",
+      "forecastInput: (opts?: { due?: boolean; }) => { operations: OperationsSpec; arrivals: TruckArrival[]; now: number; finished: { id: string; at: string; }[]; }",
+      "forecastTrucks: (opts?: { seed?: number; seeds?: readonly number[]; until?: number; }) => TrucksForecast",
+      "handler: () => (topic: string, payload: unknown) => void",
+      "map: WmsMap",
+      "now: number",
+      "observedState: () => ObservedState",
+      "operations: OperationsSpec",
+      "order: (id: string) => LiveOrder | undefined",
+      "orders: LiveOrder[]",
+      "planAgainstActual: (opts?: Omit<PlanAgainstActualOptions, \"now\" | \"arrivals\">) => PlanAgainstActual",
+      "problems: WmsProblem[]",
+      "recorded: readonly WmsRecord[]",
+      "recording: () => string",
+      "scenario: ScenarioSpec",
+      "site: BuiltOperations",
+      "snapshot: () => SiteSnapshot",
+      "sources: readonly WmsSource[]",
+      "startFromState: (opts?: { seed?: number; }) => ReturnType<typeof startFromState>",
+      "stats: Record<\"dropped\" | \"invalid\" | \"messages\" | \"applied\" | \"duplicate\" | \"unknown\" | \"conflict\" | \"tooLarge\" | \"late\", number>",
+      "tick: (t: number) => void",
+      "tryChanges: (plans: readonly Plan[], opts?: TryChangesOptions) => TryChangesResult"
+    ],
+    "LiveSiteOptions": [
+      "map?: WmsMap",
+      "record?: boolean",
+      "start?: string | number",
+      "stock?: Record<string, Record<string, number>>"
+    ],
+    "LiveTask": [
+      "id: string",
+      "order?: string",
+      "person?: string",
+      "started: number",
+      "to?: string",
+      "truck?: string",
+      "vehicle?: string",
+      "what?: string"
+    ],
     "LocationCheck": [
       "aisle: string",
       "bay: number",
@@ -7594,6 +7746,9 @@
     ],
     "OrderStage": [
       "\"planned\" | \"released\" | \"picked\" | \"staged\" | \"loaded\" | \"shipped\""
+    ],
+    "parseWmsRecording": [
+      "(text: string) => WmsRecord[]"
     ],
     "PickArea": [
       "new (sim: Simulation, opts: PickAreaOptions) => PickArea",
@@ -7958,6 +8113,16 @@
       "step: () => void",
       "truck: (id: string) => LinkedTruck | undefined"
     ],
+    "SiteSnapshot": [
+      "doors: DoorState[]",
+      "finished: number",
+      "now: number",
+      "onShift: { people: string[]; crews: string[]; }",
+      "orders: Record<LiveOrderStage, number>",
+      "stock: Record<string, Record<string, number>>",
+      "tasks: LiveTask[]",
+      "trucks: TruckState[]"
+    ],
     "SiteVariant": [
       "name: string",
       "operations?: unknown",
@@ -8087,6 +8252,30 @@
       "kind: \"fleet\" | \"crew\"",
       "team: string",
       "wait: PairedDifference"
+    ],
+    "TIMING_DEFAULTS": [
+      "readonly TimingDefault[]"
+    ],
+    "timingAt": [
+      "(d: TimingDefault, end: TimingEnd) => number"
+    ],
+    "TimingDefault": [
+      "field: string",
+      "high: number",
+      "key: string",
+      "low: number",
+      "place: TimingPlace",
+      "unit: \"s\" | \"m/s\"",
+      "value: number"
+    ],
+    "TimingEnd": [
+      "\"fast\" | \"slow\""
+    ],
+    "TimingPlace": [
+      "\"fleet\" | \"crew\" | \"workstation\" | \"dock\" | \"staging\" | \"pickArea\" | \"drivers\""
+    ],
+    "timingPreset": [
+      "<S, O = undefined>(scenario: S, operations: O, end: TimingEnd) => { scenario: S; operations: O; }"
     ],
     "Truck": [
       "booking?: TruckAppointment",
@@ -8225,6 +8414,9 @@
     "validateScanMap": [
       "(map: unknown) => string[]"
     ],
+    "validateWmsMap": [
+      "(map: unknown) => string[]"
+    ],
     "VehicleAway": [
       "from: number",
       "reason?: string",
@@ -8251,6 +8443,103 @@
       "seed?: number",
       "seeds?: readonly number[]",
       "truck?: string"
+    ],
+    "WMS_EVENT_KINDS": [
+      "readonly WmsEventKind[]"
+    ],
+    "WMS_LIMITS": [
+      "batch: 1000",
+      "codes: 100000",
+      "csvLength: number",
+      "csvRows: 100000",
+      "idLength: 200",
+      "infoKeys: 32",
+      "orders: 100000",
+      "places: 10000",
+      "quantity: 100000",
+      "recordingLines: 1000000",
+      "sources: 100",
+      "tasks: 10000",
+      "textLength: 65536",
+      "workers: 10000"
+    ],
+    "WmsCodeList": [
+      "\"source\" | \"order\" | \"task\" | \"crew\" | \"person\" | \"vehicle\" | \"door\" | \"at\" | \"truck\" | \"what\" | \"item\" | \"place\""
+    ],
+    "WmsEvent": [
+      "at?: string",
+      "crew?: string",
+      "door?: string",
+      "from?: string",
+      "info?: Record<string, unknown>",
+      "item?: string",
+      "kind: WmsEventKind",
+      "load?: string",
+      "loaded?: number",
+      "order?: string",
+      "person?: string",
+      "qty?: number",
+      "seq: number",
+      "source: string",
+      "t: string | number",
+      "task?: string",
+      "to?: string",
+      "truck?: string",
+      "unloaded?: number",
+      "vehicle?: string",
+      "what?: string"
+    ],
+    "WmsEventKind": [
+      "\"truck.arrived\" | \"truck.at-door\" | \"truck.progress\" | \"truck.departed\" | \"truck.cancelled\" | \"order.released\" | \"order.picked\" | \"order.packed\" | \"order.loaded\" | \"order.shipped\" | \"task.started\" | \"task.finished\" | \"stock.moved\" | \"shift.started\" | \"shift.ended\""
+    ],
+    "wmsEventsJsonSchema": [
+      "Record<string, unknown>"
+    ],
+    "WmsMap": [
+      "codes?: Partial<Record<WmsCodeList, Record<string, string>>>",
+      "fields?: Partial<Record<\"source\" | \"order\" | \"from\" | \"to\" | \"task\" | \"load\" | \"crew\" | \"person\" | \"info\" | \"vehicle\" | \"kind\" | \"door\" | \"at\" | \"truck\" | \"loaded\" | \"what\" | \"item\" | \"seq\" | \"t\" | \"unloaded\" | \"qty\", string>>",
+      "kinds?: Record<string, WmsEventKind>",
+      "name?: string",
+      "start?: string | number",
+      "version: 1"
+    ],
+    "wmsMapJsonSchema": [
+      "Record<string, unknown>"
+    ],
+    "WmsProblem": [
+      "kind?: string",
+      "reason: string",
+      "result: \"dropped\" | \"invalid\" | \"duplicate\" | \"unknown\" | \"conflict\" | \"tooLarge\" | \"late\"",
+      "seq?: number",
+      "source?: string",
+      "t: number"
+    ],
+    "WmsRecord": [
+      "at: number",
+      "payload: unknown",
+      "topic?: string"
+    ],
+    "WmsReplay": [
+      "new (live: LiveSite, records: readonly WmsRecord[], opts?: WmsReplayOptions) => WmsReplay",
+      "done: boolean",
+      "end: number",
+      "fed: number",
+      "live: LiveSite",
+      "records: readonly WmsRecord[]",
+      "to: (t: number) => number"
+    ],
+    "WmsReplayOptions": [
+      "skip?: (record: WmsRecord, index: number) => boolean",
+      "start?: number"
+    ],
+    "WmsResult": [
+      "\"dropped\" | \"invalid\" | \"applied\" | \"duplicate\" | \"unknown\" | \"conflict\" | \"tooLarge\" | \"late\""
+    ],
+    "WmsSource": [
+      "id: string",
+      "missed: number",
+      "seq: number",
+      "t: number"
     ],
     "workByHour": [
       "(scenario: unknown, operations?: unknown, opts?: WorkByHourOptions) => WorkByHour"
@@ -9437,6 +9726,258 @@
     ],
     "Vec3": [
       "[number, number, number]"
+    ]
+  },
+  "./assistant": {
+    "APPLY_SCENARIO": [
+      "\"apply_scenario\""
+    ],
+    "Assistant": [
+      "new (options: AssistantOptions) => Assistant",
+      "accept: () => ScenarioSpec",
+      "limits: Readonly<AssistantLimits>",
+      "messages: ChatMessage[]",
+      "reject: () => void",
+      "send: (text: string) => Promise<TurnResult>",
+      "setScenario: (scenario: ScenarioSpec | null) => void",
+      "state: AssistantState",
+      "stop: () => void",
+      "subscribe: (fn: () => void) => () => void",
+      "tools: readonly AssistantTool[]",
+      "undo: () => ScenarioSpec | null"
+    ],
+    "ASSISTANT_INSTRUCTIONS": [
+      "\"You help the user design and understand a material-flow simulation (openflow3d) shown on their page.\\nUse the tools: read the scenario on the page with current_scenario, the format with scenario_schema; check a scenario with validate_scenario, run it with run_scenario, check it with check_scenario, find its limit with explain_bottleneck, compare two with diff_scenarios.\\nTo change what is on the page, call apply_scenario with the whole new scenario and a one-line summary. It is only a proposal: the user must accept it. Validate and check a scenario before you propose it.\\nQuote figures only from tool results. Runs here are short; say so when it matters. Be brief.\""
+    ],
+    "ASSISTANT_TOOLS": [
+      "readonly AssistantTool[]"
+    ],
+    "AssistantEntry": [
+      "{ kind: \"user\"; id: number; text: string; } | { kind: \"assistant\"; id: number; text: string; } | { kind: \"tool\"; id: number; name: string; args: unknown; status: \"running\" | \"ok\" | \"error\"; result?: unknown; error?: string; } | { kind: \"proposal\"; id: number; proposal: Proposal; } | { kind: \"notice\"; id: number; code: NoticeCode; text: string; }"
+    ],
+    "AssistantLimits": [
+      "maxChatMs: number",
+      "maxDuration: number",
+      "maxResultChars: number",
+      "maxRunMs: number",
+      "maxToolCalls: number"
+    ],
+    "AssistantOptions": [
+      "chat: ChatFunction",
+      "instructions?: string",
+      "limits?: Partial<AssistantLimits>",
+      "onChange?: (scenario: ScenarioSpec | null, why: \"accept\" | \"undo\") => void",
+      "runner?: ToolRunner",
+      "scenario?: ScenarioSpec"
+    ],
+    "AssistantState": [
+      "busy: boolean",
+      "canUndo: boolean",
+      "entries: readonly AssistantEntry[]",
+      "proposal: Proposal",
+      "scenario: ScenarioSpec"
+    ],
+    "AssistantTool": [
+      "description: string",
+      "name: string",
+      "parameters: { type: \"object\"; properties: Record<string, unknown>; required?: string[]; }"
+    ],
+    "ChatFunction": [
+      "(messages: readonly ChatMessage[], tools: readonly AssistantTool[], ctx: { signal: AbortSignal; }) => ChatReply | Promise<ChatReply>"
+    ],
+    "ChatMessage": [
+      "{ role: \"system\"; content: string; } | { role: \"user\"; content: string; } | { role: \"assistant\"; content: string; toolCalls?: ToolCall[]; raw?: unknown; } | { role: \"tool\"; toolCallId: string; name: string; content: string; isError?: boolean; }"
+    ],
+    "ChatReply": [
+      "raw?: unknown",
+      "text?: string",
+      "toolCalls?: ToolCall[]"
+    ],
+    "checkToolArguments": [
+      "(name: string, args: unknown) => Record<string, unknown>"
+    ],
+    "CURRENT_SCENARIO": [
+      "\"current_scenario\""
+    ],
+    "DEFAULT_ASSISTANT_LIMITS": [
+      "Readonly<AssistantLimits>"
+    ],
+    "inThreadToolRunner": [
+      "ToolRunner"
+    ],
+    "NoticeCode": [
+      "\"stopped\" | \"tool-limit\" | \"model-error\" | \"bad-reply\" | \"accepted\" | \"rejected\" | \"undone\" | \"stale\""
+    ],
+    "Proposal": [
+      "after: ScenarioSpec",
+      "before: ScenarioSpec",
+      "changes: ScenarioChange[]",
+      "id: number",
+      "status: \"accepted\" | \"rejected\" | \"stale\" | \"pending\" | \"replaced\"",
+      "summary: string"
+    ],
+    "runSimulationTool": [
+      "(name: string, args: unknown, limits: ToolLimits) => unknown"
+    ],
+    "scriptedChat": [
+      "(steps: readonly ScriptStep[], opts?: { delayMs?: number; }) => ScriptedChat"
+    ],
+    "ScriptedChat": [
+      "calls: number",
+      "log: readonly { messages: readonly ChatMessage[]; tools: readonly string[]; }[]"
+    ],
+    "ScriptStep": [
+      "ChatReply | ((messages: readonly ChatMessage[], tools: readonly AssistantTool[]) => ChatReply | Promise<ChatReply>)"
+    ],
+    "serveAssistantTools": [
+      "(scope?: Scope) => void"
+    ],
+    "SIMULATION_TOOL_DEFS": [
+      "readonly AssistantTool[]"
+    ],
+    "SIMULATION_TOOLS": [
+      "readonly [\"scenario_schema\", \"validate_scenario\", \"run_scenario\", \"check_scenario\", \"explain_bottleneck\", \"diff_scenarios\"]"
+    ],
+    "SimulationToolName": [
+      "\"scenario_schema\" | \"validate_scenario\" | \"run_scenario\" | \"check_scenario\" | \"explain_bottleneck\" | \"diff_scenarios\""
+    ],
+    "ToolCall": [
+      "arguments: unknown",
+      "id: string",
+      "name: string"
+    ],
+    "ToolLimitError": [
+      "new (message?: string) => ToolLimitError",
+      "message: string",
+      "name: string",
+      "stack?: string"
+    ],
+    "ToolLimits": [
+      "maxDuration: number",
+      "maxRunMs: number"
+    ],
+    "ToolRunner": [
+      "(name: string, args: unknown, ctx: { limits: ToolLimits; signal: AbortSignal; }) => Promise<unknown>"
+    ],
+    "TurnResult": [
+      "end: \"stopped\" | \"done\" | \"tool-limit\" | \"model-error\" | \"bad-reply\"",
+      "proposal: Proposal",
+      "text: string",
+      "toolCalls: number"
+    ],
+    "workerToolRunner": [
+      "(create: () => WorkerLike, opts?: WorkerToolRunnerOptions) => ToolRunner & { close(): void; }"
+    ],
+    "WorkerToolRunnerOptions": [
+      "graceMs?: number"
+    ]
+  },
+  "./assistant/react": {
+    "AssistantPanel": [
+      "(props: AssistantPanelProps) => JSX.Element"
+    ],
+    "AssistantPanelProps": [
+      "assistant: Assistant",
+      "className?: string",
+      "maxChangeRows?: number",
+      "strings?: Partial<AssistantPanelStrings>",
+      "style?: CSSProperties",
+      "theme?: \"light\" | \"dark\""
+    ],
+    "AssistantPanelStrings": [
+      "accept: string",
+      "added: string",
+      "after: string",
+      "arguments: string",
+      "assistant: string",
+      "before: string",
+      "changes: (n: number) => string",
+      "conversation: string",
+      "failed: string",
+      "input: string",
+      "more: (n: number) => string",
+      "newScenario: string",
+      "notice: (code: NoticeCode, text: string) => string",
+      "order: string",
+      "path: string",
+      "placeholder: string",
+      "proposal: string",
+      "proposalReady: (summary: string) => string",
+      "reject: string",
+      "removed: string",
+      "result: string",
+      "running: string",
+      "send: string",
+      "status: Record<\"accepted\" | \"rejected\" | \"stale\" | \"pending\" | \"replaced\", string>",
+      "stop: string",
+      "title: string",
+      "tool: (name: string) => string",
+      "toolSummary: (name: string, result: unknown) => string",
+      "undo: string",
+      "working: string",
+      "you: string"
+    ],
+    "defaultAssistantPanelStrings": [
+      "AssistantPanelStrings"
+    ]
+  },
+  "./usd": {
+    "AnimatedUsd": [
+      "bytes: number",
+      "end: number",
+      "fps: number",
+      "frames: number",
+      "loads: number",
+      "moving: number",
+      "prototypes: number",
+      "start: number",
+      "still: number",
+      "usda: string"
+    ],
+    "AnimatedUsdEstimate": [
+      "bytes: number",
+      "frames: number",
+      "loads: number",
+      "maxBytes: number",
+      "moving: number",
+      "overLimit: boolean",
+      "still: number"
+    ],
+    "AnimatedUsdOptions": [
+      "end?: number",
+      "fps?: number",
+      "include?: readonly UsdKind[]",
+      "maxBytes?: number",
+      "precision?: number | \"full\"",
+      "renderers?: readonly EquipmentRenderer[]",
+      "seed?: number",
+      "start?: number",
+      "states?: boolean",
+      "theme?: Theme"
+    ],
+    "AnimatedUsdSource": [
+      "object | Timeline<unknown>"
+    ],
+    "estimateAnimatedUSD": [
+      "(source: AnimatedUsdSource, opts?: AnimatedUsdOptions) => AnimatedUsdEstimate"
+    ],
+    "exportAnimatedUSD": [
+      "(source: AnimatedUsdSource, opts?: AnimatedUsdOptions) => AnimatedUsd"
+    ],
+    "exportAnimatedUSDZ": [
+      "(source: AnimatedUsdSource, opts?: AnimatedUsdOptions) => Uint8Array"
+    ],
+    "packUSDZ": [
+      "(files: ReadonlyArray<readonly [string, string | Uint8Array]>) => Uint8Array"
+    ],
+    "USD_KINDS": [
+      "readonly UsdKind[]"
+    ],
+    "UsdKind": [
+      "\"equipment\" | \"loads\" | \"layout\""
+    ],
+    "USDZ_ALIGN": [
+      "64"
     ]
   },
   "./bundle": {
