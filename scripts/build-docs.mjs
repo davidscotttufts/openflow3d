@@ -37,6 +37,7 @@ const pages = [
   ['docs/real-data.md', 'real-data.html', 'Fitting real data'],
   ['docs/synth.md', 'synth.html', 'Synthetic camera data'],
   ['docs/cinema.md', 'cinema.html', 'Cinema: films of a simulation'],
+  ['docs/photoreal.md', 'photoreal.html', 'Photoreal stills and films (path tracing)'],
   ['docs/operations.md', 'operations.html', 'Operations: trucks, yards, picking and shipping'],
   ['docs/delivery.md', 'delivery.html', 'Delivery routes and rehandles'],
   ['docs/energy.md', 'energy.html', 'Energy and CO₂'],

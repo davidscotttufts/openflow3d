@@ -262,6 +262,7 @@ These entry points are new and may change between releases. They are on npm in 1
 - `openflow3d/ifc`: a building model (IFC2x3 or IFC4) as a plan to lay out in (walls, columns and racks as obstacles, doors with dock doors marked, rooms as named zones) and as a 3D backdrop, with `openflow3d import-ifc` on the command line; needs the optional package web-ifc ([building import from IFC](docs/ifc.md)). On main, not yet on npm.
 - `openflow3d/xr`: a `FlowView` in a VR headset (stand in the site, teleport, point at things, ride along) or on a real table in AR, loaded only when a page asks for it ([VR and AR](docs/xr.md)). On main, not yet on npm; not yet tried on a real headset.
 - `openflow3d/bundle`: signed, tamper-evident model bundles, optionally encrypted with a key sent separately; `openflow3d bundle` and `openflow3d build --bundle` on the command line, and a server-run example that never ships the model. What a browser runs can be inspected: see what each mode protects ([bundles](docs/bundles.md)). On main, not yet on npm.
+- `openflow3d/photoreal`: path-traced stills and films of a `FlowView` at any time t, with physically based surfaces (rough metal racks, painted steel, rubber belts, cardboard, concrete) and hall or daylight lighting, through the optional package three-gpu-pathtracer ([photoreal](docs/photoreal.md)). On main, not yet on npm; not yet tried on a real GPU.
 
 ## Accessibility and translation
 
