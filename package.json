@@ -104,6 +104,10 @@
       "types": "./dist/share/index.d.ts",
       "import": "./dist/share/index.js"
     },
+    "./fleet-control": {
+      "types": "./dist/fleet-control/index.d.ts",
+      "import": "./dist/fleet-control/index.js"
+    },
     "./splat": {
       "types": "./dist/splat/index.d.ts",
       "import": "./dist/splat/index.js"

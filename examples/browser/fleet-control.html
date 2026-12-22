@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>openflow3d example: fleet write-back (VDA 5050, simulated vehicles)</title>
+<style>
+  :root { color-scheme: light; --ink: #11161c; --muted: #5b6673; --panel: rgba(255,255,255,0.94); --line: #d6dbe1; --alarm: #c5221f; --live: #b3261e; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; font: 13px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); }
+  #view { position: fixed; inset: 0; }
+  .panel { position: fixed; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; box-shadow: 0 4px 18px rgba(0,0,0,0.08); z-index: 3; }
+  #bar { top: 12px; left: 12px; display: flex; gap: 14px; align-items: center; flex-wrap: wrap; max-width: calc(100% - 380px); }
+  .group { display: flex; gap: 4px; align-items: center; }
+  .label { color: var(--muted); margin-right: 4px; }
+  button { font: inherit; border: 1px solid var(--line); background: #fff; color: var(--ink); border-radius: 6px; padding: 4px 10px; cursor: pointer; }
+  button.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+  button.stop { border-color: var(--alarm); color: var(--alarm); font-weight: 600; }
+  #clock { font: 600 15px ui-monospace, SFMono-Regular, Menlo, monospace; min-width: 7ch; }
+  #side { top: 12px; right: 12px; bottom: 12px; width: 350px; overflow: auto; display: flex; flex-direction: column; gap: 10px; }
+  h2 { font-size: 13px; margin: 0 0 4px; }
+  table { border-collapse: collapse; width: 100%; }
+  td { padding: 1px 4px 1px 0; vertical-align: top; }
+  td.n { text-align: right; font-variant-numeric: tabular-nums; }
+  ol { margin: 0; padding-left: 18px; }
+  li.alarm, li.suppressed, li.failed { color: var(--alarm); }
+  li.dry-run, li.disabled { color: var(--muted); }
+  #mode.live { color: var(--live); font-weight: 600; }
+  #help { bottom: 12px; left: 12px; color: var(--muted); padding: 6px 10px; max-width: calc(100% - 380px); }
+</style>
+</head>
+<body>
+<div id="view"></div>
+<div id="bar" class="panel">
+  <div class="group"><button id="play">Pause</button><span id="clock">0:00</span></div>
+  <div class="group"><span class="label">Orders</span>
+    <button data-mode="dry-run">Dry run</button><button data-mode="live">Live (simulated vehicles)</button>
+  </div>
+  <div class="group"><span class="label">Speed</span>
+    <button data-speed="1">1×</button><button data-speed="4">4×</button><button data-speed="16">16×</button>
+  </div>
+  <div class="group"><button id="stop" class="stop">Stop all</button><button id="resume">Resume</button></div>
+  <div class="group"><button id="estop">E-stop vehicle 1</button><button id="restart">Restart</button></div>
+</div>
+<div id="side" class="panel" aria-live="off">
+  <div><h2>Mode: <span id="mode"></span></h2><table id="vehicles"></table></div>
+  <div><h2>Alarms</h2><ol id="alarms"></ol></div>
+  <div><h2>Audit log (newest first)</h2><ol id="audit" reversed></ol></div>
+</div>
+<div id="help" class="panel">The invented distribution centre. Its forklift fleet decides the work; each decision becomes a VDA 5050 order for two <b>simulated</b> vehicles over an in-page broker, and their state comes back into the model (drawn as small robots next to the planned forklifts). Dry run: nothing is sent and the robots stay put. Nothing here talks to a network or a real vehicle. Drag to orbit, scroll to zoom, Space play/pause.</div>
+<script type="module">/*__DEMO__*/</script>
+</body>
+</html>

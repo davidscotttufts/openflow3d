@@ -64,6 +64,7 @@ const pages = [
   ['docs/live-conveyor.md', 'live-conveyor.html', 'Live conveyor and PLC states'],
   ['docs/live-bridges.md', 'live-bridges.html', 'Live bridges: Modbus TCP and OPC UA'],
   ['docs/live-site.md', 'live-site.html', 'A live site: warehouse event feeds'],
+  ['docs/fleet-control.md', 'fleet-control.html', 'Fleet write-back (VDA 5050 orders)'],
   ['docs/usd-webgpu.md', 'usd-webgpu.html', 'OpenUSD and WebGPU'],
   ['docs/xr.md', 'xr.html', 'VR and AR walkthroughs'],
   ['docs/cameras.md', 'cameras.html', 'Cameras: camera views and coverage'],
@@ -200,6 +201,7 @@ const examples = [
   ['embed.html', 'Embedding', 'A host page controlling a scene in a sandboxed iframe through the of3d:1 protocol.', 'openflow3d/embed'],
   ['live-conveyor.html', 'Live conveyor and PLC states', 'Five minutes of recorded PLC data from an invented parcel hub, played into the model: a jam, a station fault, photo-eyes, scans and diverter decisions. Mirror the plant, or run beside it and watch the drift alarms.', 'openflow3d/live · experimental'],
   ['sankey.html', 'Where loads went (Sankey diagram)', 'One hour of the distribution centre as a Sankey diagram from its load histories: by piece of equipment, kind of equipment or zone, for one kind of load or from a later minute, with small flows put together.', 'openflow3d/data · openflow3d/react'],
+  ['fleet-control.html', 'Fleet write-back (VDA 5050)', 'The distribution centre\'s forklift decisions sent as VDA 5050 orders to two simulated vehicles in the page, whose state comes back into the view. Dry run or live to the simulated vehicles; stop everything, or press a vehicle\'s emergency stop and watch the watchdog hold it.', 'openflow3d/fleet-control · experimental'],
   ['openwop-host.html', 'OpenWOP plugin viewer', 'A mock host driving the ui-plugin/1 viewer made by build --target openwop-plugin.', 'Integration'],
 ];
 const cards = examples
