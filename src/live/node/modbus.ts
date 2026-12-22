@@ -93,7 +93,7 @@ export function readModbusResponse(frame: ModbusFrame, req: ModbusRequest): { bi
   if (fc !== req.fc) throw new ModbusFrameError(`a reply with function ${fc} to a request with function ${req.fc}`);
   const want = req.fc <= 2 ? Math.ceil(req.quantity / 8) : 2 * req.quantity;
   const count = pdu[1];
-  if (count !== want || pdu.length !== 2 + want) throw new ModbusFrameError(`a reply of ${count ?? 0} data bytes (${pdu.length - 2} sent) to a read of ${req.quantity} ${req.fc <= 2 ? 'bits' : 'registers'} (${want} expected)`);
+  if (count !== want || pdu.length !== 2 + want) throw new ModbusFrameError(`a reply of ${count ?? 0} data bytes (${Math.max(0, pdu.length - 2)} sent) to a read of ${req.quantity} ${req.fc <= 2 ? 'bits' : 'registers'} (${want} expected)`);
   if (req.fc <= 2) return { bits: Array.from({ length: req.quantity }, (_, i) => ((pdu[2 + (i >> 3)]! >> (i & 7)) & 1) === 1) };
   return { registers: Array.from({ length: req.quantity }, (_, i) => (pdu[2 + 2 * i]! << 8) | pdu[3 + 2 * i]!) };
 }
@@ -506,6 +506,8 @@ export class ModbusPoller {
         const v = read(p.modbus!);
         if (v === undefined) continue;
         const r = p.reason?.modbus ? read(p.reason.modbus) : undefined;
+        // The reason's read failed this poll: its state is not sent without it (that would clear the reason for one poll).
+        if (p.reason?.modbus && r === undefined) continue;
         this.values.set(i, r === undefined ? { value: v, t } : { value: v, reason: r, t });
         this.emitter.offer(i, v, r, t);
       }

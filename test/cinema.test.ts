@@ -139,6 +139,34 @@ describe('CameraPath', () => {
     for (const s of shots) if (s.title === 'B') expect(gap(p.at(s.end - 0.01).target, { x: 30, y: 1, z: 0 })).toBeLessThan(0.6); // an orbit looks half a metre over its point
   });
 
+  it('a blend with an arc lifts the camera by `arc` at its middle, and not at its ends', () => {
+    const p = new CameraPath([
+      { kind: 'hold', start: 0, end: 10, position: [0, 2, 0], target: [0, 0, 0] },
+      { kind: 'hold', start: 10, end: 20, position: [10, 2, 0], target: [0, 0, 0], transition: { blend: 4, ease: 'linear', arc: 3 } },
+    ]);
+    expect(p.at(10).position).toEqual({ x: 0, y: 2, z: 0 });
+    const mid = p.at(12).position;
+    expect(mid.x).toBeCloseTo(5, 9);
+    expect(mid.y).toBeCloseTo(5, 9); // 2 m, plus the 3 m arc
+    expect(p.at(11).position.y).toBeCloseTo(2 + 3 * Math.SQRT1_2, 9);
+    expect(p.at(14).position).toEqual({ x: 10, y: 2, z: 0 });
+  });
+
+  it('during a blend the caption changes halfway, with the picture', () => {
+    const p = new CameraPath([
+      { kind: 'hold', start: 0, end: 10, position: [0, 2, 0], target: [0, 0, 0], title: 'A', caption: 'first' },
+      { kind: 'hold', start: 10, end: 20, position: [10, 2, 0], target: [0, 0, 0], title: 'B', transition: { blend: 4 } },
+      { kind: 'hold', start: 20, end: 30, position: [10, 2, 9], target: [0, 0, 0], caption: 'cut in' },
+    ]);
+    expect(p.captionAt(9.9)).toEqual({ title: 'A', caption: 'first' });
+    expect(p.captionAt(10)).toEqual({ title: 'A', caption: 'first' });
+    expect(p.captionAt(11.99)).toEqual({ title: 'A', caption: 'first' });
+    expect(p.captionAt(12)).toEqual({ title: 'B' });
+    expect(p.captionAt(13.5)).toEqual({ title: 'B' });
+    // A cut changes the words at once.
+    expect(p.captionAt(20)).toEqual({ caption: 'cut in' });
+  });
+
   it('reports bad shots with their paths', () => {
     const at = (s: unknown) => shotIssues([s], 'shots').map((i) => i.path);
     expect(at({ kind: 'orbit', start: 0, end: 5, around: [0, 0], radius: 5, height: 2, from: 0, to: 90 })).toEqual(['shots[0].around']);

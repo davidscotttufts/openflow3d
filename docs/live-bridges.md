@@ -174,7 +174,9 @@ seconds until `stop()`; `poll()` polls once now.
 - **Exceptions.** An exception reply (an address the PLC does not have, a busy
   server, a gateway with no answer from its device) is counted and kept in
   `problems` with its code in words; the points in that request get no new
-  value that poll, and other requests go ahead.
+  value that poll, and other requests go ahead. A state or station whose
+  reason register could not be read is not sent that poll either, so a fault
+  is never sent without its reason for one poll.
 - **Reconnects.** A connection that drops or cannot be made is tried again
   after `retry.min` seconds (default 0.5), doubling to `retry.max` (default 30)
   while it keeps failing. Once open, every value is sent again whether or not
@@ -205,8 +207,11 @@ fields. The bridge reads:
 - field values in the **reversible** form, a Variant (`{ "Type": 6, "Body": 3 }`,
   or `{ "UaType": 6, "Value": 3 }`), in the **non-reversible** form, plain
   JSON (`3`), and either wrapped in a DataValue (`{ "Value": ..., "StatusCode"
-  or "Status": ..., "SourceTimestamp": ... }`). Int64 values written as text are
-  read as numbers. Arrays and structures are not read (reported);
+  or "Status": ..., "SourceTimestamp": ... }`, or in the 1.05 form with the
+  Variant's `UaType` and `Value` beside them). Int64 values written as text are
+  read as numbers up to 15 digits (beyond that a number may not be exact, and
+  the value is reported). Arrays, structures and values nested deeper than a
+  DataValue holding a Variant are not read (reported);
 - status codes as numbers or `{ "Code", "Symbol" }`: a **Bad** value is not
   sent (it is not known; `stats.bad`), an **Uncertain** one is (`stats.uncertain`);
   a DataSetMessage whose own status is Bad is not used;
@@ -218,7 +223,10 @@ fields. The bridge reads:
   `NodeId` property. A DataSetMessage written with another `MetaDataVersion`
   than the metadata heard for its writer is reported (`stats.metaDataMismatch`);
 - `SequenceNumber` per publisher and writer: a repeat is a duplicate and a
-  lower one late, both dropped, unless it fell by more than 1000 (a restart).
+  lower one late, both dropped, unless the publisher restarted: the number
+  fell by more than 1000, or the message's `Timestamp` is newer than that of
+  the last one taken (a late message is older), or, when there are no
+  timestamps to compare, it is back at 0 or 1.
 
 A point's `opcua` matches on what it gives: `publisher` (the PublisherId, as
 text), `writerGroup` (WriterGroupName), `dataSetWriter` (the DataSetWriterId,
