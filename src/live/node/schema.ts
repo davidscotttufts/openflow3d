@@ -2,6 +2,7 @@
 // `npm run scenarios`). validateBridgeMap checks the same and more (word order
 // only for two-register types, a bit within the value); keep the two in step.
 import { CONTROLLER_LIMITS, EQUIPMENT_STATES, STATION_STATES } from '../messages.js';
+import { emulateSectionSchema } from '../../emulate/section-schema.js';
 import { BRIDGE_LIMITS, MODBUS_TABLES, MODBUS_TYPES, OPCUA_CLIENT_LIMITS, OPCUA_SECURITY_MODES, OPCUA_SECURITY_POLICIES, WORD_ORDERS } from './bridge-map.js';
 
 const id = { type: 'string', minLength: 1, maxLength: CONTROLLER_LIMITS.idLength };
@@ -159,3 +160,7 @@ export const bridgeMapJsonSchema = {
     points: { type: 'array', minItems: 1, maxItems: BRIDGE_LIMITS.points, items: point },
   },
 };
+
+// The plant emulator's section (openflow3d/emulate, docs/emulate.md). Added to the object after it is
+// made, so the exported constant's type stays as it was (the API is frozen: additions only).
+(bridgeMapJsonSchema.properties as Record<string, unknown>).emulate = emulateSectionSchema(modbusAddress, pubsubField);

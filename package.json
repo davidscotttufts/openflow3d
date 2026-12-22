@@ -56,6 +56,10 @@
       "types": "./dist/live/node/index.d.ts",
       "import": "./dist/live/node/index.js"
     },
+    "./emulate": {
+      "types": "./dist/emulate/index.d.ts",
+      "import": "./dist/emulate/index.js"
+    },
     "./delivery": {
       "types": "./dist/delivery/index.d.ts",
       "import": "./dist/delivery/index.js"
