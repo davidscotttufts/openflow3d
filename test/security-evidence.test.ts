@@ -199,7 +199,10 @@ describe('each check catches a break', () => {
     expect(problemsOf(broken('ci.yml', (s) => s.replace('actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065', 'actions/setup-python@a26af69')))).toEqual([
       'ci.yml: job python, step 5: action "actions/setup-python@a26af69" is not pinned to a full commit SHA',
     ]);
-    expect(problemsOf(broken('ci.yml', (s) => s.replace('# v5.6.0', '')))).toEqual(['ci.yml: line 113: pinned action actions/setup-python has no "# vX.Y.Z" comment saying which version the SHA is']);
+    // The line number is read from ci.yml, so the test doesn't break when lines are added above it.
+    const pythonLine = real['ci.yml']!.split('\n').findIndex((l) => l.includes('# v5.6.0')) + 1;
+    expect(pythonLine).toBeGreaterThan(0);
+    expect(problemsOf(broken('ci.yml', (s) => s.replace('# v5.6.0', '')))).toEqual([`ci.yml: line ${pythonLine}: pinned action actions/setup-python has no "# vX.Y.Z" comment saying which version the SHA is`]);
     const docker = lintWorkflow('d.yml', 'on: push\npermissions: {}\njobs:\n  j:\n    runs-on: x\n    steps:\n      - uses: docker://alpine:3\n');
     expect(docker).toEqual(['d.yml: job j, step 1: docker image "docker://alpine:3" is not pinned to a sha256 digest']);
   });
