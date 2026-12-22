@@ -24,6 +24,8 @@ const pages = [
   ['live-conveyor', 'live-conveyor.html'],
   ['delay', 'delay.html'],
   ['sankey', 'sankey.html'],
+  ['kinematics', 'kinematics.html'],
+  ['synth', 'synth.html'],
   ['stock-scan', 'stock-scan.html'],
 ];
 for (const [name, file] of pages) {

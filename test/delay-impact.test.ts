@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { applyChanges, delayImpact, delayTimelines, runOperations, tryChanges, validateOperations } from '../src/operations/index.js';
+import { breathe } from './helpers/yielding.js';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Loose = any;
@@ -189,9 +190,10 @@ describe('delayImpact', () => {
     expect(d.summary).toContain(`It doesn't come at all in ${no} of 8 runs, as it is either.`);
   });
 
-  it('pairs its runs as tryChanges does', () => {
+  it('pairs its runs as tryChanges does', async () => {
     const [s, o] = [read('ship-waves'), read('ship-waves-operations')];
     const r = delayImpact(s, o, { truck: 'north-1', delay: 1800, ...two, duration: 9000, fixes: false });
+    await breathe(); // lets the test worker answer between the two (each seconds of work under load)
     const t = tryChanges(s, o, [{ name: 'late', changes: [r.change] }], { ...two, duration: 9000 }).results[0]!.differences;
     for (const d of t) expect(r.figures.find((f) => f.kpi === d.kpi)).toEqual(d);
   }, 60_000);

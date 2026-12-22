@@ -26,6 +26,16 @@ const unit = new BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
  * for `cocoDataset`. Same scenario, seed, time and camera: same labels.
  */
 export function renderIdPass(view: FlowView, opts: IdPassOptions = {}): { labels: LabelledFrame['objects']; width: number; height: number; pixels: Uint8Array } {
+  const { labels, width, height, pixels } = idPass(view, opts);
+  return { labels, width, height, pixels };
+}
+
+/**
+ * The ID pass with what renderIdPass leaves out: the raw regions (keyed by
+ * instance index, the id the pixels encode) and the loads in instance order.
+ * @internal shared with renderSynthFrame.
+ */
+export function idPass(view: FlowView, opts: IdPassOptions = {}): { labels: LabelledFrame['objects']; width: number; height: number; pixels: Uint8Array; regions: MaskRegion[]; loads: Load[] } {
   const renderer = view.renderer;
   if (typeof renderer.readRenderTargetPixels !== 'function')
     throw new Error("renderIdPass needs a WebGL view: three's WebGPU renderer can't read the pixels back in one go. Use new FlowView, or createFlowView with backend 'webgl'");
@@ -77,6 +87,8 @@ export function renderIdPass(view: FlowView, opts: IdPassOptions = {}): { labels
       width,
       height,
       pixels,
+      regions,
+      loads,
       labels: regions.map((r) => {
         const l = loads[r.id]!;
         return { ...r, id: l.id, category: category(l), extra: { load: l.id, kind: l.kind, dest: l.dest } };
